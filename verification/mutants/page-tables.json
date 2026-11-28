@@ -1,0 +1,31 @@
+{
+  "schema": 3,
+  "target": "page-tables",
+  "commit": "304d4c3ce66405aac7c69ed91de706665950abce",
+  "operators": [
+    "equality",
+    "logical",
+    "method"
+  ],
+  "runs": [
+    {
+      "run": "1795891419-7-0",
+      "run_id": "46174690566",
+      "operators": [
+        "equality",
+        "logical",
+        "method"
+      ],
+      "part": null,
+      "generated": 107,
+      "receipt_sha256": "60785e78606c79a22c1f6e9a336227c72b22961635e18fb7ff319d254afe7d88",
+      "qualification_sha256": "df2ebbe2d8da3ed0fba1d4e8da060d6cb692f308743e839827ca796bef76d926"
+    }
+  ],
+  "generated": 107,
+  "killed": 107,
+  "unbuildable": 0,
+  "not_unique": 3,
+  "survivors": [],
+  "untranslated": []
+}
