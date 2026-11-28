@@ -115,9 +115,10 @@ Each is an invariant of the specification
 ([invariants](specification.md#invariants)), a rule that the boot wiring or
 a caller keeps, a representation of a value of the code, or the platform of
 the extraction, with the function or the code that establishes it, what
-preserves it and what relies on it. The translation of the module does not show which module may build
-a value, so the [compile-time guards](#compile-time-guards) make each
-premise of a value true of every value that another module holds.
+preserves it and what relies on it. The translation of the module does not
+show which module may build a value, so the
+[compile-time guards](#compile-time-guards) make each premise of a value
+true of every value that another module holds.
 
 | Premise | Established by | Preserved by | Consumed by |
 | --- | --- | --- | --- |
