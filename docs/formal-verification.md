@@ -975,9 +975,15 @@ measured: `qualification`, `lane/<name>` for a lane of the
 [lanes](#lanes), or `target/<name>/<i>` for a part of a registered target,
 each named as its receipt names its part. It is written by hand from the
 receipts of runs on a standard `ubuntu-24.04-arm` runner, never by a run.
-The entries are those of the runs that measured the parts:
-`verification/shards.json` has `qualification`, `lane/fdt` and
-`lane/page-tables`, and the plan of the calibration target has
+The entries are those of the runs that measured the parts. Those of
+`verification/shards.json`, `qualification`, `lane/fdt`,
+`lane/page-tables` and the two parts of each of the targets `fdt` and
+`page-tables`, come from three whole runs of the gate by hand, all at the
+one commit of a measuring branch that gave each part of the two targets a
+budget of 3,300 s, the shard limit, and let the gate run by hand on a
+branch other than `main`: `qualification` from the first run, whose
+source mutants read its receipt, and each lane and part from the run in
+which it took the most seconds. The plan of the calibration target has
 `qualification`, `lane/calibration` and its three parts
 `target/calibration/1` to `target/calibration/3`, all of one run. Each
 entry has these fields:

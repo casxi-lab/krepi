@@ -113,9 +113,9 @@ The refinement theorems take these hypotheses where a function needs them,
 and the properties of the specification take the invariants among them.
 Each is an invariant of the specification
 ([invariants](specification.md#invariants)), a rule that the boot wiring or
-a caller keeps, or a representation of a value of the code, with the
-function or the code that establishes it, what preserves it and what relies
-on it. The translation of the module does not show which module may build
+a caller keeps, a representation of a value of the code, or the platform of
+the extraction, with the function or the code that establishes it, what
+preserves it and what relies on it. The translation of the module does not show which module may build
 a value, so the [compile-time guards](#compile-time-guards) make each
 premise of a value true of every value that another module holds.
 
@@ -237,15 +237,16 @@ registry puts the mutants of the [mutant table](#mutants) into the parts in
 turn, the first into part 1, the second into part 2 and so on, so that the
 parts take 15 and 14. Each part extracts the target, builds its proofs
 and then runs its mutants; part 1 also concludes the target. The budget of
-each part is 1.5 times the seconds that the part took on the standard
-runner, rounded up to a minute, at most 1,800 s and at least 1.25 times
-those seconds, and the parts of a target have at most 7,200 s in all. The
-number of parts is the least for which no part takes more than 1,440 s. On
-the standard runner each of four parts took 534 s to 578 s, about 140 s
-to extract and build the target and up to 60 s for each of its mutants, so
-two parts of 15 and 14 mutants come to about 1,040 s each and one part of
-29 would pass 1,440 s; the measurement of the two parts on the standard
-runner decides their budgets.
+each part is 1.5 times the most seconds that the part took in three runs
+on the standard runner, rounded up to a minute, at most 1,800 s and at
+least 1.25 times those seconds, and the parts of a target have at most
+7,200 s in all. The number of parts is the least for which no part takes
+more than 1,440 s. One part of 29 mutants would pass 1,440 s: on the
+standard runner each of four parts took 534 s to 578 s, about 140 s to
+extract and build the target and up to 60 s for each of its mutants, about
+1,880 s for one part. In three runs on the standard runner part 1 took
+876 s, 941 s and 958 s and part 2 took 904 s, 925 s and 867 s, so each
+has a budget of 1,440 s.
 The replay of the 9,382 cases of the vector file, about 270 s on a Darwin
 host, is a separate run of `cargo xtask formal vectors`.
 

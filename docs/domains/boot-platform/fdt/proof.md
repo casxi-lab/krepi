@@ -183,17 +183,18 @@ registry puts the mutants of the [mutant table](#mutants) into the parts in
 turn, the first into part 1, the second into part 2 and so on, so that the
 parts take 15 and 14. Each part extracts the target, builds its proofs
 and then runs its mutants; part 1 also concludes the target. The budget of
-each part is 1.5 times the seconds that the part took on the standard
-runner, rounded up to a minute, at most 1,800 s and at least 1.25 times
-those seconds, and the parts of a target have at most 7,200 s in all. The
-number of parts is the least for which no part takes more than 1,440 s.
-Each mutant extracts the target again and builds the generated definitions
-and the proof modules that the edit reaches. On the standard runner each
-of four parts took 581 s to 689 s, about 170 s to extract and build the
-target and up to 69 s for each of its mutants, so two parts of 15 and 14
-mutants come to about 1,210 s each and one part of 29 would pass 1,440 s;
-the measurement of the two parts on the standard runner decides their
-budgets.
+each part is 1.5 times the most seconds that the part took in three runs
+on the standard runner, rounded up to a minute, at most 1,800 s and at
+least 1.25 times those seconds, and the parts of a target have at most
+7,200 s in all. The number of parts is the least for which no part takes
+more than 1,440 s. Each mutant extracts the target again and builds the
+generated definitions and the proof modules that the edit reaches. One
+part of 29 mutants would pass 1,440 s: on the standard runner each of four
+parts took 581 s to 689 s, about 170 s to extract and build the target and
+up to 69 s for each of its mutants, about 2,180 s for one part. In three
+runs on the standard runner part 1 took 966 s, 1,166 s and 1,117 s and
+part 2 took 1,061 s, 1,032 s and 1,062 s, so their budgets are 1,800 s and
+1,620 s.
 
 ## Trusted boundary
 
@@ -201,7 +202,7 @@ The target relies on these rows of the [trusted
 boundary](../../../formal-verification.md#trusted-boundary): the Lean
 kernel and the three standard axioms; Mathlib and the Aeneas Lean library;
 Charon, the Rust nightly and Aeneas; the compiler, which no proof covers;
-and the unconstrained declarations, one item ([below](#trusted-boundary)).
+and the unconstrained declarations, one item (below).
 It relies on no assembly, `unsafe` code, atomics, IRQ path or hardware: the
 module has none. The bytes that the firmware hands over are its input,
 which it checks; the board's forming of their slice is an open obligation,
