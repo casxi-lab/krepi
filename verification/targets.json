@@ -1808,7 +1808,7 @@
           ]
         },
         {
-          "budget": 1800,
+          "budget": 1620,
           "mutants": [
             "parse-name-padding-unchecked",
             "find-node-first-sibling",
@@ -2760,7 +2760,7 @@
       ],
       "parts": [
         {
-          "budget": 1800,
+          "budget": 1440,
           "mutants": [
             "read-write-executable",
             "lookup-block-rounds-down",
@@ -2780,7 +2780,7 @@
           ]
         },
         {
-          "budget": 1800,
+          "budget": 1440,
           "mutants": [
             "direct-address-limit-off-by-one",
             "reset-keeps-record",
