@@ -283,9 +283,9 @@ capture reproduced. Each rule is kept and fixed by a test:
 - The prototype's board sessions talked to a Raspberry Pi 5 through a
   serial port with the board capture: requests in both directions, the
   failure tail after a fatal record, and the end of a session at its
-  deadline or by an interrupt. krepi obtains them again through the board
-  runner on the HIL bench (planned), with the bench configuration of the
-  firmware and lab registry (planned).
+  deadline or by an interrupt. Board runs use the serial transport of the
+  kyto bench tool, and this module is not used on the bench, so its
+  behaviour on a real adapter is not obtained again as evidence.
 - krepi's first QEMU result through this module is the run of the test
   image of `tools/src/test_elf.rs` by `cargo xtask qemu` in the test
   `xtask/tests/qemu.rs`, which CI runs with QEMU 8.2 on every pull request
