@@ -90,18 +90,18 @@ compose these entries.
 
 | Entry point | Kind | Called by | ABI operation | Rules |
 | --- | --- | --- | --- | --- |
-| `objects::validate_capacities`, `Capacities::allocations` and `Capacities::root_limits` (planned) | Read entries, host-testable | `validate_capacities` and `allocations`: the boot wiring, once, before the storage is carved; `root_limits`: the boot of the root by the kernel root (planned) | None | [Capacity record](#capacity-record), [Storage carved at boot](#storage-carved-at-boot), [Metadata quotas](#metadata-quotas) |
+| `objects::validate_capacities`, `Capacities::allocations` and `Capacities::root_limits` (planned) | Read entries, host-testable | `validate_capacities` and `allocations`: the boot wiring, once, before the storage is carved; `root_limits`: the boot of the root, [`creation::boot_root`](../creation/contract.md#the-boot-of-the-root) (planned) | None | [Capacity record](#capacity-record), [Storage carved at boot](#storage-carved-at-boot), [Metadata quotas](#metadata-quotas) |
 | `ObjectTable::new` (planned) | Write entry, host-testable | The boot wiring, once, for the kernel root, on the slices of the carved storage that it forms | None | [Object kinds and pools](#object-kinds-and-pools), [Storage carved at boot](#storage-carved-at-boot) |
-| `ObjectTable::resolve` (planned) | Read entry, host-testable | Every module of the core that follows a reference: `capabilities`, `waits`, `ipc`, `vm`, `lifecycle`, `creation` and `dispatch` (planned) | None | [Identities and generations](#identities-and-generations) |
-| `ObjectTable::choose` (planned) | Read entry, host-testable | The module `creation` and the boot of the root by the kernel root (planned), in their checks | None | [Identities and generations](#identities-and-generations), [Determinism](#determinism) |
-| `ObjectTable::occupy` and `ObjectTable::release` (planned) | Write entries on the copies of a write set, host-testable | `occupy`: the module `creation` and the boot of the root; `release`: the module `lifecycle`, for a process and its thread when they are reaped, and for the endpoints and notifications of an owner that is destroyed, in the steps of its destruction; and the module `capabilities`, for an endpoint or a notification whose last capability of its current generation is deleted (planned) | None | [Identities and generations](#identities-and-generations), [Metadata quotas](#metadata-quotas), [Write-set transactions](#write-set-transactions) |
-| `QuotaRecord::check`, `charge`, `credit`, `split`, `merge` and `start_root` (planned) | A read entry and write entries on the copies of a write set, host-testable | `check`, `charge` and `split`: the module `creation`; `credit` and `merge`: the module `lifecycle`; `charge` and `credit` of capability slots, and `credit` of endpoints and notifications at their last capability: the module `capabilities`; of committed VM pages and of private pages of loaded images: the VM and loading components; `charge` and `start_root`: the boot of the root by the kernel root (planned), `charge` for the root's pair in the control usage of the kernel domain | None | [Metadata quotas](#metadata-quotas) |
+| `ObjectTable::resolve` (planned) | Read entry, host-testable | Every module of the core that follows a reference: `capabilities`, `waits`, `ipc`, `vm`, `lifecycle`, `creation` and [`dispatch`](../../runtime-sdk/dispatch/contract.md) (planned) | None | [Identities and generations](#identities-and-generations) |
+| `ObjectTable::choose` (planned) | Read entry, host-testable | The module `creation` and the boot of the root, [`creation::boot_root`](../creation/contract.md#the-boot-of-the-root) (planned), in their checks | None | [Identities and generations](#identities-and-generations), [Determinism](#determinism) |
+| `ObjectTable::occupy` and `ObjectTable::release` (planned) | Write entries on the copies of a write set, host-testable | `occupy`: the module `creation` and the boot of the root, `creation::boot_root`; `release`: the module `lifecycle`, for a process and its thread when they are reaped, and for the endpoints and notifications of an owner that is destroyed, in the steps of its destruction; and the module `capabilities`, for an endpoint or a notification whose last capability of its current generation is deleted (planned) | None | [Identities and generations](#identities-and-generations), [Metadata quotas](#metadata-quotas), [Write-set transactions](#write-set-transactions) |
+| `QuotaRecord::check`, `charge`, `credit`, `split`, `merge` and `start_root` (planned) | A read entry and write entries on the copies of a write set, host-testable | `check`, `charge` and `split`: the module `creation`; `credit` and `merge`: the module `lifecycle`; `charge` and `credit` of capability slots, and `credit` of endpoints and notifications at their last capability: the module `capabilities`; `charge` and `credit` of committed VM pages, and `credit` of private pages of loaded images: the module [`vm`](../../memory/vm/contract.md#quotas); `charge` of private pages of loaded images: the module `creation`; `charge` and `start_root`: the boot of the root, [`creation::boot_root`](../creation/contract.md#the-boot-of-the-root) (planned), `charge` for the root's pair in the control usage of the kernel domain | None | [Metadata quotas](#metadata-quotas) |
 | `WriteSet::stage`, `commit` and `discard` (planned) | Write entries on the write-set buffer of the executing CPU, host-testable | Every entry of the core that changes more than one item (planned) | None | [Write-set transactions](#write-set-transactions) |
 | `ObjectTable::counts` and `QuotaRecord::usage` (planned) | Read entries, host-testable | The modules `creation` and `lifecycle` (planned), and the tests | None | [Identities and generations](#identities-and-generations), [Metadata quotas](#metadata-quotas) |
 
 ## Extractability
 
-The module `objects` of the core (planned), below `kernel/src/` (planned),
+The module `objects` of the core (planned), below `kernel/src/`,
 follows the [provable Rust subset](../../../conventions/provable-subset.md):
 the kinds and pools, the references and generations, the capacity record
 and its checks, the quota records and the write sets. Its items are
@@ -245,11 +245,14 @@ requires.
   table, the held range and the rest of the free extent that it splits; a
   low placement at an alignment of one page starts at the start of a free
   extent, so it adds at most one. The eight allocations add at most eight
-  extents, whatever the capacities, and at most 16 under any placement. On
-  the 8 GB Pi 5, whose table holds four free extents at boot, the storage
-  of the object table leaves at least 148 of the 160 extents to the other
-  holders, the table pools of the address spaces and the pages of VM
-  objects.
+  extents, whatever the capacities, and at most 16 under any placement.
+  With the four allocations that the boot wiring carves for other holders,
+  the table pool of the address spaces, the root's private allocation, the
+  page pool and the frame metadata, carved in the same way
+  ([extents of the VM component](../../memory/vm/contract.md#tables-and-extents)),
+  the boot adds at most 12 extents, and no entry takes pages afterwards. On
+  the 8 GB Pi 5, whose table holds four free extents at boot, at least 144
+  of the 160 extents are left after the boot.
 - The per-CPU kernel and emergency stacks are part of the image, not of
   these allocations.
 
@@ -301,15 +304,20 @@ requires.
   in its checks. For a process slot it also sets the quota record of the
   process to its starting state ([Metadata quotas](#metadata-quotas)). It
   checks the pool (`WrongPool`), then that the slot number is below the
-  capacity and the slot is free (`InvalidState`), and on the counts of the
-  pool moves one slot from free to allocated.
+  capacity, that the write set holds the copies of the slot and of the
+  counts of its pool, and that the slot is free (`InvalidState`), and on the
+  counts of the pool moves one slot from free to allocated.
 - **Release.** `release(reference, kind)` changes the copy of the slot of a
   live reference as **Generations** states and moves one slot from
   allocated to free or to retired. It checks the reference as `resolve`
-  does, and then, for a process slot, that the quota record of the process
-  counts no usage, ordinary or control, of an item other than the
-  page-table pages (`InvalidState`): the objects, capability entries and
-  pages of a process are released before its process slot. The fields of
+  does, the pool and the slot number before the copies, which the write
+  set must hold (`InvalidState`), and the state and the generation on the
+  copy of the slot; then that the slot is not that of the device directory,
+  which is never released, and, for a process slot, that the quota record
+  of the process counts no usage, ordinary or control, of an item other
+  than the page-table pages (`InvalidState`): the objects, capability
+  entries and pages of a process are released before its process slot. The
+  fields of
   the released object, its owner and its quota record included, are
   cleared.
 
@@ -354,18 +362,33 @@ the defaults. The checks run in this order:
 5. The pages of the eight allocations of
    [Storage carved at boot](#storage-carved-at-boot), together with the
    pages of the table pools that the address-space component carves for the
-   process capacity of the record, are at most the free pages of the page
-   ownership table (`InsufficientMemory`). The image, with the per-CPU
-   stacks and the pools of the kernel tables, the device tree and the boot
-   bundle hold no free page.
+   process capacity of the record and the pages that the boot wiring carves
+   for other holders before the root, are at most the free pages of the
+   page ownership table (`InsufficientMemory`). The pages for other holders
+   are the root's private allocation, of one page of boot information, the
+   pages of the memory of the root's RW segments and `ROOT_STACK_PAGES`
+   ([the first process](../../memory/address-space/contract.md#first-process-and-boot-information)),
+   which the boot wiring counts from the entries that `Directory::parse`
+   has checked, and the page pool and its frame metadata
+   ([carving](../../memory/vm/contract.md#configuration-and-the-page-pool)),
+   which the `Config` of `vm::check_config` gives. The image, with the
+   per-CPU stacks and the pools of the kernel tables, the device tree and
+   the boot bundle hold no free page.
 6. The process capacity is at most the number of ASIDs, which is a rule of
    the address-space component, with its error.
 
-`validate_capacities` makes checks 2 to 5, in this order, on the bytes of
-the record, with the free pages of the page ownership table, the pages of
-the table pool of one address space and the number of CPUs, which the boot
-wiring passes; check 1 comes before it and check 6 after it. After the
-checks the capacities are read-only for the rest of the boot.
+`validate_capacities(bytes, free, table_pool, cpus, others)` makes checks
+2 to 5, in this order, on the bytes of the record, with the free pages of
+the page ownership table, the pages of the table pool of one address space,
+the number of CPUs and the pages for other holders of check 5, a 64-bit
+count, which the boot wiring passes; the module `objects` imports neither
+`vm` nor `address_space`. Check 1 and `vm::check_config` come before it,
+and check 6 after it. `vm::check_config` takes the process capacity from
+the first 4 bytes of the record before check 2 has checked it, as a count
+alone: a record shorter than the 64 bytes of its VM part fails the first
+check of `check_config`, and the boot wiring passes 0 for a record shorter
+than 4 bytes. After the checks the capacities are read-only for the rest of
+the boot.
 
 **Defaults.** When the directory holds no capacity record, the boot wiring
 uses the default record of its board, `DEFAULT_CAPACITIES` (planned) of the
@@ -396,8 +419,8 @@ record.
 | Endpoints | The allocated endpoint slots | The owner of the slot | Split from the creator's limit |
 | Notifications | The allocated notification slots | The owner of the slot | Split from the creator's limit |
 | Capability slots | The filled entries of the capability table of a process | The process of the table | `capability_slots`, the size of its table |
-| Committed VM pages | The pages committed in the VM regions of a process, as the VM and loading components count them | The process of the address space | Split from the creator's limit |
-| Private pages of loaded images | The private pages of the images loaded into a process, as the VM and loading components count them | The process of the address space | Split from the creator's limit |
+| Committed VM pages | The pages committed in the VM regions of a process, which the VM component charges, counts and credits | The process of the address space | Split from the creator's limit |
+| Private pages of loaded images | The private pages of the images loaded into a process, which the creation component charges and the VM component counts and credits | The process of the address space | Split from the creator's limit |
 | Page-table pages | The tables of the table pool of the address space of a process, which the address-space component fixes per process | The process itself | The tables of one table pool |
 
 - **Starting state.** `occupy` of a process slot sets every limit and usage
@@ -420,7 +443,8 @@ record.
   together with the share that it splits from the item.
 - **Charges.** `charge(record, item, n, class)` adds $n$ to the ordinary
   usage, refusing with `QuotaExceeded` as `check` does, or to the control
-  usage for the control class. `credit(record, item, n, class)` takes $n$
+  usage for the control class, refusing with `QuotaExceeded` a control
+  usage that would not fit 64 bits. `credit(record, item, n, class)` takes $n$
   from the usage of the class and refuses with `InvalidState` when the
   usage is smaller than $n$.
 - **Splitting limits.** The limits of a child of the five items child
@@ -429,12 +453,13 @@ record.
   `split(parent, child, item, share)` lowers the parent's limit of the item
   by the share and raises the child's by it; it refuses with
   `QuotaExceeded` when the share exceeds the parent's limit less its
-  ordinary usage. A split is a transfer of limit: the share is not a usage
-  of the parent.
+  ordinary usage, or when the child's limit would not fit 64 bits. A split
+  is a transfer of limit: the share is not a usage of the parent.
 - **Returning limits.** When a child is reaped, `merge(parent, child)` adds
-  the child's limits of the five split items to the parent's, in the write
-  set that releases the child's process slot; it refuses with
-  `InvalidState` while a usage of the child in one of these items is not 0.
+  the child's limits of the five split items to the parent's and leaves the
+  child's at 0, in the write set that releases the child's process slot; it
+  refuses with `InvalidState` while a usage of the child in one of these
+  items is not 0, or when a limit of the parent would not fit 64 bits.
   A parent is reaped only after its children, so their limits return to it
   before its own return to its owner. No ownership and no quota is
   transferred to another owner.
@@ -576,19 +601,19 @@ The write set of each write entry of this page:
 | `release` | The slot and the counts of its pool |
 | `charge`, `credit`, `start_root` | One quota record |
 | `split`, `merge` | The two quota records |
-| `stage`, `commit`, `discard` | The write-set buffer of the executing CPU, which is per-CPU and in no write set |
+| `stage`, `commit`, `discard` | The write-set buffer of the executing CPU, which is per-CPU and in no write set; `commit` also writes back the copies of the buffer and increases the audit counters of the executing CPU: one occupied slot for each copy of an allocated slot over a free one, one released slot for each copy of a free or retired slot over an allocated one |
 
 ## Errors
 
 | Error | Rule broken | Entries | Place in the order of errors |
 | --- | --- | --- | --- |
 | `InvalidConfiguration` | A record shorter than its object part; a capacity, a capability-slot count or a VM region count of 0, or beyond its width; fewer threads than processes; a control reserve larger than its pool; for `ObjectTable::new`, storage of another size than the capacities give, a first pool number of 0, or one whose five successors do not fit 64 bits | `validate_capacities`, `ObjectTable::new` | Checks 2 to 4 of the capacity record, at boot |
-| `InsufficientMemory` | The eight allocations and the table pools of the address spaces do not fit the free pages, or the page ownership table finds no range for one of the allocations | `validate_capacities`; the boot wiring, when it carves at boot | Check 5 of the capacity record, at boot |
+| `InsufficientMemory` | The eight allocations, the table pools of the address spaces and the pages for other holders do not fit the free pages, or the page ownership table finds no range for one of the allocations | `validate_capacities`; the boot wiring, when it carves at boot | Check 5 of the capacity record, at boot |
 | `WrongPool` | A reference or a pool number that is not that of the pool of the kind that the entry needs | `resolve`, `choose`, `occupy`, `release` | Handle resolution: the type |
 | `StaleReference` | A reference whose slot number is not below the capacity of its pool, or whose slot is free, retired or of another generation | `resolve`, `release` | Handle resolution: the liveness of the object |
-| `QuotaExceeded` | An ordinary charge or check beyond the limit, or a share beyond the limit less the ordinary usage | `check`, `charge`, `split` | The caller's quota |
+| `QuotaExceeded` | An ordinary charge or check beyond the limit, or a share beyond the limit less the ordinary usage; a control usage or a child's limit that would not fit 64 bits | `check`, `charge`, `split` | The caller's quota |
 | `PoolExhausted` | No free slot in the range of the allocation class | `choose` | Shared capacity |
-| `InvalidState` | An occupation of a slot that is not free or beyond the capacity; a release of a process slot whose quota record counts a usage other than its page-table pages; a credit beyond the usage; a merge while a usage of the child in a split item is not 0; a `start_root` on a record whose five split items are not 0 | `occupy`, `release`, `credit`, `merge`, `start_root` | Object state |
+| `InvalidState` | An occupation of a slot that is not free or beyond the capacity; an occupation or a release whose write set does not hold the copies of its slot and counts; a release of the slot of the device directory, or of a process slot whose quota record counts a usage other than its page-table pages; a credit beyond the usage; a merge while a usage of the child in a split item is not 0, or whose parent's limit would not fit 64 bits; a `start_root` on a record whose five split items are not 0 | `occupy`, `release`, `credit`, `merge`, `start_root` | Object state |
 | `WriteSetFull` | A new key staged into a buffer of $W$ items | `stage` | A capacity failure of the write phase |
 | `InjectedFault` | A fault-injection point of a test build | `commit` | The write phase, in test builds only |
 
@@ -609,8 +634,9 @@ The write set of each write entry of this page:
   security model; this component writes no register. An error of the boot
   stops the boot before any entry from EL0.
 - **Totality.** `WrongPool`, `StaleReference` and `InvalidState` of the
-  write entries answer a call whose check phase did not make the check;
-  no entry of the core makes such a call, and the answer changes nothing.
+  write entries answer a call whose check phase did not make the check or
+  did not stage the copies that the entry changes; no entry of the core
+  makes such a call, and the answer changes nothing.
 - **Names.** The names are those of this contract; the numeric values of
   the errors that reach EL0 through a composing operation belong to the ABI
   inventory.
@@ -747,13 +773,17 @@ The page ownership table that holds the storage is a field of the
   accepted and at 0 refused; 65,536 capability slots are accepted and
   65,537 refused; as many threads as processes are accepted and one fewer
   refused; a reserve equal to its pool is accepted and one more refused; a
-  record of 47 bytes is refused; allocations that fit the free pages
-  exactly are accepted and one page more fails with `InsufficientMemory`.
+  record of 47 bytes is refused; allocations that, with the pages for
+  other holders, fit the free pages exactly are accepted and one page more
+  fails with `InsufficientMemory`, with no pages for other holders and with
+  some.
   For each pair of consecutive checks of the order whose errors differ, a
   record that breaks both gives the error of the earlier: checks 4 and 5
-  through `validate_capacities`, and checks 1 and 2 and checks 5 and 6
-  through the boot wiring, where the errors of the address-space component
-  differ from those of checks 2 and 5. Checks 2 to 4 share
+  through `validate_capacities`; and through the boot wiring, check 1 and
+  `vm::check_config`, `vm::check_config` and check 2, and checks 5 and 6,
+  where the errors of the address-space and VM components differ from
+  those of this component, also an error of the same name, since the boot
+  reports an error with its component. Checks 2 to 4 share
   `InvalidConfiguration`, so their order is not observable and has no such
   test.
 - The default record of each board passes the checks and provides at least
@@ -825,8 +855,12 @@ board crate; the row of the Pi 5 board is added with its board crate.
 The vectors are host tests of the prototype tree at
 `prototype@ec8305c618a8f4e84e0707fa56beac5673f4675e`, 36 in all. Their
 expected outputs are those that the test bodies assert, written in the
-rules of this page. The vectors are not yet in a file of the repository, so
-the section holds no `vectors` block.
+rules of this page. The vector file is the one that the block below names;
+the replay is named once the host tests write their results.
+
+```vectors
+vectors = "verification/vectors/objects-capabilities/objects.vectors"
+```
 
 | File | Vectors |
 | --- | ---: |
@@ -865,7 +899,7 @@ the section holds no `vectors` block.
   scheduler.
 
 A vector of this page is one test function; a function that a macro expands
-in two modules is two vectors. The vector file is to hold one line for each
+in two modules is two vectors. The vector file holds one line for each
 case of it through an entry, with the id `<vector>.<n>`, `n` counting those
 cases from 1 in the order of the test; a case that its row marks not
 applicable has no line.
