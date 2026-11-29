@@ -18,6 +18,14 @@
       ],
       "modules": [],
       "budget": 2400
+    },
+    {
+      "name": "objects",
+      "components": [
+        "Objects"
+      ],
+      "modules": [],
+      "budget": 2400
     }
   ]
 }

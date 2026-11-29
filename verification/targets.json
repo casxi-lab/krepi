@@ -457,6 +457,109 @@
         "Krepi.Proofs.PageTables.Witnesses.PageOwnership.takeAcceptsChoice",
         "Krepi.Proofs.PageTables.Witnesses.PageOwnership.highPlacementNoOverflow"
       ]
+    },
+    {
+      "module": "Krepi.Spec.Objects.Basic",
+      "feature": null,
+      "theorems": []
+    },
+    {
+      "module": "Krepi.Spec.Objects.Capacities",
+      "feature": null,
+      "theorems": []
+    },
+    {
+      "module": "Krepi.Spec.Objects.Table",
+      "feature": null,
+      "theorems": []
+    },
+    {
+      "module": "Krepi.Spec.Objects.Quota",
+      "feature": null,
+      "theorems": []
+    },
+    {
+      "module": "Krepi.Spec.Objects.WriteSet",
+      "feature": null,
+      "theorems": []
+    },
+    {
+      "module": "Krepi.Spec.Objects.Tokens",
+      "feature": null,
+      "theorems": []
+    },
+    {
+      "module": "Krepi.Spec.Objects.Kernel",
+      "feature": null,
+      "theorems": [
+        "Krepi.Spec.Objects.KernelWitnesses.bootRootOk",
+        "Krepi.Spec.Objects.KernelWitnesses.bootRootRejected",
+        "Krepi.Spec.Objects.KernelWitnesses.bootRootOnce",
+        "Krepi.Spec.Objects.KernelWitnesses.createOk",
+        "Krepi.Spec.Objects.KernelWitnesses.createRejected",
+        "Krepi.Spec.Objects.KernelWitnesses.spawnOk",
+        "Krepi.Spec.Objects.KernelWitnesses.spawnRejected",
+        "Krepi.Spec.Objects.KernelWitnesses.releaseObjectOk",
+        "Krepi.Spec.Objects.KernelWitnesses.releaseObjectRejected",
+        "Krepi.Spec.Objects.KernelWitnesses.reapOk",
+        "Krepi.Spec.Objects.KernelWitnesses.reapRejected",
+        "Krepi.Spec.Objects.KernelWitnesses.countOk",
+        "Krepi.Spec.Objects.KernelWitnesses.countRejected",
+        "Krepi.Spec.Objects.KernelWitnesses.reachableReaped"
+      ]
+    },
+    {
+      "module": "Krepi.Spec.Objects.Witnesses",
+      "feature": null,
+      "theorems": [
+        "Krepi.Spec.Objects.Witnesses.validateCapacitiesOk",
+        "Krepi.Spec.Objects.Witnesses.validateCapacitiesInvalidConfiguration",
+        "Krepi.Spec.Objects.Witnesses.validateCapacitiesInsufficientMemory",
+        "Krepi.Spec.Objects.Witnesses.priorityValidateStep1",
+        "Krepi.Spec.Objects.Witnesses.priorityValidateStep2",
+        "Krepi.Spec.Objects.Witnesses.allocationsOk",
+        "Krepi.Spec.Objects.Witnesses.rootLimitsOk",
+        "Krepi.Spec.Objects.Witnesses.newOk",
+        "Krepi.Spec.Objects.Witnesses.newInvalidConfiguration",
+        "Krepi.Spec.Objects.Witnesses.resolveOk",
+        "Krepi.Spec.Objects.Witnesses.resolveWrongPool",
+        "Krepi.Spec.Objects.Witnesses.resolveStaleReference",
+        "Krepi.Spec.Objects.Witnesses.priorityResolveStep1",
+        "Krepi.Spec.Objects.Witnesses.chooseOk",
+        "Krepi.Spec.Objects.Witnesses.chooseWrongPool",
+        "Krepi.Spec.Objects.Witnesses.choosePoolExhausted",
+        "Krepi.Spec.Objects.Witnesses.priorityChooseStep1",
+        "Krepi.Spec.Objects.Witnesses.occupyOk",
+        "Krepi.Spec.Objects.Witnesses.occupyWrongPool",
+        "Krepi.Spec.Objects.Witnesses.occupyInvalidState",
+        "Krepi.Spec.Objects.Witnesses.priorityOccupyStep1",
+        "Krepi.Spec.Objects.Witnesses.releaseOk",
+        "Krepi.Spec.Objects.Witnesses.releaseWrongPool",
+        "Krepi.Spec.Objects.Witnesses.releaseStaleReference",
+        "Krepi.Spec.Objects.Witnesses.releaseInvalidState",
+        "Krepi.Spec.Objects.Witnesses.priorityReleaseSteps",
+        "Krepi.Spec.Objects.Witnesses.countsOk",
+        "Krepi.Spec.Objects.Witnesses.checkOk",
+        "Krepi.Spec.Objects.Witnesses.checkQuotaExceeded",
+        "Krepi.Spec.Objects.Witnesses.chargeOk",
+        "Krepi.Spec.Objects.Witnesses.chargeQuotaExceeded",
+        "Krepi.Spec.Objects.Witnesses.creditOk",
+        "Krepi.Spec.Objects.Witnesses.creditInvalidState",
+        "Krepi.Spec.Objects.Witnesses.splitOk",
+        "Krepi.Spec.Objects.Witnesses.splitQuotaExceeded",
+        "Krepi.Spec.Objects.Witnesses.mergeOk",
+        "Krepi.Spec.Objects.Witnesses.mergeInvalidState",
+        "Krepi.Spec.Objects.Witnesses.startRootOk",
+        "Krepi.Spec.Objects.Witnesses.startRootInvalidState",
+        "Krepi.Spec.Objects.Witnesses.usageOk",
+        "Krepi.Spec.Objects.Witnesses.stageOk",
+        "Krepi.Spec.Objects.Witnesses.stageWriteSetFull",
+        "Krepi.Spec.Objects.Witnesses.commitOk",
+        "Krepi.Spec.Objects.Witnesses.commitInjectedFault",
+        "Krepi.Spec.Objects.Witnesses.discardOk",
+        "Krepi.Spec.Objects.Witnesses.notAlwaysRejecting",
+        "Krepi.Spec.Objects.Witnesses.notAlwaysSucceeding"
+      ]
     }
   ],
   "targets": [
@@ -2798,6 +2901,34 @@
             "owner-last-excluder"
           ]
         }
+      ]
+    },
+    {
+      "name": "objects",
+      "state": "planned",
+      "module": "Objects",
+      "feature": null,
+      "description": "The module objects of the provable core: the kinds of kernel objects with their pools, the identities and generations of their slots, the object part of the capacity record with its checks and the storage that the boot carves for it, the root's starting limits, the metadata quota records with their checks, charges, credits, splits and merges, and the write-set buffer with its staging, commit and discard. Each function of start_from refines its specification below Krepi.Spec.Objects: it returns the value that the specification gives, or the error that it gives in the same order, for every input of its machine widths, and a failure writes nothing. Planned: the functions do not exist yet, and the target names the roots that the contract of the component fixes.",
+      "start_from": [
+        "krepi_kernel::objects::validate_capacities",
+        "krepi_kernel::objects::Capacities::allocations",
+        "krepi_kernel::objects::Capacities::root_limits",
+        "krepi_kernel::objects::ObjectTable::new",
+        "krepi_kernel::objects::ObjectTable::resolve",
+        "krepi_kernel::objects::ObjectTable::choose",
+        "krepi_kernel::objects::ObjectTable::occupy",
+        "krepi_kernel::objects::ObjectTable::release",
+        "krepi_kernel::objects::QuotaRecord::check",
+        "krepi_kernel::objects::QuotaRecord::charge",
+        "krepi_kernel::objects::QuotaRecord::credit",
+        "krepi_kernel::objects::QuotaRecord::split",
+        "krepi_kernel::objects::QuotaRecord::merge",
+        "krepi_kernel::objects::QuotaRecord::start_root",
+        "krepi_kernel::objects::WriteSet::stage",
+        "krepi_kernel::objects::WriteSet::commit",
+        "krepi_kernel::objects::WriteSet::discard",
+        "krepi_kernel::objects::ObjectTable::counts",
+        "krepi_kernel::objects::QuotaRecord::usage"
       ]
     }
   ]
