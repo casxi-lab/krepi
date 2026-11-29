@@ -259,8 +259,12 @@ the abstract counts by construction; that the counts are what the
 capabilities, VM and creation components count is what their
 specifications, written later, are to align with these transitions, as the
 projection of their transitions on the state of this component
-([Dependencies](#dependencies)). The page-table pages are the starting state
-of each process record, which `occupy` writes and no transition charges.
+([Dependencies](#dependencies)). This divides the statement between the
+specifications and does not weaken it: on the four items that this
+component counts, the slots of its pools and the page-table pages, the
+statements are about its own state alone. The page-table pages are the
+starting state of each process record, which `occupy` writes and no
+transition charges.
 
 The layer states only the shape of these write sets on the state of this
 component: rights, the states of the lifetime of a process, waits, address
