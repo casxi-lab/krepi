@@ -77,7 +77,7 @@ loops, so none needs a proof that it returns.
 | --- | --- | --- | --- |
 | A `Bounds` keeps `Bounds.WellFormed`: both ranges meet rules 1 and 2 | `Bounds::new` (`BoundsNewWellFormed`) | No entry changes bounds; the private fields of guard 1 | `validate`, `set_return_values` and `set_return_registers`, whose rules read ends below $2^{64}$, so their arithmetic on `u64` gives the comparisons of the specification on `Nat` |
 | A completer writes a saved context only while it owns it, never while the thread executes at EL0 | The caller ([results of a call](contract.md#results-of-a-call), [state fields](contract.md#state-fields)) | - | The two write entries, whose refinement is sequential on their argument |
-| The return restores a context only after `validate` with the bounds of its thread passed | The composer of the return of the [address-space](../../memory/address-space/contract.md#entry-and-return) component | - | `RestoreOnlyValidated` of the model; no theorem of the target |
+| The return restores a context only after `validate` with the bounds of its thread passed | The composer of the return of the [address-space](../../memory/address-space/contract.md#entry-and-return) component | - | The model of the adapter, whose return is `validate` and the restore together (`RestoreOnlyValidated`); no theorem of the target |
 
 ### Compile-time guards
 
