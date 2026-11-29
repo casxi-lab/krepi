@@ -40,9 +40,10 @@ pinned separately, in `verification/toolchain.json`: a change to them runs
 `cargo xtask formal toolchain-check` and builds their image in CI, as
 [formal verification](docs/formal-verification.md#tool-checks) describes.
 
-`cargo xtask serial-capture` is a tool for the bench, not a check: it
-records what a board sends over a serial port into a new directory below
-`artifacts/`, with a receipt, and does not evaluate the board's boot.
+`cargo xtask serial-capture` is a local diagnostic tool, not a check, and
+what it records is not evidence: it records what a board sends over a
+serial port into a new directory below `artifacts/`, with a receipt, and
+does not evaluate the board's boot.
 [Testing](docs/conventions/testing.md#entry-points) describes what it does.
 
 `cargo xtask qemu <ELF>` is a tool as well, not a check: it runs an image on
@@ -226,8 +227,9 @@ the receipt of a check, never edited by hand
 ([known failures](docs/conventions/testing.md#known-failures)).
 
 Every Pi 5 receipt names the firmware, EEPROM and BL31 versions and the bench
-configuration from the firmware and lab registry (planned). Updating the
-firmware or changing the bench makes the affected receipts stale until they
+configuration from a row of the
+[firmware and lab registry](hil/registry.toml). A change of the firmware,
+the bench tool or the bench makes the affected receipts stale until they
 are obtained again.
 
 Tests do not depend on CPU speed, the wall clock or a fixed QEMU instruction
