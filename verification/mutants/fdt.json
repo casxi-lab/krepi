@@ -1,0 +1,60 @@
+{
+  "schema": 3,
+  "target": "fdt",
+  "commit": "304d4c3ce66405aac7c69ed91de706665950abce",
+  "operators": [
+    "equality",
+    "logical",
+    "method"
+  ],
+  "runs": [
+    {
+      "run": "1795891404-7-0",
+      "run_id": "46174690566",
+      "operators": [
+        "equality"
+      ],
+      "part": null,
+      "generated": 108,
+      "receipt_sha256": "e46cb1c77d72bf11d4f8334a677f14dc11e141bae18279852c13dde683156d4d",
+      "qualification_sha256": "df2ebbe2d8da3ed0fba1d4e8da060d6cb692f308743e839827ca796bef76d926"
+    },
+    {
+      "run": "1795891411-8-0",
+      "run_id": "46174690566",
+      "operators": [
+        "logical"
+      ],
+      "part": null,
+      "generated": 103,
+      "receipt_sha256": "f4d5060ce3e689af0ab0444c451ad27b371ad5074e7bc19ba483df88ef1ce7b8",
+      "qualification_sha256": "df2ebbe2d8da3ed0fba1d4e8da060d6cb692f308743e839827ca796bef76d926"
+    },
+    {
+      "run": "1795891417-8-0",
+      "run_id": "46174690566",
+      "operators": [
+        "method"
+      ],
+      "part": null,
+      "generated": 16,
+      "receipt_sha256": "8878cf65f2e7a07304379650d98a5e750957ea50c69ecacf61005343c1dfa6f8",
+      "qualification_sha256": "df2ebbe2d8da3ed0fba1d4e8da060d6cb692f308743e839827ca796bef76d926"
+    }
+  ],
+  "generated": 227,
+  "killed": 226,
+  "unbuildable": 0,
+  "not_unique": 8,
+  "survivors": [],
+  "untranslated": [
+    {
+      "point": "kernel/src/fdt/cpus.rs:144:55",
+      "operator": "logical",
+      "find": "] &&",
+      "replace": "] ||",
+      "receipt_sha256": "f4d5060ce3e689af0ab0444c451ad27b371ad5074e7bc19ba483df88ef1ce7b8",
+      "reason": "generated build: KrepiGen/Fdt/Funs.lean:1619:5: failed to synthesize"
+    }
+  ]
+}
