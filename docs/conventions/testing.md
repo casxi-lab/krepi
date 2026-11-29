@@ -85,10 +85,18 @@ such a check can fail.
 
 `cargo xtask check --slow` also runs the slow tests, described after the
 list. `cargo xtask check --skip-formal` records the formal step as
-`not run`, with the detail `--skip-formal`, and runs none of it. The
-options `--sequential`, `--slow`, `--skip-formal` and `--receipt <path>`
-can be combined and given in any order, before `check` as well as after it,
-as in `cargo xtask --slow check --sequential`.
+`not run`, with the detail `--skip-formal`, and runs none of it.
+`cargo xtask check --lanes <list>` runs only the steps of the lanes of
+`<list>`, names of `lint`, `debug`, `release` and `formal` separated by
+commas, each at most once, in their segments and order, so that without
+`lint` the second segment starts at once. It records the steps of the other
+lanes as `not run`, with the detail `--lanes`, the formal step too when
+`--skip-formal` is also given; with `formal`, `--skip-formal` keeps its own
+detail. The pull request and main lines below run the lanes of the check in
+two jobs; a receipt that leaves a lane out is no evidence by itself. The
+options `--sequential`, `--slow`, `--skip-formal`, `--lanes <list>` and
+`--receipt <path>` can be combined and given in any order, before `check`
+as well as after it, as in `cargo xtask --slow check --sequential`.
 
 The steps are:
 
@@ -296,17 +304,18 @@ without `--slow`.
 
 `cargo xtask check --receipt <path>` also writes a JSON receipt of the run to
 `<path>`, whether the check passes, fails or is interrupted. Its `format` is
-2. It records the mode, `parallel` or `sequential`, and whether the run
+3. It records the mode, `parallel` or `sequential`, and whether the run
 included the slow tests; the commit and whether the working tree was clean
 before and after the run; the result, `passed`, `failed` or `interrupted`,
 which a stop signal sets whatever the steps did, with the number of that
 signal or `null`; each lane with its segment and the names of its steps, a
-lane without steps with none; each step with its lane and status
+lane without steps with none; as `selected_lanes`, the lanes of `--lanes`,
+or every lane without it; each step with its lane and status
 (`passed`, `failed`, `tool failure`, `cancelled` or `not run`), the
 milliseconds from the start of the check to its start, `null` for a step
 that did not run, its duration, the reason of a failed, cancelled or
-tool-failure step, or the option `--skip-formal` of a formal step that it
-left `not run`, and the facts that it observed, such as the version output
+tool-failure step, or the option, `--skip-formal` or `--lanes`, that left
+it `not run`, and the facts that it observed, such as the version output
 of the tools that the toolchain step found, or for a step that runs
 libtest the count of its tests and its failed tests; the runner
 image (`ImageOS`, `ImageVersion`) and the GitHub Actions run
@@ -320,13 +329,17 @@ CI runs in lines, each a workflow of `.github/workflows/` on GitHub-hosted
   request to `main`, and the main line, the same workflow on every push to
   `main`. Its job `cargo xtask check` installs `clang-18` and
   `qemu-system-arm` from the Ubuntu archive and the toolchain of
-  `rust-toolchain.toml` with rustup, with its bare-metal target, pulls the
-  proof-tool image that `verification/image-pin.json` pins, runs the check,
-  requires the formal step of the receipt to have passed, as
-  `--skip-formal` would leave it `not run`, and uploads the receipt as the
+  `rust-toolchain.toml` with rustup, with its bare-metal target, runs the
+  check with `--lanes lint,debug,release` and uploads the receipt as the
   artifact `check-receipt-<commit>-<attempt>`. Whatever the check gave,
   the job also writes the known-failures ledger of its receipt and uploads
-  it as `known-failures-<commit>-<attempt>`. The job `qemu boot suite`
+  it as `known-failures-<commit>-<attempt>`. The job `formal step`
+  installs the toolchain in the same way, pulls the proof-tool image that
+  `verification/image-pin.json` pins, runs the check with `--lanes formal`,
+  requires the formal step of the receipt to have passed, as
+  `--skip-formal` would leave it `not run`, and uploads the receipt and the
+  ledger as `check-receipt-formal-<commit>-<attempt>` and
+  `known-failures-formal-<commit>-<attempt>`. The job `qemu boot suite`
   installs `qemu-system-arm` and the toolchain in the same way, runs
   `cargo xtask qemu-boot --output-dir artifacts/qemu-boot`, described
   below, and uploads that directory as the artifact
@@ -339,7 +352,7 @@ CI runs in lines, each a workflow of `.github/workflows/` on GitHub-hosted
   on a pull request, so that a pull request runs the smoke cases and the
   suites that it selects and `main` every suite, both without the slow
   cases, and uploads its report as `suite-<commit>-<attempt>`. The job
-  `check summary` runs after the other four whatever their outcome and
+  `check summary` runs after the other five whatever their outcome and
   succeeds only if each of them did. A push to a pull request cancels the
   run of its earlier head; runs on `main` are not cancelled.
 - The full line, `full.yml`, runs only when the label `full-check` is added
@@ -363,8 +376,9 @@ Every job of these lines has a `timeout-minutes`. In the jobs that run
 command also ends at a deadline that `timeout` sets one or two minutes
 before the limit of its job, counting for the check the 3-minute limit of
 the pull of the image before it, so that the uploads still run when the
-command takes too long: the check has 12 minutes of the 17 of its job on the
-pull request and main lines and 38 of 43 on the full and nightly lines.
+command takes too long: the check has 15 minutes of the 17 of the job
+`cargo xtask check` and 12 of the 17 of the job `formal step` on the pull
+request and main lines and 38 of 43 on the full and nightly lines.
 `cargo xtask qemu-boot` has such a deadline too, 8 minutes of the 10 of its
 job. The step starts the command as the last command of its
 script with `exec bash .github/scripts/deadline.sh`, so that this script is
@@ -393,10 +407,13 @@ the committed workflows and hold them to these limits, to the label of the
 full line as its only trigger, to `--slow` in the full and nightly lines
 only, to the one job named `cargo xtask check` and the summary of the pull
 request line, to the QEMU boot suite in a job of its own with a limit of 10
-minutes, which the summary waits for, to the pull of the pinned image
-within 3 minutes before the
-check and the requirement on its formal step after it in each job that runs
-the check, the job of the workflow `cache` included, to no mention of
+minutes, which the summary waits for, to the formal step in the job
+`formal step` with a limit of 17 minutes, which the summary waits for too,
+to each lane of the check in exactly one job of that line and to no pull of
+the image in its other jobs, to the pull of the pinned image within 3
+minutes before the check and the requirement on its formal step after it
+in each job that runs the formal step, the job of the workflow `cache`
+included, to no mention of
 `--skip-formal` in any workflow, in any letter case and comments included,
 to the flags of the containers of the formal step, which are the
 `GATE_FLAGS` of the formal workflows, to the list of workflows that the
@@ -506,16 +523,17 @@ most 2.8 GB, and at most 5.6 GB between a save and the deletion, within the
 these keys, paths, triggers, permissions and limits.
 
 The workflow `release` (`release.yml`) drafts a release of the check
-receipt and the images of one successful run of the workflow `check` on a
+receipts and the images of one successful run of the workflow `check` on a
 push to `main`, with their SHA-256 digests, and never publishes one. It runs
 only by hand, on `main`, with the ID of that run, best a run of the commit
 at the head of `main`: GitHub refuses the workflow token a release whose
 commit has workflow files that differ from those of the default branch.
 Its job `release assets`,
-with read permissions only, reads the run through the API, finds its two
-artifacts, `images-<commit>-<attempt>` and
-`check-receipt-<commit>-<attempt>`, exactly one of each, downloads them with
-`actions/download-artifact`, which checks the digest of each artifact, runs
+with read permissions only, reads the run through the API, finds its three
+artifacts, `images-<commit>-<attempt>`, `check-receipt-<commit>-<attempt>`
+and `check-receipt-formal-<commit>-<attempt>`, exactly one of each,
+downloads them with `actions/download-artifact`, which checks the digest of
+each artifact, runs
 `cargo xtask release-assets`, described below, and uploads the assets as
 `release-assets-<run>-<attempt>`. Its job `draft release`, the only job
 with a write permission, `contents: write`, runs no code of the repository.
@@ -835,7 +853,8 @@ stay `TIMEOUT` under the new rule, on a grid of jobs on which the new rule
 contains the old one, and on runs written for each rule.
 
 `cargo xtask release-assets --run <run.json> --images <dir> --receipt <file>
---output-dir <dir>` writes the assets of a draft release; it is not part of
+--formal-receipt <file> --output-dir <dir>` writes the assets of a draft
+release; it is not part of
 the check. `--run` is the run as the workflow `release` writes it with `jq`,
 with the fields of the `run` of the input of `cargo xtask run-record`: it
 must be a run of `.github/workflows/check.yml` on a push to `main` that
@@ -844,10 +863,13 @@ the directory of the artifact of its images: its `images.json` must be a
 record of `cargo xtask image` that names that commit for every image and
 gives each image a regular file of the directory by a plain name, with the
 size and SHA-256 of that file, and the directory holds no other file.
-`--receipt` is its check receipt, which must have `format` 2, that commit
-and the result `passed`. The command creates the new directory `<dir>`,
-copies the images, `images.json` and the receipt, as `check-receipt.json`,
-into it and writes `SHA256SUMS`: a line `<SHA-256>  <name>` for each of
+`--receipt` is its check receipt, which must have `format` 3, that commit
+and the result `passed`, and `--formal-receipt` the receipt of its job
+`formal step`, which must be such a receipt too, with `selected_lanes`
+`formal` alone and its formal step `passed`. The command creates the new
+directory `<dir>`, copies the images, `images.json` and the receipts, as
+`check-receipt.json` and `check-receipt-formal.json`, into it and writes
+`SHA256SUMS`: a line `<SHA-256>  <name>` for each of
 those files, in the order of their names, as `sha256sum --check` reads it.
 It prints the path of each file that it writes and exits with 0, or with 2
 after a usage error or a failure. Its unit tests run in the `test` step
@@ -1333,7 +1355,13 @@ for the test, or none; the entries of a step that did not record its tests
 stay as committed. Without `--output` it writes the ledger to standard
 output. A new failure is added by giving its finding to the command on
 the receipt of a check that recorded it, and a fixed test leaves the
-ledger when the command runs on a check in which it passed.
+ledger when the command runs on a check in which it passed. The pull request
+and main lines upload two ledgers: the job `cargo xtask check` that of its
+receipt, which records the steps `test` and `test-release`, as
+`known-failures-<commit>-<attempt>`, and the job `formal step` that of its
+receipt, which records the step `formal`, as
+`known-failures-formal-<commit>-<attempt>`; each keeps the committed
+entries of the other steps.
 
 ## Board runs
 

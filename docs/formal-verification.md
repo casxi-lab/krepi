@@ -2860,7 +2860,11 @@ The required checks are `cargo xtask check`, `check summary`,
 `formal leanchecker` and `formal comparator`. Each counts with its newest
 run on the head, so an event after the gate ran that fails the verdicts,
 such as an edit of the description, blocks the merge until the label
-`full-check` is added again. The head must contain `main`, so after `main`
+`full-check` is added again. `check summary` waits for the job
+`formal step` of the workflow `check`, which runs the formal step of
+`cargo xtask check` alone ([vectors in CI](#vectors-in-ci)), so a run of
+that workflow passes only when that step passed in the receipt of that job
+and the summary succeeded. The head must contain `main`, so after `main`
 moves a pull request is updated before it merges, and one whose change
 affects the gate runs the gate again. Merging with GitHub and pushing a
 merge made locally to `main` are both refused until the checks pass. The
@@ -4201,8 +4205,11 @@ only the Docker client. The image runs executables built on the host, so the
 step needs a linux-aarch64 host with Docker and the pinned image: without
 one of them, or without Lake in the image, it ends as a tool failure, which
 fails the check like a failed step. `--skip-formal` records the step as not
-run; no workflow passes it, and the workflows that run the check pull the
-pinned image before it and require the step to have passed in its receipt.
+run; no workflow passes it, and the jobs that run the step pull the pinned
+image before the check and require the step to have passed in its receipt.
+In the pull request and main lines that is the job `formal step` of the
+workflow `check`, which runs the check with `--lanes formal`, while the job
+`cargo xtask check` runs its other lanes without the image.
 Since the check is required, a failed comparison blocks a merge. Selecting
 the components one by one and a receipt of the comparison are planned.
 

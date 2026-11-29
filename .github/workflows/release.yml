@@ -1,10 +1,10 @@
-# Drafts a release of the check receipt and the images of one successful run
+# Drafts a release of the check receipts and the images of one successful run
 # of the workflow check on a push to main, with their SHA-256 digests. A
 # person with write access starts it by hand on main with the ID of that
 # run, best a run of the commit at the head of main: GitHub refuses the
 # workflow token a release whose commit has workflow files that differ from
 # those of the default branch. The job `release assets` reads the run and
-# its two artifacts with read permissions only, checks them with
+# its three artifacts with read permissions only, checks them with
 # `cargo xtask release-assets`, which writes SHA256SUMS, and uploads the
 # assets as an artifact of this run. The job `draft release`, the only job
 # with a write permission, runs no code of the repository: it checks the
@@ -65,7 +65,7 @@ jobs:
 
       # The artifacts of the run are those of the attempt that uploaded
       # them; the run must have exactly one artifact of the images and one of
-      # the receipt of its commit.
+      # each receipt of its commit.
       - name: Read the run and find its artifacts
         id: artifacts
         env:
@@ -93,10 +93,12 @@ jobs:
           }
           images=$(pick images)
           receipt=$(pick check-receipt)
+          formal=$(pick check-receipt-formal)
           {
             echo "commit=$commit"
             echo "images=$images"
             echo "receipt=$receipt"
+            echo "formal=$formal"
           } >> "$GITHUB_OUTPUT"
 
       # The action checks the digest of each artifact that it downloads.
@@ -116,10 +118,18 @@ jobs:
           github-token: ${{ github.token }}
           path: artifacts/release-input/receipt
 
-      - name: Check the run, the images and the receipt and write the assets
+      - name: Download the receipt of the formal job
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          artifact-ids: ${{ steps.artifacts.outputs.formal }}
+          run-id: ${{ steps.run.outputs.id }}
+          github-token: ${{ github.token }}
+          path: artifacts/release-input/formal
+
+      - name: Check the run, the images and the receipts and write the assets
         run: |
           cargo xtask release-assets --run artifacts/release-input/run.json \
-            --images artifacts/release-input/images \
+            --images artifacts/release-input/images --formal-receipt artifacts/release-input/formal/check-receipt.json \
             --receipt artifacts/release-input/receipt/check-receipt.json --output-dir artifacts/release
 
       - name: Upload the assets
@@ -187,7 +197,7 @@ jobs:
           gh api --method POST "repos/$GITHUB_REPOSITORY/releases" \
             -f tag_name="$tag" -f target_commitish="$COMMIT" \
             -f name="Check receipt and images of ${COMMIT:0:12}" \
-            -f body="The check receipt and the images of the run $RUN_ID of the workflow check on the commit $COMMIT of main, with their SHA-256 digests in SHA256SUMS." \
+            -f body="The check receipts and the images of the run $RUN_ID of the workflow check on the commit $COMMIT of main, with their SHA-256 digests in SHA256SUMS." \
             -F draft=true -F prerelease=true -f make_latest=false > ../release.json
           id=$(jq -r .id ../release.json)
           if [[ ! "$id" =~ ^[1-9][0-9]*$ ]] || ! jq -e '.draft == true and .published_at == null' ../release.json > /dev/null; then

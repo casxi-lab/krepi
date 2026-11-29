@@ -465,6 +465,7 @@ mod tests {
                 slow: false,
                 skip_formal: false,
                 receipt: Some(path.clone()),
+                lanes: Lane::ALL.to_vec(),
             };
             assert_eq!(run(&scratch.0, &options, &[formal(programs)]), 1, "{case}");
             let receipt = receipt(&path);

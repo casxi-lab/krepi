@@ -9,6 +9,7 @@
 
 use yaml_rust2::{Yaml, YamlLoader};
 
+use super::Lane;
 use crate::repo::Tree;
 
 /// The workflow files of the lines and of the record workflow.
@@ -364,7 +365,10 @@ fn the_pull_request_line_keeps_its_required_check_and_its_summary() {
     assert!(check["on"]["pull_request"].as_hash().is_some());
     let summary = &check["jobs"]["summary"];
     assert_eq!(summary["name"].as_str(), Some(SUMMARY));
-    assert_eq!(needs(summary), ["check", "qemu-boot", "image", "suite"]);
+    assert_eq!(
+        needs(summary),
+        ["check", "formal", "qemu-boot", "image", "suite"]
+    );
     assert_eq!(summary["if"].as_str(), Some("always()"));
     assert_eq!(needs(&check["jobs"]["suite"]), ["image"]);
     let group = check["concurrency"]["group"].as_str().expect("the group");
@@ -430,14 +434,125 @@ fn the_qemu_boot_suite_runs_in_a_job_of_its_own_that_the_summary_waits_for() {
     assert_eq!(qemu_boot_problems(&parse(text)), Vec::<String>::new());
     // A summary that does not wait for the job.
     let unwaited = text.replace(
-        "needs: [check, qemu-boot, image, suite]",
-        "needs: [check, image, suite]",
+        "needs: [check, formal, qemu-boot, image, suite]",
+        "needs: [check, formal, image, suite]",
     );
     assert_ne!(unwaited, text);
     assert_eq!(
         qemu_boot_problems(&parse(&unwaited)),
         ["check summary does not wait for job qemu-boot"]
     );
+}
+
+/// The job of the pull request line that runs the formal lane of the check,
+/// with its name and its limit in minutes.
+const FORMAL_JOB: (&str, &str, i64) = ("formal", "formal step", 17);
+
+/// The names of the lanes that the check of `job` runs: those of its
+/// `--lanes`, every lane without it, and none when no step runs the check.
+fn check_lanes(job: &Yaml) -> Vec<String> {
+    let lines = scripts_of(job).into_iter().flat_map(logical_lines);
+    let Some(line) = lines
+        .into_iter()
+        .find(|line| main_command(line) == Some("check"))
+    else {
+        return Vec::new();
+    };
+    let words = Vec::from_iter(line.split_whitespace());
+    match words.iter().position(|word| *word == "--lanes") {
+        Some(at) => (words.get(at + 1).into_iter())
+            .flat_map(|list| list.split(','))
+            .map(str::to_string)
+            .collect(),
+        None => Lane::ALL.map(|lane| lane.name().to_string()).into(),
+    }
+}
+
+/// The problems of the formal step in the pull request line `document`: the
+/// job [`FORMAL_JOB`] pulls the image, runs the check and requires its formal
+/// step ([`formal_step_problems`]), the summary waits for it, no other job
+/// pulls the image, and each lane of the check runs in one job.
+fn formal_job_problems(document: &Yaml) -> Vec<String> {
+    let (key, name, limit) = FORMAL_JOB;
+    let job = &document["jobs"][key];
+    let mut problems = Vec::new();
+    if job["name"].as_str() != Some(name) || job["timeout-minutes"].as_i64() != Some(limit) {
+        problems.push(format!(
+            "no job {key} named {name} with a limit of {limit} minutes"
+        ));
+    }
+    let formal = formal_step_problems(job).into_iter();
+    problems.extend(formal.map(|problem| format!("job {key}: {problem}")));
+    if !needs(&document["jobs"]["summary"]).contains(&key) {
+        problems.push(format!("{SUMMARY} does not wait for job {key}"));
+    }
+    let mut runs = Vec::new();
+    for (other, job) in jobs(document) {
+        if other != key && scripts_of(job).contains(&PULL) {
+            problems.push(format!("job {other} pulls the proof-tool image"));
+        }
+        runs.extend(check_lanes(job).into_iter().map(|lane| (lane, other)));
+    }
+    for lane in Lane::ALL.map(Lane::name) {
+        let by = Vec::from_iter(
+            runs.iter()
+                .filter(|(name, _)| name == lane)
+                .map(|run| run.1),
+        );
+        match by.len() {
+            0 => problems.push(format!("the lane {lane} runs in no job")),
+            1 => {}
+            _ => problems.push(format!("the lane {lane} runs in jobs {}", by.join(" and "))),
+        }
+    }
+    problems
+}
+
+#[test]
+fn the_formal_step_runs_in_a_job_of_its_own_and_each_lane_in_one_job() {
+    let tree = Tree::load(&crate::repo::root()).expect("the tracked files");
+    let text = tree.text(LINES[0]).expect("tracked");
+    assert_eq!(formal_job_problems(&parse(text)), Vec::<String>::new());
+    // The job uploads its receipt and its ledger by the names that the
+    // workflow release and the documentation give.
+    let document = parse(text);
+    let uploads = steps_using(&document["jobs"]["formal"], "actions/upload-artifact");
+    let names = Vec::from_iter(uploads.iter().map(|step| step["with"]["name"].as_str()));
+    let commit = "${{ github.event.pull_request.head.sha || github.sha }}";
+    let named = |kind| format!("{kind}-formal-{commit}-${{{{ github.run_attempt }}}}");
+    let expected = ["check-receipt", "known-failures"].map(named);
+    assert_eq!(names, expected.each_ref().map(|name| Some(name.as_str())));
+    let require =
+        format!("      - name: Require the formal step to have passed\n        run: {REQUIRE}\n\n");
+    let check = "      - name: Run cargo xtask check\n        run: exec bash .github/scripts/deadline.sh 15m";
+    let pull = format!("      - name: Pull\n        run: {PULL}\n\n{check}");
+    let cases = [
+        (
+            text.replace(&require, ""),
+            "job formal: the check is not next to the step `Require the formal step to have \
+             passed` as it should be",
+        ),
+        (
+            text.replace(", formal, qemu-boot", ", qemu-boot"),
+            "check summary does not wait for job formal",
+        ),
+        (
+            text.replace("--lanes lint,debug,release", "--lanes lint,debug"),
+            "the lane release runs in no job",
+        ),
+        (
+            text.replace("--lanes formal", "--lanes release,formal"),
+            "the lane release runs in jobs check and formal",
+        ),
+        (
+            text.replace(check, &pull),
+            "job check pulls the proof-tool image",
+        ),
+    ];
+    for (changed, problem) in cases {
+        assert_ne!(changed, text, "{problem}");
+        assert_eq!(formal_job_problems(&parse(&changed)), [problem]);
+    }
 }
 
 /// The retention of the artifacts of a job that runs on `main` and
@@ -449,7 +564,7 @@ const BY_RECORD: &str = "${{ steps.record.outputs.retention }}";
 
 /// Every upload step of the tracked workflows: the file, the key of the
 /// job, the name of the step and its `retention-days` as written.
-const RETENTION: [(&str, &str, &str, &str); 34] = [
+const RETENTION: [(&str, &str, &str, &str); 36] = [
     (
         ".github/workflows/check.yml",
         "check",
@@ -459,6 +574,18 @@ const RETENTION: [(&str, &str, &str, &str); 34] = [
     (
         ".github/workflows/check.yml",
         "check",
+        "Upload the known-failures ledger",
+        BY_REF,
+    ),
+    (
+        ".github/workflows/check.yml",
+        "formal",
+        "Upload the receipt",
+        BY_REF,
+    ),
+    (
+        ".github/workflows/check.yml",
+        "formal",
         "Upload the known-failures ledger",
         BY_REF,
     ),
@@ -2704,9 +2831,9 @@ fn every_main_command_of_the_lines_runs_under_its_deadline() {
         count += main;
     }
     // The check, the images and the suite of the pull request, full and
-    // nightly lines, the QEMU boot suite of the pull request line, and the
-    // images and the suite of the weekly line.
-    assert_eq!(count, 12);
+    // nightly lines, the formal step and the QEMU boot suite of the pull
+    // request line, and the images and the suite of the weekly line.
+    assert_eq!(count, 13);
     // The script passes both stop signals on to `timeout`, which it starts
     // with SIGINT not ignored, and waits for the command.
     let tree = Tree::load(&crate::repo::root()).expect("the tracked files");
@@ -3354,7 +3481,7 @@ fn formal_step_problems(job: &Yaml) -> Vec<String> {
 #[test]
 fn the_lines_pull_the_pinned_image_and_require_the_formal_step() {
     for (path, key) in [
-        (LINES[0], "check"),
+        (LINES[0], "formal"),
         (LINES[1], "check"),
         (LINES[2], "check"),
         (CACHE, "build"),
@@ -3495,7 +3622,10 @@ fn the_caches_are_restored_by_the_lines_and_saved_only_from_main() {
         .collect();
     let mut expected = Vec::new();
     for (path, keys) in [
-        (LINES[0], &["check", "qemu-boot", "image", "suite"][..]),
+        (
+            LINES[0],
+            &["check", "formal", "qemu-boot", "image", "suite"][..],
+        ),
         (LINES[1], &["check", "image", "suite"]),
         (LINES[2], &["check", "image", "suite"]),
         (LINES[3], &["image", "suite"]),
@@ -3676,6 +3806,12 @@ fn the_release_workflow_runs_on_main_by_hand_and_only_drafts() {
         script.contains("cargo xtask release-assets --run"),
         "{script}"
     );
+    // It takes the receipt of the formal job beside the check receipt.
+    assert!(
+        script.contains("formal=$(pick check-receipt-formal)"),
+        "{script}"
+    );
+    assert!(script.contains(" --formal-receipt artifacts/release-input/formal/"));
     assert!(
         script.contains("cargo xtask run-record --id \"$INPUT_RUN\""),
         "{script}"

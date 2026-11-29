@@ -6,7 +6,8 @@
 //! started, whether the working tree was clean before and after the run, the
 //! result (`passed`, `failed` or `interrupted`) with the number of the stop
 //! signal or `null`, the lanes with the names of their steps (a lane without
-//! steps is listed with none), and each step with its lane, status (`passed`,
+//! steps is listed with none), the lanes that the run selected (every lane
+//! without `--lanes`), and each step with its lane, status (`passed`,
 //! `failed`, `tool failure`, `cancelled` or `not run`), the milliseconds from
 //! the start of the check to its start (`null` for a step that did not run),
 //! its duration, the detail of a failed, cancelled or tool failure step, or
@@ -28,7 +29,7 @@ use serde_json::{Map, Value, json};
 use crate::check::{Outcome, Report, Status};
 
 /// The version of the receipt format.
-pub const FORMAT: u32 = 2;
+pub const FORMAT: u32 = 3;
 
 /// The variables that name the runner image. GitHub-hosted runners set them
 /// in `/etc/environment`, which is read when the process environment lacks
@@ -199,6 +200,7 @@ pub fn render(
         "result": report.verdict().name(),
         "signal": report.signal,
         "lanes": lanes,
+        "selected_lanes": Vec::from_iter(report.selected.iter().map(|lane| lane.name())),
         "steps": steps,
         "image": variables(&environment.image),
         "github": variables(&environment.github),
@@ -292,6 +294,7 @@ mod tests {
                 lane(Lane::Release, vec!["test-release"]),
                 lane(Lane::Formal, vec![]),
             ],
+            selected: Lane::ALL.to_vec(),
             outcomes,
             elapsed: Duration::from_secs(20),
             signal: None,
@@ -339,7 +342,7 @@ mod tests {
             Some("ImageOS=ubuntu24-arm64\n"),
         );
         let expected = r#"{
-  "format": 2,
+  "format": 3,
   "command": "cargo xtask check",
   "mode": "parallel",
   "slow": true,
@@ -377,6 +380,12 @@ mod tests {
       "segment": 2,
       "steps": []
     }
+  ],
+  "selected_lanes": [
+    "lint",
+    "debug",
+    "release",
+    "formal"
   ],
   "steps": [
     {

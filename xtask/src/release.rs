@@ -1,10 +1,10 @@
 //! `cargo xtask release-assets`: the assets of a draft release, which are the
-//! check receipt and the images of one run of the workflow `check` on a push
-//! to `main`, with their SHA-256 digests.
+//! check receipt, the receipt of the formal job and the images of one run of
+//! the workflow `check` on a push to `main`, with their SHA-256 digests.
 //!
 //! ```sh
 //! cargo xtask release-assets --run RUN.json --images DIR --receipt FILE \
-//!     --output-dir DIR
+//!     --formal-receipt FILE --output-dir DIR
 //! ```
 //!
 //! `--run` names the run as the workflow `release` writes it with `jq` from
@@ -18,14 +18,17 @@
 //! the size and SHA-256 of that file; the directory holds no other file.
 //! `--receipt` names the check receipt of that run, which must have the
 //! receipt format of `cargo xtask check`, the commit of the run and the
-//! result `passed`.
+//! result `passed`. `--formal-receipt` names the receipt of the check of the
+//! formal job of that run, which must be such a receipt too, with the formal
+//! lane alone selected and its formal step passed.
 //!
 //! The command creates the directory `--output-dir`, which must not exist,
-//! copies the images, `images.json` and the receipt, as [`RECEIPT`], into
-//! it, and writes [`SUMS`]: one line `<SHA-256>  <name>` for each of those
-//! files, in the order of their names, which `sha256sum --check` reads. It
-//! prints the path of each file that it writes and exits with 0, or with 2
-//! after a usage error or a failure, which it reports on standard error.
+//! copies the images, `images.json` and the receipts, as [`RECEIPT`] and
+//! [`FORMAL_RECEIPT`], into it, and writes [`SUMS`]: one line
+//! `<SHA-256>  <name>` for each of those files, in the order of their names,
+//! which `sha256sum --check` reads. It prints the path of each file that it
+//! writes and exits with 0, or with 2 after a usage error or a failure, which
+//! it reports on standard error.
 
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -41,6 +44,8 @@ use crate::{image, receipt};
 pub const WORKFLOW: &str = ".github/workflows/check.yml";
 /// The name of the check receipt among the assets.
 pub const RECEIPT: &str = "check-receipt.json";
+/// The name of the receipt of the formal job among the assets.
+pub const FORMAL_RECEIPT: &str = "check-receipt-formal.json";
 /// The digests of the assets.
 pub const SUMS: &str = "SHA256SUMS";
 
@@ -113,7 +118,8 @@ fn checked_images(dir: &Path, commit: &str) -> Result<image::Record, String> {
                 shown(&image.name)
             ));
         }
-        if [image::RECORD, RECEIPT, SUMS].contains(&name.as_str()) || files.contains(name) {
+        let taken = [image::RECORD, RECEIPT, FORMAL_RECEIPT, SUMS];
+        if taken.contains(&name.as_str()) || files.contains(name) {
             return Err(format!(
                 "the file {name} of the image {} is taken",
                 shown(&image.name)
@@ -164,8 +170,9 @@ fn checked_images(dir: &Path, commit: &str) -> Result<image::Record, String> {
     Ok(record)
 }
 
-/// The check receipt `text`, checked against the commit `commit`.
-fn checked_receipt(path: &Path, commit: &str) -> Result<String, String> {
+/// The check receipt at `path`, checked against the commit `commit`, as text
+/// and as JSON.
+fn checked_receipt(path: &Path, commit: &str) -> Result<(String, Value), String> {
     let text = fs::read_to_string(path)
         .map_err(|error| format!("cannot read {}: {error}", path.display()))?;
     let value: Value =
@@ -193,32 +200,54 @@ fn checked_receipt(path: &Path, commit: &str) -> Result<String, String> {
             field("result")
         ));
     }
+    Ok((text, value))
+}
+
+/// The receipt of the formal job at `path`: a check receipt of the commit
+/// `commit` of the formal lane alone, whose formal step passed.
+fn checked_formal_receipt(path: &Path, commit: &str) -> Result<String, String> {
+    let (text, value) = checked_receipt(path, commit)?;
+    if value["selected_lanes"] != serde_json::json!(["formal"]) {
+        return Err(format!(
+            "{}: the selected lanes are {}, not the formal lane alone",
+            path.display(),
+            value["selected_lanes"]
+        ));
+    }
+    let steps = value["steps"].as_array().into_iter().flatten();
+    let formal = Vec::from_iter(steps.filter(|step| step["name"] == "formal"));
+    if !matches!(&formal[..], [step] if step["status"] == "passed") {
+        return Err(format!("{}: the formal step did not pass", path.display()));
+    }
     Ok(text)
 }
 
-/// Checks `run`, the images in `images` and the receipt at `receipt_path`,
-/// and writes the assets with [`SUMS`] into the new directory `output`; the
-/// files that it wrote, [`SUMS`] last.
+/// Checks `run`, the images in `images`, the check receipt at `receipt_path`
+/// and the receipt of the formal job at `formal_path`, and writes the assets
+/// with [`SUMS`] into the new directory `output`; the files that it wrote,
+/// [`SUMS`] last.
 pub fn write(
     run: &RunData,
     images: &Path,
     receipt_path: &Path,
+    formal_path: &Path,
     output: &Path,
 ) -> Result<Vec<PathBuf>, String> {
     if let Some(problem) = run_problem(run) {
         return Err(problem);
     }
     let record = checked_images(images, &run.head_sha)?;
-    let receipt = checked_receipt(receipt_path, &run.head_sha)?;
+    let (receipt, _) = checked_receipt(receipt_path, &run.head_sha)?;
+    let formal = checked_formal_receipt(formal_path, &run.head_sha)?;
     image::create_new(output)?;
-    let mut names = vec![image::RECORD.to_string(), RECEIPT.to_string()];
+    let mut names = Vec::from([image::RECORD, RECEIPT, FORMAL_RECEIPT].map(str::to_string));
     names.extend(record.images.iter().map(|image| image.file.clone()));
     for name in &names {
         let target = output.join(name);
-        let written = if name == RECEIPT {
-            fs::write(&target, &receipt)
-        } else {
-            fs::copy(images.join(name), &target).map(|_| ())
+        let written = match name.as_str() {
+            RECEIPT => fs::write(&target, &receipt),
+            FORMAL_RECEIPT => fs::write(&target, &formal),
+            _ => fs::copy(images.join(name), &target).map(|_| ()),
         };
         written.map_err(|error| format!("cannot write {}: {error}", target.display()))?;
     }
@@ -258,6 +287,10 @@ fn cli() -> clap::Command {
         ))
         .arg(path("images", "The directory of the images of the run"))
         .arg(path("receipt", "The check receipt of the run"))
+        .arg(path(
+            "formal-receipt",
+            "The receipt of the formal job of the run",
+        ))
         .arg(path("output-dir", "New directory for the assets"))
 }
 
@@ -278,8 +311,9 @@ pub fn command(args: &[&str]) -> ExitCode {
         }
     };
     let path = |name: &str| matches.get_one::<PathBuf>(name).expect("required");
-    let result = read_run(path("run"))
-        .and_then(|run| write(&run, path("images"), path("receipt"), path("output-dir")));
+    let [images, receipt, formal, output] =
+        ["images", "receipt", "formal-receipt", "output-dir"].map(path);
+    let result = read_run(path("run")).and_then(|run| write(&run, images, receipt, formal, output));
     match result {
         Ok(written) => {
             for file in written {

@@ -12,7 +12,8 @@
 //! `--sequential` runs every step in one lane instead, in the order of
 //! [`steps`], which is also the order of the summary and of the receipt; each
 //! step keeps its lane there. `--skip-formal` records the formal step as not
-//! run, which CI does not accept.
+//! run, which CI does not accept. `--lanes` runs the steps of the lanes that
+//! it lists and records the others as not run ([`select`]).
 //!
 //! Once a step fails or ends as a tool failure, or SIGINT, SIGTERM or SIGHUP
 //! (unless it is ignored) reaches the check, no further step or command
@@ -117,6 +118,9 @@ pub enum Action {
     Internal(Check),
     /// Run a step that supervises its own commands.
     Supervised(Supervisor),
+    /// Record the step as not run because an option, which is the detail,
+    /// asked for that.
+    Skip(&'static str),
 }
 
 /// A lane of the check: a sequence of steps that runs beside the other lanes
@@ -141,6 +145,24 @@ impl Lane {
             Lane::Release => "release",
             Lane::Formal => "formal",
         }
+    }
+
+    /// The lanes of `list`, names of lanes separated by commas, each at most
+    /// once, in the order of [`Lane::ALL`].
+    pub fn list(list: &str) -> Result<Vec<Lane>, String> {
+        let mut lanes = Vec::new();
+        for name in list.split(',') {
+            match Lane::ALL.into_iter().find(|lane| lane.name() == name) {
+                None => return Err(format!("{name:?} is not lint, debug, release or formal")),
+                Some(lane) if lanes.contains(&lane) => {
+                    return Err(format!("the lane {name} is given twice"));
+                }
+                Some(lane) => lanes.push(lane),
+            }
+        }
+        Ok(Vec::from_iter(
+            Lane::ALL.into_iter().filter(|lane| lanes.contains(lane)),
+        ))
     }
 
     /// The segment of the lane: the lint lane runs first, alone, and the
@@ -273,6 +295,8 @@ pub struct Report {
     pub mode: Mode,
     pub slow: bool,
     pub layout: Vec<LaneSteps>,
+    /// The lanes whose steps the run selected, every lane without `--lanes`.
+    pub selected: Vec<Lane>,
     /// One outcome per step, in the order of the steps.
     pub outcomes: Vec<Outcome>,
     /// The time from the start of the first step until the last one ended.
@@ -425,6 +449,19 @@ pub fn steps(slow: bool, skip_formal: bool) -> Vec<Step> {
             action: Action::Supervised(formal::step(skip_formal)),
         },
     ]
+}
+
+/// `steps` with each step of a lane that `lanes` leaves out recorded as not
+/// run, with the option `--lanes` as the detail.
+pub fn select(steps: Vec<Step>, lanes: &[Lane]) -> Vec<Step> {
+    let skip = |step: Step| match lanes.contains(&step.lane) {
+        true => step,
+        false => Step {
+            action: Action::Skip("--lanes"),
+            ..step
+        },
+    };
+    steps.into_iter().map(skip).collect()
 }
 
 /// The workflows step on the tracked files; the files it read become facts.
@@ -682,6 +719,8 @@ pub struct Options {
     pub slow: bool,
     pub skip_formal: bool,
     pub receipt: Option<PathBuf>,
+    /// The lanes of `--lanes`, or every lane without it.
+    pub lanes: Vec<Lane>,
 }
 
 /// The command line of `cargo xtask check`.
@@ -720,6 +759,16 @@ fn cli() -> clap::Command {
                 )
                 .value_parser(value_parser!(PathBuf)),
         )
+        .arg(
+            Arg::new("lanes")
+                .long("lanes")
+                .value_name("LIST")
+                .help(
+                    "Run only the steps of the lanes of LIST, names of lint, debug, release and \
+                     formal separated by commas, and record the other steps as not run",
+                )
+                .value_parser(Lane::list),
+        )
 }
 
 /// The arguments of the check when `args`, the arguments of `cargo xtask`,
@@ -757,6 +806,7 @@ fn options(args: &[&str]) -> Result<Options, clap::Error> {
         slow: matches.get_flag("slow"),
         skip_formal: matches.get_flag("skip-formal"),
         receipt: matches.get_one::<PathBuf>("receipt").cloned(),
+        lanes: (matches.get_one::<Vec<Lane>>("lanes").cloned()).unwrap_or(Lane::ALL.to_vec()),
     })
 }
 
@@ -770,7 +820,7 @@ pub fn command(root: PathBuf, args: &[&str]) -> ExitCode {
             ExitCode::from(u8::try_from(error.exit_code()).unwrap_or(2))
         }
         Ok(options) => {
-            let steps = steps(options.slow, options.skip_formal);
+            let steps = select(steps(options.slow, options.skip_formal), &options.lanes);
             ExitCode::from(run(&root, &options, &steps))
         }
     }
@@ -817,6 +867,7 @@ pub fn run(root: &Path, options: &Options, steps: &[Step]) -> u8 {
         mode,
         slow: options.slow,
         layout: layout(steps),
+        selected: options.lanes.clone(),
         outcomes: ran.outcomes,
         elapsed: ran.elapsed,
         signal: process::stop_signal(),
@@ -1609,6 +1660,7 @@ mod tests {
             slow: true,
             skip_formal: true,
             receipt: Some(PathBuf::from("p")),
+            lanes: Lane::ALL.to_vec(),
         };
         // Every order of the four options.
         let orders = (0..256).map(|n| [n % 4, n / 4 % 4, n / 16 % 4, n / 64]);
@@ -1637,6 +1689,7 @@ mod tests {
             slow: false,
             skip_formal: false,
             receipt: None,
+            lanes: Lane::ALL.to_vec(),
         };
         assert_eq!(options(&[]).expect("no option"), none);
         let slow = options(&["--slow"]).expect("one option");
@@ -1700,6 +1753,103 @@ mod tests {
         }
     }
 
+    #[test]
+    fn the_lanes_option_runs_its_lanes_and_records_the_other_steps_as_not_run() {
+        // The names of lanes, once each and in any order, in the order of the
+        // lanes; every lane without the option.
+        let lanes = |line: &[&str]| options(line).map(|options| options.lanes);
+        let given = lanes(&["--lanes", "formal,lint"]).expect("two lanes");
+        assert_eq!(given, [Lane::Lint, Lane::Formal]);
+        assert_eq!(lanes(&[]).expect("no option"), Lane::ALL);
+        for wrong in ["", "lint,", "lint,lint", "fast", "Lint", "lint debug"] {
+            let error = lanes(&["--lanes", wrong]).expect_err("a usage error");
+            assert_eq!(error.exit_code(), 2, "{wrong:?}");
+        }
+        let twice = lanes(&["--lanes", "lint", "--lanes", "debug"]);
+        assert_eq!(twice.expect_err("a usage error").exit_code(), 2);
+        let help = options(&["--help"]).expect_err("help").to_string();
+        assert!(help.contains("--lanes <LIST>"), "{help}");
+        // The steps that a selection leaves out, with the detail, whatever
+        // --skip-formal says of the formal step.
+        let skipped = |steps: Vec<Step>| {
+            let skip = |step: Step| match step.action {
+                Action::Skip(option) => Some((step.name, option)),
+                _ => None,
+            };
+            Vec::from_iter(steps.into_iter().filter_map(skip))
+        };
+        assert_eq!(
+            skipped(select(steps(false, true), &Lane::ALL)),
+            Vec::<(&str, &str)>::new()
+        );
+        let others = ORDER.into_iter().filter(|name| *name != "test-release");
+        let expected = Vec::from_iter(others.map(|name| (name, "--lanes")));
+        assert_eq!(
+            skipped(select(steps(true, true), &[Lane::Release])),
+            expected
+        );
+        // Runs of a step in each lane, of the debug and formal lanes, in both
+        // modes; the receipt lists every lane and the selected ones.
+        for mode in [None, Some("--sequential")] {
+            let scratch = Scratch::temporary("lanes");
+            let path = scratch.0.join("receipt.json").display().to_string();
+            let mut line = vec!["--lanes", "debug,formal", "--receipt", path.as_str()];
+            line.extend(mode);
+            let options = options(&line).expect("the options");
+            let fake = |lane: Lane| Step {
+                name: lane.name(),
+                lane,
+                action: Action::Internal(Box::new(|_, _| Ok(()))),
+            };
+            let steps = select(Lane::ALL.map(fake).into(), &options.lanes);
+            assert_eq!(run(&scratch.0, &options, &steps), 0);
+            let text = fs::read_to_string(&path).expect("the receipt");
+            let receipt: Value = serde_json::from_str(&text).expect("JSON");
+            assert_eq!(receipt["format"], 3);
+            assert_eq!(receipt["result"], "passed");
+            assert_eq!(
+                receipt["selected_lanes"],
+                serde_json::json!(["debug", "formal"])
+            );
+            assert_eq!(receipt["lanes"].as_array().map(Vec::len), Some(4));
+            let steps = receipt["steps"].as_array().expect("the steps");
+            let shown = Vec::from_iter(steps.iter().map(|step| {
+                let detail = step.get("detail").and_then(Value::as_str);
+                (step["status"].as_str(), detail, step["offset_ms"].is_null())
+            }));
+            let not_run = (Some("not run"), Some("--lanes"), true);
+            let passed = (Some("passed"), None, false);
+            assert_eq!(shown, [not_run, passed, not_run, passed], "{mode:?}");
+        }
+        // The formal lane alone with --skip-formal: the formal step keeps the
+        // detail of that option.
+        let scratch = Scratch::temporary("lanes-formal");
+        let path = scratch.0.join("receipt.json").display().to_string();
+        let options = options(&[
+            "--lanes",
+            "formal",
+            "--skip-formal",
+            "--receipt",
+            path.as_str(),
+        ]);
+        let options = options.expect("the options");
+        let steps = select(steps(false, options.skip_formal), &options.lanes);
+        assert_eq!(run(&scratch.0, &options, &steps), 0);
+        let text = fs::read_to_string(&path).expect("the receipt");
+        let receipt: Value = serde_json::from_str(&text).expect("JSON");
+        let details = Vec::from_iter(
+            (receipt["steps"].as_array().into_iter().flatten())
+                .map(|step| (step["name"].as_str(), step["detail"].as_str())),
+        );
+        let mut expected = Vec::from_iter(
+            ORDER[..10]
+                .iter()
+                .map(|name| (Some(*name), Some("--lanes"))),
+        );
+        expected.push((Some("formal"), Some("--skip-formal")));
+        assert_eq!(details, expected);
+    }
+
     /// An outcome of a step that ran from `start` for `seconds`.
     fn ran(step: &'static str, lane: Lane, status: Status, start: f64, seconds: f64) -> Outcome {
         Outcome {
@@ -1750,6 +1900,7 @@ mod tests {
                 lane(Lane::Release, vec!["test-release"]),
                 lane(Lane::Formal, vec![]),
             ],
+            selected: Lane::ALL.to_vec(),
             outcomes,
             elapsed: Duration::from_millis(18_760),
             signal: None,
@@ -1853,6 +2004,7 @@ segment  lane     step          status        start  seconds
                 slow: false,
                 skip_formal: false,
                 receipt: Some(root.join("receipt.json")),
+                lanes: Lane::ALL.to_vec(),
             };
             std::process::exit(i32::from(run(&root, &options, &steps)));
         }

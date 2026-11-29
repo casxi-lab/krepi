@@ -1,12 +1,12 @@
 # The pull request line and the main line, on the exact candidate commit:
 # the head of a pull request to main, or the commit pushed to main. The job
-# `cargo xtask check` runs the required host checks; the job
-# `qemu boot suite` runs the QEMU boot suite;
+# `cargo xtask check` runs the host checks but the formal step, which the
+# job `formal step` runs; the job `qemu boot suite` runs the QEMU boot suite;
 # the job `image` writes the images of the QEMU suites with their SHA-256
 # digests; the job `suite` takes the images by those digests and runs the
 # QEMU suites of suites.toml: on a pull request the smoke cases and the
 # suites that the changed paths select, on main every suite, both without
-# the slow cases. `check summary` succeeds only when the other four jobs
+# the slow cases. `check summary` succeeds only when the other five jobs
 # did. A newer push to a pull request cancels the run of its older head;
 # runs on main are never cancelled. Each job has a limit. The check, the
 # image command and the suite command also stop at a deadline one or two
@@ -16,7 +16,7 @@
 # a deadline too. The script that sets the deadline
 # also passes a stop signal of the runner on to the command and waits for
 # it, so that a cancelled check still writes its receipt. After the check,
-# the job writes the known-failures ledger that its receipt gives and
+# each such job writes the known-failures ledger that its receipt gives and
 # uploads it beside the receipt. Actions are pinned to full commit SHAs;
 # the comment names the release.
 name: check
@@ -89,15 +89,8 @@ jobs:
       - name: Install the pinned Rust toolchain
         run: rustup toolchain install
 
-      - name: Pull the pinned proof-tool image
-        timeout-minutes: 3
-        run: docker pull "$(jq -er '"\(.repository)@\(.digest)"' verification/image-pin.json)"
-
       - name: Run cargo xtask check
-        run: exec bash .github/scripts/deadline.sh 12m 60s cargo xtask check --receipt artifacts/check-receipt.json
-
-      - name: Require the formal step to have passed
-        run: jq -e '[.steps[] | select(.name == "formal")] | length == 1 and .[0].status == "passed"' artifacts/check-receipt.json
+        run: exec bash .github/scripts/deadline.sh 15m 60s cargo xtask check --lanes lint,debug,release --receipt artifacts/check-receipt.json
 
       # The known-failures ledger that this check gives: the failed tests of
       # its receipt, with the commit and finding of their committed entries.
@@ -150,6 +143,73 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: known-failures-${{ github.event.pull_request.head.sha || github.sha }}-${{ github.run_attempt }}
+          path: artifacts/known-failures.json
+          if-no-files-found: error
+          retention-days: ${{ github.ref == 'refs/heads/main' && 90 || 30 }}
+
+  formal:
+    name: formal step
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 17
+    permissions:
+      contents: read
+    steps:
+      - name: Check out the candidate commit
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+
+      - name: Restore the CI tools
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          key: tools-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('rust-toolchain.toml', 'toolchains.toml') }}
+          path: |
+            ~/.cache/krepi-ci/apt/
+            ~/.rustup/toolchains/1.99.0-aarch64-unknown-linux-gnu/
+            ~/.rustup/update-hashes/1.99.0-aarch64-unknown-linux-gnu
+
+      - name: Restore the Cargo registry and build directories
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          key: cargo-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('rust-toolchain.toml', 'kernel/Cargo.lock', 'user/Cargo.lock', 'xtask/Cargo.lock', 'tools/Cargo.lock') }}
+          path: |
+            ~/.cargo/registry/index/
+            ~/.cargo/registry/cache/
+            xtask/target/
+            tools/target/
+
+      - name: Install the pinned Rust toolchain
+        run: rustup toolchain install
+
+      - name: Pull the pinned proof-tool image
+        timeout-minutes: 3
+        run: docker pull "$(jq -er '"\(.repository)@\(.digest)"' verification/image-pin.json)"
+
+      - name: Run cargo xtask check
+        run: exec bash .github/scripts/deadline.sh 12m 60s cargo xtask check --lanes formal --receipt artifacts/check-receipt.json
+
+      - name: Require the formal step to have passed
+        run: jq -e '[.steps[] | select(.name == "formal")] | length == 1 and .[0].status == "passed"' artifacts/check-receipt.json
+
+      - name: Write the known-failures ledger
+        if: always()
+        run: cargo xtask known-failures --receipt artifacts/check-receipt.json --output artifacts/known-failures.json
+
+      - name: Upload the receipt
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: check-receipt-formal-${{ github.event.pull_request.head.sha || github.sha }}-${{ github.run_attempt }}
+          path: artifacts/check-receipt.json
+          if-no-files-found: error
+          retention-days: ${{ github.ref == 'refs/heads/main' && 90 || 30 }}
+
+      - name: Upload the known-failures ledger
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: known-failures-formal-${{ github.event.pull_request.head.sha || github.sha }}-${{ github.run_attempt }}
           path: artifacts/known-failures.json
           if-no-files-found: error
           retention-days: ${{ github.ref == 'refs/heads/main' && 90 || 30 }}
@@ -355,7 +415,7 @@ jobs:
 
   summary:
     name: check summary
-    needs: [check, qemu-boot, image, suite]
+    needs: [check, formal, qemu-boot, image, suite]
     if: always()
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 3

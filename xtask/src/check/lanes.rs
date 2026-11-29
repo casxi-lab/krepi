@@ -172,6 +172,7 @@ fn run_step(context: &Context, at: usize) -> Outcome {
         (Action::Internal(check), _) => unwound(|| check(context.root, &mut facts))
             .and_then(|checked| checked)
             .map_or_else(Status::Failed, |()| Status::Passed),
+        (Action::Skip(option), _) => Status::Skipped(option.to_string()),
         (_, Err(error)) => Status::Failed(error.to_string()),
         (Action::Commands(commands), Ok(log)) => run_commands(context, commands, log),
         (Action::Tests(commands), Ok(log)) => ledger::run(
@@ -680,6 +681,7 @@ pub(super) mod tests {
                         facts.push(("seen".to_string(), "before failing".to_string()));
                         Status::Failed("forced failure".to_string())
                     })),
+                    Action::Skip(option) => Action::Skip(option),
                 };
                 Step { name, lane, action }
             })
