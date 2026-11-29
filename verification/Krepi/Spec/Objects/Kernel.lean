@@ -46,12 +46,15 @@ pages and private pages of loaded images, are represented by an abstract
 count for each slot of the process pool (`Held`), which a transition
 changes in the step that charges or credits the item. On these items the
 first two statements of Conservation hold for the abstract counts by
-construction; that the counts are what the capabilities, VM and loading
-components count is what the specifications of those components, when they
-are written, must align with these transitions, as the projection of their
-transitions on the state of this component. The page-table pages are the
-starting state of each process record, which `occupy` writes, and no
-transition charges them.
+construction; that the counts are what the capabilities and VM components
+count, the creation component charging the private pages, is what the
+specifications of the composing components, when they are written, are to
+align with these transitions: the projection of each of their transactions
+on the state of this component is a finite sequence of these transitions,
+none for a transaction that changes no item of this component, from the
+projection of the state before the transaction to that of the state after
+its write-back. The page-table pages are the starting state of each process
+record, which `occupy` writes, and no transition charges them.
 
 The layer states only the shape of these write sets on the state of this
 component. Rights, the states of the lifetime of a process, waits, address
@@ -59,9 +62,14 @@ spaces, ASIDs, tables and frames are not modelled; the decisions of the
 composing components enter as arguments: the caller, the class, the shares,
 the pages, the thread of a process, the holder of a deleted capability. The
 order of the errors of a transition is the order of its checks as written
-here; the composing components fix the orders of their own operations. The
-transitions are not entries of the formal target of the component, and no
-code refines them here.
+here, and a write entry on the copies may refuse after them, where a
+composing component checks first; the composing components fix the orders
+of their own operations. The layer admits steps that the composing
+components never make, such as the reap of the root or a reap with the
+thread of another process of the same owner, so once the alignment holds
+its reachable states include those that the kernel reaches. The transitions
+are not entries of the formal target of the component, and no code refines
+them here.
 
 The state holds the object table, the audit counters of the executing CPU,
 the abstract counts, whether the root has booted, and the root's starting
@@ -103,7 +111,8 @@ def SimpleKind.item : SimpleKind → Item
 
 /-- The three items that other components count: capability slots, which the
 capabilities component counts, and committed VM pages and private pages of
-loaded images, which the VM and loading components count. -/
+loaded images, which the VM component counts, the creation component
+charging the private pages. -/
 inductive CountedItem where
   | capabilitySlots
   | committedPages

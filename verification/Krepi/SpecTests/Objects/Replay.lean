@@ -321,8 +321,14 @@ def replay (input : String) : String := (runCase (fields input)).getD "malformed
 -- `objects-3.25`: after eight faulted creations a pair commits at generation 1.
 #guard replay
   "table=processes=2,threads=2 first=1 \
-  do=pair(ordinary,fault);pair(ordinary,fault);pair(ordinary,fault);pair(ordinary,fault);\
-  pair(ordinary,fault);pair(ordinary,fault);pair(ordinary,fault);pair(ordinary,fault) \
+  do=pair(ordinary,fault);counts(process);counts(thread);\
+  pair(ordinary,fault);counts(process);counts(thread);\
+  pair(ordinary,fault);counts(process);counts(thread);\
+  pair(ordinary,fault);counts(process);counts(thread);\
+  pair(ordinary,fault);counts(process);counts(thread);\
+  pair(ordinary,fault);counts(process);counts(thread);\
+  pair(ordinary,fault);counts(process);counts(thread);\
+  pair(ordinary,fault);counts(process);counts(thread) \
   call=pair(ordinary)" ==
   "ok process=1:0:1 thread=2:0:1"
 

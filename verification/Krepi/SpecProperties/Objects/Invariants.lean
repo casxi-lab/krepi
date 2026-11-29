@@ -35,23 +35,26 @@ The invariants are of two kinds:
   the table holds is dangling (`ObjectTable.NoDangling`).
 
 Every invariant quantifies over lists, the pools, items, slots and domains of
-a value, so it is decidable and its decision is its check: the definitions
-are reducible, so that `decide` finds the instances of their quantifiers. The
-statements are propositions that theorems below `Krepi.Proofs.Objects`
-prove; they are of five groups: the establishment of the invariants by
+a value, so it is decidable in the specification: the definitions are
+reducible, so that `decide` finds the instances of their quantifiers. Whether
+the kernel can check one at boot on the state of this component alone is
+stated for each on the specification page: those that read the abstract
+counts, the root's starting limits or the absence of device grants cannot. The
+statements are propositions that theorems below `Krepi.Proofs.Objects` prove;
+they are of five groups: the establishment of the invariants by
 `ObjectTable::new` and by the state after it, one statement for each
 functional invariant, and by the records that the entries start from; the
 preservation of the structural invariants and of the transfer of limits by
-each write entry; the preservation of the structural invariant of the
-composed layer by each of its transitions, one lemma for each, and of each
-functional invariant, one statement for each transition and each invariant;
-the derived invariant, no dangling reference, which the owners that are
-live give on a well-formed state; and the invariants on every reachable
-state, Conservation among them, without a premise. Conservation concerns
-only the composed layer: the entries charge and credit nothing themselves,
-so a buffer that only occupies slots does not keep it, and the entries have
-no statement of it. The definitions extend the namespace of the
-specification, so that they read as fields of its values. -/
+each write entry; the preservation of the structural invariant of the composed
+layer by each of its transitions, one lemma for each, and of each functional
+invariant, one statement for each transition and each invariant; the derived
+invariant, no dangling reference, which the owners that are live give on a
+well-formed state; and the invariants on every reachable state, Conservation
+among them, without a premise. Conservation concerns only the composed layer:
+the entries charge and credit nothing themselves, so a buffer that only
+occupies slots does not keep it, and the entries have no statement of it. The
+definitions extend the namespace of the specification, so that they read as
+fields of its values. -/
 
 @[expose] public section
 

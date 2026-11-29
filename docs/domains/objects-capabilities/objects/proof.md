@@ -74,8 +74,11 @@ under the premises below that its inputs need, the function returns the
 value that its specification gives, for a write entry the buffer, the
 records or the table after it, related to it by the representation of the
 value types, or fails with the error that its specification gives in the
-same order, and that a failure returns nothing else and writes nothing. The
-mutants below name the theorem that each must fail as the refinement
+same order, and that a failure returns nothing else and writes nothing.
+This is the part of the property that a failure changes nothing that the
+code must show; the specification states the rest by the type of its
+results and `FaultInjection` ([properties](specification.md#properties)).
+The mutants below name the theorem that each must fail as the refinement
 theorem of a function; the registration gives each theorem its Lean name.
 `ObjectTable::new`, `choose`, `stage` and `commit` hold loops and are proved
 to return as well, since Aeneas translates a loop as a function that may
@@ -375,11 +378,12 @@ its own before the target is registered as formal.
   of the specification, and that the composing components compose the
   entries as its transitions do is the proof of sequential composition
   ([unclosed dependencies](#unclosed-dependencies)). Until the
-  specifications of the capabilities, VM and creation components align
-  with it, the abstract counts of the three counted items stand for what
-  those components count.
-- **The boot.** The order of the checks of the capacity record, the pages
-  for other holders that check 5 takes, the carving of the eight
+  specifications of the capabilities, creation, VM and lifecycle
+  components align with it, the abstract counts of the three counted items
+  stand for what the capabilities and VM components count.
+- **The boot.** The order of the checks of the capacity record, the
+  report of each of their errors with the component whose check gives it,
+  the pages for other holders that check 5 takes, the carving of the eight
   allocations, the extents that they add and the forming of the slices are
   the boot wiring's; no theorem of this target states them, and the QEMU
   boot and the host tests of the contract show them.

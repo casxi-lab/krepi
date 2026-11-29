@@ -17,7 +17,8 @@ and the sentences of its contract that they restate:
    live with a generation below that of its slot never becomes live again
    (OBJ-R02, OBJ-R03).
 3. `ResolveTotal`: `resolve` gives a slot exactly for a live reference to an
-   object of the kind, and every other reference `WrongPool` or
+   object of the kind, `WrongPool` exactly for a kind without a pool or a
+   pool number of another pool, and every other reference
    `StaleReference` (OBJ-R03).
 4. `ChooseLowest`: `choose` gives the lowest free slot of the range of the
    class, the reserved tail first for the control class, and `PoolExhausted`
@@ -27,21 +28,27 @@ and the sentences of its contract that they restate:
    else (OBJ-R07, OBJ-R08).
 6. `WritesAsListed`: `stage`, `occupy`, `release`, `commit` and `discard`
    change only the items of the write-set table of the contract (OBJ-R09).
-7. `FaultInjection`: `commit` fails only at an armed fault-injection point
-   and `stage` only with `WriteSetFull` for a new key in a full buffer; a
-   transition of the composed layer with an armed point fails with
-   `InjectedFault` exactly when it would succeed, and otherwise with the same
-   error (OBJ-R09, OBJ-R10).
+7. `FaultInjection`, the property that a failure changes nothing: `commit`
+   fails only at an armed fault-injection point and `stage` only with
+   `WriteSetFull` for a new key in a full buffer; a transition of the
+   composed layer with an armed point fails with `InjectedFault` exactly
+   when it would succeed, and otherwise with the same error (OBJ-R09,
+   OBJ-R10).
 8. `NoFailureCounted`: on every reachable state, the audit counters of each
    carved pool count exactly the committed occupations and releases, so no
    failure is counted (OBJ-R10).
 
+Property 7 is the property that a failure changes nothing, in three layers.
 A failed entry returns its error and no value, so it changes no field of the
 state by the type of its result: an entry of this component and a transition
 of the composed layer that fail give no table, buffer, record or counter,
-and their caller keeps the state that it had. The properties state what the
-type does not: the write phase, its failures and the counters. The
-definitions that the properties need extend the namespace of the
+and their caller keeps the state that it had. Property 7 states what the
+type does not: that the write phase fails only where the contract allows
+it, so that a failure after every check leaves the table and the records as
+before. That the code of a failing entry writes nothing back is the part of
+the refinement theorems of the target `objects` that a failure returns
+nothing else and writes nothing. Property 8 adds that no failure is counted.
+The definitions that the properties need extend the namespace of the
 specification.
 -/
 
@@ -105,13 +112,17 @@ def GenerationsGrow : Prop :=
 
 /-- **Property 3: resolution is total.** For every table, reference and kind,
 `resolve` gives a slot exactly when the reference is live and its pool is the
-pool of the kind, that slot; and every error it gives is `WrongPool` or
-`StaleReference` (`Identities and generations`, Resolution). -/
+pool of the kind, that slot; it gives `WrongPool` exactly when the kind has
+no pool or the pool number of the reference is not that of the pool of the
+kind; and every error it gives is `WrongPool` or `StaleReference`, so every
+other refused reference gives `StaleReference` (`Identities and
+generations`, Resolution). -/
 def ResolveTotal : Prop :=
   ∀ (t : ObjectTable) (r : ObjectRef) (k : Kind),
     ((∃ s, t.resolve r k = .ok s) ↔
       ∃ p, k.pool? = some p ∧ t.poolOf? r.pool = some p ∧ t.live r = true) ∧
     (∀ s, t.resolve r k = .ok s → ∃ p, k.pool? = some p ∧ t.slot? p r.slot.toNat = some s) ∧
+    (t.resolve r k = .error .wrongPool ↔ ∀ p, k.pool? = some p → t.poolOf? r.pool ≠ some p) ∧
     ∀ e, t.resolve r k = .error e → e = .wrongPool ∨ e = .staleReference
 
 /-- **Property 4: the choice is the lowest free slot of its range.** On a pool
@@ -190,14 +201,18 @@ def WritesAsListed : Prop :=
       ∀ p, (ws.keys.all fun k => !k.isSlotOf p) = true → a'.get p = a.get p) ∧
   ∀ ws : WriteSet, ws.discard.entries = []
 
-/-- **Property 7: the failures of the write phase.** `commit` fails only at an
-armed fault-injection point, with `InjectedFault`, and commits otherwise;
-`stage` fails only with `WriteSetFull`, for a key that the buffer does not
-hold when it holds $W$ items; and a transition of the composed layer whose
-fault-injection point is armed fails with `InjectedFault` exactly when the
-same transition without it succeeds, and with the same error otherwise, so a
-failure at the point leaves the table and the records as before
-(`Write-set transactions`, Failures of the write phase). -/
+/-- **Property 7: a failure changes nothing; the failures of the write
+phase.** `commit` fails only at an armed fault-injection point, with
+`InjectedFault`, and commits otherwise; `stage` fails only with
+`WriteSetFull`, for a key that the buffer does not hold when it holds $W$
+items; and a transition of the composed layer whose fault-injection point is
+armed fails with `InjectedFault` exactly when the same transition without it
+succeeds, and with the same error otherwise, so a failure at the point
+leaves the table and the records as before (`Write-set transactions`,
+Failures of the write phase). With the type of the results, by which a
+failed entry or transition gives no state, this is the property that a
+failure changes nothing; that the code of a failing entry writes nothing
+back is a part of the refinement theorems of the target. -/
 def FaultInjection : Prop :=
   (∀ (ws : WriteSet) (t : ObjectTable) (a : Audit),
     ws.commit t a true = .error .injectedFault ∧ ∃ y, ws.commit t a false = .ok y) ∧

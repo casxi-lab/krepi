@@ -345,11 +345,14 @@ loading components.
 
 **Checks.** The boot wiring checks the record once, as untrusted input,
 before it carves any storage, and stops the boot at the first check that
-fails with the fixed error of that check; the kernel does not fall back to
-the defaults. The checks run in this order:
+fails with the fixed error of that check, which it reports with the
+component whose check gives it, so that errors of two components that share
+a name are told apart; the kernel does not fall back to the defaults. The
+checks run in this order:
 
 1. The framing of the record in the boot-bundle directory, which is a rule
-   of the address-space component, with its error.
+   of the address-space component, with its error. `vm::check_config` of
+   the VM component runs after it and before check 2.
 2. The record holds the 48 bytes of its object part, and each of the seven
    fields from `processes` to `vm_regions` is at least 1; `capability_slots`
    is at most 65,536, the slots that the 16-bit slot number of a handle
@@ -525,7 +528,7 @@ kernel, also while processes are destroyed:
    to what is allocated for the item: the allocated process slots, the
    allocated endpoint slots, the allocated notification slots, the filled
    capability entries of all tables, the committed and the loaded private
-   pages as the VM and loading components count them, and the tables of the
+   pages as the VM component counts them, and the tables of the
    table pools of all allocated process slots.
 
 The entries of the kernel are `ObjectTable::new`, the boot of the root and
@@ -782,8 +785,9 @@ The page ownership table that holds the storage is a field of the
   through `validate_capacities`; and through the boot wiring, check 1 and
   `vm::check_config`, `vm::check_config` and check 2, and checks 5 and 6,
   where the errors of the address-space and VM components differ from
-  those of this component, also an error of the same name, since the boot
-  reports an error with its component. Checks 2 to 4 share
+  those of this component, also an error of the same name, which the boot
+  wiring reports with its component ([checks](#capacity-record)). Checks 2
+  to 4 share
   `InvalidConfiguration`, so their order is not observable and has no such
   test.
 - The default record of each board passes the checks and provides at least
