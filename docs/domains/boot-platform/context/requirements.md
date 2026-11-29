@@ -249,8 +249,9 @@ threads of CTX-R06 execute FP/SIMD instructions at EL0 without one.
   one CPU to another is not covered.
 - The entry from EL0 and the return to it, the save and restore of the
   general registers, the load of the address space and the classes of
-  exceptions and user faults belong to the address-space component of the
-  [memory](../../memory/README.md) domain (planned); this component gives
+  exceptions and user faults belong to the
+  [address-space](../../memory/address-space/contract.md) component of the
+  [memory](../../memory/README.md) domain; this component gives
   them the layout, `validate` and the save and restore of the FP/SIMD and
   TLS registers.
 - The life of threads and processes, their handles and generations, the
@@ -263,9 +264,9 @@ threads of CTX-R06 execute FP/SIMD instructions at EL0 without one.
   is saved.
 - The floating-point environment of a thread beyond the default of a new
   one, its inheritance and the libraries that use it belong to the
-  [runtime ABI and SDK](../../README.md) domain; the delivery of upcalls,
-  and which fields their return restores, to the component that delivers
-  them.
+  [runtime ABI and SDK](../../runtime-sdk/README.md) domain; the delivery
+  of upcalls, and which fields their return restores, to the component
+  that delivers them.
 
 ## Contract sections without a requirement
 
