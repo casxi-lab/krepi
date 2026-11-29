@@ -13,7 +13,9 @@ of the
 [address-space](../../memory/address-space/contract.md#entry-and-return)
 component of the [memory](../../memory/README.md) domain. The observable
 behaviour that these rules serve, with its evidence, is in the
-[requirements](requirements.md), the other document of the component.
+[requirements](requirements.md). The [specification](specification.md)
+states these rules in Lean, and the [proof path](proof.md) plans the proof
+of the code against it.
 
 ## Terms
 
@@ -309,8 +311,9 @@ The rules of the saved and restored state, each an
 
 The component makes no internal choice: the output of each entry follows
 from its arguments alone, and the save and the restore copy registers to
-and from one context in a fixed order. The specification of the component
-(planned) leaves no choice open either, so no entry of the register of
+and from one context in a fixed order. The
+[specification](specification.md) of the component leaves no choice open
+either, so no entry of the register of
 [permitted nondeterminism](../../../security.md#permitted-nondeterminism)
 applies to it. Which instruction an interrupt interrupts, and so the values
 that a save finds, follows from when the interrupt arrives, which the
@@ -363,7 +366,9 @@ of the address-space component accounts for.
 ## Open obligations
 
 The seven entries of the module `context` are those that the
-specification of the component (planned) covers, so they have no row here;
+[specification](specification.md) of the component covers and the planned
+target `context` of its [proof path](proof.md) is to prove, so they have no
+row here;
 an entry that a later change adds to the module gets a row. The table lists
 the obligations of the adapter `fpsimd`: its two routines, each rule of the
 saved and restored state, its assembly and its code.
