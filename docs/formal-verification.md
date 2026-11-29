@@ -21,10 +21,12 @@ The registries `verification/targets.json`, `verification/models.json` and
 `verification/statements.json`, the registry of library axioms
 `verification/axioms.json`, the registry of the trusted base
 `verification/tcb.json` and the waiver record `verification/waivers.json`
-([waivers](#waivers)). Two specifications are registered, those of the
-device-tree and page-tables components, with their statements, all proved
-([specifications](#specifications)), and two formal targets, `fdt` and
-`page-tables`, which refine the code of the two components against them
+([waivers](#waivers)). Three specifications are registered: those of the
+device-tree and page-tables components, with their statements, all proved,
+and that of the objects component, with its planned statements and a
+planned target, `objects`, whose code does not exist yet
+([specifications](#specifications)). Two formal targets, `fdt` and
+`page-tables`, refine the code of the first two components against theirs
 ([proof targets](#proof-targets)); no model, library axiom, trusted item
 or waiver is registered. The pinned tools exist: the tool manifest
 `verification/toolchain.json`, the reviewed Aeneas patch, the recipe of
@@ -40,9 +42,11 @@ proofs about them; the extraction of the [proof targets](#proof-targets),
 the two formal targets of the kernel; the [base round](#base-round), which
 builds, audits and replays krepi's own Lean, divided between the
 qualification job and the [lanes](#lanes): the qualification proofs and
-the definitions that they use, and the specifications of the device tree
+the definitions that they use, the specifications of the device tree
 and of the page tables with their properties, their tests, the theorems
-that witness them and the refinement proofs of the two targets; and the
+that witness them and the refinement proofs of the two targets, and the
+specification of the object table with its properties, its tests and its
+witnesses, whose planned theorems are built but not audited; and the
 targets, which build and audit the proofs of each target in a stage of its
 own and then build each of its registered [mutants](#mutants) in a stage
 of its own, which its proofs must reject. On a pull request, a first phase
@@ -1091,8 +1095,9 @@ lies in the directory of a component, and otherwise it is a shared module,
 which belongs to the lane that lists it. The shared modules count as one
 component, so one lane lists them all.
 `verification/lanes.json` has the lane `fdt`, with the component `Fdt` and
-the shared module `Krepi.Statements.Basic`, and the lane `page-tables`, with
-the component `PageTables`. The Lake project of the calibration target has
+the shared module `Krepi.Statements.Basic`, the lane `page-tables`, with
+the component `PageTables`, and the lane `objects`, with the component
+`Objects`. The Lake project of the calibration target has
 no directory of a component: its lanes have the lane `calibration`, with
 the component `Calibration` of its formal target and the shared modules
 `Krepi.Calibration.Statements` and `Krepi.Proofs.Calibration`. Each lane has
@@ -4035,7 +4040,8 @@ code, the replay runs the specification, and both answer the vectors that
 the legacy tree froze
 ([independent evidence](conventions/testing.md#independent-evidence)). The
 contracts of the device-tree and page-tables components name their vector
-files and their replay modules.
+files and their replay modules, and that of the objects component names
+its vector file and no replay yet.
 
 ### Contract block
 
