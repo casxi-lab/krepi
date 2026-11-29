@@ -29,6 +29,7 @@ namespace Krepi.Proofs.Fdt.Parse
 
 open Krepi.Spec.Fdt Krepi.SpecProperties.Fdt
 
+/-- Proves `ParseWellFormed`. Feature: `krepi.platform.device-tree`. -/
 public theorem parseWellFormed : ParseWellFormed := by
   intro input t h
   obtain ⟨hd, hh, h⟩ := except_bind_ok.1 h
@@ -52,11 +53,13 @@ public theorem parseWellFormed : ParseWellFormed := by
     rw [depthFrom_eq_recDepth]
     exact this
 
+/-- Proves `ParseLimitsExact`. Feature: `krepi.platform.device-tree`. -/
 public theorem parseLimitsExact : ParseLimitsExact :=
   ⟨parse_size_limit, parse_size_over, parse_depth_limit, parse_depth_over, parse_tokens_limit,
     parse_tokens_over, parse_properties_limit, parse_properties_over, parse_name_limit,
     parse_name_over, parse_reservations_limit, parse_reservations_over⟩
 
+/-- Proves `PrefixesRejected`. Feature: `krepi.platform.device-tree`. -/
 public theorem prefixesRejected : PrefixesRejected := by
   intro input t h n hn
   obtain ⟨hd, hh, h⟩ := except_bind_ok.1 h

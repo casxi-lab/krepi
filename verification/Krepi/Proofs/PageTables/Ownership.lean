@@ -46,6 +46,7 @@ open Krepi.SpecProperties.PageTables
 open Krepi.Spec.PageTables
 open Krepi.Proofs.PageTables
 
+/-- Proves `NewOwnershipWellFormed`. Feature: `krepi.kernel.kernel-memory`. -/
 public theorem newOwnershipWellFormed : NewOwnershipWellFormed := by
   intro E X arena banks exclusions t h
   obtain ⟨hp, ha, hne, -, ho, hx, hl, rfl⟩ := new_ok h
@@ -62,6 +63,7 @@ public theorem newOwnershipWellFormed : NewOwnershipWellFormed := by
   simp only [PhysRange.contains, Bool.and_eq_true, decide_eq_true_eq]
   exact ⟨h3, h4⟩
 
+/-- Proves `NewOneOwner`. Feature: `krepi.kernel.kernel-memory`. -/
 public theorem newOneOwner : NewOneOwner := by
   intro E X arena banks exclusions t h
   have hwf := newOwnershipWellFormed E X arena banks exclusions t h
@@ -80,6 +82,7 @@ public theorem newOneOwner : NewOneOwner := by
     | false => rfl
     | true => exact absurd ⟨x, hx, hxq⟩ h
 
+/-- Proves `NewHolderRanges`. Feature: `krepi.kernel.kernel-memory`. -/
 public theorem newHolderRanges : NewHolderRanges := by
   intro E X arena banks exclusions t h
   obtain ⟨-, -, -, -, -, -, -, rfl⟩ := new_ok h
@@ -88,6 +91,7 @@ public theorem newHolderRanges : NewHolderRanges := by
   rw [(mem_bankExtents he).2.1] at hs
   cases hs
 
+/-- Proves `NewGenerationsBelowCounter`. Feature: `krepi.kernel.kernel-memory`. -/
 public theorem newGenerationsBelowCounter : NewGenerationsBelowCounter := by
   intro E X arena banks exclusions t h
   obtain ⟨-, -, -, -, -, -, -, rfl⟩ := new_ok h
@@ -97,6 +101,7 @@ public theorem newGenerationsBelowCounter : NewGenerationsBelowCounter := by
   rw [(mem_bankExtents hx).2.1] at hxh
   cases hxh
 
+/-- Proves `NewFreeExtentsMaximal`. Feature: `krepi.kernel.kernel-memory`. -/
 public theorem newFreeExtentsMaximal : NewFreeExtentsMaximal := by
   intro E X arena banks exclusions t h
   obtain ⟨-, -, -, -, -, -, -, rfl⟩ := new_ok h
@@ -149,6 +154,7 @@ private theorem usablePage_iff {B : Krepi.Spec.Fdt.MemoryPlan} (hB : B.WellForme
     rw [hP] at hq ⊢
     exact ⟨u, hu, h3, by omega⟩
 
+/-- Proves `NewFreeOrHeldUsable`. Feature: `krepi.kernel.kernel-memory`. -/
 public theorem newFreeOrHeldUsable : NewFreeOrHeldUsable := by
   intro E X B arena banks exclusions t hB ⟨hbanks, hexcl⟩ h
   have hwf := newOwnershipWellFormed E X arena banks exclusions t h
@@ -200,22 +206,27 @@ public theorem newFreeOrHeldUsable : NewFreeOrHeldUsable := by
     rw [he.1, he.2] at this
     exact this
 
+/-- Proves `AssignWellFormed`. Feature: `krepi.kernel.kernel-memory`. -/
 public theorem assignWellFormed : AssignWellFormed := by
   intro E X t c zeroed t' a hwf hc h
   obtain ⟨g, -, -, -, hwf', -⟩ := assign_spec hwf hc h
   exact hwf'
 
+/-- Proves `ReserveWellFormed`. Feature: `krepi.kernel.kernel-memory`. -/
 public theorem reserveWellFormed : ReserveWellFormed := by
   intro E X t owner pages alignment p t' r hwf h
   obtain ⟨c, g, -, -, -, -, hwf', -⟩ := reserve_spec hwf h
   exact hwf'
 
+/-- Proves `PublishWellFormed`. Feature: `krepi.kernel.kernel-memory`. -/
 public theorem publishWellFormed : PublishWellFormed :=
   fun _ _ _ _ _ _ _ hwf h => (publish_spec hwf h).2.1
 
+/-- Proves `CancelWellFormed`. Feature: `krepi.kernel.kernel-memory`. -/
 public theorem cancelWellFormed : CancelWellFormed :=
   fun _ _ _ _ _ _ hwf h => (cancel_spec hwf h).2.1
 
+/-- Proves `ReleaseWellFormed`. Feature: `krepi.kernel.kernel-memory`. -/
 public theorem releaseWellFormed : ReleaseWellFormed :=
   fun _ _ _ _ _ _ hwf h => (release_spec hwf h).1
 

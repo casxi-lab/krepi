@@ -30,6 +30,7 @@ namespace Krepi.Proofs.Fdt.BootMemory
 
 open Krepi.Spec.Fdt Krepi.SpecProperties.Fdt
 
+/-- Proves `FindAvailableWellFormed`. Feature: `krepi.platform.device-tree`. -/
 public theorem findAvailableWellFormed : FindAvailableWellFormed := by
   intro m size alignment minimum limit s h
   obtain ⟨hsz, hal, h⟩ := findAvailable_ok h
@@ -43,6 +44,7 @@ public theorem findAvailableWellFormed : FindAvailableWellFormed := by
   exact ⟨UInt64.ofNat_toNat, by rw [UInt64.ofNat_toNat]; exact hsz,
     by unfold Span.Valid; rw [hce]; exact hlt⟩
 
+/-- Proves `FindAvailableLowest`. Feature: `krepi.platform.device-tree`. -/
 public theorem findAvailableLowest : FindAvailableLowest := by
   intro m size alignment minimum limit
   refine ⟨fun s h => ?_, fun h => ?_⟩
@@ -86,6 +88,7 @@ public theorem findAvailableLowest : FindAvailableLowest := by
     obtain ⟨-, h1, h2⟩ := accepts_of_fits hal hc1 hf
     exact searchRange_none hpos hal _ _ hn _ h1 h2
 
+/-- Proves `FromBootMemoryWellFormed`. Feature: `krepi.platform.device-tree`. -/
 public theorem fromBootMemoryWellFormed : FromBootMemoryWellFormed :=
   fun _ _ _ _ h => new_wellFormed h
 

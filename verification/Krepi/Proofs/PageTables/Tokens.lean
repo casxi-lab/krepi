@@ -92,11 +92,13 @@ private theorem offset_of_leaf {x : MapLeaf} (hx : DirectLeaf x)
     generalize DIRECT_BASE.toNat = D at h1 h2 hD ⊢
     simp only [BLOCK_SIZE] at hD hal h2 ⊢; omega
 
+/-- Proves `BootWellFormed`. Feature: `krepi.kernel.kernel-memory`. -/
 public theorem bootWellFormed : BootWellFormed := by
   intro E X cfg h1 h2
   refine ⟨Tables.newWellFormed _ _ _ _ h1, Tables.newWellFormed _ _ _ _ h2, ?_⟩
   intro t ht; simp [Shared.boot] at ht
 
+/-- Proves `BootDirectMapOffset`. Feature: `krepi.kernel.kernel-memory`. -/
 public theorem bootDirectMapOffset : BootDirectMapOffset := by
   intro E X cfg v l hM
   have hw : (Tables.new (Pool.zero DIRECT_MAP_TABLES) : Tables .upper DIRECT_MAP_TABLES).walk
@@ -106,6 +108,7 @@ public theorem bootDirectMapOffset : BootDirectMapOffset := by
   obtain ⟨-, -, ⟨_, _, _, h, _⟩ | ⟨_, _, h, _⟩⟩ := hM <;>
     simp only [Shared.boot] at h <;> rw [hw] at h <;> cases h
 
+/-- Proves `BuildDirectMapOffset`. Feature: `krepi.kernel.kernel-memory`. -/
 public theorem buildDirectMapOffset : BuildDirectMapOffset := by
   intro E X cfg cpu s memory s' plan hs hoff h
   unfold Shared.buildDirectMap at h
@@ -125,6 +128,7 @@ public theorem buildDirectMapOffset : BuildDirectMapOffset := by
       obtain ⟨hx, hlim⟩ := hdl _ hp'
       exact offset_of_leaf hx hlim hM.2.1 h1 h2 hp hb
 
+/-- Proves `BuildKernelMapWellFormed`. Feature: `krepi.kernel.kernel-memory`. -/
 public theorem buildKernelMapWellFormed : BuildKernelMapWellFormed := by
   intro E X cfg cpu s layout s' plan hs h
   unfold Shared.buildKernelMap at h
@@ -136,6 +140,7 @@ public theorem buildKernelMapWellFormed : BuildKernelMapWellFormed := by
     obtain ⟨rfl, rfl⟩ := h2
     exact ⟨Tables.kernelMapWellFormed _ _ _ _ _ _ _ hs.1 h1, hs.2.1, hs.2.2⟩
 
+/-- Proves `BuildDirectMapWellFormed`. Feature: `krepi.kernel.kernel-memory`. -/
 public theorem buildDirectMapWellFormed : BuildDirectMapWellFormed := by
   intro E X cfg cpu s memory s' plan hs h
   unfold Shared.buildDirectMap at h
@@ -147,6 +152,7 @@ public theorem buildDirectMapWellFormed : BuildDirectMapWellFormed := by
     obtain ⟨rfl, rfl⟩ := h2
     exact ⟨hs.1, Tables.directMapWellFormed _ _ _ _ _ _ _ hs.2.1 h1, hs.2.2⟩
 
+/-- Proves `EnableWellFormed`. Feature: `krepi.kernel.kernel-memory`. -/
 public theorem enableWellFormed : EnableWellFormed := by
   intro E X cfg cpu s s' hs h
   unfold Shared.enable at h
@@ -154,6 +160,7 @@ public theorem enableWellFormed : EnableWellFormed := by
   · simp at h
   · simp only [Option.some.injEq] at h; subst h; exact hs
 
+/-- Proves `FillKernelWellFormed`. Feature: `krepi.kernel.kernel-memory`. -/
 public theorem fillKernelWellFormed : FillKernelWellFormed := by
   intro E X cfg tok s v p k s' plan hs h
   unfold Shared.fillKernel at h
@@ -165,6 +172,7 @@ public theorem fillKernelWellFormed : FillKernelWellFormed := by
     exact ⟨Tables.mapPageWellFormed _ _ _ _ _ _ _ _ _ _ hs.1 h1, hs.2.1, hs.2.2⟩
   · simp at h
 
+/-- Proves `NewOwnershipSharedWellFormed`. Feature: `krepi.kernel.kernel-memory`. -/
 public theorem newOwnershipSharedWellFormed : NewOwnershipSharedWellFormed := by
   intro E X cfg tok s arena banks exclusions s' hs h
   unfold Shared.newOwnership at h
@@ -177,6 +185,7 @@ public theorem newOwnershipSharedWellFormed : NewOwnershipSharedWellFormed := by
     subst h'
     exact Krepi.Proofs.PageTables.Ownership.newOwnershipWellFormed _ _ _ _ _ _ h1
 
+/-- Proves `WithOwnershipWellFormed`. Feature: `krepi.kernel.kernel-memory`. -/
 public theorem withOwnershipWellFormed : WithOwnershipWellFormed := by
   intro E X cfg ε α tok s entry s' a hentry hs h
   unfold Shared.withOwnership at h
@@ -189,6 +198,7 @@ public theorem withOwnershipWellFormed : WithOwnershipWellFormed := by
   subst h''
   exact hentry t t' b (hs.2.2 t ht) h1
 
+/-- Proves `AllocateWellFormed`. Feature: `krepi.kernel.kernel-memory`. -/
 public theorem allocateWellFormed : AllocateWellFormed := by
   intro E X cfg tok s owner pages alignment p zeroed s' a hs h
   refine withOwnershipWellFormed E X cfg _ _ tok s _ s' a (fun t t' b ht he => ?_) hs h

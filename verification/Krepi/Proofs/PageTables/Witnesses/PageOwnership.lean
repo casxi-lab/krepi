@@ -51,6 +51,7 @@ private theorem built_wellFormed {E X : Nat} {t : Ownership E X} (h : Built t) :
 
 /-! ## Unreachable error branches -/
 
+/-- Proves `TakeAcceptsChoice`. Feature: `krepi.kernel.kernel-memory`. -/
 public theorem takeAcceptsChoice : TakeAcceptsChoice := by
   intro E X t o m al p c s hb hc
   have hord : ExtentsInOrder t.extents := (built_wellFormed hb).2.2.2.2.2.2.1
@@ -86,6 +87,7 @@ public theorem takeAcceptsChoice : TakeAcceptsChoice := by
       · omega
       · cases htk
 
+/-- Proves `HighPlacementNoOverflow`. Feature: `krepi.kernel.kernel-memory`. -/
 public theorem highPlacementNoOverflow : HighPlacementNoOverflow := by
   intro E X t o m al w h
   rcases choose_error h with ⟨-, h1⟩ | he | he | he | ⟨-, -, hs⟩

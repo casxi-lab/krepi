@@ -36,81 +36,101 @@ attribute [local instance] decEqExcept
 
 /-! ## FDT-R01 -/
 
+/-- Proves `ParseAcceptsNameAtLimit`. Feature: `krepi.platform.device-tree`. -/
 public theorem parseAcceptsNameAtLimit : ParseAcceptsNameAtLimit :=
   StpParse.parseAcceptsNameAtLimit
 
+/-- Proves `ParseRejectsNameAboveLimit`. Feature: `krepi.platform.device-tree`. -/
 public theorem parseRejectsNameAboveLimit : ParseRejectsNameAboveLimit :=
   StpParse.parseRejectsNameAboveLimit
 
 /-! ## FDT-R02 -/
 
+/-- Proves `EntriesReturnOnChangedByte`. Feature: `krepi.platform.device-tree`. -/
 public theorem entriesReturnOnChangedByte : EntriesReturnOnChangedByte :=
   StpParse.entriesReturnOnChangedByte
 
+/-- Proves `ParseRejectsPrefix`. Feature: `krepi.platform.device-tree`. -/
 public theorem parseRejectsPrefix : ParseRejectsPrefix :=
   StpParse.parseRejectsPrefix
 
 /-! ## FDT-R03 -/
 
+/-- Proves `DiscoveryAcceptsMaxRamRanges`. Feature: `krepi.platform.device-tree`. -/
 public theorem discoveryAcceptsMaxRamRanges : DiscoveryAcceptsMaxRamRanges :=
   StpMemory.discoveryAcceptsMaxRamRanges
 
+/-- Proves `DiscoveryRejectsExcessRamRanges`. Feature: `krepi.platform.device-tree`. -/
 public theorem discoveryRejectsExcessRamRanges : DiscoveryRejectsExcessRamRanges :=
   StpMemory.discoveryRejectsExcessRamRanges
 
 /-! ## FDT-R04 -/
 
+/-- Proves `DiscoveryRecordsDynamicReservations`. Feature: `krepi.platform.device-tree`. -/
 public theorem discoveryRecordsDynamicReservations : DiscoveryRecordsDynamicReservations :=
   StpMemory.discoveryRecordsDynamicReservations
 
+/-- Proves `DiscoveryRejectsEmptyStaticReservation`. Feature: `krepi.platform.device-tree`. -/
 public theorem discoveryRejectsEmptyStaticReservation : DiscoveryRejectsEmptyStaticReservation :=
   StpMemory.discoveryRejectsEmptyStaticReservation
 
 /-! ## FDT-R05 -/
 
+/-- Proves `Pi5AcceptsTreeAtLimit`. Feature: `krepi.platform.device-tree`. -/
 public theorem pi5AcceptsTreeAtLimit : Pi5AcceptsTreeAtLimit :=
   StpPi5.pi5AcceptsTreeAtLimit
 
+/-- Proves `Pi5RejectsTreeAboveLimit`. Feature: `krepi.platform.device-tree`. -/
 public theorem pi5RejectsTreeAboveLimit : Pi5RejectsTreeAboveLimit :=
   StpPi5.pi5RejectsTreeAboveLimit
 
 /-! ## FDT-R06 -/
 
+/-- Proves `Pi5ModelsBuildBootMemoryMaps`. Feature: `krepi.platform.device-tree`. -/
 public theorem pi5ModelsBuildBootMemoryMaps : Pi5ModelsBuildBootMemoryMaps :=
   StpPi5.pi5ModelsBuildBootMemoryMaps
 
+/-- Proves `BootMemoryMapRejectsRamAboveCapacity`. Feature: `krepi.platform.device-tree`. -/
 public theorem bootMemoryMapRejectsRamAboveCapacity : BootMemoryMapRejectsRamAboveCapacity :=
   StpPi5.bootMemoryMapRejectsRamAboveCapacity
 
 /-! ## FDT-R07 -/
 
+/-- Proves `AllRamAcceptsMaxBootStorage`. Feature: `krepi.platform.device-tree`. -/
 public theorem allRamAcceptsMaxBootStorage : AllRamAcceptsMaxBootStorage := by
   unfold AllRamAcceptsMaxBootStorage; decide +kernel
 
+/-- Proves `AllRamRejectsExcessBootStorage`. Feature: `krepi.platform.device-tree`. -/
 public theorem allRamRejectsExcessBootStorage : AllRamRejectsExcessBootStorage := by
   unfold AllRamRejectsExcessBootStorage; decide +kernel
 
 /-! ## FDT-R08 -/
 
+/-- Proves `CpusAcceptsQemuPair`. Feature: `krepi.platform.device-tree`. -/
 public theorem cpusAcceptsQemuPair : CpusAcceptsQemuPair := by
   unfold CpusAcceptsQemuPair cpusTree; rw [parse_fast0]; decide +kernel
 
+/-- Proves `CpusRejectsRepeatedId`. Feature: `krepi.platform.device-tree`. -/
 public theorem cpusRejectsRepeatedId : CpusRejectsRepeatedId := by
   unfold CpusRejectsRepeatedId cpusTree; rw [parse_fast0]; decide +kernel
 
 /-! ## FDT-R09 -/
 
+/-- Proves `TranslateRegThroughBus`. Feature: `krepi.platform.device-tree`. -/
 public theorem translateRegThroughBus : TranslateRegThroughBus := by
   unfold TranslateRegThroughBus onNode busTree; rw [parse_fast0]; decide +kernel
 
+/-- Proves `TranslationRejectsTwoWindows`. Feature: `krepi.platform.device-tree`. -/
 public theorem translationRejectsTwoWindows : TranslationRejectsTwoWindows := by
   unfold TranslationRejectsTwoWindows; decide +kernel
 
 /-! ## FDT-R10 -/
 
+/-- Proves `SeedsDoNotReachResults`. Feature: `krepi.platform.device-tree`. -/
 public theorem seedsDoNotReachResults : SeedsDoNotReachResults :=
   StpMemory.seedsDoNotReachResults
 
+/-- Proves `ChosenDeviceTypeIsRead`. Feature: `krepi.platform.device-tree`. -/
 public theorem chosenDeviceTypeIsRead : ChosenDeviceTypeIsRead :=
   StpMemory.chosenDeviceTypeIsRead
 

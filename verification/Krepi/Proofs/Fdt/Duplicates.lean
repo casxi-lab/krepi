@@ -75,6 +75,7 @@ theorem paths_unique (t : Fdt) (ht : t.WellFormed) :
       rw [findNode_comps hp hcs hcc, hroot] at h
       rw [descend_found hr h]
 
+/-- Proves `NoChoiceAmongDuplicates`. Feature: `krepi.platform.device-tree`. -/
 public theorem noChoiceAmongDuplicates : NoChoiceAmongDuplicates := by
   refine ⟨paths_unique, cpus_distinct_regs, ram_spans, ?_⟩
   intro ram boot firmware p h

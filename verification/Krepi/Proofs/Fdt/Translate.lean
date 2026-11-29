@@ -24,11 +24,13 @@ namespace Krepi.Proofs.Fdt.Translate
 
 open Krepi.Spec.Fdt Krepi.SpecProperties.Fdt
 
+/-- Proves `SpanNewWellFormed`. Feature: `krepi.platform.device-tree`. -/
 public theorem spanNewWellFormed : SpanNewWellFormed := by
   intro start size s h
   obtain ⟨hlt, rfl⟩ := span_new_ok.1 h
   exact hlt
 
+/-- Proves `RegNewWellFormed`. Feature: `krepi.platform.device-tree`. -/
 public theorem regNewWellFormed : RegNewWellFormed := by
   intro bytes ac sc r h
   unfold Reg.new at h
@@ -53,6 +55,7 @@ public theorem regNewWellFormed : RegNewWellFormed := by
       · obtain ⟨e, _, he⟩ := hm s hs
         exact regEntry_withinWidth he
 
+/-- Proves `AddressMapNewWellFormed`. Feature: `krepi.platform.device-tree`. -/
 public theorem addressMapNewWellFormed : AddressMapNewWellFormed := by
   intro bytes cc pc sc m h
   unfold AddressMap.new at h
@@ -89,6 +92,7 @@ public theorem addressMapNewWellFormed : AddressMapNewWellFormed := by
           obtain ⟨_, _, he⟩ := (except_mapM_ok hws).2 w hw
           exact window_wellFormed he
 
+/-- Proves `NodeRegWellFormed`. Feature: `krepi.platform.device-tree`. -/
 public theorem nodeRegWellFormed : NodeRegWellFormed := by
   intro n parent cells r hp hc h
   unfold Node.reg at h
@@ -114,18 +118,23 @@ theorem addressMap_wellFormed {n : Node} {name : String} {m : AddressMap}
     exact addressMapNewWellFormed _ _ _ _ _ h
   · exact absurd h (except_throw_ne _ _)
 
+/-- Proves `NodeRangesWellFormed`. Feature: `krepi.platform.device-tree`. -/
 public theorem nodeRangesWellFormed : NodeRangesWellFormed :=
   fun _ _ h => addressMap_wellFormed h
 
+/-- Proves `NodeDmaRangesWellFormed`. Feature: `krepi.platform.device-tree`. -/
 public theorem nodeDmaRangesWellFormed : NodeDmaRangesWellFormed :=
   fun _ _ h => addressMap_wellFormed h
 
+/-- Proves `ToParentWellFormed`. Feature: `krepi.platform.device-tree`. -/
 public theorem toParentWellFormed : ToParentWellFormed :=
   fun _ _ _ hm h => translate_wellFormed (reverse := false) hm h
 
+/-- Proves `ToChildWellFormed`. Feature: `krepi.platform.device-tree`. -/
 public theorem toChildWellFormed : ToChildWellFormed :=
   fun _ _ _ hm h => translate_wellFormed (reverse := true) hm h
 
+/-- Proves `TranslateRegWellFormed`. Feature: `krepi.platform.device-tree`. -/
 public theorem translateRegWellFormed : TranslateRegWellFormed := by
   intro n s r h
   unfold Node.translateReg at h
@@ -137,6 +146,7 @@ public theorem translateRegWellFormed : TranslateRegWellFormed := by
     exact ⟨endAddr_ok he, climbRanges_size ht⟩
   · exact absurd h (except_throw_ne _ _)
 
+/-- Proves `TranslationThroughOneWindow`. Feature: `krepi.platform.device-tree`. -/
 public theorem translationThroughOneWindow : TranslationThroughOneWindow := by
   intro m s reverse hm hne hw
   refine ⟨fun hnone r h => ?_, fun hnil => ⟨fun r h => ?_, fun hw2 => ?_⟩,

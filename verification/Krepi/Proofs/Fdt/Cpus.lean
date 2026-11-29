@@ -70,11 +70,13 @@ theorem idOf_shift (p : CpuProfile) {i : UInt64} (hi : i.toNat < 4) :
     · exact Or.inr (Or.inr (Or.inr (UInt64.toNat_inj.1 h)))
   rcases this with rfl | rfl | rfl | rfl <;> rcases hs with rfl | rfl | rfl | rfl <;> decide
 
+/-- Proves `DiscoverCpusSupported`. Feature: `krepi.platform.device-tree`. -/
 public theorem discoverCpusSupported : DiscoverCpusSupported := by
   intro t profile topology h
   obtain ⟨ids, hids, rfl⟩ := discoverCpus_ok h
   exact supported_of_idsComplete hids
 
+/-- Proves `AffinityRoundTrip`. Feature: `krepi.platform.device-tree`. -/
 public theorem affinityRoundTrip : AffinityRoundTrip := by
   refine ⟨fun t i flags hs hi hf => ?_, fun p mpidr flags hf => ?_⟩
   · refine ⟨i <<< t.profile.affinityShift, by simp [CpuTopology.affinity, hi], ?_⟩

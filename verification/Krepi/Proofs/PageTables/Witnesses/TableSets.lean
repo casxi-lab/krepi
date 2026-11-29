@@ -38,10 +38,12 @@ private theorem built_wf {p : Krepi.Spec.Fdt.MemoryPlan} (hp : BuiltPlan p) : p.
 
 /-! ## Unreachable error branches -/
 
+/-- Proves `DirectMapRangesOnPages`. Feature: `krepi.kernel.kernel-memory`. -/
 public theorem directMapRangesOnPages : DirectMapRangesOnPages := by
   intro p hp u hu
   exact ((Krepi.Proofs.Fdt.Plan.availableRangesWellFormed p (built_wf hp)).1 u hu).2
 
+/-- Proves `DirectMapRangesApart`. Feature: `krepi.kernel.kernel-memory`. -/
 public theorem directMapRangesApart : DirectMapRangesApart := by
   intro p hp
   obtain ⟨hne, hpw, -⟩ := Krepi.Proofs.Fdt.Plan.availableRangesWellFormed p (built_wf hp)
@@ -53,6 +55,7 @@ public theorem directMapRangesApart : DirectMapRangesApart := by
   rw [sortByKey_of_pairwise _ _ hle]
   exact hpw
 
+/-- Proves `CloneTargetWidthChecked`. Feature: `krepi.kernel.kernel-memory`. -/
 public theorem cloneTargetWidthChecked : CloneTargetWidthChecked := by
   intro N sb base bits h1 h2
   have := (checkPool_ok.1 h1).2.1

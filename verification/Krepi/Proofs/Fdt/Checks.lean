@@ -48,6 +48,7 @@ theorem all_range_iff {n : Nat} {g : Nat → Bool} {P : (i : Nat) → i < n → 
   · intro h i hi
     exact (hg i (List.mem_range.1 hi)).2 (h i (List.mem_range.1 hi))
 
+/-- Proves `CheckFdtWellFormed`. Feature: `krepi.platform.device-tree`. -/
 public theorem checkFdtWellFormed : CheckFdtWellFormed := by
   intro t
   unfold Fdt.checkWellFormed Fdt.WellFormed
@@ -59,28 +60,33 @@ public theorem checkFdtWellFormed : CheckFdtWellFormed := by
     rw [getElem?_pos t.records i h]
     exact checkNode_iff
 
+/-- Proves `CheckRegWellFormed`. Feature: `krepi.platform.device-tree`. -/
 public theorem checkRegWellFormed : CheckRegWellFormed := by
   intro r cells
   unfold Reg.checkWellFormed Reg.WellFormed
   simp [withinWidth_iff]
 
+/-- Proves `CheckAddressMapWellFormed`. Feature: `krepi.platform.device-tree`. -/
 public theorem checkAddressMapWellFormed : CheckAddressMapWellFormed := by
   intro m
   rcases m with ⟨windows, cc, pc, sc⟩
   unfold AddressMap.checkWellFormed AddressMap.WellFormed
   cases windows <;> simp [Window.WellFormed, withinWidth_iff, and_assoc]
 
+/-- Proves `CheckMemoryMapWellFormed`. Feature: `krepi.platform.device-tree`. -/
 public theorem checkMemoryMapWellFormed : CheckMemoryMapWellFormed := by
   intro m
   unfold MemoryMap.checkWellFormed MemoryMap.WellFormed
   simp only [Bool.and_eq_true, Bool.not_eq_true', decide_eq_true_eq, List.all_eq_true,
     List.isEmpty_eq_false_iff, nonempty_iff, allPairs_iff, and_assoc]
 
+/-- Proves `CheckBootMemoryConsistent`. Feature: `krepi.platform.device-tree`. -/
 public theorem checkBootMemoryConsistent : CheckBootMemoryConsistent := by
   intro m
   unfold BootMemory.checkConsistent BootMemory.Consistent
   simp [nonempty_iff, and_assoc]
 
+/-- Proves `CheckCpuTopologySupported`. Feature: `krepi.platform.device-tree`. -/
 public theorem checkCpuTopologySupported : CheckCpuTopologySupported := by
   intro t
   unfold CpuTopology.checkSupported CpuTopology.Supported CpuProfile.allows
@@ -95,11 +101,13 @@ public theorem checkCpuTopologySupported : CheckCpuTopologySupported := by
   · rintro ⟨h0, hle, hb⟩
     exact ⟨by omega, hle, hb⟩
 
+/-- Proves `CheckMemoryPlanWellFormed`. Feature: `krepi.platform.device-tree`. -/
 public theorem checkMemoryPlanWellFormed : CheckMemoryPlanWellFormed := by
   intro p
   unfold MemoryPlan.checkWellFormed MemoryPlan.WellFormed
   simp [nonempty_iff, onPages_iff, allPairs_iff, and_assoc]
 
+/-- Proves `CheckBootStateWellFormed`. Feature: `krepi.platform.device-tree`. -/
 public theorem checkBootStateWellFormed : CheckBootStateWellFormed := by
   intro s
   unfold BootState.checkWellFormed BootState.WellFormed
@@ -107,6 +115,7 @@ public theorem checkBootStateWellFormed : CheckBootStateWellFormed := by
   | none => simp
   | some p => simpa using checkMemoryPlanWellFormed p
 
+/-- Proves `CheckBootStateFromHandOver`. Feature: `krepi.platform.device-tree`. -/
 public theorem checkBootStateFromHandOver : CheckBootStateFromHandOver := by
   intro s
   unfold BootState.checkFromHandOver BootState.FromHandOver
@@ -126,6 +135,7 @@ public theorem checkBootStateFromHandOver : CheckBootStateFromHandOver := by
       rw [h]
       simp
 
+/-- Proves `CheckBootStateStartOrder`. Feature: `krepi.platform.device-tree`. -/
 public theorem checkBootStateStartOrder : CheckBootStateStartOrder := by
   intro s
   unfold BootState.checkStartOrder BootState.StartOrder

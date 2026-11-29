@@ -39,11 +39,13 @@ open Krepi.Spec.PageTables
 open Krepi.Proofs.PageTables
 open Krepi.Proofs.Fdt (except_bind_ok except_jp_ok)
 
+/-- Proves `NewWellFormed`. Feature: `krepi.kernel.kernel-memory`. -/
 public theorem newWellFormed : NewWellFormed := by
   intro r N base bits hp
   exact wf_zero hp (fun t i => by simp [Tables.new, Pool.zero, Pool.get, Table.zero]) rfl
 
 
+/-- Proves `ResetWellFormed`. Feature: `krepi.kernel.kernel-memory`. -/
 public theorem resetWellFormed : ResetWellFormed := by
   intro r N s base bits hp hz
   apply wf_zero hp _ rfl
@@ -245,6 +247,7 @@ private theorem clone_wf {r : Region} {N : Nat} (src T : Tables r N) (sb base : 
         exact ⟨rfl, hKn t (hsame t (Or.inr hta)) i i' c hi hi' ⟨hva, hca⟩ ⟨hvb, hcb⟩⟩
       · exact (hdisj hta htb he (List.mem_cons_of_mem _ hKa) (List.mem_cons_of_mem _ hKb)).elim
 
+/-- Proves `CloneKernelFromWellFormed`. Feature: `krepi.kernel.kernel-memory`. -/
 public theorem cloneKernelFromWellFormed : CloneKernelFromWellFormed := by
   intro r N target source sourceBase base bits s plan hz h
   unfold Tables.cloneKernelFrom at h
@@ -339,16 +342,19 @@ public theorem cloneKernelFromWellFormed : CloneKernelFromWellFormed := by
     subst hc'
     exact h _ (hmem t i hi) hv
 
+/-- Proves `MapPageWellFormed`. Feature: `krepi.kernel.kernel-memory`. -/
 public theorem mapPageWellFormed : MapPageWellFormed := by
   intro r N s v p k base bits s' plan hs h
   obtain ⟨pl, hl, happ, hN, -⟩ := mapPage_single hs h
   rw [happ]; exact final_wf hs hl hN
 
+/-- Proves `MapBlockWellFormed`. Feature: `krepi.kernel.kernel-memory`. -/
 public theorem mapBlockWellFormed : MapBlockWellFormed := by
   intro r N s v p base bits s' plan hs h
   obtain ⟨pl, hl, happ, hN, -⟩ := mapBlock_single hs h
   rw [happ]; exact final_wf hs hl hN
 
+/-- Proves `UnmapPageWellFormed`. Feature: `krepi.kernel.kernel-memory`. -/
 public theorem unmapPageWellFormed : UnmapPageWellFormed := by
   intro r N s v base bits plan p hs h
   unfold Tables.unmapPage at h
@@ -362,20 +368,24 @@ public theorem unmapPageWellFormed : UnmapPageWellFormed := by
     (wf_level3_not_plain hs h3 (index3_lt v)) (by decide)
     (fun h2 => absurd h3 fun h3 => wf_not_level2_level3 hs h2 h3) (fun _ => Or.inl rfl)
 
+/-- Proves `KernelMapWellFormed`. Feature: `krepi.kernel.kernel-memory`. -/
 public theorem kernelMapWellFormed : KernelMapWellFormed := by
   intro N s layout base bits s' plan hs h
   obtain ⟨leaves, hl, happ, hN, -⟩ := kernelMap_facts hs h
   rw [happ]; exact final_wf hs hl hN
 
+/-- Proves `DirectMapWellFormed`. Feature: `krepi.kernel.kernel-memory`. -/
 public theorem directMapWellFormed : DirectMapWellFormed := by
   intro N s memory base bits s' plan hs h
   obtain ⟨leaves, hl, happ, hN, -⟩ := directMap_facts hs h
   rw [happ]; exact final_wf hs hl hN
 
+/-- Proves `BootKernelMapWellFormed`. Feature: `krepi.kernel.kernel-memory`. -/
 public theorem bootKernelMapWellFormed : BootKernelMapWellFormed := by
   intro N layout base bits s plan hp h
   exact kernelMapWellFormed N _ layout base bits s plan (newWellFormed .lower N base bits hp) h
 
+/-- Proves `BootDirectMapWellFormed`. Feature: `krepi.kernel.kernel-memory`. -/
 public theorem bootDirectMapWellFormed : BootDirectMapWellFormed := by
   intro N memory base bits s plan hp h
   exact directMapWellFormed N _ memory base bits s plan (newWellFormed .upper N base bits hp) h

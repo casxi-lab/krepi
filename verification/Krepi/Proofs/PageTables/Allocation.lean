@@ -53,6 +53,7 @@ open Krepi.Spec.PageTables
 open Krepi.Proofs.PageTables
 open Krepi.Proofs.Fdt (except_bind_ok)
 
+/-- Proves `PlacementFirstFit`. Feature: `krepi.kernel.kernel-memory`. -/
 public theorem placementFirstFit : PlacementFirstFit := by
   intro E X t owner pages alignment p _
   refine ⟨fun c hc => ?_, fun h => ?_, fun h => ?_⟩
@@ -111,6 +112,7 @@ private theorem boot_pages {N : Nat} {B : Krepi.Spec.Fdt.MemoryPlan} {base : UIn
     rw [UInt64.toNat_ofNat']
     exact Nat.mod_eq_of_lt (by simp only [VA_LIMIT] at hlt; omega)
 
+/-- Proves `BootOwnersMatchDirectMap`. Feature: `krepi.kernel.kernel-memory`. -/
 public theorem bootOwnersMatchDirectMap : BootOwnersMatchDirectMap := by
   intro E X N B arena banks exclusions t base bits s plan hB hR ht hd
   refine ⟨Ownership.newOneOwner _ _ _ _ _ _ ht, fun q hq => ?_⟩

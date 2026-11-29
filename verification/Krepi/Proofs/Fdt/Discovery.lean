@@ -26,6 +26,7 @@ namespace Krepi.Proofs.Fdt.Discovery
 
 open Krepi.Spec.Fdt Krepi.SpecProperties.Fdt
 
+/-- Proves `DiscoverMemoryWellFormed`. Feature: `krepi.platform.device-tree`. -/
 public theorem discoverMemoryWellFormed : DiscoverMemoryWellFormed := by
   intro t m ht h
   obtain ⟨-, -, -, hram, hne, hrsv, d, hd, hdyn⟩ := discoverMemory_ok h
@@ -37,12 +38,15 @@ public theorem discoverMemoryWellFormed : DiscoverMemoryWellFormed := by
   rw [hdyn, UInt64.toNat_ofNat_of_lt' (by omega)]
   omega
 
+/-- Proves `DiscoverBootMemoryWellFormed`. Feature: `krepi.platform.device-tree`. -/
 public theorem discoverBootMemoryWellFormed : DiscoverBootMemoryWellFormed :=
   fun t _ _ _ m ht h => discoverMemoryWellFormed t m.memory ht (discoverBootMemory_ok h).1
 
+/-- Proves `DiscoverBootMemoryConsistent`. Feature: `krepi.platform.device-tree`. -/
 public theorem discoverBootMemoryConsistent : DiscoverBootMemoryConsistent :=
   fun _ _ _ _ _ h => (discoverBootMemory_ok h).2
 
+/-- Proves `UnreadValuesIgnored`. Feature: `krepi.platform.device-tree`. -/
 public theorem unreadValuesIgnored : UnreadValuesIgnored := by
   intro t t' hwf hs
   exact ⟨(discoverMemory_move hs hwf).symm,
