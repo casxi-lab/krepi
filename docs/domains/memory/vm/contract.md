@@ -122,7 +122,7 @@ the page pool and the revocation at the destruction of a process,
 | Entry point | Kind | Called by | ABI operation | Rules |
 | --- | --- | --- | --- | --- |
 | `vm::VM_START`, `VM_END`, `MAX_REGIONS`, `MAX_CALL_PAGES`, `RELEASE_BATCH`, `MAX_POOL_PAGES`, `OWNER_PAGE_POOL` and `OWNER_PAGE_FRAMES` (planned) | Constants, host-testable | The entries of this page; the boot wiring; the objects component, for `MAX_REGIONS` in its check of the capacity record; the composers, for the layout of the EL0 window (planned) | None | [VM window and regions](#vm-window-and-regions), [Configuration and the page pool](#configuration-and-the-page-pool), [Work bounds](#work-bounds) |
-| `vm::check_config` (planned), with the value type `vm::Config` | Function that writes nothing, host-testable | The boot wiring, once, after the last check of the capacity record of the objects and address-space components and before it carves any storage; the boot of the root, `creation::boot_root` (planned), reads the root's limit of committed VM pages from the `Config` that it gives | None | [Configuration and the page pool](#configuration-and-the-page-pool) |
+| `vm::check_config` (planned), with the value type `vm::Config` | Function that writes nothing, host-testable | The boot wiring, once, after check 1 of the capacity record, its framing, and before check 2, `objects::validate_capacities`, and before it carves any storage; the boot of the root, `creation::boot_root` (planned), reads the root's limit of committed VM pages from the `Config` that it gives | None | [Configuration and the page pool](#configuration-and-the-page-pool) |
 | `Pool::new` (planned), with the value type `vm::Pool` | Write entry, host-testable | The boot wiring, once, after it has carved the page pool and its metadata | None | [Configuration and the page pool](#configuration-and-the-page-pool) |
 | `Pool::free` and `Pool::take` (planned) | A read entry and a write entry outside write sets, host-testable | `creation::spawn_commit` (planned): `free` in its checks; `take` after its write-back, once for each private page of the image that it loads | None | [Configuration and the page pool](#configuration-and-the-page-pool), [Quotas](#quotas) |
 | `Pool::next` (planned) | Read entry outside write sets, host-testable, that writes nothing | `creation::acknowledge` (planned), in the continuation of a commit of `creation::spawn_commit`, to name the frame of each next private page in turn | None | [Configuration and the page pool](#configuration-and-the-page-pool) |
@@ -285,14 +285,16 @@ record, as untrusted input, in this order, and returns the first error:
 
 - It gives the `Config`: the three values and the two allocations below,
   for the process capacity `processes` of the object part.
-- The boot wiring runs it once, after the last check of the capacity
-  record, the process capacity against the ASIDs of the
-  [address-space](../address-space/contract.md#address-spaces-and-asids)
-  component, and before the
+- The boot wiring runs it once, after check 1 of the
+  [capacity record](../../objects-capabilities/objects/contract.md#capacity-record),
+  the framing of the record, and before its checks 2 to 6, so that check 5
+  counts the page pool and the frame metadata of the `Config`; it takes
+  `processes` from the record before check 2 has checked it, as a count
+  alone. The
   [check of the loading part](../../runtime-sdk/dispatch/contract.md#loading-configuration)
-  and before it carves any storage; it stops the boot at the error, without a
-  fallback to the defaults. The three checks share one error, so their
-  order is not observable.
+  and the carving of any storage come after the checks of the capacity
+  record; the boot stops at the error, without a fallback to the defaults.
+  The three checks share one error, so their order is not observable.
 - The fields count pages, and no loop of the core is bounded by them at
   run time: the operations are bounded by `MAX_CALL_PAGES` and
   `RELEASE_BATCH`, and `Pool::new` by `MAX_POOL_PAGES` at boot. A change of
@@ -793,7 +795,7 @@ of its holder.
 
 | Error | Rule broken | Entries | Place in the order of errors |
 | --- | --- | --- | --- |
-| `InvalidConfiguration` | A record shorter than the end of its VM part; `root_vm_pages`, `vm_page_cap` or `pool_pages` of 0, or `pool_pages` above `MAX_POOL_PAGES`; a `vm_reserved` other than 0 | `check_config` | At boot, after the checks of the objects and address-space components |
+| `InvalidConfiguration` | A record shorter than the end of its VM part; `root_vm_pages`, `vm_page_cap` or `pool_pages` of 0, or `pool_pages` above `MAX_POOL_PAGES`; a `vm_reserved` other than 0 | `check_config` | At boot, after check 1 of the capacity record and before its checks 2 to 6 |
 | `Alignment` | An address that is not a multiple of 4096 | `reserve`, `commit`, `decommit`, `mprotect`, `release` | The form of the register arguments |
 | `Length` | A count of pages of 0; for `commit`, `decommit` and `mprotect`, above `MAX_CALL_PAGES` | `reserve`, `commit`, `decommit`, `mprotect` | The form of the register arguments, after `Alignment` |
 | `Window` | A range that wraps or does not lie in the VM window; for `reserve` with the address 0, more pages than the window holds; for `release`, an address outside the window | `reserve`, `commit`, `decommit`, `mprotect`, `release` | The form of the register arguments, after `Length` |
