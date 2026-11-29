@@ -1,0 +1,117 @@
+# The firmware and lab registry: one row for each configuration of a bench
+# whose board runs are evidence for krepi. A board receipt is evidence only
+# when a bench of this registry produced it and it cites one of the rows.
+# Rows are appended at the end of this file and never changed or removed: a
+# change of the firmware, the bench, its instance configuration or the bench
+# tool is recorded in a new row. A row that records another commit of the
+# bench tool needs that commit to have passed the GitHub-hosted CI of kyto's
+# main branch, and the pull request that appends the row gives the ID of
+# that run. How board runs use the registry is described in
+# docs/conventions/testing.md (Board runs); the comments below give its
+# keys.
+format = "krepi bench registry"
+format_version = 1
+
+# Each [[rows]] has these keys:
+#
+# row: the number of the row, from 1, one more than the row before.
+# board: id and name, those of the board description of the kyto bench tool.
+# identity: the identity record of the board in the instance configuration
+#   of the row, as its twelve keys in the identity records of the bench
+#   tool, each { value, read }: the value, "unknown" when it could not be
+#   read, and the way it was read.
+# min_bootloader: the earliest bootloader release that the board needs, as
+#   bootloader::minimum of kyto-bench-core at the commit of the row derives
+#   it from the identity record: date, the latest decided date, left out
+#   when no rule decides one; decided, true when no rule is undecided; and
+#   undecided, the rules that need a value the record does not give, in the
+#   order of the board description, each with the field it needs and its
+#   source in the board description: source for a bound, sources for the
+#   releases of the manufacturing versions.
+# eeprom: date and hash of the bootloader release line of the firmware log.
+# eeprom_config_hmac_sha256: a keyed digest of the EEPROM configuration,
+#   such as BOOT_ORDER and TFTP_PREFIX, which the private bench instance
+#   holds as a file: the HMAC-SHA-256, in lowercase hexadecimal, of the
+#   bytes of that file, the text of the configuration in UTF-8 with a line
+#   feed at the end of each line. The key is the 16 bytes that the 32
+#   hexadecimal digits of the salt of the instance configuration of the row
+#   encode, so that the few values of the configuration cannot be found by
+#   trying candidates against the digest. A copy of the configuration is
+#   the one of the row when the HMAC-SHA-256 of its bytes with that key
+#   equals this value.
+# firmware: the other firmware versions, by the names of the firmware
+#   version lines of the board description, with the groups of each line.
+# sd_card: present, whether an SD card is in the board; with a card,
+#   hmac_sha256, the HMAC-SHA-256 with the key of eeprom_config_hmac_sha256
+#   of the list of the files of its boot partition, which the private bench
+#   instance holds: for each file, in the byte order of the paths, a line of
+#   its path from the root of the partition in UTF-8, with / between names,
+#   a space, its size in bytes in decimal, a space and its SHA-256 in
+#   lowercase hexadecimal, each line ending in a line feed.
+# devices: the models of the relay that switches the supply (power), the
+#   meter that confirms the supply (power_confirmation) and the serial
+#   adapter of the console (console), as the instance configuration names
+#   them.
+# tool: the full commit of the kyto bench tool.
+# bench_hardware_revision: the SHA-256 that the bench tool computes from
+#   the devices and connections of the instance configuration.
+# instance: the instance configuration that the bench tool reads, as the
+#   commit on the main branch of the private bench instance that last
+#   changed it, following first parents (commit), and its SHA-256 (sha256).
+# boot_files: config.txt, the device tree and its overlays, each with its
+#   name in the payload (name), its source (source), written as a GitHub
+#   repository, @, a full commit, : and a path, and the SHA-256 of the
+#   whole file (sha256).
+
+[[rows]]
+row = 1
+board.id = "raspberry-pi-5"
+board.name = "Raspberry Pi 5"
+identity.revision_code = { value = "d04171", read = "firmware_log" }
+identity.pcb_version = { value = "4", read = "software" }
+identity.soc_stepping = { value = "unknown", read = "visual" }
+identity.memory.vendor = { value = "unknown", read = "visual" }
+identity.memory.part = { value = "unknown", read = "visual" }
+identity.ethernet_phy = { value = "unknown", read = "visual" }
+identity.spi_flash.jedec_id = { value = "ef4015", read = "firmware_log" }
+identity.spi_flash.part = { value = "unknown", read = "visual" }
+identity.eeprom_version = { value = "2026/09/25", read = "firmware_version" }
+identity.manufacturing_version = { value = "unknown", read = "firmware_log" }
+identity.min_boot_version = { value = "unknown", read = "software" }
+identity.boot_files = { value = ["bcm2712-rpi-5-b.dtb"], read = "tftp_reads" }
+min_bootloader.date = "2024/03/01"
+min_bootloader.decided = false
+min_bootloader.undecided = [
+  { field = "min_boot_version", sources = ["eeprom-update", "versions", "release-notes"] },
+  { field = "memory.part", source = "pcn-46" },
+  { field = "spi_flash.part", source = "pcn-53" },
+]
+eeprom.date = "2026/09/25"
+eeprom.hash = "1accd665"
+eeprom_config_hmac_sha256 = "ba15a523072a5fc20d44953d48502974dad6a229eafc92c626bd84c795ab7400"
+firmware.bl31.version = "v2.6(release):v2.6-241-g36761b276"
+firmware.bootsys.hash = "1accd665"
+firmware.bootsys.date = "2026/09/25"
+sd_card.present = false
+devices.power = "LCUS-1 USB relay module (CH340)"
+devices.power_confirmation = "Adafruit 5832 INA228 board (15 mOhm shunt) with Adafruit 4471 MCP2221A bridge"
+devices.console = "Waveshare Industrial USB TO TTL (D), FT232RNL, set to 3.3 V"
+tool = "855423c0d39dfb8a862ce06feab9ffea78258741"
+bench_hardware_revision = "adb2539b9cf20be0b1d3c4bfd0223d2994aa25b1176cf5232ccf0fbb7cbdfb73"
+instance.commit = "26b29a1c6d6269f012069b3ccf4bca0675ebcbde"
+instance.sha256 = "c3418d4c83eebb7091c7d27864d07ea193ad2b03d7b9ae985e3b3ecd7f0cee31"
+
+[[rows.boot_files]]
+name = "config.txt"
+source = "casxi-lab/kyto@855423c0d39dfb8a862ce06feab9ffea78258741:tools/self-test/config.txt"
+sha256 = "221e6f20771e01705b21758eddce44d06c5ec6252db3dbb7e55e609a7a15ec39"
+
+[[rows.boot_files]]
+name = "bcm2712-rpi-5-b.dtb"
+source = "raspberrypi/firmware@dcca4969e53d2a25e688f0f228a09486786d54c0:boot/bcm2712-rpi-5-b.dtb"
+sha256 = "03ce4742452ad52e3e8ec2259a0c705b496970e2b75e6e0b4e5446475ea1b926"
+
+[[rows.boot_files]]
+name = "overlays/bcm2712d0.dtbo"
+source = "raspberrypi/firmware@dcca4969e53d2a25e688f0f228a09486786d54c0:boot/overlays/bcm2712d0.dtbo"
+sha256 = "b73210c9256ff4b4963365f9acc49c0f7449f17eeddf21355e23dd011da899ec"

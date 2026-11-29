@@ -334,9 +334,10 @@ is kept, apart from the changes in the table above, and fixed by a test:
 The legacy command captured the UART of a Raspberry Pi 5 through a USB
 serial adapter on the development host: the listing of the adapter, an
 exclusive read-only open with raw 115200 8N1 attributes, the bytes of a
-boot with their receipt, and the restored attributes. krepi obtains such a
-capture again with its own image on the HIL bench (planned), with the bench
-configuration of the firmware and lab registry (planned).
+boot with their receipt, and the restored attributes. Board runs use the
+serial transport of the kyto bench tool, and this command is not used on
+the bench, so its behaviour on a real adapter is not obtained again as
+evidence.
 
 ## Not carried over
 

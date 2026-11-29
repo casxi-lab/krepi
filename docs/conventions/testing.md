@@ -573,8 +573,9 @@ and the commands that are off while it reads.
 
 `cargo xtask serial-capture --port <tty>` records what a board sends over a
 serial port, such as the UART of a Pi 5 behind a USB serial adapter, without
-evaluating its boot; it is a tool for the bench and is not part of the
-check. It opens the port read-only, holds it exclusively with `TIOCEXCL`,
+evaluating its boot; it is a local diagnostic tool, is not part of the
+check, and what it records is not evidence. It opens the port read-only,
+holds it exclusively with `TIOCEXCL`,
 sets raw 115200 8N1 attributes without flow control, sends nothing and
 restores the attributes at its end. It receives for `--seconds` (default 30,
 greater than 0 and at most 300) or until `--max-bytes` (default 262144, at
@@ -1286,12 +1287,12 @@ image, and a local run needs the `darwin-arm64` installation at
 `artifacts/formal/tools`.
 
 `cargo xtask qemu-boot` is the QEMU boot suite of the kernel, and
-`cargo xtask suite` runs the QEMU suites of `suites.toml`. The board suites
-have entry points of their own (planned), built on the serial port
-transport, the serial link, the QEMU command and the serial capture of a
-guest, the QEMU runner, and the serial record parsers of the host tooling
-crate. Each suite writes its report and the raw serial bytes under
-`artifacts/`, together with the identity of the image it ran.
+`cargo xtask suite` runs the QEMU suites of `suites.toml`. Each suite
+writes its report and the raw serial bytes under `artifacts/`, together
+with the identity of the image it ran. Board runs have no entry point
+here: the kyto bench tool, at the commit that a row of the firmware and lab
+registry records, runs the HIL regression list, as
+[board runs](#board-runs) describes.
 
 ## Evidence and receipts
 
@@ -1299,7 +1300,7 @@ crate. Each suite writes its report and the raw serial bytes under
   recorded by its run ID, its commit and the digests of its artifacts; and
   a run of the HIL bench, recorded by its receipt at a commit of the
   project's private bench instance repository and the entry of the firmware
-  and lab registry (planned) that describes the bench. A run on a
+  and lab registry that describes the bench. A run on a
   developer's machine is for iteration and diagnosis only and accepts
   nothing.
 - The known-failures ledger is written by `cargo xtask known-failures` from
@@ -1367,17 +1368,40 @@ entries of the other steps.
 
 ## Board runs
 
-Board runs use the HIL bench (planned): a relay powers the board and its state
-is read back, the image is published over TFTP, and the run confirms that the
+Board runs use the HIL bench: a relay switches the board's supply and reports
+only that it sent the command, so a reading of the supply that does not
+depend on the relay confirms each power-on and each power-off; the image is
+published over TFTP, and the run confirms that the
 board booted that image over the network, because the firmware falls
 back to the SD card without a message when the TFTP server does not answer.
 The serial console is captured from power-on. A run never depends on watching
 LEDs.
 
-Every board receipt names the entry of the firmware and lab registry
-(planned) that describes the firmware, EEPROM and BL31 versions and the bench
-configuration. Updating any of them makes earlier board receipts stale for the
-affected features until they are obtained again.
+The [kyto](https://github.com/casxi-lab/kyto) bench tool runs the HIL
+regression list, [`hil/regression.toml`](../../hil/regression.toml), at the
+commit that a row of the firmware and lab registry,
+[`hil/registry.toml`](../../hil/registry.toml), records; the private bench
+instance binds the list, the row and the images of a CI run into the run
+plan of the tool. A row describes one configuration of a bench: the board
+and its identity, the earliest bootloader release that the board needs, the
+EEPROM version and commit, a keyed digest of the EEPROM configuration, the
+BL31 and other firmware versions, the source and SHA-256 of `config.txt`,
+the device tree and its overlays, whether an SD card is in the board and a
+keyed digest of the list of its files, the models of the relay, the serial
+adapter and the meter that confirms the supply, the commit of the bench
+tool, the bench hardware revision, and the commit and SHA-256 of the
+instance configuration that the tool reads. The keyed digests are the
+HMAC-SHA-256 of the UTF-8 bytes of the configuration and of the list, which
+the private bench instance holds, with the salt of the row's instance
+configuration as the key, so that the few values of the bench in them cannot
+be found by trying candidates against a digest; a copy matches the row when
+its HMAC-SHA-256 with that key equals the row's. Rows are appended and never
+changed, and the comments of the file describe each key and the bytes of
+each digest. Only a receipt that a bench of the registry produced and that
+cites one of its rows is evidence for krepi; receipts are kept in the
+private bench instance and cited by its commit and their SHA-256. Updating
+the firmware, the bench tool or the bench makes earlier board receipts stale
+for the affected features until they are obtained again.
 
 ## Layout
 

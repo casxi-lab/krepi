@@ -169,17 +169,15 @@ Python programs it replaced. Each rule is kept and fixed by a test:
 The legacy board sessions talked to a Raspberry Pi 5 through this transport,
 over a USB serial adapter on its UART: exclusive open, raw 115200 8N1,
 bounded requests in both directions, restoration of the attributes, and the
-end of the stream when the adapter goes away. krepi obtains such results
-again with its own image through the board runner on the HIL bench
-(planned), with the bench configuration of the firmware and lab registry
-(planned).
+end of the stream when the adapter goes away. Board runs use the serial
+transport of the kyto bench tool, and this module is not used on the bench,
+so its behaviour on a real adapter is not obtained again as evidence.
 
 As in the legacy module, neither the port nor the receiver reads the raw
 attributes back. `tcsetattr` succeeds once it has applied any of the
 requested attributes, so a serial driver that does not support 115200 8N1
 can adjust them without an error, and the line settings of a capture
-receipt are those requested. The results on the bench have to show the
-settings that took effect.
+receipt are those requested.
 
 ## Not carried over
 
