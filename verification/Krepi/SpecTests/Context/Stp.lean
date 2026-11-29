@@ -92,14 +92,21 @@ def REGS0 : UserRegs :=
 `TPIDRRO_EL0` `0x2101` of its saved context. -/
 def REGS1 : UserRegs := ⟨Vector.replicate 32 ONES, 0, 0x800_0010, 0x2002, 0x2101⟩
 
-/-- A CPU on which thread 0 runs at EL0 with `REGS0`, FPEN `0b11` and no
-other bit of `CPACR_EL1` set; the saved context of thread 0 holds its
+/-- A CPU on which thread 0 runs at EL0 with `REGS0` and `CPACR_EL1`
+`0x33_0001`: FPEN `0b11`, and bits 0, 16 and 17 set outside it, which every
+write of FPEN is to keep; the saved context of thread 0 holds its
 `TPIDRRO_EL0`, and that of thread 1 is the initial context with `tpidr`
 `0x2001` and `tpidrro` `0x2101`. -/
 def START : Cpu 2 :=
-  { regs := REGS0, cpacr := 0x30_0000, phase := .el0, current := 0,
+  { regs := REGS0, cpacr := 0x33_0001, phase := .el0, current := 0,
     saved := #v[{ INITIAL with tpidrro := 0x1101 },
       { INITIAL with tpidr := 0x2001, tpidrro := 0x2101 }] }
+
+/-- `START` at EL1 outside the FP windows, where Rust code of the kernel
+runs: FPEN `0b00` and the other bits of `CPACR_EL1` of `START`, `0x3_0001`.
+It is the state after the cold entry with the registers, the current thread
+and the saved contexts of `START`. -/
+def KERNEL : Cpu 2 := { START with cpacr := 0x3_0001, phase := .kernel }
 
 /-- A run of the two threads: thread 0 takes an exception by a call that
 yields and is saved, thread 1 is returned to, runs at EL0 and leaves
@@ -116,7 +123,10 @@ offset equal those of the contract at compile time, and the frozen vectors
 of the layout hold", here `cx-02` and `cx-04`: the size 816, the alignment
 16 and the offset and bytes of each row of the table of `Layout`; and a copy
 of a context with the vector registers of `cx-04`, FPCR `0x40_0000` and
-FPSR `0x800_0010` keeps them after the original is cleared. -/
+FPSR `0x800_0010` keeps them after the original is cleared. A context is a
+Lean value, so the copy holds of every specification: it states the value
+semantics that the `Copy` of the Rust type and the layout assertions give,
+and the size, the alignment and the table tell specifications apart. -/
 def LayoutOfContract : Prop :=
   CONTEXT_SIZE = 816 ∧ CONTEXT_ALIGN = 16 ∧
   Field.all.map (fun f => (f.name, f.offset, f.bytes)) =
@@ -131,15 +141,17 @@ def LayoutOfContract : Prop :=
 contract". The layout has no rejection of its own, since every value of the
 fields is a context; this test rejects a field over another: no two fields
 of the table share a byte, so that `q` does not start at 280, inside
-`tpidrro`, and the copy of `cx-04` does not take the clearing of the
-original. -/
+`tpidrro`; and the copy of `cx-04` does not take the clearing of the
+original. The copy, as in `LayoutOfContract`, holds of every specification,
+and the table and the offset of `q` tell specifications apart. -/
 def LayoutHasNoOverlap : Prop :=
   (∀ f ∈ Field.all, ∀ g ∈ Field.all, f ≠ g →
     f.offset + f.bytes ≤ g.offset ∨ g.offset + g.bytes ≤ f.offset) ∧
   Field.q.offset ≠ 280 ∧
   let original := { INITIAL with q := LANES, fpcr := 0x40_0000, fpsr := 0x800_0010 }
+  let copy := original
   let cleared := { original with q := Vector.replicate 32 0, fpcr := 0, fpsr := 0 }
-  original.q ≠ cleared.q
+  copy.q ≠ cleared.q
 
 /-! ## CTX-R02: initial context -/
 
@@ -152,8 +164,7 @@ vector and TLS registers, `DEFAULT_FPCR` and `DEFAULT_FPSR`. -/
 def InitialContextOfVectors : Prop :=
   Context.new 0x1000_0000 0x1000_4000 = INITIAL ∧
   (Bounds.new 0x1000_0000 0x1000 0x1000_3000 0x1000).bind (INITIAL.validate ·) = .ok () ∧
-  (({ START with phase := .kernel } : Cpu 2).run
-      [.create 1 0x1000_0000 0x1000_4000, .restore 1 BOUNDS]).map (·.regs) =
+  (KERNEL.run [.create 1 0x1000_0000 0x1000_4000, .restore 1 BOUNDS]).map (·.regs) =
     some ⟨Vector.replicate 32 0, 0, 0, 0, 0⟩
 
 /-- **CTX-R02, rejected.** Criterion: "a new process finds these values in its
@@ -166,7 +177,7 @@ of the destroyed thread, and the context of the new thread is not the old
 one. -/
 def InitialContextInheritsNothing : Prop :=
   let secret := { INITIAL with x := Vector.replicate 31 0x1122_3344, q := Vector.replicate 32 ONES }
-  let s : Cpu 2 := { START with phase := .kernel, saved := START.saved.set 1 secret }
+  let s : Cpu 2 := { KERNEL with saved := KERNEL.saved.set 1 secret }
   Context.new 0x1000_0000 0x1000_4000 ≠ secret ∧
   (s.run [.create 1 0x1000_0000 0x1000_4000, .restore 1 BOUNDS]).map (·.regs.q) =
     some (Vector.replicate 32 0)
@@ -215,7 +226,7 @@ takes place and reaches EL0. -/
 def LegalContextReturns : Prop :=
   let c := { INITIAL with sp := 0x1000_3fc0, elr := 0x1000_0080, spsr := 0xa000_0340 }
   c.validate BOUNDS = .ok () ∧
-  (({ START with phase := .kernel, saved := START.saved.set 1 c } : Cpu 2).run
+  (({ KERNEL with saved := KERNEL.saved.set 1 c } : Cpu 2).run
       [.restore 1 BOUNDS, .eret]).map (fun s => (s.phase, s.current)) = some (.el0, 1)
 
 /-- **CTX-R04, rejected.** Criterion: "three cases each give the saved
@@ -223,13 +234,14 @@ context of a thread an illegal PC, SP or PSTATE before its return, and no
 instruction of the thread executes afterwards", with the requirement's "an
 SPSR in which the thread left `PSTATE.SSBS` set at EL0": the context of
 `LegalContextReturns` with the return address before the code range
-(`cx-15`), with the stack pointer not on 16 bytes (`cx-14`) and with SSBS,
-bit 12, set are refused with `ProgramCounter`, `StackPointer` and `Pstate`,
-and the return of the model to thread 1 with each does not take place. -/
+(`cx-15`), with the stack pointer not on 16 bytes and above the top of the
+stack range (`cx-14`) and with SSBS, bit 12, set are refused with
+`ProgramCounter`, `StackPointer` and `Pstate`, and the return of the model
+to thread 1 with each does not take place. -/
 def RefusedContextNotRestored : Prop :=
   let c := { INITIAL with sp := 0x1000_3fc0, elr := 0x1000_0080, spsr := 0xa000_0340 }
   let ret (d : Context) :=
-    ({ START with phase := .kernel, saved := START.saved.set 1 d } : Cpu 2).run [.restore 1 BOUNDS]
+    ({ KERNEL with saved := KERNEL.saved.set 1 d } : Cpu 2).run [.restore 1 BOUNDS]
   { c with elr := 0x0fff_fffc }.validate BOUNDS = .error .programCounter ∧
   { c with sp := 0x1000_4001 }.validate BOUNDS = .error .stackPointer ∧
   { c with spsr := 0xa000_1340 }.validate BOUNDS = .error .pstate ∧
@@ -302,9 +314,9 @@ def FpAtEl0WithoutTrap : Prop :=
 after an entry from EL0 takes the trap": after the entry and the save of
 thread 0 in `RUN`, where Rust code of the kernel runs, FPEN is `0b00`, so an
 FP/SIMD instruction at EL1 traps, and no other bit of `CPACR_EL1` has
-changed. -/
+changed: it is `0x3_0001`, bits 0, 16 and 17 of `START`. -/
 def FpTrapsAtEl1AfterEntry : Prop :=
   (START.run (RUN.take 2)).map (fun s => (s.phase, fpen s.cpacr, fpTrapsAtEl1 s.cpacr, s.cpacr)) =
-    some (.kernel, 0, true, 0)
+    some (.kernel, 0, true, 0x3_0001)
 
 end Krepi.SpecTests.Context

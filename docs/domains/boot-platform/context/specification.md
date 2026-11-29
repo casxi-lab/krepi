@@ -235,10 +235,16 @@ the requirements and the contract, never computed by the specification.
 The criteria of CTX-R04, CTX-R06 and CTX-R07 are runs on QEMU virt; their
 tests instantiate them on the model, with two threads on one CPU in the run
 `RUN`: thread 0 enters by a call that yields, thread 1 runs and enters by
-an interrupt, a result is written to thread 0, and thread 0 returns. Three
-requirements rule out an outcome rather than an input, CTX-R01, CTX-R02 and
-CTX-R06; their rejecting tests take that outcome on a concrete input, and
-each fails for a specification that gave it.
+an interrupt, a result is written to thread 0, and thread 0 returns. The
+tests on the model start from states that meet the invariants of the CPU:
+`START`, at EL0 with FPEN `0b11` and three other bits of `CPACR_EL1` set,
+and `KERNEL`, the state after the cold entry with the registers and the
+saved contexts of `START`. Three requirements rule out an outcome rather
+than an input, CTX-R01, CTX-R02 and CTX-R06; their rejecting tests take
+that outcome on a concrete input, and each fails for a specification that
+gave it. A context is a Lean value, so the copy of `cx-04` in the two tests
+of CTX-R01 holds of every specification: it states value semantics, and
+the layout tells specifications apart.
 
 | Requirement | Test | Input | Result |
 | --- | --- | --- | --- |
@@ -255,7 +261,7 @@ each fails for a specification that gave it.
 | [CTX-R06](requirements.md#ctx-r06) | Accepted: `RegistersAcrossInterleaving` | `RUN` | Thread 0 at EL0 with the registers that it left |
 | [CTX-R06](requirements.md#ctx-r06) | Rejected: `NoRegistersOfOtherThread` | `RUN` | Thread 0 does not find the registers of thread 1, and the saved context of thread 1 holds them |
 | [CTX-R07](requirements.md#ctx-r07) | Accepted: `FpAtEl0WithoutTrap` | `RUN`, at EL0 after each return | FPEN `0b11`, no trap at EL0 |
-| [CTX-R07](requirements.md#ctx-r07) | Rejected: `FpTrapsAtEl1AfterEntry` | `RUN`, after the first entry and save | FPEN `0b00`, a trap at EL1, `CPACR_EL1` otherwise unchanged |
+| [CTX-R07](requirements.md#ctx-r07) | Rejected: `FpTrapsAtEl1AfterEntry` | `RUN`, after the first entry and save | FPEN `0b00`, a trap at EL1, `CPACR_EL1` `0x3_0001`, otherwise unchanged |
 
 ### Witnesses
 
@@ -423,13 +429,14 @@ component.
 
 [CTX-R01](requirements.md#ctx-r01), the layout, is the table of `Field` and
 `Context` as a value, which `LayoutContiguous` states contiguous and exact.
-The replay answers `cx-02` from the table and `cx-04` from a copy. That
-the assembly of the save, of the restore and of the entry and the return
-reads and writes the fields at these offsets is shown by the constant
-assertions of the module and the QEMU test, not by a theorem; it is carried
-by the rows `kernel/arch/src/fpsimd.S` of the open obligations of this
-component and `kernel/arch/src/el0.S` of those of the address-space
-component.
+The replay answers `cx-02` from the table and `cx-04` from a copy, which
+holds of every Lean value and checks the reading and the printing of the
+128-bit registers. That the assembly of the save, of the restore and of the
+entry and the return reads and writes the fields at these offsets is shown
+by the constant assertions of the module and the QEMU test, not by a
+theorem; it is carried by the rows `kernel/arch/src/fpsimd.S` of the open
+obligations of this component and `kernel/arch/src/el0.S` of those of the
+address-space component.
 
 ### CTX-R02
 
