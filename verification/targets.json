@@ -457,6 +457,53 @@
         "Krepi.Proofs.PageTables.Witnesses.PageOwnership.takeAcceptsChoice",
         "Krepi.Proofs.PageTables.Witnesses.PageOwnership.highPlacementNoOverflow"
       ]
+    },
+    {
+      "module": "Krepi.Spec.Context.Basic",
+      "feature": null,
+      "theorems": []
+    },
+    {
+      "module": "Krepi.Spec.Context.Validate",
+      "feature": null,
+      "theorems": []
+    },
+    {
+      "module": "Krepi.Spec.Context.Results",
+      "feature": null,
+      "theorems": []
+    },
+    {
+      "module": "Krepi.Spec.Context.Entry",
+      "feature": null,
+      "theorems": []
+    },
+    {
+      "module": "Krepi.Spec.Context.Witnesses",
+      "feature": null,
+      "theorems": [
+        "Krepi.Spec.Context.Witnesses.newOk",
+        "Krepi.Spec.Context.Witnesses.boundsNewOk",
+        "Krepi.Spec.Context.Witnesses.boundsNewCodeRange",
+        "Krepi.Spec.Context.Witnesses.boundsNewStackRange",
+        "Krepi.Spec.Context.Witnesses.validateOk",
+        "Krepi.Spec.Context.Witnesses.validateProgramCounter",
+        "Krepi.Spec.Context.Witnesses.validateStackPointer",
+        "Krepi.Spec.Context.Witnesses.validatePstate",
+        "Krepi.Spec.Context.Witnesses.setReturnValuesOk",
+        "Krepi.Spec.Context.Witnesses.setReturnValuesProgramCounter",
+        "Krepi.Spec.Context.Witnesses.setReturnValuesStackPointer",
+        "Krepi.Spec.Context.Witnesses.setReturnValuesPstate",
+        "Krepi.Spec.Context.Witnesses.setReturnRegistersOk",
+        "Krepi.Spec.Context.Witnesses.setReturnRegistersProgramCounter",
+        "Krepi.Spec.Context.Witnesses.setReturnRegistersStackPointer",
+        "Krepi.Spec.Context.Witnesses.setReturnRegistersPstate",
+        "Krepi.Spec.Context.Witnesses.notAlwaysRejecting",
+        "Krepi.Spec.Context.Witnesses.notAlwaysSucceeding",
+        "Krepi.Spec.Context.Witnesses.boundsNewCodeBeforeStack",
+        "Krepi.Spec.Context.Witnesses.validatePcBeforeSp",
+        "Krepi.Spec.Context.Witnesses.validateSpBeforePstate"
+      ]
     }
   ],
   "targets": [
@@ -2798,6 +2845,20 @@
             "owner-last-excluder"
           ]
         }
+      ]
+    },
+    {
+      "name": "context",
+      "state": "planned",
+      "module": "Context",
+      "feature": null,
+      "description": "The module context of the provable core: the saved user context of a thread with its layout, the constants of its values and its initial context, the bounds of a thread and the validation of a context against them, and the write of the results of a call into a saved context. The roots are the five functions of the core rows of the entry table of the component's contract; the value types and the constants are reached through them, and the adapter krepi_arch::fpsimd is not part of the target. Each root refines its specification below Krepi.Spec.Context under the premises that the proof path states: it returns the value that the specification gives, or the error that it gives in the same order, for every input of its machine widths, and a write entry that fails writes nothing. Planned: the functions do not exist yet, and the target names the roots that the contract of the component fixes.",
+      "start_from": [
+        "krepi_kernel::context::Context::new",
+        "krepi_kernel::context::Bounds::new",
+        "krepi_kernel::context::Context::validate",
+        "krepi_kernel::context::Context::set_return_values",
+        "krepi_kernel::context::Context::set_return_registers"
       ]
     }
   ]
