@@ -9,9 +9,9 @@ import Mathlib.Util.CountHeartbeats
 One theorem for each registered statement of
 `Krepi.SpecProperties.Context.Invariants`, whose type is exactly that
 statement: that each check decides its invariant, that the entries and the
-cold entry establish the invariants, that the save and the restore preserve
-the two invariants of a CPU, and that each operation that changes a saved
-context keeps its frame well-formed.
+cold entry establish the invariants, that the save, the restore and every
+step of a run preserve the two invariants of a CPU, and that each operation
+that changes a saved context keeps its frame well-formed.
 
 Every theorem here is planned: its proof is `sorry` until a proof pull
 request proves it, and `verification/statements.json` registers it as
@@ -76,6 +76,14 @@ public theorem saveTlsRo : SaveTlsRo := by
 
 /-- Proves `RestoreTlsRo`. -/
 public theorem restoreTlsRo : RestoreTlsRo := by
+  sorry
+
+/-- Proves `StepFpWindow`. -/
+public theorem stepFpWindow : StepFpWindow := by
+  sorry
+
+/-- Proves `StepTlsRo`. -/
+public theorem stepTlsRo : StepTlsRo := by
   sorry
 
 /-! ## Well-formedness -/

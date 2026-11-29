@@ -31,9 +31,9 @@ propositions in the namespace `Krepi.SpecProperties.Context` that theorems
 below `Krepi.Proofs.Context` prove; they are of four groups: the checks;
 the establishment of the invariants by the entries that build their values
 and by the cold entry; the preservation of each functional invariant by the
-save and by the restore; and one lemma for each operation that changes a
-value with a structural invariant, that it keeps it, apart from the
-functional statements. Lines are those of the contract,
+save, by the restore and by every step of a run; and one lemma for each
+operation that changes a value with a structural invariant, that it keeps
+it, apart from the functional statements. Lines are those of the contract,
 `docs/domains/boot-platform/context/contract.md`. The definitions of the
 invariants extend the namespace of the specification, so that they read as
 fields of its values.
@@ -183,7 +183,11 @@ The save and the restore each preserve each functional invariant of the
 CPU. The save ends at EL1 outside the FP window, where `Cpu.TlsRo` holds
 of every state; its statement takes the state of an entry and states that
 the saved context of the current thread then holds the `TPIDRRO_EL0` of
-the entry, which the next restore loads again. -/
+the entry, which the next restore loads again. Every step of a run
+preserves them as well: the save and the restore are two of the steps, and
+the others are those of the entry and the return of the address-space
+component, of EL0 and of the kernel, which `Cpu.step` admits each in its
+phase. -/
 
 /-- The save keeps the FP window. -/
 def SaveFpWindow : Prop := ∀ (T : Nat) (s : Cpu T), s.FpWindow → s.save.FpWindow
@@ -204,6 +208,24 @@ def SaveTlsRo : Prop :=
 def RestoreTlsRo : Prop :=
   ∀ (T : Nat) (s : Cpu T) (t : Fin T) (b : Bounds) (s' : Cpu T),
     s.TlsRo → s.restore t b = .ok s' → s'.TlsRo
+
+/-- Every step of a run keeps the FP window: the exception and the `ERET`
+move the CPU between EL0 and a window, both with FPEN `0b11`; the save and
+the restore set FPEN for the phase that they enter; and EL0 and the steps
+of the kernel keep the phase and write no bit of `CPACR_EL1`. -/
+def StepFpWindow : Prop :=
+  ∀ (T : Nat) (s : Cpu T) (st : Step T) (s' : Cpu T),
+    s.FpWindow → s.step st = some s' → s'.FpWindow
+
+/-- Every step of a run keeps `TPIDRRO_EL0` of the current thread: EL0
+cannot write the register (lines 259 to 261), the exception and the `ERET`
+change no register of the model, the restore loads it from the saved
+context of the thread that it makes current, and the save and the steps of
+the kernel end at EL1 outside the windows, where the invariant asks
+nothing. -/
+def StepTlsRo : Prop :=
+  ∀ (T : Nat) (s : Cpu T) (st : Step T) (s' : Cpu T),
+    s.TlsRo → s.step st = some s' → s'.TlsRo
 
 /-! ## Well-formedness
 

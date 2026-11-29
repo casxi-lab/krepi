@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "hash": "adb87170826da35222fd006b010a4c230b02ddaf",
+  "hash": "e3c2841456bcabd19969e88b155347dcd698e68b",
   "statements": [
     {
       "name": "Krepi.SpecProperties.Fdt.CheckFdtWellFormed",
@@ -1745,6 +1745,18 @@
     {
       "name": "Krepi.SpecProperties.Context.RestoreTlsRo",
       "theorem": "Krepi.Proofs.Context.Invariants.restoreTlsRo",
+      "module": "Krepi.Proofs.Context.Invariants",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.SpecProperties.Context.StepFpWindow",
+      "theorem": "Krepi.Proofs.Context.Invariants.stepFpWindow",
+      "module": "Krepi.Proofs.Context.Invariants",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.SpecProperties.Context.StepTlsRo",
+      "theorem": "Krepi.Proofs.Context.Invariants.stepTlsRo",
       "module": "Krepi.Proofs.Context.Invariants",
       "state": "planned"
     },

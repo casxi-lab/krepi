@@ -62,15 +62,23 @@ the context after the call. A failure is one error and nothing else, so a
 refused call changes no field. The model of the adapter is a state `Cpu T`
 of one CPU and `T` threads; its save returns the state after it, and its
 return an `Except Error (Cpu T)` that fails exactly when `validate` refuses
-the context. The modification set of each entry:
+the context. The save and the restore are the two transitions of the model;
+a run of it is a list of `Step`, which adds the steps of the components
+between which they sit, and `Cpu.step` gives no state for a step that the
+phase does not admit. The modification set of each entry and of each step:
 
 | Entry | Writes |
 | --- | --- |
 | `Context.new`, `Bounds.new`, `Context.validate` | Nothing: the first two build a value from their arguments alone |
 | `Context.setReturnValues` | `x0` and `x1` of the context, after `validate` passed |
 | `Context.setReturnRegisters` | `x0` to `x5` of the context, after `validate` passed |
-| `Cpu.save` | `q`, `fpcr`, `fpsr` and `tpidr` of the saved context of the current thread; FPEN of `cpacr`; the phase |
-| `Cpu.restore` | The registers of EL0, FPEN of `cpacr`, the phase and the current thread; no saved context |
+| `Cpu.save`, the step `save` | `q`, `fpcr`, `fpsr` and `tpidr` of the saved context of the current thread; FPEN of `cpacr`; the phase |
+| `Cpu.restore`, the step `restore` | The registers of EL0, FPEN of `cpacr`, the phase and the current thread; no saved context |
+| The steps `exception` and `eret` of the address-space component | The phase alone: from EL0 into the window of an entry, and from the window of a return to EL0 |
+| The step `user` of EL0 | `q`, `fpcr`, `fpsr` and `tpidr` of the registers of EL0, not `tpidrro` |
+| The step `results` of a completer | `x0` and the registers after it of the saved context of its thread, one for each value up to `x30` |
+| The step `setTpidrro` of the kernel | `tpidrro` of the saved context of its thread |
+| The step `create` of the kernel | The saved context of its thread, which becomes `Context.new` of its entry and stack pointer |
 
 Each entry is stated for all of its inputs at their machine widths:
 
@@ -173,21 +181,21 @@ model. Its states are those after each `ISB`, with every exception masked.
 
 [`Invariants.lean`](../../../../verification/Krepi/SpecProperties/Context/Invariants.lean):
 the invariants of the values of the component and of the model, a check
-that decides each, and 16 statements: that each check decides its
+that decides each, and 18 statements: that each check decides its
 invariant (`Check...`), the establishment of each invariant by the
 entries that build its values or by the cold entry, the preservation of
-the invariants of the model by the save and by the restore, and the
-well-formedness of the frame after each operation that changes a saved
-context. The rules are also stated as propositions on `Nat` and on the
-bits, `CodeRule`, `StackRule`, `PcRule`, `SpRule` and `PstateRule`, apart
-from the checks. Lines are those of the contract.
+the invariants of the model by the save, by the restore and by every step
+of a run, and the well-formedness of the frame after each operation that
+changes a saved context. The rules are also stated as propositions on
+`Nat` and on the bits, `CodeRule`, `StackRule`, `PcRule`, `SpRule` and
+`PstateRule`, apart from the checks. Lines are those of the contract.
 
 | Invariant | Kind | States | Established by | Preserved by | Read by | Decidable |
 | --- | --- | --- | --- | --- | --- | --- |
 | `Bounds.WellFormed` | Structural, of `Bounds` | The code range meets rule 1 and the stack range rule 2 (lines 175 and 176) | `Bounds::new` (`BoundsNewWellFormed`) | No entry changes bounds | `validate` and the write entries, whose ends then fit 64 bits; a premise of the target | Yes: `Bounds.checkWellFormed` (`CheckBoundsWellFormed`) |
 | `Context.WellFormed` | Structural: the well-formedness of the context frame against the bounds of its thread | `elr`, `sp` and `spsr` meet rules 3 to 5 (lines 177 to 179): a frame that a return may restore (lines 187 to 191) | `Context::new` exactly when its entry and stack pointer meet rules 3 and 4 (`NewWellFormed`) | `set_return_values` and `set_return_registers` on success (`SetReturnValuesWellFormed`, `SetReturnRegistersWellFormed`); the save, for every saved context (`SaveWellFormed`); the restore, which changes none (`RestoreWellFormed`) | The return of the model (`RestoreOnlyValidated`) | Yes: `Context.checkWellFormed` (`CheckContextWellFormed`) |
-| `Cpu.FpWindow` | Functional, of a CPU: the FP window | FPEN is `0b00` at EL1 outside the FP windows and `0b11` at EL0 and in the windows (lines 43 to 46, 274 and 275) | The cold entry (`ColdEntryFpWindow`) | The save and the restore (`SaveFpWindow`, `RestoreFpWindow`); no other step writes FPEN | `InvariantsOnEveryRun` | Yes: `Cpu.checkFpWindow` (`CheckFpWindow`) |
-| `Cpu.TlsRo` | Functional, of a CPU: `TPIDRRO_EL0` of the current thread | At EL0 and in the FP windows, from a restore to the next save, `TPIDRRO_EL0` is `tpidrro` of the saved context of the current thread (lines 259 to 261, 328) | The cold entry (`ColdEntryTlsRo`) | The save, after which the saved context holds the register (`SaveTlsRo`), and the restore (`RestoreTlsRo`) | `ReturnRestoresUserState`, `InvariantsOnEveryRun` | Yes: `Cpu.checkTlsRo` (`CheckTlsRo`) |
+| `Cpu.FpWindow` | Functional, of a CPU: the FP window | FPEN is `0b00` at EL1 outside the FP windows and `0b11` at EL0 and in the windows (lines 43 to 46, 274 and 275) | The cold entry (`ColdEntryFpWindow`) | The save and the restore, which set FPEN for the phase that they enter (`SaveFpWindow`, `RestoreFpWindow`); every step of a run (`StepFpWindow`): the steps `exception` and `eret` move the CPU between EL0 and a window, both with FPEN `0b11`, and the step `user` and the steps of the kernel keep the phase and write no bit of `cpacr` | `InvariantsOnEveryRun` | Yes: `Cpu.checkFpWindow` (`CheckFpWindow`) |
+| `Cpu.TlsRo` | Functional, of a CPU: `TPIDRRO_EL0` of the current thread | At EL0 and in the FP windows, from a restore to the next save, `TPIDRRO_EL0` is `tpidrro` of the saved context of the current thread (lines 259 to 261, 328) | The cold entry (`ColdEntryTlsRo`) | The save, after which the saved context holds the register (`SaveTlsRo`), and the restore, which loads it from the context of the thread that it makes current (`RestoreTlsRo`); every step of a run (`StepTlsRo`): EL0 cannot write `TPIDRRO_EL0` (lines 259 to 261), the steps `exception` and `eret` change no register, and the save and the steps of the kernel end at EL1 outside the windows, where the invariant asks nothing | `ReturnRestoresUserState`, `InvariantsOnEveryRun` | Yes: `Cpu.checkTlsRo` (`CheckTlsRo`) |
 
 The initial states are the results of `Context.new` and of `Bounds.new` and
 the state of `Cpu.coldEntry`. Each check agrees with its invariant on every
@@ -407,8 +415,8 @@ component.
 | [CTX-R03](requirements.md#ctx-r03) | `Bounds.new`, `Context.validate` | `BoundsNewExact`, `ValidateExact`, `BoundsNewWellFormed`, `CheckBoundsWellFormed`, `CheckContextWellFormed` | `RangesAcceptedAtTheirEnds`, `FirstBrokenRuleRefused` | `cx-05` to `cx-11`, `cx-14` | - |
 | [CTX-R04](requirements.md#ctx-r04) | `Context.validate`; `Cpu.restore` | `ValidateExact`, `RestoreOnlyValidated`, `RestoreWellFormed` | `LegalContextReturns`, `RefusedContextNotRestored` | `cx-03`, `cx-15` | That the return executes no `ERET` |
 | [CTX-R05](requirements.md#ctx-r05) | `Context.setReturnValues`, `Context.setReturnRegisters` | `ResultsWriteOnlyResultRegisters`, `SetReturnValuesWellFormed`, `SetReturnRegistersWellFormed` | `ResultsOfVectors`, `RefusedResultsWriteNothing` | `cx-21`, `cx-23`, `cx-25`, `cx-28` | Which results a call writes |
-| [CTX-R06](requirements.md#ctx-r06) | `Cpu.save`, `Cpu.restore`, `Cpu.run` | `ReturnRestoresUserState`, `InvariantsOnEveryRun`, the statements of `Cpu.TlsRo`, `SaveWellFormed` | `RegistersAcrossInterleaving`, `NoRegistersOfOtherThread` | `cx-13` | The assembly; the general registers, `SP_EL0` and NZCV |
-| [CTX-R07](requirements.md#ctx-r07) | `Cpu.FpWindow`, `fpTrapsAtEl1`, `fpTrapsAtEl0` | `InvariantsOnEveryRun`, the statements of `Cpu.FpWindow` | `FpAtEl0WithoutTrap`, `FpTrapsAtEl1AfterEntry` | - | The assembly, and that no other code writes `CPACR_EL1` |
+| [CTX-R06](requirements.md#ctx-r06) | `Cpu.save`, `Cpu.restore`, `Cpu.run` | `ReturnRestoresUserState`, `InvariantsOnEveryRun`, `CheckTlsRo`, `ColdEntryTlsRo`, `SaveTlsRo`, `RestoreTlsRo`, `StepTlsRo`, `SaveWellFormed` | `RegistersAcrossInterleaving`, `NoRegistersOfOtherThread` | `cx-13` | The assembly; the general registers, `SP_EL0` and NZCV |
+| [CTX-R07](requirements.md#ctx-r07) | `Cpu.FpWindow`, `fpTrapsAtEl1`, `fpTrapsAtEl0` | `InvariantsOnEveryRun`, `CheckFpWindow`, `ColdEntryFpWindow`, `SaveFpWindow`, `RestoreFpWindow`, `StepFpWindow` | `FpAtEl0WithoutTrap`, `FpTrapsAtEl1AfterEntry` | - | The assembly, and that no other code writes `CPACR_EL1` |
 | [Liveness, time and performance](requirements.md#liveness-time-and-performance) | Every definition is total and none loops | - | - | - | The time of a step |
 
 ### CTX-R01

@@ -116,14 +116,14 @@ no premise of another target: the ranges of its bounds come from the
 address-space component as values, and their invariant is that of its own
 `Bounds::new`. Its proofs:
 
-- The statements of the specification: 16 statements of invariants, 8
-  properties and 14 specification tests, 38 in all. Most unfold the entries
+- The statements of the specification: 18 statements of invariants, 8
+  properties and 14 specification tests, 40 in all. Most unfold the entries
   and compare words; `PstateRule` and `ValidateExact` need lemmas that read
-  the bits of a `UInt64` and the masks of rule 5, and
-  `InitialContextClear`, `ReturnRestoresUserState` and
-  `InvariantsOnEveryRun`, which hold on every run of the model, need an
-  induction on its list of steps. The witnesses are proved in the
-  specification by `decide +kernel`.
+  the bits of a `UInt64` and the masks of rule 5, `StepFpWindow` and
+  `StepTlsRo` a case for each step, and `InitialContextClear`,
+  `ReturnRestoresUserState` and `InvariantsOnEveryRun`, which hold on every
+  run of the model, an induction on its list of steps. The witnesses are
+  proved in the specification by `decide +kernel`.
 - The gate: the target keeps the default budget of 1,800 s, which its
   extraction, the type check of its generated definitions, the build of its
   proofs and its mutants share; its part is measured when its obligations
