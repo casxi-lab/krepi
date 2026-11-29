@@ -24,8 +24,13 @@ return to EL0, of EL0 and of the kernel that the save and the restore sit
 between, so that a run of the model is a sequence of entries, returns and
 writes of other components. The general registers, `SP_EL0`, `ELR_EL1` and
 `SPSR_EL1` belong to the entry and the return of the address-space
-component and are not registers of the model: a saved context changes in
-them only by the writes of the kernel that `Step` names.
+component and are not registers of the model. In the model a saved context
+changes in these fields only by the steps `results` and `create`: the model
+does not track that the entry stores them at every exception, or that
+dispatch moves the saved `elr` back by 4 for a call that executes
+again. Those writes change no register of the model and no field that the
+restore loads; they decide only whether `validate` lets a return take
+place.
 -/
 
 @[expose] public section
@@ -155,9 +160,12 @@ inductive Step (T : Nat) where
   /-- EL0 runs and leaves the given `q0` to `q31`, FPCR, FPSR and
   `TPIDR_EL0`; it cannot write `TPIDRRO_EL0`. -/
   | user (q : Vector (BitVec 128) 32) (fpcr fpsr tpidr : UInt64)
-  /-- A completer writes the given values to the result registers of the
-  saved context of thread `t`, as the write phase of `set_return_values` or
-  `set_return_registers` does. -/
+  /-- A completer writes the given values to the saved context of thread
+  `t`, from `x0` on, by `Context.withResults`. The step is wider than the
+  write phases of `set_return_values` and `set_return_registers`, which
+  write `x0` and `x1` or `x0` to `x5` after `validate` passed: it takes any
+  number of values and checks nothing, so what holds of every run holds of
+  the runs whose writes are those of the two entries. -/
   | results (t : Fin T) (values : List UInt64)
   /-- The kernel writes the field `tpidrro` of the saved context of thread
   `t`. -/

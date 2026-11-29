@@ -175,7 +175,14 @@ and `fpTrapsAtEl0` give the four encodings their traps.
 
 The general registers, `SP_EL0`, `ELR_EL1` and `SPSR_EL1` of the entry and
 the return are the address-space component's and are no registers of the
-model. Its states are those after each `ISB`, with every exception masked.
+model. In the model a saved context changes in these fields only by the
+steps `results` and `create`: the model does not track that the entry
+stores them at every exception, or that the
+[dispatch](../../runtime-sdk/dispatch/contract.md#execution-again) moves
+the saved `elr` back by 4 for a call that executes again. Those writes
+change no register of the model and no field that the restore loads; they
+decide only whether `validate` lets a return take place. The states of the
+model are those after each `ISB`, with every exception masked.
 
 ### Invariants
 
@@ -307,6 +314,8 @@ the contract requires.
 | A window of the model is one phase: the entry's ends at the save and the return's starts at the restore; the kernel writes a saved context only in the phase outside the windows, and EL0 writes every register of the model but `TPIDRRO_EL0` | Lines 43 to 46, 221 to 222, 259 to 261 | "Never while the thread executes at EL0"; `TPIDRRO_EL0` is read-only at EL0 |
 | The writes of `CPACR_EL1` keep every bit outside FPEN; `ISB` and the masking of exceptions are not modelled, so a state is one after the `ISB` | Lines 246 and 247, 251 | "A read-modify-write of `CPACR_EL1` that changes no other field" |
 | The model starts after the cold entry, with FPEN `0b00` and the CPU at EL1 outside the windows | Line 329 | "After the cold entry, only `__fpsimd_save` and `__fpsimd_restore` write it" |
+| A write of results in the model is the step `results`, which writes its values from `x0` on and checks nothing: wider than the two write entries, so what holds of every run holds of the runs whose writes are theirs | Lines 213 to 220 | The entries write `x0` and `x1` or `x0` to `x5`, after `validate` passed |
+| `fpTrapsAtEl1` and `fpTrapsAtEl0` read the traps from FPEN alone; that FPEN governs EL0 so needs `HCR_EL2.{E2H, TGE}` other than `{1, 1}` where EL2 exists, a premise of the platform that no statement states | Lines 233 to 241 | QEMU virt has no EL2, and a board that enters at EL2 drops to EL1 with `HCR_EL2.TGE` 0 |
 
 ### Vector notation
 
@@ -391,7 +400,7 @@ The rules of the contract and the definitions that state them:
 
 | Contract | Lean, below `Krepi.Spec.Context` |
 | --- | --- |
-| [Terms](contract.md#terms): saved context, bounds, FP window, result registers, completer | `Context`; `Bounds`; `Phase.entryWindow`, `Phase.returnWindow`; the registers of `Context.withResults`; the step `Step.results` |
+| [Terms](contract.md#terms): saved context, bounds, FP window, result registers, completer | `Context`; `Bounds`; `Phase.entryWindow`, `Phase.returnWindow`; `x0` to `x5`, which `Context.setReturnRegisters` writes; the step `Step.results`, wider than the two write entries |
 | [Layout](contract.md#layout) | `Field` and its functions, `CONTEXT_SIZE`, `CONTEXT_ALIGN`; a context is a Lean value |
 | [Initial context](contract.md#initial-context) | `Context.new`, `USER_PSTATE`, `DEFAULT_FPCR`, `DEFAULT_FPSR`; `Step.create` |
 | [Validation](contract.md#validation) | The five checks, `Bounds.new`, `Context.validate`; `NZCV_MASK` |

@@ -292,6 +292,10 @@ the target is registered as formal.
 - **Other writers of `CPACR_EL1`.** The model admits writes of FPEN by the
   save and the restore alone; that no other code of the kernel writes it is
   held by review.
+- **`HCR_EL2`.** The traps that the model reads from FPEN need
+  `HCR_EL2.{E2H, TGE}` other than `{1, 1}` where EL2 exists
+  ([FP/SIMD and TLS state](contract.md#fpsimd-and-tls-state)); the platform
+  gives it, and no theorem states it.
 - **Steps.** No theorem states the number of steps of an entry or its time.
 - **Concurrency.** The model has one CPU, and a saved context is written by
   its owner alone; the handover of a saved context between CPUs is not
