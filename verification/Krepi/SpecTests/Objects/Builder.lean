@@ -42,7 +42,7 @@ def DEFAULT : Record := ⟨1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0⟩
 
 /-- The record with the field of the contract's name `name` set to `v`, or
 none for another name. -/
-def Record.setField (r : Record) (name : String) (v : UInt32) : Option Record :=
+def withField (r : Record) (name : String) (v : UInt32) : Option Record :=
   match name with
   | "processes" => some { r with processes := v }
   | "threads" => some { r with threads := v }
