@@ -200,7 +200,7 @@ every comparison holds.
   specification, on its model of the save and the restore.
 - **Proof path.** No target: the save and the restore are
   [open obligations](contract.md#open-obligations), and the statements of
-  the model are planned ([not proved](proof.md#not-proved)).
+  the model belong to the specification ([not proved](proof.md#not-proved)).
 - **Evidence.** The QEMU test of two interleaving processes of the
   [contract](contract.md#testing-obligations), whose timer period is a
   platform parameter, the frozen vectors `cx-03` and `cx-13`, and the tests
@@ -225,7 +225,7 @@ threads of CTX-R06 execute FP/SIMD instructions at EL0 without one.
   specification, on its model of the save and the restore.
 - **Proof path.** No target: the switch of `FPEN` is an
   [open obligation](contract.md#open-obligations), and the statements of
-  the model are planned ([not proved](proof.md#not-proved)).
+  the model belong to the specification ([not proved](proof.md#not-proved)).
 - **Evidence.** The QEMU case of the trap at EL1 after an entry from EL0 of
   the [contract](contract.md#testing-obligations), which is also the test
   of the rule `el1-fp-trap`, and the QEMU test of CTX-R06. The trap after

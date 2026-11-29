@@ -40,11 +40,11 @@ registered in
 [`verification/statements.json`](../../../../verification/statements.json)
 with its theorem below
 [`verification/Krepi/Proofs/Context/`](../../../../verification/Krepi/Proofs/Context/),
-whose proof is planned: it is `sorry` until a proof pull request proves it
+which proves it
 ([statements and proofs](../../../formal-verification.md#statements-and-proofs)).
 The specification tests are stated the same way in `Stp` below
 [`verification/Krepi/SpecTests/Context/`](../../../../verification/Krepi/SpecTests/Context/),
-with their planned theorems in `Krepi.Proofs.Context.Stp`
+with their theorems in `Krepi.Proofs.Context.Stp`
 ([Specification tests](#specification-tests)). The witnesses that the
 specification is not vacuous are proved in `Witnesses`
 ([Witnesses](#witnesses)), and
@@ -235,9 +235,9 @@ each requirement, one input that the specification must accept, with the
 result that it must give, and one that it must reject, with the error or
 outcome that it must give. Each test is a proposition, registered with its
 theorem in `Krepi.Proofs.Context.Stp`, the name of the test with a
-lower-case first letter, whose proof is planned. Each instantiates the
-criterion of its requirement and quotes the words that it instantiates in
-its documentation comment. The expected results are literals written from
+lower-case first letter, which proves it. Each instantiates the criterion
+of its requirement and quotes the words that it instantiates in its
+documentation comment. The expected results are literals written from
 the requirements and the contract, never computed by the specification.
 The criteria of CTX-R04, CTX-R06 and CTX-R07 are runs on QEMU virt; their
 tests instantiate them on the model, with two threads on one CPU in the run
@@ -414,10 +414,10 @@ The rules of the contract and the definitions that state them:
 ## Requirement correspondence
 
 Each requirement, the definitions that state it, the registered statements
-and specification tests whose theorems are planned, and the cases of the
-vector file. The last column names what no statement of this specification
-covers, with the open obligation that carries it: the refinement of the
-assembly is the adapter's, an
+and specification tests that the theorems below `Krepi.Proofs.Context`
+prove, and the cases of the vector file. The last column names what no
+statement of this specification covers, with the open obligation that
+carries it: the refinement of the assembly is the adapter's, an
 [open obligation](contract.md#open-obligations) of this component, and the
 general registers, the entry from EL0 and the return to it are those of the
 [address-space](../../memory/address-space/contract.md#open-obligations)

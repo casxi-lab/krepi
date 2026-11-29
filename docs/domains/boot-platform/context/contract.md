@@ -366,12 +366,12 @@ of the address-space component accounts for.
 ## Open obligations
 
 The seven entries of the module `context` are those that the
-[specification](specification.md) of the component covers and the planned
-target `context` of its [proof path](proof.md) is to prove, so they have no
-row here;
-an entry that a later change adds to the module gets a row. The table lists
-the obligations of the adapter `fpsimd`: its two routines, each rule of the
-saved and restored state, its assembly and its code.
+[specification](specification.md) of the component covers, so they have no
+row here: the planned target `context` of its [proof path](proof.md) is to
+prove the functions and the constants that they read, and the constant
+assertions fix the offsets of the layout; a later entry of the module gets
+a row. The table lists the obligations of the adapter `fpsimd`: its two
+routines, each rule of the saved and restored state, its assembly and code.
 
 | Obligation | Kind | Verified state | Carrier | Stage | Test |
 | --- | --- | --- | --- | --- | --- |

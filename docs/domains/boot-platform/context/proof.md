@@ -23,7 +23,7 @@ The statements of the specification itself, its invariants, its properties
 and its specification tests, among them those of its model of the save and
 the restore, are registered in
 [`verification/statements.json`](../../../../verification/statements.json)
-as planned and are proved by proof pull requests below
+with their theorems, which proof pull requests prove below
 [`verification/Krepi/Proofs/Context/`](../../../../verification/Krepi/Proofs/Context/)
 ([statements and proofs](../../../formal-verification.md#statements-and-proofs)).
 They are not obligations of the target: the refinement theorems of the
@@ -279,10 +279,9 @@ the target is registered as formal.
 ## Not proved
 
 - **The adapter.** The save and the restore are stated on the model of the
-  specification, whose statements are planned; no theorem states that the
-  assembly refines the model, or that a CPU holds the registers that the
-  model gives. The rows of the [open obligations](contract.md#open-obligations)
-  carry it.
+  specification alone; no theorem states that the assembly refines the
+  model, or that a CPU holds the registers that the model gives. The rows
+  of the [open obligations](contract.md#open-obligations) carry it.
 - **The layout against the assembly.** `LayoutContiguous` states the table
   of the layout; that the assembly uses the offsets is shown by the
   constant assertions of guard 2 and by the QEMU tests, not by a theorem.
