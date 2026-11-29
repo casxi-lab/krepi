@@ -27,9 +27,10 @@ The invariants are of two kinds:
 - **Functional**, what the state means: the owner of every allocated slot is
   a live calling domain (`Kernel.OwnersLive`); each domain owns as many
   threads as processes (`Kernel.ThreadsMatchProcesses`); a slot that holds
-  no process has no abstract count (`Kernel.HeldOnlyLive`); the records of
-  the live domains keep their limits (`Kernel.RecordsWithinLimits`); the
-  three statements of Conservation (`Kernel.UsagesOwned`,
+  no process has no abstract count (`Kernel.HeldOnlyLive`); no device grant
+  is allocated (`Kernel.GrantsFree`); the records of the live domains keep
+  their limits (`Kernel.RecordsWithinLimits`); the three statements of
+  Conservation (`Kernel.UsagesOwned`,
   `Kernel.UsagesAllocated`, `Kernel.LimitsConserved`); and no reference that
   the table holds is dangling (`ObjectTable.NoDangling`).
 
@@ -226,6 +227,12 @@ of the process pool that holds no process has the counts of 0. -/
 abbrev Kernel.HeldOnlyLive (s : Kernel) : Prop :=
   ∀ i < s.held.length, (s.table.slot? .process i).any (·.owner?.isSome) = false → s.heldAt i = .zero
 
+/-- **Functional invariant: no device grant.** No slot of the device-grant
+pool is allocated: the component that creates grants is not modelled and no
+transition of the layer occupies one, so no grant has an owner whose reap
+would leave it dangling. -/
+abbrev Kernel.GrantsFree (s : Kernel) : Prop := s.table.allocatedIn .deviceGrant = 0
+
 /-- **Functional invariant: limits.** The record of every live domain keeps
 its limits. -/
 abbrev Kernel.RecordsWithinLimits (s : Kernel) : Prop :=
@@ -257,7 +264,7 @@ abbrev Kernel.LimitsConserved (s : Kernel) : Prop :=
 /-- The functional invariants of the composed layer together: the hypothesis
 of the preservation of each by the transitions. -/
 abbrev Kernel.Holds (s : Kernel) : Prop :=
-  s.OwnersLive ∧ s.ThreadsMatchProcesses ∧ s.HeldOnlyLive ∧ s.RecordsWithinLimits ∧
+  s.OwnersLive ∧ s.ThreadsMatchProcesses ∧ s.HeldOnlyLive ∧ s.GrantsFree ∧ s.RecordsWithinLimits ∧
     s.UsagesOwned ∧ s.UsagesAllocated ∧ s.LimitsConserved
 
 end Krepi.Spec.Objects
