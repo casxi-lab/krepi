@@ -67,7 +67,7 @@ pub const COMMANDS: &[Command] = &[
     },
     Command {
         name: "release-assets",
-        about: "Check one successful run of the workflow check on a push to main, its images by their size and SHA-256 and its check receipt by its commit and result, and write them as the assets of a draft release with SHA256SUMS into a new directory; --help lists the options",
+        about: "Check one successful run of the workflow check on a push to main, its images by their size and SHA-256 and its check receipt and the receipt of its formal job by their commit and result, and write them as the assets of a draft release with SHA256SUMS into a new directory; --help lists the options",
         subcommands: &[],
     },
     Command {

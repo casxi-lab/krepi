@@ -85,10 +85,18 @@ such a check can fail.
 
 `cargo xtask check --slow` also runs the slow tests, described after the
 list. `cargo xtask check --skip-formal` records the formal step as
-`not run`, with the detail `--skip-formal`, and runs none of it. The
-options `--sequential`, `--slow`, `--skip-formal` and `--receipt <path>`
-can be combined and given in any order, before `check` as well as after it,
-as in `cargo xtask --slow check --sequential`.
+`not run`, with the detail `--skip-formal`, and runs none of it.
+`cargo xtask check --lanes <list>` runs only the steps of the lanes of
+`<list>`, names of `lint`, `debug`, `release` and `formal` separated by
+commas, each at most once, in their segments and order, so that without
+`lint` the second segment starts at once. It records the steps of the other
+lanes as `not run`, with the detail `--lanes`, the formal step too when
+`--skip-formal` is also given; with `formal`, `--skip-formal` keeps its own
+detail. The pull request and main lines below run the lanes of the check in
+two jobs; a receipt that leaves a lane out is no evidence by itself. The
+options `--sequential`, `--slow`, `--skip-formal`, `--lanes <list>` and
+`--receipt <path>` can be combined and given in any order, before `check`
+as well as after it, as in `cargo xtask --slow check --sequential`.
 
 The steps are:
 
@@ -258,7 +266,7 @@ The steps are:
     and their failed and stale tests, and the counts of the comparison.
     `--skip-formal` runs none of the step, `cargo xtask formal check`
     included; no workflow passes it, and each
-    job of CI that runs the check requires the step to have passed in its
+    job of CI that runs the formal step requires it to have passed in its
     receipt.
 
 The checks that `xtask` implements itself read only files that Git tracks,
@@ -296,17 +304,18 @@ without `--slow`.
 
 `cargo xtask check --receipt <path>` also writes a JSON receipt of the run to
 `<path>`, whether the check passes, fails or is interrupted. Its `format` is
-2. It records the mode, `parallel` or `sequential`, and whether the run
+3. It records the mode, `parallel` or `sequential`, and whether the run
 included the slow tests; the commit and whether the working tree was clean
 before and after the run; the result, `passed`, `failed` or `interrupted`,
 which a stop signal sets whatever the steps did, with the number of that
 signal or `null`; each lane with its segment and the names of its steps, a
-lane without steps with none; each step with its lane and status
+lane without steps with none; as `selected_lanes`, the lanes of `--lanes`,
+or every lane without it; each step with its lane and status
 (`passed`, `failed`, `tool failure`, `cancelled` or `not run`), the
 milliseconds from the start of the check to its start, `null` for a step
 that did not run, its duration, the reason of a failed, cancelled or
-tool-failure step, or the option `--skip-formal` of a formal step that it
-left `not run`, and the facts that it observed, such as the version output
+tool-failure step, or the option, `--skip-formal` or `--lanes`, that left
+it `not run`, and the facts that it observed, such as the version output
 of the tools that the toolchain step found, or for a step that runs
 libtest the count of its tests and its failed tests; the runner
 image (`ImageOS`, `ImageVersion`) and the GitHub Actions run
@@ -320,13 +329,17 @@ CI runs in lines, each a workflow of `.github/workflows/` on GitHub-hosted
   request to `main`, and the main line, the same workflow on every push to
   `main`. Its job `cargo xtask check` installs `clang-18` and
   `qemu-system-arm` from the Ubuntu archive and the toolchain of
-  `rust-toolchain.toml` with rustup, with its bare-metal target, pulls the
-  proof-tool image that `verification/image-pin.json` pins, runs the check,
-  requires the formal step of the receipt to have passed, as
-  `--skip-formal` would leave it `not run`, and uploads the receipt as the
+  `rust-toolchain.toml` with rustup, with its bare-metal target, runs the
+  check with `--lanes lint,debug,release` and uploads the receipt as the
   artifact `check-receipt-<commit>-<attempt>`. Whatever the check gave,
   the job also writes the known-failures ledger of its receipt and uploads
-  it as `known-failures-<commit>-<attempt>`. The job `qemu boot suite`
+  it as `known-failures-<commit>-<attempt>`. The job `formal step`
+  installs the toolchain in the same way, pulls the proof-tool image that
+  `verification/image-pin.json` pins, runs the check with `--lanes formal`,
+  requires the formal step of the receipt to have passed, as
+  `--skip-formal` would leave it `not run`, and uploads the receipt and the
+  ledger as `check-receipt-formal-<commit>-<attempt>` and
+  `known-failures-formal-<commit>-<attempt>`. The job `qemu boot suite`
   installs `qemu-system-arm` and the toolchain in the same way, runs
   `cargo xtask qemu-boot --output-dir artifacts/qemu-boot`, described
   below, and uploads that directory as the artifact
@@ -339,7 +352,7 @@ CI runs in lines, each a workflow of `.github/workflows/` on GitHub-hosted
   on a pull request, so that a pull request runs the smoke cases and the
   suites that it selects and `main` every suite, both without the slow
   cases, and uploads its report as `suite-<commit>-<attempt>`. The job
-  `check summary` runs after the other four whatever their outcome and
+  `check summary` runs after the other five whatever their outcome and
   succeeds only if each of them did. A push to a pull request cancels the
   run of its earlier head; runs on `main` are not cancelled.
 - The full line, `full.yml`, runs only when the label `full-check` is added
@@ -361,10 +374,11 @@ CI runs in lines, each a workflow of `.github/workflows/` on GitHub-hosted
 Every job of these lines has a `timeout-minutes`. In the jobs that run
 `cargo xtask check`, `cargo xtask image` or `cargo xtask suite`, that
 command also ends at a deadline that `timeout` sets one or two minutes
-before the limit of its job, counting for the check the 3-minute limit of
-the pull of the image before it, so that the uploads still run when the
-command takes too long: the check has 12 minutes of the 17 of its job on the
-pull request and main lines and 38 of 43 on the full and nightly lines.
+before the limit of its job, counting for a check after a pull of the image
+the 3-minute limit of that pull, so that the uploads still run when the
+command takes too long: the check has 15 minutes of the 17 of the job
+`cargo xtask check` and 12 of the 17 of the job `formal step` on the pull
+request and main lines and 38 of 43 on the full and nightly lines.
 `cargo xtask qemu-boot` has such a deadline too, 8 minutes of the 10 of its
 job. The step starts the command as the last command of its
 script with `exec bash .github/scripts/deadline.sh`, so that this script is
@@ -393,10 +407,15 @@ the committed workflows and hold them to these limits, to the label of the
 full line as its only trigger, to `--slow` in the full and nightly lines
 only, to the one job named `cargo xtask check` and the summary of the pull
 request line, to the QEMU boot suite in a job of its own with a limit of 10
-minutes, which the summary waits for, to the pull of the pinned image
-within 3 minutes before the
-check and the requirement on its formal step after it in each job that runs
-the check, the job of the workflow `cache` included, to no mention of
+minutes, which the summary waits for, to the formal step in the job
+`formal step` with a limit of 17 minutes, which the summary waits for too,
+to each lane of the check in exactly one job of that line and to no pull of
+the image in its other jobs, to the formal lane alone in `formal step` and
+every lane in the other checks that run the formal step, to the pull of
+the pinned image within 3
+minutes before the check and the requirement on its formal step after it
+in each job that runs the formal step, the job of the workflow `cache`
+included, to no mention of
 `--skip-formal` in any workflow, in any letter case and comments included,
 to the flags of the containers of the formal step, which are the
 `GATE_FLAGS` of the formal workflows, to the list of workflows that the
@@ -506,16 +525,17 @@ most 2.8 GB, and at most 5.6 GB between a save and the deletion, within the
 these keys, paths, triggers, permissions and limits.
 
 The workflow `release` (`release.yml`) drafts a release of the check
-receipt and the images of one successful run of the workflow `check` on a
+receipts and the images of one successful run of the workflow `check` on a
 push to `main`, with their SHA-256 digests, and never publishes one. It runs
 only by hand, on `main`, with the ID of that run, best a run of the commit
 at the head of `main`: GitHub refuses the workflow token a release whose
 commit has workflow files that differ from those of the default branch.
 Its job `release assets`,
-with read permissions only, reads the run through the API, finds its two
-artifacts, `images-<commit>-<attempt>` and
-`check-receipt-<commit>-<attempt>`, exactly one of each, downloads them with
-`actions/download-artifact`, which checks the digest of each artifact, runs
+with read permissions only, reads the run through the API, finds its three
+artifacts, `images-<commit>-<attempt>`, `check-receipt-<commit>-<attempt>`
+and `check-receipt-formal-<commit>-<attempt>`, exactly one of each,
+downloads them with `actions/download-artifact`, which checks the digest of
+each artifact, runs
 `cargo xtask release-assets`, described below, and uploads the assets as
 `release-assets-<run>-<attempt>`. Its job `draft release`, the only job
 with a write permission, `contents: write`, runs no code of the repository.
@@ -835,7 +855,8 @@ stay `TIMEOUT` under the new rule, on a grid of jobs on which the new rule
 contains the old one, and on runs written for each rule.
 
 `cargo xtask release-assets --run <run.json> --images <dir> --receipt <file>
---output-dir <dir>` writes the assets of a draft release; it is not part of
+--formal-receipt <file> --output-dir <dir>` writes the assets of a draft
+release; it is not part of
 the check. `--run` is the run as the workflow `release` writes it with `jq`,
 with the fields of the `run` of the input of `cargo xtask run-record`: it
 must be a run of `.github/workflows/check.yml` on a push to `main` that
@@ -844,10 +865,13 @@ the directory of the artifact of its images: its `images.json` must be a
 record of `cargo xtask image` that names that commit for every image and
 gives each image a regular file of the directory by a plain name, with the
 size and SHA-256 of that file, and the directory holds no other file.
-`--receipt` is its check receipt, which must have `format` 2, that commit
-and the result `passed`. The command creates the new directory `<dir>`,
-copies the images, `images.json` and the receipt, as `check-receipt.json`,
-into it and writes `SHA256SUMS`: a line `<SHA-256>  <name>` for each of
+`--receipt` is its check receipt, which must have `format` 3, that commit
+and the result `passed`, and `--formal-receipt` the receipt of its job
+`formal step`, which must be such a receipt too, with `selected_lanes`
+`formal` alone and its formal step `passed`. The command creates the new
+directory `<dir>`, copies the images, `images.json` and the receipts, as
+`check-receipt.json` and `check-receipt-formal.json`, into it and writes
+`SHA256SUMS`: a line `<SHA-256>  <name>` for each of
 those files, in the order of their names, as `sha256sum --check` reads it.
 It prints the path of each file that it writes and exits with 0, or with 2
 after a usage error or a failure. Its unit tests run in the `test` step
@@ -1155,8 +1179,8 @@ and lists the formal targets without an entry;
 the calibration target, without contracts. It reads the tracked files
 and the roots of the targets that `cargo metadata` reports, runs no proof
 tool and exits with 1 when it finds a problem. The formal step of the
-check runs it in the production layout, so every job of CI that runs the
-check runs it; `--skip-formal` skips it with the rest of the step, so with
+check runs it in the production layout, so every job of CI that runs that
+step runs it; `--skip-formal` skips it with the rest of the step, so with
 that option it is run before proposing a change to the kernel workspace, a
 contract or the registries. The job `calibration run` of the workflow
 `formal calibration` runs it in the layout of the calibration. Its unit
@@ -1333,7 +1357,13 @@ for the test, or none; the entries of a step that did not record its tests
 stay as committed. Without `--output` it writes the ledger to standard
 output. A new failure is added by giving its finding to the command on
 the receipt of a check that recorded it, and a fixed test leaves the
-ledger when the command runs on a check in which it passed.
+ledger when the command runs on a check in which it passed. The pull request
+and main lines upload two ledgers: the job `cargo xtask check` that of its
+receipt, which records the steps `test` and `test-release`, as
+`known-failures-<commit>-<attempt>`, and the job `formal step` that of its
+receipt, which records the step `formal`, as
+`known-failures-formal-<commit>-<attempt>`; each keeps the committed
+entries of the other steps.
 
 ## Board runs
 
@@ -1516,7 +1546,7 @@ to an exact version in the manifest of the crate that uses it:
 | `xtask/Cargo.toml` | `clap` without default features, with `std`, `help`, `usage` and `error-context` | MIT OR Apache-2.0 | The command lines of `cargo xtask check`, `cargo xtask image`, `cargo xtask suite`, `cargo xtask run-record`, `cargo xtask release-assets`, `cargo xtask usage`, `cargo xtask formal run`, `cargo xtask formal guard`, `cargo xtask formal toolchain-check`, `cargo xtask formal check`, `cargo xtask formal mutants`, `cargo xtask formal vectors`, `cargo xtask formal canary`, `cargo xtask formal impact`, `cargo xtask formal merge`, `cargo xtask formal receipt` and `cargo xtask known-failures`, defined with the builder, with their help, usage and error texts, which have no colour and are not wrapped to the terminal |
 | `xtask/Cargo.toml` | `libc` without default features | MIT OR Apache-2.0 | The process groups of the commands of `cargo xtask check`, `cargo xtask formal run`, `cargo xtask formal mutants` and `cargo xtask formal vectors`: killing a command's group, finding whether any of its processes remain, seeing that a command has ended without collecting it, and the default disposition of `SIGCHLD` that this needs; finding whether SIGHUP is ignored when the run starts; and the effective user of the run, the bytes available on the file system of its run directory, at its start and every second during it, and the largest resident set of a process that it collected, which its receipt records |
 | `xtask/Cargo.toml` | `serde` without default features, with `alloc` and `derive` | MIT OR Apache-2.0 | The types into which `cargo xtask formal toolchain-check` reads `verification/toolchain.json`, `cargo xtask formal check` reads `verification/targets.json`, `verification/axioms.json`, `verification/waivers.json`, the shard plan and the lanes, `cargo xtask formal run` reads `verification/targets.json`, `verification/qualification/cases.json`, `verification/extraction.toml`, `verification/statements.json`, `verification/axioms.json`, `verification/tcb.json`, `verification/waivers.json`, the shard plan and the `translation.json` that Aeneas writes, `cargo xtask formal guard` reads `verification/targets.json` and `verification/tcb.json` at two commits, `cargo xtask formal impact` reads `verification/targets.json` at two commits, the lists of survivors that `cargo xtask formal mutants` writes and `cargo xtask formal check` reads, the type into which the `subset` step of `cargo xtask check` reads its compile-fail cases, the type into which `cargo xtask formal vectors` reads the `vectors` block of a contract, the record `images.json` that `cargo xtask image` writes and `cargo xtask suite` reads, the suites of `suites.toml`, the run and jobs that `cargo xtask run-record` reads, the run that `cargo xtask release-assets` reads, the data of a month that `cargo xtask usage` reads, the record of a step of `cargo xtask formal canary`, and the types of the receipt of `cargo xtask formal run`, which the canary and `cargo xtask formal merge` also read, and of the record of a merge, which `cargo xtask formal receipt` reads, and the entries of `known-failures.json`, which the test, release and formal steps of `cargo xtask check` read and `cargo xtask known-failures` writes |
-| `xtask/Cargo.toml` | `serde_json` without default features, with `preserve_order` | MIT OR Apache-2.0 | The JSON text of the receipts of `cargo xtask check` and `cargo xtask formal run`, of the record of `cargo xtask formal merge`, which `cargo xtask formal receipt` reads, of `verification/open.json`, of the lists of survivors of `cargo xtask formal mutants`, of the record `images.json` of `cargo xtask image`, of the report of `cargo xtask suite` and of the record of `cargo xtask run-record`, reading `images.json` and the run and jobs of a record, reading the run, `images.json` and the check receipt that `cargo xtask release-assets` checks, the summary of `cargo xtask usage`, reading the output of `cargo metadata` in the `manifests` and `subset` steps, in `cargo xtask formal run` and in `cargo xtask formal check`, the messages of Cargo's build of the test executable of xtask in the `formal` step of `cargo xtask check`, and reading `verification/toolchain.json`, `verification/targets.json`, `verification/models.json`, `verification/qualification/cases.json`, `verification/statements.json`, `verification/axioms.json`, `verification/tcb.json`, `verification/waivers.json`, the shard plans `verification/shards.json` and that of the calibration target, the lanes `verification/lanes.json` and those of the calibration target, `verification/image-pin.json`, the `versions.json` of the proof-tool image, the Lake locks of the Aeneas Lean library and of `verification/`, the `translation.json` that Aeneas writes, the receipts that `cargo xtask formal merge` merges and the base records of the lanes that their comparator reads, the configurations of `lake comparator` that it writes, the messages that `lean --json` prints, the event of a pull request that `cargo xtask formal guard` reads, and the tool manifest, the Lake locks, the statement registry, the records of its steps and the receipts of its parts that `cargo xtask formal canary` reads and writes, the JSON text of `known-failures.json`, and the receipt of the check that `cargo xtask known-failures` reads |
+| `xtask/Cargo.toml` | `serde_json` without default features, with `preserve_order` | MIT OR Apache-2.0 | The JSON text of the receipts of `cargo xtask check` and `cargo xtask formal run`, of the record of `cargo xtask formal merge`, which `cargo xtask formal receipt` reads, of `verification/open.json`, of the lists of survivors of `cargo xtask formal mutants`, of the record `images.json` of `cargo xtask image`, of the report of `cargo xtask suite` and of the record of `cargo xtask run-record`, reading `images.json` and the run and jobs of a record, reading the run, `images.json` and the check receipts that `cargo xtask release-assets` checks, the summary of `cargo xtask usage`, reading the output of `cargo metadata` in the `manifests` and `subset` steps, in `cargo xtask formal run` and in `cargo xtask formal check`, the messages of Cargo's build of the test executable of xtask in the `formal` step of `cargo xtask check`, and reading `verification/toolchain.json`, `verification/targets.json`, `verification/models.json`, `verification/qualification/cases.json`, `verification/statements.json`, `verification/axioms.json`, `verification/tcb.json`, `verification/waivers.json`, the shard plans `verification/shards.json` and that of the calibration target, the lanes `verification/lanes.json` and those of the calibration target, `verification/image-pin.json`, the `versions.json` of the proof-tool image, the Lake locks of the Aeneas Lean library and of `verification/`, the `translation.json` that Aeneas writes, the receipts that `cargo xtask formal merge` merges and the base records of the lanes that their comparator reads, the configurations of `lake comparator` that it writes, the messages that `lean --json` prints, the event of a pull request that `cargo xtask formal guard` reads, and the tool manifest, the Lake locks, the statement registry, the records of its steps and the receipts of its parts that `cargo xtask formal canary` reads and writes, the JSON text of `known-failures.json`, and the receipt of the check that `cargo xtask known-failures` reads |
 | `xtask/Cargo.toml` | `syn` without default features, with `full`, `parsing` and `visit` | MIT OR Apache-2.0 | Parsing the source files of the kernel workspace for the inventory of `cargo xtask formal check` and for the `subset` step of `cargo xtask check`, walking their items and reading their attributes, paths and tokens, walking the bodies of the functions of a target for the source mutants of `cargo xtask formal mutants`, the crate attributes of the library of the root package of the kernel workspace for the `manifests` step and `cargo xtask formal run`, and in a unit test of the check the Rust files of every workspace for the names of the slow tests |
 | `xtask/Cargo.toml` | `proc-macro2` without default features, with `span-locations` | MIT OR Apache-2.0 | The token type under `syn`, whose span locations give the line of each problem that the `subset` step reports and the point of each source mutant of `cargo xtask formal mutants` |
 | `xtask/Cargo.toml` | `signal-hook` without default features | MIT OR Apache-2.0 | The handler that lets SIGINT and SIGTERM, and SIGHUP unless it is ignored, stop `cargo xtask check`, `cargo xtask formal run`, `cargo xtask formal mutants` and `cargo xtask formal vectors`; the emulation of their default action with which the formal commands then end, whereas the check exits with 128 plus the signal number; and the names of the signals in the output of the check |

@@ -396,9 +396,10 @@ image does not contain it. It has these readers:
   fails unless it has schema 1, a repository without a tag or a digest, a
   digest and a revision, and runs its containers on
   `<repository>@<digest>` with `--pull never`
-  ([vectors in CI](#vectors-in-ci)). Each job that runs the check, in
-  `check.yml`, `full.yml`, `nightly.yml` and `cache.yml`, first pulls that
-  reference, which it reads from the pin with `jq`.
+  ([vectors in CI](#vectors-in-ci)). Each job that runs the formal step,
+  the job `formal step` of `check.yml` and the check jobs of `full.yml`,
+  `nightly.yml` and `cache.yml`, first pulls that reference, which it
+  reads from the pin with `jq`.
 - The `workflows` step of `cargo xtask check` reads the pin from the tracked
   files and fails unless a workflow that runs on `pull_request` names that
   reference and every mention of the repository in such a workflow,
@@ -2860,7 +2861,11 @@ The required checks are `cargo xtask check`, `check summary`,
 `formal leanchecker` and `formal comparator`. Each counts with its newest
 run on the head, so an event after the gate ran that fails the verdicts,
 such as an edit of the description, blocks the merge until the label
-`full-check` is added again. The head must contain `main`, so after `main`
+`full-check` is added again. `check summary` waits for the job
+`formal step` of the workflow `check`, which runs the formal step of
+`cargo xtask check` alone ([vectors in CI](#vectors-in-ci)), so a run of
+that workflow passes only when that step passed in the receipt of that job
+and the summary succeeded. The head must contain `main`, so after `main`
 moves a pull request is updated before it merges, and one whose change
 affects the gate runs the gate again. Merging with GitHub and pushing a
 merge made locally to `main` are both refused until the checks pass. The
@@ -4186,7 +4191,8 @@ digest ([vectors in CI](#vectors-in-ci)).
 
 The formal step of `cargo xtask check`
 ([testing](conventions/testing.md#entry-points)) compares the vectors on
-every run of the check, after `cargo xtask formal check`. In containers of
+every run of the check that runs the step, after
+`cargo xtask formal check`. In containers of
 the pinned image ([image pin](#image-pin)), with the flags of the gate, as
 the owner of the checkout, which they mount at its path, it replays the
 [fixture](#fixture) with `--exact --ignored --nocapture` and requires a line
@@ -4201,10 +4207,14 @@ only the Docker client. The image runs executables built on the host, so the
 step needs a linux-aarch64 host with Docker and the pinned image: without
 one of them, or without Lake in the image, it ends as a tool failure, which
 fails the check like a failed step. `--skip-formal` records the step as not
-run; no workflow passes it, and the workflows that run the check pull the
-pinned image before it and require the step to have passed in its receipt.
-Since the check is required, a failed comparison blocks a merge. Selecting
-the components one by one and a receipt of the comparison are planned.
+run; no workflow passes it, and the jobs that run the step pull the pinned
+image before the check and require the step to have passed in its receipt.
+In the pull request and main lines that is the job `formal step` of the
+workflow `check`, which runs the check with `--lanes formal`, while the job
+`cargo xtask check` runs its other lanes without the image.
+Since `check summary` is required and waits for the job `formal step`, a
+failed comparison blocks a merge. Selecting the components one by one and
+a receipt of the comparison are planned.
 
 ### Fixture
 
@@ -4512,7 +4522,7 @@ Its last line counts the files, functions, derived methods and open
 obligations of the inventory and, after them, names the function of each
 survivor of class `no-theorem`, which no theorem covers yet. The formal
 step of `cargo xtask check` runs it in the production layout first, in
-every job of CI that runs the check; `--skip-formal` skips it with the
+every job of CI that runs that step; `--skip-formal` skips it with the
 rest of the step, so with that option run it before proposing a change to
 the kernel workspace, a contract or the registries.
 The job `calibration run` of the workflow `formal calibration` runs it in

@@ -136,12 +136,16 @@ fn segments(steps: &[Step], mode: Mode) -> Vec<Vec<Vec<usize>>> {
     vec![segment(1), segment(2)]
 }
 
-/// The outcome of a step that did not start.
+/// The outcome of a step that did not start: skipped when an option asked
+/// for that, also when the check stopped before it.
 fn not_run(step: &Step) -> Outcome {
     Outcome {
         step: step.name,
         lane: step.lane,
-        status: Status::NotRun,
+        status: match step.action {
+            Action::Skip(option) => Status::Skipped(option.to_string()),
+            _ => Status::NotRun,
+        },
         offset: None,
         duration: Duration::ZERO,
         facts: Facts::new(),
@@ -172,6 +176,7 @@ fn run_step(context: &Context, at: usize) -> Outcome {
         (Action::Internal(check), _) => unwound(|| check(context.root, &mut facts))
             .and_then(|checked| checked)
             .map_or_else(Status::Failed, |()| Status::Passed),
+        (Action::Skip(option), _) => Status::Skipped(option.to_string()),
         (_, Err(error)) => Status::Failed(error.to_string()),
         (Action::Commands(commands), Ok(log)) => run_commands(context, commands, log),
         (Action::Tests(commands), Ok(log)) => ledger::run(
@@ -680,6 +685,7 @@ pub(super) mod tests {
                         facts.push(("seen".to_string(), "before failing".to_string()));
                         Status::Failed("forced failure".to_string())
                     })),
+                    Action::Skip(option) => Action::Skip(option),
                 };
                 Step { name, lane, action }
             })

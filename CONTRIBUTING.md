@@ -20,12 +20,12 @@ vectors in the pinned proof-tool image, which runs executables built on the
 host, so it needs a `linux-aarch64` host with Docker and that image;
 without them it ends as a tool failure, which fails the check and cancels
 the other lanes. There, run `cargo xtask check --skip-formal`, which
-records the formal step as not run, and `cargo xtask formal check`; every
-job of CI that runs the check runs the formal step and fails unless it
-passed. CI runs the same check in one job and the QEMU boot suite in
-another on every pull request to `main` and on every push to `main`. Beside
+records the formal step as not run, and `cargo xtask formal check`; CI
+runs the formal step in a job of its own, which fails unless it passed, the
+other lanes of the check in another and the QEMU boot suite in a third on
+every pull request to `main` and on every push to `main`. Beside
 them, one job writes the images of the QEMU suites, another runs the suites of
-`suites.toml` on those images, and a summary job requires the four jobs to
+`suites.toml` on those images, and a summary job requires the five jobs to
 succeed; the slow tests run in the full line, which the label `full-check`
 starts on a reviewed head, and every night. The same label runs the proof
 gate on a head whose change affects it, which CI also runs on a manual run
@@ -77,7 +77,7 @@ run of the other workflows.
 
 `cargo xtask release-assets` checks one successful run of the workflow
 `check` on a push to `main`, its images by their sizes and digests and its
-check receipt, and writes them with `SHA256SUMS` into a new directory as
+check receipts, and writes them with `SHA256SUMS` into a new directory as
 the assets of a draft release. The workflow `release`, which a person
 starts by hand on `main`, runs it and creates the draft; it never
 publishes a release.
