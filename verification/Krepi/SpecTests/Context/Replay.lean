@@ -1,0 +1,335 @@
+module
+
+public import Krepi.Spec.Context.Results
+public meta import Krepi.Spec.Context.Results
+
+/-!
+# Replay of the context vectors
+
+`replay` answers one line of
+`verification/vectors/boot-platform/context.vectors` through the
+specification: it reads the input in the vector notation of the component's
+`specification.md`, runs the call that it names and writes the output in
+the notation of the contract's `Legacy test vectors` section, in its
+canonical form, so that `cargo xtask formal vectors` compares it with the
+expected output as text. The expected outputs are the literals of the vector
+file; nothing here computes them.
+
+An input is fields separated by single spaces:
+
+- `context=` the saved context of the test, `-` for none:
+  `new(<entry>,<sp>)`, the context of `Context::new`, followed by `;` and
+  `<field>=<value>` for each field that the test writes, in the order of the
+  test; a field is a name of the layout, and the value of `x` or `q` a list;
+- `code=` and `stack=` the code range and the stack range,
+  `<start>+<length>`, that the test gives `Bounds::new`, `-` for none;
+- `do=` the earlier calls of the test on the context, `-` for none, joined
+  by `;`, each run on the context that the calls before it left;
+- `call=` the call of the case.
+
+A value is `0x` and lowercase hexadecimal digits, zero as `0x0`; a list is
+the values of `x0` to `x30` or of `q0` to `q31` joined by `,`, where
+`<value>*<n>` stands for a run of `n`, at least 2, equal values, and the
+canonical form writes every run of at least 2 equal values so.
+
+A call is `new(<entry>,<sp>)`, `Context::new`; `validate`, `Bounds::new` on
+`code=` and `stack=` and then `validate` of the context with the bounds;
+`set_return_values(<x0>,<x1>)` and
+`set_return_registers(<x0>,<x1>,<x2>,<x3>,<x4>,<x5>)`, `Bounds::new` and then
+the entry on the context; `layout`, the layout of the context; `value`, the
+context as a value; and `copy`, a copy of the context, after which the test
+sets the vector registers, FPCR and FPSR of the original to 0. The output is
+`ok`, followed by its fields, or `err=<error>`, with the error of
+`Bounds::new` when it refuses the ranges and otherwise that of the entry:
+`new`, `value` and a write entry that succeeds give the context, `x=`,
+`sp=`, `elr=`, `spsr=`, `tpidr=`, `tpidrro=`, `q=`, `fpcr=` and `fpsr=`;
+`layout` gives `size=` and `align=` and the offset of each field by its
+name, with `q_bytes=`, the bytes of the vector registers, after that of
+`q`, in decimal; `copy` gives
+`original.q=`, `original.fpcr=`, `original.fpsr=`, `copy.q=`, `copy.fpcr=`
+and `copy.fpsr=`; `validate` gives nothing after `ok`. An input that cannot
+be read gives `malformed`.
+-/
+
+@[expose] public section
+
+namespace Krepi.SpecTests.Context.Replay
+
+open Krepi.Spec.Context
+
+/-! ## Reading the input -/
+
+/-- The pieces of `s` between the characters `c`. -/
+def splitOnChar (c : Char) (s : String) : List String :=
+  let rec go : List Char → List Char → List String
+    | [], acc => [String.ofList acc.reverse]
+    | x :: rest, acc => if x == c then String.ofList acc.reverse :: go rest [] else go rest (x :: acc)
+  go s.toList []
+
+/-- The key and the value of `key=value`, split at the first `=`. -/
+def keyValue (f : String) : Option (String × String) :=
+  match f.toList.span (· != '=') with
+  | (key, '=' :: value) => some (String.ofList key, String.ofList value)
+  | _ => none
+
+/-- The fields `key=value` of an input, in their order. -/
+def fields (input : String) : List (String × String) := (splitOnChar ' ' input).filterMap keyValue
+
+/-- The value of the field `key`. -/
+def field (fs : List (String × String)) (key : String) : Option String :=
+  (fs.find? (·.1 == key)).map (·.2)
+
+/-- The value of a lowercase hexadecimal digit. -/
+def hexDigit (c : Char) : Option Nat :=
+  if '0' ≤ c && c ≤ '9' then some (c.toNat - '0'.toNat)
+  else if 'a' ≤ c && c ≤ 'f' then some (c.toNat - 'a'.toNat + 10)
+  else none
+
+/-- A value written as `0x` and lowercase hexadecimal digits. -/
+def hexValue (s : String) : Option Nat :=
+  match s.toList with
+  | '0' :: 'x' :: digits@(_ :: _) => digits.foldlM (fun acc c => (hexDigit c).map (acc * 16 + ·)) 0
+  | _ => none
+
+/-- A count written in decimal digits. -/
+def decimal (s : String) : Option Nat :=
+  match s.toList with
+  | digits@(_ :: _) =>
+    digits.foldlM (fun acc c => if c.isDigit then some (acc * 10 + (c.toNat - '0'.toNat)) else none) 0
+  | [] => none
+
+/-- A 64-bit value. -/
+def value64 (s : String) : Option UInt64 := do
+  let n ← hexValue s
+  if n < 2 ^ 64 then some (UInt64.ofNat n) else none
+
+/-- A 128-bit value, a vector register. -/
+def value128 (s : String) : Option (BitVec 128) := do
+  let n ← hexValue s
+  if n < 2 ^ 128 then some (BitVec.ofNat 128 n) else none
+
+/-- A list of values joined by `,`, where `<value>*<n>` is a run of `n`. -/
+def list (read : String → Option α) (s : String) : Option (List α) :=
+  (splitOnChar ',' s).foldlM (init := []) fun acc item =>
+    match splitOnChar '*' item with
+    | [v] => (read v).map fun a => acc ++ [a]
+    | [v, n] => do
+      let a ← read v
+      let k ← decimal n
+      if k < 2 then none else some (acc ++ List.replicate k a)
+    | _ => none
+
+/-- A list of exactly `n` values. -/
+def vector (read : String → Option α) (n : Nat) (s : String) : Option (Vector α n) := do
+  let l ← list read s
+  if h : l.length = n then some ⟨l.toArray, by simpa using h⟩ else none
+
+/-- A call `<entry>(<arguments>)` or `<entry>`: the entry and its arguments. -/
+def parseCall (s : String) : Option (String × List String) :=
+  match s.toList.span (· != '(') with
+  | (name, []) => some (String.ofList name, [])
+  | (name, '(' :: rest) =>
+    match rest.reverse with
+    | ')' :: inner =>
+      some (String.ofList name, if inner.isEmpty then [] else splitOnChar ',' (String.ofList inner.reverse))
+    | _ => none
+  | _ => none
+
+/-- A range `<start>+<length>`, its two values. -/
+def range (s : String) : Option (UInt64 × UInt64) :=
+  match splitOnChar '+' s with
+  | [start, len] => do pure (← value64 start, ← value64 len)
+  | _ => none
+
+/-- The context `c` with the field of `<field>=<value>` written. -/
+def writeField (c : Context) (item : String) : Option Context := do
+  let (name, v) ← keyValue item
+  match name with
+  | "x" => pure { c with x := ← vector value64 31 v }
+  | "sp" => pure { c with sp := ← value64 v }
+  | "elr" => pure { c with elr := ← value64 v }
+  | "spsr" => pure { c with spsr := ← value64 v }
+  | "tpidr" => pure { c with tpidr := ← value64 v }
+  | "tpidrro" => pure { c with tpidrro := ← value64 v }
+  | "q" => pure { c with q := ← vector value128 32 v }
+  | "fpcr" => pure { c with fpcr := ← value64 v }
+  | "fpsr" => pure { c with fpsr := ← value64 v }
+  | _ => none
+
+/-- The context of `context=`: `Context::new` and the writes of the test. -/
+def context (s : String) : Option Context :=
+  match splitOnChar ';' s with
+  | first :: writes => do
+    let c ← match parseCall first with
+      | some ("new", [entry, sp]) => do pure (Context.new (← value64 entry) (← value64 sp))
+      | _ => none
+    writes.foldlM writeField c
+  | [] => none
+
+/-- The bounds of `code=` and `stack=`: the result of `Bounds::new`. -/
+def bounds (fs : List (String × String)) : Option (Except Error Bounds) := do
+  let (cs, cl) ← range (← field fs "code")
+  let (ss, sl) ← range (← field fs "stack")
+  pure (Bounds.new cs cl ss sl)
+
+/-! ## Writing the output -/
+
+/-- A value as `0x` and lowercase hexadecimal digits. -/
+def hex (n : Nat) : String := "0x" ++ String.ofList (Nat.toDigits 16 n)
+
+/-- The runs of equal values of a list, each value with its count. -/
+def runs [BEq α] : List α → List (α × Nat)
+  | [] => []
+  | a :: rest =>
+    match runs rest with
+    | (b, n) :: more => if a == b then (b, n + 1) :: more else (a, 1) :: (b, n) :: more
+    | [] => [(a, 1)]
+
+/-- A list in its canonical form. -/
+def showList [BEq α] (fmt : α → String) (l : List α) : String :=
+  ",".intercalate ((runs l).map fun (a, n) => if n == 1 then fmt a else fmt a ++ "*" ++ toString n)
+
+/-- The fields of a context in the order of the layout. -/
+def showContext (c : Context) : String :=
+  s!"x={showList (hex ·.toNat) c.x.toList} sp={hex c.sp.toNat} elr={hex c.elr.toNat} " ++
+  s!"spsr={hex c.spsr.toNat} tpidr={hex c.tpidr.toNat} tpidrro={hex c.tpidrro.toNat} " ++
+  s!"q={showList (hex ·.toNat) c.q.toList} fpcr={hex c.fpcr.toNat} fpsr={hex c.fpsr.toNat}"
+
+/-- The output of an entry: `ok` with its fields, or `err=<error>`. -/
+def result : Except Error String → String
+  | .ok "" => "ok"
+  | .ok s => "ok " ++ s
+  | .error e => "err=" ++ e.name
+
+/-- The layout: the size, the alignment and the offsets of the fields, with
+the bytes of the vector registers after their offset. -/
+def showLayout : String :=
+  s!"size={CONTEXT_SIZE} align={CONTEXT_ALIGN} " ++
+  " ".intercalate (Field.all.map fun f =>
+    if f == .q then s!"q={f.offset} q_bytes={f.bytes}" else s!"{f.name}={f.offset}")
+
+/-! ## Calls -/
+
+/-- A write entry or `validate` on the context with the bounds, the context
+after it for a write entry. -/
+def callEntry (c : Context) (b : Bounds) : String × List String → Option (Except Error Context)
+  | ("validate", []) => some ((c.validate b).map fun () => c)
+  | ("set_return_values", [x0, x1]) => do pure (c.setReturnValues b (← value64 x0) (← value64 x1))
+  | ("set_return_registers", vs) => do pure (c.setReturnRegisters b (← vector value64 6 (",".intercalate vs)))
+  | _ => none
+
+/-- The context after the calls of `do=`, each on the context that the
+calls before it left; a call that fails leaves it. -/
+def earlier (c : Context) (b : Bounds) (s : String) : Option Context :=
+  if s == "-" then some c
+  else (splitOnChar ';' s).foldlM (init := c) fun c call => do
+    match ← callEntry c b (← parseCall call) with
+    | .ok c' => pure c'
+    | .error _ => pure c
+
+/-- The output of the case of the fields `fs`. -/
+def runCase (fs : List (String × String)) : Option String := do
+  let call ← parseCall (← field fs "call")
+  match call with
+  | ("new", [entry, sp]) => pure (result (.ok (showContext (Context.new (← value64 entry) (← value64 sp)))))
+  | ("layout", []) => pure (result (.ok showLayout))
+  | ("value", []) => pure (result (.ok (showContext (← context (← field fs "context")))))
+  | ("copy", []) =>
+    let original ← context (← field fs "context")
+    let copy := original
+    let cleared := { original with q := Vector.replicate 32 0, fpcr := 0, fpsr := 0 }
+    pure (result (.ok (s!"original.q={showList (hex ·.toNat) cleared.q.toList} " ++
+      s!"original.fpcr={hex cleared.fpcr.toNat} original.fpsr={hex cleared.fpsr.toNat} " ++
+      s!"copy.q={showList (hex ·.toNat) copy.q.toList} copy.fpcr={hex copy.fpcr.toNat} " ++
+      s!"copy.fpsr={hex copy.fpsr.toNat}")))
+  | (name, args) =>
+    let c ← context (← field fs "context")
+    match ← bounds fs with
+    | .error e => pure (result (.error e))
+    | .ok b =>
+      let c ← earlier c b ((field fs "do").getD "-")
+      let out ← callEntry c b (name, args)
+      pure (result (out.map fun c' => if name == "validate" then "" else showContext c'))
+
+/-- The output of one vector for its input. -/
+def replay (input : String) : String := (runCase (fields input)).getD "malformed"
+
+/-! ## Representative cases
+
+One case of each vector of the file that has a case, its input and expected
+output copied from the vector file. The long inputs are written in pieces
+with string gaps: a backslash at the end of a line, whose newline and the
+indentation after it are not part of the string. -/
+
+-- `cx-01.1`: the initial context of `Context::new`.
+#guard replay "call=new(0x10000000,0x10004000)" ==
+  "ok x=0x0*31 sp=0x10004000 elr=0x10000000 spsr=0x340 tpidr=0x0 tpidrro=0x0 q=0x0*32 fpcr=0x0 fpsr=0x0"
+
+-- `cx-01.2`: the initial context is valid in the ranges of the tests.
+#guard replay
+  "context=new(0x10000000,0x10004000) code=0x10000000+0x1000 stack=0x10003000+0x1000 call=validate" ==
+  "ok"
+
+-- `cx-02.1`: the size, the alignment and the offsets of the layout.
+#guard replay "call=layout" ==
+  "ok size=816 align=16 x=0 sp=248 elr=256 spsr=264 tpidr=272 tpidrro=280 q=288 q_bytes=512 \
+  fpcr=800 fpsr=808"
+
+-- `cx-03.1`: the context that an entry saves, with NZCV `0b1010`, is valid.
+#guard replay
+  "context=new(0x10000000,0x10004000);x=0xa53a760000000000,0xa53a760000000001,0xa53a760000000002,\
+  0xa53a760000000003,0xa53a760000000004,0xa53a760000000005,0xa53a760000000006,0xa53a760000000007,\
+  0xa53a760000000008,0xa53a760000000009,0xa53a76000000000a,0xa53a76000000000b,0xa53a76000000000c,\
+  0xa53a76000000000d,0xa53a76000000000e,0xa53a76000000000f,0xa53a760000000010,0xa53a760000000011,\
+  0xa53a760000000012,0xa53a760000000013,0xa53a760000000014,0xa53a760000000015,0xa53a760000000016,\
+  0xa53a760000000017,0xa53a760000000018,0xa53a760000000019,0xa53a76000000001a,0xa53a76000000001b,\
+  0xa53a76000000001c,0xa53a76000000001d,0xa53a76000000001e;sp=0x10003fc0;elr=0x10000080;\
+  spsr=0xa0000340 code=0x10000000+0x1000 stack=0x10003000+0x1000 call=validate" ==
+  "ok"
+
+-- `cx-04.1`: a copy keeps all 128 bits of each vector register, FPCR and
+-- FPSR after the original is cleared.
+#guard replay
+  "context=new(0x10000000,0x10004000);q=0x80000000000000001000000000000000,\
+  0x80000000000000011000000000000001,0x80000000000000021000000000000002,\
+  0x80000000000000031000000000000003,0x80000000000000041000000000000004,\
+  0x80000000000000051000000000000005,0x80000000000000061000000000000006,\
+  0x80000000000000071000000000000007,0x80000000000000081000000000000008,\
+  0x80000000000000091000000000000009,0x800000000000000a100000000000000a,\
+  0x800000000000000b100000000000000b,0x800000000000000c100000000000000c,\
+  0x800000000000000d100000000000000d,0x800000000000000e100000000000000e,\
+  0x800000000000000f100000000000000f,0x80000000000000101000000000000010,\
+  0x80000000000000111000000000000011,0x80000000000000121000000000000012,\
+  0x80000000000000131000000000000013,0x80000000000000141000000000000014,\
+  0x80000000000000151000000000000015,0x80000000000000161000000000000016,\
+  0x80000000000000171000000000000017,0x80000000000000181000000000000018,\
+  0x80000000000000191000000000000019,0x800000000000001a100000000000001a,\
+  0x800000000000001b100000000000001b,0x800000000000001c100000000000001c,\
+  0x800000000000001d100000000000001d,0x800000000000001e100000000000001e,\
+  0x800000000000001f100000000000001f;fpcr=0x400000;fpsr=0x8000010 call=copy" ==
+  "ok original.q=0x0*32 original.fpcr=0x0 original.fpsr=0x0 \
+  copy.q=0x80000000000000001000000000000000,0x80000000000000011000000000000001,\
+  0x80000000000000021000000000000002,0x80000000000000031000000000000003,\
+  0x80000000000000041000000000000004,0x80000000000000051000000000000005,\
+  0x80000000000000061000000000000006,0x80000000000000071000000000000007,\
+  0x80000000000000081000000000000008,0x80000000000000091000000000000009,\
+  0x800000000000000a100000000000000a,0x800000000000000b100000000000000b,\
+  0x800000000000000c100000000000000c,0x800000000000000d100000000000000d,\
+  0x800000000000000e100000000000000e,0x800000000000000f100000000000000f,\
+  0x80000000000000101000000000000010,0x80000000000000111000000000000011,\
+  0x80000000000000121000000000000012,0x80000000000000131000000000000013,\
+  0x80000000000000141000000000000014,0x80000000000000151000000000000015,\
+  0x80000000000000161000000000000016,0x80000000000000171000000000000017,\
+  0x80000000000000181000000000000018,0x80000000000000191000000000000019,\
+  0x800000000000001a100000000000001a,0x800000000000001b100000000000001b,\
+  0x800000000000001c100000000000001c,0x800000000000001d100000000000001d,\
+  0x800000000000001e100000000000001e,0x800000000000001f100000000000001f \
+  copy.fpcr=0x400000 copy.fpsr=0x8000010"
+
+-- `cx-05.11`: NZCV `0b1010` in bits 28 to 31 is valid.
+#guard replay
+  "context=new(0x10000000,0x10004000);spsr=0xa0000340 code=0x10000000+0x1000 \
+  stack=0x10003000+0x1000 call=validate" ==
+  "ok"
+
+end Krepi.SpecTests.Context.Replay
