@@ -522,11 +522,18 @@ fn the_formal_step_runs_in_a_job_of_its_own_and_each_lane_in_one_job() {
     let named = |kind| format!("{kind}-formal-{commit}-${{{{ github.run_attempt }}}}");
     let expected = ["check-receipt", "known-failures"].map(named);
     assert_eq!(names, expected.each_ref().map(|name| Some(name.as_str())));
+    // It runs the formal lane alone, as the workflow release requires of the
+    // receipt of this job.
+    assert_eq!(check_lanes(&document["jobs"]["formal"]), ["formal"]);
     let require =
         format!("      - name: Require the formal step to have passed\n        run: {REQUIRE}\n\n");
     let check = "      - name: Run cargo xtask check\n        run: exec bash .github/scripts/deadline.sh 15m";
     let pull = format!("      - name: Pull\n        run: {PULL}\n\n{check}");
     let cases = [
+        (
+            text.replace("name: formal step", "name: formal"),
+            "no job formal named formal step with a limit of 17 minutes",
+        ),
         (
             text.replace(&require, ""),
             "job formal: the check is not next to the step `Require the formal step to have \
@@ -3411,9 +3418,10 @@ fn no_workflow_passes_skip_formal() {
     }
 }
 
-/// The script of the step before the check in the jobs of the lines that run
-/// it, and of the job of the workflow that saves the caches: it pulls the
-/// image that `verification/image-pin.json` pins.
+/// The script of the step before the check in each job that runs the formal
+/// step, the job [`FORMAL_JOB`] of the pull request line, the check jobs of
+/// the full and nightly lines and the job of the workflow that saves the
+/// caches: it pulls the image that `verification/image-pin.json` pins.
 const PULL: &str =
     r#"docker pull "$(jq -er '"\(.repository)@\(.digest)"' verification/image-pin.json)""#;
 /// The script of the step after the check: the receipt of the check holds one
@@ -3488,6 +3496,11 @@ fn the_lines_pull_the_pinned_image_and_require_the_formal_step() {
     ] {
         let job = &workflow(path)["jobs"][key];
         assert_eq!(formal_step_problems(job), Vec::<String>::new(), "{path}");
+        // The checks of the other lines and of the cache run every lane.
+        if path != LINES[0] {
+            let every = Lane::ALL.map(|lane| lane.name().to_string());
+            assert_eq!(check_lanes(job), every, "{path}");
+        }
     }
     // The workflow that saves the caches pulls and requires only when its
     // check runs.
@@ -3811,7 +3824,16 @@ fn the_release_workflow_runs_on_main_by_hand_and_only_drafts() {
         script.contains("formal=$(pick check-receipt-formal)"),
         "{script}"
     );
-    assert!(script.contains(" --formal-receipt artifacts/release-input/formal/"));
+    assert!(
+        script.contains(" --formal-receipt artifacts/release-input/formal/"),
+        "{script}"
+    );
+    // It downloads that receipt into the directory that it names.
+    let download = (steps_using(assets, "actions/download-artifact").into_iter())
+        .find(|step| step["with"]["path"].as_str() == Some("artifacts/release-input/formal"))
+        .expect("the download of the receipt of the formal job");
+    let ids = download["with"]["artifact-ids"].as_str();
+    assert_eq!(ids, Some("${{ steps.artifacts.outputs.formal }}"));
     assert!(
         script.contains("cargo xtask run-record --id \"$INPUT_RUN\""),
         "{script}"

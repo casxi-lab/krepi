@@ -1850,6 +1850,39 @@ mod tests {
         assert_eq!(details, expected);
     }
 
+    #[test]
+    fn a_stop_keeps_the_detail_of_the_steps_that_the_lanes_option_leaves_out() {
+        // The lint lane fails, which stops the check before the steps of the
+        // other lanes, in both modes.
+        for mode in [None, Some("--sequential")] {
+            let scratch = Scratch::temporary("lanes-stop");
+            let path = scratch.0.join("receipt.json").display().to_string();
+            let mut line = vec!["--lanes", "lint", "--receipt", path.as_str()];
+            line.extend(mode);
+            let options = options(&line).expect("the options");
+            let fake = |lane: Lane| Step {
+                name: lane.name(),
+                lane,
+                action: match lane {
+                    Lane::Lint => Action::Internal(Box::new(|_, _| Err("forced".to_string()))),
+                    _ => Action::Internal(Box::new(|_, _| Ok(()))),
+                },
+            };
+            let steps = select(Lane::ALL.map(fake).into(), &options.lanes);
+            assert_eq!(run(&scratch.0, &options, &steps), 1);
+            let text = fs::read_to_string(&path).expect("the receipt");
+            let receipt: Value = serde_json::from_str(&text).expect("JSON");
+            assert_eq!(receipt["result"], "failed");
+            let steps = receipt["steps"].as_array().expect("the steps");
+            let shown = Vec::from_iter(
+                (steps.iter()).map(|step| (step["status"].as_str(), step["detail"].as_str())),
+            );
+            let not_run = (Some("not run"), Some("--lanes"));
+            let failed = (Some("failed"), Some("forced"));
+            assert_eq!(shown, [failed, not_run, not_run, not_run], "{mode:?}");
+        }
+    }
+
     /// An outcome of a step that ran from `start` for `seconds`.
     fn ran(step: &'static str, lane: Lane, status: Status, start: f64, seconds: f64) -> Outcome {
         Outcome {

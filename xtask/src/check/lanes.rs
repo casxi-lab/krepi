@@ -136,12 +136,16 @@ fn segments(steps: &[Step], mode: Mode) -> Vec<Vec<Vec<usize>>> {
     vec![segment(1), segment(2)]
 }
 
-/// The outcome of a step that did not start.
+/// The outcome of a step that did not start: skipped when an option asked
+/// for that, also when the check stopped before it.
 fn not_run(step: &Step) -> Outcome {
     Outcome {
         step: step.name,
         lane: step.lane,
-        status: Status::NotRun,
+        status: match step.action {
+            Action::Skip(option) => Status::Skipped(option.to_string()),
+            _ => Status::NotRun,
+        },
         offset: None,
         duration: Duration::ZERO,
         facts: Facts::new(),

@@ -396,9 +396,10 @@ image does not contain it. It has these readers:
   fails unless it has schema 1, a repository without a tag or a digest, a
   digest and a revision, and runs its containers on
   `<repository>@<digest>` with `--pull never`
-  ([vectors in CI](#vectors-in-ci)). Each job that runs the check, in
-  `check.yml`, `full.yml`, `nightly.yml` and `cache.yml`, first pulls that
-  reference, which it reads from the pin with `jq`.
+  ([vectors in CI](#vectors-in-ci)). Each job that runs the formal step,
+  the job `formal step` of `check.yml` and the check jobs of `full.yml`,
+  `nightly.yml` and `cache.yml`, first pulls that reference, which it
+  reads from the pin with `jq`.
 - The `workflows` step of `cargo xtask check` reads the pin from the tracked
   files and fails unless a workflow that runs on `pull_request` names that
   reference and every mention of the repository in such a workflow,
@@ -4190,7 +4191,8 @@ digest ([vectors in CI](#vectors-in-ci)).
 
 The formal step of `cargo xtask check`
 ([testing](conventions/testing.md#entry-points)) compares the vectors on
-every run of the check, after `cargo xtask formal check`. In containers of
+every run of the check that runs the step, after
+`cargo xtask formal check`. In containers of
 the pinned image ([image pin](#image-pin)), with the flags of the gate, as
 the owner of the checkout, which they mount at its path, it replays the
 [fixture](#fixture) with `--exact --ignored --nocapture` and requires a line
@@ -4210,8 +4212,9 @@ image before the check and require the step to have passed in its receipt.
 In the pull request and main lines that is the job `formal step` of the
 workflow `check`, which runs the check with `--lanes formal`, while the job
 `cargo xtask check` runs its other lanes without the image.
-Since the check is required, a failed comparison blocks a merge. Selecting
-the components one by one and a receipt of the comparison are planned.
+Since `check summary` is required and waits for the job `formal step`, a
+failed comparison blocks a merge. Selecting the components one by one and
+a receipt of the comparison are planned.
 
 ### Fixture
 
@@ -4519,7 +4522,7 @@ Its last line counts the files, functions, derived methods and open
 obligations of the inventory and, after them, names the function of each
 survivor of class `no-theorem`, which no theorem covers yet. The formal
 step of `cargo xtask check` runs it in the production layout first, in
-every job of CI that runs the check; `--skip-formal` skips it with the
+every job of CI that runs that step; `--skip-formal` skips it with the
 rest of the step, so with that option run it before proposing a change to
 the kernel workspace, a contract or the registries.
 The job `calibration run` of the workflow `formal calibration` runs it in
