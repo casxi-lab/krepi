@@ -299,17 +299,17 @@ allocated process slot.
 | `ObjectTable.WellFormed` | Structural | Capacities that pass checks 2 to 4; a first pool number of at least 1 whose five successors fit 64 bits; each pool of exactly its capacity, with counts that tally its slots and slots of at least generation 1, retired only at $2^{64} - 1$, with a record of 0 unless they hold a process; the device directory with its one slot allocated at generation 1 for the kernel domain | `ObjectTable::new` (`NewWellFormed`) | `commit` of a buffer whose copies fit (`CommitWellFormed`) | Every entry that reads a slot by its number; `CountsAddUp`; the functional invariants | Yes |
 | `WriteSet.WellFormed` | Structural, of a buffer over a table | At most $W$ items, each key once, each copy of the kind of its key | The empty buffer (`DiscardWellFormed`) | `stage`, `occupy`, `release` (`StageWellFormed`, `OccupyWellFormed`, `ReleaseWellFormed`) | `stage`, whose room it counts; `commit` | Yes |
 | `WriteSet.Fits` | Structural, of a buffer over a table | The copies, written back, give a well-formed table | The empty buffer of a well-formed table (`DiscardWellFormed`) | `stage`, `occupy`, `release` (`StageFits`, `OccupyFits`, `ReleaseFits`) | `commit` (`CommitWellFormed`) | Yes |
-| `QuotaRecord.WithinLimits` | Structural, of a record | Each ordinary usage at most its limit | The record of 0 and the starting state of `occupy` | `charge`, `credit`, `split`, `merge`, `startRoot` (`ChargeWithinLimits` to `StartRootWithinLimits`) | `check`, whose sum then fits 64 bits; `Kernel.RecordsWithinLimits` | Yes |
+| `QuotaRecord.WithinLimits` | Structural, of a record | Each ordinary usage at most its limit | The record of 0 and the starting state of `occupy` (`StartWithinLimits`) | `charge`, `credit`, `split`, `merge`, `startRoot` (`ChargeWithinLimits` to `StartRootWithinLimits`) | `check`, whose sum then fits 64 bits; `Kernel.RecordsWithinLimits` | Yes |
 | `Kernel.WellFormed` | Structural, of the composed layer | A well-formed table, one abstract count for each process slot, and the root's starting limits 0 before the boot of the root | The state after `ObjectTable::new` (`InitWellFormed`) | Each transition (`BootRootWellFormed` to `CountWellFormed`) | The functional invariants and their preservation | Yes |
-| `Kernel.OwnersLive` | Functional | The owner of every allocated slot is a live domain | `InitHolds` | Each transition (`BootRootHolds` to `CountHolds`) | Conservation, whose usages are those of live domains; `ObjectTable.NoDangling` | Yes |
-| `Kernel.ThreadsMatchProcesses` | Functional | Each owner owns as many thread slots as process slots | `InitHolds` | Each transition | `reap`, which releases a pair | Yes |
-| `Kernel.HeldOnlyLive` | Functional | A process slot that holds no process has the abstract counts of 0 | `InitHolds` | Each transition | Conservation of the counted items when a slot is occupied again | Yes |
-| `Kernel.GrantsFree` | Functional | No device grant is allocated: the component that creates grants is not modelled | `InitHolds` | Each transition, none of which occupies a grant | `ReapHolds`, by which a reaped process owns no slot | Yes |
-| `Kernel.RecordsWithinLimits` | Functional | The record of every live domain keeps its limits | `InitHolds` | Each transition | The quota checks of the transitions | Yes |
-| `Kernel.UsagesOwned` | Functional: Conservation, statement 1 | For every live domain and item, its usage, ordinary and control together, is what it owns: its allocated process, endpoint and notification slots, its abstract counts, and for a process its table pool | `InitHolds` | Each transition | `ReachableUsagesOwned`; `reap` and `release`, whose credits it keeps within the usages | Yes |
-| `Kernel.UsagesAllocated` | Functional: Conservation, statement 2 | For every item, the usages of all live domains add up to what is allocated for it | `InitHolds` | Each transition | `ReachableUsagesAllocated` | Yes |
-| `Kernel.LimitsConserved` | Functional: Conservation of limits | For each split item, the limits of the live domains add up to the root's starting limit, 0 before the boot of the root | `InitHolds` | Each transition | `ReachableLimitsConserved`; the ordinary capacities of the pools that the limits bound ([consequence](contract.md#metadata-quotas)) | Yes |
-| `ObjectTable.NoDangling` | Functional | The owner of every allocated slot is the kernel domain or a reference into the process pool whose generation is at most the current generation of its slot and, where they are equal, whose slot is allocated | With `Kernel.OwnersLive`, which implies it on a well-formed table: an owner that is a live domain names an allocated slot at its own generation | With `Kernel.OwnersLive`; `ReachableNoDangling` states it on every reachable state | `resolve` of an owner, which finds its record (`recordKey`) | Yes |
+| `Kernel.OwnersLive` | Functional | The owner of every allocated slot is a live domain | The state after `ObjectTable::new` (`InitOwnersLive`) | Each transition (`BootRootOwnersLive` to `CountOwnersLive`) | Conservation, whose usages are those of live domains; `ObjectTable.NoDangling` | Yes |
+| `Kernel.ThreadsMatchProcesses` | Functional | Each owner owns as many thread slots as process slots | The state after `ObjectTable::new` (`InitThreadsMatchProcesses`) | Each transition (`BootRootThreadsMatchProcesses` to `CountThreadsMatchProcesses`) | `reap`, which releases a pair | Yes |
+| `Kernel.HeldOnlyLive` | Functional | A process slot that holds no process has the abstract counts of 0 | The state after `ObjectTable::new` (`InitHeldOnlyLive`) | Each transition (`BootRootHeldOnlyLive` to `CountHeldOnlyLive`) | Conservation of the counted items when a slot is occupied again | Yes |
+| `Kernel.GrantsFree` | Functional | No device grant is allocated: the component that creates grants is not modelled | The state after `ObjectTable::new` (`InitGrantsFree`) | Each transition, none of which occupies a grant (`BootRootGrantsFree` to `CountGrantsFree`) | `ReapOwnersLive`, by which a reaped process owns no slot | Yes |
+| `Kernel.RecordsWithinLimits` | Functional | The record of every live domain keeps its limits | The state after `ObjectTable::new` (`InitRecordsWithinLimits`) | Each transition (`BootRootRecordsWithinLimits` to `CountRecordsWithinLimits`) | The quota checks of the transitions | Yes |
+| `Kernel.UsagesOwned` | Functional: Conservation, statement 1 | For every live domain and item, its usage, ordinary and control together, is what it owns: its allocated process, endpoint and notification slots, its abstract counts, and for a process its table pool | The state after `ObjectTable::new` (`InitUsagesOwned`) | Each transition (`BootRootUsagesOwned` to `CountUsagesOwned`) | `ReachableUsagesOwned`; `reap` and `release`, whose credits it keeps within the usages | Yes |
+| `Kernel.UsagesAllocated` | Functional: Conservation, statement 2 | For every item, the usages of all live domains add up to what is allocated for it | The state after `ObjectTable::new` (`InitUsagesAllocated`) | Each transition (`BootRootUsagesAllocated` to `CountUsagesAllocated`) | `ReachableUsagesAllocated` | Yes |
+| `Kernel.LimitsConserved` | Functional: Conservation of limits | For each split item, the limits of the live domains add up to the root's starting limit, 0 before the boot of the root | The state after `ObjectTable::new` (`InitLimitsConserved`) | Each transition (`BootRootLimitsConserved` to `CountLimitsConserved`) | `ReachableLimitsConserved`; the ordinary capacities of the pools that the limits bound ([consequence](contract.md#metadata-quotas)) | Yes |
+| `ObjectTable.NoDangling` | Functional | The owner of every allocated slot is the kernel domain or a reference into the process pool whose generation is at most the current generation of its slot and, where they are equal, whose slot is allocated | With `Kernel.OwnersLive`, which implies it on a well-formed state (`NoDanglingOfOwnersLive`): an owner that is a live domain names an allocated slot at its own generation | With `Kernel.OwnersLive` and `NoDanglingOfOwnersLive`; `ReachableNoDangling` states it on every reachable state | `resolve` of an owner, which finds its record (`recordKey`) | Yes |
 
 Statement 1 of Conservation, that the usages of different domains never
 overlap, is stated as "each domain's usage is what it owns" together with
@@ -320,10 +320,13 @@ capability entries are the capabilities component's, and the generations
 of ASIDs are not those of this page.
 
 `Kernel.Holds` is the conjunction of the eight functional invariants of the
-composed layer, the hypothesis of their preservation. The 35 statements of
-the module are in four groups:
+composed layer, the hypothesis of the preservation of each. The 86
+statements of the module are in five groups:
 
-- **Establishment**, 3: `NewWellFormed`, `InitWellFormed` and `InitHolds`.
+- **Establishment**, 11: `NewWellFormed`, `InitWellFormed`, one statement
+  for each functional invariant of the state after `ObjectTable::new`,
+  `Init<Invariant>`, and `StartWithinLimits`, that the record of 0 and the
+  starting state of a process record keep their limits.
 - **Write entries**, 15: `StageWellFormed`, `StageFits`, `OccupyWellFormed`,
   `OccupyFits`, `ReleaseWellFormed`, `ReleaseFits`, `DiscardWellFormed` and
   `CommitWellFormed` of the buffer and the table that it writes back;
@@ -335,10 +338,16 @@ the module are in four groups:
   and `WritesAsListed` ([Properties](#properties)). The entries charge and
   credit nothing themselves, so a buffer that only occupies slots does not
   keep Conservation, and the entries have no statement of it.
-- **Transitions**, 12: for each of `bootRoot`, `create`, `spawn`,
+- **Transitions**, 54: for each of `bootRoot`, `create`, `spawn`,
   `releaseObject`, `reap` and `count`, one lemma that it keeps
-  `Kernel.WellFormed` and one that it keeps `Kernel.Holds` on a well-formed
-  state, `<Transition>WellFormed` and `<Transition>Holds`.
+  `Kernel.WellFormed`, `<Transition>WellFormed`, and for each of the eight
+  functional invariants one statement that it keeps that invariant on a
+  well-formed state that keeps all eight, `<Transition><Invariant>`, such as
+  `BootRootOwnersLive` or `ReapLimitsConserved`.
+- **The derived invariant**, 1: `NoDanglingOfOwnersLive`, that a
+  well-formed state whose owners are live holds no dangling reference, so
+  that `ObjectTable.NoDangling` is established and preserved with
+  `Kernel.OwnersLive`.
 - **Reachable states**, 5: `ReachableWellFormed`,
   `ReachableUsagesOwned`, `ReachableUsagesAllocated`,
   `ReachableLimitsConserved` and `ReachableNoDangling`, with no premise but
@@ -594,12 +603,12 @@ requirements, which has no ID.
 | --- | --- | --- | --- | --- | --- |
 | [OBJ-R01](requirements.md#obj-r01) | `Kind`, `Pool`, `ObjectTable.new`, `choose`, `counts` | `NewWellFormed`, `CountsAddUp`, `ChooseLowest` | `NewBuildsPoolsOfRecord`, `FullPoolRefuses` | `objects-4`, `objects-5`, `objects-6` | The table built on the board's memory, which the QEMU boot shows |
 | [OBJ-R02](requirements.md#obj-r02) | `releaseCopy`, `Slot.current`, `counts` | `GenerationsGrow`, `CountsAddUp`, `ReleaseFits` | `RoundsTakeIncreasingGenerations`, `RetiredSlotsRefused` | `objects-3`, `objects-10`, `objects-11` | - |
-| [OBJ-R03](requirements.md#obj-r03) | `ObjectTable.resolve`, `validateCapacities` | `ResolveTotal`, `ReachableNoDangling` | `OwnerResolves`, `OwnerVectorsRefused` | `activation-legacy-1` to `-6`, `-8` to `-10` and their parallel counterparts, `objects-8` | - |
+| [OBJ-R03](requirements.md#obj-r03) | `ObjectTable.resolve`, `validateCapacities` | `ResolveTotal`, `NoDanglingOfOwnersLive`, `ReachableNoDangling` | `OwnerResolves`, `OwnerVectorsRefused` | `activation-legacy-1` to `-6`, `-8` to `-10` and their parallel counterparts, `objects-8` | - |
 | [OBJ-R04](requirements.md#obj-r04) | `ObjectTable.choose`, `lowestFree`, `occupyCopy` | `ChooseLowest`, `OccupyFits` | `ReservedTailTakesControl`, `AllReservedRefusesOrdinary` | `objects-1`, `objects-5`, `objects-6`, `objects-10` | - |
 | [OBJ-R05](requirements.md#obj-r05) | `validateCapacities` with checks 2 to 5, `Capacities.allocations` | `NewWellFormed`, by which a table has the capacities that passed | `ChecksAcceptLimits`, `ChecksRefuseBeyond` | `objects-2`, `activation-legacy-2`, `activation-parallel-2` | Checks 1 and 6, of the address-space component, carried by the proof of contexts, user copies and private VM by release 0.2; `vm::check_config`, of the VM component, carried by its specification and target; the order of the checks in the boot wiring and the default records of the boards, carried by the proof of the boot and board assembly, the kernel boot and initialization code and the unsafe sites by release 0.2 |
 | [OBJ-R06](requirements.md#obj-r06) | `Capacities.allocations`, `ObjectTable.new` with `Storage.fits` | `NewWellFormed` | `EightAllocations`, `StorageOfAnotherSize` | - | The carving, the extents and the forming of the slices by the boot wiring, an [open obligation](contract.md#open-obligations) carried by the proof of the boot and board assembly, the kernel boot and initialization code and the unsafe sites by release 0.2 |
-| [OBJ-R07](requirements.md#obj-r07) | The entries of row 6, `Capacities.rootLimits`, the transitions of `Kernel.lean` | `ChargeWithinLimits` to `MergeKeepsLimits`, `QuotaEntriesExact`, `ReachableLimitsConserved` | `RootLimitsAndReturns`, `QuotaChecksRefuse` | `objects-1` | The creation of objects through the ABI, the creation component's |
-| [OBJ-R08](requirements.md#obj-r08) | `Kernel`, its transitions, `Kernel.Reachable` | `InitHolds`, the twelve statements of the transitions, `ReachableUsagesOwned`, `ReachableUsagesAllocated`, `ReachableLimitsConserved` | `ConservationOnReachableStates`, `OccupyAloneBreaksConservation` | - | That the abstract counts are what the capabilities, VM and creation components count ([Dependencies](#dependencies)) |
+| [OBJ-R07](requirements.md#obj-r07) | The entries of row 6, `Capacities.rootLimits`, the transitions of `Kernel.lean` | `StartWithinLimits`, `ChargeWithinLimits` to `MergeKeepsLimits`, `QuotaEntriesExact`, `ReachableLimitsConserved` | `RootLimitsAndReturns`, `QuotaChecksRefuse` | `objects-1` | The creation of objects through the ABI, the creation component's |
+| [OBJ-R08](requirements.md#obj-r08) | `Kernel`, its transitions, `Kernel.Reachable` | The eight statements of the state after `ObjectTable::new`, `Init<Invariant>`, the 54 statements of the transitions, `ReachableUsagesOwned`, `ReachableUsagesAllocated`, `ReachableLimitsConserved` | `ConservationOnReachableStates`, `OccupyAloneBreaksConservation` | - | That the abstract counts are what the capabilities, VM and creation components count ([Dependencies](#dependencies)) |
 | [OBJ-R09](requirements.md#obj-r09) | `WriteSet.stage`, `commit`, `discard`, `ObjectTable.occupy`, `release` | `StageWellFormed` to `CommitWellFormed`, `WritesAsListed`, `FaultInjection` | `FullWriteSetCommits`, `FaultLeavesState` | `objects-3`, `objects-4`, `objects-11` | - |
 | [OBJ-R10](requirements.md#obj-r10) | Every entry, whose failure returns its error alone | `FaultInjection`, `NoFailureCounted` | `OnlyCommitsCounted`, `FailuresLeaveNoTrace` | `objects-3`, `objects-4`, the owner and capacity vectors | - |
 | [Liveness, time and performance](requirements.md#liveness-time-and-performance) | Every definition is total and ends by structural recursion: `choose` over the slots of one pool, `stage` over the keys of the buffer, `commit` over its items, `merge` and `startRoot` over five items, the transitions over the keys of their write sets | None: termination needs no statement | None | Every case returns | The time of an entry |
@@ -667,7 +676,9 @@ refusals.
 
 [OBJ-R08](requirements.md#obj-r08), conservation, is the composed layer:
 the three statements hold on every reachable state, and each transition
-keeps them (`<Transition>Holds`). The rejecting test shows that the entries
+keeps each of them with the other functional invariants
+(`<Transition>UsagesOwned`, `<Transition>UsagesAllocated`,
+`<Transition>LimitsConserved`). The rejecting test shows that the entries
 alone do not keep them, as the contract says of the vectors.
 
 ### OBJ-R09

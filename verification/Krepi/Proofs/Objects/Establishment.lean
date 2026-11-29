@@ -8,7 +8,9 @@ import Mathlib.Util.CountHeartbeats
 
 One theorem for each registered statement of `Krepi.SpecProperties.Objects`
 that `ObjectTable::new` and the state of the composed layer after it
-establish the invariants, whose type is exactly that statement.
+establish the invariants, each functional invariant on its own, and that the
+records that the entries start from keep their limits, whose type is exactly
+that statement.
 
 Every theorem here is planned: its proof is `sorry` until a proof pull
 request proves it, and `verification/statements.json` registers it as
@@ -31,8 +33,40 @@ public theorem newWellFormed : NewWellFormed := by
 public theorem initWellFormed : InitWellFormed := by
   sorry
 
-/-- Proves `InitHolds`. -/
-public theorem initHolds : InitHolds := by
+/-- Proves `InitOwnersLive`. -/
+public theorem initOwnersLive : InitOwnersLive := by
+  sorry
+
+/-- Proves `InitThreadsMatchProcesses`. -/
+public theorem initThreadsMatchProcesses : InitThreadsMatchProcesses := by
+  sorry
+
+/-- Proves `InitHeldOnlyLive`. -/
+public theorem initHeldOnlyLive : InitHeldOnlyLive := by
+  sorry
+
+/-- Proves `InitGrantsFree`. -/
+public theorem initGrantsFree : InitGrantsFree := by
+  sorry
+
+/-- Proves `InitRecordsWithinLimits`. -/
+public theorem initRecordsWithinLimits : InitRecordsWithinLimits := by
+  sorry
+
+/-- Proves `InitUsagesOwned`. -/
+public theorem initUsagesOwned : InitUsagesOwned := by
+  sorry
+
+/-- Proves `InitUsagesAllocated`. -/
+public theorem initUsagesAllocated : InitUsagesAllocated := by
+  sorry
+
+/-- Proves `InitLimitsConserved`. -/
+public theorem initLimitsConserved : InitLimitsConserved := by
+  sorry
+
+/-- Proves `StartWithinLimits`. -/
+public theorem startWithinLimits : StartWithinLimits := by
   sorry
 
 end Krepi.Proofs.Objects.Establishment

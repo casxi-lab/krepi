@@ -4,13 +4,14 @@ public import Krepi.SpecProperties.Objects.Invariants
 import Mathlib.Util.CountHeartbeats
 
 /-!
-# Objects: proofs of the invariants on the reachable states
+# Objects: proofs of the derived invariant and of the invariants on the reachable states
 
 One theorem for each registered statement of `Krepi.SpecProperties.Objects`
-about the reachable states of the composed layer, whose type is exactly that
-statement: every reachable state is well-formed, keeps the three statements
-of Conservation and holds no dangling reference, with no premise but
-reachability.
+about the derived invariant and the reachable states of the composed layer,
+whose type is exactly that statement: the owners that are live leave no
+dangling reference on a well-formed state, and every reachable state is
+well-formed, keeps the three statements of Conservation and holds no
+dangling reference, with no premise but reachability.
 
 Every theorem here is planned: its proof is `sorry` until a proof pull
 request proves it, and `verification/statements.json` registers it as
@@ -24,6 +25,10 @@ covers the component, so the theorems name no feature ID.
 namespace Krepi.Proofs.Objects.Reachable
 
 open Krepi.SpecProperties.Objects
+
+/-- Proves `NoDanglingOfOwnersLive`. -/
+public theorem noDanglingOfOwnersLive : NoDanglingOfOwnersLive := by
+  sorry
 
 /-- Proves `ReachableWellFormed`. -/
 public theorem reachableWellFormed : ReachableWellFormed := by

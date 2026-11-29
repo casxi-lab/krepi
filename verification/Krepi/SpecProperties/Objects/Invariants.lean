@@ -38,16 +38,20 @@ Every invariant quantifies over lists, the pools, items, slots and domains of
 a value, so it is decidable and its decision is its check: the definitions
 are reducible, so that `decide` finds the instances of their quantifiers. The
 statements are propositions that theorems below `Krepi.Proofs.Objects`
-prove; they are of four groups: the establishment of the invariants by
-`ObjectTable::new` and by the state after it; the preservation of the
-structural invariants and of the transfer of limits by each write entry; the
-preservation of the structural and the functional invariants by each
-transition of the composed layer, one lemma of each for each; and the
-invariants on every reachable state, Conservation among them, without a
-premise. Conservation concerns only the composed layer: the entries charge
-and credit nothing themselves, so a buffer that only occupies slots does not
-keep it, and the entries have no statement of it. The definitions extend the
-namespace of the specification, so that they read as fields of its values. -/
+prove; they are of five groups: the establishment of the invariants by
+`ObjectTable::new` and by the state after it, one statement for each
+functional invariant, and by the records that the entries start from; the
+preservation of the structural invariants and of the transfer of limits by
+each write entry; the preservation of the structural invariant of the
+composed layer by each of its transitions, one lemma for each, and of each
+functional invariant, one statement for each transition and each invariant;
+the derived invariant, no dangling reference, which the owners that are
+live give on a well-formed state; and the invariants on every reachable
+state, Conservation among them, without a premise. Conservation concerns
+only the composed layer: the entries charge and credit nothing themselves,
+so a buffer that only occupies slots does not keep it, and the entries have
+no statement of it. The definitions extend the namespace of the
+specification, so that they read as fields of its values. -/
 
 @[expose] public section
 
@@ -276,7 +280,10 @@ open Krepi.Spec.Objects
 /-! ## Establishment
 
 `ObjectTable::new` and the state of the composed layer after it establish the
-invariants. -/
+invariants: the structural ones in one lemma each, and each functional
+invariant in a statement of its own. The records that the entries write from
+nothing, the record of 0 and the starting state of a process record, keep
+their limits. -/
 
 /-- The table of `ObjectTable::new` is well-formed. -/
 def NewWellFormed : Prop :=
@@ -288,12 +295,64 @@ def InitWellFormed : Prop :=
   ∀ (c : Capacities) (first : UInt64) (st : Storage) (t : ObjectTable),
     ObjectTable.new c first st = .ok t → (Kernel.init t).WellFormed
 
-/-- The state after `ObjectTable::new` keeps the functional invariants: no slot
-of the five carved pools is allocated and every usage and limit is 0, so
-Conservation holds from the return of `ObjectTable::new` on. -/
-def InitHolds : Prop :=
+/-- In the state after `ObjectTable::new`, the owner of every allocated slot
+is a live domain: the kernel domain owns the device directory, and no slot of
+the five carved pools is allocated. -/
+def InitOwnersLive : Prop :=
   ∀ (c : Capacities) (first : UInt64) (st : Storage) (t : ObjectTable),
-    ObjectTable.new c first st = .ok t → (Kernel.init t).Holds
+    ObjectTable.new c first st = .ok t → (Kernel.init t).OwnersLive
+
+/-- In the state after `ObjectTable::new`, each owner owns as many thread
+slots as process slots: no process or thread slot is allocated. -/
+def InitThreadsMatchProcesses : Prop :=
+  ∀ (c : Capacities) (first : UInt64) (st : Storage) (t : ObjectTable),
+    ObjectTable.new c first st = .ok t → (Kernel.init t).ThreadsMatchProcesses
+
+/-- In the state after `ObjectTable::new`, every process slot that holds no
+process has the abstract counts of 0: every abstract count is 0. -/
+def InitHeldOnlyLive : Prop :=
+  ∀ (c : Capacities) (first : UInt64) (st : Storage) (t : ObjectTable),
+    ObjectTable.new c first st = .ok t → (Kernel.init t).HeldOnlyLive
+
+/-- In the state after `ObjectTable::new`, every device grant is free: no slot
+of the five carved pools is allocated. -/
+def InitGrantsFree : Prop :=
+  ∀ (c : Capacities) (first : UInt64) (st : Storage) (t : ObjectTable),
+    ObjectTable.new c first st = .ok t → (Kernel.init t).GrantsFree
+
+/-- In the state after `ObjectTable::new`, the record of every live domain is
+within its limits: the record of the kernel domain is the record of 0. -/
+def InitRecordsWithinLimits : Prop :=
+  ∀ (c : Capacities) (first : UInt64) (st : Storage) (t : ObjectTable),
+    ObjectTable.new c first st = .ok t → (Kernel.init t).RecordsWithinLimits
+
+/-- In the state after `ObjectTable::new`, the usages of every live domain are
+what it owns (Conservation, statement 1): every usage is 0 and the kernel
+domain owns no item. -/
+def InitUsagesOwned : Prop :=
+  ∀ (c : Capacities) (first : UInt64) (st : Storage) (t : ObjectTable),
+    ObjectTable.new c first st = .ok t → (Kernel.init t).UsagesOwned
+
+/-- In the state after `ObjectTable::new`, the usages of all live domains add
+up to what is allocated (Conservation, statement 2): every usage is 0 and
+nothing is allocated for an item. -/
+def InitUsagesAllocated : Prop :=
+  ∀ (c : Capacities) (first : UInt64) (st : Storage) (t : ObjectTable),
+    ObjectTable.new c first st = .ok t → (Kernel.init t).UsagesAllocated
+
+/-- In the state after `ObjectTable::new`, the limits of the live domains add
+up to the root's starting limits (Conservation of limits): every limit is 0,
+and so are the root's starting limits. -/
+def InitLimitsConserved : Prop :=
+  ∀ (c : Capacities) (first : UInt64) (st : Storage) (t : ObjectTable),
+    ObjectTable.new c first st = .ok t → (Kernel.init t).LimitsConserved
+
+/-- The records that the entries write from nothing keep their limits: the
+record of 0, which `ObjectTable::new` writes for the kernel domain and in
+every slot, and the starting state of a process record, which `occupy`
+writes, for every limit of capability slots and every table pool. -/
+def StartWithinLimits : Prop :=
+  QuotaRecord.zero.WithinLimits ∧ ∀ c tp : UInt64, (QuotaRecord.start c tp).WithinLimits
 
 /-! ## The write entries
 
@@ -393,9 +452,12 @@ def MergeKeepsLimits : Prop :=
 
 /-! ## The transitions of the composed layer
 
-For each transition, one lemma that it keeps the state well-formed and one
-that it keeps the functional invariants, Conservation among them, on a
-well-formed state. -/
+For each transition, one lemma that it keeps the state well-formed, and for
+each of the eight functional invariants one statement that the transition
+keeps it on a well-formed state: the invariants hold together, so each
+statement takes all of them, `Kernel.Holds`, as its hypothesis and states one
+of them of the state after the transition. Three of the eight are
+Conservation. -/
 
 /-- The boot of the root keeps the state well-formed. -/
 def BootRootWellFormed : Prop :=
@@ -403,24 +465,125 @@ def BootRootWellFormed : Prop :=
     s.WellFormed → s.apply (.bootRoot committed loaded pages caps armed) = some (.ok s') →
       s'.WellFormed
 
-/-- The boot of the root keeps the functional invariants: the root's pair is
-the kernel domain's, charged to its control usage of child processes, and
-its starting limits are the root's starting limits. -/
-def BootRootHolds : Prop :=
+/-- The boot of the root keeps the owner of every allocated slot a live
+domain. -/
+def BootRootOwnersLive : Prop :=
   ∀ (s s' : Kernel) (committed loaded pages caps : UInt64) (armed : Bool),
     s.WellFormed → s.Holds →
-      s.apply (.bootRoot committed loaded pages caps armed) = some (.ok s') → s'.Holds
+      s.apply (.bootRoot committed loaded pages caps armed) = some (.ok s') → s'.OwnersLive
+
+/-- The boot of the root keeps as many thread slots as process slots for each
+owner. -/
+def BootRootThreadsMatchProcesses : Prop :=
+  ∀ (s s' : Kernel) (committed loaded pages caps : UInt64) (armed : Bool),
+    s.WellFormed → s.Holds →
+      s.apply (.bootRoot committed loaded pages caps armed) = some (.ok s') →
+        s'.ThreadsMatchProcesses
+
+/-- The boot of the root keeps the abstract counts of 0 for every process slot
+that holds no process. -/
+def BootRootHeldOnlyLive : Prop :=
+  ∀ (s s' : Kernel) (committed loaded pages caps : UInt64) (armed : Bool),
+    s.WellFormed → s.Holds →
+      s.apply (.bootRoot committed loaded pages caps armed) = some (.ok s') → s'.HeldOnlyLive
+
+/-- The boot of the root keeps every device grant free. -/
+def BootRootGrantsFree : Prop :=
+  ∀ (s s' : Kernel) (committed loaded pages caps : UInt64) (armed : Bool),
+    s.WellFormed → s.Holds →
+      s.apply (.bootRoot committed loaded pages caps armed) = some (.ok s') → s'.GrantsFree
+
+/-- The boot of the root keeps the record of every live domain within its
+limits. -/
+def BootRootRecordsWithinLimits : Prop :=
+  ∀ (s s' : Kernel) (committed loaded pages caps : UInt64) (armed : Bool),
+    s.WellFormed → s.Holds →
+      s.apply (.bootRoot committed loaded pages caps armed) = some (.ok s') → s'.RecordsWithinLimits
+
+/-- The boot of the root keeps the usages of every live domain what it owns
+(Conservation, statement 1): the root's pair is the kernel domain's, charged
+to its control usage of child processes, and the root's private pages and
+initial capability slots are charged to the root with its abstract counts. -/
+def BootRootUsagesOwned : Prop :=
+  ∀ (s s' : Kernel) (committed loaded pages caps : UInt64) (armed : Bool),
+    s.WellFormed → s.Holds →
+      s.apply (.bootRoot committed loaded pages caps armed) = some (.ok s') → s'.UsagesOwned
+
+/-- The boot of the root keeps the usages of all live domains adding up to
+what is allocated (Conservation, statement 2). -/
+def BootRootUsagesAllocated : Prop :=
+  ∀ (s s' : Kernel) (committed loaded pages caps : UInt64) (armed : Bool),
+    s.WellFormed → s.Holds →
+      s.apply (.bootRoot committed loaded pages caps armed) = some (.ok s') → s'.UsagesAllocated
+
+/-- The boot of the root keeps the limits of the live domains adding up to the
+root's starting limits (Conservation of limits): the root's starting limits
+are those that `start_root` writes into the root's record. -/
+def BootRootLimitsConserved : Prop :=
+  ∀ (s s' : Kernel) (committed loaded pages caps : UInt64) (armed : Bool),
+    s.WellFormed → s.Holds →
+      s.apply (.bootRoot committed loaded pages caps armed) = some (.ok s') → s'.LimitsConserved
 
 /-- The creation of an endpoint or a notification keeps the state well-formed. -/
 def CreateWellFormed : Prop :=
   ∀ (s s' : Kernel) (caller : ObjectRef) (k : SimpleKind) (cls : AllocClass) (armed : Bool),
     s.WellFormed → s.apply (.create caller k cls armed) = some (.ok s') → s'.WellFormed
 
-/-- The creation of an endpoint or a notification keeps the functional
-invariants. -/
-def CreateHolds : Prop :=
+/-- The creation of an endpoint or a notification keeps the owner of every
+allocated slot a live domain. -/
+def CreateOwnersLive : Prop :=
   ∀ (s s' : Kernel) (caller : ObjectRef) (k : SimpleKind) (cls : AllocClass) (armed : Bool),
-    s.WellFormed → s.Holds → s.apply (.create caller k cls armed) = some (.ok s') → s'.Holds
+    s.WellFormed → s.Holds →
+      s.apply (.create caller k cls armed) = some (.ok s') → s'.OwnersLive
+
+/-- The creation of an endpoint or a notification keeps as many thread slots
+as process slots for each owner. -/
+def CreateThreadsMatchProcesses : Prop :=
+  ∀ (s s' : Kernel) (caller : ObjectRef) (k : SimpleKind) (cls : AllocClass) (armed : Bool),
+    s.WellFormed → s.Holds →
+      s.apply (.create caller k cls armed) = some (.ok s') → s'.ThreadsMatchProcesses
+
+/-- The creation of an endpoint or a notification keeps the abstract counts of
+0 for every process slot that holds no process. -/
+def CreateHeldOnlyLive : Prop :=
+  ∀ (s s' : Kernel) (caller : ObjectRef) (k : SimpleKind) (cls : AllocClass) (armed : Bool),
+    s.WellFormed → s.Holds →
+      s.apply (.create caller k cls armed) = some (.ok s') → s'.HeldOnlyLive
+
+/-- The creation of an endpoint or a notification keeps every device grant
+free. -/
+def CreateGrantsFree : Prop :=
+  ∀ (s s' : Kernel) (caller : ObjectRef) (k : SimpleKind) (cls : AllocClass) (armed : Bool),
+    s.WellFormed → s.Holds →
+      s.apply (.create caller k cls armed) = some (.ok s') → s'.GrantsFree
+
+/-- The creation of an endpoint or a notification keeps the record of every
+live domain within its limits. -/
+def CreateRecordsWithinLimits : Prop :=
+  ∀ (s s' : Kernel) (caller : ObjectRef) (k : SimpleKind) (cls : AllocClass) (armed : Bool),
+    s.WellFormed → s.Holds →
+      s.apply (.create caller k cls armed) = some (.ok s') → s'.RecordsWithinLimits
+
+/-- The creation of an endpoint or a notification keeps the usages of every
+live domain what it owns (Conservation, statement 1). -/
+def CreateUsagesOwned : Prop :=
+  ∀ (s s' : Kernel) (caller : ObjectRef) (k : SimpleKind) (cls : AllocClass) (armed : Bool),
+    s.WellFormed → s.Holds →
+      s.apply (.create caller k cls armed) = some (.ok s') → s'.UsagesOwned
+
+/-- The creation of an endpoint or a notification keeps the usages of all live
+domains adding up to what is allocated (Conservation, statement 2). -/
+def CreateUsagesAllocated : Prop :=
+  ∀ (s s' : Kernel) (caller : ObjectRef) (k : SimpleKind) (cls : AllocClass) (armed : Bool),
+    s.WellFormed → s.Holds →
+      s.apply (.create caller k cls armed) = some (.ok s') → s'.UsagesAllocated
+
+/-- The creation of an endpoint or a notification keeps the limits of the live
+domains adding up to the root's starting limits (Conservation of limits). -/
+def CreateLimitsConserved : Prop :=
+  ∀ (s s' : Kernel) (caller : ObjectRef) (k : SimpleKind) (cls : AllocClass) (armed : Bool),
+    s.WellFormed → s.Holds →
+      s.apply (.create caller k cls armed) = some (.ok s') → s'.LimitsConserved
 
 /-- The creation of a process and its thread keeps the state well-formed. -/
 def SpawnWellFormed : Prop :=
@@ -428,12 +591,61 @@ def SpawnWellFormed : Prop :=
     s.WellFormed → s.apply (.spawn creator shares pages caps armed) = some (.ok s') →
       s'.WellFormed
 
-/-- The creation of a process and its thread keeps the functional invariants:
-the shares move from the creator's limits to the child's. -/
-def SpawnHolds : Prop :=
+/-- The creation of a process and its thread keeps the owner of every
+allocated slot a live domain. -/
+def SpawnOwnersLive : Prop :=
   ∀ (s s' : Kernel) (creator : ObjectRef) (shares : Limits) (pages caps : UInt64) (armed : Bool),
-    s.WellFormed → s.Holds → s.apply (.spawn creator shares pages caps armed) = some (.ok s') →
-      s'.Holds
+    s.WellFormed → s.Holds →
+      s.apply (.spawn creator shares pages caps armed) = some (.ok s') → s'.OwnersLive
+
+/-- The creation of a process and its thread keeps as many thread slots as
+process slots for each owner. -/
+def SpawnThreadsMatchProcesses : Prop :=
+  ∀ (s s' : Kernel) (creator : ObjectRef) (shares : Limits) (pages caps : UInt64) (armed : Bool),
+    s.WellFormed → s.Holds →
+      s.apply (.spawn creator shares pages caps armed) = some (.ok s') → s'.ThreadsMatchProcesses
+
+/-- The creation of a process and its thread keeps the abstract counts of 0
+for every process slot that holds no process. -/
+def SpawnHeldOnlyLive : Prop :=
+  ∀ (s s' : Kernel) (creator : ObjectRef) (shares : Limits) (pages caps : UInt64) (armed : Bool),
+    s.WellFormed → s.Holds →
+      s.apply (.spawn creator shares pages caps armed) = some (.ok s') → s'.HeldOnlyLive
+
+/-- The creation of a process and its thread keeps every device grant free. -/
+def SpawnGrantsFree : Prop :=
+  ∀ (s s' : Kernel) (creator : ObjectRef) (shares : Limits) (pages caps : UInt64) (armed : Bool),
+    s.WellFormed → s.Holds →
+      s.apply (.spawn creator shares pages caps armed) = some (.ok s') → s'.GrantsFree
+
+/-- The creation of a process and its thread keeps the record of every live
+domain within its limits. -/
+def SpawnRecordsWithinLimits : Prop :=
+  ∀ (s s' : Kernel) (creator : ObjectRef) (shares : Limits) (pages caps : UInt64) (armed : Bool),
+    s.WellFormed → s.Holds →
+      s.apply (.spawn creator shares pages caps armed) = some (.ok s') → s'.RecordsWithinLimits
+
+/-- The creation of a process and its thread keeps the usages of every live
+domain what it owns (Conservation, statement 1). -/
+def SpawnUsagesOwned : Prop :=
+  ∀ (s s' : Kernel) (creator : ObjectRef) (shares : Limits) (pages caps : UInt64) (armed : Bool),
+    s.WellFormed → s.Holds →
+      s.apply (.spawn creator shares pages caps armed) = some (.ok s') → s'.UsagesOwned
+
+/-- The creation of a process and its thread keeps the usages of all live
+domains adding up to what is allocated (Conservation, statement 2). -/
+def SpawnUsagesAllocated : Prop :=
+  ∀ (s s' : Kernel) (creator : ObjectRef) (shares : Limits) (pages caps : UInt64) (armed : Bool),
+    s.WellFormed → s.Holds →
+      s.apply (.spawn creator shares pages caps armed) = some (.ok s') → s'.UsagesAllocated
+
+/-- The creation of a process and its thread keeps the limits of the live
+domains adding up to the root's starting limits (Conservation of limits): the
+shares move from the creator's limits to the child's. -/
+def SpawnLimitsConserved : Prop :=
+  ∀ (s s' : Kernel) (creator : ObjectRef) (shares : Limits) (pages caps : UInt64) (armed : Bool),
+    s.WellFormed → s.Holds →
+      s.apply (.spawn creator shares pages caps armed) = some (.ok s') → s'.LimitsConserved
 
 /-- The release of an endpoint or a notification keeps the state well-formed. -/
 def ReleaseObjectWellFormed : Prop :=
@@ -441,37 +653,206 @@ def ReleaseObjectWellFormed : Prop :=
     (armed : Bool),
     s.WellFormed → s.apply (.releaseObject r k cls holder armed) = some (.ok s') → s'.WellFormed
 
-/-- The release of an endpoint or a notification keeps the functional
-invariants. -/
-def ReleaseObjectHolds : Prop :=
+/-- The release of an endpoint or a notification keeps the owner of every
+allocated slot a live domain. -/
+def ReleaseObjectOwnersLive : Prop :=
   ∀ (s s' : Kernel) (r : ObjectRef) (k : SimpleKind) (cls : AllocClass) (holder : Option ObjectRef)
     (armed : Bool),
-    s.WellFormed → s.Holds → s.apply (.releaseObject r k cls holder armed) = some (.ok s') →
-      s'.Holds
+    s.WellFormed → s.Holds →
+      s.apply (.releaseObject r k cls holder armed) = some (.ok s') → s'.OwnersLive
+
+/-- The release of an endpoint or a notification keeps as many thread slots as
+process slots for each owner. -/
+def ReleaseObjectThreadsMatchProcesses : Prop :=
+  ∀ (s s' : Kernel) (r : ObjectRef) (k : SimpleKind) (cls : AllocClass) (holder : Option ObjectRef)
+    (armed : Bool),
+    s.WellFormed → s.Holds →
+      s.apply (.releaseObject r k cls holder armed) = some (.ok s') → s'.ThreadsMatchProcesses
+
+/-- The release of an endpoint or a notification keeps the abstract counts of
+0 for every process slot that holds no process. -/
+def ReleaseObjectHeldOnlyLive : Prop :=
+  ∀ (s s' : Kernel) (r : ObjectRef) (k : SimpleKind) (cls : AllocClass) (holder : Option ObjectRef)
+    (armed : Bool),
+    s.WellFormed → s.Holds →
+      s.apply (.releaseObject r k cls holder armed) = some (.ok s') → s'.HeldOnlyLive
+
+/-- The release of an endpoint or a notification keeps every device grant
+free. -/
+def ReleaseObjectGrantsFree : Prop :=
+  ∀ (s s' : Kernel) (r : ObjectRef) (k : SimpleKind) (cls : AllocClass) (holder : Option ObjectRef)
+    (armed : Bool),
+    s.WellFormed → s.Holds →
+      s.apply (.releaseObject r k cls holder armed) = some (.ok s') → s'.GrantsFree
+
+/-- The release of an endpoint or a notification keeps the record of every
+live domain within its limits. -/
+def ReleaseObjectRecordsWithinLimits : Prop :=
+  ∀ (s s' : Kernel) (r : ObjectRef) (k : SimpleKind) (cls : AllocClass) (holder : Option ObjectRef)
+    (armed : Bool),
+    s.WellFormed → s.Holds →
+      s.apply (.releaseObject r k cls holder armed) = some (.ok s') → s'.RecordsWithinLimits
+
+/-- The release of an endpoint or a notification keeps the usages of every
+live domain what it owns (Conservation, statement 1). -/
+def ReleaseObjectUsagesOwned : Prop :=
+  ∀ (s s' : Kernel) (r : ObjectRef) (k : SimpleKind) (cls : AllocClass) (holder : Option ObjectRef)
+    (armed : Bool),
+    s.WellFormed → s.Holds →
+      s.apply (.releaseObject r k cls holder armed) = some (.ok s') → s'.UsagesOwned
+
+/-- The release of an endpoint or a notification keeps the usages of all live
+domains adding up to what is allocated (Conservation, statement 2). -/
+def ReleaseObjectUsagesAllocated : Prop :=
+  ∀ (s s' : Kernel) (r : ObjectRef) (k : SimpleKind) (cls : AllocClass) (holder : Option ObjectRef)
+    (armed : Bool),
+    s.WellFormed → s.Holds →
+      s.apply (.releaseObject r k cls holder armed) = some (.ok s') → s'.UsagesAllocated
+
+/-- The release of an endpoint or a notification keeps the limits of the live
+domains adding up to the root's starting limits (Conservation of limits). -/
+def ReleaseObjectLimitsConserved : Prop :=
+  ∀ (s s' : Kernel) (r : ObjectRef) (k : SimpleKind) (cls : AllocClass) (holder : Option ObjectRef)
+    (armed : Bool),
+    s.WellFormed → s.Holds →
+      s.apply (.releaseObject r k cls holder armed) = some (.ok s') → s'.LimitsConserved
 
 /-- The reap of a process keeps the state well-formed. -/
 def ReapWellFormed : Prop :=
   ∀ (s s' : Kernel) (target thread : ObjectRef) (cls : AllocClass) (armed : Bool),
     s.WellFormed → s.apply (.reap target thread cls armed) = some (.ok s') → s'.WellFormed
 
-/-- The reap of a process keeps the functional invariants: the process, whose
-usages but its page-table pages are 0, owns no slot, and its limits return
-to its owner. -/
-def ReapHolds : Prop :=
+/-- The reap of a process keeps the owner of every allocated slot a live
+domain: the process, whose usages but its page-table pages are 0, owns no
+slot, and no device grant is allocated. -/
+def ReapOwnersLive : Prop :=
   ∀ (s s' : Kernel) (target thread : ObjectRef) (cls : AllocClass) (armed : Bool),
-    s.WellFormed → s.Holds → s.apply (.reap target thread cls armed) = some (.ok s') → s'.Holds
+    s.WellFormed → s.Holds →
+      s.apply (.reap target thread cls armed) = some (.ok s') → s'.OwnersLive
+
+/-- The reap of a process keeps as many thread slots as process slots for each
+owner. -/
+def ReapThreadsMatchProcesses : Prop :=
+  ∀ (s s' : Kernel) (target thread : ObjectRef) (cls : AllocClass) (armed : Bool),
+    s.WellFormed → s.Holds →
+      s.apply (.reap target thread cls armed) = some (.ok s') → s'.ThreadsMatchProcesses
+
+/-- The reap of a process keeps the abstract counts of 0 for every process
+slot that holds no process. -/
+def ReapHeldOnlyLive : Prop :=
+  ∀ (s s' : Kernel) (target thread : ObjectRef) (cls : AllocClass) (armed : Bool),
+    s.WellFormed → s.Holds →
+      s.apply (.reap target thread cls armed) = some (.ok s') → s'.HeldOnlyLive
+
+/-- The reap of a process keeps every device grant free. -/
+def ReapGrantsFree : Prop :=
+  ∀ (s s' : Kernel) (target thread : ObjectRef) (cls : AllocClass) (armed : Bool),
+    s.WellFormed → s.Holds →
+      s.apply (.reap target thread cls armed) = some (.ok s') → s'.GrantsFree
+
+/-- The reap of a process keeps the record of every live domain within its
+limits. -/
+def ReapRecordsWithinLimits : Prop :=
+  ∀ (s s' : Kernel) (target thread : ObjectRef) (cls : AllocClass) (armed : Bool),
+    s.WellFormed → s.Holds →
+      s.apply (.reap target thread cls armed) = some (.ok s') → s'.RecordsWithinLimits
+
+/-- The reap of a process keeps the usages of every live domain what it owns
+(Conservation, statement 1). -/
+def ReapUsagesOwned : Prop :=
+  ∀ (s s' : Kernel) (target thread : ObjectRef) (cls : AllocClass) (armed : Bool),
+    s.WellFormed → s.Holds →
+      s.apply (.reap target thread cls armed) = some (.ok s') → s'.UsagesOwned
+
+/-- The reap of a process keeps the usages of all live domains adding up to
+what is allocated (Conservation, statement 2). -/
+def ReapUsagesAllocated : Prop :=
+  ∀ (s s' : Kernel) (target thread : ObjectRef) (cls : AllocClass) (armed : Bool),
+    s.WellFormed → s.Holds →
+      s.apply (.reap target thread cls armed) = some (.ok s') → s'.UsagesAllocated
+
+/-- The reap of a process keeps the limits of the live domains adding up to
+the root's starting limits (Conservation of limits): the limits of the process
+return to its owner. -/
+def ReapLimitsConserved : Prop :=
+  ∀ (s s' : Kernel) (target thread : ObjectRef) (cls : AllocClass) (armed : Bool),
+    s.WellFormed → s.Holds →
+      s.apply (.reap target thread cls armed) = some (.ok s') → s'.LimitsConserved
 
 /-- A step of a counted item keeps the state well-formed. -/
 def CountWellFormed : Prop :=
   ∀ (s s' : Kernel) (d : ObjectRef) (i : CountedItem) (n : UInt64) (dir : Direction) (armed : Bool),
     s.WellFormed → s.apply (.count d i n dir armed) = some (.ok s') → s'.WellFormed
 
-/-- A step of a counted item keeps the functional invariants: it charges or
-credits the item and changes the abstract count of the domain by the same
-amount. -/
-def CountHolds : Prop :=
+/-- A step of a counted item keeps the owner of every allocated slot a live
+domain. -/
+def CountOwnersLive : Prop :=
   ∀ (s s' : Kernel) (d : ObjectRef) (i : CountedItem) (n : UInt64) (dir : Direction) (armed : Bool),
-    s.WellFormed → s.Holds → s.apply (.count d i n dir armed) = some (.ok s') → s'.Holds
+    s.WellFormed → s.Holds →
+      s.apply (.count d i n dir armed) = some (.ok s') → s'.OwnersLive
+
+/-- A step of a counted item keeps as many thread slots as process slots for
+each owner. -/
+def CountThreadsMatchProcesses : Prop :=
+  ∀ (s s' : Kernel) (d : ObjectRef) (i : CountedItem) (n : UInt64) (dir : Direction) (armed : Bool),
+    s.WellFormed → s.Holds →
+      s.apply (.count d i n dir armed) = some (.ok s') → s'.ThreadsMatchProcesses
+
+/-- A step of a counted item keeps the abstract counts of 0 for every process
+slot that holds no process. -/
+def CountHeldOnlyLive : Prop :=
+  ∀ (s s' : Kernel) (d : ObjectRef) (i : CountedItem) (n : UInt64) (dir : Direction) (armed : Bool),
+    s.WellFormed → s.Holds →
+      s.apply (.count d i n dir armed) = some (.ok s') → s'.HeldOnlyLive
+
+/-- A step of a counted item keeps every device grant free. -/
+def CountGrantsFree : Prop :=
+  ∀ (s s' : Kernel) (d : ObjectRef) (i : CountedItem) (n : UInt64) (dir : Direction) (armed : Bool),
+    s.WellFormed → s.Holds →
+      s.apply (.count d i n dir armed) = some (.ok s') → s'.GrantsFree
+
+/-- A step of a counted item keeps the record of every live domain within its
+limits. -/
+def CountRecordsWithinLimits : Prop :=
+  ∀ (s s' : Kernel) (d : ObjectRef) (i : CountedItem) (n : UInt64) (dir : Direction) (armed : Bool),
+    s.WellFormed → s.Holds →
+      s.apply (.count d i n dir armed) = some (.ok s') → s'.RecordsWithinLimits
+
+/-- A step of a counted item keeps the usages of every live domain what it
+owns (Conservation, statement 1): it charges or credits the item and changes
+the abstract count of the domain by the same amount. -/
+def CountUsagesOwned : Prop :=
+  ∀ (s s' : Kernel) (d : ObjectRef) (i : CountedItem) (n : UInt64) (dir : Direction) (armed : Bool),
+    s.WellFormed → s.Holds →
+      s.apply (.count d i n dir armed) = some (.ok s') → s'.UsagesOwned
+
+/-- A step of a counted item keeps the usages of all live domains adding up to
+what is allocated (Conservation, statement 2). -/
+def CountUsagesAllocated : Prop :=
+  ∀ (s s' : Kernel) (d : ObjectRef) (i : CountedItem) (n : UInt64) (dir : Direction) (armed : Bool),
+    s.WellFormed → s.Holds →
+      s.apply (.count d i n dir armed) = some (.ok s') → s'.UsagesAllocated
+
+/-- A step of a counted item keeps the limits of the live domains adding up to
+the root's starting limits (Conservation of limits). -/
+def CountLimitsConserved : Prop :=
+  ∀ (s s' : Kernel) (d : ObjectRef) (i : CountedItem) (n : UInt64) (dir : Direction) (armed : Bool),
+    s.WellFormed → s.Holds →
+      s.apply (.count d i n dir armed) = some (.ok s') → s'.LimitsConserved
+
+/-! ## The derived invariant
+
+No dangling reference follows from the owners that are live on a
+well-formed state, so it is established and preserved with
+`Kernel.OwnersLive`, by the statements of that invariant and this one. -/
+
+/-- **No dangling reference, derived.** On a well-formed state whose owners
+are live, no reference that the table holds is dangling: the owner of an
+allocated slot is the kernel domain or the process of an allocated slot of the
+process pool at the generation of that slot, whose pool number fits 64 bits
+and whose slot number fits 32 bits. -/
+def NoDanglingOfOwnersLive : Prop :=
+  ∀ s : Kernel, s.WellFormed → s.OwnersLive → s.table.NoDangling
 
 /-! ## Reachable states
 

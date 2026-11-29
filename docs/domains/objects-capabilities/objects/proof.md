@@ -97,7 +97,7 @@ premise: it is a statement of the composed layer, which no entry reads.
 | The table keeps `ObjectTable.WellFormed`: capacities that passed checks 2 to 4, pool numbers that fit, each pool of exactly its capacity with counts that tally its slots, and the device directory | `ObjectTable::new` (`NewWellFormed`) | `commit` of a buffer whose copies fit (`CommitWellFormed`) | `resolve`, `choose`, `counts`, `stage` and `commit`, which read a slot by its number in a pool of its capacity; `CountsAddUp` |
 | The buffer of the executing CPU keeps `WriteSet.WellFormed` and `WriteSet.Fits` over the table: at most $W$ distinct keys, each with a copy of its kind, whose write-back gives a well-formed table | The empty buffer, which the adapter lends and `discard` and `commit` leave (`DiscardWellFormed`) | `stage`, `occupy` and `release` (`StageWellFormed`, `StageFits`, `OccupyWellFormed`, `OccupyFits`, `ReleaseWellFormed`, `ReleaseFits`) | `stage`, whose room it counts; `commit`, whose write-back gives a well-formed table |
 | The buffer is empty when an entry of the core starts, and the copies that it holds were staged from the table of the same transaction | `discard` and `commit`, which empty it in both outcomes; the composing entry, which stages its keys after its checks | The token of the state in the write set, held from the checks to the write-back ([write-set transactions](contract.md#write-set-transactions)) | `commit`, whose audit counters compare each copy with the slot of the table |
-| A quota record keeps `QuotaRecord.WithinLimits` | The record of 0 of `ObjectTable::new` and the starting state that `occupy` writes | `charge`, `credit`, `split`, `merge` and `start_root` (`ChargeWithinLimits` to `StartRootWithinLimits`) | `check` and the ordinary `charge`, whose sum then fits 64 bits |
+| A quota record keeps `QuotaRecord.WithinLimits` | The record of 0 of `ObjectTable::new` and the starting state that `occupy` writes (`StartWithinLimits`) | `charge`, `credit`, `split`, `merge` and `start_root` (`ChargeWithinLimits` to `StartRootWithinLimits`) | `check` and the ordinary `charge`, whose sum then fits 64 bits |
 | A `Capacities` is one that `validate_capacities` gave | `validate_capacities` | The capacities are read-only after the checks | `allocations`, `root_limits` and `ObjectTable::new`, which take its fields as checked: capacities of at least 1 that fit 32 bits, reserves within their pools |
 | The pages for other holders that the boot wiring passes are the root's private allocation and the page pool with its frame metadata | The boot wiring, from the entries that `Directory::parse` checked and the `Config` of `vm::check_config`, which run before `validate_capacities` ([capacity record](contract.md#capacity-record)) | - | Check 5; no registered theorem states the sum ([not proved](#not-proved)) |
 | The fault-injection point is armed only in a test build | The type of the argument of `commit` ([guard 3](#compile-time-guards)) | - | `commit`, whose production refinement takes the point unarmed |
@@ -163,12 +163,16 @@ premises yet ([proof targets](../../../formal-verification.md#proof-targets)).
 
 Estimates for the budget:
 
-- The statements of the specification: the proofs of its 35 statements of
-  invariants, 8 properties and 20 specification tests, 63 in all, about
-  8,000 lines (6,000 to 12,000), of which the twelve statements of the
-  transitions and the five of the reachable states take about 2,000; the
-  ratio of comparable specifications, 96 to 145 lines a statement, gives
-  6,000 to 9,100. The twenty specification tests are closed terms that
+- The statements of the specification: the proofs of its 86 statements of
+  invariants, 8 properties and 20 specification tests, 114 in all, about
+  8,000 lines (6,000 to 12,000). The eight statements of the functional
+  invariants of one transition, and those of the state after
+  `ObjectTable::new`, are the parts of one conjunction, `Kernel.Holds`,
+  whose proof a module of lemmas can hold, so they count as one each: of
+  the 65 statements so counted, those of the transitions, of the derived
+  invariant and of the reachable states take about 2,000, and the ratio of
+  comparable specifications, 96 to 145 lines a statement, gives 6,200 to
+  9,400. The twenty specification tests are closed terms that
   `decide +kernel` evaluates, in about 3 s together on a Darwin host, and
   the witnesses are proved in the specification.
 - The gate: the target keeps the default budget of 1,800 s for its
