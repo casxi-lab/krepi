@@ -52,17 +52,21 @@ variable {r : Region} {N : Nat}
 
 /-! ## PGT-R01 -/
 
+/-- Proves `DescriptorsFollowKindRows`. Feature: `krepi.kernel.kernel-memory`. -/
 public theorem descriptorsFollowKindRows : DescriptorsFollowKindRows := by
   unfold DescriptorsFollowKindRows; decide +kernel
 
+/-- Proves `DescriptorKeepsOnlyItsBits`. Feature: `krepi.kernel.kernel-memory`. -/
 public theorem descriptorKeepsOnlyItsBits : DescriptorKeepsOnlyItsBits := by
   unfold DescriptorKeepsOnlyItsBits; decide +kernel
 
 /-! ## PGT-R02 -/
 
+/-- Proves `MapPageThenLookup`. Feature: `krepi.kernel.kernel-memory`. -/
 public theorem mapPageThenLookup : MapPageThenLookup := by
   unfold MapPageThenLookup; decide +kernel
 
+/-- Proves `MapPageRefusesMappedPage`. Feature: `krepi.kernel.kernel-memory`. -/
 public theorem mapPageRefusesMappedPage : MapPageRefusesMappedPage := by
   unfold MapPageRefusesMappedPage; decide +kernel
 
@@ -291,6 +295,7 @@ private theorem beyond_full {s : Tables .upper 9} (hi : Inv 4096 s) :
   rw [hi.used, ite_of_pos (by decide)]
   rfl
 
+/-- Proves `EightGibOfBlocksInNineTables`. Feature: `krepi.kernel.kernel-memory`. -/
 public theorem eightGibOfBlocksInNineTables : EightGibOfBlocksInNineTables := by
   obtain ⟨s, hs, hi⟩ := blocks_inv 4096 (Nat.le_refl _)
   unfold EightGibOfBlocksInNineTables
@@ -306,6 +311,7 @@ public theorem eightGibOfBlocksInNineTables : EightGibOfBlocksInNineTables := by
   rw [hi.used]
   decide
 
+/-- Proves `BlockBeyondNineTablesRefused`. Feature: `krepi.kernel.kernel-memory`. -/
 public theorem blockBeyondNineTablesRefused : BlockBeyondNineTablesRefused := by
   obtain ⟨s, hs, hi⟩ := blocks_inv 4096 (Nat.le_refl _)
   unfold BlockBeyondNineTablesRefused
@@ -314,9 +320,11 @@ public theorem blockBeyondNineTablesRefused : BlockBeyondNineTablesRefused := by
 /-! ## PGT-R04 -/
 
 set_option synthInstance.maxSize 4096 in
+/-- Proves `UnmapAndResetFollowContract`. Feature: `krepi.kernel.kernel-memory`. -/
 public theorem unmapAndResetFollowContract : UnmapAndResetFollowContract := by
   unfold UnmapAndResetFollowContract; decide +kernel
 
+/-- Proves `UnmapRefusesUnmappedPage`. Feature: `krepi.kernel.kernel-memory`. -/
 public theorem unmapRefusesUnmappedPage : UnmapRefusesUnmappedPage := by
   unfold UnmapRefusesUnmappedPage; decide +kernel
 
@@ -453,6 +461,7 @@ private theorem model16 : ((([uA, uB, u4, u16].flatMap usableLeaves).foldl tick 
     tick_blockRun 6143 0x1_0000_0000 _ _ _ (by decide)]
   decide
 
+/-- Proves `DirectMapCountsOfPi5Models`. Feature: `krepi.kernel.kernel-memory`. -/
 public theorem directMapCountsOfPi5Models : DirectMapCountsOfPi5Models := by
   unfold DirectMapCountsOfPi5Models
   intro m hm
@@ -476,64 +485,79 @@ public theorem directMapCountsOfPi5Models : DirectMapCountsOfPi5Models := by
   · exact pi5_of (hG _ rfl) (us := [uA, uB, u4, u16]) (by decide) (by unfold UsableOk; decide)
       (by decide) (by decide) model16
 
+/-- Proves `DirectMapOmitsExcludedPages`. Feature: `krepi.kernel.kernel-memory`. -/
 public theorem directMapOmitsExcludedPages : DirectMapOmitsExcludedPages := by
   unfold DirectMapOmitsExcludedPages; decide +kernel
 
 /-! ## PGT-R06 -/
 
+/-- Proves `KernelMapGivesKindsAndGuard`. Feature: `krepi.kernel.kernel-memory`. -/
 public theorem kernelMapGivesKindsAndGuard : KernelMapGivesKindsAndGuard := by
   unfold KernelMapGivesKindsAndGuard; decide +kernel
 
+/-- Proves `KernelMapRefusesSharedPage`. Feature: `krepi.kernel.kernel-memory`. -/
 public theorem kernelMapRefusesSharedPage : KernelMapRefusesSharedPage := by
   unfold KernelMapRefusesSharedPage; decide +kernel
 
 /-! ## PGT-R07 -/
 
+/-- Proves `PlansFollowContractOrder`. Feature: `krepi.kernel.kernel-memory`. -/
 public theorem plansFollowContractOrder : PlansFollowContractOrder := by
   unfold PlansFollowContractOrder; decide +kernel
 
+/-- Proves `KernelFillRefusesValidEntry`. Feature: `krepi.kernel.kernel-memory`. -/
 public theorem kernelFillRefusesValidEntry : KernelFillRefusesValidEntry := by
   unfold KernelFillRefusesValidEntry; decide +kernel
 
 /-! ## PGT-R08 -/
 
+/-- Proves `OwnershipOfBoardShapes`. Feature: `krepi.kernel.kernel-memory`. -/
 public theorem ownershipOfBoardShapes : OwnershipOfBoardShapes := by
   unfold OwnershipOfBoardShapes; decide +kernel
 
+/-- Proves `OwnershipRefusesOverlappingBanks`. Feature: `krepi.kernel.kernel-memory`. -/
 public theorem ownershipRefusesOverlappingBanks : OwnershipRefusesOverlappingBanks := by
   unfold OwnershipRefusesOverlappingBanks; decide +kernel
 
 /-! ## PGT-R09 -/
 
 set_option synthInstance.maxSize 4096 in
+/-- Proves `AllocationTakesWindowAndGeneration`. Feature: `krepi.kernel.kernel-memory`. -/
 public theorem allocationTakesWindowAndGeneration : AllocationTakesWindowAndGeneration := by
   unfold AllocationTakesWindowAndGeneration; decide +kernel
 
+/-- Proves `ReleaseRefusesStaleReceipt`. Feature: `krepi.kernel.kernel-memory`. -/
 public theorem releaseRefusesStaleReceipt : ReleaseRefusesStaleReceipt := by
   unfold ReleaseRefusesStaleReceipt; decide +kernel
 
 /-! ## PGT-R10 -/
 
+/-- Proves `ReservationPublishesAfterZeroing`. Feature: `krepi.kernel.kernel-memory`. -/
 public theorem reservationPublishesAfterZeroing : ReservationPublishesAfterZeroing := by
   unfold ReservationPublishesAfterZeroing; decide +kernel
 
+/-- Proves `CancelRefusesAttemptedReservation`. Feature: `krepi.kernel.kernel-memory`. -/
 public theorem cancelRefusesAttemptedReservation : CancelRefusesAttemptedReservation := by
   unfold CancelRefusesAttemptedReservation; decide +kernel
 
 /-! ## PGT-R11 -/
 
+/-- Proves `CapacitiesAtTheirLimits`. Feature: `krepi.kernel.kernel-memory`. -/
 public theorem capacitiesAtTheirLimits : CapacitiesAtTheirLimits := by
   unfold CapacitiesAtTheirLimits; decide +kernel
 
+/-- Proves `CapacitiesRefuseOneMore`. Feature: `krepi.kernel.kernel-memory`. -/
 public theorem capacitiesRefuseOneMore : CapacitiesRefuseOneMore := by
   unfold CapacitiesRefuseOneMore; decide +kernel
 
 /-! ## PGT-R12 -/
 
 set_option synthInstance.maxSize 4096 in
+/-- Proves `CopyIsPrivateAndOrdered`. Feature: `krepi.kernel.kernel-memory`. -/
 public theorem copyIsPrivateAndOrdered : CopyIsPrivateAndOrdered := by
   unfold CopyIsPrivateAndOrdered; decide +kernel
 
+/-- Proves `CopyRefusesPrivateLeaf`. Feature: `krepi.kernel.kernel-memory`. -/
 public theorem copyRefusesPrivateLeaf : CopyRefusesPrivateLeaf := by
   unfold CopyRefusesPrivateLeaf; decide +kernel
 

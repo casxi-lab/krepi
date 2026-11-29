@@ -102,6 +102,7 @@ private theorem run_on {E X : Nat} (cfg : Config) (txn : Txn) (s : Shared E X)
   · obtain ⟨-, a, b⟩ := newOwnership_sets heq; exact ⟨a, b.trans h⟩
   all_goals obtain ⟨-, a, b⟩ := withOwnership_sets heq; exact ⟨a, b.trans h⟩
 
+/-- Proves `DirectMapUnchangedAfterBoot`. Feature: `krepi.kernel.kernel-memory`. -/
 public theorem directMapUnchangedAfterBoot : DirectMapUnchangedAfterBoot := by
   intro E X cfg s txns h
   induction txns generalizing s with
@@ -309,6 +310,7 @@ private theorem map_ok {ε α β : Type} {f : α → β} {e : Except ε α} {b :
   | error _ => simp [Except.map] at h
   | ok a => simp only [Except.map, Except.ok.injEq] at h; exact ⟨a, rfl, h.symm⟩
 
+/-- Proves `KernelTablesOnlyFilled`. Feature: `krepi.kernel.kernel-memory`. -/
 public theorem kernelTablesOnlyFilled : KernelTablesOnlyFilled := by
   intro E X cfg s txn hs
   obtain ⟨hl, hd, -⟩ := hs
@@ -704,6 +706,7 @@ private theorem wx_cons {w : SetView} {ks : List SetView}
 
 end Wx
 
+/-- Proves `NoWritableExecutable`. Feature: `krepi.kernel.kernel-memory`. -/
 public theorem noWritableExecutable : NoWritableExecutable := by
   refine ⟨fun k => by cases k <;> decide, fun E X cfg txns hP => ?_⟩
   obtain ⟨hL, -, hB, hboot, hfill⟩ := hP

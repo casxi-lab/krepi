@@ -28,12 +28,15 @@ namespace Krepi.Proofs.Fdt.Plan
 
 open Krepi.Spec.Fdt Krepi.SpecProperties.Fdt
 
+/-- Proves `AllRamWellFormed`. Feature: `krepi.platform.device-tree`. -/
 public theorem allRamWellFormed : AllRamWellFormed :=
   fun _ _ _ _ h => allRam_wellFormed h
 
+/-- Proves `MemoryPlanNewWellFormed`. Feature: `krepi.platform.device-tree`. -/
 public theorem memoryPlanNewWellFormed : MemoryPlanNewWellFormed :=
   fun _ _ _ _ _ h => new_wellFormed h
 
+/-- Proves `AvailableRangesWellFormed`. Feature: `krepi.platform.device-tree`. -/
 public theorem availableRangesWellFormed : AvailableRangesWellFormed := by
   intro p hp
   have hres := reservations_wf hp
@@ -91,6 +94,7 @@ public theorem availableRangesWellFormed : AvailableRangesWellFormed := by
       · exact List.mem_append_right _ (List.mem_map.2 ⟨x, hx, rfl⟩))
   simpa using this
 
+/-- Proves `UsableRangesExact`. Feature: `krepi.platform.device-tree`. -/
 public theorem usableRangesExact : UsableRangesExact := by
   intro p hp
   have hres := reservations_wf hp

@@ -91,6 +91,7 @@ private theorem conj_tables {r : Region} {N : Nat} (s : Tables r N) (base : UInt
     refine ⟨Nat.pos_of_ne_zero fun hc => ?_, (pointsAt_lt h).1⟩
     subst hc; exact h8 t i hp h
 
+/-- Proves `CheckTablesWellFormed`. Feature: `krepi.kernel.kernel-memory`. -/
 public theorem checkTablesWellFormed : CheckTablesWellFormed := by
   intro r N s base bits
   have h1 : poolOk N base bits = true ↔ PoolOk N base bits := by
@@ -142,6 +143,7 @@ public theorem checkTablesWellFormed : CheckTablesWellFormed := by
   unfold Tables.checkWellFormed Tables.WellFormed
   simp only [Bool.and_eq_true, decide_eq_true_eq, h1, h4, h5, h6, h7, conj_tables, and_assoc]
 
+/-- Proves `CheckOwnershipWellFormed`. Feature: `krepi.kernel.kernel-memory`. -/
 public theorem checkOwnershipWellFormed : CheckOwnershipWellFormed := by
   intro E X t
   unfold Ownership.checkWellFormed Ownership.WellFormed
@@ -153,6 +155,7 @@ public theorem checkOwnershipWellFormed : CheckOwnershipWellFormed := by
   unfold Extent.InBank
   cases t.banks[x.bank]? <;> simp
 
+/-- Proves `CheckSharedWellFormed`. Feature: `krepi.kernel.kernel-memory`. -/
 public theorem checkSharedWellFormed : CheckSharedWellFormed := by
   intro E X s cfg
   unfold Shared.checkWellFormed Shared.WellFormed
@@ -245,6 +248,7 @@ private theorem bank_of_holds {E X : Nat} {t : Ownership E X} (hwf : t.WellForme
   rw [holdsPage_iff] at hq ⊢
   omega
 
+/-- Proves `CheckOneOwner`. Feature: `krepi.kernel.kernel-memory`. -/
 public theorem checkOneOwner : CheckOneOwner := by
   intro E X t hwf
   have hl : ExtentsInOrder t.extents := hwf.2.2.2.2.2.2.1
@@ -326,6 +330,7 @@ public theorem checkOneOwner : CheckOneOwner := by
       · exact Or.inr hT
       · exact Or.inl ((h q ⟨hq, b, hb, hbq⟩).2 hT)
 
+/-- Proves `CheckHolderRanges`. Feature: `krepi.kernel.kernel-memory`. -/
 public theorem checkHolderRanges : CheckHolderRanges := by
   intro E X t hwf _
   have hl : ExtentsInOrder t.extents := hwf.2.2.2.2.2.2.1
@@ -362,6 +367,7 @@ public theorem checkHolderRanges : CheckHolderRanges := by
         rw [holdsPage_iff] at h1
         omega
 
+/-- Proves `CheckGenerationsBelowCounter`. Feature: `krepi.kernel.kernel-memory`. -/
 public theorem checkGenerationsBelowCounter : CheckGenerationsBelowCounter := by
   intro E X t hwf
   have hl : ExtentsInOrder t.extents := hwf.2.2.2.2.2.2.1
@@ -390,6 +396,7 @@ public theorem checkGenerationsBelowCounter : CheckGenerationsBelowCounter := by
       | next g => simpa using h2 g hc
       | exhausted => rfl
 
+/-- Proves `CheckFreeExtentsMaximal`. Feature: `krepi.kernel.kernel-memory`. -/
 public theorem checkFreeExtentsMaximal : CheckFreeExtentsMaximal := by
   intro E X t
   unfold Ownership.checkFreeExtentsMaximal Ownership.FreeExtentsMaximal
@@ -397,6 +404,7 @@ public theorem checkFreeExtentsMaximal : CheckFreeExtentsMaximal := by
   refine forall₂_congr fun a _ => forall₂_congr fun b _ => ?_
   cases a.holding <;> cases b.holding <;> simp [Decidable.imp_iff_not_or]
 
+/-- Proves `CheckFreeOrHeldUsable`. Feature: `krepi.kernel.kernel-memory`. -/
 public theorem checkFreeOrHeldUsable : CheckFreeOrHeldUsable := by
   intro E X t B hwf _
   have hU : ∀ c ∈ B.availableRanges.flatMap (fun u => pageInterval u.start.toNat u.endNat),
@@ -446,6 +454,7 @@ public theorem checkFreeOrHeldUsable : CheckFreeOrHeldUsable := by
     · exact (extents_runs_iff hwf hq).2 ((h q hq).2 ((hUq q hq).1 hu))
     · exact (hUq q hq).2 ((h q hq).1 ((extents_runs_iff hwf hq).1 hx))
 
+/-- Proves `CheckDirectMapOffset`. Feature: `krepi.kernel.kernel-memory`. -/
 public theorem checkDirectMapOffset : CheckDirectMapOffset := by
   intro E X sh cfg
   unfold Shared.checkDirectMapOffset Shared.DirectMapOffset

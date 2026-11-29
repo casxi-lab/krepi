@@ -80,29 +80,35 @@ theorem startSecondaries_ok {token : BootToken} {s s' : BootState}
     simp only [Option.some.injEq] at h
     exact ⟨hc.1.2, hc.2, h.symm⟩
 
+/-- Proves `ColdEntryWellFormed`. Feature: `krepi.platform.device-tree`. -/
 public theorem coldEntryWellFormed : ColdEntryWellFormed := by
   intro _ _ p hp
   simp [BootState.coldEntry] at hp
 
+/-- Proves `ColdEntryFromHandOver`. Feature: `krepi.platform.device-tree`. -/
 public theorem coldEntryFromHandOver : ColdEntryFromHandOver := by
   intro _ _ t ht
   simp [BootState.coldEntry] at ht
 
+/-- Proves `ColdEntryStartOrder`. Feature: `krepi.platform.device-tree`. -/
 public theorem coldEntryStartOrder : ColdEntryStartOrder := by
   intro _ _ h
   simp [BootState.coldEntry] at h
 
+/-- Proves `PublishPlanFromHandOver`. Feature: `krepi.platform.device-tree`. -/
 public theorem publishPlanFromHandOver : PublishPlanFromHandOver := by
   intro _ s _ s' hs h
   obtain ⟨_, p, _, rfl⟩ := publishPlan_ok h
   exact hs
 
+/-- Proves `PublishPlanStartOrder`. Feature: `krepi.platform.device-tree`. -/
 public theorem publishPlanStartOrder : PublishPlanStartOrder := by
   intro _ s _ s' _ h
   obtain ⟨hsec, p, _, rfl⟩ := publishPlan_ok h
   intro h'
   exact absurd (hsec ▸ h') (by simp)
 
+/-- Proves `PublishTopologyFromHandOver`. Feature: `krepi.platform.device-tree`. -/
 public theorem publishTopologyFromHandOver : PublishTopologyFromHandOver := by
   intro _ s profile s' _ h
   obtain ⟨_, t, ht, rfl⟩ := publishTopology_ok h
@@ -111,22 +117,26 @@ public theorem publishTopologyFromHandOver : PublishTopologyFromHandOver := by
   subst ht'
   exact ⟨profile, ht⟩
 
+/-- Proves `PublishTopologyStartOrder`. Feature: `krepi.platform.device-tree`. -/
 public theorem publishTopologyStartOrder : PublishTopologyStartOrder := by
   intro _ s _ s' _ h
   obtain ⟨hsec, t, _, rfl⟩ := publishTopology_ok h
   intro h'
   exact absurd (hsec ▸ h') (by simp)
 
+/-- Proves `StartSecondariesFromHandOver`. Feature: `krepi.platform.device-tree`. -/
 public theorem startSecondariesFromHandOver : StartSecondariesFromHandOver := by
   intro _ s s' hs h
   obtain ⟨_, _, rfl⟩ := startSecondaries_ok h
   exact hs
 
+/-- Proves `StartSecondariesStartOrder`. Feature: `krepi.platform.device-tree`. -/
 public theorem startSecondariesStartOrder : StartSecondariesStartOrder := by
   intro _ s s' _ h
   obtain ⟨hp, ht, rfl⟩ := startSecondaries_ok h
   exact fun _ => ⟨hp, ht⟩
 
+/-- Proves `PublishPlanWellFormed`. Feature: `krepi.platform.device-tree`. -/
 public theorem publishPlanWellFormed : PublishPlanWellFormed := by
   intro _ s build s' _ h
   obtain ⟨_, p, hp, rfl⟩ := publishPlan_ok h
@@ -140,11 +150,13 @@ public theorem publishPlanWellFormed : PublishPlanWellFormed := by
   | fromBootMemory memory window more =>
     exact BootMemory.fromBootMemoryWellFormed memory window more _ hp
 
+/-- Proves `PublishTopologyWellFormed`. Feature: `krepi.platform.device-tree`. -/
 public theorem publishTopologyWellFormed : PublishTopologyWellFormed := by
   intro _ s _ s' hs h
   obtain ⟨_, t, _, rfl⟩ := publishTopology_ok h
   exact hs
 
+/-- Proves `StartSecondariesWellFormed`. Feature: `krepi.platform.device-tree`. -/
 public theorem startSecondariesWellFormed : StartSecondariesWellFormed := by
   intro _ s s' hs h
   obtain ⟨_, _, rfl⟩ := startSecondaries_ok h

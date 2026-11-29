@@ -29,9 +29,11 @@ open Krepi.Spec.Fdt Krepi.SpecProperties.Fdt Krepi.Spec.Fdt.Witnesses
 
 /-! ## Unreachable error branches -/
 
+/-- Proves `HeaderNoOverflow`. Feature: `krepi.platform.device-tree`. -/
 public theorem headerNoOverflow : HeaderNoOverflow := fun input =>
   ne_of_errsIn (header_errs input) (fun h => h rfl)
 
+/-- Proves `ReservationEntriesFit`. Feature: `krepi.platform.device-tree`. -/
 public theorem reservationEntriesFit : ReservationEntriesFit := by
   intro input h hh
   have := (header_bounds hh).1
@@ -39,29 +41,36 @@ public theorem reservationEntriesFit : ReservationEntriesFit := by
   rw [h128]
   omega
 
+/-- Proves `TokensNoOverflow`. Feature: `krepi.platform.device-tree`. -/
 public theorem tokensNoOverflow : TokensNoOverflow := fun _ _ hh =>
   ne_of_errsIn (walkTokens_errs _ (header_bounds hh).2 _ _ _) (fun h => h rfl)
 
+/-- Proves `ReservationFuelSuffices`. Feature: `krepi.platform.device-tree`. -/
 public theorem reservationFuelSuffices : ReservationFuelSuffices := by
   intro h n
   unfold reservationMap
   exact reservationsFrom_fuel h _ n _ [] (by simp) (by simp)
 
+/-- Proves `DiscoverMemoryNoBadTree`. Feature: `krepi.platform.device-tree`. -/
 public theorem discoverMemoryNoBadTree : DiscoverMemoryNoBadTree := fun _ ht =>
   ne_of_errsIn (discoverMemory_errs ht) (fun h => h rfl)
 
+/-- Proves `DiscoverBootMemoryNoBadTree`. Feature: `krepi.platform.device-tree`. -/
 public theorem discoverBootMemoryNoBadTree : DiscoverBootMemoryNoBadTree :=
   fun _ handOver a image ht => ne_of_errsIn (discoverBootMemory_errs ht handOver a image)
     (fun h => h rfl)
 
+/-- Proves `RamBytesFit`. Feature: `krepi.platform.device-tree`. -/
 public theorem ramBytesFit : RamBytesFit := by
   intro t m h
   obtain ⟨-, -, -, ⟨-, hne, hpw⟩, -⟩ := discoverMemory_ok h
   exact disjoint_bytes hne hpw
 
+/-- Proves `ClimbRangesNoBadTree`. Feature: `krepi.platform.device-tree`. -/
 public theorem climbRangesNoBadTree : ClimbRangesNoBadTree := fun fuel bus s =>
   ne_of_errsIn (climbRanges_errs fuel bus s) (fun h => h rfl)
 
+/-- Proves `TranslateRegFuelSuffices`. Feature: `krepi.platform.device-tree`. -/
 public theorem translateRegFuelSuffices : TranslateRegFuelSuffices := by
   intro n s ht
   refine ne_of_errsIn (P := (· ≠ .limitExceeded)) ?_ (fun h => h rfl)
@@ -75,6 +84,7 @@ public theorem translateRegFuelSuffices : TranslateRegFuelSuffices := by
     exact errsIn_bind (errsIn_sub (endAddr_errs _) (by decide)) fun _ _ => errsIn_pure _
   · exact errsIn_throw (by decide)
 
+/-- Proves `WindowTranslationNoOverflow`. Feature: `krepi.platform.device-tree`. -/
 public theorem windowTranslationNoOverflow : WindowTranslationNoOverflow := by
   intro m s reverse w ws hm hws hw
   refine ne_of_errsIn (P := (· ≠ .overflow)) ?_ (fun h => h rfl)
@@ -86,6 +96,7 @@ public theorem windowTranslationNoOverflow : WindowTranslationNoOverflow := by
     obtain ⟨hsz, hwx⟩ := window_target (hm.2.2.2 _ hws x hx) reverse
     exact ⟨hsz, hwx.1⟩
 
+/-- Proves `CpuRegNoUnsupportedCells`. Feature: `krepi.platform.device-tree`. -/
 public theorem cpuRegNoUnsupportedCells : CpuRegNoUnsupportedCells := by
   intro profile cells ids n hc
   have h2 : cells.toNat ≤ 2 := by rcases hc with rfl | rfl <;> decide
@@ -94,6 +105,7 @@ public theorem cpuRegNoUnsupportedCells : CpuRegNoUnsupportedCells := by
   errs_auto
   all_goals exact errsIn_sub (cellsU64_small _ h2) (by decide)
 
+/-- Proves `FindAvailableNoLimitExceeded`. Feature: `krepi.platform.device-tree`. -/
 public theorem findAvailableNoLimitExceeded : FindAvailableNoLimitExceeded := by
   intro m size alignment minimum limit
   refine ne_of_errsIn (P := (· ≠ .limitExceeded)) ?_ (fun h => h rfl)
@@ -120,6 +132,7 @@ public theorem findAvailableNoLimitExceeded : FindAvailableNoLimitExceeded := by
       · exact errsIn_pure _
       · exact ih
 
+/-- Proves `BankBytesFit`. Feature: `krepi.platform.device-tree`. -/
 public theorem bankBytesFit : BankBytesFit := by
   intro ram banks h
   obtain ⟨hres, hpw, hne⟩ := addBank_fold ram [] banks h List.Pairwise.nil

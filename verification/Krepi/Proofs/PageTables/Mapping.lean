@@ -301,6 +301,7 @@ private theorem phi_index {i : Nat} (hi : i < ENTRIES) {b : UInt64}
 
 end Count
 
+/-- Proves `TablesInUseCounted`. Feature: `krepi.kernel.kernel-memory`. -/
 public theorem tablesInUseCounted : TablesInUseCounted := by
   intro r N s base bits hs
   have hg := gSlots_eq hs
@@ -587,6 +588,7 @@ private theorem clone_order {target source s : Tables r N} {sourceBase : UInt64}
 
 end Order
 
+/-- Proves `PlansPublishInOrder`. Feature: `krepi.kernel.kernel-memory`. -/
 public theorem plansPublishInOrder : PlansPublishInOrder := by
   refine ⟨fun r N s v p k base bits s' plan hs h => mapPage_order hs h,
     fun r N s v p base bits s' plan hs h => mapBlock_order hs h,
@@ -1445,6 +1447,7 @@ private theorem afterRelease : AfterRelease := by
 
 /-! ## After every write -/
 
+/-- Proves `AfterEveryWrite`. Feature: `krepi.kernel.kernel-memory`. -/
 public theorem afterEveryWrite : AfterEveryWrite :=
   ⟨afterNew, afterReset, afterMapPage, afterMapBlock, afterUnmapPage, afterCloneKernelFrom,
     afterKernelMap, afterDirectMap, afterOwnershipNew, afterAssign, afterReserve, afterPublish,
