@@ -131,7 +131,8 @@ def parseCall (s : String) : Option (String × List String) :=
   | (name, '(' :: rest) =>
     match rest.reverse with
     | ')' :: inner =>
-      some (String.ofList name, if inner.isEmpty then [] else splitOnChar ',' (String.ofList inner.reverse))
+      some (String.ofList name,
+        if inner.isEmpty then [] else splitOnChar ',' (String.ofList inner.reverse))
     | _ => none
   | _ => none
 
@@ -215,7 +216,8 @@ after it for a write entry. -/
 def callEntry (c : Context) (b : Bounds) : String × List String → Option (Except Error Context)
   | ("validate", []) => some ((c.validate b).map fun () => c)
   | ("set_return_values", [x0, x1]) => do pure (c.setReturnValues b (← value64 x0) (← value64 x1))
-  | ("set_return_registers", vs) => do pure (c.setReturnRegisters b (← vector value64 6 (",".intercalate vs)))
+  | ("set_return_registers", vs) => do
+    pure (c.setReturnRegisters b (← vector value64 6 (",".intercalate vs)))
   | _ => none
 
 /-- The context after the calls of `do=`, each on the context that the
@@ -231,7 +233,8 @@ def earlier (c : Context) (b : Bounds) (s : String) : Option Context :=
 def runCase (fs : List (String × String)) : Option String := do
   let call ← parseCall (← field fs "call")
   match call with
-  | ("new", [entry, sp]) => pure (result (.ok (showContext (Context.new (← value64 entry) (← value64 sp)))))
+  | ("new", [entry, sp]) =>
+    pure (result (.ok (showContext (Context.new (← value64 entry) (← value64 sp)))))
   | ("layout", []) => pure (result (.ok showLayout))
   | ("value", []) => pure (result (.ok (showContext (← context (← field fs "context")))))
   | ("copy", []) =>

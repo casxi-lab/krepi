@@ -177,10 +177,12 @@ def Cpu.step (s : Cpu T) : Step T → Option (Cpu T)
   | .user q fpcr fpsr tpidr =>
     if s.phase = .el0 then some { s with regs := { s.regs with q, fpcr, fpsr, tpidr } } else none
   | .results t values =>
-    if s.phase = .kernel then some { s with saved := s.saved.set t ((s.saved[t]).withResults values) t.isLt }
+    if s.phase = .kernel then
+      some { s with saved := s.saved.set t ((s.saved[t]).withResults values) t.isLt }
     else none
   | .setTpidrro t v =>
-    if s.phase = .kernel then some { s with saved := s.saved.set t { s.saved[t] with tpidrro := v } t.isLt }
+    if s.phase = .kernel then
+      some { s with saved := s.saved.set t { s.saved[t] with tpidrro := v } t.isLt }
     else none
   | .create t entry sp =>
     if s.phase = .kernel then some { s with saved := s.saved.set t (Context.new entry sp) t.isLt }

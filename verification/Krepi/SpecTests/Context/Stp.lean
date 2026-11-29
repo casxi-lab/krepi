@@ -77,7 +77,8 @@ def SIX : Vector UInt64 6 := #v[0, 0xffff_ffff_ffff_ffff, 0x8000_0000_0000_0000,
 `0x8000_0000_0000_0000` plus $i$ in its high 64 bits and
 `0x1000_0000_0000_0000` plus $i$ in its low 64 bits. -/
 def LANES : Vector (BitVec 128) 32 :=
-  Vector.ofFn fun i => BitVec.ofNat 128 ((0x8000_0000_0000_0000 + i.val) * 2 ^ 64 + 0x1000_0000_0000_0000 + i.val)
+  Vector.ofFn fun i =>
+    BitVec.ofNat 128 ((0x8000_0000_0000_0000 + i.val) * 2 ^ 64 + 0x1000_0000_0000_0000 + i.val)
 
 /-- The registers of EL0 that thread 0 of the runs leaves at its entry, those
 that `cx-13` saves for its domain with FP/SIMD in its first turn: register
@@ -97,7 +98,8 @@ other bit of `CPACR_EL1` set; the saved context of thread 0 holds its
 `0x2001` and `tpidrro` `0x2101`. -/
 def START : Cpu 2 :=
   { regs := REGS0, cpacr := 0x30_0000, phase := .el0, current := 0,
-    saved := #v[{ INITIAL with tpidrro := 0x1101 }, { INITIAL with tpidr := 0x2001, tpidrro := 0x2101 }] }
+    saved := #v[{ INITIAL with tpidrro := 0x1101 },
+      { INITIAL with tpidr := 0x2001, tpidrro := 0x2101 }] }
 
 /-- A run of the two threads: thread 0 takes an exception by a call that
 yields and is saved, thread 1 is returned to, runs at EL0 and leaves
