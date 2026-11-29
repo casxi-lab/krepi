@@ -27,15 +27,16 @@ The invariants are of two kinds:
 
 Each invariant is a proposition with a computable check, `check...`, whose
 agreement with it is a statement below, on every value. The statements are
-propositions that theorems below `Krepi.Proofs.Context` prove; they are of
-four groups: the checks; the establishment of the invariants by the entries
-that build their values and by the cold entry; the preservation of each
-functional invariant by the save and by the restore; and one lemma for each
-operation that changes a value with a structural invariant, that it keeps
-it, apart from the functional statements. Lines are those of the contract,
-`docs/domains/boot-platform/context/contract.md`. The definitions extend
-the namespace of the specification, so that they read as fields of its
-values.
+propositions in the namespace `Krepi.SpecProperties.Context` that theorems
+below `Krepi.Proofs.Context` prove; they are of four groups: the checks;
+the establishment of the invariants by the entries that build their values
+and by the cold entry; the preservation of each functional invariant by the
+save and by the restore; and one lemma for each operation that changes a
+value with a structural invariant, that it keeps it, apart from the
+functional statements. Lines are those of the contract,
+`docs/domains/boot-platform/context/contract.md`. The definitions of the
+invariants extend the namespace of the specification, so that they read as
+fields of its values.
 -/
 
 @[expose] public section
@@ -123,6 +124,12 @@ def Cpu.TlsRo (s : Cpu T) : Prop :=
 /-- The check of `Cpu.TlsRo`. -/
 def Cpu.checkTlsRo (s : Cpu T) : Bool :=
   s.phase == .kernel || s.regs.tpidrro == (s.saved[s.current]).tpidrro
+
+end Krepi.Spec.Context
+
+namespace Krepi.SpecProperties.Context
+
+open Krepi.Spec.Context
 
 /-! ## Checks
 
@@ -229,4 +236,4 @@ def RestoreWellFormed : Prop :=
   ∀ (T : Nat) (s : Cpu T) (t : Fin T) (b : Bounds) (s' : Cpu T),
     s.restore t b = .ok s' → s'.saved = s.saved ∧ (s'.saved[t]).WellFormed b
 
-end Krepi.Spec.Context
+end Krepi.SpecProperties.Context
