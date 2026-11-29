@@ -45,27 +45,27 @@ namespace Krepi.Spec.Context
 
 /-! ## The rules as propositions -/
 
-/-- Rule 1 of the code range `[start, start + len)` (line 173). -/
+/-- Rule 1 of the code range `[start, start + len)` (line 175). -/
 def CodeRule (start len : UInt64) : Prop :=
   len.toNat ≠ 0 ∧ start.toNat % 4 = 0 ∧ len.toNat % 4 = 0 ∧ start.toNat + len.toNat < 2 ^ 64
 
-/-- Rule 2 of the stack range `[start, start + len]` (line 174). -/
+/-- Rule 2 of the stack range `[start, start + len]` (line 176). -/
 def StackRule (start len : UInt64) : Prop :=
   len.toNat ≠ 0 ∧ start.toNat % 16 = 0 ∧ len.toNat % 16 = 0 ∧ start.toNat + len.toNat < 2 ^ 64
 
 /-- Rule 3 of a return address `elr` in the code range of `b`: the whole
-instruction at it lies in the range (line 175). -/
+instruction at it lies in the range (line 177). -/
 def PcRule (b : Bounds) (elr : UInt64) : Prop :=
   elr.toNat % 4 = 0 ∧ b.codeStart.toNat ≤ elr.toNat ∧
     elr.toNat + 4 ≤ b.codeStart.toNat + b.codeLen.toNat
 
 /-- Rule 4 of a stack pointer `sp` in the stack range of `b`, its top
-included (line 176). -/
+included (line 178). -/
 def SpRule (b : Bounds) (sp : UInt64) : Prop :=
   sp.toNat % 16 = 0 ∧ b.stackStart.toNat ≤ sp.toNat ∧ sp.toNat ≤ b.stackStart.toNat + b.stackLen.toNat
 
 /-- Rule 5 of an SPSR: each of its 64 bits outside bits 28 to 31, which hold
-NZCV, is that of `USER_PSTATE` (line 177). -/
+NZCV, is that of `USER_PSTATE` (line 179). -/
 def PstateRule (spsr : UInt64) : Prop :=
   ∀ i, i < 64 → (i < 28 ∨ 31 < i) → spsr.toNat.testBit i = USER_PSTATE.toNat.testBit i
 
@@ -73,7 +73,7 @@ def PstateRule (spsr : UInt64) : Prop :=
 
 /-- **Structural invariant of `Bounds`.** Its code range meets rule 1 and its
 stack range rule 2: both are not empty, on 4 and on 16 bytes, and end within
-64 bits (lines 171 to 174). `validate` and the write entries read the ends
+64 bits (lines 173 to 176). `validate` and the write entries read the ends
 of the ranges of such bounds, which therefore fit 64 bits. -/
 def Bounds.WellFormed (b : Bounds) : Prop :=
   CodeRule b.codeStart b.codeLen ∧ StackRule b.stackStart b.stackLen
@@ -86,8 +86,8 @@ def Bounds.checkWellFormed (b : Bounds) : Bool :=
 
 /-- **Structural invariant of a saved context: the frame is well-formed
 against the bounds `b` of its thread.** Its return address, stack pointer and
-SPSR meet rules 3, 4 and 5 (lines 175 to 177): the frame is one that a
-return to EL0 may restore (lines 185 to 189). The other fields may hold any
+SPSR meet rules 3, 4 and 5 (lines 177 to 179): the frame is one that a
+return to EL0 may restore (lines 187 to 191). The other fields may hold any
 value. -/
 def Context.WellFormed (c : Context) (b : Bounds) : Prop :=
   PcRule b c.elr ∧ SpRule b c.sp ∧ PstateRule c.spsr
@@ -101,8 +101,8 @@ def Context.checkWellFormed (c : Context) (b : Bounds) : Bool :=
 /-- **Functional invariant of a CPU: the FP window.** FPEN is `0b11` while a
 thread runs at EL0 and in the FP windows of an entry and of a return, and
 `0b00` at EL1 outside them, where Rust code of the kernel runs, so that an
-FP/SIMD instruction there traps (`fpen-window`, `el1-fp-trap`, lines 272 and
-273, with the FP window of lines 41 to 44). -/
+FP/SIMD instruction there traps (`fpen-window`, `el1-fp-trap`, lines 274 and
+275, with the FP window of lines 43 to 46). -/
 def Cpu.FpWindow (s : Cpu T) : Prop :=
   (s.phase = .kernel ∧ fpen s.cpacr = FPEN_TRAP) ∨ (s.phase ≠ .kernel ∧ fpen s.cpacr = FPEN_OPEN)
 
@@ -116,7 +116,7 @@ def Cpu.checkFpWindow (s : Cpu T) : Bool :=
 thread.** From a restore to the next save, that is at EL0 and in the two FP
 windows, `TPIDRRO_EL0` holds the field `tpidrro` of the saved context of the
 current thread: the restore loads it, EL0 cannot write it and the save does
-not store it (lines 257 to 259 and 325). At EL1 outside the windows the
+not store it (lines 259 to 261 and 328). At EL1 outside the windows the
 kernel may write the field, which the next restore loads. -/
 def Cpu.TlsRo (s : Cpu T) : Prop :=
   s.phase ≠ .kernel → s.regs.tpidrro = (s.saved[s.current]).tpidrro
