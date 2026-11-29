@@ -15,16 +15,17 @@ canonical form, so that `cargo xtask formal vectors` compares it with the
 expected output as text. The expected outputs are the literals of the vector
 file; nothing here computes them.
 
-An input is fields separated by single spaces:
+An input is fields separated by single spaces, of which a case gives those
+that its call reads:
 
-- `context=` the saved context of the test, `-` for none:
-  `new(<entry>,<sp>)`, the context of `Context::new`, followed by `;` and
-  `<field>=<value>` for each field that the test writes, in the order of the
-  test; a field is a name of the layout, and the value of `x` or `q` a list;
+- `context=` the saved context of the test: `new(<entry>,<sp>)`, the
+  context of `Context::new`, followed by `;` and `<field>=<value>` for each
+  field that the test writes, in the order of the test; a field is a name
+  of the layout, and the value of `x` or `q` a list;
 - `code=` and `stack=` the code range and the stack range,
-  `<start>+<length>`, that the test gives `Bounds::new`, `-` for none;
-- `do=` the earlier calls of the test on the context, `-` for none, joined
-  by `;`, each run on the context that the calls before it left;
+  `<start>+<length>`, that the test gives `Bounds::new`;
+- `do=` the earlier calls of the test on the context, joined by `;`, each
+  run on the context that the calls before it left;
 - `call=` the call of the case.
 
 A value is `0x` and lowercase hexadecimal digits, zero as `0x0`; a list is
@@ -44,11 +45,10 @@ sets the vector registers, FPCR and FPSR of the original to 0. The output is
 `new`, `value` and a write entry that succeeds give the context, `x=`,
 `sp=`, `elr=`, `spsr=`, `tpidr=`, `tpidrro=`, `q=`, `fpcr=` and `fpsr=`;
 `layout` gives `size=` and `align=` and the offset of each field by its
-name, with `q_bytes=`, the bytes of the vector registers, after that of
-`q`, in decimal; `copy` gives
-`original.q=`, `original.fpcr=`, `original.fpsr=`, `copy.q=`, `copy.fpcr=`
-and `copy.fpsr=`; `validate` gives nothing after `ok`. An input that cannot
-be read gives `malformed`.
+name, with `q_bytes=`, the bytes of the vector registers, after that of `q`,
+all in decimal; `copy` gives `original.q=`, `original.fpcr=`,
+`original.fpsr=`, `copy.q=`, `copy.fpcr=` and `copy.fpsr=`; `validate` gives
+nothing after `ok`. An input that cannot be read gives `malformed`.
 -/
 
 @[expose] public section
@@ -223,8 +223,7 @@ def callEntry (c : Context) (b : Bounds) : String × List String → Option (Exc
 /-- The context after the calls of `do=`, each on the context that the
 calls before it left; a call that fails leaves it. -/
 def earlier (c : Context) (b : Bounds) (s : String) : Option Context :=
-  if s == "-" then some c
-  else (splitOnChar ';' s).foldlM (init := c) fun c call => do
+  (splitOnChar ';' s).foldlM (init := c) fun c call => do
     match ← callEntry c b (← parseCall call) with
     | .ok c' => pure c'
     | .error _ => pure c
@@ -250,7 +249,9 @@ def runCase (fs : List (String × String)) : Option String := do
     match ← bounds fs with
     | .error e => pure (result (.error e))
     | .ok b =>
-      let c ← earlier c b ((field fs "do").getD "-")
+      let c ← match field fs "do" with
+        | some calls => earlier c b calls
+        | none => some c
       let out ← callEntry c b (name, args)
       pure (result (out.map fun c' => if name == "validate" then "" else showContext c'))
 
