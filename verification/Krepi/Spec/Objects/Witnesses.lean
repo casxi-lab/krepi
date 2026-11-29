@@ -35,6 +35,10 @@ an input, so no branch needs a statement that it is never taken. The two
 variants of the specification that reject every input or accept every input
 are refuted by `notAlwaysRejecting` and `notAlwaysSucceeding`.
 
+Three more witnesses, at the end, show that the transactions of the shared
+fields under their tokens are not vacuous; they are not functions of the
+entry table.
+
 The sizes of the items of the storage are those of `SIZES`, written so that
 the pages of the allocations of the witnesses are worked out by hand: a slot
 of a process or a thread of 256 bytes, of an endpoint of 128, of a
@@ -539,5 +543,74 @@ theorem notAlwaysSucceeding :
     ⟨_, _, _, _, _, splitQuotaExceeded.1⟩, ⟨_, _, _, mergeInvalidState.1⟩,
     ⟨_, _, _, startRootInvalidState⟩, ⟨_, _, _, _, stageWriteSetFull.1⟩,
     ⟨_, _, _, _, _, commitInjectedFault⟩⟩
+
+/-! ## The shared fields under tokens
+
+The transactions of `Krepi.Spec.Objects.Tokens` are not functions of the
+entry table and count among none of its witnesses. These show that they are
+not vacuous: the boot CPU builds the table once; with one CPU the tokens of
+the executing CPU, `Tokens.executing`, let each entry run and give what it
+gives alone, the same literals as the witnesses of `stage` and `commit`
+above; and a transaction is not enabled before the table is built, without
+the token of a pool or of a record that a key needs, or on a CPU that has no
+audit counters. -/
+
+/-- The shared fields of one CPU before the boot. -/
+def SHARED0 : Shared := Shared.boot BootCpu.boot 1
+
+/-- The shared fields of one CPU after the boot built `TABLE`. -/
+def SHARED1 : Shared := ⟨some TABLE, [Audit.zero]⟩
+
+/-- The tokens of the executing CPU without the token of the process pool. -/
+def NO_PROCESS_POOL : Tokens := { Tokens.executing with pool := fun p => p != .process }
+
+/-- The tokens of the executing CPU without the token of the record of the
+process in slot 0. -/
+def NO_PROCESS_RECORD : Tokens := { Tokens.executing with record := fun r => r != .process 0 }
+
+/-- The boot CPU builds `TABLE` once: the build of `CAPS` with the first pool
+number 1 gives `SHARED1`, a second build is not enabled, and a build that
+`ObjectTable::new` refuses gives its error. -/
+theorem sharedBuildOnce :
+    Shared.build BootCpu.boot SHARED0 CAPS 1 STORAGE = some (.ok SHARED1) ∧
+      Shared.build BootCpu.boot SHARED1 CAPS 1 STORAGE = none ∧
+      Shared.build BootCpu.boot SHARED0 CAPS 0 STORAGE = some (.error .invalidConfiguration) := by
+  decide +kernel
+
+/-- With one CPU, the tokens of the executing CPU let each entry run as it
+does alone: `counts` of the process pool reads its counts; `stage` copies the
+counts of a new key and refuses a 65th key with `WriteSetFull`; `commit` of
+the copies of an occupation writes `TABLE1` and counts one occupied process
+slot on CPU 0, and at an armed point is `InjectedFault`. -/
+theorem sharedEntriesExecuting :
+    Shared.read Tokens.executing SHARED1 [.counts .process] (·.counts .process) =
+        some ⟨2, 0, 0⟩ ∧
+      Shared.stage Tokens.executing SHARED1 .empty (.counts .process) =
+        some (.ok ⟨[(.counts .process, .counts ⟨2, 0, 0⟩)]⟩) ∧
+      Shared.stage Tokens.executing SHARED1 FULL (.other 64) = some (.error .writeSetFull) ∧
+      Shared.commit Tokens.executing SHARED1
+          ⟨[(.slot .process 0, .slot HELD), (.counts .process, .counts ⟨1, 1, 0⟩)]⟩ false =
+        some (.ok ⟨some TABLE1, [Audit.zero.set .process ⟨1, 0⟩]⟩) ∧
+      Shared.commit Tokens.executing SHARED1
+          ⟨[(.slot .process 0, .slot HELD), (.counts .process, .counts ⟨1, 1, 0⟩)]⟩ true =
+        some (.error .injectedFault) := by
+  decide +kernel
+
+/-- A transaction is not enabled before the table is built; without the token
+of the process pool, for a process slot or the counts of the pool; without
+the token of the record of a process slot, for that slot; and on CPU 1, which
+has no audit counters with one CPU. -/
+theorem sharedNotEnabled :
+    Shared.read Tokens.executing SHARED0 [.counts .process] (·.counts .process) = none ∧
+      Shared.stage Tokens.executing SHARED0 .empty (.counts .process) = none ∧
+      Shared.commit Tokens.executing SHARED0 .empty false = none ∧
+      Shared.read NO_PROCESS_POOL SHARED1 [.counts .process] (·.counts .process) = none ∧
+      Shared.stage NO_PROCESS_POOL SHARED1 .empty (.slot .process 0) = none ∧
+      Shared.commit NO_PROCESS_POOL SHARED1 (staged TABLE 0) false = none ∧
+      Shared.stage NO_PROCESS_RECORD SHARED1 .empty (.slot .process 0) = none ∧
+      Shared.stage NO_PROCESS_RECORD SHARED1 .empty (.slot .process 1) =
+        some (.ok ⟨[(.slot .process 1, .slot FREE)]⟩) ∧
+      Shared.commit { Tokens.executing with cpu := 1 } SHARED1 (staged TABLE 0) false = none := by
+  decide +kernel
 
 end Krepi.Spec.Objects.Witnesses

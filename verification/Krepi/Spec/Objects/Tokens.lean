@@ -105,8 +105,11 @@ def Shared.build (_ : BootCpu) (s : Shared) (c : Capacities) (first : UInt64) (s
   | none => some ((ObjectTable.new c first st).map fun t => { s with table := some t })
 
 /-- A read entry under tokens, enabled once the table is built and when the
-tokens cover the pools that it reads: `resolve`, `choose` and `counts` read
-one pool, `check` and `usage` one record, as their callers pass them. -/
+tokens cover the keys that it reads: `resolve`, `choose` and `counts` read
+one pool, `check` and `usage` one record, as their callers pass them. The
+keys are the read set that the caller names for the entry; nothing here
+checks them against what `entry` reads, which the five read entries keep to
+the one pool or record that their keys name. -/
 def Shared.read (tok : Tokens) (s : Shared) (keys : List Key) (entry : ObjectTable → α) :
     Option α :=
   match s.table with

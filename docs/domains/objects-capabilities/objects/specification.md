@@ -221,8 +221,12 @@ cover a key, and a process slot needs the token of its pool and of its
 record. `Shared.read`, `Shared.stage` and `Shared.commit` run an entry only
 when the tokens cover its keys and give none otherwise; with one CPU the
 executing CPU holds every token, `Tokens.executing`, and is the boot CPU,
-`BootCpu.boot`. The write-set buffer is per-CPU and an argument of the
-transactions.
+`BootCpu.boot`. The keys of `Shared.read` are the read set that its caller
+names; they are not checked against what the entry reads, which for each
+read entry is the pool or the record that its keys name. The write-set
+buffer is per-CPU and an argument of the transactions. Three witnesses at
+the end of `Witnesses.lean` show the transactions not vacuous
+([Witnesses](#witnesses)).
 
 ### Kernel
 
@@ -420,8 +424,9 @@ them, the composed states by its `after`, `runAll` and `statesOf`.
 ### Witnesses
 
 [`Witnesses.lean`](../../../../verification/Krepi/Spec/Objects/Witnesses.lean):
-the 47 theorems that witness that the specification is not vacuous
-([specifications](../../../formal-verification.md#specifications)). For each
+the 50 theorems that witness that the specification is not vacuous
+([specifications](../../../formal-verification.md#specifications)), 47 of
+the entries and 3 of the shared fields under tokens. For each
 of the 19 functions of the entry table, one input on which it succeeds, with
 the value that it gives (`<function>Ok`), and for each of the 20 errors that
 the contract gives a function, one input on which it fails with that error
@@ -443,7 +448,14 @@ reject or accept every input. Every error is reached by an input, so no
 branch needs a statement that it is never taken. The sizes of the items are
 `SIZES`, 256 bytes for a process or thread slot, 128 for an endpoint, 64
 for a notification, a device grant and a region row, 32 for a capability
-entry, 2,048 for a buffer and pages of 4,096 bytes.
+entry, 2,048 for a buffer and pages of 4,096 bytes. The three witnesses of
+the shared fields are not functions of the entry table:
+`sharedBuildOnce`, that the boot CPU builds the table once;
+`sharedEntriesExecuting`, that with one CPU the tokens of the executing CPU
+let `counts`, `stage` and `commit` run and give the literals of their own
+witnesses; and `sharedNotEnabled`, that a transaction is not enabled before
+the table is built, without the token of a pool or of a record that a key
+needs, or on a CPU without audit counters.
 
 The 14 theorems at the end of `Kernel.lean`, in
 `Krepi.Spec.Objects.KernelWitnesses`, witness the transitions: for each, a

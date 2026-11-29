@@ -558,7 +558,10 @@
         "Krepi.Spec.Objects.Witnesses.commitInjectedFault",
         "Krepi.Spec.Objects.Witnesses.discardOk",
         "Krepi.Spec.Objects.Witnesses.notAlwaysRejecting",
-        "Krepi.Spec.Objects.Witnesses.notAlwaysSucceeding"
+        "Krepi.Spec.Objects.Witnesses.notAlwaysSucceeding",
+        "Krepi.Spec.Objects.Witnesses.sharedBuildOnce",
+        "Krepi.Spec.Objects.Witnesses.sharedEntriesExecuting",
+        "Krepi.Spec.Objects.Witnesses.sharedNotEnabled"
       ]
     }
   ],
