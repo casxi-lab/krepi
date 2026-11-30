@@ -7,6 +7,7 @@ import Krepi.Proofs.Objects.CreateLemmas
 import Krepi.Proofs.Objects.SpawnLemmas
 import Krepi.Proofs.Objects.CountLemmas
 import Krepi.Proofs.Objects.ReleaseObjectLemmas
+import Krepi.Proofs.Objects.ReapLemmas
 
 /-!
 # Objects: proofs about the transitions of the composed layer
@@ -177,40 +178,40 @@ public theorem releaseObjectLimitsConserved : ReleaseObjectLimitsConserved :=
   fun _ _ _ _ _ _ _ hs hh h => (releaseObject_holds hs hh h).2.2.2.2.2.2.2.2
 
 /-- Proves `ReapWellFormed`. -/
-public theorem reapWellFormed : ReapWellFormed := by
-  sorry
+public theorem reapWellFormed : ReapWellFormed :=
+  fun _ _ _ _ _ _ hs h => reap_wellFormed hs h
 
 /-- Proves `ReapOwnersLive`. -/
-public theorem reapOwnersLive : ReapOwnersLive := by
-  sorry
+public theorem reapOwnersLive : ReapOwnersLive :=
+  fun _ _ _ _ _ _ hs hh h => (reap_holds hs hh h).2.1
 
 /-- Proves `ReapThreadsMatchProcesses`. -/
-public theorem reapThreadsMatchProcesses : ReapThreadsMatchProcesses := by
-  sorry
+public theorem reapThreadsMatchProcesses : ReapThreadsMatchProcesses :=
+  fun _ _ _ _ _ _ hs hh h => (reap_holds hs hh h).2.2.1
 
 /-- Proves `ReapHeldOnlyLive`. -/
-public theorem reapHeldOnlyLive : ReapHeldOnlyLive := by
-  sorry
+public theorem reapHeldOnlyLive : ReapHeldOnlyLive :=
+  fun _ _ _ _ _ _ hs hh h => (reap_holds hs hh h).2.2.2.1
 
 /-- Proves `ReapGrantsFree`. -/
-public theorem reapGrantsFree : ReapGrantsFree := by
-  sorry
+public theorem reapGrantsFree : ReapGrantsFree :=
+  fun _ _ _ _ _ _ hs hh h => (reap_holds hs hh h).2.2.2.2.1
 
 /-- Proves `ReapRecordsWithinLimits`. -/
-public theorem reapRecordsWithinLimits : ReapRecordsWithinLimits := by
-  sorry
+public theorem reapRecordsWithinLimits : ReapRecordsWithinLimits :=
+  fun _ _ _ _ _ _ hs hh h => (reap_holds hs hh h).2.2.2.2.2.1
 
 /-- Proves `ReapUsagesOwned`. -/
-public theorem reapUsagesOwned : ReapUsagesOwned := by
-  sorry
+public theorem reapUsagesOwned : ReapUsagesOwned :=
+  fun _ _ _ _ _ _ hs hh h => (reap_holds hs hh h).2.2.2.2.2.2.1
 
 /-- Proves `ReapUsagesAllocated`. -/
-public theorem reapUsagesAllocated : ReapUsagesAllocated := by
-  sorry
+public theorem reapUsagesAllocated : ReapUsagesAllocated :=
+  fun _ _ _ _ _ _ hs hh h => (reap_holds hs hh h).2.2.2.2.2.2.2.1
 
 /-- Proves `ReapLimitsConserved`. -/
-public theorem reapLimitsConserved : ReapLimitsConserved := by
-  sorry
+public theorem reapLimitsConserved : ReapLimitsConserved :=
+  fun _ _ _ _ _ _ hs hh h => (reap_holds hs hh h).2.2.2.2.2.2.2.2
 
 /-- Proves `CountWellFormed`. -/
 public theorem countWellFormed : CountWellFormed :=
