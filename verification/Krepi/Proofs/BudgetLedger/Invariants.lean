@@ -2,6 +2,8 @@ module
 
 public import Krepi.SpecProperties.BudgetLedger.Invariants
 import Mathlib.Util.CountHeartbeats
+import Krepi.Proofs.BudgetLedger.InitLemmas
+import Krepi.Proofs.BudgetLedger.AdmissionLemmas
 
 /-!
 # Budget ledger: proofs of the invariants of the entries
@@ -15,11 +17,12 @@ each functional invariant that holds at every time; the bounds under the
 premises of time; the three statements under the premises of the
 composition; and the two measures of termination.
 
-Every theorem here is planned: its proof is `sorry` until a proof pull
-request proves it, and `verification/statements.json` registers it as
-`planned`. No proof module imports this one, so that a proved module never
-imports a planned theorem; lemmas that several proof modules share go into
-modules of their own that hold no registered theorem. Mathlib is imported so
+A theorem here whose proof is `sorry` is planned until a proof pull request
+proves it, and `verification/statements.json` registers it as `planned`; the
+others restate lemmas of the helper modules below `Krepi.Proofs.BudgetLedger`.
+No proof module imports this one, so that a proved module never imports a
+planned theorem; lemmas that several proof modules share go into modules of
+their own that hold no registered theorem. Mathlib is imported so
 that the gate counts the heartbeats of each theorem. No feature document
 covers the component, so the theorems name no feature ID.
 -/
@@ -29,96 +32,90 @@ namespace Krepi.Proofs.BudgetLedger.Invariants
 open Krepi.SpecProperties.BudgetLedger
 
 /-- Proves `NewWellFormed`. -/
-public theorem newWellFormed : NewWellFormed := by
-  sorry
+public theorem newWellFormed : NewWellFormed := fun _ _ _ _ h => new_wellFormed h
 
 /-- Proves `InitWellFormed`. -/
-public theorem initWellFormed : InitWellFormed := by
-  sorry
+public theorem initWellFormed : InitWellFormed := fun _ _ _ _ t h => (new_init h t).1
 
 /-- Proves `InitConserved`. -/
-public theorem initConserved : InitConserved := by
-  sorry
+public theorem initConserved : InitConserved := fun _ _ _ _ t h => (new_init h t).2.1.1
 
 /-- Proves `InitHoldingsByClass`. -/
-public theorem initHoldingsByClass : InitHoldingsByClass := by
-  sorry
+public theorem initHoldingsByClass : InitHoldingsByClass :=
+  fun _ _ _ _ t h => (new_init h t).2.1.2.1
 
 /-- Proves `InitBounded`. -/
-public theorem initBounded : InitBounded := by
-  sorry
+public theorem initBounded : InitBounded := fun _ _ _ _ t h => (new_init h t).2.2 _
 
 /-- Proves `InitLoansShaped`. -/
-public theorem initLoansShaped : InitLoansShaped := by
-  sorry
+public theorem initLoansShaped : InitLoansShaped := fun _ _ _ _ t h => (new_init h t).2.1.2.2.1
 
 /-- Proves `InitUnallocatedShaped`. -/
-public theorem initUnallocatedShaped : InitUnallocatedShaped := by
-  sorry
+public theorem initUnallocatedShaped : InitUnallocatedShaped :=
+  fun _ _ _ _ t h => (new_init h t).2.1.2.2.2.1
 
 /-- Proves `InitPendingZero`. -/
-public theorem initPendingZero : InitPendingZero := by
-  sorry
+public theorem initPendingZero : InitPendingZero := fun _ _ _ _ t h => (new_init h t).2.1.2.2.2.2
 
 /-- Proves `AdmitRootWellFormed`. -/
-public theorem admitRootWellFormed : AdmitRootWellFormed := by
-  sorry
+public theorem admitRootWellFormed : AdmitRootWellFormed :=
+  fun _ _ hw ⟨_, _, h⟩ => admitRoot_wellFormed hw h
 
 /-- Proves `AdmitRootConserved`. -/
-public theorem admitRootConserved : AdmitRootConserved := by
-  sorry
+public theorem admitRootConserved : AdmitRootConserved :=
+  fun _ _ hw hh ⟨_, _, h⟩ => (admitRoot_keeps hw hh h).2.1
 
 /-- Proves `AdmitRootHoldingsByClass`. -/
-public theorem admitRootHoldingsByClass : AdmitRootHoldingsByClass := by
-  sorry
+public theorem admitRootHoldingsByClass : AdmitRootHoldingsByClass :=
+  fun _ _ hw hh ⟨_, _, h⟩ => (admitRoot_keeps hw hh h).2.2.1
 
 /-- Proves `AdmitRootLoansShaped`. -/
-public theorem admitRootLoansShaped : AdmitRootLoansShaped := by
-  sorry
+public theorem admitRootLoansShaped : AdmitRootLoansShaped :=
+  fun _ _ hw hh ⟨_, _, h⟩ => (admitRoot_keeps hw hh h).2.2.2.1
 
 /-- Proves `AdmitRootUnallocatedShaped`. -/
-public theorem admitRootUnallocatedShaped : AdmitRootUnallocatedShaped := by
-  sorry
+public theorem admitRootUnallocatedShaped : AdmitRootUnallocatedShaped :=
+  fun _ _ hw hh ⟨_, _, h⟩ => (admitRoot_keeps hw hh h).2.2.2.2.1
 
 /-- Proves `AdmitRootPendingZero`. -/
-public theorem admitRootPendingZero : AdmitRootPendingZero := by
-  sorry
+public theorem admitRootPendingZero : AdmitRootPendingZero :=
+  fun _ _ hw hh ⟨_, _, h⟩ => (admitRoot_keeps hw hh h).2.2.2.2.2
 
 /-- Proves `AdmitWellFormed`. -/
-public theorem admitWellFormed : AdmitWellFormed := by
-  sorry
+public theorem admitWellFormed : AdmitWellFormed :=
+  fun _ _ hw ⟨_, _, _, _, _, _, h⟩ => admit_wellFormed hw h
 
 /-- Proves `AdmitHoldingsByClass`. -/
-public theorem admitHoldingsByClass : AdmitHoldingsByClass := by
-  sorry
+public theorem admitHoldingsByClass : AdmitHoldingsByClass :=
+  fun _ _ hw hh ⟨_, _, _, _, _, _, h⟩ => (admit_keeps hw hh h).2.1
 
 /-- Proves `AdmitLoansShaped`. -/
-public theorem admitLoansShaped : AdmitLoansShaped := by
-  sorry
+public theorem admitLoansShaped : AdmitLoansShaped :=
+  fun _ _ hw hh ⟨_, _, _, _, _, _, h⟩ => (admit_keeps hw hh h).2.2.1
 
 /-- Proves `AdmitUnallocatedShaped`. -/
-public theorem admitUnallocatedShaped : AdmitUnallocatedShaped := by
-  sorry
+public theorem admitUnallocatedShaped : AdmitUnallocatedShaped :=
+  fun _ _ hw hh ⟨_, _, _, _, _, _, h⟩ => (admit_keeps hw hh h).2.2.2.1
 
 /-- Proves `AdmitPendingZero`. -/
-public theorem admitPendingZero : AdmitPendingZero := by
-  sorry
+public theorem admitPendingZero : AdmitPendingZero :=
+  fun _ _ hw hh ⟨_, _, _, _, _, _, h⟩ => (admit_keeps hw hh h).2.2.2.2
 
 /-- Proves `ReleaseWellFormed`. -/
-public theorem releaseWellFormed : ReleaseWellFormed := by
-  sorry
+public theorem releaseWellFormed : ReleaseWellFormed :=
+  fun _ _ hw ⟨_, _, _, h⟩ => release_wellFormed hw h
 
 /-- Proves `ReleaseLoansShaped`. -/
-public theorem releaseLoansShaped : ReleaseLoansShaped := by
-  sorry
+public theorem releaseLoansShaped : ReleaseLoansShaped :=
+  fun _ _ hw hh ⟨_, _, _, h⟩ => (release_keeps hw hh h).2.1
 
 /-- Proves `ReleaseUnallocatedShaped`. -/
-public theorem releaseUnallocatedShaped : ReleaseUnallocatedShaped := by
-  sorry
+public theorem releaseUnallocatedShaped : ReleaseUnallocatedShaped :=
+  fun _ _ hw hh ⟨_, _, _, h⟩ => (release_keeps hw hh h).2.2.1
 
 /-- Proves `ReleasePendingZero`. -/
-public theorem releasePendingZero : ReleasePendingZero := by
-  sorry
+public theorem releasePendingZero : ReleasePendingZero :=
+  fun _ _ hw hh ⟨_, _, _, h⟩ => (release_keeps hw hh h).2.2.2
 
 /-- Proves `ChargeWellFormed`. -/
 public theorem chargeWellFormed : ChargeWellFormed := by
@@ -217,16 +214,14 @@ public theorem withdrawPendingZero : WithdrawPendingZero := by
   sorry
 
 /-- Proves `AdmitRootBounded`. -/
-public theorem admitRootBounded : AdmitRootBounded := by
-  sorry
+public theorem admitRootBounded : AdmitRootBounded :=
+  fun _ _ _ _ _ hb ht h => admitRoot_bounded hb ht h
 
 /-- Proves `AdmitBounded`. -/
-public theorem admitBounded : AdmitBounded := by
-  sorry
+public theorem admitBounded : AdmitBounded := fun _ _ _ _ _ _ _ _ _ hb ht h => admit_bounded hb ht h
 
 /-- Proves `ReleaseBounded`. -/
-public theorem releaseBounded : ReleaseBounded := by
-  sorry
+public theorem releaseBounded : ReleaseBounded := fun _ _ _ _ _ _ hb ht h => release_bounded hb ht h
 
 /-- Proves `ChargeBounded`. -/
 public theorem chargeBounded : ChargeBounded := by
