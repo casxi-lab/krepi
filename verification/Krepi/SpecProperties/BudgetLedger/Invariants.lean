@@ -492,11 +492,17 @@ def WithdrawPendingZero : Prop :=
 /-! ## Bounds under the premises of time
 
 Each write entry keeps the bounds from a time `t` to its own time, when the
-time does not decrease; `charge` from the start `since` of its interval,
-which is not before the epoch, to its end `now`: the intervals of the
-dispatches of one CPU do not overlap, and every record and class ledger was
-last brought up to date by `since`, the premises of the scheduler and of the
-composers (`Charging and debt`). -/
+time does not decrease. `charge` keeps them from the time `t` to the end
+`now` of its interval, under the premises of `Charging and debt` at its
+start `since`, which is not before the epoch: the record of the owner of the
+context and the class ledger of its class are within the bounds at `since`,
+their stamps at most $\pi(\mathit{since})$ as the composers of admission and
+release ensure, and the `cpu` of the thread that ran is at most
+$\mathit{since} - E$, the intervals of the dispatches of one CPU not
+overlapping. Another record may have been brought up to date after `since`:
+an admission or a release during the dispatch calls `requeue` first only
+when it writes the record of the owner of the context (`Admission and
+release`, The current dispatch). -/
 
 /-- The admission of the root keeps the bounds from `t` to `now`. -/
 def AdmitRootBounded : Prop :=
@@ -513,13 +519,22 @@ def ReleaseBounded : Prop :=
   ∀ (s s' : State) (o d : ObjectRef) (now : UInt64) (t : Nat), s.Bounded t → t ≤ now.toNat →
     s.release o d now = .ok s' → s'.Bounded now.toNat
 
-/-- `charge` keeps the bounds from the start of its interval to its end:
-the charge adds at most $\mathit{now} - \mathit{since}$ to a `spent` and
-exactly that to a `cpu`. -/
+/-- `charge` keeps the bounds from `t` to the end `now` of its interval, when
+at its start `since` the `spent` and the stamp of the record of `owner` and
+of the class ledger of its class, and the `cpu` of `thread`, are within the
+bounds: the charge adds at most $\mathit{now} - \mathit{since}$ to a `spent`
+and exactly that to a `cpu`, and leaves every other record as it was. -/
 def ChargeBounded : Prop :=
-  ∀ (s s' : State) (thread owner : ObjectRef) (since now : UInt64),
-    s.Bounded since.toNat → s.ledger.E ≤ since.toNat → since.toNat ≤ now.toNat →
-      s.charge thread owner since now = .ok s' → s'.Bounded now.toNat
+  ∀ (s s' : State) (thread owner : ObjectRef) (since now : UInt64) (t : Nat),
+    s.Bounded t → t ≤ now.toNat → s.ledger.E ≤ since.toNat → since.toNat ≤ now.toNat →
+      (s.recordAt owner.slot.toNat).spent.toNat ≤ since.toNat - s.ledger.E →
+      (s.recordAt owner.slot.toNat).stamp.toNat ≤ s.ledger.index since.toNat →
+      (s.ledger.classes.get (s.recordAt owner.slot.toNat).cls).spent.toNat ≤
+        since.toNat - s.ledger.E →
+      (s.ledger.classes.get (s.recordAt owner.slot.toNat).cls).stamp.toNat ≤
+        s.ledger.index since.toNat →
+      (s.recordAt thread.slot.toNat).cpu.toNat ≤ since.toNat - s.ledger.E →
+        s.charge thread owner since now = .ok s' → s'.Bounded now.toNat
 
 /-- `replenish` keeps the bounds from `t` to `now`. -/
 def ReplenishBounded : Prop :=
