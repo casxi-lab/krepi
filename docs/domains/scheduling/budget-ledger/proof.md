@@ -192,7 +192,7 @@ Estimates for the budget:
   the statement side of the component, the four modules of the objects
   specification that `Krepi.Spec.Objects.Table` imports among them, and its
   proof modules, with the budget of 2,400 s; the statement side builds in
-  seconds, and the replay of the 38,916 cases of the vector file takes a
+  seconds, and the replay of the 38,918 cases of the vector file takes a
   few seconds on a Darwin host, a separate run of
   `cargo xtask formal vectors`.
 

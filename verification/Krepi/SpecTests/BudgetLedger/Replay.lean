@@ -371,7 +371,7 @@ def replay (input : String) : String :=
   call=available(A,137).credit.end" ==
   "credit=20 end=237"
 
--- `scheduler-budget-accounting-1.5`: the credit 3 at 110.
+-- `scheduler-budget-accounting-1.6`: the credit 3 at 110.
 #guard replay
   "period=100 caps=20/50/20 margin=10 epoch=0 \
   do=admit(R,T,control,20/0/0,control,0);run(T,0,27);run(T,100,110) \

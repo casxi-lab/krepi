@@ -609,8 +609,8 @@ boundary.
 ### Vector disposition
 
 Of the 45 vectors of [legacy test vectors](contract.md#legacy-test-vectors),
-the vector file holds 39, in 38,916 cases: 38,100 and 480 of the two
-property vectors and 336 of the 37 scenarios; 6 are not in it.
+the vector file holds 39, in 38,918 cases: 38,100 and 480 of the two
+property vectors and 338 of the 37 scenarios; 6 are not in it.
 
 | Disposition | Vectors | Reason |
 | --- | --- | --- |
