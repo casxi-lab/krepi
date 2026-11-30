@@ -216,8 +216,8 @@ The target is to add no item to the boundary:
   or `rfl`, which the kernel checks, and no native decision.
 - **Derived methods.** The module calls no method that a `#[derive(..)]`
   defines, such as a derived `eq` of classes or references, which would stay
-  unverified: it compares classes by their level and references through
-  `resolve`, with `match`.
+  unverified: it compares classes by their level and threads by their slot
+  numbers, with `match`.
 - **Unconstrained items.** None when the module keeps the
   [code shapes](#code-shapes). Each library item below would otherwise be
   reached as an external declaration without a model
@@ -313,10 +313,11 @@ qualification cases that record the outcome of the shape in
 1. **Entries at the roots.** The functions are defined at the paths of the
    roots, with the arguments of their rules: `Ledger::new(parameters,
    frequency, now)`; `admit` takes, as its first argument, an enumeration
-   of the kernel domain and of the reference of a creator, with the child,
-   the class, the amounts, the ceiling and the time, the first form taking
-   the root's thread and the time alone in effect; `replenish` takes an
-   enumeration of a thread reference and a class. Every entry but
+   whose two variants are the kernel domain and the reference of a
+   creator, and then the child, the class, the amounts, the ceiling and the
+   time, of which the admission of the root reads the child, its thread,
+   and the time alone; `replenish` takes an enumeration of a thread
+   reference and a class. Every entry but
    `Ledger::new` takes the ledger of the executing CPU by `&mut`, the write
    entries also the kernel root and the write-set buffer by `&mut`
    ([rules 3 and 8](../../../conventions/provable-subset.md#3-flat-relations-and-one-kernel-root)),
