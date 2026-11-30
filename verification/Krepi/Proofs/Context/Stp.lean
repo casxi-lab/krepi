@@ -11,85 +11,94 @@ type is exactly that test: for each requirement of the component, CTX-R01
 to CTX-R07, the input that the specification accepts with its result and
 the input that it rejects with its error or outcome.
 
-Every theorem here is planned: its proof is `sorry` until a proof pull
-request proves it, and `verification/statements.json` registers it as
-`planned`. The component has no feature document, so its theorems name no
-feature. Mathlib is imported so that the gate counts the heartbeats of
-each theorem.
+Each test is a closed term, decided by `decide +kernel` with a local
+instance that decides the equality of two `Except` values, which Lean core
+does not; the instance appears in no statement. The component has no
+feature document, so its theorems name no feature. Mathlib is imported so
+that the gate counts the heartbeats of each theorem.
 -/
 
 namespace Krepi.Proofs.Context.Stp
 
-open Krepi.SpecTests.Context
+open Krepi.Spec.Context Krepi.SpecTests.Context
+
+/-- Equality of two `Except` values, decided by their constructors and
+payloads. -/
+local instance decEqExcept {ε α : Type} [DecidableEq ε] [DecidableEq α] : DecidableEq (Except ε α)
+  | .ok a, .ok b => if h : a = b then isTrue (h ▸ rfl) else isFalse fun e => h (Except.ok.inj e)
+  | .error a, .error b =>
+    if h : a = b then isTrue (h ▸ rfl) else isFalse fun e => h (Except.error.inj e)
+  | .ok _, .error _ => isFalse nofun
+  | .error _, .ok _ => isFalse nofun
 
 /-! ## CTX-R01 -/
 
 /-- Proves `LayoutOfContract`. -/
 public theorem layoutOfContract : LayoutOfContract := by
-  sorry
+  unfold LayoutOfContract; decide +kernel
 
 /-- Proves `LayoutHasNoOverlap`. -/
 public theorem layoutHasNoOverlap : LayoutHasNoOverlap := by
-  sorry
+  unfold LayoutHasNoOverlap; decide +kernel
 
 /-! ## CTX-R02 -/
 
 /-- Proves `InitialContextOfVectors`. -/
 public theorem initialContextOfVectors : InitialContextOfVectors := by
-  sorry
+  unfold InitialContextOfVectors; decide +kernel
 
 /-- Proves `InitialContextInheritsNothing`. -/
 public theorem initialContextInheritsNothing : InitialContextInheritsNothing := by
-  sorry
+  unfold InitialContextInheritsNothing; decide +kernel
 
 /-! ## CTX-R03 -/
 
 /-- Proves `RangesAcceptedAtTheirEnds`. -/
 public theorem rangesAcceptedAtTheirEnds : RangesAcceptedAtTheirEnds := by
-  sorry
+  unfold RangesAcceptedAtTheirEnds; decide +kernel
 
 /-- Proves `FirstBrokenRuleRefused`. -/
 public theorem firstBrokenRuleRefused : FirstBrokenRuleRefused := by
-  sorry
+  unfold FirstBrokenRuleRefused; decide +kernel
 
 /-! ## CTX-R04 -/
 
 /-- Proves `LegalContextReturns`. -/
 public theorem legalContextReturns : LegalContextReturns := by
-  sorry
+  unfold LegalContextReturns; decide +kernel
 
 /-- Proves `RefusedContextNotRestored`. -/
 public theorem refusedContextNotRestored : RefusedContextNotRestored := by
-  sorry
+  unfold RefusedContextNotRestored; decide +kernel
 
 /-! ## CTX-R05 -/
 
 /-- Proves `ResultsOfVectors`. -/
 public theorem resultsOfVectors : ResultsOfVectors := by
-  sorry
+  unfold ResultsOfVectors; decide +kernel
 
 /-- Proves `RefusedResultsWriteNothing`. -/
 public theorem refusedResultsWriteNothing : RefusedResultsWriteNothing := by
-  sorry
+  unfold RefusedResultsWriteNothing; decide +kernel
 
 /-! ## CTX-R06 -/
 
 /-- Proves `RegistersAcrossInterleaving`. -/
 public theorem registersAcrossInterleaving : RegistersAcrossInterleaving := by
-  sorry
+  unfold RegistersAcrossInterleaving; decide +kernel
 
 /-- Proves `NoRegistersOfOtherThread`. -/
 public theorem noRegistersOfOtherThread : NoRegistersOfOtherThread := by
-  sorry
+  unfold NoRegistersOfOtherThread; decide +kernel
 
 /-! ## CTX-R07 -/
 
 /-- Proves `FpAtEl0WithoutTrap`. -/
 public theorem fpAtEl0WithoutTrap : FpAtEl0WithoutTrap := by
-  sorry
+  unfold FpAtEl0WithoutTrap; decide +kernel
 
 /-- Proves `FpTrapsAtEl1AfterEntry`. -/
 public theorem fpTrapsAtEl1AfterEntry : FpTrapsAtEl1AfterEntry := by
-  sorry
+  unfold FpTrapsAtEl1AfterEntry; decide +kernel
 
 end Krepi.Proofs.Context.Stp
