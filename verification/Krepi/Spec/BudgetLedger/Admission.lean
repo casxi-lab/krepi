@@ -53,7 +53,8 @@ def State.admitRoot (s : State) (root : ObjectRef) (now : UInt64) : Except Error
   let l := s.ledger
   if l.rootAdmitted then throw .admissionRejected
   let s1 := s.setRecord i (l.admitted .control .control l.unallocated now.toNat)
-  pure { s1 with ledger := { s1.ledger with unallocated := PerClass.const 0, rootAdmitted := true } }
+  pure { s1 with
+    ledger := { s1.ledger with unallocated := PerClass.const 0, rootAdmitted := true } }
 
 /-- The keys that the admission of the root changes: the thread slot of the
 root and the unallocated holdings with the root flag. -/
@@ -95,7 +96,8 @@ def State.admit (s : State) (creator child : ObjectRef) (k : Class) (amounts : P
   let l := s.ledger
   let c1 := l.upToDate crec now.toNat
   let h := PerClass.ofFn fun j => UInt64.ofNat (c1.holding j - (amounts.get j).toNat)
-  pure ((s.setRecord ci { c1 with holdings := h }).setRecord di (l.admitted k ceiling amounts now.toNat))
+  pure ((s.setRecord ci { c1 with holdings := h }).setRecord di
+    (l.admitted k ceiling amounts now.toNat))
 
 /-- The keys that the admission of a thread changes: the thread slots of the
 creator and of the child. -/

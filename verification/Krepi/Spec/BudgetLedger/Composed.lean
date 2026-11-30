@@ -494,7 +494,8 @@ theorem finishOk :
   decide +kernel
 
 /-- The end of a call to a stale reference of B, `StaleReference`. -/
-theorem finishRejected : errorOf (s5.apply (.finish ⟨2, 2, 2⟩)) = some (.ledger .staleReference) := by
+theorem finishRejected :
+    errorOf (s5.apply (.finish ⟨2, 2, 2⟩)) = some (.ledger .staleReference) := by
   decide +kernel
 
 /-! ### Steps that move no holding -/

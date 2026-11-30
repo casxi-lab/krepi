@@ -96,7 +96,8 @@ def PerClass.set (v : PerClass α) (k : Class) (a : α) : PerClass α :=
 def PerClass.const (a : α) : PerClass α := ⟨a, a, a⟩
 
 /-- The value of each class from a function of the class. -/
-def PerClass.ofFn (f : Class → α) : PerClass α := ⟨f .control, f .interactive, f .background⟩
+def PerClass.ofFn (f : Class → α) : PerClass α :=
+  ⟨f .control, f .interactive, f .background⟩
 
 instance [Inhabited α] : Inhabited (PerClass α) := ⟨PerClass.const default⟩
 

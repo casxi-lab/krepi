@@ -82,7 +82,8 @@ def State.charge (s : State) (thread owner : ObjectRef) (since now : UInt64) :
   let s1 := (s.setRecord oi (l.chargeRecord orec since.toNat now.toNat)).setClass k
     (l.chargeClass k (l.classes.get k) since.toNat now.toNat)
   let trec := s1.recordAt ti
-  pure (s1.setRecord ti { trec with cpu := UInt64.ofNat (trec.cpu.toNat + (now.toNat - since.toNat)) })
+  let cpu := UInt64.ofNat (trec.cpu.toNat + (now.toNat - since.toNat))
+  pure (s1.setRecord ti { trec with cpu })
 
 /-- The keys that `charge` changes: the thread slot of the owner of the
 context, the class ledger of its class, and the thread slot of the thread
