@@ -81,7 +81,8 @@ open Krepi.Spec.Objects (ObjectRef)
 def splitOnChar (c : Char) (s : String) : List String :=
   let rec go : List Char → List Char → List String
     | [], acc => [String.ofList acc.reverse]
-    | x :: rest, acc => if x == c then String.ofList acc.reverse :: go rest [] else go rest (x :: acc)
+    | x :: rest, acc =>
+      if x == c then String.ofList acc.reverse :: go rest [] else go rest (x :: acc)
   go s.toList []
 
 /-- A field `key=value`, split at its first `=`. -/
@@ -182,7 +183,8 @@ def runCall (env : Env) (name : String) (args : List String) : Option (Env × St
   match name, args with
   | "admit", [x, t, k, a, c, now] => do
     if (env.ref? t).isSome then none
-    pure (stepped env (env.admit (← thread env x) t (← classOf k) (← amountsOf a) (← classOf c) (← word now)))
+    pure (stepped env
+      (env.admit (← thread env x) t (← classOf k) (← amountsOf a) (← classOf c) (← word now)))
   | "run", [t, s, e] => do pure (stepped env (env.run (← thread env t) (← word s) (← word e)))
   | "release", [x, t, now] => do
     pure (stepped env (env.release (← thread env x) (← thread env t) (← word now)))
@@ -212,7 +214,8 @@ def runCall (env : Env) (name : String) (args : List String) : Option (Env × St
     | .error e => pure (env, "err=" ++ e.name)
   | "new", [] =>
     let l := env.state.ledger
-    some (env, s!"ok period={l.period} caps={showHoldings l.caps} margin={l.margin} epoch={l.epoch}")
+    some (env,
+      s!"ok period={l.period} caps={showHoldings l.caps} margin={l.margin} epoch={l.epoch}")
   | "record", [t, now] => do
     match env.recordAt (← thread env t) (← number now) with
     | .ok r => pure (env, showRecord env r)

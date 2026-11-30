@@ -130,7 +130,8 @@ def S_LENT : State := ⟨LEDGER, [REC_R, REC_A, LENT_B, Record.cleared], TABLE�
 
 /-- `S` with A on the context of R at depth 8, the deepest loan. -/
 def S_DEEP : State :=
-  ⟨LEDGER, [REC_R, { REC_A with source := some ⟨R, 8⟩, effective := .control }, REC_B, .cleared], TABLE⟩
+  ⟨LEDGER, [REC_R, { REC_A with source := some ⟨R, 8⟩, effective := .control }, REC_B, .cleared],
+    TABLE⟩
 
 /-- `S` after 40 ticks of A from 0 to 40: A has the debt 10 and the
 interactive class 40 spent. -/
@@ -309,7 +310,8 @@ theorem chargeWrongPool :
 
 /-- `charge` refuses with `StaleReference` a stale thread and a stale owner. -/
 theorem chargeStaleReference :
-    S.charge STALE A 0 5 = .error .staleReference ∧ S.charge A STALE 0 5 = .error .staleReference := by
+    S.charge STALE A 0 5 = .error .staleReference ∧
+      S.charge A STALE 0 5 = .error .staleReference := by
   decide +kernel
 
 /-- `replenish` refuses with `WrongPool` a thread of the process pool. -/
@@ -324,16 +326,16 @@ theorem replenishStaleReference : S.replenish (.thread STALE) 100 = .error .stal
 lender's source of the process pool. -/
 theorem lendWrongPool :
     S.lend OTHER B = .error .wrongPool ∧ S.lend A OTHER = .error .wrongPool ∧
-      ({ S with records := [REC_R, REC_A, { LENT_B with source := some ⟨OTHER, 1⟩ }, .cleared] }).lend
-        B C = .error .wrongPool := by
+      ({ S with records := [REC_R, REC_A, { LENT_B with source := some ⟨OTHER, 1⟩ }, .cleared] }
+        ).lend B C = .error .wrongPool := by
   decide +kernel
 
 /-- `lend` refuses with `StaleReference` a stale lender, a stale borrower and
 a stale owner of the lender's source. -/
 theorem lendStaleReference :
     S.lend STALE B = .error .staleReference ∧ S.lend A ⟨2, 2, 2⟩ = .error .staleReference ∧
-      ({ S with records := [REC_R, REC_A, { LENT_B with source := some ⟨STALE, 1⟩ }, .cleared] }).lend
-        B C = .error .staleReference := by
+      ({ S with records := [REC_R, REC_A, { LENT_B with source := some ⟨STALE, 1⟩ }, .cleared] }
+        ).lend B C = .error .staleReference := by
   decide +kernel
 
 /-- `lend` refuses with `OutstandingLoan` a borrower that has a source, a
