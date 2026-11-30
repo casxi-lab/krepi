@@ -2364,109 +2364,109 @@
       "name": "Krepi.SpecProperties.Context.CheckBoundsWellFormed",
       "theorem": "Krepi.Proofs.Context.Invariants.checkBoundsWellFormed",
       "module": "Krepi.Proofs.Context.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Context.CheckContextWellFormed",
       "theorem": "Krepi.Proofs.Context.Invariants.checkContextWellFormed",
       "module": "Krepi.Proofs.Context.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Context.CheckFpWindow",
       "theorem": "Krepi.Proofs.Context.Invariants.checkFpWindow",
       "module": "Krepi.Proofs.Context.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Context.CheckTlsRo",
       "theorem": "Krepi.Proofs.Context.Invariants.checkTlsRo",
       "module": "Krepi.Proofs.Context.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Context.BoundsNewWellFormed",
       "theorem": "Krepi.Proofs.Context.Invariants.boundsNewWellFormed",
       "module": "Krepi.Proofs.Context.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Context.NewWellFormed",
       "theorem": "Krepi.Proofs.Context.Invariants.newWellFormed",
       "module": "Krepi.Proofs.Context.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Context.ColdEntryFpWindow",
       "theorem": "Krepi.Proofs.Context.Invariants.coldEntryFpWindow",
       "module": "Krepi.Proofs.Context.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Context.ColdEntryTlsRo",
       "theorem": "Krepi.Proofs.Context.Invariants.coldEntryTlsRo",
       "module": "Krepi.Proofs.Context.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Context.SaveFpWindow",
       "theorem": "Krepi.Proofs.Context.Invariants.saveFpWindow",
       "module": "Krepi.Proofs.Context.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Context.RestoreFpWindow",
       "theorem": "Krepi.Proofs.Context.Invariants.restoreFpWindow",
       "module": "Krepi.Proofs.Context.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Context.SaveTlsRo",
       "theorem": "Krepi.Proofs.Context.Invariants.saveTlsRo",
       "module": "Krepi.Proofs.Context.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Context.RestoreTlsRo",
       "theorem": "Krepi.Proofs.Context.Invariants.restoreTlsRo",
       "module": "Krepi.Proofs.Context.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Context.StepFpWindow",
       "theorem": "Krepi.Proofs.Context.Invariants.stepFpWindow",
       "module": "Krepi.Proofs.Context.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Context.StepTlsRo",
       "theorem": "Krepi.Proofs.Context.Invariants.stepTlsRo",
       "module": "Krepi.Proofs.Context.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Context.SetReturnValuesWellFormed",
       "theorem": "Krepi.Proofs.Context.Invariants.setReturnValuesWellFormed",
       "module": "Krepi.Proofs.Context.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Context.SetReturnRegistersWellFormed",
       "theorem": "Krepi.Proofs.Context.Invariants.setReturnRegistersWellFormed",
       "module": "Krepi.Proofs.Context.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Context.SaveWellFormed",
       "theorem": "Krepi.Proofs.Context.Invariants.saveWellFormed",
       "module": "Krepi.Proofs.Context.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Context.RestoreWellFormed",
       "theorem": "Krepi.Proofs.Context.Invariants.restoreWellFormed",
       "module": "Krepi.Proofs.Context.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Context.LayoutContiguous",
@@ -2520,85 +2520,85 @@
       "name": "Krepi.SpecTests.Context.LayoutOfContract",
       "theorem": "Krepi.Proofs.Context.Stp.layoutOfContract",
       "module": "Krepi.Proofs.Context.Stp",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecTests.Context.LayoutHasNoOverlap",
       "theorem": "Krepi.Proofs.Context.Stp.layoutHasNoOverlap",
       "module": "Krepi.Proofs.Context.Stp",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecTests.Context.InitialContextOfVectors",
       "theorem": "Krepi.Proofs.Context.Stp.initialContextOfVectors",
       "module": "Krepi.Proofs.Context.Stp",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecTests.Context.InitialContextInheritsNothing",
       "theorem": "Krepi.Proofs.Context.Stp.initialContextInheritsNothing",
       "module": "Krepi.Proofs.Context.Stp",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecTests.Context.RangesAcceptedAtTheirEnds",
       "theorem": "Krepi.Proofs.Context.Stp.rangesAcceptedAtTheirEnds",
       "module": "Krepi.Proofs.Context.Stp",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecTests.Context.FirstBrokenRuleRefused",
       "theorem": "Krepi.Proofs.Context.Stp.firstBrokenRuleRefused",
       "module": "Krepi.Proofs.Context.Stp",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecTests.Context.LegalContextReturns",
       "theorem": "Krepi.Proofs.Context.Stp.legalContextReturns",
       "module": "Krepi.Proofs.Context.Stp",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecTests.Context.RefusedContextNotRestored",
       "theorem": "Krepi.Proofs.Context.Stp.refusedContextNotRestored",
       "module": "Krepi.Proofs.Context.Stp",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecTests.Context.ResultsOfVectors",
       "theorem": "Krepi.Proofs.Context.Stp.resultsOfVectors",
       "module": "Krepi.Proofs.Context.Stp",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecTests.Context.RefusedResultsWriteNothing",
       "theorem": "Krepi.Proofs.Context.Stp.refusedResultsWriteNothing",
       "module": "Krepi.Proofs.Context.Stp",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecTests.Context.RegistersAcrossInterleaving",
       "theorem": "Krepi.Proofs.Context.Stp.registersAcrossInterleaving",
       "module": "Krepi.Proofs.Context.Stp",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecTests.Context.NoRegistersOfOtherThread",
       "theorem": "Krepi.Proofs.Context.Stp.noRegistersOfOtherThread",
       "module": "Krepi.Proofs.Context.Stp",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecTests.Context.FpAtEl0WithoutTrap",
       "theorem": "Krepi.Proofs.Context.Stp.fpAtEl0WithoutTrap",
       "module": "Krepi.Proofs.Context.Stp",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecTests.Context.FpTrapsAtEl1AfterEntry",
       "theorem": "Krepi.Proofs.Context.Stp.fpTrapsAtEl1AfterEntry",
       "module": "Krepi.Proofs.Context.Stp",
-      "state": "planned"
+      "state": "proved"
     }
   ]
 }
