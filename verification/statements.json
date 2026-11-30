@@ -1680,157 +1680,157 @@
       "name": "Krepi.SpecProperties.Objects.NewWellFormed",
       "theorem": "Krepi.Proofs.Objects.Establishment.newWellFormed",
       "module": "Krepi.Proofs.Objects.Establishment",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Objects.InitWellFormed",
       "theorem": "Krepi.Proofs.Objects.Establishment.initWellFormed",
       "module": "Krepi.Proofs.Objects.Establishment",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Objects.InitOwnersLive",
       "theorem": "Krepi.Proofs.Objects.Establishment.initOwnersLive",
       "module": "Krepi.Proofs.Objects.Establishment",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Objects.InitThreadsMatchProcesses",
       "theorem": "Krepi.Proofs.Objects.Establishment.initThreadsMatchProcesses",
       "module": "Krepi.Proofs.Objects.Establishment",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Objects.InitHeldOnlyLive",
       "theorem": "Krepi.Proofs.Objects.Establishment.initHeldOnlyLive",
       "module": "Krepi.Proofs.Objects.Establishment",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Objects.InitGrantsFree",
       "theorem": "Krepi.Proofs.Objects.Establishment.initGrantsFree",
       "module": "Krepi.Proofs.Objects.Establishment",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Objects.InitRecordsWithinLimits",
       "theorem": "Krepi.Proofs.Objects.Establishment.initRecordsWithinLimits",
       "module": "Krepi.Proofs.Objects.Establishment",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Objects.InitUsagesOwned",
       "theorem": "Krepi.Proofs.Objects.Establishment.initUsagesOwned",
       "module": "Krepi.Proofs.Objects.Establishment",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Objects.InitUsagesAllocated",
       "theorem": "Krepi.Proofs.Objects.Establishment.initUsagesAllocated",
       "module": "Krepi.Proofs.Objects.Establishment",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Objects.InitLimitsConserved",
       "theorem": "Krepi.Proofs.Objects.Establishment.initLimitsConserved",
       "module": "Krepi.Proofs.Objects.Establishment",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Objects.StartWithinLimits",
       "theorem": "Krepi.Proofs.Objects.Establishment.startWithinLimits",
       "module": "Krepi.Proofs.Objects.Establishment",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Objects.StageWellFormed",
       "theorem": "Krepi.Proofs.Objects.Entries.stageWellFormed",
       "module": "Krepi.Proofs.Objects.Entries",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Objects.StageFits",
       "theorem": "Krepi.Proofs.Objects.Entries.stageFits",
       "module": "Krepi.Proofs.Objects.Entries",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Objects.OccupyWellFormed",
       "theorem": "Krepi.Proofs.Objects.Entries.occupyWellFormed",
       "module": "Krepi.Proofs.Objects.Entries",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Objects.OccupyFits",
       "theorem": "Krepi.Proofs.Objects.Entries.occupyFits",
       "module": "Krepi.Proofs.Objects.Entries",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Objects.ReleaseWellFormed",
       "theorem": "Krepi.Proofs.Objects.Entries.releaseWellFormed",
       "module": "Krepi.Proofs.Objects.Entries",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Objects.ReleaseFits",
       "theorem": "Krepi.Proofs.Objects.Entries.releaseFits",
       "module": "Krepi.Proofs.Objects.Entries",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Objects.DiscardWellFormed",
       "theorem": "Krepi.Proofs.Objects.Entries.discardWellFormed",
       "module": "Krepi.Proofs.Objects.Entries",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Objects.CommitWellFormed",
       "theorem": "Krepi.Proofs.Objects.Entries.commitWellFormed",
       "module": "Krepi.Proofs.Objects.Entries",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Objects.ChargeWithinLimits",
       "theorem": "Krepi.Proofs.Objects.Entries.chargeWithinLimits",
       "module": "Krepi.Proofs.Objects.Entries",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Objects.CreditWithinLimits",
       "theorem": "Krepi.Proofs.Objects.Entries.creditWithinLimits",
       "module": "Krepi.Proofs.Objects.Entries",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Objects.SplitWithinLimits",
       "theorem": "Krepi.Proofs.Objects.Entries.splitWithinLimits",
       "module": "Krepi.Proofs.Objects.Entries",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Objects.MergeWithinLimits",
       "theorem": "Krepi.Proofs.Objects.Entries.mergeWithinLimits",
       "module": "Krepi.Proofs.Objects.Entries",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Objects.StartRootWithinLimits",
       "theorem": "Krepi.Proofs.Objects.Entries.startRootWithinLimits",
       "module": "Krepi.Proofs.Objects.Entries",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Objects.SplitKeepsLimits",
       "theorem": "Krepi.Proofs.Objects.Entries.splitKeepsLimits",
       "module": "Krepi.Proofs.Objects.Entries",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Objects.MergeKeepsLimits",
       "theorem": "Krepi.Proofs.Objects.Entries.mergeKeepsLimits",
       "module": "Krepi.Proofs.Objects.Entries",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Objects.BootRootWellFormed",
