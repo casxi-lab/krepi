@@ -1998,55 +1998,55 @@
       "name": "Krepi.SpecProperties.Objects.ReleaseObjectWellFormed",
       "theorem": "Krepi.Proofs.Objects.Kernel.releaseObjectWellFormed",
       "module": "Krepi.Proofs.Objects.Kernel",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Objects.ReleaseObjectOwnersLive",
       "theorem": "Krepi.Proofs.Objects.Kernel.releaseObjectOwnersLive",
       "module": "Krepi.Proofs.Objects.Kernel",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Objects.ReleaseObjectThreadsMatchProcesses",
       "theorem": "Krepi.Proofs.Objects.Kernel.releaseObjectThreadsMatchProcesses",
       "module": "Krepi.Proofs.Objects.Kernel",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Objects.ReleaseObjectHeldOnlyLive",
       "theorem": "Krepi.Proofs.Objects.Kernel.releaseObjectHeldOnlyLive",
       "module": "Krepi.Proofs.Objects.Kernel",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Objects.ReleaseObjectGrantsFree",
       "theorem": "Krepi.Proofs.Objects.Kernel.releaseObjectGrantsFree",
       "module": "Krepi.Proofs.Objects.Kernel",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Objects.ReleaseObjectRecordsWithinLimits",
       "theorem": "Krepi.Proofs.Objects.Kernel.releaseObjectRecordsWithinLimits",
       "module": "Krepi.Proofs.Objects.Kernel",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Objects.ReleaseObjectUsagesOwned",
       "theorem": "Krepi.Proofs.Objects.Kernel.releaseObjectUsagesOwned",
       "module": "Krepi.Proofs.Objects.Kernel",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Objects.ReleaseObjectUsagesAllocated",
       "theorem": "Krepi.Proofs.Objects.Kernel.releaseObjectUsagesAllocated",
       "module": "Krepi.Proofs.Objects.Kernel",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Objects.ReleaseObjectLimitsConserved",
       "theorem": "Krepi.Proofs.Objects.Kernel.releaseObjectLimitsConserved",
       "module": "Krepi.Proofs.Objects.Kernel",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Objects.ReapWellFormed",
@@ -2106,55 +2106,55 @@
       "name": "Krepi.SpecProperties.Objects.CountWellFormed",
       "theorem": "Krepi.Proofs.Objects.Kernel.countWellFormed",
       "module": "Krepi.Proofs.Objects.Kernel",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Objects.CountOwnersLive",
       "theorem": "Krepi.Proofs.Objects.Kernel.countOwnersLive",
       "module": "Krepi.Proofs.Objects.Kernel",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Objects.CountThreadsMatchProcesses",
       "theorem": "Krepi.Proofs.Objects.Kernel.countThreadsMatchProcesses",
       "module": "Krepi.Proofs.Objects.Kernel",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Objects.CountHeldOnlyLive",
       "theorem": "Krepi.Proofs.Objects.Kernel.countHeldOnlyLive",
       "module": "Krepi.Proofs.Objects.Kernel",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Objects.CountGrantsFree",
       "theorem": "Krepi.Proofs.Objects.Kernel.countGrantsFree",
       "module": "Krepi.Proofs.Objects.Kernel",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Objects.CountRecordsWithinLimits",
       "theorem": "Krepi.Proofs.Objects.Kernel.countRecordsWithinLimits",
       "module": "Krepi.Proofs.Objects.Kernel",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Objects.CountUsagesOwned",
       "theorem": "Krepi.Proofs.Objects.Kernel.countUsagesOwned",
       "module": "Krepi.Proofs.Objects.Kernel",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Objects.CountUsagesAllocated",
       "theorem": "Krepi.Proofs.Objects.Kernel.countUsagesAllocated",
       "module": "Krepi.Proofs.Objects.Kernel",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Objects.CountLimitsConserved",
       "theorem": "Krepi.Proofs.Objects.Kernel.countLimitsConserved",
       "module": "Krepi.Proofs.Objects.Kernel",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Objects.NoDanglingOfOwnersLive",

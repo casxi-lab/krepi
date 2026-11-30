@@ -5,6 +5,8 @@ import Mathlib.Util.CountHeartbeats
 import Krepi.Proofs.Objects.BootRootLemmas
 import Krepi.Proofs.Objects.CreateLemmas
 import Krepi.Proofs.Objects.SpawnLemmas
+import Krepi.Proofs.Objects.CountLemmas
+import Krepi.Proofs.Objects.ReleaseObjectLemmas
 
 /-!
 # Objects: proofs about the transitions of the composed layer
@@ -139,40 +141,40 @@ public theorem spawnLimitsConserved : SpawnLimitsConserved :=
   fun _ _ _ _ _ _ _ hs hh h => (spawn_holds hs hh h).2.2.2.2.2.2.2.2
 
 /-- Proves `ReleaseObjectWellFormed`. -/
-public theorem releaseObjectWellFormed : ReleaseObjectWellFormed := by
-  sorry
+public theorem releaseObjectWellFormed : ReleaseObjectWellFormed :=
+  fun _ _ _ _ _ _ _ hs h => releaseObject_wellFormed hs h
 
 /-- Proves `ReleaseObjectOwnersLive`. -/
-public theorem releaseObjectOwnersLive : ReleaseObjectOwnersLive := by
-  sorry
+public theorem releaseObjectOwnersLive : ReleaseObjectOwnersLive :=
+  fun _ _ _ _ _ _ _ hs hh h => (releaseObject_holds hs hh h).2.1
 
 /-- Proves `ReleaseObjectThreadsMatchProcesses`. -/
-public theorem releaseObjectThreadsMatchProcesses : ReleaseObjectThreadsMatchProcesses := by
-  sorry
+public theorem releaseObjectThreadsMatchProcesses : ReleaseObjectThreadsMatchProcesses :=
+  fun _ _ _ _ _ _ _ hs hh h => (releaseObject_holds hs hh h).2.2.1
 
 /-- Proves `ReleaseObjectHeldOnlyLive`. -/
-public theorem releaseObjectHeldOnlyLive : ReleaseObjectHeldOnlyLive := by
-  sorry
+public theorem releaseObjectHeldOnlyLive : ReleaseObjectHeldOnlyLive :=
+  fun _ _ _ _ _ _ _ hs hh h => (releaseObject_holds hs hh h).2.2.2.1
 
 /-- Proves `ReleaseObjectGrantsFree`. -/
-public theorem releaseObjectGrantsFree : ReleaseObjectGrantsFree := by
-  sorry
+public theorem releaseObjectGrantsFree : ReleaseObjectGrantsFree :=
+  fun _ _ _ _ _ _ _ hs hh h => (releaseObject_holds hs hh h).2.2.2.2.1
 
 /-- Proves `ReleaseObjectRecordsWithinLimits`. -/
-public theorem releaseObjectRecordsWithinLimits : ReleaseObjectRecordsWithinLimits := by
-  sorry
+public theorem releaseObjectRecordsWithinLimits : ReleaseObjectRecordsWithinLimits :=
+  fun _ _ _ _ _ _ _ hs hh h => (releaseObject_holds hs hh h).2.2.2.2.2.1
 
 /-- Proves `ReleaseObjectUsagesOwned`. -/
-public theorem releaseObjectUsagesOwned : ReleaseObjectUsagesOwned := by
-  sorry
+public theorem releaseObjectUsagesOwned : ReleaseObjectUsagesOwned :=
+  fun _ _ _ _ _ _ _ hs hh h => (releaseObject_holds hs hh h).2.2.2.2.2.2.1
 
 /-- Proves `ReleaseObjectUsagesAllocated`. -/
-public theorem releaseObjectUsagesAllocated : ReleaseObjectUsagesAllocated := by
-  sorry
+public theorem releaseObjectUsagesAllocated : ReleaseObjectUsagesAllocated :=
+  fun _ _ _ _ _ _ _ hs hh h => (releaseObject_holds hs hh h).2.2.2.2.2.2.2.1
 
 /-- Proves `ReleaseObjectLimitsConserved`. -/
-public theorem releaseObjectLimitsConserved : ReleaseObjectLimitsConserved := by
-  sorry
+public theorem releaseObjectLimitsConserved : ReleaseObjectLimitsConserved :=
+  fun _ _ _ _ _ _ _ hs hh h => (releaseObject_holds hs hh h).2.2.2.2.2.2.2.2
 
 /-- Proves `ReapWellFormed`. -/
 public theorem reapWellFormed : ReapWellFormed := by
@@ -211,39 +213,39 @@ public theorem reapLimitsConserved : ReapLimitsConserved := by
   sorry
 
 /-- Proves `CountWellFormed`. -/
-public theorem countWellFormed : CountWellFormed := by
-  sorry
+public theorem countWellFormed : CountWellFormed :=
+  fun _ _ _ _ _ _ _ hs h => count_wellFormed hs h
 
 /-- Proves `CountOwnersLive`. -/
-public theorem countOwnersLive : CountOwnersLive := by
-  sorry
+public theorem countOwnersLive : CountOwnersLive :=
+  fun _ _ _ _ _ _ _ hs hh h => (count_holds hs hh h).2.1
 
 /-- Proves `CountThreadsMatchProcesses`. -/
-public theorem countThreadsMatchProcesses : CountThreadsMatchProcesses := by
-  sorry
+public theorem countThreadsMatchProcesses : CountThreadsMatchProcesses :=
+  fun _ _ _ _ _ _ _ hs hh h => (count_holds hs hh h).2.2.1
 
 /-- Proves `CountHeldOnlyLive`. -/
-public theorem countHeldOnlyLive : CountHeldOnlyLive := by
-  sorry
+public theorem countHeldOnlyLive : CountHeldOnlyLive :=
+  fun _ _ _ _ _ _ _ hs hh h => (count_holds hs hh h).2.2.2.1
 
 /-- Proves `CountGrantsFree`. -/
-public theorem countGrantsFree : CountGrantsFree := by
-  sorry
+public theorem countGrantsFree : CountGrantsFree :=
+  fun _ _ _ _ _ _ _ hs hh h => (count_holds hs hh h).2.2.2.2.1
 
 /-- Proves `CountRecordsWithinLimits`. -/
-public theorem countRecordsWithinLimits : CountRecordsWithinLimits := by
-  sorry
+public theorem countRecordsWithinLimits : CountRecordsWithinLimits :=
+  fun _ _ _ _ _ _ _ hs hh h => (count_holds hs hh h).2.2.2.2.2.1
 
 /-- Proves `CountUsagesOwned`. -/
-public theorem countUsagesOwned : CountUsagesOwned := by
-  sorry
+public theorem countUsagesOwned : CountUsagesOwned :=
+  fun _ _ _ _ _ _ _ hs hh h => (count_holds hs hh h).2.2.2.2.2.2.1
 
 /-- Proves `CountUsagesAllocated`. -/
-public theorem countUsagesAllocated : CountUsagesAllocated := by
-  sorry
+public theorem countUsagesAllocated : CountUsagesAllocated :=
+  fun _ _ _ _ _ _ _ hs hh h => (count_holds hs hh h).2.2.2.2.2.2.2.1
 
 /-- Proves `CountLimitsConserved`. -/
-public theorem countLimitsConserved : CountLimitsConserved := by
-  sorry
+public theorem countLimitsConserved : CountLimitsConserved :=
+  fun _ _ _ _ _ _ _ hs hh h => (count_holds hs hh h).2.2.2.2.2.2.2.2
 
 end Krepi.Proofs.Objects.Kernel
