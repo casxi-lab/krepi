@@ -17,7 +17,7 @@ thread slot for one owner and then change the record of the new process:
 
 - the quota entries on the copy of a process slot or of the record of the
   kernel domain in a buffer (`setRecord_process_spec`, `withRecord_process`,
-  `withRecord_kernel`, `withRecords_process`), and on two tracked process
+  `withRecord_kernel`), and on two tracked process
   slots whose buffer writes back to a table with both slots replaced
   (`pair_setRecord_fst`, `pair_setRecord_snd`, `pair_withRecord_fst`,
   `pair_withRecord_snd`, `pair_withRecords`);
@@ -95,35 +95,6 @@ theorem withRecord_kernel {ws ws' : WriteSet} {t : ObjectTable} {r₀ : QuotaRec
   rw [setRecord_kernel hx]
   exact ⟨r, hf, wellFormed_update hw rfl, find?_update_self _ hmem,
     fun k hk => find?_update_ne _ hk, by rw [result_update hw hmem rfl]; rfl⟩
-
-/-- A quota entry of two records on the copies of two process slots that
-succeeds. -/
-theorem withRecords_process {ws ws' : WriteSet} {t : ObjectTable} {i j : Nat} {x y : Slot}
-    {f : QuotaRecord → QuotaRecord → Except ObjectError (QuotaRecord × QuotaRecord)}
-    (hw : ws.WellFormed t) (hx : ws.find? (.slot .process i) = some (.slot x))
-    (hy : ws.find? (.slot .process j) = some (.slot y))
-    (h : ws.withRecords (.slot .process i) (.slot .process j) f = .ok ws') :
-    ∃ r₁ r₂, f x.record y.record = .ok (r₁, r₂) ∧ ws'.WellFormed t ∧
-      ws'.find? (.slot .process i) = some (.slot { x with record := r₁ }) ∧
-      ws'.find? (.slot .process j) = some (.slot { y with record := r₂ }) ∧
-      ws'.result t =
-        ((ws.result t).setSlot .process i { x with record := r₁ }).setSlot .process j
-          { y with record := r₂ } := by
-  obtain ⟨q₁, q₂, r₁, r₂, hq₁, hq₂, hne, hf, rfl⟩ := withRecords_ok h
-  have e : ∀ {k : Nat} {z : Slot} {q : QuotaRecord}, ws.find? (.slot .process k) = some (.slot z) →
-      ws.record? (.slot .process k) = some q → q = z.record := by
-    intro k z q hz hq
-    rw [ws_record?_eq_some] at hq
-    rcases hq with ⟨h', -⟩ | ⟨_, w, -, hw', rfl⟩
-    · cases h'
-    · rw [hz] at hw'; cases hw'; rfl
-  obtain rfl := e hx hq₁
-  obtain rfl := e hy hq₂
-  obtain ⟨hw₁, hx₁, ho₁, hr₁⟩ := setRecord_process_spec hw hx r₁
-  have hy₁ : (ws.setRecord (.slot .process i) r₁).find? (.slot .process j) = some (.slot y) := by
-    rw [ho₁ _ (Ne.symm hne)]; exact hy
-  obtain ⟨hw₂, hy₂, ho₂, hr₂⟩ := setRecord_process_spec hw₁ hy₁ r₂
-  exact ⟨r₁, r₂, hf, hw₂, by rw [ho₂ _ hne]; exact hx₁, hy₂, by rw [hr₂, hr₁]⟩
 
 /-! ## Two tracked process slots -/
 

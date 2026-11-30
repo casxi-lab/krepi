@@ -12,11 +12,10 @@ component, for general records:
 
 - `quota_get_set` and its cases, `quota_get_zero`, `start_get`: the items of
   a record after `set`, of the record of 0 and of the starting state;
-- what each entry that succeeds gives, item by item: `check_ok`,
-  `charge_ordinary_ok`, `charge_control_ok`, `charge_get`, `credit_ordinary_ok`,
-  `credit_control_ok`, `credit_get`, `split_ok`, `split_get`, `merge_ok`,
-  `startRoot_ok`;
-- the limits: `withinLimits_iff`, `withinLimits_set`, and the preservation of
+- what each entry that succeeds gives, item by item: `charge_ordinary_ok`,
+  `charge_control_ok`, `charge_get`, `credit_ordinary_ok`, `credit_control_ok`,
+  `credit_get`, `split_ok`, `split_get`, `merge_ok`, `startRoot_ok`;
+- the limits: `withinLimits_iff`, and the preservation of
   `QuotaRecord.WithinLimits` by each entry (`charge_withinLimits` to
   `startRoot_withinLimits`), the record of 0 and the starting state
   (`zero_withinLimits`, `start_withinLimits`), and the transfer of limits by
@@ -57,11 +56,6 @@ theorem start_get (c tp : UInt64) (j : Item) :
   cases j <;> rfl
 
 /-! ## The entries item by item -/
-
-theorem check_ok {r : QuotaRecord} {i : Item} {n : UInt64} :
-    r.check i n = .ok () ↔ (r.get i).ordinary.toNat + n.toNat ≤ (r.get i).limit.toNat := by
-  unfold QuotaRecord.check
-  by_cases h : (r.get i).ordinary.toNat + n.toNat ≤ (r.get i).limit.toNat <;> simp [h]
 
 theorem charge_ordinary_ok {r r' : QuotaRecord} {i : Item} {n : UInt64} :
     r.charge i n .ordinary = .ok r' ↔
@@ -227,14 +221,6 @@ theorem startRoot_ok {r r' : QuotaRecord} {l : Limits} (h : r.startRoot l = .ok 
 theorem withinLimits_iff (r : QuotaRecord) :
     r.WithinLimits ↔ ∀ i, (r.get i).ordinary.toNat ≤ (r.get i).limit.toNat :=
   ⟨fun h i => h i (mem_item_all i), fun h i _ => h i⟩
-
-theorem withinLimits_set {r : QuotaRecord} (h : r.WithinLimits) (i : Item) {q : ItemQuota}
-    (hq : q.ordinary.toNat ≤ q.limit.toNat) : (r.set i q).WithinLimits := by
-  rw [withinLimits_iff] at h ⊢
-  intro j
-  by_cases hj : j = i
-  · subst hj; simpa using hq
-  · rw [quota_get_set_ne _ _ hj]; exact h j
 
 theorem zero_withinLimits : QuotaRecord.zero.WithinLimits := by
   rw [withinLimits_iff]; intro i; simp [ItemQuota.zero]

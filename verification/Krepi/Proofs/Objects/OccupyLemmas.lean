@@ -20,7 +20,7 @@ The proofs of the boot of the root, of `create` and of `spawn` share them:
   over them (`mem_domains_setRecord`, `map_owner_setRecord`,
   `sum_domains_setRecord`, `mem_domains_occupy`, `sum_domains_occupy`);
 - sums over the live domains of a function of their slot numbers
-  (`sum_slotElim_update`, `sum_slotElim_free`, `sum_slotElim_congr`);
+  (`sum_slotElim_update`, `sum_slotElim_free`);
 - what a domain owns, per domain (`owned_congr`), and the fields of a state
   whose table and audit counters are replaced (`heldAt_with`).
 
@@ -205,14 +205,6 @@ theorem sum_domains_occupy {t : ObjectTable} {i : Nat} {x : Slot}
   simp only [hx, hy, ite_true, Bool.false_eq_true, ite_false, Nat.add_zero] at this
   exact this
 
-/-- An occupation of a free process slot keeps every owner of a live domain. -/
-theorem owner_mem_occupy {t : ObjectTable} (ht : t.WellFormed) {i : Nat} {x : Slot}
-    (hs : t.slot? .process i = some x) (hf : x.isFree = true) {y : Slot}
-    (hy : y.owner?.isSome = true) {o : Owner} (h : o ∈ t.domains.map (·.owner)) :
-    o ∈ (t.setSlot .process i y).domains.map (·.owner) := by
-  obtain ⟨d, hd, rfl⟩ := List.mem_map.1 h
-  exact List.mem_map.2 ⟨d, (mem_domains_occupy ht hs hf hy).2 (Or.inl hd), rfl⟩
-
 /-! ## Sums of a function of the slot numbers -/
 
 /-- A sum over the live domains of a function of their slot numbers that
@@ -237,16 +229,6 @@ theorem sum_slotElim_free {t : ObjectTable} (f g : Nat → Nat) {k : Nat} {x : S
   rw [(slot?_eq_some_iff.1 hs).2] at this
   simp only [Option.any_some, ho, Bool.false_eq_true, ite_false, Nat.add_zero] at this
   exact this
-
-/-- A sum over the live domains of a function of their slot numbers reads
-only the slot numbers. -/
-theorem sum_slotElim_congr {t t' : ObjectTable} (f : Nat → Nat)
-    (h : t'.domains.map (·.slot) = t.domains.map (·.slot)) :
-    (t'.domains.map fun d => d.slot.elim 0 f).sum = (t.domains.map fun d => d.slot.elim 0 f).sum := by
-  have e : ∀ u : ObjectTable, (u.domains.map fun d => d.slot.elim 0 f) =
-      (u.domains.map (·.slot)).map fun o => o.elim 0 f := fun u => by
-    simp [List.map_map, Function.comp_def]
-  rw [e, h, ← e]
 
 /-! ## What a domain owns, and states with a new table -/
 

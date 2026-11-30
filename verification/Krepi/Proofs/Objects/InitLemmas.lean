@@ -118,13 +118,6 @@ theorem new_domains {c : Capacities} {first : UInt64} {st : Storage} {t : Object
     rfl
   · simp at hx
 
-theorem new_process_free {c : Capacities} {first : UInt64} {st : Storage} {t : ObjectTable}
-    (h : ObjectTable.new c first st = .ok t) (i : Nat) :
-    (t.slot? .process i).any (·.owner?.isSome) = false := by
-  rw [wf_slot? (new_wellFormed h), new_slots h]
-  simp only [reduceCtorEq, ite_false, List.getElem?_replicate]
-  split <;> rfl
-
 /-! ## The state after `ObjectTable::new` -/
 
 theorem init_wellFormed {c : Capacities} {first : UInt64} {st : Storage} {t : ObjectTable}

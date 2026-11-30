@@ -28,8 +28,8 @@ component, for general buffers and tables:
   `stageAll_empty`, `occupyCopy_ok`, `occupy_result`, `releaseCopy_ok`,
   `release_result`, `withRecord_ok`, `withRecords_ok`, `commit_ok`, with
   `stage_wellFormed`, `stage_fits`, `occupy_wellFormed`, `occupy_fits`,
-  `release_wellFormed`, `release_fits`, `setRecord_wellFormed` and
-  `setRecord_fits`; the empty buffer (`empty_wellFormed`, `empty_fits`).
+  `release_wellFormed`, `release_fits` and `setRecord_wellFormed`; the empty
+  buffer (`empty_wellFormed`, `empty_fits`).
 
 Mathlib is imported so that the gate counts the heartbeats of each theorem.
 -/
@@ -334,12 +334,6 @@ theorem setRecord_process {ws : WriteSet} {i : Nat} {s : Slot}
     (h : ws.find? (.slot .process i) = some (.slot s)) (r : QuotaRecord) :
     ws.setRecord (.slot .process i) r = ws.update (.slot .process i) (.slot { s with record := r }) := by
   simp [WriteSet.setRecord, h]
-
-theorem setRecord_of_none {ws : WriteSet} {k : Key} (h : ws.record? k = none) (r : QuotaRecord) :
-    ws.setRecord k r = ws := by
-  unfold WriteSet.record? at h
-  unfold WriteSet.setRecord
-  split <;> simp_all
 
 /-! ## Results -/
 
@@ -801,33 +795,6 @@ theorem setRecord_wellFormed {ws : WriteSet} {t : ObjectTable} (hw : ws.WellForm
   · rename_i i s₀ h
     exact wellFormed_update hw (by simpa [Copy.fits] using fits_of_find? hw h)
   · exact hw
-
-/-- `setRecord` keeps the copies of a buffer fitting when the record goes to
-the kernel domain or to a process slot that holds a process, or is the record
-of 0. -/
-theorem setRecord_fits {ws : WriteSet} {t : ObjectTable} (hw : ws.WellFormed t) (hf : ws.Fits t)
-    (k : Key) (r : QuotaRecord)
-    (ho : ∀ s, ws.find? k = some (.slot s) → s.owner?.isSome = true ∨ r = .zero) :
-    (ws.setRecord k r).Fits t := by
-  have hR : (ws.result t).WellFormed := hf
-  unfold WriteSet.setRecord
-  split
-  · rename_i r₀ h
-    show ((ws.update .kernel (.record r)).result t).WellFormed
-    rw [result_update hw (find?_isSome_iff.1 (by simp [h])) rfl]
-    exact wellFormed_setKernel hR r
-  · rename_i i s h
-    have hfs : Copy.fits t (.slot .process i) (.slot { s with record := r }) = true := by
-      simpa [Copy.fits] using fits_of_find? hw h
-    show ((ws.update (.slot .process i) (.slot { s with record := r })).result t).WellFormed
-    rw [result_update hw (find?_isSome_iff.1 (by simp [h])) hfs]
-    have hs' : (ws.result t).slot? .process i = some s := item_slot_iff.1 (item_result hw h)
-    obtain ⟨hg, hret, -⟩ := wf_shaped hR hs'
-    refine wellFormed_setSlot hR (by simp) hs' ⟨hg, hret, ?_⟩ rfl rfl rfl
-    rcases ho s h with h' | h'
-    · exact Or.inl ⟨rfl, h'⟩
-    · exact Or.inr h'
-  · exact hf
 
 /-! ## `commit` -/
 

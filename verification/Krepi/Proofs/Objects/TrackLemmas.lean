@@ -6,6 +6,7 @@ import Krepi.Proofs.Objects.TableLemmas
 import Krepi.Proofs.Objects.WriteSetLemmas
 import Krepi.Proofs.Objects.HoldsLemmas
 import Krepi.Proofs.Objects.InitLemmas
+import Krepi.Proofs.Objects.OccupyLemmas
 import Krepi.Proofs.Objects.PropertiesLemmas
 
 /-!
@@ -412,10 +413,6 @@ theorem track_allocatedIn_setSlot_ne (t : ObjectTable) {p q : Pool} (i : Nat) (s
   unfold ObjectTable.allocatedIn
   rw [slots_setSlot, ite_eq_right (fun e => h e.1.symm)]
 
-theorem track_allocatedIn_setCounts (t : ObjectTable) (p q : Pool) (n : Counts) :
-    (t.setCounts q n).allocatedIn p = t.allocatedIn p := by
-  simp [ObjectTable.allocatedIn]
-
 theorem track_succ {O R : UInt64} {A : Nat} (h : O = R + UInt64.ofNat A) :
     O + 1 = R + UInt64.ofNat (A + 1) := by
   rw [UInt64.ofNat_add, ← UInt64.add_assoc, ← h]
@@ -488,7 +485,7 @@ theorem track_audit_list (t₀ : ObjectTable) (p : Pool) :
         exact track_audit_slot hs' (hr q j c s List.mem_cons_self hs) h
       all_goals first
         | exact h
-        | (unfold TrackAudit at h ⊢; rw [track_allocatedIn_setCounts]; exact h)
+        | (unfold TrackAudit at h ⊢; rw [allocatedIn_setCounts]; exact h)
 
 /-- The audit counters of the commit of a tracking buffer follow the allocated
 slots of its result. -/

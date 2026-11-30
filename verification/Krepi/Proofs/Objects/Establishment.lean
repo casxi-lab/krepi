@@ -15,12 +15,11 @@ records that the entries start from keep their limits, whose type is exactly
 that statement.
 
 Every theorem here is proved, as a restatement of a lemma of
-`Krepi.Proofs.Objects.InitLemmas` or `Krepi.Proofs.Objects.QuotaLemmas`.
-No proof module imports this one, so that a proved module never imports a
-planned theorem; lemmas that several proof modules share go into modules of
-their own that hold no registered theorem. Mathlib is imported so
-that the gate counts the heartbeats of each theorem. No feature document
-covers the component, so the theorems name no feature ID.
+`Krepi.Proofs.Objects.InitLemmas` or `Krepi.Proofs.Objects.QuotaLemmas`. No
+proof module imports this one; lemmas that several proof modules share go
+into modules of their own that hold no registered theorem. Mathlib is
+imported so that the gate counts the heartbeats of each theorem. No feature
+document covers the component, so the theorems name no feature ID.
 -/
 
 namespace Krepi.Proofs.Objects.Establishment

@@ -19,14 +19,11 @@ transitions share:
 - owners: `mem_domains_owner`, `ownedIn_eq_zero_of_not_mem` and
   `processRef_not_mem_domains`, by which a process slot that is occupied
   starts owning nothing;
-- frames, which fields of the state each invariant reads and that a state
+- frames, which fields of the state an invariant reads and that a state
   that agrees on them keeps it: `kernel_wellFormed_frame` for
   `Kernel.WellFormed`, and `ownersLive_frame`, `threadsMatchProcesses_frame`,
-  `heldOnlyLive_frame`, `grantsFree_frame`, `recordsWithinLimits_frame`,
-  `usagesOwned_frame`, `usagesAllocated_frame` and `limitsConserved_frame`
-  for the conjuncts of `Kernel.Holds`, with `owned_frame` and
-  `allocatedFor_frame` for what a domain owns and what is allocated, and
-  `holds_frame` for all of them.
+  `heldOnlyLive_frame`, `grantsFree_frame` and `recordsWithinLimits_frame`
+  for five of the conjuncts of `Kernel.Holds`.
 
 Mathlib is imported so that the gate counts the heartbeats of each theorem.
 -/
@@ -38,9 +35,6 @@ namespace Krepi.Proofs.Objects
 open Krepi.Spec.Objects Krepi.SpecProperties.Objects
 
 /-! ## Abstract counts -/
-
-@[simp] theorem held_get_zero (i : CountedItem) : Held.zero.get i = 0 := by
-  cases i <;> rfl
 
 theorem held_get_add (h : Held) (i j : CountedItem) (n : Nat) :
     (h.add i n).get j = h.get j + (if j = i then n else 0) := by
@@ -73,9 +67,6 @@ theorem heldAt_changeHeld (s : Kernel) (i : Nat) (f : Held → Held) (j : Nat) :
   · subst hj
     by_cases hl : j < s.held.length <;> simp [hl]
   · simp [hj, Ne.symm hj]
-
-theorem heldAt_of_le {s : Kernel} {i : Nat} (h : s.held.length ≤ i) : s.heldAt i = Held.zero := by
-  simp [Kernel.heldAt, List.getD_eq_getElem?_getD, List.getElem?_eq_none h]
 
 /-! ## The end and the enabling of a transition -/
 
@@ -213,68 +204,5 @@ theorem recordsWithinLimits_frame {s s' : Kernel} (h : s.RecordsWithinLimits)
   rcases hd d hm with hm | hw
   · exact h d hm
   · exact hw
-
-/-- What a domain owns reads the owners of the pools, the abstract counts and
-the pages of a table pool. -/
-theorem owned_frame {s s' : Kernel} (ho : ∀ p, s'.table.ownersIn p = s.table.ownersIn p)
-    (hh : ∀ i, s'.heldAt i = s.heldAt i) (htp : s'.table.caps.tablePool = s.table.caps.tablePool)
-    (d : Domain) (i : Item) : s'.owned d i = s.owned d i := by
-  cases i <;> simp [Kernel.owned, ObjectTable.ownedIn, ho, hh, htp]
-
-/-- What is allocated for an item reads the owners of the pools, the live
-domains, the abstract counts and the pages of a table pool. -/
-theorem allocatedFor_frame {s s' : Kernel} (hd : s'.table.domains = s.table.domains)
-    (ho : ∀ p, s'.table.ownersIn p = s.table.ownersIn p) (hh : ∀ i, s'.heldAt i = s.heldAt i)
-    (htp : s'.table.caps.tablePool = s.table.caps.tablePool) (i : Item) :
-    s'.allocatedFor i = s.allocatedFor i := by
-  cases i <;> simp [Kernel.allocatedFor, allocatedIn_eq_length, ho, hd, hh, htp]
-
-/-- `Kernel.UsagesOwned` reads the live domains and what they own. -/
-theorem usagesOwned_frame {s s' : Kernel} (h : s.UsagesOwned) (hd : s'.table.domains = s.table.domains)
-    (ho : ∀ p, s'.table.ownersIn p = s.table.ownersIn p) (hh : ∀ i, s'.heldAt i = s.heldAt i)
-    (htp : s'.table.caps.tablePool = s.table.caps.tablePool) : s'.UsagesOwned := by
-  intro d hm i hi
-  rw [owned_frame ho hh htp]
-  rw [hd] at hm
-  exact h d hm i hi
-
-/-- `Kernel.UsagesAllocated` reads the live domains and what is allocated. -/
-theorem usagesAllocated_frame {s s' : Kernel} (h : s.UsagesAllocated)
-    (hd : s'.table.domains = s.table.domains) (ho : ∀ p, s'.table.ownersIn p = s.table.ownersIn p)
-    (hh : ∀ i, s'.heldAt i = s.heldAt i) (htp : s'.table.caps.tablePool = s.table.caps.tablePool) :
-    s'.UsagesAllocated := by
-  intro i hi
-  rw [allocatedFor_frame hd ho hh htp, hd]
-  exact h i hi
-
-/-- `Kernel.LimitsConserved` reads the records of the live domains and the
-root's starting limits. -/
-theorem limitsConserved_frame {s s' : Kernel} (h : s.LimitsConserved)
-    (hd : s'.table.domains.map (·.record) = s.table.domains.map (·.record))
-    (hr : s'.rootStart = s.rootStart) : s'.LimitsConserved := by
-  intro i hi
-  have e : ∀ t : ObjectTable, (t.domains.map fun d => (d.record.get i.item).limit.toNat) =
-      (t.domains.map (·.record)).map fun r => (r.get i.item).limit.toNat := fun t => by
-    simp [List.map_map, Function.comp_def]
-  rw [e, hd, ← e, hr]
-  exact h i hi
-
-/-- A state that agrees with one that keeps the invariants on the live
-domains, the owners of the pools, the process slots that hold a process, the
-abstract counts, the pages of a table pool and the root's starting limits
-keeps them. -/
-theorem holds_frame {s s' : Kernel} (h : s.Holds) (hd : s'.table.domains = s.table.domains)
-    (ho : ∀ p, s'.table.ownersIn p = s.table.ownersIn p)
-    (hp : ∀ i, (s'.table.slot? .process i).any (·.owner?.isSome) =
-      (s.table.slot? .process i).any (·.owner?.isSome))
-    (hh : s'.held = s.held) (htp : s'.table.caps.tablePool = s.table.caps.tablePool)
-    (hr : s'.rootStart = s.rootStart) : s'.Holds := by
-  have hh' : ∀ i, s'.heldAt i = s.heldAt i := fun i => by simp [Kernel.heldAt, hh]
-  obtain ⟨h₁, h₂, h₃, h₄, h₅, h₆, h₇, h₈⟩ := h
-  exact ⟨ownersLive_frame h₁ ho (by rw [hd]), threadsMatchProcesses_frame h₂ (ho _) (ho _),
-    heldOnlyLive_frame h₃ hh hp, grantsFree_frame h₄ (ho _),
-    recordsWithinLimits_frame h₅ (fun d hm => Or.inl (hd ▸ hm)),
-    usagesOwned_frame h₆ hd ho hh' htp, usagesAllocated_frame h₇ hd ho hh' htp,
-    limitsConserved_frame h₈ (by rw [hd]) hr⟩
 
 end Krepi.Proofs.Objects

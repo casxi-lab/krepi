@@ -13,11 +13,10 @@ result and the input that it rejects with its error or broken rule.
 
 Every theorem here is proved: each test is a closed proposition, which one
 kernel decision evaluates, one decision for each theorem. No proof module
-imports this one, so that a proved module never imports a planned theorem;
-lemmas that several proof modules share go into modules of their own that
-hold no registered theorem. Mathlib is imported so that the gate counts the
-heartbeats of each theorem. No feature document covers the component, so
-the theorems name no feature ID.
+imports this one; lemmas that several proof modules share go into modules of
+their own that hold no registered theorem. Mathlib is imported so that the
+gate counts the heartbeats of each theorem. No feature document covers the
+component, so the theorems name no feature ID.
 -/
 
 namespace Krepi.Proofs.Objects.Stp

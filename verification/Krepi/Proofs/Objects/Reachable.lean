@@ -17,11 +17,11 @@ dangling reference, with no premise but reachability.
 Every theorem here is proved, as a restatement of a lemma of
 `Krepi.Proofs.Objects.ReachableLemmas`: an induction over the reachable
 states from the state after `ObjectTable::new` and the lemma of each
-transition. No proof module imports this one, so that a proved module never
-imports a planned theorem; lemmas that several proof modules share go into
-modules of their own that hold no registered theorem. Mathlib is imported so
-that the gate counts the heartbeats of each theorem. No feature document
-covers the component, so the theorems name no feature ID.
+transition. No proof module imports this one; lemmas that several proof
+modules share go into modules of their own that hold no registered theorem.
+Mathlib is imported so that the gate counts the heartbeats of each theorem.
+No feature document covers the component, so the theorems name no
+feature ID.
 -/
 
 namespace Krepi.Proofs.Objects.Reachable

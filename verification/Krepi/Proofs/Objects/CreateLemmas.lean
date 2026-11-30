@@ -33,8 +33,6 @@ theorem create_pool_ne_process (k : SimpleKind) : k.pool ≠ .process := by case
 theorem create_pool_ne_thread (k : SimpleKind) : k.pool ≠ .thread := by cases k <;> decide
 theorem create_pool_ne_deviceGrant (k : SimpleKind) : k.pool ≠ .deviceGrant := by
   cases k <;> decide
-theorem create_pool_ne_deviceDirectory (k : SimpleKind) : k.pool ≠ .deviceDirectory := by
-  cases k <;> decide
 
 /-- `create` taken apart: the caller's slot `cs`, live; the free slot `x` at
 `j` of the pool of the kind, occupied by the caller as `sj`; the charges of

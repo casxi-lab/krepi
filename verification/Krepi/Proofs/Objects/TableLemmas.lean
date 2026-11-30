@@ -10,10 +10,10 @@ Lemmas about the object table of the specification of the `objects`
 component, for general tables, that the proofs of the write entries and of
 the transitions of the composed layer share:
 
-- results: `except_bind_ok`, `except_pure_ok` and `except_throw_ne` take
-  apart a `do` block of `Except` that succeeds;
-- values per pool and per item: `perPool_get_set`, `perItem_get_set` and
-  their cases;
+- results: `except_bind_ok` and `except_pure_ok` take apart a `do` block of
+  `Except` that succeeds;
+- values per pool and per item: `perPool_get_set` and its cases, and
+  `perItem_get_set`;
 - the fields of a table after `setSlot`, `setCounts` and a new record of the
   kernel domain: capacities, pool numbers, slots, counts and `slot?`
   (`slot?_setSlot`, `slots_setSlot`, `counts_setCounts`);
@@ -22,7 +22,8 @@ the transitions of the composed layer share:
   (`wellFormed_setSlot_setCounts`, `wellFormed_setSlot`,
   `wellFormed_setKernel`), with the facts that a well-formed table gives:
   the length of each pool, its counts, the shape of its slots, the device
-  directory and the pool numbers (`wf_slot?_isSome`, `wf_poolOf?_number`);
+  directory and the pool numbers (`wf_slots_length`, `wf_counts`,
+  `wf_shaped`, `wf_directory`, `wf_poolOf?_number`);
 - the owners of a pool after `setSlot` (`ownersIn_setSlot`,
   `ownersIn_setSlot_of_owner`, `ownedIn_setSlot`, `allocatedIn_setSlot`);
 - the live domains: membership (`mem_domains`, `wf_mem_domains`), sums over
@@ -34,8 +35,7 @@ the transitions of the composed layer share:
   (`sum_domains_slot_update`);
 - the read entries that succeed: `resolve_ok`, `recordKey_ok`,
   `lowestFree_some`, `choose_ok`, and the reference of the process of a slot
-  (`processRef_slot`, `processRef_inj`, `processRef_of_resolve`,
-  `resolve_processRef`).
+  (`processRef_inj`, `processRef_of_resolve`).
 
 Mathlib is imported so that the gate counts the heartbeats of each theorem.
 -/
@@ -57,14 +57,6 @@ theorem except_bind_ok {ε α β : Type} {x : Except ε α} {f : α → Except �
 /-- `pure a` succeeds with `a` alone. -/
 theorem except_pure_ok {ε α : Type} {a b : α} : (pure a : Except ε α) = .ok b ↔ a = b := by
   simp [pure, Except.pure]
-
-/-- A throw never succeeds. -/
-theorem except_throw_ne {ε α : Type} (e : ε) (b : α) : (throw e : Except ε α) ≠ .ok b := by
-  simp [throw, throwThe, MonadExceptOf.throw]
-
-/-- An error never succeeds. -/
-theorem except_error_ne {ε α : Type} (e : ε) (b : α) : (Except.error e : Except ε α) ≠ .ok b := by
-  simp
 
 /-! ## Values per pool and per item -/
 
@@ -91,14 +83,6 @@ theorem perItem_get_set {α : Type} (v : PerItem α) (i j : Item) (a : α) :
     (v.set i a).get j = if j = i then a else v.get j := by
   cases i <;> cases j <;> rfl
 
-@[simp] theorem perItem_get_set_self {α : Type} (v : PerItem α) (i : Item) (a : α) :
-    (v.set i a).get i = a := by
-  cases i <;> rfl
-
-theorem perItem_get_set_ne {α : Type} (v : PerItem α) {i j : Item} (a : α) (h : j ≠ i) :
-    (v.set i a).get j = v.get j := by
-  rw [perItem_get_set, ite_eq_right h]
-
 theorem mem_pool_all (p : Pool) : p ∈ Pool.all := by
   cases p <;> simp [Pool.all]
 
@@ -108,19 +92,7 @@ theorem mem_item_all (i : Item) : i ∈ Item.all := by
 theorem mem_splitItem_all (i : SplitItem) : i ∈ SplitItem.all := by
   cases i <;> simp [SplitItem.all]
 
-theorem splitItem_item_inj {i j : SplitItem} : i.item = j.item ↔ i = j := by
-  cases i <;> cases j <;> simp [SplitItem.item]
-
 /-! ## Slots -/
-
-theorem isFree_iff (s : Slot) : s.isFree = true ↔ s.state = .free := by
-  rcases s with ⟨_ | _ | _, _, _⟩ <;> simp [Slot.isFree]
-
-theorem owner?_isSome_iff (s : Slot) : s.owner?.isSome = true ↔ ∃ o, s.state = .allocated o := by
-  rcases s with ⟨_ | _ | _, _, _⟩ <;> simp [Slot.owner?]
-
-theorem isRetired_iff (s : Slot) : s.isRetired = true ↔ s.state = .retired := by
-  rcases s with ⟨_ | _ | _, _, _⟩ <;> simp [Slot.isRetired]
 
 /-- A slot is free, allocated or retired, exactly one of the three. -/
 theorem slot_one_state (s : Slot) :
@@ -178,10 +150,6 @@ theorem liveAt_iff (s : Slot) (g : UInt64) :
 
 @[simp] theorem number_setCounts (t : ObjectTable) (p : Pool) (c : Counts) (q : Pool) :
     (t.setCounts p c).number q = t.number q := rfl
-
-@[simp] theorem poolOf?_setSlot (t : ObjectTable) (p : Pool) (i : Nat) (s : Slot) (n : UInt64) :
-    (t.setSlot p i s).poolOf? n = t.poolOf? n := by
-  simp [ObjectTable.poolOf?]
 
 @[simp] theorem poolOf?_setCounts (t : ObjectTable) (p : Pool) (c : Counts) (n : UInt64) :
     (t.setCounts p c).poolOf? n = t.poolOf? n := rfl
@@ -242,11 +210,6 @@ theorem counts_setCounts (t : ObjectTable) (p : Pool) (c : Counts) (q : Pool) :
 
 theorem slot?_eq_some_iff {t : ObjectTable} {p : Pool} {i : Nat} {s : Slot} :
     t.slot? p i = some s ↔ i < t.capacity p ∧ (t.pools.get p).slots[i]? = some s := by
-  unfold ObjectTable.slot?
-  by_cases h : i < t.capacity p <;> simp [h]
-
-theorem slot?_isSome_iff {t : ObjectTable} {p : Pool} {i : Nat} :
-    (t.slot? p i).isSome ↔ i < t.capacity p ∧ i < (t.pools.get p).slots.length := by
   unfold ObjectTable.slot?
   by_cases h : i < t.capacity p <;> simp [h]
 
@@ -311,13 +274,6 @@ theorem setSlot_setSlot (t : ObjectTable) (p : Pool) (i : Nat) (s s' : Slot) :
 
 /-! ## Counts of slots -/
 
-theorem tally_cons (s : Slot) (l : List Slot) :
-    Counts.tally (s :: l) =
-      ⟨(Counts.tally l).free + (if s.isFree then 1 else 0),
-        (Counts.tally l).allocated + (if s.owner?.isSome then 1 else 0),
-        (Counts.tally l).retired + (if s.isRetired then 1 else 0)⟩ := by
-  simp [Counts.tally, List.countP_cons]
-
 theorem tally_replicate (n : Nat) (s : Slot) :
     Counts.tally (List.replicate n s) =
       ⟨if s.isFree then n else 0, if s.owner?.isSome then n else 0, if s.isRetired then n else 0⟩ := by
@@ -366,10 +322,6 @@ theorem wf_shaped_mem {t : ObjectTable} (ht : t.WellFormed) {p : Pool} {s : Slot
 theorem wf_shaped {t : ObjectTable} (ht : t.WellFormed) {p : Pool} {i : Nat} {s : Slot}
     (hs : t.slot? p i = some s) : s.Shaped p :=
   wf_shaped_mem ht (List.mem_of_getElem? (slot?_eq_some_iff.1 hs).2)
-
-theorem wf_slot?_isSome {t : ObjectTable} (ht : t.WellFormed) {p : Pool} {i : Nat} :
-    (t.slot? p i).isSome ↔ i < t.capacity p := by
-  rw [slot?_isSome_iff, wf_slots_length ht]; simp
 
 /-- On a well-formed table, `slot?` is the slot of the list of the pool. -/
 theorem wf_slot? {t : ObjectTable} (ht : t.WellFormed) (p : Pool) (i : Nat) :
@@ -467,10 +419,6 @@ theorem wellFormed_setKernel {t : ObjectTable} (ht : t.WellFormed) (r : QuotaRec
     ({ t with kernel := r } : ObjectTable).WellFormed := ht
 
 /-! ## Owners -/
-
-theorem mem_ownersIn {t : ObjectTable} {p : Pool} {o : Owner} :
-    o ∈ t.ownersIn p ↔ ∃ s ∈ (t.pools.get p).slots, s.owner? = some o := by
-  simp [ObjectTable.ownersIn, List.mem_filterMap]
 
 theorem ownersIn_setSlot (t : ObjectTable) (p : Pool) (i : Nat) (s : Slot) (q : Pool) :
     (t.setSlot p i s).ownersIn q =
@@ -796,19 +744,6 @@ theorem choose_ok {t : ObjectTable} {n : UInt64} {cls : AllocClass} {i : UInt32}
     obtain ⟨-, hjh, s, hs, hf⟩ := lowestFree_some hl
     have hjc : j < t.capacity p := by omega
     exact ⟨p, j, s, rfl, hs, hf, hjc, rfl, toNat_ofNat_of_lt_capacity hjc⟩
-
-theorem processRef_slot {t : ObjectTable} {i : Nat} (s : Slot) (hi : i < t.capacity .process) :
-    (t.processRef i s).slot.toNat = i :=
-  toNat_ofNat_of_lt_capacity hi
-
-/-- The reference of the process of an allocated slot resolves to that slot. -/
-theorem resolve_processRef {t : ObjectTable} (ht : t.WellFormed) {i : Nat} {s : Slot}
-    (hs : t.slot? .process i = some s) (ho : s.owner?.isSome = true) :
-    t.resolve (t.processRef i s) .process = .ok s := by
-  have hi := (slot?_eq_some_iff.1 hs).1
-  simp only [ObjectTable.resolve, Kind.pool?, ObjectTable.processRef, wf_number_toNat ht,
-    ne_eq, not_true_eq_false, ite_false, toNat_ofNat_of_lt_capacity hi, hs]
-  simp [Slot.liveAt, ho]
 
 /-- The reference that `resolve` accepts for a process is that of its slot. -/
 theorem processRef_of_resolve {t : ObjectTable} {r : ObjectRef} {s : Slot}
