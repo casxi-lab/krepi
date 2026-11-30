@@ -2160,37 +2160,37 @@
       "name": "Krepi.SpecProperties.Objects.NoDanglingOfOwnersLive",
       "theorem": "Krepi.Proofs.Objects.Reachable.noDanglingOfOwnersLive",
       "module": "Krepi.Proofs.Objects.Reachable",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Objects.ReachableWellFormed",
       "theorem": "Krepi.Proofs.Objects.Reachable.reachableWellFormed",
       "module": "Krepi.Proofs.Objects.Reachable",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Objects.ReachableUsagesOwned",
       "theorem": "Krepi.Proofs.Objects.Reachable.reachableUsagesOwned",
       "module": "Krepi.Proofs.Objects.Reachable",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Objects.ReachableUsagesAllocated",
       "theorem": "Krepi.Proofs.Objects.Reachable.reachableUsagesAllocated",
       "module": "Krepi.Proofs.Objects.Reachable",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Objects.ReachableLimitsConserved",
       "theorem": "Krepi.Proofs.Objects.Reachable.reachableLimitsConserved",
       "module": "Krepi.Proofs.Objects.Reachable",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Objects.ReachableNoDangling",
       "theorem": "Krepi.Proofs.Objects.Reachable.reachableNoDangling",
       "module": "Krepi.Proofs.Objects.Reachable",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Objects.CountsAddUp",
