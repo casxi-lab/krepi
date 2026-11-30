@@ -3198,25 +3198,25 @@
       "name": "Krepi.SpecProperties.BudgetLedger.ReachableWellFormed",
       "theorem": "Krepi.Proofs.BudgetLedger.Composed.reachableWellFormed",
       "module": "Krepi.Proofs.BudgetLedger.Composed",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.BudgetLedger.ReachableConserved",
       "theorem": "Krepi.Proofs.BudgetLedger.Composed.reachableConserved",
       "module": "Krepi.Proofs.BudgetLedger.Composed",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.BudgetLedger.ReachableHoldingsByClass",
       "theorem": "Krepi.Proofs.BudgetLedger.Composed.reachableHoldingsByClass",
       "module": "Krepi.Proofs.BudgetLedger.Composed",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.BudgetLedger.ReachableLoansMatch",
       "theorem": "Krepi.Proofs.BudgetLedger.Composed.reachableLoansMatch",
       "module": "Krepi.Proofs.BudgetLedger.Composed",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.BudgetLedger.ClosedFormIsTickModel",

@@ -9,6 +9,7 @@ import Krepi.Proofs.BudgetLedger.ComposedReapLemmas
 import Krepi.Proofs.BudgetLedger.DeliverLemmas
 import Krepi.Proofs.BudgetLedger.FinishLemmas
 import Krepi.Proofs.BudgetLedger.AccountLemmas
+import Krepi.Proofs.BudgetLedger.ComposedReachableLemmas
 
 /-!
 # Budget ledger: proofs about the composed layer
@@ -20,16 +21,22 @@ establishment of its invariants by the state after `ObjectTable::new` and
 `Ledger::new`; for each of the boot of the root, `spawn`, `reap`,
 `deliver`, `finish` and `account`, that it keeps the state well-formed and
 that it keeps Conservation, the holdings by class and the three rules of
-the composition; and the invariants on every reachable state. This module
-does not import the proofs of the invariants of the entries.
+the composition; and the invariants on every reachable state.
 
-Every theorem here is planned: its proof is `sorry` until a proof pull
-request proves it, and `verification/statements.json` registers it as
-`planned`. No proof module imports this one, so that a proved module never
-imports a planned theorem; lemmas that several proof modules share go into
-modules of their own that hold no registered theorem. Mathlib is imported so
-that the gate counts the heartbeats of each theorem. No feature document
-covers the component, so the theorems name no feature ID.
+Every theorem here is proved, as a restatement of lemmas of the helper
+modules below `Krepi.Proofs.BudgetLedger`, which hold no registered
+theorem: the initial state (`ComposedInitLemmas`), one module for each
+transition (`ComposedBootLemmas`, `ComposedSpawnLemmas`,
+`ComposedReapLemmas`, `DeliverLemmas`, `FinishLemmas` and `AccountLemmas`),
+each a conjunction of the state well-formed and every invariant of the
+composed layer, and the reachable states (`ComposedReachableLemmas`), an
+induction over `Composed.Reachable` from the initial state and the lemma of
+each transition. This module imports no other registered module: the
+lemmas about the entries that the transitions use come from helper modules.
+No proof module imports this one; lemmas that several proof modules share
+go into modules of their own that hold no registered theorem. Mathlib is
+imported so that the gate counts the heartbeats of each theorem. No feature
+document covers the component, so the theorems name no feature ID.
 -/
 
 namespace Krepi.Proofs.BudgetLedger.Composed
@@ -197,19 +204,19 @@ public theorem accountLoansMatch : AccountLoansMatch := fun _ _ hw hh hs =>
   (account_stepBy_keeps hw hh hs).2.2.2.2
 
 /-- Proves `ReachableWellFormed`. -/
-public theorem reachableWellFormed : ReachableWellFormed := by
-  sorry
+public theorem reachableWellFormed : ReachableWellFormed :=
+  fun _ h => (composedReachable_keeps h).1
 
 /-- Proves `ReachableConserved`. -/
-public theorem reachableConserved : ReachableConserved := by
-  sorry
+public theorem reachableConserved : ReachableConserved :=
+  fun _ h => (composedReachable_keeps h).2.1.1
 
 /-- Proves `ReachableHoldingsByClass`. -/
-public theorem reachableHoldingsByClass : ReachableHoldingsByClass := by
-  sorry
+public theorem reachableHoldingsByClass : ReachableHoldingsByClass :=
+  fun _ h => (composedReachable_keeps h).2.1.2.1
 
 /-- Proves `ReachableLoansMatch`. -/
-public theorem reachableLoansMatch : ReachableLoansMatch := by
-  sorry
+public theorem reachableLoansMatch : ReachableLoansMatch :=
+  fun _ h => (composedReachable_keeps h).2.2.2.2
 
 end Krepi.Proofs.BudgetLedger.Composed
