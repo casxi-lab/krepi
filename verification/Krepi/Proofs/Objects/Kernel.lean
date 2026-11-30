@@ -2,6 +2,9 @@ module
 
 public import Krepi.SpecProperties.Objects.Invariants
 import Mathlib.Util.CountHeartbeats
+import Krepi.Proofs.Objects.BootRootLemmas
+import Krepi.Proofs.Objects.CreateLemmas
+import Krepi.Proofs.Objects.SpawnLemmas
 
 /-!
 # Objects: proofs about the transitions of the composed layer
@@ -28,112 +31,112 @@ namespace Krepi.Proofs.Objects.Kernel
 open Krepi.SpecProperties.Objects
 
 /-- Proves `BootRootWellFormed`. -/
-public theorem bootRootWellFormed : BootRootWellFormed := by
-  sorry
+public theorem bootRootWellFormed : BootRootWellFormed :=
+  fun _ _ _ _ _ _ _ => bootRoot_wellFormed
 
 /-- Proves `BootRootOwnersLive`. -/
-public theorem bootRootOwnersLive : BootRootOwnersLive := by
-  sorry
+public theorem bootRootOwnersLive : BootRootOwnersLive :=
+  fun _ _ _ _ _ _ _ hs hh h => (bootRoot_holds hs hh h).2.1
 
 /-- Proves `BootRootThreadsMatchProcesses`. -/
-public theorem bootRootThreadsMatchProcesses : BootRootThreadsMatchProcesses := by
-  sorry
+public theorem bootRootThreadsMatchProcesses : BootRootThreadsMatchProcesses :=
+  fun _ _ _ _ _ _ _ hs hh h => (bootRoot_holds hs hh h).2.2.1
 
 /-- Proves `BootRootHeldOnlyLive`. -/
-public theorem bootRootHeldOnlyLive : BootRootHeldOnlyLive := by
-  sorry
+public theorem bootRootHeldOnlyLive : BootRootHeldOnlyLive :=
+  fun _ _ _ _ _ _ _ hs hh h => (bootRoot_holds hs hh h).2.2.2.1
 
 /-- Proves `BootRootGrantsFree`. -/
-public theorem bootRootGrantsFree : BootRootGrantsFree := by
-  sorry
+public theorem bootRootGrantsFree : BootRootGrantsFree :=
+  fun _ _ _ _ _ _ _ hs hh h => (bootRoot_holds hs hh h).2.2.2.2.1
 
 /-- Proves `BootRootRecordsWithinLimits`. -/
-public theorem bootRootRecordsWithinLimits : BootRootRecordsWithinLimits := by
-  sorry
+public theorem bootRootRecordsWithinLimits : BootRootRecordsWithinLimits :=
+  fun _ _ _ _ _ _ _ hs hh h => (bootRoot_holds hs hh h).2.2.2.2.2.1
 
 /-- Proves `BootRootUsagesOwned`. -/
-public theorem bootRootUsagesOwned : BootRootUsagesOwned := by
-  sorry
+public theorem bootRootUsagesOwned : BootRootUsagesOwned :=
+  fun _ _ _ _ _ _ _ hs hh h => (bootRoot_holds hs hh h).2.2.2.2.2.2.1
 
 /-- Proves `BootRootUsagesAllocated`. -/
-public theorem bootRootUsagesAllocated : BootRootUsagesAllocated := by
-  sorry
+public theorem bootRootUsagesAllocated : BootRootUsagesAllocated :=
+  fun _ _ _ _ _ _ _ hs hh h => (bootRoot_holds hs hh h).2.2.2.2.2.2.2.1
 
 /-- Proves `BootRootLimitsConserved`. -/
-public theorem bootRootLimitsConserved : BootRootLimitsConserved := by
-  sorry
+public theorem bootRootLimitsConserved : BootRootLimitsConserved :=
+  fun _ _ _ _ _ _ _ hs hh h => (bootRoot_holds hs hh h).2.2.2.2.2.2.2.2
 
 /-- Proves `CreateWellFormed`. -/
-public theorem createWellFormed : CreateWellFormed := by
-  sorry
+public theorem createWellFormed : CreateWellFormed :=
+  fun _ _ _ _ _ _ => create_wellFormed
 
 /-- Proves `CreateOwnersLive`. -/
-public theorem createOwnersLive : CreateOwnersLive := by
-  sorry
+public theorem createOwnersLive : CreateOwnersLive :=
+  fun _ _ _ _ _ _ hs hh h => (create_holds hs hh h).2.1
 
 /-- Proves `CreateThreadsMatchProcesses`. -/
-public theorem createThreadsMatchProcesses : CreateThreadsMatchProcesses := by
-  sorry
+public theorem createThreadsMatchProcesses : CreateThreadsMatchProcesses :=
+  fun _ _ _ _ _ _ hs hh h => (create_holds hs hh h).2.2.1
 
 /-- Proves `CreateHeldOnlyLive`. -/
-public theorem createHeldOnlyLive : CreateHeldOnlyLive := by
-  sorry
+public theorem createHeldOnlyLive : CreateHeldOnlyLive :=
+  fun _ _ _ _ _ _ hs hh h => (create_holds hs hh h).2.2.2.1
 
 /-- Proves `CreateGrantsFree`. -/
-public theorem createGrantsFree : CreateGrantsFree := by
-  sorry
+public theorem createGrantsFree : CreateGrantsFree :=
+  fun _ _ _ _ _ _ hs hh h => (create_holds hs hh h).2.2.2.2.1
 
 /-- Proves `CreateRecordsWithinLimits`. -/
-public theorem createRecordsWithinLimits : CreateRecordsWithinLimits := by
-  sorry
+public theorem createRecordsWithinLimits : CreateRecordsWithinLimits :=
+  fun _ _ _ _ _ _ hs hh h => (create_holds hs hh h).2.2.2.2.2.1
 
 /-- Proves `CreateUsagesOwned`. -/
-public theorem createUsagesOwned : CreateUsagesOwned := by
-  sorry
+public theorem createUsagesOwned : CreateUsagesOwned :=
+  fun _ _ _ _ _ _ hs hh h => (create_holds hs hh h).2.2.2.2.2.2.1
 
 /-- Proves `CreateUsagesAllocated`. -/
-public theorem createUsagesAllocated : CreateUsagesAllocated := by
-  sorry
+public theorem createUsagesAllocated : CreateUsagesAllocated :=
+  fun _ _ _ _ _ _ hs hh h => (create_holds hs hh h).2.2.2.2.2.2.2.1
 
 /-- Proves `CreateLimitsConserved`. -/
-public theorem createLimitsConserved : CreateLimitsConserved := by
-  sorry
+public theorem createLimitsConserved : CreateLimitsConserved :=
+  fun _ _ _ _ _ _ hs hh h => (create_holds hs hh h).2.2.2.2.2.2.2.2
 
 /-- Proves `SpawnWellFormed`. -/
-public theorem spawnWellFormed : SpawnWellFormed := by
-  sorry
+public theorem spawnWellFormed : SpawnWellFormed :=
+  fun _ _ _ _ _ _ _ => spawn_wellFormed
 
 /-- Proves `SpawnOwnersLive`. -/
-public theorem spawnOwnersLive : SpawnOwnersLive := by
-  sorry
+public theorem spawnOwnersLive : SpawnOwnersLive :=
+  fun _ _ _ _ _ _ _ hs hh h => (spawn_holds hs hh h).2.1
 
 /-- Proves `SpawnThreadsMatchProcesses`. -/
-public theorem spawnThreadsMatchProcesses : SpawnThreadsMatchProcesses := by
-  sorry
+public theorem spawnThreadsMatchProcesses : SpawnThreadsMatchProcesses :=
+  fun _ _ _ _ _ _ _ hs hh h => (spawn_holds hs hh h).2.2.1
 
 /-- Proves `SpawnHeldOnlyLive`. -/
-public theorem spawnHeldOnlyLive : SpawnHeldOnlyLive := by
-  sorry
+public theorem spawnHeldOnlyLive : SpawnHeldOnlyLive :=
+  fun _ _ _ _ _ _ _ hs hh h => (spawn_holds hs hh h).2.2.2.1
 
 /-- Proves `SpawnGrantsFree`. -/
-public theorem spawnGrantsFree : SpawnGrantsFree := by
-  sorry
+public theorem spawnGrantsFree : SpawnGrantsFree :=
+  fun _ _ _ _ _ _ _ hs hh h => (spawn_holds hs hh h).2.2.2.2.1
 
 /-- Proves `SpawnRecordsWithinLimits`. -/
-public theorem spawnRecordsWithinLimits : SpawnRecordsWithinLimits := by
-  sorry
+public theorem spawnRecordsWithinLimits : SpawnRecordsWithinLimits :=
+  fun _ _ _ _ _ _ _ hs hh h => (spawn_holds hs hh h).2.2.2.2.2.1
 
 /-- Proves `SpawnUsagesOwned`. -/
-public theorem spawnUsagesOwned : SpawnUsagesOwned := by
-  sorry
+public theorem spawnUsagesOwned : SpawnUsagesOwned :=
+  fun _ _ _ _ _ _ _ hs hh h => (spawn_holds hs hh h).2.2.2.2.2.2.1
 
 /-- Proves `SpawnUsagesAllocated`. -/
-public theorem spawnUsagesAllocated : SpawnUsagesAllocated := by
-  sorry
+public theorem spawnUsagesAllocated : SpawnUsagesAllocated :=
+  fun _ _ _ _ _ _ _ hs hh h => (spawn_holds hs hh h).2.2.2.2.2.2.2.1
 
 /-- Proves `SpawnLimitsConserved`. -/
-public theorem spawnLimitsConserved : SpawnLimitsConserved := by
-  sorry
+public theorem spawnLimitsConserved : SpawnLimitsConserved :=
+  fun _ _ _ _ _ _ _ hs hh h => (spawn_holds hs hh h).2.2.2.2.2.2.2.2
 
 /-- Proves `ReleaseObjectWellFormed`. -/
 public theorem releaseObjectWellFormed : ReleaseObjectWellFormed := by
