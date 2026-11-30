@@ -114,8 +114,7 @@ theorem reap_lender {c : Composed} (h : c.LoansMatch) {j : Nat} {src : Source} (
   exact ⟨i, hi, hp, h1.2.symm⟩
 
 /-- The owner of every source is the reference of a slot that has lent its
-context and has no source: by induction on the depth of the source, along
-the lenders. -/
+context: by induction on the depth of the source, along the lenders. -/
 theorem reap_owner_lent {c : Composed} (h : c.LoansMatch) (d : Nat) :
     ∀ j X, j < c.slots → (c.state.recordAt j).source = some ⟨X, d⟩ →
       ∃ i < c.slots, c.lentAt i ≠ none ∧ X = threadRef c.state.table i := by

@@ -18,8 +18,9 @@ the writes of each write entry, a loan that moves no credit, a charge to
 the owner of the context, the dispatch credit of the context and the tokens
 of the executing CPU.
 
-Every theorem here is proved, each from the lemmas of the modules that it
-imports, which hold no registered theorem: the closed form and bringing up
+Every theorem here is proved, from the lemmas of the modules that it
+imports, which hold no registered theorem, or directly by `rfl` and case
+analysis (the tokens of the executing CPU): the closed form and bringing up
 to date (`ClosedFormLemmas`), the errors of each entry (`FailureLemmas`),
 the writes of each entry (`WritesLemmas`) and the owner of the context
 (`ContextLemmas`). No proof module imports this one; lemmas that several
