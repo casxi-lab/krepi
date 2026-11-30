@@ -2,6 +2,10 @@ module
 
 public import Krepi.SpecProperties.BudgetLedger.Invariants
 import Mathlib.Util.CountHeartbeats
+import Krepi.Proofs.BudgetLedger.ComposedInitLemmas
+import Krepi.Proofs.BudgetLedger.ComposedBootLemmas
+import Krepi.Proofs.BudgetLedger.ComposedSpawnLemmas
+import Krepi.Proofs.BudgetLedger.ComposedReapLemmas
 
 /-!
 # Budget ledger: proofs about the composed layer
@@ -30,92 +34,92 @@ namespace Krepi.Proofs.BudgetLedger.Composed
 open Krepi.SpecProperties.BudgetLedger
 
 /-- Proves `ComposedInitWellFormed`. -/
-public theorem composedInitWellFormed : ComposedInitWellFormed := by
-  sorry
+public theorem composedInitWellFormed : ComposedInitWellFormed :=
+  fun _ _ _ _ _ _ _ _ ht hl => (composedInit_keeps ht hl).1
 
 /-- Proves `ComposedInitFreeCleared`. -/
-public theorem composedInitFreeCleared : ComposedInitFreeCleared := by
-  sorry
+public theorem composedInitFreeCleared : ComposedInitFreeCleared :=
+  fun _ _ _ _ _ _ _ _ ht hl => (composedInit_keeps ht hl).2.2.1
 
 /-- Proves `ComposedInitCreatorsLive`. -/
-public theorem composedInitCreatorsLive : ComposedInitCreatorsLive := by
-  sorry
+public theorem composedInitCreatorsLive : ComposedInitCreatorsLive :=
+  fun _ _ _ _ _ _ _ _ ht hl => (composedInit_keeps ht hl).2.2.2.1
 
 /-- Proves `ComposedInitLoansMatch`. -/
-public theorem composedInitLoansMatch : ComposedInitLoansMatch := by
-  sorry
+public theorem composedInitLoansMatch : ComposedInitLoansMatch :=
+  fun _ _ _ _ _ _ _ _ ht hl => (composedInit_keeps ht hl).2.2.2.2
 
 /-- Proves `BootRootWellFormed`. -/
-public theorem bootRootWellFormed : BootRootWellFormed := by
-  sorry
+public theorem bootRootWellFormed : BootRootWellFormed :=
+  fun _ _ hw h => bootRoot_stepBy_wellFormed hw h
 
 /-- Proves `BootRootConserved`. -/
-public theorem bootRootConserved : BootRootConserved := by
-  sorry
+public theorem bootRootConserved : BootRootConserved :=
+  fun _ _ hw hh h => (bootRoot_stepBy_keeps hw hh h).2.1.1
 
 /-- Proves `BootRootHoldingsByClass`. -/
-public theorem bootRootHoldingsByClass : BootRootHoldingsByClass := by
-  sorry
+public theorem bootRootHoldingsByClass : BootRootHoldingsByClass :=
+  fun _ _ hw hh h => (bootRoot_stepBy_keeps hw hh h).2.1.2.1
 
 /-- Proves `BootRootFreeCleared`. -/
-public theorem bootRootFreeCleared : BootRootFreeCleared := by
-  sorry
+public theorem bootRootFreeCleared : BootRootFreeCleared :=
+  fun _ _ hw hh h => (bootRoot_stepBy_keeps hw hh h).2.2.1
 
 /-- Proves `BootRootCreatorsLive`. -/
-public theorem bootRootCreatorsLive : BootRootCreatorsLive := by
-  sorry
+public theorem bootRootCreatorsLive : BootRootCreatorsLive :=
+  fun _ _ hw hh h => (bootRoot_stepBy_keeps hw hh h).2.2.2.1
 
 /-- Proves `BootRootLoansMatch`. -/
-public theorem bootRootLoansMatch : BootRootLoansMatch := by
-  sorry
+public theorem bootRootLoansMatch : BootRootLoansMatch :=
+  fun _ _ hw hh h => (bootRoot_stepBy_keeps hw hh h).2.2.2.2
 
 /-- Proves `SpawnWellFormed`. -/
-public theorem spawnWellFormed : SpawnWellFormed := by
-  sorry
+public theorem spawnWellFormed : SpawnWellFormed :=
+  fun _ _ hw h => spawn_stepBy_wellFormed hw h
 
 /-- Proves `SpawnConserved`. -/
-public theorem spawnConserved : SpawnConserved := by
-  sorry
+public theorem spawnConserved : SpawnConserved :=
+  fun _ _ hw hh h => (spawn_stepBy_keeps hw hh h).2.1.1
 
 /-- Proves `SpawnHoldingsByClass`. -/
-public theorem spawnHoldingsByClass : SpawnHoldingsByClass := by
-  sorry
+public theorem spawnHoldingsByClass : SpawnHoldingsByClass :=
+  fun _ _ hw hh h => (spawn_stepBy_keeps hw hh h).2.1.2.1
 
 /-- Proves `SpawnFreeCleared`. -/
-public theorem spawnFreeCleared : SpawnFreeCleared := by
-  sorry
+public theorem spawnFreeCleared : SpawnFreeCleared :=
+  fun _ _ hw hh h => (spawn_stepBy_keeps hw hh h).2.2.1
 
 /-- Proves `SpawnCreatorsLive`. -/
-public theorem spawnCreatorsLive : SpawnCreatorsLive := by
-  sorry
+public theorem spawnCreatorsLive : SpawnCreatorsLive :=
+  fun _ _ hw hh h => (spawn_stepBy_keeps hw hh h).2.2.2.1
 
 /-- Proves `SpawnLoansMatch`. -/
-public theorem spawnLoansMatch : SpawnLoansMatch := by
-  sorry
+public theorem spawnLoansMatch : SpawnLoansMatch :=
+  fun _ _ hw hh h => (spawn_stepBy_keeps hw hh h).2.2.2.2
 
 /-- Proves `ReapWellFormed`. -/
-public theorem reapWellFormed : ReapWellFormed := by
-  sorry
+public theorem reapWellFormed : ReapWellFormed :=
+  fun _ _ hw h => reap_stepBy_wellFormed hw h
 
 /-- Proves `ReapConserved`. -/
-public theorem reapConserved : ReapConserved := by
-  sorry
+public theorem reapConserved : ReapConserved :=
+  fun _ _ hw hh h => (reap_stepBy_keeps hw hh h).2.1.1
 
 /-- Proves `ReapHoldingsByClass`. -/
-public theorem reapHoldingsByClass : ReapHoldingsByClass := by
-  sorry
+public theorem reapHoldingsByClass : ReapHoldingsByClass :=
+  fun _ _ hw hh h => (reap_stepBy_keeps hw hh h).2.1.2.1
 
 /-- Proves `ReapFreeCleared`. -/
-public theorem reapFreeCleared : ReapFreeCleared := by
-  sorry
+public theorem reapFreeCleared : ReapFreeCleared :=
+  fun _ _ hw hh h => (reap_stepBy_keeps hw hh h).2.2.1
 
 /-- Proves `ReapCreatorsLive`. -/
-public theorem reapCreatorsLive : ReapCreatorsLive := by
-  sorry
+public theorem reapCreatorsLive : ReapCreatorsLive :=
+  fun _ _ hw hh h => (reap_stepBy_keeps hw hh h).2.2.2.1
 
 /-- Proves `ReapLoansMatch`. -/
-public theorem reapLoansMatch : ReapLoansMatch := by
-  sorry
+public theorem reapLoansMatch : ReapLoansMatch :=
+  fun _ _ hw hh h => (reap_stepBy_keeps hw hh h).2.2.2.2
 
 /-- Proves `DeliverWellFormed`. -/
 public theorem deliverWellFormed : DeliverWellFormed := by

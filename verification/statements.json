@@ -2958,133 +2958,133 @@
       "name": "Krepi.SpecProperties.BudgetLedger.ComposedInitWellFormed",
       "theorem": "Krepi.Proofs.BudgetLedger.Composed.composedInitWellFormed",
       "module": "Krepi.Proofs.BudgetLedger.Composed",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.BudgetLedger.ComposedInitFreeCleared",
       "theorem": "Krepi.Proofs.BudgetLedger.Composed.composedInitFreeCleared",
       "module": "Krepi.Proofs.BudgetLedger.Composed",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.BudgetLedger.ComposedInitCreatorsLive",
       "theorem": "Krepi.Proofs.BudgetLedger.Composed.composedInitCreatorsLive",
       "module": "Krepi.Proofs.BudgetLedger.Composed",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.BudgetLedger.ComposedInitLoansMatch",
       "theorem": "Krepi.Proofs.BudgetLedger.Composed.composedInitLoansMatch",
       "module": "Krepi.Proofs.BudgetLedger.Composed",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.BudgetLedger.BootRootWellFormed",
       "theorem": "Krepi.Proofs.BudgetLedger.Composed.bootRootWellFormed",
       "module": "Krepi.Proofs.BudgetLedger.Composed",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.BudgetLedger.BootRootConserved",
       "theorem": "Krepi.Proofs.BudgetLedger.Composed.bootRootConserved",
       "module": "Krepi.Proofs.BudgetLedger.Composed",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.BudgetLedger.BootRootHoldingsByClass",
       "theorem": "Krepi.Proofs.BudgetLedger.Composed.bootRootHoldingsByClass",
       "module": "Krepi.Proofs.BudgetLedger.Composed",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.BudgetLedger.BootRootFreeCleared",
       "theorem": "Krepi.Proofs.BudgetLedger.Composed.bootRootFreeCleared",
       "module": "Krepi.Proofs.BudgetLedger.Composed",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.BudgetLedger.BootRootCreatorsLive",
       "theorem": "Krepi.Proofs.BudgetLedger.Composed.bootRootCreatorsLive",
       "module": "Krepi.Proofs.BudgetLedger.Composed",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.BudgetLedger.BootRootLoansMatch",
       "theorem": "Krepi.Proofs.BudgetLedger.Composed.bootRootLoansMatch",
       "module": "Krepi.Proofs.BudgetLedger.Composed",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.BudgetLedger.SpawnWellFormed",
       "theorem": "Krepi.Proofs.BudgetLedger.Composed.spawnWellFormed",
       "module": "Krepi.Proofs.BudgetLedger.Composed",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.BudgetLedger.SpawnConserved",
       "theorem": "Krepi.Proofs.BudgetLedger.Composed.spawnConserved",
       "module": "Krepi.Proofs.BudgetLedger.Composed",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.BudgetLedger.SpawnHoldingsByClass",
       "theorem": "Krepi.Proofs.BudgetLedger.Composed.spawnHoldingsByClass",
       "module": "Krepi.Proofs.BudgetLedger.Composed",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.BudgetLedger.SpawnFreeCleared",
       "theorem": "Krepi.Proofs.BudgetLedger.Composed.spawnFreeCleared",
       "module": "Krepi.Proofs.BudgetLedger.Composed",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.BudgetLedger.SpawnCreatorsLive",
       "theorem": "Krepi.Proofs.BudgetLedger.Composed.spawnCreatorsLive",
       "module": "Krepi.Proofs.BudgetLedger.Composed",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.BudgetLedger.SpawnLoansMatch",
       "theorem": "Krepi.Proofs.BudgetLedger.Composed.spawnLoansMatch",
       "module": "Krepi.Proofs.BudgetLedger.Composed",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.BudgetLedger.ReapWellFormed",
       "theorem": "Krepi.Proofs.BudgetLedger.Composed.reapWellFormed",
       "module": "Krepi.Proofs.BudgetLedger.Composed",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.BudgetLedger.ReapConserved",
       "theorem": "Krepi.Proofs.BudgetLedger.Composed.reapConserved",
       "module": "Krepi.Proofs.BudgetLedger.Composed",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.BudgetLedger.ReapHoldingsByClass",
       "theorem": "Krepi.Proofs.BudgetLedger.Composed.reapHoldingsByClass",
       "module": "Krepi.Proofs.BudgetLedger.Composed",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.BudgetLedger.ReapFreeCleared",
       "theorem": "Krepi.Proofs.BudgetLedger.Composed.reapFreeCleared",
       "module": "Krepi.Proofs.BudgetLedger.Composed",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.BudgetLedger.ReapCreatorsLive",
       "theorem": "Krepi.Proofs.BudgetLedger.Composed.reapCreatorsLive",
       "module": "Krepi.Proofs.BudgetLedger.Composed",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.BudgetLedger.ReapLoansMatch",
       "theorem": "Krepi.Proofs.BudgetLedger.Composed.reapLoansMatch",
       "module": "Krepi.Proofs.BudgetLedger.Composed",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.BudgetLedger.DeliverWellFormed",
