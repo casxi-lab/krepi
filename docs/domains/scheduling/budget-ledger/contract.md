@@ -18,8 +18,9 @@ when a loan is made and withdrawn belongs to the
 the creation and the reap of the thread of a process belong to the modules
 `creation` and `lifecycle` (planned), which compose the admission and the
 release of this page. The observable behaviour that these rules serve,
-with its evidence, is in the [requirements](requirements.md), the other
-document of the component.
+with its evidence, is in the [requirements](requirements.md). The
+[specification](specification.md) states these rules in Lean, and the
+[proof path](proof.md) plans the proof of the code against it.
 
 ## Terms
 
@@ -492,13 +493,15 @@ ceiling of `borrower`.
   sets its effective class to its own class, and gives `withdrawn`; for a
   record without a source it writes nothing and gives `none`. When a call
   ends, for any reason, the IPC component withdraws its receiver and each
-  thread downstream of it, at most `MAX_LOAN_DEPTH` withdrawals, and leaves
-  the loans upstream as they are; a downstream thread stays blocked in its
-  own call, with no context lent to it, until that call ends. For a thread
-  that is ready or running when a loan or a withdrawal changes its
-  context, the IPC component calls `requeue` of the scheduler, which
-  charges a running dispatch up to that time and moves the thread to the
-  run queue of its effective class
+  thread downstream of it, the threads that hold the context that the call
+  lent ([chain of a call](../../ipc-waits/ipc/contract.md#terms)), at most
+  `MAX_LOAN_DEPTH` withdrawals, and leaves the loans upstream as they are;
+  a withdrawn thread that waits for the reply of a call of its own stays
+  blocked in that call, with no context lent to it, until that call ends.
+  For a thread that is ready or running when a loan or a withdrawal
+  changes its context, the IPC component calls `requeue` of the scheduler,
+  which charges a running dispatch up to that time and moves the thread to
+  the run queue of its effective class
   ([run queues](../scheduler/contract.md#run-queues)).
 - **Full return.** Every end of a call, by reply, timeout, kill, revocation
   or peer closure, withdraws in the same way: the owner's context returns
@@ -546,8 +549,10 @@ ceiling of `borrower`.
   kernel state after any failed operation equals the state before it. There
   is no exception. An error of `Ledger::new` stops the boot before any
   entry from EL0.
-- **Results.** `withdraw` has no error: a record without a source is its
-  result `none`. `charge`, `replenish`, `available` and `cpu_time` have no
+- **Results.** `withdraw` has no error of its own: a record without a
+  source is its result `none`, and a reference that does not resolve gives
+  the error of its resolution, as for every entry that takes a thread.
+  `withdraw`, `charge`, `replenish`, `available` and `cpu_time` have no
   error of their own beyond those of the resolution of their thread, which
   their callers never meet.
 - **Names.** The names are those of this contract; the numeric values of
@@ -702,7 +707,8 @@ counts these items with the settlement of the call.
   multicore interleaving that [ND-03](../../../security.md#nd-03) allows;
   for each such order, the rules of this page fix the result.
 
-The component leaves no other choice open.
+The component leaves no other choice open, and its
+[specification](specification.md) leaves none either.
 
 ## State fields
 
@@ -747,7 +753,10 @@ threads of a chain of loans. No lock order is stated here.
   a margin that add up to the period accepted and to one tick more refused;
   a margin that rounds up and caps that round down at a frequency that
   does not divide $10^6$. For each pair of consecutive checks whose errors
-  differ, parameters that break both give the error of the earlier.
+  differ, parameters that break both give the error of the earlier. Checks
+  1 and 2 cannot fail together, since at the frequency 0 every parameter
+  converts to 0 ticks; for that pair, the frequency 0 with a parameter
+  whose ticks overflow at another frequency gives `InvalidConfiguration`.
 - Closed form: a property test with fixed seeds compares `charge` with an
   independent model that charges one tick at a time, for periods from 1 to
   1,000, budgets from 0 to the period, `spent` from 0 to three periods and
@@ -810,11 +819,14 @@ threads of a chain of loans. No lock order is stated here.
 ## Open obligations
 
 The module `ledger` has no `unsafe` code, no assembly and no MMIO, and its
-entries are to be covered by its targets. An entry that a later contract
-adds to the ledger beyond the entries of this page is an open obligation of
-the contract that adds it, carried by the proof of object lifetimes, waits
-and sequential composition, by release 0.2. The entries receive the ledger
-of the executing CPU from an adapter of the architecture crate
+entries are those that the [specification](specification.md) of the
+component covers and the planned target `budget-ledger` of its
+[proof path](proof.md) is to prove, so they have no row here. An entry
+that a later contract adds to the ledger beyond the entries of this page
+is an open obligation of the contract that adds it, carried by the proof of
+object lifetimes, waits and sequential composition, by release 0.2. The
+entries receive the ledger of the executing CPU from an adapter of the
+architecture crate
 ([rule 8](../../../conventions/provable-subset.md#8-no-interior-mutability));
 finding the per-CPU record and masking interrupts is the row of the
 [objects contract](../../objects-capabilities/objects/contract.md#open-obligations)
@@ -829,8 +841,12 @@ for that record, and the lending of the ledger is the row below.
 The vectors are host tests of the prototype tree at
 `prototype@ec8305c618a8f4e84e0707fa56beac5673f4675e`, 45 in all. Their
 expected outputs are those that the test bodies assert, written in the
-rules of this page. The vectors are not yet in a file of the repository,
-so the section holds no `vectors` block.
+rules of this page. The vector file is the one that the block below names;
+the replay is named once the host tests write their results.
+
+```vectors
+vectors = "verification/vectors/scheduling/budget-ledger.vectors"
+```
 
 | File | Vectors |
 | --- | ---: |

@@ -610,6 +610,121 @@
         "Krepi.Spec.Context.Witnesses.validatePcBeforeSp",
         "Krepi.Spec.Context.Witnesses.validateSpBeforePstate"
       ]
+    },
+    {
+      "module": "Krepi.Spec.BudgetLedger.Basic",
+      "feature": null,
+      "theorems": []
+    },
+    {
+      "module": "Krepi.Spec.BudgetLedger.Ledger",
+      "feature": null,
+      "theorems": []
+    },
+    {
+      "module": "Krepi.Spec.BudgetLedger.State",
+      "feature": null,
+      "theorems": []
+    },
+    {
+      "module": "Krepi.Spec.BudgetLedger.Replenish",
+      "feature": null,
+      "theorems": []
+    },
+    {
+      "module": "Krepi.Spec.BudgetLedger.Charge",
+      "feature": null,
+      "theorems": []
+    },
+    {
+      "module": "Krepi.Spec.BudgetLedger.Admission",
+      "feature": null,
+      "theorems": []
+    },
+    {
+      "module": "Krepi.Spec.BudgetLedger.Lending",
+      "feature": null,
+      "theorems": []
+    },
+    {
+      "module": "Krepi.Spec.BudgetLedger.Tokens",
+      "feature": null,
+      "theorems": [
+        "Krepi.Spec.BudgetLedger.TokenWitnesses.executingEnables",
+        "Krepi.Spec.BudgetLedger.TokenWitnesses.missingTokenDisables"
+      ]
+    },
+    {
+      "module": "Krepi.Spec.BudgetLedger.Composed",
+      "feature": null,
+      "theorems": [
+        "Krepi.Spec.BudgetLedger.ComposedWitnesses.bootRootOk",
+        "Krepi.Spec.BudgetLedger.ComposedWitnesses.bootRootRejected",
+        "Krepi.Spec.BudgetLedger.ComposedWitnesses.spawnOk",
+        "Krepi.Spec.BudgetLedger.ComposedWitnesses.spawnRejected",
+        "Krepi.Spec.BudgetLedger.ComposedWitnesses.deliverOk",
+        "Krepi.Spec.BudgetLedger.ComposedWitnesses.deliverRejected",
+        "Krepi.Spec.BudgetLedger.ComposedWitnesses.finishOk",
+        "Krepi.Spec.BudgetLedger.ComposedWitnesses.finishRejected",
+        "Krepi.Spec.BudgetLedger.ComposedWitnesses.finishNested",
+        "Krepi.Spec.BudgetLedger.ComposedWitnesses.accountOk",
+        "Krepi.Spec.BudgetLedger.ComposedWitnesses.accountRejected",
+        "Krepi.Spec.BudgetLedger.ComposedWitnesses.reapOk",
+        "Krepi.Spec.BudgetLedger.ComposedWitnesses.reapRejected",
+        "Krepi.Spec.BudgetLedger.ComposedWitnesses.reachableReaped"
+      ]
+    },
+    {
+      "module": "Krepi.Spec.BudgetLedger.Witnesses",
+      "feature": null,
+      "theorems": [
+        "Krepi.Spec.BudgetLedger.Witnesses.newOk",
+        "Krepi.Spec.BudgetLedger.Witnesses.admitRootOk",
+        "Krepi.Spec.BudgetLedger.Witnesses.admitOk",
+        "Krepi.Spec.BudgetLedger.Witnesses.releaseOk",
+        "Krepi.Spec.BudgetLedger.Witnesses.chargeOk",
+        "Krepi.Spec.BudgetLedger.Witnesses.replenishOk",
+        "Krepi.Spec.BudgetLedger.Witnesses.lendOk",
+        "Krepi.Spec.BudgetLedger.Witnesses.withdrawOk",
+        "Krepi.Spec.BudgetLedger.Witnesses.availableOk",
+        "Krepi.Spec.BudgetLedger.Witnesses.cpuTimeOk",
+        "Krepi.Spec.BudgetLedger.Witnesses.newInvalidConfiguration",
+        "Krepi.Spec.BudgetLedger.Witnesses.newOverflow",
+        "Krepi.Spec.BudgetLedger.Witnesses.admitRootWrongPool",
+        "Krepi.Spec.BudgetLedger.Witnesses.admitRootStaleReference",
+        "Krepi.Spec.BudgetLedger.Witnesses.admitRootAdmissionRejected",
+        "Krepi.Spec.BudgetLedger.Witnesses.admitInvalidConfiguration",
+        "Krepi.Spec.BudgetLedger.Witnesses.admitWrongPool",
+        "Krepi.Spec.BudgetLedger.Witnesses.admitStaleReference",
+        "Krepi.Spec.BudgetLedger.Witnesses.admitAdmissionRejected",
+        "Krepi.Spec.BudgetLedger.Witnesses.releaseWrongPool",
+        "Krepi.Spec.BudgetLedger.Witnesses.releaseStaleReference",
+        "Krepi.Spec.BudgetLedger.Witnesses.releaseOutstandingLoan",
+        "Krepi.Spec.BudgetLedger.Witnesses.chargeWrongPool",
+        "Krepi.Spec.BudgetLedger.Witnesses.chargeStaleReference",
+        "Krepi.Spec.BudgetLedger.Witnesses.replenishWrongPool",
+        "Krepi.Spec.BudgetLedger.Witnesses.replenishStaleReference",
+        "Krepi.Spec.BudgetLedger.Witnesses.lendWrongPool",
+        "Krepi.Spec.BudgetLedger.Witnesses.lendStaleReference",
+        "Krepi.Spec.BudgetLedger.Witnesses.lendOutstandingLoan",
+        "Krepi.Spec.BudgetLedger.Witnesses.lendLoanDepth",
+        "Krepi.Spec.BudgetLedger.Witnesses.withdrawWrongPool",
+        "Krepi.Spec.BudgetLedger.Witnesses.withdrawStaleReference",
+        "Krepi.Spec.BudgetLedger.Witnesses.availableWrongPool",
+        "Krepi.Spec.BudgetLedger.Witnesses.availableStaleReference",
+        "Krepi.Spec.BudgetLedger.Witnesses.cpuTimeWrongPool",
+        "Krepi.Spec.BudgetLedger.Witnesses.cpuTimeStaleReference",
+        "Krepi.Spec.BudgetLedger.Witnesses.newFrequencyBeforeOverflow",
+        "Krepi.Spec.BudgetLedger.Witnesses.newOverflowBeforePeriod",
+        "Krepi.Spec.BudgetLedger.Witnesses.admitRootResolutionBeforeFlag",
+        "Krepi.Spec.BudgetLedger.Witnesses.admitFormBeforeResolution",
+        "Krepi.Spec.BudgetLedger.Witnesses.admitResolutionBeforeHolding",
+        "Krepi.Spec.BudgetLedger.Witnesses.releaseResolutionBeforeLoan",
+        "Krepi.Spec.BudgetLedger.Witnesses.lendResolutionBeforeLoan",
+        "Krepi.Spec.BudgetLedger.Witnesses.lendLoanBeforeDepth",
+        "Krepi.Spec.BudgetLedger.Witnesses.notAlwaysRejecting",
+        "Krepi.Spec.BudgetLedger.Witnesses.notAlwaysSucceeding"
+      ]
     }
   ],
   "targets": [
@@ -2993,6 +3108,24 @@
         "krepi_kernel::context::Context::validate",
         "krepi_kernel::context::Context::set_return_values",
         "krepi_kernel::context::Context::set_return_registers"
+      ]
+    },
+    {
+      "name": "budget-ledger",
+      "state": "planned",
+      "module": "BudgetLedger",
+      "feature": null,
+      "description": "The module ledger of the provable core: the ledger of each CPU with its period, its class caps and the ledger of each class, the budget record of each thread with its holdings, its credit and its CPU time, the charge of a stopped dispatch with the debt of an overrun, the replenishment at period boundaries, the admission that carves the holdings of a new thread from those of its creator and the release that returns them, and the loan of a caller's context to the service of its call and its withdrawal. The roots are the nine functions of the entry table of the component's contract; the value types are reached through them, and the adapter that lends the ledger of the executing CPU is not part of the target. Each root refines its specification below Krepi.Spec.BudgetLedger under the premises that the proof path states: it returns the value that the specification gives, or the error that it gives in the same order, for every input of its machine widths, and a write entry that fails writes nothing. The composed layer of the specification is not refined by the target. Planned: the functions do not exist yet, and the target names the roots that the contract of the component fixes.",
+      "start_from": [
+        "krepi_kernel::ledger::Ledger::new",
+        "krepi_kernel::ledger::admit",
+        "krepi_kernel::ledger::release",
+        "krepi_kernel::ledger::charge",
+        "krepi_kernel::ledger::replenish",
+        "krepi_kernel::ledger::lend",
+        "krepi_kernel::ledger::withdraw",
+        "krepi_kernel::ledger::available",
+        "krepi_kernel::ledger::cpu_time"
       ]
     }
   ]

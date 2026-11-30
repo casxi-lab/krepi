@@ -78,8 +78,10 @@ checks hold at their limits, and replenishment of a ledger whose epoch is
 - **Entry points.** `Ledger::new` (planned).
 - **Contract.** [Classes](contract.md#classes) and
   [Replenishment](contract.md#replenishment).
-- **Specification.** None: the component has no specification.
-- **Proof path.** None: the component has no proof path.
+- **Specification.** [LEDG-R01](specification.md#ledg-r01) of the
+  specification.
+- **Proof path.** The target `budget-ledger`, registered as planned
+  ([proof path](proof.md#budget-ledger)).
 - **Evidence.** The frozen vector `scheduler-budget-8` as a host test, and
   the host tests of the boot checks of the
   [contract](contract.md#testing-obligations). They show the conversion and
@@ -101,8 +103,10 @@ class of the context.
 - **Entry points.** `ledger::charge` and `ledger::available` (planned).
 - **Contract.** [Classes](contract.md#classes) and
   [Charging and debt](contract.md#charging-and-debt).
-- **Specification.** None: the component has no specification.
-- **Proof path.** None: the component has no proof path.
+- **Specification.** [LEDG-R02](specification.md#ledg-r02) of the
+  specification.
+- **Proof path.** The target `budget-ledger`, registered as planned
+  ([proof path](proof.md#budget-ledger)).
 - **Evidence.** The frozen vectors `scheduler-budget-4`,
   `scheduler-budget-accounting-8` and `scheduler-budget-loans-10` as host
   tests, with the selection of the scheduler.
@@ -122,8 +126,10 @@ boundaries and a stop after $10^{12}$ periods.
 - **Examples.** None: no feature document covers the component.
 - **Entry points.** `ledger::charge` (planned).
 - **Contract.** [Charging and debt](contract.md#charging-and-debt).
-- **Specification.** None: the component has no specification.
-- **Proof path.** None: the component has no proof path.
+- **Specification.** [LEDG-R03](specification.md#ledg-r03) of the
+  specification.
+- **Proof path.** The target `budget-ledger`, registered as planned
+  ([proof path](proof.md#budget-ledger)).
 - **Evidence.** The frozen vectors `scheduler-budget-credit-1`,
   `scheduler-budget-scopes-accounting-1`,
   `scheduler-budget-scopes-accounting-3`, `scheduler-budget-accounting-1`
@@ -152,8 +158,10 @@ across one boundary leaves at 5.
 - **Examples.** None: no feature document covers the component.
 - **Entry points.** `ledger::replenish` and `ledger::available` (planned).
 - **Contract.** [Replenishment](contract.md#replenishment).
-- **Specification.** None: the component has no specification.
-- **Proof path.** None: the component has no proof path.
+- **Specification.** [LEDG-R04](specification.md#ledg-r04) of the
+  specification.
+- **Proof path.** The target `budget-ledger`, registered as planned
+  ([proof path](proof.md#budget-ledger)).
 - **Evidence.** The frozen vectors `scheduler-budget-credit-2`,
   `scheduler-budget-6`, `scheduler-budget-accounting-5`,
   `scheduler-budget-accounting-6`, `scheduler-budget-accounting-8`,
@@ -184,8 +192,12 @@ test of the carving by class holds.
 - **Entry points.** `ledger::admit` and `ledger::release` (planned).
 - **Contract.** [Admission and release](contract.md#admission-and-release)
   and [Budget records](contract.md#budget-records).
-- **Specification.** None: the component has no specification.
-- **Proof path.** None: the component has no proof path.
+- **Specification.** [LEDG-R05](specification.md#ledg-r05) of the
+  specification, with its composed layer.
+- **Proof path.** The target `budget-ledger`, registered as planned
+  ([proof path](proof.md#budget-ledger)), for `admit` and `release`;
+  Conservation and the holdings by class are statements of the composed
+  layer, which no target refines ([not proved](proof.md#not-proved)).
 - **Evidence.** The frozen vectors `scheduler-budget-scopes-accounting-2`,
   `scheduler-budget-scopes-accounting-4`,
   `scheduler-budget-scopes-accounting-5`,
@@ -217,8 +229,12 @@ nine pairs of classes in which only the class of the caller is charged.
 - **Entry points.** `ledger::lend`, `ledger::withdraw` and `ledger::charge`
   (planned).
 - **Contract.** [Lending](contract.md#lending).
-- **Specification.** None: the component has no specification.
-- **Proof path.** None: the component has no proof path.
+- **Specification.** [LEDG-R06](specification.md#ledg-r06) of the
+  specification, with its composed layer.
+- **Proof path.** The target `budget-ledger`, registered as planned
+  ([proof path](proof.md#budget-ledger)), for `lend`, `withdraw` and
+  `charge`; the chains of loans are statements of the composed layer,
+  which no target refines ([not proved](proof.md#not-proved)).
 - **Evidence.** The frozen vectors `scheduler-budget-loans-1` to
   `scheduler-budget-loans-5`, `scheduler-budget-loans-7` to
   `scheduler-budget-loans-11` and `scheduler-budget-loan-scopes-1` as host
@@ -238,8 +254,10 @@ context, whose CPU time grows by 7 while its caller's grows by nothing.
 - **Examples.** None: no feature document covers the component.
 - **Entry points.** `ledger::cpu_time` and `ledger::charge` (planned).
 - **Contract.** [CPU time](contract.md#cpu-time).
-- **Specification.** None: the component has no specification.
-- **Proof path.** None: the component has no proof path.
+- **Specification.** [LEDG-R07](specification.md#ledg-r07) of the
+  specification.
+- **Proof path.** The target `budget-ledger`, registered as planned
+  ([proof path](proof.md#budget-ledger)).
 - **Evidence.** The frozen vectors `scheduler-budget-scopes-accounting-1`,
   `scheduler-budget-accounting-2`, `scheduler-budget-accounting-3`,
   `scheduler-budget-accounting-7`, `scheduler-budget-lifecycle-3` and
@@ -261,8 +279,12 @@ count, and the same calls with the same times give the same results.
   `ledger::charge`, `ledger::replenish` and `ledger::available` (planned).
 - **Contract.** [Replenishment](contract.md#replenishment) and
   [Determinism](contract.md#determinism).
-- **Specification.** None: the component has no specification.
-- **Proof path.** None: the component has no proof path.
+- **Specification.** [LEDG-R08](specification.md#ledg-r08) of the
+  specification.
+- **Proof path.** The target `budget-ledger`, registered as planned
+  ([proof path](proof.md#budget-ledger)); the reading of the counter on
+  entry is an open obligation of the boot component
+  ([unclosed dependencies](proof.md#unclosed-dependencies)).
 - **Evidence.** Every frozen vector as a host test, with the times of the
   test, and the host tests of the
   [contract](contract.md#testing-obligations), each run twice with the same
@@ -282,8 +304,10 @@ unchanged, and the frozen vectors of refused loans hold.
   [entry table](contract.md#entry-points).
 - **Contract.** [Errors](contract.md#errors) and
   [Check and execute](contract.md#check-and-execute).
-- **Specification.** None: the component has no specification.
-- **Proof path.** None: the component has no proof path.
+- **Specification.** [LEDG-R09](specification.md#ledg-r09) of the
+  specification.
+- **Proof path.** The target `budget-ledger`, registered as planned
+  ([proof path](proof.md#budget-ledger)).
 - **Evidence.** The frozen vectors `scheduler-budget-loans-7` to
   `scheduler-budget-loans-9` and `scheduler-budget-loans-11` as host tests,
   and the host test of each error of the

@@ -1,0 +1,404 @@
+---
+targets:
+  - budget-ledger
+planned: []
+---
+
+# Budget-ledger proof path
+
+The proof path of the `budget-ledger` component: the target that is to
+refine the [specification](specification.md) of the [contract](contract.md),
+the premises of its theorems with the guards that keep them, the code shapes
+that the implementation adopts so that the tools translate it into code a
+proof can rely on, its trusted boundary, its mutants and what no theorem
+states. The module `ledger` does not exist yet, so the target is registered
+in `verification/targets.json` in the state `planned`, with its name,
+module, description and roots alone
+([proof targets](../../../formal-verification.md#proof-targets)). Its
+obligations, its mutants and the lists of the functions that it proves and
+reaches are registered once the code exists, as this page plans them; until
+then the target is extracted and type-checked only when a run names it.
+
+The statements of the specification itself, its invariants, its properties
+and its specification tests, among them those of its composed layer, are
+registered in
+[`verification/statements.json`](../../../../verification/statements.json)
+with their theorems, which proof pull requests prove below
+[`verification/Krepi/Proofs/BudgetLedger/`](../../../../verification/Krepi/Proofs/BudgetLedger/)
+([statements and proofs](../../../formal-verification.md#statements-and-proofs)).
+They are not obligations of the target: the refinement theorems of the
+target take the invariants that they need as hypotheses
+([premises](#premises)). The composed layer of the specification, on whose
+reachable states Conservation and the holdings by class are stated
+([Composed](specification.md#composed)), is not a target: no function of
+this component implements its transitions, which the composing components
+implement, so it has no root, no mutant and no refinement here.
+
+## Targets
+
+### budget-ledger
+
+| Field | Value |
+| --- | --- |
+| Name | `budget-ledger`, in the state `planned` |
+| Module | `BudgetLedger`, the namespace of the generated definitions |
+| Feature | None: no feature document describes the component, whose requirements list no feature |
+| Entries | The 9 rows of the [entry table](contract.md#entry-points), lines 94 to 102 of the contract: one target, not split, since the rows are at most 12; none is excluded, since the module has no `unsafe` code, assembly or MMIO and no entry has an effect on another component ([open obligations](contract.md#open-obligations)) |
+| Roots | The 9 functions that the rows name, below |
+| Budget | The default of 1,800 s, one part ([cluster and budget](#cluster-and-budget)) |
+
+The roots are the full paths of the functions that the rows of the entry
+table name, in the crate `krepi_kernel` of the root package and its module
+`ledger` ([extractability](contract.md#extractability)): its `start_from`.
+The value types `Parameters`, `Ledger`, `Error`, `Class` and `Record` are not
+roots: the extraction reaches them through the functions that use them.
+`ledger::admit` is one function with the two forms of the specification,
+the admission of the root and of a thread, and `ledger::replenish` one
+function whose target is a thread or a class ([code shape 1](#code-shapes)).
+
+| Line | Functions | Roots |
+| ---: | ---: | --- |
+| 94 | 1 | `krepi_kernel::ledger::Ledger::new` |
+| 95 | 1 | `krepi_kernel::ledger::admit` |
+| 96 | 1 | `krepi_kernel::ledger::release` |
+| 97 | 1 | `krepi_kernel::ledger::charge` |
+| 98 | 1 | `krepi_kernel::ledger::replenish` |
+| 99 | 1 | `krepi_kernel::ledger::lend` |
+| 100 | 1 | `krepi_kernel::ledger::withdraw` |
+| 101 | 1 | `krepi_kernel::ledger::available` |
+| 102 | 1 | `krepi_kernel::ledger::cpu_time` |
+
+**Obligations.** One for each root: its refinement theorem states that, for
+every input of its machine widths
+([widths and quantifiers](specification.md#widths-and-quantifiers)) and
+under the premises below that its inputs need, the function returns the
+value that its specification gives, for a write entry the records, class
+ledgers and unallocated holdings of the copies after it, related to them by
+the representation of the value types, or fails with the error that its
+specification gives in the same order, and that a failure returns nothing
+else and writes nothing. `admit` refines `State.admitRoot` for its first
+form and `State.admit` for its second. No function loops, so none needs a
+proof that it returns. The mutants below name the theorem that each must
+fail as the refinement theorem of a function; the registration gives each
+theorem its Lean name.
+
+### Premises
+
+The refinement theorems take these hypotheses where a function needs them.
+Each is an invariant of the specification
+([invariants](specification.md#invariants)), a rule that a caller keeps, or
+a representation of a value of the code. The translation does not show which
+module may build a value, so the [compile-time guards](#compile-time-guards)
+make each premise of a value true of every value that another module holds.
+Conservation and the holdings by class are not premises: they are
+statements of the composed layer, which no entry reads.
+
+| Premise | Established by | Preserved by | Consumed by |
+| --- | --- | --- | --- |
+| The ledger keeps `Ledger.WellFormed`: a period of at least 1 tick and below $2^{62}$ ticks, and caps and a margin that add up to at most the period | `Ledger::new` (`NewWellFormed`); the ledger of a CPU has a single owner that never changes ([state fields](contract.md#state-fields)) and passed the checks of [Classes](contract.md#classes), so with guards 1 and 2 every ledger is one that `Ledger::new` returned | No entry writes the period, the caps or the margin | Every entry that brings a record or a class ledger up to date, whose period index divides by the period; `charge`, whose closed form subtracts a cap from the period |
+| The premises of time: the time does not decrease within a boot and stays below $2^{63}$, `since` is not later than `now`, and the dispatches of one CPU do not overlap | The architecture crate, which reads the counter once on entry to a transition ([Terms](contract.md#terms)); the scheduler, which keeps the start of the current dispatch | - | `charge`, `replenish`, `available`, `admit` and `release`, whose arithmetic on 64 bits then neither overflows nor wraps ([No overflow](contract.md#replenishment)) |
+| The state is within the bounds at the time of the last entry, which is not later than the time of the call, `State.Bounded`: every `spent` and `cpu` at most the time less the epoch and every stamp at most the period index of the time; for `charge`, moreover, the `spent` of the record of the owner of the context and of the class ledger of its class and the `cpu` of the thread that ran at most `since` less the epoch, with the stamps of the next row | The state after `Ledger::new` (`InitBounded`); at `since`, the scheduler, whose dispatches of one CPU do not overlap, so no charge has reached these items after `since` | Each write entry under the premises of time (`AdmitRootBounded` to `WithdrawBounded`) | `charge`, `replenish` and `available`, as above |
+| The stamps of the record of the owner of the context and of the class ledger of its class are at most $\pi(since)$ when `charge` runs: no entry brought them up to date while the dispatch ran | The composers of an admission and a release, which call `requeue` of the scheduler first when the record is the owner of the context of the current dispatch ([Admission and release](contract.md#admission-and-release), The current dispatch) | `requeue`, which charges the dispatch up to the change and continues it from its time | `charge`, whose closed form starts at `since` |
+| The state keeps `State.WellFormed` and `State.LoansShaped`: one record in each thread slot, and every depth of a source from 1 to `MAX_LOAN_DEPTH` | The state after `Ledger::new` (`InitWellFormed`, `InitLoansShaped`); in the code the record is a field of the thread slot | Each write entry (`<Entry>WellFormed`, `<Entry>LoansShaped`) | `lend`, whose new depth then fits its type; every entry that reads a record by its slot |
+| Each shared field is written under its token, held by one CPU at a time from the first check of a transaction to its write-back; with one CPU, the executing CPU holds it, and `pending` stays 0 | The caller ([state fields](contract.md#state-fields)) | - | Every write entry, whose refinement is sequential; the transactions of `Krepi.Spec.BudgetLedger.Tokens` |
+
+The premises of the composition, that the child of an admission is new and
+holds nothing, that the owner of a release is the creator of the child, and
+the two rules of the IPC component on which `lend` and `release` rely
+([Lending](contract.md#lending), Premises of the composition), are not
+premises of the refinement theorems: the entries do not need them to give
+the values of their specifications. They are the conditions of the
+transitions of the composed layer, and that the composing components keep
+them is what their specifications are to align with
+([not proved](#not-proved)). The three statements of the specification that
+take them, `AdmitConservedIf`, `ReleaseConservedIf` and
+`ReleaseHoldingsByClassIf`, serve the proofs of the composed layer.
+
+### Compile-time guards
+
+Premises that the translation does not show are fixed when the code
+compiles ([rule 6](../../../conventions/provable-subset.md#6-compile-time-guards)),
+each with a compile-fail case that the `subset` step runs
+([mechanical checks](../../../conventions/provable-subset.md#mechanical-checks)),
+which the change that adds the module writes below `kernel/`:
+
+1. **Private fields of `Ledger`.** `Ledger` keeps its fields private to the
+   module, so that only `Ledger::new` builds a ledger and every ledger that
+   another module holds passed the checks of
+   [Classes](contract.md#classes), and only the entries of the module change
+   its class ledgers, its unallocated holdings and its root flag. The case
+   writes a struct literal of `Ledger` in another module and expects
+   `E0451`.
+2. **No duplication of `Ledger`.** `Ledger` implements neither `Clone` nor
+   `Copy`, by the assertion of rule 6: the ledger of a CPU has a single owner
+   that lends it by `&mut` for one entry
+   ([state fields](contract.md#state-fields)), so a copy would let two
+   ledgers of one CPU diverge and Conservation of a class count its cap
+   twice. The case derives `Clone` for `Ledger` and expects `E0283`.
+3. **Private fields of `Record`.** `Record` keeps its fields private to the
+   module, so that only the entries of the module write a record, its
+   holdings, its source and its effective class among them, and a thread
+   slot gets a record only from the cleared record of the module and from
+   `admit`; another module reads a record through the entries. The case
+   writes a struct literal of `Record` in another module and expects
+   `E0451`.
+
+`Parameters` carries no invariant, since `Ledger::new` checks every value of
+it; `Class` and `Error` are enumerations whose every value the
+specification describes; and a record is copied into the write-set buffer
+by `stage` and may be `Copy`. The `subset` step also checks the module for
+`static mut`, interior mutability and `cfg` outside its allowlist
+([rules 7 and 8](../../../conventions/provable-subset.md#8-no-interior-mutability)),
+so the ledger and the buffer of the executing CPU come in by `&mut` alone,
+and the contract places the lending of the ledger in an adapter of the
+architecture crate, so the module has no `unsafe` code and no assembly
+([extractability](contract.md#extractability)).
+
+### Cluster and budget
+
+The target cuts no function. It reaches `ObjectTable::resolve` of the
+[objects](../../objects-capabilities/objects/proof.md) component, with
+which every entry but `Ledger::new` resolves its thread references. It
+proves it again, on its own generated types and for every input under the
+premises of the objects proof path, and lists it in its `proves`, so it
+depends on no theorem of the `objects` target. It reads the object table
+as a value, and `resolve` relies on `ObjectTable.WellFormed`, a premise of
+the `objects` target, so the two targets form a cluster connected by
+premises; the proofs of the IPC component's composition, which lend,
+withdraw and settle the loans of a call and are to rely on the theorems of
+this target, join it. The gate does not check premises yet, so
+`cargo xtask formal check` refuses them
+([proof targets](../../../formal-verification.md#proof-targets)), and the
+targets are registered without them until it does. A Lean module never
+imports the generated definitions of both targets: their enumerations and
+external declarations would clash
+([R6](../../../conventions/provable-subset.md#r6-enumeration-names-across-targets)).
+
+Estimates for the budget:
+
+- The statements of the specification: 103 statements of invariants, 8
+  properties and 18 specification tests, 129 in all. Those of the entries
+  are arithmetic: the closed form against the tick model by induction on
+  the length of the interval and the number of boundaries, with division
+  and remainder, and Conservation by sums over the records under one
+  update; those of the composed layer, 44, follow the transitions and
+  their chains of loans. The specification tests are closed terms that
+  `decide +kernel` evaluates, and the witnesses are proved in the
+  specification.
+- The gate: the target keeps the default budget of 1,800 s for its
+  extraction, the type check of its generated definitions, the build of its
+  proofs and its mutants, one part; its part is measured when its
+  obligations are registered. The lane `budget-ledger` holds the modules of
+  the statement side of the component, the four modules of the objects
+  specification that `Krepi.Spec.Objects.Table` imports among them, and its
+  proof modules, with the budget of 2,400 s; the statement side builds in
+  seconds, and the replay of the 38,918 cases of the vector file takes a
+  few seconds on a Darwin host, a separate run of
+  `cargo xtask formal vectors`.
+
+## Trusted boundary
+
+The target relies on these rows of the
+[trusted boundary](../../../formal-verification.md#trusted-boundary): the
+Lean kernel and the three standard axioms; Mathlib and the Aeneas Lean
+library; Charon, the Rust nightly and Aeneas; and the compiler, which no
+proof covers. It relies on no assembly, `unsafe` code, atomics, IRQ path or
+hardware: the module has none. The lending of the ledger of the executing
+CPU is an adapter, an open obligation, not a trusted item
+([unclosed dependencies](#unclosed-dependencies)).
+
+The target is to add no item to the boundary:
+
+- **Cut points.** None, and no `opaque` entry: no function of the module
+  reads hardware or global state; the time is an argument.
+- **Models and trusted axioms.** None: no item of `models.json` or
+  `tcb.json`, and no `trusted_axioms`. The witnesses use `decide +kernel`
+  or `rfl`, which the kernel checks, and no native decision.
+- **Derived methods.** The module calls no method that a `#[derive(..)]`
+  defines, such as a derived `eq` of classes or references, which would stay
+  unverified: it compares classes by their level and threads by their slot
+  numbers, with `match`.
+- **Unconstrained items.** None when the module keeps the
+  [code shapes](#code-shapes). Each library item below would otherwise be
+  reached as an external declaration without a model
+  ([R2](../../../conventions/provable-subset.md#r2-iteratorany)).
+
+| Library item | Where the module would reach it | Shape that avoids it |
+| --- | --- | --- |
+| `core::cmp::min` and `max`, `saturating_sub`, `div_ceil` | The dispatch credit, the truncated subtractions of the rules and the margin rounded up | Code shape 3 |
+| The provided methods of `Iterator` and the `IntoIterator::into_iter` of a `for` loop | The three classes of an admission and a release | Code shape 4 |
+| `Option` and `Result` combinators that take closures | The source of a record and the resolution of a reference | Code shape 5 |
+
+## Unclosed dependencies
+
+The target leaves open what the contract lists in
+[open obligations](contract.md#open-obligations): the adapter of the
+architecture crate that lends the ledger of the executing CPU, with the
+row of the objects contract for finding the per-CPU record and masking its
+interrupts. The reading of the counter on entry is the boot component's
+`virtual_counter`, an
+[open obligation](../../boot-platform/boot/contract.md#open-obligations) of
+that component. The target cuts no function; it reaches
+`ObjectTable::resolve` of the objects component
+([cluster and budget](#cluster-and-budget)).
+
+The composed layer of the specification is refined by no target of this
+component. The sequential composition of its transitions by the composing
+components, creation, lifecycle, IPC and the dispatch with the scheduler, is
+the proof of object lifetimes, waits and sequential composition, by release
+0.2, and the specifications of those components align with it
+([dependencies](specification.md#dependencies)).
+
+## Mutants
+
+The target is to register 21 source mutants, 1 to 3 for each row of the
+entry table, among them the defects that the rules exclude: an overrun that
+enters the debt only in part (`charge-partial-debt`), a replenishment that
+banks credit beyond the budget (`replenish-banks-credit`), a charge to the
+borrower instead of the owner of the context (`charge-to-borrower`) and a
+bound of depth of 9 instead of 8 (`lend-depth-nine`). Each mutant is to be
+registered with its file, the text that it finds and replaces and the
+theorems that must fail once the code exists; the table describes the edit,
+and the final list follows the classes that the implementation finds
+applicable. The composed layer has no mutant.
+
+| Name | Line | Source change | Must fail |
+| --- | ---: | --- | --- |
+| `new-margin-rounds-down` | 94 | `Ledger::new` converts the margin rounding down, like the caps | Refinement of `Ledger::new` |
+| `new-period-bound-inclusive` | 94 | Check 3 accepts a period of $2^{62}$ ticks | Refinement of `Ledger::new` |
+| `new-sum-without-margin` | 94 | Check 4 leaves the margin out of the sum | Refinement of `Ledger::new` |
+| `admit-zero-budget` | 95 | Check 1 accepts an amount of 0 of the thread's class | Refinement of `ledger::admit` |
+| `admit-holding-off-by-one` | 95 | Check 3 accepts an amount one tick above the creator's holding | Refinement of `ledger::admit` |
+| `admit-root-twice` | 95 | The admission of the root does not read the root flag | Refinement of `ledger::admit` |
+| `release-with-source` | 96 | `release` does not refuse a child that has a source | Refinement of `ledger::release` |
+| `release-own-class-only` | 96 | `release` returns only the holding of the child's own class | Refinement of `ledger::release` |
+| `charge-partial-debt` | 97 | The part of a charge beyond the remaining credit enters the debt only up to the budget | Refinement of `ledger::charge` |
+| `charge-to-borrower` | 97 | The charge writes the `spent` of the record of the thread that ran instead of the owner of the context | Refinement of `ledger::charge` |
+| `charge-cpu-to-owner` | 97 | The charge adds the interval to the `cpu` of the owner of the context instead of the thread that ran | Refinement of `ledger::charge` |
+| `replenish-banks-credit` | 98 | A boundary sets the credit to the credit plus the budget, without the bound of one budget | Refinement of `ledger::replenish` |
+| `replenish-one-boundary` | 98 | Bringing up to date applies one boundary however many have passed since the stamp | Refinement of `ledger::replenish` |
+| `lend-depth-nine` | 99 | The bound of the depth is 9 instead of `MAX_LOAN_DEPTH` = 8 | Refinement of `ledger::lend` |
+| `lend-effective-unclipped` | 99 | The effective class of the borrower is the lender's, not bounded by the borrower's ceiling | Refinement of `ledger::lend` |
+| `lend-back-to-owner` | 99 | `lend` does not refuse a borrower that is the owner of the lender's context | Refinement of `ledger::lend` |
+| `withdraw-keeps-effective` | 100 | `withdraw` clears the source and keeps the effective class | Refinement of `ledger::withdraw` |
+| `withdraw-without-source` | 100 | `withdraw` of a record without a source gives `withdrawn` | Refinement of `ledger::withdraw` |
+| `available-own-credit` | 101 | The dispatch credit of a borrower is that of its own record | Refinement of `ledger::available` |
+| `available-ignores-class` | 101 | The dispatch credit is the remaining credit of the record, not bounded by that of its class | Refinement of `ledger::available` |
+| `cpu-time-spent` | 102 | `cpu_time` gives the `spent` of the record | Refinement of `ledger::cpu_time` |
+
+### Specification mutations
+
+Two changes of the specification check that the refinement theorems bind
+it, by hand, until a tool makes such changes. Each makes the specification
+stronger than the contract, so that the implementation no longer refines
+it, and is expected to make the refinement theorem of its function fail;
+when that theorem still holds, the specification is weaker than the
+implementation where the change lies, and that is recorded as a finding.
+
+| Change | Expected outcome |
+| --- | --- |
+| The frame of `State.charge`: the charge also brings the record of the thread that ran up to date at `now` when it is not the owner of the context | The refinement theorem of `ledger::charge` fails on a borrower whose record has crossed a boundary since its stamp, which the implementation leaves as it was but its `cpu`; so does the property `ChargeToOwner` |
+| The postcondition of an admission: check 3 of `State.admit` refuses an amount equal to the creator's holding | The refinement theorem of `ledger::admit` fails on the admission of a whole holding, which the implementation accepts as Conservation allows; so does the specification test `AdmissionAccepted` |
+
+## Qualification
+
+The implementation adopts these code shapes, so that the pinned tools
+translate every root into code that a proof can rely on. Each cites the
+[provable Rust subset](../../../conventions/provable-subset.md) or the
+qualification cases that record the outcome of the shape in
+`verification/qualification/cases.json`.
+
+### Code shapes
+
+1. **Entries at the roots.** The functions are defined at the paths of the
+   roots, with the arguments of their rules: `Ledger::new(parameters,
+   frequency, now)`; `admit` takes, as its first argument, an enumeration
+   whose two variants are the kernel domain and the reference of a
+   creator, and then the child, the class, the amounts, the ceiling and the
+   time, of which the admission of the root reads the child, its thread,
+   and the time alone; `replenish` takes an enumeration of a thread
+   reference and a class. Every entry but
+   `Ledger::new` takes the ledger of the executing CPU by `&mut`, the write
+   entries also the kernel root and the write-set buffer by `&mut`
+   ([rules 3 and 8](../../../conventions/provable-subset.md#3-flat-relations-and-one-kernel-root)),
+   and the times as `u64` arguments.
+2. **Checks first, one error type.** Each entry makes its checks in the
+   order of its rule before its first write and returns `Result` with one
+   error enumeration of the seven names of the contract; an error of
+   `resolve` is matched to `WrongPool` or `StaleReference` without a
+   conversion (`error-conversion`); no Lean module imports the generated
+   definitions of this target together with those of another target that
+   names an enumeration the same, such as the `Error` of the fdt and context
+   targets
+   ([R6](../../../conventions/provable-subset.md#r6-enumeration-names-across-targets),
+   `r6-same-enum-name`).
+3. **Exact arithmetic.** A subtraction that the rules truncate at 0, such as
+   $\max(b - s, 0)$, is a comparison and a subtraction, and the smaller of
+   two values an `if`, not a function of the library (`arithmetic`); the
+   product $k b$ of bringing up to date uses `checked_mul` taken apart with
+   `match`, an overflow giving the `spent` 0, which the exact value gives as
+   well, since then $k b$ exceeds $s$ (`checked`). The conversions of
+   `Ledger::new` multiply in `u128`, where $u f$ fits, and compare the
+   quotient with $2^{64}$ (`Overflow`); the margin rounds up by adding
+   $10^6 - 1$ before the division; the sum of check 4 uses `checked_add`,
+   an overflow giving `InvalidConfiguration`, since the exact sum then
+   exceeds the period. The sums and products of a charge stay below
+   $2^{64}$ under the premises. A release adds two holdings of one class
+   with `wrapping_add`, which is what the specification writes back for any
+   two holdings, and Conservation keeps the sum within the cap on every
+   reachable state.
+4. **No loops.** Every entry is straight-line code: the three classes of
+   check 1, check 3 and a release are written out one by one, not walked by
+   an iterator or a `for` loop (R2, `iterator-adapters`), and no entry
+   iterates over periods, records or loans
+   ([rule 4](../../../conventions/provable-subset.md#4-bounded-work-per-entry)).
+5. **No closures, no allocation.** `match` and `?` take the place of
+   combinators with closures
+   ([R4](../../../conventions/provable-subset.md#r4-closures-as-callbacks),
+   `option-combinators`); the source is an `Option` of a reference and a
+   depth taken apart with `match`; a value per class is a structure of three
+   fields; nothing allocates
+   ([rule 2](../../../conventions/provable-subset.md#2-no-allocation-at-run-time)).
+6. **One shape for every board.** The platform parameters and the frequency
+   are values, not a `cfg`
+   ([rule 7](../../../conventions/provable-subset.md#7-no-shape-changing-cfg),
+   `cfg-shape`); the module has no `cfg` and no interior mutability
+   ([rule 8](../../../conventions/provable-subset.md#8-no-interior-mutability)).
+7. **Visibility.** The items are `pub(crate)` except `Ledger::new` with
+   `Parameters`, `Ledger` and `Error`, as
+   [extractability](contract.md#extractability) states.
+
+The qualification cases cover these shapes but the `u128` arithmetic of
+code shape 3, which no case records yet; each shape of the implementation
+that no case records gets a case of its own before the target is registered
+as formal.
+
+## Not proved
+
+- **Conservation and the holdings by class in the code.** The refinement
+  theorems relate each entry to its specification; Conservation and the
+  holdings by class are statements of the composed layer, and that the
+  composing components compose the entries as its transitions do is the
+  proof of sequential composition
+  ([unclosed dependencies](#unclosed-dependencies)). Until the
+  specifications of the creation, lifecycle, IPC and dispatch components
+  align with it, that the kernel admits only a new thread with no record,
+  releases a thread only to its creator after its children, delivers only
+  from a lender that has lent nothing and withdraws every loan downstream
+  of a thread before its reap rests on that alignment.
+- **The scheduler.** Its selection, readiness, deadlines and time slices,
+  the check of its admission and its `requeue` are its own; the
+  specification takes the times and the owner of a charge as arguments, and
+  no theorem states that the dispatches of one CPU do not overlap or that
+  `requeue` runs before an admission or a release of the owner of the
+  current dispatch.
+- **The time.** That the time does not decrease and stays below $2^{63}$ is
+  a premise; the reading of the counter is the architecture crate's.
+- **Steps.** The [work bounds](contract.md#work-bounds) bound the steps of
+  each entry; the refinement theorems show that each function returns, and
+  no theorem states the number of its steps or its time.
+- **Concurrency.** The tokens of the shared fields are held by one CPU at a
+  time, and with one CPU by the executing CPU; the transactions of
+  `Krepi.Spec.BudgetLedger.Tokens` are sequential, and no theorem states the
+  order in which several CPUs take a token, a charge from another CPU into
+  `pending` or the move of a record between ledgers.

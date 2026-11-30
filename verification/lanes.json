@@ -34,6 +34,14 @@
       ],
       "modules": [],
       "budget": 2400
+    },
+    {
+      "name": "budget-ledger",
+      "components": [
+        "BudgetLedger"
+      ],
+      "modules": [],
+      "budget": 2400
     }
   ]
 }
