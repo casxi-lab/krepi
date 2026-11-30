@@ -11,117 +11,128 @@ whose type is exactly that test: for each requirement of the component,
 OBJ-R01 to OBJ-R10, the input that the specification accepts with its
 result and the input that it rejects with its error or broken rule.
 
-Every theorem here is planned: its proof is `sorry` until a proof pull
-request proves it, and `verification/statements.json` registers it as
-`planned`. No proof module imports this one, so that a proved module never
-imports a planned theorem; lemmas that several proof modules share go into
-modules of their own that hold no registered theorem. Mathlib is imported so
-that the gate counts the heartbeats of each theorem. No feature document
-covers the component, so the theorems name no feature ID.
+Every theorem here is proved: each test is a closed proposition, which one
+kernel decision evaluates, one decision for each theorem. No proof module
+imports this one, so that a proved module never imports a planned theorem;
+lemmas that several proof modules share go into modules of their own that
+hold no registered theorem. Mathlib is imported so that the gate counts the
+heartbeats of each theorem. No feature document covers the component, so
+the theorems name no feature ID.
 -/
 
 namespace Krepi.Proofs.Objects.Stp
 
 open Krepi.SpecTests.Objects
 
+/-- Equality of two `Except` values, decided by their constructors and
+payloads, so that the kernel decides the tests that compare results; Lean
+core has no such instance. -/
+local instance instDecidableEqExcept {ε α : Type} [DecidableEq ε] [DecidableEq α] :
+    DecidableEq (Except ε α)
+  | .ok a, .ok b => if h : a = b then isTrue (h ▸ rfl) else isFalse fun e => h (Except.ok.inj e)
+  | .error a, .error b =>
+    if h : a = b then isTrue (h ▸ rfl) else isFalse fun e => h (Except.error.inj e)
+  | .ok _, .error _ => isFalse nofun
+  | .error _, .ok _ => isFalse nofun
+
 /-! ## OBJ-R01 -/
 
 /-- Proves `NewBuildsPoolsOfRecord`. -/
 public theorem newBuildsPoolsOfRecord : NewBuildsPoolsOfRecord := by
-  sorry
+  unfold NewBuildsPoolsOfRecord; decide +kernel
 
 /-- Proves `FullPoolRefuses`. -/
 public theorem fullPoolRefuses : FullPoolRefuses := by
-  sorry
+  unfold FullPoolRefuses; decide +kernel
 
 /-! ## OBJ-R02 -/
 
 /-- Proves `RoundsTakeIncreasingGenerations`. -/
 public theorem roundsTakeIncreasingGenerations : RoundsTakeIncreasingGenerations := by
-  sorry
+  unfold RoundsTakeIncreasingGenerations; decide +kernel
 
 /-- Proves `RetiredSlotsRefused`. -/
 public theorem retiredSlotsRefused : RetiredSlotsRefused := by
-  sorry
+  unfold RetiredSlotsRefused; decide +kernel
 
 /-! ## OBJ-R03 -/
 
 /-- Proves `OwnerResolves`. -/
 public theorem ownerResolves : OwnerResolves := by
-  sorry
+  unfold OwnerResolves; decide +kernel
 
 /-- Proves `OwnerVectorsRefused`. -/
 public theorem ownerVectorsRefused : OwnerVectorsRefused := by
-  sorry
+  unfold OwnerVectorsRefused; decide +kernel
 
 /-! ## OBJ-R04 -/
 
 /-- Proves `ReservedTailTakesControl`. -/
 public theorem reservedTailTakesControl : ReservedTailTakesControl := by
-  sorry
+  unfold ReservedTailTakesControl; decide +kernel
 
 /-- Proves `AllReservedRefusesOrdinary`. -/
 public theorem allReservedRefusesOrdinary : AllReservedRefusesOrdinary := by
-  sorry
+  unfold AllReservedRefusesOrdinary; decide +kernel
 
 /-! ## OBJ-R05 -/
 
 /-- Proves `ChecksAcceptLimits`. -/
 public theorem checksAcceptLimits : ChecksAcceptLimits := by
-  sorry
+  unfold ChecksAcceptLimits; decide +kernel
 
 /-- Proves `ChecksRefuseBeyond`. -/
 public theorem checksRefuseBeyond : ChecksRefuseBeyond := by
-  sorry
+  unfold ChecksRefuseBeyond; decide +kernel
 
 /-! ## OBJ-R06 -/
 
 /-- Proves `EightAllocations`. -/
 public theorem eightAllocations : EightAllocations := by
-  sorry
+  unfold EightAllocations; decide +kernel
 
 /-- Proves `StorageOfAnotherSize`. -/
 public theorem storageOfAnotherSize : StorageOfAnotherSize := by
-  sorry
+  unfold StorageOfAnotherSize; decide +kernel
 
 /-! ## OBJ-R07 -/
 
 /-- Proves `RootLimitsAndReturns`. -/
 public theorem rootLimitsAndReturns : RootLimitsAndReturns := by
-  sorry
+  unfold RootLimitsAndReturns; decide +kernel
 
 /-- Proves `QuotaChecksRefuse`. -/
 public theorem quotaChecksRefuse : QuotaChecksRefuse := by
-  sorry
+  unfold QuotaChecksRefuse; decide +kernel
 
 /-! ## OBJ-R08 -/
 
 /-- Proves `ConservationOnReachableStates`. -/
 public theorem conservationOnReachableStates : ConservationOnReachableStates := by
-  sorry
+  unfold ConservationOnReachableStates; decide +kernel
 
 /-- Proves `OccupyAloneBreaksConservation`. -/
 public theorem occupyAloneBreaksConservation : OccupyAloneBreaksConservation := by
-  sorry
+  unfold OccupyAloneBreaksConservation; decide +kernel
 
 /-! ## OBJ-R09 -/
 
 /-- Proves `FullWriteSetCommits`. -/
 public theorem fullWriteSetCommits : FullWriteSetCommits := by
-  sorry
+  unfold FullWriteSetCommits; decide +kernel
 
 /-- Proves `FaultLeavesState`. -/
 public theorem faultLeavesState : FaultLeavesState := by
-  sorry
+  unfold FaultLeavesState; decide +kernel
 
 /-! ## OBJ-R10 -/
 
 /-- Proves `OnlyCommitsCounted`. -/
 public theorem onlyCommitsCounted : OnlyCommitsCounted := by
-  sorry
+  unfold OnlyCommitsCounted; decide +kernel
 
 /-- Proves `FailuresLeaveNoTrace`. -/
 public theorem failuresLeaveNoTrace : FailuresLeaveNoTrace := by
-  sorry
+  unfold FailuresLeaveNoTrace; decide +kernel
 
 end Krepi.Proofs.Objects.Stp

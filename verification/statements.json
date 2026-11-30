@@ -2196,169 +2196,169 @@
       "name": "Krepi.SpecProperties.Objects.CountsAddUp",
       "theorem": "Krepi.Proofs.Objects.Properties.countsAddUp",
       "module": "Krepi.Proofs.Objects.Properties",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Objects.GenerationsGrow",
       "theorem": "Krepi.Proofs.Objects.Properties.generationsGrow",
       "module": "Krepi.Proofs.Objects.Properties",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Objects.ResolveTotal",
       "theorem": "Krepi.Proofs.Objects.Properties.resolveTotal",
       "module": "Krepi.Proofs.Objects.Properties",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Objects.ChooseLowest",
       "theorem": "Krepi.Proofs.Objects.Properties.chooseLowest",
       "module": "Krepi.Proofs.Objects.Properties",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Objects.QuotaEntriesExact",
       "theorem": "Krepi.Proofs.Objects.Properties.quotaEntriesExact",
       "module": "Krepi.Proofs.Objects.Properties",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Objects.WritesAsListed",
       "theorem": "Krepi.Proofs.Objects.Properties.writesAsListed",
       "module": "Krepi.Proofs.Objects.Properties",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Objects.FaultInjection",
       "theorem": "Krepi.Proofs.Objects.Properties.faultInjection",
       "module": "Krepi.Proofs.Objects.Properties",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Objects.NoFailureCounted",
       "theorem": "Krepi.Proofs.Objects.Properties.noFailureCounted",
       "module": "Krepi.Proofs.Objects.Properties",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecTests.Objects.NewBuildsPoolsOfRecord",
       "theorem": "Krepi.Proofs.Objects.Stp.newBuildsPoolsOfRecord",
       "module": "Krepi.Proofs.Objects.Stp",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecTests.Objects.FullPoolRefuses",
       "theorem": "Krepi.Proofs.Objects.Stp.fullPoolRefuses",
       "module": "Krepi.Proofs.Objects.Stp",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecTests.Objects.RoundsTakeIncreasingGenerations",
       "theorem": "Krepi.Proofs.Objects.Stp.roundsTakeIncreasingGenerations",
       "module": "Krepi.Proofs.Objects.Stp",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecTests.Objects.RetiredSlotsRefused",
       "theorem": "Krepi.Proofs.Objects.Stp.retiredSlotsRefused",
       "module": "Krepi.Proofs.Objects.Stp",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecTests.Objects.OwnerResolves",
       "theorem": "Krepi.Proofs.Objects.Stp.ownerResolves",
       "module": "Krepi.Proofs.Objects.Stp",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecTests.Objects.OwnerVectorsRefused",
       "theorem": "Krepi.Proofs.Objects.Stp.ownerVectorsRefused",
       "module": "Krepi.Proofs.Objects.Stp",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecTests.Objects.ReservedTailTakesControl",
       "theorem": "Krepi.Proofs.Objects.Stp.reservedTailTakesControl",
       "module": "Krepi.Proofs.Objects.Stp",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecTests.Objects.AllReservedRefusesOrdinary",
       "theorem": "Krepi.Proofs.Objects.Stp.allReservedRefusesOrdinary",
       "module": "Krepi.Proofs.Objects.Stp",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecTests.Objects.ChecksAcceptLimits",
       "theorem": "Krepi.Proofs.Objects.Stp.checksAcceptLimits",
       "module": "Krepi.Proofs.Objects.Stp",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecTests.Objects.ChecksRefuseBeyond",
       "theorem": "Krepi.Proofs.Objects.Stp.checksRefuseBeyond",
       "module": "Krepi.Proofs.Objects.Stp",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecTests.Objects.EightAllocations",
       "theorem": "Krepi.Proofs.Objects.Stp.eightAllocations",
       "module": "Krepi.Proofs.Objects.Stp",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecTests.Objects.StorageOfAnotherSize",
       "theorem": "Krepi.Proofs.Objects.Stp.storageOfAnotherSize",
       "module": "Krepi.Proofs.Objects.Stp",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecTests.Objects.RootLimitsAndReturns",
       "theorem": "Krepi.Proofs.Objects.Stp.rootLimitsAndReturns",
       "module": "Krepi.Proofs.Objects.Stp",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecTests.Objects.QuotaChecksRefuse",
       "theorem": "Krepi.Proofs.Objects.Stp.quotaChecksRefuse",
       "module": "Krepi.Proofs.Objects.Stp",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecTests.Objects.ConservationOnReachableStates",
       "theorem": "Krepi.Proofs.Objects.Stp.conservationOnReachableStates",
       "module": "Krepi.Proofs.Objects.Stp",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecTests.Objects.OccupyAloneBreaksConservation",
       "theorem": "Krepi.Proofs.Objects.Stp.occupyAloneBreaksConservation",
       "module": "Krepi.Proofs.Objects.Stp",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecTests.Objects.FullWriteSetCommits",
       "theorem": "Krepi.Proofs.Objects.Stp.fullWriteSetCommits",
       "module": "Krepi.Proofs.Objects.Stp",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecTests.Objects.FaultLeavesState",
       "theorem": "Krepi.Proofs.Objects.Stp.faultLeavesState",
       "module": "Krepi.Proofs.Objects.Stp",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecTests.Objects.OnlyCommitsCounted",
       "theorem": "Krepi.Proofs.Objects.Stp.onlyCommitsCounted",
       "module": "Krepi.Proofs.Objects.Stp",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecTests.Objects.FailuresLeaveNoTrace",
       "theorem": "Krepi.Proofs.Objects.Stp.failuresLeaveNoTrace",
       "module": "Krepi.Proofs.Objects.Stp",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Context.CheckBoundsWellFormed",
