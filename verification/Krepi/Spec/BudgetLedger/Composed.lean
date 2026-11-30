@@ -33,9 +33,10 @@ and the state as it was.
   withdrawn (`Lending`, Premises of the composition), and the borrower, a
   receiver that is not blocked in a call of its own, has lent its context to
   none, the loan, recorded as the thread the lender lent its context to.
-- `finish`, the end of a call, for any reason: the withdrawal of the
-  receiver and of each thread downstream of it, at most `MAX_LOAN_DEPTH`
-  (`Lending`, Withdrawal); the loans upstream stay.
+- `finish`, the end of a call, for any reason: for a receiver to which a
+  thread has lent its context, the withdrawal of the receiver and of each
+  thread downstream of it, at most `MAX_LOAN_DEPTH` (`Lending`,
+  Withdrawal); the loans upstream stay.
 - `account`, a step that moves no holding: the charge of a dispatch, by a
   stop of the scheduler or by its `requeue`, or a replenishment.
 
@@ -125,8 +126,9 @@ def Composed.lentAt (c : Composed) (i : Nat) : Option Nat := c.lentTo.getD i non
 /-- An error of a transition: of the occupation or the release of a thread
 slot; of an entry of this component; or of a check of the composer: a class
 or a ceiling above the class of the creator, the reap of a thread without a
-creator, the root's, or of one whose created threads live, and a lender or
-a borrower, or a thread to reap, that has lent its context. -/
+creator, the root's, or of one whose created threads live, a lender or a
+borrower, or a thread to reap, that has lent its context, and the end of a
+call to a thread to which no thread has lent its context. -/
 inductive StepError where
   | object (e : ObjectError)
   | ledger (e : Error)
@@ -134,6 +136,7 @@ inductive StepError where
   | noCreator
   | childrenLive
   | contextLent
+  | noLoan
   deriving DecidableEq, Repr, Inhabited
 
 /-! ## The transitions -/
@@ -195,12 +198,15 @@ def Composed.chain (c : Composed) (i : Nat) : Nat → List Nat
       | some j => c.chain j n
       | none => []
 
-/-- The end of a call to `receiver`: `withdraw` of the receiver and then of
-each thread downstream of it, at most `MAX_LOAN_DEPTH`, in the order of the
-chain; the loan to the receiver and the loans of these threads are
-forgotten, and the loans upstream stay. -/
+/-- The end of a call to `receiver`, a thread to which a thread has lent its
+context: `withdraw` of the receiver and then of each thread downstream of
+it, at most `MAX_LOAN_DEPTH`, in the order of the chain; the loan to the
+receiver and the loans of these threads are forgotten, and the loans
+upstream stay. The receiver's depth is at least 1, so the chain from it
+holds every thread downstream of it. -/
 def Composed.finish (c : Composed) (receiver : ObjectRef) : Except StepError Composed := do
   let ri := receiver.slot.toNat
+  if !c.lentTo.any (· == some ri) then throw .noLoan
   let slots := c.chain ri MAX_LOAN_DEPTH
   let s ← (slots.foldlM (fun (s : State) j => do
       let (_, s') ← s.withdraw (if j = ri then receiver else threadRef s.table j)
@@ -493,9 +499,11 @@ theorem finishOk :
         c.lentTo == [none, none, none]) = true := by
   decide +kernel
 
-/-- The end of a call to a stale reference of B, `StaleReference`. -/
+/-- The end of a call to a stale reference of B, `StaleReference`, and to
+A, to which no thread has lent its context. -/
 theorem finishRejected :
-    errorOf (s5.apply (.finish ⟨2, 2, 2⟩)) = some (.ledger .staleReference) := by
+    errorOf (s5.apply (.finish ⟨2, 2, 2⟩)) = some (.ledger .staleReference) ∧
+      errorOf (s5.apply (.finish A)) = some .noLoan := by
   decide +kernel
 
 /-! ### Steps that move no holding -/
