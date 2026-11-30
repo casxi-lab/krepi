@@ -290,9 +290,15 @@ layer is wider than the kernel: it takes the slot, the owner, the times and
 the owner of a charge as arguments and admits steps that the composers
 never make, such as a charge to a thread that is not the owner of the
 context; once the composing components align with it, its reachable states
-include every state that the kernel reaches on the state of this component,
-and what holds of all of them holds of each of those
-([Dependencies](#dependencies)). Process slots, quota records, capabilities,
+include the projection of every state that the kernel reaches, and what
+holds of all of them holds of each of those projections
+([Dependencies](#dependencies)). The projection of a state of the kernel is
+the ledger of the CPU, the record of each thread slot, the thread pool of
+the object table, its slots and its counts, and the two relations; the
+capacities, the first pool number, the other pools and the kernel's quota
+record of the table are not in it, and the layer keeps them as
+`ObjectTable::new` built them, since no transition changes them. Process
+slots, quota records, capabilities,
 write sets and the selection, readiness and time slices of the scheduler are
 not modelled; the order of the errors of a transition is the order of its
 checks as written here, and the composers fix the orders of their own
@@ -762,10 +768,11 @@ holdings for the next one.
   of the scheduler's stops and of its `requeue`, which the IPC and dispatch
   components compose, among them its `preempt`, `yield_now` and `block`,
   with `account`. Each is to show that the projection of each of its
-  transactions on the state of this component, the thread slots and the two
-  relations is a finite sequence of transitions of the layer, none for a
-  transaction that changes none of these items, from the projection of the
-  state before the transaction to that of the state after its write-back.
+  transactions, on the ledger, the records, the thread pool and the two
+  relations as [Composed](#composed) defines it, is a finite sequence of
+  transitions of the layer, none for a transaction that changes none of
+  these items, from the projection of the state before the transaction to
+  that of the state after its write-back.
   Until then, Conservation and the holdings by class of the kernel rest on
   that alignment.
 - The scheduler, which has no specification: the check of its admission

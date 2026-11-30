@@ -45,16 +45,22 @@ abstract relations: the creator of each admitted thread, by thread slot,
 and the thread to which each thread has lent its context. These relations
 and the occupation of the thread slots are what the specifications of the
 composing components, creation, lifecycle, IPC and dispatch, are to align
-with these transitions: the projection of each of their transactions on
-this state is a finite sequence of these transitions, none for a
-transaction that changes none of these items, from the projection of the
-state before the transaction to that of the state after its write-back.
+with these transitions: the projection of each of their transactions is a
+finite sequence of these transitions, none for a transaction that changes
+none of these items, from the projection of the state before the
+transaction to that of the state after its write-back. The projection of a
+state of the kernel is the ledger, the records by thread slot, the thread
+pool of the object table, its slots and its counts, and the two relations;
+the capacities, the first pool number, the other pools and the kernel's
+quota record of the table are not in it, and this state keeps them as
+`ObjectTable::new` built them, since no transition changes them.
 
 The layer is wider than the kernel: it takes the slot to occupy, the owner
 of the slot, the times and the owner of a charge as arguments, and admits
 steps that the composers never make, such as a charge to a thread that is
 not the owner of the context; once the alignment holds, its reachable
-states include those that the kernel reaches on this state. Process slots,
+states include the projection of every state that the kernel reaches.
+Process slots,
 quota records, capabilities and write sets are not modelled, nor are the
 selection, readiness and time slices of the scheduler. The order of the
 errors of a transition is the order of its checks as written here; the
