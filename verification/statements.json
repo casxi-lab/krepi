@@ -2472,49 +2472,49 @@
       "name": "Krepi.SpecProperties.Context.LayoutContiguous",
       "theorem": "Krepi.Proofs.Context.Properties.layoutContiguous",
       "module": "Krepi.Proofs.Context.Properties",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Context.InitialContextClear",
       "theorem": "Krepi.Proofs.Context.Properties.initialContextClear",
       "module": "Krepi.Proofs.Context.Properties",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Context.BoundsNewExact",
       "theorem": "Krepi.Proofs.Context.Properties.boundsNewExact",
       "module": "Krepi.Proofs.Context.Properties",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Context.ValidateExact",
       "theorem": "Krepi.Proofs.Context.Properties.validateExact",
       "module": "Krepi.Proofs.Context.Properties",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Context.RestoreOnlyValidated",
       "theorem": "Krepi.Proofs.Context.Properties.restoreOnlyValidated",
       "module": "Krepi.Proofs.Context.Properties",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Context.ResultsWriteOnlyResultRegisters",
       "theorem": "Krepi.Proofs.Context.Properties.resultsWriteOnlyResultRegisters",
       "module": "Krepi.Proofs.Context.Properties",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Context.ReturnRestoresUserState",
       "theorem": "Krepi.Proofs.Context.Properties.returnRestoresUserState",
       "module": "Krepi.Proofs.Context.Properties",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Context.InvariantsOnEveryRun",
       "theorem": "Krepi.Proofs.Context.Properties.invariantsOnEveryRun",
       "module": "Krepi.Proofs.Context.Properties",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecTests.Context.LayoutOfContract",

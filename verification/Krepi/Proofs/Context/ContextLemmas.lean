@@ -17,7 +17,8 @@ the other:
   and `pstateOk_iff`, each check of a rule against its proposition, and
   `validate_ok_iff` (`validate` passes exactly a well-formed frame);
 - the save and the restore: `save_fpWindow`, `restore_eq` (the state that a
-  restore gives), `restore_fpWindow`, `restore_tlsRo`;
+  restore gives), `restore_fpWindow`, `restore_tlsRo`, and
+  `restore_of_toOption` (the restore inside a step of a run);
 - the steps of a run: `step_fpWindow`, `step_tlsRo` and `step_keep` (no
   step changes a bit of `CPACR_EL1` outside FPEN).
 
@@ -121,7 +122,7 @@ theorem restore_tlsRo {s s' : Cpu T} {t : Fin T} {b : Bounds} (h : s.restore t b
 
 /-! ## The steps of a run -/
 
-private theorem toOption_eq {s s' : Cpu T} {t : Fin T} {b : Bounds}
+theorem restore_of_toOption {s s' : Cpu T} {t : Fin T} {b : Bounds}
     (h : (s.restore t b).toOption = some s') : s.restore t b = .ok s' := by
   revert h; cases s.restore t b <;> simp [Except.toOption]
 
@@ -130,14 +131,14 @@ theorem step_fpWindow {s s' : Cpu T} {st : Step T} (h : s.FpWindow) (hs : s.step
   cases st <;> simp only [Cpu.step] at hs <;> split at hs <;> (try cases hs)
   all_goals first
     | exact save_fpWindow _
-    | exact restore_fpWindow (toOption_eq hs)
+    | exact restore_fpWindow (restore_of_toOption hs)
     | (simp only [Cpu.FpWindow] at h ⊢; simp_all)
 
 theorem step_tlsRo {s s' : Cpu T} {st : Step T} (h : s.TlsRo) (hs : s.step st = some s') :
     s'.TlsRo := by
   cases st <;> simp only [Cpu.step] at hs <;> split at hs <;> (try cases hs)
   all_goals first
-    | exact restore_tlsRo (toOption_eq hs)
+    | exact restore_tlsRo (restore_of_toOption hs)
     | (intro h'; exact absurd rfl h')
     | (simp only [Cpu.TlsRo] at h ⊢; simp_all)
 
@@ -147,6 +148,6 @@ theorem step_keep {s s' : Cpu T} {st : Step T} (hs : s.step st = some s') :
   all_goals first
     | rfl
     | exact withFpen_trap_keep _
-    | (rw [(restore_eq (toOption_eq hs)).2]; exact withFpen_open_keep _)
+    | (rw [(restore_eq (restore_of_toOption hs)).2]; exact withFpen_open_keep _)
 
 end Krepi.Proofs.Context
