@@ -450,7 +450,7 @@ not occur on a concrete input.
 | [LEDG-R03](requirements.md#ledg-r03) | Accepted: `ChargingAccepted` | `scheduler-budget-accounting-1`, `-2` and `-9` | The debt 7 of T and of the class; the debt 110 and the CPU time 170; the debt 79,999,999,999,980 |
 | [LEDG-R03](requirements.md#ledg-r03) | Rejected: `ChargingRejected` | The overrun of 7 ticks of `scheduler-budget-accounting-1` | At 100 the remaining credit of T is not the whole budget: the debt is not forgiven |
 | [LEDG-R04](requirements.md#ledg-r04) | Accepted: `ReplenishmentAccepted` | `scheduler-budget-waits-2`; `scheduler-budget-6` | The debt 25, 5 at 100, the credit 20 and the CPU time 45 at 1,000; the credit 20 of T and of the class after $10^{10}$ boundaries |
-| [LEDG-R04](requirements.md#ledg-r04) | Rejected: `ReplenishmentRejected` | $10^{10}$ idle boundaries | The credit of T is not above its budget |
+| [LEDG-R04](requirements.md#ledg-r04) | Rejected: `ReplenishmentRejected` | $10^{10}$ idle boundaries; the debt 25 across them | The credit of T is not above its budget; the debt is not left at 5, as one boundary would leave it |
 | [LEDG-R05](requirements.md#ledg-r05) | Accepted: `AdmissionAccepted` | `scheduler-budget-scopes-lifecycle-7`; `scheduler-budget-lifecycle-4` | R holds 20/50/20 after the six reaps, with Conservation; B has its own credit 20 and the dispatch credit 0 at 100 with the class debt 5 |
 | [LEDG-R05](requirements.md#ledg-r05) | Rejected: `AdmissionRejected` | An amount one tick above the creator's holding; a budget of 0; an amount above 0 of a class above the thread's, also beyond the holding | `AdmissionRejected`; `InvalidConfiguration` |
 | [LEDG-R06](requirements.md#ledg-r06) | Accepted: `LendingAccepted` | `scheduler-budget-loans-9` | T8 has the source T0 at depth 8 and the effective class control, the dispatches are charged to T0 alone, and no record has a source after the eight withdrawals |
@@ -492,14 +492,19 @@ table of four thread slots allocated at generation 1, and the records of the
 root R, of A, which R admitted in interactive with 0/30/10, and of B, which A
 admitted in background with 0/0/5.
 
-The 13 theorems at the end of `Composed.lean`, in
+The 14 theorems at the end of `Composed.lean`, in
 `Krepi.Spec.BudgetLedger.ComposedWitnesses`, witness the transitions: for
 each, a state on which it succeeds with the fields that it changes and
 states on which it fails, on the states `s0` to `s8` of one sequence from
 `ObjectTable.new` and `Ledger.new`, the boot of the root, the creations of A
 and of B, a call of A to B with a charge of B on A's context, its end and the
-reaps of B and of A; and `reachableReaped`, that the last state is
-reachable. The 2 theorems at the end of `Tokens.lean`, in
+reaps of B and of A, and on the state `nested`, where B, serving the call of
+A, calls R; `finishNested`, the chain of two loans that these calls make and
+the end of each call, where the end of the call of B to R leaves the loan of
+A to B; and `reachableReaped`, that the last state is reachable. Among the
+refusals are the delivery to a borrower that has lent its context, which
+`lend` alone accepts, and the reap of a thread that has lent its context.
+The 2 theorems at the end of `Tokens.lean`, in
 `Krepi.Spec.BudgetLedger.TokenWitnesses`, show that with the tokens of the
 executing CPU `lend` and `charge` are the entries, and without them are not
 enabled. They are registered with their modules, not with the target. Every

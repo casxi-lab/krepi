@@ -299,7 +299,10 @@ the boot of the root R in thread slot 0 at 0; the creation by R of A in slot
 creation by A of B in slot 2 in background with the amounts 0/0/5 and the
 ceiling interactive at 6; the delivery of a call of A to B; the charge of a
 dispatch of B on the context of A from 10 to 15; the end of that call; the
-reap of B at 20; and the reap of A at 25. Every expected value is a literal
+reap of B at 20; and the reap of A at 25. The state `nested` follows `s4`
+with the delivery of a call of B to R, which lends A's context one level
+deeper, so that the loans form the chain A, B, R. Every expected value is a
+literal
 worked out from the contract, never computed by the specification. Each
 witness is proved by `decide +kernel`; `reachableReaped` shows that the last
 state is reachable. -/
@@ -422,6 +425,10 @@ def s7 : Composed := after s6 REAP_B
 /-- The state after the reap of A. -/
 def s8 : Composed := after s7 REAP_A
 
+/-- The state after a delivery of a call of B to R that follows `s4`: B, which
+borrows A's context, lends it to R at depth 2. -/
+def nested : Composed := after s4 (.deliver B ROOT)
+
 /-- The record of thread slot `i`. -/
 def recordOf (c : Composed) (i : Nat) : Record := c.state.recordAt i
 
@@ -490,10 +497,13 @@ theorem deliverOk :
   decide +kernel
 
 /-- The delivery of a call: of A, which has lent its context to B, to R,
-which the composer refuses; and of B to A, the owner of B's context,
-`OutstandingLoan`. -/
+which the composer refuses; of R to A, a borrower that has lent its context
+to B, which `lend` alone accepts and the composer refuses; and of B to A,
+the owner of B's context, `OutstandingLoan`. -/
 theorem deliverRejected :
     errorOf (s4.apply (.deliver A ROOT)) = some .contextLent ∧
+      (s4.state.lend ROOT A).toOption.isSome = true ∧
+      errorOf (s4.apply (.deliver ROOT A)) = some .contextLent ∧
       errorOf (s4.apply (.deliver B A)) = some (.ledger .outstandingLoan) := by
   decide +kernel
 
@@ -510,6 +520,26 @@ A, to which no thread has lent its context. -/
 theorem finishRejected :
     errorOf (s5.apply (.finish ⟨2, 2, 2⟩)) = some (.ledger .staleReference) ∧
       errorOf (s5.apply (.finish A)) = some .noLoan := by
+  decide +kernel
+
+/-- The chain A, B, R of `nested`: the delivery of a call of B to R lends
+A's context to R at depth 2 with the effective class control, the higher of
+R's class and the lower of B's interactive and R's ceiling. The end of the
+call of B to R withdraws R alone, and B keeps A's context and the loan of A
+to B stays; the end of the call of A to B withdraws B and R, and no loan is
+left; after the first, the end of a call to R, to which no thread has lent
+its context any more, is refused with `noLoan`. -/
+theorem finishNested :
+    okHolds (s4.apply (.deliver B ROOT)) (fun c =>
+        (recordOf c 0).source == some ⟨A, 2⟩ && (recordOf c 0).effective == .control &&
+          c.lentTo == [none, some 2, some 0]) = true ∧
+      okHolds (nested.apply (.finish ROOT)) (fun c =>
+        (recordOf c 0).source == none && (recordOf c 2).source == some ⟨A, 1⟩ &&
+          c.lentTo == [none, some 2, none]) = true ∧
+      okHolds (nested.apply (.finish B)) (fun c =>
+        (recordOf c 0).source == none && (recordOf c 2).source == none &&
+          (recordOf c 2).effective == .background && c.lentTo == [none, none, none]) = true ∧
+      errorOf ((after nested (.finish ROOT)).apply (.finish ROOT)) = some .noLoan := by
   decide +kernel
 
 /-! ### Steps that move no holding -/
@@ -554,11 +584,14 @@ theorem reapOk :
   decide +kernel
 
 /-- The reap of a thread: of R, which has no creator; of A while B, which it
-created, lives; and of B while it borrows A's context, `OutstandingLoan`. -/
+created, lives; of B while it borrows A's context, `OutstandingLoan`; and of
+B in `nested`, where it has lent that context to R, which the composer
+refuses before `release`. -/
 theorem reapRejected :
     errorOf (s5.apply (.reap ROOT 20)) = some .noCreator ∧
       errorOf (s5.apply (.reap A 20)) = some .childrenLive ∧
-      errorOf (s5.apply (.reap B 20)) = some (.ledger .outstandingLoan) := by
+      errorOf (s5.apply (.reap B 20)) = some (.ledger .outstandingLoan) ∧
+      errorOf (nested.apply (.reap B 20)) = some .contextLent := by
   decide +kernel
 
 /-! ### Reachability -/

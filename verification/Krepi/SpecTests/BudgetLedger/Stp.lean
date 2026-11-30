@@ -200,12 +200,16 @@ def ReplenishmentAccepted : Prop :=
         (fun e => e.state.available (th 1) 1000000000000) =
       some (.ok ⟨th 1, 20, 1000000000100, .control⟩)
 
-/-- **LEDG-R04, rejected.** Criterion: "a gap of $10^{10}$ periods": unused
-credit never accumulates, so after $10^{10}$ idle boundaries T's remaining
-credit is not above its budget 20. -/
+/-- **LEDG-R04, rejected.** Criterion: "a gap of $10^{10}$ periods" and "a
+debt of 25 that a wait across one boundary leaves at 5": unused credit never
+accumulates, so after $10^{10}$ idle boundaries T's remaining credit is not
+above its budget 20; and the gap applies every boundary, not one, so the
+debt 25 is not left at 5 after $10^{10}$ boundaries, as a rule that applied
+one boundary however many have passed would leave it. -/
 def ReplenishmentRejected : Prop :=
   obs F [adm 0 .control 20 0, run 1 0 3]
-      (fun e => decide (20 < (e.upTo 1 1000000000000).remaining)) = some false
+      (fun e => decide (20 < (e.upTo 1 1000000000000).remaining)) = some false ∧
+    obs F [adm 0 .control 20 0, run 1 0 45] (fun e => (e.upTo 1 1000000000000).debt) ≠ some 5
 
 /-! ## LEDG-R05: admission and release -/
 

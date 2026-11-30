@@ -666,6 +666,7 @@
         "Krepi.Spec.BudgetLedger.ComposedWitnesses.deliverRejected",
         "Krepi.Spec.BudgetLedger.ComposedWitnesses.finishOk",
         "Krepi.Spec.BudgetLedger.ComposedWitnesses.finishRejected",
+        "Krepi.Spec.BudgetLedger.ComposedWitnesses.finishNested",
         "Krepi.Spec.BudgetLedger.ComposedWitnesses.accountOk",
         "Krepi.Spec.BudgetLedger.ComposedWitnesses.accountRejected",
         "Krepi.Spec.BudgetLedger.ComposedWitnesses.reapOk",
