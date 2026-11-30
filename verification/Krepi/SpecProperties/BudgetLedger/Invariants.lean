@@ -26,10 +26,10 @@ The invariants are of two kinds:
   (`State.Bounded`); the depth and the effective class of every loan
   (`State.LoansShaped`); the root flag and the unallocated holdings
   (`State.UnallocatedShaped`); no pending ticks with one CPU
-  (`State.PendingZero`); and, on the composed layer, the three structural
-  rules of the composition: free thread slots hold nothing
-  (`Composed.FreeCleared`), creators live (`Composed.CreatorsLive`) and
-  loans match the sources (`Composed.LoansMatch`).
+  (`State.PendingZero`); and, on the composed layer, the three rules of the
+  composition: free thread slots hold nothing (`Composed.FreeCleared`),
+  creators live (`Composed.CreatorsLive`) and loans match the sources
+  (`Composed.LoansMatch`).
 
 Every invariant quantifies over lists, the records, the classes and the
 thread slots of a value, so it is decidable in the specification. The

@@ -43,7 +43,7 @@ implement, so it has no root, no mutant and no refinement here.
 | Name | `budget-ledger`, in the state `planned` |
 | Module | `BudgetLedger`, the namespace of the generated definitions |
 | Feature | None: no feature document describes the component, whose requirements list no feature |
-| Entries | The 9 rows of the [entry table](contract.md#entry-points), lines 93 to 101 of the contract: one target, not split, since the rows are at most 12; none is excluded, since the module has no `unsafe` code, assembly or MMIO and no entry has an effect on another component ([open obligations](contract.md#open-obligations)) |
+| Entries | The 9 rows of the [entry table](contract.md#entry-points), lines 94 to 102 of the contract: one target, not split, since the rows are at most 12; none is excluded, since the module has no `unsafe` code, assembly or MMIO and no entry has an effect on another component ([open obligations](contract.md#open-obligations)) |
 | Roots | The 9 functions that the rows name, below |
 | Budget | The default of 1,800 s, one part ([cluster and budget](#cluster-and-budget)) |
 
@@ -58,15 +58,15 @@ function whose target is a thread or a class ([code shape 1](#code-shapes)).
 
 | Line | Functions | Roots |
 | ---: | ---: | --- |
-| 93 | 1 | `krepi_kernel::ledger::Ledger::new` |
-| 94 | 1 | `krepi_kernel::ledger::admit` |
-| 95 | 1 | `krepi_kernel::ledger::release` |
-| 96 | 1 | `krepi_kernel::ledger::charge` |
-| 97 | 1 | `krepi_kernel::ledger::replenish` |
-| 98 | 1 | `krepi_kernel::ledger::lend` |
-| 99 | 1 | `krepi_kernel::ledger::withdraw` |
-| 100 | 1 | `krepi_kernel::ledger::available` |
-| 101 | 1 | `krepi_kernel::ledger::cpu_time` |
+| 94 | 1 | `krepi_kernel::ledger::Ledger::new` |
+| 95 | 1 | `krepi_kernel::ledger::admit` |
+| 96 | 1 | `krepi_kernel::ledger::release` |
+| 97 | 1 | `krepi_kernel::ledger::charge` |
+| 98 | 1 | `krepi_kernel::ledger::replenish` |
+| 99 | 1 | `krepi_kernel::ledger::lend` |
+| 100 | 1 | `krepi_kernel::ledger::withdraw` |
+| 101 | 1 | `krepi_kernel::ledger::available` |
+| 102 | 1 | `krepi_kernel::ledger::cpu_time` |
 
 **Obligations.** One for each root: its refinement theorem states that, for
 every input of its machine widths
@@ -264,27 +264,27 @@ applicable. The composed layer has no mutant.
 
 | Name | Line | Source change | Must fail |
 | --- | ---: | --- | --- |
-| `new-margin-rounds-down` | 93 | `Ledger::new` converts the margin rounding down, like the caps | Refinement of `Ledger::new` |
-| `new-period-bound-inclusive` | 93 | Check 3 accepts a period of $2^{62}$ ticks | Refinement of `Ledger::new` |
-| `new-sum-without-margin` | 93 | Check 4 leaves the margin out of the sum | Refinement of `Ledger::new` |
-| `admit-zero-budget` | 94 | Check 1 accepts an amount of 0 of the thread's class | Refinement of `ledger::admit` |
-| `admit-holding-off-by-one` | 94 | Check 3 accepts an amount one tick above the creator's holding | Refinement of `ledger::admit` |
-| `admit-root-twice` | 94 | The admission of the root does not read the root flag | Refinement of `ledger::admit` |
-| `release-with-source` | 95 | `release` does not refuse a child that has a source | Refinement of `ledger::release` |
-| `release-own-class-only` | 95 | `release` returns only the holding of the child's own class | Refinement of `ledger::release` |
-| `charge-partial-debt` | 96 | The part of a charge beyond the remaining credit enters the debt only up to the budget | Refinement of `ledger::charge` |
-| `charge-to-borrower` | 96 | The charge writes the `spent` of the record of the thread that ran instead of the owner of the context | Refinement of `ledger::charge` |
-| `charge-cpu-to-owner` | 96 | The charge adds the interval to the `cpu` of the owner of the context instead of the thread that ran | Refinement of `ledger::charge` |
-| `replenish-banks-credit` | 97 | A boundary sets the credit to the credit plus the budget, without the bound of one budget | Refinement of `ledger::replenish` |
-| `replenish-one-boundary` | 97 | Bringing up to date applies one boundary however many have passed since the stamp | Refinement of `ledger::replenish` |
-| `lend-depth-nine` | 98 | The bound of the depth is 9 instead of `MAX_LOAN_DEPTH` = 8 | Refinement of `ledger::lend` |
-| `lend-effective-unclipped` | 98 | The effective class of the borrower is the lender's, not bounded by the borrower's ceiling | Refinement of `ledger::lend` |
-| `lend-back-to-owner` | 98 | `lend` does not refuse a borrower that is the owner of the lender's context | Refinement of `ledger::lend` |
-| `withdraw-keeps-effective` | 99 | `withdraw` clears the source and keeps the effective class | Refinement of `ledger::withdraw` |
-| `withdraw-without-source` | 99 | `withdraw` of a record without a source gives `withdrawn` | Refinement of `ledger::withdraw` |
-| `available-own-credit` | 100 | The dispatch credit of a borrower is that of its own record | Refinement of `ledger::available` |
-| `available-ignores-class` | 100 | The dispatch credit is the remaining credit of the record, not bounded by that of its class | Refinement of `ledger::available` |
-| `cpu-time-spent` | 101 | `cpu_time` gives the `spent` of the record | Refinement of `ledger::cpu_time` |
+| `new-margin-rounds-down` | 94 | `Ledger::new` converts the margin rounding down, like the caps | Refinement of `Ledger::new` |
+| `new-period-bound-inclusive` | 94 | Check 3 accepts a period of $2^{62}$ ticks | Refinement of `Ledger::new` |
+| `new-sum-without-margin` | 94 | Check 4 leaves the margin out of the sum | Refinement of `Ledger::new` |
+| `admit-zero-budget` | 95 | Check 1 accepts an amount of 0 of the thread's class | Refinement of `ledger::admit` |
+| `admit-holding-off-by-one` | 95 | Check 3 accepts an amount one tick above the creator's holding | Refinement of `ledger::admit` |
+| `admit-root-twice` | 95 | The admission of the root does not read the root flag | Refinement of `ledger::admit` |
+| `release-with-source` | 96 | `release` does not refuse a child that has a source | Refinement of `ledger::release` |
+| `release-own-class-only` | 96 | `release` returns only the holding of the child's own class | Refinement of `ledger::release` |
+| `charge-partial-debt` | 97 | The part of a charge beyond the remaining credit enters the debt only up to the budget | Refinement of `ledger::charge` |
+| `charge-to-borrower` | 97 | The charge writes the `spent` of the record of the thread that ran instead of the owner of the context | Refinement of `ledger::charge` |
+| `charge-cpu-to-owner` | 97 | The charge adds the interval to the `cpu` of the owner of the context instead of the thread that ran | Refinement of `ledger::charge` |
+| `replenish-banks-credit` | 98 | A boundary sets the credit to the credit plus the budget, without the bound of one budget | Refinement of `ledger::replenish` |
+| `replenish-one-boundary` | 98 | Bringing up to date applies one boundary however many have passed since the stamp | Refinement of `ledger::replenish` |
+| `lend-depth-nine` | 99 | The bound of the depth is 9 instead of `MAX_LOAN_DEPTH` = 8 | Refinement of `ledger::lend` |
+| `lend-effective-unclipped` | 99 | The effective class of the borrower is the lender's, not bounded by the borrower's ceiling | Refinement of `ledger::lend` |
+| `lend-back-to-owner` | 99 | `lend` does not refuse a borrower that is the owner of the lender's context | Refinement of `ledger::lend` |
+| `withdraw-keeps-effective` | 100 | `withdraw` clears the source and keeps the effective class | Refinement of `ledger::withdraw` |
+| `withdraw-without-source` | 100 | `withdraw` of a record without a source gives `withdrawn` | Refinement of `ledger::withdraw` |
+| `available-own-credit` | 101 | The dispatch credit of a borrower is that of its own record | Refinement of `ledger::available` |
+| `available-ignores-class` | 101 | The dispatch credit is the remaining credit of the record, not bounded by that of its class | Refinement of `ledger::available` |
+| `cpu-time-spent` | 102 | `cpu_time` gives the `spent` of the record | Refinement of `ledger::cpu_time` |
 
 ### Specification mutations
 

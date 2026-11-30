@@ -30,12 +30,12 @@ For each pair of consecutive checks of an entry whose errors differ, one more
 witness gives an input that breaks both and states the error of the earlier
 (`Errors`, Order). Checks 1 and 2 of `Ledger::new` cannot fail together, since
 the frequency 0 converts every parameter to 0 ticks: their witness gives the
-frequency 0 with a period whose ticks overflow at every frequency above
-2,000,000 Hz. The two variants of the specification that reject every input
-or accept every input are refuted by `notAlwaysRejecting` and
-`notAlwaysSucceeding`. The transitions of the composed layer and the
-transactions under tokens have their own witnesses in `Composed` and
-`Tokens`.
+frequency 0 with a period of $2^{64} - 1$ microseconds, whose ticks overflow
+at every frequency above 1,000,000 Hz, 2,000,000 Hz among them. The two
+variants of the specification that reject every input or accept every input
+are refuted by `notAlwaysRejecting` and `notAlwaysSucceeding`. The
+transitions of the composed layer and the transactions under tokens have
+their own witnesses in `Composed` and `Tokens`.
 
 The inputs: the ledger `period=100 caps=20/50/20 margin=10 epoch=0` that
 `Ledger::new` builds from the parameters in microseconds at 1,000,000 Hz;
