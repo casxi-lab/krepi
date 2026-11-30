@@ -3222,157 +3222,157 @@
       "name": "Krepi.SpecProperties.BudgetLedger.ClosedFormIsTickModel",
       "theorem": "Krepi.Proofs.BudgetLedger.Properties.closedFormIsTickModel",
       "module": "Krepi.Proofs.BudgetLedger.Properties",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.BudgetLedger.UpToDateComposes",
       "theorem": "Krepi.Proofs.BudgetLedger.Properties.upToDateComposes",
       "module": "Krepi.Proofs.BudgetLedger.Properties",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.BudgetLedger.FailuresAsListed",
       "theorem": "Krepi.Proofs.BudgetLedger.Properties.failuresAsListed",
       "module": "Krepi.Proofs.BudgetLedger.Properties",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.BudgetLedger.WritesAsListed",
       "theorem": "Krepi.Proofs.BudgetLedger.Properties.writesAsListed",
       "module": "Krepi.Proofs.BudgetLedger.Properties",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.BudgetLedger.LoanMovesNoCredit",
       "theorem": "Krepi.Proofs.BudgetLedger.Properties.loanMovesNoCredit",
       "module": "Krepi.Proofs.BudgetLedger.Properties",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.BudgetLedger.ChargeToOwner",
       "theorem": "Krepi.Proofs.BudgetLedger.Properties.chargeToOwner",
       "module": "Krepi.Proofs.BudgetLedger.Properties",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.BudgetLedger.DispatchCreditBounded",
       "theorem": "Krepi.Proofs.BudgetLedger.Properties.dispatchCreditBounded",
       "module": "Krepi.Proofs.BudgetLedger.Properties",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.BudgetLedger.ExecutingHoldsEveryToken",
       "theorem": "Krepi.Proofs.BudgetLedger.Properties.executingHoldsEveryToken",
       "module": "Krepi.Proofs.BudgetLedger.Properties",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecTests.BudgetLedger.LedgerAccepted",
       "theorem": "Krepi.Proofs.BudgetLedger.Stp.ledgerAccepted",
       "module": "Krepi.Proofs.BudgetLedger.Stp",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecTests.BudgetLedger.LedgerRejected",
       "theorem": "Krepi.Proofs.BudgetLedger.Stp.ledgerRejected",
       "module": "Krepi.Proofs.BudgetLedger.Stp",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecTests.BudgetLedger.ClassesAccepted",
       "theorem": "Krepi.Proofs.BudgetLedger.Stp.classesAccepted",
       "module": "Krepi.Proofs.BudgetLedger.Stp",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecTests.BudgetLedger.ClassesRejected",
       "theorem": "Krepi.Proofs.BudgetLedger.Stp.classesRejected",
       "module": "Krepi.Proofs.BudgetLedger.Stp",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecTests.BudgetLedger.ChargingAccepted",
       "theorem": "Krepi.Proofs.BudgetLedger.Stp.chargingAccepted",
       "module": "Krepi.Proofs.BudgetLedger.Stp",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecTests.BudgetLedger.ChargingRejected",
       "theorem": "Krepi.Proofs.BudgetLedger.Stp.chargingRejected",
       "module": "Krepi.Proofs.BudgetLedger.Stp",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecTests.BudgetLedger.ReplenishmentAccepted",
       "theorem": "Krepi.Proofs.BudgetLedger.Stp.replenishmentAccepted",
       "module": "Krepi.Proofs.BudgetLedger.Stp",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecTests.BudgetLedger.ReplenishmentRejected",
       "theorem": "Krepi.Proofs.BudgetLedger.Stp.replenishmentRejected",
       "module": "Krepi.Proofs.BudgetLedger.Stp",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecTests.BudgetLedger.AdmissionAccepted",
       "theorem": "Krepi.Proofs.BudgetLedger.Stp.admissionAccepted",
       "module": "Krepi.Proofs.BudgetLedger.Stp",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecTests.BudgetLedger.AdmissionRejected",
       "theorem": "Krepi.Proofs.BudgetLedger.Stp.admissionRejected",
       "module": "Krepi.Proofs.BudgetLedger.Stp",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecTests.BudgetLedger.LendingAccepted",
       "theorem": "Krepi.Proofs.BudgetLedger.Stp.lendingAccepted",
       "module": "Krepi.Proofs.BudgetLedger.Stp",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecTests.BudgetLedger.LendingRejected",
       "theorem": "Krepi.Proofs.BudgetLedger.Stp.lendingRejected",
       "module": "Krepi.Proofs.BudgetLedger.Stp",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecTests.BudgetLedger.CpuTimeAccepted",
       "theorem": "Krepi.Proofs.BudgetLedger.Stp.cpuTimeAccepted",
       "module": "Krepi.Proofs.BudgetLedger.Stp",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecTests.BudgetLedger.CpuTimeRejected",
       "theorem": "Krepi.Proofs.BudgetLedger.Stp.cpuTimeRejected",
       "module": "Krepi.Proofs.BudgetLedger.Stp",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecTests.BudgetLedger.TimeAccepted",
       "theorem": "Krepi.Proofs.BudgetLedger.Stp.timeAccepted",
       "module": "Krepi.Proofs.BudgetLedger.Stp",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecTests.BudgetLedger.TimeRejected",
       "theorem": "Krepi.Proofs.BudgetLedger.Stp.timeRejected",
       "module": "Krepi.Proofs.BudgetLedger.Stp",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecTests.BudgetLedger.NoChangeAccepted",
       "theorem": "Krepi.Proofs.BudgetLedger.Stp.noChangeAccepted",
       "module": "Krepi.Proofs.BudgetLedger.Stp",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecTests.BudgetLedger.NoChangeRejected",
       "theorem": "Krepi.Proofs.BudgetLedger.Stp.noChangeRejected",
       "module": "Krepi.Proofs.BudgetLedger.Stp",
-      "state": "planned"
+      "state": "proved"
     }
   ]
 }

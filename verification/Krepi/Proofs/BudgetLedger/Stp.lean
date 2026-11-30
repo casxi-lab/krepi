@@ -11,89 +11,99 @@ One theorem for each specification test of
 order of that module: for each requirement, LEDG-R01 to LEDG-R09, the input
 that the specification accepts and the input that it rejects.
 
-Every theorem here is planned: its proof is `sorry` until a proof pull
-request proves it, and `verification/statements.json` registers it as
-`planned`. No proof module imports this one, so that a proved module never
-imports a planned theorem; lemmas that several proof modules share go into
-modules of their own that hold no registered theorem. Mathlib is imported so
-that the gate counts the heartbeats of each theorem. No feature document
-covers the component, so the theorems name no feature ID.
+Every theorem here is proved: each test is a closed proposition, which one
+kernel decision evaluates, one decision for each theorem. No proof module
+imports this one; lemmas that several proof modules share go into modules of
+their own that hold no registered theorem. Mathlib is imported so that the
+gate counts the heartbeats of each theorem. No feature document covers the
+component, so the theorems name no feature ID.
 -/
 
 namespace Krepi.Proofs.BudgetLedger.Stp
 
 open Krepi.SpecTests.BudgetLedger
 
+/-- Equality of two `Except` values, decided by their constructors and
+payloads, so that the kernel decides the tests that compare results; Lean
+core has no such instance. -/
+local instance instDecidableEqExcept {ε α : Type} [DecidableEq ε] [DecidableEq α] :
+    DecidableEq (Except ε α)
+  | .ok a, .ok b => if h : a = b then isTrue (h ▸ rfl) else isFalse fun e => h (Except.ok.inj e)
+  | .error a, .error b =>
+    if h : a = b then isTrue (h ▸ rfl) else isFalse fun e => h (Except.error.inj e)
+  | .ok _, .error _ => isFalse nofun
+  | .error _, .ok _ => isFalse nofun
+
 /-- Proves `LedgerAccepted`. -/
 public theorem ledgerAccepted : LedgerAccepted := by
-  sorry
+  unfold LedgerAccepted; decide +kernel
 
 /-- Proves `LedgerRejected`. -/
 public theorem ledgerRejected : LedgerRejected := by
-  sorry
+  unfold LedgerRejected; decide +kernel
 
 /-- Proves `ClassesAccepted`. -/
 public theorem classesAccepted : ClassesAccepted := by
-  sorry
+  unfold ClassesAccepted; decide +kernel
 
 /-- Proves `ClassesRejected`. -/
 public theorem classesRejected : ClassesRejected := by
-  sorry
+  unfold ClassesRejected; decide +kernel
 
 /-- Proves `ChargingAccepted`. -/
 public theorem chargingAccepted : ChargingAccepted := by
-  sorry
+  unfold ChargingAccepted; decide +kernel
 
 /-- Proves `ChargingRejected`. -/
 public theorem chargingRejected : ChargingRejected := by
-  sorry
+  unfold ChargingRejected; decide +kernel
 
 /-- Proves `ReplenishmentAccepted`. -/
 public theorem replenishmentAccepted : ReplenishmentAccepted := by
-  sorry
+  unfold ReplenishmentAccepted; decide +kernel
 
 /-- Proves `ReplenishmentRejected`. -/
 public theorem replenishmentRejected : ReplenishmentRejected := by
-  sorry
+  unfold ReplenishmentRejected; decide +kernel
 
 /-- Proves `AdmissionAccepted`. -/
 public theorem admissionAccepted : AdmissionAccepted := by
-  sorry
+  unfold AdmissionAccepted; decide +kernel
 
 /-- Proves `AdmissionRejected`. -/
 public theorem admissionRejected : AdmissionRejected := by
-  sorry
+  unfold AdmissionRejected; decide +kernel
 
 /-- Proves `LendingAccepted`. -/
 public theorem lendingAccepted : LendingAccepted := by
-  sorry
+  unfold LendingAccepted; decide +kernel
 
 /-- Proves `LendingRejected`. -/
 public theorem lendingRejected : LendingRejected := by
-  sorry
+  unfold LendingRejected; decide +kernel
 
 /-- Proves `CpuTimeAccepted`. -/
 public theorem cpuTimeAccepted : CpuTimeAccepted := by
-  sorry
+  unfold CpuTimeAccepted; decide +kernel
 
 /-- Proves `CpuTimeRejected`. -/
 public theorem cpuTimeRejected : CpuTimeRejected := by
-  sorry
+  unfold CpuTimeRejected; decide +kernel
 
 /-- Proves `TimeAccepted`. -/
 public theorem timeAccepted : TimeAccepted := by
-  sorry
+  unfold TimeAccepted; decide +kernel
 
 /-- Proves `TimeRejected`. -/
 public theorem timeRejected : TimeRejected := by
-  sorry
+  unfold TimeRejected; decide +kernel
 
 /-- Proves `NoChangeAccepted`. -/
 public theorem noChangeAccepted : NoChangeAccepted := by
-  sorry
+  unfold NoChangeAccepted; decide +kernel
 
 /-- Proves `NoChangeRejected`. -/
 public theorem noChangeRejected : NoChangeRejected := by
-  sorry
+  unfold NoChangeRejected; decide +kernel
 
 end Krepi.Proofs.BudgetLedger.Stp
