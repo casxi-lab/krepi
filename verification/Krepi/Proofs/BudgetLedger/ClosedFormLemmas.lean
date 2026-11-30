@@ -10,9 +10,8 @@ import Krepi.Proofs.BudgetLedger.ArithLemmas
 Lemmas about the arithmetic of time of the specification of the
 `budget-ledger` component, for general values:
 
-- the closed form of a charge over an empty interval is the `spent` it
-  starts from (`closedForm_self`), and over a longer one it equals the
-  closed form from the next tick after one tick of the tick model
+- the closed form of a charge over an interval of at least one tick equals
+  the closed form from the next tick after one tick of the tick model
   (`closedForm_step`); by induction on the length of the interval it equals
   the tick model (`closedForm_tickModel`, `closedForm_eq`);
 - bringing a record or a class ledger up to date at one time and then at a
@@ -35,10 +34,6 @@ namespace Krepi.Proofs.BudgetLedger
 open Krepi.Spec.BudgetLedger
 
 /-! ## The closed form against the tick model -/
-
-/-- The closed form over an empty interval leaves the `spent` as it is. -/
-theorem closedForm_self (E P b s t : Nat) : chargedSpent E P b s t t = s := by
-  simp [chargedSpent]
 
 /-- The tick that starts at `since` either ends at the boundary after
 `since`, where the period index grows by 1, or inside the period of

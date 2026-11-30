@@ -49,12 +49,6 @@ theorem lentContext_of_none {lender : ObjectRef} {r : Record} (h : r.source = no
     lentContext lender r = (lender, 1) := by
   simp [lentContext, h]
 
-/-- With a source the lender lends the context of its source one level
-deeper. -/
-theorem lentContext_of_some {lender : ObjectRef} {r : Record} {src : Source}
-    (h : r.source = some src) : lentContext lender r = (src.owner, src.depth + 1) := by
-  simp [lentContext, h]
-
 /-- A loan that succeeds: the lender resolves to `li`, the borrower to `bi`
 and the owner of the lent context to `oi`; the borrower has no source and is
 neither the lender nor that owner; the depth is at most `MAX_LOAN_DEPTH`;

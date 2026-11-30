@@ -13,15 +13,15 @@ Lemmas about the thread slots of the composed layer of the specification of
 the `budget-ledger` component, for general states, that the proofs of the
 boot of the root, of a creation and of a reap share:
 
-- the creator and loan entries after a write by slot number
-  (`threadSlot_getD_set`);
+- an entry that is some value lies below the length of the list and
+  belongs to it (`threadSlot_lt_of_getD`, `threadSlot_mem_of_getD`);
 - the occupation and the release of a thread slot taken apart
   (`occupyThread_ok`, `releaseThread_ok`): the slot changes, the other
   thread slots, the capacities and the pool numbers stay;
 - the reference of a thread slot, the resolution and the allocation of a
   slot after a change of the table elsewhere (`threadSlot_threadRef_congr`,
   `threadSlot_resolve_congr`, `threadSlot_allocatedAt_congr`), and the
-  allocation of a slot that resolves or that is free;
+  allocation of a slot that is free;
 - the well-formedness of the composed layer after a transition that keeps
   the number of slots and the lengths of the two relations
   (`threadSlot_wellFormed`), and the loans after one that keeps the loan
@@ -41,17 +41,6 @@ open Krepi.Spec.BudgetLedger
 open Krepi.Spec.Objects (ObjectRef ObjectTable Owner Slot)
 
 /-! ## Entries by slot number -/
-
-/-- The entry of slot `j` after a write of the entry of slot `i`. -/
-theorem threadSlot_getD_set {α : Type} (l : List (Option α)) (i j : Nat) (a : Option α) :
-    (l.set i a).getD j none = if j = i ∧ i < l.length then a else l.getD j none := by
-  simp only [List.getD_eq_getElem?_getD, List.getElem?_set]
-  by_cases h : i = j
-  · subst h
-    by_cases h2 : i < l.length
-    · simp [h2]
-    · simp [h2]
-  · simp [h, Ne.symm h]
 
 /-- An entry that is some value lies below the length of the list. -/
 theorem threadSlot_lt_of_getD {α : Type} {l : List (Option α)} {j : Nat} {a : α}
@@ -139,13 +128,6 @@ theorem threadSlot_allocatedAt_congr {c c' : Composed} {j : Nat}
     c'.allocatedAt j = c.allocatedAt j := by
   simp only [Composed.allocatedAt, hs]
 
-/-- A slot that a reference resolves to holds a thread. -/
-theorem threadSlot_allocatedAt_of_resolve {c : Composed} {r : ObjectRef} {x : Nat}
-    (h : c.state.resolve r = .ok x) : c.allocatedAt x = true := by
-  obtain ⟨-, -, -, sl, hsl, hl⟩ := resolve_ok h
-  simp only [Krepi.Spec.Objects.Slot.liveAt, Bool.and_eq_true] at hl
-  simp [Composed.allocatedAt, hsl, hl.1]
-
 /-- A free slot holds no thread. -/
 theorem threadSlot_allocatedAt_of_free {c : Composed} {j : Nat} {sl : Slot}
     (hs : c.state.table.slot? .thread j = some sl) (hf : sl.isFree = true) :
@@ -164,13 +146,6 @@ theorem threadSlot_lt_of_allocatedAt {c : Composed} {j : Nat} (h : c.allocatedAt
 theorem threadSlot_lt_of_slot? {c : Composed} {j : Nat} {sl : Slot}
     (hs : c.state.table.slot? .thread j = some sl) : j < c.slots :=
   (Objects.slot?_eq_some_iff.1 hs).1
-
-/-- A slot below the capacity that a reference names, with its slot allocated
-at the generation of the reference, is what the reference resolves to. -/
-theorem threadSlot_resolve_of_live {s : State} {r : ObjectRef} {sl : Slot}
-    (hn : s.table.numberNat .thread = r.pool.toNat) (hs : s.table.slot? .thread r.slot.toNat = some sl)
-    (hl : sl.liveAt r.generation = true) : s.resolve r = .ok r.slot.toNat := by
-  simp [State.resolve, ObjectTable.resolve, Krepi.Spec.Objects.Kind.pool?, hn, hs, hl]
 
 /-! ## Well-formedness and loans of the composed layer -/
 

@@ -24,11 +24,12 @@ state that agrees with one where it holds on those fields keeps it.
 
 None of them reads the object table, and only `State.Bounded` reads the class
 ledgers: `setClass` and a new table keep `State.Holds` as it is
-(`holds_setClass`, `holds_withTable`). For each invariant over the records
-there is a lemma for the record of a slot (`<inv>_recordAt`, which also
-covers a slot beyond the list, the cleared record), and one for `setRecord`
-with a new record that has the property (`<inv>_setRecord`) or agrees with
-the old one on the fields read (`<inv>_setRecord_same`).
+(`holds_setClass`, `holds_withTable`). For the invariants over the records
+there are lemmas for the record of a slot (`<inv>_recordAt`, which also
+covers a slot beyond the list, the cleared record) and for `setRecord` with
+a new record that has the property (`<inv>_setRecord`) or, for
+Conservation and the holdings by class, agrees with the old one on the
+fields read (`<inv>_setRecord_same`).
 
 Mathlib is imported so that the gate counts the heartbeats of each theorem.
 -/
@@ -77,16 +78,6 @@ theorem conserved_setRecord_same {s : State} (h : s.Conserved) {i : Nat} {r : Re
     (hr : ∀ k, r.holding k = (s.recordAt i).holding k) : (s.setRecord i r).Conserved :=
   conserved_frame h (holdingsOf_setRecord_same hr) rfl rfl
 
-theorem conserved_setClass {s : State} (h : s.Conserved) (k : Class) (c : ClassLedger) :
-    (s.setClass k c).Conserved := h
-
-/-- Under Conservation no record holds more of a class than its cap. -/
-theorem holding_le_cap {s : State} (h : s.Conserved) (i : Nat) (k : Class) :
-    (s.recordAt i).holding k ≤ s.ledger.cap k := by
-  have := h k (mem_class_all k)
-  have := holding_le_holdingsOf s i k
-  omega
-
 /-! ## Holdings by class -/
 
 theorem holdingsByClass_recordAt {s : State} (h : s.HoldingsByClass) (i : Nat) :
@@ -108,9 +99,6 @@ theorem holdingsByClass_setRecord_same {s : State} (h : s.HoldingsByClass) {i : 
   rw [hc] at ha
   exact holdingsByClass_recordAt h i k hk ha
 
-theorem holdingsByClass_setClass {s : State} (h : s.HoldingsByClass) (k : Class) (c : ClassLedger) :
-    (s.setClass k c).HoldingsByClass := h
-
 /-! ## Loans -/
 
 theorem loansShaped_recordAt {s : State} (h : s.LoansShaped) (i : Nat) :
@@ -120,13 +108,6 @@ theorem loansShaped_recordAt {s : State} (h : s.LoansShaped) (i : Nat) :
 theorem loansShaped_setRecord {s : State} (h : s.LoansShaped) {r : Record} (hr : r.loanShaped = true)
     (i : Nat) : (s.setRecord i r).LoansShaped :=
   forall_setRecord (P := fun x => x.loanShaped = true) h hr i
-
-theorem loansShaped_setRecord_same {s : State} (h : s.LoansShaped) {i : Nat} {r : Record}
-    (hr : r.loanShaped = (s.recordAt i).loanShaped) : (s.setRecord i r).LoansShaped :=
-  loansShaped_setRecord h (by rw [hr]; exact loansShaped_recordAt h i) i
-
-theorem loansShaped_setClass {s : State} (h : s.LoansShaped) (k : Class) (c : ClassLedger) :
-    (s.setClass k c).LoansShaped := h
 
 /-- The effective class of a borrower is not below its own class nor above
 the higher of its class and its ceiling. -/
@@ -155,18 +136,8 @@ theorem loanShaped_withdrawn (b : Record) :
 
 /-! ## The root flag and the unallocated holdings -/
 
-theorem unallocatedShaped_frame {s s' : State} (h : s.UnallocatedShaped)
-    (hr : s'.ledger.rootAdmitted = s.ledger.rootAdmitted)
-    (hu : s'.ledger.unallocated = s.ledger.unallocated) (hc : s'.ledger.caps = s.ledger.caps) :
-    s'.UnallocatedShaped := by
-  simp only [State.UnallocatedShaped, hr, hu, hc]
-  exact h
-
 theorem unallocatedShaped_setRecord {s : State} (h : s.UnallocatedShaped) (i : Nat) (r : Record) :
     (s.setRecord i r).UnallocatedShaped := h
-
-theorem unallocatedShaped_setClass {s : State} (h : s.UnallocatedShaped) (k : Class)
-    (c : ClassLedger) : (s.setClass k c).UnallocatedShaped := h
 
 /-! ## Pending ticks -/
 
@@ -176,9 +147,6 @@ theorem pendingZero_recordAt {s : State} (h : s.PendingZero) (i : Nat) : (s.reco
 theorem pendingZero_setRecord {s : State} (h : s.PendingZero) {r : Record} (hr : r.pending = 0)
     (i : Nat) : (s.setRecord i r).PendingZero :=
   forall_setRecord (P := fun x => x.pending = 0) h hr i
-
-theorem pendingZero_setClass {s : State} (h : s.PendingZero) (k : Class) (c : ClassLedger) :
-    (s.setClass k c).PendingZero := h
 
 /-! ## The invariants together -/
 
@@ -240,8 +208,5 @@ theorem bounded_setClass {s : State} {t : Nat} (h : s.Bounded t) {k : Class} {c 
   split
   · exact hc
   · exact bounded_classes h j
-
-theorem bounded_withTable {s : State} {t : Nat} (h : s.Bounded t) (x : ObjectTable) :
-    ({ s with table := x } : State).Bounded t := h
 
 end Krepi.Proofs.BudgetLedger

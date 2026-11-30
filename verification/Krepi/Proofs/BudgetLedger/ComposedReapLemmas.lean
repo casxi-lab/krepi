@@ -7,6 +7,7 @@ import Krepi.Proofs.BudgetLedger.FrameLemmas
 import Krepi.Proofs.BudgetLedger.AdmissionLemmas
 import Krepi.Proofs.BudgetLedger.ConditionalLemmas
 import Krepi.Proofs.BudgetLedger.ThreadSlotLemmas
+import Krepi.Proofs.BudgetLedger.SameTableLemmas
 
 /-!
 # Budget ledger: the reap of a thread in the composed layer
@@ -195,9 +196,9 @@ theorem reap_step_keeps {c c' : Composed} {child : ObjectRef} {now : UInt64}
     rw [htab', hne j hj, htab]
   have hrec' : ∀ x, c'.state.recordAt x = s.recordAt x := fun x => by rw [hst]; rfl
   have hcrj : ∀ j, j ≠ child.slot.toNat → c'.creatorAt j = c.creatorAt j := fun j hj => by
-    simp only [Composed.creatorAt, hcr', threadSlot_getD_set, hj, false_and, ↓reduceIte]
+    simp only [Composed.creatorAt, hcr', sameTable_getD_set, hj, false_and, ↓reduceIte]
   have hcrc : c'.creatorAt child.slot.toNat = none := by
-    simp only [Composed.creatorAt, hcr', threadSlot_getD_set]
+    simp only [Composed.creatorAt, hcr', sameTable_getD_set]
     split <;> simp_all [Composed.creatorAt]
   have hla : ∀ j, c'.lentAt j = c.lentAt j := fun j => by simp only [Composed.lentAt, hl']
   have hca : c'.allocatedAt child.slot.toNat = false := by

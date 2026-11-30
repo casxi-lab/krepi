@@ -68,9 +68,6 @@ theorem exc_mapError_ok {ε ε' α : Type} {f : ε → ε'} {x : Except ε α} {
 theorem mem_class_all (k : Class) : k ∈ Class.all := by
   cases k <;> simp [Class.all]
 
-theorem forall_class_all {P : Class → Prop} : (∀ k ∈ Class.all, P k) ↔ ∀ k, P k :=
-  ⟨fun h k => h k (mem_class_all k), fun h k _ => h k⟩
-
 theorem above_iff (a b : Class) : a.above b = true ↔ b.level < a.level := by
   simp [Class.above]
 
@@ -83,9 +80,6 @@ theorem level_max (a b : Class) : (a.max b).level = max a.level b.level := by
 theorem level_min (a b : Class) : (a.min b).level = min a.level b.level := by
   cases a <;> cases b <;> rfl
 
-theorem level_le_two (k : Class) : k.level ≤ 2 := by
-  cases k <;> decide
-
 theorem perClass_get_set {α : Type} (v : PerClass α) (k j : Class) (a : α) :
     (v.set k a).get j = if j = k then a else v.get j := by
   cases k <;> cases j <;> rfl
@@ -94,24 +88,12 @@ theorem perClass_get_set {α : Type} (v : PerClass α) (k j : Class) (a : α) :
     (v.set k a).get k = a := by
   cases k <;> rfl
 
-theorem perClass_get_set_ne {α : Type} (v : PerClass α) {k j : Class} (a : α) (h : j ≠ k) :
-    (v.set k a).get j = v.get j := by
-  rw [perClass_get_set, ite_eq_right_iff.2 (fun e => absurd e h)]
-
 @[simp] theorem perClass_get_const {α : Type} (a : α) (k : Class) : (PerClass.const a).get k = a := by
   cases k <;> rfl
 
 @[simp] theorem perClass_get_ofFn {α : Type} (f : Class → α) (k : Class) :
     (PerClass.ofFn f).get k = f k := by
   cases k <;> rfl
-
-theorem perClass_ext {α : Type} {v w : PerClass α} (h : ∀ k, v.get k = w.get k) : v = w := by
-  cases v; cases w
-  have h1 := h .control; have h2 := h .interactive; have h3 := h .background
-  simp only [PerClass.get] at h1 h2 h3
-  rw [h1, h2, h3]
-
-theorem perClass_const_zero : (PerClass.const 0 : PerClass UInt64) = ⟨0, 0, 0⟩ := rfl
 
 /-! ## Fields of records -/
 
@@ -129,18 +111,6 @@ theorem perClass_const_zero : (PerClass.const 0 : PerClass UInt64) = ⟨0, 0, 0�
 @[simp] theorem cleared_pending : Record.cleared.pending = 0 := rfl
 
 theorem cleared_loanShaped : Record.cleared.loanShaped = true := rfl
-
-/-- The shape of the lending fields reads the source, the effective class,
-the class and the ceiling alone. -/
-theorem loanShaped_congr {r r' : Record} (hs : r'.source = r.source)
-    (he : r'.effective = r.effective) (hc : r'.cls = r.cls) (hce : r'.ceiling = r.ceiling) :
-    r'.loanShaped = r.loanShaped := by
-  simp only [Record.loanShaped, hs, he, hc, hce]
-
-/-- The holding of a class reads the holdings alone. -/
-theorem holding_congr {r r' : Record} (h : r'.holdings = r.holdings) (k : Class) :
-    r'.holding k = r.holding k := by
-  simp only [Record.holding, h]
 
 @[simp] theorem upToDate_cls (l : Ledger) (r : Record) (t : Nat) : (l.upToDate r t).cls = r.cls := rfl
 @[simp] theorem upToDate_ceiling (l : Ledger) (r : Record) (t : Nat) :
@@ -208,8 +178,6 @@ theorem admitted_loanShaped (l : Ledger) (k e : Class) (h : PerClass UInt64) (t 
 
 /-! ## Records of a state -/
 
-theorem recordAt_def (s : State) (i : Nat) : s.recordAt i = s.records.getD i Record.cleared := rfl
-
 theorem recordAt_of_lt {s : State} {i : Nat} (h : i < s.records.length) :
     s.recordAt i = s.records[i] := by
   simp [State.recordAt, List.getD_eq_getElem?_getD, List.getElem?_eq_getElem h]
@@ -234,16 +202,6 @@ theorem forall_recordAt {P : Record → Prop} {s : State} (h : ∀ x ∈ s.recor
   rcases recordAt_mem_or s i with hm | he
   · exact h _ hm
   · rw [he]; exact hc
-
-/-- Every record of the list is the record of a slot below its length. -/
-theorem mem_records_iff {s : State} {x : Record} :
-    x ∈ s.records ↔ ∃ i, i < s.records.length ∧ s.recordAt i = x := by
-  constructor
-  · intro hx
-    obtain ⟨i, hi, he⟩ := List.getElem_of_mem hx
-    exact ⟨i, hi, by rw [recordAt_of_lt hi, he]⟩
-  · rintro ⟨i, hi, rfl⟩
-    exact recordAt_mem hi
 
 @[simp] theorem setRecord_records (s : State) (i : Nat) (r : Record) :
     (s.setRecord i r).records = s.records.set i r := rfl
@@ -288,15 +246,6 @@ theorem forall_setRecord {P : Record → Prop} {s : State} (h : ∀ x ∈ s.reco
   rcases mem_setRecord hx with hm | he
   · exact h x hm
   · rw [he]; exact hr
-
-/-- A property of every record that the new record keeps whenever it holds of
-the old record of the slot. -/
-theorem forall_setRecord_of {P : Record → Prop} {s : State} (h : ∀ x ∈ s.records, P x) {i : Nat}
-    {r : Record} (hr : i < s.records.length → P (s.recordAt i) → P r) :
-    ∀ x ∈ (s.setRecord i r).records, P x := by
-  by_cases hi : i < s.records.length
-  · exact forall_setRecord h (hr hi (h _ (recordAt_mem hi))) i
-  · rw [setRecord_of_le (by omega)]; exact h
 
 @[simp] theorem setClass_records (s : State) (k : Class) (c : ClassLedger) :
     (s.setClass k c).records = s.records := rfl
@@ -347,9 +296,6 @@ theorem sum_map_set {α : Type} (f : α → Nat) (l : List α) (i : Nat) (a : α
       simp only [List.set_cons_succ, List.map_cons, List.sum_cons, List.getElem_cons_succ]
       have := ih i (by omega)
       omega
-
-theorem holdingsOf_def (s : State) (k : Class) :
-    s.holdingsOf k = (s.records.map (·.holding k)).sum := rfl
 
 /-- The holdings of a class after the record of a slot of the list is
 replaced: the old holding leaves and the new one enters. -/

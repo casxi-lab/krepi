@@ -4,6 +4,7 @@ public import Krepi.SpecProperties.BudgetLedger.Properties
 import Mathlib.Util.CountHeartbeats
 import Krepi.Proofs.BudgetLedger.StateLemmas
 import Krepi.Proofs.BudgetLedger.ArithLemmas
+import Krepi.Proofs.BudgetLedger.ChargeLemmas
 import Krepi.Proofs.BudgetLedger.WritesLemmas
 
 /-!
@@ -46,13 +47,13 @@ theorem context_charge {s s' : State} {t o : ObjectRef} {since now : UInt64} (hw
           (s.ledger.classes.get (s.recordAt o.slot.toNat).cls) since.toNat now.toNat ∧
       ∀ k, k ≠ (s.recordAt o.slot.toNat).cls →
         s'.ledger.classes.get k = s.ledger.classes.get k := by
-  obtain ⟨ti, oi, hti, hoi, rfl⟩ := props_charge_ok h
+  obtain ⟨ti, oi, hti, hoi, rfl⟩ := charge_ok h
   have hlt := resolve_lt hw hti
   have hlo := resolve_lt hw hoi
   obtain ⟨rfl, -⟩ := resolve_ok hti
   obtain ⟨rfl, -⟩ := resolve_ok hoi
   have hn := slot_toNat_ne hne
-  simp only
+  simp only [chargeOwner, chargeThread]
   refine ⟨?_, ?_, ?_, ?_⟩
   · rw [recordAt_setRecord_ne _ _ (Ne.symm hn), setClass_recordAt, recordAt_setRecord_self hlo]
   · rw [recordAt_setRecord_self (by simpa using hlt), setClass_recordAt,

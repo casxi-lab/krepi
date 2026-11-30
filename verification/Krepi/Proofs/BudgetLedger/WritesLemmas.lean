@@ -4,6 +4,8 @@ public import Krepi.SpecProperties.BudgetLedger.Properties
 import Mathlib.Util.CountHeartbeats
 import Krepi.Proofs.BudgetLedger.StateLemmas
 import Krepi.Proofs.BudgetLedger.AdmissionLemmas
+import Krepi.Proofs.BudgetLedger.ChargeLemmas
+import Krepi.Proofs.BudgetLedger.ReplenishLemmas
 
 /-!
 # Budget ledger: what each write entry changes
@@ -11,11 +13,12 @@ import Krepi.Proofs.BudgetLedger.AdmissionLemmas
 Lemmas about the writes of the entries of the specification of the
 `budget-ledger` component, for general states and inputs:
 
-- the final state of `charge`, `replenish`, `lend`, `withdraw` and of the
-  result of `available`, each taken apart (`props_charge_ok`,
-  `props_replenish_thread_ok`, `props_replenish_cls_ok`, `props_lend_ok`,
-  `props_withdraw_ok`, `props_available_ok`); those of `admitRoot`, `admit`
-  and `release` are `admitRoot_ok`, `admit_ok` and `release_ok`;
+- the final state of `lend` and `withdraw` as a write of the source and the
+  effective class of one record, and the result of `available`, each taken
+  apart (`props_lend_ok`, `props_withdraw_ok`, `props_available_ok`); the
+  final states of `admitRoot`, `admit`, `release`, `charge` and `replenish`
+  are those of `admitRoot_ok`, `admit_ok`, `release_ok`, `charge_ok`,
+  `replenish_thread_ok` and `replenish_cls_ok`;
 - `State.SameOutside` is reflexive and transitive, and holds for a write of
   the record of a slot, of the class ledger of a class or of the unallocated
   holdings whose key is among the keys (`writes_refl`, `writes_trans`,
@@ -37,44 +40,6 @@ open Krepi.Spec.BudgetLedger
 open Krepi.Spec.Objects (ObjectRef)
 
 /-! ## The entries taken apart -/
-
-theorem props_charge_ok {s s' : State} {t o : ObjectRef} {a b : UInt64}
-    (h : s.charge t o a b = .ok s') :
-    ∃ ti oi, s.resolve t = .ok ti ∧ s.resolve o = .ok oi ∧
-      s' = let s1 := (s.setRecord oi (s.ledger.chargeRecord (s.recordAt oi) a.toNat b.toNat))
-              |>.setClass (s.recordAt oi).cls
-                (s.ledger.chargeClass (s.recordAt oi).cls (s.ledger.classes.get (s.recordAt oi).cls)
-                  a.toNat b.toNat)
-           s1.setRecord ti { s1.recordAt ti with
-             cpu := UInt64.ofNat ((s1.recordAt ti).cpu.toNat + (b.toNat - a.toNat)) } := by
-  unfold State.charge at h
-  rw [exc_bind_ok] at h
-  obtain ⟨ti, hti, h⟩ := h
-  rw [exc_bind_ok] at h
-  obtain ⟨oi, hoi, h⟩ := h
-  rw [exc_pure_ok] at h
-  exact ⟨ti, oi, hti, hoi, h.symm⟩
-
-theorem props_replenish_thread_ok {s s' : State} {r : ObjectRef} {now : UInt64}
-    (h : s.replenish (.thread r) now = .ok s') :
-    ∃ i, s.resolve r = .ok i ∧
-      s' = (s.setRecord i (s.ledger.upToDate (s.recordAt i) now.toNat)).setClass (s.recordAt i).cls
-        (s.ledger.classUpToDate (s.recordAt i).cls (s.ledger.classes.get (s.recordAt i).cls)
-          now.toNat) := by
-  unfold State.replenish at h
-  simp only at h
-  rw [exc_bind_ok] at h
-  obtain ⟨i, hi, h⟩ := h
-  rw [exc_pure_ok] at h
-  exact ⟨i, hi, h.symm⟩
-
-theorem props_replenish_cls_ok {s s' : State} {k : Class} {now : UInt64}
-    (h : s.replenish (.cls k) now = .ok s') :
-    s' = s.setClass k (s.ledger.classUpToDate k (s.ledger.classes.get k) now.toNat) := by
-  unfold State.replenish at h
-  simp only at h
-  rw [exc_pure_ok] at h
-  exact h.symm
 
 /-- A loan writes the record of the borrower alone, and only its source and
 its effective class. -/
@@ -193,7 +158,7 @@ theorem writes_release {s s' : State} {o d : ObjectRef} {n : UInt64}
 
 theorem writes_charge {s s' : State} {t o : ObjectRef} {a b : UInt64}
     (h : s.charge t o a b = .ok s') : State.SameOutside (s.chargeKeys t o) s s' := by
-  obtain ⟨ti, oi, hti, hoi, rfl⟩ := props_charge_ok h
+  obtain ⟨ti, oi, hti, hoi, rfl⟩ := charge_ok h
   obtain ⟨rfl, -⟩ := resolve_ok hti
   obtain ⟨rfl, -⟩ := resolve_ok hoi
   exact writes_trans (writes_trans (writes_setRecord s _ (by simp [State.chargeKeys]))
@@ -204,12 +169,12 @@ theorem writes_replenish {s s' : State} {t : Target} {n : UInt64}
     (h : s.replenish t n = .ok s') : State.SameOutside (s.replenishKeys t) s s' := by
   cases t with
   | thread r =>
-    obtain ⟨i, hi, rfl⟩ := props_replenish_thread_ok h
+    obtain ⟨i, hi, rfl⟩ := replenish_thread_ok h
     obtain ⟨rfl, -⟩ := resolve_ok hi
     exact writes_trans (writes_setRecord s _ (by simp [State.replenishKeys]))
       (writes_setClass _ _ (by simp [State.replenishKeys]))
   | cls k =>
-    rw [props_replenish_cls_ok h]
+    rw [replenish_cls_ok h]
     exact writes_setClass s _ (by simp [State.replenishKeys])
 
 theorem writes_lend {s s' : State} {a b : ObjectRef} (h : s.lend a b = .ok s') :

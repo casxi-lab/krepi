@@ -14,8 +14,8 @@ cleared record in every slot of the thread pool, establish the invariants of
 the state of the `budget-ledger` component:
 
 - `new_ok` takes `Ledger::new` apart: the checks that passed and the ledger;
-- `new_wellFormed`, `new_unallocated`, `new_rootAdmitted`, `new_classes` and
-  `new_epoch` are the facts of that ledger that the invariants read;
+- `new_wellFormed`, `new_unallocated`, `new_rootAdmitted` and `new_classes`
+  are the facts of that ledger that the invariants read;
 - `init_wellFormed`, `init_holds` and `init_bounded` establish the invariants
   of `State.init` from those facts, for every table;
 - `new_init` exports them together, for the establishment of the composed
@@ -90,11 +90,6 @@ theorem new_rootAdmitted {p : Parameters} {f now : UInt64} {l : Ledger}
 
 theorem new_classes {p : Parameters} {f now : UInt64} {l : Ledger}
     (h : Ledger.new p f now = .ok l) : l.classes = PerClass.const ⟨0, 0⟩ := by
-  obtain ⟨-, -, -, -, -, rfl⟩ := new_ok h
-  rfl
-
-theorem new_epoch {p : Parameters} {f now : UInt64} {l : Ledger}
-    (h : Ledger.new p f now = .ok l) : l.epoch = now := by
   obtain ⟨-, -, -, -, -, rfl⟩ := new_ok h
   rfl
 

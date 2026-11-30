@@ -7,6 +7,7 @@ import Krepi.Proofs.BudgetLedger.FrameLemmas
 import Krepi.Proofs.BudgetLedger.AdmissionLemmas
 import Krepi.Proofs.BudgetLedger.ConditionalLemmas
 import Krepi.Proofs.BudgetLedger.ThreadSlotLemmas
+import Krepi.Proofs.BudgetLedger.SameTableLemmas
 
 /-!
 # Budget ledger: the creation of a thread in the composed layer
@@ -138,7 +139,7 @@ theorem spawn_step_keeps {c c' : Composed} {creator : ObjectRef} {slot : UInt32}
   have hci : creator.slot.toNat ≠ slot.toNat := fun e => hcd (UInt32.toNat_inj.1 e)
   have htab' : c'.state.table = t := by rw [hst, htab]
   have hca' : c'.allocatedAt creator.slot.toNat = true := by
-    refine threadSlot_allocatedAt_of_resolve (r := creator) ?_
+    refine sameTable_resolve_allocated (r := creator) ?_
     rw [threadSlot_resolve_congr (s := ({ c.state with table := t } : State)) (by rw [htab'])
       (by rw [htab'])]
     exact hres
@@ -147,7 +148,7 @@ theorem spawn_step_keeps {c c' : Composed} {creator : ObjectRef} {slot : UInt32}
     exact (threadSlot_allocatedAt_congr (by rw [htab']; exact hne _ hci)).symm
   have hcl : c.creator.length = c.slots := hw.2.1
   have hcrj : ∀ j, j ≠ slot.toNat → c'.creatorAt j = c.creatorAt j := fun j hj => by
-    simp only [Composed.creatorAt, hcr', threadSlot_getD_set, hj, false_and, ↓reduceIte]
+    simp only [Composed.creatorAt, hcr', sameTable_getD_set, hj, false_and, ↓reduceIte]
   obtain ⟨hfc, hlm, hcrl⟩ := occupy_frame (c' := c') hh hsl hfree
     (by rw [htab']; exact hnum .thread) (by simp only [Composed.slots, htab']; exact hcap .thread)
     (fun j hj => by rw [htab']; exact hne j hj) (by rw [htab']; exact hself)
@@ -160,7 +161,7 @@ theorem spawn_step_keeps {c c' : Composed} {creator : ObjectRef} {slot : UInt32}
   by_cases hji : j = slot.toNat
   · subst hji
     have hcr : c'.creatorAt slot.toNat = some creator.slot.toNat := by
-      simp only [Composed.creatorAt, hcr', threadSlot_getD_set, hcl, hilt, and_self, ↓reduceIte]
+      simp only [Composed.creatorAt, hcr', sameTable_getD_set, hcl, hilt, and_self, ↓reduceIte]
     simp only [Composed.creatorOk, hcr, hca', Bool.and_true, Bool.and_eq_true, bne_iff_ne, ne_eq,
       hci, not_false_eq_true, decide_eq_true_eq, true_and]
     rw [hst, hcls, (hrec _ hci).2.1]
