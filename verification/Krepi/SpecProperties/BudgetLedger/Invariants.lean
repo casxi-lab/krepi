@@ -25,7 +25,7 @@ The invariants are of two kinds:
   the holdings by class (`State.HoldingsByClass`); the bounds at a time
   (`State.Bounded`); the depth and the effective class of every loan
   (`State.LoansShaped`); the root flag and the unallocated holdings
-  (`State.RootShaped`); no pending ticks with one CPU
+  (`State.UnallocatedShaped`); no pending ticks with one CPU
   (`State.PendingZero`); and, on the composed layer, the three structural
   rules of the composition: free thread slots hold nothing
   (`Composed.FreeCleared`), creators live (`Composed.CreatorsLive`) and
@@ -112,7 +112,7 @@ abbrev State.LoansShaped (s : State) : Prop := ∀ r ∈ s.records, r.loanShaped
 /-- **The root flag and the unallocated holdings** (`Classes`, Starting
 state; `Admission and release`, The root). Before the admission of the root
 every cap is unallocated, and after it nothing is. -/
-abbrev State.RootShaped (s : State) : Prop :=
+abbrev State.UnallocatedShaped (s : State) : Prop :=
   (s.ledger.rootAdmitted = false → s.ledger.unallocated = s.ledger.caps) ∧
     (s.ledger.rootAdmitted = true → s.ledger.unallocated = ⟨0, 0, 0⟩)
 
@@ -134,7 +134,7 @@ abbrev State.Bounded (t : Nat) (s : State) : Prop :=
 /-- The functional invariants of the state that hold at every time,
 together: the hypothesis of their preservation by the entries. -/
 abbrev State.Holds (s : State) : Prop :=
-  s.Conserved ∧ s.HoldingsByClass ∧ s.LoansShaped ∧ s.RootShaped ∧ s.PendingZero
+  s.Conserved ∧ s.HoldingsByClass ∧ s.LoansShaped ∧ s.UnallocatedShaped ∧ s.PendingZero
 
 /-- The state after `Ledger::new` of the ledger `l` and before any entry:
 the cleared record in every slot of the thread pool of the table `t`. -/
@@ -309,9 +309,9 @@ def InitLoansShaped : Prop :=
     Ledger.new p f now = .ok l → (State.init l t).LoansShaped
 
 /-- After `Ledger::new` the root flag is clear and every cap unallocated. -/
-def InitRootShaped : Prop :=
+def InitUnallocatedShaped : Prop :=
   ∀ (p : Parameters) (f now : UInt64) (l : Ledger) (t : ObjectTable),
-    Ledger.new p f now = .ok l → (State.init l t).RootShaped
+    Ledger.new p f now = .ok l → (State.init l t).UnallocatedShaped
 
 /-- After `Ledger::new` no record has pending ticks. -/
 def InitPendingZero : Prop :=
@@ -348,8 +348,8 @@ def AdmitRootLoansShaped : Prop :=
 
 /-- The admission of the root keeps the root flag and the unallocated
 holdings in their relation: it sets the one and clears the other. -/
-def AdmitRootRootShaped : Prop :=
-  ∀ s s' : State, s.WellFormed → s.Holds → State.Step .admitRoot s s' → s'.RootShaped
+def AdmitRootUnallocatedShaped : Prop :=
+  ∀ s s' : State, s.WellFormed → s.Holds → State.Step .admitRoot s s' → s'.UnallocatedShaped
 
 /-- The admission of the root writes no pending ticks. -/
 def AdmitRootPendingZero : Prop :=
@@ -369,8 +369,8 @@ def AdmitLoansShaped : Prop :=
 
 /-- The admission of a thread keeps the root flag and the unallocated
 holdings. -/
-def AdmitRootShaped : Prop :=
-  ∀ s s' : State, s.WellFormed → s.Holds → State.Step .admit s s' → s'.RootShaped
+def AdmitUnallocatedShaped : Prop :=
+  ∀ s s' : State, s.WellFormed → s.Holds → State.Step .admit s s' → s'.UnallocatedShaped
 
 /-- The admission of a thread writes no pending ticks. -/
 def AdmitPendingZero : Prop :=
@@ -385,8 +385,8 @@ def ReleaseLoansShaped : Prop :=
   ∀ s s' : State, s.WellFormed → s.Holds → State.Step .release s s' → s'.LoansShaped
 
 /-- `release` keeps the root flag and the unallocated holdings. -/
-def ReleaseRootShaped : Prop :=
-  ∀ s s' : State, s.WellFormed → s.Holds → State.Step .release s s' → s'.RootShaped
+def ReleaseUnallocatedShaped : Prop :=
+  ∀ s s' : State, s.WellFormed → s.Holds → State.Step .release s s' → s'.UnallocatedShaped
 
 /-- `release` writes no pending ticks. -/
 def ReleasePendingZero : Prop :=
@@ -409,8 +409,8 @@ def ChargeLoansShaped : Prop :=
   ∀ s s' : State, s.WellFormed → s.Holds → State.Step .charge s s' → s'.LoansShaped
 
 /-- `charge` keeps the root flag and the unallocated holdings. -/
-def ChargeRootShaped : Prop :=
-  ∀ s s' : State, s.WellFormed → s.Holds → State.Step .charge s s' → s'.RootShaped
+def ChargeUnallocatedShaped : Prop :=
+  ∀ s s' : State, s.WellFormed → s.Holds → State.Step .charge s s' → s'.UnallocatedShaped
 
 /-- `charge` writes no pending ticks. -/
 def ChargePendingZero : Prop :=
@@ -433,8 +433,8 @@ def ReplenishLoansShaped : Prop :=
   ∀ s s' : State, s.WellFormed → s.Holds → State.Step .replenish s s' → s'.LoansShaped
 
 /-- `replenish` keeps the root flag and the unallocated holdings. -/
-def ReplenishRootShaped : Prop :=
-  ∀ s s' : State, s.WellFormed → s.Holds → State.Step .replenish s s' → s'.RootShaped
+def ReplenishUnallocatedShaped : Prop :=
+  ∀ s s' : State, s.WellFormed → s.Holds → State.Step .replenish s s' → s'.UnallocatedShaped
 
 /-- `replenish` writes no pending ticks. -/
 def ReplenishPendingZero : Prop :=
@@ -458,8 +458,8 @@ def LendLoansShaped : Prop :=
   ∀ s s' : State, s.WellFormed → s.Holds → State.Step .lend s s' → s'.LoansShaped
 
 /-- `lend` keeps the root flag and the unallocated holdings. -/
-def LendRootShaped : Prop :=
-  ∀ s s' : State, s.WellFormed → s.Holds → State.Step .lend s s' → s'.RootShaped
+def LendUnallocatedShaped : Prop :=
+  ∀ s s' : State, s.WellFormed → s.Holds → State.Step .lend s s' → s'.UnallocatedShaped
 
 /-- `lend` writes no pending ticks. -/
 def LendPendingZero : Prop :=
@@ -482,8 +482,8 @@ def WithdrawLoansShaped : Prop :=
   ∀ s s' : State, s.WellFormed → s.Holds → State.Step .withdraw s s' → s'.LoansShaped
 
 /-- `withdraw` keeps the root flag and the unallocated holdings. -/
-def WithdrawRootShaped : Prop :=
-  ∀ s s' : State, s.WellFormed → s.Holds → State.Step .withdraw s s' → s'.RootShaped
+def WithdrawUnallocatedShaped : Prop :=
+  ∀ s s' : State, s.WellFormed → s.Holds → State.Step .withdraw s s' → s'.UnallocatedShaped
 
 /-- `withdraw` writes no pending ticks. -/
 def WithdrawPendingZero : Prop :=
