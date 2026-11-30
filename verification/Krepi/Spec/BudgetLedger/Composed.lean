@@ -36,9 +36,8 @@ and the state as it was.
 - `finish`, the end of a call, for any reason: the withdrawal of the
   receiver and of each thread downstream of it, at most `MAX_LOAN_DEPTH`
   (`Lending`, Withdrawal); the loans upstream stay.
-- `charge` and `replenish`, the steps that move no holding: the charge of a
-  dispatch, by a stop of the scheduler or by its `requeue`, and a
-  replenishment.
+- `account`, a step that moves no holding: the charge of a dispatch, by a
+  stop of the scheduler or by its `requeue`, or a replenishment.
 
 The state holds the state of this component, with its object table, and two
 abstract relations: the creator of each admitted thread, by thread slot,
@@ -209,16 +208,19 @@ def Composed.finish (c : Composed) (receiver : ObjectRef) : Except StepError Com
   let lent := c.lentTo.map fun l => if l = some ri then none else l
   pure { c with state := s, lentTo := slots.foldl (fun l j => l.set j none) lent }
 
-/-- A charge: `charge(thread, owner, since, now)`. -/
-def Composed.charge (c : Composed) (thread owner : ObjectRef) (since now : UInt64) :
-    Except StepError Composed := do
-  let s ← (c.state.charge thread owner since now).mapError .ledger
-  pure { c with state := s }
+/-- A step that moves no holding: the charge of a dispatch,
+`charge(thread, owner, since, now)`, or a replenishment,
+`replenish(target, now)`. -/
+inductive Accounting where
+  | charge (thread owner : ObjectRef) (since now : UInt64)
+  | replenish (target : Target) (now : UInt64)
+  deriving DecidableEq, Repr
 
-/-- A replenishment: `replenish(target, now)`. -/
-def Composed.replenish (c : Composed) (target : Target) (now : UInt64) :
-    Except StepError Composed := do
-  let s ← (c.state.replenish target now).mapError .ledger
+/-- A step that moves no holding: the entry that it names. -/
+def Composed.account (c : Composed) (a : Accounting) : Except StepError Composed := do
+  let s ← (match a with
+    | .charge thread owner since now => c.state.charge thread owner since now
+    | .replenish target now => c.state.replenish target now).mapError .ledger
   pure { c with state := s }
 
 /-! ## Reachable states -/
@@ -231,8 +233,7 @@ inductive Action where
   | reap (child : ObjectRef) (now : UInt64)
   | deliver (lender borrower : ObjectRef)
   | finish (receiver : ObjectRef)
-  | charge (thread owner : ObjectRef) (since now : UInt64)
-  | replenish (target : Target) (now : UInt64)
+  | account (a : Accounting)
   deriving DecidableEq, Repr
 
 /-- A transition of the state, none when it is not enabled: the boot of the
@@ -245,8 +246,7 @@ def Composed.apply (c : Composed) : Action → Option (Except StepError Composed
   | .reap r t => if c.state.ledger.rootAdmitted then some (c.reap r t) else none
   | .deliver a b => if c.state.ledger.rootAdmitted then some (c.deliver a b) else none
   | .finish r => if c.state.ledger.rootAdmitted then some (c.finish r) else none
-  | .charge a b s t => if c.state.ledger.rootAdmitted then some (c.charge a b s t) else none
-  | .replenish g t => if c.state.ledger.rootAdmitted then some (c.replenish g t) else none
+  | .account a => if c.state.ledger.rootAdmitted then some (c.account a) else none
 
 /-- A successful transition from `c` to `c'`, with any arguments. -/
 def Composed.Step (c c' : Composed) : Prop := ∃ a, c.apply a = some (.ok c')
@@ -372,7 +372,7 @@ def SPAWN_B : Action := .spawn A 2 PROC .background ⟨0, 0, 5⟩ .interactive 6
 def DELIVER : Action := .deliver A B
 
 /-- The charge of the dispatch of B on the context of A. -/
-def CHARGE : Action := .charge B A 10 15
+def CHARGE : Action := .account (.charge B A 10 15)
 
 /-- The end of the call to B. -/
 def FINISH : Action := .finish B
@@ -509,7 +509,7 @@ theorem accountOk :
         (recordOf c 1).spent == 5 && (recordOf c 1).stamp == 0 && (recordOf c 1).cpu == 0 &&
           c.state.ledger.classes.interactive == ⟨5, 0⟩ && (recordOf c 2).cpu == 5 &&
           (recordOf c 2).spent == 0) = true ∧
-      okHolds (s5.apply (.replenish (.thread A) 120)) (fun c =>
+      okHolds (s5.apply (.account (.replenish (.thread A) 120))) (fun c =>
         (recordOf c 1).spent == 0 && (recordOf c 1).stamp == 1 &&
           c.state.ledger.classes.interactive == ⟨0, 1⟩) = true := by
   decide +kernel
@@ -517,8 +517,10 @@ theorem accountOk :
 /-- A charge of a stale reference of A, `StaleReference`, and a
 replenishment of a reference in the process pool, `WrongPool`. -/
 theorem accountRejected :
-    errorOf (s4.apply (.charge ⟨2, 1, 2⟩ A 10 15)) = some (.ledger .staleReference) ∧
-      errorOf (s4.apply (.replenish (.thread ⟨1, 0, 1⟩) 20)) = some (.ledger .wrongPool) := by
+    errorOf (s4.apply (.account (.charge ⟨2, 1, 2⟩ A 10 15))) =
+        some (.ledger .staleReference) ∧
+      errorOf (s4.apply (.account (.replenish (.thread ⟨1, 0, 1⟩) 20))) =
+        some (.ledger .wrongPool) := by
   decide +kernel
 
 /-! ### Reaps -/
