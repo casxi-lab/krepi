@@ -2742,145 +2742,145 @@
       "name": "Krepi.SpecProperties.BudgetLedger.ChargeWellFormed",
       "theorem": "Krepi.Proofs.BudgetLedger.Invariants.chargeWellFormed",
       "module": "Krepi.Proofs.BudgetLedger.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.BudgetLedger.ChargeConserved",
       "theorem": "Krepi.Proofs.BudgetLedger.Invariants.chargeConserved",
       "module": "Krepi.Proofs.BudgetLedger.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.BudgetLedger.ChargeHoldingsByClass",
       "theorem": "Krepi.Proofs.BudgetLedger.Invariants.chargeHoldingsByClass",
       "module": "Krepi.Proofs.BudgetLedger.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.BudgetLedger.ChargeLoansShaped",
       "theorem": "Krepi.Proofs.BudgetLedger.Invariants.chargeLoansShaped",
       "module": "Krepi.Proofs.BudgetLedger.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.BudgetLedger.ChargeUnallocatedShaped",
       "theorem": "Krepi.Proofs.BudgetLedger.Invariants.chargeUnallocatedShaped",
       "module": "Krepi.Proofs.BudgetLedger.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.BudgetLedger.ChargePendingZero",
       "theorem": "Krepi.Proofs.BudgetLedger.Invariants.chargePendingZero",
       "module": "Krepi.Proofs.BudgetLedger.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.BudgetLedger.ReplenishWellFormed",
       "theorem": "Krepi.Proofs.BudgetLedger.Invariants.replenishWellFormed",
       "module": "Krepi.Proofs.BudgetLedger.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.BudgetLedger.ReplenishConserved",
       "theorem": "Krepi.Proofs.BudgetLedger.Invariants.replenishConserved",
       "module": "Krepi.Proofs.BudgetLedger.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.BudgetLedger.ReplenishHoldingsByClass",
       "theorem": "Krepi.Proofs.BudgetLedger.Invariants.replenishHoldingsByClass",
       "module": "Krepi.Proofs.BudgetLedger.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.BudgetLedger.ReplenishLoansShaped",
       "theorem": "Krepi.Proofs.BudgetLedger.Invariants.replenishLoansShaped",
       "module": "Krepi.Proofs.BudgetLedger.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.BudgetLedger.ReplenishUnallocatedShaped",
       "theorem": "Krepi.Proofs.BudgetLedger.Invariants.replenishUnallocatedShaped",
       "module": "Krepi.Proofs.BudgetLedger.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.BudgetLedger.ReplenishPendingZero",
       "theorem": "Krepi.Proofs.BudgetLedger.Invariants.replenishPendingZero",
       "module": "Krepi.Proofs.BudgetLedger.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.BudgetLedger.LendWellFormed",
       "theorem": "Krepi.Proofs.BudgetLedger.Invariants.lendWellFormed",
       "module": "Krepi.Proofs.BudgetLedger.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.BudgetLedger.LendConserved",
       "theorem": "Krepi.Proofs.BudgetLedger.Invariants.lendConserved",
       "module": "Krepi.Proofs.BudgetLedger.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.BudgetLedger.LendHoldingsByClass",
       "theorem": "Krepi.Proofs.BudgetLedger.Invariants.lendHoldingsByClass",
       "module": "Krepi.Proofs.BudgetLedger.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.BudgetLedger.LendLoansShaped",
       "theorem": "Krepi.Proofs.BudgetLedger.Invariants.lendLoansShaped",
       "module": "Krepi.Proofs.BudgetLedger.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.BudgetLedger.LendUnallocatedShaped",
       "theorem": "Krepi.Proofs.BudgetLedger.Invariants.lendUnallocatedShaped",
       "module": "Krepi.Proofs.BudgetLedger.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.BudgetLedger.LendPendingZero",
       "theorem": "Krepi.Proofs.BudgetLedger.Invariants.lendPendingZero",
       "module": "Krepi.Proofs.BudgetLedger.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.BudgetLedger.WithdrawWellFormed",
       "theorem": "Krepi.Proofs.BudgetLedger.Invariants.withdrawWellFormed",
       "module": "Krepi.Proofs.BudgetLedger.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.BudgetLedger.WithdrawConserved",
       "theorem": "Krepi.Proofs.BudgetLedger.Invariants.withdrawConserved",
       "module": "Krepi.Proofs.BudgetLedger.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.BudgetLedger.WithdrawHoldingsByClass",
       "theorem": "Krepi.Proofs.BudgetLedger.Invariants.withdrawHoldingsByClass",
       "module": "Krepi.Proofs.BudgetLedger.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.BudgetLedger.WithdrawLoansShaped",
       "theorem": "Krepi.Proofs.BudgetLedger.Invariants.withdrawLoansShaped",
       "module": "Krepi.Proofs.BudgetLedger.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.BudgetLedger.WithdrawUnallocatedShaped",
       "theorem": "Krepi.Proofs.BudgetLedger.Invariants.withdrawUnallocatedShaped",
       "module": "Krepi.Proofs.BudgetLedger.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.BudgetLedger.WithdrawPendingZero",
       "theorem": "Krepi.Proofs.BudgetLedger.Invariants.withdrawPendingZero",
       "module": "Krepi.Proofs.BudgetLedger.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.BudgetLedger.AdmitRootBounded",
@@ -2904,55 +2904,55 @@
       "name": "Krepi.SpecProperties.BudgetLedger.ChargeBounded",
       "theorem": "Krepi.Proofs.BudgetLedger.Invariants.chargeBounded",
       "module": "Krepi.Proofs.BudgetLedger.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.BudgetLedger.ReplenishBounded",
       "theorem": "Krepi.Proofs.BudgetLedger.Invariants.replenishBounded",
       "module": "Krepi.Proofs.BudgetLedger.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.BudgetLedger.LendBounded",
       "theorem": "Krepi.Proofs.BudgetLedger.Invariants.lendBounded",
       "module": "Krepi.Proofs.BudgetLedger.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.BudgetLedger.WithdrawBounded",
       "theorem": "Krepi.Proofs.BudgetLedger.Invariants.withdrawBounded",
       "module": "Krepi.Proofs.BudgetLedger.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.BudgetLedger.AdmitConservedIf",
       "theorem": "Krepi.Proofs.BudgetLedger.Invariants.admitConservedIf",
       "module": "Krepi.Proofs.BudgetLedger.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.BudgetLedger.ReleaseConservedIf",
       "theorem": "Krepi.Proofs.BudgetLedger.Invariants.releaseConservedIf",
       "module": "Krepi.Proofs.BudgetLedger.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.BudgetLedger.ReleaseHoldingsByClassIf",
       "theorem": "Krepi.Proofs.BudgetLedger.Invariants.releaseHoldingsByClassIf",
       "module": "Krepi.Proofs.BudgetLedger.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.BudgetLedger.ReplenishedIsBoundaries",
       "theorem": "Krepi.Proofs.BudgetLedger.Invariants.replenishedIsBoundaries",
       "module": "Krepi.Proofs.BudgetLedger.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.BudgetLedger.DebtTerminates",
       "theorem": "Krepi.Proofs.BudgetLedger.Invariants.debtTerminates",
       "module": "Krepi.Proofs.BudgetLedger.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.BudgetLedger.ComposedInitWellFormed",
