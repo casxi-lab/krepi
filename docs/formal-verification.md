@@ -21,11 +21,12 @@ The registries `verification/targets.json`, `verification/models.json` and
 `verification/statements.json`, the registry of library axioms
 `verification/axioms.json`, the registry of the trusted base
 `verification/tcb.json` and the waiver record `verification/waivers.json`
-([waivers](#waivers)). Four specifications are registered: those of the
-device-tree and page-tables components, with their statements, all proved,
-and those of the objects and context components, each with its planned
-statements and a planned target, `objects` and `context`, whose code does
-not exist yet ([specifications](#specifications)). Two formal targets,
+([waivers](#waivers)). Five specifications are registered: those of the
+device-tree, page-tables, objects and context components, with their
+statements, all proved, and that of the budget-ledger component, with its
+planned statements. The last three each have a planned target, `objects`,
+`context` and `budget-ledger`, whose code does not exist yet
+([specifications](#specifications)). Two formal targets,
 `fdt` and `page-tables`, refine the code of the first two components
 against theirs
 ([proof targets](#proof-targets)); no model, library axiom, trusted item
@@ -45,13 +46,15 @@ builds, audits and replays krepi's own Lean, divided between the
 qualification job and the [lanes](#lanes): the qualification proofs and
 the definitions that they use, the specifications of the device tree
 and of the page tables with their properties, their tests, the theorems
-that witness them and the refinement proofs of the two targets, and the
+that witness them and the refinement proofs of the two targets, the
 specifications of the object table and of the context with their
-properties, their tests and their witnesses, whose planned theorems are
-built but not audited; and the
-targets, which build and audit the proofs of each target in a stage of its
-own and then build each of its registered [mutants](#mutants) in a stage
-of its own, which its proofs must reject. On a pull request, a first phase
+properties, their tests, their witnesses and the proofs of their
+statements, and the specification of the budget ledger with its
+properties, its tests and its witnesses, whose planned theorems are built
+but not audited; and the targets, which build and audit the proofs of
+each target in a stage of its own and then build each of its registered
+[mutants](#mutants) in a stage of its own, which its proofs must reject.
+On a pull request, a first phase
 records the [guard](#guard), which `cargo xtask formal guard` runs on its
 own. With `--shard`, `cargo xtask formal run` runs one part of the gate,
 the qualification job, a lane, whose base run `--comparator` follows with
@@ -1099,7 +1102,8 @@ component, so one lane lists them all.
 `verification/lanes.json` has the lane `fdt`, with the component `Fdt` and
 the shared module `Krepi.Statements.Basic`, the lane `page-tables`, with
 the component `PageTables`, the lane `objects`, with the component
-`Objects`, and the lane `context`, with the component `Context`. The Lake
+`Objects`, the lane `context`, with the component `Context`, and the lane
+`budget-ledger`, with the component `BudgetLedger`. The Lake
 project of the calibration target has
 no directory of a component: its lanes have the lane `calibration`, with
 the component `Calibration` of its formal target and the shared modules
@@ -4041,8 +4045,8 @@ code, the replay runs the specification, and both answer the vectors that
 the legacy tree froze
 ([independent evidence](conventions/testing.md#independent-evidence)). The
 contracts of the device-tree and page-tables components name their vector
-files and their replay modules, and those of the objects and context
-components name their vector files and no replay yet.
+files and their replay modules, and those of the objects, context and
+budget-ledger components name their vector files and no replay yet.
 
 ### Contract block
 
