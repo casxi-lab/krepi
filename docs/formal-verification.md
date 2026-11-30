@@ -21,12 +21,13 @@ The registries `verification/targets.json`, `verification/models.json` and
 `verification/statements.json`, the registry of library axioms
 `verification/axioms.json`, the registry of the trusted base
 `verification/tcb.json` and the waiver record `verification/waivers.json`
-([waivers](#waivers)). Three specifications are registered: those of the
+([waivers](#waivers)). Four specifications are registered: those of the
 device-tree and page-tables components, with their statements, all proved,
-and that of the objects component, with its planned statements and a
-planned target, `objects`, whose code does not exist yet
-([specifications](#specifications)). Two formal targets, `fdt` and
-`page-tables`, refine the code of the first two components against theirs
+and those of the objects and context components, each with its planned
+statements and a planned target, `objects` and `context`, whose code does
+not exist yet ([specifications](#specifications)). Two formal targets,
+`fdt` and `page-tables`, refine the code of the first two components
+against theirs
 ([proof targets](#proof-targets)); no model, library axiom, trusted item
 or waiver is registered. The pinned tools exist: the tool manifest
 `verification/toolchain.json`, the reviewed Aeneas patch, the recipe of
@@ -45,8 +46,9 @@ qualification job and the [lanes](#lanes): the qualification proofs and
 the definitions that they use, the specifications of the device tree
 and of the page tables with their properties, their tests, the theorems
 that witness them and the refinement proofs of the two targets, and the
-specification of the object table with its properties, its tests and its
-witnesses, whose planned theorems are built but not audited; and the
+specifications of the object table and of the context with their
+properties, their tests and their witnesses, whose planned theorems are
+built but not audited; and the
 targets, which build and audit the proofs of each target in a stage of its
 own and then build each of its registered [mutants](#mutants) in a stage
 of its own, which its proofs must reject. On a pull request, a first phase
@@ -1096,8 +1098,9 @@ which belongs to the lane that lists it. The shared modules count as one
 component, so one lane lists them all.
 `verification/lanes.json` has the lane `fdt`, with the component `Fdt` and
 the shared module `Krepi.Statements.Basic`, the lane `page-tables`, with
-the component `PageTables`, and the lane `objects`, with the component
-`Objects`. The Lake project of the calibration target has
+the component `PageTables`, the lane `objects`, with the component
+`Objects`, and the lane `context`, with the component `Context`. The Lake
+project of the calibration target has
 no directory of a component: its lanes have the lane `calibration`, with
 the component `Calibration` of its formal target and the shared modules
 `Krepi.Calibration.Statements` and `Krepi.Proofs.Calibration`. Each lane has
@@ -3083,9 +3086,7 @@ The job summarizes the receipt, with workflow commands turned off, and
 uploads the receipt, the summary, `job.txt` and the logs packed into
 `logs.tar.gz` as `formal-scoped-<name>-<commit>-<attempt>`. Its receipt is
 no part of the merge, and the job is no check of the gate. On a run of
-`main`, and without an affected planned target, it does not run; until a
-planned target is registered in `verification/targets.json`, it never
-runs.
+`main`, and without an affected planned target, it does not run.
 
 The job `formal parts` runs after `formal run`, the lanes and the parts of
 the targets unless the run was cancelled or `formal run` was skipped, also
@@ -4040,8 +4041,8 @@ code, the replay runs the specification, and both answer the vectors that
 the legacy tree froze
 ([independent evidence](conventions/testing.md#independent-evidence)). The
 contracts of the device-tree and page-tables components name their vector
-files and their replay modules, and that of the objects component names
-its vector file and no replay yet.
+files and their replay modules, and those of the objects and context
+components name their vector files and no replay yet.
 
 ### Contract block
 

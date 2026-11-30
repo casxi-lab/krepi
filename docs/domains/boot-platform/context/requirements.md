@@ -69,8 +69,10 @@ layout hold.
 - **Entry points.** `context::Context` with the offset constants of its
   fields (planned).
 - **Contract.** [Layout](contract.md#layout).
-- **Specification.** None: the component has no specification.
-- **Proof path.** None: the component has no proof path.
+- **Specification.** [CTX-R01](specification.md#ctx-r01) of the specification.
+- **Proof path.** The target `context`, registered as planned
+  ([proof path](proof.md#context)); the offsets that the assembly takes
+  from the constants are fixed by their compile-time assertions.
 - **Evidence.** The constant assertions of the module `context` (planned),
   which every build checks, and the frozen vectors `cx-02` and `cx-04` as
   host tests. They show the layout of the type; that the assembly reads and
@@ -96,8 +98,8 @@ instruction.
 - **Entry points.** `Context::new`, `context::USER_PSTATE`, `DEFAULT_FPCR`
   and `DEFAULT_FPSR` (planned).
 - **Contract.** [Initial context](contract.md#initial-context).
-- **Specification.** None: the component has no specification.
-- **Proof path.** None: the component has no proof path.
+- **Specification.** [CTX-R02](specification.md#ctx-r02) of the specification.
+- **Proof path.** The target `context`, registered as planned ([proof path](proof.md#context)).
 - **Evidence.** The frozen vectors `cx-01` and `cx-19` as host tests, and
   the QEMU test of a new process of the
   [contract](contract.md#testing-obligations). They show the value of the
@@ -124,8 +126,8 @@ each range and each single bit of the SPSR outside NZCV.
 - **Entry points.** `Bounds::new` and `Context::validate` (planned).
 - **Contract.** [Validation](contract.md#validation) and
   [Check and execute](contract.md#check-and-execute).
-- **Specification.** None: the component has no specification.
-- **Proof path.** None: the component has no proof path.
+- **Specification.** [CTX-R03](specification.md#ctx-r03) of the specification.
+- **Proof path.** The target `context`, registered as planned ([proof path](proof.md#context)).
 - **Evidence.** The frozen vectors `cx-05` to `cx-11` and `cx-14` as host
   tests. They show the rules on contexts that the tests build.
 
@@ -144,8 +146,10 @@ its return, and no instruction of the thread executes afterwards.
   that the address-space component of the
   [memory](../../memory/README.md) domain governs (planned).
 - **Contract.** [Validation](contract.md#validation).
-- **Specification.** None: the component has no specification.
-- **Proof path.** None: the component has no proof path.
+- **Specification.** [CTX-R04](specification.md#ctx-r04) of the specification.
+- **Proof path.** The target `context`, registered as planned
+  ([proof path](proof.md#context)), for `validate`; the return to EL0 is an
+  open obligation of the address-space component.
 - **Evidence.** The three QEMU cases of the
   [contract](contract.md#testing-obligations) and the frozen vector `cx-15`
   as a host test. They show the refusal on QEMU virt with one CPU; how the
@@ -166,8 +170,8 @@ for bit after each write and every field unchanged after each refusal.
   `set_return_registers` (planned).
 - **Contract.** [Results of a call](contract.md#results-of-a-call) and
   [Check and execute](contract.md#check-and-execute).
-- **Specification.** None: the component has no specification.
-- **Proof path.** None: the component has no proof path.
+- **Specification.** [CTX-R05](specification.md#ctx-r05) of the specification.
+- **Proof path.** The target `context`, registered as planned ([proof path](proof.md#context)).
 - **Evidence.** The frozen vectors `cx-21`, `cx-23`, `cx-25` and `cx-28` as
   host tests. They show the write on contexts that the tests build; which
   results each call writes is shown by the components of the calls.
@@ -192,9 +196,11 @@ every comparison holds.
   return to it that the address-space component governs (planned).
 - **Contract.** [FP/SIMD and TLS state](contract.md#fpsimd-and-tls-state)
   and [Layout](contract.md#layout).
-- **Specification.** None: the component has no specification.
-- **Proof path.** None: the component has no proof path; the save and the
-  restore are [open obligations](contract.md#open-obligations).
+- **Specification.** [CTX-R06](specification.md#ctx-r06) of the
+  specification, on its model of the save and the restore.
+- **Proof path.** No target: the save and the restore are
+  [open obligations](contract.md#open-obligations), and the statements of
+  the model belong to the specification ([not proved](proof.md#not-proved)).
 - **Evidence.** The QEMU test of two interleaving processes of the
   [contract](contract.md#testing-obligations), whose timer period is a
   platform parameter, the frozen vectors `cx-03` and `cx-13`, and the tests
@@ -215,9 +221,11 @@ threads of CTX-R06 execute FP/SIMD instructions at EL0 without one.
 - **Examples.** None: no feature document covers the component.
 - **Entry points.** `__fpsimd_save` and `__fpsimd_restore` (planned).
 - **Contract.** [FP/SIMD and TLS state](contract.md#fpsimd-and-tls-state).
-- **Specification.** None: the component has no specification.
-- **Proof path.** None: the component has no proof path; the switch of
-  `FPEN` is an [open obligation](contract.md#open-obligations).
+- **Specification.** [CTX-R07](specification.md#ctx-r07) of the
+  specification, on its model of the save and the restore.
+- **Proof path.** No target: the switch of `FPEN` is an
+  [open obligation](contract.md#open-obligations), and the statements of
+  the model belong to the specification ([not proved](proof.md#not-proved)).
 - **Evidence.** The QEMU case of the trap at EL1 after an entry from EL0 of
   the [contract](contract.md#testing-obligations), which is also the test
   of the rule `el1-fp-trap`, and the QEMU test of CTX-R06. The trap after
@@ -241,8 +249,9 @@ threads of CTX-R06 execute FP/SIMD instructions at EL0 without one.
   one CPU to another is not covered.
 - The entry from EL0 and the return to it, the save and restore of the
   general registers, the load of the address space and the classes of
-  exceptions and user faults belong to the address-space component of the
-  [memory](../../memory/README.md) domain (planned); this component gives
+  exceptions and user faults belong to the
+  [address-space](../../memory/address-space/contract.md) component of the
+  [memory](../../memory/README.md) domain; this component gives
   them the layout, `validate` and the save and restore of the FP/SIMD and
   TLS registers.
 - The life of threads and processes, their handles and generations, the
@@ -255,9 +264,9 @@ threads of CTX-R06 execute FP/SIMD instructions at EL0 without one.
   is saved.
 - The floating-point environment of a thread beyond the default of a new
   one, its inheritance and the libraries that use it belong to the
-  [runtime ABI and SDK](../../README.md) domain; the delivery of upcalls,
-  and which fields their return restores, to the component that delivers
-  them.
+  [runtime ABI and SDK](../../runtime-sdk/README.md) domain; the delivery
+  of upcalls, and which fields their return restores, to the component
+  that delivers them.
 
 ## Contract sections without a requirement
 

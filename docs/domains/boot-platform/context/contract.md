@@ -13,7 +13,9 @@ of the
 [address-space](../../memory/address-space/contract.md#entry-and-return)
 component of the [memory](../../memory/README.md) domain. The observable
 behaviour that these rules serve, with its evidence, is in the
-[requirements](requirements.md), the other document of the component.
+[requirements](requirements.md). The [specification](specification.md)
+states these rules in Lean, and the [proof path](proof.md) plans the proof
+of the code against it.
 
 ## Terms
 
@@ -67,7 +69,7 @@ its layout, the constants of its values, `Context::new`, `Bounds::new`,
 | `Context::new` (planned) | Function that writes nothing, host-testable | The module `creation` of the core (planned), for each new thread, the first thread of the first process at boot among them | [Initial context](#initial-context) |
 | `Bounds::new` (planned), with the value types `context::Bounds` and `context::Error` | Function that writes nothing, host-testable | The callers of `validate`, `set_return_values` and `set_return_registers`, with the code and stack ranges of the thread that the [address-space](../../memory/address-space/contract.md#el0-address-layout) component gives | [Validation](#validation) |
 | `Context::validate` (planned) | Read entry, host-testable | The return to EL0, for the saved context of the thread that is to run, before the restore, by the module that the [address-space](../../memory/address-space/contract.md#entry-and-return) component names as the composer of the return (planned); the module `creation` of the core (planned), for an initial context | [Validation](#validation) |
-| `Context::set_return_values` and `Context::set_return_registers` (planned) | Write entries, host-testable | A completer: the module `dispatch` of the core (planned), for a call that returns at once; the modules of the core that complete wait records (planned), in their own transactions | [Results of a call](#results-of-a-call) |
+| `Context::set_return_values` and `Context::set_return_registers` (planned) | Write entries, host-testable | A completer: the module `dispatch` of the core (planned), which the [dispatch](../../runtime-sdk/dispatch/contract.md#results) component governs, for a call that returns at once; the modules of the core that complete wait records (planned), in their own transactions | [Results of a call](#results-of-a-call) |
 | `__fpsimd_save` and `__fpsimd_restore` in `kernel/arch/src/fpsimd.S` (planned) | Assembly routines | `__fpsimd_save`: the entry from EL0 of `krepi_arch` (planned), after it saved the general registers and before any Rust code; `__fpsimd_restore`: the return to EL0 of `krepi_arch` (planned), after `validate` passed for the context and the address space of its process is loaded, before the general registers are loaded | [FP/SIMD and TLS state](#fpsimd-and-tls-state) |
 
 ## Extractability
@@ -309,8 +311,9 @@ The rules of the saved and restored state, each an
 
 The component makes no internal choice: the output of each entry follows
 from its arguments alone, and the save and the restore copy registers to
-and from one context in a fixed order. The specification of the component
-(planned) leaves no choice open either, so no entry of the register of
+and from one context in a fixed order. The
+[specification](specification.md) of the component leaves no choice open
+either, so no entry of the register of
 [permitted nondeterminism](../../../security.md#permitted-nondeterminism)
 applies to it. Which instruction an interrupt interrupts, and so the values
 that a save finds, follows from when the interrupt arrives, which the
@@ -363,10 +366,12 @@ of the address-space component accounts for.
 ## Open obligations
 
 The seven entries of the module `context` are those that the
-specification of the component (planned) covers, so they have no row here;
-an entry that a later change adds to the module gets a row. The table lists
-the obligations of the adapter `fpsimd`: its two routines, each rule of the
-saved and restored state, its assembly and its code.
+[specification](specification.md) of the component covers, so they have no
+row here: the planned target `context` of its [proof path](proof.md) is to
+prove the functions and the constants that they read, and the constant
+assertions fix the offsets of the layout; a later entry of the module gets
+a row. The table lists the obligations of the adapter `fpsimd`: its two
+routines, each rule of the saved and restored state, its assembly and code.
 
 | Obligation | Kind | Verified state | Carrier | Stage | Test |
 | --- | --- | --- | --- | --- | --- |
@@ -391,7 +396,12 @@ the lines whose id starts with the id of the vector and a dot, one line for
 each case, `<vector>.<n>` from 1 in the order of the test, where a case is
 one call of an entry of this page that the test makes, with the output that
 it asserts. The expected outputs below are the assertions of the test
-bodies.
+bodies. The vector file is the one that the block below names; the replay
+is named once the host tests write their results.
+
+```vectors
+vectors = "verification/vectors/boot-platform/context.vectors"
+```
 
 | File | Vectors |
 | --- | ---: |

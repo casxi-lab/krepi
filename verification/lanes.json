@@ -26,6 +26,14 @@
       ],
       "modules": [],
       "budget": 2400
+    },
+    {
+      "name": "context",
+      "components": [
+        "Context"
+      ],
+      "modules": [],
+      "budget": 2400
     }
   ]
 }
