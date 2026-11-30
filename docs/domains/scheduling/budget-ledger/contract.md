@@ -552,9 +552,9 @@ ceiling of `borrower`.
 - **Results.** `withdraw` has no error of its own: a record without a
   source is its result `none`, and a reference that does not resolve gives
   the error of its resolution, as for every entry that takes a thread.
-  `charge`, `replenish`, `available` and `cpu_time` have no error of their
-  own beyond those of the resolution of their thread, which their callers
-  never meet.
+  `withdraw`, `charge`, `replenish`, `available` and `cpu_time` have no
+  error of their own beyond those of the resolution of their thread, which
+  their callers never meet.
 - **Names.** The names are those of this contract; the numeric values of
   the errors that reach EL0 through a composing operation belong to the ABI
   inventory.
@@ -753,7 +753,10 @@ threads of a chain of loans. No lock order is stated here.
   a margin that add up to the period accepted and to one tick more refused;
   a margin that rounds up and caps that round down at a frequency that
   does not divide $10^6$. For each pair of consecutive checks whose errors
-  differ, parameters that break both give the error of the earlier.
+  differ, parameters that break both give the error of the earlier. Checks
+  1 and 2 cannot fail together, since at the frequency 0 every parameter
+  converts to 0 ticks; for that pair, the frequency 0 with a parameter
+  whose ticks overflow at another frequency gives `InvalidConfiguration`.
 - Closed form: a property test with fixed seeds compares `charge` with an
   independent model that charges one tick at a time, for periods from 1 to
   1,000, budgets from 0 to the period, `spent` from 0 to three periods and
