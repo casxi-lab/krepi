@@ -6,6 +6,9 @@ import Krepi.Proofs.BudgetLedger.ComposedInitLemmas
 import Krepi.Proofs.BudgetLedger.ComposedBootLemmas
 import Krepi.Proofs.BudgetLedger.ComposedSpawnLemmas
 import Krepi.Proofs.BudgetLedger.ComposedReapLemmas
+import Krepi.Proofs.BudgetLedger.DeliverLemmas
+import Krepi.Proofs.BudgetLedger.FinishLemmas
+import Krepi.Proofs.BudgetLedger.AccountLemmas
 
 /-!
 # Budget ledger: proofs about the composed layer
@@ -122,76 +125,76 @@ public theorem reapLoansMatch : ReapLoansMatch :=
   fun _ _ hw hh h => (reap_stepBy_keeps hw hh h).2.2.2.2
 
 /-- Proves `DeliverWellFormed`. -/
-public theorem deliverWellFormed : DeliverWellFormed := by
-  sorry
+public theorem deliverWellFormed : DeliverWellFormed := fun _ _ hw hs =>
+  deliver_stepBy_wellFormed hw hs
 
 /-- Proves `DeliverConserved`. -/
-public theorem deliverConserved : DeliverConserved := by
-  sorry
+public theorem deliverConserved : DeliverConserved := fun _ _ hw hh hs =>
+  (deliver_stepBy_keeps hw hh hs).2.1.1
 
 /-- Proves `DeliverHoldingsByClass`. -/
-public theorem deliverHoldingsByClass : DeliverHoldingsByClass := by
-  sorry
+public theorem deliverHoldingsByClass : DeliverHoldingsByClass := fun _ _ hw hh hs =>
+  (deliver_stepBy_keeps hw hh hs).2.1.2.1
 
 /-- Proves `DeliverFreeCleared`. -/
-public theorem deliverFreeCleared : DeliverFreeCleared := by
-  sorry
+public theorem deliverFreeCleared : DeliverFreeCleared := fun _ _ hw hh hs =>
+  (deliver_stepBy_keeps hw hh hs).2.2.1
 
 /-- Proves `DeliverCreatorsLive`. -/
-public theorem deliverCreatorsLive : DeliverCreatorsLive := by
-  sorry
+public theorem deliverCreatorsLive : DeliverCreatorsLive := fun _ _ hw hh hs =>
+  (deliver_stepBy_keeps hw hh hs).2.2.2.1
 
 /-- Proves `DeliverLoansMatch`. -/
-public theorem deliverLoansMatch : DeliverLoansMatch := by
-  sorry
+public theorem deliverLoansMatch : DeliverLoansMatch := fun _ _ hw hh hs =>
+  (deliver_stepBy_keeps hw hh hs).2.2.2.2
 
 /-- Proves `FinishWellFormed`. -/
-public theorem finishWellFormed : FinishWellFormed := by
-  sorry
+public theorem finishWellFormed : FinishWellFormed := fun _ _ hw hs =>
+  finish_stepBy_wellFormed hw hs
 
 /-- Proves `FinishConserved`. -/
-public theorem finishConserved : FinishConserved := by
-  sorry
+public theorem finishConserved : FinishConserved := fun _ _ hw hh hs =>
+  (finish_stepBy_keeps hw hh hs).2.1.1
 
 /-- Proves `FinishHoldingsByClass`. -/
-public theorem finishHoldingsByClass : FinishHoldingsByClass := by
-  sorry
+public theorem finishHoldingsByClass : FinishHoldingsByClass := fun _ _ hw hh hs =>
+  (finish_stepBy_keeps hw hh hs).2.1.2.1
 
 /-- Proves `FinishFreeCleared`. -/
-public theorem finishFreeCleared : FinishFreeCleared := by
-  sorry
+public theorem finishFreeCleared : FinishFreeCleared := fun _ _ hw hh hs =>
+  (finish_stepBy_keeps hw hh hs).2.2.1
 
 /-- Proves `FinishCreatorsLive`. -/
-public theorem finishCreatorsLive : FinishCreatorsLive := by
-  sorry
+public theorem finishCreatorsLive : FinishCreatorsLive := fun _ _ hw hh hs =>
+  (finish_stepBy_keeps hw hh hs).2.2.2.1
 
 /-- Proves `FinishLoansMatch`. -/
-public theorem finishLoansMatch : FinishLoansMatch := by
-  sorry
+public theorem finishLoansMatch : FinishLoansMatch := fun _ _ hw hh hs =>
+  (finish_stepBy_keeps hw hh hs).2.2.2.2
 
 /-- Proves `AccountWellFormed`. -/
-public theorem accountWellFormed : AccountWellFormed := by
-  sorry
+public theorem accountWellFormed : AccountWellFormed := fun _ _ hw hs =>
+  account_stepBy_wellFormed hw hs
 
 /-- Proves `AccountConserved`. -/
-public theorem accountConserved : AccountConserved := by
-  sorry
+public theorem accountConserved : AccountConserved := fun _ _ hw hh hs =>
+  (account_stepBy_keeps hw hh hs).2.1.1
 
 /-- Proves `AccountHoldingsByClass`. -/
-public theorem accountHoldingsByClass : AccountHoldingsByClass := by
-  sorry
+public theorem accountHoldingsByClass : AccountHoldingsByClass := fun _ _ hw hh hs =>
+  (account_stepBy_keeps hw hh hs).2.1.2.1
 
 /-- Proves `AccountFreeCleared`. -/
-public theorem accountFreeCleared : AccountFreeCleared := by
-  sorry
+public theorem accountFreeCleared : AccountFreeCleared := fun _ _ hw hh hs =>
+  (account_stepBy_keeps hw hh hs).2.2.1
 
 /-- Proves `AccountCreatorsLive`. -/
-public theorem accountCreatorsLive : AccountCreatorsLive := by
-  sorry
+public theorem accountCreatorsLive : AccountCreatorsLive := fun _ _ hw hh hs =>
+  (account_stepBy_keeps hw hh hs).2.2.2.1
 
 /-- Proves `AccountLoansMatch`. -/
-public theorem accountLoansMatch : AccountLoansMatch := by
-  sorry
+public theorem accountLoansMatch : AccountLoansMatch := fun _ _ hw hh hs =>
+  (account_stepBy_keeps hw hh hs).2.2.2.2
 
 /-- Proves `ReachableWellFormed`. -/
 public theorem reachableWellFormed : ReachableWellFormed := by

@@ -3090,109 +3090,109 @@
       "name": "Krepi.SpecProperties.BudgetLedger.DeliverWellFormed",
       "theorem": "Krepi.Proofs.BudgetLedger.Composed.deliverWellFormed",
       "module": "Krepi.Proofs.BudgetLedger.Composed",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.BudgetLedger.DeliverConserved",
       "theorem": "Krepi.Proofs.BudgetLedger.Composed.deliverConserved",
       "module": "Krepi.Proofs.BudgetLedger.Composed",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.BudgetLedger.DeliverHoldingsByClass",
       "theorem": "Krepi.Proofs.BudgetLedger.Composed.deliverHoldingsByClass",
       "module": "Krepi.Proofs.BudgetLedger.Composed",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.BudgetLedger.DeliverFreeCleared",
       "theorem": "Krepi.Proofs.BudgetLedger.Composed.deliverFreeCleared",
       "module": "Krepi.Proofs.BudgetLedger.Composed",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.BudgetLedger.DeliverCreatorsLive",
       "theorem": "Krepi.Proofs.BudgetLedger.Composed.deliverCreatorsLive",
       "module": "Krepi.Proofs.BudgetLedger.Composed",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.BudgetLedger.DeliverLoansMatch",
       "theorem": "Krepi.Proofs.BudgetLedger.Composed.deliverLoansMatch",
       "module": "Krepi.Proofs.BudgetLedger.Composed",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.BudgetLedger.FinishWellFormed",
       "theorem": "Krepi.Proofs.BudgetLedger.Composed.finishWellFormed",
       "module": "Krepi.Proofs.BudgetLedger.Composed",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.BudgetLedger.FinishConserved",
       "theorem": "Krepi.Proofs.BudgetLedger.Composed.finishConserved",
       "module": "Krepi.Proofs.BudgetLedger.Composed",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.BudgetLedger.FinishHoldingsByClass",
       "theorem": "Krepi.Proofs.BudgetLedger.Composed.finishHoldingsByClass",
       "module": "Krepi.Proofs.BudgetLedger.Composed",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.BudgetLedger.FinishFreeCleared",
       "theorem": "Krepi.Proofs.BudgetLedger.Composed.finishFreeCleared",
       "module": "Krepi.Proofs.BudgetLedger.Composed",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.BudgetLedger.FinishCreatorsLive",
       "theorem": "Krepi.Proofs.BudgetLedger.Composed.finishCreatorsLive",
       "module": "Krepi.Proofs.BudgetLedger.Composed",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.BudgetLedger.FinishLoansMatch",
       "theorem": "Krepi.Proofs.BudgetLedger.Composed.finishLoansMatch",
       "module": "Krepi.Proofs.BudgetLedger.Composed",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.BudgetLedger.AccountWellFormed",
       "theorem": "Krepi.Proofs.BudgetLedger.Composed.accountWellFormed",
       "module": "Krepi.Proofs.BudgetLedger.Composed",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.BudgetLedger.AccountConserved",
       "theorem": "Krepi.Proofs.BudgetLedger.Composed.accountConserved",
       "module": "Krepi.Proofs.BudgetLedger.Composed",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.BudgetLedger.AccountHoldingsByClass",
       "theorem": "Krepi.Proofs.BudgetLedger.Composed.accountHoldingsByClass",
       "module": "Krepi.Proofs.BudgetLedger.Composed",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.BudgetLedger.AccountFreeCleared",
       "theorem": "Krepi.Proofs.BudgetLedger.Composed.accountFreeCleared",
       "module": "Krepi.Proofs.BudgetLedger.Composed",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.BudgetLedger.AccountCreatorsLive",
       "theorem": "Krepi.Proofs.BudgetLedger.Composed.accountCreatorsLive",
       "module": "Krepi.Proofs.BudgetLedger.Composed",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.BudgetLedger.AccountLoansMatch",
       "theorem": "Krepi.Proofs.BudgetLedger.Composed.accountLoansMatch",
       "module": "Krepi.Proofs.BudgetLedger.Composed",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.BudgetLedger.ReachableWellFormed",
