@@ -20,6 +20,7 @@ use std::vec::Vec;
 
 mod capacities;
 mod errors;
+mod examples;
 mod generations;
 mod kernel;
 mod quotas;
