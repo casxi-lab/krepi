@@ -1,7 +1,8 @@
-//! The processor registers that EL1 code reads, and the halt of the
-//! executing CPU.
+//! The processor registers that EL1 code reads, the identity of the
+//! Cortex-A76, and the halt of the executing CPU.
 //!
 //! Feature: krepi.platform.qemu-virt-boot
+//! Feature: krepi.platform.pi5-boot
 //!
 //! Each function acts on the CPU that executes it, and only on its system
 //! registers: none reads or writes memory, so none needs a lock or a barrier
@@ -10,6 +11,14 @@
 //! bare-metal target.
 
 use core::arch::asm;
+
+/// The bits of `MIDR_EL1` that identify the CPU: the implementer and the part
+/// number, without the variant and the revision.
+pub const MIDR_PART_MASK: u64 = 0xff00_fff0;
+
+/// The identifying bits of a Cortex-A76: implementer `0x41` (Arm) and part
+/// number `0xd0b`.
+pub const MIDR_CORTEX_A76: u64 = 0x4100_d0b0;
 
 /// The exception level that the CPU executes at, from `CurrentEL`: 1 for the
 /// kernel.
@@ -23,13 +32,28 @@ pub fn exception_level() -> u64 {
 }
 
 /// The main ID register `MIDR_EL1`: the implementer, variant, architecture,
-/// part number and revision of the CPU.
+/// part number and revision of the CPU. Where EL2 is implemented, EL1 reads
+/// the value of `VPIDR_EL2`, which the cold entry sets to that of the CPU
+/// when it drops from EL2.
 pub fn main_id() -> u64 {
     let value: u64;
     // SAFETY: `MIDR_EL1` is readable at EL1, where the cold entry enters
     // Rust. The read has no side effect and touches no memory, the stack or
     // the condition flags.
     unsafe { asm!("mrs {}, midr_el1", out(reg) value, options(nomem, nostack, preserves_flags)) };
+    value
+}
+
+/// The revision ID register `REVIDR_EL1`: implementation-defined bits
+/// that, with the variant and revision in `MIDR_EL1`, tell which errata of
+/// the CPU are fixed.
+pub fn revision_id() -> u64 {
+    let value: u64;
+    // SAFETY: `REVIDR_EL1` is readable at EL1, where the cold entry enters
+    // Rust; EL2 traps the read only with `HCR_EL2.TID1`, which no entry of
+    // krepi sets. The read has no side effect and touches no memory, the
+    // stack or the condition flags.
+    unsafe { asm!("mrs {}, revidr_el1", out(reg) value, options(nomem, nostack, preserves_flags)) };
     value
 }
 
@@ -67,6 +91,19 @@ pub fn virtual_counter() -> u64 {
     // reads nor moves one across a memory access; `CNTVCTSS_EL0`, which needs
     // no `ISB`, is not used, as the Cortex-A76 does not implement it.
     unsafe { asm!("isb", "mrs {}, cntvct_el0", out(reg) value, options(nostack, preserves_flags)) };
+    value
+}
+
+/// The physical count `CNTPCT_EL0`, read after the instructions before it.
+pub fn physical_counter() -> u64 {
+    let value: u64;
+    // SAFETY: EL1 may read `CNTPCT_EL0` when EL2 is absent or sets
+    // `CNTHCTL_EL2.EL1PCTEN`, as the cold entry does for a CPU that enters
+    // at EL2. The `ISB` keeps the read after the instructions before it; it
+    // is not a barrier for data accesses. The asm is not marked pure or
+    // `nomem`, so that the compiler neither merges two reads nor moves one
+    // across a memory access.
+    unsafe { asm!("isb", "mrs {}, cntpct_el0", out(reg) value, options(nostack, preserves_flags)) };
     value
 }
 

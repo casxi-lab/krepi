@@ -60,7 +60,8 @@ classifies it.
   the crate documentation say so, in place of processor primitives alone,
   and name the cache and TLB maintenance of the executing CPU, the adapter
   that executes the write plans of the page tables and turns the MMU on,
-  and the console and the exception record.
+  the drop of the cold entry from EL2 to EL1, and the console and the
+  exception record.
 - `console` and `fault`, the bounded writes of the serial console and the
   exception record, which the QEMU virt board crate held first, are modules
   of this crate, as the boards share them: each board gives its UART and

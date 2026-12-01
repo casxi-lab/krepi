@@ -2,18 +2,18 @@
 //! controller and timer that the boards share.
 //!
 //! The crate holds the cold entry of an image, `_start`, which the link
-//! script of each image places at the start of its RAM, the exception
-//! vectors of EL1 with the frame that they save, the functions that read
-//! the processor registers of EL1 and halt the executing CPU, the cache and
-//! TLB maintenance of the executing CPU by address with the cache-line
-//! walks of a range, the adapter of the page tables, which executes the
-//! write plans of the provable core `krepi-kernel`, turns the MMU on and
-//! zeroes frames through the direct map, the GICv2 driver, the generic
-//! timer, the bounded writes of the serial console and the exception
-//! record. The board crates give the addresses of the controller, the
-//! interrupt IDs and the timer that they use, the UART under the console
-//! and its bounds, and the pools and the plans of their kernel tables, and
-//! build their images on it.
+//! script of each image places at the start of its RAM and which drops a
+//! CPU that enters at EL2 to EL1, the exception vectors of EL1 with the
+//! frame that they save, the functions that read the processor registers
+//! of EL1 and halt the executing CPU, the cache and TLB maintenance of the
+//! executing CPU by address with the cache-line walks of a range, the
+//! adapter of the page tables, which executes the write plans of the
+//! provable core `krepi-kernel`, turns the MMU on and zeroes frames through
+//! the direct map, the GICv2 driver, the generic timer, the bounded writes
+//! of the serial console and the exception record. The board crates give
+//! the addresses of the controller, the interrupt IDs and the timer that
+//! they use, the UART under the console and its bounds, and the pools and
+//! the plans of their kernel tables, and build their images on it.
 //!
 //! The assembly, the register accesses, the maintenance instructions and
 //! the MMIO mean something only on the bare-metal AArch64 target, so their

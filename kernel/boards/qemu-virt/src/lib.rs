@@ -46,14 +46,6 @@ pub const CONSOLE_BOUNDS: Bounds = Bounds {
 /// it.
 pub const CPU_MODEL: &str = "cortex-a76";
 
-/// The bits of `MIDR_EL1` that identify the CPU: the implementer and the part
-/// number, without the variant and the revision.
-pub const MIDR_PART_MASK: u64 = 0xff00_fff0;
-
-/// The identifying bits of a Cortex-A76: implementer `0x41` (Arm) and part
-/// number `0xd0b`.
-pub const MIDR_CORTEX_A76: u64 = 0x4100_d0b0;
-
 /// The base address of the distributor of the GICv2 of QEMU virt.
 pub const GIC_DISTRIBUTOR: usize = 0x0800_0000;
 

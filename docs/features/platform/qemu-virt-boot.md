@@ -103,10 +103,12 @@ handle an exception of EL0.
 
 ## Semantics
 
-- **Entry.** Only the boot CPU at EL1 enters Rust; any other CPU, and a CPU
-  at another exception level, parks in the cold entry. The exception
-  vectors are installed, every exception stays masked, and FP/SIMD
-  instructions trap.
+- **Entry.** Only the boot CPU enters Rust, at EL1; any other CPU parks in
+  the cold entry. QEMU virt enters the image at EL1; a CPU at EL2 would
+  first drop to EL1, as the
+  [boot contract](../../domains/boot-platform/boot/contract.md#cold-entry)
+  states, and a CPU at EL3 parks. The exception vectors are installed,
+  every exception stays masked, and FP/SIMD instructions trap.
 - **Checks.** The image requires a cleared BSS, an initialized data
   section, EL1, the MMU and the caches off, little-endian data accesses, an
   Arm Cortex-A76 and FP/SIMD trapping. A check that fails panics: the image
@@ -201,8 +203,9 @@ input of the walk.
 
 ## Design
 
-- The cold entry is the prototype's QEMU entry: it masks exceptions first,
-  parks every CPU but the boot CPU at EL1, makes FP/SIMD trap so that the
+- The cold entry is the prototype's QEMU entry, with the drop from EL2 of
+  its Raspberry Pi 5 entry: it masks exceptions first, parks every CPU but
+  the boot CPU, which runs at EL1, makes FP/SIMD trap so that the
   softfloat kernel never touches FP/SIMD state by mistake, and clears BSS
   and the whole stack before the first Rust frame, so that a bounded walk
   of frame records never meets stale bytes.
@@ -285,7 +288,8 @@ input of the walk.
   The `.cargo/config.toml` of the repository root gives the target its
   build-id, relocation model and frame pointers.
 - `kernel/boards/qemu-virt/src/lib.rs`: the PL011 address, the console bounds
-  of QEMU virt and the constants of the CPU identity check.
+  of QEMU virt and the CPU model that the CPU identity record names; the
+  bits of the identity check are constants of `kernel/arch/src/cpu.rs`.
 - `kernel/boards/qemu-virt/src/main.rs`: `kernel_main` with the initialization
   checks, the CPU identity check `verify_cpu`, the boot records and the echo
   loop, the exception dispatch and the panic handler.

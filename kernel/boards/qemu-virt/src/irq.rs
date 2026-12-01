@@ -42,12 +42,19 @@ fn period() -> u64 {
 }
 
 /// Sets the interrupts up with IRQs left masked: stops the virtual timer,
-/// sets the GIC up with the timer interrupt the only enabled PPI,
+/// sets the GIC up with the timer interrupt the only enabled interrupt,
 /// level-sensitive at [`TIMER_PRIORITY`], and arms the timer for one period
-/// from now. The SPIs stay as the reset of the machine left them, disabled.
+/// from now.
+///
+/// # Panics
+///
+/// Panics with `interrupt active at GIC setup` when `Gic::init` finds an
+/// active interrupt, which no reset of the machine leaves.
 pub fn init() {
     timer::stop_virtual();
-    GIC.init();
+    if GIC.init().is_err() {
+        panic!("interrupt active at GIC setup");
+    }
     GIC.enable_ppi(TIMER_INTID, TIMER_PRIORITY);
     timer::arm_virtual(cpu::virtual_counter().wrapping_add(period()));
     gic::barrier();

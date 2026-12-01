@@ -90,8 +90,9 @@ legacy area `src/boot_memory` is classified in
   boards share, with the records [console](console.md) and
   [fault](fault.md).
 - `verify_cpu` keeps its check and its record. The mask and the value of the
-  check are the named constants `MIDR_PART_MASK` and `MIDR_CORTEX_A76` of the
-  library root, and the check is an `assert!` with the static message `QEMU
+  check are the named constants `MIDR_PART_MASK` and `MIDR_CORTEX_A76` of
+  `krepi_arch::cpu`, which the boards share, and the check is an `assert!`
+  with the static message `QEMU
   Cortex-A76 required` in place of an `assert_eq!`, whose formatted message
   the panic record would leave out. It is a function of the image module of
   `src/main.rs`, its only caller, which is compiled only for the bare-metal

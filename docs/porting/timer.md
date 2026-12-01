@@ -2,11 +2,13 @@
 source: prototype@ec8305c618a8f4e84e0707fa56beac5673f4675e
 paths:
   - src/board/qemu/irq.rs
+  - src/arch/aarch64/physical_timer.rs
 destination:
   - kernel/arch/src/timer.rs
 treatment: ported
 features:
   - krepi.platform.qemu-virt-boot
+  - krepi.platform.pi5-boot
 ---
 
 # Porting record: kernel/arch/src/timer.rs
@@ -18,9 +20,15 @@ interrupt code of `src/board/qemu/irq.rs`: `arm`, which set the compare
 value of the virtual timer and enabled it, and the stop of the timer in its
 `init`, as `arm_virtual` and `stop_virtual`. The module `timer` of
 `krepi-arch` holds them, so that the boards share the generic timer; QEMU
-virt uses the virtual timer, and the physical timer of the Pi 5 comes with
-its board support. The period and the interrupt of QEMU virt are in
-[irq](irq.md). The module is compiled only for the bare-metal target.
+virt uses the virtual timer and the Raspberry Pi 5 the physical timer.
+From the physical timer of the Pi 5 path,
+`src/arch/aarch64/physical_timer.rs`, it takes `disable` and the writes of
+`arm_at` as `stop_physical` and `arm_physical`, beside the virtual timer.
+The period and the interrupt of QEMU virt are in [irq](irq.md). The module
+is compiled only for the bare-metal target. The legacy areas `src/board`
+and `src/arch` are ported, as
+[porting](../conventions/porting.md#classification-of-the-legacy-areas)
+classifies them.
 
 ## Changes
 
@@ -30,6 +38,12 @@ its board support. The period and the interrupt of QEMU virt are in
   the legacy asm clobbered.
 - `stop_virtual` is the write of 0 to `CNTV_CTL_EL0` with its `ISB` from the
   legacy `init`, as a function of its own.
+- `stop_physical` is `disable` of the Pi 5 `PhysicalTimer`, the write of 0
+  to `CNTP_CTL_EL0` and the `ISB`. `arm_physical` keeps the writes of its
+  `arm_at` with delivery enabled, `CNTP_CVAL_EL0` and then `CNTP_CTL_EL0`
+  with ENABLE set and IMASK clear, and the `ISB`, for a deadline that the
+  caller gives on the physical count, which `krepi_arch::cpu` reads
+  ([cpu](cpu.md)).
 - The asm keeps its options and is not `nomem`, so that the compiler keeps
   the accesses to the interrupt controller around it on their side.
 - The `SAFETY` comments are written again; the module and each function
@@ -42,7 +56,11 @@ None: the legacy module had no host tests.
 
 ## Behaviour changes
 
-None: the instructions are those of the legacy code.
+The instructions of the virtual timer are those of the legacy QEMU code.
+
+| Change | Evidence |
+| --- | --- |
+| `stop_physical` and `arm_physical` do not read `CNTP_CTL_EL0` back, where the Pi 5 driver disabled the timer and failed when the value read back differed | The timer interrupt of the Raspberry Pi 5 default image on the bench, which comes once and stops (planned) |
 
 ## Hardware evidence to re-obtain
 
@@ -50,10 +68,17 @@ None: the instructions are those of the legacy code.
   `timer-irq`, whose image checks that the second interrupt came at least a
   period after the first, and `irq-preserves-registers` of
   `cargo xtask qemu-boot`, in CI.
-- The timer of the Pi 5 with its board support on the bench (planned).
+- The physical timer of the Raspberry Pi 5, which interrupts as interrupt
+  30, with its board support on the bench (planned).
 
 ## Not carried over
 
 - The masked deadline of `set_syscall_probe_deadline`, which served a
   diagnostic probe.
 - The legacy feature annotation `system.kernel.interrupts`.
+- From `src/arch/aarch64/physical_timer.rs`: `PhysicalTimer` with its
+  frequency, period and the checks of the CPU state, of the frequency and
+  of the period, and `TimerError`, as a board computes the period from
+  `CNTFRQ_EL0`, as the QEMU virt wiring does; `arm_next` with its error on
+  an overflowing count; the masked deadline of `arm_at`, which served a
+  diagnostic probe; and `control` with the read-backs.

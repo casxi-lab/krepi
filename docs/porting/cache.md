@@ -7,6 +7,7 @@ destination:
 treatment: ported
 features:
   - krepi.platform.qemu-virt-boot
+  - krepi.platform.pi5-boot
 ---
 
 # Porting record: kernel/arch/src/cache.rs
@@ -20,7 +21,10 @@ unification with `DC CVAU` and `DSB ISH`; `invalidate_to_poc`, the
 invalidation of data cache lines to the point of coherency with
 `DC IVAC`, followed by the invalidation of the instruction caches of the
 CPU, which takes the line invalidation and the barriers of the legacy
-`invalidate_handoff_image`; `invalidate_code_to_pou`, the invalidation of
+`invalidate_handoff_image`; `invalidate_handoff_image` itself, the
+invalidation of the whole image that the firmware of the Raspberry Pi 5
+hands over, before the caches are turned on, walked within the window of
+its platform; `invalidate_code_to_pou`, the invalidation of
 instruction cache lines with `IC IVAU`, `DSB ISH` and `ISB`, which
 completes the publication of code; and the private `ctr`, which reads
 `CTR_EL0`. `invalidate_tlb_page`, the TLB invalidation of one page with
@@ -43,6 +47,17 @@ classifies it.
   It no longer requires the MMU and the caches off, every asynchronous
   exception masked, a page-aligned image, a line of at most 4 KiB or the
   window of the platform, and it no longer asserts them.
+- `invalidate_handoff_image` keeps its instructions, `DSB SY`, `DC IVAC` on
+  each line of the walk of `cache_range::handoff_lines` within the window
+  at `CTR_EL0.DminLine`, `DSB SY`, `IC IALLU`, `DSB SY` and `ISB`, its
+  panic message `bounded image cache walk` and its documentation of what it
+  relies on from the firmware. Its assertions of a page-aligned image and
+  of a line of at most 4 KiB are the checks of `handoff_lines`, which
+  refuses such an image before any maintenance; the MMU and the caches
+  off, every exception masked and no other CPU running are in its
+  `# Safety` section in place of assertions of `SCTLR_EL1` and `DAIF`, as
+  for the other functions of the module. Every `asm!` is `nostack` and
+  `preserves_flags`.
 - `clean_code_to_pou`, `invalidate_code_to_pou` and `invalidate_tlb_page`
   are safe functions with documented `unsafe` blocks inside. A CPU may
   clean any data cache line, and drop any instruction cache line or TLB
@@ -81,8 +96,9 @@ classifies it.
   address, which invalidates the entries of the EL1&0 regime for any ASID
   on every CPU of the inner-shareable domain, between `DSB ISH` and
   `DSB ISH`, then `ISB`.
-- The line `//! Feature: krepi.platform.qemu-virt-boot` takes the place of
-  the legacy feature annotation.
+- The lines `//! Feature: krepi.platform.qemu-virt-boot` and
+  `//! Feature: krepi.platform.pi5-boot` take the place of the legacy
+  feature annotation.
 
 ## Tests carried over
 
@@ -96,6 +112,7 @@ that gives its line size and its limit are held by the tests of
 | Change | Evidence |
 | --- | --- |
 | The data cache invalidation takes any range of at most 64 KiB, with unaligned ends, without the checks of an image handoff | The case `invalidate-to-poc` of `cargo xtask qemu-boot`, which runs it over a range with unaligned ends |
+| The invalidation of the handed-over image does not assert the state of the CPU, which its caller vouches for | The cache-on checks of the Raspberry Pi 5 default image on the bench, which read the image after the caches are on (planned) |
 | A range that is empty, wraps or exceeds 64 KiB is refused before any maintenance in all three range functions, which panic; the legacy handoff invalidation was bounded by the platform window instead | The host tests of `cache_range::lines`, `data_lines` and `instruction_lines`, the walks that each range function calls before any maintenance, `cache_range::tests::ex8_an_empty_or_oversized_range_is_refused` among them, which show that the walk refuses the range; no test takes the panic itself |
 
 ## Hardware evidence to re-obtain
@@ -120,8 +137,5 @@ that gives its line size and its limit are held by the tests of
 - `line_sizes`, which comes with the first code that needs both line sizes
   (planned).
 - From `invalidate_handoff_image`: its assertions of the MMU and the caches
-  off, of the masked exceptions, of a page-aligned image and of a line of
-  at most 4 KiB, and its walk within the window of the platform with
-  `handoff_lines`, which come with the invalidation of the image that
-  firmware hands over (planned).
+  off and of the masked exceptions, which its `# Safety` section states.
 - The legacy feature annotation `system.platform.physical-entry`.

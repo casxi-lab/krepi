@@ -2,14 +2,15 @@
 
 This page governs the code of the `boot` component of the
 [boot and platform](../README.md) domain: the cold entry of a kernel image,
-the exception vectors of EL1 with the frame that they save, the processor
-primitives that EL1 code reads, the cache and TLB maintenance of the
-executing CPU with the cache-line walks of a range, the GICv2, the generic
-timer, the serial console and the exception record, which the boards
-share, and the QEMU virt board support with its PL011 driver, its interrupt
-wiring, its default image and its test images. The observable behaviour that these rules serve, with its evidence,
-is in the [requirements](requirements.md), the other document of the
-component.
+with the drop of a CPU that enters at EL2 to EL1, the exception vectors of
+EL1 with the frame that they save, the processor primitives that EL1 code
+reads, the cache and TLB maintenance of the executing CPU with the
+cache-line walks of a range, the GICv2, the generic timer, the serial
+console and the exception record, which the boards share, and the QEMU
+virt board support with its PL011 driver, its interrupt wiring, its default
+image and its test images. The observable behaviour that these rules serve,
+with its evidence, is in the [requirements](requirements.md), the other
+document of the component.
 
 ## Terms
 
@@ -63,7 +64,7 @@ component.
 
 | Entry point | Kind | Called by | Rules |
 | --- | --- | --- | --- |
-| `_start` in `kernel/arch/src/boot.S` | Hardware entry | The machine, at the ELF entry point | [Cold entry](#cold-entry) |
+| `_start` in `kernel/arch/src/boot.S` | Hardware entry | The machine, at the ELF entry point, at EL1 or EL2 | [Cold entry](#cold-entry) |
 | `__exception_vectors` in `kernel/arch/src/exception.S` | Hardware entry, 16 entries | The CPU, through `VBAR_EL1`, at an exception taken to EL1 | [Exception vectors](#exception-vectors), [Frames](#frames) |
 | `kernel_main` in `kernel/boards/qemu-virt/src/main.rs` | Rust entry, `extern "C" fn() -> !` | `_start`, once, on the boot CPU | [Initialization checks](#initialization-checks), [Echo](#echo) |
 | `exception_dispatch` in `kernel/boards/qemu-virt/src/main.rs` | Rust entry, `extern "C" fn(&mut Frame)` | The vectors, with every exception masked | [Dispatch](#dispatch) |
@@ -79,14 +80,15 @@ component.
 | `krepi_arch::exception::Class::of`, `Class::name` and `exception_class` | Functions, host-testable | The exception record | [Records](#records) |
 | `krepi_qemu_virt::irq::init` and `handle` | Functions | The test images that take an interrupt: their `kernel_main` and their dispatch | [Interrupts](#interrupts) |
 | `krepi_arch::gic::Gic::new` | `unsafe` function | The interrupt wiring of a board and the test images | [Interrupts](#interrupts) |
-| `krepi_arch::gic::Gic::init`, `enable_ppi`, `acknowledge`, `end` and `disable`, `krepi_arch::gic::barrier` and `interrupt_id` | Functions | The interrupt wiring of a board and the test images | [Interrupts](#interrupts) |
-| `krepi_arch::timer::stop_virtual` and `arm_virtual` | Functions | The interrupt wiring of a board and the test images | [Interrupts](#interrupts) |
-| `krepi_arch::cpu::exception_level`, `main_id`, `system_control`, `counter_frequency`, `virtual_counter` and `cpacr` | Functions | Kernel code at EL1 | [Processor registers](#processor-registers) |
+| `krepi_arch::gic::Gic::init`, which returns a `View` or an `Active`, `enable_ppi`, `acknowledge`, `end` and `disable`, `krepi_arch::gic::barrier` and `interrupt_id` | Functions | The interrupt wiring of a board and the test images | [Interrupts](#interrupts) |
+| `krepi_arch::timer::stop_virtual`, `arm_virtual`, `stop_physical` and `arm_physical` | Functions | The interrupt wiring of a board and the test images | [Interrupts](#interrupts) |
+| `krepi_arch::cpu::exception_level`, `main_id`, `revision_id`, `system_control`, `counter_frequency`, `virtual_counter`, `physical_counter` and `cpacr`, and the constants `MIDR_PART_MASK` and `MIDR_CORTEX_A76` | Functions and constants | Kernel code at EL1 | [Processor registers](#processor-registers) |
 | `krepi_arch::cpu::halt` | Function | Fatal paths | [Processor registers](#processor-registers) |
 | `krepi_arch::cache::clean_code_to_pou` and `invalidate_code_to_pou` | Functions | Kernel code that publishes code that it wrote, on the executing CPU; the test images | [Cache and TLB maintenance](#cache-and-tlb-maintenance) |
 | `krepi_arch::cache::invalidate_to_poc` | `unsafe` function | Kernel code that owns the blocks of a range whose cached data it discards; the test images | [Cache and TLB maintenance](#cache-and-tlb-maintenance) |
 | `krepi_arch::cache::invalidate_tlb_page` | Function | Kernel code that changed a translation of the executing CPU's tables; the test images | [Cache and TLB maintenance](#cache-and-tlb-maintenance) |
-| `krepi_arch::cache_range::lines`, `data_lines`, `instruction_lines`, `handoff_lines` and `MAX_RANGE_BYTES` | Functions and a constant, host-testable | The cache maintenance of `krepi_arch::cache`; the invalidation of an image that firmware hands over (planned) | [Cache-line walks](#cache-line-walks) |
+| `krepi_arch::cache::invalidate_handoff_image` | `unsafe` function | The boot code of a board whose firmware hands over the image, before it turns the caches on | [Cache and TLB maintenance](#cache-and-tlb-maintenance) |
+| `krepi_arch::cache_range::lines`, `data_lines`, `instruction_lines`, `handoff_lines` and `MAX_RANGE_BYTES` | Functions and a constant, host-testable | The cache maintenance of `krepi_arch::cache`, `handoff_lines` that of `invalidate_handoff_image` | [Cache-line walks](#cache-line-walks) |
 
 ## Extractability
 
@@ -105,20 +107,48 @@ no file of this component.
 
 - `_start` masks debug, SError, IRQ and FIQ exceptions with `DAIF` before
   anything else.
-- A CPU that is not the boot CPU, or that does not run at EL1, waits in a
-  `WFE` loop and never enters Rust.
-- The boot CPU sets `CPACR_EL1.FPEN` to 0, so that FP/SIMD instructions trap
-  at EL0 and EL1, clears `TPIDR_EL1`, selects `SP_EL1` and sets the stack
-  pointer to `__stack_top`.
+- A CPU that is not the boot CPU waits in a `WFE` loop and never enters
+  Rust. The boot CPU keeps the address at which `_start` runs, from `ADR`,
+  the exception level of the entry and the value of the `SCTLR` of that
+  level. At EL1 it goes on at once with the setup of EL1 below, at EL2 it
+  first drops to EL1 as the next item states, and at any other level it
+  waits in the same loop.
+- At EL2 the boot CPU waits in the same loop unless `SCTLR_EL2` has EE (bit
+  25), M (bit 0), C (bit 2) and I (bit 12) clear: EL2 data accesses
+  little-endian, and the MMU and both caches of EL2 off. It then sets EL2
+  up for an EL1 without stage 2 and drops to EL1h, in this order:
+  `HCR_EL2` with only RW set, so that E2H, TGE and every trap and route are
+  clear, then `ISB`; `VTTBR_EL2` 0; `MDCR_EL2` with HPMN the number of
+  event counters, `PMCR_EL0.N`, and TPM, TPMCR and every other field 0, as
+  the [address-space contract](../../memory/address-space/contract.md#el0-controls)
+  requires of the EL0 control registers; `VPIDR_EL2` and `VMPIDR_EL2` the
+  values of `MIDR_EL1` and `MPIDR_EL1`; `CPTR_EL2` `0x33ff`, its RES1 bits
+  without a trap of FP/SIMD; `HSTR_EL2` 0; `CNTHCTL_EL2` with EL1PCTEN and
+  EL1PCEN, `CNTVOFF_EL2` 0 and `CNTHP_CTL_EL2` 0; `SCTLR_EL1` `0x30d00800`,
+  the RES1 bits of the Cortex-A76 with the MMU, the caches, the alignment
+  checks and big-endian data off; `CPACR_EL1`, `TPIDR_EL1`, `MDSCR_EL1`,
+  `CNTKCTL_EL1`, `CNTP_CTL_EL0` and `CNTV_CTL_EL0` 0, then `ISB`; `DSB SY`,
+  `TLBI VMALLS12E1`, `DSB SY` and `ISB`; and an `ERET` to the setup of EL1
+  at EL1h with every exception masked, `SPSR_EL2` `0x3c5`.
+- At EL1 the boot CPU sets `CPACR_EL1.FPEN` to 0, so that FP/SIMD
+  instructions trap at EL0 and EL1, clears `TPIDR_EL1`, selects `SP_EL1`
+  and sets the stack pointer to `__stack_top`.
 - It clears `[__bss_start, __bss_end)` with 8-byte stores, writes the
   address of `__exception_vectors` to `VBAR_EL1` followed by an `ISB`, then
   clears the whole stack, `[__stack_bottom, __stack_top)`, with 8-byte
   stores, clears the frame pointer and the link register and calls
   `kernel_main`. If `kernel_main` returned, the CPU would wait in the same
   `WFE` loop.
+- No instruction of `_start` writes `x0`: `kernel_main` receives in `x0`
+  the value that the machine gave the entry, such as the address of the
+  device tree that the firmware of a board passes, in `x1` the exception
+  level of the entry, 1 or 2, in `x2` the value of `SCTLR_EL1` or
+  `SCTLR_EL2` at the entry and in `x3` the address at which `_start` runs.
+  The `kernel_main` of QEMU virt, an `extern "C" fn() -> !`, ignores them.
 - Every exception stays masked: neither the cold entry nor the default
-  image clears a bit of `DAIF`. An exception before `VBAR_EL1` is written is
-  outside these rules: no code of the component handles it.
+  image clears a bit of `DAIF`. An exception at EL2, or one before
+  `VBAR_EL1` is written, is outside these rules: no code of the component
+  handles it.
 - The link script places `_start` first, at the start of the image's RAM,
   `0x4020_0000` on QEMU virt, and the exception vectors after it, aligned
   to the 2 KiB that `VBAR_EL1` requires; aligns the stack, 64 KiB with a
@@ -210,7 +240,8 @@ The frame is the `repr(C)` structure `Frame` of `krepi_arch::exception`,
 
 - `irq::init` runs with IRQs masked and leaves them masked. It stops the
   virtual timer, sets the GICv2 at `GIC_DISTRIBUTOR` and `GIC_CPU` up with
-  `Gic::init`, enables the timer interrupt `TIMER_INTID`, 27, with
+  `Gic::init`, and panics with `interrupt active at GIC setup` when that
+  fails, enables the timer interrupt `TIMER_INTID`, 27, with
   `Gic::enable_ppi` at `TIMER_PRIORITY`, arms the virtual timer for one
   period after the virtual count of now and completes the writes with
   `barrier`.
@@ -219,19 +250,29 @@ The frame is the `repr(C)` structure `Frame` of `krepi_arch::exception`,
   the register frames of a GICv2 reached as Device memory, and that one CPU
   uses the controller with IRQs masked. `irq` names the GICv2 of QEMU virt
   so.
-- `Gic::init` disables the distributor and the CPU interface, disables the
-  PPIs of the executing CPU, and its SGIs where the GIC lets them be
-  disabled, puts them in group 0, sets the priority mask to `0xff` and the
-  binary point to 0, and enables the distributor and the CPU interface
-  again, with an end of interrupt that drops the priority and deactivates
-  together. It leaves the SPIs and the active state of every interrupt as
-  the reset of the machine left them, disabled and inactive. Group 0 is
-  signalled as IRQs on a GICv2 without the Security Extensions, as QEMU virt
-  has with `secure=off`; a board whose GIC has them and runs EL1 Non-secure
-  depends on its firmware for group 1. `Gic::enable_ppi` clears the pending
-  state of a PPI, sets its priority, makes it level-sensitive and enables
-  it. `Gic::enable_ppi` with an ID that is not a PPI, and `Gic::disable`
-  with a special ID, panic before any access.
+- `Gic::init` reads `GICD_TYPER`: its `SecurityExtn` bit, 10, gives the
+  view of the registers, `View::Single` without the Security Extensions,
+  as QEMU virt has with `secure=off`, and `View::NonSecure` with them, the
+  view of a GICv2 such as the GIC-400 to EL1 in the Non-secure state; its
+  `ITLinesNumber`, bits 0 to 4, the `N + 1` words of the implemented
+  interrupts. Before any write it reads `GICD_ISACTIVERn` of each word and
+  fails with `Active`, the lowest active ID, when one is active: it neither
+  ends nor deactivates the interrupt, whose end only its handler can give.
+  Otherwise it disables the distributor and the CPU interface, writes every
+  bit of `GICD_ICENABLERn` of each word, which disables every implemented
+  interrupt that the view shows, the SGIs where the GIC lets them be
+  disabled, puts the private interrupts in group 0 in the single view,
+  sets the priority mask to `0xff` and the binary point to 0, and enables
+  the distributor and the CPU interface again, with an end of interrupt
+  that drops the priority and deactivates together, and returns the view.
+  Group 0 is signalled as IRQs in the single view. In the Non-secure view
+  the group registers read as zero and ignore writes, so `Gic::init` does
+  not write them; bit 0 of the two control registers enables group 1, the
+  interrupts of group 0 are invisible, and a board relies on its firmware
+  to have put its interrupts in group 1. `Gic::enable_ppi` clears the
+  pending state of a PPI, sets its priority, makes it level-sensitive and
+  enables it. `Gic::enable_ppi` with an ID that is not a PPI, and
+  `Gic::disable` with a special ID, panic before any access.
 - `irq::handle` runs in the dispatch of an IRQ with every exception masked.
   It acknowledges the interrupt with `GICC_IAR`. A special ID, 1020 to 1023,
   returns without an end of interrupt. The timer interrupt re-arms the
@@ -362,11 +403,13 @@ the bounds allow, and `format` for a formatter that failed.
 ## Processor registers
 
 - The functions of `krepi_arch::cpu` read `CurrentEL`, `MIDR_EL1`,
-  `SCTLR_EL1`, `CNTFRQ_EL0`, `CNTVCT_EL0` and `CPACR_EL1` of the CPU that
-  executes them, at EL1. They touch no memory.
-- `virtual_counter` executes `ISB` before it reads `CNTVCT_EL0`, so that the
-  read follows the instructions before it, and is never merged with another
-  read.
+  `REVIDR_EL1`, `SCTLR_EL1`, `CNTFRQ_EL0`, `CNTVCT_EL0`, `CNTPCT_EL0` and
+  `CPACR_EL1` of the CPU that executes them, at EL1. They touch no memory.
+  `MIDR_PART_MASK` selects the implementer and the part number of a value
+  of `MIDR_EL1`, which are `MIDR_CORTEX_A76` on a Cortex-A76.
+- `virtual_counter` and `physical_counter` execute `ISB` before they read
+  `CNTVCT_EL0` and `CNTPCT_EL0`, so that the read follows the instructions
+  before it, and are never merged with another read.
 - `halt` masks every exception of the executing CPU and waits in a `WFE`
   loop forever; other CPUs are not stopped.
 
@@ -382,6 +425,7 @@ not provided. No function reports a result.
 | --- | --- | --- |
 | `clean_code_to_pou(start, bytes)` | `DC CVAU` on each line of the walk at `CTR_EL0.DminLine`, then `DSB ISH` | The cleans reach the data caches of every CPU of the inner-shareable domain for Inner or Outer Shareable memory, which includes every data access with the MMU off, and of the executing CPU alone for Non-shareable memory; `DSB ISH` waits for them in the inner-shareable domain |
 | `invalidate_to_poc(start, bytes)` | `DSB SY`, `DC IVAC` on each line of the walk at `CTR_EL0.DminLine`, `DSB SY`, `IC IALLU`, `DSB SY`, `ISB` | Each `DC IVAC` invalidates its line up to the point of coherency in the data caches of every CPU of the Outer Shareable domain for Device, Non-cacheable or Write-Through memory, which includes every data access with the MMU off, and of the domain of its Shareability attribute for other Normal memory; `DSB SY` waits in the whole system; `IC IALLU` acts on the executing CPU alone |
+| `invalidate_handoff_image(start, bytes, window)` | `DSB SY`, `DC IVAC` on each line of the walk of `cache_range::handoff_lines` within `window` at `CTR_EL0.DminLine`, `DSB SY`, `IC IALLU`, `DSB SY`, `ISB` | With the MMU off, each `DC IVAC` invalidates its line up to the point of coherency in the data caches of every CPU of the Outer Shareable domain; `DSB SY` waits in the whole system; `IC IALLU` acts on the executing CPU alone |
 | `invalidate_tlb_page(address)` | `DSB ISH`, `TLBI VAAE1IS` with bits 12 to 55 of the address, `DSB ISH`, `ISB` | The entries of the EL1&0 regime for the address, with any ASID and from any level of the walk, on every CPU of the inner-shareable domain; the barriers act there |
 | `invalidate_code_to_pou(start, bytes)` | `IC IVAU` on each line of the walk at `CTR_EL0.IminLine`, then `DSB ISH` and `ISB` | The invalidations reach the instruction caches of every CPU of the inner-shareable domain for Inner or Outer Shareable memory, which includes Non-cacheable memory and every instruction fetch with the MMU off, and of the executing CPU alone for Non-shareable memory |
 
@@ -406,6 +450,17 @@ not provided. No function reports a result.
   cache writeback granule, `CTR_EL0.CWG`, at most 2 KiB, around each line.
   Its caller owns every naturally aligned 2 KiB block that the range
   touches, and no cache holds data of those blocks that must be kept.
+- `invalidate_handoff_image` is an `unsafe` function, which the boot code
+  of a board calls once, at EL1 with the MMU and the caches off, every
+  exception masked and no other CPU running, before it turns the caches
+  on. Its range is the whole linked image, with its BSS, stacks and
+  tables, which starts at the start of `window`, the reserved window of the
+  image of the platform, and the kernel owns alone. It discards the stale
+  lines of the image and no other line, and invalidates no cache by set
+  and way: it relies on the firmware, which wrote the image, the device
+  tree and the other files that it loaded to the point of coherency and
+  left no dirty line of them, the convention of the
+  [trusted boundary](../../../formal-verification.md#trusted-boundary).
 - With the MMU off, every address below the implemented physical address
   size is mapped, writable and executable, and a larger one makes a data
   cache function raise an Address size fault and may make
@@ -472,13 +527,18 @@ The Raspberry Pi 5 values are given by its board support.
   `cache_range::data_lines` or `instruction_lines` before any maintenance
   instruction, and panic when it refuses the range: `clean_code_to_pou` and
   `invalidate_code_to_pou` with `bounded code cache walk`,
-  `invalidate_to_poc` with `bounded cache walk`. The TLB function checks
+  `invalidate_to_poc` with `bounded cache walk`. `invalidate_handoff_image`
+  checks the image with `cache_range::handoff_lines` first and panics with
+  `bounded image cache walk` when it refuses it. The TLB function checks
   nothing and does not fail.
+- `Gic::init` checks the active state of every implemented interrupt before
+  it writes a register, and fails without a write.
 
 ## Work bounds
 
 - `_start` clears BSS and the 64 KiB stack once: its loops run at most once
-  per 8 bytes of each.
+  per 8 bytes of each. Its other instructions, the drop from EL2 among
+  them, are a fixed sequence without a loop.
 - A console write makes at most `attempts_per_byte` attempts for each of at
   most 1,024 bytes and ends at the latest when its window has passed on a
   running counter. The failure marker makes at most `failure_attempts`
@@ -488,12 +548,15 @@ The Raspberry Pi 5 values are given by its board support.
 - An exception entry and its return run a fixed sequence of instructions
   without a loop. The dispatch of the default image writes two records
   within the console bounds and halts.
-- `irq::init` and `irq::handle` make a fixed number of register accesses
+- `Gic::init` reads and writes at most the 32 words of the active and
+  enable registers that `ITLinesNumber` allows, and otherwise, with
+  `irq::init` and `irq::handle`, makes a fixed number of register accesses
   without a loop.
 - A range function of the cache maintenance walks at most
   `MAX_RANGE_BYTES / line + 1` lines, 1,025 at 64-byte lines, and runs a
   fixed sequence of barriers; the TLB function runs a fixed sequence
-  without a loop.
+  without a loop. `invalidate_handoff_image` walks at most one line for
+  each line of `window` and runs a fixed sequence of barriers.
 
 ## Determinism
 
@@ -513,11 +576,11 @@ counter as well.
 | The PL011 registers | Shared | The boot CPU alone; a dispatch writes them only between two accesses of the code that it interrupted, with every exception masked ([Dispatch](#dispatch)) | The volatile access to the register | `none`: its single owner never changes |
 | The BSS and data probe words of the default image | Shared, read-only after load | The boot CPU, which only reads them | Their initialization by the cold entry and the load of the image | `none`: no CPU writes them after the cold entry |
 | The boot stack, `[__stack_bottom, __stack_top)` | Per-CPU, of the boot CPU | The boot CPU | - | `none` |
-| `DAIF`, `CPACR_EL1`, `SCTLR_EL1`, `TPIDR_EL1`, `VBAR_EL1` and the stack pointer of EL1 | Per-CPU | The executing CPU | The `ISB` after the cold entry's writes | `none` |
+| `DAIF`, `CPACR_EL1`, `SCTLR_EL1`, `TPIDR_EL1`, `VBAR_EL1` and the stack pointer of EL1, and the registers of EL2 and of EL1 that the cold entry writes before it drops a CPU from EL2 | Per-CPU | The executing CPU | The `ISB` after the cold entry's writes, before the `ERET` for those of the drop | `none` |
 | The frame of an exception, 304 bytes on `SP_EL1` | Per-CPU, of the CPU that took the exception | Its exception entry, then its dispatch, then its return | - | `none`: the return releases it |
 | `ELR_EL1`, `SPSR_EL1`, `ESR_EL1` and `FAR_EL1` | Per-CPU | The exception entry and the return path of the executing CPU | The `ERET` | `none` |
 | The distributor and CPU interface registers of the GICv2 | Shared | The boot CPU alone: `irq::init` with IRQs masked, then `irq::handle` in the dispatch of an IRQ | The volatile access to the register | `none`: its single owner never changes |
-| `CNTV_CTL_EL0` and `CNTV_CVAL_EL0` | Per-CPU | The executing CPU | The `ISB` after the writes | `none` |
+| `CNTV_CTL_EL0`, `CNTV_CVAL_EL0`, `CNTP_CTL_EL0` and `CNTP_CVAL_EL0` | Per-CPU | The executing CPU | The `ISB` after the writes | `none` |
 | The cache lines of a maintained range and the TLB entries of a maintained page | Shared: maintained in the inner-shareable domain or, for an invalidation to the point of coherency, in the shareability domain of the memory | The caller, which owns the range or changed the translation | The `DSB` that completes the function | `none`: the functions publish nothing; the protocol of the caller, such as the publication of code or break-before-make, does |
 
 ## Testing obligations
@@ -584,7 +647,7 @@ counter as well.
 
 | Obligation | Kind | Verified state | Carrier | Stage | Test | Lines |
 | --- | --- | --- | --- | --- | --- | --- |
-| `kernel/arch/src/boot.S` | `assembly` | Neither | The proof of the boot and board assembly, the kernel boot and initialization code and the unsafe sites | `0.2` | - | 64 |
+| `kernel/arch/src/boot.S` | `assembly` | Neither | The proof of the boot and board assembly, the kernel boot and initialization code and the unsafe sites | `0.2` | - | 145 |
 | `kernel/arch/src/exception.S` | `assembly` | Neither | The proof of the boot and board assembly, the kernel boot and initialization code and the unsafe sites | `0.2` | - | 136 |
 | `kernel/arch/src/exception.S#frame` | `register-state` | Neither | The proof of the register state that exception entry and return save, restore and clear | `0.2` | `frame-records-interrupted-sp` | - |
 | `kernel/arch/src/exception.S#save-general` | `register-state` | Neither | The proof of the register state that exception entry and return save, restore and clear | `0.2` | `entry-saves-general-registers` | - |
@@ -603,18 +666,23 @@ counter as well.
 | `kernel/arch/src/timer.rs` | `code` | Neither | The proof of the boot and board assembly, the kernel boot and initialization code and the unsafe sites | `0.2` | - | - |
 | `kernel/arch/src/timer.rs#stop_virtual` | `unsafe` | Neither (writes `CNTV_CTL_EL0`) | The proof of the boot and board assembly, the kernel boot and initialization code and the unsafe sites | `0.2` | - | - |
 | `kernel/arch/src/timer.rs#arm_virtual` | `unsafe` | Neither (writes `CNTV_CVAL_EL0` and `CNTV_CTL_EL0`) | The proof of the boot and board assembly, the kernel boot and initialization code and the unsafe sites | `0.2` | - | - |
+| `kernel/arch/src/timer.rs#stop_physical` | `unsafe` | Neither (writes `CNTP_CTL_EL0`) | The proof of the boot and board assembly, the kernel boot and initialization code and the unsafe sites | `0.2` | - | - |
+| `kernel/arch/src/timer.rs#arm_physical` | `unsafe` | Neither (writes `CNTP_CVAL_EL0` and `CNTP_CTL_EL0`) | The proof of the boot and board assembly, the kernel boot and initialization code and the unsafe sites | `0.2` | - | - |
 | `kernel/arch/src/cpu.rs` | `code` | Neither | The proof of the boot and board assembly, the kernel boot and initialization code and the unsafe sites | `0.2` | - | - |
 | `kernel/arch/src/cpu.rs#exception_level` | `unsafe` | Neither (reads `CurrentEL`) | The proof of the boot and board assembly, the kernel boot and initialization code and the unsafe sites | `0.2` | - | - |
 | `kernel/arch/src/cpu.rs#main_id` | `unsafe` | Neither (reads `MIDR_EL1`) | The proof of the boot and board assembly, the kernel boot and initialization code and the unsafe sites | `0.2` | - | - |
+| `kernel/arch/src/cpu.rs#revision_id` | `unsafe` | Neither (reads `REVIDR_EL1`) | The proof of the boot and board assembly, the kernel boot and initialization code and the unsafe sites | `0.2` | - | - |
 | `kernel/arch/src/cpu.rs#system_control` | `unsafe` | Neither (reads `SCTLR_EL1`) | The proof of the boot and board assembly, the kernel boot and initialization code and the unsafe sites | `0.2` | - | - |
 | `kernel/arch/src/cpu.rs#counter_frequency` | `unsafe` | Neither (reads `CNTFRQ_EL0`) | The proof of the boot and board assembly, the kernel boot and initialization code and the unsafe sites | `0.2` | - | - |
 | `kernel/arch/src/cpu.rs#virtual_counter` | `unsafe` | Neither (reads `CNTVCT_EL0`) | The proof of the boot and board assembly, the kernel boot and initialization code and the unsafe sites | `0.2` | - | - |
+| `kernel/arch/src/cpu.rs#physical_counter` | `unsafe` | Neither (reads `CNTPCT_EL0`) | The proof of the boot and board assembly, the kernel boot and initialization code and the unsafe sites | `0.2` | - | - |
 | `kernel/arch/src/cpu.rs#cpacr` | `unsafe` | Neither (reads `CPACR_EL1`) | The proof of the boot and board assembly, the kernel boot and initialization code and the unsafe sites | `0.2` | - | - |
 | `kernel/arch/src/cpu.rs#halt` | `unsafe` | Neither (writes `DAIF`, waits with `WFE`) | The proof of the boot and board assembly, the kernel boot and initialization code and the unsafe sites | `0.2` | - | - |
 | `kernel/arch/src/cache.rs` | `code` | Neither | The proof of the cache and TLB maintenance primitives and of the cache maintenance ranges | `0.2` | - | - |
 | `kernel/arch/src/cache.rs#ctr` | `unsafe` | Neither (reads `CTR_EL0`) | The proof of the cache and TLB maintenance primitives and of the cache maintenance ranges | `0.2` | - | - |
 | `kernel/arch/src/cache.rs#clean_code_to_pou` | `unsafe` | Neither (cleans the data cache lines of a range to the point of unification) | The proof of the cache and TLB maintenance primitives and of the cache maintenance ranges | `0.2` | - | - |
 | `kernel/arch/src/cache.rs#invalidate_to_poc` | `unsafe` | Neither (invalidates the data cache lines of a range and the instruction caches of the executing CPU) | The proof of the cache and TLB maintenance primitives and of the cache maintenance ranges | `0.2` | - | - |
+| `kernel/arch/src/cache.rs#invalidate_handoff_image` | `unsafe` | Neither (invalidates the data cache lines of the image that firmware handed over and the instruction caches of the executing CPU) | The proof of the cache and TLB maintenance primitives and of the cache maintenance ranges | `0.2` | - | - |
 | `kernel/arch/src/cache.rs#invalidate_tlb_page` | `unsafe` | Neither (invalidates the TLB entries of one page) | The proof of the cache and TLB maintenance primitives and of the cache maintenance ranges | `0.2` | - | - |
 | `kernel/arch/src/cache.rs#invalidate_code_to_pou` | `unsafe` | Neither (invalidates the instruction cache lines of a range) | The proof of the cache and TLB maintenance primitives and of the cache maintenance ranges | `0.2` | - | - |
 | `kernel/arch/src/cache_range.rs` | `code` | Neither | The proof of the cache and TLB maintenance primitives and of the cache maintenance ranges | `0.2` | - | - |
@@ -642,13 +710,17 @@ records of the [console](../../../porting/console.md) and of
 - Arm Limited, *Arm Architecture Reference Manual for A-profile
   architecture*, DDI 0487, version M.d, 2026,
   <https://documentation-service.arm.com/static/6abbec2a6db85c5e6614a4a1>:
-  `CurrentEL`, `MIDR_EL1`, `SCTLR_EL1`, `CPACR_EL1`, `CNTFRQ_EL0`,
-  `CNTVCT_EL0`, `DAIF` and `WFE`; the exception entry and return, the vector
-  table and `VBAR_EL1`; `ESR_EL1` with the exception classes `0x07`, `0x2f`
-  and `0x3c`, `ELR_EL1`, `SPSR_EL1` and `FAR_EL1`; and, for the test image
-  that enters at EL2, `HCR_EL2` with RW, AMO and VSE, `VSESR_EL2`,
-  `CNTHCTL_EL2`, `CNTVOFF_EL2` and `VMPIDR_EL2`; the generic timer,
-  `CNTV_CTL_EL0` and `CNTV_CVAL_EL0`, and `ISR_EL1`; the cache and TLB
+  `CurrentEL`, `MIDR_EL1`, `REVIDR_EL1`, `SCTLR_EL1`, `CPACR_EL1`,
+  `CNTFRQ_EL0`, `CNTVCT_EL0`, `CNTPCT_EL0`, `DAIF` and `WFE`; the exception
+  entry and return, the vector table and `VBAR_EL1`; `ESR_EL1` with the
+  exception classes `0x07`, `0x2f` and `0x3c`, `ELR_EL1`, `SPSR_EL1` and
+  `FAR_EL1`; for the cold entry at EL2 and the test image that enters at
+  EL2, `SCTLR_EL2`, `HCR_EL2` with RW, E2H, TGE, AMO and VSE, `VSESR_EL2`,
+  `VTTBR_EL2`, `MDCR_EL2` with `PMCR_EL0`, `VPIDR_EL2`, `VMPIDR_EL2`,
+  `CPTR_EL2`, `HSTR_EL2`, `CNTHCTL_EL2`, `CNTVOFF_EL2`, `CNTHP_CTL_EL2`,
+  `MDSCR_EL1`, `CNTKCTL_EL1`, `TLBI VMALLS12E1`, `ELR_EL2`, `SPSR_EL2` and
+  the return to EL1; the generic timer, `CNTV_CTL_EL0`, `CNTV_CVAL_EL0`,
+  `CNTP_CTL_EL0` and `CNTP_CVAL_EL0`, and `ISR_EL1`; the cache and TLB
   maintenance: `CTR_EL0`, `DC CVAU`, `DC IVAC`, `IC IVAU`, `IC IALLU`,
   `TLBI VAAE1IS`, `DSB` and `ISB`, the points of unification and of
   coherency and the scope of the maintenance instructions, the publication
@@ -665,13 +737,15 @@ records of the [console](../../../porting/console.md) and of
   Specification, GIC architecture version 2.0*, IHI 0048B.b, 2013,
   <https://documentation-service.arm.com/static/5f8ff196f86e16515cdbf969>:
   the distributor
-  and CPU interface registers, the interrupt groups with and without the
-  Security Extensions, the acknowledgement, the special interrupt IDs and
-  the end of interrupt.
+  and CPU interface registers, `GICD_TYPER` and the active state, the
+  interrupt groups with and without the Security Extensions and the
+  Non-secure view of the registers, the acknowledgement, the special
+  interrupt IDs and the end of interrupt.
 - Arm Limited, *Arm Cortex-A76 Core Technical Reference Manual*, revision
   r4p1, document 100798_0401_00_en, 2020,
   <https://documentation-service.arm.com/static/5f562083235b3560a01e03bc>:
-  the implementer and part number in `MIDR_EL1`.
+  the implementer and part number in `MIDR_EL1`, `REVIDR_EL1`, the RES1
+  bits of `SCTLR_EL1` and the number of event counters in `PMCR_EL0`.
 - Arm Limited, *PrimeCell UART (PL011) Technical Reference Manual*, revision
   r1p5, DDI 0183G, 2007,
   <https://documentation-service.arm.com/static/5e8e36c2fd977155116a90b5>:
