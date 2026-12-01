@@ -11,8 +11,9 @@
 //! components, `docs/domains/boot-platform/fdt/contract.md` and
 //! `docs/domains/memory/page-tables/contract.md`. The boot storage is the
 //! image, with its BSS, its stack and the pools of the kernel tables, and
-//! then the tree. The layout of the lower kernel set maps the text of the
-//! image `ReadExecute`, its read-only data `ReadOnly`, its data, BSS and
+//! then the tree. The layout of the lower kernel set, which
+//! `krepi_arch::mmu::layout` builds, maps the text of the image
+//! `ReadExecute`, its read-only data `ReadOnly`, its data, BSS and
 //! stack `ReadWrite`, the pages of the tree `ReadOnly` and the registers of
 //! the PL011 and of the GICv2 `Device`, at their physical addresses, and
 //! leaves the guard page below the stack out. The direct map maps the usable
@@ -31,11 +32,12 @@
 #[cfg(all(target_arch = "aarch64", target_os = "none"))]
 use core::mem::MaybeUninit;
 
-use krepi_arch::mmu::Plan;
+pub use krepi_arch::mmu::ImageSpans;
+use krepi_arch::mmu::{self, Plan};
 use krepi_kernel::fdt::{MemoryPlan, PlanError, ReservedRegion, Span};
 use krepi_kernel::page_tables::{
-    EXCLUSION_RECORDS, EXTENTS, Excluder, Exclusion, Layout, LayoutKind, LayoutRange,
-    MAX_LAYOUT_RANGES, Ownership, OwnershipError, PhysRange, Step,
+    EXCLUSION_RECORDS, EXTENTS, Excluder, Exclusion, Layout, Ownership, OwnershipError, PhysRange,
+    Step,
 };
 #[cfg(all(target_arch = "aarch64", target_os = "none"))]
 use krepi_kernel::{
@@ -45,7 +47,7 @@ use krepi_kernel::{
 
 use crate::{GIC_CPU, GIC_DISTRIBUTOR, UART_BASE};
 #[cfg(all(target_arch = "aarch64", target_os = "none"))]
-use krepi_arch::{cpu, mmu};
+use krepi_arch::cpu;
 
 #[cfg(test)]
 mod tests;
@@ -82,39 +84,6 @@ const TABLE_OR_PAGE: u64 = 0b11;
 /// The access flag `AF`, bit 10, which every leaf holds and no table
 /// descriptor does.
 const ACCESS_FLAG: u64 = 1 << 10;
-
-/// The addresses of the link symbols that bound the parts of the image:
-/// `__text_start`, `__text_end`, `__rodata_start`, `__rodata_end`,
-/// `__stack_guard`, `__stack_bottom` and `__image_end`, each on a page
-/// boundary.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct ImageSpans {
-    /// The start of the text, the start of the image.
-    pub text_start: u64,
-    /// The end of the text.
-    pub text_end: u64,
-    /// The start of the read-only data.
-    pub rodata_start: u64,
-    /// The end of the read-only data and the start of the data.
-    pub rodata_end: u64,
-    /// The guard page below the stack, after the BSS.
-    pub stack_guard: u64,
-    /// The lowest address of the stack.
-    pub stack_bottom: u64,
-    /// The end of the stack, the end of the image.
-    pub image_end: u64,
-}
-
-impl ImageSpans {
-    /// The span of the image, its boot storage, from the start of its text
-    /// to its end.
-    pub fn span(&self) -> Span {
-        Span {
-            start: self.text_start,
-            size: self.image_end.wrapping_sub(self.text_start),
-        }
-    }
-}
 
 /// The boot memory map of the RAM ranges `ram` and the reserved regions
 /// `firmware` of the tree, with the boot storage of the image `image` and
@@ -197,62 +166,26 @@ pub fn ownership(
     )
 }
 
-/// The range `[start, end)`, which must not be empty.
-fn range(start: u64, end: u64) -> Result<PhysRange, OwnershipError> {
-    match end.checked_sub(start) {
-        Some(len) => PhysRange::new(start, len),
-        None => Err(OwnershipError::InvalidRange),
-    }
-}
-
 /// The layout of the lower kernel set for the image `image` and the pages
 /// `tree` of the tree, with the guard page of `guards`, which holds
-/// `__stack_guard`: the text `ReadExecute`; the read-only data `ReadOnly`;
-/// the data and BSS, up to the guard, and the stack, from its bottom to the
-/// end of the image, `ReadWrite`; the tree `ReadOnly`; and the PL011 and
-/// the distributor and CPU interface of the GICv2 `Device`.
+/// `__stack_guard`: [`mmu::layout`] with the PL011 and the distributor and
+/// CPU interface of the GICv2 as its device windows, in this order.
 pub fn layout<'a>(
     image: &ImageSpans,
     tree: Span,
     guards: &'a [u64; 1],
 ) -> Result<Layout<'a>, OwnershipError> {
-    let parts = [
-        (image.text_start, image.text_end, LayoutKind::ReadExecute),
-        (image.rodata_start, image.rodata_end, LayoutKind::ReadOnly),
-        (image.rodata_end, image.stack_guard, LayoutKind::ReadWrite),
-        (image.stack_bottom, image.image_end, LayoutKind::ReadWrite),
-        (
-            tree.start,
-            tree.start.wrapping_add(tree.size),
-            LayoutKind::ReadOnly,
-        ),
-        (
-            UART_BASE as u64,
-            UART_BASE as u64 + UART_SIZE,
-            LayoutKind::Device,
-        ),
-        (
-            GIC_DISTRIBUTOR as u64,
-            GIC_CPU as u64 + GIC_CPU_SIZE,
-            LayoutKind::Device,
-        ),
+    let devices = [
+        Span {
+            start: UART_BASE as u64,
+            size: UART_SIZE,
+        },
+        Span {
+            start: GIC_DISTRIBUTOR as u64,
+            size: GIC_CPU as u64 + GIC_CPU_SIZE - GIC_DISTRIBUTOR as u64,
+        },
     ];
-    let unused = LayoutRange {
-        range: PhysRange::new(0, PAGE_SIZE)?,
-        kind: LayoutKind::ReadWrite,
-    };
-    let mut ranges = [unused; MAX_LAYOUT_RANGES];
-    for (slot, (start, end, kind)) in ranges.iter_mut().zip(parts) {
-        *slot = LayoutRange {
-            range: range(start, end)?,
-            kind,
-        };
-    }
-    Ok(Layout {
-        ranges,
-        count: parts.len(),
-        guards,
-    })
+    mmu::layout(image, tree, &devices, guards)
 }
 
 /// The counts of the steps of the plans of one table set: the tables in
