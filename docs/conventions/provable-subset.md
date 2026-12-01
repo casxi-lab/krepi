@@ -1019,13 +1019,14 @@ sequential refinement:
   module was written. Each is a branch in a function that holds a shared
   reference, through `&self` or a parameter, to a structure with a field
   that is a mutable borrow, such as a table that holds a `&'a mut [T]`
-  slice for each pool. Aeneas rejects every branch whose arms meet again
-  in such a function, a chain of `&&` and an `if` that returns before the
-  end of the body included, whether or not the branch reads the structure,
-  and leaves the function without its body. Reads without a branch
-  translate, and so do branches in a function that takes copies of the
-  fields and the slices reborrowed shared in place of the structure. Their
-  alternatives are local, as those of R1 to R3 and R5 are:
+  slice for each pool. The pinned tools
+  ([tools](../formal-verification.md#tools)) reject every branch whose
+  arms meet again in such a function, a chain of `&&` and an `if` that
+  returns before the end of the body included, whether or not the branch
+  reads the structure: Aeneas leaves the function without its body. Reads
+  without a branch translate, and so do branches in a function that takes
+  copies of the fields and the slices reborrowed shared in place of the
+  structure. Their alternatives are local, as those of R1 to R3 and R5 are:
   - An entry that reads an element of such a slice through `&self` after a
     check of the index or of the element, such as a lookup that returns a
     copy of a slot. Aeneas reports `Unreachable`. Alternative: the entry
