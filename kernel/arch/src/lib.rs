@@ -8,10 +8,12 @@
 //! TLB maintenance of the executing CPU by address with the cache-line
 //! walks of a range, the adapter of the page tables, which executes the
 //! write plans of the provable core `krepi-kernel`, turns the MMU on and
-//! zeroes frames through the direct map, the GICv2 driver and the generic
-//! timer. The board crates give the addresses of the controller, the
-//! interrupt IDs and the timer that they use, and the pools and the plans
-//! of their kernel tables, and build their images on it.
+//! zeroes frames through the direct map, the GICv2 driver, the generic
+//! timer, the bounded writes of the serial console and the exception
+//! record. The board crates give the addresses of the controller, the
+//! interrupt IDs and the timer that they use, the UART under the console
+//! and its bounds, and the pools and the plans of their kernel tables, and
+//! build their images on it.
 //!
 //! The assembly, the register accesses, the maintenance instructions and
 //! the MMIO mean something only on the bare-metal AArch64 target, so their
@@ -19,8 +21,10 @@
 //! compiled only for `target_arch = "aarch64"` with `target_os = "none"`.
 //! On the host, where the repository checks build, lint and test the
 //! workspace, the crate holds the exception frame, the classes of
-//! exceptions, the cache-line walks of a range and the plan cursors of the
-//! adapter, which its tests run with the register values of the adapter.
+//! exceptions, the cache-line walks of a range, the plan cursors of the
+//! adapter, the console logic and the exception record, which its tests
+//! run with the register values of the adapter and with a device and a
+//! counter as callbacks.
 
 #![cfg_attr(not(test), no_std)]
 
@@ -29,9 +33,11 @@ mod boot;
 #[cfg(all(target_arch = "aarch64", target_os = "none"))]
 pub mod cache;
 pub mod cache_range;
+pub mod console;
 #[cfg(all(target_arch = "aarch64", target_os = "none"))]
 pub mod cpu;
 pub mod exception;
+pub mod fault;
 #[cfg(all(target_arch = "aarch64", target_os = "none"))]
 pub mod gic;
 pub mod mmu;

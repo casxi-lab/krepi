@@ -6,8 +6,13 @@
 
 use super::*;
 
-/// The bounds of the tests: those of QEMU virt.
-const BOUNDS: Bounds = crate::CONSOLE_BOUNDS;
+/// The bounds of the tests: those that the board support of QEMU virt
+/// gives its console.
+const BOUNDS: Bounds = Bounds {
+    attempts_per_byte: 1_000_000,
+    failure_attempts: 1_000_000,
+    window_ms: 250,
+};
 
 /// A counter frequency of 62.5 MHz.
 const FREQUENCY: u64 = 62_500_000;

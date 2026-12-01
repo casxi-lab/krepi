@@ -13,8 +13,8 @@
 
 use core::panic::PanicInfo;
 
+use krepi_arch::console::PanicLocation;
 use krepi_arch::cpu;
-use krepi_qemu_virt::console::PanicLocation;
 use krepi_qemu_virt::uart;
 
 /// Sets the console up and writes the start record `CASXI_TEST

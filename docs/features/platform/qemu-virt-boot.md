@@ -7,27 +7,27 @@ modules:
   - kernel/arch/src/boot.S
   - kernel/arch/src/cache.rs
   - kernel/arch/src/cache_range.rs
+  - kernel/arch/src/console.rs
+  - kernel/arch/src/console/polled.rs
+  - kernel/arch/src/console/emitter.rs
   - kernel/arch/src/cpu.rs
   - kernel/arch/src/exception.rs
   - kernel/arch/src/exception.S
+  - kernel/arch/src/fault.rs
   - kernel/arch/src/gic.rs
   - kernel/arch/src/timer.rs
   - kernel/boards/qemu-virt/build.rs
   - kernel/boards/qemu-virt/src/lib.rs
   - kernel/boards/qemu-virt/src/main.rs
   - kernel/boards/qemu-virt/src/uart.rs
-  - kernel/boards/qemu-virt/src/console.rs
-  - kernel/boards/qemu-virt/src/console/polled.rs
-  - kernel/boards/qemu-virt/src/console/emitter.rs
-  - kernel/boards/qemu-virt/src/fault.rs
   - kernel/boards/qemu-virt/src/irq.rs
 tests:
   - kernel/arch/src/cache_range/tests.rs
+  - kernel/arch/src/console/tests.rs
+  - kernel/arch/src/console/polled/tests.rs
+  - kernel/arch/src/console/emitter/tests.rs
   - kernel/arch/src/exception/tests.rs
-  - kernel/boards/qemu-virt/src/console/tests.rs
-  - kernel/boards/qemu-virt/src/console/polled/tests.rs
-  - kernel/boards/qemu-virt/src/console/emitter/tests.rs
-  - kernel/boards/qemu-virt/src/fault/tests.rs
+  - kernel/arch/src/fault/tests.rs
 suites:
   - qemu-boot
 theorems: none
@@ -83,8 +83,8 @@ handle an exception of EL0.
   `krepi_qemu_virt::uart::report_panic` writes the panic record,
   `krepi_qemu_virt::uart::report_exception` and `report_fatal` write the
   exception record, the second with `CASXI_HALTED` and the halt, and the
-  host-testable `krepi_qemu_virt::console` and `krepi_qemu_virt::fault`
-  functions do so for any device and counter;
+  host-testable `krepi_arch::console` and `krepi_arch::fault` functions,
+  which the boards share, do so for any device and counter;
   `krepi_qemu_virt::irq::init` sets the GICv2 and the virtual timer up and
   `krepi_qemu_virt::irq::handle` acknowledges and ends an interrupt, with
   the drivers `krepi_arch::gic` and `krepi_arch::timer`;
@@ -292,13 +292,13 @@ input of the walk.
 - `kernel/boards/qemu-virt/src/uart.rs`: the PL011 setup, `try_put`, `get`, and
   `print`, `write_echo`, `report_panic`, `report_exception` and
   `report_fatal`, which write within the bounds and report a failure.
-- `kernel/boards/qemu-virt/src/fault.rs`: the exception record and the
-  record of the fatal path.
+- `kernel/arch/src/fault.rs`: the exception record and the record of the
+  fatal path.
 - `kernel/arch/src/gic.rs` and `kernel/arch/src/timer.rs`: the GICv2 driver
   and the virtual timer; `kernel/boards/qemu-virt/src/irq.rs`: their wiring
   on QEMU virt, `init` and `handle`, with the addresses, the interrupt ID,
   the priority and the rate in `kernel/boards/qemu-virt/src/lib.rs`.
-- `kernel/boards/qemu-virt/src/console.rs` with `console/polled.rs` and
+- `kernel/arch/src/console.rs` with `console/polled.rs` and
   `console/emitter.rs`: the bounded writes of a record and of bytes, the echo
   rule, the panic record and the failure markers.
 - `kernel/arch/src/cache.rs`: `clean_code_to_pou`, `invalidate_to_poc`,
@@ -310,8 +310,8 @@ input of the walk.
 
 ## Verification
 
-- **Host.** The tests of `kernel/boards/qemu-virt/src/console/`,
-  `kernel/boards/qemu-virt/src/fault/`, `kernel/arch/src/exception/` and
+- **Host.** The tests of `kernel/arch/src/console/`,
+  `kernel/arch/src/fault/`, `kernel/arch/src/exception/` and
   `kernel/arch/src/cache_range/` run in the `test` step of
   `cargo xtask check`: the examples above, the boundaries of a write and of
   the failure marker, the exception record of each kind of entry, the

@@ -3,26 +3,27 @@ source: prototype@ec8305c618a8f4e84e0707fa56beac5673f4675e
 paths:
   - src/fault.rs
 destination:
-  - kernel/boards/qemu-virt/src/fault.rs
-  - kernel/boards/qemu-virt/src/fault/tests.rs
+  - kernel/arch/src/fault.rs
+  - kernel/arch/src/fault/tests.rs
 treatment: ported
 features:
   - krepi.platform.qemu-virt-boot
 ---
 
-# Porting record: kernel/boards/qemu-virt/src/fault.rs
+# Porting record: kernel/arch/src/fault.rs
 
 ## Summary
 
 The exception record of the kernel: the line `CASXI_EXCEPTION` that
 `fault::exception` of the legacy `src/fault.rs` wrote for an exception that
 the vectors took, and `CASXI_HALTED` after it on a fatal path. The module
-`fault` of `krepi-qemu-virt` formats the record from the frame of
-[exception](exception.md) and writes it through the bounded console writes
-of [console](console.md), with the device and the counter as callbacks, so
-that the host tests hold its bytes. The PL011 driver, [uart](uart.md),
-writes it on the board within the console bounds and halts after a fatal
-record or a failed write. The legacy file `src/fault.rs` lies at the root of
+`fault` of `krepi-arch`, which the boards share, formats the record from
+the frame of [exception](exception.md) and writes it through the bounded
+console writes of [console](console.md), with the device and the counter as
+callbacks, so that the host tests hold its bytes. The UART driver of a
+board, on QEMU virt the PL011 driver [uart](uart.md), writes it within the
+console bounds of the board and halts after a fatal record or a failed
+write. The legacy file `src/fault.rs` lies at the root of
 the legacy `src/` tree, outside the areas that
 [porting](../conventions/porting.md#classification-of-the-legacy-areas)
 lists; the panic record taken from it is in the
@@ -53,11 +54,14 @@ lists; the panic record taken from it is in the
   first. The dispatch runs with every exception masked already, and the
   console has no lease.
 - The line `//! Feature: krepi.platform.qemu-virt-boot` names the feature.
+- The tests write the console bounds of QEMU virt as a constant of their
+  own: the architecture crate, where the module is, depends on no board
+  crate.
 
 ## Tests carried over
 
 None: the legacy tree had no host test of the fault record. The new tests
-of `kernel/boards/qemu-virt/src/fault/tests.rs` hold the bytes of the
+of `kernel/arch/src/fault/tests.rs` hold the bytes of the
 records, written from the record table of the boot contract, among them the
 examples ex4 to ex6 of the
 [QEMU virt boot feature](../features/platform/qemu-virt-boot.md#examples).

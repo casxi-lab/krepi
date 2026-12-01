@@ -8,18 +8,18 @@ paths:
   - src/diagnostics/tests.rs
   - src/fault.rs
 destination:
-  - kernel/boards/qemu-virt/src/console.rs
-  - kernel/boards/qemu-virt/src/console/tests.rs
-  - kernel/boards/qemu-virt/src/console/polled.rs
-  - kernel/boards/qemu-virt/src/console/polled/tests.rs
-  - kernel/boards/qemu-virt/src/console/emitter.rs
-  - kernel/boards/qemu-virt/src/console/emitter/tests.rs
+  - kernel/arch/src/console.rs
+  - kernel/arch/src/console/tests.rs
+  - kernel/arch/src/console/polled.rs
+  - kernel/arch/src/console/polled/tests.rs
+  - kernel/arch/src/console/emitter.rs
+  - kernel/arch/src/console/emitter/tests.rs
 treatment: ported
 features:
   - krepi.platform.qemu-virt-boot
 ---
 
-# Porting record: kernel/boards/qemu-virt/src/console.rs
+# Porting record: kernel/arch/src/console.rs
 
 ## Summary
 
@@ -29,7 +29,9 @@ console bounds of a board; `write`, which writes bytes unchanged within the
 same bounds; `echo`, the echo rule; `report_panic`, the panic record;
 `failure_marker` and `report_failure`, the marker of a failed write and its
 bounded write; and `window_ticks`, which turns the window of a record into
-counter ticks. It takes the board console of `src/board/console.rs` and the
+counter ticks. The module `console` of `krepi-arch` holds it, so that the
+boards share it; the UART driver of each board writes through it. It takes
+the board console of `src/board/console.rs` and the
 two diagnostic writers that it used: the polled writer of
 `src/diagnostics/polled.rs`, with a deadline on a counter and a bound on the
 attempts per byte, as `console::polled`, and the bounded emitter of
@@ -58,7 +60,7 @@ its first caller.
   quarter of the counter frequency, are platform parameters: the fields
   `attempts_per_byte`, `failure_attempts` and `window_ms` of `Bounds`, whose
   QEMU virt values, one million, one million and 250 ms, are
-  `CONSOLE_BOUNDS` of the crate root and are stated in the
+  `CONSOLE_BOUNDS` of the QEMU virt crate root and are stated in the
   [boot contract](../domains/boot-platform/boot/contract.md#platform-parameters).
   `window_ticks` computes the ticks of the window as the frequency times the
   milliseconds divided by 1,000, rounded down, in 128-bit arithmetic, which
@@ -99,13 +101,16 @@ its first caller.
 - The tests of the polled writer are in `console/polled/tests.rs` and the
   tests of `emit_bounded` in `console/emitter/tests.rs`, in place of
   `polled_tests.rs` and the shared `tests.rs`.
+- The tests write the console bounds of QEMU virt as a constant of their
+  own: the architecture crate, where the module is, depends on no board
+  crate.
 
 ## Tests carried over
 
 | Legacy test | krepi test |
 | --- | --- |
-| `src/diagnostics/polled_tests.rs`: `long_record_survives_more_polls_at_the_same_device_rate`, `deadline_stops_a_busy_device_before_its_poll_cap`, `stopped_clock_still_has_a_finite_stall_bound`, `deadline_is_not_renewed_after_success_and_handles_counter_wrap`, `crlf_counts_against_the_byte_limit`, `ignored_formatter_errors_cannot_restart_output`, `invalid_budgets_never_touch_clock_or_device`, `formatter_failure_is_not_silently_accepted` | The same names in `kernel/boards/qemu-virt/src/console/polled/tests.rs` |
-| `src/diagnostics/tests.rs:264-337`: `permanently_full_output_spends_only_the_total_budget`, `intermittent_output_retries_without_skipping_or_transforming_bytes`, `successful_writes_also_consume_attempts`, `empty_output_and_zero_budget_never_call_device` | The same names in `kernel/boards/qemu-virt/src/console/emitter/tests.rs` |
+| `src/diagnostics/polled_tests.rs`: `long_record_survives_more_polls_at_the_same_device_rate`, `deadline_stops_a_busy_device_before_its_poll_cap`, `stopped_clock_still_has_a_finite_stall_bound`, `deadline_is_not_renewed_after_success_and_handles_counter_wrap`, `crlf_counts_against_the_byte_limit`, `ignored_formatter_errors_cannot_restart_output`, `invalid_budgets_never_touch_clock_or_device`, `formatter_failure_is_not_silently_accepted` | The same names in `kernel/arch/src/console/polled/tests.rs` |
+| `src/diagnostics/tests.rs:264-337`: `permanently_full_output_spends_only_the_total_budget`, `intermittent_output_retries_without_skipping_or_transforming_bytes`, `successful_writes_also_consume_attempts`, `empty_output_and_zero_budget_never_call_device` | The same names in `kernel/arch/src/console/emitter/tests.rs` |
 
 No expected value changed.
 

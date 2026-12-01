@@ -4,10 +4,10 @@ This page governs the code of the `boot` component of the
 [boot and platform](../README.md) domain: the cold entry of a kernel image,
 the exception vectors of EL1 with the frame that they save, the processor
 primitives that EL1 code reads, the cache and TLB maintenance of the
-executing CPU with the cache-line walks of a range, the GICv2 and the
-generic timer, and the QEMU virt board support with its serial console, its
-exception record, its interrupt wiring, its default image and its test
-images. The observable behaviour that these rules serve, with its evidence,
+executing CPU with the cache-line walks of a range, the GICv2, the generic
+timer, the serial console and the exception record, which the boards
+share, and the QEMU virt board support with its PL011 driver, its interrupt
+wiring, its default image and its test images. The observable behaviour that these rules serve, with its evidence,
 is in the [requirements](requirements.md), the other document of the
 component.
 
@@ -72,9 +72,9 @@ component.
 | `krepi_qemu_virt::uart::write_echo` | Function | The echo loop | [Echo](#echo) |
 | `krepi_qemu_virt::uart::report_panic` | Function | The panic handler | [Records](#records), [Console output](#console-output) |
 | `krepi_qemu_virt::uart::report_exception` and `report_fatal` | Functions | The dispatches | [Records](#records), [Dispatch](#dispatch) |
-| `krepi_qemu_virt::fault::report` and `report_fatal` | Functions, host-testable | The PL011 driver of a board | [Records](#records), [Console output](#console-output) |
+| `krepi_arch::fault::report` and `report_fatal` | Functions, host-testable | The UART driver of a board | [Records](#records), [Console output](#console-output) |
 | `krepi_qemu_virt::uart::init`, `try_put` and `get` | Functions | `kernel_main` and the console functions | [Console output](#console-output) |
-| `krepi_qemu_virt::console::print`, `write`, `echo`, `report_panic`, `failure_marker`, `report_failure` and `window_ticks` | Functions, host-testable | The PL011 driver of a board | [Console output](#console-output), [Echo](#echo) |
+| `krepi_arch::console::print`, `write`, `echo`, `report_panic`, `failure_marker`, `report_failure` and `window_ticks` | Functions, host-testable | The UART driver of a board | [Console output](#console-output), [Echo](#echo) |
 | `verify_cpu` in `kernel/boards/qemu-virt/src/main.rs` | Function | `kernel_main` | [Initialization checks](#initialization-checks) |
 | `krepi_arch::exception::Class::of`, `Class::name` and `exception_class` | Functions, host-testable | The exception record | [Records](#records) |
 | `krepi_qemu_virt::irq::init` and `handle` | Functions | The test images that take an interrupt: their `kernel_main` and their dispatch | [Interrupts](#interrupts) |
@@ -94,8 +94,8 @@ No code of this component follows the
 [provable Rust subset](../../../conventions/provable-subset.md): the cold
 entry, the exception vectors, the processor primitives, the cache and TLB
 maintenance and its cache-line walks, the GICv2 and timer drivers, the
-board support and the PL011 driver are none of the modules that the subset
-lists, and
+console, the exception record, the board support and the PL011 driver are
+none of the modules that the subset lists, and
 its page-table logic leaves the barrier, cache and TLB instructions to
 adapters. The section therefore
 lists no source paths, and the `subset` step of `cargo xtask check` checks
@@ -522,14 +522,14 @@ counter as well.
 
 ## Testing obligations
 
-- The host tests of `kernel/boards/qemu-virt/src/console/` cover the console
+- The host tests of `kernel/arch/src/console/` cover the console
   logic: the expansion of LF, the echo of every kind of byte, the panic
   record with a static message, with a message that is not static, without
   a location and with a message too long for a record, each failure of a
   write with its marker, the bounds of the failure marker and the
   conversion of the window into ticks, with values written from this page.
   The tests taken from the prototype tree keep their expected values.
-- The host tests of `kernel/boards/qemu-virt/src/fault/` hold the bytes of
+- The host tests of `kernel/arch/src/fault/` hold the bytes of
   the exception record and of the fatal path against the record table, and
   those of `kernel/arch/src/exception/` the class of each vector and
   syndrome, with syndromes written from the Arm Architecture Reference
@@ -618,6 +618,9 @@ counter as well.
 | `kernel/arch/src/cache.rs#invalidate_tlb_page` | `unsafe` | Neither (invalidates the TLB entries of one page) | The proof of the cache and TLB maintenance primitives and of the cache maintenance ranges | `0.2` | - | - |
 | `kernel/arch/src/cache.rs#invalidate_code_to_pou` | `unsafe` | Neither (invalidates the instruction cache lines of a range) | The proof of the cache and TLB maintenance primitives and of the cache maintenance ranges | `0.2` | - | - |
 | `kernel/arch/src/cache_range.rs` | `code` | Neither | The proof of the cache and TLB maintenance primitives and of the cache maintenance ranges | `0.2` | - | - |
+| `kernel/arch/src/console.rs` | `code` | Neither | The proof of the boot and board assembly, the kernel boot and initialization code and the unsafe sites | `0.2` | - | - |
+| `kernel/arch/src/console` | `code` | Neither | The proof of the boot and board assembly, the kernel boot and initialization code and the unsafe sites | `0.2` | - | - |
+| `kernel/arch/src/fault.rs` | `code` | Neither | The proof of the boot and board assembly, the kernel boot and initialization code and the unsafe sites | `0.2` | - | - |
 | `kernel/boards/qemu-virt/src` | `code` | Neither | The proof of the boot and board assembly, the kernel boot and initialization code and the unsafe sites | `0.2` | - | - |
 | `kernel/boards/qemu-virt/src/irq.rs#GIC` | `unsafe` | Neither (names the GICv2 of QEMU virt through `Gic::new`) | The proof of the boot and board assembly, the kernel boot and initialization code and the unsafe sites | `0.2` | - | - |
 | `kernel/boards/qemu-virt/src/uart.rs#read` | `mmio` | Neither (reads a PL011 register) | The proof of the boot and board assembly, the kernel boot and initialization code and the unsafe sites | `0.2` | - | - |

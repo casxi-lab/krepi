@@ -127,7 +127,7 @@ count the attempts and hold the panic record byte for byte.
 - **Examples.** [ex1](../../../features/platform/qemu-virt-boot.md#ex1-a-record-ends-in-cr-lf)
   and [ex2](../../../features/platform/qemu-virt-boot.md#ex2-a-stalled-device-fails-the-write-and-is-reported)
   of the QEMU virt boot feature document.
-- **Entry points.** `krepi_qemu_virt::console::print`, `write`,
+- **Entry points.** `krepi_arch::console::print`, `write`,
   `report_panic`, `report_failure` and `window_ticks`, and
   `krepi_qemu_virt::uart::print` and `report_panic`.
 - **Contract.** [Console output](contract.md#console-output),
@@ -136,7 +136,7 @@ count the attempts and hold the panic record byte for byte.
 - **Specification.** None: no specification covers the component.
 - **Proof path.** None: the [open obligations](contract.md#open-obligations)
   of the contract carry its code.
-- **Evidence.** The host tests of `kernel/boards/qemu-virt/src/console/`: the
+- **Evidence.** The host tests of `kernel/arch/src/console/`: the
   examples, boundaries and panic records of `console/tests.rs` and the
   tests taken from the prototype tree in `console/polled/tests.rs` and
   `console/emitter/tests.rs`, with their expected values. They show the
@@ -163,7 +163,7 @@ hold their bytes and classes.
   [ex6](../../../features/platform/qemu-virt-boot.md#ex6-a-breakpoint-through-another-entry-is-sync)
   of the QEMU virt boot feature document.
 - **Entry points.** `__exception_vectors`, `exception_dispatch`,
-  `krepi_qemu_virt::uart::report_exception`, `krepi_qemu_virt::fault::report`
+  `krepi_qemu_virt::uart::report_exception`, `krepi_arch::fault::report`
   and `krepi_arch::exception::Class::of`.
 - **Contract.** [Exception vectors](contract.md#exception-vectors),
   [Frames](contract.md#frames), [Dispatch](contract.md#dispatch) and
@@ -185,7 +185,7 @@ hold their bytes and classes.
   and `return-restores-sp`, that the stack pointer after the return is that
   of before. The case checks the record's vector, class, syndrome and the
   address of the symbol of the `BRK` in the image. The host tests of
-  `kernel/boards/qemu-virt/src/fault/` and `kernel/arch/src/exception/`
+  `kernel/arch/src/fault/` and `kernel/arch/src/exception/`
   hold the record and the classes. It shows the save and return of vector
   4 for a synchronous exception on QEMU virt: a register stored after the
   entry changed it, such as `x0` after the vector number, would fail
@@ -238,7 +238,7 @@ return. The criterion: the case `el1-fp-trap` passes.
   of the QEMU virt boot feature document.
 - **Entry points.** `_start`, `__exception_vectors`, `exception_dispatch`,
   `krepi_qemu_virt::uart::report_fatal` and
-  `krepi_qemu_virt::fault::report_fatal`.
+  `krepi_arch::fault::report_fatal`.
 - **Contract.** [Cold entry](contract.md#cold-entry),
   [Exception vectors](contract.md#exception-vectors),
   [Dispatch](contract.md#dispatch) and [Records](contract.md#records).

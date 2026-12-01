@@ -11,10 +11,10 @@
 
 use core::{fmt, ptr};
 
-use crate::console::{self, PanicLocation, PolledError};
-use crate::{CONSOLE_BOUNDS, UART_BASE, fault};
-use krepi_arch::cpu;
+use crate::{CONSOLE_BOUNDS, UART_BASE};
+use krepi_arch::console::{self, PanicLocation, PolledError};
 use krepi_arch::exception::Frame;
+use krepi_arch::{cpu, fault};
 
 // The counter that bounds console output: the virtual count. EL1 reads it
 // on QEMU virt with or without EL2; a test image that enters at EL2 sets

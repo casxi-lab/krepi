@@ -85,7 +85,10 @@ legacy area `src/boot_memory` is classified in
   the rate that the legacy `irq.rs` wrote as literals.
 - `CONSOLE_BOUNDS` gives the console bounds of QEMU virt, the legacy
   values, as platform parameters; the [console](console.md) record describes
-  them.
+  them. The console logic and the exception record, which the crate held
+  first, are the modules `console` and `fault` of `krepi-arch`, which the
+  boards share, with the records [console](console.md) and
+  [fault](fault.md).
 - `verify_cpu` keeps its check and its record. The mask and the value of the
   check are the named constants `MIDR_PART_MASK` and `MIDR_CORTEX_A76` of the
   library root, and the check is an `assert!` with the static message `QEMU

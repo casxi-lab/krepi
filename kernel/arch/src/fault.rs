@@ -7,11 +7,11 @@
 //! The functions take the frame that the vectors saved and write through the
 //! bounded console writes of [`crate::console`], with the device and the
 //! counter as callbacks, so that the host tests hold the bytes of each
-//! record. The PL011 driver writes them on the board and halts after a
-//! failed write.
+//! record. The UART driver of a board writes them and halts after a failed
+//! write.
 
 use crate::console::{self, Bounds, PolledError};
-use krepi_arch::exception::{Class, Frame};
+use crate::exception::{Class, Frame};
 
 /// Writes the exception record of `frame` within `bounds` on a counter `now`
 /// that runs at `frequency`: after a line break, `CASXI_EXCEPTION vector=<n>
