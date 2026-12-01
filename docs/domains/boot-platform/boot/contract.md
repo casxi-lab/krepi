@@ -8,9 +8,15 @@ reads, the cache and TLB maintenance of the executing CPU with the
 cache-line walks of a range, the GICv2, the generic timer, the serial
 console and the exception record, which the boards share, and the QEMU
 virt board support with its PL011 driver, its interrupt wiring, its default
-image and its test images. The observable behaviour that these rules serve,
-with its evidence, is in the [requirements](requirements.md), the other
-document of the component.
+image and its test images. The entry points of the Raspberry Pi 5 board
+support, its UART10 driver, its interrupt wiring, its hand-over, its
+checks and its default image, are listed here too, with the open
+obligations of its code; the rules that they follow beyond the shared
+code are those of the
+[boot and platform](../README.md#qemu-virt-and-pi-5-board-support) domain
+page. The observable behaviour that these rules serve, with its evidence,
+is in the [requirements](requirements.md), the other document of the
+component.
 
 ## Terms
 
@@ -77,6 +83,15 @@ document of the component.
 | `krepi_qemu_virt::uart::init`, `try_put` and `get` | Functions | `kernel_main` and the console functions | [Console output](#console-output) |
 | `krepi_arch::console::print`, `write`, `echo`, `report_panic`, `failure_marker`, `report_failure` and `window_ticks` | Functions, host-testable | The UART driver of a board | [Console output](#console-output), [Echo](#echo) |
 | `verify_cpu` in `kernel/boards/qemu-virt/src/main.rs` | Function | `kernel_main` | [Initialization checks](#initialization-checks) |
+| `kernel_main` in `kernel/boards/pi5/src/main.rs` | Rust entry, `extern "C" fn(u64, u64, u64, u64) -> !` | `_start`, once, on the boot CPU, with the `x0` of the firmware, the level and the `SCTLR` of the entry and the address of `_start` | [Cold entry](#cold-entry), [Firmware handoff](../README.md#firmware-handoff), [QEMU virt and Pi 5 board support](../README.md#qemu-virt-and-pi-5-board-support) |
+| `exception_dispatch` in `kernel/boards/pi5/src/main.rs` | Rust entry, `extern "C" fn(&mut Frame)` | The vectors, with every exception masked | [Dispatch](#dispatch), [Interrupt controllers](../README.md#interrupt-controllers) |
+| The panic handler of the Raspberry Pi 5 default image | Rust panic | A failed check or any other panic | [Records](#records), [QEMU virt and Pi 5 board support](../README.md#qemu-virt-and-pi-5-board-support) |
+| `krepi_pi5::uart10::init`, `try_put`, `get`, `print`, `write_echo`, `report_panic` and `report_fatal` | Functions | `kernel_main`, the echo loop, the panic handler and the dispatch of the Raspberry Pi 5 default image | [Records](#records), [Echo](#echo), [QEMU virt and Pi 5 board support](../README.md#qemu-virt-and-pi-5-board-support) |
+| `krepi_pi5::interrupts::init`, `wait` and `handle` | Functions | `kernel_main` of the Raspberry Pi 5 default image, and its dispatch for `handle` | [Interrupts](#interrupts), [Interrupt controllers](../README.md#interrupt-controllers) |
+| `krepi_pi5::handover::wire` | `unsafe` function | `kernel_main` of the Raspberry Pi 5 default image, once, on the boot CPU with the MMU and the caches off | [Cache and TLB maintenance](#cache-and-tlb-maintenance), [Firmware handoff](../README.md#firmware-handoff) |
+| `krepi_pi5::handover::find_available` | Function, host-testable | The boot code of the Raspberry Pi 5 that searches the boot memory for free memory | [Firmware handoff](../README.md#firmware-handoff) |
+| `krepi_pi5::resources::Resources::discover` | Function, host-testable | `handover::wire` | [Firmware handoff](../README.md#firmware-handoff), [QEMU virt and Pi 5 board support](../README.md#qemu-virt-and-pi-5-board-support), [Interrupt controllers](../README.md#interrupt-controllers) |
+| `krepi_pi5::self_check::entry_bits`, `control_failures`, `translation_failures`, `image_failures`, `pattern` and `BuildId::from_note`, and `cpu_identity`, `memory_attributes`, `translation_control` and `translate` | Functions, the first six host-testable | `kernel_main` of the Raspberry Pi 5 default image | [Processor registers](#processor-registers), [QEMU virt and Pi 5 board support](../README.md#qemu-virt-and-pi-5-board-support) |
 | `krepi_arch::exception::Class::of`, `Class::name` and `exception_class` | Functions, host-testable | The exception record | [Records](#records) |
 | `krepi_qemu_virt::irq::init` and `handle` | Functions | The test images that take an interrupt: their `kernel_main` and their dispatch | [Interrupts](#interrupts) |
 | `krepi_arch::gic::Gic::new` | `unsafe` function | The interrupt wiring of a board and the test images | [Interrupts](#interrupts) |
