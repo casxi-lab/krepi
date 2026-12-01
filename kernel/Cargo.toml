@@ -12,7 +12,7 @@ rust-version.workspace = true
 
 [workspace]
 resolver = "3"
-members = ["abi", "arch", "boards/qemu-virt"]
+members = ["abi", "arch", "boards/pi5", "boards/qemu-virt"]
 
 [workspace.package]
 edition = "2024"

@@ -1,0 +1,28 @@
+[package]
+name = "krepi-pi5"
+version = "0.0.0"
+description = "The Raspberry Pi 5 board support of the krepi kernel and its default image"
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+
+# The default image of the Raspberry Pi 5, the only binary of the crate. It
+# runs only on the board; on the host it is an empty program, so it has no
+# tests. The tests of the crate are those of its library.
+[[bin]]
+name = "krepi-pi5"
+path = "src/main.rs"
+test = false
+bench = false
+
+[dependencies]
+krepi-arch = { path = "../../arch" }
+krepi-kernel = { path = "../../" }
+
+[lints.rust]
+missing_docs = "warn"
+unsafe_op_in_unsafe_fn = "deny"
+
+[lints.clippy]
+undocumented_unsafe_blocks = "deny"
