@@ -68,8 +68,8 @@ registers of EL0 at every entry from EL0 and return to it.
 | [Cache and TLB maintenance](#cache-and-tlb-maintenance) | Cleaning and invalidating caches by address, TLB invalidation with its barriers and the publication of code, by the executing CPU | [QEMU virt boot](../../features/platform/qemu-virt-boot.md) | [boot](boot/requirements.md) |
 | [Device-tree parsing](#device-tree-parsing) | Bounded parsing of the flattened device tree that the firmware hands over | [Device tree](../../features/platform/device-tree.md) | [fdt](fdt/requirements.md) |
 | [Physical memory ranges](#physical-memory-ranges) | The banks of RAM and the reserved ranges, from the device tree and the image | [Device tree](../../features/platform/device-tree.md) | [fdt](fdt/requirements.md) |
-| [QEMU virt and Pi 5 board support](#qemu-virt-and-pi-5-board-support) | The constants and bring-up of each board, its serial console and its image | [QEMU virt boot](../../features/platform/qemu-virt-boot.md) | [boot](boot/requirements.md) |
-| [Interrupt controllers](#interrupt-controllers) | The GICv2 of QEMU virt and the GIC-400 of the Pi 5: configuration, acknowledgement and end of interrupt | [QEMU virt boot](../../features/platform/qemu-virt-boot.md) | [boot](boot/requirements.md) |
+| [QEMU virt and Pi 5 board support](#qemu-virt-and-pi-5-board-support) | The constants and bring-up of each board, its serial console and its image | [QEMU virt boot](../../features/platform/qemu-virt-boot.md), [Raspberry Pi 5 boot](../../features/platform/pi5-boot.md) | [boot](boot/requirements.md) |
+| [Interrupt controllers](#interrupt-controllers) | The GICv2 of QEMU virt and the GIC-400 of the Pi 5: configuration, acknowledgement and end of interrupt | [QEMU virt boot](../../features/platform/qemu-virt-boot.md), [Raspberry Pi 5 boot](../../features/platform/pi5-boot.md) | [boot](boot/requirements.md) |
 | [PCIe and RP1 links](#pcie-and-rp1-links) | The bring-up of the PCIe link to RP1 and the baseline that EL0 drivers receive | - | The PCIe and RP1 bring-up |
 | [CPU errata](#cpu-errata) | The errata of the Cortex-A76 that affect kernel code, and their workarounds | - | The errata register of each CPU model |
 | [Fault symbolization](#fault-symbolization) | Resolving the addresses of a fault record to functions and source lines of the image | - | The symbolization of the host tools |
@@ -133,7 +133,11 @@ initialized, EL1, the MMU and the caches off, little-endian data, the
 expected CPU and FP/SIMD trapping. A failed check halts the CPU with a
 record. A board whose firmware enters at EL2
 first drops to EL1. The entry does not set up memory translation or
-interrupts.
+interrupts; the boot wiring of a board that the Rust entry calls builds
+the boot memory map and the kernel tables and turns the MMU on, as the
+[Device tree](../../features/platform/device-tree.md) and
+[Kernel memory](../../features/kernel/kernel-memory.md) feature documents
+describe.
 
 **Design background.** The entry runs before any memory is mapped and
 before any exception can be taken, so it touches only registers, the image
@@ -165,7 +169,10 @@ the boot contract.
 three times and holds the transcripts against the records of the contract
 and against each other. A Pi 5 entry needs its own board run. Counterexamples
 that the checks must reject are an image entered at another exception level,
-with the MMU on or on another CPU model.
+with the MMU on or on another CPU model. The QEMU cases of the boot wiring
+after the entry, with the MMU on, are those of the
+[Device tree](../../features/platform/device-tree.md) and
+[Kernel memory](../../features/kernel/kernel-memory.md) feature documents.
 
 ## Exception vectors
 
