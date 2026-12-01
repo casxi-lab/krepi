@@ -47,7 +47,7 @@ pub const COMMANDS: &[Command] = &[
     },
     Command {
         name: "image",
-        about: "Write the images that the QEMU suites boot into a new directory, with images.json, which gives the size, SHA-256 and commit of each; --help lists the options",
+        about: "Write the images that the QEMU suites boot and the Raspberry Pi 5 default image into a new directory, with images.json, which gives the size, SHA-256 and commit of each; --help lists the options",
         subcommands: &[],
     },
     Command {
