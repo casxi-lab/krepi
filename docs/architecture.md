@@ -1485,8 +1485,7 @@ modules, such as revocation, the release of a region or the destruction of
 a process, is composed by a module above all of them or by its entry in
 `dispatch`; each of those modules provides only the checks and the writes
 of its own part. Every item but `fdt`, `page_tables` and `objects` is
-planned, and
-the module names differ from the names of the modules of the other kernel
+planned, and the module names differ from those of the other kernel
 crates ([porting records](conventions/porting.md#porting-records)). From
 the lowest layer:
 

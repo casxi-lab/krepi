@@ -843,12 +843,11 @@ The page ownership table that holds the storage is a field of the
 The module `objects` has no `unsafe` code, no assembly and no MMIO. Its
 entries are to be covered by its target; until the target lists the
 functions that it proves and reaches, the first two rows cover them. An
-entry that a later contract
-adds to the object table beyond the entries of this page is an open
-obligation of the contract that adds it, carried by the proof of object
-lifetimes, waits and sequential composition, by release 0.2. The
-obligations of the code around this page are the adapter that lends the
-write-set buffer of the executing CPU
+entry that a later contract adds to the object table beyond the entries of
+this page is an open obligation of the contract that adds it, carried by
+the proof of object lifetimes, waits and sequential composition, by
+release 0.2. The obligations of the code around this page are the adapter
+that lends the write-set buffer of the executing CPU
 ([rule 8](../../../conventions/provable-subset.md#8-no-interior-mutability))
 and the board's forming of the slices of the storage carved at boot
 ([Extractability](#extractability)). Each board forms those slices in its
