@@ -1,0 +1,7 @@
+# A write-set buffer is neither `Clone` nor `Copy`: once `WriteSet` derives
+# `Clone`, the assertion of rule 6 on it is ambiguous and the module does not
+# compile, so the buffer of a CPU keeps its single owner.
+file = "kernel/src/objects.rs"
+find = "pub(crate) struct WriteSet {"
+replace = "#[derive(Clone)]\npub(crate) struct WriteSet {"
+error = "E0283"
