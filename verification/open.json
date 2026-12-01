@@ -811,6 +811,22 @@
       "contract": "docs/domains/objects-capabilities/lifecycle/contract.md"
     },
     {
+      "item": "kernel/src/objects",
+      "kind": "code",
+      "verified_state": null,
+      "carrier": "The refinement proof of the target objects",
+      "stage": "0.1",
+      "contract": "docs/domains/objects-capabilities/objects/contract.md"
+    },
+    {
+      "item": "kernel/src/objects.rs",
+      "kind": "code",
+      "verified_state": null,
+      "carrier": "The refinement proof of the target objects",
+      "stage": "0.1",
+      "contract": "docs/domains/objects-capabilities/objects/contract.md"
+    },
+    {
       "item": "kernel/src/page_tables/ownership/receipts.rs#Initialized::allocation",
       "kind": "code",
       "verified_state": null,

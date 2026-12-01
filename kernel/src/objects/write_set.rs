@@ -1,0 +1,118 @@
+//! The write-set buffer: staging the items of a write set, writing them
+//! back with the audit counts, discarding them, and finding the copy of a
+//! key.
+//!
+//! Feature: krepi.kernel.object-table
+//!
+//! The keys of a buffer are distinct, so the write-back stores them in any
+//! order with the same result; it stores them in the order of the buffer.
+//! The buffer is empty after `commit` and `discard`, whatever their outcome.
+
+use super::{
+    Audit, FaultPoint, ObjectError, ObjectTable, WRITE_SET_CAPACITY, WriteKey, WriteSet, same_pool,
+};
+
+impl WriteSet {
+    /// `stage(key)`: copies the item of the key from the table into the
+    /// buffer. It keeps the first copy of a key that the buffer holds
+    /// already, and refuses a new key in a buffer of `WRITE_SET_CAPACITY`
+    /// items with `WriteSetFull`; it checks the room before it copies. A key
+    /// of another component and a slot beyond its pool are staged without a
+    /// copy. It writes nothing into the table.
+    // Called by the entries of the core that change more than one item,
+    // which are planned.
+    #[allow(dead_code)]
+    pub(crate) fn stage(
+        &mut self,
+        table: &mut ObjectTable<'_>,
+        key: WriteKey,
+    ) -> Result<(), ObjectError> {
+        match self.position(key) {
+            Some(_) => return Ok(()),
+            None => {}
+        }
+        if self.len >= WRITE_SET_CAPACITY {
+            return Err(ObjectError::WriteSetFull);
+        }
+        self.copies[self.len] = table.item(key);
+        self.keys[self.len] = key;
+        self.len += 1;
+        Ok(())
+    }
+
+    /// `commit(point)`: writes every copy of the buffer back into the table,
+    /// increases the audit counters `audit` of the executing CPU for each copy
+    /// of an allocated slot over a free one and each copy of a free or retired
+    /// slot over an allocated one, and empties the buffer. At an armed
+    /// fault-injection point of a test build it writes nothing, empties the
+    /// buffer and gives `InjectedFault`; [`FaultPoint::NONE`] never fails.
+    // Called by the entries of the core that change more than one item,
+    // which are planned.
+    #[allow(dead_code)]
+    pub(crate) fn commit(
+        &mut self,
+        table: &mut ObjectTable<'_>,
+        audit: &mut Audit,
+        point: FaultPoint,
+    ) -> Result<(), ObjectError> {
+        if point.armed {
+            self.len = 0;
+            return Err(ObjectError::InjectedFault);
+        }
+        self.write_back(table, audit);
+        self.len = 0;
+        Ok(())
+    }
+
+    /// `discard()`: empties the buffer without a write.
+    // Called by the entries of the core that change more than one item,
+    // which are planned.
+    #[allow(dead_code)]
+    pub(crate) fn discard(&mut self) {
+        self.len = 0;
+    }
+
+    /// The index of the key in the buffer, or none.
+    pub(super) fn position(&self, key: WriteKey) -> Option<usize> {
+        let mut index = 0;
+        while index < self.len && index < WRITE_SET_CAPACITY {
+            if same_key(self.keys[index], key) {
+                return Some(index);
+            }
+            index += 1;
+        }
+        None
+    }
+
+    /// Writes back every copy of the buffer, in its order, with its audit
+    /// counts.
+    fn write_back(&self, table: &mut ObjectTable<'_>, audit: &mut Audit) {
+        let mut index = 0;
+        while index < self.len && index < WRITE_SET_CAPACITY {
+            table.store(audit, self.keys[index], self.copies[index]);
+            index += 1;
+        }
+    }
+}
+
+/// Whether the two keys are the same, compared field by field.
+fn same_key(a: WriteKey, b: WriteKey) -> bool {
+    match a {
+        WriteKey::Slot(pool, slot) => match b {
+            WriteKey::Slot(other, other_slot) => same_pool(pool, other) && slot == other_slot,
+            _ => false,
+        },
+        WriteKey::Counts(pool) => match b {
+            WriteKey::Counts(other) => same_pool(pool, other),
+            _ => false,
+        },
+        WriteKey::Kernel => match b {
+            WriteKey::Kernel => true,
+            _ => false,
+        },
+        WriteKey::Other(number) => match b {
+            WriteKey::Other(other) => number == other,
+            _ => false,
+        },
+    }
+}

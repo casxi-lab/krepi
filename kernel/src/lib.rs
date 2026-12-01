@@ -14,4 +14,5 @@
 #![no_std]
 
 pub mod fdt;
+pub mod objects;
 pub mod page_tables;

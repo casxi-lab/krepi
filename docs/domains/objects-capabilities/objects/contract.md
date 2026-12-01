@@ -133,8 +133,11 @@ capability tables, the VM region tables and the write-set buffers, to
 `ObjectTable::new` and to the components of those tables; forming the
 slices from physical pages is `unsafe` code of the board crate, outside the
 proof target, which [Open obligations](#open-obligations) lists as well.
-The contract is written before its code, so this section lists no source
-paths; the change that adds the module writes its `paths` block here.
+
+```paths
+kernel/src/objects.rs
+kernel/src/objects
+```
 
 ## Object kinds and pools
 
@@ -837,8 +840,10 @@ The page ownership table that holds the storage is a field of the
 
 ## Open obligations
 
-The module `objects` has no `unsafe` code, no assembly and no MMIO, and its
-entries are to be covered by its targets. An entry that a later contract
+The module `objects` has no `unsafe` code, no assembly and no MMIO. Its
+entries are to be covered by its target; until the target lists the
+functions that it proves and reaches, the first two rows cover them. An
+entry that a later contract
 adds to the object table beyond the entries of this page is an open
 obligation of the contract that adds it, carried by the proof of object
 lifetimes, waits and sequential composition, by release 0.2. The
@@ -851,6 +856,8 @@ board crate; the row of the Pi 5 board is added with its board crate.
 
 | Obligation | Kind | Verified state | Carrier | Stage |
 | --- | --- | --- | --- | --- |
+| `kernel/src/objects` | `code` | - | The refinement proof of the target objects | `0.1` |
+| `kernel/src/objects.rs` | `code` | - | The refinement proof of the target objects | `0.1` |
 | `kernel/arch/src/percpu.rs#enter_masked` (planned) | `unsafe` | Neither (finds the per-CPU record of the executing CPU, masks its interrupts and lends its write-set buffer by `&mut` for no longer than the token of the CPU lives; it reads and writes none of the buffer's contents) | The proof of the SMP primitives and of the concurrency backend | `0.2` |
 | `kernel/boards/qemu-virt/src/main.rs#image::object_storage` (planned) | `unsafe` | Neither (forms, through the direct map, the slices of the eight allocations of [Storage carved at boot](#storage-carved-at-boot) on the pages that the page ownership table holds for their owner identities, after their zeroing, each of the size that `Capacities::allocations` gives; it reads and writes none of their contents) | The proof of the boot and board assembly, the kernel boot and initialization code and the unsafe sites | `0.2` |
 
