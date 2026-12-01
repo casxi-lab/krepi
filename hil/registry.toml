@@ -115,3 +115,56 @@ sha256 = "03ce4742452ad52e3e8ec2259a0c705b496970e2b75e6e0b4e5446475ea1b926"
 name = "overlays/bcm2712d0.dtbo"
 source = "raspberrypi/firmware@dcca4969e53d2a25e688f0f228a09486786d54c0:boot/overlays/bcm2712d0.dtbo"
 sha256 = "b73210c9256ff4b4963365f9acc49c0f7449f17eeddf21355e23dd011da899ec"
+
+[[rows]]
+row = 2
+board.id = "raspberry-pi-5"
+board.name = "Raspberry Pi 5"
+identity.revision_code = { value = "d04171", read = "firmware_log" }
+identity.pcb_version = { value = "4", read = "software" }
+identity.soc_stepping = { value = "unknown", read = "visual" }
+identity.memory.vendor = { value = "unknown", read = "visual" }
+identity.memory.part = { value = "unknown", read = "visual" }
+identity.ethernet_phy = { value = "unknown", read = "visual" }
+identity.spi_flash.jedec_id = { value = "ef4015", read = "firmware_log" }
+identity.spi_flash.part = { value = "unknown", read = "visual" }
+identity.eeprom_version = { value = "2026/09/25", read = "firmware_version" }
+identity.manufacturing_version = { value = "unknown", read = "firmware_log" }
+identity.min_boot_version = { value = "unknown", read = "software" }
+identity.boot_files = { value = ["bcm2712-rpi-5-b.dtb"], read = "tftp_reads" }
+min_bootloader.date = "2024/03/01"
+min_bootloader.decided = false
+min_bootloader.undecided = [
+  { field = "min_boot_version", sources = ["eeprom-update", "versions", "release-notes"] },
+  { field = "memory.part", source = "pcn-46" },
+  { field = "spi_flash.part", source = "pcn-53" },
+]
+eeprom.date = "2026/09/25"
+eeprom.hash = "1accd665"
+eeprom_config_hmac_sha256 = "ba15a523072a5fc20d44953d48502974dad6a229eafc92c626bd84c795ab7400"
+firmware.bl31.version = "v2.6(release):v2.6-241-g36761b276"
+firmware.bootsys.hash = "1accd665"
+firmware.bootsys.date = "2026/09/25"
+sd_card.present = false
+devices.power = "LCUS-1 USB relay module (CH340)"
+devices.power_confirmation = "Adafruit 5832 INA228 board (15 mOhm shunt) with Adafruit 4471 MCP2221A bridge"
+devices.console = "Waveshare Industrial USB TO TTL (D), FT232RNL, set to 3.3 V"
+tool = "855423c0d39dfb8a862ce06feab9ffea78258741"
+bench_hardware_revision = "adb2539b9cf20be0b1d3c4bfd0223d2994aa25b1176cf5232ccf0fbb7cbdfb73"
+instance.commit = "26b29a1c6d6269f012069b3ccf4bca0675ebcbde"
+instance.sha256 = "c3418d4c83eebb7091c7d27864d07ea193ad2b03d7b9ae985e3b3ecd7f0cee31"
+
+[[rows.boot_files]]
+name = "config.txt"
+source = "casxi-lab/krepi@80aa7cefc54241ef773a0efe74ca5f5321a6844b:kernel/boards/pi5/config.txt"
+sha256 = "945d25595b2f52f61de90cbab12453534a1329563022c7eaf4a15d296209c7d8"
+
+[[rows.boot_files]]
+name = "bcm2712-rpi-5-b.dtb"
+source = "raspberrypi/firmware@dcca4969e53d2a25e688f0f228a09486786d54c0:boot/bcm2712-rpi-5-b.dtb"
+sha256 = "03ce4742452ad52e3e8ec2259a0c705b496970e2b75e6e0b4e5446475ea1b926"
+
+[[rows.boot_files]]
+name = "overlays/bcm2712d0.dtbo"
+source = "raspberrypi/firmware@dcca4969e53d2a25e688f0f228a09486786d54c0:boot/overlays/bcm2712d0.dtbo"
+sha256 = "b73210c9256ff4b4963365f9acc49c0f7449f17eeddf21355e23dd011da899ec"

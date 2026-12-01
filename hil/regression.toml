@@ -54,3 +54,75 @@ expect = [
   { marker = "board.eeprom_updated", count = 0 },
 ]
 order = [{ markers = ["board.bootloader", "board.network_boot", "board.os_start"] }]
+
+# The Raspberry Pi 5 default image of the image artifact of a CI run, with
+# the config.txt of its board crate: ten cold boots from the network. Each
+# cold boot runs the fixed load of the image and writes its records in this
+# order, after the start of the operating system: the boot record at EL1
+# with the build-id; the entry record of a cold entry at EL2 with EE, M, C
+# and I of SCTLR_EL2 clear and _start at 0x80000; the device tree at the
+# device_tree_address of config.txt; a Cortex-A76 with its revision ID; the
+# three checks of the memory attributes and the invalidation of the image
+# with the caches on, without a failure; one interrupt of the physical
+# timer, 30, through the Non-secure view of the GIC-400; the settings of
+# UART10 that the firmware left; and the ready record. The step then sends
+# a line, which the image echoes back. The values record what each cold
+# boot read. No panic, exception, failed console write, halt or active
+# interrupt at the setup of the GIC may appear.
+[[entries]]
+name = "pi5-default"
+image = "krepi-pi5"
+build = "default"
+config_txt = "kernel/boards/pi5/config.txt"
+kernel_name = "krepi-pi5.img"
+cold_boots = 10
+boot_timeout_ms = 60000
+end = { marker = "ready" }
+markers = [
+  { name = "boot", line = '^CASXI_BOOT kernel=krepi board=raspberry-pi-5 el=1 build=[0-9a-f]{40}$' },
+  { name = "entry", line = '^CASXI_ENTRY el=2 sctlr=0x[0-9a-f]{16} ee=0 m=0 c=0 i=0 start=0x0000000000080000$' },
+  { name = "tree", line = '^CASXI_DTB address=0x0000000010000000 bytes=[0-9]+ banks=[0-9]+ ram=[0-9]+$' },
+  { name = "cpu", line = '^CASXI_CPU model=cortex-a76 midr=0x0{8}41[0-9a-f]fd0b[0-9a-f] revidr=0x[0-9a-f]{16}$' },
+  { name = "control", line = '^CASXI_CHECK name=control-registers failures=0x0{16} sctlr=0x[0-9a-f]{16} mair=0x[0-9a-f]{16} tcr=0x[0-9a-f]{16}$' },
+  { name = "translations", line = '^CASXI_CHECK name=translations failures=0x0{16} text=0x[0-9a-f]{16} data=0x[0-9a-f]{16} stack=0x[0-9a-f]{16} uart=0x[0-9a-f]{16} gic=0x[0-9a-f]{16}$' },
+  { name = "maintenance", line = '^CASXI_CHECK name=image-maintenance failures=0x0{16} start=0x0000000000080000 end=0x[0-9a-f]{16}$' },
+  { name = "interrupt", line = '^CASXI_IRQ intid=30 count=1 view=non-secure$' },
+  { name = "uart", line = '^CASXI_UART ibrd=[0-9]+ fbrd=[0-9]+ lcrh=0x[0-9a-f]{2} cr=0x[0-9a-f]{4}$' },
+  { name = "ready", line = '^CASXI_READY$' },
+]
+expect = [
+  { marker = "board.network_boot", min = 1 },
+  { marker = "board.sd_boot", count = 0 },
+  { marker = "board.recovery", count = 0 },
+  { marker = "board.eeprom_write", count = 0 },
+  { marker = "board.eeprom_updated", count = 0 },
+  { marker = "boot", count = 1 },
+  { marker = "entry", count = 1 },
+  { marker = "tree", count = 1 },
+  { marker = "cpu", count = 1 },
+  { marker = "control", count = 1 },
+  { marker = "translations", count = 1 },
+  { marker = "maintenance", count = 1 },
+  { marker = "interrupt", count = 1 },
+  { marker = "uart", count = 1 },
+  { marker = "ready", count = 1 },
+]
+order = [
+  { markers = ["board.os_start", "boot", "entry", "tree", "cpu", "control", "translations", "maintenance", "interrupt", "uart", "ready"] },
+]
+forbid = [{ line = '^CASXI_(PANIC|EXCEPTION|UART_FAIL|HALTED|GIC_ACTIVE)' }]
+before_first_send = ["ready"]
+steps = [{ after = "ready", send = "casxi-pi5-check\r", expect = '^casxi-pi5-check$', timeout_ms = 1000 }]
+values = [
+  { field = "build", line = '^CASXI_BOOT kernel=krepi board=raspberry-pi-5 el=1 build=(?P<value>[0-9a-f]{40})$' },
+  { field = "entry_level", line = '^CASXI_ENTRY el=(?P<value>[0-9]+) ' },
+  { field = "entry_sctlr", line = '^CASXI_ENTRY el=[0-9]+ sctlr=(?P<value>0x[0-9a-f]{16}) ' },
+  { field = "start", line = '^CASXI_ENTRY .* start=(?P<value>0x[0-9a-f]{16})$' },
+  { field = "dtb", line = '^CASXI_DTB address=(?P<value>0x[0-9a-f]{16}) ' },
+  { field = "midr", line = '^CASXI_CPU model=cortex-a76 midr=(?P<value>0x[0-9a-f]{16}) ' },
+  { field = "revidr", line = '^CASXI_CPU model=cortex-a76 midr=0x[0-9a-f]{16} revidr=(?P<value>0x[0-9a-f]{16})$' },
+  { field = "image_end", line = '^CASXI_CHECK name=image-maintenance .* end=(?P<value>0x[0-9a-f]{16})$' },
+  { field = "ibrd", line = '^CASXI_UART ibrd=(?P<value>[0-9]+) ' },
+  { field = "fbrd", line = '^CASXI_UART ibrd=[0-9]+ fbrd=(?P<value>[0-9]+) ' },
+  { field = "lcrh", line = '^CASXI_UART ibrd=[0-9]+ fbrd=[0-9]+ lcrh=(?P<value>0x[0-9a-f]{2}) ' },
+]
