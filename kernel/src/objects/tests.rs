@@ -23,6 +23,7 @@ mod errors;
 mod generations;
 mod kernel;
 mod quotas;
+mod results;
 mod rounds;
 mod transactions;
 
