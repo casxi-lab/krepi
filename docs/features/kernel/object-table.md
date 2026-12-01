@@ -123,7 +123,8 @@ frees its slot at generation 2; resolving `3:0:1` then gives
 
 The boot of the root that stops at an armed fault-injection point of its
 commit gives `InjectedFault` and leaves every slot, count and record of the
-table as before; the reserved process slot is still free.
+table as before; the process slot that the root's pair would take is still
+free.
 
 ### ex5: A pool whose every slot is reserved
 
@@ -149,9 +150,9 @@ a second gives `QuotaExceeded` before any write.
   write their write set back in one commit, with distinct keys, so the
   order of the write-back does not change the result.
 - **Several CPUs.** The slots, counts and records are shared state under
-  the token of their pool or record; the buffer and the audit counters are
-  per-CPU and come in by `&mut`. With one CPU the executing CPU holds every
-  token.
+  the token of their pool or record; the buffer is per-CPU, and each CPU
+  increases its own audit counters, which other CPUs may read; both come in
+  by `&mut`. With one CPU the executing CPU holds every token.
 - **Provable shapes.** The module follows the provable Rust subset in the
   code shapes of its
   [proof path](../../domains/objects-capabilities/objects/proof.md): the
