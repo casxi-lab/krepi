@@ -246,8 +246,7 @@ fn new_checks_its_storage_and_first_pool_number() {
             let mut store = Store::sized(sized);
             let result = ObjectTable::new(capacities, 1, store.storage()).err();
             assert_eq!(result, Some(ObjectError::InvalidConfiguration));
-            assert!(store.processes.iter().all(|slot| *slot == STALE_PROCESS));
-            assert!(store.threads.iter().all(|slot| *slot == STALE_OBJECT));
+            assert!(untouched(&store));
         }
     }
     let last = u64::MAX - 5;
@@ -260,12 +259,24 @@ fn new_checks_its_storage_and_first_pool_number() {
             Some(ObjectError::InvalidConfiguration)
         };
         assert_eq!(result, expected, "{first}");
+        assert!(accepted || untouched(&store), "{first}");
     }
     let mut invalid = capacities;
     invalid.threads = 1;
     let mut store = Store::of(&invalid);
     let result = ObjectTable::new(invalid, 1, store.storage()).err();
     assert_eq!(result, Some(ObjectError::InvalidConfiguration));
+    assert!(untouched(&store));
+}
+
+/// Whether every slot of the five carved pools of the storage still holds
+/// what unwritten storage holds in these tests, as after a rejected `new`.
+fn untouched(store: &Store) -> bool {
+    store.processes.iter().all(|slot| *slot == STALE_PROCESS)
+        && store.threads.iter().all(|slot| *slot == STALE_OBJECT)
+        && store.endpoints.iter().all(|slot| *slot == STALE_OBJECT)
+        && store.notifications.iter().all(|slot| *slot == STALE_OBJECT)
+        && store.grants.iter().all(|slot| *slot == STALE_OBJECT)
 }
 
 #[test]
