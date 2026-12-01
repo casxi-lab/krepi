@@ -37,7 +37,7 @@ fn check_full(expected: ObjectError, full: bool, call: Call) {
         WriteKey::Slot(Pool::Thread, 0),
         WriteKey::Counts(Pool::Thread),
     ] {
-        set.stage(&mut table, key).unwrap();
+        set.stage(&table, key).unwrap();
     }
     table.occupy(&mut set, 1, 0, Owner::Kernel).unwrap();
     table.occupy(&mut set, 2, 0, Owner::Kernel).unwrap();
@@ -56,10 +56,10 @@ fn check_full(expected: ObjectError, full: bool, call: Call) {
         WriteKey::Kernel,
         WriteKey::Slot(Pool::Process, 0),
     ] {
-        set.stage(&mut table, key).unwrap();
+        set.stage(&table, key).unwrap();
     }
     for number in 0..if full { 58 } else { 0 } {
-        set.stage(&mut table, WriteKey::Other(number)).unwrap();
+        set.stage(&table, WriteKey::Other(number)).unwrap();
     }
     let before = (snapshot(&table), contents(&set), audit);
     assert_eq!(call(&mut table, &mut set, &mut audit), Some(expected));

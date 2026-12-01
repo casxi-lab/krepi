@@ -99,7 +99,7 @@ fn refused_at_the_limit(kind: Option<Simple>) {
     assert_eq!((snapshot(&table), contents(&set), audit), before);
     let own = record_of(&table, Owner::Process(caller));
     assert_eq!(own.check(item, 1), Err(ObjectError::QuotaExceeded));
-    set.stage(&mut table, WriteKey::Slot(Pool::Process, caller.slot))
+    set.stage(&table, WriteKey::Slot(Pool::Process, caller.slot))
         .unwrap();
     let staged = contents(&set);
     let charged = super::kernel::with_record(&mut set, staged.0[0], |record| {
@@ -257,12 +257,10 @@ fn start_root_writes_only_clear_records() {
     };
     let capacities = caps([1, 1, 1, 1, 1, 16, 1, 0, 0, 0, 0, 0]);
     let mut store = Store::of(&capacities);
-    let mut table = store.table(capacities, 1);
+    let table = store.table(capacities, 1);
     let mut set = buffer();
-    set.stage(&mut table, WriteKey::Slot(Pool::Process, 0))
-        .unwrap();
-    set.stage(&mut table, WriteKey::Counts(Pool::Process))
-        .unwrap();
+    set.stage(&table, WriteKey::Slot(Pool::Process, 0)).unwrap();
+    set.stage(&table, WriteKey::Counts(Pool::Process)).unwrap();
     table.occupy(&mut set, 1, 0, Owner::Kernel).unwrap();
     let mut fresh = match set.copies[0] {
         WriteCopy::Slot(slot) => slot.record,

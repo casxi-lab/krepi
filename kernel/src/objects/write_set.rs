@@ -8,6 +8,7 @@
 //! order with the same result; it stores them in the order of the buffer.
 //! The buffer is empty after `commit` and `discard`, whatever their outcome.
 
+use super::table::{TableView, item};
 use super::{
     Audit, FaultPoint, ObjectError, ObjectTable, WRITE_SET_CAPACITY, WriteKey, WriteSet, same_pool,
 };
@@ -24,20 +25,10 @@ impl WriteSet {
     #[allow(dead_code)]
     pub(crate) fn stage(
         &mut self,
-        table: &mut ObjectTable<'_>,
+        table: &ObjectTable<'_>,
         key: WriteKey,
     ) -> Result<(), ObjectError> {
-        match self.position(key) {
-            Some(_) => return Ok(()),
-            None => {}
-        }
-        if self.len >= WRITE_SET_CAPACITY {
-            return Err(ObjectError::WriteSetFull);
-        }
-        self.copies[self.len] = table.item(key);
-        self.keys[self.len] = key;
-        self.len += 1;
-        Ok(())
+        self.stage_in(table.view(), key)
     }
 
     /// `commit(point)`: writes every copy of the buffer back into the table,
@@ -70,6 +61,21 @@ impl WriteSet {
     #[allow(dead_code)]
     pub(crate) fn discard(&mut self) {
         self.len = 0;
+    }
+
+    /// The body of `stage` on the view of the table, which holds its checks.
+    fn stage_in(&mut self, view: TableView<'_>, key: WriteKey) -> Result<(), ObjectError> {
+        match self.position(key) {
+            Some(_) => return Ok(()),
+            None => {}
+        }
+        if self.len >= WRITE_SET_CAPACITY {
+            return Err(ObjectError::WriteSetFull);
+        }
+        self.copies[self.len] = item(view, key);
+        self.keys[self.len] = key;
+        self.len += 1;
+        Ok(())
     }
 
     /// The index of the key in the buffer, or none.

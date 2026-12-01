@@ -100,27 +100,11 @@ impl<'a> ObjectTable<'a> {
     // planned.
     #[allow(dead_code)]
     pub(crate) fn resolve(
-        &mut self,
+        &self,
         reference: ObjectRef,
         kind: ObjectKind,
     ) -> Result<Slot, ObjectError> {
-        let pool = match kind_pool(kind) {
-            Some(pool) => pool,
-            None => return Err(ObjectError::WrongPool),
-        };
-        if !numbers(self.first, pool, reference.pool) {
-            return Err(ObjectError::WrongPool);
-        }
-        match self.slot(pool, reference.slot) {
-            Some(slot) => {
-                if live_at(slot, reference.generation) {
-                    Ok(slot)
-                } else {
-                    Err(ObjectError::StaleReference)
-                }
-            }
-            None => Err(ObjectError::StaleReference),
-        }
+        resolve_in(self.view(), reference, kind)
     }
 
     /// `choose(pool, class)`: the lowest free slot of the range of the class
@@ -135,24 +119,8 @@ impl<'a> ObjectTable<'a> {
     // Called by the module creation and the boot of the root, which are
     // planned.
     #[allow(dead_code)]
-    pub(crate) fn choose(&mut self, pool: u64, class: AllocClass) -> Result<u32, ObjectError> {
-        let pool = match pool_of(self.first, pool) {
-            Some(pool) => pool,
-            None => return Err(ObjectError::WrongPool),
-        };
-        let capacity = capacity(&self.capacities, pool);
-        let ordinary = ordinary_range(capacity, reserve(&self.capacities, pool));
-        let found = match class {
-            AllocClass::Ordinary => self.lowest_free(pool, 0, ordinary),
-            AllocClass::Control => match self.lowest_free(pool, ordinary, capacity) {
-                Some(slot) => Some(slot),
-                None => self.lowest_free(pool, 0, ordinary),
-            },
-        };
-        match found {
-            Some(slot) => Ok(slot),
-            None => Err(ObjectError::PoolExhausted),
-        }
+    pub(crate) fn choose(&self, pool: u64, class: AllocClass) -> Result<u32, ObjectError> {
+        choose_in(self.view(), pool, class)
     }
 
     /// `occupy(pool, slot, owner)`, on the copies of `buffer`: the copy of
@@ -206,18 +174,22 @@ impl<'a> ObjectTable<'a> {
         self.counts[pool_index(pool)]
     }
 
-    /// The copy of the item of `key`, as `WriteSet::stage` copies it: the
-    /// slot, none for a slot beyond its pool; the counts of a pool; the record
-    /// of the kernel domain; none for a key of another component.
-    pub(super) fn item(&mut self, key: WriteKey) -> WriteCopy {
-        match key {
-            WriteKey::Slot(pool, slot) => match self.slot(pool, slot) {
-                Some(slot) => WriteCopy::Slot(slot),
-                None => WriteCopy::None,
-            },
-            WriteKey::Counts(pool) => WriteCopy::Counts(self.counts[pool_index(pool)]),
-            WriteKey::Kernel => WriteCopy::Record(self.kernel),
-            WriteKey::Other(_) => WriteCopy::None,
+    /// The view of the table that the private functions behind its entries
+    /// read: copies of its fields and its five slices reborrowed shared. An
+    /// entry that takes the table by `&` and reads its slots passes the view
+    /// to such a function and holds no branch itself.
+    pub(super) fn view(&self) -> TableView<'_> {
+        TableView {
+            capacities: self.capacities,
+            first: self.first,
+            processes: self.processes,
+            threads: self.threads,
+            endpoints: self.endpoints,
+            notifications: self.notifications,
+            device_grants: self.device_grants,
+            directory: self.directory,
+            counts: self.counts,
+            kernel: self.kernel,
         }
     }
 
@@ -247,28 +219,12 @@ impl<'a> ObjectTable<'a> {
     /// Writes back the copy `new` of slot `slot` of the pool and counts it in
     /// `audit`; nothing beyond the pool.
     fn store_slot(&mut self, audit: &mut Audit, pool: Pool, slot: u32, new: Slot) {
-        match self.slot(pool, slot) {
+        match slot_in(self.view(), pool, slot) {
             Some(old) => {
                 count(audit, pool, old.state, new.state);
                 self.set_slot(pool, slot as usize, new);
             }
             None => {}
-        }
-    }
-
-    /// Slot `slot` of the pool, or none at or beyond its capacity.
-    fn slot(&mut self, pool: Pool, slot: u32) -> Option<Slot> {
-        if slot >= capacity(&self.capacities, pool) {
-            return None;
-        }
-        let index = slot as usize;
-        match pool {
-            Pool::Process => process_slot(self.processes, index),
-            Pool::Thread => object_slot(self.threads, index),
-            Pool::Endpoint => object_slot(self.endpoints, index),
-            Pool::Notification => object_slot(self.notifications, index),
-            Pool::DeviceDirectory => Some(object_copy(self.directory)),
-            Pool::DeviceGrant => object_slot(self.device_grants, index),
         }
     }
 
@@ -288,23 +244,136 @@ impl<'a> ObjectTable<'a> {
             Pool::DeviceGrant => set_object(self.device_grants, index, new),
         }
     }
+}
 
-    /// The lowest free slot from `lo` below `hi` of the pool.
-    fn lowest_free(&mut self, pool: Pool, lo: u32, hi: u32) -> Option<u32> {
-        match pool {
-            Pool::Process => lowest_free_process(self.processes, lo, hi),
-            Pool::Thread => lowest_free_object(self.threads, lo, hi),
-            Pool::Endpoint => lowest_free_object(self.endpoints, lo, hi),
-            Pool::Notification => lowest_free_object(self.notifications, lo, hi),
-            Pool::DeviceDirectory => {
-                if lo == 0 && hi >= 1 && is_free(self.directory.state) {
-                    Some(0)
-                } else {
-                    None
-                }
+/// The table as the private functions behind its entries read it, which
+/// [`ObjectTable::view`] gives: copies of the capacities, the first pool
+/// number, the slot of the device directory, the counts and the record of
+/// the kernel domain, and the slices of the five carved pools reborrowed
+/// shared. The pinned Aeneas rejects a branch in a function that holds a
+/// shared reference to the table, which holds mutable slices, and
+/// translates the branches of a function that takes the view.
+#[derive(Clone, Copy)]
+pub(super) struct TableView<'b> {
+    /// The capacities.
+    capacities: Capacities,
+    /// The number of the process pool.
+    first: u64,
+    /// The process pool.
+    processes: &'b [ProcessSlot],
+    /// The thread pool.
+    threads: &'b [ObjectSlot],
+    /// The endpoint pool.
+    endpoints: &'b [ObjectSlot],
+    /// The notification pool.
+    notifications: &'b [ObjectSlot],
+    /// The device-grant pool.
+    device_grants: &'b [ObjectSlot],
+    /// The slot of the device directory.
+    directory: ObjectSlot,
+    /// The counts of the six pools, in the order of [`Pool`].
+    counts: [Counts; POOLS],
+    /// The quota record of the kernel domain.
+    kernel: QuotaRecord,
+}
+
+/// The body of `ObjectTable::resolve` on the view of the table, which holds
+/// its checks.
+fn resolve_in(
+    view: TableView<'_>,
+    reference: ObjectRef,
+    kind: ObjectKind,
+) -> Result<Slot, ObjectError> {
+    let pool = match kind_pool(kind) {
+        Some(pool) => pool,
+        None => return Err(ObjectError::WrongPool),
+    };
+    if !numbers(view.first, pool, reference.pool) {
+        return Err(ObjectError::WrongPool);
+    }
+    match slot_in(view, pool, reference.slot) {
+        Some(slot) => {
+            if live_at(slot, reference.generation) {
+                Ok(slot)
+            } else {
+                Err(ObjectError::StaleReference)
             }
-            Pool::DeviceGrant => lowest_free_object(self.device_grants, lo, hi),
         }
+        None => Err(ObjectError::StaleReference),
+    }
+}
+
+/// The body of `ObjectTable::choose` on the view of the table, which holds
+/// its checks and its search.
+fn choose_in(view: TableView<'_>, pool: u64, class: AllocClass) -> Result<u32, ObjectError> {
+    let pool = match pool_of(view.first, pool) {
+        Some(pool) => pool,
+        None => return Err(ObjectError::WrongPool),
+    };
+    let capacity = capacity(&view.capacities, pool);
+    let ordinary = ordinary_range(capacity, reserve(&view.capacities, pool));
+    let found = match class {
+        AllocClass::Ordinary => lowest_free(view, pool, 0, ordinary),
+        AllocClass::Control => match lowest_free(view, pool, ordinary, capacity) {
+            Some(slot) => Some(slot),
+            None => lowest_free(view, pool, 0, ordinary),
+        },
+    };
+    match found {
+        Some(slot) => Ok(slot),
+        None => Err(ObjectError::PoolExhausted),
+    }
+}
+
+/// The copy of the item of `key` in the table of the view, as
+/// `WriteSet::stage` copies it: the slot, none for a slot beyond its pool;
+/// the counts of a pool; the record of the kernel domain; none for a key of
+/// another component.
+pub(super) fn item(view: TableView<'_>, key: WriteKey) -> WriteCopy {
+    match key {
+        WriteKey::Slot(pool, slot) => match slot_in(view, pool, slot) {
+            Some(slot) => WriteCopy::Slot(slot),
+            None => WriteCopy::None,
+        },
+        WriteKey::Counts(pool) => WriteCopy::Counts(view.counts[pool_index(pool)]),
+        WriteKey::Kernel => WriteCopy::Record(view.kernel),
+        WriteKey::Other(_) => WriteCopy::None,
+    }
+}
+
+/// Slot `slot` of the pool in the table of the view, or none at or beyond
+/// its capacity.
+fn slot_in(view: TableView<'_>, pool: Pool, slot: u32) -> Option<Slot> {
+    if slot >= capacity(&view.capacities, pool) {
+        return None;
+    }
+    let index = slot as usize;
+    match pool {
+        Pool::Process => process_slot(view.processes, index),
+        Pool::Thread => object_slot(view.threads, index),
+        Pool::Endpoint => object_slot(view.endpoints, index),
+        Pool::Notification => object_slot(view.notifications, index),
+        Pool::DeviceDirectory => Some(object_copy(view.directory)),
+        Pool::DeviceGrant => object_slot(view.device_grants, index),
+    }
+}
+
+/// The lowest free slot from `lo` below `hi` of the pool in the table of
+/// the view.
+fn lowest_free(view: TableView<'_>, pool: Pool, lo: u32, hi: u32) -> Option<u32> {
+    match pool {
+        Pool::Process => lowest_free_process(view.processes, lo, hi),
+        Pool::Thread => lowest_free_object(view.threads, lo, hi),
+        Pool::Endpoint => lowest_free_object(view.endpoints, lo, hi),
+        Pool::Notification => lowest_free_object(view.notifications, lo, hi),
+        Pool::DeviceDirectory => {
+            if lo == 0 && hi >= 1 && is_free(view.directory.state) {
+                Some(0)
+            } else {
+                None
+            }
+        }
+        Pool::DeviceGrant => lowest_free_object(view.device_grants, lo, hi),
     }
 }
 

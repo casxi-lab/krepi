@@ -29,10 +29,13 @@
 //! function that matches on it, and keys and references are compared field
 //! by field.
 //!
-//! The entries that read the slots of the pools, `ObjectTable::resolve`,
-//! `ObjectTable::choose` and `WriteSet::stage`, take the table by `&mut`:
-//! the pinned Aeneas does not translate a read of an element of a mutable
-//! slice that a shared reference to the table reaches. They write nothing.
+//! The entries that take the table by `&` hold no branch themselves: the
+//! pinned Aeneas rejects a branch in a function that holds a shared
+//! reference to the table, which holds mutable slices.
+//! `ObjectTable::resolve`, `ObjectTable::choose` and `WriteSet::stage` pass
+//! a view of the table, its fields copied and its slices reborrowed shared,
+//! and `ObjectTable::occupy` and `ObjectTable::release` copies of the fields
+//! that they need, to a private function that holds their checks.
 
 // The code shapes of the proof path write a `match` where Clippy suggests a
 // combinator, the `?` of an `Option`, `unwrap_or`, `if let` or `matches!`,

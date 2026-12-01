@@ -155,9 +155,10 @@ a second gives `QuotaExceeded` before any write.
 - **Provable shapes.** The module follows the provable Rust subset in the
   code shapes of its
   [proof path](../../domains/objects-capabilities/objects/proof.md): the
-  entries that read a slot take the table by `&mut`, since the pinned tools
-  do not translate a read of an element of a mutable slice through a shared
-  reference to the table.
+  entries that read a slot take the table by `&` and pass a view of it,
+  with its slices reborrowed shared, to private functions that hold their
+  checks, since the pinned tools reject a branch in a function that holds a
+  shared reference to the table.
 
 ## References
 

@@ -348,9 +348,9 @@ fn a_buffer_of_w_items_commits_and_a_new_key_is_refused() {
     let (mut set, mut audit) = (buffer(), audit());
     fill(&mut table, &mut set);
     let staged = contents(&set);
-    let more = set.stage(&mut table, WriteKey::Other(7));
+    let more = set.stage(&table, WriteKey::Other(7));
     assert_eq!(more, Err(ObjectError::WriteSetFull));
-    let again = set.stage(&mut table, WriteKey::Slot(Pool::Thread, 5));
+    let again = set.stage(&table, WriteKey::Slot(Pool::Thread, 5));
     assert_eq!(again, Ok(()));
     assert_eq!(contents(&set), staged);
     set.commit(&mut table, &mut audit, FaultPoint::NONE)
@@ -392,23 +392,20 @@ fn stage_keeps_the_first_copy_and_discard_writes_nothing() {
         WriteKey::Other(3),
         WriteKey::Slot(Pool::Process, 9),
     ] {
-        set.stage(&mut table, key).unwrap();
+        set.stage(&table, key).unwrap();
     }
     assert_eq!(set.copies[2], WriteCopy::None);
     assert_eq!(set.copies[3], WriteCopy::None);
     table.occupy(&mut set, 1, 1, Owner::Kernel).unwrap();
     let occupied = contents(&set);
-    set.stage(&mut table, WriteKey::Slot(Pool::Process, 1))
-        .unwrap();
-    set.stage(&mut table, WriteKey::Other(3)).unwrap();
+    set.stage(&table, WriteKey::Slot(Pool::Process, 1)).unwrap();
+    set.stage(&table, WriteKey::Other(3)).unwrap();
     assert_eq!(contents(&set), occupied);
     set.discard();
     assert_eq!(set.len, 0);
     assert_eq!(snapshot(&table), before);
-    set.stage(&mut table, WriteKey::Slot(Pool::Process, 1))
-        .unwrap();
-    set.stage(&mut table, WriteKey::Counts(Pool::Process))
-        .unwrap();
+    set.stage(&table, WriteKey::Slot(Pool::Process, 1)).unwrap();
+    set.stage(&table, WriteKey::Counts(Pool::Process)).unwrap();
     table.occupy(&mut set, 1, 1, Owner::Kernel).unwrap();
     set.commit(&mut table, &mut audit, FaultPoint::NONE)
         .unwrap();

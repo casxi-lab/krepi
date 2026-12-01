@@ -75,9 +75,9 @@ fn stale_after_release(pool: Pool, kind: ObjectKind, owner: Owner) {
         table.resolve(object, kind),
         Err(ObjectError::StaleReference)
     );
-    set.stage(&mut table, WriteKey::Slot(pool, object.slot))
+    set.stage(&table, WriteKey::Slot(pool, object.slot))
         .unwrap();
-    set.stage(&mut table, WriteKey::Counts(pool)).unwrap();
+    set.stage(&table, WriteKey::Counts(pool)).unwrap();
     let staged = contents(&set);
     assert_eq!(
         table.release(&mut set, object, kind),
@@ -140,10 +140,8 @@ fn a_released_device_grant_is_stale() {
             table.resolve(reference(1, 0, 1), kind),
             Err(ObjectError::WrongPool)
         );
-        set.stage(&mut table, WriteKey::Slot(Pool::Process, 0))
-            .unwrap();
-        set.stage(&mut table, WriteKey::Counts(Pool::Process))
-            .unwrap();
+        set.stage(&table, WriteKey::Slot(Pool::Process, 0)).unwrap();
+        set.stage(&table, WriteKey::Counts(Pool::Process)).unwrap();
         assert_eq!(
             table.release(&mut set, reference(1, 0, 1), kind),
             Err(ObjectError::WrongPool)
