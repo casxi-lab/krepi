@@ -69,6 +69,15 @@ New in krepi, and not taken from the CAS project:
   that the provable Rust subset lists among those that the tools do not
   support, each with its alternative, and `repr-c-array-field`, which
   records the layout of C that the table sets of that module take;
+- the 5 cases after `option-array-by-value` in `cases.json` and their
+  modules at the end of `src/lib.rs`: `shared-table-read`,
+  `shared-table-join` and `shared-storage-lengths`, which record three
+  constructs of the object-table module that the
+  [provable Rust subset](../conventions/provable-subset.md#constructs-the-tools-do-not-support)
+  lists among those that the tools do not support, and
+  `table-of-mut-slices` and `repr-c-enum-buffer`, which record
+  [code shapes](../domains/objects-capabilities/objects/proof.md#code-shapes)
+  of that module, the first with the alternatives of the three;
 - the reviewed external types of `r7-private-enum`,
   `verification/externals/Qual/R7PrivateEnum/TypesExternal.lean`;
 - the definitions in `verification/Krepi/Qualification/Models/`
@@ -132,6 +141,10 @@ New in krepi, and not taken from the CAS project:
   `or_chain_let`, `negation_flag`, `or_chain_helper`,
   `negation_in_condition`, `element_enum_match`, `element_enum_by_value`
   and `repr_c_array_field`. Each defines the types it uses.
+- The 5 modules of the object-table cases are appended after
+  `option_array_by_value`: `shared_table_read`, `shared_table_join`,
+  `shared_storage_lengths`, `table_of_mut_slices` and
+  `repr_c_enum_buffer`. Each defines the types it uses.
 
 ### The cases
 
@@ -173,14 +186,14 @@ of its own:
 | `r6-same-enum-name` | Ill-typed in `Check.lean`: the two `Discriminant` instances `instDiscriminantErrorIsize` cannot be imported together |
 | `r7-private-enum` | Ill-typed in `TypesExternal.lean`: the `discriminant` attribute rejects the private enumeration with `invalid scope` |
 
-The other new cases record shapes of the device-tree and page-table
-modules and constructs that the tools reject in them. Their
+The other new cases record shapes of the device-tree, page-table and
+object-table modules and constructs that the tools reject in them. Their
 expectations are what the same tools gave on `darwin-arm64` for the
 extraction with the arguments of the gate: the diagnostics, the external
 items and the loops. The qualification of the gate is the first to build
 the generated code of the device-tree cases that are translated; that of
-each page-table case also built with `lake build --wfail` on
-`darwin-arm64`.
+each page-table case, and of each object-table case that is translated,
+also built with `lake build --wfail` on `darwin-arm64`.
 
 | Case | Shape | Expectation |
 | --- | --- | --- |
@@ -204,6 +217,11 @@ each page-table case also built with `lake build --wfail` on
 | `element-enum-match` | A `match` that binds the fields of a variant of an enumeration field of an array element borrowed through `&self` | Rejected: `Not allowed to expand enumerations with several variants` in that function; no external items or loops |
 | `element-enum-by-value` | The alternative of `element-enum-match`: the field is passed by value to a function that matches on it | Translated, without external items or loops |
 | `repr-c-array-field` | A structure with `#[repr(C)]` whose first field is a pool held inline as `[[u64; 512]; N]`, before a count, as a set of the page tables fixes its layout so that a board names the address of its pool; a `const fn` constructor and methods that read and write through the fields | Translated, without external items or loops |
+| `shared-table-read` | A table that holds a `&'a mut` slice of slots, whose method reads an element through `&self`, and a function that reads one through a parameter that takes the table by `&`, after checks of the index that return early | Rejected: `Unreachable` in the method and the function; no external items or loops |
+| `shared-table-join` | A table that holds a `&'a mut` slice, whose methods take it by `&` and branch in their own bodies after they read its fields: a value that the arms of an `if` give, written to a buffer taken by `&mut`, and checks that return an error | Rejected: `Mutable borrows inside shared borrows are not supported yet` and `Unreachable` in the two methods; no external items or loops |
+| `shared-storage-lengths` | The lengths of the two `&'a mut` slices of a structure taken by `&`, compared in a chain of `&&` | Rejected: `Unreachable` in that function; no external items or loops |
+| `table-of-mut-slices` | The alternatives of the three: a table that holds a `&'a mut` slice for each of two pools; the methods that read an element take it by `&self` and pass a `Copy` view of it, its capacity copied and its slices reborrowed shared, to functions that hold the branches, one of which passes the view on twice; a method of a buffer that takes the table by `&` beside itself by `&mut` passes the view to a function that holds the branches and writes the buffer; a method that takes the table by `&mut` reads it through the view before it writes an element; methods that take it by `&` pass copies of its fields, with a buffer taken by `&mut`, to functions that hold the branches; and a constructor that takes the storage by value and compares the lengths of its slices in an array | Translated, without external items; the loops of its two helpers |
+| `repr-c-enum-buffer` | A buffer with `#[repr(C)]` of an array of keys and an array of copies, enumerations with data in the layout of C, with a count: a key compared field by field, a copy passed by value to the function that matches on it, a counter of 64 bits that wraps, and pages of items checked with `checked_mul` | Translated, without external items; the loops of its two methods |
 
 `r6-same-enum-name` has a form that no case of the CAS project has: its
 `start_from` is empty and its `parts` list two modules, each with its own

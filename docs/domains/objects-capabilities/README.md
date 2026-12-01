@@ -72,11 +72,11 @@ processes and threads.
 
 | Feature | Scope | Feature documents | Components |
 | --- | --- | --- | --- |
-| [Object table](#object-table) | The kinds of kernel objects, their pools and slots, and the records that are not objects | - | [objects](objects/requirements.md) |
-| [Boot-time capacities](#boot-time-capacities) | The capacity record, its checks and defaults, and the storage that the boot carves for the object table | - | [objects](objects/requirements.md) |
-| [Generations](#generations) | The generations of slots, their retirement, the references inside the kernel and the generations in handles | - | [objects](objects/requirements.md); [capabilities](capabilities/requirements.md), for handles |
-| [Metadata quotas](#metadata-quotas) | Calling domains and owners, the seven quota items, split and returned limits, and the conservation of usages | - | [objects](objects/requirements.md) |
-| [Write-set transactions](#write-set-transactions) | Check, then execute; the write set of an entry, its buffer, its write-back and its failure | - | [objects](objects/requirements.md) |
+| [Object table](#object-table) | The kinds of kernel objects, their pools and slots, and the records that are not objects | [Object table](../../features/kernel/object-table.md) | [objects](objects/requirements.md) |
+| [Boot-time capacities](#boot-time-capacities) | The capacity record, its checks and defaults, and the storage that the boot carves for the object table | [Object table](../../features/kernel/object-table.md) | [objects](objects/requirements.md) |
+| [Generations](#generations) | The generations of slots, their retirement, the references inside the kernel and the generations in handles | [Object table](../../features/kernel/object-table.md) | [objects](objects/requirements.md); [capabilities](capabilities/requirements.md), for handles |
+| [Metadata quotas](#metadata-quotas) | Calling domains and owners, the seven quota items, split and returned limits, and the conservation of usages | [Object table](../../features/kernel/object-table.md) | [objects](objects/requirements.md) |
+| [Write-set transactions](#write-set-transactions) | Check, then execute; the write set of an entry, its buffer, its write-back and its failure | [Object table](../../features/kernel/object-table.md) | [objects](objects/requirements.md) |
 | [Process and thread lifetimes](#process-and-thread-lifetimes) | Creation, the states alive, dying, dead and reaped, exit reasons, destruction in bounded steps and reaping | - | [creation](creation/requirements.md), for creation; [lifecycle](lifecycle/requirements.md), for the states, exit reasons, destruction and reaping |
 | [Capability tables](#capability-tables) | The capability table of each process, handles, rights and lookup | - | [capabilities](capabilities/requirements.md) |
 | [Delegation and revocation](#delegation-and-revocation) | Copy, derivation and transfer of capabilities, badges, close, and revocation in two phases | - | [capabilities](capabilities/requirements.md) |

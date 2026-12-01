@@ -900,11 +900,11 @@ sequential refinement:
 ## Constructs the tools do not support
 
 - This convention covers the constructs of the list, the shape rules
-  stated above, such as the loop shapes, and the constructs of the last two
-  points below. They are coding rules: new code avoids the listed constructs
-  and follows the shape rules, code taken from the prototype tree is
-  brought to them in the change that ports it, and merged code is brought
-  to them as the next two points state.
+  stated above, such as the loop shapes, and the constructs of the last
+  three points below. They are coding rules: new code avoids the listed
+  constructs and follows the shape rules, code taken from the prototype
+  tree is brought to them in the change that ports it, and merged code is
+  brought to them as the next two points state.
 - The alternatives of R1 to R3 and R5, and the R4 alternative for a closure
   given to a combinator or an iterator adapter, are local: they change only
   function bodies, may add private helper functions to the same module, and
@@ -1015,6 +1015,51 @@ sequential refinement:
     without its body. Alternative: the enumeration is passed by value to a
     function that matches on it. Qualification: `element-enum-match`
     (rejected) and `element-enum-by-value` (translated).
+- Three constructs joined the list in this way when the object-table
+  module was written. Each is a branch in a function that holds a shared
+  reference, through `&self` or a parameter, to a structure with a field
+  that is a mutable borrow, such as a table that holds a `&'a mut [T]`
+  slice for each pool. The pinned tools
+  ([tools](../formal-verification.md#tools)) reject every branch whose
+  arms meet again in such a function, a chain of `&&` and an `if` that
+  returns before the end of the body included, whether or not the branch
+  reads the structure: Aeneas leaves the function without its body. Reads
+  without a branch translate, and so do branches in a function that takes
+  copies of the fields and the slices reborrowed shared in place of the
+  structure. Their alternatives are local, as those of R1 to R3 and R5 are:
+  - An entry that reads an element of such a slice through `&self` or a
+    parameter after a check of the index or of the element, such as a
+    lookup that returns a copy of a slot. Aeneas reports `Unreachable`.
+    Alternative: the entry keeps its signature and holds no branch; it
+    passes the slice, reborrowed shared as a `&[T]`, with copies of the
+    fields that it needs, to a private function that holds the checks,
+    which takes the entry's other arguments too, such as a buffer by
+    `&mut`. Where that function needs several slices, new code may instead
+    pass them, with the copies, in a structure private to the module,
+    which the entry builds and the function takes by value. That structure
+    is a private type, not a private helper function, so this variant is
+    not local as the second point of this section defines it, although it
+    keeps every signature, data representation, return value, error code,
+    state change and loop bound; a rewrite of merged code passes the
+    slices and the copies as separate arguments. Qualification:
+    `shared-table-read` (rejected) and `table-of-mut-slices` (translated).
+  - A method that takes the structure by `&` and branches in its own body
+    after it reads a field, also a field that holds no borrow: a value that
+    the arms of an `if` give, one arm reading fields of a field of the
+    structure, or checks that return an error before the end of the body.
+    Aeneas reports
+    `Mutable borrows inside shared borrows are not supported yet` or
+    `Unreachable`. Alternative: the method copies the fields that it needs
+    and passes the copies, with its other arguments, to a private function
+    that holds the branches and does not take the structure. Qualification:
+    `shared-table-join` (rejected) and `table-of-mut-slices` (translated).
+  - The lengths of such slices compared in a chain of `&&` through a shared
+    reference to a structure that holds them, such as a check that each
+    slice of the storage given to a constructor holds its capacity. Aeneas
+    reports `Unreachable`. Alternative: the constructor takes the structure
+    by value, reads the lengths into an array, and a function that takes
+    the array compares them. Qualification: `shared-storage-lengths`
+    (rejected) and `table-of-mut-slices` (translated).
 
 ## Mechanical checks
 

@@ -1,0 +1,7 @@
+# The fields of the capacities are private to the module objects: a struct
+# literal of `Capacities` in another module does not compile, so only
+# `validate_capacities` builds them and every value has passed its checks.
+file = "kernel/src/lib.rs"
+find = "pub mod objects;"
+replace = "pub mod objects;\n\n/// Capacities that no check has seen.\npub fn forged(checked: objects::Capacities) -> objects::Capacities {\n    objects::Capacities { ..checked }\n}"
+error = "E0451"

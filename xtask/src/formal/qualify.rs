@@ -1165,7 +1165,7 @@ mod tests {
             "unwrap-in-helper",
             "division-walk",
         ];
-        const NEW: [&str; 35] = [
+        const NEW: [&str; 40] = [
             "cfg-shape",
             "const-generic",
             "r1-function-item-value",
@@ -1201,16 +1201,21 @@ mod tests {
             "fallible-constant",
             "negation-return",
             "option-array-by-value",
+            "shared-table-read",
+            "shared-table-join",
+            "shared-storage-lengths",
+            "table-of-mut-slices",
+            "repr-c-enum-buffer",
         ];
         let text = include_str!("../../../verification/qualification/cases.json");
         let cases = load_cases(text, &Layout::PRODUCTION).expect("the committed cases are valid");
         let names: Vec<&str> = cases.iter().map(|case| case.name.as_str()).collect();
         let frozen: Vec<&str> = KEPT.iter().chain(&NEW).copied().collect();
         assert_eq!(names, frozen);
-        assert_eq!(names.len(), 138);
+        assert_eq!(names.len(), 143);
         let unique: BTreeSet<&str> = frozen.iter().copied().collect();
-        assert_eq!(unique.len(), 138);
-        assert_eq!(units(&cases).len(), 141);
+        assert_eq!(unique.len(), 143);
+        assert_eq!(units(&cases).len(), 146);
     }
 
     /// The extraction of the captured `shape`, of the case `module`, with

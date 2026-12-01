@@ -15,6 +15,7 @@ whether krepi provides a feature or not.
 | Feature | Title | Status | Modules | Theorems |
 | --- | --- | --- | --- | --- |
 | [`krepi.kernel.kernel-memory`](kernel/kernel-memory.md) | Kernel memory | `implemented` | `kernel/src/page_tables.rs`, `kernel/src/page_tables/boot.rs`, `kernel/src/page_tables/boot/direct.rs`, `kernel/src/page_tables/boot/layout.rs`, `kernel/src/page_tables/copy.rs`, `kernel/src/page_tables/encoding.rs`, `kernel/src/page_tables/ownership.rs`, `kernel/src/page_tables/ownership/placement.rs`, `kernel/src/page_tables/ownership/receipts.rs`, `kernel/src/page_tables/range.rs`, `kernel/src/page_tables/walk.rs`, `kernel/src/page_tables/write.rs`, `kernel/arch/src/mmu.rs`, `kernel/boards/qemu-virt/src/boot_memory.rs`, `kernel/boards/qemu-virt/src/main.rs` | none |
+| [`krepi.kernel.object-table`](kernel/object-table.md) | Object table | `partial` | `kernel/src/objects.rs`, `kernel/src/objects/capacities.rs`, `kernel/src/objects/quota.rs`, `kernel/src/objects/table.rs`, `kernel/src/objects/write_set.rs` | none |
 
 ## platform
 

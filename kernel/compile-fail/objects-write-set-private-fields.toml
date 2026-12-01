@@ -1,0 +1,7 @@
+# The fields of a write-set buffer are private to the module objects: a
+# struct literal of `WriteSet` in another module does not compile, so only
+# `stage`, `commit` and `discard` change its keys, copies and length.
+file = "kernel/src/lib.rs"
+find = "pub mod objects;"
+replace = "pub mod objects;\n\n/// A buffer that its entries did not fill.\npub(crate) fn forged(set: objects::WriteSet) -> objects::WriteSet {\n    objects::WriteSet { ..set }\n}"
+error = "E0451"

@@ -1,0 +1,7 @@
+# The fields of a quota record are private to the module objects: a struct
+# literal of `QuotaRecord` in another module does not compile, so only the
+# table and the quota entries write a record.
+file = "kernel/src/lib.rs"
+find = "pub mod objects;"
+replace = "pub mod objects;\n\n/// A record that no quota entry wrote.\npub(crate) fn forged(record: objects::QuotaRecord) -> objects::QuotaRecord {\n    objects::QuotaRecord { ..record }\n}"
+error = "E0451"

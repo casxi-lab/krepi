@@ -1,0 +1,7 @@
+# The fields of the object table are private to the module objects: a struct
+# literal of `ObjectTable` in another module does not compile, so only
+# `ObjectTable::new` builds one and only `WriteSet::commit` changes one.
+file = "kernel/src/lib.rs"
+find = "pub mod objects;"
+replace = "pub mod objects;\n\n/// A table that its entries did not build.\npub fn forged(table: objects::ObjectTable<'_>) -> objects::ObjectTable<'_> {\n    objects::ObjectTable { ..table }\n}"
+error = "E0451"

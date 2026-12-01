@@ -22,10 +22,10 @@ The registries `verification/targets.json`, `verification/models.json` and
 `verification/axioms.json`, the registry of the trusted base
 `verification/tcb.json` and the waiver record `verification/waivers.json`
 ([waivers](#waivers)). Five specifications are registered: those of the
-device-tree, page-tables, objects and context components, with their
-statements, all proved, and that of the budget-ledger component, with its
-planned statements. The last three each have a planned target, `objects`,
-`context` and `budget-ledger`, whose code does not exist yet
+device-tree, page-tables, objects, context and budget-ledger components,
+with their statements, all proved. The last three each have a planned
+target, `objects`, `context` and `budget-ledger`; the code of `objects`
+exists, and that of the other two does not exist yet
 ([specifications](#specifications)). Two formal targets,
 `fdt` and `page-tables`, refine the code of the first two components
 against theirs
@@ -46,12 +46,10 @@ builds, audits and replays krepi's own Lean, divided between the
 qualification job and the [lanes](#lanes): the qualification proofs and
 the definitions that they use, the specifications of the device tree
 and of the page tables with their properties, their tests, the theorems
-that witness them and the refinement proofs of the two targets, the
-specifications of the object table and of the context with their
-properties, their tests, their witnesses and the proofs of their
-statements, and the specification of the budget ledger with its
-properties, its tests and its witnesses, whose planned theorems are built
-but not audited; and the targets, which build and audit the proofs of
+that witness them and the refinement proofs of the two targets, and the
+specifications of the object table, of the context and of the budget
+ledger with their properties, their tests, their witnesses and the proofs
+of their statements; and the targets, which build and audit the proofs of
 each target in a stage of its own and then build each of its registered
 [mutants](#mutants) in a stage of its own, which its proofs must reject.
 On a pull request, a first phase
@@ -4435,7 +4433,12 @@ byte strings, slices and arrays (`byte-string-slice`, `byte-string-return`,
 `negation-flag`, `negation-in-condition`, `negation-return`), enumerations
 in arrays (`element-enum-match`, `element-enum-by-value`), constants whose
 initializers can fail (`fallible-constant`) and an `Option` of a structure
-reached by value (`option-array-by-value`). Some constructs that
+reached by value (`option-array-by-value`), and those of the object table:
+a structure that holds a mutable slice for each pool
+(`table-of-mut-slices`) and the forms of it that the tools reject
+(`shared-table-read`, `shared-table-join`, `shared-storage-lengths`), and
+a buffer of enumerations with data in the C layout
+(`repr-c-enum-buffer`). Some constructs that
 the prototype used, such as `Iterator::any` and `flatten`, do not translate
 into code that a proof can rely on; the
 [provable Rust subset](conventions/provable-subset.md) lists them with the

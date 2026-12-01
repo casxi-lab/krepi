@@ -1,0 +1,222 @@
+---
+id: krepi.kernel.object-table
+title: Object table
+status: partial
+modules:
+  - kernel/src/objects.rs
+  - kernel/src/objects/capacities.rs
+  - kernel/src/objects/quota.rs
+  - kernel/src/objects/table.rs
+  - kernel/src/objects/write_set.rs
+tests:
+  - kernel/src/objects/tests.rs
+  - kernel/src/objects/tests/capacities.rs
+  - kernel/src/objects/tests/errors.rs
+  - kernel/src/objects/tests/examples.rs
+  - kernel/src/objects/tests/generations.rs
+  - kernel/src/objects/tests/kernel.rs
+  - kernel/src/objects/tests/quotas.rs
+  - kernel/src/objects/tests/results.rs
+  - kernel/src/objects/tests/rounds.rs
+  - kernel/src/objects/tests/transactions.rs
+suites: none
+theorems: none
+---
+
+# Object table
+
+## Summary
+
+The object table holds the kernel objects in fixed pools, one for each kind
+with a pool: processes, threads, endpoints, notifications, the device
+directory and device grants. A slot of a pool is free, allocated to an owner
+or retired, and carries a generation, so that a reference to an object, its
+pool number, slot number and generation, goes stale once the object is
+released and never names a later object of the same slot. The capacities of
+the pools come from the object part of the capacity record, which the boot
+checks once and from which it computes the storage that it carves for the
+table. Each calling domain has a quota record that bounds what it creates,
+and the entries that change more than one item write them back from a
+per-CPU write-set buffer at once, so that a failed operation changes
+nothing.
+
+The table is kernel state in EL1, owned by the kernel; EL0 names its objects
+only through the capabilities of its capability table. This feature does not
+create objects for EL0, keep capabilities, schedule threads or carve the
+storage: the creation, capabilities, scheduler and lifecycle components
+compose its entries, and the boot wiring of a board carves the storage and
+builds the table, which this feature does not provide yet.
+
+## Interface
+
+The module `objects` of the core crate `krepi-kernel` has no ABI operation.
+Its entries are those of the component's
+[contract](../../domains/objects-capabilities/objects/contract.md#entry-points):
+
+- `validate_capacities(bytes, free, table_pool, cpus, others)`, checks 2 to
+  5 of the capacity record, giving `Capacities` or `InvalidConfiguration` or
+  `InsufficientMemory`; `Capacities::allocations`, the eight allocations of
+  the storage with their pages and owner identities; and
+  `Capacities::root_limits`, the root's starting limits.
+- `ObjectTable::new(capacities, first, storage)`, the table on the slices of
+  the carved storage, its pools numbered from `first`.
+- `resolve`, `choose`, `occupy`, `release` and `counts` of the table, the
+  seven entries of `QuotaRecord`, and `stage`, `commit` and `discard` of the
+  write-set buffer.
+
+The boot wiring may call the first three, which are `pub` with the value
+types that they take and return; the others are `pub(crate)`, for the
+modules of the core that compose them.
+
+## Semantics
+
+- **Checks first.** Every entry makes its checks in the order of its rule
+  before its first write and returns the first error, one of the nine of
+  `ObjectError`; an entry that fails changes nothing, and no failure is
+  counted.
+- **Generations.** A slot starts free at generation 1; a release at
+  generation `g` makes it free at `g + 1`, and a release at `2^64 - 1`
+  retires it until the next boot. A retired slot is never chosen.
+- **Resolution.** `resolve` is total: every representable reference gives
+  the slot of a live object of the requested kind, `WrongPool` or
+  `StaleReference`.
+- **Choice.** An ordinary allocation takes the lowest free slot of the
+  ordinary range of its pool; a control allocation takes the lowest of the
+  reserved tail, then of the ordinary range.
+- **Quotas.** A record holds a limit, an ordinary usage and a control usage
+  for each of seven items. The ordinary usage is bounded by the limit; the
+  limits of the objects of a child are split from its creator's and return
+  on its reap.
+- **Write sets.** An entry stages the items that it changes into the buffer
+  of its CPU, changes the copies and commits them; a buffer holds 64 items.
+  A test build can arm a fault-injection point of `commit`, which then
+  discards the buffer; a production build cannot name an armed point.
+- **Bounds.** Every entry reads or writes a fixed number of items, but
+  `choose`, which scans at most one pool, `stage` and `commit`, which take at
+  most 64 items, and `ObjectTable::new`, which writes each slot once at
+  boot. Nothing is allocated after boot.
+
+## Examples
+
+### ex1: The default record gives eight allocations
+
+The default record of the QEMU virt board, 64 processes, 256 threads,
+endpoints, notifications and capability slots, 32 device grants, 64 VM
+regions and a control reserve of one process and one thread, passes its
+checks. For one CPU its eight allocations have 4, 4, 4, 4, 1, 128, 64 and 4
+pages, in the order processes, threads, endpoints, notifications, device
+grants, capability tables, VM region tables and write-set buffers.
+
+### ex2: Fewer threads than processes are refused
+
+A record of 4 processes and 3 threads fails check 3 with
+`InvalidConfiguration`, whatever the free pages: a process has one thread.
+This is the rejected input of the feature.
+
+### ex3: A released endpoint goes stale
+
+In a table whose root holds an endpoint `3:0:1`, the release of the endpoint
+frees its slot at generation 2; resolving `3:0:1` then gives
+`StaleReference`, and the next endpoint in the slot is `3:0:2`.
+
+### ex4: A failed write phase changes nothing
+
+The boot of the root that stops at an armed fault-injection point of its
+commit gives `InjectedFault` and leaves every slot, count and record of the
+table as before; the process slot that the root's pair would take is still
+free.
+
+### ex5: A pool whose every slot is reserved
+
+In a table of one process and one thread, each reserved, with the first pool
+number 13, an ordinary choice of a process slot gives `PoolExhausted`, and
+the root's pair, a control allocation, takes `13:0:1` and `14:0:1`.
+
+### ex6: An endpoint beyond the limit
+
+The root of a table with two endpoints, one of them reserved, has a limit of
+one endpoint. Its first ordinary endpoint is charged to the root, its owner;
+a second gives `QuotaExceeded` before any write.
+
+## Design
+
+- **Flat pools of slots.** Objects refer to each other by references, not
+  by pointers, and a generation of each slot replaces the pool-wide counter
+  of the prototype, so that one exhausted slot retires alone.
+- **Storage carved at boot.** The table holds a mutable slice of the carved
+  storage for each pool; the slots are of the C layout, so that zeroed pages
+  hold valid values before `ObjectTable::new` writes them.
+- **Check, then execute.** The composed entries make all checks first and
+  write their write set back in one commit, with distinct keys, so the
+  order of the write-back does not change the result.
+- **Several CPUs.** The slots, counts and records are shared state under
+  the token of their pool or record; the buffer is per-CPU, and each CPU
+  increases its own audit counters, which other CPUs may read; both come in
+  by `&mut`. With one CPU the executing CPU holds every token.
+- **Provable shapes.** The module follows the provable Rust subset in the
+  code shapes of its
+  [proof path](../../domains/objects-capabilities/objects/proof.md): the
+  entries that read a slot take the table by `&` and pass a view of it,
+  with its slices reborrowed shared, to private functions that hold their
+  checks, since the pinned tools reject a branch in a function that holds a
+  shared reference to the table.
+
+## References
+
+- G. Klein et al., "Comprehensive Formal Verification of an OS
+  Microkernel", ACM Transactions on Computer Systems 32(1), 2014.
+- X. Chen et al., "Atmosphere: Practical Verified Kernels with Rust and
+  Verus", SOSP 2025.
+
+## Implementation
+
+- `kernel/src/objects.rs`: the value types, the error enumeration, the
+  constants with the owner identities and the sizes of the items, the
+  fault-injection point and `validate_capacities`.
+- `kernel/src/objects/capacities.rs`: the decoding of the record, checks 2
+  to 4, the pages of check 5, `allocations` and `root_limits`.
+- `kernel/src/objects/table.rs`: `ObjectTable::new`, `resolve`, `choose`,
+  `occupy`, `release` and `counts`, with the copies that the buffer stages
+  and writes back.
+- `kernel/src/objects/quota.rs`: the seven entries of `QuotaRecord`.
+- `kernel/src/objects/write_set.rs`: `stage`, `commit` and `discard`.
+
+## Verification
+
+- **Host.** The tests of the module run in the `test` and `test-release`
+  steps of `cargo xtask check`: each check of the capacity record at its
+  limit and one beyond, with the order of checks 4 and 5; the allocations
+  of the default record and of a record at the limits against an
+  independent computation; the stale reference of a released slot of each
+  pool, generations after repeated releases and the retirement of slots at
+  the largest generation; the quota entries, the record of the kernel
+  domain, the root's starting limits and a creation at the limit of each
+  counted item; Conservation over a tree of processes against an
+  independent model; the ten fault-injection points, each with the keys of
+  its write set; a buffer of 64 items and a 65th key; each error leaving
+  every field as before; the process pool filled and emptied three times on
+  the default record of QEMU virt; the examples above; and the 27 frozen
+  [vectors](../../domains/objects-capabilities/objects/contract.md#legacy-test-vectors),
+  whose outputs the results test writes for the comparison with the
+  specification. They establish the rules on a table in host memory.
+- **Compile-time guards.** The `subset` step of `cargo xtask check` builds
+  seven compile-fail cases below `kernel/compile-fail/`: struct literals of
+  `Capacities`, `ObjectTable`, `WriteSet` and `QuotaRecord` outside the
+  module, which their private fields refuse; `ObjectTable` and `WriteSet`
+  deriving `Clone`, which the assertions of the module refuse; and an armed
+  fault-injection point outside the test module, which does not exist
+  there.
+- **QEMU and board.** None yet: no image builds the table.
+- **Proofs.** The target `objects` of `verification/targets.json` is
+  planned, with the 19 functions of the contract's entry table as its roots;
+  no theorem about the code is registered.
+
+## Limitations
+
+- No boot wiring carves the storage or builds the table yet, and no default
+  record of a board exists.
+- No module of the core composes the entries: the creation, capabilities,
+  lifecycle and scheduler components and the per-CPU adapter that lends the
+  buffer are not implemented.
+- The sizes of a capability entry and of a VM region row are those of the
+  specification's tests until their components give their types.

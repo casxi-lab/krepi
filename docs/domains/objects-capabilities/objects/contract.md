@@ -31,7 +31,7 @@ observable behaviour that these rules serve, with its evidence, is in the
   occupants apart ([Identities and generations](#identities-and-generations)).
   The current generation of a slot is its generation, or $2^{64}$ when the
   slot is retired, which no 64-bit generation equals.
-- **Reference.** `objects::ObjectRef` (planned): a pool number, a 32-bit slot
+- **Reference.** `objects::ObjectRef`: a pool number, a 32-bit slot
   number and a 64-bit generation. Objects refer to each other inside the
   kernel only by references
   ([rule 3](../../../conventions/provable-subset.md#3-flat-relations-and-one-kernel-root)).
@@ -43,7 +43,7 @@ observable behaviour that these rules serve, with its evidence, is in the
 - **Kernel domain.** The calling domain of the kernel itself. It owns the
   root's process with its thread, which it creates at boot, and the device
   directory; it creates nothing after boot.
-- **Owner.** `objects::Owner` (planned): the kernel domain, or the reference
+- **Owner.** `objects::Owner`: the kernel domain, or the reference
   of a process. Every allocated slot records its owner, which never changes
   while the slot stays allocated.
 - **Allocation class.** Ordinary, or control: the allocations of the root's
@@ -61,11 +61,11 @@ observable behaviour that these rules serve, with its evidence, is in the
   the VM and loading components; the directory, with the framing of the
   record in it, belongs to the address-space component of the
   [memory and address spaces](../../memory/README.md) domain.
-- **Capacities.** `objects::Capacities` (planned): the object part of a
+- **Capacities.** `objects::Capacities`: the object part of a
   capacity record once it has passed its checks.
 - **Write set.** The items that an entry changes, each once
   ([Write-set transactions](#write-set-transactions)).
-- **Write-set buffer.** `objects::WriteSet` (planned): the buffer of one CPU
+- **Write-set buffer.** `objects::WriteSet`: the buffer of one CPU
   into which an entry copies its write set, empty before and after every
   entry.
 - **Token.** What an access to state that is not per-CPU holds, as the
@@ -81,8 +81,8 @@ observable behaviour that these rules serve, with its evidence, is in the
 
 ## Entry points
 
-The entries of the core are in the module `objects` of `krepi-kernel`
-(planned). No entry of this page is an operation of the ABI inventory: the
+The entries of the core are in the module `objects` of `krepi-kernel`.
+No entry of this page is an operation of the ABI inventory: the
 operations that create objects, and those that copy, derive, close and
 revoke capabilities, belong to the creation and
 [capabilities](../capabilities/contract.md#entry-points) components, which
@@ -90,18 +90,18 @@ compose these entries.
 
 | Entry point | Kind | Called by | ABI operation | Rules |
 | --- | --- | --- | --- | --- |
-| `objects::validate_capacities`, `Capacities::allocations` and `Capacities::root_limits` (planned) | Read entries, host-testable | `validate_capacities` and `allocations`: the boot wiring, once, before the storage is carved; `root_limits`: the boot of the root, [`creation::boot_root`](../creation/contract.md#the-boot-of-the-root) (planned) | None | [Capacity record](#capacity-record), [Storage carved at boot](#storage-carved-at-boot), [Metadata quotas](#metadata-quotas) |
-| `ObjectTable::new` (planned) | Write entry, host-testable | The boot wiring, once, for the kernel root, on the slices of the carved storage that it forms | None | [Object kinds and pools](#object-kinds-and-pools), [Storage carved at boot](#storage-carved-at-boot) |
-| `ObjectTable::resolve` (planned) | Read entry, host-testable | Every module of the core that follows a reference: `capabilities`, `waits`, `ipc`, `vm`, `lifecycle`, `creation` and [`dispatch`](../../runtime-sdk/dispatch/contract.md) (planned) | None | [Identities and generations](#identities-and-generations) |
-| `ObjectTable::choose` (planned) | Read entry, host-testable | The module `creation` and the boot of the root, [`creation::boot_root`](../creation/contract.md#the-boot-of-the-root) (planned), in their checks | None | [Identities and generations](#identities-and-generations), [Determinism](#determinism) |
-| `ObjectTable::occupy` and `ObjectTable::release` (planned) | Write entries on the copies of a write set, host-testable | `occupy`: the module `creation` and the boot of the root, `creation::boot_root`; `release`: the module `lifecycle`, for a process and its thread when they are reaped, and for the endpoints and notifications of an owner that is destroyed, in the steps of its destruction; and the module `capabilities`, for an endpoint or a notification whose last capability of its current generation is deleted (planned) | None | [Identities and generations](#identities-and-generations), [Metadata quotas](#metadata-quotas), [Write-set transactions](#write-set-transactions) |
-| `QuotaRecord::check`, `charge`, `credit`, `split`, `merge` and `start_root` (planned) | A read entry and write entries on the copies of a write set, host-testable | `check`, `charge` and `split`: the module `creation`; `credit` and `merge`: the module `lifecycle`; `charge` and `credit` of capability slots, and `credit` of endpoints and notifications at their last capability: the module `capabilities`; `charge` and `credit` of committed VM pages, and `credit` of private pages of loaded images: the module [`vm`](../../memory/vm/contract.md#quotas); `charge` of private pages of loaded images: the module `creation`; `charge` and `start_root`: the boot of the root, [`creation::boot_root`](../creation/contract.md#the-boot-of-the-root) (planned), `charge` for the root's pair in the control usage of the kernel domain | None | [Metadata quotas](#metadata-quotas) |
-| `WriteSet::stage`, `commit` and `discard` (planned) | Write entries on the write-set buffer of the executing CPU, host-testable | Every entry of the core that changes more than one item (planned) | None | [Write-set transactions](#write-set-transactions) |
-| `ObjectTable::counts` and `QuotaRecord::usage` (planned) | Read entries, host-testable | The modules `creation` and `lifecycle` (planned), and the tests | None | [Identities and generations](#identities-and-generations), [Metadata quotas](#metadata-quotas) |
+| `objects::validate_capacities`, `Capacities::allocations` and `Capacities::root_limits` | Read entries, host-testable | `validate_capacities` and `allocations`: the boot wiring, once, before the storage is carved; `root_limits`: the boot of the root, [`creation::boot_root`](../creation/contract.md#the-boot-of-the-root) (planned) | None | [Capacity record](#capacity-record), [Storage carved at boot](#storage-carved-at-boot), [Metadata quotas](#metadata-quotas) |
+| `ObjectTable::new` | Write entry, host-testable | The boot wiring, once, for the kernel root, on the slices of the carved storage that it forms | None | [Object kinds and pools](#object-kinds-and-pools), [Storage carved at boot](#storage-carved-at-boot) |
+| `ObjectTable::resolve` | Read entry, host-testable | Every module of the core that follows a reference: `capabilities`, `waits`, `ipc`, `vm`, `lifecycle`, `creation` and [`dispatch`](../../runtime-sdk/dispatch/contract.md) (planned) | None | [Identities and generations](#identities-and-generations) |
+| `ObjectTable::choose` | Read entry, host-testable | The module `creation` and the boot of the root, [`creation::boot_root`](../creation/contract.md#the-boot-of-the-root) (planned), in their checks | None | [Identities and generations](#identities-and-generations), [Determinism](#determinism) |
+| `ObjectTable::occupy` and `ObjectTable::release` | Write entries on the copies of a write set, host-testable | `occupy`: the module `creation` and the boot of the root, `creation::boot_root`; `release`: the module `lifecycle`, for a process and its thread when they are reaped, and for the endpoints and notifications of an owner that is destroyed, in the steps of its destruction; and the module `capabilities`, for an endpoint or a notification whose last capability of its current generation is deleted (planned) | None | [Identities and generations](#identities-and-generations), [Metadata quotas](#metadata-quotas), [Write-set transactions](#write-set-transactions) |
+| `QuotaRecord::check`, `charge`, `credit`, `split`, `merge` and `start_root` | A read entry and write entries on the copies of a write set, host-testable | `check`, `charge` and `split`: the module `creation`; `credit` and `merge`: the module `lifecycle`; `charge` and `credit` of capability slots, and `credit` of endpoints and notifications at their last capability: the module `capabilities`; `charge` and `credit` of committed VM pages, and `credit` of private pages of loaded images: the module [`vm`](../../memory/vm/contract.md#quotas); `charge` of private pages of loaded images: the module `creation`; `charge` and `start_root`: the boot of the root, [`creation::boot_root`](../creation/contract.md#the-boot-of-the-root) (planned), `charge` for the root's pair in the control usage of the kernel domain | None | [Metadata quotas](#metadata-quotas) |
+| `WriteSet::stage`, `commit` and `discard` | Write entries on the write-set buffer of the executing CPU, host-testable | Every entry of the core that changes more than one item (planned) | None | [Write-set transactions](#write-set-transactions) |
+| `ObjectTable::counts` and `QuotaRecord::usage` | Read entries, host-testable | The modules `creation` and `lifecycle` (planned), and the tests | None | [Identities and generations](#identities-and-generations), [Metadata quotas](#metadata-quotas) |
 
 ## Extractability
 
-The module `objects` of the core (planned), below `kernel/src/`,
+The module `objects` of the core, below `kernel/src/`,
 follows the [provable Rust subset](../../../conventions/provable-subset.md):
 the kinds and pools, the references and generations, the capacity record
 and its checks, the quota records and the write sets. Its items are
@@ -133,8 +133,11 @@ capability tables, the VM region tables and the write-set buffers, to
 `ObjectTable::new` and to the components of those tables; forming the
 slices from physical pages is `unsafe` code of the board crate, outside the
 proof target, which [Open obligations](#open-obligations) lists as well.
-The contract is written before its code, so this section lists no source
-paths; the change that adds the module writes its `paths` block here.
+
+```paths
+kernel/src/objects.rs
+kernel/src/objects
+```
 
 ## Object kinds and pools
 
@@ -207,14 +210,14 @@ requires.
 
 | Allocation | Holds | Owner identity |
 | --- | --- | --- |
-| Processes | The slots of the process pool, with their quota records | `objects::OWNER_PROCESSES` (planned) |
-| Threads | The slots of the thread pool, with their embedded wait and reply records | `objects::OWNER_THREADS` (planned) |
-| Endpoints | The slots of the endpoint pool | `objects::OWNER_ENDPOINTS` (planned) |
-| Notifications | The slots of the notification pool | `objects::OWNER_NOTIFICATIONS` (planned) |
-| Device grants | The slots of the device-grant pool | `objects::OWNER_DEVICE_GRANTS` (planned) |
-| Capability tables | For every slot of the process pool, one table of `capability_slots` entries | `objects::OWNER_CAPABILITY_TABLES` (planned) |
-| VM region tables | For every slot of the process pool, one table of `vm_regions` rows | `objects::OWNER_REGION_TABLES` (planned) |
-| Write-set buffers | For every CPU of the CPU topology, one buffer of $W$ items | `objects::OWNER_WRITE_SETS` (planned) |
+| Processes | The slots of the process pool, with their quota records | `objects::OWNER_PROCESSES` |
+| Threads | The slots of the thread pool, with their embedded wait and reply records | `objects::OWNER_THREADS` |
+| Endpoints | The slots of the endpoint pool | `objects::OWNER_ENDPOINTS` |
+| Notifications | The slots of the notification pool | `objects::OWNER_NOTIFICATIONS` |
+| Device grants | The slots of the device-grant pool | `objects::OWNER_DEVICE_GRANTS` |
+| Capability tables | For every slot of the process pool, one table of `capability_slots` entries | `objects::OWNER_CAPABILITY_TABLES` |
+| VM region tables | For every slot of the process pool, one table of `vm_regions` rows | `objects::OWNER_REGION_TABLES` |
+| Write-set buffers | For every CPU of the CPU topology, one buffer of $W$ items | `objects::OWNER_WRITE_SETS` |
 
 - Each allocation holds its number of items times the size of an item,
   rounded up to whole pages; the sizes of the items are constants of the
@@ -569,7 +572,7 @@ checked on them.
   write it in place, without the buffer. No operation copies the whole
   kernel state.
 - **Capacity of the buffer.** A buffer holds $W$ = 64 items,
-  `objects::WRITE_SET_CAPACITY` (planned): the largest write set of an entry
+  `objects::WRITE_SET_CAPACITY`: the largest write set of an entry
   of the core, which the contract of every entry that composes these
   entries keeps within it. A contract that needs a larger write set raises
   this constant in the same change. `stage` of a key that the buffer holds
@@ -764,7 +767,7 @@ The page ownership table that holds the storage is a field of the
 
 ## Testing obligations
 
-- The host tests of the module `objects` (planned) replay every vector of
+- The host tests of the module `objects` replay every vector of
   [Legacy test vectors](#legacy-test-vectors) whose entry is on this page,
   with its expected output, and write their results for the comparison with
   the specification
@@ -837,13 +840,14 @@ The page ownership table that holds the storage is a field of the
 
 ## Open obligations
 
-The module `objects` has no `unsafe` code, no assembly and no MMIO, and its
-entries are to be covered by its targets. An entry that a later contract
-adds to the object table beyond the entries of this page is an open
-obligation of the contract that adds it, carried by the proof of object
-lifetimes, waits and sequential composition, by release 0.2. The
-obligations of the code around this page are the adapter that lends the
-write-set buffer of the executing CPU
+The module `objects` has no `unsafe` code, no assembly and no MMIO. Its
+entries are to be covered by its target; until the target lists the
+functions that it proves and reaches, the first two rows cover them. An
+entry that a later contract adds to the object table beyond the entries of
+this page is an open obligation of the contract that adds it, carried by
+the proof of object lifetimes, waits and sequential composition, by
+release 0.2. The obligations of the code around this page are the adapter
+that lends the write-set buffer of the executing CPU
 ([rule 8](../../../conventions/provable-subset.md#8-no-interior-mutability))
 and the board's forming of the slices of the storage carved at boot
 ([Extractability](#extractability)). Each board forms those slices in its
@@ -851,6 +855,8 @@ board crate; the row of the Pi 5 board is added with its board crate.
 
 | Obligation | Kind | Verified state | Carrier | Stage |
 | --- | --- | --- | --- | --- |
+| `kernel/src/objects` | `code` | - | The refinement proof of the target objects | `0.1` |
+| `kernel/src/objects.rs` | `code` | - | The refinement proof of the target objects | `0.1` |
 | `kernel/arch/src/percpu.rs#enter_masked` (planned) | `unsafe` | Neither (finds the per-CPU record of the executing CPU, masks its interrupts and lends its write-set buffer by `&mut` for no longer than the token of the CPU lives; it reads and writes none of the buffer's contents) | The proof of the SMP primitives and of the concurrency backend | `0.2` |
 | `kernel/boards/qemu-virt/src/main.rs#image::object_storage` (planned) | `unsafe` | Neither (forms, through the direct map, the slices of the eight allocations of [Storage carved at boot](#storage-carved-at-boot) on the pages that the page ownership table holds for their owner identities, after their zeroing, each of the size that `Capacities::allocations` gives; it reads and writes none of their contents) | The proof of the boot and board assembly, the kernel boot and initialization code and the unsafe sites | `0.2` |
 

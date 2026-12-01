@@ -1,0 +1,7 @@
+# The object table is neither `Clone` nor `Copy`: once `ObjectTable` derives
+# `Clone`, the assertion of rule 6 on it is ambiguous and the module does not
+# compile, so no operation copies the whole kernel state.
+file = "kernel/src/objects.rs"
+find = "pub struct ObjectTable<'a> {"
+replace = "#[derive(Clone)]\npub struct ObjectTable<'a> {"
+error = "E0283"

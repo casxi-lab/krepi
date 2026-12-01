@@ -11,13 +11,15 @@ The proof path of the `objects` component: the target that is to refine the
 premises of its theorems with the guards that keep them, the code shapes
 that the implementation adopts so that the tools translate it into code a
 proof can rely on, its trusted boundary, its mutants and what no theorem
-states. The module `objects` does not exist yet, so the target is
-registered in `verification/targets.json` in the state `planned`, with its
-name, module, description and roots alone
+states. The module `objects` exists, and the target is registered in
+`verification/targets.json` in the state `planned`, with its name, module,
+description and roots alone
 ([proof targets](../../../formal-verification.md#proof-targets)). Its
 obligations, its mutants and the lists of the functions that it proves and
-reaches are registered once the code exists, as this page plans them; until
-then the target is extracted and type-checked only when a run names it.
+reaches are registered with its refinement proof, as this page plans them,
+and until then the two `code` rows of the
+[open obligations](contract.md#open-obligations) cover the module and the
+target is extracted and type-checked only when a run names it.
 
 The statements of the specification itself, its invariants, its
 properties and its specification tests, are registered in
@@ -41,7 +43,7 @@ no refinement here.
 | --- | --- |
 | Name | `objects`, in the state `planned` |
 | Module | `Objects`, the namespace of the generated definitions |
-| Feature | None: no feature document describes the component, whose requirements list no feature |
+| Feature | `krepi.kernel.object-table`, the [object table](../../../features/kernel/object-table.md); the registry names it when the target is registered as formal |
 | Entries | The 8 rows of the [entry table](contract.md#entry-points), lines 93 to 100 of the contract: one target, not split, since the rows are at most 12; none is excluded, since the module has no `unsafe` code, assembly or MMIO ([open obligations](contract.md#open-obligations)) |
 | Roots | The 19 functions that the rows name, below |
 | Budget | The default of 1,800 s ([cluster and budget](#cluster-and-budget)) |
@@ -352,9 +354,16 @@ qualification cases that record the outcome of the shape in
    it (`element-enum-by-value`; `element-enum-match` is rejected). The pools
    are the slices of the carved storage that `ObjectTable::new` takes
    ([rule 2](../../../conventions/provable-subset.md#2-no-allocation-at-run-time)).
-   How the table holds a mutable slice for each pool is a shape that no
-   qualification case records yet; it gets a case of its own before the
-   target is registered as formal.
+   The table holds a mutable slice for each pool, and the entries that
+   take it by `&` hold no branch: `resolve`, `choose` and
+   `WriteSet::stage`, which read its slots after checks, pass a view of it,
+   its fields copied and its slices reborrowed shared, to private functions
+   that hold their checks; `occupy` and `release` pass copies of its
+   fields; and `ObjectTable::new` takes the storage by value and compares
+   the lengths of its slices as values (`table-of-mut-slices`;
+   `shared-table-read`, `shared-table-join` and `shared-storage-lengths`
+   are rejected,
+   [constructs the tools do not support](../../../conventions/provable-subset.md#constructs-the-tools-do-not-support)).
 6. **One shape for every board.** The capacities, the sizes and the number
    of CPUs are values, not a `cfg`
    ([rule 7](../../../conventions/provable-subset.md#7-no-shape-changing-cfg),
@@ -367,9 +376,11 @@ qualification cases that record the outcome of the shape in
    `ObjectTable::new` by the slots of its pools at boot
    ([rule 4](../../../conventions/provable-subset.md#4-bounded-work-per-entry)).
 
-The qualification cases cover these shapes but the slices held by the
-table. A shape of the implementation that no case records gets a case of
-its own before the target is registered as formal.
+The qualification cases cover these shapes, the slices held by the table
+with `table-of-mut-slices` and the buffer of enumerations with data in
+the C layout with `repr-c-enum-buffer`. A shape of the implementation
+that no case records gets a case of its own before the target is
+registered as formal.
 
 ## Not proved
 

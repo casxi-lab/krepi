@@ -1,0 +1,7 @@
+# Only the test module of the module objects defines an armed
+# fault-injection point: outside it, `FaultPoint::armed` does not exist, so a
+# production build has no injection point.
+file = "kernel/src/lib.rs"
+find = "pub mod objects;"
+replace = "pub mod objects;\n\n/// A point armed outside the tests.\npub(crate) fn armed() -> objects::FaultPoint {\n    objects::FaultPoint::armed()\n}"
+error = "E0599"
