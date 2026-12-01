@@ -354,9 +354,14 @@ qualification cases that record the outcome of the shape in
    it (`element-enum-by-value`; `element-enum-match` is rejected). The pools
    are the slices of the carved storage that `ObjectTable::new` takes
    ([rule 2](../../../conventions/provable-subset.md#2-no-allocation-at-run-time)).
-   How the table holds a mutable slice for each pool is a shape that no
-   qualification case records yet; it gets a case of its own before the
-   target is registered as formal.
+   The table holds a mutable slice for each pool: `resolve`, `choose` and
+   `WriteSet::stage`, which read its slots after checks, take it by
+   `&mut`; `occupy` and `release` take it by `&` and pass copies of its
+   fields to private functions that hold their checks; and
+   `ObjectTable::new` takes the storage by value and compares the lengths
+   of its slices as values (`table-of-mut-slices`; `shared-table-read`,
+   `shared-table-join` and `shared-storage-lengths` are rejected,
+   [constructs the tools do not support](../../../conventions/provable-subset.md#constructs-the-tools-do-not-support)).
 6. **One shape for every board.** The capacities, the sizes and the number
    of CPUs are values, not a `cfg`
    ([rule 7](../../../conventions/provable-subset.md#7-no-shape-changing-cfg),
@@ -369,9 +374,11 @@ qualification cases that record the outcome of the shape in
    `ObjectTable::new` by the slots of its pools at boot
    ([rule 4](../../../conventions/provable-subset.md#4-bounded-work-per-entry)).
 
-The qualification cases cover these shapes but the slices held by the
-table. A shape of the implementation that no case records gets a case of
-its own before the target is registered as formal.
+The qualification cases cover these shapes, the slices held by the table
+with `table-of-mut-slices` and the buffer of enumerations with data in
+the C layout with `repr-c-enum-buffer`. A shape of the implementation
+that no case records gets a case of its own before the target is
+registered as formal.
 
 ## Not proved
 

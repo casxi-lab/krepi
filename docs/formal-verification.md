@@ -4433,7 +4433,12 @@ byte strings, slices and arrays (`byte-string-slice`, `byte-string-return`,
 `negation-flag`, `negation-in-condition`, `negation-return`), enumerations
 in arrays (`element-enum-match`, `element-enum-by-value`), constants whose
 initializers can fail (`fallible-constant`) and an `Option` of a structure
-reached by value (`option-array-by-value`). Some constructs that
+reached by value (`option-array-by-value`), and those of the object table:
+a structure that holds a mutable slice for each pool
+(`table-of-mut-slices`) and the forms of it that the tools reject
+(`shared-table-read`, `shared-table-join`, `shared-storage-lengths`), and
+a buffer of enumerations with data in the C layout
+(`repr-c-enum-buffer`). Some constructs that
 the prototype used, such as `Iterator::any` and `flatten`, do not translate
 into code that a proof can rely on; the
 [provable Rust subset](conventions/provable-subset.md) lists them with the
