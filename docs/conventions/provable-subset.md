@@ -1024,17 +1024,18 @@ sequential refinement:
   end of the body included, whether or not the branch reads the structure,
   and leaves the function without its body. Reads without a branch
   translate, and so do branches in a function that takes copies of the
-  fields in place of the structure. The alternatives of the second and the
-  third are local, as those of R1 to R3 and R5 are; that of the first
-  changes the receiver of an entry, so new code is written that way from
-  the start, and in merged code it is a design change:
+  fields and the slices reborrowed shared in place of the structure. Their
+  alternatives are local, as those of R1 to R3 and R5 are:
   - An entry that reads an element of such a slice through `&self` after a
     check of the index or of the element, such as a lookup that returns a
     copy of a slot. Aeneas reports `Unreachable`. Alternative: the entry
-    takes the structure by `&mut` and writes nothing; its translation
-    returns the structure with the result, and a proof of the entry also
-    shows that the structure is unchanged. Qualification:
-    `shared-table-read` (rejected) and `table-of-mut-slices` (translated).
+    keeps `&self` and holds no branch; it passes the slice, reborrowed
+    shared as a `&[T]`, with copies of the fields that it needs, to a
+    private function that holds the checks. Where that function needs
+    several slices, the entry passes them in a private structure of shared
+    slices and copies that it builds, which the function takes by value.
+    Qualification: `shared-table-read` (rejected) and
+    `table-of-mut-slices` (translated).
   - A method that takes the structure by `&` and branches in its own body
     after it reads a field, also a field that holds no borrow: a value that
     the arms of an `if` give, one arm reading fields of a field of the
