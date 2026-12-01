@@ -2129,6 +2129,7 @@
       "expect": "rejected",
       "diagnostics": [
         "[Error] Unreachable",
+        "[Warn ] Could not translate the body of function 'formal_qualification::shared_table_read::generation_of because of previous error",
         "[Warn ] Could not translate the body of function 'formal_qualification::shared_table_read::{formal_qualification::shared_table_read::Table<'a>}::generation because of previous error"
       ],
       "external_functions": [],

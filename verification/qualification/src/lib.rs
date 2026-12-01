@@ -10535,10 +10535,12 @@ pub mod option_array_by_value {
 
 /// The table of `table-of-mut-slices` with an entry that reads an element
 /// of its pool through `&self` after checks of the index, as the object
-/// table first looked up a slot. In a function that holds a shared
+/// table first looked up a slot, and a function that reads it after the
+/// same checks through a parameter that takes the table by `&`, as the
+/// write-set buffer first staged a slot. In a function that holds a shared
 /// reference to a structure with a mutable borrow, Aeneas rejects a branch
-/// whose arms meet again; in `table-of-mut-slices` such an entry keeps
-/// `&self` and passes the slice, reborrowed shared, to a function that
+/// whose arms meet again; in `table-of-mut-slices` such an entry keeps its
+/// signature and passes the slice, reborrowed shared, to a function that
 /// holds the checks.
 pub mod shared_table_read {
     /// A slot: its generation.
@@ -10570,6 +10572,19 @@ pub mod shared_table_read {
             } else {
                 None
             }
+        }
+    }
+
+    /// The generation of slot `index` of the table, or none beyond the
+    /// capacity or the slice, as [`Table::generation`] reads it.
+    pub fn generation_of(table: &Table<'_>, index: u32) -> Option<u64> {
+        if index >= table.capacity {
+            return None;
+        }
+        if (index as usize) < table.slots.len() {
+            Some(table.slots[index as usize].generation)
+        } else {
+            None
         }
     }
 }
@@ -10677,12 +10692,14 @@ pub mod shared_storage_lengths {
 /// `shared-storage-lengths`: the entries that read an element keep `&self`
 /// and pass a view of the table, its capacity copied and its slices
 /// reborrowed shared, to a function that holds the branches, which passes
-/// the view on by value, also twice; an entry that takes the table by
-/// `&mut` reads it through the view before it writes a slice; the entries
-/// that take it by `&` and read no element copy the fields that they need
-/// and pass them, with a buffer taken by `&mut`, to a function that holds
-/// the branches; and the constructor takes the storage by value and
-/// compares the lengths of its slices as values.
+/// the view on by value, also twice; a method of a buffer that takes the
+/// table by `&` beside itself by `&mut` passes the view to a function that
+/// holds the branches and writes the buffer; an entry that takes the table
+/// by `&mut` reads it through the view before it writes a slice; the
+/// entries that take it by `&` and read no element copy the fields that
+/// they need and pass them, with a buffer taken by `&mut`, to a function
+/// that holds the branches; and the constructor takes the storage by value
+/// and compares the lengths of its slices as values.
 pub mod table_of_mut_slices {
     /// The state of a slot.
     #[derive(Clone, Copy)]
@@ -10785,6 +10802,36 @@ pub mod table_of_mut_slices {
         /// capacity is copied before the function that decides.
         pub fn record(&self, copies: &mut [u64; 2], first: bool) -> Option<u64> {
             record_in(self.capacity, copies, first)
+        }
+    }
+
+    /// Copies of generations, which a method fills from a table that it
+    /// takes by `&` beside the buffer by `&mut`, as the write-set buffer of
+    /// the object table stages a slot.
+    pub struct Copies {
+        values: [u64; 2],
+        len: usize,
+    }
+
+    impl Copies {
+        /// Copies the generation of slot `index` of the first pool; false
+        /// for a full buffer or a slot beyond the pool.
+        pub fn stage(&mut self, table: &Table<'_>, index: u32) -> bool {
+            self.stage_in(table.view(), index)
+        }
+
+        fn stage_in(&mut self, view: View<'_>, index: u32) -> bool {
+            if self.len >= 2 {
+                return false;
+            }
+            match generation_in(view, true, index) {
+                Some(generation) => {
+                    self.values[self.len] = generation;
+                    self.len += 1;
+                    true
+                }
+                None => false,
+            }
         }
     }
 
