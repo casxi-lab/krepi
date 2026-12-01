@@ -81,3 +81,19 @@ fn other_settings_are_refused() {
         assert!(!settings.accepted(), "{settings:?}");
     }
 }
+
+#[test]
+fn ex4_the_settings_of_the_firmware_are_accepted_and_parity_is_not() {
+    let firmware = Settings {
+        integer_divisor: 26,
+        fractional_divisor: 3,
+        line_control: 0x70,
+        control: 0x301,
+    };
+    assert!(firmware.accepted());
+    let parity = Settings {
+        line_control: 0x72,
+        ..firmware
+    };
+    assert!(!parity.accepted());
+}

@@ -163,3 +163,9 @@ fn the_build_id_is_read_from_its_note() {
         assert_eq!(BuildId::from_note(&other), None, "{at}");
     }
 }
+
+#[test]
+fn ex5_the_control_registers_of_the_kernel_tables_pass() {
+    assert_eq!(control_failures(0x30d8_1805, 0xff00, 0x2_b519_3519), 0);
+    assert_eq!(control_failures(0x30d8_1805, 0x4400, 0x2_b519_3519), 0x10);
+}

@@ -101,3 +101,16 @@ fn a_search_never_returns_memory_of_the_image_or_tree_windows() {
         Err(Error::EmptyRegion)
     );
 }
+
+#[test]
+fn ex3_a_search_starts_above_the_windows_of_the_image_and_the_tree() {
+    let bytes = kernel_tree("");
+    let tree = Fdt::parse(&bytes).unwrap();
+    let memory = tree
+        .discover_boot_memory(HAND_OVER, 0x1000_0000, IMAGE)
+        .unwrap();
+    assert_eq!(
+        find_available(&memory, 0x8000, 0x1000, 0, 1 << 39),
+        Ok(Some(Span::new(0x1020_0000, 0x8000).unwrap()))
+    );
+}

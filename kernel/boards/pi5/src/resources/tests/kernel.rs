@@ -133,3 +133,41 @@ fn kernel_rejects_wrong_dtb_and_image_colliding_with_its_buffer() {
         );
     }
 }
+
+/// The address of the tree that `config.txt` gives the firmware,
+/// `device_tree_address`.
+const CONFIG_DTB: u64 = 0x1000_0000;
+
+#[test]
+fn ex1_the_resources_of_the_8_gb_model() {
+    let bytes = kernel_tree("");
+    let tree = Fdt::parse(&bytes).unwrap();
+    let result = Resources::discover(tree, CONFIG_DTB, IMAGE).unwrap();
+    assert_eq!(result.memory.ram().len(), 3);
+    assert_eq!(result.memory.described_bytes(), 0x1_ffc0_0000);
+    assert_eq!(
+        result.devices.regions(),
+        [
+            Span::new(0x10_7d00_1000, 0x1000).unwrap(),
+            Span::new(0x10_7fff_9000, 0x1000).unwrap(),
+            Span::new(0x10_7fff_a000, 0x2000).unwrap(),
+        ]
+    );
+    assert_eq!(
+        result.high_page,
+        Some(Span::new(0x1_0000_0000, 0x1000).unwrap())
+    );
+}
+
+#[test]
+fn ex2_an_image_that_reaches_into_the_tree_is_refused() {
+    let bytes = kernel_tree("");
+    let tree = Fdt::parse(&bytes).unwrap();
+    let reaching = Span::new(0x8_0000, CONFIG_DTB - 0x8_0000 + 1).unwrap();
+    assert_eq!(
+        Resources::discover(tree, CONFIG_DTB, reaching).unwrap_err(),
+        Error::Handoff
+    );
+    let touching = Span::new(0x8_0000, CONFIG_DTB - 0x8_0000).unwrap();
+    assert!(Resources::discover(tree, CONFIG_DTB, touching).is_ok());
+}
