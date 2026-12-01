@@ -43,9 +43,9 @@ what the component provides.
   record of the board; the extents that the storage of the object table
   uses are shown on the host for the bank shape that the prototype
   measured on that model.
-- **Host.** The host tests of the module `objects` of the core (planned) run
-  on the development host and in CI, with the frozen vectors and the tests
-  that the [contract](contract.md#testing-obligations) adds.
+- **Host.** The host tests of the module `objects` of the core run on the
+  development host and in CI, with the frozen vectors and the tests that
+  the [contract](contract.md#testing-obligations) adds.
 - One CPU: no requirement here covers secondary CPUs, the order in which
   several CPUs take a token, or the locks that provide the tokens.
 
@@ -65,7 +65,7 @@ capacities of the record, and the frozen vectors that fill a pool hold.
 
 - **Examples.**
   [ex5](../../../features/kernel/object-table.md#ex5-a-pool-whose-every-slot-is-reserved)
-- **Entry points.** `ObjectTable::new`, `choose` and `counts` (planned).
+- **Entry points.** `ObjectTable::new`, `choose` and `counts`.
 - **Contract.** [Object kinds and pools](contract.md#object-kinds-and-pools).
 - **Specification.** [OBJ-R01](specification.md#obj-r01) of the specification.
 - **Proof path.** The target `objects`, registered as planned ([proof path](proof.md#objects)).
@@ -89,7 +89,7 @@ generations and the release of slots at $2^{64} - 1$ retires them.
 - **Examples.**
   [ex3](../../../features/kernel/object-table.md#ex3-a-released-endpoint-goes-stale)
 - **Entry points.** `ObjectTable::choose`, `occupy`, `release`, `resolve` and
-  `counts` (planned).
+  `counts`.
 - **Contract.** [Identities and generations](contract.md#identities-and-generations).
 - **Specification.** [OBJ-R02](specification.md#obj-r02) of the specification.
 - **Proof path.** The target `objects`, registered as planned ([proof path](proof.md#objects)).
@@ -112,8 +112,8 @@ of the table compared before and after.
 
 - **Examples.**
   [ex3](../../../features/kernel/object-table.md#ex3-a-released-endpoint-goes-stale)
-- **Entry points.** `ObjectTable::resolve` and `objects::validate_capacities`
-  (planned).
+- **Entry points.** `ObjectTable::resolve` and
+  `objects::validate_capacities`.
 - **Contract.** [Identities and generations](contract.md#identities-and-generations)
   and [Errors](contract.md#errors).
 - **Specification.** [OBJ-R03](specification.md#obj-r03) of the specification.
@@ -137,7 +137,7 @@ gives the root's pair its slots.
 
 - **Examples.**
   [ex5](../../../features/kernel/object-table.md#ex5-a-pool-whose-every-slot-is-reserved)
-- **Entry points.** `ObjectTable::choose` and `occupy` (planned).
+- **Entry points.** `ObjectTable::choose` and `occupy`.
 - **Contract.** [Identities and generations](contract.md#identities-and-generations)
   and [Determinism](contract.md#determinism).
 - **Specification.** [OBJ-R04](specification.md#obj-r04) of the specification.
@@ -164,7 +164,7 @@ and the frozen vectors hold.
 - **Examples.**
   [ex2](../../../features/kernel/object-table.md#ex2-fewer-threads-than-processes-are-refused)
 - **Entry points.** `objects::validate_capacities` and
-  `Capacities::allocations` (planned).
+  `Capacities::allocations`.
 - **Contract.** [Capacity record](contract.md#capacity-record).
 - **Specification.** [OBJ-R05](specification.md#obj-r05) of the specification.
 - **Proof path.** The target `objects`, registered as planned ([proof path](proof.md#objects)).
@@ -191,8 +191,7 @@ the extents in use grow by at most eight.
 
 - **Examples.**
   [ex1](../../../features/kernel/object-table.md#ex1-the-default-record-gives-eight-allocations)
-- **Entry points.** `Capacities::allocations` and `ObjectTable::new`
-  (planned).
+- **Entry points.** `Capacities::allocations` and `ObjectTable::new`.
 - **Contract.** [Storage carved at boot](contract.md#storage-carved-at-boot).
 - **Specification.** [OBJ-R06](specification.md#obj-r06) of the specification.
 - **Proof path.** The target `objects`, registered as planned ([proof path](proof.md#objects)).
@@ -223,8 +222,7 @@ independent model.
 - **Examples.**
   [ex6](../../../features/kernel/object-table.md#ex6-an-endpoint-beyond-the-limit)
 - **Entry points.** `QuotaRecord::check`, `charge`, `credit`, `split`,
-  `merge`, `start_root` and `usage`, and `Capacities::root_limits`
-  (planned).
+  `merge`, `start_root` and `usage`, and `Capacities::root_limits`.
 - **Contract.** [Metadata quotas](contract.md#metadata-quotas).
 - **Specification.** [OBJ-R07](specification.md#obj-r07) of the specification.
 - **Proof path.** The target `objects`, registered as planned ([proof path](proof.md#objects)).
@@ -249,8 +247,7 @@ and usages.
 
 - **Examples.** None of its own.
 - **Entry points.** `QuotaRecord::charge`, `credit`, `split`, `merge`,
-  `start_root` and `usage`, and `ObjectTable::occupy` and `release`
-  (planned).
+  `start_root` and `usage`, and `ObjectTable::occupy` and `release`.
 - **Contract.** [Metadata quotas](contract.md#metadata-quotas).
 - **Specification.** [OBJ-R08](specification.md#obj-r08) of the specification.
 - **Proof path.** The target `objects`, registered as planned ([proof path](proof.md#objects)).
@@ -273,7 +270,7 @@ write set of 64 items commits, and the frozen vectors hold.
 - **Examples.**
   [ex4](../../../features/kernel/object-table.md#ex4-a-failed-write-phase-changes-nothing)
 - **Entry points.** `WriteSet::stage`, `commit` and `discard`, with the write
-  entries of the table and the quota records (planned).
+  entries of the table and the quota records.
 - **Contract.** [Write-set transactions](contract.md#write-set-transactions)
   and [Check and execute](contract.md#check-and-execute).
 - **Specification.** [OBJ-R09](specification.md#obj-r09) of the specification.
