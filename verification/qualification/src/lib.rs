@@ -10537,8 +10537,9 @@ pub mod option_array_by_value {
 /// of its pool through `&self` after checks of the index, as the object
 /// table first looked up a slot. In a function that holds a shared
 /// reference to a structure with a mutable borrow, Aeneas rejects a branch
-/// whose arms meet again; in `table-of-mut-slices` such an entry takes the
-/// table by `&mut`.
+/// whose arms meet again; in `table-of-mut-slices` such an entry keeps
+/// `&self` and passes the slice, reborrowed shared, to a function that
+/// holds the checks.
 pub mod shared_table_read {
     /// A slot: its generation.
     #[derive(Clone, Copy)]
@@ -10673,11 +10674,15 @@ pub mod shared_storage_lengths {
 /// as the object table of the kernel holds its pools: one `&mut` slice field
 /// for each pool, whose elements are read and written by index. It writes
 /// the alternatives of `shared-table-read`, `shared-table-join` and
-/// `shared-storage-lengths`: the entries that read an element take the
-/// table by `&mut`; the entries that take it by `&` copy the fields that
-/// they need and pass them, with a buffer taken by `&mut`, to a function
-/// that holds the branches; and the constructor takes the storage by value
-/// and compares the lengths of its slices as values.
+/// `shared-storage-lengths`: the entries that read an element keep `&self`
+/// and pass a view of the table, its capacity copied and its slices
+/// reborrowed shared, to a function that holds the branches, which passes
+/// the view on by value, also twice; an entry that takes the table by
+/// `&mut` reads it through the view before it writes a slice; the entries
+/// that take it by `&` and read no element copy the fields that they need
+/// and pass them, with a buffer taken by `&mut`, to a function that holds
+/// the branches; and the constructor takes the storage by value and
+/// compares the lengths of its slices as values.
 pub mod table_of_mut_slices {
     /// The state of a slot.
     #[derive(Clone, Copy)]
@@ -10707,6 +10712,15 @@ pub mod table_of_mut_slices {
         second: &'a mut [Slot],
     }
 
+    /// The table as the functions that branch read it: its capacity copied
+    /// and its slices reborrowed shared.
+    #[derive(Clone, Copy)]
+    struct View<'b> {
+        capacity: u32,
+        first: &'b [Slot],
+        second: &'b [Slot],
+    }
+
     impl<'a> Table<'a> {
         /// The table of the storage, when each slice holds `capacity` slots;
         /// every slot free at generation 1.
@@ -10725,36 +10739,37 @@ pub mod table_of_mut_slices {
         }
 
         /// The generation of slot `index` of a pool, or none beyond it.
-        pub fn generation(&mut self, first: bool, index: u32) -> Option<u64> {
-            if index >= self.capacity {
-                return None;
-            }
-            if first {
-                read(self.first, index as usize)
-            } else {
-                read(self.second, index as usize)
-            }
+        pub fn generation(&self, first: bool, index: u32) -> Option<u64> {
+            generation_in(self.view(), first, index)
         }
 
-        /// The lowest free slot of a pool.
-        pub fn lowest_free(&mut self, first: bool) -> Option<u32> {
-            if first {
-                lowest(self.first, self.capacity)
-            } else {
-                lowest(self.second, self.capacity)
-            }
+        /// The lowest free slot of the first pool or, when it has none, of
+        /// the second, with whether it is a slot of the first pool.
+        pub fn lowest_free(&self) -> Option<(bool, u32)> {
+            lowest_in(self.view())
         }
 
         /// Releases slot `index` of a pool: free at the next generation, or
         /// retired at the largest; whether the slot exists.
         pub fn release(&mut self, first: bool, index: u32) -> bool {
-            if index >= self.capacity {
-                return false;
+            match generation_in(self.view(), first, index) {
+                Some(_) => {
+                    if first {
+                        release_in(self.first, index as usize)
+                    } else {
+                        release_in(self.second, index as usize)
+                    }
+                }
+                None => false,
             }
-            if first {
-                release_in(self.first, index as usize)
-            } else {
-                release_in(self.second, index as usize)
+        }
+
+        /// The view of the table.
+        fn view(&self) -> View<'_> {
+            View {
+                capacity: self.capacity,
+                first: self.first,
+                second: self.second,
             }
         }
 
@@ -10787,6 +10802,40 @@ pub mod table_of_mut_slices {
                 generation: 1,
             };
             index += 1;
+        }
+    }
+
+    /// The generation of slot `index` of a pool of the view, or none beyond
+    /// the capacity or the slice.
+    fn generation_in(view: View<'_>, first: bool, index: u32) -> Option<u64> {
+        if index >= view.capacity {
+            return None;
+        }
+        if first {
+            read(view.first, index as usize)
+        } else {
+            read(view.second, index as usize)
+        }
+    }
+
+    /// The lowest free slot of the first pool of the view or else of the
+    /// second, as [`Table::lowest_free`] states.
+    fn lowest_in(view: View<'_>) -> Option<(bool, u32)> {
+        match lowest_of(view, true) {
+            Some(slot) => Some((true, slot)),
+            None => match lowest_of(view, false) {
+                Some(slot) => Some((false, slot)),
+                None => None,
+            },
+        }
+    }
+
+    /// The lowest free slot of a pool of the view.
+    fn lowest_of(view: View<'_>, first: bool) -> Option<u32> {
+        if first {
+            lowest(view.first, view.capacity)
+        } else {
+            lowest(view.second, view.capacity)
         }
     }
 
