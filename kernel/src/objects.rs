@@ -393,7 +393,8 @@ pub struct ProcessSlot {
     /// the slot holds no process.
     record: QuotaRecord,
     /// The count of capabilities of the object, a field of the capabilities
-    /// component, which this module only clears.
+    /// component, which `ObjectTable::new` and the write-back of a release
+    /// clear.
     #[allow(dead_code)]
     capabilities: u64,
 }
@@ -410,7 +411,8 @@ pub struct ObjectSlot {
     /// The generation.
     generation: u64,
     /// The count of capabilities of the object, a field of the capabilities
-    /// component, which this module only clears.
+    /// component, which `ObjectTable::new` and the write-back of a release
+    /// clear.
     #[allow(dead_code)]
     capabilities: u64,
 }

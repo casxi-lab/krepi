@@ -647,22 +647,30 @@ fn object_copy(slot: ObjectSlot) -> Slot {
     }
 }
 
-/// Writes `new` into slot `index` of the process pool; nothing beyond its
-/// slice.
+/// Writes `new` into slot `index` of the process pool, and clears the count
+/// of capabilities of the slot when `new` is not allocated, as a release
+/// clears every field of the object; nothing beyond its slice.
 fn set_process(slots: &mut [ProcessSlot], index: usize, new: Slot) {
     if index < slots.len() {
         slots[index].state = new.state;
         slots[index].generation = new.generation;
         slots[index].record = new.record;
+        if !is_allocated(new.state) {
+            slots[index].capabilities = 0;
+        }
     }
 }
 
 /// Writes the state and the generation of `new` into slot `index` of
-/// another carved pool; nothing beyond its slice.
+/// another carved pool, and clears the count of capabilities of the slot
+/// when `new` is not allocated; nothing beyond its slice.
 fn set_object(slots: &mut [ObjectSlot], index: usize, new: Slot) {
     if index < slots.len() {
         slots[index].state = new.state;
         slots[index].generation = new.generation;
+        if !is_allocated(new.state) {
+            slots[index].capabilities = 0;
+        }
     }
 }
 

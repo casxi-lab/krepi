@@ -1,7 +1,8 @@
 //! Generations: a reference of a released slot of each kind of pool goes
-//! stale, a slot released `n` times has generation `n + 1`, and a slot at
-//! the largest generation retires when it is released and is never chosen
-//! again.
+//! stale, a slot released `n` times has generation `n + 1`, a slot at the
+//! largest generation retires when it is released and is never chosen
+//! again, and a release or a retirement clears the count of capabilities of
+//! its slot.
 //!
 //! Feature: krepi.kernel.object-table
 //!
@@ -270,4 +271,89 @@ fn slots_at_the_largest_generation_retire() {
             }
         );
     }
+}
+
+/// A release clears the count of capabilities of its slot with the slot's
+/// other fields, in the process pool and in another carved pool, so a later
+/// occupant of the slot starts at 0; the write-back of an allocated copy
+/// that nothing changed keeps the count. The test sets the counts, which
+/// only the capabilities component changes.
+#[test]
+fn a_release_clears_the_count_of_capabilities() {
+    let mut store = Store::of(&pools());
+    let mut table = store.table(pools(), 1);
+    let (mut set, mut audit) = (buffer(), audit());
+    let (class, owner) = (AllocClass::Ordinary, Owner::Kernel);
+    let (process, endpoint) = (Pool::Process, Pool::Endpoint);
+    let first = occupy(&mut table, &mut set, &mut audit, process, class, owner);
+    let first = first.unwrap();
+    let second = occupy(&mut table, &mut set, &mut audit, endpoint, class, owner);
+    let second = second.unwrap();
+    table.processes[0].capabilities = 3;
+    table.endpoints[0].capabilities = 5;
+    let kept = (table.processes[0], table.endpoints[0]);
+    set.stage(&table, WriteKey::Slot(process, 0)).unwrap();
+    set.stage(&table, WriteKey::Slot(endpoint, 0)).unwrap();
+    let unchanged = set.commit(&mut table, &mut audit, FaultPoint::NONE);
+    assert_eq!(unchanged, Ok(()));
+    assert_eq!((table.processes[0], table.endpoints[0]), kept);
+    let kind = ObjectKind::Process;
+    release(&mut table, &mut set, &mut audit, first, process, kind).unwrap();
+    let kind = ObjectKind::Endpoint;
+    release(&mut table, &mut set, &mut audit, second, endpoint, kind).unwrap();
+    let free = ProcessSlot {
+        state: SlotState::Free,
+        generation: 2,
+        record: NO_USAGE,
+        capabilities: 0,
+    };
+    assert_eq!(table.processes[0], free);
+    let free = ObjectSlot {
+        state: SlotState::Free,
+        generation: 2,
+        capabilities: 0,
+    };
+    assert_eq!(table.endpoints[0], free);
+    assert!(conserved(&table));
+    let again = occupy(&mut table, &mut set, &mut audit, process, class, owner);
+    let again = again.map(|object| (object.slot, object.generation));
+    assert_eq!(again, Ok((0, 2)));
+    assert_eq!(table.processes[0].capabilities, 0);
+}
+
+/// A release that retires its slot at the largest generation clears the
+/// count of capabilities of the slot as well.
+#[test]
+fn a_retirement_clears_the_count_of_capabilities() {
+    let mut store = Store::of(&pools());
+    let mut table = store.table(pools(), 1);
+    table.processes[0].generation = u64::MAX;
+    table.threads[0].generation = u64::MAX;
+    let (mut set, mut audit) = (buffer(), audit());
+    let (class, owner) = (AllocClass::Ordinary, Owner::Kernel);
+    let (process, thread) = (Pool::Process, Pool::Thread);
+    let first = occupy(&mut table, &mut set, &mut audit, process, class, owner);
+    let first = first.unwrap();
+    let second = occupy(&mut table, &mut set, &mut audit, thread, class, owner);
+    let second = second.unwrap();
+    table.processes[0].capabilities = 2;
+    table.threads[0].capabilities = 4;
+    let kind = ObjectKind::Process;
+    release(&mut table, &mut set, &mut audit, first, process, kind).unwrap();
+    let kind = ObjectKind::Thread;
+    release(&mut table, &mut set, &mut audit, second, thread, kind).unwrap();
+    let retired = ProcessSlot {
+        state: SlotState::Retired,
+        generation: u64::MAX,
+        record: NO_USAGE,
+        capabilities: 0,
+    };
+    assert_eq!(table.processes[0], retired);
+    let retired = ObjectSlot {
+        state: SlotState::Retired,
+        generation: u64::MAX,
+        capabilities: 0,
+    };
+    assert_eq!(table.threads[0], retired);
+    assert!(conserved(&table));
 }
