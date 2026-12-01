@@ -10532,3 +10532,450 @@ pub mod option_array_by_value {
         }
     }
 }
+
+/// The table of `table-of-mut-slices` with an entry that reads an element
+/// of its pool through `&self` after checks of the index, as the object
+/// table first looked up a slot. In a function that holds a shared
+/// reference to a structure with a mutable borrow, Aeneas rejects a branch
+/// whose arms meet again; in `table-of-mut-slices` such an entry takes the
+/// table by `&mut`.
+pub mod shared_table_read {
+    /// A slot: its generation.
+    #[derive(Clone, Copy)]
+    pub struct Slot {
+        pub generation: u64,
+    }
+
+    /// A pool of `capacity` slots on storage that the caller gives.
+    pub struct Table<'a> {
+        capacity: u32,
+        slots: &'a mut [Slot],
+    }
+
+    impl<'a> Table<'a> {
+        /// The table of the storage.
+        pub fn new(capacity: u32, slots: &'a mut [Slot]) -> Self {
+            Table { capacity, slots }
+        }
+
+        /// The generation of slot `index`, or none beyond the capacity or
+        /// the slice.
+        pub fn generation(&self, index: u32) -> Option<u64> {
+            if index >= self.capacity {
+                return None;
+            }
+            if (index as usize) < self.slots.len() {
+                Some(self.slots[index as usize].generation)
+            } else {
+                None
+            }
+        }
+    }
+}
+
+/// The table of `table-of-mut-slices` with methods that take it by `&` and
+/// branch in their own bodies, as the object table first occupied and
+/// released a slot: a value that the arms of an `if` give, one arm reading
+/// fields of a field of the table and the value then written to a buffer
+/// that the method takes by `&mut`, and checks of the fields that return an
+/// error before the end of the body. Aeneas rejects both; in
+/// `table-of-mut-slices` such a method copies the fields to a function that
+/// holds the branches.
+pub mod shared_table_join {
+    /// The limits of a pool.
+    #[derive(Clone, Copy)]
+    pub struct Limits {
+        pub capacity: u32,
+        pub reserved: u32,
+    }
+
+    /// The errors of a check of a reference.
+    pub enum CheckError {
+        WrongPool,
+        Stale,
+    }
+
+    /// A pool numbered `number` on storage that the caller gives.
+    pub struct Table<'a> {
+        limits: Limits,
+        number: u64,
+        slots: &'a mut [u64],
+    }
+
+    impl<'a> Table<'a> {
+        /// The table of the storage.
+        pub fn new(limits: Limits, number: u64, slots: &'a mut [u64]) -> Self {
+            Table {
+                limits,
+                number,
+                slots,
+            }
+        }
+
+        /// Writes into `copies[1]` the record of a new slot, that of the
+        /// limits for the first pool or else `copies[0]`, and returns it.
+        pub fn record(&self, copies: &mut [u64; 2], first: bool) -> u64 {
+            let record = if first {
+                start(self.limits.capacity, self.limits.reserved)
+            } else {
+                copies[0]
+            };
+            copies[1] = record;
+            record
+        }
+
+        /// The slot of a reference to pool `number`, or the error of the
+        /// first check that fails.
+        pub fn check(&self, number: u64, slot: u32) -> Result<u32, CheckError> {
+            if number != self.number {
+                return Err(CheckError::WrongPool);
+            }
+            if slot >= self.limits.capacity || slot as usize >= self.slots.len() {
+                return Err(CheckError::Stale);
+            }
+            Ok(slot)
+        }
+    }
+
+    /// The record of a new slot of the first pool.
+    fn start(capacity: u32, reserved: u32) -> u64 {
+        capacity as u64 + reserved as u64
+    }
+}
+
+/// The storage of `table-of-mut-slices` checked through a shared reference,
+/// as the object table first compared the lengths of its pools with its
+/// capacity: a chain of `&&` of the lengths of the mutable slices of a
+/// structure that the function takes by `&`. Aeneas rejects it; in
+/// `table-of-mut-slices` the constructor takes the storage by value, reads
+/// the lengths into an array and a function compares the array.
+pub mod shared_storage_lengths {
+    /// A slot: its generation.
+    #[derive(Clone, Copy)]
+    pub struct Slot {
+        pub generation: u64,
+    }
+
+    /// The storage of two pools, which the caller carves.
+    pub struct Storage<'a> {
+        pub first: &'a mut [Slot],
+        pub second: &'a mut [Slot],
+    }
+
+    /// Whether each slice of the storage holds `capacity` slots.
+    pub fn fits(capacity: u32, storage: &Storage<'_>) -> bool {
+        storage.first.len() as u64 == capacity as u64
+            && storage.second.len() as u64 == capacity as u64
+    }
+}
+
+/// A table whose pools are mutable slices of storage that its caller carves,
+/// as the object table of the kernel holds its pools: one `&mut` slice field
+/// for each pool, whose elements are read and written by index. It writes
+/// the alternatives of `shared-table-read`, `shared-table-join` and
+/// `shared-storage-lengths`: the entries that read an element take the
+/// table by `&mut`; the entries that take it by `&` copy the fields that
+/// they need and pass them, with a buffer taken by `&mut`, to a function
+/// that holds the branches; and the constructor takes the storage by value
+/// and compares the lengths of its slices as values.
+pub mod table_of_mut_slices {
+    /// The state of a slot.
+    #[derive(Clone, Copy)]
+    pub enum State {
+        Free,
+        Used(u64),
+        Retired,
+    }
+
+    /// A slot: its state and its generation.
+    #[derive(Clone, Copy)]
+    pub struct Slot {
+        pub state: State,
+        pub generation: u64,
+    }
+
+    /// The storage of two pools, which the caller carves.
+    pub struct Storage<'a> {
+        pub first: &'a mut [Slot],
+        pub second: &'a mut [Slot],
+    }
+
+    /// Two pools of `capacity` slots each, on storage that the caller gives.
+    pub struct Table<'a> {
+        capacity: u32,
+        first: &'a mut [Slot],
+        second: &'a mut [Slot],
+    }
+
+    impl<'a> Table<'a> {
+        /// The table of the storage, when each slice holds `capacity` slots;
+        /// every slot free at generation 1.
+        pub fn new(capacity: u32, storage: Storage<'a>) -> Option<Self> {
+            let lengths = [storage.first.len(), storage.second.len()];
+            if !fits(capacity, lengths) {
+                return None;
+            }
+            fresh(storage.first);
+            fresh(storage.second);
+            Some(Table {
+                capacity,
+                first: storage.first,
+                second: storage.second,
+            })
+        }
+
+        /// The generation of slot `index` of a pool, or none beyond it.
+        pub fn generation(&mut self, first: bool, index: u32) -> Option<u64> {
+            if index >= self.capacity {
+                return None;
+            }
+            if first {
+                read(self.first, index as usize)
+            } else {
+                read(self.second, index as usize)
+            }
+        }
+
+        /// The lowest free slot of a pool.
+        pub fn lowest_free(&mut self, first: bool) -> Option<u32> {
+            if first {
+                lowest(self.first, self.capacity)
+            } else {
+                lowest(self.second, self.capacity)
+            }
+        }
+
+        /// Releases slot `index` of a pool: free at the next generation, or
+        /// retired at the largest; whether the slot exists.
+        pub fn release(&mut self, first: bool, index: u32) -> bool {
+            if index >= self.capacity {
+                return false;
+            }
+            if first {
+                release_in(self.first, index as usize)
+            } else {
+                release_in(self.second, index as usize)
+            }
+        }
+
+        /// The slots of a pool left after `taken`, from a shared table: its
+        /// capacity is copied before the function that decides.
+        pub fn left(&self, taken: u32) -> u32 {
+            left_of(self.capacity, taken)
+        }
+
+        /// Writes into `copies[1]` the record of a new slot, the capacity
+        /// for the first pool or else `copies[0]`, and returns it; none when
+        /// `copies[0]` exceeds the capacity. From a shared table, the
+        /// capacity is copied before the function that decides.
+        pub fn record(&self, copies: &mut [u64; 2], first: bool) -> Option<u64> {
+            record_in(self.capacity, copies, first)
+        }
+    }
+
+    /// Whether both lengths are the capacity.
+    fn fits(capacity: u32, lengths: [usize; 2]) -> bool {
+        lengths[0] as u64 == capacity as u64 && lengths[1] as u64 == capacity as u64
+    }
+
+    /// Writes a free slot of generation 1 into every slot.
+    fn fresh(slots: &mut [Slot]) {
+        let mut index = 0;
+        while index < slots.len() {
+            slots[index] = Slot {
+                state: State::Free,
+                generation: 1,
+            };
+            index += 1;
+        }
+    }
+
+    /// The generation of slot `index`, or none beyond the slice.
+    fn read(slots: &[Slot], index: usize) -> Option<u64> {
+        if index < slots.len() {
+            Some(slots[index].generation)
+        } else {
+            None
+        }
+    }
+
+    /// Whether a slot of the state is free.
+    fn is_free(state: State) -> bool {
+        match state {
+            State::Free => true,
+            _ => false,
+        }
+    }
+
+    /// The lowest free slot below `hi`.
+    fn lowest(slots: &[Slot], hi: u32) -> Option<u32> {
+        let mut index = 0;
+        while index < hi as usize && index < slots.len() {
+            if is_free(slots[index].state) {
+                return Some(index as u32);
+            }
+            index += 1;
+        }
+        None
+    }
+
+    /// Writes the fields of slot `index` as a release does.
+    fn release_in(slots: &mut [Slot], index: usize) -> bool {
+        if index >= slots.len() {
+            return false;
+        }
+        match slots[index].generation.checked_add(1) {
+            Some(next) => {
+                slots[index].state = State::Free;
+                slots[index].generation = next;
+            }
+            None => slots[index].state = State::Retired,
+        }
+        true
+    }
+
+    /// `capacity` less `taken`, or 0 below it.
+    fn left_of(capacity: u32, taken: u32) -> u32 {
+        if taken <= capacity {
+            capacity - taken
+        } else {
+            0
+        }
+    }
+
+    /// The record of a new slot written into `copies[1]`, as
+    /// [`Table::record`] states.
+    fn record_in(capacity: u32, copies: &mut [u64; 2], first: bool) -> Option<u64> {
+        if copies[0] > capacity as u64 {
+            return None;
+        }
+        let record = if first { capacity as u64 } else { copies[0] };
+        copies[1] = record;
+        Some(record)
+    }
+}
+
+/// A buffer of keys and copies whose elements are enumerations with data in
+/// the C layout, as the write-set buffer of the object table: an array of
+/// each of a constant length with a count, a key compared field by field,
+/// a copy passed by value to the function that matches on it, a counter of
+/// 64 bits that wraps, and pages of items checked with `checked_mul`.
+pub mod repr_c_enum_buffer {
+    /// The items of a buffer.
+    pub const CAPACITY: usize = 4;
+
+    /// The key of an item.
+    #[derive(Clone, Copy)]
+    #[repr(C)]
+    pub enum Key {
+        Slot(u8, u32),
+        Counts(u8),
+        Other(u64),
+    }
+
+    /// The copy of an item.
+    #[derive(Clone, Copy)]
+    #[repr(C)]
+    pub enum Item {
+        Value(u64),
+        Pair(u64, u64),
+        Empty,
+    }
+
+    /// The keys, their copies, the count and the items written.
+    #[repr(C)]
+    pub struct Buffer {
+        keys: [Key; CAPACITY],
+        items: [Item; CAPACITY],
+        len: usize,
+        written: u64,
+    }
+
+    impl Buffer {
+        /// An empty buffer.
+        pub fn new() -> Self {
+            Buffer {
+                keys: [Key::Other(0); CAPACITY],
+                items: [Item::Empty; CAPACITY],
+                len: 0,
+                written: 0,
+            }
+        }
+
+        /// Adds the item of a new key; false for a key that the buffer
+        /// holds or a full buffer.
+        pub fn stage(&mut self, key: Key, item: Item) -> bool {
+            if self.holds(key) || self.len >= CAPACITY {
+                return false;
+            }
+            self.keys[self.len] = key;
+            self.items[self.len] = item;
+            self.len += 1;
+            true
+        }
+
+        /// Whether the buffer holds the key.
+        fn holds(&self, key: Key) -> bool {
+            let mut index = 0;
+            while index < self.len && index < CAPACITY {
+                if same(self.keys[index], key) {
+                    return true;
+                }
+                index += 1;
+            }
+            false
+        }
+
+        /// The sum of the values of the items, wrapping, counted in the
+        /// items written; the buffer is then empty.
+        pub fn drain(&mut self) -> u64 {
+            let mut total: u64 = 0;
+            let mut index = 0;
+            while index < self.len && index < CAPACITY {
+                total = total.wrapping_add(value(self.items[index]));
+                self.written = self.written.wrapping_add(1);
+                index += 1;
+            }
+            self.len = 0;
+            total
+        }
+    }
+
+    /// Whether two keys are the same, field by field.
+    fn same(a: Key, b: Key) -> bool {
+        match a {
+            Key::Slot(pool, slot) => match b {
+                Key::Slot(other, other_slot) => pool == other && slot == other_slot,
+                _ => false,
+            },
+            Key::Counts(pool) => match b {
+                Key::Counts(other) => pool == other,
+                _ => false,
+            },
+            Key::Other(number) => match b {
+                Key::Other(other) => number == other,
+                _ => false,
+            },
+        }
+    }
+
+    /// The value of a copy.
+    fn value(item: Item) -> u64 {
+        match item {
+            Item::Value(v) => v,
+            Item::Pair(a, b) => a.wrapping_add(b),
+            Item::Empty => 0,
+        }
+    }
+
+    /// The pages of `items` items of `bytes` bytes, rounded up, or none
+    /// beyond 64 bits; `bytes` is below `2^14`.
+    pub fn pages(items: u64, bytes: u64) -> Option<u64> {
+        let rest = (items % 4096) * bytes;
+        let rest_pages = rest / 4096 + if rest % 4096 == 0 { 0 } else { 1 };
+        match (items / 4096).checked_mul(bytes) {
+            Some(whole) => whole.checked_add(rest_pages),
+            None => None,
+        }
+    }
+}

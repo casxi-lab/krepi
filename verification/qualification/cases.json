@@ -2119,6 +2119,83 @@
       "loop_sources": [
         "option_array_by_value.records_match_loop src/lib.rs"
       ]
+    },
+    {
+      "name": "shared-table-read",
+      "module": "Qual.SharedTableRead",
+      "start_from": [
+        "crate::shared_table_read"
+      ],
+      "expect": "rejected",
+      "diagnostics": [
+        "[Error] Unreachable",
+        "[Warn ] Could not translate the body of function 'formal_qualification::shared_table_read::{formal_qualification::shared_table_read::Table<'a>}::generation because of previous error"
+      ],
+      "external_functions": [],
+      "external_types": [],
+      "loop_sources": []
+    },
+    {
+      "name": "shared-table-join",
+      "module": "Qual.SharedTableJoin",
+      "start_from": [
+        "crate::shared_table_join"
+      ],
+      "expect": "rejected",
+      "diagnostics": [
+        "[Error] Mutable borrows inside shared borrows are not supported yet",
+        "[Error] Unreachable",
+        "[Warn ] Could not translate the body of function 'formal_qualification::shared_table_join::{formal_qualification::shared_table_join::Table<'a>}::check because of previous error",
+        "[Warn ] Could not translate the body of function 'formal_qualification::shared_table_join::{formal_qualification::shared_table_join::Table<'a>}::record because of previous error"
+      ],
+      "external_functions": [],
+      "external_types": [],
+      "loop_sources": []
+    },
+    {
+      "name": "shared-storage-lengths",
+      "module": "Qual.SharedStorageLengths",
+      "start_from": [
+        "crate::shared_storage_lengths"
+      ],
+      "expect": "rejected",
+      "diagnostics": [
+        "[Error] Unreachable",
+        "[Warn ] Could not translate the body of function 'formal_qualification::shared_storage_lengths::fits because of previous error"
+      ],
+      "external_functions": [],
+      "external_types": [],
+      "loop_sources": []
+    },
+    {
+      "name": "table-of-mut-slices",
+      "module": "Qual.TableOfMutSlices",
+      "start_from": [
+        "crate::table_of_mut_slices"
+      ],
+      "expect": "translated",
+      "diagnostics": [],
+      "external_functions": [],
+      "external_types": [],
+      "loop_sources": [
+        "table_of_mut_slices.fresh_loop src/lib.rs",
+        "table_of_mut_slices.lowest_loop src/lib.rs"
+      ]
+    },
+    {
+      "name": "repr-c-enum-buffer",
+      "module": "Qual.ReprCEnumBuffer",
+      "start_from": [
+        "crate::repr_c_enum_buffer"
+      ],
+      "expect": "translated",
+      "diagnostics": [],
+      "external_functions": [],
+      "external_types": [],
+      "loop_sources": [
+        "repr_c_enum_buffer.Buffer.holds_loop src/lib.rs",
+        "repr_c_enum_buffer.Buffer.drain_loop src/lib.rs"
+      ]
     }
   ]
 }
