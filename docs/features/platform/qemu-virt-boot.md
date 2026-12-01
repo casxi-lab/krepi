@@ -366,6 +366,10 @@ input of the walk.
   QEMU virt, not on a Raspberry Pi 5. QEMU's TCG does not model the data
   and instruction caches (an inference from its implementation), so they
   do not establish the effect of a clean or an invalidation on a cache.
+  The cases `boot-memory` and `kernel-memory`, whose images turn the MMU on
+  with the kernel tables of the boot wiring, are described by
+  [`krepi.platform.device-tree`](device-tree.md) and
+  [`krepi.kernel.kernel-memory`](../kernel/kernel-memory.md).
 - **Proofs.** None: no theorem covers the feature, and the boot contract
   lists its code as [open obligations](../../domains/boot-platform/boot/contract.md#open-obligations).
 - **Unverified.** The paths that QEMU's PL011 never takes, a full transmit

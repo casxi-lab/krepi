@@ -24,24 +24,34 @@ The repository holds this README, the krepi logo, the contribution rules,
 the target architecture, the documentation conventions, the proof
 registries, a commit-message hook and the build tooling: a pinned Rust
 toolchain, the kernel and user-space Cargo workspaces and the repository
-checks. The kernel workspace holds an empty ABI crate, the AArch64 processor
-primitives with the cold entry of an image, the exception vectors of EL1,
-the cache and TLB maintenance of the executing CPU and the adapter that
-executes the write plans of the page tables and turns the MMU on, and the
-QEMU virt board support with its PL011 serial console, its exception
-record, its boot wiring of memory, its default image, which boots on QEMU
-virt into EL1, reads the device tree, builds the boot memory map and the
-kernel tables, turns the MMU on with the caches off, writes its boot
-records and echoes its serial input, and test images that take exceptions
-at EL1 and report them, that exercise the cache and TLB maintenance and
-that check the kernel memory with the MMU on; the user-space workspace
-holds an empty SDK crate. A host tooling crate for
-tests holds an ELF reader, report values, a serial port transport, a serial
-link, the serial capture behind `cargo xtask serial-capture`, the QEMU
-runner behind `cargo xtask qemu`, the QEMU boot suite behind
-`cargo xtask qemu-boot` and the parsers of serial records, and a test image
-that the checks boot with the runner. The kernel code and most of the tools
-are ported from the prototype, with their porting records. The proof tools are
+checks. The kernel workspace holds the provable core `krepi-kernel`, with
+its modules `fdt`, `page_tables` and `objects`, an empty ABI crate, the
+AArch64 processor primitives with the cold entry of an image, which drops
+a CPU that enters at EL2 to EL1, the exception vectors of EL1, the GICv2
+driver, the generic timer, the serial console and the exception record
+that the boards share, the cache and TLB maintenance of the executing CPU
+and the adapter that executes the write plans of the page tables and turns
+the MMU on; the QEMU virt board support with its PL011 driver, its boot
+wiring of memory, its default image, which boots on QEMU virt into EL1,
+reads the device tree, builds the boot memory map and the kernel tables,
+turns the MMU on with the caches off, writes its boot records and echoes
+its serial input, and test images that take exceptions at EL1 and report
+them, that exercise the cache and TLB maintenance and that check the
+kernel memory with the MMU on; and the Raspberry Pi 5 board support with
+its UART10 driver, its wiring of the GIC-400 and the physical timer and its
+hand-over from the firmware, and its default image, which
+`cargo xtask image` writes as a flat image for the firmware and which,
+entered at EL2, drops to EL1, reads the device tree that the firmware
+hands over, turns the MMU on with the caches on, checks the memory
+attributes, takes one timer interrupt, writes its records and echoes its
+serial input; the user-space workspace holds an empty SDK crate. A host
+tooling crate for tests holds an ELF reader, report values, a serial port
+transport, a serial link, the serial capture behind
+`cargo xtask serial-capture`, the QEMU runner behind `cargo xtask qemu`, the
+QEMU boot suite behind `cargo xtask qemu-boot` and the parsers of serial
+records, and a test image that the checks boot with the runner. The kernel
+code and most of the tools are ported from the prototype, with their porting
+records. The proof tools are
 pinned by a manifest, a reviewed Aeneas patch and the recipe of a container
 image that CI builds and publishes
 ([formal verification](docs/formal-verification.md#tools)). The device-tree
