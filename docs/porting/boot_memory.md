@@ -108,7 +108,10 @@ are left behind.
   bottom to the end of the image `ReadWrite`, the pages of the tree
   `ReadOnly` and the page of the PL011 and the 128 KiB from the distributor
   to the end of the CPU interface of the GICv2 `Device`, from the
-  constants of the board, with the guard page left out. The legacy code
+  constants of the board, with the guard page left out. It gives the two
+  device windows to `krepi_arch::mmu::layout`, which the boards share
+  ([mmu](mmu.md)), as are `ImageSpans`, which the module re-exports, and
+  the helper of its ranges. The legacy code
   mapped each page of its one boot range in place, with `ReadOnly` for the
   pages of that range outside the image, and the device windows of its
   `Devices`. The parts of the image come from the link symbols; their
