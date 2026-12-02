@@ -24,9 +24,10 @@ module is compiled on the host too, as in the legacy tree, where it was
 also declared without a condition. The cache maintenance by address of
 [cache](cache.md) walks its ranges with `data_lines` and
 `instruction_lines`, new walks of `lines` at the line size that a value of
-`CTR_EL0` gives. `handoff_lines` has no caller in the kernel yet: its
-user is the invalidation of the image that firmware hands over, once the
-MMU and the caches are turned on (planned). The legacy area `src/arch` is
+`CTR_EL0` gives. `handoff_lines` walks the image for
+`invalidate_handoff_image` of [cache](cache.md), the invalidation of the
+image that firmware hands over, before the MMU and the caches are turned
+on. The legacy area `src/arch` is
 ported, as
 [porting](../conventions/porting.md#classification-of-the-legacy-areas)
 classifies it.

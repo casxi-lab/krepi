@@ -88,8 +88,10 @@ Manual.
   Cortex-A76, and the halt of vector 0: the cases `el1-brk`, `el1-fp-trap`,
   `injected-serror`, `timer-irq`, `irq-preserves-registers` and `sp-el0-brk`
   of `cargo xtask qemu-boot`, in CI.
-- The same vectors on the Pi 5, after its EL2 to EL1 entry, on the HIL bench
-  (planned).
+- The IRQ entry of the vectors on the Pi 5, after its EL2 to EL1 entry: the
+  timer interrupt of the Raspberry Pi 5 default image, the entry
+  `pi5-default` on the bench.
+- The other vectors on the Pi 5, on the HIL bench (planned).
 
 ## Not carried over
 

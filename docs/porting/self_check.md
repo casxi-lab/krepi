@@ -79,8 +79,8 @@ Architecture Reference Manual, and an example of the feature document.
 
 | Change | Evidence |
 | --- | --- |
-| The CPU identity record names `REVIDR_EL1` and follows the record of the tree | The record `CASXI_CPU` of the entry `pi5-default` on the bench (planned) |
-| The image checks the control registers, five translations and the image with the caches on, and writes each check with its readings | `self_check::tests`; the three check records of the entry `pi5-default`, each without a failure (planned) |
+| The CPU identity record names `REVIDR_EL1` and follows the record of the tree | The record `CASXI_CPU` of the entry `pi5-default` on the bench |
+| The image checks the control registers, five translations and the image with the caches on, and writes each check with its readings | `self_check::tests`; the three check records of the entry `pi5-default`, each without a failure |
 
 ## Hardware evidence to re-obtain
 

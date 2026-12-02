@@ -173,10 +173,10 @@ steps.
   console of the contract: the case `kernel-memory` of
   `cargo xtask qemu-boot`, in CI, and the same tables at three cold boots,
   the case `boot-memory`.
-- With the caches on, on a Raspberry Pi 5 of 8 GB with its board support
-  and bench runs (planned): the values of `MAIR_EL1`, `TCR_EL1` and
-  `SCTLR_EL1` for Write-Back memory after the cache maintenance of the
-  board.
+- With the caches on, on a Raspberry Pi 5 of 8 GB with its board support:
+  the values of `MAIR_EL1`, `TCR_EL1` and `SCTLR_EL1` for Write-Back memory
+  after the cache maintenance of the board, the check `control-registers`
+  of its default image, the entry `pi5-default` on the bench.
 
 ## Not carried over
 

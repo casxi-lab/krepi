@@ -112,7 +112,7 @@ that gives its line size and its limit are held by the tests of
 | Change | Evidence |
 | --- | --- |
 | The data cache invalidation takes any range of at most 64 KiB, with unaligned ends, without the checks of an image handoff | The case `invalidate-to-poc` of `cargo xtask qemu-boot`, which runs it over a range with unaligned ends |
-| The invalidation of the handed-over image does not assert the state of the CPU, which its caller vouches for | The cache-on checks of the Raspberry Pi 5 default image on the bench, which read the image after the caches are on (planned) |
+| The invalidation of the handed-over image does not assert the state of the CPU, which its caller vouches for | The cache-on checks of the Raspberry Pi 5 default image, the entry `pi5-default` on the bench, which read the image after the caches are on |
 | A range that is empty, wraps or exceeds 64 KiB is refused before any maintenance in all three range functions, which panic; the legacy handoff invalidation was bounded by the platform window instead | The host tests of `cache_range::lines`, `data_lines` and `instruction_lines`, the walks that each range function calls before any maintenance, `cache_range::tests::ex8_an_empty_or_oversized_range_is_refused` among them, which show that the walk refuses the range; no test takes the panic itself |
 
 ## Hardware evidence to re-obtain
@@ -122,20 +122,25 @@ that gives its line size and its limit are held by the tests of
   `code-publication` of `cargo xtask qemu-boot`, in CI. QEMU does not model
   the data and instruction caches, so they show the execution and the TLB
   invalidation, not the effect on a cache.
+- The invalidation of the image that the Pi 5 firmware hands over, before
+  the MMU and the caches are on, and the reads of the image after it: the
+  check `image-maintenance` of the Raspberry Pi 5 default image, the entry
+  `pi5-default` on the bench.
 - The clean, the invalidations and the publication of code with the MMU and
-  the caches on, and the invalidation of the image that the Pi 5 firmware
-  hands over, on the Pi 5 with its board support and bench runs (planned).
-  The prototype verified the publication of code in an image with the MMU
-  and the caches on; krepi obtains that again with the code that turns them
-  on.
+  the caches on, on the Pi 5 with its board support and bench runs
+  (planned). The prototype verified the publication of code in an image
+  with the MMU and the caches on; krepi obtains that again with the code
+  that turns them on.
 
 ## Not carried over
 
 - `invalidate_at_reset`, the invalidation of the data and unified caches by
-  set and way at a cold reset, which comes with the code that turns the MMU
-  and the caches on (planned).
-- `line_sizes`, which comes with the first code that needs both line sizes
-  (planned).
+  set and way at a cold reset: the image that turns the MMU and the caches
+  on invalidates its own range by address with `invalidate_handoff_image`
+  and relies on the firmware for the rest, a convention of the
+  [trusted boundary](../formal-verification.md#trusted-boundary).
+- `line_sizes`: the walks of [cache_range](cache_range.md) take each line
+  size from the value of `CTR_EL0` that they are given.
 - From `invalidate_handoff_image`: its assertions of the MMU and the caches
   off and of the masked exceptions, which its `# Safety` section states.
 - The legacy feature annotation `system.platform.physical-entry`.

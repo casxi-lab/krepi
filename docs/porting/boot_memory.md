@@ -159,10 +159,11 @@ written from the contract.
   the counts at three cold boots, the case `boot-memory`; and the edges of
   the direct map, the faults of the layout and the `Device` console, the
   case `kernel-memory`; all of `cargo xtask qemu-boot`, in CI.
-- On a Raspberry Pi 5 of 8 GB, with the board support of that board
-  (planned): the tree that the firmware hands over, its boot memory map and
-  the kernel tables of the whole RAM, with the firmware, EEPROM and BL31
-  versions of the bench.
+- On a Raspberry Pi 5 of 8 GB, with the board support of that board: the
+  tree that the firmware hands over, its boot memory map and the kernel
+  tables of the whole RAM, in the default image of the board, the entry
+  `pi5-default` of the HIL regression list on the bench, with the firmware,
+  EEPROM and BL31 versions of the registry row that its run cites.
 
 ## Not carried over
 

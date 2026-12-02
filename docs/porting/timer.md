@@ -60,7 +60,7 @@ The instructions of the virtual timer are those of the legacy QEMU code.
 
 | Change | Evidence |
 | --- | --- |
-| `stop_physical` and `arm_physical` do not read `CNTP_CTL_EL0` back, where the Pi 5 driver disabled the timer and failed when the value read back differed | The timer interrupt of the Raspberry Pi 5 default image on the bench, which comes once and stops (planned) |
+| `stop_physical` and `arm_physical` do not read `CNTP_CTL_EL0` back, where the Pi 5 driver disabled the timer and failed when the value read back differed | The timer interrupt of the Raspberry Pi 5 default image, the entry `pi5-default` on the bench, which comes once and stops |
 
 ## Hardware evidence to re-obtain
 
@@ -69,7 +69,7 @@ The instructions of the virtual timer are those of the legacy QEMU code.
   period after the first, and `irq-preserves-registers` of
   `cargo xtask qemu-boot`, in CI.
 - The physical timer of the Raspberry Pi 5, which interrupts as interrupt
-  30, with its board support on the bench (planned).
+  30, with its board support: the entry `pi5-default` on the bench.
 
 ## Not carried over
 

@@ -189,8 +189,8 @@ of its modules, which their records list.
 
 | Change | Evidence |
 | --- | --- |
-| The image writes its records in the order of the Changes, with the build-id, the entry, the tree, the CPU, the checks, the interrupt and the settings of the UART, in place of the legacy banner and diagnostic records | The markers of the entry `pi5-default` of the HIL regression list on the bench (planned) |
-| After `CASXI_READY` the image echoes each received byte and no byte triggers a command | The step of the entry `pi5-default`, which sends a line and expects its echo (planned) |
+| The image writes its records in the order of the Changes, with the build-id, the entry, the tree, the CPU, the checks, the interrupt and the settings of the UART, in place of the legacy banner and diagnostic records | The markers of the entry `pi5-default` of the HIL regression list on the bench |
+| After `CASXI_READY` the image echoes each received byte and no byte triggers a command | The step of the entry `pi5-default`, which sends a line and expects its echo |
 | The image ends at or below `0x1000_0000`, below the window of the tree | The assertion of `link.ld`, which fails the link of a larger image |
 | An exception other than the IRQ of the timer writes its record and halts | No test: the default image takes no other exception |
 | The test build checks the publication of code, a page change and the invalidation to the point of coherency with the caches on, and writes each check with its readings | The markers of the entry `pi5-test` of the HIL regression list on the bench (planned) |

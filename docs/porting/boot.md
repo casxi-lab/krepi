@@ -101,7 +101,7 @@ that the installed vectors take their exceptions.
 
 | Change | Evidence |
 | --- | --- |
-| A boot CPU at EL2 whose EL2 is little-endian with its MMU and caches off drops to EL1 and enters Rust, where the QEMU entry parked it | The entry record of the Raspberry Pi 5 default image on the bench, with the level of the entry and the bits of `SCTLR_EL2` (planned) |
+| A boot CPU at EL2 whose EL2 is little-endian with its MMU and caches off drops to EL1 and enters Rust, where the QEMU entry parked it | The entry record of the Raspberry Pi 5 default image, the entry `pi5-default` on the bench, with the level of the entry and the bits of `SCTLR_EL2` |
 | EL1 and EL0 reach the performance monitors without a trap to EL2, where the Pi 5 entry trapped them | None yet: the first run on the Raspberry Pi 5 of the EL0 controls of the address-space contract, whose read of `PMUSERENR_EL0` at EL0 traps to EL2 under TPM 1 (planned) |
 
 ## Hardware evidence to re-obtain
@@ -114,7 +114,7 @@ that the installed vectors take their exceptions.
   startup.
 - The drop from EL2 to EL1 on the Raspberry Pi 5, at the firmware of a row
   of the [firmware and lab registry](../../hil/registry.toml): the entry
-  record of its default image on the bench (planned).
+  record of its default image, the entry `pi5-default` on the bench.
 
 ## Not carried over
 

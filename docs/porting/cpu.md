@@ -74,7 +74,9 @@ and `revision_id` and the two constants are new.
   checks and the CPU identity record of the case `cold-boot-echo` of
   `cargo xtask qemu-boot` obtain.
 - The same reads on the Pi 5, after its EL2 to EL1 entry, with
-  `REVIDR_EL1` and `CNTPCT_EL0`, on the HIL bench (planned).
+  `REVIDR_EL1` and `CNTPCT_EL0`: the initialization checks and the CPU
+  identity record of the Raspberry Pi 5 default image, the entry
+  `pi5-default` on the bench.
 
 ## Not carried over
 

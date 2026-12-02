@@ -128,8 +128,10 @@ No expected value changed.
 - The records and the echo on QEMU virt with one Cortex-A76, which the case
   `cold-boot-echo` of `cargo xtask qemu-boot` obtains. QEMU's PL011 never
   refuses a byte, so the bounds are shown by the host tests only.
-- The bounds on the Pi 5 UART, with its own values, on the HIL bench
-  (planned).
+- The records and the echo on the Raspberry Pi 5 through UART10, which
+  transmits at the speed that its firmware set, within the console bounds
+  of the board, which hold the values of QEMU virt: the entry `pi5-default`
+  on the bench, which forbids `CASXI_UART_FAIL`.
 
 ## Not carried over
 
