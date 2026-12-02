@@ -46,11 +46,16 @@ classifies it.
   0, masks and clears the interrupts, turns DMA off, clears the receive
   errors, enables the UART with its transmitter and receiver without flow
   control, and completes the writes with `DSB SY` and `ISB`, as the legacy
-  `init` did. It does not write the line control: the legacy `init` wrote
-  `UARTLCR_H` with 8N1 and the FIFOs on, here the line control of the
-  firmware, whose 8N1 the check accepts, stays as it was, with its FIFOs
-  on or off. `init` returns the settings, which the image writes in
-  `CASXI_UART`, in place of the record `CASXI_PI5_UART` at the takeover.
+  `init` did. Before the barriers it reads and discards the received bytes
+  until the receive FIFO is empty, at most `DISCARD_READS`, 64, twice the
+  32 entries of the FIFO, and clears the receive errors again, which the
+  legacy `init` did not: a byte that arrived before the takeover would
+  otherwise be echoed first. It does not write the line control: the
+  legacy `init` wrote `UARTLCR_H` with 8N1 and the FIFOs on, here the line
+  control of the firmware, whose 8N1 the check accepts, stays as it was,
+  with its FIFOs on or off. `init` returns the settings, which the image
+  writes in `CASXI_UART`, in place of the record `CASXI_PI5_UART` at the
+  takeover.
 - **Bytes.** `try_put` is unchanged but for the console lease of the
   kernel adapter, which is not ported. `get` is `read_byte`: the next
   byte, or the error flags of a byte received with an error, which it
@@ -84,6 +89,7 @@ feature document.
 | The line control of the firmware is kept: `UARTLCR_H` is not written | `uart10::tests::a_transmitting_8n1_line_is_accepted_whatever_its_divisors`, which accepts the line without the FIFOs; the record `CASXI_UART` of the entry `pi5-default`, with the line control read (planned) |
 | The console writes are bounded by attempts per byte and by a window on the counter, with the failure marker | The host tests of `krepi_arch::console` ([console](console.md)) |
 | The settings are written in `CASXI_UART` before `CASXI_READY`, not at the takeover | The order of the markers of the entry `pi5-default` (planned) |
+| The bytes received before the takeover are discarded | The echo step of the entry `pi5-default`, whose response is the first line after the send (planned) |
 
 ## Hardware evidence to re-obtain
 

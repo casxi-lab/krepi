@@ -131,9 +131,10 @@ interrupt, write the EEPROM or the SD card, or run on QEMU.
   control register, and halts without a record when they are not those of
   a transmitting 8N1 line or when the UART does not finish transmitting
   the output of the firmware within one million reads. It never writes the
-  divisors or the line control. The console bounds are those of QEMU virt:
-  one million attempts per byte, 250 ms per record and one million
-  attempts for the failure marker, on `CNTPCT_EL0`.
+  divisors or the line control, and it discards at most 64 bytes that
+  arrived before it took the UART over. The console bounds are those of
+  QEMU virt: one million attempts per byte, 250 ms per record and one
+  million attempts for the failure marker, on `CNTPCT_EL0`.
 - **Checks.** The image requires a cleared BSS, an initialized data
   section, EL1, the MMU and the caches off, a Cortex-A76 of any variant and
   revision, little-endian data at EL1 and FP/SIMD trapping; a check that
@@ -353,7 +354,8 @@ Non-cacheable attribute of QEMU virt, gives the failure bit 4.
 - **Unverified.** The publication of code, the TLB invalidation of a page
   and the invalidation to the point of coherency with the caches on; the
   fault paths and the panics on the board; a tree of another RAM model;
-  the drain bound of UART10 and an interrupt that is active at the setup.
+  the drain bound and the discard of UART10 and an interrupt that is active
+  at the setup.
 
 ## Limitations
 

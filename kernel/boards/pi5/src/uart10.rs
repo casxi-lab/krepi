@@ -13,7 +13,8 @@
 //! transmitting 8N1 line, which says nothing of the baud rate itself, and
 //! then only disables the UART, masks and clears its interrupts, turns DMA
 //! off, clears the receive errors and enables the UART with its
-//! transmitter and receiver, without flow control. It reaches the UART at
+//! transmitter and receiver, without flow control, and discards the bytes
+//! that it received before the kernel took it over. It reaches the UART at
 //! its CPU physical address, not through the PCIe bus, as Device memory
 //! with the MMU off or through the `Device` mapping of the kernel tables.
 //! One CPU owns the device. An exception dispatch writes the exception
@@ -91,9 +92,15 @@ const ENABLED: u32 = 1 | (1 << 8) | (1 << 9);
 
 /// How often [`init`] reads the flag register while the UART is still
 /// transmitting the output of the firmware, a platform parameter of the
-/// Raspberry Pi 5 that the 16 bytes of a FIFO at 115200 baud never use up.
+/// Raspberry Pi 5 that the 32 bytes of a FIFO at 115200 baud never use up.
 #[cfg(all(target_arch = "aarch64", target_os = "none"))]
 const DRAIN_POLLS: usize = 1_000_000;
+
+/// How many bytes [`init`] reads at most from the receive FIFO to discard
+/// them, a platform parameter of the Raspberry Pi 5: twice the 32 entries
+/// of the FIFO of UART10, so that bytes still arriving cannot hold it.
+#[cfg(all(target_arch = "aarch64", target_os = "none"))]
+const DISCARD_READS: usize = 64;
 
 /// The settings that the firmware left in UART10.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -149,8 +156,11 @@ fn write(offset: usize, value: u32) {
 /// the UART finishes transmitting within [`DRAIN_POLLS`] reads. Then it
 /// disables the UART, masks and clears its interrupts, turns DMA off,
 /// clears the receive errors and enables the UART with its transmitter and
-/// receiver, without flow control, followed by `DSB SY` and `ISB`. It never
-/// writes the divisors or the line control.
+/// receiver, without flow control. It reads and discards the received bytes
+/// until the receive FIFO is empty, at most [`DISCARD_READS`] of them, so
+/// that the echo starts with no byte that came before the takeover, clears
+/// the receive errors again and completes the writes with `DSB SY` and
+/// `ISB`. It never writes the divisors or the line control.
 #[cfg(all(target_arch = "aarch64", target_os = "none"))]
 pub fn init() -> Settings {
     let settings = Settings {
@@ -176,9 +186,17 @@ pub fn init() -> Settings {
     write(ICR, 0x7ff);
     write(ECR, 0);
     write(CR, ENABLED);
+    let mut reads = 0;
+    while reads < DISCARD_READS && read(FR) & RX_EMPTY == 0 {
+        let _ = read(DR);
+        reads += 1;
+    }
+    write(ECR, 0);
     // SAFETY: the barriers complete the writes to the UART before the first
     // byte is polled; they touch no memory, the stack or the flags, and the
-    // asm is not `nomem`, so the compiler keeps the writes before it.
+    // asm is not `nomem`, so the compiler keeps the writes before it. The
+    // accesses before them reach the one device in program order, as Device
+    // memory keeps them.
     unsafe { core::arch::asm!("dsb sy", "isb", options(nostack, preserves_flags)) };
     settings
 }
