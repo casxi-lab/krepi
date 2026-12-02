@@ -95,7 +95,7 @@ component.
 | `krepi_arch::exception::Class::of`, `Class::name` and `exception_class` | Functions, host-testable | The exception record | [Records](#records) |
 | `krepi_qemu_virt::irq::init` and `handle` | Functions | The test images that take an interrupt: their `kernel_main` and their dispatch | [Interrupts](#interrupts) |
 | `krepi_arch::gic::Gic::new` | `unsafe` function | The interrupt wiring of a board and the test images | [Interrupts](#interrupts) |
-| `krepi_arch::gic::Gic::init`, which returns a `View` or an `Active`, `enable_ppi`, `acknowledge`, `end` and `disable`, `krepi_arch::gic::barrier` and `interrupt_id` | Functions | The interrupt wiring of a board and the test images | [Interrupts](#interrupts) |
+| `krepi_arch::gic::Gic::init`, which returns a `View` or an `Active`, `enable_ppi`, `ppi_state`, which returns a `PpiState`, `acknowledge`, `end` and `disable`, `krepi_arch::gic::barrier` and `interrupt_id` | Functions | The interrupt wiring of a board and the test images | [Interrupts](#interrupts) |
 | `krepi_arch::timer::stop_virtual`, `arm_virtual`, `stop_physical` and `arm_physical` | Functions | The interrupt wiring of a board and the test images | [Interrupts](#interrupts) |
 | `krepi_arch::cpu::exception_level`, `main_id`, `revision_id`, `system_control`, `counter_frequency`, `virtual_counter`, `physical_counter` and `cpacr`, and the constants `MIDR_PART_MASK` and `MIDR_CORTEX_A76` | Functions and constants | Kernel code at EL1 | [Processor registers](#processor-registers) |
 | `krepi_arch::cpu::halt` | Function | Fatal paths | [Processor registers](#processor-registers) |
@@ -286,8 +286,11 @@ The frame is the `repr(C)` structure `Frame` of `krepi_arch::exception`,
   interrupts of group 0 are invisible, and a board relies on its firmware
   to have put its interrupts in group 1. `Gic::enable_ppi` clears the
   pending state of a PPI, sets its priority, makes it level-sensitive and
-  enables it. `Gic::enable_ppi` with an ID that is not a PPI, and
-  `Gic::disable` with a special ID, panic before any access.
+  enables it. `Gic::ppi_state` reads back the enable bit and the priority
+  byte of a PPI and writes nothing; in the Non-secure view both read as
+  zero for an interrupt of group 0. `Gic::enable_ppi` and `Gic::ppi_state`
+  with an ID that is not a PPI, and `Gic::disable` with a special ID, panic
+  before any access.
 - `irq::handle` runs in the dispatch of an IRQ with every exception masked.
   It acknowledges the interrupt with `GICC_IAR`. A special ID, 1020 to 1023,
   returns without an end of interrupt. The timer interrupt re-arms the

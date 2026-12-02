@@ -92,6 +92,17 @@ pub struct Active {
     pub intid: u32,
 }
 
+/// What the distributor reads back for a private peripheral interrupt of
+/// the executing CPU: its enable bit and its priority byte. In the
+/// [`View::NonSecure`] view both read as zero for an interrupt of group 0.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct PpiState {
+    /// Its bit of `GICD_ISENABLER0`.
+    pub enabled: bool,
+    /// Its byte of `GICD_IPRIORITYRn`, as the view shows it.
+    pub priority: u8,
+}
+
 /// The interrupt ID in a value of `GICC_IAR`, bits 0 to 9.
 pub const fn interrupt_id(iar: u32) -> u32 {
     iar & 0x3ff
@@ -189,6 +200,24 @@ impl Gic {
         let edge = 2 << ((index % 16) * 2);
         write(config_word, read(config_word) & !edge);
         write(self.distributor + GICD_ISENABLER, bit);
+    }
+
+    /// Reads back the enable bit and the priority byte of the private
+    /// peripheral interrupt `intid`, 16 to 31, of the executing CPU, and
+    /// writes nothing.
+    ///
+    /// # Panics
+    ///
+    /// Panics when `intid` is not a PPI, before any access.
+    pub fn ppi_state(&self, intid: u32) -> PpiState {
+        assert!((16..32).contains(&intid), "a PPI is 16 to 31");
+        let index = intid as usize;
+        let enables = read(self.distributor + GICD_ISENABLER);
+        let priorities = read(self.distributor + GICD_IPRIORITYR + (index & !3));
+        PpiState {
+            enabled: enables & (1 << (intid % 32)) != 0,
+            priority: (priorities >> ((index % 4) * 8)) as u8,
+        }
     }
 
     /// Acknowledges the highest-priority pending interrupt: the value of

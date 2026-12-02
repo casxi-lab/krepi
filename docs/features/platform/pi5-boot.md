@@ -105,7 +105,8 @@ interrupt, write the EEPROM or the SD card, or run on QEMU.
   `resources::binding`; `krepi_pi5::interrupts` wires the GIC-400 and the
   physical timer; `krepi_pi5::self_check` evaluates the checks of the
   image. Of `krepi-arch`, the cold entry drops from EL2,
-  `gic::Gic::init` gives the Non-secure view, `timer::stop_physical` and
+  `gic::Gic::init` gives the Non-secure view, `Gic::ppi_state` reads an
+  enable bit and a priority back, `timer::stop_physical` and
   `arm_physical` drive the physical timer, `cpu::revision_id` and
   `physical_counter` read `REVIDR_EL1` and `CNTPCT_EL0`, and
   `cache::invalidate_handoff_image` invalidates the image. The
@@ -171,8 +172,11 @@ interrupt, write the EEPROM or the SD card, or run on QEMU.
   frequency divided by 100. An interrupt that is active at the setup is
   reported with `CASXI_GIC_ACTIVE` and a panic. `interrupts::wait` unmasks
   IRQs for at most 1,000 ms; the dispatch acknowledges the interrupt,
-  stops the timer, so that exactly one interrupt comes, and ends it. The
-  image requires exactly one interrupt, 30.
+  stops the timer, so that exactly one interrupt comes, and ends it.
+  `CASXI_IRQ` also writes the enable bit and the priority of interrupt 30
+  that `interrupts::init` read back after the setup: 1 and `0x80` when the
+  firmware put it in group 1, 0 and `0x00` in group 0. The image requires
+  exactly one interrupt, 30.
 - **Exceptions.** The dispatch returns from an IRQ through
   `interrupts::handle`; any other exception writes the exception record and
   `CASXI_HALTED` and halts.
@@ -340,9 +344,9 @@ Non-cacheable attribute of QEMU virt, gives the failure bit 4.
   markers: every record in order, the entry at EL2 with EE, M, C and I
   clear and `_start` at `0x8_0000`, the tree at `0x1000_0000`, a
   Cortex-A76, the three checks without a failure, one interrupt 30 in the
-  Non-secure view, then the echo of one line; and records the values of
-  the registers. Its receipt, kept in the private bench instance, is the
-  evidence; none is cited by this document yet.
+  Non-secure view, enabled at `0x80`, then the echo of one line; and
+  records the values of the registers. Its receipt, kept in the private
+  bench instance, is the evidence; none is cited by this document yet.
 - **Proofs.** None: no theorem covers the feature, and the boot contract
   lists its code as
   [open obligations](../../domains/boot-platform/boot/contract.md#open-obligations).

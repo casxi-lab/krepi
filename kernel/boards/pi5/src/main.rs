@@ -297,7 +297,9 @@ mod image {
     }
 
     /// Sets the GIC-400 and the physical timer up, waits for one timer
-    /// interrupt for at most `INTERRUPT_WAIT_MS` and writes its record.
+    /// interrupt for at most `INTERRUPT_WAIT_MS` and writes its record, with
+    /// the enable bit and the priority of the timer interrupt that the setup
+    /// read back.
     ///
     /// # Panics
     ///
@@ -306,20 +308,24 @@ mod image {
     /// taken once` unless the dispatch took exactly one interrupt, the timer
     /// interrupt.
     fn take_interrupt() {
-        if let Err(active) = interrupts::init() {
-            uart10::print(format_args!("CASXI_GIC_ACTIVE intid={}\n", active.intid));
-            panic!("interrupt active at GIC setup");
-        }
+        let state = match interrupts::init() {
+            Ok(state) => state,
+            Err(active) => {
+                uart10::print(format_args!("CASXI_GIC_ACTIVE intid={}\n", active.intid));
+                panic!("interrupt active at GIC setup");
+            }
+        };
         let wait = window_ticks(cpu::counter_frequency(), INTERRUPT_WAIT_MS);
         let taken = interrupts::wait(cpu::physical_counter().wrapping_add(wait));
+        let (count, enabled, priority) = (taken.count, u8::from(state.enabled), state.priority);
         match taken.intid {
             Some(intid) => uart10::print(format_args!(
-                "CASXI_IRQ intid={intid} count={} view=non-secure\n",
-                taken.count
+                "CASXI_IRQ intid={intid} count={count} view=non-secure enabled={enabled} \
+                 priority={priority:#04x}\n"
             )),
             None => uart10::print(format_args!(
-                "CASXI_IRQ intid=none count={} view=non-secure\n",
-                taken.count
+                "CASXI_IRQ intid=none count={count} view=non-secure enabled={enabled} \
+                 priority={priority:#04x}\n"
             )),
         }
         assert!(

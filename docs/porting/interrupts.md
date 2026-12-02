@@ -32,10 +32,14 @@ classifies it.
 - **Setup.** `init` stops the physical timer, sets the GIC-400 up with
   `Gic::init`, requires its Non-secure view, enables interrupt 30 with
   `Gic::enable_ppi` at priority `0x80`, where the legacy driver gave it
-  `0x40` under a priority mask of `0x80`, arms the timer one period from now
-  and completes the writes with the barrier. It returns `Active` when the
-  GIC finds an active interrupt, which the image reports with
-  `CASXI_GIC_ACTIVE` and a panic, in place of the record
+  `0x40` under a priority mask of `0x80`, reads back the enable bit and
+  the priority of interrupt 30 with `Gic::ppi_state`, arms the timer one
+  period from now and completes the writes with the barrier. It returns
+  the read-back without a check, in place of the checks of the legacy
+  driver ([gic](gic.md)): it shows whether the firmware put the interrupt
+  in group 1, and the image writes it in `CASXI_IRQ`. It returns
+  `Active` when the GIC finds an active interrupt, which the image reports
+  with `CASXI_GIC_ACTIVE` and a panic, in place of the record
   `CASXI_PHYSICAL_IRQ_FAIL` and the panic of the legacy `init`; it writes
   no record of the setup, in place of `CASXI_PHYSICAL_IRQ`. It leaves IRQs
   masked, where the legacy `init` unmasked them.
@@ -72,7 +76,7 @@ bare-metal target.
 
 | Change | Evidence |
 | --- | --- |
-| The default image takes one timer interrupt, after which the timer is stopped | The record `CASXI_IRQ intid=30 count=1 view=non-secure` of the entry `pi5-default` on the bench (planned) |
+| The default image takes one timer interrupt, after which the timer is stopped | The record `CASXI_IRQ intid=30 count=1 view=non-secure enabled=1 priority=0x80` of the entry `pi5-default` on the bench (planned) |
 | IRQs stay masked after the setup and are unmasked only while `wait` waits | The same record, which follows the check records |
 | An interrupt that is active at the setup is reported and the image panics | No test: the firmware leaves no interrupt active at the hand-over; the entry `pi5-default` forbids `CASXI_GIC_ACTIVE` (planned) |
 

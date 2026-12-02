@@ -10,16 +10,18 @@
 //! of the board. EL1 runs Non-secure, so the GIC-400 shows it its
 //! Non-secure view: the firmware has put the interrupt of the timer in
 //! group 1, which that view cannot read or change, and an interrupt of
-//! group 0 never arrives. [`init`] runs with IRQs masked and leaves them
-//! masked; [`wait`] unmasks them until the interrupt has come or a deadline
-//! has passed, and the exception dispatch of the image calls [`handle`].
+//! group 0 never arrives; the enable bit and the priority that [`init`]
+//! reads back show which group the interrupt is in. [`init`] runs with IRQs
+//! masked and leaves them masked; [`wait`] unmasks them until the interrupt
+//! has come or a deadline has passed, and the exception dispatch of the
+//! image calls [`handle`].
 //! One CPU uses the module. It is compiled only for the bare-metal target.
 
 use core::arch::asm;
 use core::sync::atomic::{AtomicU32, Ordering};
 
 use crate::{GIC_CPU, GIC_DISTRIBUTOR, TIMER_INTID, TIMER_PRIORITY, TIMER_RATE};
-use krepi_arch::gic::{self, Active, Gic, View};
+use krepi_arch::gic::{self, Active, Gic, PpiState, View};
 use krepi_arch::{cpu, timer};
 
 /// The GIC-400 of the Raspberry Pi 5.
@@ -73,7 +75,11 @@ fn period() -> u64 {
 /// Sets the interrupts up with IRQs left masked: stops the physical timer,
 /// sets the GIC-400 up with the timer interrupt the only enabled interrupt,
 /// level-sensitive at [`TIMER_PRIORITY`], and arms the physical timer for
-/// one period from now. The view of the GIC is returned.
+/// one period from now. It returns the enable bit and the priority of the
+/// timer interrupt as the distributor reads them back after the setup,
+/// without checking them: enabled at [`TIMER_PRIORITY`] when the firmware
+/// has put the interrupt in group 1, and as zero, disabled at priority 0,
+/// when it is in group 0, which the Non-secure view hides.
 ///
 /// # Errors
 ///
@@ -85,7 +91,7 @@ fn period() -> u64 {
 /// Panics with `GIC-400 not in its Non-secure view` when the GIC shows EL1
 /// a view without the Security Extensions, which the GIC-400 of the board
 /// never does.
-pub fn init() -> Result<View, Active> {
+pub fn init() -> Result<PpiState, Active> {
     timer::stop_physical();
     let view = GIC.init()?;
     assert!(
@@ -93,9 +99,10 @@ pub fn init() -> Result<View, Active> {
         "GIC-400 not in its Non-secure view"
     );
     GIC.enable_ppi(TIMER_INTID, TIMER_PRIORITY);
+    let state = GIC.ppi_state(TIMER_INTID);
     timer::arm_physical(cpu::physical_counter().wrapping_add(period()));
     gic::barrier();
-    Ok(view)
+    Ok(state)
 }
 
 /// Unmasks IRQs until [`handle`] has taken an interrupt or the physical

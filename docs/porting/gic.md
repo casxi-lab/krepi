@@ -77,6 +77,13 @@ classifies them.
   by fixed amounts that held for interrupt 27 only. It panics before any
   access for an ID that is not a PPI, and `Gic::disable` for a special ID,
   so that no ID reaches a register outside the distributor's frame.
+- `Gic::ppi_state` reads back the enable bit and the priority byte of a
+  PPI, as the Pi 5 driver read back those of the timer interrupt after its
+  writes, but checks neither and writes nothing: in the `NonSecure` view
+  both read as zero for an interrupt of group 0, so the reading shows the
+  group that the firmware gave the interrupt, which the Raspberry Pi 5
+  wiring [interrupts](interrupts.md) records. It panics before any access
+  for an ID that is not a PPI.
 - `Gic::acknowledge`, `Gic::end` and `Gic::disable` are the accesses of the
   legacy `handle_local` to `GICC_IAR`, `GICC_EOIR` and `GICD_ICENABLER`;
   `interrupt_id` and `SPECIAL` name the interrupt ID field and the first
@@ -129,10 +136,11 @@ bare-metal target.
   in `GICD_PIDR2` and `GICC_IIDR`, of the spans of the register frames, of
   the state of the CPU and of the translations of the frames with `AT`,
   which the `# Safety` section of `Gic::new` and the boot wiring of a board
-  stand for; the read-backs of the control registers, of the enables, of
-  the priority, configuration and pending state of the timer interrupt and
-  of the priority mask after the writes; the lowest priority and the
-  cleared pending state of the SGIs and the bypass-disable bits of
+  stand for; the read-backs of the control registers, of the configuration
+  and pending state of the timer interrupt and of the priority mask after
+  the writes, and the checks of all the read-backs, those of the enable and
+  the priority that `Gic::ppi_state` reads among them; the lowest priority
+  and the cleared pending state of the SGIs and the bypass-disable bits of
   `GICC_CTLR`; the timer interrupt and its priority inside the driver,
   which a board gives `Gic::enable_ppi`; `has_pending`, `shutdown`,
   `snapshot` with `GicReport`; the configuration, enable and drain of SPIs,

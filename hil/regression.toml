@@ -64,11 +64,12 @@ order = [{ markers = ["board.bootloader", "board.network_boot", "board.os_start"
 # device_tree_address of config.txt; a Cortex-A76 with its revision ID; the
 # three checks of the memory attributes and the invalidation of the image
 # with the caches on, without a failure; one interrupt of the physical
-# timer, 30, through the Non-secure view of the GIC-400; the settings of
-# UART10 that the firmware left; and the ready record. The step then sends
-# a line, which the image echoes back. The values record what each cold
-# boot read. No panic, exception, failed console write, halt or active
-# interrupt at the setup of the GIC may appear.
+# timer, 30, through the Non-secure view of the GIC-400, which reads back
+# enabled at priority 0x80, as in group 1; the settings of UART10 that the
+# firmware left; and the ready record. The step then sends a line, which
+# the image echoes back. The values record what each cold boot read. No
+# panic, exception, failed console write, halt or active interrupt at the
+# setup of the GIC may appear.
 [[entries]]
 name = "pi5-default"
 image = "krepi-pi5"
@@ -86,7 +87,7 @@ markers = [
   { name = "control", line = '^CASXI_CHECK name=control-registers failures=0x0{16} sctlr=0x[0-9a-f]{16} mair=0x[0-9a-f]{16} tcr=0x[0-9a-f]{16}$' },
   { name = "translations", line = '^CASXI_CHECK name=translations failures=0x0{16} text=0x[0-9a-f]{16} data=0x[0-9a-f]{16} stack=0x[0-9a-f]{16} uart=0x[0-9a-f]{16} gic=0x[0-9a-f]{16}$' },
   { name = "maintenance", line = '^CASXI_CHECK name=image-maintenance failures=0x0{16} start=0x0000000000080000 end=0x[0-9a-f]{16}$' },
-  { name = "interrupt", line = '^CASXI_IRQ intid=30 count=1 view=non-secure$' },
+  { name = "interrupt", line = '^CASXI_IRQ intid=30 count=1 view=non-secure enabled=1 priority=0x80$' },
   { name = "uart", line = '^CASXI_UART ibrd=[0-9]+ fbrd=[0-9]+ lcrh=0x[0-9a-f]{2} cr=0x[0-9a-f]{4}$' },
   { name = "ready", line = '^CASXI_READY$' },
 ]
