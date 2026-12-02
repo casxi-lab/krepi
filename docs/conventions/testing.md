@@ -514,14 +514,15 @@ toolchain as the lines do, and for a missing cargo entry pulls the pinned
 proof-tool image, runs `cargo xtask check`, which builds what the lines
 build, and requires its formal step to have passed, as the lines do; it
 measures the paths with `du` and saves the entry with
-`actions/cache/save` when it is at most 2 GB for the cargo cache and 0.8 GB
+`actions/cache/save` when it is at most 2 GB for the cargo cache and 1 GB
 for the tools cache, both decimal, and otherwise reports it over its limit
 and saves nothing. The limits leave room above the sizes that the check job
-measured, 0.68 GB and 0.65 GB. Its job `cache prune`, the only job with `actions: write`,
+measured when they were set, 0.68 GB and 0.65 GB, and above the 0.17 GB
+that the `llvm-tools` component adds to the tools cache. Its job `cache prune`, the only job with `actions: write`,
 runs no code of the repository and lives in a workflow that does not run on
 pull requests: once the current entry of a kind is on `main` within its
 limit, it deletes the older entries of that kind. The caches then hold at
-most 2.8 GB, and at most 5.6 GB between a save and the deletion, within the
+most 3 GB, and at most 6 GB between a save and the deletion, within the
 10 GB that GitHub keeps for a repository. A unit test holds the workflows to
 these keys, paths, triggers, permissions and limits.
 
