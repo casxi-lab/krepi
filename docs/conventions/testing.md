@@ -476,7 +476,7 @@ runs on pull requests only, such as the build of that image, may write 30;
 and the record workflow keeps a record as long as the run that it records.
 The artifacts hold receipts, records, summaries and logs, which the zip of
 the artifact compresses, and the images that the QEMU suites boot, with
-the Raspberry Pi 5 default image and its ELF. The
+the Raspberry Pi 5 default image and test build and their ELFs. The
 jobs of the gate of the two formal workflows pack the logs of a run into
 `logs.tar.gz` and upload none uncompressed; the measurement jobs of the
 workflow `formal measure` and the jobs of the parts of the formal canary
@@ -684,7 +684,8 @@ the image boots, that its output reaches the transcript and that its
 power-off ends the run as `guest_shutdown`.
 
 `cargo xtask image --output-dir <dir>` writes the images that the QEMU
-suites boot and the Raspberry Pi 5 default image into the new directory
+suites boot and the Raspberry Pi 5 default image and test build into the
+new directory
 `<dir>`, which must not exist, and then `images.json`, the record of their
 digests. Its `format` is 1, and `images` lists each image with its `name`,
 its `file` in the directory, its `bytes`, the SHA-256 of the file as
@@ -703,7 +704,10 @@ aarch64-unknown-none-softfloat -p krepi-pi5 --bin krepi-pi5`: `krepi-pi5`,
 the flat image that the firmware loads, in `krepi-pi5.img`, which the
 `llvm-objcopy` of the `llvm-tools` component of the pinned toolchain writes
 from the ELF with `-O binary`, and `krepi-pi5-elf`, the ELF, in
-`krepi-pi5.elf`. The command prints the size and
+`krepi-pi5.elf`; then those of its test build, which the same command
+builds with `--example pi5-test` in place of `--bin krepi-pi5`: `pi5-test`
+in `pi5-test.img` and `pi5-test-elf` in `pi5-test.elf`. The command prints
+the size and
 digest of each image and the path of the record, and exits with 0, or with
 2 after a usage error or a failure, such as a build that fails. It is not
 part of the check. Its unit tests run in the `test` step above and compare
@@ -795,7 +799,7 @@ receipts and transcripts and weakened forms of them; the command on a fake
 QEMU, a shell script that prints a line and exits; and a case of a kernel
 image on a fake QEMU that writes its records and runs until the runner
 stops it at a shortened window. A test of the `xtask` binary runs
-`cargo xtask image`, whose record must hold the 17 images, and then
+`cargo xtask image`, whose record must hold the 19 images, and then
 `cargo xtask suite --base HEAD`, which runs only the smoke case, on the test
 image by its digest, and with another digest, with the QEMU of the host, as
 the image and suite jobs of CI do.
