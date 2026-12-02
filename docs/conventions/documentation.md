@@ -13,11 +13,18 @@ ported code came from; their form is in [porting](porting.md).
 Architecture notes (`docs/architecture.md`), the
 [security model](../security.md), the
 [formal verification](../formal-verification.md) page, the
-[formal upgrade](../formal-upgrade.md) manual and these conventions are
-neither feature documents nor domain documents. The formal upgrade manual
-is also an agent skill file: in place of the metadata of a feature
-document, it starts with a block between two `---` lines that holds the
-`name` and the one-line `description` of the skill.
+[formal upgrade](../formal-upgrade.md) manual, the board notes and these
+conventions are neither feature documents nor domain documents. A board
+note, `docs/boards/<board>.md`, such as that of the
+[Raspberry Pi 5](../boards/pi5.md), records the board on which krepi
+obtains its board results: its firmware, its boot configuration, the
+supply, cooling and devices of the bench, the recovery of its bootloader,
+the commands of the bench tool that switch it off and serve an earlier
+image, the CPU identity read on it and the review of the errata of its
+CPU. The formal upgrade manual is also an agent skill file: in place of
+the metadata of a feature document, it starts with a block between two
+`---` lines that holds the `name` and the one-line `description` of the
+skill.
 
 A feature document is written with the first change that provides the
 feature; a domain page when the first work in its domain starts; a component

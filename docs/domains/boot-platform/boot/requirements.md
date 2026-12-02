@@ -486,8 +486,15 @@ the case `clean-code-to-pou` passes.
   `data_lines`, which the function calls. It does not show the panic on a
   refused range, which no test takes; the host tests of BOOT-R10 show that
   the walk refuses the range. Nor does it show the broadcast to other CPUs,
-  or the effect with the caches on, which needs a run on the Raspberry Pi 5
-  (planned).
+  or the effect with the caches on. The Raspberry Pi 5 is not a
+  configuration of these requirements; on it, the check `code-publication`
+  of the test build of its board crate calls the function with the caches
+  on and passes in the board runs
+  ([Raspberry Pi 5 boot](../../../features/platform/pi5-boot.md#verification)),
+  but the Cortex-A76 there reads `CTR_EL0.IDC` as 1, so that no clean to
+  the point of unification is needed for its instruction fetches to see the
+  data written, and that check does not show the effect of the clean
+  either.
 
 ### BOOT-R12
 
@@ -533,7 +540,15 @@ maintenance. The criterion: the case `invalidate-to-poc` passes.
   tests of BOOT-R10 show for `data_lines`. It does not show the panic on a
   refused range, which no test takes; the host tests of BOOT-R10 show that
   the walk refuses the range. It does not show the behaviour with the
-  caches on, which needs a run on the Raspberry Pi 5 (planned).
+  caches on. The Raspberry Pi 5 is not a configuration of these
+  requirements; on it, the check `invalidate-to-poc` of the test build of
+  its board crate passes in the board runs
+  ([Raspberry Pi 5 boot](../../../features/platform/pi5-boot.md#verification)):
+  with the caches on, after a cacheable alias of a page has filled the data
+  caches and a Non-cacheable alias has written new bytes, the lines of a
+  range with unaligned ends read the new bytes through both aliases, while
+  the cacheable alias still reads old bytes outside those lines, which
+  shows that the caches held the page.
 
 ### BOOT-R13
 

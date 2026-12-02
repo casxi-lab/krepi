@@ -1,7 +1,7 @@
 ---
 id: krepi.platform.pi5-boot
 title: Raspberry Pi 5 boot
-status: partial
+status: implemented
 modules:
   - kernel/arch/src/boot.rs
   - kernel/arch/src/boot.S
@@ -317,6 +317,9 @@ Non-cacheable attribute of QEMU virt, gives the failure bit 4.
 - Arm Limited, *Arm Cortex-A76 Core Technical Reference Manual*, revision
   r4p1, document 100798_0401_00_en, 2020,
   <https://documentation-service.arm.com/static/5f562083235b3560a01e03bc>.
+- Arm Limited, *Arm Cortex-A76 (MP052) Software Developer Errata Notice*,
+  SDEN-885749, issue 34, 2026,
+  <https://documentation-service.arm.com/static/6a74aed7ade024537d5a5f2a>.
 - Arm Limited, *ARM Generic Interrupt Controller Architecture
   Specification, GIC architecture version 2.0*, IHI 0048B.b, 2013,
   <https://documentation-service.arm.com/static/5f8ff196f86e16515cdbf969>.
@@ -411,17 +414,37 @@ Non-cacheable attribute of QEMU virt, gives the failure bit 4.
   syndrome, its trace ending at the root and its check, the Data Abort on
   `0x40_0000_3000` with its trace, and the halt; the program counters,
   link registers and return addresses that it records resolve with
-  `cargo xtask symbolize` and the ELF of the same CI run. Their receipts,
-  kept in the private bench instance, are the evidence; none is cited by
-  this document yet.
+  `cargo xtask symbolize` and the ELF of the same CI run. A run of both
+  entries on the images of the CI run 46833692544 of commit
+  `9b0ebadf4f0cfaf09ff68710fa1a89cf19a86324`, `krepi-pi5` with the
+  SHA-256 `1fa3441eabfd5db9b519b439f65f510447b30481a96c2d2dfb8f2591987f3e26`
+  and `pi5-test` with
+  `35398adedbc28ddfffb4d01f8c031a8f7cf3a614a935059a9ab4015489f78521`,
+  passed on the bench of row 2 of the registry, which the
+  [board note](../../boards/pi5.md) describes: `pi5-default` in ten cold
+  boots of ten and `pi5-test` in three of three. Its receipt is kept in the
+  private bench instance at commit
+  `0024bf7eb9c35e0c6d49be4a977a7009634bbc21`, `receipt.json` with the
+  SHA-256 `926781c950542fe2c6cb7cdee12db81c58bdf696ee3b586faefecf199f70c0ba`.
+  In it the default image writes the CPU identity that the board note
+  gives in every cold boot, and the test build passes its three checks
+  with the caches on, with `stale=` above 0, so that the cache held the
+  page that `invalidate-to-poc` reads; the addresses of its two faults
+  resolve, with `cargo xtask symbolize` and the ELF of that CI run, to the
+  breakpoint in `pi5_test_breakpoint` and the load in
+  `pi5_test_unmapped_read` of `kernel/boards/pi5/examples/pi5-test.rs` and
+  to their callers. The
+  receipt shows the behaviour on that board with that firmware and bench;
+  another firmware, bench tool or bench needs another run.
 - **Proofs.** None: no theorem covers the feature, and the boot contract
   lists its code as
   [open obligations](../../domains/boot-platform/boot/contract.md#open-obligations).
-- **Unverified.** The publication of code, the TLB invalidation of a page
-  and the invalidation to the point of coherency with the caches on; the
-  fault paths and the panics on the board; a tree of another RAM model;
-  the drain bound and the discard of UART10 and an interrupt that is active
-  at the setup.
+- **Unverified.** The effect of the clean to the point of unification,
+  which the CPU of the board does not need for its instruction fetches, as
+  its `CTR_EL0.IDC` reads 1; the fatal exception path and the panics of
+  the default image on the board, which a passing run does not take; a
+  tree of another RAM model; the drain bound and the discard of UART10 and
+  an interrupt that is active at the setup.
 
 ## Limitations
 
@@ -433,6 +456,8 @@ Non-cacheable attribute of QEMU virt, gives the failure bit 4.
   by the test build, with tables of its own.
 - The exception record of the default image carries no frame trace; only
   the test build writes one.
-- No board note with the firmware, the power setup and the recovery of the
-  board yet.
+- Erratum 2307838 of the Cortex-A76 is not mitigated: the `ESR` of an
+  exception record may show `ISV` set for an external abort on a
+  translation table walk, as the
+  [board note](../../boards/pi5.md#errata) says.
 - RP1, the PCIe link, the SD card and the other devices are not used.
