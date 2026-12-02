@@ -8,7 +8,7 @@
 
 use super::*;
 use krepi_kernel::page_tables::{
-    DIRECT_MAP_TABLES, ENTRIES, KERNEL_TABLES, Tables, direct_map, kernel_map,
+    DIRECT_MAP_TABLES, ENTRIES, KERNEL_TABLES, LayoutKind, Tables, direct_map, kernel_map,
 };
 
 /// A block, 2 MiB.

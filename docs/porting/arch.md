@@ -24,11 +24,13 @@ module itself: its root declares `boot`, `cache`, `cpu`, `gic` and
 `timer`, each compiled only for `target_arch = "aarch64"` with
 `target_os = "none"`, as the legacy root compiled `cache` and `cpu`, and
 `exception` and `cache_range`, compiled on the host too, as the legacy root
-compiled them, and `mmu`, the adapter of the page tables, compiled on the
-host too, with the parts that touch the hardware compiled only for the
-bare-metal target. The records of the two cache modules are
-[cache](cache.md) and [cache_range](cache_range.md), that of the adapter
-[mmu](mmu.md). The manifest makes the
+compiled them, `console` and `fault`, the serial console and the exception
+record, compiled on the host too, and `mmu`, the adapter of the page
+tables, compiled on the host too, with the parts that touch the hardware
+compiled only for the bare-metal target. The records of the two cache
+modules are [cache](cache.md) and [cache_range](cache_range.md), those of
+the console and the record [console](console.md) and [fault](fault.md),
+that of the adapter [mmu](mmu.md). The manifest makes the
 crate a member of the kernel workspace. The legacy area `src/arch` is
 ported, as
 [porting](../conventions/porting.md#classification-of-the-legacy-areas)
@@ -43,8 +45,9 @@ classifies it.
   `unsafe` blocks denied.
 - The crate is `no_std` outside its tests. On the host, where the
   repository checks build it, it holds the exception frame, the classes of
-  exceptions, the cache-line walks and the plan cursors of `mmu`, whose
-  tests run there with the register values of the adapter.
+  exceptions, the cache-line walks, the plan cursors of `mmu`, the console
+  logic and the exception record, whose tests run there with the register
+  values of the adapter and with a device and a counter as callbacks.
 - The cold entry `boot`, which the legacy kernel included from `src/boot.S`
   at the root of the prototype's kernel, is a module of this crate; its
   record is [boot](boot.md).
@@ -55,9 +58,14 @@ classifies it.
   interrupt code of `src/board/qemu/irq.rs` and have the records
   [gic](gic.md) and [timer](timer.md). The description of the manifest and
   the crate documentation say so, in place of processor primitives alone,
-  and name the cache and TLB maintenance of the executing CPU and the
-  adapter that executes the write plans of the page tables and turns the
-  MMU on.
+  and name the cache and TLB maintenance of the executing CPU, the adapter
+  that executes the write plans of the page tables and turns the MMU on,
+  the drop of the cold entry from EL2 to EL1, and the console and the
+  exception record.
+- `console` and `fault`, the bounded writes of the serial console and the
+  exception record, which the QEMU virt board crate held first, are modules
+  of this crate, as the boards share them: each board gives its UART and
+  its console bounds.
 
 ## Tests carried over
 

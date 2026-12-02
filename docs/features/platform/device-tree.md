@@ -132,8 +132,10 @@ that use them read through its node access. On QEMU virt the boot wiring
 of the board reads the tree that QEMU's loader places at the start of RAM
 and builds the boot memory map from it, with the image and the tree as boot
 storage, in the default image and in the test images of the memory cases;
-the Pi 5 board crate, which reads the hand-over tree of the firmware, is
-planned.
+on the Raspberry Pi 5 the hand-over of its board crate checks the tree that
+the firmware passes against the hand-over profile of the board and builds
+the boot memory map from it, as [`krepi.platform.pi5-boot`](pi5-boot.md)
+describes.
 
 ## Interface
 
@@ -412,8 +414,9 @@ reservations, and, with the tree at the start of RAM and the image at
 
 ## Limitations
 
-- QEMU virt only: the Pi 5 board crate, with its reading of the hand-over
-  tree, is planned.
+- On the Raspberry Pi 5 the hand-over tree is read by the default image of
+  [`krepi.platform.pi5-boot`](pi5-boot.md); this document cites no board
+  result.
 - RAM above 16 GiB in all, a tree above 2 MiB and a Pi 5 hand-over tree
   above 128 KiB are not supported.
 - Overlays, aliases, abbreviated paths and `phandle` references are not

@@ -67,10 +67,13 @@ fn the_suite_boots_the_image_by_its_digest() {
         serde_json::from_str(&std::fs::read_to_string(scratch.join("images/images.json")).unwrap())
             .unwrap();
     assert_eq!(record["images"][0]["sha256"], IMAGE_SHA256);
-    // Then the default image and the thirteen test images of the kernel.
+    // Then the default image and the thirteen test images of the kernel,
+    // and the flat image and the ELF of the Raspberry Pi 5 default image.
     let all = record["images"].as_array().unwrap();
-    assert_eq!(all.len(), 15, "{record:#}");
+    assert_eq!(all.len(), 17, "{record:#}");
     assert_eq!(all[1]["name"], "krepi-qemu-virt");
+    assert_eq!(all[15]["file"], "krepi-pi5.img");
+    assert_eq!(all[16]["file"], "krepi-pi5.elf");
     for image in all {
         let file = scratch.join("images").join(image["file"].as_str().unwrap());
         assert_eq!(

@@ -1,10 +1,12 @@
 //! The cache and TLB maintenance of the executing CPU by address: the clean
 //! of data cache lines to the point of unification, the invalidation of
-//! data cache lines to the point of coherency, the invalidation of the TLB
-//! entries of one page and the invalidation of instruction cache lines, each
-//! with the barriers that complete it.
+//! data cache lines to the point of coherency, among them those of the image
+//! that firmware hands over, the invalidation of the TLB entries of one page
+//! and the invalidation of instruction cache lines, each with the barriers
+//! that complete it.
 //!
 //! Feature: krepi.platform.qemu-virt-boot
+//! Feature: krepi.platform.pi5-boot
 //!
 //! A CPU calls each function for its own maintenance. The instructions act
 //! on the shareability domain that each function states, and its barriers
@@ -14,11 +16,13 @@
 //! functions walk the lines of a range with [`cache_range::data_lines`] or
 //! [`cache_range::instruction_lines`], at the smallest line size that
 //! `CTR_EL0` reports, and refuse a range that is empty, wraps or is longer
-//! than [`cache_range::MAX_RANGE_BYTES`] before any maintenance. No function
-//! reports a result: an address that a data cache function cannot
-//! translate makes its instruction raise a Data Abort, which the vectors
-//! report, the instruction cache invalidation may raise one, and the TLB
-//! invalidation never raises one.
+//! than [`cache_range::MAX_RANGE_BYTES`] before any maintenance; the
+//! invalidation of a handed-over image walks with
+//! [`cache_range::handoff_lines`] within the window of its platform instead.
+//! No function reports a result: an address that a data cache function
+//! cannot translate makes its instruction raise a Data Abort, which the
+//! vectors report, the instruction cache invalidation may raise one, and
+//! the TLB invalidation never raises one.
 //!
 //! The asm of the maintenance instructions is not `nomem`, so that the
 //! compiler keeps the memory accesses before a call, such as the stores of
@@ -26,6 +30,7 @@
 //! module is compiled only for the bare-metal target.
 
 use core::arch::asm;
+use core::ops::Range;
 
 use crate::cache_range;
 
@@ -138,6 +143,77 @@ pub unsafe fn invalidate_to_poc(start: u64, bytes: u64) {
         // cannot be translated or lacks write permission, is taken as a Data
         // Abort, which the vectors report. The instruction touches no stack
         // or flags.
+        unsafe { asm!("dc ivac, {}", in(reg) line, options(nostack, preserves_flags)) };
+    }
+    // SAFETY: `DSB SY` waits for the invalidations; `IC IALLU` discards only
+    // copies of memory in the instruction caches of this CPU, `DSB SY` waits
+    // for it and `ISB` makes this CPU fetch the instructions after it anew.
+    // None changes memory, the stack or the flags.
+    unsafe {
+        asm!(
+            "dsb sy",
+            "ic iallu",
+            "dsb sy",
+            "isb",
+            options(nostack, preserves_flags)
+        )
+    };
+}
+
+/// Invalidates the data cache lines of the whole image that firmware handed
+/// over, `[start, start + bytes)`, to the point of coherency, and then the
+/// instruction caches of the executing CPU, before the caches are turned
+/// on: `DSB SY`, `DC IVAC` on each line of the walk of
+/// [`cache_range::handoff_lines`] within `window`, at the smallest data
+/// cache line size, `CTR_EL0.DminLine`, `DSB SY`, `IC IALLU`, `DSB SY` and
+/// `ISB`. It discards the stale lines that a cache may hold for the image,
+/// so that the image reads with the caches on what it wrote with them off,
+/// and no other line: it relies on the firmware, which wrote the image to
+/// the point of coherency and left no dirty line of it, and invalidates no
+/// cache by set and way.
+///
+/// Shareability: with the MMU off, every data access is to Device memory,
+/// which is treated as Outer Shareable, so each `DC IVAC` invalidates its
+/// line in the data caches, up to the point of coherency, of every CPU in
+/// the Outer Shareable domain of the executing CPU, and `DSB SY` waits for
+/// them in the whole system. `IC IALLU` invalidates the instruction caches
+/// of the executing CPU only, and `ISB` synchronizes only that CPU.
+///
+/// # Safety
+///
+/// The executing CPU runs at EL1 with the MMU and both caches off and every
+/// exception masked, and no other CPU runs. `[start, start + bytes)` is the
+/// whole image, with its BSS, stacks and tables, at its physical address;
+/// the kernel owns it alone, and no cache holds data of it that must be
+/// kept: the firmware wrote the image, with the device tree and the other
+/// files that it loaded, to the point of coherency and left no dirty line
+/// of them, and since then only this CPU has written the image, with the
+/// caches off. `window` is the reserved window of the image of the
+/// platform, which holds no device tree and no reservation of another
+/// owner.
+///
+/// # Panics
+///
+/// Panics with `bounded image cache walk`, before any maintenance, when
+/// [`cache_range::handoff_lines`] refuses the image: one that does not
+/// start at the start of `window`, that is not a whole number of 4 KiB
+/// pages or that ends outside `window`, or a line above 4 KiB.
+pub unsafe fn invalidate_handoff_image(start: u64, bytes: u64, window: Range<u64>) {
+    let field = ((ctr() >> 16) & 15) as u8;
+    let lines =
+        cache_range::handoff_lines(start, bytes, field, window).expect("bounded image cache walk");
+    // SAFETY: `DSB SY` completes the earlier memory accesses of the CPU, the
+    // stores that cleared BSS and the stack among them, so that they are not
+    // in flight when the lines are invalidated; it changes no memory, the
+    // stack or the flags.
+    unsafe { asm!("dsb sy", options(nostack, preserves_flags)) };
+    for line in lines {
+        // SAFETY: with the MMU off the address of `line` is its physical
+        // address, and a line of at most 4 KiB of the page-aligned image lies
+        // in the image whole, which the caller owns alone; a cache holds no
+        // data of it that must be kept, as the caller vouches, so the
+        // invalidation loses no write. The instruction touches no stack or
+        // flags.
         unsafe { asm!("dc ivac, {}", in(reg) line, options(nostack, preserves_flags)) };
     }
     // SAFETY: `DSB SY` waits for the invalidations; `IC IALLU` discards only

@@ -27,9 +27,9 @@ mod image {
     use core::ptr;
 
     use crate::common;
+    use krepi_arch::console::window_ticks;
     use krepi_arch::exception::{Frame, IRQ};
     use krepi_arch::{cpu, timer};
-    use krepi_qemu_virt::console::window_ticks;
     use krepi_qemu_virt::irq;
     use krepi_qemu_virt::uart;
 

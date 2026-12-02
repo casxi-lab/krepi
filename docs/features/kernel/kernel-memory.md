@@ -93,11 +93,13 @@ adapter's `zero_frames`. The adapter also turns the MMU on with the kernel
 tables. On QEMU virt the boot wiring of the board builds the boot memory
 map, the page ownership table of the kernel root and the two kernel table
 sets on the boot CPU and turns the MMU on with the caches off, in the
-default image and in the test images of its QEMU cases. The feature does
-not manage the address spaces of processes, their ASIDs, VM objects or the
-authority to map device registers, it never changes the direct map after
-boot, and it does not turn the caches on or run on the Raspberry Pi 5, whose
-board crate is planned.
+default image and in the test images of its QEMU cases; on the Raspberry
+Pi 5 the hand-over of its board crate builds the two sets and turns the MMU
+on with the caches on, as
+[`krepi.platform.pi5-boot`](../platform/pi5-boot.md) describes. The
+feature does not manage the address spaces of processes, their ASIDs, VM
+objects or the authority to map device registers, and it never changes
+the direct map after boot.
 
 ## Interface
 
@@ -559,10 +561,11 @@ unchanged. The page `0x8000` of the process, mapped into the target as
 
 ## Limitations
 
-- QEMU virt only: the Pi 5 board crate, with its boot wiring, is planned.
-- The caches stay off: `enable` takes the choice, but no image turns them
-  on, and the cache maintenance that turning them on needs is not
-  provided.
+- On the Raspberry Pi 5 the feature runs in the default image of
+  [`krepi.platform.pi5-boot`](../platform/pi5-boot.md), with the caches
+  on; this document cites no board result.
+- The caches stay off on QEMU virt, whose images make no cache maintenance
+  before the MMU comes on.
 - RAM above 16 GiB in all, more than 32 banks, a layout of more than 16
   ranges and a direct map of RAM at or above $2^{39}$ are not supported.
 - The direct map is never changed after boot: no page of it is sealed, and

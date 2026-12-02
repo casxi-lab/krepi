@@ -2,6 +2,7 @@
 //! the executing CPU, at the base addresses that the board gives.
 //!
 //! Feature: krepi.platform.qemu-virt-boot
+//! Feature: krepi.platform.pi5-boot
 //!
 //! The functions configure one controller for the CPU that executes them,
 //! acknowledge its interrupts and end them. They are written for one CPU,
@@ -13,18 +14,24 @@
 //! addresses, the memory that reaches them and that one CPU uses them. The
 //! module is compiled only for the bare-metal target.
 //!
-//! [`Gic::init`] puts the private interrupts in group 0 and enables group 0,
-//! which a GICv2 without the Security Extensions, as QEMU virt has with
-//! `secure=off`, signals as IRQs. On a GICv2 with them, where EL1 runs
-//! Non-secure, `GICD_IGROUPR0` ignores the write and bit 0 of the two
-//! control registers enables group 1, so the board of such a GIC must check
-//! that its firmware has put the interrupts in group 1.
+//! [`Gic::init`] reads from `GICD_TYPER` which view of the registers the
+//! CPU has, a [`View`]. On a GICv2 without the Security Extensions, as QEMU
+//! virt has with `secure=off`, it puts the private interrupts in group 0
+//! and enables group 0, which such a GIC signals as IRQs. On a GICv2 with
+//! them, as the GIC-400 of the Raspberry Pi 5, EL1 runs Non-secure: the
+//! group registers read as zero and ignore writes, so `init` does not write
+//! them, bit 0 of the two control registers enables group 1, and only the
+//! interrupts that the firmware has put in group 1 are visible. The board
+//! of such a GIC relies on its firmware for that; an interrupt of group 0
+//! never arrives.
 
 use core::arch::asm;
 use core::ptr;
 
 /// The distributor control register `GICD_CTLR`.
 const GICD_CTLR: usize = 0x000;
+/// The interrupt controller type register `GICD_TYPER`.
+const GICD_TYPER: usize = 0x004;
 /// The first interrupt group register `GICD_IGROUPR0`.
 const GICD_IGROUPR: usize = 0x080;
 /// The first interrupt set-enable register `GICD_ISENABLER0`.
@@ -33,6 +40,8 @@ const GICD_ISENABLER: usize = 0x100;
 const GICD_ICENABLER: usize = 0x180;
 /// The first interrupt clear-pending register `GICD_ICPENDR0`.
 const GICD_ICPENDR: usize = 0x280;
+/// The first interrupt set-active register `GICD_ISACTIVER0`.
+const GICD_ISACTIVER: usize = 0x300;
 /// The first interrupt priority register `GICD_IPRIORITYR0`.
 const GICD_IPRIORITYR: usize = 0x400;
 /// The first interrupt configuration register `GICD_ICFGR0`.
@@ -48,10 +57,51 @@ const GICC_IAR: usize = 0x0c;
 /// The end of interrupt register `GICC_EOIR`.
 const GICC_EOIR: usize = 0x10;
 
+/// The Security Extensions bit of `GICD_TYPER`, `SecurityExtn`, bit 10.
+const SECURITY_EXTENSIONS: u32 = 1 << 10;
+
+/// The field of `GICD_TYPER` that gives the implemented interrupts,
+/// `ITLinesNumber`, bits 0 to 4: `32 (N + 1)` of them, in `N + 1` words of
+/// the enable and active registers.
+const IT_LINES: u32 = 0x1f;
+
 /// The first of the special interrupt IDs, 1020 to 1023, which an
 /// acknowledge returns when no interrupt can be taken and which take no end
 /// of interrupt.
 pub const SPECIAL: u32 = 1020;
+
+/// The view of its registers that the executing CPU has of a GICv2, from
+/// the `SecurityExtn` bit of `GICD_TYPER`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum View {
+    /// A GICv2 without the Security Extensions, as QEMU virt has with
+    /// `secure=off`: one view, in which group 0 is signalled as IRQs.
+    Single,
+    /// The Non-secure view of a GICv2 with the Security Extensions, as the
+    /// GIC-400 of the Raspberry Pi 5 gives EL1: the group registers read as
+    /// zero and ignore writes, bit 0 of the control registers enables group
+    /// 1, and the interrupts of group 0 are invisible.
+    NonSecure,
+}
+
+/// The failure of [`Gic::init`]: an interrupt was active when it looked,
+/// with an end of interrupt that only its handler can give.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Active {
+    /// The lowest active interrupt ID.
+    pub intid: u32,
+}
+
+/// What the distributor reads back for a private peripheral interrupt of
+/// the executing CPU: its enable bit and its priority byte. In the
+/// [`View::NonSecure`] view both read as zero for an interrupt of group 0.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct PpiState {
+    /// Its bit of `GICD_ISENABLER0`.
+    pub enabled: bool,
+    /// Its byte of `GICD_IPRIORITYRn`, as the view shows it.
+    pub priority: u8,
+}
 
 /// The interrupt ID in a value of `GICC_IAR`, bits 0 to 9.
 pub const fn interrupt_id(iar: u32) -> u32 {
@@ -83,26 +133,51 @@ impl Gic {
         Gic { distributor, cpu }
     }
 
-    /// Sets the controller up for the executing CPU with none of its PPIs
-    /// enabled: disables the distributor and the CPU interface, disables the
-    /// PPIs of the executing CPU, and its SGIs where the GIC lets them be
-    /// disabled, puts them in group 0, lets every priority through the CPU
-    /// interface with the binary point 0, and enables the distributor and
-    /// the CPU interface again, the CPU interface with an end of interrupt
-    /// that drops the priority and deactivates together. It leaves the SPIs
-    /// and the active state of every interrupt as it finds them, disabled
-    /// and inactive after a reset. The binary point 0 lets interrupts of a
-    /// higher priority preempt; they do not nest because the dispatch runs
-    /// with IRQs masked.
-    pub fn init(&self) {
+    /// Sets the controller up for the executing CPU with no interrupt
+    /// enabled and returns the [`View`] that the CPU has of it. It reads
+    /// `GICD_TYPER` for the view and the number of implemented interrupts,
+    /// and fails with [`Active`], before any write, when an implemented
+    /// interrupt that the view shows is active, which it neither ends nor
+    /// deactivates. Otherwise it disables the distributor and the CPU
+    /// interface and every implemented interrupt that the view shows, the
+    /// SGIs where the GIC lets them be disabled. In the [`View::Single`]
+    /// view it puts the private interrupts in group 0; in the
+    /// [`View::NonSecure`] view the groups are the firmware's. It lets every
+    /// priority through the CPU interface with the binary point 0, or the
+    /// least that the view allows, and enables the distributor and the CPU
+    /// interface again, for group 0 in the one view and group 1 in the
+    /// other, the CPU interface with an end of interrupt that drops the
+    /// priority and deactivates together. The binary point lets interrupts
+    /// of a higher priority preempt; they do not nest because the dispatch
+    /// runs with IRQs masked.
+    pub fn init(&self) -> Result<View, Active> {
+        let typer = read(self.distributor + GICD_TYPER);
+        let view = if typer & SECURITY_EXTENSIONS == 0 {
+            View::Single
+        } else {
+            View::NonSecure
+        };
+        let words = (typer & IT_LINES) as usize + 1;
+        for word in 0..words {
+            let active = read(self.distributor + GICD_ISACTIVER + 4 * word);
+            if active != 0 {
+                let intid = 32 * word as u32 + active.trailing_zeros();
+                return Err(Active { intid });
+            }
+        }
         write(self.distributor + GICD_CTLR, 0);
         write(self.cpu + GICC_CTLR, 0);
-        write(self.distributor + GICD_ICENABLER, u32::MAX);
-        write(self.distributor + GICD_IGROUPR, 0);
+        for word in 0..words {
+            write(self.distributor + GICD_ICENABLER + 4 * word, u32::MAX);
+        }
+        if view == View::Single {
+            write(self.distributor + GICD_IGROUPR, 0);
+        }
         write(self.cpu + GICC_PMR, 0xff);
         write(self.cpu + GICC_BPR, 0);
         write(self.distributor + GICD_CTLR, 1);
         write(self.cpu + GICC_CTLR, 1);
+        Ok(view)
     }
 
     /// Enables the private peripheral interrupt `intid`, 16 to 31, of the
@@ -125,6 +200,24 @@ impl Gic {
         let edge = 2 << ((index % 16) * 2);
         write(config_word, read(config_word) & !edge);
         write(self.distributor + GICD_ISENABLER, bit);
+    }
+
+    /// Reads back the enable bit and the priority byte of the private
+    /// peripheral interrupt `intid`, 16 to 31, of the executing CPU, and
+    /// writes nothing.
+    ///
+    /// # Panics
+    ///
+    /// Panics when `intid` is not a PPI, before any access.
+    pub fn ppi_state(&self, intid: u32) -> PpiState {
+        assert!((16..32).contains(&intid), "a PPI is 16 to 31");
+        let index = intid as usize;
+        let enables = read(self.distributor + GICD_ISENABLER);
+        let priorities = read(self.distributor + GICD_IPRIORITYR + (index & !3));
+        PpiState {
+            enabled: enables & (1 << (intid % 32)) != 0,
+            priority: (priorities >> ((index % 4) * 8)) as u8,
+        }
     }
 
     /// Acknowledges the highest-priority pending interrupt: the value of
@@ -166,7 +259,8 @@ fn read(address: usize) -> u32 {
     // SAFETY: `address` is a 4-byte aligned register in the register frames
     // of a GICv2, at an offset below 4 KiB from a base address that the
     // caller of `Gic::new` vouched for, together with the Device memory
-    // that reaches it. As `Gic::new` requires, one CPU accesses the
+    // that reaches it; the enable and active registers of `init` are below
+    // the word that `GICD_TYPER` allows, 32 words at most, at 0x37c. As `Gic::new` requires, one CPU accesses the
     // controller, with IRQs masked, so the read races with no other access.
     unsafe { ptr::read_volatile(address as *const u32) }
 }

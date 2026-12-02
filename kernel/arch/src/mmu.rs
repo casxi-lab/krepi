@@ -1,7 +1,8 @@
-//! The adapter of the page tables: the execution of the write plans of the
-//! core on the pool of a table set, the registers that turn the MMU on, the
-//! zeroing of frames through the direct map and the physical address size
-//! of the CPU.
+//! The adapter of the page tables: the layout of the lower kernel set that
+//! the boards build from the parts of their image, the execution of the
+//! write plans of the core on the pool of a table set, the registers that
+//! turn the MMU on, the zeroing of frames through the direct map and the
+//! physical address size of the CPU.
 //!
 //! Feature: krepi.kernel.kernel-memory
 //!
@@ -21,10 +22,10 @@
 //! Each function acts for the CPU that executes it. The caller holds the
 //! token of a set from the entry that gave its plan to the last step of the
 //! plan, as the contract requires, so the module adds no lock. The trait,
-//! the cursor [`WriteSteps`] over a plan of at most seven steps and the
-//! implementations of the trait for the plan iterators of the core are plain
-//! code, and private functions compute the register values, which the host
-//! tests check; `Pool`, `apply`, `enable`, `zero_frames` and
+//! the cursor [`WriteSteps`] over a plan of at most seven steps, the
+//! implementations of the trait for the plan iterators of the core,
+//! [`ImageSpans`] and [`layout`] are plain code, and private functions
+//! compute the register values, which the host tests check; `Pool`, `apply`, `enable`, `zero_frames` and
 //! `physical_width` are compiled only for the bare-metal target.
 
 #[cfg(all(target_arch = "aarch64", target_os = "none"))]
@@ -32,9 +33,13 @@ use core::arch::asm;
 #[cfg(all(target_arch = "aarch64", target_os = "none"))]
 use core::ptr;
 
-use krepi_kernel::page_tables::{ClonePlan, DirectMapPlan, KernelMapPlan, Step, WritePlan};
+use krepi_kernel::fdt::Span;
+use krepi_kernel::page_tables::{
+    ClonePlan, DirectMapPlan, KernelMapPlan, Layout, LayoutKind, LayoutRange, MAX_LAYOUT_RANGES,
+    OwnershipError, PhysRange, Step, WritePlan,
+};
 #[cfg(all(target_arch = "aarch64", target_os = "none"))]
-use krepi_kernel::page_tables::{ENTRIES, PhysRange, direct_address};
+use krepi_kernel::page_tables::{ENTRIES, direct_address};
 
 #[cfg(all(target_arch = "aarch64", target_os = "none"))]
 use crate::{cache, cpu};
@@ -105,6 +110,101 @@ impl<const N: usize> Plan<N> for WriteSteps<N> {
         }
         None
     }
+}
+
+/// The addresses of the link symbols that bound the parts of an image:
+/// `__text_start`, `__text_end`, `__rodata_start`, `__rodata_end`,
+/// `__stack_guard`, `__stack_bottom` and `__image_end`, each on a page
+/// boundary. The link script of each board defines them.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct ImageSpans {
+    /// The start of the text, the start of the image.
+    pub text_start: u64,
+    /// The end of the text.
+    pub text_end: u64,
+    /// The start of the read-only data.
+    pub rodata_start: u64,
+    /// The end of the read-only data and the start of the data.
+    pub rodata_end: u64,
+    /// The guard page below the stack, after the BSS.
+    pub stack_guard: u64,
+    /// The lowest address of the stack.
+    pub stack_bottom: u64,
+    /// The end of the stack, the end of the image.
+    pub image_end: u64,
+}
+
+impl ImageSpans {
+    /// The span of the image, its boot storage, from the start of its text
+    /// to its end.
+    pub fn span(&self) -> Span {
+        Span {
+            start: self.text_start,
+            size: self.image_end.wrapping_sub(self.text_start),
+        }
+    }
+}
+
+/// The range `[start, end)`, which must not be empty.
+fn range(start: u64, end: u64) -> Result<PhysRange, OwnershipError> {
+    match end.checked_sub(start) {
+        Some(len) => PhysRange::new(start, len),
+        None => Err(OwnershipError::InvalidRange),
+    }
+}
+
+/// The layout of the lower kernel set of a board for the image `image`, the
+/// pages `tree` of its device tree and the register windows `devices` of its
+/// devices, with the guard page of `guards`, which holds `__stack_guard`:
+/// the text `ReadExecute`; the read-only data `ReadOnly`; the data and BSS,
+/// up to the guard, and the stack, from its bottom to the end of the image,
+/// `ReadWrite`; the tree `ReadOnly`; and each device window `Device`, in
+/// the order given, each at its physical address. An empty or reversed part
+/// is `InvalidRange`, an end that leaves 64 bits `AddressOverflow`, and
+/// more parts than a layout holds, `MAX_LAYOUT_RANGES`, `MetadataExhausted`.
+pub fn layout<'a>(
+    image: &ImageSpans,
+    tree: Span,
+    devices: &[Span],
+    guards: &'a [u64; 1],
+) -> Result<Layout<'a>, OwnershipError> {
+    let parts = [
+        (image.text_start, image.text_end, LayoutKind::ReadExecute),
+        (image.rodata_start, image.rodata_end, LayoutKind::ReadOnly),
+        (image.rodata_end, image.stack_guard, LayoutKind::ReadWrite),
+        (image.stack_bottom, image.image_end, LayoutKind::ReadWrite),
+        (
+            tree.start,
+            tree.start.wrapping_add(tree.size),
+            LayoutKind::ReadOnly,
+        ),
+    ];
+    let count = parts.len() + devices.len();
+    if count > MAX_LAYOUT_RANGES {
+        return Err(OwnershipError::MetadataExhausted);
+    }
+    let unused = LayoutRange {
+        range: PhysRange::new(0, 0x1000)?,
+        kind: LayoutKind::ReadWrite,
+    };
+    let mut ranges = [unused; MAX_LAYOUT_RANGES];
+    for (slot, (start, end, kind)) in ranges.iter_mut().zip(parts) {
+        *slot = LayoutRange {
+            range: range(start, end)?,
+            kind,
+        };
+    }
+    for (slot, device) in ranges[parts.len()..].iter_mut().zip(devices) {
+        *slot = LayoutRange {
+            range: PhysRange::new(device.start, device.size)?,
+            kind: LayoutKind::Device,
+        };
+    }
+    Ok(Layout {
+        ranges,
+        count,
+        guards,
+    })
 }
 
 /// The pool of a table set of `N` tables, `[base, base + 4096 N)`, at the

@@ -39,9 +39,10 @@ by plans ([page_tables](page_tables.md#changes)), and the prototype zeroed
 pages in a callback of its allocators. The legacy areas `src/arch`,
 `src/board` and `src/mmu` are ported, as
 [porting](../conventions/porting.md#classification-of-the-legacy-areas)
-classifies them. The boot wiring of QEMU virt, which calls the adapter, has
-the record [boot_memory](boot_memory.md); the other parts of `src/mmu.rs`
-are in that record, in [page_tables](page_tables.md) and in
+classifies them. The boot wiring of QEMU virt and the hand-over of the
+Raspberry Pi 5, which call the adapter, have the records
+[boot_memory](boot_memory.md) and [handover](handover.md); the other parts
+of `src/mmu.rs` are in the first, in [page_tables](page_tables.md) and in
 [qemu-virt](qemu-virt.md).
 
 ## Changes
@@ -95,7 +96,8 @@ are in that record, in [page_tables](page_tables.md) and in
   always set `C` and `I`, its `MMU_ENABLE_BITS` `0x1005`, and invalidated
   the caches before it, by set and way or over the image that the firmware
   hands over; `enable` does no cache maintenance, which its caller does
-  before it passes `caches`.
+  before it passes `caches`, as the hand-over of the Raspberry Pi 5 does
+  with the invalidation of its image ([handover](handover.md)).
 - **Arguments.** `enable` and `zero_frames` check nothing and do not fail,
   as the contract has their callers vouch for their arguments: a `bits`
   other than 32, 36, 40, 42, 44 and 48 has no encoding in `TCR_EL1.IPS`, so
@@ -124,8 +126,18 @@ are in that record, in [page_tables](page_tables.md) and in
   bytes up to the first multiple of 8, words, then bytes, for the holder of
   the pages or, at boot, for pages that nothing else uses; it takes a
   `PhysRange` through `start` and `size`.
-- **Layout of the module.** The trait, `WriteSteps` and their
-  implementations for the plan iterators of the core are plain code,
+- **The layout.** `ImageSpans`, `layout` and the private `range` are the
+  layout of the lower kernel set that the boot wiring of QEMU virt held
+  first ([boot_memory](boot_memory.md#changes)), taken from
+  `init_and_verify` of `src/mmu.rs`, so that the boards share it:
+  `layout(image, tree, devices, guards)` maps the parts of the image and
+  the tree as before, and each register window of `devices` `Device`, in
+  the order given; QEMU virt gives the PL011 and the GICv2, and the
+  Raspberry Pi 5 UART10 and the GIC-400. More parts than
+  `MAX_LAYOUT_RANGES` fail with `MetadataExhausted`.
+- **Layout of the module.** The trait, `WriteSteps`, their
+  implementations for the plan iterators of the core, `ImageSpans` and
+  `layout` are plain code,
   compiled on every target, so that the board's host tests drive plans
   through them; `Pool`, `apply`, `enable`, `zero_frames` and
   `physical_width` are compiled only for the bare-metal target. The module
@@ -168,9 +180,11 @@ steps.
 
 ## Not carried over
 
-- From `src/board/cached.rs`: the calls of `invalidate_at_reset` and of
-  `invalidate_handoff_image` before the MMU is on, with the window of the
-  image, which come with the code that turns the caches on (planned); the
+- From `src/board/cached.rs`: the call of `invalidate_at_reset`, a
+  maintenance by set and way, which the image that turns the caches on
+  does not make, as it invalidates its own range by address; the call of
+  `invalidate_handoff_image` with the window of the image, which the
+  hand-over of the Raspberry Pi 5 makes ([handover](handover.md)); the
   constants `NORMAL_ATTRIBUTE`, `CACHE_MODE` and `MMU_ENABLE_BITS`, which
   `memory_attributes` and `system_control_bits` replace; the branches of
   the feature profiles; and the legacy feature annotation

@@ -1,5 +1,5 @@
-//! `cargo xtask image`: the images that the QEMU suites boot, with a record
-//! of their digests.
+//! `cargo xtask image`: the images that the QEMU suites boot and the
+//! Raspberry Pi 5 default image, with a record of their digests.
 //!
 //! ```sh
 //! cargo xtask image --output-dir DIR
@@ -17,16 +17,23 @@
 //! standard error; `--help` prints the help and exits with 0.
 //!
 //! The first source is the test image of the host tooling crate,
-//! `test-elf`, which `krepi_tools::test_elf::write` writes. The others are
-//! the kernel images that the QEMU boot suite boots, the QEMU virt default
+//! `test-elf`, which `krepi_tools::test_elf::write` writes. Then come the
+//! kernel images that the QEMU boot suite boots, the QEMU virt default
 //! image and the test images of its cases, each named by its Cargo target
 //! and written to `<target>.elf`: the command builds them in `kernel/` with
 //! the build command of `cargo xtask qemu-boot`
 //! (`krepi_tools::qemu_boot::build_command`), once for all of them, and
 //! copies the executable that Cargo's artifact message gives for each
 //! target, so that a later run of that suite in the same checkout finds them
-//! built. A downstream job takes each image with the digest that the record
-//! gives, as `cargo xtask suite --images` does.
+//! built. Last come the two forms of the Raspberry Pi 5 default image,
+//! which the command builds in `kernel/` with [`board_command`] for the
+//! package `krepi-pi5` and its binary: `krepi-pi5`, the flat image that the
+//! firmware loads, `krepi-pi5.img`, which the `llvm-objcopy` of the
+//! `llvm-tools` component of the pinned toolchain writes from the ELF with
+//! `-O binary`, and `krepi-pi5-elf`, the ELF itself, `krepi-pi5.elf`, whose
+//! symbols and build-id a fault is resolved with. A downstream job takes
+//! each image with the digest that the record gives, as `cargo xtask suite
+//! --images` does, and a board run takes the flat image.
 
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -61,6 +68,23 @@ pub enum Origin {
     /// It is the executable of the Cargo target of the source's name, built
     /// by the build command of the QEMU boot suite.
     Kernel,
+    /// It is the binary `binary` of the board crate `package`, built by
+    /// [`board_command`], in the form `form`.
+    Board {
+        package: &'static str,
+        binary: &'static str,
+        form: Form,
+    },
+}
+
+/// The form of a board image in its file.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Form {
+    /// The ELF executable as the linker wrote it.
+    Elf,
+    /// The flat image of its loadable sections from the lowest address,
+    /// which `llvm-objcopy -O binary` writes from the ELF.
+    Flat,
 }
 
 impl Source {
@@ -81,10 +105,33 @@ pub const TEST_ELF: Source = Source {
     origin: Origin::Writer(|path| krepi_tools::test_elf::write(path).map_err(|failure| failure.0)),
 };
 
+/// The flat Raspberry Pi 5 default image, which the firmware loads.
+pub const PI5: Source = Source {
+    name: "krepi-pi5",
+    file: "krepi-pi5.img",
+    origin: Origin::Board {
+        package: "krepi-pi5",
+        binary: "krepi-pi5",
+        form: Form::Flat,
+    },
+};
+
+/// The ELF of the Raspberry Pi 5 default image.
+pub const PI5_ELF: Source = Source {
+    name: "krepi-pi5-elf",
+    file: "krepi-pi5.elf",
+    origin: Origin::Board {
+        package: "krepi-pi5",
+        binary: "krepi-pi5",
+        form: Form::Elf,
+    },
+};
+
 /// Every image source, in the order of the record: the test image, then the
 /// default image and the test images of the QEMU boot suite in the order of
-/// its cases.
-pub const SOURCES: [Source; 15] = [
+/// its cases, then the flat image and the ELF of the Raspberry Pi 5 default
+/// image.
+pub const SOURCES: [Source; 17] = [
     TEST_ELF,
     Source::kernel("krepi-qemu-virt", "krepi-qemu-virt.elf"),
     Source::kernel("el1-brk", "el1-brk.elf"),
@@ -100,6 +147,8 @@ pub const SOURCES: [Source; 15] = [
     Source::kernel("code-publication", "code-publication.elf"),
     Source::kernel("boot-memory", "boot-memory.elf"),
     Source::kernel("kernel-memory", "kernel-memory.elf"),
+    PI5,
+    PI5_ELF,
 ];
 
 /// The source named `name`, if there is one.
@@ -204,9 +253,120 @@ fn build(kernel: &Path) -> Result<String, String> {
     Ok(String::from_utf8_lossy(&output.stdout).into_owned())
 }
 
+/// The command that builds the release of the binary `binary` of the board
+/// crate `package` for the bare-metal target, the Cargo executable first,
+/// with the messages of Cargo in JSON.
+pub fn board_command(package: &str, binary: &str) -> Vec<String> {
+    let cargo = std::env::var("CARGO").unwrap_or_else(|_| "cargo".to_string());
+    [
+        cargo.as_str(),
+        "build",
+        "--locked",
+        "--release",
+        "--target",
+        qemu_boot::TARGET,
+        "-p",
+        package,
+        "--bin",
+        binary,
+        "--message-format=json-render-diagnostics",
+    ]
+    .map(str::to_string)
+    .to_vec()
+}
+
+/// Builds the binary `binary` of the board crate `package` in `kernel` with
+/// [`board_command`], its standard error passed on; the executable that
+/// Cargo's artifact message names.
+fn build_board(kernel: &Path, package: &str, binary: &str) -> Result<PathBuf, String> {
+    let command = board_command(package, binary);
+    let output = Command::new(&command[0])
+        .args(&command[1..])
+        .current_dir(kernel)
+        .stdin(Stdio::null())
+        .stderr(Stdio::inherit())
+        .output()
+        .map_err(|error| format!("cannot run {} in {}: {error}", command[0], kernel.display()))?;
+    if !output.status.success() {
+        return Err(format!(
+            "the build of {binary} of {package} failed with {}",
+            output.status
+        ));
+    }
+    let messages = String::from_utf8_lossy(&output.stdout);
+    qemu_boot::executable_from_messages(&messages, binary)
+        .ok_or_else(|| format!("the build named no executable of {binary}"))
+}
+
+/// The path of the tool `name` of the `llvm-tools` component of the
+/// toolchain that `rustc` in `root` selects: `bin/<name>` in the directory
+/// of the host in the `rustlib` of its sysroot.
+pub fn llvm_tool(root: &Path, name: &str) -> Result<PathBuf, String> {
+    let rustc = std::env::var("RUSTC").unwrap_or_else(|_| "rustc".to_string());
+    let run = |args: &[&str]| {
+        let output = Command::new(&rustc)
+            .args(args)
+            .current_dir(root)
+            .stdin(Stdio::null())
+            .output()
+            .map_err(|error| format!("cannot run {rustc}: {error}"))?;
+        if !output.status.success() {
+            return Err(format!(
+                "{rustc} {} failed with {}",
+                args.join(" "),
+                output.status
+            ));
+        }
+        Ok(String::from_utf8_lossy(&output.stdout).trim().to_string())
+    };
+    let sysroot = run(&["--print", "sysroot"])?;
+    let version = run(&["-vV"])?;
+    let host = (version.lines())
+        .find_map(|line| line.strip_prefix("host: "))
+        .ok_or_else(|| format!("{rustc} -vV names no host"))?;
+    let tool = Path::new(&sysroot)
+        .join("lib/rustlib")
+        .join(host)
+        .join("bin")
+        .join(name);
+    if !tool.is_file() {
+        return Err(format!(
+            "{} is missing; the llvm-tools component of rust-toolchain.toml provides it",
+            tool.display()
+        ));
+    }
+    Ok(tool)
+}
+
+/// Writes the flat image of the ELF `elf` to the new file `path` with the
+/// tool `objcopy`: `objcopy -O binary <elf> <path>`.
+pub fn write_flat(objcopy: &Path, elf: &Path, path: &Path) -> Result<(), String> {
+    if fs::symlink_metadata(path).is_ok() {
+        return Err(format!("{} exists", path.display()));
+    }
+    let output = Command::new(objcopy)
+        .args(["-O", "binary"])
+        .arg(elf)
+        .arg(path)
+        .stdin(Stdio::null())
+        .output()
+        .map_err(|error| format!("cannot run {}: {error}", objcopy.display()))?;
+    if !output.status.success() {
+        return Err(format!(
+            "{} -O binary {} failed with {}: {}",
+            objcopy.display(),
+            elf.display(),
+            output.status,
+            String::from_utf8_lossy(&output.stderr).trim()
+        ));
+    }
+    Ok(())
+}
+
 /// Writes every image of `sources` and the record into the new directory
 /// `output`, each image with the commit `commit`, the kernel images built
-/// once in `kernel/` of the repository `root`; the record.
+/// once in `kernel/` of the repository `root` and each board binary once
+/// as well; the record.
 pub fn write(
     root: &Path,
     output: &Path,
@@ -222,6 +382,8 @@ pub fn write(
     } else {
         String::new()
     };
+    let mut boards: Vec<(&str, &str, PathBuf)> = Vec::new();
+    let mut objcopy = None;
     let mut images = Vec::new();
     for source in sources {
         let path = output.join(source.file);
@@ -230,13 +392,34 @@ pub fn write(
             Origin::Kernel => {
                 let built = qemu_boot::executable_from_messages(&messages, source.name)
                     .ok_or_else(|| format!("the build named no executable of {}", source.name))?;
-                fs::copy(&built, &path).map_err(|error| {
-                    format!(
-                        "cannot copy {} to {}: {error}",
-                        built.display(),
-                        path.display()
-                    )
-                })?;
+                copy(&built, &path)?;
+            }
+            Origin::Board {
+                package,
+                binary,
+                form,
+            } => {
+                let known = (boards.iter())
+                    .find(|(p, b, _)| *p == package && *b == binary)
+                    .map(|(_, _, built)| built.clone());
+                let built = match known {
+                    Some(built) => built,
+                    None => {
+                        let built = build_board(&root.join("kernel"), package, binary)?;
+                        boards.push((package, binary, built.clone()));
+                        built
+                    }
+                };
+                match form {
+                    Form::Elf => copy(&built, &path)?,
+                    Form::Flat => {
+                        if objcopy.is_none() {
+                            objcopy = Some(llvm_tool(root, "llvm-objcopy")?);
+                        }
+                        let tool = objcopy.as_ref().expect("set above");
+                        write_flat(tool, &built, &path)?;
+                    }
+                }
             }
         }
         let (sha256, bytes) = digest(&path)?;
@@ -256,6 +439,17 @@ pub fn write(
     fs::write(&path, record.render())
         .map_err(|error| format!("cannot write {}: {error}", path.display()))?;
     Ok(record)
+}
+
+/// Copies the file `from` to `to`.
+fn copy(from: &Path, to: &Path) -> Result<(), String> {
+    fs::copy(from, to).map(|_| ()).map_err(|error| {
+        format!(
+            "cannot copy {} to {}: {error}",
+            from.display(),
+            to.display()
+        )
+    })
 }
 
 /// The commit that `git rev-parse HEAD` names in `root`.
@@ -466,12 +660,76 @@ mod tests {
         let names: Vec<&str> = SOURCES.iter().map(|source| source.name).collect();
         let mut kernel = vec![qemu_boot::DEFAULT_IMAGE];
         kernel.extend(qemu_boot::test_images());
+        let qemu = 1 + kernel.len();
         assert_eq!(names[0], "test-elf");
-        assert_eq!(names[1..], kernel);
-        for source in &SOURCES[1..] {
+        assert_eq!(names[1..qemu], kernel);
+        for source in &SOURCES[1..qemu] {
             assert!(matches!(source.origin, Origin::Kernel), "{}", source.name);
             assert_eq!(source.file, format!("{}.elf", source.name));
         }
         assert!(matches!(SOURCES[0].origin, Origin::Writer(_)));
+        assert_eq!(names[qemu..], ["krepi-pi5", "krepi-pi5-elf"]);
+    }
+
+    #[test]
+    fn the_pi5_default_image_is_written_flat_and_as_its_elf() {
+        let forms: Vec<(&str, &str, Form)> = (SOURCES.iter())
+            .filter_map(|source| match source.origin {
+                Origin::Board {
+                    package: "krepi-pi5",
+                    binary: "krepi-pi5",
+                    form,
+                } => Some((source.name, source.file, form)),
+                _ => None,
+            })
+            .collect();
+        assert_eq!(
+            forms,
+            [
+                ("krepi-pi5", "krepi-pi5.img", Form::Flat),
+                ("krepi-pi5-elf", "krepi-pi5.elf", Form::Elf),
+            ]
+        );
+        let command = board_command("krepi-pi5", "krepi-pi5");
+        assert_eq!(
+            command[1..],
+            [
+                "build",
+                "--locked",
+                "--release",
+                "--target",
+                "aarch64-unknown-none-softfloat",
+                "-p",
+                "krepi-pi5",
+                "--bin",
+                "krepi-pi5",
+                "--message-format=json-render-diagnostics",
+            ]
+        );
+    }
+
+    /// The flat image of the test image holds its two load segments from
+    /// the lowest address: the page of `.text`, then the build-id note, as
+    /// they lie in the file, each at the start of a page.
+    #[test]
+    fn the_flat_image_holds_the_loadable_bytes_from_the_lowest_address() {
+        let scratch = Scratch::temporary("image-flat");
+        let elf = scratch.0.join("test-elf.elf");
+        krepi_tools::test_elf::write(&elf).expect("the test image");
+        let objcopy = llvm_tool(&root(), "llvm-objcopy").expect("the pinned llvm-objcopy");
+        let flat = scratch.0.join("test-elf.img");
+        write_flat(&objcopy, &elf, &flat).expect("the flat image");
+        let image = krepi_tools::test_elf::image();
+        let bytes = fs::read(&flat).expect("the flat image");
+        assert_eq!(bytes.len(), 0x1000 + 36);
+        assert_eq!(bytes[..0x1000], image[0x1000..0x2000]);
+        assert_eq!(bytes[0x1000..], image[0x2000..0x2024]);
+        let error = write_flat(&objcopy, &elf, &flat).expect_err("it exists");
+        assert!(error.ends_with("exists"), "{error}");
+        let error = write_flat(&objcopy, &scratch.0.join("none"), &scratch.0.join("out"))
+            .expect_err("no ELF");
+        assert!(error.contains(" -O binary "), "{error}");
+        let missing = llvm_tool(&root(), "llvm-none").expect_err("no such tool");
+        assert!(missing.contains("llvm-tools"), "{missing}");
     }
 }

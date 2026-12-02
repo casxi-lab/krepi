@@ -7,27 +7,27 @@ modules:
   - kernel/arch/src/boot.S
   - kernel/arch/src/cache.rs
   - kernel/arch/src/cache_range.rs
+  - kernel/arch/src/console.rs
+  - kernel/arch/src/console/polled.rs
+  - kernel/arch/src/console/emitter.rs
   - kernel/arch/src/cpu.rs
   - kernel/arch/src/exception.rs
   - kernel/arch/src/exception.S
+  - kernel/arch/src/fault.rs
   - kernel/arch/src/gic.rs
   - kernel/arch/src/timer.rs
   - kernel/boards/qemu-virt/build.rs
   - kernel/boards/qemu-virt/src/lib.rs
   - kernel/boards/qemu-virt/src/main.rs
   - kernel/boards/qemu-virt/src/uart.rs
-  - kernel/boards/qemu-virt/src/console.rs
-  - kernel/boards/qemu-virt/src/console/polled.rs
-  - kernel/boards/qemu-virt/src/console/emitter.rs
-  - kernel/boards/qemu-virt/src/fault.rs
   - kernel/boards/qemu-virt/src/irq.rs
 tests:
   - kernel/arch/src/cache_range/tests.rs
+  - kernel/arch/src/console/tests.rs
+  - kernel/arch/src/console/polled/tests.rs
+  - kernel/arch/src/console/emitter/tests.rs
   - kernel/arch/src/exception/tests.rs
-  - kernel/boards/qemu-virt/src/console/tests.rs
-  - kernel/boards/qemu-virt/src/console/polled/tests.rs
-  - kernel/boards/qemu-virt/src/console/emitter/tests.rs
-  - kernel/boards/qemu-virt/src/fault/tests.rs
+  - kernel/arch/src/fault/tests.rs
 suites:
   - qemu-boot
 theorems: none
@@ -83,8 +83,8 @@ handle an exception of EL0.
   `krepi_qemu_virt::uart::report_panic` writes the panic record,
   `krepi_qemu_virt::uart::report_exception` and `report_fatal` write the
   exception record, the second with `CASXI_HALTED` and the halt, and the
-  host-testable `krepi_qemu_virt::console` and `krepi_qemu_virt::fault`
-  functions do so for any device and counter;
+  host-testable `krepi_arch::console` and `krepi_arch::fault` functions,
+  which the boards share, do so for any device and counter;
   `krepi_qemu_virt::irq::init` sets the GICv2 and the virtual timer up and
   `krepi_qemu_virt::irq::handle` acknowledges and ends an interrupt, with
   the drivers `krepi_arch::gic` and `krepi_arch::timer`;
@@ -103,10 +103,12 @@ handle an exception of EL0.
 
 ## Semantics
 
-- **Entry.** Only the boot CPU at EL1 enters Rust; any other CPU, and a CPU
-  at another exception level, parks in the cold entry. The exception
-  vectors are installed, every exception stays masked, and FP/SIMD
-  instructions trap.
+- **Entry.** Only the boot CPU enters Rust, at EL1; any other CPU parks in
+  the cold entry. QEMU virt enters the image at EL1; a CPU at EL2 would
+  first drop to EL1, as the
+  [boot contract](../../domains/boot-platform/boot/contract.md#cold-entry)
+  states, and a CPU at EL3 parks. The exception vectors are installed,
+  every exception stays masked, and FP/SIMD instructions trap.
 - **Checks.** The image requires a cleared BSS, an initialized data
   section, EL1, the MMU and the caches off, little-endian data accesses, an
   Arm Cortex-A76 and FP/SIMD trapping. A check that fails panics: the image
@@ -201,8 +203,9 @@ input of the walk.
 
 ## Design
 
-- The cold entry is the prototype's QEMU entry: it masks exceptions first,
-  parks every CPU but the boot CPU at EL1, makes FP/SIMD trap so that the
+- The cold entry is the prototype's QEMU entry, with the drop from EL2 of
+  its Raspberry Pi 5 entry: it masks exceptions first, parks every CPU but
+  the boot CPU, which runs at EL1, makes FP/SIMD trap so that the
   softfloat kernel never touches FP/SIMD state by mistake, and clears BSS
   and the whole stack before the first Rust frame, so that a bounded walk
   of frame records never meets stale bytes.
@@ -285,20 +288,21 @@ input of the walk.
   The `.cargo/config.toml` of the repository root gives the target its
   build-id, relocation model and frame pointers.
 - `kernel/boards/qemu-virt/src/lib.rs`: the PL011 address, the console bounds
-  of QEMU virt and the constants of the CPU identity check.
+  of QEMU virt and the CPU model that the CPU identity record names; the
+  bits of the identity check are constants of `kernel/arch/src/cpu.rs`.
 - `kernel/boards/qemu-virt/src/main.rs`: `kernel_main` with the initialization
   checks, the CPU identity check `verify_cpu`, the boot records and the echo
   loop, the exception dispatch and the panic handler.
 - `kernel/boards/qemu-virt/src/uart.rs`: the PL011 setup, `try_put`, `get`, and
   `print`, `write_echo`, `report_panic`, `report_exception` and
   `report_fatal`, which write within the bounds and report a failure.
-- `kernel/boards/qemu-virt/src/fault.rs`: the exception record and the
-  record of the fatal path.
+- `kernel/arch/src/fault.rs`: the exception record and the record of the
+  fatal path.
 - `kernel/arch/src/gic.rs` and `kernel/arch/src/timer.rs`: the GICv2 driver
   and the virtual timer; `kernel/boards/qemu-virt/src/irq.rs`: their wiring
   on QEMU virt, `init` and `handle`, with the addresses, the interrupt ID,
   the priority and the rate in `kernel/boards/qemu-virt/src/lib.rs`.
-- `kernel/boards/qemu-virt/src/console.rs` with `console/polled.rs` and
+- `kernel/arch/src/console.rs` with `console/polled.rs` and
   `console/emitter.rs`: the bounded writes of a record and of bytes, the echo
   rule, the panic record and the failure markers.
 - `kernel/arch/src/cache.rs`: `clean_code_to_pou`, `invalidate_to_poc`,
@@ -310,8 +314,8 @@ input of the walk.
 
 ## Verification
 
-- **Host.** The tests of `kernel/boards/qemu-virt/src/console/`,
-  `kernel/boards/qemu-virt/src/fault/`, `kernel/arch/src/exception/` and
+- **Host.** The tests of `kernel/arch/src/console/`,
+  `kernel/arch/src/fault/`, `kernel/arch/src/exception/` and
   `kernel/arch/src/cache_range/` run in the `test` step of
   `cargo xtask check`: the examples above, the boundaries of a write and of
   the failure marker, the exception record of each kind of entry, the
@@ -362,6 +366,10 @@ input of the walk.
   QEMU virt, not on a Raspberry Pi 5. QEMU's TCG does not model the data
   and instruction caches (an inference from its implementation), so they
   do not establish the effect of a clean or an invalidation on a cache.
+  The cases `boot-memory` and `kernel-memory`, whose images turn the MMU on
+  with the kernel tables of the boot wiring, are described by
+  [`krepi.platform.device-tree`](device-tree.md) and
+  [`krepi.kernel.kernel-memory`](../kernel/kernel-memory.md).
 - **Proofs.** None: no theorem covers the feature, and the boot contract
   lists its code as [open obligations](../../domains/boot-platform/boot/contract.md#open-obligations).
 - **Unverified.** The paths that QEMU's PL011 never takes, a full transmit

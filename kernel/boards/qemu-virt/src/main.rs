@@ -27,12 +27,12 @@ mod image {
     use core::panic::PanicInfo;
     use core::{ptr, slice};
 
-    use krepi_arch::cpu;
+    use krepi_arch::console::PanicLocation;
+    use krepi_arch::cpu::{self, MIDR_CORTEX_A76, MIDR_PART_MASK};
     use krepi_arch::exception::Frame;
     use krepi_kernel::fdt::MAX_BLOB_SIZE;
     use krepi_qemu_virt::boot_memory::{TREE_BASE, Wired, wire};
-    use krepi_qemu_virt::console::PanicLocation;
-    use krepi_qemu_virt::{CPU_MODEL, MIDR_CORTEX_A76, MIDR_PART_MASK, uart};
+    use krepi_qemu_virt::{CPU_MODEL, uart};
 
     /// The size of the header of a device tree, which holds its
     /// `totalsize` at offset 4.

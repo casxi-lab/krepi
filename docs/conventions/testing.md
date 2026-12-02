@@ -475,7 +475,8 @@ and the publication of the proof-tool image, may write 90; a workflow that
 runs on pull requests only, such as the build of that image, may write 30;
 and the record workflow keeps a record as long as the run that it records.
 The artifacts hold receipts, records, summaries and logs, which the zip of
-the artifact compresses, and the images that the QEMU suites boot. The
+the artifact compresses, and the images that the QEMU suites boot, with
+the Raspberry Pi 5 default image and its ELF. The
 jobs of the gate of the two formal workflows pack the logs of a run into
 `logs.tar.gz` and upload none uncompressed; the measurement jobs of the
 workflow `formal measure` and the jobs of the parts of the formal canary
@@ -683,19 +684,26 @@ the image boots, that its output reaches the transcript and that its
 power-off ends the run as `guest_shutdown`.
 
 `cargo xtask image --output-dir <dir>` writes the images that the QEMU
-suites boot into the new directory `<dir>`, which must not exist, and then
-`images.json`, the record of their digests. Its `format` is 1, and `images`
-lists each image with its `name`, its `file` in the directory, its `bytes`,
-the SHA-256 of the file as written (`sha256`) and the `commit` that
-`git rev-parse HEAD` names. The first image is the test image, named
-`test-elf`, in the file `test-elf.elf`; the others are the kernel images
-that `cargo xtask qemu-boot` boots, the default image `krepi-qemu-virt` and
-the 13 test images of its cases, each named by its Cargo target and written
-to `<target>.elf`. The command builds them once, with the build command of
-that suite in `kernel/`, described below, passing on the standard error of
-the build, and copies the executable that Cargo's artifact message gives
-for each target, so that a later run of that suite in the same checkout
-finds them built. The command prints the size and
+suites boot and the Raspberry Pi 5 default image into the new directory
+`<dir>`, which must not exist, and then `images.json`, the record of their
+digests. Its `format` is 1, and `images` lists each image with its `name`,
+its `file` in the directory, its `bytes`, the SHA-256 of the file as
+written (`sha256`) and the `commit` that `git rev-parse HEAD` names. The
+first image is the test image, named `test-elf`, in the file
+`test-elf.elf`; then come the kernel images that `cargo xtask qemu-boot`
+boots, the default image `krepi-qemu-virt` and the 13 test images of its
+cases, each named by its Cargo target and written to `<target>.elf`. The
+command builds them once, with the build command of that suite in
+`kernel/`, described below, passing on the standard error of the build, and
+copies the executable that Cargo's artifact message gives for each target,
+so that a later run of that suite in the same checkout finds them built.
+Last come the two forms of the Raspberry Pi 5 default image, which the
+command builds in `kernel/` with `cargo build --locked --release --target
+aarch64-unknown-none-softfloat -p krepi-pi5 --bin krepi-pi5`: `krepi-pi5`,
+the flat image that the firmware loads, in `krepi-pi5.img`, which the
+`llvm-objcopy` of the `llvm-tools` component of the pinned toolchain writes
+from the ELF with `-O binary`, and `krepi-pi5-elf`, the ELF, in
+`krepi-pi5.elf`. The command prints the size and
 digest of each image and the path of the record, and exits with 0, or with
 2 after a usage error or a failure, such as a build that fails. It is not
 part of the check. Its unit tests run in the `test` step above and compare
@@ -787,7 +795,7 @@ receipts and transcripts and weakened forms of them; the command on a fake
 QEMU, a shell script that prints a line and exits; and a case of a kernel
 image on a fake QEMU that writes its records and runs until the runner
 stops it at a shortened window. A test of the `xtask` binary runs
-`cargo xtask image`, whose record must hold the 15 images, and then
+`cargo xtask image`, whose record must hold the 17 images, and then
 `cargo xtask suite --base HEAD`, which runs only the smoke case, on the test
 image by its digest, and with another digest, with the QEMU of the host, as
 the image and suite jobs of CI do.

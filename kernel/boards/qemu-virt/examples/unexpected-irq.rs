@@ -27,10 +27,10 @@ mod image {
     use core::ptr;
 
     use crate::common;
+    use krepi_arch::console::window_ticks;
     use krepi_arch::exception::{Frame, IRQ};
     use krepi_arch::gic::{self, Gic};
     use krepi_arch::{cpu, timer};
-    use krepi_qemu_virt::console::window_ticks;
     use krepi_qemu_virt::irq::{self, Interrupt};
     use krepi_qemu_virt::{GIC_CPU, GIC_DISTRIBUTOR, TIMER_PRIORITY, uart};
 
