@@ -46,16 +46,16 @@ classifies them.
 - `Gic::init` takes the steps of the legacy `init` that set the controller
   up without an interrupt: the distributor and the CPU interface off, the
   PPIs of the CPU, and its SGIs where the GIC lets them be disabled,
-  disabled and in group 0, the priority mask `0xff`, the binary point 0, and
-  the distributor and the CPU interface on again. The legacy `init` enabled
-  the timer interrupt before it turned them on; here `Gic::enable_ppi`
-  enables it after, with IRQs masked at the CPU all the while, so no
-  interrupt is taken in between. The documentation states, as the legacy
-  comments did, that writes to clear the enable of an SGI may be ignored,
-  that group 0 is signalled as IRQs only on a GIC without the Security
-  Extensions, as QEMU virt with `secure=off` has, and that the binary point
-  0 leaves the nesting of interrupts to the masking of the dispatch; it adds
-  that the SPIs and the active state stay as the reset left them.
+  disabled, and in group 0 in the `Single` view, the priority mask `0xff`,
+  the binary point 0, and the distributor and the CPU interface on again.
+  The legacy `init` enabled the timer interrupt before it turned them on;
+  here `Gic::enable_ppi` enables it after, with IRQs masked at the CPU all
+  the while, so no interrupt is taken in between. The documentation states,
+  as the legacy comments did, that writes to clear the enable of an SGI may
+  be ignored, that group 0 is signalled as IRQs only on a GIC without the
+  Security Extensions, as QEMU virt with `secure=off` has, and that the
+  binary point 0 leaves the nesting of interrupts to the masking of the
+  dispatch.
 - `Gic::init` reads `GICD_TYPER`, as `Gic::initialize` of the Pi 5 driver
   did: its `SecurityExtn` bit gives the `View`, `Single` without the
   Security Extensions and `NonSecure` with them, and its `ITLinesNumber`

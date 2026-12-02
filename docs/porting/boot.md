@@ -21,10 +21,11 @@ features:
 The cold entry `_start` of the QEMU virt image: the assembly of
 `src/boot.S`, which the legacy kernel included with `global_asm!` in
 `src/entry.rs`, and that include. `_start` masks every exception, parks
-every CPU but CPU 0 and a CPU that is not at EL1, makes FP/SIMD
-instructions trap, clears `TPIDR_EL1`, selects `SP_EL1`, sets the stack
-pointer, clears BSS, installs the exception vectors in `VBAR_EL1`, clears
-the whole stack, and calls `kernel_main`. The module
+every CPU but CPU 0 and a CPU at another level than EL1 or EL2, drops a
+CPU at EL2 to EL1 as the next paragraph and the changes below state, makes
+FP/SIMD instructions trap, clears `TPIDR_EL1`, selects `SP_EL1`, sets the
+stack pointer, clears BSS, installs the exception vectors in `VBAR_EL1`,
+clears the whole stack, and calls `kernel_main`. The module
 `boot` of `krepi-arch` holds the include, and its documentation states the
 entry contract; the [boot contract](../domains/boot-platform/boot/contract.md#cold-entry)
 states the rules. The file `src/boot.S` lies at the root of the legacy
