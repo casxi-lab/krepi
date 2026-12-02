@@ -218,7 +218,10 @@ interrupt, write the EEPROM or the SD card, or run on QEMU.
   through both aliases. A failed check does not stop the build. The trace
   walks at most 16 frame records from `x29` and stops at the root, at that
   depth, at a misaligned frame pointer, at a record outside the stack or at
-  a frame pointer not above the one before.
+  a frame pointer not above the one before. It lists the return address of
+  each record but the outermost, whose saved frame pointer is the root and
+  whose return address lies in the assembly of the cold entry, which has
+  no line table; `frames=` is the number of addresses that it lists.
 - **Echo.** After `CASXI_READY` each received byte comes back unchanged,
   with a line feed after a carriage return; a byte received with an error
   panics with `UART receive error`.

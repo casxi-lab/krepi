@@ -16,25 +16,28 @@
 //! build goes on after a failure. For each exception the dispatch writes
 //! the exception record of `krepi-arch` and `CASXI_TRACE class=<class>
 //! pc=0x<16> lr=0x<16> fp=0x<16> frames=<n> stop=<stop> returns=<list>`:
-//! `ELR_EL1`, `x30` and `x29`, and the return addresses of the frame records
-//! from that `x29`, separated by commas, or `-`. After the Data Abort, or
-//! any exception but the first breakpoint, it writes `CASXI_HALTED` and
-//! halts.
+//! `ELR_EL1`, `x30` and `x29`, the number of return addresses that the walk
+//! of the frame records from that `x29` wrote, and those addresses,
+//! separated by commas, or `-`. After the Data Abort, or any exception but
+//! the first breakpoint, it writes `CASXI_HALTED` and halts.
 //!
 //! The images keep frame pointers, and the cold entry calls `kernel_main`
 //! with `x29` 0, the root. The walk reads at most [`MAX_FRAMES`] records of
-//! `x29` and `x30` and ends with `end` at the root, or before a read with
-//! `depth` at that limit, `alignment` at a frame pointer that is not a
-//! multiple of 16, `bounds` at a record outside the stack and `order` at a
-//! frame pointer not above the one before. It never follows a return
-//! address. On the host the build is an empty program.
+//! `x29` and `x30` and writes the return address of each but the outermost,
+//! whose saved `x29` is the root and whose return address lies in the
+//! assembly of the cold entry. It ends with `end` at the root, or before a
+//! read with `depth` after [`MAX_FRAMES`] records, `alignment` at a frame
+//! pointer that is not a multiple of 16, `bounds` at a record outside the
+//! stack and `order` at a frame pointer not above the one before. It never
+//! follows a return address. On the host the build is an empty program.
 
 #![cfg_attr(all(target_arch = "aarch64", target_os = "none"), no_std, no_main)]
 
 #[cfg(all(target_arch = "aarch64", target_os = "none"))]
 mod aliases;
 
-/// The most frame records that the walk reads.
+/// The most frame records that the walk reads, and so the most return
+/// addresses that it writes.
 #[cfg(all(target_arch = "aarch64", target_os = "none"))]
 const MAX_FRAMES: usize = 16;
 
@@ -67,9 +70,10 @@ mod image {
     const RANGE: (u64, u64) = (1947, 200);
     /// The syndrome of `BRK #0xc5`: EC `0x3c`, IL 1, the immediate.
     const BRK_ESR: u64 = 0xf200_00c5;
-    /// The fewest frame records under the breakpoint: those of
-    /// `pi5_test_breakpoint`, `take_breakpoint` and `kernel_main`.
-    const BREAKPOINT_FRAMES: usize = 3;
+    /// The fewest return addresses of the walk under the breakpoint: those
+    /// of the records of `pi5_test_breakpoint` and `take_breakpoint`, which
+    /// return into `take_breakpoint` and `kernel_main`.
+    const BREAKPOINT_FRAMES: usize = 2;
 
     // The link script defines these symbols; only their addresses are read.
     unsafe extern "C" {
@@ -84,8 +88,8 @@ mod image {
         static __image_end: u8;
     }
 
-    /// The return addresses of a walk of the frame records, from the
-    /// innermost record out, and why it ended.
+    /// The return addresses that a walk of the frame records wrote, from the
+    /// innermost record out, their number and why it ended.
     #[derive(Clone, Copy, Default)]
     struct Trace {
         returns: [u64; MAX_FRAMES],
@@ -353,9 +357,9 @@ mod image {
 
     /// Takes the breakpoint and writes the check `breakpoint`: the dispatch
     /// took it alone (bit 1), with `ELR_EL1` at the `BRK` (bit 2) and its
-    /// syndrome (bit 3), and the walk ended at the root (bit 4) after at
-    /// least [`BREAKPOINT_FRAMES`] records (bit 5), the first holding `x30`
-    /// (bit 6).
+    /// syndrome (bit 3), and the walk ended at the root (bit 4) with at
+    /// least [`BREAKPOINT_FRAMES`] return addresses (bit 5), the first equal
+    /// to `x30` (bit 6).
     #[inline(never)]
     fn take_breakpoint() {
         let site = pi5_test_breakpoint();
@@ -404,7 +408,8 @@ mod image {
     }
 
     /// The walk of the frame records from the frame pointer `fp`, as the
-    /// module documentation describes it.
+    /// module documentation describes it: the return address of a record
+    /// whose saved frame pointer is the root is not written.
     fn walk(mut fp: u64) -> Trace {
         let stack = symbol(&raw const __stack_bottom)..symbol(&raw const __stack_top);
         let (mut trace, mut floor) = (Trace::default(), stack.start);
@@ -423,8 +428,10 @@ mod image {
             // SAFETY: the 16 bytes at `fp`, a multiple of 16, lie in the stack
             // of the image, which the tables map and only this CPU uses.
             let [next, address] = unsafe { ptr::read_volatile(record) };
-            trace.returns[trace.count] = address;
-            trace.count += 1;
+            if next != 0 {
+                trace.returns[trace.count] = address;
+                trace.count += 1;
+            }
             (floor, fp) = (fp + 16, next);
         }
     }
