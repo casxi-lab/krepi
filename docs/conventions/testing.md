@@ -475,7 +475,8 @@ and the publication of the proof-tool image, may write 90; a workflow that
 runs on pull requests only, such as the build of that image, may write 30;
 and the record workflow keeps a record as long as the run that it records.
 The artifacts hold receipts, records, summaries and logs, which the zip of
-the artifact compresses, and the images that the QEMU suites boot. The
+the artifact compresses, and the images that the QEMU suites boot, with
+the Raspberry Pi 5 default image and its ELF. The
 jobs of the gate of the two formal workflows pack the logs of a run into
 `logs.tar.gz` and upload none uncompressed; the measurement jobs of the
 workflow `formal measure` and the jobs of the parts of the formal canary
