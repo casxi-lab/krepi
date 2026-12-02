@@ -26,3 +26,10 @@ unsafe_code = "forbid"
 
 [profile.release]
 overflow-checks = true
+
+# The board crate of the Raspberry Pi 5, its library, default image and test
+# build, keeps line tables, so that the addresses of a fault record resolve
+# to files and lines in the ELF; they change no code, but the build-id. The
+# other crates, and so the QEMU images, are built without them.
+[profile.release.package.krepi-pi5]
+debug = "line-tables-only"
