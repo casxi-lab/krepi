@@ -27,7 +27,6 @@ network: the bench serves its payload over TFTP.
 | Bootloader in the EEPROM | Release of 2026/09/25, hash `1accd665` |
 | BOOTSYS | Release of 2026/09/25, hash `1accd665` |
 | BL31 | `v2.6(release):v2.6-241-g36761b276` |
-| Bench tool | kyto at `855423c0d39dfb8a862ce06feab9ffea78258741` |
 
 The configuration of the bootloader, such as its boot order and TFTP
 prefix, is held by the private bench instance; the row records it only by
@@ -42,6 +41,25 @@ of every cold boot holds three boot files:
 
 The row gives the SHA-256 of each file.
 
+The rules of the board rely on the firmware of the row to enter the image
+at EL2 in Non-secure state with the MMU off, to hold the other CPUs, and to
+leave the image and the tree written to the point of coherency without a
+dirty line, as the
+[firmware handoff](../domains/boot-platform/README.md#firmware-handoff)
+and the [trusted boundary](../formal-verification.md#trusted-boundary)
+record.
+
+The rules of the board also rely on the firmware of the row to put
+interrupt 30, the Non-secure physical timer of the boot CPU, in group 1 of
+the GIC-400. krepi runs in Non-secure state, where the group registers read
+as zero and ignore writes, so it can neither read nor set the group
+([interrupt controllers](../domains/boot-platform/README.md#interrupt-controllers)).
+In every cold boot of the run that the
+[feature](../features/platform/pi5-boot.md#verification) cites, the default
+image reads interrupt 30 back enabled at priority `0x80`, which it would
+read as 0 and `0x00` in group 0, and takes it; a firmware that leaves it in
+group 0 fails the entry `pi5-default`.
+
 ## Boot configuration
 
 [`kernel/boards/pi5/config.txt`](../../kernel/boards/pi5/config.txt) has
@@ -55,7 +73,7 @@ it, under the file name `krepi-pi5.img`. Its lines:
 | --- | --- |
 | `kernel=krepi-pi5.img` | The file that the firmware loads as the kernel: the flat image that `cargo xtask image` writes |
 | `kernel_address=0x80000` | The address at which the firmware loads the image, where `_start` is linked; the image does not rely on the default load address of the firmware, and its entry record shows `_start` at this address |
-| `device_tree_address=0x10000000` | The address at which the firmware places the device tree, at the end of the window of the image, `[0x8_0000, 0x1000_0000)`; the image takes the address from `x0`, and the bench compares the address that the image writes with this line |
+| `device_tree_address=0x10000000` | The address at which the firmware places the device tree, just above the window of the image, `[0x8_0000, 0x1000_0000)`; the image takes the address from `x0`, and the entry `pi5-default` of the [regression list](../../hil/regression.toml) expects this address in the record `CASXI_DTB` |
 | `device_tree_end=0x10200000` | The end of the window of the device tree; the search for free memory of the board starts at this address at the lowest |
 | `auto_initramfs=0` | The firmware loads no initial RAM disk |
 | `uart_2ndstage=1` | The later stage of the firmware writes its log to the serial console, whose lines the bench tool reads, among them the start of the operating system |
@@ -129,7 +147,8 @@ evidence under that row; a recovery to another release needs a new row.
 ## Power-off and rollback
 
 The [kyto](https://github.com/casxi-lab/kyto) bench tool at the commit of
-the row switches the supply and serves the payload, as its
+the row, `855423c0d39dfb8a862ce06feab9ffea78258741`, switches the supply
+and serves the payload, as its
 [commands without a run](https://github.com/casxi-lab/kyto/blob/855423c0d39dfb8a862ce06feab9ffea78258741/docs/bench/formats.md#commands-without-a-run)
 describe.
 
