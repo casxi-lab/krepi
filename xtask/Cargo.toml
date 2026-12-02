@@ -13,8 +13,10 @@ rust-version = "1.99"
 
 [dependencies]
 # The host tooling crate of this repository, whose serial capture is the
-# command `cargo xtask serial-capture` and whose QEMU runner is the command
-# `cargo xtask qemu` and runs the cases of `cargo xtask suite`; its test
+# command `cargo xtask serial-capture`, whose QEMU runner is the command
+# `cargo xtask qemu` and runs the cases of `cargo xtask suite`, and whose
+# fault symbolization is the command `cargo xtask symbolize` and finds the
+# `llvm-objcopy` of the pinned toolchain for `cargo xtask image`; its test
 # image and the kernel images of the build of its QEMU boot suite are the
 # images that `cargo xtask image` writes, and that suite runs and judges the
 # cases of kernel images of `cargo xtask suite`.

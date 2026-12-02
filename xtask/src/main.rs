@@ -86,6 +86,11 @@ pub const COMMANDS: &[Command] = &[
         subcommands: &[],
     },
     Command {
+        name: "symbolize",
+        about: "Resolve AArch64 instruction addresses of a fault record to functions and source lines of the ELF of the image that wrote it, after checking its GNU build-id, with the llvm-objdump of the pinned toolchain; --help lists the options",
+        subcommands: &[],
+    },
+    Command {
         name: "usage",
         about: "Write the CI usage summary of a month from the data of the GitHub API and the container registry: the minutes of each runner class, rounded up per job, by repository, workflow and runner label, the bytes of the artifacts and the packages against 50 GB, the cache of each repository against 10 GB and the thresholds, into a new directory; --help lists the options",
         subcommands: &[],
@@ -123,6 +128,12 @@ fn main() -> ExitCode {
             let args: Vec<String> = rest.iter().map(|arg| arg.to_string()).collect();
             let code = krepi_tools::serial_capture::main(&repo::root(), &args);
             // The command exits with 0, 2, 120 or 130.
+            ExitCode::from(u8::try_from(code).unwrap_or(2))
+        }
+        ["symbolize", rest @ ..] => {
+            let args: Vec<String> = rest.iter().map(|arg| arg.to_string()).collect();
+            let code = krepi_tools::symbolize::main(&repo::root(), &args);
+            // The command exits with 0, 2 or 120.
             ExitCode::from(u8::try_from(code).unwrap_or(2))
         }
         ["formal", rest @ ..] => formal::run(&repo::root(), rest),

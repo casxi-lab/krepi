@@ -356,43 +356,11 @@ fn build_board(kernel: &Path, package: &str, target: Target) -> Result<PathBuf, 
 }
 
 /// The path of the tool `name` of the `llvm-tools` component of the
-/// toolchain that `rustc` in `root` selects: `bin/<name>` in the directory
-/// of the host in the `rustlib` of its sysroot.
+/// toolchain that `rustc` in `root` selects, as
+/// [`krepi_tools::symbolize::llvm_tool`] finds it for the fault
+/// symbolization.
 pub fn llvm_tool(root: &Path, name: &str) -> Result<PathBuf, String> {
-    let rustc = std::env::var("RUSTC").unwrap_or_else(|_| "rustc".to_string());
-    let run = |args: &[&str]| {
-        let output = Command::new(&rustc)
-            .args(args)
-            .current_dir(root)
-            .stdin(Stdio::null())
-            .output()
-            .map_err(|error| format!("cannot run {rustc}: {error}"))?;
-        if !output.status.success() {
-            return Err(format!(
-                "{rustc} {} failed with {}",
-                args.join(" "),
-                output.status
-            ));
-        }
-        Ok(String::from_utf8_lossy(&output.stdout).trim().to_string())
-    };
-    let sysroot = run(&["--print", "sysroot"])?;
-    let version = run(&["-vV"])?;
-    let host = (version.lines())
-        .find_map(|line| line.strip_prefix("host: "))
-        .ok_or_else(|| format!("{rustc} -vV names no host"))?;
-    let tool = Path::new(&sysroot)
-        .join("lib/rustlib")
-        .join(host)
-        .join("bin")
-        .join(name);
-    if !tool.is_file() {
-        return Err(format!(
-            "{} is missing; the llvm-tools component of rust-toolchain.toml provides it",
-            tool.display()
-        ));
-    }
-    Ok(tool)
+    krepi_tools::symbolize::llvm_tool(root, name).map_err(|failure| failure.0)
 }
 
 /// Writes the flat image of the ELF `elf` to the new file `path` with the
