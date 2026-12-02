@@ -74,7 +74,9 @@ and `revision_id` and the two constants are new.
   checks and the CPU identity record of the case `cold-boot-echo` of
   `cargo xtask qemu-boot` obtain.
 - The same reads on the Pi 5, after its EL2 to EL1 entry, with
-  `REVIDR_EL1` and `CNTPCT_EL0`, on the HIL bench (planned).
+  `REVIDR_EL1` and `CNTPCT_EL0`: the initialization checks and the CPU
+  identity record of the Raspberry Pi 5 default image, the entry
+  `pi5-default` on the bench.
 
 ## Not carried over
 
@@ -84,7 +86,8 @@ and `revision_id` and the two constants are new.
   suite trigger a breakpoint and an FP/SIMD trap with sequences of their
   own.
 - `stack_registers`, which the backtraces of the fault records use; it comes
-  with fault symbolization.
+  with the frame trace of the fault record of the kernel, which has none yet
+  ([fault](fault.md#not-carried-over)).
 - `irq_mask`, `irq_restore` and `irq_enable`: no code of the kernel masks or
   unmasks IRQs in Rust. The cold entry masks every exception, the exception
   entry keeps them masked during the dispatch, and the default image never

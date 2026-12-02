@@ -76,9 +76,9 @@ bare-metal target.
 
 | Change | Evidence |
 | --- | --- |
-| The default image takes one timer interrupt, after which the timer is stopped | The record `CASXI_IRQ intid=30 count=1 view=non-secure enabled=1 priority=0x80` of the entry `pi5-default` on the bench (planned) |
+| The default image takes one timer interrupt, after which the timer is stopped | The record `CASXI_IRQ intid=30 count=1 view=non-secure enabled=1 priority=0x80` of the entry `pi5-default` on the bench |
 | IRQs stay masked after the setup and are unmasked only while `wait` waits | The same record, which follows the check records |
-| An interrupt that is active at the setup is reported and the image panics | No test: the firmware leaves no interrupt active at the hand-over; the entry `pi5-default` forbids `CASXI_GIC_ACTIVE` (planned) |
+| An interrupt that is active at the setup is reported and the image panics | No test: the firmware leaves no interrupt active at the hand-over; the entry `pi5-default` forbids `CASXI_GIC_ACTIVE` |
 
 ## Hardware evidence to re-obtain
 

@@ -48,8 +48,9 @@ serial input; the user-space workspace holds an empty SDK crate. A host
 tooling crate for tests holds an ELF reader, report values, a serial port
 transport, a serial link, the serial capture behind
 `cargo xtask serial-capture`, the QEMU runner behind `cargo xtask qemu`, the
-QEMU boot suite behind `cargo xtask qemu-boot` and the parsers of serial
-records, and a test image that the checks boot with the runner. The kernel
+QEMU boot suite behind `cargo xtask qemu-boot`, the parsers of serial
+records and the fault symbolization behind `cargo xtask symbolize`, and a
+test image that the checks boot with the runner. The kernel
 code and most of the tools are ported from the prototype, with their porting
 records. The proof tools are
 pinned by a manifest, a reviewed Aeneas patch and the recipe of a container

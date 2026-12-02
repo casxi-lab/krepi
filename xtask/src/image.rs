@@ -1,5 +1,6 @@
 //! `cargo xtask image`: the images that the QEMU suites boot and the
-//! Raspberry Pi 5 default image, with a record of their digests.
+//! Raspberry Pi 5 default image and test build, with a record of their
+//! digests.
 //!
 //! ```sh
 //! cargo xtask image --output-dir DIR
@@ -25,15 +26,18 @@
 //! (`krepi_tools::qemu_boot::build_command`), once for all of them, and
 //! copies the executable that Cargo's artifact message gives for each
 //! target, so that a later run of that suite in the same checkout finds them
-//! built. Last come the two forms of the Raspberry Pi 5 default image,
-//! which the command builds in `kernel/` with [`board_command`] for the
-//! package `krepi-pi5` and its binary: `krepi-pi5`, the flat image that the
-//! firmware loads, `krepi-pi5.img`, which the `llvm-objcopy` of the
-//! `llvm-tools` component of the pinned toolchain writes from the ELF with
-//! `-O binary`, and `krepi-pi5-elf`, the ELF itself, `krepi-pi5.elf`, whose
-//! symbols and build-id a fault is resolved with. A downstream job takes
-//! each image with the digest that the record gives, as `cargo xtask suite
-//! --images` does, and a board run takes the flat image.
+//! built. Last come the two forms of the Raspberry Pi 5 default image and
+//! the two forms of its test build, which the command builds in `kernel/`
+//! with [`board_command`] for the package `krepi-pi5` and its binary or its
+//! example: `krepi-pi5`, the flat image that the firmware loads,
+//! `krepi-pi5.img`, which the `llvm-objcopy` of the `llvm-tools` component
+//! of the pinned toolchain writes from the ELF with `-O binary`, and
+//! `krepi-pi5-elf`, the ELF itself, `krepi-pi5.elf`, whose symbols, line
+//! tables and build-id a fault is resolved with; then `pi5-test`, the flat
+//! test build, `pi5-test.img`, and `pi5-test-elf`, its ELF, `pi5-test.elf`.
+//! A downstream job takes each image with the digest that the record gives,
+//! as `cargo xtask suite --images` does, and a board run takes a flat
+//! image.
 
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -68,13 +72,40 @@ pub enum Origin {
     /// It is the executable of the Cargo target of the source's name, built
     /// by the build command of the QEMU boot suite.
     Kernel,
-    /// It is the binary `binary` of the board crate `package`, built by
-    /// [`board_command`], in the form `form`.
+    /// It is the Cargo target `target` of the board crate `package`, built
+    /// by [`board_command`], in the form `form`.
     Board {
         package: &'static str,
-        binary: &'static str,
+        target: Target,
         form: Form,
     },
+}
+
+/// A Cargo target of a board crate that is an image.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Target {
+    /// The binary of this name: the default image of the board.
+    Binary(&'static str),
+    /// The example of this name: a test build of the board.
+    Example(&'static str),
+}
+
+impl Target {
+    /// The name of the target.
+    pub fn name(self) -> &'static str {
+        match self {
+            Target::Binary(name) | Target::Example(name) => name,
+        }
+    }
+
+    /// The option of `cargo build` that selects the target: `--bin` or
+    /// `--example`.
+    pub fn option(self) -> &'static str {
+        match self {
+            Target::Binary(_) => "--bin",
+            Target::Example(_) => "--example",
+        }
+    }
 }
 
 /// The form of a board image in its file.
@@ -111,7 +142,7 @@ pub const PI5: Source = Source {
     file: "krepi-pi5.img",
     origin: Origin::Board {
         package: "krepi-pi5",
-        binary: "krepi-pi5",
+        target: Target::Binary("krepi-pi5"),
         form: Form::Flat,
     },
 };
@@ -122,7 +153,30 @@ pub const PI5_ELF: Source = Source {
     file: "krepi-pi5.elf",
     origin: Origin::Board {
         package: "krepi-pi5",
-        binary: "krepi-pi5",
+        target: Target::Binary("krepi-pi5"),
+        form: Form::Elf,
+    },
+};
+
+/// The flat Raspberry Pi 5 test build, which the firmware loads in place of
+/// the default image.
+pub const PI5_TEST: Source = Source {
+    name: "pi5-test",
+    file: "pi5-test.img",
+    origin: Origin::Board {
+        package: "krepi-pi5",
+        target: Target::Example("pi5-test"),
+        form: Form::Flat,
+    },
+};
+
+/// The ELF of the Raspberry Pi 5 test build.
+pub const PI5_TEST_ELF: Source = Source {
+    name: "pi5-test-elf",
+    file: "pi5-test.elf",
+    origin: Origin::Board {
+        package: "krepi-pi5",
+        target: Target::Example("pi5-test"),
         form: Form::Elf,
     },
 };
@@ -130,8 +184,8 @@ pub const PI5_ELF: Source = Source {
 /// Every image source, in the order of the record: the test image, then the
 /// default image and the test images of the QEMU boot suite in the order of
 /// its cases, then the flat image and the ELF of the Raspberry Pi 5 default
-/// image.
-pub const SOURCES: [Source; 17] = [
+/// image and those of its test build.
+pub const SOURCES: [Source; 19] = [
     TEST_ELF,
     Source::kernel("krepi-qemu-virt", "krepi-qemu-virt.elf"),
     Source::kernel("el1-brk", "el1-brk.elf"),
@@ -149,6 +203,8 @@ pub const SOURCES: [Source; 17] = [
     Source::kernel("kernel-memory", "kernel-memory.elf"),
     PI5,
     PI5_ELF,
+    PI5_TEST,
+    PI5_TEST_ELF,
 ];
 
 /// The source named `name`, if there is one.
@@ -253,10 +309,10 @@ fn build(kernel: &Path) -> Result<String, String> {
     Ok(String::from_utf8_lossy(&output.stdout).into_owned())
 }
 
-/// The command that builds the release of the binary `binary` of the board
-/// crate `package` for the bare-metal target, the Cargo executable first,
-/// with the messages of Cargo in JSON.
-pub fn board_command(package: &str, binary: &str) -> Vec<String> {
+/// The command that builds the release of the binary or example `target`
+/// of the board crate `package` for the bare-metal target, the Cargo
+/// executable first, with the messages of Cargo in JSON.
+pub fn board_command(package: &str, target: Target) -> Vec<String> {
     let cargo = std::env::var("CARGO").unwrap_or_else(|_| "cargo".to_string());
     [
         cargo.as_str(),
@@ -267,19 +323,20 @@ pub fn board_command(package: &str, binary: &str) -> Vec<String> {
         qemu_boot::TARGET,
         "-p",
         package,
-        "--bin",
-        binary,
+        target.option(),
+        target.name(),
         "--message-format=json-render-diagnostics",
     ]
     .map(str::to_string)
     .to_vec()
 }
 
-/// Builds the binary `binary` of the board crate `package` in `kernel` with
-/// [`board_command`], its standard error passed on; the executable that
-/// Cargo's artifact message names.
-fn build_board(kernel: &Path, package: &str, binary: &str) -> Result<PathBuf, String> {
-    let command = board_command(package, binary);
+/// Builds the binary or example `target` of the board crate `package` in
+/// `kernel` with [`board_command`], its standard error passed on; the
+/// executable that Cargo's artifact message names.
+fn build_board(kernel: &Path, package: &str, target: Target) -> Result<PathBuf, String> {
+    let command = board_command(package, target);
+    let binary = target.name();
     let output = Command::new(&command[0])
         .args(&command[1..])
         .current_dir(kernel)
@@ -299,43 +356,11 @@ fn build_board(kernel: &Path, package: &str, binary: &str) -> Result<PathBuf, St
 }
 
 /// The path of the tool `name` of the `llvm-tools` component of the
-/// toolchain that `rustc` in `root` selects: `bin/<name>` in the directory
-/// of the host in the `rustlib` of its sysroot.
+/// toolchain that `rustc` in `root` selects, as
+/// [`krepi_tools::symbolize::llvm_tool`] finds it for the fault
+/// symbolization.
 pub fn llvm_tool(root: &Path, name: &str) -> Result<PathBuf, String> {
-    let rustc = std::env::var("RUSTC").unwrap_or_else(|_| "rustc".to_string());
-    let run = |args: &[&str]| {
-        let output = Command::new(&rustc)
-            .args(args)
-            .current_dir(root)
-            .stdin(Stdio::null())
-            .output()
-            .map_err(|error| format!("cannot run {rustc}: {error}"))?;
-        if !output.status.success() {
-            return Err(format!(
-                "{rustc} {} failed with {}",
-                args.join(" "),
-                output.status
-            ));
-        }
-        Ok(String::from_utf8_lossy(&output.stdout).trim().to_string())
-    };
-    let sysroot = run(&["--print", "sysroot"])?;
-    let version = run(&["-vV"])?;
-    let host = (version.lines())
-        .find_map(|line| line.strip_prefix("host: "))
-        .ok_or_else(|| format!("{rustc} -vV names no host"))?;
-    let tool = Path::new(&sysroot)
-        .join("lib/rustlib")
-        .join(host)
-        .join("bin")
-        .join(name);
-    if !tool.is_file() {
-        return Err(format!(
-            "{} is missing; the llvm-tools component of rust-toolchain.toml provides it",
-            tool.display()
-        ));
-    }
-    Ok(tool)
+    krepi_tools::symbolize::llvm_tool(root, name).map_err(|failure| failure.0)
 }
 
 /// Writes the flat image of the ELF `elf` to the new file `path` with the
@@ -365,7 +390,7 @@ pub fn write_flat(objcopy: &Path, elf: &Path, path: &Path) -> Result<(), String>
 
 /// Writes every image of `sources` and the record into the new directory
 /// `output`, each image with the commit `commit`, the kernel images built
-/// once in `kernel/` of the repository `root` and each board binary once
+/// once in `kernel/` of the repository `root` and each board target once
 /// as well; the record.
 pub fn write(
     root: &Path,
@@ -382,7 +407,7 @@ pub fn write(
     } else {
         String::new()
     };
-    let mut boards: Vec<(&str, &str, PathBuf)> = Vec::new();
+    let mut boards: Vec<(&str, Target, PathBuf)> = Vec::new();
     let mut objcopy = None;
     let mut images = Vec::new();
     for source in sources {
@@ -396,17 +421,17 @@ pub fn write(
             }
             Origin::Board {
                 package,
-                binary,
+                target,
                 form,
             } => {
                 let known = (boards.iter())
-                    .find(|(p, b, _)| *p == package && *b == binary)
+                    .find(|(p, t, _)| *p == package && *t == target)
                     .map(|(_, _, built)| built.clone());
                 let built = match known {
                     Some(built) => built,
                     None => {
-                        let built = build_board(&root.join("kernel"), package, binary)?;
-                        boards.push((package, binary, built.clone()));
+                        let built = build_board(&root.join("kernel"), package, target)?;
+                        boards.push((package, target, built.clone()));
                         built
                     }
                 };
@@ -668,44 +693,73 @@ mod tests {
             assert_eq!(source.file, format!("{}.elf", source.name));
         }
         assert!(matches!(SOURCES[0].origin, Origin::Writer(_)));
-        assert_eq!(names[qemu..], ["krepi-pi5", "krepi-pi5-elf"]);
+        assert_eq!(
+            names[qemu..],
+            ["krepi-pi5", "krepi-pi5-elf", "pi5-test", "pi5-test-elf"]
+        );
+    }
+
+    /// The forms of the board target `target` of `krepi-pi5` among the
+    /// sources, by their name and file.
+    fn forms(target: Target) -> Vec<(&'static str, &'static str, Form)> {
+        (SOURCES.iter())
+            .filter_map(|source| match source.origin {
+                Origin::Board {
+                    package: "krepi-pi5",
+                    target: of,
+                    form,
+                } if of == target => Some((source.name, source.file, form)),
+                _ => None,
+            })
+            .collect()
+    }
+
+    /// The arguments of the board command of `krepi-pi5` after the Cargo
+    /// executable, with `option` and `name` selecting the target.
+    fn board_arguments(option: &str, name: &str) -> Vec<String> {
+        [
+            "build",
+            "--locked",
+            "--release",
+            "--target",
+            "aarch64-unknown-none-softfloat",
+            "-p",
+            "krepi-pi5",
+            option,
+            name,
+            "--message-format=json-render-diagnostics",
+        ]
+        .map(str::to_string)
+        .to_vec()
     }
 
     #[test]
     fn the_pi5_default_image_is_written_flat_and_as_its_elf() {
-        let forms: Vec<(&str, &str, Form)> = (SOURCES.iter())
-            .filter_map(|source| match source.origin {
-                Origin::Board {
-                    package: "krepi-pi5",
-                    binary: "krepi-pi5",
-                    form,
-                } => Some((source.name, source.file, form)),
-                _ => None,
-            })
-            .collect();
+        let target = Target::Binary("krepi-pi5");
         assert_eq!(
-            forms,
+            forms(target),
             [
                 ("krepi-pi5", "krepi-pi5.img", Form::Flat),
                 ("krepi-pi5-elf", "krepi-pi5.elf", Form::Elf),
             ]
         );
-        let command = board_command("krepi-pi5", "krepi-pi5");
+        let command = board_command("krepi-pi5", target);
+        assert_eq!(command[1..], board_arguments("--bin", "krepi-pi5"));
+    }
+
+    #[test]
+    fn the_pi5_test_build_is_written_flat_and_as_its_elf() {
+        let target = Target::Example("pi5-test");
         assert_eq!(
-            command[1..],
+            forms(target),
             [
-                "build",
-                "--locked",
-                "--release",
-                "--target",
-                "aarch64-unknown-none-softfloat",
-                "-p",
-                "krepi-pi5",
-                "--bin",
-                "krepi-pi5",
-                "--message-format=json-render-diagnostics",
+                ("pi5-test", "pi5-test.img", Form::Flat),
+                ("pi5-test-elf", "pi5-test.elf", Form::Elf),
             ]
         );
+        let command = board_command("krepi-pi5", target);
+        assert_eq!(command[1..], board_arguments("--example", "pi5-test"));
+        assert_eq!(target.name(), "pi5-test");
     }
 
     /// The flat image of the test image holds its two load segments from

@@ -36,6 +36,7 @@ tests:
   - kernel/boards/pi5/src/uart10/tests.rs
 suites:
   - pi5-default
+  - pi5-test
 theorems: none
 related:
   - krepi.platform.qemu-virt-boot
@@ -57,9 +58,12 @@ CPU, reads the device tree, builds the kernel tables, invalidates its own
 image in the caches and turns the MMU on with the caches on. It then checks
 the memory attributes and the image with the caches on, takes one
 interrupt of the physical timer through the GIC-400, writes a record of
-each step to UART10 and echoes the bytes that it receives. The feature
-belongs to the kernel at EL1. The device tree and the kernel tables are
-those of the features [`krepi.platform.device-tree`](device-tree.md) and
+each step to UART10 and echoes the bytes that it receives. A test build of
+the board checks the cache and TLB maintenance with the caches on that the
+default image cannot and takes two faults at EL1, whose addresses resolve
+to lines of its source. The feature belongs to the kernel at EL1. The
+device tree and the kernel tables are those of the features
+[`krepi.platform.device-tree`](device-tree.md) and
 [`krepi.kernel.kernel-memory`](../kernel/kernel-memory.md); the exception
 vectors, the console and the exception record are shared with
 [`krepi.platform.qemu-virt-boot`](qemu-virt-boot.md). The feature does not
@@ -80,6 +84,23 @@ interrupt, write the EEPROM or the SD card, or run on QEMU.
   firmware loads, and as `krepi-pi5.elf`, its ELF, under the names
   `krepi-pi5` and `krepi-pi5-elf` of `images.json`
   ([testing](../../conventions/testing.md#entry-points)).
+- **Test build.** `pi5-test`, the example of `kernel/boards/pi5`, built as
+  the image with `--example pi5-test` in place of `--bin krepi-pi5`, which
+  `cargo xtask image` writes as `pi5-test.img` and `pi5-test.elf`, the names
+  `pi5-test` and `pi5-test-elf` of `images.json`. The firmware loads it in
+  place of the default image, with the same `config.txt`. It writes
+  `CASXI_BOOT` with its build-id, `CASXI_TEST image=pi5-test`, the check
+  records `code-publication`, `tlb-page-change` and `invalidate-to-poc`,
+  then for a breakpoint and for a Data Abort on the unmapped page
+  `0x40_0000_3000` the exception record and `CASXI_TRACE` with the program
+  counter, the link register, the frame pointer and the return addresses of
+  the frame records, `CASXI_CHECK name=breakpoint` between them, and
+  `CASXI_HALTED`. `cargo xtask symbolize` resolves those addresses with the
+  ELF of the same build
+  ([fault symbolization](../../domains/boot-platform/README.md#fault-symbolization)):
+  the program counter as it is, and the link register and each return
+  address with `--return-address`, as an address of its own, since
+  `returns=` separates them with commas.
 - **Boot configuration.** `kernel/boards/pi5/config.txt`: `kernel` names
   the flat image, `kernel_address=0x80000` the address of the image,
   `device_tree_address=0x10000000` and `device_tree_end=0x10200000` the
@@ -117,7 +138,8 @@ interrupt, write the EEPROM or the SD card, or run on QEMU.
   [`hil/regression.toml`](../../../hil/regression.toml), runs the image of
   a CI run with this `config.txt` on the bench of a row of the
   [firmware and lab registry](../../../hil/registry.toml)
-  ([board runs](../../conventions/testing.md#board-runs)).
+  ([board runs](../../conventions/testing.md#board-runs)); the entry
+  `pi5-test` runs the test build in the same way.
 
 ## Semantics
 
@@ -184,6 +206,31 @@ interrupt, write the EEPROM or the SD card, or run on QEMU.
 - **Exceptions.** The dispatch returns from an IRQ through
   `interrupts::handle`; any other exception writes the exception record and
   `CASXI_HALTED` and halts.
+- **Test build.** With the MMU and the caches off, the test build maps the
+  image by pages, UART10 and four pages at `0x40_0000_0000`: an executable
+  alias of a code frame, a page whose frame changes, a Non-cacheable alias
+  of a data frame and an unmapped page; it invalidates its own range and
+  turns the MMU on with the caches on. `code-publication` writes two
+  instructions across two lines of the instruction cache through the
+  writable mapping, publishes them to the executable alias and calls them,
+  twice; `tlb-page-change` reads the page, replaces the frame by
+  break-before-make with `invalidate_tlb_page`, `DSB ISH` and `ISB`, and
+  reads it again; `invalidate-to-poc` fills the cache with the data frame,
+  writes it through the Non-cacheable alias and invalidates a range whose
+  ends lie inside lines; the lines of that range then read the new bytes
+  through both aliases, and `stale=` counts the bytes outside them that the
+  cacheable alias still reads as before, so that a run where it is 0, with
+  no old line left in the cache, shows nothing of the invalidation. As
+  readings, `code-publication` also writes `CTR_EL0`, and it and
+  `invalidate-to-poc` the `PAR_EL1` of the two addresses through which each
+  reaches its frame, which show the cache type and the attributes and
+  frames of the aliases. A failed check does not stop the build. The trace
+  walks at most 16 frame records from `x29` and stops at the root, at that
+  depth, at a misaligned frame pointer, at a record outside the stack or at
+  a frame pointer not above the one before. It lists the return address of
+  each record but the outermost, whose saved frame pointer is the root and
+  whose return address lies in the assembly of the cold entry, which has
+  no line table; `frames=` is the number of addresses that it lists.
 - **Echo.** After `CASXI_READY` each received byte comes back unchanged,
   with a line feed after a carriage return; a byte received with an error
   panics with `UART receive error`.
@@ -253,6 +300,11 @@ Non-cacheable attribute of QEMU virt, gives the failure bit 4.
   is linked, not the rest of its window.
 - The checks write their readings, not only their result, so that a board
   run records the values of the registers on that board.
+- The checks that map one frame twice or change the frame of a page run in
+  a test build with tables of its own, as the kernel tables map no page
+  writable and executable and keep the image out of the direct map. The
+  faults of the test build are instructions of named functions of the
+  build, so that their addresses resolve to its lines.
 - Excluded: secondary CPUs, RP1 and its PCIe link, another device tree or
   an overlay, a probe image, a command on the serial input, and any write
   of the EEPROM or the SD card.
@@ -315,6 +367,10 @@ Non-cacheable attribute of QEMU virt, gives the failure bit 4.
 - `kernel/boards/pi5/src/self_check.rs`: the evaluation of the checks, the
   build-id of the note, the CPU identity and the reads of `MAIR_EL1`,
   `TCR_EL1` and `PAR_EL1`.
+- `kernel/boards/pi5/examples/pi5-test.rs` with
+  `kernel/boards/pi5/examples/aliases/mod.rs`, test code: the test build,
+  its checks, its faults, its dispatch with the trace, and its translation
+  tables.
 
 ## Verification
 
@@ -349,8 +405,15 @@ Non-cacheable attribute of QEMU virt, gives the failure bit 4.
   clear and `_start` at `0x8_0000`, the tree at `0x1000_0000`, a
   Cortex-A76, the three checks without a failure, one interrupt 30 in the
   Non-secure view, enabled at `0x80`, then the echo of one line; and
-  records the values of the registers. Its receipt, kept in the private
-  bench instance, is the evidence; none is cited by this document yet.
+  records the values of the registers. The entry `pi5-test` boots the test
+  build of a CI run three times and holds each transcript against its
+  markers: the three checks without a failure, the breakpoint with its
+  syndrome, its trace ending at the root and its check, the Data Abort on
+  `0x40_0000_3000` with its trace, and the halt; the program counters,
+  link registers and return addresses that it records resolve with
+  `cargo xtask symbolize` and the ELF of the same CI run. Their receipts,
+  kept in the private bench instance, are the evidence; none is cited by
+  this document yet.
 - **Proofs.** None: no theorem covers the feature, and the boot contract
   lists its code as
   [open obligations](../../domains/boot-platform/boot/contract.md#open-obligations).
@@ -364,10 +427,12 @@ Non-cacheable attribute of QEMU virt, gives the failure bit 4.
 
 - One CPU: the secondary CPUs stay with the firmware.
 - The default image takes one timer interrupt and no device interrupt.
-- The cache maintenance with the caches on is checked only for the
-  invalidation of the image; no image of the board checks the publication
-  of code, the TLB invalidation or the invalidation to the point of
-  coherency on the board yet.
-- No fault symbolization and no board note with the firmware, the power
-  setup and the recovery of the board yet.
+- The default image checks the cache maintenance with the caches on only
+  for the invalidation of the image; the publication of code, the TLB
+  invalidation and the invalidation to the point of coherency are checked
+  by the test build, with tables of its own.
+- The exception record of the default image carries no frame trace; only
+  the test build writes one.
+- No board note with the firmware, the power setup and the recovery of the
+  board yet.
 - RP1, the PCIe link, the SD card and the other devices are not used.

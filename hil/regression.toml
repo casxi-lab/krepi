@@ -127,3 +127,77 @@ values = [
   { field = "fbrd", line = '^CASXI_UART ibrd=[0-9]+ fbrd=(?P<value>[0-9]+) ' },
   { field = "lcrh", line = '^CASXI_UART ibrd=[0-9]+ fbrd=[0-9]+ lcrh=(?P<value>0x[0-9a-f]{2}) ' },
 ]
+
+# The Raspberry Pi 5 test build of the image artifact of a CI run, with the
+# config.txt of its board crate: three cold boots from the network. With its
+# own translation tables and the MMU and the caches on, each cold boot writes
+# the boot record with the build-id, the start record and the checks of code
+# publication through two aliases, of a page change by break-before-make and
+# of the invalidation to the point of coherency, without a failure; then a
+# breakpoint at EL1 that the dispatch returns past and a Data Abort at EL1 on
+# the unmapped page 0x40_0000_3000, each with its exception record and the
+# trace record whose walk of the frame records ends at the root, and the
+# halt record. The values record the build-id, the cache type and the
+# translations of the aliases of the first check, the stale bytes and the
+# translations of the aliases of the last, the syndrome of the abort and the
+# PC, the link register and the return addresses of both exceptions, which a
+# symbolization of the ELF of the same build resolves.
+[[entries]]
+name = "pi5-test"
+image = "pi5-test"
+build = "test"
+config_txt = "kernel/boards/pi5/config.txt"
+kernel_name = "krepi-pi5.img"
+cold_boots = 3
+boot_timeout_ms = 60000
+end = { marker = "halted" }
+sends = false
+markers = [
+  { name = "boot", line = '^CASXI_BOOT kernel=krepi board=raspberry-pi-5 el=1 build=[0-9a-f]{40}$' },
+  { name = "test", line = '^CASXI_TEST image=pi5-test$' },
+  { name = "code", line = '^CASXI_CHECK name=code-publication failures=0x0{16} line=[0-9]+ code=0x[0-9a-f]{16} first=0x0000002a second=0x00000055 ctr=0x[0-9a-f]{16} par=0x[0-9a-f]{16},0x[0-9a-f]{16}$' },
+  { name = "tlb", line = '^CASXI_CHECK name=tlb-page-change failures=0x0{16} page=0x0000004000001000 first=0x4652414d455f4131 second=0x4652414d455f4232$' },
+  { name = "poc", line = '^CASXI_CHECK name=invalidate-to-poc failures=0x0{16} line=[0-9]+ start=0x[0-9a-f]{16} end=0x[0-9a-f]{16} stale=[0-9]+ par=0x[0-9a-f]{16},0x[0-9a-f]{16}$' },
+  { name = "breakpoint", line = '^CASXI_EXCEPTION vector=4 ESR=0x00000000f20000c5 ELR=0x[0-9a-f]{16} FAR=0x[0-9a-f]{16} SPSR=0x[0-9a-f]{16} class=brk$' },
+  { name = "breakpoint_trace", line = '^CASXI_TRACE class=brk pc=0x[0-9a-f]{16} lr=0x[0-9a-f]{16} fp=0x[0-9a-f]{16} frames=[0-9]+ stop=end returns=0x[0-9a-f]{16}(,0x[0-9a-f]{16})*$' },
+  { name = "breakpoint_check", line = '^CASXI_CHECK name=breakpoint failures=0x0{16}$' },
+  { name = "abort", line = '^CASXI_EXCEPTION vector=4 ESR=0x0{8}9[4-7][0-9a-f]{6} ELR=0x[0-9a-f]{16} FAR=0x0000004000003000 SPSR=0x[0-9a-f]{16} class=sync$' },
+  { name = "abort_trace", line = '^CASXI_TRACE class=sync pc=0x[0-9a-f]{16} lr=0x[0-9a-f]{16} fp=0x[0-9a-f]{16} frames=[0-9]+ stop=end returns=0x[0-9a-f]{16}(,0x[0-9a-f]{16})*$' },
+  { name = "exception", line = '^CASXI_EXCEPTION ' },
+  { name = "trace", line = '^CASXI_TRACE ' },
+  { name = "halted", line = '^CASXI_HALTED$' },
+]
+expect = [
+  { marker = "board.network_boot", min = 1 },
+  { marker = "board.sd_boot", count = 0 },
+  { marker = "board.recovery", count = 0 },
+  { marker = "board.eeprom_write", count = 0 },
+  { marker = "board.eeprom_updated", count = 0 },
+  { marker = "boot", count = 1 },
+  { marker = "test", count = 1 },
+  { marker = "code", count = 1 },
+  { marker = "tlb", count = 1 },
+  { marker = "poc", count = 1 },
+  { marker = "breakpoint_check", count = 1 },
+  { marker = "exception", count = 2 },
+  { marker = "trace", count = 2 },
+  { marker = "halted", count = 1 },
+]
+order = [
+  { markers = ["board.os_start", "boot", "test", "code", "tlb", "poc", "breakpoint", "breakpoint_trace", "breakpoint_check", "abort", "abort_trace", "halted"] },
+]
+forbid = [{ line = '^CASXI_(PANIC|UART_FAIL)' }]
+values = [
+  { field = "build", line = '^CASXI_BOOT kernel=krepi board=raspberry-pi-5 el=1 build=(?P<value>[0-9a-f]{40})$' },
+  { field = "code_ctr", line = '^CASXI_CHECK name=code-publication .* ctr=(?P<value>0x[0-9a-f]{16}) ' },
+  { field = "code_par", line = '^CASXI_CHECK name=code-publication .* par=(?P<value>[0-9a-fx,]+)$' },
+  { field = "poc_stale", line = '^CASXI_CHECK name=invalidate-to-poc .* stale=(?P<value>[0-9]+) ' },
+  { field = "poc_par", line = '^CASXI_CHECK name=invalidate-to-poc .* par=(?P<value>[0-9a-fx,]+)$' },
+  { field = "brk_pc", line = '^CASXI_TRACE class=brk pc=(?P<value>0x[0-9a-f]{16}) ' },
+  { field = "brk_lr", line = '^CASXI_TRACE class=brk .* lr=(?P<value>0x[0-9a-f]{16}) ' },
+  { field = "brk_returns", line = '^CASXI_TRACE class=brk .* returns=(?P<value>[0-9a-fx,]+)$' },
+  { field = "abort_esr", line = '^CASXI_EXCEPTION vector=4 ESR=(?P<value>0x[0-9a-f]{16}) .* class=sync$' },
+  { field = "abort_pc", line = '^CASXI_TRACE class=sync pc=(?P<value>0x[0-9a-f]{16}) ' },
+  { field = "abort_lr", line = '^CASXI_TRACE class=sync .* lr=(?P<value>0x[0-9a-f]{16}) ' },
+  { field = "abort_returns", line = '^CASXI_TRACE class=sync .* returns=(?P<value>[0-9a-fx,]+)$' },
+]

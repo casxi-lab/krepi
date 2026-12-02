@@ -124,7 +124,8 @@ None. The module runs on the host and had no QEMU or board results.
   `tools/tests/kernel/foundations.rs`: the address resolution, the
   return-address adjustment, the build-id comparison with a record, the image
   digest of the result and the source location through LLVM objdump. They
-  test the legacy symbolization module, which is not part of this crate.
+  test the legacy symbolization module, which is ported on its own, as
+  `symbolize`.
 - The check of a linker-built image in
   `properties::real_image_resolves_kernel_main_to_its_source`: the legacy
   test read the built prototype kernel image, when it existed, and found

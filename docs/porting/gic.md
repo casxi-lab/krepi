@@ -106,7 +106,7 @@ bare-metal target.
 | The timer interrupt is enabled after the distributor and the CPU interface are on, with IRQs masked, where the legacy code enabled it before | The case `timer-irq` of `cargo xtask qemu-boot`, whose interrupts arrive and end |
 | The priority byte and the configuration bits of a PPI follow from its ID | The same case, for interrupt 27 |
 | `Gic::init` disables every implemented interrupt, the SPIs too, where the QEMU code left them as the reset left them | The cases `timer-irq`, `irq-preserves-registers` and `unexpected-irq`, whose interrupts arrive and end as before |
-| `Gic::init` fails on an interrupt that is active at the setup, as the Pi 5 driver did, and returns the view | No QEMU case: the reset of QEMU virt leaves no interrupt active; the view of the Raspberry Pi 5 is reached by its timer interrupt on the bench (planned) |
+| `Gic::init` fails on an interrupt that is active at the setup, as the Pi 5 driver did, and returns the view | No QEMU case: the reset of QEMU virt leaves no interrupt active; the view of the Raspberry Pi 5 is reached by its timer interrupt, the entry `pi5-default` on the bench |
 
 ## Hardware evidence to re-obtain
 
@@ -117,7 +117,7 @@ bare-metal target.
 - The Non-secure view on the GIC-400 of the Raspberry Pi 5, which
   implements GICv2 with the Security Extensions, with the timer interrupt
   30 that its firmware puts in group 1: the timer interrupt of its default
-  image on the bench (planned).
+  image, the entry `pi5-default` on the bench.
 
 ## Not carried over
 

@@ -476,7 +476,7 @@ runs on pull requests only, such as the build of that image, may write 30;
 and the record workflow keeps a record as long as the run that it records.
 The artifacts hold receipts, records, summaries and logs, which the zip of
 the artifact compresses, and the images that the QEMU suites boot, with
-the Raspberry Pi 5 default image and its ELF. The
+the Raspberry Pi 5 default image and test build and their ELFs. The
 jobs of the gate of the two formal workflows pack the logs of a run into
 `logs.tar.gz` and upload none uncompressed; the measurement jobs of the
 workflow `formal measure` and the jobs of the parts of the formal canary
@@ -684,7 +684,8 @@ the image boots, that its output reaches the transcript and that its
 power-off ends the run as `guest_shutdown`.
 
 `cargo xtask image --output-dir <dir>` writes the images that the QEMU
-suites boot and the Raspberry Pi 5 default image into the new directory
+suites boot and the Raspberry Pi 5 default image and test build into the
+new directory
 `<dir>`, which must not exist, and then `images.json`, the record of their
 digests. Its `format` is 1, and `images` lists each image with its `name`,
 its `file` in the directory, its `bytes`, the SHA-256 of the file as
@@ -703,7 +704,10 @@ aarch64-unknown-none-softfloat -p krepi-pi5 --bin krepi-pi5`: `krepi-pi5`,
 the flat image that the firmware loads, in `krepi-pi5.img`, which the
 `llvm-objcopy` of the `llvm-tools` component of the pinned toolchain writes
 from the ELF with `-O binary`, and `krepi-pi5-elf`, the ELF, in
-`krepi-pi5.elf`. The command prints the size and
+`krepi-pi5.elf`; then those of its test build, which the same command
+builds with `--example pi5-test` in place of `--bin krepi-pi5`: `pi5-test`
+in `pi5-test.img` and `pi5-test-elf` in `pi5-test.elf`. The command prints
+the size and
 digest of each image and the path of the record, and exits with 0, or with
 2 after a usage error or a failure, such as a build that fails. It is not
 part of the check. Its unit tests run in the `test` step above and compare
@@ -795,7 +799,7 @@ receipts and transcripts and weakened forms of them; the command on a fake
 QEMU, a shell script that prints a line and exits; and a case of a kernel
 image on a fake QEMU that writes its records and runs until the runner
 stops it at a shortened window. A test of the `xtask` binary runs
-`cargo xtask image`, whose record must hold the 17 images, and then
+`cargo xtask image`, whose record must hold the 19 images, and then
 `cargo xtask suite --base HEAD`, which runs only the smoke case, on the test
 image by its digest, and with another digest, with the QEMU of the host, as
 the image and suite jobs of CI do.
@@ -1571,11 +1575,11 @@ to an exact version in the manifest of the crate that uses it:
 
 | Manifest | Dependency | License | Purpose |
 | --- | --- | --- | --- |
-| `tools/Cargo.toml` | `clap` without default features, with `std`, `help`, `usage` and `error-context` | MIT OR Apache-2.0 | The command lines of `cargo xtask serial-capture`, `cargo xtask qemu` and `cargo xtask qemu-boot`, defined with the builder, with their help, usage and error texts, which have no colour and are not wrapped to the terminal |
+| `tools/Cargo.toml` | `clap` without default features, with `std`, `help`, `usage` and `error-context` | MIT OR Apache-2.0 | The command lines of `cargo xtask serial-capture`, `cargo xtask qemu`, `cargo xtask qemu-boot` and `cargo xtask symbolize`, defined with the builder, with their help, usage and error texts, which have no colour and are not wrapped to the terminal |
 | `tools/Cargo.toml` | `libc` without default features | MIT OR Apache-2.0 | The terminal, lock and signal calls of the serial port transport, the signal that the process helpers send, and the pseudo-terminals, signals, file-size limits and child processes of the tests of the transport, the serial capture, the QEMU capture and runner and the process helpers |
 | `tools/Cargo.toml` | `object` without default features, with `write_core` and `elf` | MIT OR Apache-2.0 | The ELF writer that lays out and encodes the test image around its instruction words: the ELF header, the program and section headers, the symbol table and the string tables |
 | `tools/Cargo.toml` | `serde_json` without default features, with `preserve_order` | MIT OR Apache-2.0 | Report values, whose objects keep the order of their keys, and their JSON text, and the messages of Cargo from which `cargo xtask qemu-boot` takes the image |
-| `tools/Cargo.toml` | `sha2` without default features | MIT OR Apache-2.0 | The SHA-256 digests in the report of the ELF fixture patching and in the receipts of the serial capture, of `cargo xtask qemu` and of `cargo xtask qemu-boot`, the suffix of their run directories, and the build-id of the test image |
+| `tools/Cargo.toml` | `sha2` without default features | MIT OR Apache-2.0 | The SHA-256 digests in the report of the ELF fixture patching, in the report of `cargo xtask symbolize` and in the receipts of the serial capture, of `cargo xtask qemu` and of `cargo xtask qemu-boot`, the suffix of their run directories, and the build-id of the test image |
 | `xtask/Cargo.toml` | `clap` without default features, with `std`, `help`, `usage` and `error-context` | MIT OR Apache-2.0 | The command lines of `cargo xtask check`, `cargo xtask image`, `cargo xtask suite`, `cargo xtask run-record`, `cargo xtask release-assets`, `cargo xtask usage`, `cargo xtask formal run`, `cargo xtask formal guard`, `cargo xtask formal toolchain-check`, `cargo xtask formal check`, `cargo xtask formal mutants`, `cargo xtask formal vectors`, `cargo xtask formal canary`, `cargo xtask formal impact`, `cargo xtask formal merge`, `cargo xtask formal receipt` and `cargo xtask known-failures`, defined with the builder, with their help, usage and error texts, which have no colour and are not wrapped to the terminal |
 | `xtask/Cargo.toml` | `libc` without default features | MIT OR Apache-2.0 | The process groups of the commands of `cargo xtask check`, `cargo xtask formal run`, `cargo xtask formal mutants` and `cargo xtask formal vectors`: killing a command's group, finding whether any of its processes remain, seeing that a command has ended without collecting it, and the default disposition of `SIGCHLD` that this needs; finding whether SIGHUP is ignored when the run starts; and the effective user of the run, the bytes available on the file system of its run directory, at its start and every second during it, and the largest resident set of a process that it collected, which its receipt records |
 | `xtask/Cargo.toml` | `serde` without default features, with `alloc` and `derive` | MIT OR Apache-2.0 | The types into which `cargo xtask formal toolchain-check` reads `verification/toolchain.json`, `cargo xtask formal check` reads `verification/targets.json`, `verification/axioms.json`, `verification/waivers.json`, the shard plan and the lanes, `cargo xtask formal run` reads `verification/targets.json`, `verification/qualification/cases.json`, `verification/extraction.toml`, `verification/statements.json`, `verification/axioms.json`, `verification/tcb.json`, `verification/waivers.json`, the shard plan and the `translation.json` that Aeneas writes, `cargo xtask formal guard` reads `verification/targets.json` and `verification/tcb.json` at two commits, `cargo xtask formal impact` reads `verification/targets.json` at two commits, the lists of survivors that `cargo xtask formal mutants` writes and `cargo xtask formal check` reads, the type into which the `subset` step of `cargo xtask check` reads its compile-fail cases, the type into which `cargo xtask formal vectors` reads the `vectors` block of a contract, the record `images.json` that `cargo xtask image` writes and `cargo xtask suite` reads, the suites of `suites.toml`, the run and jobs that `cargo xtask run-record` reads, the run that `cargo xtask release-assets` reads, the data of a month that `cargo xtask usage` reads, the record of a step of `cargo xtask formal canary`, and the types of the receipt of `cargo xtask formal run`, which the canary and `cargo xtask formal merge` also read, and of the record of a merge, which `cargo xtask formal receipt` reads, and the entries of `known-failures.json`, which the test, release and formal steps of `cargo xtask check` read and `cargo xtask known-failures` writes |

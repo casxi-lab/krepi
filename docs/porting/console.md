@@ -49,7 +49,8 @@ fixed-capacity record of `src/diagnostics/record.rs`,
 `emit_progress_bounded` and their tests are not carried over: the exception
 record of [fault](fault.md) writes each of its lines through the bounded
 writes of this module instead. The frame walk of `src/diagnostics/frames.rs`
-comes with fault symbolization, and the watchdog of
+comes with the frame trace of the fault record of the kernel, which has none
+yet ([fault](fault.md#not-carried-over)), and the watchdog of
 `src/diagnostics/watchdog.rs`, which only diagnostic controllers used, with
 its first caller.
 
@@ -128,8 +129,10 @@ No expected value changed.
 - The records and the echo on QEMU virt with one Cortex-A76, which the case
   `cold-boot-echo` of `cargo xtask qemu-boot` obtains. QEMU's PL011 never
   refuses a byte, so the bounds are shown by the host tests only.
-- The bounds on the Pi 5 UART, with its own values, on the HIL bench
-  (planned).
+- The records and the echo on the Raspberry Pi 5 through UART10, which
+  transmits at the speed that its firmware set, within the console bounds
+  of the board, which hold the values of QEMU virt: the entry `pi5-default`
+  on the bench, which forbids `CASXI_UART_FAIL`.
 
 ## Not carried over
 
@@ -141,8 +144,9 @@ No expected value changed.
 - `src/diagnostics/record.rs`, the fixed-capacity record buffer of the
   legacy fault record, for the same reason.
 - From `src/diagnostics/tests.rs`: the 11 tests of the frame walk at lines
-  1-215, which come with fault symbolization, and the 4 tests of `Record` at
-  lines 216-262, whose record buffer is not carried over.
+  1-215, which come with the walk and which the Raspberry Pi 5 test build
+  does not take ([pi5](pi5.md#not-carried-over)), and the 4 tests of
+  `Record` at lines 216-262, whose record buffer is not carried over.
 - From `src/fault.rs`: everything but the lines of the panic record; the
   [qemu-virt](qemu-virt.md) record lists it, and the [fault](fault.md)
   record the exception record.

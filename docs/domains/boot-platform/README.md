@@ -514,8 +514,10 @@ bounded chain of frame records walked by frame pointers.
 
 **Consumers.** Developers and the suites that analyse a fatal record.
 
-**Interface.** A host command that takes an image and a transcript and
-prints the resolved frames, or an error when the build-ids differ.
+**Interface.** A host command, `cargo xtask symbolize`, that takes the ELF
+of an image, the build-id that a record gives and addresses from the
+record, and prints the function and source line of each address, or an
+error when the build-ids differ.
 
 **Prerequisites.** [Exception vectors](#exception-vectors), which write the
 records.

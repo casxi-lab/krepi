@@ -68,12 +68,15 @@ fn the_suite_boots_the_image_by_its_digest() {
             .unwrap();
     assert_eq!(record["images"][0]["sha256"], IMAGE_SHA256);
     // Then the default image and the thirteen test images of the kernel,
-    // and the flat image and the ELF of the Raspberry Pi 5 default image.
+    // and the flat image and the ELF of the Raspberry Pi 5 default image and
+    // of its test build.
     let all = record["images"].as_array().unwrap();
-    assert_eq!(all.len(), 17, "{record:#}");
+    assert_eq!(all.len(), 19, "{record:#}");
     assert_eq!(all[1]["name"], "krepi-qemu-virt");
     assert_eq!(all[15]["file"], "krepi-pi5.img");
     assert_eq!(all[16]["file"], "krepi-pi5.elf");
+    assert_eq!(all[17]["file"], "pi5-test.img");
+    assert_eq!(all[18]["file"], "pi5-test.elf");
     for image in all {
         let file = scratch.join("images").join(image["file"].as_str().unwrap());
         assert_eq!(
@@ -81,6 +84,22 @@ fn the_suite_boots_the_image_by_its_digest() {
             image["bytes"].as_u64()
         );
     }
+    // The command `symbolize` resolves a function of the test build through
+    // the line tables of its ELF to a line of its source.
+    let elf = scratch.join("images/pi5-test.elf");
+    let snapshot = krepi_tools::elf::read_elf(&elf).unwrap();
+    let symbol = (snapshot.symbols.iter()).find(|symbol| symbol.name == "pi5_test_breakpoint");
+    let start = format!("{:#x}", symbol.unwrap().address);
+    let (elf, id) = (elf.to_str().unwrap(), snapshot.build_id.as_str());
+    let symbolize = xtask(&["symbolize", "--elf", elf, "--build-id", id, &start]);
+    let stdout = String::from_utf8_lossy(&symbolize.stdout);
+    assert_eq!(symbolize.status.code(), Some(0), "{symbolize:?}");
+    let source = "/kernel/boards/pi5/examples/pi5-test.rs:";
+    let line = stdout
+        .split_once(source)
+        .map(|(_, line)| line.trim_end().parse::<u32>());
+    assert!(stdout.contains(" pi5_test_breakpoint+0x0 /"), "{stdout}");
+    assert!(matches!(line, Some(Ok(_))), "{stdout}");
     let expect = format!("test-elf={IMAGE_SHA256}");
     let output = scratch.join("suite");
     let suite = xtask(&[

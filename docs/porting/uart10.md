@@ -86,10 +86,10 @@ feature document.
 
 | Change | Evidence |
 | --- | --- |
-| The line control of the firmware is kept: `UARTLCR_H` is not written | `uart10::tests::a_transmitting_8n1_line_is_accepted_whatever_its_divisors`, which accepts the line without the FIFOs; the record `CASXI_UART` of the entry `pi5-default`, with the line control read (planned) |
+| The line control of the firmware is kept: `UARTLCR_H` is not written | `uart10::tests::a_transmitting_8n1_line_is_accepted_whatever_its_divisors`, which accepts the line without the FIFOs; the record `CASXI_UART` of the entry `pi5-default`, with the line control read |
 | The console writes are bounded by attempts per byte and by a window on the counter, with the failure marker | The host tests of `krepi_arch::console` ([console](console.md)) |
-| The settings are written in `CASXI_UART` before `CASXI_READY`, not at the takeover | The order of the markers of the entry `pi5-default` (planned) |
-| The bytes received before the takeover are discarded | The echo step of the entry `pi5-default`, whose response is the first line after the send (planned) |
+| The settings are written in `CASXI_UART` before `CASXI_READY`, not at the takeover | The order of the markers of the entry `pi5-default` |
+| The bytes received before the takeover are discarded | The echo step of the entry `pi5-default`, whose response is the first line after the send |
 
 ## Hardware evidence to re-obtain
 

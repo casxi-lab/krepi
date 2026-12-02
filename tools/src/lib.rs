@@ -7,8 +7,10 @@
 //! the run of an image on QEMU behind `cargo xtask qemu`, the test image that
 //! it boots in the tests, the QEMU boot suite of the kernel behind `cargo
 //! xtask qemu-boot`, the terminal that these commands share, the line
-//! matchers and record parsers of a guest's serial output, and the time
-//! values of these tools per platform.
+//! matchers and record parsers of a guest's serial output, the time values
+//! of these tools per platform, and the fault symbolization behind `cargo
+//! xtask symbolize`, which resolves the addresses of a fault record against
+//! the ELF of its image with the `llvm-objdump` of the pinned toolchain.
 //!
 //! The library runs on the development host and in CI, both Unix hosts. It
 //! is not part of any krepi image and never runs the files that it reads on
@@ -26,6 +28,7 @@ pub mod receipt;
 pub mod report;
 pub mod serial;
 pub mod serial_capture;
+pub mod symbolize;
 pub mod test_elf;
 pub mod timing;
 pub mod tty;

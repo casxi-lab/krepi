@@ -52,8 +52,8 @@ the panic handler with its record, the layout of the image and the target
 flags. The rest of `src/main.rs`, the start of the resource controller, the
 runtime, the user domains and the serial diagnostic commands, belongs to the
 areas it served, which are redesigned or retired. The rest of `src/fault.rs`
-is ported with the exception record, in the [fault](fault.md) record, and
-with fault symbolization.
+is ported with the exception record, in the [fault](fault.md) record, which
+leaves out its frame trace and build-id.
 
 The default image calls the boot wiring of the board between its boot
 records: `image::device_tree` forms the slice of the device tree at the
@@ -135,8 +135,8 @@ legacy area `src/boot_memory` is classified in
   through the [console](console.md#changes), and halts. It leaves out the
   rest of the legacy `panic`: the masking of IRQs, as no code of the image
   unmasks them; the takeover of the console lease, which is not ported; and
-  the frame trace from the stack registers, with the build-id, which come
-  with fault symbolization.
+  the frame trace from the stack registers, with the build-id, which the
+  panic record does not carry.
 - The exception dispatch of the image, `exception_dispatch` of the legacy
   `src/main.rs` (lines 370-385), keeps only its last step: every exception
   writes the exception record and `CASXI_HALTED` through
@@ -255,10 +255,11 @@ None: the legacy files held no host tests.
   multicore start of `smp_kernel`.
 - From `src/fault.rs`: `exception`, the exception record, which the
   [fault](fault.md) record covers; `build_id`, `stack_bounds` and
-  `append_trace`, the build-id and the frame trace, which come with fault
-  symbolization; `emit` with `TX_ATTEMPTS_PER_BYTE`, the emission of a
-  record, which is not carried over; and the parts of `panic` that the
-  Changes name. `trace_probe`, a diagnostic probe, is not ported.
+  `append_trace`, the build-id and the frame trace, which the fault record
+  does not carry ([fault](fault.md#not-carried-over)); `emit` with
+  `TX_ATTEMPTS_PER_BYTE`, the emission of a record, which is not carried
+  over; and the parts of `panic` that the Changes name. `trace_probe`, a
+  diagnostic probe, is not ported.
 - From `src/mmu.rs`: the arming of the probes in the CPU-local fault plan
   with their expected syndromes, `expect_read_fault`, `expect_write_fault`
   and `unarmed_fault`, as the suite judges the syndromes of the exception
