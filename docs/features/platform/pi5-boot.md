@@ -317,6 +317,9 @@ Non-cacheable attribute of QEMU virt, gives the failure bit 4.
 - Arm Limited, *Arm Cortex-A76 Core Technical Reference Manual*, revision
   r4p1, document 100798_0401_00_en, 2020,
   <https://documentation-service.arm.com/static/5f562083235b3560a01e03bc>.
+- Arm Limited, *Arm Cortex-A76 (MP052) Software Developer Errata Notice*,
+  SDEN-885749, issue 34, 2026,
+  <https://documentation-service.arm.com/static/6a74aed7ade024537d5a5f2a>.
 - Arm Limited, *ARM Generic Interrupt Controller Architecture
   Specification, GIC architecture version 2.0*, IHI 0048B.b, 2013,
   <https://documentation-service.arm.com/static/5f8ff196f86e16515cdbf969>.
