@@ -49,7 +49,8 @@ fixed-capacity record of `src/diagnostics/record.rs`,
 `emit_progress_bounded` and their tests are not carried over: the exception
 record of [fault](fault.md) writes each of its lines through the bounded
 writes of this module instead. The frame walk of `src/diagnostics/frames.rs`
-comes with fault symbolization, and the watchdog of
+comes with the frame trace of the fault record of the kernel, which has none
+yet ([fault](fault.md#not-carried-over)), and the watchdog of
 `src/diagnostics/watchdog.rs`, which only diagnostic controllers used, with
 its first caller.
 
@@ -143,8 +144,9 @@ No expected value changed.
 - `src/diagnostics/record.rs`, the fixed-capacity record buffer of the
   legacy fault record, for the same reason.
 - From `src/diagnostics/tests.rs`: the 11 tests of the frame walk at lines
-  1-215, which come with fault symbolization, and the 4 tests of `Record` at
-  lines 216-262, whose record buffer is not carried over.
+  1-215, which come with the walk and which the Raspberry Pi 5 test build
+  does not take ([pi5](pi5.md#not-carried-over)), and the 4 tests of
+  `Record` at lines 216-262, whose record buffer is not carried over.
 - From `src/fault.rs`: everything but the lines of the panic record; the
   [qemu-virt](qemu-virt.md) record lists it, and the [fault](fault.md)
   record the exception record.

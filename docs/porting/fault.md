@@ -85,8 +85,11 @@ examples ex4 to ex6 of the
 ## Not carried over
 
 - The frame trace of the fault record, `append_trace` with `stack_bounds`
-  and the frame walk, and the build-id of `build_id`: they come with fault
-  symbolization.
+  and the frame walk, and the build-id of `build_id`: the exception record
+  carries neither. Fault symbolization, which resolves the addresses of
+  such a trace, is ported on its own ([tools-symbolize](tools-symbolize.md)),
+  and the Raspberry Pi 5 test build writes a trace of its own
+  ([pi5](pi5.md)).
 - `trace_probe`, a diagnostic probe: the default image holds none.
 - `emit`, which wrote through `emit_progress_bounded`, and the record
   buffer: see the [console](console.md#not-carried-over) record.
