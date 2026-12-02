@@ -92,7 +92,7 @@ Manual.
   timer interrupt of the Raspberry Pi 5 default image, the entry
   `pi5-default` on the bench.
 - The synchronous exception vector of the current level with `SP_EL1` on
-  the Pi 5, with the return past a breakpoint and the halt after a Data
+  the Pi 5, with the return past a breakpoint and the entry of a Data
   Abort: the test build of the Raspberry Pi 5, the entry `pi5-test` on the
   bench.
 - The other vectors on the Pi 5, which no Pi 5 image takes (planned).

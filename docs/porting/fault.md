@@ -80,10 +80,13 @@ examples ex4 to ex6 of the
   IRQs on QEMU virt with one Cortex-A76: the cases `el1-brk`, `el1-fp-trap`,
   `injected-serror`, `timer-irq` and `irq-preserves-registers` of
   `cargo xtask qemu-boot`, in CI.
-- The exception record and `CASXI_HALTED` on the Pi 5, for a breakpoint
-  and a Data Abort at EL1: the test build of the Raspberry Pi 5, the entry
+- The exception record of `report` on the Pi 5, for a breakpoint and a
+  Data Abort at EL1: the test build of the Raspberry Pi 5, the entry
   `pi5-test` on the bench, whose markers hold the vector, the syndrome and
-  the class of each record and the fault address of the abort.
+  the class of each record and the fault address of the abort. The test
+  build writes its own `CASXI_HALTED`.
+- `report_fatal` on the Pi 5, which the default image calls for a fatal
+  exception and which no Pi 5 image takes (planned).
 
 ## Not carried over
 

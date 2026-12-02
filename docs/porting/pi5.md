@@ -244,10 +244,9 @@ of its modules, which their records list.
   the probe.
 - From `boot/pi5-kernel/config.txt`: the `[pi5]` filter, `arm_64bit=1`,
   `enable_uart=1` and the overlay of the probe. The image needs no overlay
-  and no other device tree. Whether the firmware leaves UART10 enabled for
-  the image with `uart_2ndstage=1` alone, as it does for its own log, is
-  shown by the first board run: `uart10::init` halts without a record
-  otherwise.
+  and no other device tree. The board runs showed that the firmware leaves
+  UART10 enabled for the image with `uart_2ndstage=1` alone, as it does for
+  its own log: `uart10::init` halts without a record otherwise.
 - The probe program `src/board/pi5/probe.rs` with its link script
   `src/board/pi5/link.ld` and its interrupt report
   `src/board/pi5/irq_report.rs` are not ported: krepi builds no probe
