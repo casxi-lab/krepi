@@ -215,13 +215,17 @@ interrupt, write the EEPROM or the SD card, or run on QEMU.
   reads it again; `invalidate-to-poc` fills the cache with the data frame,
   writes it through the Non-cacheable alias and invalidates a range whose
   ends lie inside lines; the lines of that range then read the new bytes
-  through both aliases. A failed check does not stop the build. The trace
-  walks at most 16 frame records from `x29` and stops at the root, at that
-  depth, at a misaligned frame pointer, at a record outside the stack or at
-  a frame pointer not above the one before. It lists the return address of
-  each record but the outermost, whose saved frame pointer is the root and
-  whose return address lies in the assembly of the cold entry, which has
-  no line table; `frames=` is the number of addresses that it lists.
+  through both aliases. As readings, `code-publication` also writes
+  `CTR_EL0`, and it and `invalidate-to-poc` the `PAR_EL1` of the two
+  addresses through which each reaches its frame, which show the cache
+  type and the attributes and frames of the aliases. A failed check does
+  not stop the build. The trace walks at most 16 frame records from `x29`
+  and stops at the root, at that depth, at a misaligned frame pointer, at a
+  record outside the stack or at a frame pointer not above the one before.
+  It lists the return address of each record but the outermost, whose
+  saved frame pointer is the root and whose return address lies in the
+  assembly of the cold entry, which has no line table; `frames=` is the
+  number of addresses that it lists.
 - **Echo.** After `CASXI_READY` each received byte comes back unchanged,
   with a line feed after a carriage return; a byte received with an error
   panics with `UART receive error`.

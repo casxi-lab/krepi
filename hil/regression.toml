@@ -137,10 +137,11 @@ values = [
 # breakpoint at EL1 that the dispatch returns past and a Data Abort at EL1 on
 # the unmapped page 0x40_0000_3000, each with its exception record and the
 # trace record whose walk of the frame records ends at the root, and the
-# halt record. The values record the build-id, the stale bytes of the last
-# check, the syndrome of the abort and the PC, the link register and the
-# return addresses of both exceptions, which a symbolization of the ELF of
-# the same build resolves.
+# halt record. The values record the build-id, the cache type and the
+# translations of the aliases of the first check, the stale bytes and the
+# translations of the aliases of the last, the syndrome of the abort and the
+# PC, the link register and the return addresses of both exceptions, which a
+# symbolization of the ELF of the same build resolves.
 [[entries]]
 name = "pi5-test"
 image = "pi5-test"
@@ -154,9 +155,9 @@ sends = false
 markers = [
   { name = "boot", line = '^CASXI_BOOT kernel=krepi board=raspberry-pi-5 el=1 build=[0-9a-f]{40}$' },
   { name = "test", line = '^CASXI_TEST image=pi5-test$' },
-  { name = "code", line = '^CASXI_CHECK name=code-publication failures=0x0{16} line=[0-9]+ code=0x[0-9a-f]{16} first=0x0000002a second=0x00000055$' },
+  { name = "code", line = '^CASXI_CHECK name=code-publication failures=0x0{16} line=[0-9]+ code=0x[0-9a-f]{16} first=0x0000002a second=0x00000055 ctr=0x[0-9a-f]{16} par=0x[0-9a-f]{16},0x[0-9a-f]{16}$' },
   { name = "tlb", line = '^CASXI_CHECK name=tlb-page-change failures=0x0{16} page=0x0000004000001000 first=0x4652414d455f4131 second=0x4652414d455f4232$' },
-  { name = "poc", line = '^CASXI_CHECK name=invalidate-to-poc failures=0x0{16} line=[0-9]+ start=0x[0-9a-f]{16} end=0x[0-9a-f]{16} stale=[0-9]+$' },
+  { name = "poc", line = '^CASXI_CHECK name=invalidate-to-poc failures=0x0{16} line=[0-9]+ start=0x[0-9a-f]{16} end=0x[0-9a-f]{16} stale=[0-9]+ par=0x[0-9a-f]{16},0x[0-9a-f]{16}$' },
   { name = "breakpoint", line = '^CASXI_EXCEPTION vector=4 ESR=0x00000000f20000c5 ELR=0x[0-9a-f]{16} FAR=0x[0-9a-f]{16} SPSR=0x[0-9a-f]{16} class=brk$' },
   { name = "breakpoint_trace", line = '^CASXI_TRACE class=brk pc=0x[0-9a-f]{16} lr=0x[0-9a-f]{16} fp=0x[0-9a-f]{16} frames=[0-9]+ stop=end returns=0x[0-9a-f]{16}(,0x[0-9a-f]{16})*$' },
   { name = "breakpoint_check", line = '^CASXI_CHECK name=breakpoint failures=0x0{16}$' },
@@ -188,7 +189,10 @@ order = [
 forbid = [{ line = '^CASXI_(PANIC|UART_FAIL)' }]
 values = [
   { field = "build", line = '^CASXI_BOOT kernel=krepi board=raspberry-pi-5 el=1 build=(?P<value>[0-9a-f]{40})$' },
-  { field = "poc_stale", line = '^CASXI_CHECK name=invalidate-to-poc .* stale=(?P<value>[0-9]+)$' },
+  { field = "code_ctr", line = '^CASXI_CHECK name=code-publication .* ctr=(?P<value>0x[0-9a-f]{16}) ' },
+  { field = "code_par", line = '^CASXI_CHECK name=code-publication .* par=(?P<value>[0-9a-fx,]+)$' },
+  { field = "poc_stale", line = '^CASXI_CHECK name=invalidate-to-poc .* stale=(?P<value>[0-9]+) ' },
+  { field = "poc_par", line = '^CASXI_CHECK name=invalidate-to-poc .* par=(?P<value>[0-9a-fx,]+)$' },
   { field = "brk_pc", line = '^CASXI_TRACE class=brk pc=(?P<value>0x[0-9a-f]{16}) ' },
   { field = "brk_lr", line = '^CASXI_TRACE class=brk .* lr=(?P<value>0x[0-9a-f]{16}) ' },
   { field = "brk_returns", line = '^CASXI_TRACE class=brk .* returns=(?P<value>[0-9a-fx,]+)$' },

@@ -53,7 +53,7 @@ mod image {
     use krepi_arch::exception::{Class, Frame};
     use krepi_arch::mmu::{self, ImageSpans};
     use krepi_arch::{cache, cpu, fault};
-    use krepi_pi5::self_check::BuildId;
+    use krepi_pi5::self_check::{BuildId, translate};
     use krepi_pi5::{BOARD, CONSOLE_BOUNDS, uart10};
 
     /// The bits of `SCTLR_EL1` of the MMU (M, bit 0), the data cache (C,
@@ -222,11 +222,14 @@ mod image {
     }
 
     /// The check `code-publication`, with `line=<bytes> code=0x<16>
-    /// first=0x<8> second=0x<8>`: the smallest instruction cache line, the
-    /// executable address of the code, which straddles two lines (bit 1),
-    /// and what the two calls returned (bits 2 and 3).
+    /// first=0x<8> second=0x<8> ctr=0x<16> par=0x<16>,0x<16>`: the smallest
+    /// instruction cache line, the executable address of the code, which
+    /// straddles two lines (bit 1), what the two calls returned (bits 2 and
+    /// 3), and, as readings, `CTR_EL0` and the `PAR_EL1` of the written and
+    /// the executable address.
     fn check_code_publication() {
-        let line = 4_u64 << (cache_type() & 15);
+        let ctr = cache_type();
+        let line = 4_u64 << (ctr & 15);
         let offset = (line.min(2048) / 4 - 1) as usize;
         let written = (&raw mut aliases::CODE).cast::<u32>().wrapping_add(offset);
         let executed = aliases::CODE_ALIAS + 4 * offset as u64;
@@ -237,9 +240,12 @@ mod image {
             first == RESULTS[0],
             second == RESULTS[1],
         ]);
+        let par = [written.addr() as u64, executed].map(translate);
         uart10::print(format_args!(
             "CASXI_CHECK name=code-publication failures={failures:#018x} line={line} \
-             code={executed:#018x} first={first:#010x} second={second:#010x}\n"
+             code={executed:#018x} first={first:#010x} second={second:#010x} ctr={ctr:#018x} \
+             par={:#018x},{:#018x}\n",
+            par[0], par[1]
         ));
     }
 
@@ -289,15 +295,17 @@ mod image {
     }
 
     /// The check `invalidate-to-poc`, with `line=<bytes> start=0x<16>
-    /// end=0x<16> stale=<n>`: the smallest data cache line, the range, and
-    /// the bytes outside its lines that the cacheable alias still reads in
-    /// the first pattern at the end, a reading of what the caches kept. The
-    /// build reads `aliases::DATA` through its image mapping, which fills the
-    /// caches with clean lines of the first pattern (bit 1), writes the
-    /// second pattern through `aliases::UNCACHED`, invalidates [`RANGE`],
-    /// whose ends lie inside lines (bits 2 and 3) and which spans two lines
-    /// (bit 4), with `cache::invalidate_to_poc`, and reads the second pattern
-    /// in every byte of those lines through both aliases (bits 5 and 6).
+    /// end=0x<16> stale=<n> par=0x<16>,0x<16>`: the smallest data cache line,
+    /// the range, and, as readings, the bytes outside its lines that the
+    /// cacheable alias still reads in the first pattern at the end, which the
+    /// caches kept, and the `PAR_EL1` of the cacheable and the Non-cacheable
+    /// alias. The build reads `aliases::DATA` through its image mapping,
+    /// which fills the caches with clean lines of the first pattern (bit 1),
+    /// writes the second pattern through `aliases::UNCACHED`, invalidates
+    /// [`RANGE`], whose ends lie inside lines (bits 2 and 3) and which spans
+    /// two lines (bit 4), with `cache::invalidate_to_poc`, and reads the
+    /// second pattern in every byte of those lines through both aliases (bits
+    /// 5 and 6).
     fn check_invalidate_to_poc() {
         let (cached, uncached) = (
             aliases::address(&raw const aliases::DATA),
@@ -341,9 +349,11 @@ mod image {
             second(cached),
             second(uncached),
         ]);
+        let par = [cached, uncached].map(translate);
         uart10::print(format_args!(
             "CASXI_CHECK name=invalidate-to-poc failures={failures:#018x} line={line} \
-             start={start:#018x} end={end:#018x} stale={stale}\n"
+             start={start:#018x} end={end:#018x} stale={stale} par={:#018x},{:#018x}\n",
+            par[0], par[1]
         ));
     }
 
