@@ -6,6 +6,8 @@ paths:
   - src/entry.rs
   - src/main.rs
   - boot/pi5-kernel/config.txt
+  - src/diagnostics/frames.rs
+  - src/fault.rs
 destination:
   - kernel/boards/pi5/Cargo.toml
   - kernel/boards/pi5/build.rs
@@ -13,6 +15,8 @@ destination:
   - kernel/boards/pi5/config.txt
   - kernel/boards/pi5/src/lib.rs
   - kernel/boards/pi5/src/main.rs
+  - kernel/boards/pi5/examples/pi5-test.rs
+  - kernel/boards/pi5/examples/aliases/mod.rs
 treatment: ported
 features:
   - krepi.platform.pi5-boot
@@ -22,8 +26,8 @@ features:
 
 ## Summary
 
-The crate roots of the Raspberry Pi 5 board crate `krepi-pi5` and the
-build of its default image. The library root takes from
+The crate roots of the Raspberry Pi 5 board crate `krepi-pi5`, the build
+of its default image and its test build. The library root takes from
 `src/board/pi5/kernel/mod.rs`, the board module of the prototype's Pi 5
 kernel, the constants that the boot uses: the CPU model of its identity
 check and the timer interrupt 30 of the physical timer. The binary root
@@ -38,6 +42,20 @@ the panic handler. The link script `link.ld` takes the layout of
 for the bare-metal target, and a new `config.txt` gives the firmware the
 image and the window of the tree, with the lines of the legacy
 `boot/pi5-kernel/config.txt` that still apply.
+
+The test build, the example `examples/pi5-test.rs` with the module
+`examples/aliases/mod.rs` that only it declares, is test code, written new
+but for the rules of its trace. With translation tables of its own and the
+caches on, it checks the publication of code through two aliases, the
+change of a page by break-before-make and the invalidation to the point of
+coherency, which the QEMU test images `code-publication`,
+`invalidate-tlb-page` and `invalidate-to-poc` check with the caches off;
+then it takes a breakpoint and a Data Abort at EL1, whose addresses
+[`cargo xtask symbolize`](tools-symbolize.md) resolves with its ELF. Its
+trace record walks the frame records by the rules of the bounded walk of
+the legacy `src/diagnostics/frames.rs`, which `src/fault.rs` called for its
+fault record; the code of neither is taken. The probe program of the
+legacy Pi 5 tree is not ported, as below.
 
 The modules of the library have records of their own: the UART driver
 [uart10](uart10.md), the interrupt wiring [interrupts](interrupts.md), the
@@ -114,11 +132,48 @@ board's image, as for QEMU virt.
   `LENGTH` is `0xff8_0000`, so that the image ends at or below
   `0x1000_0000`, the end of the window of the image below the tree of
   `config.txt`, where the legacy image ended below its fixed tree at
-  `0x100_0000`. The comments are written again and name the feature.
+  `0x100_0000`. The comments are written again and name the feature. The
+  read-only data start at a page that the location counter takes before
+  the note, which an assertion checks, so that the note keeps the alignment
+  of 4 that tools that read notes require; the legacy script aligned the
+  note itself to the page.
 - **Build script.** The build script is new. When the target OS is `none`
-  it passes the binaries `-T<crate>/link.ld` and `--build-id=sha1`, which
-  the `.cargo/config.toml` of the repository root also gives, and nothing
-  on the host.
+  it passes the binaries and the examples `-T<crate>/link.ld` and
+  `--build-id=sha1`, which the `.cargo/config.toml` of the repository root
+  also gives, and nothing on the host.
+- **Line tables.** The release profile of the kernel workspace keeps the
+  line tables of this crate, `debug = "line-tables-only"`, so that the
+  addresses of a fault record resolve to files and lines; they change the
+  ELF and its build-id, not the code.
+- **Test build.** `kernel_main` of the test build ignores its arguments,
+  checks EL1, little-endian data, the MMU and the caches off and 40-bit
+  physical addresses, and writes `CASXI_BOOT` with its build-id and
+  `CASXI_TEST image=pi5-test`. It maps the image by pages, UART10 and, at
+  `0x40_0000_0000`, the executable alias of a code frame, a page whose
+  frame changes, the Non-cacheable alias of a data frame and an unmapped
+  page, and turns the MMU on with the caches on after it has invalidated
+  its own range. The checks `code-publication`, `tlb-page-change` and
+  `invalidate-to-poc` write `CASXI_CHECK` with a mask of failed conditions,
+  bit 0 the MMU and both caches on, and their readings, and the build goes
+  on after a failure. The breakpoint `BRK #0xc5` in `pi5_test_breakpoint`
+  and the load in `pi5_test_unmapped_read` are instructions of named
+  functions with line tables, so that their addresses resolve to lines of
+  the build. The dispatch writes the exception record of
+  [fault](fault.md), then `CASXI_TRACE class=<class> pc= lr= fp= frames=
+  stop= returns=` and returns past the first breakpoint, after which
+  `CASXI_CHECK name=breakpoint` checks what it saw; any other exception
+  writes `CASXI_HALTED` and halts.
+- **Trace.** The walk keeps the rules of the legacy walk: at most 16
+  records of `x29` and `x30`, from the frame pointer of the frame; it ends
+  at the root, whose frame pointer is 0, at the limit before a read, at a
+  frame pointer that is not a multiple of 16, at a record outside the
+  stack and at a frame pointer not above the one before, as `end`, `depth`,
+  `alignment`, `bounds` and `order`, and it never reads at a return
+  address. The stack is `[__stack_bottom, __stack_top)` of the link script,
+  where the legacy walk started at the saved stack pointer, and the trace
+  is one record with the return addresses, in place of the legacy records
+  `CASXI_DIAG`, `CASXI_BT` for each frame and `CASXI_TRACE` with its stop
+  pointer.
 - **Boot configuration.** `config.txt` keeps `kernel_address=0x80000`,
   `auto_initramfs=0` and `uart_2ndstage=1`, names the flat image
   `krepi-pi5.img` in `kernel`, and places the tree at
@@ -138,6 +193,8 @@ of its modules, which their records list.
 | After `CASXI_READY` the image echoes each received byte and no byte triggers a command | The step of the entry `pi5-default`, which sends a line and expects its echo (planned) |
 | The image ends at or below `0x1000_0000`, below the window of the tree | The assertion of `link.ld`, which fails the link of a larger image |
 | An exception other than the IRQ of the timer writes its record and halts | No test: the default image takes no other exception |
+| The test build checks the publication of code, a page change and the invalidation to the point of coherency with the caches on, and writes each check with its readings | The markers of the entry `pi5-test` of the HIL regression list on the bench (planned) |
+| The test build returns past a breakpoint and halts after a Data Abort, each with the exception record and a trace that ends at the root | The markers of the entry `pi5-test`, which require `stop=end` and a return address (planned) |
 
 ## Hardware evidence to re-obtain
 
@@ -145,6 +202,10 @@ of its modules, which their records list.
   with the `config.txt` of the crate, its records and its echo, ten times:
   the entry `pi5-default` on the bench, with the firmware, EEPROM and BL31
   versions of the registry row that its run cites.
+- The checks and the two faults of the test build, three times, with its
+  PC, link register and return addresses resolved by
+  [`cargo xtask symbolize`](tools-symbolize.md) with the ELF of the same CI
+  run: the entry `pi5-test` on the bench (planned).
 
 ## Not carried over
 
@@ -178,3 +239,13 @@ of its modules, which their records list.
   `src/board/pi5/irq_report.rs` are not ported: krepi builds no probe
   image, and the default image writes its own entry, build-id and check
   records.
+- From `src/diagnostics/frames.rs` and `src/fault.rs`: the code of the walk,
+  `walk_frames` with its reader and `TraceStop`, and of the trace,
+  `append_trace` and `stack_bounds`, whose rules the test build keeps in
+  code of its own; the stops `invalid_bounds`, `address_overflow` and
+  `unreadable`, as the stack bounds are link symbols and a read of the
+  stack does not fail; and the stop pointer and the records `CASXI_DIAG`
+  and `CASXI_BT`. The frame trace of the fault record of the kernel is left
+  as the [fault](fault.md#not-carried-over) record says, and the rest of
+  `src/fault.rs` is in the [qemu-virt](qemu-virt.md),
+  [console](console.md) and [fault](fault.md) records.
