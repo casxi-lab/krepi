@@ -31,8 +31,9 @@
 //! `file:line:column`, if the image has one. The tool reads a copy of the
 //! verified bytes in a new private directory below the temporary directory
 //! of the system, which is removed at the end, not the path, which another
-//! build may replace meanwhile. Every run of a tool is bounded as
-//! [`bounded_command`] describes.
+//! build may replace meanwhile. Every run of `llvm-objdump` is bounded as
+//! [`bounded_command`] describes; the runs of `rustc` that [`llvm_tool`]
+//! makes to find it are not.
 //!
 //! The command prints `BUILD_ID <id> ELF_SHA256 <digest>` and then, for each
 //! address, `<address> -> <lookup address> <symbol>+0x<offset> <location>`,

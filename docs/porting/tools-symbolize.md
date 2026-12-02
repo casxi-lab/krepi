@@ -21,13 +21,16 @@ unless its GNU build-id equals the one of the fault record, and resolves
 each address, such as the program counter, the link register or a return
 address of a frame record, to the function symbol that contains it and,
 through the `llvm-objdump` of the pinned toolchain, to the demangled name
-and the `file:line` of its line table. The module is ported with its
-bounds, its checks and their messages, the command line of the tool and
-the reading of its output, the report and its text form; the tool is found
-in the `llvm-tools` component of the toolchain that `rust-toolchain.toml`
-pins, which `cargo xtask image` uses for `llvm-objcopy` as well. The tests
-are the unit tests of the legacy module and the symbolization parts of the
-legacy integration tests of the kernel foundations, which
+and the `file:line` of its line table. The module is ported with the
+bounds of the runs of the tool, its checks of the addresses, the build-id
+and the image and their messages, the command line of the tool and the
+reading of its output, the report and its text form; the tool is found in
+the `llvm-tools` component of the toolchain that `rust-toolchain.toml`
+pins, which `cargo xtask image` uses for `llvm-objcopy` as well, through
+two runs of `rustc` that, unlike the legacy lookup, are not bounded and
+whose sysroot is not checked, as the Changes say. The tests are the unit
+tests of the legacy module and the symbolization parts of the legacy
+integration tests of the kernel foundations, which
 [elf](tools-elf.md#not-carried-over) leaves to this record, on the test
 image of the crate in place of a synthetic image.
 
@@ -43,7 +46,16 @@ image of the crate in place of a synthetic image.
   of the search path as `rustc +<channel> --print sysroot`, taking the only
   `llvm-objdump` below `lib/rustlib/*/bin`. `llvm_tool` was the lookup of
   `cargo xtask image` in `xtask/src/image.rs`, which now calls it here; it
-  returns a `Failure`. The search path never gives the tool.
+  returns a `Failure`. The search path never gives the tool. The two runs
+  of `rustc`, `--print sysroot` and `-vV`, are not bounded: they have no
+  time limit and no output limit, they run without `RUSTUP_AUTO_INSTALL=0`
+  and `LC_ALL=C`, and the sysroot is not checked to be one absolute path.
+  The legacy `rustc +<channel> --print sysroot` was a bounded run of
+  `bounded_command`, whose output had to be one absolute path, or the
+  lookup failed with `invalid configured Rust sysroot`. A missing tool
+  fails with a message that names the `llvm-tools` component of
+  `rust-toolchain.toml`, where the legacy message said `install it or use
+  --no-lines`.
 - **Version.** The tool must name the pinned release in its version text:
   the bounded run of `llvm-objdump --version` must print a line `LLVM
   version` that holds `-rust-<channel>-`, as the LLVM of a Rust toolchain
