@@ -127,10 +127,12 @@ that gives its line size and its limit are held by the tests of
   check `image-maintenance` of the Raspberry Pi 5 default image, the entry
   `pi5-default` on the bench.
 - The clean, the invalidations and the publication of code with the MMU and
-  the caches on, on the Pi 5 with its board support and bench runs
-  (planned). The prototype verified the publication of code in an image
-  with the MMU and the caches on; krepi obtains that again with the code
-  that turns them on.
+  the caches on, which the prototype verified in an image with the MMU and
+  the caches on: the checks `code-publication`, `tlb-page-change` and
+  `invalidate-to-poc` of the Raspberry Pi 5 test build, the entry
+  `pi5-test` on the bench. The Cortex-A76 of the board reads
+  `CTR_EL0.IDC` as 1, so no check there shows the effect of the clean to
+  the point of unification.
 
 ## Not carried over
 

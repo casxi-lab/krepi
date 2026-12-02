@@ -207,8 +207,8 @@ of its modules, which their records list.
 | After `CASXI_READY` the image echoes each received byte and no byte triggers a command | The step of the entry `pi5-default`, which sends a line and expects its echo |
 | The image ends at or below `0x1000_0000`, below the window of the tree | The assertion of `link.ld`, which fails the link of a larger image |
 | An exception other than the IRQ of the timer writes its record and halts | No test: the default image takes no other exception |
-| The test build checks the publication of code, a page change and the invalidation to the point of coherency with the caches on, and writes each check with its readings | The markers of the entry `pi5-test` of the HIL regression list on the bench (planned) |
-| The test build returns past a breakpoint and halts after a Data Abort, each with the exception record and a trace that ends at the root | The markers of the entry `pi5-test`, which require `stop=end` and a return address (planned) |
+| The test build checks the publication of code, a page change and the invalidation to the point of coherency with the caches on, and writes each check with its readings | The markers of the entry `pi5-test` of the HIL regression list on the bench |
+| The test build returns past a breakpoint and halts after a Data Abort, each with the exception record and a trace that ends at the root | The markers of the entry `pi5-test`, which require `stop=end` and a return address |
 
 ## Hardware evidence to re-obtain
 
@@ -219,7 +219,7 @@ of its modules, which their records list.
 - The checks and the two faults of the test build, three times, with its
   PC, link register and return addresses resolved by
   [`cargo xtask symbolize`](tools-symbolize.md) with the ELF of the same CI
-  run: the entry `pi5-test` on the bench (planned).
+  run: the entry `pi5-test` on the bench.
 
 ## Not carried over
 
@@ -255,13 +255,13 @@ of its modules, which their records list.
   records.
 - From `src/diagnostics/frames.rs` and `src/fault.rs`: the code of the walk,
   `walk_frames` with its reader and `TraceStop`, and of the trace,
-  `append_trace` and `stack_bounds`, whose rules the test build keeps in
-  code of its own; the stops `invalid_bounds`, `address_overflow` and
-  `unreadable`, as the stack bounds are link symbols and a read of the
-  stack does not fail; and the stop pointer and the records `CASXI_DIAG`
-  and `CASXI_BT`. The frame trace of the fault record of the kernel is left
-  as the [fault](fault.md#not-carried-over) record says, and the rest of
-  `src/fault.rs` is in the [qemu-virt](qemu-virt.md),
+  `append_trace` and `stack_bounds`, whose rules, with the changes above,
+  the test build keeps in code of its own; the stops `invalid_bounds`,
+  `address_overflow` and `unreadable`, as the stack bounds are link symbols
+  and a read of the stack does not fail; and the stop pointer and the
+  records `CASXI_DIAG` and `CASXI_BT`. The frame trace of the fault record
+  of the kernel is left as the [fault](fault.md#not-carried-over) record
+  says, and the rest of `src/fault.rs` is in the [qemu-virt](qemu-virt.md),
   [console](console.md) and [fault](fault.md) records.
 - From `src/diagnostics/tests.rs`: the 11 tests of the walk at lines 1-215,
   as the code that they test is not taken and the walk of the test build
