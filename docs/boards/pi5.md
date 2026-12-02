@@ -184,18 +184,21 @@ describe.
   generation that a run or a publication of the bench tool made. To serve
   the images of an earlier CI run again, the run plan that the private
   bench instance binds from a registry row, the regression list and those
-  images is published with
+  images is published, after `kyto-bench power-off` has confirmed the
+  supply off, with
   `kyto-bench publish --plan <file> --instance <file> --payload-root <dir> --entry <name>`:
-  it checks the payload of the entry, waits until readings confirm the
-  supply off, makes that payload the generation that the board is served
-  and checks the copy served. It never switches back and writes no
-  receipt; a run on the images that it serves is the evidence.
+  it checks the payload of the entry, sends no power command and refuses
+  unless readings confirm the supply off within the timeout of the
+  instance configuration, makes that payload the generation that the board
+  is served and checks the copy served. It never switches back and writes
+  no receipt, so it is no evidence: a run publishes and checks a
+  generation of its own.
 
 ## CPU identity
 
 The default image writes `MIDR_EL1` and `REVIDR_EL1` of the boot CPU in its
-record `CASXI_CPU`. In every cold boot of the board runs on row 2 they
-read:
+record `CASXI_CPU`. In every cold boot of the run that the
+[feature](../features/platform/pi5-boot.md#verification) cites they read:
 
 | Register | Value | Reading |
 | --- | --- | --- |
@@ -220,9 +223,10 @@ debug, the performance monitors, RAS and error correction, trace, the
 power-down sequence and speculation controls. Each is marked:
 
 - **Not applicable:** its conditions cannot arise in the code that krepi
-  runs on the board.
-- **Mitigated:** its conditions can arise, and krepi applies the workaround
-  of the notice.
+  runs on the board, without a workaround.
+- **Mitigated:** the code that krepi runs meets a condition of the
+  erratum, and krepi applies the workaround of the notice, which keeps the
+  erratum from occurring.
 - **Not mitigated:** its conditions can arise, and krepi applies no
   workaround.
 
@@ -231,12 +235,12 @@ power-down sequence and speculation controls. Each is marked:
 | 1946160 | Atomic instructions with acquire semantics might not be ordered with respect to older stores with release semantics | Not applicable | Condition 1 needs a load atomic, `CAS` or `SWP` instruction with acquire semantics, which only the Large System Extensions provide; krepi builds for `aarch64-unknown-none-softfloat`, an Armv8.0-A target without them, and its Pi 5 images hold no such instruction and no store-release |
 | 2356586 | Continuous failing STREX because of another PE executing prefetch for store behind consistently mispredicted branch | Not applicable | The erratum needs a second CPU that prefetches for store while the first retries a store-exclusive; krepi runs on CPU 0 alone, its cold entry parks any other CPU and the firmware holds the others, and its Pi 5 images hold no store-exclusive, `PLDW` or `PRFM PST` instruction |
 | 3696297 | Changing block size without break-before-make or mis-programming contiguous hint bit can lead to a livelock | Not applicable | krepi never sets the contiguous bit and never replaces a valid translation table entry by another, so a block never grows without break-before-make; the one page change, in the test build, writes an invalid entry and invalidates the TLB before the new page entry |
-| 3888013 | Loads issued to Non-Cacheable or Device GRE memory can violate ordering requirements | Not applicable | With the caches on, krepi maps device registers as Device-nGnRnE and memory as Normal Write-Back, never Device-GRE or Normal Non-cacheable; the test build reads one Non-cacheable alias, but no translation table change, code change, load-acquire or non-temporal load lies between those reads |
-| 4095607 | Incorrect address calculations at 0xFFFF_0000_0000_0000 | Not applicable | Both translation regions of krepi are 39 bits wide, `T0SZ` and `T1SZ` 25, so `0xFFFF_0000_0000_0000` lies outside both and no instruction runs there; the vectors lie in the image at its low physical address, and `SCTLR_EL1.IESB` is 0 |
+| 3888013 | Loads issued to Non-Cacheable or Device GRE memory can violate ordering requirements | Not applicable | Before the MMU is on, every data access is Device-nGnRnE; with it and the caches on, krepi maps device registers as Device-nGnRnE and memory as Normal Write-Back, never Device-GRE or Normal Non-cacheable; the test build reads one Non-cacheable alias, but no translation table change, code change, load-acquire or non-temporal load lies between those reads |
+| 4095607 | Incorrect address calculations at 0xFFFF_0000_0000_0000 | Not applicable | Both translation regions of krepi are 39 bits wide, `T0SZ` and `T1SZ` 25, so `0xFFFF_0000_0000_0000` lies outside both and no instruction runs there; the vectors lie in the image at its own low address, which the tables map unchanged, and `SCTLR_EL1.IESB` is 0 |
 | 4193800 | Completion of affected memory accesses might not be guaranteed by completion of a TLBI | Not applicable | The erratum needs a store on one CPU and a broadcast TLB invalidation on another; krepi runs on CPU 0 alone and the firmware holds the other CPUs, which never run with the translation tables of krepi, so a `TLBI VAAE1IS` of krepi covers no store of another CPU |
 | 1346756 | TLBI does not treat upper ASID bits as zero when TCR_EL1.AS is 0 | Mitigated | `TCR_EL1.AS` is 0, and krepi applies the workaround: its one TLB invalidation by address, `TLBI VAAE1IS`, carries bits 12 to 55 of the address in bits 0 to 43 of its operand and 0 above, and `TLBI VMALLE1` and `TLBI VMALLS12E1` take no operand |
 | 2307838 | ESR_ELx.ISV can be set incorrectly for an external abort on translation table walk | Not mitigated | No workaround exists, and a double-bit error or external abort on a table walk is a hardware event that krepi cannot exclude; krepi classifies an exception by its vector and `ESR_EL1.EC` alone and never reads `ISV`, so the effect is that the `ESR` in the exception record may show `ISV` set for such an abort |
-| 3607350 | PSTATE.{PAN,UAO} synchronization might not be honored while MSR PSTATE is speculative | Not applicable | The only condition is an `MSR` to `PSTATE.PAN` or `PSTATE.UAO`, which krepi never executes: its Pi 5 images hold no such instruction, and `SCTLR_EL1.SPAN` is 1, so an exception to EL1 leaves `PAN` as it is |
+| 3607350 | PSTATE.{PAN,UAO} synchronization might not be honored while MSR PSTATE is speculative | Not applicable | The only condition is an `MSR` to `PSTATE.PAN` or `PSTATE.UAO`, which krepi never executes: its Pi 5 images hold no such instruction |
 
 A change that meets a condition of an erratum reopens it:
 
@@ -247,8 +251,18 @@ A change that meets a condition of an erratum reopens it:
 - A mapping of Device-GRE or Normal Non-cacheable memory outside the test
   build reopens 3888013, and code built with the Large System Extensions
   reopens 1946160.
-- A reader of an exception record ignores `ISV` in its `ESR` when the fault
-  status code is that of a synchronous external abort or of a parity or ECC
-  error on a translation table walk (2307838).
+- Setting the contiguous bit, or replacing a valid entry by another,
+  reopens 3696297; a translation region that reaches
+  `0xFFFF_0000_0000_0000`, such as a 48-bit upper region, reopens 4095607;
+  an operand of a TLB invalidation with any of bits 56 to 63 set while
+  `TCR_EL1.AS` is 0 reopens 1346756; an `MSR` to `PSTATE.PAN` or
+  `PSTATE.UAO` reopens 3607350; and a change of the test build that puts a
+  translation table change, a code change or a load-acquire followed by a
+  non-temporal load between its reads of the Non-cacheable alias reopens
+  3888013.
 - A CPU of another variant or revision needs the errata reviewed again for
   it.
+
+A reader of an exception record ignores `ISV` in its `ESR` when the fault
+status code is that of a synchronous external abort or of a parity or ECC
+error on a translation table walk (2307838).
