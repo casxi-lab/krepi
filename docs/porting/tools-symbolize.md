@@ -157,9 +157,11 @@ same CI run, belongs to the evidence of that image, which the
   address, as the report is compared whole with its expected value.
 - From `properties::real_image_...`: the source location of a function of
   a linker-built image through the real tool, as the tests of this crate
-  build no kernel image. The fake tool holds the reading of a location,
-  and the board run of the Raspberry Pi 5 test build resolves its faults to
-  their lines.
+  build no kernel image. The fake tool holds the reading of a location;
+  the test of `cargo xtask image` and `cargo xtask suite` in
+  `xtask/tests/suite.rs` resolves `pi5_test_breakpoint` of the Raspberry
+  Pi 5 test build to a line of its source with the pinned tool, and the
+  board run of the test build resolves its faults to their lines.
 - The test helpers of `tools/tests/kernel/foundations.rs` for the
   symbolization tests, `TempElf`, `root`, `resolve` and `item`, which the
   scratch directories and the helpers of the new tests replace.

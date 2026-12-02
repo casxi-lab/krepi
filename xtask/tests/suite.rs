@@ -84,6 +84,22 @@ fn the_suite_boots_the_image_by_its_digest() {
             image["bytes"].as_u64()
         );
     }
+    // The command `symbolize` resolves a function of the test build through
+    // the line tables of its ELF to a line of its source.
+    let elf = scratch.join("images/pi5-test.elf");
+    let snapshot = krepi_tools::elf::read_elf(&elf).unwrap();
+    let symbol = (snapshot.symbols.iter()).find(|symbol| symbol.name == "pi5_test_breakpoint");
+    let start = format!("{:#x}", symbol.unwrap().address);
+    let (elf, id) = (elf.to_str().unwrap(), snapshot.build_id.as_str());
+    let symbolize = xtask(&["symbolize", "--elf", elf, "--build-id", id, &start]);
+    let stdout = String::from_utf8_lossy(&symbolize.stdout);
+    assert_eq!(symbolize.status.code(), Some(0), "{symbolize:?}");
+    let source = "/kernel/boards/pi5/examples/pi5-test.rs:";
+    let line = stdout
+        .split_once(source)
+        .map(|(_, line)| line.trim_end().parse::<u32>());
+    assert!(stdout.contains(" pi5_test_breakpoint+0x0 /"), "{stdout}");
+    assert!(matches!(line, Some(Ok(_))), "{stdout}");
     let expect = format!("test-elf={IMAGE_SHA256}");
     let output = scratch.join("suite");
     let suite = xtask(&[
