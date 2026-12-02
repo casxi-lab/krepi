@@ -54,8 +54,9 @@ then it takes a breakpoint and a Data Abort at EL1, whose addresses
 [`cargo xtask symbolize`](tools-symbolize.md) resolves with its ELF. Its
 trace record walks the frame records by the rules of the bounded walk of
 the legacy `src/diagnostics/frames.rs`, which `src/fault.rs` called for its
-fault record; the code of neither is taken. The probe program of the
-legacy Pi 5 tree is not ported, as below.
+fault record, with the changes below: the two files are listed for those
+rules, and the code of neither is taken. The probe program of the legacy
+Pi 5 tree is not ported, as below.
 
 The modules of the library have records of their own: the UART driver
 [uart10](uart10.md), the interrupt wiring [interrupts](interrupts.md), the
@@ -144,7 +145,9 @@ board's image, as for QEMU virt.
 - **Line tables.** The release profile of the kernel workspace keeps the
   line tables of this crate, `debug = "line-tables-only"`, so that the
   addresses of a fault record resolve to files and lines; they change the
-  ELF and its build-id, not the code.
+  ELF and its build-id, not the code. They hold the absolute paths of the
+  build directory, so only the ELF of the CI run that built an image
+  resolves the records of that image.
 - **Test build.** `kernel_main` of the test build ignores its arguments,
   checks EL1, little-endian data, the MMU and the caches off and 40-bit
   physical addresses, and writes `CASXI_BOOT` with its build-id and
@@ -163,17 +166,28 @@ board's image, as for QEMU virt.
   stop= returns=` and returns past the first breakpoint, after which
   `CASXI_CHECK name=breakpoint` checks what it saw; any other exception
   writes `CASXI_HALTED` and halts.
-- **Trace.** The walk keeps the rules of the legacy walk: at most 16
-  records of `x29` and `x30`, from the frame pointer of the frame; it ends
-  at the root, whose frame pointer is 0, at the limit before a read, at a
-  frame pointer that is not a multiple of 16, at a record outside the
-  stack and at a frame pointer not above the one before, as `end`, `depth`,
-  `alignment`, `bounds` and `order`, and it never reads at a return
-  address. The stack is `[__stack_bottom, __stack_top)` of the link script,
-  where the legacy walk started at the saved stack pointer, and the trace
-  is one record with the return addresses, in place of the legacy records
-  `CASXI_DIAG`, `CASXI_BT` for each frame and `CASXI_TRACE` with its stop
-  pointer.
+- **Trace.** The walk follows the legacy walk: at most 16 records of `x29`
+  and `x30`, from the frame pointer of the frame; it ends at the root,
+  whose frame pointer is 0, at the limit before a read, at a frame pointer
+  that is not a multiple of 16, at a record outside the stack and at a
+  frame pointer not above the one before, and it never reads at a return
+  address. It changes three things. It does not write the return address
+  of the outermost record, whose saved frame pointer is the root, as that
+  address lies in the assembly of the cold entry, which has no line table;
+  the legacy walk wrote it, and `frames=` is the number of addresses
+  written. Its stops, which the record shows, are `end`, `depth`,
+  `alignment`, `bounds` and `order`, in place of the legacy `end`,
+  `depth_limit`, `misaligned`, `out_of_bounds` and `non_increasing`. And it
+  finds a frame pointer not above the one before in the next round, after
+  the checks of the depth, the alignment and the bounds, where the legacy
+  walk stopped as soon as it had read the record, so a chain for which
+  several stops hold may stop otherwise: after a 16th record whose saved
+  frame pointer is not above it, the legacy walk stopped with
+  `non_increasing` and this walk stops with `depth`. The stack is
+  `[__stack_bottom, __stack_top)` of the link script, where the legacy walk
+  started at the saved stack pointer, and the trace is one record with the
+  return addresses, in place of the legacy records `CASXI_DIAG`, `CASXI_BT`
+  for each frame and `CASXI_TRACE` with its stop pointer.
 - **Boot configuration.** `config.txt` keeps `kernel_address=0x80000`,
   `auto_initramfs=0` and `uart_2ndstage=1`, names the flat image
   `krepi-pi5.img` in `kernel`, and places the tree at
@@ -249,3 +263,7 @@ of its modules, which their records list.
   as the [fault](fault.md#not-carried-over) record says, and the rest of
   `src/fault.rs` is in the [qemu-virt](qemu-virt.md),
   [console](console.md) and [fault](fault.md) records.
+- From `src/diagnostics/tests.rs`: the 11 tests of the walk at lines 1-215,
+  as the code that they test is not taken and the walk of the test build
+  is compiled only for the bare-metal target, where the entry `pi5-test`
+  runs it on the board.
