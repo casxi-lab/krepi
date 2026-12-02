@@ -65,10 +65,10 @@ _start:
     msr cnthctl_el2, x1
     msr cntvoff_el2, xzr
     msr cnthp_ctl_el2, xzr
-    // EL1 starts with SCTLR_EL1 at the RES1 bits of the Cortex-A76, 29, 28,
-    // 23, 22, 20 and 11, so that its MMU, caches, alignment checks and
-    // big-endian accesses are off, and with its FP/SIMD trap control,
-    // thread ID, debug control, counter access control and timers cleared.
+    // EL1 starts with SCTLR_EL1 at its RES1 bits 29, 28, 22, 20 and 11 and
+    // SPAN, 23, so that its MMU, caches, alignment checks and big-endian
+    // accesses are off, and with its FP/SIMD trap control, thread ID, debug
+    // control, counter access control and timers cleared.
     mov x1, #0x0800
     movk x1, #0x30d0, lsl #16
     msr sctlr_el1, x1

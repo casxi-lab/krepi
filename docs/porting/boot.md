@@ -67,7 +67,10 @@ areas `src/board` and `src/arch`, which are ported.
   to EL2, and left HPMN 0, which is unpredictable on the Cortex-A76, as it
   lacks FEAT_HPMN0. The
   [address-space contract](../domains/memory/address-space/contract.md#el0-controls)
-  needs TPM 0 for its EL0 controls.
+  needs TPM 0 for its EL0 controls. E2PB is 0 as well, so EL1 accesses to
+  the profiling buffer of the Statistical Profiling Extension, which the
+  Cortex-A76 implements, trap to EL2, which installs no vectors: krepi
+  does not use that extension.
 - The setup of EL2 is a sequence inside `_start` that writes no register
   but `x1` and the system registers, with an `ERET` to the EL1 part of
   `_start`, in place of the callable `casxi_enter_el1` with a continuation,

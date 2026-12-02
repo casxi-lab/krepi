@@ -140,7 +140,8 @@ no file of this component.
   values of `MIDR_EL1` and `MPIDR_EL1`; `CPTR_EL2` `0x33ff`, its RES1 bits
   without a trap of FP/SIMD; `HSTR_EL2` 0; `CNTHCTL_EL2` with EL1PCTEN and
   EL1PCEN, `CNTVOFF_EL2` 0 and `CNTHP_CTL_EL2` 0; `SCTLR_EL1` `0x30d00800`,
-  the RES1 bits of the Cortex-A76 with the MMU, the caches, the alignment
+  the RES1 bits of the Cortex-A76 and SPAN, so that an exception to EL1
+  leaves `PSTATE.PAN` as it is, with the MMU, the caches, the alignment
   checks and big-endian data off; `CPACR_EL1`, `TPIDR_EL1`, `MDSCR_EL1`,
   `CNTKCTL_EL1`, `CNTP_CTL_EL0` and `CNTV_CTL_EL0` 0, then `ISB`; `DSB SY`,
   `TLBI VMALLS12E1`, `DSB SY` and `ISB`; and an `ERET` to the setup of EL1
@@ -780,7 +781,8 @@ records of the [console](../../../porting/console.md) and of
   r4p1, document 100798_0401_00_en, 2020,
   <https://documentation-service.arm.com/static/5f562083235b3560a01e03bc>:
   the implementer and part number in `MIDR_EL1`, `REVIDR_EL1`, the RES1
-  bits of `SCTLR_EL1` and the number of event counters in `PMCR_EL0`.
+  bits and SPAN of `SCTLR_EL1` and the number of event counters in
+  `PMCR_EL0`.
 - Arm Limited, *PrimeCell UART (PL011) Technical Reference Manual*, revision
   r1p5, DDI 0183G, 2007,
   <https://documentation-service.arm.com/static/5e8e36c2fd977155116a90b5>:

@@ -17,8 +17,8 @@
 //! TPM, TPMCR and the debug traps clear, `VPIDR_EL2` and `VMPIDR_EL2` the
 //! identity of the CPU, `CPTR_EL2` without the trap of FP/SIMD, `HSTR_EL2`
 //! 0, `CNTHCTL_EL2` with EL1PCTEN and EL1PCEN, `CNTVOFF_EL2` 0 and the
-//! EL2 physical timer off, `SCTLR_EL1` at its RES1 bits with the MMU, the
-//! caches, the alignment checks and big-endian data off, `CPACR_EL1`,
+//! EL2 physical timer off, `SCTLR_EL1` at its RES1 bits and SPAN with the
+//! MMU, the caches, the alignment checks and big-endian data off, `CPACR_EL1`,
 //! `TPIDR_EL1`, `MDSCR_EL1`, `CNTKCTL_EL1` and both EL1 timers 0, and the
 //! TLB entries of the EL1&0 regime of VMID 0 of the CPU invalidated. A CPU
 //! at another level parks. At EL1, `_start` makes FP/SIMD instructions trap
