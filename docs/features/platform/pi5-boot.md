@@ -167,8 +167,9 @@ interrupt, write the EEPROM or the SD card, or run on QEMU.
   distributor with `AT S1E1R`; `image-maintenance` compares the range that
   was invalidated with the link symbols and reads a data word, a BSS word,
   a word written with the caches off and a page of read-only pattern. Each
-  writes the mask of its failed conditions and its readings, and panics
-  after its record when the mask is not 0.
+  writes the mask of its failed conditions and its readings; when a mask
+  is not 0 the image goes on and panics after `CASXI_UART`, in place of
+  `CASXI_READY`.
 - **Interrupt.** `interrupts::init` stops the physical timer, sets the
   GIC-400 up, requires its Non-secure view, enables interrupt 30 at
   priority `0x80` and arms the timer one period from now, the counter
@@ -179,7 +180,7 @@ interrupt, write the EEPROM or the SD card, or run on QEMU.
   `CASXI_IRQ` also writes the enable bit and the priority of interrupt 30
   that `interrupts::init` read back after the setup: 1 and `0x80` when the
   firmware put it in group 1, 0 and `0x00` in group 0. The image requires
-  exactly one interrupt, 30.
+  exactly one interrupt, 30, and panics after `CASXI_UART` otherwise.
 - **Exceptions.** The dispatch returns from an IRQ through
   `interrupts::handle`; any other exception writes the exception record and
   `CASXI_HALTED` and halts.

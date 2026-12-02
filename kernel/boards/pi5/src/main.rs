@@ -25,7 +25,12 @@
 //! Then it echoes every byte that it receives. Its exception dispatch
 //! handles the IRQ of the timer while it waits for it, and reports every
 //! other exception and halts. It holds no diagnostic operation, fault probe
-//! or command that a received byte triggers; a failed check panics.
+//! or command that a received byte triggers. A failed check before the
+//! hand-over panics at once, and a failed step of the hand-over after its
+//! failure record. The three checks with the caches on and the interrupt
+//! write their records and let the image go on; when one of them failed,
+//! the image panics after the record of UART10, in place of its ready
+//! record, so that one board run shows the readings of every step.
 //!
 //! The image runs only on the bare-metal target. On the host, where the
 //! repository checks build and lint the crate, the binary is an empty
@@ -116,10 +121,10 @@ mod image {
         uart10::print(format_args!(
             "CASXI_CPU model={CPU_MODEL} midr={midr:#018x} revidr={revidr:#018x}\n"
         ));
-        check_control();
-        check_translations(&wired);
-        check_image(&wired);
-        take_interrupt();
+        let control = check_control();
+        let translations = check_translations(&wired);
+        let image = check_image(&wired);
+        let interrupt = take_interrupt();
         uart10::print(format_args!(
             "CASXI_UART ibrd={} fbrd={} lcrh={:#04x} cr={:#06x}\n",
             settings.integer_divisor,
@@ -127,6 +132,10 @@ mod image {
             settings.line_control,
             settings.control
         ));
+        assert!(control, "control registers check failed");
+        assert!(translations, "translations check failed");
+        assert!(image, "image maintenance check failed");
+        assert!(interrupt, "timer interrupt not taken once");
         uart10::print(format_args!("CASXI_READY\n"));
         loop {
             match uart10::get() {
@@ -202,12 +211,9 @@ mod image {
     }
 
     /// Reads `SCTLR_EL1`, `MAIR_EL1` and `TCR_EL1` with the MMU and the
-    /// caches on and writes their check record.
-    ///
-    /// # Panics
-    ///
-    /// Panics with `control registers check failed` when a condition fails.
-    fn check_control() {
+    /// caches on and writes their check record; whether every condition
+    /// held.
+    fn check_control() -> bool {
         let sctlr = cpu::system_control();
         let mair = self_check::memory_attributes();
         let tcr = self_check::translation_control();
@@ -216,18 +222,14 @@ mod image {
             "CASXI_CHECK name=control-registers failures={failures:#018x} sctlr={sctlr:#018x} \
              mair={mair:#018x} tcr={tcr:#018x}\n"
         ));
-        assert!(failures == 0, "control registers check failed");
+        failures == 0
     }
 
     /// Translates a page of the text, of the data and of the stack of the
     /// image, of UART10 and of the distributor of the GIC-400 with the
     /// current tables and writes their check record, with the value of
-    /// `PAR_EL1` of each.
-    ///
-    /// # Panics
-    ///
-    /// Panics with `translations check failed` when a condition fails.
-    fn check_translations(wired: &Wired) {
+    /// `PAR_EL1` of each; whether every condition held.
+    fn check_translations(wired: &Wired) -> bool {
         let local = 0u64;
         let pages = [
             (wired.image.text_start, false),
@@ -248,18 +250,15 @@ mod image {
             "CASXI_CHECK name=translations failures={failures:#018x} text={text:#018x} \
              data={data:#018x} stack={stack:#018x} uart={uart:#018x} gic={gic:#018x}\n"
         ));
-        assert!(failures == 0, "translations check failed");
+        failures == 0
     }
 
     /// Reads the data word, the BSS word, the word written with the caches
     /// off and the read-only pattern with the caches on, compares the range
     /// that the hand-over invalidated with the link symbols of the image and
-    /// writes the check record with that range.
-    ///
-    /// # Panics
-    ///
-    /// Panics with `image maintenance check failed` when a condition fails.
-    fn check_image(wired: &Wired) {
+    /// writes the check record with that range; whether every condition
+    /// held.
+    fn check_image(wired: &Wired) -> bool {
         // SAFETY: the three words lie in the image, which only CPU 0 accesses
         // and the kernel tables map `ReadWrite`, and no reference to them
         // exists; the volatile reads read them through the caches.
@@ -293,21 +292,20 @@ mod image {
              end={:#018x}\n",
             start.wrapping_add(size)
         ));
-        assert!(failures == 0, "image maintenance check failed");
+        failures == 0
     }
 
     /// Sets the GIC-400 and the physical timer up, waits for one timer
     /// interrupt for at most `INTERRUPT_WAIT_MS` and writes its record, with
     /// the enable bit and the priority of the timer interrupt that the setup
-    /// read back.
+    /// read back; whether the dispatch took exactly one interrupt, the timer
+    /// interrupt.
     ///
     /// # Panics
     ///
     /// Panics with `interrupt active at GIC setup` when the GIC finds an
-    /// active interrupt, after a record of it, and with `timer interrupt not
-    /// taken once` unless the dispatch took exactly one interrupt, the timer
-    /// interrupt.
-    fn take_interrupt() {
+    /// active interrupt, after a record of it.
+    fn take_interrupt() -> bool {
         let state = match interrupts::init() {
             Ok(state) => state,
             Err(active) => {
@@ -328,10 +326,7 @@ mod image {
                  priority={priority:#04x}\n"
             )),
         }
-        assert!(
-            taken.intid == Some(TIMER_INTID) && taken.count == 1,
-            "timer interrupt not taken once"
-        );
+        taken.intid == Some(TIMER_INTID) && taken.count == 1
     }
 
     /// The exception dispatch of the image, which the vectors of

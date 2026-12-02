@@ -86,8 +86,11 @@ board's image, as for QEMU virt.
   records, `CASXI_IRQ`, `CASXI_UART` with the settings that the firmware
   left in UART10, and `CASXI_READY`, in place of the legacy banner, the
   records `CASXI_PI5_UART`, `CASXI_PI5_KERNEL_MEMORY` and
-  `CASXI_PHYSICAL_IRQ` and the runtime. Each check record precedes the
-  panic of its failed check.
+  `CASXI_PHYSICAL_IRQ` and the runtime. The three check records and
+  `CASXI_IRQ` are written whether their checks hold or not; after
+  `CASXI_UART` the image panics with the message of the first failed one,
+  in place of `CASXI_READY`, so that a failed run still shows the readings
+  of every step.
 - **Interrupt.** The image sets the interrupts up after the checks with
   the caches on and waits for one timer interrupt
   ([interrupts](interrupts.md)), where the legacy kernel set up a periodic
