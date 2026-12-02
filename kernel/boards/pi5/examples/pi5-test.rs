@@ -304,6 +304,11 @@ mod image {
             aliases::UNCACHED,
         );
         let old = (0..PAGE_BYTES).all(|index| read_byte(cached, index) == pattern(index, true));
+        // SAFETY: `DMB SY` orders the reads through the cacheable alias before
+        // the writes through the Non-cacheable one, as accesses with mismatched
+        // attributes require; it changes no memory, the stack or the flags, and
+        // it is not `nomem`, so that the accesses stay on their sides of it.
+        unsafe { asm!("dmb sy", options(nostack, preserves_flags)) };
         let target = ptr::with_exposed_provenance_mut::<u8>(uncached as usize);
         for index in 0..PAGE_BYTES {
             // SAFETY: as for `read_byte`, in the writable alias `UNCACHED`.
