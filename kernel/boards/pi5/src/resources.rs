@@ -40,6 +40,11 @@ const UART_REG: Span = Span {
     size: 0x200,
 };
 
+// The driver of UART10 reaches it at `UART_BASE` of the crate root, and the
+// kernel tables map the window that the tree confirmed: both must name the
+// same page.
+const _: () = assert!(UART.start == crate::UART_BASE as u64 && UART_REG.start == UART.start);
+
 /// The lowest address of the page of RAM above 4 GiB.
 const HIGH_MEMORY: u64 = 0x1_0000_0000;
 

@@ -72,6 +72,14 @@ const GIC_WINDOWS: [Span; 4] = [
     },
 ];
 
+// The GIC driver reaches the distributor and the CPU interface at the
+// constants of the crate root, and the kernel tables map the windows that
+// the tree confirmed: both must name the same frames.
+const _: () = assert!(
+    GIC_WINDOWS[0].start == crate::GIC_DISTRIBUTOR as u64
+        && GIC_WINDOWS[1].start == crate::GIC_CPU as u64
+);
+
 /// The one GIC-400 and the Non-secure physical timer of `tree`, or the
 /// error of the first rule that it breaks: a `totalsize` above that of the
 /// hand-over profile, `LimitExceeded`; a root of other than 2 address and 2
@@ -115,7 +123,7 @@ pub fn discover(tree: Fdt<'_>) -> Result<Interrupts, Error> {
         distributor: GIC_WINDOWS[0],
         cpu_interface: GIC_WINDOWS[1],
         nonsecure_physical_timer: TimerPpi {
-            intid: 30,
+            intid: crate::TIMER_INTID,
             cpu_mask: 0x0f,
             trigger: PpiTrigger::LevelLow,
         },
