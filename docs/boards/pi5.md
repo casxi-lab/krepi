@@ -107,7 +107,7 @@ recovery image on an SD card writes it again: at power-on the ROM of the
 BCM2712 runs `recovery.bin` from the boot partition of an SD card in place
 of the bootloader, and `recovery.bin` writes the `pieeprom.bin` beside it
 to the EEPROM. The ROM does not load `recovery.bin` over TFTP, so the bench
-cannot recover the bootloader from the network.
+cannot recover a damaged bootloader from the network.
 
 **Running it writes the EEPROM.** Each recovery needs the authorization of
 the owner of the bench, given each time. Nothing in this repository runs
@@ -115,34 +115,56 @@ it: no check, tool or board run writes an SD card or the EEPROM. The
 commands are written here so that a recovery, once authorized, is done in
 one known way.
 
-For the release of row 2, the recovery image with the network boot order of
-the rpi-eeprom release `v2026.09.25-2712` is written to a spare SD card on a
-host:
+For the release of row 2, the network variant of the bootloader recovery
+image of the rpi-eeprom release `v2026.09.25-2712` is written to a spare SD
+card on a host. Each command after the download runs only if the one
+before it succeeded, so the card is written only after the digest of the
+archive has been checked:
 
 ```sh
 curl -LO https://github.com/raspberrypi/rpi-eeprom/releases/download/v2026.09.25-2712/rpi-boot-eeprom-recovery-2026-09-25-2712-network.zip
-echo 'b40780fc7389dab788027a3f6569bb07bcb05020d9118139ff486d2592296c76  rpi-boot-eeprom-recovery-2026-09-25-2712-network.zip' | shasum -a 256 -c
-unzip -p rpi-boot-eeprom-recovery-2026-09-25-2712-network.zip | sudo dd of=<card> bs=1048576
-sync
+echo 'b40780fc7389dab788027a3f6569bb07bcb05020d9118139ff486d2592296c76  rpi-boot-eeprom-recovery-2026-09-25-2712-network.zip' | shasum -a 256 -c &&
+  unzip rpi-boot-eeprom-recovery-2026-09-25-2712-network.zip &&
+  sudo dd if=rpi-boot-eeprom-recovery-2026-09-25-2712-network.img of=<card> bs=1048576 &&
+  sync
 ```
 
 `<card>` is the whole device of the SD card, which `dd` overwrites: for
 example `/dev/sdX` on Linux, or `/dev/rdiskN` on macOS after
-`diskutil unmountDisk`. The archive holds one disk image whose FAT32
-partition holds `recovery.bin`, `pieeprom.bin`, `pieeprom.sig` and a
-`README.txt`. Raspberry Pi Imager writes the same kind of image from its
-utility images, under Bootloader.
+`diskutil unmountDisk`. The archive holds one file,
+`rpi-boot-eeprom-recovery-2026-09-25-2712-network.img`, a disk image whose
+FAT32 partition holds `recovery.bin`, `pieeprom.bin`, `pieeprom.sig` and a
+`README.txt`. Raspberry Pi Imager writes such an image from its utility
+images, under Bootloader, but of its current release, which restores row 2
+only when it is the release of the row.
 
-With the supply off, the card goes into the board and the supply comes on.
-After at least 10 seconds, the green LED of the board blinks rapidly when
-the EEPROM was written, and an HDMI display shows green; another blink
-pattern, or red on the display, means that the write failed. The supply
-then goes off and the card comes out, as row 2 records no SD card.
+Before the card goes in, `kyto-bench power-off` switches the supply off.
+While the card is in the board, no run of the bench, a scheduled one
+included, may power it, since every power-on with the card in runs
+`recovery.bin` and writes the EEPROM again; the power-on of the recovery
+is the owner's, not a run's.
+
+With the card in, the supply comes on once. After at least 10 seconds, the
+green LED of the board blinks rapidly when the EEPROM was written, and an
+HDMI display shows green; another blink pattern, or red on the display,
+means that the write failed. The supply then goes off with
+`kyto-bench power-off` and the card comes out, as row 2 records no SD card.
 
 The image writes the bootloader with the configuration of the image, not
 that of the bench. Until the configuration whose digest the row records is
 applied again, the board does not match row 2, and a run on it is no
-evidence under that row; a recovery to another release needs a new row.
+evidence under that row. Applying that configuration writes the EEPROM
+again and needs the same authorization; nothing in this repository does
+it. A recovery to another release needs a new row.
+
+The search of the ROM for `recovery.bin` and the recovery image are
+described in the Raspberry Pi documentation at the commit that the board
+description of the bench tool pins, in
+[EEPROM boot flow](https://github.com/raspberrypi/documentation/blob/21d772e7ee022e36a8f43c3ee75e20ca359fb832/documentation/asciidoc/computers/raspberry-pi/bootflow-eeprom.adoc)
+and
+[Raspberry Pi boot EEPROM](https://github.com/raspberrypi/documentation/blob/21d772e7ee022e36a8f43c3ee75e20ca359fb832/documentation/asciidoc/computers/raspberry-pi/boot-eeprom.adoc);
+the wait and the signals of the LED and the display are those of the
+`README.txt` of the image.
 
 ## Power-off and rollback
 
