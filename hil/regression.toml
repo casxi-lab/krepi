@@ -68,8 +68,8 @@ order = [{ markers = ["board.bootloader", "board.network_boot", "board.os_start"
 # enabled at priority 0x80, as in group 1; the settings of UART10 that the
 # firmware left; and the ready record. The step then sends a line, which
 # the image echoes back. The values record what each cold boot read. No
-# panic, exception, failed console write, halt or active interrupt at the
-# setup of the GIC may appear.
+# panic, exception, failed console write, halt, failed step of the
+# hand-over or active interrupt at the setup of the GIC may appear.
 [[entries]]
 name = "pi5-default"
 image = "krepi-pi5"
@@ -111,7 +111,7 @@ expect = [
 order = [
   { markers = ["board.os_start", "boot", "entry", "tree", "cpu", "control", "translations", "maintenance", "interrupt", "uart", "ready"] },
 ]
-forbid = [{ line = '^CASXI_(PANIC|EXCEPTION|UART_FAIL|HALTED|GIC_ACTIVE)' }]
+forbid = [{ line = '^CASXI_(PANIC|EXCEPTION|UART_FAIL|HALTED|GIC_ACTIVE|HANDOVER_FAIL)' }]
 before_first_send = ["ready"]
 steps = [{ after = "ready", send = "casxi-pi5-check\r", expect = '^casxi-pi5-check$', timeout_ms = 1000 }]
 values = [

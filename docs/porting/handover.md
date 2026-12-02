@@ -87,6 +87,13 @@ classifies it.
   [boot_memory](boot_memory.md) and [mmu](mmu.md). A refused layout or
   plan panics with `kernel tables rejected`, an unsupported size with
   `unsupported physical address size`.
+- **Failure records.** Before the panic of a failed step, `report` writes
+  `CASXI_HANDOVER_FAIL step=<step> error=<error>` to UART10: the step,
+  `address`, `size`, `parse`, `resources`, `tree-pages`, `layout`,
+  `kernel-map` or `direct-map`, and what it refused, the `Debug` form of
+  the error that the step returned or the refused `x0` or `totalsize`. A
+  static panic message does not name the error, and the legacy steps
+  wrote none.
 - **Checks.** `wire` asserts that the MMU is off (`MMU must be off`) and
   returns `Wired`, with the span of the tree, the link symbols, the
   physical address size, the range that it invalidated and the resources,
@@ -111,7 +118,7 @@ document.
 | The address of the tree comes from `x0` and is compared with no constant | `resources::tests::kernel::kernel_rejects_wrong_dtb_and_image_colliding_with_its_buffer`, without the input of the tree at another address; the marker of the tree of the entry `pi5-default`, which requires `0x1000_0000` (planned) |
 | A search for free memory starts at `0x1020_0000` at the lowest, outside the windows of the image and of the tree | `handover::tests::a_search_never_returns_memory_of_the_image_or_tree_windows`, `handover::tests::ex3_a_search_starts_above_the_windows_of_the_image_and_the_tree` |
 | The image builds the kernel tables, invalidates itself and turns the MMU on with the caches on | The check records of the entry `pi5-default` on the bench (planned) |
-| A failure of the hand-over panics with one of its static messages, without the records of the probe | No test takes the panics |
+| A failure of the hand-over writes `CASXI_HANDOVER_FAIL` and panics with one of its static messages, without the records of the probe | No test takes the panics; the entry `pi5-default` forbids the record (planned) |
 
 ## Hardware evidence to re-obtain
 

@@ -26,8 +26,12 @@
 //! The parts that compute these bounds are plain code, which the host tests
 //! run; the statics and `wire`, which reads the tree, executes the plans,
 //! invalidates the image and turns the MMU on, are compiled only for the
-//! bare-metal target.
+//! bare-metal target. A step of `wire` that fails writes the failure record
+//! `CASXI_HANDOVER_FAIL` to UART10, with the step and what it refused, and
+//! then panics with its static message.
 
+#[cfg(all(target_arch = "aarch64", target_os = "none"))]
+use core::fmt::Debug;
 #[cfg(all(target_arch = "aarch64", target_os = "none"))]
 use core::mem::MaybeUninit;
 use core::ops::Range;
@@ -41,6 +45,8 @@ use krepi_kernel::{
 
 #[cfg(all(target_arch = "aarch64", target_os = "none"))]
 use crate::resources::{Devices, Resources};
+#[cfg(all(target_arch = "aarch64", target_os = "none"))]
+use crate::uart10;
 #[cfg(all(target_arch = "aarch64", target_os = "none"))]
 use krepi_arch::mmu::ImageSpans;
 #[cfg(all(target_arch = "aarch64", target_os = "none"))]
@@ -153,7 +159,10 @@ pub struct Wired {
 /// `device tree address out of bounds`, `device tree size out of bounds`,
 /// `invalid device tree`, `Pi 5 resources rejected`, `unsupported physical
 /// address size`, `kernel tables rejected`, and `bounded image cache walk`
-/// from the invalidation.
+/// from the invalidation. Before the panic, the steps `address`, `size`,
+/// `parse`, `resources`, `tree-pages`, `layout`, `kernel-map` and
+/// `direct-map` write the failure record `CASXI_HANDOVER_FAIL` with the
+/// step and what it refused.
 ///
 /// # Safety
 ///
@@ -190,7 +199,7 @@ pub unsafe fn wire(dtb: u64) -> Wired {
     // SAFETY: the caller vouches that `dtb` is the address of the tree that
     // the firmware loaded, above the image, which nothing writes.
     let tree = unsafe { device_tree(dtb, image.image_end) };
-    let Ok(fdt) = Fdt::parse(tree) else {
+    let Ok(fdt) = Fdt::parse(tree).inspect_err(|error| report("parse", error)) else {
         panic!("invalid device tree")
     };
     let tree_span = Span {
@@ -206,11 +215,13 @@ pub unsafe fn wire(dtb: u64) -> Wired {
         panic!("unsupported physical address size")
     };
     let Some(tree_pages) = resources.memory.boot_ranges().get(1).copied() else {
+        report("tree-pages", &None::<Span>);
         panic!("Pi 5 resources rejected")
     };
     let guards = [image.stack_guard];
     let devices = device_windows(&resources.devices);
-    let Ok(layout) = mmu::layout(&image, tree_pages, &devices, &guards) else {
+    let layout = mmu::layout(&image, tree_pages, &devices, &guards);
+    let Ok(layout) = layout.inspect_err(|error| report("layout", error)) else {
         panic!("kernel tables rejected")
     };
     let lower = &raw mut LOWER;
@@ -240,11 +251,13 @@ pub unsafe fn wire(dtb: u64) -> Wired {
             mmu::Pool::<DIRECT_MAP_TABLES>::new(base_direct),
         )
     };
-    let Ok(plan) = kernel_map(set_lower, layout, base_lower, bits) else {
+    let plan = kernel_map(set_lower, layout, base_lower, bits);
+    let Ok(plan) = plan.inspect_err(|error| report("kernel-map", error)) else {
         panic!("kernel tables rejected")
     };
     mmu::apply(&mut pool_lower, plan);
-    let Ok(plan) = direct_map(set_direct, &resources.memory, base_direct, bits) else {
+    let plan = direct_map(set_direct, &resources.memory, base_direct, bits);
+    let Ok(plan) = plan.inspect_err(|error| report("direct-map", error)) else {
         panic!("kernel tables rejected")
     };
     mmu::apply(&mut pool_direct, plan);
@@ -277,6 +290,19 @@ pub unsafe fn wire(dtb: u64) -> Wired {
     }
 }
 
+/// Writes the failure record of the step `step` of [`wire`], before the
+/// panic of that step: `CASXI_HANDOVER_FAIL step=<step> error=<error>`,
+/// `error` in its `Debug` form. That is the error that the step returned,
+/// with its inner error, such as `Fdt(Overlap)`; for `address` the refused
+/// `x0` in 16 hexadecimal digits, for `size` the refused `totalsize` in
+/// decimal, and for `tree-pages` `None`, the missing span of the tree.
+#[cfg(all(target_arch = "aarch64", target_os = "none"))]
+fn report(step: &str, error: &dyn Debug) {
+    uart10::print(format_args!(
+        "CASXI_HANDOVER_FAIL step={step} error={error:?}\n"
+    ));
+}
+
 /// The windows of the devices that the lower kernel set maps: UART10, and
 /// the distributor and the CPU interface of the GIC-400 as one window.
 #[cfg(all(target_arch = "aarch64", target_os = "none"))]
@@ -300,7 +326,8 @@ fn device_windows(devices: &Devices) -> [Span; 2] {
 ///
 /// Panics with `device tree address out of bounds` when `dtb` is not a
 /// multiple of 8 or lies below `image_end`, the end of the image, before any
-/// read, and with `device tree size out of bounds` on another `totalsize`.
+/// read, and with `device tree size out of bounds` on another `totalsize`,
+/// after the failure record of `dtb` or of the `totalsize`.
 ///
 /// # Safety
 ///
@@ -308,12 +335,13 @@ fn device_windows(devices: &Devices) -> [Span; 2] {
 /// loaded into RAM above the image, which nothing writes.
 #[cfg(all(target_arch = "aarch64", target_os = "none"))]
 unsafe fn device_tree(dtb: u64, image_end: u64) -> &'static [u8] {
-    assert!(
-        dtb.is_multiple_of(8)
-            && dtb >= image_end
-            && dtb.checked_add(HAND_OVER.max_blob_size).is_some(),
-        "device tree address out of bounds"
-    );
+    if !(dtb.is_multiple_of(8)
+        && dtb >= image_end
+        && dtb.checked_add(HAND_OVER.max_blob_size).is_some())
+    {
+        report("address", &format_args!("{dtb:#018x}"));
+        panic!("device tree address out of bounds");
+    }
     let base = core::ptr::with_exposed_provenance::<u8>(dtb as usize);
     // SAFETY: the 40 bytes at `dtb` are RAM above the image, where the
     // firmware placed the tree, which the CPU reads with the MMU off and
@@ -322,10 +350,10 @@ unsafe fn device_tree(dtb: u64, image_end: u64) -> &'static [u8] {
     let header = unsafe { core::slice::from_raw_parts(base, HEADER_SIZE) };
     let size = u32::from_be_bytes([header[4], header[5], header[6], header[7]]);
     let size = u64::from(size);
-    assert!(
-        (HEADER_SIZE as u64..=HAND_OVER.max_blob_size).contains(&size),
-        "device tree size out of bounds"
-    );
+    if !(HEADER_SIZE as u64..=HAND_OVER.max_blob_size).contains(&size) {
+        report("size", &size);
+        panic!("device tree size out of bounds");
+    }
     // SAFETY: the `size` bytes from `dtb` hold the tree, which the firmware
     // loaded whole into RAM above the image, as the caller vouches, and
     // which nothing writes while the kernel runs.
@@ -338,7 +366,8 @@ unsafe fn device_tree(dtb: u64, image_end: u64) -> &'static [u8] {
 ///
 /// # Panics
 ///
-/// Panics with `Pi 5 resources rejected` on an error of the resources.
+/// Panics with `Pi 5 resources rejected` on an error of the resources,
+/// after its failure record.
 #[cfg(all(target_arch = "aarch64", target_os = "none"))]
 #[inline(never)]
 fn store_resources(
@@ -347,7 +376,8 @@ fn store_resources(
     dtb: u64,
     image: Span,
 ) -> &'static Resources {
-    let Ok(resources) = Resources::discover(tree, dtb, image) else {
+    let resources = Resources::discover(tree, dtb, image);
+    let Ok(resources) = resources.inspect_err(|error| report("resources", error)) else {
         panic!("Pi 5 resources rejected")
     };
     slot.write(resources)

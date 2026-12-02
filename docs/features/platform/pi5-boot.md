@@ -94,7 +94,8 @@ interrupt, write the EEPROM or the SD card, or run on QEMU.
   image does. A failure writes the panic, exception or console failure
   records of the
   [boot contract](../../domains/boot-platform/boot/contract.md#records)
-  and `CASXI_HALTED`.
+  and `CASXI_HALTED`, a failed step of the hand-over first
+  `CASXI_HANDOVER_FAIL step=<step> error=<error>`.
 - **Kernel functions.** `krepi_pi5::uart10` takes UART10 over and writes
   the records; `krepi_pi5::handover::wire` takes over from the firmware
   with the tree at `x0`, and `handover::find_available` is the search for
@@ -148,7 +149,8 @@ interrupt, write the EEPROM or the SD card, or run on QEMU.
   above the tree with `Handoff`, a UART10 that is missing, disabled, of
   another `compatible` or at another window with `Uart`, and the errors of
   the boot memory, the boot memory map, the bindings and the device
-  windows; `wire` panics on each. A search for free memory starts at
+  windows; `wire` writes `CASXI_HANDOVER_FAIL` with the step and its
+  error and panics on each. A search for free memory starts at
   `0x1020_0000` at the lowest, above the window of the image,
   `[0x8_0000, 0x1000_0000)`, and that of the tree.
 - **Kernel tables.** The lower kernel set maps the text `ReadExecute`, the
