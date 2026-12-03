@@ -31,7 +31,8 @@
 //! carving with a given zeroing are plain code, which the host tests run;
 //! [`carve`], which reads the tree and zeroes through the direct map, is
 //! compiled only for the bare-metal target. The page ownership table is
-//! written once into a static of the module, so that no frame carries it.
+//! written once into a static of the module, so that no frame carries it,
+//! and [`Carved`] hands it on with the storage.
 
 #[cfg(all(target_arch = "aarch64", target_os = "none"))]
 use core::mem::MaybeUninit;
@@ -306,15 +307,17 @@ pub fn stop(error: ObjectError) -> ! {
 static mut OWNERSHIP: MaybeUninit<Ownership<EXTENTS, EXCLUSION_RECORDS>> = MaybeUninit::uninit();
 
 /// What the boot wiring of the object table leaves: the capacities of the
-/// record and the ranges of its eight allocations, in their order, zeroed
-/// and held by the page ownership table of the kernel root for their owner
-/// identities.
+/// record, the ranges of its eight allocations, in their order, zeroed and
+/// held by the page ownership table of the kernel root for their owner
+/// identities, and that table.
 #[cfg(all(target_arch = "aarch64", target_os = "none"))]
 pub struct Carved {
     /// The capacities.
     pub capacities: Capacities,
     /// The ranges of the allocations.
     pub ranges: [PhysRange; 8],
+    /// The page ownership table of the kernel root.
+    pub ownership: &'static mut Ownership<EXTENTS, EXCLUSION_RECORDS>,
 }
 
 /// Checks `record` and carves the storage of the object table for it: it
@@ -359,8 +362,8 @@ pub unsafe fn carve(wired: &Wired, record: &Record) -> Carved {
     let memory = &wired.resources.memory;
     let slot = &raw mut OWNERSHIP;
     // SAFETY: `carve` runs once, as the caller vouches, so no other reference
-    // to `OWNERSHIP` exists or has existed; the table is written here and
-    // only the carving below changes it.
+    // to `OWNERSHIP` exists or has existed; the table is written here, only
+    // the carving below changes it, and `Carved` hands this one reference on.
     let table = store_ownership(unsafe { &mut *slot }, memory);
     let free = free_pages(memory);
     let capacities = match validate_capacities(
@@ -383,7 +386,11 @@ pub unsafe fn carve(wired: &Wired, record: &Record) -> Carved {
         unsafe { mmu::zero_frames(range) }
     };
     match carve_with(table, &capacities.allocations(), zero) {
-        Ok(ranges) => Carved { capacities, ranges },
+        Ok(ranges) => Carved {
+            capacities,
+            ranges,
+            ownership: table,
+        },
         Err(error) => stop(error),
     }
 }
