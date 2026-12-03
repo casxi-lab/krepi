@@ -87,10 +87,11 @@ interrupt, write the EEPROM or the SD card, or run on QEMU.
   firmware loads, and as `krepi-pi5.elf`, its ELF, under the names
   `krepi-pi5` and `krepi-pi5-elf` of `images.json`
   ([testing](../../conventions/testing.md#entry-points)).
-- **Test build.** `pi5-test`, the example of `kernel/boards/pi5`, built as
-  the image with `--example pi5-test` in place of `--bin krepi-pi5`, which
-  `cargo xtask image` writes as `pi5-test.img` and `pi5-test.elf`, the names
-  `pi5-test` and `pi5-test-elf` of `images.json`. The firmware loads it in
+- **Test build.** `pi5-test`, one of the two examples of
+  `kernel/boards/pi5`, built as the image with `--example pi5-test` in
+  place of `--bin krepi-pi5`, which `cargo xtask image` writes as
+  `pi5-test.img` and `pi5-test.elf`, the names `pi5-test` and
+  `pi5-test-elf` of `images.json`. The firmware loads it in
   place of the default image, with the same `config.txt`. It writes
   `CASXI_BOOT` with its build-id, `CASXI_TEST image=pi5-test`, the check
   records `code-publication`, `tlb-page-change` and `invalidate-to-poc`,
