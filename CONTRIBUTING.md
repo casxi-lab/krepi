@@ -253,7 +253,8 @@ Use Conventional Commits with an English subject of at most 72 characters:
 Types: `feat`, `fix`, `docs`, `style`, `refactor`, `perf`, `test`, `build`,
 `ci`, `chore` and `revert`. A scope uses lowercase letters, digits, dots,
 underscores, slashes or hyphens. Explain relevant behaviour and testing in the
-body when useful.
+body when useful, after a blank line: Git reads the whole first paragraph as
+the subject.
 
 ```text
 feat(boot): enter EL1 on QEMU virt and echo the serial console
@@ -261,8 +262,9 @@ test(fdt): cover the Pi 5 memory banks and reserved ranges
 docs(ipc): state the single-winner rule for reply completion
 ```
 
-The `.githooks/commit-msg` hook checks the header. Enable it with
-`git config --local core.hooksPath .githooks` and do not bypass it.
+The `.githooks/commit-msg` hook checks the header and the blank line after
+it. Enable it with `git config --local core.hooksPath .githooks` and do not
+bypass it.
 
 ## License
 
