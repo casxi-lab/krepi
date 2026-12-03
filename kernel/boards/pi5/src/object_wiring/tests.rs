@@ -1,7 +1,7 @@
 //! The tests of the boot wiring of the object table on the Raspberry Pi 5:
-//! the default record, its encoding and the CPU profile, and the free pages
-//! and the carving of the eight allocations on the boot memory map of the
-//! 8 GB model, written from the contract of the objects component; an
+//! the default record, its encoding and the CPU profile, and the exclusions,
+//! free pages and carving of the eight allocations on the boot memory map
+//! of the 8 GB model, written from the contract of the objects component; an
 //! ignored test reads the CPU nodes of the device trees of the firmware, and
 //! the module `board_run` holds a run of the test build against the
 //! contract.
@@ -14,7 +14,7 @@ use super::*;
 use crate::resources::Resources;
 use crate::resources::tests::IMAGE;
 use crate::resources::tests::kernel::kernel_tree;
-use krepi_kernel::fdt::Fdt;
+use krepi_kernel::fdt::{Fdt, ReservedRegion, Span};
 use krepi_kernel::objects::validate_capacities;
 use std::{env, fs, path::PathBuf, vec::Vec};
 
@@ -146,6 +146,37 @@ fn the_free_pages_are_the_pages_of_the_usable_ranges() {
         + page(0x4000_0000, 0x1_0000_0000)
         + page(0x1_0000_0000, 0x2_0000_0000);
     assert_eq!(free_pages(&map()), usable);
+}
+
+/// The exclusions of the 8 GB model are, in this order, the image as the
+/// image, the tree as boot storage and the first 512 KiB as firmware; a map
+/// with more usable ranges than the table has extents is `MetadataExhausted`.
+#[test]
+fn the_exclusions_name_the_image_the_tree_and_the_firmware() {
+    let page = |start, size| PhysRange::new(start, size).unwrap();
+    let (range, owner) = (page(0, PAGE_SIZE), Excluder::Firmware);
+    let mut out = [Exclusion { range, owner }; EXCLUSION_RECORDS];
+    assert_eq!(exclusions(&map(), &mut out), Ok(3));
+    let got: Vec<_> = out[..3].iter().map(|x| (x.range, x.owner)).collect();
+    let expected = [
+        (page(IMAGE.start, IMAGE.size), Excluder::Image),
+        (page(DTB, PAGE_SIZE), Excluder::BootStorage),
+        (page(0, 0x8_0000), Excluder::Firmware),
+    ];
+    assert_eq!(got, expected);
+    let span = |start, size| Span::new(start, size).unwrap();
+    let ram: Vec<Span> = (0..32).map(|n| span(n << 24, 0x80_0000)).collect();
+    let firmware: Vec<ReservedRegion> = (0..128)
+        .map(|n: u64| ReservedRegion {
+            span: span(0x100_0000 * (n / 4) + 0x10_0000 * (n % 4 + 1), PAGE_SIZE),
+            no_map: true,
+            reusable: false,
+        })
+        .collect();
+    let image = span(0x60_0000, PAGE_SIZE);
+    let crowded = MemoryPlan::all_ram(&ram, &[image], &firmware).unwrap();
+    let error = ownership(&crowded).err();
+    assert_eq!(error, Some(OwnershipError::MetadataExhausted));
 }
 
 /// The allocations are carved in their order at the lowest free pages,

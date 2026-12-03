@@ -179,30 +179,32 @@ impl Record {
     }
 }
 
-/// The page ownership table of the kernel root, in the arena
-/// [`ROOT_ARENA`], of the boot memory map `map`: its managed banks, in
-/// address order, and its exclusions, the first span of its boot storage,
-/// the image, as `Image`, its other spans as `BootStorage` and its firmware
-/// reservations as `Firmware`, in this order. More than [`BANKS`] banks or
-/// `EXCLUSION_RECORDS` exclusions, which the boot memory map does not
-/// admit, are `MetadataExhausted`; the other errors are those of
-/// `Ownership::new`.
-pub fn ownership(
-    map: &MemoryPlan,
-) -> Result<Ownership<EXTENTS, EXCLUSION_RECORDS>, OwnershipError> {
+/// The managed banks of `map` in `out`, as physical ranges in address
+/// order; their number. More than [`BANKS`], which the boot memory map does
+/// not admit, are `MetadataExhausted`.
+pub fn banks(map: &MemoryPlan, out: &mut [PhysRange; BANKS]) -> Result<usize, OwnershipError> {
     let managed = map.managed_banks();
-    if managed.len() > BANKS || map.reservations().len() > EXCLUSION_RECORDS {
+    if managed.len() > BANKS {
         return Err(OwnershipError::MetadataExhausted);
     }
-    let unused = PhysRange::new(0, PAGE_SIZE)?;
-    let mut banks = [unused; BANKS];
-    for (slot, bank) in banks.iter_mut().zip(managed) {
+    for (slot, bank) in out.iter_mut().zip(managed) {
         *slot = PhysRange::new(bank.start, bank.size)?;
     }
-    let mut records = [Exclusion {
-        range: unused,
-        owner: Excluder::Firmware,
-    }; EXCLUSION_RECORDS];
+    Ok(managed.len())
+}
+
+/// The exclusions of `map` in `out`: the first span of its boot storage,
+/// the image, as `Image`, its other spans, the tree, as `BootStorage`, and
+/// its firmware reservations as `Firmware`, in this order; their number.
+/// More than `EXCLUSION_RECORDS`, which the boot memory map does not admit,
+/// are `MetadataExhausted`.
+pub fn exclusions(
+    map: &MemoryPlan,
+    out: &mut [Exclusion; EXCLUSION_RECORDS],
+) -> Result<usize, OwnershipError> {
+    if map.reservations().len() > EXCLUSION_RECORDS {
+        return Err(OwnershipError::MetadataExhausted);
+    }
     let boot = map.boot_ranges().iter().enumerate().map(|(index, span)| {
         let owner = if index == 0 {
             Excluder::Image
@@ -213,14 +215,36 @@ pub fn ownership(
     });
     let firmware = (map.firmware_ranges().iter()).map(|span| (span, Excluder::Firmware));
     let mut count = 0;
-    for (slot, (span, owner)) in records.iter_mut().zip(boot.chain(firmware)) {
+    for (slot, (span, owner)) in out.iter_mut().zip(boot.chain(firmware)) {
         *slot = Exclusion {
             range: PhysRange::new(span.start, span.size)?,
             owner,
         };
         count += 1;
     }
-    Ownership::new(ROOT_ARENA, &banks[..managed.len()], &records[..count])
+    Ok(count)
+}
+
+/// The page ownership table of the kernel root, in the arena
+/// [`ROOT_ARENA`], of the managed banks and the exclusions of `map`, as
+/// [`banks`] and [`exclusions`] give them; their errors, then those of
+/// `Ownership::new`.
+pub fn ownership(
+    map: &MemoryPlan,
+) -> Result<Ownership<EXTENTS, EXCLUSION_RECORDS>, OwnershipError> {
+    let unused = PhysRange::new(0, PAGE_SIZE)?;
+    let mut ranges = [unused; BANKS];
+    let bank_count = banks(map, &mut ranges)?;
+    let mut records = [Exclusion {
+        range: unused,
+        owner: Excluder::Firmware,
+    }; EXCLUSION_RECORDS];
+    let exclusion_count = exclusions(map, &mut records)?;
+    Ownership::new(
+        ROOT_ARENA,
+        &ranges[..bank_count],
+        &records[..exclusion_count],
+    )
 }
 
 /// The free pages of the page ownership table that [`ownership`] builds
