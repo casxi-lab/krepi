@@ -108,16 +108,19 @@ fn the_default_record_is_that_of_the_object_tests() {
 
 /// The default record passes checks 2 to 5 on the runner's RAM with one CPU,
 /// provides at least 64 processes and 256 threads, and gives the pages of
-/// the contract's computation for its allocations.
+/// the contract's computation for its allocations; check 5 counts a table
+/// pool of 32 pages, `TABLES_PER_SPACE` of the address-space contract, for
+/// each process.
 #[test]
 fn the_default_record_passes_its_checks_on_the_runners_ram() {
     let record = DEFAULT_CAPACITIES;
     assert!(record.processes >= 64 && record.threads >= 256);
+    assert_eq!(TABLE_POOL, 32);
     let free = free_pages(&map(&[]));
     let bytes = record.encode();
     let capacities = validate_capacities(&bytes, free, TABLE_POOL, 1, OTHER_PAGES).unwrap();
     assert_eq!(capacities.allocations(), allocations(DEFAULT_PAGES));
-    let needed = DEFAULT_PAGES.iter().sum::<u64>() + TABLE_POOL * 64;
+    let needed = DEFAULT_PAGES.iter().sum::<u64>() + 32 * 64;
     assert_eq!(
         validate_capacities(&bytes, needed, TABLE_POOL, 1, OTHER_PAGES),
         Ok(capacities)

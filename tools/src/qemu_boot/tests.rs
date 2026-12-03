@@ -1819,6 +1819,56 @@ mod objects {
         );
     }
 
+    /// The source of the module `objects` of the core, whose constants give
+    /// the bytes of its items.
+    const CORE_OBJECTS: &str = include_str!("../../../kernel/src/objects.rs");
+
+    /// The source of the host tests of the module `objects` of the core,
+    /// whose constant `QEMU_VIRT_DEFAULTS` holds the default record of QEMU
+    /// virt.
+    const CORE_OBJECT_TESTS: &str = include_str!("../../../kernel/src/objects/tests.rs");
+
+    /// The text after `prefix` on the line of `source` that starts with it.
+    fn after<'a>(source: &'a str, prefix: &str) -> &'a str {
+        source
+            .lines()
+            .find_map(|line| line.strip_prefix(prefix))
+            .unwrap_or_else(|| panic!("no line starts with {prefix}"))
+    }
+
+    /// The default record and the bytes of the items of the suite are the
+    /// core's, read from its sources rather than imported, so that the
+    /// expectation stays apart from the code under test and a change of the
+    /// core's constants fails here before it fails on QEMU.
+    #[test]
+    fn the_default_record_and_the_item_bytes_are_those_of_the_core() {
+        let items = [
+            "PROCESS_SLOT_BYTES",
+            "THREAD_SLOT_BYTES",
+            "ENDPOINT_SLOT_BYTES",
+            "NOTIFICATION_SLOT_BYTES",
+            "DEVICE_GRANT_SLOT_BYTES",
+            "CAPABILITY_ENTRY_BYTES",
+            "REGION_ROW_BYTES",
+            "WRITE_SET_BYTES",
+        ];
+        let bytes = items.map(|name| {
+            let value = after(CORE_OBJECTS, &format!("const {name}: u64 = "));
+            value
+                .trim_end_matches(';')
+                .replace('_', "")
+                .parse::<u64>()
+                .unwrap()
+        });
+        assert_eq!(bytes, ITEM_BYTES);
+        let record: Vec<u64> = after(CORE_OBJECT_TESTS, "const QEMU_VIRT_DEFAULTS: [u32; 12] = [")
+            .trim_end_matches("];")
+            .split(", ")
+            .map(|field| field.parse().unwrap())
+            .collect();
+        assert_eq!(record, DEFAULT_RECORD);
+    }
+
     /// The notes pass when `llvm-readobj` lists the build-id note, and fail
     /// on the warning that it gives for a note section of another alignment.
     #[test]
