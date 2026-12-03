@@ -1,5 +1,6 @@
 //! The host tests of the object table: the capacity record and its checks,
-//! the allocations and the root's starting limits, generations and the
+//! the allocations and the root's starting limits, the free pages of the
+//! page ownership table as the boot carves the storage, generations and the
 //! retirement of slots, the quota entries with Conservation over a tree of
 //! processes, the write-set transactions with their fault-injection points,
 //! the errors that change nothing, the process pool filled and emptied, the
@@ -18,6 +19,7 @@ extern crate std;
 use super::*;
 use std::vec::Vec;
 
+mod boot;
 mod capacities;
 mod errors;
 mod examples;
@@ -60,7 +62,8 @@ const TABLE_POOL: u64 = 32;
 /// The fields of the default record of the QEMU virt board: 64 processes,
 /// 256 threads, endpoints, notifications and capability slots, 32 device
 /// grants, 64 VM regions and a control reserve of one process and one
-/// thread.
+/// thread. The host tests of the board crate hold its `DEFAULT_CAPACITIES`
+/// equal to these values, which they read from this line.
 const QEMU_VIRT_DEFAULTS: [u32; 12] = [64, 256, 256, 256, 32, 256, 64, 1, 1, 0, 0, 0];
 
 /// The fields of a record in the notation of the vectors: every capacity 1,
