@@ -16,7 +16,9 @@
 //! pages of each bank less the pages that a reservation, the image or the
 //! tree touches; the record passes its checks on their pages with the four
 //! CPUs of the board; and each allocation, in its order, takes the first
-//! pages of the lowest usable range that holds it.
+//! pages of the lowest usable range that holds it. The checks and the pages
+//! of the allocations are those of `validate_capacities` of the core, which
+//! the markers of the entry and the host tests pin on their own.
 
 extern crate std;
 
@@ -36,6 +38,9 @@ const SYMBOLS: u32 = 2;
 
 /// The type of a section of notes, `SHT_NOTE`.
 const NOTES: u32 = 7;
+
+/// The type of a section without bytes in the file, `SHT_NOBITS`.
+const NO_BITS: u32 = 8;
 
 /// The self-check of the build when the table was built.
 const CHECK: &str = "CASXI_CHECK name=object-table failures=0x0000000000000000";
@@ -69,17 +74,19 @@ fn value<const N: usize>(bytes: &[u8], at: usize) -> u64 {
 }
 
 /// The sections of the little-endian ELF64 file `elf`, each as its type,
-/// its bytes and the index of the section that it links.
+/// its bytes, none for `SHT_NOBITS`, and the index of the section it links.
 fn sections(elf: &[u8]) -> Vec<(u32, &[u8], usize)> {
     assert_eq!(elf[..6], *b"\x7fELF\x02\x01", "a little-endian ELF64 file");
     let (offset, size) = (value::<8>(elf, 0x28), value::<2>(elf, 0x3a));
     (0..value::<2>(elf, 0x3c))
         .map(|index| (offset + index * size) as usize)
         .map(|header| {
+            let kind = value::<4>(elf, header + 4) as u32;
             let start = value::<8>(elf, header + 0x18) as usize;
-            let bytes = &elf[start..start + value::<8>(elf, header + 0x20) as usize];
+            let length = value::<8>(elf, header + 0x20) as usize;
+            let length = if kind == NO_BITS { 0 } else { length };
             let link = value::<4>(elf, header + 0x28) as usize;
-            (value::<4>(elf, header + 4) as u32, bytes, link)
+            (kind, &elf[start..start + length], link)
         })
         .collect()
 }
