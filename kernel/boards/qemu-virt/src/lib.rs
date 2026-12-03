@@ -1,7 +1,8 @@
 //! The QEMU virt board support of the krepi kernel: the PL011 serial
 //! console, the wiring of the interrupt controller and the timer, the boot
 //! wiring of memory, which builds the boot memory map and the kernel tables
-//! and turns the MMU on, and the platform parameters of the machine.
+//! and turns the MMU on, the boot wiring of the object table, which carves
+//! its storage, and the platform parameters of the machine.
 //!
 //! Feature: krepi.platform.qemu-virt-boot
 //!
@@ -13,14 +14,17 @@
 //! [`uart`], writes through them with the bounds of QEMU virt. The parts of
 //! the boot wiring in [`boot_memory`] that compute the boot memory map, the
 //! layout and the counts of the plans are plain code that the host tests
-//! run. The PL011 driver, the interrupt wiring, `irq`, and the boot wiring
-//! itself, `boot_memory::wire`, are compiled only for the bare-metal target.
+//! run, and so are the default capacity record and the carving with a given
+//! zeroing in [`object_table`]. The PL011 driver, the interrupt wiring,
+//! `irq`, and the boot wirings themselves, `boot_memory::wire` and
+//! `object_table::carve`, are compiled only for the bare-metal target.
 
 #![cfg_attr(not(test), no_std)]
 
 pub mod boot_memory;
 #[cfg(all(target_arch = "aarch64", target_os = "none"))]
 pub mod irq;
+pub mod object_table;
 #[cfg(all(target_arch = "aarch64", target_os = "none"))]
 pub mod uart;
 
