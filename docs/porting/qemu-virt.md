@@ -24,6 +24,7 @@ features:
   - krepi.platform.qemu-virt-boot
   - krepi.platform.device-tree
   - krepi.kernel.kernel-memory
+  - krepi.kernel.object-table
 ---
 
 # Porting record: kernel/boards/qemu-virt/src/lib.rs
@@ -58,9 +59,14 @@ leaves out its frame trace and build-id.
 The default image calls the boot wiring of the board between its boot
 records: `image::device_tree` forms the slice of the device tree at the
 start of RAM and `image::boot_memory` calls `boot_memory::wire` on it, whose
-record is [boot_memory](boot_memory.md). Two examples are the test images
-of kernel memory, with a module that only they declare,
-`examples/memory/mod.rs`, which forms the slice of the tree as the default
+record is [boot_memory](boot_memory.md). It then builds the object table:
+`image::object_storage` calls the boot wiring of the object table,
+`object_table::carve`, on the default capacity record of the board and forms
+the slices of the eight allocations that it carves, and `kernel_main` calls
+`ObjectTable::new` on them; this wiring and the module `object_table` are
+new code, not taken from the prototype tree. Two examples are the test images
+of kernel memory, with a module that only they and the new test images of
+the object table declare, `examples/memory/mod.rs`, which forms the slice of the tree as the default
 image does and calls the wiring: `examples/kernel-memory.rs` takes the probes `memory_probe_load`,
 `memory_probe_store` and `memory_probe_execute` of `src/mmu.rs` with their
 resume labels, written again under the names of the test image, and the

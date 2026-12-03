@@ -8,6 +8,8 @@ modules:
   - kernel/src/objects/quota.rs
   - kernel/src/objects/table.rs
   - kernel/src/objects/write_set.rs
+  - kernel/boards/qemu-virt/src/object_table.rs
+  - kernel/boards/qemu-virt/src/main.rs
 tests:
   - kernel/src/objects/tests.rs
   - kernel/src/objects/tests/capacities.rs
@@ -19,7 +21,10 @@ tests:
   - kernel/src/objects/tests/results.rs
   - kernel/src/objects/tests/rounds.rs
   - kernel/src/objects/tests/transactions.rs
-suites: none
+  - kernel/src/objects/tests/boot.rs
+  - kernel/boards/qemu-virt/src/object_table/tests.rs
+suites:
+  - qemu-boot
 theorems: none
 ---
 
@@ -45,7 +50,8 @@ only through the capabilities of its capability table. This feature does not
 create objects for EL0, keep capabilities, schedule threads or carve the
 storage: the creation, capabilities, scheduler and lifecycle components
 compose its entries, and the boot wiring of a board carves the storage and
-builds the table, which this feature does not provide yet.
+builds the table. The QEMU virt board does so in its default image, for its
+default capacity record; the Raspberry Pi 5 board does not yet.
 
 ## Interface
 
@@ -66,7 +72,10 @@ Its entries are those of the component's
 
 The boot wiring may call the first three, which are `pub` with the value
 types that they take and return; the others are `pub(crate)`, for the
-modules of the core that compose them.
+modules of the core that compose them. The boot wiring of QEMU virt,
+`krepi_qemu_virt::object_table`, gives the default record
+`DEFAULT_CAPACITIES` and `carve`, which checks a record and carves its
+storage after the boot wiring of memory.
 
 ## Semantics
 
@@ -180,6 +189,13 @@ a second gives `QuotaExceeded` before any write.
   and writes back.
 - `kernel/src/objects/quota.rs`: the seven entries of `QuotaRecord`.
 - `kernel/src/objects/write_set.rs`: `stage`, `commit` and `discard`.
+- `kernel/boards/qemu-virt/src/object_table.rs`: the default record of
+  QEMU virt with its encoding, the free pages that the checks take, the
+  carving of the eight allocations in their order, each by `choose`, the
+  zeroing through the direct map and `assign`, and the stop of the boot on
+  an error; `kernel/boards/qemu-virt/src/main.rs`: `image::object_storage`,
+  which forms the slices of the carved storage, and the call of
+  `ObjectTable::new` in `kernel_main`.
 
 ## Verification
 
@@ -206,15 +222,30 @@ a second gives `QuotaExceeded` before any write.
   deriving `Clone`, which the assertions of the module refuse; and an armed
   fault-injection point outside the test module, which does not exist
   there.
-- **QEMU and board.** None yet: no image builds the table.
+- **QEMU.** The QEMU boot suite (`cargo xtask qemu-boot`, the suite
+  `qemu-boot` of `suites.toml`) boots two test images of QEMU virt with one
+  Cortex-A76 and 128 MiB of RAM. `object-table` runs the boot wiring with
+  the default record three times; the pages and the physical ranges of its
+  eight allocations must be those that the suite computes from the
+  contract for the record, the RAM, the image and the device tree, the
+  three transcripts identical, and the table built. `object-table-too-large`
+  runs it with 65,536 capability slots for each process, which do not fit,
+  and must stop the boot with `objects: InsufficientMemory`. The cases show
+  the carving and the checks on QEMU, not on a board, and take no object
+  from the table after it is built.
+- **Board.** None yet: the Raspberry Pi 5 board crate does not build the
+  table.
 - **Proofs.** The target `objects` of `verification/targets.json` is
   planned, with the 19 functions of the contract's entry table as its roots;
   no theorem about the code is registered.
 
 ## Limitations
 
-- No boot wiring carves the storage or builds the table yet, and no default
-  record of a board exists.
+- Only the QEMU virt board carves the storage and builds the table, with
+  its default record: the boot bundle that could hold another record, and
+  the parts of the record and of the carving of the address-space and VM
+  components, are not implemented, so the checks take no pages for other
+  holders.
 - No module of the core composes the entries: the creation, capabilities,
   lifecycle and scheduler components and the per-CPU adapter that lends the
   buffer are not implemented.

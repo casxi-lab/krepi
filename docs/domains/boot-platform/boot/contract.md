@@ -331,8 +331,9 @@ the records. Once all have passed, the image writes `CASXI_BOOT` and
 
 Every record is one line that ends in CR LF. The text of a boot record
 holds no time or address, and no count but in the count records of the
-test image of `boot-memory`, whose counts are the same at every cold boot
-of that image; the `midr` field is the value that the CPU reports, and the
+test image of `boot-memory` and the allocation records of the test image of
+`object-table`, whose counts and addresses are the same at every cold boot
+of their image; the `midr` field is the value that the CPU reports, and the
 fields of the exception record are the registers of the exception.
 
 | Record | Form | Written | Then |
@@ -345,8 +346,9 @@ fields of the exception record are the registers of the exception.
 | `CASXI_EXCEPTION` | A line break, then `CASXI_EXCEPTION vector=<n> ESR=0x<16> ELR=0x<16> FAR=0x<16> SPSR=0x<16> class=<class>`: the vector number in decimal, the four registers of the frame in 16 lowercase hexadecimal digits, and the class of the table below | When a dispatch reports an exception | `CASXI_HALTED` on a fatal path; otherwise the dispatch returns |
 | `CASXI_UART_FAIL` | A line break, then `CASXI_UART_FAIL reason=` and `clock`, `length`, `deadline`, `stalled` or `format` | When a console write fails | `CASXI_HALTED` |
 | `CASXI_HALTED` | `CASXI_HALTED` | Last, on a fatal path | The CPU masks every exception and waits forever |
-| `CASXI_TEST` | `CASXI_TEST image=<image>`, the name of the test image | First, in a test image only | `CASXI_MEMORY` in the test image of `boot-memory`; otherwise the records of the exceptions that the image takes |
+| `CASXI_TEST` | `CASXI_TEST image=<image>`, the name of the test image | First, in a test image only | `CASXI_MEMORY` in the test image of `boot-memory`; `CASXI_ALLOCATION` in the test image of `object-table`; `CASXI_PANIC` in the test image of `object-table-too-large`; otherwise the records of the exceptions that the image takes |
 | `CASXI_MEMORY` | `CASXI_MEMORY tree=<bytes> ram=<n> reserved=<n> boot=<n> managed=<n> usable=<n>`, in decimal: the `totalsize` of the device tree and the numbers of RAM banks, firmware reservations, spans of boot storage, managed banks and usable ranges of the boot memory map | Once, after `CASXI_TEST`, in the test image of `boot-memory` only | `CASXI_TABLES` |
+| `CASXI_ALLOCATION` | `CASXI_ALLOCATION name=<allocation> pages=<n> start=0x<16> end=0x<16>`: the name of an allocation of the [storage of the object table](../../objects-capabilities/objects/contract.md#storage-carved-at-boot), `processes`, `threads`, `endpoints`, `notifications`, `device-grants`, `capability-tables`, `region-tables` or `write-sets`, its pages in decimal, and the start and the end of its physical range in 16 lowercase hexadecimal digits | Once for each allocation, in their order, after `CASXI_TEST`, in the test image of `object-table` only | The next allocation record, then the self-check of the image |
 | `CASXI_TABLES` | `CASXI_TABLES lower=<tables>,<blocks>,<pages> direct=<tables>,<blocks>,<pages>`, in decimal: for the lower kernel set and for the direct map, the tables in use, the root and one for each table that its plan zeroed, and the block and the page descriptors that its plan stored | Once, after `CASXI_MEMORY` | The self-checks of the image |
 | `CASXI_CHECK` | `CASXI_CHECK name=<check> failures=0x<16>`: the name of a self-check and the mask of its failed checks in 16 lowercase hexadecimal digits, 0 when every check held | In a test image only, once for each self-check | The next self-check, `CASXI_RESUMED`, or nothing when the vectors halt after the dispatch that wrote it |
 | `CASXI_RESUMED` | `CASXI_RESUMED` | Last, in a test image only, when its code resumes after the exceptions | The CPU masks every exception and waits forever |
@@ -627,22 +629,28 @@ counter as well.
 - The QEMU boot suite boots the default image on QEMU virt and holds its
   transcript against the records of this page, written into the suite, not
   taken from an earlier run. Three cold boots give identical transcripts.
-- The suite also boots each other test image once, and the test image of
-  `boot-memory` three times, whose three transcripts must be identical byte
-  for byte, and holds each transcript against an exact sequence of
-  records: the start record `CASXI_TEST image=<image>`, for the test image
-  of `boot-memory` its two count records, with the counts that the suite
-  computes from the contracts of the fdt and page-tables components, the
-  RAM that the runner gives the machine, the symbols of the ELF file of
-  the image and the `totalsize` of the device tree that QEMU dumps for the
-  same machine with `dumpdtb`, the exception records of the case, and then
-  `CASXI_HALTED`, or the
+- The suite also boots each other test image once, and the test images of
+  `boot-memory` and `object-table` three times each, whose three
+  transcripts must be identical byte for byte, and holds each transcript
+  against an exact sequence of records: the start record `CASXI_TEST
+  image=<image>`, for the test image of `boot-memory` its two count
+  records, with the counts that the suite computes from the contracts of
+  the fdt and page-tables components, the RAM that the runner gives the
+  machine, the symbols of the ELF file of the image and the `totalsize` of
+  the device tree that QEMU dumps for the same machine with `dumpdtb`, for
+  the test image of `object-table` its eight allocation records, with the
+  pages and ranges that the suite computes from the objects contract for
+  the default capacity record of the board from the same RAM, symbols and
+  tree, the exception records of the case, and then `CASXI_HALTED`, or the
   self-check records `CASXI_CHECK name=<check> failures=0x<16>` of the
   image, each with no failure, and `CASXI_RESUMED`, or, for an image whose
   vectors halt after its dispatch, those self-check records alone. The
   return address of each exception record must be that of a symbol of the
   ELF file of the image, among them an absolute symbol that names an
-  address in the direct map, or lie between two such symbols. Each
+  address in the direct map, or lie between two such symbols. The test
+  image of `object-table-too-large`, whose capacity record does not fit
+  that RAM, holds the start record, the panic record `CASXI_PANIC objects:
+  InsufficientMemory`, its `CASXI_PANIC_LOCATION` and `CASXI_HALTED`. Each
   rule of the saved and restored state has one test, a self-check of a test
   image or a case of the suite, named in the
   [open obligations](#open-obligations).
