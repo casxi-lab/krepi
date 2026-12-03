@@ -305,11 +305,12 @@ without `--slow`.
 Unit tests of the check run the commit-message hook, `.githooks/commit-msg`,
 with `/bin/sh` in the C locale and in the locale `C.UTF-8`, on messages
 written for each of its rules: the Conventional Commits form of the header;
-a header of at most 72 characters, which the hook counts in characters of
-UTF-8, not in bytes, whatever the shell and the locale; a blank line after
-the header; the comment lines and the scissors line of `git commit -v` with
-everything below it, which the hook leaves out; and the messages that Git
-writes for merges, reverts, fixups and squashes, which pass.
+a header of at most 72 characters, which the hook counts in Unicode
+characters (code points) of the UTF-8 header, not in bytes, whatever the
+shell and the locale; a blank line after the header; the comment lines and
+the scissors line of `git commit -v` with everything below it, which the
+hook leaves out; and the messages that Git writes for merges, reverts,
+fixups and squashes, which pass.
 
 `cargo xtask check --receipt <path>` also writes a JSON receipt of the run to
 `<path>`, whether the check passes, fails or is interrupted. Its `format` is

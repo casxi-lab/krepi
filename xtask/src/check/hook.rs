@@ -76,6 +76,19 @@ fn the_header_has_at_most_72_characters_and_not_bytes() {
         &format!("docs: {}\n", "a".repeat(67)),
         "header is 73 characters",
     );
+    // Characters of one to four bytes, with continuation bytes at both ends of
+    // the range 0x80-0xBF.
+    let mixed = |faces: usize| {
+        format!(
+            "docs: {}{}{}{}\n",
+            "a".repeat(22),
+            "\u{bf}".repeat(22),
+            "\u{20ac}".repeat(11),
+            "\u{1f600}".repeat(faces),
+        )
+    };
+    accepts(&mixed(11));
+    rejects(&mixed(12), "header is 73 characters");
 }
 
 #[test]
@@ -85,6 +98,8 @@ fn a_blank_line_follows_the_header() {
     accepts("feat: add a check\n\nexplain it\n");
     // Git strips trailing whitespace, so such a line ends the paragraph.
     accepts("feat: add a check\n \t\nexplain it\n");
+    // Git does not take a no-break space for whitespace.
+    rejects("feat: add a check\n\u{a0}\nexplain it\n", joined);
     accepts("\n\nfeat: add a check\n");
 }
 

@@ -7,9 +7,14 @@ if [ "$#" -ne 1 ] || [ ! -r "$1" ]; then
   exit 1
 fi
 
+# Git counts only ASCII whitespace as blank: read the message as bytes.
+LC_ALL=C
+export LC_ALL
+
 # The message as Git keeps it when it strips comments: the scissors line that
 # `git commit -v` writes above the diff goes with everything below it, and the
-# comment lines go too.
+# comment lines go too. With -m, -F or --cleanup=verbatim Git keeps such lines,
+# which the hook cannot tell.
 message=$(sed -e '/^# ------------------------ >8 ------------------------$/,$d' -e '/^#/d' "$1")
 
 # The header is the first line that is not blank. Git reads the whole first
