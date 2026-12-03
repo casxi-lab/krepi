@@ -116,6 +116,7 @@ the adapter is the module `mmu` of `krepi-arch`.
 | `Ownership::cancel` and `Ownership::release` | Write entries, host-testable | The modules of the core that take and return pages (planned) | [Page ownership](#page-ownership) |
 | `Ownership::owner`, `Ownership::validate` and `Ownership::stats` | Read entries, host-testable | The modules of the core that take pages (planned) | [Page ownership](#page-ownership) |
 | `krepi_arch::mmu::apply`, `enable` and `zero_frames` | Functions; `enable` and `zero_frames` are `unsafe` | `apply`: the boot wiring, and the entry of a system call in `krepi_arch` for the plans that the dispatch of the core returns; `enable`: the boot wiring, once on each CPU; `zero_frames`: the code that zeroes pages for the page ownership table, among them `krepi_arch::frames::apply` (planned), for the frame of a frame plan | [Write plans and publication](#write-plans-and-publication) |
+| `Choice::range` | A value function, host-testable; not a root of the target page-tables but an open obligation of this page ([open obligations](#open-obligations)) | The boot wiring, for the pages that it zeroes between `Ownership::choose` and `Ownership::assign` | [Page ownership](#page-ownership) |
 
 ## Extractability
 
@@ -878,10 +879,10 @@ boot contract.
 The entries of the page-table logic that later components add, such as the entries of the
 tables of an address space and of their ASIDs, are open obligations of the contracts that add
 them, carried by the proof of contexts, user copies and the private VM, by release 0.2; the
-table below lists the obligations of the code of this page. Five functions of the core that no
-entry reaches yet, `PhysRange::start` and `size`, `Reservation::allocation`,
-`Initialized::allocation` and `Initialized::failures`, are rows of their own until the entries
-that take pages call them.
+table below lists the obligations of the code of this page. Six functions of the core that no
+root of the target reaches yet are rows of their own: `PhysRange::start` and `size`,
+`Reservation::allocation`, `Initialized::allocation` and `Initialized::failures` until the
+entries that take pages call them, and `Choice::range`, which the boot wiring calls.
 
 The target of the page-table logic has one open obligation of its own, which the
 target closes and the table therefore does not list. `kernel_map`, `direct_map`
@@ -912,6 +913,7 @@ the specification gives for its entry, `mapPlan` or the plan of the copy.
 | `kernel/src/page_tables/ownership/receipts.rs#Reservation::allocation` | `code` | - | The proof of contexts, user copies and the private VM | `0.2` |
 | `kernel/src/page_tables/ownership/receipts.rs#Initialized::allocation` | `code` | - | The proof of contexts, user copies and the private VM | `0.2` |
 | `kernel/src/page_tables/ownership/receipts.rs#Initialized::failures` | `code` | - | The proof of contexts, user copies and the private VM | `0.2` |
+| `kernel/src/page_tables/ownership/placement.rs#Choice::range` | `code` | - | The proof of contexts, user copies and the private VM | `0.2` |
 
 ## Legacy test vectors
 

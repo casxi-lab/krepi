@@ -5,7 +5,10 @@
  * to the device tree that QEMU places at the start of RAM: QEMU 11.1.2 builds
  * a device tree of 1 MiB and leaves it out when the image leaves too little
  * room. The exception vectors follow the cold entry, aligned to the 2 KiB
- * that VBAR_EL1 requires. */
+ * that VBAR_EL1 requires. The build-id note starts the read-only data at a
+ * page boundary, which the location counter takes before the section, so
+ * that the note keeps its own alignment of 4, which tools that read notes
+ * require. */
 ENTRY(_start)
 MEMORY { RAM (rwx) : ORIGIN = 0x40200000, LENGTH = 0x07e00000 }
 PHDRS {
@@ -23,7 +26,8 @@ SECTIONS {
         . = ALIGN(4096);
         __text_end = .;
     } > RAM :text
-    .note.gnu.build-id : ALIGN(4096) {
+    . = ALIGN(4096);
+    .note.gnu.build-id : {
         __rodata_start = .;
         __build_id_start = .;
         KEEP(*(.note.gnu.build-id))
@@ -57,6 +61,7 @@ SECTIONS {
 }
 ASSERT(_start == ORIGIN(RAM), "entry must be the first instruction")
 ASSERT((__exception_vectors & 0x7ff) == 0, "VBAR requires 2 KiB alignment")
+ASSERT((__rodata_start & 0xfff) == 0, "read-only data must be page aligned")
 ASSERT((__stack_bottom & 0xfff) == 0, "stack must be page aligned")
 ASSERT((__stack_top & 0xfff) == 0, "stack end must be page aligned")
 ASSERT(__image_end <= ORIGIN(RAM) + LENGTH(RAM), "image exceeds minimum guest RAM")

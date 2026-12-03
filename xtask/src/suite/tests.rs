@@ -89,7 +89,7 @@ fn the_manifest_holds_the_suites_of_the_test_image_and_of_the_qemu_boot_suite() 
     };
     assert_eq!(suites[0], test_elf);
     assert_eq!(load(TEST_ELF_SUITE), Ok(vec![test_elf]));
-    // The fourteen cases of the QEMU boot suite, none smoke or slow, each
+    // The sixteen cases of the QEMU boot suite, none smoke or slow, each
     // with the image of its case but for the default image of the suite.
     let mut boot = load(&boot_suite("qemu-boot")).expect("the QEMU boot suite");
     boot[0].paths = vec!["kernel/".to_string()];
@@ -173,7 +173,7 @@ fn a_manifest_against_the_rules_is_refused() {
     // A suite of kernel images holds the cases of the QEMU boot suite with
     // their images, runs and window, in their order, and nothing else.
     let boot = boot_suite("k");
-    assert_eq!(load(&boot).expect("the QEMU boot suite")[0].cases.len(), 14);
+    assert_eq!(load(&boot).expect("the QEMU boot suite")[0].cases.len(), 16);
     let order = "suite k: the cases are not those of the QEMU boot suite in their order";
     let wrong =
         |name: &str| format!("suite k, case \"{name}\": not the case of the QEMU boot suite");

@@ -79,7 +79,8 @@ are left behind.
   and the MMU off, in place of the atomic `READY` of the legacy
   `discover`, its assertion and `info`; it returns `Wired`, with the span
   of the tree, the link symbols, the physical address size, the counts of
-  the two plans and the map, which the caller keeps.
+  the two plans, the map and the page ownership table, which the caller
+  keeps.
 - **The page ownership table.** `ownership(map)` gives
   `Ownership::new` the arena 1, the managed banks and the exclusions of
   the map: its first boot storage span as `Image`, the others as

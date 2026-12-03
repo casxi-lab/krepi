@@ -185,7 +185,7 @@ pub const PI5_TEST_ELF: Source = Source {
 /// default image and the test images of the QEMU boot suite in the order of
 /// its cases, then the flat image and the ELF of the Raspberry Pi 5 default
 /// image and those of its test build.
-pub const SOURCES: [Source; 19] = [
+pub const SOURCES: [Source; 21] = [
     TEST_ELF,
     Source::kernel("krepi-qemu-virt", "krepi-qemu-virt.elf"),
     Source::kernel("el1-brk", "el1-brk.elf"),
@@ -201,6 +201,8 @@ pub const SOURCES: [Source; 19] = [
     Source::kernel("code-publication", "code-publication.elf"),
     Source::kernel("boot-memory", "boot-memory.elf"),
     Source::kernel("kernel-memory", "kernel-memory.elf"),
+    Source::kernel("object-table", "object-table.elf"),
+    Source::kernel("object-table-too-large", "object-table-too-large.elf"),
     PI5,
     PI5_ELF,
     PI5_TEST,

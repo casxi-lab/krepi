@@ -278,7 +278,9 @@ static mut OWNERSHIP: MaybeUninit<Ownership<EXTENTS, EXCLUSION_RECORDS>> = Maybe
 
 /// What the boot wiring leaves: the span of the tree, the link symbols of
 /// the image, the physical address size, the counts of the plans of the two
-/// kernel table sets and the boot memory map.
+/// kernel table sets, the boot memory map and the page ownership table of the
+/// kernel root, from which the boot wiring of the object table carves its
+/// storage.
 #[cfg(all(target_arch = "aarch64", target_os = "none"))]
 pub struct Wired {
     /// The span of the tree, of its `totalsize`.
@@ -293,6 +295,8 @@ pub struct Wired {
     pub direct: Counts,
     /// The boot memory map.
     pub memory: &'static MemoryPlan,
+    /// The page ownership table of the kernel root.
+    pub ownership: &'static mut Ownership<EXTENTS, EXCLUSION_RECORDS>,
 }
 
 /// Builds the boot memory, the kernel tables and the page ownership table
@@ -351,8 +355,9 @@ pub unsafe fn wire(tree: &'static [u8]) -> Wired {
     // SAFETY: `wire` runs once, so no other reference to `MEMORY` exists or
     // has existed; the map is written here and only read afterwards.
     let memory = store_memory(unsafe { &mut *memory_slot }, fdt, image.span(), tree_span);
-    // SAFETY: as for `MEMORY`; nothing else forms a reference to the table.
-    store_ownership(unsafe { &mut *ownership_slot }, memory);
+    // SAFETY: as for `MEMORY`; nothing else forms a reference to the table,
+    // and `Wired` hands on the one reference that `store_ownership` returns.
+    let ownership = store_ownership(unsafe { &mut *ownership_slot }, memory);
     let Some(bits) = mmu::physical_width() else {
         panic!("unsupported physical address size")
     };
@@ -427,6 +432,7 @@ pub unsafe fn wire(tree: &'static [u8]) -> Wired {
         lower: counts_lower,
         direct: counts_direct,
         memory,
+        ownership,
     }
 }
 
@@ -458,7 +464,7 @@ fn store_memory(
 
 /// Writes the page ownership table of the kernel root of `memory` into
 /// `slot`, in a call of its own, so that its temporaries leave the stack
-/// before the next step.
+/// before the next step, and returns it.
 ///
 /// # Panics
 ///
@@ -468,9 +474,9 @@ fn store_memory(
 fn store_ownership(
     slot: &'static mut MaybeUninit<Ownership<EXTENTS, EXCLUSION_RECORDS>>,
     memory: &MemoryPlan,
-) {
+) -> &'static mut Ownership<EXTENTS, EXCLUSION_RECORDS> {
     let Ok(table) = ownership(memory) else {
         panic!("page ownership table rejected")
     };
-    slot.write(table);
+    slot.write(table)
 }

@@ -130,9 +130,10 @@ board crates, zeroes the storage of
 page ownership table of the kernel root, forms the slices of that storage
 through the direct map and hands them, as the storage of the pools, the
 capability tables, the VM region tables and the write-set buffers, to
-`ObjectTable::new` and to the components of those tables; forming the
-slices from physical pages is `unsafe` code of the board crate, outside the
-proof target, which [Open obligations](#open-obligations) lists as well.
+`ObjectTable::new` and to the components of those tables; zeroing the
+pages through the direct map and forming the slices from physical pages
+are `unsafe` code of the board crate, outside the proof target, which
+[Open obligations](#open-obligations) lists as well.
 
 ```paths
 kernel/src/objects.rs
@@ -397,7 +398,7 @@ than 4 bytes. After the checks the capacities are read-only for the rest of
 the boot.
 
 **Defaults.** When the directory holds no capacity record, the boot wiring
-uses the default record of its board, `DEFAULT_CAPACITIES` (planned) of the
+uses the default record of its board, `DEFAULT_CAPACITIES` of the
 board crate, and checks it in the same way. The default record of every
 board provides at least 64 processes and 256 threads; the other default
 values are constants of the board crates, named by the fields of the
@@ -849,16 +850,18 @@ the proof of object lifetimes, waits and sequential composition, by
 release 0.2. The obligations of the code around this page are the adapter
 that lends the write-set buffer of the executing CPU
 ([rule 8](../../../conventions/provable-subset.md#8-no-interior-mutability))
-and the board's forming of the slices of the storage carved at boot
-([Extractability](#extractability)). Each board forms those slices in its
-board crate; the row of the Pi 5 board is added with its board crate.
+and the board's zeroing of the storage carved at boot and its forming of
+the slices of that storage ([Extractability](#extractability)). Each board
+does both in its board crate; the rows of the Pi 5 board are added with its
+board crate.
 
 | Obligation | Kind | Verified state | Carrier | Stage |
 | --- | --- | --- | --- | --- |
 | `kernel/src/objects` | `code` | - | The refinement proof of the target objects | `0.1` |
 | `kernel/src/objects.rs` | `code` | - | The refinement proof of the target objects | `0.1` |
 | `kernel/arch/src/percpu.rs#enter_masked` (planned) | `unsafe` | Neither (finds the per-CPU record of the executing CPU, masks its interrupts and lends its write-set buffer by `&mut` for no longer than the token of the CPU lives; it reads and writes none of the buffer's contents) | The proof of the SMP primitives and of the concurrency backend | `0.2` |
-| `kernel/boards/qemu-virt/src/main.rs#image::object_storage` (planned) | `unsafe` | Neither (forms, through the direct map, the slices of the eight allocations of [Storage carved at boot](#storage-carved-at-boot) on the pages that the page ownership table holds for their owner identities, after their zeroing, each of the size that `Capacities::allocations` gives; it reads and writes none of their contents) | The proof of the boot and board assembly, the kernel boot and initialization code and the unsafe sites | `0.2` |
+| `kernel/boards/qemu-virt/src/object_table.rs#carve` | `unsafe` | Neither (writes zeros, through the direct map, into the pages that the page ownership table chooses for each of the eight allocations of [Storage carved at boot](#storage-carved-at-boot), before it takes them for the owner identity of the allocation) | The proof of the boot and board assembly, the kernel boot and initialization code and the unsafe sites | `0.2` |
+| `kernel/boards/qemu-virt/src/main.rs#image::object_storage` | `unsafe` | Neither (calls the carving of the boot wiring once and forms, through the direct map, on the pages that the page ownership table holds for their owner identities, after their zeroing, the slices of the eight allocations of [Storage carved at boot](#storage-carved-at-boot): the five pools as the slots of the capacities of the record, the other three as the bytes of their pages, each within the pages that `Capacities::allocations` gives; it reads and writes none of their contents) | The proof of the boot and board assembly, the kernel boot and initialization code and the unsafe sites | `0.2` |
 
 ## Legacy test vectors
 

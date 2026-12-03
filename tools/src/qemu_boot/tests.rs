@@ -345,6 +345,10 @@ fn the_build_command_names_the_images() {
             "boot-memory",
             "--example",
             "kernel-memory",
+            "--example",
+            "object-table",
+            "--example",
+            "object-table-too-large",
             "--message-format=json-render-diagnostics",
         ]
     );
@@ -1606,7 +1610,9 @@ fn the_cases_name_their_symbols_images_and_outcome() {
             "invalidate-tlb-page",
             "code-publication",
             "boot-memory",
-            "kernel-memory"
+            "kernel-memory",
+            "object-table",
+            "object-table-too-large"
         ]
     );
     let all = |outcomes: &[Outcome]| suite_outcome(outcomes);
@@ -1618,4 +1624,259 @@ fn the_cases_name_their_symbols_images_and_outcome() {
         Outcome::Interrupted
     );
     assert_eq!(all(&[]), Outcome::Pass);
+}
+
+mod objects {
+    use super::*;
+
+    /// The allocation records of the default record for a tree of 1 MiB and
+    /// the image of [`symbols`], written from the objects contract: the
+    /// allocations take 4, 4, 4, 4, 1, 128, 64 and 4 pages, in their order,
+    /// 213 of the 256 pages from the end of the tree at `0x4010_0000` to the
+    /// image.
+    const ALLOCATED: [&str; 8] = [
+        "CASXI_ALLOCATION name=processes pages=4 start=0x0000000040100000 end=0x0000000040104000",
+        "CASXI_ALLOCATION name=threads pages=4 start=0x0000000040104000 end=0x0000000040108000",
+        "CASXI_ALLOCATION name=endpoints pages=4 start=0x0000000040108000 end=0x000000004010c000",
+        "CASXI_ALLOCATION name=notifications pages=4 start=0x000000004010c000 end=0x0000000040110000",
+        "CASXI_ALLOCATION name=device-grants pages=1 start=0x0000000040110000 end=0x0000000040111000",
+        "CASXI_ALLOCATION name=capability-tables pages=128 start=0x0000000040111000 end=0x0000000040191000",
+        "CASXI_ALLOCATION name=region-tables pages=64 start=0x0000000040191000 end=0x00000000401d1000",
+        "CASXI_ALLOCATION name=write-sets pages=4 start=0x00000000401d1000 end=0x00000000401d5000",
+    ];
+
+    /// The transcript of a run of `object-table` with the allocation records
+    /// `records` and its self-check with the mask `failures`.
+    fn object_transcript(records: &[&str], failures: u64) -> Vec<u8> {
+        let check = format!("CASXI_CHECK name=object-table failures={failures:#018x}");
+        let mut all: Vec<&[u8]> = vec![b"CASXI_TEST image=object-table"];
+        all.extend(records.iter().map(|record| record.as_bytes()));
+        all.extend([check.as_bytes(), b"CASXI_RESUMED"]);
+        lines(&all)
+    }
+
+    /// The names of the failed checks of the runs of `case` with
+    /// `transcripts` on a machine whose tree has `tree` bytes, joined.
+    fn failures(case: &str, transcripts: &[&[u8]], tree: Option<u64>) -> String {
+        let run = |transcript: &&[u8]| Run {
+            receipt: image_receipt(transcript, Machine::Virt),
+            transcript: transcript.to_vec(),
+        };
+        let runs: Vec<Run> = transcripts.iter().map(run).collect();
+        let checks = judge_records(super::case(case), IMAGE_SHA256, &symbols(), tree, &runs);
+        failed(&checks).join(", ")
+    }
+
+    /// Three identical runs with the ranges of the contract pass, each
+    /// record a check of its own; a tree of one more page moves every range
+    /// up by a page.
+    #[test]
+    fn three_identical_runs_of_the_object_table_with_the_contract_ranges_pass() {
+        let good = object_transcript(&ALLOCATED, 0);
+        assert_eq!(
+            failures("object-table", &[good.as_slice(); 3], Some(0x10_0000)),
+            ""
+        );
+        let run = Run {
+            receipt: image_receipt(&good, Machine::Virt),
+            transcript: good.clone(),
+        };
+        let checks = judge_records(
+            case("object-table"),
+            IMAGE_SHA256,
+            &symbols(),
+            Some(0x10_0000),
+            &[run],
+        );
+        assert_eq!(checks.len(), 2 + 8 + 1 + 2);
+        assert_eq!(checks[2].name, "run 1 allocation processes");
+        assert_eq!(checks[9].name, "run 1 allocation write-sets");
+        let object_table = case("object-table");
+        assert_eq!(
+            (object_table.runs, object_table.machine),
+            (3, Machine::Virt)
+        );
+        assert_eq!(case_inputs(object_table), Vec::new());
+        let moved = object_records(&symbols(), 0x10_0800).unwrap();
+        assert_eq!(
+            moved[0],
+            ALLOCATED[0]
+                .replace("40100000", "40101000")
+                .replace("40104000", "40105000")
+        );
+    }
+
+    /// Other pages or ranges, a failed self-check or a run that differs
+    /// fails, and so do the ranges of an unknown tree.
+    #[test]
+    fn other_ranges_a_failed_check_or_differing_runs_fail() {
+        let good = object_transcript(&ALLOCATED, 0);
+        let second = |transcript: &[u8]| {
+            failures(
+                "object-table",
+                &[good.as_slice(), transcript, good.as_slice()],
+                Some(0x10_0000),
+            )
+        };
+        for (index, from, to) in [
+            (0, "pages=4", "pages=5"),
+            (5, "start=0x0000000040111000", "start=0x0000000040112000"),
+            (7, "end=0x00000000401d5000", "end=0x00000000401d6000"),
+        ] {
+            let mut records = ALLOCATED.map(str::to_string);
+            records[index] = records[index].replace(from, to);
+            let records: Vec<&str> = records.iter().map(String::as_str).collect();
+            let name = ALLOCATIONS[index];
+            assert_eq!(
+                second(&object_transcript(&records, 0)),
+                format!("run 2 allocation {name}, identical transcripts")
+            );
+        }
+        assert_eq!(
+            second(&object_transcript(&ALLOCATED, 1)),
+            "run 2 object-table, identical transcripts"
+        );
+        let all: Vec<String> = (1..=3)
+            .flat_map(|n| ALLOCATIONS.map(|name| format!("run {n} allocation {name}")))
+            .collect();
+        assert_eq!(
+            failures("object-table", &[good.as_slice(); 3], None),
+            all.join(", ")
+        );
+    }
+
+    /// An allocation that the rest of the pages below the image does not
+    /// hold is carved above the image, and a later one that it holds below.
+    #[test]
+    fn allocations_that_do_not_fit_below_the_image_go_above_it() {
+        let records = object_records(&symbols(), 0x1c_0000).unwrap();
+        let range = |record: &str| record.split_once(" start=").unwrap().1.to_string();
+        assert_eq!(
+            range(&records[4]),
+            "0x00000000401d0000 end=0x00000000401d1000"
+        );
+        assert_eq!(
+            range(&records[5]),
+            "0x0000000040290000 end=0x0000000040310000"
+        );
+        assert_eq!(
+            range(&records[6]),
+            "0x0000000040310000 end=0x0000000040350000"
+        );
+        assert_eq!(
+            range(&records[7]),
+            "0x00000000401d1000 end=0x00000000401d5000"
+        );
+    }
+
+    /// The image whose record does not fit passes with the panic record of
+    /// the objects component, its location and `CASXI_HALTED`, and fails
+    /// with another message, another end or an unknown tree.
+    #[test]
+    fn the_record_that_does_not_fit_stops_the_boot() {
+        let panic = |message: &[u8], last: &[u8]| {
+            lines(&[
+                b"CASXI_TEST image=object-table-too-large",
+                b"",
+                message,
+                b"CASXI_PANIC_LOCATION file=boards/qemu-virt/src/object_table.rs line=208 column=44",
+                last,
+            ])
+        };
+        let good = panic(b"CASXI_PANIC objects: InsufficientMemory", b"CASXI_HALTED");
+        assert_eq!(
+            failures(
+                "object-table-too-large",
+                &[good.as_slice()],
+                Some(0x10_0000)
+            ),
+            ""
+        );
+        let other = panic(
+            b"CASXI_PANIC objects: InvalidConfiguration",
+            b"CASXI_HALTED",
+        );
+        let resumed = panic(b"CASXI_PANIC objects: InsufficientMemory", b"CASXI_RESUMED");
+        for transcript in [other, resumed] {
+            let failed = failures(
+                "object-table-too-large",
+                &[transcript.as_slice()],
+                Some(0x10_0000),
+            );
+            assert_eq!(failed, "run 1 transcript");
+        }
+        assert_eq!(
+            failures("object-table-too-large", &[good.as_slice()], None),
+            "record exceeds the free pages"
+        );
+        assert_eq!(
+            failures(
+                "object-table-too-large",
+                &[good.as_slice(); 2],
+                Some(0x10_0000)
+            ),
+            "runs"
+        );
+    }
+
+    /// The source of the module `objects` of the core, whose constants give
+    /// the bytes of its items.
+    const CORE_OBJECTS: &str = include_str!("../../../kernel/src/objects.rs");
+
+    /// The source of the host tests of the module `objects` of the core,
+    /// whose constant `QEMU_VIRT_DEFAULTS` holds the default record of QEMU
+    /// virt.
+    const CORE_OBJECT_TESTS: &str = include_str!("../../../kernel/src/objects/tests.rs");
+
+    /// The text after `prefix` on the line of `source` that starts with it.
+    fn after<'a>(source: &'a str, prefix: &str) -> &'a str {
+        source
+            .lines()
+            .find_map(|line| line.strip_prefix(prefix))
+            .unwrap_or_else(|| panic!("no line starts with {prefix}"))
+    }
+
+    /// The default record and the bytes of the items of the suite are the
+    /// core's, read from its sources rather than imported, so that the
+    /// expectation stays apart from the code under test and a change of the
+    /// core's constants fails here before it fails on QEMU.
+    #[test]
+    fn the_default_record_and_the_item_bytes_are_those_of_the_core() {
+        let items = [
+            "PROCESS_SLOT_BYTES",
+            "THREAD_SLOT_BYTES",
+            "ENDPOINT_SLOT_BYTES",
+            "NOTIFICATION_SLOT_BYTES",
+            "DEVICE_GRANT_SLOT_BYTES",
+            "CAPABILITY_ENTRY_BYTES",
+            "REGION_ROW_BYTES",
+            "WRITE_SET_BYTES",
+        ];
+        let bytes = items.map(|name| {
+            let value = after(CORE_OBJECTS, &format!("const {name}: u64 = "));
+            value
+                .trim_end_matches(';')
+                .replace('_', "")
+                .parse::<u64>()
+                .unwrap()
+        });
+        assert_eq!(bytes, ITEM_BYTES);
+        let record: Vec<u64> = after(CORE_OBJECT_TESTS, "const QEMU_VIRT_DEFAULTS: [u32; 12] = [")
+            .trim_end_matches("];")
+            .split(", ")
+            .map(|field| field.parse().unwrap())
+            .collect();
+        assert_eq!(record, DEFAULT_RECORD);
+    }
+
+    /// The notes pass when `llvm-readobj` lists the build-id note, and fail
+    /// on the warning that it gives for a note section of another alignment.
+    #[test]
+    fn the_notes_must_list_the_build_id_without_a_warning() {
+        let note =
+            "Notes [\n  {\n    Owner: GNU\n    Type: NT_GNU_BUILD_ID (unique build ID bitstring)\n";
+        assert_eq!(notes_hold_the_build_id(note), Ok(()));
+        let warning = "Notes [\nllvm-readobj: warning: 'image': unable to read notes from the SHT_NOTE section with index 2: alignment (4096) is not 4 or 8\n]";
+        assert!(notes_hold_the_build_id(warning).is_err());
+    }
 }

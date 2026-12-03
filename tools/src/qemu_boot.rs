@@ -23,10 +23,13 @@
 //! missing parents: by default `artifacts/qemu-boot/<%Y%m%dT%H%M%SZ>-<12
 //! hex digits>` below the repository root. It holds `build.log`, the
 //! standard error of the build, a directory `<case>-<n>` for each run, which
-//! the runner fills, for the case `boot-memory` the device tree that QEMU
-//! dumps, `boot-memory-tree.dtb`, with QEMU's standard error in
-//! `boot-memory-tree.log`, and the suite receipt `summary.json`, with sorted
-//! keys.
+//! the runner fills, for each of the cases `boot-memory`, `object-table` and
+//! `object-table-too-large` the device tree that QEMU dumps,
+//! `<case>-tree.dtb`, with QEMU's standard error in `<case>-tree.log`, and
+//! the suite receipt `summary.json`, with sorted keys. Before the runs, the
+//! `llvm-readobj` of the pinned toolchain must read the notes of the default
+//! image ([`check_notes`]); the receipt records that check as `notes`, and a
+//! failure of it fails the suite.
 //!
 //! The suite runs the cases of [`CASES`] in order, each run in a new QEMU
 //! process with one Cortex-A76 and the host clock, on the runner's machine
@@ -77,6 +80,21 @@
 //! runs, so that the expectation does not rest on the parse under test. A
 //! dump that fails ends the case as an error.
 //!
+//! The case `object-table` boots the test image that runs the boot wirings
+//! of memory and of the object table with the default capacity record of
+//! the board three times. Each transcript must hold the start record, the
+//! eight allocation records, the self-check `object-table` with no failure
+//! and `CASXI_RESUMED`, and the three must be identical byte for byte. The
+//! pages and the ranges of the allocations must be those that the suite
+//! computes from the objects contract for the record, the runner's RAM, the
+//! link symbols of the ELF file and the size of the dumped tree: each
+//! allocation carved in its order at the lowest free page of the usable
+//! ranges that holds it. The case `object-table-too-large` boots the test
+//! image whose record does not fit once; its transcript must hold the start
+//! record, the panic record `objects: InsufficientMemory`, its location and
+//! `CASXI_HALTED`, and the record must need more pages than are free by the
+//! same computation.
+//!
 //! The suite exits with 0 for `PASS`, 1 for `FAIL`, 2 for `ERROR`, such as
 //! a failed build or a run that could not start, and for a usage error, 130
 //! for `INTERRUPTED` and 120 when it cannot write its own output, by the
@@ -92,11 +110,13 @@ use crate::report::{Value, to_json, utc_now};
 use crate::serial_capture::{
     create_output, file_error, pure_path, render, run_directory, write_new,
 };
+use crate::symbolize;
 use crate::timing::Timing;
 use crate::{Failure, hex};
 use clap::Arg;
 use serde_json::json;
 use sha2::{Digest, Sha256};
+use std::ffi::OsStr;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::sync::atomic::AtomicI32;
@@ -469,6 +489,17 @@ pub enum Judgment {
     /// the machine, the runner's RAM and the link symbols of the image, then
     /// the end; and the runs identical.
     BootMemory(End),
+    /// The records of the test image of the object table: its eight
+    /// allocation records, equal to the pages and ranges that the objects
+    /// contract gives for the default record of the board, the tree of the
+    /// machine, the runner's RAM and the link symbols of the image, then the
+    /// end; and the runs identical.
+    ObjectTable(End),
+    /// The panic of the test image whose capacity record does not fit: the
+    /// start record, the panic record of the objects component with
+    /// `InsufficientMemory`, its location and `CASXI_HALTED`; and a record
+    /// that needs more pages than the same computation leaves free.
+    RecordTooLarge,
 }
 
 /// One case of the suite.
@@ -489,7 +520,7 @@ pub struct Case {
 }
 
 /// The cases of the suite, in the order in which it runs them.
-pub const CASES: [Case; 14] = [
+pub const CASES: [Case; 16] = [
     Case {
         name: CASE,
         criterion: CRITERION,
@@ -667,6 +698,22 @@ pub const CASES: [Case; 14] = [
             ]),
         ),
     },
+    Case {
+        name: "object-table",
+        criterion: "Three cold boots of the test image that runs the boot wirings of the board with the default capacity record give identical transcripts, whose eight allocation records hold the pages and the physical ranges that the objects contract gives for the record, each allocation carved in its order at the lowest free pages of the runner's RAM, and whose self-check holds that the object table was built on them",
+        image: Image::Test("object-table"),
+        machine: Machine::Virt,
+        runs: RUNS,
+        judgment: Judgment::ObjectTable(End::Resumed(&["object-table"])),
+    },
+    Case {
+        name: "object-table-too-large",
+        criterion: "The test image whose capacity record, the default record with 65,536 capability slots for each process, needs more pages than the runner's RAM has free stops the boot with the panic record of the objects component and InsufficientMemory, its location and CASXI_HALTED",
+        image: Image::Test("object-table-too-large"),
+        machine: Machine::Virt,
+        runs: 1,
+        judgment: Judgment::RecordTooLarge,
+    },
 ];
 
 /// The exception record of an IRQ that a test image takes while it waits in
@@ -832,6 +879,151 @@ fn boot_counts(symbols: &[(String, u64)], tree: u64) -> Result<[String; 2], Fail
             "CASXI_TABLES lower={lower_tables},0,{lower_pages} direct=4,{direct_blocks},{direct_pages}"
         ),
     ])
+}
+
+/// The default capacity record of the QEMU virt board, its twelve fields in
+/// their order: 64 processes, 256 threads, endpoints, notifications and
+/// capability slots, 32 device grants, 64 VM regions and a control reserve
+/// of one process and one thread.
+const DEFAULT_RECORD: [u64; 12] = [64, 256, 256, 256, 32, 256, 64, 1, 1, 0, 0, 0];
+/// The capability slots of each process in the record of the test image
+/// `object-table-too-large`, the most that check 2 of the objects contract
+/// allows; its other fields are those of the default record.
+const TOO_LARGE_SLOTS: u64 = 65_536;
+/// The names of the eight allocations of the storage of the object table,
+/// in their order.
+const ALLOCATIONS: [&str; 8] = [
+    "processes",
+    "threads",
+    "endpoints",
+    "notifications",
+    "device-grants",
+    "capability-tables",
+    "region-tables",
+    "write-sets",
+];
+/// The bytes of an item of each allocation, the sizes of the items of the
+/// module `objects` of the core: a slot of the process pool, of the thread,
+/// endpoint, notification and device-grant pools, an entry of a capability
+/// table, a row of a VM region table and the write-set buffer of a CPU.
+const ITEM_BYTES: [u64; 8] = [224, 56, 56, 56, 56, 32, 64, 15_368];
+/// The pages of the table pool of one address space, which check 5 counts
+/// for each process.
+const TABLE_POOL: u64 = 32;
+/// The CPUs of the runner's machine.
+const CPUS: u64 = 1;
+/// The panic message of the objects component for a record that does not
+/// fit.
+const INSUFFICIENT_MEMORY: &str = "objects: InsufficientMemory";
+
+/// The pages of the eight allocations of the capacity record `record` for
+/// [`CPUS`] CPUs: the items of each times the bytes of an item, rounded up
+/// to whole pages.
+fn allocation_pages(record: [u64; 12]) -> [u64; 8] {
+    let [
+        processes,
+        threads,
+        endpoints,
+        notifications,
+        grants,
+        slots,
+        regions,
+        ..,
+    ] = record;
+    let items = [
+        processes,
+        threads,
+        endpoints,
+        notifications,
+        grants,
+        processes * slots,
+        processes * regions,
+        CPUS,
+    ];
+    let mut pages = [0; 8];
+    for ((pages, items), bytes) in pages.iter_mut().zip(items).zip(ITEM_BYTES) {
+        *pages = (items * bytes).div_ceil(PAGE);
+    }
+    pages
+}
+
+/// The free ranges of the page ownership table of the boot for a device
+/// tree of `tree` bytes and an image with the link symbols of `symbols`, as
+/// `[start, end)`: the two usable ranges of the boot memory map, from the
+/// end `T` of the tree's pages to the image and from the end `E` of the
+/// image to the end of RAM.
+fn free_ranges(symbols: &[(String, u64)], tree: u64) -> Result<[(u64, u64); 2], Failure> {
+    check_edges(symbols)?;
+    let text = address(symbols, EDGE_SYMBOLS[0])?;
+    let end = address(symbols, EDGE_SYMBOLS[1])?;
+    let tree_end = TREE_BASE + tree.next_multiple_of(PAGE);
+    require((40..=MAX_TREE).contains(&tree) && tree_end < text, || {
+        format!("a tree of {tree} bytes leaves no usable page below the image")
+    })?;
+    Ok([(tree_end, text), (end, RAM_END)])
+}
+
+/// Whether the capacity record `record` passes check 5 of the objects
+/// contract on the free ranges `free`: the pages of its eight allocations
+/// and of a table pool for each process, with no pages for other holders,
+/// are at most the free pages.
+fn record_fits(record: [u64; 12], free: &[(u64, u64); 2]) -> bool {
+    let needed = allocation_pages(record).iter().sum::<u64>() + TABLE_POOL * record[0];
+    let available: u64 = free.iter().map(|(start, end)| (end - start) / PAGE).sum();
+    needed <= available
+}
+
+/// The allocation records that the test image of the object table must
+/// write for a device tree of `tree` bytes and an image with the link
+/// symbols of `symbols`, by the objects contract: the default record passes
+/// check 5, and each allocation, in its order, is carved by the low
+/// placement at an alignment of one page without a window, which takes the
+/// first pages of the lowest free range that holds it.
+fn object_records(symbols: &[(String, u64)], tree: u64) -> Result<Vec<String>, Failure> {
+    let mut free = free_ranges(symbols, tree)?;
+    require(record_fits(DEFAULT_RECORD, &free), || {
+        "the default record does not fit the free pages".to_string()
+    })?;
+    let mut records = Vec::new();
+    for (name, pages) in ALLOCATIONS
+        .into_iter()
+        .zip(allocation_pages(DEFAULT_RECORD))
+    {
+        let bytes = pages * PAGE;
+        let range = (free.iter_mut())
+            .find(|(start, end)| *end - *start >= bytes)
+            .ok_or_else(|| Failure::new(format!("no free range holds the {name}")))?;
+        let start = range.0;
+        range.0 += bytes;
+        records.push(format!(
+            "CASXI_ALLOCATION name={name} pages={pages} start={start:#018x} end={:#018x}",
+            start + bytes
+        ));
+    }
+    Ok(records)
+}
+
+/// The transcript of the test image `image` that the boot stops with the
+/// panic message `message`: the start record, an empty line, `CASXI_PANIC
+/// <message>`, a location record `CASXI_PANIC_LOCATION file=<path>
+/// line=<n> column=<n>` and `CASXI_HALTED`, each line ending in CR LF, and
+/// nothing else.
+pub fn check_panic(transcript: &[u8], image: &str, message: &str) -> Result<(), Failure> {
+    let lines = record_lines(transcript)?;
+    let start = format!("CASXI_TEST image={image}");
+    let panic = format!("CASXI_PANIC {message}");
+    let held = lines.len() == 5
+        && lines[0] == start.as_bytes()
+        && lines[1].is_empty()
+        && lines[2] == panic.as_bytes()
+        && lines[3].starts_with(b"CASXI_PANIC_LOCATION file=")
+        && lines[4] == b"CASXI_HALTED";
+    require(held, || {
+        format!(
+            "the transcript {} is not {start}, the panic record {panic} with its location and CASXI_HALTED",
+            transcript.escape_ascii()
+        )
+    })
 }
 
 /// The common checks of the receipt of one run of an image with the digest
@@ -1137,12 +1329,14 @@ pub fn check_records<'t>(
 /// digest `image_sha256` and `symbols` on a machine whose device tree has
 /// `tree` bytes: for each run its receipt on the machine of the case,
 /// without input; the records of its transcript; for the case of the boot
-/// memory each count record, which must be that of [`boot_counts`]; each
-/// expected exception record; and each self-check, which passes when the
-/// image reports no failure; then the count of runs, for the case of kernel
-/// memory the edge of its image, and for the case of the boot memory the
-/// identity of the transcripts. A case of the default image is judged by
-/// [`judge`].
+/// memory each count record, which must be that of [`boot_counts`], and for
+/// the case of the object table each allocation record, which must be that
+/// of [`object_records`]; each expected exception record; and each
+/// self-check, which passes when the image reports no failure; then the
+/// count of runs, for the case of kernel memory the edge of its image, and
+/// for the cases of the boot memory and of the object table the identity of
+/// the transcripts. A case of the default image is judged by [`judge`], and
+/// the case of a record that does not fit by [`judge_too_large`].
 pub fn judge_records(
     case: &Case,
     image_sha256: &str,
@@ -1150,36 +1344,39 @@ pub fn judge_records(
     tree: Option<u64>,
     runs: &[Run],
 ) -> Vec<Check> {
+    let known =
+        || tree.ok_or_else(|| Failure::new("the size of the tree of the machine is not known"));
     let (exceptions, end, counts) = match case.judgment {
         Judgment::ColdBootEcho => return judge(image_sha256, runs),
+        Judgment::RecordTooLarge => {
+            return judge_too_large(case, image_sha256, symbols, tree, runs);
+        }
         Judgment::Records(exceptions, end) | Judgment::KernelMemory(exceptions, end) => {
             (exceptions, end, None)
         }
         Judgment::BootMemory(end) => {
-            let unknown = || Failure::new("the size of the tree of the machine is not known");
-            let expected = tree.ok_or_else(unknown);
-            (
-                &[][..],
-                end,
-                Some(expected.and_then(|tree| boot_counts(symbols, tree))),
-            )
+            let records = known().and_then(|tree| boot_counts(symbols, tree));
+            let labels = ["memory counts", "table counts"].map(str::to_string);
+            let expected = (
+                COUNT_RECORDS.to_vec(),
+                labels.to_vec(),
+                records.map(Vec::from),
+            );
+            (&[][..], end, Some(expected))
+        }
+        Judgment::ObjectTable(end) => {
+            let records = known().and_then(|tree| object_records(symbols, tree));
+            let labels = ALLOCATIONS.map(|name| format!("allocation {name}"));
+            let names = vec!["CASXI_ALLOCATION"; ALLOCATIONS.len()];
+            (&[][..], end, Some((names, labels.to_vec(), records)))
         }
     };
-    let names: &[&str] = if counts.is_some() {
-        &COUNT_RECORDS
-    } else {
-        &[]
-    };
+    let names: &[&str] = counts.as_ref().map_or(&[], |(names, _, _)| names);
     let (image, machine) = (case.image.target(), case.machine);
     let mut checks = Vec::new();
     for (index, run) in runs.iter().enumerate() {
         let number = index + 1;
-        let receipt =
-            check_receipt(&run.receipt, image_sha256, &run.transcript, machine).and_then(|()| {
-                require(run.receipt.get("input").is_none(), || {
-                    "the run sent input to the image".to_string()
-                })
-            });
+        let receipt = test_image_receipt(run, image_sha256, machine);
         checks.push(Check::of(format!("run {number} receipt"), receipt));
         let parsed = check_records(&run.transcript, image, names, exceptions, end);
         let missing = || Failure::new("the transcript does not have the record");
@@ -1187,8 +1384,8 @@ pub fn judge_records(
             format!("run {number} transcript"),
             parsed.as_ref().map(|_| ()).map_err(Clone::clone),
         ));
-        if let Some(expected) = &counts {
-            for (position, name) in ["memory counts", "table counts"].into_iter().enumerate() {
+        if let Some((_, labels, expected)) = &counts {
+            for (position, label) in labels.iter().enumerate() {
                 let result = expected.clone().and_then(|lines| {
                     let records = parsed.as_ref().map_err(|_| missing())?;
                     let line = records.counts[position];
@@ -1200,7 +1397,7 @@ pub fn judge_records(
                         )
                     })
                 });
-                checks.push(Check::of(format!("run {number} {name}"), result));
+                checks.push(Check::of(format!("run {number} {label}"), result));
             }
         }
         for (position, expected) in exceptions.iter().enumerate() {
@@ -1236,7 +1433,7 @@ pub fn judge_records(
     ));
     match case.judgment {
         Judgment::KernelMemory(..) => checks.push(Check::of("image edges", check_edges(symbols))),
-        Judgment::BootMemory(_) => checks.push(Check::of(
+        Judgment::BootMemory(_) | Judgment::ObjectTable(_) => checks.push(Check::of(
             "identical transcripts",
             require(
                 runs.windows(2)
@@ -1244,8 +1441,61 @@ pub fn judge_records(
                 || "the transcripts of the runs differ".to_string(),
             ),
         )),
-        Judgment::ColdBootEcho | Judgment::Records(..) => {}
+        Judgment::ColdBootEcho | Judgment::Records(..) | Judgment::RecordTooLarge => {}
     }
+    checks
+}
+
+/// The receipt of one run of a test image with the digest `image_sha256` on
+/// `machine`: the checks of [`check_receipt`], and no input sent.
+fn test_image_receipt(run: &Run, image_sha256: &str, machine: Machine) -> Result<(), Failure> {
+    check_receipt(&run.receipt, image_sha256, &run.transcript, machine)?;
+    require(run.receipt.get("input").is_none(), || {
+        "the run sent input to the image".to_string()
+    })
+}
+
+/// The checks of the runs of the test image of `case`, an image with the
+/// digest `image_sha256` and `symbols` whose capacity record does not fit,
+/// on a machine whose device tree has `tree` bytes: for each run its
+/// receipt, without input, and its transcript, the panic of
+/// [`check_panic`] with `objects: InsufficientMemory`; then the count of
+/// runs, and that the record of the image needs more pages than the free
+/// ranges hold by check 5 of the objects contract, so that the panic is
+/// the outcome that the contract gives.
+fn judge_too_large(
+    case: &Case,
+    image_sha256: &str,
+    symbols: &[(String, u64)],
+    tree: Option<u64>,
+    runs: &[Run],
+) -> Vec<Check> {
+    let mut checks = Vec::new();
+    for (index, run) in runs.iter().enumerate() {
+        let number = index + 1;
+        let receipt = test_image_receipt(run, image_sha256, case.machine);
+        checks.push(Check::of(format!("run {number} receipt"), receipt));
+        let image = case.image.target();
+        let transcript = check_panic(&run.transcript, image, INSUFFICIENT_MEMORY);
+        checks.push(Check::of(format!("run {number} transcript"), transcript));
+    }
+    checks.push(Check::of(
+        "runs",
+        require(runs.len() == case.runs, || {
+            format!("{} runs, not {}", runs.len(), case.runs)
+        }),
+    ));
+    let mut record = DEFAULT_RECORD;
+    record[5] = TOO_LARGE_SLOTS;
+    let unknown = || Failure::new("the size of the tree of the machine is not known");
+    let refused = (tree.ok_or_else(unknown))
+        .and_then(|tree| free_ranges(symbols, tree))
+        .and_then(|free| {
+            require(!record_fits(record, &free), || {
+                "the record of the image fits the free pages".to_string()
+            })
+        });
+    checks.push(Check::of("record exceeds the free pages", refused));
     checks
 }
 
@@ -1433,7 +1683,7 @@ pub struct Subject<'s> {
     pub sha256: &'s str,
     pub symbols: &'s [(String, u64)],
     /// The size of the device tree of the machine of the case, which the
-    /// case of the boot memory needs.
+    /// cases of the boot memory and of the object table need.
     pub tree: Option<u64>,
 }
 
@@ -1446,7 +1696,11 @@ pub fn case_inputs(case: &Case) -> Vec<Input> {
             after: READY.to_vec(),
             bytes: CHALLENGE.to_vec(),
         }],
-        Judgment::Records(..) | Judgment::KernelMemory(..) | Judgment::BootMemory(_) => Vec::new(),
+        Judgment::Records(..)
+        | Judgment::KernelMemory(..)
+        | Judgment::BootMemory(_)
+        | Judgment::ObjectTable(_)
+        | Judgment::RecordTooLarge => Vec::new(),
     }
 }
 
@@ -1546,6 +1800,35 @@ pub fn suite_outcome(outcomes: &[Outcome]) -> Outcome {
         .unwrap_or(Outcome::Pass)
 }
 
+/// The check of the notes of the default image `image`: the `llvm-readobj`
+/// of the `llvm-tools` component of the toolchain that `root` pins, which
+/// [`symbolize::llvm_tool`] finds, reads them with `--notes` within the
+/// bounds of [`symbolize::bounded_command`] and must list the GNU build-id
+/// note without a warning; it warns, and still exits with 0, for a note
+/// section aligned to more than the 4 or 8 bytes of a note.
+pub fn check_notes(root: &Path, image: &Path) -> Result<(), Failure> {
+    let tool = symbolize::llvm_tool(root, "llvm-readobj")?;
+    let command = [tool.as_os_str(), OsStr::new("--notes"), image.as_os_str()];
+    let output = symbolize::bounded_command(
+        &command,
+        symbolize::TOOL_TIMEOUT,
+        symbolize::MAX_TOOL_OUTPUT,
+    )?;
+    notes_hold_the_build_id(&output)
+}
+
+/// Whether the output of `llvm-readobj --notes` lists the GNU build-id note
+/// and holds no warning.
+fn notes_hold_the_build_id(output: &str) -> Result<(), Failure> {
+    let read = output.contains("Type: NT_GNU_BUILD_ID") && !output.contains("warning:");
+    require(read, || {
+        format!(
+            "llvm-readobj --notes does not read the build-id note: {}",
+            output.trim()
+        )
+    })
+}
+
 /// The size of the device tree that QEMU builds for the machine of `case`
 /// with the image `image`: the QEMU `qemu`, run with the arguments of a run
 /// of the case and with `dumpdtb=<directory>/<case>-tree.dtb` added to the
@@ -1608,8 +1891,8 @@ pub fn machine_tree(
 }
 
 /// What the judgment of a case reads beside its runs: the symbols of its
-/// image and, for the case of the boot memory, the size of the device tree
-/// of its machine.
+/// image and, for the cases of the boot memory and of the object table, the
+/// size of the device tree of its machine.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Facts {
     pub symbols: Vec<(String, u64)>,
@@ -1618,8 +1901,9 @@ pub struct Facts {
 
 /// The facts of `case` for the ELF file `image`, which the suite and
 /// `cargo xtask suite` take before the runs of the case: the symbols that
-/// the case needs and, for the case of the boot memory, the size that
-/// [`machine_tree`] dumps into `directory` with the QEMU `qemu`.
+/// the case needs and, for the cases of the boot memory and of the object
+/// table, the size that [`machine_tree`] dumps into `directory` with the
+/// QEMU `qemu`.
 pub fn case_facts(
     case: &Case,
     image: &Path,
@@ -1628,7 +1912,9 @@ pub fn case_facts(
 ) -> Result<Facts, Failure> {
     let symbols = case_symbols(case, image)?;
     let tree = match case.judgment {
-        Judgment::BootMemory(_) => Some(machine_tree(case, image, qemu, directory)?),
+        Judgment::BootMemory(_) | Judgment::ObjectTable(_) | Judgment::RecordTooLarge => {
+            Some(machine_tree(case, image, qemu, directory)?)
+        }
         _ => None,
     };
     Ok(Facts { symbols, tree })
@@ -1639,15 +1925,16 @@ type Lookup = fn(&Path, &str) -> Result<u64, Failure>;
 
 /// The symbols that `case` needs from its image, read from the ELF file
 /// `image`: those of its exception records, each in its section or
-/// absolute, and the link symbols of the edge of the image for the case of
-/// kernel memory and of all its parts for the case of the boot memory, which
-/// may end their section.
+/// absolute, and the link symbols of the edge of the image for the cases of
+/// kernel memory and of the object table and of all its parts for the case
+/// of the boot memory, which may end their section.
 fn case_symbols(case: &Case, image: &Path) -> Result<Vec<(String, u64)>, Failure> {
     let (sites, bounds) = match case.judgment {
         Judgment::ColdBootEcho => (Vec::new(), Vec::new()),
         Judgment::Records(exceptions, _) => (symbols_of(exceptions), Vec::new()),
         Judgment::KernelMemory(exceptions, _) => (symbols_of(exceptions), EDGE_SYMBOLS.to_vec()),
         Judgment::BootMemory(_) => (Vec::new(), LINK_SYMBOLS.to_vec()),
+        Judgment::ObjectTable(_) | Judgment::RecordTooLarge => (Vec::new(), EDGE_SYMBOLS.to_vec()),
     };
     let lookups: [(Vec<&str>, Lookup); 2] =
         [(sites, elf::symbol_address), (bounds, elf::bound_address)];
@@ -1733,6 +2020,16 @@ fn run(root: &Path, args: &[String], timing: &Timing, streams: &mut Streams) -> 
                 .into();
             let mut cases = Vec::new();
             let mut outcomes = Vec::new();
+            let (_, default) = images
+                .iter()
+                .find(|(target, _)| *target == DEFAULT_IMAGE)
+                .expect("the default image is built");
+            let notes = Check::of("default image notes", check_notes(root, &default.path));
+            if let Some(detail) = &notes.failure {
+                streams.print(&format!("FAILED default image notes: {detail}"));
+                outcomes.push(Outcome::Fail);
+            }
+            report["notes"] = notes.report();
             for case in &CASES {
                 let (_, image) = images
                     .iter()

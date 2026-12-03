@@ -50,7 +50,9 @@ interrupt wiring acknowledges and ends. The
 feature belongs to the kernel at EL1. Between its boot records the image
 reads the device tree and turns the MMU on with the caches off, through the
 features [`krepi.platform.device-tree`](device-tree.md) and
-[`krepi.kernel.kernel-memory`](../kernel/kernel-memory.md). The feature does
+[`krepi.kernel.kernel-memory`](../kernel/kernel-memory.md), and carves the
+storage of the object table and builds the table, through the feature
+[`krepi.kernel.object-table`](../kernel/object-table.md). The feature does
 not boot a Raspberry Pi 5, start secondary CPUs, turn the caches on or
 handle an exception of EL0.
 
@@ -114,8 +116,9 @@ handle an exception of EL0.
   Arm Cortex-A76 and FP/SIMD trapping. A check that fails panics: the image
   writes `CASXI_PANIC` with the check's message, the location and
   `CASXI_HALTED`, and halts.
-- **Records.** The boot records hold no time or address, and counts only
-  in the count records of the test image of `boot-memory`, which are the
+- **Records.** The boot records hold no time, and counts and addresses
+  only in the count records of the test image of `boot-memory` and the
+  allocation records of the test image of `object-table`, which are the
   same at every cold boot, so every cold boot of an image writes the same
   bytes.
 - **Echo.** Each received byte comes back unchanged; after a carriage return
@@ -216,9 +219,10 @@ input of the walk.
   keep the CPU from halting. The bounds are platform parameters of the
   board, not constants tuned on one machine.
 - The records keep the `CASXI_` names of the prototype's records, which
-  the host tools parse, and hold no time or address, and no count but the
-  counts of the test image of `boot-memory`, which are the same at every
-  cold boot, so that transcripts of cold boots compare byte for byte.
+  the host tools parse, and hold no time, and no count or address but
+  those of the test images of `boot-memory` and `object-table`, which are
+  the same at every cold boot, so that transcripts of cold boots compare
+  byte for byte.
 - The exception vectors are the prototype's: one save path for the 16
   entries, a frame of 304 bytes on `SP_EL1` that the dispatch receives and
   may change, and a return that loads the exception registers and every

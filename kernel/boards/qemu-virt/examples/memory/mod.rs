@@ -1,6 +1,7 @@
-//! What the test images of kernel memory share: the slice of the device
-//! tree that QEMU's loader places at the start of RAM, and the boot wiring
-//! of the board on it, which turns the MMU on with the kernel tables.
+//! What the test images of kernel memory and of the object table share: the
+//! slice of the device tree that QEMU's loader places at the start of RAM,
+//! and the boot wiring of the board on it, which turns the MMU on with the
+//! kernel tables.
 //!
 //! Feature: krepi.platform.device-tree
 //! Feature: krepi.kernel.kernel-memory
@@ -26,7 +27,7 @@ const HEADER_SIZE: usize = 40;
 /// # Panics
 ///
 /// Panics with `device tree size out of bounds` on another `totalsize`.
-fn device_tree() -> &'static [u8] {
+pub fn device_tree() -> &'static [u8] {
     // SAFETY: the 40 bytes at `TREE_BASE` are RAM below the image, where
     // QEMU's loader places the tree, which the CPU reads with the MMU off
     // and which nothing writes while the image runs; a byte slice needs no

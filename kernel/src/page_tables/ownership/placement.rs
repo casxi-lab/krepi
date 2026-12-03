@@ -20,6 +20,14 @@ use super::is_free;
 /// more does not fit in 64 bits.
 const PAGE_LIMIT: u64 = 1 << 52;
 
+impl Choice {
+    /// The pages of the choice, which the caller zeroes through the direct
+    /// map before it passes the choice to `assign`. It writes nothing.
+    pub fn range(&self) -> PhysRange {
+        self.range
+    }
+}
+
 impl<const E: usize, const X: usize> Ownership<E, X> {
     /// The pages that an allocation of `pages` pages, aligned to `alignment`
     /// pages, would take for the owner identity `owner` with `placement`. It

@@ -102,6 +102,14 @@ command.
   of the fdt and page-tables components, the link symbols of the ELF file
   and the size of the tree that QEMU dumps for the machine with `dumpdtb`
   before the runs; a dump that fails ends the case as an error.
+- The cases `object-table` and `object-table-too-large` are new: the first
+  boots three times the test image that writes the pages and ranges of the
+  eight allocations of the storage of the object table, which must be those
+  that the suite computes from the objects contract for the default record
+  of the board, the runner's RAM, the edge of the image and the dumped tree;
+  the second must stop the boot with the panic record of the objects
+  component for a record that does not fit. The check of the notes of the
+  default image with the pinned `llvm-readobj` before the runs is new too.
 - The symbols and the dumped tree that a case reads beside its runs come
   from `case_facts`, which `cargo xtask suite` also calls, with
   `case_inputs` and `judge_records`, to run the cases of this suite from

@@ -208,3 +208,17 @@ fn owners_follow_the_extents_then_the_exclusions_by_kind() {
     assert_eq!(t.owner(0x5fff), Some(held));
     assert_eq!(t.owner(0x6000), None);
 }
+
+/// The range of a choice is the range that `assign` then takes for its
+/// owner: the pages that the caller zeroes between the two.
+#[test]
+fn a_choice_gives_the_pages_that_assign_takes() {
+    let mut t = table::<8>(1, &[(0, 0x8000)], &[(0x1000, 0x1000)]).unwrap();
+    for (placement, start) in [(LOW, 0x2000), (HIGH, 0x6000)] {
+        let c = t.choose(3, 2, 1, placement).unwrap();
+        assert_eq!(c.range(), range(start, 0x2000));
+        let generation = if start == 0x2000 { 1 } else { 2 };
+        let a = t.assign(c, true).unwrap();
+        assert_eq!(a, receipt(1, 3, generation, start, 0x2000));
+    }
+}

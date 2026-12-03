@@ -117,8 +117,8 @@ the direct map after boot.
     `DirectMapPlan`, or a `TableError`;
   - `Ownership::<E, X>::new(arena, banks, exclusions)`,
     `choose(owner, pages, alignment, placement)`, which gives a `Choice`,
-    and `assign(choice, zeroed)`, which gives an `Allocation`, or an
-    `OwnershipError`;
+    whose `range` gives the pages to zero, and `assign(choice, zeroed)`,
+    which gives an `Allocation`, or an `OwnershipError`;
   - the value types that they take and give, `Kind`, `LayoutKind`,
     `LayoutRange`, `Layout`, `Step`, `WritePlan`, `Exclusion`, `Excluder`,
     `Placement`, `Direction` and `Allocation`, and the constants `ENTRIES`,
@@ -155,8 +155,8 @@ the direct map after boot.
 - **Boot wiring.** `krepi_qemu_virt::boot_memory::wire(tree)`, `unsafe`,
   which the QEMU virt images call once on the boot CPU with the MMU off and
   which returns `Wired`: the span of the tree, the link symbols, the
-  physical address size, the counts of the two plans and the boot memory
-  map.
+  physical address size, the counts of the two plans, the boot memory map
+  and the page ownership table of the kernel root.
 - **Host tests.** `cargo test --locked --manifest-path kernel/Cargo.toml
   -p krepi-kernel` runs the tests of the module, and `-p krepi-arch` and
   `-p krepi-qemu-virt` those of the adapter and of the boot wiring. With

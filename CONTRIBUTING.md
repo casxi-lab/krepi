@@ -95,10 +95,11 @@ month and on a manual run.
 
 `cargo xtask qemu-boot` is the QEMU boot suite of the kernel: it builds the
 QEMU virt default image and the test images in `kernel/`, boots the default
-image three times, the test image of the boot memory three times and each
-other test image once on QEMU virt through the QEMU runner, sends the default
-image serial input and judges each transcript against the fixed records of the
-boot contract and the counts of the memory contracts, and writes the receipts
+image three times, the test images of the boot memory and of the object table
+three times each and each other test image once on QEMU virt through the QEMU
+runner, sends the default image serial input and judges each transcript
+against the fixed records of the boot contract, the counts of the memory
+contracts and the allocations of the objects contract, and writes the receipts
 of the runs and of the suite into a new directory below `artifacts/`. Before
 proposing a change to the kernel workspace or to the suite, run it after the
 check. [Testing](docs/conventions/testing.md#entry-points) describes it.
