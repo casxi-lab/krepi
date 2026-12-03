@@ -14,9 +14,10 @@
 //! ownership table and the kernel tables and turns the MMU on with the
 //! caches off, carves the storage of the object table for the default
 //! capacity record of the board and builds the table, writes its ready
-//! record and echoes every byte that it receives. Its exception dispatch reports every exception that the vectors
-//! take and halts. It holds no diagnostic operation, fault probe or command
-//! that a received byte triggers.
+//! record and echoes every byte that it receives. Its exception dispatch
+//! reports every exception that the vectors take and halts. It holds no
+//! diagnostic operation, fault probe or command that a received byte
+//! triggers.
 //!
 //! The image runs only on the bare-metal target. On the host, where the
 //! repository checks build and lint the crate, the binary is an empty
@@ -186,15 +187,17 @@ mod image {
     ///
     /// # Panics
     ///
-    /// Panics with `objects: InvalidConfiguration` when the items do not
-    /// fit the range or the range has no address in the direct map.
+    /// Panics with `object storage rejected` when the items do not fit the
+    /// range or the range has no address in the direct map; neither happens
+    /// while the item sizes of the core hold the slots and the direct map
+    /// maps every usable range.
     fn place<T>(range: PhysRange, count: u64) -> (*mut T, usize) {
         let bytes = count.checked_mul(size_of::<T>() as u64);
         let address = direct_address(range);
         let (Some(bytes), Some(address)) = (bytes, address) else {
-            panic!("objects: InvalidConfiguration")
+            panic!("object storage rejected")
         };
-        assert!(bytes <= range.size(), "objects: InvalidConfiguration");
+        assert!(bytes <= range.size(), "object storage rejected");
         (
             ptr::with_exposed_provenance_mut(address as usize),
             count as usize,
