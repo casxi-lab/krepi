@@ -195,7 +195,10 @@ mod image {
             panic!("objects: InvalidConfiguration")
         };
         assert!(bytes <= range.size(), "objects: InvalidConfiguration");
-        (ptr::with_exposed_provenance_mut(address as usize), count as usize)
+        (
+            ptr::with_exposed_provenance_mut(address as usize),
+            count as usize,
+        )
     }
 
     /// The storage of the object table for [`DEFAULT_CAPACITIES`]: the boot
@@ -216,8 +219,16 @@ mod image {
         // pages of the page ownership table are used by nothing else, and
         // `tree` is the tree of the wiring.
         let carved = unsafe { object_table::carve(tree, memory, &record) };
-        let [processes, threads, endpoints, notifications, grants, tables, regions, buffers] =
-            carved.ranges;
+        let [
+            processes,
+            threads,
+            endpoints,
+            notifications,
+            grants,
+            tables,
+            regions,
+            buffers,
+        ] = carved.ranges;
         let processes = place::<ProcessSlot>(processes, record.processes.into());
         let threads = place::<ObjectSlot>(threads, record.threads.into());
         let endpoints = place::<ObjectSlot>(endpoints, record.endpoints.into());
