@@ -702,7 +702,7 @@ its `file` in the directory, its `bytes`, the SHA-256 of the file as
 written (`sha256`) and the `commit` that `git rev-parse HEAD` names. The
 first image is the test image, named `test-elf`, in the file
 `test-elf.elf`; then come the kernel images that `cargo xtask qemu-boot`
-boots, the default image `krepi-qemu-virt` and the 13 test images of its
+boots, the default image `krepi-qemu-virt` and the 15 test images of its
 cases, each named by its Cargo target and written to `<target>.elf`. The
 command builds them once, with the build command of that suite in
 `kernel/`, described below, passing on the standard error of the build, and
@@ -743,9 +743,10 @@ with such a case lists the cases of the QEMU boot suite in their order and
 no other case. The suite `test-elf` boots the test image and lists no
 paths; its case `boot` is a smoke case of one run, and `repeat`, a slow
 case, makes three. The suite `qemu-boot` boots the default image, lists the
-path `kernel/` and holds the 14 cases of `cargo xtask qemu-boot`, none of
+path `kernel/` and holds the 16 cases of `cargo xtask qemu-boot`, none of
 them smoke or slow, each but `cold-boot-echo` with the image of its case,
-and of one run but `cold-boot-echo` and `boot-memory`, which make three.
+and of one run but `cold-boot-echo`, `boot-memory` and `object-table`, which
+make three.
 
 `cargo xtask suite` runs the cases of `suites.toml` on QEMU virt through the
 library entry of the QEMU runner, with the command line of
@@ -781,8 +782,9 @@ than one run also needs equal exit reasons and identical transcripts. A
 case of a kernel image runs as `cargo xtask qemu-boot` runs it, on the
 machine of its case and with its input, each run ending at its window, and
 is judged by the records of that suite, described below, with the symbols
-of its image and, for `boot-memory`, the device tree that QEMU dumps into
-`<suite>/`, both taken before its runs, so that a failure there ends the
+of its image and, for `boot-memory`, `object-table` and
+`object-table-too-large`, the device tree that QEMU dumps into `<suite>/`,
+both taken before its runs, so that a failure there ends the
 case as `ERROR` without a run. Each run writes the directory
 `<suite>/<case>-<n>` of `cargo xtask qemu`. The command writes the report
 `summary.json` into the new directory `--output-dir`, by default
@@ -809,7 +811,7 @@ receipts and transcripts and weakened forms of them; the command on a fake
 QEMU, a shell script that prints a line and exits; and a case of a kernel
 image on a fake QEMU that writes its records and runs until the runner
 stops it at a shortened window. A test of the `xtask` binary runs
-`cargo xtask image`, whose record must hold the 19 images, and then
+`cargo xtask image`, whose record must hold the 21 images, and then
 `cargo xtask suite --base HEAD`, which runs only the smoke case, on the test
 image by its digest, and with another digest, with the QEMU of the host, as
 the image and suite jobs of CI do.
@@ -937,7 +939,8 @@ krepi-qemu-virt --example el1-brk --example injected-serror --example
 el1-fp-trap --example timer-irq --example irq-registers --example
 sp-el0-brk --example unexpected-irq --example clean-code-to-pou --example
 invalidate-to-poc --example invalidate-tlb-page --example code-publication
---example boot-memory --example kernel-memory
+--example boot-memory --example kernel-memory --example object-table
+--example object-table-too-large
 --message-format=json-render-diagnostics` in `kernel/`, where
 the `.cargo/config.toml` of the repository root gives the target its flags,
 takes each image from Cargo's artifact message and records `rustc -vV`.
@@ -945,8 +948,14 @@ The test images are the examples of `kernel/boards/qemu-virt/examples`:
 each links the production code of the default image and adds its own
 `kernel_main`, exception dispatch and trigger sequence, and on the host it
 is an empty program. The default image and the test images of
-`boot-memory` and `kernel-memory` run the boot wiring of the board, which
-turns the MMU on with the caches off. The cases run in order, each run in a
+`boot-memory`, `kernel-memory`, `object-table` and `object-table-too-large`
+run the boot wiring of memory of the board, which turns the MMU on with the
+caches off; the default image and the test images of the object table then
+run the boot wiring of the object table. Before the runs, the
+`llvm-readobj` of the `llvm-tools` component of the pinned toolchain reads
+the notes of the default image with `--notes`; the suite fails unless it
+lists the GNU build-id note without a warning, which the tool gives, still
+with status 0, for a note section aligned to more than 4 or 8 bytes. The cases run in order, each run in a
 new QEMU process
 with the command line of `cargo xtask qemu` and the host clock, with a
 window of 20 s and a limit of 4,096 bytes of serial output, the QEMU virt
@@ -1006,15 +1015,31 @@ page-tables contract, for the runner's RAM, the seven link symbols of the
 ELF file and the `totalsize` of the device tree that QEMU builds for the
 machine, which the suite has QEMU dump with the machine option `dumpdtb`
 before the runs, so that the expectation does not rest on the parse under
-test; a dump that fails ends the case as `ERROR`. The expected
-records are written into the suite from the contract and the exception
-classes of the Arm Architecture Reference Manual; each record and each
-self-check is a check of its own.
+test; a dump that fails ends the case as `ERROR`. The case `object-table`
+runs its test image three times on the runner's machine and passes when
+each run holds the start record, the eight allocation records
+`CASXI_ALLOCATION name=<allocation> pages=<n> start=0x<16> end=0x<16>` in
+their order, the self-check `object-table` with no failure and
+`CASXI_RESUMED`, and when the three transcripts are identical. The pages
+and ranges must be those that the suite computes from the
+[objects contract](../domains/objects-capabilities/objects/contract.md#storage-carved-at-boot)
+for the default capacity record of the board, one CPU, the runner's RAM,
+the edge of the image in its ELF file and the dumped tree: the free pages
+are the usable ranges below and above the image, the record must pass
+check 5 on them, and each allocation takes, in its order, the first pages
+of the lowest free range that holds it. The case `object-table-too-large`
+runs its test image once and passes when the run holds the start record,
+an empty line, `CASXI_PANIC objects: InsufficientMemory`, its
+`CASXI_PANIC_LOCATION` and `CASXI_HALTED`, and when its record, the default
+record with 65,536 capability slots for each process, fails check 5 by the
+same computation. The expected records are written into the suite from the
+contract and the exception classes of the Arm Architecture Reference
+Manual; each record and each self-check is a check of its own.
 
 Each run writes a directory `<case>-<n>` with the files and the receipt of
-`cargo xtask qemu`, and the dump of `boot-memory` writes
-`boot-memory-tree.dtb`, with QEMU's standard error in
-`boot-memory-tree.log`; the receipt of a run of `cold-boot-echo` has one more
+`cargo xtask qemu`, and the dumps of `boot-memory`, `object-table` and
+`object-table-too-large` write `<case>-tree.dtb`, with QEMU's standard error
+in `<case>-tree.log`; the receipt of a run of `cold-boot-echo` has one more
 key, `input`: for each input, its trigger `after` and its `bytes`, in the
 escapes of `<[u8]>::escape_ascii`, and `sent_at`, the count of serial bytes
 that had arrived when the runner sent it, or null when it did not. A send
@@ -1026,8 +1051,8 @@ sorted keys, into the new directory `--output-dir`, by default
 and end times, the commit, the GitHub Actions run (`GITHUB_RUN_ID`,
 `GITHUB_RUN_ATTEMPT`, `GITHUB_EVENT_NAME`, `GITHUB_REF`, `GITHUB_SHA`, null
 outside CI), the toolchain, the build with its command and exit code, the
-images by target with their path, size and SHA-256 digest, and each case
-with its criterion, image, machine, each run's directory, exit reason and
+images by target with their path, size and SHA-256 digest, the check of
+the notes of the default image as `notes`, and each case with its criterion, image, machine, each run's directory, exit reason and
 the digests of its receipt and transcript, and each check with its status
 and, when it failed, why. `--qemu` names the QEMU executable as for
 `cargo xtask qemu`. The command prints a line for each run, each failed

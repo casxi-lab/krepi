@@ -82,8 +82,8 @@ cargo xtask formal check
 ```
 
 The QEMU boot suite builds the default image and the test images, boots
-the default image and the test image of the boot memory three times each
-and every other test image once on QEMU virt; the
+the default image and the test images of the boot memory and of the object
+table three times each and every other test image once on QEMU virt; the
 default image can also be built in `kernel/` and run with the QEMU runner,
 which records its serial output until the timeout:
 
