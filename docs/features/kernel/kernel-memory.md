@@ -117,8 +117,8 @@ the direct map after boot.
     `DirectMapPlan`, or a `TableError`;
   - `Ownership::<E, X>::new(arena, banks, exclusions)`,
     `choose(owner, pages, alignment, placement)`, which gives a `Choice`,
-    and `assign(choice, zeroed)`, which gives an `Allocation`, or an
-    `OwnershipError`;
+    whose `range` gives the pages to zero, and `assign(choice, zeroed)`,
+    which gives an `Allocation`, or an `OwnershipError`;
   - the value types that they take and give, `Kind`, `LayoutKind`,
     `LayoutRange`, `Layout`, `Step`, `WritePlan`, `Exclusion`, `Excluder`,
     `Placement`, `Direction` and `Allocation`, and the constants `ENTRIES`,
