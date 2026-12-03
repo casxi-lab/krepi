@@ -389,7 +389,7 @@ the 3-minute limit of that pull, so that the uploads still run when the
 command takes too long: the check has 15 minutes of the 17 of the job
 `cargo xtask check` and 12 of the 17 of the job `formal step` on the pull
 request and main lines and 38 of 43 on the full and nightly lines.
-`cargo xtask qemu-boot` has such a deadline too, 8 minutes of the 10 of its
+`cargo xtask qemu-boot` has such a deadline too, 9 minutes of the 11 of its
 job. The step starts the command as the last command of its
 script with `exec bash .github/scripts/deadline.sh`, so that this script is
 the process of the step and receives the signals with which the runner stops
@@ -416,7 +416,7 @@ it on `main` records the run whose ID it takes. Unit tests of the check read
 the committed workflows and hold them to these limits, to the label of the
 full line as its only trigger, to `--slow` in the full and nightly lines
 only, to the one job named `cargo xtask check` and the summary of the pull
-request line, to the QEMU boot suite in a job of its own with a limit of 10
+request line, to the QEMU boot suite in a job of its own with a limit of 11
 minutes, which the summary waits for, to the formal step in the job
 `formal step` with a limit of 17 minutes, which the summary waits for too,
 to each lane of the check in exactly one job of that line and to no pull of

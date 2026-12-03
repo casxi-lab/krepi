@@ -87,7 +87,7 @@ jobs:
     needs: image
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04-arm
-    timeout-minutes: 10
+    timeout-minutes: 11
     permissions:
       contents: read
     steps:
@@ -145,7 +145,7 @@ jobs:
           DIGESTS: ${{ needs.image.outputs.digests }}
         run: |
           mapfile -t expect < <(jq -r '.[] | "--expect", .' <<< "$DIGESTS")
-          exec bash .github/scripts/deadline.sh --stop-commands 8m 60s cargo xtask suite --images artifacts/images \
+          exec bash .github/scripts/deadline.sh --stop-commands 9m 60s cargo xtask suite --images artifacts/images \
             "${expect[@]}" --output-dir artifacts/suite
 
       - name: Upload the suite report

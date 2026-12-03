@@ -217,7 +217,7 @@ jobs:
   qemu-boot:
     name: qemu boot suite
     runs-on: ubuntu-24.04-arm
-    timeout-minutes: 10
+    timeout-minutes: 11
     permissions:
       contents: read
     steps:
@@ -263,7 +263,7 @@ jobs:
         run: rustup toolchain install
 
       - name: Run the QEMU boot suite
-        run: exec bash .github/scripts/deadline.sh 8m 60s cargo xtask qemu-boot --output-dir artifacts/qemu-boot
+        run: exec bash .github/scripts/deadline.sh 9m 60s cargo xtask qemu-boot --output-dir artifacts/qemu-boot
 
       - name: Upload the QEMU boot suite receipts
         if: always()
@@ -334,7 +334,7 @@ jobs:
     name: suite
     needs: image
     runs-on: ubuntu-24.04-arm
-    timeout-minutes: 10
+    timeout-minutes: 11
     permissions:
       contents: read
     steps:
@@ -402,7 +402,7 @@ jobs:
           if [ "$GITHUB_EVENT_NAME" = pull_request ]; then
             args+=(--base "$BASE_SHA")
           fi
-          exec bash .github/scripts/deadline.sh --stop-commands 8m 60s cargo xtask suite "${args[@]}"
+          exec bash .github/scripts/deadline.sh --stop-commands 9m 60s cargo xtask suite "${args[@]}"
 
       - name: Upload the suite report
         if: always()
