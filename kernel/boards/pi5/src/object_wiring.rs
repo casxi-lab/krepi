@@ -52,6 +52,9 @@ use {
     },
 };
 
+#[cfg(test)]
+mod tests;
+
 /// The bytes of the object part of a capacity record.
 pub const RECORD_BYTES: usize = 48;
 

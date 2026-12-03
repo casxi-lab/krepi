@@ -62,8 +62,9 @@ const TABLE_POOL: u64 = 32;
 /// The fields of the default record of the QEMU virt board: 64 processes,
 /// 256 threads, endpoints, notifications and capability slots, 32 device
 /// grants, 64 VM regions and a control reserve of one process and one
-/// thread. The host tests of the board crate hold its `DEFAULT_CAPACITIES`
-/// equal to these values, which they read from this line.
+/// thread. The host tests of the board crates of QEMU virt and of the
+/// Raspberry Pi 5, whose default records take these values, hold their
+/// `DEFAULT_CAPACITIES` equal to them, which they read from this line.
 const QEMU_VIRT_DEFAULTS: [u32; 12] = [64, 256, 256, 256, 32, 256, 64, 1, 1, 0, 0, 0];
 
 /// The fields of a record in the notation of the vectors: every capacity 1,
