@@ -38,6 +38,8 @@
 #[cfg(test)]
 mod ci;
 mod formal;
+#[cfg(test)]
+mod hook;
 mod lanes;
 pub mod ledger;
 
