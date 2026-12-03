@@ -201,3 +201,88 @@ values = [
   { field = "abort_lr", line = '^CASXI_TRACE class=sync .* lr=(?P<value>0x[0-9a-f]{16}) ' },
   { field = "abort_returns", line = '^CASXI_TRACE class=sync .* returns=(?P<value>[0-9a-fx,]+)$' },
 ]
+
+# The Raspberry Pi 5 test build of the object table of the image artifact of
+# a CI run, with the config.txt of its board crate: three cold boots from the
+# network. Each cold boot runs the hand-over and the boot wiring of the
+# object table with the default capacity record of the board and writes, in
+# this order: the boot record with the build-id; the start record; the
+# device tree at the device_tree_address of config.txt; the RAM banks and the
+# firmware reservations of the boot memory map; the eight allocations of the
+# storage of the object table in their order, each with the pages that the
+# objects contract computes for the default record and the four CPUs of the
+# board and with its physical range; the self-check of the table without a
+# failure; and the end record. No panic, exception, failed console write,
+# halt or failed step of the hand-over may appear. The values record the
+# build-id, the tree and the range of each allocation. The markers do not
+# judge the ranges: the ignored host test object_wiring::tests::board_run of
+# the board crate holds the three cold boots of a receipt against each other
+# and against the ranges that the objects contract gives for the RAM banks
+# and the firmware reservations that they write, the tree and the link
+# symbols of the ELF of the same CI run.
+[[entries]]
+name = "pi5-object-table"
+image = "pi5-object-table"
+build = "test"
+config_txt = "kernel/boards/pi5/config.txt"
+kernel_name = "krepi-pi5.img"
+cold_boots = 3
+boot_timeout_ms = 60000
+end = { marker = "resumed" }
+sends = false
+markers = [
+  { name = "boot", line = '^CASXI_BOOT kernel=krepi board=raspberry-pi-5 el=1 build=[0-9a-f]{40}$' },
+  { name = "test", line = '^CASXI_TEST image=pi5-object-table$' },
+  { name = "tree", line = '^CASXI_DTB address=0x0000000010000000 bytes=[0-9]+ banks=[0-9]+ ram=[0-9]+$' },
+  { name = "ram", line = '^CASXI_RAM start=0x[0-9a-f]{16} end=0x[0-9a-f]{16}$' },
+  { name = "reserved", line = '^CASXI_RESERVED start=0x[0-9a-f]{16} end=0x[0-9a-f]{16}$' },
+  { name = "processes", line = '^CASXI_ALLOCATION name=processes pages=4 start=0x[0-9a-f]{16} end=0x[0-9a-f]{16}$' },
+  { name = "threads", line = '^CASXI_ALLOCATION name=threads pages=4 start=0x[0-9a-f]{16} end=0x[0-9a-f]{16}$' },
+  { name = "endpoints", line = '^CASXI_ALLOCATION name=endpoints pages=4 start=0x[0-9a-f]{16} end=0x[0-9a-f]{16}$' },
+  { name = "notifications", line = '^CASXI_ALLOCATION name=notifications pages=4 start=0x[0-9a-f]{16} end=0x[0-9a-f]{16}$' },
+  { name = "device_grants", line = '^CASXI_ALLOCATION name=device-grants pages=1 start=0x[0-9a-f]{16} end=0x[0-9a-f]{16}$' },
+  { name = "capability_tables", line = '^CASXI_ALLOCATION name=capability-tables pages=128 start=0x[0-9a-f]{16} end=0x[0-9a-f]{16}$' },
+  { name = "region_tables", line = '^CASXI_ALLOCATION name=region-tables pages=64 start=0x[0-9a-f]{16} end=0x[0-9a-f]{16}$' },
+  { name = "write_sets", line = '^CASXI_ALLOCATION name=write-sets pages=16 start=0x[0-9a-f]{16} end=0x[0-9a-f]{16}$' },
+  { name = "allocation", line = '^CASXI_ALLOCATION ' },
+  { name = "check", line = '^CASXI_CHECK name=object-table failures=0x0{16}$' },
+  { name = "resumed", line = '^CASXI_RESUMED$' },
+]
+expect = [
+  { marker = "board.network_boot", min = 1 },
+  { marker = "board.sd_boot", count = 0 },
+  { marker = "board.recovery", count = 0 },
+  { marker = "board.eeprom_write", count = 0 },
+  { marker = "board.eeprom_updated", count = 0 },
+  { marker = "boot", count = 1 },
+  { marker = "test", count = 1 },
+  { marker = "tree", count = 1 },
+  { marker = "ram", min = 1 },
+  { marker = "processes", count = 1 },
+  { marker = "threads", count = 1 },
+  { marker = "endpoints", count = 1 },
+  { marker = "notifications", count = 1 },
+  { marker = "device_grants", count = 1 },
+  { marker = "capability_tables", count = 1 },
+  { marker = "region_tables", count = 1 },
+  { marker = "write_sets", count = 1 },
+  { marker = "allocation", count = 8 },
+  { marker = "check", count = 1 },
+  { marker = "resumed", count = 1 },
+]
+order = [
+  { markers = ["board.os_start", "boot", "test", "tree", "ram", "processes", "threads", "endpoints", "notifications", "device_grants", "capability_tables", "region_tables", "write_sets", "check", "resumed"] },
+]
+forbid = [{ line = '^CASXI_(PANIC|EXCEPTION|UART_FAIL|HALTED|HANDOVER_FAIL)' }]
+values = [
+  { field = "build", line = '^CASXI_BOOT kernel=krepi board=raspberry-pi-5 el=1 build=(?P<value>[0-9a-f]{40})$' },
+  { field = "tree", line = '^CASXI_DTB (?P<value>address=.+)$' },
+  { field = "processes", line = '^CASXI_ALLOCATION name=processes pages=[0-9]+ (?P<value>start=0x[0-9a-f]{16} end=0x[0-9a-f]{16})$' },
+  { field = "threads", line = '^CASXI_ALLOCATION name=threads pages=[0-9]+ (?P<value>start=0x[0-9a-f]{16} end=0x[0-9a-f]{16})$' },
+  { field = "endpoints", line = '^CASXI_ALLOCATION name=endpoints pages=[0-9]+ (?P<value>start=0x[0-9a-f]{16} end=0x[0-9a-f]{16})$' },
+  { field = "notifications", line = '^CASXI_ALLOCATION name=notifications pages=[0-9]+ (?P<value>start=0x[0-9a-f]{16} end=0x[0-9a-f]{16})$' },
+  { field = "device_grants", line = '^CASXI_ALLOCATION name=device-grants pages=[0-9]+ (?P<value>start=0x[0-9a-f]{16} end=0x[0-9a-f]{16})$' },
+  { field = "capability_tables", line = '^CASXI_ALLOCATION name=capability-tables pages=[0-9]+ (?P<value>start=0x[0-9a-f]{16} end=0x[0-9a-f]{16})$' },
+  { field = "region_tables", line = '^CASXI_ALLOCATION name=region-tables pages=[0-9]+ (?P<value>start=0x[0-9a-f]{16} end=0x[0-9a-f]{16})$' },
+  { field = "write_sets", line = '^CASXI_ALLOCATION name=write-sets pages=[0-9]+ (?P<value>start=0x[0-9a-f]{16} end=0x[0-9a-f]{16})$' },
+]
