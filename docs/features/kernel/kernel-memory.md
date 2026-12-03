@@ -96,10 +96,12 @@ sets on the boot CPU and turns the MMU on with the caches off, in the
 default image and in the test images of its QEMU cases; on the Raspberry
 Pi 5 the hand-over of its board crate builds the two sets and turns the MMU
 on with the caches on, as
-[`krepi.platform.pi5-boot`](../platform/pi5-boot.md) describes. The
-feature does not manage the address spaces of processes, their ASIDs, VM
-objects or the authority to map device registers, and it never changes
-the direct map after boot.
+[`krepi.platform.pi5-boot`](../platform/pi5-boot.md) describes. On the
+Raspberry Pi 5 the boot wiring of the object table builds the page
+ownership table of the kernel root from the boot memory map of the
+hand-over. The feature does not manage the address spaces of processes,
+their ASIDs, VM objects or the authority to map device registers, and it
+never changes the direct map after boot.
 
 ## Interface
 

@@ -34,9 +34,12 @@
 //! record, so that one board run shows the readings of every step. When
 //! every check and the interrupt passed, the image carves the storage of
 //! the object table for the default capacity record of the board and builds
-//! the table before its ready record; this writes no record, and a check of
-//! the record or an allocation that fails panics with the error of the
-//! objects component.
+//! the table before its ready record; this writes no record, and a step
+//! that fails panics with its static message: `invalid device tree` or
+//! `CPU nodes rejected` for the CPU nodes of the tree, `page ownership table
+//! rejected`, `objects: <error>` with the error of the objects component for
+//! a check of the record, an allocation or the table, and `object storage
+//! rejected`.
 //!
 //! The image runs only on the bare-metal target. On the host, where the
 //! repository checks build and lint the crate, the binary is an empty

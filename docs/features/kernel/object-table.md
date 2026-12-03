@@ -206,9 +206,9 @@ a second gives `QuotaExceeded` before any write.
 - `kernel/boards/pi5/src/object_wiring.rs` and
   `kernel/boards/pi5/src/main.rs`: the same for the Raspberry Pi 5, with
   the CPU profile of the board and the page ownership table of the kernel
-  root, which the wiring builds from the boot memory map of the hand-over
-  and keeps in a static; the default image builds the table after its
-  checks with the caches on and before its ready record. The test build
+  root, which the wiring builds from the boot memory map of the hand-over,
+  keeps in a static and hands on; the default image builds the table after
+  its checks with the caches on and before its ready record. The test build
   `kernel/boards/pi5/examples/pi5-object-table.rs` writes the boot memory
   map and the allocations.
 
@@ -269,16 +269,25 @@ a second gives `QuotaExceeded` before any write.
   transcript against its markers: the records in order, the eight
   allocations with the pages of the default record for four CPUs, the
   table built and no panic or exception; it records the range of each
-  allocation. The ignored test of `object_wiring::tests::board_run` then
-  reads the serial output of the three cold boots of its receipt from the
-  directory that `KREPI_PI5_OBJECT_TABLE_RUN` names and the ELF of the same
-  CI run from `KREPI_PI5_OBJECT_TABLE_ELF`, and requires the three to be
-  identical and equal to the records that a model of the contract gives
-  for the RAM banks and the firmware reservations that the build wrote, as
-  the device tree of the firmware gives them, the tree and the image
-  between `__text_start` and `__image_end` of the ELF, with the build-id of
-  the ELF. A run shows the carving on that board, its firmware and its RAM,
-  not on another model, and takes no object from the table.
+  allocation. After `CASXI_DTB` the build writes the boot memory map,
+  `CASXI_RAM start=0x<16> end=0x<16>` for each RAM bank and
+  `CASXI_RESERVED start=0x<16> end=0x<16>` for the pages of each firmware
+  reservation, and then `CASXI_ALLOCATION name=<allocation> pages=<n>
+  start=0x<16> end=0x<16>` for each allocation in its order. The ignored
+  test of `object_wiring::tests::board_run` then reads the serial output
+  of the three cold boots of its receipt from the directory that
+  `KREPI_PI5_OBJECT_TABLE_RUN` names and the ELF of the same CI run from
+  `KREPI_PI5_OBJECT_TABLE_ELF`, and requires the three to be identical and
+  equal to the records that a model of the contract gives for the RAM
+  banks and the firmware reservations that the build wrote, as the device
+  tree of the firmware gives them, the tree and the image between
+  `__text_start` and `__image_end` of the ELF, with the build-id of the
+  ELF. It takes the boot memory map from the records of the build and
+  checks it only against the number of banks and the bytes of RAM of
+  `CASXI_DTB`, not against the tree; the pages of the allocations are
+  those of the checks of the core, which the markers of the entry pin on
+  their own. A run shows the carving on that board, its firmware and its
+  RAM, not on another model, and takes no object from the table.
 - **Proofs.** The target `objects` of `verification/targets.json` is
   planned, with the 19 functions of the contract's entry table as its roots;
   no theorem about the code is registered.
@@ -294,8 +303,8 @@ a second gives `QuotaExceeded` before any write.
   runner's machine, PSCI over HVC with one, two or four CPUs; on a machine
   with another CPU count or conduit it stops the boot with
   `CPU nodes rejected`. That of the Raspberry Pi 5 requires PSCI over SMC
-  with four CPUs and carves a write-set buffer for each, while only CPU 0
-  runs.
+  with four CPUs, and stops the boot with `CPU nodes rejected` otherwise,
+  and carves a write-set buffer for each, while only CPU 0 runs.
 - No module of the core composes the entries: the creation, capabilities,
   lifecycle and scheduler components and the per-CPU adapter that lends the
   buffer are not implemented.
