@@ -42,11 +42,14 @@ defaults:
     shell: bash
 
 jobs:
+  # The data of a month take one request for each run, at 0.4 to 0.8 s a
+  # request, and a busy month has several thousand runs; the limit leaves
+  # room for them and for the tries again of the requests that fail.
   summary:
     name: usage summary
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04-arm
-    timeout-minutes: 60
+    timeout-minutes: 120
     permissions:
       actions: read
       contents: read
@@ -94,8 +97,12 @@ jobs:
             echo "partial=$partial"
           } >> "$GITHUB_OUTPUT"
 
-      # A request that fails names its repository or package and fails the
-      # step; the token does not reach a repository that it cannot read.
+      # A request to the API that fails is tried again three times, after 10,
+      # 20 and 40 s, since among the thousands of requests of a month the API
+      # now and then answers one with a server error; curl tries a request to
+      # the registry again on a timeout or a server error. A request that
+      # still fails names what it reads and fails the step. The token does not
+      # reach a repository that it cannot read.
       - name: Read the usage
         env:
           GH_TOKEN: ${{ github.token }}
@@ -111,13 +118,25 @@ jobs:
           trap 'echo "::$token::"' EXIT
           data=artifacts/usage/api
           mkdir -p "$data"
-          read_api() { # <repository> <API path> <jq filter>
-            if ! gh api --paginate "$2" --jq "$3"; then
-              echo "cannot read $1 with the token of the workflow: $2" >&2
-              return 1
-            fi
+          # Each try writes its answer to a file first, since gh prints the
+          # pages read before a failure and the body of an error answer, so
+          # that a try that fails adds nothing to the data.
+          read_api() { # <what it reads> <API path> <jq filter>
+            local tries=4 try
+            for ((try = 1; ; try++)); do
+              if gh api --paginate "$2" --jq "$3" > "$data/answer.jsonl"; then
+                cat "$data/answer.jsonl"
+                return
+              fi
+              if ((try == tries)); then
+                echo "cannot read $1 with the token of the workflow: $2" >&2
+                return 1
+              fi
+              echo "reading $1 again, try $((try + 1)) of $tries: $2" >&2
+              sleep $((10 * 2 ** (try - 1)))
+            done
           }
-          rate() { gh api rate_limit --jq '.resources.core | {limit, remaining}'; }
+          rate() { read_api "the rate limit" rate_limit '.resources.core | {limit, remaining}'; }
           rate > "$data/rate-before.json"
           days=()
           for ((day = START; day < END; day += 86400)); do
@@ -165,14 +184,14 @@ jobs:
           types="$types,application/vnd.docker.distribution.manifest.v2+json"
           : > "$data/packages.jsonl"
           registry() { # <registry path>, for $package with the pull token $pull
-            if ! curl -fsS -H "Authorization: Bearer $pull" -H "Accept: $types" "https://ghcr.io/v2/$package/$1"; then
+            if ! curl -fsS --retry 3 -H "Authorization: Bearer $pull" -H "Accept: $types" "https://ghcr.io/v2/$package/$1"; then
               echo "cannot read the package $package from the registry: $1" >&2
               return 1
             fi
           }
           for package in $PACKAGES; do
             url="https://ghcr.io/token?scope=repository:$package:pull&service=ghcr.io"
-            if ! pull=$(curl -fsS "$url" | jq -er .token); then
+            if ! pull=$(curl -fsS --retry 3 "$url" | jq -er .token); then
               echo "cannot read the package $package from the registry: no pull token" >&2
               exit 1
             fi

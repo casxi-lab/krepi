@@ -574,14 +574,23 @@ one query for each day, among them the runs of dynamic workflows such as
 code scanning, the jobs of every attempt of each run, the artifacts that
 have not expired and the cache usage, and with an anonymous pull token of
 the container registry the tags of the package `casxi-lab/krepi-formal` and
-the config and layers of their manifests. A request that fails names its
-repository or package and fails the run. Text from the API goes only through
-files and `jq`, and workflow commands are off while the data is read.
+the config and layers of their manifests. A request to the API that fails
+is tried again three times, after 10, 20 and 40 s; each try writes its
+answer to a file first, since `gh` prints the pages read before a failure
+and the body of an error answer, so that a try that fails adds nothing to
+the data. curl tries a request to the registry again three times, after 1,
+2 and 4 s, when it times out or the registry answers with a server error. A
+request that still fails names what it reads and fails the run. The job has
+120 minutes: the data of a month take one request for each run, at 0.4 to
+0.8 s a request, and a busy month has several thousand runs. Text from the
+API goes only through files and `jq`, and workflow commands are off while
+the data is read.
 `cargo xtask usage`, described below, writes the summary, which goes to the
 summary page of the run, and the data and the summary are uploaded as
 `usage-<month>-<run>-<attempt>`. A unit test holds the workflow to its
-schedule and its manual run, its condition on `main`, its read permissions
-and the commands that are off while it reads.
+schedule and its manual run, its condition on `main`, its limit of 120
+minutes, its read permissions, the commands that are off while it reads and
+the retries of its requests.
 
 `cargo xtask serial-capture --port <tty>` records what a board sends over a
 serial port, such as the UART of a Pi 5 behind a USB serial adapter, without

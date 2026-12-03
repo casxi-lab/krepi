@@ -3899,6 +3899,8 @@ fn the_usage_workflow_runs_monthly_and_by_hand_with_read_permissions() {
     assert_eq!(all.len(), 1);
     let (_, job) = all[0];
     assert!(on_main(job));
+    // Room for the several thousand requests of a busy month.
+    assert_eq!(job["timeout-minutes"].as_i64(), Some(120));
     let permissions = job["permissions"].as_hash().expect("the permissions");
     assert!(!permissions.is_empty());
     for (scope, level) in permissions {
@@ -3923,6 +3925,20 @@ fn the_usage_workflow_runs_monthly_and_by_hand_with_read_permissions() {
     assert!(read.contains("/actions/runs?created="));
     assert!(read.contains("jobs?filter=all"));
     assert!(read.contains("https://ghcr.io/token?scope=repository:$package:pull"));
+    // Every request to the API goes through the one function that tries a
+    // failed request again three times, each try into a file first, and
+    // every request to the registry through curl with its retries.
+    assert_eq!(read.matches("gh api ").count(), 1, "{read}");
+    assert!(read.contains("local tries=4 try"));
+    assert!(
+        read.contains("if gh api --paginate \"$2\" --jq \"$3\" > \"$data/answer.jsonl\"; then")
+    );
+    assert!(read.contains("sleep $((10 * 2 ** (try - 1)))"));
+    let curls: Vec<&str> = read.lines().filter(|line| line.contains("curl ")).collect();
+    assert_eq!(curls.len(), 2, "{read}");
+    for line in curls {
+        assert!(line.contains("curl -fsS --retry 3 "), "{line}");
+    }
     let scripts = scripts_of(job).join("\n");
     assert!(scripts.contains("cargo xtask usage --input artifacts/usage/input.json"));
     assert_eq!(
