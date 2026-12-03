@@ -58,7 +58,10 @@ CPU, reads the device tree, builds the kernel tables, invalidates its own
 image in the caches and turns the MMU on with the caches on. It then checks
 the memory attributes and the image with the caches on, takes one
 interrupt of the physical timer through the GIC-400, writes a record of
-each step to UART10 and echoes the bytes that it receives. A test build of
+each step to UART10, carves the storage of the object table and builds the
+table, through the feature
+[`krepi.kernel.object-table`](../kernel/object-table.md), and echoes the
+bytes that it receives. A test build of
 the board checks the cache and TLB maintenance with the caches on that the
 default image cannot and takes two faults at EL1, whose addresses resolve
 to lines of its source. The feature belongs to the kernel at EL1. The
@@ -119,8 +122,8 @@ interrupt, write the EEPROM or the SD card, or run on QEMU.
   `CASXI_HANDOVER_FAIL step=<step> error=<error>`.
 - **Kernel functions.** `krepi_pi5::uart10` takes UART10 over and writes
   the records; `krepi_pi5::handover::wire` takes over from the firmware
-  with the tree at `x0`, and `handover::find_available` is the search for
-  free memory of the board; `krepi_pi5::resources::Resources::discover`
+  with the tree at `x0`, and `handover::find_available` searches the boot
+  memory for free memory; `krepi_pi5::resources::Resources::discover`
   gives the resources of the tree, with the bindings of the GIC-400 and
   the timer in `resources::controller`, the device windows in
   `resources::devices` and the shared readings of the bindings in
@@ -139,7 +142,9 @@ interrupt, write the EEPROM or the SD card, or run on QEMU.
   a CI run with this `config.txt` on the bench of a row of the
   [firmware and lab registry](../../../hil/registry.toml)
   ([board runs](../../conventions/testing.md#board-runs)); the entry
-  `pi5-test` runs the test build in the same way.
+  `pi5-test` runs the test build in the same way, and the entry
+  `pi5-object-table` the test build of the object table that the feature
+  [`krepi.kernel.object-table`](../kernel/object-table.md) describes.
 
 ## Semantics
 
@@ -172,9 +177,12 @@ interrupt, write the EEPROM or the SD card, or run on QEMU.
   another `compatible` or at another window with `Uart`, and the errors of
   the boot memory, the boot memory map, the bindings and the device
   windows; `wire` writes `CASXI_HANDOVER_FAIL` with the step and its
-  error and panics on each. A search for free memory starts at
-  `0x1020_0000` at the lowest, above the window of the image,
-  `[0x8_0000, 0x1000_0000)`, and that of the tree.
+  error and panics on each. A search of the boot memory for free memory,
+  `find_available`, starts at `0x1020_0000` at the lowest, above the
+  window of the image, `[0x8_0000, 0x1000_0000)`, and that of the tree. The
+  page ownership table that the boot wiring of the object table builds
+  from the boot memory map holds the rest of the window of the image free,
+  so the storage of the object table lies right after the image.
 - **Kernel tables.** The lower kernel set maps the text `ReadExecute`, the
   read-only data `ReadOnly`, the data, BSS and stack `ReadWrite`, the tree
   `ReadOnly`, and UART10 and the distributor and CPU interface of the
@@ -295,9 +303,9 @@ Non-cacheable attribute of QEMU virt, gives the failure bit 4.
   to have written the image and the tree to the point of coherency and to
   have left no dirty line of them, a convention of the
   [trusted boundary](../../formal-verification.md#trusted-boundary).
-- The search for free memory starts above the window of the image and
-  the window of the tree, since the boot memory knows only the image as it
-  is linked, not the rest of its window.
+- The search of the boot memory for free memory starts above the window
+  of the image and the window of the tree, since the boot memory knows only
+  the image as it is linked, not the rest of its window.
 - The checks write their readings, not only their result, so that a board
   run records the values of the registers on that board.
 - The checks that map one frame twice or change the frame of a page run in
@@ -355,7 +363,8 @@ Non-cacheable attribute of QEMU virt, gives the failure bit 4.
   the console bounds, the CPU model, the timer interrupt, its priority and
   rate and the wait for it.
 - `kernel/boards/pi5/src/main.rs`: `kernel_main` with its checks and
-  records, the echo loop, the exception dispatch and the panic handler.
+  records, the call of the boot wiring of the object table, the echo loop,
+  the exception dispatch and the panic handler.
 - `kernel/boards/pi5/src/uart10.rs`: `Settings`, `init`, `try_put`, `get`,
   and `print`, `write_echo`, `report_panic` and `report_fatal` within the
   bounds.

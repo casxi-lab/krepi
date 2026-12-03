@@ -1,7 +1,7 @@
 ---
 id: krepi.kernel.object-table
 title: Object table
-status: partial
+status: implemented
 modules:
   - kernel/src/objects.rs
   - kernel/src/objects/capacities.rs
@@ -10,6 +10,8 @@ modules:
   - kernel/src/objects/write_set.rs
   - kernel/boards/qemu-virt/src/object_table.rs
   - kernel/boards/qemu-virt/src/main.rs
+  - kernel/boards/pi5/src/object_wiring.rs
+  - kernel/boards/pi5/src/main.rs
 tests:
   - kernel/src/objects/tests.rs
   - kernel/src/objects/tests/capacities.rs
@@ -23,8 +25,11 @@ tests:
   - kernel/src/objects/tests/transactions.rs
   - kernel/src/objects/tests/boot.rs
   - kernel/boards/qemu-virt/src/object_table/tests.rs
+  - kernel/boards/pi5/src/object_wiring/tests.rs
+  - kernel/boards/pi5/src/object_wiring/tests/board_run.rs
 suites:
   - qemu-boot
+  - pi5-object-table
 theorems: none
 ---
 
@@ -50,8 +55,8 @@ only through the capabilities of its capability table. This feature does not
 create objects for EL0, keep capabilities or schedule threads: the creation,
 capabilities, scheduler and lifecycle components compose its entries. The
 boot wiring of a board carves the storage and builds the table; the feature
-provides it for QEMU virt, in its default image and for its default
-capacity record, and not yet for the Raspberry Pi 5.
+provides it for QEMU virt and for the Raspberry Pi 5, in their default
+images and for their default capacity records, which take the same values.
 
 ## Interface
 
@@ -75,7 +80,9 @@ types that they take and return; the others are `pub(crate)`, for the
 modules of the core that compose them. The boot wiring of QEMU virt,
 `krepi_qemu_virt::object_table`, gives the default record
 `DEFAULT_CAPACITIES` and `carve`, which checks a record and carves its
-storage after the boot wiring of memory.
+storage after the boot wiring of memory; that of the Raspberry Pi 5,
+`krepi_pi5::object_wiring`, gives the same and builds the page ownership
+table of the kernel root from the boot memory map of the hand-over first.
 
 ## Semantics
 
@@ -196,6 +203,14 @@ a second gives `QuotaExceeded` before any write.
   an error; `kernel/boards/qemu-virt/src/main.rs`: `image::object_storage`,
   which forms the slices of the carved storage, and the call of
   `ObjectTable::new` in `kernel_main`.
+- `kernel/boards/pi5/src/object_wiring.rs` and
+  `kernel/boards/pi5/src/main.rs`: the same for the Raspberry Pi 5, with
+  the CPU profile of the board and the page ownership table of the kernel
+  root, which the wiring builds from the boot memory map of the hand-over
+  and keeps in a static; the default image builds the table after its
+  checks with the caches on and before its ready record. The test build
+  `kernel/boards/pi5/examples/pi5-object-table.rs` writes the boot memory
+  map and the allocations.
 
 ## Verification
 
@@ -220,7 +235,15 @@ a second gives `QuotaExceeded` before any write.
   RAM, the free pages of the usable ranges, the carving in order at the
   lowest free pages and the message of a stop; a core test holds
   `stats().free` equal to the usable pages less the pages carved, through
-  each allocation of the default record, on two boot memory maps.
+  each allocation of the default record, on two boot memory maps. The
+  tests of the Raspberry Pi 5 board hold the same for its wiring on the
+  boot memory map of the 8 GB model with four CPUs, the CPU profile equal
+  to the profile `Pi5` of the fdt contract, and the model of the board run
+  below against the carving of the wiring; a core test holds that on that
+  map each allocation adds at most one extent to the page ownership
+  table. An ignored test reads the CPU nodes of the device trees of the
+  firmware from `KREPI_PI5_SOURCE_DTB_DIR` and
+  `KREPI_PI5_VALIDATED_DTB_DIR`; CI does not run it.
 - **Compile-time guards.** The `subset` step of `cargo xtask check` builds
   seven compile-fail cases below `kernel/compile-fail/`: struct literals of
   `Capacities`, `ObjectTable`, `WriteSet` and `QuotaRecord` outside the
@@ -239,23 +262,40 @@ a second gives `QuotaExceeded` before any write.
   and must stop the boot with `objects: InsufficientMemory`. The cases show
   the carving and the checks on QEMU, not on a board, and take no object
   from the table after it is built.
-- **Board.** None yet: the Raspberry Pi 5 board crate does not build the
-  table.
+- **Board.** The entry `pi5-object-table` of the HIL regression list,
+  [`hil/regression.toml`](../../../hil/regression.toml), boots the test
+  build of a CI run three times on the bench of a row of the
+  [firmware and lab registry](../../../hil/registry.toml) and holds each
+  transcript against its markers: the records in order, the eight
+  allocations with the pages of the default record for four CPUs, the
+  table built and no panic or exception; it records the range of each
+  allocation. The ignored test of `object_wiring::tests::board_run` then
+  reads the serial output of the three cold boots of its receipt from the
+  directory that `KREPI_PI5_OBJECT_TABLE_RUN` names and the ELF of the same
+  CI run from `KREPI_PI5_OBJECT_TABLE_ELF`, and requires the three to be
+  identical and equal to the records that a model of the contract gives
+  for the RAM banks and the firmware reservations that the build wrote, as
+  the device tree of the firmware gives them, the tree and the image
+  between `__text_start` and `__image_end` of the ELF, with the build-id of
+  the ELF. A run shows the carving on that board, its firmware and its RAM,
+  not on another model, and takes no object from the table.
 - **Proofs.** The target `objects` of `verification/targets.json` is
   planned, with the 19 functions of the contract's entry table as its roots;
   no theorem about the code is registered.
 
 ## Limitations
 
-- Only the QEMU virt board carves the storage and builds the table, with
-  its default record: the boot bundle that could hold another record, and
+- The boards carve the storage and build the table only with their
+  default records: the boot bundle that could hold another record, and
   the parts of the record and of the carving of the address-space and VM
   components, are not implemented, so the checks take no pages for other
   holders.
 - The boot wiring of QEMU virt reads the CPUs with the profile of the
   runner's machine, PSCI over HVC with one, two or four CPUs; on a machine
   with another CPU count or conduit it stops the boot with
-  `CPU nodes rejected`.
+  `CPU nodes rejected`. That of the Raspberry Pi 5 requires PSCI over SMC
+  with four CPUs and carves a write-set buffer for each, while only CPU 0
+  runs.
 - No module of the core composes the entries: the creation, capabilities,
   lifecycle and scheduler components and the per-CPU adapter that lends the
   buffer are not implemented.
