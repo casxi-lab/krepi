@@ -103,8 +103,8 @@ fn the_free_pages_are_the_usable_pages_less_the_pages_carved() {
 /// RAM banks, the firmware reservation of its first 512 KiB, an image at
 /// `0x8_0000` and the tree at `0x1000_0000`, four free extents at boot,
 /// the carving of each allocation of the default record for the four CPUs
-/// of the board adds at most one extent, and at least 144 of the 160 are
-/// left.
+/// of the board leaves the usable pages less those carved free and adds at
+/// most one extent, and at least 144 of the 160 are left.
 #[test]
 fn on_the_8_gb_pi5_each_allocation_adds_at_most_one_extent() {
     let firmware = ReservedRegion {
@@ -124,14 +124,18 @@ fn on_the_8_gb_pi5_each_allocation_adds_at_most_one_extent() {
     .unwrap();
     let mut table = ownership(&map);
     assert_eq!(table.stats().free_extents, 4);
+    let (usable, mut carved) = (usable_pages(&map), 0);
     let record = record(QEMU_VIRT_DEFAULTS);
     let capacities = validate_capacities(&record, u64::MAX, TABLE_POOL, 4, 0).unwrap();
     for allocation in capacities.allocations() {
+        assert_eq!(table.stats().free / PAGE_SIZE, usable - carved);
         let before = table.stats().extents;
         let choice = (table.choose(allocation.owner, allocation.pages, 1, LOW)).unwrap();
         table.assign(choice, true).unwrap();
+        carved += allocation.pages;
         assert!(table.stats().extents <= before + 1);
     }
     let stats = table.stats();
+    assert_eq!(stats.free / PAGE_SIZE, usable - carved);
     assert!(stats.capacity - stats.extents >= 144);
 }
