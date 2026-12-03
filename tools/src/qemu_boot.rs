@@ -26,7 +26,10 @@
 //! the runner fills, for each of the cases `boot-memory`, `object-table` and
 //! `object-table-too-large` the device tree that QEMU dumps,
 //! `<case>-tree.dtb`, with QEMU's standard error in `<case>-tree.log`, and
-//! the suite receipt `summary.json`, with sorted keys.
+//! the suite receipt `summary.json`, with sorted keys. Before the runs, the
+//! `llvm-readobj` of the pinned toolchain must read the notes of the default
+//! image ([`check_notes`]); the receipt records that check as `notes`, and a
+//! failure of it fails the suite.
 //!
 //! The suite runs the cases of [`CASES`] in order, each run in a new QEMU
 //! process with one Cortex-A76 and the host clock, on the runner's machine
@@ -107,11 +110,13 @@ use crate::report::{Value, to_json, utc_now};
 use crate::serial_capture::{
     create_output, file_error, pure_path, render, run_directory, write_new,
 };
+use crate::symbolize;
 use crate::timing::Timing;
 use crate::{Failure, hex};
 use clap::Arg;
 use serde_json::json;
 use sha2::{Digest, Sha256};
+use std::ffi::OsStr;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::sync::atomic::AtomicI32;
@@ -1795,6 +1800,35 @@ pub fn suite_outcome(outcomes: &[Outcome]) -> Outcome {
         .unwrap_or(Outcome::Pass)
 }
 
+/// The check of the notes of the default image `image`: the `llvm-readobj`
+/// of the `llvm-tools` component of the toolchain that `root` pins, which
+/// [`symbolize::llvm_tool`] finds, reads them with `--notes` within the
+/// bounds of [`symbolize::bounded_command`] and must list the GNU build-id
+/// note without a warning; it warns, and still exits with 0, for a note
+/// section aligned to more than the 4 or 8 bytes of a note.
+pub fn check_notes(root: &Path, image: &Path) -> Result<(), Failure> {
+    let tool = symbolize::llvm_tool(root, "llvm-readobj")?;
+    let command = [tool.as_os_str(), OsStr::new("--notes"), image.as_os_str()];
+    let output = symbolize::bounded_command(
+        &command,
+        symbolize::TOOL_TIMEOUT,
+        symbolize::MAX_TOOL_OUTPUT,
+    )?;
+    notes_hold_the_build_id(&output)
+}
+
+/// Whether the output of `llvm-readobj --notes` lists the GNU build-id note
+/// and holds no warning.
+fn notes_hold_the_build_id(output: &str) -> Result<(), Failure> {
+    let read = output.contains("Type: NT_GNU_BUILD_ID") && !output.contains("warning:");
+    require(read, || {
+        format!(
+            "llvm-readobj --notes does not read the build-id note: {}",
+            output.trim()
+        )
+    })
+}
+
 /// The size of the device tree that QEMU builds for the machine of `case`
 /// with the image `image`: the QEMU `qemu`, run with the arguments of a run
 /// of the case and with `dumpdtb=<directory>/<case>-tree.dtb` added to the
@@ -1986,6 +2020,16 @@ fn run(root: &Path, args: &[String], timing: &Timing, streams: &mut Streams) -> 
                 .into();
             let mut cases = Vec::new();
             let mut outcomes = Vec::new();
+            let (_, default) = images
+                .iter()
+                .find(|(target, _)| *target == DEFAULT_IMAGE)
+                .expect("the default image is built");
+            let notes = Check::of("default image notes", check_notes(root, &default.path));
+            if let Some(detail) = &notes.failure {
+                streams.print(&format!("FAILED default image notes: {detail}"));
+                outcomes.push(Outcome::Fail);
+            }
+            report["notes"] = notes.report();
             for case in &CASES {
                 let (_, image) = images
                     .iter()

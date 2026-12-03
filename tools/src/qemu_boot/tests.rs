@@ -1818,4 +1818,15 @@ mod objects {
             "runs"
         );
     }
+
+    /// The notes pass when `llvm-readobj` lists the build-id note, and fail
+    /// on the warning that it gives for a note section of another alignment.
+    #[test]
+    fn the_notes_must_list_the_build_id_without_a_warning() {
+        let note =
+            "Notes [\n  {\n    Owner: GNU\n    Type: NT_GNU_BUILD_ID (unique build ID bitstring)\n";
+        assert_eq!(notes_hold_the_build_id(note), Ok(()));
+        let warning = "Notes [\nllvm-readobj: warning: 'image': unable to read notes from the SHT_NOTE section with index 2: alignment (4096) is not 4 or 8\n]";
+        assert!(notes_hold_the_build_id(warning).is_err());
+    }
 }
