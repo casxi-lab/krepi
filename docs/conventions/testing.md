@@ -955,12 +955,11 @@ run the boot wiring of the object table. Before the runs, the
 `llvm-readobj` of the `llvm-tools` component of the pinned toolchain reads
 the notes of the default image with `--notes`; the suite fails unless it
 lists the GNU build-id note without a warning, which the tool gives, still
-with status 0, for a note section aligned to more than 4 or 8 bytes. The cases run in order, each run in a
-new QEMU process
-with the command line of `cargo xtask qemu` and the host clock, with a
-window of 20 s and a limit of 4,096 bytes of serial output, the QEMU virt
-values of the suite. No image stops by itself, so each run ends at its
-window.
+with status 0, for a note section aligned to more than 4 or 8 bytes. The
+cases run in order, each run in a new QEMU process with the command line
+of `cargo xtask qemu` and the host clock, with a window of 20 s and a limit
+of 4,096 bytes of serial output, the QEMU virt values of the suite. No
+image stops by itself, so each run ends at its window.
 
 The case `cold-boot-echo` runs the default image three times; once the
 transcript holds `CASXI_READY` and CR LF, the runner sends the 16 bytes
@@ -1052,8 +1051,9 @@ and end times, the commit, the GitHub Actions run (`GITHUB_RUN_ID`,
 `GITHUB_RUN_ATTEMPT`, `GITHUB_EVENT_NAME`, `GITHUB_REF`, `GITHUB_SHA`, null
 outside CI), the toolchain, the build with its command and exit code, the
 images by target with their path, size and SHA-256 digest, the check of
-the notes of the default image as `notes`, and each case with its criterion, image, machine, each run's directory, exit reason and
-the digests of its receipt and transcript, and each check with its status
+the notes of the default image as `notes`, and each case with its
+criterion, image, machine, each run's directory, exit reason and the
+digests of its receipt and transcript, and each check with its status
 and, when it failed, why. `--qemu` names the QEMU executable as for
 `cargo xtask qemu`. The command prints a line for each run, each failed
 check and the status with the path of the receipt, and exits with 0 for

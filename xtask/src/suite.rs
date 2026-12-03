@@ -62,9 +62,9 @@
 //! image runs instead as `cargo xtask qemu-boot` runs it, on the machine of
 //! its case and with its input, and is judged by that suite's records
 //! (`krepi_tools::qemu_boot::judge_records`), with the symbols of its image
-//! and, for `boot-memory`, the device tree that QEMU dumps into `<suite>/`,
-//! both taken before its runs, so that a failure there ends the case as
-//! `ERROR` without a run.
+//! and, for `boot-memory`, `object-table` and `object-table-too-large`, the
+//! device tree that QEMU dumps into `<suite>/`, both taken before its runs,
+//! so that a failure there ends the case as `ERROR` without a run.
 //!
 //! # Report and status
 //!

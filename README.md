@@ -32,12 +32,14 @@ driver, the generic timer, the serial console and the exception record
 that the boards share, the cache and TLB maintenance of the executing CPU
 and the adapter that executes the write plans of the page tables and turns
 the MMU on; the QEMU virt board support with its PL011 driver, its boot
-wiring of memory, its default image, which boots on QEMU virt into EL1,
-reads the device tree, builds the boot memory map and the kernel tables,
-turns the MMU on with the caches off, writes its boot records and echoes
-its serial input, and test images that take exceptions at EL1 and report
-them, that exercise the cache and TLB maintenance and that check the
-kernel memory with the MMU on; and the Raspberry Pi 5 board support with
+wiring of memory and of the object table, its default image, which boots
+on QEMU virt into EL1, reads the device tree, builds the boot memory map
+and the kernel tables, turns the MMU on with the caches off, carves the
+storage of the object table and builds the table, writes its boot records
+and echoes its serial input, and test images that take exceptions at EL1
+and report them, that exercise the cache and TLB maintenance, that check
+the kernel memory with the MMU on and that carve the storage of the object
+table; and the Raspberry Pi 5 board support with
 its UART10 driver, its wiring of the GIC-400 and the physical timer and its
 hand-over from the firmware, and its default image, which
 `cargo xtask image` writes as a flat image for the firmware and which,
