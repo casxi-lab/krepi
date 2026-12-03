@@ -148,3 +148,19 @@ smoke = false
 slow = false
 runs = 1
 timeout = 20
+
+[[suite.case]]
+name = "object-table"
+image = "object-table"
+smoke = false
+slow = false
+runs = 3
+timeout = 20
+
+[[suite.case]]
+name = "object-table-too-large"
+image = "object-table-too-large"
+smoke = false
+slow = false
+runs = 1
+timeout = 20
