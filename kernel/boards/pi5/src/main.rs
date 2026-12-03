@@ -1,6 +1,7 @@
 //! The Raspberry Pi 5 default image of krepi.
 //!
 //! Feature: krepi.platform.pi5-boot
+//! Feature: krepi.kernel.object-table
 //!
 //! The firmware loads the flat image at `0x8_0000` and the device tree at
 //! the address that `config.txt` gives, and enters `_start` of `krepi-arch`
@@ -30,7 +31,12 @@
 //! failure record. The three checks with the caches on and the interrupt
 //! write their records and let the image go on; when one of them failed,
 //! the image panics after the record of UART10, in place of its ready
-//! record, so that one board run shows the readings of every step.
+//! record, so that one board run shows the readings of every step. When
+//! every check and the interrupt passed, the image carves the storage of
+//! the object table for the default capacity record of the board and builds
+//! the table before its ready record; this writes no record, and a check of
+//! the record or an allocation that fails panics with the error of the
+//! objects component.
 //!
 //! The image runs only on the bare-metal target. On the host, where the
 //! repository checks build and lint the crate, the binary is an empty
@@ -40,6 +46,7 @@
 
 #[cfg(all(target_arch = "aarch64", target_os = "none"))]
 mod image {
+    use core::mem::size_of;
     use core::panic::PanicInfo;
     use core::{ptr, slice};
 
@@ -47,7 +54,10 @@ mod image {
     use krepi_arch::cpu;
     use krepi_arch::exception::{Frame, IRQ};
     use krepi_kernel::fdt::Span;
+    use krepi_kernel::objects::{Capacities, ObjectSlot, ObjectTable, ProcessSlot, Storage};
+    use krepi_kernel::page_tables::{PhysRange, direct_address};
     use krepi_pi5::handover::{IMAGE_START, Wired, wire};
+    use krepi_pi5::object_wiring::{self, DEFAULT_CAPACITIES, FIRST_POOL};
     use krepi_pi5::self_check::{self, BuildId, ImageReads};
     use krepi_pi5::{
         BOARD, CPU_MODEL, GIC_DISTRIBUTOR, INTERRUPT_WAIT_MS, TIMER_INTID, UART_BASE, interrupts,
@@ -136,6 +146,14 @@ mod image {
         assert!(translations, "translations check failed");
         assert!(image, "image maintenance check failed");
         assert!(interrupt, "timer interrupt not taken once");
+        let storage = object_storage(&wired);
+        // The capability tables, the VM region tables and the write-set
+        // buffers are handed on once their components exist.
+        let _others = storage.others;
+        let _table = match ObjectTable::new(storage.capacities, FIRST_POOL, storage.pools) {
+            Ok(table) => table,
+            Err(error) => object_wiring::stop(error),
+        };
         uart10::print(format_args!("CASXI_READY\n"));
         loop {
             match uart10::get() {
@@ -208,6 +226,104 @@ mod image {
         // firmware wrote the image and the tree to the point of coherency and
         // left no dirty line of them.
         unsafe { wire(dtb) }
+    }
+
+    /// The storage of the object table that the boot carves for the default
+    /// record of the board: the capacities of the record, the slots of the
+    /// five pools and the bytes of the capability tables, the VM region
+    /// tables and the write-set buffers, whose types their components give.
+    struct ObjectStorage {
+        capacities: Capacities,
+        pools: Storage<'static>,
+        others: [&'static mut [u8]; 3],
+    }
+
+    /// The direct-map address of the zeroed pages `range` as a pointer to
+    /// `count` items of `T`, with `count`.
+    ///
+    /// # Panics
+    ///
+    /// Panics with `object storage rejected` when the items do not fit the
+    /// range or the range has no address in the direct map; neither happens
+    /// while the item sizes of the core hold the slots and the direct map
+    /// maps every usable range.
+    fn place<T>(range: PhysRange, count: u64) -> (*mut T, usize) {
+        let bytes = count.checked_mul(size_of::<T>() as u64);
+        let address = direct_address(range);
+        let (Some(bytes), Some(address)) = (bytes, address) else {
+            panic!("object storage rejected")
+        };
+        assert!(bytes <= range.size(), "object storage rejected");
+        (
+            ptr::with_exposed_provenance_mut(address as usize),
+            count as usize,
+        )
+    }
+
+    /// The storage of the object table for [`DEFAULT_CAPACITIES`]: the boot
+    /// wiring of the object table checks the record and carves the eight
+    /// allocations from the page ownership table that it builds from the
+    /// boot memory map of `wired`, zeroed, and this function forms the slices
+    /// of their ranges through the direct map, the five pools as slots of
+    /// the capacities of the record and the other three as bytes.
+    ///
+    /// # Panics
+    ///
+    /// Panics as `object_wiring::carve` and [`place`] do.
+    fn object_storage(wired: &Wired) -> ObjectStorage {
+        let record = DEFAULT_CAPACITIES;
+        // SAFETY: `kernel_main` calls this function once, on CPU 0, after
+        // `hand_over` returned `wired` with the MMU on, the lower kernel set,
+        // which maps the tree `ReadOnly` at its physical address, and the
+        // direct map, which maps every usable range `ReadWrite`; the usable
+        // ranges are used by nothing else, and nothing writes the tree.
+        let carved = unsafe { object_wiring::carve(wired, &record) };
+        let [
+            processes,
+            threads,
+            endpoints,
+            notifications,
+            grants,
+            tables,
+            regions,
+            buffers,
+        ] = carved.ranges;
+        let processes = place::<ProcessSlot>(processes, record.processes.into());
+        let threads = place::<ObjectSlot>(threads, record.threads.into());
+        let endpoints = place::<ObjectSlot>(endpoints, record.endpoints.into());
+        let notifications = place::<ObjectSlot>(notifications, record.notifications.into());
+        let grants = place::<ObjectSlot>(grants, record.device_grants.into());
+        let tables = place::<u8>(tables, tables.size());
+        let regions = place::<u8>(regions, regions.size());
+        let buffers = place::<u8>(buffers, buffers.size());
+        // SAFETY: each pointer is the address in the direct map of the
+        // pages of one of the eight allocations, which the page ownership
+        // table holds for its owner identity, which `carve` zeroed and
+        // which the direct map maps `ReadWrite`; the pages are aligned to
+        // 4 KiB, which every item allows, and `place` checked that its
+        // items fit them. The eight ranges are distinct, nothing else
+        // references their bytes, and the boot forms these slices once. Zero
+        // bytes are a valid value of every item: the slots are of the C
+        // layout, whose zero is a free slot of generation 0. Held pages
+        // belong to no allocation of the Rust program, so the pointers need
+        // the provenance of none.
+        unsafe {
+            ObjectStorage {
+                capacities: carved.capacities,
+                pools: Storage {
+                    processes: slice::from_raw_parts_mut(processes.0, processes.1),
+                    threads: slice::from_raw_parts_mut(threads.0, threads.1),
+                    endpoints: slice::from_raw_parts_mut(endpoints.0, endpoints.1),
+                    notifications: slice::from_raw_parts_mut(notifications.0, notifications.1),
+                    device_grants: slice::from_raw_parts_mut(grants.0, grants.1),
+                },
+                others: [
+                    slice::from_raw_parts_mut(tables.0, tables.1),
+                    slice::from_raw_parts_mut(regions.0, regions.1),
+                    slice::from_raw_parts_mut(buffers.0, buffers.1),
+                ],
+            }
+        }
     }
 
     /// Reads `SCTLR_EL1`, `MAIR_EL1` and `TCR_EL1` with the MMU and the
