@@ -21,7 +21,10 @@
 //! [`SEARCH_FLOOR`] at the lowest, above the windows of the image and of the
 //! tree: the boot memory knows only the image as it is linked and the tree,
 //! not the rest of the window of the image, which the boot bundle of a
-//! later image fills. [`find_available`] is the one search of the board.
+//! later image fills. [`find_available`] is the one search of the boot memory
+//! of the board. The boot wiring of the object table carves its storage
+//! from the lowest free page right after the image, at the start of the
+//! window that the link script leaves for a later boot bundle.
 //!
 //! The parts that compute these bounds are plain code, which the host tests
 //! run; the statics and `wire`, which reads the tree, executes the plans,
@@ -75,7 +78,7 @@ pub const IMAGE_START: u64 = 0x8_0000;
 pub const IMAGE_WINDOW: Range<u64> = IMAGE_START..0x1000_0000;
 
 /// The end of the window of the tree, `device_tree_end` of `config.txt`,
-/// and the lowest address of a search for free memory.
+/// and the lowest address of a search of the boot memory for free memory.
 pub const SEARCH_FLOOR: u64 = 0x1020_0000;
 
 /// The size of the header of a device tree, which holds its `totalsize` at

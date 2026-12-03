@@ -1,0 +1,247 @@
+//! The tests of the boot wiring of the object table on the Raspberry Pi 5:
+//! the default record, its encoding and the CPU profile, and the exclusions,
+//! free pages and carving of the eight allocations on the boot memory map
+//! of the 8 GB model, written from the contract of the objects component; an
+//! ignored test reads the CPU nodes of the device trees of the firmware, and
+//! the module `board_run` holds a run of the test build against the
+//! contract.
+//!
+//! Feature: krepi.kernel.object-table
+
+extern crate std;
+
+use super::*;
+use crate::resources::Resources;
+use crate::resources::tests::IMAGE;
+use crate::resources::tests::kernel::kernel_tree;
+use krepi_kernel::fdt::{Fdt, ReservedRegion, Span};
+use krepi_kernel::objects::validate_capacities;
+use std::{env, fs, path::PathBuf, vec::Vec};
+
+mod board_run;
+
+/// The address of the tree, `device_tree_address` of `config.txt`.
+const DTB: u64 = 0x1000_0000;
+
+/// The pages of the eight allocations of the default record for the four
+/// CPUs of the board, in their order: items times the bytes of an item of
+/// the core, rounded up to whole pages.
+const DEFAULT_PAGES: [u64; 8] = [4, 4, 4, 4, 1, 128, 64, 16];
+
+/// The CPU profile `Pi5` of the vectors of the fdt contract, `PI5_CPUS` of
+/// `kernel/src/fdt/tests/profiles.rs`: its five values, copied.
+const CONTRACT_CPUS: CpuProfile = CpuProfile {
+    conduit: PsciConduit::Smc,
+    affinity_level: AffinityLevel::Aff1,
+    cpu_counts: 0x10,
+    cpu0_enable_method: true,
+    timer_interrupts: None,
+};
+
+/// The source of the host tests of the module `objects` of the core, whose
+/// constant `QEMU_VIRT_DEFAULTS` holds the default record of QEMU virt, the
+/// values of the default record of this board.
+const OBJECT_TESTS: &str = include_str!("../../../../src/objects/tests.rs");
+
+/// The boot memory map of the 8 GB model, with the image of the tests and
+/// the tree of the kernel resources at [`DTB`]: three RAM banks, the
+/// firmware reservation of the first 512 KiB, the image and the tree.
+fn map() -> MemoryPlan {
+    let bytes = kernel_tree("");
+    let tree = Fdt::parse(&bytes).unwrap();
+    Resources::discover(tree, DTB, IMAGE).unwrap().memory
+}
+
+/// The allocations of the default record for the four CPUs of the board.
+fn allocations() -> [Allocation; 8] {
+    let bytes = DEFAULT_CAPACITIES.encode();
+    let capacities = validate_capacities(&bytes, u64::MAX, TABLE_POOL, 4, OTHER_PAGES);
+    capacities.unwrap().allocations()
+}
+
+/// The record encodes its twelve fields little-endian in their order.
+#[test]
+fn the_record_encodes_its_fields_in_order() {
+    let record = Record {
+        processes: 0x0403_0201,
+        threads: 2,
+        endpoints: 3,
+        notifications: 4,
+        device_grants: 5,
+        capability_slots: 6,
+        vm_regions: 7,
+        reserved_processes: 8,
+        reserved_threads: 9,
+        reserved_endpoints: 10,
+        reserved_notifications: 11,
+        reserved_device_grants: 0xffff_fffe,
+    };
+    let bytes = record.encode();
+    assert_eq!(bytes[..8], [1, 2, 3, 4, 2, 0, 0, 0]);
+    for field in 1..11 {
+        assert_eq!(bytes[4 * field..4 * field + 4], [field as u8 + 1, 0, 0, 0]);
+    }
+    assert_eq!(bytes[44..], [0xfe, 0xff, 0xff, 0xff]);
+}
+
+/// The default record takes the values of QEMU virt, which the host tests
+/// of the core use, so that the two do not drift apart.
+#[test]
+fn the_default_record_is_that_of_the_object_tests() {
+    let prefix = "const QEMU_VIRT_DEFAULTS: [u32; 12] = [";
+    let line = OBJECT_TESTS
+        .lines()
+        .find_map(|line| line.strip_prefix(prefix))
+        .expect("the constant of the default record");
+    let fields: Vec<u32> = line
+        .trim_end_matches("];")
+        .split(", ")
+        .map(|field| field.parse().unwrap())
+        .collect();
+    assert_eq!(fields, DEFAULT_CAPACITIES.fields());
+}
+
+/// The CPU profile of the board is the profile `Pi5` that the vectors of
+/// the fdt contract freeze.
+#[test]
+fn the_cpu_profile_is_that_of_the_frozen_vectors() {
+    assert_eq!(CPU_PROFILE, CONTRACT_CPUS);
+}
+
+/// The default record passes checks 2 to 5 on the 8 GB model with four
+/// CPUs, provides at least 64 processes and 256 threads, and gives the
+/// pages of the contract's computation for its allocations; check 5 counts
+/// a table pool of 32 pages for each process.
+#[test]
+fn the_default_record_passes_its_checks_on_the_8_gb_model() {
+    let record = DEFAULT_CAPACITIES;
+    assert!(record.processes >= 64 && record.threads >= 256);
+    let free = free_pages(&map());
+    let bytes = record.encode();
+    let capacities = validate_capacities(&bytes, free, TABLE_POOL, 4, OTHER_PAGES).unwrap();
+    assert_eq!(capacities.allocations(), allocations());
+    assert_eq!(
+        allocations().map(|allocation| allocation.pages),
+        DEFAULT_PAGES
+    );
+    let needed = DEFAULT_PAGES.iter().sum::<u64>() + 32 * 64;
+    assert_eq!(
+        validate_capacities(&bytes, needed, TABLE_POOL, 4, OTHER_PAGES),
+        Ok(capacities)
+    );
+    assert_eq!(
+        validate_capacities(&bytes, needed - 1, TABLE_POOL, 4, OTHER_PAGES),
+        Err(ObjectError::InsufficientMemory)
+    );
+}
+
+/// The free pages are those of the four usable ranges of the 8 GB model:
+/// the rest of the window of the image above it, the first bank above the
+/// tree, and the second and third banks whole.
+#[test]
+fn the_free_pages_are_the_pages_of_the_usable_ranges() {
+    let page = |start: u64, end: u64| (end - start) / PAGE_SIZE;
+    let usable = page(0xa_0000, DTB)
+        + page(DTB + PAGE_SIZE, 0x3fc0_0000)
+        + page(0x4000_0000, 0x1_0000_0000)
+        + page(0x1_0000_0000, 0x2_0000_0000);
+    assert_eq!(free_pages(&map()), usable);
+}
+
+/// The exclusions of the 8 GB model are, in this order, the image as the
+/// image, the tree as boot storage and the first 512 KiB as firmware; a map
+/// with more usable ranges than the table has extents is `MetadataExhausted`.
+#[test]
+fn the_exclusions_name_the_image_the_tree_and_the_firmware() {
+    let page = |start, size| PhysRange::new(start, size).unwrap();
+    let (range, owner) = (page(0, PAGE_SIZE), Excluder::Firmware);
+    let mut out = [Exclusion { range, owner }; EXCLUSION_RECORDS];
+    assert_eq!(exclusions(&map(), &mut out), Ok(3));
+    let got: Vec<_> = out[..3].iter().map(|x| (x.range, x.owner)).collect();
+    let expected = [
+        (page(IMAGE.start, IMAGE.size), Excluder::Image),
+        (page(DTB, PAGE_SIZE), Excluder::BootStorage),
+        (page(0, 0x8_0000), Excluder::Firmware),
+    ];
+    assert_eq!(got, expected);
+    let span = |start, size| Span::new(start, size).unwrap();
+    let ram: Vec<Span> = (0..32).map(|n| span(n << 24, 0x80_0000)).collect();
+    let firmware: Vec<ReservedRegion> = (0..128)
+        .map(|n: u64| ReservedRegion {
+            span: span(0x100_0000 * (n / 4) + 0x10_0000 * (n % 4 + 1), PAGE_SIZE),
+            no_map: true,
+            reusable: false,
+        })
+        .collect();
+    let image = span(0x60_0000, PAGE_SIZE);
+    let crowded = MemoryPlan::all_ram(&ram, &[image], &firmware).unwrap();
+    let error = ownership(&crowded).err();
+    assert_eq!(error, Some(OwnershipError::MetadataExhausted));
+}
+
+/// The allocations are carved in their order at the lowest free pages,
+/// right after the image, each range zeroed before it is taken; an
+/// allocation that the rest of the window of the image does not hold goes
+/// above the tree, and one that no free extent holds is
+/// `InsufficientMemory`.
+#[test]
+fn the_allocations_are_carved_low_in_their_order() {
+    let map = map();
+    let mut table = ownership(&map).unwrap();
+    let mut zeroed = Vec::new();
+    let mut list = allocations();
+    let ranges = carve_with(&mut table, &list, |range| zeroed.push(range)).unwrap();
+    let mut start = IMAGE.start + IMAGE.size;
+    for (range, pages) in ranges.iter().zip(DEFAULT_PAGES) {
+        assert_eq!((range.start(), range.size()), (start, pages * PAGE_SIZE));
+        start += pages * PAGE_SIZE;
+    }
+    assert_eq!(zeroed, ranges);
+    let rest = (DTB - start) / PAGE_SIZE + 16;
+    for (pages, at) in [(rest, start - 16 * PAGE_SIZE), (rest + 1, DTB + PAGE_SIZE)] {
+        list[7].pages = pages;
+        let mut table = ownership(&map).unwrap();
+        let ranges = carve_with(&mut table, &list, |_| {}).unwrap();
+        assert_eq!(ranges[7].start(), at);
+    }
+    list[7].pages = 0x1_0000_0000 / PAGE_SIZE + 1;
+    let mut table = ownership(&map).unwrap();
+    assert_eq!(
+        carve_with(&mut table, &list, |_| {}),
+        Err(ObjectError::InsufficientMemory)
+    );
+}
+
+/// A failed check stops the boot with the component and the name of its
+/// error.
+#[test]
+#[should_panic(expected = "objects: InsufficientMemory")]
+fn a_stop_names_the_component_and_its_error() {
+    stop(ObjectError::InsufficientMemory)
+}
+
+/// The trees that the firmware ships, and those merged with the overlays of
+/// a boot configuration, give four CPUs with the profile of the board.
+#[test]
+#[ignore = "reads device-tree files from KREPI_PI5_SOURCE_DTB_DIR and KREPI_PI5_VALIDATED_DTB_DIR"]
+fn the_cpus_of_the_firmware_trees_are_four() {
+    for (variable, names) in [
+        (
+            "KREPI_PI5_SOURCE_DTB_DIR",
+            &["bcm2712-rpi-5-b.dtb", "bcm2712d0-rpi-5-b.dtb"][..],
+        ),
+        (
+            "KREPI_PI5_VALIDATED_DTB_DIR",
+            &["c1.dtb", "d0.dtb", "d0-auto.dtb"],
+        ),
+    ] {
+        let directory = env::var_os(variable).unwrap_or_else(|| panic!("{variable} must be set"));
+        for name in names {
+            let path = PathBuf::from(&directory).join(name);
+            let bytes = fs::read(&path).unwrap_or_else(|error| panic!("{name}: {error}"));
+            let tree = Fdt::parse(&bytes).unwrap_or_else(|error| panic!("{name}: {error:?}"));
+            let cpus = tree.discover_cpus(CPU_PROFILE).map(|cpus| cpus.count());
+            assert_eq!(cpus, Ok(4), "{name}");
+        }
+    }
+}

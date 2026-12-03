@@ -852,8 +852,8 @@ that lends the write-set buffer of the executing CPU
 ([rule 8](../../../conventions/provable-subset.md#8-no-interior-mutability))
 and the board's zeroing of the storage carved at boot and its forming of
 the slices of that storage ([Extractability](#extractability)). Each board
-does both in its board crate; the rows of the Pi 5 board are added with its
-board crate.
+does both in its board crate: QEMU virt and the Raspberry Pi 5 each have a
+row for the carving and one for the forming of the slices.
 
 | Obligation | Kind | Verified state | Carrier | Stage |
 | --- | --- | --- | --- | --- |
@@ -862,6 +862,8 @@ board crate.
 | `kernel/arch/src/percpu.rs#enter_masked` (planned) | `unsafe` | Neither (finds the per-CPU record of the executing CPU, masks its interrupts and lends its write-set buffer by `&mut` for no longer than the token of the CPU lives; it reads and writes none of the buffer's contents) | The proof of the SMP primitives and of the concurrency backend | `0.2` |
 | `kernel/boards/qemu-virt/src/object_table.rs#carve` | `unsafe` | Neither (writes zeros, through the direct map, into the pages that the page ownership table chooses for each of the eight allocations of [Storage carved at boot](#storage-carved-at-boot), before it takes them for the owner identity of the allocation) | The proof of the boot and board assembly, the kernel boot and initialization code and the unsafe sites | `0.2` |
 | `kernel/boards/qemu-virt/src/main.rs#image::object_storage` | `unsafe` | Neither (calls the carving of the boot wiring once and forms, through the direct map, on the pages that the page ownership table holds for their owner identities, after their zeroing, the slices of the eight allocations of [Storage carved at boot](#storage-carved-at-boot): the five pools as the slots of the capacities of the record, the other three as the bytes of their pages, each within the pages that `Capacities::allocations` gives; it reads and writes none of their contents) | The proof of the boot and board assembly, the kernel boot and initialization code and the unsafe sites | `0.2` |
+| `kernel/boards/pi5/src/object_wiring.rs#carve` | `unsafe` | Neither (forms the byte slice of the device tree of the hand-over, which the lower kernel set maps at its physical address, forms the only reference to the static that holds the page ownership table of the kernel root, and writes zeros, through the direct map, into the pages that the table chooses for each of the eight allocations of [Storage carved at boot](#storage-carved-at-boot), before it takes them for the owner identity of the allocation) | The proof of the boot and board assembly, the kernel boot and initialization code and the unsafe sites | `0.2` |
+| `kernel/boards/pi5/src/main.rs#image::object_storage` | `unsafe` | Neither (calls the carving of the boot wiring once and forms, through the direct map, on the pages that the page ownership table holds for their owner identities, after their zeroing, the slices of the eight allocations of [Storage carved at boot](#storage-carved-at-boot): the five pools as the slots of the capacities of the record, the other three as the bytes of their pages, each within the pages that `Capacities::allocations` gives; it reads and writes none of their contents) | The proof of the boot and board assembly, the kernel boot and initialization code and the unsafe sites | `0.2` |
 
 ## Legacy test vectors
 

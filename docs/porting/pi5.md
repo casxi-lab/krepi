@@ -20,6 +20,7 @@ destination:
 treatment: ported
 features:
   - krepi.platform.pi5-boot
+  - krepi.kernel.object-table
 ---
 
 # Porting record: kernel/boards/pi5/src/lib.rs
@@ -27,7 +28,7 @@ features:
 ## Summary
 
 The crate roots of the Raspberry Pi 5 board crate `krepi-pi5`, the build
-of its default image and its test build. The library root takes from
+of its default image and its test builds. The library root takes from
 `src/board/pi5/kernel/mod.rs`, the board module of the prototype's Pi 5
 kernel, the constants that the boot uses: the CPU model of its identity
 check and the timer interrupt 30 of the physical timer. The binary root
@@ -42,6 +43,16 @@ the panic handler. The link script `link.ld` takes the layout of
 for the bare-metal target, and a new `config.txt` gives the firmware the
 image and the window of the tree, with the lines of the legacy
 `boot/pi5-kernel/config.txt` that still apply.
+
+After its checks the default image builds the object table:
+`image::object_storage` calls the boot wiring of the object table,
+`object_wiring::carve`, on the default capacity record of the board and
+forms the slices of the eight allocations that it carves from the page
+ownership table that the wiring builds from the boot memory map of the
+hand-over, and `kernel_main` calls `ObjectTable::new` on them. This wiring,
+the module `object_wiring` and the test build of the object table, the
+example `examples/pi5-object-table.rs`, which writes the boot memory map
+and the allocations, are new code, not taken from the prototype tree.
 
 The test build, the example `examples/pi5-test.rs` with the module
 `examples/aliases/mod.rs` that only it declares, is test code, written new
@@ -58,11 +69,12 @@ fault record, with the changes below: the two files are listed for those
 rules, and the code of neither is taken. The probe program of the legacy
 Pi 5 tree is not ported, as below.
 
-The modules of the library have records of their own: the UART driver
-[uart10](uart10.md), the interrupt wiring [interrupts](interrupts.md), the
-resources of the device tree [resources](resources.md), the hand-over
-[handover](handover.md) and the checks of the image
-[self_check](self_check.md). The legacy area `src/board` is ported, as
+The modules of the library but `object_wiring` have records of their own:
+the UART driver [uart10](uart10.md), the interrupt wiring
+[interrupts](interrupts.md), the resources of the device tree
+[resources](resources.md), the hand-over [handover](handover.md) and the
+checks of the image [self_check](self_check.md). The legacy area
+`src/board` is ported, as
 [porting](../conventions/porting.md#classification-of-the-legacy-areas)
 classifies it; `src/main.rs`, `src/entry.rs` and `boot/` lie outside the
 areas that the classification lists and are ported in part with each
@@ -226,12 +238,14 @@ of its modules, which their records list.
 - From `src/board/pi5/kernel/mod.rs`: the modules `rp1`, `rp1_gpio`,
   `rp1_link` and `rp1_mmio` and their feature profiles, which come with the
   PCIe link to RP1; `topology` and `CPU_PROFILE`, which come with secondary
-  CPUs; the choice of the `cached` or `uncached` MMU configuration by
-  feature, as the image always turns the caches on with the configuration
-  of [mmu](mmu.md); the alias of the interrupt wiring and
-  `discover_memory`, which are [interrupts](interrupts.md) and
-  [handover](handover.md); and `LABEL`, `CLOCK_NAME` and `TIMER_NAME`, the
-  names of the legacy diagnostic records. The counter of the console is an
+  CPUs, while the new boot wiring of the object table reads the CPU nodes
+  with the profile `Pi5` of the fdt contract; the choice of the `cached` or
+  `uncached` MMU configuration by feature, as the image always turns the
+  caches on with the configuration of [mmu](mmu.md); the alias of the
+  interrupt wiring and `discover_memory`, which are
+  [interrupts](interrupts.md) and [handover](handover.md); and `LABEL`,
+  `CLOCK_NAME` and `TIMER_NAME`, the names of the legacy diagnostic
+  records. The counter of the console is an
   import of [uart10](uart10.md).
 - From `src/entry.rs`: `Info`, the write of `VBAR_EL1` of
   `pi5_probe_main`, the QEMU entry, which [qemu-virt](qemu-virt.md)

@@ -116,7 +116,7 @@ document.
 | Change | Evidence |
 | --- | --- |
 | The address of the tree comes from `x0` and is compared with no constant | `resources::tests::kernel::kernel_rejects_wrong_dtb_and_image_colliding_with_its_buffer`, without the input of the tree at another address; the marker of the tree of the entry `pi5-default`, which requires `0x1000_0000` |
-| A search for free memory starts at `0x1020_0000` at the lowest, outside the windows of the image and of the tree | `handover::tests::a_search_never_returns_memory_of_the_image_or_tree_windows`, `handover::tests::ex3_a_search_starts_above_the_windows_of_the_image_and_the_tree` |
+| A search of the boot memory for free memory starts at `0x1020_0000` at the lowest, outside the windows of the image and of the tree | `handover::tests::a_search_never_returns_memory_of_the_image_or_tree_windows`, `handover::tests::ex3_a_search_starts_above_the_windows_of_the_image_and_the_tree` |
 | The image builds the kernel tables, invalidates itself and turns the MMU on with the caches on | The check records of the entry `pi5-default` on the bench |
 | A failure of the hand-over writes `CASXI_HANDOVER_FAIL` and panics with one of its static messages, without the records of the probe | No test takes the panics; the entry `pi5-default` forbids the record |
 

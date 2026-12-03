@@ -3,7 +3,8 @@
 //! GIC-400 and of the EL1 physical timer, the resources of the device tree
 //! that the firmware hands over, the hand-over itself, which builds the
 //! kernel tables and turns the MMU on with the caches on, the checks of the
-//! default image and the platform parameters of the board.
+//! default image, the boot wiring of the object table, which carves its
+//! storage, and the platform parameters of the board.
 //!
 //! Feature: krepi.platform.pi5-boot
 //!
@@ -17,16 +18,20 @@
 //! passes `x0` on unchanged; the board takes the tree from it and never
 //! from a constant. The resources of the tree in [`resources`], the parts of
 //! the hand-over in [`handover`] that compute its bounds, the settings of
-//! the UART in [`uart10`] and the evaluation of the checks in
-//! [`self_check`] are plain code that the host tests run. The register
-//! accesses, the interrupt wiring, [`interrupts`], and the hand-over itself,
-//! `handover::wire`, are compiled only for the bare-metal target.
+//! the UART in [`uart10`], the evaluation of the checks in [`self_check`]
+//! and the default capacity record, the page ownership table and the
+//! carving with a given zeroing in [`object_wiring`] are plain code that the
+//! host tests run. The register accesses, the interrupt wiring,
+//! [`interrupts`], the hand-over itself, `handover::wire`, and the boot
+//! wiring of the object table, `object_wiring::carve`, are compiled only for
+//! the bare-metal target.
 
 #![cfg_attr(not(test), no_std)]
 
 pub mod handover;
 #[cfg(all(target_arch = "aarch64", target_os = "none"))]
 pub mod interrupts;
+pub mod object_wiring;
 pub mod resources;
 pub mod self_check;
 pub mod uart10;

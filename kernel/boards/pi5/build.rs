@@ -1,7 +1,7 @@
 //! The build script of the Raspberry Pi 5 crate: it gives the linker the
 //! link script of the images and a SHA-1 GNU build-id when the crate is
 //! built for the bare-metal target, to the default image and to the test
-//! build, the example of the crate. Each image writes the build-id in its
+//! builds, the examples of the crate. Each image writes the build-id in its
 //! boot record, and a fault is symbolized with the ELF of the same
 //! build-id. Host builds link with the host's own defaults.
 //!

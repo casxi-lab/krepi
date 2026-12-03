@@ -69,9 +69,9 @@ fn the_suite_boots_the_image_by_its_digest() {
     assert_eq!(record["images"][0]["sha256"], IMAGE_SHA256);
     // Then the default image and the fifteen test images of the kernel,
     // and the flat image and the ELF of the Raspberry Pi 5 default image and
-    // of its test build.
+    // of its two test builds.
     let all = record["images"].as_array().unwrap();
-    assert_eq!(all.len(), 21, "{record:#}");
+    assert_eq!(all.len(), 23, "{record:#}");
     assert_eq!(all[1]["name"], "krepi-qemu-virt");
     assert_eq!(all[17]["file"], "krepi-pi5.img");
     assert_eq!(all[18]["file"], "krepi-pi5.elf");

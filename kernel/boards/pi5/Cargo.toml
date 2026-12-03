@@ -1,7 +1,7 @@
 [package]
 name = "krepi-pi5"
 version = "0.0.0"
-description = "The Raspberry Pi 5 board support of the krepi kernel, its default image and its test build"
+description = "The Raspberry Pi 5 board support of the krepi kernel, its default image and its test builds"
 edition.workspace = true
 license.workspace = true
 publish.workspace = true
@@ -9,9 +9,9 @@ rust-version.workspace = true
 
 # The default image of the Raspberry Pi 5, the only binary of the crate. It
 # runs only on the board; on the host it is an empty program, so it has no
-# tests. The tests of the crate are those of its library. The example in
-# examples/pi5-test.rs is the test build of the board, an empty program on
-# the host as well.
+# tests. The tests of the crate are those of its library. The examples in
+# examples/pi5-test.rs and examples/pi5-object-table.rs are the test builds
+# of the board, empty programs on the host as well.
 [[bin]]
 name = "krepi-pi5"
 path = "src/main.rs"

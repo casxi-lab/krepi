@@ -66,7 +66,7 @@ group 0 fails the entry `pi5-default`.
 the SHA-256
 `945d25595b2f52f61de90cbab12453534a1329563022c7eaf4a15d296209c7d8`, which
 row 2 records for commit `80aa7cefc54241ef773a0efe74ca5f5321a6844b`, the
-commit that added it. Both the default image and the test build boot with
+commit that added it. The default image and the two test builds boot with
 it, under the file name `krepi-pi5.img`. Its lines:
 
 | Line | Purpose |
@@ -74,7 +74,7 @@ it, under the file name `krepi-pi5.img`. Its lines:
 | `kernel=krepi-pi5.img` | The file that the firmware loads as the kernel: the flat image that `cargo xtask image` writes |
 | `kernel_address=0x80000` | The address at which the firmware loads the image, where `_start` is linked; the image does not rely on the default load address of the firmware, and its entry record shows `_start` at this address |
 | `device_tree_address=0x10000000` | The address at which the firmware places the device tree, just above the window of the image, `[0x8_0000, 0x1000_0000)`; the image takes the address from `x0`, and the entry `pi5-default` of the [regression list](../../hil/regression.toml) expects this address in the record `CASXI_DTB` |
-| `device_tree_end=0x10200000` | The end of the window of the device tree; the search for free memory of the board starts at this address at the lowest |
+| `device_tree_end=0x10200000` | The end of the window of the device tree; the search of the boot memory for free memory, `handover::find_available`, starts at this address at the lowest; the storage of the object table lies right after the image |
 | `auto_initramfs=0` | The firmware loads no initial RAM disk |
 | `uart_2ndstage=1` | The later stage of the firmware writes its log to the serial console, whose lines the bench tool reads, among them the start of the operating system |
 
