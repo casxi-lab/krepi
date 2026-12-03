@@ -40,12 +40,13 @@ and echoes its serial input, and test images that take exceptions at EL1
 and report them, that exercise the cache and TLB maintenance, that check
 the kernel memory with the MMU on and that carve the storage of the object
 table; and the Raspberry Pi 5 board support with
-its UART10 driver, its wiring of the GIC-400 and the physical timer and its
-hand-over from the firmware, and its default image, which
-`cargo xtask image` writes as a flat image for the firmware and which,
-entered at EL2, drops to EL1, reads the device tree that the firmware
-hands over, turns the MMU on with the caches on, checks the memory
-attributes, takes one timer interrupt, writes its records and echoes its
+its UART10 driver, its wiring of the GIC-400 and the physical timer, its
+hand-over from the firmware and its boot wiring of the object table, and
+its default image, which `cargo xtask image` writes as a flat image for the
+firmware and which, entered at EL2, drops to EL1, reads the device tree
+that the firmware hands over, turns the MMU on with the caches on, checks
+the memory attributes, takes one timer interrupt, carves the storage of
+the object table and builds the table, writes its records and echoes its
 serial input; the user-space workspace holds an empty SDK crate. A host
 tooling crate for tests holds an ELF reader, report values, a serial port
 transport, a serial link, the serial capture behind
