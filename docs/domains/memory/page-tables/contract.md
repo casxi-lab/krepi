@@ -880,7 +880,7 @@ The entries of the page-table logic that later components add, such as the entri
 tables of an address space and of their ASIDs, are open obligations of the contracts that add
 them, carried by the proof of contexts, user copies and the private VM, by release 0.2; the
 table below lists the obligations of the code of this page. Six functions of the core that no
-entry reaches yet are rows of their own: `PhysRange::start` and `size`,
+root of the target reaches yet are rows of their own: `PhysRange::start` and `size`,
 `Reservation::allocation`, `Initialized::allocation` and `Initialized::failures` until the
 entries that take pages call them, and `Choice::range`, which the boot wiring calls.
 

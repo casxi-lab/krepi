@@ -47,11 +47,11 @@ nothing.
 
 The table is kernel state in EL1, owned by the kernel; EL0 names its objects
 only through the capabilities of its capability table. This feature does not
-create objects for EL0, keep capabilities, schedule threads or carve the
-storage: the creation, capabilities, scheduler and lifecycle components
-compose its entries, and the boot wiring of a board carves the storage and
-builds the table. The QEMU virt board does so in its default image, for its
-default capacity record; the Raspberry Pi 5 board does not yet.
+create objects for EL0, keep capabilities or schedule threads: the creation,
+capabilities, scheduler and lifecycle components compose its entries. The
+boot wiring of a board carves the storage and builds the table; the feature
+provides it for QEMU virt, in its default image and for its default
+capacity record, and not yet for the Raspberry Pi 5.
 
 ## Interface
 
@@ -214,7 +214,13 @@ a second gives `QuotaExceeded` before any write.
   the default record of QEMU virt; the examples above; and the 27 frozen
   [vectors](../../domains/objects-capabilities/objects/contract.md#legacy-test-vectors),
   whose outputs the results test writes for the comparison with the
-  specification. They establish the rules on a table in host memory.
+  specification. They establish the rules on a table in host memory. The
+  board's tests hold the encoding of the record, the default record equal
+  to that of the core's tests and passing checks 2 to 5 on the runner's
+  RAM, the free pages of the usable ranges, the carving in order at the
+  lowest free pages and the message of a stop; a core test holds
+  `stats().free` equal to the usable pages less the pages carved, through
+  each allocation of the default record, on two boot memory maps.
 - **Compile-time guards.** The `subset` step of `cargo xtask check` builds
   seven compile-fail cases below `kernel/compile-fail/`: struct literals of
   `Capacities`, `ObjectTable`, `WriteSet` and `QuotaRecord` outside the
@@ -246,6 +252,10 @@ a second gives `QuotaExceeded` before any write.
   the parts of the record and of the carving of the address-space and VM
   components, are not implemented, so the checks take no pages for other
   holders.
+- The boot wiring of QEMU virt reads the CPUs with the profile of the
+  runner's machine, PSCI over HVC with one, two or four CPUs; on a machine
+  with another CPU count or conduit it stops the boot with
+  `CPU nodes rejected`.
 - No module of the core composes the entries: the creation, capabilities,
   lifecycle and scheduler components and the per-CPU adapter that lends the
   buffer are not implemented.
