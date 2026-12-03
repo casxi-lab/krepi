@@ -56,7 +56,7 @@ receipt.
 
 `cargo xtask image --output-dir <dir>` writes the images that the QEMU
 suites boot, the test image and the kernel images of the QEMU boot suite,
-and the Raspberry Pi 5 default image and test build, each as its ELF and
+and the Raspberry Pi 5 default image and test builds, each as its ELF and
 as the flat image that the `llvm-objcopy` of the pinned toolchain writes,
 which it builds in `kernel/`, into a new directory, with a record of the
 size, SHA-256 digest and commit of each in `images.json`.

@@ -1,5 +1,5 @@
 /* Feature: krepi.platform.pi5-boot */
-/* The layout of the Raspberry Pi 5 default image and of its test build. The
+/* The layout of the Raspberry Pi 5 default image and of its test builds. The
  * firmware loads the flat image at kernel_address, 0x80000, as config.txt
  * sets it, and the device tree at device_tree_address, 0x1000_0000. The
  * image with its BSS and stack, and later its boot bundle, must end at or

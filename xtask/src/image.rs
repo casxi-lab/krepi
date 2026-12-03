@@ -1,5 +1,5 @@
 //! `cargo xtask image`: the images that the QEMU suites boot and the
-//! Raspberry Pi 5 default image and test build, with a record of their
+//! Raspberry Pi 5 default image and test builds, with a record of their
 //! digests.
 //!
 //! ```sh
@@ -27,14 +27,16 @@
 //! copies the executable that Cargo's artifact message gives for each
 //! target, so that a later run of that suite in the same checkout finds them
 //! built. Last come the two forms of the Raspberry Pi 5 default image and
-//! the two forms of its test build, which the command builds in `kernel/`
+//! the two forms of its test builds, which the command builds in `kernel/`
 //! with [`board_command`] for the package `krepi-pi5` and its binary or its
 //! example: `krepi-pi5`, the flat image that the firmware loads,
 //! `krepi-pi5.img`, which the `llvm-objcopy` of the `llvm-tools` component
 //! of the pinned toolchain writes from the ELF with `-O binary`, and
 //! `krepi-pi5-elf`, the ELF itself, `krepi-pi5.elf`, whose symbols, line
 //! tables and build-id a fault is resolved with; then `pi5-test`, the flat
-//! test build, `pi5-test.img`, and `pi5-test-elf`, its ELF, `pi5-test.elf`.
+//! test build, `pi5-test.img`, and `pi5-test-elf`, its ELF, `pi5-test.elf`;
+//! last `pi5-object-table` and `pi5-object-table-elf`, the test build of the
+//! object table, in `pi5-object-table.img` and `pi5-object-table.elf`.
 //! A downstream job takes each image with the digest that the record gives,
 //! as `cargo xtask suite --images` does, and a board run takes a flat
 //! image.
@@ -181,11 +183,33 @@ pub const PI5_TEST_ELF: Source = Source {
     },
 };
 
+/// The flat Raspberry Pi 5 test build of the object table.
+pub const PI5_OBJECT_TABLE: Source = Source {
+    name: "pi5-object-table",
+    file: "pi5-object-table.img",
+    origin: Origin::Board {
+        package: "krepi-pi5",
+        target: Target::Example("pi5-object-table"),
+        form: Form::Flat,
+    },
+};
+
+/// The ELF of the Raspberry Pi 5 test build of the object table.
+pub const PI5_OBJECT_TABLE_ELF: Source = Source {
+    name: "pi5-object-table-elf",
+    file: "pi5-object-table.elf",
+    origin: Origin::Board {
+        package: "krepi-pi5",
+        target: Target::Example("pi5-object-table"),
+        form: Form::Elf,
+    },
+};
+
 /// Every image source, in the order of the record: the test image, then the
 /// default image and the test images of the QEMU boot suite in the order of
 /// its cases, then the flat image and the ELF of the Raspberry Pi 5 default
-/// image and those of its test build.
-pub const SOURCES: [Source; 21] = [
+/// image and those of its test builds.
+pub const SOURCES: [Source; 23] = [
     TEST_ELF,
     Source::kernel("krepi-qemu-virt", "krepi-qemu-virt.elf"),
     Source::kernel("el1-brk", "el1-brk.elf"),
@@ -207,6 +231,8 @@ pub const SOURCES: [Source; 21] = [
     PI5_ELF,
     PI5_TEST,
     PI5_TEST_ELF,
+    PI5_OBJECT_TABLE,
+    PI5_OBJECT_TABLE_ELF,
 ];
 
 /// The source named `name`, if there is one.
@@ -696,9 +722,11 @@ mod tests {
         }
         assert!(matches!(SOURCES[0].origin, Origin::Writer(_)));
         assert_eq!(
-            names[qemu..],
+            names[qemu..qemu + 4],
             ["krepi-pi5", "krepi-pi5-elf", "pi5-test", "pi5-test-elf"]
         );
+        let object_table = ["pi5-object-table", "pi5-object-table-elf"];
+        assert_eq!(names[qemu + 4..], object_table);
     }
 
     /// The forms of the board target `target` of `krepi-pi5` among the
@@ -762,6 +790,19 @@ mod tests {
         let command = board_command("krepi-pi5", target);
         assert_eq!(command[1..], board_arguments("--example", "pi5-test"));
         assert_eq!(target.name(), "pi5-test");
+    }
+
+    #[test]
+    fn the_pi5_object_table_build_is_written_flat_and_as_its_elf() {
+        let (name, elf) = ("pi5-object-table", "pi5-object-table-elf");
+        let target = Target::Example(name);
+        let files = [
+            (name, "pi5-object-table.img", Form::Flat),
+            (elf, "pi5-object-table.elf", Form::Elf),
+        ];
+        assert_eq!(forms(target), files);
+        let command = board_command("krepi-pi5", target);
+        assert_eq!(command[1..], board_arguments("--example", name));
     }
 
     /// The flat image of the test image holds its two load segments from
