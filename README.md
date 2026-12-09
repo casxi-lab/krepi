@@ -77,11 +77,35 @@ checked in CI, and the results are required checks on `main`.
 [provable Rust subset](docs/conventions/provable-subset.md). An entry
 checks a request completely before it changes any state, allocates nothing
 at run time and does a bounded amount of work, and objects refer to each
-other through flat relations. The core does not touch hardware: an entry
-that changes the page tables returns a write plan, which the architecture
-crate carries out. The core names no board either. What differs between
-boards reaches it as values, and its specifications and proofs hold for
-every value.
+other through flat relations. The core does not touch hardware: it
+returns [write plans](#write-plans) for the architecture crate to carry
+out. The core names no board either. What differs between boards reaches
+it as values, and its specifications and proofs hold for every value.
+
+### Write plans
+
+The core never touches the hardware, so that all of it stays in the
+sequential Rust that Aeneas translates. An entry that changes the
+translation tables checks the whole request first and then returns a
+write plan: the ordered steps of the change. The architecture crate
+executes the steps in order, and no step fails
+([write plans and publication](docs/domains/memory/page-tables/contract.md#write-plans-and-publication)).
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset=".github/assets/write-plans-dark.svg">
+  <img alt="A write plan. An entry of the core, Tables::map_page, checks the request and returns the plan of the change: with one new level 3 table, Zero(t3), Store(t3, ...), Fence, Store(t2, ...) and Sync, so that the new table is written and fenced before it is linked and Sync ends the plan before anything uses the new entry. The architecture crate's mmu::apply executes the steps in order on the translation tables, the MMU, the caches and the TLBs. Under the premises of the proof path, the entry and its plan are proved to be those of the specification for every input; the execution is tested and listed as open obligations." src=".github/assets/write-plans.svg" width="840">
+</picture>
+
+The refinement proofs of the page tables therefore cover the plans as
+well: under the premises of their proof path, an entry returns, for every
+input, the plan of its specification, ordering rules included, such as
+writing and fencing a new table before linking it and ending with `Sync`
+before the new entry is used. What each step does on the processor is not
+proved yet: `krepi_arch::mmu::apply` and the `unsafe` functions that store,
+zero and synchronize are tested on QEMU and on the Pi 5 and listed as open
+obligations, and no proof yet covers how the MMU, the caches and the TLBs
+act on the tables. The modules of the core that are still planned, such as
+`vm` and `creation`, are specified to return write plans in the same way.
 
 ## Hardware
 
