@@ -104,7 +104,7 @@ writing and fencing a new table before linking it and ending the plan with
 `unsafe` code that stores, zeroes and synchronizes are listed as open
 obligations and tested on QEMU and on the Pi 5, where the boot maps of
 `kernel_map` and `direct_map` give plans of the same shape. How the MMU
-walks the tables and how the TLBs hold them belongs to the hardware model,
+walks the tables and how the TLBs hold them belong to the hardware model,
 which stays an assumption
 ([trusted boundary](docs/formal-verification.md#trusted-boundary)).
 `map_page` itself is to be called by the planned `vm` and `creation`
