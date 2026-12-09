@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="840" height="304" viewBox="0 0 840 304" role="img">
+<title>A write plan: an entry of the provable core checks its request and returns the ordered steps of the change, which the architecture crate executes</title>
+<defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#59636E"/></marker><marker id="b" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#2468C8"/></marker></defs>
+<rect width="840" height="304" rx="12" fill="#FFFFFF"/>
+<rect x="8" y="34" width="160" height="104" rx="8" fill="#FFFFFF" stroke="#2468C8" stroke-width="1.4"/>
+<text x="22" y="58" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" font-size="13.5" font-weight="600" fill="#1F2328" text-anchor="start">Entry of the core</text>
+<text x="22" y="78" font-family="ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, 'Liberation Mono', monospace" font-size="12" font-weight="normal" fill="#59636E" text-anchor="start">Tables::map_page</text>
+<text x="22" y="100" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" font-size="12.5" font-weight="normal" fill="#59636E" text-anchor="start">checks the request,</text>
+<text x="22" y="118" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" font-size="12.5" font-weight="normal" fill="#59636E" text-anchor="start">returns the plan</text>
+<rect x="198" y="20" width="444" height="132" rx="10" fill="#EAF2FC" stroke="#2468C8" stroke-width="1.2"/>
+<text x="212" y="44" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" font-size="13.5" font-weight="600" fill="#1F2328" text-anchor="start">Write plan</text>
+<text x="300" y="44" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" font-size="12" text-anchor="start"><tspan font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" fill="#59636E" font-weight="normal">of </tspan><tspan font-family="ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, 'Liberation Mono', monospace" fill="#59636E" font-weight="normal">map_page</tspan><tspan font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" fill="#59636E" font-weight="normal"> with one new level 3 table</tspan></text>
+<rect x="214.65" y="66" width="69.6" height="28" rx="6" fill="#2468C8" stroke="#2468C8" stroke-width="1.2"/>
+<text x="249.45" y="84.5" font-family="ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, 'Liberation Mono', monospace" font-size="11.5" font-weight="normal" fill="#FFFFFF" text-anchor="middle">Zero(t3)</text>
+<line x1="286.25" y1="80" x2="296.25" y2="80" stroke="#2468C8" stroke-width="1.4" marker-end="url(#b)"/>
+<rect x="298.25" y="66" width="96.4" height="28" rx="6" fill="#2468C8" stroke="#2468C8" stroke-width="1.2"/>
+<text x="346.45" y="84.5" font-family="ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, 'Liberation Mono', monospace" font-size="11.5" font-weight="normal" fill="#FFFFFF" text-anchor="middle">Store(t3, …)</text>
+<line x1="396.65" y1="80" x2="406.65" y2="80" stroke="#2468C8" stroke-width="1.4" marker-end="url(#b)"/>
+<rect x="408.65" y="66" width="49.5" height="28" rx="6" fill="#2468C8" stroke="#2468C8" stroke-width="1.2"/>
+<text x="433.4" y="84.5" font-family="ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, 'Liberation Mono', monospace" font-size="11.5" font-weight="normal" fill="#FFFFFF" text-anchor="middle">Fence</text>
+<line x1="460.15" y1="80" x2="470.15" y2="80" stroke="#2468C8" stroke-width="1.4" marker-end="url(#b)"/>
+<rect x="472.15" y="66" width="96.4" height="28" rx="6" fill="#2468C8" stroke="#2468C8" stroke-width="1.2"/>
+<text x="520.35" y="84.5" font-family="ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, 'Liberation Mono', monospace" font-size="11.5" font-weight="normal" fill="#FFFFFF" text-anchor="middle">Store(t2, …)</text>
+<line x1="570.55" y1="80" x2="580.55" y2="80" stroke="#2468C8" stroke-width="1.4" marker-end="url(#b)"/>
+<rect x="582.55" y="66" width="42.8" height="28" rx="6" fill="#2468C8" stroke="#2468C8" stroke-width="1.2"/>
+<text x="603.9499999999999" y="84.5" font-family="ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, 'Liberation Mono', monospace" font-size="11.5" font-weight="normal" fill="#FFFFFF" text-anchor="middle">Sync</text>
+<text x="420.0" y="116" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" font-size="12" font-weight="normal" fill="#59636E" text-anchor="middle">the new table is written and fenced before it is linked,</text>
+<text x="420.0" y="134" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" font-size="12" font-weight="normal" fill="#59636E" text-anchor="middle">and the plan ends with Sync</text>
+<rect x="672" y="26" width="160" height="122" rx="8" fill="#FFFFFF" stroke="#D1D9E0" stroke-width="1.2"/>
+<text x="686" y="50" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" font-size="13.5" font-weight="600" fill="#1F2328" text-anchor="start">Architecture crate</text>
+<text x="686" y="70" font-family="ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, 'Liberation Mono', monospace" font-size="12" font-weight="normal" fill="#59636E" text-anchor="start">mmu::apply</text>
+<text x="686" y="92" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" font-size="12.5" font-weight="normal" fill="#59636E" text-anchor="start">executes the steps</text>
+<text x="686" y="110" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" font-size="12.5" font-weight="normal" fill="#59636E" text-anchor="start">in order; none fails</text>
+<text x="686" y="134" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" font-size="11.5" font-weight="normal" fill="#59636E" text-anchor="start" font-style="italic">tested; open obligations</text>
+<line x1="170" y1="86.0" x2="196" y2="86.0" stroke="#2468C8" stroke-width="1.4" marker-end="url(#b)"/>
+<line x1="644" y1="86.0" x2="670" y2="86.0" stroke="#59636E" stroke-width="1.4" marker-end="url(#a)"/>
+<rect x="672" y="172" width="160" height="64" rx="10" fill="#F6F8FA" stroke="#D1D9E0" stroke-width="1.2"/>
+<text x="686" y="193" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" font-size="12.5" font-weight="normal" fill="#1F2328" text-anchor="start">Translation tables</text>
+<text x="686" y="211" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" font-size="12.5" font-weight="normal" fill="#1F2328" text-anchor="start">and TLBs</text>
+<text x="686" y="228" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" font-size="11.5" font-weight="normal" fill="#59636E" text-anchor="start" font-style="italic">hardware: assumed</text>
+<line x1="752.0" y1="150" x2="752.0" y2="170" stroke="#59636E" stroke-width="1.4" marker-end="url(#a)"/>
+<path d="M 8 244 L 8 252 L 642 252 L 642 244" fill="none" stroke="#2468C8" stroke-width="1.4"/>
+<text x="325.0" y="270" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" font-size="12" font-weight="normal" fill="#2468C8" text-anchor="middle">proved, under the premises of the proof path:</text>
+<text x="325.0" y="288" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" font-size="12" font-weight="normal" fill="#2468C8" text-anchor="middle">for every input, the entry returns the plan of its specification</text>
+</svg>

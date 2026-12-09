@@ -1,0 +1,96 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="840" height="560" viewBox="0 0 840 560" role="img">
+<title>krepi architecture: EL0 processes, the kernel at EL1 with its provable core and its architecture and board crates, and the hardware</title>
+<defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#59636E"/></marker><marker id="b" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#2468C8"/></marker></defs>
+<rect width="840" height="560" rx="12" fill="#FFFFFF"/>
+<text x="12" y="64" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" font-size="14" font-weight="600" fill="#1F2328" text-anchor="start">EL0</text>
+<text x="12" y="82" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" font-size="11.5" font-weight="normal" fill="#59636E" text-anchor="start">user space</text>
+<text x="12" y="290" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" font-size="14" font-weight="600" fill="#1F2328" text-anchor="start">EL1</text>
+<text x="12" y="308" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" font-size="11.5" font-weight="normal" fill="#59636E" text-anchor="start">kernel</text>
+<text x="12" y="488" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" font-size="14" font-weight="600" fill="#1F2328" text-anchor="start">Hardware</text>
+<rect x="96.0" y="16" width="175.0" height="96" rx="8" fill="#F6F8FA" stroke="#818B98" stroke-width="1.2" stroke-dasharray="5 4"/>
+<text x="110.0" y="42" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" font-size="14" font-weight="600" fill="#1F2328" text-anchor="start">Root</text>
+<text x="110.0" y="64" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" font-size="12.5" font-weight="normal" fill="#59636E" text-anchor="start">supervisor and</text>
+<text x="110.0" y="82" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" font-size="12.5" font-weight="normal" fill="#59636E" text-anchor="start">process manager</text>
+<rect x="283.0" y="16" width="175.0" height="96" rx="8" fill="#F6F8FA" stroke="#818B98" stroke-width="1.2" stroke-dasharray="5 4"/>
+<text x="297.0" y="42" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" font-size="14" font-weight="600" fill="#1F2328" text-anchor="start">System services</text>
+<text x="297.0" y="64" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" font-size="12.5" font-weight="normal" fill="#59636E" text-anchor="start">files, storage, streams,</text>
+<text x="297.0" y="82" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" font-size="12.5" font-weight="normal" fill="#59636E" text-anchor="start">jobs, display, input</text>
+<rect x="470.0" y="16" width="175.0" height="96" rx="8" fill="#F6F8FA" stroke="#818B98" stroke-width="1.2" stroke-dasharray="5 4"/>
+<text x="484.0" y="42" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" font-size="14" font-weight="600" fill="#1F2328" text-anchor="start">Device drivers</text>
+<text x="484.0" y="64" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" font-size="12.5" font-weight="normal" fill="#59636E" text-anchor="start">granted MMIO, IRQs</text>
+<text x="484.0" y="82" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" font-size="12.5" font-weight="normal" fill="#59636E" text-anchor="start">and DMA buffers</text>
+<rect x="657.0" y="16" width="175.0" height="96" rx="8" fill="#F6F8FA" stroke="#818B98" stroke-width="1.2" stroke-dasharray="5 4"/>
+<text x="671.0" y="42" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" font-size="14" font-weight="600" fill="#1F2328" text-anchor="start">Applications</text>
+<text x="671.0" y="64" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" font-size="12.5" font-weight="normal" fill="#59636E" text-anchor="start">CAS, plotting, Python,</text>
+<text x="671.0" y="82" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" font-size="12.5" font-weight="normal" fill="#59636E" text-anchor="start">proof checking, POSIX</text>
+<text x="671.0" y="100" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" font-size="12.5" font-weight="normal" fill="#59636E" text-anchor="start">and Linux programs</text>
+<rect x="96" y="128" width="736" height="34" rx="17" fill="#FFFFFF" stroke="#818B98" stroke-width="1.2" stroke-dasharray="5 4"/>
+<text x="464.0" y="150" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" font-size="12.5" font-weight="normal" fill="#59636E" text-anchor="middle">system calls, IPC, notifications and shared pages, all authorized</text>
+<line x1="183.5" y1="113" x2="183.5" y2="126" stroke="#818B98" stroke-width="1.4" marker-end="url(#a)"/>
+<line x1="183.5" y1="163" x2="183.5" y2="177" stroke="#818B98" stroke-width="1.4" marker-end="url(#a)"/>
+<line x1="370.5" y1="113" x2="370.5" y2="126" stroke="#818B98" stroke-width="1.4" marker-end="url(#a)"/>
+<line x1="370.5" y1="163" x2="370.5" y2="177" stroke="#818B98" stroke-width="1.4" marker-end="url(#a)"/>
+<line x1="557.5" y1="113" x2="557.5" y2="126" stroke="#818B98" stroke-width="1.4" marker-end="url(#a)"/>
+<line x1="557.5" y1="163" x2="557.5" y2="177" stroke="#818B98" stroke-width="1.4" marker-end="url(#a)"/>
+<line x1="744.5" y1="113" x2="744.5" y2="126" stroke="#818B98" stroke-width="1.4" marker-end="url(#a)"/>
+<line x1="744.5" y1="163" x2="744.5" y2="177" stroke="#818B98" stroke-width="1.4" marker-end="url(#a)"/>
+<rect x="96" y="180" width="736" height="262" rx="10" fill="#F6F8FA" stroke="#D1D9E0" stroke-width="1.2"/>
+<rect x="110" y="194" width="404" height="234" rx="8" fill="#FFFFFF" stroke="#2468C8" stroke-width="1.4"/>
+<text x="124" y="218" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" font-size="14" text-anchor="start"><tspan font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" fill="#1F2328" font-weight="600">Provable core </tspan><tspan font-family="ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, 'Liberation Mono', monospace" fill="#59636E" font-weight="normal">krepi-kernel</tspan></text>
+<text x="124" y="238" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" font-size="12" font-weight="normal" fill="#59636E" text-anchor="start">Rust in the provable subset; each item is to refine</text>
+<text x="124" y="255" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" font-size="12" font-weight="normal" fill="#59636E" text-anchor="start">its Lean specification (items in module order)</text>
+<rect x="124" y="268" width="88" height="26" rx="5" fill="#2468C8" stroke="#2468C8" stroke-width="1.2"/>
+<text x="168.0" y="285.0" font-family="ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, 'Liberation Mono', monospace" font-size="11" font-weight="normal" fill="#FFFFFF" text-anchor="middle">fdt</text>
+<rect x="220" y="268" width="88" height="26" rx="5" fill="#EAF2FC" stroke="#2468C8" stroke-width="1.2"/>
+<text x="264.0" y="285.0" font-family="ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, 'Liberation Mono', monospace" font-size="11" font-weight="normal" fill="#1F2328" text-anchor="middle">objects</text>
+<rect x="316" y="268" width="88" height="26" rx="5" fill="#EAF2FC" stroke="#2468C8" stroke-width="1.2" stroke-dasharray="5 4"/>
+<text x="360.0" y="285.0" font-family="ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, 'Liberation Mono', monospace" font-size="11" font-weight="normal" fill="#1F2328" text-anchor="middle">context</text>
+<rect x="412" y="268" width="88" height="26" rx="5" fill="#FFFFFF" stroke="#818B98" stroke-width="1.2" stroke-dasharray="5 4"/>
+<text x="456.0" y="285.0" font-family="ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, 'Liberation Mono', monospace" font-size="11" font-weight="normal" fill="#59636E" text-anchor="middle">loader</text>
+<rect x="124" y="302" width="88" height="26" rx="5" fill="#2468C8" stroke="#2468C8" stroke-width="1.2"/>
+<text x="168.0" y="319.0" font-family="ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, 'Liberation Mono', monospace" font-size="11" font-weight="normal" fill="#FFFFFF" text-anchor="middle">page_tables</text>
+<rect x="220" y="302" width="88" height="26" rx="5" fill="#FFFFFF" stroke="#818B98" stroke-width="1.2" stroke-dasharray="5 4"/>
+<text x="264.0" y="319.0" font-family="ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, 'Liberation Mono', monospace" font-size="11" font-weight="normal" fill="#59636E" text-anchor="middle">KernelRoot</text>
+<rect x="316" y="302" width="88" height="26" rx="5" fill="#FFFFFF" stroke="#818B98" stroke-width="1.2" stroke-dasharray="5 4"/>
+<text x="360.0" y="319.0" font-family="ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, 'Liberation Mono', monospace" font-size="11" font-weight="normal" fill="#59636E" text-anchor="middle">capabilities</text>
+<rect x="412" y="302" width="88" height="26" rx="5" fill="#EAF2FC" stroke="#2468C8" stroke-width="1.2" stroke-dasharray="5 4"/>
+<text x="456.0" y="319.0" font-family="ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, 'Liberation Mono', monospace" font-size="11" font-weight="normal" fill="#1F2328" text-anchor="middle">ledger</text>
+<rect x="124" y="336" width="88" height="26" rx="5" fill="#FFFFFF" stroke="#818B98" stroke-width="1.2" stroke-dasharray="5 4"/>
+<text x="168.0" y="353.0" font-family="ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, 'Liberation Mono', monospace" font-size="11" font-weight="normal" fill="#59636E" text-anchor="middle">vm</text>
+<rect x="220" y="336" width="88" height="26" rx="5" fill="#FFFFFF" stroke="#818B98" stroke-width="1.2" stroke-dasharray="5 4"/>
+<text x="264.0" y="353.0" font-family="ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, 'Liberation Mono', monospace" font-size="11" font-weight="normal" fill="#59636E" text-anchor="middle">waits</text>
+<rect x="316" y="336" width="88" height="26" rx="5" fill="#FFFFFF" stroke="#818B98" stroke-width="1.2" stroke-dasharray="5 4"/>
+<text x="360.0" y="353.0" font-family="ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, 'Liberation Mono', monospace" font-size="11" font-weight="normal" fill="#59636E" text-anchor="middle">ipc</text>
+<rect x="412" y="336" width="88" height="26" rx="5" fill="#FFFFFF" stroke="#818B98" stroke-width="1.2" stroke-dasharray="5 4"/>
+<text x="456.0" y="353.0" font-family="ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, 'Liberation Mono', monospace" font-size="11" font-weight="normal" fill="#59636E" text-anchor="middle">lifecycle</text>
+<rect x="124" y="370" width="88" height="26" rx="5" fill="#FFFFFF" stroke="#818B98" stroke-width="1.2" stroke-dasharray="5 4"/>
+<text x="168.0" y="387.0" font-family="ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, 'Liberation Mono', monospace" font-size="11" font-weight="normal" fill="#59636E" text-anchor="middle">creation</text>
+<rect x="220" y="370" width="88" height="26" rx="5" fill="#FFFFFF" stroke="#818B98" stroke-width="1.2" stroke-dasharray="5 4"/>
+<text x="264.0" y="387.0" font-family="ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, 'Liberation Mono', monospace" font-size="11" font-weight="normal" fill="#59636E" text-anchor="middle">dispatch</text>
+<text x="124" y="416" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" font-size="11.5" font-weight="normal" fill="#59636E" text-anchor="start">touches no hardware and names no board</text>
+<rect x="576" y="194" width="242" height="234" rx="8" fill="#FFFFFF" stroke="#D1D9E0" stroke-width="1.2"/>
+<text x="590" y="218" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" font-size="14" font-weight="600" fill="#1F2328" text-anchor="start">Architecture and boards</text>
+<text x="590" y="238" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" font-size="12" font-weight="normal" fill="#59636E" text-anchor="start">krepi-arch and the board crates</text>
+<text x="598" y="266" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" font-size="12.5" font-weight="normal" fill="#1F2328" text-anchor="start">• cold entry and exception vectors</text>
+<text x="598" y="286" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" font-size="12.5" font-weight="normal" fill="#1F2328" text-anchor="start">• MMU, caches and TLBs</text>
+<text x="598" y="306" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" font-size="12.5" font-weight="normal" fill="#1F2328" text-anchor="start">• GIC and generic timer</text>
+<text x="598" y="326" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" font-size="12.5" font-weight="normal" fill="#1F2328" text-anchor="start">• PL011 and UART10 serial</text>
+<text x="590" y="398" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" font-size="11.5" font-weight="normal" fill="#59636E" text-anchor="start">Assembly, unsafe and MMIO:</text>
+<text x="590" y="416" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" font-size="11.5" font-weight="normal" fill="#59636E" text-anchor="start">tested; listed as open obligations</text>
+<line x1="518" y1="280" x2="572" y2="280" stroke="#2468C8" stroke-width="1.4" marker-end="url(#b)"/>
+<text x="545.0" y="258" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" font-size="11" font-weight="normal" fill="#2468C8" text-anchor="middle">write</text>
+<text x="545.0" y="272" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" font-size="11" font-weight="normal" fill="#2468C8" text-anchor="middle">plans</text>
+<line x1="572" y1="344" x2="518" y2="344" stroke="#59636E" stroke-width="1.4" marker-end="url(#a)"/>
+<text x="545.0" y="322" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" font-size="11" font-weight="normal" fill="#59636E" text-anchor="middle">board</text>
+<text x="545.0" y="336" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" font-size="11" font-weight="normal" fill="#59636E" text-anchor="middle">values</text>
+<rect x="96" y="460" width="736" height="50" rx="10" fill="#F6F8FA" stroke="#D1D9E0" stroke-width="1.2"/>
+<text x="110" y="481" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" font-size="12.5" font-weight="600" fill="#1F2328" text-anchor="start">CPUs, MMU, GIC, timers, UART</text>
+<text x="110" y="499" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" font-size="12" font-weight="normal" fill="#59636E" text-anchor="start">Raspberry Pi 5: BCM2712, four Cortex-A76 cores · QEMU virt: Cortex-A76, for generic mechanisms first</text>
+<line x1="697.0" y1="442" x2="697.0" y2="458" stroke="#59636E" stroke-width="1.4" marker-end="url(#a)"/>
+<rect x="96" y="534" width="26" height="16" rx="4" fill="#2468C8" stroke="#2468C8" stroke-width="1.2"/>
+<text x="130" y="546.5" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" font-size="11.5" font-weight="normal" fill="#59636E" text-anchor="start">refinement proved, under premises</text>
+<rect x="342" y="534" width="26" height="16" rx="4" fill="#EAF2FC" stroke="#2468C8" stroke-width="1.2"/>
+<text x="376" y="546.5" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" font-size="11.5" font-weight="normal" fill="#59636E" text-anchor="start">specification proved</text>
+<rect x="510" y="534" width="26" height="16" rx="4" fill="#FFFFFF" stroke="#818B98" stroke-width="1.2" stroke-dasharray="5 4"/>
+<text x="544" y="546.5" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" font-size="11.5" font-weight="normal" fill="#59636E" text-anchor="start">dashed: no code yet (planned)</text>
+</svg>
