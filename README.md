@@ -9,18 +9,20 @@
 [![formal](https://github.com/casxi-lab/krepi/actions/workflows/formal.yml/badge.svg?branch=main)](https://github.com/casxi-lab/krepi/actions/workflows/formal.yml?query=branch%3Amain)
 
 krepi is a microkernel for AArch64, written in Rust, whose kernel code is
-being proved correct in Lean 4 against independent specifications. The name
-comes from κρηπίς, the stepped platform that a temple stands on.
+being proved, component by component, to refine independent specifications
+in Lean 4. The name comes from κρηπίς, the stepped platform that a temple
+stands on.
 
-The kernel runs at EL1 and keeps only what needs privilege: memory
-protection, scheduling, communication between processes and interrupt
-delivery. Drivers, file systems, program loading and system policy run as
-ordinary processes at EL0, each in its own address space, with only the
-capabilities that the system grants them.
+In krepi's design, the kernel runs at EL1 and keeps only what needs
+privilege: memory protection, scheduling, communication between processes
+and interrupt delivery. Ordinary drivers, file systems, program loading and
+system policy are to run as processes at EL0, each in its own address
+space, with only the capabilities that the system grants them.
 
-krepi is at an early stage. It boots on QEMU virt and on a Raspberry Pi 5,
-and the code of two kernel components is proved to refine its
-specification. It does not run user programs yet; see [status](#status).
+krepi is at an early stage, and it is not a verified kernel. It boots on
+QEMU virt and on a Raspberry Pi 5, and the code of two kernel components is
+proved to refine their specifications, under the premises that their proof
+paths state. It does not run user programs yet; see [status](#status).
 
 ## What makes krepi different
 
@@ -36,20 +38,24 @@ proof still assumes is listed with it
 **Specifications come first.** A kernel component starts as requirements
 and a contract below [subject domains](docs/domains/README.md). Its Lean
 specification is written from those documents, never from the code, and it
-is executable: it has tests of its own, and frozen test vectors run through
-both the specification and the Rust host tests. The Rust is written
-against the contract, and its refinement of the specification is proved
-afterwards.
+is executable: it has tests of its own, and once the code exists, the
+frozen test vectors of the component run through both the specification
+and the Rust host tests, as they do today for the device tree and the page
+tables. The Rust, whether new or ported, follows the contract, and its
+refinement of the specification is proved afterwards.
 
-**A proof gate that tries to break itself.** The proofs are checked in CI,
-and the results are required checks on `main`.
+**A proof gate that tests its own tools and proofs.** The proofs are
+checked in CI, and the results are required checks on `main`.
 
-- The proof tools are built from pinned sources into a container image
-  that is pinned by its digest.
-- A qualification crate records what the pinned tools do with each code
-  shape that the kernel uses, so a change in how a tool translates is seen.
-- A proof target registers source mutants of its code, which its proofs
-  must reject: a proof that still holds for wrong code fails the gate.
+- The proof tools are pinned by commit or SHA-256, with Aeneas and Charon
+  built from source, and installed in a container image that is pinned by
+  its digest.
+- A qualification crate holds the code shapes that the proof targets use,
+  with what the pinned tools are expected to do with each, so a change in
+  how a tool translates them fails the gate.
+- Each proof target registers mutants, small edits of its source that its
+  proofs must reject; if its proofs still hold for one of them, the gate
+  fails.
 - Only allowlisted axioms are accepted, `leanchecker` replays every
   module, and a comparator checks each proved theorem against its
   registered statement.
@@ -67,15 +73,18 @@ crate carries out. The core names no board either. What differs between
 boards reaches it as values, and its specifications and proofs hold for
 every value.
 
-**Built for the real board.** The Raspberry Pi 5 is the target board, and
-QEMU virt is where generic mechanisms are tried first. A result on QEMU is
-never taken for a result on the Pi 5. A hardware-in-the-loop bench boots
-the images that CI built on a real Pi 5: it switches the board's power and
-captures the serial console from power-on
+**Built for the real board.** The Raspberry Pi 5 (BCM2712, four
+Cortex-A76 cores) is the target board, and QEMU virt with a Cortex-A76 is
+where generic mechanisms are tried first. A result on QEMU is never taken
+for a result on the Pi 5. A hardware-in-the-loop bench boots the images
+that CI built on a real Pi 5: it switches the board's power and captures
+the serial console from power-on
 ([board runs](docs/conventions/testing.md#board-runs)). Only CI runs and
-bench runs count as evidence; local runs are for development. Each board
-has one image that serves every function, and the kernel's data structures
-are designed for four cores although the kernel runs on one for now.
+bench runs count as evidence; local runs are for development. CI runs are
+public, while the bench receipts are kept privately and cited by their
+SHA-256. Each board has one image that serves every function, and the
+kernel's data structures are designed for several CPUs, such as the four
+cores of the Pi 5, although the kernel runs on one for now.
 
 ## Status
 
@@ -93,6 +102,27 @@ What boots today:
   table and echoes its serial input on UART10.
 - **Not yet.** There are no EL0 processes, system calls, IPC, resident
   root or services, so no user program runs.
+
+Where each component stands:
+
+| Component | Scope | Status |
+| --- | --- | --- |
+| Device tree (`fdt`) | Bounded parsing of the device tree that the firmware hands over | The code refines its specification under the premises of its [proof path](docs/domains/boot-platform/fdt/proof.md) |
+| Page tables (`page_tables`) | The translation tables, the kernel mappings, the direct map and the page ownership table | The code refines its specification under the premises of its [proof path](docs/domains/memory/page-tables/proof.md), among them a boot memory map that the `fdt` entries built; a few functions are open obligations |
+| Object table (`objects`) | Kernel objects, generations, quotas and write-set transactions | Specification and its properties proved; code with host tests; refinement not yet proved |
+| Saved user context (`context`) | A thread's saved user context and its validation before each return to EL0 | Specification and its properties proved; no code yet |
+| Budget ledger (`ledger`) | The accounting of scheduling budgets | Specification and its properties proved; no code yet |
+| Boot, architecture and board code | Cold entry, exception vectors, caches and TLBs, the MMU, drivers | Tested on QEMU and on the Pi 5; not proved |
+| Capabilities, IPC, waits, scheduling, address spaces, VM, process creation and lifecycle, system-call dispatch | The rest of the kernel's mechanisms | Requirements and contracts written; no code yet |
+| Loader validation and the kernel root | The kernel's validation of a program image that the EL0 loader loaded; the state that the entries of the core share | Planned |
+
+All code outside the two proved targets is unverified. Each privileged
+site that no proof covers yet, such as `unsafe` code, assembly, MMIO and
+register state, is listed as an open obligation in
+[`verification/open.json`](verification/open.json) with the proof that is
+to close it. The tag `v0.1.0-dev.1` marks the latest checkpoint; its notes
+(`git show v0.1.0-dev.1`) list what was proved then and the CI runs that
+show it.
 
 The serial output of the QEMU virt default image in CI, at commit
 `77b1360`; the last line echoes the line that the test sends:
@@ -121,28 +151,9 @@ CASXI_CHECK name=object-table failures=0x0000000000000000
 CASXI_RESUMED
 ```
 
-Where each component stands:
-
-| Component | Scope | Status |
-| --- | --- | --- |
-| Device tree (`fdt`) | Bounded parsing of the device tree that the firmware hands over | The code refines its specification |
-| Page tables (`page_tables`) | The kernel page tables and the direct map | The code refines its specification, except a few functions that are open obligations |
-| Object table (`objects`) | Kernel objects, generations, quotas and write-set transactions | Specification and its properties proved; code with host tests; refinement not yet proved |
-| Saved user context (`context`) | A thread's saved user context and its validation before each return to EL0 | Specification and its properties proved; no code yet |
-| Budget ledger (`ledger`) | The accounting of scheduling budgets | Specification and its properties proved; no code yet |
-| Boot, architecture and board code | Cold entry, exception vectors, caches and TLBs, the MMU, drivers | Tested on QEMU and on the Pi 5; not proved |
-| Capabilities, IPC, waits, scheduling, address spaces, VM, process creation and lifecycle, system-call dispatch, loading | The rest of the kernel | Requirements and contracts written; no code yet |
-
-Everything outside the two proved targets is unverified. Each privileged
-site that no proof covers yet, such as `unsafe` code, assembly, MMIO and
-register state, is listed as an open obligation in
-[`verification/open.json`](verification/open.json) with the proof that is
-to close it. The tag `v0.1.0-dev.1` marks the latest checkpoint; its notes
-(`git show v0.1.0-dev.1`) list what was proved then and the CI runs that
-show it.
-
-Much of the boot, board and tooling code is ported from an earlier
-prototype that is not public. Each ported module has a porting record
+Much of the boot, board and tooling code, and the code of the `fdt` and
+`page_tables` modules, is ported from an earlier prototype that is not
+public. Each ported module has a porting record
 ([porting](docs/conventions/porting.md)) and is tested, and proved where
 required, again here.
 
@@ -159,8 +170,9 @@ cargo xtask formal check          # kernel functions against proof targets and o
 cargo xtask qemu-boot             # build the kernel images and boot them on QEMU virt
 ```
 
-On a `linux-aarch64` host with Docker and the pinned proof-tool image,
-`cargo xtask check` runs the formal step as well; elsewhere CI runs it
+Without `--skip-formal`, `cargo xtask check` also runs the formal step,
+which needs a `linux-aarch64` host with Docker and the pinned proof-tool
+image and fails elsewhere; CI runs it on every pull request
 ([testing](docs/conventions/testing.md#entry-points)).
 
 To build the QEMU virt default image and boot it once, recording its
@@ -184,7 +196,7 @@ the firmware loads it. How the proof gate runs, locally and in CI, is in
 | --- | --- |
 | [`kernel/`](kernel/) | The kernel workspace: the provable core `krepi-kernel` in `src/`, the AArch64 crate in `arch/`, the QEMU virt and Raspberry Pi 5 board crates in `boards/`, the ABI crate in `abi/`, and compile-fail tests |
 | [`user/`](user/) | The user-space workspace; its SDK crate defines no interface yet |
-| [`verification/`](verification/) | The Lean project: the specifications in `Krepi/Spec`, the statements of the theorems in `Krepi/Statements`, the proofs in `Krepi/Proofs`, the tests of the specifications in `Krepi/SpecTests` and the qualification of the tools; the registries of proof targets, open obligations, axioms and trusted items; the manifest of the proof tools |
+| [`verification/`](verification/) | The Lean project: the specifications in `Krepi/Spec`, their properties in `Krepi/SpecProperties`, the statements of the theorems in `Krepi/Statements`, the proofs in `Krepi/Proofs`, the tests of the specifications in `Krepi/SpecTests` and the qualification of the tools; the registries of proof targets, open obligations, axioms and trusted items; the manifest of the proof tools |
 | [`xtask/`](xtask/) | `cargo xtask`: the repository checks, the image builds, the QEMU runner and suites, and the proof gate |
 | [`tools/`](tools/) | Host tooling for tests: an ELF reader, the serial transport and capture, the QEMU runner and the parsers of serial records |
 | [`hil/`](hil/) | The regression list of the hardware-in-the-loop bench and the registry of firmware and bench configurations |
@@ -195,7 +207,7 @@ the firmware loads it. How the proof gate runs, locally and in CI, is in
 krepi is to run applications for mathematics, science and programming as
 ordinary processes: a computer algebra system, graphing, compound
 documents, Python programming and local Lean proof checking. Further out are
-Rust `std`, C and C++, POSIX, Linux binary compatibility, CPython with
+the full Rust `std`, C and C++ standard libraries, POSIX, Linux binary compatibility, CPython with
 native extensions, Lean and Lake on the device, and parallel execution on
 all four cores with the controls staying responsive under full load. The
 kernel stays `no_std`; compatibility layers and frameworks are user-space
@@ -205,12 +217,14 @@ whole target scope.
 The first release, 0.1.0, is planned to:
 
 - boot on QEMU virt and on the Raspberry Pi 5 straight into a resident root
-  process;
+  process, without waiting for serial input;
 - run the file, block, stream and UART services as separate EL0 processes;
-- run the calculator of the CAS library as a job over the serial console,
-  with the same output bytes on a development host, on QEMU and on the
-  Pi 5;
+- run the calculator of the CAS library, built from a pinned commit, as a
+  job over the serial console, with a budget, cancellation, forced stop
+  and reclamation of its resources, and with the same output bytes on a
+  development host, on QEMU and on the Pi 5;
 - run small Rust `std`, C and C++ programs built with the krepi SDK;
+- ship a default image without diagnostic commands or fault probes;
 - check in CI the proofs of the kernel object core, capabilities, IPC and
   waits, system-call dispatch and loader validation, and publish a
   declaration of what is proved and which items are trusted.
@@ -226,7 +240,7 @@ what each layer proves and what it does not.
 
 | Topic | Documents |
 | --- | --- |
-| Design | [Architecture](docs/architecture.md), [security model](docs/security.md), [subject domains](docs/domains/README.md), [feature index](docs/features/README.md), [Raspberry Pi 5](docs/boards/pi5.md) |
+| Design | [Architecture](docs/architecture.md) and [security model](docs/security.md), both the target design; [subject domains](docs/domains/README.md), [feature index](docs/features/README.md), [Raspberry Pi 5](docs/boards/pi5.md) |
 | Verification | [Formal verification](docs/formal-verification.md), [provable Rust subset](docs/conventions/provable-subset.md), [formal upgrade](docs/formal-upgrade.md) |
 | Working on krepi | [Contributing](CONTRIBUTING.md), [testing](docs/conventions/testing.md), [porting](docs/conventions/porting.md), [SMP design rules](docs/conventions/smp.md), [documentation conventions](docs/conventions/documentation.md) |
 
@@ -234,8 +248,8 @@ what each layer proves and what it does not.
 
 | Repository | Role |
 | --- | --- |
-| [casxi-lab/kalyx](https://github.com/casxi-lab/kalyx) | The CAS library, which runs on krepi as an ordinary user program |
-| [casxi-lab/kosmo](https://github.com/casxi-lab/kosmo) | The user interface and graphical shell, on top of the system services |
+| [casxi-lab/kalyx](https://github.com/casxi-lab/kalyx) | The CAS library, which is to run on krepi as an ordinary user program |
+| [casxi-lab/kosmo](https://github.com/casxi-lab/kosmo) | The desktop environment of krepi and the GUI framework for its desktop applications |
 | [casxi-lab/kyto](https://github.com/casxi-lab/kyto) | The device hardware and the hardware-in-the-loop bench tool |
 
 ## License
