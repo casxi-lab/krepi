@@ -9,10 +9,8 @@
 [![formal](https://github.com/casxi-lab/krepi/actions/workflows/formal.yml/badge.svg?branch=main)](https://github.com/casxi-lab/krepi/actions/workflows/formal.yml?query=branch%3Amain)
 
 krepi is a microkernel for AArch64, written in Rust, whose kernel code is
-being proved correct in Lean 4 against independent specifications. It is
-the operating system of casξ, a portable workstation for mathematics,
-science and programming. The name comes from κρηπίς, the stepped platform
-that a temple stands on.
+being proved correct in Lean 4 against independent specifications. The name
+comes from κρηπίς, the stepped platform that a temple stands on.
 
 The kernel runs at EL1 and keeps only what needs privilege: memory
 protection, scheduling, communication between processes and interrupt
@@ -194,9 +192,9 @@ the firmware loads it. How the proof gate runs, locally and in CI, is in
 
 ## Where krepi is going
 
-krepi is to become the platform that the casξ applications run on: the
-computer algebra system, graphing, compound documents, Python programming
-and local Lean proof checking, each as ordinary processes. Further out are
+krepi is to run applications for mathematics, science and programming as
+ordinary processes: a computer algebra system, graphing, compound
+documents, Python programming and local Lean proof checking. Further out are
 Rust `std`, C and C++, POSIX, Linux binary compatibility, CPython with
 native extensions, Lean and Lake on the device, and parallel execution on
 all four cores with the controls staying responsive under full load. The
@@ -209,8 +207,9 @@ The first release, 0.1.0, is planned to:
 - boot on QEMU virt and on the Raspberry Pi 5 straight into a resident root
   process;
 - run the file, block, stream and UART services as separate EL0 processes;
-- run the casξ calculator as a job over the serial console, with the same
-  output bytes on a development host, on QEMU and on the Pi 5;
+- run the calculator of the CAS library as a job over the serial console,
+  with the same output bytes on a development host, on QEMU and on the
+  Pi 5;
 - run small Rust `std`, C and C++ programs built with the krepi SDK;
 - check in CI the proofs of the kernel object core, capabilities, IPC and
   waits, system-call dispatch and loader validation, and publish a
@@ -237,7 +236,7 @@ what each layer proves and what it does not.
 | --- | --- |
 | [casxi-lab/kalyx](https://github.com/casxi-lab/kalyx) | The CAS library, which runs on krepi as an ordinary user program |
 | [casxi-lab/kosmo](https://github.com/casxi-lab/kosmo) | The user interface and graphical shell, on top of the system services |
-| [casxi-lab/kyto](https://github.com/casxi-lab/kyto) | The casξ hardware and the hardware-in-the-loop bench tool |
+| [casxi-lab/kyto](https://github.com/casxi-lab/kyto) | The device hardware and the hardware-in-the-loop bench tool |
 
 ## License
 
