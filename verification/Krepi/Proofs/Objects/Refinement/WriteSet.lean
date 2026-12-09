@@ -1,0 +1,34 @@
+module
+
+public import Krepi.Statements.Objects.WriteSet
+import Mathlib.Util.CountHeartbeats
+
+/-!
+# Objects: refinement of the write-set buffer
+
+One theorem for each statement of `Krepi.Statements.Objects.WriteSet`,
+whose type is exactly that statement.
+
+Every theorem here is planned: its proof is `sorry` until a proof pull
+request proves it, and `verification/statements.json` registers it as
+`planned`. Mathlib is imported so that the gate counts the heartbeats of
+each theorem.
+-/
+
+namespace Krepi.Proofs.Objects.Refinement.WriteSet
+
+open Krepi.Statements.Objects
+
+/-- Proves `WriteSetStage`. Feature: `krepi.kernel.object-table`. -/
+public theorem writeSetStage : WriteSetStage := by
+  sorry
+
+/-- Proves `WriteSetCommit`. Feature: `krepi.kernel.object-table`. -/
+public theorem writeSetCommit : WriteSetCommit := by
+  sorry
+
+/-- Proves `WriteSetDiscard`. Feature: `krepi.kernel.object-table`. -/
+public theorem writeSetDiscard : WriteSetDiscard := by
+  sorry
+
+end Krepi.Proofs.Objects.Refinement.WriteSet

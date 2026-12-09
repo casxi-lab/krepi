@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "hash": "949e95ff716971a512f058521e41c4dd1a70af48",
+  "hash": "af32bffc44827021fc62e7f9a5b3d8f99c707b0c",
   "statements": [
     {
       "name": "Krepi.SpecProperties.Fdt.CheckFdtWellFormed",
@@ -2359,6 +2359,120 @@
       "theorem": "Krepi.Proofs.Objects.Stp.failuresLeaveNoTrace",
       "module": "Krepi.Proofs.Objects.Stp",
       "state": "proved"
+    },
+    {
+      "name": "Krepi.Statements.Objects.ValidateCapacities",
+      "theorem": "Krepi.Proofs.Objects.Refinement.Capacities.validateCapacities",
+      "module": "Krepi.Proofs.Objects.Refinement.Capacities",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.Statements.Objects.CapacitiesAllocations",
+      "theorem": "Krepi.Proofs.Objects.Refinement.Capacities.capacitiesAllocations",
+      "module": "Krepi.Proofs.Objects.Refinement.Capacities",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.Statements.Objects.CapacitiesRootLimits",
+      "theorem": "Krepi.Proofs.Objects.Refinement.Capacities.capacitiesRootLimits",
+      "module": "Krepi.Proofs.Objects.Refinement.Capacities",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.Statements.Objects.QuotaRecordCheck",
+      "theorem": "Krepi.Proofs.Objects.Refinement.Quota.quotaRecordCheck",
+      "module": "Krepi.Proofs.Objects.Refinement.Quota",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.Statements.Objects.QuotaRecordCharge",
+      "theorem": "Krepi.Proofs.Objects.Refinement.Quota.quotaRecordCharge",
+      "module": "Krepi.Proofs.Objects.Refinement.Quota",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.Statements.Objects.QuotaRecordCredit",
+      "theorem": "Krepi.Proofs.Objects.Refinement.Quota.quotaRecordCredit",
+      "module": "Krepi.Proofs.Objects.Refinement.Quota",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.Statements.Objects.QuotaRecordSplit",
+      "theorem": "Krepi.Proofs.Objects.Refinement.Quota.quotaRecordSplit",
+      "module": "Krepi.Proofs.Objects.Refinement.Quota",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.Statements.Objects.QuotaRecordMerge",
+      "theorem": "Krepi.Proofs.Objects.Refinement.Quota.quotaRecordMerge",
+      "module": "Krepi.Proofs.Objects.Refinement.Quota",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.Statements.Objects.QuotaRecordStartRoot",
+      "theorem": "Krepi.Proofs.Objects.Refinement.Quota.quotaRecordStartRoot",
+      "module": "Krepi.Proofs.Objects.Refinement.Quota",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.Statements.Objects.QuotaRecordUsage",
+      "theorem": "Krepi.Proofs.Objects.Refinement.Quota.quotaRecordUsage",
+      "module": "Krepi.Proofs.Objects.Refinement.Quota",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.Statements.Objects.ObjectTableNew",
+      "theorem": "Krepi.Proofs.Objects.Refinement.Table.objectTableNew",
+      "module": "Krepi.Proofs.Objects.Refinement.Table",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.Statements.Objects.ObjectTableResolve",
+      "theorem": "Krepi.Proofs.Objects.Refinement.Table.objectTableResolve",
+      "module": "Krepi.Proofs.Objects.Refinement.Table",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.Statements.Objects.ObjectTableChoose",
+      "theorem": "Krepi.Proofs.Objects.Refinement.Table.objectTableChoose",
+      "module": "Krepi.Proofs.Objects.Refinement.Table",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.Statements.Objects.ObjectTableOccupy",
+      "theorem": "Krepi.Proofs.Objects.Refinement.Table.objectTableOccupy",
+      "module": "Krepi.Proofs.Objects.Refinement.Table",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.Statements.Objects.ObjectTableRelease",
+      "theorem": "Krepi.Proofs.Objects.Refinement.Table.objectTableRelease",
+      "module": "Krepi.Proofs.Objects.Refinement.Table",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.Statements.Objects.ObjectTableCounts",
+      "theorem": "Krepi.Proofs.Objects.Refinement.Table.objectTableCounts",
+      "module": "Krepi.Proofs.Objects.Refinement.Table",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.Statements.Objects.WriteSetStage",
+      "theorem": "Krepi.Proofs.Objects.Refinement.WriteSet.writeSetStage",
+      "module": "Krepi.Proofs.Objects.Refinement.WriteSet",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.Statements.Objects.WriteSetCommit",
+      "theorem": "Krepi.Proofs.Objects.Refinement.WriteSet.writeSetCommit",
+      "module": "Krepi.Proofs.Objects.Refinement.WriteSet",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.Statements.Objects.WriteSetDiscard",
+      "theorem": "Krepi.Proofs.Objects.Refinement.WriteSet.writeSetDiscard",
+      "module": "Krepi.Proofs.Objects.Refinement.WriteSet",
+      "state": "planned"
     },
     {
       "name": "Krepi.SpecProperties.Context.CheckBoundsWellFormed",
