@@ -19,12 +19,22 @@ and interrupt delivery. Ordinary drivers, file systems, program loading and
 system policy are to run as processes at EL0, each in its own address
 space, with only the capabilities that the system grants them.
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset=".github/assets/architecture-dark.svg">
+  <img alt="The layers of krepi. At EL0, planned: the root, the system services, the device drivers and the applications, which reach the kernel through system calls, IPC, notifications and shared pages, all authorized by capabilities. At EL1, the kernel: the provable core, whose modules are each to refine a Lean specification (fdt and page_tables proved; objects with code and a proved specification; context and ledger with proved specifications; the others planned), returns write plans to the architecture and board crates, which carry them out on the hardware and pass board values to the core. Below: the Raspberry Pi 5 and QEMU virt." src=".github/assets/architecture.svg" width="840">
+</picture>
+
 krepi is at an early stage, and it is not a verified kernel. It boots on
 QEMU virt and on a Raspberry Pi 5, and the code of two kernel components is
 proved to refine their specifications, under the premises that their proof
 paths state. It does not run user programs yet; see [status](#status).
 
 ## How krepi is verified
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset=".github/assets/verification-dark.svg">
+  <img alt="How krepi is verified. From the documents: the requirements and contract of a component; the Lean specification with its properties and tests, written from them and never from the code; and the statements of the theorems. Together the specification and the statements are the statement side, whose changes need an approved hash. From the code: the production Rust, implemented against the contract, which Charon turns into LLBC and Aeneas into generated Lean definitions. The refinement proofs show that each generated definition refines its specification. The proof gate in CI runs tool qualification, extraction, the Lean build, the axiom allowlist, leanchecker replay, the comparator, the rejection of mutants and the statement guard." src=".github/assets/verification.svg" width="840">
+</picture>
 
 **Proofs about the code that runs.** Charon reads the kernel's production
 Rust, Aeneas translates it into Lean definitions, and handwritten Lean
