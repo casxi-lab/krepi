@@ -21,7 +21,7 @@ space, with only the capabilities that the system grants them.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset=".github/assets/architecture-dark.svg">
-  <img alt="The layers of krepi. At EL0, planned: the root, the system services, the device drivers and the applications, which reach the kernel through system calls, IPC, notifications and shared pages, all authorized by capabilities. At EL1, the kernel: the provable core, whose modules are each to refine a Lean specification (fdt and page_tables proved; objects with code and a proved specification; context and ledger with proved specifications; the others planned), returns write plans to the architecture and board crates, which carry them out on the hardware and pass board values to the core. Below: the Raspberry Pi 5 and QEMU virt." src=".github/assets/architecture.svg" width="840">
+  <img alt="The layers of krepi. At EL0, planned: the root, the system services, the device drivers and the applications, which reach the kernel through system calls, IPC, notifications and shared pages, all authorized. At EL1, the kernel: the provable core, whose items are each to refine a Lean specification (the refinement of fdt and page_tables proved under the premises of their proof paths; objects with code and a proved specification; context and ledger with proved specifications and no code; the others planned), returns write plans to the architecture crate, which carries them out on the hardware; the board crates pass board values to the core. The architecture and board code, with its assembly, unsafe and MMIO, is tested and listed as open obligations. Below: the Raspberry Pi 5 and QEMU virt." src=".github/assets/architecture.svg" width="840">
 </picture>
 
 krepi is at an early stage, and it is not a verified kernel. It boots on
@@ -33,7 +33,7 @@ paths state. It does not run user programs yet; see [status](#status).
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset=".github/assets/verification-dark.svg">
-  <img alt="How krepi is verified. From the documents: the requirements and contract of a component; the Lean specification with its properties and tests, written from them and never from the code; and the statements of the theorems. Together the specification and the statements are the statement side, whose changes need an approved hash. From the code: the production Rust, implemented against the contract, which Charon turns into LLBC and Aeneas into generated Lean definitions. The refinement proofs show that each generated definition refines its specification. The proof gate in CI runs tool qualification, extraction, the Lean build, the axiom allowlist, leanchecker replay, the comparator, the rejection of mutants and the statement guard." src=".github/assets/verification.svg" width="840">
+  <img alt="How krepi is verified. From the documents: the requirements and contract of a component; the Lean specification with its properties and tests, written from them and never from the code; and the statements of the theorems. The specification and the statements are on the statement side, whose changes need an approved hash. From the code: the production Rust, implemented against the contract, which the pinned Charon turns into LLBC and the pinned, patched Aeneas into generated Lean definitions. The refinement proofs, outside the statement hash and checked by the gate, show that the definitions of each target refine its specification. The proof gate in CI runs tool qualification, extraction, the Lean build, the axiom allowlist, leanchecker replay, the comparator, the rejection of mutants and the statement guard." src=".github/assets/verification.svg" width="840">
 </picture>
 
 **Proofs about the code that runs.** Charon reads the kernel's production
@@ -87,8 +87,7 @@ every value.
 
 The Raspberry Pi 5 (BCM2712, four Cortex-A76 cores) is the target board,
 and QEMU virt with a Cortex-A76 is where generic mechanisms are tried
-first. A result on QEMU is never taken
-for a result on the Pi 5. A hardware-in-the-loop bench boots the images
+first. A result on QEMU is never taken for a result on the Pi 5. A hardware-in-the-loop bench boots the images
 that CI built on a real Pi 5: it switches the board's power and captures
 the serial console from power-on
 ([board runs](docs/conventions/testing.md#board-runs)). Only CI runs and
