@@ -93,27 +93,30 @@ executes the steps in order, and no step fails
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset=".github/assets/write-plans-dark.svg">
-  <img alt="A write plan. An entry of the core, Tables::map_page, checks the request and returns the plan of the change: with one new level 3 table, Zero(t3), Store(t3, ...), Fence, Store(t2, ...) and Sync, so that the new table is written and fenced before it is linked and Sync ends the plan before anything uses the new entry. The architecture crate's mmu::apply executes the steps in order on the translation tables, the MMU, the caches and the TLBs. Under the premises of the proof path, the entry and its plan are proved to be those of the specification for every input; the execution is tested and listed as open obligations." src=".github/assets/write-plans.svg" width="840">
+  <img alt="A write plan. An entry of the core, Tables::map_page, checks the request and returns the plan of the change: with one new level 3 table, Zero(t3), Store(t3, ...), Fence, Store(t2, ...) and Sync, so that the new table is written and fenced before it is linked and the plan ends with Sync. Under the premises of the proof path, the entry is proved to return the plan of its specification for every input. The architecture crate's mmu::apply executes the steps in order on the translation tables and the TLBs; it is tested and listed as open obligations, and the hardware model is assumed." src=".github/assets/write-plans.svg" width="840">
 </picture>
 
 The refinement proofs of the page tables therefore cover the plans as
 well: under the premises of their proof path, an entry returns, for every
 input, the plan of its specification, ordering rules included, such as
-writing and fencing a new table before linking it and ending with `Sync`
-before the new entry is used. What each step does on the processor is not
-proved yet: `krepi_arch::mmu::apply` and the `unsafe` functions that store,
-zero and synchronize are tested on QEMU and on the Pi 5 and listed as open
-obligations, and no proof yet covers how the MMU, the caches and the TLBs
-act on the tables. The modules of the core that are still planned, such as
-`vm` and `creation`, are specified to return write plans in the same way.
+writing and fencing a new table before linking it and ending the plan with
+`Sync`. The execution is not proved yet: `krepi_arch::mmu::apply` and the
+`unsafe` code that stores, zeroes and synchronizes are listed as open
+obligations and tested on QEMU and on the Pi 5, where the boot maps of
+`kernel_map` and `direct_map` give plans of the same shape. How the MMU
+walks the tables and how the TLBs hold them belongs to the hardware model,
+which stays an assumption
+([trusted boundary](docs/formal-verification.md#trusted-boundary)).
+`map_page` itself is to be called by the planned `vm` and `creation`
+modules, which are specified to return write plans in the same way.
 
 ## Hardware
 
 The Raspberry Pi 5 (BCM2712, four Cortex-A76 cores) is the target board,
 and QEMU virt with a Cortex-A76 is where generic mechanisms are tried
-first. A result on QEMU is never taken for a result on the Pi 5. A hardware-in-the-loop bench boots the images
-that CI built on a real Pi 5: it switches the board's power and captures
-the serial console from power-on
+first. A result on QEMU is never taken for a result on the Pi 5. A
+hardware-in-the-loop bench boots the images that CI built on a real Pi 5:
+it switches the board's power and captures the serial console from power-on
 ([board runs](docs/conventions/testing.md#board-runs)). Only CI runs and
 bench runs count as evidence; local runs are for development. CI runs are
 public, while the bench receipts are kept privately and cited by their
