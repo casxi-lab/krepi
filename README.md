@@ -24,7 +24,7 @@ QEMU virt and on a Raspberry Pi 5, and the code of two kernel components is
 proved to refine their specifications, under the premises that their proof
 paths state. It does not run user programs yet; see [status](#status).
 
-## What makes krepi different
+## How krepi is verified
 
 **Proofs about the code that runs.** Charon reads the kernel's production
 Rust, Aeneas translates it into Lean definitions, and handwritten Lean
@@ -73,9 +73,11 @@ crate carries out. The core names no board either. What differs between
 boards reaches it as values, and its specifications and proofs hold for
 every value.
 
-**Built for the real board.** The Raspberry Pi 5 (BCM2712, four
-Cortex-A76 cores) is the target board, and QEMU virt with a Cortex-A76 is
-where generic mechanisms are tried first. A result on QEMU is never taken
+## Hardware
+
+The Raspberry Pi 5 (BCM2712, four Cortex-A76 cores) is the target board,
+and QEMU virt with a Cortex-A76 is where generic mechanisms are tried
+first. A result on QEMU is never taken
 for a result on the Pi 5. A hardware-in-the-loop bench boots the images
 that CI built on a real Pi 5: it switches the board's power and captures
 the serial console from power-on
