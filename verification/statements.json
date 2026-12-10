@@ -2430,7 +2430,7 @@
       "name": "Krepi.Statements.Objects.ObjectTableResolve",
       "theorem": "Krepi.Proofs.Objects.Refinement.Table.objectTableResolve",
       "module": "Krepi.Proofs.Objects.Refinement.Table",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.Statements.Objects.ObjectTableChoose",
@@ -2454,7 +2454,7 @@
       "name": "Krepi.Statements.Objects.ObjectTableCounts",
       "theorem": "Krepi.Proofs.Objects.Refinement.Table.objectTableCounts",
       "module": "Krepi.Proofs.Objects.Refinement.Table",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.Statements.Objects.WriteSetStage",
@@ -2472,7 +2472,7 @@
       "name": "Krepi.Statements.Objects.WriteSetDiscard",
       "theorem": "Krepi.Proofs.Objects.Refinement.WriteSet.writeSetDiscard",
       "module": "Krepi.Proofs.Objects.Refinement.WriteSet",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Context.CheckBoundsWellFormed",

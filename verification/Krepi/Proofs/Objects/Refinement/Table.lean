@@ -2,6 +2,7 @@ module
 
 public import Krepi.Statements.Objects.Table
 import Mathlib.Util.CountHeartbeats
+import Krepi.Proofs.Objects.Refinement.AccessLemmas
 
 /-!
 # Objects: refinement of the object table
@@ -24,8 +25,7 @@ public theorem objectTableNew : ObjectTableNew := by
   sorry
 
 /-- Proves `ObjectTableResolve`. Feature: `krepi.kernel.object-table`. -/
-public theorem objectTableResolve : ObjectTableResolve := by
-  sorry
+public theorem objectTableResolve : ObjectTableResolve := fun _ t r k => resolve_spec t r k
 
 /-- Proves `ObjectTableChoose`. Feature: `krepi.kernel.object-table`. -/
 public theorem objectTableChoose : ObjectTableChoose := by
@@ -40,7 +40,6 @@ public theorem objectTableRelease : ObjectTableRelease := by
   sorry
 
 /-- Proves `ObjectTableCounts`. Feature: `krepi.kernel.object-table`. -/
-public theorem objectTableCounts : ObjectTableCounts := by
-  sorry
+public theorem objectTableCounts : ObjectTableCounts := fun _ t p => counts_spec t p
 
 end Krepi.Proofs.Objects.Refinement.Table
