@@ -48,8 +48,9 @@ proofs of the entries use. No triple here needs the premise `Usize64`.
   `writeSetRepr_length`,
   `writeSetRepr_getElem?`, `writeSetRepr_of_getElem?`,
   `writeSetRepr_unique`, `writeSetRepr_find?_some`,
-  `writeSetRepr_find?_none`, `writeSetRepr_set` (a copy replaced in
-  place is the update of its key), `writeSetRepr_push` (a key and copy
+  `writeSetRepr_find?_none`, `writeSetRepr_set` and
+  `writeSetRepr_set_of_findIdx?` (a copy replaced in place is the update of
+  its key), `writeSetRepr_push` (a key and copy
   appended) and `writeSetRepr_empty` (a buffer of no items).
 -/
 
@@ -576,6 +577,16 @@ theorem writeSetRepr_set (h : WriteSetRepr ws B) (hn : B.keys.Nodup) {i : Usize}
     revert hk
     cases ws.keys.val[i.val]? <;> simp_all
   · simp only [hij, ↓reduceIte, List.getElem?_set_ne hij]
+
+/-- `writeSetRepr_set` at the place that `position` found for the key. -/
+theorem writeSetRepr_set_of_findIdx? (h : WriteSetRepr ws B) (hn : B.keys.Nodup) {i : Usize}
+    {k : Key} (hj : (keyList ws).findIdx? (· == k) = some i.val) (c : objects.WriteCopy) :
+    WriteSetRepr { ws with copies := ws.copies.set i c } (B.update k (copyOf c)) := by
+  obtain ⟨hl, hk, -⟩ := List.findIdx?_eq_some_iff_getElem.1 hj
+  have hi : i.val < ws.len.val := by rw [keyList_length] at hl; omega
+  refine writeSetRepr_set h hn hi ?_ c
+  rw [List.getElem?_eq_getElem hl]
+  simpa using hk
 
 /-- A key and its copy appended at place `len` stand for the entry appended
 to the buffer. -/
