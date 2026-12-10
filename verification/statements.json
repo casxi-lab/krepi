@@ -2466,7 +2466,7 @@
       "name": "Krepi.Statements.Objects.WriteSetCommit",
       "theorem": "Krepi.Proofs.Objects.Refinement.WriteSet.writeSetCommit",
       "module": "Krepi.Proofs.Objects.Refinement.WriteSet",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.Statements.Objects.WriteSetDiscard",

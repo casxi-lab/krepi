@@ -3,6 +3,7 @@ module
 public import Krepi.Statements.Objects.WriteSet
 import Mathlib.Util.CountHeartbeats
 import Krepi.Proofs.Objects.Refinement.AccessLemmas
+import Krepi.Proofs.Objects.Refinement.CommitLemmas
 
 /-!
 # Objects: refinement of the write-set buffer
@@ -25,8 +26,8 @@ public theorem writeSetStage : WriteSetStage := by
   sorry
 
 /-- Proves `WriteSetCommit`. Feature: `krepi.kernel.object-table`. -/
-public theorem writeSetCommit : WriteSetCommit := by
-  sorry
+public theorem writeSetCommit : WriteSetCommit :=
+  fun _ ws B t audit point hr hw hf => commit_spec ws B t audit point hr hw hf
 
 /-- Proves `WriteSetDiscard`. Feature: `krepi.kernel.object-table`. -/
 public theorem writeSetDiscard : WriteSetDiscard := fun _ ws _ => discard_spec ws
