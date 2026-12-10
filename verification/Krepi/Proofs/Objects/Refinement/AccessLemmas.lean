@@ -42,8 +42,9 @@ proofs of the entries use. No triple here needs the premise `Usize64`.
   `keyList_length`, `keyList_getElem`, `keyList_getElem?`; `entryAt` (the
   entry of a place); `same_key_spec` (`==` of the keys),
   `position_loop_spec` and `position_spec` (the place of the first equal key
-  among the keys, `List.findIdx?`), `position_lt` (the bound of a place
-  that it finds), `discard_spec`; and the facts of
+  among the keys, `List.findIdx?`), `position_lt` and
+  `position_lt_copies` (the bounds of a place that it finds),
+  `discard_spec`; and the facts of
   `WriteSetRepr`: `writeSetRepr_keys`, `writeSetRepr_len_le`,
   `writeSetRepr_length`,
   `writeSetRepr_getElem?`, `writeSetRepr_of_getElem?`,
@@ -488,6 +489,15 @@ theorem position_lt {ws : objects.WriteSet} {k : Key} {o : Option Usize} {a : Us
   have := (List.findIdx?_eq_some_iff_getElem.1 h.symm).1
   rw [keyList_length] at this
   omega
+
+/-- The bound of the read of the copy at a place that `position` finds, the
+goal that `step*` leaves at `Array.index_usize buffer.copies at`. -/
+theorem position_lt_copies {ws : objects.WriteSet} {k : Key} {o : Option Usize} {a : Usize}
+    (h : o.map (·.val) = (keyList ws).findIdx? (· == k)) (ho : o = some a) :
+    a.val < ws.copies.length := by
+  have := (position_lt h ho).2
+  simp only [Array.length, Array.property]
+  scalar_tac
 
 /-! ## The representation of buffers -/
 
