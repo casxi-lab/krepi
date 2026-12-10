@@ -5,6 +5,7 @@ import Mathlib.Util.CountHeartbeats
 import Krepi.Proofs.Objects.Refinement.AccessLemmas
 import Krepi.Proofs.Objects.Refinement.ChooseLemmas
 import Krepi.Proofs.Objects.Refinement.NewLemmas
+import Krepi.Proofs.Objects.Refinement.CopiesLemmas
 
 /-!
 # Objects: refinement of the object table
@@ -33,12 +34,12 @@ public theorem objectTableChoose : ObjectTableChoose := fun _ t pool cls =>
   choose_spec t pool cls
 
 /-- Proves `ObjectTableOccupy`. Feature: `krepi.kernel.object-table`. -/
-public theorem objectTableOccupy : ObjectTableOccupy := by
-  sorry
+public theorem objectTableOccupy : ObjectTableOccupy :=
+  fun _ t buffer _ pool slot owner hB hw hf => occupy_spec t buffer pool slot owner hB hw hf
 
 /-- Proves `ObjectTableRelease`. Feature: `krepi.kernel.object-table`. -/
-public theorem objectTableRelease : ObjectTableRelease := by
-  sorry
+public theorem objectTableRelease : ObjectTableRelease :=
+  fun _ t buffer _ reference kind hB hw hf => release_spec t buffer reference kind hB hw hf
 
 /-- Proves `ObjectTableCounts`. Feature: `krepi.kernel.object-table`. -/
 public theorem objectTableCounts : ObjectTableCounts := fun _ t p => counts_spec t p

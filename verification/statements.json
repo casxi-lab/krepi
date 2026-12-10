@@ -2442,13 +2442,13 @@
       "name": "Krepi.Statements.Objects.ObjectTableOccupy",
       "theorem": "Krepi.Proofs.Objects.Refinement.Table.objectTableOccupy",
       "module": "Krepi.Proofs.Objects.Refinement.Table",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.Statements.Objects.ObjectTableRelease",
       "theorem": "Krepi.Proofs.Objects.Refinement.Table.objectTableRelease",
       "module": "Krepi.Proofs.Objects.Refinement.Table",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.Statements.Objects.ObjectTableCounts",
@@ -2460,7 +2460,7 @@
       "name": "Krepi.Statements.Objects.WriteSetStage",
       "theorem": "Krepi.Proofs.Objects.Refinement.WriteSet.writeSetStage",
       "module": "Krepi.Proofs.Objects.Refinement.WriteSet",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.Statements.Objects.WriteSetCommit",
