@@ -18,6 +18,10 @@ constants of the module. `allocations` takes capacities that
 `validate_capacities` gave (`Validated`), a premise of the proof path, on
 which the pages of each allocation fit 64 bits; `validate_capacities` checks
 its record itself, and `root_limits` gives its limits for any capacities.
+The statement of `allocations` also says that the eight owner identities
+that its allocations carry are nonzero and differ from each other
+(`OwnerIds.Valid`), as the contract requires of them (`Storage carved at
+boot`).
 The theorems below `Krepi.Proofs.Objects.Refinement` prove them.
 -/
 
@@ -44,11 +48,12 @@ def ValidateCapacities : Prop :=
 
 /-- `Capacities::allocations()`: the eight allocations of
 `Capacities.allocations`, in their order, each with its pages and its owner
-identity, of capacities that `validate_capacities` gave.
+identity, of capacities that `validate_capacities` gave; the eight owner
+identities, constants of the module, are nonzero and differ from each other.
 Feature: `krepi.kernel.object-table`. -/
 def CapacitiesAllocations : Prop :=
   Usize64 →
-  ∀ c : objects.Capacities, Validated c →
+  ownerIds.Valid ∧ ∀ c : objects.Capacities, Validated c →
     objects.capacities.Capacities.allocations c ⦃ a =>
       a.val.map allocationOf = (capsOf c).allocations sizes ownerIds ⦄
 

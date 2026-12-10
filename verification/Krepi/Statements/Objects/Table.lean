@@ -19,11 +19,14 @@ priority included.
 - `ObjectTable::new` returns a table that stands for the table of its
   specification on the lengths of the storage, and lends it the slices of
   the storage, which its backward function gives back when the table ends;
-  on a failure it gives back the storage unchanged.
-- `resolve`, `choose` and `counts` write nothing. They compare a slot number
-  with the capacity of its pool and with the length of its slice before they
-  read the slot, and the specification gives no slot where the list of a
-  pool holds none, so they take no invariant of the table.
+  on a failure it gives back the storage unchanged. Every count of
+  capabilities of the table it returns is 0 (`CapsZero`), a field of the
+  capabilities component outside the representation.
+- `resolve`, `choose` and `counts` write nothing. `resolve` and `choose`
+  compare a slot number with the capacity of its pool and with the length of
+  its slice before they read the slot, and the specification gives no slot
+  where the list of a pool holds none; `counts` reads only the counts of its
+  pool. So the three take no invariant of the table.
 - `occupy` and `release` write only the copies of a write-set buffer, which
   stands for the buffer that their specification gives, and on a failure
   they return the buffer unchanged. They take `WriteSet.WellFormed` and
@@ -45,16 +48,17 @@ open Krepi.Spec.Objects
 namespace Krepi.Statements.Objects
 
 /-- `ObjectTable::new(capacities, first, storage)`: a table that stands for
-that of `ObjectTable.new` of the lengths of the storage and whose slices the
-backward function gives back to the storage when the table ends, or its
-error with the storage given back unchanged.
+that of `ObjectTable.new` of the lengths of the storage, whose counts of
+capabilities are all 0 and whose slices the backward function gives back to
+the storage when the table ends, or its error with the storage given back
+unchanged.
 Feature: `krepi.kernel.object-table`. -/
 def ObjectTableNew : Prop :=
   Usize64 →
   ∀ (c : objects.Capacities) (first : U64) (st : objects.Storage),
     objects.table.ObjectTable.new c first st ⦃ r back =>
       match r, ObjectTable.new (capsOf c) (word64 first) (storageOf st) with
-      | .Ok t, .ok T => tableOf t = T ∧ ∀ t', back (.Ok t') = storageIn t'
+      | .Ok t, .ok T => tableOf t = T ∧ CapsZero t ∧ ∀ t', back (.Ok t') = storageIn t'
       | .Err e, .error E => errorOf e = E ∧ ∀ r', back r' = st
       | _, _ => False ⦄
 

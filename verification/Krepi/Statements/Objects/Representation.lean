@@ -31,7 +31,11 @@ target `objects` alone.
   record of 0. A slot of a pool and the slot of the device directory also
   hold the count of capabilities of their object, a field of the
   capabilities component that the specification of this component does not
-  hold, so no definition here reads it.
+  hold, so the representation does not read it. Two conditions on the code
+  constrain it instead: `CapsZero`, every count is 0, which
+  `ObjectTable::new` gives, and `CapsFrame`, which `WriteSet::commit` gives:
+  a slot that the buffer writes back not allocated gets the count 0, and
+  every other count is unchanged.
 - A table stands for the table of its capacities, first pool number and
   record of the kernel domain whose five carved pools hold the slots of its
   slices, whose device directory holds its one slot, and whose pools have
@@ -251,6 +255,41 @@ def InPlace (t : objects.ObjectTable) (back : objects.ObjectTable → objects.Ob
     { t with
       processes := t'.processes, threads := t'.threads, endpoints := t'.endpoints,
       notifications := t'.notifications, device_grants := t'.device_grants }
+
+/-! ## The counts of capabilities -/
+
+/-- The count of capabilities of slot `i` of the carved pool `p` of a table:
+the field `capabilities` of that slot of its slice, none beyond the slice.
+The device directory is not a carved pool: its one slot is the field
+`directory`, so this gives none for it. -/
+def capabilitiesAt (t : objects.ObjectTable) : Pool → Nat → Option U64
+  | .process, i => (t.processes.val[i]?).map (·.capabilities)
+  | .thread, i => (t.threads.val[i]?).map (·.capabilities)
+  | .endpoint, i => (t.endpoints.val[i]?).map (·.capabilities)
+  | .notification, i => (t.notifications.val[i]?).map (·.capabilities)
+  | .deviceDirectory, _ => none
+  | .deviceGrant, i => (t.device_grants.val[i]?).map (·.capabilities)
+
+/-- Every count of capabilities of a table is 0: that of each slot of the five
+carved slices and that of the device directory. The count is a field of the
+capabilities component, outside the representation; `ObjectTable::new` gives
+it this value. -/
+def CapsZero (t : objects.ObjectTable) : Prop :=
+  (∀ p i c, capabilitiesAt t p i = some c → c = 0#u64) ∧ t.directory.capabilities = 0#u64
+
+/-- The counts of capabilities of the table `t'` that the commit of the buffer
+`B` gives from the table `t`: the count of the device directory is unchanged
+and the five carved slices keep their lengths; in them, a slot whose copy in
+the buffer is not allocated gets the count 0, and every other slot keeps its
+count. The count is a field of the capabilities component, outside the
+representation; `WriteSet::commit` clears it in a slot that it writes back
+not allocated, and writes it nowhere else. -/
+def CapsFrame (t : objects.ObjectTable) (B : WriteSet) (t' : objects.ObjectTable) : Prop :=
+  t'.directory.capabilities = t.directory.capabilities ∧
+    storageOf (storageIn t') = storageOf (storageIn t) ∧
+    ∀ p i c, capabilitiesAt t p i = some c →
+      capabilitiesAt t' p i =
+        some (if (B.slot? p i).any (·.owner?.isNone) then 0#u64 else c)
 
 /-! ## Write sets and audit counters -/
 

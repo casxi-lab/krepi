@@ -23,13 +23,16 @@ the same error with the same priority included.
   its specification, and on a failure, at an armed fault-injection point,
   the table and the counters unchanged; in both outcomes it empties the
   buffer, and it writes the pools in place, so that the storage that the
-  table borrows gets the slots of the table. It takes `WriteSet.WellFormed`
-  and `WriteSet.Fits` of the buffer over the table, premises of the proof
-  path: the keys are distinct, so each slot is compared with its slot in the
-  table before the commit, and the copies written back give a well-formed
-  table, so a copy of a slot that the code holds without a record has the
-  record of 0. The statement holds at every point: a production build passes
-  the unarmed point, `FaultPoint::NONE`.
+  table borrows gets the slots of the table. On a success the counts of
+  capabilities, a field of the capabilities component outside the
+  representation, follow `CapsFrame`: a slot that the buffer writes back not
+  allocated gets the count 0, and every other count is unchanged. It takes
+  `WriteSet.WellFormed` and `WriteSet.Fits` of the buffer over the table,
+  premises of the proof path: the keys are distinct, so each slot is
+  compared with its slot in the table before the commit, and the copies
+  written back give a well-formed table, so a copy of a slot that the code
+  holds without a record has the record of 0. The statement holds at every
+  point: a production build passes the unarmed point, `FaultPoint::NONE`.
 - `discard` returns the empty buffer.
 
 The theorems below `Krepi.Proofs.Objects.Refinement` prove them.
@@ -57,8 +60,9 @@ def WriteSetStage : Prop :=
 
 /-- `WriteSet::commit(table, audit, point)`: the table and the audit counters
 of `WriteSet.commit` of a well-formed buffer whose copies fit the table, or
-its error with both unchanged; the buffer empty in both outcomes, and the
-pools of the table written in place.
+its error with both unchanged; the buffer empty in both outcomes, the pools of
+the table written in place, and on a success the counts of capabilities of
+`CapsFrame`.
 Feature: `krepi.kernel.object-table`. -/
 def WriteSetCommit : Prop :=
   Usize64 →
@@ -66,7 +70,7 @@ def WriteSetCommit : Prop :=
     (audit : objects.Audit) (point : objects.FaultPoint),
     WriteSetRepr buffer B → B.WellFormed (tableOf t) → B.Fits (tableOf t) →
     objects.write_set.WriteSet.commit buffer t audit point ⦃ r buffer' t' back audit' =>
-      WriteSetRepr buffer' .empty ∧ InPlace t back ∧
+      WriteSetRepr buffer' .empty ∧ InPlace t back ∧ (r = .Ok () → CapsFrame t B t') ∧
         Writes (fun (t, a) (T, A) => tableOf t = T ∧ auditOf a = A) (fun _ _ => True)
           (errorOf · = ·) (t, audit) r (t', audit')
           ((B.commit (tableOf t) (auditOf audit) point.armed).map (·, ())) ⦄
@@ -75,7 +79,7 @@ def WriteSetCommit : Prop :=
 Feature: `krepi.kernel.object-table`. -/
 def WriteSetDiscard : Prop :=
   Usize64 →
-  ∀ (buffer : objects.WriteSet) (B : WriteSet), WriteSetRepr buffer B →
+  ∀ (buffer : objects.WriteSet) (B : WriteSet),
     objects.write_set.WriteSet.discard buffer ⦃ buffer' => WriteSetRepr buffer' B.discard ⦄
 
 end Krepi.Statements.Objects
