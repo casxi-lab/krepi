@@ -24,8 +24,11 @@ proofs of the entries use. No triple here needs the premise `Usize64`.
   each pool (`tableOf_slots_process`, `tableOf_slots_thread`,
   `tableOf_slots_endpoint`, `tableOf_slots_notification`,
   `tableOf_slots_deviceDirectory`, `tableOf_slots_deviceGrant`), and
-  `tableOf_counts_getElem` (the counts of a pool are those of its place);
-  references: `refOf_pool_toNat`, `refOf_slot_toNat`, `refOf_generation`.
+  `tableOf_counts_getElem` (the counts of a pool are those of its place).
+- Slots, records and references: the fields of `slotOf`, `processSlotOf`
+  and `objectSlotOf` (`slotOf_state`, `slotOf_generation`, `slotOf_record`
+  and the same for the other two), `recordOf_eq` (a record as its seven
+  items), `refOf_pool_toNat`, `refOf_slot_toNat`, `refOf_generation`.
 - Enumerations: `pool_index_spec` (the offset of the pool),
   `kind_pool_spec` (`Kind.pool?`), `same_pool_spec`, `is_free_spec`
   (`freeState`), `is_allocated_spec` (`allocatedState`).
@@ -41,7 +44,8 @@ proofs of the entries use. No triple here needs the premise `Usize64`.
   `position_loop_spec` and `position_spec` (the place of the first equal key
   among the keys, `List.findIdx?`), `position_lt` (the bound of a place
   that it finds), `discard_spec`; and the facts of
-  `WriteSetRepr`: `writeSetRepr_keys`, `writeSetRepr_length`,
+  `WriteSetRepr`: `writeSetRepr_keys`, `writeSetRepr_len_le`,
+  `writeSetRepr_length`,
   `writeSetRepr_getElem?`, `writeSetRepr_of_getElem?`,
   `writeSetRepr_unique`, `writeSetRepr_find?_some`,
   `writeSetRepr_find?_none`, `writeSetRepr_set` (a copy replaced in
@@ -125,6 +129,42 @@ theorem tableOf_counts_getElem (P : Pool) (i : Nat) (hi : i = P.offset)
     simp [tableOf, ObjectTable.counts, PerPool.get, Pool.offset, List.getD_eq_getElem?_getD]
 
 end Tables
+
+/-! ## Slots, records and references -/
+
+@[simp] theorem slotOf_state (s : objects.Slot) : (slotOf s).state = stateOf s.state := rfl
+
+@[simp] theorem slotOf_generation (s : objects.Slot) :
+    (slotOf s).generation = word64 s.generation := rfl
+
+@[simp] theorem slotOf_record (s : objects.Slot) : (slotOf s).record = recordOf s.record := rfl
+
+@[simp] theorem processSlotOf_state (s : objects.ProcessSlot) :
+    (processSlotOf s).state = stateOf s.state := rfl
+
+@[simp] theorem processSlotOf_generation (s : objects.ProcessSlot) :
+    (processSlotOf s).generation = word64 s.generation := rfl
+
+@[simp] theorem processSlotOf_record (s : objects.ProcessSlot) :
+    (processSlotOf s).record = recordOf s.record := rfl
+
+@[simp] theorem objectSlotOf_state (s : objects.ObjectSlot) :
+    (objectSlotOf s).state = stateOf s.state := rfl
+
+@[simp] theorem objectSlotOf_generation (s : objects.ObjectSlot) :
+    (objectSlotOf s).generation = word64 s.generation := rfl
+
+@[simp] theorem objectSlotOf_record (s : objects.ObjectSlot) :
+    (objectSlotOf s).record = QuotaRecord.zero := rfl
+
+/-- The record of the code as its seven items, in the order of `QuotaItem`. -/
+theorem recordOf_eq (r : objects.QuotaRecord) :
+    recordOf r =
+      ⟨⟨itemQuotaOf (r.items.val[0]'(by simp)), itemQuotaOf (r.items.val[1]'(by simp)),
+        itemQuotaOf (r.items.val[2]'(by simp)), itemQuotaOf (r.items.val[3]'(by simp)),
+        itemQuotaOf (r.items.val[4]'(by simp)), itemQuotaOf (r.items.val[5]'(by simp)),
+        itemQuotaOf (r.items.val[6]'(by simp))⟩⟩ := by
+  simp [recordOf, List.getD_eq_getElem?_getD]
 
 @[simp] theorem refOf_pool_toNat (r : objects.ObjectRef) : (refOf r).pool.toNat = r.pool.val :=
   word64_toNat _
@@ -461,6 +501,8 @@ theorem writeSetRepr_keys (h : WriteSetRepr ws B) : B.keys = keyList ws := by
   have hl : ws.keys.val.length ≤ ws.copies.val.length := by simp
   rw [WriteSet.keys, h.2, keyList, List.map_map, hf, ← List.map_map, List.map_take,
     List.map_fst_zip hl]
+
+theorem writeSetRepr_len_le (h : WriteSetRepr ws B) : ws.len.val ≤ 64 := h.1
 
 theorem writeSetRepr_length (h : WriteSetRepr ws B) : B.entries.length = ws.len.val := by
   have := h.1

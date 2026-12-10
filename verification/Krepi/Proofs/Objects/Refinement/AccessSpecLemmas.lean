@@ -23,7 +23,8 @@ is built once and not again for every mutant of the code.
 - Buffers: `find?_of_findIdx?` and `find?_none_of_findIdx?` (the copy of a
   key from the place of its first occurrence among the keys),
   `update_eq_set` (with distinct keys, the update of a key is the update of
-  its one place), `keys_eq_map`.
+  its one place), `keys_eq_map`, `contains_eq_findIdx?_isSome` (the test
+  of `WriteSet.stage` as a search).
 -/
 
 @[expose] public section
@@ -118,6 +119,13 @@ theorem pool?_kind (p : Pool) : p.kind.pool? = some p := by
 /-! ## Buffers -/
 
 theorem keys_eq_map (B : WriteSet) : B.keys = B.entries.map (·.1) := rfl
+
+/-- The test of `WriteSet.stage` as the search of `position`. -/
+theorem contains_eq_findIdx?_isSome (l : List Key) (k : Key) :
+    l.contains k = (l.findIdx? (· == k)).isSome := by
+  rw [List.findIdx?_isSome, List.contains_eq_any_beq]
+  congr 1; funext x
+  rw [Bool.eq_iff_iff, beq_iff_eq, beq_iff_eq]; exact eq_comm
 
 /-- The copy of a key at the place of its first occurrence among the keys. -/
 theorem find?_of_findIdx? {B : WriteSet} {k : Key} {j : Nat}
