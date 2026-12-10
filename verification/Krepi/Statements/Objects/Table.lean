@@ -89,7 +89,7 @@ Feature: `krepi.kernel.object-table`. -/
 def ObjectTableOccupy : Prop :=
   Usize64 →
   ∀ (t : objects.ObjectTable) (buffer : objects.WriteSet) (B : WriteSet) (pool : U64)
-    (slot : U32) (owner : objects.Owner),
+    (slot : U32) (owner : objects.ObjectOwner),
     WriteSetRepr buffer B → B.WellFormed (tableOf t) → B.Fits (tableOf t) →
     objects.table.ObjectTable.occupy t buffer pool slot owner ⦃ r buffer' =>
       Writes WriteSetRepr (fun r R => refOf r = R) (errorOf · = ·) buffer r buffer'

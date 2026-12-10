@@ -126,7 +126,7 @@ def refOf (r : objects.ObjectRef) : ObjectRef :=
 
 /-- An owner of the code as the owner of the specification: the kernel domain,
 or the process of the reference. -/
-def ownerOf : objects.Owner → Owner
+def ownerOf : objects.ObjectOwner → Owner
   | .Kernel => .kernel
   | .Process r => .process (refOf r)
 
