@@ -12,8 +12,9 @@ module imports no generated definitions and no statement of a target, so it
 is built once and not again for every mutant of the code.
 
 - The states of slots: `freeState` and `allocatedState`, the tests that
-  the code makes on a state, with `isFree_eq_freeState` and
-  `owner?_isSome_eq_allocatedState`; `liveAt_eq`.
+  the code makes on a state, with `isFree_eq_freeState`,
+  `owner?_isSome_eq_allocatedState` and `owner?_isNone_eq_allocatedState`;
+  `liveAt_eq`.
 - Pool numbers: `offset_lt`, `offset_inj`, `poolAt` (the pool of a
   place), `poolAt_offset`, `find?_offset_eq`, `poolNumbered` (the pool of a number for a first
   pool number), `poolOf?_eq_poolNumbered` and `poolNumbered_eq` (the pool

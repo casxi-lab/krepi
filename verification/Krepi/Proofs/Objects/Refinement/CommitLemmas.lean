@@ -42,7 +42,7 @@ the representation that they use. No triple here needs the premise
   invariant of the loop) and `commitInv_end`; `write_back_loop_spec`,
   `write_back_spec` (`WriteSet.result` and the audit counts of every entry
   against the table before the commit) and `commit_spec`, the statement
-  `WriteSetCommit` without its premise.
+  `WriteSetCommit` without its premise `Usize64`.
 
 The copy of a slot that the loop writes back is compared with the slot of
 the table being written, which is the slot of the table before the commit:

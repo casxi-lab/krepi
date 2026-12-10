@@ -15,7 +15,8 @@ as the refinement of its counterpart in the specification.
   view is `ObjectTable.item` of the table of the view.
 - `stage_in_spec` and `stage_spec`: `WriteSet.stage` under `WriteSetRepr`;
   not `@[step]`, since the buffer of the specification appears in a premise
-  only. `stage_spec` is the statement `WriteSetStage` without its premise.
+  only. `stage_spec` is the statement `WriteSetStage` without its premise
+  `Usize64`.
 -/
 
 @[expose] public section
@@ -74,7 +75,8 @@ theorem stage_in_spec (ws : objects.WriteSet) (B : WriteSet) (v : objects.table.
     simp only [WriteSet.stage, hc, ↓reduceIte, Except.map, writes_ok_ok, true_and]
     exact hB
 
-/-- `WriteSet::stage`: the statement `WriteSetStage` without its premise. -/
+/-- `WriteSet::stage`: the statement `WriteSetStage` without its premise
+`Usize64`. -/
 theorem stage_spec (ws : objects.WriteSet) (B : WriteSet) (t : objects.ObjectTable)
     (key : objects.WriteKey) (hB : WriteSetRepr ws B) :
     objects.write_set.WriteSet.stage ws t key ⦃ r ws' =>

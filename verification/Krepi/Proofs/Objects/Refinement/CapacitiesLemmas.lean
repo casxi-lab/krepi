@@ -13,7 +13,8 @@ a caller steps over the call with the triple of the callee and a mutant of a
 callee fails the proof of the callee alone. None needs the premise
 `Usize64`.
 
-- Machine values: `caps_byte_toNat`, `caps_word32_toNat`,
+- Machine values: `caps_u32_size` (the size of a 32-bit value),
+  `caps_byte_toNat`, `caps_word32_toNat`,
   `caps_word64_toNat`, `caps_word64_cast` (the word of a 32-bit value cast to
   64 bits), `caps_getElem?` and `caps_getD_byte` (a byte that a slice read
   returns, as the specification reads it), `caps_checked_add` and

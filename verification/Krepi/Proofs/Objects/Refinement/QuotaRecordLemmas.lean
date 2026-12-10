@@ -26,9 +26,9 @@ limit leaves and checks every result that could leave 64 bits.
   list of its items), `quota_get_of` and `quota_get_rec` (the item quota of
   an item is the entry of its place in an array, or in the array of a
   record), `quota_set_of` and `quota_set_rec` (a write of the entry of the
-  place of an item is the write of the item), `quota_place_0` to
-  `quota_place_5` (the places of the five split items as `usize`
-  literals), and `quota_itemQuotaOf_zero_iff`.
+  place of an item is the write of the item), `quota_place_0`,
+  `quota_place_1`, `quota_place_2`, `quota_place_4` and `quota_place_5`
+  (the places of the five split items as `usize` literals), and `quota_itemQuotaOf_zero_iff`.
 - Places: `item_index_spec` and `split_index_spec` (`itemPlace` of the item).
 - Helpers: `quota_within_spec` (the test of `check`), `quota_used_spec`
   (`ItemQuota.used` is not 0), `holds_split_usage_spec` (the test of

@@ -24,6 +24,9 @@ read as 64 bits keeps its value on every platform.
   (`FRESH_PROCESS` and `FRESH_OBJECT` stand for `Slot.fresh`),
   `fresh_process_capabilities`, `fresh_object_capabilities` (their count of
   capabilities is 0).
+- The table that it builds: `table_storage_len` (the lengths of the storage
+  as the code reads them), `new_tableOf` (the table stands for
+  `ObjectTable.new`) and `new_capsZero` (every count of capabilities is 0).
 - Triples: `fresh_processes_loop_spec`, `fresh_processes_spec`,
   `fresh_objects_loop_spec` and `fresh_objects_spec` (every slot of the
   slice fresh, its length kept), `all_free_spec` (the counts of a pool of
