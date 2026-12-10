@@ -19,12 +19,22 @@ and interrupt delivery. Ordinary drivers, file systems, program loading and
 system policy are to run as processes at EL0, each in its own address
 space, with only the capabilities that the system grants them.
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset=".github/assets/architecture-dark.svg">
+  <img alt="The layers of krepi. At EL0, planned: the root, the system services, the device drivers and the applications, which reach the kernel through system calls, IPC, notifications and shared pages, all authorized. At EL1, the kernel: the provable core, whose items are each to refine a Lean specification (the refinement of fdt and page_tables proved under the premises of their proof paths; objects with code and a proved specification; context and ledger with proved specifications and no code; the others planned), returns write plans to the architecture crate, which carries them out on the hardware; the board crates pass board values to the core. The architecture and board code, with its assembly, unsafe and MMIO, is tested and listed as open obligations. Below: the Raspberry Pi 5 and QEMU virt." src=".github/assets/architecture.svg" width="840">
+</picture>
+
 krepi is at an early stage, and it is not a verified kernel. It boots on
 QEMU virt and on a Raspberry Pi 5, and the code of two kernel components is
 proved to refine their specifications, under the premises that their proof
 paths state. It does not run user programs yet; see [status](#status).
 
 ## How krepi is verified
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset=".github/assets/verification-dark.svg">
+  <img alt="How krepi is verified. From the documents: the requirements and contract of a component; the Lean specification with its properties and tests, written from them and never from the code; and the statements of the theorems. The specification and the statements are on the statement side, whose changes need an approved hash. From the code: the production Rust, implemented against the contract, which the pinned Charon turns into LLBC and the pinned, patched Aeneas into generated Lean definitions. The refinement proofs, outside the statement hash and checked by the gate, show that the definitions of each target refine its specification. The proof gate in CI runs tool qualification, extraction, the Lean build, the axiom allowlist, leanchecker replay, the comparator, the rejection of mutants and the statement guard." src=".github/assets/verification.svg" width="840">
+</picture>
 
 **Proofs about the code that runs.** Charon reads the kernel's production
 Rust, Aeneas translates it into Lean definitions, and handwritten Lean
@@ -67,20 +77,46 @@ checked in CI, and the results are required checks on `main`.
 [provable Rust subset](docs/conventions/provable-subset.md). An entry
 checks a request completely before it changes any state, allocates nothing
 at run time and does a bounded amount of work, and objects refer to each
-other through flat relations. The core does not touch hardware: an entry
-that changes the page tables returns a write plan, which the architecture
-crate carries out. The core names no board either. What differs between
-boards reaches it as values, and its specifications and proofs hold for
-every value.
+other through flat relations. The core does not touch hardware: it
+returns [write plans](#write-plans) for the architecture crate to carry
+out. The core names no board either. What differs between boards reaches
+it as values, and its specifications and proofs hold for every value.
+
+### Write plans
+
+The core never touches the hardware, so that all of it stays in the
+sequential Rust that Aeneas translates. An entry that changes the
+translation tables checks the whole request first and then returns a
+write plan: the ordered steps of the change. The architecture crate
+executes the steps in order, and no step fails
+([write plans and publication](docs/domains/memory/page-tables/contract.md#write-plans-and-publication)).
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset=".github/assets/write-plans-dark.svg">
+  <img alt="A write plan. An entry of the core, Tables::map_page, checks the request and returns the plan of the change: with one new level 3 table, Zero(t3), Store(t3, ...), Fence, Store(t2, ...) and Sync, so that the new table is written and fenced before it is linked and the plan ends with Sync. Under the premises of the proof path, the entry is proved to return the plan of its specification for every input. The architecture crate's mmu::apply executes the steps in order on the translation tables and the TLBs; it is tested and listed as open obligations, and the hardware model is assumed." src=".github/assets/write-plans.svg" width="840">
+</picture>
+
+The refinement proofs of the page tables therefore cover the plans as
+well: under the premises of their proof path, an entry returns, for every
+input, the plan of its specification, ordering rules included, such as
+writing and fencing a new table before linking it and ending the plan with
+`Sync`. The execution is not proved yet: `krepi_arch::mmu::apply` and the
+`unsafe` code that stores, zeroes and synchronizes are listed as open
+obligations and tested on QEMU and on the Pi 5, where the boot maps of
+`kernel_map` and `direct_map` give plans of the same shape. How the MMU
+walks the tables and how the TLBs hold them belong to the hardware model,
+which stays an assumption
+([trusted boundary](docs/formal-verification.md#trusted-boundary)).
+`map_page` itself is to be called by the planned `vm` and `creation`
+modules, which are specified to return write plans in the same way.
 
 ## Hardware
 
 The Raspberry Pi 5 (BCM2712, four Cortex-A76 cores) is the target board,
 and QEMU virt with a Cortex-A76 is where generic mechanisms are tried
-first. A result on QEMU is never taken
-for a result on the Pi 5. A hardware-in-the-loop bench boots the images
-that CI built on a real Pi 5: it switches the board's power and captures
-the serial console from power-on
+first. A result on QEMU is never taken for a result on the Pi 5. A
+hardware-in-the-loop bench boots the images that CI built on a real Pi 5:
+it switches the board's power and captures the serial console from power-on
 ([board runs](docs/conventions/testing.md#board-runs)). Only CI runs and
 bench runs count as evidence; local runs are for development. CI runs are
 public, while the bench receipts are kept privately and cited by their
