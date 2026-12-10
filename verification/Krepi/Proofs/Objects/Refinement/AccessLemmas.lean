@@ -376,7 +376,8 @@ premise. -/
 @[step] theorem resolve_spec (t : objects.ObjectTable) (r : objects.ObjectRef)
     (k : objects.ObjectKind) :
     objects.table.ObjectTable.resolve t r k ⦃ x =>
-      Agrees (fun s S => slotOf s = S) errorOf x ((tableOf t).resolve (refOf r) (kindOf k)) ⦄ := by
+      Agrees (fun s S => slotOf s = S) errorOf x
+        ((tableOf t).resolve (refOf r) (kindOf k)) ⦄ := by
   unfold objects.table.ObjectTable.resolve
   step*
 
@@ -560,7 +561,8 @@ theorem writeSetRepr_set (h : WriteSetRepr ws B) (hn : B.keys.Nodup) {i : Usize}
   have hlen := writeSetRepr_length h
   have hl : i.val < B.entries.length := by omega
   have hk' : B.entries[i.val].1 = k := by
-    rw [← writeSetRepr_keys h, WriteSet.keys, List.getElem?_map, List.getElem?_eq_getElem hl] at hk
+    rw [← writeSetRepr_keys h, WriteSet.keys, List.getElem?_map,
+      List.getElem?_eq_getElem hl] at hk
     simpa using hk
   rw [update_eq_set hn hl hk']
   refine writeSetRepr_of_getElem? h.1 fun j => ?_
