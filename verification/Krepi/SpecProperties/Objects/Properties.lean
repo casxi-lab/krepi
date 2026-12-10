@@ -90,7 +90,8 @@ open Krepi.Spec.Objects
 
 /-- **Property 1: the counts add up.** For every pool of a well-formed table,
 its free, allocated and retired slots add up to its capacity after every
-write-back (`Identities and generations`, Counts). -/
+write-back (`Identities and generations`, Counts).
+Feature: `krepi.kernel.object-table`. -/
 def CountsAddUp : Prop :=
   ∀ t : ObjectTable, t.WellFormed → ∀ p ∈ Pool.all,
     (t.counts p).free + (t.counts p).allocated + (t.counts p).retired = t.capacity p
@@ -101,7 +102,8 @@ generation does not decrease; when it is allocated before and not after, it
 increases; and a reference to it whose generation is below its current
 generation before is not live after. So a generation never wraps, never
 decreases and never repeats for a slot, and a stale reference never becomes
-live again (`Identities and generations`, Generations). -/
+live again (`Identities and generations`, Generations).
+Feature: `krepi.kernel.object-table`. -/
 def GenerationsGrow : Prop :=
   ∀ s s' : Kernel, s.WellFormed → Kernel.Step s s' → ∀ p ∈ Pool.all, ∀ j : Nat,
     s.table.currentAt p j ≤ s'.table.currentAt p j ∧
@@ -116,7 +118,8 @@ pool of the kind, that slot; it gives `WrongPool` exactly when the kind has
 no pool or the pool number of the reference is not that of the pool of the
 kind; and every error it gives is `WrongPool` or `StaleReference`, so every
 other refused reference gives `StaleReference` (`Identities and
-generations`, Resolution). -/
+generations`, Resolution).
+Feature: `krepi.kernel.object-table`. -/
 def ResolveTotal : Prop :=
   ∀ (t : ObjectTable) (r : ObjectRef) (k : Kind),
     ((∃ s, t.resolve r k = .ok s) ↔
@@ -131,7 +134,8 @@ $0$ to $N - r - 1$: an ordinary allocation gets the lowest free slot of the
 ordinary range; a control allocation the lowest free slot of the reserved
 tail or, when the tail has none, of the ordinary range; and `PoolExhausted`
 means that the ranges searched have no free slot. A retired slot is not free,
-so it is never chosen (`Identities and generations`, Choice). -/
+so it is never chosen (`Identities and generations`, Choice).
+Feature: `krepi.kernel.object-table`. -/
 def ChooseLowest : Prop :=
   ∀ (t : ObjectTable) (n : UInt64) (cls : AllocClass),
     (∀ i : UInt32, t.choose n cls = .ok i → ∃ p, t.poolOf? n = some p ∧
@@ -152,7 +156,8 @@ share of its item from the parent's limit to the child's; `merge` adds the
 child's limits of the five split items to the parent's and sets the child's
 to 0; `start_root` writes the five limits. Each leaves every other limit and
 usage as it was (`Metadata quotas`, Charges, Splitting limits, Returning
-limits, The root). -/
+limits, The root).
+Feature: `krepi.kernel.object-table`. -/
 def QuotaEntriesExact : Prop :=
   (∀ (r r' : QuotaRecord) (i : Item) (n : UInt64) (c : AllocClass), r.charge i n c = .ok r' →
     r' = r.set i (match c with
@@ -182,7 +187,8 @@ and keep the keys of the buffer; `stage` keeps every item of the buffer and
 adds at most its key; `commit` changes in the table only the items whose keys
 the buffer holds, and only the audit counters of the pools of its slots;
 `discard` empties the buffer (`Write-set transactions`, the table of write
-sets). -/
+sets).
+Feature: `krepi.kernel.object-table`. -/
 def WritesAsListed : Prop :=
   (∀ (t : ObjectTable) (ws ws' : WriteSet) (n : UInt64) (i : UInt32) (o : Owner) (r : ObjectRef),
     t.occupy ws n i o = .ok (ws', r) → ∃ p, t.poolOf? n = some p ∧ ws'.keys = ws.keys ∧
@@ -212,7 +218,8 @@ leaves the table and the records as before (`Write-set transactions`,
 Failures of the write phase). With the type of the results, by which a
 failed entry or transition gives no state, this is the property that a
 failure changes nothing; that the code of a failing entry writes nothing
-back is a part of the refinement theorems of the target. -/
+back is a part of the refinement theorems of the target.
+Feature: `krepi.kernel.object-table`. -/
 def FaultInjection : Prop :=
   (∀ (ws : WriteSet) (t : ObjectTable) (a : Audit),
     ws.commit t a true = .error .injectedFault ∧ ∃ y, ws.commit t a false = .ok y) ∧
@@ -229,7 +236,8 @@ def FaultInjection : Prop :=
 of the five carved pools, the audit counts of occupied less released slots
 are the allocated slots of the pool, modulo $2^{64}$: the counters count the
 committed occupations and releases only, and a rejected request or a failed
-write phase counts nothing (`Write-set transactions`, No failure counter). -/
+write phase counts nothing (`Write-set transactions`, No failure counter).
+Feature: `krepi.kernel.object-table`. -/
 def NoFailureCounted : Prop :=
   ∀ s : Kernel, Kernel.Reachable s → ∀ p ∈ Pool.all, p ≠ .deviceDirectory →
     (s.audit.get p).occupied - (s.audit.get p).released = UInt64.ofNat (s.table.allocatedIn p)

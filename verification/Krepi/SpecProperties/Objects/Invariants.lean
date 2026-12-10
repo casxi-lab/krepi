@@ -288,64 +288,74 @@ invariant in a statement of its own. The records that the entries write from
 nothing, the record of 0 and the starting state of a process record, keep
 their limits. -/
 
-/-- The table of `ObjectTable::new` is well-formed. -/
+/-- The table of `ObjectTable::new` is well-formed.
+Feature: `krepi.kernel.object-table`. -/
 def NewWellFormed : Prop :=
   ∀ (c : Capacities) (first : UInt64) (st : Storage) (t : ObjectTable),
     ObjectTable.new c first st = .ok t → t.WellFormed
 
-/-- The state after `ObjectTable::new` is well-formed. -/
+/-- The state after `ObjectTable::new` is well-formed.
+Feature: `krepi.kernel.object-table`. -/
 def InitWellFormed : Prop :=
   ∀ (c : Capacities) (first : UInt64) (st : Storage) (t : ObjectTable),
     ObjectTable.new c first st = .ok t → (Kernel.init t).WellFormed
 
 /-- In the state after `ObjectTable::new`, the owner of every allocated slot
 is a live domain: the kernel domain owns the device directory, and no slot of
-the five carved pools is allocated. -/
+the five carved pools is allocated.
+Feature: `krepi.kernel.object-table`. -/
 def InitOwnersLive : Prop :=
   ∀ (c : Capacities) (first : UInt64) (st : Storage) (t : ObjectTable),
     ObjectTable.new c first st = .ok t → (Kernel.init t).OwnersLive
 
 /-- In the state after `ObjectTable::new`, each owner owns as many thread
-slots as process slots: no process or thread slot is allocated. -/
+slots as process slots: no process or thread slot is allocated.
+Feature: `krepi.kernel.object-table`. -/
 def InitThreadsMatchProcesses : Prop :=
   ∀ (c : Capacities) (first : UInt64) (st : Storage) (t : ObjectTable),
     ObjectTable.new c first st = .ok t → (Kernel.init t).ThreadsMatchProcesses
 
 /-- In the state after `ObjectTable::new`, every process slot that holds no
-process has the abstract counts of 0: every abstract count is 0. -/
+process has the abstract counts of 0: every abstract count is 0.
+Feature: `krepi.kernel.object-table`. -/
 def InitHeldOnlyLive : Prop :=
   ∀ (c : Capacities) (first : UInt64) (st : Storage) (t : ObjectTable),
     ObjectTable.new c first st = .ok t → (Kernel.init t).HeldOnlyLive
 
 /-- In the state after `ObjectTable::new`, every device grant is free: no slot
-of the five carved pools is allocated. -/
+of the five carved pools is allocated.
+Feature: `krepi.kernel.object-table`. -/
 def InitGrantsFree : Prop :=
   ∀ (c : Capacities) (first : UInt64) (st : Storage) (t : ObjectTable),
     ObjectTable.new c first st = .ok t → (Kernel.init t).GrantsFree
 
 /-- In the state after `ObjectTable::new`, the record of every live domain is
-within its limits: the record of the kernel domain is the record of 0. -/
+within its limits: the record of the kernel domain is the record of 0.
+Feature: `krepi.kernel.object-table`. -/
 def InitRecordsWithinLimits : Prop :=
   ∀ (c : Capacities) (first : UInt64) (st : Storage) (t : ObjectTable),
     ObjectTable.new c first st = .ok t → (Kernel.init t).RecordsWithinLimits
 
 /-- In the state after `ObjectTable::new`, the usages of every live domain are
 what it owns (Conservation, statement 1): every usage is 0 and the kernel
-domain owns no item. -/
+domain owns no item.
+Feature: `krepi.kernel.object-table`. -/
 def InitUsagesOwned : Prop :=
   ∀ (c : Capacities) (first : UInt64) (st : Storage) (t : ObjectTable),
     ObjectTable.new c first st = .ok t → (Kernel.init t).UsagesOwned
 
 /-- In the state after `ObjectTable::new`, the usages of all live domains add
 up to what is allocated (Conservation, statement 2): every usage is 0 and
-nothing is allocated for an item. -/
+nothing is allocated for an item.
+Feature: `krepi.kernel.object-table`. -/
 def InitUsagesAllocated : Prop :=
   ∀ (c : Capacities) (first : UInt64) (st : Storage) (t : ObjectTable),
     ObjectTable.new c first st = .ok t → (Kernel.init t).UsagesAllocated
 
 /-- In the state after `ObjectTable::new`, the limits of the live domains add
 up to the root's starting limits (Conservation of limits): every limit is 0,
-and so are the root's starting limits. -/
+and so are the root's starting limits.
+Feature: `krepi.kernel.object-table`. -/
 def InitLimitsConserved : Prop :=
   ∀ (c : Capacities) (first : UInt64) (st : Storage) (t : ObjectTable),
     ObjectTable.new c first st = .ok t → (Kernel.init t).LimitsConserved
@@ -353,7 +363,8 @@ def InitLimitsConserved : Prop :=
 /-- The records that the entries write from nothing keep their limits: the
 record of 0, which `ObjectTable::new` writes for the kernel domain and in
 every slot, and the starting state of a process record, which `occupy`
-writes, for every limit of capability slots and every table pool. -/
+writes, for every limit of capability slots and every table pool.
+Feature: `krepi.kernel.object-table`. -/
 def StartWithinLimits : Prop :=
   QuotaRecord.zero.WithinLimits ∧ ∀ c tp : UInt64, (QuotaRecord.start c tp).WithinLimits
 
@@ -363,79 +374,93 @@ The write entries change the copies of a buffer or the records that their
 caller passes; each keeps the structural invariants of what it changes.
 `commit` writes a buffer whose copies fit into a well-formed table. -/
 
-/-- `stage` keeps a buffer well-formed. -/
+/-- `stage` keeps a buffer well-formed.
+Feature: `krepi.kernel.object-table`. -/
 def StageWellFormed : Prop :=
   ∀ (ws ws' : WriteSet) (t : ObjectTable) (k : Key),
     ws.WellFormed t → ws.stage t k = .ok ws' → ws'.WellFormed t
 
 /-- `stage` keeps the copies of a buffer fitting: the copy of a new key is the
-item of the table, which the write-back leaves as it is. -/
+item of the table, which the write-back leaves as it is.
+Feature: `krepi.kernel.object-table`. -/
 def StageFits : Prop :=
   ∀ (ws ws' : WriteSet) (t : ObjectTable) (k : Key),
     ws.WellFormed t → ws.Fits t → ws.stage t k = .ok ws' → ws'.Fits t
 
-/-- `occupy` keeps a buffer well-formed. -/
+/-- `occupy` keeps a buffer well-formed.
+Feature: `krepi.kernel.object-table`. -/
 def OccupyWellFormed : Prop :=
   ∀ (t : ObjectTable) (ws ws' : WriteSet) (n : UInt64) (i : UInt32) (o : Owner) (r : ObjectRef),
     ws.WellFormed t → t.occupy ws n i o = .ok (ws', r) → ws'.WellFormed t
 
 /-- `occupy` keeps the copies of a buffer fitting: it moves one slot from
-free to allocated in the copies of the slot and of the counts of its pool. -/
+free to allocated in the copies of the slot and of the counts of its pool.
+Feature: `krepi.kernel.object-table`. -/
 def OccupyFits : Prop :=
   ∀ (t : ObjectTable) (ws ws' : WriteSet) (n : UInt64) (i : UInt32) (o : Owner) (r : ObjectRef),
     ws.WellFormed t → ws.Fits t → t.occupy ws n i o = .ok (ws', r) → ws'.Fits t
 
-/-- `release` keeps a buffer well-formed. -/
+/-- `release` keeps a buffer well-formed.
+Feature: `krepi.kernel.object-table`. -/
 def ReleaseWellFormed : Prop :=
   ∀ (t : ObjectTable) (ws ws' : WriteSet) (r : ObjectRef) (k : Kind),
     ws.WellFormed t → t.release ws r k = .ok ws' → ws'.WellFormed t
 
 /-- `release` keeps the copies of a buffer fitting: it moves one slot from
 allocated to free at the next generation, or to retired at $2^{64} - 1$, in
-the copies of the slot and of the counts of its pool. -/
+the copies of the slot and of the counts of its pool.
+Feature: `krepi.kernel.object-table`. -/
 def ReleaseFits : Prop :=
   ∀ (t : ObjectTable) (ws ws' : WriteSet) (r : ObjectRef) (k : Kind),
     ws.WellFormed t → ws.Fits t → t.release ws r k = .ok ws' → ws'.Fits t
 
-/-- `discard` gives a well-formed buffer whose copies fit a well-formed table. -/
+/-- `discard` gives a well-formed buffer whose copies fit a well-formed table.
+Feature: `krepi.kernel.object-table`. -/
 def DiscardWellFormed : Prop :=
   ∀ (ws : WriteSet) (t : ObjectTable), t.WellFormed → ws.discard.WellFormed t ∧ ws.discard.Fits t
 
 /-- `commit` of a well-formed buffer whose copies fit writes a well-formed
-table. -/
+table.
+Feature: `krepi.kernel.object-table`. -/
 def CommitWellFormed : Prop :=
   ∀ (ws : WriteSet) (t t' : ObjectTable) (a a' : Audit) (armed : Bool),
     ws.WellFormed t → ws.Fits t → ws.commit t a armed = .ok (t', a') → t'.WellFormed
 
-/-- `charge` keeps the limits of a record. -/
+/-- `charge` keeps the limits of a record.
+Feature: `krepi.kernel.object-table`. -/
 def ChargeWithinLimits : Prop :=
   ∀ (r r' : QuotaRecord) (i : Item) (n : UInt64) (c : AllocClass),
     r.WithinLimits → r.charge i n c = .ok r' → r'.WithinLimits
 
-/-- `credit` keeps the limits of a record. -/
+/-- `credit` keeps the limits of a record.
+Feature: `krepi.kernel.object-table`. -/
 def CreditWithinLimits : Prop :=
   ∀ (r r' : QuotaRecord) (i : Item) (n : UInt64) (c : AllocClass),
     r.WithinLimits → r.credit i n c = .ok r' → r'.WithinLimits
 
 /-- `split` keeps the limits of both records: the share is at most what the
-parent has left. -/
+parent has left.
+Feature: `krepi.kernel.object-table`. -/
 def SplitWithinLimits : Prop :=
   ∀ (p c p' c' : QuotaRecord) (i : SplitItem) (n : UInt64),
     p.WithinLimits → c.WithinLimits → p.split c i n = .ok (p', c') →
       p'.WithinLimits ∧ c'.WithinLimits
 
 /-- `merge` keeps the limits of both records: the child's limits that it takes
-bound no usage. -/
+bound no usage.
+Feature: `krepi.kernel.object-table`. -/
 def MergeWithinLimits : Prop :=
   ∀ (p c p' c' : QuotaRecord),
     p.WithinLimits → c.WithinLimits → p.merge c = .ok (p', c') → p'.WithinLimits ∧ c'.WithinLimits
 
-/-- `start_root` keeps the limits of a record. -/
+/-- `start_root` keeps the limits of a record.
+Feature: `krepi.kernel.object-table`. -/
 def StartRootWithinLimits : Prop :=
   ∀ (r r' : QuotaRecord) (l : Limits), r.WithinLimits → r.startRoot l = .ok r' → r'.WithinLimits
 
 /-- `split` transfers limit: for every split item, the limits of the two
-records add up to what they did, and every usage is unchanged. -/
+records add up to what they did, and every usage is unchanged.
+Feature: `krepi.kernel.object-table`. -/
 def SplitKeepsLimits : Prop :=
   ∀ (p c p' c' : QuotaRecord) (i : SplitItem) (n : UInt64), p.split c i n = .ok (p', c') →
     ∀ j ∈ SplitItem.all,
@@ -445,7 +470,8 @@ def SplitKeepsLimits : Prop :=
 
 /-- `merge` returns limits: for every split item the limits of the two records
 add up to what they did, the child's are 0 afterwards, and every usage is
-unchanged. -/
+unchanged.
+Feature: `krepi.kernel.object-table`. -/
 def MergeKeepsLimits : Prop :=
   ∀ (p c p' c' : QuotaRecord), p.merge c = .ok (p', c') →
     ∀ j ∈ SplitItem.all,
@@ -462,21 +488,24 @@ statement takes all of them, `Kernel.Holds`, as its hypothesis and states one
 of them of the state after the transition. Three of the eight are
 Conservation. -/
 
-/-- The boot of the root keeps the state well-formed. -/
+/-- The boot of the root keeps the state well-formed.
+Feature: `krepi.kernel.object-table`. -/
 def BootRootWellFormed : Prop :=
   ∀ (s s' : Kernel) (committed loaded pages caps : UInt64) (armed : Bool),
     s.WellFormed → s.apply (.bootRoot committed loaded pages caps armed) = some (.ok s') →
       s'.WellFormed
 
 /-- The boot of the root keeps the owner of every allocated slot a live
-domain. -/
+domain.
+Feature: `krepi.kernel.object-table`. -/
 def BootRootOwnersLive : Prop :=
   ∀ (s s' : Kernel) (committed loaded pages caps : UInt64) (armed : Bool),
     s.WellFormed → s.Holds →
       s.apply (.bootRoot committed loaded pages caps armed) = some (.ok s') → s'.OwnersLive
 
 /-- The boot of the root keeps as many thread slots as process slots for each
-owner. -/
+owner.
+Feature: `krepi.kernel.object-table`. -/
 def BootRootThreadsMatchProcesses : Prop :=
   ∀ (s s' : Kernel) (committed loaded pages caps : UInt64) (armed : Bool),
     s.WellFormed → s.Holds →
@@ -484,20 +513,23 @@ def BootRootThreadsMatchProcesses : Prop :=
         s'.ThreadsMatchProcesses
 
 /-- The boot of the root keeps the abstract counts of 0 for every process slot
-that holds no process. -/
+that holds no process.
+Feature: `krepi.kernel.object-table`. -/
 def BootRootHeldOnlyLive : Prop :=
   ∀ (s s' : Kernel) (committed loaded pages caps : UInt64) (armed : Bool),
     s.WellFormed → s.Holds →
       s.apply (.bootRoot committed loaded pages caps armed) = some (.ok s') → s'.HeldOnlyLive
 
-/-- The boot of the root keeps every device grant free. -/
+/-- The boot of the root keeps every device grant free.
+Feature: `krepi.kernel.object-table`. -/
 def BootRootGrantsFree : Prop :=
   ∀ (s s' : Kernel) (committed loaded pages caps : UInt64) (armed : Bool),
     s.WellFormed → s.Holds →
       s.apply (.bootRoot committed loaded pages caps armed) = some (.ok s') → s'.GrantsFree
 
 /-- The boot of the root keeps the record of every live domain within its
-limits. -/
+limits.
+Feature: `krepi.kernel.object-table`. -/
 def BootRootRecordsWithinLimits : Prop :=
   ∀ (s s' : Kernel) (committed loaded pages caps : UInt64) (armed : Bool),
     s.WellFormed → s.Holds →
@@ -506,14 +538,16 @@ def BootRootRecordsWithinLimits : Prop :=
 /-- The boot of the root keeps the usages of every live domain what it owns
 (Conservation, statement 1): the root's pair is the kernel domain's, charged
 to its control usage of child processes, and the root's private pages and
-initial capability slots are charged to the root with its abstract counts. -/
+initial capability slots are charged to the root with its abstract counts.
+Feature: `krepi.kernel.object-table`. -/
 def BootRootUsagesOwned : Prop :=
   ∀ (s s' : Kernel) (committed loaded pages caps : UInt64) (armed : Bool),
     s.WellFormed → s.Holds →
       s.apply (.bootRoot committed loaded pages caps armed) = some (.ok s') → s'.UsagesOwned
 
 /-- The boot of the root keeps the usages of all live domains adding up to
-what is allocated (Conservation, statement 2). -/
+what is allocated (Conservation, statement 2).
+Feature: `krepi.kernel.object-table`. -/
 def BootRootUsagesAllocated : Prop :=
   ∀ (s s' : Kernel) (committed loaded pages caps : UInt64) (armed : Bool),
     s.WellFormed → s.Holds →
@@ -521,122 +555,140 @@ def BootRootUsagesAllocated : Prop :=
 
 /-- The boot of the root keeps the limits of the live domains adding up to the
 root's starting limits (Conservation of limits): the root's starting limits
-are those that `start_root` writes into the root's record. -/
+are those that `start_root` writes into the root's record.
+Feature: `krepi.kernel.object-table`. -/
 def BootRootLimitsConserved : Prop :=
   ∀ (s s' : Kernel) (committed loaded pages caps : UInt64) (armed : Bool),
     s.WellFormed → s.Holds →
       s.apply (.bootRoot committed loaded pages caps armed) = some (.ok s') → s'.LimitsConserved
 
-/-- The creation of an endpoint or a notification keeps the state well-formed. -/
+/-- The creation of an endpoint or a notification keeps the state well-formed.
+Feature: `krepi.kernel.object-table`. -/
 def CreateWellFormed : Prop :=
   ∀ (s s' : Kernel) (caller : ObjectRef) (k : SimpleKind) (cls : AllocClass) (armed : Bool),
     s.WellFormed → s.apply (.create caller k cls armed) = some (.ok s') → s'.WellFormed
 
 /-- The creation of an endpoint or a notification keeps the owner of every
-allocated slot a live domain. -/
+allocated slot a live domain.
+Feature: `krepi.kernel.object-table`. -/
 def CreateOwnersLive : Prop :=
   ∀ (s s' : Kernel) (caller : ObjectRef) (k : SimpleKind) (cls : AllocClass) (armed : Bool),
     s.WellFormed → s.Holds →
       s.apply (.create caller k cls armed) = some (.ok s') → s'.OwnersLive
 
 /-- The creation of an endpoint or a notification keeps as many thread slots
-as process slots for each owner. -/
+as process slots for each owner.
+Feature: `krepi.kernel.object-table`. -/
 def CreateThreadsMatchProcesses : Prop :=
   ∀ (s s' : Kernel) (caller : ObjectRef) (k : SimpleKind) (cls : AllocClass) (armed : Bool),
     s.WellFormed → s.Holds →
       s.apply (.create caller k cls armed) = some (.ok s') → s'.ThreadsMatchProcesses
 
 /-- The creation of an endpoint or a notification keeps the abstract counts of
-0 for every process slot that holds no process. -/
+0 for every process slot that holds no process.
+Feature: `krepi.kernel.object-table`. -/
 def CreateHeldOnlyLive : Prop :=
   ∀ (s s' : Kernel) (caller : ObjectRef) (k : SimpleKind) (cls : AllocClass) (armed : Bool),
     s.WellFormed → s.Holds →
       s.apply (.create caller k cls armed) = some (.ok s') → s'.HeldOnlyLive
 
 /-- The creation of an endpoint or a notification keeps every device grant
-free. -/
+free.
+Feature: `krepi.kernel.object-table`. -/
 def CreateGrantsFree : Prop :=
   ∀ (s s' : Kernel) (caller : ObjectRef) (k : SimpleKind) (cls : AllocClass) (armed : Bool),
     s.WellFormed → s.Holds →
       s.apply (.create caller k cls armed) = some (.ok s') → s'.GrantsFree
 
 /-- The creation of an endpoint or a notification keeps the record of every
-live domain within its limits. -/
+live domain within its limits.
+Feature: `krepi.kernel.object-table`. -/
 def CreateRecordsWithinLimits : Prop :=
   ∀ (s s' : Kernel) (caller : ObjectRef) (k : SimpleKind) (cls : AllocClass) (armed : Bool),
     s.WellFormed → s.Holds →
       s.apply (.create caller k cls armed) = some (.ok s') → s'.RecordsWithinLimits
 
 /-- The creation of an endpoint or a notification keeps the usages of every
-live domain what it owns (Conservation, statement 1). -/
+live domain what it owns (Conservation, statement 1).
+Feature: `krepi.kernel.object-table`. -/
 def CreateUsagesOwned : Prop :=
   ∀ (s s' : Kernel) (caller : ObjectRef) (k : SimpleKind) (cls : AllocClass) (armed : Bool),
     s.WellFormed → s.Holds →
       s.apply (.create caller k cls armed) = some (.ok s') → s'.UsagesOwned
 
 /-- The creation of an endpoint or a notification keeps the usages of all live
-domains adding up to what is allocated (Conservation, statement 2). -/
+domains adding up to what is allocated (Conservation, statement 2).
+Feature: `krepi.kernel.object-table`. -/
 def CreateUsagesAllocated : Prop :=
   ∀ (s s' : Kernel) (caller : ObjectRef) (k : SimpleKind) (cls : AllocClass) (armed : Bool),
     s.WellFormed → s.Holds →
       s.apply (.create caller k cls armed) = some (.ok s') → s'.UsagesAllocated
 
 /-- The creation of an endpoint or a notification keeps the limits of the live
-domains adding up to the root's starting limits (Conservation of limits). -/
+domains adding up to the root's starting limits (Conservation of limits).
+Feature: `krepi.kernel.object-table`. -/
 def CreateLimitsConserved : Prop :=
   ∀ (s s' : Kernel) (caller : ObjectRef) (k : SimpleKind) (cls : AllocClass) (armed : Bool),
     s.WellFormed → s.Holds →
       s.apply (.create caller k cls armed) = some (.ok s') → s'.LimitsConserved
 
-/-- The creation of a process and its thread keeps the state well-formed. -/
+/-- The creation of a process and its thread keeps the state well-formed.
+Feature: `krepi.kernel.object-table`. -/
 def SpawnWellFormed : Prop :=
   ∀ (s s' : Kernel) (creator : ObjectRef) (shares : Limits) (pages caps : UInt64) (armed : Bool),
     s.WellFormed → s.apply (.spawn creator shares pages caps armed) = some (.ok s') →
       s'.WellFormed
 
 /-- The creation of a process and its thread keeps the owner of every
-allocated slot a live domain. -/
+allocated slot a live domain.
+Feature: `krepi.kernel.object-table`. -/
 def SpawnOwnersLive : Prop :=
   ∀ (s s' : Kernel) (creator : ObjectRef) (shares : Limits) (pages caps : UInt64) (armed : Bool),
     s.WellFormed → s.Holds →
       s.apply (.spawn creator shares pages caps armed) = some (.ok s') → s'.OwnersLive
 
 /-- The creation of a process and its thread keeps as many thread slots as
-process slots for each owner. -/
+process slots for each owner.
+Feature: `krepi.kernel.object-table`. -/
 def SpawnThreadsMatchProcesses : Prop :=
   ∀ (s s' : Kernel) (creator : ObjectRef) (shares : Limits) (pages caps : UInt64) (armed : Bool),
     s.WellFormed → s.Holds →
       s.apply (.spawn creator shares pages caps armed) = some (.ok s') → s'.ThreadsMatchProcesses
 
 /-- The creation of a process and its thread keeps the abstract counts of 0
-for every process slot that holds no process. -/
+for every process slot that holds no process.
+Feature: `krepi.kernel.object-table`. -/
 def SpawnHeldOnlyLive : Prop :=
   ∀ (s s' : Kernel) (creator : ObjectRef) (shares : Limits) (pages caps : UInt64) (armed : Bool),
     s.WellFormed → s.Holds →
       s.apply (.spawn creator shares pages caps armed) = some (.ok s') → s'.HeldOnlyLive
 
-/-- The creation of a process and its thread keeps every device grant free. -/
+/-- The creation of a process and its thread keeps every device grant free.
+Feature: `krepi.kernel.object-table`. -/
 def SpawnGrantsFree : Prop :=
   ∀ (s s' : Kernel) (creator : ObjectRef) (shares : Limits) (pages caps : UInt64) (armed : Bool),
     s.WellFormed → s.Holds →
       s.apply (.spawn creator shares pages caps armed) = some (.ok s') → s'.GrantsFree
 
 /-- The creation of a process and its thread keeps the record of every live
-domain within its limits. -/
+domain within its limits.
+Feature: `krepi.kernel.object-table`. -/
 def SpawnRecordsWithinLimits : Prop :=
   ∀ (s s' : Kernel) (creator : ObjectRef) (shares : Limits) (pages caps : UInt64) (armed : Bool),
     s.WellFormed → s.Holds →
       s.apply (.spawn creator shares pages caps armed) = some (.ok s') → s'.RecordsWithinLimits
 
 /-- The creation of a process and its thread keeps the usages of every live
-domain what it owns (Conservation, statement 1). -/
+domain what it owns (Conservation, statement 1).
+Feature: `krepi.kernel.object-table`. -/
 def SpawnUsagesOwned : Prop :=
   ∀ (s s' : Kernel) (creator : ObjectRef) (shares : Limits) (pages caps : UInt64) (armed : Bool),
     s.WellFormed → s.Holds →
       s.apply (.spawn creator shares pages caps armed) = some (.ok s') → s'.UsagesOwned
 
 /-- The creation of a process and its thread keeps the usages of all live
-domains adding up to what is allocated (Conservation, statement 2). -/
+domains adding up to what is allocated (Conservation, statement 2).
+Feature: `krepi.kernel.object-table`. -/
 def SpawnUsagesAllocated : Prop :=
   ∀ (s s' : Kernel) (creator : ObjectRef) (shares : Limits) (pages caps : UInt64) (armed : Bool),
     s.WellFormed → s.Holds →
@@ -644,20 +696,23 @@ def SpawnUsagesAllocated : Prop :=
 
 /-- The creation of a process and its thread keeps the limits of the live
 domains adding up to the root's starting limits (Conservation of limits): the
-shares move from the creator's limits to the child's. -/
+shares move from the creator's limits to the child's.
+Feature: `krepi.kernel.object-table`. -/
 def SpawnLimitsConserved : Prop :=
   ∀ (s s' : Kernel) (creator : ObjectRef) (shares : Limits) (pages caps : UInt64) (armed : Bool),
     s.WellFormed → s.Holds →
       s.apply (.spawn creator shares pages caps armed) = some (.ok s') → s'.LimitsConserved
 
-/-- The release of an endpoint or a notification keeps the state well-formed. -/
+/-- The release of an endpoint or a notification keeps the state well-formed.
+Feature: `krepi.kernel.object-table`. -/
 def ReleaseObjectWellFormed : Prop :=
   ∀ (s s' : Kernel) (r : ObjectRef) (k : SimpleKind) (cls : AllocClass) (holder : Option ObjectRef)
     (armed : Bool),
     s.WellFormed → s.apply (.releaseObject r k cls holder armed) = some (.ok s') → s'.WellFormed
 
 /-- The release of an endpoint or a notification keeps the owner of every
-allocated slot a live domain. -/
+allocated slot a live domain.
+Feature: `krepi.kernel.object-table`. -/
 def ReleaseObjectOwnersLive : Prop :=
   ∀ (s s' : Kernel) (r : ObjectRef) (k : SimpleKind) (cls : AllocClass) (holder : Option ObjectRef)
     (armed : Bool),
@@ -665,7 +720,8 @@ def ReleaseObjectOwnersLive : Prop :=
       s.apply (.releaseObject r k cls holder armed) = some (.ok s') → s'.OwnersLive
 
 /-- The release of an endpoint or a notification keeps as many thread slots as
-process slots for each owner. -/
+process slots for each owner.
+Feature: `krepi.kernel.object-table`. -/
 def ReleaseObjectThreadsMatchProcesses : Prop :=
   ∀ (s s' : Kernel) (r : ObjectRef) (k : SimpleKind) (cls : AllocClass) (holder : Option ObjectRef)
     (armed : Bool),
@@ -673,7 +729,8 @@ def ReleaseObjectThreadsMatchProcesses : Prop :=
       s.apply (.releaseObject r k cls holder armed) = some (.ok s') → s'.ThreadsMatchProcesses
 
 /-- The release of an endpoint or a notification keeps the abstract counts of
-0 for every process slot that holds no process. -/
+0 for every process slot that holds no process.
+Feature: `krepi.kernel.object-table`. -/
 def ReleaseObjectHeldOnlyLive : Prop :=
   ∀ (s s' : Kernel) (r : ObjectRef) (k : SimpleKind) (cls : AllocClass) (holder : Option ObjectRef)
     (armed : Bool),
@@ -681,7 +738,8 @@ def ReleaseObjectHeldOnlyLive : Prop :=
       s.apply (.releaseObject r k cls holder armed) = some (.ok s') → s'.HeldOnlyLive
 
 /-- The release of an endpoint or a notification keeps every device grant
-free. -/
+free.
+Feature: `krepi.kernel.object-table`. -/
 def ReleaseObjectGrantsFree : Prop :=
   ∀ (s s' : Kernel) (r : ObjectRef) (k : SimpleKind) (cls : AllocClass) (holder : Option ObjectRef)
     (armed : Bool),
@@ -689,7 +747,8 @@ def ReleaseObjectGrantsFree : Prop :=
       s.apply (.releaseObject r k cls holder armed) = some (.ok s') → s'.GrantsFree
 
 /-- The release of an endpoint or a notification keeps the record of every
-live domain within its limits. -/
+live domain within its limits.
+Feature: `krepi.kernel.object-table`. -/
 def ReleaseObjectRecordsWithinLimits : Prop :=
   ∀ (s s' : Kernel) (r : ObjectRef) (k : SimpleKind) (cls : AllocClass) (holder : Option ObjectRef)
     (armed : Bool),
@@ -697,7 +756,8 @@ def ReleaseObjectRecordsWithinLimits : Prop :=
       s.apply (.releaseObject r k cls holder armed) = some (.ok s') → s'.RecordsWithinLimits
 
 /-- The release of an endpoint or a notification keeps the usages of every
-live domain what it owns (Conservation, statement 1). -/
+live domain what it owns (Conservation, statement 1).
+Feature: `krepi.kernel.object-table`. -/
 def ReleaseObjectUsagesOwned : Prop :=
   ∀ (s s' : Kernel) (r : ObjectRef) (k : SimpleKind) (cls : AllocClass) (holder : Option ObjectRef)
     (armed : Bool),
@@ -705,7 +765,8 @@ def ReleaseObjectUsagesOwned : Prop :=
       s.apply (.releaseObject r k cls holder armed) = some (.ok s') → s'.UsagesOwned
 
 /-- The release of an endpoint or a notification keeps the usages of all live
-domains adding up to what is allocated (Conservation, statement 2). -/
+domains adding up to what is allocated (Conservation, statement 2).
+Feature: `krepi.kernel.object-table`. -/
 def ReleaseObjectUsagesAllocated : Prop :=
   ∀ (s s' : Kernel) (r : ObjectRef) (k : SimpleKind) (cls : AllocClass) (holder : Option ObjectRef)
     (armed : Bool),
@@ -713,62 +774,71 @@ def ReleaseObjectUsagesAllocated : Prop :=
       s.apply (.releaseObject r k cls holder armed) = some (.ok s') → s'.UsagesAllocated
 
 /-- The release of an endpoint or a notification keeps the limits of the live
-domains adding up to the root's starting limits (Conservation of limits). -/
+domains adding up to the root's starting limits (Conservation of limits).
+Feature: `krepi.kernel.object-table`. -/
 def ReleaseObjectLimitsConserved : Prop :=
   ∀ (s s' : Kernel) (r : ObjectRef) (k : SimpleKind) (cls : AllocClass) (holder : Option ObjectRef)
     (armed : Bool),
     s.WellFormed → s.Holds →
       s.apply (.releaseObject r k cls holder armed) = some (.ok s') → s'.LimitsConserved
 
-/-- The reap of a process keeps the state well-formed. -/
+/-- The reap of a process keeps the state well-formed.
+Feature: `krepi.kernel.object-table`. -/
 def ReapWellFormed : Prop :=
   ∀ (s s' : Kernel) (target thread : ObjectRef) (cls : AllocClass) (armed : Bool),
     s.WellFormed → s.apply (.reap target thread cls armed) = some (.ok s') → s'.WellFormed
 
 /-- The reap of a process keeps the owner of every allocated slot a live
 domain: the process, whose usages but its page-table pages are 0, owns no
-slot, and no device grant is allocated. -/
+slot, and no device grant is allocated.
+Feature: `krepi.kernel.object-table`. -/
 def ReapOwnersLive : Prop :=
   ∀ (s s' : Kernel) (target thread : ObjectRef) (cls : AllocClass) (armed : Bool),
     s.WellFormed → s.Holds →
       s.apply (.reap target thread cls armed) = some (.ok s') → s'.OwnersLive
 
 /-- The reap of a process keeps as many thread slots as process slots for each
-owner. -/
+owner.
+Feature: `krepi.kernel.object-table`. -/
 def ReapThreadsMatchProcesses : Prop :=
   ∀ (s s' : Kernel) (target thread : ObjectRef) (cls : AllocClass) (armed : Bool),
     s.WellFormed → s.Holds →
       s.apply (.reap target thread cls armed) = some (.ok s') → s'.ThreadsMatchProcesses
 
 /-- The reap of a process keeps the abstract counts of 0 for every process
-slot that holds no process. -/
+slot that holds no process.
+Feature: `krepi.kernel.object-table`. -/
 def ReapHeldOnlyLive : Prop :=
   ∀ (s s' : Kernel) (target thread : ObjectRef) (cls : AllocClass) (armed : Bool),
     s.WellFormed → s.Holds →
       s.apply (.reap target thread cls armed) = some (.ok s') → s'.HeldOnlyLive
 
-/-- The reap of a process keeps every device grant free. -/
+/-- The reap of a process keeps every device grant free.
+Feature: `krepi.kernel.object-table`. -/
 def ReapGrantsFree : Prop :=
   ∀ (s s' : Kernel) (target thread : ObjectRef) (cls : AllocClass) (armed : Bool),
     s.WellFormed → s.Holds →
       s.apply (.reap target thread cls armed) = some (.ok s') → s'.GrantsFree
 
 /-- The reap of a process keeps the record of every live domain within its
-limits. -/
+limits.
+Feature: `krepi.kernel.object-table`. -/
 def ReapRecordsWithinLimits : Prop :=
   ∀ (s s' : Kernel) (target thread : ObjectRef) (cls : AllocClass) (armed : Bool),
     s.WellFormed → s.Holds →
       s.apply (.reap target thread cls armed) = some (.ok s') → s'.RecordsWithinLimits
 
 /-- The reap of a process keeps the usages of every live domain what it owns
-(Conservation, statement 1). -/
+(Conservation, statement 1).
+Feature: `krepi.kernel.object-table`. -/
 def ReapUsagesOwned : Prop :=
   ∀ (s s' : Kernel) (target thread : ObjectRef) (cls : AllocClass) (armed : Bool),
     s.WellFormed → s.Holds →
       s.apply (.reap target thread cls armed) = some (.ok s') → s'.UsagesOwned
 
 /-- The reap of a process keeps the usages of all live domains adding up to
-what is allocated (Conservation, statement 2). -/
+what is allocated (Conservation, statement 2).
+Feature: `krepi.kernel.object-table`. -/
 def ReapUsagesAllocated : Prop :=
   ∀ (s s' : Kernel) (target thread : ObjectRef) (cls : AllocClass) (armed : Bool),
     s.WellFormed → s.Holds →
@@ -776,46 +846,53 @@ def ReapUsagesAllocated : Prop :=
 
 /-- The reap of a process keeps the limits of the live domains adding up to
 the root's starting limits (Conservation of limits): the limits of the process
-return to its owner. -/
+return to its owner.
+Feature: `krepi.kernel.object-table`. -/
 def ReapLimitsConserved : Prop :=
   ∀ (s s' : Kernel) (target thread : ObjectRef) (cls : AllocClass) (armed : Bool),
     s.WellFormed → s.Holds →
       s.apply (.reap target thread cls armed) = some (.ok s') → s'.LimitsConserved
 
-/-- A step of a counted item keeps the state well-formed. -/
+/-- A step of a counted item keeps the state well-formed.
+Feature: `krepi.kernel.object-table`. -/
 def CountWellFormed : Prop :=
   ∀ (s s' : Kernel) (d : ObjectRef) (i : CountedItem) (n : UInt64) (dir : Direction) (armed : Bool),
     s.WellFormed → s.apply (.count d i n dir armed) = some (.ok s') → s'.WellFormed
 
 /-- A step of a counted item keeps the owner of every allocated slot a live
-domain. -/
+domain.
+Feature: `krepi.kernel.object-table`. -/
 def CountOwnersLive : Prop :=
   ∀ (s s' : Kernel) (d : ObjectRef) (i : CountedItem) (n : UInt64) (dir : Direction) (armed : Bool),
     s.WellFormed → s.Holds →
       s.apply (.count d i n dir armed) = some (.ok s') → s'.OwnersLive
 
 /-- A step of a counted item keeps as many thread slots as process slots for
-each owner. -/
+each owner.
+Feature: `krepi.kernel.object-table`. -/
 def CountThreadsMatchProcesses : Prop :=
   ∀ (s s' : Kernel) (d : ObjectRef) (i : CountedItem) (n : UInt64) (dir : Direction) (armed : Bool),
     s.WellFormed → s.Holds →
       s.apply (.count d i n dir armed) = some (.ok s') → s'.ThreadsMatchProcesses
 
 /-- A step of a counted item keeps the abstract counts of 0 for every process
-slot that holds no process. -/
+slot that holds no process.
+Feature: `krepi.kernel.object-table`. -/
 def CountHeldOnlyLive : Prop :=
   ∀ (s s' : Kernel) (d : ObjectRef) (i : CountedItem) (n : UInt64) (dir : Direction) (armed : Bool),
     s.WellFormed → s.Holds →
       s.apply (.count d i n dir armed) = some (.ok s') → s'.HeldOnlyLive
 
-/-- A step of a counted item keeps every device grant free. -/
+/-- A step of a counted item keeps every device grant free.
+Feature: `krepi.kernel.object-table`. -/
 def CountGrantsFree : Prop :=
   ∀ (s s' : Kernel) (d : ObjectRef) (i : CountedItem) (n : UInt64) (dir : Direction) (armed : Bool),
     s.WellFormed → s.Holds →
       s.apply (.count d i n dir armed) = some (.ok s') → s'.GrantsFree
 
 /-- A step of a counted item keeps the record of every live domain within its
-limits. -/
+limits.
+Feature: `krepi.kernel.object-table`. -/
 def CountRecordsWithinLimits : Prop :=
   ∀ (s s' : Kernel) (d : ObjectRef) (i : CountedItem) (n : UInt64) (dir : Direction) (armed : Bool),
     s.WellFormed → s.Holds →
@@ -823,21 +900,24 @@ def CountRecordsWithinLimits : Prop :=
 
 /-- A step of a counted item keeps the usages of every live domain what it
 owns (Conservation, statement 1): it charges or credits the item and changes
-the abstract count of the domain by the same amount. -/
+the abstract count of the domain by the same amount.
+Feature: `krepi.kernel.object-table`. -/
 def CountUsagesOwned : Prop :=
   ∀ (s s' : Kernel) (d : ObjectRef) (i : CountedItem) (n : UInt64) (dir : Direction) (armed : Bool),
     s.WellFormed → s.Holds →
       s.apply (.count d i n dir armed) = some (.ok s') → s'.UsagesOwned
 
 /-- A step of a counted item keeps the usages of all live domains adding up to
-what is allocated (Conservation, statement 2). -/
+what is allocated (Conservation, statement 2).
+Feature: `krepi.kernel.object-table`. -/
 def CountUsagesAllocated : Prop :=
   ∀ (s s' : Kernel) (d : ObjectRef) (i : CountedItem) (n : UInt64) (dir : Direction) (armed : Bool),
     s.WellFormed → s.Holds →
       s.apply (.count d i n dir armed) = some (.ok s') → s'.UsagesAllocated
 
 /-- A step of a counted item keeps the limits of the live domains adding up to
-the root's starting limits (Conservation of limits). -/
+the root's starting limits (Conservation of limits).
+Feature: `krepi.kernel.object-table`. -/
 def CountLimitsConserved : Prop :=
   ∀ (s s' : Kernel) (d : ObjectRef) (i : CountedItem) (n : UInt64) (dir : Direction) (armed : Bool),
     s.WellFormed → s.Holds →
@@ -853,7 +933,8 @@ well-formed state, so it is established and preserved with
 are live, no reference that the table holds is dangling: the owner of an
 allocated slot is the kernel domain or the process of an allocated slot of the
 process pool at the generation of that slot, whose pool number fits 64 bits
-and whose slot number fits 32 bits. -/
+and whose slot number fits 32 bits.
+Feature: `krepi.kernel.object-table`. -/
 def NoDanglingOfOwnersLive : Prop :=
   ∀ s : Kernel, s.WellFormed → s.OwnersLive → s.table.NoDangling
 
@@ -864,25 +945,30 @@ no premise but reachability: from the return of `ObjectTable::new` on and
 after every write-back of the composed layer, also while processes are
 destroyed. -/
 
-/-- Every reachable state is well-formed. -/
+/-- Every reachable state is well-formed.
+Feature: `krepi.kernel.object-table`. -/
 def ReachableWellFormed : Prop := ∀ s : Kernel, Kernel.Reachable s → s.WellFormed
 
 /-- **Conservation, statement 1, on every reachable state.** The usages of
 different calling domains never overlap: each domain's usage of each item is
-what it owns, and the owner of every allocated slot is a live domain. -/
+what it owns, and the owner of every allocated slot is a live domain.
+Feature: `krepi.kernel.object-table`. -/
 def ReachableUsagesOwned : Prop :=
   ∀ s : Kernel, Kernel.Reachable s → s.OwnersLive ∧ s.UsagesOwned
 
 /-- **Conservation, statement 2, on every reachable state.** The usages of all
-calling domains add up to what is allocated for each item. -/
+calling domains add up to what is allocated for each item.
+Feature: `krepi.kernel.object-table`. -/
 def ReachableUsagesAllocated : Prop := ∀ s : Kernel, Kernel.Reachable s → s.UsagesAllocated
 
 /-- **Conservation of limits on every reachable state.** For each split item,
-the limits of the live domains add up to the root's starting limit. -/
+the limits of the live domains add up to the root's starting limit.
+Feature: `krepi.kernel.object-table`. -/
 def ReachableLimitsConserved : Prop := ∀ s : Kernel, Kernel.Reachable s → s.LimitsConserved
 
 /-- **No dangling reference on every reachable state.** Every reference that
-the table holds is not dangling. -/
+the table holds is not dangling.
+Feature: `krepi.kernel.object-table`. -/
 def ReachableNoDangling : Prop := ∀ s : Kernel, Kernel.Reachable s → s.table.NoDangling
 
 end Krepi.SpecProperties.Objects

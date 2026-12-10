@@ -126,7 +126,8 @@ def refsOf (x : ObjectTable × Audit × ObjectRef × ObjectRef) : ObjectRef × O
 the pools and capacities of the record". The table of the record
 `processes=2 threads=3 endpoints=4 notifications=5 device_grants=6` has the
 capacities 2, 3, 4, 5, 1 and 6 in the order of the pools, every carved slot
-free, the device directory's slot allocated, and the pool numbers 1 to 6. -/
+free, the device directory's slot allocated, and the pool numbers 1 to 6.
+Feature: `krepi.kernel.object-table`. -/
 def NewBuildsPoolsOfRecord : Prop :=
   (tableOf { DEFAULT with processes := 2, threads := 3, endpoints := 4, notifications := 5,
                           deviceGrants := 6 }).map
@@ -138,7 +139,8 @@ def NewBuildsPoolsOfRecord : Prop :=
 hold". `objects-4`: on `processes=2 threads=2 reserved_threads=1` with one
 ordinary pair, a second ordinary pair is `PoolExhausted` for the thread pool,
 while process slot 1 is free and the thread pool's reserved slot 1 is left to
-the control class: a full range takes no slot of another range or pool. -/
+the control class: a full range takes no slot of another range or pool.
+Feature: `krepi.kernel.object-table`. -/
 def FullPoolRefuses : Prop :=
   ((do
     let t ← tableOf { DEFAULT with processes := 2, threads := 2, reservedThreads := 1 }
@@ -154,7 +156,8 @@ rounds in which a slot takes 128 increasing generations". `objects-10`: on
 `processes=8 threads=16 reserved_processes=1 reserved_threads=2` with the
 root's control pair, round $n$ gets `1:0:<n>` and `2:0:<n>`; afterwards the
 root's slots 7 and 14 are allocated at generation 1, and the audit counts of
-the process pool are 129 occupied and 128 released. -/
+the process pool are 129 occupied and 128 released.
+Feature: `krepi.kernel.object-table`. -/
 def RoundsTakeIncreasingGenerations : Prop :=
   ((do
     let t ← tableOf { DEFAULT with processes := 8, threads := 16, reservedProcesses := 1,
@@ -170,7 +173,8 @@ retires them". `objects-11`: on `processes=2 threads=3` with every slot at
 $2^{64} - 1$, the first pair's references are `StaleReference` after its
 release, which retires both slots; the second pair takes slots 1; after its
 release the third pair is `PoolExhausted`, and the thread pool counts 1 free
-and 2 retired slots. -/
+and 2 retired slots.
+Feature: `krepi.kernel.object-table`. -/
 def RetiredSlotsRefused : Prop :=
   ((do
     let t ← tableOf OWNER_RECORD
@@ -187,7 +191,8 @@ def RetiredSlotsRefused : Prop :=
 /-- **OBJ-R03, accepted.** Criterion: "the frozen owner and capacity vectors
 hold". The fixture of the owner vectors: `1:0:1` resolves to process slot 0,
 allocated at generation 1 with the starting state of its record, and `1:1:3`
-to process slot 1. -/
+to process slot 1.
+Feature: `krepi.kernel.object-table`. -/
 def OwnerResolves : Prop :=
   fixture.map (fun t => (t.resolve ⟨1, 0, 1⟩ .process, (t.resolve ⟨1, 1, 3⟩ .process).map (·.generation))) =
     .ok (.ok ⟨.allocated .kernel, 1, START1⟩, .ok 3)
@@ -199,7 +204,8 @@ hold, each with every field of the table compared before and after".
 `1:1:1`; and a pool of no process slot, whose record `processes=0 threads=3`
 `validate_capacities` refuses: `StaleReference`, `WrongPool` or
 `InvalidConfiguration` as their rows give. `resolve` returns no table, so the
-table is the one from before. -/
+table is the one from before.
+Feature: `krepi.kernel.object-table`. -/
 def OwnerVectorsRefused : Prop :=
   fixture.map (fun t =>
       ((setFree t .process 0).resolve ⟨1, 0, 1⟩ .process |>.map (·.generation),
@@ -220,7 +226,8 @@ reserved_processes=1 reserved_threads=1` from the first pool number 13 the
 root's control pair gets `13:0:1` and `14:0:1`; `objects-1`: on
 `processes=3 threads=4 reserved_processes=1 reserved_threads=1`, two
 ordinary pairs take slots 0 and 1, and a control pair process slot 2 and
-thread slot 3, the reserved tails. -/
+thread slot 3, the reserved tails.
+Feature: `krepi.kernel.object-table`. -/
 def ReservedTailTakesControl : Prop :=
   ((do
     let t ← tableOf { DEFAULT with reservedProcesses := 1, reservedThreads := 1 } 13
@@ -236,7 +243,8 @@ def ReservedTailTakesControl : Prop :=
 
 /-- **OBJ-R04, rejected.** Criterion: "a pool whose every slot is reserved,
 which refuses an ordinary allocation". `objects-6`: an ordinary pair is
-`PoolExhausted` before and after the root's pair. -/
+`PoolExhausted` before and after the root's pair.
+Feature: `krepi.kernel.object-table`. -/
 def AllReservedRefusesOrdinary : Prop :=
   ((do
     let t ← tableOf { DEFAULT with reservedProcesses := 1, reservedThreads := 1 } 13
@@ -257,7 +265,8 @@ def LIMIT_RECORD : Record := ⟨2, 2, 1, 1, 1, 65536, 256, 2, 2, 1, 1, 1⟩
 
 /-- **OBJ-R05, accepted.** Criterion: "each check accepts its limit". The
 record at the limits passes with exactly 1,102 free pages, and with 10 pages
-for other holders with exactly 1,112. -/
+for other holders with exactly 1,112.
+Feature: `krepi.kernel.object-table`. -/
 def ChecksAcceptLimits : Prop :=
   validateCapacities SIZES (recordBytes LIMIT_RECORD) 1102 TABLE_POOL 1 0 = .ok (capsOf LIMIT_RECORD) ∧
   validateCapacities SIZES (recordBytes LIMIT_RECORD) 1112 TABLE_POOL 1 10 = .ok (capsOf LIMIT_RECORD)
@@ -268,7 +277,8 @@ earlier, and the frozen vectors hold". One beyond each limit: 65,537
 capability slots, 257 VM regions, one thread fewer than processes, a reserve
 one beyond its pool, `InvalidConfiguration`, and one free page short,
 `InsufficientMemory`; a reserve beyond its pool with one free page short,
-`InvalidConfiguration`; and the records of `objects-2`. -/
+`InvalidConfiguration`; and the records of `objects-2`.
+Feature: `krepi.kernel.object-table`. -/
 def ChecksRefuseBeyond : Prop :=
   let v (r : Record) (free others : UInt64) := validateCapacities SIZES (recordBytes r) free TABLE_POOL 1 others
   [v { LIMIT_RECORD with capabilitySlots := 65537 } 100000 0, v { LIMIT_RECORD with vmRegions := 257 } 100000 0,
@@ -292,7 +302,8 @@ boot takes exactly eight allocations with distinct owner identities and the
 pages that the contract computes". The record at the limits with 4 CPUs and
 the identities 11 to 18: one page for each pool, 1,024 pages of capability
 tables, 8 of region tables and 2 of buffers, the identities in the order of
-the table. -/
+the table.
+Feature: `krepi.kernel.object-table`. -/
 def EightAllocations : Prop :=
   (Capacities.allocations ⟨LIMIT_RECORD, TABLE_POOL, 4⟩ SIZES ⟨11, 12, 13, 14, 15, 16, 17, 18⟩) =
     [⟨1, 11⟩, ⟨1, 12⟩, ⟨1, 13⟩, ⟨1, 14⟩, ⟨1, 15⟩, ⟨1024, 16⟩, ⟨8, 17⟩, ⟨2, 18⟩]
@@ -301,7 +312,8 @@ def EightAllocations : Prop :=
 allocations ... and the pages that the contract computes". `ObjectTable::new`
 refuses with `InvalidConfiguration` storage one slot short in each of the
 five carved pools, so a table holds exactly the storage carved for its
-capacities. -/
+capacities.
+Feature: `krepi.kernel.object-table`. -/
 def StorageOfAnotherSize : Prop :=
   [⟨1, 2, 1, 1, 1⟩, ⟨2, 1, 1, 1, 1⟩, ⟨2, 2, 0, 1, 1⟩, ⟨2, 2, 1, 0, 1⟩, ⟨2, 2, 1, 1, 0⟩].map
       (fun st => (ObjectTable.new (capsOf LIMIT_RECORD) 1 st).map fun _ => ()) =
@@ -316,7 +328,8 @@ reserved_endpoints=1` with 100 and 50 pages: 7 child processes, the smaller
 of the ordinary capacities 7 and 14, 4 endpoints and 3 notifications; and in
 the composed layer the shares split to a child return to the root when it is
 reaped: after the sequence of OBJ-R08 the root's limits are its starting
-limits 3, 1, 2, 8 and 4. -/
+limits 3, 1, 2, 8 and 4.
+Feature: `krepi.kernel.object-table`. -/
 def RootLimitsAndReturns : Prop :=
   (capsOf ⟨8, 16, 5, 3, 1, 1, 1, 1, 2, 1, 0, 0⟩).rootLimits 100 50 = ⟨7, 4, 3, 100, 50⟩ ∧
   (((runAll (initOf KERNEL_RECORD) LIFE).table.slot? .process 3).map fun s =>
@@ -326,7 +339,8 @@ def RootLimitsAndReturns : Prop :=
 hold". `objects-1`: `check` of one child process of the record of the
 kernel domain, at its limit, is `QuotaExceeded`; in the composed layer a
 second endpoint of a root whose limit of endpoints is 1, and a child whose
-share of committed pages exceeds the root's limit, are `QuotaExceeded`. -/
+share of committed pages exceeds the root's limit, are `QuotaExceeded`.
+Feature: `krepi.kernel.object-table`. -/
 def QuotaChecksRefuse : Prop :=
   QuotaRecord.zero.check .childProcesses 1 = .error .quotaExceeded ∧
   let s := runAll (initOf { DEFAULT with processes := 2, threads := 2, endpoints := 2, capabilitySlots := 8,
@@ -348,7 +362,8 @@ write-back". The sequence `LIFE` from the state after `ObjectTable::new` of
 `KERNEL_RECORD`: every transition succeeds, and the three statements of
 Conservation hold in every state; at the end the root is the one process and
 thread left, and the audit counters of the process pool count 3 occupied
-and 2 released. -/
+and 2 released.
+Feature: `krepi.kernel.object-table`. -/
 def ConservationOnReachableStates : Prop :=
   allSucceed (initOf KERNEL_RECORD) LIFE = true ∧
   (∀ s ∈ statesOf (initOf KERNEL_RECORD) LIFE, s.UsagesOwned ∧ s.UsagesAllocated ∧ s.LimitsConserved) ∧
@@ -358,7 +373,8 @@ def ConservationOnReachableStates : Prop :=
 /-- **OBJ-R08, rejected.** Criterion: "holds the two statements". A table of
 `processes=2 threads=2` on which a pair is occupied without a charge, as
 the vectors do (`Owners and charges`): the kernel domain owns the process
-slot, its usage of child processes is 0, so neither statement holds. -/
+slot, its usage of child processes is 0, so neither statement holds.
+Feature: `krepi.kernel.object-table`. -/
 def OccupyAloneBreaksConservation : Prop :=
   ((do
     let t ← tableOf { DEFAULT with processes := 2, threads := 2 }
@@ -374,7 +390,8 @@ the frozen vectors hold". A buffer of process slot 0, the counts of the
 process pool and 62 keys of another component, 64 items, takes the
 occupation of the slot and commits it; `objects-3`: after eight creations at
 a fault-injection point, a pair commits with `1:0:1` and `2:0:1`, and the
-audit count of occupied process slots is 1. -/
+audit count of occupied process slots is 1.
+Feature: `krepi.kernel.object-table`. -/
 def FullWriteSetCommits : Prop :=
   ((do
     let t ← tableOf { DEFAULT with processes := 2, threads := 2 }
@@ -394,7 +411,8 @@ operation that fails there leaves the table and the records as before".
 `InjectedFault` and gives no table, so the counts stay `free=2 allocated=0
 retired=0`; in the composed layer, the creation of a child and the reap of a
 process at an armed point are `InjectedFault`; and a 65th key is
-`WriteSetFull`. -/
+`WriteSetFull`.
+Feature: `krepi.kernel.object-table`. -/
 def FaultLeavesState : Prop :=
   ((do
     let t ← tableOf { DEFAULT with processes := 2, threads := 2 }
@@ -414,7 +432,8 @@ reserved_processes=1 reserved_threads=1`: a creation at a fault-injection
 point, two ordinary pairs, a refused third, a control pair, the release of
 the two ordinary pairs, and a new ordinary pair with its release: the audit
 counters count 4 occupied and 3 released slots of each pool, the committed
-operations only. -/
+operations only.
+Feature: `krepi.kernel.object-table`. -/
 def OnlyCommitsCounted : Prop :=
   ((do
     let t ← tableOf { DEFAULT with processes := 3, threads := 4, reservedProcesses := 1,
@@ -439,7 +458,8 @@ fail, each with another error of the composed layer: `WrongPool`,
 `StaleReference`, `QuotaExceeded`, `PoolExhausted`, `InvalidState` and
 `InjectedFault`; the state after a sequence of charges and credits of a committed
 page of `A` with them interleaved is the state after the sequence without
-them, every field and counter included. -/
+them, every field and counter included.
+Feature: `krepi.kernel.object-table`. -/
 def FailuresLeaveNoTrace : Prop :=
   let s := runAll (initOf KERNEL_RECORD) (LIFE.take 3)
   let bad : List Action :=
