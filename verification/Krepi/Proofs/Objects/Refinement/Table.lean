@@ -3,6 +3,8 @@ module
 public import Krepi.Statements.Objects.Table
 import Mathlib.Util.CountHeartbeats
 import Krepi.Proofs.Objects.Refinement.AccessLemmas
+import Krepi.Proofs.Objects.Refinement.ChooseLemmas
+import Krepi.Proofs.Objects.Refinement.NewLemmas
 
 /-!
 # Objects: refinement of the object table
@@ -21,15 +23,14 @@ namespace Krepi.Proofs.Objects.Refinement.Table
 open Krepi.Statements.Objects
 
 /-- Proves `ObjectTableNew`. Feature: `krepi.kernel.object-table`. -/
-public theorem objectTableNew : ObjectTableNew := by
-  sorry
+public theorem objectTableNew : ObjectTableNew := fun _ c first st => new_spec c first st
 
 /-- Proves `ObjectTableResolve`. Feature: `krepi.kernel.object-table`. -/
 public theorem objectTableResolve : ObjectTableResolve := fun _ t r k => resolve_spec t r k
 
 /-- Proves `ObjectTableChoose`. Feature: `krepi.kernel.object-table`. -/
-public theorem objectTableChoose : ObjectTableChoose := by
-  sorry
+public theorem objectTableChoose : ObjectTableChoose := fun _ t pool cls =>
+  choose_spec t pool cls
 
 /-- Proves `ObjectTableOccupy`. Feature: `krepi.kernel.object-table`. -/
 public theorem objectTableOccupy : ObjectTableOccupy := by

@@ -2424,7 +2424,7 @@
       "name": "Krepi.Statements.Objects.ObjectTableNew",
       "theorem": "Krepi.Proofs.Objects.Refinement.Table.objectTableNew",
       "module": "Krepi.Proofs.Objects.Refinement.Table",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.Statements.Objects.ObjectTableResolve",
@@ -2436,7 +2436,7 @@
       "name": "Krepi.Statements.Objects.ObjectTableChoose",
       "theorem": "Krepi.Proofs.Objects.Refinement.Table.objectTableChoose",
       "module": "Krepi.Proofs.Objects.Refinement.Table",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.Statements.Objects.ObjectTableOccupy",
