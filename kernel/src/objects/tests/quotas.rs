@@ -74,7 +74,7 @@ fn refused_at_the_limit(kind: Option<Simple>) {
             .unwrap();
             assert_eq!(
                 table.resolve(object, kind.kind()).unwrap().state,
-                SlotState::Allocated(Owner::Process(caller))
+                SlotState::Allocated(ObjectOwner::Process(caller))
             );
             kind.item()
         }
@@ -86,9 +86,9 @@ fn refused_at_the_limit(kind: Option<Simple>) {
             QuotaItem::ChildProcesses
         }
     };
-    let own = record_of(&table, Owner::Process(caller)).usage(item);
+    let own = record_of(&table, ObjectOwner::Process(caller)).usage(item);
     assert_eq!((own.limit, own.ordinary), (1, 1));
-    let parent = record_of(&table, Owner::Process(root.process)).usage(item);
+    let parent = record_of(&table, ObjectOwner::Process(root.process)).usage(item);
     assert_eq!(parent.ordinary, if kind.is_some() { 0 } else { 1 });
     let before = (snapshot(&table), contents(&set), audit);
     let result = match kind {
@@ -97,7 +97,7 @@ fn refused_at_the_limit(kind: Option<Simple>) {
     };
     assert_eq!(result, Some(ObjectError::QuotaExceeded));
     assert_eq!((snapshot(&table), contents(&set), audit), before);
-    let own = record_of(&table, Owner::Process(caller));
+    let own = record_of(&table, ObjectOwner::Process(caller));
     assert_eq!(own.check(item, 1), Err(ObjectError::QuotaExceeded));
     set.stage(&table, WriteKey::Slot(Pool::Process, caller.slot))
         .unwrap();
@@ -261,7 +261,7 @@ fn start_root_writes_only_clear_records() {
     let mut set = buffer();
     set.stage(&table, WriteKey::Slot(Pool::Process, 0)).unwrap();
     set.stage(&table, WriteKey::Counts(Pool::Process)).unwrap();
-    table.occupy(&mut set, 1, 0, Owner::Kernel).unwrap();
+    table.occupy(&mut set, 1, 0, ObjectOwner::Kernel).unwrap();
     let mut fresh = match set.copies[0] {
         WriteCopy::Slot(slot) => slot.record,
         _ => panic!("the copy of the process slot"),
@@ -321,7 +321,7 @@ fn the_kernel_record_holds_only_the_root_pair() {
         let mut kernel = NO_USAGE;
         kernel.items[ITEM_CHILD_PROCESSES].control = 1;
         assert_eq!(table.kernel, kernel);
-        let own = record_of(&table, Owner::Process(root.process));
+        let own = record_of(&table, ObjectOwner::Process(root.process));
         let limits = [expected.0, expected.1, expected.2, 7, 9];
         for (index, item) in SPLIT.into_iter().enumerate() {
             assert_eq!(own.usage(split_item(item)).limit, limits[index]);
@@ -370,7 +370,7 @@ fn ordinary_creations_meet_pool_exhausted_only_after_control_allocations() {
         create(t, s, root.process, Simple::Endpoint, control)
     });
     assert_eq!(beyond.unwrap().slot, 0);
-    let own = record_of(&table, Owner::Process(root.process));
+    let own = record_of(&table, ObjectOwner::Process(root.process));
     assert_eq!(own.check(QuotaItem::Endpoints, 1), Ok(()));
     let before = snapshot(&table);
     let ordinary = run(&mut table, &mut set, &mut audit, |t, s| {
@@ -387,13 +387,13 @@ fn ordinary_creations_meet_pool_exhausted_only_after_control_allocations() {
     })
     .unwrap();
     assert_eq!((root.process.slot, root.thread.slot), (0, 0));
-    let own = record_of(&table, Owner::Process(root.process));
+    let own = record_of(&table, ObjectOwner::Process(root.process));
     assert_eq!(own.usage(QuotaItem::ChildProcesses).limit, 2);
     run(&mut table, &mut set, &mut audit, |t, s| {
         spawn(t, s, root.process, NONE, 0, 0)
     })
     .unwrap();
-    let own = record_of(&table, Owner::Process(root.process));
+    let own = record_of(&table, ObjectOwner::Process(root.process));
     assert_eq!(own.check(QuotaItem::ChildProcesses, 1), Ok(()));
     let last = run(&mut table, &mut set, &mut audit, |t, s| {
         spawn(t, s, root.process, NONE, 0, 0)
@@ -409,7 +409,7 @@ struct Domain {
     /// The process and its thread.
     pair: Pair,
     /// The owner of the process.
-    owner: Owner,
+    owner: ObjectOwner,
     /// The capability entries filled in its table.
     entries: u64,
     /// The committed VM pages.
@@ -436,8 +436,8 @@ impl Steps {
 /// Both statements of Conservation and the sum of the split limits, checked
 /// on the table against the model.
 fn check_conservation(table: &ObjectTable<'_>, model: &[Domain], start: Limits) {
-    let mut domains = std::vec![Owner::Kernel];
-    domains.extend(model.iter().map(|d| Owner::Process(d.pair.process)));
+    let mut domains = std::vec![ObjectOwner::Kernel];
+    domains.extend(model.iter().map(|d| ObjectOwner::Process(d.pair.process)));
     for owner in &domains {
         let record = record_of(table, *owner);
         let owned = |slots: &[ObjectSlot]| {
@@ -457,7 +457,7 @@ fn check_conservation(table: &ObjectTable<'_>, model: &[Domain], start: Limits) 
         assert_eq!(usage(QuotaItem::Notifications), owned(table.notifications));
         let domain = model
             .iter()
-            .find(|d| Owner::Process(d.pair.process) == *owner);
+            .find(|d| ObjectOwner::Process(d.pair.process) == *owner);
         let held = domain.map_or((0, 0, 0, 0), |d| {
             (d.entries, d.committed, d.loaded, TABLE_POOL)
         });
@@ -467,7 +467,7 @@ fn check_conservation(table: &ObjectTable<'_>, model: &[Domain], start: Limits) 
         assert_eq!(usage(QuotaItem::PageTables), held.3);
     }
     let total = |item| -> u64 {
-        let quota = |owner: &Owner| record_of(table, *owner).usage(item);
+        let quota = |owner: &ObjectOwner| record_of(table, *owner).usage(item);
         domains
             .iter()
             .map(|owner| quota(owner).ordinary + quota(owner).control)
@@ -515,7 +515,7 @@ fn objects_of(table: &ObjectTable<'_>, process: ObjectRef) -> Vec<(ObjectRef, Si
         (&*table.notifications, Simple::Notification),
     ] {
         for (index, slot) in slots.iter().enumerate() {
-            if slot.state == SlotState::Allocated(Owner::Process(process)) {
+            if slot.state == SlotState::Allocated(ObjectOwner::Process(process)) {
                 let pool = number(table, kind.pool());
                 objects.push((reference(pool, index as u32, slot.generation), kind));
             }
@@ -538,7 +538,7 @@ fn destroy(
     let process = model[index].pair.process;
     while let Some(child) = model
         .iter()
-        .position(|d| d.owner == Owner::Process(process))
+        .position(|d| d.owner == ObjectOwner::Process(process))
     {
         destroy(table, set, audit, model, child, start);
     }
@@ -574,7 +574,7 @@ fn destroy(
     })
     .unwrap();
     model.remove(index);
-    if let Owner::Process(owner) = domain.owner {
+    if let ObjectOwner::Process(owner) = domain.owner {
         let parent = model.iter_mut().find(|d| d.pair.process == owner).unwrap();
         parent.entries -= 2;
         let credited = run(table, set, audit, |t, s| {
@@ -602,7 +602,7 @@ fn conservation_holds_over_a_tree_of_processes() {
     .unwrap();
     let mut model = std::vec![Domain {
         pair: root,
-        owner: Owner::Kernel,
+        owner: ObjectOwner::Kernel,
         entries: 4,
         committed: 0,
         loaded: 7,
@@ -631,7 +631,7 @@ fn conservation_holds_over_a_tree_of_processes() {
                     model[at].entries += 2;
                     model.push(Domain {
                         pair,
-                        owner: Owner::Process(process),
+                        owner: ObjectOwner::Process(process),
                         entries,
                         committed: 0,
                         loaded: pages,
@@ -688,7 +688,7 @@ fn conservation_holds_over_a_tree_of_processes() {
     while model.len() > 1 {
         destroy(&mut table, &mut set, &mut audit, &mut model, 1, start);
     }
-    let own = record_of(&table, Owner::Process(root.process));
+    let own = record_of(&table, ObjectOwner::Process(root.process));
     for item in SPLIT {
         assert_eq!(own.usage(split_item(item)).limit, share(&start, item));
     }

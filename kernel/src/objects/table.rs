@@ -14,8 +14,8 @@
 use super::{
     AllocClass, Audit, Capacities, Counts, FRESH_OBJECT, FRESH_PROCESS, ITEM_CAPABILITY_SLOTS,
     ITEM_CHILD_PROCESSES, ITEM_COMMITTED_PAGES, ITEM_ENDPOINTS, ITEM_LOADED_PAGES,
-    ITEM_NOTIFICATIONS, ItemQuota, NO_ITEM_USAGE, NO_USAGE, ObjectError, ObjectKind, ObjectRef,
-    ObjectSlot, ObjectTable, Owner, POOLS, Pool, ProcessSlot, QuotaRecord, Slot, SlotState,
+    ITEM_NOTIFICATIONS, ItemQuota, NO_ITEM_USAGE, NO_USAGE, ObjectError, ObjectKind, ObjectOwner,
+    ObjectRef, ObjectSlot, ObjectTable, POOLS, Pool, ProcessSlot, QuotaRecord, Slot, SlotState,
     Storage, WriteCopy, WriteKey, WriteSet, is_allocated, is_free, kind_pool, pool_index,
     same_pool,
 };
@@ -70,7 +70,7 @@ impl<'a> ObjectTable<'a> {
             notifications: storage.notifications,
             device_grants: storage.device_grants,
             directory: ObjectSlot {
-                state: SlotState::Allocated(Owner::Kernel),
+                state: SlotState::Allocated(ObjectOwner::Kernel),
                 generation: 1,
                 capabilities: 0,
             },
@@ -139,7 +139,7 @@ impl<'a> ObjectTable<'a> {
         buffer: &mut WriteSet,
         pool: u64,
         slot: u32,
-        owner: Owner,
+        owner: ObjectOwner,
     ) -> Result<ObjectRef, ObjectError> {
         occupy_copies(self.capacities, self.first, buffer, pool, slot, owner)
     }
@@ -386,7 +386,7 @@ fn occupy_copies(
     buffer: &mut WriteSet,
     pool: u64,
     slot: u32,
-    owner: Owner,
+    owner: ObjectOwner,
 ) -> Result<ObjectRef, ObjectError> {
     let number = pool;
     let pool = match pool_of(first, number) {

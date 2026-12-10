@@ -43,7 +43,7 @@ observable behaviour that these rules serve, with its evidence, is in the
 - **Kernel domain.** The calling domain of the kernel itself. It owns the
   root's process with its thread, which it creates at boot, and the device
   directory; it creates nothing after boot.
-- **Owner.** `objects::Owner`: the kernel domain, or the reference
+- **Owner.** `objects::ObjectOwner`: the kernel domain, or the reference
   of a process. Every allocated slot records its owner, which never changes
   while the slot stays allocated.
 - **Allocation class.** Ordinary, or control: the allocations of the root's

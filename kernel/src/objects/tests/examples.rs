@@ -123,7 +123,7 @@ fn ex6_an_endpoint_beyond_the_limit() {
     let slot = table.resolve(first, ObjectKind::Endpoint).unwrap();
     assert_eq!(
         slot.state,
-        SlotState::Allocated(Owner::Process(root.process))
+        SlotState::Allocated(ObjectOwner::Process(root.process))
     );
     let own = table.processes[root.process.slot as usize].record;
     let usage = own.usage(QuotaItem::Endpoints);

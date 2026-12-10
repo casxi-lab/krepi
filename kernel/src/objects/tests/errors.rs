@@ -39,8 +39,8 @@ fn check_full(expected: ObjectError, full: bool, call: Call) {
     ] {
         set.stage(&table, key).unwrap();
     }
-    table.occupy(&mut set, 1, 0, Owner::Kernel).unwrap();
-    table.occupy(&mut set, 2, 0, Owner::Kernel).unwrap();
+    table.occupy(&mut set, 1, 0, ObjectOwner::Kernel).unwrap();
+    table.occupy(&mut set, 2, 0, ObjectOwner::Kernel).unwrap();
     with_record(&mut set, WriteKey::Slot(Pool::Process, 0), |record| {
         record.charge(QuotaItem::CapabilitySlots, 1, AllocClass::Ordinary)?;
         record.charge(QuotaItem::LoadedPages, 1, AllocClass::Control)
@@ -95,7 +95,7 @@ fn wrong_pool_changes_nothing() {
         t.choose(7, AllocClass::Control).err()
     });
     check(ObjectError::WrongPool, |t, s, _| {
-        t.occupy(s, 0, 1, Owner::Kernel).err()
+        t.occupy(s, 0, 1, ObjectOwner::Kernel).err()
     });
     check(ObjectError::WrongPool, |t, s, _| {
         t.release(s, reference(2, 0, 1), ObjectKind::Process).err()
@@ -130,10 +130,10 @@ fn pool_exhausted_changes_nothing() {
 #[test]
 fn invalid_state_changes_nothing() {
     for call in [
-        (|t, s, _| t.occupy(s, 1, 0, Owner::Kernel).err()) as Call,
-        |t, s, _| t.occupy(s, 1, 2, Owner::Kernel).err(),
-        |t, s, _| t.occupy(s, 3, 0, Owner::Kernel).err(),
-        |t, s, _| t.occupy(s, 5, 0, Owner::Kernel).err(),
+        (|t, s, _| t.occupy(s, 1, 0, ObjectOwner::Kernel).err()) as Call,
+        |t, s, _| t.occupy(s, 1, 2, ObjectOwner::Kernel).err(),
+        |t, s, _| t.occupy(s, 3, 0, ObjectOwner::Kernel).err(),
+        |t, s, _| t.occupy(s, 5, 0, ObjectOwner::Kernel).err(),
         |t, s, _| t.release(s, reference(1, 0, 1), ObjectKind::Process).err(),
         |t, s, _| {
             t.release(s, reference(5, 0, 1), ObjectKind::DeviceDirectory)
@@ -198,7 +198,7 @@ fn write_set_full_and_injected_fault_change_nothing() {
         s.stage(t, WriteKey::Other(99)).err()
     });
     check(ObjectError::InjectedFault, |t, s, a| {
-        t.occupy(s, 1, 1, Owner::Kernel).unwrap();
+        t.occupy(s, 1, 1, ObjectOwner::Kernel).unwrap();
         s.commit(t, a, FaultPoint::armed()).err()
     });
 }

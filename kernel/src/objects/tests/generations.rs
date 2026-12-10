@@ -21,7 +21,7 @@ fn occupy(
     audit: &mut Audit,
     pool: Pool,
     class: AllocClass,
-    owner: Owner,
+    owner: ObjectOwner,
 ) -> Result<ObjectRef, ObjectError> {
     let slot = table.choose(number(table, pool), class)?;
     set.stage(table, WriteKey::Slot(pool, slot))?;
@@ -55,7 +55,7 @@ fn pools() -> Capacities {
 /// After the release of an object of the pool, its old reference resolves
 /// and releases as `StaleReference`, and neither changes a field of the
 /// table or of the buffer.
-fn stale_after_release(pool: Pool, kind: ObjectKind, owner: Owner) {
+fn stale_after_release(pool: Pool, kind: ObjectKind, owner: ObjectOwner) {
     let mut store = Store::of(&pools());
     let mut table = store.table(pools(), 1);
     let (mut set, mut audit) = (buffer(), audit());
@@ -96,23 +96,23 @@ fn stale_after_release(pool: Pool, kind: ObjectKind, owner: Owner) {
 
 #[test]
 fn a_released_process_is_stale() {
-    stale_after_release(Pool::Process, ObjectKind::Process, Owner::Kernel);
+    stale_after_release(Pool::Process, ObjectKind::Process, ObjectOwner::Kernel);
 }
 
 #[test]
 fn a_released_thread_is_stale() {
-    stale_after_release(Pool::Thread, ObjectKind::Thread, Owner::Kernel);
+    stale_after_release(Pool::Thread, ObjectKind::Thread, ObjectOwner::Kernel);
 }
 
 #[test]
 fn a_released_endpoint_is_stale() {
-    let owner = Owner::Process(reference(1, 0, 1));
+    let owner = ObjectOwner::Process(reference(1, 0, 1));
     stale_after_release(Pool::Endpoint, ObjectKind::Endpoint, owner);
 }
 
 #[test]
 fn a_released_notification_is_stale() {
-    let owner = Owner::Process(reference(1, 0, 1));
+    let owner = ObjectOwner::Process(reference(1, 0, 1));
     stale_after_release(Pool::Notification, ObjectKind::Notification, owner);
 }
 
@@ -121,7 +121,7 @@ fn a_released_notification_is_stale() {
 /// such test: their release is `InvalidState` and `WrongPool`.
 #[test]
 fn a_released_device_grant_is_stale() {
-    let root = Owner::Process(reference(1, 0, 1));
+    let root = ObjectOwner::Process(reference(1, 0, 1));
     stale_after_release(Pool::DeviceGrant, ObjectKind::DeviceGrant, root);
     let mut store = Store::of(&pools());
     let mut table = store.table(pools(), 1);
@@ -158,7 +158,7 @@ fn a_slot_released_n_times_has_generation_n_plus_one() {
     let (mut set, mut audit) = (buffer(), audit());
     for n in 1..=5u64 {
         let pool = Pool::Endpoint;
-        let owner = Owner::Kernel;
+        let owner = ObjectOwner::Kernel;
         let object = occupy(
             &mut table,
             &mut set,
@@ -204,7 +204,14 @@ fn slots_at_the_largest_generation_retire() {
         let mut pair = [None, None];
         for (index, pool) in [Pool::Process, Pool::Thread].into_iter().enumerate() {
             let class = AllocClass::Ordinary;
-            let object = occupy(&mut table, &mut set, &mut audit, pool, class, Owner::Kernel);
+            let object = occupy(
+                &mut table,
+                &mut set,
+                &mut audit,
+                pool,
+                class,
+                ObjectOwner::Kernel,
+            );
             let object = object.unwrap();
             assert_eq!((object.slot, object.generation), (round, u64::MAX));
             pair[index] = Some(object);
@@ -283,7 +290,7 @@ fn a_release_clears_the_count_of_capabilities() {
     let mut store = Store::of(&pools());
     let mut table = store.table(pools(), 1);
     let (mut set, mut audit) = (buffer(), audit());
-    let (class, owner) = (AllocClass::Ordinary, Owner::Kernel);
+    let (class, owner) = (AllocClass::Ordinary, ObjectOwner::Kernel);
     let (process, endpoint) = (Pool::Process, Pool::Endpoint);
     let first = occupy(&mut table, &mut set, &mut audit, process, class, owner);
     let first = first.unwrap();
@@ -330,7 +337,7 @@ fn a_retirement_clears_the_count_of_capabilities() {
     table.processes[0].generation = u64::MAX;
     table.threads[0].generation = u64::MAX;
     let (mut set, mut audit) = (buffer(), audit());
-    let (class, owner) = (AllocClass::Ordinary, Owner::Kernel);
+    let (class, owner) = (AllocClass::Ordinary, ObjectOwner::Kernel);
     let (process, thread) = (Pool::Process, Pool::Thread);
     let first = occupy(&mut table, &mut set, &mut audit, process, class, owner);
     let first = first.unwrap();
