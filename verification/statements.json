@@ -2364,19 +2364,19 @@
       "name": "Krepi.Statements.Objects.ValidateCapacities",
       "theorem": "Krepi.Proofs.Objects.Refinement.Capacities.validateCapacities",
       "module": "Krepi.Proofs.Objects.Refinement.Capacities",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.Statements.Objects.CapacitiesAllocations",
       "theorem": "Krepi.Proofs.Objects.Refinement.Capacities.capacitiesAllocations",
       "module": "Krepi.Proofs.Objects.Refinement.Capacities",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.Statements.Objects.CapacitiesRootLimits",
       "theorem": "Krepi.Proofs.Objects.Refinement.Capacities.capacitiesRootLimits",
       "module": "Krepi.Proofs.Objects.Refinement.Capacities",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.Statements.Objects.QuotaRecordCheck",
