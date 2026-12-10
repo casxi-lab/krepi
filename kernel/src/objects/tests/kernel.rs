@@ -110,10 +110,10 @@ fn with_records(
 
 /// The key of the record of an owner: the record of the kernel domain, or
 /// the process slot of a live process.
-fn record_key(table: &mut ObjectTable<'_>, owner: Owner) -> Result<WriteKey, ObjectError> {
+fn record_key(table: &mut ObjectTable<'_>, owner: ObjectOwner) -> Result<WriteKey, ObjectError> {
     match owner {
-        Owner::Kernel => Ok(WriteKey::Kernel),
-        Owner::Process(process) => {
+        ObjectOwner::Kernel => Ok(WriteKey::Kernel),
+        ObjectOwner::Process(process) => {
             table.resolve(process, ObjectKind::Process)?;
             Ok(WriteKey::Slot(Pool::Process, process.slot))
         }
@@ -121,7 +121,7 @@ fn record_key(table: &mut ObjectTable<'_>, owner: Owner) -> Result<WriteKey, Obj
 }
 
 /// The owner of an allocated slot; `StaleReference` for another slot.
-fn owner_of(slot: Slot) -> Result<Owner, ObjectError> {
+fn owner_of(slot: Slot) -> Result<ObjectOwner, ObjectError> {
     match slot.state {
         SlotState::Allocated(owner) => Ok(owner),
         _ => Err(ObjectError::StaleReference),
@@ -182,8 +182,18 @@ pub(super) fn boot_root(
             WriteKey::Kernel,
         ],
     )?;
-    let process = table.occupy(set, number(table, Pool::Process), process, Owner::Kernel)?;
-    let thread = table.occupy(set, number(table, Pool::Thread), thread, Owner::Kernel)?;
+    let process = table.occupy(
+        set,
+        number(table, Pool::Process),
+        process,
+        ObjectOwner::Kernel,
+    )?;
+    let thread = table.occupy(
+        set,
+        number(table, Pool::Thread),
+        thread,
+        ObjectOwner::Kernel,
+    )?;
     with_record(set, WriteKey::Kernel, |record| {
         record.charge(QuotaItem::ChildProcesses, 1, AllocClass::Control)
     })?;
@@ -275,7 +285,7 @@ pub(super) fn spawn(
             WriteKey::Counts(Pool::Thread),
         ],
     )?;
-    let owner = Owner::Process(creator);
+    let owner = ObjectOwner::Process(creator);
     let process = table.occupy(set, number(table, Pool::Process), process, owner)?;
     let thread = table.occupy(set, number(table, Pool::Thread), thread, owner)?;
     with_record(set, parent, |record| {
@@ -334,7 +344,7 @@ pub(super) fn create(
         set,
         number(table, kind.pool()),
         slot,
-        Owner::Process(caller),
+        ObjectOwner::Process(caller),
     )?;
     with_record(set, key, |record| record.charge(kind.item(), 1, class))?;
     with_record(set, key, |record| {
@@ -445,9 +455,9 @@ pub(super) fn count(
 }
 
 /// The record of a process slot or of the kernel domain in the table.
-pub(super) fn record_of(table: &ObjectTable<'_>, owner: Owner) -> QuotaRecord {
+pub(super) fn record_of(table: &ObjectTable<'_>, owner: ObjectOwner) -> QuotaRecord {
     match owner {
-        Owner::Kernel => table.kernel,
-        Owner::Process(process) => table.processes[process.slot as usize].record,
+        ObjectOwner::Kernel => table.kernel,
+        ObjectOwner::Process(process) => table.processes[process.slot as usize].record,
     }
 }

@@ -190,8 +190,8 @@ fn pair(
         set.stage(table, WriteKey::Counts(Pool::Process))?;
         set.stage(table, WriteKey::Slot(Pool::Thread, thread))?;
         set.stage(table, WriteKey::Counts(Pool::Thread))?;
-        let process = table.occupy(set, processes, process, Owner::Kernel)?;
-        let thread = table.occupy(set, threads, thread, Owner::Kernel)?;
+        let process = table.occupy(set, processes, process, ObjectOwner::Kernel)?;
+        let thread = table.occupy(set, threads, thread, ObjectOwner::Kernel)?;
         Ok((process, thread))
     })();
     super::kernel::finish(table, set, audit, prepared, point)

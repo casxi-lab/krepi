@@ -54,9 +54,9 @@ table name, in the crate `krepi_kernel` of the root package and its module
 row is a function of the nearest type named before it in the same row, so
 `charge` to `start_root` of line 98 are functions of `QuotaRecord`, and
 `commit` and `discard` of line 99 of `WriteSet`. The value types, such as
-`ObjectRef`, `Owner`, `Capacities` and the error type, and the constants,
-such as `WRITE_SET_CAPACITY` and the owner identities, are not roots: the
-extraction reaches them through the functions that use them.
+`ObjectRef`, `ObjectOwner`, `Capacities` and the error type, and the
+constants, such as `WRITE_SET_CAPACITY` and the owner identities, are not
+roots: the extraction reaches them through the functions that use them.
 
 | Line | Functions | Roots |
 | ---: | ---: | --- |
@@ -127,8 +127,8 @@ each with a compile-fail case that the `subset` step runs
    only the table and `occupy`; another module reads a record with `usage`
    and changes it only through the entries on the copies. The case for
    each type writes a struct literal of it in another module and expects
-   `E0451`. `ObjectRef` and `Owner` carry no invariant, since `resolve` and
-   `release` check every reference ([identities and
+   `E0451`. `ObjectRef` and `ObjectOwner` carry no invariant, since
+   `resolve` and `release` check every reference ([identities and
    generations](contract.md#identities-and-generations)), and the slots and
    counts are values that only the entries change.
 2. **No duplication.** `ObjectTable` and `WriteSet` implement neither
@@ -320,12 +320,15 @@ qualification cases that record the outcome of the shape in
 2. **Checks first, one error type.** Each entry makes its checks in the
    order of its rule before its first write and returns `Result` with one
    error enumeration named after the contract's variants, propagated with
-   `?` without a conversion (`error-conversion`); no Lean module imports
-   the generated definitions of this target together with those of another
-   target that names an enumeration the same, such as the `Kind` of the
-   page tables
+   `?` without a conversion (`error-conversion`); no enumeration that the
+   extraction of this target reaches has the name of an enumeration of
+   another target, as `ObjectOwner` differs from the `Owner` of the page
+   tables
    ([R6](../../../conventions/provable-subset.md#r6-enumeration-names-across-targets),
-   `r6-same-enum-name`).
+   `r6-same-enum-name`), and keeping the imports of the two targets apart
+   is not enough, since the merge of the gate checks the public constants
+   of the base rounds of all lanes together
+   ([shards and merge](../../../formal-verification.md#shards-and-merge)).
 3. **Checked and exact arithmetic.** The record is decoded by shifts and
    `|` on its bytes, read by index after a check of its length
    (`arithmetic`, `trim-by-index`). The successors of the first pool

@@ -307,7 +307,10 @@ fn new_writes_every_slot_the_counts_and_the_kernel_record() {
     };
     let counts = [free(2), free(3), free(4), free(5), directory, free(6)];
     assert_eq!(fresh.counts, counts);
-    assert_eq!(fresh.directory.state, SlotState::Allocated(Owner::Kernel));
+    assert_eq!(
+        fresh.directory.state,
+        SlotState::Allocated(ObjectOwner::Kernel)
+    );
     assert_eq!(fresh.directory.generation, 1);
     assert_eq!(fresh.kernel, NO_USAGE);
     assert_eq!(fresh.first, 9);
