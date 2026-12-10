@@ -12,10 +12,11 @@ import Krepi.Proofs.Objects.Refinement.StageLemmas
 One theorem for each statement of `Krepi.Statements.Objects.WriteSet`,
 whose type is exactly that statement.
 
-Every theorem here is planned: its proof is `sorry` until a proof pull
-request proves it, and `verification/statements.json` registers it as
-`planned`. Mathlib is imported so that the gate counts the heartbeats of
-each theorem.
+Every theorem here is proved, each a restatement of a lemma of the helper
+modules `StageLemmas` (`stage`), `CommitLemmas` (`commit`) and
+`AccessLemmas` (`discard`), below `Krepi.Proofs.Objects.Refinement`, and
+`verification/statements.json` registers it as `proved`. Mathlib is
+imported so that the gate counts the heartbeats of each theorem.
 -/
 
 namespace Krepi.Proofs.Objects.Refinement.WriteSet
