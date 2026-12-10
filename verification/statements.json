@@ -2382,43 +2382,43 @@
       "name": "Krepi.Statements.Objects.QuotaRecordCheck",
       "theorem": "Krepi.Proofs.Objects.Refinement.Quota.quotaRecordCheck",
       "module": "Krepi.Proofs.Objects.Refinement.Quota",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.Statements.Objects.QuotaRecordCharge",
       "theorem": "Krepi.Proofs.Objects.Refinement.Quota.quotaRecordCharge",
       "module": "Krepi.Proofs.Objects.Refinement.Quota",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.Statements.Objects.QuotaRecordCredit",
       "theorem": "Krepi.Proofs.Objects.Refinement.Quota.quotaRecordCredit",
       "module": "Krepi.Proofs.Objects.Refinement.Quota",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.Statements.Objects.QuotaRecordSplit",
       "theorem": "Krepi.Proofs.Objects.Refinement.Quota.quotaRecordSplit",
       "module": "Krepi.Proofs.Objects.Refinement.Quota",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.Statements.Objects.QuotaRecordMerge",
       "theorem": "Krepi.Proofs.Objects.Refinement.Quota.quotaRecordMerge",
       "module": "Krepi.Proofs.Objects.Refinement.Quota",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.Statements.Objects.QuotaRecordStartRoot",
       "theorem": "Krepi.Proofs.Objects.Refinement.Quota.quotaRecordStartRoot",
       "module": "Krepi.Proofs.Objects.Refinement.Quota",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.Statements.Objects.QuotaRecordUsage",
       "theorem": "Krepi.Proofs.Objects.Refinement.Quota.quotaRecordUsage",
       "module": "Krepi.Proofs.Objects.Refinement.Quota",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.Statements.Objects.ObjectTableNew",
