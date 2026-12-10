@@ -323,12 +323,12 @@ qualification cases that record the outcome of the shape in
    `?` without a conversion (`error-conversion`); no enumeration that the
    extraction of this target reaches has the name of an enumeration of
    another target, as `ObjectOwner` differs from the `Owner` of the page
-   tables, since the merge of the gate checks the public constants of all
-   parts together
-   ([shards and merge](../../../formal-verification.md#shards-and-merge)),
-   and keeping the imports of the two targets apart is not enough
+   tables
    ([R6](../../../conventions/provable-subset.md#r6-enumeration-names-across-targets),
-   `r6-same-enum-name`).
+   `r6-same-enum-name`), and keeping the imports of the two targets apart
+   is not enough, since the merge of the gate checks the public constants
+   of the base rounds of all lanes together
+   ([shards and merge](../../../formal-verification.md#shards-and-merge)).
 3. **Checked and exact arithmetic.** The record is decoded by shifts and
    `|` on its bytes, read by index after a check of its length
    (`arithmetic`, `trim-by-index`). The successors of the first pool
