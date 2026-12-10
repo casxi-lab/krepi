@@ -14,7 +14,7 @@ is built once and not again for every mutant of the code.
 - The states of slots: `freeState` and `allocatedState`, the tests that
   the code makes on a state, with `isFree_eq_freeState` and
   `owner?_isSome_eq_allocatedState`; `liveAt_eq`.
-- Pool numbers: `Pool.offset_lt`, `offset_inj`, `poolAt` (the pool of a
+- Pool numbers: `offset_lt`, `offset_inj`, `poolAt` (the pool of a
   place), `poolAt_offset`, `find?_offset_eq`, `poolNumbered` (the pool of a number for a first
   pool number), `poolOf?_eq_poolNumbered` and `poolNumbered_eq` (the pool
   of a number as the code computes it, by its distance from the first
@@ -64,7 +64,7 @@ theorem liveAt_eq (s : Slot) (g : UInt64) :
 
 /-! ## Pool numbers -/
 
-theorem Pool.offset_lt (p : Pool) : p.offset < 6 := by
+theorem offset_lt (p : Pool) : p.offset < 6 := by
   cases p <;> decide
 
 theorem offset_inj {p q : Pool} (h : p.offset = q.offset) : p = q := by
