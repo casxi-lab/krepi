@@ -318,7 +318,7 @@ pub(crate) struct ObjectRef {
 #[allow(dead_code)]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[repr(C)]
-pub(crate) enum Owner {
+pub(crate) enum ObjectOwner {
     /// The kernel domain.
     Kernel,
     /// The process of the reference.
@@ -333,7 +333,7 @@ pub(crate) enum SlotState {
     /// No object holds the slot.
     Free,
     /// The object of the owner holds the slot.
-    Allocated(Owner),
+    Allocated(ObjectOwner),
     /// The slot was released at the largest generation.
     Retired,
 }

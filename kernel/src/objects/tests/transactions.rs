@@ -318,7 +318,9 @@ fn fill(table: &mut ObjectTable<'_>, set: &mut WriteSet) {
     assert_eq!(set.len, WRITE_SET_CAPACITY);
     let threads = number(table, Pool::Thread);
     for slot in 0..62 {
-        table.occupy(set, threads, slot, Owner::Kernel).unwrap();
+        table
+            .occupy(set, threads, slot, ObjectOwner::Kernel)
+            .unwrap();
     }
     super::kernel::with_record(set, WriteKey::Kernel, |record| {
         record.charge(QuotaItem::ChildProcesses, 62, AllocClass::Control)
@@ -366,7 +368,7 @@ fn a_buffer_of_w_items_commits_and_a_new_key_is_refused() {
         table
             .threads
             .iter()
-            .all(|s| s.state == SlotState::Allocated(Owner::Kernel))
+            .all(|s| s.state == SlotState::Allocated(ObjectOwner::Kernel))
     );
     assert_eq!(table.kernel.usage(QuotaItem::ChildProcesses).control, 62);
     let threads = audit.pools[pool_index(Pool::Thread)];
@@ -396,7 +398,7 @@ fn stage_keeps_the_first_copy_and_discard_writes_nothing() {
     }
     assert_eq!(set.copies[2], WriteCopy::None);
     assert_eq!(set.copies[3], WriteCopy::None);
-    table.occupy(&mut set, 1, 1, Owner::Kernel).unwrap();
+    table.occupy(&mut set, 1, 1, ObjectOwner::Kernel).unwrap();
     let occupied = contents(&set);
     set.stage(&table, WriteKey::Slot(Pool::Process, 1)).unwrap();
     set.stage(&table, WriteKey::Other(3)).unwrap();
@@ -406,12 +408,12 @@ fn stage_keeps_the_first_copy_and_discard_writes_nothing() {
     assert_eq!(snapshot(&table), before);
     set.stage(&table, WriteKey::Slot(Pool::Process, 1)).unwrap();
     set.stage(&table, WriteKey::Counts(Pool::Process)).unwrap();
-    table.occupy(&mut set, 1, 1, Owner::Kernel).unwrap();
+    table.occupy(&mut set, 1, 1, ObjectOwner::Kernel).unwrap();
     set.commit(&mut table, &mut audit, FaultPoint::NONE)
         .unwrap();
     assert_eq!(
         table.processes[1].state,
-        SlotState::Allocated(Owner::Kernel)
+        SlotState::Allocated(ObjectOwner::Kernel)
     );
     assert_eq!(
         audit.pools[0],

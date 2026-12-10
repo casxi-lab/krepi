@@ -106,7 +106,7 @@ fn rounds(fields: [u32; 12]) {
         assert!(conserved(&table));
     }
     let root_slot = table.resolve(root.process, ObjectKind::Process).unwrap();
-    assert_eq!(root_slot.state, SlotState::Allocated(Owner::Kernel));
+    assert_eq!(root_slot.state, SlotState::Allocated(ObjectOwner::Kernel));
 }
 
 /// The root's limit of child processes.
