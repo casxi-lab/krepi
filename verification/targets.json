@@ -3072,7 +3072,7 @@
       "name": "objects",
       "module": "Objects",
       "feature": "krepi.kernel.object-table",
-      "description": "The module objects of the provable core: the kinds of kernel objects with their pools, the identities and generations of their slots, the object part of the capacity record with its checks and the storage that the boot carves for it, the root's starting limits, the metadata quota records with their checks, charges, credits, splits and merges, and the write-set buffer with its staging, commit and discard. The roots are the functions of the entry table of the component's contract. Each refines its specification below Krepi.Spec.Objects under the premises that the proof path states, the invariants of the table, of the write-set buffer and of the quota records that the functions which build them establish, capacities that validate_capacities gave, the rules that the callers and the boot wiring keep, and a usize of 64 bits: it returns the value that the specification gives, for a write entry the buffer, the records or the table after it, or the error that it gives in the same order, for every input of its machine widths, and a failure writes nothing, but that commit empties its buffer in both outcomes. ObjectTable::new and commit also state the counts of capabilities that they write, which the representation leaves out. The refinement theorems are below Krepi.Proofs.Objects.Refinement, one for each root.",
+      "description": "The module objects of the provable core: the kinds of kernel objects with their pools, the identities and generations of their slots, the object part of the capacity record with its checks and the storage that the boot carves for it, the root's starting limits, the metadata quota records with their checks, charges, credits, splits and merges, and the write-set buffer with its staging, commit and discard. The roots are the functions of the entry table of the component's contract. Each refines its specification below Krepi.Spec.Objects: it returns the value that the specification gives, for a write entry the buffer, the records or the table after it, or the error that it gives in the same order, for every input of its machine widths, and a failure writes nothing, but that commit empties its buffer in both outcomes. The premises are those that the proof path states: a write-set buffer whose first len keys and copies, at most W, stand for the buffer of the specification and, for occupy, release and commit, keep its invariants over the table; capacities that validate_capacities gave, for allocations; the rules that the callers and the boot wiring keep, among them the zeroed storage that holds an empty buffer; and a usize of 64 bits. Capacities::allocations also states that the owner identities are nonzero and distinct, and ObjectTable::new and commit state the counts of capabilities that they write, which the representation leaves out. The refinement theorems are below Krepi.Proofs.Objects.Refinement, one for each root.",
       "start_from": [
         "krepi_kernel::objects::validate_capacities",
         "krepi_kernel::objects::Capacities::allocations",
@@ -3416,7 +3416,7 @@
         },
         {
           "id": "objects::WriteSet::commit",
-          "statement": "WriteSetCommit: objects::WriteSet::commit returns what its specification gives, related by the representation of the value types, or fails with the error that it gives in the same order and writes nothing, for every input of its machine widths under the premises of the proof path",
+          "statement": "WriteSetCommit: objects::WriteSet::commit returns what its specification gives, related by the representation of the value types, or fails with the error that it gives in the same order and writes nothing, but empties its buffer, for every input of its machine widths under the premises of the proof path",
           "theorems": [
             "Krepi.Proofs.Objects.Refinement.WriteSet.writeSetCommit",
             "Krepi.Proofs.Objects.Refinement.commit_spec",
@@ -3592,7 +3592,8 @@
           "replace": "    let (slot, counts) = match Some(copy.generation.wrapping_add(1)) {\n",
           "fails": [
             "Krepi.Proofs.Objects.Refinement.Table.objectTableRelease",
-            "Krepi.Proofs.Objects.Refinement.release_copies_spec"
+            "Krepi.Proofs.Objects.Refinement.release_copies_spec",
+            "Krepi.Proofs.Objects.Refinement.release_write_spec"
           ]
         },
         {
@@ -3602,7 +3603,8 @@
           "replace": "    let (slot, counts)",
           "fails": [
             "Krepi.Proofs.Objects.Refinement.Table.objectTableRelease",
-            "Krepi.Proofs.Objects.Refinement.release_copies_spec"
+            "Krepi.Proofs.Objects.Refinement.release_copies_spec",
+            "Krepi.Proofs.Objects.Refinement.release_live_spec"
           ]
         },
         {
