@@ -11,20 +11,16 @@ The proof path of the `objects` component: the target that is to refine the
 premises of its theorems with the guards that keep them, the code shapes
 that the implementation adopts so that the tools translate it into code a
 proof can rely on, its trusted boundary, its mutants and what no theorem
-states. The module `objects` exists, and the target is registered in
-`verification/targets.json` in the state `planned`, with its name, module,
-description and roots alone
-([proof targets](../../../formal-verification.md#proof-targets)). Its
-obligations, its mutants and the lists of the functions that it proves and
-reaches are registered with its refinement proof, as this page plans them,
-and until then the two `code` rows of the
-[open obligations](contract.md#open-obligations) cover the module and the
-target is extracted and type-checked only when a run names it.
+states. The target is registered in `verification/targets.json` as a
+formal target, with its roots, the functions that it proves and reaches,
+its obligations, its proof modules and its mutants in one part
+([proof targets](../../../formal-verification.md#proof-targets)), and the
+gate verifies it.
 
 The statements of the specification itself, its invariants, its
 properties and its specification tests, are registered in
 [`verification/statements.json`](../../../../verification/statements.json)
-as planned and are proved by proof pull requests below
+and proved below
 [`verification/Krepi/Proofs/Objects/`](../../../../verification/Krepi/Proofs/Objects/)
 ([statements and proofs](../../../formal-verification.md#statements-and-proofs)).
 They are not obligations of the target: the refinement theorems of the
@@ -41,12 +37,12 @@ no refinement here.
 
 | Field | Value |
 | --- | --- |
-| Name | `objects`, in the state `planned` |
+| Name | `objects`, formal |
 | Module | `Objects`, the namespace of the generated definitions |
-| Feature | `krepi.kernel.object-table`, the [object table](../../../features/kernel/object-table.md); the registry names it when the target is registered as formal |
+| Feature | `krepi.kernel.object-table`, the [object table](../../../features/kernel/object-table.md), whose `theorems` are the refinement theorems of the roots |
 | Entries | The 8 rows of the [entry table](contract.md#entry-points), lines 93 to 100 of the contract: one target, not split, since the rows are at most 12; none is excluded, since the module has no `unsafe` code, assembly or MMIO ([open obligations](contract.md#open-obligations)) |
 | Roots | The 19 functions that the rows name, below |
-| Budget | The default of 1,800 s ([cluster and budget](#cluster-and-budget)) |
+| Budget | One part, with a budget of its own ([cluster and budget](#cluster-and-budget)) |
 
 The roots are the full paths of the functions that the rows of the entry
 table name, in the crate `krepi_kernel` of the root package and its module
@@ -76,36 +72,60 @@ under the premises below that its inputs need, the function returns the
 value that its specification gives, for a write entry the buffer, the
 records or the table after it, related to it by the representation of the
 value types, or fails with the error that its specification gives in the
-same order, and that a failure returns nothing else and writes nothing.
+same order, and that a failure returns nothing else and writes nothing;
+`commit` empties its buffer in both outcomes, as the contract states.
 This is the part of the property that a failure changes nothing that the
 code must show; the specification states the rest by the type of its
 results and `FaultInjection` ([properties](specification.md#properties)).
-The mutants below name the theorem that each must fail as the refinement
-theorem of a function; the registration gives each theorem its Lean name.
+Three theorems state more than their specification gives. That of
+`Capacities::allocations` also states that the eight owner identities, the
+constants of the module that its allocations carry, are nonzero and differ
+from each other (`ownerIds.Valid`), as
+[storage carved at boot](contract.md#storage-carved-at-boot) requires.
+Those of `ObjectTable::new` and `WriteSet::commit` also state the count of
+capabilities of each slot, a field of the capabilities component that the
+representation leaves out: `ObjectTable::new` gives every count 0
+(`CapsZero`), and `commit` gives the count 0 to a slot that it writes back
+not allocated and keeps every other count (`CapsFrame`).
 `ObjectTable::new`, `choose`, `stage` and `commit` hold loops and are proved
 to return as well, since Aeneas translates a loop as a function that may
-diverge.
+diverge. The refinement theorems lie below
+`Krepi.Proofs.Objects.Refinement`, in four modules, `Capacities`, `Table`,
+`Quota` and `WriteSet`, that restate the triples of the generated
+functions that eight other modules prove, each a `@[step]` lemma about one
+function, so that the build of a mutant fails in the triple of the function
+that it edits, and the modules that import a module that fails are not
+built. Each obligation holds the refinement theorem of its root and the
+theorems that its proof uses and that unfold a generated definition, the
+triples and the lemmas about generated constants, each in the first
+obligation in the order of the roots whose proof uses it; the 12 modules
+that hold them are the proof modules of the target. The other 7 modules of
+`Krepi.Proofs.Objects.Refinement` state lemmas about the specification
+alone and do not import the generated definitions.
 
 ### Premises
 
 The refinement theorems take these hypotheses where a function needs them.
 Each is an invariant of the specification
 ([invariants](specification.md#invariants)), a rule that the boot wiring or
-a caller keeps, or a representation of a value of the code. The translation
-does not show which module may build a value, so the
+a caller keeps, a representation of a value of the code, or the platform of
+the extraction. The translation does not show which module may build a
+value, so the
 [compile-time guards](#compile-time-guards) make each premise of a value
 true of every value that another module holds. Conservation is not a
 premise: it is a statement of the composed layer, which no entry reads.
 
 | Premise | Established by | Preserved by | Consumed by |
 | --- | --- | --- | --- |
-| The table keeps `ObjectTable.WellFormed`: capacities that passed checks 2 to 4, pool numbers that fit, each pool of exactly its capacity with counts that tally its slots, and the device directory | `ObjectTable::new` (`NewWellFormed`) | `commit` of a buffer whose copies fit (`CommitWellFormed`) | `resolve`, `choose`, `counts`, `stage` and `commit`, which read a slot by its number in a pool of its capacity; `CountsAddUp` |
-| The buffer of the executing CPU keeps `WriteSet.WellFormed` and `WriteSet.Fits` over the table: at most $W$ distinct keys, each with a copy of its kind, whose write-back gives a well-formed table | The empty buffer, which the adapter lends and `discard` and `commit` leave (`DiscardWellFormed`) | `stage`, `occupy` and `release` (`StageWellFormed`, `StageFits`, `OccupyWellFormed`, `OccupyFits`, `ReleaseWellFormed`, `ReleaseFits`) | `stage`, whose room it counts; `commit`, whose write-back gives a well-formed table |
+| The table keeps `ObjectTable.WellFormed`: capacities that passed checks 2 to 4, pool numbers that fit, each pool of exactly its capacity with counts that tally its slots, and the device directory | `ObjectTable::new` (`NewWellFormed`) | `commit` of a buffer whose copies fit (`CommitWellFormed`) | `CountsAddUp` and the properties of the table that take it; `WriteSet.Fits` states it of the table that a write-back gives. No refinement theorem takes it: `resolve`, `choose` and `counts` compare a slot number with the capacity of its pool and with the length of its slice before they read the slot, and `stage` copies an item as `resolve` reads a slot |
+| The buffer of the executing CPU keeps `WriteSet.WellFormed` and `WriteSet.Fits` over the table: at most $W$ distinct keys, each with a copy of its kind, whose write-back gives a well-formed table | The empty buffer, which the adapter lends and `discard` and `commit` leave (`DiscardWellFormed`) | `stage`, `occupy` and `release` (`StageWellFormed`, `StageFits`, `OccupyWellFormed`, `OccupyFits`, `ReleaseWellFormed`, `ReleaseFits`) | `occupy` and `release`, whose changed copy is the one copy of its key and whose changed counts tally the slots of their pool, so they fit 64 bits; `commit`, which compares each slot with its slot in the table before the commit and whose write-back gives a well-formed table |
+| A buffer of the code holds at most $W$ keys: its `len` is at most $W$, and its first `len` keys and copies stand for the buffer of the specification (`WriteSetRepr`) | The empty buffer, whose `len` is 0 | `stage`, which adds a key only when `len` is less than $W$; `occupy` and `release`, which change only copies below `len`; `commit` and `discard`, which set `len` to 0; the private fields of `WriteSet`, which no other module writes ([guard 1](#compile-time-guards)) | `stage`, `occupy`, `release` and `commit`, which read the keys and copies below `len`, `stage` counting its room by `len` |
 | The buffer is empty when an entry of the core starts, and the copies that it holds were staged from the table of the same transaction | `discard` and `commit`, which empty it in both outcomes; the composing entry, which stages its keys after its checks | The token of the state in the write set, held from the checks to the write-back ([write-set transactions](contract.md#write-set-transactions)) | `commit`, whose audit counters compare each copy with the slot of the table |
-| A quota record keeps `QuotaRecord.WithinLimits` | The record of 0 of `ObjectTable::new` and the starting state that `occupy` writes (`StartWithinLimits`) | `charge`, `credit`, `split`, `merge` and `start_root` (`ChargeWithinLimits` to `StartRootWithinLimits`) | `check` and the ordinary `charge`, whose sum then fits 64 bits |
-| A `Capacities` is one that `validate_capacities` gave | `validate_capacities` | The capacities are read-only after the checks | `allocations`, `root_limits` and `ObjectTable::new`, which take its fields as checked: capacities of at least 1 that fit 32 bits, reserves within their pools |
+| A quota record keeps `QuotaRecord.WithinLimits` | The record of 0 of `ObjectTable::new` and the starting state that `occupy` writes (`StartWithinLimits`) | `charge`, `credit`, `split`, `merge` and `start_root` (`ChargeWithinLimits` to `StartRootWithinLimits`) | `Kernel.RecordsWithinLimits` of the composed layer and the preservation statements, which take it of their records. No refinement theorem takes it: the entries compare a sum with a limit as the room that the limit leaves and check every result that could leave 64 bits |
+| A `Capacities` is one that `validate_capacities` gave | `validate_capacities` | The capacities are read-only after the checks | `allocations` (`Validated`), on whose capacities the pages of each allocation fit 64 bits. `root_limits` gives its limits for any capacities, and `ObjectTable::new` the table or the error of its specification |
 | The pages for other holders that the boot wiring passes are the root's private allocation and the page pool with its frame metadata | The boot wiring, from the entries that `Directory::parse` checked and the `Config` of `vm::check_config`, which run before `validate_capacities` ([capacity record](contract.md#capacity-record)) | - | Check 5; no registered theorem states the sum ([not proved](#not-proved)) |
-| The fault-injection point is armed only in a test build | The type of the argument of `commit` ([guard 3](#compile-time-guards)) | - | `commit`, whose production refinement takes the point unarmed |
+| The fault-injection point is armed only in a test build | The type of the argument of `commit` ([guard 3](#compile-time-guards)) | - | No refinement theorem: that of `commit` holds at every point, and a production build passes the unarmed point, `FaultPoint::NONE` |
+| A `usize` has 64 bits (`Usize64`, `System.Platform.numBits = 64`), the first premise of every refinement theorem | The extraction triple, `aarch64-unknown-none`, and the 64-bit platforms that the contract describes | - | Every refinement theorem: it does not restrict the inputs, it names the platform of the contract and of the extraction |
 | Each shared field is written under its token, held by one CPU at a time from the first check of a transaction to its write-back; with one CPU, the executing CPU holds it | The caller ([state fields](contract.md#state-fields)) | - | Every write entry, whose refinement is sequential; the transactions of `Krepi.Spec.Objects.Tokens` |
 
 The premises of the table, of the buffer and of the records are connected
@@ -166,28 +186,24 @@ cluster alone. The composing components call its entries and are to take
 its theorems as premises of their own targets; the gate does not check
 premises yet ([proof targets](../../../formal-verification.md#proof-targets)).
 
-Estimates for the budget:
-
-- The statements of the specification: the proofs of its 86 statements of
-  invariants, 8 properties and 20 specification tests, 114 in all, about
-  8,000 lines (6,000 to 12,000). The eight statements of the functional
-  invariants of one transition, and those of the state after
-  `ObjectTable::new`, are the parts of one conjunction, `Kernel.Holds`,
-  whose proof a module of lemmas can hold, so they count as one each: of
-  the 65 statements so counted, those of the transitions, of the derived
-  invariant and of the reachable states take about 2,000, and the ratio of
-  comparable specifications, 96 to 145 lines a statement, gives 6,200 to
-  9,400. The twenty specification tests are closed terms that
-  `decide +kernel` evaluates, in about 3 s together on a Darwin host, and
-  the witnesses are proved in the specification.
-- The gate: the target keeps the default budget of 1,800 s for its
-  extraction, the type check of its generated definitions, the build of
-  its proofs and its mutants; its shard is measured when its obligations
-  are registered. The lane `objects` holds the 13 modules of the statement
-  side and the 6 proof modules of the component with the budget of
-  2,400 s; the statement side builds in seconds, and the replay of the 224
-  cases of the vector file takes 2 to 5 s on a Darwin host, a separate run
-  of `cargo xtask formal vectors`.
+Budget and parts: the gate runs the 22 registered mutants of the target in
+one part, a job with its own budget
+([shards and merge](../../../formal-verification.md#shards-and-merge)),
+which extracts the target, builds its proofs, runs its mutants and
+concludes the target. The budget of a part is 1.5 times the most seconds
+that the part took in three runs on the standard runner, rounded up to a
+minute, at most 1,800 s and at least 1.25 times those seconds, and the
+number of parts is the least for which no part takes more than 1,440 s.
+Until those runs, the part has the default budget of 1,800 s. On a Darwin
+host each mutant takes about 20 s to extract the edited code and build the
+proof modules, and the parts of the page-tables target on the standard
+runner give an estimate of 530 s to 1,090 s for the one part, below
+1,440 s.
+The lane `objects` holds the modules of the statement side and the proof
+modules of the component, with the budget of 2,400 s; a run of the lane
+took 385 s on the standard runner. The replay of the 224 cases of the
+vector file takes 2 to 5 s on a Darwin host, a separate run of
+`cargo xtask formal vectors`.
 
 ## Trusted boundary
 
@@ -200,17 +216,22 @@ hardware: the module has none. The lending of the buffer and the forming of
 the slices are adapters, open obligations, not trusted items
 ([unclosed dependencies](#unclosed-dependencies)).
 
-The target is to add no item to the boundary:
+The target adds no trusted item to the boundary:
 
 - **Cut points.** None, and no `opaque` entry: no function of the module
   reads hardware or global state.
 - **Models and trusted axioms.** None: no item of `models.json` or
   `tcb.json`, and no `trusted_axioms`. The witnesses use `decide +kernel`,
   which the kernel checks, and no native decision.
-- **Derived methods.** The module calls no method that a `#[derive(..)]`
-  defines, such as a derived `eq` of keys or references, which would stay
-  unverified: it compares keys and references field by field with `match`.
-- **Unconstrained items.** None when the module keeps the
+- **Derived methods.** The extraction translates the `clone` that
+  `#[derive(Clone)]` defines for `ItemQuota`, which the repeat
+  `[NO_ITEM_USAGE; ITEMS]` of the empty quota record reaches through its
+  `Clone` bound and which no function of the module calls; the generated
+  repeat copies the value without it. The target lists it in `derived`, and
+  it stays unverified. The module calls no method that a `#[derive(..)]`
+  defines, such as a derived `eq` of keys or references: it compares keys
+  and references field by field with `match`.
+- **Unconstrained items.** None while the module keeps the
   [code shapes](#code-shapes). Each library item below would otherwise be
   reached as an external declaration without a model, on which no result
   could be proved
@@ -235,8 +256,9 @@ wiring of the board crate, which runs check 1, `vm::check_config`,
 other holders and carves the eight allocations from the page ownership
 table, is code of the board crate, with the forming of the slices; the
 proof of the boot and board assembly, the kernel boot and initialization
-code and the unsafe sites carries it by release 0.2. The target cuts no
-function and reaches no function of another component.
+code and the unsafe sites carries it by release 0.2. Its `unclosed` is
+empty: it proves every function that it reaches, it cuts no function, and
+it reaches no function of another component.
 
 The composed layer of the specification is refined by no target of this
 component. The sequential composition of its transitions by the composing
@@ -247,7 +269,7 @@ release 0.2, and the specifications of those components align with it
 
 ## Mutants
 
-The target is to register 22 source mutants, 1 to 3 for each row of the
+The target registers 22 source mutants, 1 to 3 for each row of the
 entry table, among them one of each class of the defects that the owner and
 capacity vectors froze: an owner of a slot number beyond its pool that
 panics (`resolve-unchecked-index`), an owner key of another generation that
@@ -257,10 +279,21 @@ class, a CPU number outside its array that panics, does not apply: no entry
 of the component takes a CPU number, since the per-CPU buffer comes in by
 `&mut`, and `smp-1` to `smp-3` are not applicable
 ([vector disposition](specification.md#vector-disposition)). Each mutant is
-registered with its file, the text that it finds and replaces and the
-theorems that must fail once the code exists; the table describes the
-edit, and the final list follows the classes that the implementation finds
-applicable.
+registered with its file, the text that it finds and replaces, the part
+that runs it ([cluster and budget](#cluster-and-budget)) and the theorems
+of which one must fail: the refinement theorem of the function that it
+names and the theorems of that proof that unfold the function that the
+edit changes, where the build of the mutant fails
+([obligations](#objects)). The table describes the edit. In a table that
+`ObjectTable::new` built, the slice of each carved pool has the length of
+its capacity, and `slot_in` compares the slot number with that length
+before it reads a slot, so a slot number at or beyond the capacity finds no
+slot there even without the comparison with the capacity.
+`resolve-unchecked-index` and `resolve-bound-inclusive` therefore change
+the result through the device directory alone, the one pool whose single
+slot the table holds as a field: a reference of the directory with a slot
+number of 1 or more and the generation of its slot resolves instead of
+failing with `StaleReference`.
 
 | Name | Line | Source change | Must fail |
 | --- | ---: | --- | --- |
@@ -269,9 +302,9 @@ applicable.
 | `root-limits-full-capacity` | 93 | `root_limits` gives the capacity of a pool instead of its ordinary capacity | Refinement of `Capacities::root_limits` |
 | `new-pool-numbers-wrap` | 94 | `ObjectTable::new` admits a first pool number whose five successors do not fit 64 bits | Refinement of `ObjectTable::new` |
 | `new-directory-free` | 94 | `ObjectTable::new` leaves the slot of the device directory free | Refinement of `ObjectTable::new` |
-| `resolve-unchecked-index` | 95 | `resolve` reads the slot before it compares the slot number with the capacity, so a slot number beyond the pool panics instead of `StaleReference` | Refinement of `ObjectTable::resolve` |
+| `resolve-unchecked-index` | 95 | `resolve` reads the slot without comparing the slot number with the capacity, so a slot number of 1 or more of the device directory resolves instead of `StaleReference` | Refinement of `ObjectTable::resolve` |
 | `resolve-ignores-generation` | 95 | `resolve` accepts an allocated slot of another generation | Refinement of `ObjectTable::resolve` |
-| `resolve-bound-inclusive` | 95 | `resolve` compares the slot number with the capacity by `<=`, so slot 0 of a pool of no slot panics | Refinement of `ObjectTable::resolve` |
+| `resolve-bound-inclusive` | 95 | `resolve` compares the slot number with the capacity by `<=`, so slot 1 of the device directory resolves instead of `StaleReference` | Refinement of `ObjectTable::resolve` |
 | `choose-control-ordinary-first` | 96 | A control allocation searches the ordinary range before the reserved tail | Refinement of `ObjectTable::choose` |
 | `choose-retired-as-free` | 96 | `choose` takes a retired slot as free | Refinement of `ObjectTable::choose` |
 | `choose-ordinary-into-tail` | 96 | An ordinary allocation takes a slot of the reserved tail when its range is full | Refinement of `ObjectTable::choose` |
@@ -375,15 +408,23 @@ qualification cases that record the outcome of the shape in
    ([rule 8](../../../conventions/provable-subset.md#8-no-interior-mutability)).
 7. **Bounded loops.** Every loop is bounded by the
    [work bounds](contract.md#work-bounds) of its entry: `choose` by the
-   slots of one pool, `stage` by $W - 1$ keys, `commit` by $W$ items, and
+   slots of one pool, `stage` by $W$ keys, `commit` by $W$ items, and
    `ObjectTable::new` by the slots of its pools at boot
    ([rule 4](../../../conventions/provable-subset.md#4-bounded-work-per-entry)).
 
 The qualification cases cover these shapes, the slices held by the table
 with `table-of-mut-slices` and the buffer of enumerations with data in
-the C layout with `repr-c-enum-buffer`. A shape of the implementation
-that no case records gets a case of its own before the target is
-registered as formal.
+the C layout with `repr-c-enum-buffer`, and three cases record shapes of
+the module that the list above does not name: `generation-handle`, the
+handle of a pool, a slot and a generation in the C layout that `resolve`
+checks against a pool of mutable slices through a view;
+`nested-enum-payload`, the state of a slot whose allocated variant carries
+an owner that is itself an enumeration with data, which `occupy` writes
+and `resolve` reads through two levels of `match`; and
+`loop-through-mut-table`, the write-back of `commit`, a loop over the keys
+of the buffer that writes each copy through the table held by `&mut` and
+counts it. A shape of the implementation that no case records gets a case
+of its own before the code that has it merges.
 
 ## Not proved
 

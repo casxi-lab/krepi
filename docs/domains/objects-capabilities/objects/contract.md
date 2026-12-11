@@ -711,7 +711,7 @@ The prototype's object pool had sixteen errors. Here:
 - `QuotaRecord::check`, `charge`, `credit`, `split` and `usage` touch one
   item of one or two records; `merge` five items of two records, and
   `start_root` five items of one record.
-- `stage` compares its key with at most $W - 1$ staged keys and copies one
+- `stage` compares its key with at most $W$ staged keys and copies one
   item; `commit` writes at most $W$ items; `discard` makes a fixed number of
   steps.
 - The component has no long operation: every entry runs to its end, and no
