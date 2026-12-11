@@ -97,11 +97,13 @@ functions that eight other modules prove, so that the build of a mutant
 fails in those eight modules, and the modules that import a module that
 fails are not built. Each obligation holds the refinement theorem of its
 root and the theorems that its proof uses and that name a generated
-definition, the triples and the lemmas about generated constants, each in
-the first obligation in the order of the roots whose proof uses it; the 12
-modules that hold them are the proof modules of the target. The other 7
-modules of `Krepi.Proofs.Objects.Refinement` state lemmas about the
-specification alone and do not import the generated definitions.
+definition, directly or through a definition of the statements such as
+`sizes` and `ownerIds`: the triples and the lemmas about generated
+constants, each in the first obligation in the order of the roots whose
+proof uses it; the 12 modules that hold them are the proof modules of the
+target. The other 7 modules of `Krepi.Proofs.Objects.Refinement` state
+lemmas about the specification alone and do not import the generated
+definitions.
 
 ### Premises
 
@@ -195,9 +197,9 @@ concludes the target. The budget of a part is 1.5 times the most seconds
 that the part took in three runs on the standard runner, rounded up to a
 minute, at most 1,800 s and at least 1.25 times those seconds, and the
 parts of a target have at most 7,200 s in all. The number of parts is the
-least for which no part takes more than 1,440 s. In the three attempts of
-one run of the gate on the standard runner the part took 633 s, 631 s and
-649 s, so it has a budget of 1,020 s.
+least for which no part takes more than 1,440 s. Here the three runs were
+the three attempts of one run of the gate on the standard runner, in which
+the part took 633 s, 631 s and 649 s, so it has a budget of 1,020 s.
 The lane `objects` holds the modules of the statement side and the proof
 modules of the component, with the budget of 2,400 s; in the same attempts
 it took 555 s, 546 s and 527 s. The replay of the 224 cases of the
