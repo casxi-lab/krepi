@@ -313,8 +313,9 @@ a second gives `QuotaExceeded` before any write.
   as its roots. For each root, a theorem listed in `theorems` states that
   the function returns what the specification gives, for a write entry the
   buffer, the records or the table after it, or its error in the same
-  order, and that a failure writes nothing, for every input of its machine
-  widths, under the premises of the
+  order, and that a failure writes nothing, but that `commit` empties its
+  buffer in both outcomes, for every input of its machine widths, under the
+  premises of the
   [proof path](../../domains/objects-capabilities/objects/proof.md); the
   gate builds and audits them and runs the registered mutants of the
   target, which the proofs reject. The results that the host tests write

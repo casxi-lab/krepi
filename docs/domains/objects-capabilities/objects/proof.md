@@ -85,23 +85,23 @@ from each other (`ownerIds.Valid`), as
 Those of `ObjectTable::new` and `WriteSet::commit` also state the count of
 capabilities of each slot, a field of the capabilities component that the
 representation leaves out: `ObjectTable::new` gives every count 0
-(`CapsZero`), and `commit` gives the count 0 to a slot that it writes back
-not allocated and keeps every other count (`CapsFrame`).
+(`CapsZero`), and `commit` gives the count 0 to a slot of a carved pool
+that it writes back not allocated and keeps every other count, that of the
+device directory among them (`CapsFrame`).
 `ObjectTable::new`, `choose`, `stage` and `commit` hold loops and are proved
 to return as well, since Aeneas translates a loop as a function that may
 diverge. The refinement theorems lie below
 `Krepi.Proofs.Objects.Refinement`, in four modules, `Capacities`, `Table`,
-`Quota` and `WriteSet`, that restate the triples of the generated
-functions that eight other modules prove, each a `@[step]` lemma about one
-function, so that the build of a mutant fails in the triple of the function
-that it edits, and the modules that import a module that fails are not
-built. Each obligation holds the refinement theorem of its root and the
-theorems that its proof uses and that unfold a generated definition, the
-triples and the lemmas about generated constants, each in the first
-obligation in the order of the roots whose proof uses it; the 12 modules
-that hold them are the proof modules of the target. The other 7 modules of
-`Krepi.Proofs.Objects.Refinement` state lemmas about the specification
-alone and do not import the generated definitions.
+`Quota` and `WriteSet`, that restate theorems about the generated
+functions that eight other modules prove, so that the build of a mutant
+fails in those eight modules, and the modules that import a module that
+fails are not built. Each obligation holds the refinement theorem of its
+root and the theorems that its proof uses and that name a generated
+definition, the triples and the lemmas about generated constants, each in
+the first obligation in the order of the roots whose proof uses it; the 12
+modules that hold them are the proof modules of the target. The other 7
+modules of `Krepi.Proofs.Objects.Refinement` state lemmas about the
+specification alone and do not import the generated definitions.
 
 ### Premises
 
@@ -117,10 +117,10 @@ premise: it is a statement of the composed layer, which no entry reads.
 
 | Premise | Established by | Preserved by | Consumed by |
 | --- | --- | --- | --- |
-| The table keeps `ObjectTable.WellFormed`: capacities that passed checks 2 to 4, pool numbers that fit, each pool of exactly its capacity with counts that tally its slots, and the device directory | `ObjectTable::new` (`NewWellFormed`) | `commit` of a buffer whose copies fit (`CommitWellFormed`) | `CountsAddUp` and the properties of the table that take it; `WriteSet.Fits` states it of the table that a write-back gives. No refinement theorem takes it: `resolve`, `choose` and `counts` compare a slot number with the capacity of its pool and with the length of its slice before they read the slot, and `stage` copies an item as `resolve` reads a slot |
-| The buffer of the executing CPU keeps `WriteSet.WellFormed` and `WriteSet.Fits` over the table: at most $W$ distinct keys, each with a copy of its kind, whose write-back gives a well-formed table | The empty buffer, which the adapter lends and `discard` and `commit` leave (`DiscardWellFormed`) | `stage`, `occupy` and `release` (`StageWellFormed`, `StageFits`, `OccupyWellFormed`, `OccupyFits`, `ReleaseWellFormed`, `ReleaseFits`) | `occupy` and `release`, whose changed copy is the one copy of its key and whose changed counts tally the slots of their pool, so they fit 64 bits; `commit`, which compares each slot with its slot in the table before the commit and whose write-back gives a well-formed table |
-| A buffer of the code holds at most $W$ keys: its `len` is at most $W$, and its first `len` keys and copies stand for the buffer of the specification (`WriteSetRepr`) | The empty buffer, whose `len` is 0 | `stage`, which adds a key only when `len` is less than $W$; `occupy` and `release`, which change only copies below `len`; `commit` and `discard`, which set `len` to 0; the private fields of `WriteSet`, which no other module writes ([guard 1](#compile-time-guards)) | `stage`, `occupy`, `release` and `commit`, which read the keys and copies below `len`, `stage` counting its room by `len` |
-| The buffer is empty when an entry of the core starts, and the copies that it holds were staged from the table of the same transaction | `discard` and `commit`, which empty it in both outcomes; the composing entry, which stages its keys after its checks | The token of the state in the write set, held from the checks to the write-back ([write-set transactions](contract.md#write-set-transactions)) | `commit`, whose audit counters compare each copy with the slot of the table |
+| The table keeps `ObjectTable.WellFormed`: capacities that passed checks 2 to 4, pool numbers that fit, each pool of exactly its capacity with counts that tally its slots, and the device directory | `ObjectTable::new` (`NewWellFormed`) | `commit` of a buffer whose copies fit (`CommitWellFormed`) | `CountsAddUp` and the properties of the table that take it; `WriteSet.Fits` states it of the table that a write-back gives. No refinement theorem takes it: `resolve` and `choose` compare a slot number with the capacity of its pool and with the length of its slice before they read the slot, `counts` reads only the counts of its pool, and `stage` copies an item as `resolve` reads a slot |
+| The buffer of the executing CPU keeps `WriteSet.WellFormed` and `WriteSet.Fits` over the table: at most $W$ distinct keys, each with a copy of its kind, whose write-back gives a well-formed table | The empty buffer, `len` 0, that the zeroed storage of the write-set buffers holds by its C layout, which the boot wiring zeroes and the adapter lends ([open obligations](contract.md#open-obligations)), and that `discard` and `commit` leave (`DiscardWellFormed`) | `stage`, `occupy` and `release` (`StageWellFormed`, `StageFits`, `OccupyWellFormed`, `OccupyFits`, `ReleaseWellFormed`, `ReleaseFits`) | `occupy` and `release`, whose changed copy is the one copy of its key and whose changed counts tally the slots of their pool, so they fit 64 bits; `commit`, which compares each slot with its slot in the table before the commit and whose write-back gives a well-formed table |
+| A buffer of the code holds at most $W$ keys: its `len` is at most $W$, and its first `len` keys and copies stand for the buffer of the specification (`WriteSetRepr`) | The empty buffer, `len` 0, that the zeroed storage of the write-set buffers holds by its C layout, which the boot wiring zeroes and the adapter lends ([open obligations](contract.md#open-obligations)) | `stage`, which adds a key only when `len` is less than $W$; `occupy` and `release`, which change only copies below `len`; `commit` and `discard`, which set `len` to 0; the private fields of `WriteSet`, which no other module writes ([guard 1](#compile-time-guards)) | `stage`, `occupy`, `release` and `commit`, which read the keys and copies below `len`, `stage` counting its room by `len` |
+| The buffer is empty when an entry of the core starts, and the copies that it holds were staged from the table of the same transaction | `discard` and `commit`, which empty it in both outcomes; the composing entry, which stages its keys after its checks | The token of the state in the write set, held from the checks to the write-back ([write-set transactions](contract.md#write-set-transactions)) | `commit`, through `WriteSet.WellFormed` and `WriteSet.Fits` over the table that it takes, the table of the same transaction |
 | A quota record keeps `QuotaRecord.WithinLimits` | The record of 0 of `ObjectTable::new` and the starting state that `occupy` writes (`StartWithinLimits`) | `charge`, `credit`, `split`, `merge` and `start_root` (`ChargeWithinLimits` to `StartRootWithinLimits`) | `Kernel.RecordsWithinLimits` of the composed layer and the preservation statements, which take it of their records. No refinement theorem takes it: the entries compare a sum with a limit as the room that the limit leaves and check every result that could leave 64 bits |
 | A `Capacities` is one that `validate_capacities` gave | `validate_capacities` | The capacities are read-only after the checks | `allocations` (`Validated`), on whose capacities the pages of each allocation fit 64 bits. `root_limits` gives its limits for any capacities, and `ObjectTable::new` the table or the error of its specification |
 | The pages for other holders that the boot wiring passes are the root's private allocation and the page pool with its frame metadata | The boot wiring, from the entries that `Directory::parse` checked and the `Config` of `vm::check_config`, which run before `validate_capacities` ([capacity record](contract.md#capacity-record)) | - | Check 5; no registered theorem states the sum ([not proved](#not-proved)) |
@@ -142,12 +142,13 @@ each with a compile-fail case that the `subset` step runs
 1. **Private fields.** `Capacities`, `ObjectTable`, `WriteSet` and
    `QuotaRecord` keep their fields private to the module, so that only the
    functions of the premises build them: a `Capacities` only
-   `validate_capacities`, a table only `ObjectTable::new`, a buffer only
-   its empty constructor for the storage that the boot carves, and a record
-   only the table and `occupy`; another module reads a record with `usage`
-   and changes it only through the entries on the copies. The case for
-   each type writes a struct literal of it in another module and expects
-   `E0451`. `ObjectRef` and `ObjectOwner` carry no invariant, since
+   `validate_capacities`, a table only `ObjectTable::new`, a buffer no
+   function of the module (the boot wiring zeroes its storage, which by its
+   C layout is then an empty buffer, and the adapter lends it), and a
+   record only the table and `occupy`; another module reads a record with
+   `usage` and changes it only through the entries on the copies. The case
+   for each type writes a struct literal of it in another module and
+   expects `E0451`. `ObjectRef` and `ObjectOwner` carry no invariant, since
    `resolve` and `release` check every reference ([identities and
    generations](contract.md#identities-and-generations)), and the slots and
    counts are values that only the entries change.
@@ -193,8 +194,8 @@ which extracts the target, builds its proofs, runs its mutants and
 concludes the target. The budget of a part is 1.5 times the most seconds
 that the part took in three runs on the standard runner, rounded up to a
 minute, at most 1,800 s and at least 1.25 times those seconds, and the
-number of parts is the least for which no part takes more than 1,440 s.
-Until those runs, the part has the default budget of 1,800 s. On a Darwin
+parts of a target have at most 7,200 s in all. The number of parts is the
+least for which no part takes more than 1,440 s. Until those runs, the part has the default budget of 1,800 s. On a Darwin
 host each mutant takes about 20 s to extract the edited code and build the
 proof modules, and the parts of the page-tables target on the standard
 runner give an estimate of 530 s to 1,090 s for the one part, below
@@ -212,17 +213,19 @@ The target relies on these rows of the
 Lean kernel and the three standard axioms; Mathlib and the Aeneas Lean
 library; Charon, the Rust nightly and Aeneas; and the compiler, which no
 proof covers. It relies on no assembly, `unsafe` code, atomics, IRQ path or
-hardware: the module has none. The lending of the buffer and the forming of
-the slices are adapters, open obligations, not trusted items
-([unclosed dependencies](#unclosed-dependencies)).
+hardware: the module has none. The zeroing of the storage, the lending of
+the buffer and the forming of the slices are adapters, open obligations,
+not trusted items ([unclosed dependencies](#unclosed-dependencies)).
 
 The target adds no trusted item to the boundary:
 
 - **Cut points.** None, and no `opaque` entry: no function of the module
   reads hardware or global state.
 - **Models and trusted axioms.** None: no item of `models.json` or
-  `tcb.json`, and no `trusted_axioms`. The witnesses use `decide +kernel`,
-  which the kernel checks, and no native decision.
+  `tcb.json`, and no `trusted_axioms`. The witnesses of the specification,
+  the proofs of its tests and `ownerIds_valid` use `decide +kernel`, which
+  the kernel checks, and the proofs use no native decision and no axiom of
+  the Aeneas library that `tcb.json` would have to admit.
 - **Derived methods.** The extraction translates the `clone` that
   `#[derive(Clone)]` defines for `ItemQuota`, which the repeat
   `[NO_ITEM_USAGE; ITEMS]` of the empty quota record reaches through its
@@ -250,15 +253,16 @@ The target adds no trusted item to the boundary:
 The target leaves open what the contract lists in
 [open obligations](contract.md#open-obligations): the adapter of the
 architecture crate that lends the write-set buffer of the executing CPU and
-the board's forming of the slices of the storage carved at boot. The boot
-wiring of the board crate, which runs check 1, `vm::check_config`,
-`validate_capacities` and check 6 in their order, computes the pages for
-other holders and carves the eight allocations from the page ownership
-table, is code of the board crate, with the forming of the slices; the
-proof of the boot and board assembly, the kernel boot and initialization
-code and the unsafe sites carries it by release 0.2. Its `unclosed` is
-empty: it proves every function that it reaches, it cuts no function, and
-it reaches no function of another component.
+the board's zeroing of the storage carved at boot and its forming of the
+slices of that storage. The boot wiring of the board crate, which runs
+check 1, `vm::check_config`, `validate_capacities` and check 6 in their
+order, computes the pages for other holders and carves the eight
+allocations from the page ownership table, is code of the board crate,
+with the forming of the slices; the proof of the boot and board assembly,
+the kernel boot and initialization code and the unsafe sites carries it by
+release 0.2. Its `unclosed` is empty: it proves every function that it
+reaches, it cuts no function, and it reaches no function of another
+component.
 
 The composed layer of the specification is refined by no target of this
 component. The sequential composition of its transitions by the composing
@@ -269,12 +273,12 @@ release 0.2, and the specifications of those components align with it
 
 ## Mutants
 
-The target registers 22 source mutants, 1 to 3 for each row of the
-entry table, among them one of each class of the defects that the owner and
-capacity vectors froze: an owner of a slot number beyond its pool that
-panics (`resolve-unchecked-index`), an owner key of another generation that
-is accepted (`resolve-ignores-generation`), and a pool of no slot that
-panics (`zero-capacity-accepted`, `resolve-bound-inclusive`). The fourth
+The target registers 22 mutants, 1 to 3 for each row of the entry table,
+among them one of each class of the defects that the owner and capacity
+vectors froze: an owner missing or beyond its pool
+(`resolve-unchecked-index`), an owner key of another generation that is
+accepted (`resolve-ignores-generation`), and a pool of no slot
+(`zero-capacity-accepted`, `resolve-bound-inclusive`). The fourth
 class, a CPU number outside its array that panics, does not apply: no entry
 of the component takes a CPU number, since the per-CPU buffer comes in by
 `&mut`, and `smp-1` to `smp-3` are not applicable
@@ -282,9 +286,18 @@ of the component takes a CPU number, since the per-CPU buffer comes in by
 registered with its file, the text that it finds and replaces, the part
 that runs it ([cluster and budget](#cluster-and-budget)) and the theorems
 of which one must fail: the refinement theorem of the function that it
-names and the theorems of that proof that unfold the function that the
-edit changes, where the build of the mutant fails
-([obligations](#objects)). The table describes the edit. In a table that
+names and the theorems of that proof whose statement or proof names a
+definition that Aeneas generated for the function that the edit changes,
+or that state the part of its body that the edit changes, as
+`release_live_spec` and `release_write_spec` state the checks and the
+write of `release_copies` ([obligations](#objects)); a theorem that only
+uses an auxiliary proof that Aeneas generated beside a function does not
+count. An edit that removes the only call of a function also fails the
+theorems about that function and about the functions that only it calls,
+which the extraction then no longer reaches, such as the triples of
+`only_tables` and `unused` for `release-process-with-usage` and of
+`holds_split_usage` and `used` for `merge-with-usage`; they are not named.
+The table describes the edit. In a table that
 `ObjectTable::new` built, the slice of each carved pool has the length of
 its capacity, and `slot_in` compares the slot number with that length
 before it reads a slot, so a slot number at or beyond the capacity finds no
@@ -292,8 +305,9 @@ slot there even without the comparison with the capacity.
 `resolve-unchecked-index` and `resolve-bound-inclusive` therefore change
 the result through the device directory alone, the one pool whose single
 slot the table holds as a field: a reference of the directory with a slot
-number of 1 or more and the generation of its slot resolves instead of
-failing with `StaleReference`.
+number of 1 or more (`resolve-unchecked-index`), or of 1
+(`resolve-bound-inclusive`), and the generation of its slot resolves
+instead of failing with `StaleReference`.
 
 | Name | Line | Source change | Must fail |
 | --- | ---: | --- | --- |
@@ -304,9 +318,9 @@ failing with `StaleReference`.
 | `new-directory-free` | 94 | `ObjectTable::new` leaves the slot of the device directory free | Refinement of `ObjectTable::new` |
 | `resolve-unchecked-index` | 95 | `resolve` reads the slot without comparing the slot number with the capacity, so a slot number of 1 or more of the device directory resolves instead of `StaleReference` | Refinement of `ObjectTable::resolve` |
 | `resolve-ignores-generation` | 95 | `resolve` accepts an allocated slot of another generation | Refinement of `ObjectTable::resolve` |
-| `resolve-bound-inclusive` | 95 | `resolve` compares the slot number with the capacity by `<=`, so slot 1 of the device directory resolves instead of `StaleReference` | Refinement of `ObjectTable::resolve` |
+| `resolve-bound-inclusive` | 95 | `resolve` compares the slot number with the capacity by `>` instead of `>=`, so slot 1 of the device directory resolves instead of `StaleReference` | Refinement of `ObjectTable::resolve` |
 | `choose-control-ordinary-first` | 96 | A control allocation searches the ordinary range before the reserved tail | Refinement of `ObjectTable::choose` |
-| `choose-retired-as-free` | 96 | `choose` takes a retired slot as free | Refinement of `ObjectTable::choose` |
+| `choose-retired-as-free` | 96 | `choose` takes a retired slot of the process pool as free | Refinement of `ObjectTable::choose` |
 | `choose-ordinary-into-tail` | 96 | An ordinary allocation takes a slot of the reserved tail when its range is full | Refinement of `ObjectTable::choose` |
 | `occupy-allocated-slot` | 97 | `occupy` does not check that the slot is free | Refinement of `ObjectTable::occupy` |
 | `release-generation-wraps` | 97 | A release at $2^{64} - 1$ frees the slot at generation 0 instead of retiring it | Refinement of `ObjectTable::release` |
@@ -315,7 +329,7 @@ failing with `StaleReference`.
 | `split-share-beyond-left` | 98 | `split` compares the share with the limit instead of the limit less the ordinary usage | Refinement of `QuotaRecord::split` |
 | `merge-with-usage` | 98 | `merge` does not refuse while a usage of the child is not 0 | Refinement of `QuotaRecord::merge` |
 | `stage-replaces-copy` | 99 | `stage` of a key that the buffer holds replaces its copy | Refinement of `WriteSet::stage` |
-| `stage-capacity-off-by-one` | 99 | The buffer takes a 65th key | Refinement of `WriteSet::stage` |
+| `stage-capacity-off-by-one` | 99 | The room check passes a buffer of $W$ keys, which then fails at the write beyond it | Refinement of `WriteSet::stage` |
 | `commit-retire-uncounted` | 99 | `commit` counts no release for a copy of a retired slot over an allocated one | Refinement of `WriteSet::commit` |
 | `counts-retired-as-free` | 100 | `counts` gives the retired slots of a pool among its free ones | Refinement of `ObjectTable::counts` |
 | `usage-without-control` | 100 | `usage` gives the control usage as 0 | Refinement of `QuotaRecord::usage` |
