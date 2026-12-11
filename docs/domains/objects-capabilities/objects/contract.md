@@ -841,13 +841,12 @@ The page ownership table that holds the storage is a field of the
 
 ## Open obligations
 
-The module `objects` has no `unsafe` code, no assembly and no MMIO. Its
-entries are to be covered by its target; until the target lists the
-functions that it proves and reaches, the first two rows cover them. An
-entry that a later contract adds to the object table beyond the entries of
-this page is an open obligation of the contract that adds it, carried by
-the proof of object lifetimes, waits and sequential composition, by
-release 0.2. The obligations of the code around this page are the adapter
+The module `objects` has no `unsafe` code, no assembly and no MMIO, and
+its target lists the functions that it proves and reaches, so no row covers
+them. An entry that a later contract adds to the object table beyond the
+entries of this page is an open obligation of the contract that adds it,
+carried by the proof of object lifetimes, waits and sequential composition,
+by release 0.2. The obligations of the code around this page are the adapter
 that lends the write-set buffer of the executing CPU
 ([rule 8](../../../conventions/provable-subset.md#8-no-interior-mutability))
 and the board's zeroing of the storage carved at boot and its forming of
@@ -857,8 +856,6 @@ row for the carving and one for the forming of the slices.
 
 | Obligation | Kind | Verified state | Carrier | Stage |
 | --- | --- | --- | --- | --- |
-| `kernel/src/objects` | `code` | - | The refinement proof of the target objects | `0.1` |
-| `kernel/src/objects.rs` | `code` | - | The refinement proof of the target objects | `0.1` |
 | `kernel/arch/src/percpu.rs#enter_masked` (planned) | `unsafe` | Neither (finds the per-CPU record of the executing CPU, masks its interrupts and lends its write-set buffer by `&mut` for no longer than the token of the CPU lives; it reads and writes none of the buffer's contents) | The proof of the SMP primitives and of the concurrency backend | `0.2` |
 | `kernel/boards/qemu-virt/src/object_table.rs#carve` | `unsafe` | Neither (writes zeros, through the direct map, into the pages that the page ownership table chooses for each of the eight allocations of [Storage carved at boot](#storage-carved-at-boot), before it takes them for the owner identity of the allocation) | The proof of the boot and board assembly, the kernel boot and initialization code and the unsafe sites | `0.2` |
 | `kernel/boards/qemu-virt/src/main.rs#image::object_storage` | `unsafe` | Neither (calls the carving of the boot wiring once and forms, through the direct map, on the pages that the page ownership table holds for their owner identities, after their zeroing, the slices of the eight allocations of [Storage carved at boot](#storage-carved-at-boot): the five pools as the slots of the capacities of the record, the other three as the bytes of their pages, each within the pages that `Capacities::allocations` gives; it reads and writes none of their contents) | The proof of the boot and board assembly, the kernel boot and initialization code and the unsafe sites | `0.2` |
