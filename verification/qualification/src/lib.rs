@@ -11075,3 +11075,387 @@ pub mod repr_c_enum_buffer {
         }
     }
 }
+
+/// A reference by generation, as the object table resolves its references:
+/// a handle with `#[repr(C)]` of a pool number, a slot number and a
+/// generation, taken by value; a table of two pools that holds a mutable
+/// slice for each, read through a view that a function with the branches
+/// takes; the pool number compared exactly with the first pool number plus
+/// the place of the pool, by `checked_add`; the slot number compared with
+/// the capacity and with the length of the slice; and the slot live when
+/// it is used and its generation equals that of the handle, or else a
+/// stale error.
+pub mod generation_handle {
+    /// A reference to a slot: its pool number, its slot number and its
+    /// generation.
+    #[derive(Clone, Copy)]
+    #[repr(C)]
+    pub struct Handle {
+        pub pool: u64,
+        pub slot: u32,
+        pub generation: u64,
+    }
+
+    /// The state of a slot.
+    #[derive(Clone, Copy)]
+    pub enum State {
+        Free,
+        Used,
+        Retired,
+    }
+
+    /// A slot: its state and its generation.
+    #[derive(Clone, Copy)]
+    pub struct Slot {
+        pub state: State,
+        pub generation: u64,
+    }
+
+    /// The two pools, in the order of their pool numbers.
+    #[derive(Clone, Copy)]
+    pub enum Pool {
+        First,
+        Second,
+    }
+
+    /// The errors of a resolution, in their order.
+    #[derive(Clone, Copy)]
+    pub enum Error {
+        WrongPool,
+        Stale,
+    }
+
+    /// Two pools of `capacity` slots each, on storage that the caller
+    /// gives, whose pool numbers are `first` and the number after it.
+    pub struct Table<'a> {
+        capacity: u32,
+        first: u64,
+        first_pool: &'a mut [Slot],
+        second_pool: &'a mut [Slot],
+    }
+
+    /// The table as the function that branches reads it: its capacity and
+    /// first pool number copied and its slices reborrowed shared.
+    #[derive(Clone, Copy)]
+    struct View<'b> {
+        capacity: u32,
+        first: u64,
+        first_pool: &'b [Slot],
+        second_pool: &'b [Slot],
+    }
+
+    impl<'a> Table<'a> {
+        /// The table of the storage.
+        pub fn new(
+            capacity: u32,
+            first: u64,
+            first_pool: &'a mut [Slot],
+            second_pool: &'a mut [Slot],
+        ) -> Self {
+            Table {
+                capacity,
+                first,
+                first_pool,
+                second_pool,
+            }
+        }
+
+        /// The slot of a live handle to a slot of the pool: `WrongPool`
+        /// when the pool number of the handle is not that of the pool, and
+        /// then `Stale` when the slot number is beyond the pool or the slot
+        /// is not used at the generation of the handle.
+        pub fn resolve(&self, handle: Handle, pool: Pool) -> Result<Slot, Error> {
+            resolve_in(self.view(), handle, pool)
+        }
+
+        /// The view of the table.
+        fn view(&self) -> View<'_> {
+            View {
+                capacity: self.capacity,
+                first: self.first,
+                first_pool: self.first_pool,
+                second_pool: self.second_pool,
+            }
+        }
+    }
+
+    /// The body of [`Table::resolve`] on the view, which holds its checks.
+    fn resolve_in(view: View<'_>, handle: Handle, pool: Pool) -> Result<Slot, Error> {
+        if !numbers(view.first, pool, handle.pool) {
+            return Err(Error::WrongPool);
+        }
+        match slot_in(view, pool, handle.slot) {
+            Some(slot) => {
+                if live_at(slot, handle.generation) {
+                    Ok(slot)
+                } else {
+                    Err(Error::Stale)
+                }
+            }
+            None => Err(Error::Stale),
+        }
+    }
+
+    /// The place of a pool after the first pool number.
+    fn place(pool: Pool) -> u64 {
+        match pool {
+            Pool::First => 0,
+            Pool::Second => 1,
+        }
+    }
+
+    /// Whether `number` is the pool number of the pool, the first pool
+    /// number `first` plus its place, compared exactly.
+    fn numbers(first: u64, pool: Pool, number: u64) -> bool {
+        match first.checked_add(place(pool)) {
+            Some(own) => own == number,
+            None => false,
+        }
+    }
+
+    /// Slot `slot` of the pool of the view, or none at or beyond its
+    /// capacity or beyond its slice.
+    fn slot_in(view: View<'_>, pool: Pool, slot: u32) -> Option<Slot> {
+        if slot >= view.capacity {
+            return None;
+        }
+        let index = slot as usize;
+        match pool {
+            Pool::First => read(view.first_pool, index),
+            Pool::Second => read(view.second_pool, index),
+        }
+    }
+
+    /// Slot `index` of a pool, or none beyond its slice.
+    fn read(slots: &[Slot], index: usize) -> Option<Slot> {
+        if index < slots.len() {
+            Some(slots[index])
+        } else {
+            None
+        }
+    }
+
+    /// Whether a slot of the state is used.
+    fn is_used(state: State) -> bool {
+        match state {
+            State::Used => true,
+            _ => false,
+        }
+    }
+
+    /// Whether the slot is used at the generation.
+    fn live_at(slot: Slot, generation: u64) -> bool {
+        is_used(slot.state) && slot.generation == generation
+    }
+}
+
+/// An enumeration with data whose payload is an enumeration with data whose
+/// payload is a structure, all with `#[repr(C)]`, as the state of a slot of
+/// the object table holds its owner: the field of the elements of a mutable
+/// slice, passed by value to a function that matches on it, written with
+/// the payload of both levels built, and read back through both levels.
+pub mod nested_enum_payload {
+    /// A handle of a process: its pool number, its slot number and its
+    /// generation.
+    #[derive(Clone, Copy)]
+    #[repr(C)]
+    pub struct Handle {
+        pub pool: u64,
+        pub slot: u32,
+        pub generation: u64,
+    }
+
+    /// The owner of a used slot.
+    #[derive(Clone, Copy)]
+    #[repr(C)]
+    pub enum Owner {
+        Kernel,
+        Process(Handle),
+    }
+
+    /// The state of a slot.
+    #[derive(Clone, Copy)]
+    #[repr(C)]
+    pub enum State {
+        Free,
+        Used(Owner),
+        Retired,
+    }
+
+    /// A slot: its state and its generation.
+    #[derive(Clone, Copy)]
+    #[repr(C)]
+    pub struct Slot {
+        pub state: State,
+        pub generation: u64,
+    }
+
+    /// Whether a slot of the state is used.
+    pub fn is_used(state: State) -> bool {
+        match state {
+            State::Used(_) => true,
+            _ => false,
+        }
+    }
+
+    /// Whether a slot of the state is free.
+    fn is_free(state: State) -> bool {
+        match state {
+            State::Free => true,
+            _ => false,
+        }
+    }
+
+    /// Makes free slot `index` used by the process of the handle; false
+    /// beyond the slice or for a slot that is not free.
+    pub fn occupy(slots: &mut [Slot], index: usize, handle: Handle) -> bool {
+        if index >= slots.len() {
+            return false;
+        }
+        if !is_free(slots[index].state) {
+            return false;
+        }
+        slots[index].state = State::Used(Owner::Process(handle));
+        true
+    }
+
+    /// The handle of the process that uses slot `index`, or none for a slot
+    /// beyond the slice, one that is not used and one that the kernel uses.
+    pub fn owner(slots: &[Slot], index: usize) -> Option<Handle> {
+        if index < slots.len() {
+            handle_of(slots[index].state)
+        } else {
+            None
+        }
+    }
+
+    /// The handle of the process of the state, read through both levels.
+    fn handle_of(state: State) -> Option<Handle> {
+        match state {
+            State::Used(owner) => match owner {
+                Owner::Process(handle) => Some(handle),
+                Owner::Kernel => None,
+            },
+            _ => None,
+        }
+    }
+}
+
+/// A commit of a buffer into a table of mutable slices, as the write-set
+/// buffer of the object table commits its copies: a method that takes the
+/// table and a record of counts by `&mut` beside the buffer by `&mut`,
+/// empties the buffer in both outcomes and, unless armed, calls a method
+/// that takes the buffer by `&` and holds a loop, which calls a method of
+/// the table with the record of counts, whose `match` on the key gives one
+/// of the two mutable slices of the table to a function that writes it, and
+/// which adds to the record with `wrapping_add`. The loop holds the table
+/// and the record, both borrowed mutably.
+pub mod loop_through_mut_table {
+    /// The items of a buffer.
+    pub const CAPACITY: usize = 4;
+
+    /// The key of an item: a slot of one of the two pools.
+    #[derive(Clone, Copy)]
+    pub enum Key {
+        First(u32),
+        Second(u32),
+    }
+
+    /// The counts of the writes.
+    #[derive(Clone, Copy)]
+    pub struct Counts {
+        pub written: u64,
+    }
+
+    /// The error of an armed commit.
+    #[derive(Clone, Copy)]
+    pub enum Error {
+        Injected,
+    }
+
+    /// Two pools of values, on storage that the caller gives.
+    pub struct Table<'a> {
+        first: &'a mut [u64],
+        second: &'a mut [u64],
+    }
+
+    impl<'a> Table<'a> {
+        /// The table of the storage.
+        pub fn new(first: &'a mut [u64], second: &'a mut [u64]) -> Self {
+            Table { first, second }
+        }
+
+        /// Writes `value` into the slot of the key, nothing beyond its pool,
+        /// and counts the write.
+        fn store(&mut self, counts: &mut Counts, key: Key, value: u64) {
+            match key {
+                Key::First(slot) => set(self.first, slot as usize, value),
+                Key::Second(slot) => set(self.second, slot as usize, value),
+            }
+            counts.written = counts.written.wrapping_add(1);
+        }
+    }
+
+    /// Writes `value` into slot `index`; nothing beyond the slice.
+    fn set(slots: &mut [u64], index: usize, value: u64) {
+        if index < slots.len() {
+            slots[index] = value;
+        }
+    }
+
+    /// The keys and the values of a buffer, with its count.
+    pub struct Buffer {
+        keys: [Key; CAPACITY],
+        values: [u64; CAPACITY],
+        len: usize,
+    }
+
+    impl Buffer {
+        /// An empty buffer.
+        pub fn new() -> Self {
+            Buffer {
+                keys: [Key::First(0); CAPACITY],
+                values: [0; CAPACITY],
+                len: 0,
+            }
+        }
+
+        /// Adds the value of a key; false for a full buffer.
+        pub fn stage(&mut self, key: Key, value: u64) -> bool {
+            if self.len >= CAPACITY {
+                return false;
+            }
+            self.keys[self.len] = key;
+            self.values[self.len] = value;
+            self.len += 1;
+            true
+        }
+
+        /// Writes every value back into the table, counted in `counts`,
+        /// unless `armed`, which writes nothing and gives `Injected`; the
+        /// buffer is empty in both outcomes.
+        pub fn commit(
+            &mut self,
+            table: &mut Table<'_>,
+            counts: &mut Counts,
+            armed: bool,
+        ) -> Result<(), Error> {
+            if armed {
+                self.len = 0;
+                return Err(Error::Injected);
+            }
+            self.write_back(table, counts);
+            self.len = 0;
+            Ok(())
+        }
+
+        /// Writes back every value of the buffer, in its order.
+        fn write_back(&self, table: &mut Table<'_>, counts: &mut Counts) {
+            let mut index = 0;
+            while index < self.len && index < CAPACITY {
+                table.store(counts, self.keys[index], self.values[index]);
+                index += 1;
+            }
+        }
+    }
+}
