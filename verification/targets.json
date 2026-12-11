@@ -3693,7 +3693,7 @@
       ],
       "parts": [
         {
-          "budget": 1800,
+          "budget": 1020,
           "mutants": [
             "zero-capacity-accepted",
             "check-five-without-others",

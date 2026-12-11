@@ -1,0 +1,33 @@
+{
+  "schema": 3,
+  "target": "objects",
+  "commit": "1b646b986126d2f50731f058d7b4af0ea36e1e4f",
+  "operators": [
+    "ordering",
+    "equality",
+    "logical",
+    "method"
+  ],
+  "runs": [
+    {
+      "run": "1796956664-7-0",
+      "run_id": "48695328707",
+      "operators": [
+        "ordering",
+        "equality",
+        "logical",
+        "method"
+      ],
+      "part": null,
+      "generated": 104,
+      "receipt_sha256": "c1131ae8be82c1a16306e0d6e522302c4ee40c2013e97952c9367cb021f0ac05",
+      "qualification_sha256": "9559fec80ea4a81aead201bffbd82b7a34c2ba2b37542083a459f83ff5684b20"
+    }
+  ],
+  "generated": 104,
+  "killed": 104,
+  "unbuildable": 0,
+  "not_unique": 18,
+  "survivors": [],
+  "untranslated": []
+}
