@@ -30,7 +30,26 @@ tests:
 suites:
   - qemu-boot
   - pi5-object-table
-theorems: none
+theorems:
+  - Krepi.Proofs.Objects.Refinement.Capacities.validateCapacities
+  - Krepi.Proofs.Objects.Refinement.Capacities.capacitiesAllocations
+  - Krepi.Proofs.Objects.Refinement.Capacities.capacitiesRootLimits
+  - Krepi.Proofs.Objects.Refinement.Table.objectTableNew
+  - Krepi.Proofs.Objects.Refinement.Table.objectTableResolve
+  - Krepi.Proofs.Objects.Refinement.Table.objectTableChoose
+  - Krepi.Proofs.Objects.Refinement.Table.objectTableOccupy
+  - Krepi.Proofs.Objects.Refinement.Table.objectTableRelease
+  - Krepi.Proofs.Objects.Refinement.Quota.quotaRecordCheck
+  - Krepi.Proofs.Objects.Refinement.Quota.quotaRecordCharge
+  - Krepi.Proofs.Objects.Refinement.Quota.quotaRecordCredit
+  - Krepi.Proofs.Objects.Refinement.Quota.quotaRecordSplit
+  - Krepi.Proofs.Objects.Refinement.Quota.quotaRecordMerge
+  - Krepi.Proofs.Objects.Refinement.Quota.quotaRecordStartRoot
+  - Krepi.Proofs.Objects.Refinement.WriteSet.writeSetStage
+  - Krepi.Proofs.Objects.Refinement.WriteSet.writeSetCommit
+  - Krepi.Proofs.Objects.Refinement.WriteSet.writeSetDiscard
+  - Krepi.Proofs.Objects.Refinement.Table.objectTableCounts
+  - Krepi.Proofs.Objects.Refinement.Quota.quotaRecordUsage
 ---
 
 # Object table
@@ -288,9 +307,20 @@ a second gives `QuotaExceeded` before any write.
   those of the checks of the core, which the markers of the entry pin on
   their own. A run shows the carving on that board, its firmware and its
   RAM, not on another model, and takes no object from the table.
-- **Proofs.** The target `objects` of `verification/targets.json` is
-  planned, with the 19 functions of the contract's entry table as its roots;
-  no theorem about the code is registered.
+- **Proofs.** The proof target `objects` of `verification/targets.json`
+  has the 19 functions of the contract's
+  [entry table](../../domains/objects-capabilities/objects/contract.md#entry-points)
+  as its roots. For each root, a theorem listed in `theorems` states that
+  the function returns what the specification gives, for a write entry the
+  buffer, the records or the table after it, or its error in the same
+  order, and that a failure writes nothing, but that `commit` empties its
+  buffer in both outcomes, for every input of its machine widths, under the
+  premises of the
+  [proof path](../../domains/objects-capabilities/objects/proof.md); the
+  gate builds and audits them and runs the registered mutants of the
+  target, which the proofs reject. The results that the host tests write
+  are compared line by line with the replay of the specification by
+  `cargo xtask formal vectors`.
 
 ## Limitations
 

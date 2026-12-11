@@ -20,8 +20,8 @@ chooses with `Classical.choice`, and every loop is a fold or a search over a
 list whose length the contract bounds. The modules lie below
 [`verification/Krepi/Spec/Objects/`](../../../../verification/Krepi/Spec/Objects/)
 and import Lean core and the earlier modules of the component alone. The
-[proof path](proof.md) plans the proof of the code against this
-specification, as the planned target `objects`.
+[proof path](proof.md) gives the proof of the code against this
+specification, the formal target `objects`.
 
 This page describes the modules of the state machine: the kinds, pools,
 errors and quota items; the capacity record with its checks and the storage
@@ -41,7 +41,7 @@ definition there, registered in
 [`verification/statements.json`](../../../../verification/statements.json)
 with its theorem below
 [`verification/Krepi/Proofs/Objects/`](../../../../verification/Krepi/Proofs/Objects/),
-whose proof is planned: it is `sorry` until a proof pull request proves it
+which proves it
 ([statements and proofs](../../../formal-verification.md#statements-and-proofs)).
 The witnesses that the specification is not vacuous are proved in
 `Witnesses` and, for the composed layer, at the end of `Kernel`
@@ -411,7 +411,7 @@ alone.
 each requirement, one input that the specification must accept, with the
 result that it must give, and one that it must reject, with the error or the
 broken rule. Each test is a proposition, registered in `statements.json`
-with its theorem in `Krepi.Proofs.Objects.Stp`, whose proof is planned, and
+with its theorem in `Krepi.Proofs.Objects.Stp`, which proves it, and
 quotes the words of the criterion of its requirement that it instantiates.
 The expected results are literals written from the requirements and the
 contract: counts and references of the rows of the frozen vectors, the
@@ -518,7 +518,7 @@ states it; the other rows remain readings of the specification.
 | The composed layer: the boot of the root charges the root's private pages and initial capability slots; a creation charges its capability ordinary and its object in the class of the call; a creation of a child and the steps of counted items are ordinary; a release names its class and, at a last capability, the holder of the table; a reap requires the thread's owner to be the process's, `InvalidState` otherwise, and merges before it releases | [Kernel](#kernel); [the boot of the root](../creation/contract.md#the-boot-of-the-root), [destruction](../lifecycle/contract.md#destruction), [reaping](../lifecycle/contract.md#reaping) | The write sets of the composing contracts on this component's state; their own rules are not modelled |
 | `GrantsFree` is a functional invariant of the composed layer | [Kernel](#kernel) | Grants are created by the device component, which is not modelled; without it a reap could leave the owner of a grant dangling on a state that no step reaches |
 | `vm::check_config` and check 2 give errors of two components, which the boot wiring reports with their component, so a record that breaks both gives the error of `check_config` | Now stated in [Capacity record](contract.md#capacity-record), Checks, a rule of the boot wiring, and [Testing obligations](contract.md#testing-obligations) | `check_config` runs before check 2, and the two errors share the name `InvalidConfiguration` |
-| The feature document `krepi.kernel.object-table` covers the component; its statements and theorems name no feature ID until the target is registered as formal | [Requirements](requirements.md) | `features` lists the feature document; the registry's `feature` is `null` |
+| The feature document `krepi.kernel.object-table` covers the component; its statements and the refinement theorems of its target name it | [Requirements](requirements.md) | `features` lists the feature document, and the registry gives it as the `feature` of the target and of its specifications |
 
 The vectors are read as the next sections state; three of their rows need a
 reading. The "check of an item at its limit" of `objects-1` is `check` of
@@ -630,7 +630,7 @@ The rules of the contract and the definitions that state them:
 ## Requirement correspondence
 
 Each requirement, the definitions that state it, its registered statements,
-whose theorems are planned, its specification tests and its vectors. The
+whose theorems are proved, its specification tests and its vectors. The
 last row is the section of liveness, time and performance of the
 requirements, which has no ID.
 

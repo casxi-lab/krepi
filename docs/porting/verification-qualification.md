@@ -47,7 +47,7 @@ state for the tooling taken from the CAS project.
 
 New in krepi, and not taken from the CAS project:
 
-- the 29 cases after `division-walk` in `cases.json` and their modules at
+- the 35 cases after `division-walk` in `cases.json` and their modules at
   the end of `src/lib.rs`: `cfg-shape` and `const-generic`, one case for each
   of the items R1 to R7 of the
   [provable Rust subset](../conventions/provable-subset.md#constructs-and-alternatives),
@@ -68,7 +68,11 @@ New in krepi, and not taken from the CAS project:
   `element-enum-by-value`, which record three constructs of that module
   that the provable Rust subset lists among those that the tools do not
   support, each with its alternative, and `repr-c-array-field`, which
-  records the layout of C that the table sets of that module take;
+  records the layout of C that the table sets of that module take, and
+  `capacity-at-new`, `slice-is-empty`, `nested-index-call`,
+  `fallible-constant`, `negation-return` and `option-array-by-value`, which
+  record shapes of the device-tree and page-table modules that their proof
+  paths name after their lists of code shapes;
 - the 5 cases after `option-array-by-value` in `cases.json` and their
   modules at the end of `src/lib.rs`: `shared-table-read`,
   `shared-table-join` and `shared-storage-lengths`, which record three
@@ -78,6 +82,11 @@ New in krepi, and not taken from the CAS project:
   `table-of-mut-slices` and `repr-c-enum-buffer`, which record
   [code shapes](../domains/objects-capabilities/objects/proof.md#code-shapes)
   of that module, the first with the alternatives of the three;
+- the 3 cases after `repr-c-enum-buffer` in `cases.json` and their modules
+  at the end of `src/lib.rs`: `generation-handle`, `nested-enum-payload`
+  and `loop-through-mut-table`, which record further
+  [code shapes](../domains/objects-capabilities/objects/proof.md#code-shapes)
+  of the object-table module;
 - the reviewed external types of `r7-private-enum`,
   `verification/externals/Qual/R7PrivateEnum/TypesExternal.lean`;
 - the definitions in `verification/Krepi/Qualification/Models/`
@@ -129,7 +138,7 @@ New in krepi, and not taken from the CAS project:
   - the documentation of `term_layout_cut` says that the case installs
     reviewed external declarations in which `Arc` is a structure, in place
     of the structure model of `Arc`.
-- The 29 new modules are appended after `division_walk`: `cfg_shape`,
+- The 35 new modules are appended after `division_walk`: `cfg_shape`,
   `const_generic`, `r1_function_item_value`, `r2_iterator_any`,
   `r3_iterator_flatten`, `r4_closure_callback`,
   `r5_stop_path_borrow_join`, `r6_same_enum_name` with the modules `objects`
@@ -139,17 +148,22 @@ New in krepi, and not taken from the CAS project:
   `byte_string_return`, `const_bool_parameter`, `nested_array_index`,
   `plan_iterator_from_mut`, `iterator_in_iterator`, `iterator_driven_loop`,
   `or_chain_let`, `negation_flag`, `or_chain_helper`,
-  `negation_in_condition`, `element_enum_match`, `element_enum_by_value`
-  and `repr_c_array_field`. Each defines the types it uses.
+  `negation_in_condition`, `element_enum_match`, `element_enum_by_value`,
+  `repr_c_array_field`, `capacity_at_new`, `slice_is_empty`,
+  `nested_index_call`, `fallible_constant`, `negation_return` and
+  `option_array_by_value`. Each defines the types it uses.
 - The 5 modules of the object-table cases are appended after
   `option_array_by_value`: `shared_table_read`, `shared_table_join`,
   `shared_storage_lengths`, `table_of_mut_slices` and
   `repr_c_enum_buffer`. Each defines the types it uses.
+- The 3 further modules of the object-table cases are appended after
+  `repr_c_enum_buffer`: `generation_handle`, `nested_enum_payload` and
+  `loop_through_mut_table`. Each defines the types it uses.
 
 ### The cases
 
 `cases.json` keeps schema 1 and the formatting of the CAS project. Its
-cases are the 103 kept cases in the order of the CAS project, then the 29
+cases are the 103 kept cases in the order of the CAS project, then the 43
 new ones. In the CAS project the kept cases are 67 translated, 28 rejected and
 8 ill-typed (5 with their type errors in `Funs.lean`, 3 in `Types.lean`); 4
 have `opaque`, 2 `loop_sources`, 3 `models` and 3 `proof`. After the
@@ -217,11 +231,20 @@ also built with `lake build --wfail` on `darwin-arm64`.
 | `element-enum-match` | A `match` that binds the fields of a variant of an enumeration field of an array element borrowed through `&self` | Rejected: `Not allowed to expand enumerations with several variants` in that function; no external items or loops |
 | `element-enum-by-value` | The alternative of `element-enum-match`: the field is passed by value to a function that matches on it | Translated, without external items or loops |
 | `repr-c-array-field` | A structure with `#[repr(C)]` whose first field is a pool held inline as `[[u64; 512]; N]`, before a count, as a set of the page tables fixes its layout so that a board names the address of its pool; a `const fn` constructor and methods that read and write through the fields | Translated, without external items or loops |
+| `capacity-at-new` | A table whose capacity is fixed when the code compiles and whose storage is given at `new`, as the pool of a table set and the extents of the page ownership table are: arrays of a const length, of arrays and of records, with a count of the slots in use that only the entries change | Translated, without external items or loops |
+| `slice-is-empty` | `is_empty` of a slice, of bytes and of records, as the parse of a device tree and the page ownership table call it on their inputs | Translated, without external items or loops |
+| `nested-index-call` | A read of an array of arrays of a const length whose inner index is the result of a function call, as the walks of the page tables read their pool: with the outer index a constant, with the outer index a variable after a `match`, and in the right operand of a short-circuit `\|\|` | Translated, without external items or loops; the tools guard the read with an assertion of the outer index |
+| `fallible-constant` | Constants whose initializers can fail at run time, an `as` conversion and a shift, as the attributes of a descriptor and the limits of the parse of a device tree are | Translated, without external items or loops; the tools make each constant a computation that the functions bind before they use its value |
+| `negation-return` | A negated Boolean that a function returns, as a value and inside `Ok`, as the path check of a device tree and the availability of a range are | Translated, without external items; the loop of its helper |
+| `option-array-by-value` | A field of `Option` of a `Copy` structure of an array and a count, reached through two fields of a value taken by value and taken apart with `match` with an early return for `None`, after which the bare array goes by value to a helper with a loop that indexes it, as the check of the timer interrupts of a CPU topology does | Translated, without external items; the loop of the helper |
 | `shared-table-read` | A table that holds a `&'a mut` slice of slots, whose method reads an element through `&self`, and a function that reads one through a parameter that takes the table by `&`, after checks of the index that return early | Rejected: `Unreachable` in the method and the function; no external items or loops |
 | `shared-table-join` | A table that holds a `&'a mut` slice, whose methods take it by `&` and branch in their own bodies after they read its fields: a value that the arms of an `if` give, written to a buffer taken by `&mut`, and checks that return an error | Rejected: `Mutable borrows inside shared borrows are not supported yet` and `Unreachable` in the two methods; no external items or loops |
 | `shared-storage-lengths` | The lengths of the two `&'a mut` slices of a structure taken by `&`, compared in a chain of `&&` | Rejected: `Unreachable` in that function; no external items or loops |
 | `table-of-mut-slices` | The alternatives of the three: a table that holds a `&'a mut` slice for each of two pools; the methods that read an element take it by `&self` and pass a `Copy` view of it, its capacity copied and its slices reborrowed shared, to functions that hold the branches, one of which passes the view on twice; a method of a buffer that takes the table by `&` beside itself by `&mut` passes the view to a function that holds the branches and writes the buffer; a method that takes the table by `&mut` reads it through the view before it writes an element; methods that take it by `&` pass copies of its fields, with a buffer taken by `&mut`, to functions that hold the branches; and a constructor that takes the storage by value and compares the lengths of its slices in an array | Translated, without external items; the loops of its two helpers |
 | `repr-c-enum-buffer` | A buffer with `#[repr(C)]` of an array of keys and an array of copies, enumerations with data in the layout of C, with a count: a key compared field by field, a copy passed by value to the function that matches on it, a counter of 64 bits that wraps, and pages of items checked with `checked_mul` | Translated, without external items; the loops of its two methods |
+| `generation-handle` | A handle with `#[repr(C)]` of a pool number, a slot number and a generation, taken by value, resolved against a table of two pools that holds a `&'a mut` slice for each, through a view that a function with the branches takes: the pool number compared exactly with the first pool number plus the place of the pool by `checked_add`, the slot number with the capacity and with the length of the slice, and the slot live when it is used at the generation of the handle | Translated, without external items or loops |
+| `nested-enum-payload` | An enumeration with data whose payload is an enumeration with data whose payload is a structure, all with `#[repr(C)]`, as the state of a slot holds its owner: the field of the elements of a `&mut` slice passed by value to a function that matches on it, written with the payloads of both levels built, and read back through both levels | Translated, without external items or loops |
+| `loop-through-mut-table` | A method of a buffer that takes a table of two `&'a mut` slices and a record of counts by `&mut` beside itself by `&mut`, empties itself in both outcomes and, unless armed, calls a method that takes it by `&` and holds a loop, which calls a method of the table with the record, whose `match` on the key gives one of the slices to a function that writes it and which adds to the record with `wrapping_add` | Translated, without external items; the loop of the write-back |
 
 `r6-same-enum-name` has a form that no case of the CAS project has: its
 `start_from` is empty and its `parts` list two modules, each with its own

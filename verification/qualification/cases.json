@@ -2197,6 +2197,44 @@
         "repr_c_enum_buffer.Buffer.holds_loop src/lib.rs",
         "repr_c_enum_buffer.Buffer.drain_loop src/lib.rs"
       ]
+    },
+    {
+      "name": "generation-handle",
+      "module": "Qual.GenerationHandle",
+      "start_from": [
+        "crate::generation_handle"
+      ],
+      "expect": "translated",
+      "diagnostics": [],
+      "external_functions": [],
+      "external_types": [],
+      "loop_sources": []
+    },
+    {
+      "name": "nested-enum-payload",
+      "module": "Qual.NestedEnumPayload",
+      "start_from": [
+        "crate::nested_enum_payload"
+      ],
+      "expect": "translated",
+      "diagnostics": [],
+      "external_functions": [],
+      "external_types": [],
+      "loop_sources": []
+    },
+    {
+      "name": "loop-through-mut-table",
+      "module": "Qual.LoopThroughMutTable",
+      "start_from": [
+        "crate::loop_through_mut_table"
+      ],
+      "expect": "translated",
+      "diagnostics": [],
+      "external_functions": [],
+      "external_types": [],
+      "loop_sources": [
+        "loop_through_mut_table.Buffer.write_back_loop src/lib.rs"
+      ]
     }
   ]
 }

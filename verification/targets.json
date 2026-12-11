@@ -460,37 +460,37 @@
     },
     {
       "module": "Krepi.Spec.Objects.Basic",
-      "feature": null,
+      "feature": "krepi.kernel.object-table",
       "theorems": []
     },
     {
       "module": "Krepi.Spec.Objects.Capacities",
-      "feature": null,
+      "feature": "krepi.kernel.object-table",
       "theorems": []
     },
     {
       "module": "Krepi.Spec.Objects.Table",
-      "feature": null,
+      "feature": "krepi.kernel.object-table",
       "theorems": []
     },
     {
       "module": "Krepi.Spec.Objects.Quota",
-      "feature": null,
+      "feature": "krepi.kernel.object-table",
       "theorems": []
     },
     {
       "module": "Krepi.Spec.Objects.WriteSet",
-      "feature": null,
+      "feature": "krepi.kernel.object-table",
       "theorems": []
     },
     {
       "module": "Krepi.Spec.Objects.Tokens",
-      "feature": null,
+      "feature": "krepi.kernel.object-table",
       "theorems": []
     },
     {
       "module": "Krepi.Spec.Objects.Kernel",
-      "feature": null,
+      "feature": "krepi.kernel.object-table",
       "theorems": [
         "Krepi.Spec.Objects.KernelWitnesses.bootRootOk",
         "Krepi.Spec.Objects.KernelWitnesses.bootRootRejected",
@@ -510,7 +510,7 @@
     },
     {
       "module": "Krepi.Spec.Objects.Witnesses",
-      "feature": null,
+      "feature": "krepi.kernel.object-table",
       "theorems": [
         "Krepi.Spec.Objects.Witnesses.validateCapacitiesOk",
         "Krepi.Spec.Objects.Witnesses.validateCapacitiesInvalidConfiguration",
@@ -3070,10 +3070,9 @@
     },
     {
       "name": "objects",
-      "state": "planned",
       "module": "Objects",
-      "feature": null,
-      "description": "The module objects of the provable core: the kinds of kernel objects with their pools, the identities and generations of their slots, the object part of the capacity record with its checks and the storage that the boot carves for it, the root's starting limits, the metadata quota records with their checks, charges, credits, splits and merges, and the write-set buffer with its staging, commit and discard. Each function of start_from refines its specification below Krepi.Spec.Objects: it returns the value that the specification gives, or the error that it gives in the same order, for every input of its machine widths, and a failure writes nothing. Planned: the functions do not exist yet, and the target names the roots that the contract of the component fixes.",
+      "feature": "krepi.kernel.object-table",
+      "description": "The module objects of the provable core: the kinds of kernel objects with their pools, the identities and generations of their slots, the object part of the capacity record with its checks and the storage that the boot carves for it, the root's starting limits, the metadata quota records with their checks, charges, credits, splits and merges, and the write-set buffer with its staging, commit and discard. The roots are the functions of the entry table of the component's contract. Each refines its specification below Krepi.Spec.Objects: it returns the value that the specification gives, for a write entry the buffer, the records or the table after it, or the error that it gives in the same order, for every input of its machine widths, and a failure writes nothing, but that commit empties its buffer in both outcomes. The premises are those that the proof path states: a write-set buffer whose first len keys and copies, at most W, stand for the buffer of the specification and, for occupy, release and commit, keep its invariants over the table; capacities that validate_capacities gave, for allocations; the rules that the callers and the boot wiring keep, among them the zeroed storage that holds an empty buffer; and a usize of 64 bits. Capacities::allocations also states that the owner identities are nonzero and distinct, and ObjectTable::new and commit state the counts of capabilities that they write, which the representation leaves out. The refinement theorems are below Krepi.Proofs.Objects.Refinement, one for each root.",
       "start_from": [
         "krepi_kernel::objects::validate_capacities",
         "krepi_kernel::objects::Capacities::allocations",
@@ -3094,6 +3093,632 @@
         "krepi_kernel::objects::WriteSet::discard",
         "krepi_kernel::objects::ObjectTable::counts",
         "krepi_kernel::objects::QuotaRecord::usage"
+      ],
+      "proves": [
+        "kernel/src/objects.rs#is_allocated",
+        "kernel/src/objects.rs#is_free",
+        "kernel/src/objects.rs#item_index",
+        "kernel/src/objects.rs#kind_pool",
+        "kernel/src/objects.rs#pool_index",
+        "kernel/src/objects.rs#same_pool",
+        "kernel/src/objects.rs#split_index",
+        "kernel/src/objects.rs#validate_capacities",
+        "kernel/src/objects/capacities.rs#Capacities::allocations",
+        "kernel/src/objects/capacities.rs#Capacities::required_pages",
+        "kernel/src/objects/capacities.rs#Capacities::root_limits",
+        "kernel/src/objects/capacities.rs#Capacities::valid",
+        "kernel/src/objects/capacities.rs#add",
+        "kernel/src/objects/capacities.rs#add_pages",
+        "kernel/src/objects/capacities.rs#decode",
+        "kernel/src/objects/capacities.rs#le32",
+        "kernel/src/objects/capacities.rs#ordinary",
+        "kernel/src/objects/capacities.rs#pages_of",
+        "kernel/src/objects/capacities.rs#pages_or_all",
+        "kernel/src/objects/quota.rs#QuotaRecord::charge",
+        "kernel/src/objects/quota.rs#QuotaRecord::check",
+        "kernel/src/objects/quota.rs#QuotaRecord::credit",
+        "kernel/src/objects/quota.rs#QuotaRecord::merge",
+        "kernel/src/objects/quota.rs#QuotaRecord::split",
+        "kernel/src/objects/quota.rs#QuotaRecord::start_root",
+        "kernel/src/objects/quota.rs#QuotaRecord::usage",
+        "kernel/src/objects/quota.rs#clear",
+        "kernel/src/objects/quota.rs#holds_split_usage",
+        "kernel/src/objects/quota.rs#merged",
+        "kernel/src/objects/quota.rs#no_limit",
+        "kernel/src/objects/quota.rs#only_limit",
+        "kernel/src/objects/quota.rs#split_items_clear",
+        "kernel/src/objects/quota.rs#used",
+        "kernel/src/objects/quota.rs#within",
+        "kernel/src/objects/table.rs#ObjectTable::choose",
+        "kernel/src/objects/table.rs#ObjectTable::counts",
+        "kernel/src/objects/table.rs#ObjectTable::new",
+        "kernel/src/objects/table.rs#ObjectTable::occupy",
+        "kernel/src/objects/table.rs#ObjectTable::release",
+        "kernel/src/objects/table.rs#ObjectTable::resolve",
+        "kernel/src/objects/table.rs#ObjectTable::set_slot",
+        "kernel/src/objects/table.rs#ObjectTable::store",
+        "kernel/src/objects/table.rs#ObjectTable::store_slot",
+        "kernel/src/objects/table.rs#ObjectTable::view",
+        "kernel/src/objects/table.rs#all_free",
+        "kernel/src/objects/table.rs#capacity",
+        "kernel/src/objects/table.rs#choose_in",
+        "kernel/src/objects/table.rs#count",
+        "kernel/src/objects/table.rs#counts_copy",
+        "kernel/src/objects/table.rs#fits",
+        "kernel/src/objects/table.rs#fresh_objects",
+        "kernel/src/objects/table.rs#fresh_processes",
+        "kernel/src/objects/table.rs#item",
+        "kernel/src/objects/table.rs#less_one",
+        "kernel/src/objects/table.rs#live_at",
+        "kernel/src/objects/table.rs#lowest_free",
+        "kernel/src/objects/table.rs#lowest_free_object",
+        "kernel/src/objects/table.rs#lowest_free_process",
+        "kernel/src/objects/table.rs#numbers",
+        "kernel/src/objects/table.rs#object_copy",
+        "kernel/src/objects/table.rs#object_slot",
+        "kernel/src/objects/table.rs#occupy_copies",
+        "kernel/src/objects/table.rs#only_tables",
+        "kernel/src/objects/table.rs#ordinary_range",
+        "kernel/src/objects/table.rs#pool_of",
+        "kernel/src/objects/table.rs#process_slot",
+        "kernel/src/objects/table.rs#release_copies",
+        "kernel/src/objects/table.rs#reserve",
+        "kernel/src/objects/table.rs#resolve_in",
+        "kernel/src/objects/table.rs#set_object",
+        "kernel/src/objects/table.rs#set_process",
+        "kernel/src/objects/table.rs#slot_copy",
+        "kernel/src/objects/table.rs#slot_in",
+        "kernel/src/objects/table.rs#start",
+        "kernel/src/objects/table.rs#unused",
+        "kernel/src/objects/write_set.rs#WriteSet::commit",
+        "kernel/src/objects/write_set.rs#WriteSet::discard",
+        "kernel/src/objects/write_set.rs#WriteSet::position",
+        "kernel/src/objects/write_set.rs#WriteSet::stage",
+        "kernel/src/objects/write_set.rs#WriteSet::stage_in",
+        "kernel/src/objects/write_set.rs#WriteSet::write_back",
+        "kernel/src/objects/write_set.rs#same_key"
+      ],
+      "unclosed": [],
+      "derived": [
+        "kernel/src/objects.rs#ItemQuota::clone"
+      ],
+      "unconstrained": [],
+      "proof_modules": [
+        "Krepi.Proofs.Objects.Refinement.AccessLemmas",
+        "Krepi.Proofs.Objects.Refinement.Capacities",
+        "Krepi.Proofs.Objects.Refinement.CapacitiesLemmas",
+        "Krepi.Proofs.Objects.Refinement.ChooseLemmas",
+        "Krepi.Proofs.Objects.Refinement.CommitLemmas",
+        "Krepi.Proofs.Objects.Refinement.CopiesLemmas",
+        "Krepi.Proofs.Objects.Refinement.NewLemmas",
+        "Krepi.Proofs.Objects.Refinement.Quota",
+        "Krepi.Proofs.Objects.Refinement.QuotaRecordLemmas",
+        "Krepi.Proofs.Objects.Refinement.StageLemmas",
+        "Krepi.Proofs.Objects.Refinement.Table",
+        "Krepi.Proofs.Objects.Refinement.WriteSet"
+      ],
+      "obligations": [
+        {
+          "id": "objects::validate_capacities",
+          "statement": "ValidateCapacities: objects::validate_capacities returns what its specification gives, related by the representation of the value types, or fails with the error that it gives in the same order and writes nothing, for every input of its machine widths under the premises of the proof path",
+          "theorems": [
+            "Krepi.Proofs.Objects.Refinement.Capacities.validateCapacities",
+            "Krepi.Proofs.Objects.Refinement.capacities_add_pages_spec",
+            "Krepi.Proofs.Objects.Refinement.capacities_add_spec",
+            "Krepi.Proofs.Objects.Refinement.capacities_decode_spec",
+            "Krepi.Proofs.Objects.Refinement.capacities_le32_spec",
+            "Krepi.Proofs.Objects.Refinement.capacities_pages_of_spec",
+            "Krepi.Proofs.Objects.Refinement.capacities_required_pages_spec",
+            "Krepi.Proofs.Objects.Refinement.capacities_valid_spec",
+            "Krepi.Proofs.Objects.Refinement.caps_capability_entry_bytes_eq",
+            "Krepi.Proofs.Objects.Refinement.caps_check5",
+            "Krepi.Proofs.Objects.Refinement.caps_device_grant_slot_bytes_eq",
+            "Krepi.Proofs.Objects.Refinement.caps_endpoint_slot_bytes_eq",
+            "Krepi.Proofs.Objects.Refinement.caps_max_capability_slots_eq",
+            "Krepi.Proofs.Objects.Refinement.caps_max_regions_eq",
+            "Krepi.Proofs.Objects.Refinement.caps_notification_slot_bytes_eq",
+            "Krepi.Proofs.Objects.Refinement.caps_page_size_eq",
+            "Krepi.Proofs.Objects.Refinement.caps_process_slot_bytes_eq",
+            "Krepi.Proofs.Objects.Refinement.caps_record_bytes_eq",
+            "Krepi.Proofs.Objects.Refinement.caps_region_row_bytes_eq",
+            "Krepi.Proofs.Objects.Refinement.caps_thread_slot_bytes_eq",
+            "Krepi.Proofs.Objects.Refinement.caps_write_set_bytes_eq",
+            "Krepi.Proofs.Objects.Refinement.sizes_eq",
+            "Krepi.Proofs.Objects.Refinement.validate_capacities_spec"
+          ]
+        },
+        {
+          "id": "objects::Capacities::allocations",
+          "statement": "CapacitiesAllocations: objects::Capacities::allocations returns what its specification gives, related by the representation of the value types, or fails with the error that it gives in the same order and writes nothing, for every input of its machine widths under the premises of the proof path",
+          "theorems": [
+            "Krepi.Proofs.Objects.Refinement.Capacities.capacitiesAllocations",
+            "Krepi.Proofs.Objects.Refinement.capacities_allocations_spec",
+            "Krepi.Proofs.Objects.Refinement.capacities_pages_or_all_spec",
+            "Krepi.Proofs.Objects.Refinement.caps_validated_lt",
+            "Krepi.Proofs.Objects.Refinement.ownerIds_valid"
+          ]
+        },
+        {
+          "id": "objects::Capacities::root_limits",
+          "statement": "CapacitiesRootLimits: objects::Capacities::root_limits returns what its specification gives, related by the representation of the value types, or fails with the error that it gives in the same order and writes nothing, for every input of its machine widths under the premises of the proof path",
+          "theorems": [
+            "Krepi.Proofs.Objects.Refinement.Capacities.capacitiesRootLimits",
+            "Krepi.Proofs.Objects.Refinement.capacities_ordinary_spec",
+            "Krepi.Proofs.Objects.Refinement.capacities_root_limits_spec"
+          ]
+        },
+        {
+          "id": "objects::ObjectTable::new",
+          "statement": "ObjectTableNew: objects::ObjectTable::new returns what its specification gives, related by the representation of the value types, or fails with the error that it gives in the same order and writes nothing, for every input of its machine widths under the premises of the proof path",
+          "theorems": [
+            "Krepi.Proofs.Objects.Refinement.Table.objectTableNew",
+            "Krepi.Proofs.Objects.Refinement.all_free_spec",
+            "Krepi.Proofs.Objects.Refinement.fits_spec",
+            "Krepi.Proofs.Objects.Refinement.fresh_object_capabilities",
+            "Krepi.Proofs.Objects.Refinement.fresh_objects_loop_spec",
+            "Krepi.Proofs.Objects.Refinement.fresh_objects_spec",
+            "Krepi.Proofs.Objects.Refinement.fresh_process_capabilities",
+            "Krepi.Proofs.Objects.Refinement.fresh_processes_loop_spec",
+            "Krepi.Proofs.Objects.Refinement.fresh_processes_spec",
+            "Krepi.Proofs.Objects.Refinement.new_capsZero",
+            "Krepi.Proofs.Objects.Refinement.new_spec",
+            "Krepi.Proofs.Objects.Refinement.new_tableOf",
+            "Krepi.Proofs.Objects.Refinement.objectSlotOf_fresh",
+            "Krepi.Proofs.Objects.Refinement.processSlotOf_fresh",
+            "Krepi.Proofs.Objects.Refinement.recordOf_no_usage",
+            "Krepi.Proofs.Objects.Refinement.table_pools_eq"
+          ]
+        },
+        {
+          "id": "objects::ObjectTable::resolve",
+          "statement": "ObjectTableResolve: objects::ObjectTable::resolve returns what its specification gives, related by the representation of the value types, or fails with the error that it gives in the same order and writes nothing, for every input of its machine widths under the premises of the proof path",
+          "theorems": [
+            "Krepi.Proofs.Objects.Refinement.Table.objectTableResolve",
+            "Krepi.Proofs.Objects.Refinement.capacity_spec",
+            "Krepi.Proofs.Objects.Refinement.is_allocated_spec",
+            "Krepi.Proofs.Objects.Refinement.kind_pool_spec",
+            "Krepi.Proofs.Objects.Refinement.live_at_spec",
+            "Krepi.Proofs.Objects.Refinement.numbers_spec",
+            "Krepi.Proofs.Objects.Refinement.object_copy_spec",
+            "Krepi.Proofs.Objects.Refinement.object_slot_spec",
+            "Krepi.Proofs.Objects.Refinement.pool_index_spec",
+            "Krepi.Proofs.Objects.Refinement.process_slot_spec",
+            "Krepi.Proofs.Objects.Refinement.resolve_in_spec",
+            "Krepi.Proofs.Objects.Refinement.resolve_spec",
+            "Krepi.Proofs.Objects.Refinement.slot_in_spec",
+            "Krepi.Proofs.Objects.Refinement.view_spec"
+          ]
+        },
+        {
+          "id": "objects::ObjectTable::choose",
+          "statement": "ObjectTableChoose: objects::ObjectTable::choose returns what its specification gives, related by the representation of the value types, or fails with the error that it gives in the same order and writes nothing, for every input of its machine widths under the premises of the proof path",
+          "theorems": [
+            "Krepi.Proofs.Objects.Refinement.Table.objectTableChoose",
+            "Krepi.Proofs.Objects.Refinement.choose_in_spec",
+            "Krepi.Proofs.Objects.Refinement.choose_spec",
+            "Krepi.Proofs.Objects.Refinement.is_free_spec",
+            "Krepi.Proofs.Objects.Refinement.lowest_free_object_loop_spec",
+            "Krepi.Proofs.Objects.Refinement.lowest_free_object_spec",
+            "Krepi.Proofs.Objects.Refinement.lowest_free_process_loop_spec",
+            "Krepi.Proofs.Objects.Refinement.lowest_free_process_spec",
+            "Krepi.Proofs.Objects.Refinement.lowest_free_spec",
+            "Krepi.Proofs.Objects.Refinement.ordinary_range_spec",
+            "Krepi.Proofs.Objects.Refinement.pool_of_spec",
+            "Krepi.Proofs.Objects.Refinement.reserve_spec"
+          ]
+        },
+        {
+          "id": "objects::ObjectTable::occupy",
+          "statement": "ObjectTableOccupy: objects::ObjectTable::occupy returns what its specification gives, related by the representation of the value types, or fails with the error that it gives in the same order and writes nothing, for every input of its machine widths under the premises of the proof path",
+          "theorems": [
+            "Krepi.Proofs.Objects.Refinement.Table.objectTableOccupy",
+            "Krepi.Proofs.Objects.Refinement.counts_copy_spec",
+            "Krepi.Proofs.Objects.Refinement.less_one_spec",
+            "Krepi.Proofs.Objects.Refinement.occupy_copies_spec",
+            "Krepi.Proofs.Objects.Refinement.occupy_spec",
+            "Krepi.Proofs.Objects.Refinement.position_loop_spec",
+            "Krepi.Proofs.Objects.Refinement.position_spec",
+            "Krepi.Proofs.Objects.Refinement.same_key_spec",
+            "Krepi.Proofs.Objects.Refinement.same_pool_spec",
+            "Krepi.Proofs.Objects.Refinement.slot_copy_spec",
+            "Krepi.Proofs.Objects.Refinement.table_start_spec",
+            "Krepi.Proofs.Objects.Refinement.write_set_capacity_eq"
+          ]
+        },
+        {
+          "id": "objects::ObjectTable::release",
+          "statement": "ObjectTableRelease: objects::ObjectTable::release returns what its specification gives, related by the representation of the value types, or fails with the error that it gives in the same order and writes nothing, for every input of its machine widths under the premises of the proof path",
+          "theorems": [
+            "Krepi.Proofs.Objects.Refinement.Table.objectTableRelease",
+            "Krepi.Proofs.Objects.Refinement.copies_release_set",
+            "Krepi.Proofs.Objects.Refinement.only_tables_spec",
+            "Krepi.Proofs.Objects.Refinement.release_copies_spec",
+            "Krepi.Proofs.Objects.Refinement.release_live_spec",
+            "Krepi.Proofs.Objects.Refinement.release_spec",
+            "Krepi.Proofs.Objects.Refinement.release_write_spec",
+            "Krepi.Proofs.Objects.Refinement.table_unused_spec"
+          ]
+        },
+        {
+          "id": "objects::QuotaRecord::check",
+          "statement": "QuotaRecordCheck: objects::QuotaRecord::check returns what its specification gives, related by the representation of the value types, or fails with the error that it gives in the same order and writes nothing, for every input of its machine widths under the premises of the proof path",
+          "theorems": [
+            "Krepi.Proofs.Objects.Refinement.Quota.quotaRecordCheck",
+            "Krepi.Proofs.Objects.Refinement.item_index_spec",
+            "Krepi.Proofs.Objects.Refinement.quota_check_spec",
+            "Krepi.Proofs.Objects.Refinement.quota_item_capability_slots_eq",
+            "Krepi.Proofs.Objects.Refinement.quota_item_child_processes_eq",
+            "Krepi.Proofs.Objects.Refinement.quota_item_committed_pages_eq",
+            "Krepi.Proofs.Objects.Refinement.quota_item_endpoints_eq",
+            "Krepi.Proofs.Objects.Refinement.quota_item_loaded_pages_eq",
+            "Krepi.Proofs.Objects.Refinement.quota_item_notifications_eq",
+            "Krepi.Proofs.Objects.Refinement.quota_item_page_tables_eq",
+            "Krepi.Proofs.Objects.Refinement.quota_within_spec"
+          ]
+        },
+        {
+          "id": "objects::QuotaRecord::charge",
+          "statement": "QuotaRecordCharge: objects::QuotaRecord::charge returns what its specification gives, related by the representation of the value types, or fails with the error that it gives in the same order and writes nothing, for every input of its machine widths under the premises of the proof path",
+          "theorems": [
+            "Krepi.Proofs.Objects.Refinement.Quota.quotaRecordCharge",
+            "Krepi.Proofs.Objects.Refinement.quota_charge_spec"
+          ]
+        },
+        {
+          "id": "objects::QuotaRecord::credit",
+          "statement": "QuotaRecordCredit: objects::QuotaRecord::credit returns what its specification gives, related by the representation of the value types, or fails with the error that it gives in the same order and writes nothing, for every input of its machine widths under the premises of the proof path",
+          "theorems": [
+            "Krepi.Proofs.Objects.Refinement.Quota.quotaRecordCredit",
+            "Krepi.Proofs.Objects.Refinement.quota_credit_spec"
+          ]
+        },
+        {
+          "id": "objects::QuotaRecord::split",
+          "statement": "QuotaRecordSplit: objects::QuotaRecord::split returns what its specification gives, related by the representation of the value types, or fails with the error that it gives in the same order and writes nothing, for every input of its machine widths under the premises of the proof path",
+          "theorems": [
+            "Krepi.Proofs.Objects.Refinement.Quota.quotaRecordSplit",
+            "Krepi.Proofs.Objects.Refinement.quota_split_spec",
+            "Krepi.Proofs.Objects.Refinement.split_index_spec"
+          ]
+        },
+        {
+          "id": "objects::QuotaRecord::merge",
+          "statement": "QuotaRecordMerge: objects::QuotaRecord::merge returns what its specification gives, related by the representation of the value types, or fails with the error that it gives in the same order and writes nothing, for every input of its machine widths under the premises of the proof path",
+          "theorems": [
+            "Krepi.Proofs.Objects.Refinement.Quota.quotaRecordMerge",
+            "Krepi.Proofs.Objects.Refinement.holds_split_usage_spec",
+            "Krepi.Proofs.Objects.Refinement.quota_merge_spec",
+            "Krepi.Proofs.Objects.Refinement.quota_merged_spec",
+            "Krepi.Proofs.Objects.Refinement.quota_no_limit_spec",
+            "Krepi.Proofs.Objects.Refinement.quota_used_spec"
+          ]
+        },
+        {
+          "id": "objects::QuotaRecord::start_root",
+          "statement": "QuotaRecordStartRoot: objects::QuotaRecord::start_root returns what its specification gives, related by the representation of the value types, or fails with the error that it gives in the same order and writes nothing, for every input of its machine widths under the premises of the proof path",
+          "theorems": [
+            "Krepi.Proofs.Objects.Refinement.Quota.quotaRecordStartRoot",
+            "Krepi.Proofs.Objects.Refinement.quota_clear_spec",
+            "Krepi.Proofs.Objects.Refinement.quota_only_limit_spec",
+            "Krepi.Proofs.Objects.Refinement.quota_start_root_spec",
+            "Krepi.Proofs.Objects.Refinement.split_items_clear_spec"
+          ]
+        },
+        {
+          "id": "objects::WriteSet::stage",
+          "statement": "WriteSetStage: objects::WriteSet::stage returns what its specification gives, related by the representation of the value types, or fails with the error that it gives in the same order and writes nothing, for every input of its machine widths under the premises of the proof path",
+          "theorems": [
+            "Krepi.Proofs.Objects.Refinement.WriteSet.writeSetStage",
+            "Krepi.Proofs.Objects.Refinement.stage_in_spec",
+            "Krepi.Proofs.Objects.Refinement.stage_spec",
+            "Krepi.Proofs.Objects.Refinement.table_item_spec"
+          ]
+        },
+        {
+          "id": "objects::WriteSet::commit",
+          "statement": "WriteSetCommit: objects::WriteSet::commit returns what its specification gives, related by the representation of the value types, or fails with the error that it gives in the same order and writes nothing, but empties its buffer, for every input of its machine widths under the premises of the proof path",
+          "theorems": [
+            "Krepi.Proofs.Objects.Refinement.WriteSet.writeSetCommit",
+            "Krepi.Proofs.Objects.Refinement.commit_spec",
+            "Krepi.Proofs.Objects.Refinement.count_spec",
+            "Krepi.Proofs.Objects.Refinement.set_object_spec",
+            "Krepi.Proofs.Objects.Refinement.set_process_spec",
+            "Krepi.Proofs.Objects.Refinement.set_slot_spec",
+            "Krepi.Proofs.Objects.Refinement.store_slot_spec",
+            "Krepi.Proofs.Objects.Refinement.store_spec",
+            "Krepi.Proofs.Objects.Refinement.write_back_loop_spec",
+            "Krepi.Proofs.Objects.Refinement.write_back_spec"
+          ]
+        },
+        {
+          "id": "objects::WriteSet::discard",
+          "statement": "WriteSetDiscard: objects::WriteSet::discard returns what its specification gives, related by the representation of the value types, or fails with the error that it gives in the same order and writes nothing, for every input of its machine widths under the premises of the proof path",
+          "theorems": [
+            "Krepi.Proofs.Objects.Refinement.WriteSet.writeSetDiscard",
+            "Krepi.Proofs.Objects.Refinement.discard_spec"
+          ]
+        },
+        {
+          "id": "objects::ObjectTable::counts",
+          "statement": "ObjectTableCounts: objects::ObjectTable::counts returns what its specification gives, related by the representation of the value types, or fails with the error that it gives in the same order and writes nothing, for every input of its machine widths under the premises of the proof path",
+          "theorems": [
+            "Krepi.Proofs.Objects.Refinement.Table.objectTableCounts",
+            "Krepi.Proofs.Objects.Refinement.counts_spec"
+          ]
+        },
+        {
+          "id": "objects::QuotaRecord::usage",
+          "statement": "QuotaRecordUsage: objects::QuotaRecord::usage returns what its specification gives, related by the representation of the value types, or fails with the error that it gives in the same order and writes nothing, for every input of its machine widths under the premises of the proof path",
+          "theorems": [
+            "Krepi.Proofs.Objects.Refinement.Quota.quotaRecordUsage",
+            "Krepi.Proofs.Objects.Refinement.quota_usage_spec"
+          ]
+        }
+      ],
+      "mutants": [
+        {
+          "name": "zero-capacity-accepted",
+          "file": "src/objects/capacities.rs",
+          "find": "        self.processes >= 1\n            && self.threads >= 1\n",
+          "replace": "        self.threads >= 1\n",
+          "fails": [
+            "Krepi.Proofs.Objects.Refinement.Capacities.validateCapacities",
+            "Krepi.Proofs.Objects.Refinement.capacities_valid_spec",
+            "Krepi.Proofs.Objects.Refinement.validate_capacities_spec"
+          ]
+        },
+        {
+          "name": "check-five-without-others",
+          "file": "src/objects/capacities.rs",
+          "find": "(&self, others: u64) -> Option<u64> {\n        let processes = self.processes as u64;\n        let total = add(pages_of(processes, PROCESS_SLOT_BYTES), others);\n",
+          "replace": "(&self, _others: u64) -> Option<u64> {\n        let processes = self.processes as u64;\n        let total = add(pages_of(processes, PROCESS_SLOT_BYTES), 0);\n",
+          "fails": [
+            "Krepi.Proofs.Objects.Refinement.Capacities.validateCapacities",
+            "Krepi.Proofs.Objects.Refinement.capacities_required_pages_spec",
+            "Krepi.Proofs.Objects.Refinement.validate_capacities_spec"
+          ]
+        },
+        {
+          "name": "root-limits-full-capacity",
+          "file": "src/objects/capacities.rs",
+          "find": "        let processes = ordinary(self.processes, self.reserved_processes);\n",
+          "replace": "        let processes = self.processes;\n",
+          "fails": [
+            "Krepi.Proofs.Objects.Refinement.Capacities.capacitiesRootLimits",
+            "Krepi.Proofs.Objects.Refinement.capacities_root_limits_spec"
+          ]
+        },
+        {
+          "name": "new-pool-numbers-wrap",
+          "file": "src/objects/table.rs",
+          "find": "            None => return Err(ObjectError::InvalidConfiguration),\n",
+          "replace": "            None => {}\n",
+          "fails": [
+            "Krepi.Proofs.Objects.Refinement.Table.objectTableNew",
+            "Krepi.Proofs.Objects.Refinement.new_spec"
+          ]
+        },
+        {
+          "name": "new-directory-free",
+          "file": "src/objects/table.rs",
+          "find": "                state: SlotState::Allocated(ObjectOwner::Kernel),\n",
+          "replace": "                state: SlotState::Free,\n",
+          "fails": [
+            "Krepi.Proofs.Objects.Refinement.Table.objectTableNew",
+            "Krepi.Proofs.Objects.Refinement.new_spec"
+          ]
+        },
+        {
+          "name": "resolve-unchecked-index",
+          "file": "src/objects/table.rs",
+          "find": "    if slot >= capacity(&view.capacities, pool) {\n        return None;\n    }\n    let index = slot as usize;\n",
+          "replace": "    let index = slot as usize;\n",
+          "fails": [
+            "Krepi.Proofs.Objects.Refinement.Table.objectTableResolve",
+            "Krepi.Proofs.Objects.Refinement.resolve_in_spec",
+            "Krepi.Proofs.Objects.Refinement.slot_in_spec"
+          ]
+        },
+        {
+          "name": "resolve-ignores-generation",
+          "file": "src/objects/table.rs",
+          "find": "            if live_at(slot, reference.generation) {\n",
+          "replace": "            if is_allocated(slot.state) {\n",
+          "fails": [
+            "Krepi.Proofs.Objects.Refinement.Table.objectTableResolve",
+            "Krepi.Proofs.Objects.Refinement.resolve_in_spec",
+            "Krepi.Proofs.Objects.Refinement.resolve_spec"
+          ]
+        },
+        {
+          "name": "resolve-bound-inclusive",
+          "file": "src/objects/table.rs",
+          "find": "    if slot >= capacity(&view.capacities, pool) {\n",
+          "replace": "    if slot > capacity(&view.capacities, pool) {\n",
+          "fails": [
+            "Krepi.Proofs.Objects.Refinement.Table.objectTableResolve",
+            "Krepi.Proofs.Objects.Refinement.resolve_in_spec",
+            "Krepi.Proofs.Objects.Refinement.slot_in_spec"
+          ]
+        },
+        {
+          "name": "choose-control-ordinary-first",
+          "file": "src/objects/table.rs",
+          "find": "        AllocClass::Control => match lowest_free(view, pool, ordinary, capacity) {\n            Some(slot) => Some(slot),\n            None => lowest_free(view, pool, 0, ordinary),\n",
+          "replace": "        AllocClass::Control => match lowest_free(view, pool, 0, ordinary) {\n            Some(slot) => Some(slot),\n            None => lowest_free(view, pool, ordinary, capacity),\n",
+          "fails": [
+            "Krepi.Proofs.Objects.Refinement.Table.objectTableChoose",
+            "Krepi.Proofs.Objects.Refinement.choose_in_spec",
+            "Krepi.Proofs.Objects.Refinement.choose_spec"
+          ]
+        },
+        {
+          "name": "choose-retired-as-free",
+          "file": "src/objects/table.rs",
+          "find": "fn lowest_free_process(slots: &[ProcessSlot], lo: u32, hi: u32) -> Option<u32> {\n    let mut index = lo as usize;\n    while index < hi as usize && index < slots.len() {\n        if is_free(slots[index].state) {\n",
+          "replace": "fn lowest_free_process(slots: &[ProcessSlot], lo: u32, hi: u32) -> Option<u32> {\n    let mut index = lo as usize;\n    while index < hi as usize && index < slots.len() {\n        if !is_allocated(slots[index].state) {\n",
+          "fails": [
+            "Krepi.Proofs.Objects.Refinement.Table.objectTableChoose",
+            "Krepi.Proofs.Objects.Refinement.lowest_free_process_loop_spec",
+            "Krepi.Proofs.Objects.Refinement.lowest_free_process_spec",
+            "Krepi.Proofs.Objects.Refinement.lowest_free_spec"
+          ]
+        },
+        {
+          "name": "choose-ordinary-into-tail",
+          "file": "src/objects/table.rs",
+          "find": "        AllocClass::Ordinary => lowest_free(view, pool, 0, ordinary),\n",
+          "replace": "        AllocClass::Ordinary => match lowest_free(view, pool, 0, ordinary) {\n            Some(slot) => Some(slot),\n            None => lowest_free(view, pool, ordinary, capacity),\n        },\n",
+          "fails": [
+            "Krepi.Proofs.Objects.Refinement.Table.objectTableChoose",
+            "Krepi.Proofs.Objects.Refinement.choose_in_spec",
+            "Krepi.Proofs.Objects.Refinement.choose_spec"
+          ]
+        },
+        {
+          "name": "occupy-allocated-slot",
+          "file": "src/objects/table.rs",
+          "find": "    if !is_free(copy.state) {\n        return Err(ObjectError::InvalidState);\n    }\n    let record = if",
+          "replace": "    let record = if",
+          "fails": [
+            "Krepi.Proofs.Objects.Refinement.Table.objectTableOccupy",
+            "Krepi.Proofs.Objects.Refinement.occupy_copies_spec"
+          ]
+        },
+        {
+          "name": "release-generation-wraps",
+          "file": "src/objects/table.rs",
+          "find": "    let (slot, counts) = match copy.generation.checked_add(1) {\n",
+          "replace": "    let (slot, counts) = match Some(copy.generation.wrapping_add(1)) {\n",
+          "fails": [
+            "Krepi.Proofs.Objects.Refinement.Table.objectTableRelease",
+            "Krepi.Proofs.Objects.Refinement.release_copies_spec",
+            "Krepi.Proofs.Objects.Refinement.release_write_spec"
+          ]
+        },
+        {
+          "name": "release-process-with-usage",
+          "file": "src/objects/table.rs",
+          "find": "    if same_pool(pool, Pool::Process) && !only_tables(copy.record) {\n        return Err(ObjectError::InvalidState);\n    }\n    let (slot, counts)",
+          "replace": "    let (slot, counts)",
+          "fails": [
+            "Krepi.Proofs.Objects.Refinement.Table.objectTableRelease",
+            "Krepi.Proofs.Objects.Refinement.release_copies_spec",
+            "Krepi.Proofs.Objects.Refinement.release_live_spec"
+          ]
+        },
+        {
+          "name": "charge-control-bounded",
+          "file": "src/objects/quota.rs",
+          "find": "                Some(control) => {\n",
+          "replace": "                Some(control) => {\n                    if control > quota.limit {\n                        return Err(ObjectError::QuotaExceeded);\n                    }\n",
+          "fails": [
+            "Krepi.Proofs.Objects.Refinement.Quota.quotaRecordCharge",
+            "Krepi.Proofs.Objects.Refinement.quota_charge_spec"
+          ]
+        },
+        {
+          "name": "split-share-beyond-left",
+          "file": "src/objects/quota.rs",
+          "find": "        if !within(parent, share) {\n",
+          "replace": "        if share > parent.limit {\n",
+          "fails": [
+            "Krepi.Proofs.Objects.Refinement.Quota.quotaRecordSplit",
+            "Krepi.Proofs.Objects.Refinement.quota_split_spec"
+          ]
+        },
+        {
+          "name": "merge-with-usage",
+          "file": "src/objects/quota.rs",
+          "find": "        if holds_split_usage(child) {\n            return Err(ObjectError::InvalidState);\n        }\n        let processes",
+          "replace": "        let processes",
+          "fails": [
+            "Krepi.Proofs.Objects.Refinement.Quota.quotaRecordMerge",
+            "Krepi.Proofs.Objects.Refinement.quota_merge_spec"
+          ]
+        },
+        {
+          "name": "stage-replaces-copy",
+          "file": "src/objects/write_set.rs",
+          "find": "            Some(_) => return Ok(()),\n",
+          "replace": "            Some(at) => {\n                self.copies[at] = item(view, key);\n                return Ok(());\n            }\n",
+          "fails": [
+            "Krepi.Proofs.Objects.Refinement.WriteSet.writeSetStage",
+            "Krepi.Proofs.Objects.Refinement.stage_in_spec",
+            "Krepi.Proofs.Objects.Refinement.stage_spec"
+          ]
+        },
+        {
+          "name": "stage-capacity-off-by-one",
+          "file": "src/objects/write_set.rs",
+          "find": "        if self.len >= WRITE_SET_CAPACITY {\n",
+          "replace": "        if self.len > WRITE_SET_CAPACITY {\n",
+          "fails": [
+            "Krepi.Proofs.Objects.Refinement.WriteSet.writeSetStage",
+            "Krepi.Proofs.Objects.Refinement.stage_in_spec",
+            "Krepi.Proofs.Objects.Refinement.stage_spec"
+          ]
+        },
+        {
+          "name": "commit-retire-uncounted",
+          "file": "src/objects/table.rs",
+          "find": "    } else if is_allocated(old) && !is_allocated(new) {\n",
+          "replace": "    } else if is_allocated(old) && is_free(new) {\n",
+          "fails": [
+            "Krepi.Proofs.Objects.Refinement.WriteSet.writeSetCommit",
+            "Krepi.Proofs.Objects.Refinement.count_spec",
+            "Krepi.Proofs.Objects.Refinement.store_slot_spec"
+          ]
+        },
+        {
+          "name": "counts-retired-as-free",
+          "file": "src/objects/table.rs",
+          "find": "        self.counts[pool_index(pool)]\n",
+          "replace": "        let counts = self.counts[pool_index(pool)];\n        Counts {\n            free: counts.free + counts.retired,\n            allocated: counts.allocated,\n            retired: 0,\n        }\n",
+          "fails": [
+            "Krepi.Proofs.Objects.Refinement.Table.objectTableCounts",
+            "Krepi.Proofs.Objects.Refinement.counts_spec"
+          ]
+        },
+        {
+          "name": "usage-without-control",
+          "file": "src/objects/quota.rs",
+          "find": "        self.items[item_index(item)]\n",
+          "replace": "        let quota = self.items[item_index(item)];\n        ItemQuota {\n            limit: quota.limit,\n            ordinary: quota.ordinary,\n            control: 0,\n        }\n",
+          "fails": [
+            "Krepi.Proofs.Objects.Refinement.Quota.quotaRecordUsage",
+            "Krepi.Proofs.Objects.Refinement.quota_usage_spec"
+          ]
+        }
+      ],
+      "parts": [
+        {
+          "budget": 1020,
+          "mutants": [
+            "zero-capacity-accepted",
+            "check-five-without-others",
+            "root-limits-full-capacity",
+            "new-pool-numbers-wrap",
+            "new-directory-free",
+            "resolve-unchecked-index",
+            "resolve-ignores-generation",
+            "resolve-bound-inclusive",
+            "choose-control-ordinary-first",
+            "choose-retired-as-free",
+            "choose-ordinary-into-tail",
+            "occupy-allocated-slot",
+            "release-generation-wraps",
+            "release-process-with-usage",
+            "charge-control-bounded",
+            "split-share-beyond-left",
+            "merge-with-usage",
+            "stage-replaces-copy",
+            "stage-capacity-off-by-one",
+            "commit-retire-uncounted",
+            "counts-retired-as-free",
+            "usage-without-control"
+          ]
+        }
       ]
     },
     {

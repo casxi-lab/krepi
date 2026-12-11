@@ -68,7 +68,9 @@ capacities of the record, and the frozen vectors that fill a pool hold.
 - **Entry points.** `ObjectTable::new`, `choose` and `counts`.
 - **Contract.** [Object kinds and pools](contract.md#object-kinds-and-pools).
 - **Specification.** [OBJ-R01](specification.md#obj-r01) of the specification.
-- **Proof path.** The target `objects`, registered as planned ([proof path](proof.md#objects)).
+- **Proof path.** The formal target `objects`, whose obligations hold the
+  refinement theorem of each function among these entry points
+  ([proof path](proof.md#objects)).
 - **Evidence.** The frozen vectors `objects-4`, `objects-5` and `objects-6`
   as host tests, and the host test that fills the process pool and empties
   it again three times. They show the bookkeeping on the host; the QEMU boot
@@ -92,7 +94,9 @@ generations and the release of slots at $2^{64} - 1$ retires them.
   `counts`.
 - **Contract.** [Identities and generations](contract.md#identities-and-generations).
 - **Specification.** [OBJ-R02](specification.md#obj-r02) of the specification.
-- **Proof path.** The target `objects`, registered as planned ([proof path](proof.md#objects)).
+- **Proof path.** The formal target `objects`, whose obligations hold the
+  refinement theorem of each function among these entry points
+  ([proof path](proof.md#objects)).
 - **Evidence.** The frozen vectors `objects-3`, `objects-10` and
   `objects-11` as host tests, and the host tests of generations of the
   [contract](contract.md#testing-obligations). They show the rule on the
@@ -117,7 +121,9 @@ of the table compared before and after.
 - **Contract.** [Identities and generations](contract.md#identities-and-generations)
   and [Errors](contract.md#errors).
 - **Specification.** [OBJ-R03](specification.md#obj-r03) of the specification.
-- **Proof path.** The target `objects`, registered as planned ([proof path](proof.md#objects)).
+- **Proof path.** The formal target `objects`, whose obligations hold the
+  refinement theorem of each function among these entry points
+  ([proof path](proof.md#objects)).
 - **Evidence.** The frozen vectors `activation-legacy-1` to
   `activation-legacy-6`, `activation-legacy-8` to `activation-legacy-10`,
   their `activation-parallel` counterparts, and `objects-8`, as host tests.
@@ -141,7 +147,9 @@ gives the root's pair its slots.
 - **Contract.** [Identities and generations](contract.md#identities-and-generations)
   and [Determinism](contract.md#determinism).
 - **Specification.** [OBJ-R04](specification.md#obj-r04) of the specification.
-- **Proof path.** The target `objects`, registered as planned ([proof path](proof.md#objects)).
+- **Proof path.** The formal target `objects`, whose obligations hold the
+  refinement theorem of each function among these entry points
+  ([proof path](proof.md#objects)).
 - **Evidence.** The frozen vectors `objects-1`, `objects-5`, `objects-6` and
   `objects-10` as host tests.
 
@@ -167,7 +175,9 @@ and the frozen vectors hold.
   `Capacities::allocations`.
 - **Contract.** [Capacity record](contract.md#capacity-record).
 - **Specification.** [OBJ-R05](specification.md#obj-r05) of the specification.
-- **Proof path.** The target `objects`, registered as planned ([proof path](proof.md#objects)).
+- **Proof path.** The formal target `objects`, whose obligations hold the
+  refinement theorem of each function among these entry points
+  ([proof path](proof.md#objects)).
 - **Evidence.** The frozen vectors `objects-2`, `activation-legacy-2` and
   `activation-parallel-2` as host tests; the host tests of the limits, the
   order and the default records of the
@@ -194,7 +204,9 @@ the extents in use grow by at most eight.
 - **Entry points.** `Capacities::allocations` and `ObjectTable::new`.
 - **Contract.** [Storage carved at boot](contract.md#storage-carved-at-boot).
 - **Specification.** [OBJ-R06](specification.md#obj-r06) of the specification.
-- **Proof path.** The target `objects`, registered as planned ([proof path](proof.md#objects)).
+- **Proof path.** The formal target `objects`, whose obligations hold the
+  refinement theorem of each function among these entry points
+  ([proof path](proof.md#objects)).
 - **Evidence.** The host tests of the allocations of the
   [contract](contract.md#testing-obligations), and the QEMU boot with the
   default record and three cold boots with the same counts. That no entry
@@ -225,7 +237,9 @@ independent model.
   `merge`, `start_root` and `usage`, and `Capacities::root_limits`.
 - **Contract.** [Metadata quotas](contract.md#metadata-quotas).
 - **Specification.** [OBJ-R07](specification.md#obj-r07) of the specification.
-- **Proof path.** The target `objects`, registered as planned ([proof path](proof.md#objects)).
+- **Proof path.** The formal target `objects`, whose obligations hold the
+  refinement theorem of each function among these entry points
+  ([proof path](proof.md#objects)).
 - **Evidence.** The frozen vector `objects-1` as a host test, and the host
   tests of the root's limits and of an ordinary creation within the quota
   of the [contract](contract.md#testing-obligations). The creation of
@@ -250,7 +264,9 @@ and usages.
   `start_root` and `usage`, and `ObjectTable::occupy` and `release`.
 - **Contract.** [Metadata quotas](contract.md#metadata-quotas).
 - **Specification.** [OBJ-R08](specification.md#obj-r08) of the specification.
-- **Proof path.** The target `objects`, registered as planned ([proof path](proof.md#objects)).
+- **Proof path.** The formal target `objects`, whose obligations hold the
+  refinement theorem of each function among these entry points
+  ([proof path](proof.md#objects)).
 - **Evidence.** The property test of the
   [contract](contract.md#testing-obligations). It samples sequences on the
   host; it does not prove the statements for every sequence.
@@ -274,7 +290,9 @@ write set of 64 items commits, and the frozen vectors hold.
 - **Contract.** [Write-set transactions](contract.md#write-set-transactions)
   and [Check and execute](contract.md#check-and-execute).
 - **Specification.** [OBJ-R09](specification.md#obj-r09) of the specification.
-- **Proof path.** The target `objects`, registered as planned ([proof path](proof.md#objects)).
+- **Proof path.** The formal target `objects`, whose obligations hold the
+  refinement theorem of each function among these entry points
+  ([proof path](proof.md#objects)).
 - **Evidence.** The frozen vectors `objects-3`, `objects-4` and `objects-11`
   as host tests, and the host tests of the write sets of the
   [contract](contract.md#testing-obligations).
@@ -296,7 +314,9 @@ vectors hold without the prototype's counts of failures.
 - **Contract.** [Errors](contract.md#errors) and
   [Write-set transactions](contract.md#write-set-transactions).
 - **Specification.** [OBJ-R10](specification.md#obj-r10) of the specification.
-- **Proof path.** The target `objects`, registered as planned ([proof path](proof.md#objects)).
+- **Proof path.** The formal target `objects`, whose obligations hold the
+  refinement theorem of each function among these entry points
+  ([proof path](proof.md#objects)).
 - **Evidence.** The frozen vectors `objects-3`, `objects-4`, the owner and
   capacity vectors, and the host test of each error of the
   [contract](contract.md#testing-obligations).
