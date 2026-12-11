@@ -156,7 +156,7 @@ never moved into the trusted boundary to close a gap.
 | `verification/open.json` | The open obligations of the production code, generated from the `Open obligations` tables of the contracts of the components ([legacy inventory and admission](#legacy-inventory-and-admission)) | Present |
 | `verification/qualification/` | A small crate of code shapes and their expected tool outcomes (`cases.json`) | Present |
 | `verification/qualification/calibration/` | The [calibration target](#calibration-target): a workspace with a root package and a member, its Lake project with its statements and proofs, its registries, shard plan and lanes, and the lists of survivors of its source mutants in `mutants/` | Present |
-| `verification/mutants/` | The list of survivors of the source mutants of each target that has one, `<target>.json` ([source mutants and survivors](#source-mutants-and-survivors)) | Present for `fdt` and `page-tables` |
+| `verification/mutants/` | The list of survivors of the source mutants of each target that has one, `<target>.json` ([source mutants and survivors](#source-mutants-and-survivors)) | Present for `fdt`, `page-tables` and `objects` |
 | `verification/vectors/` | The frozen test vectors of the components whose contracts name them, one file for each component ([test vectors](#test-vectors)) | Present |
 | `xtask/src/formal/` | The commands of `cargo xtask formal` | `toolchain-check`, `run`, `guard`, `check`, `mutants`, `vectors`, `canary`, `impact`, `merge` and `receipt` present, the others planned |
 
@@ -983,14 +983,17 @@ measured: `qualification`, `lane/<name>` for a lane of the
 each named as its receipt names its part. It is written by hand from the
 receipts of runs on a standard `ubuntu-24.04-arm` runner, never by a run.
 The entries are those of the runs that measured the parts. Those of
-`verification/shards.json`, `qualification`, `lane/fdt`,
-`lane/page-tables` and the two parts of each of the targets `fdt` and
-`page-tables`, come from three whole runs of the gate by hand, all at the
-one commit of a measuring branch that gave each part of the two targets a
+`verification/shards.json` for `qualification`, the five lanes and the
+part of `objects` come from one manual run of the gate in three attempts,
+at the one commit of a measuring branch that gave the part of `objects` a
 budget of 3,300 s, the shard limit, and let the gate run by hand on a
-branch other than `main`: `qualification` from the first run, whose
-source mutants read its receipt, and each lane and part from the run in
-which it took the most seconds. The plan of the calibration target has
+branch other than `main`: `qualification` from the first attempt, whose
+source mutants read its receipt, and each lane and the part from the
+attempt in which it took the most seconds, the first or the third. The
+two parts of each of the targets `fdt` and `page-tables` come from three
+earlier whole runs of the gate by hand at the one commit of a measuring
+branch that gave each of those parts a budget of 3,300 s, each from the
+run in which it took the most seconds. The plan of the calibration target has
 `qualification`, `lane/calibration` and its three parts
 `target/calibration/1` to `target/calibration/3`, all of one run. Each
 entry has these fields:

@@ -42,7 +42,7 @@ no refinement here.
 | Feature | `krepi.kernel.object-table`, the [object table](../../../features/kernel/object-table.md), whose `theorems` are the refinement theorems of the roots |
 | Entries | The 8 rows of the [entry table](contract.md#entry-points), lines 93 to 100 of the contract: one target, not split, since the rows are at most 12; none is excluded, since the module has no `unsafe` code, assembly or MMIO ([open obligations](contract.md#open-obligations)) |
 | Roots | The 19 functions that the rows name, below |
-| Budget | One part, with a budget of its own ([cluster and budget](#cluster-and-budget)) |
+| Budget | One part, with a budget of 1,020 s ([cluster and budget](#cluster-and-budget)) |
 
 The roots are the full paths of the functions that the rows of the entry
 table name, in the crate `krepi_kernel` of the root package and its module
@@ -195,14 +195,12 @@ concludes the target. The budget of a part is 1.5 times the most seconds
 that the part took in three runs on the standard runner, rounded up to a
 minute, at most 1,800 s and at least 1.25 times those seconds, and the
 parts of a target have at most 7,200 s in all. The number of parts is the
-least for which no part takes more than 1,440 s. Until those runs, the part has the default budget of 1,800 s. On a Darwin
-host each mutant takes about 20 s to extract the edited code and build the
-proof modules, and the parts of the page-tables target on the standard
-runner give an estimate of 530 s to 1,090 s for the one part, below
-1,440 s.
+least for which no part takes more than 1,440 s. In the three attempts of
+one run of the gate on the standard runner the part took 633 s, 631 s and
+649 s, so it has a budget of 1,020 s.
 The lane `objects` holds the modules of the statement side and the proof
-modules of the component, with the budget of 2,400 s; a run of the lane
-took 385 s on the standard runner. The replay of the 224 cases of the
+modules of the component, with the budget of 2,400 s; in the same attempts
+it took 555 s, 546 s and 527 s. The replay of the 224 cases of the
 vector file takes 2 to 5 s on a Darwin host, a separate run of
 `cargo xtask formal vectors`.
 
