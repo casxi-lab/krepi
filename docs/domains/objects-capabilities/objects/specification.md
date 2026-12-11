@@ -20,8 +20,8 @@ chooses with `Classical.choice`, and every loop is a fold or a search over a
 list whose length the contract bounds. The modules lie below
 [`verification/Krepi/Spec/Objects/`](../../../../verification/Krepi/Spec/Objects/)
 and import Lean core and the earlier modules of the component alone. The
-[proof path](proof.md) plans the proof of the code against this
-specification, as the planned target `objects`.
+[proof path](proof.md) gives the proof of the code against this
+specification, the formal target `objects`.
 
 This page describes the modules of the state machine: the kinds, pools,
 errors and quota items; the capacity record with its checks and the storage
@@ -41,7 +41,7 @@ definition there, registered in
 [`verification/statements.json`](../../../../verification/statements.json)
 with its theorem below
 [`verification/Krepi/Proofs/Objects/`](../../../../verification/Krepi/Proofs/Objects/),
-whose proof is planned: it is `sorry` until a proof pull request proves it
+which proves it
 ([statements and proofs](../../../formal-verification.md#statements-and-proofs)).
 The witnesses that the specification is not vacuous are proved in
 `Witnesses` and, for the composed layer, at the end of `Kernel`
@@ -411,7 +411,7 @@ alone.
 each requirement, one input that the specification must accept, with the
 result that it must give, and one that it must reject, with the error or the
 broken rule. Each test is a proposition, registered in `statements.json`
-with its theorem in `Krepi.Proofs.Objects.Stp`, whose proof is planned, and
+with its theorem in `Krepi.Proofs.Objects.Stp`, which proves it, and
 quotes the words of the criterion of its requirement that it instantiates.
 The expected results are literals written from the requirements and the
 contract: counts and references of the rows of the frozen vectors, the
@@ -630,7 +630,7 @@ The rules of the contract and the definitions that state them:
 ## Requirement correspondence
 
 Each requirement, the definitions that state it, its registered statements,
-whose theorems are planned, its specification tests and its vectors. The
+whose theorems are proved, its specification tests and its vectors. The
 last row is the section of liveness, time and performance of the
 requirements, which has no ID.
 

@@ -23,11 +23,10 @@ The registries `verification/targets.json`, `verification/models.json` and
 `verification/tcb.json` and the waiver record `verification/waivers.json`
 ([waivers](#waivers)). Five specifications are registered: those of the
 device-tree, page-tables, objects, context and budget-ledger components,
-with their statements, all proved. The last three each have a planned
-target, `objects`, `context` and `budget-ledger`; the code of `objects`
-exists, and that of the other two does not exist yet
-([specifications](#specifications)). Two formal targets,
-`fdt` and `page-tables`, refine the code of the first two components
+with their statements, all proved. The last two each have a planned
+target, `context` and `budget-ledger`, whose code does not exist yet
+([specifications](#specifications)). Three formal targets, `fdt`,
+`page-tables` and `objects`, refine the code of the first three components
 against theirs
 ([proof targets](#proof-targets)); no model, library axiom, trusted item
 or waiver is registered. The pinned tools exist: the tool manifest
@@ -41,13 +40,13 @@ the gate inputs, exports them, applies their rules, runs its phases and
 writes a receipt. Its phases are the [qualification](#qualification) of
 the tools on the code shapes of the qualification crate, with the three
 proofs about them; the extraction of the [proof targets](#proof-targets),
-the two formal targets of the kernel; the [base round](#base-round), which
+the three formal targets of the kernel; the [base round](#base-round), which
 builds, audits and replays krepi's own Lean, divided between the
 qualification job and the [lanes](#lanes): the qualification proofs and
-the definitions that they use, the specifications of the device tree
-and of the page tables with their properties, their tests, the theorems
-that witness them and the refinement proofs of the two targets, and the
-specifications of the object table, of the context and of the budget
+the definitions that they use, the specifications of the device tree,
+of the page tables and of the object table with their properties, their
+tests, the theorems that witness them and the refinement proofs of the
+three targets, and the specifications of the context and of the budget
 ledger with their properties, their tests, their witnesses and the proofs
 of their statements; and the targets, which build and audit the proofs of
 each target in a stage of its own and then build each of its registered
@@ -82,7 +81,7 @@ both, the second in the pinned image ([vectors in CI](#vectors-in-ci)).
 ([commands](#commands)). A weekly toolchain canary runs the gate with the
 tools of Aeneas main through the steps of `cargo xtask formal canary` and
 records what they would break ([toolchain canary](#toolchain-canary)). The
-two targets prove that the code of the device-tree and page-tables
+three targets prove that the code of the device-tree, page-tables and objects
 components refines their specifications, under the premises of their proof
 paths. The cases taken from the CAS project expect what the pinned tools
 give; for 27 of them this differs from the expectation recorded with the
@@ -99,7 +98,7 @@ job](#ci-job)). Everything else on this page is planned: further
 specifications and targets and the other commands of `cargo xtask formal`.
 They are set up by porting the tooling of the CAS project and the
 prototype tree, and this page changes with them. Of the kernel, only the
-code of those two components is proved; the rest is open obligations
+code of those three components is proved; the rest is open obligations
 ([legacy inventory and admission](#legacy-inventory-and-admission)).
 
 Proofs of the prototype are proofs about that code.
@@ -4438,7 +4437,11 @@ a structure that holds a mutable slice for each pool
 (`table-of-mut-slices`) and the forms of it that the tools reject
 (`shared-table-read`, `shared-table-join`, `shared-storage-lengths`), and
 a buffer of enumerations with data in the C layout
-(`repr-c-enum-buffer`). Some constructs that
+(`repr-c-enum-buffer`), with a handle of a pool, a slot and a generation
+checked through a view (`generation-handle`), a state whose variant
+carries an enumeration with data (`nested-enum-payload`) and a loop
+that writes through a table held by `&mut`
+(`loop-through-mut-table`). Some constructs that
 the prototype used, such as `Iterator::any` and `flatten`, do not translate
 into code that a proof can rely on; the
 [provable Rust subset](conventions/provable-subset.md) lists them with the
@@ -4561,12 +4564,13 @@ in a checkout are not evidence; only a run of the gate produces receipts.
 
 ## Limitations
 
-- Two formal targets are registered, those of the device-tree and
-  page-tables components; the rest of the kernel, its boot and board code,
-  its assembly and its `unsafe` sites among it, is unverified and listed as
-  open obligations. The two targets are connected by a premise of
-  page-tables on the boot memory maps that the fdt entries build, which the
-  gate does not check yet.
+- Three formal targets are registered, those of the device-tree,
+  page-tables and objects components; the rest of the kernel, its boot and
+  board code, its assembly and its `unsafe` sites among it, is unverified
+  and listed as open obligations. The targets of the device-tree and
+  page-tables components are connected by a premise of page-tables on the
+  boot memory maps that the fdt entries build, which the gate does not
+  check yet; the target of the objects component forms a cluster alone.
 - Proofs cover only registered targets. Code outside them, including code
   ported from the legacy tree, is unverified until a target proves it.
 - Sequential refinement does not cover concurrency, weak memory, `unsafe`
