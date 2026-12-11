@@ -41,8 +41,8 @@
 <text x="124" y="255" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" font-size="12" font-weight="normal" fill="#59636E" text-anchor="start">its Lean specification (items in module order)</text>
 <rect x="124" y="268" width="88" height="26" rx="5" fill="#2468C8" stroke="#2468C8" stroke-width="1.2"/>
 <text x="168.0" y="285.0" font-family="ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, 'Liberation Mono', monospace" font-size="11" font-weight="normal" fill="#FFFFFF" text-anchor="middle">fdt</text>
-<rect x="220" y="268" width="88" height="26" rx="5" fill="#EAF2FC" stroke="#2468C8" stroke-width="1.2"/>
-<text x="264.0" y="285.0" font-family="ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, 'Liberation Mono', monospace" font-size="11" font-weight="normal" fill="#1F2328" text-anchor="middle">objects</text>
+<rect x="220" y="268" width="88" height="26" rx="5" fill="#2468C8" stroke="#2468C8" stroke-width="1.2"/>
+<text x="264.0" y="285.0" font-family="ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, 'Liberation Mono', monospace" font-size="11" font-weight="normal" fill="#FFFFFF" text-anchor="middle">objects</text>
 <rect x="316" y="268" width="88" height="26" rx="5" fill="#EAF2FC" stroke="#2468C8" stroke-width="1.2" stroke-dasharray="5 4"/>
 <text x="360.0" y="285.0" font-family="ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, 'Liberation Mono', monospace" font-size="11" font-weight="normal" fill="#1F2328" text-anchor="middle">context</text>
 <rect x="412" y="268" width="88" height="26" rx="5" fill="#FFFFFF" stroke="#818B98" stroke-width="1.2" stroke-dasharray="5 4"/>
