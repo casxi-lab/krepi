@@ -15,8 +15,8 @@ creation of a process by the kernel domain in a table of two process and two
 thread slots, through `choose`, `stage`, `occupy` and `commit`, its
 resolution by handle and a stale literal reference; an armed `commit`, a
 release and a discarded buffer; the checks of the capacity record and the
-root's limits; free records with a split, a charge and a refused merge; and
-requests that are not run. Nothing here computes an expected value.
+root's limits; free records with a split, a charge and a refused merge, and
+one in the starting state of a process; and requests that are not run. Nothing here computes an expected value.
 -/
 
 namespace Krepi.SpecTests.Objects.DrtTests
@@ -183,6 +183,20 @@ def records (h0 h1 : String) : String := EMPTY ++ "h0:" ++ h0 ++ ";h1:" ++ h1
     ok r#""usage":"2.1.0""#
       (records "1.0.0,1.0.0,1.0.0,0.0.0,8.0.0,4.0.0,0.0.0" "2.1.0,0.0.0,0.0.0,0.0.0,0.0.0,0.0.0,0.0.0")]
 
+-- A free record in the starting state of a process of one capability slot
+-- and a table pool of 32 pages: a check and a charge of the one capability
+-- slot, a second check refused, and a credit of the page-table pages.
+#guard
+  let charged := EMPTY ++ "h0:0.0.0,0.0.0,0.0.0,1.1.0,0.0.0,0.0.0,32.32.0"
+  session
+    [r#"{"op":"start_record","args":{"capability_slots":1,"table_pool":32}}"#,
+      r#"{"op":"QuotaRecord::check","args":{"record":"h0","item":"capability_slots","n":1}}"#,
+      r#"{"op":"QuotaRecord::charge","args":{"record":"h0","item":"capability_slots","n":1,"class":"ordinary"}}"#,
+      r#"{"op":"QuotaRecord::check","args":{"record":"h0","item":"capability_slots","n":1}}"#,
+      r#"{"op":"QuotaRecord::credit","args":{"record":"h0","item":"page_table_pages","n":32,"class":"ordinary"}}"#] ==
+  [ok r#""handle":"h0""# (EMPTY ++ "h0:" ++ START), ok "" (EMPTY ++ "h0:" ++ START), ok "" charged,
+    err "QuotaExceeded" charged, ok "" (EMPTY ++ "h0:0.0.0,0.0.0,0.0.0,1.1.0,0.0.0,0.0.0,32.0.0")]
+
 -- Requests that are not run: a line that is not JSON, numbers with an
 -- exponent and a sign, which `Json.parse` never sees, an unknown operation,
 -- an entry of the table before `ObjectTable::new`, also with an exponent in
@@ -196,13 +210,13 @@ def records (h0 h1 : String) : String := EMPTY ++ "h0:" ++ h0 ++ ";h1:" ++ h1
     bad "table" EMPTY, bad "args" EMPTY, bad "handle" EMPTY]
 
 -- The operations: the 19 entries of the entry table, in its order, then the
--- two of the driver.
+-- three of the driver.
 #guard OPS.map (·.1) ==
   ["objects::validate_capacities", "Capacities::allocations", "Capacities::root_limits",
     "ObjectTable::new", "ObjectTable::resolve", "ObjectTable::choose", "ObjectTable::occupy",
     "ObjectTable::release", "QuotaRecord::check", "QuotaRecord::charge", "QuotaRecord::credit",
     "QuotaRecord::split", "QuotaRecord::merge", "QuotaRecord::start_root", "WriteSet::stage",
     "WriteSet::commit", "WriteSet::discard", "ObjectTable::counts", "QuotaRecord::usage", "seq",
-    "record"]
+    "record", "start_record"]
 
 end Krepi.SpecTests.Objects.DrtTests

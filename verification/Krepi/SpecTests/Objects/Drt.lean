@@ -20,8 +20,9 @@ states an entry again, and nothing imports the generated definitions.
 The world is the object table, none before `ObjectTable::new` succeeds; the
 write-set buffer and the audit counters of the one CPU; and the values of
 the handles: the references that `occupy` returned and the free quota
-records, which the operation `record` makes with every limit and usage 0
-and which the quota entries take and change. The quota entries take free
+records, which the operation `record` makes with every limit and usage 0 and
+the operation `start_record` with the starting state of the record of a
+process, `QuotaRecord.start`, and which the quota entries take and change. The quota entries take free
 records only, never the records of the copies of a buffer. The sizes and
 the owner identities that the specification takes as parameters come with
 the request, and the storage of `ObjectTable::new` is the number of slots
@@ -116,8 +117,9 @@ def POINTS : List (String × Bool) := [("none", false), ("armed", true)]
 /-- The operations: the 19 entries of the entry table, by the names of the
 first column of the table of entries of the component, with the parameter
 names of their functions and the parameters of the specification that the
-code fixes, `sizes` and `owners`; then `seq`, which empties the world, and
-`record`, which makes a free record. -/
+code fixes, `sizes` and `owners`; then `seq`, which empties the world,
+`record`, which makes a free record of 0, and `start_record`, with the
+parameters of `QuotaRecord.start`, which makes one in its starting state. -/
 def OPS : List (String × List String) :=
   [("objects::validate_capacities", ["bytes", "free", "table_pool", "cpus", "others", "sizes"]),
     ("Capacities::allocations", ["capacities", "sizes", "owners"]),
@@ -139,7 +141,8 @@ def OPS : List (String × List String) :=
     ("ObjectTable::counts", ["pool"]),
     ("QuotaRecord::usage", ["record", "item"]),
     ("seq", ["seed"]),
-    ("record", [])]
+    ("record", []),
+    ("start_record", ["capability_slots", "table_pool"])]
 
 /-! ## Values as text -/
 
@@ -492,6 +495,9 @@ def run (w : World) (op : String) (a : Args) : Decode (World × Answer) := do
     pure ({}, .ok [])
   | "record" =>
     let (w', h) := w.hold (.record .zero)
+    pure (w', .ok [("handle", .str h)])
+  | "start_record" =>
+    let (w', h) := w.hold (.record (QuotaRecord.start (← u64 a "capability_slots") (← u64 a "table_pool")))
     pure (w', .ok [("handle", .str h)])
   | _ => throw "op"
 
