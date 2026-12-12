@@ -25,7 +25,9 @@ and which the quota entries take and change. The quota entries take free
 records only, never the records of the copies of a buffer. The sizes and
 the owner identities that the specification takes as parameters come with
 the request, and the storage of `ObjectTable::new` is the number of slots
-of each carved pool.
+of each carved pool. A later `ObjectTable::new` that would succeed is not
+run, since a boot builds its table once; one that the contract refuses
+answers its error.
 
 A request names an operation and its arguments; the response holds `ok`
 with the fields of the result, `err` with the name of the error of the
@@ -430,7 +432,9 @@ def run (w : World) (op : String) (a : Args) : Decode (World × Answer) := do
     pure (w, .ok [("limits", .str (limitsText r))])
   | "ObjectTable::new" =>
     let r := ObjectTable.new (← capsArg a) (← u64 a "first") (← storageArg a)
-    pure (answer w r fun t => ({ w with table := some t }, []))
+    match r, w.table with
+    | .ok _, some _ => throw "table"
+    | _, _ => pure (answer w r fun t => ({ w with table := some t }, []))
   | "ObjectTable::resolve" =>
     let r := (← tableOf w).resolve (← refArg w a "reference") (← named KINDS a "kind")
     pure (answer w r fun s => (w, [("slot", .str (slotText s))]))
