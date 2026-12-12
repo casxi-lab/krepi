@@ -29,44 +29,53 @@ use krepi_kernel::context::Context;
 /// The value of `CNTKCTL_EL1` that [`write_controls`] writes: `EL0VCTEN`,
 /// bit 1, so that EL0 reads `CNTVCT_EL0` and `CNTFRQ_EL0`, and every other
 /// field 0.
-pub const COUNTER_CONTROL: u64 = 0x2;
+#[cfg(all(target_arch = "aarch64", target_os = "none"))]
+const COUNTER_CONTROL: u64 = 0x2;
 
 /// The value of `PMUSERENR_EL0` that [`write_controls`] writes: every
 /// access of EL0 to the performance monitors traps.
-pub const MONITOR_CONTROL: u64 = 0x0;
+#[cfg(all(target_arch = "aarch64", target_os = "none"))]
+const MONITOR_CONTROL: u64 = 0x0;
 
 /// The value of `MDSCR_EL1` that [`write_controls`] writes: `TDCC`, bit 12,
 /// so that the debug communications channel traps at EL0, and no breakpoint,
 /// watchpoint or software step.
-pub const DEBUG_CONTROL: u64 = 0x1000;
+#[cfg(all(target_arch = "aarch64", target_os = "none"))]
+const DEBUG_CONTROL: u64 = 0x1000;
 
 /// The bits of `SCTLR_EL1` that govern EL0 and that [`write_controls`]
 /// clears: `UMA`, `SA0`, `UCT`, `DZE`, `nTWI`, `nTWE`, `E0E` and `UCI`.
-pub const SYSTEM_CONTROL_CLEAR: u64 = 0x0505_c210;
+#[cfg(any(test, all(target_arch = "aarch64", target_os = "none")))]
+const SYSTEM_CONTROL_CLEAR: u64 = 0x0505_c210;
 
 /// The bits of `SCTLR_EL1` that [`write_controls`] sets among those of
 /// [`SYSTEM_CONTROL_CLEAR`]: `SA0`, `UCT`, `DZE`, `nTWE` and `UCI`.
-pub const SYSTEM_CONTROL_SET: u64 = 0x0404_c010;
+#[cfg(any(test, all(target_arch = "aarch64", target_os = "none")))]
+const SYSTEM_CONTROL_SET: u64 = 0x0404_c010;
 
 /// The value of `SCTLR_EL1` that [`write_controls`] writes over `current`:
 /// the bits of [`SYSTEM_CONTROL_CLEAR`] cleared, those of
 /// [`SYSTEM_CONTROL_SET`] set, and every other bit kept.
-pub const fn system_control(current: u64) -> u64 {
+#[cfg(any(test, all(target_arch = "aarch64", target_os = "none")))]
+const fn system_control(current: u64) -> u64 {
     (current & !SYSTEM_CONTROL_CLEAR) | SYSTEM_CONTROL_SET
 }
 
 /// The operand of `TLBI ASIDE1` for `asid`: the ASID in bits 48 to 63.
-pub const fn asid_operand(asid: u16) -> u64 {
+#[cfg(any(test, all(target_arch = "aarch64", target_os = "none")))]
+const fn asid_operand(asid: u16) -> u64 {
     (asid as u64) << 48
 }
 
 /// `ASIDBits`, bits 4 to 7, of a value of `ID_AA64MMFR0_EL1`.
-pub const fn asid_bits(features: u64) -> u64 {
+#[cfg(any(test, all(target_arch = "aarch64", target_os = "none")))]
+const fn asid_bits(features: u64) -> u64 {
     (features >> 4) & 0xf
 }
 
 /// `AS`, bit 36, of a value of `TCR_EL1`.
-pub const fn asid_size(translation: u64) -> u64 {
+#[cfg(any(test, all(target_arch = "aarch64", target_os = "none")))]
+const fn asid_size(translation: u64) -> u64 {
     (translation >> 36) & 1
 }
 
@@ -97,19 +106,22 @@ unsafe extern "C" {
     ///
     /// Every exception is masked. `context` is the saved context of the
     /// thread that is to run, aligned to 16 bytes and mapped for reads and
-    /// writes at EL1 under `ttbr0` as before it, and no reference to it is
-    /// used after the call. `ttbr0` is the value that `Space::ttbr0` gives
-    /// for the address space of the thread's process, whose tables map the
-    /// kernel as the lower kernel set does, with the executing CPU in the
-    /// CPU record of that address space. `stack_top` is the top of the
-    /// kernel stack of the executing CPU, whose frames the call abandons.
-    pub fn __el0_return(context: *const Context, ttbr0: u64, stack_top: u64) -> !;
+    /// writes at EL1 under `ttbr0` as before it, outside the kernel stack
+    /// whose frames the call abandons, since the next entry writes below
+    /// its top; the entry writes the context through the same pointer, and
+    /// no reference to it is used after the call. `ttbr0` is the value that
+    /// `Space::ttbr0` gives for the address space of the thread's process,
+    /// whose tables map the kernel as the lower kernel set does, with the
+    /// executing CPU in the CPU record of that address space. `stack_top`
+    /// is the top of the kernel stack of the executing CPU, aligned to 16
+    /// bytes, whose frames the call abandons.
+    pub fn __el0_return(context: *mut Context, ttbr0: u64, stack_top: u64) -> !;
 }
 
 /// Writes the EL0 controls of the executing CPU: `CNTKCTL_EL1`,
-/// `PMUSERENR_EL0` and `MDSCR_EL1` whole, with [`COUNTER_CONTROL`],
-/// [`MONITOR_CONTROL`] and [`DEBUG_CONTROL`], and the eight bits of
-/// `SCTLR_EL1` that govern EL0 by [`system_control`], then executes `ISB`.
+/// `PMUSERENR_EL0` and `MDSCR_EL1` whole, with `COUNTER_CONTROL`,
+/// `MONITOR_CONTROL` and `DEBUG_CONTROL`, and the eight bits of
+/// `SCTLR_EL1` that govern EL0 by `system_control`, then executes `ISB`.
 ///
 /// # Safety
 ///
