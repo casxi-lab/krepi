@@ -135,11 +135,11 @@ never moved into the trusted boundary to close a gap.
 | `verification/tooling/` | Reviewed tool patches, named by the manifest, and their license texts | Present |
 | `verification/image/` | The recipe of the image that holds the pinned tools, the list of its third-party notices, and the check of the built image as a user other than root ([image](#image)) | Present |
 | `verification/image-pin.json` | The published image that the CI jobs of the gate and the formal step of `cargo xtask check` run, by its digest ([image pin](#image-pin)) | Present |
-| `verification/lakefile.toml`, `lean-toolchain`, `lake-manifest.json` | The Lake project of the hand-written Lean and of the generated definitions, with the Lean toolchain and the packages of the Lake lock of the Aeneas Lean library ([qualification](#qualification)), and the library `KrepiRoot` of the root module that the [base round](#base-round) writes | Present |
+| `verification/lakefile.toml`, `lean-toolchain`, `lake-manifest.json` | The Lake project of the hand-written Lean and of the generated definitions, with the Lean toolchain and the packages of the Lake lock of the Aeneas Lean library ([qualification](#qualification)), the library `KrepiRoot` of the root module that the [base round](#base-round) writes, and the executable `krepiDrtObjects` of the [driver](#driver) of the differential random tests of `objects` | Present |
 | `verification/extraction.toml` | How Charon compiles each extracted crate ([extraction](#extraction)) | Present |
 | `verification/Krepi/Spec/` | Specifications written from requirements, registered in `targets.json`; a component with a directory below [subject domains](domains/README.md) describes its own in the `specification.md` there, where it has one | Present |
 | `verification/Krepi/SpecProperties/` | The invariants and the cross-cutting properties of the specifications, stated on them as statements ([specifications](#specifications)) | Present |
-| `verification/Krepi/SpecTests/` | The specification tests, stated as statements, the builders of their inputs and the replay of the frozen test vectors of each component ([test vectors](#test-vectors)) | Present |
+| `verification/Krepi/SpecTests/` | The specification tests, stated as statements, the builders of their inputs and the replay of the frozen test vectors of each component ([test vectors](#test-vectors)), and the driver of the [differential random tests](#differential-random-tests) of `objects` with its self-tests | Present |
 | `verification/Krepi/Statements/` | Statements: the propositions that registered theorems prove ([statements and proofs](#statements-and-proofs)) | Present |
 | `verification/Krepi/Proofs/` | Proofs of statements and refinement proofs of production targets; the only directory of the Lake project outside the statement side ([statements and proofs](#statements-and-proofs)) | Present |
 | `verification/Krepi/Models/` | Lean models of items that proofs reach without extracting them, and their differential check | Planned |
@@ -771,6 +771,11 @@ others are planned.
 `cargo xtask check` does not run the gate, which needs the pinned tools;
 its formal step runs `cargo xtask formal check` and
 `cargo xtask formal vectors` ([vectors in CI](#vectors-in-ci)).
+Lake, not a command of `cargo xtask formal`, builds the driver of the
+differential random tests of `objects`: `lake build --wfail krepiDrtObjects`
+in `verification/` with the pinned tools, and
+`.lake/build/bin/krepiDrtObjects` answers the requests on its standard input
+([driver](#driver)).
 CI runs the gate as its parts and their merge when the label `full-check`
 is added to a pull request to `main` whose change affects it, on a manual
 run of `main` and once a week, and four jobs judge the record of the merge
@@ -4119,8 +4124,10 @@ its module name, with Lean core and the statement side only. It is a test,
 not a theorem: `#guard` is allowed, it builds with `--wfail`, and the
 [source rules](#source-rules) apply to it, so `native_decide` is refused. It
 defines no `main`, which would clash with others in the root module, and
-writes nothing to standard error. It lies on the statement side, so a pull
-request that changes it carries the `spec` label ([guard](#guard)).
+writes nothing to standard error; the [driver](#driver) of the differential
+random tests defines the only one, for its executable. It lies on the
+statement side, so a pull request that changes it carries the `spec` label
+([guard](#guard)).
 
 ### Run
 
@@ -4250,6 +4257,153 @@ needs the `darwin-arm64` installation at
 ```sh
 cargo test --manifest-path xtask/Cargo.toml --bin xtask -- --ignored --exact \
   formal::vectors::tests::the_fixture_replays_with_the_pinned_lean
+```
+
+## Differential random tests
+
+Differential random tests drive a host build of a component of the core and
+its Lean specification with the same random sequences of operations and
+compare them after each step
+([layout](conventions/testing.md#layout)). For the `objects` component the
+Lean side is a driver on the statement side,
+[`Krepi.SpecTests.Objects.Drt`](../verification/Krepi/SpecTests/Objects/Drt.lean),
+with its self-tests in `Krepi.SpecTests.Objects.DrtTests`; the host side in
+`kernel/src/objects/tests/`, the generator and the comparison in `xtask`,
+and their run in CI are planned.
+
+### Driver
+
+The driver imports the hand-written specification of the component and the
+JSON parser and printer of Lean core, `Lean.Data.Json.Parser` and
+`Lean.Data.Json.Printer`, and nothing generated. Its world is the object
+table, none until `ObjectTable::new` succeeds; the write-set buffer and the
+audit counters of one CPU; and the values of its handles, the references
+that `occupy` returned and the free quota records, which the operation
+`record` makes with every limit and usage 0. Each of the 19 entries of the
+[entry table](domains/objects-capabilities/objects/contract.md#entry-points)
+runs the definition of the specification that states it. The quota entries
+take free records, never the records of the copies of a buffer. The
+specification takes the sizes of the items of the eight allocations and
+their owner identities as parameters, and the request gives them; the
+storage of `ObjectTable::new` is the number of slots of each carved pool.
+
+The executable `krepiDrtObjects` of `verification/lakefile.toml` has the
+driver as its root module. Without arguments it answers each line of
+standard input with one line on standard output, flushed after each, from
+the empty world, until the end of the input, and exits with 0; with
+`--bench <n>` it answers `n` requests of a fixed cycle that starts from the
+empty world and prints `steps <n> ns <total> ns/step <mean> bytes <bytes>`;
+other arguments exit with 2. A request that is not run is a response, so a
+bad line ends nothing and the driver writes no standard error while it
+answers. Unlike a [replay module](#replay-module) the driver defines a
+top-level `main`, which a Lake executable needs; it is the only `main`
+below `verification/Krepi/`, since the root module of the
+[base round](#base-round) imports every module. It is not a default target:
+the gate builds the driver and its self-tests as modules of the library
+`Krepi` and does not link the executable.
+
+`lake build --wfail krepiDrtObjects` in `verification/`, with the
+[environment](#environment-of-tool-commands) of the tool commands and
+`artifacts/formal/lake` linked to the Aeneas library of the installation
+and its packages as in a stage, builds the executable at
+`.lake/build/bin/krepiDrtObjects`; `.lake/build/bin/krepiDrtObjects < IN`
+runs it. Locally that is the `darwin-arm64` installation at
+`artifacts/formal/tools`; in the [pinned image](#image-pin) it is
+`/opt/krepi-formal`, in a container with the flags of the gate. The image
+has no C compiler of the system: Lake compiles the C of the modules with the
+`clang` of the Lean toolchain and links with its `ld.lld`.
+
+### Requests and responses
+
+A request is one line, a JSON object of exactly two keys: `op`, the name of
+an operation, and `args`, an object of exactly its arguments. The response
+is one line, a JSON object of `state`, the
+[canonical text](#canonical-text) of the world after the request, and one
+of `ok`, an object of the fields of the result, `err`, the name of the
+error of the entry as the contract writes it, such as `StaleReference`, or
+`bad`, why the request was not run. A refused entry changes nothing but
+`commit`, which empties the buffer in both outcomes; a request that is not
+run changes nothing.
+
+| `op` | `args` | `ok` |
+| --- | --- | --- |
+| `objects::validate_capacities` | `bytes`, `free`, `table_pool`, `cpus`, `others`, `sizes` | `capacities` |
+| `Capacities::allocations` | `capacities`, `sizes`, `owners` | `allocations` |
+| `Capacities::root_limits` | `capacities`, `committed`, `loaded` | `limits` |
+| `ObjectTable::new` | `capacities`, `first`, `storage` | None; the world takes the table |
+| `ObjectTable::resolve` | `reference`, `kind` | `slot` |
+| `ObjectTable::choose` | `pool`, a number, `class` | `slot`, a number |
+| `ObjectTable::occupy` | `pool`, a number, `slot`, `owner` | `handle`, `reference` |
+| `ObjectTable::release` | `reference`, `kind` | None |
+| `QuotaRecord::check` | `record`, `item`, `n` | None |
+| `QuotaRecord::charge`, `QuotaRecord::credit` | `record`, `item`, `n`, `class` | None |
+| `QuotaRecord::split` | `parent`, `child`, `item`, a split item, `share` | None |
+| `QuotaRecord::merge` | `parent`, `child` | None |
+| `QuotaRecord::start_root` | `record`, `limits` | None |
+| `WriteSet::stage` | `key` | None |
+| `WriteSet::commit` | `point` | None |
+| `WriteSet::discard` | None | None |
+| `ObjectTable::counts` | `pool`, a name | `counts` |
+| `QuotaRecord::usage` | `record`, `item` | `usage` |
+| `seq` | `seed`, a number | None; the world is empty |
+| `record` | None | `handle`, of a new free record |
+
+The names of the entries are those of the entry table and the keys the
+parameter names of their functions, with `sizes` and `owners`, the
+parameters of the specification that the code fixes. A number is a JSON
+number and every other value a JSON string, with no white space and no
+`=`:
+
+| Value | Form |
+| --- | --- |
+| Number | Decimal digits |
+| `bytes` | Two lowercase hexadecimal digits for each byte |
+| `reference` | `r<pool>:<slot>:<generation>`; as an argument also `h<n>`, the handle of a reference |
+| `owner` | `kernel`, or a reference |
+| `record`, `parent`, `child`, `handle` | `h<n>`, the handle of a free record or of a reference, numbered from 0 in the order of their making |
+| `pool`, `kind`, `class`, `item` | The names of the [vector notation](domains/objects-capabilities/objects/specification.md#vector-notation): `process` to `device_grant`, `reply`, `vm_region`, `ordinary`, `control`, `child_processes` to `page_table_pages` |
+| `key` | `slot:<pool>:<slot>`, `counts:<pool>`, `kernel` or `other:<n>` |
+| `point` | `none`, or `armed` |
+| `capacities` | The twelve fields of the capacity record in their order, the pages of a table pool and the CPUs, joined by `/` |
+| `storage`, `limits` | The five carved pools, or the five split items, in their order, joined by `/` |
+| `sizes`, `owners` | The nine sizes of `Sizes`, or the eight identities of `OwnerIds`, in their order, joined by `/` |
+| `allocations` | `<pages>/<owner>` of the eight allocations, joined by `,` |
+| `slot` | `<state>/<generation>/<record>`, the state `free`, `retired` or the owner of an allocated slot |
+| `counts` | `<free>/<allocated>/<retired>` |
+| `usage` | `<limit>.<ordinary>.<control>` |
+
+A record is its seven items in their order, `<limit>.<ordinary>.<control>`
+each, joined by `,`. The reasons of `bad` are `line`, a line that is not
+such an object; `op`, an unknown operation; `args`, keys that are not those
+of the operation or a value that is not of its form; `table`, an entry of
+the table or of the buffer before `ObjectTable::new`; and `handle`, a
+handle of no value or of another value, or one record as both parent and
+child.
+
+### Canonical text
+
+The canonical text of a world is one line of segments separated by single
+spaces, each a fixed prefix, `=` and its content, in this order:
+
+1. with a table, for each pool in the order of the pool numbers,
+   `pool=<number>:` and its slots by slot number, `<state>/<generation>`
+   joined by `;`;
+2. with a table, `counts=` and the counts of the six pools in that order,
+   joined by `;`;
+3. `ws=` and the entries of the buffer in the order of staging,
+   `<key>><copy>` joined by `;`, where a copy is a slot, counts, a record or
+   `none`;
+4. `audit=` and the counters of the six pools,
+   `<occupied>/<released>` joined by `;`;
+5. `records=` and the free records by handle number, `h<n>:<record>`
+   joined by `;`.
+
+The values have the forms of the table above, and a list without items
+leaves its content empty. After `ObjectTable::new` of a record of every
+capacity 1 and every reserve 0 from the first pool number 1 it is:
+
+```text
+pool=1:free/1 pool=2:free/1 pool=3:free/1 pool=4:free/1 pool=5:kernel/1 pool=6:free/1 counts=1/0/0;1/0/0;1/0/0;1/0/0;0/1/0;1/0/0 ws= audit=0/0;0/0;0/0;0/0;0/0;0/0 records=
 ```
 
 ## Statements and proofs

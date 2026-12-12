@@ -444,6 +444,12 @@ them, the composed states by its `after`, `runAll` and `statesOf`.
 | [OBJ-R10](requirements.md#obj-r10) | Accepted: `OnlyCommitsCounted` | `objects-1` | 4 occupied and 3 released slots of each pool, the committed operations only |
 | [OBJ-R10](requirements.md#obj-r10) | Rejected: `FailuresLeaveNoTrace` | Six failed transitions, each with another error, among charges and credits | The state of the successes alone, every field and counter included |
 
+[`Drt.lean`](../../../../verification/Krepi/SpecTests/Objects/Drt.lean), the
+driver of the
+[differential random tests](../../../formal-verification.md#differential-random-tests),
+runs the 19 entries of this specification on sequences of requests, with its
+self-tests in `DrtTests.lean`; it states nothing.
+
 ### Witnesses
 
 [`Witnesses.lean`](../../../../verification/Krepi/Spec/Objects/Witnesses.lean):
