@@ -28,7 +28,7 @@ mod image {
 
     use crate::{common, memory};
     use krepi_arch::exception::Frame;
-    use krepi_qemu_virt::object_table::{self, DEFAULT_CAPACITIES, Record};
+    use krepi_qemu_virt::object_table::{self, DEFAULT_CAPACITIES, OTHER_PAGES, Record};
     use krepi_qemu_virt::uart;
 
     /// The record of the image: the default record with 65,536 capability
@@ -60,7 +60,8 @@ mod image {
         // boot wiring of memory turned the MMU on with the direct map of the
         // usable ranges; the free pages of the page ownership table are used
         // by nothing else, and `tree` is the tree of that wiring.
-        let _carved = unsafe { object_table::carve(tree, &mut wired, &RECORD) };
+        let _carved =
+            unsafe { object_table::carve(tree, &mut wired, &RECORD.encode(), OTHER_PAGES) };
         // Reached only when the wiring accepted the record: the case fails.
         common::check("object-table-too-large", &[false]);
         common::finish()

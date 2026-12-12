@@ -195,6 +195,14 @@
       "contract": "docs/domains/memory/address-space/contract.md"
     },
     {
+      "item": "kernel/arch/src/el0.S#el0_dispatch",
+      "kind": "assembly",
+      "verified_state": "neither",
+      "carrier": "The proof of contexts, user copies and the private VM",
+      "stage": "0.2",
+      "contract": "docs/domains/memory/address-space/contract.md"
+    },
+    {
       "item": "kernel/arch/src/el0.S#entry-mask",
       "kind": "register-state",
       "verified_state": "neither",
@@ -269,6 +277,14 @@
     {
       "item": "kernel/arch/src/el0.rs",
       "kind": "code",
+      "verified_state": "neither",
+      "carrier": "The proof of contexts, user copies and the private VM",
+      "stage": "0.2",
+      "contract": "docs/domains/memory/address-space/contract.md"
+    },
+    {
+      "item": "kernel/arch/src/el0.rs#asid_fields",
+      "kind": "unsafe",
       "verified_state": "neither",
       "carrier": "The proof of contexts, user copies and the private VM",
       "stage": "0.2",
@@ -897,6 +913,22 @@
       "carrier": "The proof of the boot and board assembly, the kernel boot and initialization code and the unsafe sites",
       "stage": "0.2",
       "contract": "docs/domains/objects-capabilities/objects/contract.md"
+    },
+    {
+      "item": "kernel/boards/qemu-virt/src/root.rs#carve_storage",
+      "kind": "unsafe",
+      "verified_state": "neither",
+      "carrier": "The proof of the boot and board assembly, the kernel boot and initialization code and the unsafe sites",
+      "stage": "0.2",
+      "contract": "docs/domains/memory/address-space/contract.md"
+    },
+    {
+      "item": "kernel/boards/qemu-virt/src/root.rs#fill_private",
+      "kind": "unsafe",
+      "verified_state": "neither",
+      "carrier": "The proof of the boot and board assembly, the kernel boot and initialization code and the unsafe sites",
+      "stage": "0.2",
+      "contract": "docs/domains/memory/address-space/contract.md"
     },
     {
       "item": "kernel/boards/qemu-virt/src/uart.rs#read",

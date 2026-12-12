@@ -40,7 +40,7 @@ const OBJECT_TESTS: &str = include_str!("../../../../src/objects/tests.rs");
 /// The boot memory map of the runner's RAM with the image and the tree, and
 /// with `firmware`.
 fn map(firmware: &[ReservedRegion]) -> MemoryPlan {
-    memory_plan(&[RAM], firmware, IMAGE, TREE).unwrap()
+    memory_plan(&[RAM], firmware, IMAGE, TREE, Span { size: 0, ..IMAGE }).unwrap()
 }
 
 /// The allocations of `pages` pages, with the owner identities of the
@@ -194,4 +194,76 @@ fn the_allocations_are_carved_low_in_their_order() {
 #[should_panic(expected = "objects: InsufficientMemory")]
 fn a_stop_names_the_component_and_its_error() {
     stop(ObjectError::InsufficientMemory)
+}
+
+/// The limits of the checks on the runner's RAM with one CPU, no pages for
+/// other holders and the ASID capacity of 8-bit ASIDs.
+fn limits() -> Limits {
+    Limits {
+        free: free_pages(&map(&[])),
+        cpus: 1,
+        others: OTHER_PAGES,
+        asids: 255,
+    }
+}
+
+/// A record whose process capacity, 256, is above the ASID capacity, 255,
+/// and that passes checks 2 to 5 stops the boot with `AsidCapacity` of the
+/// address-space component before any storage is carved: the zeroing never
+/// runs and the lowest free pages stay free, where the default record, which
+/// passes the checks, is then carved.
+#[test]
+fn a_process_capacity_above_the_asid_capacity_stops_before_any_carving() {
+    let record = Record {
+        processes: 256,
+        ..DEFAULT_CAPACITIES
+    };
+    let bytes = record.encode();
+    let limits = limits();
+    assert!(validate_capacities(&bytes, limits.free, TABLE_POOL, 1, OTHER_PAGES).is_ok());
+    assert_eq!(
+        check_record(&bytes, limits),
+        Err(CheckError::AddressSpace(AddressSpaceError::AsidCapacity))
+    );
+    let mut table = ownership(&map(&[])).unwrap();
+    let mut zeroed = 0;
+    let result = carve_record(&mut table, &bytes, limits, |_| zeroed += 1);
+    assert_eq!(
+        result.err(),
+        Some(CheckError::AddressSpace(AddressSpaceError::AsidCapacity))
+    );
+    assert_eq!(zeroed, 0);
+    let (capacities, ranges) =
+        carve_record(&mut table, &DEFAULT_CAPACITIES.encode(), limits, |_| {}).unwrap();
+    assert_eq!(capacities.allocations(), allocations(DEFAULT_PAGES));
+    assert_eq!(ranges[0].start(), 0x4010_0000);
+    let fits = Record {
+        processes: 255,
+        threads: 255,
+        ..DEFAULT_CAPACITIES
+    };
+    assert!(check_record(&fits.encode(), limits).is_ok());
+}
+
+/// A record that fails both check 5 and check 6 gets the error of check 5,
+/// `InsufficientMemory` of the objects component, the earlier check.
+#[test]
+fn a_record_that_fails_checks_5_and_6_gets_the_error_of_check_5() {
+    let record = Record {
+        processes: 256,
+        capability_slots: 65_536,
+        ..DEFAULT_CAPACITIES
+    };
+    let bytes = record.encode();
+    assert_eq!(
+        check_record(&bytes, limits()),
+        Err(CheckError::Objects(ObjectError::InsufficientMemory))
+    );
+}
+
+/// The stop of check 6 names the address-space component and its error.
+#[test]
+#[should_panic(expected = "address-space: AsidCapacity")]
+fn a_stop_of_check_6_names_the_address_space_component() {
+    stop_check(CheckError::AddressSpace(AddressSpaceError::AsidCapacity))
 }

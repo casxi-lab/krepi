@@ -16,13 +16,15 @@
 //! --message-format=json-render-diagnostics` in `kernel/`, with an
 //! `--example` for each test image of [`CASES`], with the Cargo that `CARGO`
 //! names or else `cargo` from the search path, and takes each image from the
-//! artifact message of its target. It records the output of `rustc -vV` in
-//! `kernel/` as the toolchain. `--qemu` names the QEMU executable, as for
-//! `cargo xtask qemu`.
+//! artifact message of its target. Before it, it builds the boot bundles
+//! of the test images that boot a root with [`bundle::build`], in `user/`,
+//! and the command runs with `KREPI_BUNDLES` naming their directory. It
+//! records the output of `rustc -vV` in `kernel/` as the toolchain.
+//! `--qemu` names the QEMU executable, as for `cargo xtask qemu`.
 //! The suite creates the output directory, which must not exist, with its
 //! missing parents: by default `artifacts/qemu-boot/<%Y%m%dT%H%M%SZ>-<12
 //! hex digits>` below the repository root. It holds `build.log`, the
-//! standard error of the build, a directory `<case>-<n>` for each run, which
+//! standard error of both builds, a directory `<case>-<n>` for each run, which
 //! the runner fills, for each of the cases `boot-memory`, `object-table` and
 //! `object-table-too-large` the device tree that QEMU dumps,
 //! `<case>-tree.dtb`, with QEMU's standard error in `<case>-tree.log`, and
@@ -95,6 +97,22 @@
 //! `CASXI_HALTED`, and the record must need more pages than are free by the
 //! same computation.
 //!
+//! The case `root-boot` boots the test image that boots the root program of
+//! the EL0 test harness from its boot bundle three times. Each transcript
+//! must hold the start record, the publication record of the code of the
+//! root's RX segment, `CASXI_PUBLISH start=0x<16> pages=<n>`, with the
+//! address and the pages of that segment in the boot bundle of the image,
+//! which starts at its link symbol `__boot_bundle_start` and whose
+//! directory the suite reads from the ELF file, the record of the entry to
+//! EL0, `CASXI_EL0 entry=0x<16> stack=0x<16> asid=<n>`, with the root entry
+//! of that directory, in the range of the root's segments of the
+//! address-space contract, the stack top of the root and ASID 1, the five
+//! self-checks of the root with no failure and `CASXI_RESUMED`, and the
+//! three must be identical byte for byte. Before the runs the `llvm-objdump`
+//! of the pinned toolchain disassembles `__el0_return` of the image, which
+//! must write `TTBR0_EL1` and end in `ERET` without a `TLBI`, a call or a
+//! branch out of it ([`disassembly`]).
+//!
 //! The suite exits with 0 for `PASS`, 1 for `FAIL`, 2 for `ERROR`, such as
 //! a failed build or a run that could not start, and for a usage error, 130
 //! for `INTERRUPTED` and 120 when it cannot write its own output, by the
@@ -102,7 +120,6 @@
 //! immediately before the first QEMU starts, as by the runner.
 
 use crate::console::{Console, Streams, with_process_console};
-use crate::elf;
 use crate::qemu::{Clock, Machine};
 use crate::qemu_run::{self, Input, Options};
 use crate::receipt;
@@ -113,6 +130,7 @@ use crate::serial_capture::{
 use crate::symbolize;
 use crate::timing::Timing;
 use crate::{Failure, hex};
+use crate::{bundle, disassembly, elf};
 use clap::Arg;
 use serde_json::json;
 use sha2::{Digest, Sha256};
@@ -500,6 +518,12 @@ pub enum Judgment {
     /// `InsufficientMemory`, its location and `CASXI_HALTED`; and a record
     /// that needs more pages than the same computation leaves free.
     RecordTooLarge,
+    /// The records of the test image that boots the root: the publication
+    /// of the code of its RX segment, within the boot bundle of the image,
+    /// the entry to EL0 at an address of the root's segments with the stack
+    /// top and ASID 1, then the end; the runs identical, and the return to
+    /// EL0 of the image switching the tables without a TLB invalidation.
+    RootBoot(End),
 }
 
 /// One case of the suite.
@@ -520,7 +544,7 @@ pub struct Case {
 }
 
 /// The cases of the suite, in the order in which it runs them.
-pub const CASES: [Case; 16] = [
+pub const CASES: [Case; 17] = [
     Case {
         name: CASE,
         criterion: CRITERION,
@@ -713,6 +737,20 @@ pub const CASES: [Case; 16] = [
         machine: Machine::Virt,
         runs: 1,
         judgment: Judgment::RecordTooLarge,
+    },
+    Case {
+        name: "root-boot",
+        criterion: "Three cold boots of the test image that boots the root from a read-only boot bundle give identical transcripts, in which the kernel publishes the code of each RX segment before the first return, enters EL0 at the root entry with the stack top and ASID 1, and the root's self-checks of its first registers, boot information, bundle directory, segments and virtual counter hold, without serial input",
+        image: Image::Test("root-boot"),
+        machine: Machine::Virt,
+        runs: RUNS,
+        judgment: Judgment::RootBoot(End::Resumed(&[
+            "first-registers",
+            "boot-information",
+            "bundle-directory",
+            "root-segments",
+            "virtual-counter",
+        ])),
     },
 ];
 
@@ -1001,6 +1039,150 @@ fn object_records(symbols: &[(String, u64)], tree: u64) -> Result<Vec<String>, F
         ));
     }
     Ok(records)
+}
+
+/// The records of the test image that boots the root before its
+/// self-checks: the publication of the code of its RX segment, then the
+/// entry to EL0.
+const ROOT_RECORDS: [&str; 2] = ["CASXI_PUBLISH", "CASXI_EL0"];
+
+/// The link symbols of the boot bundle of an image.
+const BUNDLE_SYMBOLS: [&str; 2] = ["__boot_bundle_start", "__boot_bundle_end"];
+
+/// The values that the directory of the boot bundle of an image gives the
+/// case that boots the root, beside the symbols of the image: the root
+/// entry, and the address and the pages of the root's one RX segment.
+const ROOT_DIRECTORY: [&str; 3] = ["root entry", "root code", "root code pages"];
+
+/// The range of the root's segments in the address-space contract,
+/// `ROOT_IMAGE_START` to `ROOT_IMAGE_END`.
+const ROOT_IMAGE: std::ops::Range<u64> = 0x40_0000_1000..0x40_001e_f000;
+
+/// The top of the root's initial stack, `ROOT_STACK_TOP`.
+const ROOT_STACK_TOP: u64 = 0x40_0020_0000;
+
+/// The ASID that the root takes, the first of an allocator that holds
+/// none.
+const ROOT_ASID: u64 = 1;
+
+/// The values of the fields of the record `line`: `<name>` and then, after
+/// a space each, every field of `fields` in order, `<field>=` with a value,
+/// `0x` and 16 lowercase hexadecimal digits for a field marked hexadecimal
+/// and else a decimal without leading zeros.
+fn record_fields<const N: usize>(
+    line: &[u8],
+    name: &str,
+    fields: [(&str, bool); N],
+) -> Result<[u64; N], Failure> {
+    let wrong = || {
+        Failure::new(format!(
+            "{} is not a {name} record of the contract's form",
+            line.escape_ascii()
+        ))
+    };
+    let text = std::str::from_utf8(line).map_err(|_| wrong())?;
+    let words: Vec<&str> = text.split(' ').collect();
+    if words.len() != N + 1 || words[0] != name {
+        return Err(wrong());
+    }
+    let value = |word: &str, (field, hexadecimal): (&str, bool)| {
+        let value = word.strip_prefix(field)?.strip_prefix('=')?;
+        if hexadecimal {
+            let digits = value.strip_prefix("0x")?;
+            let lower = |b: u8| b.is_ascii_digit() || (b'a'..=b'f').contains(&b);
+            (digits.len() == 16 && digits.bytes().all(lower))
+                .then(|| u64::from_str_radix(digits, 16).ok())
+                .flatten()
+        } else {
+            let canonical = value == "0" || !value.starts_with('0');
+            (canonical && !value.is_empty() && value.bytes().all(|b| b.is_ascii_digit()))
+                .then(|| value.parse().ok())
+                .flatten()
+        }
+    };
+    let mut values = [0; N];
+    for (slot, (word, field)) in values.iter_mut().zip(words[1..].iter().zip(fields)) {
+        *slot = value(word, field).ok_or_else(wrong)?;
+    }
+    Ok(values)
+}
+
+/// The check of the publication record `line` of an image with `symbols`:
+/// `CASXI_PUBLISH start=0x<16> pages=<n>`, with the address and the pages
+/// of the RX segment that the directory of its boot bundle gives.
+pub fn check_publication(line: &[u8], symbols: &[(String, u64)]) -> Result<(), Failure> {
+    let [start, pages] = record_fields(line, "CASXI_PUBLISH", [("start", true), ("pages", false)])?;
+    let code = address(symbols, ROOT_DIRECTORY[1])?;
+    let expected = address(symbols, ROOT_DIRECTORY[2])?;
+    require([start, pages] == [code, expected], || {
+        format!(
+            "{} does not publish the {expected} pages of the RX segment at {code:#x}",
+            line.escape_ascii()
+        )
+    })
+}
+
+/// The check of the record of the entry to EL0 `line` of an image with
+/// `symbols`: `CASXI_EL0 entry=0x<16> stack=0x<16> asid=<n>`, with the root
+/// entry of the directory of its boot bundle, in the range of the root's
+/// segments, the stack top of the root and ASID 1.
+pub fn check_root_entry(line: &[u8], symbols: &[(String, u64)]) -> Result<(), Failure> {
+    let fields = [("entry", true), ("stack", true), ("asid", false)];
+    let [entry, stack, asid] = record_fields(line, "CASXI_EL0", fields)?;
+    let root = address(symbols, ROOT_DIRECTORY[0])?;
+    let held = entry == root && ROOT_IMAGE.contains(&entry);
+    require(held && stack == ROOT_STACK_TOP && asid == ROOT_ASID, || {
+        format!(
+            "{} does not enter the root at {root:#x} with the stack top \
+             {ROOT_STACK_TOP:#x} and ASID {ROOT_ASID}",
+            line.escape_ascii()
+        )
+    })
+}
+
+/// The values of [`ROOT_DIRECTORY`] for the boot bundle `bundle` at the
+/// address `start`: the root entry of its header, and the address and the
+/// pages of its one root's segment with the access RX.
+fn root_directory(bundle: &[u8], start: u64) -> Result<[u64; 3], Failure> {
+    let field = |bytes: &[u8], at: usize, width: usize| {
+        let mut value = [0; 8];
+        value[..width].copy_from_slice(bytes.get(at..at + width)?);
+        Some(u64::from_le_bytes(value))
+    };
+    let wrong = || Failure::new("the boot bundle does not hold the directory of one RX segment");
+    let magic = bundle.starts_with(b"KREPIBB1");
+    let count = (magic.then(|| field(bundle, 12, 4)).flatten()).ok_or_else(wrong)?;
+    let entries = (bundle.get(64..64 + 48 * count as usize)).ok_or_else(wrong)?;
+    let code: Vec<[u64; 2]> = (entries.chunks(48))
+        .filter(|entry| entry[..8] == [1, 0, 0, 0, 1, 0, 0, 0])
+        .filter_map(|entry| {
+            Some([
+                start + field(entry, 8, 8)?,
+                field(entry, 24, 8)?.div_ceil(PAGE),
+            ])
+        })
+        .collect();
+    match (field(bundle, 32, 8), &code[..]) {
+        (Some(entry), [[address, pages]]) => Ok([entry, *address, *pages]),
+        _ => Err(wrong()),
+    }
+}
+
+/// The values of [`ROOT_DIRECTORY`] for the ELF file `image`, whose boot
+/// bundle is `[start, end)`, in one of its load segments.
+fn root_values(image: &Path, start: u64, end: u64) -> Result<[u64; 3], Failure> {
+    let data = std::fs::read(image).map_err(|error| file_error(image, error))?;
+    let (_, segments) = elf::load_segments(&data)?;
+    let holds = |segment: &&elf::LoadSegment| {
+        segment.address <= start && end <= segment.address + segment.file_bytes
+    };
+    let segment = (segments.iter().find(holds)).ok_or_else(|| {
+        Failure::new(format!(
+            "no load segment holds the boot bundle [{start:#x}, {end:#x})"
+        ))
+    })?;
+    let from = (segment.offset + start - segment.address) as usize;
+    root_directory(&data[from..from + (end - start) as usize], start)
 }
 
 /// The transcript of the test image `image` that the boot stops with the
@@ -1331,17 +1513,23 @@ pub fn check_records<'t>(
 /// without input; the records of its transcript; for the case of the boot
 /// memory each count record, which must be that of [`boot_counts`], and for
 /// the case of the object table each allocation record, which must be that
-/// of [`object_records`]; each expected exception record; and each
-/// self-check, which passes when the image reports no failure; then the
-/// count of runs, for the case of kernel memory the edge of its image, and
-/// for the cases of the boot memory and of the object table the identity of
-/// the transcripts. A case of the default image is judged by [`judge`], and
-/// the case of a record that does not fit by [`judge_too_large`].
+/// of [`object_records`], and for the case that boots the root its
+/// publication record, by [`check_publication`], and its record of the entry
+/// to EL0, by [`check_root_entry`]; each expected exception record; and
+/// each self-check, which passes when the image reports no failure; then
+/// the count of runs, for the case of kernel memory the edge of its image,
+/// for the cases of the boot memory, of the object table and of the boot
+/// of the root the identity of the transcripts, and for the last the
+/// `disassembly` of the return to EL0 of its image, by
+/// [`disassembly::switches_without_invalidation`]. A case of the default
+/// image is judged by [`judge`], and the case of a record that does not fit
+/// by [`judge_too_large`].
 pub fn judge_records(
     case: &Case,
     image_sha256: &str,
     symbols: &[(String, u64)],
     tree: Option<u64>,
+    disassembly: Option<&str>,
     runs: &[Run],
 ) -> Vec<Check> {
     let known =
@@ -1354,6 +1542,7 @@ pub fn judge_records(
         Judgment::Records(exceptions, end) | Judgment::KernelMemory(exceptions, end) => {
             (exceptions, end, None)
         }
+        Judgment::RootBoot(end) => (&[][..], end, None),
         Judgment::BootMemory(end) => {
             let records = known().and_then(|tree| boot_counts(symbols, tree));
             let labels = ["memory counts", "table counts"].map(str::to_string);
@@ -1371,7 +1560,11 @@ pub fn judge_records(
             (&[][..], end, Some((names, labels.to_vec(), records)))
         }
     };
-    let names: &[&str] = counts.as_ref().map_or(&[], |(names, _, _)| names);
+    let names: &[&str] = match (&counts, case.judgment) {
+        (Some((names, _, _)), _) => names,
+        (None, Judgment::RootBoot(_)) => &ROOT_RECORDS,
+        (None, _) => &[],
+    };
     let (image, machine) = (case.image.target(), case.machine);
     let mut checks = Vec::new();
     for (index, run) in runs.iter().enumerate() {
@@ -1399,6 +1592,14 @@ pub fn judge_records(
                 });
                 checks.push(Check::of(format!("run {number} {label}"), result));
             }
+        }
+        if let Judgment::RootBoot(_) = case.judgment {
+            let records = parsed.as_ref().map_err(|_| missing());
+            let publication =
+                (records.clone()).and_then(|r| check_publication(r.counts[0], symbols));
+            checks.push(Check::of(format!("run {number} publication"), publication));
+            let entry = records.and_then(|r| check_root_entry(r.counts[1], symbols));
+            checks.push(Check::of(format!("run {number} root entry"), entry));
         }
         for (position, expected) in exceptions.iter().enumerate() {
             let result = parsed
@@ -1433,15 +1634,23 @@ pub fn judge_records(
     ));
     match case.judgment {
         Judgment::KernelMemory(..) => checks.push(Check::of("image edges", check_edges(symbols))),
-        Judgment::BootMemory(_) | Judgment::ObjectTable(_) => checks.push(Check::of(
-            "identical transcripts",
-            require(
-                runs.windows(2)
-                    .all(|pair| pair[0].transcript == pair[1].transcript),
-                || "the transcripts of the runs differ".to_string(),
-            ),
-        )),
+        Judgment::BootMemory(_) | Judgment::ObjectTable(_) | Judgment::RootBoot(_) => {
+            checks.push(Check::of(
+                "identical transcripts",
+                require(
+                    runs.windows(2)
+                        .all(|pair| pair[0].transcript == pair[1].transcript),
+                    || "the transcripts of the runs differ".to_string(),
+                ),
+            ))
+        }
         Judgment::ColdBootEcho | Judgment::Records(..) | Judgment::RecordTooLarge => {}
+    }
+    if let Judgment::RootBoot(_) = case.judgment {
+        let unknown = || Failure::new("the disassembly of the image is not known");
+        let switch =
+            (disassembly.ok_or_else(unknown)).and_then(disassembly::switches_without_invalidation);
+        checks.push(Check::of("switch without TLB invalidation", switch));
     }
     checks
 }
@@ -1553,16 +1762,33 @@ pub fn build_command() -> Vec<String> {
     command
 }
 
-/// Builds the images in `kernel`, writing the standard error of the build to
-/// `log`: the record of the build and the messages of Cargo, or why the
-/// build failed.
-fn build(kernel: &Path, log: &Path) -> (Value, Result<String, Failure>) {
+/// Builds the boot bundles with [`bundle::build`] and then the images in
+/// `kernel/` of the repository `root`, with `KREPI_BUNDLES` naming their
+/// directory, writing the standard error of both builds to `log`:
+/// the record of the build and the messages of Cargo, or why the build
+/// failed.
+fn build(root: &Path, log: &Path) -> (Value, Result<String, Failure>) {
     let command = build_command();
-    let mut record =
-        json!({"command": command, "directory": "kernel", "log": BUILD_LOG, "exit_code": null});
+    let mut record = json!({
+        "bundle": {"command": bundle::build_command(), "directory": "user"},
+        "command": command,
+        "directory": "kernel",
+        "log": BUILD_LOG,
+        "exit_code": null,
+    });
+    let (bundles, mut stderr) = bundle::build(root);
+    let bundles = match bundles {
+        Ok(path) => path,
+        Err(Failure(error)) => {
+            let written = write_new(log, &stderr);
+            let failure = Failure::new(format!("{error}; see {BUILD_LOG}"));
+            return (record, written.and(Err(failure)));
+        }
+    };
     let output = Command::new(&command[0])
         .args(&command[1..])
-        .current_dir(kernel)
+        .current_dir(root.join("kernel"))
+        .env(bundle::VARIABLE, &bundles)
         .stdin(Stdio::null())
         .output();
     let output = match output {
@@ -1570,7 +1796,8 @@ fn build(kernel: &Path, log: &Path) -> (Value, Result<String, Failure>) {
         Err(error) => return (record, Err(file_error(Path::new(&command[0]), error))),
     };
     record["exit_code"] = output.status.code().into();
-    if let Err(failure) = write_new(log, &output.stderr) {
+    stderr.extend_from_slice(&output.stderr);
+    if let Err(failure) = write_new(log, &stderr) {
         return (record, Err(failure));
     }
     if !output.status.success() {
@@ -1685,6 +1912,9 @@ pub struct Subject<'s> {
     /// The size of the device tree of the machine of the case, which the
     /// cases of the boot memory and of the object table need.
     pub tree: Option<u64>,
+    /// The disassembly of the return to EL0 of the image, which the case
+    /// that boots the root needs.
+    pub disassembly: Option<&'s str>,
 }
 
 /// The input of each run of `case`: the challenge after the ready record
@@ -1700,7 +1930,8 @@ pub fn case_inputs(case: &Case) -> Vec<Input> {
         | Judgment::KernelMemory(..)
         | Judgment::BootMemory(_)
         | Judgment::ObjectTable(_)
-        | Judgment::RecordTooLarge => Vec::new(),
+        | Judgment::RecordTooLarge
+        | Judgment::RootBoot(_) => Vec::new(),
     }
 }
 
@@ -1772,7 +2003,14 @@ pub fn run_case<'a>(
             break;
         }
     }
-    let checks = judge_records(case, subject.sha256, subject.symbols, subject.tree, &runs);
+    let checks = judge_records(
+        case,
+        subject.sha256,
+        subject.symbols,
+        subject.tree,
+        subject.disassembly,
+        &runs,
+    );
     let outcome = stopped.unwrap_or(if checks.iter().all(|check| check.failure.is_none()) {
         Outcome::Pass
     } else {
@@ -1891,24 +2129,29 @@ pub fn machine_tree(
 }
 
 /// What the judgment of a case reads beside its runs: the symbols of its
-/// image and, for the cases of the boot memory and of the object table, the
-/// size of the device tree of its machine.
+/// image, for the cases of the boot memory and of the object table the size
+/// of the device tree of its machine, and for the case that boots the root
+/// the disassembly of the return to EL0 of its image.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Facts {
     pub symbols: Vec<(String, u64)>,
     pub tree: Option<u64>,
+    pub disassembly: Option<String>,
 }
 
 /// The facts of `case` for the ELF file `image`, which the suite and
 /// `cargo xtask suite` take before the runs of the case: the symbols that
-/// the case needs and, for the cases of the boot memory and of the object
-/// table, the size that [`machine_tree`] dumps into `directory` with the
-/// QEMU `qemu`.
+/// the case needs, for the cases of the boot memory and of the object
+/// table the size that [`machine_tree`] dumps into `directory` with the
+/// QEMU `qemu`, and for the case that boots the root the disassembly of
+/// [`disassembly::disassemble`] with the toolchain of the repository
+/// `root`.
 pub fn case_facts(
     case: &Case,
     image: &Path,
     qemu: Option<&Path>,
     directory: &Path,
+    root: &Path,
 ) -> Result<Facts, Failure> {
     let symbols = case_symbols(case, image)?;
     let tree = match case.judgment {
@@ -1917,7 +2160,15 @@ pub fn case_facts(
         }
         _ => None,
     };
-    Ok(Facts { symbols, tree })
+    let disassembly = match case.judgment {
+        Judgment::RootBoot(_) => Some(disassembly::disassemble(root, image)?),
+        _ => None,
+    };
+    Ok(Facts {
+        symbols,
+        tree,
+        disassembly,
+    })
 }
 
 /// A lookup of a symbol in an ELF file.
@@ -1926,8 +2177,10 @@ type Lookup = fn(&Path, &str) -> Result<u64, Failure>;
 /// The symbols that `case` needs from its image, read from the ELF file
 /// `image`: those of its exception records, each in its section or
 /// absolute, and the link symbols of the edge of the image for the cases of
-/// kernel memory and of the object table and of all its parts for the case
-/// of the boot memory, which may end their section.
+/// kernel memory and of the object table, of all its parts for the case of
+/// the boot memory and of its boot bundle for the case that boots the root,
+/// which may end their section; for the last, then, the values of
+/// [`ROOT_DIRECTORY`] that the directory of the bundle gives.
 fn case_symbols(case: &Case, image: &Path) -> Result<Vec<(String, u64)>, Failure> {
     let (sites, bounds) = match case.judgment {
         Judgment::ColdBootEcho => (Vec::new(), Vec::new()),
@@ -1935,6 +2188,7 @@ fn case_symbols(case: &Case, image: &Path) -> Result<Vec<(String, u64)>, Failure
         Judgment::KernelMemory(exceptions, _) => (symbols_of(exceptions), EDGE_SYMBOLS.to_vec()),
         Judgment::BootMemory(_) => (Vec::new(), LINK_SYMBOLS.to_vec()),
         Judgment::ObjectTable(_) | Judgment::RecordTooLarge => (Vec::new(), EDGE_SYMBOLS.to_vec()),
+        Judgment::RootBoot(_) => (Vec::new(), BUNDLE_SYMBOLS.to_vec()),
     };
     let lookups: [(Vec<&str>, Lookup); 2] =
         [(sites, elf::symbol_address), (bounds, elf::bound_address)];
@@ -1945,6 +2199,10 @@ fn case_symbols(case: &Case, image: &Path) -> Result<Vec<(String, u64)>, Failure
                 .map_err(|Failure(error)| Failure::new(format!("{name}: {error}")))?;
             symbols.push((name.to_string(), address));
         }
+    }
+    if let Judgment::RootBoot(_) = case.judgment {
+        let values = root_values(image, symbols[0].1, symbols[1].1)?;
+        symbols.extend(ROOT_DIRECTORY.map(str::to_string).into_iter().zip(values));
     }
     Ok(symbols)
 }
@@ -1991,7 +2249,7 @@ fn run(root: &Path, args: &[String], timing: &Timing, streams: &mut Streams) -> 
         "images": null,
         "cases": [],
     });
-    let (build_record, messages) = build(&kernel, &output.join(BUILD_LOG));
+    let (build_record, messages) = build(root, &output.join(BUILD_LOG));
     report["build"] = build_record;
     let targets = std::iter::once(DEFAULT_IMAGE).chain(test_images());
     let images = messages.and_then(|messages| {
@@ -2036,7 +2294,7 @@ fn run(root: &Path, args: &[String], timing: &Timing, streams: &mut Streams) -> 
                     .find(|(target, _)| *target == case.image.target())
                     .expect("every image of a case is built");
                 let mut lines = Vec::new();
-                let facts = case_facts(case, &image.path, options.qemu.as_deref(), &output);
+                let facts = case_facts(case, &image.path, options.qemu.as_deref(), &output, root);
                 let (entry, outcome) = match facts {
                     Err(Failure(error)) => {
                         lines.push(format!("{}: {}", case.name, render(&error)));
@@ -2055,6 +2313,7 @@ fn run(root: &Path, args: &[String], timing: &Timing, streams: &mut Streams) -> 
                             sha256: &image.sha256,
                             symbols: &facts.symbols,
                             tree: facts.tree,
+                            disassembly: facts.disassembly.as_deref(),
                         },
                         options.qemu.as_deref(),
                         &output,

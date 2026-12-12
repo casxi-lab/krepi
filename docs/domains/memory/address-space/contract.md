@@ -60,8 +60,8 @@ observable behaviour that these rules serve, with its evidence, is in the
   the lower region, its 1 GiB slots 256 to 511, where every page that a
   process maps at EL0 lies.
 - **Boot bundle.** The read-only segment of the kernel image between the
-  link symbols `__boot_bundle_start` and `__boot_bundle_end` (planned),
-  page aligned at both ends and holding nothing else: the boot-bundle
+  link symbols `__boot_bundle_start` and `__boot_bundle_end`, page
+  aligned at both ends and holding nothing else: the boot-bundle
   directory, the capacity record and the images of the root, the services
   and the workers
   ([boot and the resident root](../../../architecture.md#boot-and-the-resident-root)).
@@ -110,9 +110,9 @@ observable behaviour that these rules serve, with its evidence, is in the
 ## Entry points
 
 The entries of the core are in the module `address_space` of
-`krepi-kernel`; the adapter is the module `el0` of `krepi-arch`
-(planned), and each kernel image defines the Rust entry of an exception
-from EL0.
+`krepi-kernel`; the adapter is the module `el0` of `krepi-arch`, and each
+kernel image that enters EL0 defines the Rust entry of an exception from
+EL0, for which `el0.S` holds a weak default in the other images.
 
 | Entry point | Kind | Called by | Rules |
 | --- | --- | --- | --- |
@@ -120,17 +120,18 @@ from EL0.
 | `address_space::asid_capacity`, `check_processes` and `check_kernel_ranges` | Functions that write nothing, host-testable | The boot wiring, once, before it carves storage | [Address spaces and ASIDs](#address-spaces-and-asids), [EL0 address layout](#el0-address-layout) |
 | `TablePool::new`, `TablePool::pages` and `TablePool::segment`, with the value type `address_space::TablePool` | Functions that write nothing, host-testable | `pages` and `new`: the boot wiring, which carves the pool; `segment`: the boot of the root and the modules `creation` and `lifecycle` of the core (planned) of the [creation](../../objects-capabilities/creation/contract.md#entry-points) and [lifecycle](../../objects-capabilities/lifecycle/contract.md#entry-points) components | [Table pools](#table-pools) |
 | `Asids::new`, with the value types `address_space::Asids` and `AsidToken` | Function that writes nothing, host-testable | The boot wiring, once, after the checks of the capacity record | [Address spaces and ASIDs](#address-spaces-and-asids) |
-| `Asids::choose` and `Asids::take`, with the value type `address_space::AsidChoice` | A read entry and a write entry, host-testable | The module `creation` of the core (planned) of the [creation](../../objects-capabilities/creation/contract.md#entry-points) component, and the boot of the root (planned) | [Address spaces and ASIDs](#address-spaces-and-asids) |
-| `Asids::release_plan` and `Asids::release`, with the value type `address_space::ReleasePlan` | A read entry and a write entry, host-testable | The module `lifecycle` of the core (planned) of the [lifecycle](../../objects-capabilities/lifecycle/contract.md#destruction) component, in the reclamation of the address space of a process | [Address spaces and ASIDs](#address-spaces-and-asids) |
-| `Space::new`, `Space::join` and `Space::ttbr0`, with the value type `address_space::Space` | A function that writes nothing, a write entry and a value function, host-testable | `new`: the module `creation` and the boot of the root (planned); `join` and `ttbr0`: the module `dispatch` of the core (planned) of the [dispatch](../../runtime-sdk/dispatch/contract.md#the-return) component, as the composer of the return, and the boot wiring, for the first return of the root (planned) | [Address spaces and ASIDs](#address-spaces-and-asids), [Entry and return](#entry-and-return) |
+| `Asids::choose` and `Asids::take`, with the value type `address_space::AsidChoice` | A read entry and a write entry, host-testable | The module `creation` of the core (planned) of the [creation](../../objects-capabilities/creation/contract.md#entry-points) component, and the boot of the root (planned); until they exist, the test image `root-boot` of QEMU virt | [Address spaces and ASIDs](#address-spaces-and-asids) |
+| `Asids::release_plan` and `Asids::release`, with the value type `address_space::ReleasePlan` | A read entry and a write entry, host-testable | The module `lifecycle` of the core (planned) of the [lifecycle](../../objects-capabilities/lifecycle/contract.md#destruction) component, in the reclamation of the address space of a process; until that module exists, the test images of QEMU virt that reclaim one (planned) | [Address spaces and ASIDs](#address-spaces-and-asids) |
+| `Space::new`, `Space::join` and `Space::ttbr0`, with the value type `address_space::Space` | A function that writes nothing, a write entry and a value function, host-testable | `new`: the module `creation` and the boot of the root (planned); `join` and `ttbr0`: the module `dispatch` of the core (planned) of the [dispatch](../../runtime-sdk/dispatch/contract.md#the-return) component, as the composer of the return, and the boot wiring, for the first return of the root (planned); until they exist, the test image `root-boot` of QEMU virt, for all three | [Address spaces and ASIDs](#address-spaces-and-asids), [Entry and return](#entry-and-return) |
 | `address_space::check_range`, with the value types `address_space::Range` and `address_space::AddressSpaceError` | Function that writes nothing, host-testable | The user copies of the kernel and the system calls with buffer arguments (planned), in their checks | [EL0 address layout](#el0-address-layout) |
-| `address_space::classify`, with the value types `address_space::Exception` and `Cause` | Function that writes nothing, host-testable | The module `dispatch` of the core (planned) of the [dispatch](../../runtime-sdk/dispatch/contract.md#the-entry) component, at each entry from EL0 | [Exception classes](#exception-classes), [User faults](#user-faults) |
-| `Directory::parse`, `Directory::entry` and `Directory::capacity_record`, with the value types `address_space::Directory`, `Entry`, `EntryKind` and `Access` | Functions that write nothing, host-testable | `parse` and `capacity_record`: the boot wiring, once, before it carves storage; `entry`: the boot of the root (planned), and `creation::spawn_begin` (planned) of the [creation](../../objects-capabilities/creation/contract.md#child-processes) component, for the image that a request names by its index | [Boot-bundle directory](#boot-bundle-directory) |
-| `Directory::root_plan` and `BootInfo::new`, with the value types `address_space::RootPlan`, `RootMapping`, `PageSource`, `BootCapability` and `BootInfo` | Functions that write nothing, host-testable | The boot of the root (planned) | [First process and boot information](#first-process-and-boot-information), [Table pools](#table-pools) |
-| `__el0_entry` in `kernel/arch/src/el0.S` (planned) | Hardware entry, assembly | The CPU, through vectors 8 and 9 of the exception vectors, at an exception taken from EL0 | [Entry and return](#entry-and-return), [Kernel stacks and blocking](#kernel-stacks-and-blocking) |
-| `el0_dispatch` of each kernel image (planned) | Rust entry, `extern "C" fn(u64, u64, u64) -> !` | `__el0_entry`, with the vector number, `ESR_EL1` and `FAR_EL1`, on the kernel stack and with every exception masked | [Entry and return](#entry-and-return) |
-| `__el0_return` in `kernel/arch/src/el0.S` (planned) | Assembly routine that does not return | `el0_dispatch`, and the boot wiring for the first return of the root, each with a return plan of the composer | [Entry and return](#entry-and-return) |
-| `krepi_arch::el0::write_controls`, `load_kernel_tables` and `invalidate_asid` (planned) | `unsafe` functions | `write_controls`: the boot wiring on the boot CPU and the start of each other CPU, once, before the CPU first enters EL0; `load_kernel_tables`: a CPU that has no thread to run, before it waits; `invalidate_asid`: `el0_dispatch`, on each CPU of a release plan that the dispatch of the core returns | [EL0 controls](#el0-controls), [Address spaces and ASIDs](#address-spaces-and-asids) |
+| `address_space::classify`, with the value types `address_space::Exception` and `Cause` | Function that writes nothing, host-testable | The module `dispatch` of the core (planned) of the [dispatch](../../runtime-sdk/dispatch/contract.md#the-entry) component, at each entry from EL0; until that module exists, `el0_dispatch` of the test images of QEMU virt that enter EL0 | [Exception classes](#exception-classes), [User faults](#user-faults) |
+| `Directory::parse`, `Directory::entry` and `Directory::capacity_record`, with the value types `address_space::Directory`, `Entry`, `EntryKind` and `Access` | Functions that write nothing, host-testable | `parse` and `capacity_record`: the boot wiring, once, before it carves storage; `entry`: the boot wiring of QEMU virt, which pairs the root's RW segments with their private pages, the boot of the root (planned), and `creation::spawn_begin` (planned) of the [creation](../../objects-capabilities/creation/contract.md#child-processes) component, for the image that a request names by its index | [Boot-bundle directory](#boot-bundle-directory) |
+| `Directory::root_plan` and `BootInfo::new`, with the value types `address_space::RootPlan`, `RootMapping`, `PageSource`, `BootCapability` and `BootInfo` | Functions that write nothing, host-testable | The boot of the root (planned); until it exists, the test image `root-boot` of QEMU virt | [First process and boot information](#first-process-and-boot-information), [Table pools](#table-pools) |
+| `__el0_entry` in `kernel/arch/src/el0.S` | Hardware entry, assembly | The CPU, through vectors 8 and 9 of the exception vectors, at an exception taken from EL0 | [Entry and return](#entry-and-return), [Kernel stacks and blocking](#kernel-stacks-and-blocking) |
+| `el0_dispatch` of a kernel image that enters EL0; `el0.S` holds a weak default for the other images, which masks every exception and waits forever | Rust entry, `extern "C" fn(u64, u64, u64) -> !` | `__el0_entry`, with the vector number, `ESR_EL1` and `FAR_EL1`, on the kernel stack and with every exception masked | [Entry and return](#entry-and-return) |
+| `__el0_return` in `kernel/arch/src/el0.S` | Assembly routine that does not return | `el0_dispatch`, and the boot wiring for the first return of the root, each with a return plan of the composer | [Entry and return](#entry-and-return) |
+| `krepi_arch::el0::write_controls`, `load_kernel_tables` and `invalidate_asid` | `unsafe` functions | `write_controls`: the boot wiring on the boot CPU and the start of each other CPU, once, before the CPU first enters EL0; `load_kernel_tables`: a CPU that has no thread to run, before it waits (planned); `invalidate_asid`: `el0_dispatch`, on each CPU of a release plan that the dispatch of the core returns (planned) | [EL0 controls](#el0-controls), [Address spaces and ASIDs](#address-spaces-and-asids) |
+| `krepi_arch::el0::asid_fields` | Function that reads two registers | The boot wiring, once, for `asid_capacity` before it carves storage | [Address spaces and ASIDs](#address-spaces-and-asids) |
 
 ## Extractability
 
@@ -150,7 +151,8 @@ kinds of `page_tables`. The operations that span several modules are
 composed above it: the lower tables of a process are built and reset by the
 modules `creation` and `lifecycle` with the entries of `page_tables`, the
 root by the boot wiring through `creation`, and each return to EL0 by
-`dispatch` (planned) of the [dispatch](../../runtime-sdk/dispatch/contract.md#composition-of-a-transition)
+`dispatch` (planned) of the
+[dispatch](../../runtime-sdk/dispatch/contract.md#composition-of-a-transition)
 component, each step by the module that this page names. Its
 items are `pub(crate)` except the rows of the entry table that the
 architecture crate or a board crate calls, with the value types that those
@@ -159,15 +161,16 @@ rows take and return
 no register and defines no callback for a hardware action: the release of
 an ASID gives a plan, which the architecture crate executes.
 
-The adapter `el0` of `krepi-arch` (planned), in `kernel/arch/src/el0.rs`
-with its assembly in `kernel/arch/src/el0.S` (planned), does not follow the
-subset: it saves and loads the user registers at the entry from EL0 and the
-return to it, writes `TTBR0_EL1`, invalidates the TLB entries of an ASID
-and writes the EL0 controls. The assembly takes the offsets of the saved
-context from the constants of the
+The adapter `el0` of `krepi-arch`, in `kernel/arch/src/el0.rs` with its
+assembly in `kernel/arch/src/el0.S`, does not follow the subset: it saves
+and loads the user registers at the entry from EL0 and the return to it,
+writes `TTBR0_EL1`, invalidates the TLB entries of an ASID, writes the EL0
+controls and reads the fields of the ASID width. The assembly takes the
+offsets of the saved context from the constants of the
 [context](../../boot-platform/context/contract.md#layout) component. The
 Rust entry of an exception from EL0 and the boot of the root are code of
-the board crates.
+the board crates; an image that does not enter EL0 links the weak default
+`el0_dispatch` of `el0.S`, which masks every exception and waits forever.
 
 ```paths
 kernel/src/address_space.rs
@@ -194,7 +197,8 @@ kernel/src/address_space
 - **ASID width.** The ASIDs are 16 bits wide when
   `ID_AA64MMFR0_EL1.ASIDBits` is `0b0010` and `TCR_EL1.AS` is 1, and 8 bits
   wide otherwise. `asid_capacity(asid_bits, tcr_as)` gives the ASID capacity
-  from these two fields: 65,535 for 16 bits and 255 for 8. The Cortex-A76 of
+  from these two fields, which `krepi_arch::el0::asid_fields` reads on the
+  executing CPU: 65,535 for 16 bits and 255 for 8. The Cortex-A76 of
   both boards reports `0b0010`, but `krepi_arch::mmu::enable` writes
   `TCR_EL1` with `AS` 0 and `A1` 0, so that the ASID is taken from
   `TTBR0_EL1` with 8 bits
@@ -372,7 +376,7 @@ kernel/src/address_space
   boot stops with its error. `TablePool::new(base, processes)` gives the
   pool, and `TablePool::segment(slot)` the base of the segment of a process
   slot, `base` $+ 4096 \cdot 32 \cdot \mathrm{slot}$, for a slot below
-  $P$, and none for any other slot or when that base would pass $2^{64}$,
+  $P$, and none for any other slot or when that base would reach $2^{64}$,
   which a pool carved from the page ownership table never reaches.
 - **One holder.** The pool is one held range of one owner identity, so it
   adds at most two extents to the page ownership table, the held range and
@@ -451,8 +455,11 @@ with D, A, I and F set in `PSTATE`, and takes vector 8 or 9 of the
    branches to `__el0_entry` with its number; `__el0_entry` reads the
    address of the saved context of the current thread from the record of
    the CPU (planned), stores `x2` to `x30` into it, then `x0` and `x1` from
-   the stack, then `SP_EL0`, `ELR_EL1` and `SPSR_EL1`;
-2. it calls `__fpsimd_save` of the
+   the stack, then `SP_EL0`, `ELR_EL1` and `SPSR_EL1`; until the record of
+   the CPU exists, the word `__el0_current` of `el0.S` stands for it on the
+   boot CPU, the only CPU that enters EL0, and `__el0_return` writes it
+   with the address of the saved context that it loads;
+2. it calls `__fpsimd_save` (planned) of the
    [context](../../boot-platform/context/contract.md#fpsimd-and-tls-state)
    component with that address;
 3. it calls `el0_dispatch` with the vector number, `ESR_EL1` and `FAR_EL1`,
@@ -506,10 +513,21 @@ the plan, instead
 `__el0_return`, with every exception masked:
 
 1. writes `TTBR0_EL1` with the value of the plan and executes `ISB`;
-2. calls `__fpsimd_restore` with the address of the saved context;
+2. calls `__fpsimd_restore` (planned) with the address of the saved context;
 3. loads `SP_EL0`, `ELR_EL1` and `SPSR_EL1` from the saved context;
 4. sets `SP_EL1` to the top of the kernel stack of the plan;
 5. loads `x0` to `x30` from the saved context and executes `ERET`.
+
+Until the adapter `fpsimd` of the context component exists, the entry and
+the return leave out their step 2. `CPACR_EL1.FPEN` keeps the 0 that the
+cold entry writes, so an FP or SIMD instruction at EL0 traps through
+vector 8 with `EC` `0x07`, which `classify` gives as `Other`, and `q0` to
+`q31`, FPCR, FPSR, `TPIDR_EL0` and `TPIDRRO_EL0` are neither saved nor
+loaded. The kernel never writes `TPIDR_EL0` or `TPIDRRO_EL0`, so they hold
+no value of the kernel, but they are not cleared between processes either:
+until that adapter exists, a return to a process other than the last that
+ran on the CPU does not meet `return-no-kernel-value` below for
+`TPIDR_EL0`, which EL0 can write and read.
 
 **Vectors.** Vectors 8 and 9, the synchronous exceptions and the IRQs from
 EL0 in AArch64, take the entry above. Vectors 10 and 11, the FIQs and
@@ -598,9 +616,10 @@ Abort, is bits 0 to 5 of the `ISS`.
 
 - **Handling.** Release 0.1 has no fault handler of a thread, so every user
   fault ends the process of the thread as faulted, with a fault record, by
-  the rules of the [lifecycle](../../objects-capabilities/lifecycle/contract.md#faults) component; the
-  thread does not return to EL0. The fault record holds the cause class,
-  for an exception the bits of `EC` of `ESR_EL1`, and, for
+  the rules of the
+  [lifecycle](../../objects-capabilities/lifecycle/contract.md#faults)
+  component; the thread does not return to EL0. The fault record holds the
+  cause class, for an exception the bits of `EC` of `ESR_EL1`, and, for
   `DataTranslation`, `DataPermission`, `InstructionTranslation`,
   `InstructionPermission` and for `Alignment` from `EC` `0x24` or `0x22`,
   the user virtual address of `FAR_EL1`. For the other causes the record
@@ -638,7 +657,10 @@ allocator and the kernel root. Each step is taken by the module named:
    table. This page fixes the number of these pages; whether a quota item
    of the root counts them, and which, is a rule of the
    [objects](../../objects-capabilities/objects/contract.md#metadata-quotas)
-   component (planned).
+   component (planned). The boot wiring then carves the page pool and the
+   frame metadata of the
+   [VM](../vm/contract.md#configuration-and-the-page-pool) component
+   (planned), before step 3.
 3. The module `creation` (planned) creates the root's process and thread
    as the boot of the root of the
    [objects](../../objects-capabilities/objects/contract.md#metadata-quotas)
@@ -672,6 +694,20 @@ allocator and the kernel root. Each step is taken by the module named:
    first return as the composer of the return does, and calls
    `__el0_return`. The first return abandons the frames of the boot on the
    kernel stack.
+
+Until the module `creation` and the entries of the context component
+exist, the test image `root-boot` of QEMU virt takes the parts of steps 3,
+5 and 7 that belong to the address space and to the initial context
+([QEMU boot suite](../../../conventions/testing.md#entry-points)): it
+creates no process or thread and no entry of the object table; it takes
+ASID 1, gives the record of the root's address space, holds the root's
+lower tables in a static of the image rather than in the segment of the
+root's process slot and maps the pages of the root plan; and it writes the
+initial context of the
+[context](../../boot-platform/context/contract.md#initial-context)
+component without `Context::new` and `validate`. Its order follows the
+data: it gives the root plan before it carves storage, since the carving
+takes the number of the root's private pages.
 
 - No page of the root plan is writable and executable: RX and RO pages are
   pages of the bundle, which the lower kernel set maps read-only and never
@@ -710,8 +746,8 @@ The kinds and the capabilities themselves, such as the root's control of
 its own process, its creation right and its capability to the device
 directory, belong to the components that issue them; this page fixes the
 container and its limit. The boot wiring gives `BootInfo::new` at most
-`MAX_BOOT_CAPABILITIES` entries; of a longer list it writes the first 16
-and no more. The prototype's spawn capability and profile flags
+`MAX_BOOT_CAPABILITIES` entries; of a longer list `BootInfo::new` writes
+the first 16 and no more. The prototype's spawn capability and profile flags
 are not carried: the capabilities are entries of the table, and the root
 has one profile.
 
@@ -721,8 +757,8 @@ The bundle starts with the directory: a header of 64 bytes and, from byte
 64, its entries of 48 bytes each, little-endian, every field of 4 or 8
 bytes aligned to its width and the reserved field of 24 bytes to 8. The
 boot wiring reads the bundle through the kernel's read-only
-mapping of the image, from `__boot_bundle_start` to `__boot_bundle_end`
-(planned), and `Directory::parse` checks it once, as untrusted input,
+mapping of the image, from `__boot_bundle_start` to `__boot_bundle_end`,
+and `Directory::parse` checks it once, as untrusted input,
 before any storage is carved; it writes nothing, and the boot stops at the
 first check that fails with the fixed error of that check, without a
 fallback.
@@ -899,8 +935,8 @@ this section states how this component represents them.
 - **Execution again.** A long operation stores its progress in its object
   at each preemption point and ends the call with `Again`, whether an
   interrupt is pending or not, and writes no result
-  ([execution again](../../runtime-sdk/dispatch/contract.md#execution-again)). The dispatch
-  then moves the saved `elr` of its thread
+  ([execution again](../../runtime-sdk/dispatch/contract.md#execution-again)).
+  The dispatch then moves the saved `elr` of its thread
   back by 4, from the address after the `SVC` to the `SVC` itself, while
   the executing CPU owns the saved context
   ([state fields](../../boot-platform/context/contract.md#state-fields));
@@ -1020,8 +1056,8 @@ thread runs at EL0; the others belong to other components, as
 - The component has no long operation: every entry runs to its end, and no
   progress is stored between two calls. The reclamation of an address space
   is one step of the destruction of a process, a long operation of the
-  [lifecycle](../../objects-capabilities/lifecycle/contract.md#destruction) component: `release_plan`, the
-  execution of the plan
+  [lifecycle](../../objects-capabilities/lifecycle/contract.md#destruction)
+  component: `release_plan`, the execution of the plan
   on at most the CPUs of the record, `release` and the plan of `reset` of
   at most $N$ tables.
 
@@ -1063,7 +1099,7 @@ The component leaves no other choice open.
 | The table set of the lower tables of each process, its descriptors and its record of tables in use | Per-process | The token of the process; during `clone_kernel_from`, also the token of the kernel tables, for the source | The `Sync` that ends each plan | By that `Sync`; a CPU relies on the set only after its write of `TTBR0_EL1` and `ISB` |
 | `TTBR0_EL1` | Per-CPU | The executing CPU: `__el0_return` and `load_kernel_tables` | The `ISB` after the write | `none`: each CPU has its own |
 | `CNTKCTL_EL1`, `PMUSERENR_EL0`, `MDSCR_EL1` and the eight EL0 bits of `SCTLR_EL1` | Per-CPU | The executing CPU; only `write_controls` writes them, once | The `ISB` after `write_controls` | `none`: each CPU has its own |
-| The current thread of each CPU, in the record of the CPU | Per-CPU | Its CPU: the composer of the return writes it, and `__el0_entry` reads it | The write of the composer before `__el0_return` | `none`: each CPU has its own |
+| The current thread of each CPU, in the record of the CPU | Per-CPU | Its CPU: the composer of the return writes it, and `__el0_entry` reads it; until that record exists, `__el0_return` writes the word `__el0_current` of `el0.S`, for the boot CPU alone | The write of the composer before `__el0_return`; for the word, its write in `__el0_return` | `none`: each CPU has its own |
 | The kernel stack and the emergency stack of each CPU | Per-CPU | Its CPU | - | `none` |
 | The directory, the capacity record and the boot information | Shared, read-only after boot | The boot CPU, which checks and writes them before the first entry from EL0 | The return of `Directory::parse`; the write of the boot information before its page is mapped | Once, before the secondary CPUs start; they never change afterwards |
 | The table pool: its base and its segments | Shared, read-only after boot | The boot CPU, which carves it | The `assign` of the carving | Once, before the secondary CPUs start; the tables of a segment are fields of the process of its slot |
@@ -1145,32 +1181,37 @@ contexts, user copies and the private VM, by release 0.2. So the module
 `address_space`, the adapter `el0` with its routines and its `unsafe`
 sites, and each rule of the saved, restored and cleared state of the entry
 and the return have a row here. The Rust entry `el0_dispatch` of an image
-is code of its board crate, which the open obligations of that crate cover
-by its path, as those of the
+that enters EL0 is code of its board crate, which the open obligations of
+that crate cover by its path, as those of the
 [boot](../../boot-platform/boot/contract.md#open-obligations) component do
-for QEMU virt; the change that adds the entry gives its exported symbol a
-row, as that component does for the dispatch of exceptions.
+for QEMU virt; the weak default of `el0.S` for the other images has a row
+here, and so do the `unsafe` sites of the boot of the root in the board
+crate of QEMU virt.
 
 | Obligation | Kind | Verified state | Carrier | Stage | Test |
 | --- | --- | --- | --- | --- | --- |
 | `kernel/src/address_space.rs` | `code` | Neither | The proof of contexts, user copies and the private VM | `0.2` | - |
 | `kernel/src/address_space` | `code` | Neither | The proof of contexts, user copies and the private VM | `0.2` | - |
-| `kernel/arch/src/el0.S#__el0_entry` (planned) | `assembly` | Writes the saved user context that the context logic describes, its general registers, `SP_EL0`, `ELR_EL1` and `SPSR_EL1` | The proof of contexts, user copies and the private VM | `0.2` | - |
-| `kernel/arch/src/el0.S#__el0_return` (planned) | `assembly` | Reads the saved user context that the context logic describes, and writes `TTBR0_EL1` and the user registers | The proof of contexts, user copies and the private VM | `0.2` | - |
-| `kernel/arch/src/el0.S#entry-stack` (planned) | `register-state` | Neither | The proof of the register state that exception entry and return save, restore and clear | `0.2` | - |
-| `kernel/arch/src/el0.S#entry-save-general` (planned) | `register-state` | Writes the saved user context that the context logic describes | The proof of the register state that exception entry and return save, restore and clear | `0.2` | - |
-| `kernel/arch/src/el0.S#entry-save-system` (planned) | `register-state` | Writes the saved user context that the context logic describes | The proof of the register state that exception entry and return save, restore and clear | `0.2` | - |
-| `kernel/arch/src/el0.S#entry-mask` (planned) | `register-state` | Neither | The proof of the register state that exception entry and return save, restore and clear | `0.2` | - |
-| `kernel/arch/src/el0.S#return-validate` (planned) | `register-state` | Reads the saved user context that the context logic describes | The proof of the register state that exception entry and return save, restore and clear | `0.2` | - |
-| `kernel/arch/src/el0.S#return-ttbr0` (planned) | `register-state` | Neither | The proof of the register state that exception entry and return save, restore and clear | `0.2` | - |
-| `kernel/arch/src/el0.S#return-load` (planned) | `register-state` | Reads the saved user context that the context logic describes | The proof of the register state that exception entry and return save, restore and clear | `0.2` | - |
-| `kernel/arch/src/el0.S#return-stack` (planned) | `register-state` | Neither | The proof of the register state that exception entry and return save, restore and clear | `0.2` | - |
-| `kernel/arch/src/el0.S#return-no-kernel-value` (planned) | `register-state` | Reads the saved user context that the context logic describes | The proof of the register state that exception entry and return save, restore and clear | `0.2` | - |
-| `kernel/arch/src/el0.S` (planned) | `assembly` | Reads and writes the saved user context that the context logic describes | The proof of contexts, user copies and the private VM | `0.2` | - |
-| `kernel/arch/src/el0.rs` (planned) | `code` | Neither | The proof of contexts, user copies and the private VM | `0.2` | - |
-| `kernel/arch/src/el0.rs#load_kernel_tables` (planned) | `unsafe` | Neither (writes `TTBR0_EL1` with the root of the lower kernel set and ASID 0, then `ISB`) | The proof of contexts, user copies and the private VM | `0.2` | - |
-| `kernel/arch/src/el0.rs#invalidate_asid` (planned) | `unsafe` | Neither (executes `TLBI ASIDE1` with an ASID and `DSB NSH`) | The proof of contexts, user copies and the private VM | `0.2` | - |
-| `kernel/arch/src/el0.rs#write_controls` (planned) | `unsafe` | Neither (writes `CNTKCTL_EL1`, `PMUSERENR_EL0`, `MDSCR_EL1` and eight bits of `SCTLR_EL1`, then `ISB`) | The proof of the boot and board assembly, the kernel boot and initialization code and the unsafe sites | `0.2` | - |
+| `kernel/arch/src/el0.S#__el0_entry` | `assembly` | Writes the saved user context that the context logic describes, its general registers, `SP_EL0`, `ELR_EL1` and `SPSR_EL1` | The proof of contexts, user copies and the private VM | `0.2` | - |
+| `kernel/arch/src/el0.S#__el0_return` | `assembly` | Reads the saved user context that the context logic describes, and writes `TTBR0_EL1` and the user registers | The proof of contexts, user copies and the private VM | `0.2` | - |
+| `kernel/arch/src/el0.S#el0_dispatch` | `assembly` | Neither (masks every exception and waits forever) | The proof of contexts, user copies and the private VM | `0.2` | - |
+| `kernel/arch/src/el0.S#entry-stack` | `register-state` | Neither | The proof of the register state that exception entry and return save, restore and clear | `0.2` | - |
+| `kernel/arch/src/el0.S#entry-save-general` | `register-state` | Writes the saved user context that the context logic describes | The proof of the register state that exception entry and return save, restore and clear | `0.2` | - |
+| `kernel/arch/src/el0.S#entry-save-system` | `register-state` | Writes the saved user context that the context logic describes | The proof of the register state that exception entry and return save, restore and clear | `0.2` | - |
+| `kernel/arch/src/el0.S#entry-mask` | `register-state` | Neither | The proof of the register state that exception entry and return save, restore and clear | `0.2` | - |
+| `kernel/arch/src/el0.S#return-validate` | `register-state` | Reads the saved user context that the context logic describes | The proof of the register state that exception entry and return save, restore and clear | `0.2` | - |
+| `kernel/arch/src/el0.S#return-ttbr0` | `register-state` | Neither | The proof of the register state that exception entry and return save, restore and clear | `0.2` | - |
+| `kernel/arch/src/el0.S#return-load` | `register-state` | Reads the saved user context that the context logic describes | The proof of the register state that exception entry and return save, restore and clear | `0.2` | - |
+| `kernel/arch/src/el0.S#return-stack` | `register-state` | Neither | The proof of the register state that exception entry and return save, restore and clear | `0.2` | - |
+| `kernel/arch/src/el0.S#return-no-kernel-value` | `register-state` | Reads the saved user context that the context logic describes | The proof of the register state that exception entry and return save, restore and clear | `0.2` | - |
+| `kernel/arch/src/el0.S` | `assembly` | Reads and writes the saved user context that the context logic describes and the word of the current context | The proof of contexts, user copies and the private VM | `0.2` | - |
+| `kernel/arch/src/el0.rs` | `code` | Neither | The proof of contexts, user copies and the private VM | `0.2` | - |
+| `kernel/arch/src/el0.rs#load_kernel_tables` | `unsafe` | Neither (writes `TTBR0_EL1` with the root of the lower kernel set and ASID 0, then `ISB`) | The proof of contexts, user copies and the private VM | `0.2` | - |
+| `kernel/arch/src/el0.rs#invalidate_asid` | `unsafe` | Neither (executes `TLBI ASIDE1` with an ASID and `DSB NSH`) | The proof of contexts, user copies and the private VM | `0.2` | - |
+| `kernel/arch/src/el0.rs#write_controls` | `unsafe` | Neither (writes `CNTKCTL_EL1`, `PMUSERENR_EL0`, `MDSCR_EL1` and eight bits of `SCTLR_EL1`, then `ISB`) | The proof of the boot and board assembly, the kernel boot and initialization code and the unsafe sites | `0.2` | - |
+| `kernel/arch/src/el0.rs#asid_fields` | `unsafe` | Neither (reads `ID_AA64MMFR0_EL1` and `TCR_EL1`) | The proof of contexts, user copies and the private VM | `0.2` | - |
+| `kernel/boards/qemu-virt/src/root.rs#carve_storage` | `unsafe` | Neither (writes zeros, through the direct map, into the pages that the page ownership table chooses for the table pool and the root's private allocation, before it takes them for their owner identities) | The proof of the boot and board assembly, the kernel boot and initialization code and the unsafe sites | `0.2` | - |
+| `kernel/boards/qemu-virt/src/root.rs#fill_private` | `unsafe` | Neither (copies, through the direct map, the file bytes of each RW segment and the boot information into the root's private pages) | The proof of the boot and board assembly, the kernel boot and initialization code and the unsafe sites | `0.2` | - |
 
 ## Legacy test vectors
 
@@ -1271,10 +1312,11 @@ this page has no line in the vector file; its row gives the reason.
 - The prototype's checks of layouts, quotas, object pools, page
   allocations, owner identities, handles and the states of domains belong
   to the objects component and to the components of
-  [creation](../../objects-capabilities/creation/contract.md#legacy-test-vectors), of the
-  [lifecycle](../../objects-capabilities/lifecycle/contract.md) of processes, of
-  [VM](../vm/contract.md) and of [loading](../../runtime-sdk/dispatch/contract.md#load-validation),
-  whose rules take
+  [creation](../../objects-capabilities/creation/contract.md#legacy-test-vectors),
+  of the [lifecycle](../../objects-capabilities/lifecycle/contract.md) of
+  processes, of [VM](../vm/contract.md) and of
+  [loading](../../runtime-sdk/dispatch/contract.md#load-validation), whose
+  rules take
   these assertions as inputs; `as-12`, `as-14` and `as-16` have no case on
   this page, and the other vectors keep only their cases of this page.
 - The direct address and the value of `TCR_EL1` are rules of the

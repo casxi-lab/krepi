@@ -96,7 +96,7 @@ translations of its earlier address space.
 - **Examples.**
   [ex2](../../../features/kernel/user-execution.md#ex2-an-asid-stays-held-until-its-plan-is-confirmed)
 - **Entry points.** `Asids::release_plan`, `Asids::release` and
-  `Space::join`, with `krepi_arch::el0::invalidate_asid` (planned).
+  `Space::join`, with `krepi_arch::el0::invalidate_asid`.
 - **Contract.** [Address spaces and ASIDs](contract.md#address-spaces-and-asids).
 - **Specification.** None: the component has no specification.
 - **Proof path.** None: the component has no proof path; the invalidation
@@ -189,8 +189,8 @@ the return has a test that holds.
 
 - **Examples.**
   [ex3](../../../features/kernel/user-execution.md#ex3-the-value-of-ttbr0_el1)
-- **Entry points.** `__el0_entry`, `el0_dispatch` and `__el0_return`
-  (planned), with `Space::ttbr0`.
+- **Entry points.** `__el0_entry`, `el0_dispatch` and `__el0_return`,
+  with `Space::ttbr0`.
 - **Contract.** [Entry and return](contract.md#entry-and-return).
 - **Specification.** None: the component has no specification.
 - **Proof path.** None: the component has no proof path; the rules of the
@@ -321,7 +321,7 @@ contract, the case of the class `SpAlignment` and the case of the cause
 `TrappedAccess`, a read of `PMCCNTR_EL0`, hold.
 
 - **Examples.** None of its own.
-- **Entry points.** `krepi_arch::el0::write_controls` (planned).
+- **Entry points.** `krepi_arch::el0::write_controls`.
 - **Contract.** [EL0 controls](contract.md#el0-controls).
 - **Specification.** None: the component has no specification.
 - **Proof path.** None: the component has no proof path; the write is an
@@ -346,9 +346,9 @@ The criterion: on QEMU virt, the test of
 components name, find the results in the result registers.
 
 - **Examples.** None of its own.
-- **Entry points.** `__el0_entry` and `__el0_return` (planned), with
+- **Entry points.** `__el0_entry` and `__el0_return`, with
   `Context::set_return_values` and `set_return_registers` of the context
-  component.
+  component (planned).
 - **Contract.** [Kernel stacks and blocking](contract.md#kernel-stacks-and-blocking).
 - **Specification.** None: the component has no specification.
 - **Proof path.** None: the component has no proof path.

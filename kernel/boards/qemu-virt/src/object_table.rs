@@ -8,37 +8,38 @@
 //! The rules are those of the contract of the objects component,
 //! `docs/domains/objects-capabilities/objects/contract.md`. Once the boot
 //! wiring of memory has built the page ownership table and turned the MMU
-//! on, this wiring encodes the record and checks it with
-//! `objects::validate_capacities` against the free pages of the table,
-//! before it carves anything. It then carves the eight allocations of
-//! `Capacities::allocations` in their order, each in one step of zeroing
-//! before publication: `Ownership::choose` at an alignment of one page and
-//! a low placement without a window, the zeroing of the chosen pages
-//! through the direct map, and `Ownership::assign`. A check or an allocation
-//! that fails stops the boot with a panic whose static message names the
-//! component and its error, `objects: <error>`.
+//! on, this wiring checks the bytes of the record before it carves
+//! anything: checks 2 to 5 with `objects::validate_capacities` against the
+//! free pages of the table, then check 6, the process capacity against the
+//! ASID capacity of the CPU, with `address_space::check_processes`. It then
+//! carves the eight allocations of `Capacities::allocations` in their
+//! order, each in one step of zeroing before publication:
+//! `Ownership::choose` at an alignment of one page and a low placement
+//! without a window, the zeroing of the chosen pages through the direct map,
+//! and `Ownership::assign`. A check or an allocation that fails stops the
+//! boot with a panic whose static message names the component and its
+//! error, `objects: <error>` or `address-space: <error>`.
 //!
 //! The parts of the boot that later components carve are passed as they
-//! are: no pages for other holders, the table pool of one address space
-//! that the address-space component names, and the CPUs of the CPU nodes of
-//! the tree. The record, its encoding, the free pages and the carving with a
-//! given zeroing are plain code, which the host tests run; [`carve`], which
-//! zeroes through the direct map, is compiled only for the bare-metal
-//! target.
+//! are: the pages that the boot carves for other holders before the root,
+//! which its caller counts, the table pool of one address space that the
+//! address-space component names, and the CPUs of the CPU nodes of the
+//! tree. The record, its encoding, the free pages, the checks and the
+//! carving with a given zeroing are plain code, which the host tests run;
+//! [`carve`], which reads the ASID fields of the CPU and zeroes through the
+//! direct map, is compiled only for the bare-metal target.
 
+use krepi_kernel::address_space::{AddressSpaceError, check_processes};
 use krepi_kernel::fdt::{AffinityLevel, CpuProfile, MemoryPlan, PsciConduit};
-use krepi_kernel::objects::{Allocation, ObjectError};
+use krepi_kernel::objects::{Allocation, Capacities, ObjectError, validate_capacities};
 use krepi_kernel::page_tables::{
     Direction, EXCLUSION_RECORDS, EXTENTS, Ownership, PhysRange, Placement,
 };
 #[cfg(all(target_arch = "aarch64", target_os = "none"))]
 use {
     crate::boot_memory::Wired,
-    krepi_arch::mmu,
-    krepi_kernel::{
-        fdt::Fdt,
-        objects::{Capacities, validate_capacities},
-    },
+    krepi_arch::{el0, mmu},
+    krepi_kernel::{address_space::asid_capacity, fdt::Fdt},
 };
 
 #[cfg(test)]
@@ -52,8 +53,9 @@ pub const RECORD_BYTES: usize = 48;
 /// pool for each process.
 pub const TABLE_POOL: u64 = 32;
 
-/// The pages that the boot carves for other holders before the root: none,
-/// as no other component carves its storage yet.
+/// The pages that the boot carves for other holders before the root in an
+/// image that creates no root: none, as no other component carves its
+/// storage yet.
 pub const OTHER_PAGES: u64 = 0;
 
 /// The number of the first pool of the object table of the kernel root.
@@ -200,6 +202,72 @@ pub fn carve_with(
     Ok(ranges)
 }
 
+/// What the checks of a capacity record are given beside its bytes: the
+/// free pages of the page ownership table, the CPUs, the pages that the boot
+/// carves for other holders before the root and the ASID capacity of the
+/// CPU.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Limits {
+    /// The free pages of the page ownership table.
+    pub free: u64,
+    /// The number of CPUs.
+    pub cpus: u64,
+    /// The pages for other holders of check 5.
+    pub others: u64,
+    /// The ASID capacity.
+    pub asids: u32,
+}
+
+/// The error of a check of a capacity record, with the component whose
+/// check gives it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum CheckError {
+    /// An error of checks 2 to 5, of the objects component.
+    Objects(ObjectError),
+    /// An error of check 6, of the address-space component.
+    AddressSpace(AddressSpaceError),
+}
+
+/// Checks 2 to 6 of the capacity record `bytes` with `limits`, in this
+/// order: checks 2 to 5 with `validate_capacities`, with [`TABLE_POOL`],
+/// then check 6, the process capacity of the record against the ASID
+/// capacity, with `check_processes`. The capacities, or the error of the
+/// first check that fails with its component. It writes nothing.
+pub fn check_record(bytes: &[u8], limits: Limits) -> Result<Capacities, CheckError> {
+    let capacities =
+        validate_capacities(bytes, limits.free, TABLE_POOL, limits.cpus, limits.others)
+            .map_err(CheckError::Objects)?;
+    let processes = u32::from_le_bytes([bytes[0], bytes[1], bytes[2], bytes[3]]);
+    check_processes(processes, limits.asids).map_err(CheckError::AddressSpace)?;
+    Ok(capacities)
+}
+
+/// The capacities of the record `bytes` and the ranges of their eight
+/// allocations, carved from `ownership` by [`carve_with`] once
+/// [`check_record`] has passed with `limits`; the error of the first check
+/// that fails before anything is carved, or the error of the carving.
+pub fn carve_record(
+    ownership: &mut Ownership<EXTENTS, EXCLUSION_RECORDS>,
+    bytes: &[u8],
+    limits: Limits,
+    zero: impl FnMut(PhysRange),
+) -> Result<(Capacities, [PhysRange; 8]), CheckError> {
+    let capacities = check_record(bytes, limits)?;
+    let ranges =
+        carve_with(ownership, &capacities.allocations(), zero).map_err(CheckError::Objects)?;
+    Ok((capacities, ranges))
+}
+
+/// Stops the boot with `error` of the checks: as [`stop`] for the objects
+/// component, and with the static message `address-space: AsidCapacity`
+/// for check 6, the only error that it gives.
+pub fn stop_check(error: CheckError) -> ! {
+    match error {
+        CheckError::Objects(error) => stop(error),
+        CheckError::AddressSpace(_) => panic!("address-space: AsidCapacity"),
+    }
+}
+
 /// Stops the boot with `error` of the objects component: a panic whose
 /// static message is `objects: ` and the name of the error.
 pub fn stop(error: ObjectError) -> ! {
@@ -227,20 +295,20 @@ pub struct Carved {
     pub ranges: [PhysRange; 8],
 }
 
-/// Checks `record` and carves the storage of the object table for it from
-/// the page ownership table of `wired`: it discovers the CPUs of the device
-/// tree `tree` with [`CPU_PROFILE`], checks the record with
-/// `validate_capacities` against [`free_pages`] of the boot memory map, with
-/// [`TABLE_POOL`], the CPUs and [`OTHER_PAGES`], and carves the allocations
-/// of the capacities with [`carve_with`], zeroing each range with
-/// `mmu::zero_frames`.
+/// Checks the capacity record `record` and carves the storage of the object
+/// table for it from the page ownership table of `wired`: it discovers the
+/// CPUs of the device tree `tree` with [`CPU_PROFILE`], reads the ASID
+/// fields of the CPU, and checks the record and carves the allocations of
+/// its capacities with [`carve_record`], with [`free_pages`] of the boot
+/// memory map, the CPUs, the pages `others` for other holders and the ASID
+/// capacity, zeroing each range with `mmu::zero_frames`.
 ///
 /// # Panics
 ///
 /// Panics with `invalid device tree` or `CPU nodes rejected` when the CPU
-/// nodes cannot be read, and as [`stop`] does with the error of the first
-/// check that fails or with `InsufficientMemory` for an allocation that the
-/// table cannot carve.
+/// nodes cannot be read, and as [`stop_check`] does with the error of the
+/// first check that fails or with `InsufficientMemory` for an allocation
+/// that the table cannot carve.
 ///
 /// # Safety
 ///
@@ -250,23 +318,19 @@ pub struct Carved {
 /// the page ownership table are used by nothing else, and `tree` is the tree
 /// of `wire`.
 #[cfg(all(target_arch = "aarch64", target_os = "none"))]
-pub unsafe fn carve(tree: &[u8], wired: &mut Wired, record: &Record) -> Carved {
+pub unsafe fn carve(tree: &[u8], wired: &mut Wired, record: &[u8], others: u64) -> Carved {
     let Ok(fdt) = Fdt::parse(tree) else {
         panic!("invalid device tree")
     };
     let Ok(cpus) = fdt.discover_cpus(CPU_PROFILE) else {
         panic!("CPU nodes rejected")
     };
-    let free = free_pages(wired.memory);
-    let capacities = match validate_capacities(
-        &record.encode(),
-        free,
-        TABLE_POOL,
-        cpus.count(),
-        OTHER_PAGES,
-    ) {
-        Ok(capacities) => capacities,
-        Err(error) => stop(error),
+    let (asid_bits, asid_size) = el0::asid_fields();
+    let limits = Limits {
+        free: free_pages(wired.memory),
+        cpus: cpus.count(),
+        others,
+        asids: asid_capacity(asid_bits, asid_size),
     };
     let zero = |range| {
         // SAFETY: the MMU is on with the direct map, which maps the usable
@@ -277,8 +341,8 @@ pub unsafe fn carve(tree: &[u8], wired: &mut Wired, record: &Record) -> Carved {
         // map maps, so the zeroing completes.
         unsafe { mmu::zero_frames(range) }
     };
-    match carve_with(wired.ownership, &capacities.allocations(), zero) {
-        Ok(ranges) => Carved { capacities, ranges },
-        Err(error) => stop(error),
+    match carve_record(wired.ownership, record, limits, zero) {
+        Ok((capacities, ranges)) => Carved { capacities, ranges },
+        Err(error) => stop_check(error),
     }
 }

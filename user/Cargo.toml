@@ -2,7 +2,7 @@
 # Its crates reach the kernel workspace only through the ABI crate.
 [workspace]
 resolver = "3"
-members = ["sdk"]
+members = ["harness", "sdk"]
 
 [workspace.package]
 edition = "2024"

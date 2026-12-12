@@ -7,6 +7,10 @@ name = "krepi-abi"
 version = "0.0.0"
 
 [[package]]
+name = "krepi-harness"
+version = "0.0.0"
+
+[[package]]
 name = "krepi-sdk"
 version = "0.0.0"
 dependencies = [

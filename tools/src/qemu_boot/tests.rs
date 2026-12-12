@@ -349,6 +349,8 @@ fn the_build_command_names_the_images() {
             "object-table",
             "--example",
             "object-table-too-large",
+            "--example",
+            "root-boot",
             "--message-format=json-render-diagnostics",
         ]
     );
@@ -437,6 +439,7 @@ fn the_case_passes_with_a_guest_that_boots_and_echoes() {
             sha256: &digest,
             symbols: &[],
             tree: None,
+            disassembly: None,
         },
         Some(&qemu),
         &output,
@@ -484,6 +487,7 @@ fn the_case_fails_with_a_guest_at_another_level() {
             sha256: &sha256(b"image\n"),
             symbols: &[],
             tree: None,
+            disassembly: None,
         },
         Some(&qemu),
         &output,
@@ -521,6 +525,7 @@ fn a_run_that_cannot_start_is_an_error() {
             sha256: &sha256(b"image\n"),
             symbols: &[],
             tree: None,
+            disassembly: None,
         },
         Some(&scratch.path("no-qemu")),
         &output,
@@ -617,6 +622,8 @@ fn symbols() -> Vec<(String, u64)> {
         ("__stack_guard", 0x4027_f000),
         ("__stack_bottom", 0x4028_0000),
         ("__image_end", 0x4029_0000),
+        ("__boot_bundle_start", 0x4029_0000),
+        ("__boot_bundle_end", 0x4029_6000),
     ]
     .map(|(name, address)| (name.to_string(), address))
     .to_vec()
@@ -774,7 +781,7 @@ fn judge_one(name: &str, transcript: Vec<u8>, machine: Machine) -> Vec<Check> {
         receipt: image_receipt(&transcript, machine),
         transcript,
     };
-    judge_records(case(name), IMAGE_SHA256, &symbols(), None, &[run])
+    judge_records(case(name), IMAGE_SHA256, &symbols(), None, None, &[run])
 }
 
 mod records {
@@ -1199,7 +1206,14 @@ mod records {
                 receipt,
                 transcript: transcript.clone(),
             };
-            let checks = judge_records(case("el1-brk"), IMAGE_SHA256, &symbols(), None, &[run]);
+            let checks = judge_records(
+                case("el1-brk"),
+                IMAGE_SHA256,
+                &symbols(),
+                None,
+                None,
+                &[run],
+            );
             assert_eq!(failed(&checks), ["run 1 receipt"]);
         }
     }
@@ -1213,9 +1227,9 @@ mod records {
             receipt: image_receipt(&transcript, Machine::Virt),
             transcript,
         };
-        let checks = judge_records(case("el1-brk"), IMAGE_SHA256, &[], None, &[run]);
+        let checks = judge_records(case("el1-brk"), IMAGE_SHA256, &[], None, None, &[run]);
         assert_eq!(failed(&checks), ["run 1 exception 1"]);
-        let checks = judge_records(case("el1-brk"), IMAGE_SHA256, &symbols(), None, &[]);
+        let checks = judge_records(case("el1-brk"), IMAGE_SHA256, &symbols(), None, None, &[]);
         assert_eq!(failed(&checks), ["runs"]);
     }
 }
@@ -1290,7 +1304,14 @@ mod memory {
             receipt: image_receipt(&transcript, Machine::Virt),
             transcript,
         };
-        judge_records(case("kernel-memory"), IMAGE_SHA256, symbols, None, &[run])
+        judge_records(
+            case("kernel-memory"),
+            IMAGE_SHA256,
+            symbols,
+            None,
+            None,
+            &[run],
+        )
     }
 
     /// A good run passes: its receipt, its records, each fault, each
@@ -1478,7 +1499,14 @@ mod memory {
             transcript: transcript.to_vec(),
         };
         let runs: Vec<Run> = transcripts.iter().map(run).collect();
-        judge_records(case("boot-memory"), IMAGE_SHA256, &symbols(), tree, &runs)
+        judge_records(
+            case("boot-memory"),
+            IMAGE_SHA256,
+            &symbols(),
+            tree,
+            None,
+            &runs,
+        )
     }
 
     /// The names of the failed checks of [`judge_boot_memory`], joined.
@@ -1612,7 +1640,8 @@ fn the_cases_name_their_symbols_images_and_outcome() {
             "boot-memory",
             "kernel-memory",
             "object-table",
-            "object-table-too-large"
+            "object-table-too-large",
+            "root-boot"
         ]
     );
     let all = |outcomes: &[Outcome]| suite_outcome(outcomes);
@@ -1663,7 +1692,14 @@ mod objects {
             transcript: transcript.to_vec(),
         };
         let runs: Vec<Run> = transcripts.iter().map(run).collect();
-        let checks = judge_records(super::case(case), IMAGE_SHA256, &symbols(), tree, &runs);
+        let checks = judge_records(
+            super::case(case),
+            IMAGE_SHA256,
+            &symbols(),
+            tree,
+            None,
+            &runs,
+        );
         failed(&checks).join(", ")
     }
 
@@ -1686,6 +1722,7 @@ mod objects {
             IMAGE_SHA256,
             &symbols(),
             Some(0x10_0000),
+            None,
             &[run],
         );
         assert_eq!(checks.len(), 2 + 8 + 1 + 2);
@@ -1880,3 +1917,5 @@ mod objects {
         assert!(notes_hold_the_build_id(warning).is_err());
     }
 }
+
+mod root;

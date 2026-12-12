@@ -164,3 +164,11 @@ smoke = false
 slow = false
 runs = 1
 timeout = 20
+
+[[suite.case]]
+name = "root-boot"
+image = "root-boot"
+smoke = false
+slow = false
+runs = 3
+timeout = 20

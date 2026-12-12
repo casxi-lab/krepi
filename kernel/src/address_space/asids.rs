@@ -74,8 +74,7 @@ impl Asids {
     /// CPU record. It refuses a token of ASID 0 or above the number of
     /// ASIDs, of a free ASID or of another generation with `InvalidToken`
     /// and gives no plan.
-    #[allow(dead_code)]
-    pub(crate) fn release_plan(&self, space: &Space) -> Result<ReleasePlan, AddressSpaceError> {
+    pub fn release_plan(&self, space: &Space) -> Result<ReleasePlan, AddressSpaceError> {
         let token = space.token;
         if holds(&self.slots, self.count, token) {
             Ok(ReleasePlan {
@@ -91,8 +90,7 @@ impl Asids {
     /// CPU of the plan: checks the token of the plan again, frees the slot
     /// and leaves its generation as it is. It refuses a token that names no
     /// held ASID of its generation with `InvalidToken` and changes nothing.
-    #[allow(dead_code)]
-    pub(crate) fn release(&mut self, plan: ReleasePlan) -> Result<(), AddressSpaceError> {
+    pub fn release(&mut self, plan: ReleasePlan) -> Result<(), AddressSpaceError> {
         let token = plan.token;
         if holds(&self.slots, self.count, token) {
             let slot = (token.asid - 1) as usize;

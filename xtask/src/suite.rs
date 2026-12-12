@@ -61,10 +61,11 @@
 //! needs equal exit reasons and identical transcripts. A case of a kernel
 //! image runs instead as `cargo xtask qemu-boot` runs it, on the machine of
 //! its case and with its input, and is judged by that suite's records
-//! (`krepi_tools::qemu_boot::judge_records`), with the symbols of its image
-//! and, for `boot-memory`, `object-table` and `object-table-too-large`, the
-//! device tree that QEMU dumps into `<suite>/`, both taken before its runs,
-//! so that a failure there ends the case as `ERROR` without a run.
+//! (`krepi_tools::qemu_boot::judge_records`), with the symbols of its image,
+//! for `boot-memory`, `object-table` and `object-table-too-large` the device
+//! tree that QEMU dumps into `<suite>/`, and for `root-boot` the disassembly
+//! of the return to EL0 of its image, all taken before its runs, so that a
+//! failure there ends the case as `ERROR` without a run.
 //!
 //! # Report and status
 //!
@@ -660,22 +661,26 @@ fn case_entry(
 }
 
 /// The facts of the case `boot` of the QEMU boot suite for `image`, with
-/// the tree of its machine dumped into `<output>/<suite>`.
+/// the tree of its machine dumped into `<output>/<suite>` and the
+/// disassembly of the toolchain of the repository `root`.
 fn facts(
     suite: &Suite,
     boot: &qemu_boot::Case,
     image: &Ready,
     qemu: Option<&Path>,
     output: &Path,
+    root: &Path,
 ) -> Result<qemu_boot::Facts, String> {
     let directory = output.join(&suite.name);
     fs::create_dir_all(&directory)
         .map_err(|error| format!("cannot create {}: {error}", directory.display()))?;
-    qemu_boot::case_facts(boot, &image.path, qemu, &directory).map_err(|failure| failure.0)
+    qemu_boot::case_facts(boot, &image.path, qemu, &directory, root).map_err(|failure| failure.0)
 }
 
 /// Runs `case` of `suite` on `image` with the QEMU `qemu`, each run into
-/// `<output>/<suite>/<case>-<n>`: its entry of the report and its outcome.
+/// `<output>/<suite>/<case>-<n>`, the facts of a kernel image taken with the
+/// toolchain of the repository `root`: its entry of the report and its
+/// outcome.
 /// `say` gets a line for each run. A run that cannot start ends the case as
 /// `Error`, and an interrupted run as `Interrupted`, without the runs after
 /// it; so do facts of a kernel image that cannot be taken, before any run.
@@ -686,6 +691,7 @@ pub fn run_case<'a>(
     image: &Ready,
     qemu: Option<&Path>,
     output: &Path,
+    root: &Path,
     timing: &Timing,
     arm: &mut dyn FnMut() -> Result<&'a AtomicI32, krepi_tools::Failure>,
     say: &mut dyn FnMut(&str),
@@ -693,7 +699,7 @@ pub fn run_case<'a>(
     let case = chosen.case;
     let kernel = match boot_case(&image.name, case) {
         None => None,
-        Some(boot) => match facts(suite, boot, image, qemu, output) {
+        Some(boot) => match facts(suite, boot, image, qemu, output, root) {
             Ok(facts) => Some((boot, facts)),
             Err(error) => {
                 say(&format!(
@@ -766,8 +772,14 @@ pub fn run_case<'a>(
     let checks = match &kernel {
         None => judge(&image.name, &image.sha256, case, &runs),
         Some((boot, facts)) => {
-            let checks =
-                qemu_boot::judge_records(boot, &image.sha256, &facts.symbols, facts.tree, &runs);
+            let checks = qemu_boot::judge_records(
+                boot,
+                &image.sha256,
+                &facts.symbols,
+                facts.tree,
+                facts.disassembly.as_deref(),
+                &runs,
+            );
             (checks.into_iter())
                 .map(|check| Check::of(check.name, check.failure))
                 .collect()
@@ -1088,6 +1100,7 @@ fn run<'a>(
                         image,
                         choice.qemu.as_deref(),
                         &output,
+                        root,
                         timing,
                         arm,
                         &mut |line| out.say(line),

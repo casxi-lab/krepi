@@ -173,7 +173,7 @@ fn a_manifest_against_the_rules_is_refused() {
     // A suite of kernel images holds the cases of the QEMU boot suite with
     // their images, runs and window, in their order, and nothing else.
     let boot = boot_suite("k");
-    assert_eq!(load(&boot).expect("the QEMU boot suite")[0].cases.len(), 16);
+    assert_eq!(load(&boot).expect("the QEMU boot suite")[0].cases.len(), 17);
     let order = "suite k: the cases are not those of the QEMU boot suite in their order";
     let wrong =
         |name: &str| format!("suite k, case \"{name}\": not the case of the QEMU boot suite");
@@ -881,6 +881,7 @@ fn a_case_of_a_kernel_image_runs_and_is_judged_as_the_qemu_boot_suite_does() {
             image,
             Some(qemu),
             &output,
+            &scratch.0,
             &SLOW_HOST,
             &mut || Ok(flag()),
             &mut |_| {},

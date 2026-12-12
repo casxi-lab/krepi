@@ -38,6 +38,15 @@ const IMAGE: ImageSpans = ImageSpans {
     image_end: 0x4029_0000,
 };
 
+/// The boot bundle of an image that holds none: an empty span.
+const NO_BUNDLE: Span = Span { size: 0, ..TREE };
+
+/// A boot bundle of three pages at the end of the image.
+const BUNDLE: Span = Span {
+    start: IMAGE.image_end,
+    size: 0x3000,
+};
+
 /// The `base` of the pools of the tests, a page of the data of the image.
 const BASE: u64 = 0x4021_4000;
 
@@ -46,7 +55,7 @@ const BITS: u8 = 40;
 
 /// The boot memory map of the runner's RAM with the image and the tree.
 fn map() -> MemoryPlan {
-    memory_plan(&[RAM], &[], IMAGE.span(), TREE).unwrap()
+    memory_plan(&[RAM], &[], IMAGE.span(), TREE, NO_BUNDLE).unwrap()
 }
 
 /// The pages of `[start, end)`.
@@ -95,7 +104,7 @@ fn the_exclusions_name_the_image_the_tree_and_the_firmware() {
         no_map: true,
         reusable: false,
     };
-    let map = memory_plan(&[RAM], &[firmware], IMAGE.span(), TREE).unwrap();
+    let map = memory_plan(&[RAM], &[firmware], IMAGE.span(), TREE, NO_BUNDLE).unwrap();
     let unused = Exclusion {
         range: PhysRange::new(0, PAGE_SIZE).unwrap(),
         owner: Excluder::Firmware,
@@ -120,7 +129,7 @@ fn the_exclusions_name_the_image_the_tree_and_the_firmware() {
 #[test]
 fn the_layout_maps_the_image_the_tree_and_the_devices() {
     let guards = [IMAGE.stack_guard];
-    let layout = layout(&IMAGE, TREE, &guards).unwrap();
+    let layout = layout(&IMAGE, TREE, NO_BUNDLE, &guards).unwrap();
     assert_eq!(layout.count, 7);
     assert_eq!(layout.guards, &[IMAGE.stack_guard]);
     let expected = [
@@ -139,6 +148,43 @@ fn the_layout_maps_the_image_the_tree_and_the_devices() {
 }
 
 #[test]
+fn the_boot_bundle_is_a_span_of_boot_storage_of_its_own() {
+    let map = memory_plan(&[RAM], &[], IMAGE.span(), TREE, BUNDLE).unwrap();
+    assert_eq!(map.boot_ranges(), &[IMAGE.span(), TREE, BUNDLE]);
+    let unused = Exclusion {
+        range: PhysRange::new(0, PAGE_SIZE).unwrap(),
+        owner: Excluder::Firmware,
+    };
+    let mut out = [unused; EXCLUSION_RECORDS];
+    assert_eq!(exclusions(&map, &mut out), Ok(3));
+    assert_eq!(
+        out[2].range,
+        PhysRange::new(BUNDLE.start, BUNDLE.size).unwrap()
+    );
+    assert_eq!(out[2].owner, Excluder::BootStorage);
+}
+
+#[test]
+fn the_layout_maps_the_boot_bundle_read_only_after_the_devices() {
+    let guards = [IMAGE.stack_guard];
+    let mapped = layout(&IMAGE, TREE, BUNDLE, &guards).unwrap();
+    assert_eq!(mapped.count, 8);
+    assert_eq!(
+        mapped.ranges[7].range,
+        PhysRange::new(BUNDLE.start, BUNDLE.size).unwrap()
+    );
+    assert_eq!(mapped.ranges[7].kind, LayoutKind::ReadOnly);
+    let unaligned = Span {
+        size: 0x2800,
+        ..BUNDLE
+    };
+    assert_eq!(
+        layout(&IMAGE, TREE, unaligned, &guards).err(),
+        Some(OwnershipError::InvalidRange)
+    );
+}
+
+#[test]
 fn an_empty_part_of_the_image_is_refused() {
     let image = ImageSpans {
         stack_guard: IMAGE.rodata_end,
@@ -146,7 +192,7 @@ fn an_empty_part_of_the_image_is_refused() {
     };
     let guards = [image.stack_guard];
     assert_eq!(
-        layout(&image, TREE, &guards).err(),
+        layout(&image, TREE, NO_BUNDLE, &guards).err(),
         Some(OwnershipError::InvalidRange)
     );
 }
@@ -155,7 +201,7 @@ fn an_empty_part_of_the_image_is_refused() {
 fn the_lower_kernel_set_has_the_tables_and_pages_of_the_contract() {
     let mut set = Tables::<KERNEL_TABLES, false>::new([[0; ENTRIES]; KERNEL_TABLES]);
     let guards = [IMAGE.stack_guard];
-    let layout = layout(&IMAGE, TREE, &guards).unwrap();
+    let layout = layout(&IMAGE, TREE, NO_BUNDLE, &guards).unwrap();
     let counts = counts(kernel_map(&mut set, layout, BASE, BITS).unwrap());
     // 6 + the 2 MiB blocks that the image touches, 1 on QEMU virt: the
     // root, the level 2 tables of the 1 GiB slots of the RAM and of the
@@ -197,7 +243,7 @@ fn a_counted_plan_passes_its_steps_on_unchanged() {
     let mut first = Tables::<KERNEL_TABLES, false>::new([[0; ENTRIES]; KERNEL_TABLES]);
     let mut second = Tables::<KERNEL_TABLES, false>::new([[0; ENTRIES]; KERNEL_TABLES]);
     let guards = [IMAGE.stack_guard];
-    let layout = layout(&IMAGE, TREE, &guards).unwrap();
+    let layout = layout(&IMAGE, TREE, NO_BUNDLE, &guards).unwrap();
     let mut plain = kernel_map(&mut first, layout, BASE, BITS).unwrap();
     let mut counts = Counts::new();
     let mut counted = Counted {

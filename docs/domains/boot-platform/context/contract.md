@@ -19,7 +19,8 @@ of the code against it.
 
 ## Terms
 
-- **Saved context.** `context::Context` (planned): the user context of one
+- **Saved context.** `context::Context`, so far with the fields of the
+  entry from EL0 and of the return to it: the user context of one
   thread as the kernel holds it while the thread does not execute at EL0:
   `x0` to `x30`, `SP_EL0`, the return address and status in `ELR_EL1` and
   `SPSR_EL1`, `TPIDR_EL0`, `TPIDRRO_EL0`, `q0` to `q31`, FPCR and FPSR, in
@@ -55,8 +56,9 @@ of the code against it.
 
 ## Entry points
 
-The entries of the core are in the module `context` of `krepi-kernel`
-(planned); the adapter is the module `fpsimd` of `krepi-arch` (planned).
+The entries of the core are in the module `context` of `krepi-kernel`, so
+far its value type and the offsets of the fields of the entry and the
+return; the adapter is the module `fpsimd` of `krepi-arch` (planned).
 The core has seven entries: the value type `Context` with the constants of
 its layout, the constants of its values, `Context::new`, `Bounds::new`,
 `Context::validate`, `Context::set_return_values` and
@@ -64,7 +66,7 @@ its layout, the constants of its values, `Context::new`, `Bounds::new`,
 
 | Entry point | Kind | Called by | Rules |
 | --- | --- | --- | --- |
-| `context::Context` with the offset constants of its fields (planned) | Value type and constants, host-testable | The modules of the core above it that hold or pass the saved context of a thread (planned); `krepi_arch::fpsimd` and the entry from EL0 and the return to EL0 of `krepi_arch` (planned), for the offsets | [Layout](#layout) |
+| `context::Context` with the offset constants of its fields: so far `x`, `sp`, `elr` and `spsr`, which the entry and the return of the [address-space](../../memory/address-space/contract.md#entry-and-return) component store and load | Value type and constants, host-testable | The modules of the core above it that hold or pass the saved context of a thread (planned); until they exist, the test image `root-boot` of QEMU virt, which writes the root's initial context; `krepi_arch::fpsimd` (planned) and the entry from EL0 and the return to EL0 of `krepi_arch`, for the offsets | [Layout](#layout) |
 | `context::USER_PSTATE`, `NZCV_MASK`, `DEFAULT_FPCR` and `DEFAULT_FPSR` (planned) | Constants, host-testable | The entries of this page; the module `creation` of the core (planned) | [Initial context](#initial-context), [Validation](#validation) |
 | `Context::new` (planned) | Function that writes nothing, host-testable | The module `creation` of the core (planned), for each new thread, the first thread of the first process at boot among them | [Initial context](#initial-context) |
 | `Bounds::new` (planned), with the value types `context::Bounds` and `context::Error` | Function that writes nothing, host-testable | The callers of `validate`, `set_return_values` and `set_return_registers`, with the code and stack ranges of the thread that the [address-space](../../memory/address-space/contract.md#el0-address-layout) component gives | [Validation](#validation) |
@@ -74,8 +76,7 @@ its layout, the constants of its values, `Context::new`, `Bounds::new`,
 
 ## Extractability
 
-The module `context` of the core (planned), below `kernel/src/`
-(planned), follows the
+The module `context` of the core, in `kernel/src/context.rs`, follows the
 [provable Rust subset](../../../conventions/provable-subset.md): the
 layout with its constants, the initial context, the bounds, `validate`
 and the write of results. It is in layer 1 of the
@@ -91,18 +92,22 @@ The adapter `fpsimd` of `krepi-arch` (planned), in
 `kernel/arch/src/fpsimd.S` (planned), does not follow the subset: it
 stores and loads the FP/SIMD and TLS registers of EL0 and writes
 `CPACR_EL1`, and the assembly takes the offsets of the layout from the
-constants of the core. No board crate holds code of this component. The
-contract is written before its code, so this section lists no source
-paths; the change that adds the module writes its `paths` block here.
+constants of the core. No board crate holds code of this component.
+
+```paths
+kernel/src/context.rs
+```
 
 ## Layout
 
 The saved context is the `repr(C)` structure `Context`, aligned to 16
 bytes, of 816 bytes. Each offset is a constant of the module, `OFFSET_`
-followed by the name of the field in upper case, such as `OFFSET_ELR`
-(planned). Constant assertions fix the size, the alignment and every
+followed by the name of the field in upper case, such as `OFFSET_ELR`.
+Constant assertions fix the size, the alignment and every
 offset, and the assembly of the save, of the restore and of the entry and
-return takes the offsets from these constants.
+return takes the offsets from these constants. So far the module holds the
+first four fields, 272 bytes, whose assertions fix their offsets and the
+alignment; the other fields, the size and its assertion are planned.
 
 | Offset | Field | Bytes | Content |
 | ---: | --- | ---: | --- |
@@ -330,10 +335,10 @@ of the address-space component accounts for.
 
 ## Testing obligations
 
-- The host tests of the module `context` (planned) hold the frozen vectors
-  of [Legacy test vectors](#legacy-test-vectors), each case with its
-  expected output, and write their results for the comparison with the
-  specification
+- The host tests of the module `context`, with its entries (planned), hold
+  the frozen vectors of [Legacy test vectors](#legacy-test-vectors), each
+  case with its expected output, and write their results for the
+  comparison with the specification
   ([host results](../../../formal-verification.md#host-results)).
 - The constant assertions of the module fix the size, the alignment and
   every offset of [Layout](#layout); the assembly takes the offsets from

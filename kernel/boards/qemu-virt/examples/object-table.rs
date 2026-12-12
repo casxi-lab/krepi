@@ -35,7 +35,7 @@ mod image {
     use krepi_arch::exception::Frame;
     use krepi_kernel::objects::{ObjectSlot, ObjectTable, ProcessSlot, Storage};
     use krepi_kernel::page_tables::{PhysRange, direct_address};
-    use krepi_qemu_virt::object_table::{self, DEFAULT_CAPACITIES, FIRST_POOL};
+    use krepi_qemu_virt::object_table::{self, DEFAULT_CAPACITIES, FIRST_POOL, OTHER_PAGES};
     use krepi_qemu_virt::uart;
 
     /// The names of the eight allocations in their order.
@@ -93,7 +93,8 @@ mod image {
         // boot wiring of memory turned the MMU on with the direct map of the
         // usable ranges; the free pages of the page ownership table are used
         // by nothing else, and `tree` is the tree of that wiring.
-        let carved = unsafe { object_table::carve(tree, &mut wired, &record) };
+        let carved =
+            unsafe { object_table::carve(tree, &mut wired, &record.encode(), OTHER_PAGES) };
         for (name, range) in NAMES.iter().zip(carved.ranges) {
             uart::print(format_args!(
                 "CASXI_ALLOCATION name={name} pages={} start={:#018x} end={:#018x}\n",

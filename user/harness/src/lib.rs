@@ -1,0 +1,422 @@
+//! The EL0 test harness of krepi: the entry, the calls and the checks of
+//! the root programs of the test images of the QEMU boot suite, which the
+//! kernel of such an image enters at EL0 from its boot bundle.
+//!
+//! Feature: krepi.kernel.user-execution
+//!
+//! A root program starts at `_start`, the first byte of its code and the
+//! root entry, which folds the registers `x0` to `x30` that the program
+//! found into one value with OR and calls `root_main` of the program with
+//! that value, the stack pointer and `NZCV`. The program reports through
+//! `SVC #0` with the version 1 in `x7` and a diagnostic operation of the
+//! test images in `x8`, the interface of the testing conventions: [`check`],
+//! `0x8001`, gives the kernel a self-check, the mask of its failed checks in
+//! `x0` and its name in `x1` and `x2`, and [`finish`], `0x8002`, ends the
+//! case. A panic executes `BRK #0`, which the kernel reports as an
+//! exception and which fails the case.
+//!
+//! The values of the address-space contract that a root reads are repeated
+//! here, as user space reaches the kernel workspace only through the ABI
+//! crate, which does not give them. On the host the crate holds its pure
+//! functions alone, with their tests.
+
+#![cfg_attr(target_os = "none", no_std)]
+
+/// The page of the boot information of the root.
+pub const BOOT_INFO: u64 = 0x40_0000_0000;
+/// The top of the root's initial stack.
+pub const ROOT_STACK_TOP: u64 = 0x40_0020_0000;
+/// The pages of the root's initial stack, below its top.
+pub const ROOT_STACK_PAGES: u64 = 16;
+/// The start of the bundle window, where the root reads its boot bundle.
+pub const BUNDLE_WINDOW: u64 = 0x40_0020_0000;
+/// A page, 4 KiB.
+pub const PAGE: u64 = 0x1000;
+/// The bytes of the header of the directory and of the boot information.
+pub const HEADER_BYTES: u64 = 64;
+/// The bytes of an entry of the directory.
+pub const ENTRY_BYTES: u64 = 48;
+/// The access of a root's segment that executes, RX.
+pub const RX: u64 = 1;
+/// The access of a read-only root's segment, RO.
+pub const RO: u64 = 2;
+/// The access of a writable root's segment, RW.
+pub const RW: u64 = 3;
+/// The version of the ABI that `x7` holds at a call.
+pub const VERSION: u64 = 1;
+/// The diagnostic operation of the test images that writes a self-check.
+pub const CHECK: u64 = 0x8001;
+/// The diagnostic operation of the test images that ends the case.
+pub const FINISH: u64 = 0x8002;
+
+/// The two words of the name of a self-check: its at most 16 ASCII bytes,
+/// little-endian, padded with zero bytes.
+///
+/// # Panics
+///
+/// Panics when the name has more than 16 bytes.
+pub const fn name_words(name: &str) -> [u64; 2] {
+    let bytes = name.as_bytes();
+    assert!(bytes.len() <= 16, "a self-check name has at most 16 bytes");
+    let mut words = [0; 2];
+    let mut index = 0;
+    while index < bytes.len() {
+        words[index / 8] |= (bytes[index] as u64) << (8 * (index % 8));
+        index += 1;
+    }
+    words
+}
+
+/// The mask of the failed checks of `held`, at most 64: bit `i` is set
+/// when check `i` did not hold.
+pub fn failures(held: &[bool]) -> u64 {
+    (held.iter().take(64).enumerate())
+        .filter(|(_, held)| !**held)
+        .fold(0, |mask, (bit, _)| mask | 1 << bit)
+}
+
+/// The little-endian 32-bit field at `at` of `bytes`, or 0 past their end.
+pub fn le32(bytes: &[u8], at: u64) -> u64 {
+    let field = bytes.get(at as usize..).and_then(|rest| rest.get(..4));
+    field.map_or(0, |field| {
+        u64::from(u32::from_le_bytes(field.try_into().expect("four bytes")))
+    })
+}
+
+/// The little-endian 64-bit field at `at` of `bytes`, or 0 past their end.
+pub fn le64(bytes: &[u8], at: u64) -> u64 {
+    let field = bytes.get(at as usize..).and_then(|rest| rest.get(..8));
+    field.map_or(0, |field| {
+        u64::from_le_bytes(field.try_into().expect("eight bytes"))
+    })
+}
+
+/// A root's segment of a directory.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Segment {
+    /// The access: [`RX`], [`RO`] or [`RW`].
+    pub access: u64,
+    /// The start of its bytes in the bundle.
+    pub offset: u64,
+    /// Its bytes in the bundle.
+    pub file_bytes: u64,
+    /// Its bytes in memory.
+    pub memory_bytes: u64,
+    /// Its address.
+    pub address: u64,
+}
+
+impl Segment {
+    /// Whether `address` lies in the memory of the segment.
+    pub fn holds(&self, address: u64) -> bool {
+        address >= self.address && address - self.address < self.memory_bytes
+    }
+}
+
+/// The root's segments of the bundle `bundle`, which starts with its
+/// directory: each entry of kind 1, in order.
+pub fn segments(bundle: &[u8]) -> impl Iterator<Item = Segment> + '_ {
+    (0..le32(bundle, 12))
+        .map(|index| HEADER_BYTES + ENTRY_BYTES * index)
+        .filter(|&at| le32(bundle, at) == 1)
+        .map(|at| Segment {
+            access: le32(bundle, at + 4),
+            offset: le64(bundle, at + 8),
+            file_bytes: le64(bundle, at + 16),
+            memory_bytes: le64(bundle, at + 24),
+            address: le64(bundle, at + 32),
+        })
+}
+
+/// The checks of `first-registers` for the OR of `x0` to `x30`, the stack
+/// pointer and `NZCV` at the first instruction: all registers 0, the stack
+/// pointer the stack top and the flags clear.
+pub fn first_registers(registers: u64, stack: u64, flags: u64) -> [bool; 3] {
+    [registers == 0, stack == ROOT_STACK_TOP, flags == 0]
+}
+
+/// The checks of `boot-information` for the first 64 bytes `info` of the
+/// boot information and the bundle `bundle`: its magic `KREPIBI1`, the
+/// version 1, no initial capability, its bytes, the bundle window, the
+/// bytes and the entry count of the bundle, the offset of the capability
+/// table and its reserved bytes 0.
+pub fn boot_information(info: &[u8], bundle: &[u8]) -> [bool; 8] {
+    [
+        info.get(..8) == Some(&b"KREPIBI1"[..]),
+        le32(info, 8) == 1,
+        le32(info, 12) == 0,
+        le64(info, 16) == HEADER_BYTES,
+        le64(info, 24) == BUNDLE_WINDOW,
+        le64(info, 32) == bundle.len() as u64,
+        le32(info, 40) == le32(bundle, 12),
+        le32(info, 44) == HEADER_BYTES && info.get(48..64).is_some_and(|b| b == [0; 16]),
+    ]
+}
+
+/// The checks of `bundle-directory` for the bundle `bundle` and the
+/// address `entry` of `_start`: its magic `KREPIBB1`, the version 1, the
+/// bytes of the directory for its entries, its own bytes, a page multiple,
+/// the root entry `entry`, and an RX segment that holds it.
+pub fn bundle_directory(bundle: &[u8], entry: u64) -> [bool; 6] {
+    let count = le32(bundle, 12);
+    [
+        bundle.get(..8) == Some(&b"KREPIBB1"[..]),
+        le32(bundle, 8) == 1,
+        count > 0 && le64(bundle, 16) == HEADER_BYTES + ENTRY_BYTES * count,
+        le64(bundle, 24) == bundle.len() as u64 && le64(bundle, 24).is_multiple_of(PAGE),
+        le64(bundle, 32) == entry,
+        segments(bundle).any(|segment| segment.access == RX && segment.holds(entry)),
+    ]
+}
+
+/// Whether `memory`, the memory of `segment`, holds the bytes of the
+/// segment in `bundle` and zeros after them.
+pub fn loaded(bundle: &[u8], segment: &Segment, memory: &[u8]) -> bool {
+    let (offset, file) = (segment.offset as usize, segment.file_bytes as usize);
+    let bytes = bundle.get(offset..).and_then(|rest| rest.get(..file));
+    memory.len() as u64 == segment.memory_bytes
+        && bytes.is_some_and(|bytes| memory.get(..file) == Some(bytes))
+        && memory.iter().skip(file).all(|&byte| byte == 0)
+}
+
+#[cfg(target_os = "none")]
+mod bare {
+    use super::{CHECK, FINISH, VERSION, failures, name_words};
+    use core::arch::{asm, global_asm};
+
+    // The root entry: the OR of x0 to x30 into x30, which the first ORR
+    // reads as it is, then `root_main(registers, sp, nzcv)`, which does not
+    // return. No instruction before the `MRS` changes the flags.
+    global_asm!(
+        r#"
+        .section .text.start, "ax"
+        .global _start
+        .type _start, %function
+    _start:
+        .irp n, 0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29
+        orr x30, x30, x\n
+        .endr
+        mov x0, x30
+        mov x1, sp
+        mrs x2, nzcv
+        bl root_main
+        brk #1
+        .size _start, . - _start
+        "#
+    );
+
+    /// Gives the kernel the self-check `name` with the failed checks of
+    /// `held`, and returns after the kernel wrote it.
+    ///
+    /// # Panics
+    ///
+    /// Panics when the name has more than 16 bytes.
+    pub fn check(name: &str, held: &[bool]) {
+        let [low, high] = name_words(name);
+        // SAFETY: the call passes its values in registers and changes no
+        // memory of the program; the kernel returns after the `SVC` with
+        // every register as the call left it, of which `x0` is declared
+        // clobbered for the results of later operations.
+        unsafe {
+            asm!(
+                "svc #0",
+                inlateout("x0") failures(held) => _,
+                in("x1") low,
+                in("x2") high,
+                in("x7") VERSION,
+                in("x8") CHECK,
+                options(nostack),
+            );
+        }
+    }
+
+    /// Ends the case: the kernel writes `CASXI_RESUMED` and halts.
+    pub fn finish() -> ! {
+        // SAFETY: the call passes its values in registers and does not
+        // return.
+        unsafe { asm!("svc #0", in("x7") VERSION, in("x8") FINISH, options(noreturn, nostack)) }
+    }
+
+    /// The `length` bytes of the root's address space from `address`.
+    ///
+    /// # Safety
+    ///
+    /// `address` is not zero and `length` is at most `isize::MAX`; the
+    /// kernel maps the bytes for reads at EL0, and nothing writes them while
+    /// the slice lives.
+    pub unsafe fn mapped(address: u64, length: u64) -> &'static [u8] {
+        let start = core::ptr::with_exposed_provenance::<u8>(address as usize);
+        // SAFETY: the caller states that the address is not zero, the
+        // length at most `isize::MAX`, and the bytes mapped and not written
+        // while the slice lives.
+        unsafe { core::slice::from_raw_parts(start, length as usize) }
+    }
+
+    /// Two reads of the virtual counter in order, and its frequency.
+    pub fn counter() -> (u64, u64, u64) {
+        let (first, second, frequency): (u64, u64, u64);
+        // SAFETY: the reads change no memory and no register but their
+        // outputs; the kernel gives EL0 the virtual counter.
+        unsafe {
+            asm!(
+                "isb",
+                "mrs {first}, cntvct_el0",
+                "isb",
+                "mrs {second}, cntvct_el0",
+                "mrs {frequency}, cntfrq_el0",
+                first = out(reg) first,
+                second = out(reg) second,
+                frequency = out(reg) frequency,
+                options(nomem, nostack, preserves_flags),
+            );
+        }
+        (first, second, frequency)
+    }
+
+    #[panic_handler]
+    fn panic(_: &core::panic::PanicInfo) -> ! {
+        loop {
+            // SAFETY: the breakpoint changes no memory; the kernel reports
+            // it and halts.
+            unsafe { asm!("brk #0", options(nomem, nostack)) }
+        }
+    }
+}
+
+#[cfg(target_os = "none")]
+pub use bare::{check, counter, finish, mapped};
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A bundle of the size `length` whose directory holds `segments`, each
+    /// `(access, offset, file, memory, address)`, and the root entry
+    /// `entry`.
+    fn bundle(length: usize, entry: u64, segments: &[(u64, u64, u64, u64, u64)]) -> Vec<u8> {
+        let mut bytes = vec![0; length];
+        let count = segments.len() as u64;
+        bytes[..8].copy_from_slice(b"KREPIBB1");
+        bytes[8..12].copy_from_slice(&1u32.to_le_bytes());
+        bytes[12..16].copy_from_slice(&(count as u32).to_le_bytes());
+        bytes[16..24].copy_from_slice(&(HEADER_BYTES + ENTRY_BYTES * count).to_le_bytes());
+        bytes[24..32].copy_from_slice(&(length as u64).to_le_bytes());
+        bytes[32..40].copy_from_slice(&entry.to_le_bytes());
+        for (index, fields) in segments.iter().enumerate() {
+            let at = 64 + 48 * index;
+            let (access, offset, file, memory, address) = *fields;
+            bytes[at..at + 4].copy_from_slice(&1u32.to_le_bytes());
+            bytes[at + 4..at + 8].copy_from_slice(&(access as u32).to_le_bytes());
+            for (field, value) in [(8, offset), (16, file), (24, memory), (32, address)] {
+                bytes[at + field..at + field + 8].copy_from_slice(&value.to_le_bytes());
+            }
+        }
+        bytes
+    }
+
+    const START: u64 = 0x40_0000_1000;
+
+    fn example() -> Vec<u8> {
+        let mut bytes = bundle(
+            0x4000,
+            START,
+            &[
+                (RX, 0x1000, 0x10, 0x10, START),
+                (RO, 0x2000, 0x8, 0x8, START + 0x1000),
+                (RW, 0x3000, 0x4, 0x20, START + 0x2000),
+            ],
+        );
+        bytes[0x1000..0x1010].fill(0xd5);
+        bytes[0x3000..0x3004].fill(7);
+        bytes
+    }
+
+    #[test]
+    fn a_name_is_two_little_endian_words_padded_with_zeros() {
+        assert_eq!(name_words(""), [0, 0]);
+        assert_eq!(name_words("ab"), [0x6261, 0]);
+        let words = name_words("boot-information");
+        let mut bytes = [0; 16];
+        bytes[..8].copy_from_slice(&words[0].to_le_bytes());
+        bytes[8..].copy_from_slice(&words[1].to_le_bytes());
+        assert_eq!(&bytes, b"boot-information");
+    }
+
+    #[test]
+    #[should_panic(expected = "at most 16 bytes")]
+    fn a_name_of_more_than_sixteen_bytes_is_refused() {
+        let _ = name_words("seventeen-letters");
+    }
+
+    #[test]
+    fn the_mask_sets_the_bit_of_each_failed_check() {
+        assert_eq!(failures(&[true; 3]), 0);
+        assert_eq!(failures(&[false, true, false]), 0b101);
+        assert_eq!(failures(&[false; 70]), u64::MAX);
+    }
+
+    #[test]
+    fn the_first_registers_are_zero_at_the_stack_top_with_clear_flags() {
+        assert_eq!(first_registers(0, ROOT_STACK_TOP, 0), [true; 3]);
+        assert_eq!(first_registers(1, ROOT_STACK_TOP - 16, 1 << 30), [false; 3]);
+    }
+
+    #[test]
+    fn the_boot_information_matches_the_bundle() {
+        let bundle = example();
+        let mut info = vec![0; 64];
+        info[..8].copy_from_slice(b"KREPIBI1");
+        info[8] = 1;
+        info[16] = 64;
+        info[24..32].copy_from_slice(&BUNDLE_WINDOW.to_le_bytes());
+        info[32..40].copy_from_slice(&0x4000u64.to_le_bytes());
+        info[40] = 3;
+        info[44] = 64;
+        assert_eq!(boot_information(&info, &bundle), [true; 8]);
+        info[12] = 1;
+        info[40] = 2;
+        info[50] = 1;
+        let held = boot_information(&info, &bundle);
+        assert_eq!(failures(&held), 0b1100_0100);
+    }
+
+    #[test]
+    fn the_directory_names_the_entry_in_its_code() {
+        let bundle = example();
+        assert_eq!(bundle_directory(&bundle, START), [true; 6]);
+        let held = bundle_directory(&bundle, START + 0x1000);
+        assert_eq!(failures(&held), 0b11_0000);
+        assert_eq!(
+            failures(&bundle_directory(&bundle[..0x3000], START)),
+            0b1000
+        );
+        let segments: Vec<Segment> = segments(&bundle).collect();
+        assert_eq!(segments.len(), 3);
+        assert_eq!(
+            segments[2],
+            Segment {
+                access: RW,
+                offset: 0x3000,
+                file_bytes: 4,
+                memory_bytes: 0x20,
+                address: START + 0x2000,
+            }
+        );
+        assert!(segments[2].holds(START + 0x201f) && !segments[2].holds(START + 0x2020));
+    }
+
+    #[test]
+    fn a_segment_is_loaded_with_its_file_bytes_and_zeros_after_them() {
+        let bundle = example();
+        let segment = segments(&bundle).nth(2).expect("the RW segment");
+        let mut memory = [0; 0x20];
+        memory[..4].fill(7);
+        assert!(loaded(&bundle, &segment, &memory));
+        memory[0x1f] = 1;
+        assert!(!loaded(&bundle, &segment, &memory));
+        memory[0x1f] = 0;
+        memory[3] = 6;
+        assert!(!loaded(&bundle, &segment, &memory));
+        assert!(!loaded(&bundle, &segment, &memory[..0x10]));
+    }
+}

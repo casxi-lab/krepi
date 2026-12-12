@@ -23,30 +23,32 @@
 //! image and the test images of its cases, each named by its Cargo target
 //! and written to `<target>.elf`: the command builds them in `kernel/` with
 //! the build command of `cargo xtask qemu-boot`
-//! (`krepi_tools::qemu_boot::build_command`), once for all of them, and
-//! copies the executable that Cargo's artifact message gives for each
-//! target, so that a later run of that suite in the same checkout finds them
-//! built. Last come the two forms of the Raspberry Pi 5 default image and
-//! the two forms of its test builds, which the command builds in `kernel/`
-//! with [`board_command`] for the package `krepi-pi5` and its binary or its
-//! example: `krepi-pi5`, the flat image that the firmware loads,
-//! `krepi-pi5.img`, which the `llvm-objcopy` of the `llvm-tools` component
-//! of the pinned toolchain writes from the ELF with `-O binary`, and
-//! `krepi-pi5-elf`, the ELF itself, `krepi-pi5.elf`, whose symbols, line
+//! (`krepi_tools::qemu_boot::build_command`), once for all of them, after
+//! the boot bundles of the test images that boot a root
+//! (`krepi_tools::bundle::build`), whose directory `KREPI_BUNDLES` names to
+//! that command, and copies the executable that Cargo's artifact message gives
+//! for each target, so that a later run of that suite in the same checkout
+//! finds them built. Last come the two forms of the Raspberry Pi 5 default
+//! image and the two forms of its test builds, which the command builds in
+//! `kernel/` with [`board_command`] for the package `krepi-pi5` and its
+//! binary or its example: `krepi-pi5`, the flat image that the firmware
+//! loads, `krepi-pi5.img`, which the `llvm-objcopy` of the `llvm-tools`
+//! component of the pinned toolchain writes from the ELF with `-O binary`,
+//! and `krepi-pi5-elf`, the ELF itself, `krepi-pi5.elf`, whose symbols, line
 //! tables and build-id a fault is resolved with; then `pi5-test`, the flat
 //! test build, `pi5-test.img`, and `pi5-test-elf`, its ELF, `pi5-test.elf`;
 //! last `pi5-object-table` and `pi5-object-table-elf`, the test build of the
-//! object table, in `pi5-object-table.img` and `pi5-object-table.elf`.
-//! A downstream job takes each image with the digest that the record gives,
-//! as `cargo xtask suite --images` does, and a board run takes a flat
-//! image.
+//! object table, in `pi5-object-table.img` and `pi5-object-table.elf`. A
+//! downstream job takes each image with the digest that the record gives, as
+//! `cargo xtask suite --images` does, and a board run takes a flat image.
 
 use std::fs;
+use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::process::{Command, ExitCode, Stdio};
 
 use clap::{Arg, value_parser};
-use krepi_tools::qemu_boot;
+use krepi_tools::{bundle, qemu_boot};
 use serde::{Deserialize, Serialize};
 
 use crate::formal::toolchain::sha256;
@@ -209,7 +211,7 @@ pub const PI5_OBJECT_TABLE_ELF: Source = Source {
 /// default image and the test images of the QEMU boot suite in the order of
 /// its cases, then the flat image and the ELF of the Raspberry Pi 5 default
 /// image and those of its test builds.
-pub const SOURCES: [Source; 23] = [
+pub const SOURCES: [Source; 24] = [
     TEST_ELF,
     Source::kernel("krepi-qemu-virt", "krepi-qemu-virt.elf"),
     Source::kernel("el1-brk", "el1-brk.elf"),
@@ -227,6 +229,7 @@ pub const SOURCES: [Source; 23] = [
     Source::kernel("kernel-memory", "kernel-memory.elf"),
     Source::kernel("object-table", "object-table.elf"),
     Source::kernel("object-table-too-large", "object-table-too-large.elf"),
+    Source::kernel("root-boot", "root-boot.elf"),
     PI5,
     PI5_ELF,
     PI5_TEST,
@@ -317,13 +320,22 @@ pub fn create_new(output: &Path) -> Result<(), String> {
     })
 }
 
-/// Builds the kernel images in `kernel` with the build command of the QEMU
-/// boot suite, its standard error passed on: the messages of Cargo.
-fn build(kernel: &Path) -> Result<String, String> {
+/// Builds the boot bundles and then the kernel images in
+/// `kernel/` of the repository `root` with the build command of the QEMU
+/// boot suite, the standard error of both builds passed on: the messages of
+/// Cargo.
+fn build(root: &Path) -> Result<String, String> {
+    let (bundles, stderr) = bundle::build(root);
+    std::io::stderr()
+        .write_all(&stderr)
+        .map_err(|error| error.to_string())?;
+    let bundles = bundles.map_err(|failure| failure.0)?;
     let command = qemu_boot::build_command();
+    let kernel = root.join("kernel");
     let output = Command::new(&command[0])
         .args(&command[1..])
-        .current_dir(kernel)
+        .current_dir(&kernel)
+        .env(bundle::VARIABLE, &bundles)
         .stdin(Stdio::null())
         .stderr(Stdio::inherit())
         .output()
@@ -430,11 +442,7 @@ pub fn write(
     let kernel = sources
         .iter()
         .any(|source| matches!(source.origin, Origin::Kernel));
-    let messages = if kernel {
-        build(&root.join("kernel"))?
-    } else {
-        String::new()
-    };
+    let messages = if kernel { build(root)? } else { String::new() };
     let mut boards: Vec<(&str, Target, PathBuf)> = Vec::new();
     let mut objcopy = None;
     let mut images = Vec::new();
@@ -659,17 +667,18 @@ mod tests {
             Err("no image".to_string())
         );
         assert!(!output.join(RECORD).exists());
-        // A kernel image whose build cannot run or fails: no record either.
+        // A kernel image whose build cannot run or fails, here the build of
+        // the boot bundle before it: no record either.
         let kernel = [Source::kernel("x", "x.elf")];
         let output = scratch.0.join("images");
-        let error = write(&scratch.0, &output, &kernel, &commit).expect_err("no kernel/");
+        let error = write(&scratch.0, &output, &kernel, &commit).expect_err("no user/");
         assert!(error.starts_with("cannot run "), "{error}");
         assert!(!output.join(RECORD).exists());
-        fs::create_dir(scratch.0.join("kernel")).expect("a directory without a workspace");
+        fs::create_dir(scratch.0.join("user")).expect("a directory without a workspace");
         let output = scratch.0.join("again");
         let error = write(&scratch.0, &output, &kernel, &commit).expect_err("no workspace");
         assert!(
-            error.starts_with("the build of the kernel images failed"),
+            error.starts_with("the build of the root programs failed"),
             "{error}"
         );
         assert!(!output.join(RECORD).exists());

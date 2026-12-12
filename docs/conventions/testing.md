@@ -389,7 +389,7 @@ the 3-minute limit of that pull, so that the uploads still run when the
 command takes too long: the check has 15 minutes of the 17 of the job
 `cargo xtask check` and 12 of the 17 of the job `formal step` on the pull
 request and main lines and 38 of 43 on the full and nightly lines.
-`cargo xtask qemu-boot` has such a deadline too, 9 minutes of the 11 of its
+`cargo xtask qemu-boot` has such a deadline too, 10 minutes of the 12 of its
 job. The step starts the command as the last command of its
 script with `exec bash .github/scripts/deadline.sh`, so that this script is
 the process of the step and receives the signals with which the runner stops
@@ -416,7 +416,7 @@ it on `main` records the run whose ID it takes. Unit tests of the check read
 the committed workflows and hold them to these limits, to the label of the
 full line as its only trigger, to `--slow` in the full and nightly lines
 only, to the one job named `cargo xtask check` and the summary of the pull
-request line, to the QEMU boot suite in a job of its own with a limit of 11
+request line, to the QEMU boot suite in a job of its own with a limit of 12
 minutes, which the summary waits for, to the formal step in the job
 `formal step` with a limit of 17 minutes, which the summary waits for too,
 to each lane of the check in exactly one job of that line and to no pull of
@@ -711,10 +711,11 @@ its `file` in the directory, its `bytes`, the SHA-256 of the file as
 written (`sha256`) and the `commit` that `git rev-parse HEAD` names. The
 first image is the test image, named `test-elf`, in the file
 `test-elf.elf`; then come the kernel images that `cargo xtask qemu-boot`
-boots, the default image `krepi-qemu-virt` and the 15 test images of its
+boots, the default image `krepi-qemu-virt` and the 16 test images of its
 cases, each named by its Cargo target and written to `<target>.elf`. The
-command builds them once, with the build command of that suite in
-`kernel/`, described below, passing on the standard error of the build, and
+command builds them once, after the boot bundle of the test image
+`root-boot`, with the build command of that suite in `kernel/`, both
+described below, passing on the standard error of both builds, and
 copies the executable that Cargo's artifact message gives for each target,
 so that a later run of that suite in the same checkout finds them built.
 Last come the two forms of the Raspberry Pi 5 default image, which the
@@ -755,10 +756,10 @@ with such a case lists the cases of the QEMU boot suite in their order and
 no other case. The suite `test-elf` boots the test image and lists no
 paths; its case `boot` is a smoke case of one run, and `repeat`, a slow
 case, makes three. The suite `qemu-boot` boots the default image, lists the
-path `kernel/` and holds the 16 cases of `cargo xtask qemu-boot`, none of
+path `kernel/` and holds the 17 cases of `cargo xtask qemu-boot`, none of
 them smoke or slow, each but `cold-boot-echo` with the image of its case,
-and of one run but `cold-boot-echo`, `boot-memory` and `object-table`, which
-make three.
+and of one run but `cold-boot-echo`, `boot-memory`, `object-table` and
+`root-boot`, which make three.
 
 `cargo xtask suite` runs the cases of `suites.toml` on QEMU virt through the
 library entry of the QEMU runner, with the command line of
@@ -794,10 +795,11 @@ than one run also needs equal exit reasons and identical transcripts. A
 case of a kernel image runs as `cargo xtask qemu-boot` runs it, on the
 machine of its case and with its input, each run ending at its window, and
 is judged by the records of that suite, described below, with the symbols
-of its image and, for `boot-memory`, `object-table` and
-`object-table-too-large`, the device tree that QEMU dumps into `<suite>/`,
-both taken before its runs, so that a failure there ends the
-case as `ERROR` without a run. Each run writes the directory
+of its image, for `boot-memory`, `object-table` and
+`object-table-too-large` the device tree that QEMU dumps into `<suite>/`,
+and for `root-boot` the disassembly of the return to EL0 of its image, all
+taken before its runs, so that a failure there ends the case as `ERROR`
+without a run. Each run writes the directory
 `<suite>/<case>-<n>` of `cargo xtask qemu`. The command writes the report
 `summary.json` into the new directory `--output-dir`, by default
 `artifacts/suite/<UTC time>Z-<process ID>`: the status `PASS`, `FAIL`,
@@ -952,18 +954,22 @@ el1-fp-trap --example timer-irq --example irq-registers --example
 sp-el0-brk --example unexpected-irq --example clean-code-to-pou --example
 invalidate-to-poc --example invalidate-tlb-page --example code-publication
 --example boot-memory --example kernel-memory --example object-table
---example object-table-too-large
+--example object-table-too-large --example root-boot
 --message-format=json-render-diagnostics` in `kernel/`, where
 the `.cargo/config.toml` of the repository root gives the target its flags,
 takes each image from Cargo's artifact message and records `rustc -vV`.
+Before that command it builds the boot bundles of the test images that
+boot a root, described below, and the command runs with `KREPI_BUNDLES`
+naming their directory.
 The test images are the examples of `kernel/boards/qemu-virt/examples`:
 each links the production code of the default image and adds its own
 `kernel_main`, exception dispatch and trigger sequence, and on the host it
 is an empty program. The default image and the test images of
-`boot-memory`, `kernel-memory`, `object-table` and `object-table-too-large`
-run the boot wiring of memory of the board, which turns the MMU on with the
-caches off; the default image and the test images of the object table then
-run the boot wiring of the object table. Before the runs, the
+`boot-memory`, `kernel-memory`, `object-table`, `object-table-too-large`
+and `root-boot` run the boot wiring of memory of the board, which turns the
+MMU on with the caches off; the default image and the test images of the
+object table and of the root then run the boot wiring of the object
+table. Before the runs, the
 `llvm-readobj` of the `llvm-tools` component of the pinned toolchain reads
 the notes of the default image with `--notes`; the suite fails unless it
 lists the GNU build-id note without a warning, which the tool gives, still
@@ -1043,9 +1049,79 @@ runs its test image once and passes when the run holds the start record,
 an empty line, `CASXI_PANIC objects: InsufficientMemory`, its
 `CASXI_PANIC_LOCATION` and `CASXI_HALTED`, and when its record, the default
 record with 65,536 capability slots for each process, fails check 5 by the
-same computation. The expected records are written into the suite from the
-contract and the exception classes of the Arm Architecture Reference
-Manual; each record and each self-check is a check of its own.
+same computation. The case `root-boot` runs its test image three times on
+the runner's machine; the image boots the root program `root-boot` of the
+EL0 test harness from its boot bundle, as the
+[first process](../domains/memory/address-space/contract.md#first-process-and-boot-information)
+of the address-space contract states. It passes when each run holds the
+start record, the publication record `CASXI_PUBLISH start=0x<16>
+pages=<n>` of the code of the root's RX segment, with the address and the
+pages of that segment in the boot bundle, which starts at the link symbol
+`__boot_bundle_start` of the ELF file and whose directory the suite reads
+from it, the record `CASXI_EL0 entry=0x<16> stack=0x<16> asid=<n>`, with
+the root entry of that directory, in the range of the root's segments of
+the contract, the stack top `0x4000200000` and ASID 1, the self-checks
+`first-registers`, `boot-information`, `bundle-directory`, `root-segments`
+and `virtual-counter` of the root with no failure and `CASXI_RESUMED`, when
+the three transcripts are identical, and when the disassembly of
+`__el0_return` of the image, which the `llvm-objdump` of the pinned
+toolchain gives before the runs, writes `TTBR0_EL1`, ends in `ERET` and
+holds no `TLBI`, no call and no branch out of the routine. The expected
+records are written into the suite from the contract and the exception
+classes of the Arm Architecture Reference Manual; each record and each
+self-check is a check of its own.
+
+The EL0 test harness is the crate `krepi-harness` in `user/harness`, whose
+binaries are the root programs of the test images. Each is built for
+`aarch64-unknown-none-softfloat`, so it holds no FP or SIMD instruction,
+and linked by the link script of the crate at `0x4000001000`, the start of
+the root's segments, with its entry `_start` first; its code, its
+read-only data and its writable data are three load segments, RX, RO and
+RW, each from a page boundary. On the host it is an empty program, and the
+pure functions of the library have host tests. The QEMU boot suite and
+`cargo xtask image` build the programs first, with `cargo build --locked
+--release --target aarch64-unknown-none-softfloat -p krepi-harness --bins
+--message-format=json-render-diagnostics` in `user/`, and turn the ELF
+file of each program into its boot bundle,
+`user/target/bundles/<program>.bundle`, which they leave as it is when its
+bytes do not change: the directory of the contract with a root's segment
+entry for each load segment, its access by the flags of the segment, and
+the segments from page boundaries in their order, with no capacity record,
+so that the image takes the default record of the board. The build script
+of the board crate writes an empty `<image>.bundle` into the build for
+each test image and copies over them the bundles of the directory that
+`KREPI_BUNDLES` names, so that a test image finds the bundle of the
+program of its own name; the image includes it and the link script places
+it after `__image_end`. Without the variable, or without a program of its
+name, the bundle is empty and the image stops at `Directory::parse`. A
+bundle with a capacity record stops `root-boot` with
+`capacity record of the bundle unused`.
+
+A root program calls the kernel with `SVC #0`, the version 1 in `x7` and,
+in `x8`, an operation of the
+[diagnostic range](../domains/runtime-sdk/dispatch/contract.md#operation-numbers-and-versions)
+`0x8000` to `0xFFFF`, which only test images serve: `0x8001`, a check, with
+the mask of its failed checks in `x0` and the name of the self-check in
+`x1` and `x2`, 16 ASCII bytes little-endian padded with zeros, which the
+kernel writes as a `CASXI_CHECK` record before it returns to the
+instruction after the `SVC` with the same context; and `0x8002`, the end of
+the case, which the kernel writes as `CASXI_RESUMED` before it halts. Any
+other operation, exception class or vector from EL0 the kernel reports as
+an exception record from the saved context, with `CASXI_HALTED`, and a
+panic of the program executes `BRK #0`. The program `root-boot` makes every
+check before it reports the first.
+
+A later case that boots a root adds the program
+`user/harness/src/bin/<case>.rs` and the test image
+`kernel/boards/qemu-virt/examples/<case>.rs` of the same name, registers
+the case in `krepi_tools::qemu_boot` and `suites.toml`, and registers the
+image in the image list of `xtask/src/image.rs` and the two counts of the
+xtask tests of the suite; the build of the bundles, the build script and
+the variable need no change. The image takes from `root-boot` its include
+of the bundle into `.boot_bundle`, the static of the root's lower tables
+and of its context, the steps of its `kernel_main` from the wiring to
+`__el0_return`, `map_root` and the service of the check and end calls in
+its `el0_dispatch`, and changes what its case needs.
 
 Each run writes a directory `<case>-<n>` with the files and the receipt of
 `cargo xtask qemu`, and the dumps of `boot-memory`, `object-table` and
@@ -1055,15 +1131,16 @@ key, `input`: for each input, its trigger `after` and its `bytes`, in the
 escapes of `<[u8]>::escape_ascii`, and `sent_at`, the count of serial bytes
 that had arrived when the runner sent it, or null when it did not. A send
 that fails adds its error to `errors`. The suite writes `build.log`, the
-standard error of the build, and the suite receipt `summary.json`, with
+standard error of both builds, and the suite receipt `summary.json`, with
 sorted keys, into the new directory `--output-dir`, by default
 `artifacts/qemu-boot/<UTC time>Z-<12 hexadecimal digits>`: the status
 `PASS`, `FAIL`, `ERROR` or `INTERRUPTED`, the worst of its cases, the start
 and end times, the commit, the GitHub Actions run (`GITHUB_RUN_ID`,
 `GITHUB_RUN_ATTEMPT`, `GITHUB_EVENT_NAME`, `GITHUB_REF`, `GITHUB_SHA`, null
-outside CI), the toolchain, the build with its command and exit code, the
-images by target with their path, size and SHA-256 digest, the check of
-the notes of the default image as `notes`, and each case with its
+outside CI), the toolchain, the build with its command, the command of
+the bundle and the exit code, the images by target with their path, size
+and SHA-256 digest, the check of the notes of the default image as
+`notes`, and each case with its
 criterion, image, machine, each run's directory, exit reason and the
 digests of its receipt and transcript, and each check with its status
 and, when it failed, why. `--qemu` names the QEMU executable as for
@@ -1488,8 +1565,8 @@ for the affected features until they are obtained again.
   as `kernel/src/fdt/tests.rs`.
   No test crate with a library is built. The top-level modules of the
   kernel crates have names that differ from each other: the core has
-  `context` (planned), so the save and restore module of the architecture
-  crate is `switch` (planned). The core has no dependencies, development
+  `context`, so the save and restore module of the architecture crate is
+  `switch` (planned). The core has no dependencies, development
   dependencies included, so differential random tests read and write their
   JSON in `xtask`; the test modules of the core offer one interface per
   operation and exchange data with `xtask` across processes only in a line
