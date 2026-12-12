@@ -62,8 +62,11 @@ mod root {
         let (mut all, mut accesses) = (true, 0);
         for segment in segments(bundle) {
             // SAFETY: the kernel maps each root's segment of the directory
-            // for reads at EL0, and the program writes none of them before
-            // the slice is dropped at the end of this iteration.
+            // for reads at EL0, at a nonzero address, and the program writes
+            // none of them before the slice is dropped at the end of this
+            // iteration. A segment can hold several statics of the program;
+            // reading them as one range of bytes holds on the bare-metal
+            // target, whose memory is the plain bytes that the kernel maps.
             let memory = unsafe { mapped(segment.address, segment.memory_bytes) };
             all &= loaded(bundle, &segment, memory);
             accesses |= 1 << segment.access;
@@ -98,8 +101,8 @@ mod root {
                     && round_trip(zeros.cast(), 0),
                 round_trip(bottom, 0)
                     && round_trip(&raw mut frame, 0)
-                    && frame_at < ROOT_STACK_TOP
-                    && frame_at >= ROOT_STACK_TOP - ROOT_STACK_PAGES * PAGE,
+                    && (ROOT_STACK_TOP - ROOT_STACK_PAGES * PAGE..ROOT_STACK_TOP)
+                        .contains(&frame_at),
             ]
         }
     }

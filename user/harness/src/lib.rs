@@ -241,12 +241,14 @@ mod bare {
     ///
     /// # Safety
     ///
-    /// The kernel maps the bytes for reads at EL0, and nothing writes them
-    /// while the slice lives.
+    /// `address` is not zero and `length` is at most `isize::MAX`; the
+    /// kernel maps the bytes for reads at EL0, and nothing writes them while
+    /// the slice lives.
     pub unsafe fn mapped(address: u64, length: u64) -> &'static [u8] {
         let start = core::ptr::with_exposed_provenance::<u8>(address as usize);
-        // SAFETY: the caller states that the bytes are mapped and not
-        // written while the slice lives.
+        // SAFETY: the caller states that the address is not zero, the
+        // length at most `isize::MAX`, and the bytes mapped and not written
+        // while the slice lives.
         unsafe { core::slice::from_raw_parts(start, length as usize) }
     }
 
