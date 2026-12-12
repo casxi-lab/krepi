@@ -20,15 +20,15 @@ states an entry again, and nothing imports the generated definitions.
 The world is the object table, none before `ObjectTable::new` succeeds; the
 write-set buffer and the audit counters of the one CPU; and the values of
 the handles: the references that `occupy` returned and the free quota
-records, which the operation `record` makes with every limit and usage 0 and
-the operation `start_record` with the starting state of the record of a
-process, `QuotaRecord.start`, and which the quota entries take and change. The quota entries take free
-records only, never the records of the copies of a buffer. The sizes and
-the owner identities that the specification takes as parameters come with
-the request, and the storage of `ObjectTable::new` is the number of slots
-of each carved pool. A later `ObjectTable::new` that would succeed is not
-run, since a boot builds its table once; one that the contract refuses
-answers its error.
+records, which the operation `record` makes with every limit and usage 0
+and the operation `start_record` in the starting state of the record of a
+process, `QuotaRecord.start`, and which the quota entries take and change.
+The quota entries take free records only, never the records of the copies
+of a buffer. The sizes and the owner identities that the specification
+takes as parameters come with the request, and the storage of
+`ObjectTable::new` is the number of slots of each carved pool. A later
+`ObjectTable::new` that would succeed is not run, since a boot builds its
+table once; one that the contract refuses answers its error.
 
 A request names an operation and its arguments; the response holds `ok`
 with the fields of the result, `err` with the name of the error of the
@@ -146,7 +146,7 @@ def OPS : List (String × List String) :=
 
 /-! ## Values as text -/
 
-/-- A reference, `r<pool>:<slot>:<generation>`. -/
+/-- A reference, `r<pool number>:<slot number>:<generation>`. -/
 def refText (r : ObjectRef) : String := s!"r{r.pool}:{r.slot}:{r.generation}"
 
 /-- An owner: `kernel`, or the reference of its process. -/
@@ -174,8 +174,8 @@ def slotText (s : Slot) : String := s!"{slotStateText s.state}/{s.generation}/{r
 /-- The counts of a pool, `<free>/<allocated>/<retired>`. -/
 def countsText (c : Counts) : String := s!"{c.free}/{c.allocated}/{c.retired}"
 
-/-- A key of a buffer: `slot:<pool>:<slot>`, `counts:<pool>`, `kernel` or
-`other:<n>`. -/
+/-- A key of a buffer: `slot:<pool name>:<slot number>`, `counts:<pool name>`,
+`kernel` or `other:<n>`. -/
 def keyText : Key → String
   | .slot p i => s!"slot:{poolName p}:{i}"
   | .counts p => s!"counts:{poolName p}"
