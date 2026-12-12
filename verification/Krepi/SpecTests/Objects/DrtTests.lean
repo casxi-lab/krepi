@@ -139,14 +139,17 @@ def records (h0 h1 : String) : String := EMPTY ++ "h0:" ++ h0 ++ ";h1:" ++ h1
     ok r#""usage":"2.1.0""#
       (records "1.0.0,1.0.0,1.0.0,0.0.0,8.0.0,4.0.0,0.0.0" "2.1.0,0.0.0,0.0.0,0.0.0,0.0.0,0.0.0,0.0.0")]
 
--- Requests that are not run: a line that is not JSON, an unknown operation,
--- an entry of the table before `ObjectTable::new`, an argument too many and
--- a handle of no value.
+-- Requests that are not run: a line that is not JSON, numbers with an
+-- exponent and a sign, which `Json.parse` never sees, an unknown operation,
+-- an entry of the table before `ObjectTable::new`, also with an exponent in
+-- a string, an argument too many and a handle of no value.
 #guard session
-  ["not json", r#"{"op":"ObjectTable::grow","args":{}}"#,
-    r#"{"op":"ObjectTable::counts","args":{"pool":"process"}}"#, r#"{"op":"record","args":{"n":1}}"#,
+  ["not json", r#"{"op":"seq","args":{"seed":1e4294967296}}"#, r#"{"op":"seq","args":{"seed":-1}}"#,
+    r#"{"op":"ObjectTable::grow","args":{}}"#, r#"{"op":"ObjectTable::counts","args":{"pool":"process"}}"#,
+    r#"{"op":"ObjectTable::counts","args":{"pool":"1e5"}}"#, r#"{"op":"record","args":{"n":1}}"#,
     r#"{"op":"QuotaRecord::usage","args":{"record":"h0","item":"endpoints"}}"#] ==
-  [bad "line" EMPTY, bad "op" EMPTY, bad "table" EMPTY, bad "args" EMPTY, bad "handle" EMPTY]
+  [bad "line" EMPTY, bad "line" EMPTY, bad "line" EMPTY, bad "op" EMPTY, bad "table" EMPTY,
+    bad "table" EMPTY, bad "args" EMPTY, bad "handle" EMPTY]
 
 -- The operations: the 19 entries of the entry table, in its order, then the
 -- two of the driver.

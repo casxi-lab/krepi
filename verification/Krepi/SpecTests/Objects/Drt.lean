@@ -486,9 +486,26 @@ def run (w : World) (op : String) (a : Args) : Decode (World × Answer) := do
     pure (w', .ok [("handle", .str h)])
   | _ => throw "op"
 
+/-- Whether a line writes a number other than in decimal digits: outside its
+strings a sign, a point, or an exponent after a digit. `Json.parse` computes
+`10 ^ e` for an exponent `e`, which a large `e` makes panic or fill the
+memory. -/
+def otherNumber : List Char → Bool :=
+  go false false ' '
+where
+  go (str esc : Bool) (prev : Char) : List Char → Bool
+    | [] => false
+    | c :: cs =>
+      if str then go (esc || c != '"') (!esc && c == '\\') c cs
+      else if c == '"' then go true false c cs
+      else if c == '-' || c == '+' || c == '.' || ((c == 'e' || c == 'E') && prev.isDigit) then true
+      else go false false c cs
+
 /-- A request line: a JSON object of exactly `op`, the name of an operation,
-and `args`, an object of exactly its arguments. -/
+and `args`, an object of exactly its arguments, whose numbers are written in
+decimal digits. -/
 def request (w : World) (line : String) : Decode (World × Answer) := do
+  if otherNumber line.toList then throw "line"
   let top ← match Json.parse line with
     | .ok (.obj top) => pure top
     | _ => throw "line"
