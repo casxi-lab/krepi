@@ -13,10 +13,10 @@ contract (`docs/domains/objects-capabilities/objects/contract.md`) and the
 notation of `docs/formal-verification.md`, Differential random tests: the
 creation of a process by the kernel domain in a table of two process and two
 thread slots, through `choose`, `stage`, `occupy` and `commit`, its
-resolution by handle and a stale literal reference; the checks of the
-capacity record and the root's limits; free records with a split, a charge
-and a refused merge; and requests that are not run. Nothing here computes an
-expected value.
+resolution by handle and a stale literal reference; an armed `commit`, a
+release and a discarded buffer; the checks of the capacity record and the
+root's limits; free records with a split, a charge and a refused merge; and
+requests that are not run. Nothing here computes an expected value.
 -/
 
 namespace Krepi.SpecTests.Objects.DrtTests
@@ -130,6 +130,23 @@ def records (h0 h1 : String) : String := EMPTY ++ "h0:" ++ h0 ++ ";h1:" ++ h1
     [ok "" made, ok (r#""slot":""# ++ OWNED ++ r#"""#) made, err "StaleReference" made,
       ok "" (world OWNED "1/1/0" ("kernel>" ++ ZERO) "1/0")]
 
+-- An armed fault-injection point, which discards the buffer and writes
+-- nothing; the release of the process at generation 1, which frees its slot
+-- at generation 2 with a record of 0 and counts a released slot, after which
+-- its reference is stale; and a buffer discarded.
+#guard
+  let gone := "free/2/" ++ ZERO
+  let after := world gone "2/0/0" "" "1/1"
+  session ([NEW] ++ OCCUPY ++ [commit "armed"] ++ OCCUPY ++
+    [commit "none", stage "slot:process:0", stage "counts:process",
+      r#"{"op":"ObjectTable::release","args":{"reference":"h1","kind":"process"}}"#, commit "none", resolve "h1",
+      stage "kernel", r#"{"op":"WriteSet::discard","args":{}}"#]) ==
+  [ok "" FRESH] ++ occupied "h0" ++ [err "InjectedFault" FRESH] ++ occupied "h1" ++
+    [ok "" (world OWNED "1/1/0" "" "1/0"), ok "" (world OWNED "1/1/0" ("slot:process:0>" ++ OWNED) "1/0"),
+      ok "" (world OWNED "1/1/0" (copies OWNED "1/1/0") "1/0"),
+      ok "" (world OWNED "1/1/0" (copies gone "2/0/0") "1/0"), ok "" after, err "StaleReference" after,
+      ok "" (world gone "2/0/0" ("kernel>" ++ ZERO) "1/1"), ok "" after]
+
 -- Check 5 of the record of that table with the sizes of the core: 11 pages
 -- of the eight allocations and 64 of two table pools fit 75 free pages and
 -- not 74; the allocations, one page each but four of the buffer of one CPU;
@@ -147,7 +164,7 @@ def records (h0 h1 : String) : String := EMPTY ++ "h0:" ++ h0 ++ ";h1:" ++ h1
 -- Two free records: the root's limits in the first, a share beyond its
 -- limit refused, a share of two child processes, a charge of the child and
 -- a merge refused while the child counts a usage.
-#guard (session
+#guard session
   [r#"{"op":"record","args":{}}"#,
     r#"{"op":"record","args":{}}"#,
     r#"{"op":"QuotaRecord::start_root","args":{"record":"h0","limits":"3/1/1/8/4"}}"#,
@@ -155,8 +172,9 @@ def records (h0 h1 : String) : String := EMPTY ++ "h0:" ++ h0 ++ ";h1:" ++ h1
     r#"{"op":"QuotaRecord::split","args":{"parent":"h0","child":"h1","item":"child_processes","share":2}}"#,
     r#"{"op":"QuotaRecord::charge","args":{"record":"h1","item":"child_processes","n":1,"class":"ordinary"}}"#,
     r#"{"op":"QuotaRecord::merge","args":{"parent":"h0","child":"h1"}}"#,
-    r#"{"op":"QuotaRecord::usage","args":{"record":"h1","item":"child_processes"}}"#]).drop 2 ==
-  [ok "" (records "3.0.0,1.0.0,1.0.0,0.0.0,8.0.0,4.0.0,0.0.0" ZERO),
+    r#"{"op":"QuotaRecord::usage","args":{"record":"h1","item":"child_processes"}}"#] ==
+  [ok r#""handle":"h0""# (EMPTY ++ "h0:" ++ ZERO), ok r#""handle":"h1""# (records ZERO ZERO),
+    ok "" (records "3.0.0,1.0.0,1.0.0,0.0.0,8.0.0,4.0.0,0.0.0" ZERO),
     err "QuotaExceeded" (records "3.0.0,1.0.0,1.0.0,0.0.0,8.0.0,4.0.0,0.0.0" ZERO),
     ok "" (records "1.0.0,1.0.0,1.0.0,0.0.0,8.0.0,4.0.0,0.0.0" "2.0.0,0.0.0,0.0.0,0.0.0,0.0.0,0.0.0,0.0.0"),
     ok "" (records "1.0.0,1.0.0,1.0.0,0.0.0,8.0.0,4.0.0,0.0.0" "2.1.0,0.0.0,0.0.0,0.0.0,0.0.0,0.0.0,0.0.0"),
