@@ -84,9 +84,10 @@ observable behaviour that these rules serve, with its evidence, is in the
 - **Current thread.** The thread that a CPU runs, whose context an entry
   from EL0 on that CPU saves; the record of the CPU names it (planned).
 - **Composer of the return.** The module `dispatch` of the core (planned)
-  of the [dispatch](../../runtime-sdk/dispatch/contract.md#the-return) component, which chooses the thread that is to run, has its saved context validated
-  and gives the return plan; for the first return of the root, the boot
-  wiring.
+  of the [dispatch](../../runtime-sdk/dispatch/contract.md#the-return)
+  component, which chooses the thread that is to run, has its saved
+  context validated and gives the return plan; for the first return of the
+  root, the boot wiring.
 - **Return plan.** The address of the saved context of the thread that is
   to run, which has passed `validate`, with the value of `TTBR0_EL1` for its
   address space and the top of the kernel stack of the CPU.
@@ -121,7 +122,7 @@ from EL0.
 | `Asids::new`, with the value types `address_space::Asids` and `AsidToken` | Function that writes nothing, host-testable | The boot wiring, once, after the checks of the capacity record | [Address spaces and ASIDs](#address-spaces-and-asids) |
 | `Asids::choose` and `Asids::take`, with the value type `address_space::AsidChoice` | A read entry and a write entry, host-testable | The module `creation` of the core (planned) of the [creation](../../objects-capabilities/creation/contract.md#entry-points) component, and the boot of the root (planned) | [Address spaces and ASIDs](#address-spaces-and-asids) |
 | `Asids::release_plan` and `Asids::release`, with the value type `address_space::ReleasePlan` | A read entry and a write entry, host-testable | The module `lifecycle` of the core (planned) of the [lifecycle](../../objects-capabilities/lifecycle/contract.md#destruction) component, in the reclamation of the address space of a process | [Address spaces and ASIDs](#address-spaces-and-asids) |
-| `Space::new`, `Space::join` and `Space::ttbr0`, with the value type `address_space::Space` | A function that writes nothing, a write entry and a value function, host-testable | `new`: the module `creation` and the boot of the root (planned); `join` and `ttbr0`: the module `dispatch` of the [dispatch](../../runtime-sdk/dispatch/contract.md#the-return) component, as the composer of the return, and the boot wiring, for the first return of the root (planned) | [Address spaces and ASIDs](#address-spaces-and-asids), [Entry and return](#entry-and-return) |
+| `Space::new`, `Space::join` and `Space::ttbr0`, with the value type `address_space::Space` | A function that writes nothing, a write entry and a value function, host-testable | `new`: the module `creation` and the boot of the root (planned); `join` and `ttbr0`: the module `dispatch` of the core (planned) of the [dispatch](../../runtime-sdk/dispatch/contract.md#the-return) component, as the composer of the return, and the boot wiring, for the first return of the root (planned) | [Address spaces and ASIDs](#address-spaces-and-asids), [Entry and return](#entry-and-return) |
 | `address_space::check_range`, with the value types `address_space::Range` and `address_space::AddressSpaceError` | Function that writes nothing, host-testable | The user copies of the kernel and the system calls with buffer arguments (planned), in their checks | [EL0 address layout](#el0-address-layout) |
 | `address_space::classify`, with the value types `address_space::Exception` and `Cause` | Function that writes nothing, host-testable | The module `dispatch` of the core (planned) of the [dispatch](../../runtime-sdk/dispatch/contract.md#the-entry) component, at each entry from EL0 | [Exception classes](#exception-classes), [User faults](#user-faults) |
 | `Directory::parse`, `Directory::entry` and `Directory::capacity_record`, with the value types `address_space::Directory`, `Entry`, `EntryKind` and `Access` | Functions that write nothing, host-testable | `parse` and `capacity_record`: the boot wiring, once, before it carves storage; `entry`: the boot of the root (planned), and `creation::spawn_begin` (planned) of the [creation](../../objects-capabilities/creation/contract.md#child-processes) component, for the image that a request names by its index | [Boot-bundle directory](#boot-bundle-directory) |
@@ -238,10 +239,11 @@ kernel/src/address_space
      CPU, which its caller, the module `lifecycle`, vouches for.
   2. *Invalidate.* `release_plan(space)` checks the token of the address
      space `space`, without writing, and gives the release plan: the ASID
-     and the CPUs of its CPU record. On each CPU of the plan, `krepi_arch::el0::invalidate_asid`
-     executes `TLBI ASIDE1` with the ASID in bits 48 to 63 of its operand,
-     which removes from the TLB of that CPU the non-global entries and the
-     entries of the levels above the last that carry the ASID, and then
+     and the CPUs of its CPU record. On each CPU of the plan,
+     `krepi_arch::el0::invalidate_asid` executes `TLBI ASIDE1` with the ASID
+     in bits 48 to 63 of its operand, which removes from the TLB of that
+     CPU the non-global entries and the entries of the levels above the
+     last that carry the ASID, and then
      `DSB NSH`, which completes a TLB maintenance instruction that applies
      to one CPU. With one CPU, the record holds at most the executing CPU;
      the invalidation on another CPU, with its acknowledgement, belongs to
@@ -262,11 +264,11 @@ kernel/src/address_space
   [CPU nodes](../../boot-platform/fdt/contract.md#cpu-nodes), at most 4,
   which the 64 bits of the record hold; the composer of the return calls it
   before that CPU first writes the root of the address space into its
-  `TTBR0_EL1`. A CPU stays in the record after it
-  loads another address space, since its TLB may still hold translations
-  tagged with the ASID, and leaves it only with the release. When the
-  release plan is made the process has no thread that runs, so no CPU joins
-  afterwards and the set of the plan does not shrink
+  `TTBR0_EL1`. A CPU stays in the record after it loads another address
+  space, since its TLB may still hold translations tagged with the ASID,
+  and leaves it only with the release. When the release plan is made the
+  process has no thread that runs, so no CPU joins afterwards and the set
+  of the plan does not shrink
   ([reclamation](../../../conventions/smp.md#s3-reclamation-after-acknowledgement)).
 - **Loading.** `Space::ttbr0(root)` gives the value of `TTBR0_EL1` for the
   address space: the physical address of the root, a multiple of 4096, in
@@ -370,7 +372,8 @@ kernel/src/address_space
   boot stops with its error. `TablePool::new(base, processes)` gives the
   pool, and `TablePool::segment(slot)` the base of the segment of a process
   slot, `base` $+ 4096 \cdot 32 \cdot \mathrm{slot}$, for a slot below
-  $P$, and none for any other slot.
+  $P$, and none for any other slot or when that base would pass $2^{64}$,
+  which a pool carved from the page ownership table never reaches.
 - **One holder.** The pool is one held range of one owner identity, so it
   adds at most two extents to the page ownership table, the held range and
   the rest of the free extent that it splits, and at most one at a low
@@ -706,7 +709,9 @@ kernel puts into the root's capability table at boot, little-endian:
 The kinds and the capabilities themselves, such as the root's control of
 its own process, its creation right and its capability to the device
 directory, belong to the components that issue them; this page fixes the
-container and its limit. The prototype's spawn capability and profile flags
+container and its limit. The boot wiring gives `BootInfo::new` at most
+`MAX_BOOT_CAPABILITIES` entries; of a longer list it writes the first 16
+and no more. The prototype's spawn capability and profile flags
 are not carried: the capabilities are entries of the table, and the root
 has one profile.
 
@@ -1205,10 +1210,11 @@ fields, or `err=<error>`, with the errors of this page. The prototype's
 `AsidPool::<N>::new()` is `Asids::new(N, 255)`; its `allocate` is `choose`
 followed by `take`; and its `release(token, invalidate)` is
 `release_plan` of the address space of the token, the execution of the
-invalidation of the plan, and `release(plan)`, so a release whose invalidation the test makes fail is a
-plan that has not been followed by `release`. The prototype's
-`check_range` is `check_range` with the same arguments; its output
-`Ok(None)` is `ok none`, and `Ok(Some(range))` is `ok` and the range.
+invalidation of the plan, and `release(plan)`, so a release whose
+invalidation the test makes fail is a plan that has not been followed by
+`release`. The prototype's `check_range` is `check_range` with the same
+arguments; its output `Ok(None)` is `ok none`, and `Ok(Some(range))` is
+`ok` and the range.
 
 **The input of a case.** A line of the vector file gives the input of its
 case in four fields: `asids=` the number of ASIDs $n$ of the allocator

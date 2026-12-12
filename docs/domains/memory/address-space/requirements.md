@@ -13,7 +13,8 @@ classes of exceptions and user faults, the first process with its boot
 information and the boot-bundle directory, the EL0 controls, and the
 kernel stacks with blocking calls. The rules that its code and tests
 follow are in the [contract](contract.md). The feature document
-[User execution](../../../features/kernel/user-execution.md) describes what the component provides.
+[User execution](../../../features/kernel/user-execution.md) describes
+what the component provides.
 
 ## Sources
 

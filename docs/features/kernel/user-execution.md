@@ -32,9 +32,10 @@ translations, which returns to the free ASIDs only after a release plan
 has invalidated it on every CPU that may hold it. Every page of a process
 lies in the EL0 window `[0x4000000000, 0x8000000000)`, which the kernel's
 own mappings never reach. The kernel checks the range of each user buffer
-before it copies, classifies each exception that EL0 takes, and creates the
-first process, the root, from the boot-bundle directory of its image with
-a page of boot information.
+before it copies and classifies each exception that EL0 takes. For the
+first process, the root, the core gives the checks of the boot-bundle
+directory of the image and the plan, with a page of boot information, from
+which the boot creates it.
 
 The address spaces and the values in this document are kernel state in
 EL1, owned by the kernel; no ASID, generation or table is an output to EL0.
@@ -195,20 +196,19 @@ gives as the class `DataAbort` with the cause `DataTranslation`.
 
 - **Host.** The tests of the module run in the `test` and `test-release`
   steps of `cargo xtask check`: `asid_capacity` with its four combinations
-  of inputs and `check_processes` with 255 and 256 processes, with 8-bit
-  and with 16-bit ASIDs; the allocator with its choices, generations, plans
-  and invalid tokens; the CPU record and `ttbr0`; `check_kernel_ranges` on
-  a range that ends at `EL0_START` and one a page beyond, and the layouts of
-  both boards; the
-  table pools of 64 and of 255 processes carved from the page ownership
-  table of the 8 GB Raspberry Pi 5, each adding at most one extent, with
-  disjoint segments; `classify` on every exception class at vector 8, with
-  every fault status code of both aborts, and vector 9; each check of the
-  directory at its limit and one beyond, each pair of consecutive checks
-  with the error of the earlier, and the directories without a capacity
-  record and with 8 and 9 root's segments; `root_plan` with exactly the
-  tables left and one more; the layout of the boot information; the
-  examples above; and the 28 frozen
+  of inputs and `check_processes` with 255 and 256 processes, with 8-bit and
+  with 16-bit ASIDs; the allocator with its choices, generations, plans and
+  invalid tokens; the CPU record and `ttbr0`; `check_kernel_ranges` on a
+  range that ends at `EL0_START` and one a page beyond, and the layouts of
+  both boards; the table pools of 64 and of 255 processes carved from the
+  page ownership table of the 8 GB Raspberry Pi 5, each adding at most one
+  extent, with disjoint segments; `classify` on every exception class at
+  vector 8, with every fault status code of both aborts, and vector 9; each
+  check of the directory at its limit and one beyond, each pair of
+  consecutive checks with the error of the earlier, and the directories
+  without a capacity record and with 8 and 9 root's segments; `root_plan`
+  with exactly the tables left and one more; the layout of the boot
+  information; the examples above; and the 28 frozen
   [vectors](../../domains/memory/address-space/contract.md#legacy-test-vectors)
   that have a case of the component, whose outputs the results test writes.
   They establish the rules on values in host memory.
