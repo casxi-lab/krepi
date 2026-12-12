@@ -57,7 +57,8 @@ operation. Its entries are those of the component's
   `BUNDLE_WINDOW` and `TABLES_PER_SPACE`.
 - `asid_capacity(asid_bits, tcr_as)`, the ASID capacity from
   `ID_AA64MMFR0_EL1.ASIDBits` and `TCR_EL1.AS`; `check_processes`, which
-  refuses a process capacity above it with `AsidCapacity`; and
+  refuses a process capacity above it or above the 255 slots of an
+  allocator with `AsidCapacity`; and
   `check_kernel_ranges`, which refuses a kernel layout that reaches the EL0
   window with `KernelLayout`.
 - `TablePool::pages`, `new` and `segment`: the 32 tables of each process
@@ -194,10 +195,11 @@ gives as the class `DataAbort` with the cause `DataTranslation`.
 
 - **Host.** The tests of the module run in the `test` and `test-release`
   steps of `cargo xtask check`: `asid_capacity` with its four combinations
-  of inputs and `check_processes` with 255 and 256 processes; the
-  allocator with its choices, generations, plans and invalid tokens; the
-  CPU record and `ttbr0`; `check_kernel_ranges` on a range that ends at
-  `EL0_START` and one a page beyond, and the layouts of both boards; the
+  of inputs and `check_processes` with 255 and 256 processes, with 8-bit
+  and with 16-bit ASIDs; the allocator with its choices, generations, plans
+  and invalid tokens; the CPU record and `ttbr0`; `check_kernel_ranges` on
+  a range that ends at `EL0_START` and one a page beyond, and the layouts of
+  both boards; the
   table pools of 64 and of 255 processes carved from the page ownership
   table of the 8 GB Raspberry Pi 5, each adding at most one extent, with
   disjoint segments; `classify` on every exception class at vector 8, with

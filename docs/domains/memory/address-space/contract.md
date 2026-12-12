@@ -200,9 +200,10 @@ kernel/src/address_space
   ([turning the MMU on](../page-tables/contract.md#write-plans-and-publication)):
   on both boards the ASIDs are 8 bits wide, the ASID capacity is 255, and
   processes take ASIDs 1 to 255. A change to 16 bits starts with a change of
-  `enable`.
+  `enable` and of the 255 slots of the allocator.
 - **The process capacity at boot.** `check_processes(processes, capacity)`
-  refuses a process capacity above the ASID capacity with `AsidCapacity`.
+  refuses a process capacity above the ASID capacity, or above 255, the
+  slots of an allocator, with `AsidCapacity`.
   The boot wiring runs it as the last check of the capacity record, after
   the checks of the
   [objects](../../objects-capabilities/objects/contract.md#capacity-record)
@@ -940,7 +941,7 @@ error enumerations of the other components
 
 | Error | Rule broken | Entries | Order |
 | --- | --- | --- | --- |
-| `AsidCapacity` | A process capacity above the ASID capacity; a number of ASIDs of 0, above it or above 255 | `check_processes`, `Asids::new` | The last check of the capacity record, at boot |
+| `AsidCapacity` | A process capacity above the ASID capacity or above 255; a number of ASIDs of 0, above it or above 255 | `check_processes`, `Asids::new` | The last check of the capacity record, at boot |
 | `Exhausted` | Every ASID is held | `choose` | Shared capacity |
 | `GenerationExhausted` | The only free ASIDs have reached the last generation | `choose` | Shared capacity |
 | `InvalidToken` | A token of ASID 0 or above the capacity, of a free ASID or of another generation | `release_plan`, `release` | Object state |
@@ -1081,8 +1082,9 @@ TLB entries that an invalidation removes in those of the
   fault status codes of [User faults](#user-faults) for `EC` `0x20` and
   `0x24`, and vector 9, and check that each gives the class and the cause of
   the two tables; `asid_capacity` its four combinations of inputs;
-  `check_processes` 255 and 256 processes; `check_kernel_ranges` a range
-  that ends at `EL0_START` and one that ends a page beyond it;
+  `check_processes` 255 and 256 processes, with 8-bit and with 16-bit
+  ASIDs; `check_kernel_ranges` a range that ends at `EL0_START` and one
+  that ends a page beyond it;
   `root_plan` a bundle whose root takes exactly the tables left and one
   that needs one more.
 - A host test carves the table pool of 64 and of 255 processes from the

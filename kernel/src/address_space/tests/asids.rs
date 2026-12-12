@@ -16,17 +16,21 @@ fn asid_capacity_gives_255_unless_both_fields_select_16_bits() {
     assert_eq!(asid_capacity(0b0000, 0), 255);
 }
 
-/// 255 processes fit 8-bit ASIDs and 256 do not; a capacity of 16-bit
-/// ASIDs takes 256.
+/// 255 processes fit 8-bit ASIDs and 256 do not; with 16-bit ASIDs the 255
+/// slots of an allocator still bound the process capacity.
 #[test]
-fn check_processes_refuses_a_capacity_above_the_asids() {
+fn check_processes_refuses_a_capacity_above_the_asids_or_the_slots() {
     assert_eq!(check_processes(255, 255), Ok(()));
     assert_eq!(
         check_processes(256, 255),
         Err(AddressSpaceError::AsidCapacity)
     );
     assert_eq!(check_processes(0, 255), Ok(()));
-    assert_eq!(check_processes(256, 65_535), Ok(()));
+    assert_eq!(check_processes(255, 65_535), Ok(()));
+    assert_eq!(
+        check_processes(256, 65_535),
+        Err(AddressSpaceError::AsidCapacity)
+    );
     assert_eq!(
         check_processes(65_536, 65_535),
         Err(AddressSpaceError::AsidCapacity)

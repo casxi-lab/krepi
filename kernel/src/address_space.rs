@@ -128,8 +128,9 @@ const VECTOR_IRQ: u64 = 9;
 /// of the contract.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum AddressSpaceError {
-    /// A process capacity above the ASID capacity; a number of ASIDs of 0,
-    /// above the ASID capacity or above the ASIDs that an allocator holds.
+    /// A process capacity above the ASID capacity or above the 255 slots of
+    /// an allocator; a number of ASIDs of 0, above the ASID capacity or above
+    /// the slots of an allocator.
     AsidCapacity,
     /// Every ASID is held.
     Exhausted,
@@ -471,10 +472,12 @@ pub fn asid_capacity(asid_bits: u64, tcr_as: u64) -> u32 {
 }
 
 /// `check_processes(processes, capacity)`: refuses a process capacity above
-/// the ASID capacity with `AsidCapacity`. The boot wiring runs it as the
-/// last check of the capacity record.
+/// the ASID capacity, or above 255, the slots of an allocator, with
+/// `AsidCapacity`. The boot wiring runs it as the last check of the capacity
+/// record, after the checks of the objects component, which give at least
+/// one process, so that `Asids::new` with the same numbers does not fail.
 pub fn check_processes(processes: u32, capacity: u32) -> Result<(), AddressSpaceError> {
-    if processes > capacity {
+    if processes > capacity || processes as usize > MAX_ASIDS {
         Err(AddressSpaceError::AsidCapacity)
     } else {
         Ok(())
