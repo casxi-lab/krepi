@@ -224,26 +224,31 @@ fn the_segments_of_the_bundle_give_the_code_and_the_data() {
     }
 }
 
+/// The checks of a run of `case`, a case of rounds, with the record
+/// `rounds`, the four self-checks with no failure and `last`.
+fn rounds_checks(case: &Case, rounds: &str, last: &[&str]) -> Vec<Check> {
+    let checks = ["release-order", "fresh-mapping", "own-value", "same-rounds"]
+        .map(|name| format!("CASXI_CHECK name={name} failures=0x{:016x}", 0));
+    let mut records = vec![
+        "CASXI_TEST image=asid-reuse".to_string(),
+        rounds.to_string(),
+    ];
+    records.extend(checks);
+    records.extend(last.iter().map(|record| record.to_string()));
+    let transcript = lines(&records.iter().map(String::as_bytes).collect::<Vec<_>>());
+    let run = Run {
+        receipt: image_receipt(&transcript, Machine::Virt),
+        transcript,
+    };
+    judge_records(case, IMAGE_SHA256, &processes_symbols(), None, None, &[run])
+}
+
 /// A run of `asid-reuse` passes with 256 rounds or more with ASID 1 and its
 /// four self-checks, and fails its record with fewer rounds or another ASID.
 #[test]
 fn the_rounds_record_holds_256_rounds_with_asid_1() {
     let run = |rounds: &str| {
-        let checks = ["release-order", "fresh-mapping", "own-value", "same-rounds"]
-            .map(|name| format!("CASXI_CHECK name={name} failures=0x{:016x}", 0));
-        let mut records = vec![
-            "CASXI_TEST image=asid-reuse".to_string(),
-            rounds.to_string(),
-        ];
-        records.extend(checks);
-        records.push("CASXI_RESUMED".to_string());
-        let transcript = lines(&records.iter().map(String::as_bytes).collect::<Vec<_>>());
-        let run = Run {
-            receipt: image_receipt(&transcript, Machine::Virt),
-            transcript,
-        };
-        let case = case("asid-reuse");
-        let checks = judge_records(case, IMAGE_SHA256, &processes_symbols(), None, None, &[run]);
+        let checks = rounds_checks(case("asid-reuse"), rounds, &["CASXI_RESUMED"]);
         failed(&checks).join(", ")
     };
     assert_eq!(run("CASXI_ROUNDS rounds=256 asid=1"), "");
@@ -254,5 +259,27 @@ fn the_rounds_record_holds_256_rounds_with_asid_1() {
         "rounds=0256 asid=1",
     ] {
         assert_eq!(run(&format!("CASXI_ROUNDS {bad}")), "run 1 rounds");
+    }
+}
+
+/// A case of processes whose image ends silent passes with its self-checks
+/// and nothing after them, and fails its transcript and every record with
+/// `CASXI_RESUMED` or `CASXI_HALTED` after them.
+#[test]
+fn a_silent_end_takes_the_self_checks_and_no_last_record() {
+    let Judgment::Processes(shape, End::Resumed(names)) = case("asid-reuse").judgment else {
+        panic!("the case of rounds")
+    };
+    let silent = Case {
+        judgment: Judgment::Processes(shape, End::Silent(names)),
+        ..*case("asid-reuse")
+    };
+    let run = |last: &[&str]| rounds_checks(&silent, "CASXI_ROUNDS rounds=256 asid=1", last);
+    let checks = run(&[]);
+    assert_eq!((failed(&checks).len(), checks.len()), (0, 2 + 1 + 4 + 1));
+    for last in ["CASXI_RESUMED", "CASXI_HALTED"] {
+        let checks = run(&[last]);
+        assert_eq!(failed(&checks)[..2], ["run 1 transcript", "run 1 rounds"]);
+        assert_eq!(failed(&checks).len(), 2 + 4, "{last}");
     }
 }

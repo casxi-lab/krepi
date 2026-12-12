@@ -1617,9 +1617,10 @@ fn judge_processes(
     lines: &[Line],
     end: End,
 ) -> Vec<Check> {
-    let (names, last): (&[&str], &[u8]) = match end {
-        End::Resumed(names) => (names, b"CASXI_RESUMED"),
-        End::Halted | End::Silent(_) => (&[], b"CASXI_HALTED"),
+    let (names, last): (&[&str], Option<&[u8]>) = match end {
+        End::Halted => (&[], Some(b"CASXI_HALTED")),
+        End::Resumed(names) => (names, Some(b"CASXI_RESUMED")),
+        End::Silent(names) => (names, None),
     };
     let held = |name: &str| format!("CASXI_CHECK name={name} failures=0x{:016x}", 0);
     let mut checks = Vec::new();
@@ -1635,9 +1636,10 @@ fn judge_processes(
                 Line::Check(_) => "CASXI_CHECK ",
                 Line::Rounds => "CASXI_ROUNDS ",
             });
-            let shaped = records.len() == lines.len() + names.len() + 2
+            let expected = 1 + lines.len() + names.len() + usize::from(last.is_some());
+            let shaped = records.len() == expected
                 && records[0] == start.as_bytes()
-                && records[records.len() - 1] == last
+                && last.is_none_or(|last| records[records.len() - 1] == last)
                 && (records[1..].iter().zip(kinds))
                     .all(|(record, kind)| record.starts_with(kind.as_bytes()));
             require(shaped, || {
