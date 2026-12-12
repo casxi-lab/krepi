@@ -707,9 +707,10 @@ initial context of the
 [context](../../boot-platform/context/contract.md#initial-context)
 component without `Context::new` and `validate`. Its order follows the
 data: it gives the root plan before it carves storage, since the carving
-takes the number of the root's private pages. The test images
-`el0-processes` and `asid-reuse` take the same steps for each process
-that they create from the root plan, with lower tables, a private
+takes the number of the root's private pages; and it writes the EL0
+controls at the end of its boot, before it creates the process. The test
+images `el0-processes` and `asid-reuse` take the same steps for each
+process that they create from the root plan, with lower tables, a private
 allocation and a context of the image for each slot, and release its
 address space in the order of
 [Address spaces and ASIDs](#address-spaces-and-asids) when it ends.
@@ -1142,17 +1143,18 @@ TLB entries that an invalidation removes in those of the
 - A host test carves the table pool of 64 and of 255 processes from the
   page ownership table of the 8 GB Pi 5 and checks that it adds at most one
   extent, and that `TablePool::segment` gives disjoint segments.
-- On QEMU virt, a test image takes each of the ten classes of
-  [Exception classes](#exception-classes) once from EL0: `Svc` by
-  `svc #0`; `DataAbort` by a read of the guard of a stack;
+- On QEMU virt, a test image takes each class of
+  [Exception classes](#exception-classes) but `SpAlignment` once from EL0:
+  `Svc` by `svc #0`; `DataAbort` by a read of the guard of a stack;
   `InstructionAbort` by an execution of a data page; `PcAlignment` by a
-  branch to an address that is not a multiple of 4; `TrappedAccess` by a read of `CNTP_CTL_EL0`; `Breakpoint` by `BRK`;
-  `Unknown` by `UDF`; `Other` by the FP/SIMD case of its cause; and `Irq`
-  by an IRQ of the timer that interrupts a loop at EL0. It also takes the
-  case of each cause of [User faults](#user-faults). For each it checks
-  the class, and for each user fault the cause, the fault record and that
-  the process does not run again. QEMU does not check the alignment of the
-  stack pointer, so `SpAlignment`, from a load with `SP` as its base while
+  branch to an address that is not a multiple of 4; `TrappedAccess` by a
+  read of `CNTP_CTL_EL0`; `Breakpoint` by `BRK`; `Unknown` by `UDF`;
+  `Other` by the FP/SIMD case of its cause; and `Irq` by an IRQ of the
+  timer that interrupts a loop at EL0. It also takes the case of each cause
+  of [User faults](#user-faults). For each it checks the class, and for
+  each user fault the cause, the fault record and that the process does not
+  run again. QEMU under TCG does not check the alignment of the stack
+  pointer, so `SpAlignment`, from a load with `SP` as its base while
   `SP` is not a multiple of 16, has no case on QEMU virt: the host tests of
   `classify` cover its class and cause, and a case on the Raspberry Pi 5
   takes it from EL0 (planned).

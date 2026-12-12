@@ -270,10 +270,10 @@ gives as the class `DataAbort` with the cause `DataTranslation`.
 - The FP/SIMD and TLS state of EL0 is neither saved nor loaded, so
   `return-no-kernel-value` is tested for the general registers, `SP_EL0`
   and `NZCV` only.
-- QEMU virt does not check the alignment of the stack pointer, so the class
-  `SpAlignment` has host tests and no QEMU case; and QEMU drops its cached
-  translations at a change of ASID, so no QEMU case tells a missing
-  invalidation of an ASID apart.
+- QEMU virt under TCG does not check the alignment of the stack pointer, so
+  the class `SpAlignment` has host tests and no QEMU case; and QEMU drops
+  its cached translations at a change of ASID, so no QEMU case tells a
+  missing invalidation of an ASID apart.
 - No module of the core composes the entries: the creation, lifecycle and
   dispatch components are not implemented.
 - 16-bit ASIDs are not used: an allocator holds at most 255 ASIDs.

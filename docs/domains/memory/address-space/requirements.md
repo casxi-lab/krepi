@@ -210,8 +210,11 @@ IRQ. A system call with an `SVC`
 immediate other than 0 returns `UNSUPPORTED_OPERATION` and is not a fault.
 FIQs, SErrors and AArch32 exceptions are never taken from EL0. The
 criterion: the host test of `classify` holds for every exception class, and
-on QEMU virt each of the ten classes is taken once from EL0 and classified
-as the contract states.
+on QEMU virt each class but `SpAlignment` is taken once from EL0 and
+classified as the contract states; QEMU virt under TCG does not check the
+alignment of the stack pointer, so the host tests of `classify` cover the
+class `SpAlignment`, and a case on the Raspberry Pi 5 takes it from EL0
+(planned).
 
 - **Examples.**
   [ex6](../../../features/kernel/user-execution.md#ex6-a-read-of-a-guard-page-is-a-data-translation-fault)
@@ -219,9 +222,11 @@ as the contract states.
 - **Contract.** [Exception classes](contract.md#exception-classes).
 - **Specification.** None: the component has no specification.
 - **Proof path.** None: the component has no proof path.
-- **Evidence.** The host test of `classify` and the QEMU test of the ten
-  classes of the [contract](contract.md#testing-obligations). They show the
-  classes on QEMU virt; the Pi 5 needs a board run of its own.
+- **Evidence.** The host test of `classify`, for `SpAlignment` among the
+  classes, and the QEMU test of each class but `SpAlignment` of the
+  [contract](contract.md#testing-obligations). They show the classes on
+  QEMU virt; the Pi 5 needs a board run of its own, which takes
+  `SpAlignment` from EL0 (planned).
 
 ### ASP-R08
 
@@ -318,10 +323,10 @@ without a trap, and a `WFI` that would wait traps. Every CPU has these
 controls before it first enters EL0. The criterion: on QEMU virt, the reads
 of `CNTVCT_EL0` and `CNTFRQ_EL0` succeed at EL0, and the three traps of the
 contract and the case of the cause `TrappedAccess`, a read of
-`PMCCNTR_EL0`, hold; QEMU virt does not check the alignment of the stack
-pointer, so the host tests of `krepi_arch::el0` check the values of the
-controls, among them `SA0`, the host tests of `classify` cover the class
-`SpAlignment`, and a case on the Raspberry Pi 5 takes it from EL0
+`PMCCNTR_EL0`, hold; QEMU virt under TCG does not check the alignment of
+the stack pointer, so the host tests of `krepi_arch::el0` check the values
+of the controls, among them `SA0`, the host tests of `classify` cover the
+class `SpAlignment`, and a case on the Raspberry Pi 5 takes it from EL0
 (planned).
 
 - **Examples.** None of its own.

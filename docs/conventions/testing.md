@@ -969,10 +969,9 @@ each links the production code of the default image and adds its own
 is an empty program. The default image and the test images of
 `boot-memory`, `kernel-memory`, `object-table`, `object-table-too-large`,
 `root-boot`, `el0-processes` and `asid-reuse` run the boot wiring of memory
-of the board,
-which turns the MMU on with the caches off; the default image and the test
-images of the object table and of the processes at EL0 then run the boot wiring of the object
-table. Before the runs, the
+of the board, which turns the MMU on with the caches off; the default
+image, the test images of the object table and the images that boot a root
+then run the boot wiring of the object table. Before the runs, the
 `llvm-readobj` of the `llvm-tools` component of the pinned toolchain reads
 the notes of the default image with `--notes`; the suite fails unless it
 lists the GNU build-id note without a warning, which the tool gives, still
@@ -1130,10 +1129,10 @@ fault status code, and for a trapped access the register, `x0` and the
 read. A return address in the RX segment is a multiple of 4. The debug
 channel is read through `DBGDTRRX_EL0` because the QEMU of CI, before
 10.0.3, does not implement the encoding of `DBGDTR_EL0`, whose read is an
-undefined instruction there. QEMU does not check the alignment of the
-stack pointer, so no case on QEMU virt takes `SpAlignment`: the host tests
-of `classify` cover its class, and a case on the Raspberry Pi 5 is
-planned.
+undefined instruction there. QEMU under TCG does not check the alignment
+of the stack pointer, so no case on QEMU virt takes `SpAlignment`: the
+host tests of `classify` cover its class, and a case on the Raspberry Pi 5
+is planned.
 
 The self-checks of the supervisor hold that `MINE` lies in the first page
 of its RW segment and keeps its value (`own-value`); that each call
@@ -1177,8 +1176,9 @@ asid=<n>` with at least 256 rounds and ASID 1, the self-checks
 failure and `CASXI_RESUMED`, 310 bytes. QEMU drops its cached translations
 when the ASID of `TTBR0_EL1` changes, which the load of the kernel tables
 does, so on QEMU virt `fresh-mapping` holds with or without the
-invalidation; with the order of the steps, which `release-order` checks, it
-tests the release, not the invalidation alone.
+invalidation; `release-order` checks the result of each step, which the
+image takes in the order of the contract, and the reuse with a new token,
+so the case tests the release, not the invalidation alone.
 
 The EL0 test harness is the crate `krepi-harness` in `user/harness`, whose
 binaries are the root programs of the test images. Each is built for
