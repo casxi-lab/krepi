@@ -287,7 +287,7 @@ pub struct TablePool {
 
 /// The class of an entry from EL0, one of the ten of the contract.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum Exception {
+pub enum Exception {
     /// `EC` `0x15`: `SVC` in AArch64 state.
     Svc,
     /// `EC` `0x24`: a Data Abort from a lower Exception level.
@@ -310,9 +310,12 @@ pub(crate) enum Exception {
     Irq,
 }
 
-/// The cause class of a user fault, one of the nine of the contract.
+/// The cause class of a user fault, one of the nine of the contract. The
+/// contract gives the classes the values 1 to 9, in the order of the
+/// variants, which the discriminants of the variants are not: a fault
+/// record maps each variant to its value explicitly, never with `as`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum Cause {
+pub enum Cause {
     /// A Data Abort with a translation fault.
     DataTranslation,
     /// A Data Abort with a permission fault.
@@ -570,8 +573,7 @@ fn buffer(
 /// `ESR_EL1`, with the cause class of a user fault. Vector 9 is `Irq`, with
 /// no cause, and `Svc` has none either; every other class is a user fault.
 /// A vector other than 8 and 9 takes no entry from EL0 and has no class.
-#[allow(dead_code)]
-pub(crate) fn classify(vector: u64, esr: u64) -> Option<(Exception, Option<Cause>)> {
+pub fn classify(vector: u64, esr: u64) -> Option<(Exception, Option<Cause>)> {
     if vector == VECTOR_IRQ {
         return Some((Exception::Irq, None));
     }

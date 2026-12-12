@@ -93,7 +93,7 @@ component.
 | `krepi_pi5::resources::Resources::discover` | Function, host-testable | `handover::wire` | [Firmware handoff](../README.md#firmware-handoff), [QEMU virt and Pi 5 board support](../README.md#qemu-virt-and-pi-5-board-support), [Interrupt controllers](../README.md#interrupt-controllers), [Raspberry Pi 5 board note](../../../boards/pi5.md) |
 | `krepi_pi5::self_check::entry_bits`, `control_failures`, `translation_failures`, `image_failures`, `pattern` and `BuildId::from_note`, and `cpu_identity`, `memory_attributes`, `translation_control` and `translate` | Functions, the first six host-testable | `kernel_main` of the Raspberry Pi 5 default image; `BuildId::from_note` also the Raspberry Pi 5 test builds, `translate` also the test build `pi5-test` | [Processor registers](#processor-registers), [QEMU virt and Pi 5 board support](../README.md#qemu-virt-and-pi-5-board-support), [Raspberry Pi 5 board note](../../../boards/pi5.md) |
 | `krepi_arch::exception::Class::of`, `Class::name` and `exception_class` | Functions, host-testable | The exception record; `Class::of` and `Class::name` also the dispatch of the Raspberry Pi 5 test build | [Records](#records) |
-| `krepi_qemu_virt::irq::init` and `handle` | Functions | The test images that take an interrupt: their `kernel_main` and their dispatch | [Interrupts](#interrupts) |
+| `krepi_qemu_virt::irq::init` and `handle` | Functions | The test images that take an interrupt: their `kernel_main` and their dispatch; `el0_dispatch` of an image that enters EL0, for an IRQ from EL0 and one pending before a return to EL0, through the dispatch of the core (planned) | [Interrupts](#interrupts) |
 | `krepi_arch::gic::Gic::new` | `unsafe` function | The interrupt wiring of a board and the test images | [Interrupts](#interrupts) |
 | `krepi_arch::gic::Gic::init`, which returns a `View` or an `Active`, `enable_ppi`, `ppi_state`, which returns a `PpiState`, `acknowledge`, `end` and `disable`, `krepi_arch::gic::barrier` and `interrupt_id` | Functions | The interrupt wiring of a board and the test images | [Interrupts](#interrupts) |
 | `krepi_arch::timer::stop_virtual`, `arm_virtual`, `stop_physical` and `arm_physical` | Functions | The interrupt wiring of a board and the test images | [Interrupts](#interrupts) |
@@ -183,9 +183,17 @@ no file of this component.
   current exception level with `SP_EL0`, 4 to 7 for the current level with
   `SP_ELx`, 8 to 11 for a lower level in AArch64 and 12 to 15 for a lower
   level in AArch32, each four in the order synchronous, IRQ, FIQ and SError.
-- Every entry needs a valid `SP_EL1` with 304 bytes below it. It moves
-  `SP_EL1` down by 304 bytes, stores `x0` and `x1` at the new stack pointer,
-  puts its own number into `x0` and branches to the common save path.
+- Vectors 8 and 9, the synchronous exceptions and the IRQs from EL0 in
+  AArch64, store `x0` and `x1` in the 16 bytes below `SP_EL1`, put their
+  own number into `x0` and branch to `__el0_entry` of the
+  [address-space](../../memory/address-space/contract.md#entry-and-return)
+  component, which saves the user context and does not come back to the
+  save path below. The rest of this section, the rules of the table and
+  [Frames](#frames) hold for the other 14 vectors.
+- Every other entry needs a valid `SP_EL1` with 304 bytes below it. It
+  moves `SP_EL1` down by 304 bytes, stores `x0` and `x1` at the new stack
+  pointer, puts its own number into `x0` and branches to the common save
+  path.
 - The save path stores `x2` to `x30` and the vector number in the frame,
   keeps the vector number in `x19`, stores the stack pointer above the
   frame, `ELR_EL1`, `SPSR_EL1`, `ESR_EL1` and `FAR_EL1`, and 0 in the
@@ -292,7 +300,10 @@ The frame is the `repr(C)` structure `Frame` of `krepi_arch::exception`,
   zero for an interrupt of group 0. `Gic::enable_ppi` and `Gic::ppi_state`
   with an ID that is not a PPI, and `Gic::disable` with a special ID, panic
   before any access.
-- `irq::handle` runs in the dispatch of an IRQ with every exception masked.
+- `irq::handle` runs in the dispatch of an IRQ with every exception masked,
+  or, for an IRQ from EL0 and one pending before a return to EL0, in
+  `el0_dispatch` of an image that enters EL0, through the dispatch of the
+  core (planned).
   It acknowledges the interrupt with `GICC_IAR`. A special ID, 1020 to 1023,
   returns without an end of interrupt. The timer interrupt re-arms the
   timer one period after now, so that its level drops; any other interrupt
@@ -331,9 +342,10 @@ the records. Once all have passed, the image writes `CASXI_BOOT` and
 
 Every record is one line that ends in CR LF. The text of a boot record
 holds no time, and no count or address but in the count records of the
-test image of `boot-memory` and the allocation records of the test image of
-`object-table`, whose counts and addresses are the same at every cold boot
-of their image; the `midr` field is the value that the CPU reports, and the
+test image of `boot-memory`, the allocation records of the test image of
+`object-table` and the publication and EL0 records of the test image of
+`root-boot`, whose counts and addresses are the same at every cold boot of
+their image; the `midr` field is the value that the CPU reports, and the
 fields of the exception record are the registers of the exception.
 
 | Record | Form | Written | Then |
@@ -346,10 +358,12 @@ fields of the exception record are the registers of the exception.
 | `CASXI_EXCEPTION` | A line break, then `CASXI_EXCEPTION vector=<n> ESR=0x<16> ELR=0x<16> FAR=0x<16> SPSR=0x<16> class=<class>`: the vector number in decimal, the four registers of the frame in 16 lowercase hexadecimal digits, and the class of the table below | When a dispatch reports an exception | `CASXI_HALTED` on a fatal path; otherwise the dispatch returns |
 | `CASXI_UART_FAIL` | A line break, then `CASXI_UART_FAIL reason=` and `clock`, `length`, `deadline`, `stalled` or `format` | When a console write fails | `CASXI_HALTED` |
 | `CASXI_HALTED` | `CASXI_HALTED` | Last, on a fatal path | The CPU masks every exception and waits forever |
-| `CASXI_TEST` | `CASXI_TEST image=<image>`, the name of the test image | First, in a test image only | `CASXI_MEMORY` in the test image of `boot-memory`; `CASXI_ALLOCATION` in the test image of `object-table`; `CASXI_PANIC` in the test image of `object-table-too-large`; otherwise the records of the exceptions that the image takes |
+| `CASXI_TEST` | `CASXI_TEST image=<image>`, the name of the test image | First, in a test image only | `CASXI_MEMORY` in the test image of `boot-memory`; `CASXI_ALLOCATION` in the test image of `object-table`; `CASXI_PANIC` in the test image of `object-table-too-large`; `CASXI_PUBLISH` in the test image of `root-boot`; otherwise the records of the exceptions that the image takes |
 | `CASXI_MEMORY` | `CASXI_MEMORY tree=<bytes> ram=<n> reserved=<n> boot=<n> managed=<n> usable=<n>`, in decimal: the `totalsize` of the device tree and the numbers of RAM banks, firmware reservations, spans of boot storage, managed banks and usable ranges of the boot memory map | Once, after `CASXI_TEST`, in the test image of `boot-memory` only | `CASXI_TABLES` |
 | `CASXI_TABLES` | `CASXI_TABLES lower=<tables>,<blocks>,<pages> direct=<tables>,<blocks>,<pages>`, in decimal: for the lower kernel set and for the direct map, the tables in use, the root and one for each table that its plan zeroed, and the block and the page descriptors that its plan stored | Once, after `CASXI_MEMORY` | The self-checks of the image |
 | `CASXI_ALLOCATION` | `CASXI_ALLOCATION name=<allocation> pages=<n> start=0x<16> end=0x<16>`: the name of an allocation of the [storage of the object table](../../objects-capabilities/objects/contract.md#storage-carved-at-boot), `processes`, `threads`, `endpoints`, `notifications`, `device-grants`, `capability-tables`, `region-tables` or `write-sets`, its pages in decimal, and the start and the end of its physical range in 16 lowercase hexadecimal digits | Once for each allocation, in their order, after `CASXI_TEST`, in the test image of `object-table` only | The next allocation record, then the self-check of the image |
+| `CASXI_PUBLISH` | `CASXI_PUBLISH start=0x<16> pages=<n>`: the start of the pages of the code of an RX segment of the root in the boot bundle, in 16 lowercase hexadecimal digits, and their number in decimal, of the [first process](../../memory/address-space/contract.md#first-process-and-boot-information) | Once for each RX segment of the root, in the order of the directory, after `CASXI_TEST` and after its code is published, in the test image of `root-boot` only | The next publication record, then `CASXI_EL0` |
+| `CASXI_EL0` | `CASXI_EL0 entry=0x<16> stack=0x<16> asid=<n>`: the root entry and the top of the root's stack in 16 lowercase hexadecimal digits, and the ASID of the root's address space in decimal | Once, after the publication records and before the first return to EL0, in the test image of `root-boot` only | The self-checks of the root |
 | `CASXI_CHECK` | `CASXI_CHECK name=<check> failures=0x<16>`: the name of a self-check and the mask of its failed checks in 16 lowercase hexadecimal digits, 0 when every check held | In a test image only, once for each self-check | The next self-check, `CASXI_RESUMED`, or nothing when the vectors halt after the dispatch that wrote it |
 | `CASXI_RESUMED` | `CASXI_RESUMED` | Last, in a test image only, when its code resumes after the exceptions | The CPU masks every exception and waits forever |
 
@@ -597,10 +611,10 @@ counter as well.
 | The PL011 registers | Shared | The boot CPU alone; a dispatch writes them only between two accesses of the code that it interrupted, with every exception masked ([Dispatch](#dispatch)) | The volatile access to the register | `none`: its single owner never changes |
 | The BSS and data probe words of the default image | Shared, read-only after load | The boot CPU, which only reads them | Their initialization by the cold entry and the load of the image | `none`: no CPU writes them after the cold entry |
 | The boot stack, `[__stack_bottom, __stack_top)` | Per-CPU, of the boot CPU | The boot CPU | - | `none` |
-| `DAIF`, `CPACR_EL1`, `SCTLR_EL1`, `TPIDR_EL1`, `VBAR_EL1` and the stack pointer of EL1, and the registers of EL2 and of EL1 that the cold entry writes before it drops a CPU from EL2 | Per-CPU | The executing CPU | The `ISB` after the cold entry's writes, before the `ERET` for those of the drop | `none` |
+| `DAIF`, `CPACR_EL1`, `SCTLR_EL1`, `TPIDR_EL1`, `VBAR_EL1` and the stack pointer of EL1, and the registers of EL2 and of EL1 that the cold entry writes before it drops a CPU from EL2 | Per-CPU | The executing CPU | The `ISB` after the cold entry's writes, before the `ERET` for those of the drop; for the eight EL0 bits of `SCTLR_EL1`, the `ISB` after `krepi_arch::el0::write_controls` | `none` |
 | The frame of an exception, 304 bytes on `SP_EL1` | Per-CPU, of the CPU that took the exception | Its exception entry, then its dispatch, then its return | - | `none`: the return releases it |
 | `ELR_EL1`, `SPSR_EL1`, `ESR_EL1` and `FAR_EL1` | Per-CPU | The exception entry and the return path of the executing CPU | The `ERET` | `none` |
-| The distributor and CPU interface registers of the GICv2 | Shared | The boot CPU alone: `irq::init` with IRQs masked, then `irq::handle` in the dispatch of an IRQ | The volatile access to the register | `none`: its single owner never changes |
+| The distributor and CPU interface registers of the GICv2 | Shared | The boot CPU alone: `irq::init` with IRQs masked, then `irq::handle` in the dispatch of an IRQ, or in `el0_dispatch` of an image that enters EL0 | The volatile access to the register | `none`: its single owner never changes |
 | `CNTV_CTL_EL0`, `CNTV_CVAL_EL0`, `CNTP_CTL_EL0` and `CNTP_CVAL_EL0` | Per-CPU | The executing CPU | The `ISB` after the writes | `none` |
 | The cache lines of a maintained range and the TLB entries of a maintained page | Shared: maintained in the inner-shareable domain or, for an invalidation to the point of coherency, in the shareability domain of the memory | The caller, which owns the range or changed the translation | The `DSB` that completes the function | `none`: the functions publish nothing; the protocol of the caller, such as the publication of code or break-before-make, does |
 
@@ -675,7 +689,7 @@ counter as well.
 | Obligation | Kind | Verified state | Carrier | Stage | Test | Lines |
 | --- | --- | --- | --- | --- | --- | --- |
 | `kernel/arch/src/boot.S` | `assembly` | Neither | The proof of the boot and board assembly, the kernel boot and initialization code and the unsafe sites | `0.2` | - | 145 |
-| `kernel/arch/src/exception.S` | `assembly` | Neither | The proof of the boot and board assembly, the kernel boot and initialization code and the unsafe sites | `0.2` | - | 136 |
+| `kernel/arch/src/exception.S` | `assembly` | Neither | The proof of the boot and board assembly, the kernel boot and initialization code and the unsafe sites | `0.2` | - | 145 |
 | `kernel/arch/src/exception.S#frame` | `register-state` | Neither | The proof of the register state that exception entry and return save, restore and clear | `0.2` | `frame-records-interrupted-sp` | - |
 | `kernel/arch/src/exception.S#save-general` | `register-state` | Neither | The proof of the register state that exception entry and return save, restore and clear | `0.2` | `entry-saves-general-registers` | - |
 | `kernel/arch/src/exception.S#save-system` | `register-state` | Neither | The proof of the register state that exception entry and return save, restore and clear | `0.2` | `frame-records-system-registers` | - |

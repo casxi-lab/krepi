@@ -44,10 +44,7 @@ impl<const N: usize, const UPPER: bool> Tables<N, UPPER> {
     /// Empties the set: the root alone stays in use, and the plan zeroes
     /// every table in use, in the order of their indices. It checks
     /// nothing: no CPU may hold the root and no TLB a translation of it.
-    // Called by the modules creation and lifecycle of the core, which are
-    // planned.
-    #[allow(dead_code)]
-    pub(crate) fn reset(&mut self) -> WritePlan {
+    pub fn reset(&mut self) -> WritePlan {
         let zero_tables = self.in_use();
         self.used = 1;
         WritePlan {
@@ -60,10 +57,8 @@ impl<const N: usize, const UPPER: bool> Tables<N, UPPER> {
     /// Maps the page `va` of the region to the physical page `pa` with
     /// `kind`, in the set whose pool is at `base`, of physical width
     /// `bits`.
-    // Called by the modules vm and creation of the core, which are planned;
-    // on a layout of one page, `kernel_map` gives the plan of this function.
-    #[allow(dead_code)]
-    pub(crate) fn map_page(
+    // On a layout of one page, `kernel_map` gives the plan of this function.
+    pub fn map_page(
         &mut self,
         va: u64,
         pa: u64,

@@ -9,11 +9,13 @@
 //! executing CPU by address with the cache-line walks of a range, the
 //! adapter of the page tables, which executes the write plans of the
 //! provable core `krepi-kernel`, turns the MMU on and zeroes frames through
-//! the direct map, the GICv2 driver, the generic timer, the bounded writes
-//! of the serial console and the exception record. The board crates give
-//! the addresses of the controller, the interrupt IDs and the timer that
-//! they use, the UART under the console and its bounds, and the pools and
-//! the plans of their kernel tables, and build their images on it.
+//! the direct map, the adapter of address spaces, with the entry from EL0,
+//! the return to it and the EL0 controls, the GICv2 driver, the generic
+//! timer, the bounded writes of the serial console and the exception record.
+//! The board crates give the addresses of the controller, the interrupt IDs
+//! and the timer that they use, the UART under the console and its bounds,
+//! and the pools and the plans of their kernel tables, and build their
+//! images on it.
 //!
 //! The assembly, the register accesses, the maintenance instructions and
 //! the MMIO mean something only on the bare-metal AArch64 target, so their
@@ -36,6 +38,7 @@ pub mod cache_range;
 pub mod console;
 #[cfg(all(target_arch = "aarch64", target_os = "none"))]
 pub mod cpu;
+pub mod el0;
 pub mod exception;
 pub mod fault;
 #[cfg(all(target_arch = "aarch64", target_os = "none"))]

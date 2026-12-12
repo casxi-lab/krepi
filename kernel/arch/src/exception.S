@@ -4,7 +4,10 @@
 // Frame in exception.rs. Every entry needs a valid SP_EL1 with a frame of
 // room below it. Each image defines exception_dispatch(&mut Frame). Only
 // the entries of the current EL with SP_EL1, vectors 4 to 7, return; the
-// others halt if their dispatch returns.
+// others halt if their dispatch returns. Vectors 8 and 9, the synchronous
+// exceptions and the IRQs from EL0 in AArch64, take the entry from EL0 of
+// el0.S instead: they store x0 and x1 below the top of the kernel stack and
+// branch to __el0_entry with their number.
 .section .text.vectors, "ax"
 .balign 2048
 .global __exception_vectors
@@ -17,6 +20,12 @@ __exception_vectors:
     mov x0, #\number
     b .Lexception
 .endm
+.macro EL0_VECTOR number
+    .balign 128
+    stp x0, x1, [sp, #-16]!
+    mov x0, #\number
+    b __el0_entry
+.endm
     VECTOR 0
     VECTOR 1
     VECTOR 2
@@ -25,8 +34,8 @@ __exception_vectors:
     VECTOR 5
     VECTOR 6
     VECTOR 7
-    VECTOR 8
-    VECTOR 9
+    EL0_VECTOR 8
+    EL0_VECTOR 9
     VECTOR 10
     VECTOR 11
     VECTOR 12
