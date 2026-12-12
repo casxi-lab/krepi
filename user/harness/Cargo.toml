@@ -7,11 +7,18 @@ license.workspace = true
 publish.workspace = true
 rust-version.workspace = true
 
-# The root program of the test image that boots the root. It runs only at
-# EL0 in that image; on the host it is an empty program, so it has no tests.
+# The root programs of the test images that boot a root. Each runs only at
+# EL0 in its image; on the host it is an empty program, so it has no tests.
 [[bin]]
 name = "root-boot"
 path = "src/bin/root-boot.rs"
+test = false
+bench = false
+
+# The program of the processes of the test image of processes at EL0.
+[[bin]]
+name = "el0-processes"
+path = "src/bin/el0-processes.rs"
 test = false
 bench = false
 

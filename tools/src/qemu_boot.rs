@@ -113,6 +113,21 @@
 //! must write `TTBR0_EL1` and end in `ERET` without a `TLBI`, a call or a
 //! branch out of it ([`disassembly`]).
 //!
+//! The case `el0-processes` boots the test image that runs processes of the
+//! program of its name at EL0 once. Its transcript must hold the start
+//! record, the records of [`PROCESSES`] in order, each judged as a check of
+//! its own, the self-checks of the processes and of the image with no
+//! failure and `CASXI_RESUMED`, and nothing else: a record of the first page
+//! of the RW segment of each of the first two processes,
+//! `CASXI_PAGE asid=<n> va=0x<16> pa=0x<16>`, at the address of that
+//! segment in the directory of the bundle and at pages of RAM outside the
+//! image and the bundle that differ; and the records of the entries from
+//! EL0, `CASXI_ENTRY`, each with its vector, its class of the address-space
+//! contract, its syndrome, its return and fault addresses by where they lie
+//! in the root's segments, its stack or the kernel sentinel
+//! `krepi_test_sentinel` of the image, and for a user fault its cause, its
+//! exception class and its fault address, as the contract gives them.
+//!
 //! The suite exits with 0 for `PASS`, 1 for `FAIL`, 2 for `ERROR`, such as
 //! a failed build or a run that could not start, and for a usage error, 130
 //! for `INTERRUPTED` and 120 when it cannot write its own output, by the
@@ -524,6 +539,63 @@ pub enum Judgment {
     /// top and ASID 1, then the end; the runs identical, and the return to
     /// EL0 of the image switching the tables without a TLB invalidation.
     RootBoot(End),
+    /// The records of a test image that runs processes: the start record,
+    /// the records of the lines in order and then the end.
+    Processes(&'static [Line], End),
+}
+
+/// Where an address of an entry record lies.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Site {
+    /// Anywhere.
+    Any,
+    /// In the RX segment of the program, at a multiple of 4.
+    Code,
+    /// In the RX segment, 2 past a multiple of 4.
+    Misaligned,
+    /// In the root's stack, at a multiple of 4.
+    Stack,
+    /// In the guard page below the root's stack.
+    Guard,
+    /// At the last page of the EL0 range, which nothing maps.
+    Unmapped,
+    /// At the kernel sentinel of the image.
+    Sentinel,
+    /// At the return address of the record.
+    Elr,
+}
+
+/// An entry from EL0 that a test image of processes reports:
+/// `CASXI_ENTRY vector=<n> ESR=0x<16> ELR=0x<16> FAR=0x<16> class=<class>`,
+/// and for a user fault ` cause=<n> ec=0x<2> address=0x<16>` or
+/// ` address=none`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Entry {
+    /// The name of its check.
+    pub label: &'static str,
+    /// The vector.
+    pub vector: u64,
+    /// The class of the address-space contract.
+    pub class: &'static str,
+    /// The bits of the syndrome that are judged, and their value.
+    pub esr: [u64; 2],
+    /// Where the return address lies.
+    pub elr: Site,
+    /// Where the fault address lies.
+    pub far: Site,
+    /// The cause value of a user fault.
+    pub cause: Option<u64>,
+}
+
+/// A record of a test image of processes after its start record.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Line {
+    /// The first page of the RW segment of the process of an ASID.
+    Page(u64),
+    /// An entry from EL0.
+    Entry(Entry),
+    /// A self-check with no failure.
+    Check(&'static str),
 }
 
 /// One case of the suite.
@@ -544,7 +616,7 @@ pub struct Case {
 }
 
 /// The cases of the suite, in the order in which it runs them.
-pub const CASES: [Case; 17] = [
+pub const CASES: [Case; 18] = [
     Case {
         name: CASE,
         criterion: CRITERION,
@@ -752,6 +824,211 @@ pub const CASES: [Case; 17] = [
             "virtual-counter",
         ])),
     },
+    Case {
+        name: "el0-processes",
+        criterion: "The test image that runs processes of one program at EL0 in two slots records the first page of the RW segment of the first two at the same address and on different pages, switches between them at calls and at the timer interrupt, which preempts a spinning process, completes a blocked call through its saved context, and reports each entry from EL0 with the class and the cause of the address-space contract and the syndrome of the Arm Architecture Reference Manual: an SVC, an SVC with another immediate, the timer interrupt and thirteen user faults, each of which ends its process; the self-checks of the processes and of the image hold",
+        image: Image::Test("el0-processes"),
+        machine: Machine::Virt,
+        runs: 1,
+        judgment: Judgment::Processes(
+            &PROCESSES,
+            End::Resumed(&[
+                "own-value",
+                "return-registers",
+                "svc",
+                "irq-loop",
+                "blocking",
+                "faults",
+                "kernel-stack",
+                "entry-saved",
+                "entry-mask",
+                "return-ttbr0",
+                "entry-sites",
+                "preemption",
+                "faults-ended",
+                "sentinel",
+            ]),
+        ),
+    },
+];
+
+/// The bits of the syndrome of an abort that are judged: the exception
+/// class, `IL`, the write bit and the type of the fault status code.
+const ABORT_BITS: u64 = 0xfe00_007c;
+/// A Data Abort from EL0, with `IL`.
+const LOWER_DATA_ABORT: u64 = (0x24 << 26) | (1 << 25);
+/// An Instruction Abort from EL0, with `IL`.
+const LOWER_INSTRUCTION_ABORT: u64 = (0x20 << 26) | (1 << 25);
+
+/// The syndrome of a read of the system register `(op0, op1, CRn, CRm,
+/// op2)` into `x0` that traps from EL0: exception class `0x18` with `IL`.
+const fn trapped(op0: u64, op1: u64, crn: u64, crm: u64, op2: u64) -> [u64; 2] {
+    let iss = (op0 << 20) | (op2 << 17) | (op1 << 14) | (crn << 10) | (crm << 1) | 1;
+    [u64::MAX, (0x18 << 26) | (1 << 25) | iss]
+}
+
+/// The record of a user fault of `class` with the judged bits of the
+/// syndrome `esr`, the return address at `elr`, the fault address at `far`
+/// and the cause value `cause`.
+const fn fault(
+    label: &'static str,
+    class: &'static str,
+    esr: [u64; 2],
+    elr: Site,
+    far: Site,
+    cause: u64,
+) -> Line {
+    Line::Entry(Entry {
+        label,
+        vector: 8,
+        class,
+        esr,
+        elr,
+        far,
+        cause: Some(cause),
+    })
+}
+
+/// The records of the case `el0-processes` after its start record, before
+/// its self-checks: the page of each of the first two processes, `SVC #0`
+/// and `SVC #1` of the supervisor, the timer interrupt that preempts it,
+/// the self-check of its partner, and the user faults of the thirteen
+/// faulting processes in order.
+pub const PROCESSES: [Line; 19] = [
+    Line::Page(1),
+    Line::Page(2),
+    Line::Entry(Entry {
+        label: "svc",
+        vector: 8,
+        class: "svc",
+        esr: [u64::MAX, 0x5600_0000],
+        elr: Site::Code,
+        far: Site::Any,
+        cause: None,
+    }),
+    Line::Entry(Entry {
+        label: "svc-immediate",
+        vector: 8,
+        class: "svc",
+        esr: [u64::MAX, 0x5600_0001],
+        elr: Site::Code,
+        far: Site::Any,
+        cause: None,
+    }),
+    Line::Entry(Entry {
+        label: "timer-irq",
+        vector: 9,
+        class: "irq",
+        esr: [0, 0],
+        elr: Site::Code,
+        far: Site::Any,
+        cause: None,
+    }),
+    Line::Check("partner"),
+    fault(
+        "guard-read",
+        "data-abort",
+        [ABORT_BITS, LOWER_DATA_ABORT | (0b0001 << 2)],
+        Site::Code,
+        Site::Guard,
+        1,
+    ),
+    fault(
+        "sentinel-write",
+        "data-abort",
+        [ABORT_BITS, LOWER_DATA_ABORT | (1 << 6) | (0b0011 << 2)],
+        Site::Code,
+        Site::Sentinel,
+        2,
+    ),
+    fault(
+        "execute-data",
+        "instruction-abort",
+        [ABORT_BITS, LOWER_INSTRUCTION_ABORT | (0b0011 << 2)],
+        Site::Stack,
+        Site::Elr,
+        4,
+    ),
+    fault(
+        "branch-unmapped",
+        "instruction-abort",
+        [ABORT_BITS, LOWER_INSTRUCTION_ABORT | (0b0001 << 2)],
+        Site::Unmapped,
+        Site::Elr,
+        3,
+    ),
+    fault(
+        "branch-misaligned",
+        "pc-alignment",
+        [u64::MAX, 0x8a00_0000],
+        Site::Misaligned,
+        Site::Elr,
+        5,
+    ),
+    fault(
+        "physical-timer",
+        "trapped-access",
+        trapped(3, 3, 14, 2, 1),
+        Site::Code,
+        Site::Any,
+        7,
+    ),
+    fault(
+        "cycle-counter",
+        "trapped-access",
+        trapped(3, 3, 9, 13, 0),
+        Site::Code,
+        Site::Any,
+        7,
+    ),
+    fault(
+        "breakpoint",
+        "breakpoint",
+        [u64::MAX, 0xf200_0076],
+        Site::Code,
+        Site::Any,
+        8,
+    ),
+    fault(
+        "undefined",
+        "unknown",
+        [u64::MAX, 0x0200_0000],
+        Site::Code,
+        Site::Any,
+        6,
+    ),
+    fault(
+        "fp-trap",
+        "other",
+        [0xfe00_0000, 0x1e00_0000],
+        Site::Code,
+        Site::Any,
+        9,
+    ),
+    fault(
+        "physical-count",
+        "trapped-access",
+        trapped(3, 3, 14, 0, 1),
+        Site::Code,
+        Site::Any,
+        7,
+    ),
+    fault(
+        "monitor-control",
+        "trapped-access",
+        trapped(3, 3, 9, 12, 0),
+        Site::Code,
+        Site::Any,
+        7,
+    ),
+    fault(
+        "debug-channel",
+        "trapped-access",
+        trapped(2, 3, 0, 5, 0),
+        Site::Code,
+        Site::Any,
+        7,
+    ),
 ];
 
 /// The exception record of an IRQ that a test image takes while it waits in
@@ -1171,6 +1448,12 @@ fn root_directory(bundle: &[u8], start: u64) -> Result<[u64; 3], Failure> {
 /// The values of [`ROOT_DIRECTORY`] for the ELF file `image`, whose boot
 /// bundle is `[start, end)`, in one of its load segments.
 fn root_values(image: &Path, start: u64, end: u64) -> Result<[u64; 3], Failure> {
+    root_directory(&bundle_bytes(image, start, end)?, start)
+}
+
+/// The bytes of the boot bundle `[start, end)` of the ELF file `image`, in
+/// one of its load segments.
+fn bundle_bytes(image: &Path, start: u64, end: u64) -> Result<Vec<u8>, Failure> {
     let data = std::fs::read(image).map_err(|error| file_error(image, error))?;
     let (_, segments) = elf::load_segments(&data)?;
     let holds = |segment: &&elf::LoadSegment| {
@@ -1182,7 +1465,257 @@ fn root_values(image: &Path, start: u64, end: u64) -> Result<[u64; 3], Failure> 
         ))
     })?;
     let from = (segment.offset + start - segment.address) as usize;
-    root_directory(&data[from..from + (end - start) as usize], start)
+    Ok(data[from..from + (end - start) as usize].to_vec())
+}
+
+/// The kernel sentinel of a test image of processes.
+const SENTINEL_SYMBOL: &str = "krepi_test_sentinel";
+
+/// The values that the directory of the boot bundle of an image gives a
+/// case of processes: the start and the end of the RX segment of the
+/// program and the start of its RW segment.
+const SEGMENTS: [&str; 3] = ["code start", "code end", "data start"];
+
+/// The guard page below the root's stack.
+const GUARD: std::ops::Range<u64> = 0x40_001e_f000..0x40_001f_0000;
+
+/// The last page of the EL0 range, which no process maps.
+const UNMAPPED: u64 = 0x7f_ffff_f000;
+
+/// The values of [`SEGMENTS`] for the boot bundle `bundle`: those of its
+/// one root's segment RX and of its first root's segment RW.
+fn segment_values(bundle: &[u8]) -> Result<[u64; 3], Failure> {
+    let field = |entry: &[u8], at: usize, width: usize| {
+        let mut value = [0; 8];
+        value[..width].copy_from_slice(&entry[at..at + width]);
+        u64::from_le_bytes(value)
+    };
+    let count = bundle.get(12..16).map_or(0, |count| field(count, 0, 4)) as usize;
+    let entries = bundle
+        .get(64..64 + 48 * count)
+        .unwrap_or_default()
+        .chunks(48);
+    let segments: Vec<[u64; 3]> = (entries.filter(|entry| field(entry, 0, 4) == 1))
+        .map(|entry| [field(entry, 4, 4), field(entry, 32, 8), field(entry, 24, 8)])
+        .collect();
+    let code: Vec<_> = segments.iter().filter(|segment| segment[0] == 1).collect();
+    let data = segments.iter().find(|segment| segment[0] == 3);
+    match (bundle.starts_with(b"KREPIBB1"), &code[..], data) {
+        (true, [code], Some(data)) => Ok([code[1], code[1] + code[2], data[1]]),
+        _ => Err(Failure::new(
+            "the boot bundle does not hold one RX segment and an RW segment",
+        )),
+    }
+}
+
+/// The value of `field` of the words `words` of a record, `<field>=<value>`
+/// at `index`: a decimal without leading zeros, or `0x` and `digits`
+/// lowercase hexadecimal digits.
+fn field_value(words: &[&str], index: usize, field: &str, digits: Option<usize>) -> Option<u64> {
+    let value = words.get(index)?.strip_prefix(field)?.strip_prefix('=')?;
+    match digits {
+        Some(digits) => {
+            let hex = value.strip_prefix("0x")?;
+            let lower = |b: u8| b.is_ascii_digit() || (b'a'..=b'f').contains(&b);
+            let valid = hex.len() == digits && hex.bytes().all(lower);
+            valid.then(|| u64::from_str_radix(hex, 16).ok()).flatten()
+        }
+        None => {
+            let canonical = value == "0" || !value.starts_with('0');
+            let valid = canonical && !value.is_empty() && value.bytes().all(|b| b.is_ascii_digit());
+            valid.then(|| value.parse().ok()).flatten()
+        }
+    }
+}
+
+/// Whether `address` lies at `site`, for the return address `elr` and the
+/// values of `symbols`.
+fn at_site(site: Site, value: u64, elr: u64, symbols: &[(String, u64)]) -> Result<bool, Failure> {
+    let code = address(symbols, SEGMENTS[0])?..address(symbols, SEGMENTS[1])?;
+    let stack = ROOT_STACK_TOP - 16 * PAGE..ROOT_STACK_TOP;
+    Ok(match site {
+        Site::Any => true,
+        Site::Code => code.contains(&value) && value.is_multiple_of(4),
+        Site::Misaligned => code.contains(&value) && value % 4 == 2,
+        Site::Stack => stack.contains(&value) && value.is_multiple_of(4),
+        Site::Guard => GUARD.contains(&value),
+        Site::Unmapped => value == UNMAPPED,
+        Site::Sentinel => value == address(symbols, SENTINEL_SYMBOL)?,
+        Site::Elr => value == elr,
+    })
+}
+
+/// The check of the entry record `line` against `entry` for an image with
+/// `symbols`: its vector, class, judged syndrome bits and addresses, and
+/// for a user fault its cause, its exception class and, for the causes 1
+/// to 4 and an alignment fault of class `0x24` or `0x22`, its fault address
+/// as its address, else `none`.
+pub fn check_entry(line: &[u8], entry: &Entry, symbols: &[(String, u64)]) -> Result<(), Failure> {
+    let wrong = || {
+        Failure::new(format!(
+            "{} is not the entry {}",
+            line.escape_ascii(),
+            entry.label
+        ))
+    };
+    let text = std::str::from_utf8(line).map_err(|_| wrong())?;
+    let words: Vec<&str> = text.split(' ').collect();
+    let hex16 = Some(16);
+    let value = |index, field, digits| field_value(&words, index, field, digits).ok_or_else(wrong);
+    let vector = value(1, "vector", None)?;
+    let [esr, elr, far] = [(2, "ESR"), (3, "ELR"), (4, "FAR")].map(|(i, f)| value(i, f, hex16));
+    let (esr, elr, far) = (esr?, elr?, far?);
+    let class = words.get(5).and_then(|word| word.strip_prefix("class="));
+    let mut held = words[0] == "CASXI_ENTRY" && vector == entry.vector;
+    held &= class == Some(entry.class) && esr & entry.esr[0] == entry.esr[1];
+    held &= at_site(entry.elr, elr, elr, symbols)? && at_site(entry.far, far, elr, symbols)?;
+    match entry.cause {
+        None => held &= words.len() == 6,
+        Some(cause) => {
+            let exception = (esr >> 26) & 0x3f;
+            let addressed = cause <= 4 || (cause == 5 && [0x24, 0x22].contains(&exception));
+            let recorded = words.get(8).and_then(|word| word.strip_prefix("address="));
+            held &= words.len() == 9 && value(6, "cause", None)? == cause;
+            held &= value(7, "ec", Some(2))? == exception;
+            held &= if addressed {
+                value(8, "address", hex16)? == far
+            } else {
+                recorded == Some("none")
+            };
+        }
+    }
+    require(held, || {
+        format!(
+            "{} does not report the entry {}",
+            line.escape_ascii(),
+            entry.label
+        )
+    })
+}
+
+/// The check of the page record `line` of the process of ASID `asid` for an
+/// image with `symbols`, the physical pages of the earlier page records
+/// being `seen`: `CASXI_PAGE asid=<n> va=0x<16> pa=0x<16>`, at the start of
+/// the RW segment of the bundle and at a page of RAM outside the image and
+/// the bundle that no earlier record names.
+pub fn check_page(
+    line: &[u8],
+    asid: u64,
+    symbols: &[(String, u64)],
+    seen: &mut Vec<u64>,
+) -> Result<(), Failure> {
+    let fields = [("asid", false), ("va", true), ("pa", true)];
+    let [recorded, virtual_address, physical] = record_fields(line, "CASXI_PAGE", fields)?;
+    let image = address(symbols, EDGE_SYMBOLS[0])?..address(symbols, BUNDLE_SYMBOLS[1])?;
+    let held = recorded == asid
+        && virtual_address == address(symbols, SEGMENTS[2])?
+        && physical.is_multiple_of(PAGE)
+        && (TREE_BASE..RAM_END).contains(&physical)
+        && !image.contains(&physical)
+        && !seen.contains(&physical);
+    seen.push(physical);
+    require(held, || {
+        format!(
+            "{} is not a page of its own for ASID {asid} at the RW segment",
+            line.escape_ascii()
+        )
+    })
+}
+
+/// The checks of the runs of the test image of processes of `case`, an
+/// image with the digest `image_sha256` and `symbols`: for each run its
+/// receipt on the machine of the case, without input; its records, the
+/// start record, a record of the kind of each of `lines`, those of `end`
+/// and nothing else; each record of `lines`, the page records by
+/// [`check_page`], the entry records by [`check_entry`] and the self-checks
+/// with no failure; and each self-check of `end`; then the count of runs.
+fn judge_processes(
+    case: &Case,
+    image_sha256: &str,
+    symbols: &[(String, u64)],
+    runs: &[Run],
+    lines: &[Line],
+    end: End,
+) -> Vec<Check> {
+    let (names, last): (&[&str], &[u8]) = match end {
+        End::Resumed(names) => (names, b"CASXI_RESUMED"),
+        End::Halted | End::Silent(_) => (&[], b"CASXI_HALTED"),
+    };
+    let held = |name: &str| format!("CASXI_CHECK name={name} failures=0x{:016x}", 0);
+    let mut checks = Vec::new();
+    for (index, run) in runs.iter().enumerate() {
+        let number = index + 1;
+        let receipt = test_image_receipt(run, image_sha256, case.machine);
+        checks.push(Check::of(format!("run {number} receipt"), receipt));
+        let records = record_lines(&run.transcript).and_then(|records| {
+            let start = format!("CASXI_TEST image={}", case.image.target());
+            let kinds = lines.iter().map(|line| match line {
+                Line::Page(_) => "CASXI_PAGE ",
+                Line::Entry(_) => "CASXI_ENTRY ",
+                Line::Check(_) => "CASXI_CHECK ",
+            });
+            let shaped = records.len() == lines.len() + names.len() + 2
+                && records[0] == start.as_bytes()
+                && records[records.len() - 1] == last
+                && (records[1..].iter().zip(kinds))
+                    .all(|(record, kind)| record.starts_with(kind.as_bytes()));
+            require(shaped, || {
+                format!(
+                    "the transcript is not that of the case: {}",
+                    run.transcript.escape_ascii()
+                )
+            })?;
+            Ok(records)
+        });
+        checks.push(Check::of(
+            format!("run {number} transcript"),
+            records.as_ref().map(|_| ()).map_err(Clone::clone),
+        ));
+        let missing = || Failure::new("the transcript does not have the record");
+        let mut seen = Vec::new();
+        for (position, line) in lines.iter().enumerate() {
+            let record = records.as_ref().map(|records| records[position + 1]);
+            let record = record.map_err(|_| missing());
+            let (label, result) = match line {
+                Line::Page(asid) => (
+                    format!("page asid {asid}"),
+                    record.and_then(|record| check_page(record, *asid, symbols, &mut seen)),
+                ),
+                Line::Entry(entry) => (
+                    entry.label.to_string(),
+                    record.and_then(|record| check_entry(record, entry, symbols)),
+                ),
+                Line::Check(name) => (
+                    name.to_string(),
+                    record.and_then(|record| {
+                        require(record == held(name).as_bytes(), || {
+                            format!("the image reports {}", record.escape_ascii())
+                        })
+                    }),
+                ),
+            };
+            checks.push(Check::of(format!("run {number} {label}"), result));
+        }
+        for (position, name) in names.iter().enumerate() {
+            let record = records
+                .as_ref()
+                .map(|records| records[1 + lines.len() + position]);
+            let result = record.map_err(|_| missing()).and_then(|record| {
+                require(record == held(name).as_bytes(), || {
+                    format!("the image reports {}", record.escape_ascii())
+                })
+            });
+            checks.push(Check::of(format!("run {number} {name}"), result));
+        }
+    }
+    let expected = case.runs;
+    checks.push(Check::of(
+        "runs",
+        require(runs.len() == expected, || {
+            format!("{} runs, not {expected}", runs.len())
+        }),
+    ));
+    checks
 }
 
 /// The transcript of the test image `image` that the boot stops with the
@@ -1539,6 +2072,9 @@ pub fn judge_records(
         Judgment::RecordTooLarge => {
             return judge_too_large(case, image_sha256, symbols, tree, runs);
         }
+        Judgment::Processes(lines, end) => {
+            return judge_processes(case, image_sha256, symbols, runs, lines, end);
+        }
         Judgment::Records(exceptions, end) | Judgment::KernelMemory(exceptions, end) => {
             (exceptions, end, None)
         }
@@ -1644,7 +2180,10 @@ pub fn judge_records(
                 ),
             ))
         }
-        Judgment::ColdBootEcho | Judgment::Records(..) | Judgment::RecordTooLarge => {}
+        Judgment::ColdBootEcho
+        | Judgment::Records(..)
+        | Judgment::RecordTooLarge
+        | Judgment::Processes(..) => {}
     }
     if let Judgment::RootBoot(_) = case.judgment {
         let unknown = || Failure::new("the disassembly of the image is not known");
@@ -1931,7 +2470,8 @@ pub fn case_inputs(case: &Case) -> Vec<Input> {
         | Judgment::BootMemory(_)
         | Judgment::ObjectTable(_)
         | Judgment::RecordTooLarge
-        | Judgment::RootBoot(_) => Vec::new(),
+        | Judgment::RootBoot(_)
+        | Judgment::Processes(..) => Vec::new(),
     }
 }
 
@@ -2189,6 +2729,17 @@ fn case_symbols(case: &Case, image: &Path) -> Result<Vec<(String, u64)>, Failure
         Judgment::BootMemory(_) => (Vec::new(), LINK_SYMBOLS.to_vec()),
         Judgment::ObjectTable(_) | Judgment::RecordTooLarge => (Vec::new(), EDGE_SYMBOLS.to_vec()),
         Judgment::RootBoot(_) => (Vec::new(), BUNDLE_SYMBOLS.to_vec()),
+        Judgment::Processes(lines, _) => {
+            let sentinel = lines
+                .iter()
+                .any(|line| matches!(line, Line::Entry(entry) if entry.far == Site::Sentinel));
+            let sites = if sentinel {
+                vec![SENTINEL_SYMBOL]
+            } else {
+                Vec::new()
+            };
+            (sites, [BUNDLE_SYMBOLS, EDGE_SYMBOLS].concat())
+        }
     };
     let lookups: [(Vec<&str>, Lookup); 2] =
         [(sites, elf::symbol_address), (bounds, elf::bound_address)];
@@ -2203,6 +2754,12 @@ fn case_symbols(case: &Case, image: &Path) -> Result<Vec<(String, u64)>, Failure
     if let Judgment::RootBoot(_) = case.judgment {
         let values = root_values(image, symbols[0].1, symbols[1].1)?;
         symbols.extend(ROOT_DIRECTORY.map(str::to_string).into_iter().zip(values));
+    }
+    if let Judgment::Processes(..) = case.judgment {
+        let [start, end] = BUNDLE_SYMBOLS.map(|name| address(&symbols, name));
+        let bundle = bundle_bytes(image, start?, end?)?;
+        let values = segment_values(&bundle)?;
+        symbols.extend(SEGMENTS.map(str::to_string).into_iter().zip(values));
     }
     Ok(symbols)
 }

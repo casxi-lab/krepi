@@ -711,10 +711,10 @@ its `file` in the directory, its `bytes`, the SHA-256 of the file as
 written (`sha256`) and the `commit` that `git rev-parse HEAD` names. The
 first image is the test image, named `test-elf`, in the file
 `test-elf.elf`; then come the kernel images that `cargo xtask qemu-boot`
-boots, the default image `krepi-qemu-virt` and the 16 test images of its
+boots, the default image `krepi-qemu-virt` and the 17 test images of its
 cases, each named by its Cargo target and written to `<target>.elf`. The
-command builds them once, after the boot bundle of the test image
-`root-boot`, with the build command of that suite in `kernel/`, both
+command builds them once, after the boot bundles of the test images that
+boot a root, with the build command of that suite in `kernel/`, both
 described below, passing on the standard error of both builds, and
 copies the executable that Cargo's artifact message gives for each target,
 so that a later run of that suite in the same checkout finds them built.
@@ -757,7 +757,7 @@ no other case. The suite `test-elf` boots the test image and lists no
 paths; its case `boot` is a smoke case of one run, and `repeat`, a slow
 case, makes three. The suite `qemu-boot` boots the default image, lists the
 paths `kernel/` and `user/`, whose programs the test images that boot a
-root carry, and holds the 17 cases of `cargo xtask qemu-boot`, none of
+root carry, and holds the 18 cases of `cargo xtask qemu-boot`, none of
 them smoke or slow, each but `cold-boot-echo` with the image of its case,
 and of one run but `cold-boot-echo`, `boot-memory`, `object-table` and
 `root-boot`, which make three.
@@ -826,7 +826,7 @@ receipts and transcripts and weakened forms of them; the command on a fake
 QEMU, a shell script that prints a line and exits; and a case of a kernel
 image on a fake QEMU that writes its records and runs until the runner
 stops it at a shortened window. A test of the `xtask` binary runs
-`cargo xtask image`, whose record must hold the 21 images, and then
+`cargo xtask image`, whose record must hold the 25 images, and then
 `cargo xtask suite --base HEAD`, which runs only the smoke case, on the test
 image by its digest, and with another digest, with the QEMU of the host, as
 the image and suite jobs of CI do.
@@ -955,8 +955,8 @@ el1-fp-trap --example timer-irq --example irq-registers --example
 sp-el0-brk --example unexpected-irq --example clean-code-to-pou --example
 invalidate-to-poc --example invalidate-tlb-page --example code-publication
 --example boot-memory --example kernel-memory --example object-table
---example object-table-too-large --example root-boot
---message-format=json-render-diagnostics` in `kernel/`, where
+--example object-table-too-large --example root-boot --example
+el0-processes --message-format=json-render-diagnostics` in `kernel/`, where
 the `.cargo/config.toml` of the repository root gives the target its flags,
 takes each image from Cargo's artifact message and records `rustc -vV`.
 Before that command it builds the boot bundles of the test images that
@@ -966,10 +966,10 @@ The test images are the examples of `kernel/boards/qemu-virt/examples`:
 each links the production code of the default image and adds its own
 `kernel_main`, exception dispatch and trigger sequence, and on the host it
 is an empty program. The default image and the test images of
-`boot-memory`, `kernel-memory`, `object-table`, `object-table-too-large`
-and `root-boot` run the boot wiring of memory of the board, which turns the
-MMU on with the caches off; the default image and the test images of the
-object table and of the root then run the boot wiring of the object
+`boot-memory`, `kernel-memory`, `object-table`, `object-table-too-large`,
+`root-boot` and `el0-processes` run the boot wiring of memory of the board,
+which turns the MMU on with the caches off; the default image and the test
+images of the object table and of the processes at EL0 then run the boot wiring of the object
 table. Before the runs, the
 `llvm-readobj` of the `llvm-tools` component of the pinned toolchain reads
 the notes of the default image with `--notes`; the suite fails unless it
@@ -1072,6 +1072,93 @@ records are written into the suite from the contract and the exception
 classes of the Arm Architecture Reference Manual; each record and each
 self-check is a check of its own.
 
+The case `el0-processes` runs its test image once. The image runs
+processes of the program `el0-processes` of the harness in two slots, each
+with lower tables, a private allocation and a context of the image, and
+enters and leaves them as the
+[entry and the return](../domains/memory/address-space/contract.md#entry-and-return)
+of the address-space contract state. The supervisor, ASID 1, and its
+partner, ASID 2, each write a value of their own at the same address of
+their RW segment and make three calls whose registers the image checks
+before it lets the other run; the supervisor makes `SVC #0` and `SVC #1`,
+spins until the timer interrupt preempts it for its partner, blocks until
+its partner completes the call through the saved context and ends, and then
+runs thirteen faulting processes in turn in the second slot, each ended at
+its user fault, its record returned to the supervisor. The case passes when
+the run holds the start record; `CASXI_PAGE asid=<n> va=0x<16> pa=0x<16>`
+for the supervisor and its partner, at the address of the RW segment of the
+directory of the bundle and at pages of RAM outside the image and the
+bundle that differ; `CASXI_ENTRY vector=<n> ESR=0x<16> ELR=0x<16>
+FAR=0x<16> class=<class>` for the two SVCs and the timer interrupt; the
+self-check `partner`; the entry records of the thirteen user faults, with
+` cause=<n> ec=0x<2> address=0x<16>` or ` address=none` added, in the order
+of the table below; the self-checks `own-value`, `return-registers`, `svc`,
+`irq-loop`, `blocking` and `faults` of the supervisor and `kernel-stack`,
+`entry-saved`, `entry-mask`, `return-ttbr0`, `entry-sites`, `preemption`,
+`faults-ended` and `sentinel` of the image with no failure; and
+`CASXI_RESUMED`. An entry record must give its vector, its class of the
+contract and what the table gives of its syndrome, its return address and
+its fault address; a user fault also its cause value and exception class,
+and as its address the fault address for the causes 1 to 4 and an
+alignment fault of class `0x24` or `0x22`, else `none`. The run writes
+about 3.2 KB.
+
+| Record | At EL0 | Class, cause | Syndrome | `ELR`; `FAR` |
+| --- | --- | --- | --- | --- |
+| `svc` | `SVC #0`, the call `RECORD` | `svc` | `0x56000000` | RX segment |
+| `svc-immediate` | `SVC #1` | `svc` | `0x56000001` | RX segment |
+| `timer-irq` | the spin of the supervisor | `irq`, vector 9 | - | RX segment |
+| `guard-read` | a load from the guard page below the stack | `data-abort`, 1 | `0x24`, read, translation | RX segment; guard page |
+| `sentinel-write` | a store to `krepi_test_sentinel` of the image | `data-abort`, 2 | `0x24`, write, permission | RX segment; the sentinel |
+| `execute-data` | a branch into the stack | `instruction-abort`, 4 | `0x20`, permission | stack; `ELR` |
+| `branch-unmapped` | a branch to `0x7ffffff000` | `instruction-abort`, 3 | `0x20`, translation | `0x7ffffff000`; `ELR` |
+| `branch-misaligned` | a branch 2 past an instruction | `pc-alignment`, 5 | `0x8a000000` | RX segment, 2 past a multiple of 4; `ELR` |
+| `physical-timer` | `MRS` of `CNTP_CTL_EL0` | `trapped-access`, 7 | `0x18` with the register | RX segment |
+| `cycle-counter` | `MRS` of `PMCCNTR_EL0` | `trapped-access`, 7 | `0x18` with the register | RX segment |
+| `breakpoint` | `BRK #0x76` | `breakpoint`, 8 | `0xf2000076` | RX segment |
+| `undefined` | `UDF #0` | `unknown`, 6 | `0x02000000` | RX segment |
+| `fp-trap` | an FP instruction, `CPACR_EL1.FPEN` clear | `other`, 9 | `0x07` | RX segment |
+| `physical-count` | `MRS` of `CNTPCT_EL0` | `trapped-access`, 7 | `0x18` with the register | RX segment |
+| `monitor-control` | `MRS` of `PMCR_EL0` | `trapped-access`, 7 | `0x18` with the register | RX segment |
+| `debug-channel` | `MRS` of `DBGDTRRX_EL0` | `trapped-access`, 7 | `0x18` with the register | RX segment |
+
+A syndrome given as a number is exact; otherwise the record must have the
+exception class, `IL`, and for an abort the write bit and the type of the
+fault status code, and for a trapped access the register, `x0` and the
+read. A return address in the RX segment is a multiple of 4. The debug
+channel is read through `DBGDTRRX_EL0` because the QEMU of CI, before
+10.0.3, does not implement the encoding of `DBGDTR_EL0`, whose read is an
+undefined instruction there. QEMU does not check the alignment of the
+stack pointer, so no case on QEMU virt takes `SpAlignment`: the host tests
+of `classify` cover its class, and a case on the Raspberry Pi 5 is
+planned.
+
+The self-checks of the supervisor hold that `MINE` lies in the first page
+of its RW segment and keeps its value (`own-value`); that each call
+`REGISTERS` returned every register, the stack pointer and `NZCV` that it
+made the call with, while its partner ran in between (`return-registers`);
+that `RECORD` returned 0 and `SVC #1` `UNSUPPORTED_OPERATION` (`svc`); that
+the spin, preempted, ended at its deadline with its registers (`irq-loop`);
+that the blocked call returned the two values of its partner (`blocking`);
+and that each fault record that it got back has the cause, the class and
+the address of its role (`faults`); its partner's `partner` holds the same
+of its value, its calls and the completion. The checks of the image hold
+that every entry found the stack pointer at the top of the kernel stack
+(`kernel-stack`, which also tests `return-stack`); that the context of each
+call and of the timer interrupt holds the registers, the stack pointer,
+the return address and the `PSTATE` that the process left (`entry-saved`);
+that `DAIF` masked every exception at each entry and before each return
+(`entry-mask`); that `TTBR0_EL1` at each entry held the root and the ASID
+of the current process, which the boot CPU joined (`return-ttbr0`); that
+the return and the fault address of each entry that names them equal the
+`x9` and `x10` that the process set before it (`entry-sites`); that the
+timer interrupt came once, in the spin, the partner ran next and the
+supervisor resumed at the address where it was interrupted
+(`preemption`); that every entry came from a process that runs, each fault
+from the process of its call `RUN` in turn, and each end released its
+address space in the order of the contract (`faults-ended`); and that the
+sentinel kept its value (`sentinel`).
+
 The EL0 test harness is the crate `krepi-harness` in `user/harness`, whose
 binaries are the root programs of the test images. Each is built for
 `aarch64-unknown-none-softfloat`, so it holds no FP or SIMD instruction,
@@ -1110,7 +1197,14 @@ the case, which the kernel writes as `CASXI_RESUMED` before it halts. Any
 other operation, exception class or vector from EL0 the kernel reports as
 an exception record from the saved context, with `CASXI_HALTED`, and a
 panic of the program executes `BRK #0`. The program `root-boot` makes every
-check before it reports the first.
+check before it reports the first. The test image `el0-processes` serves
+`0x8003` to `0x800b` besides, as its program and its case above use them:
+`REGISTERS`, `YIELD`, `RECORD`, `SPIN`, `BLOCK`, `COMPLETE` of the blocked
+call of the other process with `x0` and `x1`, `RUN` of a faulting process
+of the role `x0`, `EXIT` and `SENTINEL`, the address of the kernel
+sentinel. For an `SVC` that is not a call, such as `SVC #1`, it returns
+`UNSUPPORTED_OPERATION`, `0xFFFFFFFFFFFFFFFF` in `x0`, a constant of the
+test images that the ABI does not define, and the process goes on.
 
 A later case that boots a root adds the program
 `user/harness/src/bin/<case>.rs` and the test image
