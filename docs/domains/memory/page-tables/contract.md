@@ -276,6 +276,14 @@ kernel's own tables do.
   output addresses and their bits, the global ones included, so both sets
   translate the pages of the source alike; the tables are the target's own,
   so a later write to one of the sets leaves the other unchanged.
+- Release 0.1 has no plan that fills an invalid entry of the lower kernel
+  set after boot: the boot wiring writes the whole lower kernel set with
+  `kernel_map` before it creates the first process, so every copy holds
+  the same kernel entries
+  ([the lower kernel set](../address-space/contract.md#address-spaces-and-asids)).
+  Point 3 of [W^X](#descriptors-and-attributes) and the row of the lower
+  kernel set in [State fields](#state-fields) keep the rules of such a
+  fill for later releases.
 - The target is not one of the kernel tables; no CPU holds its root in a
   `TTBR` and no TLB holds a translation of it, as for `reset`, and the
   entry does not check it. The caller holds the token of the source, that
@@ -511,9 +519,17 @@ other bits as the cold entry left them, followed by `ISB`.
   level 2 tables. The table counts of the boards are in
   [Table pool](#table-pool).
 - The two tests of `src/arch/aarch64/address.rs` in the prototype tree, of
-  the direct address and of the value of `TCR_EL1`, are vectors of the
-  address-space component of this domain, whose contract cites this
-  section; they are not frozen here.
+  the direct address and of the value of `TCR_EL1`, are the vectors `as-32`
+  and `as-33` of the
+  [address-space](../address-space/contract.md#legacy-test-vectors)
+  component, which freezes them without a line of its vector file; they
+  are not frozen here. Their cases are host tests of the rules that they
+  test: `direct_addresses_keep_the_start_and_end_at_the_window` of this
+  component, for `direct_address`, and
+  `translation_control_sets_the_fields_of_the_contract` and
+  `translation_control_refuses_other_widths` of `krepi_arch::mmu`, for the
+  value of `TCR_EL1` that `enable` writes
+  ([Testing obligations](#testing-obligations)).
 
 ## Page ownership
 
