@@ -397,7 +397,7 @@ fn the_pull_request_line_keeps_its_required_check_and_its_summary() {
 const QEMU_BOOT: (&str, &str, i64, &str) = (
     "qemu-boot",
     "qemu boot suite",
-    11,
+    12,
     "cargo xtask qemu-boot --output-dir artifacts/qemu-boot",
 );
 
