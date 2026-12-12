@@ -33,6 +33,8 @@ use wire::{Answer, Request, Response};
 
 mod generate;
 mod report;
+#[cfg(test)]
+mod tests;
 mod wire;
 
 /// The time that the Lean builds of one run share.

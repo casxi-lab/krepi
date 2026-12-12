@@ -3531,6 +3531,117 @@ fn the_lines_pull_the_pinned_image_and_require_the_formal_step() {
     );
 }
 
+/// The step after the requirement of the formal step in the job
+/// [`FORMAL_JOB`], and its command: the differential random tests.
+const DRT: (&str, &str) = (
+    "Run the differential random tests",
+    "cargo xtask formal drt --image",
+);
+
+/// The problems of the step [`DRT`] in the lines `documents`, the pull
+/// request line first: in its job [`FORMAL_JOB`] it follows the step that
+/// requires the formal step, with no condition, and runs its command alone
+/// under [`DEADLINE`], with a deadline that with its kill-after ends before
+/// the limit of the step; no other job runs the command.
+fn drt_step_problems(documents: &[Yaml]) -> Vec<String> {
+    let (name, command) = DRT;
+    let mut problems = Vec::new();
+    for (at, document) in documents.iter().enumerate() {
+        for (key, job) in jobs(document) {
+            let runs = scripts_of(job)
+                .iter()
+                .any(|script| script.contains(command));
+            if runs && (at, key) != (0, FORMAL_JOB.0) {
+                problems.push(format!("job {key} runs {command}"));
+            }
+        }
+    }
+    let steps = documents[0]["jobs"][FORMAL_JOB.0]["steps"].as_vec();
+    let steps = steps.map_or(&[][..], Vec::as_slice);
+    let at = steps
+        .iter()
+        .position(|step| step["run"].as_str() == Some(REQUIRE));
+    let step = at.and_then(|at| steps.get(at + 1));
+    let Some(step) = step.filter(|step| step["name"].as_str() == Some(name)) else {
+        problems.push(format!(
+            "the step `{name}` does not follow the requirement of the formal step"
+        ));
+        return problems;
+    };
+    let script = step["run"].as_str().unwrap_or_default();
+    match (deadline_of(script), step["timeout-minutes"].as_i64()) {
+        (Ok((false, minutes, seconds)), Some(limit))
+            if script == format!("exec bash {DEADLINE} {minutes}m {seconds}s {command}") =>
+        {
+            if minutes * 60 + seconds >= limit * 60 {
+                problems.push(format!(
+                    "the deadline of the step `{name}` and its kill-after reach its limit of \
+                     {limit} minutes"
+                ));
+            }
+        }
+        _ => problems.push(format!(
+            "the step `{name}` does not run `{command}` alone under {DEADLINE} with a limit"
+        )),
+    }
+    if !step["if"].is_badvalue() {
+        problems.push(format!("the step `{name}` runs on a condition"));
+    }
+    problems
+}
+
+#[test]
+fn the_formal_job_runs_the_differential_random_tests_after_the_formal_step() {
+    let lines = LINES.map(workflow);
+    assert_eq!(drt_step_problems(&lines), Vec::<String>::new());
+    let tree = Tree::load(&crate::repo::root()).expect("the tracked files");
+    let text = tree.text(LINES[0]).expect("tracked");
+    let run = format!("exec bash {DEADLINE} 3m 30s {}", DRT.1);
+    let step = format!(
+        "      - name: {}\n        timeout-minutes: 4\n        run: {run}\n",
+        DRT.0
+    );
+    let name = "the step `Run the differential random tests`";
+    let cases = [
+        (
+            text.replace(&step, ""),
+            format!("{name} does not follow the requirement of the formal step"),
+        ),
+        (
+            text.replace(&step, &step.replace("minutes: 4", "minutes: 3")),
+            format!("the deadline of {name} and its kill-after reach its limit of 3 minutes"),
+        ),
+        (
+            text.replace(&step, &step.replace(" --image", "")),
+            format!(
+                "{name} does not run `{}` alone under {DEADLINE} with a limit",
+                DRT.1
+            ),
+        ),
+        (
+            text.replace(
+                &step,
+                &step.replace("        run", "        if: always()\n        run"),
+            ),
+            format!("{name} runs on a condition"),
+        ),
+    ];
+    for (changed, problem) in cases {
+        assert_ne!(changed, text, "{problem}");
+        let mut documents = lines.clone();
+        documents[0] = parse(&changed);
+        assert_eq!(drt_step_problems(&documents), [problem]);
+    }
+    let mut documents = lines.clone();
+    documents[2] = parse(&format!(
+        "jobs:\n  other:\n    steps:\n      - run: {run}\n"
+    ));
+    assert_eq!(
+        drt_step_problems(&documents),
+        [format!("job other runs {}", DRT.1)]
+    );
+}
+
 #[test]
 fn the_gate_flags_of_the_formal_step_are_those_of_the_workflows() {
     let tree = Tree::load(&crate::repo::root()).expect("the tracked files");
