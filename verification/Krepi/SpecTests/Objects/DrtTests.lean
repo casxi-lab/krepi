@@ -115,16 +115,18 @@ def occupied (h : String) : List String :=
 alone. -/
 def records (h0 h1 : String) : String := EMPTY ++ "h0:" ++ h0 ++ ";h1:" ++ h1
 
--- A second table not run and one of no process slot refused; the creation
--- of a process, owned by the kernel domain, at generation 1: the first slot
--- of the ordinary range, its start record, one slot moved from free to
--- allocated, one occupied slot in the audit counters.
+-- A second table not run, one of no process slot refused and a handle not
+-- of the form `h<n>`; the creation of a process, owned by the kernel domain,
+-- at generation 1: the first slot of the ordinary range, its start record,
+-- one slot moved from free to allocated, one occupied slot in the audit
+-- counters.
 #guard
   let made := world OWNED "1/1/0" "" "1/0"
   session ([NEW, NEW, r#"{"op":"ObjectTable::new","args":{"capacities":"0/2/1/1/1/1/1/0/0/0/0/0/32/1","first":1,"storage":"0/2/1/1/1"}}"#,
-    r#"{"op":"ObjectTable::choose","args":{"pool":1,"class":"ordinary"}}"#] ++ OCCUPY ++
+    resolve "hx", r#"{"op":"ObjectTable::choose","args":{"pool":1,"class":"ordinary"}}"#] ++ OCCUPY ++
     [commit "none", resolve "h0", resolve "r1:0:2", stage "kernel"]) ==
-  [ok "" FRESH, bad "table" FRESH, err "InvalidConfiguration" FRESH, ok r#""slot":0"# FRESH] ++ occupied "h0" ++
+  [ok "" FRESH, bad "table" FRESH, err "InvalidConfiguration" FRESH, bad "args" FRESH, ok r#""slot":0"# FRESH] ++
+    occupied "h0" ++
     [ok "" made, ok (r#""slot":""# ++ OWNED ++ r#"""#) made, err "StaleReference" made,
       ok "" (world OWNED "1/1/0" ("kernel>" ++ ZERO) "1/0")]
 

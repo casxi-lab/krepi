@@ -357,9 +357,12 @@ reference. -/
 def refArg (w : World) (a : Args) (k : String) : Decode ObjectRef := do
   match (← text a k).toList with
   | 'h' :: n =>
-    match (number (String.ofList n)).bind (fun i => w.held[i]?) with
-    | some (.ref r) => pure r
-    | _ => throw "handle"
+    match number (String.ofList n) with
+    | some i =>
+      match w.held[i]? with
+      | some (.ref r) => pure r
+      | _ => throw "handle"
+    | none => throw "args"
   | 'r' :: rest =>
     match (splitOn ':' (String.ofList rest)).mapM number with
     | some [p, s, g] =>
