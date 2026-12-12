@@ -1,17 +1,18 @@
-//! The boot bundle of the QEMU test image that boots the root: the root
+//! The boot bundles of the QEMU test images that boot a root: each root
 //! program of the EL0 test harness, built from the user-space workspace,
 //! with the directory of the address-space contract before its segments.
 //!
 //! Feature: krepi.kernel.user-execution
 //!
-//! [`build`] builds the root program `root-boot` of the crate
-//! `krepi-harness` with [`build_command`] in `user/`, turns its ELF file into
-//! a bundle with [`bundle`] and writes the bundle to
-//! `user/target/bundles/root-boot.bundle`, leaving a file with the same
-//! bytes untouched, so that the build of the kernel images, which reads it
-//! through `KREPI_ROOT_BUNDLE`, does not run again. The QEMU boot suite and
+//! [`build`] builds every program of the crate `krepi-harness` with
+//! [`build_command`] in `user/`, turns the ELF file of each into a bundle
+//! with [`bundle`] and writes it to `user/target/bundles/<program>.bundle`,
+//! leaving a file with the same bytes untouched, so that the build of the
+//! kernel images, which reads the directory through `KREPI_BUNDLES`, does
+//! not run again. The build script of the board crate gives the bundle of
+//! a program to the test image of the same name. The QEMU boot suite and
 //! `cargo xtask image` call it before they build the kernel images, with
-//! that variable naming the bundle.
+//! that variable naming the directory.
 //!
 //! A bundle starts with the directory: a header of 64 bytes, `KREPIBB1`,
 //! the version 1, the number of entries, the bytes of the directory, the
@@ -26,18 +27,17 @@
 
 use crate::Failure;
 use crate::elf::{self, LoadSegment};
-use crate::qemu_boot::{self, TARGET};
+use crate::qemu_boot::TARGET;
 use crate::serial_capture::file_error;
+use serde_json::Value;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
 /// The crate of the EL0 test harness in the user-space workspace.
 pub const HARNESS: &str = "krepi-harness";
-/// The root program of the test image that boots the root.
-pub const ROOT_BOOT: &str = "root-boot";
-/// The variable of the environment that names the bundle to the build of
-/// the kernel images.
-pub const VARIABLE: &str = "KREPI_ROOT_BUNDLE";
+/// The variable of the environment that names the directory of the bundles
+/// to the build of the kernel images.
+pub const VARIABLE: &str = "KREPI_BUNDLES";
 /// The directory of the bundles below the repository root.
 pub const DIRECTORY: &str = "user/target/bundles";
 /// A page, 4 KiB.
@@ -134,8 +134,8 @@ pub fn bundle(program: &[u8]) -> Result<Vec<u8>, Failure> {
     Ok(bytes)
 }
 
-/// The command that builds the root program of the test image that boots
-/// the root, the Cargo executable first.
+/// The command that builds every program of the harness, the Cargo
+/// executable first.
 pub fn build_command() -> Vec<String> {
     let cargo = std::env::var("CARGO").unwrap_or_else(|_| "cargo".to_string());
     [
@@ -147,18 +147,17 @@ pub fn build_command() -> Vec<String> {
         TARGET,
         "-p",
         HARNESS,
-        "--bin",
-        ROOT_BOOT,
+        "--bins",
         "--message-format=json-render-diagnostics",
     ]
     .map(str::to_string)
     .to_vec()
 }
 
-/// Builds the root program in `user/` of the repository `root` and writes
-/// its bundle into [`DIRECTORY`], unless a file with the same bytes is
-/// there: the path of the bundle, or why there is none, and the standard
-/// error of the build.
+/// Builds the programs of the harness in `user/` of the repository `root`
+/// and writes their bundles into [`DIRECTORY`], leaving a file with the
+/// same bytes untouched: the path of the directory, or why there is none,
+/// and the standard error of the build.
 pub fn build(root: &Path) -> (Result<PathBuf, Failure>, Vec<u8>) {
     let command = build_command();
     let user = root.join("user");
@@ -174,7 +173,7 @@ pub fn build(root: &Path) -> (Result<PathBuf, Failure>, Vec<u8>) {
         }
         Ok(output) if !output.status.success() => {
             let failure = format!(
-                "the build of the root program failed with {}",
+                "the build of the root programs failed with {}",
                 output.status
             );
             (Err(Failure::new(failure)), output.stderr)
@@ -183,27 +182,51 @@ pub fn build(root: &Path) -> (Result<PathBuf, Failure>, Vec<u8>) {
     }
 }
 
-/// Writes the bundle of the root program that the Cargo messages `messages`
-/// name into [`DIRECTORY`] of `root`, unless a file with the same bytes is
-/// there: its path.
+/// The programs that the Cargo messages `messages` name: the name and the
+/// executable of each binary.
+fn programs(messages: &str) -> Vec<(String, PathBuf)> {
+    let binary = |message: &Value| {
+        message["reason"] == "compiler-artifact"
+            && (message["target"]["kind"].as_array())
+                .is_some_and(|kinds| kinds.contains(&"bin".into()))
+    };
+    (messages.lines())
+        .filter_map(|line| serde_json::from_str::<Value>(line).ok())
+        .filter(binary)
+        .filter_map(|message| {
+            let name = message["target"]["name"].as_str()?.to_string();
+            Some((name, PathBuf::from(message["executable"].as_str()?)))
+        })
+        .collect()
+}
+
+/// Writes the bundle of each program that the Cargo messages `messages`
+/// name, `<program>.bundle`, into [`DIRECTORY`] of `root`, leaving a file
+/// with the same bytes untouched: the path of the directory.
 fn write(root: &Path, messages: &[u8]) -> Result<PathBuf, Failure> {
-    let messages = String::from_utf8_lossy(messages);
-    let program = qemu_boot::executable_from_messages(&messages, ROOT_BOOT)
-        .ok_or_else(|| Failure::new(format!("the build named no executable of {ROOT_BOOT}")))?;
-    let bytes = std::fs::read(&program).map_err(|error| file_error(&program, error))?;
-    let bundle = bundle(&bytes)?;
+    let programs = programs(&String::from_utf8_lossy(messages));
+    require(!programs.is_empty(), || {
+        format!("the build named no program of {HARNESS}")
+    })?;
     let directory = root.join(DIRECTORY);
     std::fs::create_dir_all(&directory).map_err(|error| file_error(&directory, error))?;
-    let path = directory.join(format!("{ROOT_BOOT}.bundle"));
-    if std::fs::read(&path).ok().as_deref() != Some(bundle.as_slice()) {
-        std::fs::write(&path, &bundle).map_err(|error| file_error(&path, error))?;
+    for (name, program) in programs {
+        let bytes = std::fs::read(&program).map_err(|error| file_error(&program, error))?;
+        let bundle =
+            bundle(&bytes).map_err(|failure| Failure::new(format!("{name}: {}", failure.0)))?;
+        let path = directory.join(format!("{name}.bundle"));
+        if std::fs::read(&path).ok().as_deref() != Some(bundle.as_slice()) {
+            std::fs::write(&path, &bundle).map_err(|error| file_error(&path, error))?;
+        }
     }
-    Ok(path)
+    Ok(directory)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::scratch::Scratch;
+    use serde_json::json;
 
     /// An ELF file of an AArch64 executable whose entry is `entry` and whose
     /// load segments are `segments`, with the bytes of each segment, at an
@@ -297,10 +320,43 @@ mod tests {
         assert!(bundle(&program(0x40_0000_1000, &[])).is_err());
     }
 
-    /// The build command builds the root program of the harness for the
+    /// Each program that the messages of the build name gets a bundle of
+    /// its own, named after it; an artifact that is no binary gets none.
+    #[test]
+    fn each_program_gets_a_bundle_of_its_own() {
+        let scratch = Scratch::new("bundles");
+        let first = program(0x40_0000_1000, &[(5, 0x40_0000_1000, 0x10, 0x10)]);
+        let second = program(0x40_0000_2000, &[(5, 0x40_0000_2000, 0x20, 0x20)]);
+        let message = |kind: &str, name: &str, data: &[u8]| {
+            let executable = scratch.write(name, data).display().to_string();
+            let target = json!({"kind": [kind], "name": name});
+            json!({"reason": "compiler-artifact", "target": target, "executable": executable})
+        };
+        let messages = [
+            message("lib", "krepi_harness", &first),
+            message("bin", "root-boot", &first),
+            message("bin", "two-processes", &second),
+        ]
+        .map(|message| message.to_string())
+        .join("\n");
+        let directory = write(scratch.root(), messages.as_bytes()).unwrap();
+        assert_eq!(directory, scratch.root().join(DIRECTORY));
+        let mut names: Vec<_> = (std::fs::read_dir(&directory).unwrap())
+            .map(|entry| entry.unwrap().file_name())
+            .collect();
+        names.sort();
+        assert_eq!(names, ["root-boot.bundle", "two-processes.bundle"]);
+        for (name, data) in [("root-boot", &first), ("two-processes", &second)] {
+            let written = std::fs::read(directory.join(format!("{name}.bundle"))).unwrap();
+            assert_eq!(written, bundle(data).unwrap());
+        }
+        assert!(write(scratch.root(), b"").is_err());
+    }
+
+    /// The build command builds every program of the harness for the
     /// bare-metal target.
     #[test]
-    fn the_build_command_names_the_root_program() {
+    fn the_build_command_names_the_programs_of_the_harness() {
         let command = build_command();
         assert_eq!(
             command[1..],
@@ -312,8 +368,7 @@ mod tests {
                 TARGET,
                 "-p",
                 HARNESS,
-                "--bin",
-                ROOT_BOOT,
+                "--bins",
                 "--message-format=json-render-diagnostics",
             ]
         );

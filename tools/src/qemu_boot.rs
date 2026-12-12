@@ -16,9 +16,9 @@
 //! --message-format=json-render-diagnostics` in `kernel/`, with an
 //! `--example` for each test image of [`CASES`], with the Cargo that `CARGO`
 //! names or else `cargo` from the search path, and takes each image from the
-//! artifact message of its target. Before it, it builds the boot bundle of
-//! the test image that boots the root with [`bundle::build`], in `user/`,
-//! and the command runs with `KREPI_ROOT_BUNDLE` naming the bundle. It
+//! artifact message of its target. Before it, it builds the boot bundles
+//! of the test images that boot a root with [`bundle::build`], in `user/`,
+//! and the command runs with `KREPI_BUNDLES` naming their directory. It
 //! records the output of `rustc -vV` in `kernel/` as the toolchain.
 //! `--qemu` names the QEMU executable, as for `cargo xtask qemu`.
 //! The suite creates the output directory, which must not exist, with its
@@ -1711,9 +1711,9 @@ pub fn build_command() -> Vec<String> {
     command
 }
 
-/// Builds the boot bundle of the root with [`bundle::build`] and then the
-/// images in `kernel/` of the repository `root`, with `KREPI_ROOT_BUNDLE`
-/// naming the bundle, writing the standard error of both builds to `log`:
+/// Builds the boot bundles with [`bundle::build`] and then the images in
+/// `kernel/` of the repository `root`, with `KREPI_BUNDLES` naming their
+/// directory, writing the standard error of both builds to `log`:
 /// the record of the build and the messages of Cargo, or why the build
 /// failed.
 fn build(root: &Path, log: &Path) -> (Value, Result<String, Failure>) {
@@ -1725,8 +1725,8 @@ fn build(root: &Path, log: &Path) -> (Value, Result<String, Failure>) {
         "log": BUILD_LOG,
         "exit_code": null,
     });
-    let (bundle, mut stderr) = bundle::build(root);
-    let path = match bundle {
+    let (bundles, mut stderr) = bundle::build(root);
+    let bundles = match bundles {
         Ok(path) => path,
         Err(Failure(error)) => {
             let written = write_new(log, &stderr);
@@ -1737,7 +1737,7 @@ fn build(root: &Path, log: &Path) -> (Value, Result<String, Failure>) {
     let output = Command::new(&command[0])
         .args(&command[1..])
         .current_dir(root.join("kernel"))
-        .env(bundle::VARIABLE, &path)
+        .env(bundle::VARIABLE, &bundles)
         .stdin(Stdio::null())
         .output();
     let output = match output {

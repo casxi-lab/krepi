@@ -79,7 +79,8 @@ mod image {
     #[repr(C, align(4096))]
     struct Aligned<T>(T);
 
-    /// The boot bundle that the build gives the image.
+    /// The boot bundle that the build gives the image, that of the program
+    /// `root-boot` of the harness.
     const BUNDLE_BYTES: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/root-boot.bundle"));
 
     /// The boot bundle, in the section `.boot_bundle`, which the link script

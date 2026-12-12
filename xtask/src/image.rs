@@ -24,9 +24,9 @@
 //! and written to `<target>.elf`: the command builds them in `kernel/` with
 //! the build command of `cargo xtask qemu-boot`
 //! (`krepi_tools::qemu_boot::build_command`), once for all of them, after
-//! the boot bundle of the test image that boots the root
-//! (`krepi_tools::bundle::build`), which `KREPI_ROOT_BUNDLE` names to that
-//! command, and copies the executable that Cargo's artifact message gives
+//! the boot bundles of the test images that boot a root
+//! (`krepi_tools::bundle::build`), whose directory `KREPI_BUNDLES` names to
+//! that command, and copies the executable that Cargo's artifact message gives
 //! for each target, so that a later run of that suite in the same checkout
 //! finds them built. Last come the two forms of the Raspberry Pi 5 default
 //! image and the two forms of its test builds, which the command builds in
@@ -320,22 +320,22 @@ pub fn create_new(output: &Path) -> Result<(), String> {
     })
 }
 
-/// Builds the boot bundle of the root and then the kernel images in
+/// Builds the boot bundles and then the kernel images in
 /// `kernel/` of the repository `root` with the build command of the QEMU
 /// boot suite, the standard error of both builds passed on: the messages of
 /// Cargo.
 fn build(root: &Path) -> Result<String, String> {
-    let (bundle, stderr) = bundle::build(root);
+    let (bundles, stderr) = bundle::build(root);
     std::io::stderr()
         .write_all(&stderr)
         .map_err(|error| error.to_string())?;
-    let bundle = bundle.map_err(|failure| failure.0)?;
+    let bundles = bundles.map_err(|failure| failure.0)?;
     let command = qemu_boot::build_command();
     let kernel = root.join("kernel");
     let output = Command::new(&command[0])
         .args(&command[1..])
         .current_dir(&kernel)
-        .env(bundle::VARIABLE, &bundle)
+        .env(bundle::VARIABLE, &bundles)
         .stdin(Stdio::null())
         .stderr(Stdio::inherit())
         .output()
@@ -678,7 +678,7 @@ mod tests {
         let output = scratch.0.join("again");
         let error = write(&scratch.0, &output, &kernel, &commit).expect_err("no workspace");
         assert!(
-            error.starts_with("the build of the root program failed"),
+            error.starts_with("the build of the root programs failed"),
             "{error}"
         );
         assert!(!output.join(RECORD).exists());

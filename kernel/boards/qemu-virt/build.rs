@@ -5,27 +5,41 @@
 //! `_start` or, on the machine with EL2, an entry that drops to EL1 before
 //! it. Host builds link with the host's own defaults.
 //!
-//! The script also gives the test image that boots the root its boot
-//! bundle: it copies the file that `KREPI_ROOT_BUNDLE` names, which the
-//! QEMU boot suite and `cargo xtask image` build, to `root-boot.bundle` in
-//! `OUT_DIR`, or writes that file empty without the variable, so that the
-//! image builds, and refuses to boot, in the other builds of the crate.
+//! The script also gives each test image its boot bundle,
+//! `<image>.bundle` in `OUT_DIR`: it writes the file empty for each example
+//! of the crate, so that every image builds, and then copies there the
+//! bundles of the directory that `KREPI_BUNDLES` names, which the QEMU boot
+//! suite and `cargo xtask image` build, one for each program of the EL0
+//! test harness. An image whose bundle stays empty refuses to boot.
 //!
 //! Feature: krepi.platform.qemu-virt-boot
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
+
+/// The files of `directory` with the extension `extension`.
+fn files(directory: &Path, extension: &str) -> Vec<PathBuf> {
+    let entries = std::fs::read_dir(directory).expect("a readable directory");
+    let paths = entries.map(|entry| entry.expect("a readable directory").path());
+    paths
+        .filter(|path| path.extension().is_some_and(|found| found == extension))
+        .collect()
+}
 
 fn main() {
     println!("cargo::rerun-if-changed=link.ld");
-    println!("cargo::rerun-if-env-changed=KREPI_ROOT_BUNDLE");
-    let output = std::env::var("OUT_DIR").expect("Cargo sets OUT_DIR");
-    let bundle = Path::new(&output).join("root-boot.bundle");
-    match std::env::var_os("KREPI_ROOT_BUNDLE") {
-        Some(source) => {
-            println!("cargo::rerun-if-changed={}", Path::new(&source).display());
-            std::fs::copy(&source, &bundle).expect("KREPI_ROOT_BUNDLE names a readable file");
+    println!("cargo::rerun-if-changed=examples");
+    println!("cargo::rerun-if-env-changed=KREPI_BUNDLES");
+    let output = PathBuf::from(std::env::var_os("OUT_DIR").expect("Cargo sets OUT_DIR"));
+    for example in files(Path::new("examples"), "rs") {
+        let name = example.file_stem().expect("a file name").to_string_lossy();
+        std::fs::write(output.join(format!("{name}.bundle")), []).expect("OUT_DIR is writable");
+    }
+    if let Some(bundles) = std::env::var_os("KREPI_BUNDLES") {
+        println!("cargo::rerun-if-changed={}", Path::new(&bundles).display());
+        for bundle in files(Path::new(&bundles), "bundle") {
+            let name = bundle.file_name().expect("a file name");
+            std::fs::copy(&bundle, output.join(name)).expect("the bundles are readable");
         }
-        None => std::fs::write(&bundle, []).expect("OUT_DIR is writable"),
     }
     let target_os = std::env::var("CARGO_CFG_TARGET_OS").unwrap_or_default();
     if target_os == "none" {

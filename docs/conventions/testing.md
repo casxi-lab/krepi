@@ -958,9 +958,9 @@ invalidate-to-poc --example invalidate-tlb-page --example code-publication
 --message-format=json-render-diagnostics` in `kernel/`, where
 the `.cargo/config.toml` of the repository root gives the target its flags,
 takes each image from Cargo's artifact message and records `rustc -vV`.
-Before that command it builds the boot bundle of the test image
-`root-boot`, described below, and the command runs with
-`KREPI_ROOT_BUNDLE` naming the bundle.
+Before that command it builds the boot bundles of the test images that
+boot a root, described below, and the command runs with `KREPI_BUNDLES`
+naming their directory.
 The test images are the examples of `kernel/boards/qemu-virt/examples`:
 each links the production code of the default image and adds its own
 `kernel_main`, exception dispatch and trigger sequence, and on the host it
@@ -1077,18 +1077,23 @@ the root's segments, with its entry `_start` first; its code, its
 read-only data and its writable data are three load segments, RX, RO and
 RW, each from a page boundary. On the host it is an empty program, and the
 pure functions of the library have host tests. The QEMU boot suite and
-`cargo xtask image` build the program first, with `cargo build --locked
---release --target aarch64-unknown-none-softfloat -p krepi-harness --bin
-root-boot --message-format=json-render-diagnostics` in `user/`, and turn
-its ELF file into the boot bundle `user/target/bundles/root-boot.bundle`,
-which they leave as it is when its bytes do not change: the directory of
-the contract with a root's segment entry for each load segment, its access
-by the flags of the segment, and the segments from page boundaries in their
-order, with no capacity record, so that the image takes the default record
-of the board. The build script of the board crate copies the bundle that
-`KREPI_ROOT_BUNDLE` names into the build, and the link script places it
-after `__image_end`; without the variable the bundle is empty, and the
-image stops at `Directory::parse`.
+`cargo xtask image` build the programs first, with `cargo build --locked
+--release --target aarch64-unknown-none-softfloat -p krepi-harness --bins
+--message-format=json-render-diagnostics` in `user/`, and turn the ELF
+file of each program into its boot bundle,
+`user/target/bundles/<program>.bundle`, which they leave as it is when its
+bytes do not change: the directory of the contract with a root's segment
+entry for each load segment, its access by the flags of the segment, and
+the segments from page boundaries in their order, with no capacity record,
+so that the image takes the default record of the board. The build script
+of the board crate writes an empty `<image>.bundle` into the build for
+each test image and copies over them the bundles of the directory that
+`KREPI_BUNDLES` names, so that a test image finds the bundle of the
+program of its own name; the image includes it and the link script places
+it after `__image_end`. Without the variable, or without a program of its
+name, the bundle is empty and the image stops at `Directory::parse`. A
+bundle with a capacity record stops `root-boot` with
+`capacity record of the bundle unused`.
 
 A root program calls the kernel with `SVC #0`, the version 1 in `x7` and,
 in `x8`, an operation of the
@@ -1102,9 +1107,19 @@ the case, which the kernel writes as `CASXI_RESUMED` before it halts. Any
 other operation, exception class or vector from EL0 the kernel reports as
 an exception record from the saved context, with `CASXI_HALTED`, and a
 panic of the program executes `BRK #0`. The program `root-boot` makes every
-check before it reports the first. A later case adds a program
-`src/bin/<case>.rs` to the harness and a test image that boots it to the
-board crate.
+check before it reports the first.
+
+A later case that boots a root adds the program
+`user/harness/src/bin/<case>.rs` and the test image
+`kernel/boards/qemu-virt/examples/<case>.rs` of the same name, registers
+the case in `krepi_tools::qemu_boot` and `suites.toml`, and registers the
+image in the image list of `xtask/src/image.rs` and the two counts of the
+xtask tests of the suite; the build of the bundles, the build script and
+the variable need no change. The image takes from `root-boot` its include
+of the bundle into `.boot_bundle`, the static of the root's lower tables
+and of its context, the steps of its `kernel_main` from the wiring to
+`__el0_return`, `map_root` and the service of the check and end calls in
+its `el0_dispatch`, and changes what its case needs.
 
 Each run writes a directory `<case>-<n>` with the files and the receipt of
 `cargo xtask qemu`, and the dumps of `boot-memory`, `object-table` and
