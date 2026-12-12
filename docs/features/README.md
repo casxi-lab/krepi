@@ -16,6 +16,7 @@ whether krepi provides a feature or not.
 | --- | --- | --- | --- | --- |
 | [`krepi.kernel.kernel-memory`](kernel/kernel-memory.md) | Kernel memory | `implemented` | `kernel/src/page_tables.rs`, `kernel/src/page_tables/boot.rs`, `kernel/src/page_tables/boot/direct.rs`, `kernel/src/page_tables/boot/layout.rs`, `kernel/src/page_tables/copy.rs`, `kernel/src/page_tables/encoding.rs`, `kernel/src/page_tables/ownership.rs`, `kernel/src/page_tables/ownership/placement.rs`, `kernel/src/page_tables/ownership/receipts.rs`, `kernel/src/page_tables/range.rs`, `kernel/src/page_tables/walk.rs`, `kernel/src/page_tables/write.rs`, `kernel/arch/src/mmu.rs`, `kernel/boards/qemu-virt/src/boot_memory.rs`, `kernel/boards/qemu-virt/src/main.rs` | none |
 | [`krepi.kernel.object-table`](kernel/object-table.md) | Object table | `implemented` | `kernel/src/objects.rs`, `kernel/src/objects/capacities.rs`, `kernel/src/objects/quota.rs`, `kernel/src/objects/table.rs`, `kernel/src/objects/write_set.rs`, `kernel/boards/qemu-virt/src/object_table.rs`, `kernel/boards/qemu-virt/src/main.rs`, `kernel/boards/pi5/src/object_wiring.rs`, `kernel/boards/pi5/src/main.rs` | none |
+| [`krepi.kernel.user-execution`](kernel/user-execution.md) | User execution | `partial` | `kernel/src/address_space.rs`, `kernel/src/address_space/asids.rs`, `kernel/src/address_space/directory.rs`, `kernel/src/address_space/pool.rs` | none |
 
 ## platform
 

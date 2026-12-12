@@ -25,7 +25,9 @@ The registries `verification/targets.json`, `verification/models.json` and
 device-tree, page-tables, objects, context and budget-ledger components,
 with their statements, all proved. The last two each have a planned
 target, `context` and `budget-ledger`, whose code does not exist yet
-([specifications](#specifications)). Three formal targets, `fdt`,
+([specifications](#specifications)); the planned target `address-space`
+extracts the code of the address-space component, which has no
+specification yet. Three formal targets, `fdt`,
 `page-tables` and `objects`, refine the code of the first three components
 against theirs
 ([proof targets](#proof-targets)); no model, library axiom, trusted item
@@ -4045,8 +4047,9 @@ code, the replay runs the specification, and both answer the vectors that
 the legacy tree froze
 ([independent evidence](conventions/testing.md#independent-evidence)). The
 contracts of the device-tree, page-tables and objects components name their
-vector files and their replay modules, and those of the context and
-budget-ledger components name their vector files and no replay yet.
+vector files and their replay modules, and those of the context,
+budget-ledger and address-space components name their vector files and no
+replay yet.
 
 ### Contract block
 
