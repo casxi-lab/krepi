@@ -294,3 +294,36 @@ fn the_segments_of_the_bundle_give_the_code_and_the_data() {
         assert!(segment_values(&bad).is_err());
     }
 }
+
+/// A run of `asid-reuse` passes with 256 rounds or more with ASID 1 and its
+/// four self-checks, and fails its record with fewer rounds or another ASID.
+#[test]
+fn the_rounds_record_holds_256_rounds_with_asid_1() {
+    let run = |rounds: &str| {
+        let checks = ["release-order", "fresh-mapping", "own-value", "same-rounds"]
+            .map(|name| format!("CASXI_CHECK name={name} failures=0x{:016x}", 0));
+        let mut records = vec![
+            "CASXI_TEST image=asid-reuse".to_string(),
+            rounds.to_string(),
+        ];
+        records.extend(checks);
+        records.push("CASXI_RESUMED".to_string());
+        let transcript = lines(&records.iter().map(String::as_bytes).collect::<Vec<_>>());
+        let run = Run {
+            receipt: image_receipt(&transcript, Machine::Virt),
+            transcript,
+        };
+        let case = case("asid-reuse");
+        let checks = judge_records(case, IMAGE_SHA256, &processes_symbols(), None, None, &[run]);
+        failed(&checks).join(", ")
+    };
+    assert_eq!(run("CASXI_ROUNDS rounds=256 asid=1"), "");
+    assert_eq!(run("CASXI_ROUNDS rounds=300 asid=1"), "");
+    for bad in [
+        "rounds=255 asid=1",
+        "rounds=256 asid=2",
+        "rounds=0256 asid=1",
+    ] {
+        assert_eq!(run(&format!("CASXI_ROUNDS {bad}")), "run 1 rounds");
+    }
+}

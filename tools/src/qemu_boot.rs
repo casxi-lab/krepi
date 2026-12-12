@@ -127,6 +127,10 @@
 //! in the root's segments, its stack or the kernel sentinel
 //! `krepi_test_sentinel` of the image, and for a user fault its cause, its
 //! exception class and its fault address, as the contract gives them.
+//! The case `asid-reuse` boots the test image that creates and ends a
+//! process 256 times once; its transcript must hold the start record,
+//! `CASXI_ROUNDS rounds=<n> asid=<n>` with at least [`ROUNDS`] rounds and
+//! ASID 1, its four self-checks with no failure and `CASXI_RESUMED`.
 //!
 //! The suite exits with 0 for `PASS`, 1 for `FAIL`, 2 for `ERROR`, such as
 //! a failed build or a run that could not start, and for a usage error, 130
@@ -596,7 +600,14 @@ pub enum Line {
     Entry(Entry),
     /// A self-check with no failure.
     Check(&'static str),
+    /// `CASXI_ROUNDS rounds=<n> asid=<n>`: at least [`ROUNDS`] rounds of the
+    /// creation and the end of a process, each with ASID 1.
+    Rounds,
 }
+
+/// The rounds of the case `asid-reuse`: more than the 255 ASIDs of the
+/// address-space contract.
+pub const ROUNDS: u64 = 256;
 
 /// One case of the suite.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -616,7 +627,7 @@ pub struct Case {
 }
 
 /// The cases of the suite, in the order in which it runs them.
-pub const CASES: [Case; 18] = [
+pub const CASES: [Case; 19] = [
     Case {
         name: CASE,
         criterion: CRITERION,
@@ -848,6 +859,17 @@ pub const CASES: [Case; 18] = [
                 "faults-ended",
                 "sentinel",
             ]),
+        ),
+    },
+    Case {
+        name: "asid-reuse",
+        criterion: "The test image that creates and ends a process of one program 256 times, more than the 255 ASIDs of the address-space contract, releases each address space in the order of the contract before the next process takes ASID 1 again with a new token, and each process reads the value of its file and not that of the process before it, reads back its own value with its own TTBR0_EL1 and gives the record of the first round",
+        image: Image::Test("asid-reuse"),
+        machine: Machine::Virt,
+        runs: 1,
+        judgment: Judgment::Processes(
+            &[Line::Rounds],
+            End::Resumed(&["release-order", "fresh-mapping", "own-value", "same-rounds"]),
         ),
     },
 ];
@@ -1653,6 +1675,7 @@ fn judge_processes(
                 Line::Page(_) => "CASXI_PAGE ",
                 Line::Entry(_) => "CASXI_ENTRY ",
                 Line::Check(_) => "CASXI_CHECK ",
+                Line::Rounds => "CASXI_ROUNDS ",
             });
             let shaped = records.len() == lines.len() + names.len() + 2
                 && records[0] == start.as_bytes()
@@ -1684,6 +1707,19 @@ fn judge_processes(
                 Line::Entry(entry) => (
                     entry.label.to_string(),
                     record.and_then(|record| check_entry(record, entry, symbols)),
+                ),
+                Line::Rounds => (
+                    "rounds".to_string(),
+                    record.and_then(|record| {
+                        let fields = [("rounds", false), ("asid", false)];
+                        let [rounds, asid] = record_fields(record, "CASXI_ROUNDS", fields)?;
+                        require(rounds >= ROUNDS && asid == ROOT_ASID, || {
+                            format!(
+                                "{} is not {ROUNDS} rounds with ASID 1",
+                                record.escape_ascii()
+                            )
+                        })
+                    }),
                 ),
                 Line::Check(name) => (
                     name.to_string(),

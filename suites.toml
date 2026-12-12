@@ -180,3 +180,11 @@ smoke = false
 slow = false
 runs = 1
 timeout = 20
+
+[[suite.case]]
+name = "asid-reuse"
+image = "asid-reuse"
+smoke = false
+slow = false
+runs = 1
+timeout = 20

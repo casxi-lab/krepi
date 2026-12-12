@@ -15,10 +15,15 @@ path = "src/bin/root-boot.rs"
 test = false
 bench = false
 
-# The program of the processes of the test image of processes at EL0.
 [[bin]]
 name = "el0-processes"
 path = "src/bin/el0-processes.rs"
+test = false
+bench = false
+
+[[bin]]
+name = "asid-reuse"
+path = "src/bin/asid-reuse.rs"
 test = false
 bench = false
 

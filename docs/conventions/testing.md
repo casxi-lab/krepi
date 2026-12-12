@@ -711,7 +711,7 @@ its `file` in the directory, its `bytes`, the SHA-256 of the file as
 written (`sha256`) and the `commit` that `git rev-parse HEAD` names. The
 first image is the test image, named `test-elf`, in the file
 `test-elf.elf`; then come the kernel images that `cargo xtask qemu-boot`
-boots, the default image `krepi-qemu-virt` and the 17 test images of its
+boots, the default image `krepi-qemu-virt` and the 18 test images of its
 cases, each named by its Cargo target and written to `<target>.elf`. The
 command builds them once, after the boot bundles of the test images that
 boot a root, with the build command of that suite in `kernel/`, both
@@ -757,7 +757,7 @@ no other case. The suite `test-elf` boots the test image and lists no
 paths; its case `boot` is a smoke case of one run, and `repeat`, a slow
 case, makes three. The suite `qemu-boot` boots the default image, lists the
 paths `kernel/` and `user/`, whose programs the test images that boot a
-root carry, and holds the 18 cases of `cargo xtask qemu-boot`, none of
+root carry, and holds the 19 cases of `cargo xtask qemu-boot`, none of
 them smoke or slow, each but `cold-boot-echo` with the image of its case,
 and of one run but `cold-boot-echo`, `boot-memory`, `object-table` and
 `root-boot`, which make three.
@@ -826,7 +826,7 @@ receipts and transcripts and weakened forms of them; the command on a fake
 QEMU, a shell script that prints a line and exits; and a case of a kernel
 image on a fake QEMU that writes its records and runs until the runner
 stops it at a shortened window. A test of the `xtask` binary runs
-`cargo xtask image`, whose record must hold the 25 images, and then
+`cargo xtask image`, whose record must hold the 26 images, and then
 `cargo xtask suite --base HEAD`, which runs only the smoke case, on the test
 image by its digest, and with another digest, with the QEMU of the host, as
 the image and suite jobs of CI do.
@@ -956,7 +956,8 @@ sp-el0-brk --example unexpected-irq --example clean-code-to-pou --example
 invalidate-to-poc --example invalidate-tlb-page --example code-publication
 --example boot-memory --example kernel-memory --example object-table
 --example object-table-too-large --example root-boot --example
-el0-processes --message-format=json-render-diagnostics` in `kernel/`, where
+el0-processes --example asid-reuse
+--message-format=json-render-diagnostics` in `kernel/`, where
 the `.cargo/config.toml` of the repository root gives the target its flags,
 takes each image from Cargo's artifact message and records `rustc -vV`.
 Before that command it builds the boot bundles of the test images that
@@ -967,7 +968,8 @@ each links the production code of the default image and adds its own
 `kernel_main`, exception dispatch and trigger sequence, and on the host it
 is an empty program. The default image and the test images of
 `boot-memory`, `kernel-memory`, `object-table`, `object-table-too-large`,
-`root-boot` and `el0-processes` run the boot wiring of memory of the board,
+`root-boot`, `el0-processes` and `asid-reuse` run the boot wiring of memory
+of the board,
 which turns the MMU on with the caches off; the default image and the test
 images of the object table and of the processes at EL0 then run the boot wiring of the object
 table. Before the runs, the
@@ -1159,6 +1161,25 @@ from the process of its call `RUN` in turn, and each end released its
 address space in the order of the contract (`faults-ended`); and that the
 sentinel kept its value (`sentinel`).
 
+The case `asid-reuse` runs its test image once. The image creates and ends
+a process of the program `asid-reuse` of the harness 256 times, more than
+the 255 ASIDs of the contract, with the same lower tables and its two
+private allocations in turn; each process reads the value of the file at
+its data, writes a value of its token and reads it back, reports `round`
+and ends with `EXIT`, and the image releases its address space in the
+[order of the contract](../domains/memory/address-space/contract.md#address-spaces-and-asids),
+`load_kernel_tables`, `release_plan`, `invalidate_asid`, `release` and the
+reset of the tables, before the next process takes the ASID again. The
+image compares the rounds itself and writes only a summary: the case
+passes when the run holds the start record, `CASXI_ROUNDS rounds=<n>
+asid=<n>` with at least 256 rounds and ASID 1, the self-checks
+`release-order`, `fresh-mapping`, `own-value` and `same-rounds` with no
+failure and `CASXI_RESUMED`, 310 bytes. QEMU drops its cached translations
+when the ASID of `TTBR0_EL1` changes, which the load of the kernel tables
+does, so on QEMU virt `fresh-mapping` holds with or without the
+invalidation; with the order of the steps, which `release-order` checks, it
+tests the release, not the invalidation alone.
+
 The EL0 test harness is the crate `krepi-harness` in `user/harness`, whose
 binaries are the root programs of the test images. Each is built for
 `aarch64-unknown-none-softfloat`, so it holds no FP or SIMD instruction,
@@ -1202,7 +1223,8 @@ check before it reports the first. The test image `el0-processes` serves
 `REGISTERS`, `YIELD`, `RECORD`, `SPIN`, `BLOCK`, `COMPLETE` of the blocked
 call of the other process with `x0` and `x1`, `RUN` of a faulting process
 of the role `x0`, `EXIT` and `SENTINEL`, the address of the kernel
-sentinel. For an `SVC` that is not a call, such as `SVC #1`, it returns
+sentinel; `asid-reuse` serves `EXIT`. For an `SVC` that is not a call,
+such as `SVC #1`, `el0-processes` returns
 `UNSUPPORTED_OPERATION`, `0xFFFFFFFFFFFFFFFF` in `x0`, a constant of the
 test images that the ABI does not define, and the process goes on.
 
