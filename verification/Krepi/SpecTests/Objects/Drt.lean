@@ -73,11 +73,17 @@ def World.put (w : World) (n : Nat) (r : QuotaRecord) : World :=
 
 /-! ## Names -/
 
-/-- The pools by their names in the vector notation of the component. -/
-def POOLS : List (String × Pool) :=
-  [("process", .process), ("thread", .thread), ("endpoint", .endpoint),
-    ("notification", .notification), ("device_directory", .deviceDirectory),
-    ("device_grant", .deviceGrant)]
+/-- The name of a pool in the vector notation of the component. -/
+def poolName : Pool → String
+  | .process => "process"
+  | .thread => "thread"
+  | .endpoint => "endpoint"
+  | .notification => "notification"
+  | .deviceDirectory => "device_directory"
+  | .deviceGrant => "device_grant"
+
+/-- The pools by their names, in the order of the pool numbers. -/
+def POOLS : List (String × Pool) := Pool.all.map fun p => (poolName p, p)
 
 /-- The kinds by their names: the kinds of the pools, a reply and a VM
 region. -/
@@ -104,10 +110,6 @@ def SPLIT_ITEMS : List (String × SplitItem) :=
 
 /-- The fault-injection points of `commit` by their names: none, or armed. -/
 def POINTS : List (String × Bool) := [("none", false), ("armed", true)]
-
-/-- The name of a value in a table of names. -/
-def nameOf [BEq α] (names : List (String × α)) (a : α) : String :=
-  ((names.find? (·.2 == a)).map (·.1)).getD ""
 
 /-- The operations: the 19 entries of the entry table, by the names of the
 first column of the table of entries of the component, with the parameter
@@ -170,8 +172,8 @@ def countsText (c : Counts) : String := s!"{c.free}/{c.allocated}/{c.retired}"
 /-- A key of a buffer: `slot:<pool>:<slot>`, `counts:<pool>`, `kernel` or
 `other:<n>`. -/
 def keyText : Key → String
-  | .slot p i => s!"slot:{nameOf POOLS p}:{i}"
-  | .counts p => s!"counts:{nameOf POOLS p}"
+  | .slot p i => s!"slot:{poolName p}:{i}"
+  | .counts p => s!"counts:{poolName p}"
   | .kernel => "kernel"
   | .other k => s!"other:{k}"
 
@@ -550,7 +552,7 @@ def bench (lines : Array String) : Nat → Nat → World → Nat → Nat
   | 0, _, _, bytes => bytes
   | n + 1, i, w, bytes =>
     let (w', out) := respond w (lines.getD (i % lines.size) "")
-    bench lines n (i + 1) w' (bytes + out.length)
+    bench lines n (i + 1) w' (bytes + out.utf8ByteSize)
 
 /-- Answers each line of `input` on `output`, flushed after each response,
 until the end of the input; the number of lines. -/
