@@ -127,7 +127,8 @@ fn outer(root: &Path, seed: u64, sequences: u64, image: bool) -> Result<bool, St
     let (work, logs) = (run.path.join("work"), run.path.join("logs"));
     let kernel = root.join(Layout::PRODUCTION.kernel);
     let manifest = kernel.join("Cargo.toml");
-    let positive = build(root, &manifest, None, &logs.join("kernel.log"))?;
+    let positive = build(root, &manifest, None, &logs.join("kernel-build.log"))?;
+    process::stop_if_asked();
     let registry = registry::parse(&base::read(&root.join(Layout::PRODUCTION.registry))?)?;
     let mutants = registry.targets.iter().flat_map(|target| &target.mutants);
     let found = Vec::from_iter(mutants.filter(|mutant| mutant.name == MUTANT));
@@ -140,7 +141,9 @@ fn outer(root: &Path, seed: u64, sequences: u64, image: bool) -> Result<bool, St
     let text = patched(&base::read(&file)?, &mutant.find, &mutant.replace)?;
     base::write(&file, &text)?;
     let (manifest, target) = (copy.join("Cargo.toml"), work.join("kernel-target"));
-    let mutated = build(root, &manifest, Some(&target), &logs.join("mutant.log"))?;
+    let log = logs.join("mutant-build.log");
+    let mutated = build(root, &manifest, Some(&target), &log)?;
+    process::stop_if_asked();
     println!("drt: host builds {:.1} s", begin.elapsed().as_secs_f64());
     if !image {
         return inner(root, &run, [&positive, &mutated], seed, sequences);
@@ -164,10 +167,25 @@ fn outer(root: &Path, seed: u64, sequences: u64, image: bool) -> Result<bool, St
             .output()
     };
     let _ = remove();
-    let status = Command::new("docker").args(&args).status();
+    let client = Command::new("docker").args(&args).spawn();
+    let mut client = client.map_err(|error| format!("cannot run docker: {error}"))?;
+    // A stop signal kills the client and removes the container, as in the
+    // formal step of `cargo xtask check`.
+    let status = loop {
+        if process::stop_signal().is_some() {
+            let _ = client.kill();
+            let _ = client.wait();
+            let _ = remove();
+            process::stop_if_asked();
+        }
+        match client.try_wait() {
+            Ok(None) => std::thread::sleep(Duration::from_millis(50)),
+            done => break done,
+        }
+    };
     let _ = remove();
     let status = status.map_err(|error| format!("cannot run docker: {error}"))?;
-    Ok(status.success())
+    Ok(status.is_some_and(|status| status.success()))
 }
 
 /// The arguments of `docker` that run `xtask formal drt` on the two test

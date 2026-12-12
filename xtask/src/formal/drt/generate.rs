@@ -40,7 +40,7 @@ pub const W: usize = 64;
 
 /// The sizes of the eight allocations and of a page that the requests give,
 /// a copy of the constants of `kernel/src/objects.rs` by their names, which a
-/// test holds equal to them (finding KD-349).
+/// test holds equal to them.
 pub const SIZES: [(&str, u64); 9] = [
     ("PROCESS_SLOT_BYTES", 224),
     ("THREAD_SLOT_BYTES", 56),
@@ -171,7 +171,6 @@ pub fn sequence(
         for request in g.fill() {
             step(&mut g, request)?;
         }
-        aimed = 1;
     }
     let steps = if fill { 0 } else { 1 + g.rng.below(STEPS) };
     for _ in 0..steps {
@@ -351,11 +350,14 @@ impl Gen {
         }
     }
 
-    /// A step that the contract refuses, of an entry that can be refused in
-    /// the world: one with a table, one with a free record, of the six
-    /// quota entries that can be refused thrice as often, or one of the two
-    /// that need neither.
+    /// A step that the contract refuses: the one of `stale_release`, or one
+    /// of an entry that can be refused in the world: one with a table, one
+    /// with a free record, of the six quota entries that can be refused
+    /// thrice as often, or one of the two that need neither.
     fn illegal(&mut self) -> Request {
+        if let Some(request) = self.stale_release() {
+            return request;
+        }
         let (table, records) = (self.table.is_some(), !self.view.records.is_empty());
         let open = [
             true, true, table, table, table, table, table, records, records, records,
@@ -413,8 +415,8 @@ impl Gen {
     }
 
     /// `Capacities::allocations` or `root_limits` of capacities that
-    /// `validate_capacities` gave (finding KD-351), or a legal
-    /// `validate_capacities` before there are any.
+    /// `validate_capacities` gave in the sequence, as the sequences of the
+    /// driver require, or a legal `validate_capacities` before there are any.
     fn capacities(&mut self) -> Request {
         if self.validated.is_empty() {
             return self.validate(false);
@@ -499,6 +501,36 @@ impl Gen {
                 && current.is_some_and(|(_, generation)| *generation == r.generation)
         };
         Vec::from_iter(refs.filter(live))
+    }
+
+    /// The handles of references of the table that are no longer live.
+    fn released(&self) -> Vec<usize> {
+        let live = self.live();
+        Vec::from_iter((0..self.handles.len()).filter(|n| {
+            let held = self.handles[*n].is_some_and(|r| self.position(&r).is_some());
+            held && !live.iter().any(|(m, _)| m == n)
+        }))
+    }
+
+    /// Half the time when the slot of a released reference is allocated
+    /// again: its slot and counts staged and its `release`, which the
+    /// contract refuses as `StaleReference` for the generation.
+    fn stale_release(&mut self) -> Option<Request> {
+        let reused = Vec::from_iter(self.released().into_iter().filter(|n| {
+            let at = self.handles[*n].and_then(|r| Some((self.position(&r)?, r.slot)));
+            at.is_some_and(|(at, slot)| self.allocated(at, slot as usize))
+        }));
+        if reused.is_empty() || self.rng.below(2) > 0 {
+            return None;
+        }
+        let n = self.rng.pick(&reused);
+        let r = self.handles[n]?;
+        let name = POOLS[self.position(&r)?];
+        self.plan.extend([
+            op!("WriteSet::stage key=counts:{name}"),
+            op!("ObjectTable::release reference=h{n} kind={name}"),
+        ]);
+        Some(op!("WriteSet::stage key=slot:{name}:{}", r.slot))
     }
 
     /// The slot that `choose` gives in the pool at `at` for `class`, as the
@@ -625,11 +657,7 @@ impl Gen {
             true => generation - 1,
             false => generation + 1,
         };
-        let live = self.live();
-        let released = Vec::from_iter((0..self.handles.len()).filter(|n| {
-            let held = self.handles[*n].is_some_and(|r| self.position(&r).is_some());
-            held && !live.iter().any(|(m, _)| m == n)
-        }));
+        let released = self.released();
         let (reference, kind) = match self.rng.below(4) {
             0 => {
                 let mut kinds = Vec::from_iter(POOLS.iter().filter(|kind| **kind != POOLS[at]));

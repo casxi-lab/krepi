@@ -108,10 +108,10 @@ pub fn differences(
     found
 }
 
-/// A negative: its name, the entry at whose step it shows and whether a
-/// difference of the responses of the specification and the host side
-/// there shows it.
-pub struct Negative(&'static str, &'static str, fn(&Response, &Response) -> bool);
+/// A negative: its name, the side that is the mutant and the entry at whose
+/// step it shows, and whether a difference of the responses of the
+/// specification and the host side there shows it.
+pub struct Negative([&'static str; 3], fn(&Response, &Response) -> bool);
 
 /// The implementation mutant: the host side takes a reference of a slot
 /// allocated with another generation that the specification refuses.
@@ -129,8 +129,8 @@ fn other_copy(spec: &Response, host: &Response) -> bool {
 /// The two negatives: the implementation mutant against the specification,
 /// and the specification mutant against the host side.
 pub const NEGATIVES: [Negative; 2] = [
-    Negative(super::MUTANT, "ObjectTable::resolve", stale_taken),
-    Negative("stage-frame", "WriteSet::stage", other_copy),
+    Negative([super::MUTANT, "host", "ObjectTable::resolve"], stale_taken),
+    Negative(["stage-frame", "spec", "WriteSet::stage"], other_copy),
 ];
 
 impl Negative {
@@ -138,7 +138,7 @@ impl Negative {
     /// `sequences` sequences, and whether it was detected: some, and each
     /// at a step of its entry that shows it.
     pub fn judge(&self, found: &[Difference], sequences: usize) -> (String, bool) {
-        let Negative(name, op, shows) = self;
+        let Negative([name, side, op], shows) = self;
         let shown = |d: &&Difference| {
             let both = d.spec.as_ref().zip(d.host.as_ref());
             d.request.op == *op && both.is_some_and(|(spec, host)| shows(spec, host))
@@ -157,7 +157,8 @@ impl Negative {
                 )
             }
         };
-        (format!("negative {name}: {text}"), detected)
+        let line = format!("negative {name}, {side} is the mutant: {text}");
+        (line, detected)
     }
 }
 
@@ -180,10 +181,10 @@ fn percent(part: usize, whole: usize) -> f64 {
 
 impl Compared<'_> {
     /// The calls of each entry of [`ENTRIES`] as the specification answered
-    /// them: calls, `ok` and `err`.
-    pub fn calls(&self) -> [[usize; 3]; 19] {
+    /// them, in the random sequences only if `random`: calls, `ok` and `err`.
+    pub fn calls(&self, random: bool) -> [[usize; 3]; 19] {
         let mut calls = [[0; 3]; 19];
-        for sequence in self.sequences {
+        for sequence in self.sequences.iter().filter(|s| !(random && s.fill)) {
             for (request, response) in sequence.requests.iter().zip(&sequence.spec) {
                 if let Some(at) = ENTRIES.iter().position(|(name, _)| *name == request.op) {
                     let outcome = match response.answer {
@@ -203,7 +204,7 @@ impl Compared<'_> {
     /// each entry called, each entry that can be refused with `ok` and with
     /// `err`, and both negatives detected.
     pub fn summary(&self) -> (Vec<String>, bool) {
-        let (sequences, calls) = (self.sequences, self.calls());
+        let (sequences, calls) = (self.sequences, self.calls(false));
         let fill = sequences.iter().filter(|sequence| sequence.fill).count();
         let steps = sequences
             .iter()
@@ -213,13 +214,14 @@ impl Compared<'_> {
         let (aimed, random) =
             random.fold((0, 0), |(a, r), s| (a + s.aimed, r + s.requests.len() - 1));
         let entries = calls.iter().map(|[calls, ..]| calls).sum::<usize>();
-        let errors = calls.iter().map(|[.., err]| err).sum::<usize>();
+        let [made, errors] =
+            (self.calls(true).iter()).fold([0, 0], |[m, e], [calls, _, err]| [m + calls, e + err]);
         let mut lines = vec![format!(
-            "drt: seed {}, {} sequences ({fill} fill), {steps} steps, {entries} entry calls, aimed illegal {aimed} of {random} steps of random sequences of 1 to {STEPS} ({:.1}%), answered err {errors} ({:.1}%), requests sha256 {}",
+            "drt: seed {}, {} sequences ({fill} fill), {steps} steps, {entries} entry calls, aimed illegal {aimed} of {random} steps of random sequences of 1 to {STEPS} ({:.1}%), answered err {errors} of {made} entry calls of random sequences ({:.1}%), requests sha256 {}",
             self.seed,
             sequences.len(),
             percent(aimed, random),
-            percent(errors, entries),
+            percent(errors, made),
             self.sha256,
         )];
         for ((name, _), [calls, ok, err]) in ENTRIES.iter().zip(calls) {

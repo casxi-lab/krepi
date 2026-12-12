@@ -154,7 +154,7 @@ fn the_generator_keeps_its_rules_with_a_stand_in_of_the_driver() {
         assert!((1..=STEPS).contains(&length));
         (aimed, steps) = (aimed + sequence.aimed, steps + length as usize);
         // Allocations and root limits only of capacities that the
-        // validation gave in the sequence (KD-351).
+        // validation gave in the sequence, as the driver requires.
         for (at, request) in requests.iter().enumerate() {
             if request.op.starts_with("Capacities::") {
                 assert_eq!(request.arg("capacities"), Some(CAPACITIES));
@@ -338,12 +338,17 @@ fn the_comparison_finds_the_first_difference_of_each_sequence_and_judges_it() {
     let (line, detected) = resolve.judge(&[taken.clone(), copied.clone()], 2);
     assert!(
         !detected
-            && line.starts_with("negative resolve-ignores-generation: NOT detected as expected")
+            && line.starts_with(
+                "negative resolve-ignores-generation, host is the mutant: NOT detected as expected"
+            )
     );
     let (line, detected) = stage.judge(&[], 2);
     assert_eq!(
         (line.as_str(), detected),
-        ("negative stage-frame: NOT detected in 2 sequences", false)
+        (
+            "negative stage-frame, spec is the mutant: NOT detected in 2 sequences",
+            false
+        )
     );
     // The summary passes with every entry called, each that can be refused
     // with ok and err, both negatives and no difference.
@@ -370,18 +375,15 @@ fn the_comparison_finds_the_first_difference_of_each_sequence_and_judges_it() {
         positive: Vec::new(),
         negatives: [vec![taken], vec![copied]],
     };
-    assert_eq!(compared.calls()[0], [2, 1, 1]);
+    assert_eq!(compared.calls(false)[0], [2, 1, 1]);
     let (lines, passed) = compared.summary();
     let last = "drt: 19/19 entries called, 14/14 rejecting entries with ok and err, 2/2 negatives detected, 0 differences";
     assert_eq!(
         (lines.last().map(String::as_str), passed),
         (Some(last), true)
     );
-    assert!(
-        lines[0].starts_with("drt: seed 0, 1 sequences (0 fill), 33 steps, 33 entry calls"),
-        "{}",
-        lines[0]
-    );
+    let first = "drt: seed 0, 1 sequences (0 fill), 33 steps, 33 entry calls, aimed illegal 0 of 33 steps of random sequences of 1 to 64 (0.0%), answered err 14 of 33 entry calls of random sequences (42.4%), requests sha256 00";
+    assert_eq!(lines[0], first);
     compared.positive = found;
     let (lines, passed) = compared.summary();
     assert!(
@@ -392,6 +394,12 @@ fn the_comparison_finds_the_first_difference_of_each_sequence_and_judges_it() {
                 .count()
                 == 2
     );
+    let filled = [Sequence {
+        fill: true,
+        ..all[0].clone()
+    }];
+    compared.sequences = &filled;
+    assert!(compared.summary().0[0].contains("answered err 0 of 0 entry calls"));
     compared.sequences = &all[..0];
     assert!(!compared.summary().1);
 }
@@ -566,18 +574,31 @@ fn the_command_line_has_its_defaults_and_its_pairs() {
 fn the_sizes_and_owners_are_the_constants_of_the_core() {
     let path = crate::repo::root().join("kernel/src/objects.rs");
     let source = base::read(&path).expect("the objects module");
-    for (name, value) in SIZES.into_iter().chain(OWNERS) {
-        let line = source.lines().find_map(|line| {
-            let line = line.trim_start_matches("pub ").strip_prefix("const ")?;
-            line.strip_prefix(name)?
-                .strip_prefix(": u64 = ")?
-                .strip_suffix(';')
-        });
-        let digits = line.map(|line| line.replace('_', ""));
-        let parsed = digits.and_then(|digits| match digits.strip_prefix("0x") {
+    // Each `const NAME: TYPE = VALUE;` of the module, its value if a literal.
+    let constants = BTreeMap::from_iter(source.lines().filter_map(|line| {
+        let line = line
+            .trim_start_matches("pub(crate) ")
+            .trim_start_matches("pub ");
+        let (name, rest) = line.strip_prefix("const ")?.split_once(": ")?;
+        let (kind, value) = rest.strip_suffix(';')?.split_once(" = ")?;
+        let digits = value.replace('_', "");
+        let value = match digits.strip_prefix("0x") {
             Some(hex) => u64::from_str_radix(hex, 16).ok(),
             None => digits.parse().ok(),
-        });
-        assert_eq!(parsed, Some(value), "{name}");
-    }
+        };
+        Some((name, (kind, value)))
+    }));
+    // The `u64` sizes and owners of the core are those of the copy, both ways.
+    let copied = |name: &str| name.starts_with("OWNER_") || name.ends_with("_BYTES");
+    let core = constants
+        .iter()
+        .filter(|(name, (kind, _))| *kind == "u64" && (copied(name) || **name == "PAGE_SIZE"));
+    let core = BTreeMap::from_iter(core.map(|(name, (_, value))| (*name, *value)));
+    let copy = SIZES
+        .into_iter()
+        .chain(OWNERS)
+        .map(|(name, value)| (name, Some(value)));
+    assert_eq!(core, BTreeMap::from_iter(copy));
+    let capacity = constants.get("WRITE_SET_CAPACITY");
+    assert_eq!(capacity, Some(&("usize", Some(W as u64))));
 }

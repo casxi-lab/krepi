@@ -1,7 +1,8 @@
 # The pull request line and the main line, on the exact candidate commit:
 # the head of a pull request to main, or the commit pushed to main. The job
 # `cargo xtask check` runs the host checks but the formal step, which the
-# job `formal step` runs; the job `qemu boot suite` runs the QEMU boot suite;
+# job `formal step` runs, then the differential random tests of the object
+# table under a deadline; the job `qemu boot suite` runs the QEMU boot suite;
 # the job `image` writes the images of the QEMU suites with their SHA-256
 # digests; the job `suite` takes the images by those digests and runs the
 # QEMU suites of suites.toml: on a pull request the smoke cases and the
