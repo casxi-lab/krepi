@@ -1,5 +1,6 @@
 ---
-features: none
+features:
+  - krepi.kernel.user-execution
 ---
 
 # Address-space requirements
@@ -11,8 +12,8 @@ range check of user buffers, the entry from EL0 and the return to it, the
 classes of exceptions and user faults, the first process with its boot
 information and the boot-bundle directory, the EL0 controls, and the
 kernel stacks with blocking calls. The rules that its code and tests
-follow are in the [contract](contract.md). No feature document covers the
-component, so the metadata lists none.
+follow are in the [contract](contract.md). The feature document
+[User execution](../../../features/kernel/user-execution.md) describes what the component provides.
 
 ## Sources
 
@@ -48,7 +49,7 @@ component, so the metadata lists none.
   the 8 GB model is run on a board in release 0.1; the other four are not
   run on a board in that release.
 - **Host.** The host tests of the module `address_space` of the core
-  (planned) run on the development host and in CI, with the frozen vectors
+  run on the development host and in CI, with the frozen vectors
   and the tests that the [contract](contract.md#testing-obligations) adds.
 - One CPU: no requirement here covers the invalidation of an ASID on
   another CPU or a thread that moves between CPUs.
@@ -67,9 +68,10 @@ full range of 255 ASIDs, the capacities 0 and 256 refused with
 `AsidCapacity`, and an ASID whose generation is exhausted that is never
 taken again.
 
-- **Examples.** None: no feature document covers the component.
+- **Examples.**
+  [ex1](../../../features/kernel/user-execution.md#ex1-the-lowest-free-asid-with-a-new-generation)
 - **Entry points.** `address_space::asid_capacity`, `check_processes`,
-  `Asids::new`, `choose` and `take` (planned).
+  `Asids::new`, `choose` and `take`.
 - **Contract.** [Address spaces and ASIDs](contract.md#address-spaces-and-asids).
 - **Specification.** None: the component has no specification.
 - **Proof path.** None: the component has no proof path.
@@ -90,9 +92,10 @@ frozen vectors hold, and on QEMU virt a test that creates and destroys more
 processes than the allocator has ASIDs finds every reused ASID free of the
 translations of its earlier address space.
 
-- **Examples.** None: no feature document covers the component.
-- **Entry points.** `Asids::release_plan`, `Asids::release`, `Space::join`
-  and `krepi_arch::el0::invalidate_asid` (planned).
+- **Examples.**
+  [ex2](../../../features/kernel/user-execution.md#ex2-an-asid-stays-held-until-its-plan-is-confirmed)
+- **Entry points.** `Asids::release_plan`, `Asids::release` and
+  `Space::join`, with `krepi_arch::el0::invalidate_asid` (planned).
 - **Contract.** [Address spaces and ASIDs](contract.md#address-spaces-and-asids).
 - **Specification.** None: the component has no specification.
 - **Proof path.** None: the component has no proof path; the invalidation
@@ -114,9 +117,9 @@ root cannot map within its tables stops with `RootTables`. The criterion:
 the host tests of the pool and of the root's tables of the contract hold,
 and on QEMU virt and the 8 GB Pi 5 the root maps its whole bundle.
 
-- **Examples.** None: no feature document covers the component.
+- **Examples.** None of its own.
 - **Entry points.** `TablePool::pages`, `TablePool::new`,
-  `TablePool::segment` and `Directory::root_plan` (planned).
+  `TablePool::segment` and `Directory::root_plan`.
 - **Contract.** [Table pools](contract.md#table-pools).
 - **Specification.** None: the component has no specification.
 - **Proof path.** None: the component has no proof path.
@@ -141,9 +144,9 @@ The criterion: the host test of `check_kernel_ranges` holds, and on QEMU
 virt the root finds its boot information and its bundle at their
 addresses.
 
-- **Examples.** None: no feature document covers the component.
+- **Examples.** None of its own.
 - **Entry points.** The constants of the layout and
-  `address_space::check_kernel_ranges` (planned).
+  `address_space::check_kernel_ranges`.
 - **Contract.** [EL0 address layout](contract.md#el0-address-layout).
 - **Specification.** None: the component has no specification.
 - **Proof path.** None: the component has no proof path.
@@ -161,8 +164,9 @@ lies in its window without wrapping, and refused with `Address`
 otherwise. The criterion: the frozen vectors hold, among them both ends of
 the window, the limit itself and the largest addresses.
 
-- **Examples.** None: no feature document covers the component.
-- **Entry points.** `address_space::check_range` (planned).
+- **Examples.**
+  [ex4](../../../features/kernel/user-execution.md#ex4-a-buffer-longer-than-its-limit-is-refused-first)
+- **Entry points.** `address_space::check_range`.
 - **Contract.** [EL0 address layout](contract.md#el0-address-layout).
 - **Specification.** None: the component has no specification.
 - **Proof path.** None: the component has no proof path.
@@ -182,7 +186,8 @@ process. The criterion: on QEMU virt, the test of two interleaving
 processes of the context component holds, and each rule of the entry and
 the return has a test that holds.
 
-- **Examples.** None: no feature document covers the component.
+- **Examples.**
+  [ex3](../../../features/kernel/user-execution.md#ex3-the-value-of-ttbr0_el1)
 - **Entry points.** `__el0_entry`, `el0_dispatch` and `__el0_return`
   (planned), with `Space::ttbr0`.
 - **Contract.** [Entry and return](contract.md#entry-and-return).
@@ -207,8 +212,9 @@ criterion: the host test of `classify` holds for every exception class, and
 on QEMU virt each of the ten classes is taken once from EL0 and classified
 as the contract states.
 
-- **Examples.** None: no feature document covers the component.
-- **Entry points.** `address_space::classify` (planned).
+- **Examples.**
+  [ex6](../../../features/kernel/user-execution.md#ex6-a-read-of-a-guard-page-is-a-data-translation-fault)
+- **Entry points.** `address_space::classify`.
 - **Contract.** [Exception classes](contract.md#exception-classes).
 - **Specification.** None: the component has no specification.
 - **Proof path.** None: the component has no proof path.
@@ -232,8 +238,9 @@ gives that cause and its fault record, a case of a refused context gives a
 fault record of `Other` with no exception class bits and no address, and
 the process does not run again.
 
-- **Examples.** None: no feature document covers the component.
-- **Entry points.** `address_space::classify` (planned), with the end of a
+- **Examples.**
+  [ex6](../../../features/kernel/user-execution.md#ex6-a-read-of-a-guard-page-is-a-data-translation-fault)
+- **Entry points.** `address_space::classify`, with the end of a
   process that the component of the termination of processes governs
   (planned).
 - **Contract.** [User faults](contract.md#user-faults).
@@ -257,9 +264,9 @@ The criterion: on QEMU virt, the root of a test image reads the fields of
 its boot information and the directory through its bundle, and its first
 instruction finds the initial context.
 
-- **Examples.** None: no feature document covers the component.
+- **Examples.** None of its own.
 - **Entry points.** `Directory::root_plan`, `BootInfo::new` and
-  `Space::new` (planned), with the boot of the root.
+  `Space::new`, with the boot of the root (planned).
 - **Contract.** [First process and boot information](contract.md#first-process-and-boot-information).
 - **Specification.** None: the component has no specification.
 - **Proof path.** None: the component has no proof path.
@@ -283,9 +290,10 @@ criterion: the host tests of the directory of the contract hold, each check
 at its limit and one beyond, and each pair of consecutive checks with the
 error of the earlier.
 
-- **Examples.** None: no feature document covers the component.
+- **Examples.**
+  [ex5](../../../features/kernel/user-execution.md#ex5-a-ninth-roots-segment-is-refused)
 - **Entry points.** `Directory::parse`, `Directory::entry` and
-  `Directory::capacity_record` (planned).
+  `Directory::capacity_record`.
 - **Contract.** [Boot-bundle directory](contract.md#boot-bundle-directory).
 - **Specification.** None: the component has no specification.
 - **Proof path.** None: the component has no proof path.
@@ -311,7 +319,7 @@ of `CNTVCT_EL0` and `CNTFRQ_EL0` succeed at EL0, and the three traps of the
 contract, the case of the class `SpAlignment` and the case of the cause
 `TrappedAccess`, a read of `PMCCNTR_EL0`, hold.
 
-- **Examples.** None: no feature document covers the component.
+- **Examples.** None of its own.
 - **Entry points.** `krepi_arch::el0::write_controls` (planned).
 - **Contract.** [EL0 controls](contract.md#el0-controls).
 - **Specification.** None: the component has no specification.
@@ -336,7 +344,7 @@ The criterion: on QEMU virt, the test of
 `entry-stack` holds, and the tests of the blocking calls, which their
 components name, find the results in the result registers.
 
-- **Examples.** None: no feature document covers the component.
+- **Examples.** None of its own.
 - **Entry points.** `__el0_entry` and `__el0_return` (planned), with
   `Context::set_return_values` and `set_return_registers` of the context
   component.
