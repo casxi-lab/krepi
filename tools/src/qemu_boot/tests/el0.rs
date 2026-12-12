@@ -90,22 +90,16 @@ fn a_run_with_the_records_of_the_contract_passes() {
     assert_eq!(failed(&checks), Vec::<&str>::new());
     let names: Vec<&str> = checks.iter().map(|check| check.name.as_str()).collect();
     assert_eq!(names.len(), 2 + 19 + 14 + 1);
+    assert_eq!(names[..2], ["run 1 receipt", "run 1 transcript"]);
+    let labels: Vec<String> = (0..19).map(label).collect();
     assert_eq!(
-        names[..6],
-        [
-            "run 1 receipt",
-            "run 1 transcript",
-            "run 1 page asid 1",
-            "run 1 page asid 2",
-            "run 1 svc",
-            "run 1 svc-immediate"
-        ]
+        names[2..21],
+        labels.iter().map(String::as_str).collect::<Vec<_>>()
     );
     assert_eq!(
-        [names[6], names[7], names[20], names[21], names[35]],
+        [names[4], names[20], names[21], names[35]],
         [
-            "run 1 timer-irq",
-            "run 1 partner",
+            "run 1 svc",
             "run 1 debug-channel",
             "run 1 own-value",
             "runs"
@@ -113,121 +107,56 @@ fn a_run_with_the_records_of_the_contract_passes() {
     );
 }
 
+/// The name of the check of record `index` of the case of processes.
+fn label(index: usize) -> String {
+    match PROCESSES[index] {
+        Line::Page(asid) => format!("run 1 page asid {asid}"),
+        Line::Entry(entry) => format!("run 1 {}", entry.label),
+        Line::Check(name) => format!("run 1 {name}"),
+        Line::Rounds => "run 1 rounds".to_string(),
+    }
+}
+
 /// A record that departs from the contract fails its own check and no
 /// other.
 #[test]
 fn a_record_other_than_the_contract_fails_its_check() {
-    let entry = |esr: &str, elr: &str, far: &str, rest: &str| {
-        format!("CASXI_ENTRY vector=8 ESR=0x{esr} ELR=0x{elr} FAR=0x{far} {rest}")
-    };
     let cases = [
-        (1, RECORDS[0].replace("asid=1", "asid=2"), "page asid 2"),
-        (
-            0,
-            RECORDS[0].replace("0x0000004000004000", "0x0000004000005000"),
-            "page asid 1",
-        ),
-        (
-            0,
-            RECORDS[0].replace("0x00000000401d6000", "0x0000000040201000"),
-            "page asid 1",
-        ),
-        (
-            0,
-            RECORDS[0].replace("0x00000000401d6000", "0x00000000401d6008"),
-            "page asid 1",
-        ),
-        (2, RECORDS[2].replace("56000000", "56000002"), "svc"),
-        (
-            2,
-            RECORDS[2].replace("ELR=0x00000040000012b0", "ELR=0x00000040000032b0"),
-            "svc",
-        ),
-        (
-            3,
-            RECORDS[3].replace("class=svc", "class=other"),
-            "svc-immediate",
-        ),
-        (4, RECORDS[4].replace("vector=9", "vector=8"), "timer-irq"),
+        (1, "401e8000", "401d6000"),
+        (0, "asid=1", "asid=2"),
+        (0, "va=0x0000004000004000", "va=0x0000004000005000"),
+        (0, "401d6000", "40201000"),
+        (0, "401d6000", "401d6008"),
+        (2, "56000000", "56000002"),
+        (2, "ELR=0x00000040000012b0", "ELR=0x00000040000032b0"),
+        (3, "class=svc", "class=other"),
+        (4, "vector=9", "vector=8"),
         (
             5,
-            RECORDS[5].replace("0000000000000000", "0000000000000004"),
-            "partner",
+            "failures=0x0000000000000000",
+            "failures=0x0000000000000004",
         ),
-        (6, RECORDS[6].replace("01efff8", "01f0008"), "guard-read"),
-        (
-            6,
-            RECORDS[6].replace("address=0x00000040001efff8", "address=none"),
-            "guard-read",
-        ),
-        (6, RECORDS[6].replace("cause=1", "cause=2"), "guard-read"),
-        (6, RECORDS[6].replace("92000007", "9200000f"), "guard-read"),
-        (
-            7,
-            RECORDS[7].replace("4025d000", "4025d008"),
-            "sentinel-write",
-        ),
-        (
-            7,
-            RECORDS[7].replace("9200004f", "9200000f"),
-            "sentinel-write",
-        ),
-        (8, RECORDS[8].replace("ec=0x20", "ec=0x21"), "execute-data"),
-        (
-            9,
-            entry(
-                "82000005",
-                "0000007fffffe000",
-                "0000007fffffe000",
-                "class=instruction-abort cause=3 ec=0x20 address=0x0000007fffffe000",
-            ),
-            "branch-unmapped",
-        ),
-        (10, RECORDS[10].replace("131e", "131c"), "branch-misaligned"),
-        (
-            11,
-            RECORDS[11].replace("6232f805", "6232f807"),
-            "physical-timer",
-        ),
-        (
-            11,
-            RECORDS[11].replace("address=none", "address=0x000000400000131e"),
-            "physical-timer",
-        ),
-        (
-            13,
-            RECORDS[13].replace("f2000076", "f2000077"),
-            "breakpoint",
-        ),
-        (14, RECORDS[14].replace("cause=6", "cause=9"), "undefined"),
-        (
-            15,
-            RECORDS[15].replace("class=other", "class=unknown"),
-            "fp-trap",
-        ),
-        (
-            18,
-            entry(
-                "0000000002000000",
-                "0000004000001360",
-                "000000400000131e",
-                "class=unknown cause=6 ec=0x00 address=none",
-            ),
-            "debug-channel",
-        ),
-        (
-            18,
-            RECORDS[18].replace(" address=none", ""),
-            "debug-channel",
-        ),
+        (6, "01efff8", "01f0008"),
+        (6, "address=0x00000040001efff8", "address=none"),
+        (6, "cause=1", "cause=2"),
+        (6, "92000007", "9200000f"),
+        (7, "4025d000", "4025d008"),
+        (7, "9200004f", "9200000f"),
+        (8, "ec=0x20", "ec=0x21"),
+        (9, "7ffffff000", "7fffffe000"),
+        (10, "131e", "131c"),
+        (11, "6232f805", "6232f807"),
+        (11, "address=none", "address=0x000000400000131e"),
+        (13, "f2000076", "f2000077"),
+        (14, "cause=6", "cause=9"),
+        (15, "class=other", "class=unknown"),
+        (18, "6220c00b", "02000000"),
+        (18, " address=none", ""),
     ];
-    for (index, record, label) in cases {
+    for (index, from, to) in cases {
+        let record = RECORDS[index].replace(from, to);
         let checks = judged(&transcript(&with(index, &record)));
-        assert_eq!(
-            failed(&checks),
-            [format!("run 1 {label}").as_str()],
-            "{record}"
-        );
+        assert_eq!(failed(&checks), [label(index).as_str()], "{record}");
     }
 }
 

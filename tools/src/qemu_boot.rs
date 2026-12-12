@@ -877,16 +877,47 @@ pub const CASES: [Case; 19] = [
 /// The bits of the syndrome of an abort that are judged: the exception
 /// class, `IL`, the write bit and the type of the fault status code.
 const ABORT_BITS: u64 = 0xfe00_007c;
-/// A Data Abort from EL0, with `IL`.
-const LOWER_DATA_ABORT: u64 = (0x24 << 26) | (1 << 25);
-/// An Instruction Abort from EL0, with `IL`.
-const LOWER_INSTRUCTION_ABORT: u64 = (0x20 << 26) | (1 << 25);
+/// The judged bits of a Data Abort from EL0 for a read with a translation
+/// fault and for a write with a permission fault, and of an Instruction
+/// Abort from EL0 with a translation and a permission fault.
+const ABORTS: [[u64; 2]; 4] = [
+    [ABORT_BITS, (0x24 << 26) | (1 << 25) | (0b0001 << 2)],
+    [
+        ABORT_BITS,
+        (0x24 << 26) | (1 << 25) | (1 << 6) | (0b0011 << 2),
+    ],
+    [ABORT_BITS, (0x20 << 26) | (1 << 25) | (0b0001 << 2)],
+    [ABORT_BITS, (0x20 << 26) | (1 << 25) | (0b0011 << 2)],
+];
 
-/// The syndrome of a read of the system register `(op0, op1, CRn, CRm,
-/// op2)` into `x0` that traps from EL0: exception class `0x18` with `IL`.
-const fn trapped(op0: u64, op1: u64, crn: u64, crm: u64, op2: u64) -> [u64; 2] {
+/// The record of an entry of `class` at `vector` with the judged bits of
+/// the syndrome `esr`, its return address in the RX segment, and no cause.
+const fn entry(label: &'static str, vector: u64, class: &'static str, esr: [u64; 2]) -> Line {
+    Line::Entry(Entry {
+        label,
+        vector,
+        class,
+        esr,
+        elr: Site::Code,
+        far: Site::Any,
+        cause: None,
+    })
+}
+
+/// The record of the user fault of a read of the system register `(op0,
+/// op1, CRn, CRm, op2)` into `x0` that traps from EL0: the class
+/// `trapped-access`, cause 7, and the syndrome of exception class `0x18`
+/// with `IL` and the register, exactly.
+const fn trapped(label: &'static str, op0: u64, op1: u64, crn: u64, crm: u64, op2: u64) -> Line {
     let iss = (op0 << 20) | (op2 << 17) | (op1 << 14) | (crn << 10) | (crm << 1) | 1;
-    [u64::MAX, (0x18 << 26) | (1 << 25) | iss]
+    let esr = [u64::MAX, (0x18 << 26) | (1 << 25) | iss];
+    fault(label, "trapped-access", esr, Site::Code, Site::Any, 7)
+}
+
+/// The record of a user fault of `class` and `cause` with the syndrome
+/// `esr` exactly and its return address in the RX segment.
+const fn exact(label: &'static str, class: &'static str, esr: u64, cause: u64) -> Line {
+    fault(label, class, [u64::MAX, esr], Site::Code, Site::Any, cause)
 }
 
 /// The record of a user fault of `class` with the judged bits of the
@@ -919,38 +950,14 @@ const fn fault(
 pub const PROCESSES: [Line; 19] = [
     Line::Page(1),
     Line::Page(2),
-    Line::Entry(Entry {
-        label: "svc",
-        vector: 8,
-        class: "svc",
-        esr: [u64::MAX, 0x5600_0000],
-        elr: Site::Code,
-        far: Site::Any,
-        cause: None,
-    }),
-    Line::Entry(Entry {
-        label: "svc-immediate",
-        vector: 8,
-        class: "svc",
-        esr: [u64::MAX, 0x5600_0001],
-        elr: Site::Code,
-        far: Site::Any,
-        cause: None,
-    }),
-    Line::Entry(Entry {
-        label: "timer-irq",
-        vector: 9,
-        class: "irq",
-        esr: [0, 0],
-        elr: Site::Code,
-        far: Site::Any,
-        cause: None,
-    }),
+    entry("svc", 8, "svc", [u64::MAX, 0x5600_0000]),
+    entry("svc-immediate", 8, "svc", [u64::MAX, 0x5600_0001]),
+    entry("timer-irq", 9, "irq", [0, 0]),
     Line::Check("partner"),
     fault(
         "guard-read",
         "data-abort",
-        [ABORT_BITS, LOWER_DATA_ABORT | (0b0001 << 2)],
+        ABORTS[0],
         Site::Code,
         Site::Guard,
         1,
@@ -958,7 +965,7 @@ pub const PROCESSES: [Line; 19] = [
     fault(
         "sentinel-write",
         "data-abort",
-        [ABORT_BITS, LOWER_DATA_ABORT | (1 << 6) | (0b0011 << 2)],
+        ABORTS[1],
         Site::Code,
         Site::Sentinel,
         2,
@@ -966,7 +973,7 @@ pub const PROCESSES: [Line; 19] = [
     fault(
         "execute-data",
         "instruction-abort",
-        [ABORT_BITS, LOWER_INSTRUCTION_ABORT | (0b0011 << 2)],
+        ABORTS[3],
         Site::Stack,
         Site::Elr,
         4,
@@ -974,7 +981,7 @@ pub const PROCESSES: [Line; 19] = [
     fault(
         "branch-unmapped",
         "instruction-abort",
-        [ABORT_BITS, LOWER_INSTRUCTION_ABORT | (0b0001 << 2)],
+        ABORTS[2],
         Site::Unmapped,
         Site::Elr,
         3,
@@ -987,38 +994,10 @@ pub const PROCESSES: [Line; 19] = [
         Site::Elr,
         5,
     ),
-    fault(
-        "physical-timer",
-        "trapped-access",
-        trapped(3, 3, 14, 2, 1),
-        Site::Code,
-        Site::Any,
-        7,
-    ),
-    fault(
-        "cycle-counter",
-        "trapped-access",
-        trapped(3, 3, 9, 13, 0),
-        Site::Code,
-        Site::Any,
-        7,
-    ),
-    fault(
-        "breakpoint",
-        "breakpoint",
-        [u64::MAX, 0xf200_0076],
-        Site::Code,
-        Site::Any,
-        8,
-    ),
-    fault(
-        "undefined",
-        "unknown",
-        [u64::MAX, 0x0200_0000],
-        Site::Code,
-        Site::Any,
-        6,
-    ),
+    trapped("physical-timer", 3, 3, 14, 2, 1),
+    trapped("cycle-counter", 3, 3, 9, 13, 0),
+    exact("breakpoint", "breakpoint", 0xf200_0076, 8),
+    exact("undefined", "unknown", 0x0200_0000, 6),
     fault(
         "fp-trap",
         "other",
@@ -1027,30 +1006,9 @@ pub const PROCESSES: [Line; 19] = [
         Site::Any,
         9,
     ),
-    fault(
-        "physical-count",
-        "trapped-access",
-        trapped(3, 3, 14, 0, 1),
-        Site::Code,
-        Site::Any,
-        7,
-    ),
-    fault(
-        "monitor-control",
-        "trapped-access",
-        trapped(3, 3, 9, 12, 0),
-        Site::Code,
-        Site::Any,
-        7,
-    ),
-    fault(
-        "debug-channel",
-        "trapped-access",
-        trapped(2, 3, 0, 5, 0),
-        Site::Code,
-        Site::Any,
-        7,
-    ),
+    trapped("physical-count", 3, 3, 14, 0, 1),
+    trapped("monitor-control", 3, 3, 9, 12, 0),
+    trapped("debug-channel", 2, 3, 0, 5, 0),
 ];
 
 /// The exception record of an IRQ that a test image takes while it waits in
