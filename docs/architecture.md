@@ -1485,15 +1485,16 @@ another module of its own layer. An operation whose effect spans several
 modules, such as revocation, the release of a region or the destruction of
 a process, is composed by a module above all of them or by its entry in
 `dispatch`; each of those modules provides only the checks and the writes
-of its own part. Every item but `fdt`, `page_tables` and `objects` is
-planned, and the module names differ from those of the other kernel
-crates ([porting records](conventions/porting.md#porting-records)). From
-the lowest layer:
+of its own part. Every item but `fdt`, `objects`, `address_space` and
+`page_tables` is planned, and the module names differ from those of the
+other kernel crates ([porting records](conventions/porting.md#porting-records)).
+From the lowest layer:
 
 | Layer | Item | Role |
 | --- | --- | --- |
 | 1 | `fdt` | fdt |
 | 1 | `objects` | Objects |
+| 1 | `address_space` | Address spaces |
 | 1 | `context` | Context `validate` |
 | 1 | `loader` | Loader `validate` |
 | 2 | `page_tables` | Page-table logic |

@@ -915,6 +915,14 @@
       "contract": "docs/domains/boot-platform/boot/contract.md"
     },
     {
+      "item": "kernel/src/address_space",
+      "kind": "code",
+      "verified_state": "neither",
+      "carrier": "The proof of contexts, user copies and the private VM",
+      "stage": "0.2",
+      "contract": "docs/domains/memory/address-space/contract.md"
+    },
+    {
       "item": "kernel/src/address_space.rs",
       "kind": "code",
       "verified_state": "neither",

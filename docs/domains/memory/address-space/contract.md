@@ -23,8 +23,8 @@ observable behaviour that these rules serve, with its evidence, is in the
 ## Terms
 
 - **Address space.** What a process holds of its own translation: the table
-  set of its lower tables, a `page_tables::Tables` (planned), and its
-  record `address_space::Space` (planned), which holds its ASID token and
+  set of its lower tables, a `page_tables::Tables`, and its
+  record `address_space::Space`, which holds its ASID token and
   its CPU record. Both are fields of the process, kept in its process slot;
   neither is an object of its own
   ([records that are not objects](../../objects-capabilities/objects/contract.md#object-kinds-and-pools)).
@@ -45,14 +45,14 @@ observable behaviour that these rules serve, with its evidence, is in the
   which the lower kernel set is loaded; processes take ASIDs from 1.
 - **ASID capacity.** The number of ASIDs that processes can take: 255 with
   8-bit ASIDs and 65,535 with 16-bit ones.
-- **ASID allocator.** `address_space::Asids` (planned): the ASIDs from 1 to
+- **ASID allocator.** `address_space::Asids`: the ASIDs from 1 to
   its capacity, each with a slot that records whether it is held and its
   generation, a 64-bit counter.
-- **ASID token.** `address_space::AsidToken` (planned): an ASID with the
+- **ASID token.** `address_space::AsidToken`: an ASID with the
   generation that its slot took when the ASID was taken.
 - **CPU record.** The CPUs that may hold translations tagged with the ASID
   of an address space, a field of its `Space`.
-- **Release plan.** `address_space::ReleasePlan` (planned): the token of a
+- **Release plan.** `address_space::ReleasePlan`: the token of a
   held ASID with the CPUs of the CPU record of its address space, on each
   of which the ASID is invalidated before it is released.
 - **EL0 window.** The virtual addresses `[EL0_START, EL0_END)`,
@@ -83,10 +83,11 @@ observable behaviour that these rules serve, with its evidence, is in the
   context and executes `ERET`.
 - **Current thread.** The thread that a CPU runs, whose context an entry
   from EL0 on that CPU saves; the record of the CPU names it (planned).
-- **Composer of the return.** The module `dispatch` of the core (planned),
-  which chooses the thread that is to run, has its saved context validated
-  and gives the return plan; for the first return of the root, the boot
-  wiring.
+- **Composer of the return.** The module `dispatch` of the core (planned)
+  of the [dispatch](../../runtime-sdk/dispatch/contract.md#the-return)
+  component, which chooses the thread that is to run, has its saved
+  context validated and gives the return plan; for the first return of the
+  root, the boot wiring.
 - **Return plan.** The address of the saved context of the thread that is
   to run, which has passed `validate`, with the value of `TTBR0_EL1` for its
   address space and the top of the kernel stack of the CPU.
@@ -109,23 +110,23 @@ observable behaviour that these rules serve, with its evidence, is in the
 ## Entry points
 
 The entries of the core are in the module `address_space` of
-`krepi-kernel` (planned); the adapter is the module `el0` of `krepi-arch`
+`krepi-kernel`; the adapter is the module `el0` of `krepi-arch`
 (planned), and each kernel image defines the Rust entry of an exception
 from EL0.
 
 | Entry point | Kind | Called by | Rules |
 | --- | --- | --- | --- |
-| `address_space::EL0_START`, `EL0_END`, `BOOT_INFO`, `ROOT_IMAGE_START`, `ROOT_IMAGE_END`, `ROOT_STACK_TOP`, `ROOT_STACK_PAGES`, `BUNDLE_WINDOW`, `BUNDLE_WINDOW_END`, `TABLES_PER_SPACE`, `MAX_ROOT_SEGMENTS`, `MAX_BOOT_CAPABILITIES`, `OWNER_TABLE_POOL` and `OWNER_ROOT_PAGES` (planned) | Constants, host-testable | The entries of this page; the boot wiring; the modules `creation` and `dispatch` of the core and the VM and loading components (planned), for the layout | [EL0 address layout](#el0-address-layout), [Table pools](#table-pools), [First process and boot information](#first-process-and-boot-information) |
-| `address_space::asid_capacity`, `check_processes` and `check_kernel_ranges` (planned) | Functions that write nothing, host-testable | The boot wiring, once, before it carves storage | [Address spaces and ASIDs](#address-spaces-and-asids), [EL0 address layout](#el0-address-layout) |
-| `TablePool::new`, `TablePool::pages` and `TablePool::segment` (planned), with the value type `address_space::TablePool` | Functions that write nothing, host-testable | `pages` and `new`: the boot wiring, which carves the pool; `segment`: the boot of the root and the modules `creation`, `lifecycle` and `dispatch` of the core (planned) | [Table pools](#table-pools) |
-| `Asids::new` (planned), with the value types `address_space::Asids` and `AsidToken` | Function that writes nothing, host-testable | The boot wiring, once, after the checks of the capacity record | [Address spaces and ASIDs](#address-spaces-and-asids) |
-| `Asids::choose` and `Asids::take` (planned) | A read entry and a write entry, host-testable | The module `creation` and the boot of the root (planned) | [Address spaces and ASIDs](#address-spaces-and-asids) |
-| `Asids::release_plan` and `Asids::release` (planned), with the value type `address_space::ReleasePlan` | A read entry and a write entry, host-testable | The module `lifecycle` of the core (planned), in the reclamation of the address space of a process | [Address spaces and ASIDs](#address-spaces-and-asids) |
-| `Space::new`, `Space::join` and `Space::ttbr0` (planned), with the value type `address_space::Space` | A function that writes nothing, a write entry and a value function, host-testable | `new`: the module `creation` and the boot of the root; `join` and `ttbr0`: the module `dispatch`, as the composer of the return, and the boot wiring, for the first return of the root (planned) | [Address spaces and ASIDs](#address-spaces-and-asids), [Entry and return](#entry-and-return) |
-| `address_space::check_range` (planned), with the value types `address_space::Range` and `address_space::Error` | Function that writes nothing, host-testable | The user copies of the kernel and the system calls with buffer arguments (planned), in their checks | [EL0 address layout](#el0-address-layout) |
-| `address_space::classify` (planned), with the value types `address_space::Exception` and `Cause` | Function that writes nothing, host-testable | The module `dispatch` of the core (planned), at each entry from EL0 | [Exception classes](#exception-classes), [User faults](#user-faults) |
-| `Directory::parse`, `Directory::entry` and `Directory::capacity_record` (planned), with the value types `address_space::Directory` and `Entry` | Functions that write nothing, host-testable | `parse` and `capacity_record`: the boot wiring, once, before it carves storage; `entry`: the boot of the root and the loading component (planned) | [Boot-bundle directory](#boot-bundle-directory) |
-| `Directory::root_plan` and `BootInfo::new` (planned), with the value types `address_space::RootPlan` and `BootInfo` | Functions that write nothing, host-testable | The boot of the root (planned) | [First process and boot information](#first-process-and-boot-information), [Table pools](#table-pools) |
+| `address_space::EL0_START`, `EL0_END`, `BOOT_INFO`, `ROOT_IMAGE_START`, `ROOT_IMAGE_END`, `ROOT_STACK_TOP`, `ROOT_STACK_PAGES`, `BUNDLE_WINDOW`, `BUNDLE_WINDOW_END`, `TABLES_PER_SPACE`, `MAX_ROOT_SEGMENTS`, `MAX_BOOT_CAPABILITIES`, `OWNER_TABLE_POOL` and `OWNER_ROOT_PAGES` | Constants, host-testable | The entries of this page; the boot wiring; the modules `creation` and `dispatch` of the core and the module `vm` of the [VM](../vm/contract.md#extractability) component (planned), for the layout | [EL0 address layout](#el0-address-layout), [Table pools](#table-pools), [First process and boot information](#first-process-and-boot-information) |
+| `address_space::asid_capacity`, `check_processes` and `check_kernel_ranges` | Functions that write nothing, host-testable | The boot wiring, once, before it carves storage | [Address spaces and ASIDs](#address-spaces-and-asids), [EL0 address layout](#el0-address-layout) |
+| `TablePool::new`, `TablePool::pages` and `TablePool::segment`, with the value type `address_space::TablePool` | Functions that write nothing, host-testable | `pages` and `new`: the boot wiring, which carves the pool; `segment`: the boot of the root and the modules `creation` and `lifecycle` of the core (planned) of the [creation](../../objects-capabilities/creation/contract.md#entry-points) and [lifecycle](../../objects-capabilities/lifecycle/contract.md#entry-points) components | [Table pools](#table-pools) |
+| `Asids::new`, with the value types `address_space::Asids` and `AsidToken` | Function that writes nothing, host-testable | The boot wiring, once, after the checks of the capacity record | [Address spaces and ASIDs](#address-spaces-and-asids) |
+| `Asids::choose` and `Asids::take`, with the value type `address_space::AsidChoice` | A read entry and a write entry, host-testable | The module `creation` of the core (planned) of the [creation](../../objects-capabilities/creation/contract.md#entry-points) component, and the boot of the root (planned) | [Address spaces and ASIDs](#address-spaces-and-asids) |
+| `Asids::release_plan` and `Asids::release`, with the value type `address_space::ReleasePlan` | A read entry and a write entry, host-testable | The module `lifecycle` of the core (planned) of the [lifecycle](../../objects-capabilities/lifecycle/contract.md#destruction) component, in the reclamation of the address space of a process | [Address spaces and ASIDs](#address-spaces-and-asids) |
+| `Space::new`, `Space::join` and `Space::ttbr0`, with the value type `address_space::Space` | A function that writes nothing, a write entry and a value function, host-testable | `new`: the module `creation` and the boot of the root (planned); `join` and `ttbr0`: the module `dispatch` of the core (planned) of the [dispatch](../../runtime-sdk/dispatch/contract.md#the-return) component, as the composer of the return, and the boot wiring, for the first return of the root (planned) | [Address spaces and ASIDs](#address-spaces-and-asids), [Entry and return](#entry-and-return) |
+| `address_space::check_range`, with the value types `address_space::Range` and `address_space::AddressSpaceError` | Function that writes nothing, host-testable | The user copies of the kernel and the system calls with buffer arguments (planned), in their checks | [EL0 address layout](#el0-address-layout) |
+| `address_space::classify`, with the value types `address_space::Exception` and `Cause` | Function that writes nothing, host-testable | The module `dispatch` of the core (planned) of the [dispatch](../../runtime-sdk/dispatch/contract.md#the-entry) component, at each entry from EL0 | [Exception classes](#exception-classes), [User faults](#user-faults) |
+| `Directory::parse`, `Directory::entry` and `Directory::capacity_record`, with the value types `address_space::Directory`, `Entry`, `EntryKind` and `Access` | Functions that write nothing, host-testable | `parse` and `capacity_record`: the boot wiring, once, before it carves storage; `entry`: the boot of the root (planned), and `creation::spawn_begin` (planned) of the [creation](../../objects-capabilities/creation/contract.md#child-processes) component, for the image that a request names by its index | [Boot-bundle directory](#boot-bundle-directory) |
+| `Directory::root_plan` and `BootInfo::new`, with the value types `address_space::RootPlan`, `RootMapping`, `PageSource`, `BootCapability` and `BootInfo` | Functions that write nothing, host-testable | The boot of the root (planned) | [First process and boot information](#first-process-and-boot-information), [Table pools](#table-pools) |
 | `__el0_entry` in `kernel/arch/src/el0.S` (planned) | Hardware entry, assembly | The CPU, through vectors 8 and 9 of the exception vectors, at an exception taken from EL0 | [Entry and return](#entry-and-return), [Kernel stacks and blocking](#kernel-stacks-and-blocking) |
 | `el0_dispatch` of each kernel image (planned) | Rust entry, `extern "C" fn(u64, u64, u64) -> !` | `__el0_entry`, with the vector number, `ESR_EL1` and `FAR_EL1`, on the kernel stack and with every exception masked | [Entry and return](#entry-and-return) |
 | `__el0_return` in `kernel/arch/src/el0.S` (planned) | Assembly routine that does not return | `el0_dispatch`, and the boot wiring for the first return of the root, each with a return plan of the composer | [Entry and return](#entry-and-return) |
@@ -133,8 +134,9 @@ from EL0.
 
 ## Extractability
 
-The module `address_space` of the core (planned), in
-`kernel/src/address_space.rs` (planned), follows the
+The module `address_space` of the core, in
+`kernel/src/address_space.rs` and the files below
+`kernel/src/address_space/`, follows the
 [provable Rust subset](../../../conventions/provable-subset.md): the
 constants of the layout and of the pool, the ASID allocator, the
 address-space record with its CPU record, the range check, the
@@ -148,7 +150,8 @@ kinds of `page_tables`. The operations that span several modules are
 composed above it: the lower tables of a process are built and reset by the
 modules `creation` and `lifecycle` with the entries of `page_tables`, the
 root by the boot wiring through `creation`, and each return to EL0 by
-`dispatch` (planned), each step by the module that this page names. Its
+`dispatch` (planned) of the [dispatch](../../runtime-sdk/dispatch/contract.md#composition-of-a-transition)
+component, each step by the module that this page names. Its
 items are `pub(crate)` except the rows of the entry table that the
 architecture crate or a board crate calls, with the value types that those
 rows take and return
@@ -164,9 +167,12 @@ and writes the EL0 controls. The assembly takes the offsets of the saved
 context from the constants of the
 [context](../../boot-platform/context/contract.md#layout) component. The
 Rust entry of an exception from EL0 and the boot of the root are code of
-the board crates. The contract is written before its code, so this section
-lists no source paths; the change that adds the module writes its `paths`
-block here.
+the board crates.
+
+```paths
+kernel/src/address_space.rs
+kernel/src/address_space
+```
 
 ## Address spaces and ASIDs
 
@@ -195,16 +201,18 @@ block here.
   ([turning the MMU on](../page-tables/contract.md#write-plans-and-publication)):
   on both boards the ASIDs are 8 bits wide, the ASID capacity is 255, and
   processes take ASIDs 1 to 255. A change to 16 bits starts with a change of
-  `enable`.
+  `enable` and of the 255 slots of the allocator.
 - **The process capacity at boot.** `check_processes(processes, capacity)`
-  refuses a process capacity above the ASID capacity with `AsidCapacity`.
+  refuses a process capacity above the ASID capacity, or above 255, the
+  slots of an allocator, with `AsidCapacity`.
   The boot wiring runs it as the last check of the capacity record, after
   the checks of the
   [objects](../../objects-capabilities/objects/contract.md#capacity-record)
   component, and stops the boot with the error; it does not fall back to the
   defaults. `Asids::new(processes, capacity)` then gives the allocator of
   the ASIDs 1 to `processes`, every slot free at generation 0, and refuses a
-  number of ASIDs of 0 or above the ASID capacity with `AsidCapacity`.
+  number of ASIDs of 0, above the ASID capacity or above 255, the slots of
+  an allocator, with `AsidCapacity`.
 - **Allocation.** `choose` gives, without writing, the lowest ASID whose
   slot is free and whose generation is below $2^{64} - 1$. It refuses with
   `Exhausted` when every ASID is held, and with `GenerationExhausted` when
@@ -212,7 +220,9 @@ block here.
   `take(choice)`, under the token under which `choose` gave the choice,
   marks the slot held, raises its generation by one and gives the token of
   the ASID with the new generation; the first token of an ASID has
-  generation 1.
+  generation 1. A choice, like the allocator, is neither `Clone` nor
+  `Copy`, so that `take` consumes it once
+  ([compile-time guards](../../../conventions/provable-subset.md#6-compile-time-guards)).
 - **Generations.** Each slot has its own generation, which grows by one at
   each take and never wraps: an ASID whose generation has reached
   $2^{64} - 1$ is not taken again before the next boot. A token of an
@@ -227,12 +237,13 @@ block here.
      `load_kernel_tables` loads before the CPU waits; the reclamation of a
      process whose threads have all ended therefore finds it loaded on no
      CPU, which its caller, the module `lifecycle`, vouches for.
-  2. *Invalidate.* `release_plan(token)` checks the token, without
-     writing, and gives the release plan: the ASID and the CPUs of the CPU
-     record. On each CPU of the plan, `krepi_arch::el0::invalidate_asid`
-     executes `TLBI ASIDE1` with the ASID in bits 48 to 63 of its operand,
-     which removes from the TLB of that CPU the non-global entries and the
-     entries of the levels above the last that carry the ASID, and then
+  2. *Invalidate.* `release_plan(space)` checks the token of the address
+     space `space`, without writing, and gives the release plan: the ASID
+     and the CPUs of its CPU record. On each CPU of the plan,
+     `krepi_arch::el0::invalidate_asid` executes `TLBI ASIDE1` with the ASID
+     in bits 48 to 63 of its operand, which removes from the TLB of that
+     CPU the non-global entries and the entries of the levels above the
+     last that carry the ASID, and then
      `DSB NSH`, which completes a TLB maintenance instruction that applies
      to one CPU. With one CPU, the record holds at most the executing CPU;
      the invalidation on another CPU, with its acknowledgement, belongs to
@@ -248,13 +259,16 @@ block here.
   plan that has not been followed by `release` leaves the ASID and the
   segment held.
 - **The CPU record.** `Space::new(token)` gives the record of a new address
-  space with an empty CPU record. `Space::join(cpu)` adds a CPU, and the
-  composer of the return calls it before that CPU first writes the root of
-  the address space into its `TTBR0_EL1`. A CPU stays in the record after it
-  loads another address space, since its TLB may still hold translations
-  tagged with the ASID, and leaves it only with the release. When the
-  release plan is made the process has no thread that runs, so no CPU joins
-  afterwards and the set of the plan does not shrink
+  space with an empty CPU record. `Space::join(cpu)` adds the CPU `cpu`, a
+  logical ID below the CPU count of the
+  [CPU nodes](../../boot-platform/fdt/contract.md#cpu-nodes), at most 4,
+  which the 64 bits of the record hold; the composer of the return calls it
+  before that CPU first writes the root of the address space into its
+  `TTBR0_EL1`. A CPU stays in the record after it loads another address
+  space, since its TLB may still hold translations tagged with the ASID,
+  and leaves it only with the release. When the release plan is made the
+  process has no thread that runs, so no CPU joins afterwards and the set
+  of the plan does not shrink
   ([reclamation](../../../conventions/smp.md#s3-reclamation-after-acknowledgement)).
 - **Loading.** `Space::ttbr0(root)` gives the value of `TTBR0_EL1` for the
   address space: the physical address of the root, a multiple of 4096, in
@@ -358,7 +372,8 @@ block here.
   boot stops with its error. `TablePool::new(base, processes)` gives the
   pool, and `TablePool::segment(slot)` the base of the segment of a process
   slot, `base` $+ 4096 \cdot 32 \cdot \mathrm{slot}$, for a slot below
-  $P$.
+  $P$, and none for any other slot or when that base would pass $2^{64}$,
+  which a pool carved from the page ownership table never reaches.
 - **One holder.** The pool is one held range of one owner identity, so it
   adds at most two extents to the page ownership table, the held range and
   the rest of the free extent that it splits, and at most one at a low
@@ -396,8 +411,12 @@ block here.
   $2 + \lceil S_b / 2\,\mathrm{MiB} \rceil$ tables beyond the copy, $S_b$
   being the size of the boot bundle: the level 2 table of that slot, the
   level 3 table of the root block and one for each 2 MiB block of the
-  bundle window. `Directory::root_plan` refuses, with `RootTables`, a
-  bundle for which $2 + \lceil S_b / 2\,\mathrm{MiB} \rceil > N - K$.
+  bundle window. `Directory::root_plan(kernel_tables)`, where
+  `kernel_tables` is $K$, the tables of the copy of the lower kernel set,
+  which the boot wiring takes from the page-tables component as the tables
+  in use of the lower kernel set after `kernel_map`, refuses, with
+  `RootTables`, a bundle for which
+  $2 + \lceil S_b / 2\,\mathrm{MiB} \rceil > N - K$.
 - **The limit of the image with its bundle.** With the kernel apart from
   its bundle at about 1 MiB, an inferred size, $S_b = S - 1\,\mathrm{MiB}$,
   and the root's condition holds while $o + S$ is at most 24 MiB:
@@ -521,7 +540,8 @@ The rules of the saved, restored and cleared state, each an
 
 `classify(vector, esr)` gives the class of an entry from EL0 from its
 vector and, at vector 8, from the exception class `EC`, bits 26 to 31 of
-`ESR_EL1`, as the Arm Architecture Reference Manual encodes it. The classes
+`ESR_EL1`, as the Arm Architecture Reference Manual encodes it; a vector
+other than 8 and 9 takes no entry from EL0 and gives no class. The classes
 are exactly these ten:
 
 | Class | Vector | Condition | Handling |
@@ -578,7 +598,7 @@ Abort, is bits 0 to 5 of the `ISS`.
 
 - **Handling.** Release 0.1 has no fault handler of a thread, so every user
   fault ends the process of the thread as faulted, with a fault record, by
-  the rules of the component that terminates processes (planned); the
+  the rules of the [lifecycle](../../objects-capabilities/lifecycle/contract.md#faults) component; the
   thread does not return to EL0. The fault record holds the cause class,
   for an exception the bits of `EC` of `ESR_EL1`, and, for
   `DataTranslation`, `DataPermission`, `InstructionTranslation`,
@@ -602,8 +622,8 @@ the capacity record and the process capacity, carved the storage of the
 objects component and the table pool, and built the object table, the ASID
 allocator and the kernel root. Each step is taken by the module named:
 
-1. `Directory::root_plan` checks the root's segment entries of the
-   directory with the tables that the root needs
+1. `Directory::root_plan`, with $K$, checks the root's segment entries of
+   the directory with the tables that the root needs
    ([Table pools](#table-pools)) and gives the root plan: the pages of the
    root's private allocation, and the mappings of the root, each with its
    virtual address, its source and its access.
@@ -689,7 +709,9 @@ kernel puts into the root's capability table at boot, little-endian:
 The kinds and the capabilities themselves, such as the root's control of
 its own process, its creation right and its capability to the device
 directory, belong to the components that issue them; this page fixes the
-container and its limit. The prototype's spawn capability and profile flags
+container and its limit. The boot wiring gives `BootInfo::new` at most
+`MAX_BOOT_CAPABILITIES` entries; of a longer list it writes the first 16
+and no more. The prototype's spawn capability and profile flags
 are not carried: the capabilities are entries of the table, and the root
 has one profile.
 
@@ -736,9 +758,11 @@ fallback.
 | Root segment | 1 | A segment of the root's image, which the kernel maps directly at boot | The boot of the root ([First process and boot information](#first-process-and-boot-information)) |
 | Capacity record | 2 | The capacity record, whose fields belong to the objects component and to the VM and loading components | The boot wiring, with `Directory::capacity_record` ([capacity record](../../objects-capabilities/objects/contract.md#capacity-record)) |
 | Service manifest | 3 | The manifest of the services, whose format belongs to the root | The root |
-| Image | 4 | A static ELF image that the root reads and asks the kernel to load | The root and the loading component (planned), which checks it again |
+| Image | 4 | A static ELF image that the root reads and asks the kernel to load | The root, the module `creation` and the module `loader` of the [dispatch](../../runtime-sdk/dispatch/contract.md#load-validation) component (planned), which checks it again |
 
-**Checks.** `Directory::parse(bundle, length)` checks, in this order, and
+**Checks.** `Directory::parse(bundle, start)`, for the bytes `bundle` of the
+bundle, whose length is that of `bundle`, at the address `start`, checks,
+in this order, and
 returns the error of the first check that fails:
 
 1. the bundle starts on a page boundary, its length is a multiple of 4096
@@ -872,15 +896,19 @@ this section states how this component represents them.
   ([results of a call](../../boot-platform/context/contract.md#results-of-a-call)).
   The record itself belongs to the waits component (planned). The thread
   blocks and the entry returns to another thread or waits.
-- **Execution again.** A long operation that stops at a preemption point,
-  where an interrupt is pending, stores its progress in its object and
-  writes no result. The dispatch then moves the saved `elr` of its thread
+- **Execution again.** A long operation stores its progress in its object
+  at each preemption point and ends the call with `Again`, whether an
+  interrupt is pending or not, and writes no result
+  ([execution again](../../runtime-sdk/dispatch/contract.md#execution-again)). The dispatch
+  then moves the saved `elr` of its thread
   back by 4, from the address after the `SVC` to the `SVC` itself, while
   the executing CPU owns the saved context
   ([state fields](../../boot-platform/context/contract.md#state-fields));
-  every other field stays as the entry saved it. The pending interrupt is
+  every other field stays as the entry saved it. A pending interrupt is
   handled in a transition of its own before any thread returns to EL0
-  ([Entry and return](#entry-and-return)). When the thread next runs, it
+  ([Entry and return](#entry-and-return)). The thread runs again at once
+  unless its deadline has passed, the reschedule flag is set or an
+  interrupt is pending, and otherwise when it is next chosen; it then
   executes the `SVC` again at EL0, and the call repeats its checks and
   continues from the stored progress. The moved `elr` passes `validate`:
   the `SVC` lay in a page of the EL0 window from which the thread executed
@@ -903,7 +931,8 @@ this section states how this component represents them.
   allocator, and `release` checks the token of the plan again before its
   write, so neither write phase fails. An allocation or a release that a
   check refuses changes nothing.
-- `Space::join` adds a CPU to the record and does not fail.
+- `Space::join` adds a CPU to the record and does not fail; its caller
+  gives a CPU of the topology.
 - The creation of a process completes `choose` before its first write; the
   boot of the root completes `root_plan` before it maps a page; a
   reclamation completes `release_plan` before it executes the plan.
@@ -917,11 +946,13 @@ this section states how this component represents them.
 
 ### Errors
 
-`address_space::Error` (planned):
+`address_space::AddressSpaceError`, whose name differs from those of the
+error enumerations of the other components
+([R6](../../../conventions/provable-subset.md#r6-enumeration-names-across-targets)):
 
 | Error | Rule broken | Entries | Order |
 | --- | --- | --- | --- |
-| `AsidCapacity` | A process capacity above the ASID capacity; a number of ASIDs of 0 or above it | `check_processes`, `Asids::new` | The last check of the capacity record, at boot |
+| `AsidCapacity` | A process capacity above the ASID capacity or above 255; a number of ASIDs of 0, above it or above 255 | `check_processes`, `Asids::new` | The last check of the capacity record, at boot |
 | `Exhausted` | Every ASID is held | `choose` | Shared capacity |
 | `GenerationExhausted` | The only free ASIDs have reached the last generation | `choose` | Shared capacity |
 | `InvalidToken` | A token of ASID 0 or above the capacity, of a free ASID or of another generation | `release_plan`, `release` | Object state |
@@ -989,7 +1020,8 @@ thread runs at EL0; the others belong to other components, as
 - The component has no long operation: every entry runs to its end, and no
   progress is stored between two calls. The reclamation of an address space
   is one step of the destruction of a process, a long operation of the
-  lifecycle component (planned): `release_plan`, the execution of the plan
+  [lifecycle](../../objects-capabilities/lifecycle/contract.md#destruction) component: `release_plan`, the
+  execution of the plan
   on at most the CPUs of the record, `release` and the plan of `reset` of
   at most $N$ tables.
 
@@ -1047,7 +1079,7 @@ TLB entries that an invalidation removes in those of the
 
 ## Testing obligations
 
-- The host tests of the module `address_space` (planned) hold the frozen
+- The host tests of the module `address_space` hold the frozen
   vectors of [Legacy test vectors](#legacy-test-vectors) whose entry is on
   this page, each case with its expected output, and write their results
   ([host results](../../../formal-verification.md#host-results)).
@@ -1061,8 +1093,9 @@ TLB entries that an invalidation removes in those of the
   fault status codes of [User faults](#user-faults) for `EC` `0x20` and
   `0x24`, and vector 9, and check that each gives the class and the cause of
   the two tables; `asid_capacity` its four combinations of inputs;
-  `check_processes` 255 and 256 processes; `check_kernel_ranges` a range
-  that ends at `EL0_START` and one that ends a page beyond it;
+  `check_processes` 255 and 256 processes, with 8-bit and with 16-bit
+  ASIDs; `check_kernel_ranges` a range that ends at `EL0_START` and one
+  that ends a page beyond it;
   `root_plan` a bundle whose root takes exactly the tables left and one
   that needs one more.
 - A host test carves the table pool of 64 and of 255 processes from the
@@ -1120,7 +1153,8 @@ row, as that component does for the dispatch of exceptions.
 
 | Obligation | Kind | Verified state | Carrier | Stage | Test |
 | --- | --- | --- | --- | --- | --- |
-| `kernel/src/address_space.rs` (planned) | `code` | Neither | The proof of contexts, user copies and the private VM | `0.2` | - |
+| `kernel/src/address_space.rs` | `code` | Neither | The proof of contexts, user copies and the private VM | `0.2` | - |
+| `kernel/src/address_space` | `code` | Neither | The proof of contexts, user copies and the private VM | `0.2` | - |
 | `kernel/arch/src/el0.S#__el0_entry` (planned) | `assembly` | Writes the saved user context that the context logic describes, its general registers, `SP_EL0`, `ELR_EL1` and `SPSR_EL1` | The proof of contexts, user copies and the private VM | `0.2` | - |
 | `kernel/arch/src/el0.S#__el0_return` (planned) | `assembly` | Reads the saved user context that the context logic describes, and writes `TTBR0_EL1` and the user registers | The proof of contexts, user copies and the private VM | `0.2` | - |
 | `kernel/arch/src/el0.S#entry-stack` (planned) | `register-state` | Neither | The proof of the register state that exception entry and return save, restore and clear | `0.2` | - |
@@ -1147,7 +1181,12 @@ the lines whose id starts with the id of the vector and a dot, one line for
 each case, `<vector>.<n>` from 1 in the order of the test, where a case is
 one call of an entry of this page that the test makes, with the output that
 it asserts. The expected outputs below are the assertions of the test
-bodies.
+bodies. The block names the vector file; the replay module comes with the
+specification of the component.
+
+```vectors
+vectors = "verification/vectors/memory/address-space.vectors"
+```
 
 | File | Vectors |
 | --- | ---: |
@@ -1170,11 +1209,31 @@ counts and ASIDs in decimal; a range as `<start>+<length>`, and a token as
 fields, or `err=<error>`, with the errors of this page. The prototype's
 `AsidPool::<N>::new()` is `Asids::new(N, 255)`; its `allocate` is `choose`
 followed by `take`; and its `release(token, invalidate)` is
-`release_plan(token)`, the execution of the invalidation of the plan, and
-`release(plan)`, so a release whose invalidation the test makes fail is a
-plan that has not been followed by `release`. The prototype's
-`check_range` is `check_range` with the same arguments; its output
-`Ok(None)` is `ok none`, and `Ok(Some(range))` is `ok` and the range.
+`release_plan` of the address space of the token, the execution of the
+invalidation of the plan, and `release(plan)`, so a release whose
+invalidation the test makes fail is a plan that has not been followed by
+`release`. The prototype's `check_range` is `check_range` with the same
+arguments; its output `Ok(None)` is `ok none`, and `Ok(Some(range))` is
+`ok` and the range.
+
+**The input of a case.** A line of the vector file gives the input of its
+case in four fields: `asids=` the number of ASIDs $n$ of the allocator
+`Asids::new(n, 255)` with which the test starts, or `-`; `pool=` the base
+and the process capacity of the table pool, `<base>,<processes>`, or `-`;
+`do=` the earlier calls and writes of the test, separated by `;`, a call
+repeated $k$ times written `<call>*<k>`, or `-`; and `call=` the call of
+the case. The calls are `new(<processes>,<capacity>)`, which replaces the
+allocator when it succeeds, `check_processes(<processes>,<capacity>)`,
+`choose`, `take`, of the last choice, `allocate`, `plan(<token>)`, the
+`release_plan` of the address space of the token with an empty CPU record,
+`release(<token>)`, that plan followed by `release`, `segment(<slot>)` and
+`check_range` with its five arguments; the write
+`generation(<asid>,<generation>)` sets the generation of the slot of an
+ASID, as the test of `as-04` does. The output of `new`,
+`check_processes`, `release` and a write is `ok`; of `choose`,
+`ok asid=<asid>`; of `take` and `allocate`, `ok token=<token>`; of `plan`,
+`ok asid=<asid> cpus=<cpus>`, the CPUs a value with bit $c$ set for CPU
+$c$; and of `segment`, `ok base=<address>` or `none`.
 
 **The execution manager of the prototype.** A `Manager<D, N>` keeps up to
 $D$ domains, each a process with one thread and its own ASID from an
@@ -1211,14 +1270,18 @@ this page has no line in the vector file; its row gives the reason.
   the prototype do not apply.
 - The prototype's checks of layouts, quotas, object pools, page
   allocations, owner identities, handles and the states of domains belong
-  to the objects component and to the components of creation, of the
-  lifecycle of processes and of VM and loading (planned), whose rules take
+  to the objects component and to the components of
+  [creation](../../objects-capabilities/creation/contract.md#legacy-test-vectors), of the
+  [lifecycle](../../objects-capabilities/lifecycle/contract.md) of processes, of
+  [VM](../vm/contract.md) and of [loading](../../runtime-sdk/dispatch/contract.md#load-validation),
+  whose rules take
   these assertions as inputs; `as-12`, `as-14` and `as-16` have no case on
   this page, and the other vectors keep only their cases of this page.
 - The direct address and the value of `TCR_EL1` are rules of the
   page-tables component; this page relies on the value of `TCR_EL1` for the
-  width of ASIDs, and `as-32` and `as-33` have their cases with the code of
-  those rules.
+  width of ASIDs, and `as-32` and `as-33` have their cases in the host
+  tests of those rules, which the page-tables contract names
+  ([kernel direct map](../page-tables/contract.md#kernel-direct-map)).
 
 ### `src/arch/aarch64/asid/tests.rs`
 
@@ -1291,8 +1354,8 @@ limit `0x2000`.
 
 | Vector | Line | Test | Expected output | Entry |
 | --- | ---: | --- | --- | --- |
-| `as-32` | 36 | `direct_spans_preserve_high_pa_and_reject_range_wrap` | The direct address of `0x0+0x1000` is `0xffffff8000000000`, of `0x100000000+0x2000` `0xffffff8100000000` and of `0x7ffffff000+0x1000` `0xfffffffffffff000`; `0x7ffffff000+0x2000` and `0x8000000000+0x1000` have none | No case on this page: `page_tables::direct_address` of the [kernel direct map](../page-tables/contract.md#kernel-direct-map), whose host test comes with the code of that rule |
-| `as-33` | 49 | `both_walk_regions_have_matching_policies_and_ttbr0_asids` | For each physical size encoding 0 to 5, with the caches off and on: `T0SZ`, bits 0 to 5, and `T1SZ`, bits 16 to 21, are 25; `TG0`, bits 14 and 15, is `0b00` and `TG1`, bits 30 and 31, `0b10`, both 4 KiB; `SH0`, bits 12 and 13, and `SH1`, bits 28 and 29, are `0b11`; `IRGN0`, `ORGN0`, `IRGN1` and `ORGN1`, two bits each from bits 8, 10, 24 and 26, are `0b01` with the caches on and `0b00` off; `IPS`, bits 32 to 34, is the encoding; `EPD0`, bit 7, `A1`, bit 22, `EPD1`, bit 23, `AS`, bit 36, `TBI0`, bit 37, and `TBI1`, bit 38, are 0; the encoding 6 gives no value | No case on this page: the value of `TCR_EL1` that `krepi_arch::mmu::enable` writes ([turning the MMU on](../page-tables/contract.md#write-plans-and-publication)), whose host test comes with the code of that rule; [Address spaces and ASIDs](#address-spaces-and-asids) takes its `A1` and `AS` of 0 for the width of ASIDs, 8 bits from `TTBR0_EL1` |
+| `as-32` | 36 | `direct_spans_preserve_high_pa_and_reject_range_wrap` | The direct address of `0x0+0x1000` is `0xffffff8000000000`, of `0x100000000+0x2000` `0xffffff8100000000` and of `0x7ffffff000+0x1000` `0xfffffffffffff000`; `0x7ffffff000+0x2000` and `0x8000000000+0x1000` have none | No case on this page: `page_tables::direct_address` of the [kernel direct map](../page-tables/contract.md#kernel-direct-map), whose host test `direct_addresses_keep_the_start_and_end_at_the_window` holds these cases |
+| `as-33` | 49 | `both_walk_regions_have_matching_policies_and_ttbr0_asids` | For each physical size encoding 0 to 5, with the caches off and on: `T0SZ`, bits 0 to 5, and `T1SZ`, bits 16 to 21, are 25; `TG0`, bits 14 and 15, is `0b00` and `TG1`, bits 30 and 31, `0b10`, both 4 KiB; `SH0`, bits 12 and 13, and `SH1`, bits 28 and 29, are `0b11`; `IRGN0`, `ORGN0`, `IRGN1` and `ORGN1`, two bits each from bits 8, 10, 24 and 26, are `0b01` with the caches on and `0b00` off; `IPS`, bits 32 to 34, is the encoding; `EPD0`, bit 7, `A1`, bit 22, `EPD1`, bit 23, `AS`, bit 36, `TBI0`, bit 37, and `TBI1`, bit 38, are 0; the encoding 6 gives no value | No case on this page: the value of `TCR_EL1` that `krepi_arch::mmu::enable` writes ([turning the MMU on](../page-tables/contract.md#write-plans-and-publication)), whose host tests `translation_control_sets_the_fields_of_the_contract` and `translation_control_refuses_other_widths` of `krepi_arch::mmu` hold these cases, the widths of 32 to 48 bits for the encodings 0 to 5 and 52 bits for the encoding 6; [Address spaces and ASIDs](#address-spaces-and-asids) takes its `A1` and `AS` of 0 for the width of ASIDs, 8 bits from `TTBR0_EL1` |
 
 ## References
 

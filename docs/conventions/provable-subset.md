@@ -22,6 +22,7 @@ names the module of each role. Each is named here by its role, and the
 | fdt | Bounded parsing of the device tree that the firmware hands to the kernel |
 | Page-table logic | Building and changing translation tables: descriptors, attributes, address arithmetic and how each write changes the mapping; the stores into live tables and the barrier, cache and TLB instructions are in adapters |
 | Objects | The object table: slots, generations, boot-time capacities, metadata quotas and write-set transactions |
+| Address spaces | The ASIDs of the address spaces of processes with their release plans, the table pool, the EL0 layout and the range check of user buffers, the classes of exceptions and user faults, and the boot-bundle directory with the plan of the root and its boot information; the entry from EL0, the return to it and the register writes are in adapters |
 | Context `validate` | The validation of a thread's saved user context before the kernel restores it |
 | Scheduling ledger | The budget ledger of scheduling: budgets, charges and replenishment, apart from run-queue selection and preemption |
 | Capabilities | Per-process capability tables: lookup, copy, delegation and revocation |
