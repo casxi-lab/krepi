@@ -27,7 +27,8 @@ space, with only the capabilities that the system grants them.
 krepi is at an early stage, and it is not a verified kernel. It boots on
 QEMU virt and on a Raspberry Pi 5, and the code of three kernel components is
 proved to refine their specifications, under the premises that their proof
-paths state. It does not run user programs yet; see [status](#status).
+paths state. It runs programs at EL0 only in test images on QEMU virt,
+and no user programs yet; see [status](#status).
 
 ## How krepi is verified
 
@@ -138,8 +139,11 @@ What boots today:
   drops to EL1, reads the device tree that the firmware hands over, turns
   the MMU and the caches on, takes a timer interrupt, builds the object
   table and echoes its serial input on UART10.
-- **Not yet.** There are no EL0 processes, system calls, IPC, resident
-  root or services, so no user program runs.
+- **EL0 on QEMU virt.** Test images run processes of a test harness at
+  EL0, each in an address space of its own, through the kernel's entry
+  from EL0 and return to it.
+- **Not yet.** There are no system calls, IPC, resident root or services,
+  so no user program runs.
 
 Where each component stands:
 
@@ -148,10 +152,11 @@ Where each component stands:
 | Device tree (`fdt`) | Bounded parsing of the device tree that the firmware hands over | The code refines its specification under the premises of its [proof path](docs/domains/boot-platform/fdt/proof.md) |
 | Page tables (`page_tables`) | The translation tables, the kernel mappings, the direct map and the page ownership table | The code refines its specification under the premises of its [proof path](docs/domains/memory/page-tables/proof.md), among them a boot memory map that the `fdt` entries built; a few functions are open obligations |
 | Object table (`objects`) | Kernel objects, generations, quotas and write-set transactions | The code refines its specification under the premises of its [proof path](docs/domains/objects-capabilities/objects/proof.md) |
-| Saved user context (`context`) | A thread's saved user context and its validation before each return to EL0 | Specification and its properties proved; no code yet |
+| Saved user context (`context`) | A thread's saved user context and its validation before each return to EL0 | Specification and its properties proved; code only for the fields that the entry and the return use |
 | Budget ledger (`ledger`) | The accounting of scheduling budgets | Specification and its properties proved; no code yet |
 | Boot, architecture and board code | Cold entry, exception vectors, caches and TLBs, the MMU, drivers | Tested on QEMU and on the Pi 5; not proved |
-| Capabilities, IPC, waits, scheduling, address spaces, VM, process creation and lifecycle, system-call dispatch | The rest of the kernel's mechanisms | Requirements and contracts written; no code yet |
+| Address spaces (`address_space`) | ASIDs, the boot bundle and the root plan, the entry from EL0 and the return to it | Tested on the host and on QEMU virt; not proved |
+| Capabilities, IPC, waits, scheduling, VM, process creation and lifecycle, system-call dispatch | The rest of the kernel's mechanisms | Requirements and contracts written; no code yet |
 | Loader validation and the kernel root | The kernel's validation of a program image that the EL0 loader loaded; the state that the entries of the core share | Planned |
 
 All code outside the three proved targets is unverified. Each privileged

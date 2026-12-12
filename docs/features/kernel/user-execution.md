@@ -1,7 +1,7 @@
 ---
 id: krepi.kernel.user-execution
 title: User execution
-status: partial
+status: implemented
 modules:
   - kernel/src/address_space.rs
   - kernel/src/address_space/asids.rs
@@ -247,8 +247,17 @@ gives as the class `DataAbort` with the cause `DataTranslation`.
   pages of the RX segment that the directory of the bundle gives, the entry
   to EL0 at its root entry with the stack top and ASID 1, and the root's five self-checks with no failure, and
   the three must be identical. The suite also requires the disassembly of
-  `__el0_return` to switch the tables without a TLB invalidation. No board
-  run enters EL0.
+  `__el0_return` to switch the tables without a TLB invalidation. The test
+  image `el0-processes` runs processes in two address spaces with the same
+  addresses and their own pages, switches between them at calls and at the
+  timer interrupt, continues a blocked call through the saved context and
+  ends thirteen processes at their user faults; the suite judges the
+  record of each entry from EL0 against the classes and causes of the
+  contract and the syndromes of the Arm Architecture Reference Manual, and
+  the image checks the entry and return rules of the open obligations. The
+  test image `asid-reuse` creates and ends a process 256 times, releasing
+  each address space in the order of the contract before ASID 1 is taken
+  again. No board run enters EL0.
 - **Proofs.** The target `address-space` of `verification/targets.json` is
   planned, with the functions of the contract's entry table as its roots;
   its code is extracted and type-checks, and no theorem about it is
@@ -256,9 +265,15 @@ gives as the class `DataAbort` with the cause `DataTranslation`.
 
 ## Limitations
 
-- Only the test image `root-boot` of QEMU virt runs code at EL0; the
-  default images do not boot the root, and the invalidation of an ASID and
-  the FP/SIMD and TLS state of EL0 are not used.
+- Only the test images `root-boot`, `el0-processes` and `asid-reuse` of
+  QEMU virt run code at EL0; the default images do not boot the root.
+- The FP/SIMD and TLS state of EL0 is neither saved nor loaded, so
+  `return-no-kernel-value` is tested for the general registers, `SP_EL0`
+  and `NZCV` only.
+- QEMU virt does not check the alignment of the stack pointer, so the class
+  `SpAlignment` has host tests and no QEMU case; and QEMU drops its cached
+  translations at a change of ASID, so no QEMU case tells a missing
+  invalidation of an ASID apart.
 - No module of the core composes the entries: the creation, lifecycle and
   dispatch components are not implemented.
 - 16-bit ASIDs are not used: an allocator holds at most 255 ASIDs.
