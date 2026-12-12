@@ -254,10 +254,12 @@ kernel/src/address_space
   plan that has not been followed by `release` leaves the ASID and the
   segment held.
 - **The CPU record.** `Space::new(token)` gives the record of a new address
-  space with an empty CPU record. `Space::join(cpu)` adds a CPU, one of
-  CPUs 0 to 63 that a record holds, and adds nothing for a higher number;
-  the composer of the return calls it before that CPU first writes the root of
-  the address space into its `TTBR0_EL1`. A CPU stays in the record after it
+  space with an empty CPU record. `Space::join(cpu)` adds the CPU `cpu`, a
+  logical ID below the CPU count of the
+  [CPU nodes](../../boot-platform/fdt/contract.md#cpu-nodes), at most 4,
+  which the 64 bits of the record hold; the composer of the return calls it
+  before that CPU first writes the root of the address space into its
+  `TTBR0_EL1`. A CPU stays in the record after it
   loads another address space, since its TLB may still hold translations
   tagged with the ASID, and leaves it only with the release. When the
   release plan is made the process has no thread that runs, so no CPU joins
@@ -917,7 +919,8 @@ this section states how this component represents them.
   allocator, and `release` checks the token of the plan again before its
   write, so neither write phase fails. An allocation or a release that a
   check refuses changes nothing.
-- `Space::join` adds a CPU to the record and does not fail.
+- `Space::join` adds a CPU to the record and does not fail; its caller
+  gives a CPU of the topology.
 - The creation of a process completes `choose` before its first write; the
   boot of the root completes `root_plan` before it maps a page; a
   reclamation completes `release_plan` before it executes the plan.

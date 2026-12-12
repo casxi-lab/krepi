@@ -28,7 +28,8 @@ const BASE_ADDRESS: u64 = 0x0000_ffff_ffff_fffe;
 /// The bit of the ASID in `TTBR0_EL1`.
 const ASID_SHIFT: u64 = 48;
 
-/// The CPUs that a CPU record names: CPU numbers 0 to 63.
+/// The CPU numbers that the 64 bits of a CPU record hold, 0 to 63; the
+/// topology has at most 4 CPUs.
 const RECORD_CPUS: u32 = 64;
 
 impl Asids {
@@ -169,10 +170,11 @@ impl Space {
         Space { token, cpus: 0 }
     }
 
-    /// `join(cpu)`: adds CPU `cpu` to the CPU record, before that CPU
-    /// first writes the root of the address space into its `TTBR0_EL1`. It
-    /// does not fail; a CPU number of 64 or more names no CPU of a record
-    /// and adds nothing.
+    /// `join(cpu)`: adds CPU `cpu`, a logical ID of the topology, to the CPU
+    /// record, before that CPU first writes the root of the address space
+    /// into its `TTBR0_EL1`. It does not fail. A number of 64 or more is not
+    /// a CPU of the topology and no caller gives it; the check is only a
+    /// defence, which adds nothing.
     pub fn join(&mut self, cpu: u32) {
         if cpu < RECORD_CPUS {
             self.cpus |= 1 << cpu;

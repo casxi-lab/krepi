@@ -205,8 +205,9 @@ fn an_allocator_of_255_gives_asids_1_to_255() {
 }
 
 /// `Space::new` starts with an empty CPU record; `join` sets the bit of its
-/// CPU once, keeps the others, and adds nothing for a CPU number of 64 or
-/// more.
+/// CPU once and keeps the others. A number of 64 or more, which no caller
+/// gives since it is not a CPU of the topology, adds nothing: the defence of
+/// the check.
 #[test]
 fn join_adds_one_cpu_to_the_record() {
     let mut space = Space::new(token(5, 7));
