@@ -4279,13 +4279,23 @@ JSON parser and printer of Lean core, `Lean.Data.Json.Parser` and
 table, none until `ObjectTable::new` succeeds; the write-set buffer and the
 audit counters of one CPU; and the values of its handles, the references
 that `occupy` returned and the free quota records, which the operation
-`record` makes with every limit and usage 0. Each of the 19 entries of the
+`record` makes with every limit and usage 0 and the operation
+`start_record` in the starting state of the record of a process,
+`QuotaRecord.start` of the specification. A later `ObjectTable::new` that
+would succeed is not run (`table`), since
+[a boot builds its table once](domains/objects-capabilities/objects/contract.md#object-kinds-and-pools);
+one that the contract refuses answers its error. Each of the 19 entries of
+the
 [entry table](domains/objects-capabilities/objects/contract.md#entry-points)
-runs the definition of the specification that states it. The quota entries
-take free records, never the records of the copies of a buffer. The
-specification takes the sizes of the items of the eight allocations and
-their owner identities as parameters, and the request gives them; the
-storage of `ObjectTable::new` is the number of slots of each carved pool.
+runs the definition of the specification that states it. `seq`, `record`
+and `start_record` are operations of the driver, not entries; the starting
+state of the code is private to its table, so the host side answers
+`start_record` with a record of the same value that its test code writes.
+The quota entries take free records, never the records of the copies of a
+buffer. The specification takes the sizes of the items of the eight
+allocations and their owner identities as parameters, and the request gives
+them; the storage of `ObjectTable::new` is the number of slots of each
+carved pool.
 
 The executable `krepiDrtObjects` of `verification/lakefile.toml` has the
 driver as its root module. Without arguments it answers each line of
@@ -4311,19 +4321,21 @@ runs it. Locally that is the `darwin-arm64` installation at
 `artifacts/formal/tools`; in the [pinned image](#image-pin) it is
 `/opt/krepi-formal`, in a container with the flags of the gate. The image
 has no C compiler of the system: Lake compiles the C of the modules with the
-`clang` of the Lean toolchain and links with its `ld.lld`.
+`clang` of the Lean toolchain and links with its `ld.lld`. In the same way
+`lake build --wfail Krepi.SpecTests.Objects.DrtTests` builds the driver and
+runs its self-tests.
 
 ### Requests and responses
 
 A request is one line, a JSON object of exactly two keys: `op`, the name of
-an operation, and `args`, an object of exactly its arguments. The response
-is one line, a JSON object of `state`, the
-[canonical text](#canonical-text) of the world after the request, and one
-of `ok`, an object of the fields of the result, `err`, the name of the
-error of the entry as the contract writes it, such as `StaleReference`, or
-`bad`, why the request was not run. A refused entry changes nothing but
-`commit`, which empties the buffer in both outcomes; a request that is not
-run changes nothing.
+an operation, and `args`, an object of exactly its arguments; a key given
+twice counts once, with its last value. The response is one line, a JSON
+object of `state`, the [canonical text](#canonical-text) of the world after
+the request, and one of `ok`, an object of the fields of the result, `err`,
+the name of the error of the entry as the contract writes it, such as
+`StaleReference`, or `bad`, why the request was not run. A refused entry
+changes nothing but `commit`, which empties the buffer in both outcomes; a
+request that is not run changes nothing.
 
 | `op` | `args` | `ok` |
 | --- | --- | --- |
@@ -4332,8 +4344,8 @@ run changes nothing.
 | `Capacities::root_limits` | `capacities`, `committed`, `loaded` | `limits` |
 | `ObjectTable::new` | `capacities`, `first`, `storage` | None; the world takes the table |
 | `ObjectTable::resolve` | `reference`, `kind` | `slot` |
-| `ObjectTable::choose` | `pool`, a number, `class` | `slot`, a number |
-| `ObjectTable::occupy` | `pool`, a number, `slot`, `owner` | `handle`, `reference` |
+| `ObjectTable::choose` | `pool`, a pool number, `class` | `slot`, a slot number |
+| `ObjectTable::occupy` | `pool`, a pool number, `slot`, a slot number, `owner` | `handle`, `reference` |
 | `ObjectTable::release` | `reference`, `kind` | None |
 | `QuotaRecord::check` | `record`, `item`, `n` | None |
 | `QuotaRecord::charge`, `QuotaRecord::credit` | `record`, `item`, `n`, `class` | None |
@@ -4343,42 +4355,60 @@ run changes nothing.
 | `WriteSet::stage` | `key` | None |
 | `WriteSet::commit` | `point` | None |
 | `WriteSet::discard` | None | None |
-| `ObjectTable::counts` | `pool`, a name | `counts` |
+| `ObjectTable::counts` | `pool`, a pool name | `counts` |
 | `QuotaRecord::usage` | `record`, `item` | `usage` |
 | `seq` | `seed`, a number | None; the world is empty |
-| `record` | None | `handle`, of a new free record |
+| `record` | None | `handle`, of a new free record of 0 |
+| `start_record` | `capability_slots`, `table_pool` | `handle`, of a new free record in the starting state of a process |
 
 The names of the entries are those of the entry table and the keys the
 parameter names of their functions, with `sizes` and `owners`, the
-parameters of the specification that the code fixes. A number is a JSON
-number and every other value a JSON string, with no white space and no
-`=`:
+parameters of the specification that the code fixes; `seq`, `record` and
+`start_record` are operations of the driver, and the keys of
+`start_record` are the parameters of `QuotaRecord.start`. The values of
+`free`, `table_pool`, `cpus`, `others`, `committed`, `loaded`, `first`,
+`n`, `share`, `seed` and `capability_slots`, of `pool` in `choose` and
+`occupy`, of `slot` in `occupy` and of `slot` in the result of `choose` are
+JSON numbers; every other value is a JSON string, with no white space and
+no `=`:
 
 | Value | Form |
 | --- | --- |
-| Number | Decimal digits |
+| Number | Decimal digits, below $2^{64}$, and a slot number and each of the twelve fields of the capacity record below $2^{32}$; a number beyond its bound is `args`. The numbers in strings, joined by `/` in `capacities`, `storage`, `limits`, `sizes` and `owners` or in a reference or a key, are the same |
 | `bytes` | Two lowercase hexadecimal digits for each byte |
-| `reference` | `r<pool>:<slot>:<generation>`; as an argument also `h<n>`, the handle of a reference |
+| `reference` | `r<pool number>:<slot number>:<generation>`; as an argument also `h<n>`, the handle of a reference |
 | `owner` | `kernel`, or a reference |
 | `record`, `parent`, `child`, `handle` | `h<n>`, the handle of a free record or of a reference, numbered from 0 in the order of their making |
-| `pool`, `kind`, `class`, `item` | The names of the [vector notation](domains/objects-capabilities/objects/specification.md#vector-notation): `process` to `device_grant`, `reply`, `vm_region`, `ordinary`, `control`, `child_processes` to `page_table_pages` |
-| `key` | `slot:<pool>:<slot>`, `counts:<pool>`, `kernel` or `other:<n>` |
+| `pool` of `counts`, `kind`, `class`, `item` | A pool name, in the order of the pool numbers `process`, `thread`, `endpoint`, `notification`, `device_directory` or `device_grant`; a kind, one of these six, `reply` or `vm_region`; a class, `ordinary` or `control`; an item, in the order of a record `child_processes`, `endpoints`, `notifications`, `capability_slots`, `committed_pages`, `loaded_pages` or `page_table_pages`, and for `QuotaRecord::split` one of these five other than `capability_slots` and `page_table_pages`. They are the names of the [replay](../verification/Krepi/SpecTests/Objects/Replay.lean) of the test vectors |
+| `key` | `slot:<pool name>:<slot number>`, `counts:<pool name>`, `kernel` or `other:<n>` |
 | `point` | `none`, or `armed` |
 | `capacities` | The twelve fields of the capacity record in their order, the pages of a table pool and the CPUs, joined by `/` |
 | `storage`, `limits` | The five carved pools, or the five split items, in their order, joined by `/` |
-| `sizes`, `owners` | The nine sizes of `Sizes`, or the eight identities of `OwnerIds`, in their order, joined by `/` |
+| `sizes` | The nine sizes of `Sizes` joined by `/`: the bytes of a slot of the process, thread, endpoint, notification and device grant pools, of an entry of a capability table, of a row of a VM region table and of the buffer of one CPU, and of a page |
+| `owners` | The eight identities of `OwnerIds` joined by `/`: those of the allocations of the process, thread, endpoint, notification and device grant pools, of the capability tables, of the VM region tables and of the write-set buffers |
 | `allocations` | `<pages>/<owner>` of the eight allocations, joined by `,` |
-| `slot` | `<state>/<generation>/<record>`, the state `free`, `retired` or the owner of an allocated slot |
+| `slot` of `resolve` | `<state>/<generation>/<record>`, the state `free`, `retired` or the owner of an allocated slot |
 | `counts` | `<free>/<allocated>/<retired>` |
 | `usage` | `<limit>.<ordinary>.<control>` |
 
 A record is its seven items in their order, `<limit>.<ordinary>.<control>`
 each, joined by `,`. The reasons of `bad` are `line`, a line that is not
-such an object; `op`, an unknown operation; `args`, keys that are not those
-of the operation or a value that is not of its form; `table`, an entry of
-the table or of the buffer before `ObjectTable::new`; and `handle`, a
-handle of no value or of another value, or one record as both parent and
-child.
+such an object or that writes a number other than in decimal digits; `op`,
+an unknown operation; `args`, keys that are not those of the operation or a
+value that is not of its form; `table`, `WriteSet::stage`,
+`WriteSet::commit` or an entry of `ObjectTable` other than
+`ObjectTable::new` before there is a table, or an `ObjectTable::new` that
+would succeed while there is a table; and `handle`, a handle of no value or
+of another value, or one record as both parent and child.
+`WriteSet::discard` takes no table and runs before one.
+
+**Sequences.** The sequences of the tests start from the empty world and
+build one table. `Capacities::allocations` and `Capacities::root_limits`
+take only capacities that `objects::validate_capacities` gave with the same
+`sizes`, for `allocations` a
+[premise](domains/objects-capabilities/objects/proof.md#premises) of its
+proof; `sizes` are the constants of the core, and `owners` distinct owner
+identities.
 
 ### Canonical text
 
@@ -4386,24 +4416,30 @@ The canonical text of a world is one line of segments separated by single
 spaces, each a fixed prefix, `=` and its content, in this order:
 
 1. with a table, for each pool in the order of the pool numbers,
-   `pool=<number>:` and its slots by slot number, `<state>/<generation>`
-   joined by `;`;
+   `pool=<pool number>:` and its slots by slot number,
+   `<state>/<generation>/<record>` joined by `;`;
 2. with a table, `counts=` and the counts of the six pools in that order,
    joined by `;`;
-3. `ws=` and the entries of the buffer in the order of staging,
+3. with a table, `kernel=` and the record of the kernel domain;
+4. `ws=` and the entries of the buffer in the order of staging,
    `<key>><copy>` joined by `;`, where a copy is a slot, counts, a record or
    `none`;
-4. `audit=` and the counters of the six pools,
+5. `audit=` and the counters of the six pools,
    `<occupied>/<released>` joined by `;`;
-5. `records=` and the free records by handle number, `h<n>:<record>`
+6. `records=` and the free records by handle number, `h<n>:<record>`
    joined by `;`.
 
 The values have the forms of the table above, and a list without items
-leaves its content empty. After `ObjectTable::new` of a record of every
-capacity 1 and every reserve 0 from the first pool number 1 it is:
+leaves its content empty. The slots and the kernel domain have their
+records, as the copies of the buffer do, so a record that `commit` writes
+back differs at that step. The text leaves out the capacities of the table,
+which later responses show, such as the slot that `choose` gives, so a
+difference in them shows at a later step. After `ObjectTable::new` of a
+record of every capacity 1 and every reserve 0 from the first pool number
+1 it is:
 
 ```text
-pool=1:free/1 pool=2:free/1 pool=3:free/1 pool=4:free/1 pool=5:kernel/1 pool=6:free/1 counts=1/0/0;1/0/0;1/0/0;1/0/0;0/1/0;1/0/0 ws= audit=0/0;0/0;0/0;0/0;0/0;0/0 records=
+pool=1:free/1/0.0.0,0.0.0,0.0.0,0.0.0,0.0.0,0.0.0,0.0.0 pool=2:free/1/0.0.0,0.0.0,0.0.0,0.0.0,0.0.0,0.0.0,0.0.0 pool=3:free/1/0.0.0,0.0.0,0.0.0,0.0.0,0.0.0,0.0.0,0.0.0 pool=4:free/1/0.0.0,0.0.0,0.0.0,0.0.0,0.0.0,0.0.0,0.0.0 pool=5:kernel/1/0.0.0,0.0.0,0.0.0,0.0.0,0.0.0,0.0.0,0.0.0 pool=6:free/1/0.0.0,0.0.0,0.0.0,0.0.0,0.0.0,0.0.0,0.0.0 counts=1/0/0;1/0/0;1/0/0;1/0/0;0/1/0;1/0/0 kernel=0.0.0,0.0.0,0.0.0,0.0.0,0.0.0,0.0.0,0.0.0 ws= audit=0/0;0/0;0/0;0/0;0/0;0/0 records=
 ```
 
 ## Statements and proofs
