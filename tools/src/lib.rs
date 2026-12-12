@@ -11,6 +11,8 @@
 //! of these tools per platform, and the fault symbolization behind `cargo
 //! xtask symbolize`, which resolves the addresses of a fault record against
 //! the ELF of its image with the `llvm-objdump` of the pinned toolchain.
+//! For the test image that boots the root it builds the boot bundle of the
+//! root program and checks the disassembly of the return to EL0.
 //!
 //! The library runs on the development host and in CI, both Unix hosts. It
 //! is not part of any krepi image and never runs the files that it reads on
@@ -19,7 +21,9 @@
 #[cfg(not(unix))]
 compile_error!("krepi-tools runs on Unix hosts only");
 
+pub mod bundle;
 pub mod console;
+pub mod disassembly;
 pub mod elf;
 pub mod qemu;
 pub mod qemu_boot;

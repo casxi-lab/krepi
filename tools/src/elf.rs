@@ -349,6 +349,62 @@ pub fn parse_elf(data: Vec<u8>) -> Result<ElfSnapshot, Failure> {
     })
 }
 
+/// A load segment of an ELF file: its flags, `PF_X` 1, `PF_W` 2 and `PF_R`
+/// 4, its virtual address, the start of its bytes in the file and its sizes
+/// in the file and in memory.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct LoadSegment {
+    pub flags: u32,
+    pub address: u64,
+    pub offset: u64,
+    pub file_bytes: u64,
+    pub memory_bytes: u64,
+}
+
+/// The entry address and the load segments, in the order of the program
+/// headers, of the little-endian AArch64 ELF64 executable `data`, of which
+/// only the file header and the program headers are read; each segment's
+/// bytes must lie in the file.
+pub fn load_segments(data: &[u8]) -> Result<(u64, Vec<LoadSegment>), Failure> {
+    require(data.len() <= MAX_ELF_BYTES, || {
+        "ELF exceeds 64 MiB limit".to_string()
+    })?;
+    let r = Reader { data };
+    require(
+        data.len() >= 64 && data[..7] == *b"\x7fELF\x02\x01\x01",
+        || "expected little-endian ELF64".to_string(),
+    )?;
+    require((r.u16(16), r.u16(18)) == (2, 183), || {
+        "expected AArch64 executable".to_string()
+    })?;
+    let (phoff, phsize, phnum) = (r.u64(32), r.u16(54), r.u16(56) as u64);
+    require(
+        phsize == 56 && phnum > 0 && phnum <= 64 && phoff >= 64,
+        || "invalid program headers".to_string(),
+    )?;
+    r.bounded(phoff, 56 * phnum, "program headers")?;
+    let mut segments = Vec::new();
+    for index in 0..phnum {
+        let base = (phoff + 56 * index) as usize;
+        if r.u32(base) != 1 {
+            continue;
+        }
+        let segment = LoadSegment {
+            flags: r.u32(base + 4),
+            offset: r.u64(base + 8),
+            address: r.u64(base + 16),
+            file_bytes: r.u64(base + 32),
+            memory_bytes: r.u64(base + 40),
+        };
+        require(segment.file_bytes <= segment.memory_bytes, || {
+            "invalid load range".to_string()
+        })?;
+        r.bounded(segment.offset, segment.file_bytes, "load segment")?;
+        segments.push(segment);
+    }
+    Ok((r.u64(24), segments))
+}
+
 /// Reads at most `MAX_ELF_BYTES + 1` bytes and parses them.
 pub fn read_elf(path: &Path) -> Result<ElfSnapshot, Failure> {
     use std::io::Read;

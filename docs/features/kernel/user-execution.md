@@ -7,6 +7,10 @@ modules:
   - kernel/src/address_space/asids.rs
   - kernel/src/address_space/directory.rs
   - kernel/src/address_space/pool.rs
+  - kernel/src/context.rs
+  - kernel/arch/src/el0.rs
+  - kernel/arch/src/el0.S
+  - kernel/boards/qemu-virt/src/root.rs
 tests:
   - kernel/src/address_space/tests.rs
   - kernel/src/address_space/tests/asids.rs
@@ -17,7 +21,13 @@ tests:
   - kernel/src/address_space/tests/plan.rs
   - kernel/src/address_space/tests/pool.rs
   - kernel/src/address_space/tests/results.rs
-suites: none
+  - kernel/src/context.rs
+  - kernel/arch/src/el0.rs
+  - kernel/boards/qemu-virt/src/root/tests.rs
+  - kernel/boards/qemu-virt/src/object_table/tests.rs
+  - user/harness/src/lib.rs
+suites:
+  - qemu-boot
 theorems: none
 ---
 
@@ -43,9 +53,10 @@ This feature does not write tables, which the page-tables component does;
 it does not keep the saved context of a thread, which the context
 component does; and it does not create, end or schedule processes, which
 the creation, lifecycle and scheduler components compose from its entries.
-The module of the core holds the values and the checks; the entry from EL0,
-the return to it, the EL0 controls and the boot of the root are not
-implemented yet.
+The module of the core holds the values and the checks; the adapter `el0`
+of the architecture crate holds the entry from EL0, the return to it and
+the EL0 controls, and a test image of QEMU virt boots the root at EL0 from
+its boot bundle. The default images do not enter EL0 yet.
 
 ## Interface
 
@@ -191,6 +202,15 @@ gives as the class `DataAbort` with the cause `DataTranslation`.
   `segment`.
 - `kernel/src/address_space/directory.rs`: `Directory::parse`, `entry`,
   `capacity_record` and `root_plan`, and `BootInfo::new`.
+- `kernel/src/context.rs`: the saved context, so far with the fields and
+  offsets of the entry and the return.
+- `kernel/arch/src/el0.S` and `kernel/arch/src/el0.rs`: `__el0_entry`,
+  `__el0_return`, the weak default `el0_dispatch`, `write_controls`,
+  `load_kernel_tables`, `invalidate_asid` and `asid_fields`.
+- `kernel/boards/qemu-virt/src/root.rs`: the boot of the root on QEMU virt,
+  its storage, the copy of its RW segments and boot information and the
+  publication of its code; the board's boot check of the process capacity
+  is in `object_table.rs`.
 
 ## Verification
 
@@ -211,8 +231,24 @@ gives as the class `DataAbort` with the cause `DataTranslation`.
   information; the examples above; and the 28 frozen
   [vectors](../../domains/memory/address-space/contract.md#legacy-test-vectors)
   that have a case of the component, whose outputs the results test writes.
-  They establish the rules on values in host memory.
-- **QEMU and board.** None yet: no image enters EL0.
+  The tests of the adapter hold the value of `SCTLR_EL1` that it writes and
+  its ASID operands; those of the board the pairing of the RW segments with
+  the private pages, the pages of each mapping and the order of the boot
+  checks of the capacity record; those of the harness its checks of the
+  boot information and the directory. They establish the rules on values
+  in host memory.
+- **Compile-time guards.** The `subset` step of `cargo xtask check` builds
+  two compile-fail cases below `kernel/compile-fail/`: `Asids` and
+  `AsidChoice` deriving `Clone`, which the assertions of the module refuse.
+- **QEMU and board.** The QEMU boot suite (`cargo xtask qemu-boot`, the
+  suite `qemu-boot` of `suites.toml`) boots the test image `root-boot` of
+  QEMU virt three times. It boots the root program of the EL0 test harness
+  from its boot bundle; each transcript must show the publication of the
+  root's code within the bundle, the entry to EL0 at the root entry with the
+  stack top and ASID 1, and the root's five self-checks with no failure, and
+  the three must be identical. The suite also requires the disassembly of
+  `__el0_return` to switch the tables without a TLB invalidation. No board
+  run enters EL0.
 - **Proofs.** The target `address-space` of `verification/targets.json` is
   planned, with the functions of the contract's entry table as its roots;
   its code is extracted and type-checks, and no theorem about it is
@@ -220,9 +256,9 @@ gives as the class `DataAbort` with the cause `DataTranslation`.
 
 ## Limitations
 
-- The entry from EL0 and the return to it, the EL0 controls, the
-  invalidation of an ASID and the boot of the root are not implemented; no
-  image runs code at EL0.
+- Only the test image `root-boot` of QEMU virt runs code at EL0; the
+  default images do not boot the root, and the invalidation of an ASID and
+  the FP/SIMD and TLS state of EL0 are not used.
 - No module of the core composes the entries: the creation, lifecycle and
   dispatch components are not implemented.
 - 16-bit ASIDs are not used: an allocator holds at most 255 ASIDs.
