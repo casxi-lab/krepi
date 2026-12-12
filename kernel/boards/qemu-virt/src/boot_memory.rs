@@ -433,7 +433,7 @@ pub unsafe fn wire(tree: &'static [u8]) -> Wired {
     let base_lower = lower.expose_provenance() as u64;
     let base_direct = direct.expose_provenance() as u64;
     // SAFETY: `wire` runs once, so these are the only references to the two
-    // sets, and the plans below are their only writers. Each set is the first
+    // sets, and the plans below are their only users. Each set is the first
     // field of its `Aligned` static, at offset 0, and its pool the first
     // field of the set, `#[repr(C)]`, so `[base, base + 4096 N)` is its pool,
     // aligned to 4 KiB, whose provenance the lines above exposed. The image
@@ -441,8 +441,8 @@ pub unsafe fn wire(tree: &'static [u8]) -> Wired {
     // address with the MMU off, and with the MMU on through the `ReadWrite`
     // range of the layout that holds the data of the image. Only the plans of
     // `kernel_map` and `direct_map` write the pools, through these handles;
-    // a plan reads an entry only before its own steps write it, and after
-    // the plans the references only read the sets. That argument is not shown
+    // a plan reads an entry only before its own steps write it, and the
+    // references are not used after the plans. That argument is not shown
     // under either aliasing model of Rust, Stacked Borrows or Tree Borrows:
     // each plan holds its shared reference to its set while `apply` stores
     // into the set, and Miri reports undefined behaviour for a host copy of
@@ -485,10 +485,12 @@ pub unsafe fn wire(tree: &'static [u8]) -> Wired {
     // kinds that allow the accesses of the code after the call, and `bits`
     // is what `physical_width` reported. The caches stay off.
     unsafe { mmu::enable(base_lower, base_direct, bits, false) };
-    // The reference to the lower set that the plan reborrowed, shared from
-    // here on: no plan changes the set after the wiring, and the copies of
-    // the set into the tables of each address space only read it.
-    let kernel_tables: &'static Tables<KERNEL_TABLES, false> = set_lower;
+    // SAFETY: a new shared reference, formed from the storage of the lower
+    // set after its plan was executed to its last step, a `Sync`, as
+    // `mmu::Pool::new` asks of a later access; no plan writes the set again,
+    // and the copies of the set into the tables of each address space only
+    // read it.
+    let kernel_tables: &'static Tables<KERNEL_TABLES, false> = unsafe { &(*lower).0 };
     Wired {
         tree: tree_span,
         image,

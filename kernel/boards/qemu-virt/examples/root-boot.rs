@@ -12,14 +12,15 @@
 //! default capacity record of the board, as the bundle holds none, and
 //! carves the storage of the object table, with the root's private
 //! allocation as the pages for other holders; then it carves the table pool
-//! and the private allocation, takes ASID 1 and builds the record of the
-//! root's address space. The image takes the steps of the module
-//! `creation`, which is planned, for the address space and the initial
-//! context: the lower tables of the root, a static of the image, copy the
-//! lower kernel set and map the pages of the root plan. It copies the RW
-//! segments and the boot information into the private pages, publishes the
-//! code of each RX segment, writing `CASXI_PUBLISH start=0x<16> pages=<n>`
-//! with the start of its pages in the bundle and their number, writes the
+//! and the private allocation, takes ASID 1, builds the record of the
+//! root's address space and copies the RW segments and the boot
+//! information into the private pages. The image takes the steps of the
+//! module `creation`, which is planned, for the address space and the
+//! initial context: the lower tables of the root, a static of the image,
+//! copy the lower kernel set and map the pages of the root plan. It
+//! publishes the code of each RX segment, writing
+//! `CASXI_PUBLISH start=0x<16> pages=<n>` with the start of its pages in
+//! the bundle and their number, writes the
 //! initial context of the contract of the context component, x0 to x30 0,
 //! the stack top, the root entry and `PSTATE` `0x340`, writes the EL0
 //! controls and `CASXI_EL0 entry=0x<16> stack=0x<16> asid=<n>`, and enters
@@ -162,12 +163,12 @@ mod image {
             .unwrap_or_else(|error| root::stop(error));
         let choice = asids.choose().unwrap_or_else(|error| root::stop(error));
         let mut space = Space::new(asids.take(choice));
-        let root_base = map_root(&wired, &plan, private.start());
         let info = BootInfo::new(&directory, &[]);
         // SAFETY: the private allocation of the plan was carved and zeroed
         // above and nothing else uses it; the bundle is that of the
         // directory.
         unsafe { root::fill_private(&directory, &plan, bundle, private, &info) };
+        let root_base = map_root(&wired, &plan, private.start());
         root::publish_code(&plan, wired.bundle.start, |start, pages| {
             uart::print(format_args!(
                 "CASXI_PUBLISH start={start:#018x} pages={pages}\n"
@@ -207,13 +208,19 @@ mod image {
     fn map_root(wired: &Wired, plan: &RootPlan, private: u64) -> u64 {
         let slot = &raw mut ROOT_TABLES;
         let base = slot.expose_provenance() as u64;
-        // SAFETY: this function runs once, so this is the only reference to
-        // the root's tables. Their pool is the first field of the static at
-        // offset 0, aligned to 4 KiB, whose provenance the line above
-        // exposed, in the data of the image, which the lower kernel set maps
-        // `ReadWrite` at its physical address; only the plans below write it,
-        // through the pool, and no CPU holds the root's tables.
-        let (tables, mut pool) = unsafe { (&mut (*slot).0, Pool::<KERNEL_TABLES>::new(base)) };
+        // SAFETY: this function runs once, and no CPU holds the root's
+        // tables. Their pool is the first field of the static at offset 0,
+        // aligned to 4 KiB, whose provenance the line above exposed, in the
+        // data of the image, which the lower kernel set maps `ReadWrite` at
+        // its physical address; only the plans below write it, through the
+        // pool. Each reference to the tables below is formed anew from the
+        // static for one plan and is not used after `apply` executes that
+        // plan, as `Pool::new` asks: the copy holds its reference until it is
+        // executed, as the plans of `wire` do, and the steps of `map_page`
+        // borrow nothing.
+        let mut pool = unsafe { Pool::<KERNEL_TABLES>::new(base) };
+        // SAFETY: as above.
+        let tables = unsafe { &mut (*slot).0 };
         let Ok(copy) =
             tables.clone_kernel_from(wired.kernel_tables, wired.kernel_base, base, wired.bits)
         else {
@@ -225,6 +232,8 @@ mod image {
                 let physical = root::physical_page(mapping, page, wired.bundle.start, private);
                 let address = mapping.address + page * 0x1000;
                 let kind = root::kind(mapping.access);
+                // SAFETY: as above.
+                let tables = unsafe { &mut (*slot).0 };
                 let Ok(steps) = tables.map_page(address, physical, kind, base, wired.bits) else {
                     panic!("root tables rejected")
                 };
