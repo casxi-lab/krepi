@@ -38,7 +38,7 @@ mod image {
     use krepi_kernel::objects::{Capacities, ObjectSlot, ObjectTable, ProcessSlot, Storage};
     use krepi_kernel::page_tables::{PhysRange, direct_address};
     use krepi_qemu_virt::boot_memory::{TREE_BASE, Wired, wire};
-    use krepi_qemu_virt::object_table::{self, DEFAULT_CAPACITIES, FIRST_POOL};
+    use krepi_qemu_virt::object_table::{self, DEFAULT_CAPACITIES, FIRST_POOL, OTHER_PAGES};
     use krepi_qemu_virt::{CPU_MODEL, uart};
 
     /// The size of the header of a device tree, which holds its
@@ -221,7 +221,7 @@ mod image {
         // direct map, which maps every usable range `ReadWrite`; the free
         // pages of the page ownership table are used by nothing else, and
         // `tree` is the tree of the wiring.
-        let carved = unsafe { object_table::carve(tree, memory, &record) };
+        let carved = unsafe { object_table::carve(tree, memory, &record.encode(), OTHER_PAGES) };
         let [
             processes,
             threads,

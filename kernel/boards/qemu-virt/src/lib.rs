@@ -2,7 +2,8 @@
 //! console, the wiring of the interrupt controller and the timer, the boot
 //! wiring of memory, which builds the boot memory map and the kernel tables
 //! and turns the MMU on, the boot wiring of the object table, which carves
-//! its storage, and the platform parameters of the machine.
+//! its storage, the steps of the boot of the root that the boot wiring
+//! takes, and the platform parameters of the machine.
 //!
 //! Feature: krepi.platform.qemu-virt-boot
 //!
@@ -25,6 +26,7 @@ pub mod boot_memory;
 #[cfg(all(target_arch = "aarch64", target_os = "none"))]
 pub mod irq;
 pub mod object_table;
+pub mod root;
 #[cfg(all(target_arch = "aarch64", target_os = "none"))]
 pub mod uart;
 
