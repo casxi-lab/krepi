@@ -205,19 +205,21 @@ def allocationsText (as : List Allocation) : String :=
 /-! ## The canonical text -/
 
 /-- The canonical text of a world: with a table, a segment
-`pool=<number>:<slots>` for each pool in the order of the pool numbers, its
-slots `<state>/<generation>` joined by `;`, and `counts=` with the counts of
-the six pools joined by `;`; then `ws=` with the entries of the buffer in
-their order, `<key>><copy>` joined by `;`; `audit=` with the counters of the
-six pools, `<occupied>/<released>` joined by `;`; and `records=` with the
-free records by handle number, `h<n>:<record>` joined by `;`. -/
+`pool=<pool number>:<slots>` for each pool in the order of the pool numbers,
+its slots `<state>/<generation>/<record>` joined by `;`, `counts=` with the
+counts of the six pools joined by `;`, and `kernel=` with the record of the
+kernel domain; then `ws=` with the entries of the buffer in their order,
+`<key>><copy>` joined by `;`; `audit=` with the counters of the six pools,
+`<occupied>/<released>` joined by `;`; and `records=` with the free records
+by handle number, `h<n>:<record>` joined by `;`. It leaves out the
+capacities of the table. -/
 def canonical (w : World) : String :=
   let pools := match w.table with
     | none => []
     | some t =>
-      Pool.all.map (fun p => s!"pool={t.numberNat p}:" ++
-          ";".intercalate ((t.pools.get p).slots.map fun s => s!"{slotStateText s.state}/{s.generation}")) ++
-        ["counts=" ++ ";".intercalate (Pool.all.map fun p => countsText (t.counts p))]
+      Pool.all.map (fun p => s!"pool={t.numberNat p}:" ++ ";".intercalate ((t.pools.get p).slots.map slotText)) ++
+        ["counts=" ++ ";".intercalate (Pool.all.map fun p => countsText (t.counts p)),
+          "kernel=" ++ recordText t.kernel]
   let audit := Pool.all.map fun p => s!"{(w.audit.get p).occupied}/{(w.audit.get p).released}"
   let records := w.held.toList.zipIdx.filterMap fun
     | (.record r, n) => some s!"h{n}:{recordText r}"

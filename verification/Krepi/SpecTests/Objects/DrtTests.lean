@@ -63,15 +63,53 @@ def BYTES : String :=
   "0200000002000000010000000100000001000000010000000100000000000000" ++
     "00000000000000000000000000000000"
 
-/-- The pools of the table of two process and two thread slots and one slot
-of each other carved pool from the first pool number 1, with process slot 0
-`p` and its counts `c`. -/
-def pools (p c : String) : String :=
-  "pool=1:" ++ p ++ ";free/1 pool=2:free/1;free/1 pool=3:free/1 pool=4:free/1 pool=5:kernel/1 " ++
-    "pool=6:free/1 counts=" ++ c ++ ";2/0/0;1/0/0;1/0/0;0/1/0;1/0/0"
+/-- `ObjectTable::new` of the table of two process and two thread slots, one
+slot of each other carved pool, one capability slot and one VM region, from
+the first pool number 1. -/
+def NEW : String :=
+  r#"{"op":"ObjectTable::new","args":{"capacities":"2/2/1/1/1/1/1/0/0/0/0/0/32/1","first":1,"storage":"2/2/1/1/1"}}"#
 
-/-- The pools after `ObjectTable::new`. -/
-def FRESH : String := pools "free/1" "2/0/0"
+/-- `WriteSet::stage` of the key `k`. -/
+def stage (k : String) : String := r#"{"op":"WriteSet::stage","args":{"key":""# ++ k ++ r#""}}"#
+
+/-- `WriteSet::commit` at the point `p`. -/
+def commit (p : String) : String := r#"{"op":"WriteSet::commit","args":{"point":""# ++ p ++ r#""}}"#
+
+/-- `ObjectTable::resolve` of the reference `r` to a process. -/
+def resolve (r : String) : String :=
+  r#"{"op":"ObjectTable::resolve","args":{"reference":""# ++ r ++ r#"","kind":"process"}}"#
+
+/-- The occupation of process slot 0 by the kernel domain after the staging
+of the slot and of the counts of its pool. -/
+def OCCUPY : List String :=
+  [stage "slot:process:0", stage "counts:process",
+    r#"{"op":"ObjectTable::occupy","args":{"pool":1,"slot":0,"owner":"kernel"}}"#]
+
+/-- A free slot at generation 1. -/
+def FREE : String := "free/1/" ++ ZERO
+
+/-- The slot of a process of the kernel domain at generation 1. -/
+def OWNED : String := "kernel/1/" ++ START
+
+/-- The world of that table with process slot 0 `p`, its counts `c`, the
+buffer `ws`, the audit counters `a` of the process pool and no free
+record. -/
+def world (p c ws a : String) : String :=
+  "pool=1:" ++ p ++ ";" ++ FREE ++ " pool=2:" ++ FREE ++ ";" ++ FREE ++ " pool=3:" ++ FREE ++ " pool=4:" ++
+    FREE ++ " pool=5:kernel/1/" ++ ZERO ++ " pool=6:" ++ FREE ++ " counts=" ++ c ++
+    ";2/0/0;1/0/0;1/0/0;0/1/0;1/0/0 kernel=" ++ ZERO ++ " ws=" ++ ws ++ " audit=" ++ a ++
+    ";0/0;0/0;0/0;0/0;0/0 records="
+
+/-- The world after `NEW`. -/
+def FRESH : String := world FREE "2/0/0" "" "0/0"
+
+/-- The copies of process slot 0, `s`, and of the counts of its pool, `c`. -/
+def copies (s c : String) : String := "slot:process:0>" ++ s ++ ";counts:process>" ++ c
+
+/-- The responses to `OCCUPY` from `FRESH`, with the handle `h`. -/
+def occupied (h : String) : List String :=
+  [ok "" (world FREE "2/0/0" ("slot:process:0>" ++ FREE) "0/0"), ok "" (world FREE "2/0/0" (copies FREE "2/0/0") "0/0"),
+    ok (r#""handle":""# ++ h ++ r#"","reference":"r1:0:1""#) (world FREE "2/0/0" (copies OWNED "1/1/0") "0/0")]
 
 /-- The canonical text of a world of the two free records `h0` and `h1`
 alone. -/
@@ -80,29 +118,13 @@ def records (h0 h1 : String) : String := EMPTY ++ "h0:" ++ h0 ++ ";h1:" ++ h1
 -- The creation of a process, owned by the kernel domain, at generation 1:
 -- the first slot of the ordinary range, its start record, one slot moved
 -- from free to allocated, one occupied slot in the audit counters.
-#guard session
-  [r#"{"op":"ObjectTable::new","args":{"capacities":"2/2/1/1/1/1/1/0/0/0/0/0/32/1","first":1,"storage":"2/2/1/1/1"}}"#,
-    r#"{"op":"ObjectTable::choose","args":{"pool":1,"class":"ordinary"}}"#,
-    r#"{"op":"WriteSet::stage","args":{"key":"slot:process:0"}}"#,
-    r#"{"op":"WriteSet::stage","args":{"key":"counts:process"}}"#,
-    r#"{"op":"ObjectTable::occupy","args":{"pool":1,"slot":0,"owner":"kernel"}}"#,
-    r#"{"op":"WriteSet::commit","args":{"point":"none"}}"#,
-    r#"{"op":"ObjectTable::resolve","args":{"reference":"h0","kind":"process"}}"#,
-    r#"{"op":"ObjectTable::resolve","args":{"reference":"r1:0:2","kind":"process"}}"#,
-    r#"{"op":"WriteSet::stage","args":{"key":"kernel"}}"#] ==
-  [ok "" (FRESH ++ " " ++ EMPTY),
-    ok r#""slot":0"# (FRESH ++ " " ++ EMPTY),
-    ok "" (FRESH ++ " ws=slot:process:0>free/1/" ++ ZERO ++ " " ++ AUDIT ++ " records="),
-    ok "" (FRESH ++ " ws=slot:process:0>free/1/" ++ ZERO ++ ";counts:process>2/0/0 " ++ AUDIT ++
-      " records="),
-    ok r#""handle":"h0","reference":"r1:0:1""#
-      (FRESH ++ " ws=slot:process:0>kernel/1/" ++ START ++ ";counts:process>1/1/0 " ++ AUDIT ++
-        " records="),
-    ok "" (pools "kernel/1" "1/1/0" ++ " ws= audit=1/0;0/0;0/0;0/0;0/0;0/0 records="),
-    ok (r#""slot":"kernel/1/"# ++ START ++ r#"""#)
-      (pools "kernel/1" "1/1/0" ++ " ws= audit=1/0;0/0;0/0;0/0;0/0;0/0 records="),
-    err "StaleReference" (pools "kernel/1" "1/1/0" ++ " ws= audit=1/0;0/0;0/0;0/0;0/0;0/0 records="),
-    ok "" (pools "kernel/1" "1/1/0" ++ " ws=kernel>" ++ ZERO ++ " audit=1/0;0/0;0/0;0/0;0/0;0/0 records=")]
+#guard
+  let made := world OWNED "1/1/0" "" "1/0"
+  session ([NEW, r#"{"op":"ObjectTable::choose","args":{"pool":1,"class":"ordinary"}}"#] ++ OCCUPY ++
+    [commit "none", resolve "h0", resolve "r1:0:2", stage "kernel"]) ==
+  [ok "" FRESH, ok r#""slot":0"# FRESH] ++ occupied "h0" ++
+    [ok "" made, ok (r#""slot":""# ++ OWNED ++ r#"""#) made, err "StaleReference" made,
+      ok "" (world OWNED "1/1/0" ("kernel>" ++ ZERO) "1/0")]
 
 -- Check 5 of the record of that table with the sizes of the core: 11 pages
 -- of the eight allocations and 64 of two table pools fit 75 free pages and
