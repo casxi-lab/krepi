@@ -161,7 +161,8 @@ never moved into the trusted boundary to close a gap.
 | `verification/qualification/calibration/` | The [calibration target](#calibration-target): a workspace with a root package and a member, its Lake project with its statements and proofs, its registries, shard plan and lanes, and the lists of survivors of its source mutants in `mutants/` | Present |
 | `verification/mutants/` | The list of survivors of the source mutants of each target that has one, `<target>.json` ([source mutants and survivors](#source-mutants-and-survivors)) | Present for `fdt`, `page-tables` and `objects` |
 | `verification/vectors/` | The frozen test vectors of the components whose contracts name them, one file for each component ([test vectors](#test-vectors)) | Present |
-| `xtask/src/formal/` | The commands of `cargo xtask formal` | `toolchain-check`, `run`, `guard`, `check`, `mutants`, `vectors`, `canary`, `impact`, `merge` and `receipt` present, the others planned |
+| `verification/drt/` | The corpus of the differential random tests: their seeds, the specification mutants and the sequences that exposed a defect ([differential random tests](#differential-random-tests)) | Planned |
+| `xtask/src/formal/` | The commands of `cargo xtask formal` | `toolchain-check`, `run`, `guard`, `check`, `mutants`, `vectors`, `drt`, `canary`, `impact`, `merge` and `receipt` present, the others planned |
 
 Generated Lean, extraction outputs, logs and receipts go to the ignored
 `artifacts/formal/` directory, and the Lake build directory
@@ -206,6 +207,14 @@ without a receipt, and keeps all of it: `logs/`, and in `work/` the
 home and temporary directories, its stage, the vector file `vectors` and
 the result file `results` of the replay; the host tests write their result
 files below `artifacts/formal/vectors/` ([test vectors](#test-vectors)).
+A run of `cargo xtask formal drt` has one as well and keeps all of it:
+`logs/`, and in `work/` the copy `kernel/` of the kernel workspace with
+the implementation mutant and its target directory `kernel-target/`, the
+stages of the two drivers, `stage/` and `stage-spec/`, the requests
+`requests` and the responses `kernel.responses` and `mutant.responses` of
+the host side; with `--image` the container has its own for the stages,
+the requests and the responses
+([comparison and negatives](#comparison-and-negatives)).
 The jobs of the toolchain canary keep their trees, downloads and records
 below `artifacts/canary/`, the parts that its verdict reads below
 `artifacts/canary/parts/`, and their image builds, as the image workflows
@@ -752,6 +761,7 @@ The commands of `cargo xtask formal` follow the design of the gate.
 `cargo xtask formal toolchain-check`, `cargo xtask formal run`,
 `cargo xtask formal guard`, `cargo xtask formal check`,
 `cargo xtask formal mutants`, `cargo xtask formal vectors`,
+`cargo xtask formal drt`,
 `cargo xtask formal canary`, `cargo xtask formal impact`,
 `cargo xtask formal merge` and `cargo xtask formal receipt` exist; the
 others are planned.
@@ -763,6 +773,7 @@ others are planned.
 | `cargo xtask formal guard --event PATH` | Checks a pull request, given by the JSON of its `pull_request` event, against the rules for changes of statements, proofs, sources and registries ([guard](#guard)) |
 | `cargo xtask formal check [--write] [--calibration]` | The inventory of the production functions against the `proves` and `unclosed` lists of the targets and against `open.json`, which it compares with what the contracts give, the rules of the registry ([proof targets](#proof-targets)) and of the waiver record ([waivers](#waivers)), the lists of survivors ([source mutants and survivors](#source-mutants-and-survivors)), the shard plan and the budget of each shard ([shard plan and disk guard](#shard-plan-and-disk-guard)), the lanes ([lanes](#lanes)) and the refusal of what the gate does not support yet ([legacy inventory and admission](#legacy-inventory-and-admission)); `--write` first writes `open.json`, and `--calibration` checks the calibration target, which no contract describes. It runs no tool and proves nothing |
 | `cargo xtask formal vectors [DOMAIN/COMPONENT]` | Replays the test vectors of a component's contract, or of each component whose contract names a replay, through its specification with the pinned Lean and compares the results line by line with those that its Rust host tests wrote ([test vectors](#test-vectors)). It writes no receipt and proves nothing |
+| `cargo xtask formal drt [--seed S] [--sequences N] [--image] [--kernel EXE --mutant EXE]` | Runs the [differential random tests](#differential-random-tests) of `objects`: `N` sequences from the seed `S`, 200 from 0 by default, made with the driver of the specification, answered by the host side and compared step by step, with the two negatives; `--image` runs them in a container of the pinned image on the test executables built on the host, as CI does, and `--kernel` and `--mutant` take the two test executables built. It writes no receipt and proves nothing |
 | `cargo xtask formal canary STEP [--outcomes TEXT]` | Runs one step of the toolchain canary on what its jobs fetched and built: give the rows of the run and their `limits` from the registry, `resolve` and `derive` the tool manifest of Aeneas main, check that the `patch` applies, `fill` the switch export and the statement hash, or conclude the run with its `verdict` from what its parts left and, with `--outcomes`, the result of the job `canary limits` ([toolchain canary](#toolchain-canary)). It fetches nothing and proves nothing |
 | `cargo xtask formal mutants TARGET [--operator NAME]... [--part I/K] [--calibration] [--keep]` | Reads the qualification receipt of its CI run, then generates the source mutants of a formal target with every operator, or those named, with `--part` only an interval of those of one operator, runs each through a run of the gate on the target and writes the list of its survivors ([source mutants and survivors](#source-mutants-and-survivors)); `--calibration` takes a target of the calibration, and `--keep` keeps the work directory of the run, as for `run` |
 | `cargo xtask formal impact --base REV` | Lists, one item per line, the merge base of `REV` and `HEAD`, each path changed since with its Git status, without rename detection, the decision, `unaffected` when no changed path lies within a [gate input](#gate-inputs-and-snapshot) and `affected` otherwise, and the registered targets that the change affects, with their states: every target when an input of extraction changed, and otherwise each whose entry in `verification/targets.json` changed and each with a changed file of its `proof_modules`. A registry that cannot be read at the merge base, as after a change of its schema, counts as one without targets, so that every target is listed, after a line `unreadable verification/targets.json at the merge base: <why>`. Paths, names and that reason are printed escaped, so that none splits a line. It decides nothing, and exits with 1 only on a base that is not a revision or when Git or the registry at the head cannot be read |
@@ -4268,9 +4279,13 @@ compare them after each step
 ([layout](conventions/testing.md#layout)). For the `objects` component the
 Lean side is a driver on the statement side,
 [`Krepi.SpecTests.Objects.Drt`](../verification/Krepi/SpecTests/Objects/Drt.lean),
-with its self-tests in `Krepi.SpecTests.Objects.DrtTests`; the host side in
-`kernel/src/objects/tests/`, the generator and the comparison in `xtask`,
-and their run in CI are planned.
+with its self-tests in `Krepi.SpecTests.Objects.DrtTests`. The host side is
+a test of the kernel library ([host side](#host-side)), and
+`cargo xtask formal drt` makes the sequences ([generator](#generator)),
+compares the two sides ([comparison and negatives](#comparison-and-negatives))
+and runs in CI ([DRT in CI](#drt-in-ci)). The corpus of seeds in
+`verification/drt/`, its replay in this step and the runs of the nightly
+line are planned.
 
 ### Driver
 
@@ -4442,6 +4457,114 @@ record of every capacity 1 and every reserve 0 from the first pool number
 ```text
 pool=1:free/1/0.0.0,0.0.0,0.0.0,0.0.0,0.0.0,0.0.0,0.0.0 pool=2:free/1/0.0.0,0.0.0,0.0.0,0.0.0,0.0.0,0.0.0,0.0.0 pool=3:free/1/0.0.0,0.0.0,0.0.0,0.0.0,0.0.0,0.0.0,0.0.0 pool=4:free/1/0.0.0,0.0.0,0.0.0,0.0.0,0.0.0,0.0.0,0.0.0 pool=5:kernel/1/0.0.0,0.0.0,0.0.0,0.0.0,0.0.0,0.0.0,0.0.0 pool=6:free/1/0.0.0,0.0.0,0.0.0,0.0.0,0.0.0,0.0.0,0.0.0 counts=1/0/0;1/0/0;1/0/0;1/0/0;0/1/0;1/0/0 kernel=0.0.0,0.0.0,0.0.0,0.0.0,0.0.0,0.0.0,0.0.0 ws= audit=0/0;0/0;0/0;0/0;0/0;0/0 records=
 ```
+
+### Host side
+
+The ignored test `objects::tests::drt::answers_the_requests` of the kernel
+library answers the requests of the file that `KREPI_DRT_INPUT` names, one
+per line, and writes the responses to the file that `KREPI_DRT_OUTPUT`
+names; `cargo test` alone lists it as ignored. A request is `seq <seed>` or
+`op <operation>` followed by ` <key>=<value>` for each argument, the values
+in the forms of the table above; a response is two lines: `ok` followed by
+` <key>=<value>` for each field of the result, `err <name>` or
+`bad <reason>`, then `state ` and the canonical text. The host side starts
+a new sequence from the empty world at each `seq` line, even one whose
+seed is bad, builds one table and numbers the references and free records
+as the driver does, answers `bad` to an `op` request with the same reasons
+and changes nothing then, a repeated key being `args`, and flushes each
+response before it answers the next, so that a panic leaves the responses
+up to the step before. It answers `start_record` with the starting record
+that `occupy` writes into the copy of a process slot, written out in the
+test code, which a self-test compares with that copy. `sizes` and `owners`
+other than the constants of the core and a storage of 65,536 slots or more
+are `args`. Its self-tests in `objects::tests::drt::cases` run each entry
+and operation, the reasons of `bad` and the line format with the other
+tests of the library.
+
+### Generator
+
+`cargo xtask formal drt` makes the sequences with the driver as its
+oracle: after each request it reads the handles of the result and, from
+the canonical text, the state and generation of each slot, the keys of
+the buffer and the free records, and chooses the next request from them,
+so it models no entry itself. Sequence `i` of a run from the seed `S` has
+the seed `S + i`, which seeds the generator SplitMix64 of xtask
+([determinism](conventions/testing.md#determinism-and-time)); no clock is
+read, so a seed gives the same requests on every host.
+
+A random sequence has a uniform number of 1 to 64 steps after `seq`. At
+each step the generator aims, with probability 10 %, at a call that the
+contract refuses, of an entry that can be refused in the world, and makes
+a legal step otherwise: a table of small capacities, one to three slots
+in most pools and reserves of 0 or 1; occupations planned as `choose`,
+the slot and the counts staged, `occupy` and sometimes the slot staged
+again and `commit`; releases planned in the same way, which half the time
+when it aims at a refusal release a released reference whose slot is
+allocated again; stages of new and of held keys, resolves, counts, quota
+entries on free records, `commit` and `discard`. `Capacities::allocations`
+and `Capacities::root_limits` take only capacities that
+`objects::validate_capacities` gave in the sequence, and a sequence builds
+one table, as the [sequences](#requests-and-responses) of the driver
+require.
+
+`WriteSet::stage` refuses a new key only in a full buffer of $W = 64$
+keys: the table and 65 distinct keys, 66 steps after `seq`, more than a
+random sequence has. So one sequence in 32, chosen by its seed, is a fill
+sequence instead: `ObjectTable::new`, 64 distinct keys and a 65th, which
+`WriteSetFull` refuses. The summary counts the fill sequences apart, and
+both shares, of the steps that aimed at a refusal and of the answers that
+are errors, count only the random sequences.
+
+### Comparison and negatives
+
+The command builds the test executable of the kernel library twice on the
+host, as it is and with the registered mutant `resolve-ignores-generation`
+of the target `objects` in a copy of `kernel/`, and the driver twice, as it
+is and with the specification mutant `stage-frame`, under which
+`WriteSet.stage` takes the copy of the table again for a key that the
+buffer holds
+([specification mutations](domains/objects-capabilities/objects/proof.md#specification-mutations)).
+It makes the sequences with the first driver, writes their requests in the
+line format to `work/requests`, and both executables and the second driver
+answer them. For each sequence it compares the answers and the canonical
+texts step by step and reports the first step at which they differ, with
+`cargo xtask formal drt --seed <seed> --sequences 1`, which repeats that
+sequence alone. Only the first difference of a sequence is compared, since
+the later requests follow the world of the specification. A `bad` of the
+driver is a harness error and stops the run; a `bad` of the host side is a
+difference marked as a suspected harness error.
+
+The run passes when the host side agrees with the specification at every
+step, every entry was called, each of the 14 entries that the contract can
+refuse answered both `ok` and an error, and both negatives are detected:
+the implementation mutant first differs from the specification in some
+sequence at `ObjectTable::resolve`, where the specification answers
+`err StaleReference` and the mutant `ok`, and the specification mutant
+from the host side at `WriteSet::stage`, where both answer `ok` with other
+buffers; a first difference elsewhere fails the run. The command prints
+the seed, the sequences and fill sequences, the steps and entry calls, the
+shares of the steps that aimed at a refusal and of the answers that are
+errors with their denominators, the SHA-256 of `work/requests`, the calls
+of each entry with their `ok` and `err`, a line for each negative with the
+side that is the mutant and each difference, the counts that decide and
+the seconds of the builds and of the run; it exits with 1 unless the run
+passed.
+
+### DRT in CI
+
+The job `formal step` of the pull request and main lines runs
+`cargo xtask formal drt --image` after the step that requires the formal
+step to have passed, under a deadline of 3 minutes with 30 seconds to
+stop, in a step with a limit of 4 minutes; a unit test of the check holds
+the step there and in no other job. The host builds the two test
+executables, and the rest runs in a container of the pinned image with the
+flags of the gate, as the owner of the checkout, which it mounts at its
+path, named after the process and removed before and after it runs, as in
+the formal step ([vectors in CI](#vectors-in-ci)); `--image` needs a
+linux-aarch64 host. The step runs the default 200 sequences from the seed
+0, the requests whose SHA-256 a local run of the same seed prints, and
+uploads nothing: its log holds the summary. Since `check summary` waits for
+the job, a failed comparison blocks a merge.
 
 ## Statements and proofs
 

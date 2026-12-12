@@ -21,6 +21,7 @@ use std::vec::Vec;
 
 mod boot;
 mod capacities;
+mod drt;
 mod errors;
 mod examples;
 mod generations;
