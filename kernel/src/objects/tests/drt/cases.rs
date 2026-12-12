@@ -158,6 +158,18 @@ fn each_entry_answers_as_the_contract_gives() {
         .position(|r| r.starts_with("op ObjectTable::new"));
     let new = new.expect("the new table");
     assert_eq!(lines[2 * new + 1], format!("state {EXAMPLE}"));
+    // After `occupy` the table is as new, and the buffer holds the copy of
+    // the slot allocated with the starting record and that of the counts.
+    let occupied = EXAMPLE.replace(
+        "ws=",
+        "ws=slot:process:0>kernel/1/0.0.0,0.0.0,0.0.0,1.0.0,0.0.0,0.0.0,32.32.0;\
+         counts:process>0/1/0",
+    );
+    let occupy = requests
+        .iter()
+        .position(|r| r.starts_with("op ObjectTable::occupy"));
+    let occupy = occupy.expect("the occupation");
+    assert_eq!(lines[2 * occupy + 1], format!("state {occupied}"));
     // The records after the quota entries: `h1` with the root's limits, `h2`
     // in the starting state and `h3` at 0 again after its merge.
     assert!(lines[lines.len() - 1].ends_with(
@@ -185,7 +197,8 @@ fn requests_that_cannot_run_are_bad_and_change_nothing() {
             "bad args",
         ),
         // The sizes of the builder of the specification tests are not those of
-        // the core, so the driver's must be given (finding KD-349).
+        // the core: the driver takes them from the request, and the host side
+        // answers others than those of the core with `args`.
         (
             "op Capacities::allocations capacities=@CAPS \
              sizes=256/256/128/64/64/32/64/2048/4096 owners=@OWNERS",
