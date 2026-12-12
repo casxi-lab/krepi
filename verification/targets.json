@@ -3752,6 +3752,36 @@
         "krepi_kernel::ledger::available",
         "krepi_kernel::ledger::cpu_time"
       ]
+    },
+    {
+      "name": "address-space",
+      "state": "planned",
+      "module": "AddressSpace",
+      "feature": null,
+      "description": "The module address_space of the provable core: the constants of the EL0 layout and of the table pool, the ASID capacity and the checks of the process capacity and of the kernel layout at boot, the table pool with the segment of each process slot, the ASID allocator with its choice, take, release plan and release, the record of an address space with its CPU record and its value of TTBR0_EL1, the range check of user buffers, the classification of the exceptions taken from EL0 and of user faults, the boot-bundle directory with its entries, its capacity record and the plan of the root, and the boot information. The roots are the 21 functions of the core rows of the entry table of the component's contract; the value types and the constants are reached through them, and the adapter krepi_arch::el0 is not part of the target. Planned: the component has no specification yet, so the target extracts the code and type-checks the generated definitions, and it proves nothing.",
+      "start_from": [
+        "krepi_kernel::address_space::asid_capacity",
+        "krepi_kernel::address_space::check_processes",
+        "krepi_kernel::address_space::check_kernel_ranges",
+        "krepi_kernel::address_space::TablePool::pages",
+        "krepi_kernel::address_space::TablePool::new",
+        "krepi_kernel::address_space::TablePool::segment",
+        "krepi_kernel::address_space::Asids::new",
+        "krepi_kernel::address_space::Asids::choose",
+        "krepi_kernel::address_space::Asids::take",
+        "krepi_kernel::address_space::Asids::release_plan",
+        "krepi_kernel::address_space::Asids::release",
+        "krepi_kernel::address_space::Space::new",
+        "krepi_kernel::address_space::Space::join",
+        "krepi_kernel::address_space::Space::ttbr0",
+        "krepi_kernel::address_space::check_range",
+        "krepi_kernel::address_space::classify",
+        "krepi_kernel::address_space::Directory::parse",
+        "krepi_kernel::address_space::Directory::entry",
+        "krepi_kernel::address_space::Directory::capacity_record",
+        "krepi_kernel::address_space::Directory::root_plan",
+        "krepi_kernel::address_space::BootInfo::new"
+      ]
     }
   ]
 }
