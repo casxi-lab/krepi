@@ -65,12 +65,12 @@ mod processes {
     unsafe extern "C" {
         /// Loads the 31 registers and `NZCV` from `input`, `x9` and `x10`
         /// with the return address and the stack pointer, calls the kernel
-        /// with `SVC #0`, and stores the registers, `NZCV` and the stack
-        /// pointer after the call into `output`.
-        fn exchange(input: *const [u64; 32], output: *mut [u64; 33]);
+        /// with `SVC #0`, and stores the registers, `NZCV`, the stack
+        /// pointer and the address after the `SVC` into `output`.
+        fn exchange(input: *const [u64; 32], output: *mut [u64; 34]);
         /// As `exchange`, with `x11` and `x12` the bounds of a loop that
         /// reads the virtual counter into `x14` until it reaches `x13`.
-        fn spin(input: *const [u64; 32], output: *mut [u64; 33]);
+        fn spin(input: *const [u64; 32], output: *mut [u64; 34]);
         /// `RECORD`, then `SVC #1` with `x8` the check operation, each with
         /// the address after the `SVC` in `x9`: the two results.
         fn calls() -> Pair;
@@ -146,6 +146,8 @@ mod processes {
         add sp, sp, #256
         mov x3, sp
         str x3, [x1, #256]
+        adr x3, 1b
+        str x3, [x1, #264]
         ldp x19, x20, [sp, #16]
         ldp x21, x22, [sp, #32]
         ldp x23, x24, [sp, #48]
@@ -279,17 +281,18 @@ mod processes {
     }
 
     /// Whether `output` gave back `input`, but the registers of `skip`,
-    /// and the stack pointer of `x10`.
-    fn returned(input: &[u64; 32], output: &[u64; 33], skip: u64) -> bool {
+    /// the stack pointer of `x10` and the address after the `SVC` of `x9`.
+    fn returned(input: &[u64; 32], output: &[u64; 34], skip: u64) -> bool {
         let kept = (0..32).filter(|n| skip & 1 << n == 0);
-        kept.into_iter().all(|n| output[n] == input[n]) && output[10] == output[32]
+        let sites = output[9] == output[33] && output[10] == output[32];
+        kept.into_iter().all(|n| output[n] == input[n]) && sites
     }
 
     /// One call `REGISTERS` of `role`: whether the return gave every
     /// register back.
     fn registers(role: u64) -> bool {
         let input = input(role, REGISTERS, pattern(role, 13));
-        let mut output = [0; 33];
+        let mut output = [0; 34];
         // SAFETY: the routine saves and restores what the C ABI keeps, and
         // writes only `output`.
         unsafe { exchange(&input, &mut output) };
@@ -307,11 +310,15 @@ mod processes {
         let (start, _, frequency) = counter();
         let deadline = start + frequency;
         let input = input(0, SPIN, deadline);
-        let mut output = [0; 33];
+        let mut output = [0; 34];
         // SAFETY: as for `exchange`.
         unsafe { spin(&input, &mut output) };
         let skip = 1 << 9 | 1 << 10 | 1 << 11 | 1 << 12 | 1 << 14 | 1 << 31;
-        let looped = [returned(&input, &output, skip), output[14] >= deadline];
+        let bounds = output[11] == output[33] && output[12] == output[33] + 12;
+        let looped = [
+            returned(&input, &output, skip) && bounds,
+            output[14] >= deadline,
+        ];
         let (first, second) = call(BLOCK, 0, 0);
         let faults: [bool; 13] = core::array::from_fn(|index| {
             let (cause, class, has_address, address) = FAULTS[index];
