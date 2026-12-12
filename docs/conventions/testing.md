@@ -1576,11 +1576,11 @@ for the affected features until they are obtained again.
   ([provable core](../architecture.md#the-provable-core)). Differential
   random tests drive a host build of the core and the Lean specification
   of a component with the same random sequences of operations and compare
-  the results. Tests across the modules of the core, and the host
-  interface of differential random tests, are in `#[cfg(test)]` modules
-  inside `kernel/src/`, such as `objects::tests::drt`, the host side of
-  those of `objects`, which see its `pub(crate)` items and are test code in the
-  inventory
+  the results. Tests across the modules of the core, which see its
+  `pub(crate)` items, and the host interface of differential random tests,
+  inside the module of its component, whose private fields it reads, such
+  as `objects::tests::drt` for `objects`, are in `#[cfg(test)]` modules
+  inside `kernel/src/` and are test code in the inventory
   ([legacy inventory and admission](../formal-verification.md#legacy-inventory-and-admission)).
   The tests of the core through its `pub(crate)` entries are `#[cfg(test)]`
   modules in `kernel/src/`, grouped by the module of their component, such

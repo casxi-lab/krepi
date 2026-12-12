@@ -4284,8 +4284,8 @@ a test of the kernel library ([host side](#host-side)), and
 `cargo xtask formal drt` makes the sequences ([generator](#generator)),
 compares the two sides ([comparison and negatives](#comparison-and-negatives))
 and runs in CI ([DRT in CI](#drt-in-ci)). The corpus of seeds in
-`verification/drt/` and the longer runs of the full and nightly lines are
-planned.
+`verification/drt/`, its replay in this step and the runs of the nightly
+line are planned.
 
 ### Driver
 
@@ -4468,17 +4468,18 @@ names; `cargo test` alone lists it as ignored. A request is `seq <seed>` or
 in the forms of the table above; a response is two lines: `ok` followed by
 ` <key>=<value>` for each field of the result, `err <name>` or
 `bad <reason>`, then `state ` and the canonical text. The host side starts
-each sequence from the empty world, builds one table and numbers the
-references and free records as the driver does, answers `bad` with the same
-reasons and changes nothing then, and writes each response before it reads
-the next request, so that a panic leaves the responses up to the step
-before. It answers `start_record` with the starting record that `occupy`
-writes into the copy of a process slot, written out in the test code, which
-a self-test compares with that copy. `sizes` and `owners` other than the
-constants of the core and a storage beyond 65,536 slots are `args`. Its
-self-tests in `objects::tests::drt::cases` run each entry and operation,
-the reasons of `bad` and the line format with the other tests of the
-library.
+a new sequence from the empty world at each `seq` line, even one whose
+seed is bad, builds one table and numbers the references and free records
+as the driver does, answers `bad` to an `op` request with the same reasons
+and changes nothing then, a repeated key being `args`, and flushes each
+response before it answers the next, so that a panic leaves the responses
+up to the step before. It answers `start_record` with the starting record
+that `occupy` writes into the copy of a process slot, written out in the
+test code, which a self-test compares with that copy. `sizes` and `owners`
+other than the constants of the core and a storage of 65,536 slots or more
+are `args`. Its self-tests in `objects::tests::drt::cases` run each entry
+and operation, the reasons of `bad` and the line format with the other
+tests of the library.
 
 ### Generator
 
@@ -4497,19 +4498,22 @@ contract refuses, of an entry that can be refused in the world, and makes
 a legal step otherwise: a table of small capacities, one to three slots
 in most pools and reserves of 0 or 1; occupations planned as `choose`,
 the slot and the counts staged, `occupy` and sometimes the slot staged
-again and `commit`; releases planned in the same way; stages of new and of
-held keys, resolves, counts, quota entries on free records, `commit` and
-`discard`. `Capacities::allocations` and `Capacities::root_limits` take
-only capacities that `objects::validate_capacities` gave in the sequence,
-and a sequence builds one table, as the [sequences](#requests-and-responses)
-of the driver require.
+again and `commit`; releases planned in the same way, which half the time
+when it aims at a refusal release a released reference whose slot is
+allocated again; stages of new and of held keys, resolves, counts, quota
+entries on free records, `commit` and `discard`. `Capacities::allocations`
+and `Capacities::root_limits` take only capacities that
+`objects::validate_capacities` gave in the sequence, and a sequence builds
+one table, as the [sequences](#requests-and-responses) of the driver
+require.
 
 `WriteSet::stage` refuses a new key only in a full buffer of $W = 64$
 keys: the table and 65 distinct keys, 66 steps after `seq`, more than a
 random sequence has. So one sequence in 32, chosen by its seed, is a fill
 sequence instead: `ObjectTable::new`, 64 distinct keys and a 65th, which
 `WriteSetFull` refuses. The summary counts the fill sequences apart, and
-the share of refusals is that of the random sequences.
+both shares, of the steps that aimed at a refusal and of the answers that
+are errors, count only the random sequences.
 
 ### Comparison and negatives
 
@@ -4540,10 +4544,11 @@ from the host side at `WriteSet::stage`, where both answer `ok` with other
 buffers; a first difference elsewhere fails the run. The command prints
 the seed, the sequences and fill sequences, the steps and entry calls, the
 shares of the steps that aimed at a refusal and of the answers that are
-errors, the SHA-256 of `work/requests`, the calls of each entry with their
-`ok` and `err`, a line for each negative and each difference, the counts
-that decide and the seconds of the builds and of the run; it exits with 1
-unless the run passed.
+errors with their denominators, the SHA-256 of `work/requests`, the calls
+of each entry with their `ok` and `err`, a line for each negative with the
+side that is the mutant and each difference, the counts that decide and
+the seconds of the builds and of the run; it exits with 1 unless the run
+passed.
 
 ### DRT in CI
 
