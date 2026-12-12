@@ -92,7 +92,7 @@ fn the_manifest_holds_the_suites_of_the_test_image_and_of_the_qemu_boot_suite() 
     // The sixteen cases of the QEMU boot suite, none smoke or slow, each
     // with the image of its case but for the default image of the suite.
     let mut boot = load(&boot_suite("qemu-boot")).expect("the QEMU boot suite");
-    boot[0].paths = vec!["kernel/".to_string()];
+    boot[0].paths = vec!["kernel/".to_string(), "user/".to_string()];
     boot[0].cases[0].image = None;
     assert_eq!(suites[1..], boot);
     assert_eq!(suites.len(), 2);

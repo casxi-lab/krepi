@@ -756,7 +756,8 @@ with such a case lists the cases of the QEMU boot suite in their order and
 no other case. The suite `test-elf` boots the test image and lists no
 paths; its case `boot` is a smoke case of one run, and `repeat`, a slow
 case, makes three. The suite `qemu-boot` boots the default image, lists the
-path `kernel/` and holds the 17 cases of `cargo xtask qemu-boot`, none of
+paths `kernel/` and `user/`, whose programs the test images that boot a
+root carry, and holds the 17 cases of `cargo xtask qemu-boot`, none of
 them smoke or slow, each but `cold-boot-echo` with the image of its case,
 and of one run but `cold-boot-echo`, `boot-memory`, `object-table` and
 `root-boot`, which make three.
