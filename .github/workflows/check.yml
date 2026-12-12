@@ -192,6 +192,10 @@ jobs:
       - name: Require the formal step to have passed
         run: jq -e '[.steps[] | select(.name == "formal")] | length == 1 and .[0].status == "passed"' artifacts/check-receipt.json
 
+      - name: Run the differential random tests
+        timeout-minutes: 4
+        run: exec bash .github/scripts/deadline.sh 3m 30s cargo xtask formal drt --image
+
       - name: Write the known-failures ledger
         if: always()
         run: cargo xtask known-failures --receipt artifacts/check-receipt.json --output artifacts/known-failures.json
