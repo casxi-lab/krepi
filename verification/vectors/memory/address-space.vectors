@@ -1,0 +1,514 @@
+# Source: the host tests of the prototype tree at prototype@ec8305c618a8f4e84e0707fa56beac5673f4675e, src/arch/aarch64/asid/tests.rs, src/execution/tests/creation.rs, src/execution/tests/layouts.rs, src/execution/tests/capacity.rs and src/userspace/tests.rs.
+# Inputs and outputs are in the notation of docs/domains/memory/address-space/contract.md, Legacy test vectors; each expected output is that of the contract's row.
+# A case is one call of an entry that the test makes with the output that it asserts: asids= the number of ASIDs of the allocator Asids::new(n, 255) that the test starts with, pool= the base and the process capacity of the table pool, do= the earlier calls and writes of the test, call= the call.
+# Not in this file: as-12, as-14 and as-16, whose assertions belong to other components, and as-32 and as-33, whose cases come with the code of the page-tables rules that they test.
+# as-01: src/arch/aarch64/asid/tests.rs:4, 3 cases.
+as-01.1	asids=2 pool=- do=- call=allocate	ok token=1:0x1
+as-01.2	asids=2 pool=- do=allocate call=allocate	ok token=2:0x1
+as-01.3	asids=2 pool=- do=allocate*2 call=allocate	err=Exhausted
+# as-02: src/arch/aarch64/asid/tests.rs:12, 8 cases.
+as-02.1	asids=1 pool=- do=- call=allocate	ok token=1:0x1
+as-02.2	asids=1 pool=- do=allocate call=plan(1:0x1)	ok asid=1 cpus=0x0
+as-02.3	asids=1 pool=- do=allocate;plan(1:0x1) call=allocate	err=Exhausted
+as-02.4	asids=1 pool=- do=allocate;plan(1:0x1);allocate call=release(1:0x1)	ok
+as-02.5	asids=1 pool=- do=allocate;plan(1:0x1);allocate;release(1:0x1) call=allocate	ok token=1:0x2
+as-02.6	asids=1 pool=- do=allocate;plan(1:0x1);allocate;release(1:0x1);allocate call=release(1:0x1)	err=InvalidToken
+as-02.7	asids=1 pool=- do=allocate;plan(1:0x1);allocate;release(1:0x1);allocate;release(1:0x1) call=allocate	err=Exhausted
+as-02.8	asids=1 pool=- do=allocate;plan(1:0x1);allocate;release(1:0x1);allocate;release(1:0x1);allocate call=release(1:0x2)	ok
+# as-03: src/arch/aarch64/asid/tests.rs:45, 7 cases.
+as-03.1	asids=2 pool=- do=- call=allocate	ok token=1:0x1
+as-03.2	asids=2 pool=- do=allocate call=release(0:0x1)	err=InvalidToken
+as-03.3	asids=2 pool=- do=allocate;release(0:0x1) call=release(3:0x1)	err=InvalidToken
+as-03.4	asids=2 pool=- do=allocate;release(0:0x1);release(3:0x1) call=release(1:0x2)	err=InvalidToken
+as-03.5	asids=2 pool=- do=allocate;release(0:0x1);release(3:0x1);release(1:0x2) call=release(2:0x0)	err=InvalidToken
+as-03.6	asids=2 pool=- do=allocate;release(0:0x1);release(3:0x1);release(1:0x2);release(2:0x0) call=release(1:0x1)	ok
+as-03.7	asids=2 pool=- do=allocate;release(0:0x1);release(3:0x1);release(1:0x2);release(2:0x0);release(1:0x1) call=release(1:0x1)	err=InvalidToken
+# as-04: src/arch/aarch64/asid/tests.rs:79, 6 cases.
+as-04.1	asids=2 pool=- do=generation(1,0xfffffffffffffffe) call=allocate	ok token=1:0xffffffffffffffff
+as-04.2	asids=2 pool=- do=generation(1,0xfffffffffffffffe);allocate call=release(1:0xffffffffffffffff)	ok
+as-04.3	asids=2 pool=- do=generation(1,0xfffffffffffffffe);allocate;release(1:0xffffffffffffffff) call=allocate	ok token=2:0x1
+as-04.4	asids=2 pool=- do=generation(1,0xfffffffffffffffe);allocate;release(1:0xffffffffffffffff);allocate call=allocate	err=GenerationExhausted
+as-04.5	asids=2 pool=- do=generation(1,0xfffffffffffffffe);allocate;release(1:0xffffffffffffffff);allocate*2 call=release(2:0x1)	ok
+as-04.6	asids=2 pool=- do=generation(1,0xfffffffffffffffe);allocate;release(1:0xffffffffffffffff);allocate*2;release(2:0x1) call=allocate	ok token=2:0x2
+# as-05: src/arch/aarch64/asid/tests.rs:94, 256 cases.
+as-05.1	asids=255 pool=- do=- call=allocate	ok token=1:0x1
+as-05.2	asids=255 pool=- do=allocate call=allocate	ok token=2:0x1
+as-05.3	asids=255 pool=- do=allocate*2 call=allocate	ok token=3:0x1
+as-05.4	asids=255 pool=- do=allocate*3 call=allocate	ok token=4:0x1
+as-05.5	asids=255 pool=- do=allocate*4 call=allocate	ok token=5:0x1
+as-05.6	asids=255 pool=- do=allocate*5 call=allocate	ok token=6:0x1
+as-05.7	asids=255 pool=- do=allocate*6 call=allocate	ok token=7:0x1
+as-05.8	asids=255 pool=- do=allocate*7 call=allocate	ok token=8:0x1
+as-05.9	asids=255 pool=- do=allocate*8 call=allocate	ok token=9:0x1
+as-05.10	asids=255 pool=- do=allocate*9 call=allocate	ok token=10:0x1
+as-05.11	asids=255 pool=- do=allocate*10 call=allocate	ok token=11:0x1
+as-05.12	asids=255 pool=- do=allocate*11 call=allocate	ok token=12:0x1
+as-05.13	asids=255 pool=- do=allocate*12 call=allocate	ok token=13:0x1
+as-05.14	asids=255 pool=- do=allocate*13 call=allocate	ok token=14:0x1
+as-05.15	asids=255 pool=- do=allocate*14 call=allocate	ok token=15:0x1
+as-05.16	asids=255 pool=- do=allocate*15 call=allocate	ok token=16:0x1
+as-05.17	asids=255 pool=- do=allocate*16 call=allocate	ok token=17:0x1
+as-05.18	asids=255 pool=- do=allocate*17 call=allocate	ok token=18:0x1
+as-05.19	asids=255 pool=- do=allocate*18 call=allocate	ok token=19:0x1
+as-05.20	asids=255 pool=- do=allocate*19 call=allocate	ok token=20:0x1
+as-05.21	asids=255 pool=- do=allocate*20 call=allocate	ok token=21:0x1
+as-05.22	asids=255 pool=- do=allocate*21 call=allocate	ok token=22:0x1
+as-05.23	asids=255 pool=- do=allocate*22 call=allocate	ok token=23:0x1
+as-05.24	asids=255 pool=- do=allocate*23 call=allocate	ok token=24:0x1
+as-05.25	asids=255 pool=- do=allocate*24 call=allocate	ok token=25:0x1
+as-05.26	asids=255 pool=- do=allocate*25 call=allocate	ok token=26:0x1
+as-05.27	asids=255 pool=- do=allocate*26 call=allocate	ok token=27:0x1
+as-05.28	asids=255 pool=- do=allocate*27 call=allocate	ok token=28:0x1
+as-05.29	asids=255 pool=- do=allocate*28 call=allocate	ok token=29:0x1
+as-05.30	asids=255 pool=- do=allocate*29 call=allocate	ok token=30:0x1
+as-05.31	asids=255 pool=- do=allocate*30 call=allocate	ok token=31:0x1
+as-05.32	asids=255 pool=- do=allocate*31 call=allocate	ok token=32:0x1
+as-05.33	asids=255 pool=- do=allocate*32 call=allocate	ok token=33:0x1
+as-05.34	asids=255 pool=- do=allocate*33 call=allocate	ok token=34:0x1
+as-05.35	asids=255 pool=- do=allocate*34 call=allocate	ok token=35:0x1
+as-05.36	asids=255 pool=- do=allocate*35 call=allocate	ok token=36:0x1
+as-05.37	asids=255 pool=- do=allocate*36 call=allocate	ok token=37:0x1
+as-05.38	asids=255 pool=- do=allocate*37 call=allocate	ok token=38:0x1
+as-05.39	asids=255 pool=- do=allocate*38 call=allocate	ok token=39:0x1
+as-05.40	asids=255 pool=- do=allocate*39 call=allocate	ok token=40:0x1
+as-05.41	asids=255 pool=- do=allocate*40 call=allocate	ok token=41:0x1
+as-05.42	asids=255 pool=- do=allocate*41 call=allocate	ok token=42:0x1
+as-05.43	asids=255 pool=- do=allocate*42 call=allocate	ok token=43:0x1
+as-05.44	asids=255 pool=- do=allocate*43 call=allocate	ok token=44:0x1
+as-05.45	asids=255 pool=- do=allocate*44 call=allocate	ok token=45:0x1
+as-05.46	asids=255 pool=- do=allocate*45 call=allocate	ok token=46:0x1
+as-05.47	asids=255 pool=- do=allocate*46 call=allocate	ok token=47:0x1
+as-05.48	asids=255 pool=- do=allocate*47 call=allocate	ok token=48:0x1
+as-05.49	asids=255 pool=- do=allocate*48 call=allocate	ok token=49:0x1
+as-05.50	asids=255 pool=- do=allocate*49 call=allocate	ok token=50:0x1
+as-05.51	asids=255 pool=- do=allocate*50 call=allocate	ok token=51:0x1
+as-05.52	asids=255 pool=- do=allocate*51 call=allocate	ok token=52:0x1
+as-05.53	asids=255 pool=- do=allocate*52 call=allocate	ok token=53:0x1
+as-05.54	asids=255 pool=- do=allocate*53 call=allocate	ok token=54:0x1
+as-05.55	asids=255 pool=- do=allocate*54 call=allocate	ok token=55:0x1
+as-05.56	asids=255 pool=- do=allocate*55 call=allocate	ok token=56:0x1
+as-05.57	asids=255 pool=- do=allocate*56 call=allocate	ok token=57:0x1
+as-05.58	asids=255 pool=- do=allocate*57 call=allocate	ok token=58:0x1
+as-05.59	asids=255 pool=- do=allocate*58 call=allocate	ok token=59:0x1
+as-05.60	asids=255 pool=- do=allocate*59 call=allocate	ok token=60:0x1
+as-05.61	asids=255 pool=- do=allocate*60 call=allocate	ok token=61:0x1
+as-05.62	asids=255 pool=- do=allocate*61 call=allocate	ok token=62:0x1
+as-05.63	asids=255 pool=- do=allocate*62 call=allocate	ok token=63:0x1
+as-05.64	asids=255 pool=- do=allocate*63 call=allocate	ok token=64:0x1
+as-05.65	asids=255 pool=- do=allocate*64 call=allocate	ok token=65:0x1
+as-05.66	asids=255 pool=- do=allocate*65 call=allocate	ok token=66:0x1
+as-05.67	asids=255 pool=- do=allocate*66 call=allocate	ok token=67:0x1
+as-05.68	asids=255 pool=- do=allocate*67 call=allocate	ok token=68:0x1
+as-05.69	asids=255 pool=- do=allocate*68 call=allocate	ok token=69:0x1
+as-05.70	asids=255 pool=- do=allocate*69 call=allocate	ok token=70:0x1
+as-05.71	asids=255 pool=- do=allocate*70 call=allocate	ok token=71:0x1
+as-05.72	asids=255 pool=- do=allocate*71 call=allocate	ok token=72:0x1
+as-05.73	asids=255 pool=- do=allocate*72 call=allocate	ok token=73:0x1
+as-05.74	asids=255 pool=- do=allocate*73 call=allocate	ok token=74:0x1
+as-05.75	asids=255 pool=- do=allocate*74 call=allocate	ok token=75:0x1
+as-05.76	asids=255 pool=- do=allocate*75 call=allocate	ok token=76:0x1
+as-05.77	asids=255 pool=- do=allocate*76 call=allocate	ok token=77:0x1
+as-05.78	asids=255 pool=- do=allocate*77 call=allocate	ok token=78:0x1
+as-05.79	asids=255 pool=- do=allocate*78 call=allocate	ok token=79:0x1
+as-05.80	asids=255 pool=- do=allocate*79 call=allocate	ok token=80:0x1
+as-05.81	asids=255 pool=- do=allocate*80 call=allocate	ok token=81:0x1
+as-05.82	asids=255 pool=- do=allocate*81 call=allocate	ok token=82:0x1
+as-05.83	asids=255 pool=- do=allocate*82 call=allocate	ok token=83:0x1
+as-05.84	asids=255 pool=- do=allocate*83 call=allocate	ok token=84:0x1
+as-05.85	asids=255 pool=- do=allocate*84 call=allocate	ok token=85:0x1
+as-05.86	asids=255 pool=- do=allocate*85 call=allocate	ok token=86:0x1
+as-05.87	asids=255 pool=- do=allocate*86 call=allocate	ok token=87:0x1
+as-05.88	asids=255 pool=- do=allocate*87 call=allocate	ok token=88:0x1
+as-05.89	asids=255 pool=- do=allocate*88 call=allocate	ok token=89:0x1
+as-05.90	asids=255 pool=- do=allocate*89 call=allocate	ok token=90:0x1
+as-05.91	asids=255 pool=- do=allocate*90 call=allocate	ok token=91:0x1
+as-05.92	asids=255 pool=- do=allocate*91 call=allocate	ok token=92:0x1
+as-05.93	asids=255 pool=- do=allocate*92 call=allocate	ok token=93:0x1
+as-05.94	asids=255 pool=- do=allocate*93 call=allocate	ok token=94:0x1
+as-05.95	asids=255 pool=- do=allocate*94 call=allocate	ok token=95:0x1
+as-05.96	asids=255 pool=- do=allocate*95 call=allocate	ok token=96:0x1
+as-05.97	asids=255 pool=- do=allocate*96 call=allocate	ok token=97:0x1
+as-05.98	asids=255 pool=- do=allocate*97 call=allocate	ok token=98:0x1
+as-05.99	asids=255 pool=- do=allocate*98 call=allocate	ok token=99:0x1
+as-05.100	asids=255 pool=- do=allocate*99 call=allocate	ok token=100:0x1
+as-05.101	asids=255 pool=- do=allocate*100 call=allocate	ok token=101:0x1
+as-05.102	asids=255 pool=- do=allocate*101 call=allocate	ok token=102:0x1
+as-05.103	asids=255 pool=- do=allocate*102 call=allocate	ok token=103:0x1
+as-05.104	asids=255 pool=- do=allocate*103 call=allocate	ok token=104:0x1
+as-05.105	asids=255 pool=- do=allocate*104 call=allocate	ok token=105:0x1
+as-05.106	asids=255 pool=- do=allocate*105 call=allocate	ok token=106:0x1
+as-05.107	asids=255 pool=- do=allocate*106 call=allocate	ok token=107:0x1
+as-05.108	asids=255 pool=- do=allocate*107 call=allocate	ok token=108:0x1
+as-05.109	asids=255 pool=- do=allocate*108 call=allocate	ok token=109:0x1
+as-05.110	asids=255 pool=- do=allocate*109 call=allocate	ok token=110:0x1
+as-05.111	asids=255 pool=- do=allocate*110 call=allocate	ok token=111:0x1
+as-05.112	asids=255 pool=- do=allocate*111 call=allocate	ok token=112:0x1
+as-05.113	asids=255 pool=- do=allocate*112 call=allocate	ok token=113:0x1
+as-05.114	asids=255 pool=- do=allocate*113 call=allocate	ok token=114:0x1
+as-05.115	asids=255 pool=- do=allocate*114 call=allocate	ok token=115:0x1
+as-05.116	asids=255 pool=- do=allocate*115 call=allocate	ok token=116:0x1
+as-05.117	asids=255 pool=- do=allocate*116 call=allocate	ok token=117:0x1
+as-05.118	asids=255 pool=- do=allocate*117 call=allocate	ok token=118:0x1
+as-05.119	asids=255 pool=- do=allocate*118 call=allocate	ok token=119:0x1
+as-05.120	asids=255 pool=- do=allocate*119 call=allocate	ok token=120:0x1
+as-05.121	asids=255 pool=- do=allocate*120 call=allocate	ok token=121:0x1
+as-05.122	asids=255 pool=- do=allocate*121 call=allocate	ok token=122:0x1
+as-05.123	asids=255 pool=- do=allocate*122 call=allocate	ok token=123:0x1
+as-05.124	asids=255 pool=- do=allocate*123 call=allocate	ok token=124:0x1
+as-05.125	asids=255 pool=- do=allocate*124 call=allocate	ok token=125:0x1
+as-05.126	asids=255 pool=- do=allocate*125 call=allocate	ok token=126:0x1
+as-05.127	asids=255 pool=- do=allocate*126 call=allocate	ok token=127:0x1
+as-05.128	asids=255 pool=- do=allocate*127 call=allocate	ok token=128:0x1
+as-05.129	asids=255 pool=- do=allocate*128 call=allocate	ok token=129:0x1
+as-05.130	asids=255 pool=- do=allocate*129 call=allocate	ok token=130:0x1
+as-05.131	asids=255 pool=- do=allocate*130 call=allocate	ok token=131:0x1
+as-05.132	asids=255 pool=- do=allocate*131 call=allocate	ok token=132:0x1
+as-05.133	asids=255 pool=- do=allocate*132 call=allocate	ok token=133:0x1
+as-05.134	asids=255 pool=- do=allocate*133 call=allocate	ok token=134:0x1
+as-05.135	asids=255 pool=- do=allocate*134 call=allocate	ok token=135:0x1
+as-05.136	asids=255 pool=- do=allocate*135 call=allocate	ok token=136:0x1
+as-05.137	asids=255 pool=- do=allocate*136 call=allocate	ok token=137:0x1
+as-05.138	asids=255 pool=- do=allocate*137 call=allocate	ok token=138:0x1
+as-05.139	asids=255 pool=- do=allocate*138 call=allocate	ok token=139:0x1
+as-05.140	asids=255 pool=- do=allocate*139 call=allocate	ok token=140:0x1
+as-05.141	asids=255 pool=- do=allocate*140 call=allocate	ok token=141:0x1
+as-05.142	asids=255 pool=- do=allocate*141 call=allocate	ok token=142:0x1
+as-05.143	asids=255 pool=- do=allocate*142 call=allocate	ok token=143:0x1
+as-05.144	asids=255 pool=- do=allocate*143 call=allocate	ok token=144:0x1
+as-05.145	asids=255 pool=- do=allocate*144 call=allocate	ok token=145:0x1
+as-05.146	asids=255 pool=- do=allocate*145 call=allocate	ok token=146:0x1
+as-05.147	asids=255 pool=- do=allocate*146 call=allocate	ok token=147:0x1
+as-05.148	asids=255 pool=- do=allocate*147 call=allocate	ok token=148:0x1
+as-05.149	asids=255 pool=- do=allocate*148 call=allocate	ok token=149:0x1
+as-05.150	asids=255 pool=- do=allocate*149 call=allocate	ok token=150:0x1
+as-05.151	asids=255 pool=- do=allocate*150 call=allocate	ok token=151:0x1
+as-05.152	asids=255 pool=- do=allocate*151 call=allocate	ok token=152:0x1
+as-05.153	asids=255 pool=- do=allocate*152 call=allocate	ok token=153:0x1
+as-05.154	asids=255 pool=- do=allocate*153 call=allocate	ok token=154:0x1
+as-05.155	asids=255 pool=- do=allocate*154 call=allocate	ok token=155:0x1
+as-05.156	asids=255 pool=- do=allocate*155 call=allocate	ok token=156:0x1
+as-05.157	asids=255 pool=- do=allocate*156 call=allocate	ok token=157:0x1
+as-05.158	asids=255 pool=- do=allocate*157 call=allocate	ok token=158:0x1
+as-05.159	asids=255 pool=- do=allocate*158 call=allocate	ok token=159:0x1
+as-05.160	asids=255 pool=- do=allocate*159 call=allocate	ok token=160:0x1
+as-05.161	asids=255 pool=- do=allocate*160 call=allocate	ok token=161:0x1
+as-05.162	asids=255 pool=- do=allocate*161 call=allocate	ok token=162:0x1
+as-05.163	asids=255 pool=- do=allocate*162 call=allocate	ok token=163:0x1
+as-05.164	asids=255 pool=- do=allocate*163 call=allocate	ok token=164:0x1
+as-05.165	asids=255 pool=- do=allocate*164 call=allocate	ok token=165:0x1
+as-05.166	asids=255 pool=- do=allocate*165 call=allocate	ok token=166:0x1
+as-05.167	asids=255 pool=- do=allocate*166 call=allocate	ok token=167:0x1
+as-05.168	asids=255 pool=- do=allocate*167 call=allocate	ok token=168:0x1
+as-05.169	asids=255 pool=- do=allocate*168 call=allocate	ok token=169:0x1
+as-05.170	asids=255 pool=- do=allocate*169 call=allocate	ok token=170:0x1
+as-05.171	asids=255 pool=- do=allocate*170 call=allocate	ok token=171:0x1
+as-05.172	asids=255 pool=- do=allocate*171 call=allocate	ok token=172:0x1
+as-05.173	asids=255 pool=- do=allocate*172 call=allocate	ok token=173:0x1
+as-05.174	asids=255 pool=- do=allocate*173 call=allocate	ok token=174:0x1
+as-05.175	asids=255 pool=- do=allocate*174 call=allocate	ok token=175:0x1
+as-05.176	asids=255 pool=- do=allocate*175 call=allocate	ok token=176:0x1
+as-05.177	asids=255 pool=- do=allocate*176 call=allocate	ok token=177:0x1
+as-05.178	asids=255 pool=- do=allocate*177 call=allocate	ok token=178:0x1
+as-05.179	asids=255 pool=- do=allocate*178 call=allocate	ok token=179:0x1
+as-05.180	asids=255 pool=- do=allocate*179 call=allocate	ok token=180:0x1
+as-05.181	asids=255 pool=- do=allocate*180 call=allocate	ok token=181:0x1
+as-05.182	asids=255 pool=- do=allocate*181 call=allocate	ok token=182:0x1
+as-05.183	asids=255 pool=- do=allocate*182 call=allocate	ok token=183:0x1
+as-05.184	asids=255 pool=- do=allocate*183 call=allocate	ok token=184:0x1
+as-05.185	asids=255 pool=- do=allocate*184 call=allocate	ok token=185:0x1
+as-05.186	asids=255 pool=- do=allocate*185 call=allocate	ok token=186:0x1
+as-05.187	asids=255 pool=- do=allocate*186 call=allocate	ok token=187:0x1
+as-05.188	asids=255 pool=- do=allocate*187 call=allocate	ok token=188:0x1
+as-05.189	asids=255 pool=- do=allocate*188 call=allocate	ok token=189:0x1
+as-05.190	asids=255 pool=- do=allocate*189 call=allocate	ok token=190:0x1
+as-05.191	asids=255 pool=- do=allocate*190 call=allocate	ok token=191:0x1
+as-05.192	asids=255 pool=- do=allocate*191 call=allocate	ok token=192:0x1
+as-05.193	asids=255 pool=- do=allocate*192 call=allocate	ok token=193:0x1
+as-05.194	asids=255 pool=- do=allocate*193 call=allocate	ok token=194:0x1
+as-05.195	asids=255 pool=- do=allocate*194 call=allocate	ok token=195:0x1
+as-05.196	asids=255 pool=- do=allocate*195 call=allocate	ok token=196:0x1
+as-05.197	asids=255 pool=- do=allocate*196 call=allocate	ok token=197:0x1
+as-05.198	asids=255 pool=- do=allocate*197 call=allocate	ok token=198:0x1
+as-05.199	asids=255 pool=- do=allocate*198 call=allocate	ok token=199:0x1
+as-05.200	asids=255 pool=- do=allocate*199 call=allocate	ok token=200:0x1
+as-05.201	asids=255 pool=- do=allocate*200 call=allocate	ok token=201:0x1
+as-05.202	asids=255 pool=- do=allocate*201 call=allocate	ok token=202:0x1
+as-05.203	asids=255 pool=- do=allocate*202 call=allocate	ok token=203:0x1
+as-05.204	asids=255 pool=- do=allocate*203 call=allocate	ok token=204:0x1
+as-05.205	asids=255 pool=- do=allocate*204 call=allocate	ok token=205:0x1
+as-05.206	asids=255 pool=- do=allocate*205 call=allocate	ok token=206:0x1
+as-05.207	asids=255 pool=- do=allocate*206 call=allocate	ok token=207:0x1
+as-05.208	asids=255 pool=- do=allocate*207 call=allocate	ok token=208:0x1
+as-05.209	asids=255 pool=- do=allocate*208 call=allocate	ok token=209:0x1
+as-05.210	asids=255 pool=- do=allocate*209 call=allocate	ok token=210:0x1
+as-05.211	asids=255 pool=- do=allocate*210 call=allocate	ok token=211:0x1
+as-05.212	asids=255 pool=- do=allocate*211 call=allocate	ok token=212:0x1
+as-05.213	asids=255 pool=- do=allocate*212 call=allocate	ok token=213:0x1
+as-05.214	asids=255 pool=- do=allocate*213 call=allocate	ok token=214:0x1
+as-05.215	asids=255 pool=- do=allocate*214 call=allocate	ok token=215:0x1
+as-05.216	asids=255 pool=- do=allocate*215 call=allocate	ok token=216:0x1
+as-05.217	asids=255 pool=- do=allocate*216 call=allocate	ok token=217:0x1
+as-05.218	asids=255 pool=- do=allocate*217 call=allocate	ok token=218:0x1
+as-05.219	asids=255 pool=- do=allocate*218 call=allocate	ok token=219:0x1
+as-05.220	asids=255 pool=- do=allocate*219 call=allocate	ok token=220:0x1
+as-05.221	asids=255 pool=- do=allocate*220 call=allocate	ok token=221:0x1
+as-05.222	asids=255 pool=- do=allocate*221 call=allocate	ok token=222:0x1
+as-05.223	asids=255 pool=- do=allocate*222 call=allocate	ok token=223:0x1
+as-05.224	asids=255 pool=- do=allocate*223 call=allocate	ok token=224:0x1
+as-05.225	asids=255 pool=- do=allocate*224 call=allocate	ok token=225:0x1
+as-05.226	asids=255 pool=- do=allocate*225 call=allocate	ok token=226:0x1
+as-05.227	asids=255 pool=- do=allocate*226 call=allocate	ok token=227:0x1
+as-05.228	asids=255 pool=- do=allocate*227 call=allocate	ok token=228:0x1
+as-05.229	asids=255 pool=- do=allocate*228 call=allocate	ok token=229:0x1
+as-05.230	asids=255 pool=- do=allocate*229 call=allocate	ok token=230:0x1
+as-05.231	asids=255 pool=- do=allocate*230 call=allocate	ok token=231:0x1
+as-05.232	asids=255 pool=- do=allocate*231 call=allocate	ok token=232:0x1
+as-05.233	asids=255 pool=- do=allocate*232 call=allocate	ok token=233:0x1
+as-05.234	asids=255 pool=- do=allocate*233 call=allocate	ok token=234:0x1
+as-05.235	asids=255 pool=- do=allocate*234 call=allocate	ok token=235:0x1
+as-05.236	asids=255 pool=- do=allocate*235 call=allocate	ok token=236:0x1
+as-05.237	asids=255 pool=- do=allocate*236 call=allocate	ok token=237:0x1
+as-05.238	asids=255 pool=- do=allocate*237 call=allocate	ok token=238:0x1
+as-05.239	asids=255 pool=- do=allocate*238 call=allocate	ok token=239:0x1
+as-05.240	asids=255 pool=- do=allocate*239 call=allocate	ok token=240:0x1
+as-05.241	asids=255 pool=- do=allocate*240 call=allocate	ok token=241:0x1
+as-05.242	asids=255 pool=- do=allocate*241 call=allocate	ok token=242:0x1
+as-05.243	asids=255 pool=- do=allocate*242 call=allocate	ok token=243:0x1
+as-05.244	asids=255 pool=- do=allocate*243 call=allocate	ok token=244:0x1
+as-05.245	asids=255 pool=- do=allocate*244 call=allocate	ok token=245:0x1
+as-05.246	asids=255 pool=- do=allocate*245 call=allocate	ok token=246:0x1
+as-05.247	asids=255 pool=- do=allocate*246 call=allocate	ok token=247:0x1
+as-05.248	asids=255 pool=- do=allocate*247 call=allocate	ok token=248:0x1
+as-05.249	asids=255 pool=- do=allocate*248 call=allocate	ok token=249:0x1
+as-05.250	asids=255 pool=- do=allocate*249 call=allocate	ok token=250:0x1
+as-05.251	asids=255 pool=- do=allocate*250 call=allocate	ok token=251:0x1
+as-05.252	asids=255 pool=- do=allocate*251 call=allocate	ok token=252:0x1
+as-05.253	asids=255 pool=- do=allocate*252 call=allocate	ok token=253:0x1
+as-05.254	asids=255 pool=- do=allocate*253 call=allocate	ok token=254:0x1
+as-05.255	asids=255 pool=- do=allocate*254 call=allocate	ok token=255:0x1
+as-05.256	asids=255 pool=- do=allocate*255 call=allocate	err=Exhausted
+# as-06: src/arch/aarch64/asid/tests.rs:104, 1 case.
+as-06.1	asids=- pool=- do=- call=new(0,255)	err=AsidCapacity
+# as-07: src/arch/aarch64/asid/tests.rs:110, 2 cases.
+as-07.1	asids=- pool=- do=- call=new(256,255)	err=AsidCapacity
+as-07.2	asids=- pool=- do=new(256,255) call=check_processes(256,255)	err=AsidCapacity
+# as-08: src/execution/tests/creation.rs:4, 2 cases.
+as-08.1	asids=- pool=- do=- call=new(0,255)	err=AsidCapacity
+as-08.2	asids=- pool=- do=new(0,255) call=new(256,255)	err=AsidCapacity
+# as-09: src/execution/tests/creation.rs:44, 20 cases.
+as-09.1	asids=- pool=- do=- call=new(1,255)	ok
+as-09.2	asids=- pool=- do=new(1,255) call=choose	ok asid=1
+as-09.3	asids=- pool=- do=new(1,255);choose call=choose	ok asid=1
+as-09.4	asids=- pool=- do=new(1,255);choose*2 call=take	ok token=1:0x1
+as-09.5	asids=- pool=- do=new(1,255);choose*2;take call=release(1:0x1)	ok
+as-09.6	asids=- pool=- do=new(1,255);choose*2;take;release(1:0x1) call=new(1,255)	ok
+as-09.7	asids=- pool=- do=new(1,255);choose*2;take;release(1:0x1);new(1,255) call=choose	ok asid=1
+as-09.8	asids=- pool=- do=new(1,255);choose*2;take;release(1:0x1);new(1,255);choose call=choose	ok asid=1
+as-09.9	asids=- pool=- do=new(1,255);choose*2;take;release(1:0x1);new(1,255);choose*2 call=take	ok token=1:0x1
+as-09.10	asids=- pool=- do=new(1,255);choose*2;take;release(1:0x1);new(1,255);choose*2;take call=release(1:0x1)	ok
+as-09.11	asids=- pool=- do=new(1,255);choose*2;take;release(1:0x1);new(1,255);choose*2;take;release(1:0x1) call=new(1,255)	ok
+as-09.12	asids=- pool=- do=new(1,255);choose*2;take;release(1:0x1);new(1,255);choose*2;take;release(1:0x1);new(1,255) call=choose	ok asid=1
+as-09.13	asids=- pool=- do=new(1,255);choose*2;take;release(1:0x1);new(1,255);choose*2;take;release(1:0x1);new(1,255);choose call=choose	ok asid=1
+as-09.14	asids=- pool=- do=new(1,255);choose*2;take;release(1:0x1);new(1,255);choose*2;take;release(1:0x1);new(1,255);choose*2 call=take	ok token=1:0x1
+as-09.15	asids=- pool=- do=new(1,255);choose*2;take;release(1:0x1);new(1,255);choose*2;take;release(1:0x1);new(1,255);choose*2;take call=release(1:0x1)	ok
+as-09.16	asids=- pool=- do=new(1,255);choose*2;take;release(1:0x1);new(1,255);choose*2;take;release(1:0x1);new(1,255);choose*2;take;release(1:0x1) call=new(1,255)	ok
+as-09.17	asids=- pool=- do=new(1,255);choose*2;take;release(1:0x1);new(1,255);choose*2;take;release(1:0x1);new(1,255);choose*2;take;release(1:0x1);new(1,255) call=choose	ok asid=1
+as-09.18	asids=- pool=- do=new(1,255);choose*2;take;release(1:0x1);new(1,255);choose*2;take;release(1:0x1);new(1,255);choose*2;take;release(1:0x1);new(1,255);choose call=choose	ok asid=1
+as-09.19	asids=- pool=- do=new(1,255);choose*2;take;release(1:0x1);new(1,255);choose*2;take;release(1:0x1);new(1,255);choose*2;take;release(1:0x1);new(1,255);choose*2 call=take	ok token=1:0x1
+as-09.20	asids=- pool=- do=new(1,255);choose*2;take;release(1:0x1);new(1,255);choose*2;take;release(1:0x1);new(1,255);choose*2;take;release(1:0x1);new(1,255);choose*2;take call=release(1:0x1)	ok
+# as-10: src/execution/tests/creation.rs:77, 3 cases.
+as-10.1	asids=1 pool=- do=- call=choose	ok asid=1
+as-10.2	asids=1 pool=- do=choose call=choose	ok asid=1
+as-10.3	asids=1 pool=- do=choose*2 call=take	ok token=1:0x1
+# as-11: src/execution/tests/creation.rs:108, 3 cases.
+as-11.1	asids=1 pool=- do=- call=allocate	ok token=1:0x1
+as-11.2	asids=1 pool=- do=allocate call=choose	err=Exhausted
+as-11.3	asids=1 pool=- do=allocate;choose call=release(1:0x1)	ok
+# as-13: src/execution/tests/creation.rs:166, 3 cases.
+as-13.1	asids=2 pool=0x1000,2 do=- call=choose	ok asid=1
+as-13.2	asids=2 pool=0x1000,2 do=choose call=take	ok token=1:0x1
+as-13.3	asids=2 pool=0x1000,2 do=choose;take call=segment(0)	ok base=0x1000
+# as-15: src/execution/tests/layouts.rs:20, 9 cases.
+as-15.1	asids=3 pool=0x1000,3 do=- call=allocate	ok token=1:0x1
+as-15.2	asids=3 pool=0x1000,3 do=allocate call=allocate	ok token=2:0x1
+as-15.3	asids=3 pool=0x1000,3 do=allocate*2 call=segment(0)	ok base=0x1000
+as-15.4	asids=3 pool=0x1000,3 do=allocate*2;segment(0) call=segment(1)	ok base=0x21000
+as-15.5	asids=3 pool=0x1000,3 do=allocate*2;segment(0);segment(1) call=release(1:0x1)	ok
+as-15.6	asids=3 pool=0x1000,3 do=allocate*2;segment(0);segment(1);release(1:0x1) call=allocate	ok token=1:0x2
+as-15.7	asids=3 pool=0x1000,3 do=allocate*2;segment(0);segment(1);release(1:0x1);allocate call=segment(0)	ok base=0x1000
+as-15.8	asids=3 pool=0x1000,3 do=allocate*2;segment(0);segment(1);release(1:0x1);allocate;segment(0) call=release(2:0x1)	ok
+as-15.9	asids=3 pool=0x1000,3 do=allocate*2;segment(0);segment(1);release(1:0x1);allocate;segment(0);release(2:0x1) call=release(1:0x2)	ok
+# as-17: src/execution/tests/layouts.rs:114, 45 cases.
+as-17.1	asids=- pool=0x1000,2 do=- call=new(2,255)	ok
+as-17.2	asids=- pool=0x1000,2 do=new(2,255) call=allocate	ok token=1:0x1
+as-17.3	asids=- pool=0x1000,2 do=new(2,255);allocate call=segment(0)	ok base=0x1000
+as-17.4	asids=- pool=0x1000,2 do=new(2,255);allocate;segment(0) call=choose	ok asid=2
+as-17.5	asids=- pool=0x1000,2 do=new(2,255);allocate;segment(0);choose call=segment(0)	ok base=0x1000
+as-17.6	asids=- pool=0x1000,2 do=new(2,255);allocate;segment(0);choose;segment(0) call=choose	ok asid=2
+as-17.7	asids=- pool=0x1000,2 do=new(2,255);allocate;segment(0);choose;segment(0);choose call=take	ok token=2:0x1
+as-17.8	asids=- pool=0x1000,2 do=new(2,255);allocate;segment(0);choose;segment(0);choose;take call=release(2:0x1)	ok
+as-17.9	asids=- pool=0x1000,2 do=new(2,255);allocate;segment(0);choose;segment(0);choose;take;release(2:0x1) call=release(1:0x1)	ok
+as-17.10	asids=- pool=0x1000,2 do=new(2,255);allocate;segment(0);choose;segment(0);choose;take;release(2:0x1);release(1:0x1) call=new(2,255)	ok
+as-17.11	asids=- pool=0x1000,2 do=new(2,255);allocate;segment(0);choose;segment(0);choose;take;release(2:0x1);release(1:0x1);new(2,255) call=allocate	ok token=1:0x1
+as-17.12	asids=- pool=0x1000,2 do=new(2,255);allocate;segment(0);choose;segment(0);choose;take;release(2:0x1);release(1:0x1);new(2,255);allocate call=segment(0)	ok base=0x1000
+as-17.13	asids=- pool=0x1000,2 do=new(2,255);allocate;segment(0);choose;segment(0);choose;take;release(2:0x1);release(1:0x1);new(2,255);allocate;segment(0) call=choose	ok asid=2
+as-17.14	asids=- pool=0x1000,2 do=new(2,255);allocate;segment(0);choose;segment(0);choose;take;release(2:0x1);release(1:0x1);new(2,255);allocate;segment(0);choose call=segment(0)	ok base=0x1000
+as-17.15	asids=- pool=0x1000,2 do=new(2,255);allocate;segment(0);choose;segment(0);choose;take;release(2:0x1);release(1:0x1);new(2,255);allocate;segment(0);choose;segment(0) call=choose	ok asid=2
+as-17.16	asids=- pool=0x1000,2 do=new(2,255);allocate;segment(0);choose;segment(0);choose;take;release(2:0x1);release(1:0x1);new(2,255);allocate;segment(0);choose;segment(0);choose call=take	ok token=2:0x1
+as-17.17	asids=- pool=0x1000,2 do=new(2,255);allocate;segment(0);choose;segment(0);choose;take;release(2:0x1);release(1:0x1);new(2,255);allocate;segment(0);choose;segment(0);choose;take call=release(2:0x1)	ok
+as-17.18	asids=- pool=0x1000,2 do=new(2,255);allocate;segment(0);choose;segment(0);choose;take;release(2:0x1);release(1:0x1);new(2,255);allocate;segment(0);choose;segment(0);choose;take;release(2:0x1) call=release(1:0x1)	ok
+as-17.19	asids=- pool=0x1000,2 do=new(2,255);allocate;segment(0);choose;segment(0);choose;take;release(2:0x1);release(1:0x1);new(2,255);allocate;segment(0);choose;segment(0);choose;take;release(2:0x1);release(1:0x1) call=new(2,255)	ok
+as-17.20	asids=- pool=0x1000,2 do=new(2,255);allocate;segment(0);choose;segment(0);choose;take;release(2:0x1);release(1:0x1);new(2,255);allocate;segment(0);choose;segment(0);choose;take;release(2:0x1);release(1:0x1);new(2,255) call=allocate	ok token=1:0x1
+as-17.21	asids=- pool=0x1000,2 do=new(2,255);allocate;segment(0);choose;segment(0);choose;take;release(2:0x1);release(1:0x1);new(2,255);allocate;segment(0);choose;segment(0);choose;take;release(2:0x1);release(1:0x1);new(2,255);allocate call=segment(0)	ok base=0x1000
+as-17.22	asids=- pool=0x1000,2 do=new(2,255);allocate;segment(0);choose;segment(0);choose;take;release(2:0x1);release(1:0x1);new(2,255);allocate;segment(0);choose;segment(0);choose;take;release(2:0x1);release(1:0x1);new(2,255);allocate;segment(0) call=choose	ok asid=2
+as-17.23	asids=- pool=0x1000,2 do=new(2,255);allocate;segment(0);choose;segment(0);choose;take;release(2:0x1);release(1:0x1);new(2,255);allocate;segment(0);choose;segment(0);choose;take;release(2:0x1);release(1:0x1);new(2,255);allocate;segment(0);choose call=segment(0)	ok base=0x1000
+as-17.24	asids=- pool=0x1000,2 do=new(2,255);allocate;segment(0);choose;segment(0);choose;take;release(2:0x1);release(1:0x1);new(2,255);allocate;segment(0);choose;segment(0);choose;take;release(2:0x1);release(1:0x1);new(2,255);allocate;segment(0);choose;segment(0) call=choose	ok asid=2
+as-17.25	asids=- pool=0x1000,2 do=new(2,255);allocate;segment(0);choose;segment(0);choose;take;release(2:0x1);release(1:0x1);new(2,255);allocate;segment(0);choose;segment(0);choose;take;release(2:0x1);release(1:0x1);new(2,255);allocate;segment(0);choose;segment(0);choose call=take	ok token=2:0x1
+as-17.26	asids=- pool=0x1000,2 do=new(2,255);allocate;segment(0);choose;segment(0);choose;take;release(2:0x1);release(1:0x1);new(2,255);allocate;segment(0);choose;segment(0);choose;take;release(2:0x1);release(1:0x1);new(2,255);allocate;segment(0);choose;segment(0);choose;take call=release(2:0x1)	ok
+as-17.27	asids=- pool=0x1000,2 do=new(2,255);allocate;segment(0);choose;segment(0);choose;take;release(2:0x1);release(1:0x1);new(2,255);allocate;segment(0);choose;segment(0);choose;take;release(2:0x1);release(1:0x1);new(2,255);allocate;segment(0);choose;segment(0);choose;take;release(2:0x1) call=release(1:0x1)	ok
+as-17.28	asids=- pool=0x1000,2 do=new(2,255);allocate;segment(0);choose;segment(0);choose;take;release(2:0x1);release(1:0x1);new(2,255);allocate;segment(0);choose;segment(0);choose;take;release(2:0x1);release(1:0x1);new(2,255);allocate;segment(0);choose;segment(0);choose;take;release(2:0x1);release(1:0x1) call=new(2,255)	ok
+as-17.29	asids=- pool=0x1000,2 do=new(2,255);allocate;segment(0);choose;segment(0);choose;take;release(2:0x1);release(1:0x1);new(2,255);allocate;segment(0);choose;segment(0);choose;take;release(2:0x1);release(1:0x1);new(2,255);allocate;segment(0);choose;segment(0);choose;take;release(2:0x1);release(1:0x1);new(2,255) call=allocate	ok token=1:0x1
+as-17.30	asids=- pool=0x1000,2 do=new(2,255);allocate;segment(0);choose;segment(0);choose;take;release(2:0x1);release(1:0x1);new(2,255);allocate;segment(0);choose;segment(0);choose;take;release(2:0x1);release(1:0x1);new(2,255);allocate;segment(0);choose;segment(0);choose;take;release(2:0x1);release(1:0x1);new(2,255);allocate call=segment(0)	ok base=0x1000
+as-17.31	asids=- pool=0x1000,2 do=new(2,255);allocate;segment(0);choose;segment(0);choose;take;release(2:0x1);release(1:0x1);new(2,255);allocate;segment(0);choose;segment(0);choose;take;release(2:0x1);release(1:0x1);new(2,255);allocate;segment(0);choose;segment(0);choose;take;release(2:0x1);release(1:0x1);new(2,255);allocate;segment(0) call=choose	ok asid=2
+as-17.32	asids=- pool=0x1000,2 do=new(2,255);allocate;segment(0);choose;segment(0);choose;take;release(2:0x1);release(1:0x1);new(2,255);allocate;segment(0);choose;segment(0);choose;take;release(2:0x1);release(1:0x1);new(2,255);allocate;segment(0);choose;segment(0);choose;take;release(2:0x1);release(1:0x1);new(2,255);allocate;segment(0);choose call=segment(0)	ok base=0x1000
+as-17.33	asids=- pool=0x1000,2 do=new(2,255);allocate;segment(0);choose;segment(0);choose;take;release(2:0x1);release(1:0x1);new(2,255);allocate;segment(0);choose;segment(0);choose;take;release(2:0x1);release(1:0x1);new(2,255);allocate;segment(0);choose;segment(0);choose;take;release(2:0x1);release(1:0x1);new(2,255);allocate;segment(0);choose;segment(0) call=choose	ok asid=2
+as-17.34	asids=- pool=0x1000,2 do=new(2,255);allocate;segment(0);choose;segment(0);choose;take;release(2:0x1);release(1:0x1);new(2,255);allocate;segment(0);choose;segment(0);choose;take;release(2:0x1);release(1:0x1);new(2,255);allocate;segment(0);choose;segment(0);choose;take;release(2:0x1);release(1:0x1);new(2,255);allocate;segment(0);choose;segment(0);choose call=take	ok token=2:0x1
+as-17.35	asids=- pool=0x1000,2 do=new(2,255);allocate;segment(0);choose;segment(0);choose;take;release(2:0x1);release(1:0x1);new(2,255);allocate;segment(0);choose;segment(0);choose;take;release(2:0x1);release(1:0x1);new(2,255);allocate;segment(0);choose;segment(0);choose;take;release(2:0x1);release(1:0x1);new(2,255);allocate;segment(0);choose;segment(0);choose;take call=release(2:0x1)	ok
+as-17.36	asids=- pool=0x1000,2 do=new(2,255);allocate;segment(0);choose;segment(0);choose;take;release(2:0x1);release(1:0x1);new(2,255);allocate;segment(0);choose;segment(0);choose;take;release(2:0x1);release(1:0x1);new(2,255);allocate;segment(0);choose;segment(0);choose;take;release(2:0x1);release(1:0x1);new(2,255);allocate;segment(0);choose;segment(0);choose;take;release(2:0x1) call=release(1:0x1)	ok
+as-17.37	asids=- pool=0x1000,2 do=new(2,255);allocate;segment(0);choose;segment(0);choose;take;release(2:0x1);release(1:0x1);new(2,255);allocate;segment(0);choose;segment(0);choose;take;release(2:0x1);release(1:0x1);new(2,255);allocate;segment(0);choose;segment(0);choose;take;release(2:0x1);release(1:0x1);new(2,255);allocate;segment(0);choose;segment(0);choose;take;release(2:0x1);release(1:0x1) call=new(2,255)	ok
+as-17.38	asids=- pool=0x1000,2 do=new(2,255);allocate;segment(0);choose;segment(0);choose;take;release(2:0x1);release(1:0x1);new(2,255);allocate;segment(0);choose;segment(0);choose;take;release(2:0x1);release(1:0x1);new(2,255);allocate;segment(0);choose;segment(0);choose;take;release(2:0x1);release(1:0x1);new(2,255);allocate;segment(0);choose;segment(0);choose;take;release(2:0x1);release(1:0x1);new(2,255) call=allocate	ok token=1:0x1
+as-17.39	asids=- pool=0x1000,2 do=new(2,255);allocate;segment(0);choose;segment(0);choose;take;release(2:0x1);release(1:0x1);new(2,255);allocate;segment(0);choose;segment(0);choose;take;release(2:0x1);release(1:0x1);new(2,255);allocate;segment(0);choose;segment(0);choose;take;release(2:0x1);release(1:0x1);new(2,255);allocate;segment(0);choose;segment(0);choose;take;release(2:0x1);release(1:0x1);new(2,255);allocate call=segment(0)	ok base=0x1000
+as-17.40	asids=- pool=0x1000,2 do=new(2,255);allocate;segment(0);choose;segment(0);choose;take;release(2:0x1);release(1:0x1);new(2,255);allocate;segment(0);choose;segment(0);choose;take;release(2:0x1);release(1:0x1);new(2,255);allocate;segment(0);choose;segment(0);choose;take;release(2:0x1);release(1:0x1);new(2,255);allocate;segment(0);choose;segment(0);choose;take;release(2:0x1);release(1:0x1);new(2,255);allocate;segment(0) call=choose	ok asid=2
+as-17.41	asids=- pool=0x1000,2 do=new(2,255);allocate;segment(0);choose;segment(0);choose;take;release(2:0x1);release(1:0x1);new(2,255);allocate;segment(0);choose;segment(0);choose;take;release(2:0x1);release(1:0x1);new(2,255);allocate;segment(0);choose;segment(0);choose;take;release(2:0x1);release(1:0x1);new(2,255);allocate;segment(0);choose;segment(0);choose;take;release(2:0x1);release(1:0x1);new(2,255);allocate;segment(0);choose call=segment(0)	ok base=0x1000
+as-17.42	asids=- pool=0x1000,2 do=new(2,255);allocate;segment(0);choose;segment(0);choose;take;release(2:0x1);release(1:0x1);new(2,255);allocate;segment(0);choose;segment(0);choose;take;release(2:0x1);release(1:0x1);new(2,255);allocate;segment(0);choose;segment(0);choose;take;release(2:0x1);release(1:0x1);new(2,255);allocate;segment(0);choose;segment(0);choose;take;release(2:0x1);release(1:0x1);new(2,255);allocate;segment(0);choose;segment(0) call=choose	ok asid=2
+as-17.43	asids=- pool=0x1000,2 do=new(2,255);allocate;segment(0);choose;segment(0);choose;take;release(2:0x1);release(1:0x1);new(2,255);allocate;segment(0);choose;segment(0);choose;take;release(2:0x1);release(1:0x1);new(2,255);allocate;segment(0);choose;segment(0);choose;take;release(2:0x1);release(1:0x1);new(2,255);allocate;segment(0);choose;segment(0);choose;take;release(2:0x1);release(1:0x1);new(2,255);allocate;segment(0);choose;segment(0);choose call=take	ok token=2:0x1
+as-17.44	asids=- pool=0x1000,2 do=new(2,255);allocate;segment(0);choose;segment(0);choose;take;release(2:0x1);release(1:0x1);new(2,255);allocate;segment(0);choose;segment(0);choose;take;release(2:0x1);release(1:0x1);new(2,255);allocate;segment(0);choose;segment(0);choose;take;release(2:0x1);release(1:0x1);new(2,255);allocate;segment(0);choose;segment(0);choose;take;release(2:0x1);release(1:0x1);new(2,255);allocate;segment(0);choose;segment(0);choose;take call=release(2:0x1)	ok
+as-17.45	asids=- pool=0x1000,2 do=new(2,255);allocate;segment(0);choose;segment(0);choose;take;release(2:0x1);release(1:0x1);new(2,255);allocate;segment(0);choose;segment(0);choose;take;release(2:0x1);release(1:0x1);new(2,255);allocate;segment(0);choose;segment(0);choose;take;release(2:0x1);release(1:0x1);new(2,255);allocate;segment(0);choose;segment(0);choose;take;release(2:0x1);release(1:0x1);new(2,255);allocate;segment(0);choose;segment(0);choose;take;release(2:0x1) call=release(1:0x1)	ok
+# as-18: src/execution/tests/layouts.rs:164, 6 cases.
+as-18.1	asids=2 pool=- do=- call=allocate	ok token=1:0x1
+as-18.2	asids=2 pool=- do=allocate call=allocate	ok token=2:0x1
+as-18.3	asids=2 pool=- do=allocate*2 call=plan(2:0x1)	ok asid=2 cpus=0x0
+as-18.4	asids=2 pool=- do=allocate*2;plan(2:0x1) call=choose	err=Exhausted
+as-18.5	asids=2 pool=- do=allocate*2;plan(2:0x1);choose call=release(2:0x1)	ok
+as-18.6	asids=2 pool=- do=allocate*2;plan(2:0x1);choose;release(2:0x1) call=release(1:0x1)	ok
+# as-19: src/execution/tests/capacity.rs:95, 55 cases.
+as-19.1	asids=- pool=- do=- call=new(4,255)	ok
+as-19.2	asids=- pool=- do=new(4,255) call=allocate	ok token=1:0x1
+as-19.3	asids=- pool=- do=new(4,255);allocate call=allocate	ok token=2:0x1
+as-19.4	asids=- pool=- do=new(4,255);allocate*2 call=allocate	ok token=3:0x1
+as-19.5	asids=- pool=- do=new(4,255);allocate*3 call=choose	ok asid=4
+as-19.6	asids=- pool=- do=new(4,255);allocate*3;choose call=choose	ok asid=4
+as-19.7	asids=- pool=- do=new(4,255);allocate*3;choose*2 call=take	ok token=4:0x1
+as-19.8	asids=- pool=- do=new(4,255);allocate*3;choose*2;take call=release(1:0x1)	ok
+as-19.9	asids=- pool=- do=new(4,255);allocate*3;choose*2;take;release(1:0x1) call=release(2:0x1)	ok
+as-19.10	asids=- pool=- do=new(4,255);allocate*3;choose*2;take;release(1:0x1);release(2:0x1) call=release(3:0x1)	ok
+as-19.11	asids=- pool=- do=new(4,255);allocate*3;choose*2;take;release(1:0x1);release(2:0x1);release(3:0x1) call=release(4:0x1)	ok
+as-19.12	asids=- pool=- do=new(4,255);allocate*3;choose*2;take;release(1:0x1);release(2:0x1);release(3:0x1);release(4:0x1) call=new(4,255)	ok
+as-19.13	asids=- pool=- do=new(4,255);allocate*3;choose*2;take;release(1:0x1);release(2:0x1);release(3:0x1);release(4:0x1);new(4,255) call=allocate	ok token=1:0x1
+as-19.14	asids=- pool=- do=new(4,255);allocate*3;choose*2;take;release(1:0x1);release(2:0x1);release(3:0x1);release(4:0x1);new(4,255);allocate call=allocate	ok token=2:0x1
+as-19.15	asids=- pool=- do=new(4,255);allocate*3;choose*2;take;release(1:0x1);release(2:0x1);release(3:0x1);release(4:0x1);new(4,255);allocate*2 call=allocate	ok token=3:0x1
+as-19.16	asids=- pool=- do=new(4,255);allocate*3;choose*2;take;release(1:0x1);release(2:0x1);release(3:0x1);release(4:0x1);new(4,255);allocate*3 call=choose	ok asid=4
+as-19.17	asids=- pool=- do=new(4,255);allocate*3;choose*2;take;release(1:0x1);release(2:0x1);release(3:0x1);release(4:0x1);new(4,255);allocate*3;choose call=choose	ok asid=4
+as-19.18	asids=- pool=- do=new(4,255);allocate*3;choose*2;take;release(1:0x1);release(2:0x1);release(3:0x1);release(4:0x1);new(4,255);allocate*3;choose*2 call=take	ok token=4:0x1
+as-19.19	asids=- pool=- do=new(4,255);allocate*3;choose*2;take;release(1:0x1);release(2:0x1);release(3:0x1);release(4:0x1);new(4,255);allocate*3;choose*2;take call=release(1:0x1)	ok
+as-19.20	asids=- pool=- do=new(4,255);allocate*3;choose*2;take;release(1:0x1);release(2:0x1);release(3:0x1);release(4:0x1);new(4,255);allocate*3;choose*2;take;release(1:0x1) call=release(2:0x1)	ok
+as-19.21	asids=- pool=- do=new(4,255);allocate*3;choose*2;take;release(1:0x1);release(2:0x1);release(3:0x1);release(4:0x1);new(4,255);allocate*3;choose*2;take;release(1:0x1);release(2:0x1) call=release(3:0x1)	ok
+as-19.22	asids=- pool=- do=new(4,255);allocate*3;choose*2;take;release(1:0x1);release(2:0x1);release(3:0x1);release(4:0x1);new(4,255);allocate*3;choose*2;take;release(1:0x1);release(2:0x1);release(3:0x1) call=release(4:0x1)	ok
+as-19.23	asids=- pool=- do=new(4,255);allocate*3;choose*2;take;release(1:0x1);release(2:0x1);release(3:0x1);release(4:0x1);new(4,255);allocate*3;choose*2;take;release(1:0x1);release(2:0x1);release(3:0x1);release(4:0x1) call=new(4,255)	ok
+as-19.24	asids=- pool=- do=new(4,255);allocate*3;choose*2;take;release(1:0x1);release(2:0x1);release(3:0x1);release(4:0x1);new(4,255);allocate*3;choose*2;take;release(1:0x1);release(2:0x1);release(3:0x1);release(4:0x1);new(4,255) call=allocate	ok token=1:0x1
+as-19.25	asids=- pool=- do=new(4,255);allocate*3;choose*2;take;release(1:0x1);release(2:0x1);release(3:0x1);release(4:0x1);new(4,255);allocate*3;choose*2;take;release(1:0x1);release(2:0x1);release(3:0x1);release(4:0x1);new(4,255);allocate call=allocate	ok token=2:0x1
+as-19.26	asids=- pool=- do=new(4,255);allocate*3;choose*2;take;release(1:0x1);release(2:0x1);release(3:0x1);release(4:0x1);new(4,255);allocate*3;choose*2;take;release(1:0x1);release(2:0x1);release(3:0x1);release(4:0x1);new(4,255);allocate*2 call=allocate	ok token=3:0x1
+as-19.27	asids=- pool=- do=new(4,255);allocate*3;choose*2;take;release(1:0x1);release(2:0x1);release(3:0x1);release(4:0x1);new(4,255);allocate*3;choose*2;take;release(1:0x1);release(2:0x1);release(3:0x1);release(4:0x1);new(4,255);allocate*3 call=choose	ok asid=4
+as-19.28	asids=- pool=- do=new(4,255);allocate*3;choose*2;take;release(1:0x1);release(2:0x1);release(3:0x1);release(4:0x1);new(4,255);allocate*3;choose*2;take;release(1:0x1);release(2:0x1);release(3:0x1);release(4:0x1);new(4,255);allocate*3;choose call=choose	ok asid=4
+as-19.29	asids=- pool=- do=new(4,255);allocate*3;choose*2;take;release(1:0x1);release(2:0x1);release(3:0x1);release(4:0x1);new(4,255);allocate*3;choose*2;take;release(1:0x1);release(2:0x1);release(3:0x1);release(4:0x1);new(4,255);allocate*3;choose*2 call=take	ok token=4:0x1
+as-19.30	asids=- pool=- do=new(4,255);allocate*3;choose*2;take;release(1:0x1);release(2:0x1);release(3:0x1);release(4:0x1);new(4,255);allocate*3;choose*2;take;release(1:0x1);release(2:0x1);release(3:0x1);release(4:0x1);new(4,255);allocate*3;choose*2;take call=release(1:0x1)	ok
+as-19.31	asids=- pool=- do=new(4,255);allocate*3;choose*2;take;release(1:0x1);release(2:0x1);release(3:0x1);release(4:0x1);new(4,255);allocate*3;choose*2;take;release(1:0x1);release(2:0x1);release(3:0x1);release(4:0x1);new(4,255);allocate*3;choose*2;take;release(1:0x1) call=release(2:0x1)	ok
+as-19.32	asids=- pool=- do=new(4,255);allocate*3;choose*2;take;release(1:0x1);release(2:0x1);release(3:0x1);release(4:0x1);new(4,255);allocate*3;choose*2;take;release(1:0x1);release(2:0x1);release(3:0x1);release(4:0x1);new(4,255);allocate*3;choose*2;take;release(1:0x1);release(2:0x1) call=release(3:0x1)	ok
+as-19.33	asids=- pool=- do=new(4,255);allocate*3;choose*2;take;release(1:0x1);release(2:0x1);release(3:0x1);release(4:0x1);new(4,255);allocate*3;choose*2;take;release(1:0x1);release(2:0x1);release(3:0x1);release(4:0x1);new(4,255);allocate*3;choose*2;take;release(1:0x1);release(2:0x1);release(3:0x1) call=release(4:0x1)	ok
+as-19.34	asids=- pool=- do=new(4,255);allocate*3;choose*2;take;release(1:0x1);release(2:0x1);release(3:0x1);release(4:0x1);new(4,255);allocate*3;choose*2;take;release(1:0x1);release(2:0x1);release(3:0x1);release(4:0x1);new(4,255);allocate*3;choose*2;take;release(1:0x1);release(2:0x1);release(3:0x1);release(4:0x1) call=new(4,255)	ok
+as-19.35	asids=- pool=- do=new(4,255);allocate*3;choose*2;take;release(1:0x1);release(2:0x1);release(3:0x1);release(4:0x1);new(4,255);allocate*3;choose*2;take;release(1:0x1);release(2:0x1);release(3:0x1);release(4:0x1);new(4,255);allocate*3;choose*2;take;release(1:0x1);release(2:0x1);release(3:0x1);release(4:0x1);new(4,255) call=allocate	ok token=1:0x1
+as-19.36	asids=- pool=- do=new(4,255);allocate*3;choose*2;take;release(1:0x1);release(2:0x1);release(3:0x1);release(4:0x1);new(4,255);allocate*3;choose*2;take;release(1:0x1);release(2:0x1);release(3:0x1);release(4:0x1);new(4,255);allocate*3;choose*2;take;release(1:0x1);release(2:0x1);release(3:0x1);release(4:0x1);new(4,255);allocate call=allocate	ok token=2:0x1
+as-19.37	asids=- pool=- do=new(4,255);allocate*3;choose*2;take;release(1:0x1);release(2:0x1);release(3:0x1);release(4:0x1);new(4,255);allocate*3;choose*2;take;release(1:0x1);release(2:0x1);release(3:0x1);release(4:0x1);new(4,255);allocate*3;choose*2;take;release(1:0x1);release(2:0x1);release(3:0x1);release(4:0x1);new(4,255);allocate*2 call=allocate	ok token=3:0x1
+as-19.38	asids=- pool=- do=new(4,255);allocate*3;choose*2;take;release(1:0x1);release(2:0x1);release(3:0x1);release(4:0x1);new(4,255);allocate*3;choose*2;take;release(1:0x1);release(2:0x1);release(3:0x1);release(4:0x1);new(4,255);allocate*3;choose*2;take;release(1:0x1);release(2:0x1);release(3:0x1);release(4:0x1);new(4,255);allocate*3 call=choose	ok asid=4
+as-19.39	asids=- pool=- do=new(4,255);allocate*3;choose*2;take;release(1:0x1);release(2:0x1);release(3:0x1);release(4:0x1);new(4,255);allocate*3;choose*2;take;release(1:0x1);release(2:0x1);release(3:0x1);release(4:0x1);new(4,255);allocate*3;choose*2;take;release(1:0x1);release(2:0x1);release(3:0x1);release(4:0x1);new(4,255);allocate*3;choose call=choose	ok asid=4
+as-19.40	asids=- pool=- do=new(4,255);allocate*3;choose*2;take;release(1:0x1);release(2:0x1);release(3:0x1);release(4:0x1);new(4,255);allocate*3;choose*2;take;release(1:0x1);release(2:0x1);release(3:0x1);release(4:0x1);new(4,255);allocate*3;choose*2;take;release(1:0x1);release(2:0x1);release(3:0x1);release(4:0x1);new(4,255);allocate*3;choose*2 call=take	ok token=4:0x1
+as-19.41	asids=- pool=- do=new(4,255);allocate*3;choose*2;take;release(1:0x1);release(2:0x1);release(3:0x1);release(4:0x1);new(4,255);allocate*3;choose*2;take;release(1:0x1);release(2:0x1);release(3:0x1);release(4:0x1);new(4,255);allocate*3;choose*2;take;release(1:0x1);release(2:0x1);release(3:0x1);release(4:0x1);new(4,255);allocate*3;choose*2;take call=release(1:0x1)	ok
+as-19.42	asids=- pool=- do=new(4,255);allocate*3;choose*2;take;release(1:0x1);release(2:0x1);release(3:0x1);release(4:0x1);new(4,255);allocate*3;choose*2;take;release(1:0x1);release(2:0x1);release(3:0x1);release(4:0x1);new(4,255);allocate*3;choose*2;take;release(1:0x1);release(2:0x1);release(3:0x1);release(4:0x1);new(4,255);allocate*3;choose*2;take;release(1:0x1) call=release(2:0x1)	ok
+as-19.43	asids=- pool=- do=new(4,255);allocate*3;choose*2;take;release(1:0x1);release(2:0x1);release(3:0x1);release(4:0x1);new(4,255);allocate*3;choose*2;take;release(1:0x1);release(2:0x1);release(3:0x1);release(4:0x1);new(4,255);allocate*3;choose*2;take;release(1:0x1);release(2:0x1);release(3:0x1);release(4:0x1);new(4,255);allocate*3;choose*2;take;release(1:0x1);release(2:0x1) call=release(3:0x1)	ok
+as-19.44	asids=- pool=- do=new(4,255);allocate*3;choose*2;take;release(1:0x1);release(2:0x1);release(3:0x1);release(4:0x1);new(4,255);allocate*3;choose*2;take;release(1:0x1);release(2:0x1);release(3:0x1);release(4:0x1);new(4,255);allocate*3;choose*2;take;release(1:0x1);release(2:0x1);release(3:0x1);release(4:0x1);new(4,255);allocate*3;choose*2;take;release(1:0x1);release(2:0x1);release(3:0x1) call=release(4:0x1)	ok
+as-19.45	asids=- pool=- do=new(4,255);allocate*3;choose*2;take;release(1:0x1);release(2:0x1);release(3:0x1);release(4:0x1);new(4,255);allocate*3;choose*2;take;release(1:0x1);release(2:0x1);release(3:0x1);release(4:0x1);new(4,255);allocate*3;choose*2;take;release(1:0x1);release(2:0x1);release(3:0x1);release(4:0x1);new(4,255);allocate*3;choose*2;take;release(1:0x1);release(2:0x1);release(3:0x1);release(4:0x1) call=new(4,255)	ok
+as-19.46	asids=- pool=- do=new(4,255);allocate*3;choose*2;take;release(1:0x1);release(2:0x1);release(3:0x1);release(4:0x1);new(4,255);allocate*3;choose*2;take;release(1:0x1);release(2:0x1);release(3:0x1);release(4:0x1);new(4,255);allocate*3;choose*2;take;release(1:0x1);release(2:0x1);release(3:0x1);release(4:0x1);new(4,255);allocate*3;choose*2;take;release(1:0x1);release(2:0x1);release(3:0x1);release(4:0x1);new(4,255) call=allocate	ok token=1:0x1
+as-19.47	asids=- pool=- do=new(4,255);allocate*3;choose*2;take;release(1:0x1);release(2:0x1);release(3:0x1);release(4:0x1);new(4,255);allocate*3;choose*2;take;release(1:0x1);release(2:0x1);release(3:0x1);release(4:0x1);new(4,255);allocate*3;choose*2;take;release(1:0x1);release(2:0x1);release(3:0x1);release(4:0x1);new(4,255);allocate*3;choose*2;take;release(1:0x1);release(2:0x1);release(3:0x1);release(4:0x1);new(4,255);allocate call=allocate	ok token=2:0x1
+as-19.48	asids=- pool=- do=new(4,255);allocate*3;choose*2;take;release(1:0x1);release(2:0x1);release(3:0x1);release(4:0x1);new(4,255);allocate*3;choose*2;take;release(1:0x1);release(2:0x1);release(3:0x1);release(4:0x1);new(4,255);allocate*3;choose*2;take;release(1:0x1);release(2:0x1);release(3:0x1);release(4:0x1);new(4,255);allocate*3;choose*2;take;release(1:0x1);release(2:0x1);release(3:0x1);release(4:0x1);new(4,255);allocate*2 call=allocate	ok token=3:0x1
+as-19.49	asids=- pool=- do=new(4,255);allocate*3;choose*2;take;release(1:0x1);release(2:0x1);release(3:0x1);release(4:0x1);new(4,255);allocate*3;choose*2;take;release(1:0x1);release(2:0x1);release(3:0x1);release(4:0x1);new(4,255);allocate*3;choose*2;take;release(1:0x1);release(2:0x1);release(3:0x1);release(4:0x1);new(4,255);allocate*3;choose*2;take;release(1:0x1);release(2:0x1);release(3:0x1);release(4:0x1);new(4,255);allocate*3 call=choose	ok asid=4
+as-19.50	asids=- pool=- do=new(4,255);allocate*3;choose*2;take;release(1:0x1);release(2:0x1);release(3:0x1);release(4:0x1);new(4,255);allocate*3;choose*2;take;release(1:0x1);release(2:0x1);release(3:0x1);release(4:0x1);new(4,255);allocate*3;choose*2;take;release(1:0x1);release(2:0x1);release(3:0x1);release(4:0x1);new(4,255);allocate*3;choose*2;take;release(1:0x1);release(2:0x1);release(3:0x1);release(4:0x1);new(4,255);allocate*3;choose call=choose	ok asid=4
+as-19.51	asids=- pool=- do=new(4,255);allocate*3;choose*2;take;release(1:0x1);release(2:0x1);release(3:0x1);release(4:0x1);new(4,255);allocate*3;choose*2;take;release(1:0x1);release(2:0x1);release(3:0x1);release(4:0x1);new(4,255);allocate*3;choose*2;take;release(1:0x1);release(2:0x1);release(3:0x1);release(4:0x1);new(4,255);allocate*3;choose*2;take;release(1:0x1);release(2:0x1);release(3:0x1);release(4:0x1);new(4,255);allocate*3;choose*2 call=take	ok token=4:0x1
+as-19.52	asids=- pool=- do=new(4,255);allocate*3;choose*2;take;release(1:0x1);release(2:0x1);release(3:0x1);release(4:0x1);new(4,255);allocate*3;choose*2;take;release(1:0x1);release(2:0x1);release(3:0x1);release(4:0x1);new(4,255);allocate*3;choose*2;take;release(1:0x1);release(2:0x1);release(3:0x1);release(4:0x1);new(4,255);allocate*3;choose*2;take;release(1:0x1);release(2:0x1);release(3:0x1);release(4:0x1);new(4,255);allocate*3;choose*2;take call=release(1:0x1)	ok
+as-19.53	asids=- pool=- do=new(4,255);allocate*3;choose*2;take;release(1:0x1);release(2:0x1);release(3:0x1);release(4:0x1);new(4,255);allocate*3;choose*2;take;release(1:0x1);release(2:0x1);release(3:0x1);release(4:0x1);new(4,255);allocate*3;choose*2;take;release(1:0x1);release(2:0x1);release(3:0x1);release(4:0x1);new(4,255);allocate*3;choose*2;take;release(1:0x1);release(2:0x1);release(3:0x1);release(4:0x1);new(4,255);allocate*3;choose*2;take;release(1:0x1) call=release(2:0x1)	ok
+as-19.54	asids=- pool=- do=new(4,255);allocate*3;choose*2;take;release(1:0x1);release(2:0x1);release(3:0x1);release(4:0x1);new(4,255);allocate*3;choose*2;take;release(1:0x1);release(2:0x1);release(3:0x1);release(4:0x1);new(4,255);allocate*3;choose*2;take;release(1:0x1);release(2:0x1);release(3:0x1);release(4:0x1);new(4,255);allocate*3;choose*2;take;release(1:0x1);release(2:0x1);release(3:0x1);release(4:0x1);new(4,255);allocate*3;choose*2;take;release(1:0x1);release(2:0x1) call=release(3:0x1)	ok
+as-19.55	asids=- pool=- do=new(4,255);allocate*3;choose*2;take;release(1:0x1);release(2:0x1);release(3:0x1);release(4:0x1);new(4,255);allocate*3;choose*2;take;release(1:0x1);release(2:0x1);release(3:0x1);release(4:0x1);new(4,255);allocate*3;choose*2;take;release(1:0x1);release(2:0x1);release(3:0x1);release(4:0x1);new(4,255);allocate*3;choose*2;take;release(1:0x1);release(2:0x1);release(3:0x1);release(4:0x1);new(4,255);allocate*3;choose*2;take;release(1:0x1);release(2:0x1);release(3:0x1) call=release(4:0x1)	ok
+# as-20: src/execution/tests/capacity.rs:177, 13 cases.
+as-20.1	asids=4 pool=0x1000,4 do=- call=allocate	ok token=1:0x1
+as-20.2	asids=4 pool=0x1000,4 do=allocate call=allocate	ok token=2:0x1
+as-20.3	asids=4 pool=0x1000,4 do=allocate*2 call=allocate	ok token=3:0x1
+as-20.4	asids=4 pool=0x1000,4 do=allocate*3 call=allocate	ok token=4:0x1
+as-20.5	asids=4 pool=0x1000,4 do=allocate*4 call=segment(0)	ok base=0x1000
+as-20.6	asids=4 pool=0x1000,4 do=allocate*4;segment(0) call=segment(1)	ok base=0x21000
+as-20.7	asids=4 pool=0x1000,4 do=allocate*4;segment(0);segment(1) call=segment(2)	ok base=0x41000
+as-20.8	asids=4 pool=0x1000,4 do=allocate*4;segment(0);segment(1);segment(2) call=segment(3)	ok base=0x61000
+as-20.9	asids=4 pool=0x1000,4 do=allocate*4;segment(0);segment(1);segment(2);segment(3) call=choose	err=Exhausted
+as-20.10	asids=4 pool=0x1000,4 do=allocate*4;segment(0);segment(1);segment(2);segment(3);choose call=release(1:0x1)	ok
+as-20.11	asids=4 pool=0x1000,4 do=allocate*4;segment(0);segment(1);segment(2);segment(3);choose;release(1:0x1) call=release(2:0x1)	ok
+as-20.12	asids=4 pool=0x1000,4 do=allocate*4;segment(0);segment(1);segment(2);segment(3);choose;release(1:0x1);release(2:0x1) call=release(3:0x1)	ok
+as-20.13	asids=4 pool=0x1000,4 do=allocate*4;segment(0);segment(1);segment(2);segment(3);choose;release(1:0x1);release(2:0x1);release(3:0x1) call=release(4:0x1)	ok
+# as-21: src/execution/tests/capacity.rs:243, 13 cases.
+as-21.1	asids=4 pool=0x1000,4 do=- call=allocate	ok token=1:0x1
+as-21.2	asids=4 pool=0x1000,4 do=allocate call=allocate	ok token=2:0x1
+as-21.3	asids=4 pool=0x1000,4 do=allocate*2 call=allocate	ok token=3:0x1
+as-21.4	asids=4 pool=0x1000,4 do=allocate*3 call=allocate	ok token=4:0x1
+as-21.5	asids=4 pool=0x1000,4 do=allocate*4 call=plan(2:0x1)	ok asid=2 cpus=0x0
+as-21.6	asids=4 pool=0x1000,4 do=allocate*4;plan(2:0x1) call=release(2:0x1)	ok
+as-21.7	asids=4 pool=0x1000,4 do=allocate*4;plan(2:0x1);release(2:0x1) call=allocate	ok token=2:0x2
+as-21.8	asids=4 pool=0x1000,4 do=allocate*4;plan(2:0x1);release(2:0x1);allocate call=segment(1)	ok base=0x21000
+as-21.9	asids=4 pool=0x1000,4 do=allocate*4;plan(2:0x1);release(2:0x1);allocate;segment(1) call=release(2:0x1)	err=InvalidToken
+as-21.10	asids=4 pool=0x1000,4 do=allocate*4;plan(2:0x1);release(2:0x1);allocate;segment(1);release(2:0x1) call=release(1:0x1)	ok
+as-21.11	asids=4 pool=0x1000,4 do=allocate*4;plan(2:0x1);release(2:0x1);allocate;segment(1);release(2:0x1);release(1:0x1) call=release(2:0x2)	ok
+as-21.12	asids=4 pool=0x1000,4 do=allocate*4;plan(2:0x1);release(2:0x1);allocate;segment(1);release(2:0x1);release(1:0x1);release(2:0x2) call=release(3:0x1)	ok
+as-21.13	asids=4 pool=0x1000,4 do=allocate*4;plan(2:0x1);release(2:0x1);allocate;segment(1);release(2:0x1);release(1:0x1);release(2:0x2);release(3:0x1) call=release(4:0x1)	ok
+# as-22: src/userspace/tests.rs:8, 8 cases.
+as-22.1	asids=- pool=- do=- call=check_range(0x0,0x0,0x4000,0x8000,0x0)	ok none
+as-22.2	asids=- pool=- do=check_range(0x0,0x0,0x4000,0x8000,0x0) call=check_range(0x0,0x0,0x8000,0x4000,0x0)	ok none
+as-22.3	asids=- pool=- do=check_range(0x0,0x0,0x4000,0x8000,0x0);check_range(0x0,0x0,0x8000,0x4000,0x0) call=check_range(0x4000,0x0,0x4000,0x8000,0x0)	ok none
+as-22.4	asids=- pool=- do=check_range(0x0,0x0,0x4000,0x8000,0x0);check_range(0x0,0x0,0x8000,0x4000,0x0);check_range(0x4000,0x0,0x4000,0x8000,0x0) call=check_range(0x4000,0x0,0x8000,0x4000,0x0)	ok none
+as-22.5	asids=- pool=- do=check_range(0x0,0x0,0x4000,0x8000,0x0);check_range(0x0,0x0,0x8000,0x4000,0x0);check_range(0x4000,0x0,0x4000,0x8000,0x0);check_range(0x4000,0x0,0x8000,0x4000,0x0) call=check_range(0x8000,0x0,0x4000,0x8000,0x0)	ok none
+as-22.6	asids=- pool=- do=check_range(0x0,0x0,0x4000,0x8000,0x0);check_range(0x0,0x0,0x8000,0x4000,0x0);check_range(0x4000,0x0,0x4000,0x8000,0x0);check_range(0x4000,0x0,0x8000,0x4000,0x0);check_range(0x8000,0x0,0x4000,0x8000,0x0) call=check_range(0x8000,0x0,0x8000,0x4000,0x0)	ok none
+as-22.7	asids=- pool=- do=check_range(0x0,0x0,0x4000,0x8000,0x0);check_range(0x0,0x0,0x8000,0x4000,0x0);check_range(0x4000,0x0,0x4000,0x8000,0x0);check_range(0x4000,0x0,0x8000,0x4000,0x0);check_range(0x8000,0x0,0x4000,0x8000,0x0);check_range(0x8000,0x0,0x8000,0x4000,0x0) call=check_range(0xffffffffffffffff,0x0,0x4000,0x8000,0x0)	ok none
+as-22.8	asids=- pool=- do=check_range(0x0,0x0,0x4000,0x8000,0x0);check_range(0x0,0x0,0x8000,0x4000,0x0);check_range(0x4000,0x0,0x4000,0x8000,0x0);check_range(0x4000,0x0,0x8000,0x4000,0x0);check_range(0x8000,0x0,0x4000,0x8000,0x0);check_range(0x8000,0x0,0x8000,0x4000,0x0);check_range(0xffffffffffffffff,0x0,0x4000,0x8000,0x0) call=check_range(0xffffffffffffffff,0x0,0x8000,0x4000,0x0)	ok none
+# as-23: src/userspace/tests.rs:16, 2 cases.
+as-23.1	asids=- pool=- do=- call=check_range(0x4000,0x1,0x4000,0x8000,0x2000)	ok 0x4000+0x1
+as-23.2	asids=- pool=- do=check_range(0x4000,0x1,0x4000,0x8000,0x2000) call=check_range(0x3fff,0x2,0x4000,0x8000,0x2000)	err=Address
+# as-24: src/userspace/tests.rs:31, 3 cases.
+as-24.1	asids=- pool=- do=- call=check_range(0x7fff,0x1,0x4000,0x8000,0x2000)	ok 0x7fff+0x1
+as-24.2	asids=- pool=- do=check_range(0x7fff,0x1,0x4000,0x8000,0x2000) call=check_range(0x8000,0x1,0x4000,0x8000,0x2000)	err=Address
+as-24.3	asids=- pool=- do=check_range(0x7fff,0x1,0x4000,0x8000,0x2000);check_range(0x8000,0x1,0x4000,0x8000,0x2000) call=check_range(0x7fff,0x2,0x4000,0x8000,0x2000)	err=Address
+# as-25: src/userspace/tests.rs:50, 2 cases.
+as-25.1	asids=- pool=- do=- call=check_range(0xffffffffffffffff,0x1,0x0,0xffffffffffffffff,0x2000)	err=Address
+as-25.2	asids=- pool=- do=check_range(0xffffffffffffffff,0x1,0x0,0xffffffffffffffff,0x2000) call=check_range(0xfffffffffffffffc,0x4,0x0,0xffffffffffffffff,0x2000)	err=Address
+# as-26: src/userspace/tests.rs:60, 2 cases.
+as-26.1	asids=- pool=- do=- call=check_range(0x4000,0x1000,0x4000,0x8000,0x1000)	ok 0x4000+0x1000
+as-26.2	asids=- pool=- do=check_range(0x4000,0x1000,0x4000,0x8000,0x1000) call=check_range(0x4000,0x1001,0x4000,0x8000,0x1000)	err=TooLong
+# as-27: src/userspace/tests.rs:75, 4 cases.
+as-27.1	asids=- pool=- do=- call=check_range(0x0,0x2,0x4000,0x8000,0x1)	err=TooLong
+as-27.2	asids=- pool=- do=check_range(0x0,0x2,0x4000,0x8000,0x1) call=check_range(0x8000,0x2,0x4000,0x8000,0x1)	err=TooLong
+as-27.3	asids=- pool=- do=check_range(0x0,0x2,0x4000,0x8000,0x1);check_range(0x8000,0x2,0x4000,0x8000,0x1) call=check_range(0xffffffffffffffff,0x2,0x4000,0x8000,0x1)	err=TooLong
+as-27.4	asids=- pool=- do=check_range(0x0,0x2,0x4000,0x8000,0x1);check_range(0x8000,0x2,0x4000,0x8000,0x1);check_range(0xffffffffffffffff,0x2,0x4000,0x8000,0x1) call=check_range(0x0,0xffffffffffffffff,0x0,0xffffffffffffffff,0x1)	err=TooLong
+# as-28: src/userspace/tests.rs:89, 1 case.
+as-28.1	asids=- pool=- do=- call=check_range(0x4000,0x1,0x4000,0x8000,0x0)	err=TooLong
+# as-29: src/userspace/tests.rs:97, 1 case.
+as-29.1	asids=- pool=- do=- call=check_range(0x4fff,0x2,0x4000,0x8000,0x2000)	ok 0x4fff+0x2
+# as-30: src/userspace/tests.rs:108, 2 cases.
+as-30.1	asids=- pool=- do=- call=check_range(0xffff000000001234,0x11,0xffff000000000000,0xffffffffffffffff,0x2000)	ok 0xffff000000001234+0x11
+as-30.2	asids=- pool=- do=check_range(0xffff000000001234,0x11,0xffff000000000000,0xffffffffffffffff,0x2000) call=check_range(0xfffffffffffffffe,0x1,0xffff000000000000,0xffffffffffffffff,0x2000)	ok 0xfffffffffffffffe+0x1
+# as-31: src/userspace/tests.rs:128, 2 cases.
+as-31.1	asids=- pool=- do=- call=check_range(0x4000,0x1,0x4000,0x4000,0x2000)	err=Address
+as-31.2	asids=- pool=- do=check_range(0x4000,0x1,0x4000,0x4000,0x2000) call=check_range(0x4000,0x1,0x8000,0x4000,0x2000)	err=Address

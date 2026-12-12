@@ -52,6 +52,9 @@ mod asids;
 mod directory;
 mod pool;
 
+#[cfg(test)]
+mod tests;
+
 /// The start of the EL0 window, $2^{38}$: the first byte of the upper half
 /// of the lower region, its 1 GiB slot 256. Every page that a process maps
 /// at EL0 lies in `[EL0_START, EL0_END)`.
