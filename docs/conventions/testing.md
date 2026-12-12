@@ -1055,19 +1055,21 @@ EL0 test harness from its boot bundle, as the
 [first process](../domains/memory/address-space/contract.md#first-process-and-boot-information)
 of the address-space contract states. It passes when each run holds the
 start record, the publication record `CASXI_PUBLISH start=0x<16>
-pages=<n>` of the code of the root's RX segment, whose pages lie in the
-boot bundle between the link symbols `__boot_bundle_start` and
-`__boot_bundle_end` of the ELF file, the record `CASXI_EL0 entry=0x<16>
-stack=0x<16> asid=<n>`, with an entry in the range of the root's segments
-of the contract, the stack top `0x4000200000` and ASID 1, the self-checks
+pages=<n>` of the code of the root's RX segment, with the address and the
+pages of that segment in the boot bundle, which starts at the link symbol
+`__boot_bundle_start` of the ELF file and whose directory the suite reads
+from it, the record `CASXI_EL0 entry=0x<16> stack=0x<16> asid=<n>`, with
+the root entry of that directory, in the range of the root's segments of
+the contract, the stack top `0x4000200000` and ASID 1, the self-checks
 `first-registers`, `boot-information`, `bundle-directory`, `root-segments`
 and `virtual-counter` of the root with no failure and `CASXI_RESUMED`, when
 the three transcripts are identical, and when the disassembly of
 `__el0_return` of the image, which the `llvm-objdump` of the pinned
 toolchain gives before the runs, writes `TTBR0_EL1`, ends in `ERET` and
-holds no `TLBI`. The expected records are written into the suite from the
-contract and the exception classes of the Arm Architecture Reference
-Manual; each record and each self-check is a check of its own.
+holds no `TLBI`, no call and no branch out of the routine. The expected
+records are written into the suite from the contract and the exception
+classes of the Arm Architecture Reference Manual; each record and each
+self-check is a check of its own.
 
 The EL0 test harness is the crate `krepi-harness` in `user/harness`, whose
 binaries are the root programs of the test images. Each is built for

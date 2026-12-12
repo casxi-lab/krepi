@@ -244,8 +244,8 @@ gives as the class `DataAbort` with the cause `DataTranslation`.
   suite `qemu-boot` of `suites.toml`) boots the test image `root-boot` of
   QEMU virt three times. It boots the root program of the EL0 test harness
   from its boot bundle; each transcript must show the publication of the
-  root's code within the bundle, the entry to EL0 at the root entry with the
-  stack top and ASID 1, and the root's five self-checks with no failure, and
+  pages of the RX segment that the directory of the bundle gives, the entry
+  to EL0 at its root entry with the stack top and ASID 1, and the root's five self-checks with no failure, and
   the three must be identical. The suite also requires the disassembly of
   `__el0_return` to switch the tables without a TLB invalidation. No board
   run enters EL0.

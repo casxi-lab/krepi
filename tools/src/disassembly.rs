@@ -2,7 +2,8 @@
 //! tables without a TLB invalidation: the disassembly of `__el0_return`
 //! must hold a write of `TTBR0_EL1` and an `ERET`, and no `TLBI`, as the
 //! address-space contract keeps the translations of each ASID across its
-//! switches.
+//! switches, nor a call or a branch out of the routine, through which an
+//! invalidation could run elsewhere.
 //!
 //! Feature: krepi.kernel.user-execution
 //!
@@ -67,7 +68,8 @@ fn instructions(text: &str) -> Vec<(String, String)> {
 }
 
 /// Whether the disassembly `text` of [`ROUTINE`] writes `TTBR0_EL1`, ends
-/// in `ERET` and holds no `TLBI`.
+/// in `ERET` and holds no `TLBI`, no call and no branch to a target out of
+/// the routine.
 pub fn switches_without_invalidation(text: &str) -> Result<(), Failure> {
     let instructions = instructions(text);
     let writes = (instructions.iter())
@@ -76,6 +78,12 @@ pub fn switches_without_invalidation(text: &str) -> Result<(), Failure> {
         .last()
         .is_some_and(|(mnemonic, _)| mnemonic == "eret");
     let invalidates = (instructions.iter()).any(|(mnemonic, _)| mnemonic == "tlbi");
+    let leaves = (instructions.iter()).any(|(mnemonic, operands)| {
+        let branch = ["b", "cbz", "cbnz", "tbz", "tbnz"].contains(&mnemonic.as_str())
+            || mnemonic.starts_with("b.");
+        ["bl", "blr", "br"].contains(&mnemonic.as_str())
+            || (branch && !operands.contains(&format!("<{ROUTINE}")))
+    });
     if instructions.is_empty() {
         Err(Failure::new(format!("the image has no {ROUTINE}")))
     } else if !writes || !returns {
@@ -84,6 +92,10 @@ pub fn switches_without_invalidation(text: &str) -> Result<(), Failure> {
         )))
     } else if invalidates {
         Err(Failure::new(format!("{ROUTINE} invalidates the TLB")))
+    } else if leaves {
+        Err(Failure::new(format!(
+            "{ROUTINE} calls or branches out of itself"
+        )))
     } else {
         Ok(())
     }
@@ -135,6 +147,19 @@ mod tests {
         assert!(switches_without_invalidation(&unreturned).is_err());
         let later = text("").replace("\twfe", "\ttlbi\tvmalle1");
         assert_eq!(switches_without_invalidation(&later), Ok(()));
+        let within = text("40206084:      \tb.ne\t0x40206024 <__el0_return+0x4>\n");
+        assert_eq!(switches_without_invalidation(&within), Ok(()));
+        for away in [
+            "bl\t0x40200000 <kernel_main>",
+            "blr\tx3",
+            "cbz\tx0, 0x40200000 <halt>",
+        ] {
+            let failure = switches_without_invalidation(&text(&format!("40206084: \t{away}\n")));
+            assert_eq!(
+                failure.unwrap_err().0,
+                "__el0_return calls or branches out of itself"
+            );
+        }
         let missing = "image.elf:\tfile format elf64-littleaarch64\n";
         let failure = switches_without_invalidation(missing).unwrap_err();
         assert_eq!(failure.0, "the image has no __el0_return");

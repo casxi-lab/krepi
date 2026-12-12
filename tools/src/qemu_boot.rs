@@ -100,16 +100,18 @@
 //! The case `root-boot` boots the test image that boots the root program of
 //! the EL0 test harness from its boot bundle three times. Each transcript
 //! must hold the start record, the publication record of the code of the
-//! root's RX segment, `CASXI_PUBLISH start=0x<16> pages=<n>`, whose pages
-//! lie in the boot bundle of the image between its link symbols
-//! `__boot_bundle_start` and `__boot_bundle_end`, the record of the entry to
-//! EL0, `CASXI_EL0 entry=0x<16> stack=0x<16> asid=<n>`, with an entry in
-//! the range of the root's segments of the address-space contract, the
-//! stack top of the root and ASID 1, the five self-checks of the root with
-//! no failure and `CASXI_RESUMED`, and the three must be identical byte for
-//! byte. Before the runs the `llvm-objdump` of the pinned toolchain
-//! disassembles `__el0_return` of the image, which must write `TTBR0_EL1`
-//! and end in `ERET` without a `TLBI` ([`disassembly`]).
+//! root's RX segment, `CASXI_PUBLISH start=0x<16> pages=<n>`, with the
+//! address and the pages of that segment in the boot bundle of the image,
+//! which starts at its link symbol `__boot_bundle_start` and whose
+//! directory the suite reads from the ELF file, the record of the entry to
+//! EL0, `CASXI_EL0 entry=0x<16> stack=0x<16> asid=<n>`, with the root entry
+//! of that directory, in the range of the root's segments of the
+//! address-space contract, the stack top of the root and ASID 1, the five
+//! self-checks of the root with no failure and `CASXI_RESUMED`, and the
+//! three must be identical byte for byte. Before the runs the `llvm-objdump`
+//! of the pinned toolchain disassembles `__el0_return` of the image, which
+//! must write `TTBR0_EL1` and end in `ERET` without a `TLBI`, a call or a
+//! branch out of it ([`disassembly`]).
 //!
 //! The suite exits with 0 for `PASS`, 1 for `FAIL`, 2 for `ERROR`, such as
 //! a failed build or a run that could not start, and for a usage error, 130
@@ -1047,6 +1049,11 @@ const ROOT_RECORDS: [&str; 2] = ["CASXI_PUBLISH", "CASXI_EL0"];
 /// The link symbols of the boot bundle of an image.
 const BUNDLE_SYMBOLS: [&str; 2] = ["__boot_bundle_start", "__boot_bundle_end"];
 
+/// The values that the directory of the boot bundle of an image gives the
+/// case that boots the root, beside the symbols of the image: the root
+/// entry, and the address and the pages of the root's one RX segment.
+const ROOT_DIRECTORY: [&str; 3] = ["root entry", "root code", "root code pages"];
+
 /// The range of the root's segments in the address-space contract,
 /// `ROOT_IMAGE_START` to `ROOT_IMAGE_END`.
 const ROOT_IMAGE: std::ops::Range<u64> = 0x40_0000_1000..0x40_001e_f000;
@@ -1101,37 +1108,81 @@ fn record_fields<const N: usize>(
 }
 
 /// The check of the publication record `line` of an image with `symbols`:
-/// `CASXI_PUBLISH start=0x<16> pages=<n>`, whose pages, at least one from a
-/// page boundary, lie in the boot bundle of the image, from
-/// `__boot_bundle_start` to `__boot_bundle_end`.
+/// `CASXI_PUBLISH start=0x<16> pages=<n>`, with the address and the pages
+/// of the RX segment that the directory of its boot bundle gives.
 pub fn check_publication(line: &[u8], symbols: &[(String, u64)]) -> Result<(), Failure> {
     let [start, pages] = record_fields(line, "CASXI_PUBLISH", [("start", true), ("pages", false)])?;
-    let low = address(symbols, BUNDLE_SYMBOLS[0])?;
-    let high = address(symbols, BUNDLE_SYMBOLS[1])?;
-    let end = (pages.checked_mul(PAGE)).and_then(|bytes| start.checked_add(bytes));
-    let within = start.is_multiple_of(PAGE) && pages > 0 && start >= low;
-    require(within && end.is_some_and(|end| end <= high), || {
+    let code = address(symbols, ROOT_DIRECTORY[1])?;
+    let expected = address(symbols, ROOT_DIRECTORY[2])?;
+    require([start, pages] == [code, expected], || {
         format!(
-            "the pages of {} are not in the boot bundle [{low:#x}, {high:#x})",
+            "{} does not publish the {expected} pages of the RX segment at {code:#x}",
             line.escape_ascii()
         )
     })
 }
 
-/// The check of the record of the entry to EL0 `line`: `CASXI_EL0
-/// entry=0x<16> stack=0x<16> asid=<n>`, with an entry in the range of the
-/// root's segments, the stack top of the root and ASID 1.
-pub fn check_root_entry(line: &[u8]) -> Result<(), Failure> {
+/// The check of the record of the entry to EL0 `line` of an image with
+/// `symbols`: `CASXI_EL0 entry=0x<16> stack=0x<16> asid=<n>`, with the root
+/// entry of the directory of its boot bundle, in the range of the root's
+/// segments, the stack top of the root and ASID 1.
+pub fn check_root_entry(line: &[u8], symbols: &[(String, u64)]) -> Result<(), Failure> {
     let fields = [("entry", true), ("stack", true), ("asid", false)];
     let [entry, stack, asid] = record_fields(line, "CASXI_EL0", fields)?;
-    let held = ROOT_IMAGE.contains(&entry) && stack == ROOT_STACK_TOP && asid == ROOT_ASID;
-    require(held, || {
+    let root = address(symbols, ROOT_DIRECTORY[0])?;
+    let held = entry == root && ROOT_IMAGE.contains(&entry);
+    require(held && stack == ROOT_STACK_TOP && asid == ROOT_ASID, || {
         format!(
-            "{} does not enter the root's segments with the stack top {ROOT_STACK_TOP:#x} \
-             and ASID {ROOT_ASID}",
+            "{} does not enter the root at {root:#x} with the stack top \
+             {ROOT_STACK_TOP:#x} and ASID {ROOT_ASID}",
             line.escape_ascii()
         )
     })
+}
+
+/// The values of [`ROOT_DIRECTORY`] for the boot bundle `bundle` at the
+/// address `start`: the root entry of its header, and the address and the
+/// pages of its one root's segment with the access RX.
+fn root_directory(bundle: &[u8], start: u64) -> Result<[u64; 3], Failure> {
+    let field = |bytes: &[u8], at: usize, width: usize| {
+        let mut value = [0; 8];
+        value[..width].copy_from_slice(bytes.get(at..at + width)?);
+        Some(u64::from_le_bytes(value))
+    };
+    let wrong = || Failure::new("the boot bundle does not hold the directory of one RX segment");
+    let magic = bundle.starts_with(b"KREPIBB1");
+    let count = (magic.then(|| field(bundle, 12, 4)).flatten()).ok_or_else(wrong)?;
+    let entries = (bundle.get(64..64 + 48 * count as usize)).ok_or_else(wrong)?;
+    let code: Vec<[u64; 2]> = (entries.chunks(48))
+        .filter(|entry| entry[..8] == [1, 0, 0, 0, 1, 0, 0, 0])
+        .filter_map(|entry| {
+            Some([
+                start + field(entry, 8, 8)?,
+                field(entry, 24, 8)?.div_ceil(PAGE),
+            ])
+        })
+        .collect();
+    match (field(bundle, 32, 8), &code[..]) {
+        (Some(entry), [[address, pages]]) => Ok([entry, *address, *pages]),
+        _ => Err(wrong()),
+    }
+}
+
+/// The values of [`ROOT_DIRECTORY`] for the ELF file `image`, whose boot
+/// bundle is `[start, end)`, in one of its load segments.
+fn root_values(image: &Path, start: u64, end: u64) -> Result<[u64; 3], Failure> {
+    let data = std::fs::read(image).map_err(|error| file_error(image, error))?;
+    let (_, segments) = elf::load_segments(&data)?;
+    let holds = |segment: &&elf::LoadSegment| {
+        segment.address <= start && end <= segment.address + segment.file_bytes
+    };
+    let segment = (segments.iter().find(holds)).ok_or_else(|| {
+        Failure::new(format!(
+            "no load segment holds the boot bundle [{start:#x}, {end:#x})"
+        ))
+    })?;
+    let from = (segment.offset + start - segment.address) as usize;
+    root_directory(&data[from..from + (end - start) as usize], start)
 }
 
 /// The transcript of the test image `image` that the boot stops with the
@@ -1547,7 +1598,7 @@ pub fn judge_records(
             let publication =
                 (records.clone()).and_then(|r| check_publication(r.counts[0], symbols));
             checks.push(Check::of(format!("run {number} publication"), publication));
-            let entry = records.and_then(|records| check_root_entry(records.counts[1]));
+            let entry = records.and_then(|r| check_root_entry(r.counts[1], symbols));
             checks.push(Check::of(format!("run {number} root entry"), entry));
         }
         for (position, expected) in exceptions.iter().enumerate() {
@@ -2128,7 +2179,8 @@ type Lookup = fn(&Path, &str) -> Result<u64, Failure>;
 /// absolute, and the link symbols of the edge of the image for the cases of
 /// kernel memory and of the object table, of all its parts for the case of
 /// the boot memory and of its boot bundle for the case that boots the root,
-/// which may end their section.
+/// which may end their section; for the last, then, the values of
+/// [`ROOT_DIRECTORY`] that the directory of the bundle gives.
 fn case_symbols(case: &Case, image: &Path) -> Result<Vec<(String, u64)>, Failure> {
     let (sites, bounds) = match case.judgment {
         Judgment::ColdBootEcho => (Vec::new(), Vec::new()),
@@ -2147,6 +2199,10 @@ fn case_symbols(case: &Case, image: &Path) -> Result<Vec<(String, u64)>, Failure
                 .map_err(|Failure(error)| Failure::new(format!("{name}: {error}")))?;
             symbols.push((name.to_string(), address));
         }
+    }
+    if let Judgment::RootBoot(_) = case.judgment {
+        let values = root_values(image, symbols[0].1, symbols[1].1)?;
+        symbols.extend(ROOT_DIRECTORY.map(str::to_string).into_iter().zip(values));
     }
     Ok(symbols)
 }
