@@ -1120,9 +1120,11 @@ image in the image list of `xtask/src/image.rs` and the two counts of the
 xtask tests of the suite; the build of the bundles, the build script and
 the variable need no change. The image takes from `root-boot` its include
 of the bundle into `.boot_bundle`, the static of the root's lower tables
-and of its context, the steps of its `kernel_main` from the wiring to
-`__el0_return`, `map_root` and the service of the check and end calls in
-its `el0_dispatch`, and changes what its case needs.
+and of its context, and the service of the check and end calls in its
+`el0_dispatch`; the boot from the wiring to the EL0 controls, the creation
+of a process from the root plan and the decoding of the calls are the
+functions of the module `examples/el0`, which each image that boots a root
+shares, and the image changes what its case needs.
 
 Each run writes a directory `<case>-<n>` with the files and the receipt of
 `cargo xtask qemu`, and the dumps of `boot-memory`, `object-table` and
