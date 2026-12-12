@@ -408,8 +408,12 @@ kernel/src/address_space
   $2 + \lceil S_b / 2\,\mathrm{MiB} \rceil$ tables beyond the copy, $S_b$
   being the size of the boot bundle: the level 2 table of that slot, the
   level 3 table of the root block and one for each 2 MiB block of the
-  bundle window. `Directory::root_plan` refuses, with `RootTables`, a
-  bundle for which $2 + \lceil S_b / 2\,\mathrm{MiB} \rceil > N - K$.
+  bundle window. `Directory::root_plan(kernel_tables)`, where
+  `kernel_tables` is $K$, the tables of the copy of the lower kernel set,
+  which the boot wiring takes from the page-tables component as the tables
+  in use of the lower kernel set after `kernel_map`, refuses, with
+  `RootTables`, a bundle for which
+  $2 + \lceil S_b / 2\,\mathrm{MiB} \rceil > N - K$.
 - **The limit of the image with its bundle.** With the kernel apart from
   its bundle at about 1 MiB, an inferred size, $S_b = S - 1\,\mathrm{MiB}$,
   and the root's condition holds while $o + S$ is at most 24 MiB:
@@ -615,8 +619,8 @@ the capacity record and the process capacity, carved the storage of the
 objects component and the table pool, and built the object table, the ASID
 allocator and the kernel root. Each step is taken by the module named:
 
-1. `Directory::root_plan` checks the root's segment entries of the
-   directory with the tables that the root needs
+1. `Directory::root_plan`, with $K$, checks the root's segment entries of
+   the directory with the tables that the root needs
    ([Table pools](#table-pools)) and gives the root plan: the pages of the
    root's private allocation, and the mappings of the root, each with its
    virtual address, its source and its access.
