@@ -66,7 +66,7 @@ its layout, the constants of its values, `Context::new`, `Bounds::new`,
 
 | Entry point | Kind | Called by | Rules |
 | --- | --- | --- | --- |
-| `context::Context` with the offset constants of its fields: so far `x`, `sp`, `elr` and `spsr`, which the entry and the return of the [address-space](../../memory/address-space/contract.md#entry-and-return) component store and load | Value type and constants, host-testable | The modules of the core above it that hold or pass the saved context of a thread (planned); `krepi_arch::fpsimd` (planned) and the entry from EL0 and the return to EL0 of `krepi_arch`, for the offsets | [Layout](#layout) |
+| `context::Context` with the offset constants of its fields: so far `x`, `sp`, `elr` and `spsr`, which the entry and the return of the [address-space](../../memory/address-space/contract.md#entry-and-return) component store and load | Value type and constants, host-testable | The modules of the core above it that hold or pass the saved context of a thread (planned); until they exist, the test image `root-boot` of QEMU virt, which writes the root's initial context; `krepi_arch::fpsimd` (planned) and the entry from EL0 and the return to EL0 of `krepi_arch`, for the offsets | [Layout](#layout) |
 | `context::USER_PSTATE`, `NZCV_MASK`, `DEFAULT_FPCR` and `DEFAULT_FPSR` (planned) | Constants, host-testable | The entries of this page; the module `creation` of the core (planned) | [Initial context](#initial-context), [Validation](#validation) |
 | `Context::new` (planned) | Function that writes nothing, host-testable | The module `creation` of the core (planned), for each new thread, the first thread of the first process at boot among them | [Initial context](#initial-context) |
 | `Bounds::new` (planned), with the value types `context::Bounds` and `context::Error` | Function that writes nothing, host-testable | The callers of `validate`, `set_return_values` and `set_return_registers`, with the code and stack ranges of the thread that the [address-space](../../memory/address-space/contract.md#el0-address-layout) component gives | [Validation](#validation) |
@@ -105,7 +105,9 @@ bytes, of 816 bytes. Each offset is a constant of the module, `OFFSET_`
 followed by the name of the field in upper case, such as `OFFSET_ELR`.
 Constant assertions fix the size, the alignment and every
 offset, and the assembly of the save, of the restore and of the entry and
-return takes the offsets from these constants.
+return takes the offsets from these constants. So far the module holds the
+first four fields, 272 bytes, whose assertions fix their offsets and the
+alignment; the other fields, the size and its assertion are planned.
 
 | Offset | Field | Bytes | Content |
 | ---: | --- | ---: | --- |
