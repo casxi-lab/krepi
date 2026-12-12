@@ -16,14 +16,15 @@
 //! takes the ASID again with a new token, from the other private
 //! allocation. After the last round it writes
 //! `CASXI_ROUNDS rounds=<n> asid=<n>`, with the rounds and the ASID of the
-//! first, and its checks: `release-order`, each release in the order of the
-//! contract, and the ASID taken again by the next process with a new token;
-//! `fresh-mapping`, each process read the value of the file and not that of
-//! the process before it; `own-value`, each read back its own value with
-//! `TTBR0_EL1` its own at the call; `same-rounds`, each round gave the
-//! record of round 0. Then `CASXI_RESUMED`. Every other entry is reported
-//! as an exception record from the saved context, with `CASXI_HALTED`. On
-//! the host the image is an empty program.
+//! first, and its checks: `release-order`, the result of each step of each
+//! release, which `spaces::release` takes in the order of the contract, and
+//! the ASID taken again by the next process with a new token;
+//! `fresh-mapping`, each process reported its round and read the value of
+//! the file and not that of the process before it; `own-value`, each read
+//! back its own value with `TTBR0_EL1` its own at the call; `same-rounds`,
+//! each round gave the record of round 0. Then `CASXI_RESUMED`. Every
+//! other entry is reported as an exception record from the saved context,
+//! with `CASXI_HALTED`. On the host the image is an empty program.
 
 #![cfg_attr(all(target_arch = "aarch64", target_os = "none"), no_std, no_main)]
 
@@ -204,6 +205,8 @@ mod image {
             };
             let first = *self.first.get_or_insert(record);
             self.hold(SAME_ROUNDS, record == first);
+            self.hold(RELEASE_ORDER, steps == [true; 4]);
+            self.hold(FRESH_MAPPING, self.mask != u64::MAX);
             self.round += 1;
             if self.round == ROUNDS {
                 uart::print(format_args!(
@@ -216,8 +219,7 @@ mod image {
                 common::finish()
             }
             let (space, ttbr0) = create(&mut self.boot, self.round);
-            let reused = ttbr0 >> 48 == asid && space != self.space;
-            self.hold(RELEASE_ORDER, steps == [true; 4] && reused);
+            self.hold(RELEASE_ORDER, ttbr0 >> 48 == asid && space != self.space);
             (self.space, self.ttbr0, self.mask) = (space, ttbr0, u64::MAX);
             self.resume()
         }
