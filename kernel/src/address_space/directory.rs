@@ -221,7 +221,7 @@ impl RootPlan {
     /// root maps them: the boot information, the root's segments in the
     /// order of the directory, the stack and the bundle.
     pub fn mappings(&self) -> &[RootMapping] {
-        &self.mappings[0..self.count]
+        prefix(&self.mappings, self.count)
     }
 
     /// The root entry of the directory, the address of the root's first
@@ -244,11 +244,7 @@ impl BootInfo {
     /// table `capabilities`, of which it writes at most the first
     /// `MAX_BOOT_CAPABILITIES` entries.
     pub fn new(directory: &Directory, capabilities: &[BootCapability]) -> BootInfo {
-        let count = if capabilities.len() < MAX_BOOT_CAPABILITIES {
-            capabilities.len()
-        } else {
-            MAX_BOOT_CAPABILITIES
-        };
+        let count = capability_count(capabilities.len());
         let mut bytes = [0; BOOT_INFO_BYTES];
         put64(&mut bytes, 0, BOOT_INFO_MAGIC);
         put32(&mut bytes, 8, VERSION);
@@ -503,6 +499,16 @@ fn advance(access: Access, private: u64, pages: u64) -> u64 {
     }
 }
 
+/// The number of entries of the initial capability table for a list of
+/// `length` capabilities: `length`, at most `MAX_BOOT_CAPABILITIES`.
+fn capability_count(length: usize) -> usize {
+    if length < MAX_BOOT_CAPABILITIES {
+        length
+    } else {
+        MAX_BOOT_CAPABILITIES
+    }
+}
+
 /// Writes the first `count` entries of `capabilities` into the initial
 /// capability table.
 fn put_capabilities(
@@ -538,6 +544,11 @@ fn access_of(value: u32) -> Option<Access> {
         3 => Some(Access::ReadWrite),
         _ => None,
     }
+}
+
+/// The first `count` items of `items`, which holds at least `count`.
+fn prefix<T>(items: &[T], count: usize) -> &[T] {
+    &items[0..count]
 }
 
 /// The index in the bundle of the entry at `index`.
