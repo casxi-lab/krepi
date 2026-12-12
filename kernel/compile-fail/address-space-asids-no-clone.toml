@@ -1,0 +1,7 @@
+# An ASID allocator is neither `Clone` nor `Copy`: once `Asids` derives
+# `Clone`, the assertion of rule 6 on it is ambiguous and the module does not
+# compile, so no copy holds the same ASIDs as its original.
+file = "kernel/src/address_space.rs"
+find = "pub struct Asids {"
+replace = "#[derive(Clone)]\npub struct Asids {"
+error = "E0283"

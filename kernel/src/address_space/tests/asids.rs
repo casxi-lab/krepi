@@ -69,7 +69,8 @@ fn new_refuses_zero_and_more_than_the_capacity_or_the_slots() {
 }
 
 /// `choose` gives the lowest free ASID with the next generation of its slot
-/// and writes nothing; `take` marks it held and gives the token.
+/// and writes nothing; `take` marks it held and gives the token, whose
+/// `asid` is the ASID of the choice.
 #[test]
 fn choose_gives_the_lowest_free_asid_and_take_holds_it() {
     let mut asids = Asids::new(3, 255).unwrap();
@@ -83,9 +84,11 @@ fn choose_gives_the_lowest_free_asid_and_take_holds_it() {
             generation: 1,
         }
     );
-    assert_eq!(asids.choose(), Ok(choice));
+    assert_eq!(asids.choose().as_ref(), Ok(&choice));
     assert_eq!(asids.slots, before);
-    assert_eq!(asids.take(choice), token(1, 1));
+    let first = asids.take(choice);
+    assert_eq!(first, token(1, 1));
+    assert_eq!(first.asid(), 1);
     assert_eq!(allocate(&mut asids), Ok(token(2, 1)));
     assert_eq!(allocate(&mut asids), Ok(token(3, 1)));
     assert_eq!(asids.choose(), Err(AddressSpaceError::Exhausted));

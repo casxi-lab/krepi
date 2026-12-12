@@ -219,7 +219,9 @@ kernel/src/address_space
   `take(choice)`, under the token under which `choose` gave the choice,
   marks the slot held, raises its generation by one and gives the token of
   the ASID with the new generation; the first token of an ASID has
-  generation 1.
+  generation 1. A choice, like the allocator, is neither `Clone` nor
+  `Copy`, so that `take` consumes it once
+  ([compile-time guards](../../../conventions/provable-subset.md#6-compile-time-guards)).
 - **Generations.** Each slot has its own generation, which grows by one at
   each take and never wraps: an ASID whose generation has reached
   $2^{64} - 1$ is not taken again before the next boot. A token of an

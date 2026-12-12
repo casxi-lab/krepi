@@ -1,0 +1,7 @@
+# A choice of an ASID is neither `Clone` nor `Copy`: once `AsidChoice`
+# derives `Clone`, the assertion of rule 6 on it is ambiguous and the module
+# does not compile, so `take` consumes each choice once.
+file = "kernel/src/address_space.rs"
+find = "pub struct AsidChoice {"
+replace = "#[derive(Clone)]\npub struct AsidChoice {"
+error = "E0283"

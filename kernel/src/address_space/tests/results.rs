@@ -117,8 +117,9 @@ fn run(env: &mut Env, call: &str) -> Option<String> {
         ("choose", []) => {
             let result = env.asids.as_ref()?.choose();
             shown(result, |choice| {
+                let asid = choice.asid;
                 env.choice = Some(choice);
-                format!("ok asid={}", choice.asid)
+                format!("ok asid={asid}")
             })
         }
         ("take", []) => {

@@ -213,7 +213,7 @@ pub(crate) struct AsidSlot {
 
 /// The choice of [`Asids::choose`]: the lowest free ASID whose generation
 /// is not exhausted, with the generation that [`Asids::take`] gives it.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Debug, PartialEq, Eq)]
 pub struct AsidChoice {
     /// The index of the slot, the ASID less one.
     slot: usize,
@@ -222,6 +222,26 @@ pub struct AsidChoice {
     /// The generation of the slot raised by one.
     generation: u64,
 }
+
+/// The trait of the assertions of rule 6: `CHECK` is ambiguous for a type
+/// that implements `Clone`, so such an assertion does not compile.
+trait AmbiguousIfClone<A> {
+    const CHECK: () = ();
+}
+
+impl<T: ?Sized> AmbiguousIfClone<()> for T {}
+
+impl<T: Clone> AmbiguousIfClone<u8> for T {}
+
+// An allocator is neither `Clone` nor `Copy`: a copy would hold the same
+// ASIDs as its original, and the two could give one ASID to two address
+// spaces.
+const _: () = <Asids as AmbiguousIfClone<_>>::CHECK;
+
+// A choice is neither `Clone` nor `Copy`: `take` writes its generation
+// without a check, so a copy taken twice would give one token twice, or,
+// taken after a release, would make the token of the release valid again.
+const _: () = <AsidChoice as AmbiguousIfClone<_>>::CHECK;
 
 /// The token of a held ASID: the ASID with the generation that its slot
 /// took when the ASID was taken. Only [`Asids::take`] gives one.
