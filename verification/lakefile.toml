@@ -35,7 +35,7 @@ roots = ["Krepi"]
 # whose root module defines `main`, the only one below `Krepi`: it answers
 # requests through the hand-written specification
 # (docs/formal-verification.md, Differential random tests). It is not a
-# default target, and the gate does not build it.
+# default target: the gate builds its modules and does not link it.
 [[lean_exe]]
 name = "krepiDrtObjects"
 root = "Krepi.SpecTests.Objects.Drt"
