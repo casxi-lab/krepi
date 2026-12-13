@@ -11,13 +11,15 @@ The proof path of the `context` component: the target that is to refine the
 premises of its theorems with the guards that keep them, the code shapes
 that the implementation adopts so that the tools translate it into code a
 proof can rely on, its trusted boundary, its mutants and what no theorem
-states. The module `context` does not exist yet, so the target is
-registered in `verification/targets.json` in the state `planned`, with its
-name, module, description and roots alone
+states. The module `context` exists, and the target is registered in
+`verification/targets.json` in the state `planned`, with its name, module,
+description and roots alone
 ([proof targets](../../../formal-verification.md#proof-targets)). Its
 obligations, its mutants and the lists of the functions that it proves and
-reaches are registered once the code exists, as this page plans them; until
-then the target is extracted and type-checked only when a run names it.
+reaches are registered with its refinement proof, as this page plans them,
+and until then the `code` row of the
+[open obligations](contract.md#open-obligations) covers the module and the
+target is extracted and type-checked only when a run names it.
 
 The statements of the specification itself, its invariants, its properties
 and its specification tests, among them those of its model of the save and
@@ -39,7 +41,7 @@ target ([unclosed dependencies](#unclosed-dependencies)).
 | --- | --- |
 | Name | `context`, in the state `planned` |
 | Module | `Context`, the namespace of the generated definitions |
-| Feature | None: no feature document describes the component, whose requirements list no feature, and a feature ID is that of a feature document ([documentation](../../../conventions/documentation.md#location-and-identity)) |
+| Feature | `krepi.kernel.context`, the [saved user context](../../../features/kernel/context.md); the registry names it when the target is registered as formal |
 | Entries | The 6 core rows of the [entry table](contract.md#entry-points), lines 67 to 72 of the contract: one target, not split; the row of the adapter, line 73, is excluded ([unclosed dependencies](#unclosed-dependencies)) |
 | Roots | The 5 functions that the rows name, below |
 | Budget | The default of 1,800 s, one part ([cluster and budget](#cluster-and-budget)) |
@@ -47,9 +49,10 @@ target ([unclosed dependencies](#unclosed-dependencies)).
 The roots are the full paths of the functions of the rows, in the crate
 `krepi_kernel` of the root package and its module `context`
 ([extractability](contract.md#extractability)). The value types `Context`,
-`Bounds` and `Error` and the constants of rows 67 and 68 are not roots: the
-extraction reaches the value types and the constants that the functions
-read through them, and the offset constants are used by the assembly alone.
+`Bounds` and `ContextError` and the constants of rows 67 and 68 are not
+roots: the extraction reaches the value types and the constants that the
+functions read through them, and the offset constants are used by the
+assembly alone.
 
 | Line | Functions | Roots |
 | ---: | ---: | --- |
@@ -100,9 +103,9 @@ which the change that adds the module writes below `kernel/`:
    assertion fails, and expects `E0080`. This guard holds the layout row,
    line 67, which has no mutant ([mutants](#mutants)).
 
-`Context` is a value of `Copy`, as the layout requires, and `Error` an
-enumeration whose every value the specification describes, so neither has
-a guard. The `subset` step also checks the module for `static mut`,
+`Context` is a value of `Copy`, as the layout requires, and `ContextError`
+an enumeration whose every value the specification describes, so neither
+has a guard. The `subset` step also checks the module for `static mut`,
 interior mutability and `cfg` outside its allowlist
 ([rules 7 and 8](../../../conventions/provable-subset.md#8-no-interior-mutability)),
 and the contract places the register accesses in the adapter, so the module
@@ -261,10 +264,10 @@ qualification cases that record the outcome of the shape in
 6. **Repeat expressions.** `Context::new` builds the zero registers with
    `[0; 31]` and `[0; 32]` (`const-array-repeat`), not with `from_fn` or
    `Default`.
-7. **The error type.** `Error` is an enumeration with the five names of the
-   contract; the functions return `Result` with it. The fdt target names an
-   enumeration `Error` as well, so no Lean module imports the generated
-   definitions of this target together with those of that target
+7. **The error type.** `ContextError` is an enumeration with the five
+   names of the contract; the functions return `Result` with it. Its name
+   is unique among the enumerations of all the targets, so it differs from
+   the `Error` of the fdt target
    ([R6](../../../conventions/provable-subset.md#r6-enumeration-names-across-targets),
    `r6-same-enum-name`).
 8. **One shape for every board.** The module has no `cfg` and no interior

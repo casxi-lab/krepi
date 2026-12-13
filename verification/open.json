@@ -963,6 +963,14 @@
       "contract": "docs/domains/memory/address-space/contract.md"
     },
     {
+      "item": "kernel/src/context.rs",
+      "kind": "code",
+      "verified_state": "neither",
+      "carrier": "The refinement proof of the target context",
+      "stage": "0.1",
+      "contract": "docs/domains/boot-platform/context/contract.md"
+    },
+    {
       "item": "kernel/src/creation.rs#acknowledge",
       "kind": "code",
       "verified_state": "reads and writes",
