@@ -326,10 +326,9 @@ qualification cases that record the outcome of the shape in
    order of its rule before its first write and returns `Result` with one
    error enumeration of the seven names of the contract; an error of
    `resolve` is matched to `WrongPool` or `StaleReference` without a
-   conversion (`error-conversion`); no Lean module imports the generated
-   definitions of this target together with those of another target that
-   names an enumeration the same, such as the `Error` of the fdt and context
-   targets
+   conversion (`error-conversion`); the name of the enumeration is unique
+   among the enumerations of all the targets, so it differs from the
+   `Error` of the fdt target
    ([R6](../../../conventions/provable-subset.md#r6-enumeration-names-across-targets),
    `r6-same-enum-name`).
 3. **Exact arithmetic.** A subtraction that the rules truncate at 0, such as

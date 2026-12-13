@@ -406,8 +406,12 @@ pub mod capabilities {
 }
 ```
 
-**Alternative.** The name of an enumeration is unique among the targets
-whose generated code one Lean module may import together.
+**Alternative.** The name of an enumeration is unique among the
+enumerations of all the targets. Keeping two targets apart in the Lean
+modules that import them is not enough: the merge of the gate checks the
+public constants of the base rounds of all lanes together
+([shards and merge](../formal-verification.md#shards-and-merge)), so two
+enumerations of one name clash there even when no proof imports both.
 
 ```rust
 pub mod objects {
