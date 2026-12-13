@@ -859,6 +859,7 @@ fn a_corpus_has_an_entry_of_each_feature_that_a_sequence_has() {
         names.insert(name.to_string());
     }
     assert!(entries.len() <= 200 && long <= 2);
+    assert!(names.iter().any(|name| name.starts_with("difference ")));
     let all = BTreeSet::from_iter(Feature::all().iter().map(Feature::name));
     assert!(names.is_superset(&all), "{:?}", all.difference(&names));
 }

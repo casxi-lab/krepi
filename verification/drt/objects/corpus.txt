@@ -284,10 +284,12 @@ op WriteSet::stage key=counts:thread
 op ObjectTable::occupy pool=682 slot=0 owner=kernel
 op WriteSet::stage key=slot:thread:0
 
-# The entries below come from the same command with --kernel, the test executable of the
-# kernel library with the mutant of verification/targets.json that each names, and --mutant,
-# that with resolve-ignores-generation. The random sequences find each such mutant and the
-# entries above do not; each entry is a first difference of its mutant from the specification.
+# The entries below come from the same command, with --seed 1 for the last three, with
+# --kernel, the test executable of the kernel library with the mutant that each names, one of
+# verification/targets.json or, when the comment says not registered, the change of the file
+# that it gives, and --mutant, that with resolve-ignores-generation. The random sequences find
+# each such mutant and the entries above do not; each entry is a first difference of its
+# mutant from the specification. A rebuild writes only the entries above: add these again.
 
 # kills check-five-without-others
 # difference objects::validate_capacities: seed 82, 1 of 11 steps
@@ -345,3 +347,78 @@ seq 108
 op start_record capability_slots=0 table_pool=0
 op QuotaRecord::charge record=h0 item=committed_pages n=2 class=control
 op QuotaRecord::usage record=h0 item=committed_pages
+
+# kills release-ignores-generation, not registered: kernel/src/objects/table.rs, in release `if !live_at(copy, reference.generation) {` becomes `if !is_allocated(copy.state) {`
+# difference ObjectTable::release: seed 5, 7 of 57 steps
+seq 5
+op ObjectTable::new capacities=2/3/1/1/1/4/2/1/1/1/0/1/4/2 first=655 storage=2/3/1/1/1
+op WriteSet::stage key=slot:notification:0
+op WriteSet::stage key=counts:notification
+op ObjectTable::occupy pool=658 slot=0 owner=kernel
+op ObjectTable::release reference=h0 kind=notification
+op ObjectTable::occupy pool=658 slot=0 owner=kernel
+op ObjectTable::release reference=h0 kind=notification
+
+# kills release-directory-allowed, not registered: kernel/src/objects/table.rs, release leaves out `if same_pool(pool, Pool::DeviceDirectory) { return Err(ObjectError::InvalidState); }`
+# difference ObjectTable::release: seed 26, 4 of 44 steps
+seq 26
+op ObjectTable::new capacities=3/4/1/1/2/1/1/0/0/0/0/1/3/1 first=559 storage=3/4/1/1/2
+op WriteSet::stage key=slot:device_directory:0
+op WriteSet::stage key=counts:device_directory
+op ObjectTable::release reference=r563:0:1 kind=device_directory
+
+# kills commit-armed-keeps-buffer, not registered: kernel/src/objects/write_set.rs, an armed commit returns `InjectedFault` without `self.len = 0;`
+# difference WriteSet::commit: seed 14, 3 of 59 steps
+seq 14
+op ObjectTable::new capacities=3/4/3/3/2/2/1/1/0/0/1/1/3/2 first=167 storage=3/4/3/3/2
+op WriteSet::stage key=slot:notification:0
+op WriteSet::commit point=armed
+
+# kills commit-armed-writes-back, not registered: kernel/src/objects/write_set.rs, an armed commit runs `self.write_back(table, audit);` before `self.len = 0;`
+# difference WriteSet::commit: seed 14, 5 of 59 steps
+seq 14
+op ObjectTable::new capacities=3/4/3/3/2/2/1/1/0/0/1/1/3/2 first=167 storage=3/4/3/3/2
+op WriteSet::stage key=slot:notification:0
+op WriteSet::stage key=counts:notification
+op ObjectTable::occupy pool=170 slot=0 owner=kernel
+op WriteSet::commit point=armed
+
+# kills audit-counts-restaged-allocated, not registered: kernel/src/objects/table.rs, `if is_free(old) && is_allocated(new) {` becomes `if is_allocated(new) {`
+# difference WriteSet::commit: seed 9, 3 of 35 steps
+seq 9
+op ObjectTable::new capacities=3/3/1/2/2/4/1/1/0/1/1/1/3/2 first=629 storage=3/3/1/2/2
+op WriteSet::stage key=slot:device_directory:0
+op WriteSet::commit point=none
+
+# kills pages-whole-part-dropped, not registered: kernel/src/objects/capacities.rs, `Some(whole) => whole.checked_add(rest_pages),` becomes `Some(_whole) => Some(rest_pages),`
+# difference Capacities::allocations: seed 55, 2 of 50 steps
+seq 55
+op objects::validate_capacities bytes=030000000500000002000000020000000100000000000100020000000000000000000000010000000000000001000000 free=1048576 table_pool=3 cpus=1 others=0 sizes=224/56/56/56/56/32/64/15368/4096
+op Capacities::allocations capacities=3/5/2/2/1/65536/2/0/0/1/0/1/3/1 sizes=224/56/56/56/56/32/64/15368/4096 owners=5711208938801987585/5711208938801987586/5711208938801987587/5711208938801987588/5711208938801987589/5711208938801987590/5711208938801987591/5711208938801987592
+
+# kills merge-limit-wraps, not registered: kernel/src/objects/quota.rs, `match parent.limit.checked_add(child.limit) {` becomes `match Some(parent.limit.wrapping_add(child.limit)) {`
+# difference QuotaRecord::merge: seed 180, 5 of 49 steps
+seq 180
+op record
+op start_record capability_slots=2 table_pool=2
+op QuotaRecord::start_root record=h0 limits=5/1/5/8/0
+op QuotaRecord::start_root record=h1 limits=4/8/18446744073709551614/2/5
+op QuotaRecord::merge parent=h0 child=h1
+
+# kills credit-exact-refused, not registered: kernel/src/objects/quota.rs, `if n <= quota.ordinary {` becomes `if n < quota.ordinary || n == 0 {`
+# difference QuotaRecord::credit: seed 616, 2 of 57 steps
+seq 616
+op start_record capability_slots=3 table_pool=3
+op QuotaRecord::credit record=h0 item=page_table_pages n=3 class=ordinary
+
+# kills charge-control-wraps, not registered: kernel/src/objects/quota.rs, `match quota.control.checked_add(n) {` becomes `match Some(quota.control.wrapping_add(n)) {`
+# difference QuotaRecord::charge: seed 1900, 3 of 63 steps
+seq 1900
+op record
+op QuotaRecord::charge record=h0 item=loaded_pages n=3 class=control
+op QuotaRecord::charge record=h0 item=loaded_pages n=18446744073709551614 class=control
+
+# kills check-five-strict, not registered: kernel/src/objects.rs, `if pages <= free {` becomes `if pages < free {`
+# difference objects::validate_capacities: seed 242, 1 of 17 steps
+seq 242
+op objects::validate_capacities bytes=030000000300000003000000020000000200000002000000010000000000000000000000010000000100000001000000 free=19 table_pool=2 cpus=1 others=2 sizes=224/56/56/56/56/32/64/15368/4096
