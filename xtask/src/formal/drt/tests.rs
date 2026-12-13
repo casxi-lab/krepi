@@ -229,12 +229,16 @@ fn the_generator_keeps_its_rules_with_a_stand_in_of_the_driver() {
             let release = release && key(1) == Some(format!("counts:{kind}").as_str());
             let refused = sequence.spec[at].answer == Answer::Err("StaleReference".into());
             let directory = release && directory && arg("reference").starts_with('r');
+            let beyond = arg("reference").split(':').nth(1);
+            let beyond = request.op == "ObjectTable::release" && beyond.is_some_and(|s| s != "0");
             for (name, fact) in [
                 ("few free pages", free),
                 ("the most others", arg("others") == u64::MAX.to_string()),
                 ("invalid capacities", new && !valid(&caps)),
                 ("the most capability slots", slots),
-                ("a value near 2^64", near("limits") || near("n")),
+                ("a limit near 2^64", near("limits")),
+                ("a charge near 2^64", near("n")),
+                ("a release beyond its pool", beyond),
                 ("a stale release", release && refused),
                 ("a staged directory", directory),
             ] {
@@ -254,7 +258,7 @@ fn the_generator_keeps_its_rules_with_a_stand_in_of_the_driver() {
     // specification mutant needs, and the resolves of a generation next to
     // that of an allocated slot, which the implementation mutant needs.
     assert!(restaged && stale);
-    assert_eq!(seen.len(), 7, "{seen:?}");
+    assert_eq!(seen.len(), 9, "{seen:?}");
 }
 
 #[test]
