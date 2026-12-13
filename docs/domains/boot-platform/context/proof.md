@@ -274,10 +274,9 @@ qualification cases that record the outcome of the shape in
    mutability ([rule 7](../../../conventions/provable-subset.md#7-no-shape-changing-cfg),
    [rule 8](../../../conventions/provable-subset.md#8-no-interior-mutability)).
 
-The qualification cases cover these shapes but the `u128` elements and the
-alignment attribute of code shape 1, which no case records yet; each shape
-of the implementation that no case records gets a case of its own before
-the target is registered as formal.
+The qualification cases cover these shapes; the `u128` elements and the
+alignment attribute of code shape 1 have cases of their own
+(`u128-array-element`, `align-attribute`).
 
 ## Not proved
 

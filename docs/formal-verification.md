@@ -4918,7 +4918,9 @@ a buffer of enumerations with data in the C layout
 checked through a view (`generation-handle`), a state whose variant
 carries an enumeration with data (`nested-enum-payload`) and a loop
 that writes through a table held by `&mut`
-(`loop-through-mut-table`). Some constructs that
+(`loop-through-mut-table`), and those of the saved user context: an array
+of `u128` elements in a structure (`u128-array-element`) and a structure
+aligned to 16 bytes (`align-attribute`). Some constructs that
 the prototype used, such as `Iterator::any` and `flatten`, do not translate
 into code that a proof can rely on; the
 [provable Rust subset](conventions/provable-subset.md) lists them with the
