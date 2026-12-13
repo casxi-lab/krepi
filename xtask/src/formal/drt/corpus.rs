@@ -213,9 +213,9 @@ pub fn minimize(
 }
 
 /// The corpus of the run `compared`, which `command` makes, and the features
-/// that none of its sequences has: of each of [`Feature::all`] and the first
-/// differences of the host side at each entry, the first sequence that has
-/// it, minimized.
+/// that none of its sequences has on its own: of each of [`Feature::all`]
+/// and the first differences of the host side at each entry, the first
+/// sequence that has it, minimized.
 pub fn build(
     compared: &Compared,
     command: &str,
@@ -248,7 +248,7 @@ pub fn build(
                 matches!(feature, Feature::Answer(..)) && feature.holds(s, sides) == Ok(true)
             }),
         };
-        let Some(first) = first else {
+        let Some(first) = first.filter(|s| feature.holds(s, sides) == Ok(true)) else {
             missing.push(feature.name());
             continue;
         };
