@@ -10,6 +10,7 @@ pub mod base;
 pub mod canary;
 pub mod classify;
 pub mod comparator;
+pub mod drt;
 pub mod externals;
 pub mod extract;
 #[cfg(test)]
@@ -205,6 +206,11 @@ pub const COMMANDS: &[Command] = &[
         about: "Replay the test vectors of DOMAIN/COMPONENT, or of each component whose contract names a replay, through its specification with the pinned Lean, and compare the results line by line with those that its host tests wrote",
         subcommands: &[],
     },
+    Command {
+        name: "drt",
+        about: "Run the differential random tests of the object table: --sequences N, 200 by default, random sequences from the seed --seed S, 0 by default, made with the answers of the driver of its specification, answered by the host build of the kernel library, compared step by step, with an implementation and a specification mutant that must show; --image runs them in a container of the pinned image on the test executables built here",
+        subcommands: &[],
+    },
     canary::COMMAND,
 ];
 
@@ -258,6 +264,7 @@ fn cli() -> clap::Command {
         .subcommand(merge::cli(about("merge")))
         .subcommand(receipt::cli(about("receipt")))
         .subcommand(vectors::cli(about("vectors")))
+        .subcommand(drt::cli(about("drt")))
         .subcommand(canary::cli(about("canary")))
 }
 
@@ -325,6 +332,7 @@ pub fn run(root: &Path, args: &[&str]) -> ExitCode {
             inventory::command(root, layout(matches), matches.get_flag("write"))
         }
         Some(("vectors", matches)) => vectors::command(root, &Layout::PRODUCTION, matches),
+        Some(("drt", matches)) => drt::command(root, matches),
         Some(("canary", matches)) => canary::command(root, &Layout::PRODUCTION, matches),
         _ => {
             let _ = cli().print_help();
@@ -551,6 +559,8 @@ mod tests {
             &["receipt", "a", "b"],
             &["receipt", "--calibration"],
             &["run", "--reuse"],
+            &["drt", "--kernel", "k"],
+            &["drt", "--image", "--kernel", "k", "--mutant", "m"],
         ] {
             let error = read(args).expect_err("a usage error");
             assert_eq!(error.exit_code(), 2, "{args:?}: {error}");
