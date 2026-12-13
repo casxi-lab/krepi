@@ -347,11 +347,12 @@ CI runs in lines, each a workflow of `.github/workflows/` on GitHub-hosted
   installs the toolchain in the same way, pulls the proof-tool image that
   `verification/image-pin.json` pins, runs the check with `--lanes formal`,
   requires the formal step of the receipt to have passed, as
-  `--skip-formal` would leave it `not run`, runs
-  `cargo xtask formal drt --image`, the differential random tests of
-  `objects` ([DRT in CI](../formal-verification.md#drt-in-ci)), and
-  uploads the receipt and the ledger as `check-receipt-formal-<commit>-<attempt>` and
-  `known-failures-formal-<commit>-<attempt>`. The job `qemu boot suite`
+  `--skip-formal` would leave it `not run`, uploads the receipt and the
+  ledger as `check-receipt-formal-<commit>-<attempt>` and
+  `known-failures-formal-<commit>-<attempt>`, and last replays the corpus
+  of the differential random tests of `objects` with
+  `cargo xtask formal drt --image --replay verification/drt/objects/corpus.txt`
+  ([DRT in CI](../formal-verification.md#drt-in-ci)). The job `qemu boot suite`
   installs `qemu-system-arm` and the toolchain in the same way, runs
   `cargo xtask qemu-boot --output-dir artifacts/qemu-boot`, described
   below, and uploads that directory as the artifact
@@ -379,7 +380,10 @@ CI runs in lines, each a workflow of `.github/workflows/` on GitHub-hosted
   ([CI job](../formal-verification.md#ci-job)).
 - The nightly line, `nightly.yml`, every day at 10:43 UTC and on a manual
   run, on `main` only: `cargo xtask check --slow`, with the same pull and
-  requirement, the images and `cargo xtask suite --slow`.
+  requirement, the images, `cargo xtask suite --slow`, and 10,500
+  sequences of the differential random tests of `objects` from a seed of
+  the run number, with their receipt
+  ([DRT in CI](../formal-verification.md#drt-in-ci)).
 - The weekly line, `weekly.yml`, on Sundays at 11:29 UTC and on a manual
   run, on `main` only: the images and `cargo xtask suite`.
 
@@ -390,7 +394,9 @@ before the limit of its job, counting for a check after a pull of the image
 the 3-minute limit of that pull, so that the uploads still run when the
 command takes too long: the check has 15 minutes of the 17 of the job
 `cargo xtask check` and 12 of the 17 of the job `formal step` on the pull
-request and main lines and 38 of 43 on the full and nightly lines.
+request and main lines and 38 of 43 on the full and nightly lines. The
+differential random tests have one as well, 1 minute 30 seconds of the 2
+of their step in `formal step` and 38 minutes of the 43 of the nightly job.
 `cargo xtask qemu-boot` has such a deadline too, 11 minutes of the 13 of its
 job. The step starts the command as the last command of its
 script with `exec bash .github/scripts/deadline.sh`, so that this script is
@@ -427,9 +433,13 @@ every lane in the other checks that run the formal step, to the pull of
 the pinned image within 3
 minutes before the check and the requirement on its formal step after it
 in each job that runs the formal step, the job of the workflow `cache`
-included, to the differential random tests right after that requirement
-in `formal step` alone, under a deadline that ends within the limit of
-their step and without a condition, to no mention of
+included, to the differential random tests as the last step of
+`formal step`, replaying the corpus after that requirement with only steps
+that always run between them and without a condition, and in the nightly
+job `drt` after the pull, from the seed of the run number, with the
+requirement on their receipt next and its upload, in no other job and
+under a deadline that ends within the limit of their step or job, counting
+the pull, to no mention of
 `--skip-formal` in any workflow, in any letter case and comments included,
 to the flags of the containers of the formal step, which are the
 `GATE_FLAGS` of the formal workflows, to the list of workflows that the
@@ -1546,17 +1556,22 @@ ignored because it needs the pinned Lean: the formal step runs it in the
 image, and a local run needs the `darwin-arm64` installation at
 `artifacts/formal/tools`.
 
-`cargo xtask formal drt [--seed S] [--sequences N] [--image]` runs the
-differential random tests of `objects`
+`cargo xtask formal drt [--seed S] [--sequences N] [--replay FILE] [--repeat] [--receipt FILE] [--build-corpus FILE] [--image]`
+runs the differential random tests of `objects`
 ([differential random tests](../formal-verification.md#differential-random-tests)):
 it builds the test executable of the kernel library and that of the
 implementation mutant on the host and, in a container of the pinned image
 with `--image` as CI does, or with the local installation without it, the
 driver of the specification and its mutant, makes `N` sequences from the
-seed `S` with the driver, has the host side answer them and compares the
-two step by step. A sequence that differs prints
-`cargo xtask formal drt --seed <seed> --sequences 1`, which repeats it
-alone. Its unit tests run in the `test` step above with a stand-in of the
+seed `S` with the driver, or takes the entries of the corpus `FILE` with
+`--replay`, has the host side answer them and compares the two step by
+step; `--receipt` writes the counts and the conclusion as JSON, and
+`--build-corpus` writes a corpus of the sequences. A sequence that differs
+prints `cargo xtask formal drt --seed <seed> --sequences 1 --repeat`, or
+`--replay <file> --repeat` for an entry of a corpus, which repeats it and
+exits with 1 when it differs again
+([reproducing a difference](../formal-verification.md#reproducing-a-difference)).
+Its unit tests run in the `test` step above with a stand-in of the
 driver, shell scripts in place of the driver and the host side, and the
 registry, the specification and the table that the two mutants change; the
 whole command runs in CI and on a host with the tools. The host side,
@@ -1764,7 +1779,9 @@ not execution, and execution on QEMU is not execution on the board.
   numbers from SplitMix64, a few lines in `xtask` with a test of its
   reference outputs, since a seed must give the same sequence for as long as
   it is kept and the generators of crates do not promise that across their
-  versions.
+  versions. Their corpus in `verification/drt/` takes the place of
+  `regressions`: short sequences cut from seeds, which every pull
+  request replays ([corpus](../formal-verification.md#corpus)).
 - Deadlines use generous bounds or an injected clock.
 
 The host tools take their time slices, polling intervals and timeouts from a
