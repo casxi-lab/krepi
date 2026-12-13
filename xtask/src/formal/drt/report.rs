@@ -301,7 +301,8 @@ impl Compared<'_> {
         let receipt = json!({
             "source": source, "sequences": sequences.len(), "random": random.len(),
             "fill": fill, "most_steps": most, "steps": steps, "entry_calls": entries,
-            "aimed": aimed, "answered_err": errors, "requests_sha256": self.sha256,
+            "aimed": aimed, "answered_err": errors, "random_steps": random_steps,
+            "random_entry_calls": made, "requests_sha256": self.sha256,
             "called": called, "rejecting": both, "negatives": detected,
             "differences": differences, "passed": passed,
         });

@@ -532,7 +532,9 @@ fn inner(
         }
         None => {
             for at in 0..options.sequences {
-                made.push(generate::sequence(options.seed.wrapping_add(at), &mut ask)?);
+                let seed = options.seed.wrapping_add(at);
+                let one = generate::sequence(seed, &mut ask);
+                made.push(one.map_err(|e| format!("seed {seed}: {e}"))?);
                 process::stop_if_asked();
             }
             Source::Seed(options.seed)
@@ -590,6 +592,7 @@ fn inner(
     );
     if let Some(file) = &options.receipt {
         receipt["seconds"] = json!({"lean_builds": built, "run": seconds, "lean": lean});
+        receipt["passed"] = json!(passed);
         base::write(&root.join(file), &format!("{receipt:#}\n"))?;
     }
     let Some(file) = &options.build else {

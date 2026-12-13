@@ -741,6 +741,12 @@ fn a_corpus_reads_its_entries_and_cuts_them_to_the_steps_of_a_feature() {
         assert!(corpus::read(wrong).is_err(), "{wrong}");
     }
     let capacities = format!("capacities={CAPACITIES}");
+    let unvalidated = format!("seq 9\nop Capacities::allocations {capacities}");
+    let lost = "# ok WriteSet::discard: seed 9\nseq 9\nop record";
+    for wrong in [&unvalidated[..], lost] {
+        let entry = corpus::read(wrong).expect("an entry").remove(0);
+        assert!(corpus::answered(entry, &mut |r| Stand::default().answer(r)).is_err());
+    }
     let original = answered(&format!(
         "seq 9\nop record\nop record\n\
          op QuotaRecord::charge record=h0 item=loaded_pages n=1 class=ordinary\n\

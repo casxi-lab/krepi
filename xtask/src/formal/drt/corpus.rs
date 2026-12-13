@@ -43,17 +43,38 @@ pub fn read(text: &str) -> Result<Vec<Entry>, String> {
 
 /// The sequence of the requests of an entry answered by `ask`, the driver
 /// of the specification; it fills the buffer if it has more than [`STEPS`]
-/// steps.
+/// steps. An entry whose `Capacities::*` takes capacities that no earlier
+/// `validate_capacities` gave, or without the answer that its last comment
+/// names, is wrong.
 pub fn answered(entry: Entry, ask: &mut Ask) -> Result<Sequence, String> {
-    let spec = Result::from_iter(entry.requests.iter().map(ask))?;
+    let (mut spec, mut validated) = (Vec::<Response>::new(), Vec::new());
+    for request in &entry.requests {
+        let capacities = request.arg("capacities").unwrap_or_default();
+        if request.op.starts_with("Capacities::") && !validated.iter().any(|c| c == capacities) {
+            return Err(format!("{} takes capacities not validated", request.line()));
+        }
+        spec.push(ask(request)?);
+        if request.op == ENTRIES[0].0 {
+            validated.extend(spec[spec.len() - 1].field("capacities").map(String::from));
+        }
+    }
     let seed = entry.requests[0].arg("seed").unwrap_or_default();
-    Ok(Sequence {
+    let sequence = Sequence {
         seed: seed.parse().unwrap_or_default(),
         fill: entry.requests.len() - 1 > STEPS as usize,
         requests: entry.requests,
         spec,
         aimed: 0,
-    })
+    };
+    let named = (entry.comments.last()).and_then(|c| Some(c.split_once(": ")?.0));
+    let answers = (Feature::all().into_iter()).filter(|f| matches!(f, Feature::Answer(..)));
+    let mut none = |_: usize, _: &Sequence| -> Result<Vec<Response>, String> { Ok(Vec::new()) };
+    for feature in answers.filter(|f| named == Some(f.name().as_str())) {
+        if !feature.holds(&sequence, &mut none)? {
+            return Err(format!("seed {} lacks {}", sequence.seed, feature.name()));
+        }
+    }
+    Ok(sequence)
 }
 
 /// What an entry keeps: an answer of the specification at an entry, `ok`
