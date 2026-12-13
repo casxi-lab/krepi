@@ -7,35 +7,65 @@
 //! its first difference only: after it, the requests are those of the
 //! world of the specification.
 
+use serde_json::{Value, json};
+
 use super::generate::{STEPS, Sequence};
 use super::wire::{Answer, Request, Response};
 
 /// The 19 entries in the order of the entry table of the contract, each
-/// with whether the contract refuses some call of it with an error.
-pub const ENTRIES: [(&str, bool); 19] = [
-    ("objects::validate_capacities", true),
-    ("Capacities::allocations", false),
-    ("Capacities::root_limits", false),
-    ("ObjectTable::new", true),
-    ("ObjectTable::resolve", true),
-    ("ObjectTable::choose", true),
-    ("ObjectTable::occupy", true),
-    ("ObjectTable::release", true),
-    ("QuotaRecord::check", true),
-    ("QuotaRecord::charge", true),
-    ("QuotaRecord::credit", true),
-    ("QuotaRecord::split", true),
-    ("QuotaRecord::merge", true),
-    ("QuotaRecord::start_root", true),
-    ("WriteSet::stage", true),
-    ("WriteSet::commit", true),
-    ("WriteSet::discard", false),
-    ("ObjectTable::counts", false),
-    ("QuotaRecord::usage", false),
+/// with the errors, separated by spaces, with which the contract refuses
+/// its calls, as the table of the entries of the component gives them.
+pub const ENTRIES: [(&str, &str); 19] = [
+    (
+        "objects::validate_capacities",
+        "InvalidConfiguration InsufficientMemory",
+    ),
+    ("Capacities::allocations", ""),
+    ("Capacities::root_limits", ""),
+    ("ObjectTable::new", "InvalidConfiguration"),
+    ("ObjectTable::resolve", "WrongPool StaleReference"),
+    ("ObjectTable::choose", "WrongPool PoolExhausted"),
+    ("ObjectTable::occupy", "WrongPool InvalidState"),
+    (
+        "ObjectTable::release",
+        "WrongPool StaleReference InvalidState",
+    ),
+    ("QuotaRecord::check", "QuotaExceeded"),
+    ("QuotaRecord::charge", "QuotaExceeded"),
+    ("QuotaRecord::credit", "InvalidState"),
+    ("QuotaRecord::split", "QuotaExceeded"),
+    ("QuotaRecord::merge", "InvalidState"),
+    ("QuotaRecord::start_root", "InvalidState"),
+    ("WriteSet::stage", "WriteSetFull"),
+    ("WriteSet::commit", "InjectedFault"),
+    ("WriteSet::discard", ""),
+    ("ObjectTable::counts", ""),
+    ("QuotaRecord::usage", ""),
 ];
 
+/// Where the sequences of a run come from: the seeds from a first one, or
+/// the entries of a corpus, by its path as the command line gave it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Source {
+    Seed(u64),
+    Replay(String),
+}
+
+impl Source {
+    /// The command that repeats the sequence of `seed`, or the corpus, and
+    /// judges only whether it differs.
+    pub fn repeat(&self, seed: u64) -> String {
+        let source = match self {
+            Source::Seed(_) => format!("--seed {seed} --sequences 1"),
+            Source::Replay(file) => format!("--replay {file}"),
+        };
+        format!("cargo xtask formal drt {source} --repeat")
+    }
+}
+
 /// The first step of a sequence at which the specification side and the
-/// host side differ, with their responses; a side that ended has none.
+/// host side differ, with their responses, a side that ended having none,
+/// and the command that repeats it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Difference {
     pub seed: u64,
@@ -44,6 +74,7 @@ pub struct Difference {
     pub request: Request,
     pub spec: Option<Response>,
     pub host: Option<Response>,
+    pub repeat: String,
 }
 
 impl Difference {
@@ -61,9 +92,10 @@ impl Difference {
         let harness = harness[usize::from(bad(&spec) || bad(&host))];
         let [spec, host] = [spec, host].map(|text| text.unwrap_or("no response".into()));
         let (seed, step, line) = (self.seed, self.step, self.request.line());
+        let repeat = &self.repeat;
         format!(
             "seed {seed} step {step} `{line}`: spec {spec}, host {host}{states}{harness}; \
-             repeat with cargo xtask formal drt --seed {seed} --sequences 1"
+             repeat with {repeat}"
         )
     }
 }
@@ -83,12 +115,13 @@ fn states(spec: &str, host: &str) -> String {
     format!(", in state{}", shown.collect::<Vec<_>>().join(","))
 }
 
-/// The first difference of each sequence of `sequences` between `spec` and
-/// `host`, the responses to all their requests in order.
+/// The first difference of each sequence of `sequences` from `source`
+/// between `spec` and `host`, the responses to all their requests in order.
 pub fn differences(
     sequences: &[Sequence],
     spec: &[Response],
     host: &[Response],
+    source: &Source,
 ) -> Vec<Difference> {
     let mut at = 0;
     let mut found = Vec::new();
@@ -101,6 +134,7 @@ pub fn differences(
                 request: sequence.requests[step].clone(),
                 spec: spec.get(at + step).cloned(),
                 host: host.get(at + step).cloned(),
+                repeat: source.repeat(sequence.seed),
             });
         }
         at += steps;
@@ -111,7 +145,7 @@ pub fn differences(
 /// A negative: its name, the side that is the mutant and the entry at whose
 /// step it shows, and whether a difference of the responses of the
 /// specification and the host side there shows it.
-pub struct Negative([&'static str; 3], fn(&Response, &Response) -> bool);
+pub struct Negative(pub [&'static str; 3], fn(&Response, &Response) -> bool);
 
 /// The implementation mutant: the host side takes a reference of a slot
 /// allocated with another generation that the specification refuses.
@@ -134,16 +168,20 @@ pub const NEGATIVES: [Negative; 2] = [
 ];
 
 impl Negative {
+    /// Whether the first difference `d` is at a step of the entry of the
+    /// negative and shows it.
+    pub fn shows(&self, d: &Difference) -> bool {
+        let Negative([_, _, op], shows) = self;
+        let both = d.spec.as_ref().zip(d.host.as_ref());
+        d.request.op == *op && both.is_some_and(|(spec, host)| shows(spec, host))
+    }
+
     /// The line of the negative with the first differences `found` in
     /// `sequences` sequences, and whether it was detected: some, and each
     /// at a step of its entry that shows it.
     pub fn judge(&self, found: &[Difference], sequences: usize) -> (String, bool) {
-        let Negative([name, side, op], shows) = self;
-        let shown = |d: &&Difference| {
-            let both = d.spec.as_ref().zip(d.host.as_ref());
-            d.request.op == *op && both.is_some_and(|(spec, host)| shows(spec, host))
-        };
-        let (text, detected) = match (found.iter().find(|d| !shown(d)), found.first()) {
+        let Negative([name, side, _], _) = self;
+        let (text, detected) = match (found.iter().find(|d| !self.shows(d)), found.first()) {
             (Some(other), _) => (format!("NOT detected as expected: {}", other.text()), false),
             (None, None) => (format!("NOT detected in {sequences} sequences"), false),
             (None, Some(first)) => {
@@ -162,12 +200,13 @@ impl Negative {
     }
 }
 
-/// What a run compared: the sequences from `seed`, the SHA-256 of the file
-/// of their requests, the first differences of the host side from the
-/// specification and those of the two negatives in the order of
-/// [`NEGATIVES`].
+/// What a run compared: the sequences from `source`, whether it repeats a
+/// difference, the SHA-256 of the file of their requests, the first
+/// differences of the host side from the specification and those of the
+/// two negatives in the order of [`NEGATIVES`].
 pub struct Compared<'a> {
-    pub seed: u64,
+    pub source: Source,
+    pub repeat: bool,
     pub sequences: &'a [Sequence],
     pub sha256: String,
     pub positive: Vec<Difference>,
@@ -200,27 +239,37 @@ impl Compared<'_> {
         calls
     }
 
-    /// The lines of the summary and whether the run passed: no difference,
-    /// each entry called, each entry that can be refused with `ok` and with
-    /// `err`, and both negatives detected.
-    pub fn summary(&self) -> (Vec<String>, bool) {
+    /// The lines of the summary, whether the run passed and the counts of
+    /// its receipt. A repeat passes with no difference; another run with no
+    /// difference, each entry called, each entry that can be refused with
+    /// `ok` and with `err`, and both negatives detected.
+    pub fn summary(&self) -> (Vec<String>, bool, Value) {
         let (sequences, calls) = (self.sequences, self.calls(false));
         let fill = sequences.iter().filter(|sequence| sequence.fill).count();
         let steps = sequences
             .iter()
             .map(|s| s.requests.len() - 1)
             .sum::<usize>();
-        let random = sequences.iter().filter(|sequence| !sequence.fill);
-        let (aimed, random) =
-            random.fold((0, 0), |(a, r), s| (a + s.aimed, r + s.requests.len() - 1));
+        let random = Vec::from_iter(sequences.iter().filter(|sequence| !sequence.fill));
+        let most = random.iter().map(|s| s.requests.len() - 1).max();
+        let (aimed, random_steps) =
+            (random.iter()).fold((0, 0), |(a, r), s| (a + s.aimed, r + s.requests.len() - 1));
         let entries = calls.iter().map(|[calls, ..]| calls).sum::<usize>();
         let [made, errors] =
             (self.calls(true).iter()).fold([0, 0], |[m, e], [calls, _, err]| [m + calls, e + err]);
+        let share = percent(aimed, random_steps);
+        let aimed_text = format!(
+            ", aimed illegal {aimed} of {random_steps} steps of random sequences of 1 to {STEPS} ({share:.1}%)"
+        );
+        let (source, aimed_text) = match &self.source {
+            Source::Seed(seed) => (format!("seed {seed}"), aimed_text),
+            Source::Replay(file) => (format!("replay {file}"), String::new()),
+        };
         let mut lines = vec![format!(
-            "drt: seed {}, {} sequences ({fill} fill), {steps} steps, {entries} entry calls, aimed illegal {aimed} of {random} steps of random sequences of 1 to {STEPS} ({:.1}%), answered err {errors} of {made} entry calls of random sequences ({:.1}%), requests sha256 {}",
-            self.seed,
+            "drt: {source}, {} sequences ({fill} fill, {} random of at most {} steps), {steps} steps, {entries} entry calls{aimed_text}, answered err {errors} of {made} entry calls of random sequences ({:.1}%), requests sha256 {}",
             sequences.len(),
-            percent(aimed, random),
+            random.len(),
+            most.unwrap_or_default(),
             percent(errors, made),
             self.sha256,
         )];
@@ -231,13 +280,13 @@ impl Compared<'_> {
         let rejecting = ENTRIES
             .iter()
             .zip(calls)
-            .filter(|((_, refused), _)| *refused);
+            .filter(|((_, errors), _)| !errors.is_empty());
         let rejecting = Vec::from_iter(rejecting.map(|(_, [_, ok, err])| ok > 0 && err > 0));
         let both = rejecting.iter().filter(|both| **both).count();
         let mut detected = 0;
         for (negative, found) in NEGATIVES.iter().zip(&self.negatives) {
             let (line, shown) = negative.judge(found, sequences.len());
-            lines.push(line);
+            lines.extend((!self.repeat).then_some(line));
             detected += usize::from(shown);
         }
         let positive = self.positive.iter().map(Difference::text);
@@ -247,7 +296,15 @@ impl Compared<'_> {
             "drt: {called}/19 entries called, {both}/{} rejecting entries with ok and err, {detected}/2 negatives detected, {differences} differences",
             rejecting.len(),
         ));
-        let passed = called == 19 && both == rejecting.len() && detected == 2 && differences == 0;
-        (lines, passed)
+        let passed = differences == 0
+            && (self.repeat || called == 19 && both == rejecting.len() && detected == 2);
+        let receipt = json!({
+            "source": source, "sequences": sequences.len(), "random": random.len(),
+            "fill": fill, "most_steps": most, "steps": steps, "entry_calls": entries,
+            "aimed": aimed, "answered_err": errors, "requests_sha256": self.sha256,
+            "called": called, "rejecting": both, "negatives": detected,
+            "differences": differences, "passed": passed,
+        });
+        (lines, passed, receipt)
     }
 }

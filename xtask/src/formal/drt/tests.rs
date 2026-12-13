@@ -8,7 +8,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::os::unix::fs::PermissionsExt;
 
 use super::generate::{FILL, ILLEGAL, OWNERS, SIZES, STEPS, Sequence, SplitMix64, W};
-use super::report::{Compared, Difference, ENTRIES, NEGATIVES, differences};
+use super::report::{Compared, Difference, ENTRIES, NEGATIVES, Source, differences};
 use super::*;
 use crate::scratch::Scratch;
 
@@ -292,11 +292,12 @@ fn the_comparison_finds_the_first_difference_of_each_sequence_and_judges_it() {
     ];
     let sequences = [sequence(1, &ops), sequence(2, &ops)];
     let spec = Vec::from_iter(["s", "a b", "s", "s", "a b", "s"].map(|s| response(None, s)));
-    assert!(differences(&sequences, &spec, &spec).is_empty());
+    let seed = Source::Seed(1);
+    assert!(differences(&sequences, &spec, &spec, &seed).is_empty());
     let mut host = spec.clone();
     host[1].state = "a c".into();
     host.truncate(4);
-    let found = differences(&sequences, &spec, &host);
+    let found = differences(&sequences, &spec, &host, &seed);
     let at = |seed, host: Option<&Response>| {
         let (spec, host) = (Some(spec[1].clone()), host.cloned());
         Difference {
@@ -305,13 +306,14 @@ fn the_comparison_finds_the_first_difference_of_each_sequence_and_judges_it() {
             request: Request::new(ops[1]),
             spec,
             host,
+            repeat: format!("cargo xtask formal drt --seed {seed} --sequences 1 --repeat"),
         }
     };
     assert_eq!(found, [at(1, Some(&host[1])), at(2, None)]);
     let text = found[0].text();
     assert!(text.contains("seed 1 step 1 `op WriteSet::stage key=kernel`: spec ok, host ok"));
     assert!(text.contains(", in state spec b host c;"), "{text}");
-    assert!(text.ends_with("repeat with cargo xtask formal drt --seed 1 --sequences 1"));
+    assert!(text.ends_with("repeat with cargo xtask formal drt --seed 1 --sequences 1 --repeat"));
     assert!(found[1].text().contains("host no response"));
     // The negatives show at their entries, with the expected responses.
     let [resolve, stage] = &NEGATIVES;
@@ -322,6 +324,7 @@ fn the_comparison_finds_the_first_difference_of_each_sequence_and_judges_it() {
         request: Request::new(op),
         spec: Some(spec),
         host: Some(host),
+        repeat: String::new(),
     };
     let taken = shown(
         "ObjectTable::resolve",
@@ -354,7 +357,8 @@ fn the_comparison_finds_the_first_difference_of_each_sequence_and_judges_it() {
     // with ok and err, both negatives and no difference.
     let mut all = sequence(0, &["seq seed=0"]);
     all.spec.push(response(None, "s"));
-    for (name, refused) in ENTRIES {
+    for (name, errors) in ENTRIES {
+        let refused = !errors.is_empty();
         all.requests.extend(
             [Request::new(name), Request::new(name)]
                 .into_iter()
@@ -369,23 +373,36 @@ fn the_comparison_finds_the_first_difference_of_each_sequence_and_judges_it() {
     }
     let all = [all];
     let mut compared = Compared {
-        seed: 0,
+        source: Source::Seed(0),
+        repeat: false,
         sequences: &all,
         sha256: "00".into(),
         positive: Vec::new(),
         negatives: [vec![taken], vec![copied]],
     };
     assert_eq!(compared.calls(false)[0], [2, 1, 1]);
-    let (lines, passed) = compared.summary();
+    let (lines, passed, receipt) = compared.summary();
     let last = "drt: 19/19 entries called, 14/14 rejecting entries with ok and err, 2/2 negatives detected, 0 differences";
     assert_eq!(
         (lines.last().map(String::as_str), passed),
         (Some(last), true)
     );
-    let first = "drt: seed 0, 1 sequences (0 fill), 33 steps, 33 entry calls, aimed illegal 0 of 33 steps of random sequences of 1 to 64 (0.0%), answered err 14 of 33 entry calls of random sequences (42.4%), requests sha256 00";
+    let first = "drt: seed 0, 1 sequences (0 fill, 1 random of at most 33 steps), 33 steps, 33 entry calls, aimed illegal 0 of 33 steps of random sequences of 1 to 64 (0.0%), answered err 14 of 33 entry calls of random sequences (42.4%), requests sha256 00";
     assert_eq!(lines[0], first);
+    // The receipt holds the counts that decide.
+    let keys = "random most_steps called rejecting negatives differences".split(' ');
+    let counts = Vec::from_iter(keys.map(|key| receipt[key].as_u64().unwrap_or(99)));
+    assert!(counts == [1, 33, 19, 14, 2, 0] && receipt["source"] == "seed 0");
+    // A replay reports no aimed share; a repeat judges the differences
+    // alone and prints no negative.
+    compared.source = Source::Replay("c.txt".into());
+    let replayed = compared.summary().0;
+    assert!(replayed[0].starts_with("drt: replay c.txt, 1 sequences (0 fill, 1 random of at most 33 steps), 33 steps, 33 entry calls, answered err 14"));
+    (compared.repeat, compared.negatives) = (true, [Vec::new(), Vec::new()]);
+    let (lines, passed, _) = compared.summary();
+    assert!(passed && !lines.iter().any(|line| line.starts_with("negative ")));
     compared.positive = found;
-    let (lines, passed) = compared.summary();
+    let (lines, passed, _) = compared.summary();
     assert!(
         !passed
             && lines
@@ -394,6 +411,7 @@ fn the_comparison_finds_the_first_difference_of_each_sequence_and_judges_it() {
                 .count()
                 == 2
     );
+    compared.repeat = false;
     let filled = [Sequence {
         fill: true,
         ..all[0].clone()
@@ -460,7 +478,7 @@ fn the_driver_answers_line_by_line_and_must_end_cleanly() {
             (Some("1"), "ws=")
         );
     }
-    assert_eq!(driver.finish(), Ok(()));
+    assert!(driver.finish().is_ok_and(|spent| spent > Duration::ZERO));
     let mut driver = Driver::start(sh("read line; exit 0"), &log("ends")).expect("a driver");
     let error = driver
         .ask(&Request::new("WriteSet::discard"))
@@ -514,7 +532,9 @@ fn the_host_side_answers_through_its_two_variables() {
 fn the_container_runs_xtask_on_the_executables_below_the_root() {
     let root = Path::new("/r");
     let programs = ["/r/xtask", "/r/a b/kernel", "/r/m"].map(Path::new);
-    let args = container(root, "image@sha256:0", "krepi-drt-7", "1:2", programs, 3, 4);
+    let mut drt = Options::default();
+    (drt.seed, drt.sequences) = (3, 4);
+    let args = container(root, "image@sha256:0", "krepi-drt-7", "1:2", programs, &drt);
     let args = args.expect("the arguments");
     let expected = format!(
         "run --rm --name krepi-drt-7 {GATE_FLAGS} --user 1:2 --volume /r:/r --workdir /r \
@@ -523,8 +543,14 @@ fn the_container_runs_xtask_on_the_executables_below_the_root() {
     );
     assert_eq!(args.join(" "), expected);
     assert!(args.contains(&"/r/a b/kernel".to_string()));
+    // A replay passes its corpus instead of the seeds, and a repeat and a
+    // receipt pass on.
+    (drt.replay, drt.repeat, drt.receipt) = (Some("c d.txt".into()), true, Some("r.json".into()));
+    let args = container(root, "image", "name", "1:2", programs, &drt).expect("arguments");
+    let tail = "--mutant /r/m --replay c d.txt --repeat --receipt r.json";
+    assert!(args.join(" ").ends_with(tail) && args.contains(&"c d.txt".into()));
     let outside = ["/r/xtask", "/elsewhere/kernel", "/r/m"].map(Path::new);
-    assert!(container(root, "image", "name", "1:2", outside, 0, 1).is_err());
+    assert!(container(root, "image", "name", "1:2", outside, &drt).is_err());
     let messages = [
         r#"{"reason":"compiler-artifact","profile":{"test":false},"executable":null}"#,
         r#"{"reason":"compiler-artifact","profile":{"test":true},"executable":"/r/t"}"#,
@@ -556,11 +582,18 @@ fn the_command_line_has_its_defaults_and_its_pairs() {
         matches.get_one::<PathBuf>("mutant"),
         Some(&PathBuf::from("m"))
     );
+    assert!(!matches.get_flag("repeat") && matches.get_one::<String>("replay").is_none());
+    let matches = read(&["--replay", "c", "--repeat", "--receipt", "r"]).expect("a replay");
+    assert_eq!(matches.get_one("replay"), Some(&"c".to_string()));
+    assert!(read(&["--build-corpus", "c", "--seed", "1", "--sequences", "9"]).is_ok());
     for args in [
         &["--image", "--kernel", "k", "--mutant", "m"][..],
         &["--mutant", "m"],
         &["--seed", "-1"],
         &["--sequences", "x"],
+        &["--replay", "c", "--seed", "1"],
+        &["--build-corpus", "c", "--image"],
+        &["--build-corpus", "c", "--repeat"],
     ] {
         assert_eq!(
             read(args).expect_err("a usage error").exit_code(),
