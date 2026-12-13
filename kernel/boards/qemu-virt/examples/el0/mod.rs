@@ -20,7 +20,7 @@
 //! of the image, a static, maps the pages of the root plan and writes the
 //! initial context of the contract of the context component, `x0` the value
 //! that the image gives and `x1` to `x30` 0, the stack top, the root entry
-//! and `PSTATE` `0x340`.
+//! and `PSTATE` `0x340`, and every other field 0.
 //!
 //! A call of the harness is `SVC #0` with the version 1 in `x7` and a
 //! diagnostic operation of the test images in `x8`: `0x8001` gives a
@@ -78,6 +78,11 @@ pub const EMPTY: Context = Context {
     sp: 0,
     elr: 0,
     spsr: 0,
+    tpidr: 0,
+    tpidrro: 0,
+    q: [0; 32],
+    fpcr: 0,
+    fpsr: 0,
 };
 
 /// What the boot of an image gives the creation of its processes.
@@ -216,6 +221,7 @@ pub fn create<const N: usize>(
             sp: ROOT_STACK_TOP,
             elr: boot.plan.entry(),
             spsr: USER_PSTATE,
+            ..EMPTY
         }
     };
     space.join(CPU);
