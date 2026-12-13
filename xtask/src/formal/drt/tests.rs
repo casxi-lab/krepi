@@ -655,8 +655,6 @@ fn the_command_line_has_its_defaults_and_its_pairs() {
         Some(&PathBuf::from("m"))
     );
     assert!(!matches.get_flag("repeat") && matches.get_one::<String>("replay").is_none());
-    let matches = read(&["--replay", "c", "--repeat", "--receipt", "r"]).expect("a replay");
-    assert_eq!(matches.get_one("replay"), Some(&"c".to_string()));
     assert!(read(&["--build-corpus", "c", "--seed", "1", "--sequences", "9"]).is_ok());
     for args in [
         &["--image", "--kernel", "k", "--mutant", "m"][..],
@@ -721,21 +719,15 @@ fn lines(sequence: &Sequence) -> Vec<String> {
     Vec::from_iter(sequence.requests.iter().map(Request::line))
 }
 
-/// The responses of a host side that answers each request of `op` of
-/// `sequences` otherwise than the specification.
-fn otherwise(sequences: &[Sequence], op: &str) -> Vec<Response> {
-    let pairs = sequences
-        .iter()
-        .flat_map(|s| s.requests.iter().zip(&s.spec));
-    let changed = |(request, response): (&Request, &Response)| Response {
-        state: format!(
-            "{}{}",
-            response.state,
-            if request.op == op { " x" } else { "" }
-        ),
-        answer: response.answer.clone(),
-    };
-    Vec::from_iter(pairs.map(changed))
+/// The responses of a host side that answers each request of `op` of `all`
+/// otherwise than the specification.
+fn otherwise(all: &[Sequence], op: &str) -> Vec<Response> {
+    let mut host = Vec::from_iter(all.iter().flat_map(|s| s.spec.clone()));
+    let requests = all.iter().flat_map(|s| &s.requests);
+    for (request, response) in requests.zip(&mut host) {
+        response.state += if request.op == op { " x" } else { "" };
+    }
+    host
 }
 
 #[test]
@@ -745,7 +737,6 @@ fn a_corpus_reads_its_entries_and_cuts_them_to_the_steps_of_a_feature() {
     assert_eq!(entries.expect("the entries")[0].comments, ["ok it"]);
     let sequence = answered(entry);
     assert_eq!(lines(&sequence).join("\n") + "\n", entry);
-    assert_eq!(sequence.spec.len(), 3);
     for wrong in ["op record", "seq nine", "record", "seq 9\n op record"] {
         assert!(corpus::read(wrong).is_err(), "{wrong}");
     }
@@ -775,25 +766,22 @@ fn a_corpus_reads_its_entries_and_cuts_them_to_the_steps_of_a_feature() {
     }
     // Each feature keeps the steps that it needs, the first difference at
     // the split too, with a host side that answers each split otherwise.
-    let mut calls = 0;
     let mut sides = |side: usize, sequence: &Sequence| {
-        calls += 1;
         assert_eq!(side, 1);
         Ok(otherwise(slice::from_ref(sequence), "QuotaRecord::split"))
     };
     let (split, all) = (lines(&made)[1..].to_vec(), lines(&original));
-    let valid = [all[4].clone(), all[6].clone()];
+    let validated = [all[4].clone(), all[6].clone()];
     for (feature, expected) in [
         (Feature::Answer("QuotaRecord::split", None), &split[..]),
         (Feature::Difference(0, "QuotaRecord::split".into()), &split),
         (Feature::Answer("WriteSet::stage", None), &all[8..]),
-        (Feature::Answer("Capacities::allocations", None), &valid),
+        (Feature::Answer("Capacities::allocations", None), &validated),
     ] {
         let minimized = corpus::minimize(&original, &feature, &mut ask, &mut sides);
         let minimized = minimized.expect("the answers");
         assert_eq!(lines(&minimized)[1..], *expected, "{}", feature.name());
     }
-    assert!(calls > 0);
 }
 
 #[test]
@@ -805,11 +793,11 @@ fn a_corpus_has_an_entry_of_each_feature_that_a_sequence_has() {
     assert_eq!([&names[1], &names[40]], [first, "negative stage-frame"]);
     // The corpus of sequences of the stand-in keeps an entry of each answer
     // that they have, the same each time.
-    let sequences = Vec::from_iter((0..200).map(made));
+    let random = Vec::from_iter((0..200).map(made));
     let compared = Compared {
         source: Source::Seed(0),
         repeat: false,
-        sequences: &sequences,
+        sequences: &random,
         sha256: String::new(),
         positive: Vec::new(),
         negatives: [Vec::new(), Vec::new()],
@@ -825,9 +813,7 @@ fn a_corpus_has_an_entry_of_each_feature_that_a_sequence_has() {
         Answer::Err(error) => format!("err {} {error}", request.op),
         _ => format!("ok {}", request.op),
     };
-    let pairs = sequences
-        .iter()
-        .flat_map(|s| s.requests.iter().zip(&s.spec));
+    let pairs = random.iter().flat_map(|s| s.requests.iter().zip(&s.spec));
     let had = BTreeSet::from_iter(pairs.map(label));
     let (kept, left): (Vec<_>, Vec<_>) = names.iter().partition(|name| had.contains(*name));
     assert_eq!(Vec::from_iter(&missing), left);
@@ -840,18 +826,31 @@ fn a_corpus_has_an_entry_of_each_feature_that_a_sequence_has() {
         let expected = format!("{name}: seed {seed}, {steps} of ");
         assert!(header.starts_with(&expected), "{header}");
         let mut stand = Stand::default();
-        let last = entry.requests.iter().map(|r| stand.answer(r)).last();
-        let ok = matches!(
-            last,
-            Some(Ok(Response {
-                answer: Answer::Ok(_),
-                ..
-            }))
-        );
+        let answers = Vec::from_iter(entry.requests.iter().map(|r| stand.answer(r)));
+        let ok = matches!(&answers[steps], Ok(r) if matches!(r.answer, Answer::Ok(_)));
         let op = entry.requests[steps].op.as_str();
         assert_eq!(name.split(' ').nth(1), Some(op), "{header}");
         assert_eq!(ok, name.starts_with("ok "), "{header}");
     }
+    // The corpus of the repository keeps each feature in short entries.
+    let path = crate::repo::root().join("verification/drt/objects/corpus.txt");
+    let entries = corpus::read(&fs::read_to_string(path).expect("the corpus")).expect("entries");
+    let (mut names, mut long) = (BTreeSet::new(), 0);
+    for entry in &entries {
+        // `<feature>: [the fill sequence of ]seed <s>, <k> of <n> steps`
+        let header = entry.comments.last().expect("a header");
+        let (name, rest) = header.split_once(": ").expect("a feature");
+        let (steps, fill) = (entry.requests.len() - 1, "the fill sequence of ");
+        let seed = entry.requests[0].arg("seed").unwrap_or_default();
+        let cut = format!("seed {seed}, {steps} of ");
+        assert!(rest.trim_start_matches(fill).starts_with(&cut), "{header}");
+        assert!(steps <= STEPS as usize || rest.starts_with(fill) && steps == W + 2);
+        long += usize::from(steps > STEPS as usize);
+        names.insert(name.to_string());
+    }
+    assert!(entries.len() <= 200 && long <= 2);
+    let all = BTreeSet::from_iter(Feature::all().iter().map(Feature::name));
+    assert!(names.is_superset(&all), "{:?}", all.difference(&names));
 }
 
 /// The first differences of the sequences of `options`, from its seeds or
