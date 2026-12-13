@@ -1,6 +1,7 @@
 # The nightly line: once a day at 10:43 UTC, and on a manual run, on main
-# only. It runs the host checks with the slow tests, and every QEMU suite
-# with its slow cases on the images taken by their digests. Each job has a
+# only. It runs the host checks with the slow tests, every QEMU suite with
+# its slow cases on the images taken by their digests, and 10,500 sequences
+# of the differential random tests of objects. Each job has a
 # limit, and the check, the image command and the suite command also stop
 # at a deadline one or two minutes before the limit of their job, counting
 # for the check the limit of the pull of the proof-tool image before it;
@@ -223,5 +224,63 @@ jobs:
         with:
           name: nightly-suite-${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}
           path: artifacts/suite
+          if-no-files-found: warn
+          retention-days: ${{ github.ref == 'refs/heads/main' && 90 || 30 }}
+
+  drt:
+    name: nightly differential random tests
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 43
+    permissions:
+      contents: read
+    steps:
+      - name: Check out main
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Restore the CI tools
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          key: tools-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('rust-toolchain.toml', 'toolchains.toml') }}
+          path: |
+            ~/.cache/krepi-ci/apt/
+            ~/.rustup/toolchains/1.99.0-aarch64-unknown-linux-gnu/
+            ~/.rustup/update-hashes/1.99.0-aarch64-unknown-linux-gnu
+
+      - name: Restore the Cargo registry and build directories
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          key: cargo-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('rust-toolchain.toml', 'kernel/Cargo.lock', 'user/Cargo.lock', 'xtask/Cargo.lock', 'tools/Cargo.lock') }}
+          path: |
+            ~/.cargo/registry/index/
+            ~/.cargo/registry/cache/
+            xtask/target/
+            tools/target/
+
+      - name: Install the pinned Rust toolchain
+        run: rustup toolchain install
+
+      - name: Pull the pinned proof-tool image
+        timeout-minutes: 3
+        run: docker pull "$(jq -er '"\(.repository)@\(.digest)"' verification/image-pin.json)"
+
+      # The seeds of a run start at its number times 2^20, so that the
+      # sequences of two runs never overlap and a rerun repeats them.
+      - name: Run the differential random tests
+        env:
+          RUN: ${{ github.run_number }}
+        run: exec bash .github/scripts/deadline.sh 38m 90s cargo xtask formal drt --image --seed "$((RUN << 20))" --sequences 10500 --receipt artifacts/drt-receipt.json
+
+      - name: Require 10,000 random sequences of at most 64 steps
+        run: jq -e '.random >= 10000 and .most_steps <= 64' artifacts/drt-receipt.json
+
+      - name: Upload the receipt
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: nightly-drt-receipt-${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}
+          path: artifacts/drt-receipt.json
           if-no-files-found: warn
           retention-days: ${{ github.ref == 'refs/heads/main' && 90 || 30 }}

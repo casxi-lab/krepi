@@ -571,7 +571,7 @@ const BY_RECORD: &str = "${{ steps.record.outputs.retention }}";
 
 /// Every upload step of the tracked workflows: the file, the key of the
 /// job, the name of the step and its `retention-days` as written.
-const RETENTION: [(&str, &str, &str, &str); 36] = [
+const RETENTION: [(&str, &str, &str, &str); 37] = [
     (
         ".github/workflows/check.yml",
         "check",
@@ -756,6 +756,12 @@ const RETENTION: [(&str, &str, &str, &str); 36] = [
         ".github/workflows/nightly.yml",
         "suite",
         "Upload the suite report",
+        BY_REF,
+    ),
+    (
+        ".github/workflows/nightly.yml",
+        "drt",
+        "Upload the receipt",
         BY_REF,
     ),
     (
@@ -3531,18 +3537,26 @@ fn the_lines_pull_the_pinned_image_and_require_the_formal_step() {
     );
 }
 
-/// The step after the requirement of the formal step in the job
-/// [`FORMAL_JOB`], and its command: the differential random tests.
+/// The step of the differential random tests and its command; the corpus
+/// that the job [`FORMAL_JOB`] replays; the nightly job that runs it from a
+/// seed of its run number, the rest of its command and the step after it.
 const DRT: (&str, &str) = (
     "Run the differential random tests",
     "cargo xtask formal drt --image",
 );
+const CORPUS: &str = "verification/drt/objects/corpus.txt";
+const NIGHTLY_DRT: (&str, &str, &str) = (
+    "drt",
+    r#"--seed "$((RUN << 20))" --sequences 10500 --receipt artifacts/drt-receipt.json"#,
+    "jq -e '.random >= 10000 and .most_steps <= 64' artifacts/drt-receipt.json",
+);
 
 /// The problems of the step [`DRT`] in the lines `documents`, the pull
-/// request line first: in its job [`FORMAL_JOB`] it follows the step that
-/// requires the formal step, with no condition, and runs its command alone
-/// under [`DEADLINE`], with a deadline that with its kill-after ends before
-/// the limit of the step; no other job runs the command.
+/// request line first: only the jobs [`FORMAL_JOB`] and [`NIGHTLY_DRT`] run
+/// it, alone under [`DEADLINE`] and within the limit of the step or the job.
+/// The first replays [`CORPUS`] unconditionally, last, after the formal step
+/// and steps that always run; the second takes `RUN` from the run number
+/// after the pull, before the requirement and an upload of its receipt.
 fn drt_step_problems(documents: &[Yaml]) -> Vec<String> {
     let (name, command) = DRT;
     let mut problems = Vec::new();
@@ -3551,89 +3565,83 @@ fn drt_step_problems(documents: &[Yaml]) -> Vec<String> {
             let runs = scripts_of(job)
                 .iter()
                 .any(|script| script.contains(command));
-            if runs && (at, key) != (0, FORMAL_JOB.0) {
+            if runs && ![(0, FORMAL_JOB.0), (2, NIGHTLY_DRT.0)].contains(&(at, key)) {
                 problems.push(format!("job {key} runs {command}"));
             }
         }
     }
-    let steps = documents[0]["jobs"][FORMAL_JOB.0]["steps"].as_vec();
-    let steps = steps.map_or(&[][..], Vec::as_slice);
-    let at = steps
-        .iter()
-        .position(|step| step["run"].as_str() == Some(REQUIRE));
-    let step = at.and_then(|at| steps.get(at + 1));
-    let Some(step) = step.filter(|step| step["name"].as_str() == Some(name)) else {
-        problems.push(format!(
-            "the step `{name}` does not follow the requirement of the formal step"
-        ));
-        return problems;
+    let around = |at: usize, key: &str, rest: &str, pulls: i64| {
+        let job = &documents[at]["jobs"][key];
+        let steps = job["steps"].as_vec().map_or(&[][..], Vec::as_slice);
+        let named = |s: &Yaml| s["name"].as_str() == Some(name);
+        let at = steps.iter().position(named)?;
+        let script = steps[at]["run"].as_str().unwrap_or_default();
+        let limit = [&steps[at], job][usize::from(pulls > 0)]["timeout-minutes"].as_i64()?;
+        let (stop, m, s) = deadline_of(script).ok()?;
+        let alone = script == format!("exec bash {DEADLINE} {m}m {s}s {command} {rest}");
+        let timed = !stop && alone && (m + pulls) * 60 + s < limit * 60;
+        timed.then_some((&steps[..at], &steps[at], &steps[at + 1..]))
     };
-    let script = step["run"].as_str().unwrap_or_default();
-    match (deadline_of(script), step["timeout-minutes"].as_i64()) {
-        (Ok((false, minutes, seconds)), Some(limit))
-            if script == format!("exec bash {DEADLINE} {minutes}m {seconds}s {command}") =>
-        {
-            if minutes * 60 + seconds >= limit * 60 {
-                problems.push(format!(
-                    "the deadline of the step `{name}` and its kill-after reach its limit of \
-                     {limit} minutes"
-                ));
-            }
-        }
-        _ => problems.push(format!(
-            "the step `{name}` does not run `{command}` alone under {DEADLINE} with a limit"
-        )),
+    let always = |step: &Yaml| step["if"].as_str() == Some("always()");
+    let run = |step: &Yaml, script: &str| step["run"].as_str() == Some(script);
+    let replay = around(0, FORMAL_JOB.0, &format!("--replay {CORPUS}"), 0);
+    let replay = replay.filter(|(before, step, after)| {
+        let require = before.iter().rposition(|step| run(step, REQUIRE));
+        let between = require.is_some_and(|at| before[at + 1..].iter().all(always));
+        between && after.is_empty() && step["if"].is_badvalue()
+    });
+    let nightly = around(2, NIGHTLY_DRT.0, NIGHTLY_DRT.1, 3).filter(|(before, step, after)| {
+        let [.., pull] = before else { return false };
+        let pull = run(pull, PULL) && pull["timeout-minutes"].as_i64() == Some(3);
+        let path = |s: &Yaml| s["with"]["path"].as_str() == Some("artifacts/drt-receipt.json");
+        let receipt = after.iter().any(|s| always(s) && path(s));
+        let required = after.first().is_some_and(|step| run(step, NIGHTLY_DRT.2));
+        let seed = step["env"]["RUN"].as_str() == Some("${{ github.run_number }}");
+        pull && seed && required && receipt
+    });
+    let (formal, drt) = (FORMAL_JOB.0, NIGHTLY_DRT.0);
+    if replay.is_none() {
+        problems.push(format!("the job {formal} does not replay {CORPUS}"));
     }
-    if !step["if"].is_badvalue() {
-        problems.push(format!("the step `{name}` runs on a condition"));
+    if nightly.is_none() {
+        problems.push(format!("the nightly job {drt} does not run the tests"));
     }
     problems
 }
 
 #[test]
-fn the_formal_job_runs_the_differential_random_tests_after_the_formal_step() {
+fn the_differential_random_tests_replay_the_corpus_and_run_each_night() {
     let lines = LINES.map(workflow);
     assert_eq!(drt_step_problems(&lines), Vec::<String>::new());
     let tree = Tree::load(&crate::repo::root()).expect("the tracked files");
-    let text = tree.text(LINES[0]).expect("tracked");
-    let run = format!("exec bash {DEADLINE} 3m 30s {}", DRT.1);
+    let texts = [0, 1, 2].map(|at| tree.text(LINES[at]).expect("tracked"));
+    let run = format!("exec bash {DEADLINE} 1m 30s {} --replay {CORPUS}", DRT.1);
     let step = format!(
-        "      - name: {}\n        timeout-minutes: 4\n        run: {run}\n",
+        "      - name: {}\n        timeout-minutes: 2\n        run: {run}\n",
         DRT.0
     );
-    let name = "the step `Run the differential random tests`";
-    let cases = [
-        (
-            text.replace(&step, ""),
-            format!("{name} does not follow the requirement of the formal step"),
-        ),
-        (
-            text.replace(&step, &step.replace("minutes: 4", "minutes: 3")),
-            format!("the deadline of {name} and its kill-after reach its limit of 3 minutes"),
-        ),
-        (
-            text.replace(&step, &step.replace(" --image", "")),
-            format!(
-                "{name} does not run `{}` alone under {DEADLINE} with a limit",
-                DRT.1
-            ),
-        ),
-        (
-            text.replace(
-                &step,
-                &step.replace("        run", "        if: always()\n        run"),
-            ),
-            format!("{name} runs on a condition"),
-        ),
-    ];
-    for (changed, problem) in cases {
-        assert_ne!(changed, text, "{problem}");
+    let ledger = "      - name: Write the known-failures ledger\n";
+    let case = |at, from: &str, to: &str| (at, from.to_string(), to.to_string());
+    for (at, from, to) in [
+        case(0, &step, ""),
+        case(0, ledger, &format!("{step}\n{ledger}")),
+        case(0, &step, &step.replace(": 2", ": 1")),
+        case(0, &step, &step.replace(" --replay", " --seed 1 --replay")),
+        case(0, &step, &step.replace(": 2", ": 2\n        if: x")),
+        case(2, "        timeout-minutes: 3\n", ""),
+        case(2, "RUN: ${{ github.run_number }}", "RUN: 1"),
+        case(2, "run: jq -e '.random", "run: jq -e '.fill"),
+        case(2, "drt-receipt.json\n", "receipt.json\n"),
+    ] {
+        let (head, tail) = texts[at].rsplit_once(&from).expect("the text to change");
         let mut documents = lines.clone();
-        documents[0] = parse(&changed);
-        assert_eq!(drt_step_problems(&documents), [problem]);
+        documents[at] = parse(&format!("{head}{to}{tail}"));
+        let problem = drt_step_problems(&documents);
+        assert_eq!(problem.len(), 1, "{from}");
+        assert!(problem[0].starts_with(["the job formal", "", "the nightly job"][at]));
     }
     let mut documents = lines.clone();
-    documents[2] = parse(&format!(
+    documents[1] = parse(&format!(
         "jobs:\n  other:\n    steps:\n      - run: {run}\n"
     ));
     assert_eq!(
@@ -3751,7 +3759,7 @@ fn the_caches_are_restored_by_the_lines_and_saved_only_from_main() {
             &["check", "formal", "qemu-boot", "image", "suite"][..],
         ),
         (LINES[1], &["check", "image", "suite"]),
-        (LINES[2], &["check", "image", "suite"]),
+        (LINES[2], &["check", "image", "suite", "drt"]),
         (LINES[3], &["image", "suite"]),
         (CACHE, &["build"]),
     ] {
