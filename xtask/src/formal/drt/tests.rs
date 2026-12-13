@@ -1,14 +1,17 @@
 //! The tests of `cargo xtask formal drt`: the generator with a stand-in of
 //! the driver of the specification, the two forms of the requests and
-//! responses, the comparison, the two mutants on the files they change, the
-//! driver and the host side as processes, the container and the command line.
+//! responses, the comparison, the corpus and its minimization, the repeat
+//! of a difference, the two mutants on the files they change, the driver
+//! and the host side as processes, the container and the command line.
 //! The whole command runs in the step of CI and on a host with the tools.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::os::unix::fs::PermissionsExt;
+use std::slice;
 
+use super::corpus::{self, Feature};
 use super::generate::{FILL, ILLEGAL, OWNERS, SIZES, STEPS, Sequence, SplitMix64, W};
-use super::report::{Compared, Difference, ENTRIES, NEGATIVES, differences};
+use super::report::{Compared, Difference, ENTRIES, NEGATIVES, Source, differences};
 use super::*;
 use crate::scratch::Scratch;
 
@@ -31,14 +34,26 @@ const ZERO: &str = "0.0.0,0.0.0,0.0.0,0.0.0,0.0.0,0.0.0,0.0.0";
 const CAPACITIES: &str = "1/1/1/1/1/1/1/0/0/0/0/0/32/1";
 
 /// A stand-in of the driver of the specification: it builds a table of one
-/// slot in each pool from the pool number 1 once, numbers the references
-/// that `occupy` gives and the free records, and answers `bad` what the
-/// driver would not run, `ok` the rest but a refused `ObjectTable::new`.
+/// slot in each pool once, occupies and releases those slots with their
+/// generations, numbers the references that `occupy` gives and the free
+/// records, and answers `bad` what the driver would not run, `ok` the rest
+/// but a refused `ObjectTable::new`, `occupy` or `release`.
 #[derive(Default)]
 struct Stand {
     table: bool,
     handles: usize,
     records: Vec<usize>,
+    /// The first pool number, the state and the generation of the slot of
+    /// each pool, and the position and generation of each reference.
+    first: u64,
+    slots: [(&'static str, u64); 6],
+    refs: BTreeMap<usize, (usize, u64)>,
+}
+
+/// Whether the capacities `caps` are valid as `Capacities::valid` states.
+fn valid(caps: &[u64]) -> bool {
+    let reserves = (0..5).all(|at| caps[7 + at] <= caps[at]);
+    caps[..7].iter().all(|cap| *cap > 0) && caps[1] >= caps[0] && reserves && caps[5] <= 65_536
 }
 
 impl Stand {
@@ -60,11 +75,14 @@ impl Stand {
             }
             "ObjectTable::new" => {
                 let caps = Vec::from_iter(arg("capacities").split('/'));
+                let numbers = Vec::from_iter(caps.iter().map(|cap| cap.parse().unwrap_or(0)));
                 let fits = !["0", "18446744073709551611"].contains(&arg("first"));
-                match fits && caps[..5].join("/") == arg("storage") {
+                match fits && valid(&numbers) && caps[..5].join("/") == arg("storage") {
                     true if self.table => Answer::Bad("table".into()),
                     true => {
-                        self.table = true;
+                        (self.table, self.first) = (true, arg("first").parse().unwrap_or(0));
+                        self.slots = [("free", 1); 6];
+                        self.slots[4].0 = "kernel";
                         Answer::Ok(fields)
                     }
                     false => Answer::Err("InvalidConfiguration".into()),
@@ -80,9 +98,29 @@ impl Stand {
                 Answer::Ok(fields)
             }
             "ObjectTable::occupy" if self.table => {
-                handle(&mut fields);
-                fields.insert("reference".into(), "r1:0:1".into());
-                Answer::Ok(fields)
+                let pool = arg("pool").parse::<u64>().unwrap_or(0);
+                let at = pool.wrapping_sub(self.first) as usize;
+                match self.slots.get_mut(at) {
+                    Some(slot) if slot.0 == "free" && arg("slot") == "0" => {
+                        let generation = slot.1;
+                        slot.0 = "kernel";
+                        self.refs.insert(handle(&mut fields), (at, generation));
+                        let reference = format!("r{pool}:0:{generation}");
+                        fields.insert("reference".into(), reference);
+                        Answer::Ok(fields)
+                    }
+                    _ => Answer::Err("InvalidState".into()),
+                }
+            }
+            "ObjectTable::release" if self.table => {
+                match held("reference").and_then(|n| self.refs.get(&n).copied()) {
+                    Some((at, generation)) if self.slots[at] == ("kernel", generation) => {
+                        self.slots[at] = ("free", generation + 1);
+                        Answer::Ok(fields)
+                    }
+                    Some(_) => Answer::Err("StaleReference".into()),
+                    None => Answer::Err("InvalidState".into()),
+                }
             }
             _ if op.starts_with("ObjectTable::") || op.starts_with("WriteSet::s") => {
                 match self.table {
@@ -101,9 +139,9 @@ impl Stand {
             _ => Answer::Ok(fields),
         };
         let mut segments = Vec::new();
-        for pool in (1..=6).filter(|_| self.table) {
-            let state = if pool == 5 { "kernel" } else { "free" };
-            segments.push(format!("pool={pool}:{state}/1/{ZERO}"));
+        for (at, (state, generation)) in self.slots.iter().enumerate().filter(|_| self.table) {
+            let pool = self.first + at as u64;
+            segments.push(format!("pool={pool}:{state}/{generation}/{ZERO}"));
         }
         let records = self.records.iter().map(|n| format!("h{n}:{ZERO}"));
         let records = records.collect::<Vec<_>>().join(";");
@@ -131,7 +169,7 @@ fn the_generator_keeps_its_rules_with_a_stand_in_of_the_driver() {
     assert_ne!(made(5).requests, made(6).requests);
     let made = Vec::from_iter((0..2_000).map(made));
     let (mut aimed, mut steps, mut fill) = (0, 0, 0);
-    let (mut restaged, mut stale) = (false, false);
+    let (mut restaged, mut stale, mut seen) = (false, false, BTreeSet::new());
     for sequence in &made {
         let (requests, seed) = (&sequence.requests, sequence.seed);
         assert_eq!(requests[0], Request::new(format!("seq seed={seed}")));
@@ -169,6 +207,43 @@ fn the_generator_keeps_its_rules_with_a_stand_in_of_the_driver() {
             let directory = request.arg("kind") == Some("device_directory");
             let reference = request.arg("reference").unwrap_or_default();
             stale |= directory && (reference.ends_with(":0:0") || reference.ends_with(":0:2"));
+            // The values of the distribution; a release of a reference whose
+            // slot is allocated again, and of the device directory, each with
+            // its slot and counts staged right before.
+            let arg = |key| request.arg(key).unwrap_or_default();
+            let near = |key| {
+                arg(key)
+                    .split('/')
+                    .any(|n| n.parse().is_ok_and(|n: u64| n >> 63 == 1))
+            };
+            let caps = Vec::from_iter(arg("capacities").split('/').map(|cap| cap.parse()));
+            let caps = Vec::from_iter(caps.into_iter().map(|cap| cap.unwrap_or(0)));
+            let new = request.op == "ObjectTable::new";
+            let slots = new && caps.get(5) == Some(&65_536);
+            let free = (1..64).contains(&arg("free").parse().unwrap_or(0));
+            let (kind, key) = (arg("kind"), |back: usize| {
+                requests[at - back.min(at)].arg("key")
+            });
+            let slot = key(2) == Some(format!("slot:{kind}:0").as_str());
+            let release = request.op == "ObjectTable::release" && slot;
+            let release = release && key(1) == Some(format!("counts:{kind}").as_str());
+            let refused = sequence.spec[at].answer == Answer::Err("StaleReference".into());
+            let directory = release && directory && arg("reference").starts_with('r');
+            let beyond = arg("reference").split(':').nth(1);
+            let beyond = request.op == "ObjectTable::release" && beyond.is_some_and(|s| s != "0");
+            for (name, fact) in [
+                ("few free pages", free),
+                ("the most others", arg("others") == u64::MAX.to_string()),
+                ("invalid capacities", new && !valid(&caps)),
+                ("the most capability slots", slots),
+                ("a limit near 2^64", near("limits")),
+                ("a charge near 2^64", near("n")),
+                ("a release beyond its pool", beyond),
+                ("a stale release", release && refused),
+                ("a staged directory", directory),
+            ] {
+                seen.extend(fact.then_some(name));
+            }
         }
     }
     // About one in FILL fills the buffer, and ILLEGAL percent of the steps
@@ -183,6 +258,7 @@ fn the_generator_keeps_its_rules_with_a_stand_in_of_the_driver() {
     // specification mutant needs, and the resolves of a generation next to
     // that of an allocated slot, which the implementation mutant needs.
     assert!(restaged && stale);
+    assert_eq!(seen.len(), 9, "{seen:?}");
 }
 
 #[test]
@@ -292,11 +368,12 @@ fn the_comparison_finds_the_first_difference_of_each_sequence_and_judges_it() {
     ];
     let sequences = [sequence(1, &ops), sequence(2, &ops)];
     let spec = Vec::from_iter(["s", "a b", "s", "s", "a b", "s"].map(|s| response(None, s)));
-    assert!(differences(&sequences, &spec, &spec).is_empty());
+    let seed = Source::Seed(1);
+    assert!(differences(&sequences, &spec, &spec, &seed).is_empty());
     let mut host = spec.clone();
     host[1].state = "a c".into();
     host.truncate(4);
-    let found = differences(&sequences, &spec, &host);
+    let found = differences(&sequences, &spec, &host, &seed);
     let at = |seed, host: Option<&Response>| {
         let (spec, host) = (Some(spec[1].clone()), host.cloned());
         Difference {
@@ -305,13 +382,14 @@ fn the_comparison_finds_the_first_difference_of_each_sequence_and_judges_it() {
             request: Request::new(ops[1]),
             spec,
             host,
+            repeat: format!("cargo xtask formal drt --seed {seed} --sequences 1 --repeat"),
         }
     };
     assert_eq!(found, [at(1, Some(&host[1])), at(2, None)]);
     let text = found[0].text();
     assert!(text.contains("seed 1 step 1 `op WriteSet::stage key=kernel`: spec ok, host ok"));
     assert!(text.contains(", in state spec b host c;"), "{text}");
-    assert!(text.ends_with("repeat with cargo xtask formal drt --seed 1 --sequences 1"));
+    assert!(text.ends_with("repeat with cargo xtask formal drt --seed 1 --sequences 1 --repeat"));
     assert!(found[1].text().contains("host no response"));
     // The negatives show at their entries, with the expected responses.
     let [resolve, stage] = &NEGATIVES;
@@ -322,6 +400,7 @@ fn the_comparison_finds_the_first_difference_of_each_sequence_and_judges_it() {
         request: Request::new(op),
         spec: Some(spec),
         host: Some(host),
+        repeat: String::new(),
     };
     let taken = shown(
         "ObjectTable::resolve",
@@ -354,7 +433,8 @@ fn the_comparison_finds_the_first_difference_of_each_sequence_and_judges_it() {
     // with ok and err, both negatives and no difference.
     let mut all = sequence(0, &["seq seed=0"]);
     all.spec.push(response(None, "s"));
-    for (name, refused) in ENTRIES {
+    for (name, errors) in ENTRIES {
+        let refused = !errors.is_empty();
         all.requests.extend(
             [Request::new(name), Request::new(name)]
                 .into_iter()
@@ -369,23 +449,36 @@ fn the_comparison_finds_the_first_difference_of_each_sequence_and_judges_it() {
     }
     let all = [all];
     let mut compared = Compared {
-        seed: 0,
+        source: Source::Seed(0),
+        repeat: false,
         sequences: &all,
         sha256: "00".into(),
         positive: Vec::new(),
         negatives: [vec![taken], vec![copied]],
     };
     assert_eq!(compared.calls(false)[0], [2, 1, 1]);
-    let (lines, passed) = compared.summary();
+    let (lines, passed, receipt) = compared.summary();
     let last = "drt: 19/19 entries called, 14/14 rejecting entries with ok and err, 2/2 negatives detected, 0 differences";
     assert_eq!(
         (lines.last().map(String::as_str), passed),
         (Some(last), true)
     );
-    let first = "drt: seed 0, 1 sequences (0 fill), 33 steps, 33 entry calls, aimed illegal 0 of 33 steps of random sequences of 1 to 64 (0.0%), answered err 14 of 33 entry calls of random sequences (42.4%), requests sha256 00";
+    let first = "drt: seed 0, 1 sequences (0 fill, 1 random of at most 33 steps), 33 steps, 33 entry calls, aimed illegal 0 of 33 steps of random sequences of 1 to 64 (0.0%), answered err 14 of 33 entry calls of random sequences (42.4%), requests sha256 00";
     assert_eq!(lines[0], first);
+    // The receipt holds the counts that decide.
+    let keys = "random most_steps called rejecting negatives differences".split(' ');
+    let counts = Vec::from_iter(keys.map(|key| receipt[key].as_u64().unwrap_or(99)));
+    assert!(counts == [1, 33, 19, 14, 2, 0] && receipt["source"] == "seed 0");
+    // A replay reports no aimed share; a repeat judges the differences
+    // alone and prints no negative.
+    compared.source = Source::Replay("c.txt".into());
+    let replayed = compared.summary().0;
+    assert!(replayed[0].starts_with("drt: replay c.txt, 1 sequences (0 fill, 1 random of at most 33 steps), 33 steps, 33 entry calls, answered err 14"));
+    (compared.repeat, compared.negatives) = (true, [Vec::new(), Vec::new()]);
+    let (lines, passed, _) = compared.summary();
+    assert!(passed && !lines.iter().any(|line| line.starts_with("negative ")));
     compared.positive = found;
-    let (lines, passed) = compared.summary();
+    let (lines, passed, _) = compared.summary();
     assert!(
         !passed
             && lines
@@ -394,6 +487,7 @@ fn the_comparison_finds_the_first_difference_of_each_sequence_and_judges_it() {
                 .count()
                 == 2
     );
+    compared.repeat = false;
     let filled = [Sequence {
         fill: true,
         ..all[0].clone()
@@ -460,7 +554,7 @@ fn the_driver_answers_line_by_line_and_must_end_cleanly() {
             (Some("1"), "ws=")
         );
     }
-    assert_eq!(driver.finish(), Ok(()));
+    assert!(driver.finish().is_ok_and(|spent| spent > Duration::ZERO));
     let mut driver = Driver::start(sh("read line; exit 0"), &log("ends")).expect("a driver");
     let error = driver
         .ask(&Request::new("WriteSet::discard"))
@@ -514,7 +608,9 @@ fn the_host_side_answers_through_its_two_variables() {
 fn the_container_runs_xtask_on_the_executables_below_the_root() {
     let root = Path::new("/r");
     let programs = ["/r/xtask", "/r/a b/kernel", "/r/m"].map(Path::new);
-    let args = container(root, "image@sha256:0", "krepi-drt-7", "1:2", programs, 3, 4);
+    let mut drt = Options::default();
+    (drt.seed, drt.sequences) = (3, 4);
+    let args = container(root, "image@sha256:0", "krepi-drt-7", "1:2", programs, &drt);
     let args = args.expect("the arguments");
     let expected = format!(
         "run --rm --name krepi-drt-7 {GATE_FLAGS} --user 1:2 --volume /r:/r --workdir /r \
@@ -523,8 +619,14 @@ fn the_container_runs_xtask_on_the_executables_below_the_root() {
     );
     assert_eq!(args.join(" "), expected);
     assert!(args.contains(&"/r/a b/kernel".to_string()));
+    // A replay passes its corpus instead of the seeds, and a repeat and a
+    // receipt pass on.
+    (drt.replay, drt.repeat, drt.receipt) = (Some("c d.txt".into()), true, Some("r.json".into()));
+    let args = container(root, "image", "name", "1:2", programs, &drt).expect("arguments");
+    let tail = "--mutant /r/m --replay c d.txt --repeat --receipt r.json";
+    assert!(args.join(" ").ends_with(tail) && args.contains(&"c d.txt".into()));
     let outside = ["/r/xtask", "/elsewhere/kernel", "/r/m"].map(Path::new);
-    assert!(container(root, "image", "name", "1:2", outside, 0, 1).is_err());
+    assert!(container(root, "image", "name", "1:2", outside, &drt).is_err());
     let messages = [
         r#"{"reason":"compiler-artifact","profile":{"test":false},"executable":null}"#,
         r#"{"reason":"compiler-artifact","profile":{"test":true},"executable":"/r/t"}"#,
@@ -556,11 +658,16 @@ fn the_command_line_has_its_defaults_and_its_pairs() {
         matches.get_one::<PathBuf>("mutant"),
         Some(&PathBuf::from("m"))
     );
+    assert!(!matches.get_flag("repeat") && matches.get_one::<String>("replay").is_none());
+    assert!(read(&["--build-corpus", "c", "--seed", "1", "--sequences", "9"]).is_ok());
     for args in [
         &["--image", "--kernel", "k", "--mutant", "m"][..],
         &["--mutant", "m"],
         &["--seed", "-1"],
         &["--sequences", "x"],
+        &["--replay", "c", "--seed", "1"],
+        &["--build-corpus", "c", "--image"],
+        &["--build-corpus", "c", "--repeat"],
     ] {
         assert_eq!(
             read(args).expect_err("a usage error").exit_code(),
@@ -601,4 +708,206 @@ fn the_sizes_and_owners_are_the_constants_of_the_core() {
     assert_eq!(core, BTreeMap::from_iter(copy));
     let capacity = constants.get("WRITE_SET_CAPACITY");
     assert_eq!(capacity, Some(&("usize", Some(W as u64))));
+}
+
+/// The sequence of the first entry of the corpus `text` that the stand-in
+/// answers.
+fn answered(text: &str) -> Sequence {
+    let (entries, mut stand) = (corpus::read(text).expect("the entries"), Stand::default());
+    let first = entries.into_iter().next().expect("an entry");
+    corpus::answered(first, &mut |r| stand.answer(r)).expect("the answers")
+}
+
+/// The lines of the requests of `sequence`.
+fn lines(sequence: &Sequence) -> Vec<String> {
+    Vec::from_iter(sequence.requests.iter().map(Request::line))
+}
+
+/// The responses of a host side that answers each request of `op` of `all`
+/// otherwise than the specification.
+fn otherwise(all: &[Sequence], op: &str) -> Vec<Response> {
+    let mut host = Vec::from_iter(all.iter().flat_map(|s| s.spec.clone()));
+    let requests = all.iter().flat_map(|s| &s.requests);
+    for (request, response) in requests.zip(&mut host) {
+        response.state += if request.op == op { " x" } else { "" };
+    }
+    host
+}
+
+#[test]
+fn a_corpus_reads_its_entries_and_cuts_them_to_the_steps_of_a_feature() {
+    let entry = "seq 9\nop record\nop QuotaRecord::usage record=h0\n";
+    let entries = corpus::read(&format!("# The corpus.\n\n# ok it\n{entry}"));
+    assert_eq!(entries.expect("the entries")[0].comments, ["ok it"]);
+    let sequence = answered(entry);
+    assert_eq!(lines(&sequence).join("\n") + "\n", entry);
+    for wrong in ["op record", "seq nine", "record", "seq 9\n op record"] {
+        assert!(corpus::read(wrong).is_err(), "{wrong}");
+    }
+    let capacities = format!("capacities={CAPACITIES}");
+    let unvalidated = format!("seq 9\nop Capacities::allocations {capacities}");
+    let lost = "# ok WriteSet::discard: seed 9\nseq 9\nop record";
+    for wrong in [&unvalidated[..], lost] {
+        let entry = corpus::read(wrong).expect("an entry").remove(0);
+        assert!(corpus::answered(entry, &mut |r| Stand::default().answer(r)).is_err());
+    }
+    let original = answered(&format!(
+        "seq 9\nop record\nop record\n\
+         op QuotaRecord::charge record=h0 item=loaded_pages n=1 class=ordinary\n\
+         op objects::validate_capacities\nop record\nop Capacities::allocations {capacities}\n\
+         op QuotaRecord::split parent=h1 child=h2 item=committed_pages share=1\n\
+         op ObjectTable::new {capacities} first=1 storage=1/1/1/1/1\n\
+         op WriteSet::stage key=counts:process"
+    ));
+    let mut stand = Stand::default();
+    let mut ask = |request: &Request| stand.answer(request);
+    // The charge of the handle of a step left out goes, and the handles
+    // that the steps give are numbered from 0 again.
+    let made = corpus::render(&original, &[2, 3, 5, 7], &mut ask).expect("the answers");
+    let (steps, made) = made.expect("a candidate");
+    let split = "op QuotaRecord::split parent=h0 child=h1 item=committed_pages share=1";
+    assert_eq!(steps, [2, 5, 7]);
+    assert_eq!(lines(&made), ["seq 9", "op record", "op record", split]);
+    // Allocations of capacities that no validation gave, and a step that
+    // the driver does not run, make no candidate.
+    for (kept, valid) in [(&[6][..], false), (&[4, 6], true), (&[9], false)] {
+        let made = corpus::render(&original, kept, &mut ask).expect("the answers");
+        assert_eq!(made.is_some(), valid, "{kept:?}");
+    }
+    // Each feature keeps the steps that it needs, the first difference at
+    // the split too, with a host side that answers each split otherwise.
+    let mut sides = |side: usize, sequence: &Sequence| {
+        assert_eq!(side, 1);
+        Ok(otherwise(slice::from_ref(sequence), "QuotaRecord::split"))
+    };
+    let (split, all) = (lines(&made)[1..].to_vec(), lines(&original));
+    let validated = [all[4].clone(), all[6].clone()];
+    for (feature, expected) in [
+        (Feature::Answer("QuotaRecord::split", None), &split[..]),
+        (Feature::Difference(0, "QuotaRecord::split".into()), &split),
+        (Feature::Answer("WriteSet::stage", None), &all[8..]),
+        (Feature::Answer("Capacities::allocations", None), &validated),
+    ] {
+        let minimized = corpus::minimize(&original, &feature, &mut ask, &mut sides);
+        let minimized = minimized.expect("the answers");
+        assert_eq!(lines(&minimized)[1..], *expected, "{}", feature.name());
+    }
+}
+
+#[test]
+fn a_corpus_has_an_entry_of_each_feature_that_a_sequence_has() {
+    let names = Vec::from_iter(Feature::all().iter().map(Feature::name));
+    let count = |kind| names.iter().filter(|name| name.starts_with(kind)).count();
+    assert_eq!(["ok ", "err ", "negative "].map(count), [19, 20, 2]);
+    let first = "err objects::validate_capacities InvalidConfiguration";
+    assert_eq!([&names[1], &names[40]], [first, "negative stage-frame"]);
+    // The corpus of sequences of the stand-in keeps an entry of each answer
+    // that they have, the same each time.
+    let random = Vec::from_iter((0..200).map(made));
+    let compared = Compared {
+        source: Source::Seed(0),
+        repeat: false,
+        sequences: &random,
+        sha256: String::new(),
+        positive: Vec::new(),
+        negatives: [Vec::new(), Vec::new()],
+    };
+    let build = || {
+        let mut stand = Stand::default();
+        let mut sides = |_: usize, _: &Sequence| Err("no other side".to_string());
+        corpus::build(&compared, "it", &mut |r| stand.answer(r), &mut sides).expect("a corpus")
+    };
+    let (text, missing) = build();
+    assert_eq!((text.clone(), missing.clone()), build());
+    let label = |(request, response): (&Request, &Response)| match &response.answer {
+        Answer::Err(error) => format!("err {} {error}", request.op),
+        _ => format!("ok {}", request.op),
+    };
+    let pairs = random.iter().flat_map(|s| s.requests.iter().zip(&s.spec));
+    let had = BTreeSet::from_iter(pairs.map(label));
+    let (kept, left): (Vec<_>, Vec<_>) = names.iter().partition(|name| had.contains(*name));
+    assert_eq!(Vec::from_iter(&missing), left);
+    let entries = corpus::read(&text).expect("the entries");
+    assert_eq!(entries.len(), kept.len());
+    for (entry, name) in entries.into_iter().zip(kept) {
+        // The step of the feature is the last, with its answer.
+        let (header, steps) = (&entry.comments[0], entry.requests.len() - 1);
+        let seed = entry.requests[0].arg("seed").unwrap_or_default();
+        let expected = format!("{name}: seed {seed}, {steps} of ");
+        assert!(header.starts_with(&expected), "{header}");
+        let mut stand = Stand::default();
+        let answers = Vec::from_iter(entry.requests.iter().map(|r| stand.answer(r)));
+        let ok = matches!(&answers[steps], Ok(r) if matches!(r.answer, Answer::Ok(_)));
+        let op = entry.requests[steps].op.as_str();
+        assert_eq!(name.split(' ').nth(1), Some(op), "{header}");
+        assert_eq!(ok, name.starts_with("ok "), "{header}");
+    }
+    // The corpus of the repository keeps each feature in short entries.
+    let path = crate::repo::root().join("verification/drt/objects/corpus.txt");
+    let entries = corpus::read(&fs::read_to_string(path).expect("the corpus")).expect("entries");
+    let (mut names, mut long) = (BTreeSet::new(), 0);
+    for entry in &entries {
+        // `<feature>: [the fill sequence of ]seed <s>, <k> of <n> steps`
+        let header = entry.comments.last().expect("a header");
+        let (name, rest) = header.split_once(": ").expect("a feature");
+        let (steps, fill) = (entry.requests.len() - 1, "the fill sequence of ");
+        let seed = entry.requests[0].arg("seed").unwrap_or_default();
+        let cut = format!("seed {seed}, {steps} of ");
+        assert!(rest.trim_start_matches(fill).starts_with(&cut), "{header}");
+        assert!(steps <= STEPS as usize || rest.starts_with(fill) && steps == W + 2);
+        long += usize::from(steps > STEPS as usize);
+        names.insert(name.to_string());
+    }
+    assert!(entries.len() <= 200 && long <= 2);
+    assert!(names.iter().any(|name| name.starts_with("difference ")));
+    let all = BTreeSet::from_iter(Feature::all().iter().map(Feature::name));
+    assert!(names.is_superset(&all), "{:?}", all.difference(&names));
+}
+
+/// The first differences of the sequences of `options`, from its seeds or
+/// from the first entry of its corpus below `root`, that the stand-in
+/// answers, from a host side that answers each occupation otherwise.
+fn repeated(root: &Path, options: &Options) -> Vec<Difference> {
+    let (sequences, source) = match &options.replay {
+        Some(file) => {
+            let text = fs::read_to_string(root.join(file)).expect("the corpus");
+            (vec![answered(&text)], Source::Replay(file.clone()))
+        }
+        None => {
+            let seeds = options.seed..options.seed + options.sequences;
+            (Vec::from_iter(seeds.map(made)), Source::Seed(options.seed))
+        }
+    };
+    let spec = Vec::from_iter(sequences.iter().flat_map(|sequence| sequence.spec.clone()));
+    let host = otherwise(&sequences, "ObjectTable::occupy");
+    differences(&sequences, &spec, &host, &source)
+}
+
+#[test]
+fn a_difference_repeats_with_the_command_that_it_prints() {
+    let scratch = Scratch::new("drt-repeat");
+    let parse = |args: &[&str]| Options::of(&cli("about").get_matches_from(args));
+    let printed = |d: &Difference| {
+        let words = Vec::from_iter(d.repeat.split(' '));
+        assert_eq!(words[..4], ["cargo", "xtask", "formal", "drt"]);
+        parse(&words[3..])
+    };
+    let found = repeated(
+        &scratch.0,
+        &parse(&["drt", "--seed", "40", "--sequences", "20"]),
+    );
+    // A difference of a sequence after the first.
+    let d = &found[1];
+    let run = printed(d);
+    assert!(run.repeat && (run.seed, run.sequences) == (d.seed, 1));
+    assert_eq!(repeated(&scratch.0, &run), slice::from_ref(d));
+    // From a corpus of its sequence, the command replays the corpus.
+    scratch.write("c.txt", &lines(&made(d.seed)).join("\n"));
+    let found = repeated(&scratch.0, &parse(&["drt", "--replay", "c.txt"]));
+    let run = printed(&found[0]);
+    assert!(run.repeat && run.replay.as_deref() == Some("c.txt"));
+    assert_eq!(repeated(&scratch.0, &run), found);
+    let mut first = found[0].clone();
+    first.repeat.clone_from(&d.repeat);
+    assert_eq!(first, *d);
 }

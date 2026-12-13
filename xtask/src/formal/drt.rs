@@ -11,7 +11,8 @@
 //! [comparison](report) passes when the host side agrees with the
 //! specification at every step, every entry was called, every entry that
 //! can be refused was refused and accepted, and each mutant shows as a
-//! first difference at its entry.
+//! first difference at its entry. The sequences may come from a
+//! [corpus](corpus) instead, which `--build-corpus` writes.
 
 use std::fs;
 use std::io::{BufRead, BufReader, Write};
@@ -21,7 +22,7 @@ use std::process::{Child, ChildStdin, ChildStdout, Command, ExitCode, Stdio};
 use std::time::{Duration, Instant};
 
 use clap::{Arg, ArgMatches, value_parser};
-use serde_json::Value;
+use serde_json::{Value, json};
 use walkdir::WalkDir;
 
 use super::outcome::{self, Site::BaseBuild};
@@ -29,8 +30,10 @@ use super::toolchain::environment::{self, RunDirs, Tool::LakeEnvLean};
 use super::{Layout, base, lean, process, registry, run, toolchain};
 use crate::check::{GATE_FLAGS, REPLAYED, cargo};
 use crate::repo::Tree;
+use report::Source;
 use wire::{Answer, Request, Response};
 
+mod corpus;
 mod generate;
 mod report;
 #[cfg(test)]
@@ -83,13 +86,52 @@ pub fn cli(about: &'static str) -> clap::Command {
         arg.conflicts_with("image")
             .value_parser(value_parser!(PathBuf))
     };
+    let file = |name: &'static str, help: &'static str| {
+        Arg::new(name).long(name).value_name("FILE").help(help)
+    };
+    let build = "Write a corpus of the sequences to this file, here";
     clap::Command::new("drt").about(about).args([
         number("seed", "0", "The seed of the first sequence; sequence i has the seed S + i"),
         number("sequences", "200", "The number of sequences"),
         clap::arg!(--image "Run the tests in a container of the pinned image on the executables built here"),
         executable("kernel", "mutant", "Run the tests with this test executable of the kernel library"),
         executable("mutant", "kernel", "and this one of the implementation mutant, without building"),
+        file("replay", "Replay the entries of this corpus instead of making sequences")
+            .conflicts_with_all(["seed", "sequences"]),
+        clap::arg!(--repeat "Judge only whether a sequence differs, and exit with 1 if one does"),
+        file("build-corpus", build).conflicts_with_all(["image", "replay", "repeat", "receipt"]),
+        file("receipt", "Write the counts, the conclusion and the seconds to this JSON file"),
     ])
+}
+
+/// What a run does: the sequences from its seed, or the entries of the
+/// corpus that it replays; whether it only repeats a difference; the corpus
+/// that it builds and its receipt. Each file is named as the command line
+/// gives it, below the root when relative.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Options {
+    pub seed: u64,
+    pub sequences: u64,
+    pub replay: Option<String>,
+    pub repeat: bool,
+    pub build: Option<String>,
+    pub receipt: Option<String>,
+}
+
+impl Options {
+    /// The options of the command line `matches` of [`cli`].
+    pub fn of(matches: &ArgMatches) -> Options {
+        let number = |name: &str| matches.get_one::<u64>(name).copied().unwrap_or_default();
+        let text = |name: &str| matches.get_one::<String>(name).cloned();
+        Options {
+            seed: number("seed"),
+            sequences: number("sequences"),
+            replay: text("replay"),
+            repeat: matches.get_flag("repeat"),
+            build: text("build-corpus"),
+            receipt: text("receipt"),
+        }
+    }
 }
 
 /// Entry point of `cargo xtask formal drt` in `root`: it prints the summary
@@ -97,14 +139,13 @@ pub fn cli(about: &'static str) -> clap::Command {
 /// with 1 unless the comparison passed.
 pub fn command(root: &Path, matches: &ArgMatches) -> ExitCode {
     process::init();
-    let number = |name: &str| matches.get_one::<u64>(name).copied().unwrap_or_default();
-    let (seed, sequences) = (number("seed"), number("sequences"));
+    let options = Options::of(matches);
     let given = |name: &str| matches.get_one::<PathBuf>(name).cloned();
     let passed = match given("kernel").zip(given("mutant")) {
         Some((kernel, mutant)) => {
-            run_dir(root).and_then(|run| inner(root, &run, [&kernel, &mutant], seed, sequences))
+            run_dir(root).and_then(|run| inner(root, &run, [&kernel, &mutant], &options))
         }
-        None => outer(root, seed, sequences, matches.get_flag("image")),
+        None => outer(root, &options, matches.get_flag("image")),
     };
     process::stop_if_asked();
     let passed = passed.unwrap_or_else(|error| {
@@ -121,7 +162,7 @@ fn run_dir(root: &Path) -> Result<run::RunDir, String> {
 
 /// The host part: the two test executables, built in a new run directory,
 /// then the tests in a container of the pinned image with `image`, or here.
-fn outer(root: &Path, seed: u64, sequences: u64, image: bool) -> Result<bool, String> {
+fn outer(root: &Path, options: &Options, image: bool) -> Result<bool, String> {
     let begin = Instant::now();
     let run = run_dir(root)?;
     let (work, logs) = (run.path.join("work"), run.path.join("logs"));
@@ -146,7 +187,7 @@ fn outer(root: &Path, seed: u64, sequences: u64, image: bool) -> Result<bool, St
     process::stop_if_asked();
     println!("drt: host builds {:.1} s", begin.elapsed().as_secs_f64());
     if !image {
-        return inner(root, &run, [&positive, &mutated], seed, sequences);
+        return inner(root, &run, [&positive, &mutated], options);
     }
     if !cfg!(all(target_os = "linux", target_arch = "aarch64")) {
         return Err(
@@ -160,7 +201,7 @@ fn outer(root: &Path, seed: u64, sequences: u64, image: bool) -> Result<bool, St
     let xtask = std::env::current_exe().map_err(|error| format!("no xtask: {error}"))?;
     let name = format!("krepi-drt-{}", std::process::id());
     let programs = [xtask.as_path(), &positive, &mutated];
-    let args = container(root, &image, &name, &user, programs, seed, sequences)?;
+    let args = container(root, &image, &name, &user, programs, options)?;
     let remove = || {
         Command::new("docker")
             .args(["rm", "--force", &name])
@@ -188,19 +229,19 @@ fn outer(root: &Path, seed: u64, sequences: u64, image: bool) -> Result<bool, St
     Ok(status.is_some_and(|status| status.success()))
 }
 
-/// The arguments of `docker` that run `xtask formal drt` on the two test
-/// executables of `programs`, after xtask, in a container `name` of `image`
-/// as `user`, with the repository root `root` mounted at its path: the flags
-/// of the gate's containers, as the formal step of `cargo xtask check` runs
-/// them. The three programs must lie below the root.
+/// The arguments of `docker` that run `xtask formal drt` with `options` on
+/// the two test executables of `programs`, after xtask, in a container
+/// `name` of `image` as `user`, with the repository root `root` mounted at
+/// its path and as the working directory: the flags of the gate's
+/// containers, as the formal step of `cargo xtask check` runs them. The
+/// three programs must lie below the root.
 fn container(
     root: &Path,
     image: &str,
     name: &str,
     user: &str,
     programs: [&Path; 3],
-    seed: u64,
-    sequences: u64,
+    options: &Options,
 ) -> Result<Vec<String>, String> {
     if !programs.iter().all(|program| program.starts_with(root)) {
         return Err(format!(
@@ -222,7 +263,15 @@ fn container(
     ]);
     let drt = ["formal", "drt", "--kernel"].map(String::from).into_iter();
     args.extend(drt.chain([kernel, "--mutant".into(), mutant]));
-    args.extend(words(format!("--seed {seed} --sequences {sequences}")));
+    let (seed, sequences) = (options.seed, options.sequences);
+    match &options.replay {
+        Some(file) => args.extend(["--replay".into(), file.clone()]),
+        None => args.extend(words(format!("--seed {seed} --sequences {sequences}"))),
+    }
+    args.extend(options.repeat.then(|| "--repeat".to_string()));
+    if let Some(file) = &options.receipt {
+        args.extend(["--receipt".into(), file.clone()]);
+    }
     Ok(args)
 }
 
@@ -303,12 +352,14 @@ fn patched(text: &str, find: &str, replace: &str) -> Result<String, String> {
 }
 
 /// A driver of the specification that answers one request at a time: its
-/// process, with its standard error in a file.
+/// process, with its standard error in a file, and the time that its
+/// answers took.
 struct Driver {
     child: Child,
     input: ChildStdin,
     output: BufReader<ChildStdout>,
     stderr: PathBuf,
+    spent: Duration,
 }
 
 impl Driver {
@@ -331,6 +382,7 @@ impl Driver {
             input,
             output,
             stderr: stderr.to_path_buf(),
+            spent: Duration::ZERO,
         })
     }
 
@@ -343,10 +395,13 @@ impl Driver {
                 request.json()
             )
         };
+        let begin = Instant::now();
         let sent = writeln!(self.input, "{}", request.json()).and_then(|()| self.input.flush());
         sent.map_err(|error| gone(format!("took no request: {error}")))?;
         let mut line = String::new();
-        match self.output.read_line(&mut line) {
+        let read = self.output.read_line(&mut line);
+        self.spent += begin.elapsed();
+        match read {
             Ok(0) => Err(gone("ended".into())),
             Ok(_) => Response::from_json(line.trim_end_matches('\n')),
             Err(error) => Err(gone(format!("gave no line: {error}"))),
@@ -354,14 +409,15 @@ impl Driver {
     }
 
     /// Ends the input of the driver, which must then exit with 0 and have
-    /// written nothing to its standard error.
-    fn finish(mut self) -> Result<(), String> {
+    /// written nothing to its standard error, and gives the time that its
+    /// answers took.
+    fn finish(mut self) -> Result<Duration, String> {
         drop(self.input);
         let status = self.child.wait().map_err(|error| error.to_string());
         let spoke = fs::metadata(&self.stderr).map_or(true, |file| file.len() > 0);
         let log = self.stderr.display();
         match status? {
-            status if status.success() && !spoke => Ok(()),
+            status if status.success() && !spoke => Ok(self.spent),
             status => Err(format!(
                 "the driver ended with {status}; its standard error is in {log}"
             )),
@@ -393,13 +449,13 @@ fn host_side(
 
 /// The tests with the two test executables `executables`, the kernel's and
 /// its mutant's, in the run directory `run` of `root`: the drivers built,
-/// the sequences from `seed` made and answered, and the summary printed.
+/// the sequences of `options` made or replayed and answered, the summary
+/// printed, and the corpus and the receipt written if asked.
 fn inner(
     root: &Path,
     run: &run::RunDir,
     executables: [&Path; 2],
-    seed: u64,
-    sequences: u64,
+    options: &Options,
 ) -> Result<bool, String> {
     let (layout, begin) = (&Layout::PRODUCTION, Instant::now());
     let host = run::host().ok_or("the tools are pinned for linux-aarch64 and darwin-arm64")?;
@@ -456,22 +512,35 @@ fn inner(
         Driver::start(command, &logs.join(format!("{name}.stderr")))
     };
     let mut spec = driver(0, "driver")?;
+    let mut ask = |request: &Request| {
+        let response = spec.ask(request)?;
+        match &response.answer {
+            Answer::Bad(why) => Err(format!(
+                "the driver of the specification refused {} as {why}",
+                request.json()
+            )),
+            _ => Ok(response),
+        }
+    };
     let mut made = Vec::new();
-    for at in 0..sequences {
-        let made_one = generate::sequence(seed.wrapping_add(at), |request| {
-            let response = spec.ask(request)?;
-            match &response.answer {
-                Answer::Bad(why) => Err(format!(
-                    "the driver of the specification refused {} as {why}",
-                    request.json()
-                )),
-                _ => Ok(response),
+    let source = match &options.replay {
+        Some(file) => {
+            for entry in corpus::read(&base::read(&root.join(file))?)? {
+                made.push(corpus::answered(entry, &mut ask)?);
             }
-        })?;
-        made.push(made_one);
-        process::stop_if_asked();
-    }
-    spec.finish()?;
+            Source::Replay(file.clone())
+        }
+        None => {
+            for at in 0..options.sequences {
+                let seed = options.seed.wrapping_add(at);
+                let one = generate::sequence(seed, &mut ask);
+                made.push(one.map_err(|e| format!("seed {seed}: {e}"))?);
+                process::stop_if_asked();
+            }
+            Source::Seed(options.seed)
+        }
+    };
+    let mut lean = spec.finish()?;
     let requests = made.iter().flat_map(|sequence| &sequence.requests);
     let text = String::from_iter(requests.clone().map(|request| request.line() + "\n"));
     let input = work.join("requests");
@@ -484,22 +553,23 @@ fn inner(
     }
     let mut mutated = driver(1, "driver-spec")?;
     let replayed = Vec::from_iter(requests.map(|request| mutated.ask(request)));
-    mutated.finish()?;
+    lean += mutated.finish()?;
     let replayed = replayed.into_iter().collect::<Result<Vec<_>, _>>()?;
     let spec = Vec::from_iter(made.iter().flat_map(|sequence| sequence.spec.clone()));
     let [(kernel, kernel_passed), (mutant, mutant_passed)] =
         <[_; 2]>::try_from(sides).map_err(|_| "two sides")?;
     let compared = report::Compared {
-        seed,
         sequences: &made,
         sha256: toolchain::sha256(text.as_bytes()),
-        positive: report::differences(&made, &spec, &kernel),
+        positive: report::differences(&made, &spec, &kernel, &source),
         negatives: [
-            report::differences(&made, &spec, &mutant),
-            report::differences(&made, &replayed, &kernel),
+            report::differences(&made, &spec, &mutant, &source),
+            report::differences(&made, &replayed, &kernel, &source),
         ],
+        source,
+        repeat: options.repeat,
     };
-    let (lines, mut passed) = compared.summary();
+    let (lines, mut passed, mut receipt) = compared.summary();
     lines.iter().for_each(|line| println!("{line}"));
     for (passed_side, name) in [(kernel_passed, "kernel"), (mutant_passed, "mutant")] {
         if !passed_side {
@@ -510,10 +580,47 @@ fn inner(
             passed = false;
         }
     }
-    let seconds = started.elapsed().as_secs_f64();
+    let (seconds, asked) = (started.elapsed().as_secs_f64(), 2 * spec.len());
+    let lean = lean.as_secs_f64();
     println!(
-        "seconds: Lean builds {built:.1}, run {seconds:.1}; run directory {}",
+        "seconds: Lean builds {built:.1}, run {seconds:.1}, of which the drivers of the \
+         specification {lean:.1} for {asked} requests ({:.0} us a request, {:.2} ms a sequence); \
+         run directory {}",
+        1e6 * lean / asked.max(1) as f64,
+        1e3 * lean / (2 * made.len()).max(1) as f64,
         run.path.display()
     );
-    Ok(passed)
+    if let Some(file) = &options.receipt {
+        receipt["seconds"] = json!({"lean_builds": built, "run": seconds, "lean": lean});
+        receipt["passed"] = json!(passed);
+        base::write(&root.join(file), &format!("{receipt:#}\n"))?;
+    }
+    let Some(file) = &options.build else {
+        return Ok(passed);
+    };
+    let (begin, candidate) = (Instant::now(), work.join("candidate"));
+    let mut a = driver(0, "driver-corpus")?;
+    let mut b = driver(1, "driver-spec-corpus")?;
+    let mut sides = |side: usize, sequence: &generate::Sequence| -> Result<Vec<Response>, String> {
+        if side == 3 {
+            return Result::from_iter(sequence.requests.iter().map(|r| b.ask(r)));
+        }
+        let text = String::from_iter(sequence.requests.iter().map(|r| r.line() + "\n"));
+        base::write(&candidate, &text)?;
+        let (answers, log) = (work.join("candidate.responses"), logs.join("candidate.log"));
+        Ok(host_side(executables[side - 1], &candidate, &answers, &log)?.0)
+    };
+    let (seed, sequences) = (options.seed, options.sequences);
+    let command = format!(
+        "cargo xtask formal drt --build-corpus {file} --seed {seed} --sequences {sequences}"
+    );
+    let built = corpus::build(&compared, &command, &mut |r| a.ask(r), &mut sides);
+    let ((text, missing), _, _) = (built?, a.finish()?, b.finish()?);
+    base::write(&root.join(file), &text)?;
+    let entries = text.lines().filter(|line| line.starts_with("seq ")).count();
+    println!(
+        "corpus: {entries} entries written to {file} in {:.1} s; features missing: {missing:?}",
+        begin.elapsed().as_secs_f64()
+    );
+    Ok(passed && missing.is_empty())
 }

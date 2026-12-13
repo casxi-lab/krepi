@@ -161,7 +161,7 @@ never moved into the trusted boundary to close a gap.
 | `verification/qualification/calibration/` | The [calibration target](#calibration-target): a workspace with a root package and a member, its Lake project with its statements and proofs, its registries, shard plan and lanes, and the lists of survivors of its source mutants in `mutants/` | Present |
 | `verification/mutants/` | The list of survivors of the source mutants of each target that has one, `<target>.json` ([source mutants and survivors](#source-mutants-and-survivors)) | Present for `fdt`, `page-tables` and `objects` |
 | `verification/vectors/` | The frozen test vectors of the components whose contracts name them, one file for each component ([test vectors](#test-vectors)) | Present |
-| `verification/drt/` | The corpus of the differential random tests: their seeds, the specification mutants and the sequences that exposed a defect ([differential random tests](#differential-random-tests)) | Planned |
+| `verification/drt/` | The corpus of the differential random tests of each component that has them, `<component>/corpus.txt`: short sequences cut from seeds, each of which keeps an answer, a negative, a difference or a mutant that it shows ([corpus](#corpus)) | Present for `objects` |
 | `xtask/src/formal/` | The commands of `cargo xtask formal` | `toolchain-check`, `run`, `guard`, `check`, `mutants`, `vectors`, `drt`, `canary`, `impact`, `merge` and `receipt` present, the others planned |
 
 Generated Lean, extraction outputs, logs and receipts go to the ignored
@@ -212,8 +212,9 @@ A run of `cargo xtask formal drt` has one as well and keeps all of it:
 the implementation mutant and its target directory `kernel-target/`, the
 stages of the two drivers, `stage/` and `stage-spec/`, the requests
 `requests` and the responses `kernel.responses` and `mutant.responses` of
-the host side; with `--image` the container has its own for the stages,
-the requests and the responses
+the host side, and with `--build-corpus` the last candidate of the corpus,
+`candidate`, and its responses `candidate.responses`; with `--image` the
+container has its own for the stages, the requests and the responses
 ([comparison and negatives](#comparison-and-negatives)).
 The jobs of the toolchain canary keep their trees, downloads and records
 below `artifacts/canary/`, the parts that its verdict reads below
@@ -773,7 +774,7 @@ others are planned.
 | `cargo xtask formal guard --event PATH` | Checks a pull request, given by the JSON of its `pull_request` event, against the rules for changes of statements, proofs, sources and registries ([guard](#guard)) |
 | `cargo xtask formal check [--write] [--calibration]` | The inventory of the production functions against the `proves` and `unclosed` lists of the targets and against `open.json`, which it compares with what the contracts give, the rules of the registry ([proof targets](#proof-targets)) and of the waiver record ([waivers](#waivers)), the lists of survivors ([source mutants and survivors](#source-mutants-and-survivors)), the shard plan and the budget of each shard ([shard plan and disk guard](#shard-plan-and-disk-guard)), the lanes ([lanes](#lanes)) and the refusal of what the gate does not support yet ([legacy inventory and admission](#legacy-inventory-and-admission)); `--write` first writes `open.json`, and `--calibration` checks the calibration target, which no contract describes. It runs no tool and proves nothing |
 | `cargo xtask formal vectors [DOMAIN/COMPONENT]` | Replays the test vectors of a component's contract, or of each component whose contract names a replay, through its specification with the pinned Lean and compares the results line by line with those that its Rust host tests wrote ([test vectors](#test-vectors)). It writes no receipt and proves nothing |
-| `cargo xtask formal drt [--seed S] [--sequences N] [--image] [--kernel EXE --mutant EXE]` | Runs the [differential random tests](#differential-random-tests) of `objects`: `N` sequences from the seed `S`, 200 from 0 by default, made with the driver of the specification, answered by the host side and compared step by step, with the two negatives; `--image` runs them in a container of the pinned image on the test executables built on the host, as CI does, and `--kernel` and `--mutant` take the two test executables built. It writes no receipt and proves nothing |
+| `cargo xtask formal drt [--seed S] [--sequences N] [--replay FILE] [--repeat] [--receipt FILE] [--build-corpus FILE] [--image] [--kernel EXE --mutant EXE]` | Runs the [differential random tests](#differential-random-tests) of `objects`: `N` sequences from the seed `S`, 200 from 0 by default, made with the driver of the specification, or with `--replay` the entries of the corpus `FILE`, answered by the host side and compared step by step, with the two negatives; `--repeat` judges only whether a sequence differs ([reproducing a difference](#reproducing-a-difference)), `--receipt` writes the counts, the conclusion and the seconds to a JSON file, and `--build-corpus`, here only, then writes a [corpus](#corpus) of the sequences; `--image` runs them in a container of the pinned image on the test executables built on the host, as CI does, and `--kernel` and `--mutant` take the two test executables built. It proves nothing |
 | `cargo xtask formal canary STEP [--outcomes TEXT]` | Runs one step of the toolchain canary on what its jobs fetched and built: give the rows of the run and their `limits` from the registry, `resolve` and `derive` the tool manifest of Aeneas main, check that the `patch` applies, `fill` the switch export and the statement hash, or conclude the run with its `verdict` from what its parts left and, with `--outcomes`, the result of the job `canary limits` ([toolchain canary](#toolchain-canary)). It fetches nothing and proves nothing |
 | `cargo xtask formal mutants TARGET [--operator NAME]... [--part I/K] [--calibration] [--keep]` | Reads the qualification receipt of its CI run, then generates the source mutants of a formal target with every operator, or those named, with `--part` only an interval of those of one operator, runs each through a run of the gate on the target and writes the list of its survivors ([source mutants and survivors](#source-mutants-and-survivors)); `--calibration` takes a target of the calibration, and `--keep` keeps the work directory of the run, as for `run` |
 | `cargo xtask formal impact --base REV` | Lists, one item per line, the merge base of `REV` and `HEAD`, each path changed since with its Git status, without rename detection, the decision, `unaffected` when no changed path lies within a [gate input](#gate-inputs-and-snapshot) and `affected` otherwise, and the registered targets that the change affects, with their states: every target when an input of extraction changed, and otherwise each whose entry in `verification/targets.json` changed and each with a changed file of its `proof_modules`. A registry that cannot be read at the merge base, as after a change of its schema, counts as one without targets, so that every target is listed, after a line `unreadable verification/targets.json at the merge base: <why>`. Paths, names and that reason are printed escaped, so that none splits a line. It decides nothing, and exits with 1 only on a base that is not a revision or when Git or the registry at the head cannot be read |
@@ -4282,10 +4283,12 @@ Lean side is a driver on the statement side,
 with its self-tests in `Krepi.SpecTests.Objects.DrtTests`. The host side is
 a test of the kernel library ([host side](#host-side)), and
 `cargo xtask formal drt` makes the sequences ([generator](#generator)),
-compares the two sides ([comparison and negatives](#comparison-and-negatives))
-and runs in CI ([DRT in CI](#drt-in-ci)). The corpus of seeds in
-`verification/drt/`, its replay in this step and the runs of the nightly
-line are planned.
+compares the two sides ([comparison and negatives](#comparison-and-negatives)),
+builds and replays the [corpus](#corpus) in `verification/drt/`, and runs
+in CI, on the corpus and each night on new seeds ([DRT in CI](#drt-in-ci)).
+A difference repeats alone
+([reproducing a difference](#reproducing-a-difference)) and is classified
+before anything changes ([disagreements](#disagreements)).
 
 ### Driver
 
@@ -4496,16 +4499,42 @@ A random sequence has a uniform number of 1 to 64 steps after `seq`. At
 each step the generator aims, with probability 10 %, at a call that the
 contract refuses, of an entry that can be refused in the world, and makes
 a legal step otherwise: a table of small capacities, one to three slots
-in most pools and reserves of 0 or 1; occupations planned as `choose`,
-the slot and the counts staged, `occupy` and sometimes the slot staged
-again and `commit`; releases planned in the same way, which half the time
-when it aims at a refusal release a released reference whose slot is
-allocated again; stages of new and of held keys, resolves, counts, quota
-entries on free records, `commit` and `discard`. `Capacities::allocations`
-and `Capacities::root_limits` take only capacities that
-`objects::validate_capacities` gave in the sequence, and a sequence builds
-one table, as the [sequences](#requests-and-responses) of the driver
-require.
+in most pools, reserves of 0 or 1 and once in eight the most capability
+slots, 65,536; occupations planned as `choose`, the slot and the counts
+staged, `occupy` and sometimes the slot staged again and `commit`;
+releases planned in the same way; stages of new and of held keys,
+resolves, counts, quota entries on free records, `commit` and `discard`.
+`Capacities::allocations` and `Capacities::root_limits` take only
+capacities that `objects::validate_capacities` gave in the sequence, and a
+sequence builds one table, as the [sequences](#requests-and-responses) of
+the driver require.
+
+Values reach the bounds of the checks: one `validate_capacities` in four
+has 0 to 63 free pages, around the pages that small capacities need, and
+one in sixteen $2^{64} - 1$ other pages; one control charge and one limit
+of `start_root` in eight is at least $2^{64} - 4$. The steps that aim at a
+refusal include invalid capacities also in `ObjectTable::new`, a release
+of a slot beyond its pool and a split beyond the room of its parent but
+within its limit. Some refusals need
+legal steps first, which the generator plans and then makes: when the
+slot of a released reference is allocated again, half the steps that aim
+stage that slot and its counts and release the reference, which
+`StaleReference` refuses; a release of the device directory stages its
+slot and counts first, since the contract checks the copies before it
+refuses the directory; and a split beyond the room of an item that its
+parent has not used charges the parent first. The share of the steps that aimed counts the
+step at which the generator chose to aim, which may be such a legal first
+step, so it is not the share of the refused calls.
+
+Some branches the generator does not reach, so that neither its runs nor
+the corpus can show a defect in them: the quota entries take only free
+records, so the usage of a process record beyond its page tables, a
+change of the record of the kernel domain and the write-back of a record
+with a usage never occur, and neither do a retired slot, a generation or
+a counter of the audit that wraps, nor a child limit of `split` that
+reaches $2^{64}$, or a held key staged into a full buffer and a `commit` or
+`discard` of a full buffer, since a random sequence has at most 64 steps
+and a fill sequence ends at its refused key.
 
 `WriteSet::stage` refuses a new key only in a full buffer of $W = 64$
 keys: the table and 65 distinct keys, 66 steps after `seq`, more than a
@@ -4528,11 +4557,14 @@ It makes the sequences with the first driver, writes their requests in the
 line format to `work/requests`, and both executables and the second driver
 answer them. For each sequence it compares the answers and the canonical
 texts step by step and reports the first step at which they differ, with
-`cargo xtask formal drt --seed <seed> --sequences 1`, which repeats that
-sequence alone. Only the first difference of a sequence is compared, since
+the command that repeats it
+([reproducing a difference](#reproducing-a-difference)). Only the first
+difference of a sequence is compared, since
 the later requests follow the world of the specification. A `bad` of the
 driver is a harness error and stops the run; a `bad` of the host side is a
-difference marked as a suspected harness error.
+difference marked as a suspected harness error. A side that ends early, as
+after a crash, gives no response to the later sequences, which then each
+differ at `seq`; only the first of these is a difference to repeat.
 
 The run passes when the host side agrees with the specification at every
 step, every entry was called, each of the 14 entries that the contract can
@@ -4542,29 +4574,154 @@ sequence at `ObjectTable::resolve`, where the specification answers
 `err StaleReference` and the mutant `ok`, and the specification mutant
 from the host side at `WriteSet::stage`, where both answer `ok` with other
 buffers; a first difference elsewhere fails the run. The command prints
-the seed, the sequences and fill sequences, the steps and entry calls, the
-shares of the steps that aimed at a refusal and of the answers that are
-errors with their denominators, the SHA-256 of `work/requests`, the calls
+the seed or the corpus, the sequences, fill and random, the most steps of
+a random sequence, the steps and entry calls, for a seed the share of the
+steps that aimed at a refusal, the share of the answers that are errors,
+with their denominators, the SHA-256 of `work/requests`, the calls
 of each entry with their `ok` and `err`, a line for each negative with the
-side that is the mutant and each difference, the counts that decide and
-the seconds of the builds and of the run; it exits with 1 unless the run
-passed.
+side that is the mutant and each difference, the counts that decide, and
+the seconds of the Lean builds, of the run and of the drivers of the
+specification in it with their requests; it exits with 1 unless the run
+passed, as after `FAILED`, a run that could not compare, which names the
+seed when the driver stops at a sequence of a seed. `--receipt FILE`
+writes the counts of the summary, the conclusion of the run and the
+seconds to `FILE` as JSON, with the keys `source`, `sequences`, `random`, `fill`,
+`most_steps`, `steps`, `entry_calls`, `aimed`, `answered_err`,
+`random_steps` and `random_entry_calls`, the denominators of `aimed` and
+`answered_err`, `requests_sha256`, `called`, `rejecting`, `negatives`,
+`differences`, `passed` and `seconds`.
+
+### Corpus
+
+The corpus of a component, `verification/drt/<component>/corpus.txt`, is
+a text of entries. A line that starts with `#` is a comment, a blank line
+ends the comments before it, and an entry is a line `seq <seed>`, the seed
+of the sequence that it was cut from, then for each step `op` and a
+request in the line format of the [host side](#host-side), with the
+handles numbered as in a sequence. `--replay FILE` has the driver of the
+specification answer the entries in their order, each from the empty
+world, and compares them as it compares the sequences of a seed; an entry
+of more than 64 steps counts as a fill sequence. The corpus holds no
+answers: the driver gives them again on every replay. A `Capacities::*`
+step of capacities that no earlier `validate_capacities` of its entry gave
+stops the replay as a harness error, as does an entry without the answer
+of `ok` or of an error that its last comment names.
+
+`cargo xtask formal drt --build-corpus FILE --seed S --sequences N` runs
+the sequences of the seed and then writes the corpus of what they showed.
+Its 41 features are `ok` and each error of the 19 entries, as the entry
+table of the contract gives them, and the two negatives, and each first
+difference of the host side at an entry is one more. For each, in that
+order, it takes the first sequence that has the feature on its own,
+compared alone, so that a difference that only follows a crash of the host
+side in an earlier sequence is not kept; a feature that no sequence has is
+printed as missing, and the command then exits with 1. It cuts the
+sequence by deletion: from the last step to the first it leaves one step
+out and keeps the cut if the feature still holds, and it passes again
+until a pass cuts nothing. A cut leaves out the steps that name a handle
+that no kept step gave and numbers the handles again as the driver gives
+them; it is no candidate when the driver answers a step `bad` or a
+`Capacities::*` step takes capacities that no
+`objects::validate_capacities` before it gave, which the
+[sequences](#requests-and-responses) of the driver require and the driver
+does not check. A feature holds on the answers of the specification, or,
+for a negative or a difference, on the first difference between its two
+sides, which answer each candidate again.
+
+The result has no step that can go alone. Delta debugging, which leaves
+out halves and then smaller parts, finds such a result in fewer runs on
+long inputs, but a sequence has at most 64 steps here, and leaving out one
+step at a time is short to state and to check. Each entry has a comment
+`# <feature>: seed <seed>, <kept> of <steps> steps`; that of `WriteSetFull`
+is cut from a fill sequence and keeps its 66 steps. Entries follow them
+for the mutants that random sequences show and the entries before miss,
+registered ones or changes of one statement of the kernel library, each
+under a comment `# kills <mutant>` that gives the file and the change of a
+mutant that is not registered: the first difference of the mutant from
+the specification, built in the same way with `--kernel` the test
+executable of the kernel library with that mutant. `--build-corpus` writes
+only the entries of the features, so the command with `--kernel` writes
+these to another file, and their `difference` entries are added to the
+corpus again, with their comments, after each rebuild. The file is named
+in the first comment as the command line gives it, so a corpus is built
+with a path relative to the root. A unit test holds the corpus of `objects` to at most 200
+entries of at most 64 steps, but for at most two fill entries, with an
+entry for each feature and an entry of a difference.
+
+### Reproducing a difference
+
+A difference prints the command that repeats it,
+`cargo xtask formal drt --seed <seed> --sequences 1 --repeat` for a
+sequence of a seed and `cargo xtask formal drt --replay <file> --repeat`
+for an entry of a corpus. With `--repeat` the command compares as a run
+does but judges only the differences: it prints the summary without the
+lines of the negatives, passes when no sequence differs and exits with 1
+when one does, so a difference that reproduces exits with 1. A difference
+of executables built elsewhere, such as those of a mutant, repeats with
+the same `--kernel` and `--mutant`. A seed gives the same requests in a
+run and in its repeat, whose SHA-256 the summaries print. The line of a
+negative prints the command of its sequence too, but `--repeat` judges no
+negative: an implementation mutant repeats with its test executable as
+`--kernel`, and the specification mutant only in a run.
+
+### Disagreements
+
+A difference, or a `bad` of the driver, is classified before anything
+changes, in one of three classes:
+
+- an implementation defect, where the code does not do what the contract
+  and the specification say: a finding against the code, which the code
+  fixes in its own change, with an entry of the corpus that shows it;
+- a specification error, where the specification does not say what the
+  contract says: a finding against the statement side, which a change of
+  the statements fixes under their rules
+  ([statements and proofs](#statements-and-proofs));
+- a harness error, where the generator, the driver or the host side is
+  wrong: the change that found it fixes the host side or xtask, and a
+  change of the statements fixes the driver.
+
+Some limits bound what a difference shows. Only the first difference of
+a sequence is compared, so a second defect in the same sequence shows only
+once the first is fixed. The canonical text has no capacity of the table
+and no count of the capability slots of a slot, so a difference in them
+shows only at a later response that reads them. The driver does not check
+that `Capacities::*` takes validated capacities, which the generator, the
+cuts of the corpus and the replay keep. And a check that the specification of
+`ObjectTable::new` misses may show as `bad table` at a later step, a
+harness error that stops the run, rather than as a difference.
 
 ### DRT in CI
 
-The job `formal step` of the pull request and main lines runs
-`cargo xtask formal drt --image` after the step that requires the formal
-step to have passed, under a deadline of 3 minutes with 30 seconds to
-stop, in a step with a limit of 4 minutes; a unit test of the check holds
-the step there and in no other job. The host builds the two test
+The job `formal step` of the pull request and main lines replays the
+corpus as its last step,
+`cargo xtask formal drt --image --replay verification/drt/objects/corpus.txt`,
+after the step that requires the formal step to have passed and the
+uploads of the receipt and the ledger, which always run, so that they are
+uploaded before it starts. It has a deadline of 1 minute with 30 seconds
+to stop, in a step with a limit of 2 minutes. The host builds the two test
 executables, and the rest runs in a container of the pinned image with the
 flags of the gate, as the owner of the checkout, which it mounts at its
 path, named after the process and removed before and after it runs, as in
 the formal step ([vectors in CI](#vectors-in-ci)); `--image` needs a
-linux-aarch64 host. The step runs the default 200 sequences from the seed
-0, the requests whose SHA-256 a local run of the same seed prints, and
-uploads nothing: its log holds the summary. Since `check summary` waits for
-the job, a failed comparison blocks a merge.
+linux-aarch64 host. With `--image` the files of `--replay` and `--receipt`
+must lie below the root, which is all that the container shares with the
+host. The step uploads nothing: its log holds the summary,
+with the SHA-256 of the requests that a local replay prints too. Since
+`check summary` waits for the job, a failed comparison blocks a merge.
+
+The nightly line has the job `nightly differential random tests`, on
+`main` only, with a limit of 43 minutes. It pulls the pinned image within
+3 minutes and runs 10,500 sequences from the seed of its run number times
+$2^{20}$, `--seed "$((RUN << 20))"` with `RUN` the run number, so that the
+seeds of two runs never overlap and a rerun repeats them, under a deadline
+of 38 minutes with 90 seconds to stop, with the receipt in
+`artifacts/drt-receipt.json`. The next step requires at least 10,000
+random sequences of at most 64 steps in the receipt, and a step that
+always runs uploads it as
+`nightly-drt-receipt-<commit>-<run id>-<attempt>`.
+A unit test of the check holds both jobs to these steps, their order and
+commands and their deadlines within the limits, and no other job runs the
+tests.
 
 ## Statements and proofs
 
