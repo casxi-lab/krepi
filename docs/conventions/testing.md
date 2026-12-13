@@ -395,7 +395,7 @@ the 3-minute limit of that pull, so that the uploads still run when the
 command takes too long: the check has 15 minutes of the 17 of the job
 `cargo xtask check` and 12 of the 17 of the job `formal step` on the pull
 request and main lines and 38 of 43 on the full and nightly lines. The
-differential random tests have one as well, 1 minute 30 seconds of the 2
+differential random tests have one as well, 1 minute of the 2
 of their step in `formal step` and 38 minutes of the 43 of the nightly job.
 `cargo xtask qemu-boot` has such a deadline too, 11 minutes of the 13 of its
 job. The step starts the command as the last command of its
@@ -437,9 +437,9 @@ included, to the differential random tests as the last step of
 `formal step`, replaying the corpus after that requirement with only steps
 that always run between them and without a condition, and in the nightly
 job `drt` after the pull, from the seed of the run number, with the
-requirement on their receipt next and its upload, in no other job and
-under a deadline that ends within the limit of their step or job, counting
-the pull, to no mention of
+requirement on their receipt next, both without a condition, and its
+upload, in no other job and under a deadline one or two minutes before the
+limit of 2 minutes of their step or of 43 of the job, counting the pull, to no mention of
 `--skip-formal` in any workflow, in any letter case and comments included,
 to the flags of the containers of the formal step, which are the
 `GATE_FLAGS` of the formal workflows, to the list of workflows that the
@@ -1556,7 +1556,7 @@ ignored because it needs the pinned Lean: the formal step runs it in the
 image, and a local run needs the `darwin-arm64` installation at
 `artifacts/formal/tools`.
 
-`cargo xtask formal drt [--seed S] [--sequences N] [--replay FILE] [--repeat] [--receipt FILE] [--build-corpus FILE] [--image]`
+`cargo xtask formal drt [--seed S] [--sequences N] [--replay FILE] [--repeat] [--receipt FILE] [--build-corpus FILE] [--image] [--kernel EXE --mutant EXE]`
 runs the differential random tests of `objects`
 ([differential random tests](../formal-verification.md#differential-random-tests)):
 it builds the test executable of the kernel library and that of the

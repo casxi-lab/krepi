@@ -4531,9 +4531,10 @@ the corpus can show a defect in them: the quota entries take only free
 records, so the usage of a process record beyond its page tables, a
 change of the record of the kernel domain and the write-back of a record
 with a usage never occur, and neither do a retired slot, a generation or
-a counter of the audit that wraps, or a held key staged into a full
-buffer and a `commit` or `discard` of a full buffer, since a random
-sequence has at most 64 steps and a fill sequence ends at its refused key.
+a counter of the audit that wraps, nor a child limit of `split` that
+reaches $2^{64}$, or a held key staged into a full buffer and a `commit` or
+`discard` of a full buffer, since a random sequence has at most 64 steps
+and a fill sequence ends at its refused key.
 
 `WriteSet::stage` refuses a new key only in a full buffer of $W = 64$
 keys: the table and 65 distinct keys, 66 steps after `seq`, more than a
@@ -4561,7 +4562,9 @@ the command that repeats it
 difference of a sequence is compared, since
 the later requests follow the world of the specification. A `bad` of the
 driver is a harness error and stops the run; a `bad` of the host side is a
-difference marked as a suspected harness error.
+difference marked as a suspected harness error. A side that ends early, as
+after a crash, gives no response to the later sequences, which then each
+differ at `seq`; only the first of these is a difference to repeat.
 
 The run passes when the host side agrees with the specification at every
 step, every entry was called, each of the 14 entries that the contract can
@@ -4579,12 +4582,14 @@ of each entry with their `ok` and `err`, a line for each negative with the
 side that is the mutant and each difference, the counts that decide, and
 the seconds of the Lean builds, of the run and of the drivers of the
 specification in it with their requests; it exits with 1 unless the run
-passed, as after `FAILED`, a run that could not compare. `--receipt FILE`
-writes the counts and the conclusion of the summary and the seconds to
-`FILE` as JSON, with the keys `source`, `sequences`, `random`, `fill`,
+passed, as after `FAILED`, a run that could not compare, which names the
+seed when the driver stops at a sequence of a seed. `--receipt FILE`
+writes the counts of the summary, the conclusion of the run and the
+seconds to `FILE` as JSON, with the keys `source`, `sequences`, `random`, `fill`,
 `most_steps`, `steps`, `entry_calls`, `aimed`, `answered_err`,
-`requests_sha256`, `called`, `rejecting`, `negatives`, `differences`,
-`passed` and `seconds`.
+`random_steps` and `random_entry_calls`, the denominators of `aimed` and
+`answered_err`, `requests_sha256`, `called`, `rejecting`, `negatives`,
+`differences`, `passed` and `seconds`.
 
 ### Corpus
 
@@ -4597,7 +4602,10 @@ handles numbered as in a sequence. `--replay FILE` has the driver of the
 specification answer the entries in their order, each from the empty
 world, and compares them as it compares the sequences of a seed; an entry
 of more than 64 steps counts as a fill sequence. The corpus holds no
-answers: the driver gives them again on every replay.
+answers: the driver gives them again on every replay. A `Capacities::*`
+step of capacities that no earlier `validate_capacities` of its entry gave
+stops the replay as a harness error, as does an entry without the answer
+of `ok` or of an error that its last comment names.
 
 `cargo xtask formal drt --build-corpus FILE --seed S --sequences N` runs
 the sequences of the seed and then writes the corpus of what they showed.
@@ -4625,14 +4633,20 @@ out halves and then smaller parts, finds such a result in fewer runs on
 long inputs, but a sequence has at most 64 steps here, and leaving out one
 step at a time is short to state and to check. Each entry has a comment
 `# <feature>: seed <seed>, <kept> of <steps> steps`; that of `WriteSetFull`
-is cut from a fill sequence and keeps its 66 steps. Entries for the
-registered mutants that random sequences show and the entries before miss
-follow them, each under a comment `# kills <mutant>`: the first difference
-of the mutant from the specification, built in the same way with
-`--kernel` the test executable of the kernel library with that mutant. A
-unit test holds the corpus of `objects` to at most 200 entries of at most
-64 steps, but for at most two fill entries, with an entry for each
-feature.
+is cut from a fill sequence and keeps its 66 steps. Entries follow them
+for the mutants that random sequences show and the entries before miss,
+registered ones or changes of one statement of the kernel library, each
+under a comment `# kills <mutant>` that gives the file and the change of a
+mutant that is not registered: the first difference of the mutant from
+the specification, built in the same way with `--kernel` the test
+executable of the kernel library with that mutant. `--build-corpus` writes
+only the entries of the features, so the command with `--kernel` writes
+these to another file, and their `difference` entries are added to the
+corpus again, with their comments, after each rebuild. The file is named
+in the first comment as the command line gives it, so a corpus is built
+with a path relative to the root. A unit test holds the corpus of `objects` to at most 200
+entries of at most 64 steps, but for at most two fill entries, with an
+entry for each feature and an entry of a difference.
 
 ### Reproducing a difference
 
@@ -4645,7 +4659,10 @@ lines of the negatives, passes when no sequence differs and exits with 1
 when one does, so a difference that reproduces exits with 1. A difference
 of executables built elsewhere, such as those of a mutant, repeats with
 the same `--kernel` and `--mutant`. A seed gives the same requests in a
-run and in its repeat, whose SHA-256 the summaries print.
+run and in its repeat, whose SHA-256 the summaries print. The line of a
+negative prints the command of its sequence too, but `--repeat` judges no
+negative: an implementation mutant repeats with its test executable as
+`--kernel`, and the specification mutant only in a run.
 
 ### Disagreements
 
@@ -4668,8 +4685,8 @@ a sequence is compared, so a second defect in the same sequence shows only
 once the first is fixed. The canonical text has no capacity of the table
 and no count of the capability slots of a slot, so a difference in them
 shows only at a later response that reads them. The driver does not check
-that `Capacities::*` takes validated capacities, which only the generator
-and the cuts of the corpus keep. And a check that the specification of
+that `Capacities::*` takes validated capacities, which the generator, the
+cuts of the corpus and the replay keep. And a check that the specification of
 `ObjectTable::new` misses may show as `bad table` at a later step, a
 harness error that stops the run, rather than as a difference.
 
@@ -4686,7 +4703,9 @@ executables, and the rest runs in a container of the pinned image with the
 flags of the gate, as the owner of the checkout, which it mounts at its
 path, named after the process and removed before and after it runs, as in
 the formal step ([vectors in CI](#vectors-in-ci)); `--image` needs a
-linux-aarch64 host. The step uploads nothing: its log holds the summary,
+linux-aarch64 host. With `--image` the files of `--replay` and `--receipt`
+must lie below the root, which is all that the container shares with the
+host. The step uploads nothing: its log holds the summary,
 with the SHA-256 of the requests that a local replay prints too. Since
 `check summary` waits for the job, a failed comparison blocks a merge.
 
