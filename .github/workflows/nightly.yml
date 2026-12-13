@@ -1,8 +1,8 @@
 # The nightly line: once a day at 10:43 UTC, and on a manual run, on main
 # only. It runs the host checks with the slow tests, every QEMU suite with
 # its slow cases on the images taken by their digests, and 10,500 sequences
-# of the differential random tests of objects. Each job has a
-# limit, and the check, the image command and the suite command also stop
+# of the differential random tests of objects. Each job has a limit, and
+# the check and the image, suite and drt commands also stop
 # at a deadline one or two minutes before the limit of their job, counting
 # for the check the limit of the pull of the proof-tool image before it;
 # the script that sets the deadline passes a stop signal of the runner on

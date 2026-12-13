@@ -3570,32 +3570,36 @@ fn drt_step_problems(documents: &[Yaml]) -> Vec<String> {
             }
         }
     }
-    let around = |at: usize, key: &str, rest: &str, pulls: i64| {
+    let around = |at: usize, key: &str, rest: &str, pulls: i64, limit: i64| {
         let job = &documents[at]["jobs"][key];
         let steps = job["steps"].as_vec().map_or(&[][..], Vec::as_slice);
         let named = |s: &Yaml| s["name"].as_str() == Some(name);
         let at = steps.iter().position(named)?;
         let script = steps[at]["run"].as_str().unwrap_or_default();
-        let limit = [&steps[at], job][usize::from(pulls > 0)]["timeout-minutes"].as_i64()?;
+        let limited = [&steps[at], job][usize::from(pulls > 0)]["timeout-minutes"].as_i64();
         let (stop, m, s) = deadline_of(script).ok()?;
         let alone = script == format!("exec bash {DEADLINE} {m}m {s}s {command} {rest}");
-        let timed = !stop && alone && (m + pulls) * 60 + s < limit * 60;
+        let tight = (1..=2).contains(&(limit - m - pulls)) && (m + pulls) * 60 + s < limit * 60;
+        let alone = alone && limited == Some(limit) && steps[at]["if"].is_badvalue();
+        let timed = !stop && alone && tight;
         timed.then_some((&steps[..at], &steps[at], &steps[at + 1..]))
     };
     let always = |step: &Yaml| step["if"].as_str() == Some("always()");
     let run = |step: &Yaml, script: &str| step["run"].as_str() == Some(script);
-    let replay = around(0, FORMAL_JOB.0, &format!("--replay {CORPUS}"), 0);
-    let replay = replay.filter(|(before, step, after)| {
+    let replay = around(0, FORMAL_JOB.0, &format!("--replay {CORPUS}"), 0, 2);
+    let replay = replay.filter(|(before, _, after)| {
         let require = before.iter().rposition(|step| run(step, REQUIRE));
         let between = require.is_some_and(|at| before[at + 1..].iter().all(always));
-        between && after.is_empty() && step["if"].is_badvalue()
+        between && after.is_empty()
     });
-    let nightly = around(2, NIGHTLY_DRT.0, NIGHTLY_DRT.1, 3).filter(|(before, step, after)| {
+    let nightly = around(2, NIGHTLY_DRT.0, NIGHTLY_DRT.1, 3, 43).filter(|(before, step, after)| {
         let [.., pull] = before else { return false };
         let pull = run(pull, PULL) && pull["timeout-minutes"].as_i64() == Some(3);
         let path = |s: &Yaml| s["with"]["path"].as_str() == Some("artifacts/drt-receipt.json");
-        let receipt = after.iter().any(|s| always(s) && path(s));
-        let required = after.first().is_some_and(|step| run(step, NIGHTLY_DRT.2));
+        let receipt = |s: &Yaml| always(s) && path(s) && uses(s, "actions/upload-artifact");
+        let receipt = after.iter().any(receipt);
+        let required =
+            (after.first()).is_some_and(|s| run(s, NIGHTLY_DRT.2) && s["if"].is_badvalue());
         let seed = step["env"]["RUN"].as_str() == Some("${{ github.run_number }}");
         pull && seed && required && receipt
     });
@@ -3632,6 +3636,8 @@ fn the_differential_random_tests_replay_the_corpus_and_run_each_night() {
         case(2, "RUN: ${{ github.run_number }}", "RUN: 1"),
         case(2, "run: jq -e '.random", "run: jq -e '.fill"),
         case(2, "drt-receipt.json\n", "receipt.json\n"),
+        case(2, "timeout-minutes: 43\n", "timeout-minutes: 44\n"),
+        case(2, "run: jq", "if: x\n        run: jq"),
     ] {
         let (head, tail) = texts[at].rsplit_once(&from).expect("the text to change");
         let mut documents = lines.clone();
