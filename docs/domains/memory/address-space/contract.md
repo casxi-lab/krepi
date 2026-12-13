@@ -120,9 +120,9 @@ EL0, for which `el0.S` holds a weak default in the other images.
 | `address_space::asid_capacity`, `check_processes` and `check_kernel_ranges` | Functions that write nothing, host-testable | The boot wiring, once, before it carves storage | [Address spaces and ASIDs](#address-spaces-and-asids), [EL0 address layout](#el0-address-layout) |
 | `TablePool::new`, `TablePool::pages` and `TablePool::segment`, with the value type `address_space::TablePool` | Functions that write nothing, host-testable | `pages` and `new`: the boot wiring, which carves the pool; `segment`: the boot of the root and the modules `creation` and `lifecycle` of the core (planned) of the [creation](../../objects-capabilities/creation/contract.md#entry-points) and [lifecycle](../../objects-capabilities/lifecycle/contract.md#entry-points) components | [Table pools](#table-pools) |
 | `Asids::new`, with the value types `address_space::Asids` and `AsidToken` | Function that writes nothing, host-testable | The boot wiring, once, after the checks of the capacity record | [Address spaces and ASIDs](#address-spaces-and-asids) |
-| `Asids::choose` and `Asids::take`, with the value type `address_space::AsidChoice` | A read entry and a write entry, host-testable | The module `creation` of the core (planned) of the [creation](../../objects-capabilities/creation/contract.md#entry-points) component, and the boot of the root (planned); until they exist, the test image `root-boot` of QEMU virt | [Address spaces and ASIDs](#address-spaces-and-asids) |
-| `Asids::release_plan` and `Asids::release`, with the value type `address_space::ReleasePlan` | A read entry and a write entry, host-testable | The module `lifecycle` of the core (planned) of the [lifecycle](../../objects-capabilities/lifecycle/contract.md#destruction) component, in the reclamation of the address space of a process; until that module exists, the test images of QEMU virt that reclaim one (planned) | [Address spaces and ASIDs](#address-spaces-and-asids) |
-| `Space::new`, `Space::join` and `Space::ttbr0`, with the value type `address_space::Space` | A function that writes nothing, a write entry and a value function, host-testable | `new`: the module `creation` and the boot of the root (planned); `join` and `ttbr0`: the module `dispatch` of the core (planned) of the [dispatch](../../runtime-sdk/dispatch/contract.md#the-return) component, as the composer of the return, and the boot wiring, for the first return of the root (planned); until they exist, the test image `root-boot` of QEMU virt, for all three | [Address spaces and ASIDs](#address-spaces-and-asids), [Entry and return](#entry-and-return) |
+| `Asids::choose` and `Asids::take`, with the value type `address_space::AsidChoice` | A read entry and a write entry, host-testable | The module `creation` of the core (planned) of the [creation](../../objects-capabilities/creation/contract.md#entry-points) component, and the boot of the root (planned); until they exist, the test images `root-boot`, `el0-processes` and `asid-reuse` of QEMU virt | [Address spaces and ASIDs](#address-spaces-and-asids) |
+| `Asids::release_plan` and `Asids::release`, with the value type `address_space::ReleasePlan` | A read entry and a write entry, host-testable | The module `lifecycle` of the core (planned) of the [lifecycle](../../objects-capabilities/lifecycle/contract.md#destruction) component, in the reclamation of the address space of a process; until that module exists, the test images `el0-processes` and `asid-reuse` of QEMU virt, which reclaim one | [Address spaces and ASIDs](#address-spaces-and-asids) |
+| `Space::new`, `Space::join` and `Space::ttbr0`, with the value type `address_space::Space` | A function that writes nothing, a write entry and a value function, host-testable | `new`: the module `creation` and the boot of the root (planned); `join` and `ttbr0`: the module `dispatch` of the core (planned) of the [dispatch](../../runtime-sdk/dispatch/contract.md#the-return) component, as the composer of the return, and the boot wiring, for the first return of the root (planned); until they exist, the test images `root-boot`, `el0-processes` and `asid-reuse` of QEMU virt, for all three | [Address spaces and ASIDs](#address-spaces-and-asids), [Entry and return](#entry-and-return) |
 | `address_space::check_range`, with the value types `address_space::Range` and `address_space::AddressSpaceError` | Function that writes nothing, host-testable | The user copies of the kernel and the system calls with buffer arguments (planned), in their checks | [EL0 address layout](#el0-address-layout) |
 | `address_space::classify`, with the value types `address_space::Exception` and `Cause` | Function that writes nothing, host-testable | The module `dispatch` of the core (planned) of the [dispatch](../../runtime-sdk/dispatch/contract.md#the-entry) component, at each entry from EL0; until that module exists, `el0_dispatch` of the test images of QEMU virt that enter EL0 | [Exception classes](#exception-classes), [User faults](#user-faults) |
 | `Directory::parse`, `Directory::entry` and `Directory::capacity_record`, with the value types `address_space::Directory`, `Entry`, `EntryKind` and `Access` | Functions that write nothing, host-testable | `parse` and `capacity_record`: the boot wiring, once, before it carves storage; `entry`: the boot wiring of QEMU virt, which pairs the root's RW segments with their private pages, the boot of the root (planned), and `creation::spawn_begin` (planned) of the [creation](../../objects-capabilities/creation/contract.md#child-processes) component, for the image that a request names by its index | [Boot-bundle directory](#boot-bundle-directory) |
@@ -130,7 +130,7 @@ EL0, for which `el0.S` holds a weak default in the other images.
 | `__el0_entry` in `kernel/arch/src/el0.S` | Hardware entry, assembly | The CPU, through vectors 8 and 9 of the exception vectors, at an exception taken from EL0 | [Entry and return](#entry-and-return), [Kernel stacks and blocking](#kernel-stacks-and-blocking) |
 | `el0_dispatch` of a kernel image that enters EL0; `el0.S` holds a weak default for the other images, which masks every exception and waits forever | Rust entry, `extern "C" fn(u64, u64, u64) -> !` | `__el0_entry`, with the vector number, `ESR_EL1` and `FAR_EL1`, on the kernel stack and with every exception masked | [Entry and return](#entry-and-return) |
 | `__el0_return` in `kernel/arch/src/el0.S` | Assembly routine that does not return | `el0_dispatch`, and the boot wiring for the first return of the root, each with a return plan of the composer | [Entry and return](#entry-and-return) |
-| `krepi_arch::el0::write_controls`, `load_kernel_tables` and `invalidate_asid` | `unsafe` functions | `write_controls`: the boot wiring on the boot CPU and the start of each other CPU, once, before the CPU first enters EL0; `load_kernel_tables`: a CPU that has no thread to run, before it waits (planned); `invalidate_asid`: `el0_dispatch`, on each CPU of a release plan that the dispatch of the core returns (planned) | [EL0 controls](#el0-controls), [Address spaces and ASIDs](#address-spaces-and-asids) |
+| `krepi_arch::el0::write_controls`, `load_kernel_tables` and `invalidate_asid` | `unsafe` functions | `write_controls`: the boot wiring on the boot CPU and the start of each other CPU, once, before the CPU first enters EL0; `load_kernel_tables`: a CPU that has no thread to run, before it waits (planned); `invalidate_asid`: `el0_dispatch`, on each CPU of a release plan that the dispatch of the core returns (planned); until they exist, the test images `el0-processes` and `asid-reuse` of QEMU virt, for both, in the release of an address space | [EL0 controls](#el0-controls), [Address spaces and ASIDs](#address-spaces-and-asids) |
 | `krepi_arch::el0::asid_fields` | Function that reads two registers | The boot wiring, once, for `asid_capacity` before it carves storage | [Address spaces and ASIDs](#address-spaces-and-asids) |
 
 ## Extractability
@@ -707,7 +707,13 @@ initial context of the
 [context](../../boot-platform/context/contract.md#initial-context)
 component without `Context::new` and `validate`. Its order follows the
 data: it gives the root plan before it carves storage, since the carving
-takes the number of the root's private pages.
+takes the number of the root's private pages; and it writes the EL0
+controls at the end of its boot, before it creates the process. The test
+images `el0-processes` and `asid-reuse` take the same steps for each
+process that they create from the root plan, with lower tables, a private
+allocation and a context of the image for each slot, and release its
+address space in the order of
+[Address spaces and ASIDs](#address-spaces-and-asids) when it ends.
 
 - No page of the root plan is writable and executable: RX and RO pages are
   pages of the bundle, which the lower kernel set maps read-only and never
@@ -1137,18 +1143,21 @@ TLB entries that an invalidation removes in those of the
 - A host test carves the table pool of 64 and of 255 processes from the
   page ownership table of the 8 GB Pi 5 and checks that it adds at most one
   extent, and that `TablePool::segment` gives disjoint segments.
-- On QEMU virt, a test image takes each of the ten classes of
-  [Exception classes](#exception-classes) once from EL0: `Svc` by
-  `svc #0`; `DataAbort` by a read of the guard of a stack;
+- On QEMU virt, a test image takes each class of
+  [Exception classes](#exception-classes) but `SpAlignment` once from EL0:
+  `Svc` by `svc #0`; `DataAbort` by a read of the guard of a stack;
   `InstructionAbort` by an execution of a data page; `PcAlignment` by a
-  branch to an address that is not a multiple of 4; `SpAlignment` by a
-  load with `SP` as its base while `SP` is not a multiple of 16;
-  `TrappedAccess` by a read of `CNTP_CTL_EL0`; `Breakpoint` by `BRK`;
-  `Unknown` by `UDF`; `Other` by the FP/SIMD case of its cause; and `Irq`
-  by an IRQ of the timer that interrupts a loop at EL0. It also takes the
-  case of each cause of [User faults](#user-faults). For each it checks
-  the class, and for each user fault the cause, the fault record and that
-  the process does not run again.
+  branch to an address that is not a multiple of 4; `TrappedAccess` by a
+  read of `CNTP_CTL_EL0`; `Breakpoint` by `BRK`; `Unknown` by `UDF`;
+  `Other` by the FP/SIMD case of its cause; and `Irq` by an IRQ of the
+  timer that interrupts a loop at EL0. It also takes the case of each cause
+  of [User faults](#user-faults). For each it checks the class, and for
+  each user fault the cause, the fault record and that the process does not
+  run again. QEMU under TCG does not check the alignment of the stack
+  pointer, so `SpAlignment`, from a load with `SP` as its base while
+  `SP` is not a multiple of 16, has no case on QEMU virt: the host tests of
+  `classify` cover its class and cause, and a case on the Raspberry Pi 5
+  takes it from EL0 (planned).
 - On QEMU virt, one of the three cases of a refused context of the
   [context](../../boot-platform/context/contract.md#testing-obligations)
   contract also checks the fault record of the process of its thread: the
@@ -1156,8 +1165,8 @@ TLB entries that an invalidation removes in those of the
   ([a refused context](#user-faults)).
 - On QEMU virt, a test image reads `CNTVCT_EL0` and `CNTFRQ_EL0` at EL0
   without a trap, and an access at EL0 to the physical timer, to a register
-  of the performance monitors and to `DBGDTR_EL0` each traps with `EC`
-  `0x18`.
+  of the performance monitors and to a register of the debug
+  communications channel each traps with `EC` `0x18`.
 - On QEMU virt, the root of a test image reads its boot information and the
   directory through `BUNDLE_WINDOW`, and checks the registers of its first
   instruction, as the context contract requires.
@@ -1195,15 +1204,15 @@ crate of QEMU virt.
 | `kernel/arch/src/el0.S#__el0_entry` | `assembly` | Writes the saved user context that the context logic describes, its general registers, `SP_EL0`, `ELR_EL1` and `SPSR_EL1` | The proof of contexts, user copies and the private VM | `0.2` | - |
 | `kernel/arch/src/el0.S#__el0_return` | `assembly` | Reads the saved user context that the context logic describes, and writes `TTBR0_EL1` and the user registers | The proof of contexts, user copies and the private VM | `0.2` | - |
 | `kernel/arch/src/el0.S#el0_dispatch` | `assembly` | Neither (masks every exception and waits forever) | The proof of contexts, user copies and the private VM | `0.2` | - |
-| `kernel/arch/src/el0.S#entry-stack` | `register-state` | Neither | The proof of the register state that exception entry and return save, restore and clear | `0.2` | - |
-| `kernel/arch/src/el0.S#entry-save-general` | `register-state` | Writes the saved user context that the context logic describes | The proof of the register state that exception entry and return save, restore and clear | `0.2` | - |
-| `kernel/arch/src/el0.S#entry-save-system` | `register-state` | Writes the saved user context that the context logic describes | The proof of the register state that exception entry and return save, restore and clear | `0.2` | - |
-| `kernel/arch/src/el0.S#entry-mask` | `register-state` | Neither | The proof of the register state that exception entry and return save, restore and clear | `0.2` | - |
+| `kernel/arch/src/el0.S#entry-stack` | `register-state` | Neither | The proof of the register state that exception entry and return save, restore and clear | `0.2` | `el0-processes`: `kernel-stack` |
+| `kernel/arch/src/el0.S#entry-save-general` | `register-state` | Writes the saved user context that the context logic describes | The proof of the register state that exception entry and return save, restore and clear | `0.2` | `el0-processes`: `entry-saved` |
+| `kernel/arch/src/el0.S#entry-save-system` | `register-state` | Writes the saved user context that the context logic describes | The proof of the register state that exception entry and return save, restore and clear | `0.2` | `el0-processes`: `entry-saved`, `entry-sites` |
+| `kernel/arch/src/el0.S#entry-mask` | `register-state` | Neither | The proof of the register state that exception entry and return save, restore and clear | `0.2` | `el0-processes`: `entry-mask` |
 | `kernel/arch/src/el0.S#return-validate` | `register-state` | Reads the saved user context that the context logic describes | The proof of the register state that exception entry and return save, restore and clear | `0.2` | - |
-| `kernel/arch/src/el0.S#return-ttbr0` | `register-state` | Neither | The proof of the register state that exception entry and return save, restore and clear | `0.2` | - |
-| `kernel/arch/src/el0.S#return-load` | `register-state` | Reads the saved user context that the context logic describes | The proof of the register state that exception entry and return save, restore and clear | `0.2` | - |
-| `kernel/arch/src/el0.S#return-stack` | `register-state` | Neither | The proof of the register state that exception entry and return save, restore and clear | `0.2` | - |
-| `kernel/arch/src/el0.S#return-no-kernel-value` | `register-state` | Reads the saved user context that the context logic describes | The proof of the register state that exception entry and return save, restore and clear | `0.2` | - |
+| `kernel/arch/src/el0.S#return-ttbr0` | `register-state` | Neither | The proof of the register state that exception entry and return save, restore and clear | `0.2` | `el0-processes`: `return-ttbr0`; `root-boot`: `switch without TLB invalidation` |
+| `kernel/arch/src/el0.S#return-load` | `register-state` | Reads the saved user context that the context logic describes | The proof of the register state that exception entry and return save, restore and clear | `0.2` | `el0-processes`: `return-registers` |
+| `kernel/arch/src/el0.S#return-stack` | `register-state` | Neither | The proof of the register state that exception entry and return save, restore and clear | `0.2` | `el0-processes`: `kernel-stack` |
+| `kernel/arch/src/el0.S#return-no-kernel-value` | `register-state` | Reads the saved user context that the context logic describes | The proof of the register state that exception entry and return save, restore and clear | `0.2` | `el0-processes`: `return-registers`, `partner`, for the general registers, `SP_EL0` and `NZCV`; `TPIDR_EL0`, `TPIDRRO_EL0` and the FP and SIMD registers with the adapter `fpsimd` of the context component (planned) |
 | `kernel/arch/src/el0.S` | `assembly` | Reads and writes the saved user context that the context logic describes and the word of the current context | The proof of contexts, user copies and the private VM | `0.2` | - |
 | `kernel/arch/src/el0.rs` | `code` | Neither | The proof of contexts, user copies and the private VM | `0.2` | - |
 | `kernel/arch/src/el0.rs#load_kernel_tables` | `unsafe` | Neither (writes `TTBR0_EL1` with the root of the lower kernel set and ASID 0, then `ISB`) | The proof of contexts, user copies and the private VM | `0.2` | - |

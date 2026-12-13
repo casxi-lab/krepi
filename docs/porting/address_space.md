@@ -122,9 +122,12 @@ segment (`as-15`, `as-17`, `as-20`, `as-21` and the tests of
 
 ## Hardware evidence to re-obtain
 
-The prototype's allocator was host-tested only. The invalidation of an
-ASID before its reuse, on QEMU virt, is krepi's own evidence of the
-adapter that executes release plans.
+The prototype's allocator was host-tested only. The release of an ASID
+before its reuse, on QEMU virt, is krepi's own evidence of the adapter
+that executes release plans: the test image `asid-reuse` takes ASID 1 256
+times, each after the release in the order of the contract. QEMU drops its
+cached translations at a change of ASID, so the evidence that the
+invalidation alone removes them is for a board run.
 
 ## Not carried over
 

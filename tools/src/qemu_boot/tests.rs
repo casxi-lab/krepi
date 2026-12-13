@@ -351,6 +351,10 @@ fn the_build_command_names_the_images() {
             "object-table-too-large",
             "--example",
             "root-boot",
+            "--example",
+            "el0-processes",
+            "--example",
+            "asid-reuse",
             "--message-format=json-render-diagnostics",
         ]
     );
@@ -1641,7 +1645,9 @@ fn the_cases_name_their_symbols_images_and_outcome() {
             "kernel-memory",
             "object-table",
             "object-table-too-large",
-            "root-boot"
+            "root-boot",
+            "el0-processes",
+            "asid-reuse"
         ]
     );
     let all = |outcomes: &[Outcome]| suite_outcome(outcomes);
@@ -1918,4 +1924,5 @@ mod objects {
     }
 }
 
+mod el0;
 mod root;

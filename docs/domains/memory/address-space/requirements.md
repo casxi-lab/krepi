@@ -210,8 +210,11 @@ IRQ. A system call with an `SVC`
 immediate other than 0 returns `UNSUPPORTED_OPERATION` and is not a fault.
 FIQs, SErrors and AArch32 exceptions are never taken from EL0. The
 criterion: the host test of `classify` holds for every exception class, and
-on QEMU virt each of the ten classes is taken once from EL0 and classified
-as the contract states.
+on QEMU virt each class but `SpAlignment` is taken once from EL0 and
+classified as the contract states; QEMU virt under TCG does not check the
+alignment of the stack pointer, so the host tests of `classify` cover the
+class `SpAlignment`, and a case on the Raspberry Pi 5 takes it from EL0
+(planned).
 
 - **Examples.**
   [ex6](../../../features/kernel/user-execution.md#ex6-a-read-of-a-guard-page-is-a-data-translation-fault)
@@ -219,9 +222,11 @@ as the contract states.
 - **Contract.** [Exception classes](contract.md#exception-classes).
 - **Specification.** None: the component has no specification.
 - **Proof path.** None: the component has no proof path.
-- **Evidence.** The host test of `classify` and the QEMU test of the ten
-  classes of the [contract](contract.md#testing-obligations). They show the
-  classes on QEMU virt; the Pi 5 needs a board run of its own.
+- **Evidence.** The host test of `classify`, for `SpAlignment` among the
+  classes, and the QEMU test of each class but `SpAlignment` of the
+  [contract](contract.md#testing-obligations). They show the classes on
+  QEMU virt; the Pi 5 needs a board run of its own, which takes
+  `SpAlignment` from EL0 (planned).
 
 ### ASP-R08
 
@@ -317,8 +322,12 @@ checked for alignment, its data accesses are little-endian, it reads
 without a trap, and a `WFI` that would wait traps. Every CPU has these
 controls before it first enters EL0. The criterion: on QEMU virt, the reads
 of `CNTVCT_EL0` and `CNTFRQ_EL0` succeed at EL0, and the three traps of the
-contract, the case of the class `SpAlignment` and the case of the cause
-`TrappedAccess`, a read of `PMCCNTR_EL0`, hold.
+contract and the case of the cause `TrappedAccess`, a read of
+`PMCCNTR_EL0`, hold; QEMU virt under TCG does not check the alignment of
+the stack pointer, so the host tests of `krepi_arch::el0` check the values
+of the controls, among them `SA0`, the host tests of `classify` cover the
+class `SpAlignment`, and a case on the Raspberry Pi 5 takes it from EL0
+(planned).
 
 - **Examples.** None of its own.
 - **Entry points.** `krepi_arch::el0::write_controls`.
@@ -327,8 +336,10 @@ contract, the case of the class `SpAlignment` and the case of the cause
 - **Proof path.** None: the component has no proof path; the write is an
   [open obligation](contract.md#open-obligations).
 - **Evidence.** The QEMU tests of the timer reads and of the three traps,
-  and the QEMU cases of the class `SpAlignment` and of the cause
-  `TrappedAccess`, of the
+  the QEMU case of the cause `TrappedAccess`, the host test
+  `the_controls_write_the_eight_bits_of_el0_and_keep_the_others` of
+  `krepi_arch::el0` for the values of the controls, `SA0` among them, and
+  the host tests of `classify` for the class `SpAlignment`, of the
   [contract](contract.md#testing-obligations). They show the controls
   on QEMU virt; on the Pi 5, whose drop from EL2 leaves other bits, a board
   run shows them.

@@ -36,7 +36,7 @@ timeout = 30
 [[suite]]
 name = "qemu-boot"
 image = "krepi-qemu-virt"
-paths = ["kernel/"]
+paths = ["kernel/", "user/"]
 
 [[suite.case]]
 name = "cold-boot-echo"
@@ -171,4 +171,20 @@ image = "root-boot"
 smoke = false
 slow = false
 runs = 3
+timeout = 20
+
+[[suite.case]]
+name = "el0-processes"
+image = "el0-processes"
+smoke = false
+slow = false
+runs = 1
+timeout = 20
+
+[[suite.case]]
+name = "asid-reuse"
+image = "asid-reuse"
+smoke = false
+slow = false
+runs = 1
 timeout = 20

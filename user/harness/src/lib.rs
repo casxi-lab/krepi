@@ -48,6 +48,48 @@ pub const VERSION: u64 = 1;
 pub const CHECK: u64 = 0x8001;
 /// The diagnostic operation of the test images that ends the case.
 pub const FINISH: u64 = 0x8002;
+/// The diagnostic operation of the test image `el0-processes` whose
+/// registers the kernel checks before it lets the other process run.
+pub const REGISTERS: u64 = 0x8003;
+/// The diagnostic operation that lets the other process run.
+pub const YIELD: u64 = 0x8004;
+/// The diagnostic operation whose entry the kernel writes as a record.
+pub const RECORD: u64 = 0x8005;
+/// The diagnostic operation whose registers the kernel checks before it
+/// arms the timer.
+pub const SPIN: u64 = 0x8006;
+/// The diagnostic operation that blocks until the other process completes
+/// it.
+pub const BLOCK: u64 = 0x8007;
+/// The diagnostic operation that completes the blocked call of the other
+/// process with `x0` and `x1`.
+pub const COMPLETE: u64 = 0x8008;
+/// The diagnostic operation that runs a process of the role `x0` and blocks
+/// until its user fault, whose record it returns.
+pub const RUN: u64 = 0x8009;
+/// The diagnostic operation that ends the process.
+pub const EXIT: u64 = 0x800a;
+/// The diagnostic operation that returns the address of the kernel
+/// sentinel.
+pub const SENTINEL: u64 = 0x800b;
+/// What a test image returns in `x0` for an `SVC` that is not a call.
+pub const UNSUPPORTED_OPERATION: u64 = u64::MAX;
+
+/// The value of the register `x<register>` of a process of the role `role`
+/// at the calls whose registers the kernel checks.
+pub const fn pattern(role: u64, register: u64) -> u64 {
+    0x5a00_0000_0000_0000 | role << 40 | register << 32 | (0xa500 + register)
+}
+
+/// The flags `NZCV` of a process of the role `role` at those calls: N and
+/// C for an even role, Z and V for an odd one.
+pub const fn flags(role: u64) -> u64 {
+    if role.is_multiple_of(2) {
+        0xa000_0000
+    } else {
+        0x5000_0000
+    }
+}
 
 /// The two words of the name of a self-check: its at most 16 ASCII bytes,
 /// little-endian, padded with zero bytes.
@@ -230,6 +272,26 @@ mod bare {
         }
     }
 
+    /// The diagnostic call `operation` with `x0` and `x1`: the `x0` and `x1`
+    /// that the kernel returns.
+    pub fn call(operation: u64, x0: u64, x1: u64) -> (u64, u64) {
+        let (first, second);
+        // SAFETY: the call passes its values in registers and changes no
+        // memory of the program; the kernel returns after the `SVC` with
+        // every register as the call left it but `x0` and `x1`.
+        unsafe {
+            asm!(
+                "svc #0",
+                inlateout("x0") x0 => first,
+                inlateout("x1") x1 => second,
+                in("x7") VERSION,
+                in("x8") operation,
+                options(nostack),
+            );
+        }
+        (first, second)
+    }
+
     /// Ends the case: the kernel writes `CASXI_RESUMED` and halts.
     pub fn finish() -> ! {
         // SAFETY: the call passes its values in registers and does not
@@ -284,7 +346,7 @@ mod bare {
 }
 
 #[cfg(target_os = "none")]
-pub use bare::{check, counter, finish, mapped};
+pub use bare::{call, check, counter, finish, mapped};
 
 #[cfg(test)]
 mod tests {
@@ -346,6 +408,24 @@ mod tests {
     #[should_panic(expected = "at most 16 bytes")]
     fn a_name_of_more_than_sixteen_bytes_is_refused() {
         let _ = name_words("seventeen-letters");
+    }
+
+    #[test]
+    fn the_patterns_differ_by_role_and_register() {
+        assert_eq!(pattern(0, 0), 0x5a00_0000_0000_a500);
+        assert_eq!(pattern(1, 30), 0x5a00_011e_0000_a51e);
+        let all: Vec<u64> = (0..2)
+            .flat_map(|role| (0..31).map(move |n| pattern(role, n)))
+            .collect();
+        assert!(
+            all.iter()
+                .enumerate()
+                .all(|(i, a)| !all[i + 1..].contains(a))
+        );
+        assert_eq!(
+            [flags(0), flags(1), flags(14)],
+            [0xa000_0000, 0x5000_0000, 0xa000_0000]
+        );
     }
 
     #[test]
