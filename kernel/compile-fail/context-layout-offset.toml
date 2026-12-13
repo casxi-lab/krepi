@@ -1,0 +1,9 @@
+# The constant assertions of the module context fix every offset of the
+# layout: an offset constant that differs from the offset of its field, as
+# `OFFSET_ELR` at 264, fails its assertion, so the module does not compile
+# and the assembly, which takes the offsets from these constants, never
+# builds with a layout that the type does not have.
+file = "kernel/src/context.rs"
+find = "pub const OFFSET_ELR: usize = 256;"
+replace = "pub const OFFSET_ELR: usize = 264;"
+error = "E0080"
