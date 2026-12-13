@@ -24,9 +24,9 @@ The registries `verification/targets.json`, `verification/models.json` and
 ([waivers](#waivers)). Five specifications are registered: those of the
 device-tree, page-tables, objects, context and budget-ledger components,
 with their statements, all proved. The last two each have a planned
-target, `context` and `budget-ledger`, whose roots do not exist yet; the
-module `context` holds so far the fields and offsets of the entry and the
-return ([specifications](#specifications)). The planned target
+target, `context` and `budget-ledger`: the code of the first exists and
+its target extracts it, and the roots of the second do not exist yet
+([specifications](#specifications)). The planned target
 `address-space` extracts the code of the address-space component, which
 has no specification yet. Three formal targets, `fdt`,
 `page-tables` and `objects`, refine the code of the first three components

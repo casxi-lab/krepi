@@ -1486,8 +1486,7 @@ modules, such as revocation, the release of a region or the destruction of
 a process, is composed by a module above all of them or by its entry in
 `dispatch`; each of those modules provides only the checks and the writes
 of its own part. Every item but `fdt`, `objects`, `address_space`,
-`page_tables` and `context`, of which only the fields and offsets of the
-entry and the return exist, is planned, and the module names differ from
+`page_tables` and `context` is planned, and the module names differ from
 those of the other kernel crates
 ([porting records](conventions/porting.md#porting-records)).
 From the lowest layer:
@@ -1497,7 +1496,7 @@ From the lowest layer:
 | 1 | `fdt` | fdt |
 | 1 | `objects` | Objects |
 | 1 | `address_space` | Address spaces |
-| 1 | `context` | Context `validate` |
+| 1 | `context` | Context |
 | 1 | `loader` | Loader `validate` |
 | 2 | `page_tables` | Page-table logic |
 | 3 | `KernelRoot` in `lib.rs` | The kernel root |
