@@ -34,14 +34,26 @@ const ZERO: &str = "0.0.0,0.0.0,0.0.0,0.0.0,0.0.0,0.0.0,0.0.0";
 const CAPACITIES: &str = "1/1/1/1/1/1/1/0/0/0/0/0/32/1";
 
 /// A stand-in of the driver of the specification: it builds a table of one
-/// slot in each pool from the pool number 1 once, numbers the references
-/// that `occupy` gives and the free records, and answers `bad` what the
-/// driver would not run, `ok` the rest but a refused `ObjectTable::new`.
+/// slot in each pool once, occupies and releases those slots with their
+/// generations, numbers the references that `occupy` gives and the free
+/// records, and answers `bad` what the driver would not run, `ok` the rest
+/// but a refused `ObjectTable::new`, `occupy` or `release`.
 #[derive(Default)]
 struct Stand {
     table: bool,
     handles: usize,
     records: Vec<usize>,
+    /// The first pool number, the state and the generation of the slot of
+    /// each pool, and the position and generation of each reference.
+    first: u64,
+    slots: [(&'static str, u64); 6],
+    refs: BTreeMap<usize, (usize, u64)>,
+}
+
+/// Whether the capacities `caps` are valid as `Capacities::valid` states.
+fn valid(caps: &[u64]) -> bool {
+    let reserves = (0..5).all(|at| caps[7 + at] <= caps[at]);
+    caps[..7].iter().all(|cap| *cap > 0) && caps[1] >= caps[0] && reserves && caps[5] <= 65_536
 }
 
 impl Stand {
@@ -63,11 +75,14 @@ impl Stand {
             }
             "ObjectTable::new" => {
                 let caps = Vec::from_iter(arg("capacities").split('/'));
+                let numbers = Vec::from_iter(caps.iter().map(|cap| cap.parse().unwrap_or(0)));
                 let fits = !["0", "18446744073709551611"].contains(&arg("first"));
-                match fits && caps[..5].join("/") == arg("storage") {
+                match fits && valid(&numbers) && caps[..5].join("/") == arg("storage") {
                     true if self.table => Answer::Bad("table".into()),
                     true => {
-                        self.table = true;
+                        (self.table, self.first) = (true, arg("first").parse().unwrap_or(0));
+                        self.slots = [("free", 1); 6];
+                        self.slots[4].0 = "kernel";
                         Answer::Ok(fields)
                     }
                     false => Answer::Err("InvalidConfiguration".into()),
@@ -83,9 +98,29 @@ impl Stand {
                 Answer::Ok(fields)
             }
             "ObjectTable::occupy" if self.table => {
-                handle(&mut fields);
-                fields.insert("reference".into(), "r1:0:1".into());
-                Answer::Ok(fields)
+                let pool = arg("pool").parse::<u64>().unwrap_or(0);
+                let at = pool.wrapping_sub(self.first) as usize;
+                match self.slots.get_mut(at) {
+                    Some(slot) if slot.0 == "free" && arg("slot") == "0" => {
+                        let generation = slot.1;
+                        slot.0 = "kernel";
+                        self.refs.insert(handle(&mut fields), (at, generation));
+                        let reference = format!("r{pool}:0:{generation}");
+                        fields.insert("reference".into(), reference);
+                        Answer::Ok(fields)
+                    }
+                    _ => Answer::Err("InvalidState".into()),
+                }
+            }
+            "ObjectTable::release" if self.table => {
+                match held("reference").and_then(|n| self.refs.get(&n).copied()) {
+                    Some((at, generation)) if self.slots[at] == ("kernel", generation) => {
+                        self.slots[at] = ("free", generation + 1);
+                        Answer::Ok(fields)
+                    }
+                    Some(_) => Answer::Err("StaleReference".into()),
+                    None => Answer::Err("InvalidState".into()),
+                }
             }
             _ if op.starts_with("ObjectTable::") || op.starts_with("WriteSet::s") => {
                 match self.table {
@@ -104,9 +139,9 @@ impl Stand {
             _ => Answer::Ok(fields),
         };
         let mut segments = Vec::new();
-        for pool in (1..=6).filter(|_| self.table) {
-            let state = if pool == 5 { "kernel" } else { "free" };
-            segments.push(format!("pool={pool}:{state}/1/{ZERO}"));
+        for (at, (state, generation)) in self.slots.iter().enumerate().filter(|_| self.table) {
+            let pool = self.first + at as u64;
+            segments.push(format!("pool={pool}:{state}/{generation}/{ZERO}"));
         }
         let records = self.records.iter().map(|n| format!("h{n}:{ZERO}"));
         let records = records.collect::<Vec<_>>().join(";");
@@ -134,7 +169,7 @@ fn the_generator_keeps_its_rules_with_a_stand_in_of_the_driver() {
     assert_ne!(made(5).requests, made(6).requests);
     let made = Vec::from_iter((0..2_000).map(made));
     let (mut aimed, mut steps, mut fill) = (0, 0, 0);
-    let (mut restaged, mut stale) = (false, false);
+    let (mut restaged, mut stale, mut seen) = (false, false, BTreeSet::new());
     for sequence in &made {
         let (requests, seed) = (&sequence.requests, sequence.seed);
         assert_eq!(requests[0], Request::new(format!("seq seed={seed}")));
@@ -172,6 +207,39 @@ fn the_generator_keeps_its_rules_with_a_stand_in_of_the_driver() {
             let directory = request.arg("kind") == Some("device_directory");
             let reference = request.arg("reference").unwrap_or_default();
             stale |= directory && (reference.ends_with(":0:0") || reference.ends_with(":0:2"));
+            // The values of the distribution; a release of a reference whose
+            // slot is allocated again, and of the device directory, each with
+            // its slot and counts staged right before.
+            let arg = |key| request.arg(key).unwrap_or_default();
+            let near = |key| {
+                arg(key)
+                    .split('/')
+                    .any(|n| n.parse().is_ok_and(|n: u64| n >> 63 == 1))
+            };
+            let caps = Vec::from_iter(arg("capacities").split('/').map(|cap| cap.parse()));
+            let caps = Vec::from_iter(caps.into_iter().map(|cap| cap.unwrap_or(0)));
+            let new = request.op == "ObjectTable::new";
+            let slots = new && caps.get(5) == Some(&65_536);
+            let free = (1..64).contains(&arg("free").parse().unwrap_or(0));
+            let (kind, key) = (arg("kind"), |back: usize| {
+                requests[at - back.min(at)].arg("key")
+            });
+            let slot = key(2) == Some(format!("slot:{kind}:0").as_str());
+            let release = request.op == "ObjectTable::release" && slot;
+            let release = release && key(1) == Some(format!("counts:{kind}").as_str());
+            let refused = sequence.spec[at].answer == Answer::Err("StaleReference".into());
+            let directory = release && directory && arg("reference").starts_with('r');
+            for (name, fact) in [
+                ("few free pages", free),
+                ("the most others", arg("others") == u64::MAX.to_string()),
+                ("invalid capacities", new && !valid(&caps)),
+                ("the most capability slots", slots),
+                ("a value near 2^64", near("limits") || near("n")),
+                ("a stale release", release && refused),
+                ("a staged directory", directory),
+            ] {
+                seen.extend(fact.then_some(name));
+            }
         }
     }
     // About one in FILL fills the buffer, and ILLEGAL percent of the steps
@@ -186,6 +254,7 @@ fn the_generator_keeps_its_rules_with_a_stand_in_of_the_driver() {
     // specification mutant needs, and the resolves of a generation next to
     // that of an allocated slot, which the implementation mutant needs.
     assert!(restaged && stale);
+    assert_eq!(seen.len(), 7, "{seen:?}");
 }
 
 #[test]
@@ -734,8 +803,8 @@ fn a_corpus_has_an_entry_of_each_feature_that_a_sequence_has() {
     assert_eq!(["ok ", "err ", "negative "].map(count), [19, 20, 2]);
     let first = "err objects::validate_capacities InvalidConfiguration";
     assert_eq!([&names[1], &names[40]], [first, "negative stage-frame"]);
-    // With the stand-in, which refuses only `ObjectTable::new`, the corpus
-    // keeps an entry of each `ok` and of that refusal, the same each time.
+    // The corpus of sequences of the stand-in keeps an entry of each answer
+    // that they have, the same each time.
     let sequences = Vec::from_iter((0..200).map(made));
     let compared = Compared {
         source: Source::Seed(0),
@@ -752,8 +821,15 @@ fn a_corpus_has_an_entry_of_each_feature_that_a_sequence_has() {
     };
     let (text, missing) = build();
     assert_eq!((text.clone(), missing.clone()), build());
-    let refused = |name: &&String| name.starts_with("ok ") || name.contains("::new Invalid");
-    let (kept, left): (Vec<_>, Vec<_>) = names.iter().partition(refused);
+    let label = |(request, response): (&Request, &Response)| match &response.answer {
+        Answer::Err(error) => format!("err {} {error}", request.op),
+        _ => format!("ok {}", request.op),
+    };
+    let pairs = sequences
+        .iter()
+        .flat_map(|s| s.requests.iter().zip(&s.spec));
+    let had = BTreeSet::from_iter(pairs.map(label));
+    let (kept, left): (Vec<_>, Vec<_>) = names.iter().partition(|name| had.contains(*name));
     assert_eq!(Vec::from_iter(&missing), left);
     let entries = corpus::read(&text).expect("the entries");
     assert_eq!(entries.len(), kept.len());

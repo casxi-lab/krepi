@@ -121,6 +121,12 @@ impl SplitMix64 {
         if n == 0 { 0 } else { self.next() % n }
     }
 
+    /// A number from `low` below `low + n`, or once in eight one near 2^64.
+    fn huge(&mut self, low: u64, n: u64) -> u64 {
+        let (value, k) = (low + self.below(n), self.below(4));
+        [u64::MAX - k, value][usize::from(self.below(8) > 0)]
+    }
+
     /// A number from 0 to `max`.
     fn upto(&mut self, max: u64) -> u64 {
         match max.checked_add(1) {
@@ -377,13 +383,14 @@ impl Gen {
 
     /// The fields of a record of small capacities: a few slots in each pool,
     /// at least as many threads as processes, reserves of 0 or 1 within their
-    /// pools.
+    /// pools, and once in eight the most capability slots, 65,536.
     fn fields(&mut self) -> [u64; 12] {
         let mut fields = [1 + self.rng.below(3); 12];
         fields[1] += self.rng.below(3);
         for (at, most) in [(2, 3), (3, 3), (4, 2), (5, 4), (6, 2)] {
             fields[at] = 1 + self.rng.below(most);
         }
+        fields[5] = [65_536, fields[5]][usize::from(self.rng.below(8) > 0)];
         for at in 0..5 {
             fields[7 + at] = self.rng.below(2).min(fields[at]);
         }
@@ -391,27 +398,37 @@ impl Gen {
     }
 
     /// `objects::validate_capacities` of a record of [`Gen::fields`], or with
-    /// `bad` one that a check refuses.
+    /// `bad` one that a check refuses, at times with few free pages or the most others.
     fn validate(&mut self, bad: bool) -> Request {
-        let (mut fields, mut free, mut length) = (self.fields(), 1 << 20, 48);
+        let (mut fields, small, mut length) = (self.fields(), self.rng.below(64), 48);
+        let mut free = [small, 1 << 20][usize::from(self.rng.below(4) > 0)];
         match self.rng.below(6) {
             _ if !bad => {}
-            0 => fields[self.rng.below(7) as usize] = 0,
-            1 => (fields[0], fields[1]) = (3, 2),
-            2 => fields[7] = fields[0] + 1,
             3 => length = 47,
-            4 => fields[5] = 65_537,
-            _ => free = 0,
+            5 => free = 0,
+            _ => self.invalid(&mut fields),
         }
         let bytes = fields
             .iter()
             .flat_map(|field| (*field as u32).to_le_bytes());
         let bytes = String::from_iter(bytes.take(length).map(|byte| format!("{byte:02x}")));
         let (pool, cpus, others) = (self.rng.below(5), 1 + self.rng.below(2), self.rng.below(5));
+        let others = [u64::MAX, others][usize::from(self.rng.below(16) > 0)];
         let sizes = joined(&SIZES.map(|(_, size)| size));
         op!(
             "objects::validate_capacities bytes={bytes} free={free} table_pool={pool} cpus={cpus} others={others} sizes={sizes}"
         )
+    }
+
+    /// `fields` made invalid for `Capacities::valid`: a capacity of 0, fewer
+    /// threads than processes, a reserve beyond its pool or 65,537 capability slots.
+    fn invalid(&mut self, fields: &mut [u64]) {
+        match self.rng.below(4) {
+            0 => fields[self.rng.below(7) as usize] = 0,
+            1 => (fields[0], fields[1]) = (3, 2),
+            2 => fields[7] = fields[0] + 1,
+            _ => fields[5] = 65_537,
+        }
     }
 
     /// `Capacities::allocations` or `root_limits` of capacities that
@@ -440,11 +457,11 @@ impl Gen {
     /// `ObjectTable::new` of capacities that `validate_capacities` gave or of
     /// small ones, at a first pool number that fits, on storage of their
     /// sizes; with `bad`, at the first pool number 0 or one whose successors
-    /// do not fit, or on storage of another size.
+    /// do not fit, on storage of another size, or of invalid capacities.
     fn new_table(&mut self, bad: bool) -> Request {
         let given = !self.validated.is_empty() && self.rng.below(2) == 0;
         let given = given.then(|| self.rng.pick(&self.validated));
-        let caps = given.as_deref().and_then(numbers::<14>).unwrap_or_else(|| {
+        let mut caps = given.as_deref().and_then(numbers::<14>).unwrap_or_else(|| {
             let mut caps = [0; 14];
             caps[..12].copy_from_slice(&self.fields());
             caps[12..].copy_from_slice(&[self.rng.below(5), 1 + self.rng.below(2)]);
@@ -456,11 +473,15 @@ impl Gen {
         };
         let mut storage = [caps[0], caps[1], caps[2], caps[3], caps[4]];
         let at = self.rng.below(5) as usize;
-        match self.rng.below(4) {
+        match self.rng.below(5) {
             _ if !bad => {}
             0 => first = 0,
             1 => first = u64::MAX - 4,
             2 if storage[at] > 0 => storage[at] -= 1,
+            4 => {
+                self.invalid(&mut caps);
+                storage = [caps[0], caps[1], caps[2], caps[3], caps[4]];
+            }
             _ => storage[at] += 1,
         }
         let (caps, storage) = (joined(&caps), joined(&storage));
@@ -512,7 +533,7 @@ impl Gen {
         }))
     }
 
-    /// Half the time when the slot of a released reference is allocated
+    /// Half the illegal steps when the slot of a released reference is allocated
     /// again: its slot and counts staged and its `release`, which the
     /// contract refuses as `StaleReference` for the generation.
     fn stale_release(&mut self) -> Option<Request> {
@@ -726,7 +747,8 @@ impl Gen {
     }
 
     /// `release` of a live reference whose slot the buffer does not hold, of
-    /// one with another kind, or of the device directory.
+    /// one with another kind, of a slot beyond its pool, or of the device
+    /// directory with its slot and counts staged first.
     fn bad_release(&mut self) -> Request {
         let mut options = vec![(self.directory(), "device_directory")];
         for (n, r) in self.live() {
@@ -740,14 +762,25 @@ impl Gen {
                 options.push((format!("h{n}"), POOLS[at]));
             }
         }
+        let (at, _, _) = self.rng.pick(&CARVED);
+        let length = self.view.slots.get(at).map_or(0, Vec::len) as u64;
+        let (pool, slot) = (self.table().1 + at as u64, length + self.rng.below(2));
+        options.push((format!("r{pool}:{slot}:1"), POOLS[at]));
         let (reference, kind) = self.rng.pick(&options);
-        op!("ObjectTable::release reference={reference} kind={kind}")
+        let release = op!("ObjectTable::release reference={reference} kind={kind}");
+        if reference != self.directory() {
+            return release;
+        }
+        self.plan
+            .extend([op!("WriteSet::stage key=counts:{kind}"), release]);
+        op!("WriteSet::stage key=slot:{kind}:0")
     }
 
     /// A quota entry on the free records, or a new record; with `bad`, a call
-    /// beyond the room of a record or its usage, a merge of a child with a
-    /// usage, after a control usage when no child has one, or a `start_root`
-    /// of a record whose split items are not 0.
+    /// beyond the room of a record or its usage, a split beyond the room but
+    /// within the limit, after an ordinary charge if none is used, a merge of
+    /// a child with a usage, after a control usage when no child has one, or
+    /// a `start_root` of a record whose split items are not 0.
     fn quota(&mut self, bad: bool) -> Request {
         let records = Vec::from_iter(self.view.records.iter().map(|(n, items)| (*n, *items)));
         let (capability_slots, pool) = (self.rng.below(5), self.rng.below(5));
@@ -782,7 +815,7 @@ impl Gen {
                 op!(
                     "{} n={} class=control",
                     entry("charge"),
-                    1 + self.rng.below(3)
+                    self.rng.huge(1, 3)
                 )
             }
             (false, 3) | (true, 1) => op!("{} n={n} class=ordinary", entry("charge")),
@@ -801,14 +834,20 @@ impl Gen {
             (false, 5) | (true, 3) if !other.is_empty() => {
                 let (child, _) = self.rng.pick(&other);
                 let split = SPLIT[self.rng.below(5) as usize];
-                let room = items[split][0].saturating_sub(items[split][1]);
-                let share = if bad {
-                    room.saturating_add(more)
-                } else {
-                    self.rng.upto(room)
+                let [limit, used, _] = items[split];
+                let n = [1 + self.rng.below(limit), used][usize::from(used > 0)];
+                let share = match bad {
+                    false => self.rng.upto(limit.saturating_sub(used)),
+                    true => limit.saturating_sub(n) + 1 + self.rng.below(n),
                 };
                 let item = ITEMS[split];
-                op!("QuotaRecord::split parent=h{h} child=h{child} item={item} share={share}")
+                let split =
+                    op!("QuotaRecord::split parent=h{h} child=h{child} item={item} share={share}");
+                if !bad || used > 0 || limit == 0 {
+                    return split;
+                }
+                self.plan.push_back(split);
+                op!("QuotaRecord::charge record=h{h} item={item} n={n} class=ordinary")
             }
             (false, 6) | (true, 4) => {
                 let children = Vec::from_iter(other.iter().filter(|(_, i)| used(i) == bad));
@@ -829,7 +868,7 @@ impl Gen {
                     return op!("{}", entry("usage"));
                 }
                 let (h, _) = *self.rng.pick(&fit);
-                let limits = joined(&[0; 5].map(|_: u64| self.rng.below(9)));
+                let limits = joined(&[0; 5].map(|_: u64| self.rng.huge(0, 9)));
                 op!("QuotaRecord::start_root record=h{h} limits={limits}")
             }
             _ => op!("{}", entry("usage")),
