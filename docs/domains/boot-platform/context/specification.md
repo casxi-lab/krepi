@@ -23,9 +23,9 @@ specification, as the planned target `context`.
 
 This page describes the modules of the specification: the saved context
 with its layout and constants, the bounds and the validation, and the
-results of a call, the core rows 67 to 72 of the
+results of a call, the core rows 68 to 73 of the
 [entry table](contract.md#entry-points); and an abstract model of the save
-and the restore of the adapter, row 73, which the assembly is to refine and
+and the restore of the adapter, row 74, which the assembly is to refine and
 which is no part of the target. The component has no shared field: the
 saved context is per-thread, and the registers and FPEN are per-CPU
 ([state fields](contract.md#state-fields)), so no transaction holds a token,
@@ -223,7 +223,7 @@ it a new context; and `UserRegs.initial`.
 | `InitialContextClear` | The first return of a thread after the kernel gave it `Context::new` loads 0 into the vector and TLS registers and the defaults into FPCR and FPSR, whatever its slot held and whatever steps that leave it alone ran between | [CTX-R02](requirements.md#ctx-r02) | `new-context-clear` (line 286); lines 168 and 169 |
 | `BoundsNewExact` | `Bounds::new` gives `CodeRange` when rule 1 fails, otherwise `StackRange` when rule 2 fails, otherwise the bounds of its values | [CTX-R03](requirements.md#ctx-r03) | Rules 1 and 2, lines 189 and 290 to 292 |
 | `ValidateExact` | `validate` gives the error of the first of rules 3 to 5 that fails and passes a well-formed frame; it reads `elr`, `sp`, `spsr` and the bounds alone | [CTX-R03](requirements.md#ctx-r03), [CTX-R04](requirements.md#ctx-r04) | Rules 3 to 5, lines 189 to 194 |
-| `RestoreOnlyValidated` | A return of the model restores only a well-formed frame, and does not take place with a context that `validate` refuses | [CTX-R04](requirements.md#ctx-r04) | Lines 187 to 191 and 248 to 250 |
+| `RestoreOnlyValidated` | A return of the model restores only a well-formed frame, and does not take place with a context that `validate` refuses | [CTX-R04](requirements.md#ctx-r04) | Lines 195 to 199 and 256 to 258 |
 | `ResultsWriteOnlyResultRegisters` | Each write entry fails exactly when `validate` fails, with its error and no context, and otherwise writes its values to `x0` and `x1`, or `x0` to `x5`, and keeps every other field | [CTX-R05](requirements.md#ctx-r05) | [Results of a call](contract.md#results-of-a-call), lines 293 to 296 |
 | `ReturnRestoresUserState` | A thread at EL0 whose `TPIDRRO_EL0` is that of its saved context takes an exception, is saved and, after steps that leave it alone, results written into its context among them, is returned to: at EL0 again it finds its FP/SIMD and TLS registers bit for bit | [CTX-R06](requirements.md#ctx-r06) | `save-fp`, `save-tls`, `restore-fp` and `restore-tls` (lines 280 to 285); lines 263 to 269 |
 | `InvariantsOnEveryRun` | On every run from the cold entry the two invariants of the CPU hold, an FP/SIMD instruction traps at EL1 outside the windows and none traps at EL0, and `CPACR_EL1` keeps every bit outside FPEN | [CTX-R06](requirements.md#ctx-r06), [CTX-R07](requirements.md#ctx-r07) | `fpen-window` and `el1-fp-trap` (lines 282 and 283); line 337 |
@@ -281,7 +281,7 @@ five functions of the entry table, one input on which it succeeds, with the
 value that it gives, and for each error that the contract gives it, one
 input on which it fails with that error; a rule of several conditions has
 one input for each. The value type with its layout and the constants of
-rows 67 and 68 are read through the functions and have no witness of their
+rows 68 and 69 are read through the functions and have no witness of their
 own. Three more witnesses state the error orders, and two refute the
 variants of the specification that reject or accept every input.
 
@@ -388,13 +388,13 @@ definitions below `Krepi.Spec.Context` that state it:
 
 | Line | Entries | Lean |
 | --- | --- | --- |
-| 67 | `context::Context` with its offset constants | `Context`; `Field` with `Field.offset`, `Field.bytes`, `Field.registerBytes`, `Field.registers`; `CONTEXT_SIZE`, `CONTEXT_ALIGN` |
-| 68 | `USER_PSTATE`, `NZCV_MASK`, `DEFAULT_FPCR`, `DEFAULT_FPSR` | The constants of the same names |
-| 69 | `Context::new` | `Context.new` |
-| 70 | `Bounds::new` with `Bounds` and `ContextError` | `Bounds.new` with `codeRangeOk`, `stackRangeOk` and `rangeEnd`; `Bounds`; `Error` |
-| 71 | `Context::validate` | `Context.validate` with `pcOk`, `spOk` and `pstateOk` |
-| 72 | `set_return_values`, `set_return_registers` | `Context.setReturnValues`, `Context.setReturnRegisters`, with `Context.withResults` |
-| 73 | `__fpsimd_save`, `__fpsimd_restore` | `Cpu.save`, `Cpu.restore` of the model, with `Cpu`, `UserRegs`, `Phase`, `fpen`, `withFpen` |
+| 68 | `context::Context` with its offset constants | `Context`; `Field` with `Field.offset`, `Field.bytes`, `Field.registerBytes`, `Field.registers`; `CONTEXT_SIZE`, `CONTEXT_ALIGN` |
+| 69 | `USER_PSTATE`, `NZCV_MASK`, `DEFAULT_FPCR`, `DEFAULT_FPSR` | The constants of the same names |
+| 70 | `Context::new` | `Context.new` |
+| 71 | `Bounds::new` with `Bounds` and `ContextError` | `Bounds.new` with `codeRangeOk`, `stackRangeOk` and `rangeEnd`; `Bounds`; `Error` |
+| 72 | `Context::validate` | `Context.validate` with `pcOk`, `spOk` and `pstateOk` |
+| 73 | `set_return_values`, `set_return_registers` | `Context.setReturnValues`, `Context.setReturnRegisters`, with `Context.withResults` |
+| 74 | `__fpsimd_save`, `__fpsimd_restore` | `Cpu.save`, `Cpu.restore` of the model, with `Cpu`, `UserRegs`, `Phase`, `fpen`, `withFpen` |
 
 The rules of the contract and the definitions that state them:
 

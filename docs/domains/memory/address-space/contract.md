@@ -688,24 +688,26 @@ allocator and the kernel root. Each step is taken by the module named:
    `__el0_return`. The first return abandons the frames of the boot on the
    kernel stack.
 
-Until the module `creation` and the entries of the context component
-exist, the test image `root-boot` of QEMU virt takes the parts of steps 3,
-5 and 7 that belong to the address space and to the initial context
+Until the module `creation` exists, the test image `root-boot` of QEMU
+virt takes the parts of steps 3, 5 and 7 that belong to the address space
+and to the initial context
 ([QEMU boot suite](../../../conventions/testing.md#entry-points)): it
 creates no process or thread and no entry of the object table; it takes
 ASID 1, gives the record of the root's address space, holds the root's
 lower tables in a static of the image rather than in the segment of the
-root's process slot and maps the pages of the root plan; and it writes the
+root's process slot and maps the pages of the root plan; and it builds the
 initial context of the
 [context](../../boot-platform/context/contract.md#initial-context)
-component without `Context::new` and `validate`. Its order follows the
-data: it gives the root plan before it carves storage, since the carving
-takes the number of the root's private pages; and it writes the EL0
-controls at the end of its boot, before it creates the process. The test
-images `el0-processes` and `asid-reuse` take the same steps for each
-process that they create from the root plan, with lower tables, a private
-allocation and a context of the image for each slot, and release its
-address space in the order of
+component with `Context::new` and writes its `x0` with
+`set_return_values`, which checks the context with `validate` first. Its
+order follows the data: it gives the root plan before it carves storage,
+since the carving takes the number of the root's private pages; and it
+writes the EL0 controls at the end of its boot, before it creates the
+process. The test images `el0-processes`, `asid-reuse`, `context-switch`
+and `context-validate` take the same steps for each process that they
+create from the root plan, with lower tables, a private allocation and a
+context of the image for each slot, and all but `context-switch` release
+its address space in the order of
 [Address spaces and ASIDs](#address-spaces-and-asids) when it ends.
 
 - No page of the root plan is writable and executable: RX and RO pages are

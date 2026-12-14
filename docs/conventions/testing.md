@@ -1351,7 +1351,7 @@ process into `x0` and 0 into `x1` to `x5`, and a value of no round into
 creates a process of the role `x0` in its second slot and returns its
 fault record in `x0` to `x2` once the process has ended, and `0x800d`,
 `REFUSE`, after which it changes the saved context of the calling process,
-but that of the control, and takes any later entry from that process,
+unless that is the control, and takes any later entry from that process,
 `EXIT` among them, as a trace that ends it. For an `SVC` that is not a call,
 such as `SVC #1`, `el0-processes` returns
 `UNSUPPORTED_OPERATION`, `0xFFFFFFFFFFFFFFFF` in `x0`, a constant of the

@@ -49,19 +49,19 @@ target ([unclosed dependencies](#unclosed-dependencies)).
 The roots are the full paths of the functions of the rows, in the crate
 `krepi_kernel` of the root package and its module `context`
 ([extractability](contract.md#extractability)). The value types `Context`,
-`Bounds` and `ContextError` and the constants of rows 67 and 68 are not
+`Bounds` and `ContextError` and the constants of rows 68 and 69 are not
 roots: the extraction reaches the value types and the constants that the
 functions read through them, and the offset constants are used by the
 assembly alone.
 
 | Line | Functions | Roots |
 | ---: | ---: | --- |
-| 67 | 0 | None: the value type and its offset constants |
-| 68 | 0 | None: the constants, which `Context::new` and `validate` read |
-| 69 | 1 | `krepi_kernel::context::Context::new` |
-| 70 | 1 | `krepi_kernel::context::Bounds::new` |
-| 71 | 1 | `krepi_kernel::context::Context::validate` |
-| 72 | 2 | `krepi_kernel::context::Context::set_return_values`, `krepi_kernel::context::Context::set_return_registers` |
+| 68 | 0 | None: the value type and its offset constants |
+| 69 | 0 | None: the constants, which `Context::new` and `validate` read |
+| 70 | 1 | `krepi_kernel::context::Context::new` |
+| 71 | 1 | `krepi_kernel::context::Bounds::new` |
+| 72 | 1 | `krepi_kernel::context::Context::validate` |
+| 73 | 2 | `krepi_kernel::context::Context::set_return_values`, `krepi_kernel::context::Context::set_return_registers` |
 
 **Obligations.** One for each root: its refinement theorem states that, for
 every input of its machine widths
@@ -203,19 +203,19 @@ fail.
 
 | Name | Line | Source change | Must fail |
 | --- | ---: | --- | --- |
-| `nzcv-mask-mode-bits` | 68 | `NZCV_MASK` also holds M[3:0], `0xf000_000f`, so `validate` accepts the PSTATE of EL1 with `SP_EL1` | Refinement of `Context::validate` |
-| `default-fpcr-flush-to-zero` | 68 | `DEFAULT_FPCR` sets FZ, bit 24 | Refinement of `Context::new` |
-| `new-arguments-swapped` | 69 | `Context::new` puts `sp` into `elr` and `entry` into `sp` | Refinement of `Context::new` |
-| `new-spsr-with-flags` | 69 | `Context::new` sets NZCV in `spsr` | Refinement of `Context::new` |
-| `bounds-code-wraps` | 70 | Rule 1 adds `code_start` and `code_len` with a wrapping addition, so a code range that wraps is accepted | Refinement of `Bounds::new` |
-| `bounds-stack-aligned-8` | 70 | Rule 2 checks multiples of 8 instead of 16 | Refinement of `Bounds::new` |
-| `bounds-stack-before-code` | 70 | `Bounds::new` checks rule 2 before rule 1 | Refinement of `Bounds::new` |
-| `validate-sp-aligned-8` | 71 | Rule 4 checks a multiple of 8 instead of 16, so an unaligned stack pointer is accepted | Refinement of `Context::validate` |
-| `validate-sp-top-excluded` | 71 | Rule 4 refuses `sp` at `stack_start + stack_len` | Refinement of `Context::validate` |
-| `validate-pstate-before-sp` | 71 | `validate` checks rule 5 before rule 4 | Refinement of `Context::validate` |
-| `set-return-values-before-validate` | 72 | `set_return_values` writes `x0` and `x1` before `validate`, so a refused call changes them | Refinement of `Context::set_return_values` |
-| `set-return-registers-unchecked` | 72 | `set_return_registers` does not run `validate` | Refinement of `Context::set_return_registers` |
-| `set-return-registers-five` | 72 | `set_return_registers` writes `x0` to `x4` and leaves `x5` | Refinement of `Context::set_return_registers` |
+| `nzcv-mask-mode-bits` | 69 | `NZCV_MASK` also holds M[3:0], `0xf000_000f`, so `validate` accepts the PSTATE of EL1 with `SP_EL1` | Refinement of `Context::validate` |
+| `default-fpcr-flush-to-zero` | 69 | `DEFAULT_FPCR` sets FZ, bit 24 | Refinement of `Context::new` |
+| `new-arguments-swapped` | 70 | `Context::new` puts `sp` into `elr` and `entry` into `sp` | Refinement of `Context::new` |
+| `new-spsr-with-flags` | 70 | `Context::new` sets NZCV in `spsr` | Refinement of `Context::new` |
+| `bounds-code-wraps` | 71 | Rule 1 adds `code_start` and `code_len` with a wrapping addition, so a code range that wraps is accepted | Refinement of `Bounds::new` |
+| `bounds-stack-aligned-8` | 71 | Rule 2 checks multiples of 8 instead of 16 | Refinement of `Bounds::new` |
+| `bounds-stack-before-code` | 71 | `Bounds::new` checks rule 2 before rule 1 | Refinement of `Bounds::new` |
+| `validate-sp-aligned-8` | 72 | Rule 4 checks a multiple of 8 instead of 16, so an unaligned stack pointer is accepted | Refinement of `Context::validate` |
+| `validate-sp-top-excluded` | 72 | Rule 4 refuses `sp` at `stack_start + stack_len` | Refinement of `Context::validate` |
+| `validate-pstate-before-sp` | 72 | `validate` checks rule 5 before rule 4 | Refinement of `Context::validate` |
+| `set-return-values-before-validate` | 73 | `set_return_values` writes `x0` and `x1` before `validate`, so a refused call changes them | Refinement of `Context::set_return_values` |
+| `set-return-registers-unchecked` | 73 | `set_return_registers` does not run `validate` | Refinement of `Context::set_return_registers` |
+| `set-return-registers-five` | 73 | `set_return_registers` writes `x0` to `x4` and leaves `x5` | Refinement of `Context::set_return_registers` |
 
 ### Specification mutations
 
