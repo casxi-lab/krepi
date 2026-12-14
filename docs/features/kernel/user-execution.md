@@ -7,7 +7,6 @@ modules:
   - kernel/src/address_space/asids.rs
   - kernel/src/address_space/directory.rs
   - kernel/src/address_space/pool.rs
-  - kernel/src/context.rs
   - kernel/arch/src/el0.rs
   - kernel/arch/src/el0.S
   - kernel/boards/qemu-virt/src/root.rs
@@ -21,7 +20,6 @@ tests:
   - kernel/src/address_space/tests/plan.rs
   - kernel/src/address_space/tests/pool.rs
   - kernel/src/address_space/tests/results.rs
-  - kernel/src/context.rs
   - kernel/arch/src/el0.rs
   - kernel/boards/qemu-virt/src/root/tests.rs
   - kernel/boards/qemu-virt/src/object_table/tests.rs
@@ -50,10 +48,11 @@ which the boot creates it.
 The address spaces and the values in this document are kernel state in
 EL1, owned by the kernel; no ASID, generation or table is an output to EL0.
 This feature does not write tables, which the page-tables component does;
-it does not keep the saved context of a thread, which the context
-component does; and it does not create, end or schedule processes, which
-the creation, lifecycle and scheduler components compose from its entries.
-The module of the core holds the values and the checks; the adapter `el0`
+it does not keep the saved context of a thread, which the
+[saved user context](context.md) feature does; and it does not create, end
+or schedule processes, which the creation, lifecycle and scheduler
+components compose from its entries. The module of the core holds the
+values and the checks; the adapter `el0`
 of the architecture crate holds the entry from EL0, the return to it and
 the EL0 controls, and a test image of QEMU virt boots the root at EL0 from
 its boot bundle. The default images do not enter EL0 yet.
@@ -202,8 +201,6 @@ gives as the class `DataAbort` with the cause `DataTranslation`.
   `segment`.
 - `kernel/src/address_space/directory.rs`: `Directory::parse`, `entry`,
   `capacity_record` and `root_plan`, and `BootInfo::new`.
-- `kernel/src/context.rs`: the saved context, so far with the fields and
-  offsets of the entry and the return.
 - `kernel/arch/src/el0.S` and `kernel/arch/src/el0.rs`: `__el0_entry`,
   `__el0_return`, the weak default `el0_dispatch`, `write_controls`,
   `load_kernel_tables`, `invalidate_asid` and `asid_fields`.

@@ -1,0 +1,7 @@
+# The fields of the bounds of a thread are private to the module context: a
+# struct literal of `Bounds` in another module does not compile, so only
+# `Bounds::new` builds one and every value keeps the ranges of rules 1 and 2.
+file = "kernel/src/lib.rs"
+find = "pub mod context;"
+replace = "pub mod context;\n\n/// Bounds with an empty code range, which no constructor checked.\npub fn forged() -> context::Bounds {\n    context::Bounds {\n        code_start: 0,\n        code_len: 0,\n        stack_start: 0,\n        stack_len: 0,\n    }\n}"
+error = "E0451"

@@ -87,6 +87,11 @@ New in krepi, and not taken from the CAS project:
   and `loop-through-mut-table`, which record further
   [code shapes](../domains/objects-capabilities/objects/proof.md#code-shapes)
   of the object-table module;
+- the 2 cases after `loop-through-mut-table` in `cases.json` and their
+  modules at the end of `src/lib.rs`: `u128-array-element` and
+  `align-attribute`, which record
+  [code shapes](../domains/boot-platform/context/proof.md#code-shapes)
+  of the context module;
 - the reviewed external types of `r7-private-enum`,
   `verification/externals/Qual/R7PrivateEnum/TypesExternal.lean`;
 - the definitions in `verification/Krepi/Qualification/Models/`
@@ -159,11 +164,14 @@ New in krepi, and not taken from the CAS project:
 - The 3 further modules of the object-table cases are appended after
   `repr_c_enum_buffer`: `generation_handle`, `nested_enum_payload` and
   `loop_through_mut_table`. Each defines the types it uses.
+- The 2 modules of the context cases are appended after
+  `loop_through_mut_table`: `u128_array_element` and `align_attribute`.
+  Each defines the types it uses.
 
 ### The cases
 
 `cases.json` keeps schema 1 and the formatting of the CAS project. Its
-cases are the 103 kept cases in the order of the CAS project, then the 43
+cases are the 103 kept cases in the order of the CAS project, then the 45
 new ones. In the CAS project the kept cases are 67 translated, 28 rejected and
 8 ill-typed (5 with their type errors in `Funs.lean`, 3 in `Types.lean`); 4
 have `opaque`, 2 `loop_sources`, 3 `models` and 3 `proof`. After the
@@ -200,14 +208,15 @@ of its own:
 | `r6-same-enum-name` | Ill-typed in `Check.lean`: the two `Discriminant` instances `instDiscriminantErrorIsize` cannot be imported together |
 | `r7-private-enum` | Ill-typed in `TypesExternal.lean`: the `discriminant` attribute rejects the private enumeration with `invalid scope` |
 
-The other new cases record shapes of the device-tree, page-table and
-object-table modules and constructs that the tools reject in them. Their
-expectations are what the same tools gave on `darwin-arm64` for the
-extraction with the arguments of the gate: the diagnostics, the external
-items and the loops. The qualification of the gate is the first to build
-the generated code of the device-tree cases that are translated; that of
-each page-table case, and of each object-table case that is translated,
-also built with `lake build --wfail` on `darwin-arm64`.
+The other new cases record shapes of the device-tree, page-table,
+object-table and context modules and constructs that the tools reject in
+them. Their expectations are what the same tools gave on `darwin-arm64`
+for the extraction with the arguments of the gate: the diagnostics, the
+external items and the loops. The qualification of the gate is the first
+to build the generated code of the device-tree cases that are translated;
+that of each page-table case, of each object-table case that is
+translated and of each context case also built with `lake build --wfail`
+on `darwin-arm64`.
 
 | Case | Shape | Expectation |
 | --- | --- | --- |
@@ -245,6 +254,8 @@ also built with `lake build --wfail` on `darwin-arm64`.
 | `generation-handle` | A handle with `#[repr(C)]` of a pool number, a slot number and a generation, taken by value, resolved against a table of two pools that holds a `&'a mut` slice for each, through a view that a function with the branches takes: the pool number compared exactly with the first pool number plus the place of the pool by `checked_add`, the slot number with the capacity and with the length of the slice, and the slot live when it is used at the generation of the handle | Translated, without external items or loops |
 | `nested-enum-payload` | An enumeration with data whose payload is an enumeration with data whose payload is a structure, all with `#[repr(C)]`, as the state of a slot holds its owner: the field of the elements of a `&mut` slice passed by value to a function that matches on it, written with the payloads of both levels built, and read back through both levels | Translated, without external items or loops |
 | `loop-through-mut-table` | A method of a buffer that takes a table of two `&'a mut` slices and a record of counts by `&mut` beside itself by `&mut`, empties itself in both outcomes and, unless armed, calls a method that takes it by `&` and holds a loop, which calls a method of the table with the record, whose `match` on the key gives one of the slices to a function that writes it and which adds to the record with `wrapping_add` | Translated, without external items; the loop of the write-back |
+| `u128-array-element` | Vector registers held as `u128` elements, as the saved user context holds `q0` to `q31`: a `Copy` structure whose array of 32 `u128` elements lies between `u64` fields, built with repeat expressions; an element read and written by a constant index through a field, the structure copied by assignment and the copy written, and an element compared with a `u128` literal | Translated, without external items or loops |
+| `align-attribute` | A `Copy` structure with `#[repr(C, align(16))]`, as the saved user context is aligned for the stores of 128 bits: built from its arguments with a repeat expression, written through its fields, and checked by a function of comparisons on its fields that returns `bool` | Translated, without external items or loops |
 
 `r6-same-enum-name` has a form that no case of the CAS project has: its
 `start_from` is empty and its `parts` list two modules, each with its own

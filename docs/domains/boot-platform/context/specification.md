@@ -111,10 +111,10 @@ values that the other modules share. `Context` has the nine fields of the
 [layout](contract.md#layout) in its order, and `Context.withResults` is the
 write phase of the two write entries: it replaces `x0` and the registers
 after it by the given values and keeps every other field. `Error` has the
-five variants of `context::Error` in the order of the rules that give them,
-with `Error.name` for the vectors. `Bounds` holds the start and the length
-of the two ranges; the type admits any four values, since the private
-fields of the Rust type are a guard of the proof path
+five variants of `context::ContextError` in the order of the rules that
+give them, with `Error.name` for the vectors. `Bounds` holds the start and
+the length of the two ranges; the type admits any four values, since the
+private fields of the Rust type are a guard of the proof path
 ([compile-time guards](proof.md#compile-time-guards)), and
 `Bounds.WellFormed` states what `Bounds::new` admits. `USER_PSTATE` is
 `0x340`, `NZCV_MASK` `0xf000_0000`, `DEFAULT_FPCR` and `DEFAULT_FPSR` 0, and
@@ -391,7 +391,7 @@ definitions below `Krepi.Spec.Context` that state it:
 | 67 | `context::Context` with its offset constants | `Context`; `Field` with `Field.offset`, `Field.bytes`, `Field.registerBytes`, `Field.registers`; `CONTEXT_SIZE`, `CONTEXT_ALIGN` |
 | 68 | `USER_PSTATE`, `NZCV_MASK`, `DEFAULT_FPCR`, `DEFAULT_FPSR` | The constants of the same names |
 | 69 | `Context::new` | `Context.new` |
-| 70 | `Bounds::new` with `Bounds` and `Error` | `Bounds.new` with `codeRangeOk`, `stackRangeOk` and `rangeEnd`; `Bounds`; `Error` |
+| 70 | `Bounds::new` with `Bounds` and `ContextError` | `Bounds.new` with `codeRangeOk`, `stackRangeOk` and `rangeEnd`; `Bounds`; `Error` |
 | 71 | `Context::validate` | `Context.validate` with `pcOk`, `spOk` and `pstateOk` |
 | 72 | `set_return_values`, `set_return_registers` | `Context.setReturnValues`, `Context.setReturnRegisters`, with `Context.withResults` |
 | 73 | `__fpsimd_save`, `__fpsimd_restore` | `Cpu.save`, `Cpu.restore` of the model, with `Cpu`, `UserRegs`, `Phase`, `fpen`, `withFpen` |

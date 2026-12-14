@@ -389,9 +389,9 @@ qualification cases that record the outcome of the shape in
 9. **Error types.** `Error` and `PlanError` keep the names that the
    contract fixes; the functions return `Result` with one of them and
    propagate errors with `?` without a conversion (`error-conversion`).
-   Other components name an enumeration `Error` too, so no Lean module
-   imports the generated definitions of this target together with those of
-   such a target
+   The name of each enumeration is unique among the enumerations of all
+   the targets, so no enumeration of another target is named `Error` or
+   `PlanError`
    ([R6](../../../conventions/provable-subset.md#r6-enumeration-names-across-targets),
    `r6-same-enum-name`).
 10. **One shape for every board.** The Pi 5 and QEMU virt differ in the

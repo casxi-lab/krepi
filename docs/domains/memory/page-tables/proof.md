@@ -456,9 +456,9 @@ qualification cases that record the outcome of the shape in
    are two enumerations with the names that the contract gives their
    variants and names of their own, unlike the `Error` and `PlanError` of
    the fdt target; the functions return `Result` with one of them and
-   propagate errors with `?` without a conversion (`error-conversion`). No
-   Lean module imports the generated definitions of this target together
-   with those of another target that names an enumeration the same
+   propagate errors with `?` without a conversion (`error-conversion`).
+   The name of each enumeration is unique among the enumerations of all
+   the targets
    ([R6](../../../conventions/provable-subset.md#r6-enumeration-names-across-targets),
    `r6-same-enum-name`).
 10. **One shape for every board.** QEMU virt and the Pi 5 differ in the

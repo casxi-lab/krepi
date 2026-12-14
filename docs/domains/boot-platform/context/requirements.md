@@ -1,5 +1,6 @@
 ---
-features: none
+features:
+  - krepi.kernel.context
 ---
 
 # Context requirements
@@ -9,8 +10,9 @@ The observable behaviour of the `context` component of the
 thread, its initial value, its validation before every return to EL0, the
 results that a call writes into it, and the save and restore of the FP/SIMD
 and TLS registers of EL0. The rules that its code and tests follow are in
-the [contract](contract.md). No feature document covers the component, so
-the metadata lists none.
+the [contract](contract.md), and the
+[saved user context](../../../features/kernel/context.md) feature documents
+what krepi provides of it.
 
 ## Sources
 
@@ -45,9 +47,9 @@ the metadata lists none.
   core alone, which every model shares. Only the 8 GB model is run on a
   board in release 0.1; the other four are not run on a board in that
   release.
-- **Host.** The host tests of the module `context` of the core (planned)
-  run on the development host and in CI, with the frozen vectors and the
-  tests that the [contract](contract.md#testing-obligations) adds.
+- **Host.** The host tests of the module `context` of the core run on the
+  development host and in CI, with the frozen vectors and the tests that
+  the [contract](contract.md#testing-obligations) adds.
 - One CPU: no requirement here covers a thread that moves from one CPU to
   another.
 
@@ -65,16 +67,17 @@ original. The criterion: the size, the alignment and each offset equal
 those of the contract at compile time, and the frozen vectors of the
 layout hold.
 
-- **Examples.** None: no feature document covers the component.
+- **Examples.**
+  [ex1](../../../features/kernel/context.md#ex1-the-layout-of-the-saved-context)
 - **Entry points.** `context::Context` with the offset constants of its
-  fields (planned).
+  fields.
 - **Contract.** [Layout](contract.md#layout).
 - **Specification.** [CTX-R01](specification.md#ctx-r01) of the specification.
 - **Proof path.** The target `context`, registered as planned
   ([proof path](proof.md#context)); the offsets that the assembly takes
   from the constants are fixed by their compile-time assertions.
-- **Evidence.** The constant assertions of the module `context` (planned),
-  which every build checks, and the frozen vectors `cx-02` and `cx-04` as
+- **Evidence.** The constant assertions of the module `context`, which
+  every build checks, and the frozen vectors `cx-02` and `cx-04` as
   host tests. They show the layout of the type; that the assembly reads and
   writes the fields at these offsets is shown on QEMU virt by the evidence
   of CTX-R06.
@@ -94,9 +97,10 @@ of a destroyed one. The criterion: the frozen vectors hold, and on QEMU
 virt a new process finds these values in its registers at its first
 instruction.
 
-- **Examples.** None: no feature document covers the component.
+- **Examples.**
+  [ex2](../../../features/kernel/context.md#ex2-the-initial-context-of-a-thread)
 - **Entry points.** `Context::new`, `context::USER_PSTATE`, `DEFAULT_FPCR`
-  and `DEFAULT_FPSR` (planned).
+  and `DEFAULT_FPSR`.
 - **Contract.** [Initial context](contract.md#initial-context).
 - **Specification.** [CTX-R02](specification.md#ctx-r02) of the specification.
 - **Proof path.** The target `context`, registered as planned ([proof path](proof.md#context)).
@@ -122,8 +126,12 @@ Each refusal names the first broken rule in this order and changes
 nothing. The criterion: the frozen vectors hold, among them both ends of
 each range and each single bit of the SPSR outside NZCV.
 
-- **Examples.** None: no feature document covers the component.
-- **Entry points.** `Bounds::new` and `Context::validate` (planned).
+- **Examples.**
+  [ex3](../../../features/kernel/context.md#ex3-a-code-range-that-reaches-the-end-of-64-bits-is-refused),
+  [ex4](../../../features/kernel/context.md#ex4-the-last-instruction-of-the-code-range),
+  [ex5](../../../features/kernel/context.md#ex5-the-top-of-the-stack-lies-in-the-range) and
+  [ex6](../../../features/kernel/context.md#ex6-nzcv-and-nothing-else)
+- **Entry points.** `Bounds::new` and `Context::validate`.
 - **Contract.** [Validation](contract.md#validation) and
   [Check and execute](contract.md#check-and-execute).
 - **Specification.** [CTX-R03](specification.md#ctx-r03) of the specification.
@@ -141,8 +149,9 @@ thread does not run at EL0 again. The criterion: on QEMU virt, three cases
 each give the saved context of a thread an illegal PC, SP or PSTATE before
 its return, and no instruction of the thread executes afterwards.
 
-- **Examples.** None: no feature document covers the component.
-- **Entry points.** `Context::validate` (planned), with the return to EL0
+- **Examples.**
+  [ex6](../../../features/kernel/context.md#ex6-nzcv-and-nothing-else)
+- **Entry points.** `Context::validate`, with the return to EL0
   that the address-space component of the
   [memory](../../memory/README.md) domain governs (planned).
 - **Contract.** [Validation](contract.md#validation).
@@ -165,9 +174,10 @@ and, when that fails, returns the error and changes no field. The
 criterion: the frozen vectors hold, with every other field unchanged bit
 for bit after each write and every field unchanged after each refusal.
 
-- **Examples.** None: no feature document covers the component.
+- **Examples.**
+  [ex7](../../../features/kernel/context.md#ex7-the-results-of-a-call)
 - **Entry points.** `Context::set_return_values` and
-  `set_return_registers` (planned).
+  `set_return_registers`.
 - **Contract.** [Results of a call](contract.md#results-of-a-call) and
   [Check and execute](contract.md#check-and-execute).
 - **Specification.** [CTX-R05](specification.md#ctx-r05) of the specification.
@@ -190,7 +200,7 @@ by timer interrupts compare, in each of a fixed number of rounds, every one
 of these registers with values that they compute from the round alone, and
 every comparison holds.
 
-- **Examples.** None: no feature document covers the component.
+- **Examples.** None of its own.
 - **Entry points.** `__fpsimd_save` and `__fpsimd_restore` in
   `kernel/arch/src/fpsimd.S` (planned), with the entry from EL0 and the
   return to it that the address-space component governs (planned).
@@ -218,7 +228,7 @@ FP/SIMD instruction in it traps with the exception class `0x07`, and it is
 instruction in EL1 code after an entry from EL0 takes the trap, and the
 threads of CTX-R06 execute FP/SIMD instructions at EL0 without one.
 
-- **Examples.** None: no feature document covers the component.
+- **Examples.** None of its own.
 - **Entry points.** `__fpsimd_save` and `__fpsimd_restore` (planned).
 - **Contract.** [FP/SIMD and TLS state](contract.md#fpsimd-and-tls-state).
 - **Specification.** [CTX-R07](specification.md#ctx-r07) of the

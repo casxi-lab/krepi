@@ -23,7 +23,7 @@ names the module of each role. Each is named here by its role, and the
 | Page-table logic | Building and changing translation tables: descriptors, attributes, address arithmetic and how each write changes the mapping; the stores into live tables and the barrier, cache and TLB instructions are in adapters |
 | Objects | The object table: slots, generations, boot-time capacities, metadata quotas and write-set transactions |
 | Address spaces | The ASIDs of the address spaces of processes with their release plans, the table pool, the EL0 layout and the range check of user buffers, the classes of exceptions and user faults, and the boot-bundle directory with the plan of the root and its boot information; the entry from EL0, the return to it and the register writes are in adapters |
-| Context `validate` | The validation of a thread's saved user context before the kernel restores it |
+| Context | The saved user context of a thread: its layout, its initial value, its validation before the kernel restores it and the write of the results of a call; the save and restore of its FP/SIMD and TLS registers are in adapters |
 | Scheduling ledger | The budget ledger of scheduling: budgets, charges and replenishment, apart from run-queue selection and preemption |
 | Capabilities | Per-process capability tables: lookup, copy, delegation and revocation |
 | IPC | Call, receive and reply, one-shot reply rights, capability transfer and budget lending |
@@ -406,8 +406,12 @@ pub mod capabilities {
 }
 ```
 
-**Alternative.** The name of an enumeration is unique among the targets
-whose generated code one Lean module may import together.
+**Alternative.** The name of an enumeration is unique among the
+enumerations of all the targets. Keeping two targets apart in the Lean
+modules that import them is not enough: the merge of the gate checks the
+public constants of the base rounds of all lanes together
+([shards and merge](../formal-verification.md#shards-and-merge)), so two
+enumerations of one name clash there even when no proof imports both.
 
 ```rust
 pub mod objects {

@@ -2235,6 +2235,30 @@
       "loop_sources": [
         "loop_through_mut_table.Buffer.write_back_loop src/lib.rs"
       ]
+    },
+    {
+      "name": "u128-array-element",
+      "module": "Qual.U128ArrayElement",
+      "start_from": [
+        "crate::u128_array_element"
+      ],
+      "expect": "translated",
+      "diagnostics": [],
+      "external_functions": [],
+      "external_types": [],
+      "loop_sources": []
+    },
+    {
+      "name": "align-attribute",
+      "module": "Qual.AlignAttribute",
+      "start_from": [
+        "crate::align_attribute"
+      ],
+      "expect": "translated",
+      "diagnostics": [],
+      "external_functions": [],
+      "external_types": [],
+      "loop_sources": []
     }
   ]
 }

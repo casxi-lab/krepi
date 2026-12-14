@@ -11459,3 +11459,83 @@ pub mod loop_through_mut_table {
         }
     }
 }
+
+/// Vector registers held as `u128` elements, as the saved user context of
+/// a thread holds `q0` to `q31`: a `Copy` structure whose array of 32 `u128`
+/// elements lies between `u64` fields, built with repeat expressions of
+/// `u128` and `u64` zeros; functions read and write an element by a
+/// constant index and through a field, copy the structure by assignment and
+/// write the copy, and compare an element with a `u128` literal.
+pub mod u128_array_element {
+    /// The vector registers between two words, in the order of a saved
+    /// context.
+    #[derive(Clone, Copy)]
+    pub struct Registers {
+        pub x: [u64; 4],
+        pub q: [u128; 32],
+        pub fpcr: u64,
+    }
+
+    /// The registers with every element 0 and `fpcr` as given.
+    pub fn new(fpcr: u64) -> Registers {
+        Registers {
+            x: [0; 4],
+            q: [0; 32],
+            fpcr,
+        }
+    }
+
+    /// Writes `value` into the last vector register.
+    pub fn set_last(registers: &mut Registers, value: u128) {
+        registers.q[31] = value;
+    }
+
+    /// The first vector register.
+    pub fn first(registers: &Registers) -> u128 {
+        registers.q[0]
+    }
+
+    /// Whether the last vector register holds every bit of 128.
+    pub fn last_is_all_ones(registers: &Registers) -> bool {
+        registers.q[31] == 0xffff_ffff_ffff_ffff_ffff_ffff_ffff_ffff
+    }
+
+    /// A copy of `registers` whose first vector register is `value`, with
+    /// the first vector register of the original, which the write of the
+    /// copy leaves unchanged.
+    pub fn copied(registers: &Registers, value: u128) -> (Registers, u128) {
+        let mut copy = *registers;
+        copy.q[0] = value;
+        (copy, registers.q[0])
+    }
+}
+
+/// A structure with `#[repr(C, align(16))]`, as the saved user context of a
+/// thread is aligned for the stores of 128 bits at EL1: `Copy`, built from
+/// its arguments with a repeat expression, written through its fields, and
+/// checked by a function of comparisons on its fields that returns `bool`.
+pub mod align_attribute {
+    /// Four general registers and a stack pointer, aligned to 16 bytes.
+    #[derive(Clone, Copy)]
+    #[repr(C, align(16))]
+    pub struct Aligned {
+        pub x: [u64; 4],
+        pub sp: u64,
+    }
+
+    /// The value with every register 0 and `sp` as given.
+    pub fn new(sp: u64) -> Aligned {
+        Aligned { x: [0; 4], sp }
+    }
+
+    /// Writes `first` and `second` into the first two registers.
+    pub fn set_results(aligned: &mut Aligned, first: u64, second: u64) {
+        aligned.x[0] = first;
+        aligned.x[1] = second;
+    }
+
+    /// Whether `sp` is a multiple of 16 and at most `top`.
+    pub fn sp_ok(aligned: &Aligned, top: u64) -> bool {
+        aligned.sp % 16 == 0 && aligned.sp <= top
+    }
+}

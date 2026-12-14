@@ -1002,7 +1002,7 @@ its spawn controller refused a request in nine ways. Here:
 | `GenerationExhausted` | Moved to the page-tables component: the generations of the owner identities of page allocations; a creation takes no page of the page ownership table at run time |
 | `Page(_)` | Rewritten: `OutOfPages` of the VM component, a page pool with fewer free frames than the private pages of the image; `OutOfMemory` and `MetadataExhausted` of the page ownership table stop the boot only |
 | `Object(_)` | Not kept as a wrapper: the errors of the objects and capabilities components that this page meets are returned as they are |
-| `InvalidContext` | Moved to the context component: `context::Error`; the initial context of a creation passes `validate` by the checks of this page |
+| `InvalidContext` | Moved to the context component: `context::ContextError`; the initial context of a creation passes `validate` by the checks of this page |
 | A missing right, `PERMISSION_DENIED` | Moved to the capabilities component: `PermissionDenied` of the lookup; CREATE on another process is `NotOwnProcess` |
 | An invalid handle or transaction, `INVALID_HANDLE` | Moved to the capabilities component: the errors of the lookup; a creation that is not staged is `NotStaged` |
 | An authority that no longer exists, `OBJECT_GONE` | Moved to the objects component: `StaleReference`, a capability whose process has been reaped |

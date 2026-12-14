@@ -19,9 +19,8 @@ of the code against it.
 
 ## Terms
 
-- **Saved context.** `context::Context`, so far with the fields of the
-  entry from EL0 and of the return to it: the user context of one
-  thread as the kernel holds it while the thread does not execute at EL0:
+- **Saved context.** `context::Context`: the user context of one thread as
+  the kernel holds it while the thread does not execute at EL0:
   `x0` to `x30`, `SP_EL0`, the return address and status in `ELR_EL1` and
   `SPSR_EL1`, `TPIDR_EL0`, `TPIDRRO_EL0`, `q0` to `q31`, FPCR and FPSR, in
   the [layout](#layout).
@@ -35,7 +34,7 @@ of the code against it.
   `ERET`.
 - **Current thread.** The thread that a CPU runs, whose context an entry
   from EL0 on that CPU saves.
-- **Bounds.** `context::Bounds` (planned): the code range
+- **Bounds.** `context::Bounds`: the code range
   `[code_start, code_start + code_len)` and the stack range
   `[stack_start, stack_start + stack_len]` of a thread, against which
   `validate` checks a context. The
@@ -56,9 +55,8 @@ of the code against it.
 
 ## Entry points
 
-The entries of the core are in the module `context` of `krepi-kernel`, so
-far its value type and the offsets of the fields of the entry and the
-return; the adapter is the module `fpsimd` of `krepi-arch` (planned).
+The entries of the core are in the module `context` of `krepi-kernel`; the
+adapter is the module `fpsimd` of `krepi-arch` (planned).
 The core has seven entries: the value type `Context` with the constants of
 its layout, the constants of its values, `Context::new`, `Bounds::new`,
 `Context::validate`, `Context::set_return_values` and
@@ -66,12 +64,12 @@ its layout, the constants of its values, `Context::new`, `Bounds::new`,
 
 | Entry point | Kind | Called by | Rules |
 | --- | --- | --- | --- |
-| `context::Context` with the offset constants of its fields: so far `x`, `sp`, `elr` and `spsr`, which the entry and the return of the [address-space](../../memory/address-space/contract.md#entry-and-return) component store and load | Value type and constants, host-testable | The modules of the core above it that hold or pass the saved context of a thread (planned); until they exist, the test image `root-boot` of QEMU virt, which writes the root's initial context; `krepi_arch::fpsimd` (planned) and the entry from EL0 and the return to EL0 of `krepi_arch`, for the offsets | [Layout](#layout) |
-| `context::USER_PSTATE`, `NZCV_MASK`, `DEFAULT_FPCR` and `DEFAULT_FPSR` (planned) | Constants, host-testable | The entries of this page; the module `creation` of the core (planned) | [Initial context](#initial-context), [Validation](#validation) |
-| `Context::new` (planned) | Function that writes nothing, host-testable | The module `creation` of the core (planned), for each new thread, the first thread of the first process at boot among them | [Initial context](#initial-context) |
-| `Bounds::new` (planned), with the value types `context::Bounds` and `context::Error` | Function that writes nothing, host-testable | The callers of `validate`, `set_return_values` and `set_return_registers`, with the code and stack ranges of the thread that the [address-space](../../memory/address-space/contract.md#el0-address-layout) component gives | [Validation](#validation) |
-| `Context::validate` (planned) | Read entry, host-testable | The return to EL0, for the saved context of the thread that is to run, before the restore, by the module that the [address-space](../../memory/address-space/contract.md#entry-and-return) component names as the composer of the return (planned); the module `creation` of the core (planned), for an initial context | [Validation](#validation) |
-| `Context::set_return_values` and `Context::set_return_registers` (planned) | Write entries, host-testable | A completer: the module `dispatch` of the core (planned), which the [dispatch](../../runtime-sdk/dispatch/contract.md#results) component governs, for a call that returns at once; the modules of the core that complete wait records (planned), in their own transactions | [Results of a call](#results-of-a-call) |
+| `context::Context` with the offset constants of its fields, which the entry and the return of the [address-space](../../memory/address-space/contract.md#entry-and-return) component and the adapter store and load | Value type and constants, host-testable | The modules of the core above it that hold or pass the saved context of a thread (planned); until they exist, the test images of QEMU virt that run processes at EL0, which hold their saved contexts; `krepi_arch::fpsimd` (planned) and the entry from EL0 and the return to EL0 of `krepi_arch`, for the offsets | [Layout](#layout) |
+| `context::USER_PSTATE`, `NZCV_MASK`, `DEFAULT_FPCR` and `DEFAULT_FPSR` | Constants, host-testable | The entries of this page; the module `creation` of the core (planned); until it exists, the board crates, for the contexts that their boot and their test images build and check (planned) | [Initial context](#initial-context), [Validation](#validation) |
+| `Context::new` | Function that writes nothing, host-testable | The module `creation` of the core (planned), for each new thread, the first thread of the first process at boot among them; until it exists, the board crates, for the threads that their boot and their test images create (planned) | [Initial context](#initial-context) |
+| `Bounds::new`, with the value types `context::Bounds` and `context::ContextError` | Function that writes nothing, host-testable | The callers of `validate`, `set_return_values` and `set_return_registers`, with the code and stack ranges of the thread that the [address-space](../../memory/address-space/contract.md#el0-address-layout) component gives | [Validation](#validation) |
+| `Context::validate` | Read entry, host-testable | The return to EL0, for the saved context of the thread that is to run, before the restore, by the module that the [address-space](../../memory/address-space/contract.md#entry-and-return) component names as the composer of the return (planned); the module `creation` of the core (planned), for an initial context; until they exist, the board crates, for the returns that their boot and their test images compose and the threads that they create (planned) | [Validation](#validation) |
+| `Context::set_return_values` and `Context::set_return_registers` | Write entries, host-testable | A completer: the module `dispatch` of the core (planned), which the [dispatch](../../runtime-sdk/dispatch/contract.md#results) component governs, for a call that returns at once; the modules of the core that complete wait records (planned), in their own transactions; until they exist, the test images of the board crates, which complete the calls of their processes (planned) | [Results of a call](#results-of-a-call) |
 | `__fpsimd_save` and `__fpsimd_restore` in `kernel/arch/src/fpsimd.S` (planned) | Assembly routines | `__fpsimd_save`: the entry from EL0 of `krepi_arch` (planned), after it saved the general registers and before any Rust code; `__fpsimd_restore`: the return to EL0 of `krepi_arch` (planned), after `validate` passed for the context and the address space of its process is loaded, before the general registers are loaded | [FP/SIMD and TLS state](#fpsimd-and-tls-state) |
 
 ## Extractability
@@ -81,9 +79,11 @@ The module `context` of the core, in `kernel/src/context.rs`, follows the
 layout with its constants, the initial context, the bounds, `validate`
 and the write of results. It is in layer 1 of the
 [module order](../../../architecture.md#module-order-in-the-core) and
-refers to no other module of the core. Its items are `pub(crate)` except
-the rows of the entry table that the architecture crate calls, with the
-value types that those rows take and return
+refers to no other module of the core. Every row of the entry table that
+it holds is `pub`, with the value types that the rows take and return: the
+architecture crate takes the offsets of the layout, and the board crates
+are to call the entries for the threads that their boot and their test
+images create and run, until the modules of the core above it do
 ([provable core](../../../architecture.md#the-provable-core)). It touches
 no register and defines no callback for a hardware action.
 
@@ -105,9 +105,7 @@ bytes, of 816 bytes. Each offset is a constant of the module, `OFFSET_`
 followed by the name of the field in upper case, such as `OFFSET_ELR`.
 Constant assertions fix the size, the alignment and every
 offset, and the assembly of the save, of the restore and of the entry and
-return takes the offsets from these constants. So far the module holds the
-first four fields, 272 bytes, whose assertions fix their offsets and the
-alignment; the other fields, the size and its assertion are planned.
+return takes the offsets from these constants.
 
 | Offset | Field | Bytes | Content |
 | ---: | --- | ---: | --- |
@@ -173,7 +171,8 @@ thread takes the slot of a destroyed one.
 [address-space](../../memory/address-space/contract.md#el0-address-layout)
 component gives the ranges, inside the EL0 window of the process; these
 entries do not check the window themselves. The rules, in the order in
-which the entries check them, each with its error of `context::Error`:
+which the entries check them, each with its error of
+`context::ContextError`:
 
 | Rule | Statement | Error | Entry |
 | ---: | --- | --- | --- |
@@ -335,11 +334,10 @@ of the address-space component accounts for.
 
 ## Testing obligations
 
-- The host tests of the module `context`, with its entries (planned), hold
-  the frozen vectors of [Legacy test vectors](#legacy-test-vectors), each
-  case with its expected output, and write their results for the
-  comparison with the specification
-  ([host results](../../../formal-verification.md#host-results)).
+- The host tests of the module `context` hold the frozen vectors of
+  [Legacy test vectors](#legacy-test-vectors), each case with its expected
+  output, and write their results for the comparison with the
+  specification ([host results](../../../formal-verification.md#host-results)).
 - The constant assertions of the module fix the size, the alignment and
   every offset of [Layout](#layout); the assembly takes the offsets from
   the constants, so a change of the layout that the assembly does not
@@ -371,15 +369,18 @@ of the address-space component accounts for.
 ## Open obligations
 
 The seven entries of the module `context` are those that the
-[specification](specification.md) of the component covers, so they have no
-row here: the planned target `context` of its [proof path](proof.md) is to
-prove the functions and the constants that they read, and the constant
-assertions fix the offsets of the layout; a later entry of the module gets
-a row. The table lists the obligations of the adapter `fpsimd`: its two
+[specification](specification.md) of the component covers: the planned
+target `context` of its [proof path](proof.md) is to prove the functions
+and the constants that they read, and the constant assertions fix the
+offsets of the layout. Until the target lists the functions that it proves
+and reaches, the first row covers the module; the refinement proof of the
+target removes it, and a later entry of the module gets a row of its own.
+The other rows list the obligations of the adapter `fpsimd`: its two
 routines, each rule of the saved and restored state, its assembly and code.
 
 | Obligation | Kind | Verified state | Carrier | Stage | Test |
 | --- | --- | --- | --- | --- | --- |
+| `kernel/src/context.rs` | `code` | Neither | The refinement proof of the target context | `0.1` | - |
 | `kernel/arch/src/fpsimd.S#__fpsimd_save` (planned) | `assembly` | Writes the saved user context that the context logic describes, its `q0` to `q31`, FPCR, FPSR and `TPIDR_EL0`, and writes `CPACR_EL1` | The proof of contexts, user copies and the private VM | `0.2` | - |
 | `kernel/arch/src/fpsimd.S#__fpsimd_restore` (planned) | `assembly` | Reads the saved user context that the context logic describes, and writes `CPACR_EL1` and the FP/SIMD and TLS registers of EL0 | The proof of contexts, user copies and the private VM | `0.2` | - |
 | `kernel/arch/src/fpsimd.S#save-fp` (planned) | `register-state` | Writes the saved user context that the context logic describes | The proof of the register state that exception entry and return save, restore and clear | `0.2` | - |
