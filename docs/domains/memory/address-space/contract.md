@@ -616,7 +616,7 @@ Abort, is bits 0 to 5 of the `ISS`.
 | `Undefined` | 6 | `EC` `0x00` | `UDF` |
 | `TrappedAccess` | 7 | `EC` `0x18`, or `EC` `0x01` with `TI` `0b00` | A read of `PMCCNTR_EL0` |
 | `Breakpoint` | 8 | `EC` `0x3c` | `BRK #0x76` |
-| `Other` | 9 | Any other `EC`, and `EC` `0x20` or `0x24` with any other fault status code: an address size fault, an access flag fault, a synchronous External abort or a TLB conflict; and a saved context that `validate` refuses at a return | An FP/SIMD instruction after a test image has cleared `CPACR_EL1.FPEN` for the thread, `EC` `0x07`, which only a test image can cause |
+| `Other` | 9 | Any other `EC`, and `EC` `0x20` or `0x24` with any other fault status code: an address size fault, an access flag fault, a synchronous External abort or a TLB conflict; and a saved context that `validate` refuses at a return | A software step before the first instruction of the thread, after a test image has set `MDSCR_EL1.SS`, `EC` `0x32`, which only a test image can cause |
 
 - **Handling.** Release 0.1 has no fault handler of a thread, so every user
   fault ends the process of the thread as faulted, with a fault record, by
@@ -1108,7 +1108,7 @@ The component leaves no other choice open.
 | The record `Space` of each process, its ASID token | Per-process | The token of the process | The write-back of the creation that gives it, or of the reclamation that releases it | Under the token of the process |
 | The table set of the lower tables of each process, its descriptors and its record of tables in use | Per-process | The token of the process; during `clone_kernel_from`, also the token of the kernel tables, for the source | The `Sync` that ends each plan | By that `Sync`; a CPU relies on the set only after its write of `TTBR0_EL1` and `ISB` |
 | `TTBR0_EL1` | Per-CPU | The executing CPU: `__el0_return` and `load_kernel_tables` | The `ISB` after the write | `none`: each CPU has its own |
-| `CNTKCTL_EL1`, `PMUSERENR_EL0`, `MDSCR_EL1` and the eight EL0 bits of `SCTLR_EL1` | Per-CPU | The executing CPU; only `write_controls` writes them, once | The `ISB` after `write_controls` | `none`: each CPU has its own |
+| `CNTKCTL_EL1`, `PMUSERENR_EL0`, `MDSCR_EL1` and the eight EL0 bits of `SCTLR_EL1` | Per-CPU | The executing CPU; in the kernel only `write_controls` writes them, once; a test image may set `MDSCR_EL1.SS` for one software step and then restore the value of `write_controls` | The `ISB` after `write_controls` | `none`: each CPU has its own |
 | The current thread of each CPU, in the record of the CPU | Per-CPU | Its CPU: the composer of the return writes it, and `__el0_entry` reads it; until that record exists, `__el0_return` writes the word `__el0_current` of `el0.S`, for the boot CPU alone | The write of the composer before `__el0_return`; for the word, its write in `__el0_return` | `none`: each CPU has its own |
 | The kernel stack and the emergency stack of each CPU | Per-CPU | Its CPU | - | `none` |
 | The directory, the capacity record and the boot information | Shared, read-only after boot | The boot CPU, which checks and writes them before the first entry from EL0 | The return of `Directory::parse`; the write of the boot information before its page is mapped | Once, before the secondary CPUs start; they never change afterwards |
@@ -1153,7 +1153,7 @@ TLB entries that an invalidation removes in those of the
   `InstructionAbort` by an execution of a data page; `PcAlignment` by a
   branch to an address that is not a multiple of 4; `TrappedAccess` by a
   read of `CNTP_CTL_EL0`; `Breakpoint` by `BRK`; `Unknown` by `UDF`;
-  `Other` by the FP/SIMD case of its cause; and `Irq` by an IRQ of the
+  `Other` by the software step of its cause; and `Irq` by an IRQ of the
   timer that interrupts a loop at EL0. It also takes the case of each cause
   of [User faults](#user-faults). For each it checks the class, and for
   each user fault the cause, the fault record and that the process does not
