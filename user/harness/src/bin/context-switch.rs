@@ -13,15 +13,15 @@
 //! record of [`round_record`] for its number and the round, and a routine
 //! loads `q0` to `q31`, FPCR, FPSR, `TPIDR_EL0`, `SP_EL0`, `NZCV` and `x0`
 //! to `x30` from it. An even round ends with `YIELD`, whose `x7` and `x8`
-//! the record holds; an odd round first calls `SPIN`, which arms the timer
-//! and gives `TPIDRRO_EL0` the value 0, and then waits in a loop that reads
-//! `TPIDRRO_EL0` into `x30` until it is no longer 0, which the image makes
-//! it at the timer interrupt. When the other process has run and the round
-//! resumes, the routine stores every register, `TPIDRRO_EL0` among them,
-//! and compares each word with the record in assembly, so the expected
-//! values never come from the kernel. After the rounds the process reports
-//! `first-clear`, `first-defaults` and `round-compare` and ends with
-//! `EXIT`. On the host it is an empty program.
+//! the record holds; an odd round first calls `SPIN` with the address of a
+//! branch to itself, which arms the timer, then loads the registers and
+//! waits in that branch until the timer interrupt, at which the image moves
+//! the saved return address past it. When the other process has run and the
+//! round resumes, the routine stores every register, `TPIDRRO_EL0` among
+//! them, and compares each word with the record in assembly, so the
+//! expected values never come from the kernel. After the rounds the process
+//! reports `first-clear`, `first-defaults` and `round-compare` and ends
+//! with `EXIT`. On the host it is an empty program.
 
 #![cfg_attr(target_os = "none", no_std, no_main)]
 
@@ -78,8 +78,9 @@ mod switch {
         /// into `ACTUAL` and returns the words of `ACTUAL` that differ from
         /// `EXPECTED`. It keeps the registers that the C ABI keeps.
         fn switch_yield() -> u64;
-        /// As [`switch_yield`], with a wait until `TPIDRRO_EL0` is no
-        /// longer 0, its value in `x30`, instead of the call.
+        /// As [`switch_yield`], with the call `SPIN` before the loads, which
+        /// gives the image the address of a branch to itself, and a wait in
+        /// that branch instead of the call `YIELD`.
         fn switch_wait() -> u64;
     }
 
@@ -264,10 +265,17 @@ mod switch {
         svc #0
         STORE
 
+        // SPIN with the address of the branch to itself in x0, then the
+        // registers of the round and the wait in that branch, which the
+        // image ends at the timer interrupt by moving the saved return
+        // address past it.
         FUNCTION switch_wait
+        adr x0, 1f
+        mov x7, #{version}
+        mov x8, #{spin}
+        svc #0
         LOAD
-    1:  mrs x30, tpidrro_el0
-        cbz x30, 1b
+    1:  b 1b
         STORE
         "#,
         first = sym FIRST,
@@ -276,6 +284,8 @@ mod switch {
         expected = sym EXPECTED,
         actual = sym ACTUAL,
         words = const ROUND_WORDS,
+        version = const VERSION,
+        spin = const SPIN,
     );
 
     /// The call `NUMBER`: the number of the process, 0 or 1, which the
@@ -328,11 +338,12 @@ mod switch {
             unsafe { (&raw mut EXPECTED).write(Record(round_record(process, round))) };
             let odd = !round.is_multiple_of(2);
             let differ = if odd {
-                call(SPIN, 0, 0);
                 // SAFETY: the routine keeps what the C ABI keeps and its
-                // stack pointer; it writes only `ACTUAL`, `STACK` and the 16
-                // bytes below the stack pointer of the round, which lie in
-                // the stack below the frames of the program.
+                // stack pointer; the call `SPIN` that it makes first changes
+                // only `x0` to `x5`, `x7` and `x8`, which the C ABI does not
+                // keep; it writes only `ACTUAL`, `STACK` and the 16 bytes
+                // below the stack pointer of the round, which lie in the
+                // stack below the frames of the program.
                 unsafe { switch_wait() }
             } else {
                 // SAFETY: as for `switch_wait`.

@@ -13,15 +13,19 @@
 //! context. It publishes the code of the RX segment, sets the interrupts up
 //! with the timer stopped and enters process 0; process 1 runs first when
 //! process 0 yields, with the registers of process 0 on the CPU. `NUMBER`
-//! writes the number of the process with `set_return_registers`. A round of
-//! a process ends with `YIELD` when it is even and with the timer interrupt
-//! when it is odd: `SPIN` writes 0 into the `tpidrro` of its saved context
-//! and arms the timer for one period of [`TIMER_RATE`], and the process
-//! waits until `TPIDRRO_EL0` is no longer 0. At the end of round `r` of
-//! process `p` the image writes the `tpidrro` of the saved context with the
-//! value of the formula of the harness for `p` and `r`, which the process
-//! compares after the switch back, and lets the other process run if it has
-//! not ended. Each return to EL0 is composed as the module `el0` states,
+//! writes the number of the process with `set_return_registers` and a value
+//! of no round into the `tpidrro` of its saved context, so that process 1
+//! finds at its first instruction whether its restore loaded `TPIDRRO_EL0`.
+//! A round of a process ends with `YIELD` when it is even and with the
+//! timer interrupt when it is odd: `SPIN` gives in `x0` the address of a
+//! branch to itself, in which the process then waits, and arms the timer
+//! for one period of [`TIMER_RATE`]; an interrupt at that address moves the
+//! saved `elr` past the branch and ends the round, and an interrupt
+//! elsewhere arms the timer again. At the end of round `r` of process `p`
+//! the image writes the `tpidrro` of the saved context with the value of
+//! the formula of the harness for `p` and `r`, which the process compares
+//! after the switch back, and lets the other process run if it has not
+//! ended. Each return to EL0 is composed as the module `el0` states,
 //! through `Context::validate`. The image takes the self-checks
 //! `first-clear`, `first-defaults` and `round-compare` of both processes
 //! without a record, each process's mask in a byte of its own, and `EXIT`
@@ -141,6 +145,9 @@ mod image {
         /// The process for which the timer is armed, from its `SPIN` to the
         /// interrupt.
         armed: Option<usize>,
+        /// The address of the branch to itself in which each process waits
+        /// in an odd round, which its `SPIN` gives in `x0`.
+        waits: [u64; 2],
         /// The rounds that each process ended, and of them those that ended
         /// with `YIELD` and with the timer interrupt.
         rounds: [u64; 2],
@@ -201,6 +208,7 @@ mod image {
             current: 0,
             ended: [false; 2],
             armed: None,
+            waits: [0; 2],
             rounds: [0; 2],
             yields: [0; 2],
             interrupts: [0; 2],
@@ -258,7 +266,7 @@ mod image {
                     self.take(slot, name, mask);
                     self.resume(slot)
                 }
-                Some(Call::Other) => self.operation(slot, x[8], vector, esr, far),
+                Some(Call::Other) => self.operation(slot, x[8], x[0], vector, esr, far),
                 Some(Call::Finish) => self.fatal(vector, esr, far),
                 None => match classify(vector, esr) {
                     Some((Exception::Irq, None)) if self.armed == Some(slot) => {
@@ -283,8 +291,17 @@ mod image {
             }
         }
 
-        /// Serves a diagnostic operation of the process of `slot`.
-        fn operation(&mut self, slot: usize, operation: u64, vector: u64, esr: u64, far: u64) -> ! {
+        /// Serves a diagnostic operation of the process of `slot`, whose
+        /// `x0` is `argument`.
+        fn operation(
+            &mut self,
+            slot: usize,
+            operation: u64,
+            argument: u64,
+            vector: u64,
+            esr: u64,
+            far: u64,
+        ) -> ! {
             match operation {
                 NUMBER => {
                     let values = [slot as u64, 0, 0, 0, 0, 0];
@@ -295,6 +312,12 @@ mod image {
                     if let Err(error) = written {
                         el0::refused(error)
                     }
+                    // A value of no round, so that the first instruction of
+                    // the other process tells a restore that leaves it in
+                    // `TPIDRRO_EL0`.
+                    let value = round_word(slot as u64, ROUNDS, TPIDRRO_WORD);
+                    // SAFETY: as above.
+                    unsafe { (*context(slot)).tpidrro = value };
                     self.resume(slot)
                 }
                 YIELD => {
@@ -305,11 +328,8 @@ mod image {
                     let base = 8 * slot as u64;
                     let odd = !self.rounds[slot].is_multiple_of(2) && self.rounds[slot] < ROUNDS;
                     self.hold(ROUNDS_CHECK, base + 2, odd && self.armed.is_none());
-                    // SAFETY: as for `NUMBER`.
-                    unsafe { (*context(slot)).tpidrro = 0 };
-                    let period = cpu::counter_frequency().div_ceil(TIMER_RATE).max(1);
-                    timer::arm_virtual(cpu::virtual_counter().wrapping_add(period));
-                    self.armed = Some(slot);
+                    self.waits[slot] = argument;
+                    self.arm(slot);
                     self.resume(slot)
                 }
                 EXIT => {
@@ -320,13 +340,33 @@ mod image {
             }
         }
 
-        /// Serves the timer interrupt that ends an odd round of the process
+        /// Arms the timer for one period of [`TIMER_RATE`] for the process
         /// of `slot`.
+        fn arm(&mut self, slot: usize) {
+            let period = cpu::counter_frequency().div_ceil(TIMER_RATE).max(1);
+            timer::arm_virtual(cpu::virtual_counter().wrapping_add(period));
+            self.armed = Some(slot);
+        }
+
+        /// Serves the timer interrupt of the process of `slot`: at the branch
+        /// in which it waits, moves its saved `elr` past the branch and ends
+        /// its odd round; anywhere else, before the process reached the
+        /// branch, arms the timer again and lets the process go on.
         fn interrupt(&mut self, slot: usize) -> ! {
             let taken = irq::handle();
             timer::stop_virtual();
-            self.armed = None;
             self.hold(ROUNDS_CHECK, 8 * slot as u64 + 3, taken == Interrupt::Timer);
+            // SAFETY: no reference to the context exists while the CPU runs
+            // at EL1.
+            let elr = unsafe { (*context(slot)).elr };
+            if elr != self.waits[slot] {
+                self.arm(slot);
+                self.resume(slot)
+            }
+            // SAFETY: as above; the next instruction lies in the code of the
+            // program, so the return still passes `validate`.
+            unsafe { (*context(slot)).elr = elr + 4 };
+            self.armed = None;
             self.end_round(slot, true);
             self.switch(slot)
         }

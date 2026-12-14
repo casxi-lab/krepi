@@ -56,8 +56,8 @@ pub const YIELD: u64 = 0x8004;
 /// The diagnostic operation whose entry the kernel writes as a record.
 pub const RECORD: u64 = 0x8005;
 /// The diagnostic operation that arms the timer, whose registers the test
-/// image `el0-processes` checks first and before which `context-switch`
-/// writes 0 into `TPIDRRO_EL0` of the process.
+/// image `el0-processes` checks first and whose `x0`, in `context-switch`,
+/// is the address of the branch to itself in which the process waits.
 pub const SPIN: u64 = 0x8006;
 /// The diagnostic operation that blocks until the other process completes
 /// it.
@@ -74,7 +74,8 @@ pub const EXIT: u64 = 0x800a;
 /// sentinel.
 pub const SENTINEL: u64 = 0x800b;
 /// The diagnostic operation of the test image `context-switch` that writes
-/// the number of the calling process into `x0` and 0 into `x1` to `x5`.
+/// the number of the calling process into `x0` and 0 into `x1` to `x5`,
+/// and a value of no round into `TPIDRRO_EL0` of its saved context.
 pub const NUMBER: u64 = 0x800c;
 /// What a test image returns in `x0` for an `SVC` that is not a call.
 pub const UNSUPPORTED_OPERATION: u64 = u64::MAX;
@@ -132,9 +133,7 @@ fn spread(value: u64, bits: &[u32]) -> u64 {
 /// word, but `SP_EL0`, 16-aligned in the stack below the frames of the
 /// program, `NZCV`, FPCR and FPSR, with values of the round in the bits
 /// that they hold, and the word 0; in an even round, which ends with
-/// `YIELD`, `x7` and `x8` hold the version and the operation, and in an odd
-/// round, whose wait ends when `TPIDRRO_EL0` is no longer 0, `x30` holds
-/// the value of `TPIDRRO_EL0` that ends it.
+/// `YIELD`, `x7` and `x8` hold the version and the operation.
 pub fn round_record(process: u64, round: u64) -> [u64; ROUND_WORDS] {
     let (process, round) = (process & 1, round & 63);
     let mut record: [u64; ROUND_WORDS] =
@@ -146,8 +145,6 @@ pub fn round_record(process: u64, round: u64) -> [u64; ROUND_WORDS] {
     record[ROUND_FPSR + 1] = 0;
     if round.is_multiple_of(2) {
         (record[7], record[8]) = (VERSION, YIELD);
-    } else {
-        record[30] = record[ROUND_TPIDRRO];
     }
     record
 }
@@ -514,7 +511,6 @@ mod tests {
         // every other round of either process.
         let formula = |item: usize, round: usize| match item {
             7 | 8 => !round.is_multiple_of(2),
-            30 => round.is_multiple_of(2),
             ROUND_SP..ROUND_TPIDR | ROUND_FPCR..ROUND_Q => false,
             _ => true,
         };
@@ -546,10 +542,9 @@ mod tests {
                     assert_ne!(record[item], records[at - 1][item], "{item}");
                 }
             }
+            assert_eq!(record[30], round_word(process, round, 30));
             if round.is_multiple_of(2) {
                 assert_eq!([record[7], record[8]], [VERSION, YIELD]);
-            } else {
-                assert_eq!(record[30], round_word(process, round, ROUND_TPIDRRO as u64));
             }
         }
         assert_eq!(round_word(1, 63, 101) >> 36, 0x5c1_3f65);
