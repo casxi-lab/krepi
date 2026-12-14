@@ -27,9 +27,11 @@
 //! the address-space contract does: [`enter`] runs `Context::validate` on
 //! the saved context with [`bounds`], those of the EL0 window, and calls
 //! `__el0_return` only when it passes, after the last write of the context.
-//! The images have no case of a refused context, so [`refused`] ends the
-//! thread's process, which never returns to EL0, by halting the image with
-//! a panic.
+//! When `validate` refuses the context, the thread's process ends and the
+//! thread never returns to EL0: the image `context-validate` ends the
+//! processes whose contexts it changes by a user fault, and where an image
+//! has no case of the refusal, [`refused`] ends it by halting the image
+//! with a panic.
 //!
 //! A call of the harness is `SVC #0` with the version 1 in `x7` and a
 //! diagnostic operation of the test images in `x8`: `0x8001` gives a
@@ -267,10 +269,10 @@ pub unsafe fn enter(context: *mut Context, ttbr0: u64) -> ContextError {
 }
 
 /// Ends the process of a thread whose saved context the context entries
-/// refused with `error`: the thread does not return to EL0. The images
-/// have no case of a refused context, so the end halts the image with a
-/// panic whose static message is `context: ` and the name of the error,
-/// which fails the case.
+/// refused with `error`, where the image has no case of that refusal, as
+/// for the supervisor of `context-validate`: the thread does not return to
+/// EL0, and the end halts the image with a panic whose static message is
+/// `context: ` and the name of the error, which fails the case.
 pub fn refused(error: ContextError) -> ! {
     match error {
         ContextError::CodeRange => panic!("context: CodeRange"),

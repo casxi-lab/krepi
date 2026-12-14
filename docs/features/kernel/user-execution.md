@@ -262,9 +262,9 @@ gives as the class `DataAbort` with the cause `DataTranslation`.
 
 ## Limitations
 
-- Only the test images `root-boot`, `el0-processes`, `asid-reuse` and
-  `context-switch` of QEMU virt run code at EL0; the default images do not
-  boot the root.
+- Only the test images `root-boot`, `el0-processes`, `asid-reuse`,
+  `context-switch` and `context-validate` of QEMU virt run code at EL0; the
+  default images do not boot the root.
 - The FP/SIMD and TLS state of EL0 is saved and loaded by the adapter of
   the [saved user context](context.md) feature, whose test image
   `context-switch` tests `return-no-kernel-value` for it; the images of

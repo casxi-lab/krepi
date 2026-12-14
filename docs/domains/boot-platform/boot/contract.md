@@ -148,7 +148,12 @@ no file of this component.
   at EL1h with every exception masked, `SPSR_EL2` `0x3c5`.
 - At EL1 the boot CPU sets `CPACR_EL1.FPEN` to 0, so that FP/SIMD
   instructions trap at EL0 and EL1, clears `TPIDR_EL1`, selects `SP_EL1`
-  and sets the stack pointer to `__stack_top`.
+  and sets the stack pointer to `__stack_top`. After the cold entry only
+  the FP/SIMD save and restore of the
+  [context](../context/contract.md#fpsimd-and-tls-state) component change
+  `FPEN`: the restore sets it to `0b11` at each return to EL0 and the save
+  back to 0 at each entry from EL0, so that it is 0 whenever Rust code of
+  the kernel runs.
 - It clears `[__bss_start, __bss_end)` with 8-byte stores, writes the
   address of `__exception_vectors` to `VBAR_EL1` followed by an `ISB`, then
   clears the whole stack, `[__stack_bottom, __stack_top)`, with 8-byte
@@ -223,7 +228,7 @@ The rules of the saved and restored state, each an
 | `restore-elr-spsr` | Before the return, `ELR_EL1` and `SPSR_EL1` are loaded from the frame: a change of the frame's `ELR` by the dispatch takes effect, and the interrupted `PSTATE`, NZCV, DAIF and the mode, comes back. |
 | `clear-and-load` | Before the return, `x0` to `x30` are cleared and then each loaded from the frame, so no value that the dispatch left reaches the interrupted code. |
 | `release` | The return releases the frame: after it, the stack pointer is that of the interrupted code. |
-| `no-fp-state` | Entry and return save and restore no FP/SIMD state: FP/SIMD instructions at EL1 trap through `CPACR_EL1.FPEN`, which no code of the kernel changes after the cold entry. |
+| `no-fp-state` | Entry and return save and restore no FP/SIMD state: FP/SIMD instructions at EL1 trap through `CPACR_EL1.FPEN`, which is 0 at EL1 outside the FP window of the [context](../context/contract.md#fpsimd-and-tls-state) component, whose save and restore, at the entry from EL0 and the return to it, are the only code of the kernel that changes it after the cold entry. |
 
 ## Frames
 
@@ -361,7 +366,7 @@ fields of the exception record are the registers of the exception.
 | `CASXI_EXCEPTION` | A line break, then `CASXI_EXCEPTION vector=<n> ESR=0x<16> ELR=0x<16> FAR=0x<16> SPSR=0x<16> class=<class>`: the vector number in decimal, the four registers of the frame in 16 lowercase hexadecimal digits, and the class of the table below | When a dispatch reports an exception | `CASXI_HALTED` on a fatal path; otherwise the dispatch returns |
 | `CASXI_UART_FAIL` | A line break, then `CASXI_UART_FAIL reason=` and `clock`, `length`, `deadline`, `stalled` or `format` | When a console write fails | `CASXI_HALTED` |
 | `CASXI_HALTED` | `CASXI_HALTED` | Last, on a fatal path | The CPU masks every exception and waits forever |
-| `CASXI_TEST` | `CASXI_TEST image=<image>`, the name of the test image | First, in a test image only | `CASXI_MEMORY` in the test image of `boot-memory`; `CASXI_ALLOCATION` in the test image of `object-table`; `CASXI_PANIC` in the test image of `object-table-too-large`; `CASXI_PUBLISH` in the test image of `root-boot`; `CASXI_PAGE` in the test image of `el0-processes`; `CASXI_ROUNDS` in the test image of `asid-reuse`; the self-checks in the test image of `context-switch`; otherwise the records of the exceptions that the image takes |
+| `CASXI_TEST` | `CASXI_TEST image=<image>`, the name of the test image | First, in a test image only | `CASXI_MEMORY` in the test image of `boot-memory`; `CASXI_ALLOCATION` in the test image of `object-table`; `CASXI_PANIC` in the test image of `object-table-too-large`; `CASXI_PUBLISH` in the test image of `root-boot`; `CASXI_PAGE` in the test image of `el0-processes`; `CASXI_ROUNDS` in the test image of `asid-reuse`; the self-checks in the test images of `context-switch` and `context-validate`; otherwise the records of the exceptions that the image takes |
 | `CASXI_MEMORY` | `CASXI_MEMORY tree=<bytes> ram=<n> reserved=<n> boot=<n> managed=<n> usable=<n>`, in decimal: the `totalsize` of the device tree and the numbers of RAM banks, firmware reservations, spans of boot storage, managed banks and usable ranges of the boot memory map | Once, after `CASXI_TEST`, in the test image of `boot-memory` only | `CASXI_TABLES` |
 | `CASXI_TABLES` | `CASXI_TABLES lower=<tables>,<blocks>,<pages> direct=<tables>,<blocks>,<pages>`, in decimal: for the lower kernel set and for the direct map, the tables in use, the root and one for each table that its plan zeroed, and the block and the page descriptors that its plan stored | Once, after `CASXI_MEMORY` | The self-checks of the image |
 | `CASXI_ALLOCATION` | `CASXI_ALLOCATION name=<allocation> pages=<n> start=0x<16> end=0x<16>`: the name of an allocation of the [storage of the object table](../../objects-capabilities/objects/contract.md#storage-carved-at-boot), `processes`, `threads`, `endpoints`, `notifications`, `device-grants`, `capability-tables`, `region-tables` or `write-sets`, its pages in decimal, and the start and the end of its physical range in 16 lowercase hexadecimal digits | Once for each allocation, in their order, after `CASXI_TEST`, in the test image of `object-table` only | The next allocation record, then the self-check of the image |
@@ -617,7 +622,7 @@ counter as well.
 | The PL011 registers | Shared | The boot CPU alone; a dispatch writes them only between two accesses of the code that it interrupted, with every exception masked ([Dispatch](#dispatch)) | The volatile access to the register | `none`: its single owner never changes |
 | The BSS and data probe words of the default image | Shared, read-only after load | The boot CPU, which only reads them | Their initialization by the cold entry and the load of the image | `none`: no CPU writes them after the cold entry |
 | The boot stack, `[__stack_bottom, __stack_top)` | Per-CPU, of the boot CPU | The boot CPU | - | `none` |
-| `DAIF`, `CPACR_EL1`, `SCTLR_EL1`, `TPIDR_EL1`, `VBAR_EL1` and the stack pointer of EL1, and the registers of EL2 and of EL1 that the cold entry writes before it drops a CPU from EL2 | Per-CPU | The executing CPU | The `ISB` after the cold entry's writes, before the `ERET` for those of the drop; for the eight EL0 bits of `SCTLR_EL1`, the `ISB` after `krepi_arch::el0::write_controls` | `none` |
+| `DAIF`, `CPACR_EL1`, `SCTLR_EL1`, `TPIDR_EL1`, `VBAR_EL1` and the stack pointer of EL1, and the registers of EL2 and of EL1 that the cold entry writes before it drops a CPU from EL2 | Per-CPU | The executing CPU | The `ISB` after the cold entry's writes, before the `ERET` for those of the drop; for the eight EL0 bits of `SCTLR_EL1`, the `ISB` after `krepi_arch::el0::write_controls`; for `CPACR_EL1.FPEN`, also the `ISB` after each write of the FP/SIMD save and restore of the [context](../context/contract.md#state-fields) component | `none` |
 | The frame of an exception, 304 bytes on `SP_EL1` | Per-CPU, of the CPU that took the exception | Its exception entry, then its dispatch, then its return | - | `none`: the return releases it |
 | `ELR_EL1`, `SPSR_EL1`, `ESR_EL1` and `FAR_EL1` | Per-CPU | The exception entry and the return path of the executing CPU | The `ERET` | `none` |
 | The distributor and CPU interface registers of the GICv2 | Shared | The boot CPU alone: `irq::init` with IRQs masked, then `irq::handle` in the dispatch of an IRQ, or in `el0_dispatch` of an image that enters EL0 | The volatile access to the register | `none`: its single owner never changes |
@@ -703,7 +708,7 @@ counter as well.
 | `kernel/arch/src/exception.S#restore-elr-spsr` | `register-state` | Neither | The proof of the register state that exception entry and return save, restore and clear | `0.2` | `return-restores-elr-and-pstate` | - |
 | `kernel/arch/src/exception.S#clear-and-load` | `register-state` | Neither | The proof of the register state that exception entry and return save, restore and clear | `0.2` | `irq-preserves-registers` | - |
 | `kernel/arch/src/exception.S#release` | `register-state` | Neither | The proof of the register state that exception entry and return save, restore and clear | `0.2` | `return-restores-sp` | - |
-| `kernel/arch/src/exception.S#no-fp-state` | `register-state` | Neither | The proof of the register state that exception entry and return save, restore and clear | `0.2` | `el1-fp-trap` | - |
+| `kernel/arch/src/exception.S#no-fp-state` | `register-state` | Neither | The proof of the register state that exception entry and return save, restore and clear | `0.2` | `el1-fp-trap`; `context-switch`: `exception 1` | - |
 | `kernel/arch/src/exception.rs` | `code` | Neither | The proof of the boot and board assembly, the kernel boot and initialization code and the unsafe sites | `0.2` | - | - |
 | `kernel/arch/src/gic.rs` | `code` | Neither | The proof of the boot and board assembly, the kernel boot and initialization code and the unsafe sites | `0.2` | - | - |
 | `kernel/arch/src/gic.rs#Gic::new` | `unsafe` | Neither (its caller vouches for the register frames of a GICv2 and their use by one CPU) | The proof of the boot and board assembly, the kernel boot and initialization code and the unsafe sites | `0.2` | - | - |

@@ -1,7 +1,7 @@
 ---
 id: krepi.kernel.context
 title: Saved user context
-status: partial
+status: implemented
 modules:
   - kernel/src/context.rs
   - kernel/arch/src/fpsimd.rs
@@ -73,7 +73,8 @@ boot of the board crates is to do for the root, until the modules of the
 core above it do. The test images that run processes at EL0 create each
 thread with `Context::new`, write its first argument and the results of
 its calls with `set_return_values`, or with `set_return_registers` in the
-case of the number that `context-switch` gives a process, and return to
+case of the number that `context-switch` gives a process and of the fault
+record that `context-validate` returns to its supervisor, and return to
 it only after `validate` has passed with the bounds of the EL0 window.
 Every error is one of `ContextError`.
 
@@ -225,10 +226,11 @@ with `0x1` and `0x2` is refused with `ProgramCounter` and changes nothing.
   offset constant that differs from the offset of its field, which its
   assertion refuses.
 - **QEMU and board.** The cases `root-boot`, `el0-processes`,
-  `asid-reuse` and `context-switch` of `cargo xtask qemu-boot` run
-  processes at EL0 whose contexts `Context::new` gives, whose returns pass
-  `validate` and whose FP/SIMD and TLS registers the adapter saves and
-  restores. In `context-switch` two processes find every register of their
+  `asid-reuse`, `context-switch` and `context-validate` of
+  `cargo xtask qemu-boot` run processes at EL0 whose contexts
+  `Context::new` gives, which return to EL0 only when `validate` passes,
+  and whose FP/SIMD and TLS registers the adapter saves and restores. In
+  `context-switch` two processes find every register of their
   initial context at their first instruction, the second after the first
   ran, and then switch at a call and at the timer interrupt for 64 rounds
   each, comparing at EL0 every register of the saved context, the 128 bits
@@ -236,7 +238,17 @@ with `0x1` and `0x2` is refused with `ProgramCounter` and changes nothing.
   checks that `CPACR_EL1.FPEN` is `0b00` at each entry from EL0 and that
   none is an FP/SIMD trap, and ends with the trap of an FP/SIMD instruction
   in its Rust code after an entry from EL0. The case `el1-fp-trap` takes
-  that trap after the cold entry. No board run covers the feature.
+  that trap after the cold entry. In `context-validate` the image changes
+  the saved contexts of three processes at a call, to a return address
+  below the code range, a stack pointer that is not a multiple of 16 and a
+  PSTATE of EL1h; `validate` refuses each at the return with
+  `ProgramCounter`, `StackPointer` and `Pstate`, the image restores none
+  of them and ends each process by a user fault, after which no entry
+  from EL0 comes from it, and writes its fault record into the saved
+  context of a supervisor with `set_return_registers`; the supervisor runs
+  on and checks each record, and a control process whose context the
+  image leaves returns to EL0 and reaches its next call. No board run
+  covers the feature.
 - **Proofs.** The target `context` of `verification/targets.json` is
   planned, with the five functions of the contract's entry table as its
   roots; the specification of the component and its statements are proved,

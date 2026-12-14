@@ -725,7 +725,7 @@ its `file` in the directory, its `bytes`, the SHA-256 of the file as
 written (`sha256`) and the `commit` that `git rev-parse HEAD` names. The
 first image is the test image, named `test-elf`, in the file
 `test-elf.elf`; then come the kernel images that `cargo xtask qemu-boot`
-boots, the default image `krepi-qemu-virt` and the 19 test images of its
+boots, the default image `krepi-qemu-virt` and the 20 test images of its
 cases, each named by its Cargo target and written to `<target>.elf`. The
 command builds them once, after the boot bundles of the test images that
 boot a root, with the build command of that suite in `kernel/`, both
@@ -771,7 +771,7 @@ no other case. The suite `test-elf` boots the test image and lists no
 paths; its case `boot` is a smoke case of one run, and `repeat`, a slow
 case, makes three. The suite `qemu-boot` boots the default image, lists the
 paths `kernel/` and `user/`, whose programs the test images that boot a
-root carry, and holds the 20 cases of `cargo xtask qemu-boot`, none of
+root carry, and holds the 21 cases of `cargo xtask qemu-boot`, none of
 them smoke or slow, each but `cold-boot-echo` with the image of its case,
 and of one run but `cold-boot-echo`, `boot-memory`, `object-table` and
 `root-boot`, which make three.
@@ -970,10 +970,11 @@ sp-el0-brk --example unexpected-irq --example clean-code-to-pou --example
 invalidate-to-poc --example invalidate-tlb-page --example code-publication
 --example boot-memory --example kernel-memory --example object-table
 --example object-table-too-large --example root-boot --example
-el0-processes --example asid-reuse --example context-switch
---message-format=json-render-diagnostics` in `kernel/`, where
-the `.cargo/config.toml` of the repository root gives the target its flags,
-takes each image from Cargo's artifact message and records `rustc -vV`.
+el0-processes --example asid-reuse --example context-switch --example
+context-validate --message-format=json-render-diagnostics` in `kernel/`,
+where the `.cargo/config.toml` of the repository root gives the target its
+flags, takes each image from Cargo's artifact message and records
+`rustc -vV`.
 Before that command it builds the boot bundles of the test images that
 boot a root, described below, and the command runs with `KREPI_BUNDLES`
 naming their directory.
@@ -982,9 +983,10 @@ each links the production code of the default image and adds its own
 `kernel_main`, exception dispatch and trigger sequence, and on the host it
 is an empty program. The default image and the test images of
 `boot-memory`, `kernel-memory`, `object-table`, `object-table-too-large`,
-`root-boot`, `el0-processes`, `asid-reuse` and `context-switch` run the
-boot wiring of memory of the board, which turns the MMU on with the caches
-off; the default image, the test images of the object table and the images
+`root-boot`, `el0-processes`, `asid-reuse`, `context-switch` and
+`context-validate` run the boot wiring of memory of the board, which
+turns the MMU on with the caches off; the default image, the test images
+of the object table and the images
 that boot a root then run the boot wiring of the object table. Before the
 runs, the `llvm-readobj` of the `llvm-tools` component of the pinned
 toolchain reads the notes of the default image with `--notes`; the suite
@@ -1246,6 +1248,57 @@ failure, an empty line, the exception record of vector 4 with the class
 `krepi_test_fp_site`, and `CASXI_HALTED`, 464 bytes; the exception record
 is the check `exception 1` of the case.
 
+The case `context-validate` runs its test image once and tests the
+[validation](../domains/boot-platform/context/contract.md#validation) of
+the context contract at the return to EL0. The image runs processes of the
+program `context-validate` of the harness in two slots, each with lower
+tables, a private allocation and a saved context of the image, and
+composes each return as the composer of the
+[return](../domains/memory/address-space/contract.md#entry-and-return) of
+the address-space contract does: it calls `__el0_return` only when
+`validate` passed for the saved context with the bounds of the EL0 window.
+The supervisor, ASID 1 in the first slot, runs the roles 1 to 4 in turn in
+the second with the call `RUN`, which blocks it until the process of the
+role ends and returns its fault record. Each of these processes makes the
+call `REFUSE`, `0x800d`, and then `EXIT`. At `REFUSE` the image checks that
+the saved context passes `validate` and changes one field of it for the
+roles 1 to 3: `elr` to `EL0_START - 4`, a multiple of 4 below the code
+range (`refused-pc`); `sp` to 8 below its value, in the stack range but
+not a multiple of 16 (`refused-sp`); or M[3:0] of `spsr` to EL1h
+(`refused-pstate`). It then returns to the process, and `validate` refuses
+the context with `ProgramCounter`, `StackPointer` or `Pstate`, so the
+image restores none of them: it ends the process by a user fault of the
+cause `Other`, as a
+[refused context](../domains/memory/address-space/contract.md#user-faults)
+does, releases its address space in the
+[order of the contract](../domains/memory/address-space/contract.md#address-spaces-and-asids),
+writes its fault record, the cause value 9 and `NONE`, `u64::MAX`, for the
+exception class and the address, into `x0` to `x2` of the supervisor with
+`set_return_registers` and lets the supervisor run on. Any entry from EL0
+of a process after its `REFUSE`, which only a return that restored its
+context can give, is a trace against its case, `EXIT` apart from any other
+entry, and ends the process with no fault record, the cause value 0. The
+fourth process, the control, keeps its context: its return passes, and it
+reaches `EXIT`, the trace that the refused cases must not leave, through
+the same path of the image. Were the context of the third case restored,
+the process would run its code at EL1, where an instruction abort that the
+exception dispatch of the image reports before it halts ends the run, so
+the case fails by its transcript rather than by a trace. The checks of the
+image hold, for each refused case, that its context passed `validate`
+before the change (bit 0), that the return refused it with the error of
+the case (bit 1), that the end released the address space with each step
+(bit 2) and that no trace came, at `EXIT` (bit 3) or at another entry
+(bit 4); for the control (`control-exit`), that its context passed (bit 0), was
+not refused (bit 1) and reached `EXIT` (bit 2), that no other entry came
+(bit 3) and that its end released the address space (bit 4). The check
+`fault-records` of the supervisor holds that each of the three refused
+cases returned the cause 9, no exception class and no address, three bits
+for each case, and that the control returned no fault record (bit 9), so
+every refused case also checks its fault record. The case passes when the
+run holds the start record, the self-checks `fault-records`, `refused-pc`,
+`refused-sp`, `refused-pstate` and `control-exit` with no failure and
+`CASXI_RESUMED`, 344 bytes.
+
 The EL0 test harness is the crate `krepi-harness` in `user/harness`, whose
 binaries are the root programs of the test images. Each is built for
 `aarch64-unknown-none-softfloat`, so its Rust code holds no FP or SIMD
@@ -1294,7 +1347,12 @@ of the role `x0`, `EXIT` and `SENTINEL`, the address of the kernel
 sentinel; `asid-reuse` serves `EXIT`; `context-switch` serves `YIELD`,
 `SPIN`, `EXIT` and `0x800c`, `NUMBER`, which writes the number of the
 process into `x0` and 0 into `x1` to `x5`, and a value of no round into
-`TPIDRRO_EL0` of its saved context. For an `SVC` that is not a call,
+`TPIDRRO_EL0` of its saved context; `context-validate` serves `RUN`, which
+creates a process of the role `x0` in its second slot and returns its
+fault record in `x0` to `x2` once the process has ended, and `0x800d`,
+`REFUSE`, after which it changes the saved context of the calling process,
+unless that is the control, and takes any later entry from that process,
+`EXIT` among them, as a trace that ends it. For an `SVC` that is not a call,
 such as `SVC #1`, `el0-processes` returns
 `UNSUPPORTED_OPERATION`, `0xFFFFFFFFFFFFFFFF` in `x0`, a constant of the
 test images that the ABI does not define, and the process goes on.

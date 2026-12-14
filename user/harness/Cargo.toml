@@ -33,6 +33,12 @@ path = "src/bin/context-switch.rs"
 test = false
 bench = false
 
+[[bin]]
+name = "context-validate"
+path = "src/bin/context-validate.rs"
+test = false
+bench = false
+
 [lints.rust]
 missing_docs = "warn"
 unsafe_op_in_unsafe_fn = "deny"

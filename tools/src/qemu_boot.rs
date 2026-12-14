@@ -138,6 +138,11 @@
 //! the image executes at EL1 after an entry from EL0, vector 4 with the
 //! class `fp`, a syndrome of EC `0x07` and the address of
 //! `krepi_test_fp_site`, and `CASXI_HALTED` ([`Judgment::ChecksFirst`]).
+//! The case `context-validate` boots the test image that changes the saved
+//! contexts of three processes so that `validate` refuses them, and leaves
+//! that of a control, once; its transcript must hold the start record, the
+//! self-check of the supervisor and the four of the image with no failure
+//! and `CASXI_RESUMED`.
 //!
 //! The suite exits with 0 for `PASS`, 1 for `FAIL`, 2 for `ERROR`, such as
 //! a failed build or a run that could not start, and for a usage error, 130
@@ -639,7 +644,7 @@ pub struct Case {
 }
 
 /// The cases of the suite, in the order in which it runs them.
-pub const CASES: [Case; 20] = [
+pub const CASES: [Case; 21] = [
     Case {
         name: CASE,
         criterion: CRITERION,
@@ -904,6 +909,23 @@ pub const CASES: [Case; 20] = [
                 esr: Esr::Class(0x07),
                 elr: Elr::At("krepi_test_fp_site"),
             }],
+        ),
+    },
+    Case {
+        name: "context-validate",
+        criterion: "The test image that runs a supervisor and, in turn, three processes whose saved contexts it changes at a call, to a return address below the code range, a stack pointer that is not a multiple of 16 and a PSTATE of EL1h, has validate refuse each at the return with ProgramCounter, StackPointer and Pstate and restores none of them; it ends each process by a user fault of the cause Other with no exception class and no address, after which no entry from EL0 comes from it, and the supervisor runs on, receives each fault record and reports; a control process of the same program whose context the image leaves returns to EL0 and reaches the call EXIT after REFUSE, the trace that the refused cases do not leave",
+        image: Image::Test("context-validate"),
+        machine: Machine::Virt,
+        runs: 1,
+        judgment: Judgment::Records(
+            &[],
+            End::Resumed(&[
+                "fault-records",
+                "refused-pc",
+                "refused-sp",
+                "refused-pstate",
+                "control-exit",
+            ]),
         ),
     },
 ];

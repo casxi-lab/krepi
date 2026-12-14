@@ -120,17 +120,17 @@ EL0, for which `el0.S` holds a weak default in the other images.
 | `address_space::asid_capacity`, `check_processes` and `check_kernel_ranges` | Functions that write nothing, host-testable | The boot wiring, once, before it carves storage | [Address spaces and ASIDs](#address-spaces-and-asids), [EL0 address layout](#el0-address-layout) |
 | `TablePool::new`, `TablePool::pages` and `TablePool::segment`, with the value type `address_space::TablePool` | Functions that write nothing, host-testable | `pages` and `new`: the boot wiring, which carves the pool; `segment`: the boot of the root and the modules `creation` and `lifecycle` of the core (planned) of the [creation](../../objects-capabilities/creation/contract.md#entry-points) and [lifecycle](../../objects-capabilities/lifecycle/contract.md#entry-points) components | [Table pools](#table-pools) |
 | `Asids::new`, with the value types `address_space::Asids` and `AsidToken` | Function that writes nothing, host-testable | The boot wiring, once, after the checks of the capacity record | [Address spaces and ASIDs](#address-spaces-and-asids) |
-| `Asids::choose` and `Asids::take`, with the value type `address_space::AsidChoice` | A read entry and a write entry, host-testable | The module `creation` of the core (planned) of the [creation](../../objects-capabilities/creation/contract.md#entry-points) component, and the boot of the root (planned); until they exist, the test images `root-boot`, `el0-processes`, `asid-reuse` and `context-switch` of QEMU virt | [Address spaces and ASIDs](#address-spaces-and-asids) |
-| `Asids::release_plan` and `Asids::release`, with the value type `address_space::ReleasePlan` | A read entry and a write entry, host-testable | The module `lifecycle` of the core (planned) of the [lifecycle](../../objects-capabilities/lifecycle/contract.md#destruction) component, in the reclamation of the address space of a process; until that module exists, the test images `el0-processes` and `asid-reuse` of QEMU virt, which reclaim one | [Address spaces and ASIDs](#address-spaces-and-asids) |
-| `Space::new`, `Space::join` and `Space::ttbr0`, with the value type `address_space::Space` | A function that writes nothing, a write entry and a value function, host-testable | `new`: the module `creation` and the boot of the root (planned); `join` and `ttbr0`: the module `dispatch` of the core (planned) of the [dispatch](../../runtime-sdk/dispatch/contract.md#the-return) component, as the composer of the return, and the boot wiring, for the first return of the root (planned); until they exist, the test images `root-boot`, `el0-processes`, `asid-reuse` and `context-switch` of QEMU virt, for all three | [Address spaces and ASIDs](#address-spaces-and-asids), [Entry and return](#entry-and-return) |
+| `Asids::choose` and `Asids::take`, with the value type `address_space::AsidChoice` | A read entry and a write entry, host-testable | The module `creation` of the core (planned) of the [creation](../../objects-capabilities/creation/contract.md#entry-points) component, and the boot of the root (planned); until they exist, the test images `root-boot`, `el0-processes`, `asid-reuse`, `context-switch` and `context-validate` of QEMU virt | [Address spaces and ASIDs](#address-spaces-and-asids) |
+| `Asids::release_plan` and `Asids::release`, with the value type `address_space::ReleasePlan` | A read entry and a write entry, host-testable | The module `lifecycle` of the core (planned) of the [lifecycle](../../objects-capabilities/lifecycle/contract.md#destruction) component, in the reclamation of the address space of a process; until that module exists, the test images `el0-processes`, `asid-reuse` and `context-validate` of QEMU virt, which reclaim one | [Address spaces and ASIDs](#address-spaces-and-asids) |
+| `Space::new`, `Space::join` and `Space::ttbr0`, with the value type `address_space::Space` | A function that writes nothing, a write entry and a value function, host-testable | `new`: the module `creation` and the boot of the root (planned); `join` and `ttbr0`: the module `dispatch` of the core (planned) of the [dispatch](../../runtime-sdk/dispatch/contract.md#the-return) component, as the composer of the return, and the boot wiring, for the first return of the root (planned); until they exist, the test images `root-boot`, `el0-processes`, `asid-reuse`, `context-switch` and `context-validate` of QEMU virt, for all three | [Address spaces and ASIDs](#address-spaces-and-asids), [Entry and return](#entry-and-return) |
 | `address_space::check_range`, with the value types `address_space::Range` and `address_space::AddressSpaceError` | Function that writes nothing, host-testable | The user copies of the kernel and the system calls with buffer arguments (planned), in their checks | [EL0 address layout](#el0-address-layout) |
 | `address_space::classify`, with the value types `address_space::Exception` and `Cause` | Function that writes nothing, host-testable | The module `dispatch` of the core (planned) of the [dispatch](../../runtime-sdk/dispatch/contract.md#the-entry) component, at each entry from EL0; until that module exists, `el0_dispatch` of the test images of QEMU virt that enter EL0 | [Exception classes](#exception-classes), [User faults](#user-faults) |
 | `Directory::parse`, `Directory::entry` and `Directory::capacity_record`, with the value types `address_space::Directory`, `Entry`, `EntryKind` and `Access` | Functions that write nothing, host-testable | `parse` and `capacity_record`: the boot wiring, once, before it carves storage; `entry`: the boot wiring of QEMU virt, which pairs the root's RW segments with their private pages, the boot of the root (planned), and `creation::spawn_begin` (planned) of the [creation](../../objects-capabilities/creation/contract.md#child-processes) component, for the image that a request names by its index | [Boot-bundle directory](#boot-bundle-directory) |
-| `Directory::root_plan` and `BootInfo::new`, with the value types `address_space::RootPlan`, `RootMapping`, `PageSource`, `BootCapability` and `BootInfo` | Functions that write nothing, host-testable | The boot of the root (planned); until it exists, the test image `root-boot` of QEMU virt | [First process and boot information](#first-process-and-boot-information), [Table pools](#table-pools) |
+| `Directory::root_plan` and `BootInfo::new`, with the value types `address_space::RootPlan`, `RootMapping`, `PageSource`, `BootCapability` and `BootInfo` | Functions that write nothing, host-testable | The boot of the root (planned); until it exists, the test images `root-boot`, `el0-processes`, `asid-reuse`, `context-switch` and `context-validate` of QEMU virt | [First process and boot information](#first-process-and-boot-information), [Table pools](#table-pools) |
 | `__el0_entry` in `kernel/arch/src/el0.S` | Hardware entry, assembly | The CPU, through vectors 8 and 9 of the exception vectors, at an exception taken from EL0 | [Entry and return](#entry-and-return), [Kernel stacks and blocking](#kernel-stacks-and-blocking) |
 | `el0_dispatch` of a kernel image that enters EL0; `el0.S` holds a weak default for the other images, which masks every exception and waits forever | Rust entry, `extern "C" fn(u64, u64, u64) -> !` | `__el0_entry`, with the vector number, `ESR_EL1` and `FAR_EL1`, on the kernel stack and with every exception masked | [Entry and return](#entry-and-return) |
 | `__el0_return` in `kernel/arch/src/el0.S` | Assembly routine that does not return | `el0_dispatch`, and the boot wiring for the first return of the root, each with a return plan of the composer | [Entry and return](#entry-and-return) |
-| `krepi_arch::el0::write_controls`, `load_kernel_tables` and `invalidate_asid` | `unsafe` functions | `write_controls`: the boot wiring on the boot CPU and the start of each other CPU, once, before the CPU first enters EL0; `load_kernel_tables`: a CPU that has no thread to run, before it waits (planned); `invalidate_asid`: `el0_dispatch`, on each CPU of a release plan that the dispatch of the core returns (planned); until they exist, the test images `el0-processes` and `asid-reuse` of QEMU virt, for both, in the release of an address space | [EL0 controls](#el0-controls), [Address spaces and ASIDs](#address-spaces-and-asids) |
+| `krepi_arch::el0::write_controls`, `load_kernel_tables` and `invalidate_asid` | `unsafe` functions | `write_controls`: the boot wiring on the boot CPU and the start of each other CPU, once, before the CPU first enters EL0; `load_kernel_tables`: a CPU that has no thread to run, before it waits (planned); `invalidate_asid`: `el0_dispatch`, on each CPU of a release plan that the dispatch of the core returns (planned); until they exist, the test images `el0-processes`, `asid-reuse` and `context-validate` of QEMU virt, for both, in the release of an address space | [EL0 controls](#el0-controls), [Address spaces and ASIDs](#address-spaces-and-asids) |
 | `krepi_arch::el0::asid_fields` | Function that reads two registers | The boot wiring, once, for `asid_capacity` before it carves storage | [Address spaces and ASIDs](#address-spaces-and-asids) |
 
 ## Extractability
@@ -688,24 +688,26 @@ allocator and the kernel root. Each step is taken by the module named:
    `__el0_return`. The first return abandons the frames of the boot on the
    kernel stack.
 
-Until the module `creation` and the entries of the context component
-exist, the test image `root-boot` of QEMU virt takes the parts of steps 3,
-5 and 7 that belong to the address space and to the initial context
+Until the module `creation` exists, the test image `root-boot` of QEMU
+virt takes the parts of steps 3, 5 and 7 that belong to the address space
+and to the initial context
 ([QEMU boot suite](../../../conventions/testing.md#entry-points)): it
 creates no process or thread and no entry of the object table; it takes
 ASID 1, gives the record of the root's address space, holds the root's
 lower tables in a static of the image rather than in the segment of the
-root's process slot and maps the pages of the root plan; and it writes the
+root's process slot and maps the pages of the root plan; and it builds the
 initial context of the
 [context](../../boot-platform/context/contract.md#initial-context)
-component without `Context::new` and `validate`. Its order follows the
-data: it gives the root plan before it carves storage, since the carving
-takes the number of the root's private pages; and it writes the EL0
-controls at the end of its boot, before it creates the process. The test
-images `el0-processes` and `asid-reuse` take the same steps for each
-process that they create from the root plan, with lower tables, a private
-allocation and a context of the image for each slot, and release its
-address space in the order of
+component with `Context::new` and writes its `x0` with
+`set_return_values`, which checks the context with `validate` first. Its
+order follows the data: it gives the root plan before it carves storage,
+since the carving takes the number of the root's private pages; and it
+writes the EL0 controls at the end of its boot, before it creates the
+process. The test images `el0-processes`, `asid-reuse`, `context-switch`
+and `context-validate` take the same steps for each process that they
+create from the root plan, with lower tables, a private allocation and a
+context of the image for each slot, and all but `context-switch` release
+its address space in the order of
 [Address spaces and ASIDs](#address-spaces-and-asids) when it ends.
 
 - No page of the root plan is writable and executable: RX and RO pages are
@@ -1098,6 +1100,7 @@ The component leaves no other choice open.
 | The table set of the lower tables of each process, its descriptors and its record of tables in use | Per-process | The token of the process; during `clone_kernel_from`, also the token of the kernel tables, for the source | The `Sync` that ends each plan | By that `Sync`; a CPU relies on the set only after its write of `TTBR0_EL1` and `ISB` |
 | `TTBR0_EL1` | Per-CPU | The executing CPU: `__el0_return` and `load_kernel_tables` | The `ISB` after the write | `none`: each CPU has its own |
 | `CNTKCTL_EL1`, `PMUSERENR_EL0`, `MDSCR_EL1` and the eight EL0 bits of `SCTLR_EL1` | Per-CPU | The executing CPU; in the kernel only `write_controls` writes them, once; a test image may set `MDSCR_EL1.SS` for one software step and then restore the value of `write_controls` | The `ISB` after `write_controls` | `none`: each CPU has its own |
+| The OS Lock, `OSLSR_EL1.OSLK` | Per-CPU | The executing CPU; no code of the kernel writes `OSLAR_EL1`; the test image that sets `MDSCR_EL1.SS` unlocks the lock with a write of 0 to `OSLAR_EL1` for its one software step and leaves it unlocked afterwards, which, with `SS`, `KDE` and `MDE` 0, enables no debug exception | The `ISB` after the write of `OSLAR_EL1` | `none`: each CPU has its own |
 | The current thread of each CPU, in the record of the CPU | Per-CPU | Its CPU: the composer of the return writes it, and `__el0_entry` reads it; until that record exists, `__el0_return` writes the word `__el0_current` of `el0.S`, for the boot CPU alone | The write of the composer before `__el0_return`; for the word, its write in `__el0_return` | `none`: each CPU has its own |
 | The kernel stack and the emergency stack of each CPU | Per-CPU | Its CPU | - | `none` |
 | The directory, the capacity record and the boot information | Shared, read-only after boot | The boot CPU, which checks and writes them before the first entry from EL0 | The return of `Directory::parse`; the write of the boot information before its page is mapped | Once, before the secondary CPUs start; they never change afterwards |
@@ -1201,7 +1204,7 @@ crate of QEMU virt.
 | `kernel/arch/src/el0.S#entry-save-general` | `register-state` | Writes the saved user context that the context logic describes | The proof of the register state that exception entry and return save, restore and clear | `0.2` | `el0-processes`: `entry-saved` |
 | `kernel/arch/src/el0.S#entry-save-system` | `register-state` | Writes the saved user context that the context logic describes | The proof of the register state that exception entry and return save, restore and clear | `0.2` | `el0-processes`: `entry-saved`, `entry-sites` |
 | `kernel/arch/src/el0.S#entry-mask` | `register-state` | Neither | The proof of the register state that exception entry and return save, restore and clear | `0.2` | `el0-processes`: `entry-mask` |
-| `kernel/arch/src/el0.S#return-validate` | `register-state` | Reads the saved user context that the context logic describes | The proof of the register state that exception entry and return save, restore and clear | `0.2` | - |
+| `kernel/arch/src/el0.S#return-validate` | `register-state` | Reads the saved user context that the context logic describes | The proof of the register state that exception entry and return save, restore and clear | `0.2` | `context-validate`: `refused-pc`, `refused-sp`, `refused-pstate`, with the fault records in `fault-records` and the control in `control-exit` |
 | `kernel/arch/src/el0.S#return-ttbr0` | `register-state` | Neither | The proof of the register state that exception entry and return save, restore and clear | `0.2` | `el0-processes`: `return-ttbr0`; `root-boot`: `switch without TLB invalidation` |
 | `kernel/arch/src/el0.S#return-load` | `register-state` | Reads the saved user context that the context logic describes | The proof of the register state that exception entry and return save, restore and clear | `0.2` | `el0-processes`: `return-registers` |
 | `kernel/arch/src/el0.S#return-stack` | `register-state` | Neither | The proof of the register state that exception entry and return save, restore and clear | `0.2` | `el0-processes`: `kernel-stack` |
@@ -1415,8 +1418,11 @@ limit `0x2000`.
   of asynchronous exceptions taken from EL0 by `PSTATE`; `SCTLR_EL1` with
   `UMA`, `SA0`, `E0E`, `UCT`, `DZE`, `UCI`, `nTWI` and `nTWE`;
   `CNTKCTL_EL1`, `PMUSERENR_EL0` and `MDSCR_EL1` with their traps of EL0;
-  and the effect of `HCR_EL2.{E2H, TGE}`, of `MDCR_EL2.TPM` and of
-  `MDCR_EL3.TPM` on them.
+  the effect of `HCR_EL2.{E2H, TGE}`, of `MDCR_EL2.TPM` and of
+  `MDCR_EL3.TPM` on them; the software step of EL0, which a return to EL0
+  with `MDSCR_EL1.SS` 1 and `SPSR_EL1.SS` 0 takes before the first
+  instruction, with the exception class `0x32`; and `OSLAR_EL1` with the
+  OS Lock, which, while locked, keeps that exception from being generated.
 - Arm Limited, *Arm Cortex-A76 Core Technical Reference Manual*, revision
   r4p1, document 100798_0401_00_en, 2020,
   <https://documentation-service.arm.com/static/5f562083235b3560a01e03bc>:
