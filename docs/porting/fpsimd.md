@@ -75,20 +75,21 @@ read-modify-writes, the layout that the paired vector stores and loads
 rely on, and the immediate ranges of the offsets. The QEMU tests of the
 contract's
 [testing obligations](../domains/boot-platform/context/contract.md#testing-obligations)
-are named in its open obligations.
+are the case `context-switch` of `cargo xtask qemu-boot`, whose checks its
+open obligations name.
 
 ## Behaviour changes
 
 | Change | Evidence |
 | --- | --- |
-| An FP/SIMD instruction at EL0 no longer traps, and every entry saves and every return restores the FP/SIMD and TLS registers | The QEMU test of two interleaving processes of the contract's testing obligations; the case `el0-processes` of `cargo xtask qemu-boot`, whose role 11 took the trap of an FP instruction and now takes a software step |
-| FPEN is `0b00` whenever Rust code of the kernel runs | The case `el1-fp-trap` of `cargo xtask qemu-boot` after the cold entry, and the QEMU test of the trap at EL1 after an entry from EL0 of the contract's testing obligations |
-| A new thread finds its vector registers, FPCR, FPSR and TLS registers at the values of its initial context | The QEMU test of the registers of a new process at its first instruction of the contract's testing obligations |
+| An FP/SIMD instruction at EL0 no longer traps, and every entry saves and every return restores the FP/SIMD and TLS registers | The checks `round-compare` and `eager-fp` of the case `context-switch` of `cargo xtask qemu-boot`, two processes that interleave for 64 rounds each; the case `el0-processes`, whose role 11 took the trap of an FP instruction and now takes a software step |
+| FPEN is `0b00` whenever Rust code of the kernel runs | The case `el1-fp-trap` of `cargo xtask qemu-boot` after the cold entry, and the trap at EL1 after an entry from EL0 that ends the case `context-switch`, with its check `eager-fp` of FPEN at each entry |
+| A new thread finds its vector registers, FPCR, FPSR and TLS registers at the values of its initial context | The checks `first-clear` and `first-defaults` of the case `context-switch`, whose second process first runs after the first |
 
 ## Hardware evidence to re-obtain
 
-- The save and the restore on QEMU virt with one Cortex-A76: the QEMU tests
-  of the contract's testing obligations in `cargo xtask qemu-boot`, in CI.
+- The save and the restore on QEMU virt with one Cortex-A76: the case
+  `context-switch` of `cargo xtask qemu-boot`, in CI.
 - The Raspberry Pi 5: no image enters EL0 there yet; the save and the
   restore need a board run with a configuration of the
   [firmware and lab registry](../../hil/registry.toml) (planned).

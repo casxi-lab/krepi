@@ -520,17 +520,6 @@ the plan, instead
 4. sets `SP_EL1` to the top of the kernel stack of the plan;
 5. loads `x0` to `x30` from the saved context and executes `ERET`.
 
-Until the adapter `fpsimd` of the context component exists, the entry and
-the return leave out their step 2. `CPACR_EL1.FPEN` keeps the 0 that the
-cold entry writes, so an FP or SIMD instruction at EL0 traps through
-vector 8 with `EC` `0x07`, which `classify` gives as `Other`, and `q0` to
-`q31`, FPCR, FPSR, `TPIDR_EL0` and `TPIDRRO_EL0` are neither saved nor
-loaded. The kernel never writes `TPIDR_EL0` or `TPIDRRO_EL0`, so they hold
-no value of the kernel, but they are not cleared between processes either:
-until that adapter exists, a return to a process other than the last that
-ran on the CPU does not meet `return-no-kernel-value` below for
-`TPIDR_EL0`, which EL0 can write and read.
-
 **Vectors.** Vectors 8 and 9, the synchronous exceptions and the IRQs from
 EL0 in AArch64, take the entry above. Vectors 10 and 11, the FIQs and
 SErrors from EL0, are masked at EL0 by F and A of every context that
@@ -1216,7 +1205,7 @@ crate of QEMU virt.
 | `kernel/arch/src/el0.S#return-ttbr0` | `register-state` | Neither | The proof of the register state that exception entry and return save, restore and clear | `0.2` | `el0-processes`: `return-ttbr0`; `root-boot`: `switch without TLB invalidation` |
 | `kernel/arch/src/el0.S#return-load` | `register-state` | Reads the saved user context that the context logic describes | The proof of the register state that exception entry and return save, restore and clear | `0.2` | `el0-processes`: `return-registers` |
 | `kernel/arch/src/el0.S#return-stack` | `register-state` | Neither | The proof of the register state that exception entry and return save, restore and clear | `0.2` | `el0-processes`: `kernel-stack` |
-| `kernel/arch/src/el0.S#return-no-kernel-value` | `register-state` | Reads the saved user context that the context logic describes | The proof of the register state that exception entry and return save, restore and clear | `0.2` | `el0-processes`: `return-registers`, `partner`, for the general registers, `SP_EL0` and `NZCV`; `TPIDR_EL0`, `TPIDRRO_EL0` and the FP and SIMD registers with the adapter `fpsimd` of the context component (planned) |
+| `kernel/arch/src/el0.S#return-no-kernel-value` | `register-state` | Reads the saved user context that the context logic describes | The proof of the register state that exception entry and return save, restore and clear | `0.2` | `el0-processes`: `return-registers`, `partner`, for the general registers, `SP_EL0` and `NZCV`; `context-switch`: `round-compare`, `first-clear`, `first-defaults`, for these and `TPIDR_EL0`, `TPIDRRO_EL0`, `q0` to `q31`, FPCR and FPSR |
 | `kernel/arch/src/el0.S` | `assembly` | Reads and writes the saved user context that the context logic describes and the word of the current context | The proof of contexts, user copies and the private VM | `0.2` | - |
 | `kernel/arch/src/el0.rs` | `code` | Neither | The proof of contexts, user copies and the private VM | `0.2` | - |
 | `kernel/arch/src/el0.rs#load_kernel_tables` | `unsafe` | Neither (writes `TTBR0_EL1` with the root of the lower kernel set and ASID 0, then `ISB`) | The proof of contexts, user copies and the private VM | `0.2` | - |

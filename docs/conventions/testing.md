@@ -725,7 +725,7 @@ its `file` in the directory, its `bytes`, the SHA-256 of the file as
 written (`sha256`) and the `commit` that `git rev-parse HEAD` names. The
 first image is the test image, named `test-elf`, in the file
 `test-elf.elf`; then come the kernel images that `cargo xtask qemu-boot`
-boots, the default image `krepi-qemu-virt` and the 18 test images of its
+boots, the default image `krepi-qemu-virt` and the 19 test images of its
 cases, each named by its Cargo target and written to `<target>.elf`. The
 command builds them once, after the boot bundles of the test images that
 boot a root, with the build command of that suite in `kernel/`, both
@@ -771,7 +771,7 @@ no other case. The suite `test-elf` boots the test image and lists no
 paths; its case `boot` is a smoke case of one run, and `repeat`, a slow
 case, makes three. The suite `qemu-boot` boots the default image, lists the
 paths `kernel/` and `user/`, whose programs the test images that boot a
-root carry, and holds the 19 cases of `cargo xtask qemu-boot`, none of
+root carry, and holds the 20 cases of `cargo xtask qemu-boot`, none of
 them smoke or slow, each but `cold-boot-echo` with the image of its case,
 and of one run but `cold-boot-echo`, `boot-memory`, `object-table` and
 `root-boot`, which make three.
@@ -970,7 +970,7 @@ sp-el0-brk --example unexpected-irq --example clean-code-to-pou --example
 invalidate-to-poc --example invalidate-tlb-page --example code-publication
 --example boot-memory --example kernel-memory --example object-table
 --example object-table-too-large --example root-boot --example
-el0-processes --example asid-reuse
+el0-processes --example asid-reuse --example context-switch
 --message-format=json-render-diagnostics` in `kernel/`, where
 the `.cargo/config.toml` of the repository root gives the target its flags,
 takes each image from Cargo's artifact message and records `rustc -vV`.
@@ -982,7 +982,8 @@ each links the production code of the default image and adds its own
 `kernel_main`, exception dispatch and trigger sequence, and on the host it
 is an empty program. The default image and the test images of
 `boot-memory`, `kernel-memory`, `object-table`, `object-table-too-large`,
-`root-boot`, `el0-processes` and `asid-reuse` run the boot wiring of memory
+`root-boot`, `el0-processes`, `asid-reuse` and `context-switch` run the
+boot wiring of memory
 of the board, which turns the MMU on with the caches off; the default
 image, the test images of the object table and the images that boot a root
 then run the boot wiring of the object table. Before the runs, the
@@ -1194,10 +1195,64 @@ invalidation; `release-order` checks the result of each step, which the
 image takes in the order of the contract, and the reuse with a new token,
 so the case tests the release, not the invalidation alone.
 
+The case `context-switch` runs its test image once. The image runs two
+processes of the program `context-switch` of the harness, each with lower
+tables, a private allocation and a saved context of the image, both
+created with `Context::new` and `x0` 0, and enters and leaves them as the
+[entry and the return](../domains/memory/address-space/contract.md#entry-and-return)
+of the address-space contract state, with the save and the restore of the
+[FP/SIMD and TLS state](../domains/boot-platform/context/contract.md#fpsimd-and-tls-state)
+of the context contract. Process 0 runs first, and process 1 first runs
+when process 0 yields, with the registers of process 0 on the CPU. At its
+first instruction each process stores its FP/SIMD and TLS registers, which
+`_start` does not change, and checks that `x0` to `x30`, `q0` to `q31`,
+`TPIDR_EL0` and `TPIDRRO_EL0` are 0 (`first-clear`) and that FPCR is
+`DEFAULT_FPCR`, 0, FPSR is 0, the stack pointer is the stack top and
+`NZCV` is 0 (`first-defaults`); the call `NUMBER`, `0x800c`, then gives it
+its number, which the image writes with `set_return_registers`. Each
+process runs 64 rounds. A round loads `x0` to `x30`, `SP_EL0`, `NZCV`,
+`TPIDR_EL0`, all 128 bits of each of `q0` to `q31`, FPCR and FPSR with
+values that the harness computes from the process and the round,
+`round_record`, which set only the bits of FPCR and FPSR that the
+Cortex-A76 has. An even round ends with the call `YIELD`, whose `x7` and
+`x8` those values hold; an odd round calls `SPIN` first, which writes 0
+into `TPIDRRO_EL0` of the saved context and arms the timer for one period
+of the board's `TIMER_RATE`, and ends with the timer interrupt, while a
+loop reads `TPIDRRO_EL0` into `x30` until it is no longer 0. At the end of
+each round the image writes `TPIDRRO_EL0` of the saved context with the
+value that the same formula gives and lets the other process run. When
+the round resumes, its assembly stores every register, `TPIDRRO_EL0`
+among them, and counts the words that differ from the values of the
+round, so the expected values never come from the kernel:
+`round-compare` holds when none differed, in the even rounds and in the
+odd rounds. Where the interrupt finds the process does not matter: one
+that comes before the loop ends the round as well, and the loop then ends
+at once. In an odd round `x30` ends at the value that the loop reads, so
+its restore is compared only when the interrupt comes after that read,
+and in every even round. The image takes the self-checks of both
+processes without a record and writes each once, with the failures of
+process 0 in bits 0 to 7 and of process 1 in bits 8 to 15, and bit 7 of a
+process set when it did not report the check. Its own checks hold that
+each process ended 32 rounds with `YIELD` and 32 with the timer
+interrupt, each round in the order of its parity, and ended (`rounds`),
+and that no entry from EL0 was an FP/SIMD trap, exception class `0x07`,
+and `CPACR_EL1.FPEN` was `0b00` at each, which the Rust code of the image
+reads (`eager-fp`). After the second process ends, the image writes the
+five self-checks and executes `FMOV D0, XZR` at `krepi_test_fp_site` in the
+Rust code of that entry from EL0, which traps. The case passes when the
+run holds the start record, the self-checks `first-clear`,
+`first-defaults`, `round-compare`, `rounds` and `eager-fp` with no
+failure, an empty line, the exception record of vector 4 with the class
+`fp`, a syndrome of exception class `0x07` and the address of
+`krepi_test_fp_site`, and `CASXI_HALTED`, 464 bytes; the exception record
+is the check `exception 1` of the case.
+
 The EL0 test harness is the crate `krepi-harness` in `user/harness`, whose
 binaries are the root programs of the test images. Each is built for
-`aarch64-unknown-none-softfloat`, so it holds no FP or SIMD instruction,
-and linked by the link script of the crate at `0x4000001000`, the start of
+`aarch64-unknown-none-softfloat`, so its Rust code holds no FP or SIMD
+instruction, and only the assembly of `context-switch`, which enables the
+extensions `fp` and `simd`, loads and stores the FP/SIMD registers; each is
+linked by the link script of the crate at `0x4000001000`, the start of
 the root's segments, with its entry `_start` first; its code, its
 read-only data and its writable data are three load segments, RX, RO and
 RW, each from a page boundary. On the host it is an empty program, and the
@@ -1237,7 +1292,9 @@ check before it reports the first. The test image `el0-processes` serves
 `REGISTERS`, `YIELD`, `RECORD`, `SPIN`, `BLOCK`, `COMPLETE` of the blocked
 call of the other process with `x0` and `x1`, `RUN` of a faulting process
 of the role `x0`, `EXIT` and `SENTINEL`, the address of the kernel
-sentinel; `asid-reuse` serves `EXIT`. For an `SVC` that is not a call,
+sentinel; `asid-reuse` serves `EXIT`; `context-switch` serves `YIELD`,
+`SPIN`, `EXIT` and `0x800c`, `NUMBER`, which writes the number of the
+process into `x0` and 0 into `x1` to `x5`. For an `SVC` that is not a call,
 such as `SVC #1`, `el0-processes` returns
 `UNSUPPORTED_OPERATION`, `0xFFFFFFFFFFFFFFFF` in `x0`, a constant of the
 test images that the ABI does not define, and the process goes on.

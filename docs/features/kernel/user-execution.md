@@ -262,11 +262,13 @@ gives as the class `DataAbort` with the cause `DataTranslation`.
 
 ## Limitations
 
-- Only the test images `root-boot`, `el0-processes` and `asid-reuse` of
-  QEMU virt run code at EL0; the default images do not boot the root.
-- The FP/SIMD and TLS state of EL0 is neither saved nor loaded, so
-  `return-no-kernel-value` is tested for the general registers, `SP_EL0`
-  and `NZCV` only.
+- Only the test images `root-boot`, `el0-processes`, `asid-reuse` and
+  `context-switch` of QEMU virt run code at EL0; the default images do not
+  boot the root.
+- The FP/SIMD and TLS state of EL0 is saved and loaded by the adapter of
+  the [saved user context](context.md) feature, whose test image
+  `context-switch` tests `return-no-kernel-value` for it; the images of
+  this feature test it for the general registers, `SP_EL0` and `NZCV`.
 - QEMU virt under TCG does not check the alignment of the stack pointer, so
   the class `SpAlignment` has host tests and no QEMU case; and QEMU drops
   its cached translations at a change of ASID, so no QEMU case tells a
