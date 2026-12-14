@@ -3,7 +3,8 @@
 //! and, in turn, three processes of the program whose saved contexts it
 //! changes so that `Context::validate` refuses each at the return, by its
 //! program counter, its stack pointer and its PSTATE, and ends their
-//! processes by a user fault.
+//! processes by a user fault, then a fourth, the control, whose context it
+//! leaves, which runs on.
 //!
 //! Feature: krepi.kernel.context
 //!
@@ -23,24 +24,32 @@
 //! that role, and blocks the supervisor until that process ends. At
 //! `REFUSE` of the process of a case, the image checks that its saved
 //! context passes `validate` and changes one field of it, as `change`
-//! states, then returns to the process. An entry from EL0 from a process
-//! after the change of its context, which only a return that restored the
-//! context could give, is counted against its case, `EXIT`, which the
-//! program makes after `REFUSE`, apart from any other, and ends the process
-//! as well. At `FINISH` of the supervisor the image writes the checks of the
-//! three cases, `refused-pc`, `refused-sp` and `refused-pstate`, then
-//! `CASXI_RESUMED`. A refused context of the supervisor halts the image
-//! with a panic. Every other entry is reported as an exception record from
-//! the saved context, with `CASXI_HALTED`. On the host the image is an
-//! empty program.
+//! states, but leaves the context of the control, then returns to the
+//! process. An entry from EL0 from a process after its `REFUSE`, which only
+//! a return that restored its context can give, is counted against its
+//! case, `EXIT`, which the program makes after `REFUSE`, apart from any
+//! other, and ends the process with no fault record, the cause value 0 in
+//! `x0` of the supervisor: the control ends so at its `EXIT`. At `FINISH`
+//! of the supervisor the image writes the checks of the three refused
+//! cases, `refused-pc`, `refused-sp` and `refused-pstate`, and that of the
+//! control, `control-exit`, then `CASXI_RESUMED`. A refused context of the
+//! supervisor halts the image with a panic. Every other entry is reported
+//! as an exception record from the saved context, with `CASXI_HALTED`. On
+//! the host the image is an empty program.
 //!
-//! The check of a case holds that the saved context passed `validate`
-//! before the change (bit 0); that the return refused it with the error of
-//! the case, so that `__el0_return`, which does not return, was not called
-//! (bit 1); that the end of the process released its address space with
-//! each step of the contract (bit 2); and that after the change the process
-//! did not reach `EXIT` (bit 3) and no other entry from EL0 came from it
-//! (bit 4), so that it executed no instruction at EL0.
+//! The check of a refused case holds that the saved context passed
+//! `validate` before the change (bit 0); that the return refused it with
+//! the error of the case, so that `__el0_return`, which does not return,
+//! was not called (bit 1); that the end of the process released its address
+//! space with each step of the contract (bit 2); and that after the change
+//! the process did not reach `EXIT` (bit 3) and no other entry from EL0 came
+//! from it (bit 4), so that it executed no instruction at EL0. The check of
+//! the control holds that its saved context passed `validate` at `REFUSE`
+//! (bit 0) and the return did not refuse it (bit 1); that the process then
+//! reached `EXIT` (bit 2), the trace that bit 3 of the refused cases finds
+//! absent, through the same path of the image, and no other entry came from
+//! it (bit 3); and that the end released its address space with each step
+//! (bit 4).
 
 #![cfg_attr(all(target_arch = "aarch64", target_os = "none"), no_std, no_main)]
 
@@ -78,13 +87,16 @@ mod image {
     const MODE: u64 = 0xf;
     const EL1H: u64 = 0b0101;
 
-    /// The checks of the cases, in the order of the roles 1 to 3, with the
-    /// error that `validate` gives for the context that each changes.
+    /// The checks of the refused cases, in the order of the roles 1 to 3,
+    /// with the error that `validate` gives for the context that each
+    /// changes.
     const CASES: [(&str, ContextError); 3] = [
         ("refused-pc", ContextError::ProgramCounter),
         ("refused-sp", ContextError::StackPointer),
         ("refused-pstate", ContextError::Pstate),
     ];
+    /// The case of the control, role 4, whose context the image leaves.
+    const CONTROL: usize = 3;
 
     /// The boot bundle that the build gives the image, that of the program
     /// `context-validate` of the harness.
@@ -133,17 +145,17 @@ mod image {
         /// The case of the process of the second slot, from its `RUN` to
         /// its end.
         case: Option<usize>,
-        /// Whether the image changed the saved context of that process.
-        changed: bool,
-        /// For each case: whether the context passed `validate` before the
-        /// change, the error of its refusal, whether the end of its process
-        /// released the address space with each step, and whether an entry
-        /// from EL0 came from the process after the change, `EXIT` and any
-        /// other.
-        passed: [bool; 3],
-        errors: [Option<ContextError>; 3],
-        released: [bool; 3],
-        traces: [[bool; 2]; 3],
+        /// Whether the image served the `REFUSE` of that process.
+        served: bool,
+        /// For each case, the control last: whether the context passed
+        /// `validate` at `REFUSE`, the error of its refusal, whether the end
+        /// of its process released the address space with each step, and
+        /// whether an entry from EL0 came from the process after `REFUSE`,
+        /// `EXIT` and any other.
+        passed: [bool; 4],
+        errors: [Option<ContextError>; 4],
+        released: [bool; 4],
+        traces: [[bool; 2]; 4],
     }
 
     // The entry of the image, the cold entry.
@@ -170,11 +182,11 @@ mod image {
             ttbr0: [ttbr0, 0],
             current: 0,
             case: None,
-            changed: false,
-            passed: [false; 3],
-            errors: [None; 3],
-            released: [false; 3],
-            traces: [[false; 2]; 3],
+            served: false,
+            passed: [false; 4],
+            errors: [None; 4],
+            released: [false; 4],
+            traces: [[false; 2]; 4],
         };
         // SAFETY: only the boot CPU runs, and no reference to the static
         // exists before the first entry from EL0.
@@ -209,14 +221,14 @@ mod image {
             let x = unsafe { (*context(slot)).x };
             let mut bytes = [0; 16];
             let call = el0::call(vector, esr, &x, &mut bytes);
-            if let (1, Some(case), true) = (slot, self.case, self.changed) {
-                // Only a return that restored the changed context lets the
-                // process enter the kernel again: at `EXIT`, the call after
-                // `REFUSE`, or at another entry, such as a fault of the
+            if let (1, Some(case), true) = (slot, self.case, self.served) {
+                // Only a return that restored the context after `REFUSE` lets
+                // the process enter the kernel again: at `EXIT`, the call
+                // after `REFUSE`, or at another entry, such as a fault of the
                 // changed return address.
                 let exited = matches!(call, Some(Call::Other)) && x[8] == spaces::EXIT;
                 self.traces[case][usize::from(!exited)] = true;
-                self.end()
+                self.end(0)
             }
             match (slot, call) {
                 (0, Some(Call::Check(name, mask))) => {
@@ -234,12 +246,12 @@ mod image {
         /// slot and lets it run.
         fn run(&mut self, role: u64) -> ! {
             let case = role.wrapping_sub(1) as usize;
-            if case >= CASES.len() || self.spaces[1].is_some() {
+            if case > CONTROL || self.spaces[1].is_some() {
                 panic!("no case for the role")
             }
             let (space, ttbr0) = el0::create(&mut self.boot, tables(1), 1, context(1), role);
             (self.spaces[1], self.ttbr0[1]) = (Some(space), ttbr0);
-            (self.case, self.changed) = (Some(case), false);
+            (self.case, self.served) = (Some(case), false);
             self.resume(1)
         }
 
@@ -247,7 +259,7 @@ mod image {
         /// passes `validate` and changes one field of it by its case: `elr`
         /// to `EL0_START - 4`, a multiple of 4 below the code range; `sp` to
         /// 8 below its value, not a multiple of 16; or M[3:0] of `spsr` to
-        /// EL1h. Then returns to the process.
+        /// EL1h; and none for the control. Then returns to the process.
         fn change(&mut self) -> ! {
             let Some(case) = self.case else {
                 panic!("no case")
@@ -260,10 +272,11 @@ mod image {
                 match case {
                     0 => (*saved).elr = EL0_START - 4,
                     1 => (*saved).sp = (*saved).sp.wrapping_sub(8),
-                    _ => (*saved).spsr = ((*saved).spsr & !MODE) | EL1H,
+                    2 => (*saved).spsr = ((*saved).spsr & !MODE) | EL1H,
+                    _ => {}
                 }
             }
-            self.changed = true;
+            self.served = true;
             self.resume(1)
         }
 
@@ -285,17 +298,19 @@ mod image {
             match (slot, self.case) {
                 (1, Some(case)) => {
                     self.errors[case] = Some(error);
-                    self.end()
+                    self.end(OTHER)
                 }
                 _ => el0::refused(error),
             }
         }
 
-        /// Ends the process of the second slot by a user fault of the cause
-        /// `Other`: releases its address space, empties the slot, writes its
-        /// fault record into `x0` to `x2` of the supervisor, with `x3` to
-        /// `x5` 0, and lets the supervisor run.
-        fn end(&mut self) -> ! {
+        /// Ends the process of the second slot, by a user fault of the cause
+        /// `Other` when `cause` is its value, or with no fault record when
+        /// it is 0: releases its address space, empties the slot, writes
+        /// `cause` and `NONE` for the exception class and the address into
+        /// `x0` to `x2` of the supervisor, with `x3` to `x5` 0, and lets the
+        /// supervisor run.
+        fn end(&mut self, cause: u64) -> ! {
             let (Some(case), Some(space)) = (self.case.take(), self.spaces[1].take()) else {
                 panic!("no process to end")
             };
@@ -303,8 +318,8 @@ mod image {
             // is the only CPU, and only a later `RUN` uses the tables.
             let steps = unsafe { spaces::release(&mut self.boot, space, tables(1)) };
             self.released[case] = steps == [true; 4];
-            self.changed = false;
-            let record = [OTHER, NONE, NONE, 0, 0, 0];
+            self.served = false;
+            let record = [cause, NONE, NONE, 0, 0, 0];
             // SAFETY: no reference to the context exists while the CPU runs
             // at EL1.
             let written = unsafe { (*context(0)).set_return_registers(&el0::bounds(), record) };
@@ -326,6 +341,14 @@ mod image {
                 ];
                 common::check(name, &held);
             }
+            let held = [
+                self.passed[CONTROL],
+                self.errors[CONTROL].is_none(),
+                self.traces[CONTROL][0],
+                !self.traces[CONTROL][1],
+                self.released[CONTROL],
+            ];
+            common::check("control-exit", &held);
             common::finish()
         }
 

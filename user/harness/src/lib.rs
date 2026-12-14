@@ -79,7 +79,7 @@ pub const SENTINEL: u64 = 0x800b;
 pub const NUMBER: u64 = 0x800c;
 /// The diagnostic operation of the test image `context-validate` after
 /// which the image changes the saved context of the calling process so
-/// that `validate` refuses it at the return.
+/// that `validate` refuses it at the return, but that of the control.
 pub const REFUSE: u64 = 0x800d;
 /// What a test image returns in `x0` for an `SVC` that is not a call.
 pub const UNSUPPORTED_OPERATION: u64 = u64::MAX;
