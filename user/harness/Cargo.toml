@@ -27,6 +27,12 @@ path = "src/bin/asid-reuse.rs"
 test = false
 bench = false
 
+[[bin]]
+name = "context-switch"
+path = "src/bin/context-switch.rs"
+test = false
+bench = false
+
 [lints.rust]
 missing_docs = "warn"
 unsafe_op_in_unsafe_fn = "deny"

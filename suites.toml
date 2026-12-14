@@ -188,3 +188,11 @@ smoke = false
 slow = false
 runs = 1
 timeout = 20
+
+[[suite.case]]
+name = "context-switch"
+image = "context-switch"
+smoke = false
+slow = false
+runs = 1
+timeout = 20

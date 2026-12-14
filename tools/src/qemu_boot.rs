@@ -131,6 +131,13 @@
 //! process 256 times once; its transcript must hold the start record,
 //! `CASXI_ROUNDS rounds=<n> asid=<n>` with at least [`ROUNDS`] rounds and
 //! ASID 1, its four self-checks with no failure and `CASXI_RESUMED`.
+//! The case `context-switch` boots the test image that switches between two
+//! processes for 64 rounds of each once; its transcript must hold the start
+//! record, the five self-checks of the processes and of the image with no
+//! failure, and then the exception record of the FP/SIMD instruction that
+//! the image executes at EL1 after an entry from EL0, vector 4 with the
+//! class `fp`, a syndrome of EC `0x07` and the address of
+//! `krepi_test_fp_site`, and `CASXI_HALTED` ([`Judgment::ChecksFirst`]).
 //!
 //! The suite exits with 0 for `PASS`, 1 for `FAIL`, 2 for `ERROR`, such as
 //! a failed build or a run that could not start, and for a usage error, 130
@@ -546,6 +553,11 @@ pub enum Judgment {
     /// The records of a test image that runs processes: the start record,
     /// the records of the lines in order and then the end.
     Processes(&'static [Line], End),
+    /// The records of a test image that writes its self-checks before the
+    /// exceptions that end it: the start record, the self-checks in order,
+    /// each with no failure, then the exception records in order and
+    /// `CASXI_HALTED`.
+    ChecksFirst(&'static [&'static str], &'static [Exception]),
 }
 
 /// Where an address of an entry record lies.
@@ -627,7 +639,7 @@ pub struct Case {
 }
 
 /// The cases of the suite, in the order in which it runs them.
-pub const CASES: [Case; 19] = [
+pub const CASES: [Case; 20] = [
     Case {
         name: CASE,
         criterion: CRITERION,
@@ -870,6 +882,28 @@ pub const CASES: [Case; 19] = [
         judgment: Judgment::Processes(
             &[Line::Rounds],
             End::Resumed(&["release-order", "fresh-mapping", "own-value", "same-rounds"]),
+        ),
+    },
+    Case {
+        name: "context-switch",
+        criterion: "The test image that runs two processes from their initial contexts switches between them at the call YIELD and at the timer interrupt for 64 rounds of each, 32 of each kind; each process finds x0 to x30, q0 to q31 and the TLS registers 0, FPCR, FPSR and NZCV 0 and the stack top at its first instruction, and after each round finds every register that it loaded, the 128 bits of each vector register, FPCR, FPSR and TPIDR_EL0 among them, with TPIDRRO_EL0 as the image wrote it; no entry from EL0 is an FP/SIMD trap and FPEN is 0 at each; an FP/SIMD instruction at EL1 after an entry from EL0 traps to vector 4 with the class fp, a syndrome of EC 0x07 and its address, and halts",
+        image: Image::Test("context-switch"),
+        machine: Machine::Virt,
+        runs: 1,
+        judgment: Judgment::ChecksFirst(
+            &[
+                "first-clear",
+                "first-defaults",
+                "round-compare",
+                "rounds",
+                "eager-fp",
+            ],
+            &[Exception {
+                vector: 4,
+                class: "fp",
+                esr: Esr::Class(0x07),
+                elr: Elr::At("krepi_test_fp_site"),
+            }],
         ),
     },
 ];
@@ -2035,7 +2069,9 @@ pub fn check_records<'t>(
 /// without input; the records of its transcript; for the case of the boot
 /// memory each count record, which must be that of [`boot_counts`], and for
 /// the case of the object table each allocation record, which must be that
-/// of [`object_records`], and for the case that boots the root its
+/// of [`object_records`], for a case of [`Judgment::ChecksFirst`] each
+/// self-check before the exception records, which must report no failure,
+/// and for the case that boots the root its
 /// publication record, by [`check_publication`], and its record of the entry
 /// to EL0, by [`check_root_entry`]; each expected exception record; and
 /// each self-check, which passes when the image reports no failure; then
@@ -2083,6 +2119,18 @@ pub fn judge_records(
             let labels = ALLOCATIONS.map(|name| format!("allocation {name}"));
             let names = vec!["CASXI_ALLOCATION"; ALLOCATIONS.len()];
             (&[][..], end, Some((names, labels.to_vec(), records)))
+        }
+        Judgment::ChecksFirst(checks, exceptions) => {
+            let held = checks
+                .iter()
+                .map(|name| format!("CASXI_CHECK name={name} failures=0x{:016x}", 0));
+            let labels = checks.iter().map(|name| name.to_string()).collect();
+            let names = vec!["CASXI_CHECK"; checks.len()];
+            (
+                exceptions,
+                End::Halted,
+                Some((names, labels, Ok(held.collect()))),
+            )
         }
     };
     let names: &[&str] = match (&counts, case.judgment) {
@@ -2172,7 +2220,8 @@ pub fn judge_records(
         Judgment::ColdBootEcho
         | Judgment::Records(..)
         | Judgment::RecordTooLarge
-        | Judgment::Processes(..) => {}
+        | Judgment::Processes(..)
+        | Judgment::ChecksFirst(..) => {}
     }
     if let Judgment::RootBoot(_) = case.judgment {
         let unknown = || Failure::new("the disassembly of the image is not known");
@@ -2460,7 +2509,8 @@ pub fn case_inputs(case: &Case) -> Vec<Input> {
         | Judgment::ObjectTable(_)
         | Judgment::RecordTooLarge
         | Judgment::RootBoot(_)
-        | Judgment::Processes(..) => Vec::new(),
+        | Judgment::Processes(..)
+        | Judgment::ChecksFirst(..) => Vec::new(),
     }
 }
 
@@ -2713,7 +2763,9 @@ type Lookup = fn(&Path, &str) -> Result<u64, Failure>;
 fn case_symbols(case: &Case, image: &Path) -> Result<Vec<(String, u64)>, Failure> {
     let (sites, bounds) = match case.judgment {
         Judgment::ColdBootEcho => (Vec::new(), Vec::new()),
-        Judgment::Records(exceptions, _) => (symbols_of(exceptions), Vec::new()),
+        Judgment::Records(exceptions, _) | Judgment::ChecksFirst(_, exceptions) => {
+            (symbols_of(exceptions), Vec::new())
+        }
         Judgment::KernelMemory(exceptions, _) => (symbols_of(exceptions), EDGE_SYMBOLS.to_vec()),
         Judgment::BootMemory(_) => (Vec::new(), LINK_SYMBOLS.to_vec()),
         Judgment::ObjectTable(_) | Judgment::RecordTooLarge => (Vec::new(), EDGE_SYMBOLS.to_vec()),
