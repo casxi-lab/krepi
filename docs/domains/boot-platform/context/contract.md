@@ -8,8 +8,8 @@ it; the results that a call writes into it; and the save and restore of
 the FP/SIMD and TLS registers of EL0 at an entry from EL0 and at the
 return to it, with the switch of `CPACR_EL1.FPEN` that they need. The
 entry from EL0 and the return to it, which save and restore the general
-registers and call the save and the restore of this page, follow the rules
-of the
+registers, call the save of this page and execute its restore in place,
+follow the rules of the
 [address-space](../../memory/address-space/contract.md#entry-and-return)
 component of the [memory](../../memory/README.md) domain. The observable
 behaviour that these rules serve, with its evidence, is in the

@@ -12,11 +12,11 @@
 // to 16 bytes and mapped for reads and writes at EL1. The offsets of the
 // saved context and the field FPEN are the constants that fpsimd.rs passes
 // as the operands below, which it assembles with el0.S after this file.
-// The kernel is built for a target without FP and SIMD; the two extensions
-// allow their instructions in this assembly, and no Rust code of the
-// kernel holds any.
-.arch_extension fp
-.arch_extension simd
+// The kernel is built for a target without FP and SIMD; the macro and the
+// routine each enable the two extensions for their own instructions and
+// disable them again at their end, so that no other assembly of the
+// kernel, el0.S among it, can hold one, and no Rust code of the kernel
+// holds any.
 .equ FPSIMD_CONTEXT_TPIDR, {OFFSET_TPIDR}
 .equ FPSIMD_CONTEXT_TPIDRRO, {OFFSET_TPIDRRO}
 .equ FPSIMD_CONTEXT_Q, {OFFSET_Q}
@@ -28,6 +28,8 @@
 // the address in the register `context`, which it keeps; it changes the
 // register `scratch` and no other general register.
 .macro __fpsimd_restore context, scratch
+    .arch_extension fp
+    .arch_extension simd
     // fpen-window: FPEN 0b11 by a read-modify-write that keeps every other
     // field of CPACR_EL1, and ISB before the first FP/SIMD instruction.
     mrs \scratch, cpacr_el1
@@ -60,6 +62,8 @@
     msr tpidr_el0, \scratch
     ldr \scratch, [\context, #FPSIMD_CONTEXT_TPIDRRO]
     msr tpidrro_el0, \scratch
+    .arch_extension nosimd
+    .arch_extension nofp
 .endm
 
 .section .text.krepi_fpsimd, "ax"
@@ -67,6 +71,8 @@
 .global __fpsimd_save
 .type __fpsimd_save, %function
 __fpsimd_save:
+    .arch_extension fp
+    .arch_extension simd
     // x0: the saved context of the current thread, which the routine keeps;
     // it changes x1 and no other general register. FPEN is 0b11, as the
     // return to EL0 left it, and no FP/SIMD register has changed since the
@@ -103,4 +109,6 @@ __fpsimd_save:
     msr cpacr_el1, x1
     isb
     ret
+    .arch_extension nosimd
+    .arch_extension nofp
 .size __fpsimd_save, . - __fpsimd_save

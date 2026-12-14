@@ -983,18 +983,17 @@ each links the production code of the default image and adds its own
 is an empty program. The default image and the test images of
 `boot-memory`, `kernel-memory`, `object-table`, `object-table-too-large`,
 `root-boot`, `el0-processes`, `asid-reuse` and `context-switch` run the
-boot wiring of memory
-of the board, which turns the MMU on with the caches off; the default
-image, the test images of the object table and the images that boot a root
-then run the boot wiring of the object table. Before the runs, the
-`llvm-readobj` of the `llvm-tools` component of the pinned toolchain reads
-the notes of the default image with `--notes`; the suite fails unless it
-lists the GNU build-id note without a warning, which the tool gives, still
-with status 0, for a note section aligned to more than 4 or 8 bytes. The
-cases run in order, each run in a new QEMU process with the command line
-of `cargo xtask qemu` and the host clock, with a window of 20 s and a limit
-of 4,096 bytes of serial output, the QEMU virt values of the suite. No
-image stops by itself, so each run ends at its window.
+boot wiring of memory of the board, which turns the MMU on with the caches
+off; the default image, the test images of the object table and the images
+that boot a root then run the boot wiring of the object table. Before the
+runs, the `llvm-readobj` of the `llvm-tools` component of the pinned
+toolchain reads the notes of the default image with `--notes`; the suite
+fails unless it lists the GNU build-id note without a warning, which the
+tool gives, still with status 0, for a note section aligned to more than 4
+or 8 bytes. The cases run in order, each run in a new QEMU process with
+the command line of `cargo xtask qemu` and the host clock, with a window
+of 20 s and a limit of 4,096 bytes of serial output, the QEMU virt values
+of the suite. No image stops by itself, so each run ends at its window.
 
 The case `cold-boot-echo` runs the default image three times; once the
 transcript holds `CASXI_READY` and CR LF, the runner sends the 16 bytes
@@ -1209,27 +1208,27 @@ first instruction each process stores its FP/SIMD and TLS registers, which
 `TPIDR_EL0` and `TPIDRRO_EL0` are 0 (`first-clear`) and that FPCR is
 `DEFAULT_FPCR`, 0, FPSR is 0, the stack pointer is the stack top and
 `NZCV` is 0 (`first-defaults`); the call `NUMBER`, `0x800c`, then gives it
-its number, which the image writes with `set_return_registers`. Each
-process runs 64 rounds. A round loads `x0` to `x30`, `SP_EL0`, `NZCV`,
-`TPIDR_EL0`, all 128 bits of each of `q0` to `q31`, FPCR and FPSR with
-values that the harness computes from the process and the round,
-`round_record`, which set only the bits of FPCR and FPSR that the
+its number, which the image writes with `set_return_registers`, with a
+value of no round in `TPIDRRO_EL0` of the saved context, so that
+`first-clear` of process 1 tells a restore that leaves the value of
+process 0 in it. Each process runs 64 rounds. A round loads `x0` to `x30`,
+`SP_EL0`, `NZCV`, `TPIDR_EL0`, all 128 bits of each of `q0` to `q31`, FPCR
+and FPSR with values that the harness computes from the process and the
+round, `round_record`, which set only the bits of FPCR and FPSR that the
 Cortex-A76 has. An even round ends with the call `YIELD`, whose `x7` and
-`x8` those values hold; an odd round calls `SPIN` first, which writes 0
-into `TPIDRRO_EL0` of the saved context and arms the timer for one period
-of the board's `TIMER_RATE`, and ends with the timer interrupt, while a
-loop reads `TPIDRRO_EL0` into `x30` until it is no longer 0. At the end of
+`x8` those values hold; an odd round calls `SPIN` first, with the address
+of a branch to itself in `x0`, which arms the timer for one period of the
+board's `TIMER_RATE`, then loads the registers and waits in that branch.
+The timer interrupt ends the round only when the saved return address is
+that of the branch, which the image then moves past it; an interrupt
+elsewhere, before the loads ended, arms the timer again. At the end of
 each round the image writes `TPIDRRO_EL0` of the saved context with the
 value that the same formula gives and lets the other process run. When
 the round resumes, its assembly stores every register, `TPIDRRO_EL0`
 among them, and counts the words that differ from the values of the
 round, so the expected values never come from the kernel:
 `round-compare` holds when none differed, in the even rounds and in the
-odd rounds. Where the interrupt finds the process does not matter: one
-that comes before the loop ends the round as well, and the loop then ends
-at once. In an odd round `x30` ends at the value that the loop reads, so
-its restore is compared only when the interrupt comes after that read,
-and in every even round. The image takes the self-checks of both
+odd rounds. The image takes the self-checks of both
 processes without a record and writes each once, with the failures of
 process 0 in bits 0 to 7 and of process 1 in bits 8 to 15, and bit 7 of a
 process set when it did not report the check. Its own checks hold that
@@ -1294,7 +1293,8 @@ call of the other process with `x0` and `x1`, `RUN` of a faulting process
 of the role `x0`, `EXIT` and `SENTINEL`, the address of the kernel
 sentinel; `asid-reuse` serves `EXIT`; `context-switch` serves `YIELD`,
 `SPIN`, `EXIT` and `0x800c`, `NUMBER`, which writes the number of the
-process into `x0` and 0 into `x1` to `x5`. For an `SVC` that is not a call,
+process into `x0` and 0 into `x1` to `x5`, and a value of no round into
+`TPIDRRO_EL0` of its saved context. For an `SVC` that is not a call,
 such as `SVC #1`, `el0-processes` returns
 `UNSUPPORTED_OPERATION`, `0xFFFFFFFFFFFFFFFF` in `x0`, a constant of the
 test images that the ABI does not define, and the process goes on.
