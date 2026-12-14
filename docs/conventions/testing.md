@@ -397,7 +397,7 @@ command takes too long: the check has 15 minutes of the 17 of the job
 request and main lines and 38 of 43 on the full and nightly lines. The
 differential random tests have one as well, 1 minute of the 2
 of their step in `formal step` and 38 minutes of the 43 of the nightly job.
-`cargo xtask qemu-boot` has such a deadline too, 11 minutes of the 13 of its
+`cargo xtask qemu-boot` has such a deadline too, 12 minutes of the 14 of its
 job. The step starts the command as the last command of its
 script with `exec bash .github/scripts/deadline.sh`, so that this script is
 the process of the step and receives the signals with which the runner stops
@@ -424,7 +424,7 @@ it on `main` records the run whose ID it takes. Unit tests of the check read
 the committed workflows and hold them to these limits, to the label of the
 full line as its only trigger, to `--slow` in the full and nightly lines
 only, to the one job named `cargo xtask check` and the summary of the pull
-request line, to the QEMU boot suite in a job of its own with a limit of 13
+request line, to the QEMU boot suite in a job of its own with a limit of 14
 minutes, which the summary waits for, to the formal step in the job
 `formal step` with a limit of 17 minutes, which the summary waits for too,
 to each lane of the check in exactly one job of that line and to no pull of
