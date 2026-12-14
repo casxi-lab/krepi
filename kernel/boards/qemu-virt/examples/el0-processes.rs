@@ -16,8 +16,15 @@
 //! can, at `REGISTERS`, `YIELD`, `BLOCK` and `RUN`; the timer, which `SPIN`
 //! arms, preempts the supervisor for its partner. `COMPLETE` writes `x0`
 //! and `x1` of the saved context of the blocked supervisor, and `RUN`
-//! creates a process of the role in `x0` in the second slot. The image
-//! writes `CASXI_ENTRY vector=<n> ESR=0x<16> ELR=0x<16> FAR=0x<16>
+//! creates a process of the role in `x0` in the second slot. For role 11
+//! the image unlocks the OS Lock and sets `MDSCR_EL1.SS` before the first
+//! return to the process, whose `SPSR` has SS clear, so that the process
+//! takes a software step exception before its first instruction, which
+//! only a test image can cause; the next entry from EL0 writes back the
+//! value of `MDSCR_EL1` that the EL0 controls gave. Each return to EL0 is
+//! composed as the module `el0` states, through `Context::validate`, and
+//! `set_return_values` writes the results that the image gives a call. The
+//! image writes `CASXI_ENTRY vector=<n> ESR=0x<16> ELR=0x<16> FAR=0x<16>
 //! class=<class>` for `RECORD`, an `SVC` that is not a call and the timer
 //! interrupt, and for a user fault with ` cause=<n> ec=0x<2>
 //! address=0x<16>` or ` address=none` added; it ends the faulting process,
@@ -46,13 +53,12 @@ mod spaces;
 mod image {
     use core::arch::{asm, global_asm};
 
-    use crate::el0::{self, Aligned, Boot, Call, EMPTY, Lower, USER_PSTATE};
+    use crate::el0::{self, Aligned, Boot, Call, EMPTY, Lower};
     use crate::{common, spaces};
-    use krepi_arch::el0::__el0_return;
     use krepi_arch::exception::Frame;
     use krepi_arch::{cpu, timer};
     use krepi_kernel::address_space::{Access, Cause, Exception, Space, classify};
-    use krepi_kernel::context::Context;
+    use krepi_kernel::context::{Context, USER_PSTATE};
     use krepi_qemu_virt::irq::{self, Interrupt};
     use krepi_qemu_virt::{root, uart};
 
@@ -71,8 +77,9 @@ mod image {
     const UNSUPPORTED_OPERATION: u64 = u64::MAX;
     /// The first and the last role of a faulting process.
     const FAULTING: [u64; 2] = [2, 14];
-    /// The role whose fault is an FP instruction.
-    const FP_ROLE: u64 = 11;
+    /// The role whose fault is a software step before its first
+    /// instruction.
+    const STEP_ROLE: u64 = 11;
     /// `DAIF` with every exception masked.
     const MASKED: u64 = 0x3c0;
     /// The value of the kernel sentinel.
@@ -207,6 +214,9 @@ mod image {
         interrupts: u64,
         /// The role of the next faulting process.
         next: u64,
+        /// The value of `MDSCR_EL1` before the software step of
+        /// [`STEP_ROLE`] was armed, until the next entry from EL0.
+        stepping: Option<u64>,
         /// The mask of the failed checks of each of [`CHECKS`].
         failures: [u64; 8],
     }
@@ -270,6 +280,7 @@ mod image {
             preempted: None,
             interrupts: 0,
             next: FAULTING[0],
+            stepping: None,
             failures: [0; 8],
         };
         // SAFETY: only the boot CPU runs, and no reference to the static
@@ -305,6 +316,9 @@ mod image {
 
         /// Serves an entry from the current process.
         fn entry(&mut self, vector: u64, esr: u64, far: u64, sp: u64) -> ! {
+            if let Some(controls) = self.stepping.take() {
+                disarm_step(controls);
+            }
             let slot = self.current;
             // SAFETY: the entry wrote the context, and no reference to it
             // exists while the CPU runs at EL1.
@@ -383,23 +397,15 @@ mod image {
                     let empty = self.states[1] == State::Empty;
                     self.hold(FAULTS_ENDED, 1, slot == 0 && role == self.next && empty);
                     self.next += 1;
-                    if role == FP_ROLE {
-                        // SAFETY: clearing `CPACR_EL1.FPEN` makes FP and
-                        // SIMD instructions trap at EL0 and EL1; the kernel
-                        // executes none. The asm touches no memory, the
-                        // stack or the flags.
-                        unsafe {
-                            asm!("mrs {v}, cpacr_el1", "bic {v}, {v}, #(3 << 20)",
-                                "msr cpacr_el1, {v}", "isb", v = out(reg) _,
-                                options(nomem, nostack, preserves_flags))
-                        };
-                    }
                     self.states[0] = State::Blocked;
                     let (space, ttbr0) =
                         el0::create(&mut self.boot, tables(1), 1, context(1), role);
                     self.hold(FAULTS_ENDED, 4, ttbr0 >> 48 == 2);
                     (self.spaces[1], self.ttbr0[1], self.roles[1]) = (Some(space), ttbr0, role);
                     self.states[1] = State::Ready;
+                    if role == STEP_ROLE {
+                        self.stepping = Some(arm_step());
+                    }
                     self.resume(1)
                 }
                 spaces::EXIT => {
@@ -485,7 +491,13 @@ mod image {
             };
             record(vector, esr, elr, far, Some((cause, address)));
             let index = self.roles[slot] - FAULTING[0];
-            let site = elr == x[9] && address.is_none_or(|address| address == x[10]);
+            // The process of the step executed no instruction, so its
+            // return address is the entry of the program.
+            let expected = match self.roles[slot] {
+                STEP_ROLE => self.boot.plan.entry(),
+                _ => x[9],
+            };
+            let site = elr == expected && address.is_none_or(|address| address == x[10]);
             self.hold(ENTRY_SITES, 2 + index, site);
             self.hold(SENTINEL_HELD, 0, sentinel() == SENTINEL_VALUE);
             self.end(slot);
@@ -507,11 +519,15 @@ mod image {
             self.states[slot] = State::Empty;
         }
 
-        /// Writes `x0` and `x1` of the saved context of `slot`.
+        /// Writes `x0` and `x1` of the saved context of `slot` with
+        /// `set_return_values`.
         fn set(&mut self, slot: usize, x0: u64, x1: u64) {
             // SAFETY: no reference to the context exists while the CPU runs
             // at EL1.
-            unsafe { ((*context(slot)).x[0], (*context(slot)).x[1]) = (x0, x1) };
+            let written = unsafe { (*context(slot)).set_return_values(&el0::bounds(), x0, x1) };
+            if let Err(error) = written {
+                el0::refused(error)
+            }
         }
 
         /// Lets the other process run if it can, else the process of
@@ -546,9 +562,8 @@ mod image {
             // writes at EL1, and no reference to it is used after the call;
             // `ttbr0` is the value of the address space of the process,
             // whose tables copy the lower kernel set and which the boot CPU
-            // joined; the stack top is that of the boot CPU, whose frames
-            // the call abandons.
-            unsafe { __el0_return(context(slot), self.ttbr0[slot], el0::stack_top()) }
+            // joined.
+            el0::refused(unsafe { el0::enter(context(slot), self.ttbr0[slot]) })
         }
 
         /// Writes the checks of the image and ends the case.
@@ -568,6 +583,50 @@ mod image {
             // SAFETY: as in `entry`.
             unsafe { el0::fatal(context(self.current), vector, esr, far) }
         }
+    }
+
+    /// Arms a software step of EL0 for the next return to EL0: unlocks the
+    /// OS Lock and sets `SS`, bit 0, of `MDSCR_EL1`. The value of
+    /// `MDSCR_EL1` before.
+    fn arm_step() -> u64 {
+        let controls: u64;
+        // SAFETY: with the OS Lock unlocked and `MDSCR_EL1.SS` set, a return
+        // to EL0 with `SPSR.SS` clear takes a software step exception to
+        // EL1 before the first instruction at EL0; `KDE` stays clear, so no
+        // debug exception is taken at EL1. `ISB` makes the writes take
+        // effect before the return. The asm touches no memory, the stack or
+        // the flags.
+        unsafe {
+            asm!(
+                "mrs {controls}, mdscr_el1",
+                "orr {armed}, {controls}, #1",
+                "msr oslar_el1, xzr",
+                "msr mdscr_el1, {armed}",
+                "isb",
+                controls = out(reg) controls,
+                armed = out(reg) _,
+                options(nomem, nostack, preserves_flags)
+            )
+        };
+        controls
+    }
+
+    /// Writes `controls`, the value before [`arm_step`], back into
+    /// `MDSCR_EL1`. The OS Lock stays unlocked, which, with `SS`, `MDE` and
+    /// `KDE` clear, enables no debug exception.
+    fn disarm_step(controls: u64) {
+        // SAFETY: the value is the one that the EL0 controls wrote, with no
+        // software step, breakpoint or watchpoint; `ISB` makes it take
+        // effect before the next return to EL0. The asm touches no memory,
+        // the stack or the flags.
+        unsafe {
+            asm!(
+                "msr mdscr_el1, {}",
+                "isb",
+                in(reg) controls,
+                options(nomem, nostack, preserves_flags)
+            )
+        };
     }
 
     /// Writes the record of an entry from EL0, with the cause and the

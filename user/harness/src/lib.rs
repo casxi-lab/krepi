@@ -55,8 +55,9 @@ pub const REGISTERS: u64 = 0x8003;
 pub const YIELD: u64 = 0x8004;
 /// The diagnostic operation whose entry the kernel writes as a record.
 pub const RECORD: u64 = 0x8005;
-/// The diagnostic operation whose registers the kernel checks before it
-/// arms the timer.
+/// The diagnostic operation that arms the timer, whose registers the test
+/// image `el0-processes` checks first and whose `x0`, in `context-switch`,
+/// is the address of the branch to itself in which the process waits.
 pub const SPIN: u64 = 0x8006;
 /// The diagnostic operation that blocks until the other process completes
 /// it.
@@ -72,8 +73,81 @@ pub const EXIT: u64 = 0x800a;
 /// The diagnostic operation that returns the address of the kernel
 /// sentinel.
 pub const SENTINEL: u64 = 0x800b;
+/// The diagnostic operation of the test image `context-switch` that writes
+/// the number of the calling process into `x0` and 0 into `x1` to `x5`,
+/// and a value of no round into `TPIDRRO_EL0` of its saved context.
+pub const NUMBER: u64 = 0x800c;
 /// What a test image returns in `x0` for an `SVC` that is not a call.
 pub const UNSUPPORTED_OPERATION: u64 = u64::MAX;
+/// The FPCR of a new thread, `DEFAULT_FPCR` of the context contract.
+pub const DEFAULT_FPCR: u64 = 0;
+
+/// The words of the record of a round of the test image `context-switch`:
+/// `x0` to `x30` at their numbers, `SP_EL0`, `NZCV`, `TPIDR_EL0`,
+/// `TPIDRRO_EL0`, FPCR and FPSR from [`ROUND_SP`], a word 0, and `q0` to
+/// `q31` from [`ROUND_Q`], each as its low and then its high 64 bits.
+pub const ROUND_WORDS: usize = 102;
+/// The word of `SP_EL0` in the record of a round.
+pub const ROUND_SP: usize = 31;
+/// The word of `NZCV`.
+pub const ROUND_NZCV: usize = 32;
+/// The word of `TPIDR_EL0`.
+pub const ROUND_TPIDR: usize = 33;
+/// The word of `TPIDRRO_EL0`.
+pub const ROUND_TPIDRRO: usize = 34;
+/// The word of FPCR.
+pub const ROUND_FPCR: usize = 35;
+/// The word of FPSR.
+pub const ROUND_FPSR: usize = 36;
+/// The word of the low 64 bits of `q0`, at 16 bytes from the start of the
+/// record, as an `STP` of two Q registers needs.
+pub const ROUND_Q: usize = 38;
+/// The bits of FPCR that a round sets, those that the Cortex-A76 has: FZ16,
+/// RMode, FZ, DN and AHP.
+const FPCR_BITS: [u32; 6] = [19, 22, 23, 24, 25, 26];
+/// The bits of FPSR that a round sets, the cumulative flags: IOC, DZC, OFC,
+/// UFC, IXC, IDC and QC.
+const FPSR_BITS: [u32; 7] = [0, 1, 2, 3, 4, 7, 27];
+
+/// The value of word `item` of round `round` of process `process` in the
+/// test image `context-switch`, which the test image computes by the same
+/// formula for `TPIDRRO_EL0`: `0x5c` in the top byte, the process, the
+/// round and the item in the fields below it, and 36 bits mixed from them.
+pub const fn round_word(process: u64, round: u64, item: u64) -> u64 {
+    let mixed = (item ^ round << 7 ^ process << 13).wrapping_mul(0x9e37_79b9_7f4a_7c15) >> 28;
+    0x5c00_0000_0000_0000
+        | (process & 0xf) << 52
+        | (round & 0xff) << 44
+        | (item & 0xff) << 36
+        | mixed
+}
+
+/// The bits of `bits` set from the low bits of `value`, in order.
+fn spread(value: u64, bits: &[u32]) -> u64 {
+    (bits.iter().enumerate()).fold(0, |word, (index, bit)| word | (value >> index & 1) << bit)
+}
+
+/// The record of round `round` of process `process` in the test image
+/// `context-switch`, the values with which the round loads the registers
+/// and which it compares after the switch back: [`round_word`] of each
+/// word, but `SP_EL0`, 16-aligned in the stack below the frames of the
+/// program, `NZCV`, FPCR and FPSR, with values of the round in the bits
+/// that they hold, and the word 0; in an even round, which ends with
+/// `YIELD`, `x7` and `x8` hold the version and the operation.
+pub fn round_record(process: u64, round: u64) -> [u64; ROUND_WORDS] {
+    let (process, round) = (process & 1, round & 63);
+    let mut record: [u64; ROUND_WORDS] =
+        core::array::from_fn(|item| round_word(process, round, item as u64));
+    record[ROUND_SP] = ROOT_STACK_TOP - 0x8000 - 16 * (64 * process + round);
+    record[ROUND_NZCV] = ((round + 8 * process + 1) & 0xf) << 28;
+    record[ROUND_FPCR] = spread(7 * round + 13 * process + 1, &FPCR_BITS);
+    record[ROUND_FPSR] = spread(5 * round + 11 * process + 1, &FPSR_BITS);
+    record[ROUND_FPSR + 1] = 0;
+    if round.is_multiple_of(2) {
+        (record[7], record[8]) = (VERSION, YIELD);
+    }
+    record
+}
 
 /// The value of the register `x<register>` of a process of the role `role`
 /// at the calls whose registers the kernel checks.
@@ -426,6 +500,54 @@ mod tests {
             [flags(0), flags(1), flags(14)],
             [0xa000_0000, 0x5000_0000, 0xa000_0000]
         );
+    }
+
+    #[test]
+    fn the_records_of_the_rounds_differ_by_process_round_and_word() {
+        let records: Vec<[u64; ROUND_WORDS]> = (0..2)
+            .flat_map(|process| (0..64).map(move |round| round_record(process, round)))
+            .collect();
+        // The words of the formula differ from each other and from those of
+        // every other round of either process.
+        let formula = |item: usize, round: usize| match item {
+            7 | 8 => !round.is_multiple_of(2),
+            ROUND_SP..ROUND_TPIDR | ROUND_FPCR..ROUND_Q => false,
+            _ => true,
+        };
+        let mut words: Vec<u64> = (records.iter().enumerate())
+            .flat_map(|(at, record)| {
+                (0..ROUND_WORDS)
+                    .filter(move |&item| formula(item, at % 64))
+                    .map(move |item| record[item])
+            })
+            .collect();
+        let count = words.len();
+        words.sort_unstable();
+        words.dedup();
+        assert_eq!(words.len(), count);
+        for (at, record) in records.iter().enumerate() {
+            let (process, round) = ((at / 64) as u64, (at % 64) as u64);
+            let other = &records[(at + 64) % 128];
+            let stack = record[ROUND_SP];
+            assert!(stack.is_multiple_of(16));
+            assert!((ROOT_STACK_TOP - 0x10000 + 16..=ROOT_STACK_TOP - 0x8000).contains(&stack));
+            assert_eq!(record[ROUND_NZCV] & !0xf000_0000, 0);
+            assert_eq!(record[ROUND_FPCR] & !0x07c8_0000, 0);
+            assert_eq!(record[ROUND_FPSR] & !0x0800_009f, 0);
+            assert_eq!(record[ROUND_FPSR + 1], 0);
+            assert_ne!(record[ROUND_TPIDRRO], 0);
+            for item in [ROUND_SP, ROUND_NZCV, ROUND_FPCR, ROUND_FPSR] {
+                assert_ne!(record[item], other[item], "{item}");
+                if round > 0 {
+                    assert_ne!(record[item], records[at - 1][item], "{item}");
+                }
+            }
+            assert_eq!(record[30], round_word(process, round, 30));
+            if round.is_multiple_of(2) {
+                assert_eq!([record[7], record[8]], [VERSION, YIELD]);
+            }
+        }
+        assert_eq!(round_word(1, 63, 101) >> 36, 0x5c1_3f65);
     }
 
     #[test]

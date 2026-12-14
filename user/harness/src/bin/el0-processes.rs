@@ -12,9 +12,11 @@
 //! the pattern until a deadline, during which the timer interrupt preempts
 //! it and its partner runs; it blocks, and its partner completes the call
 //! with two values and ends. The supervisor runs the thirteen faulting
-//! roles in order, each of which executes one instruction that faults at
-//! EL0 with the address that the kernel should report in `x9` and `x10`,
-//! and compares the record of each fault that the kernel returns. It
+//! roles in order, each of which but role 11 executes one instruction that
+//! faults at EL0 with the address that the kernel should report in `x9` and
+//! `x10`; role 11 executes none, as the kernel takes a software step
+//! exception of it before its first instruction. The supervisor compares
+//! the record of each fault that the kernel returns. It
 //! reports `own-value`, `return-registers`, `svc`, `irq-loop`, `blocking`
 //! and `faults`, and its partner `partner`. On the host it is an empty
 //! program.
@@ -56,7 +58,7 @@ mod processes {
         (7, 0x18, false, 0),
         (8, 0x3c, false, 0),
         (6, 0x00, false, 0),
-        (9, 0x07, false, 0),
+        (9, 0x32, false, 0),
         (7, 0x18, false, 0),
         (7, 0x18, false, 0),
         (7, 0x18, false, 0),
@@ -76,7 +78,8 @@ mod processes {
         fn calls() -> Pair;
         /// The faulting instructions of the roles 2 to 14 in order, each
         /// with the address that the kernel should report in `x9` and
-        /// `x10`; the second takes the address of the sentinel.
+        /// `x10`; the second takes the address of the sentinel, and the
+        /// tenth, of role 11, is never reached.
         static TRIGGERS: [unsafe extern "C" fn(u64) -> !; 13];
     }
 
@@ -229,7 +232,11 @@ mod processes {
         TRAP cycle_counter, mrs x0, pmccntr_el0
         TRAP breakpoint, brk #0x76
         TRAP undefined, udf #0
-        TRAP fp_trap, .inst 0x9e6703e0
+        // Role 11 takes a software step exception before its first
+        // instruction; reaching its trigger is a breakpoint, which fails
+        // the case.
+        FUNCTION stepped
+        brk #0x0b
         TRAP physical_count, mrs x0, cntpct_el0
         TRAP monitor_control, mrs x0, pmcr_el0
         TRAP debug_channel, mrs x0, dbgdtrrx_el0
@@ -240,7 +247,7 @@ mod processes {
     TRIGGERS:
         .quad guard_read, sentinel_write, execute_data, branch_unmapped
         .quad branch_misaligned, physical_timer, cycle_counter, breakpoint
-        .quad undefined, fp_trap, physical_count, monitor_control, debug_channel
+        .quad undefined, stepped, physical_count, monitor_control, debug_channel
         "#,
         record = const RECORD,
         check = const CHECK,

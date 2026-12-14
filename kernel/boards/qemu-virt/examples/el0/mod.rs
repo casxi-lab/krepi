@@ -1,6 +1,7 @@
 //! What the test images that boot a root share: the boot of the root plan
 //! from the boot bundle of the image, the creation of a process of that
-//! plan, and the diagnostic calls of the EL0 test harness.
+//! plan, the return to EL0 that they compose, and the diagnostic calls of
+//! the EL0 test harness.
 //!
 //! Feature: krepi.kernel.user-execution
 //!
@@ -18,9 +19,17 @@
 //! of the address space, copies the RW segments and the boot information
 //! into a private allocation, copies the lower kernel set into lower tables
 //! of the image, a static, maps the pages of the root plan and writes the
-//! initial context of the contract of the context component, `x0` the value
-//! that the image gives and `x1` to `x30` 0, the stack top, the root entry
-//! and `PSTATE` `0x340`, and every other field 0.
+//! initial context of the contract of the context component, which
+//! `Context::new` gives for the root entry and the stack top, with `x0` the
+//! value that the image gives, which `set_return_values` writes.
+//!
+//! The images compose each return to EL0 as the composer of the return of
+//! the address-space contract does: [`enter`] runs `Context::validate` on
+//! the saved context with [`bounds`], those of the EL0 window, and calls
+//! `__el0_return` only when it passes, after the last write of the context.
+//! The images have no case of a refused context, so [`refused`] ends the
+//! thread's process, which never returns to EL0, by halting the image with
+//! a panic.
 //!
 //! A call of the harness is `SVC #0` with the version 1 in `x7` and a
 //! diagnostic operation of the test images in `x8`: `0x8001` gives a
@@ -29,13 +38,14 @@
 //! ends the case; the images that boot several processes define others.
 
 use krepi_arch::el0;
+use krepi_arch::el0::__el0_return;
 use krepi_arch::exception::Frame;
 use krepi_arch::mmu::{self, Pool, WriteSteps};
 use krepi_kernel::address_space::{
-    Asids, BootInfo, Directory, Exception, OWNER_ROOT_PAGES, ROOT_STACK_TOP, RootPlan, Space,
-    TABLES_PER_SPACE, asid_capacity, classify,
+    Asids, BootInfo, Directory, EL0_END, EL0_START, Exception, OWNER_ROOT_PAGES, ROOT_STACK_TOP,
+    RootPlan, Space, TABLES_PER_SPACE, asid_capacity, classify,
 };
-use krepi_kernel::context::Context;
+use krepi_kernel::context::{Bounds, Context, ContextError};
 use krepi_kernel::page_tables::{Direction, ENTRIES, KERNEL_TABLES, PhysRange, Placement, Tables};
 use krepi_qemu_virt::boot_memory::Wired;
 use krepi_qemu_virt::object_table::{self, DEFAULT_CAPACITIES};
@@ -43,9 +53,6 @@ use krepi_qemu_virt::{root, uart};
 
 use crate::{common, memory};
 
-/// The `PSTATE` of the initial context, `USER_PSTATE` of the context
-/// contract: EL0 with `SP_EL0` in AArch64, D, A and F set, I clear.
-pub const USER_PSTATE: u64 = 0x340;
 /// The version of the ABI that `x7` holds at a call.
 const VERSION: u64 = 1;
 /// The diagnostic operation of the test images that writes a self-check.
@@ -72,7 +79,7 @@ pub const fn lower() -> Lower {
     Aligned(Tables::new([[0; ENTRIES]; KERNEL_TABLES]))
 }
 
-/// A context before [`create`] writes it.
+/// A context before [`create`] writes it, every field 0.
 pub const EMPTY: Context = Context {
     x: [0; 31],
     sp: 0,
@@ -211,22 +218,67 @@ pub fn create<const N: usize>(
         root::fill_private(&boot.directory, &boot.plan, boot.bundle, range, &info)
     };
     let base = map(&boot.wired, &boot.plan, range.start(), tables);
-    let mut x = [0; 31];
-    x[0] = x0;
+    let mut initial = Context::new(boot.plan.entry(), ROOT_STACK_TOP);
+    if let Err(error) = initial.set_return_values(&bounds(), x0, 0) {
+        refused(error)
+    }
     // SAFETY: no reference to the context exists, as the image ensures, and
     // only the boot CPU runs.
-    unsafe {
-        *context = Context {
-            x,
-            sp: ROOT_STACK_TOP,
-            elr: boot.plan.entry(),
-            spsr: USER_PSTATE,
-            ..EMPTY
-        }
-    };
+    unsafe { *context = initial };
     space.join(CPU);
     let ttbr0 = space.ttbr0(base);
     (space, ttbr0)
+}
+
+/// The bounds of every thread of the images, those of the EL0 window, with
+/// which the composer of the return of the address-space contract checks a
+/// saved context: the code range `[EL0_START, EL0_END)` and the stack range
+/// `[EL0_START, EL0_END]`.
+pub fn bounds() -> Bounds {
+    let window = EL0_END - EL0_START;
+    Bounds::new(EL0_START, window, EL0_START, window).unwrap_or_else(|error| refused(error))
+}
+
+/// Returns to EL0 with the saved context `context` of the thread that is to
+/// run, as the composer of the return does: `Context::validate` with
+/// [`bounds`] and, when it passes, `__el0_return` with `ttbr0` and the top
+/// of the kernel stack of the boot CPU. It returns only when `validate`
+/// refuses the context, with the error, and then the context is not
+/// restored.
+///
+/// # Safety
+///
+/// Every exception is masked. `context` is the saved context of the thread,
+/// a static of the image, aligned to 16 bytes, which the lower kernel set
+/// and so the tables of each process map for reads and writes at EL1, to
+/// which no reference exists and none is used after the call; `ttbr0` is
+/// the value of the address space of the thread's process, whose tables
+/// copy the lower kernel set and which the boot CPU joined. The call
+/// abandons the frames of the kernel stack when it enters EL0.
+pub unsafe fn enter(context: *mut Context, ttbr0: u64) -> ContextError {
+    // SAFETY: as the caller states, no reference to the context exists.
+    let checked = unsafe { (*context).validate(&bounds()) };
+    match checked {
+        // SAFETY: as the caller states; `validate` passed after the last
+        // write of the context, and the stack top is that of the boot CPU.
+        Ok(()) => unsafe { __el0_return(context, ttbr0, stack_top()) },
+        Err(error) => error,
+    }
+}
+
+/// Ends the process of a thread whose saved context the context entries
+/// refused with `error`: the thread does not return to EL0. The images
+/// have no case of a refused context, so the end halts the image with a
+/// panic whose static message is `context: ` and the name of the error,
+/// which fails the case.
+pub fn refused(error: ContextError) -> ! {
+    match error {
+        ContextError::CodeRange => panic!("context: CodeRange"),
+        ContextError::StackRange => panic!("context: StackRange"),
+        ContextError::ProgramCounter => panic!("context: ProgramCounter"),
+        ContextError::StackPointer => panic!("context: StackPointer"),
+        ContextError::Pstate => panic!("context: Pstate"),
+    }
 }
 
 /// The steps of the module `creation` for the lower tables `tables` of a

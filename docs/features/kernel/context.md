@@ -4,13 +4,18 @@ title: Saved user context
 status: partial
 modules:
   - kernel/src/context.rs
+  - kernel/arch/src/fpsimd.rs
+  - kernel/arch/src/fpsimd.S
 tests:
   - kernel/src/context/tests.rs
   - kernel/src/context/tests/examples.rs
   - kernel/src/context/tests/layout.rs
   - kernel/src/context/tests/results.rs
   - kernel/src/context/tests/rules.rs
-suites: none
+  - kernel/arch/src/fpsimd.rs
+  - user/harness/src/lib.rs
+suites:
+  - qemu-boot
 theorems: none
 related:
   - krepi.kernel.user-execution
@@ -36,9 +41,10 @@ thread; EL0 reads and writes its registers, never the saved context. This
 feature does not enter or leave EL0, which the
 [user execution](user-execution.md) feature does, and it does not create,
 schedule or end threads, which the creation, scheduler and lifecycle
-components compose from its entries. The save and the restore of the
-FP/SIMD and TLS registers at every entry from EL0 and return to it, with
-the switch of `CPACR_EL1.FPEN`, are not provided yet.
+components compose from its entries. The adapter `fpsimd` of the
+architecture crate saves the FP/SIMD and TLS registers at every entry from
+EL0 and restores them at every return to it, with the switch of
+`CPACR_EL1.FPEN`, so every thread at EL0 has FP/SIMD access.
 
 ## Interface
 
@@ -61,10 +67,15 @@ Its entries are those of the component's
   six results of a call.
 
 Every entry is `pub`, with the value types that it takes and returns: the
-architecture crate takes the offsets, and the board crates are to call the
-entries for the threads of their boot and their test images until the
-modules of the core above it do; no board crate calls them yet. Every
-error is one of `ContextError`.
+architecture crate takes the offsets, and the test images of the board
+crates call the entries for the threads that they create and run, as the
+boot of the board crates is to do for the root, until the modules of the
+core above it do. The test images that run processes at EL0 create each
+thread with `Context::new`, write its first argument and the results of
+its calls with `set_return_values`, or with `set_return_registers` in the
+case of the number that `context-switch` gives a process, and return to
+it only after `validate` has passed with the bounds of the EL0 window.
+Every error is one of `ContextError`.
 
 ## Semantics
 
@@ -188,6 +199,10 @@ with `0x1` and `0x2` is refused with `ProgramCounter` and changes nothing.
   assertions, the constants of its values, `ContextError`, `Bounds`,
   `Context::new`, `Bounds::new`, `validate`, `set_return_values` and
   `set_return_registers`, with a function for each rule of the validation.
+- `kernel/arch/src/fpsimd.S`: the routine `__fpsimd_save`, which the entry
+  from EL0 calls, and the macro `__fpsimd_restore`, which the return to EL0
+  expands in place; `kernel/arch/src/fpsimd.rs` assembles them with
+  `el0.S`, with the offsets and the field FPEN as constant operands.
 
 ## Verification
 
@@ -209,9 +224,19 @@ with `0x1` and `0x2` is refused with `ProgramCounter` and changes nothing.
   `Bounds` outside the module, which its private fields refuse, and an
   offset constant that differs from the offset of its field, which its
   assertion refuses.
-- **QEMU and board.** None yet: the test images that run processes at EL0
-  hold their saved contexts in this layout, but no image saves or restores
-  the FP/SIMD and TLS registers.
+- **QEMU and board.** The cases `root-boot`, `el0-processes`,
+  `asid-reuse` and `context-switch` of `cargo xtask qemu-boot` run
+  processes at EL0 whose contexts `Context::new` gives, whose returns pass
+  `validate` and whose FP/SIMD and TLS registers the adapter saves and
+  restores. In `context-switch` two processes find every register of their
+  initial context at their first instruction, the second after the first
+  ran, and then switch at a call and at the timer interrupt for 64 rounds
+  each, comparing at EL0 every register of the saved context, the 128 bits
+  of each vector register among them, with values of the round; the image
+  checks that `CPACR_EL1.FPEN` is `0b00` at each entry from EL0 and that
+  none is an FP/SIMD trap, and ends with the trap of an FP/SIMD instruction
+  in its Rust code after an entry from EL0. The case `el1-fp-trap` takes
+  that trap after the cold entry. No board run covers the feature.
 - **Proofs.** The target `context` of `verification/targets.json` is
   planned, with the five functions of the contract's entry table as its
   roots; the specification of the component and its statements are proved,
@@ -219,10 +244,7 @@ with `0x1` and `0x2` is refused with `ProgramCounter` and changes nothing.
 
 ## Limitations
 
-- The save and the restore of the FP/SIMD and TLS registers, and the switch
-  of `CPACR_EL1.FPEN`, are not implemented, so EL0 has no FP/SIMD access
-  and its TLS registers are neither saved nor restored.
 - No module of the core composes the entries: the creation, dispatch,
-  waits and scheduler components are not implemented, and no return to EL0
-  runs `validate` yet.
+  waits and scheduler components are not implemented, and only the returns
+  that the test images compose run `validate`.
 - One CPU: the handover of a saved context between CPUs is not covered.

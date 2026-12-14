@@ -23,7 +23,7 @@ const RECORDS: [&str; 19] = [
     "CASXI_ENTRY vector=8 ESR=0x000000006230e41b ELR=0x0000004000001330 FAR=0x000000400000131e class=trapped-access cause=7 ec=0x18 address=none",
     "CASXI_ENTRY vector=8 ESR=0x00000000f2000076 ELR=0x0000004000001338 FAR=0x000000400000131e class=breakpoint cause=8 ec=0x3c address=none",
     "CASXI_ENTRY vector=8 ESR=0x0000000002000000 ELR=0x0000004000001340 FAR=0x000000400000131e class=unknown cause=6 ec=0x00 address=none",
-    "CASXI_ENTRY vector=8 ESR=0x000000001fe00000 ELR=0x0000004000001348 FAR=0x000000400000131e class=other cause=9 ec=0x07 address=none",
+    "CASXI_ENTRY vector=8 ESR=0x00000000ca000022 ELR=0x0000004000001000 FAR=0x000000400000131e class=other cause=9 ec=0x32 address=none",
     "CASXI_ENTRY vector=8 ESR=0x000000006232f801 ELR=0x0000004000001350 FAR=0x000000400000131e class=trapped-access cause=7 ec=0x18 address=none",
     "CASXI_ENTRY vector=8 ESR=0x000000006230e419 ELR=0x0000004000001358 FAR=0x000000400000131e class=trapped-access cause=7 ec=0x18 address=none",
     "CASXI_ENTRY vector=8 ESR=0x000000006220c00b ELR=0x0000004000001360 FAR=0x000000400000131e class=trapped-access cause=7 ec=0x18 address=none",
@@ -150,6 +150,7 @@ fn a_record_other_than_the_contract_fails_its_check() {
         (13, "f2000076", "f2000077"),
         (14, "cause=6", "cause=9"),
         (15, "class=other", "class=unknown"),
+        (15, "ca000022 ELR", "1fe00000 ELR"),
         (18, "6220c00b", "02000000"),
         (18, " address=none", ""),
     ];

@@ -319,7 +319,7 @@ writes them for the new process.
 | `UDF` | `Unknown` | `Undefined` | `0x00` | None |
 | A read of `PMCCNTR_EL0` | `TrappedAccess` | `TrappedAccess` | `0x18` | None |
 | `BRK #0x76` | `Breakpoint` | `Breakpoint` | `0x3c` | None |
-| An FP/SIMD instruction after a test image has cleared `CPACR_EL1.FPEN` for the thread, which only a test image can cause | `Other` | `Other` | `0x07` | None |
+| A software step before the first instruction of the thread, after a test image has set `MDSCR_EL1.SS`, which only a test image can cause | `Other` | `Other` | `0x32` | None |
 | A load through a stack pointer that is not a multiple of 16 | `SpAlignment` | `Alignment` | `0x26` | None |
 | `HVC` at EL0, which the processor treats as undefined there | `Unknown` | `Undefined` | `0x00` | None |
 

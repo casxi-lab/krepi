@@ -43,7 +43,6 @@ mod image {
 
     use crate::el0::{self, Aligned, Boot, Call, EMPTY, Lower};
     use crate::{common, spaces};
-    use krepi_arch::el0::__el0_return;
     use krepi_arch::exception::Frame;
     use krepi_kernel::address_space::Space;
     use krepi_kernel::context::Context;
@@ -224,16 +223,16 @@ mod image {
             self.resume()
         }
 
-        /// Returns to the process of the round.
+        /// Returns to the process of the round, as the module `el0`
+        /// composes a return.
         fn resume(&mut self) -> ! {
             // SAFETY: every exception is masked; the context is a static of
             // the image, aligned to 16 bytes, which the lower kernel set and
             // so the tables of the process map for reads and writes at EL1,
             // and no reference to it is used after the call; `ttbr0` is the
             // value of the address space of the process, whose tables copy
-            // the lower kernel set and which the boot CPU joined; the stack
-            // top is that of the boot CPU, whose frames the call abandons.
-            unsafe { __el0_return(context(), self.ttbr0, el0::stack_top()) }
+            // the lower kernel set and which the boot CPU joined.
+            el0::refused(unsafe { el0::enter(context(), self.ttbr0) })
         }
     }
 

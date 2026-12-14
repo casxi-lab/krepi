@@ -355,6 +355,8 @@ fn the_build_command_names_the_images() {
             "el0-processes",
             "--example",
             "asid-reuse",
+            "--example",
+            "context-switch",
             "--message-format=json-render-diagnostics",
         ]
     );
@@ -1647,7 +1649,8 @@ fn the_cases_name_their_symbols_images_and_outcome() {
             "object-table-too-large",
             "root-boot",
             "el0-processes",
-            "asid-reuse"
+            "asid-reuse",
+            "context-switch"
         ]
     );
     let all = |outcomes: &[Outcome]| suite_outcome(outcomes);
@@ -1924,5 +1927,6 @@ mod objects {
     }
 }
 
+mod context;
 mod el0;
 mod root;

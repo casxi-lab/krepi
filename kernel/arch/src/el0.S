@@ -7,11 +7,12 @@
 // thread and calls el0_dispatch(vector, ESR_EL1, FAR_EL1) at the top of the
 // kernel stack. __el0_return(context, ttbr0, stack_top) loads a saved
 // context and enters EL0 with ERET; it invalidates no TLB entry. Both run
-// with every exception masked. The offsets of the saved context are the
-// constants of the module context of the core, which el0.rs passes as the
-// operands below. The FP/SIMD and TLS registers of EL0 are not saved or
-// loaded until the context component has its adapter; FP/SIMD instructions
-// trap at EL0 meanwhile.
+// with every exception masked. The entry calls __fpsimd_save of fpsimd.S
+// and the return expands its macro __fpsimd_restore, the save and the
+// restore of the FP/SIMD and TLS registers of EL0 by the adapter of the
+// context component. The offsets of the saved context are the constants of
+// the module context of the core, which fpsimd.rs passes as the operands
+// below; it assembles this file after fpsimd.S, which defines the macro.
 .equ EL0_CONTEXT_X, {OFFSET_X}
 .equ EL0_CONTEXT_SP, {OFFSET_SP}
 .equ EL0_CONTEXT_ELR, {OFFSET_ELR}
@@ -59,6 +60,13 @@ __el0_entry:
     str x2, [x1, #EL0_CONTEXT_ELR]
     mrs x2, spsr_el1
     str x2, [x1, #EL0_CONTEXT_SPSR]
+    // Save the FP/SIMD and TLS registers into the same context, with the
+    // vector number in x19, whose value of EL0 is saved and which the save
+    // keeps.
+    mov x19, x0
+    mov x0, x1
+    bl __fpsimd_save
+    mov x0, x19
     mrs x1, esr_el1
     mrs x2, far_el1
     bl el0_dispatch
@@ -75,6 +83,8 @@ __el0_return:
     isb
     adrp x3, __el0_current
     str x0, [x3, :lo12:__el0_current]
+    // Load the FP/SIMD and TLS registers from the context, in place.
+    __fpsimd_restore x0, x3
     ldr x3, [x0, #EL0_CONTEXT_SP]
     msr sp_el0, x3
     ldr x3, [x0, #EL0_CONTEXT_ELR]

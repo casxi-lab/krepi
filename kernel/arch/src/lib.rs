@@ -10,7 +10,9 @@
 //! adapter of the page tables, which executes the write plans of the
 //! provable core `krepi-kernel`, turns the MMU on and zeroes frames through
 //! the direct map, the adapter of address spaces, with the entry from EL0,
-//! the return to it and the EL0 controls, the GICv2 driver, the generic
+//! the return to it and the EL0 controls, the adapter of saved contexts,
+//! with the save and the restore of the FP/SIMD and TLS registers of EL0
+//! and the switch of their access, the GICv2 driver, the generic
 //! timer, the bounded writes of the serial console and the exception record.
 //! The board crates give the addresses of the controller, the interrupt IDs
 //! and the timer that they use, the UART under the console and its bounds,
@@ -41,6 +43,7 @@ pub mod cpu;
 pub mod el0;
 pub mod exception;
 pub mod fault;
+pub mod fpsimd;
 #[cfg(all(target_arch = "aarch64", target_os = "none"))]
 pub mod gic;
 pub mod mmu;
