@@ -357,6 +357,8 @@ fn the_build_command_names_the_images() {
             "asid-reuse",
             "--example",
             "context-switch",
+            "--example",
+            "context-validate",
             "--message-format=json-render-diagnostics",
         ]
     );
@@ -1650,7 +1652,8 @@ fn the_cases_name_their_symbols_images_and_outcome() {
             "root-boot",
             "el0-processes",
             "asid-reuse",
-            "context-switch"
+            "context-switch",
+            "context-validate"
         ]
     );
     let all = |outcomes: &[Outcome]| suite_outcome(outcomes);

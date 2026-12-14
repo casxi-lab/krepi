@@ -1,5 +1,6 @@
-//! The tests of the case of the context switch: its self-checks before the
-//! exception record of the FP/SIMD trap at EL1 that ends it.
+//! The tests of the cases of the context component: the self-checks of the
+//! context switch before the exception record of the FP/SIMD trap at EL1
+//! that ends it, and the self-checks of the refused contexts.
 //!
 //! Feature: krepi.kernel.context
 
@@ -92,4 +93,72 @@ fn the_self_checks_come_before_the_trap_that_ends_the_run() {
     early.push(b"CASXI_HALTED");
     let checks = judge_one("context-switch", lines(&early), Machine::Virt);
     assert_eq!(failed(&checks).join(", "), every);
+}
+
+/// The self-checks of `context-validate`, in the order of their records:
+/// that of the supervisor, then those of the three cases of the image.
+const REFUSED: [&str; 4] = [
+    "fault-records",
+    "refused-pc",
+    "refused-sp",
+    "refused-pstate",
+];
+
+/// The transcript of a run of `context-validate` with the start record,
+/// the self-checks with `masks` and `CASXI_RESUMED`.
+fn refused_transcript(masks: [u64; 4]) -> Vec<u8> {
+    let mut all = vec!["CASXI_TEST image=context-validate".to_string()];
+    let checks = REFUSED.iter().zip(masks);
+    all.extend(checks.map(|(name, mask)| format!("CASXI_CHECK name={name} failures={mask:#018x}")));
+    all.push("CASXI_RESUMED".to_string());
+    lines(&all.iter().map(String::as_bytes).collect::<Vec<_>>())
+}
+
+/// A run of `context-validate` passes with its four self-checks with no
+/// failure and `CASXI_RESUMED`, each a check of its own, and with no
+/// exception record; a failed self-check fails its own check, and a refused
+/// context that halts the image with a panic fails every check.
+#[test]
+fn the_refused_contexts_end_with_the_checks_of_their_cases() {
+    let checks = judge_one(
+        "context-validate",
+        refused_transcript([0; 4]),
+        Machine::Virt,
+    );
+    assert_eq!(failed(&checks), Vec::<&str>::new());
+    let names: Vec<&str> = checks.iter().map(|check| check.name.as_str()).collect();
+    assert_eq!(
+        names,
+        [
+            "run 1 receipt",
+            "run 1 transcript",
+            "run 1 fault-records",
+            "run 1 refused-pc",
+            "run 1 refused-sp",
+            "run 1 refused-pstate",
+            "runs",
+        ]
+    );
+    // The second case left a trace, and the third record had an address.
+    let checks = judge_one(
+        "context-validate",
+        refused_transcript([0b1_0000_0000, 0, 0b1000, 0]),
+        Machine::Virt,
+    );
+    assert_eq!(
+        failed(&checks).join(", "),
+        "run 1 fault-records, run 1 refused-sp"
+    );
+    let halted = lines(&[
+        b"CASXI_TEST image=context-validate",
+        b"",
+        b"CASXI_PANIC context: ProgramCounter",
+        b"CASXI_PANIC_LOCATION file=boards/qemu-virt/examples/el0/mod.rs line=282 column=40",
+        b"CASXI_HALTED",
+    ]);
+    let checks = judge_one("context-validate", halted, Machine::Virt);
+    assert_eq!(
+        failed(&checks).join(", "),
+        "run 1 transcript, run 1 fault-records, run 1 refused-pc, run 1 refused-sp, run 1 refused-pstate"
+    );
 }
