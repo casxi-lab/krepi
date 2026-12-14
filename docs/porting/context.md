@@ -177,10 +177,10 @@ Without a case, as the contract's rows state:
 - **The save at an entry.** The prototype's capture took the stack pointer
   of the exception frame and left the TLS and FP/SIMD fields 0. By the
   contract, an entry from EL0 stores the FP/SIMD and TLS registers and
-  takes the stack pointer from `SP_EL0`. This module captures no register,
-  the save of the FP/SIMD and TLS registers is not implemented yet, and
-  the change that adds it to the architecture crate names its test in the
-  contract's open obligations.
+  takes the stack pointer from `SP_EL0`. This module captures no register;
+  the `fpsimd` adapter of the architecture crate saves the FP/SIMD and TLS
+  registers ([its porting record](fpsimd.md)), and the contract's open
+  obligations name its tests.
 - **Refusal before the return.** The prototype refused an invalid context
   when a domain was suspended and kept the earlier one. Here every entry
   saves the context that EL0 left, and `validate` refuses it before the
@@ -220,8 +220,8 @@ Raspberry Pi 5 with a configuration of the
   architecture crate, whose assembly takes the offsets from the constants
   of this module, and the save and restore of the FP/SIMD and TLS
   registers with the switch of `CPACR_EL1.FPEN` belong to its `fpsimd`
-  adapter (planned), whose record is to take the store and load sequences
-  of `entry.S`.
+  adapter, whose [record](fpsimd.md) takes the store and load sequences of
+  `entry.S`.
 - The per-CPU continuation of `src/arch/aarch64/local.rs`, which
   `hardware.rs` used, and the prototype's `src/cpu_local.rs` and
   `src/arch/aarch64/transaction.rs`: the entry saves into, and the return

@@ -1132,7 +1132,7 @@ about 3.2 KB.
 | `cycle-counter` | `MRS` of `PMCCNTR_EL0` | `trapped-access`, 7 | `0x18` with the register | RX segment |
 | `breakpoint` | `BRK #0x76` | `breakpoint`, 8 | `0xf2000076` | RX segment |
 | `undefined` | `UDF #0` | `unknown`, 6 | `0x02000000` | RX segment |
-| `fp-trap` | an FP instruction, `CPACR_EL1.FPEN` clear | `other`, 9 | `0x07` | RX segment |
+| `software-step` | none: a software step before the entry of the program, which the image arms with `MDSCR_EL1.SS` before the first return | `other`, 9 | `0xca000022` | RX segment |
 | `physical-count` | `MRS` of `CNTPCT_EL0` | `trapped-access`, 7 | `0x18` with the register | RX segment |
 | `monitor-control` | `MRS` of `PMCR_EL0` | `trapped-access`, 7 | `0x18` with the register | RX segment |
 | `debug-channel` | `MRS` of `DBGDTRRX_EL0` | `trapped-access`, 7 | `0x18` with the register | RX segment |
@@ -1722,7 +1722,7 @@ for the affected features until they are obtained again.
   No test crate with a library is built. The top-level modules of the
   kernel crates have names that differ from each other: the core has
   `context`, so the save and restore module of the architecture crate is
-  `switch` (planned). The core has no dependencies, development
+  `fpsimd`. The core has no dependencies, development
   dependencies included, so differential random tests read and write their
   JSON in `xtask`; the test modules of the core offer one interface per
   operation and exchange data with `xtask` across processes only in a line

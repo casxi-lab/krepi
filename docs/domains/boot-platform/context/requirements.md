@@ -202,8 +202,8 @@ every comparison holds.
 
 - **Examples.** None of its own.
 - **Entry points.** `__fpsimd_save` and `__fpsimd_restore` in
-  `kernel/arch/src/fpsimd.S` (planned), with the entry from EL0 and the
-  return to it that the address-space component governs (planned).
+  `kernel/arch/src/fpsimd.S`, with the entry from EL0 and the return to it
+  that the address-space component governs.
 - **Contract.** [FP/SIMD and TLS state](contract.md#fpsimd-and-tls-state)
   and [Layout](contract.md#layout).
 - **Specification.** [CTX-R06](specification.md#ctx-r06) of the
@@ -229,7 +229,7 @@ instruction in EL1 code after an entry from EL0 takes the trap, and the
 threads of CTX-R06 execute FP/SIMD instructions at EL0 without one.
 
 - **Examples.** None of its own.
-- **Entry points.** `__fpsimd_save` and `__fpsimd_restore` (planned).
+- **Entry points.** `__fpsimd_save` and `__fpsimd_restore`.
 - **Contract.** [FP/SIMD and TLS state](contract.md#fpsimd-and-tls-state).
 - **Specification.** [CTX-R07](specification.md#ctx-r07) of the
   specification, on its model of the save and the restore.

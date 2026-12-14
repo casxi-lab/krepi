@@ -171,16 +171,18 @@ The target is to add no item to the boundary:
 
 The target leaves open what the contract lists in
 [open obligations](contract.md#open-obligations): the adapter `fpsimd`, its
-two routines `__fpsimd_save` and `__fpsimd_restore`, each of the seven rules
-of the saved and restored state, its assembly `kernel/arch/src/fpsimd.S` and
-its code `kernel/arch/src/fpsimd.rs`. The row of the adapter in the entry
-table, line 73, is excluded from the target: the routines are assembly. The
-model of the save and the restore in the specification, `Entry`, is the
-context logic that those rows refer to; its statements are proved by proof
-pull requests, and the refinement of the assembly against it is carried by
-those rows. The entry from EL0 and the return to it, with the general
-registers and the `ERET` that `validate` withholds, are open obligations of
-the [address-space](../../memory/address-space/contract.md#open-obligations)
+routine `__fpsimd_save` and its macro `__fpsimd_restore`, the restore
+sequence that the return executes in place, each of the seven rules of the
+saved and restored state, its assembly `kernel/arch/src/fpsimd.S` and its
+code `kernel/arch/src/fpsimd.rs`. The row of the adapter in the entry
+table, line 73, is excluded from the target: the save and the restore are
+assembly. The model of the save and the restore in the specification,
+`Entry`, is the context logic that those rows refer to; its statements are
+proved by proof pull requests, and the refinement of the assembly against
+it is carried by those rows. The entry from EL0 and the return to it, with
+the general registers and the `ERET` that `validate` withholds, are open
+obligations of the
+[address-space](../../memory/address-space/contract.md#open-obligations)
 component. The target cuts no function.
 
 ## Mutants

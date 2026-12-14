@@ -459,7 +459,7 @@ with D, A, I and F set in `PSTATE`, and takes vector 8 or 9 of the
    the CPU exists, the word `__el0_current` of `el0.S` stands for it on the
    boot CPU, the only CPU that enters EL0, and `__el0_return` writes it
    with the address of the saved context that it loads;
-2. it calls `__fpsimd_save` (planned) of the
+2. it calls `__fpsimd_save` of the
    [context](../../boot-platform/context/contract.md#fpsimd-and-tls-state)
    component with that address;
 3. it calls `el0_dispatch` with the vector number, `ESR_EL1` and `FAR_EL1`,
@@ -513,7 +513,9 @@ the plan, instead
 `__el0_return`, with every exception masked:
 
 1. writes `TTBR0_EL1` with the value of the plan and executes `ISB`;
-2. calls `__fpsimd_restore` (planned) with the address of the saved context;
+2. executes the restore sequence `__fpsimd_restore` of the context
+   component, a macro that it expands in place, with the address of the
+   saved context;
 3. loads `SP_EL0`, `ELR_EL1` and `SPSR_EL1` from the saved context;
 4. sets `SP_EL1` to the top of the kernel stack of the plan;
 5. loads `x0` to `x30` from the saved context and executes `ERET`.
@@ -580,7 +582,9 @@ are exactly these ten:
 - `EC` `0x01` with another `TI`, a trapped `WFE`, does not occur, since
   `SCTLR_EL1.nTWE` is 1; the Cortex-A76 has no `WFIT` or `WFET`. The
   hardware breakpoints, watchpoints and software step of EL0 do not occur
-  either, since `MDSCR_EL1.MDE` and `SS` are 0 ([EL0 controls](#el0-controls)).
+  either, since `MDSCR_EL1.MDE` and `SS` are 0 ([EL0 controls](#el0-controls));
+  only a test image that sets `SS` causes a software step of EL0, `EC`
+  `0x32`, whose class is `Other`.
 - In one transition the synchronous exception of the current instruction
   comes first, and interrupts are taken only where the execution model
   takes them ([internal choices](../../../security.md#internal-choices)).
