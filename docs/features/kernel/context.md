@@ -61,9 +61,10 @@ Its entries are those of the component's
   six results of a call.
 
 Every entry is `pub`, with the value types that it takes and returns: the
-architecture crate takes the offsets, and the board crates call the
+architecture crate takes the offsets, and the board crates are to call the
 entries for the threads of their boot and their test images until the
-modules of the core above it do. Every error is one of `ContextError`.
+modules of the core above it do; no board crate calls them yet. Every
+error is one of `ContextError`.
 
 ## Semantics
 

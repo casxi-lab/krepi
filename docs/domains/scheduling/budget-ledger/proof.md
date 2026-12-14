@@ -327,8 +327,9 @@ qualification cases that record the outcome of the shape in
    error enumeration of the seven names of the contract; an error of
    `resolve` is matched to `WrongPool` or `StaleReference` without a
    conversion (`error-conversion`); the name of the enumeration is unique
-   among the enumerations of all the targets, so it differs from the
-   `Error` of the fdt target
+   among the enumerations of all the targets, and the fdt target has an
+   enumeration `Error`, so the code does not keep the name `Error` that the
+   contract gives it, and the contract takes the name of the code
    ([R6](../../../conventions/provable-subset.md#r6-enumeration-names-across-targets),
    `r6-same-enum-name`).
 3. **Exact arithmetic.** A subtraction that the rules truncate at 0, such as

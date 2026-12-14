@@ -395,7 +395,7 @@ vectors! {
     /// `cx-13`, replayed in part, 4 cases: the four saved contexts of the
     /// domain with FP/SIMD, each read back bit for bit as a value. Their
     /// save and restore on a CPU are the entry's and the return's.
-    cx_13_alternating_suspensions_preserve_distinct_registers: "cx-13", 4;
+    cx_13_contexts_preserve_distinct_registers: "cx-13", 4;
     /// `cx-14`, 5 cases: `validate` refuses the initial context with a
     /// broken return address, stack pointer or SPSR, `Bounds::new` an empty
     /// code range, and the initial context passes. That a refused creation
@@ -404,7 +404,7 @@ vectors! {
     /// `cx-15`, 1 case: `validate` refuses the context that an entry saved
     /// with a return address below the code range, so the return does not
     /// restore it; the end of the thread is the lifecycle's.
-    cx_15_invalid_suspension_is_refused_for_terminal_fault_handling: "cx-15", 1;
+    cx_15_invalid_suspension_is_refused: "cx-15", 1;
     /// `cx-19`, replayed in part, 1 case: the context of a new thread is
     /// that of `cx-01`, with no value of a destroyed one. The handles and
     /// the reuse of the slot are not this module's.

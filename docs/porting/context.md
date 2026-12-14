@@ -110,9 +110,9 @@ broken rule in place of the manager's `InvalidContext`.
 | `cx-09` | `cx_09_malformed_or_wrapping_code_ranges_are_rejected` |
 | `cx-10` | `cx_10_malformed_or_wrapping_stack_ranges_are_rejected` |
 | `cx-11` | `cx_11_tls_registers_are_opaque_values_and_do_not_trigger_dereferences` |
-| `cx-13` | `cx_13_alternating_suspensions_preserve_distinct_registers` |
+| `cx-13` | `cx_13_contexts_preserve_distinct_registers` |
 | `cx-14` | `cx_14_malformed_configuration_is_refused` |
-| `cx-15` | `cx_15_invalid_suspension_is_refused_for_terminal_fault_handling` |
+| `cx-15` | `cx_15_invalid_suspension_is_refused` |
 | `cx-19` | `cx_19_new_context_does_not_inherit_old_context` |
 | `cx-21` | `cx_21_return_values_change_only_x0_and_x1` |
 | `cx-23` | `cx_23_malformed_saved_context_prevents_partial_return_value_publication` |
@@ -120,9 +120,10 @@ broken rule in place of the manager's `InvalidContext`.
 | `cx-28` | `cx_28_six_register_publication_validates_the_complete_context_before_mutation` |
 
 A name that would claim a part of the prototype's test that is not
-replayed here drops that part: the capture of `cx-03`, the backing and the
-charges of `cx-13`, the publication of `cx-14`, the ownership of `cx-15`,
-the reuse of `cx-19` and the wait of `cx-21`.
+replayed here drops that part: the capture of `cx-03`, the alternation,
+the backing and the charges of `cx-13`, the publication of `cx-14`, the
+ownership and the fault handling of `cx-15`, the reuse of `cx-19` and the
+wait of `cx-21`.
 
 Replayed in part, as the contract's rows state:
 

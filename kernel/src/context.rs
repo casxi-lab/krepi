@@ -11,9 +11,10 @@
 //! core. It touches no register and defines no callback for a hardware
 //! action: the save and the restore of the registers of EL0 are those of
 //! the adapters of `krepi_arch`, whose assembly takes the offsets of the
-//! layout from the constants below. Every entry makes all its checks before
-//! its first write and returns one error of [`ContextError`], the first of
-//! its order, and nothing else; a refused entry changes nothing.
+//! layout from the constants below. `Bounds::new`, `validate` and the two
+//! write entries make all their checks before their first write and return
+//! one error of [`ContextError`], the first of their order, and nothing
+//! else; a refused entry changes nothing.
 //!
 //! The state of the component, as the state fields of the contract classify
 //! it:
@@ -29,11 +30,12 @@
 //!   [`Context::set_return_values`] or [`Context::set_return_registers`]
 //!   within the transaction of the completer, are its linearization points;
 //!   a handover between two owners publishes it by the record that hands
-//!   the thread over.
+//!   the thread over; with one CPU every owner is the executing CPU.
 //! - `q0` to `q31`, FPCR, FPSR, `TPIDR_EL0` and `TPIDRRO_EL0` are per-CPU:
 //!   from a restore to the next save they hold the values of the thread
-//!   that the executing CPU runs, and the `ERET` after the restore is their
-//!   linearization point. They are not published: each CPU has its own.
+//!   that the executing CPU runs, and after a save no code of the kernel
+//!   reads them. The `ERET` after the restore is their linearization
+//!   point. They are not published: each CPU has its own.
 //! - `CPACR_EL1.FPEN` is per-CPU: after the cold entry only the save and the
 //!   restore write it, and the `ISB` after each write is its linearization
 //!   point. It is not published either.
@@ -54,7 +56,6 @@
 #![allow(
     clippy::manual_is_multiple_of,
     clippy::manual_range_contains,
-    clippy::match_like_matches_macro,
     clippy::redundant_pattern_matching
 )]
 
