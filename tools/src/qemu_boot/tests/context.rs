@@ -158,7 +158,7 @@ fn the_refused_contexts_end_with_the_checks_of_their_cases() {
         b"CASXI_TEST image=context-validate",
         b"",
         b"CASXI_PANIC context: ProgramCounter",
-        b"CASXI_PANIC_LOCATION file=boards/qemu-virt/examples/el0/mod.rs line=282 column=40",
+        b"CASXI_PANIC_LOCATION file=boards/qemu-virt/examples/el0/mod.rs line=280 column=41",
         b"CASXI_HALTED",
     ]);
     let checks = judge_one("context-validate", halted, Machine::Virt);
