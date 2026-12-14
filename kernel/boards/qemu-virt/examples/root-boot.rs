@@ -10,7 +10,8 @@
 //! with ASID 1 and `x0` 0. It publishes the code of each RX segment,
 //! writing `CASXI_PUBLISH start=0x<16> pages=<n>` with the start of its
 //! pages in the bundle and their number, writes
-//! `CASXI_EL0 entry=0x<16> stack=0x<16> asid=<n>`, and enters EL0 with
+//! `CASXI_EL0 entry=0x<16> stack=0x<16> asid=<n>`, and enters EL0 as the
+//! module `el0` composes a return, through `Context::validate` and
 //! `__el0_return`.
 //!
 //! The root reports through the calls of the harness, which `el0_dispatch`
@@ -36,7 +37,6 @@ mod image {
 
     use crate::common;
     use crate::el0::{self, Aligned, Call, EMPTY, Lower};
-    use krepi_arch::el0::__el0_return;
     use krepi_arch::exception::Frame;
     use krepi_kernel::address_space::ROOT_STACK_TOP;
     use krepi_kernel::context::Context;
@@ -98,9 +98,8 @@ mod image {
         // kernel set and so the root's tables map for reads and writes at
         // EL1, and no reference to it is used after the call; `ttbr0` is the
         // value of the root's address space, whose tables copy the lower
-        // kernel set and which the boot CPU joined; the stack top is that of
-        // the boot CPU, whose frames the call abandons.
-        unsafe { __el0_return(context, ttbr0, el0::stack_top()) }
+        // kernel set and which the boot CPU joined.
+        el0::refused(unsafe { el0::enter(context, ttbr0) })
     }
 
     /// The Rust entry of an exception from EL0, which `__el0_entry` calls
@@ -120,15 +119,8 @@ mod image {
                 // SAFETY: every exception is masked since the entry; the
                 // context is the root's, as the boot left it with the
                 // registers of the entry, and `ROOT_TTBR0` holds the value of
-                // its address space, which the boot CPU joined; the call
-                // abandons the frames of the stack.
-                unsafe {
-                    __el0_return(
-                        context,
-                        ROOT_TTBR0.load(Ordering::Relaxed),
-                        el0::stack_top(),
-                    )
-                }
+                // its address space, which the boot CPU joined.
+                el0::refused(unsafe { el0::enter(context, ROOT_TTBR0.load(Ordering::Relaxed)) })
             }
             Some(Call::Finish) => common::finish(),
             // SAFETY: the entry wrote the context, and no reference to it

@@ -16,7 +16,10 @@
 //! can, at `REGISTERS`, `YIELD`, `BLOCK` and `RUN`; the timer, which `SPIN`
 //! arms, preempts the supervisor for its partner. `COMPLETE` writes `x0`
 //! and `x1` of the saved context of the blocked supervisor, and `RUN`
-//! creates a process of the role in `x0` in the second slot. The image
+//! creates a process of the role in `x0` in the second slot. Each return
+//! to EL0 is composed as the module `el0` states, through
+//! `Context::validate`, and `set_return_values` writes the results that
+//! the image gives a call. The image
 //! writes `CASXI_ENTRY vector=<n> ESR=0x<16> ELR=0x<16> FAR=0x<16>
 //! class=<class>` for `RECORD`, an `SVC` that is not a call and the timer
 //! interrupt, and for a user fault with ` cause=<n> ec=0x<2>
@@ -46,13 +49,12 @@ mod spaces;
 mod image {
     use core::arch::{asm, global_asm};
 
-    use crate::el0::{self, Aligned, Boot, Call, EMPTY, Lower, USER_PSTATE};
+    use crate::el0::{self, Aligned, Boot, Call, EMPTY, Lower};
     use crate::{common, spaces};
-    use krepi_arch::el0::__el0_return;
     use krepi_arch::exception::Frame;
     use krepi_arch::{cpu, timer};
     use krepi_kernel::address_space::{Access, Cause, Exception, Space, classify};
-    use krepi_kernel::context::Context;
+    use krepi_kernel::context::{Context, USER_PSTATE};
     use krepi_qemu_virt::irq::{self, Interrupt};
     use krepi_qemu_virt::{root, uart};
 
@@ -507,11 +509,15 @@ mod image {
             self.states[slot] = State::Empty;
         }
 
-        /// Writes `x0` and `x1` of the saved context of `slot`.
+        /// Writes `x0` and `x1` of the saved context of `slot` with
+        /// `set_return_values`.
         fn set(&mut self, slot: usize, x0: u64, x1: u64) {
             // SAFETY: no reference to the context exists while the CPU runs
             // at EL1.
-            unsafe { ((*context(slot)).x[0], (*context(slot)).x[1]) = (x0, x1) };
+            let written = unsafe { (*context(slot)).set_return_values(&el0::bounds(), x0, x1) };
+            if let Err(error) = written {
+                el0::refused(error)
+            }
         }
 
         /// Lets the other process run if it can, else the process of
@@ -546,9 +552,8 @@ mod image {
             // writes at EL1, and no reference to it is used after the call;
             // `ttbr0` is the value of the address space of the process,
             // whose tables copy the lower kernel set and which the boot CPU
-            // joined; the stack top is that of the boot CPU, whose frames
-            // the call abandons.
-            unsafe { __el0_return(context(slot), self.ttbr0[slot], el0::stack_top()) }
+            // joined.
+            el0::refused(unsafe { el0::enter(context(slot), self.ttbr0[slot]) })
         }
 
         /// Writes the checks of the image and ends the case.
