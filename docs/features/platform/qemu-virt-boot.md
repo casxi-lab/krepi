@@ -138,7 +138,9 @@ handle an exception of EL0.
   Once a dispatch returns, every exception is masked again. Only the four
   vectors of the current level with `SP_EL1` then return: `ELR_EL1`,
   `SPSR_EL1` and `x0` to `x30` are loaded from the frame. The others halt.
-  FP/SIMD state is never saved, as FP/SIMD instructions trap.
+  The vectors save no FP/SIMD state, as FP/SIMD instructions trap at EL1;
+  only the entry from EL0, which the default image never takes, saves
+  that of EL0, as the [saved user context](../kernel/context.md) states.
 - **Interrupts.** `irq::init` enables the timer interrupt 27 of the GICv2,
   the only PPI that it leaves enabled, and arms the virtual timer for 10 ms,
   leaving IRQs masked; the code that waits for it unmasks them.

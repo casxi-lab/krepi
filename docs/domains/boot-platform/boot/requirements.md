@@ -232,8 +232,11 @@ the case `injected-serror` passes on the machine with EL2.
 the cold entry leaves it, an FP/SIMD instruction at EL1 traps to vector 4.
 The exception record names the class `fp`, a syndrome of EC `0x07` and the
 address of the instruction as `ELR`, and `CASXI_HALTED` follows it; nothing
-comes after. The kernel saves no FP/SIMD state on exception entry or
-return. The criterion: the case `el1-fp-trap` passes.
+comes after. The exception entries and returns of this component save no
+FP/SIMD state; only the entry from EL0 and the return to it save and
+restore that of EL0, as [CTX-R06](../context/requirements.md#ctx-r06) of
+the context component requires. The criterion: the case `el1-fp-trap`
+passes.
 
 - **Examples.** [ex5](../../../features/platform/qemu-virt-boot.md#ex5-a-fatal-exception-ends-in-the-halt-record)
   of the QEMU virt boot feature document.
@@ -253,9 +256,11 @@ return. The criterion: the case `el1-fp-trap` passes.
   default image. The case checks the record's vector, class, exception
   class and the address of the symbol, and the halt with nothing after it.
   It shows that FP/SIMD instructions at EL1 trap on QEMU and that the fatal
-  path reports and halts. It does not show that no other code of the
-  kernel enables FP/SIMD, which the review of `CPACR_EL1` writes holds, or
-  the trap on a Raspberry Pi 5.
+  path reports and halts. It does not show the trap after an entry from
+  EL0, which [CTX-R07](../context/requirements.md#ctx-r07) of the context
+  component covers, that no code of the kernel other than the FP/SIMD save
+  and restore of that component enables FP/SIMD, which the review of
+  `CPACR_EL1` writes holds, or the trap on a Raspberry Pi 5.
 
 ### BOOT-R06
 

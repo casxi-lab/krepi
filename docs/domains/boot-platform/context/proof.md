@@ -42,7 +42,7 @@ target ([unclosed dependencies](#unclosed-dependencies)).
 | Name | `context`, in the state `planned` |
 | Module | `Context`, the namespace of the generated definitions |
 | Feature | `krepi.kernel.context`, the [saved user context](../../../features/kernel/context.md); the registry names it when the target is registered as formal |
-| Entries | The 6 core rows of the [entry table](contract.md#entry-points), lines 67 to 72 of the contract: one target, not split; the row of the adapter, line 73, is excluded ([unclosed dependencies](#unclosed-dependencies)) |
+| Entries | The 6 core rows of the [entry table](contract.md#entry-points), lines 68 to 73 of the contract: one target, not split; the row of the adapter, line 74, is excluded ([unclosed dependencies](#unclosed-dependencies)) |
 | Roots | The 5 functions that the rows name, below |
 | Budget | The default of 1,800 s, one part ([cluster and budget](#cluster-and-budget)) |
 
@@ -101,7 +101,7 @@ which the change that adds the module writes below `kernel/`:
    obligations](contract.md#testing-obligations)). The case changes one
    offset constant, such as `OFFSET_ELR` from 256 to 264, so that its
    assertion fails, and expects `E0080`. This guard holds the layout row,
-   line 67, which has no mutant ([mutants](#mutants)).
+   line 68, which has no mutant ([mutants](#mutants)).
 
 `Context` is a value of `Copy`, as the layout requires, and `ContextError`
 an enumeration whose every value the specification describes, so neither
@@ -175,7 +175,7 @@ routine `__fpsimd_save` and its macro `__fpsimd_restore`, the restore
 sequence that the return executes in place, each of the seven rules of the
 saved and restored state, its assembly `kernel/arch/src/fpsimd.S` and its
 code `kernel/arch/src/fpsimd.rs`. The row of the adapter in the entry
-table, line 73, is excluded from the target: the save and the restore are
+table, line 74, is excluded from the target: the save and the restore are
 assembly. The model of the save and the restore in the specification,
 `Entry`, is the context logic that those rows refer to; its statements are
 proved by proof pull requests, and the refinement of the assembly against
@@ -189,7 +189,7 @@ component. The target cuts no function.
 
 The target is to register 13 source mutants once the code exists. A row of
 the entry table that holds a function, or a constant that a function reads,
-has 1 to 3; the layout row, line 67, which holds only the value type and the
+has 1 to 3; the layout row, line 68, which holds only the value type and the
 offset constants that the assembly alone uses, has none: a change of the
 layout or of an offset fails the constant assertions of guard 2, so the
 code does not compile and the gate would judge the mutant untranslated, of

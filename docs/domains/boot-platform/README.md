@@ -187,7 +187,10 @@ exception is a record with the exception class, the syndrome, the return
 address, the fault address, the saved program status and the vector, after
 which the CPU halts. Entries that the
 kernel does not handle report and halt. The vectors do not save FP/SIMD
-state, which traps at EL1.
+state, which traps at EL1 whenever Rust code of the kernel runs; only the
+entry from EL0 and the return to it save and restore that of EL0, and
+switch `CPACR_EL1.FPEN` so that EL0 has FP/SIMD access, as the
+[context](context/contract.md#fpsimd-and-tls-state) component states.
 
 **Design background.** The architecture fixes the table layout, a 2 KiB
 aligned base in `VBAR_EL1` with 128 bytes per entry, and the syndrome
