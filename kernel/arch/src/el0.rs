@@ -13,8 +13,11 @@
 //! does not return; an image that enters EL0 defines it, and `el0.S` holds a
 //! weak default for the others, which masks every exception and waits
 //! forever. [`__el0_return`] loads a saved context and enters EL0. The
-//! assembly takes the offsets of the saved context from the constants of
-//! `krepi_kernel::context`.
+//! entry and the return save and restore the FP/SIMD and TLS registers of
+//! EL0 through the adapter of the context component,
+//! [`crate::fpsimd`], which assembles `el0.S` after its own `fpsimd.S`,
+//! with the offsets of the saved context from the constants of
+//! `krepi_kernel::context` as the operands.
 //!
 //! The values that the functions write are plain code, which the host
 //! tests run; the assembly and the register accesses are compiled only for
@@ -79,42 +82,31 @@ const fn asid_size(translation: u64) -> u64 {
     (translation >> 36) & 1
 }
 
-/// The entry and the return of `el0.S`, with the offsets of the saved
-/// context as their operands.
-#[cfg(all(target_arch = "aarch64", target_os = "none"))]
-mod routines {
-    use krepi_kernel::context;
-
-    core::arch::global_asm!(
-        include_str!("el0.S"),
-        OFFSET_X = const context::OFFSET_X,
-        OFFSET_SP = const context::OFFSET_SP,
-        OFFSET_ELR = const context::OFFSET_ELR,
-        OFFSET_SPSR = const context::OFFSET_SPSR,
-    );
-}
-
 #[cfg(all(target_arch = "aarch64", target_os = "none"))]
 unsafe extern "C" {
     /// The return to EL0 of `el0.S`: writes `ttbr0` into `TTBR0_EL1` and
     /// executes `ISB`, records `context` as the saved context of the
-    /// current thread of the CPU, loads `SP_EL0`, `ELR_EL1` and `SPSR_EL1`
-    /// from it, sets `SP_EL1` to `stack_top`, loads `x0` to `x30` from it and
-    /// executes `ERET`. It invalidates no TLB entry and does not return.
+    /// current thread of the CPU, executes the restore of the FP/SIMD and
+    /// TLS registers from it, which sets `CPACR_EL1.FPEN` to `0b11`, loads
+    /// `SP_EL0`, `ELR_EL1` and `SPSR_EL1` from it, sets `SP_EL1` to
+    /// `stack_top`, loads `x0` to `x30` from it and executes `ERET`. It
+    /// invalidates no TLB entry and does not return.
     ///
     /// # Safety
     ///
     /// Every exception is masked. `context` is the saved context of the
-    /// thread that is to run, aligned to 16 bytes and mapped for reads and
-    /// writes at EL1 under `ttbr0` as before it, outside the kernel stack
-    /// whose frames the call abandons, since the next entry writes below
-    /// its top; the entry writes the context through the same pointer, and
-    /// no reference to it is used after the call. `ttbr0` is the value that
-    /// `Space::ttbr0` gives for the address space of the thread's process,
-    /// whose tables map the kernel as the lower kernel set does, with the
-    /// executing CPU in the CPU record of that address space. `stack_top`
-    /// is the top of the kernel stack of the executing CPU, aligned to 16
-    /// bytes, whose frames the call abandons.
+    /// thread that is to run, for which `Context::validate` passed with
+    /// the bounds of the EL0 window after its last write, aligned to 16
+    /// bytes and mapped for reads and writes at EL1 under `ttbr0` as before
+    /// it, outside the kernel stack whose frames the call abandons, since
+    /// the next entry writes below its top; the entry writes the context
+    /// through the same pointer, and no reference to it is used after the
+    /// call. `ttbr0` is the value that `Space::ttbr0` gives for the address
+    /// space of the thread's process, whose tables map the kernel as the
+    /// lower kernel set does, with the executing CPU in the CPU record of
+    /// that address space. `stack_top` is the top of the kernel stack of
+    /// the executing CPU, aligned to 16 bytes, whose frames the call
+    /// abandons.
     pub fn __el0_return(context: *mut Context, ttbr0: u64, stack_top: u64) -> !;
 }
 
