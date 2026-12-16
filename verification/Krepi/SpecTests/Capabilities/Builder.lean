@@ -25,8 +25,9 @@ owned by a process and charged to its item, as the creation component makes
 one; `releaseObject`, the release of the slot of an object, which clears its
 count, as the component of the object makes it; `pair`, a process and its
 thread of the kernel domain; and `setGeneration`, the generation of a slot of
-a capability table, which a test sets. A send, a revocation and a teardown
-are entries in sequence: `send`, a reservation and its commit; `revokeAll`,
+a capability table, which a test sets. A chain, a send, a revocation and a
+teardown are entries in sequence: `chain`, copies each of the one before,
+as deep as a case needs; `send`, a reservation and its commit; `revokeAll`,
 the calls of `revoke` until completion; and `teardownAll`, the steps of
 `teardown_step` from progress 0 to completion. `runAll` builds states of the
 composed layer by its transitions.
@@ -158,6 +159,16 @@ def send (s : State) (x : ObjectRef) (h rights : UInt64) (m : TransferMode) (y :
     (slot : UInt64) : Except CapabilityError (State × UInt64) := do
   let (s1, r) ← s.reserve x h rights m y slot
   s1.commit r
+
+/-- A chain of `n` copies in the table of `x`: from the capability of slot
+`i`, each a copy of the one before into the next slot, so that the copy in
+slot `i + n` has a path of `n` references more than the capability of slot
+`i`. -/
+def chain (s : State) (x : ObjectRef) (i : Nat) : Nat → Except CapabilityError State
+  | 0 => .ok s
+  | n + 1 => do
+    let (s', _) ← s.copy x (Handle.make i (s.view x i).generation.toNat) (UInt64.ofNat (i + 1))
+    chain s' x (i + 1) n
 
 /-- The calls of `revoke` of `h` by `x` until one reports completion, at most
 `n`; the last result. -/
