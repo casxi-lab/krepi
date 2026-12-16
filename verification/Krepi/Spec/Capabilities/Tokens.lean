@@ -8,31 +8,22 @@ public import Krepi.Spec.Objects.Tokens
 # Capabilities: the fields under tokens
 
 The rows of the contract's `State fields`
-(`docs/domains/objects-capabilities/capabilities/contract.md`): the shared row,
-the count of capabilities of each object in its object slot, under the token
-of the pool of the object; and the three per-process rows, the eight fields,
-the derivation links and the revocation mark of each entry, under the token
-of the process of the table. Every entry of this component is here a
-transaction that takes, during its checks, the tokens of the items that it
-reads and writes, and releases them after its write-back:
-
-- the token of the process of every table whose entries it reads or writes:
-  its own, and those of the tables of the ancestors that a lookup reads, of
-  the entries that a close, a transfer or a step of a revocation or a teardown
-  splices, and of a receiver;
-- the token of the pool of every object slot whose count it reads or writes,
-  which also covers the counts of the pool and the slot of an object that it
-  releases, as the objects component states (`Krepi.Spec.Objects.Tokens`);
-- the tokens of the quota records that it charges or credits: a record of a
-  process lies in its process slot, so it needs the token of the process pool
-  as well.
-
-The keys of a transaction are those of the resolution of its handle and of
-its write set, as each module of the entries gives them. A transaction that is
-not enabled, because its tokens do not cover one of its keys, gives none; one
-that is enabled gives the result of the entry. With one CPU the executing CPU
-holds every token, `Tokens.executing`, so every transaction is enabled and is
-the entry itself. `Tables::new` runs on the boot CPU before any token exists.
+(`docs/domains/objects-capabilities/capabilities/contract.md`): the shared
+row, the count of capabilities of each object, under the token of the pool of
+the object; and the three per-process rows, the fields, the derivation links
+and the revocation mark of each entry, under the token of the process of the
+table. Every entry is here a transaction that takes, during its checks, the
+tokens of the keys that it reads and writes, as each module of the entries
+gives them, and releases them after its write-back: the token of every table
+whose entries it reads or writes (its own, those of the ancestors that a lookup
+reads, of the entries that it splices and of a receiver); the token of the
+pool of every object slot or pool counts that it reads or writes, as for a
+release (`Krepi.Spec.Objects.Tokens`); and for a quota record of a process,
+which lies in its process slot, the tokens of the process pool and the record. A
+transaction whose tokens do not cover one of its keys is not enabled and gives
+none. With one CPU the executing CPU holds every token, `Tokens.executing`, so
+every transaction is the entry itself. `Tables::new` runs on the boot CPU
+before any token exists.
 -/
 
 @[expose] public section
