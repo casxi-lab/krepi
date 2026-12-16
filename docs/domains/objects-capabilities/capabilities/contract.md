@@ -925,15 +925,54 @@ change are fields of the
 ## Open obligations
 
 The module `capabilities` has no `unsafe` code, no assembly and no MMIO,
-and its entries are to be covered by its targets. An entry that a later
-contract adds to the capability tables beyond the entries of this page is
-an open obligation of the contract that adds it, carried by the proof of
-object lifetimes, waits and sequential composition, by release 0.2. The
-entries use the write-set buffer that the adapter of the objects component
-lends and the storage that the board's forming of slices gives, which are
-rows of the
-[open obligations of the objects contract](../objects/contract.md#open-obligations);
-the code of this page adds no obligation, so the table has no row.
+and its entries are those that the [specification](specification.md) of
+the component covers and the planned target `capabilities` of its
+[proof path](proof.md) is to prove, so they have no row here. An entry that
+a later contract adds to the capability tables beyond the entries of this
+page is an open obligation of the contract that adds it, carried by the
+proof of object lifetimes, waits and sequential composition, by release
+0.2. The entries use the write-set buffer that the adapter of the objects
+component lends and the storage that the board's forming of slices gives,
+which are rows of the
+[open obligations of the objects contract](../objects/contract.md#open-obligations).
+
+The effects of the operations of this page on other components are not
+parts of its entries, which give only the checks and the writes of this
+page ([Extractability](#extractability)), and no target of this component
+covers them. Each is composed with an entry of this page by the operation
+that calls it, and is open as a row of the contract of that operation:
+
+- The drains of a revocation, for device grants, reservations and the
+  last capability of an object ([Revocation](#revocation)), composed with
+  each step of `revoke` by the dispatch for the operation `revoke` (the
+  row `revoke` of its
+  [operations](../../runtime-sdk/dispatch/contract.md#operations)) and
+  with a step of a revocation that a step of a teardown makes by the
+  destruction of a process: the rows `kernel/src/dispatch.rs#entry` of the
+  [dispatch contract](../../runtime-sdk/dispatch/contract.md#open-obligations)
+  and `kernel/src/lifecycle.rs#destroy_step` of the
+  [lifecycle contract](../lifecycle/contract.md#open-obligations).
+- The settlement of the waits through the subtree of a revocation, in its
+  pending transition, which the same row `revoke` of the dispatch
+  composes: the row `kernel/src/dispatch.rs#entry`.
+- The parts of the IPC and waits components in the release of an endpoint
+  or a notification at its last capability
+  ([Capability counts](#capability-counts)), which their contracts show to
+  add no item under the rules of the composition that the pending
+  transition of a revocation and the destruction of a process keep
+  ([IPC](../../ipc-waits/ipc/contract.md#release-and-peer-closure),
+  [waits](../../ipc-waits/waits/contract.md#revocation-and-release)): the
+  rows `kernel/src/dispatch.rs#entry` and
+  `kernel/src/lifecycle.rs#destroy_step`.
+- The part of the IPC component in the close of a reply capability,
+  `ipc::reply_deleted`, which the dispatch composes with `close` (the row
+  `close` of its operations) and the destruction of a process with a step
+  of a teardown: the rows `kernel/src/dispatch.rs#entry` and
+  `kernel/src/lifecycle.rs#destroy_step`.
+
+These are carried, with those rows, by the proof of object lifetimes, waits
+and sequential composition, by release 0.2. The code of this page adds no
+obligation, so the table has no row.
 
 | Obligation | Kind | Verified state | Carrier | Stage |
 | --- | --- | --- | --- | --- |
