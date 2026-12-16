@@ -939,8 +939,15 @@ the code of this page adds no obligation, so the table has no row.
 The vectors are host tests of the prototype tree at
 `prototype@ec8305c618a8f4e84e0707fa56beac5673f4675e`, 38 in all. Their
 expected outputs are those that the test bodies assert, written in the
-rules of this page. The vectors are not yet in a file of the repository, so
-the section holds no `vectors` block.
+rules of this page. The vector file is the one that the block below
+names, with the lines of `objects-7` of the
+[objects contract](../objects/contract.md#legacy-test-vectors), whose rules
+of rights are on this page; the replay is named once the host tests write
+their results.
+
+```vectors
+vectors = "verification/vectors/objects-capabilities/capabilities.vectors"
+```
 
 | File | Vectors |
 | --- | ---: |
