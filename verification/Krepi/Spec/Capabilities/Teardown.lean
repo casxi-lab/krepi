@@ -81,7 +81,8 @@ def State.teardownStepKeyed (s : State) (process : ObjectRef) (next : UInt64) :
     pure (s', .next next, keys)
   | none =>
     let (s', keys) ← s.closeBatch process (s.batch n)
-    let r := if n + REVOKE_BATCH < s.slots then TeardownResult.next (UInt64.ofNat (n + REVOKE_BATCH))
+    let r :=
+      if n + REVOKE_BATCH < s.slots then TeardownResult.next (UInt64.ofNat (n + REVOKE_BATCH))
       else .complete
     pure (s', r, keys)
 

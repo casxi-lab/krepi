@@ -62,7 +62,8 @@ def State.unlink (s : State) (e : Entry) : State :=
   let s1 := if s.live prev then s.update prev ({ · with next := head })
     else s.update a ({ · with firstChild := head })
   let s2 := if s.live e.firstChild then
-      (s1.update e.firstChild ({ · with previous := prev })).update e.lastChild ({ · with next := next })
+      (s1.update e.firstChild ({ · with previous := prev })).update e.lastChild
+        ({ · with next := next })
     else s1
   if s.live next then s2.update next ({ · with previous := tail })
   else s2.update a ({ · with lastChild := tail })

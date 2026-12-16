@@ -88,7 +88,8 @@ def State.place (s : State) (proc : ObjectRef) (i : Nat) (c : Capability) (paren
     c.path, prev, .none, .none, .none⟩
   let s1 := s.setEntry proc.slot.toNat i e
   let s2 := s1.update prev ({ · with next := r })
-  let s3 := s2.update parent fun p => { p with lastChild := r, firstChild := if first then p.firstChild else r }
+  let s3 := s2.update parent fun p =>
+    { p with lastChild := r, firstChild := if first then p.firstChild else r }
   let s4 ← (s3.addCount c.object c.kind).charge proc.slot.toNat
   pure (s4, r)
 
