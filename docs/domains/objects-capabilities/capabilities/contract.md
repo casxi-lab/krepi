@@ -477,16 +477,22 @@ is one rule of it.
   a target takes at least two steps.
 - **Continuation and progress.** The progress of a revocation is the mark of
   its target and the capabilities that the subtree still holds; no other
-  field is kept, and both are in the tables. Between two steps is a
-  preemption point of the
+  field is kept, and both are in the tables. After the pending transition
+  and between two steps is a preemption point of the
   [execution model](../../../architecture.md#system-calls-and-the-abi):
-  when an interrupt is pending there, `revoke` returns without a result,
-  the interrupted call is dispatched again from the saved user registers,
-  repeats its checks and, finding the mark of its target set, continues
-  with the next step. Another `revoke` of the same target continues the same
-  work. A revocation pending on an entry inside the subtree of another is
-  taken over by the outer one, whose steps remove that entry too; a
-  continuing call of the inner one then fails at its checks.
+  the pending transition and every step that does not complete the
+  revocation end the call with `Again`, whether an interrupt is pending or
+  not, since the core reads no interrupt controller, as the
+  [dispatch](../../runtime-sdk/dispatch/contract.md#execution-again) reads
+  the preemption points of a long operation, so each call makes one
+  transaction, the pending transition or one step. The call is dispatched
+  again from the saved user registers, repeats its checks and, finding the
+  mark of its target set, continues with the next step; the step that
+  completes the revocation ends the call with its result. Another `revoke`
+  of the same target continues the same work. A revocation pending on an
+  entry inside the subtree of another is taken over by the outer one, whose
+  steps remove that entry too; a continuing call of the inner one then
+  fails at its checks.
 - **Result.** `revoke` reports completion and returns no count: the number
   of capabilities removed depends on derivations made by other processes,
   which are not a source of the observable outputs of the caller
@@ -875,12 +881,12 @@ change are fields of the
 - Revocation: a chain of eight capabilities below a target is removed in
   at least two steps of at most four removals, in post-order; between the
   pending transition and completion, every operation on the subtree and on
-  the target other than a continuing `revoke` is `RevocationPending`; a
-  step interrupted at a preemption point with an interrupt pending, after
-  the dispatch again, continues from the stored progress to the same final
-  state as an uninterrupted run; the target stays usable and derives again
-  after completion; a revocation inside the subtree of another is taken
-  over; `revoke` returns no count.
+  the target other than a continuing `revoke` is `RevocationPending`; the
+  calls that end with `Again`, each dispatched again with an interrupt
+  pending at its preemption point or without one, continue from the stored
+  progress to the same final state; the target stays usable and derives
+  again after completion; a revocation inside the subtree of another is
+  taken over; `revoke` returns no count.
 - Transfer: copy and move, each committed and aborted; the commit and abort
   after the pending transition and after the removal of the reservation;
   the teardown of the sender's and of the receiver's table while a move is
