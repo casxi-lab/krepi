@@ -14,8 +14,9 @@ through which the entries of this page change kernel state belong to the
 the lifetimes of processes and threads belong to the modules `creation`
 and `lifecycle` (planned); the messages that carry capabilities belong to
 the module `ipc` (planned). The observable behaviour that these rules
-serve, with its evidence, is in the [requirements](requirements.md), the
-other document of the component.
+serve, with its evidence, is in the [requirements](requirements.md). The
+[specification](specification.md) states these rules in Lean, and the
+[proof path](proof.md) plans the proof of the code against it.
 
 ## Terms
 
@@ -824,7 +825,8 @@ part of the waits and IPC components, with the bounds of their contracts.
   [permitted nondeterminism](../../../security.md#permitted-nondeterminism)
   allows; for each such order, the rules of this page fix the result.
 
-The component leaves no other choice open.
+The component leaves no other choice open, and its
+[specification](specification.md) leaves none either.
 
 ## State fields
 
