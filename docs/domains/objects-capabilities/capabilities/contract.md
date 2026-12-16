@@ -83,12 +83,12 @@ them.
 | Entry point | Kind | Called by | ABI operation | Rules |
 | --- | --- | --- | --- | --- |
 | `Tables::new` (planned) | Write entry, host-testable | The boot wiring, once, on the slice of the capability tables of the carved storage, before the kernel root exists | None | [Handles](#handles), [Derivation links](#derivation-links) |
-| `Tables::lookup` (planned) | Read entry, host-testable | Every module of the core that takes a handle: `vm`, `waits`, `ipc`, `lifecycle`, `creation` and `dispatch` (planned), and the write entries of this page | None | [Lookup](#lookup), [Rights](#rights) |
-| `Tables::derive` (planned) | Write entry on the copies of a write set, host-testable | `dispatch`, for the operation `derive` (planned) | `derive` | [Derivation and badges](#derivation-and-badges) |
-| `Tables::copy` (planned) | Write entry on the copies of a write set, host-testable | `dispatch`, for the operation `copy` (planned) | `copy` | [Derivation and badges](#derivation-and-badges) |
-| `Tables::close` (planned) | Write entry on the copies of a write set, host-testable | `dispatch`, for the operation `close` (planned); `ipc`, for a reply capability once its reply is sent | `close` | [Close](#close), [Capability counts](#capability-counts) |
-| `Tables::revoke` (planned) | Long write entry, one step for each write set, host-testable | `dispatch`, for the operation `revoke` (planned), which composes with each step the drains of [Revocation](#revocation) | `revoke` | [Revocation](#revocation) |
-| `Tables::install` (planned) | Write entry on the copies of a write set, host-testable | `creation`, for the first capability of a new object; the boot of the root by the kernel root, for the root's first capabilities; `ipc`, for the reply capability of a received call; and the creation of a device grant through the device directory, which the device-authority rules define (planned) | None | [Derivation and badges](#derivation-and-badges), [Capability counts](#capability-counts) |
+| `Tables::lookup` (planned) | Read entry, host-testable | Every module of the core that takes a handle: `vm`, `waits`, `ipc`, `lifecycle`, `creation` and [`dispatch`](../../runtime-sdk/dispatch/contract.md) (planned), and the write entries of this page | None | [Lookup](#lookup), [Rights](#rights) |
+| `Tables::derive` (planned) | Write entry on the copies of a write set, host-testable | [`dispatch`](../../runtime-sdk/dispatch/contract.md#operations), for the operation `derive` (planned) | `derive` | [Derivation and badges](#derivation-and-badges) |
+| `Tables::copy` (planned) | Write entry on the copies of a write set, host-testable | [`dispatch`](../../runtime-sdk/dispatch/contract.md#operations), for the operation `copy` (planned) | `copy` | [Derivation and badges](#derivation-and-badges) |
+| `Tables::close` (planned) | Write entry on the copies of a write set, host-testable | [`dispatch`](../../runtime-sdk/dispatch/contract.md#operations), for the operation `close` (planned); `ipc`, for a reply capability once its reply is sent | `close` | [Close](#close), [Capability counts](#capability-counts) |
+| `Tables::revoke` (planned) | Long write entry, one step for each write set, host-testable | [`dispatch`](../../runtime-sdk/dispatch/contract.md#operations), for the operation `revoke` (planned), which composes with each step the drains of [Revocation](#revocation) | `revoke` | [Revocation](#revocation) |
+| `Tables::install` (planned) | Write entry on the copies of a write set, host-testable | `creation`, for the first capability of a new object; the boot of the root, [`creation::boot_root`](../creation/contract.md#the-boot-of-the-root), for the root's first capabilities; `ipc`, for the reply capability of a received call; and the creation of a device grant through the device directory, which the device-authority rules define (planned) | None | [Derivation and badges](#derivation-and-badges), [Capability counts](#capability-counts) |
 | `Tables::reserve` (planned) | Write entry on the copies of a write set, host-testable | `ipc`, for a capability that a message carries, before the message is sent; `creation`, for the initial capabilities of a child, in the write set of its commit (planned) | None | [Transfer](#transfer) |
 | `Tables::commit` and `Tables::abort` (planned) | Write entries on the copies of a write set, host-testable | `ipc`: `commit` at the commit point of the message, `abort` when the transfer ends without it; `creation`: `commit` of each initial capability of a child, in the write set of its `reserve`; `creation` never calls `abort` (planned) | None | [Transfer](#transfer) |
 | `Tables::teardown_step` (planned) | Write entry, one step of a long operation, host-testable | `lifecycle`, in the steps of the destruction of a process (planned) | None | [Teardown of a table](#teardown-of-a-table) |
@@ -118,8 +118,10 @@ The module defines no callback: an operation whose effect spans other
 modules, such as the release of an endpoint, the settlement of a wait,
 the drain of a device grant, the installation of the first capability of a
 new object or the placement of the initial capabilities of a child, is
-composed by `dispatch`, `ipc`, `lifecycle` or `creation`, and each entry
-of this page gives only the checks and the writes of its own part.
+composed by
+[`dispatch`](../../runtime-sdk/dispatch/contract.md#operations), `ipc`,
+`lifecycle` or `creation`, and each entry of this page gives only the
+checks and the writes of its own part.
 
 The module has no adapter of its own. Its entries use the write-set buffer
 that the adapter of the objects component lends, and the storage of the
