@@ -29,9 +29,10 @@ tables and the counts of this component. Its transitions:
 - a step of the composed layer of the objects component that is not the
   projection of such a transaction: the boot of the root, the creations, the
   release of an endpoint or a notification in a step of the destruction of
-  its owner, the reap and the steps of the other counted items. A release
-  clears the count of its slot with its other fields (`Capability counts`,
-  Counts).
+  its owner, the steps of the other counted items, and the reap of a process
+  whose table holds no filled entry, since the destruction of a process
+  closes its table first (`Teardown of a table`). A release clears the count
+  of its slot with its other fields (`Capability counts`, Counts).
 
 **Projection and alignment.** The projection of a state is its state of the
 composed layer of the objects component. Each transaction of a write entry is
@@ -125,13 +126,16 @@ def State.clearReleased (s : State) : PerPool (List Nat) :=
 
 /-! ## The transitions -/
 
-/-- Whether a step of the composed layer of the objects component is the
-projection of a transaction of this component: a step of capability slots, or
-the release of an endpoint or a notification with a holder. -/
-def countsCapabilities : Objects.Action → Bool
-  | .count _ .capabilitySlots _ _ _ => true
-  | .releaseObject _ _ _ (some _) _ => true
-  | _ => false
+/-- Whether a step of the composed layer of the objects component is enabled
+here: not a step of capability slots, nor the release of an endpoint or a
+notification with a holder, which are the projections of the transactions of
+this component; and a reap only of a process whose table holds no filled
+entry. -/
+def Composed.admits (c : Composed) : Objects.Action → Bool
+  | .count _ .capabilitySlots _ _ _ => false
+  | .releaseObject _ _ _ (some _) _ => false
+  | .reap target _ _ _ => c.state.filledIn target.slot.toNat == 0
+  | _ => true
 
 /-- A transition of the composed layer with its arguments: a step of the
 composed layer of the objects component, or a transaction of a write entry. -/
@@ -176,12 +180,11 @@ def Composed.entry (c : Composed) : Action → Except CapabilityError Composed
   | .teardownStep p n => c.run [p] fun s => (s.teardownStep p n).map (·.1)
 
 /-- A transition of the state, none when it is not enabled: a step of the
-composed layer of the objects component as that layer enables it, but not one
-that is the projection of a transaction of this component; a transaction of a
-write entry once the root has booted. -/
+composed layer of the objects component as that layer enables it, when this
+layer admits it; a transaction of a write entry once the root has booted. -/
 def Composed.apply (c : Composed) : Action → Option (Except CapabilityError Composed)
   | .kernel a =>
-    if countsCapabilities a then none
+    if !c.admits a then none
     else (c.kernel.apply a).map fun
       | .ok k => .ok ⟨k, c.tables, State.clearReleased ⟨k.table, c.tables, c.counts⟩⟩
       | .error e => .error (.ofObject e)
@@ -464,11 +467,13 @@ theorem teardownOk :
 
 /-- The release of E in a step of the destruction of its owner clears its
 count while A's capabilities stay; a step of capability slots is not enabled
-as a step of the objects component alone. -/
+as a step of the objects component alone, nor the reap of A, with its thread
+in slot 0 of the thread pool, while its table holds a filled entry. -/
 theorem kernelStep :
     okHolds (s6.apply (.kernel (.releaseObject E .endpoint .ordinary none false))) (fun c =>
         countE c == 0 && fields c 0 0 == some (.usable, 1, 15, 0, .clear)) = true ∧
-      s6.apply (.kernel (.count A .capabilitySlots 1 .credit false)) = none := by
+      s6.apply (.kernel (.count A .capabilitySlots 1 .credit false)) = none ∧
+      s5.apply (.kernel (.reap A ⟨2, 0, 1⟩ .ordinary false)) = none := by
   decide +kernel
 
 /-! ### Projection and reachability -/
