@@ -24,7 +24,8 @@ The invariants are of two kinds:
   abstract count for each process slot.
 - **Functional**, what the state means: the epoch and the generation of each
   entry against its process slot (`State.EpochsMatch`); the references to
-  objects against their slots (`State.ObjectsFresh`); the references that
+  objects against the slots of the pools of their kinds
+  (`State.ObjectsFresh`); the references that
   the filled entries hold against the entries that they name
   (`State.RefsFresh`); the derivation links, matching in both directions
   (`State.LinksMatch`), with the children of every capability listed by
@@ -142,23 +143,24 @@ slot as `epochOk` states: a filled entry to the process that occupies the
 slot, so that a capability never outlives the process of its table. -/
 abbrev State.EpochsMatch (s : State) : Prop := ∀ c ∈ s.cells, s.epochOk c = true
 
-/-- Whether the reference to the object of a filled entry is fresh: where it
-names a slot of the pool of its kind, its generation is at most that of the
-slot, and below it when the slot is free, so that an object that the slot
-holds later is not named by it. -/
+/-- Whether the reference to the object of a filled entry is fresh: it names
+a slot of the pool of the kind of its object, at a generation at most that
+of the slot, and below it when the slot is free, so that an object that the
+slot holds later is not named by it. -/
 def State.objectFresh (s : State) (e : Entry) : Bool :=
   match (objectKind e.kind).pool? with
-  | none => true
+  | none => false
   | some q =>
-    s.objects.numberNat q != e.object.pool.toNat ||
+    s.objects.numberNat q == e.object.pool.toNat &&
       match s.objects.slot? q e.object.slot.toNat with
       | some sl =>
         e.object.generation.toNat < sl.generation.toNat ||
           (e.object.generation == sl.generation && !sl.isFree)
-      | none => true
+      | none => false
 
 /-- **References to objects** (`Terms`, Entry; the objects contract's
-generations). Every filled entry names its object freshly. -/
+generations). Every filled entry names a slot of the pool of the kind of its
+object, freshly. -/
 abbrev State.ObjectsFresh (s : State) : Prop :=
   ∀ c ∈ s.cells, c.entry.filled = true → s.objectFresh c.entry = true
 
