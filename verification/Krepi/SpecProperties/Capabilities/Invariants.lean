@@ -208,9 +208,6 @@ entry match in both directions. -/
 abbrev State.LinksMatch (s : State) : Prop :=
   ∀ c ∈ s.cells, c.entry.filled = true → s.linkOk c = true
 
-/-- The number of filled entries. -/
-def State.filledCount (s : State) : Nat := s.filledCells.length
-
 /-- The siblings from `q` on, each the next of the one before, while they are
 live, at most `n` of them. -/
 def State.chainFrom (s : State) (q : EntryRef) : Nat → List EntryRef

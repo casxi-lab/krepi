@@ -98,6 +98,10 @@ def Composed.init (t : ObjectTable) (tables : List (List Entry)) : Composed :=
 /-- The filled entries of the table of process slot `p`. -/
 def State.filledIn (s : State) (p : Nat) : Nat := ((s.tables.getD p []).filter Entry.filled).length
 
+/-- The filled entries of all tables. -/
+def State.filledCount (s : State) : Nat :=
+  (s.tables.map fun t => (t.filter Entry.filled).length).sum
+
 /-- The audit counters with one more released slot of a pool for each slot of
 it that is allocated in `t` and not in `t'`. -/
 def releasedSince (a : Audit) (t t' : ObjectTable) : Audit :=
