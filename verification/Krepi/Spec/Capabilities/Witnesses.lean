@@ -70,8 +70,8 @@ def okWith (r : Except CapabilityError α) (p : α → Bool) : Bool :=
   | .error _ => false
 
 /-- A call that succeeds with a value that satisfies a predicate succeeds. -/
-private theorem exists_of_okWith {r : Except CapabilityError α} {p : α → Bool} (h : okWith r p = true) :
-    ∃ v, r = .ok v := by
+private theorem exists_of_okWith {r : Except CapabilityError α} {p : α → Bool}
+    (h : okWith r p = true) : ∃ v, r = .ok v := by
   cases r with
   | ok v => exact ⟨v, rfl⟩
   | error e => simp [okWith] at h
