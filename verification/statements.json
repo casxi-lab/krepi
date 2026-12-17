@@ -4350,13 +4350,13 @@
       "name": "Krepi.SpecProperties.Capabilities.RevokeEmptiesSubtree",
       "theorem": "Krepi.Proofs.Capabilities.Properties.revokeEmptiesSubtree",
       "module": "Krepi.Proofs.Capabilities.Properties",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Capabilities.WritesWithinKeys",
       "theorem": "Krepi.Proofs.Capabilities.Properties.writesWithinKeys",
       "module": "Krepi.Proofs.Capabilities.Properties",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Capabilities.ClosedHandleRefused",
@@ -4368,7 +4368,7 @@
       "name": "Krepi.SpecProperties.Capabilities.GenerationsGrow",
       "theorem": "Krepi.Proofs.Capabilities.Properties.generationsGrow",
       "module": "Krepi.Proofs.Capabilities.Properties",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Capabilities.DeletionsBounded",
@@ -4386,7 +4386,7 @@
       "name": "Krepi.SpecProperties.Capabilities.CountIsHolders",
       "theorem": "Krepi.Proofs.Capabilities.Properties.countIsHolders",
       "module": "Krepi.Proofs.Capabilities.Properties",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecTests.Capabilities.HandlesAccepted",

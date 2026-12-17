@@ -3,6 +3,8 @@ module
 public import Krepi.SpecProperties.Capabilities.Properties
 import Mathlib.Util.CountHeartbeats
 import Krepi.Proofs.Capabilities.PropertiesLemmas
+import Krepi.Proofs.Capabilities.ComposedReachableLemmas
+import Krepi.Proofs.Capabilities.WritesLemmas
 
 /-!
 # Capabilities: proofs of the properties
@@ -23,6 +25,7 @@ covers the component, so the theorems name no feature ID.
 namespace Krepi.Proofs.Capabilities.Properties
 
 open Krepi.SpecProperties.Capabilities
+open ComposedReachableLemmas (reachable_inv)
 
 /-- Proves `RightsNeverGrow`. -/
 public theorem rightsNeverGrow : RightsNeverGrow := by
@@ -31,20 +34,20 @@ public theorem rightsNeverGrow : RightsNeverGrow := by
     fun _ _ _ _ _ _ _ _ _ h => PropertiesLemmas.reserve_rights h⟩
 
 /-- Proves `RevokeEmptiesSubtree`. -/
-public theorem revokeEmptiesSubtree : RevokeEmptiesSubtree := by
-  sorry
+public theorem revokeEmptiesSubtree : RevokeEmptiesSubtree := fun _ _ _ _ hr h =>
+  PropertiesLemmas.revokeEmpties_core (reachable_inv hr).1 (reachable_inv hr).2.1 h
 
 /-- Proves `WritesWithinKeys`. -/
-public theorem writesWithinKeys : WritesWithinKeys := by
-  sorry
+public theorem writesWithinKeys : WritesWithinKeys := fun _ hr =>
+  WritesLemmas.writes_core (reachable_inv hr).1.1 (reachable_inv hr).2.2.1.1
 
 /-- Proves `ClosedHandleRefused`. -/
 public theorem closedHandleRefused : ClosedHandleRefused := by
   exact fun _ _ _ _ h => PropertiesLemmas.close_refused h
 
 /-- Proves `GenerationsGrow`. -/
-public theorem generationsGrow : GenerationsGrow := by
-  sorry
+public theorem generationsGrow : GenerationsGrow := fun _ _ _ _ hr hs hx =>
+  PropertiesLemmas.generationsGrow_core (reachable_inv (.step hr hs)).2.1.1.1 hs hx
 
 /-- Proves `DeletionsBounded`. -/
 public theorem deletionsBounded : DeletionsBounded := by
@@ -56,7 +59,7 @@ public theorem teardownClearsBatch : TeardownClearsBatch := by
   exact fun _ _ _ _ _ hn h => (PropertiesLemmas.td_facts h).2.2 hn
 
 /-- Proves `CountIsHolders`. -/
-public theorem countIsHolders : CountIsHolders := by
-  sorry
+public theorem countIsHolders : CountIsHolders := fun _ _ _ hr h =>
+  PropertiesLemmas.countIsHolders_core (reachable_inv hr).2.1.1 h
 
 end Krepi.Proofs.Capabilities.Properties
