@@ -177,7 +177,14 @@ capability; and `QuotaRecord::charge` and `credit`, for capability slots
 and for the item of a released object. It proves them again, on its own
 generated types and for every input under the premises of the objects
 proof path, and lists them in its `proves`, as the budget-ledger target
-plans for `resolve`, so it depends on no theorem of the `objects` target;
+plans for `resolve`, so it depends on no theorem of the `objects` target.
+Its `proves` lists as well the functions of the objects component that
+these reach in turn, such as `QuotaRecord::check`,
+`ObjectTable::resolve_in`, `WriteSet::stage_in` and `release_copies`,
+since every local function that the extraction reaches is in `proves`,
+`unclosed` or `derived`
+([proof targets](../../../formal-verification.md#proof-targets)) and its
+`unclosed` is to be empty ([unclosed dependencies](#unclosed-dependencies));
 its proof modules may import the lemmas of the objects proof side that
 state these entries on the objects specification, its `*Lemmas` modules,
 which hold no registered theorem. It reads and writes the object table,
@@ -202,16 +209,23 @@ Estimates for the budget:
   down first children, by induction on the chains and the paths, with the
   counts as sums over the tables; those of the composed layer, 19, follow
   the transitions and the steps of the objects layer, with the lemmas of
-  its proof side. The specification tests are closed terms that
-  `decide +kernel` evaluates, in under 2 s in all on a Darwin host, and the
-  witnesses are proved in the specification.
+  its proof side. `RevokeEmptiesSubtree`, `RevokeTerminates` and
+  `TeardownTerminates` take no premise that the process is live: the
+  entries read a table by the slot number and generation of the process
+  alone, and `State.EpochsMatch` leaves a process that does not occupy its
+  slot at that generation no filled entry, so its calls fail in the lookup
+  or delete nothing, a case that their proofs take. The specification
+  tests are closed terms that `decide +kernel` evaluates, in under 2 s in
+  all on a Darwin host, and the witnesses are proved in the specification.
 - The gate: the target keeps the default budget of 1,800 s for its
   extraction, the type check of its generated definitions, the build of its
-  proofs and its mutants, one part; its part is measured when its
-  obligations are registered. The lane `capabilities` holds the modules of
-  the statement side of the component, the seven modules of the objects
-  specification that `Krepi.Spec.Objects.Kernel` imports among them, 2,203
-  lines, and its proof modules, with the budget of 2,400 s; the statement
+  proofs and its mutants, one part; its part, which proves again the
+  functions of the objects component that the target reaches, is measured
+  against that budget when its obligations are registered. The lane
+  `capabilities` holds the modules of the statement side of the component,
+  the seven modules of the objects specification that
+  `Krepi.Spec.Objects.Kernel` imports among them, 2,203 lines, and its
+  proof modules, with the budget of 2,400 s; the statement
   side builds in seconds, and the replay of the 389 cases of the vector
   file takes a few seconds on a Darwin host, a separate run of
   `cargo xtask formal vectors`.
