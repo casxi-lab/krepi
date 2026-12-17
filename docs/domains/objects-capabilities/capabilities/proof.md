@@ -179,10 +179,9 @@ generated types and for every input under the premises of the objects
 proof path, and lists them in its `proves`, as the budget-ledger target
 plans for `resolve`, so it depends on no theorem of the `objects` target.
 Its `proves` lists as well the functions of the objects component that
-these reach in turn, such as `QuotaRecord::check`,
-`ObjectTable::resolve_in`, `WriteSet::stage_in` and `release_copies`,
-since every local function that the extraction reaches is in `proves`,
-`unclosed` or `derived`
+these reach in turn, such as `QuotaRecord::check`, `resolve_in`,
+`WriteSet::stage_in` and `release_copies`, since every local function that
+the extraction reaches is in `proves`, `unclosed` or `derived`
 ([proof targets](../../../formal-verification.md#proof-targets)) and its
 `unclosed` is to be empty ([unclosed dependencies](#unclosed-dependencies));
 its proof modules may import the lemmas of the objects proof side that
@@ -214,9 +213,12 @@ Estimates for the budget:
   entries read a table by the slot number and generation of the process
   alone, and `State.EpochsMatch` leaves a process that does not occupy its
   slot at that generation no filled entry, so its calls fail in the lookup
-  or delete nothing, a case that their proofs take. The specification
-  tests are closed terms that `decide +kernel` evaluates, in under 2 s in
-  all on a Darwin host, and the witnesses are proved in the specification.
+  or delete nothing; a reference whose pool is not the process pool but
+  whose slot and generation are those of a live process runs the entry as
+  that process, for which the three hold as for any live one. Their proofs
+  take both cases. The specification tests are closed terms that
+  `decide +kernel` evaluates, in under 2 s in all on a Darwin host, and
+  the witnesses are proved in the specification.
 - The gate: the target keeps the default budget of 1,800 s for its
   extraction, the type check of its generated definitions, the build of its
   proofs and its mutants, one part; its part, which proves again the
