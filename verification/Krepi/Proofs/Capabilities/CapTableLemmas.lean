@@ -285,12 +285,6 @@ theorem live_cell {s : State} {q : EntryRef} (h : s.live q = true) :
   refine ⟨e, hd, hf, mk_mem_cells.2 hd, ?_, by rw [entryOf_eq, hd]; rfl⟩
   simp only [Cell.ref, Entry.ref, UInt32.ofNat_toNat, UInt16.ofNat_toNat, he, hg]
 
-/-- The entry that a live reference names is filled. -/
-theorem entryOf_filled {s : State} {q : EntryRef} (h : s.live q = true) :
-    (s.entryOf q).filled = true := by
-  obtain ⟨e, -, hf, -, -, he⟩ := live_cell h
-  rw [he]; exact hf
-
 /-- Two references that name the same slot have the same slot numbers. -/
 theorem ref_ext {q q' : EntryRef} (hp : q.process.toNat = q'.process.toNat)
     (hs : q.slot.toNat = q'.slot.toNat) (he : q.epoch = q'.epoch)
