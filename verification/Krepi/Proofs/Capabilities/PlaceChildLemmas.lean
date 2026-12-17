@@ -50,9 +50,8 @@ def childState (s : State) (p i : Nat) (e : Entry) (R P : EntryRef) : State :=
 /-- The premises of the new entry `e` with reference `R` as the last child of
 the live entry `P`: a fill of a slot with a shaped entry, the invariants of
 the links, the children, the paths, the attenuation and the moves before
-it, the links
-of a new last child, no moving, a state that
-reserves no move, the path of a child and the attenuation by the parent. -/
+it, the links of a new last child, no moving, the path of a child and the
+attenuation by the parent. -/
 structure Child (s : State) (p i : Nat) (e : Entry) (R P : EntryRef) : Prop where
   fill : Fill s p i e R
   shaped : e.shaped = true
@@ -68,7 +67,6 @@ structure Child (s : State) (p i : Nat) (e : Entry) (R P : EntryRef) : Prop wher
   firstChild : e.firstChild = .none
   lastChild : e.lastChild = .none
   moving : e.moving = .none
-  state : e.state ≠ .reservedMove
   path : e.path = P :: (s.entryOf P).path.filter s.live
   kind : (s.entryOf P).kind = e.kind
   object : (s.entryOf P).object = e.object
@@ -427,7 +425,8 @@ theorem attenuated (hc : Child s p i e R P) : (childState s p i e R P).Attenuate
       Bool.true_and, Bool.or_eq_true, beq_iff_eq]
     exact hc.badge
 
-theorem movesMatch (hc : Child s p i e R P) : (childState s p i e R P).MovesMatch := by
+theorem movesMatch (hc : Child s p i e R P) (hst : e.state ≠ .reservedMove) :
+    (childState s p i e R P).MovesMatch := by
   intro c hc' hfl
   obtain ⟨hl, he⟩ := hc.cell hc' hfl
   rcases hl with hl | hl
@@ -442,7 +441,7 @@ theorem movesMatch (hc : Child s p i e R P) : (childState s p i e R P).MovesMatc
     · intro hsrc; exact hc.moving_eq hsrc
   · have hce : c.entry = e := by rw [← he, hl, hc.entryOf_R]
     unfold State.moveOk
-    simp [hce, hc.moving, hc.state]
+    simp [hce, hc.moving, hst]
 
 /-! ## The links -/
 

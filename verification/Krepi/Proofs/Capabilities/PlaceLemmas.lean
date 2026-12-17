@@ -119,7 +119,8 @@ theorem view_generation {s : State} (hw : s.WellFormed) {proc : ObjectRef} {i : 
 /-- The premises of `place` give a fill of the slot. -/
 theorem placeFill {s : State} (hw : s.WellFormed) (he : s.EpochsMatch) {proc : ObjectRef}
     (ha : s.alive proc) {i : Nat} (hi : i < s.slots) (ht : s.checkTarget proc i = .ok ())
-    {c : Capability} (hcs : c.state = .usable ∨ c.state = .reservedCopy) (prev : EntryRef) :
+    {c : Capability}
+    (hcs : c.state = .usable ∨ c.state = .reservedCopy ∨ c.state = .reservedMove) (prev : EntryRef) :
     Fill s proc.slot.toNat i (placed s proc i c prev) (refAt proc i (s.view proc i).generation) := by
   have hp := alive_lt hw ha
   obtain ⟨sl, hsl, hlv⟩ := alive_slot ha
@@ -155,7 +156,7 @@ theorem placeFill {s : State} (hw : s.WellFormed) (he : s.EpochsMatch) {proc : O
       rcases hep.1 with h1 | ⟨h1, -⟩
       · rw [← hsg]; exact h1
       · exact absurd (h1.trans hsg) hne
-  · rcases hcs with h | h <;> simp [placed, Entry.filled, h]
+  · rcases hcs with h | h | h <;> simp [placed, Entry.filled, h]
   · simp [refAt]
   · simp only [refAt]
     exact toNat_ofNat16 (Nat.lt_of_lt_of_le hi hw.1)
@@ -196,9 +197,9 @@ theorem placeRoot_counts (h : s.place proc i c .none = .ok (s', R)) :
     s'.counts = (s.addCount c.object c.kind).counts :=
   (placeRoot_after h).2.2.1
 
-theorem placed_filled (hcs : c.state = .usable ∨ c.state = .reservedCopy) (prev : EntryRef) :
-    (placed s proc i c prev).filled = true := by
-  rcases hcs with h | h <;> simp [placed, Entry.filled, h]
+theorem placed_filled (hcs : c.state = .usable ∨ c.state = .reservedCopy ∨ c.state = .reservedMove)
+    (prev : EntryRef) : (placed s proc i c prev).filled = true := by
+  rcases hcs with h | h | h <;> simp [placed, Entry.filled, h]
 
 /-- `place` of a root entry keeps the state well-formed. -/
 theorem placeRoot_wellFormed (hw : s.WellFormed) (ha : s.alive proc) (hi : i < s.slots)
@@ -210,7 +211,7 @@ theorem placeRoot_wellFormed (hw : s.WellFormed) (ha : s.alive proc) (hi : i < s
   obtain ⟨e₀, h0⟩ := Option.isSome_iff_exists.1 (entry?_isSome_of_lt hw (alive_lt hw ha) hi)
   have hsh : (placed s proc i c .none).shaped = true := by
     obtain ⟨g1, g2⟩ := view_generation hw h0
-    have hf := placed_filled (s := s) (proc := proc) (i := i) hcs .none
+    have hf := placed_filled (s := s) (proc := proc) (i := i) (hcs.imp_right Or.inl) .none
     have hnr : c.state ≠ .retired := by rcases hcs with h | h <;> rw [h] <;> decide
     unfold Entry.shaped
     rw [hf]
@@ -232,7 +233,8 @@ theorem objectKind_of_ne {k : Kind} (h : k ≠ .reply) : objectKind k = k := by
 sibling: of a state with the tables after the new entry, the counts with
 its object counted and one capability slot charged. -/
 theorem place_core (hw : s.WellFormed) (hh : s.Holds) (ha : s.alive proc) (hi : i < s.slots)
-    (ht : s.checkTarget proc i = .ok ()) (hcs : c.state = .usable ∨ c.state = .reservedCopy)
+    (ht : s.checkTarget proc i = .ok ())
+    (hcs : c.state = .usable ∨ c.state = .reservedCopy ∨ c.state = .reservedMove)
     (hres : ∃ sl, s.objects.resolve c.object (objectKind c.kind) = .ok sl) (prev : EntryRef)
     {u : State} {sl : Slot} {r' : QuotaRecord}
     (hT : u.tables = (s.setEntry proc.slot.toNat i (placed s proc i c prev)).tables)
@@ -345,9 +347,10 @@ theorem placeRoot_holds (hw : s.WellFormed) (hh : s.Holds) (ha : s.alive proc) (
     (hpath : c.path = []) (hres : ∃ sl, s.objects.resolve c.object (objectKind c.kind) = .ok sl)
     (h : s.place proc i c .none = .ok (s', R)) : s'.Holds := by
   obtain ⟨-, hT, hcnt, sl, r', hsl, hr', ho⟩ := placeRoot_after h
-  obtain ⟨hE', hO', hCt', hU', hM'⟩ := place_core hw hh ha hi ht hcs hres .none hT hcnt hsl hr' ho
+  obtain ⟨hE', hO', hCt', hU', hM'⟩ :=
+    place_core hw hh ha hi ht (hcs.imp_right Or.inl) hres .none hT hcnt hsl hr' ho
   obtain ⟨hE, -, hRf, hL, hC, hP, hA, -, -, -, hMv⟩ := hh
-  have hf := placeFill hw hE ha hi ht hcs .none (c := c)
+  have hf := placeFill hw hE ha hi ht (hcs.imp_right Or.inl) .none (c := c)
   have hroot : RootEntry (placed s proc i c .none) := ⟨rfl, rfl, rfl, rfl, rfl, hpath, rfl⟩
   have hst : (placed s proc i c .none).state ≠ .reservedMove := by
     rcases hcs with h | h <;> simp [placed, h]
@@ -362,7 +365,8 @@ theorem placeRoot_holds (hw : s.WellFormed) (hh : s.Holds) (ha : s.alive proc) (
 more in the table of the process. -/
 theorem placed_filledIn (hw : s.WellFormed) (he : s.EpochsMatch) (ha : s.alive proc)
     (hi : i < s.slots) (ht : s.checkTarget proc i = .ok ())
-    (hcs : c.state = .usable ∨ c.state = .reservedCopy) (prev : EntryRef) (q : Nat) :
+    (hcs : c.state = .usable ∨ c.state = .reservedCopy ∨ c.state = .reservedMove) (prev : EntryRef)
+    (q : Nat) :
     (s.setEntry proc.slot.toNat i (placed s proc i c prev)).filledIn q =
       s.filledIn q + if q = proc.slot.toNat then 1 else 0 :=
   (placeFill hw he ha hi ht hcs prev (c := c)).filledIn q
@@ -374,7 +378,7 @@ theorem placeRoot_filledIn (hw : s.WellFormed) (he : s.EpochsMatch) (ha : s.aliv
     (hcs : c.state = .usable ∨ c.state = .reservedCopy) (h : s.place proc i c .none = .ok (s', R))
     (q : Nat) : s'.filledIn q = s.filledIn q + if q = proc.slot.toNat then 1 else 0 := by
   obtain ⟨-, hT, -⟩ := placeRoot_after h
-  rw [filledIn_of_tables hT, placed_filledIn hw he ha hi ht hcs]
+  rw [filledIn_of_tables hT, placed_filledIn hw he ha hi ht (hcs.imp_right Or.inl)]
 
 end After
 

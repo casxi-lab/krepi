@@ -15,11 +15,14 @@ public import Krepi.Proofs.Capabilities.PlaceChildLemmas
 With a live parent `P`, the state of `place` before the count and the charge
 is `childState` (`linked_eq`), and the premises that `derive`, `copy` and
 `reserve` establish before they call it give those of a child
-(`placeChild_child`): an empty target slot that has not retired, a capability
-in the usable or reserved state for a copy, with an object that resolves, a
+(`placeChild_child`): an empty target slot that has not retired, a filled
+capability (usable, or reserved for a copy or a move), with an object that
+resolves, a
 path of the parent followed by the live references of its path, and the
 kind, the object, rights within those and a badge allowed by the parent. So
-`place` of a child keeps every functional invariant (`placeChild_holds`); it
+`place` of a usable child or a reservation for a copy keeps every functional
+invariant (`placeChild_holds`); for a reservation for a move it keeps all but
+the moves, which hold once the source names the reservation; it
 keeps the state well-formed and adds one filled entry to the table of the
 process for any parent (`PlaceLinkLemmas.place_wellFormed`,
 `PlaceLinkLemmas.place_filledIn`).
@@ -59,7 +62,8 @@ theorem linked_eq (hP : s.live P = true) :
 
 /-- The premises of `place` of a child. -/
 theorem placeChild_child (hw : s.WellFormed) (hh : s.Holds) (ha : s.alive proc) (hi : i < s.slots)
-    (ht : s.checkTarget proc i = .ok ()) (hcs : c.state = .usable ∨ c.state = .reservedCopy)
+    (ht : s.checkTarget proc i = .ok ())
+    (hcs : c.state = .usable ∨ c.state = .reservedCopy ∨ c.state = .reservedMove)
     (hr : c.rights.toNat ≠ 0 ∧ Rights.holds (kindRights c.kind) c.rights.toNat = true)
     (hlen : c.path.length ≤ MAX_DEPTH) (hb : c.badge = 0 ∨ c.kind = .endpoint ∨ c.kind = .reply)
     (hP : s.live P = true) (hpath : c.path = P :: (s.entryOf P).path.filter s.live)
@@ -70,10 +74,8 @@ theorem placeChild_child (hw : s.WellFormed) (hh : s.Holds) (ha : s.alive proc) 
       (refAt proc i (s.view proc i).generation) P := by
   obtain ⟨hE, -, hRf, hL, hC, hPm, hA, -, -, -, hMv⟩ := hh
   obtain ⟨e₀, h0⟩ := Option.isSome_iff_exists.1 (entry?_isSome_of_lt hw (alive_lt hw ha) hi)
-  have hst : (placed s proc i c (lastOf s P)).state ≠ .reservedMove := by
-    rcases hcs with h | h <;> simp [placed, h]
   exact ⟨placeFill hw hE ha hi ht hcs _, placed_shaped hw h0 hcs hr hlen hb _, hRf, hL, hC, hPm, hA,
-    hMv, hP, rfl, rfl, rfl, rfl, rfl, hst, hpath, hk, ho, hrights, hbadge⟩
+    hMv, hP, rfl, rfl, rfl, rfl, rfl, hpath, hk, ho, hrights, hbadge⟩
 
 /-- `place` of a child keeps every functional invariant. -/
 theorem placeChild_holds (hw : s.WellFormed) (hh : s.Holds) (ha : s.alive proc) (hi : i < s.slots)
@@ -86,14 +88,18 @@ theorem placeChild_holds (hw : s.WellFormed) (hh : s.Holds) (ha : s.alive proc) 
     (hrights : Rights.holds (s.entryOf P).rights.toNat c.rights.toNat = true)
     (hbadge : (s.entryOf P).badge = 0 ∨ (s.entryOf P).badge = c.badge)
     (h : s.place proc i c P = .ok (s', R)) : s'.Holds := by
-  obtain ⟨hE, hO, hCt, hU, hM⟩ := place_core hw hh ha hi ht hcs hres h
-  have hc := placeChild_child hw hh ha hi ht hcs hr hlen hb hP hpath hk ho hrights hbadge
+  have hcs3 : c.state = .usable ∨ c.state = .reservedCopy ∨ c.state = .reservedMove :=
+    hcs.imp_right Or.inl
+  obtain ⟨hE, hO, hCt, hU, hM⟩ := place_core hw hh ha hi ht hcs3 hres h
+  have hc := placeChild_child hw hh ha hi ht hcs3 hr hlen hb hP hpath hk ho hrights hbadge
+  have hst : (placed s proc i c (lastOf s P)).state ≠ .reservedMove := by
+    rcases hcs with h | h <;> simp [placed, h]
   obtain ⟨-, hT, -⟩ := place_after h
   rw [linked_eq hP] at hT
   exact ⟨hE, hO, (refsFresh_of_tables hT).2 hc.refsFresh, (linksMatch_of_tables hT).2 hc.linksMatch,
     (childrenListed_of_tables hT).2 hc.childrenListed, (pathsMatch_of_tables hT).2 hc.pathsMatch,
     (attenuated_of_tables hT).2 hc.attenuated, hCt, hU, hM,
-    (movesMatch_of_tables hT).2 hc.movesMatch⟩
+    (movesMatch_of_tables hT).2 (hc.movesMatch hst)⟩
 
 end Child
 

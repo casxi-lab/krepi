@@ -131,13 +131,13 @@ variable {s s' : State} {proc : ObjectRef} {i : Nat} {c : Capability} {parent R 
 
 /-- The entry that `place` writes is shaped. -/
 theorem placed_shaped (hw : s.WellFormed) {e₀ : Entry} (h0 : s.entry? proc.slot.toNat i = some e₀)
-    (hcs : c.state = .usable ∨ c.state = .reservedCopy)
+    (hcs : c.state = .usable ∨ c.state = .reservedCopy ∨ c.state = .reservedMove)
     (hr : c.rights.toNat ≠ 0 ∧ Rights.holds (kindRights c.kind) c.rights.toNat = true)
     (hpath : c.path.length ≤ MAX_DEPTH) (hb : c.badge = 0 ∨ c.kind = .endpoint ∨ c.kind = .reply)
     (prev : EntryRef) : (placed s proc i c prev).shaped = true := by
   obtain ⟨g1, g2⟩ := view_generation hw h0
   have hf := placed_filled (s := s) (proc := proc) (i := i) hcs prev
-  have hnr : c.state ≠ .retired := by rcases hcs with h | h <;> rw [h] <;> decide
+  have hnr : c.state ≠ .retired := by rcases hcs with h | h | h <;> rw [h] <;> decide
   unfold Entry.shaped
   rw [hf]
   simp only [placed, Bool.and_eq_true, Bool.or_eq_true, bne_iff_ne, ne_eq, beq_iff_eq, ite_true]
@@ -150,7 +150,7 @@ theorem placed_shaped (hw : s.WellFormed) {e₀ : Entry} (h0 : s.entry? proc.slo
 
 /-- `place` keeps the state well-formed, for any parent. -/
 theorem place_wellFormed (hw : s.WellFormed) (ha : s.alive proc) (hi : i < s.slots)
-    (hcs : c.state = .usable ∨ c.state = .reservedCopy)
+    (hcs : c.state = .usable ∨ c.state = .reservedCopy ∨ c.state = .reservedMove)
     (hr : c.rights.toNat ≠ 0 ∧ Rights.holds (kindRights c.kind) c.rights.toNat = true)
     (hpath : c.path.length ≤ MAX_DEPTH) (hb : c.badge = 0 ∨ c.kind = .endpoint ∨ c.kind = .reply)
     (h : s.place proc i c parent = .ok (s', R)) : s'.WellFormed := by
@@ -194,7 +194,8 @@ theorem place_eq (h : s.place proc i c parent = .ok (s', R)) :
 
 /-- `place` keeps the five invariants that read no link, for any parent. -/
 theorem place_core (hw : s.WellFormed) (hh : s.Holds) (ha : s.alive proc) (hi : i < s.slots)
-    (ht : s.checkTarget proc i = .ok ()) (hcs : c.state = .usable ∨ c.state = .reservedCopy)
+    (ht : s.checkTarget proc i = .ok ())
+    (hcs : c.state = .usable ∨ c.state = .reservedCopy ∨ c.state = .reservedMove)
     (hres : ∃ sl, s.objects.resolve c.object (objectKind c.kind) = .ok sl)
     (h : s.place proc i c parent = .ok (s', R)) :
     s'.EpochsMatch ∧ s'.ObjectsFresh ∧ s'.Counted ∧ s'.UsageCovers ∧ s'.MarksShaped := by
@@ -215,8 +216,8 @@ theorem place_core (hw : s.WellFormed) (hh : s.Holds) (ha : s.alive proc) (hi : 
 in the table of the process. -/
 theorem place_filledIn (hw : s.WellFormed) (he : s.EpochsMatch) (ha : s.alive proc)
     (hi : i < s.slots) (ht : s.checkTarget proc i = .ok ())
-    (hcs : c.state = .usable ∨ c.state = .reservedCopy) (h : s.place proc i c parent = .ok (s', R))
-    (q : Nat) : s'.filledIn q = s.filledIn q + if q = proc.slot.toNat then 1 else 0 := by
+    (hcs : c.state = .usable ∨ c.state = .reservedCopy ∨ c.state = .reservedMove)
+    (h : s.place proc i c parent = .ok (s', R)) (q : Nat) : s'.filledIn q = s.filledIn q + if q = proc.slot.toNat then 1 else 0 := by
   obtain ⟨-, hT, -⟩ := place_after h
   rw [filledIn_of_tables hT, linked, update_filledIn' (linkParent_core _ _),
     update_filledIn' (linkPrev_core _), placed_filledIn hw he ha hi ht hcs]
