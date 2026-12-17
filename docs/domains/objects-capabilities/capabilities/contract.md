@@ -621,7 +621,10 @@ other steps of the destruction of a process.
   endpoint or a notification 0, the same write set releases the object,
   with `ObjectTable::release`, and credits its owner one item of endpoints or
   notifications, with `QuotaRecord::credit`
-  ([metadata quotas](../objects/contract.md#metadata-quotas)); the
+  ([metadata quotas](../objects/contract.md#metadata-quotas)), of the
+  ordinary class, in which the creation component allocates them
+  ([endpoints](../creation/contract.md#endpoints),
+  [notifications](../creation/contract.md#notifications)); the
   operation that composes the deletion adds the part of the IPC and waits
   components for the queue and the waits of the object. The other kinds are
   released by their own components, whatever their count: processes and
