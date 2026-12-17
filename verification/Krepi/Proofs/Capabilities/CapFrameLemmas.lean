@@ -211,11 +211,6 @@ theorem resolves_sameSlots {o o' : ObjectTable} (h : SameSlots o o') (r : Object
         by_cases hl : x.liveAt r.generation = true <;> simp [hl]
     · simp only [hn, ne_eq, not_false_eq_true, ite_true]
 
-theorem match_resolve_eq (o : ObjectTable) (r : ObjectRef) (k : Kind) :
-    (match o.resolve r k with
-      | .ok _ => true
-      | .error _ => false) = resolves o r k := rfl
-
 /-- The epochs read the states and generations of the process slots. -/
 theorem epochOk_sameSlots {s s' : State} (h : SameSlots s.objects s'.objects) (c : Cell) :
     s'.epochOk c = s.epochOk c := by
