@@ -4338,7 +4338,7 @@
       "name": "Krepi.SpecProperties.Capabilities.ReachableProjects",
       "theorem": "Krepi.Proofs.Capabilities.Composed.reachableProjects",
       "module": "Krepi.Proofs.Capabilities.Composed",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Capabilities.RightsNeverGrow",

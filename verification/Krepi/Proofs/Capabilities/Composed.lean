@@ -101,14 +101,14 @@ public theorem composedCountKeeps : ComposedCountKeeps := fun _ _ hw hh h =>
 
 /-- Proves `ReachableWellFormed`. -/
 public theorem reachableWellFormed : ReachableWellFormed := fun _ h =>
-  ComposedReachableLemmas.reachable_wellFormed h
+  (ComposedReachableLemmas.reachable_inv h).1
 
 /-- Proves `ReachableHolds`. -/
 public theorem reachableHolds : ReachableHolds := fun _ h =>
-  ComposedReachableLemmas.reachable_holds h
+  (ComposedReachableLemmas.reachable_inv h).2.1
 
 /-- Proves `ReachableProjects`. -/
-public theorem reachableProjects : ReachableProjects := by
-  sorry
+public theorem reachableProjects : ReachableProjects := fun _ _ _ h ha hs =>
+  ComposedReachableLemmas.reachable_projects h ha hs
 
 end Krepi.Proofs.Capabilities.Composed
