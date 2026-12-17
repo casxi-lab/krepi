@@ -27,11 +27,12 @@ The invariants are of two kinds:
   objects against the slots of the pools of their kinds
   (`State.ObjectsFresh`); the references that
   the filled entries hold against the entries that they name
-  (`State.RefsFresh`); the derivation links, matching in both directions
-  (`State.LinksMatch`), with the children of every capability listed by
-  them (`State.ChildrenListed`); the paths, matching those of their live
-  ancestors (`State.PathsMatch`); attenuation, kind, object, rights and
-  badge against the nearest live ancestor (`State.Attenuated`); the counts,
+  (`State.RefsFresh`); the derivation links, matching in both directions in
+  chains of siblings that end at both sides (`State.LinksMatch`), with the
+  children of every capability listed by them (`State.ChildrenListed`); the
+  paths, matching those of their live ancestors (`State.PathsMatch`);
+  attenuation, kind, object, rights and badge against the nearest live
+  ancestor (`State.Attenuated`); the counts,
   equal to the filled entries other than replies whose object is live
   (`State.Counted`); the usage of capability slots of each process, at least
   its filled entries (`State.UsageCovers`); the marks of revocation, only
@@ -181,13 +182,22 @@ reference that an entry holds live. -/
 abbrev State.RefsFresh (s : State) : Prop :=
   ∀ c ∈ s.cells, c.entry.filled = true → ∀ q ∈ c.entry.refs, s.fresh q = true
 
+/-- The siblings from `q` on, each the next of the one before, while they are
+live, at most `n` of them. -/
+def State.chainFrom (s : State) (q : EntryRef) : Nat → List EntryRef
+  | 0 => []
+  | n + 1 => if s.live q then q :: s.chainFrom (s.entryOf q).next n else []
+
 /-- Whether the links of the filled entry of a cell match (`Derivation
 links`): each is none or live; its previous sibling has it as its next, and
 its next sibling it as its previous, with the same nearest live ancestor;
 its first and last children are both none or both not, the first without a
 previous sibling, the last without a next, and both with it as their nearest
-live ancestor; and without a previous or a next sibling it is the first or
-the last child of its nearest live ancestor, if it has one. -/
+live ancestor; without a previous or a next sibling it is the first or the
+last child of its nearest live ancestor, if it has one; and the siblings
+after it, as many as the filled entries, do not come back to it, so that its
+chain has two ends, also when no entry is its ancestor (`Derivation links`,
+Sibling chains). -/
 def State.linkOk (s : State) (c : Cell) : Bool :=
   let e := c.entry
   let r := c.ref
@@ -203,18 +213,14 @@ def State.linkOk (s : State) (c : Cell) : Bool :=
     (!s.live e.lastChild ||
       ((s.entryOf e.lastChild).next.isNone && s.nearest (s.entryOf e.lastChild).path == r)) &&
     (!e.previous.isNone || a.isNone || (s.entryOf a).firstChild == r) &&
-    (!e.next.isNone || a.isNone || (s.entryOf a).lastChild == r)
+    (!e.next.isNone || a.isNone || (s.entryOf a).lastChild == r) &&
+    !(s.chainFrom e.next s.filledCount).contains r
 
 /-- **Derivation links** (`Derivation links`). The links of every filled
-entry match in both directions. -/
+entry match in both directions, and every chain of siblings ends at both
+sides. -/
 abbrev State.LinksMatch (s : State) : Prop :=
   ∀ c ∈ s.cells, c.entry.filled = true → s.linkOk c = true
-
-/-- The siblings from `q` on, each the next of the one before, while they are
-live, at most `n` of them. -/
-def State.chainFrom (s : State) (q : EntryRef) : Nat → List EntryRef
-  | 0 => []
-  | n + 1 => if s.live q then q :: s.chainFrom (s.entryOf q).next n else []
 
 /-- The children of the entry of `r` by its links: the siblings from its first
 child on, at most as many as the filled entries. -/
