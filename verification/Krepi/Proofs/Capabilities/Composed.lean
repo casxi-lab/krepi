@@ -3,6 +3,8 @@ module
 public import Krepi.SpecProperties.Capabilities.Invariants
 import Mathlib.Util.CountHeartbeats
 import Krepi.Proofs.Capabilities.ComposedKernelLemmas
+import Krepi.Proofs.Capabilities.ComposedEntryLemmas
+import Krepi.Proofs.Capabilities.ComposedReachableLemmas
 
 /-!
 # Capabilities: proofs about the composed layer
@@ -38,40 +40,40 @@ public theorem composedInitHolds : ComposedInitHolds := fun _ _ _ _ _ _ ht h =>
   ⟨ComposedKernelLemmas.composedInit_wellFormed ht h, ComposedKernelLemmas.composedInit_holds ht h⟩
 
 /-- Proves `ComposedInstallKeeps`. -/
-public theorem composedInstallKeeps : ComposedInstallKeeps := by
-  sorry
+public theorem composedInstallKeeps : ComposedInstallKeeps := fun _ _ hw hh h =>
+  ComposedEntryLemmas.stepBy_keeps hw hh h
 
 /-- Proves `ComposedDeriveKeeps`. -/
-public theorem composedDeriveKeeps : ComposedDeriveKeeps := by
-  sorry
+public theorem composedDeriveKeeps : ComposedDeriveKeeps := fun _ _ hw hh h =>
+  ComposedEntryLemmas.stepBy_keeps hw hh h
 
 /-- Proves `ComposedCopyKeeps`. -/
-public theorem composedCopyKeeps : ComposedCopyKeeps := by
-  sorry
+public theorem composedCopyKeeps : ComposedCopyKeeps := fun _ _ hw hh h =>
+  ComposedEntryLemmas.stepBy_keeps hw hh h
 
 /-- Proves `ComposedCloseKeeps`. -/
-public theorem composedCloseKeeps : ComposedCloseKeeps := by
-  sorry
+public theorem composedCloseKeeps : ComposedCloseKeeps := fun _ _ hw hh h =>
+  ComposedEntryLemmas.stepBy_keeps hw hh h
 
 /-- Proves `ComposedRevokeKeeps`. -/
-public theorem composedRevokeKeeps : ComposedRevokeKeeps := by
-  sorry
+public theorem composedRevokeKeeps : ComposedRevokeKeeps := fun _ _ hw hh h =>
+  ComposedEntryLemmas.stepBy_keeps hw hh h
 
 /-- Proves `ComposedReserveKeeps`. -/
-public theorem composedReserveKeeps : ComposedReserveKeeps := by
-  sorry
+public theorem composedReserveKeeps : ComposedReserveKeeps := fun _ _ hw hh h =>
+  ComposedEntryLemmas.stepBy_keeps hw hh h
 
 /-- Proves `ComposedCommitKeeps`. -/
-public theorem composedCommitKeeps : ComposedCommitKeeps := by
-  sorry
+public theorem composedCommitKeeps : ComposedCommitKeeps := fun _ _ hw hh h =>
+  ComposedEntryLemmas.stepBy_keeps hw hh h
 
 /-- Proves `ComposedAbortKeeps`. -/
-public theorem composedAbortKeeps : ComposedAbortKeeps := by
-  sorry
+public theorem composedAbortKeeps : ComposedAbortKeeps := fun _ _ hw hh h =>
+  ComposedEntryLemmas.stepBy_keeps hw hh h
 
 /-- Proves `ComposedTeardownStepKeeps`. -/
-public theorem composedTeardownStepKeeps : ComposedTeardownStepKeeps := by
-  sorry
+public theorem composedTeardownStepKeeps : ComposedTeardownStepKeeps := fun _ _ hw hh h =>
+  ComposedEntryLemmas.stepBy_keeps hw hh h
 
 /-- Proves `ComposedBootRootKeeps`. -/
 public theorem composedBootRootKeeps : ComposedBootRootKeeps := fun _ _ hw hh h =>
@@ -98,12 +100,12 @@ public theorem composedCountKeeps : ComposedCountKeeps := fun _ _ hw hh h =>
   ComposedKernelLemmas.composedCount_keeps hw hh h
 
 /-- Proves `ReachableWellFormed`. -/
-public theorem reachableWellFormed : ReachableWellFormed := by
-  sorry
+public theorem reachableWellFormed : ReachableWellFormed := fun _ h =>
+  ComposedReachableLemmas.reachable_wellFormed h
 
 /-- Proves `ReachableHolds`. -/
-public theorem reachableHolds : ReachableHolds := by
-  sorry
+public theorem reachableHolds : ReachableHolds := fun _ h =>
+  ComposedReachableLemmas.reachable_holds h
 
 /-- Proves `ReachableProjects`. -/
 public theorem reachableProjects : ReachableProjects := by

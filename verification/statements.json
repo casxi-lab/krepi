@@ -4236,55 +4236,55 @@
       "name": "Krepi.SpecProperties.Capabilities.ComposedInstallKeeps",
       "theorem": "Krepi.Proofs.Capabilities.Composed.composedInstallKeeps",
       "module": "Krepi.Proofs.Capabilities.Composed",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Capabilities.ComposedDeriveKeeps",
       "theorem": "Krepi.Proofs.Capabilities.Composed.composedDeriveKeeps",
       "module": "Krepi.Proofs.Capabilities.Composed",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Capabilities.ComposedCopyKeeps",
       "theorem": "Krepi.Proofs.Capabilities.Composed.composedCopyKeeps",
       "module": "Krepi.Proofs.Capabilities.Composed",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Capabilities.ComposedCloseKeeps",
       "theorem": "Krepi.Proofs.Capabilities.Composed.composedCloseKeeps",
       "module": "Krepi.Proofs.Capabilities.Composed",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Capabilities.ComposedRevokeKeeps",
       "theorem": "Krepi.Proofs.Capabilities.Composed.composedRevokeKeeps",
       "module": "Krepi.Proofs.Capabilities.Composed",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Capabilities.ComposedReserveKeeps",
       "theorem": "Krepi.Proofs.Capabilities.Composed.composedReserveKeeps",
       "module": "Krepi.Proofs.Capabilities.Composed",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Capabilities.ComposedCommitKeeps",
       "theorem": "Krepi.Proofs.Capabilities.Composed.composedCommitKeeps",
       "module": "Krepi.Proofs.Capabilities.Composed",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Capabilities.ComposedAbortKeeps",
       "theorem": "Krepi.Proofs.Capabilities.Composed.composedAbortKeeps",
       "module": "Krepi.Proofs.Capabilities.Composed",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Capabilities.ComposedTeardownStepKeeps",
       "theorem": "Krepi.Proofs.Capabilities.Composed.composedTeardownStepKeeps",
       "module": "Krepi.Proofs.Capabilities.Composed",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Capabilities.ComposedBootRootKeeps",
@@ -4326,13 +4326,13 @@
       "name": "Krepi.SpecProperties.Capabilities.ReachableWellFormed",
       "theorem": "Krepi.Proofs.Capabilities.Composed.reachableWellFormed",
       "module": "Krepi.Proofs.Capabilities.Composed",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Capabilities.ReachableHolds",
       "theorem": "Krepi.Proofs.Capabilities.Composed.reachableHolds",
       "module": "Krepi.Proofs.Capabilities.Composed",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Capabilities.ReachableProjects",
