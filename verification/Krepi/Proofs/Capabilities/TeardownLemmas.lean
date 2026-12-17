@@ -52,7 +52,7 @@ theorem clear_facts {t : State} (r : EntryRef) (hw : t.WellFormed) :
       ∀ q, (t.update r ({ · with revocation := .clear })).filledIn q = t.filledIn q := by
   cases hr : t.live r
   · rw [update_of_not_live _ hr]; exact ⟨hw, rfl, fun _ => rfl⟩
-  · obtain ⟨e, hd, -, hu⟩ := mark_set hr
+  · obtain ⟨e, hd, -, hu⟩ := mark_set (m := .clear) hr
     refine ⟨mark_wellFormed hw hr, mark_filledCount hr, fun q => ?_⟩
     have := filledIn_setEntry t (by rw [← deref?_eq]; exact hd) { e with revocation := .clear } q
     rw [hu]; exact Nat.add_right_cancel this
@@ -201,7 +201,7 @@ theorem view_live {s : State} {p : ObjectRef} {i : Nat} (hw : s.WellFormed) (hi 
 theorem mark_lt {s : State} {r : EntryRef} (hr : s.live r = true)
     (hm : (s.entryOf r).revocation = .removing) :
     (s.update r ({ · with revocation := .clear })).revocationMeasure < s.revocationMeasure := by
-  obtain ⟨e, hd, -, hu⟩ := mark_set hr
+  obtain ⟨e, hd, -, hu⟩ := mark_set (m := .clear) hr
   have := sum_countP_setEntry s (·.revocation == .removing) (by rw [← deref?_eq]; exact hd)
     { e with revocation := .clear }
   rw [entryOf_eq, hd] at hm

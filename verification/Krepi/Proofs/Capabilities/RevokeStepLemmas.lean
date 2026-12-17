@@ -14,8 +14,8 @@ import Krepi.Proofs.Capabilities.RemoveChainLemmas
 # Capabilities: one step of a revocation
 
 The removal of leaves below a target is a chain of deletions
-(`removeLeaves_ok`); the clearing of the mark of the target changes no other
-field (`mark_*`). One step keeps every functional invariant
+(`removeLeaves_ok`); setting or clearing the mark of a live entry changes no
+other field (`mark_*`). One step keeps every functional invariant
 (`revokeStep_holds`), removes one filled entry at least when the target has a
 child (`revokeStep_filledCount`) and marks none (`revokeStep_markedCount`).
 
@@ -31,14 +31,14 @@ open Krepi.Proofs.Capabilities.CapTableLemmas Krepi.Proofs.Capabilities.CapFrame
 open Krepi.Proofs.Capabilities.CapChainLemmas Krepi.Proofs.Capabilities.CapUpdateLemmas
 open Krepi.Proofs.Capabilities.RemoveHoldsLemmas
 
-/-! ## The mark of revocation of a live entry cleared -/
+/-! ## The mark of revocation of a live entry set or cleared -/
 
 section Mark
 
-variable {s : State} {r : EntryRef}
+variable {s : State} {r : EntryRef} {m : RevocationMark}
 
 theorem mark_live (hr : s.live r = true) :
-    (s.update r ({ · with revocation := .clear })).live = s.live := by
+    (s.update r ({ · with revocation := m })).live = s.live := by
   funext y
   apply Bool.eq_iff_iff.2
   rw [CapTableLemmas.live_iff, CapTableLemmas.live_iff, update_deref? hr]
@@ -51,20 +51,20 @@ theorem mark_live (hr : s.live r = true) :
   · simp [hn]
 
 /-- A field other than the mark of the entry of a live reference is kept. -/
-theorem mark_field {α : Type} (φ : Entry → α) (hφ : ∀ x, φ { x with revocation := .clear } = φ x)
+theorem mark_field {α : Type} (φ : Entry → α) (hφ : ∀ x, φ { x with revocation := m } = φ x)
     {y : EntryRef} (hy : s.live y = true) :
-    φ ((s.update r ({ · with revocation := .clear })).entryOf y) = φ (s.entryOf y) := by
+    φ ((s.update r ({ · with revocation := m })).entryOf y) = φ (s.entryOf y) := by
   rw [update_entryOf' hy]
   split
   · exact hφ _
   · rfl
 
 theorem mark_nearest (hr : s.live r = true) :
-    (s.update r ({ · with revocation := .clear })).nearest = s.nearest := by
+    (s.update r ({ · with revocation := m })).nearest = s.nearest := by
   funext l; simp [State.nearest, mark_live hr]
 
 theorem mark_chainFrom (hr : s.live r = true) : ∀ n q,
-    (s.update r ({ · with revocation := .clear })).chainFrom q n = s.chainFrom q n := by
+    (s.update r ({ · with revocation := m })).chainFrom q n = s.chainFrom q n := by
   intro n
   induction n with
   | zero => intro _; rfl
@@ -77,7 +77,7 @@ theorem mark_chainFrom (hr : s.live r = true) : ∀ n q,
       rw [ih, mark_field Entry.next (fun _ => rfl) hq]
 
 theorem mark_fresh (hr : s.live r = true) :
-    (s.update r ({ · with revocation := .clear })).fresh = s.fresh := by
+    (s.update r ({ · with revocation := m })).fresh = s.fresh := by
   funext y
   unfold State.fresh
   rw [update_deref? hr]
@@ -89,7 +89,7 @@ theorem mark_fresh (hr : s.live r = true) :
   · simp [hn]
 
 theorem mark_reservedAt (hr : s.live r = true) :
-    (s.update r ({ · with revocation := .clear })).reservedAt = s.reservedAt := by
+    (s.update r ({ · with revocation := m })).reservedAt = s.reservedAt := by
   funext y
   unfold State.reservedAt
   rw [update_deref? hr]
@@ -100,11 +100,11 @@ theorem mark_reservedAt (hr : s.live r = true) :
     simp [hn, Entry.reserved]
   · simp [hn]
 
-/-- A cell after the clearing: a cell before, with its mark cleared or not. -/
+/-- A cell after the update: a cell before, with its mark changed or not. -/
 theorem mark_cells (hr : s.live r = true) {c : Cell}
-    (hc : c ∈ (s.update r ({ · with revocation := .clear })).cells) :
+    (hc : c ∈ (s.update r ({ · with revocation := m })).cells) :
     ∃ x, (⟨c.process, c.slot, x⟩ : Cell) ∈ s.cells ∧
-      (c.entry = x ∨ c.entry = { x with revocation := .clear }) := by
+      (c.entry = x ∨ c.entry = { x with revocation := m }) := by
   rcases (update_mem_cells hr).1 hc with ⟨h1, h2, h3⟩ | ⟨-, h⟩
   · obtain ⟨e, -, -, hce, -, he⟩ := live_cell hr
     refine ⟨e, ?_, Or.inr (by rw [h3, he])⟩
@@ -112,49 +112,52 @@ theorem mark_cells (hr : s.live r = true) {c : Cell}
   · exact ⟨c.entry, h, Or.inl rfl⟩
 
 theorem mark_set (hr : s.live r = true) : ∃ e, s.deref? r = some e ∧ e.filled = true ∧
-    s.update r ({ · with revocation := .clear }) =
-      s.setEntry r.process.toNat r.slot.toNat { e with revocation := .clear } := by
-  obtain ⟨e, hd, hu⟩ := update_of_live (fun x => { x with revocation := .clear }) hr
+    s.update r ({ · with revocation := m }) =
+      s.setEntry r.process.toNat r.slot.toNat { e with revocation := m } := by
+  obtain ⟨e, hd, hu⟩ := update_of_live (fun x => { x with revocation := m }) hr
   obtain ⟨-, e', hd', hf, -⟩ := CapTableLemmas.live_iff.1 hr
   rw [hd] at hd'; cases hd'
   exact ⟨e, hd, hf, hu⟩
 
 theorem mark_wellFormed (hw : s.WellFormed) (hr : s.live r = true) :
-    (s.update r ({ · with revocation := .clear })).WellFormed := by
-  obtain ⟨e, hd, hf, hu⟩ := mark_set hr
+    (s.update r ({ · with revocation := m })).WellFormed := by
+  obtain ⟨e, hd, hf, hu⟩ := mark_set (m := m) hr
   rw [hu]
   refine wellFormed_setEntry hw _ _ ?_
   have h := hw.2.2.2.2 _ (mk_mem_cells.2 (by rw [← deref?_eq]; exact hd))
-  have h1 : ({ e with revocation := .clear } : Entry).filled = true := hf
+  have h1 : ({ e with revocation := m } : Entry).filled = true := hf
   unfold Entry.shaped at h ⊢
   simp only [h1, hf, ite_true] at h ⊢
   exact h
 
 theorem mark_filledCount (hr : s.live r = true) :
-    (s.update r ({ · with revocation := .clear })).filledCount = s.filledCount := by
-  obtain ⟨e, hd, -, hu⟩ := mark_set hr
+    (s.update r ({ · with revocation := m })).filledCount = s.filledCount := by
+  obtain ⟨e, hd, -, hu⟩ := mark_set (m := m) hr
   rw [hu, filledCount_eq, filledCount_eq]
   have := sum_countP_setEntry s Entry.filled (by rw [← deref?_eq]; exact hd)
-    { e with revocation := .clear }
-  have h1 : ({ e with revocation := .clear } : Entry).filled = e.filled := rfl
+    { e with revocation := m }
+  have h1 : ({ e with revocation := m } : Entry).filled = e.filled := rfl
   rw [h1] at this; omega
 
 theorem mark_markedCount (hr : s.live r = true) :
     (s.update r ({ · with revocation := .clear })).markedCount ≤ s.markedCount := by
-  obtain ⟨e, hd, -, hu⟩ := mark_set hr
+  obtain ⟨e, hd, -, hu⟩ := mark_set (m := .clear) hr
   rw [hu, markedCount_eq, markedCount_eq]
   have := sum_countP_setEntry s (·.revocation == .removing) (by rw [← deref?_eq]; exact hd)
     { e with revocation := .clear }
   have h1 : (({ e with revocation := .clear } : Entry).revocation == .removing) = false := rfl
   rw [h1] at this; simp only [Bool.false_eq_true, ite_false, Nat.add_zero] at this; omega
 
-theorem mark_holds (hw : s.WellFormed) (hh : s.Holds) (hr : s.live r = true) :
-    (s.update r ({ · with revocation := .clear })).Holds := by
+/-- Clearing the mark of a live entry, or setting it on a usable entry
+without a move, keeps every functional invariant. -/
+theorem mark_holds (hw : s.WellFormed) (hh : s.Holds) (hr : s.live r = true)
+    (hm : m = .clear ∨ (s.entryOf r).state = .usable ∧ (s.entryOf r).moving.isNone = true) :
+    (s.update r ({ · with revocation := m })).Holds := by
   obtain ⟨hE, hO, hR, hL, hC, hP, hA, hN, hU, hM, hMv⟩ := hh
-  have hf : ∀ {c : Cell} {x : Entry}, (c.entry = x ∨ c.entry = { x with revocation := .clear }) →
+  have hf : ∀ {c : Cell} {x : Entry}, (c.entry = x ∨ c.entry = { x with revocation := m }) →
       c.entry.filled = true → x.filled = true := by
     intro c x h hfl; rcases h with h | h <;> (rw [h] at hfl; exact hfl)
-  have hL' : (s.update r ({ · with revocation := .clear })).LinksMatch := by
+  have hL' : (s.update r ({ · with revocation := m })).LinksMatch := by
     intro c hc hfl
     obtain ⟨x, hx, hcx⟩ := mark_cells hr hc
     have h' := hL _ hx (hf hcx hfl)
@@ -174,7 +177,7 @@ theorem mark_holds (hw : s.WellFormed) (hh : s.Holds) (hr : s.live r = true) :
       (by rw [mark_chainFrom hr, mark_filledCount hr]), hcl]
     exact h'
   refine ⟨fun c hc => ?_, fun c hc hfl => ?_, fun c hc hfl q hq => ?_, hL', fun c hc hfl => ?_,
-    fun c hc hfl => ?_, fun c hc hfl => ?_, fun q hq j hj => ?_, fun p hp => ?_, fun c hc hm => ?_,
+    fun c hc hfl => ?_, fun c hc hfl => ?_, fun q hq j hj => ?_, fun p hp => ?_, fun c hc hk => ?_,
     fun c hc hfl => ?_⟩
   · obtain ⟨x, hx, hcx⟩ := mark_cells hr hc
     have := hE _ hx
@@ -190,7 +193,7 @@ theorem mark_holds (hw : s.WellFormed) (hh : s.Holds) (hr : s.live r = true) :
     rw [mark_fresh hr]
     exact hR _ hx (hf hcx hfl) q (by rcases hcx with h | h <;> (rw [h] at hq; exact hq))
   · obtain ⟨x, hx, hcx⟩ := mark_cells hr hc
-    have hy : (s.update r ({ · with revocation := .clear })).live c.ref = true := by
+    have hy : (s.update r ({ · with revocation := m })).live c.ref = true := by
       rw [mark_live hr]
       have h1 : c.ref = (⟨c.process, c.slot, x⟩ : Cell).ref := by
         rcases hcx with h | h <;> (show c.entry.ref _ _ = x.ref _ _; rw [h]; try rfl)
@@ -232,32 +235,33 @@ theorem mark_holds (hw : s.WellFormed) (hh : s.Holds) (hr : s.live r = true) :
     · simp only [mark_field Entry.kind (fun _ => rfl) ha, mark_field Entry.object (fun _ => rfl) ha,
         mark_field Entry.rights (fun _ => rfl) ha, mark_field Entry.badge (fun _ => rfl) ha]
       exact this
-  · obtain ⟨e, hd, -, hu⟩ := mark_set hr
+  · obtain ⟨e, hd, -, hu⟩ := mark_set (m := m) hr
     rw [hu] at hj ⊢
     have h1 := hN q hq j hj
     rw [holders_eq] at h1 ⊢
     have h2 := sum_countP_setEntry s (s.countsFor q j) (by rw [← deref?_eq]; exact hd)
-      { e with revocation := .clear }
-    have h3 : s.countsFor q j { e with revocation := .clear } = s.countsFor q j e := rfl
+      { e with revocation := m }
+    have h3 : s.countsFor q j { e with revocation := m } = s.countsFor q j e := rfl
     rw [h3] at h2
     change s.countAt q j = ((s.setEntry r.process.toNat r.slot.toNat
-      { e with revocation := .clear }).tables.map (·.countP (s.countsFor q j))).sum
+      { e with revocation := m }).tables.map (·.countP (s.countsFor q j))).sum
     omega
-  · obtain ⟨e, hd, -, hu⟩ := mark_set hr
+  · obtain ⟨e, hd, -, hu⟩ := mark_set (m := m) hr
     rw [hu, length_setEntry] at hp
     have := hU p hp
     rw [hu]
     unfold State.usageOk at this ⊢
-    have h2 := filledIn_setEntry s (by rw [← deref?_eq]; exact hd) { e with revocation := .clear } p
-    have h3 : ({ e with revocation := .clear } : Entry).filled = e.filled := rfl
+    have h2 := filledIn_setEntry s (by rw [← deref?_eq]; exact hd) { e with revocation := m } p
+    have h3 : ({ e with revocation := m } : Entry).filled = e.filled := rfl
     rw [h3] at h2
-    have h4 : (s.setEntry r.process.toNat r.slot.toNat { e with revocation := .clear }).filledIn p =
+    have h4 : (s.setEntry r.process.toNat r.slot.toNat { e with revocation := m }).filledIn p =
         s.filledIn p := by omega
     rw [h4]; exact this
-  · obtain ⟨x, hx, hcx⟩ := mark_cells hr hc
-    rcases hcx with h | h
-    · rw [h] at hm ⊢; exact hM _ hx hm
-    · rw [h] at hm; cases hm
+  · rcases (update_mem_cells hr).1 hc with ⟨-, -, h3⟩ | ⟨-, h⟩
+    · rw [h3] at hk ⊢; rcases hm with rfl | hm
+      · cases hk
+      · exact hm
+    · exact hM _ h hk
   · obtain ⟨x, hx, hcx⟩ := mark_cells hr hc
     have := hMv _ hx (hf hcx hfl)
     have hp : c.entry.path = x.path ∧ c.entry.moving = x.moving ∧ c.entry.state = x.state ∧
@@ -392,8 +396,8 @@ theorem clear_keeps {t : State} {r : EntryRef} (hw : t.WellFormed) (hh : t.Holds
       (t.update r ({ · with revocation := .clear })).counts = t.counts := by
   cases hr : t.live r
   · rw [update_of_not_live _ hr]; exact ⟨hw, hh, rfl, Nat.le_refl _, rfl, rfl⟩
-  · obtain ⟨e, -, -, hu⟩ := mark_set hr
-    exact ⟨mark_wellFormed hw hr, mark_holds hw hh hr, mark_filledCount hr, mark_markedCount hr,
+  · obtain ⟨e, -, -, hu⟩ := mark_set (m := .clear) hr
+    exact ⟨mark_wellFormed hw hr, mark_holds hw hh hr (.inl rfl), mark_filledCount hr, mark_markedCount hr,
       update_objects _ _ _, by rw [hu]; rfl⟩
 
 /-- One step of the revocation keeps every functional invariant. -/

@@ -6,6 +6,7 @@ import Krepi.Proofs.Capabilities.CapTableLemmas
 import Krepi.Proofs.Capabilities.PlaceLemmas
 import Krepi.Proofs.Capabilities.PlaceLinkLemmas
 import Krepi.Proofs.Capabilities.PlaceHoldsLemmas
+import Krepi.Proofs.Capabilities.CloseLemmas
 
 /-!
 # Capabilities: `Tables::derive` and `Tables::copy`
@@ -78,18 +79,6 @@ theorem ite_throw_ok {ε α β : Type} {c : Prop} [Decidable c] {e : ε} {f : α
 variable {s s' : State} {caller proc : ObjectRef} {hd : UInt64} {req si i : Nat} {se : Entry}
   {src R : EntryRef} {path : List EntryRef}
 
-/-- A usable view of a slot is its entry, at the generation of the process. -/
-theorem view_usable (h : (s.view caller i).state = .usable) :
-    s.entry? caller.slot.toNat i = some (s.view caller i) ∧
-      (s.view caller i).epoch = caller.generation := by
-  cases h0 : s.entry? caller.slot.toNat i with
-  | none => simp [State.view, h0, Entry.cleared] at h
-  | some e =>
-    rw [view_eq h0] at h ⊢
-    by_cases he : e.epoch = caller.generation
-    · simp [he]
-    · simp [he, Entry.cleared] at h
-
 /-- The source of `derive`, `copy` and `reserve`: a live, shaped, usable entry
 whose object resolves, with GRANT and the requested rights, unmarked and not
 the source of a move. -/
@@ -99,41 +88,9 @@ theorem source_ok (hw : s.WellFormed) (h : s.resolveHandle caller hd (.source re
       (∃ sl, s.objects.resolve se.object (objectKind se.kind) = .ok sl) ∧
       Rights.holds se.rights.toNat (GRANT ||| req) = true ∧ se.revocation = .clear ∧
       se.moving.isNone = true := by
-  unfold State.resolveHandle at h
-  extract_lets i e k8 k7 k6 k5 k4 k3 k2 k1 at h
-  obtain ⟨h1, h⟩ := ite_throw_ok h
-  simp only [k1] at h
-  obtain ⟨h2, h⟩ := ite_throw_ok h
-  simp only [k2] at h
-  obtain ⟨-, h⟩ := ite_throw_ok h
-  simp only [k3, k4, Checks.source, Option.any_none, Bool.false_eq_true, ↓reduceIte] at h
-  split at h
-  · rename_i sl hsl
-    simp only [k5] at h
-    obtain ⟨h5, h⟩ := ite_throw_ok h
-    simp only [k6] at h
-    obtain ⟨h6, h⟩ := ite_throw_ok h
-    simp only [k7] at h
-    obtain ⟨h7, h⟩ := ite_throw_ok h
-    simp only [k8, cap_pure_ok, Prod.mk.injEq] at h
-    obtain ⟨rfl, rfl⟩ := h
-    have hi : i < s.slots := Nat.lt_of_not_le h1
-    have hu : e.state = .usable := by simpa using h2
-    obtain ⟨h0, hep⟩ := view_usable hu
-    have hsh : e.shaped = true := hw.2.2.2.2 _ (mk_mem_cells.2 h0)
-    have hd : s.deref? (refAt caller i e.generation) = some e := by
-      rw [deref?_eq]; simp only [refAt, toNat_ofNat16 (Nat.lt_of_lt_of_le hi (slots_le hw))]
-      exact h0
-    have hg := (shaped_generation hsh).1
-    refine ⟨hi, live_iff.2 ⟨?_, e, hd, by unfold Entry.filled; rw [hu], hep, rfl⟩,
-      by rw [entryOf_eq, hd]; rfl, hu, hsh, ⟨sl, hsl⟩, by simpa [Checks.source] using h5, ?_,
-      by simpa using h7⟩
-    · simp only [refAt, EntryRef.isNone, beq_eq_false_iff_ne, ne_eq]
-      intro h0'; rw [h0'] at hg; simp at hg
-    · cases hr : e.revocation
-      · rfl
-      · simp [hr, Checks.source] at h6
-  · exact absurd h (cap_throw_bind_ne _ _ _)
+  obtain ⟨-, hi, he, -, hu, -, hr, hm, ho, hc⟩ := CloseLemmas.resolveHandle_ok h
+  obtain ⟨-, hl, hen, -⟩ := CloseLemmas.target_ok hw h
+  exact ⟨hi, hl, hen, hu, hw.2.2.2.2 _ (mk_mem_cells.2 he), ho rfl, hr, hc rfl, hm⟩
 
 theorem newPath_ok (h : s.newPath caller si se = .ok (src, path)) :
     src = refAt caller si se.generation ∧ path = s.childPath src se ∧ path.length ≤ MAX_DEPTH := by

@@ -430,7 +430,7 @@ theorem revokeEmpties_core {c : Composed} {s' : State} {a : ObjectRef} {hd : UIn
     s'.live t = true ∧ (s'.view a (Handle.slot hd)).revocation = .clear ∧
       ∀ p i e, s'.entry? p i = some e → e.filled = true → t ∉ e.path := by
   obtain ⟨i, e, h1, h2⟩ := revoke_done h
-  obtain ⟨rfl, hl, -, hv, -, -, hs⟩ := RevokeLemmas.revoke_target hw.1 h1
+  obtain ⟨rfl, hl, -, hv, -, -, hs⟩ := CloseLemmas.target_ok hw.1 h1
   rw [hv]
   dsimp only
   rcases h2 with ⟨n, u, ks, h3, hc, rfl⟩ | ⟨hrev, hc, rfl⟩
