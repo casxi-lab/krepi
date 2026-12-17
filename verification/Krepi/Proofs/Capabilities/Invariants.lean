@@ -4,6 +4,7 @@ public import Krepi.SpecProperties.Capabilities.Invariants
 import Mathlib.Util.CountHeartbeats
 import Krepi.Proofs.Capabilities.CapInitLemmas
 import Krepi.Proofs.Capabilities.InstallLemmas
+import Krepi.Proofs.Capabilities.CloseLemmas
 
 /-!
 # Capabilities: proofs of the invariants of the entries
@@ -229,52 +230,52 @@ public theorem copyMovesMatch : CopyMovesMatch := by
   sorry
 
 /-- Proves `CloseWellFormed`. -/
-public theorem closeWellFormed : CloseWellFormed := by
-  sorry
+public theorem closeWellFormed : CloseWellFormed :=
+  fun _ _ hw h => CloseLemmas.close_wellFormed hw h
 
 /-- Proves `CloseEpochsMatch`. -/
-public theorem closeEpochsMatch : CloseEpochsMatch := by
-  sorry
+public theorem closeEpochsMatch : CloseEpochsMatch :=
+  fun _ _ hw hh h => (CloseLemmas.close_holds hw hh h).1
 
 /-- Proves `CloseObjectsFresh`. -/
-public theorem closeObjectsFresh : CloseObjectsFresh := by
-  sorry
+public theorem closeObjectsFresh : CloseObjectsFresh :=
+  fun _ _ hw hh h => (CloseLemmas.close_holds hw hh h).2.1
 
 /-- Proves `CloseRefsFresh`. -/
-public theorem closeRefsFresh : CloseRefsFresh := by
-  sorry
+public theorem closeRefsFresh : CloseRefsFresh :=
+  fun _ _ hw hh h => (CloseLemmas.close_holds hw hh h).2.2.1
 
 /-- Proves `CloseLinksMatch`. -/
-public theorem closeLinksMatch : CloseLinksMatch := by
-  sorry
+public theorem closeLinksMatch : CloseLinksMatch :=
+  fun _ _ hw hh h => (CloseLemmas.close_holds hw hh h).2.2.2.1
 
 /-- Proves `CloseChildrenListed`. -/
-public theorem closeChildrenListed : CloseChildrenListed := by
-  sorry
+public theorem closeChildrenListed : CloseChildrenListed :=
+  fun _ _ hw hh h => (CloseLemmas.close_holds hw hh h).2.2.2.2.1
 
 /-- Proves `ClosePathsMatch`. -/
-public theorem closePathsMatch : ClosePathsMatch := by
-  sorry
+public theorem closePathsMatch : ClosePathsMatch :=
+  fun _ _ hw hh h => (CloseLemmas.close_holds hw hh h).2.2.2.2.2.1
 
 /-- Proves `CloseAttenuated`. -/
-public theorem closeAttenuated : CloseAttenuated := by
-  sorry
+public theorem closeAttenuated : CloseAttenuated :=
+  fun _ _ hw hh h => (CloseLemmas.close_holds hw hh h).2.2.2.2.2.2.1
 
 /-- Proves `CloseCounted`. -/
-public theorem closeCounted : CloseCounted := by
-  sorry
+public theorem closeCounted : CloseCounted :=
+  fun _ _ hw hh h => (CloseLemmas.close_holds hw hh h).2.2.2.2.2.2.2.1
 
 /-- Proves `CloseUsageCovers`. -/
-public theorem closeUsageCovers : CloseUsageCovers := by
-  sorry
+public theorem closeUsageCovers : CloseUsageCovers :=
+  fun _ _ hw hh h => (CloseLemmas.close_holds hw hh h).2.2.2.2.2.2.2.2.1
 
 /-- Proves `CloseMarksShaped`. -/
-public theorem closeMarksShaped : CloseMarksShaped := by
-  sorry
+public theorem closeMarksShaped : CloseMarksShaped :=
+  fun _ _ hw hh h => (CloseLemmas.close_holds hw hh h).2.2.2.2.2.2.2.2.2.1
 
 /-- Proves `CloseMovesMatch`. -/
-public theorem closeMovesMatch : CloseMovesMatch := by
-  sorry
+public theorem closeMovesMatch : CloseMovesMatch :=
+  fun _ _ hw hh h => (CloseLemmas.close_holds hw hh h).2.2.2.2.2.2.2.2.2.2
 
 /-- Proves `RevokeWellFormed`. -/
 public theorem revokeWellFormed : RevokeWellFormed := by
