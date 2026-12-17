@@ -195,6 +195,41 @@ theorem update_filledIn' (hf : ∀ x, SameCore x (f x)) : (s.update q f).filledI
   · rw [update_of_not_live f hq]
   · exact update_filledIn hf hq
 
+theorem update_live' (hf : ∀ x, SameCore x (f x)) : (s.update q f).live = s.live := by
+  cases hq : s.live q
+  · rw [update_of_not_live f hq]
+  · exact update_live hf hq
+
+theorem update_nearest' (hf : ∀ x, SameCore x (f x)) : (s.update q f).nearest = s.nearest := by
+  funext l; simp [State.nearest, update_live' hf]
+
+theorem update_fresh' (hf : ∀ x, SameCore x (f x)) : (s.update q f).fresh = s.fresh := by
+  cases hq : s.live q
+  · rw [update_of_not_live f hq]
+  · exact update_fresh hf hq
+
+theorem update_reservedAt' (hf : ∀ x, SameCore x (f x)) :
+    (s.update q f).reservedAt = s.reservedAt := by
+  cases hq : s.live q
+  · rw [update_of_not_live f hq]
+  · exact update_reservedAt hf hq
+
+theorem update_filledCount' (hf : ∀ x, SameCore x (f x)) :
+    (s.update q f).filledCount = s.filledCount := by
+  cases hq : s.live q
+  · rw [update_of_not_live f hq]
+  · exact update_filledCount hf hq
+
+theorem update_entryOf' {y : EntryRef} (hy : s.live y = true) :
+    (s.update q f).entryOf y = if y = q then f (s.entryOf y) else s.entryOf y := by
+  cases hq : s.live q
+  · have hne : y ≠ q := by rintro rfl; rw [hq] at hy; cases hy
+    rw [update_of_not_live f hq]; simp [hne]
+  · rw [update_entryOf_of_live hq hy]
+    by_cases h : y = q
+    · subst h; simp
+    · simp [h]
+
 end Update
 
 /-! ## The invariants that read no link -/

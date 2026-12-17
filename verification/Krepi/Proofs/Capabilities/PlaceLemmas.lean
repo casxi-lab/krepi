@@ -8,7 +8,7 @@ import Krepi.Proofs.Capabilities.CapTableLemmas
 import Krepi.Proofs.Capabilities.CapFrameLemmas
 import Krepi.Proofs.Capabilities.CapChainLemmas
 import Krepi.Proofs.Capabilities.CapLinkLemmas
-import Krepi.Proofs.Capabilities.CapFillLemmas
+public import Krepi.Proofs.Capabilities.CapFillLemmas
 
 /-!
 # Capabilities: `State.place` of a root entry
@@ -117,7 +117,7 @@ theorem view_generation {s : State} (hw : s.WellFormed) {proc : ObjectRef} {i : 
   · simp [Entry.cleared, TABLE_GENERATION_MAX]
 
 /-- The premises of `place` give a fill of the slot. -/
-private theorem placeFill {s : State} (hw : s.WellFormed) (he : s.EpochsMatch) {proc : ObjectRef}
+theorem placeFill {s : State} (hw : s.WellFormed) (he : s.EpochsMatch) {proc : ObjectRef}
     (ha : s.alive proc) {i : Nat} (hi : i < s.slots) (ht : s.checkTarget proc i = .ok ())
     {c : Capability} (hcs : c.state = .usable ∨ c.state = .reservedCopy) (prev : EntryRef) :
     Fill s proc.slot.toNat i (placed s proc i c prev) (refAt proc i (s.view proc i).generation) := by
