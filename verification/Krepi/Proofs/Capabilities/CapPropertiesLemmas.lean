@@ -31,7 +31,7 @@ heartbeats of each theorem.
 
 @[expose] public section
 
-namespace Krepi.Proofs.Capabilities.PropertiesLemmas
+namespace Krepi.Proofs.Capabilities.CapPropertiesLemmas
 
 open Krepi.Spec.Capabilities
 open Krepi.Spec.Objects (Kind ObjectRef Pool)
@@ -651,4 +651,4 @@ theorem countIsHolders_core {r : ObjectRef} {n : Nat} (hh : s.Holds) (h : s.coun
     unfold Krepi.Spec.Objects.ObjectTable.resolve
     rw [hq2, show q2.kind.pool? = some q2 by cases q2 <;> rfl]
 
-end Krepi.Proofs.Capabilities.PropertiesLemmas
+end Krepi.Proofs.Capabilities.CapPropertiesLemmas

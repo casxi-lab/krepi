@@ -4,7 +4,7 @@ public import Krepi.SpecProperties.Capabilities.Invariants
 import Mathlib.Util.CountHeartbeats
 import Krepi.Proofs.Capabilities.ComposedKernelLemmas
 import Krepi.Proofs.Capabilities.ComposedEntryLemmas
-import Krepi.Proofs.Capabilities.ComposedReachableLemmas
+import Krepi.Proofs.Capabilities.CapReachableLemmas
 
 /-!
 # Capabilities: proofs about the composed layer
@@ -99,14 +99,14 @@ public theorem composedCountKeeps : ComposedCountKeeps := fun _ _ hw hh h =>
 
 /-- Proves `ReachableWellFormed`. -/
 public theorem reachableWellFormed : ReachableWellFormed := fun _ h =>
-  (ComposedReachableLemmas.reachable_inv h).1
+  (CapReachableLemmas.reachable_inv h).1
 
 /-- Proves `ReachableHolds`. -/
 public theorem reachableHolds : ReachableHolds := fun _ h =>
-  (ComposedReachableLemmas.reachable_inv h).2.1
+  (CapReachableLemmas.reachable_inv h).2.1
 
 /-- Proves `ReachableProjects`. -/
 public theorem reachableProjects : ReachableProjects := fun _ _ _ h ha hs =>
-  ComposedReachableLemmas.reachable_projects h ha hs
+  CapReachableLemmas.reachable_projects h ha hs
 
 end Krepi.Proofs.Capabilities.Composed

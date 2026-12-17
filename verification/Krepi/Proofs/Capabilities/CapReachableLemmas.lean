@@ -35,7 +35,7 @@ Mathlib is imported so that the gate counts the heartbeats of each theorem.
 
 @[expose] public section
 
-namespace Krepi.Proofs.Capabilities.ComposedReachableLemmas
+namespace Krepi.Proofs.Capabilities.CapReachableLemmas
 
 open Krepi.Spec.Capabilities
 open Krepi.Spec.Objects
@@ -577,4 +577,4 @@ theorem reachable_projects {c c' : Composed} {a : Krepi.Spec.Capabilities.Action
   obtain ⟨hb, he⟩ := ComposedEntryLemmas.apply_entry ha hs
   exact entry_projects hw hh hk hkh hb he
 
-end Krepi.Proofs.Capabilities.ComposedReachableLemmas
+end Krepi.Proofs.Capabilities.CapReachableLemmas

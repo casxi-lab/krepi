@@ -30,7 +30,7 @@ Mathlib is imported so that the gate counts the heartbeats of each theorem.
 
 @[expose] public section
 
-namespace Krepi.Proofs.Capabilities.WritesLemmas
+namespace Krepi.Proofs.Capabilities.CapWritesLemmas
 
 open Krepi.Spec.Capabilities
 open Krepi.Spec.Objects (Kind ObjectRef Pool)
@@ -588,4 +588,4 @@ theorem writes_core (hw : s.WellFormed) (ho : s.objects.WellFormed) :
     fun _ _ _ _ _ _ _ _ => reserve_so hw, fun _ _ _ => commit_so hz, fun _ _ _ => abort_so hz,
     fun _ _ _ _ => teardownStep_so hz⟩
 
-end Krepi.Proofs.Capabilities.WritesLemmas
+end Krepi.Proofs.Capabilities.CapWritesLemmas
