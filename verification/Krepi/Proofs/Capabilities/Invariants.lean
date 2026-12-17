@@ -9,6 +9,7 @@ import Krepi.Proofs.Capabilities.DeriveLemmas
 import Krepi.Proofs.Capabilities.ReserveLemmas
 import Krepi.Proofs.Capabilities.RevokeLemmas
 import Krepi.Proofs.Capabilities.TeardownLemmas
+import Krepi.Proofs.Capabilities.CommitLemmas
 
 /-!
 # Capabilities: proofs of the invariants of the entries
@@ -378,100 +379,100 @@ public theorem reserveMovesMatch : ReserveMovesMatch :=
   fun _ _ hw hh h => (ReserveLemmas.reserve_holds hw hh h).2.2.2.2.2.2.2.2.2.2
 
 /-- Proves `CommitWellFormed`. -/
-public theorem commitWellFormed : CommitWellFormed := by
-  sorry
+public theorem commitWellFormed : CommitWellFormed :=
+  fun _ _ hw h => CommitLemmas.commit_wellFormed hw h
 
 /-- Proves `CommitEpochsMatch`. -/
-public theorem commitEpochsMatch : CommitEpochsMatch := by
-  sorry
+public theorem commitEpochsMatch : CommitEpochsMatch :=
+  fun _ _ hw hh h => (CommitLemmas.commit_holds hw hh h).1
 
 /-- Proves `CommitObjectsFresh`. -/
-public theorem commitObjectsFresh : CommitObjectsFresh := by
-  sorry
+public theorem commitObjectsFresh : CommitObjectsFresh :=
+  fun _ _ hw hh h => (CommitLemmas.commit_holds hw hh h).2.1
 
 /-- Proves `CommitRefsFresh`. -/
-public theorem commitRefsFresh : CommitRefsFresh := by
-  sorry
+public theorem commitRefsFresh : CommitRefsFresh :=
+  fun _ _ hw hh h => (CommitLemmas.commit_holds hw hh h).2.2.1
 
 /-- Proves `CommitLinksMatch`. -/
-public theorem commitLinksMatch : CommitLinksMatch := by
-  sorry
+public theorem commitLinksMatch : CommitLinksMatch :=
+  fun _ _ hw hh h => (CommitLemmas.commit_holds hw hh h).2.2.2.1
 
 /-- Proves `CommitChildrenListed`. -/
-public theorem commitChildrenListed : CommitChildrenListed := by
-  sorry
+public theorem commitChildrenListed : CommitChildrenListed :=
+  fun _ _ hw hh h => (CommitLemmas.commit_holds hw hh h).2.2.2.2.1
 
 /-- Proves `CommitPathsMatch`. -/
-public theorem commitPathsMatch : CommitPathsMatch := by
-  sorry
+public theorem commitPathsMatch : CommitPathsMatch :=
+  fun _ _ hw hh h => (CommitLemmas.commit_holds hw hh h).2.2.2.2.2.1
 
 /-- Proves `CommitAttenuated`. -/
-public theorem commitAttenuated : CommitAttenuated := by
-  sorry
+public theorem commitAttenuated : CommitAttenuated :=
+  fun _ _ hw hh h => (CommitLemmas.commit_holds hw hh h).2.2.2.2.2.2.1
 
 /-- Proves `CommitCounted`. -/
-public theorem commitCounted : CommitCounted := by
-  sorry
+public theorem commitCounted : CommitCounted :=
+  fun _ _ hw hh h => (CommitLemmas.commit_holds hw hh h).2.2.2.2.2.2.2.1
 
 /-- Proves `CommitUsageCovers`. -/
-public theorem commitUsageCovers : CommitUsageCovers := by
-  sorry
+public theorem commitUsageCovers : CommitUsageCovers :=
+  fun _ _ hw hh h => (CommitLemmas.commit_holds hw hh h).2.2.2.2.2.2.2.2.1
 
 /-- Proves `CommitMarksShaped`. -/
-public theorem commitMarksShaped : CommitMarksShaped := by
-  sorry
+public theorem commitMarksShaped : CommitMarksShaped :=
+  fun _ _ hw hh h => (CommitLemmas.commit_holds hw hh h).2.2.2.2.2.2.2.2.2.1
 
 /-- Proves `CommitMovesMatch`. -/
-public theorem commitMovesMatch : CommitMovesMatch := by
-  sorry
+public theorem commitMovesMatch : CommitMovesMatch :=
+  fun _ _ hw hh h => (CommitLemmas.commit_holds hw hh h).2.2.2.2.2.2.2.2.2.2
 
 /-- Proves `AbortWellFormed`. -/
-public theorem abortWellFormed : AbortWellFormed := by
-  sorry
+public theorem abortWellFormed : AbortWellFormed :=
+  fun _ _ hw h => CommitLemmas.abort_wellFormed hw h
 
 /-- Proves `AbortEpochsMatch`. -/
-public theorem abortEpochsMatch : AbortEpochsMatch := by
-  sorry
+public theorem abortEpochsMatch : AbortEpochsMatch :=
+  fun _ _ hw hh h => (CommitLemmas.abort_holds hw hh h).1
 
 /-- Proves `AbortObjectsFresh`. -/
-public theorem abortObjectsFresh : AbortObjectsFresh := by
-  sorry
+public theorem abortObjectsFresh : AbortObjectsFresh :=
+  fun _ _ hw hh h => (CommitLemmas.abort_holds hw hh h).2.1
 
 /-- Proves `AbortRefsFresh`. -/
-public theorem abortRefsFresh : AbortRefsFresh := by
-  sorry
+public theorem abortRefsFresh : AbortRefsFresh :=
+  fun _ _ hw hh h => (CommitLemmas.abort_holds hw hh h).2.2.1
 
 /-- Proves `AbortLinksMatch`. -/
-public theorem abortLinksMatch : AbortLinksMatch := by
-  sorry
+public theorem abortLinksMatch : AbortLinksMatch :=
+  fun _ _ hw hh h => (CommitLemmas.abort_holds hw hh h).2.2.2.1
 
 /-- Proves `AbortChildrenListed`. -/
-public theorem abortChildrenListed : AbortChildrenListed := by
-  sorry
+public theorem abortChildrenListed : AbortChildrenListed :=
+  fun _ _ hw hh h => (CommitLemmas.abort_holds hw hh h).2.2.2.2.1
 
 /-- Proves `AbortPathsMatch`. -/
-public theorem abortPathsMatch : AbortPathsMatch := by
-  sorry
+public theorem abortPathsMatch : AbortPathsMatch :=
+  fun _ _ hw hh h => (CommitLemmas.abort_holds hw hh h).2.2.2.2.2.1
 
 /-- Proves `AbortAttenuated`. -/
-public theorem abortAttenuated : AbortAttenuated := by
-  sorry
+public theorem abortAttenuated : AbortAttenuated :=
+  fun _ _ hw hh h => (CommitLemmas.abort_holds hw hh h).2.2.2.2.2.2.1
 
 /-- Proves `AbortCounted`. -/
-public theorem abortCounted : AbortCounted := by
-  sorry
+public theorem abortCounted : AbortCounted :=
+  fun _ _ hw hh h => (CommitLemmas.abort_holds hw hh h).2.2.2.2.2.2.2.1
 
 /-- Proves `AbortUsageCovers`. -/
-public theorem abortUsageCovers : AbortUsageCovers := by
-  sorry
+public theorem abortUsageCovers : AbortUsageCovers :=
+  fun _ _ hw hh h => (CommitLemmas.abort_holds hw hh h).2.2.2.2.2.2.2.2.1
 
 /-- Proves `AbortMarksShaped`. -/
-public theorem abortMarksShaped : AbortMarksShaped := by
-  sorry
+public theorem abortMarksShaped : AbortMarksShaped :=
+  fun _ _ hw hh h => (CommitLemmas.abort_holds hw hh h).2.2.2.2.2.2.2.2.2.1
 
 /-- Proves `AbortMovesMatch`. -/
-public theorem abortMovesMatch : AbortMovesMatch := by
-  sorry
+public theorem abortMovesMatch : AbortMovesMatch :=
+  fun _ _ hw hh h => (CommitLemmas.abort_holds hw hh h).2.2.2.2.2.2.2.2.2.2
 
 /-- Proves `TeardownStepWellFormed`. -/
 public theorem teardownStepWellFormed : TeardownStepWellFormed :=

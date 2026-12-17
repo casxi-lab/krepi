@@ -4002,145 +4002,145 @@
       "name": "Krepi.SpecProperties.Capabilities.CommitWellFormed",
       "theorem": "Krepi.Proofs.Capabilities.Invariants.commitWellFormed",
       "module": "Krepi.Proofs.Capabilities.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Capabilities.CommitEpochsMatch",
       "theorem": "Krepi.Proofs.Capabilities.Invariants.commitEpochsMatch",
       "module": "Krepi.Proofs.Capabilities.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Capabilities.CommitObjectsFresh",
       "theorem": "Krepi.Proofs.Capabilities.Invariants.commitObjectsFresh",
       "module": "Krepi.Proofs.Capabilities.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Capabilities.CommitRefsFresh",
       "theorem": "Krepi.Proofs.Capabilities.Invariants.commitRefsFresh",
       "module": "Krepi.Proofs.Capabilities.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Capabilities.CommitLinksMatch",
       "theorem": "Krepi.Proofs.Capabilities.Invariants.commitLinksMatch",
       "module": "Krepi.Proofs.Capabilities.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Capabilities.CommitChildrenListed",
       "theorem": "Krepi.Proofs.Capabilities.Invariants.commitChildrenListed",
       "module": "Krepi.Proofs.Capabilities.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Capabilities.CommitPathsMatch",
       "theorem": "Krepi.Proofs.Capabilities.Invariants.commitPathsMatch",
       "module": "Krepi.Proofs.Capabilities.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Capabilities.CommitAttenuated",
       "theorem": "Krepi.Proofs.Capabilities.Invariants.commitAttenuated",
       "module": "Krepi.Proofs.Capabilities.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Capabilities.CommitCounted",
       "theorem": "Krepi.Proofs.Capabilities.Invariants.commitCounted",
       "module": "Krepi.Proofs.Capabilities.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Capabilities.CommitUsageCovers",
       "theorem": "Krepi.Proofs.Capabilities.Invariants.commitUsageCovers",
       "module": "Krepi.Proofs.Capabilities.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Capabilities.CommitMarksShaped",
       "theorem": "Krepi.Proofs.Capabilities.Invariants.commitMarksShaped",
       "module": "Krepi.Proofs.Capabilities.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Capabilities.CommitMovesMatch",
       "theorem": "Krepi.Proofs.Capabilities.Invariants.commitMovesMatch",
       "module": "Krepi.Proofs.Capabilities.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Capabilities.AbortWellFormed",
       "theorem": "Krepi.Proofs.Capabilities.Invariants.abortWellFormed",
       "module": "Krepi.Proofs.Capabilities.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Capabilities.AbortEpochsMatch",
       "theorem": "Krepi.Proofs.Capabilities.Invariants.abortEpochsMatch",
       "module": "Krepi.Proofs.Capabilities.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Capabilities.AbortObjectsFresh",
       "theorem": "Krepi.Proofs.Capabilities.Invariants.abortObjectsFresh",
       "module": "Krepi.Proofs.Capabilities.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Capabilities.AbortRefsFresh",
       "theorem": "Krepi.Proofs.Capabilities.Invariants.abortRefsFresh",
       "module": "Krepi.Proofs.Capabilities.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Capabilities.AbortLinksMatch",
       "theorem": "Krepi.Proofs.Capabilities.Invariants.abortLinksMatch",
       "module": "Krepi.Proofs.Capabilities.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Capabilities.AbortChildrenListed",
       "theorem": "Krepi.Proofs.Capabilities.Invariants.abortChildrenListed",
       "module": "Krepi.Proofs.Capabilities.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Capabilities.AbortPathsMatch",
       "theorem": "Krepi.Proofs.Capabilities.Invariants.abortPathsMatch",
       "module": "Krepi.Proofs.Capabilities.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Capabilities.AbortAttenuated",
       "theorem": "Krepi.Proofs.Capabilities.Invariants.abortAttenuated",
       "module": "Krepi.Proofs.Capabilities.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Capabilities.AbortCounted",
       "theorem": "Krepi.Proofs.Capabilities.Invariants.abortCounted",
       "module": "Krepi.Proofs.Capabilities.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Capabilities.AbortUsageCovers",
       "theorem": "Krepi.Proofs.Capabilities.Invariants.abortUsageCovers",
       "module": "Krepi.Proofs.Capabilities.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Capabilities.AbortMarksShaped",
       "theorem": "Krepi.Proofs.Capabilities.Invariants.abortMarksShaped",
       "module": "Krepi.Proofs.Capabilities.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Capabilities.AbortMovesMatch",
       "theorem": "Krepi.Proofs.Capabilities.Invariants.abortMovesMatch",
       "module": "Krepi.Proofs.Capabilities.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Capabilities.TeardownStepWellFormed",
