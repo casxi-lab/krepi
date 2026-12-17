@@ -2,6 +2,8 @@ module
 
 public import Krepi.SpecProperties.Capabilities.Invariants
 import Mathlib.Util.CountHeartbeats
+import Krepi.Proofs.Capabilities.CapInitLemmas
+import Krepi.Proofs.Capabilities.InstallLemmas
 
 /-!
 # Capabilities: proofs of the invariants of the entries
@@ -15,13 +17,15 @@ functional invariant, from a call whose processes are live; and the two
 measures of termination, of the calls of a revocation and of the steps of a
 teardown.
 
-Every theorem here is planned: its proof is `sorry` until a proof pull
-request proves it, and `verification/statements.json` registers it as
-`planned`. No proof module imports this one, so that a proved module never
-imports a planned theorem; lemmas that several proof modules share go into
-modules of their own that hold no registered theorem. Mathlib is imported so
-that the gate counts the heartbeats of each theorem. No feature document
-covers the component, so the theorems name no feature ID.
+A theorem whose proof is `sorry` is planned: `verification/statements.json`
+registers it as `planned` until a proof pull request proves it, and the
+others as `proved`; a proved theorem restates lemmas of the modules
+`Krepi.Proofs.Capabilities.*Lemmas`. No proof module imports this one, so
+that a proved module never imports a planned theorem; lemmas that several
+proof modules share go into modules of their own that hold no registered
+theorem. Mathlib is imported so that the gate counts the heartbeats of each
+theorem. No feature document covers the component, so the theorems name no
+feature ID.
 -/
 
 namespace Krepi.Proofs.Capabilities.Invariants
@@ -29,104 +33,104 @@ namespace Krepi.Proofs.Capabilities.Invariants
 open Krepi.SpecProperties.Capabilities
 
 /-- Proves `NewWellFormed`. -/
-public theorem newWellFormed : NewWellFormed := by
-  sorry
+public theorem newWellFormed : NewWellFormed :=
+  fun _ _ _ h => CapInitLemmas.tablesNew_shape h
 
 /-- Proves `InitWellFormed`. -/
-public theorem initWellFormed : InitWellFormed := by
-  sorry
+public theorem initWellFormed : InitWellFormed :=
+  fun _ _ _ _ _ _ ht h => CapInitLemmas.init_wellFormed ht h
 
 /-- Proves `InitEpochsMatch`. -/
-public theorem initEpochsMatch : InitEpochsMatch := by
-  sorry
+public theorem initEpochsMatch : InitEpochsMatch :=
+  fun _ _ _ _ _ _ ht h => (CapInitLemmas.init_holds ht h).1
 
 /-- Proves `InitObjectsFresh`. -/
-public theorem initObjectsFresh : InitObjectsFresh := by
-  sorry
+public theorem initObjectsFresh : InitObjectsFresh :=
+  fun _ _ _ _ _ _ ht h => (CapInitLemmas.init_holds ht h).2.1
 
 /-- Proves `InitRefsFresh`. -/
-public theorem initRefsFresh : InitRefsFresh := by
-  sorry
+public theorem initRefsFresh : InitRefsFresh :=
+  fun _ _ _ _ _ _ ht h => (CapInitLemmas.init_holds ht h).2.2.1
 
 /-- Proves `InitLinksMatch`. -/
-public theorem initLinksMatch : InitLinksMatch := by
-  sorry
+public theorem initLinksMatch : InitLinksMatch :=
+  fun _ _ _ _ _ _ ht h => (CapInitLemmas.init_holds ht h).2.2.2.1
 
 /-- Proves `InitChildrenListed`. -/
-public theorem initChildrenListed : InitChildrenListed := by
-  sorry
+public theorem initChildrenListed : InitChildrenListed :=
+  fun _ _ _ _ _ _ ht h => (CapInitLemmas.init_holds ht h).2.2.2.2.1
 
 /-- Proves `InitPathsMatch`. -/
-public theorem initPathsMatch : InitPathsMatch := by
-  sorry
+public theorem initPathsMatch : InitPathsMatch :=
+  fun _ _ _ _ _ _ ht h => (CapInitLemmas.init_holds ht h).2.2.2.2.2.1
 
 /-- Proves `InitAttenuated`. -/
-public theorem initAttenuated : InitAttenuated := by
-  sorry
+public theorem initAttenuated : InitAttenuated :=
+  fun _ _ _ _ _ _ ht h => (CapInitLemmas.init_holds ht h).2.2.2.2.2.2.1
 
 /-- Proves `InitCounted`. -/
-public theorem initCounted : InitCounted := by
-  sorry
+public theorem initCounted : InitCounted :=
+  fun _ _ _ _ _ _ ht h => (CapInitLemmas.init_holds ht h).2.2.2.2.2.2.2.1
 
 /-- Proves `InitUsageCovers`. -/
-public theorem initUsageCovers : InitUsageCovers := by
-  sorry
+public theorem initUsageCovers : InitUsageCovers :=
+  fun _ _ _ _ _ _ ht h => (CapInitLemmas.init_holds ht h).2.2.2.2.2.2.2.2.1
 
 /-- Proves `InitMarksShaped`. -/
-public theorem initMarksShaped : InitMarksShaped := by
-  sorry
+public theorem initMarksShaped : InitMarksShaped :=
+  fun _ _ _ _ _ _ ht h => (CapInitLemmas.init_holds ht h).2.2.2.2.2.2.2.2.2.1
 
 /-- Proves `InitMovesMatch`. -/
-public theorem initMovesMatch : InitMovesMatch := by
-  sorry
+public theorem initMovesMatch : InitMovesMatch :=
+  fun _ _ _ _ _ _ ht h => (CapInitLemmas.init_holds ht h).2.2.2.2.2.2.2.2.2.2
 
 /-- Proves `InstallWellFormed`. -/
-public theorem installWellFormed : InstallWellFormed := by
-  sorry
+public theorem installWellFormed : InstallWellFormed :=
+  fun _ _ hw h => InstallLemmas.install_wellFormed hw h
 
 /-- Proves `InstallEpochsMatch`. -/
-public theorem installEpochsMatch : InstallEpochsMatch := by
-  sorry
+public theorem installEpochsMatch : InstallEpochsMatch :=
+  fun _ _ hw hh h => (InstallLemmas.install_holds hw hh h).1
 
 /-- Proves `InstallObjectsFresh`. -/
-public theorem installObjectsFresh : InstallObjectsFresh := by
-  sorry
+public theorem installObjectsFresh : InstallObjectsFresh :=
+  fun _ _ hw hh h => (InstallLemmas.install_holds hw hh h).2.1
 
 /-- Proves `InstallRefsFresh`. -/
-public theorem installRefsFresh : InstallRefsFresh := by
-  sorry
+public theorem installRefsFresh : InstallRefsFresh :=
+  fun _ _ hw hh h => (InstallLemmas.install_holds hw hh h).2.2.1
 
 /-- Proves `InstallLinksMatch`. -/
-public theorem installLinksMatch : InstallLinksMatch := by
-  sorry
+public theorem installLinksMatch : InstallLinksMatch :=
+  fun _ _ hw hh h => (InstallLemmas.install_holds hw hh h).2.2.2.1
 
 /-- Proves `InstallChildrenListed`. -/
-public theorem installChildrenListed : InstallChildrenListed := by
-  sorry
+public theorem installChildrenListed : InstallChildrenListed :=
+  fun _ _ hw hh h => (InstallLemmas.install_holds hw hh h).2.2.2.2.1
 
 /-- Proves `InstallPathsMatch`. -/
-public theorem installPathsMatch : InstallPathsMatch := by
-  sorry
+public theorem installPathsMatch : InstallPathsMatch :=
+  fun _ _ hw hh h => (InstallLemmas.install_holds hw hh h).2.2.2.2.2.1
 
 /-- Proves `InstallAttenuated`. -/
-public theorem installAttenuated : InstallAttenuated := by
-  sorry
+public theorem installAttenuated : InstallAttenuated :=
+  fun _ _ hw hh h => (InstallLemmas.install_holds hw hh h).2.2.2.2.2.2.1
 
 /-- Proves `InstallCounted`. -/
-public theorem installCounted : InstallCounted := by
-  sorry
+public theorem installCounted : InstallCounted :=
+  fun _ _ hw hh h => (InstallLemmas.install_holds hw hh h).2.2.2.2.2.2.2.1
 
 /-- Proves `InstallUsageCovers`. -/
-public theorem installUsageCovers : InstallUsageCovers := by
-  sorry
+public theorem installUsageCovers : InstallUsageCovers :=
+  fun _ _ hw hh h => (InstallLemmas.install_holds hw hh h).2.2.2.2.2.2.2.2.1
 
 /-- Proves `InstallMarksShaped`. -/
-public theorem installMarksShaped : InstallMarksShaped := by
-  sorry
+public theorem installMarksShaped : InstallMarksShaped :=
+  fun _ _ hw hh h => (InstallLemmas.install_holds hw hh h).2.2.2.2.2.2.2.2.2.1
 
 /-- Proves `InstallMovesMatch`. -/
-public theorem installMovesMatch : InstallMovesMatch := by
-  sorry
+public theorem installMovesMatch : InstallMovesMatch :=
+  fun _ _ hw hh h => (InstallLemmas.install_holds hw hh h).2.2.2.2.2.2.2.2.2.2
 
 /-- Proves `DeriveWellFormed`. -/
 public theorem deriveWellFormed : DeriveWellFormed := by

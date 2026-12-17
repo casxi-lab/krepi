@@ -3492,151 +3492,151 @@
       "name": "Krepi.SpecProperties.Capabilities.NewWellFormed",
       "theorem": "Krepi.Proofs.Capabilities.Invariants.newWellFormed",
       "module": "Krepi.Proofs.Capabilities.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Capabilities.InitWellFormed",
       "theorem": "Krepi.Proofs.Capabilities.Invariants.initWellFormed",
       "module": "Krepi.Proofs.Capabilities.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Capabilities.InitEpochsMatch",
       "theorem": "Krepi.Proofs.Capabilities.Invariants.initEpochsMatch",
       "module": "Krepi.Proofs.Capabilities.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Capabilities.InitObjectsFresh",
       "theorem": "Krepi.Proofs.Capabilities.Invariants.initObjectsFresh",
       "module": "Krepi.Proofs.Capabilities.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Capabilities.InitRefsFresh",
       "theorem": "Krepi.Proofs.Capabilities.Invariants.initRefsFresh",
       "module": "Krepi.Proofs.Capabilities.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Capabilities.InitLinksMatch",
       "theorem": "Krepi.Proofs.Capabilities.Invariants.initLinksMatch",
       "module": "Krepi.Proofs.Capabilities.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Capabilities.InitChildrenListed",
       "theorem": "Krepi.Proofs.Capabilities.Invariants.initChildrenListed",
       "module": "Krepi.Proofs.Capabilities.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Capabilities.InitPathsMatch",
       "theorem": "Krepi.Proofs.Capabilities.Invariants.initPathsMatch",
       "module": "Krepi.Proofs.Capabilities.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Capabilities.InitAttenuated",
       "theorem": "Krepi.Proofs.Capabilities.Invariants.initAttenuated",
       "module": "Krepi.Proofs.Capabilities.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Capabilities.InitCounted",
       "theorem": "Krepi.Proofs.Capabilities.Invariants.initCounted",
       "module": "Krepi.Proofs.Capabilities.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Capabilities.InitUsageCovers",
       "theorem": "Krepi.Proofs.Capabilities.Invariants.initUsageCovers",
       "module": "Krepi.Proofs.Capabilities.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Capabilities.InitMarksShaped",
       "theorem": "Krepi.Proofs.Capabilities.Invariants.initMarksShaped",
       "module": "Krepi.Proofs.Capabilities.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Capabilities.InitMovesMatch",
       "theorem": "Krepi.Proofs.Capabilities.Invariants.initMovesMatch",
       "module": "Krepi.Proofs.Capabilities.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Capabilities.InstallWellFormed",
       "theorem": "Krepi.Proofs.Capabilities.Invariants.installWellFormed",
       "module": "Krepi.Proofs.Capabilities.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Capabilities.InstallEpochsMatch",
       "theorem": "Krepi.Proofs.Capabilities.Invariants.installEpochsMatch",
       "module": "Krepi.Proofs.Capabilities.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Capabilities.InstallObjectsFresh",
       "theorem": "Krepi.Proofs.Capabilities.Invariants.installObjectsFresh",
       "module": "Krepi.Proofs.Capabilities.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Capabilities.InstallRefsFresh",
       "theorem": "Krepi.Proofs.Capabilities.Invariants.installRefsFresh",
       "module": "Krepi.Proofs.Capabilities.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Capabilities.InstallLinksMatch",
       "theorem": "Krepi.Proofs.Capabilities.Invariants.installLinksMatch",
       "module": "Krepi.Proofs.Capabilities.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Capabilities.InstallChildrenListed",
       "theorem": "Krepi.Proofs.Capabilities.Invariants.installChildrenListed",
       "module": "Krepi.Proofs.Capabilities.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Capabilities.InstallPathsMatch",
       "theorem": "Krepi.Proofs.Capabilities.Invariants.installPathsMatch",
       "module": "Krepi.Proofs.Capabilities.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Capabilities.InstallAttenuated",
       "theorem": "Krepi.Proofs.Capabilities.Invariants.installAttenuated",
       "module": "Krepi.Proofs.Capabilities.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Capabilities.InstallCounted",
       "theorem": "Krepi.Proofs.Capabilities.Invariants.installCounted",
       "module": "Krepi.Proofs.Capabilities.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Capabilities.InstallUsageCovers",
       "theorem": "Krepi.Proofs.Capabilities.Invariants.installUsageCovers",
       "module": "Krepi.Proofs.Capabilities.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Capabilities.InstallMarksShaped",
       "theorem": "Krepi.Proofs.Capabilities.Invariants.installMarksShaped",
       "module": "Krepi.Proofs.Capabilities.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Capabilities.InstallMovesMatch",
       "theorem": "Krepi.Proofs.Capabilities.Invariants.installMovesMatch",
       "module": "Krepi.Proofs.Capabilities.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Capabilities.DeriveWellFormed",
