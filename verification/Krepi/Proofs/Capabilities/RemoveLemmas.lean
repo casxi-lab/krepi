@@ -146,6 +146,8 @@ theorem countP_list {Q : Entry → Bool} :
       (∀ (b : Nat) (x : Entry), l[b]? = some x → ∃ y, l'[b]? = some y ∧ Q y = Q x) →
         l'.countP Q = l.countP Q
   | [], [], _, _ => rfl
+  | [], _ :: _, hl, _ => by simp at hl
+  | _ :: _, [], hl, _ => by simp at hl
   | x :: l, y :: l', hl, h => by
     obtain ⟨y', hy', hq⟩ := h 0 x rfl
     simp only [List.getElem?_cons_zero, Option.some.injEq] at hy'
