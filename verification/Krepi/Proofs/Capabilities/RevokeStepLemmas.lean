@@ -15,11 +15,9 @@ import Krepi.Proofs.Capabilities.RemoveChainLemmas
 
 The removal of leaves below a target is a chain of deletions
 (`removeLeaves_ok`); the clearing of the mark of the target changes no other
-field (`mark_*`). One step keeps the state well-formed
-(`revokeStep_wellFormed`) and every functional invariant (`revokeStep_holds`),
-removes one filled entry at least when the target has a child
-(`revokeStep_filledCount`), marks none (`revokeStep_markedCount`), and changes
-the object table only by its deletions (`revokeStep_objects`).
+field (`mark_*`). One step keeps every functional invariant
+(`revokeStep_holds`), removes one filled entry at least when the target has a
+child (`revokeStep_filledCount`) and marks none (`revokeStep_markedCount`).
 
 Mathlib is imported so that the gate counts the heartbeats of each theorem.
 -/
@@ -398,15 +396,6 @@ theorem clear_keeps {t : State} {r : EntryRef} (hw : t.WellFormed) (hh : t.Holds
     exact ⟨mark_wellFormed hw hr, mark_holds hw hh hr, mark_filledCount hr, mark_markedCount hr,
       update_objects _ _ _, by rw [hu]; rfl⟩
 
-/-- One step of the revocation keeps the state well-formed. -/
-theorem revokeStep_wellFormed {s s' : State} {r : EntryRef} {v : RevokeResult}
-    (hw : s.WellFormed) (hh : s.Holds) (h : s.revokeStep r = .ok (s', v)) : s'.WellFormed := by
-  obtain ⟨_, t, ks, -, h1, h2⟩ := revokeStep_ok h
-  obtain ⟨w, ht, -⟩ := removeLeaves_keeps _ hw hh h1
-  rcases h2 with ⟨-, rfl⟩ | ⟨-, rfl⟩
-  · exact w
-  · exact (clear_keeps w ht).1
-
 /-- One step of the revocation keeps every functional invariant. -/
 theorem revokeStep_holds {s s' : State} {r : EntryRef} {v : RevokeResult}
     (hw : s.WellFormed) (hh : s.Holds) (h : s.revokeStep r = .ok (s', v)) : s'.Holds := by
@@ -437,18 +426,5 @@ theorem revokeStep_markedCount {s s' : State} {r : EntryRef} {v : RevokeResult}
   rcases h2 with ⟨-, rfl⟩ | ⟨-, rfl⟩
   · exact hm
   · exact Nat.le_trans (clear_keeps w ht).2.2.2.1 hm
-
-/-- One step of the revocation changes the object table and the counts only by
-its deletions (`removeLeaves_ok`, `RemoveHoldsLemmas.remove_objects`). -/
-theorem revokeStep_objects {s s' : State} {r : EntryRef} {v : RevokeResult}
-    (hw : s.WellFormed) (hh : s.Holds) (h : s.revokeStep r = .ok (s', v)) :
-    ∃ n t ks, 0 < n ∧ s.removeLeaves r n = .ok (t, ks) ∧ s'.objects = t.objects ∧
-      s'.counts = t.counts := by
-  obtain ⟨n, t, ks, hn, h1, h2⟩ := revokeStep_ok h
-  obtain ⟨w, ht, -⟩ := removeLeaves_keeps _ hw hh h1
-  refine ⟨n, t, ks, hn, h1, ?_⟩
-  rcases h2 with ⟨-, rfl⟩ | ⟨-, rfl⟩
-  · exact ⟨rfl, rfl⟩
-  · exact ⟨(clear_keeps w ht).2.2.2.2.1, (clear_keeps w ht).2.2.2.2.2⟩
 
 end Krepi.Proofs.Capabilities.RevokeStepLemmas

@@ -55,12 +55,6 @@ theorem nearest_cases (s : State) (p : List EntryRef) :
     right
     exact ⟨List.find?_some h, List.mem_of_find?_eq_some h⟩
 
-theorem nearest_live_of_ne {s : State} {p : List EntryRef} (h : s.nearest p ≠ .none) :
-    s.live (s.nearest p) = true := by
-  rcases nearest_cases s p with h' | h'
-  · exact absurd h' h
-  · exact h'.1
-
 theorem nearest_isNone_or_live (s : State) (p : List EntryRef) :
     (s.nearest p).isNone = true ∨ s.live (s.nearest p) = true := by
   rcases nearest_cases s p with h | h

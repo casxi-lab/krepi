@@ -128,10 +128,6 @@ theorem update_reservedAt (hf : ∀ x, SameCore x (f x)) (hq : s.live q = true) 
     simp [hn, hr, h2, h3]
   · simp [hn]
 
-theorem update_nearest (hf : ∀ x, SameCore x (f x)) (hq : s.live q = true) :
-    (s.update q f).nearest = s.nearest := by
-  funext l; simp [State.nearest, update_live hf hq]
-
 theorem update_mem_cells (hq : s.live q = true) {c : Cell} :
     c ∈ (s.update q f).cells ↔
       (c.process = q.process.toNat ∧ c.slot = q.slot.toNat ∧ c.entry = f (s.entryOf q)) ∨

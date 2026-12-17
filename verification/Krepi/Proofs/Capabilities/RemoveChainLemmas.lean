@@ -156,29 +156,6 @@ theorem near_P (hc : Ctx s p i e) (hP : s.live e.previous = true) :
   · rw [hc.live] at f; cases f
   · exact f.2.symm
 
-theorem near_ne_self {z : EntryRef} (hc : Ctx s p i e) (hz : s.live z = true) :
-    s.nearest (s.entryOf z).path ≠ z := by
-  intro h
-  rcases CapLinkLemmas.nearest_cases s (s.entryOf z).path with h' | ⟨hl, hm⟩
-  · rw [h] at h'; exact ne_none_of_live hz h'
-  · rw [h] at hl hm; exact self_not_mem hc.paths hz (List.mem_filter.2 ⟨hm, hl⟩)
-
-theorem dep (hc : Ctx s p i e) {z : EntryRef} (hz : s.live z = true)
-    (hn : s.nearest (s.entryOf z).path ≠ .none) :
-    ((s.entryOf (s.nearest (s.entryOf z).path)).path.filter s.live).length + 1 =
-      ((s.entryOf z).path.filter s.live).length :=
-  depth_nearest (hc.pathOk hz) hn
-
-/-- An entry whose nearest live ancestor is `E` is not the nearest live
-ancestor of `E`. -/
-theorem ne_a (hc : Ctx s p i e) {z : EntryRef} (hz : s.live z = true)
-    (h : s.nearest (s.entryOf z).path = e.ref p i) : z ≠ s.nearest e.path := by
-  intro ha
-  have h1 := hc.dep hz (by rw [h]; exact ne_none_of_live hc.live)
-  have h2 := hc.dep hc.live (by rw [hc.entryOf, ← ha]; exact ne_none_of_live hz)
-  rw [h, hc.entryOf] at h1; rw [hc.entryOf, ← ha] at h2
-  omega
-
 theorem F_ne (hc : Ctx s p i e) (hF : s.live e.firstChild = true) : e.firstChild ≠ e.ref p i := by
   intro h; have := (hc.F_facts hF).2; rw [h, hc.entryOf] at this; exact hc.a_ne this
 
@@ -188,14 +165,6 @@ theorem L_ne (hc : Ctx s p i e) (hL : s.live e.lastChild = true) : e.lastChild �
 theorem ne_of_near {z w : EntryRef}
     (h : s.nearest (s.entryOf z).path ≠ s.nearest (s.entryOf w).path) : z ≠ w := by
   rintro rfl; exact h rfl
-
-theorem P_ne_N (hc : Ctx s p i e) (hP : s.live e.previous = true) (hN : s.live e.next = true) :
-    e.previous ≠ e.next := by
-  intro h
-  have := hc.fE.acyclic
-  rw [hc.mem_chain 2 (by
-    rw [chainFrom_of_live hN, ← h, hc.P_next hP, chainFrom_of_live hc.live]; simp)] at this
-  cases this
 
 /-- The nearest live ancestor of a live reference after the deletion. -/
 theorem tnear (hc : Ctx s p i e) {y : EntryRef} (hy : s.live y = true) (hne : y ≠ e.ref p i) :

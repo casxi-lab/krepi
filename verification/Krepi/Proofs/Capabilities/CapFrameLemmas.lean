@@ -20,7 +20,7 @@ other parts keeps it:
   counts: an object table with the same capacities, pool numbers and slot
   states and generations (`SameSlots`), such as a new quota record of a
   process slot (`sameSlots_setRecord`), keeps them (`epochsMatch_sameSlots`,
-  `objectsFresh_sameSlots`, `counted_sameSlots`);
+  `objectsFresh_sameSlots`);
 - `State.UsageCovers` reads the tables and the quota records of the process
   slots;
 - the quota entries on a state (`withRecord_ok`, `charge_ok`, `credit_ok`)
@@ -137,10 +137,6 @@ def SameSlots (o o' : ObjectTable) : Prop :=
       (o.slot? q j).map (fun x => (x.state, x.generation))
 
 theorem sameSlots_refl (o : ObjectTable) : SameSlots o o := ⟨rfl, rfl, fun _ _ => rfl⟩
-
-theorem SameSlots.trans {o o' o'' : ObjectTable} (h : SameSlots o o') (h' : SameSlots o' o'') :
-    SameSlots o o'' :=
-  ⟨h'.1.trans h.1, h'.2.1.trans h.2.1, fun q j => (h'.2.2 q j).trans (h.2.2 q j)⟩
 
 /-- A new quota record of a slot keeps the slots. -/
 theorem sameSlots_setRecord {o : ObjectTable} {p : Pool} {i : Nat} {sl : Slot}
@@ -277,16 +273,6 @@ theorem holders_sameSlots {s s' : State} (h : SameSlots s.objects s'.objects)
   intro e _
   rw [countsFor_sameSlots h]
 
-/-- `Counted` on an object table with the same slots and counts that change by
-the holders. -/
-theorem counted_sameSlots {s s' : State} (h : SameSlots s.objects s'.objects)
-    (ht : s'.tables = s.tables) (hc : s'.counts = s.counts) (he : s.Counted) : s'.Counted := by
-  intro q hq i hi
-  rw [holders_sameSlots h ht, h.capacity] at *
-  have := he q hq i hi
-  simp only [State.countAt, hc] at this ⊢
-  exact this
-
 /-! ## Quota entries on the state -/
 
 theorem withRecord_ok {s s' : State} {p : Nat}
@@ -315,20 +301,6 @@ theorem credit_ok {s s' : State} {p : Nat} (h : s.credit p = .ok s') :
       s' = { s with objects := s.objects.setSlot .process p { sl with record := r' } } :=
   withRecord_ok h
 
-/-- The record of a process slot after a quota entry on the state. -/
-theorem record_withRecord {s s' : State} {p : Nat}
-    {f : QuotaRecord → Except ObjectError QuotaRecord} (h : s.withRecord p f = .ok s') (j : Nat) :
-    ∃ sl r', s.objects.slot? .process p = some sl ∧ f sl.record = .ok r' ∧
-      (s'.objects.slot? .process j).map (·.record) =
-        if j = p then some r' else (s.objects.slot? .process j).map (·.record) := by
-  obtain ⟨sl, r', hsl, hr, rfl⟩ := withRecord_ok h
-  refine ⟨sl, r', hsl, hr, ?_⟩
-  simp only
-  rw [Krepi.Proofs.Objects.slot?_setSlot]
-  by_cases hj : j = p
-  · subst hj; simp [hsl]
-  · simp [hj]
-
 theorem sameSlots_withRecord {s s' : State} {p : Nat}
     {f : QuotaRecord → Except ObjectError QuotaRecord} (h : s.withRecord p f = .ok s') :
     SameSlots s.objects s'.objects ∧ s'.tables = s.tables ∧ s'.counts = s.counts := by
@@ -350,12 +322,6 @@ theorem countAt_setCount (s : State) (q : Pool) (i n : Nat) (q' : Pool) (j : Nat
       by_cases hl : j < (s.counts.get q').length <;> simp [hl]
     · simp [hj, Ne.symm hj]
   · simp [hq]
-
-@[simp] theorem setCount_tables (s : State) (q : Pool) (i n : Nat) :
-    (s.setCount q i n).tables = s.tables := rfl
-
-@[simp] theorem setCount_objects (s : State) (q : Pool) (i n : Nat) :
-    (s.setCount q i n).objects = s.objects := rfl
 
 theorem setCount_length (s : State) (q : Pool) (i n : Nat) (q' : Pool) :
     ((s.setCount q i n).counts.get q').length = (s.counts.get q').length := by

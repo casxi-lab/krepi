@@ -34,8 +34,6 @@ namespace Krepi.Proofs.Capabilities.CapChainLemmas
 open Krepi.Spec.Capabilities
 open Krepi.Proofs.Capabilities.CapTableLemmas
 
-theorem chainFrom_zero (s : State) (q : EntryRef) : s.chainFrom q 0 = [] := rfl
-
 theorem chainFrom_succ (s : State) (q : EntryRef) (n : Nat) :
     s.chainFrom q (n + 1) = if s.live q then q :: s.chainFrom (s.entryOf q).next n else [] := rfl
 

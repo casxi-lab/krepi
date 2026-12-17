@@ -23,10 +23,10 @@ references are all below `R` (`Fill`). On the state after it:
   and the chains from every reference but `R` are the same
   (`Fill.chainFrom`);
 - for a root entry (`RootEntry`: no moving, link, path or mark) and not a
-  reservation for a move, the seven invariants that read the tables alone
-  hold after it when they held before (`Fill.rootRefsFresh`,
+  reservation for a move, six invariants that read the tables alone hold
+  after it when they held before (`Fill.rootRefsFresh`,
   `Fill.rootLinksMatch`, `Fill.rootChildrenListed`, `Fill.rootPathsMatch`,
-  `Fill.rootAttenuated`, `Fill.rootMarksShaped`, `Fill.rootMovesMatch`).
+  `Fill.rootAttenuated`, `Fill.rootMovesMatch`).
 
 Mathlib is imported so that the gate counts the heartbeats of each theorem.
 -/
@@ -318,12 +318,6 @@ theorem rootRefsFresh (hr : s.RefsFresh) : (s.setEntry p i e).RefsFresh := by
       or_self] at hq
     rw [hq]; rfl
   · exact hf.fresh (hr c hc hfl q hq)
-
-theorem rootMarksShaped (hm : s.MarksShaped) : (s.setEntry p i e).MarksShaped := by
-  intro c hc hrv
-  rcases hf.mem_cells.1 hc with ⟨-, -, he⟩ | ⟨-, hc⟩
-  · rw [he, hroot.2.2.2.2.2.2] at hrv; cases hrv
-  · exact hm c hc hrv
 
 theorem rootMovesMatch (hst : e.state ≠ .reservedMove) (hr : s.RefsFresh) (hm : s.MovesMatch) :
     (s.setEntry p i e).MovesMatch := by

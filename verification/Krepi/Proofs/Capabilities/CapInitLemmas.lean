@@ -52,8 +52,6 @@ theorem getD_replicate_zero (n i : Nat) : (List.replicate n 0)[i]?.getD 0 = 0 :=
 
 theorem fresh_shaped : Entry.fresh.shaped = true := by decide
 
-theorem fresh_filled : Entry.fresh.filled = false := rfl
-
 /-- Every entry of the initial state is empty at generation 1 with the epoch 0. -/
 theorem init_entry {caps : Capacities} {n : Nat} {tables : List (List Entry)}
     (h : Tables.new caps n = .ok tables) (t : ObjectTable) {c : Cell}
@@ -80,13 +78,6 @@ theorem init_filledIn {caps : Capacities} {n : Nat} {tables : List (List Entry)}
   have hc : (⟨p, i, _⟩ : Cell) ∈ (State.init t tables).cells :=
     mk_mem_cells.2 (by rw [entry?_eq, List.getElem?_eq_getElem hi])
   simpa using init_filled h t hc
-
-theorem init_filledCount {caps : Capacities} {n : Nat} {tables : List (List Entry)}
-    (h : Tables.new caps n = .ok tables) (t : ObjectTable) :
-    (State.init t tables).filledCount = 0 := by
-  rw [filledCount_cells, List.countP_eq_zero]
-  intro c hc
-  simp [init_filled h t hc]
 
 /-- The slots of the process pool of the table of `ObjectTable::new`. -/
 theorem new_process_slot {caps : Capacities} {first : UInt64} {st : Storage} {t : ObjectTable}

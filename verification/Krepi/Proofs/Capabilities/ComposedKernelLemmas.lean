@@ -125,11 +125,6 @@ theorem slotRel_fresh {p : Pool} {x y : Slot} (h : SlotRel p x y) {g : UInt64}
       · exact Or.inl hg
       · exact Or.inr ⟨hg, hfy⟩
 
-theorem fresh_iff (g : UInt64) (x : Slot) :
-    (decide (g.toNat < x.generation.toNat) || (g == x.generation && !x.isFree)) = true ↔
-      g.toNat < x.generation.toNat ∨ (g = x.generation ∧ x.isFree = false) := by
-  simp
-
 /-! ## Quota entries and the usage of capability slots -/
 
 theorem capUse_charge {r r' : QuotaRecord} {i : Item} {n : UInt64} {c : AllocClass}
@@ -318,7 +313,6 @@ theorem krel_setSlot {t : ObjectTable} {p : Pool} {i : Nat} {x y : Slot}
     cases hy : t.slot? q j with
     | none => exact Or.inl ⟨rfl, rfl⟩
     | some z => exact Or.inr ⟨z, z, rfl, rfl, slotRel_refl q z⟩
-
 
 theorem capUse_startRoot {r r' : QuotaRecord} {l : Krepi.Spec.Objects.Limits}
     (h : r.startRoot l = .ok r') : capUse r ≤ capUse r' := by

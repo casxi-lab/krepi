@@ -372,12 +372,6 @@ theorem revokeCall_objects (h : s.revoke caller hd = .ok (s', v)) : ∃ r n t ks
   · exact ⟨.none, 0, s, [], rfl, update_objects _ _ _, update_counts _ _ _, upd_filledIn fun _ => rfl⟩
   · exact ⟨.none, 0, _, [], rfl, rfl, rfl, rfl⟩
 
-/-- A call of `revoke` fills no entry of any table. -/
-theorem revokeCall_filledIn (hw : s.WellFormed) (h : s.revoke caller hd = .ok (s', v)) (q : Nat) :
-    s'.filledIn q ≤ s.filledIn q := by
-  obtain ⟨_, n, _, _, h1, -, -, h2⟩ := revokeCall_objects h
-  rw [h2]; exact (removeLeaves_wf n hw h1).2 q
-
 /-- `revoke` keeps the state well-formed (the shape of `RevokeWellFormed`). -/
 theorem revoke_wellFormed (hw : s.WellFormed) (h : State.Step .revoke s s') : s'.WellFormed := by
   obtain ⟨_, _, _, -, hc⟩ := h

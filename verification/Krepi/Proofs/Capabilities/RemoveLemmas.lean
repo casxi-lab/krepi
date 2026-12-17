@@ -135,9 +135,6 @@ theorem reservedAt (h : Kept s t) : t.reservedAt = s.reservedAt := by
   · rw [h1, h2]
   · rw [h1, h2]; simp only [Option.any_some, k.reserved, k.2.1, k.2.2.1]
 
-theorem nearest (h : Kept s t) : t.nearest = s.nearest := by
-  funext l; unfold State.nearest; rw [h.live]
-
 theorem slots (h : Kept s t) : t.slots = s.slots := by
   unfold State.slots; rw [h.objects]
 

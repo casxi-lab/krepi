@@ -27,10 +27,8 @@ of a move, so the references, the marks and the moves still hold
 (`setMoving_refsFresh`, `setMoving_marksShaped`, `child_movesMatch`). So
 `reserve` keeps the state well-formed (`reserve_wellFormed`) and every
 functional invariant (`reserve_holds`); on a call, it adds one filled entry to
-the table of the receiver (`reserveCall_filledIn`), changes the object table
-by one charge (`reserveCall_objects`), and leaves a reservation whose path
-starts with its live source, named by the `moving` of the source for a move
-(`reserveCall_reservation`).
+the table of the receiver (`reserveCall_filledIn`) and changes the object
+table by one charge (`reserveCall_objects`).
 
 Mathlib is imported so that the gate counts the heartbeats of each theorem.
 -/
@@ -282,42 +280,6 @@ theorem reserveCall_objects (hi : s.reserve sender source rights mode receiver s
   · exact ⟨place_objects hp, _, _, place_counts hp⟩
   · simp only [update_objects, update_counts]
     exact ⟨place_objects hp, _, _, place_counts hp⟩
-
-/-- The reservation after a call of `reserve`: reserved at both generations
-in the state of the mode, with a path that starts with a live source, whose
-`moving` names it for a move. -/
-theorem reserveCall_reservation (hw : s.WellFormed) (hh : s.Holds) (hb : s.alive receiver)
-    (hi : s.reserve sender source rights mode receiver slot = .ok (s', r)) :
-    s'.reservedAt r = true ∧ (s'.entryOf r).state = reservedState mode ∧ ∃ src,
-      (s'.entryOf r).path.head? = some src ∧ s'.live src = true ∧
-      (mode = .move → (s'.entryOf src).moving = r) := by
-  obtain ⟨hwf, hsl, si, se, src, path, s1, hs, ht, hn, hp, hm⟩ := reserve_ok hi
-  obtain ⟨-, hr, hlen, hbd, hP, hpath, hk, ho, hrt, hbg⟩ :=
-    child_facts hw hs hn (mask_ok hwf (source_ok hw hs).2.2.2.2.2.2.1) (Or.inl rfl)
-  have hc := placeChild_child (c := ⟨reservedState mode, se.kind, UInt8.ofNat rights.toNat,
-    se.object, se.badge, path⟩) hw hh hb hsl ht (reservedState_filled mode) hr hlen hbd hP hpath
-    hk ho hrt hbg
-  obtain ⟨hR, hT, -⟩ := place_after hp
-  rw [linked_eq hP] at hT
-  subst hR
-  have hRe := (entryOf_of_tables hT ▸ hc.entryOf_R :)
-  have hRl : s1.live _ = true := (live_of_tables hT ▸ hc.live_R :)
-  have hPl : s1.live src = true := by rw [live_of_tables hT]; exact (hc.live_iff src).2 (Or.inl hP)
-  have hres : s1.reservedAt _ = true :=
-    reservedAt_of_live hRl (by rw [hRe]; unfold Entry.reserved; cases mode <;> rfl)
-  have hhd : (placed s receiver slot.toNat ⟨reservedState mode, se.kind, UInt8.ofNat rights.toNat,
-      se.object, se.badge, path⟩ (lastOf s src)).path.head? = some src := by
-    simp only [placed]; rw [hpath]; rfl
-  rcases hm with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩
-  · exact ⟨hres, by rw [hRe]; rfl, src, by rw [hRe]; exact hhd, hPl, fun h => by cases h⟩
-  · have hf := setMoving_erase (refAt receiver slot.toNat (s.view receiver slot.toNat).generation)
-    have es := moving_entryOf (s := s1) (q := src) hf
-      (refAt receiver slot.toNat (s.view receiver slot.toNat).generation)
-    rw [hRe] at es
-    refine ⟨by rw [moving_reservedAt hf]; exact hres, (eraseE_eq es).1, src,
-      by rw [(eraseE_eq es).2]; exact hhd, by rw [moving_live hf]; exact hPl, fun _ => ?_⟩
-    rw [update_entryOf_of_live hPl hPl]
-    simp [setMoving]
 
 /-- `reserve` keeps the state well-formed (the shape of `ReserveWellFormed`). -/
 theorem reserve_wellFormed (hw : s.WellFormed) (h : State.Step .reserve s s') : s'.WellFormed := by

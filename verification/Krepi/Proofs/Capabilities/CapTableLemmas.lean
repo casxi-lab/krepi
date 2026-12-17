@@ -133,11 +133,6 @@ theorem entry?_isSome_of_lt {s : State} (hw : s.WellFormed) {p i : Nat}
   have hl := hw.2.2.1 _ (List.getElem_mem hp)
   simp [hl, hi]
 
-theorem entry?_none_of_le {s : State} {p i : Nat} (h : s.tables.length ≤ p) :
-    s.entry? p i = none := by
-  rw [entry?_eq, List.getD_eq_getElem?_getD, List.getElem?_eq_none h]
-  simp
-
 /-- The slots of a well-formed state hold at most $2^{16}$ entries, and the
 process slots fewer than $2^{32}$. -/
 theorem slots_le {s : State} (hw : s.WellFormed) : s.slots ≤ 2 ^ 16 := hw.1
@@ -152,9 +147,6 @@ theorem tables_length_lt {s : State} (hw : s.WellFormed) : s.tables.length < 2 ^
 
 @[simp] theorem setEntry_counts (s : State) (p i : Nat) (e : Entry) :
     (s.setEntry p i e).counts = s.counts := rfl
-
-@[simp] theorem setEntry_slots (s : State) (p i : Nat) (e : Entry) :
-    (s.setEntry p i e).slots = s.slots := rfl
 
 @[simp] theorem length_setEntry (s : State) (p i : Nat) (e : Entry) :
     (s.setEntry p i e).tables.length = s.tables.length := by
@@ -254,7 +246,6 @@ theorem entryOf_cell_ref {s : State} (hw : s.WellFormed) {c : Cell} (hc : c ∈ 
     s.entryOf c.ref = c.entry := by
   rw [entryOf_eq, deref?_cell_ref hw hc]; rfl
 
-theorem cell_ref_epoch (c : Cell) : c.ref.epoch = c.entry.epoch := rfl
 theorem cell_ref_generation (c : Cell) : c.ref.generation = c.entry.generation := rfl
 
 /-- A reference is live exactly when it is not none and names a filled entry
@@ -266,9 +257,6 @@ theorem live_iff {s : State} {q : EntryRef} :
   cases hd : s.deref? q with
   | none => simp
   | some e => simp [Option.any, Bool.and_eq_true, beq_iff_eq, and_assoc]
-
-theorem isNone_iff (q : EntryRef) : q.isNone = true ↔ q.generation = 0 := by
-  simp [EntryRef.isNone]
 
 theorem not_live_none (s : State) : s.live .none = false := rfl
 
@@ -343,10 +331,6 @@ theorem update_of_not_live {s : State} {q : EntryRef} (f : Entry → Entry)
 @[simp] theorem update_counts (s : State) (q : EntryRef) (f : Entry → Entry) :
     (s.update q f).counts = s.counts := by
   unfold State.update; split <;> (try split) <;> rfl
-
-@[simp] theorem update_slots (s : State) (q : EntryRef) (f : Entry → Entry) :
-    (s.update q f).slots = s.slots := by
-  simp [State.slots]
 
 /-! ## Counts over the cells -/
 

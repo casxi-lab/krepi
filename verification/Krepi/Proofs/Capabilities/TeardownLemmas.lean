@@ -173,10 +173,6 @@ theorem teardownStepCall_holds {s s' : State} {p : ObjectRef} {next : UInt64}
     (h : s.teardownStep p next = .ok (s', v)) : s'.Holds :=
   removes_holds (teardownStepCall_objects h) hw hh
 
-theorem teardownStepCall_filledIn {s s' : State} {p : ObjectRef} {next : UInt64}
-    {v : TeardownResult} (hw : s.WellFormed) (h : s.teardownStep p next = .ok (s', v)) (q : Nat) :
-    s'.filledIn q ≤ s.filledIn q := (removes_keeps (teardownStepCall_objects h) hw).2.2 q
-
 theorem teardownStep_wellFormed {s s' : State} (hw : s.WellFormed)
     (h : State.Step .teardownStep s s') : s'.WellFormed := by
   obtain ⟨_, _, _, -, h⟩ := h

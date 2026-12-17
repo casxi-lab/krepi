@@ -11,10 +11,8 @@ public import Krepi.Proofs.Capabilities.RemoveHoldsLemmas
 `close` resolves its handle to a usable entry of the table of the caller
 (`resolveHandle_ok`, `close_ok`) and deletes it. It keeps the state
 well-formed (`close_wellFormed`) and every functional invariant
-(`close_holds`), in the shapes of `State.Step`; on a call with its arguments,
-it removes one filled entry from the table of the caller
-(`closeCall_filledIn`) and changes the object table as the deletion does
-(`closeCall_objects`).
+(`close_holds`), on a call with its arguments and in the shapes of
+`State.Step`.
 
 Mathlib is imported so that the gate counts the heartbeats of each theorem.
 -/
@@ -112,33 +110,6 @@ theorem closeCall_holds {s s' : State} {caller : ObjectRef} {hd : UInt64}
     (hw : s.WellFormed) (hh : s.Holds) (h : s.close caller hd = .ok s') : s'.Holds := by
   obtain ⟨_, _, -, h2⟩ := close_ok h
   exact remove_holds hw hh h2
-
-/-- A call of `close` removes one filled entry from the table of the caller. -/
-theorem closeCall_filledIn {s s' : State} {caller : ObjectRef} {hd : UInt64}
-    (hw : s.WellFormed) (h : s.close caller hd = .ok s') (q : Nat) :
-    s'.filledIn q + (if q = caller.slot.toNat then 1 else 0) = s.filledIn q := by
-  obtain ⟨i, e, h1, h2⟩ := close_ok h
-  obtain ⟨-, -, he, -, hs, -⟩ := resolveHandle_ok h1
-  have := remove_filledIn hw h2 q
-  have hf : e.filled = true := by simp [Entry.filled, hs]
-  rw [he] at this
-  simpa [hf] using this
-
-/-- A call of `close` changes the object table as the deletion of the entry of its
-handle: the credit of one capability slot, then `dropCount`. -/
-theorem closeCall_objects {s s' : State} {caller : ObjectRef} {hd : UInt64}
-    (h : s.close caller hd = .ok s') :
-    ∃ i e, s.entry? caller.slot.toNat i = some e ∧ e.state = .usable ∧ ∃ sl r',
-      s.objects.slot? .process caller.slot.toNat = some sl ∧
-      sl.record.credit .capabilitySlots 1 .ordinary = .ok r' ∧ ∃ t : State,
-        t.objects = s.objects.setSlot .process caller.slot.toNat { sl with record := r' } ∧
-        t.counts = s.counts ∧ t.dropCount e = .ok s' := by
-  obtain ⟨i, e, h1, h2⟩ := close_ok h
-  obtain ⟨-, -, he, -, hs, -⟩ := resolveHandle_ok h1
-  rcases remove_objects h2 with ⟨-, hn⟩ | ⟨e', he', -, rest⟩
-  · rw [he] at hn; simp [Entry.filled, hs] at hn
-  · rw [he] at he'; cases he'
-    exact ⟨i, e, he, hs, rest⟩
 
 /-- `close` keeps the state well-formed (the shape of `CloseWellFormed`). -/
 theorem close_wellFormed {s s' : State} (hw : s.WellFormed) (h : State.Step .close s s') :

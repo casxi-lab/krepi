@@ -258,13 +258,6 @@ def Deletes (s s' : State) : Prop :=
     ∃ (t : State) (p i : Nat), t.WellFormed ∧ t.objects = s.objects ∧ t.counts = s.counts ∧
       t.filledIn = s.filledIn ∧ (t.entry? p i).any Entry.filled = true ∧ t.remove p i = .ok s'
 
-/-- The filled entries after `Deletes`: the same, or one fewer in one table. -/
-theorem Deletes.filledIn (h : Deletes s s') : s'.filledIn = s.filledIn ∨
-    ∃ p, ∀ q, s'.filledIn q + (if q = p then 1 else 0) = s.filledIn q := by
-  rcases h with ⟨-, -, h⟩ | ⟨t, p, i, hw, -, -, hf, hp, h⟩
-  · exact Or.inl h
-  · exact Or.inr ⟨p, fun q => by simpa [hp, hf] using remove_filledIn hw h q⟩
-
 /-- A call of `commit` keeps the objects, or deletes the source of a move. -/
 theorem commitCall_objects (hw : s.WellFormed) (h : s.commit r = .ok (s', hd)) : Deletes s s' := by
   obtain ⟨e, hc, h⟩ := commit_ok h
@@ -280,10 +273,6 @@ theorem commitCall_objects (hw : s.WellFormed) (h : s.commit r = .ok (s', hd)) :
     exact Or.inr ⟨_, _, _, commitSet_wellFormed hw hd hfl, rfl, rfl, hf,
       by rw [← deref?_eq, hx]; exact hxf, h2⟩
   · exact Or.inl ⟨rfl, rfl, hf⟩
-
-theorem commitCall_filledIn (hw : s.WellFormed) (h : s.commit r = .ok (s', hd)) :
-    s'.filledIn = s.filledIn ∨ ∃ p, ∀ q, s'.filledIn q + (if q = p then 1 else 0) = s.filledIn q :=
-  (commitCall_objects hw h).filledIn
 
 /-- `commit` keeps the state well-formed (the shape of `CommitWellFormed`). -/
 theorem commit_wellFormed (hw : s.WellFormed) (h : State.Step .commit s s') : s'.WellFormed :=
@@ -321,10 +310,6 @@ theorem abortCall_objects (hw : s.WellFormed) (h : s.abort r = .ok (s', v)) : De
   · exact Or.inl ⟨rfl, rfl, rfl⟩
   · obtain ⟨-, x, hx, hxf, -⟩ := live_iff.1 (CapLinkLemmas.live_of_reservedAt hr)
     exact Or.inr ⟨s, _, _, hw, rfl, rfl, rfl, by rw [← deref?_eq, hx]; exact hxf, h⟩
-
-theorem abortCall_filledIn (hw : s.WellFormed) (h : s.abort r = .ok (s', v)) :
-    s'.filledIn = s.filledIn ∨ ∃ p, ∀ q, s'.filledIn q + (if q = p then 1 else 0) = s.filledIn q :=
-  (abortCall_objects hw h).filledIn
 
 /-- `abort` keeps the state well-formed (the shape of `AbortWellFormed`). -/
 theorem abort_wellFormed (hw : s.WellFormed) (h : State.Step .abort s s') : s'.WellFormed :=
