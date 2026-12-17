@@ -18,17 +18,14 @@ composed layer of the objects component that it admits, that it keeps the
 composed state well-formed and its invariants; and, on every reachable
 state, the invariants and the alignment of each transaction with the steps
 of the composed layer of the objects component. This module does not import
-the proofs of the invariants of the entries.
+`Krepi.Proofs.Capabilities.Invariants`, only lemmas that it restates.
 
-A theorem whose proof is `sorry` is planned: `verification/statements.json`
-registers it as `planned` until a proof pull request proves it, and the
-others as `proved`; a proved theorem restates lemmas of the modules
-`Krepi.Proofs.Capabilities.*Lemmas`. No proof module imports this one, so
-that a proved module never imports a planned theorem; lemmas that several
-proof modules share go into modules of their own that hold no registered
-theorem. Mathlib is imported so that the gate counts the heartbeats of each
-theorem. No feature document covers the component, so the theorems name no
-feature ID.
+Every theorem here restates lemmas of the modules
+`Krepi.Proofs.Capabilities.*Lemmas`, which hold the proofs. No proof module
+imports this one; lemmas that several proof modules share go into
+modules of their own that hold no registered theorem. Mathlib is imported so
+that the gate counts the heartbeats of each theorem. No feature document
+covers the component, so the theorems name no feature ID.
 -/
 
 namespace Krepi.Proofs.Capabilities.Composed

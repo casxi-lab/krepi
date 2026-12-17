@@ -23,15 +23,12 @@ functional invariant, from a call whose processes are live; and the two
 measures of termination, of the calls of a revocation and of the steps of a
 teardown.
 
-A theorem whose proof is `sorry` is planned: `verification/statements.json`
-registers it as `planned` until a proof pull request proves it, and the
-others as `proved`; a proved theorem restates lemmas of the modules
-`Krepi.Proofs.Capabilities.*Lemmas`. No proof module imports this one, so
-that a proved module never imports a planned theorem; lemmas that several
-proof modules share go into modules of their own that hold no registered
-theorem. Mathlib is imported so that the gate counts the heartbeats of each
-theorem. No feature document covers the component, so the theorems name no
-feature ID.
+Every theorem here restates lemmas of the modules
+`Krepi.Proofs.Capabilities.*Lemmas`, which hold the proofs. No proof module
+imports this one; lemmas that several proof modules share go into
+modules of their own that hold no registered theorem. Mathlib is imported so
+that the gate counts the heartbeats of each theorem. No feature document
+covers the component, so the theorems name no feature ID.
 -/
 
 namespace Krepi.Proofs.Capabilities.Invariants
