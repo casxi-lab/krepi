@@ -2,6 +2,7 @@ module
 
 public import Krepi.SpecProperties.Capabilities.Properties
 import Mathlib.Util.CountHeartbeats
+import Krepi.Proofs.Capabilities.PropertiesLemmas
 
 /-!
 # Capabilities: proofs of the properties
@@ -25,7 +26,9 @@ open Krepi.SpecProperties.Capabilities
 
 /-- Proves `RightsNeverGrow`. -/
 public theorem rightsNeverGrow : RightsNeverGrow := by
-  sorry
+  exact ⟨fun _ _ _ _ _ _ _ _ h => PropertiesLemmas.derive_rights h,
+    fun _ _ _ _ _ _ h => PropertiesLemmas.copy_rights h,
+    fun _ _ _ _ _ _ _ _ _ h => PropertiesLemmas.reserve_rights h⟩
 
 /-- Proves `RevokeEmptiesSubtree`. -/
 public theorem revokeEmptiesSubtree : RevokeEmptiesSubtree := by
@@ -37,7 +40,7 @@ public theorem writesWithinKeys : WritesWithinKeys := by
 
 /-- Proves `ClosedHandleRefused`. -/
 public theorem closedHandleRefused : ClosedHandleRefused := by
-  sorry
+  exact fun _ _ _ _ h => PropertiesLemmas.close_refused h
 
 /-- Proves `GenerationsGrow`. -/
 public theorem generationsGrow : GenerationsGrow := by
@@ -45,11 +48,12 @@ public theorem generationsGrow : GenerationsGrow := by
 
 /-- Proves `DeletionsBounded`. -/
 public theorem deletionsBounded : DeletionsBounded := by
-  sorry
+  exact ⟨fun _ _ _ _ _ h => PropertiesLemmas.revoke_fc h,
+    fun _ _ _ _ _ h => ⟨(PropertiesLemmas.td_facts h).1, (PropertiesLemmas.td_facts h).2.1⟩⟩
 
 /-- Proves `TeardownClearsBatch`. -/
 public theorem teardownClearsBatch : TeardownClearsBatch := by
-  sorry
+  exact fun _ _ _ _ _ hn h => (PropertiesLemmas.td_facts h).2.2 hn
 
 /-- Proves `CountIsHolders`. -/
 public theorem countIsHolders : CountIsHolders := by

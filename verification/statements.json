@@ -4344,7 +4344,7 @@
       "name": "Krepi.SpecProperties.Capabilities.RightsNeverGrow",
       "theorem": "Krepi.Proofs.Capabilities.Properties.rightsNeverGrow",
       "module": "Krepi.Proofs.Capabilities.Properties",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Capabilities.RevokeEmptiesSubtree",
@@ -4362,7 +4362,7 @@
       "name": "Krepi.SpecProperties.Capabilities.ClosedHandleRefused",
       "theorem": "Krepi.Proofs.Capabilities.Properties.closedHandleRefused",
       "module": "Krepi.Proofs.Capabilities.Properties",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Capabilities.GenerationsGrow",
@@ -4374,13 +4374,13 @@
       "name": "Krepi.SpecProperties.Capabilities.DeletionsBounded",
       "theorem": "Krepi.Proofs.Capabilities.Properties.deletionsBounded",
       "module": "Krepi.Proofs.Capabilities.Properties",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Capabilities.TeardownClearsBatch",
       "theorem": "Krepi.Proofs.Capabilities.Properties.teardownClearsBatch",
       "module": "Krepi.Proofs.Capabilities.Properties",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Capabilities.CountIsHolders",
