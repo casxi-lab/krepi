@@ -4392,133 +4392,133 @@
       "name": "Krepi.SpecTests.Capabilities.HandlesAccepted",
       "theorem": "Krepi.Proofs.Capabilities.Stp.handlesAccepted",
       "module": "Krepi.Proofs.Capabilities.Stp",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecTests.Capabilities.HandlesRejected",
       "theorem": "Krepi.Proofs.Capabilities.Stp.handlesRejected",
       "module": "Krepi.Proofs.Capabilities.Stp",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecTests.Capabilities.RightsAccepted",
       "theorem": "Krepi.Proofs.Capabilities.Stp.rightsAccepted",
       "module": "Krepi.Proofs.Capabilities.Stp",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecTests.Capabilities.RightsRejected",
       "theorem": "Krepi.Proofs.Capabilities.Stp.rightsRejected",
       "module": "Krepi.Proofs.Capabilities.Stp",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecTests.Capabilities.LookupAccepted",
       "theorem": "Krepi.Proofs.Capabilities.Stp.lookupAccepted",
       "module": "Krepi.Proofs.Capabilities.Stp",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecTests.Capabilities.LookupRejected",
       "theorem": "Krepi.Proofs.Capabilities.Stp.lookupRejected",
       "module": "Krepi.Proofs.Capabilities.Stp",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecTests.Capabilities.AttenuationAccepted",
       "theorem": "Krepi.Proofs.Capabilities.Stp.attenuationAccepted",
       "module": "Krepi.Proofs.Capabilities.Stp",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecTests.Capabilities.AttenuationRejected",
       "theorem": "Krepi.Proofs.Capabilities.Stp.attenuationRejected",
       "module": "Krepi.Proofs.Capabilities.Stp",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecTests.Capabilities.DepthAccepted",
       "theorem": "Krepi.Proofs.Capabilities.Stp.depthAccepted",
       "module": "Krepi.Proofs.Capabilities.Stp",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecTests.Capabilities.DepthRejected",
       "theorem": "Krepi.Proofs.Capabilities.Stp.depthRejected",
       "module": "Krepi.Proofs.Capabilities.Stp",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecTests.Capabilities.CloseAccepted",
       "theorem": "Krepi.Proofs.Capabilities.Stp.closeAccepted",
       "module": "Krepi.Proofs.Capabilities.Stp",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecTests.Capabilities.CloseRejected",
       "theorem": "Krepi.Proofs.Capabilities.Stp.closeRejected",
       "module": "Krepi.Proofs.Capabilities.Stp",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecTests.Capabilities.RevokeAccepted",
       "theorem": "Krepi.Proofs.Capabilities.Stp.revokeAccepted",
       "module": "Krepi.Proofs.Capabilities.Stp",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecTests.Capabilities.RevokeRejected",
       "theorem": "Krepi.Proofs.Capabilities.Stp.revokeRejected",
       "module": "Krepi.Proofs.Capabilities.Stp",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecTests.Capabilities.TransferAccepted",
       "theorem": "Krepi.Proofs.Capabilities.Stp.transferAccepted",
       "module": "Krepi.Proofs.Capabilities.Stp",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecTests.Capabilities.TransferRejected",
       "theorem": "Krepi.Proofs.Capabilities.Stp.transferRejected",
       "module": "Krepi.Proofs.Capabilities.Stp",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecTests.Capabilities.TeardownAccepted",
       "theorem": "Krepi.Proofs.Capabilities.Stp.teardownAccepted",
       "module": "Krepi.Proofs.Capabilities.Stp",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecTests.Capabilities.TeardownRejected",
       "theorem": "Krepi.Proofs.Capabilities.Stp.teardownRejected",
       "module": "Krepi.Proofs.Capabilities.Stp",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecTests.Capabilities.CountsAccepted",
       "theorem": "Krepi.Proofs.Capabilities.Stp.countsAccepted",
       "module": "Krepi.Proofs.Capabilities.Stp",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecTests.Capabilities.CountsRejected",
       "theorem": "Krepi.Proofs.Capabilities.Stp.countsRejected",
       "module": "Krepi.Proofs.Capabilities.Stp",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecTests.Capabilities.NoChangeAccepted",
       "theorem": "Krepi.Proofs.Capabilities.Stp.noChangeAccepted",
       "module": "Krepi.Proofs.Capabilities.Stp",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecTests.Capabilities.NoChangeRejected",
       "theorem": "Krepi.Proofs.Capabilities.Stp.noChangeRejected",
       "module": "Krepi.Proofs.Capabilities.Stp",
-      "state": "planned"
+      "state": "proved"
     }
   ]
 }
