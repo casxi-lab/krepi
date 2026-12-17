@@ -7,6 +7,7 @@ import Krepi.Proofs.Capabilities.InstallLemmas
 import Krepi.Proofs.Capabilities.CloseLemmas
 import Krepi.Proofs.Capabilities.DeriveLemmas
 import Krepi.Proofs.Capabilities.ReserveLemmas
+import Krepi.Proofs.Capabilities.RevokeLemmas
 
 /-!
 # Capabilities: proofs of the invariants of the entries
@@ -280,52 +281,52 @@ public theorem closeMovesMatch : CloseMovesMatch :=
   fun _ _ hw hh h => (CloseLemmas.close_holds hw hh h).2.2.2.2.2.2.2.2.2.2
 
 /-- Proves `RevokeWellFormed`. -/
-public theorem revokeWellFormed : RevokeWellFormed := by
-  sorry
+public theorem revokeWellFormed : RevokeWellFormed :=
+  fun _ _ hw h => RevokeLemmas.revoke_wellFormed hw h
 
 /-- Proves `RevokeEpochsMatch`. -/
-public theorem revokeEpochsMatch : RevokeEpochsMatch := by
-  sorry
+public theorem revokeEpochsMatch : RevokeEpochsMatch :=
+  fun _ _ hw hh h => (RevokeLemmas.revoke_holds hw hh h).1
 
 /-- Proves `RevokeObjectsFresh`. -/
-public theorem revokeObjectsFresh : RevokeObjectsFresh := by
-  sorry
+public theorem revokeObjectsFresh : RevokeObjectsFresh :=
+  fun _ _ hw hh h => (RevokeLemmas.revoke_holds hw hh h).2.1
 
 /-- Proves `RevokeRefsFresh`. -/
-public theorem revokeRefsFresh : RevokeRefsFresh := by
-  sorry
+public theorem revokeRefsFresh : RevokeRefsFresh :=
+  fun _ _ hw hh h => (RevokeLemmas.revoke_holds hw hh h).2.2.1
 
 /-- Proves `RevokeLinksMatch`. -/
-public theorem revokeLinksMatch : RevokeLinksMatch := by
-  sorry
+public theorem revokeLinksMatch : RevokeLinksMatch :=
+  fun _ _ hw hh h => (RevokeLemmas.revoke_holds hw hh h).2.2.2.1
 
 /-- Proves `RevokeChildrenListed`. -/
-public theorem revokeChildrenListed : RevokeChildrenListed := by
-  sorry
+public theorem revokeChildrenListed : RevokeChildrenListed :=
+  fun _ _ hw hh h => (RevokeLemmas.revoke_holds hw hh h).2.2.2.2.1
 
 /-- Proves `RevokePathsMatch`. -/
-public theorem revokePathsMatch : RevokePathsMatch := by
-  sorry
+public theorem revokePathsMatch : RevokePathsMatch :=
+  fun _ _ hw hh h => (RevokeLemmas.revoke_holds hw hh h).2.2.2.2.2.1
 
 /-- Proves `RevokeAttenuated`. -/
-public theorem revokeAttenuated : RevokeAttenuated := by
-  sorry
+public theorem revokeAttenuated : RevokeAttenuated :=
+  fun _ _ hw hh h => (RevokeLemmas.revoke_holds hw hh h).2.2.2.2.2.2.1
 
 /-- Proves `RevokeCounted`. -/
-public theorem revokeCounted : RevokeCounted := by
-  sorry
+public theorem revokeCounted : RevokeCounted :=
+  fun _ _ hw hh h => (RevokeLemmas.revoke_holds hw hh h).2.2.2.2.2.2.2.1
 
 /-- Proves `RevokeUsageCovers`. -/
-public theorem revokeUsageCovers : RevokeUsageCovers := by
-  sorry
+public theorem revokeUsageCovers : RevokeUsageCovers :=
+  fun _ _ hw hh h => (RevokeLemmas.revoke_holds hw hh h).2.2.2.2.2.2.2.2.1
 
 /-- Proves `RevokeMarksShaped`. -/
-public theorem revokeMarksShaped : RevokeMarksShaped := by
-  sorry
+public theorem revokeMarksShaped : RevokeMarksShaped :=
+  fun _ _ hw hh h => (RevokeLemmas.revoke_holds hw hh h).2.2.2.2.2.2.2.2.2.1
 
 /-- Proves `RevokeMovesMatch`. -/
-public theorem revokeMovesMatch : RevokeMovesMatch := by
-  sorry
+public theorem revokeMovesMatch : RevokeMovesMatch :=
+  fun _ _ hw hh h => (RevokeLemmas.revoke_holds hw hh h).2.2.2.2.2.2.2.2.2.2
 
 /-- Proves `ReserveWellFormed`. -/
 public theorem reserveWellFormed : ReserveWellFormed :=
@@ -520,8 +521,8 @@ public theorem teardownStepMovesMatch : TeardownStepMovesMatch := by
   sorry
 
 /-- Proves `RevokeTerminates`. -/
-public theorem revokeTerminates : RevokeTerminates := by
-  sorry
+public theorem revokeTerminates : RevokeTerminates :=
+  fun _ _ _ _ hw hh h => RevokeLemmas.revoke_terminates hw hh h
 
 /-- Proves `TeardownTerminates`. -/
 public theorem teardownTerminates : TeardownTerminates := by

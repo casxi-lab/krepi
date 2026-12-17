@@ -3858,73 +3858,73 @@
       "name": "Krepi.SpecProperties.Capabilities.RevokeWellFormed",
       "theorem": "Krepi.Proofs.Capabilities.Invariants.revokeWellFormed",
       "module": "Krepi.Proofs.Capabilities.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Capabilities.RevokeEpochsMatch",
       "theorem": "Krepi.Proofs.Capabilities.Invariants.revokeEpochsMatch",
       "module": "Krepi.Proofs.Capabilities.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Capabilities.RevokeObjectsFresh",
       "theorem": "Krepi.Proofs.Capabilities.Invariants.revokeObjectsFresh",
       "module": "Krepi.Proofs.Capabilities.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Capabilities.RevokeRefsFresh",
       "theorem": "Krepi.Proofs.Capabilities.Invariants.revokeRefsFresh",
       "module": "Krepi.Proofs.Capabilities.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Capabilities.RevokeLinksMatch",
       "theorem": "Krepi.Proofs.Capabilities.Invariants.revokeLinksMatch",
       "module": "Krepi.Proofs.Capabilities.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Capabilities.RevokeChildrenListed",
       "theorem": "Krepi.Proofs.Capabilities.Invariants.revokeChildrenListed",
       "module": "Krepi.Proofs.Capabilities.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Capabilities.RevokePathsMatch",
       "theorem": "Krepi.Proofs.Capabilities.Invariants.revokePathsMatch",
       "module": "Krepi.Proofs.Capabilities.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Capabilities.RevokeAttenuated",
       "theorem": "Krepi.Proofs.Capabilities.Invariants.revokeAttenuated",
       "module": "Krepi.Proofs.Capabilities.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Capabilities.RevokeCounted",
       "theorem": "Krepi.Proofs.Capabilities.Invariants.revokeCounted",
       "module": "Krepi.Proofs.Capabilities.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Capabilities.RevokeUsageCovers",
       "theorem": "Krepi.Proofs.Capabilities.Invariants.revokeUsageCovers",
       "module": "Krepi.Proofs.Capabilities.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Capabilities.RevokeMarksShaped",
       "theorem": "Krepi.Proofs.Capabilities.Invariants.revokeMarksShaped",
       "module": "Krepi.Proofs.Capabilities.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Capabilities.RevokeMovesMatch",
       "theorem": "Krepi.Proofs.Capabilities.Invariants.revokeMovesMatch",
       "module": "Krepi.Proofs.Capabilities.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Capabilities.ReserveWellFormed",
@@ -4218,7 +4218,7 @@
       "name": "Krepi.SpecProperties.Capabilities.RevokeTerminates",
       "theorem": "Krepi.Proofs.Capabilities.Invariants.revokeTerminates",
       "module": "Krepi.Proofs.Capabilities.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Capabilities.TeardownTerminates",
