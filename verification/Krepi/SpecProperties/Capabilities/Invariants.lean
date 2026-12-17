@@ -32,11 +32,11 @@ The invariants are of two kinds:
   children of every capability listed by them (`State.ChildrenListed`); the
   paths, matching those of their live ancestors (`State.PathsMatch`);
   attenuation, kind, object, rights and badge against the nearest live
-  ancestor (`State.Attenuated`); the counts,
-  equal to the filled entries other than replies whose object is live
-  (`State.Counted`); the usage of capability slots of each process, at least
-  its filled entries (`State.UsageCovers`); the marks of revocation, only
-  on usable entries that are not the source of a move
+  ancestor (`State.Attenuated`); the counts, equal to the filled entries
+  other than replies whose object is live (`State.Counted`); the ordinary
+  usage of capability slots of each process, at least its filled entries
+  (`State.UsageCovers`); the marks of revocation, only on usable entries
+  that are not the source of a move
   (`State.MarksShaped`); the moves, each source with its reservation
   (`State.MovesMatch`); and, on the composed layer, the abstract count of
   capability slots of each process, at least its filled entries
@@ -293,17 +293,19 @@ abbrev State.Counted (s : State) : Prop :=
   ∀ q ∈ Pool.all, ∀ i < s.objects.capacity q, s.countAt q i = s.holders q i
 
 /-- The filled entries of table `p` against the usage of capability slots of
-the record of its process slot, ordinary and control together: at most that
-usage, and none where the pool has no slot. -/
+the record of its process slot in the ordinary class, the class of the charge
+of an entry and of its credit: at most that usage, and none where the pool
+has no slot. -/
 def State.usageOk (s : State) (p : Nat) : Bool :=
   match s.objects.slot? .process p with
-  | some sl => decide (s.filledIn p ≤ (sl.record.get .capabilitySlots).used)
+  | some sl => decide (s.filledIn p ≤ (sl.record.get .capabilitySlots).ordinary.toNat)
   | none => s.filledIn p == 0
 
 /-- **Usage of capability slots** (`Capability counts`, the charge). The
-usage of capability slots of the record of each process slot is at least the
-filled entries of its table: each filled entry was charged, and the boot of
-the root and the creations charge the first capabilities as well. -/
+ordinary usage of capability slots of the record of each process slot is at
+least the filled entries of its table: each filled entry was charged in the
+ordinary class, and the boot of the root and the creations charge the first
+capabilities there as well; so the credit of a deletion does not fail. -/
 abbrev State.UsageCovers (s : State) : Prop := ∀ p < s.tables.length, s.usageOk p = true
 
 /-- **Marks** (`Derivation links`, `revocation`; `Revocation`). An entry is
