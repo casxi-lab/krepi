@@ -18,7 +18,8 @@ composed layer of the objects component that it admits, that it keeps the
 composed state well-formed and its invariants; and, on every reachable
 state, the invariants and the alignment of each transaction with the steps
 of the composed layer of the objects component. This module does not import
-`Krepi.Proofs.Capabilities.Invariants`, only lemmas that it restates.
+`Krepi.Proofs.Capabilities.Invariants`, only the helper modules whose lemmas
+it restates.
 
 Every theorem here restates lemmas of the modules
 `Krepi.Proofs.Capabilities.*Lemmas`, which hold the proofs. No proof module

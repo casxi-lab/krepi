@@ -20,7 +20,7 @@ the transitions of the composed layer share:
   (`update_of_live`, `update_of_not_live`);
 - references: the reference of a cell names it (`deref?_cell_ref`), a live
   reference is the reference of a filled cell (`live_cell`), and the
-  references of the slot of a table (`ref_names`);
+  references of the slot of a table (`cell_ref_names`);
 - counts over the cells as sums over the tables (`countP_cells`), after one
   entry is replaced (`sum_countP_setEntry`), and the filled entries
   (`filledCount_eq`, `filledIn_setEntry`), the holders of a slot

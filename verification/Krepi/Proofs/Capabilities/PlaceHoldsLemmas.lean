@@ -17,9 +17,9 @@ is `childState` (`linked_eq`), and the premises that `derive`, `copy` and
 `reserve` establish before they call it give those of a child
 (`placeChild_child`): an empty target slot that has not retired, a filled
 capability (usable, or reserved for a copy or a move), with an object that
-resolves, a
-path of the parent followed by the live references of its path, and the
-kind, the object, rights within those and a badge allowed by the parent. So
+resolves, a path of the parent followed by the live references of its path,
+and the kind, the object, rights within those and a badge allowed by the
+parent. So
 `place` of a usable child or a reservation for a copy keeps every functional
 invariant (`placeChild_holds`); for a reservation for a move it keeps all but
 the moves, which hold once the source names the reservation; it

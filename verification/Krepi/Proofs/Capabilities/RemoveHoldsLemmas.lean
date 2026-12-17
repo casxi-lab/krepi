@@ -12,12 +12,13 @@ import Krepi.Proofs.Objects.WriteSetLemmas
 # Capabilities: `State.remove`
 
 The deletion of a filled entry keeps the state well-formed
-(`remove_wellFormed`) and every functional invariant (`remove_holds`, where
-the moves need to match only at the other entries); it removes one filled
-entry from its table (`remove_filledIn`, `remove_filledCount`), marks none
-(`remove_markedCount`), and changes the object table by the credit of one
-capability slot and, at the last capability of an endpoint or a notification,
-its release (`remove_objects`). A slot without a filled entry is kept.
+(`remove_wellFormed`) and every functional invariant (`remove_holds`;
+`remove_holds_of` needs the moves to match only at the other entries); it
+removes one filled entry from its table (`remove_filledIn`,
+`remove_filledCount`), marks none (`remove_markedCount`), and changes the
+object table by the credit of one capability slot and, at the last
+capability of an endpoint or a notification, its release
+(`remove_objects`). A slot without a filled entry is kept.
 
 Mathlib is imported so that the gate counts the heartbeats of each theorem.
 -/
