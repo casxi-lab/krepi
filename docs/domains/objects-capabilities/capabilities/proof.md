@@ -457,11 +457,11 @@ before the target is registered as formal.
   composed layer charges the first capabilities of the boot of the root, a
   creation and a spawn without filling an entry, and the steps of a
   teardown clear the table four slots at a time while no composer fills an
-  entry of it. The specification of the creation component is to align the
-  first capabilities ([dependencies](specification.md#dependencies)), and
-  the composition of the steps by the destruction of a process is carried
-  by the proof of object lifetimes, waits and sequential composition by
-  release 0.2.
+  entry of it. All three are carried by the proof of object lifetimes,
+  waits and sequential composition by release 0.2, which composes the
+  steps by the destruction of a process and takes as its premise the
+  alignment of the first capabilities by the specification of the creation
+  component ([dependencies](specification.md#dependencies)).
 - **The reclamation of other kinds.** That no count holds back the
   reclamation of a process, a thread or a device grant
   ([CAPS-R10](requirements.md#caps-r10)): the lifecycle component and the

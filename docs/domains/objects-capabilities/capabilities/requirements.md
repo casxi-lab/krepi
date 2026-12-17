@@ -291,7 +291,9 @@ survives the teardown of the other table.
 - **Specification.** [CAPS-R09](specification.md#caps-r09) of the
   specification.
 - **Proof path.** The target `capabilities`, registered as planned
-  ([proof path](proof.md#capabilities)).
+  ([proof path](proof.md#capabilities)); that the last step leaves the
+  table empty and the process counting no capability slot is not proved
+  here ([not proved](proof.md#not-proved)).
 - **Evidence.** The frozen vectors `caps-lifetime-4`, `caps-lifetime-6`,
   `caps-endpoint-lifetime-5` and `caps-transfer-6` as host tests, and the
   host tests of teardown of the [contract](contract.md#testing-obligations).
@@ -318,9 +320,9 @@ capability.
   specification, with its composed layer.
 - **Proof path.** The target `capabilities`, registered as planned
   ([proof path](proof.md#capabilities)); the alignment of the counts is a
-  statement of the composed layer, which no target refines, and the
-  reclamation of other kinds is not proved here
-  ([not proved](proof.md#not-proved)).
+  statement of the composed layer, which no target refines, and that the
+  charge never fails and the reclamation of other kinds are not proved
+  here ([not proved](proof.md#not-proved)).
 - **Evidence.** The frozen vectors `caps-endpoint-admission-1`,
   `caps-endpoint-admission-4`, `caps-endpoint-lifetime-3` and
   `caps-endpoint-lifetime-4` as host tests, and the property test of the
