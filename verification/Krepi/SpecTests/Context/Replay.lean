@@ -24,17 +24,19 @@ that its call reads, in this order and each once:
   of the layout, and the value of `x` or `q` a list;
 - `code=` and `stack=` the code range and the stack range,
   `<start>+<length>`, that the test gives `Bounds::new`;
-- `do=` the earlier calls of the test on the context, joined by `;`, each
-  run on the context that the calls before it left;
+- `do=` the earlier calls of the test on the context, each `validate` or a
+  write entry, joined by `;`, each run on the context that the calls before
+  it left;
 - `call=` the call of the case.
 
 So `new` and `layout` read `call=` alone, `value` and `copy` `context=` and
 `call=`, and `validate` and the write entries `context=`, `code=`,
 `stack=`, `do=` when the case has earlier calls, and `call=`. A value is
 `0x` and lowercase hexadecimal digits without a leading zero, zero as
-`0x0`; a list is the values of `x0` to `x30` or of `q0` to `q31` joined by
-`,`, where `<value>*<n>` stands for a run of `n`, at least 2 and written in
-decimal without a leading zero, equal values, and the canonical form writes
+`0x0`, and fits in 64 bits or, for a vector register, in 128; a list is
+the values of `x0` to `x30` or of `q0` to `q31` joined by `,`, where
+`<value>*<n>` stands for a run of `n` equal values, `n` at least 2 and
+written in decimal without a leading zero, and the canonical form writes
 every run of at least 2 equal values so.
 
 A call is `new(<entry>,<sp>)`, `Context::new`; `validate`, `Bounds::new` on
@@ -488,7 +490,6 @@ indentation after it are not part of the string. -/
   code=0x10000000+0x1000 stack=0x10003000+0x1000 call=set_return_registers(0x9,0x9,0x9,0x9,0x9,\
   0x9)" ==
   "err=ProgramCounter"
-
 
 /-! ## Inputs that cannot be read
 

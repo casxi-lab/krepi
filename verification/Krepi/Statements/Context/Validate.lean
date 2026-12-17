@@ -15,9 +15,9 @@ function of `Krepi.Spec.Context` through the representation of
 included. None of the three writes.
 
 - `Context::new` and `Bounds::new` build a value from their arguments alone
-  and take no premise: `Bounds::new` checks each end with `checked_add`, so
-  it refuses a range that leaves 64 bits, as the specification does on
-  `Nat`.
+  and take no premise of the proof path: `Bounds::new` checks each end with
+  `checked_add`, so it refuses a range that leaves 64 bits, as the
+  specification does on `Nat`.
 - `validate` takes `Bounds.WellFormed` of its bounds, the first premise of
   the proof path, which `Bounds::new` establishes and the private fields of
   `Bounds` keep: the end of each range then fits in 64 bits, so the ends

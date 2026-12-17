@@ -66,7 +66,7 @@ def Context.withResults (c : Context) (vs : List UInt64) : Context :=
 
 /-! ## Errors -/
 
-/-- The errors of `ContextError`, in the order of the rules 1 to 5 of
+/-- The errors of `context::ContextError`, in the order of the rules 1 to 5 of
 `Validation` that give them. -/
 inductive Error where
   /-- Rule 1, of `Bounds::new`: the code range. -/
