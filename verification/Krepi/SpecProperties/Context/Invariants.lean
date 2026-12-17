@@ -135,17 +135,21 @@ open Krepi.Spec.Context
 
 Each check agrees with its invariant on every value. -/
 
-/-- `Bounds.checkWellFormed` decides `Bounds.WellFormed`. -/
+/-- `Bounds.checkWellFormed` decides `Bounds.WellFormed`.
+Feature: `krepi.kernel.context`. -/
 def CheckBoundsWellFormed : Prop := ∀ b : Bounds, b.checkWellFormed = true ↔ b.WellFormed
 
-/-- `Context.checkWellFormed` decides `Context.WellFormed`. -/
+/-- `Context.checkWellFormed` decides `Context.WellFormed`.
+Feature: `krepi.kernel.context`. -/
 def CheckContextWellFormed : Prop :=
   ∀ (c : Context) (b : Bounds), c.checkWellFormed b = true ↔ c.WellFormed b
 
-/-- `Cpu.checkFpWindow` decides `Cpu.FpWindow`. -/
+/-- `Cpu.checkFpWindow` decides `Cpu.FpWindow`.
+Feature: `krepi.kernel.context`. -/
 def CheckFpWindow : Prop := ∀ (T : Nat) (s : Cpu T), s.checkFpWindow = true ↔ s.FpWindow
 
-/-- `Cpu.checkTlsRo` decides `Cpu.TlsRo`. -/
+/-- `Cpu.checkTlsRo` decides `Cpu.TlsRo`.
+Feature: `krepi.kernel.context`. -/
 def CheckTlsRo : Prop := ∀ (T : Nat) (s : Cpu T), s.checkTlsRo = true ↔ s.TlsRo
 
 /-! ## Establishment
@@ -157,22 +161,26 @@ well-formed exactly when its entry and its stack pointer meet rules 3 and 4.
 The cold entry establishes the two invariants of the CPU, before any entry
 from EL0. -/
 
-/-- The bounds of `Bounds::new` are well-formed. -/
+/-- The bounds of `Bounds::new` are well-formed.
+Feature: `krepi.kernel.context`. -/
 def BoundsNewWellFormed : Prop :=
   ∀ (cs cl ss sl : UInt64) (b : Bounds), Bounds.new cs cl ss sl = .ok b → b.WellFormed
 
 /-- `Context::new(entry, sp)` gives a well-formed frame against `b` exactly
-when `entry` meets rule 3 and `sp` rule 4. -/
+when `entry` meets rule 3 and `sp` rule 4.
+Feature: `krepi.kernel.context`. -/
 def NewWellFormed : Prop :=
   ∀ (entry sp : UInt64) (b : Bounds), (Context.new entry sp).WellFormed b ↔ PcRule b entry ∧ SpRule b sp
 
-/-- The state after the cold entry keeps the FP window. -/
+/-- The state after the cold entry keeps the FP window.
+Feature: `krepi.kernel.context`. -/
 def ColdEntryFpWindow : Prop :=
   ∀ (T : Nat) (regs : UserRegs) (cpacr : UInt64) (current : Fin T) (saved : Vector Context T),
     (Cpu.coldEntry regs cpacr current saved).FpWindow
 
 /-- The state after the cold entry keeps `TPIDRRO_EL0` of the current
-thread. -/
+thread.
+Feature: `krepi.kernel.context`. -/
 def ColdEntryTlsRo : Prop :=
   ∀ (T : Nat) (regs : UserRegs) (cpacr : UInt64) (current : Fin T) (saved : Vector Context T),
     (Cpu.coldEntry regs cpacr current saved).TlsRo
@@ -189,22 +197,26 @@ the others are those of the entry and the return of the address-space
 component, of EL0 and of the kernel, which `Cpu.step` admits each in its
 phase. -/
 
-/-- The save keeps the FP window. -/
+/-- The save keeps the FP window.
+Feature: `krepi.kernel.context`. -/
 def SaveFpWindow : Prop := ∀ (T : Nat) (s : Cpu T), s.FpWindow → s.save.FpWindow
 
-/-- The restore keeps the FP window. -/
+/-- The restore keeps the FP window.
+Feature: `krepi.kernel.context`. -/
 def RestoreFpWindow : Prop :=
   ∀ (T : Nat) (s : Cpu T) (t : Fin T) (b : Bounds) (s' : Cpu T),
     s.FpWindow → s.restore t b = .ok s' → s'.FpWindow
 
 /-- The save at an entry keeps `TPIDRRO_EL0` of the current thread: the
 saved context then holds the value of the register, which the save does
-not store. -/
+not store.
+Feature: `krepi.kernel.context`. -/
 def SaveTlsRo : Prop :=
   ∀ (T : Nat) (s : Cpu T), s.phase = .entryWindow → s.TlsRo →
     s.save.TlsRo ∧ (s.save.saved[s.current]).tpidrro = s.regs.tpidrro
 
-/-- The restore keeps `TPIDRRO_EL0` of the current thread. -/
+/-- The restore keeps `TPIDRRO_EL0` of the current thread.
+Feature: `krepi.kernel.context`. -/
 def RestoreTlsRo : Prop :=
   ∀ (T : Nat) (s : Cpu T) (t : Fin T) (b : Bounds) (s' : Cpu T),
     s.TlsRo → s.restore t b = .ok s' → s'.TlsRo
@@ -212,7 +224,8 @@ def RestoreTlsRo : Prop :=
 /-- Every step of a run keeps the FP window: the exception and the `ERET`
 move the CPU between EL0 and a window, both with FPEN `0b11`; the save and
 the restore set FPEN for the phase that they enter; and EL0 and the steps
-of the kernel keep the phase and write no bit of `CPACR_EL1`. -/
+of the kernel keep the phase and write no bit of `CPACR_EL1`.
+Feature: `krepi.kernel.context`. -/
 def StepFpWindow : Prop :=
   ∀ (T : Nat) (s : Cpu T) (st : Step T) (s' : Cpu T),
     s.FpWindow → s.step st = some s' → s'.FpWindow
@@ -222,7 +235,8 @@ cannot write the register (lines 259 to 261), the exception and the `ERET`
 change no register of the model, the restore loads it from the saved
 context of the thread that it makes current, and the save and the steps of
 the kernel end at EL1 outside the windows, where the invariant asks
-nothing. -/
+nothing.
+Feature: `krepi.kernel.context`. -/
 def StepTlsRo : Prop :=
   ∀ (T : Nat) (s : Cpu T) (st : Step T) (s' : Cpu T),
     s.TlsRo → s.step st = some s' → s'.TlsRo
@@ -237,23 +251,27 @@ restore changes no saved context, and the context that it loads is a
 well-formed frame. `Bounds::new` and `Context::new` are in the group of
 establishment; `validate` writes nothing. -/
 
-/-- A context that `set_return_values` gives is a well-formed frame. -/
+/-- A context that `set_return_values` gives is a well-formed frame.
+Feature: `krepi.kernel.context`. -/
 def SetReturnValuesWellFormed : Prop :=
   ∀ (c : Context) (b : Bounds) (x0 x1 : UInt64) (c' : Context),
     c.setReturnValues b x0 x1 = .ok c' → c'.WellFormed b
 
-/-- A context that `set_return_registers` gives is a well-formed frame. -/
+/-- A context that `set_return_registers` gives is a well-formed frame.
+Feature: `krepi.kernel.context`. -/
 def SetReturnRegistersWellFormed : Prop :=
   ∀ (c : Context) (b : Bounds) (values : Vector UInt64 6) (c' : Context),
     c.setReturnRegisters b values = .ok c' → c'.WellFormed b
 
-/-- The save keeps the frame of every saved context well-formed. -/
+/-- The save keeps the frame of every saved context well-formed.
+Feature: `krepi.kernel.context`. -/
 def SaveWellFormed : Prop :=
   ∀ (T : Nat) (s : Cpu T) (i : Fin T) (b : Bounds),
     (s.saved[i]).WellFormed b → (s.save.saved[i]).WellFormed b
 
 /-- The restore changes no saved context, and the context that it loads is a
-well-formed frame against the bounds that it was given. -/
+well-formed frame against the bounds that it was given.
+Feature: `krepi.kernel.context`. -/
 def RestoreWellFormed : Prop :=
   ∀ (T : Nat) (s : Cpu T) (t : Fin T) (b : Bounds) (s' : Cpu T),
     s.restore t b = .ok s' → s'.saved = s.saved ∧ (s'.saved[t]).WellFormed b

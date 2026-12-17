@@ -9,7 +9,7 @@ states them:
 
 - the saved context `Context` of one thread, with the nine fields of the
   table of `Layout` (`Terms`, `Layout`);
-- the five errors of `context::Error`, in the order of the rules of
+- the five errors of `ContextError`, in the order of the rules of
   `Validation` that give them;
 - the value type `Bounds`, the code range and the stack range of a thread
   (`Terms`), whose entry `Bounds::new` is in
@@ -66,7 +66,7 @@ def Context.withResults (c : Context) (vs : List UInt64) : Context :=
 
 /-! ## Errors -/
 
-/-- The errors of `context::Error`, in the order of the rules 1 to 5 of
+/-- The errors of `context::ContextError`, in the order of the rules 1 to 5 of
 `Validation` that give them. -/
 inductive Error where
   /-- Rule 1, of `Bounds::new`: the code range. -/

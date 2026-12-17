@@ -320,7 +320,7 @@ the contract requires.
 ### Vector notation
 
 An input of the vector file is fields separated by single spaces, of which
-a case gives those that its call reads:
+a case gives those that its call reads, in this order and each once:
 
 - `context=` the saved context of the test: `new(<entry>,<sp>)`, the
   context of `Context::new`, followed by `;` and `<field>=<value>` for each
@@ -328,16 +328,18 @@ a case gives those that its call reads:
   the layout, and the value of `x` or `q` a list;
 - `code=` and `stack=` the ranges that the test gives `Bounds::new`, each
   `<start>+<length>`;
-- `do=` the earlier calls of the test on the context, joined by `;`, each on
-  the context that the calls before it left; a case without one has none;
+- `do=` the earlier calls of the test on the context, each `validate` or a
+  write entry, joined by `;`, each on the context that the calls before it
+  left; a case without one has none;
 - `call=` the call of the case.
 
-A value is `0x` and lowercase hexadecimal digits, and zero, which the
-contract's notation also writes as 0, is `0x0`, as in the other vector
-files. A list is the values of `x0` to `x30` or of `q0` to `q31` joined by
-`,`, where `<value>*<n>` stands for a run of `n` equal values, and the
-canonical form writes every run of at least 2 equal values so: the initial
-`x` is `0x0*31`.
+A value is `0x` and lowercase hexadecimal digits without a leading zero,
+and zero, which the contract's notation also writes as 0, is `0x0`, as in
+the other vector files. A list is the values of `x0` to `x30` or of `q0` to
+`q31` joined by `,`, where `<value>*<n>` stands for a run of `n` equal
+values, `n` at least 2 and in decimal digits without a leading zero, and
+the canonical form writes every run of at least 2 equal values so: the
+initial `x` is `0x0*31`.
 
 The calls are `new(<entry>,<sp>)`; `validate`, which is `Bounds::new` with
 `code=` and `stack=` and then `validate` of the context with the bounds, as
@@ -354,8 +356,20 @@ the order of the layout; `validate` gives nothing after `ok`; `layout` gives
 `size=` and `align=` and then the offset of each field by its name, in the
 order of the layout table, with `q_bytes=` after `q=`, all in decimal, since
 they count bytes; `copy` gives the vector registers, FPCR and FPSR of the
-original and of the copy, `original.q=` to `copy.fpsr=`. An input that
-cannot be read gives `malformed`.
+original and of the copy, `original.q=` to `copy.fpsr=`.
+
+An input that cannot be read gives `malformed`, as the host tests read the
+vector file. An input can be read when it holds exactly the fields that its
+call reads, in the order above and each once: `call=` alone for `new` and
+`layout`, `context=` and `call=` for `value` and `copy`, and `context=`,
+`code=`, `stack=`, `do=` when the case has earlier calls, and `call=` for
+`validate` and the write entries; when each value and each count has no
+leading zero, each count is at least 2, each value fits in 64 bits or, for
+a vector register, in 128, and each list holds the values of its registers
+and no more; and when each call has the arguments of its form, `()` being
+one empty argument. The input is read whole, the calls of `do=` and of
+`call=` among it, before any call is made, so an input that cannot be read
+is `malformed` also when `Bounds::new` refuses its ranges.
 
 Each case of `cx-13` writes, from the initial context, every field of its
 turn, and reads the context back as a value; the second case of `cx-25`
@@ -374,12 +388,12 @@ Of the 29 vectors of [legacy test vectors](contract.md#legacy-test-vectors),
 
 A comment of the vector file names each vector, with the reason for one
 without a case and the part of one replayed in part. The replay module
-checks with `#guard` at least one case of each vector with cases, and the
-driver of `cargo xtask formal vectors` replays the whole file through the
-same `replay` once the contract names the replay module. The host tests
-that write their results belong to the implementation, so until then the
-block names the vector file alone and the command reports the component as
-not compared.
+checks with `#guard` at least one case of each vector that has cases, and
+inputs that cannot be read, each `malformed`; the whole file is replayed
+through the same `replay` by the driver of
+`cargo xtask formal vectors`, which compares each output with the output
+that the host tests of the implementation, which read the inputs in the
+same way, write for the same vector.
 
 ## Contract correspondence
 

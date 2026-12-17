@@ -74,7 +74,8 @@ each next field starts where the one before it ends, and the last ends at
 816, a multiple of the alignment 16, so that no two fields share a byte and
 no byte is left over; each field has the bytes of its registers, 31 of 8
 bytes for `x` and 32 of 16 bytes for `q`, as many as the fields of a
-`Context` hold, and lies on the size of its register. -/
+`Context` hold, and lies on the size of its register.
+Feature: `krepi.kernel.context`. -/
 def LayoutContiguous : Prop :=
   Field.all.head?.map Field.offset = some 0 ∧
   (∀ p ∈ Field.all.zip Field.all.tail, p.2.offset = p.1.offset + p.1.bytes) ∧
@@ -88,7 +89,8 @@ thread `t` the initial context of `Context::new`, its first return loads
 the registers of that context, 0 in the vector registers and the TLS
 registers and the defaults in FPCR and FPSR, whatever the slot of `t` held
 before and whatever other threads ran or the kernel wrote of other threads
-in between (`new-context-clear`). -/
+in between (`new-context-clear`).
+Feature: `krepi.kernel.context`. -/
 def InitialContextClear : Prop :=
   ∀ (T : Nat) (s s' : Cpu T) (t : Fin T) (entry sp : UInt64) (middle : List (Step T)) (b : Bounds),
     (∀ st ∈ middle, st.LeavesThread t) →
@@ -96,7 +98,8 @@ def InitialContextClear : Prop :=
 
 /-- **`Bounds::new` is exact.** It gives `CodeRange` when rule 1 fails,
 otherwise `StackRange` when rule 2 fails, and otherwise the bounds of its
-four values. -/
+four values.
+Feature: `krepi.kernel.context`. -/
 def BoundsNewExact : Prop :=
   ∀ cs cl ss sl : UInt64,
     (¬ CodeRule cs cl → Bounds.new cs cl ss sl = .error .codeRange) ∧
@@ -107,7 +110,8 @@ def BoundsNewExact : Prop :=
 otherwise `StackPointer` when rule 4 fails, otherwise `Pstate` when rule 5
 fails, and passes a well-formed frame. The rules read `elr`, `sp`, `spsr`
 and the bounds, so the result depends on no other field: the general
-registers and the TLS registers are opaque values. -/
+registers and the TLS registers are opaque values.
+Feature: `krepi.kernel.context`. -/
 def ValidateExact : Prop :=
   ∀ (c : Context) (b : Bounds),
     (¬ PcRule b c.elr → c.validate b = .error .programCounter) ∧
@@ -118,7 +122,8 @@ def ValidateExact : Prop :=
 /-- **A refused context is not restored.** A return of thread `t` with the
 bounds `b` restores its saved context only when that is a well-formed frame
 against `b`, and when `validate` refuses the context the return does not
-take place, so the thread does not reach EL0 by it. -/
+take place, so the thread does not reach EL0 by it.
+Feature: `krepi.kernel.context`. -/
 def RestoreOnlyValidated : Prop :=
   ∀ (T : Nat) (s : Cpu T) (t : Fin T) (b : Bounds),
     (∀ s', s.step (.restore t b) = some s' → (s.saved[t]).WellFormed b) ∧
@@ -128,7 +133,8 @@ def RestoreOnlyValidated : Prop :=
 Each fails exactly when `validate` with its bounds fails, with that error
 and no context, so a refused call changes no field; each succeeds when
 `validate` passes, and then writes its values to `x0` and `x1`, or `x0` to
-`x5`, and keeps every other field. -/
+`x5`, and keeps every other field.
+Feature: `krepi.kernel.context`. -/
 def ResultsWriteOnlyResultRegisters : Prop :=
   (∀ (c : Context) (b : Bounds) (x0 x1 : UInt64),
     (∀ e, c.setReturnValues b x0 x1 = .error e ↔ c.validate b = .error e) ∧
@@ -146,7 +152,8 @@ return.** A thread that runs at EL0 with the registers `s.regs`, and whose
 (`InvariantsOnEveryRun`), takes an exception, is saved, and is returned to
 after any steps that leave it alone: other threads run, and results are
 written into its saved context. At EL0 again it finds every one of these
-registers as it left them, bit for bit. -/
+registers as it left them, bit for bit.
+Feature: `krepi.kernel.context`. -/
 def ReturnRestoresUserState : Prop :=
   ∀ (T : Nat) (s s' : Cpu T) (middle : List (Step T)) (b : Bounds),
     s.phase = .el0 → s.TlsRo → (∀ st ∈ middle, st.LeavesThread s.current) →
@@ -157,7 +164,8 @@ def ReturnRestoresUserState : Prop :=
 from the cold entry, the FP window and `TPIDRRO_EL0` of the current thread
 hold; at EL1 outside the FP window an FP/SIMD instruction traps with the
 exception class `0x07`, at EL0 none traps; and `CPACR_EL1` keeps every bit
-outside FPEN that the cold entry left. -/
+outside FPEN that the cold entry left.
+Feature: `krepi.kernel.context`. -/
 def InvariantsOnEveryRun : Prop :=
   ∀ (T : Nat) (regs : UserRegs) (cpacr : UInt64) (current : Fin T) (saved : Vector Context T)
     (steps : List (Step T)) (s' : Cpu T),

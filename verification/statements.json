@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "hash": "aacff7e2cdaf5984e95f595ea8f086a261b1571c",
+  "hash": "18fb7fec26fa85a23d82b5ba0f166f2beb65803f",
   "statements": [
     {
       "name": "Krepi.SpecProperties.Fdt.CheckFdtWellFormed",
@@ -2713,6 +2713,36 @@
       "theorem": "Krepi.Proofs.Context.Stp.fpTrapsAtEl1AfterEntry",
       "module": "Krepi.Proofs.Context.Stp",
       "state": "proved"
+    },
+    {
+      "name": "Krepi.Statements.Context.ContextNew",
+      "theorem": "Krepi.Proofs.Context.Refinement.Validate.contextNew",
+      "module": "Krepi.Proofs.Context.Refinement.Validate",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.Statements.Context.BoundsNew",
+      "theorem": "Krepi.Proofs.Context.Refinement.Validate.boundsNew",
+      "module": "Krepi.Proofs.Context.Refinement.Validate",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.Statements.Context.ContextValidate",
+      "theorem": "Krepi.Proofs.Context.Refinement.Validate.contextValidate",
+      "module": "Krepi.Proofs.Context.Refinement.Validate",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.Statements.Context.ContextSetReturnValues",
+      "theorem": "Krepi.Proofs.Context.Refinement.Results.contextSetReturnValues",
+      "module": "Krepi.Proofs.Context.Refinement.Results",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.Statements.Context.ContextSetReturnRegisters",
+      "theorem": "Krepi.Proofs.Context.Refinement.Results.contextSetReturnRegisters",
+      "module": "Krepi.Proofs.Context.Refinement.Results",
+      "state": "planned"
     },
     {
       "name": "Krepi.SpecProperties.BudgetLedger.NewWellFormed",

@@ -407,11 +407,11 @@ the lines whose id starts with the id of the vector and a dot, one line for
 each case, `<vector>.<n>` from 1 in the order of the test, where a case is
 one call of an entry of this page that the test makes, with the output that
 it asserts. The expected outputs below are the assertions of the test
-bodies. The vector file is the one that the block below names; the replay
-is named once the host tests write their results.
+bodies. The block names the vector file and replay module.
 
 ```vectors
 vectors = "verification/vectors/boot-platform/context.vectors"
+replay = "Krepi.SpecTests.Context.Replay"
 ```
 
 | File | Vectors |
