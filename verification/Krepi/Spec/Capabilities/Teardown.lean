@@ -33,7 +33,7 @@ ancestors in other tables, and an entry that is in the subtree of a
 revocation pending elsewhere is closed all the same. The contract has every
 slot of the table empty or retired after the last step, and the capability
 slots of the process count no usage; the specification states that a step
-whose batch holds no pending target leaves no capability in its batch, and
+with no pending target among its slots leaves no capability in them, and
 that the steps end. That the table stays empty rests on the composers, which
 fill no entry of a dying table, and that the usage is 0 on the alignment of
 the first capabilities of a process by the creation component.
