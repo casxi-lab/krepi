@@ -435,6 +435,19 @@ before the target is registered as formal.
   the waits, IPC and device-authority components', carried by the same
   proof by release 0.2; the completion of a TLB invalidation on other CPUs
   by the proof of the SMP primitives and of the concurrency backend.
+- **The usage of capability slots.** That the charge of a capability slot
+  never fails ([CAPS-R10](requirements.md#caps-r10)), and that after the
+  last step of a teardown the table holds no capability and the process
+  counts no capability slot ([CAPS-R09](requirements.md#caps-r09)): the
+  invariants bound the usage of capability slots from below only, the
+  composed layer charges the first capabilities of the boot of the root, a
+  creation and a spawn without filling an entry, and the steps of a
+  teardown clear the table batch by batch while no composer fills an entry
+  of it. The specification of the creation component is to align the first
+  capabilities ([dependencies](specification.md#dependencies)), and the
+  composition of the steps by the destruction of a process is carried by
+  the proof of object lifetimes, waits and sequential composition by
+  release 0.2.
 - **The reclamation of other kinds.** That no count holds back the
   reclamation of a process, a thread or a device grant
   ([CAPS-R10](requirements.md#caps-r10)): the lifecycle component and the

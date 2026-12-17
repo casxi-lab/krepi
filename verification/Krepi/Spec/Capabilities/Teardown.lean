@@ -30,9 +30,13 @@ write, and takes the slots from `next` up to, but not including,
 Deleting an entry moves its children into its place, so the capabilities that
 the dying process gave to other processes keep their rights and their
 ancestors in other tables, and an entry that is in the subtree of a
-revocation pending elsewhere is closed all the same. After the last step
-every slot of the table is empty or retired, and the capability slots of the
-process count no usage.
+revocation pending elsewhere is closed all the same. The contract has every
+slot of the table empty or retired after the last step, and the capability
+slots of the process count no usage; the specification states that a step
+whose batch holds no pending target leaves no capability in its batch, and
+that the steps end. That the table stays empty rests on the composers, which
+fill no entry of a dying table, and that the usage is 0 on the alignment of
+the first capabilities of a process by the creation component.
 
 Write sets: the items of the deletions of at most `REVOKE_BATCH` entries, with
 the process slot of the dying table once, or the items of one step of a

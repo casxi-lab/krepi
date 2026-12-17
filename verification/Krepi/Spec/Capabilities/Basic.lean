@@ -97,11 +97,16 @@ def Rights.wellFormed (m : Nat) : Bool := m != 0 && m < 32
 of `Errors`, in its order, and `object`, an error of an entry of the objects
 component other than those three that an entry of this component meets in its
 write phase and returns as it is: `QuotaExceeded` of the charge of a
-capability slot, which an empty target slot excludes, and `InvalidState` of a
-credit or of a release, which the states of the kernel exclude (`Check and
-execute`). The other errors of the write phase, `WriteSetFull` of a stage and
-`InjectedFault`, are not modelled: the write sets stay within $W$, and fault
-injection is a feature of test builds. -/
+capability slot, and `InvalidState` of a credit or of a release (`Check and
+execute`). The contract has the charge never fail, since the limit of
+capability slots is the size of the table and the target slot is empty; the
+specification does not state that, since its invariants bound the usage of
+capability slots from below only and the composed layer charges the first
+capabilities without filling an entry. The invariants exclude
+`InvalidState` of the credit of a capability slot, and the states of the
+kernel that of a release. The other errors of the write phase,
+`WriteSetFull` of a stage and `InjectedFault`, are not modelled: the write
+sets stay within $W$, and fault injection is a feature of test builds. -/
 inductive CapabilityError where
   | invalidConfiguration
   | invalidRights

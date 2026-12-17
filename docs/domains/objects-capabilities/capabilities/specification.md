@@ -397,7 +397,11 @@ arguments and admits sequences that the composers never make; the boot of
 the root, a creation and a spawn charge capability slots for the first
 capabilities of their objects without filling an entry here, which the
 specification of the creation component is to align with `install`,
-`reserve` and `commit` ([Dependencies](#dependencies)). Rights, the states
+`reserve` and `commit` ([Dependencies](#dependencies)). Until then the
+usage of capability slots of a process can exceed its filled entries: the
+charge of an entry into an empty slot can fail with `QuotaExceeded`, and
+the last step of a teardown can leave the process counting capability
+slots. Rights, the states
 of the lifetime of a process, waits, IPC and the drains of device grants
 are not modelled. The transitions are not entries of the target
 `capabilities`: no code refines them here
@@ -611,7 +615,7 @@ states it; the other rows remain readings of the specification.
 | An entry is one structure of its eight fields, its five link fields and its mark; its `rights` hold the mask in 8 bits, its generation is held in 64 bits and the entries write at most $2^{48} - 1$, its path is the list of the references of its array without the unused ones, and an empty or retired entry has the first kind, which no entry reads | [Derivation links](contract.md#derivation-links) | The widths of the field table; an empty or retired entry "keeps only its `state`, `generation` and `epoch`" |
 | A slot whose entry has another epoch than the generation of the process reads as empty at generation 1 for that process, without a write, and a slot beyond the list of a table reads as retired | [Handles](contract.md#handles), Generations | "is empty at generation 1 for that process, whatever it held for an earlier one" |
 | The entries do not resolve the processes that they take: the caller is the process of the running thread, and the composing operation names a live process for the others; the composed layer checks each, with `WrongPool` or `StaleReference` | [Terms](contract.md#terms), Caller; [Errors](contract.md#errors) | The error table gives no error of a process argument |
-| The errors of an entry of the objects component that an entry meets in its write phase are returned as they are, `QuotaExceeded` and `InvalidState` in `object`; `WriteSetFull` and the fault-injection points are not modelled, and the item counts of the write sets are the bounds that the tests of the implementation reach | [Check and execute](contract.md#check-and-execute) | The write phase allows only these errors; the empty target slot and the invariants exclude the others |
+| The errors of an entry of the objects component that an entry meets in its write phase are returned as they are, `QuotaExceeded` and `InvalidState` in `object`; `WriteSetFull` and the fault-injection points are not modelled, and the item counts of the write sets are the bounds that the tests of the implementation reach | [Check and execute](contract.md#check-and-execute) | The write phase allows only these errors. The contract has the charge of a capability slot never fail, since the table and the limit have the same size and the target slot is empty; the invariants bound the usage of capability slots from below only, and the composed layer charges the first capabilities without filling an entry, so `QuotaExceeded` of the charge remains, on the reachable states too ([CAPS-R10](#caps-r10)). The invariants exclude `InvalidState` of the credit of a capability slot, and the states of the kernel that of a release ([Composed](#composed)) |
 | The write set of an entry is the list of the keys of its items, and an entry changes nothing outside them (`State.SameOutside`) | [Check and execute](contract.md#check-and-execute) | The write-set table by the items of the objects contract |
 | `TransferPending` holds exactly when the `moving` of the entry is not none; `commit` checks `TransferGone` before `RevocationPending`; the deletion of a reservation of a move, by `abort`, a step of a revocation or a step of a teardown, clears the `moving` of its source only while that source is live with this reservation in it | [Transfer](contract.md#transfer); [Errors](contract.md#errors) | The places of the two errors in the order of errors; "for a move whose source is live" of Abort; the frozen vectors `caps-quota-4` and `caps-transfer-6` |
 | A deletion that leaves the count of an endpoint or a notification 0 releases it in its write set and credits its owner one item of the ordinary class; the deletion of an entry whose reference is stale, or of a reply, changes no count | [Capability counts](contract.md#capability-counts) | The creation component allocates these objects in the ordinary class; the [objects contract](../objects/contract.md#terms) keeps the control class for named paths of the kernel |
@@ -761,8 +765,8 @@ liveness, time and performance of the requirements, which has no ID.
 | [CAPS-R06](requirements.md#caps-r06) | `State.close`, `State.remove`, `State.unlink` | `CloseLinksMatch`, `CloseChildrenListed` and the other statements of `close`, `ClosedHandleRefused` | `CloseAccepted`, `CloseRejected` | `caps-admission-6`, `caps-lifetime-1`, `caps-endpoint-lifetime-1` | - |
 | [CAPS-R07](requirements.md#caps-r07) | `State.revoke`, `State.revokeStepKeyed`, `State.removeLeaves`, `State.markedAncestor` | The statements of `revoke`, `RevokeTerminates`, `RevokeEmptiesSubtree`, `DeletionsBounded` | `RevokeAccepted`, `RevokeRejected` | `caps-lifetime-1` and `-7`, `caps-endpoint-lifetime-1`, `caps-transfer-4` | That every call that waits through the subtree settles as revoked, and that every mapping derived from it has been removed with its TLB invalidation completed: the waits, IPC and device-authority components', carried by the proof of object lifetimes, waits and sequential composition by release 0.2, the completion of a TLB invalidation on other CPUs by the proof of the SMP primitives and of the concurrency backend |
 | [CAPS-R08](requirements.md#caps-r08) | `State.reserve`, `State.commit`, `State.abort` | The statements of the three, `State.MovesMatch` | `TransferAccepted`, `TransferRejected` | `caps-quota-1` to `-4`, `caps-transfer-1` to `-7` | That the capability and its message become visible together, the IPC component's |
-| [CAPS-R09](requirements.md#caps-r09) | `State.teardownStep` | The statements of `teardownStep`, `TeardownTerminates`, `TeardownClearsBatch`, `DeletionsBounded` | `TeardownAccepted`, `TeardownRejected` | `caps-lifetime-4` and `-6`, `caps-endpoint-lifetime-5`, `caps-transfer-6` | The order of the teardown among the steps of a destruction, the lifecycle component's |
-| [CAPS-R10](requirements.md#caps-r10) | `State.addCount`, `State.dropCount`, `State.release`, `State.count`; the composed layer | `State.Counted` and its statements, `State.UsageCovers`, `CountIsHolders`, `ReachableProjects` | `CountsAccepted`, `CountsRejected` | `caps-endpoint-admission-1` and `-4`, `caps-endpoint-lifetime-3` and `-4` | That no count holds back the reclamation of a process, a thread or a device grant, which the lifecycle component and the device-authority rules reclaim, carried by the proof of object lifetimes, waits and sequential composition by release 0.2 |
+| [CAPS-R09](requirements.md#caps-r09) | `State.teardownStep` | The statements of `teardownStep`, `TeardownTerminates`, `TeardownClearsBatch`, `DeletionsBounded` | `TeardownAccepted`, `TeardownRejected` | `caps-lifetime-4` and `-6`, `caps-endpoint-lifetime-5`, `caps-transfer-6` | The order of the teardown among the steps of a destruction, the lifecycle component's; that after the last step the table holds no capability, which the steps state batch by batch and which rests on the composers filling no entry of a dying table, carried by the proof of object lifetimes, waits and sequential composition by release 0.2; and that the process then counts no capability slot, which rests on the alignment of the first capabilities of a process by the specification of the creation component ([Dependencies](#dependencies)) |
+| [CAPS-R10](requirements.md#caps-r10) | `State.addCount`, `State.dropCount`, `State.release`, `State.count`; the composed layer | `State.Counted` and its statements, `State.UsageCovers`, `CountIsHolders`, `ReachableProjects` | `CountsAccepted`, `CountsRejected` | `caps-endpoint-admission-1` and `-4`, `caps-endpoint-lifetime-3` and `-4` | That no count holds back the reclamation of a process, a thread or a device grant, which the lifecycle component and the device-authority rules reclaim, carried by the proof of object lifetimes, waits and sequential composition by release 0.2; and that the charge of a capability slot never fails: the invariants bound the usage of capability slots from below only, and the composed layer charges the first capabilities of the boot of the root, a creation and a spawn without filling an entry, which the specification of the creation component is to align ([Dependencies](#dependencies)) |
 | [CAPS-R11](requirements.md#caps-r11) | Every entry, whose failure returns its error alone | `WritesWithinKeys` | `NoChangeAccepted`, `NoChangeRejected` | `caps-admission-4` and `-5`, `caps-endpoint-admission-2`, `caps-transfer-5` | The discard of the buffer and the fault-injection points, those of the objects component's [write-set transactions](../objects/contract.md#write-set-transactions) |
 | [Liveness, time and performance](requirements.md#liveness-time-and-performance) | Every definition is total and no entry loops; a revocation and a teardown are calls and steps of bounded work | `RevokeTerminates`, `TeardownTerminates`, `DeletionsBounded` | None | Every case returns | The time of an entry and the time between two calls of a long operation |
 
@@ -836,10 +840,14 @@ reservation as `abort` does, and a deleted source is never restored.
 
 [CAPS-R09](requirements.md#caps-r09), the teardown of a table, is
 `State.teardownStep`, with its progress an argument and its result:
-`TeardownClearsBatch` and `TeardownTerminates` state that the steps empty
-the table, and the capabilities that the dying process gave keep their
-rights and their ancestors in other tables, since a deletion moves the
-children into its place.
+`TeardownClearsBatch` and `TeardownTerminates` state that a step whose
+batch holds no pending target clears its batch and that the steps end, so
+the steps empty the table while no composer fills an entry of it, and the
+capabilities that the dying process gave keep their rights and their
+ancestors in other tables, since a deletion moves the children into its
+place. That the process then counts no capability slot is not stated: the
+composed layer charges the first capabilities of a process without filling
+an entry.
 
 ### CAPS-R10
 
@@ -848,7 +856,11 @@ children into its place.
 write set of the deletion that makes its count 0, and the alignment of
 each transaction with the steps `count` and `releaseObject` of the objects
 layer (`ReachableProjects`), by which the capability slots charged and
-credited here are the abstract counts of that layer.
+credited here are the abstract counts of that layer. `State.UsageCovers`
+keeps the ordinary usage of capability slots at least the filled entries,
+so a credit of a deletion does not fail; that the charge never fails is
+not stated, since the usage can exceed the filled entries while the first
+capabilities of a process are charged without an entry.
 
 ### CAPS-R11
 

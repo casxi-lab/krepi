@@ -33,8 +33,10 @@ reference of the source followed by the live references of the path of the
 source (`Derivation links`, Path; Sibling chains). Each of the four entries
 adds one to the count of the object, but for a reply, and charges one
 capability slot to the process of the table, in the write set that fills the
-entry; on the states of the kernel the charge never fails, since the limit of
-capability slots is the size of the table and the target slot is empty.
+entry. The contract has the charge never fail, since the limit of capability
+slots is the size of the table and the target slot is empty; the
+specification returns its `QuotaExceeded` as it is
+(`Krepi.Spec.Capabilities.Basic`).
 
 Write sets: `install` writes the entry, the object slot and the process slot
 of the table, 3 items; `derive`, `copy` and `reserve` the new entry, the
