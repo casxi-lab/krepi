@@ -710,7 +710,7 @@ and `objects-7` of the objects contract, the vector file holds all 39, in
 | Disposition | Vectors | Reason |
 | --- | --- | --- |
 | Replayed, 37 | `caps-admission-1` to `-8`; `caps-endpoint-admission-1`, `-2`, `-4` and `-5`; `caps-endpoint-lifetime-1` to `-5`; `caps-lifetime-1` to `-9`; `caps-quota-1` to `-4`; `caps-transfer-1` to `-7` | Every case of an entry of this component is a line |
-| Replayed in part, 2 | `caps-endpoint-admission-3`; `objects-7` | The first: the installation of an endpoint of another table, `WrongPool`, which the fixture of one table does not hold; its stale endpoint is a line. The second: the creation of a thread, the terminations, the wait and the retention, operations of other components; the installations, lookups and derivations with OBSERVE are lines |
+| Replayed in part, 2 | `caps-endpoint-admission-3`; `objects-7` | The first: the installation of an endpoint of another table, `WrongPool`, which the fixture of one table does not hold; its stale endpoint is a line. The second: the creation of a thread, the terminations, the wait and the retention, operations of other components, and that the one process stays allocated and alive, which the objects and lifecycle components keep and the fixture holds; the installations, lookups and derivations with OBSERVE are lines |
 
 The comments of the vector file name the source of each vector, its number
 of cases and the part that a vector replayed in part leaves out. The
@@ -793,8 +793,10 @@ generation that a test sets.
 
 [CAPS-R02](requirements.md#caps-r02), rights, is the bits that each kind
 defines, the well-formed masks, the rights of each operation in `Use` and
-the checks of `derive` and `install`. The tests derive every mask of each
-kind. The operations that CONTROL and OBSERVE authorize are those of the
+the checks of `derive` and `install`. The tests derive every mask of a
+process, a thread, an endpoint and a notification, and look up a reply
+capability, which cannot be derived. The operations that CONTROL and
+OBSERVE authorize are those of the
 lifecycle component; the specification fixes the right that each needs.
 
 ### CAPS-R03
