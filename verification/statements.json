@@ -4230,7 +4230,7 @@
       "name": "Krepi.SpecProperties.Capabilities.ComposedInitHolds",
       "theorem": "Krepi.Proofs.Capabilities.Composed.composedInitHolds",
       "module": "Krepi.Proofs.Capabilities.Composed",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Capabilities.ComposedInstallKeeps",
@@ -4290,37 +4290,37 @@
       "name": "Krepi.SpecProperties.Capabilities.ComposedBootRootKeeps",
       "theorem": "Krepi.Proofs.Capabilities.Composed.composedBootRootKeeps",
       "module": "Krepi.Proofs.Capabilities.Composed",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Capabilities.ComposedCreateKeeps",
       "theorem": "Krepi.Proofs.Capabilities.Composed.composedCreateKeeps",
       "module": "Krepi.Proofs.Capabilities.Composed",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Capabilities.ComposedSpawnKeeps",
       "theorem": "Krepi.Proofs.Capabilities.Composed.composedSpawnKeeps",
       "module": "Krepi.Proofs.Capabilities.Composed",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Capabilities.ComposedReleaseObjectKeeps",
       "theorem": "Krepi.Proofs.Capabilities.Composed.composedReleaseObjectKeeps",
       "module": "Krepi.Proofs.Capabilities.Composed",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Capabilities.ComposedReapKeeps",
       "theorem": "Krepi.Proofs.Capabilities.Composed.composedReapKeeps",
       "module": "Krepi.Proofs.Capabilities.Composed",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Capabilities.ComposedCountKeeps",
       "theorem": "Krepi.Proofs.Capabilities.Composed.composedCountKeeps",
       "module": "Krepi.Proofs.Capabilities.Composed",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Capabilities.ReachableWellFormed",
