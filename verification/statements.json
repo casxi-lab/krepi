@@ -4146,73 +4146,73 @@
       "name": "Krepi.SpecProperties.Capabilities.TeardownStepWellFormed",
       "theorem": "Krepi.Proofs.Capabilities.Invariants.teardownStepWellFormed",
       "module": "Krepi.Proofs.Capabilities.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Capabilities.TeardownStepEpochsMatch",
       "theorem": "Krepi.Proofs.Capabilities.Invariants.teardownStepEpochsMatch",
       "module": "Krepi.Proofs.Capabilities.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Capabilities.TeardownStepObjectsFresh",
       "theorem": "Krepi.Proofs.Capabilities.Invariants.teardownStepObjectsFresh",
       "module": "Krepi.Proofs.Capabilities.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Capabilities.TeardownStepRefsFresh",
       "theorem": "Krepi.Proofs.Capabilities.Invariants.teardownStepRefsFresh",
       "module": "Krepi.Proofs.Capabilities.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Capabilities.TeardownStepLinksMatch",
       "theorem": "Krepi.Proofs.Capabilities.Invariants.teardownStepLinksMatch",
       "module": "Krepi.Proofs.Capabilities.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Capabilities.TeardownStepChildrenListed",
       "theorem": "Krepi.Proofs.Capabilities.Invariants.teardownStepChildrenListed",
       "module": "Krepi.Proofs.Capabilities.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Capabilities.TeardownStepPathsMatch",
       "theorem": "Krepi.Proofs.Capabilities.Invariants.teardownStepPathsMatch",
       "module": "Krepi.Proofs.Capabilities.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Capabilities.TeardownStepAttenuated",
       "theorem": "Krepi.Proofs.Capabilities.Invariants.teardownStepAttenuated",
       "module": "Krepi.Proofs.Capabilities.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Capabilities.TeardownStepCounted",
       "theorem": "Krepi.Proofs.Capabilities.Invariants.teardownStepCounted",
       "module": "Krepi.Proofs.Capabilities.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Capabilities.TeardownStepUsageCovers",
       "theorem": "Krepi.Proofs.Capabilities.Invariants.teardownStepUsageCovers",
       "module": "Krepi.Proofs.Capabilities.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Capabilities.TeardownStepMarksShaped",
       "theorem": "Krepi.Proofs.Capabilities.Invariants.teardownStepMarksShaped",
       "module": "Krepi.Proofs.Capabilities.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Capabilities.TeardownStepMovesMatch",
       "theorem": "Krepi.Proofs.Capabilities.Invariants.teardownStepMovesMatch",
       "module": "Krepi.Proofs.Capabilities.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Capabilities.RevokeTerminates",
@@ -4224,7 +4224,7 @@
       "name": "Krepi.SpecProperties.Capabilities.TeardownTerminates",
       "theorem": "Krepi.Proofs.Capabilities.Invariants.teardownTerminates",
       "module": "Krepi.Proofs.Capabilities.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Capabilities.ComposedInitHolds",

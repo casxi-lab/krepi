@@ -8,6 +8,7 @@ import Krepi.Proofs.Capabilities.CloseLemmas
 import Krepi.Proofs.Capabilities.DeriveLemmas
 import Krepi.Proofs.Capabilities.ReserveLemmas
 import Krepi.Proofs.Capabilities.RevokeLemmas
+import Krepi.Proofs.Capabilities.TeardownLemmas
 
 /-!
 # Capabilities: proofs of the invariants of the entries
@@ -473,59 +474,59 @@ public theorem abortMovesMatch : AbortMovesMatch := by
   sorry
 
 /-- Proves `TeardownStepWellFormed`. -/
-public theorem teardownStepWellFormed : TeardownStepWellFormed := by
-  sorry
+public theorem teardownStepWellFormed : TeardownStepWellFormed :=
+  fun _ _ hw h => TeardownLemmas.teardownStep_wellFormed hw h
 
 /-- Proves `TeardownStepEpochsMatch`. -/
-public theorem teardownStepEpochsMatch : TeardownStepEpochsMatch := by
-  sorry
+public theorem teardownStepEpochsMatch : TeardownStepEpochsMatch :=
+  fun _ _ hw hh h => (TeardownLemmas.teardownStep_holds hw hh h).1
 
 /-- Proves `TeardownStepObjectsFresh`. -/
-public theorem teardownStepObjectsFresh : TeardownStepObjectsFresh := by
-  sorry
+public theorem teardownStepObjectsFresh : TeardownStepObjectsFresh :=
+  fun _ _ hw hh h => (TeardownLemmas.teardownStep_holds hw hh h).2.1
 
 /-- Proves `TeardownStepRefsFresh`. -/
-public theorem teardownStepRefsFresh : TeardownStepRefsFresh := by
-  sorry
+public theorem teardownStepRefsFresh : TeardownStepRefsFresh :=
+  fun _ _ hw hh h => (TeardownLemmas.teardownStep_holds hw hh h).2.2.1
 
 /-- Proves `TeardownStepLinksMatch`. -/
-public theorem teardownStepLinksMatch : TeardownStepLinksMatch := by
-  sorry
+public theorem teardownStepLinksMatch : TeardownStepLinksMatch :=
+  fun _ _ hw hh h => (TeardownLemmas.teardownStep_holds hw hh h).2.2.2.1
 
 /-- Proves `TeardownStepChildrenListed`. -/
-public theorem teardownStepChildrenListed : TeardownStepChildrenListed := by
-  sorry
+public theorem teardownStepChildrenListed : TeardownStepChildrenListed :=
+  fun _ _ hw hh h => (TeardownLemmas.teardownStep_holds hw hh h).2.2.2.2.1
 
 /-- Proves `TeardownStepPathsMatch`. -/
-public theorem teardownStepPathsMatch : TeardownStepPathsMatch := by
-  sorry
+public theorem teardownStepPathsMatch : TeardownStepPathsMatch :=
+  fun _ _ hw hh h => (TeardownLemmas.teardownStep_holds hw hh h).2.2.2.2.2.1
 
 /-- Proves `TeardownStepAttenuated`. -/
-public theorem teardownStepAttenuated : TeardownStepAttenuated := by
-  sorry
+public theorem teardownStepAttenuated : TeardownStepAttenuated :=
+  fun _ _ hw hh h => (TeardownLemmas.teardownStep_holds hw hh h).2.2.2.2.2.2.1
 
 /-- Proves `TeardownStepCounted`. -/
-public theorem teardownStepCounted : TeardownStepCounted := by
-  sorry
+public theorem teardownStepCounted : TeardownStepCounted :=
+  fun _ _ hw hh h => (TeardownLemmas.teardownStep_holds hw hh h).2.2.2.2.2.2.2.1
 
 /-- Proves `TeardownStepUsageCovers`. -/
-public theorem teardownStepUsageCovers : TeardownStepUsageCovers := by
-  sorry
+public theorem teardownStepUsageCovers : TeardownStepUsageCovers :=
+  fun _ _ hw hh h => (TeardownLemmas.teardownStep_holds hw hh h).2.2.2.2.2.2.2.2.1
 
 /-- Proves `TeardownStepMarksShaped`. -/
-public theorem teardownStepMarksShaped : TeardownStepMarksShaped := by
-  sorry
+public theorem teardownStepMarksShaped : TeardownStepMarksShaped :=
+  fun _ _ hw hh h => (TeardownLemmas.teardownStep_holds hw hh h).2.2.2.2.2.2.2.2.2.1
 
 /-- Proves `TeardownStepMovesMatch`. -/
-public theorem teardownStepMovesMatch : TeardownStepMovesMatch := by
-  sorry
+public theorem teardownStepMovesMatch : TeardownStepMovesMatch :=
+  fun _ _ hw hh h => (TeardownLemmas.teardownStep_holds hw hh h).2.2.2.2.2.2.2.2.2.2
 
 /-- Proves `RevokeTerminates`. -/
 public theorem revokeTerminates : RevokeTerminates :=
   fun _ _ _ _ hw hh h => RevokeLemmas.revoke_terminates hw hh h
 
 /-- Proves `TeardownTerminates`. -/
-public theorem teardownTerminates : TeardownTerminates := by
-  sorry
+public theorem teardownTerminates : TeardownTerminates :=
+  fun _ _ _ _ _ hw hh h => TeardownLemmas.teardownStep_terminates hw hh h
 
 end Krepi.Proofs.Capabilities.Invariants
