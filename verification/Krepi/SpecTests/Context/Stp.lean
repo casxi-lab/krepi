@@ -126,7 +126,8 @@ of a context with the vector registers of `cx-04`, FPCR `0x40_0000` and
 FPSR `0x800_0010` keeps them after the original is cleared. A context is a
 Lean value, so the copy holds of every specification: it states the value
 semantics that the `Copy` of the Rust type and the layout assertions give,
-and the size, the alignment and the table tell specifications apart. -/
+and the size, the alignment and the table tell specifications apart.
+Feature: `krepi.kernel.context`. -/
 def LayoutOfContract : Prop :=
   CONTEXT_SIZE = 816 ∧ CONTEXT_ALIGN = 16 ∧
   Field.all.map (fun f => (f.name, f.offset, f.bytes)) =
@@ -143,7 +144,8 @@ fields is a context; this test rejects a field over another: no two fields
 of the table share a byte, so that `q` does not start at 280, inside
 `tpidrro`; and the copy of `cx-04` does not take the clearing of the
 original. The copy, as in `LayoutOfContract`, holds of every specification,
-and the table and the offset of `q` tell specifications apart. -/
+and the table and the offset of `q` tell specifications apart.
+Feature: `krepi.kernel.context`. -/
 def LayoutHasNoOverlap : Prop :=
   (∀ f ∈ Field.all, ∀ g ∈ Field.all, f ≠ g →
     f.offset + f.bytes ≤ g.offset ∨ g.offset + g.bytes ≤ f.offset) ∧
@@ -160,7 +162,8 @@ virt a new process finds these values in its registers at its first
 instruction", here `cx-01`: `Context::new(0x1000_0000, 0x1000_4000)` is the
 initial context, valid in the ranges of the vectors; and on the model, the
 first return of thread 1 after it was given that context loads 0 into the
-vector and TLS registers, `DEFAULT_FPCR` and `DEFAULT_FPSR`. -/
+vector and TLS registers, `DEFAULT_FPCR` and `DEFAULT_FPSR`.
+Feature: `krepi.kernel.context`. -/
 def InitialContextOfVectors : Prop :=
   Context.new 0x1000_0000 0x1000_4000 = INITIAL ∧
   (Bounds.new 0x1000_0000 0x1000 0x1000_3000 0x1000).bind (INITIAL.validate ·) = .ok () ∧
@@ -174,7 +177,8 @@ one", here `cx-19`: the slot of thread 1 holds the context of a destroyed
 thread, every `x` `0x1122_3344` and every `q` all ones, and the kernel gives
 thread 1 a new initial context; its first return loads none of the values
 of the destroyed thread, and the context of the new thread is not the old
-one. -/
+one.
+Feature: `krepi.kernel.context`. -/
 def InitialContextInheritsNothing : Prop :=
   let secret := { INITIAL with x := Vector.replicate 31 0x1122_3344, q := Vector.replicate 32 ONES }
   let s : Cpu 2 := { KERNEL with saved := KERNEL.saved.set 1 secret }
@@ -189,7 +193,8 @@ both ends of each range", here `cx-07` and `cx-08`: the ranges of the
 vectors are bounds; a return address at the first and at the last
 instruction of the code range and a stack pointer at the bottom and at the
 top of the stack range are valid, and so is every value of NZCV, here all
-four flags set (`cx-05`). -/
+four flags set (`cx-05`).
+Feature: `krepi.kernel.context`. -/
 def RangesAcceptedAtTheirEnds : Prop :=
   Bounds.new 0x1000_0000 0x1000 0x1000_3000 0x1000 = .ok BOUNDS ∧
   { INITIAL with elr := 0x1000_0000 }.validate BOUNDS = .ok () ∧
@@ -206,7 +211,8 @@ pointer 16 bytes past the top of the stack range (`cx-08`) are refused with
 bits outside NZCV inverted is refused with `Pstate` (`cx-06`); a code range
 whose end is $2^{64}$ is refused with `CodeRange` (`cx-09`); and where two
 rules fail, the first names the error: `ProgramCounter` before
-`StackPointer`, and `CodeRange` before `StackRange`. -/
+`StackPointer`, and `CodeRange` before `StackRange`.
+Feature: `krepi.kernel.context`. -/
 def FirstBrokenRuleRefused : Prop :=
   { INITIAL with elr := 0x1000_1000 }.validate BOUNDS = .error .programCounter ∧
   { INITIAL with sp := 0x1000_4010 }.validate BOUNDS = .error .stackPointer ∧
@@ -222,7 +228,8 @@ def FirstBrokenRuleRefused : Prop :=
 context of a thread an illegal PC, SP or PSTATE before its return", whose
 legal counterpart is the context that an entry saves in `cx-03`, NZCV
 `0b1010` set: it is valid, and the return of the model to thread 1 with it
-takes place and reaches EL0. -/
+takes place and reaches EL0.
+Feature: `krepi.kernel.context`. -/
 def LegalContextReturns : Prop :=
   let c := { INITIAL with sp := 0x1000_3fc0, elr := 0x1000_0080, spsr := 0xa000_0340 }
   c.validate BOUNDS = .ok () ∧
@@ -237,7 +244,8 @@ SPSR in which the thread left `PSTATE.SSBS` set at EL0": the context of
 (`cx-15`), with the stack pointer not on 16 bytes and above the top of the
 stack range (`cx-14`) and with SSBS, bit 12, set are refused with
 `ProgramCounter`, `StackPointer` and `Pstate`, and the return of the model
-to thread 1 with each does not take place. -/
+to thread 1 with each does not take place.
+Feature: `krepi.kernel.context`. -/
 def RefusedContextNotRestored : Prop :=
   let c := { INITIAL with sp := 0x1000_3fc0, elr := 0x1000_0080, spsr := 0xa000_0340 }
   let ret (d : Context) :=
@@ -255,7 +263,8 @@ other field unchanged bit for bit after each write", here `cx-21` and
 `cx-25`: `set_return_values` of `0x7` and `0xffff_ffff_ffff_ffe9` and
 `set_return_registers` of the six values of `cx-25`, followed by
 `set_return_values` of `0x47` and `0x48`, write those registers of the
-saved context of the vectors and keep every other field. -/
+saved context of the vectors and keep every other field.
+Feature: `krepi.kernel.context`. -/
 def ResultsOfVectors : Prop :=
   LOADED.setReturnValues BOUNDS 0x7 0xffff_ffff_ffff_ffe9 =
     .ok { LOADED with
@@ -270,7 +279,8 @@ def ResultsOfVectors : Prop :=
 refusal", here `cx-23` and `cx-28`: with the saved return address moved by a
 page, `set_return_values` and `set_return_registers` are refused with
 `ProgramCounter` and give no context, so every field of the caller's
-context stays as it was. -/
+context stays as it was.
+Feature: `krepi.kernel.context`. -/
 def RefusedResultsWriteNothing : Prop :=
   { LOADED with elr := 0x1000_1000 }.setReturnValues BOUNDS 1 2 = .error .programCounter ∧
   { LOADED with elr := 0x1000_1000 }.setReturnRegisters BOUNDS (Vector.replicate 6 9) =
@@ -285,7 +295,8 @@ compute from the round alone, and every comparison holds", on the model:
 in `RUN`, thread 0 finds at its return the FP/SIMD and TLS registers
 `REGS0` that it left at its entry, all 128 bits of each vector register
 among them, although thread 1 ran in between and left `REGS1`, and a result
-was written to thread 0; it runs at EL0 again. -/
+was written to thread 0; it runs at EL0 again.
+Feature: `krepi.kernel.context`. -/
 def RegistersAcrossInterleaving : Prop :=
   (START.run RUN).map (fun s => (s.regs, s.current, s.phase)) = some (REGS0, 0, .el0)
 
@@ -294,7 +305,8 @@ no rejection of its own, since what it rules out is an outcome; this test
 rejects the registers of the other thread: at the return of thread 0 in
 `RUN` the registers are not `REGS1`, which thread 1 left in the hardware
 registers at its entry, and the saved context of thread 1 holds `REGS1`, not
-the registers of thread 0. -/
+the registers of thread 0.
+Feature: `krepi.kernel.context`. -/
 def NoRegistersOfOtherThread : Prop :=
   (START.run RUN).map (·.regs) ≠ some REGS1 ∧
   (START.run RUN).map (fun s => (s.saved[1]).user) = some REGS1
@@ -304,7 +316,8 @@ def NoRegistersOfOtherThread : Prop :=
 /-- **CTX-R07, accepted.** Criterion: "the threads of CTX-R06 execute FP/SIMD
 instructions at EL0 without one": in `RUN`, at EL0 after the return to
 thread 1 and after the return to thread 0, FPEN is `0b11` and no FP/SIMD
-instruction of EL0 traps. -/
+instruction of EL0 traps.
+Feature: `krepi.kernel.context`. -/
 def FpAtEl0WithoutTrap : Prop :=
   (START.run (RUN.take 4)).map (fun s => (s.phase, fpen s.cpacr, fpTrapsAtEl0 s.cpacr)) =
     some (.el0, 3, false) ∧
@@ -314,7 +327,8 @@ def FpAtEl0WithoutTrap : Prop :=
 after an entry from EL0 takes the trap": after the entry and the save of
 thread 0 in `RUN`, where Rust code of the kernel runs, FPEN is `0b00`, so an
 FP/SIMD instruction at EL1 traps, and no other bit of `CPACR_EL1` has
-changed: it is `0x3_0001`, bits 0, 16 and 17 of `START`. -/
+changed: it is `0x3_0001`, bits 0, 16 and 17 of `START`.
+Feature: `krepi.kernel.context`. -/
 def FpTrapsAtEl1AfterEntry : Prop :=
   (START.run (RUN.take 2)).map (fun s => (s.phase, fpen s.cpacr, fpTrapsAtEl1 s.cpacr, s.cpacr)) =
     some (.kernel, 0, true, 0x3_0001)
