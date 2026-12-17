@@ -5,6 +5,8 @@ import Mathlib.Util.CountHeartbeats
 import Krepi.Proofs.Capabilities.CapInitLemmas
 import Krepi.Proofs.Capabilities.InstallLemmas
 import Krepi.Proofs.Capabilities.CloseLemmas
+import Krepi.Proofs.Capabilities.DeriveLemmas
+import Krepi.Proofs.Capabilities.ReserveLemmas
 
 /-!
 # Capabilities: proofs of the invariants of the entries
@@ -134,100 +136,100 @@ public theorem installMovesMatch : InstallMovesMatch :=
   fun _ _ hw hh h => (InstallLemmas.install_holds hw hh h).2.2.2.2.2.2.2.2.2.2
 
 /-- Proves `DeriveWellFormed`. -/
-public theorem deriveWellFormed : DeriveWellFormed := by
-  sorry
+public theorem deriveWellFormed : DeriveWellFormed :=
+  fun _ _ hw h => DeriveLemmas.derive_wellFormed hw h
 
 /-- Proves `DeriveEpochsMatch`. -/
-public theorem deriveEpochsMatch : DeriveEpochsMatch := by
-  sorry
+public theorem deriveEpochsMatch : DeriveEpochsMatch :=
+  fun _ _ hw hh h => (DeriveLemmas.derive_holds hw hh h).1
 
 /-- Proves `DeriveObjectsFresh`. -/
-public theorem deriveObjectsFresh : DeriveObjectsFresh := by
-  sorry
+public theorem deriveObjectsFresh : DeriveObjectsFresh :=
+  fun _ _ hw hh h => (DeriveLemmas.derive_holds hw hh h).2.1
 
 /-- Proves `DeriveRefsFresh`. -/
-public theorem deriveRefsFresh : DeriveRefsFresh := by
-  sorry
+public theorem deriveRefsFresh : DeriveRefsFresh :=
+  fun _ _ hw hh h => (DeriveLemmas.derive_holds hw hh h).2.2.1
 
 /-- Proves `DeriveLinksMatch`. -/
-public theorem deriveLinksMatch : DeriveLinksMatch := by
-  sorry
+public theorem deriveLinksMatch : DeriveLinksMatch :=
+  fun _ _ hw hh h => (DeriveLemmas.derive_holds hw hh h).2.2.2.1
 
 /-- Proves `DeriveChildrenListed`. -/
-public theorem deriveChildrenListed : DeriveChildrenListed := by
-  sorry
+public theorem deriveChildrenListed : DeriveChildrenListed :=
+  fun _ _ hw hh h => (DeriveLemmas.derive_holds hw hh h).2.2.2.2.1
 
 /-- Proves `DerivePathsMatch`. -/
-public theorem derivePathsMatch : DerivePathsMatch := by
-  sorry
+public theorem derivePathsMatch : DerivePathsMatch :=
+  fun _ _ hw hh h => (DeriveLemmas.derive_holds hw hh h).2.2.2.2.2.1
 
 /-- Proves `DeriveAttenuated`. -/
-public theorem deriveAttenuated : DeriveAttenuated := by
-  sorry
+public theorem deriveAttenuated : DeriveAttenuated :=
+  fun _ _ hw hh h => (DeriveLemmas.derive_holds hw hh h).2.2.2.2.2.2.1
 
 /-- Proves `DeriveCounted`. -/
-public theorem deriveCounted : DeriveCounted := by
-  sorry
+public theorem deriveCounted : DeriveCounted :=
+  fun _ _ hw hh h => (DeriveLemmas.derive_holds hw hh h).2.2.2.2.2.2.2.1
 
 /-- Proves `DeriveUsageCovers`. -/
-public theorem deriveUsageCovers : DeriveUsageCovers := by
-  sorry
+public theorem deriveUsageCovers : DeriveUsageCovers :=
+  fun _ _ hw hh h => (DeriveLemmas.derive_holds hw hh h).2.2.2.2.2.2.2.2.1
 
 /-- Proves `DeriveMarksShaped`. -/
-public theorem deriveMarksShaped : DeriveMarksShaped := by
-  sorry
+public theorem deriveMarksShaped : DeriveMarksShaped :=
+  fun _ _ hw hh h => (DeriveLemmas.derive_holds hw hh h).2.2.2.2.2.2.2.2.2.1
 
 /-- Proves `DeriveMovesMatch`. -/
-public theorem deriveMovesMatch : DeriveMovesMatch := by
-  sorry
+public theorem deriveMovesMatch : DeriveMovesMatch :=
+  fun _ _ hw hh h => (DeriveLemmas.derive_holds hw hh h).2.2.2.2.2.2.2.2.2.2
 
 /-- Proves `CopyWellFormed`. -/
-public theorem copyWellFormed : CopyWellFormed := by
-  sorry
+public theorem copyWellFormed : CopyWellFormed :=
+  fun _ _ hw h => DeriveLemmas.copy_wellFormed hw h
 
 /-- Proves `CopyEpochsMatch`. -/
-public theorem copyEpochsMatch : CopyEpochsMatch := by
-  sorry
+public theorem copyEpochsMatch : CopyEpochsMatch :=
+  fun _ _ hw hh h => (DeriveLemmas.copy_holds hw hh h).1
 
 /-- Proves `CopyObjectsFresh`. -/
-public theorem copyObjectsFresh : CopyObjectsFresh := by
-  sorry
+public theorem copyObjectsFresh : CopyObjectsFresh :=
+  fun _ _ hw hh h => (DeriveLemmas.copy_holds hw hh h).2.1
 
 /-- Proves `CopyRefsFresh`. -/
-public theorem copyRefsFresh : CopyRefsFresh := by
-  sorry
+public theorem copyRefsFresh : CopyRefsFresh :=
+  fun _ _ hw hh h => (DeriveLemmas.copy_holds hw hh h).2.2.1
 
 /-- Proves `CopyLinksMatch`. -/
-public theorem copyLinksMatch : CopyLinksMatch := by
-  sorry
+public theorem copyLinksMatch : CopyLinksMatch :=
+  fun _ _ hw hh h => (DeriveLemmas.copy_holds hw hh h).2.2.2.1
 
 /-- Proves `CopyChildrenListed`. -/
-public theorem copyChildrenListed : CopyChildrenListed := by
-  sorry
+public theorem copyChildrenListed : CopyChildrenListed :=
+  fun _ _ hw hh h => (DeriveLemmas.copy_holds hw hh h).2.2.2.2.1
 
 /-- Proves `CopyPathsMatch`. -/
-public theorem copyPathsMatch : CopyPathsMatch := by
-  sorry
+public theorem copyPathsMatch : CopyPathsMatch :=
+  fun _ _ hw hh h => (DeriveLemmas.copy_holds hw hh h).2.2.2.2.2.1
 
 /-- Proves `CopyAttenuated`. -/
-public theorem copyAttenuated : CopyAttenuated := by
-  sorry
+public theorem copyAttenuated : CopyAttenuated :=
+  fun _ _ hw hh h => (DeriveLemmas.copy_holds hw hh h).2.2.2.2.2.2.1
 
 /-- Proves `CopyCounted`. -/
-public theorem copyCounted : CopyCounted := by
-  sorry
+public theorem copyCounted : CopyCounted :=
+  fun _ _ hw hh h => (DeriveLemmas.copy_holds hw hh h).2.2.2.2.2.2.2.1
 
 /-- Proves `CopyUsageCovers`. -/
-public theorem copyUsageCovers : CopyUsageCovers := by
-  sorry
+public theorem copyUsageCovers : CopyUsageCovers :=
+  fun _ _ hw hh h => (DeriveLemmas.copy_holds hw hh h).2.2.2.2.2.2.2.2.1
 
 /-- Proves `CopyMarksShaped`. -/
-public theorem copyMarksShaped : CopyMarksShaped := by
-  sorry
+public theorem copyMarksShaped : CopyMarksShaped :=
+  fun _ _ hw hh h => (DeriveLemmas.copy_holds hw hh h).2.2.2.2.2.2.2.2.2.1
 
 /-- Proves `CopyMovesMatch`. -/
-public theorem copyMovesMatch : CopyMovesMatch := by
-  sorry
+public theorem copyMovesMatch : CopyMovesMatch :=
+  fun _ _ hw hh h => (DeriveLemmas.copy_holds hw hh h).2.2.2.2.2.2.2.2.2.2
 
 /-- Proves `CloseWellFormed`. -/
 public theorem closeWellFormed : CloseWellFormed :=
@@ -326,52 +328,52 @@ public theorem revokeMovesMatch : RevokeMovesMatch := by
   sorry
 
 /-- Proves `ReserveWellFormed`. -/
-public theorem reserveWellFormed : ReserveWellFormed := by
-  sorry
+public theorem reserveWellFormed : ReserveWellFormed :=
+  fun _ _ hw h => ReserveLemmas.reserve_wellFormed hw h
 
 /-- Proves `ReserveEpochsMatch`. -/
-public theorem reserveEpochsMatch : ReserveEpochsMatch := by
-  sorry
+public theorem reserveEpochsMatch : ReserveEpochsMatch :=
+  fun _ _ hw hh h => (ReserveLemmas.reserve_holds hw hh h).1
 
 /-- Proves `ReserveObjectsFresh`. -/
-public theorem reserveObjectsFresh : ReserveObjectsFresh := by
-  sorry
+public theorem reserveObjectsFresh : ReserveObjectsFresh :=
+  fun _ _ hw hh h => (ReserveLemmas.reserve_holds hw hh h).2.1
 
 /-- Proves `ReserveRefsFresh`. -/
-public theorem reserveRefsFresh : ReserveRefsFresh := by
-  sorry
+public theorem reserveRefsFresh : ReserveRefsFresh :=
+  fun _ _ hw hh h => (ReserveLemmas.reserve_holds hw hh h).2.2.1
 
 /-- Proves `ReserveLinksMatch`. -/
-public theorem reserveLinksMatch : ReserveLinksMatch := by
-  sorry
+public theorem reserveLinksMatch : ReserveLinksMatch :=
+  fun _ _ hw hh h => (ReserveLemmas.reserve_holds hw hh h).2.2.2.1
 
 /-- Proves `ReserveChildrenListed`. -/
-public theorem reserveChildrenListed : ReserveChildrenListed := by
-  sorry
+public theorem reserveChildrenListed : ReserveChildrenListed :=
+  fun _ _ hw hh h => (ReserveLemmas.reserve_holds hw hh h).2.2.2.2.1
 
 /-- Proves `ReservePathsMatch`. -/
-public theorem reservePathsMatch : ReservePathsMatch := by
-  sorry
+public theorem reservePathsMatch : ReservePathsMatch :=
+  fun _ _ hw hh h => (ReserveLemmas.reserve_holds hw hh h).2.2.2.2.2.1
 
 /-- Proves `ReserveAttenuated`. -/
-public theorem reserveAttenuated : ReserveAttenuated := by
-  sorry
+public theorem reserveAttenuated : ReserveAttenuated :=
+  fun _ _ hw hh h => (ReserveLemmas.reserve_holds hw hh h).2.2.2.2.2.2.1
 
 /-- Proves `ReserveCounted`. -/
-public theorem reserveCounted : ReserveCounted := by
-  sorry
+public theorem reserveCounted : ReserveCounted :=
+  fun _ _ hw hh h => (ReserveLemmas.reserve_holds hw hh h).2.2.2.2.2.2.2.1
 
 /-- Proves `ReserveUsageCovers`. -/
-public theorem reserveUsageCovers : ReserveUsageCovers := by
-  sorry
+public theorem reserveUsageCovers : ReserveUsageCovers :=
+  fun _ _ hw hh h => (ReserveLemmas.reserve_holds hw hh h).2.2.2.2.2.2.2.2.1
 
 /-- Proves `ReserveMarksShaped`. -/
-public theorem reserveMarksShaped : ReserveMarksShaped := by
-  sorry
+public theorem reserveMarksShaped : ReserveMarksShaped :=
+  fun _ _ hw hh h => (ReserveLemmas.reserve_holds hw hh h).2.2.2.2.2.2.2.2.2.1
 
 /-- Proves `ReserveMovesMatch`. -/
-public theorem reserveMovesMatch : ReserveMovesMatch := by
-  sorry
+public theorem reserveMovesMatch : ReserveMovesMatch :=
+  fun _ _ hw hh h => (ReserveLemmas.reserve_holds hw hh h).2.2.2.2.2.2.2.2.2.2
 
 /-- Proves `CommitWellFormed`. -/
 public theorem commitWellFormed : CommitWellFormed := by
