@@ -1,0 +1,109 @@
+module
+
+public import Krepi.SpecProperties.Capabilities.Invariants
+import Mathlib.Util.CountHeartbeats
+
+/-!
+# Capabilities: proofs about the composed layer
+
+One theorem for each registered statement of
+`Krepi.SpecProperties.Capabilities.Invariants` about the composed layer,
+whose type is exactly that statement, in the order of that module: the
+establishment of its invariants by the state after `ObjectTable::new` and
+`Tables::new`; for each transaction of a write entry and each step of the
+composed layer of the objects component that it admits, that it keeps the
+composed state well-formed and its invariants; and, on every reachable
+state, the invariants and the alignment of each transaction with the steps
+of the composed layer of the objects component. This module does not import
+the proofs of the invariants of the entries.
+
+Every theorem here is planned: its proof is `sorry` until a proof pull
+request proves it, and `verification/statements.json` registers it as
+`planned`. No proof module imports this one, so that a proved module never
+imports a planned theorem; lemmas that several proof modules share go into
+modules of their own that hold no registered theorem. Mathlib is imported so
+that the gate counts the heartbeats of each theorem. No feature document
+covers the component, so the theorems name no feature ID.
+-/
+
+namespace Krepi.Proofs.Capabilities.Composed
+
+open Krepi.SpecProperties.Capabilities
+
+/-- Proves `ComposedInitHolds`. -/
+public theorem composedInitHolds : ComposedInitHolds := by
+  sorry
+
+/-- Proves `ComposedInstallKeeps`. -/
+public theorem composedInstallKeeps : ComposedInstallKeeps := by
+  sorry
+
+/-- Proves `ComposedDeriveKeeps`. -/
+public theorem composedDeriveKeeps : ComposedDeriveKeeps := by
+  sorry
+
+/-- Proves `ComposedCopyKeeps`. -/
+public theorem composedCopyKeeps : ComposedCopyKeeps := by
+  sorry
+
+/-- Proves `ComposedCloseKeeps`. -/
+public theorem composedCloseKeeps : ComposedCloseKeeps := by
+  sorry
+
+/-- Proves `ComposedRevokeKeeps`. -/
+public theorem composedRevokeKeeps : ComposedRevokeKeeps := by
+  sorry
+
+/-- Proves `ComposedReserveKeeps`. -/
+public theorem composedReserveKeeps : ComposedReserveKeeps := by
+  sorry
+
+/-- Proves `ComposedCommitKeeps`. -/
+public theorem composedCommitKeeps : ComposedCommitKeeps := by
+  sorry
+
+/-- Proves `ComposedAbortKeeps`. -/
+public theorem composedAbortKeeps : ComposedAbortKeeps := by
+  sorry
+
+/-- Proves `ComposedTeardownStepKeeps`. -/
+public theorem composedTeardownStepKeeps : ComposedTeardownStepKeeps := by
+  sorry
+
+/-- Proves `ComposedBootRootKeeps`. -/
+public theorem composedBootRootKeeps : ComposedBootRootKeeps := by
+  sorry
+
+/-- Proves `ComposedCreateKeeps`. -/
+public theorem composedCreateKeeps : ComposedCreateKeeps := by
+  sorry
+
+/-- Proves `ComposedSpawnKeeps`. -/
+public theorem composedSpawnKeeps : ComposedSpawnKeeps := by
+  sorry
+
+/-- Proves `ComposedReleaseObjectKeeps`. -/
+public theorem composedReleaseObjectKeeps : ComposedReleaseObjectKeeps := by
+  sorry
+
+/-- Proves `ComposedReapKeeps`. -/
+public theorem composedReapKeeps : ComposedReapKeeps := by
+  sorry
+
+/-- Proves `ComposedCountKeeps`. -/
+public theorem composedCountKeeps : ComposedCountKeeps := by
+  sorry
+
+/-- Proves `ReachableWellFormed`. -/
+public theorem reachableWellFormed : ReachableWellFormed := by
+  sorry
+
+/-- Proves `ReachableHolds`. -/
+public theorem reachableHolds : ReachableHolds := by
+  sorry
+
+/-- Proves `ReachableProjects`. -/
+public theorem reachableProjects : ReachableProjects := by
+  sorry
+
+end Krepi.Proofs.Capabilities.Composed

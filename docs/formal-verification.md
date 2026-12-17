@@ -21,12 +21,13 @@ The registries `verification/targets.json`, `verification/models.json` and
 `verification/statements.json`, the registry of library axioms
 `verification/axioms.json`, the registry of the trusted base
 `verification/tcb.json` and the waiver record `verification/waivers.json`
-([waivers](#waivers)). Five specifications are registered: those of the
+([waivers](#waivers)). Six specifications are registered: those of the
 device-tree, page-tables, objects, context and budget-ledger components,
-with their statements, all proved. The last two each have a planned
-target, `context` and `budget-ledger`: the code of the first exists and
-its target extracts it, and the roots of the second do not exist yet
-([specifications](#specifications)). The planned target
+with their statements, all proved, and that of the capabilities component,
+with its planned statements. The last three each have a planned target,
+`context`, `budget-ledger` and `capabilities`: the code of the first
+exists and its target extracts it, and the roots of the other two do not
+exist yet ([specifications](#specifications)). The planned target
 `address-space` extracts the code of the address-space component, which
 has no specification yet. Three formal targets, `fdt`,
 `page-tables` and `objects`, refine the code of the first three components
@@ -49,9 +50,11 @@ qualification job and the [lanes](#lanes): the qualification proofs and
 the definitions that they use, the specifications of the device tree,
 of the page tables and of the object table with their properties, their
 tests, the theorems that witness them and the refinement proofs of the
-three targets, and the specifications of the context and of the budget
+three targets, the specifications of the context and of the budget
 ledger with their properties, their tests, their witnesses and the proofs
-of their statements; and the targets, which build and audit the proofs of
+of their statements, and the specification of the capability tables with
+its properties, its tests and its witnesses, whose planned theorems are
+built but not audited; and the targets, which build and audit the proofs of
 each target in a stage of its own and then build each of its registered
 [mutants](#mutants) in a stage of its own, which its proofs must reject.
 On a pull request, a first phase
@@ -1122,8 +1125,9 @@ component, so one lane lists them all.
 `verification/lanes.json` has the lane `fdt`, with the component `Fdt` and
 the shared module `Krepi.Statements.Basic`, the lane `page-tables`, with
 the component `PageTables`, the lane `objects`, with the component
-`Objects`, the lane `context`, with the component `Context`, and the lane
-`budget-ledger`, with the component `BudgetLedger`. The Lake
+`Objects`, the lane `context`, with the component `Context`, the lane
+`budget-ledger`, with the component `BudgetLedger`, and the lane
+`capabilities`, with the component `Capabilities`. The Lake
 project of the calibration target has
 no directory of a component: its lanes have the lane `calibration`, with
 the component `Calibration` of its formal target and the shared modules
@@ -4066,8 +4070,8 @@ the legacy tree froze
 ([independent evidence](conventions/testing.md#independent-evidence)). The
 contracts of the device-tree, page-tables and objects components name their
 vector files and their replay modules, and those of the context,
-budget-ledger and address-space components name their vector files and no
-replay yet.
+budget-ledger, address-space and capabilities components name their vector
+files and no replay yet.
 
 ### Contract block
 

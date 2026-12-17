@@ -725,6 +725,176 @@
         "Krepi.Spec.BudgetLedger.Witnesses.notAlwaysRejecting",
         "Krepi.Spec.BudgetLedger.Witnesses.notAlwaysSucceeding"
       ]
+    },
+    {
+      "module": "Krepi.Spec.Capabilities.Basic",
+      "feature": null,
+      "theorems": []
+    },
+    {
+      "module": "Krepi.Spec.Capabilities.Table",
+      "feature": null,
+      "theorems": []
+    },
+    {
+      "module": "Krepi.Spec.Capabilities.Lookup",
+      "feature": null,
+      "theorems": []
+    },
+    {
+      "module": "Krepi.Spec.Capabilities.Derive",
+      "feature": null,
+      "theorems": []
+    },
+    {
+      "module": "Krepi.Spec.Capabilities.Close",
+      "feature": null,
+      "theorems": []
+    },
+    {
+      "module": "Krepi.Spec.Capabilities.Revoke",
+      "feature": null,
+      "theorems": []
+    },
+    {
+      "module": "Krepi.Spec.Capabilities.Transfer",
+      "feature": null,
+      "theorems": []
+    },
+    {
+      "module": "Krepi.Spec.Capabilities.Teardown",
+      "feature": null,
+      "theorems": []
+    },
+    {
+      "module": "Krepi.Spec.Capabilities.Tokens",
+      "feature": null,
+      "theorems": [
+        "Krepi.Spec.Capabilities.TokenWitnesses.executingEnables",
+        "Krepi.Spec.Capabilities.TokenWitnesses.missingTokenDisables"
+      ]
+    },
+    {
+      "module": "Krepi.Spec.Capabilities.Composed",
+      "feature": null,
+      "theorems": [
+        "Krepi.Spec.Capabilities.ComposedWitnesses.installOk",
+        "Krepi.Spec.Capabilities.ComposedWitnesses.installRejected",
+        "Krepi.Spec.Capabilities.ComposedWitnesses.deriveOk",
+        "Krepi.Spec.Capabilities.ComposedWitnesses.transferOk",
+        "Krepi.Spec.Capabilities.ComposedWitnesses.abortOk",
+        "Krepi.Spec.Capabilities.ComposedWitnesses.revokeOk",
+        "Krepi.Spec.Capabilities.ComposedWitnesses.closeOk",
+        "Krepi.Spec.Capabilities.ComposedWitnesses.teardownOk",
+        "Krepi.Spec.Capabilities.ComposedWitnesses.kernelStep",
+        "Krepi.Spec.Capabilities.ComposedWitnesses.installProjects",
+        "Krepi.Spec.Capabilities.ComposedWitnesses.closeProjects",
+        "Krepi.Spec.Capabilities.ComposedWitnesses.reachableClosed"
+      ]
+    },
+    {
+      "module": "Krepi.Spec.Capabilities.Witnesses",
+      "feature": null,
+      "theorems": [
+        "Krepi.Spec.Capabilities.Witnesses.newOk",
+        "Krepi.Spec.Capabilities.Witnesses.lookupOk",
+        "Krepi.Spec.Capabilities.Witnesses.deriveOk",
+        "Krepi.Spec.Capabilities.Witnesses.copyOk",
+        "Krepi.Spec.Capabilities.Witnesses.closeOk",
+        "Krepi.Spec.Capabilities.Witnesses.revokeOk",
+        "Krepi.Spec.Capabilities.Witnesses.installOk",
+        "Krepi.Spec.Capabilities.Witnesses.reserveOk",
+        "Krepi.Spec.Capabilities.Witnesses.commitOk",
+        "Krepi.Spec.Capabilities.Witnesses.abortOk",
+        "Krepi.Spec.Capabilities.Witnesses.abortGone",
+        "Krepi.Spec.Capabilities.Witnesses.teardownStepOk",
+        "Krepi.Spec.Capabilities.Witnesses.countOk",
+        "Krepi.Spec.Capabilities.Witnesses.newInvalidConfiguration",
+        "Krepi.Spec.Capabilities.Witnesses.lookupInvalidHandle",
+        "Krepi.Spec.Capabilities.Witnesses.lookupNoCapability",
+        "Krepi.Spec.Capabilities.Witnesses.lookupStaleHandle",
+        "Krepi.Spec.Capabilities.Witnesses.lookupWrongType",
+        "Krepi.Spec.Capabilities.Witnesses.lookupStaleReference",
+        "Krepi.Spec.Capabilities.Witnesses.lookupPermissionDenied",
+        "Krepi.Spec.Capabilities.Witnesses.lookupRevocationPending",
+        "Krepi.Spec.Capabilities.Witnesses.lookupTransferPending",
+        "Krepi.Spec.Capabilities.Witnesses.deriveInvalidRights",
+        "Krepi.Spec.Capabilities.Witnesses.deriveInvalidSlot",
+        "Krepi.Spec.Capabilities.Witnesses.deriveInvalidHandle",
+        "Krepi.Spec.Capabilities.Witnesses.deriveNoCapability",
+        "Krepi.Spec.Capabilities.Witnesses.deriveStaleHandle",
+        "Krepi.Spec.Capabilities.Witnesses.deriveStaleReference",
+        "Krepi.Spec.Capabilities.Witnesses.derivePermissionDenied",
+        "Krepi.Spec.Capabilities.Witnesses.deriveRevocationPending",
+        "Krepi.Spec.Capabilities.Witnesses.deriveTransferPending",
+        "Krepi.Spec.Capabilities.Witnesses.deriveInvalidBadge",
+        "Krepi.Spec.Capabilities.Witnesses.deriveSlotOccupied",
+        "Krepi.Spec.Capabilities.Witnesses.deriveGenerationExhausted",
+        "Krepi.Spec.Capabilities.Witnesses.deriveDepthExceeded",
+        "Krepi.Spec.Capabilities.Witnesses.copyInvalidSlot",
+        "Krepi.Spec.Capabilities.Witnesses.copyInvalidHandle",
+        "Krepi.Spec.Capabilities.Witnesses.copyNoCapability",
+        "Krepi.Spec.Capabilities.Witnesses.copyStaleHandle",
+        "Krepi.Spec.Capabilities.Witnesses.copyStaleReference",
+        "Krepi.Spec.Capabilities.Witnesses.copyPermissionDenied",
+        "Krepi.Spec.Capabilities.Witnesses.copyRevocationPending",
+        "Krepi.Spec.Capabilities.Witnesses.copyTransferPending",
+        "Krepi.Spec.Capabilities.Witnesses.copySlotOccupied",
+        "Krepi.Spec.Capabilities.Witnesses.copyGenerationExhausted",
+        "Krepi.Spec.Capabilities.Witnesses.copyDepthExceeded",
+        "Krepi.Spec.Capabilities.Witnesses.closeInvalidHandle",
+        "Krepi.Spec.Capabilities.Witnesses.closeNoCapability",
+        "Krepi.Spec.Capabilities.Witnesses.closeStaleHandle",
+        "Krepi.Spec.Capabilities.Witnesses.closeRevocationPending",
+        "Krepi.Spec.Capabilities.Witnesses.closeTransferPending",
+        "Krepi.Spec.Capabilities.Witnesses.revokeInvalidHandle",
+        "Krepi.Spec.Capabilities.Witnesses.revokeNoCapability",
+        "Krepi.Spec.Capabilities.Witnesses.revokeStaleHandle",
+        "Krepi.Spec.Capabilities.Witnesses.revokePermissionDenied",
+        "Krepi.Spec.Capabilities.Witnesses.revokeRevocationPending",
+        "Krepi.Spec.Capabilities.Witnesses.revokeTransferPending",
+        "Krepi.Spec.Capabilities.Witnesses.installInvalidRights",
+        "Krepi.Spec.Capabilities.Witnesses.installInvalidSlot",
+        "Krepi.Spec.Capabilities.Witnesses.installWrongPool",
+        "Krepi.Spec.Capabilities.Witnesses.installStaleReference",
+        "Krepi.Spec.Capabilities.Witnesses.installInvalidBadge",
+        "Krepi.Spec.Capabilities.Witnesses.installSlotOccupied",
+        "Krepi.Spec.Capabilities.Witnesses.installGenerationExhausted",
+        "Krepi.Spec.Capabilities.Witnesses.reserveInvalidRights",
+        "Krepi.Spec.Capabilities.Witnesses.reserveInvalidSlot",
+        "Krepi.Spec.Capabilities.Witnesses.reserveInvalidHandle",
+        "Krepi.Spec.Capabilities.Witnesses.reserveNoCapability",
+        "Krepi.Spec.Capabilities.Witnesses.reserveStaleHandle",
+        "Krepi.Spec.Capabilities.Witnesses.reserveStaleReference",
+        "Krepi.Spec.Capabilities.Witnesses.reservePermissionDenied",
+        "Krepi.Spec.Capabilities.Witnesses.reserveRevocationPending",
+        "Krepi.Spec.Capabilities.Witnesses.reserveTransferPending",
+        "Krepi.Spec.Capabilities.Witnesses.reserveSlotOccupied",
+        "Krepi.Spec.Capabilities.Witnesses.reserveGenerationExhausted",
+        "Krepi.Spec.Capabilities.Witnesses.reserveDepthExceeded",
+        "Krepi.Spec.Capabilities.Witnesses.commitTransferGone",
+        "Krepi.Spec.Capabilities.Witnesses.commitRevocationPending",
+        "Krepi.Spec.Capabilities.Witnesses.teardownStepInvalidSlot",
+        "Krepi.Spec.Capabilities.Witnesses.countWrongPool",
+        "Krepi.Spec.Capabilities.Witnesses.countStaleReference",
+        "Krepi.Spec.Capabilities.Witnesses.lookupInvalidHandleBeforeNoCapability",
+        "Krepi.Spec.Capabilities.Witnesses.lookupNoCapabilityBeforeStaleHandle",
+        "Krepi.Spec.Capabilities.Witnesses.lookupStaleHandleBeforeWrongType",
+        "Krepi.Spec.Capabilities.Witnesses.lookupWrongTypeBeforeStaleReference",
+        "Krepi.Spec.Capabilities.Witnesses.lookupStaleReferenceBeforePermissionDenied",
+        "Krepi.Spec.Capabilities.Witnesses.lookupPermissionDeniedBeforeRevocationPending",
+        "Krepi.Spec.Capabilities.Witnesses.lookupRevocationPendingBeforeTransferPending",
+        "Krepi.Spec.Capabilities.Witnesses.deriveInvalidRightsBeforeInvalidSlot",
+        "Krepi.Spec.Capabilities.Witnesses.deriveInvalidSlotBeforeInvalidHandle",
+        "Krepi.Spec.Capabilities.Witnesses.deriveRevocationPendingBeforeTransferPending",
+        "Krepi.Spec.Capabilities.Witnesses.deriveTransferPendingBeforeInvalidBadge",
+        "Krepi.Spec.Capabilities.Witnesses.deriveInvalidBadgeBeforeSlotOccupied",
+        "Krepi.Spec.Capabilities.Witnesses.deriveGenerationExhaustedBeforeDepthExceeded",
+        "Krepi.Spec.Capabilities.Witnesses.revokeNoChildrenOk",
+        "Krepi.Spec.Capabilities.Witnesses.revokePendingOk",
+        "Krepi.Spec.Capabilities.Witnesses.notAlwaysRejecting",
+        "Krepi.Spec.Capabilities.Witnesses.notAlwaysSucceeding"
+      ]
     }
   ],
   "targets": [
@@ -3781,6 +3951,27 @@
         "krepi_kernel::address_space::Directory::capacity_record",
         "krepi_kernel::address_space::Directory::root_plan",
         "krepi_kernel::address_space::BootInfo::new"
+      ]
+    },
+    {
+      "name": "capabilities",
+      "state": "planned",
+      "module": "Capabilities",
+      "feature": null,
+      "description": "The module capabilities of the provable core: the capability table of each process slot with its entries and their derivation links, the handles that name the slots of a table and the rights of each kind of object, the lookup of a handle, derivation, copy and installation, close, revocation in two phases, the table side of the transfer of a capability with its reservation, commit and abort, the steps of the teardown of the table of a process that is destroyed, and the count of the capabilities of each object with the release of an endpoint or a notification at its last capability. The roots are the twelve functions of the eleven rows of the entry table of the component's contract; the value types are reached through them. Each root refines its specification below Krepi.Spec.Capabilities under the premises that the proof path states: it returns the value that the specification gives, or the error that it gives in the same order, for every input of its machine widths, and a write entry that fails writes nothing. The composed layer of the specification is not refined by the target. Planned: the functions do not exist yet, and the target names the roots that the contract of the component fixes.",
+      "start_from": [
+        "krepi_kernel::capabilities::Tables::new",
+        "krepi_kernel::capabilities::Tables::lookup",
+        "krepi_kernel::capabilities::Tables::derive",
+        "krepi_kernel::capabilities::Tables::copy",
+        "krepi_kernel::capabilities::Tables::close",
+        "krepi_kernel::capabilities::Tables::revoke",
+        "krepi_kernel::capabilities::Tables::install",
+        "krepi_kernel::capabilities::Tables::reserve",
+        "krepi_kernel::capabilities::Tables::commit",
+        "krepi_kernel::capabilities::Tables::abort",
+        "krepi_kernel::capabilities::Tables::teardown_step",
+        "krepi_kernel::capabilities::Tables::count"
       ]
     }
   ]

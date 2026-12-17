@@ -73,8 +73,10 @@ generation and a process slot that a new process occupies.
 - **Entry points.** `Tables::new`, `Tables::lookup`, `Tables::install` and
   `Tables::close` (planned).
 - **Contract.** [Handles](contract.md#handles).
-- **Specification.** None: the component has no specification.
-- **Proof path.** None: the component has no proof path.
+- **Specification.** [CAPS-R01](specification.md#caps-r01) of the
+  specification.
+- **Proof path.** The target `capabilities`, registered as planned
+  ([proof path](proof.md#capabilities)).
 - **Evidence.** The frozen vectors `caps-admission-2`, `caps-admission-7`,
   `caps-lifetime-5` and `caps-endpoint-lifetime-5` as host tests, and the
   host tests of handles of the
@@ -100,8 +102,12 @@ the requested rights or the stated error, and the frozen vectors hold.
 - **Entry points.** `Tables::lookup`, `Tables::derive` and
   `Tables::install` (planned).
 - **Contract.** [Rights](contract.md#rights).
-- **Specification.** None: the component has no specification.
-- **Proof path.** None: the component has no proof path.
+- **Specification.** [CAPS-R02](specification.md#caps-r02) of the
+  specification.
+- **Proof path.** The target `capabilities`, registered as planned
+  ([proof path](proof.md#capabilities)); the operations that CONTROL and
+  OBSERVE authorize are the lifecycle component's
+  ([not proved](proof.md#not-proved)).
 - **Evidence.** The frozen vectors `caps-admission-1`, `caps-admission-3`
   and `caps-admission-4`, and `objects-7` of the
   [objects contract](../objects/contract.md#legacy-test-vectors), as host
@@ -127,8 +133,10 @@ the frozen vectors hold.
 - **Examples.** None: no feature document covers the component.
 - **Entry points.** `Tables::lookup` (planned).
 - **Contract.** [Lookup](contract.md#lookup) and [Errors](contract.md#errors).
-- **Specification.** None: the component has no specification.
-- **Proof path.** None: the component has no proof path.
+- **Specification.** [CAPS-R03](specification.md#caps-r03) of the
+  specification.
+- **Proof path.** The target `capabilities`, registered as planned
+  ([proof path](proof.md#capabilities)).
 - **Evidence.** The frozen vectors `caps-admission-2`,
   `caps-endpoint-admission-1`, `caps-lifetime-5` and `caps-transfer-1` as
   host tests, and the host tests of the order of lookup of the
@@ -153,8 +161,10 @@ operations.
 - **Entry points.** `Tables::derive`, `Tables::copy` and `Tables::reserve`
   (planned).
 - **Contract.** [Derivation and badges](contract.md#derivation-and-badges).
-- **Specification.** None: the component has no specification.
-- **Proof path.** None: the component has no proof path.
+- **Specification.** [CAPS-R04](specification.md#caps-r04) of the
+  specification.
+- **Proof path.** The target `capabilities`, registered as planned
+  ([proof path](proof.md#capabilities)).
 - **Evidence.** The frozen vectors `caps-admission-4`, `caps-admission-5`,
   `caps-endpoint-admission-2` and `caps-transfer-5` as host tests, and the
   property test of the derivation links of the
@@ -176,8 +186,10 @@ middle, and the frozen chain of twelve holds.
   (planned).
 - **Contract.** [Derivation links](contract.md#derivation-links) and
   [Derivation and badges](contract.md#derivation-and-badges).
-- **Specification.** None: the component has no specification.
-- **Proof path.** None: the component has no proof path.
+- **Specification.** [CAPS-R05](specification.md#caps-r05) of the
+  specification.
+- **Proof path.** The target `capabilities`, registered as planned
+  ([proof path](proof.md#capabilities)).
 - **Evidence.** The frozen vector `caps-lifetime-6` as a host test, and the
   host tests of depth of the [contract](contract.md#testing-obligations).
 
@@ -194,8 +206,10 @@ free at once and its descendants still usable.
 - **Examples.** None: no feature document covers the component.
 - **Entry points.** `Tables::close` (planned).
 - **Contract.** [Close](contract.md#close).
-- **Specification.** None: the component has no specification.
-- **Proof path.** None: the component has no proof path.
+- **Specification.** [CAPS-R06](specification.md#caps-r06) of the
+  specification.
+- **Proof path.** The target `capabilities`, registered as planned
+  ([proof path](proof.md#capabilities)).
 - **Evidence.** The frozen vectors `caps-admission-6`, `caps-lifetime-1`
   and `caps-endpoint-lifetime-1` as host tests, and the property test of the
   derivation links of the [contract](contract.md#testing-obligations).
@@ -221,8 +235,12 @@ uninterrupted one, and the frozen vectors hold.
 - **Examples.** None: no feature document covers the component.
 - **Entry points.** `Tables::revoke` (planned).
 - **Contract.** [Revocation](contract.md#revocation).
-- **Specification.** None: the component has no specification.
-- **Proof path.** None: the component has no proof path.
+- **Specification.** [CAPS-R07](specification.md#caps-r07) of the
+  specification.
+- **Proof path.** The target `capabilities`, registered as planned
+  ([proof path](proof.md#capabilities)); the settlement of waits and the
+  removal of derived mappings are those of the composing components
+  ([not proved](proof.md#not-proved)).
 - **Evidence.** The frozen vectors `caps-lifetime-1`, `caps-lifetime-7`,
   `caps-endpoint-lifetime-1` and `caps-transfer-4` as host tests, and the
   host tests of revocation of the
@@ -247,8 +265,10 @@ commit and abort, revocation and the teardown of each side.
 - **Entry points.** `Tables::reserve`, `Tables::commit` and `Tables::abort`
   (planned).
 - **Contract.** [Transfer](contract.md#transfer).
-- **Specification.** None: the component has no specification.
-- **Proof path.** None: the component has no proof path.
+- **Specification.** [CAPS-R08](specification.md#caps-r08) of the
+  specification.
+- **Proof path.** The target `capabilities`, registered as planned
+  ([proof path](proof.md#capabilities)).
 - **Evidence.** The frozen vectors `caps-quota-1` to `caps-quota-4` and
   `caps-transfer-1` to `caps-transfer-7` as host tests. The visibility of
   the capability together with its message is shown by the tests of the IPC
@@ -268,8 +288,12 @@ survives the teardown of the other table.
 - **Examples.** None: no feature document covers the component.
 - **Entry points.** `Tables::teardown_step` (planned).
 - **Contract.** [Teardown of a table](contract.md#teardown-of-a-table).
-- **Specification.** None: the component has no specification.
-- **Proof path.** None: the component has no proof path.
+- **Specification.** [CAPS-R09](specification.md#caps-r09) of the
+  specification.
+- **Proof path.** The target `capabilities`, registered as planned
+  ([proof path](proof.md#capabilities)); that the last step leaves the
+  table empty and the process counting no capability slot is not proved
+  here ([not proved](proof.md#not-proved)).
 - **Evidence.** The frozen vectors `caps-lifetime-4`, `caps-lifetime-6`,
   `caps-endpoint-lifetime-5` and `caps-transfer-6` as host tests, and the
   host tests of teardown of the [contract](contract.md#testing-obligations).
@@ -292,8 +316,13 @@ capability.
 - **Entry points.** `Tables::count`, with the write entries of the
   [entry table](contract.md#entry-points) (planned).
 - **Contract.** [Capability counts](contract.md#capability-counts).
-- **Specification.** None: the component has no specification.
-- **Proof path.** None: the component has no proof path.
+- **Specification.** [CAPS-R10](specification.md#caps-r10) of the
+  specification, with its composed layer.
+- **Proof path.** The target `capabilities`, registered as planned
+  ([proof path](proof.md#capabilities)); the alignment of the counts is a
+  statement of the composed layer, which no target refines, and that the
+  charge never fails and the reclamation of other kinds are not proved
+  here ([not proved](proof.md#not-proved)).
 - **Evidence.** The frozen vectors `caps-endpoint-admission-1`,
   `caps-endpoint-admission-4`, `caps-endpoint-lifetime-3` and
   `caps-endpoint-lifetime-4` as host tests, and the property test of the
@@ -316,8 +345,10 @@ vectors hold.
   [entry table](contract.md#entry-points).
 - **Contract.** [Errors](contract.md#errors) and
   [Check and execute](contract.md#check-and-execute).
-- **Specification.** None: the component has no specification.
-- **Proof path.** None: the component has no proof path.
+- **Specification.** [CAPS-R11](specification.md#caps-r11) of the
+  specification.
+- **Proof path.** The target `capabilities`, registered as planned
+  ([proof path](proof.md#capabilities)).
 - **Evidence.** The frozen vectors `caps-admission-4`, `caps-admission-5`,
   `caps-endpoint-admission-2` and `caps-transfer-5`, and the host tests of
   each error and each fault-injection point of the

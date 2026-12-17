@@ -1,0 +1,523 @@
+module
+
+public import Krepi.SpecProperties.Capabilities.Invariants
+import Mathlib.Util.CountHeartbeats
+
+/-!
+# Capabilities: proofs of the invariants of the entries
+
+One theorem for each registered statement of
+`Krepi.SpecProperties.Capabilities.Invariants` about the state of the
+component, whose type is exactly that statement, in the order of that
+module: the establishment of the invariants by `Tables::new` and the state
+after it; for each write entry, that it keeps the state well-formed and each
+functional invariant, from a call whose processes are live; and the two
+measures of termination, of the calls of a revocation and of the steps of a
+teardown.
+
+Every theorem here is planned: its proof is `sorry` until a proof pull
+request proves it, and `verification/statements.json` registers it as
+`planned`. No proof module imports this one, so that a proved module never
+imports a planned theorem; lemmas that several proof modules share go into
+modules of their own that hold no registered theorem. Mathlib is imported so
+that the gate counts the heartbeats of each theorem. No feature document
+covers the component, so the theorems name no feature ID.
+-/
+
+namespace Krepi.Proofs.Capabilities.Invariants
+
+open Krepi.SpecProperties.Capabilities
+
+/-- Proves `NewWellFormed`. -/
+public theorem newWellFormed : NewWellFormed := by
+  sorry
+
+/-- Proves `InitWellFormed`. -/
+public theorem initWellFormed : InitWellFormed := by
+  sorry
+
+/-- Proves `InitEpochsMatch`. -/
+public theorem initEpochsMatch : InitEpochsMatch := by
+  sorry
+
+/-- Proves `InitObjectsFresh`. -/
+public theorem initObjectsFresh : InitObjectsFresh := by
+  sorry
+
+/-- Proves `InitRefsFresh`. -/
+public theorem initRefsFresh : InitRefsFresh := by
+  sorry
+
+/-- Proves `InitLinksMatch`. -/
+public theorem initLinksMatch : InitLinksMatch := by
+  sorry
+
+/-- Proves `InitChildrenListed`. -/
+public theorem initChildrenListed : InitChildrenListed := by
+  sorry
+
+/-- Proves `InitPathsMatch`. -/
+public theorem initPathsMatch : InitPathsMatch := by
+  sorry
+
+/-- Proves `InitAttenuated`. -/
+public theorem initAttenuated : InitAttenuated := by
+  sorry
+
+/-- Proves `InitCounted`. -/
+public theorem initCounted : InitCounted := by
+  sorry
+
+/-- Proves `InitUsageCovers`. -/
+public theorem initUsageCovers : InitUsageCovers := by
+  sorry
+
+/-- Proves `InitMarksShaped`. -/
+public theorem initMarksShaped : InitMarksShaped := by
+  sorry
+
+/-- Proves `InitMovesMatch`. -/
+public theorem initMovesMatch : InitMovesMatch := by
+  sorry
+
+/-- Proves `InstallWellFormed`. -/
+public theorem installWellFormed : InstallWellFormed := by
+  sorry
+
+/-- Proves `InstallEpochsMatch`. -/
+public theorem installEpochsMatch : InstallEpochsMatch := by
+  sorry
+
+/-- Proves `InstallObjectsFresh`. -/
+public theorem installObjectsFresh : InstallObjectsFresh := by
+  sorry
+
+/-- Proves `InstallRefsFresh`. -/
+public theorem installRefsFresh : InstallRefsFresh := by
+  sorry
+
+/-- Proves `InstallLinksMatch`. -/
+public theorem installLinksMatch : InstallLinksMatch := by
+  sorry
+
+/-- Proves `InstallChildrenListed`. -/
+public theorem installChildrenListed : InstallChildrenListed := by
+  sorry
+
+/-- Proves `InstallPathsMatch`. -/
+public theorem installPathsMatch : InstallPathsMatch := by
+  sorry
+
+/-- Proves `InstallAttenuated`. -/
+public theorem installAttenuated : InstallAttenuated := by
+  sorry
+
+/-- Proves `InstallCounted`. -/
+public theorem installCounted : InstallCounted := by
+  sorry
+
+/-- Proves `InstallUsageCovers`. -/
+public theorem installUsageCovers : InstallUsageCovers := by
+  sorry
+
+/-- Proves `InstallMarksShaped`. -/
+public theorem installMarksShaped : InstallMarksShaped := by
+  sorry
+
+/-- Proves `InstallMovesMatch`. -/
+public theorem installMovesMatch : InstallMovesMatch := by
+  sorry
+
+/-- Proves `DeriveWellFormed`. -/
+public theorem deriveWellFormed : DeriveWellFormed := by
+  sorry
+
+/-- Proves `DeriveEpochsMatch`. -/
+public theorem deriveEpochsMatch : DeriveEpochsMatch := by
+  sorry
+
+/-- Proves `DeriveObjectsFresh`. -/
+public theorem deriveObjectsFresh : DeriveObjectsFresh := by
+  sorry
+
+/-- Proves `DeriveRefsFresh`. -/
+public theorem deriveRefsFresh : DeriveRefsFresh := by
+  sorry
+
+/-- Proves `DeriveLinksMatch`. -/
+public theorem deriveLinksMatch : DeriveLinksMatch := by
+  sorry
+
+/-- Proves `DeriveChildrenListed`. -/
+public theorem deriveChildrenListed : DeriveChildrenListed := by
+  sorry
+
+/-- Proves `DerivePathsMatch`. -/
+public theorem derivePathsMatch : DerivePathsMatch := by
+  sorry
+
+/-- Proves `DeriveAttenuated`. -/
+public theorem deriveAttenuated : DeriveAttenuated := by
+  sorry
+
+/-- Proves `DeriveCounted`. -/
+public theorem deriveCounted : DeriveCounted := by
+  sorry
+
+/-- Proves `DeriveUsageCovers`. -/
+public theorem deriveUsageCovers : DeriveUsageCovers := by
+  sorry
+
+/-- Proves `DeriveMarksShaped`. -/
+public theorem deriveMarksShaped : DeriveMarksShaped := by
+  sorry
+
+/-- Proves `DeriveMovesMatch`. -/
+public theorem deriveMovesMatch : DeriveMovesMatch := by
+  sorry
+
+/-- Proves `CopyWellFormed`. -/
+public theorem copyWellFormed : CopyWellFormed := by
+  sorry
+
+/-- Proves `CopyEpochsMatch`. -/
+public theorem copyEpochsMatch : CopyEpochsMatch := by
+  sorry
+
+/-- Proves `CopyObjectsFresh`. -/
+public theorem copyObjectsFresh : CopyObjectsFresh := by
+  sorry
+
+/-- Proves `CopyRefsFresh`. -/
+public theorem copyRefsFresh : CopyRefsFresh := by
+  sorry
+
+/-- Proves `CopyLinksMatch`. -/
+public theorem copyLinksMatch : CopyLinksMatch := by
+  sorry
+
+/-- Proves `CopyChildrenListed`. -/
+public theorem copyChildrenListed : CopyChildrenListed := by
+  sorry
+
+/-- Proves `CopyPathsMatch`. -/
+public theorem copyPathsMatch : CopyPathsMatch := by
+  sorry
+
+/-- Proves `CopyAttenuated`. -/
+public theorem copyAttenuated : CopyAttenuated := by
+  sorry
+
+/-- Proves `CopyCounted`. -/
+public theorem copyCounted : CopyCounted := by
+  sorry
+
+/-- Proves `CopyUsageCovers`. -/
+public theorem copyUsageCovers : CopyUsageCovers := by
+  sorry
+
+/-- Proves `CopyMarksShaped`. -/
+public theorem copyMarksShaped : CopyMarksShaped := by
+  sorry
+
+/-- Proves `CopyMovesMatch`. -/
+public theorem copyMovesMatch : CopyMovesMatch := by
+  sorry
+
+/-- Proves `CloseWellFormed`. -/
+public theorem closeWellFormed : CloseWellFormed := by
+  sorry
+
+/-- Proves `CloseEpochsMatch`. -/
+public theorem closeEpochsMatch : CloseEpochsMatch := by
+  sorry
+
+/-- Proves `CloseObjectsFresh`. -/
+public theorem closeObjectsFresh : CloseObjectsFresh := by
+  sorry
+
+/-- Proves `CloseRefsFresh`. -/
+public theorem closeRefsFresh : CloseRefsFresh := by
+  sorry
+
+/-- Proves `CloseLinksMatch`. -/
+public theorem closeLinksMatch : CloseLinksMatch := by
+  sorry
+
+/-- Proves `CloseChildrenListed`. -/
+public theorem closeChildrenListed : CloseChildrenListed := by
+  sorry
+
+/-- Proves `ClosePathsMatch`. -/
+public theorem closePathsMatch : ClosePathsMatch := by
+  sorry
+
+/-- Proves `CloseAttenuated`. -/
+public theorem closeAttenuated : CloseAttenuated := by
+  sorry
+
+/-- Proves `CloseCounted`. -/
+public theorem closeCounted : CloseCounted := by
+  sorry
+
+/-- Proves `CloseUsageCovers`. -/
+public theorem closeUsageCovers : CloseUsageCovers := by
+  sorry
+
+/-- Proves `CloseMarksShaped`. -/
+public theorem closeMarksShaped : CloseMarksShaped := by
+  sorry
+
+/-- Proves `CloseMovesMatch`. -/
+public theorem closeMovesMatch : CloseMovesMatch := by
+  sorry
+
+/-- Proves `RevokeWellFormed`. -/
+public theorem revokeWellFormed : RevokeWellFormed := by
+  sorry
+
+/-- Proves `RevokeEpochsMatch`. -/
+public theorem revokeEpochsMatch : RevokeEpochsMatch := by
+  sorry
+
+/-- Proves `RevokeObjectsFresh`. -/
+public theorem revokeObjectsFresh : RevokeObjectsFresh := by
+  sorry
+
+/-- Proves `RevokeRefsFresh`. -/
+public theorem revokeRefsFresh : RevokeRefsFresh := by
+  sorry
+
+/-- Proves `RevokeLinksMatch`. -/
+public theorem revokeLinksMatch : RevokeLinksMatch := by
+  sorry
+
+/-- Proves `RevokeChildrenListed`. -/
+public theorem revokeChildrenListed : RevokeChildrenListed := by
+  sorry
+
+/-- Proves `RevokePathsMatch`. -/
+public theorem revokePathsMatch : RevokePathsMatch := by
+  sorry
+
+/-- Proves `RevokeAttenuated`. -/
+public theorem revokeAttenuated : RevokeAttenuated := by
+  sorry
+
+/-- Proves `RevokeCounted`. -/
+public theorem revokeCounted : RevokeCounted := by
+  sorry
+
+/-- Proves `RevokeUsageCovers`. -/
+public theorem revokeUsageCovers : RevokeUsageCovers := by
+  sorry
+
+/-- Proves `RevokeMarksShaped`. -/
+public theorem revokeMarksShaped : RevokeMarksShaped := by
+  sorry
+
+/-- Proves `RevokeMovesMatch`. -/
+public theorem revokeMovesMatch : RevokeMovesMatch := by
+  sorry
+
+/-- Proves `ReserveWellFormed`. -/
+public theorem reserveWellFormed : ReserveWellFormed := by
+  sorry
+
+/-- Proves `ReserveEpochsMatch`. -/
+public theorem reserveEpochsMatch : ReserveEpochsMatch := by
+  sorry
+
+/-- Proves `ReserveObjectsFresh`. -/
+public theorem reserveObjectsFresh : ReserveObjectsFresh := by
+  sorry
+
+/-- Proves `ReserveRefsFresh`. -/
+public theorem reserveRefsFresh : ReserveRefsFresh := by
+  sorry
+
+/-- Proves `ReserveLinksMatch`. -/
+public theorem reserveLinksMatch : ReserveLinksMatch := by
+  sorry
+
+/-- Proves `ReserveChildrenListed`. -/
+public theorem reserveChildrenListed : ReserveChildrenListed := by
+  sorry
+
+/-- Proves `ReservePathsMatch`. -/
+public theorem reservePathsMatch : ReservePathsMatch := by
+  sorry
+
+/-- Proves `ReserveAttenuated`. -/
+public theorem reserveAttenuated : ReserveAttenuated := by
+  sorry
+
+/-- Proves `ReserveCounted`. -/
+public theorem reserveCounted : ReserveCounted := by
+  sorry
+
+/-- Proves `ReserveUsageCovers`. -/
+public theorem reserveUsageCovers : ReserveUsageCovers := by
+  sorry
+
+/-- Proves `ReserveMarksShaped`. -/
+public theorem reserveMarksShaped : ReserveMarksShaped := by
+  sorry
+
+/-- Proves `ReserveMovesMatch`. -/
+public theorem reserveMovesMatch : ReserveMovesMatch := by
+  sorry
+
+/-- Proves `CommitWellFormed`. -/
+public theorem commitWellFormed : CommitWellFormed := by
+  sorry
+
+/-- Proves `CommitEpochsMatch`. -/
+public theorem commitEpochsMatch : CommitEpochsMatch := by
+  sorry
+
+/-- Proves `CommitObjectsFresh`. -/
+public theorem commitObjectsFresh : CommitObjectsFresh := by
+  sorry
+
+/-- Proves `CommitRefsFresh`. -/
+public theorem commitRefsFresh : CommitRefsFresh := by
+  sorry
+
+/-- Proves `CommitLinksMatch`. -/
+public theorem commitLinksMatch : CommitLinksMatch := by
+  sorry
+
+/-- Proves `CommitChildrenListed`. -/
+public theorem commitChildrenListed : CommitChildrenListed := by
+  sorry
+
+/-- Proves `CommitPathsMatch`. -/
+public theorem commitPathsMatch : CommitPathsMatch := by
+  sorry
+
+/-- Proves `CommitAttenuated`. -/
+public theorem commitAttenuated : CommitAttenuated := by
+  sorry
+
+/-- Proves `CommitCounted`. -/
+public theorem commitCounted : CommitCounted := by
+  sorry
+
+/-- Proves `CommitUsageCovers`. -/
+public theorem commitUsageCovers : CommitUsageCovers := by
+  sorry
+
+/-- Proves `CommitMarksShaped`. -/
+public theorem commitMarksShaped : CommitMarksShaped := by
+  sorry
+
+/-- Proves `CommitMovesMatch`. -/
+public theorem commitMovesMatch : CommitMovesMatch := by
+  sorry
+
+/-- Proves `AbortWellFormed`. -/
+public theorem abortWellFormed : AbortWellFormed := by
+  sorry
+
+/-- Proves `AbortEpochsMatch`. -/
+public theorem abortEpochsMatch : AbortEpochsMatch := by
+  sorry
+
+/-- Proves `AbortObjectsFresh`. -/
+public theorem abortObjectsFresh : AbortObjectsFresh := by
+  sorry
+
+/-- Proves `AbortRefsFresh`. -/
+public theorem abortRefsFresh : AbortRefsFresh := by
+  sorry
+
+/-- Proves `AbortLinksMatch`. -/
+public theorem abortLinksMatch : AbortLinksMatch := by
+  sorry
+
+/-- Proves `AbortChildrenListed`. -/
+public theorem abortChildrenListed : AbortChildrenListed := by
+  sorry
+
+/-- Proves `AbortPathsMatch`. -/
+public theorem abortPathsMatch : AbortPathsMatch := by
+  sorry
+
+/-- Proves `AbortAttenuated`. -/
+public theorem abortAttenuated : AbortAttenuated := by
+  sorry
+
+/-- Proves `AbortCounted`. -/
+public theorem abortCounted : AbortCounted := by
+  sorry
+
+/-- Proves `AbortUsageCovers`. -/
+public theorem abortUsageCovers : AbortUsageCovers := by
+  sorry
+
+/-- Proves `AbortMarksShaped`. -/
+public theorem abortMarksShaped : AbortMarksShaped := by
+  sorry
+
+/-- Proves `AbortMovesMatch`. -/
+public theorem abortMovesMatch : AbortMovesMatch := by
+  sorry
+
+/-- Proves `TeardownStepWellFormed`. -/
+public theorem teardownStepWellFormed : TeardownStepWellFormed := by
+  sorry
+
+/-- Proves `TeardownStepEpochsMatch`. -/
+public theorem teardownStepEpochsMatch : TeardownStepEpochsMatch := by
+  sorry
+
+/-- Proves `TeardownStepObjectsFresh`. -/
+public theorem teardownStepObjectsFresh : TeardownStepObjectsFresh := by
+  sorry
+
+/-- Proves `TeardownStepRefsFresh`. -/
+public theorem teardownStepRefsFresh : TeardownStepRefsFresh := by
+  sorry
+
+/-- Proves `TeardownStepLinksMatch`. -/
+public theorem teardownStepLinksMatch : TeardownStepLinksMatch := by
+  sorry
+
+/-- Proves `TeardownStepChildrenListed`. -/
+public theorem teardownStepChildrenListed : TeardownStepChildrenListed := by
+  sorry
+
+/-- Proves `TeardownStepPathsMatch`. -/
+public theorem teardownStepPathsMatch : TeardownStepPathsMatch := by
+  sorry
+
+/-- Proves `TeardownStepAttenuated`. -/
+public theorem teardownStepAttenuated : TeardownStepAttenuated := by
+  sorry
+
+/-- Proves `TeardownStepCounted`. -/
+public theorem teardownStepCounted : TeardownStepCounted := by
+  sorry
+
+/-- Proves `TeardownStepUsageCovers`. -/
+public theorem teardownStepUsageCovers : TeardownStepUsageCovers := by
+  sorry
+
+/-- Proves `TeardownStepMarksShaped`. -/
+public theorem teardownStepMarksShaped : TeardownStepMarksShaped := by
+  sorry
+
+/-- Proves `TeardownStepMovesMatch`. -/
+public theorem teardownStepMovesMatch : TeardownStepMovesMatch := by
+  sorry
+
+/-- Proves `RevokeTerminates`. -/
+public theorem revokeTerminates : RevokeTerminates := by
+  sorry
+
+/-- Proves `TeardownTerminates`. -/
+public theorem teardownTerminates : TeardownTerminates := by
+  sorry
+
+end Krepi.Proofs.Capabilities.Invariants

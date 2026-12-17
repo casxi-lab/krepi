@@ -14,8 +14,9 @@ through which the entries of this page change kernel state belong to the
 the lifetimes of processes and threads belong to the modules `creation`
 and `lifecycle` (planned); the messages that carry capabilities belong to
 the module `ipc` (planned). The observable behaviour that these rules
-serve, with its evidence, is in the [requirements](requirements.md), the
-other document of the component.
+serve, with its evidence, is in the [requirements](requirements.md). The
+[specification](specification.md) states these rules in Lean, and the
+[proof path](proof.md) plans the proof of the code against it.
 
 ## Terms
 
@@ -83,12 +84,12 @@ them.
 | Entry point | Kind | Called by | ABI operation | Rules |
 | --- | --- | --- | --- | --- |
 | `Tables::new` (planned) | Write entry, host-testable | The boot wiring, once, on the slice of the capability tables of the carved storage, before the kernel root exists | None | [Handles](#handles), [Derivation links](#derivation-links) |
-| `Tables::lookup` (planned) | Read entry, host-testable | Every module of the core that takes a handle: `vm`, `waits`, `ipc`, `lifecycle`, `creation` and `dispatch` (planned), and the write entries of this page | None | [Lookup](#lookup), [Rights](#rights) |
-| `Tables::derive` (planned) | Write entry on the copies of a write set, host-testable | `dispatch`, for the operation `derive` (planned) | `derive` | [Derivation and badges](#derivation-and-badges) |
-| `Tables::copy` (planned) | Write entry on the copies of a write set, host-testable | `dispatch`, for the operation `copy` (planned) | `copy` | [Derivation and badges](#derivation-and-badges) |
-| `Tables::close` (planned) | Write entry on the copies of a write set, host-testable | `dispatch`, for the operation `close` (planned); `ipc`, for a reply capability once its reply is sent | `close` | [Close](#close), [Capability counts](#capability-counts) |
-| `Tables::revoke` (planned) | Long write entry, one step for each write set, host-testable | `dispatch`, for the operation `revoke` (planned), which composes with each step the drains of [Revocation](#revocation) | `revoke` | [Revocation](#revocation) |
-| `Tables::install` (planned) | Write entry on the copies of a write set, host-testable | `creation`, for the first capability of a new object; the boot of the root by the kernel root, for the root's first capabilities; `ipc`, for the reply capability of a received call; and the creation of a device grant through the device directory, which the device-authority rules define (planned) | None | [Derivation and badges](#derivation-and-badges), [Capability counts](#capability-counts) |
+| `Tables::lookup` (planned) | Read entry, host-testable | Every module of the core that takes a handle: `vm`, `waits`, `ipc`, `lifecycle`, `creation` and [`dispatch`](../../runtime-sdk/dispatch/contract.md) (planned), and the write entries of this page | None | [Lookup](#lookup), [Rights](#rights) |
+| `Tables::derive` (planned) | Write entry on the copies of a write set, host-testable | [`dispatch`](../../runtime-sdk/dispatch/contract.md#operations), for the operation `derive` (planned) | `derive` | [Derivation and badges](#derivation-and-badges) |
+| `Tables::copy` (planned) | Write entry on the copies of a write set, host-testable | [`dispatch`](../../runtime-sdk/dispatch/contract.md#operations), for the operation `copy` (planned) | `copy` | [Derivation and badges](#derivation-and-badges) |
+| `Tables::close` (planned) | Write entry on the copies of a write set, host-testable | [`dispatch`](../../runtime-sdk/dispatch/contract.md#operations), for the operation `close` (planned); `ipc`, for a reply capability once its reply is sent | `close` | [Close](#close), [Capability counts](#capability-counts) |
+| `Tables::revoke` (planned) | Long write entry, one step for each write set, host-testable | [`dispatch`](../../runtime-sdk/dispatch/contract.md#operations), for the operation `revoke` (planned), which composes with each step the drains of [Revocation](#revocation) | `revoke` | [Revocation](#revocation) |
+| `Tables::install` (planned) | Write entry on the copies of a write set, host-testable | `creation`, for the first capability of a new object; the boot of the root, [`creation::boot_root`](../creation/contract.md#the-boot-of-the-root), for the root's first capabilities; `ipc`, for the reply capability of a received call; and the creation of a device grant through the device directory, which the device-authority rules define (planned) | None | [Derivation and badges](#derivation-and-badges), [Capability counts](#capability-counts) |
 | `Tables::reserve` (planned) | Write entry on the copies of a write set, host-testable | `ipc`, for a capability that a message carries, before the message is sent; `creation`, for the initial capabilities of a child, in the write set of its commit (planned) | None | [Transfer](#transfer) |
 | `Tables::commit` and `Tables::abort` (planned) | Write entries on the copies of a write set, host-testable | `ipc`: `commit` at the commit point of the message, `abort` when the transfer ends without it; `creation`: `commit` of each initial capability of a child, in the write set of its `reserve`; `creation` never calls `abort` (planned) | None | [Transfer](#transfer) |
 | `Tables::teardown_step` (planned) | Write entry, one step of a long operation, host-testable | `lifecycle`, in the steps of the destruction of a process (planned) | None | [Teardown of a table](#teardown-of-a-table) |
@@ -118,8 +119,10 @@ The module defines no callback: an operation whose effect spans other
 modules, such as the release of an endpoint, the settlement of a wait,
 the drain of a device grant, the installation of the first capability of a
 new object or the placement of the initial capabilities of a child, is
-composed by `dispatch`, `ipc`, `lifecycle` or `creation`, and each entry
-of this page gives only the checks and the writes of its own part.
+composed by
+[`dispatch`](../../runtime-sdk/dispatch/contract.md#operations), `ipc`,
+`lifecycle` or `creation`, and each entry of this page gives only the
+checks and the writes of its own part.
 
 The module has no adapter of its own. Its entries use the write-set buffer
 that the adapter of the objects component lends, and the storage of the
@@ -477,16 +480,22 @@ is one rule of it.
   a target takes at least two steps.
 - **Continuation and progress.** The progress of a revocation is the mark of
   its target and the capabilities that the subtree still holds; no other
-  field is kept, and both are in the tables. Between two steps is a
-  preemption point of the
+  field is kept, and both are in the tables. After the pending transition
+  and between two steps is a preemption point of the
   [execution model](../../../architecture.md#system-calls-and-the-abi):
-  when an interrupt is pending there, `revoke` returns without a result,
-  the interrupted call is dispatched again from the saved user registers,
-  repeats its checks and, finding the mark of its target set, continues
-  with the next step. Another `revoke` of the same target continues the same
-  work. A revocation pending on an entry inside the subtree of another is
-  taken over by the outer one, whose steps remove that entry too; a
-  continuing call of the inner one then fails at its checks.
+  the pending transition and every step that does not complete the
+  revocation end the call with `Again`, whether an interrupt is pending or
+  not, since the core reads no interrupt controller, as the
+  [dispatch](../../runtime-sdk/dispatch/contract.md#execution-again) reads
+  the preemption points of a long operation, so each call makes one
+  transaction, the pending transition or one step. The call is dispatched
+  again from the saved user registers, repeats its checks and, finding the
+  mark of its target set, continues with the next step; the step that
+  completes the revocation ends the call with its result. Another `revoke`
+  of the same target continues the same work. A revocation pending on an
+  entry inside the subtree of another is taken over by the outer one, whose
+  steps remove that entry too; a continuing call of the inner one then
+  fails at its checks.
 - **Result.** `revoke` reports completion and returns no count: the number
   of capabilities removed depends on derivations made by other processes,
   which are not a source of the observable outputs of the caller
@@ -612,7 +621,10 @@ other steps of the destruction of a process.
   endpoint or a notification 0, the same write set releases the object,
   with `ObjectTable::release`, and credits its owner one item of endpoints or
   notifications, with `QuotaRecord::credit`
-  ([metadata quotas](../objects/contract.md#metadata-quotas)); the
+  ([metadata quotas](../objects/contract.md#metadata-quotas)), of the
+  ordinary class, in which the creation component allocates them
+  ([endpoints](../creation/contract.md#endpoints),
+  [notifications](../creation/contract.md#notifications)); the
   operation that composes the deletion adds the part of the IPC and waits
   components for the queue and the waits of the object. The other kinds are
   released by their own components, whatever their count: processes and
@@ -816,7 +828,8 @@ part of the waits and IPC components, with the bounds of their contracts.
   [permitted nondeterminism](../../../security.md#permitted-nondeterminism)
   allows; for each such order, the rules of this page fix the result.
 
-The component leaves no other choice open.
+The component leaves no other choice open, and its
+[specification](specification.md) leaves none either.
 
 ## State fields
 
@@ -875,12 +888,12 @@ change are fields of the
 - Revocation: a chain of eight capabilities below a target is removed in
   at least two steps of at most four removals, in post-order; between the
   pending transition and completion, every operation on the subtree and on
-  the target other than a continuing `revoke` is `RevocationPending`; a
-  step interrupted at a preemption point with an interrupt pending, after
-  the dispatch again, continues from the stored progress to the same final
-  state as an uninterrupted run; the target stays usable and derives again
-  after completion; a revocation inside the subtree of another is taken
-  over; `revoke` returns no count.
+  the target other than a continuing `revoke` is `RevocationPending`; the
+  calls that end with `Again`, each dispatched again with an interrupt
+  pending at its preemption point or without one, continue from the stored
+  progress to the same final state; the target stays usable and derives
+  again after completion; a revocation inside the subtree of another is
+  taken over; `revoke` returns no count.
 - Transfer: copy and move, each committed and aborted; the commit and abort
   after the pending transition and after the removal of the reservation;
   the teardown of the sender's and of the receiver's table while a move is
@@ -915,15 +928,54 @@ change are fields of the
 ## Open obligations
 
 The module `capabilities` has no `unsafe` code, no assembly and no MMIO,
-and its entries are to be covered by its targets. An entry that a later
-contract adds to the capability tables beyond the entries of this page is
-an open obligation of the contract that adds it, carried by the proof of
-object lifetimes, waits and sequential composition, by release 0.2. The
-entries use the write-set buffer that the adapter of the objects component
-lends and the storage that the board's forming of slices gives, which are
-rows of the
-[open obligations of the objects contract](../objects/contract.md#open-obligations);
-the code of this page adds no obligation, so the table has no row.
+and its entries are those that the [specification](specification.md) of
+the component covers and the planned target `capabilities` of its
+[proof path](proof.md) is to prove, so they have no row here. An entry that
+a later contract adds to the capability tables beyond the entries of this
+page is an open obligation of the contract that adds it, carried by the
+proof of object lifetimes, waits and sequential composition, by release
+0.2. The entries use the write-set buffer that the adapter of the objects
+component lends and the storage that the board's forming of slices gives,
+which are rows of the
+[open obligations of the objects contract](../objects/contract.md#open-obligations).
+
+The effects of the operations of this page on other components are not
+parts of its entries, which give only the checks and the writes of this
+page ([Extractability](#extractability)), and no target of this component
+covers them. Each is composed with an entry of this page by the operation
+that calls it, and is open as a row of the contract of that operation:
+
+- The drains of a revocation, for device grants, reservations and the
+  last capability of an object ([Revocation](#revocation)), composed with
+  each step of `revoke` by the dispatch for the operation `revoke` (the
+  row `revoke` of its
+  [operations](../../runtime-sdk/dispatch/contract.md#operations)) and
+  with a step of a revocation that a step of a teardown makes by the
+  destruction of a process: the rows `kernel/src/dispatch.rs#entry` of the
+  [dispatch contract](../../runtime-sdk/dispatch/contract.md#open-obligations)
+  and `kernel/src/lifecycle.rs#destroy_step` of the
+  [lifecycle contract](../lifecycle/contract.md#open-obligations).
+- The settlement of the waits through the subtree of a revocation, in its
+  pending transition, which the same row `revoke` of the dispatch
+  composes: the row `kernel/src/dispatch.rs#entry`.
+- The parts of the IPC and waits components in the release of an endpoint
+  or a notification at its last capability
+  ([Capability counts](#capability-counts)), which their contracts show to
+  add no item under the rules of the composition that the pending
+  transition of a revocation and the destruction of a process keep
+  ([IPC](../../ipc-waits/ipc/contract.md#release-and-peer-closure),
+  [waits](../../ipc-waits/waits/contract.md#revocation-and-release)): the
+  rows `kernel/src/dispatch.rs#entry` and
+  `kernel/src/lifecycle.rs#destroy_step`.
+- The part of the IPC component in the close of a reply capability,
+  `ipc::reply_deleted`, which the dispatch composes with `close` (the row
+  `close` of its operations) and the destruction of a process with a step
+  of a teardown: the rows `kernel/src/dispatch.rs#entry` and
+  `kernel/src/lifecycle.rs#destroy_step`.
+
+These are carried, with those rows, by the proof of object lifetimes, waits
+and sequential composition, by release 0.2. The code of this page adds no
+obligation, so the table has no row.
 
 | Obligation | Kind | Verified state | Carrier | Stage |
 | --- | --- | --- | --- | --- |
@@ -933,8 +985,15 @@ the code of this page adds no obligation, so the table has no row.
 The vectors are host tests of the prototype tree at
 `prototype@ec8305c618a8f4e84e0707fa56beac5673f4675e`, 38 in all. Their
 expected outputs are those that the test bodies assert, written in the
-rules of this page. The vectors are not yet in a file of the repository, so
-the section holds no `vectors` block.
+rules of this page. The vector file is the one that the block below
+names, with the lines of `objects-7` of the
+[objects contract](../objects/contract.md#legacy-test-vectors), whose rules
+of rights are on this page; the replay is named once the host tests write
+their results.
+
+```vectors
+vectors = "verification/vectors/objects-capabilities/capabilities.vectors"
+```
 
 | File | Vectors |
 | --- | ---: |
