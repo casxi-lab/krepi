@@ -19,6 +19,9 @@ capability slot. With the parent none, as `install` calls it, it writes the
 new entry alone (`placeRoot_ok`), and on the premises that `install`
 establishes before it, it keeps the state well-formed
 (`placeRoot_wellFormed`) and every functional invariant (`placeRoot_holds`).
+For any parent, the new entry, the count and the charge keep the five
+invariants that read no link (`place_core`) and add one filled entry to the
+table of the process (`placed_filledIn`).
 The composed layer reads how it changes the filled entries of each table
 (`placeRoot_filledIn`), the object table (`placeRoot_objects`: one charge of
 one capability slot on the record of the process slot of the table) and the
@@ -113,11 +116,11 @@ theorem view_generation {s : State} (hw : s.WellFormed) {proc : ObjectRef} {i : 
   · exact shaped_generation (hw.2.2.2.2 _ (mk_mem_cells.2 h))
   · simp [Entry.cleared, TABLE_GENERATION_MAX]
 
-/-- The premises of `place` of a root entry give a fill of the slot. -/
-private theorem placeRoot_fill {s : State} (hw : s.WellFormed) (he : s.EpochsMatch) {proc : ObjectRef}
+/-- The premises of `place` give a fill of the slot. -/
+private theorem placeFill {s : State} (hw : s.WellFormed) (he : s.EpochsMatch) {proc : ObjectRef}
     (ha : s.alive proc) {i : Nat} (hi : i < s.slots) (ht : s.checkTarget proc i = .ok ())
-    {c : Capability} (hcs : c.state = .usable ∨ c.state = .reservedCopy) :
-    Fill s proc.slot.toNat i (placed s proc i c .none) (refAt proc i (s.view proc i).generation) := by
+    {c : Capability} (hcs : c.state = .usable ∨ c.state = .reservedCopy) (prev : EntryRef) :
+    Fill s proc.slot.toNat i (placed s proc i c prev) (refAt proc i (s.view proc i).generation) := by
   have hp := alive_lt hw ha
   obtain ⟨sl, hsl, hlv⟩ := alive_slot ha
   obtain ⟨e₀, h⟩ := Option.isSome_iff_exists.1 (entry?_isSome_of_lt hw hp hi)
@@ -225,29 +228,27 @@ theorem placeRoot_wellFormed (hw : s.WellFormed) (ha : s.alive proc) (hi : i < s
 theorem objectKind_of_ne {k : Kind} (h : k ≠ .reply) : objectKind k = k := by
   cases k <;> first | rfl | exact absurd rfl h
 
-/-- `place` of a root entry keeps every functional invariant. -/
-theorem placeRoot_holds (hw : s.WellFormed) (hh : s.Holds) (ha : s.alive proc) (hi : i < s.slots)
+/-- The five invariants that read no link after `place`, for any previous
+sibling: of a state with the tables after the new entry, the counts with
+its object counted and one capability slot charged. -/
+theorem place_core (hw : s.WellFormed) (hh : s.Holds) (ha : s.alive proc) (hi : i < s.slots)
     (ht : s.checkTarget proc i = .ok ()) (hcs : c.state = .usable ∨ c.state = .reservedCopy)
-    (hpath : c.path = []) (hres : ∃ sl, s.objects.resolve c.object (objectKind c.kind) = .ok sl)
-    (h : s.place proc i c .none = .ok (s', R)) : s'.Holds := by
-  obtain ⟨hE, hO, hRf, hL, hC, hP, hA, hCt, hU, hM, hMv⟩ := hh
-  have hf := placeRoot_fill hw hE ha hi ht hcs (c := c)
-  have hroot : RootEntry (placed s proc i c .none) := ⟨rfl, rfl, rfl, rfl, rfl, hpath, rfl⟩
-  obtain ⟨-, hT, hcnt, sl, r', hsl, hr', ho⟩ := placeRoot_after h
-  have hS : SameSlots (s.setEntry proc.slot.toNat i (placed s proc i c .none)).objects s'.objects := by
+    (hres : ∃ sl, s.objects.resolve c.object (objectKind c.kind) = .ok sl) (prev : EntryRef)
+    {u : State} {sl : Slot} {r' : QuotaRecord}
+    (hT : u.tables = (s.setEntry proc.slot.toNat i (placed s proc i c prev)).tables)
+    (hcnt : u.counts = (s.addCount c.object c.kind).counts)
+    (hsl : s.objects.slot? .process proc.slot.toNat = some sl)
+    (hr' : sl.record.charge .capabilitySlots 1 .ordinary = .ok r')
+    (ho : u.objects = s.objects.setSlot .process proc.slot.toNat { sl with record := r' }) :
+    u.EpochsMatch ∧ u.ObjectsFresh ∧ u.Counted ∧ u.UsageCovers ∧ u.MarksShaped := by
+  obtain ⟨hE, hO, -, -, -, -, -, hCt, hU, hM, -⟩ := hh
+  have hf := placeFill hw hE ha hi ht hcs prev (c := c)
+  have hS : SameSlots (s.setEntry proc.slot.toNat i (placed s proc i c prev)).objects u.objects := by
     rw [ho]; exact sameSlots_setRecord hsl r'
   obtain ⟨e₀, h0, hf0, -⟩ := hf.old
   obtain ⟨sl0, hsl0, hlv0⟩ := alive_slot ha
   rw [hsl] at hsl0; cases hsl0
-  have hst : (placed s proc i c .none).state ≠ .reservedMove := by
-    rcases hcs with h | h <;> simp [placed, h]
-  refine ⟨?_, ?_, (refsFresh_of_tables hT).2 (hf.rootRefsFresh hroot hRf),
-    (linksMatch_of_tables hT).2 (hf.rootLinksMatch hroot hRf hL),
-    (childrenListed_of_tables hT).2 (hf.rootChildrenListed hroot hRf hL hC),
-    (pathsMatch_of_tables hT).2 (hf.rootPathsMatch hroot hRf hP),
-    (attenuated_of_tables hT).2 (hf.rootAttenuated hroot hRf hA), ?_, ?_,
-    (marksShaped_of_tables hT).2 (hf.rootMarksShaped hroot hM),
-    (movesMatch_of_tables hT).2 (hf.rootMovesMatch hroot hst hRf hMv)⟩
+  refine ⟨?_, ?_, ?_, ?_, ?_⟩
   · -- epochs
     refine epochsMatch_sameSlots hS hT ?_
     intro x hx
@@ -284,17 +285,17 @@ theorem placeRoot_holds (hw : s.WellFormed) (hh : s.Holds) (ha : s.alive proc) (
     intro q hq j hj
     rw [hS.capacity q] at hj
     rw [holders_sameSlots hS hT, holders_eq]
-    have h1 := sum_countP_setEntry s (s.countsFor q j) h0 (placed s proc i c .none)
+    have h1 := sum_countP_setEntry s (s.countsFor q j) h0 (placed s proc i c prev)
     have hc0 : s.countsFor q j e₀ = false := by simp [State.countsFor, hf0]
     simp only [hc0, Bool.false_eq_true, ite_false, Nat.add_zero] at h1
     have hold := hCt q hq j hj
     rw [holders_eq] at hold
-    have hca : s'.countAt q j = (s.addCount c.object c.kind).countAt q j := by
+    have hca : u.countAt q j = (s.addCount c.object c.kind).countAt q j := by
       simp [State.countAt, hcnt]
     rw [countAt_addCount] at hca
     have key : (if c.kind ≠ .reply ∧ c.kind.pool? = some q ∧ j = c.object.slot.toNat ∧
         c.object.slot.toNat < (s.counts.get q).length then 1 else 0) =
-        (if s.countsFor q j (placed s proc i c .none) = true then 1 else 0) := by
+        (if s.countsFor q j (placed s proc i c prev) = true then 1 else 0) := by
       by_cases hk : c.kind = .reply
       · simp [hk, State.countsFor, placed]
       · obtain ⟨sl1, hres⟩ := hres
@@ -313,13 +314,13 @@ theorem placeRoot_holds (hw : s.WellFormed) (hh : s.Holds) (ha : s.alive proc) (
           · simp [hjj, hlen, hk]
           · simp [hjj, Ne.symm hjj]
         · simp [hqq]
-    change s'.countAt q j = ((s.setEntry proc.slot.toNat i (placed s proc i c .none)).tables.map
+    change u.countAt q j = ((s.setEntry proc.slot.toNat i (placed s proc i c prev)).tables.map
       (·.countP (s.countsFor q j))).sum
     rw [key] at hca
     omega
   · -- usage of capability slots
     intro p' hp'
-    have hlen : s'.tables.length = s.tables.length := by rw [hT]; simp
+    have hlen : u.tables.length = s.tables.length := by rw [hT]; simp
     have hu := hU p' (hlen ▸ hp')
     unfold State.usageOk at hu ⊢
     rw [filledIn_of_tables hT, hf.filledIn, ho, Krepi.Proofs.Objects.slot?_setSlot]
@@ -332,6 +333,39 @@ theorem placeRoot_holds (hw : s.WellFormed) (hh : s.Holds) (ha : s.alive proc) (
       omega
     · simp only [hpp, false_and, ite_false, Nat.add_zero]
       exact hu
+  · -- marks
+    intro x hx hrv
+    rcases hf.mem_cells.1 ((cells_of_tables hT) ▸ hx) with ⟨-, -, he⟩ | ⟨-, hx⟩
+    · rw [he] at hrv; simp [placed] at hrv
+    · exact hM x hx hrv
+
+/-- `place` of a root entry keeps every functional invariant. -/
+theorem placeRoot_holds (hw : s.WellFormed) (hh : s.Holds) (ha : s.alive proc) (hi : i < s.slots)
+    (ht : s.checkTarget proc i = .ok ()) (hcs : c.state = .usable ∨ c.state = .reservedCopy)
+    (hpath : c.path = []) (hres : ∃ sl, s.objects.resolve c.object (objectKind c.kind) = .ok sl)
+    (h : s.place proc i c .none = .ok (s', R)) : s'.Holds := by
+  obtain ⟨-, hT, hcnt, sl, r', hsl, hr', ho⟩ := placeRoot_after h
+  obtain ⟨hE', hO', hCt', hU', hM'⟩ := place_core hw hh ha hi ht hcs hres .none hT hcnt hsl hr' ho
+  obtain ⟨hE, -, hRf, hL, hC, hP, hA, -, -, -, hMv⟩ := hh
+  have hf := placeFill hw hE ha hi ht hcs .none (c := c)
+  have hroot : RootEntry (placed s proc i c .none) := ⟨rfl, rfl, rfl, rfl, rfl, hpath, rfl⟩
+  have hst : (placed s proc i c .none).state ≠ .reservedMove := by
+    rcases hcs with h | h <;> simp [placed, h]
+  exact ⟨hE', hO', (refsFresh_of_tables hT).2 (hf.rootRefsFresh hroot hRf),
+    (linksMatch_of_tables hT).2 (hf.rootLinksMatch hroot hRf hL),
+    (childrenListed_of_tables hT).2 (hf.rootChildrenListed hroot hRf hL hC),
+    (pathsMatch_of_tables hT).2 (hf.rootPathsMatch hroot hRf hP),
+    (attenuated_of_tables hT).2 (hf.rootAttenuated hroot hRf hA), hCt', hU', hM',
+    (movesMatch_of_tables hT).2 (hf.rootMovesMatch hroot hst hRf hMv)⟩
+
+/-- The filled entries of each table after the new entry of `place`: one
+more in the table of the process. -/
+theorem placed_filledIn (hw : s.WellFormed) (he : s.EpochsMatch) (ha : s.alive proc)
+    (hi : i < s.slots) (ht : s.checkTarget proc i = .ok ())
+    (hcs : c.state = .usable ∨ c.state = .reservedCopy) (prev : EntryRef) (q : Nat) :
+    (s.setEntry proc.slot.toNat i (placed s proc i c prev)).filledIn q =
+      s.filledIn q + if q = proc.slot.toNat then 1 else 0 :=
+  (placeFill hw he ha hi ht hcs prev (c := c)).filledIn q
 
 /-- The filled entries of each table after `place` of a root entry: one more
 in the table of the process. -/
@@ -340,7 +374,7 @@ theorem placeRoot_filledIn (hw : s.WellFormed) (he : s.EpochsMatch) (ha : s.aliv
     (hcs : c.state = .usable ∨ c.state = .reservedCopy) (h : s.place proc i c .none = .ok (s', R))
     (q : Nat) : s'.filledIn q = s.filledIn q + if q = proc.slot.toNat then 1 else 0 := by
   obtain ⟨-, hT, -⟩ := placeRoot_after h
-  rw [filledIn_of_tables hT, (placeRoot_fill hw he ha hi ht hcs (c := c)).filledIn]
+  rw [filledIn_of_tables hT, placed_filledIn hw he ha hi ht hcs]
 
 end After
 
