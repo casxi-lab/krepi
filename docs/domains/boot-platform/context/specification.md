@@ -386,12 +386,12 @@ Of the 29 vectors of [legacy test vectors](contract.md#legacy-test-vectors),
 
 A comment of the vector file names each vector, with the reason for one
 without a case and the part of one replayed in part. The replay module
-checks with `#guard` at least one case of each vector with cases, and the
-driver of `cargo xtask formal vectors` replays the whole file through the
-same `replay` once the contract names the replay module. The host tests
-that write their results belong to the implementation, so until then the
-block names the vector file alone and the command reports the component as
-not compared.
+checks with `#guard` at least one case of each vector with cases and
+inputs that cannot be read, each `malformed`, and the whole file is
+replayed through the same `replay` by the driver of
+`cargo xtask formal vectors`, which compares each output with the output
+that the host tests of the implementation, which read the inputs in the
+same way, write for the same vector.
 
 ## Contract correspondence
 

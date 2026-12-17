@@ -4068,8 +4068,8 @@ host tests wrote. The two sides are independent: the host tests run the
 code, the replay runs the specification, and both answer the vectors that
 the legacy tree froze
 ([independent evidence](conventions/testing.md#independent-evidence)). The
-contracts of the device-tree, page-tables and objects components name their
-vector files and their replay modules, and those of the context,
+contracts of the device-tree, page-tables, objects and context components
+name their vector files and their replay modules, and those of the
 budget-ledger, address-space and capabilities components name their vector
 files and no replay yet.
 
