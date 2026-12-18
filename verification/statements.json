@@ -2718,31 +2718,31 @@
       "name": "Krepi.Statements.Context.ContextNew",
       "theorem": "Krepi.Proofs.Context.Refinement.Validate.contextNew",
       "module": "Krepi.Proofs.Context.Refinement.Validate",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.Statements.Context.BoundsNew",
       "theorem": "Krepi.Proofs.Context.Refinement.Validate.boundsNew",
       "module": "Krepi.Proofs.Context.Refinement.Validate",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.Statements.Context.ContextValidate",
       "theorem": "Krepi.Proofs.Context.Refinement.Validate.contextValidate",
       "module": "Krepi.Proofs.Context.Refinement.Validate",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.Statements.Context.ContextSetReturnValues",
       "theorem": "Krepi.Proofs.Context.Refinement.Results.contextSetReturnValues",
       "module": "Krepi.Proofs.Context.Refinement.Results",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.Statements.Context.ContextSetReturnRegisters",
       "theorem": "Krepi.Proofs.Context.Refinement.Results.contextSetReturnRegisters",
       "module": "Krepi.Proofs.Context.Refinement.Results",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.BudgetLedger.NewWellFormed",

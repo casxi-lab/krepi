@@ -20,8 +20,9 @@ bits of `CPACR_EL1` outside FPEN, and `InitialContextClear` and
 `ReturnRestoresUserState` with `run_away`, which states what the steps
 that leave a thread alone keep of it.
 
-The component has no feature document, so its theorems name no feature.
-Mathlib is imported so that the gate counts the heartbeats of each theorem.
+Each theorem names the feature of the component, `krepi.kernel.context`,
+as its statement does. Mathlib is imported so that the gate counts the
+heartbeats of each theorem.
 -/
 
 namespace Krepi.Proofs.Context.Properties
@@ -88,11 +89,11 @@ private theorem run_restore {s s' : Cpu T} {t : Fin T} {b : Bounds} {l : List (S
 
 /-! ## Properties -/
 
-/-- Proves `LayoutContiguous`. -/
+/-- Proves `LayoutContiguous`. Feature: `krepi.kernel.context`. -/
 public theorem layoutContiguous : LayoutContiguous :=
   ⟨by decide, by decide, by decide, by decide, by decide, fun _ => by simp [Field.registers]⟩
 
-/-- Proves `InitialContextClear`. -/
+/-- Proves `InitialContextClear`. Feature: `krepi.kernel.context`. -/
 public theorem initialContextClear : InitialContextClear := by
   intro T s s' t entry sp middle b hl h
   rw [run_append] at h
@@ -106,19 +107,19 @@ public theorem initialContextClear : InitialContextClear := by
   simp only at e ⊢
   rw [e]; simp [Context.user, Context.new, UserRegs.initial]
 
-/-- Proves `BoundsNewExact`. -/
+/-- Proves `BoundsNewExact`. Feature: `krepi.kernel.context`. -/
 public theorem boundsNewExact : BoundsNewExact := by
   intro cs cl ss sl
   simp only [← codeRangeOk_iff, ← stackRangeOk_iff]
   refine ⟨fun h => ?_, fun h₁ h₂ => ?_, fun h₁ h₂ => ?_⟩ <;> simp_all [Bounds.new]
 
-/-- Proves `ValidateExact`. -/
+/-- Proves `ValidateExact`. Feature: `krepi.kernel.context`. -/
 public theorem validateExact : ValidateExact := by
   intro c b
   refine ⟨fun h => ?_, fun h₁ h₂ => ?_, fun h₁ h₂ h₃ => ?_, (validate_ok_iff c b).2⟩ <;>
     simp_all [Context.validate, ← pcOk_iff, ← spOk_iff, ← pstateOk_iff]
 
-/-- Proves `RestoreOnlyValidated`. -/
+/-- Proves `RestoreOnlyValidated`. Feature: `krepi.kernel.context`. -/
 public theorem restoreOnlyValidated : RestoreOnlyValidated := by
   intro T s t b
   refine ⟨fun s' h => ?_, fun e he => ?_⟩
@@ -136,7 +137,7 @@ private theorem sameBeyond (c : Context) (vs : List UInt64) :
   refine ⟨fun i h hi => ?_, by simp [Context.withResults]⟩
   rw [withResults_x, List.getD_eq_getElem?_getD, List.getElem?_eq_none hi]; rfl
 
-/-- Proves `ResultsWriteOnlyResultRegisters`. -/
+/-- Proves `ResultsWriteOnlyResultRegisters`. Feature: `krepi.kernel.context`. -/
 public theorem resultsWriteOnlyResultRegisters : ResultsWriteOnlyResultRegisters := by
   refine ⟨fun c b x0 x1 => ⟨fun e => ?_, fun h => ?_, fun c' h => ?_⟩,
     fun c b vs => ⟨fun e => ?_, fun h => ?_, fun c' h => ?_⟩⟩
@@ -150,7 +151,7 @@ public theorem resultsWriteOnlyResultRegisters : ResultsWriteOnlyResultRegisters
     subst h
     exact ⟨fun i hi => by simp [withResults_x, hi], by simpa using sameBeyond c vs.toList⟩
 
-/-- Proves `ReturnRestoresUserState`. -/
+/-- Proves `ReturnRestoresUserState`. Feature: `krepi.kernel.context`. -/
 public theorem returnRestoresUserState : ReturnRestoresUserState := by
   intro T s s' middle b hp ht hl h
   rw [run_append, Option.bind_eq_some_iff] at h
@@ -170,7 +171,7 @@ public theorem returnRestoresUserState : ReturnRestoresUserState := by
   rw [e]
   simp only [Cpu.save, Vector.getElem_set, ite_true, Context.user, Fin.getElem_fin, ← this]
 
-/-- Proves `InvariantsOnEveryRun`. -/
+/-- Proves `InvariantsOnEveryRun`. Feature: `krepi.kernel.context`. -/
 public theorem invariantsOnEveryRun : InvariantsOnEveryRun := by
   intro T regs cpacr current saved steps s' h
   obtain ⟨hf, ht, hk⟩ :=
