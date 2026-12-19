@@ -40,7 +40,7 @@ target ([unclosed dependencies](#unclosed-dependencies)).
 | Feature | `krepi.kernel.context`, the [saved user context](../../../features/kernel/context.md), whose `theorems` are the refinement theorems of the roots |
 | Entries | The 6 core rows of the [entry table](contract.md#entry-points), lines 68 to 73 of the contract: one target, not split; the row of the adapter, line 74, is excluded ([unclosed dependencies](#unclosed-dependencies)) |
 | Roots | The 5 functions that the rows name, below |
-| Budget | One part, with a budget of <budget> s ([cluster and budget](#cluster-and-budget)) |
+| Budget | One part, with a budget of 300 s ([cluster and budget](#cluster-and-budget)) |
 
 The roots are the full paths of the functions of the rows, in the crate
 `krepi_kernel` of the root package and its module `context`
@@ -154,11 +154,11 @@ address-space component as values, and their invariant is that of its own
   that the part took in three runs on the standard runner, rounded up to a
   minute, at most 1,800 s and at least 1.25 times those seconds. Here the
   three runs were the three attempts of one run of the gate on the
-  standard runner, in which the part took <a1> s, <a2> s and <a3> s, so it
-  has a budget of <budget> s. The lane `context` holds the twelve modules
+  standard runner, in which the part took 138 s, 172 s and 149 s, so it
+  has a budget of 300 s. The lane `context` holds the twelve modules
   of the statement side of the component and the eight modules of its
   proofs, those of the refinement among them, with the default budget of
-  2,400 s; in the same attempts it took <l1> s, <l2> s and <l3> s.
+  2,400 s; in the same attempts it took 316 s, 335 s and 315 s.
 
 ## Trusted boundary
 

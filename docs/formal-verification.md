@@ -1010,16 +1010,16 @@ at the one commit of a measuring branch that gave the part of `context` a
 budget of 3,300 s, the shard limit, and let the gate run by hand on a
 branch other than `main`: `qualification` from the first attempt, whose
 source mutants read its receipt, and each lane and the part from the
-attempt in which it took the most seconds, <lane-attempts>. The part of
-`objects` comes from an earlier manual run of the gate in three attempts,
-at the one commit of a measuring branch that gave the part of `objects` a
-budget of 3,300 s, the shard limit, and let the gate run by hand on a
-branch other than `main`, from the attempt in which it took the most
-seconds, the third. The two parts of each of the targets `fdt` and
-`page-tables` come from three earlier whole runs of the gate by hand at
-the one commit of a measuring branch that gave each of those parts a
-budget of 3,300 s, each from the run in which it took the most seconds.
-The plan of the calibration target has `qualification`,
+attempt in which it took the most seconds, the first, the second or the
+third. The part of `objects` comes from an earlier manual run of the gate
+in three attempts, at the one commit of a measuring branch that gave the
+part of `objects` a budget of 3,300 s, the shard limit, and let the gate
+run by hand on a branch other than `main`, from the attempt in which it
+took the most seconds, the third. The two parts of each of the targets
+`fdt` and `page-tables` come from three earlier whole runs of the gate by
+hand at the one commit of a measuring branch that gave each of those
+parts a budget of 3,300 s, each from the run in which it took the most
+seconds. The plan of the calibration target has `qualification`,
 `lane/calibration` and its three parts `target/calibration/1` to
 `target/calibration/3`, all of one run. Each entry has these fields:
 
