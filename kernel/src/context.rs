@@ -16,8 +16,7 @@
 //! one error of [`ContextError`], the first of their order, and nothing
 //! else; a refused entry changes nothing.
 //!
-//! The state of the component, as the state fields of the contract classify
-//! it:
+//! The state of the component, as the contract's state fields classify it:
 //!
 //! - The saved context of a thread, every field of [`Context`], is
 //!   per-thread. While the thread runs, the CPU that runs it owns it, from
@@ -25,12 +24,13 @@
 //!   thread is ready, the CPU of the run queue that holds it; while it is
 //!   blocked, the object that it waits on, whose completer writes its
 //!   results. While the thread executes at EL0, its user state is in the
-//!   registers and no code reads the saved context. The end of the save of
-//!   an entry, and the end of the write phase of
-//!   [`Context::set_return_values`] or [`Context::set_return_registers`]
-//!   within the transaction of the completer, are its linearization points;
-//!   a handover between two owners publishes it by the record that hands
-//!   the thread over; with one CPU every owner is the executing CPU.
+//!   registers and no code reads the saved context. Its linearization points
+//!   are the end of the save of an entry, the end of the write phase of
+//!   [`Context::set_return_values`] or [`Context::set_return_registers`] in
+//!   the transaction of the completer, and, for a call that is to be executed
+//!   again, the write with which the dispatch moves the saved `elr` back to
+//!   the `SVC`; a handover between two owners publishes it by the record that
+//!   hands the thread over; with one CPU every owner is the executing CPU.
 //! - `q0` to `q31`, FPCR, FPSR, `TPIDR_EL0` and `TPIDRRO_EL0` are per-CPU:
 //!   from a restore to the next save they hold the values of the thread
 //!   that the executing CPU runs, and after a save no code of the kernel

@@ -11539,3 +11539,122 @@ pub mod align_attribute {
         aligned.sp % 16 == 0 && aligned.sp <= top
     }
 }
+
+/// The saved user context of a thread as a frame in the C layout, aligned to
+/// 16 bytes: a `Copy` structure of 816 bytes whose fields are 31 general
+/// registers, five words, 32 vector registers of 128 bits and two words, in
+/// that order, with constant assertions of its size, its alignment and the
+/// offset of each field; built from its arguments, repeat expressions of
+/// `u64` and `u128` zeros and two constants, read through an element of 128
+/// bits and a word, and written through `&mut` at two constant indices. The
+/// extraction starts from the three functions, as a kernel target starts
+/// from its roots, so the compiler checks the assertions and the tools do
+/// not translate them.
+pub mod saved_context_frame {
+    use core::mem::{align_of, offset_of, size_of};
+
+    /// The status word of a new frame.
+    pub const STATUS: u64 = 0x340;
+
+    /// The control word of a new frame.
+    pub const CONTROL: u64 = 0;
+
+    /// The general registers, the stack pointer, the return address, the
+    /// status word, two thread words, the vector registers and the control
+    /// and status words of the vector unit, in the order of the layout.
+    #[derive(Clone, Copy)]
+    #[repr(C, align(16))]
+    pub struct Frame {
+        pub x: [u64; 31],
+        pub sp: u64,
+        pub elr: u64,
+        pub spsr: u64,
+        pub tpidr: u64,
+        pub tpidrro: u64,
+        pub q: [u128; 32],
+        pub fpcr: u64,
+        pub fpsr: u64,
+    }
+
+    const _: () = assert!(size_of::<Frame>() == 816);
+    const _: () = assert!(align_of::<Frame>() == 16);
+    const _: () = assert!(offset_of!(Frame, x) == 0);
+    const _: () = assert!(offset_of!(Frame, sp) == 248);
+    const _: () = assert!(offset_of!(Frame, elr) == 256);
+    const _: () = assert!(offset_of!(Frame, spsr) == 264);
+    const _: () = assert!(offset_of!(Frame, tpidr) == 272);
+    const _: () = assert!(offset_of!(Frame, tpidrro) == 280);
+    const _: () = assert!(offset_of!(Frame, q) == 288);
+    const _: () = assert!(offset_of!(Frame, fpcr) == 800);
+    const _: () = assert!(offset_of!(Frame, fpsr) == 808);
+
+    /// The frame of a new thread: `entry` as the return address, `sp` as the
+    /// stack pointer, the two constants as the status and control words and
+    /// every other field 0.
+    pub fn new(entry: u64, sp: u64) -> Frame {
+        Frame {
+            x: [0; 31],
+            sp,
+            elr: entry,
+            spsr: STATUS,
+            tpidr: 0,
+            tpidrro: 0,
+            q: [0; 32],
+            fpcr: CONTROL,
+            fpsr: 0,
+        }
+    }
+
+    /// The vector register `q1` and the stack pointer.
+    pub fn vector_and_stack(frame: &Frame) -> (u128, u64) {
+        (frame.q[1], frame.sp)
+    }
+
+    /// Writes `first` and `second` into `x0` and `x1`.
+    pub fn set_results(frame: &mut Frame, first: u64, second: u64) {
+        frame.x[0] = first;
+        frame.x[1] = second;
+    }
+}
+
+/// A check propagated with `?` before writes by constant index, as a write
+/// entry of the saved user context writes the results of a call: a `Copy`
+/// structure of an array of words and a word; a method by `&self` that
+/// returns `Result` with an enumeration of errors; and a method by
+/// `&mut self` that calls it with `?` before its first write and then
+/// writes the words of an array taken by value to three constant indices of
+/// the array field, so that a refused call writes nothing.
+pub mod try_then_indexed_writes {
+    /// The error of the check.
+    #[derive(Clone, Copy)]
+    pub enum Error {
+        Above,
+    }
+
+    /// Eight registers and the word that the check reads.
+    #[derive(Clone, Copy)]
+    pub struct Registers {
+        pub x: [u64; 8],
+        pub top: u64,
+    }
+
+    impl Registers {
+        /// `Above` when `top` is above `limit`. It writes nothing.
+        pub fn check(&self, limit: u64) -> Result<(), Error> {
+            if self.top > limit {
+                return Err(Error::Above);
+            }
+            Ok(())
+        }
+
+        /// Writes the three `values` to `x0` to `x2` after the check with
+        /// `limit` passed; when it fails, its error, and nothing changes.
+        pub fn write(&mut self, limit: u64, values: [u64; 3]) -> Result<(), Error> {
+            self.check(limit)?;
+            self.x[0] = values[0];
+            self.x[1] = values[1];
+            self.x[2] = values[2];
+            Ok(())
+        }
+    }
+}

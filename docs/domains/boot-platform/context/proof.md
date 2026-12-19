@@ -11,21 +11,17 @@ The proof path of the `context` component: the target that is to refine the
 premises of its theorems with the guards that keep them, the code shapes
 that the implementation adopts so that the tools translate it into code a
 proof can rely on, its trusted boundary, its mutants and what no theorem
-states. The module `context` exists, and the target is registered in
-`verification/targets.json` in the state `planned`, with its name, module,
-description and roots alone
-([proof targets](../../../formal-verification.md#proof-targets)). Its
-obligations, its mutants and the lists of the functions that it proves and
-reaches are registered with its refinement proof, as this page plans them,
-and until then the `code` row of the
-[open obligations](contract.md#open-obligations) covers the module and the
-target is extracted and type-checked only when a run names it.
+states. The target is registered in `verification/targets.json` as a
+formal target, with its roots, the functions that it proves and reaches,
+its obligations, its proof modules and its mutants in one part
+([proof targets](../../../formal-verification.md#proof-targets)), and the
+gate verifies it.
 
 The statements of the specification itself, its invariants, its properties
 and its specification tests, among them those of its model of the save and
 the restore, are registered in
 [`verification/statements.json`](../../../../verification/statements.json)
-with their theorems, which proof pull requests prove below
+and proved below
 [`verification/Krepi/Proofs/Context/`](../../../../verification/Krepi/Proofs/Context/)
 ([statements and proofs](../../../formal-verification.md#statements-and-proofs)).
 They are not obligations of the target: the refinement theorems of the
@@ -39,12 +35,12 @@ target ([unclosed dependencies](#unclosed-dependencies)).
 
 | Field | Value |
 | --- | --- |
-| Name | `context`, in the state `planned` |
+| Name | `context`, formal |
 | Module | `Context`, the namespace of the generated definitions |
-| Feature | `krepi.kernel.context`, the [saved user context](../../../features/kernel/context.md); the registry names it when the target is registered as formal |
+| Feature | `krepi.kernel.context`, the [saved user context](../../../features/kernel/context.md), whose `theorems` are the refinement theorems of the roots |
 | Entries | The 6 core rows of the [entry table](contract.md#entry-points), lines 68 to 73 of the contract: one target, not split; the row of the adapter, line 74, is excluded ([unclosed dependencies](#unclosed-dependencies)) |
 | Roots | The 5 functions that the rows name, below |
-| Budget | The default of 1,800 s, one part ([cluster and budget](#cluster-and-budget)) |
+| Budget | One part, with the default budget of 1,800 s until the part is measured ([cluster and budget](#cluster-and-budget)) |
 
 The roots are the full paths of the functions of the rows, in the crate
 `krepi_kernel` of the root package and its module `context`
@@ -70,9 +66,24 @@ under the premises below, the function returns the value that its
 specification gives, related to it by the representation of the value
 types, `[u64; 31]` as `Vector UInt64 31` and `[u128; 32]` as
 `Vector (BitVec 128) 32`, or fails with the error that its specification
-gives; a write entry leaves in its `&mut` argument the context that its
-specification gives, and one that fails leaves it unchanged. No function
-loops, so none needs a proof that it returns.
+gives in the same order; a write entry leaves in its `&mut` argument the
+context that its specification gives, and one that fails leaves it
+unchanged. No function loops, so none needs a proof that it returns. The
+refinement theorems lie below `Krepi.Proofs.Context.Refinement`, in two
+modules, `Validate` and `Results`, that restate theorems about the
+generated functions that two other modules, `ValidateLemmas` and
+`ResultsLemmas`, prove, so that the build of a mutant fails in those two
+modules, and the modules that import a module that fails are not built.
+Each obligation holds the refinement theorem of its root and the theorems
+that its proof uses and that name a generated definition, directly or
+through a definition of the statements such as `boundsOf` and `contextOf`:
+the triples of the rule functions and of `validate`, each in the first
+obligation in the order of the roots whose proof uses it, so that the
+obligation of `Bounds::new` holds the triples of rules 1 and 2 and that of
+`validate` those of rules 3 to 5 and `validate_spec`, 16 theorems in all;
+the 4 modules that hold them are the proof modules of the target. The
+other modules below `Krepi.Proofs.Context` prove the statements of the
+specification and do not import the generated definitions.
 
 ### Premises
 
@@ -81,6 +92,7 @@ loops, so none needs a proof that it returns.
 | A `Bounds` keeps `Bounds.WellFormed`: both ranges meet rules 1 and 2 | `Bounds::new` (`BoundsNewWellFormed`) | No entry changes bounds; the private fields of guard 1 | `validate`, `set_return_values` and `set_return_registers`, whose rules read ends below $2^{64}$, so their arithmetic on `u64` gives the comparisons of the specification on `Nat` |
 | A completer writes a saved context only while it owns it, never while the thread executes at EL0 | The caller ([results of a call](contract.md#results-of-a-call), [state fields](contract.md#state-fields)) | - | The two write entries, whose refinement is sequential on their argument |
 | The return restores a context only after `validate` with the bounds of its thread passed | The composer of the return of the [address-space](../../memory/address-space/contract.md#entry-and-return) component | - | The model of the adapter, whose return is `validate` and the restore together (`RestoreOnlyValidated`); no theorem of the target |
+| A `usize` has 64 bits (`Usize64`, `System.Platform.numBits = 64`), the first premise of every refinement theorem | The extraction triple, `aarch64-unknown-none`, and the 64-bit platforms that the contract describes | - | Every refinement theorem: it does not restrict the inputs, it names the platform of the contract and of the extraction; the functions compute on `u64` alone, so no proof uses it |
 
 ### Compile-time guards
 
@@ -117,7 +129,7 @@ has no `unsafe` code and no assembly
 The target reaches no function of another component, cuts none and takes
 no premise of another target: the ranges of its bounds come from the
 address-space component as values, and their invariant is that of its own
-`Bounds::new`. Its proofs:
+`Bounds::new`. It forms a cluster alone. Its proofs:
 
 - The statements of the specification: 18 statements of invariants, 8
   properties and 14 specification tests, 40 in all. Most unfold the entries
@@ -127,12 +139,21 @@ address-space component as values, and their invariant is that of its own
   `ReturnRestoresUserState` and `InvariantsOnEveryRun`, which hold on every
   run of the model, an induction on its list of steps. The witnesses are
   proved in the specification by `decide +kernel`.
-- The gate: the target keeps the default budget of 1,800 s, which its
-  extraction, the type check of its generated definitions, the build of its
-  proofs and its mutants share; its part is measured when its obligations
-  are registered, and its budget is set from that measurement. The nine
-  modules of the statement side of the component build in under one second
-  each, and the lane `context` has the default budget of 2,400 s.
+- The refinement: the 16 theorems of the [obligations](#context) in the 4
+  proof modules of the target. Each triple steps through the calls of its
+  function with the triples of its callees; the triples of rules 3 and 4
+  read the ends of the ranges of well-formed bounds, which fit 64 bits.
+- The gate: the gate runs the 13 registered mutants of the target in one
+  part, a job with its own budget
+  ([shards and merge](../../../formal-verification.md#shards-and-merge)),
+  which extracts the target, builds its proofs, runs its mutants and
+  concludes the target. The budget of a part is 1.5 times the most seconds
+  that the part took in three runs on the standard runner, rounded up to a
+  minute, at most 1,800 s and at least 1.25 times those seconds; until
+  those runs are recorded, the part has the default budget of 1,800 s. The
+  lane `context` holds the twelve modules of the statement side of the
+  component and the eight modules of its proofs, those of the refinement
+  among them, with the default budget of 2,400 s.
 
 ## Trusted boundary
 
@@ -145,7 +166,7 @@ hardware: the module has none. The save and the restore of the FP/SIMD and
 TLS registers and the writes of `CPACR_EL1` are those of the adapter, open
 obligations, not trusted items ([unclosed dependencies](#unclosed-dependencies)).
 
-The target is to add no item to the boundary:
+The target adds no trusted item to the boundary:
 
 - **Cut points.** None, and no `opaque` entry: no function of the module
   reads hardware or global state.
@@ -154,11 +175,12 @@ The target is to add no item to the boundary:
   which the kernel checks, and no native decision.
 - **Derived methods.** The module calls none: it copies a context by
   assignment, not by a derived `clone`, and compares words, not contexts or
-  errors.
-- **Unconstrained items.** None when the module keeps the
-  [code shapes](#code-shapes). Each library item below would otherwise be
-  reached as an external declaration without a model
-  ([R2](../../../conventions/provable-subset.md#r2-iteratorany)):
+  errors. The extraction translates none, and the target lists none in
+  `derived`.
+- **Unconstrained items.** None while the module keeps the
+  [code shapes](#code-shapes), and the target lists none. Each library item
+  below would otherwise be reached as an external declaration without a
+  model ([R2](../../../conventions/provable-subset.md#r2-iteratorany)):
 
 | Library item | Where the module would reach it | Shape that avoids it |
 | --- | --- | --- |
@@ -178,28 +200,43 @@ code `kernel/arch/src/fpsimd.rs`. The row of the adapter in the entry
 table, line 74, is excluded from the target: the save and the restore are
 assembly. The model of the save and the restore in the specification,
 `Entry`, is the context logic that those rows refer to; its statements are
-proved by proof pull requests, and the refinement of the assembly against
-it is carried by those rows. The entry from EL0 and the return to it, with
-the general registers and the `ERET` that `validate` withholds, are open
-obligations of the
+proved below `Krepi.Proofs.Context`, and the refinement of the assembly
+against it is carried by those rows, by release 0.2. The entry from EL0 and
+the return to it, with the general registers and the `ERET` that `validate`
+withholds, are open obligations of the
 [address-space](../../memory/address-space/contract.md#open-obligations)
-component. The target cuts no function.
+component. Its `unclosed` is empty: it proves every function that it
+reaches, it cuts no function, and it reaches no function of another
+component.
 
 ## Mutants
 
-The target is to register 13 source mutants once the code exists. A row of
-the entry table that holds a function, or a constant that a function reads,
-has 1 to 3; the layout row, line 68, which holds only the value type and the
-offset constants that the assembly alone uses, has none: a change of the
-layout or of an offset fails the constant assertions of guard 2, so the
+The target registers 13 source mutants. A row of the entry table that holds
+a function, or a constant that a function reads, has 1 to 3; the layout
+row, line 68, which holds only the value type and the offset constants that
+the assembly alone uses, has none: a change of the layout or of an offset
+fails the constant assertions of guard 2, so the
 code does not compile and the gate would judge the mutant untranslated, of
 the kind `extraction`, which fails a run
 ([judging the build of a mutant](../../../formal-verification.md#judging-the-build-of-a-mutant));
 the assertions and the compile-fail case of guard 2 hold that row. Each
-mutant is to be registered with its file, the text that it finds and
-replaces and the theorems that must fail; the table describes the edit,
-and each must make the refinement theorem of the function that it names
-fail.
+mutant is registered with its file, the text that it finds and replaces,
+the part that runs it ([cluster and budget](#cluster-and-budget)) and the
+theorems of which one must fail: the refinement theorem of the function
+that it names and the theorems of that proof whose statement or proof
+names a definition that Aeneas generated for the function or the constant
+that the edit changes, such as `validate_pstate_ok_spec` for `NZCV_MASK`,
+which `pstate_ok` reads ([obligations](#context)); a theorem that only uses
+an auxiliary proof that Aeneas generated beside a function does not count.
+The table describes the edit. The text that each finds occurs once in the
+module: that of `bounds-code-wraps` begins at the alignment check by 4,
+which only `code_range_ok` makes, before the `match` that
+`stack_range_ok` repeats; that of `set-return-values-before-validate`
+begins at the last argument, `x1`, of `set_return_values`, before the call
+of `validate` that `set_return_registers` repeats; and
+`set-return-registers-unchecked` replaces that call in
+`set_return_registers` by `let _ = bounds;`, so that the argument stays
+used.
 
 | Name | Line | Source change | Must fail |
 | --- | ---: | --- | --- |
@@ -207,7 +244,7 @@ fail.
 | `default-fpcr-flush-to-zero` | 69 | `DEFAULT_FPCR` sets FZ, bit 24 | Refinement of `Context::new` |
 | `new-arguments-swapped` | 70 | `Context::new` puts `sp` into `elr` and `entry` into `sp` | Refinement of `Context::new` |
 | `new-spsr-with-flags` | 70 | `Context::new` sets NZCV in `spsr` | Refinement of `Context::new` |
-| `bounds-code-wraps` | 71 | Rule 1 adds `code_start` and `code_len` with a wrapping addition, so a code range that wraps is accepted | Refinement of `Bounds::new` |
+| `bounds-code-wraps` | 71 | Rule 1 accepts a code range whose end does not fit 64 bits: the `None` of its `checked_add` gives `true` | Refinement of `Bounds::new` |
 | `bounds-stack-aligned-8` | 71 | Rule 2 checks multiples of 8 instead of 16 | Refinement of `Bounds::new` |
 | `bounds-stack-before-code` | 71 | `Bounds::new` checks rule 2 before rule 1 | Refinement of `Bounds::new` |
 | `validate-sp-aligned-8` | 72 | Rule 4 checks a multiple of 8 instead of 16, so an unaligned stack pointer is accepted | Refinement of `Context::validate` |
@@ -278,7 +315,11 @@ qualification cases that record the outcome of the shape in
 
 The qualification cases cover these shapes; the `u128` elements and the
 alignment attribute of code shape 1 have cases of their own
-(`u128-array-element`, `align-attribute`).
+(`u128-array-element`, `align-attribute`). Two cases translate the shapes
+of the module together: `saved-context-frame`, a value of code shape 1
+with its constants, a constructor by repeat expressions, a read of its
+elements and a write of two results, and `try-then-indexed-writes`, a
+check by `?` and then writes by constant index, code shapes 4 and 5.
 
 ## Not proved
 

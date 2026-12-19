@@ -73,7 +73,8 @@ layout hold.
   fields.
 - **Contract.** [Layout](contract.md#layout).
 - **Specification.** [CTX-R01](specification.md#ctx-r01) of the specification.
-- **Proof path.** The target `context`, registered as planned
+- **Proof path.** The formal target `context`, whose refinement theorems
+  relate the fields of the value type to those of the specification
   ([proof path](proof.md#context)); the offsets that the assembly takes
   from the constants are fixed by their compile-time assertions.
 - **Evidence.** The constant assertions of the module `context`, which
@@ -103,7 +104,9 @@ instruction.
   and `DEFAULT_FPSR`.
 - **Contract.** [Initial context](contract.md#initial-context).
 - **Specification.** [CTX-R02](specification.md#ctx-r02) of the specification.
-- **Proof path.** The target `context`, registered as planned ([proof path](proof.md#context)).
+- **Proof path.** The formal target `context`, whose obligations hold the
+  refinement theorem of each function among these entry points
+  ([proof path](proof.md#context)).
 - **Evidence.** The frozen vectors `cx-01` and `cx-19` as host tests, and
   the QEMU test of a new process of the
   [contract](contract.md#testing-obligations). They show the value of the
@@ -135,7 +138,9 @@ each range and each single bit of the SPSR outside NZCV.
 - **Contract.** [Validation](contract.md#validation) and
   [Check and execute](contract.md#check-and-execute).
 - **Specification.** [CTX-R03](specification.md#ctx-r03) of the specification.
-- **Proof path.** The target `context`, registered as planned ([proof path](proof.md#context)).
+- **Proof path.** The formal target `context`, whose obligations hold the
+  refinement theorem of each function among these entry points
+  ([proof path](proof.md#context)).
 - **Evidence.** The frozen vectors `cx-05` to `cx-11` and `cx-14` as host
   tests. They show the rules on contexts that the tests build.
 
@@ -156,9 +161,9 @@ its return, and no instruction of the thread executes afterwards.
   [memory](../../memory/README.md) domain governs (planned).
 - **Contract.** [Validation](contract.md#validation).
 - **Specification.** [CTX-R04](specification.md#ctx-r04) of the specification.
-- **Proof path.** The target `context`, registered as planned
-  ([proof path](proof.md#context)), for `validate`; the return to EL0 is an
-  open obligation of the address-space component.
+- **Proof path.** The formal target `context`, whose obligations hold the
+  refinement theorem of `validate` ([proof path](proof.md#context)); the
+  return to EL0 is an open obligation of the address-space component.
 - **Evidence.** The three QEMU cases of the
   [contract](contract.md#testing-obligations) and the frozen vector `cx-15`
   as a host test. They show the refusal on QEMU virt with one CPU; how the
@@ -181,7 +186,9 @@ for bit after each write and every field unchanged after each refusal.
 - **Contract.** [Results of a call](contract.md#results-of-a-call) and
   [Check and execute](contract.md#check-and-execute).
 - **Specification.** [CTX-R05](specification.md#ctx-r05) of the specification.
-- **Proof path.** The target `context`, registered as planned ([proof path](proof.md#context)).
+- **Proof path.** The formal target `context`, whose obligations hold the
+  refinement theorem of each function among these entry points
+  ([proof path](proof.md#context)).
 - **Evidence.** The frozen vectors `cx-21`, `cx-23`, `cx-25` and `cx-28` as
   host tests. They show the write on contexts that the tests build; which
   results each call writes is shown by the components of the calls.
