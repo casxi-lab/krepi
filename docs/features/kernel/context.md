@@ -16,7 +16,12 @@ tests:
   - user/harness/src/lib.rs
 suites:
   - qemu-boot
-theorems: none
+theorems:
+  - Krepi.Proofs.Context.Refinement.Validate.contextNew
+  - Krepi.Proofs.Context.Refinement.Validate.boundsNew
+  - Krepi.Proofs.Context.Refinement.Validate.contextValidate
+  - Krepi.Proofs.Context.Refinement.Results.contextSetReturnValues
+  - Krepi.Proofs.Context.Refinement.Results.contextSetReturnRegisters
 related:
   - krepi.kernel.user-execution
 ---
@@ -249,10 +254,20 @@ with `0x1` and `0x2` is refused with `ProgramCounter` and changes nothing.
   on and checks each record, and a control process whose context the
   image leaves returns to EL0 and reaches its next call. No board run
   covers the feature.
-- **Proofs.** The target `context` of `verification/targets.json` is
-  planned, with the five functions of the contract's entry table as its
-  roots; the specification of the component and its statements are proved,
-  and no theorem about the code is registered.
+- **Proofs.** The proof target `context` of `verification/targets.json`
+  has the five functions of the contract's
+  [entry table](../../domains/boot-platform/context/contract.md#entry-points)
+  as its roots. For each root, a theorem listed in `theorems` states that
+  the function returns what the specification gives, for a write entry the
+  context after it, or its error in the same order, and that a failure
+  writes nothing, for every input of its machine widths, under the premises
+  of the [proof path](../../domains/boot-platform/context/proof.md); the
+  gate builds and audits them and runs the registered mutants of the
+  target, which the proofs reject. The specification of the component and
+  its statements are proved, and the results that the host tests write are
+  compared line by line with the replay of the specification by
+  `cargo xtask formal vectors`. No theorem covers the save and the restore
+  of the adapter, which are open obligations.
 
 ## Limitations
 

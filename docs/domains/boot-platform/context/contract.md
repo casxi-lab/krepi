@@ -14,7 +14,7 @@ follow the rules of the
 component of the [memory](../../memory/README.md) domain. The observable
 behaviour that these rules serve, with its evidence, is in the
 [requirements](requirements.md). The [specification](specification.md)
-states these rules in Lean, and the [proof path](proof.md) plans the proof
+states these rules in Lean, and the [proof path](proof.md) gives the proof
 of the code against it.
 
 ## Terms
