@@ -74,15 +74,18 @@ modules, `Validate` and `Results`, that restate theorems about the
 generated functions that two other modules, `ValidateLemmas` and
 `ResultsLemmas`, prove, so that the build of a mutant fails in those two
 modules, and the modules that import a module that fails are not built.
-Each obligation holds the refinement theorem of its root and the theorems
-that its proof uses and that name a generated definition, directly or
-through a definition of the statements such as `boundsOf` and `contextOf`:
-the triples of the rule functions and of `validate`, each in the first
+Each obligation holds the refinement theorem of its root and the public
+theorems that its proof uses and that name a definition that Aeneas
+generated for a function or a constant, directly or through a definition
+of the statements such as `ContextValidate`: the theorem of
+`ValidateLemmas` or `ResultsLemmas` that the refinement theorem restates
+and the triples of the rule functions and of `validate`, each in the first
 obligation in the order of the roots whose proof uses it, so that the
 obligation of `Bounds::new` holds the triples of rules 1 and 2 and that of
-`validate` those of rules 3 to 5 and `validate_spec`, 16 theorems in all;
-the 4 modules that hold them are the proof modules of the target. The
-other modules below `Krepi.Proofs.Context` prove the statements of the
+`validate` those of rules 3 to 5 and `validate_spec`, 16 theorems in all.
+The private steps of those two modules are not listed. The 4 modules that
+hold the 16 theorems are the proof modules of the target. The other
+modules below `Krepi.Proofs.Context` prove the statements of the
 specification and do not import the generated definitions.
 
 ### Premises
@@ -171,8 +174,10 @@ The target adds no trusted item to the boundary:
 - **Cut points.** None, and no `opaque` entry: no function of the module
   reads hardware or global state.
 - **Models and trusted axioms.** None: no item of `models.json` or
-  `tcb.json`, and no `trusted_axioms`. The witnesses use `decide +kernel`,
-  which the kernel checks, and no native decision.
+  `tcb.json`, and no `trusted_axioms`. The witnesses of the specification
+  and the proofs of its tests use `decide +kernel`, which the kernel
+  checks, and the proofs use no native decision and no axiom of the Aeneas
+  library that `tcb.json` would have to admit.
 - **Derived methods.** The module calls none: it copies a context by
   assignment, not by a derived `clone`, and compares words, not contexts or
   errors. The extraction translates none, and the target lists none in
@@ -225,18 +230,20 @@ the part that runs it ([cluster and budget](#cluster-and-budget)) and the
 theorems of which one must fail: the refinement theorem of the function
 that it names and the theorems of that proof whose statement or proof
 names a definition that Aeneas generated for the function or the constant
-that the edit changes, such as `validate_pstate_ok_spec` for `NZCV_MASK`,
-which `pstate_ok` reads ([obligations](#context)); a theorem that only uses
-an auxiliary proof that Aeneas generated beside a function does not count.
-The table describes the edit. The text that each finds occurs once in the
-module: that of `bounds-code-wraps` begins at the alignment check by 4,
-which only `code_range_ok` makes, before the `match` that
-`stack_range_ok` repeats; that of `set-return-values-before-validate`
-begins at the last argument, `x1`, of `set_return_values`, before the call
-of `validate` that `set_return_registers` repeats; and
-`set-return-registers-unchecked` replaces that call in
-`set_return_registers` by `let _ = bounds;`, so that the argument stays
-used.
+that the edit changes, directly or through a definition of the
+statements, such as `validate_pstate_ok_spec` for `NZCV_MASK`, which
+`pstate_ok` reads, and `validate_refines`, through `ContextValidate`, for
+`validate` ([obligations](#context)); a theorem that only uses an
+auxiliary proof generated beside a function or a constant, or a matcher
+that Lean shares between functions, does not count. The table describes
+the edit. The text that each finds occurs once in the module: that of
+`bounds-code-wraps` begins at the checks of `start` and `len` by 4, which
+only `code_range_ok` makes, before the `match` that `stack_range_ok`
+repeats; that of `set-return-values-before-validate` begins at the last
+argument, `x1`, of `set_return_values`, before the call of `validate` that
+`set_return_registers` repeats; and `set-return-registers-unchecked`
+replaces that call in `set_return_registers` by `let _ = bounds;`, so that
+the argument stays used.
 
 | Name | Line | Source change | Must fail |
 | --- | ---: | --- | --- |
