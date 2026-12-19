@@ -18,8 +18,8 @@ number of comparisons, and a run of the model of the adapter is structural
 recursion on its list of steps. The modules lie below
 [`verification/Krepi/Spec/Context/`](../../../../verification/Krepi/Spec/Context/)
 and import Lean core and the earlier modules of the component alone. The
-[proof path](proof.md) plans the proof of the code against this
-specification, as the planned target `context`.
+[proof path](proof.md) gives the proof of the code against this
+specification, the formal target `context`.
 
 This page describes the modules of the specification: the saved context
 with its layout and constants, the bounds and the validation, and the

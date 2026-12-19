@@ -14,7 +14,7 @@ follow the rules of the
 component of the [memory](../../memory/README.md) domain. The observable
 behaviour that these rules serve, with its evidence, is in the
 [requirements](requirements.md). The [specification](specification.md)
-states these rules in Lean, and the [proof path](proof.md) plans the proof
+states these rules in Lean, and the [proof path](proof.md) gives the proof
 of the code against it.
 
 ## Terms
@@ -373,19 +373,17 @@ of the address-space component accounts for.
 ## Open obligations
 
 The seven entries of the module `context` are those that the
-[specification](specification.md) of the component covers: the planned
-target `context` of its [proof path](proof.md) is to prove the functions
-and the constants that they read, and the constant assertions fix the
-offsets of the layout. Until the target lists the functions that it proves
-and reaches, the first row covers the module; the refinement proof of the
-target removes it, and a later entry of the module gets a row of its own.
-The other rows list the obligations of the adapter `fpsimd`: its routine
-and its macro, each rule of the saved and restored state, its assembly and
-code.
+[specification](specification.md) of the component covers: the target
+`context` of its [proof path](proof.md) proves the functions and the
+constants that they read, and the constant assertions fix the offsets of
+the layout. The module has no `unsafe` code, no assembly and no MMIO, and
+its target lists the functions that it proves and reaches, so no row
+covers them; a later entry of the module gets a row of its own. The rows
+list the obligations of the adapter `fpsimd`: its routine and its macro,
+each rule of the saved and restored state, its assembly and code.
 
 | Obligation | Kind | Verified state | Carrier | Stage | Test |
 | --- | --- | --- | --- | --- | --- |
-| `kernel/src/context.rs` | `code` | Neither | The refinement proof of the target context | `0.1` | - |
 | `kernel/arch/src/fpsimd.S#__fpsimd_save` | `assembly` | Writes the saved user context that the context logic describes, its `q0` to `q31`, FPCR, FPSR and `TPIDR_EL0`, and writes `CPACR_EL1` | The proof of contexts, user copies and the private VM | `0.2` | `context-switch`: `round-compare` |
 | `kernel/arch/src/fpsimd.S#__fpsimd_restore` | `assembly` | Reads the saved user context that the context logic describes, and writes `CPACR_EL1` and the FP/SIMD and TLS registers of EL0 | The proof of contexts, user copies and the private VM | `0.2` | `context-switch`: `round-compare` |
 | `kernel/arch/src/fpsimd.S#save-fp` | `register-state` | Writes the saved user context that the context logic describes | The proof of the register state that exception entry and return save, restore and clear | `0.2` | `context-switch`: `round-compare` |
