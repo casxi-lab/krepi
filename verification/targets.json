@@ -4111,7 +4111,7 @@
       ],
       "parts": [
         {
-          "budget": 1800,
+          "budget": 3300,
           "mutants": [
             "nzcv-mask-mode-bits",
             "default-fpcr-flush-to-zero",
