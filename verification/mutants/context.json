@@ -1,0 +1,52 @@
+{
+  "schema": 3,
+  "target": "context",
+  "commit": "4355cf11a6b93d0a02f15328846d1503ac65f804",
+  "operators": [
+    "ordering",
+    "equality",
+    "arithmetic",
+    "bitwise",
+    "logical",
+    "negation",
+    "literal",
+    "condition",
+    "method"
+  ],
+  "runs": [
+    {
+      "run": "1797684340-7-0",
+      "run_id": "50485931896",
+      "operators": [
+        "ordering",
+        "equality",
+        "arithmetic",
+        "bitwise",
+        "logical",
+        "negation",
+        "literal",
+        "condition",
+        "method"
+      ],
+      "part": null,
+      "generated": 87,
+      "receipt_sha256": "1eae8254fe480589cafbc3cfe72e3d6cddb93f0b7e2ae683dd28ce11ccf3f40c",
+      "qualification_sha256": "b570596bf8266cac1b0509d7818f8996155d184030b04697b07ca7d1f889784e"
+    }
+  ],
+  "generated": 87,
+  "killed": 86,
+  "unbuildable": 0,
+  "not_unique": 2,
+  "survivors": [],
+  "untranslated": [
+    {
+      "point": "kernel/src/context.rs:275:28",
+      "operator": "literal",
+      "find": "5];",
+      "replace": "6];",
+      "receipt_sha256": "1eae8254fe480589cafbc3cfe72e3d6cddb93f0b7e2ae683dd28ce11ccf3f40c",
+      "reason": "extraction: not complete: error: could not compile `krepi-kernel` (lib) due to 1 previous error; error: this operation will panic at runtime"
+    }
+  ]
+}
