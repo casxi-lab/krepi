@@ -2259,6 +2259,32 @@
       "external_functions": [],
       "external_types": [],
       "loop_sources": []
+    },
+    {
+      "name": "saved-context-frame",
+      "module": "Qual.SavedContextFrame",
+      "start_from": [
+        "crate::saved_context_frame::new",
+        "crate::saved_context_frame::vector_and_stack",
+        "crate::saved_context_frame::set_results"
+      ],
+      "expect": "translated",
+      "diagnostics": [],
+      "external_functions": [],
+      "external_types": [],
+      "loop_sources": []
+    },
+    {
+      "name": "try-then-indexed-writes",
+      "module": "Qual.TryThenIndexedWrites",
+      "start_from": [
+        "crate::try_then_indexed_writes"
+      ],
+      "expect": "translated",
+      "diagnostics": [],
+      "external_functions": [],
+      "external_types": [],
+      "loop_sources": []
     }
   ]
 }
