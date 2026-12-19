@@ -566,27 +566,27 @@
     },
     {
       "module": "Krepi.Spec.Context.Basic",
-      "feature": null,
+      "feature": "krepi.kernel.context",
       "theorems": []
     },
     {
       "module": "Krepi.Spec.Context.Validate",
-      "feature": null,
+      "feature": "krepi.kernel.context",
       "theorems": []
     },
     {
       "module": "Krepi.Spec.Context.Results",
-      "feature": null,
+      "feature": "krepi.kernel.context",
       "theorems": []
     },
     {
       "module": "Krepi.Spec.Context.Entry",
-      "feature": null,
+      "feature": "krepi.kernel.context",
       "theorems": []
     },
     {
       "module": "Krepi.Spec.Context.Witnesses",
-      "feature": null,
+      "feature": "krepi.kernel.context",
       "theorems": [
         "Krepi.Spec.Context.Witnesses.newOk",
         "Krepi.Spec.Context.Witnesses.boundsNewOk",
@@ -3893,16 +3893,241 @@
     },
     {
       "name": "context",
-      "state": "planned",
       "module": "Context",
-      "feature": null,
-      "description": "The module context of the provable core: the saved user context of a thread with its layout, the constants of its values and its initial context, the bounds of a thread and the validation of a context against them, and the write of the results of a call into a saved context. The roots are the five functions of the core rows of the entry table of the component's contract; the value types and the constants are reached through them, and the adapter krepi_arch::fpsimd is not part of the target. Each root refines its specification below Krepi.Spec.Context under the premises that the proof path states: it returns the value that the specification gives, or the error that it gives in the same order, for every input of its machine widths, and a write entry that fails writes nothing. Planned: the functions do not exist yet, and the target names the roots that the contract of the component fixes.",
+      "feature": "krepi.kernel.context",
+      "description": "The module context of the provable core: the saved user context of a thread with its layout, the constants of its values and its initial context, the bounds of a thread and the validation of a context against them, and the write of the results of a call into a saved context. The roots are the five functions of the core rows of the entry table of the component's contract; the value types and the constants are reached through them, and the adapter krepi_arch::fpsimd is not part of the target. Each root refines its specification below Krepi.Spec.Context: it returns the value that the specification gives, or the error that it gives in the same order, for every input of its machine widths; a write entry that passes leaves the context of the specification, with the results in x0 and x1 or in x0 to x5 and every other field kept, and one that fails writes nothing. The premises are those that the proof path states: bounds that keep Bounds.WellFormed, for validate and the two write entries, and a usize of 64 bits. The refinement theorems are below Krepi.Proofs.Context.Refinement, one for each root.",
       "start_from": [
         "krepi_kernel::context::Context::new",
         "krepi_kernel::context::Bounds::new",
         "krepi_kernel::context::Context::validate",
         "krepi_kernel::context::Context::set_return_values",
         "krepi_kernel::context::Context::set_return_registers"
+      ],
+      "proves": [
+        "kernel/src/context.rs#Bounds::new",
+        "kernel/src/context.rs#Context::new",
+        "kernel/src/context.rs#Context::set_return_registers",
+        "kernel/src/context.rs#Context::set_return_values",
+        "kernel/src/context.rs#Context::validate",
+        "kernel/src/context.rs#code_range_ok",
+        "kernel/src/context.rs#pc_ok",
+        "kernel/src/context.rs#pstate_ok",
+        "kernel/src/context.rs#sp_ok",
+        "kernel/src/context.rs#stack_range_ok"
+      ],
+      "unclosed": [],
+      "derived": [],
+      "unconstrained": [],
+      "proof_modules": [
+        "Krepi.Proofs.Context.Refinement.Results",
+        "Krepi.Proofs.Context.Refinement.ResultsLemmas",
+        "Krepi.Proofs.Context.Refinement.Validate",
+        "Krepi.Proofs.Context.Refinement.ValidateLemmas"
+      ],
+      "obligations": [
+        {
+          "id": "context::Context::new",
+          "statement": "ContextNew: context::Context::new returns what its specification gives, related by the representation of the value types, or fails with the error that it gives in the same order and writes nothing, for every input of its machine widths under the premises of the proof path",
+          "theorems": [
+            "Krepi.Proofs.Context.Refinement.Validate.contextNew",
+            "Krepi.Proofs.Context.Refinement.contextNew_refines"
+          ]
+        },
+        {
+          "id": "context::Bounds::new",
+          "statement": "BoundsNew: context::Bounds::new returns what its specification gives, related by the representation of the value types, or fails with the error that it gives in the same order and writes nothing, for every input of its machine widths under the premises of the proof path",
+          "theorems": [
+            "Krepi.Proofs.Context.Refinement.Validate.boundsNew",
+            "Krepi.Proofs.Context.Refinement.boundsNew_code_range_ok_spec",
+            "Krepi.Proofs.Context.Refinement.boundsNew_refines",
+            "Krepi.Proofs.Context.Refinement.boundsNew_stack_range_ok_spec"
+          ]
+        },
+        {
+          "id": "context::Context::validate",
+          "statement": "ContextValidate: context::Context::validate returns what its specification gives, related by the representation of the value types, or fails with the error that it gives in the same order and writes nothing, for every input of its machine widths under the premises of the proof path",
+          "theorems": [
+            "Krepi.Proofs.Context.Refinement.Validate.contextValidate",
+            "Krepi.Proofs.Context.Refinement.validate_pc_ok_spec",
+            "Krepi.Proofs.Context.Refinement.validate_pstate_ok_spec",
+            "Krepi.Proofs.Context.Refinement.validate_refines",
+            "Krepi.Proofs.Context.Refinement.validate_sp_ok_spec",
+            "Krepi.Proofs.Context.Refinement.validate_spec"
+          ]
+        },
+        {
+          "id": "context::Context::set_return_values",
+          "statement": "ContextSetReturnValues: context::Context::set_return_values returns what its specification gives, related by the representation of the value types, or fails with the error that it gives in the same order and writes nothing, for every input of its machine widths under the premises of the proof path",
+          "theorems": [
+            "Krepi.Proofs.Context.Refinement.Results.contextSetReturnValues",
+            "Krepi.Proofs.Context.Refinement.setReturnValues_refines"
+          ]
+        },
+        {
+          "id": "context::Context::set_return_registers",
+          "statement": "ContextSetReturnRegisters: context::Context::set_return_registers returns what its specification gives, related by the representation of the value types, or fails with the error that it gives in the same order and writes nothing, for every input of its machine widths under the premises of the proof path",
+          "theorems": [
+            "Krepi.Proofs.Context.Refinement.Results.contextSetReturnRegisters",
+            "Krepi.Proofs.Context.Refinement.setReturnRegisters_refines"
+          ]
+        }
+      ],
+      "mutants": [
+        {
+          "name": "nzcv-mask-mode-bits",
+          "file": "src/context.rs",
+          "find": "pub const NZCV_MASK: u64 = 0xf000_0000;\n",
+          "replace": "pub const NZCV_MASK: u64 = 0xf000_000f;\n",
+          "fails": [
+            "Krepi.Proofs.Context.Refinement.Validate.contextValidate",
+            "Krepi.Proofs.Context.Refinement.validate_pstate_ok_spec"
+          ]
+        },
+        {
+          "name": "default-fpcr-flush-to-zero",
+          "file": "src/context.rs",
+          "find": "pub const DEFAULT_FPCR: u64 = 0x0000_0000;\n",
+          "replace": "pub const DEFAULT_FPCR: u64 = 0x0100_0000;\n",
+          "fails": [
+            "Krepi.Proofs.Context.Refinement.Validate.contextNew",
+            "Krepi.Proofs.Context.Refinement.contextNew_refines"
+          ]
+        },
+        {
+          "name": "new-arguments-swapped",
+          "file": "src/context.rs",
+          "find": "            sp,\n            elr: entry,\n",
+          "replace": "            sp: entry,\n            elr: sp,\n",
+          "fails": [
+            "Krepi.Proofs.Context.Refinement.Validate.contextNew",
+            "Krepi.Proofs.Context.Refinement.contextNew_refines"
+          ]
+        },
+        {
+          "name": "new-spsr-with-flags",
+          "file": "src/context.rs",
+          "find": "            spsr: USER_PSTATE,\n",
+          "replace": "            spsr: USER_PSTATE | NZCV_MASK,\n",
+          "fails": [
+            "Krepi.Proofs.Context.Refinement.Validate.contextNew",
+            "Krepi.Proofs.Context.Refinement.contextNew_refines"
+          ]
+        },
+        {
+          "name": "bounds-code-wraps",
+          "file": "src/context.rs",
+          "find": "    if len == 0 || start % 4 != 0 || len % 4 != 0 {\n        return false;\n    }\n    match start.checked_add(len) {\n        Some(_) => true,\n        None => false,\n",
+          "replace": "    if len == 0 || start % 4 != 0 || len % 4 != 0 {\n        return false;\n    }\n    match start.checked_add(len) {\n        Some(_) => true,\n        None => true,\n",
+          "fails": [
+            "Krepi.Proofs.Context.Refinement.Validate.boundsNew",
+            "Krepi.Proofs.Context.Refinement.boundsNew_code_range_ok_spec",
+            "Krepi.Proofs.Context.Refinement.boundsNew_refines"
+          ]
+        },
+        {
+          "name": "bounds-stack-aligned-8",
+          "file": "src/context.rs",
+          "find": "    if len == 0 || start % 16 != 0 || len % 16 != 0 {\n",
+          "replace": "    if len == 0 || start % 8 != 0 || len % 8 != 0 {\n",
+          "fails": [
+            "Krepi.Proofs.Context.Refinement.Validate.boundsNew",
+            "Krepi.Proofs.Context.Refinement.boundsNew_refines",
+            "Krepi.Proofs.Context.Refinement.boundsNew_stack_range_ok_spec"
+          ]
+        },
+        {
+          "name": "bounds-stack-before-code",
+          "file": "src/context.rs",
+          "find": "        if !code_range_ok(code_start, code_len) {\n            return Err(ContextError::CodeRange);\n        }\n        if !stack_range_ok(stack_start, stack_len) {\n            return Err(ContextError::StackRange);\n        }\n",
+          "replace": "        if !stack_range_ok(stack_start, stack_len) {\n            return Err(ContextError::StackRange);\n        }\n        if !code_range_ok(code_start, code_len) {\n            return Err(ContextError::CodeRange);\n        }\n",
+          "fails": [
+            "Krepi.Proofs.Context.Refinement.Validate.boundsNew",
+            "Krepi.Proofs.Context.Refinement.boundsNew_refines"
+          ]
+        },
+        {
+          "name": "validate-sp-aligned-8",
+          "file": "src/context.rs",
+          "find": "    sp % 16 == 0 && bounds.stack_start <= sp && sp <= bounds.stack_start + bounds.stack_len\n",
+          "replace": "    sp % 8 == 0 && bounds.stack_start <= sp && sp <= bounds.stack_start + bounds.stack_len\n",
+          "fails": [
+            "Krepi.Proofs.Context.Refinement.Validate.contextValidate",
+            "Krepi.Proofs.Context.Refinement.validate_sp_ok_spec",
+            "Krepi.Proofs.Context.Refinement.validate_spec"
+          ]
+        },
+        {
+          "name": "validate-sp-top-excluded",
+          "file": "src/context.rs",
+          "find": "    sp % 16 == 0 && bounds.stack_start <= sp && sp <= bounds.stack_start + bounds.stack_len\n",
+          "replace": "    sp % 16 == 0 && bounds.stack_start <= sp && sp < bounds.stack_start + bounds.stack_len\n",
+          "fails": [
+            "Krepi.Proofs.Context.Refinement.Validate.contextValidate",
+            "Krepi.Proofs.Context.Refinement.validate_sp_ok_spec",
+            "Krepi.Proofs.Context.Refinement.validate_spec"
+          ]
+        },
+        {
+          "name": "validate-pstate-before-sp",
+          "file": "src/context.rs",
+          "find": "        if !sp_ok(bounds, self.sp) {\n            return Err(ContextError::StackPointer);\n        }\n        if !pstate_ok(self.spsr) {\n            return Err(ContextError::Pstate);\n        }\n",
+          "replace": "        if !pstate_ok(self.spsr) {\n            return Err(ContextError::Pstate);\n        }\n        if !sp_ok(bounds, self.sp) {\n            return Err(ContextError::StackPointer);\n        }\n",
+          "fails": [
+            "Krepi.Proofs.Context.Refinement.Validate.contextValidate",
+            "Krepi.Proofs.Context.Refinement.validate_refines",
+            "Krepi.Proofs.Context.Refinement.validate_spec"
+          ]
+        },
+        {
+          "name": "set-return-values-before-validate",
+          "file": "src/context.rs",
+          "find": "        x1: u64,\n    ) -> Result<(), ContextError> {\n        self.validate(bounds)?;\n        self.x[0] = x0;\n        self.x[1] = x1;\n",
+          "replace": "        x1: u64,\n    ) -> Result<(), ContextError> {\n        self.x[0] = x0;\n        self.x[1] = x1;\n        self.validate(bounds)?;\n",
+          "fails": [
+            "Krepi.Proofs.Context.Refinement.Results.contextSetReturnValues",
+            "Krepi.Proofs.Context.Refinement.setReturnValues_refines"
+          ]
+        },
+        {
+          "name": "set-return-registers-unchecked",
+          "file": "src/context.rs",
+          "find": "        values: [u64; 6],\n    ) -> Result<(), ContextError> {\n        self.validate(bounds)?;\n",
+          "replace": "        values: [u64; 6],\n    ) -> Result<(), ContextError> {\n        let _ = bounds;\n",
+          "fails": [
+            "Krepi.Proofs.Context.Refinement.Results.contextSetReturnRegisters",
+            "Krepi.Proofs.Context.Refinement.setReturnRegisters_refines"
+          ]
+        },
+        {
+          "name": "set-return-registers-five",
+          "file": "src/context.rs",
+          "find": "        self.x[5] = values[5];\n",
+          "replace": "",
+          "fails": [
+            "Krepi.Proofs.Context.Refinement.Results.contextSetReturnRegisters",
+            "Krepi.Proofs.Context.Refinement.setReturnRegisters_refines"
+          ]
+        }
+      ],
+      "parts": [
+        {
+          "budget": 1800,
+          "mutants": [
+            "nzcv-mask-mode-bits",
+            "default-fpcr-flush-to-zero",
+            "new-arguments-swapped",
+            "new-spsr-with-flags",
+            "bounds-code-wraps",
+            "bounds-stack-aligned-8",
+            "bounds-stack-before-code",
+            "validate-sp-aligned-8",
+            "validate-sp-top-excluded",
+            "validate-pstate-before-sp",
+            "set-return-values-before-validate",
+            "set-return-registers-unchecked",
+            "set-return-registers-five"
+          ]
+        }
       ]
     },
     {
