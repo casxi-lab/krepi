@@ -1,13 +1,15 @@
 ---
-features: none
+features:
+  - krepi.kernel.scheduling
 ---
 
 # Budget-ledger requirements
 
 The observable behaviour of the `budget-ledger` component of the
 [scheduling and budgets](../README.md) domain. The rules that its code and
-tests follow are in the [contract](contract.md). No feature document covers
-the component, so the metadata lists none.
+tests follow are in the [contract](contract.md). The
+[scheduling](../../../features/kernel/scheduling.md) feature documents what
+krepi provides of it.
 
 ## Sources
 
@@ -50,8 +52,8 @@ the component, so the metadata lists none.
 - **Raspberry Pi 5.** Only the 8 GB model is run on a board in release 0.1,
   with one of its four Cortex-A76 cores running and the platform parameters
   of the board.
-- **Host.** The host tests of the module `ledger` of the core (planned) run
-  on the development host and in CI, with the frozen vectors and the tests
+- **Host.** The host tests of the module `ledger` of the core run on the
+  development host and in CI, with the frozen vectors and the tests
   that the [contract](contract.md#testing-obligations) adds, each with the
   time and the platform parameters that it passes.
 - One CPU. The ledger is a per-CPU data structure and the records of the
@@ -74,8 +76,10 @@ counts its periods from one epoch with one period. The criterion: the
 checks hold at their limits, and replenishment of a ledger whose epoch is
 37 happens at 137 for a control and a background thread.
 
-- **Examples.** None: no feature document covers the component.
-- **Entry points.** `Ledger::new` (planned).
+- **Examples.**
+  [ex1](../../../features/kernel/scheduling.md#ex1-the-platform-parameters-in-ticks),
+  [ex2](../../../features/kernel/scheduling.md#ex2-parameters-beyond-the-period-are-refused)
+- **Entry points.** `Ledger::new`.
 - **Contract.** [Classes](contract.md#classes) and
   [Replenishment](contract.md#replenishment).
 - **Specification.** [LEDG-R01](specification.md#ledg-r01) of the
@@ -99,8 +103,10 @@ the control cap is not selectable while the interactive and background caps
 stay unused, and a loan between threads of any two classes charges only the
 class of the context.
 
-- **Examples.** None: no feature document covers the component.
-- **Entry points.** `ledger::charge` and `ledger::available` (planned).
+- **Examples.** None: the
+  [feature document](../../../features/kernel/scheduling.md) has no example
+  of this requirement.
+- **Entry points.** `ledger::charge` and `ledger::available`.
 - **Contract.** [Classes](contract.md#classes) and
   [Charging and debt](contract.md#charging-and-debt).
 - **Specification.** [LEDG-R02](specification.md#ledg-r02) of the
@@ -123,8 +129,9 @@ length. The criterion: the charges equal those of an independent tick
 model, among them an overrun of 7 ticks in one period, a stop across two
 boundaries and a stop after $10^{12}$ periods.
 
-- **Examples.** None: no feature document covers the component.
-- **Entry points.** `ledger::charge` (planned).
+- **Examples.**
+  [ex3](../../../features/kernel/scheduling.md#ex3-an-overrun-is-repaid-at-the-next-boundaries)
+- **Entry points.** `ledger::charge`.
 - **Contract.** [Charging and debt](contract.md#charging-and-debt).
 - **Specification.** [LEDG-R03](specification.md#ledg-r03) of the
   specification.
@@ -155,8 +162,9 @@ neither add nor remove credit. The criterion: the vectors of replenishment
 hold, among them a gap of $10^{10}$ periods and a debt of 25 that a wait
 across one boundary leaves at 5.
 
-- **Examples.** None: no feature document covers the component.
-- **Entry points.** `ledger::replenish` and `ledger::available` (planned).
+- **Examples.**
+  [ex3](../../../features/kernel/scheduling.md#ex3-an-overrun-is-repaid-at-the-next-boundaries)
+- **Entry points.** `ledger::replenish` and `ledger::available`.
 - **Contract.** [Replenishment](contract.md#replenishment).
 - **Specification.** [LEDG-R04](specification.md#ledg-r04) of the
   specification.
@@ -188,8 +196,9 @@ whole holding to the next, and a thread admitted after the reap of one
 that overran its budget, which the class ledger throttles; and the host
 test of the carving by class holds.
 
-- **Examples.** None: no feature document covers the component.
-- **Entry points.** `ledger::admit` and `ledger::release` (planned).
+- **Examples.**
+  [ex4](../../../features/kernel/scheduling.md#ex4-holdings-carved-and-returned-by-class)
+- **Entry points.** `ledger::admit` and `ledger::release`.
 - **Contract.** [Admission and release](contract.md#admission-and-release)
   and [Budget records](contract.md#budget-records).
 - **Specification.** [LEDG-R05](specification.md#ledg-r05) of the
@@ -225,9 +234,10 @@ depth with `LoanDepth`. The criterion: the vectors of loans hold, among them
 a chain of eight loans whose withdrawal leaves no record with a source and
 nine pairs of classes in which only the class of the caller is charged.
 
-- **Examples.** None: no feature document covers the component.
-- **Entry points.** `ledger::lend`, `ledger::withdraw` and `ledger::charge`
-  (planned).
+- **Examples.**
+  [ex5](../../../features/kernel/scheduling.md#ex5-a-loan-charges-the-lender),
+  [ex6](../../../features/kernel/scheduling.md#ex6-the-ninth-loan-is-refused)
+- **Entry points.** `ledger::lend`, `ledger::withdraw` and `ledger::charge`.
 - **Contract.** [Lending](contract.md#lending).
 - **Specification.** [LEDG-R06](specification.md#ledg-r06) of the
   specification, with its composed layer.
@@ -251,8 +261,9 @@ have stopped; it never exceeds the time since the epoch. The criterion: the
 vectors hold, among them a service that runs 7 ticks on its caller's
 context, whose CPU time grows by 7 while its caller's grows by nothing.
 
-- **Examples.** None: no feature document covers the component.
-- **Entry points.** `ledger::cpu_time` and `ledger::charge` (planned).
+- **Examples.**
+  [ex5](../../../features/kernel/scheduling.md#ex5-a-loan-charges-the-lender)
+- **Entry points.** `ledger::cpu_time` and `ledger::charge`.
 - **Contract.** [CPU time](contract.md#cpu-time).
 - **Specification.** [LEDG-R07](specification.md#ledg-r07) of the
   specification.
@@ -274,9 +285,11 @@ stays below $2^{63}$. The criterion: every host test passes its times, the
 results do not depend on the speed of the host or on a fixed instruction
 count, and the same calls with the same times give the same results.
 
-- **Examples.** None: no feature document covers the component.
+- **Examples.** None: the
+  [feature document](../../../features/kernel/scheduling.md) has no example
+  of this requirement.
 - **Entry points.** `Ledger::new`, `ledger::admit`, `ledger::release`,
-  `ledger::charge`, `ledger::replenish` and `ledger::available` (planned).
+  `ledger::charge`, `ledger::replenish` and `ledger::available`.
 - **Contract.** [Replenishment](contract.md#replenishment) and
   [Determinism](contract.md#determinism).
 - **Specification.** [LEDG-R08](specification.md#ledg-r08) of the
@@ -299,7 +312,8 @@ nothing, and no refusal is counted. The criterion: for each error of the
 contract, a call that gives it leaves every field compared before and after
 unchanged, and the frozen vectors of refused loans hold.
 
-- **Examples.** None: no feature document covers the component.
+- **Examples.**
+  [ex6](../../../features/kernel/scheduling.md#ex6-the-ninth-loan-is-refused)
 - **Entry points.** Every row of the
   [entry table](contract.md#entry-points).
 - **Contract.** [Errors](contract.md#errors) and

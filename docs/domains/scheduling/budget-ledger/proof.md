@@ -11,13 +11,13 @@ refine the [specification](specification.md) of the [contract](contract.md),
 the premises of its theorems with the guards that keep them, the code shapes
 that the implementation adopts so that the tools translate it into code a
 proof can rely on, its trusted boundary, its mutants and what no theorem
-states. The module `ledger` does not exist yet, so the target is registered
-in `verification/targets.json` in the state `planned`, with its name,
-module, description and roots alone
+states. The target is registered in `verification/targets.json` in the
+state `planned`, with its name, module, description and roots alone
 ([proof targets](../../../formal-verification.md#proof-targets)). Its
 obligations, its mutants and the lists of the functions that it proves and
-reaches are registered once the code exists, as this page plans them; until
-then the target is extracted and type-checked only when a run names it.
+reaches are registered with its refinement proof, as this page plans them;
+until then the target is extracted and type-checked only when a run names
+it.
 
 The statements of the specification itself, its invariants, its properties
 and its specification tests, among them those of its composed layer, are
@@ -42,7 +42,7 @@ implement, so it has no root, no mutant and no refinement here.
 | --- | --- |
 | Name | `budget-ledger`, in the state `planned` |
 | Module | `BudgetLedger`, the namespace of the generated definitions |
-| Feature | None: no feature document describes the component, whose requirements list no feature |
+| Feature | `krepi.kernel.scheduling`, the [feature document](../../../features/kernel/scheduling.md) that the requirements list; `verification/targets.json` names it once the target is registered as formal |
 | Entries | The 9 rows of the [entry table](contract.md#entry-points), lines 94 to 102 of the contract: one target, not split, since the rows are at most 12; none is excluded, since the module has no `unsafe` code, assembly or MMIO and no entry has an effect on another component ([open obligations](contract.md#open-obligations)) |
 | Roots | The 9 functions that the rows name, below |
 | Budget | The default of 1,800 s, one part ([cluster and budget](#cluster-and-budget)) |
@@ -50,8 +50,9 @@ implement, so it has no root, no mutant and no refinement here.
 The roots are the full paths of the functions that the rows of the entry
 table name, in the crate `krepi_kernel` of the root package and its module
 `ledger` ([extractability](contract.md#extractability)): its `start_from`.
-The value types `Parameters`, `Ledger`, `Error`, `Class` and `Record` are not
-roots: the extraction reaches them through the functions that use them.
+The value types `Parameters`, `Ledger`, `LedgerError`, `Class` and
+`Record` are not roots: the extraction reaches them through the functions
+that use them.
 `ledger::admit` is one function with the two forms of the specification,
 the admission of the root and of a thread, and `ledger::replenish` one
 function whose target is a thread or a class ([code shape 1](#code-shapes)).
@@ -144,7 +145,7 @@ which the change that adds the module writes below `kernel/`:
    `E0451`.
 
 `Parameters` carries no invariant, since `Ledger::new` checks every value of
-it; `Class` and `Error` are enumerations whose every value the
+it; `Class` and `LedgerError` are enumerations whose every value the
 specification describes; and a record is copied into the write-set buffer
 by `stage` and may be `Copy`. The `subset` step also checks the module for
 `static mut`, interior mutability and `cfg` outside its allowlist
@@ -317,19 +318,28 @@ qualification cases that record the outcome of the shape in
    creator, and then the child, the class, the amounts, the ceiling and the
    time, of which the admission of the root reads the child, its thread,
    and the time alone; `replenish` takes an enumeration of a thread
-   reference and a class. Every entry but
-   `Ledger::new` takes the ledger of the executing CPU by `&mut`, the write
-   entries also the kernel root and the write-set buffer by `&mut`
-   ([rules 3 and 8](../../../conventions/provable-subset.md#3-flat-relations-and-one-kernel-root)),
-   and the times as `u64` arguments.
+   reference and a class. Every entry but `Ledger::new` takes the ledger
+   of the executing CPU, by `&mut` for a write entry and by `&` for a read
+   entry, and the object table by `&`, in place of the kernel root of
+   [rule 3](../../../conventions/provable-subset.md#3-flat-relations-and-one-kernel-root),
+   which the core does not have yet; the write entries also take the
+   write-set buffer by `&mut`
+   ([rule 8](../../../conventions/provable-subset.md#8-no-interior-mutability));
+   and the times are `u64` arguments. An entry that takes the object table
+   holds no branch: it resolves its references with `resolve`, stages its
+   keys and passes the results, as values, to a function of the module that
+   makes the checks and writes the copies of the ledger, which does not
+   take the table (`shared-table-join`, `table-of-mut-slices`); the copy of
+   a record is found by its slot number, so no entry loops over the
+   copies.
 2. **Checks first, one error type.** Each entry makes its checks in the
    order of its rule before its first write and returns `Result` with one
    error enumeration of the seven names of the contract; an error of
    `resolve` is matched to `WrongPool` or `StaleReference` without a
    conversion (`error-conversion`); the name of the enumeration is unique
    among the enumerations of all the targets, and the fdt target has an
-   enumeration `Error`, so the code does not keep the name `Error` that the
-   contract gives it, and the contract takes the name of the code
+   enumeration `Error`, so the enumeration is `LedgerError`, the name that
+   the contract gives it
    ([R6](../../../conventions/provable-subset.md#r6-enumeration-names-across-targets),
    `r6-same-enum-name`).
 3. **Exact arithmetic.** A subtraction that the rules truncate at 0, such as
@@ -365,11 +375,11 @@ qualification cases that record the outcome of the shape in
    `cfg-shape`); the module has no `cfg` and no interior mutability
    ([rule 8](../../../conventions/provable-subset.md#8-no-interior-mutability)).
 7. **Visibility.** The items are `pub(crate)` except `Ledger::new` with
-   `Parameters`, `Ledger` and `Error`, as
+   `Parameters`, `Ledger` and `LedgerError`, as
    [extractability](contract.md#extractability) states.
 
-The qualification cases cover these shapes but the `u128` arithmetic of
-code shape 3, which no case records yet; each shape of the implementation
+The qualification cases cover these shapes, the `u128` arithmetic of code
+shape 3 with `u128-scaled-conversion`; each shape of the implementation
 that no case records gets a case of its own before the target is registered
 as formal.
 
