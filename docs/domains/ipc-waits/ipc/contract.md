@@ -865,9 +865,13 @@ state.
   the order of errors of the
   [security model](../../../security.md#internal-choices), after the
   operation number and version and the reserved registers, which the
-  dispatch component checks as the ABI inventory states. `SelfCall` and
-  `Cycle` depend on the calls of other threads; [Determinism](#determinism)
-  states their sources.
+  dispatch component checks as the ABI inventory states. Every argument of
+  `call`, `receive` and `reply` is in a register, so its form is checked
+  in place 2, before handle resolution, by the rule of the place of an
+  argument of the
+  [dispatch contract](../../runtime-sdk/dispatch/contract.md#order-of-errors).
+  `SelfCall` and `Cycle` depend on the calls of other threads;
+  [Determinism](#determinism) states their sources.
 - **Outcomes are not errors.** `Timeout`, `Revoked` and `PeerClosed` are
   outcomes of an accepted call or receive, written into its results, and so
   is the error of a refused delivery, which ends a queued call; `Cancelled`
