@@ -47,7 +47,8 @@ freezes as its
 and `objects-13` of the objects contract, which it replays. The 52 that
 have a case of this component are replayed in
 `kernel/src/scheduler/tests/vectors.rs` and
-`kernel/src/scheduler/tests/budget.rs`.
+`kernel/src/scheduler/tests/budget.rs`, and the scheduler's part of 14 rows
+of the budget-ledger contract in the second.
 
 | Legacy path | krepi path |
 | --- | --- |
@@ -167,6 +168,30 @@ is replayed by
 of `kernel/src/scheduler/tests/vectors.rs`, as the contract's
 [vectors of other pages](../domains/scheduling/scheduler/contract.md#vectors-of-other-pages)
 state.
+
+The 14 rows of the
+[budget-ledger contract](../domains/scheduling/budget-ledger/contract.md#legacy-test-vectors)
+that the ledger's tests replay in part, as its
+[porting record](ledger.md#tests-carried-over) lists, have their deadlines
+and selections replayed here, each by a test of
+`kernel/src/scheduler/tests/budget.rs` named after the prototype's test.
+
+| Vector | Test |
+| --- | --- |
+| `scheduler-budget-scopes-accounting-1` | `a_cross_period_stop_matches_independent_credit_at_every_ancestor` |
+| `scheduler-budget-scopes-accounting-3` | `sleep_wait_and_yield_cannot_refill_parent_credit` |
+| `scheduler-budget-scopes-accounting-4` | `parent_debt_throttles_replacement_threads_without_harming_other_roots` |
+| `scheduler-budget-scopes-accounting-5` | `ancestor_credit_clamps_a_fresh_threads_timer_deadline` |
+| `scheduler-budget-6` | `no_positive_credit_accumulates_after_many_idle_periods` |
+| `scheduler-budget-8` | `epoch_offsets_align_replenishment_to_one_shared_period` |
+| `scheduler-budget-accounting-1` | `same_period_overrun_is_charged_and_repaid_before_full_credit_returns` |
+| `scheduler-budget-accounting-2` | `stop_across_many_boundaries_matches_explicit_split_charges` |
+| `scheduler-budget-accounting-6` | `sleeping_preserves_spending_and_period_debt_before_waking` |
+| `scheduler-budget-lifecycle-3` | `termination_and_removal_preserve_class_spending_for_new_threads` |
+| `scheduler-budget-lifecycle-4` | `removed_thread_debt_remains_in_class_ledger_until_repaid` |
+| `scheduler-budget-loans-1` | `one_context_bills_caller_and_keeps_service_credit_separate` |
+| `scheduler-budget-loans-4` | `exhausted_loan_cannot_fall_back_to_own_credit_or_duplicate_refill` |
+| `scheduler-budget-loans-10` | `class_pairs_never_double_bill_or_move_consumption_to_inherited_priority` |
 
 Without a case, as the contract's rows state:
 

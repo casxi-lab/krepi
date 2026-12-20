@@ -58,7 +58,7 @@ krepi provides of it.
 - **Raspberry Pi 5.** Only the 8 GB model is run on a board in release 0.1,
   with one of its four Cortex-A76 cores running, the platform parameters of
   the board and its physical timer for preemption.
-- **Host.** The host tests of the module `scheduler` of the core (planned)
+- **Host.** The host tests of the module `scheduler` of the core
   run on the development host and in CI, with the frozen vectors and the
   tests that the [contract](contract.md#testing-obligations) adds, each with
   the time and the platform parameters that it passes.
@@ -84,7 +84,7 @@ control thread without credit lets a background one run.
   [feature document](../../../features/kernel/scheduling.md) has no example
   of this requirement.
 - **Entry points.** `scheduler::choose`, `scheduler::admit` and
-  `scheduler::requeue` (planned).
+  `scheduler::requeue`.
 - **Contract.** [Priority classes](contract.md#priority-classes) and
   [Selection and time slices](contract.md#selection-and-time-slices).
 - **Specification.** None: the component has no specification.
@@ -111,8 +111,7 @@ registration.
   [feature document](../../../features/kernel/scheduling.md) has no example
   of this requirement.
 - **Entry points.** `scheduler::admit`, `scheduler::enqueue`,
-  `scheduler::preempt`, `scheduler::yield_now` and `scheduler::requeue`
-  (planned).
+  `scheduler::preempt`, `scheduler::yield_now` and `scheduler::requeue`.
 - **Contract.** [Run queues](contract.md#run-queues) and
   [Determinism](contract.md#determinism).
 - **Specification.** None: the component has no specification.
@@ -136,7 +135,7 @@ wakes at the end of the period, at the deadline of a wait or not at all.
 
 - **Examples.**
   [ex7](../../../features/kernel/scheduling.md#ex7-a-dispatch-ends-at-its-earliest-limit)
-- **Entry points.** `scheduler::choose` (planned).
+- **Entry points.** `scheduler::choose`.
 - **Contract.** [Selection and time slices](contract.md#selection-and-time-slices).
 - **Specification.** None: the component has no specification.
 - **Proof path.** None: the component has no proof path.
@@ -160,8 +159,7 @@ and yields is the sum of the intervals of its dispatches.
   [feature document](../../../features/kernel/scheduling.md) has no example
   of this requirement.
 - **Entry points.** `scheduler::choose`, `scheduler::preempt`,
-  `scheduler::yield_now`, `scheduler::block` and `scheduler::remove`
-  (planned).
+  `scheduler::yield_now`, `scheduler::block` and `scheduler::remove`.
 - **Contract.** [Selection and time slices](contract.md#selection-and-time-slices)
   and [Blocking and readiness](contract.md#blocking-and-readiness).
 - **Specification.** None: the component has no specification.
@@ -186,7 +184,7 @@ thread of a lower class that loops at EL0.
 - **Examples.**
   [ex8](../../../features/kernel/scheduling.md#ex8-a-woken-control-thread-preempts)
 - **Entry points.** `scheduler::preempt`, `scheduler::enqueue` and
-  `scheduler::choose` (planned).
+  `scheduler::choose`.
 - **Contract.** [Preemption](contract.md#preemption).
 - **Specification.** None: the component has no specification.
 - **Proof path.** None: the component has no proof path.
@@ -213,7 +211,7 @@ thread are refused, and a thread can be made ready while another runs.
   [feature document](../../../features/kernel/scheduling.md) has no example
   of this requirement.
 - **Entry points.** `scheduler::block`, `scheduler::enqueue` and
-  `scheduler::remove` (planned).
+  `scheduler::remove`.
 - **Contract.** [Blocking and readiness](contract.md#blocking-and-readiness).
 - **Specification.** None: the component has no specification.
 - **Proof path.** None: the component has no proof path.
@@ -327,8 +325,7 @@ deadline that EL0 builds expires at the time of the count that it names.
   of this requirement.
 - **Entry points.** `scheduler::choose`, `scheduler::preempt`,
   `scheduler::yield_now`, `scheduler::block`, `scheduler::remove`,
-  `scheduler::enqueue`, `scheduler::requeue` and `scheduler::admit`
-  (planned).
+  `scheduler::enqueue`, `scheduler::requeue` and `scheduler::admit`.
 - **Contract.** [Platform parameters and time](contract.md#platform-parameters-and-time)
   and [Determinism](contract.md#determinism).
 - **Specification.** None: the component has no specification.
@@ -342,10 +339,10 @@ deadline that EL0 builds expires at the time of the count that it names.
 ### SCHED-R11
 
 **No change on failure.** Every error of the component leaves every field
-of the scheduler record and of the thread slots as it was, and no failure is
-counted. The criterion: for each error of the contract, a call that gives it
-leaves every field compared before and after unchanged, and the frozen
-vectors of refusals hold.
+of the scheduler record, with the scheduling states that it keeps, as it
+was, and no failure is counted. The criterion: for each error of the
+contract, a call that gives it leaves every field compared before and after
+unchanged, and the frozen vectors of refusals hold.
 
 - **Examples.** None: the
   [feature document](../../../features/kernel/scheduling.md) has no example

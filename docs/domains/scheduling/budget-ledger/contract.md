@@ -12,7 +12,7 @@ call and its withdrawal. The run queues of the classes, the selection of
 the thread that runs, its time slice, preemption and the admission checks
 of the class and the ceiling belong to the
 [scheduler](../scheduler/contract.md) component, the module `scheduler` of
-the core (planned), which reads the dispatch credit that this page gives;
+the core, which reads the dispatch credit that this page gives;
 when a loan is made and withdrawn belongs to the
 [IPC](../../ipc-waits/ipc/contract.md) component, the module `ipc` (planned);
 the creation and the reap of the thread of a process belong to the modules
@@ -149,8 +149,8 @@ a call, the creation and the reap of a process are composed by the
 scheduler and by `ipc`, `creation` and `lifecycle`, and each entry of this
 page gives only the checks and the writes of its own part.
 
-The ledger of each CPU is in the per-CPU record of the architecture crate
-(planned). Finding the record of the executing CPU and masking its
+The ledger of each CPU is in the per-CPU record of the architecture crate.
+Finding the record of the executing CPU and masking its
 interrupts is the adapter that the objects contract lists among its
 [open obligations](../../objects-capabilities/objects/contract.md#open-obligations);
 lending the ledger by `&mut` for no longer than the token of the CPU lives

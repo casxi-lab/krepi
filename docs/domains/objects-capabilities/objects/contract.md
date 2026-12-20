@@ -120,13 +120,13 @@ explicit `&mut` argument
 ([rule 8](../../../conventions/provable-subset.md#8-no-interior-mutability)),
 and the module defines no callback.
 
-The module has no adapter of its own. The write-set buffer of each CPU, in
-the storage carved at boot, is lent through the per-CPU record of the
-architecture crate (planned); finding the record of the executing CPU,
-masking interrupts and lending the buffer by `&mut` is an adapter of the
-architecture crate, outside the proof target, which
-[Open obligations](#open-obligations) lists. The boot wiring, code of the
-board crates, zeroes the storage of
+The module has no adapter of its own. Finding the per-CPU record of the
+executing CPU and masking its interrupts is an adapter of the architecture
+crate, outside the proof target, which
+[Open obligations](#open-obligations) lists; the write-set buffer of each
+CPU, in the storage carved at boot, and its audit counters are not in that
+record, and the first composer of a write entry lends them by `&mut`. The
+boot wiring, code of the board crates, zeroes the storage of
 [Storage carved at boot](#storage-carved-at-boot) that it takes from the
 page ownership table of the kernel root, forms the slices of that storage
 through the direct map and hands them, as the storage of the pools, the
@@ -867,7 +867,7 @@ row each. An entry that a later contract adds to the object table beyond the
 entries of this page is an open obligation of the contract that adds it,
 carried by the proof of object lifetimes, waits and sequential composition,
 by release 0.2. The obligations of the code around this page are the adapter
-that lends the write-set buffer of the executing CPU
+that finds the per-CPU record of the executing CPU and masks its interrupts
 ([rule 8](../../../conventions/provable-subset.md#8-no-interior-mutability))
 and the board's zeroing of the storage carved at boot and its forming of
 the slices of that storage ([Extractability](#extractability)). Each board

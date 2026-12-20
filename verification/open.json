@@ -660,7 +660,7 @@
     },
     {
       "item": "kernel/arch/src/percpu.rs#on_init_stack",
-      "kind": "assembly",
+      "kind": "unsafe",
       "verified_state": "neither",
       "carrier": "The proof of the boot and board assembly, the kernel boot and initialization code and the unsafe sites",
       "stage": "0.2",
