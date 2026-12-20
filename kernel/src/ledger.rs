@@ -199,7 +199,7 @@ pub(crate) struct Amounts {
 /// has received, and its `stamp`, the period index at which `spent` is up to
 /// date. Its cap is that of the ledger.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) struct ClassLedger {
+struct ClassLedger {
     /// The spent.
     spent: u64,
     /// The period index of the spent.
@@ -221,7 +221,7 @@ struct Classes {
 /// depth, the number of loans from the owner to the borrower, from 1 to
 /// [`MAX_LOAN_DEPTH`].
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) struct Source {
+struct Source {
     /// The owner of the context.
     owner: ObjectRef,
     /// The depth.
