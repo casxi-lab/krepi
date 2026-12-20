@@ -105,6 +105,8 @@ mod charging;
 mod copies;
 mod lending;
 
+#[cfg(test)]
+mod tests;
 
 use crate::objects::{ObjectKind, ObjectRef, ObjectTable, WRITE_SET_CAPACITY, WriteSet};
 
