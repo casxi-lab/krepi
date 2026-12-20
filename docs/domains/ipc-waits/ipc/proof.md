@@ -250,8 +250,8 @@ Estimates for the budget:
   deadline table and the run queues among them, into the extraction and
   the type check of the target, which that measure includes. The
   lane `ipc` holds the modules of the statement side of the component, 15
-  modules of 5,469 lines, the 21 modules of the objects, capabilities and
-  budget-ledger specifications that they import, 4,279 lines, and its 4
+  modules of 5,520 lines, the 26 modules of the objects, capabilities and
+  budget-ledger specifications that they import, 6,089 lines, and its 4
   proof modules, with the budget of 2,400 s; the statement side builds in
   seconds, and the replay of the 345 cases of the vector file takes a few
   seconds on a Darwin host, a separate run of `cargo xtask formal vectors`.
