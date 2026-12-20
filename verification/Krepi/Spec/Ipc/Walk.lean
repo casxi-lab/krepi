@@ -22,10 +22,13 @@ the time: a wait whose deadline has passed is an edge until its settlement,
 which the composer makes before the operation of the transition. Each step
 reads the slot of $t_i$, with its wait record and its reply record, and the
 slot of the endpoint of its call, and writes nothing. The walk takes at most
-the thread capacity less one steps; on the states that the entries reach the
-graph has no cycle and the threads of a walk differ, so it ends earlier, a
-statement of the properties. A walk that has taken that many steps without
-an end accepts the call.
+the thread capacity less one steps. On the states that the entries reach the
+graph has no cycle, and every walk ends within the thread capacity steps,
+its last step perhaps to a bound thread that is not live; the caller runs
+and has no call, so a walk that reaches it passes only other live threads
+and reaches it within the thread capacity less one steps, an invariant of
+the properties. A walk that has taken that many steps without reaching the
+caller accepts the call.
 -/
 
 @[expose] public section

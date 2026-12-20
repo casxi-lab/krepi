@@ -263,9 +263,11 @@ items that it reads; and `State.walkBound` the thread capacity less one.
 edge as a delivered one is, and the walk does not read the time: a wait
 whose deadline has passed is an edge until its settlement, which the
 composer makes before the operation of the transition. A walk that has
-taken its bound of steps without an end accepts the call; on the states
-that the entries reach the graph has no cycle, so it ends earlier
-(`State.Acyclic`, `WalkBounded`).
+taken its bound of steps without reaching the caller accepts the call: on
+the states that the entries reach the graph has no cycle, every walk ends
+within the thread capacity steps, its last step perhaps to a bound thread
+that is not live, and a walk that reaches the caller, which runs and has no
+call, does so within the bound (`State.Acyclic`, `WalkBounded`).
 
 ### Call
 
@@ -492,7 +494,7 @@ component.
 | `State.WaitsBlock` | Functional | A thread that waits in a call or a receive is blocked | `BootWaitsBlock` | Each write entry, the beginning of a wait blocking its thread and only the end of a wait making a thread ready | The premise of the entries by a thread, whose running thread therefore has no wait | Yes, on the thread slots |
 | `State.ServingMatches` | Functional | A thread serves only a delivered call whose server it is, the bound thread of the endpoint of the call, and the server of every delivered call serves it | `BootServingMatches` | Each write entry, the delivery setting both and each end of a delivered call clearing both | `receive` (`ReplyPending`); `reply`, which withdraws from the replier; `drain_step`, which ends the call that the bound thread serves | Yes, on the thread and endpoint slots |
 | `State.LoansFollowCalls` | Functional | A thread that has lent its context has a delivered call and lent it to the server of that call | `BootLoansFollowCalls`, where no thread has lent | Each write entry, the delivery making the loan and the withdrawals of the budget-ledger layer ending it | The withdrawal at the end of a delivered call, which starts at its server | Yes, on the loans of the ledger and the thread slots |
-| `State.Acyclic` | Functional | The walk from every thread along the live calls and the bound threads of their endpoints ends within the thread capacity less one steps | `BootAcyclic`, where no thread has a call | Each write entry, `call` adding an edge only after its check of the cycle and the ends of calls removing edges | The check of the cycle of `call`, whose walk ends within its bound; the bound of a chain of loans | Yes, quadratic in the thread slots |
+| `State.Acyclic` | Functional | The walk from every thread along the live calls and the bound threads of their endpoints ends within the thread capacity steps: the threads from which it steps are live and distinct, and its last step may reach a bound thread that is not live | `BootAcyclic`, where no thread has a call | Each write entry, `call` adding an edge only after its check of the cycle and the ends of calls removing edges | The check of the cycle of `call`, whose walk from the bound thread reaches the caller, which runs and has no call, within the thread capacity less one steps if at all; the bound of a chain of loans | Yes, quadratic in the thread slots |
 | `State.RepliesHeld` | Functional | A filled reply capability holds REPLY alone, the rights of its kind; a usable reply capability to a thread at its generation has a badge at most the reply generation of the thread; one at that generation names a delivered call and lies in the table of the owner of the server of the call, at the generation of that owner | `BootRepliesHeld`, where no entry is filled | Each write entry, the delivery installing the reply capability with REPLY alone at the generation of the call, a transfer refusing a source without GRANT, and every end of a delivered call raising the generation | `reply`, whose check of the generation (`ReplyGone`) and whose replier, the server, rest on it; the transfer of `call` and `receive`, whose source is then never a reply capability | Yes, on the tables and the thread slots |
 
 `State.Holds` is the conjunction of the ten functional invariants, the
@@ -568,8 +570,8 @@ keeps the state that it had. `WritesWithinKeys` states what the types do
 not, that an entry that succeeds writes only the items that its write set
 names. The termination of the walk and of a drain is stated as one step
 that lowers a measure within a bound; that every walk from a reachable
-state ends within its bound, and that a drain ends within the thread
-capacity steps, follow from these with `State.Acyclic` and the
+state ends within the thread capacity steps, and that a drain ends within
+the thread capacity steps, follow from these with `State.Acyclic` and the
 preservation statements. In the code, that a failing function writes
 nothing is the part of the refinement theorems of the target `ipc` that a
 failure returns nothing else and writes nothing
@@ -905,9 +907,12 @@ results.
 `State.checkCycle` before any write, with the walk of `Walk.lean`, which
 counts queued and delivered calls and does not read the time.
 `State.Acyclic` states that every walk ends within the thread capacity
-less one steps on the states that the entries reach, with each thread at
-most one outgoing edge since a thread has at most one live call, and
-`WalkBounded` that the walk reads two items for each thread. That an
+steps on the states that the entries reach, with each thread at most one
+outgoing edge since a thread has at most one live call; the last step of a
+walk may reach a bound thread that is not live, and a walk that reaches the
+caller, which runs and has no call, does so within the thread capacity less
+one steps of the check. `WalkBounded` states that the walk reads two items
+for each thread. That an
 expired wait is settled before the operation of the transition is the
 order of the composer, carried by the proof of object lifetimes, waits and
 sequential composition by release 0.2 ([not proved](proof.md#not-proved)).

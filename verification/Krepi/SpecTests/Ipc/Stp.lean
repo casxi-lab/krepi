@@ -224,11 +224,11 @@ def CYCLE : List Step :=
 of them has timed out, and after every write-back no thread has more than
 one outgoing call and the calls form no cycle": after A's call has ended
 with `Timeout` at its deadline, S's call to E2 queues, and the walk from
-every thread ends. -/
+every thread ends within the thread capacity steps. -/
 def CyclesAccepted : Prop :=
   obs F (CYCLE ++ [ss TA .timeout 5]) (fun s => (callBy s S (h 4 1) ⟨0, 0⟩ 0 5).map fun (s', r) =>
       (r, (s'.replyAt S).call,
-        (List.range 6).all fun i => s'.walkEnds s'.walkBound (s'.threadRef i))) =
+        (List.range 6).all fun i => s'.walkEnds s'.threadCapacity (s'.threadRef i))) =
     .ok (.blocked, .queued, true)
 
 /-- **IPC-R03, rejected.** Criterion: "a cycle of three threads through

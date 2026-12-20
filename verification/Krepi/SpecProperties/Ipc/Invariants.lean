@@ -254,17 +254,20 @@ abbrev State.LoansFollowCalls (s : State) : Prop :=
       true
 
 /-- **Acyclic.** The walk from every thread along the live calls and the bound
-threads of their endpoints ends within the thread capacity less one steps,
-so the calls form no cycle.
+threads of their endpoints ends within the thread capacity steps, so the
+calls form no cycle: the threads from which a walk steps are live and
+distinct, at most the thread capacity, and its last step may reach a bound
+thread that is not live, whose binding has gone stale.
 
 Established by the boot, where no thread has a call (`BootAcyclic`);
 preserved by each write entry, `call` adding an edge only after its check of
 the cycle and the ends of calls removing edges; read by the check of the
-cycle of `call`, whose walk ends within its bound, and by the bound of a
-chain of loans. Boot check: yes, on the thread and endpoint slots,
-quadratic in the thread slots. -/
+cycle of `call`, whose walk from the bound thread reaches the caller, which
+runs and has no call, within the thread capacity less one steps if it
+reaches it at all, and by the bound of a chain of loans. Boot check: yes,
+on the thread and endpoint slots, quadratic in the thread slots. -/
 abbrev State.Acyclic (s : State) : Prop :=
-  ∀ i < s.threadCapacity, s.walkEnds s.walkBound (s.threadRef i) = true
+  ∀ i < s.threadCapacity, s.walkEnds s.threadCapacity (s.threadRef i) = true
 
 /-- Whether the entry `e` of the table of process slot `p` keeps the rule of
 replies: a filled reply capability holds no right but REPLY, the rights that
