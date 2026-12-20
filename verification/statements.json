@@ -5175,6 +5175,12 @@
       "state": "planned"
     },
     {
+      "name": "Krepi.SpecProperties.Ipc.BootLedgerReachable",
+      "theorem": "Krepi.Proofs.Ipc.Composed.bootLedgerReachable",
+      "module": "Krepi.Proofs.Ipc.Composed",
+      "state": "planned"
+    },
+    {
       "name": "Krepi.SpecProperties.Ipc.LoansKeepBudgets",
       "theorem": "Krepi.Proofs.Ipc.Properties.loansKeepBudgets",
       "module": "Krepi.Proofs.Ipc.Properties",

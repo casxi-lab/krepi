@@ -219,15 +219,15 @@ among all the targets
 
 Estimates for the budget:
 
-- The statements of the specification: 104 statements of invariants, 7
-  properties and 22 specification tests, 133 in all. Those of the entries
+- The statements of the specification: 105 statements of invariants, 7
+  properties and 22 specification tests, 134 in all. Those of the entries
   follow the queue of an endpoint along its links, the walk of the call
   graph along the live calls and the chain of a withdrawal along the loans,
   by induction on the fuel of each, with the capability tables through the
-  lemmas of the capabilities proof side; those of the composed layer, 8,
-  follow the steps `deliver`, `finish` and `account` of the budget-ledger
-  layer with the lemmas of its proof side. The specification tests are
-  closed terms that `decide +kernel` evaluates within the default
+  lemmas of the capabilities proof side; those of the composed layer, 9,
+  follow the boot of the root and the steps `deliver`, `finish` and
+  `account` of the budget-ledger layer with the lemmas of its proof side.
+  The specification tests are closed terms that `decide +kernel` evaluates within the default
   heartbeats; on a Darwin host the kernel checks one in seconds to tens of
   seconds, those that run many steps on the fixture of the prototype's
   tests the longest, so the 22 take minutes, which their proofs measure

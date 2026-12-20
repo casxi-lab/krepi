@@ -10,9 +10,10 @@ One theorem for each registered statement of
 `Krepi.SpecProperties.Ipc.Invariants` about the composed layer of the
 budget-ledger component, whose type is exactly that statement, in the order
 of that module: for each of the seven write entries, that its transaction
-projects to steps `deliver`, `finish` and `account` of that layer; and that
-such a projection keeps the state of that layer reachable. This module does
-not import the proofs of the invariants of the entries.
+projects to steps `deliver`, `finish` and `account` of that layer; that such
+a projection keeps the state of that layer reachable; and that the boot
+leaves it reachable. This module does not import the proofs of the
+invariants of the entries.
 
 Every theorem here is planned: its proof is `sorry` until a proof pull
 request proves it, and `verification/statements.json` registers it as
@@ -57,6 +58,10 @@ public theorem drainStepProjects : DrainStepProjects := by
 
 /-- Proves `ProjectsReachable`. -/
 public theorem projectsReachable : ProjectsReachable := by
+  sorry
+
+/-- Proves `BootLedgerReachable`. -/
+public theorem bootLedgerReachable : BootLedgerReachable := by
   sorry
 
 end Krepi.Proofs.Ipc.Composed

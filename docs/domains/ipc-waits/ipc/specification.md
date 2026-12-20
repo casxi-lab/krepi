@@ -520,7 +520,7 @@ thread and running, and owned by the process of the party, which the
 dispatch of its system call gives; for `init_endpoint`,
 `State.EndpointUnused`, that no thread has a call or a receive on the
 endpoint slot, which the creation of the endpoint gives; `settle`,
-`reply_deleted` and `drain_step` take none. The 104 statements of the
+`reply_deleted` and `drain_step` take none. The 105 statements of the
 module are in three groups:
 
 - **Establishment**, 12: one statement for each invariant, that every
@@ -532,13 +532,15 @@ module are in three groups:
   `<Entry>WellFormed`, and one for each functional invariant that it keeps
   it, `<Entry><Invariant>`, such as `ReplyRepliesHeld`, each on a
   well-formed state where all of them hold.
-- **The composed layer**, 8: for each write entry, that its transaction
+- **The composed layer**, 9: for each write entry, that its transaction
   projects to a sequence of steps of the composed layer of the budget
   ledger on a well-formed state where the invariants hold,
-  `<Entry>Projects`; and `ProjectsReachable`, that such a sequence keeps the
-  state of that layer reachable, so that what that specification states of
-  its reachable states holds of the projection of every state that the
-  entries reach from the boot.
+  `<Entry>Projects`; `ProjectsReachable`, that such a sequence keeps the
+  state of that layer reachable; and `BootLedgerReachable`, that the state
+  of that layer after the boot is reachable. With the statements of
+  preservation, what that specification states of its reachable states
+  holds of the projection of every state that the entries reach from the
+  boot.
 
 A refused entry gives an error and no state, and the read entries
 `check_receiver` and `has_call` give no state at all, so none of them
@@ -910,7 +912,7 @@ no ID.
 | [IPC-R04](requirements.md#ipc-r04) | `State.reply`, `State.replyDeleted`, `State.endDelivered` | `State.RepliesHeld` and its statements, `RepliesOneShot` | `RepliesAccepted`, `RepliesRejected` | `ipc-admission-6`, `ipc-ordering-2`, `-3` and `-5`, `abi-ipc-lifecycle-2` to `-4`, `-6` and `-7` | - |
 | [IPC-R05](requirements.md#ipc-r05) | `State.lookupCall`, `Results.received` | `BadgesFromCapability` | `BadgesAccepted`, `BadgesRejected` | `ipc-admission-1` and `-2`, `abi-ipc-lifecycle-1` | - |
 | [IPC-R06](requirements.md#ipc-r06) | `State.transferOf`, `deliverCaps`, `State.endQueued` | `State.TransfersCommitted` and its statements; the statements of `call` and `receive` | `TransferAccepted`, `TransferRejected` | The vectors of transfers of the waits contract | - |
-| [IPC-R07](requirements.md#ipc-r07) | `State.deliver`, `State.withdrawChain`, `State.block`, `State.requeue`; the composed layer | `State.LoansFollowCalls` and its statements, `<Entry>Projects`, `ProjectsReachable`, `LoansKeepBudgets` | `LendingAccepted`, `LendingRejected` | `ipc-admission-3`, `ipc-lifetime-2`, `abi-ipc-lifecycle-3` | The charges and effective classes of a loan, the budget-ledger component's |
+| [IPC-R07](requirements.md#ipc-r07) | `State.deliver`, `State.withdrawChain`, `State.block`, `State.requeue`; the composed layer | `State.LoansFollowCalls` and its statements, `<Entry>Projects`, `ProjectsReachable`, `BootLedgerReachable`, `LoansKeepBudgets` | `LendingAccepted`, `LendingRejected` | `ipc-admission-3`, `ipc-lifetime-2`, `abi-ipc-lifecycle-3` | The charges and effective classes of a loan, the budget-ledger component's |
 | [IPC-R08](requirements.md#ipc-r08) | `passed`, `State.settle` | `OutcomesFinal` | `DeadlinesAccepted`, `DeadlinesRejected` | `ipc-closure-1` and `-4`, `ipc-ordering-1`, `-2`, `-4` and `-5`, `abi-ipc-validation-3`, `abi-ipc-lifecycle-6` and `-9` | That an expiry is settled before the operation of its transition, and that of several events of one transition the first decides: the order of the composer, which the vectors give as steps, carried by the proof of object lifetimes, waits and sequential composition by release 0.2 |
 | [IPC-R09](requirements.md#ipc-r09) | `State.drainStep`, `State.replyDeleted`, the argument `served` | `DrainTerminates`, `OutcomesFinal` | `ClosureAccepted`, `ClosureRejected` | `ipc-closure-1` to `-4`, `ipc-lifetime-1` to `-3`, `abi-ipc-lifecycle-5` and `-6` | The release of an endpoint at its last capability or the destruction of its owner, the order of the steps of a destruction and that the endpoint is not served between them: the composition by the objects, capabilities and lifecycle components, carried by the proof of object lifetimes, waits and sequential composition by release 0.2 |
 | [IPC-R10](requirements.md#ipc-r10) | `State.settle` with `Revoked`, `SettleOutcome.pause` | The statements of `settle` | `RevocationAccepted`, `RevocationRejected` | `abi-ipc-authority-7` | That the pause lasts until the step of the revocation that removes the capability: the composition of the waits and capabilities components, carried by the proof of object lifetimes, waits and sequential composition by release 0.2 |
@@ -1001,15 +1003,16 @@ reservation that it makes.
 
 ### IPC-R07
 
-[IPC-R07](requirements.md#ipc-r07), budget lending, is the alignment of
-the composed layer: the delivery is a step `deliver`, the end of a
-delivered call a step `finish` before the wake of the caller, and the
-charges of `block` and `requeue` steps `account`. `State.LoansFollowCalls`
-keeps every loan along a delivered call, `<Entry>Projects` and
-`ProjectsReachable` put each transaction among the transitions of the
-budget-ledger layer, whose conservation gives `LoansKeepBudgets`; the
-checks of `ledger::lend` give `LoanDepth` beyond `MAX_LOAN_DEPTH`, and
-check 4 of `receive` gives `ReplyPending`.
+[IPC-R07](requirements.md#ipc-r07), budget lending, is the alignment of the
+composed layer: the delivery is a step `deliver`, the end of a delivered
+call a step `finish` before the wake of the caller, and the charges of
+`block` and `requeue` steps `account`. `State.LoansFollowCalls` keeps every
+loan along a delivered call, `<Entry>Projects`, `ProjectsReachable` and
+`BootLedgerReachable` put each transaction among the transitions of the
+budget-ledger layer from a reachable state after the boot, whose
+conservation gives `LoansKeepBudgets`; the checks of `ledger::lend` give
+`LoanDepth` beyond `MAX_LOAN_DEPTH`, and check 4 of `receive` gives
+`ReplyPending`.
 
 ### IPC-R08
 

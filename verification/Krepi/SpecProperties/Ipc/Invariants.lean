@@ -49,10 +49,10 @@ statement for each invariant; for each of the seven write entries,
 `drain_step`, one statement that it keeps the state well-formed and one for
 each functional invariant that it keeps it, each on a well-formed state
 where all of them hold, from a call with the premises that its composer
-checks; and
-for each write entry, that its transaction projects to steps `deliver`,
-`finish` and `account` of the composed layer of the budget-ledger component,
-with the statement that such steps keep the state of that layer reachable. A
+checks; and for each write entry, that its transaction projects to steps
+`deliver`, `finish` and `account` of the composed layer of the budget-ledger
+component, with the statements that such steps keep the state of that layer
+reachable and that the boot leaves it reachable. A
 refused entry gives an error and no state, and the read entries
 `check_receiver` and `has_call` give no state at all, so none of them needs a
 statement: the caller keeps the state that it had.
@@ -799,8 +799,10 @@ For each write entry, one statement that the transaction projects to a
 finite sequence of steps `deliver`, `finish` and `account` of the composed
 layer of the budget-ledger component, none included, on a well-formed
 state where the invariants hold, whose root is booted so that the layer
-enables those steps; and one that such a projection keeps the state of
-that layer reachable. -/
+enables those steps; one that such a projection keeps the state of that
+layer reachable; and one that the state after the boot projects to a
+reachable state of that layer, so that the two give a reachable state of
+that layer for every state that the write entries reach from the boot. -/
 
 /-- `init_endpoint` projects to steps of the composed layer of the budget ledger. -/
 def InitEndpointProjects : Prop :=
@@ -835,5 +837,11 @@ reachable: each of its steps is a transition of that layer. -/
 def ProjectsReachable : Prop :=
   ∀ s s' : State, Projects s s' → BudgetLedger.Composed.Reachable s.ledger →
     BudgetLedger.Composed.Reachable s'.ledger
+
+/-- After the boot the state of the composed layer of the budget ledger is
+reachable: the layer after `ObjectTable::new` and `Ledger::new` and its step
+that boots the root. -/
+def BootLedgerReachable : Prop :=
+  ∀ s : State, s.Boot → BudgetLedger.Composed.Reachable s.ledger
 
 end Krepi.SpecProperties.Ipc
