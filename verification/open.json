@@ -611,6 +611,14 @@
       "contract": "docs/domains/memory/page-tables/contract.md"
     },
     {
+      "item": "kernel/arch/src/percpu.rs",
+      "kind": "code",
+      "verified_state": null,
+      "carrier": "The proof of the SMP primitives and of the concurrency backend",
+      "stage": "0.2",
+      "contract": "docs/domains/scheduling/scheduler/contract.md"
+    },
+    {
       "item": "kernel/arch/src/percpu.rs#Cpu::ledger_mut",
       "kind": "code",
       "verified_state": null,
@@ -633,6 +641,14 @@
       "carrier": "The proof of the SMP primitives and of the concurrency backend",
       "stage": "0.2",
       "contract": "docs/domains/objects-capabilities/objects/contract.md"
+    },
+    {
+      "item": "kernel/arch/src/percpu.rs#install",
+      "kind": "unsafe",
+      "verified_state": "writes",
+      "carrier": "The proof of the boot and board assembly, the kernel boot and initialization code and the unsafe sites",
+      "stage": "0.2",
+      "contract": "docs/domains/scheduling/scheduler/contract.md"
     },
     {
       "item": "kernel/arch/src/timer.rs",
@@ -1187,6 +1203,22 @@
       "contract": "docs/domains/memory/page-tables/contract.md"
     },
     {
+      "item": "kernel/src/scheduler.rs#RunQueues::commit",
+      "kind": "code",
+      "verified_state": null,
+      "carrier": "The proof of object lifetimes, waits and sequential composition",
+      "stage": "0.2",
+      "contract": "docs/domains/scheduling/scheduler/contract.md"
+    },
+    {
+      "item": "kernel/src/scheduler.rs#RunQueues::discard",
+      "kind": "code",
+      "verified_state": null,
+      "carrier": "The proof of object lifetimes, waits and sequential composition",
+      "stage": "0.2",
+      "contract": "docs/domains/scheduling/scheduler/contract.md"
+    },
+    {
       "item": "kernel/src/scheduler.rs#RunQueues::new",
       "kind": "code",
       "verified_state": null,
@@ -1260,6 +1292,54 @@
     },
     {
       "item": "kernel/src/scheduler.rs#yield_now",
+      "kind": "code",
+      "verified_state": null,
+      "carrier": "The proof of object lifetimes, waits and sequential composition",
+      "stage": "0.2",
+      "contract": "docs/domains/scheduling/scheduler/contract.md"
+    },
+    {
+      "item": "kernel/src/scheduler/copies.rs",
+      "kind": "code",
+      "verified_state": null,
+      "carrier": "The proof of object lifetimes, waits and sequential composition",
+      "stage": "0.2",
+      "contract": "docs/domains/scheduling/scheduler/contract.md"
+    },
+    {
+      "item": "kernel/src/scheduler/parameters.rs",
+      "kind": "code",
+      "verified_state": null,
+      "carrier": "The proof of object lifetimes, waits and sequential composition",
+      "stage": "0.2",
+      "contract": "docs/domains/scheduling/scheduler/contract.md"
+    },
+    {
+      "item": "kernel/src/scheduler/queues.rs",
+      "kind": "code",
+      "verified_state": null,
+      "carrier": "The proof of object lifetimes, waits and sequential composition",
+      "stage": "0.2",
+      "contract": "docs/domains/scheduling/scheduler/contract.md"
+    },
+    {
+      "item": "kernel/src/scheduler/readiness.rs",
+      "kind": "code",
+      "verified_state": null,
+      "carrier": "The proof of object lifetimes, waits and sequential composition",
+      "stage": "0.2",
+      "contract": "docs/domains/scheduling/scheduler/contract.md"
+    },
+    {
+      "item": "kernel/src/scheduler/selection.rs",
+      "kind": "code",
+      "verified_state": null,
+      "carrier": "The proof of object lifetimes, waits and sequential composition",
+      "stage": "0.2",
+      "contract": "docs/domains/scheduling/scheduler/contract.md"
+    },
+    {
+      "item": "kernel/src/scheduler/stops.rs",
       "kind": "code",
       "verified_state": null,
       "carrier": "The proof of object lifetimes, waits and sequential composition",

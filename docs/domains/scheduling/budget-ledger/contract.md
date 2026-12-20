@@ -897,7 +897,7 @@ for that record, and the lending of the ledger is the row below.
 | `kernel/src/ledger/copies.rs#write_back` | `code` | - | The proof of object lifetimes, waits and sequential composition | `0.2` |
 | `kernel/src/ledger/copies.rs#discard` | `code` | - | The proof of object lifetimes, waits and sequential composition | `0.2` |
 | `kernel/src/ledger/copies.rs#forget` | `code` | - | The proof of object lifetimes, waits and sequential composition | `0.2` |
-| `kernel/arch/src/percpu.rs#Cpu::ledger_mut` (planned) | `code` | - | The proof of the SMP primitives and of the concurrency backend | `0.2` |
+| `kernel/arch/src/percpu.rs#Cpu::ledger_mut` | `code` | - | The proof of the SMP primitives and of the concurrency backend | `0.2` |
 
 ## Legacy test vectors
 

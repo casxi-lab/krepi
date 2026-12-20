@@ -158,9 +158,20 @@ CPU lives is an adapter of the architecture crate, outside the proof
 target, which [Open obligations](#open-obligations) lists, as the
 budget-ledger component lists the one that lends the ledger of the CPU in
 its own
-[open obligations](../budget-ledger/contract.md#open-obligations). The
-contract is written before its code, so this section lists no source paths;
-the change that adds the module writes its `paths` block here.
+[open obligations](../budget-ledger/contract.md#open-obligations).
+
+The module follows the subset with one exception: two functions call an
+entry of the ledger, which takes the object table by `&`, under a branch or
+in a loop, which the pinned tools reject in a function that holds a shared
+reference to the table. They are the walk of a run queue by `choose`,
+which reads the credit of each thread that it passes, and the charge of a
+stop, which only the outcomes whose checks pass make. The entries hold no
+branch. The source paths of the module:
+
+```paths
+kernel/src/scheduler.rs
+kernel/src/scheduler
+```
 
 ## Priority classes
 
@@ -787,7 +798,9 @@ The module `scheduler` has no `unsafe` code, no assembly and no MMIO. No
 specification of it is planned in release 0.1, so each of its entries has
 a row here, carried by the proof of object lifetimes, waits and sequential
 composition, by release 0.2; a function of the module that is not an entry
-of this page is covered by a row that the change that adds it writes. The
+of this page is covered by a row that the change that adds it writes: the
+rows of the commit and the discard of the copies, which the composers call,
+and a row for each file of the submodules. The
 fairness of selection and the time bounds of scheduling are progress
 obligations, which the change that adds the code records; the proof gate
 is to register them as its progress obligations by release 0.2, and the
@@ -801,17 +814,27 @@ for that record.
 
 | Obligation | Kind | Verified state | Carrier | Stage |
 | --- | --- | --- | --- | --- |
-| `kernel/src/scheduler.rs#validate_parameters` (planned) | `code` | - | The proof of object lifetimes, waits and sequential composition | `0.2` |
-| `kernel/src/scheduler.rs#RunQueues::new` (planned) | `code` | - | The proof of object lifetimes, waits and sequential composition | `0.2` |
-| `kernel/src/scheduler.rs#admit` (planned) | `code` | - | The proof of object lifetimes, waits and sequential composition | `0.2` |
-| `kernel/src/scheduler.rs#enqueue` (planned) | `code` | - | The proof of object lifetimes, waits and sequential composition | `0.2` |
-| `kernel/src/scheduler.rs#choose` (planned) | `code` | - | The proof of object lifetimes, waits and sequential composition | `0.2` |
-| `kernel/src/scheduler.rs#preempt` (planned) | `code` | - | The proof of object lifetimes, waits and sequential composition | `0.2` |
-| `kernel/src/scheduler.rs#yield_now` (planned) | `code` | - | The proof of object lifetimes, waits and sequential composition | `0.2` |
-| `kernel/src/scheduler.rs#block` (planned) | `code` | - | The proof of object lifetimes, waits and sequential composition | `0.2` |
-| `kernel/src/scheduler.rs#remove` (planned) | `code` | - | The proof of object lifetimes, waits and sequential composition | `0.2` |
-| `kernel/src/scheduler.rs#requeue` (planned) | `code` | - | The proof of object lifetimes, waits and sequential composition | `0.2` |
-| `kernel/arch/src/percpu.rs#Cpu::run_queues_mut` (planned) | `code` | - | The proof of the SMP primitives and of the concurrency backend | `0.2` |
+| `kernel/src/scheduler.rs#validate_parameters` | `code` | - | The proof of object lifetimes, waits and sequential composition | `0.2` |
+| `kernel/src/scheduler.rs#RunQueues::new` | `code` | - | The proof of object lifetimes, waits and sequential composition | `0.2` |
+| `kernel/src/scheduler.rs#admit` | `code` | - | The proof of object lifetimes, waits and sequential composition | `0.2` |
+| `kernel/src/scheduler.rs#enqueue` | `code` | - | The proof of object lifetimes, waits and sequential composition | `0.2` |
+| `kernel/src/scheduler.rs#choose` | `code` | - | The proof of object lifetimes, waits and sequential composition | `0.2` |
+| `kernel/src/scheduler.rs#preempt` | `code` | - | The proof of object lifetimes, waits and sequential composition | `0.2` |
+| `kernel/src/scheduler.rs#yield_now` | `code` | - | The proof of object lifetimes, waits and sequential composition | `0.2` |
+| `kernel/src/scheduler.rs#block` | `code` | - | The proof of object lifetimes, waits and sequential composition | `0.2` |
+| `kernel/src/scheduler.rs#remove` | `code` | - | The proof of object lifetimes, waits and sequential composition | `0.2` |
+| `kernel/src/scheduler.rs#requeue` | `code` | - | The proof of object lifetimes, waits and sequential composition | `0.2` |
+| `kernel/src/scheduler.rs#RunQueues::commit` | `code` | - | The proof of object lifetimes, waits and sequential composition | `0.2` |
+| `kernel/src/scheduler.rs#RunQueues::discard` | `code` | - | The proof of object lifetimes, waits and sequential composition | `0.2` |
+| `kernel/src/scheduler/copies.rs` | `code` | - | The proof of object lifetimes, waits and sequential composition | `0.2` |
+| `kernel/src/scheduler/parameters.rs` | `code` | - | The proof of object lifetimes, waits and sequential composition | `0.2` |
+| `kernel/src/scheduler/queues.rs` | `code` | - | The proof of object lifetimes, waits and sequential composition | `0.2` |
+| `kernel/src/scheduler/readiness.rs` | `code` | - | The proof of object lifetimes, waits and sequential composition | `0.2` |
+| `kernel/src/scheduler/selection.rs` | `code` | - | The proof of object lifetimes, waits and sequential composition | `0.2` |
+| `kernel/src/scheduler/stops.rs` | `code` | - | The proof of object lifetimes, waits and sequential composition | `0.2` |
+| `kernel/arch/src/percpu.rs#Cpu::run_queues_mut` | `code` | - | The proof of the SMP primitives and of the concurrency backend | `0.2` |
+| `kernel/arch/src/percpu.rs` | `code` | - | The proof of the SMP primitives and of the concurrency backend | `0.2` |
+| `kernel/arch/src/percpu.rs#install` | `unsafe` | Writes the budget ledger and the scheduler record that the core's logic describes, the values that `Ledger::new` and `RunQueues::new` return, into their static, once at boot before any entry from EL0, and forms the only references to that storage | The proof of the boot and board assembly, the kernel boot and initialization code and the unsafe sites | `0.2` |
 
 ## Legacy test vectors
 
