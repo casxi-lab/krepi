@@ -1207,8 +1207,12 @@ this page adds no obligation, so the table has no row.
 The vectors are host tests of the prototype tree at
 `prototype@ec8305c618a8f4e84e0707fa56beac5673f4675e`, 48 in all. Their
 expected outputs are those that the test bodies assert, written in the
-rules of this page. The vectors are not yet in a file of the repository, so
-the section holds no `vectors` block.
+rules of this page. The vector file is the one that the block below
+names; the replay is named once the host tests write their results.
+
+```vectors
+vectors = "verification/vectors/ipc-waits/ipc.vectors"
+```
 
 | File | Vectors |
 | --- | ---: |
@@ -1228,8 +1232,8 @@ the section holds no `vectors` block.
   `-`, followed by the position of its test among all the tests of that
   file, counted from 1.
 
-A vector of this page is one test function. The vector file is to hold one
-line for each case of it through an entry of this page, with the id
+A vector of this page is one test function. The vector file holds one line
+for each case of it through an entry of this page, with the id
 `<vector>.<n>`, `n` counting those cases from 1 in the order of the test; a
 case that its row marks not applicable has no line, and a vector whose
 Entry column names no entry of this page has none.
