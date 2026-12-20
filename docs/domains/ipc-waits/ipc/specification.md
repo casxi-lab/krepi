@@ -488,7 +488,7 @@ component.
 | --- | --- | --- | --- | --- | --- | --- |
 | `State.WellFormed` | Structural | One endpoint slot for each slot of the endpoint pool and one thread slot for each slot of the thread pool; one budget record, one creator and one loan of the budget-ledger layer for each slot of the thread pool; every endpoint slot and thread slot shaped, a reply generation of at least 1 and every thread slot number that a slot holds below the thread capacity; the current thread a thread slot | The boot (`BootWellFormed`) | Each write entry, on a state where the functional invariants hold too (`<Entry>WellFormed`): the end of a delivered call raises the reply generation, which stays at least 1 only below $2^{64} - 1$ | Every entry that reads a slot by its number; the functional invariants | Yes, on the slots of this component and the records of the ledger |
 | `State.RootBooted` | Functional | The budget-ledger layer has booted the root | `BootRootBooted` | Each write entry, none of which writes the root flag | The projections, whose steps that layer enables only once the root has booted | Yes, on the ledger |
-| `State.OwnersDistinct` | Functional | No two thread slots hold threads of processes in the same process slot, the one thread of each process of this release | `BootOwnersDistinct`, where no thread slot is allocated | Each write entry, none of which writes an object slot | `reply`, whose replier, a thread of the process whose table holds the reply capability, is then the server of the call | Yes, on the thread pool, quadratic in its slots |
+| `State.OwnersDistinct` | Functional | No two thread slots hold threads of processes in the same process slot, the one thread of each process of this release | `BootOwnersDistinct`, where no thread slot holds a thread of a process | Each write entry, none of which writes an object slot | `reply`, whose replier, a thread of the process whose table holds the reply capability, is then the server of the call | Yes, on the thread pool, quadratic in its slots |
 | `State.QueuesLinked` | Functional | The queue of every endpoint slot is linked: its threads, from `first` along `next`, are distinct and end at `last`, each with a queued call and a wait of the kind call on the endpoint and the thread before it as `prev`; every thread with a queued call on an endpoint is in its queue | `BootQueuesLinked` | Each write entry, `call` appending to the tail and `receive`, `settle` and `drain_step` unlinking | `receive`, which takes the first call; the end of a queued call, which unlinks it between its neighbours; `has_call` | Yes, quadratic in the thread slots |
 | `State.ReceiversWait` | Functional | The receiver of every endpoint slot is its bound thread and waits in a receive on it, through an entry of the table of its own process, with its two slots, without a served call and with the queue empty; every thread that waits in a receive is the receiver of the endpoint of its wait | `BootReceiversWait` | Each write entry, `receive` setting the receiver as it blocks and the delivery at once, `settle` and `drain_step` clearing it | `call`, which delivers at once into the slots that the receiver named and installs the reply capability into the table of the receiver's process | Yes, on the slots of this component and the thread pool |
 | `State.CallsWait` | Functional | A thread has a live call, queued or delivered, exactly when it waits in a call, and a live call has a reply generation below $2^{64} - 1$ | `BootCallsWait` | Each write entry, `call` beginning both and each end of a call completing both | `settle` and `drain_step`, which end the call that the reply record names; the end of a delivered call, which raises the generation | Yes, on the thread slots |
@@ -502,10 +502,12 @@ component.
 `State.Holds` is the conjunction of the ten functional invariants that the
 others read, the hypothesis of their preservation by the write entries;
 `State.TransfersCommitted`, which no other statement reads, is apart from
-it, and its statements of preservation take it beside `State.Holds`. `State.Boot` is a
-state after `ObjectTable::new`, `Tables::new`, `Ledger::new`, the boot of
-the root by the composed layer of the budget ledger on the same object
-table, and `State.init`. `State.Step` is a successful call of a write entry,
+it, and its statements of preservation take it beside `State.Holds`.
+`State.Boot` is a state after `ObjectTable::new`, `Tables::new`,
+`Ledger::new`, the boot of the root by the composed layer of the budget
+ledger on the same object table, and `State.init`, with the capabilities
+state on the table that holds the root's thread, that of the layer.
+`State.Step` is a successful call of a write entry,
 `WriteEntry`, with any arguments and any value of `served`, under the
 premises that its composer checks: for `call`, `receive` and `reply`,
 `State.PartyRuns`, that the thread of the party is live, the current

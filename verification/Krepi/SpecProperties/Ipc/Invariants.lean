@@ -136,7 +136,7 @@ capability table is that of a process slot, and a lookup reads it by the
 slot and the generation of the caller's process, so the threads are told
 apart by the process slot of their owners.
 
-Established by the boot, where no thread slot is allocated
+Established by the boot, where no thread slot holds a thread of a process
 (`BootOwnersDistinct`); preserved by each write entry, none of which writes
 an object slot; read by `reply`, whose replier, a thread of the process
 whose table holds the reply capability, is then the server of the call.
@@ -333,7 +333,8 @@ abbrev State.TransfersCommitted (s : State) : Prop :=
 
 /-- The states after the boot: `ObjectTable::new`, `Tables::new`, `Ledger::new`,
 the boot of the root by the composed layer of the budget ledger on the same
-object table, and `State.init`. -/
+object table, and `State.init` with the capabilities state on the table that
+holds the root's thread, the table of that layer. -/
 def State.Boot (s : State) : Prop :=
   ∃ (caps : Objects.Capacities) (first : UInt64) (st : Objects.Storage) (t : ObjectTable)
     (n : Nat) (tables : List (List Entry)) (p : BudgetLedger.Parameters) (f now : UInt64)
@@ -341,7 +342,7 @@ def State.Boot (s : State) : Prop :=
     ObjectTable.new caps first st = .ok t ∧ Capabilities.Tables.new caps n = .ok tables ∧
       BudgetLedger.Ledger.new p f now = .ok l ∧
       (BudgetLedger.Composed.init t l).bootRoot i now = .ok c ∧
-      s = State.init (Capabilities.State.init t tables) c
+      s = State.init (Capabilities.State.init c.state.table tables) c
 
 /-- The seven write entries. -/
 inductive WriteEntry where
@@ -400,7 +401,8 @@ def BootWellFormed : Prop := ∀ s : State, s.Boot → s.WellFormed
 /-- After the boot the root of the ledger is booted. -/
 def BootRootBooted : Prop := ∀ s : State, s.Boot → s.RootBooted
 
-/-- After the boot no thread slot is allocated, so the owners are distinct. -/
+/-- After the boot no thread slot holds a thread of a process, the root's
+thread being of the kernel domain, so the owners are distinct. -/
 def BootOwnersDistinct : Prop := ∀ s : State, s.Boot → s.OwnersDistinct
 
 /-- After the boot every queue is empty and no thread has a call. -/
