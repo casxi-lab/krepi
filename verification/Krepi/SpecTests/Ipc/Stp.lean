@@ -69,9 +69,10 @@ def E : ObjectRef := ⟨3, 0, 1⟩
 abbrev Step := State → Except IpcError State
 
 /-- `call` by `i` through `hd` with the words `w0` and `w1`, the deadline `d`
-and the transfer `x`, at `t`. -/
-def cs (i : Nat) (hd : UInt64) (w0 w1 d t : UInt64) (x : Option TransferArg := none) : Step :=
-  fun s => (callBy s i hd ⟨w0, w1⟩ d t x).map (·.1)
+and the transfer `x`, at `t`, with `served` as `sv` gives it. -/
+def cs (i : Nat) (hd : UInt64) (w0 w1 d t : UInt64) (x : Option TransferArg := none)
+    (sv : Option Bool := none) : Step :=
+  fun s => (callBy s i hd ⟨w0, w1⟩ d t x sv).map (·.1)
 
 /-- `receive` by `i` through `hd` with the deadline `d` into the reply slot 1
 and the transfer slot 2, at `t`. -/
@@ -403,15 +404,20 @@ def SERVED : List Step := [cs A (h 0 1) 1 2 0 1, rs S (h 0 1) 0 2, cs B (h 0 1) 
 
 /-- **IPC-R09, accepted.** Criterion: "the queued calls, the waiting
 receiver and the served call of an endpoint each end with `PeerClosed` in
-the steps of the destruction, also with calls made between the steps": the
-steps end B's queued call, D's call made after the first step and A's served
-call with `PeerClosed`, and then give `drained` with S; and the step ends
-S's waiting receive with `PeerClosed`. -/
+the steps of the destruction, also with calls made between the steps": D's
+call made after the first step, through E, which the composer passes as not
+served, ends at once with `PeerClosed`, joins no queue and adds no wait; the
+steps end B's queued call and A's served call with `PeerClosed`, and then
+give `drained` with S; and the step ends S's waiting receive with
+`PeerClosed`. -/
 def ClosureAccepted : Prop :=
-  obs F (SERVED ++ [ds E 4, cs D (h 0 1) 5 6 0 5, ds E 6, ds E 7])
-      (fun s => (s.drainStep E 8).map fun (s', r) => (r, res A s', res B s', res D s')) =
-    .ok (.drained TS, some (.status .peerClosed), some (.status .peerClosed),
-      some (.status .peerClosed)) ∧
+  obs F (SERVED ++ [ds E 4]) (fun s =>
+      (callBy s D (h 0 1) ⟨5, 6⟩ 0 5 none (some false)).map fun (s', r) =>
+        (r, (s'.endpointAt 0).first, (s'.replyAt D).call)) =
+      .ok (.ended (.status .peerClosed), none, .none) ∧
+    obs F (SERVED ++ [ds E 4, cs D (h 0 1) 5 6 0 5 none (some false), ds E 6])
+      (fun s => (s.drainStep E 7).map fun (s', r) => (r, res A s', res B s', res D s')) =
+    .ok (.drained TS, some (.status .peerClosed), some (.status .peerClosed), none) ∧
     obs F [rs S (h 0 1) 0 1, ds E 2] (get (res S)) = .ok (some (.status .peerClosed))
 
 /-- **IPC-R09, rejected.** Criterion: "in the steps of the destruction":

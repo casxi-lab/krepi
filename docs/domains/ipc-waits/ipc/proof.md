@@ -473,11 +473,12 @@ target is registered as formal.
   0.2.
 - **Release and destruction.** The release of an endpoint at its last
   capability or the destruction of its owner, the order of the steps of a
-  destruction and the calls made between them
-  ([IPC-R09](requirements.md#ipc-r09)): the composition by the objects,
-  capabilities and lifecycle components, carried by the same proof by
-  release 0.2. The specification states each step of a drain and that the
-  steps end.
+  destruction and that the endpoint is not served between them, so that a
+  call made then ends at once ([IPC-R09](requirements.md#ipc-r09)): the
+  composition by the objects, capabilities and lifecycle components,
+  carried by the same proof by release 0.2. The specification states each
+  step of a drain, that the steps end and that a call through an endpoint
+  that is not served ends at once with `PeerClosed`.
 - **The pause of a revoked thread.** That the pause lasts until the step
   of the revocation that removes the capability
   ([IPC-R10](requirements.md#ipc-r10)): the composition of

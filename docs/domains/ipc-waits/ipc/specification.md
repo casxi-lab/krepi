@@ -574,9 +574,12 @@ keeps the state that it had. `WritesWithinKeys` states what the types do
 not, that an entry that succeeds writes only the items that its write set
 names, on the states where the invariants hold. The termination of the walk and of a drain is stated as one step
 that lowers a measure within a bound; that every walk from a reachable
-state ends within the thread capacity steps, and that a drain ends within
-the thread capacity steps, follow from these with `State.Acyclic` and the
-preservation statements. In the code, that a failing function writes
+state ends within the thread capacity steps, and that a drain gives
+`drained` within the thread capacity plus one steps, follow from these with
+`State.Acyclic` and the preservation statements; a call made between the
+steps of a drain adds no wait, since the composer passes the endpoint of an
+owner in its destruction as not served and the call ends at once with
+`PeerClosed`. In the code, that a failing function writes
 nothing is the part of the refinement theorems of the target `ipc` that a
 failure returns nothing else and writes nothing
 ([obligations](proof.md#ipc)).
@@ -622,7 +625,7 @@ pause that the settlement records and the removal of the capability.
 | [IPC-R07](requirements.md#ipc-r07) | Rejected: `LendingRejected` | A ninth nested delivery on `F10`; a receive of S while it serves A's call | `LoanDepth`; `ReplyPending` |
 | [IPC-R08](requirements.md#ipc-r08) | Accepted: `DeadlinesAccepted` | After the expiry of A's delivered call at 10, a reply, a kill and a drain at 10 and a later reply | `ReplyGone`; A's `Timeout` stays |
 | [IPC-R08](requirements.md#ipc-r08) | Rejected: `DeadlinesRejected` | A call and a receive with the deadline 10 at 10; a settlement of A after its `Timeout` | `Timeout` at once, the call changing nothing but A's dispatch; `none` |
-| [IPC-R09](requirements.md#ipc-r09) | Accepted: `ClosureAccepted` | The steps of the drain of E with B's queued call, D's call made between the steps and A's served call; the step with S's waiting receive | Each ends with `PeerClosed`, then `drained` with S; S's receive ends with `PeerClosed` |
+| [IPC-R09](requirements.md#ipc-r09) | Accepted: `ClosureAccepted` | The steps of the drain of E with B's queued call and A's served call, and D's call made between the steps, which the composer passes E as not served; the step with S's waiting receive | D's call ends at once with `PeerClosed` and adds no wait; B's and A's calls end with `PeerClosed`, then `drained` with S; S's receive ends with `PeerClosed` |
 | [IPC-R09](requirements.md#ipc-r09) | Rejected: `ClosureRejected` | D's call after the drain of E and the reap of S; a step on a reference of another pool and on a stale endpoint | `PeerClosed` at once; `WrongPool`; `StaleReference` |
 | [IPC-R10](requirements.md#ipc-r10) | Accepted: `RevocationAccepted` | A's call through a send capability derived from its `3@1`, settled with `Revoked` | `Revoked`; A blocked with the pause on `1@1` and no call |
 | [IPC-R10](requirements.md#ipc-r10) | Rejected: `RevocationRejected` | A's call through `1@1` after the revocation removed it; `Revoked` of a thread with no call or receive | `NoCapability`; `none` |
@@ -792,7 +795,12 @@ has the 12 slots of every table, since `capability_slots` is one value for
 all tables, and no case of X uses a slot beyond 0; and the owner of an
 endpoint that `add(R,…)` creates for the root is the reference of process
 slot 0, which only decides which endpoints the destruction of a process
-drains, a step that the vectors make explicitly.
+drains, a step that the vectors make explicitly. The value `served` of a
+call or a receive is whether the bound thread of its endpoint lives, as the
+composer passes it; the owner of an endpoint is not alive from the start of
+its destruction, so a call made between the steps of that destruction is
+passed the endpoint as not served, which no case of the vectors makes and
+the specification test of IPC-R09 does.
 
 ### Vector disposition
 
@@ -875,7 +883,7 @@ no ID.
 | [IPC-R06](requirements.md#ipc-r06) | `State.transferOf`, `deliverCaps`, `State.endQueued` | The statements of `call` and `receive` | `TransferAccepted`, `TransferRejected` | The vectors of transfers of the waits contract | - |
 | [IPC-R07](requirements.md#ipc-r07) | `State.deliver`, `State.withdrawChain`, `State.block`, `State.requeue`; the composed layer | `State.LoansFollowCalls` and its statements, `<Entry>Projects`, `ProjectsReachable`, `LoansKeepBudgets` | `LendingAccepted`, `LendingRejected` | `ipc-admission-3`, `ipc-lifetime-2`, `abi-ipc-lifecycle-3` | The charges and effective classes of a loan, the budget-ledger component's |
 | [IPC-R08](requirements.md#ipc-r08) | `passed`, `State.settle` | `OutcomesFinal` | `DeadlinesAccepted`, `DeadlinesRejected` | `ipc-closure-1` and `-4`, `ipc-ordering-1`, `-2`, `-4` and `-5`, `abi-ipc-validation-3`, `abi-ipc-lifecycle-6` and `-9` | That an expiry is settled before the operation of its transition, and that of several events of one transition the first decides: the order of the composer, which the vectors give as steps, carried by the proof of object lifetimes, waits and sequential composition by release 0.2 |
-| [IPC-R09](requirements.md#ipc-r09) | `State.drainStep`, `State.replyDeleted`, the argument `served` | `DrainTerminates`, `OutcomesFinal` | `ClosureAccepted`, `ClosureRejected` | `ipc-closure-1` to `-4`, `ipc-lifetime-1` to `-3`, `abi-ipc-lifecycle-5` and `-6` | The release of an endpoint at its last capability or the destruction of its owner, the order of the steps of a destruction and the calls between them: the composition by the objects, capabilities and lifecycle components, carried by the proof of object lifetimes, waits and sequential composition by release 0.2 |
+| [IPC-R09](requirements.md#ipc-r09) | `State.drainStep`, `State.replyDeleted`, the argument `served` | `DrainTerminates`, `OutcomesFinal` | `ClosureAccepted`, `ClosureRejected` | `ipc-closure-1` to `-4`, `ipc-lifetime-1` to `-3`, `abi-ipc-lifecycle-5` and `-6` | The release of an endpoint at its last capability or the destruction of its owner, the order of the steps of a destruction and that the endpoint is not served between them: the composition by the objects, capabilities and lifecycle components, carried by the proof of object lifetimes, waits and sequential composition by release 0.2 |
 | [IPC-R10](requirements.md#ipc-r10) | `State.settle` with `Revoked`, `SettleOutcome.pause` | The statements of `settle` | `RevocationAccepted`, `RevocationRejected` | `abi-ipc-authority-7` | That the pause lasts until the step of the revocation that removes the capability: the composition of the waits and capabilities components, carried by the proof of object lifetimes, waits and sequential composition by release 0.2 |
 | [IPC-R11](requirements.md#ipc-r11) | Every entry, whose failure returns its error alone | `WritesWithinKeys`, `OutcomesFinal` | `NoChangeAccepted`, `NoChangeRejected` | `ipc-admission-4` to `-7`, `ipc-closure-3`, `abi-ipc-authority-1` to `-3` and `-6`, `abi-ipc-validation-5` | The discard of the buffer and the fault-injection points, those of the objects component's [write-set transactions](../../objects-capabilities/objects/contract.md#write-set-transactions) |
 | [Liveness, time and performance](requirements.md#liveness-time-and-performance) | Every definition is total and no entry loops; the walk, the calls of a receive and a withdrawal are bounded | `WalkBounded`, `DrainTerminates` | None | Every case returns | The time of an entry, and when a deadline expires, the waits component's timer |
@@ -982,12 +990,15 @@ lifetimes, waits and sequential composition carries it by release 0.2
 `State.drainStep`, which ends the receiver, the queued calls and the
 served call in that order with `PeerClosed` and then gives `drained` with
 the bound thread, `State.replyDeleted` and the argument `served`.
-`DrainTerminates` states that each step lowers the waits on the endpoint.
-The release of an endpoint at its last capability or the destruction of
-its owner, the order of the steps of a destruction and the calls made
-between them are the composition of the objects, capabilities and
-lifecycle components, carried by the proof of object lifetimes, waits and
-sequential composition by release 0.2 ([not proved](proof.md#not-proved)).
+`DrainTerminates` states that each step lowers the waits on the endpoint,
+and the test shows that a call made between the steps, through an endpoint
+that is not served, ends at once with `PeerClosed` and adds no wait. The
+release of an endpoint at its last capability or the destruction of its
+owner, the order of the steps of a destruction and that the composer passes
+the endpoint as not served between them are the composition of the objects,
+capabilities and lifecycle components, carried by the proof of object
+lifetimes, waits and sequential composition by release 0.2
+([not proved](proof.md#not-proved)).
 
 ### IPC-R10
 

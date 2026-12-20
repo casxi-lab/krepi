@@ -42,7 +42,9 @@ that runs, which is not an entry of this component. An entry of this
 component by a thread first makes that thread the current one, as the
 dispatch of its system call finds it. The value `served` of a call or a
 receive is whether the bound thread of the endpoint lives, as the composer
-passes it.
+passes it, unless a case passes it: a call made between the steps of the
+destruction of the owner of an endpoint, which is not alive from the start
+of its destruction, is passed the endpoint as not served.
 -/
 
 @[expose] public section
@@ -271,13 +273,14 @@ def mint (s : State) (p : Nat) (badge : UInt64) : Except IpcError (State × UInt
   derive s p (h 0 1) 1 (UInt64.ofNat (emptySlot s p 5)) badge
 
 /-- `call` by the thread of thread slot `i` through `hd` at `now`, with the
-transfer `t`, which first makes it the current thread; `served` from the
-endpoint that its lookup names. -/
+transfer `t`, which first makes it the current thread; `served` as `sv`
+gives it, or else from the endpoint that its lookup names. -/
 def callBy (s : State) (i : Nat) (hd : UInt64) (w : Words) (deadline now : UInt64)
-    (t : Option TransferArg := none) : Except IpcError (State × CallReturn) :=
+    (t : Option TransferArg := none) (sv : Option Bool := none) :
+    Except IpcError (State × CallReturn) :=
   let s1 := runAt s i now
   let p := party s1 i
-  let sv := match s1.caps.lookupFor p.process hd .call with
+  let sv := sv.getD <| match s1.caps.lookupFor p.process hd .call with
     | .ok f => served s1 f.object.slot.toNat
     | .error _ => true
   s1.call p hd w deadline t sv now

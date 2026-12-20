@@ -111,8 +111,10 @@ gives `more` on an endpoint as it reads it ends one wait on the endpoint and
 starts none, so the number of the waits on it, at most the thread capacity,
 falls; the invariants of the component keep the endpoint as the drain reads
 it after each step, so the drain gives `drained` within the thread capacity
-plus one steps, also with calls made between them, each of which adds one
-wait. -/
+plus one steps. A call made between the steps adds no wait: the owner of the
+endpoint is not alive from the start of its destruction, so the composer
+passes the endpoint as not served and the call ends at once with
+`PeerClosed`. -/
 def DrainTerminates : Prop :=
   ∀ (s s' : State) (ep : ObjectRef) (now : UInt64), drainReady s ep = true →
     s.drainStep ep now = .ok (s', .more) →
