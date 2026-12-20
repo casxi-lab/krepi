@@ -271,7 +271,8 @@ def State.queueFrom (s : State) : Nat → Option Nat → List Nat
 
 /-- The queue of calls of endpoint slot `i`, in its order, at most the thread
 capacity. -/
-def State.queue (s : State) (i : Nat) : List Nat := s.queueFrom s.threadCapacity (s.endpointAt i).first
+def State.queue (s : State) (i : Nat) : List Nat :=
+  s.queueFrom s.threadCapacity (s.endpointAt i).first
 
 /-- The thread slot `c` at the tail of the queue of endpoint slot `i`: its
 links, the `next` of the former last thread, and the `first` and `last` of
@@ -373,7 +374,8 @@ def State.complete (s : State) (i : Nat) (r : Option Results) (p : Option EntryR
              results := r.orElse fun _ => t.results }
 
 /-- `scheduler::enqueue` of thread slot `i`: ready. -/
-def State.enqueue (s : State) (i : Nat) : State := s.modifyThread i fun t => { t with run := .ready }
+def State.enqueue (s : State) (i : Nat) : State :=
+  s.modifyThread i fun t => { t with run := .ready }
 
 /-- `waits::source_ready` with the endpoint `ep` and the bound thread `b`,
 with `scheduler::enqueue` of the thread that it gives: when `b` waits on its

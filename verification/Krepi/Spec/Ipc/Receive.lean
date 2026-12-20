@@ -57,8 +57,8 @@ begun with the capability of the receive, and the receiver blocked. -/
 def State.blockReceive (s : State) (p : Party) (f : Found) (deadline : UInt64)
     (slots : UInt64 × UInt64) (now : UInt64) : Except IpcError (State × ReceiveReturn) := do
   let r := p.thread.slot.toNat
-  let s1 := (s.modifyEndpoint f.object.slot.toNat fun e => { e with receiver := some r }).modifyReply
-    r fun x => { x with slots := some slots }
+  let s0 := s.modifyEndpoint f.object.slot.toNat fun e => { e with receiver := some r }
+  let s1 := s0.modifyReply r fun x => { x with slots := some slots }
   let s2 ← (s1.begin r .receive f.object [f.entry] deadline).block r now
   pure (s2, .blocked)
 

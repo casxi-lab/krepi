@@ -211,7 +211,8 @@ the process of the entry of its wait; R's receive ended with its results and
 R ready; the caller's wait begun, without the source of its transfer; and
 the caller blocked. -/
 def State.deliverAtOnce (s : State) (p : Party) (f : Found) (r : Nat) (words : Words)
-    (t : Option QueuedTransfer) (deadline now : UInt64) : Except IpcError (State × CallReturn) := do
+    (t : Option QueuedTransfer) (deadline now : UInt64) :
+    Except IpcError (State × CallReturn) := do
   let c := p.thread.slot.toNat
   let rp := ((s.waitAt r).entries.head?.map s.processOf).getD default
   let slots := (s.replyAt r).slots.getD (0, 0)
@@ -227,12 +228,14 @@ its badge, words and transfer; its wait begun with the capability of the
 call and the source of its transfer; the queue; `source_ready` of the bound
 thread; and the caller blocked. -/
 def State.queueCall (s : State) (p : Party) (f : Found) (words : Words)
-    (t : Option QueuedTransfer) (deadline now : UInt64) : Except IpcError (State × CallReturn) := do
+    (t : Option QueuedTransfer) (deadline now : UInt64) :
+    Except IpcError (State × CallReturn) := do
   let c := p.thread.slot.toNat
   let i := f.object.slot.toNat
   let s1 := s.modifyReply c fun x =>
     { x with call := .queued, badge := f.badge, words := words, transfer := t }
-  let s2 := (s1.begin c .call f.object (f.entry :: (t.map (·.source)).toList) deadline).pushQueue i c
+  let entries := f.entry :: (t.map (·.source)).toList
+  let s2 := (s1.begin c .call f.object entries deadline).pushQueue i c
   let s3 := s2.sourceReady f.object (s.endpointAt i).bound.slot.toNat
   let s4 ← s3.block c now
   pure (s4, .blocked)

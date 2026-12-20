@@ -184,7 +184,8 @@ def ledgerBuilt : BudgetLedger.Composed :=
   let c0 := BudgetLedger.Composed.init table0 ledger0
   let c1 := stateOf (c0.apply (.bootRoot 0 0)) id
   let spawn (c : BudgetLedger.Composed) (i : UInt32) : BudgetLedger.Composed :=
-    stateOf (c.apply (.spawn R i (.process ⟨1, i, 1⟩) .interactive ⟨0, 10, 0⟩ .interactive 0)) id
+    stateOf (c.apply (.spawn R i (.process ⟨1, i, 1⟩) .interactive ⟨0, 10, 0⟩ .interactive 0))
+      id
   spawn (spawn (spawn c1 1) 2) 3
 
 /-- Slot `i` of pool `p` of the table occupied for the kernel domain, or the
