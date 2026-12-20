@@ -35,9 +35,10 @@ contract that they restate:
    other end of a delivered call does (IPC-R04; `Replies`).
 7. `BadgesFromCapability`: on a well-formed state where the invariants
    hold, a call delivers, at once or through its reply record in the queue,
-   the badge of the capability that its lookup finds and its words, for
-   every value of the words and the other arguments (IPC-R05; `Badges and
-   sender identity`).
+   the badge of the capability that its lookup finds and its words, and a
+   receive delivers those that the reply record of the call that it takes
+   from the queue of its endpoint keeps, for every value of the words and
+   the other arguments (IPC-R05; `Badges and sender identity`).
 
 That a refused entry changes nothing holds by the types: an entry that fails
 gives its error and no state, and `check_receiver` and `has_call` give no
@@ -217,10 +218,11 @@ identity`). On a well-formed state where the invariants hold, a call of a
 running party that blocks gives the receiver that waits, at once, the badge
 of the capability that the lookup of the call finds and the words of the
 call; a call that queues keeps that badge and those words in the caller's
-reply record; and a receive that takes a queued call gives the badge and the
-words that the reply record of that call keeps. Each holds for every value
-of the words, the deadline, the transfer and the time, so no argument of the
-request is taken into the badge. -/
+reply record; and a receive that delivers a call takes it from the queue of
+the endpoint that the lookup of the receive finds, serves it, and gives the
+badge and the words that the reply record of that call keeps. Each holds for
+every value of the words, the deadline, the transfer and the time, so no
+argument of the request is taken into the badge. -/
 def BadgesFromCapability : Prop :=
   (∀ (s s' : State) p hd w d x sv now f src r, s.WellFormed → s.Holds → s.PartyRuns p →
       s.lookupCall p hd x = .ok (f, src) →
@@ -236,7 +238,9 @@ def BadgesFromCapability : Prop :=
           (s'.replyAt p.thread.slot.toNat).words = w) ∧
     ∀ (s s' : State) p hd d rs ts sv now rh b w th, s.WellFormed → s.Holds →
       s.receive p hd d rs ts sv now = .ok (s', .results (.received rh b w th)) →
-        ∃ c, c < s.threadCapacity ∧ (s.replyAt c).call = .queued ∧ (s.replyAt c).badge = b ∧
-          (s.replyAt c).words = w
+        ∃ f c, s.caps.lookupFor p.process hd .receive = .ok f ∧
+          c ∈ s.queue f.object.slot.toNat ∧ c < s.threadCapacity ∧
+          (s.replyAt c).call = .queued ∧ (s'.replyAt p.thread.slot.toNat).serving = some c ∧
+          (s.replyAt c).badge = b ∧ (s.replyAt c).words = w
 
 end Krepi.SpecProperties.Ipc
