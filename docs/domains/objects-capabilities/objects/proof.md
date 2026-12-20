@@ -14,8 +14,9 @@ proof can rely on, its trusted boundary, its mutants and what no theorem
 states. The target is registered in `verification/targets.json` as a
 formal target, with its roots, the functions that it proves and reaches,
 its obligations, its proof modules and its mutants in one part
-([proof targets](../../../formal-verification.md#proof-targets)), and the
-gate verifies it.
+([proof targets](../../../formal-verification.md#proof-targets)), and a
+waiver holds for it while its proofs follow the code of the capability
+tables, so the gate does not verify it.
 
 The statements of the specification itself, its invariants, its
 properties and its specification tests, are registered in
@@ -40,7 +41,7 @@ no refinement here.
 | Name | `objects`, formal |
 | Module | `Objects`, the namespace of the generated definitions |
 | Feature | `krepi.kernel.object-table`, the [object table](../../../features/kernel/object-table.md), whose `theorems` are the refinement theorems of the roots |
-| Entries | The 8 rows of the [entry table](contract.md#entry-points), lines 93 to 100 of the contract: one target, not split, since the rows are at most 12; none is excluded, since the module has no `unsafe` code, assembly or MMIO ([open obligations](contract.md#open-obligations)) |
+| Entries | The 8 rows of the [entry table](contract.md#entry-points), lines 93 to 100 of the contract: one target, not split, since the rows are at most 12; none is excluded, since the module has no `unsafe` code, assembly or MMIO; the row of line 101, the accessors that only the capabilities component calls, is outside the target ([open obligations](contract.md#open-obligations)) |
 | Roots | The 19 functions that the rows name, below |
 | Budget | One part, with a budget of 1,020 s ([cluster and budget](#cluster-and-budget)) |
 

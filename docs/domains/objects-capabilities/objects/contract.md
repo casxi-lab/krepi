@@ -131,7 +131,8 @@ board crates, zeroes the storage of
 page ownership table of the kernel root, forms the slices of that storage
 through the direct map and hands them, as the storage of the pools, the
 capability tables, the VM region tables and the write-set buffers, to
-`ObjectTable::new`, which takes the pools and the capability tables, and to
+`ObjectTable::new`, which takes the pools and the capability tables (no
+entries until the capabilities component joins), and to
 the components of the other tables; zeroing the
 pages through the direct map and forming the slices from physical pages
 are `unsafe` code of the board crate, outside the proof target, which
@@ -227,7 +228,7 @@ requires.
   core that the types of their components give. `Capacities::allocations`
   gives the eight in this order, each with its pages and its owner identity.
   A capability entry, `objects::CapabilityEntry`, takes 736 bytes, the
-  fields of an [entry](../capabilities/contract.md#state-fields) in their
+  fields of an [entry](../capabilities/contract.md#derivation-links) in their
   order and in the layout of C, each the smallest unsigned integer of its
   width; a write-set buffer takes 48,648 bytes, $W$ keys of 16 bytes, $W$
   copies of 744 bytes and its length.
@@ -250,7 +251,8 @@ requires.
   page ownership table finds no range for one of them, the boot stops with
   `InsufficientMemory`. It then forms the slices of the eight allocations
   and calls `ObjectTable::new` on those of the five pools and the capability
-  tables, whose entries the capabilities component checks and writes. The
+  tables, whose entries the capabilities component checks and writes
+  (planned: until it joins, the boot wiring passes no entries). The
   module `objects` gives the
   allocations as values and calls neither the kernel root nor
   `page_tables`.
@@ -624,13 +626,13 @@ The write set of each write entry of this page:
 
 | Error | Rule broken | Entries | Place in the order of errors |
 | --- | --- | --- | --- |
-| `InvalidConfiguration` | A record shorter than its object part; a capacity, a capability-slot count or a VM region count of 0, or beyond its width; fewer threads than processes; a control reserve larger than its pool; for `ObjectTable::new`, storage of another size than the capacities give, a first pool number of 0, or one whose five successors do not fit 64 bits | `validate_capacities`, `ObjectTable::new` | Checks 2 to 4 of the capacity record, at boot |
+| `InvalidConfiguration` | A record shorter than its object part; a capacity, a capability-slot count or a VM region count of 0, or beyond its width; fewer threads than processes; a control reserve larger than its pool; for `ObjectTable::new`, storage of the five pools of another size than the capacities give, a first pool number of 0, or one whose five successors do not fit 64 bits | `validate_capacities`, `ObjectTable::new` | Checks 2 to 4 of the capacity record, at boot |
 | `InsufficientMemory` | The eight allocations, the table pools of the address spaces and the pages for other holders do not fit the free pages, or the page ownership table finds no range for one of the allocations | `validate_capacities`; the boot wiring, when it carves at boot | Check 5 of the capacity record, at boot |
 | `WrongPool` | A reference or a pool number that is not that of the pool of the kind that the entry needs | `resolve`, `choose`, `occupy`, `release` | Handle resolution: the type |
 | `StaleReference` | A reference whose slot number is not below the capacity of its pool, or whose slot is free, retired or of another generation | `resolve`, `release` | Handle resolution: the liveness of the object |
 | `QuotaExceeded` | An ordinary charge or check beyond the limit, or a share beyond the limit less the ordinary usage; a control usage or a child's limit that would not fit 64 bits | `check`, `charge`, `split` | The caller's quota |
 | `PoolExhausted` | No free slot in the range of the allocation class | `choose` | Shared capacity |
-| `InvalidState` | An occupation of a slot that is not free or beyond the capacity; an occupation or a release whose write set does not hold the copies of its slot and counts; a release of the slot of the device directory, or of a process slot whose quota record counts a usage other than its page-table pages; a credit beyond the usage; a merge while a usage of the child in a split item is not 0, or whose parent's limit would not fit 64 bits; a `start_root` on a record whose five split items are not 0 | `occupy`, `release`, `credit`, `merge`, `start_root` | Object state |
+| `InvalidState` | An occupation of a slot that is not free or beyond the capacity; an occupation or a release whose write set does not hold the copies of its slot and counts; a release of the slot of the device directory, or of a process slot whose quota record counts a usage other than its page-table pages; a credit beyond the usage; a merge while a usage of the child in a split item is not 0, or whose parent's limit would not fit 64 bits; a `start_root` on a record whose five split items are not 0; a replacement of the copy of an entry that the buffer does not hold | `occupy`, `release`, `credit`, `merge`, `start_root`, `WriteSet::set_entry` | Object state |
 | `WriteSetFull` | A new key staged into a buffer of $W$ items | `stage` | A capacity failure of the write phase |
 | `InjectedFault` | A fault-injection point of a test build | `commit` | The write phase, in test builds only |
 
@@ -684,7 +686,7 @@ The prototype's object pool had sixteen errors. Here:
 - `validate_capacities`, `Capacities::allocations` and `root_limits` write
   nothing; `validate_capacities` returns the capacities or the first error
   of its checks.
-- `ObjectTable::new` checks the capacities, the sizes of its storage and the
+- `ObjectTable::new` checks the capacities, the sizes of its five pools and the
   first pool number before its first write, then writes every slot free at
   generation 1, the counts, the slot of the device directory and the record
   of the kernel domain, with every limit and usage 0. It runs once at boot
@@ -701,6 +703,10 @@ The prototype's object pool had sixteen errors. Here:
 - `stage` checks the room in the buffer before it copies; `commit` writes
   every copy back and cannot fail, except at a fault-injection point of a
   test build, where it discards instead; `discard` cannot fail.
+- `ObjectTable::entry`, `capability_count`, `WriteSet::entry` and
+  `Capacities::capability_slots` write nothing; `set_capability_count`
+  writes one count and cannot fail; `WriteSet::set_entry` checks that the
+  buffer holds a copy of the entry, then replaces it.
 - A composing entry completes all its checks before its first write, and
   its write phase allows only the failures that its contract lists among
   `WriteSetFull`, `QuotaExceeded` and `InjectedFault`, each of which
@@ -724,6 +730,9 @@ The prototype's object pool had sixteen errors. Here:
 - `stage` compares its key with at most $W$ staged keys and copies one
   item; `commit` writes at most $W$ items; `discard` makes a fixed number of
   steps.
+- `ObjectTable::entry`, `capability_count`, `set_capability_count` and
+  `Capacities::capability_slots` make a fixed number of steps;
+  `WriteSet::entry` and `set_entry` compare at most $W$ keys.
 - The component has no long operation: every entry runs to its end, and no
   progress is stored between two calls. The long operations that use these
   entries, such as the destruction of a process, store their progress in

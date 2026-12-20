@@ -15,6 +15,8 @@ modules:
 tests:
   - kernel/src/objects/tests.rs
   - kernel/src/objects/tests/capacities.rs
+  - kernel/src/objects/tests/drt.rs
+  - kernel/src/objects/tests/entries.rs
   - kernel/src/objects/tests/errors.rs
   - kernel/src/objects/tests/examples.rs
   - kernel/src/objects/tests/generations.rs
@@ -318,7 +320,8 @@ a second gives `QuotaExceeded` before any write.
   premises of the
   [proof path](../../domains/objects-capabilities/objects/proof.md); the
   gate builds and audits them and runs the registered mutants of the
-  target, which the proofs reject. The results that the host tests write
+  target, which the proofs reject, but not while a waiver holds for it,
+  as one does now. The results that the host tests write
   are compared line by line with the replay of the specification by
   `cargo xtask formal vectors`.
 
@@ -338,5 +341,6 @@ a second gives `QuotaExceeded` before any write.
 - No module of the core composes the entries: the creation, capabilities,
   lifecycle and scheduler components and the per-CPU adapter that lends the
   buffer are not implemented.
-- The sizes of a capability entry and of a VM region row are those of the
-  specification's tests until their components give their types.
+- The size of a VM region row is that of the specification's tests until
+  its component gives its type; a capability entry takes the 736 bytes of
+  the fields of the capabilities contract.
