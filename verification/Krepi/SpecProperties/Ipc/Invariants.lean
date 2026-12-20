@@ -59,8 +59,9 @@ the entries of the capabilities component, the creation and reap of threads
 by the composed layer of the budget ledger and the choice of the thread
 that runs, are their composers' to state, and the agreement of the object
 tables of the two composed layers on the thread pool is not stated here.
-The definitions extend the namespace of the specification, so that they read
-as fields of its values.
+The definitions of the invariants extend the namespace of the specification,
+so that they read as fields of its values; the statements are in
+`Krepi.SpecProperties.Ipc`.
 -/
 
 @[expose] public section
@@ -350,6 +351,13 @@ def State.Step : WriteEntry → State → State → Prop
   | .settle, s, s' => ∃ t o now r, s.settle t o now = .ok (s', r)
   | .replyDeleted, s, s' => ∃ c g now r, s.replyDeleted c g now = .ok (s', r)
   | .drainStep, s, s' => ∃ ep now r, s.drainStep ep now = .ok (s', r)
+
+end Krepi.Spec.Ipc
+
+namespace Krepi.SpecProperties.Ipc
+
+open Krepi.Spec
+open Krepi.Spec.Ipc
 
 /-! ## Establishment
 
@@ -749,4 +757,4 @@ def ProjectsReachable : Prop :=
   ∀ s s' : State, Projects s s' → BudgetLedger.Composed.Reachable s.ledger →
     BudgetLedger.Composed.Reachable s'.ledger
 
-end Krepi.Spec.Ipc
+end Krepi.SpecProperties.Ipc
