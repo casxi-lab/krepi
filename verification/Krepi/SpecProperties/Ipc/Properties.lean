@@ -1,6 +1,6 @@
 module
 
-public import Krepi.Spec.Ipc.Composed
+public import Krepi.SpecProperties.Ipc.Invariants
 
 /-!
 # IPC: properties
@@ -20,9 +20,9 @@ contract that they restate:
    of the waits on the endpoint, which is at most the thread capacity, on an
    endpoint whose receiver, first queued call and served call are as the
    drain reads them (IPC-R09; `Release and peer closure`).
-4. `WritesWithinKeys`: each write entry that succeeds leaves every item
-   outside the keys of its write set as it was (IPC-R11; `Check and
-   execute`).
+4. `WritesWithinKeys`: on a well-formed state where the invariants hold,
+   each write entry that succeeds leaves every item outside the keys of its
+   write set as it was (IPC-R11; `Check and execute`).
 5. `OutcomesFinal`: a settlement of a thread whose call or receive has ended,
    a deletion of a reply capability of an ended call and a drain that is
    done write nothing, so a later event leaves an earlier outcome as it was
@@ -35,9 +35,13 @@ That a refused entry changes nothing holds by the types: an entry that fails
 gives its error and no state, and `check_receiver` and `has_call` give no
 state at all, so the caller keeps the state that it had (IPC-R11). Property
 4 states what the types do not, that an entry that succeeds writes only the
-items that its write set names. The module imports the specification and not
-`Krepi.SpecProperties.Ipc.Invariants`, so a property that needs a premise on
-the state states it here.
+items that its write set names. The module imports the invariants
+(`Krepi.SpecProperties.Ipc.Invariants`), which properties 4 and 7 take as
+premises, as the statements of preservation do: on a state where they hold,
+every thread slot number that an endpoint slot, a thread slot or the
+dispatch holds is below the thread capacity and every loan is to the slot of
+a bound thread, each below $2^{32}$, so the reference that the budget-ledger
+layer forms of it names the slot of its key.
 -/
 
 @[expose] public section
@@ -116,22 +120,28 @@ def DrainTerminates : Prop :=
         drainMeasure s ep.slot.toNat ≤ s.threadCapacity
 
 /-- **Writes within their keys** (IPC-R11; `Check and execute`, "A write set
-names every item that the operation writes"). Each write entry that succeeds
-leaves every item outside the keys of its write set as it was. -/
+names every item that the operation writes"). On a well-formed state where
+the functional invariants hold, each write entry that succeeds leaves every
+item outside the keys of its write set as it was. The premises are those of
+the statements of preservation: on other states a slot number of $2^{32}$ or
+more in an endpoint slot, the dispatch or a loan names, in the reference
+that the budget-ledger layer forms of it, another slot than its key. -/
 def WritesWithinKeys : Prop :=
-  (∀ (s s' : State) ep t, s.initEndpoint ep t = .ok s' →
+  (∀ (s s' : State) ep t, s.WellFormed → s.Holds → s.initEndpoint ep t = .ok s' →
       State.SameOutside (initEndpointKeys ep) s s') ∧
-    (∀ (s s' : State) p hd w d x sv now r, s.call p hd w d x sv now = .ok (s', r) →
-      State.SameOutside (s.callKeys p hd w d x sv now) s s') ∧
-    (∀ (s s' : State) p hd d rs ts sv now r, s.receive p hd d rs ts sv now = .ok (s', r) →
-      State.SameOutside (s.receiveKeys p hd d rs ts sv now) s s') ∧
-    (∀ (s s' : State) p hd w now r, s.reply p hd w now = .ok (s', r) →
+    (∀ (s s' : State) p hd w d x sv now r, s.WellFormed → s.Holds →
+      s.call p hd w d x sv now = .ok (s', r) →
+        State.SameOutside (s.callKeys p hd w d x sv now) s s') ∧
+    (∀ (s s' : State) p hd d rs ts sv now r, s.WellFormed → s.Holds →
+      s.receive p hd d rs ts sv now = .ok (s', r) →
+        State.SameOutside (s.receiveKeys p hd d rs ts sv now) s s') ∧
+    (∀ (s s' : State) p hd w now r, s.WellFormed → s.Holds → s.reply p hd w now = .ok (s', r) →
       State.SameOutside (s.replyKeys p hd w now) s s') ∧
-    (∀ (s s' : State) t o now r, s.settle t o now = .ok (s', r) →
+    (∀ (s s' : State) t o now r, s.WellFormed → s.Holds → s.settle t o now = .ok (s', r) →
       State.SameOutside (s.settleKeys t o now) s s') ∧
-    (∀ (s s' : State) c g now r, s.replyDeleted c g now = .ok (s', r) →
+    (∀ (s s' : State) c g now r, s.WellFormed → s.Holds → s.replyDeleted c g now = .ok (s', r) →
       State.SameOutside (s.replyDeletedKeys c g now) s s') ∧
-    ∀ (s s' : State) ep now r, s.drainStep ep now = .ok (s', r) →
+    ∀ (s s' : State) ep now r, s.WellFormed → s.Holds → s.drainStep ep now = .ok (s', r) →
       State.SameOutside (s.drainStepKeys ep) s s'
 
 /-- **Outcomes are final** (IPC-R08: "an outcome never changes afterwards";

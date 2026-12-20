@@ -550,16 +550,20 @@ and lifecycle components are to state; it is not stated here
 
 [`Properties.lean`](../../../../verification/Krepi/SpecProperties/Ipc/Properties.lean):
 the cross-cutting properties, each a registered statement. The module
-imports `Composed.lean` and not `Invariants`, so a property that needs a
-premise on the state states it. `Writes s s'` is a successful call of a
-write entry with any arguments.
+imports `Invariants`, whose invariants `WritesWithinKeys` takes as premises,
+as the statements of preservation do: on a state where they hold, every
+thread slot number that a slot or the dispatch holds is below the thread
+capacity and every loan is to the slot of a bound thread, so the reference
+that the budget-ledger layer forms of a slot number, of 32 bits, names the
+slot of its key. `Writes s s'` is a successful call of a write entry with
+any arguments.
 
 | Property | States | Requirements | Contract |
 | --- | --- | --- | --- |
 | `LoansKeepBudgets` | No write entry changes a holding of the ledger, the unallocated holding of each class and the holdings of each record, so the total of the budgets stays the same while contexts are lent and withdrawn and no credit is copied | [IPC-R07](requirements.md#ipc-r07) | [Budget lending](contract.md#budget-lending) |
 | `WalkBounded` | The walk of the check of a cycle visits at most its bound plus one threads and reads at most two items for each | [IPC-R03](requirements.md#ipc-r03) | [Work bounds](contract.md#work-bounds) |
 | `DrainTerminates` | A step of a drain that gives `more` lowers the number of the waits on the endpoint, at most the thread capacity, on an endpoint whose receiver, first queued call and served call are as the drain reads them (`drainReady`) | [IPC-R09](requirements.md#ipc-r09) | [Release and peer closure](contract.md#release-and-peer-closure) |
-| `WritesWithinKeys` | Each write entry that succeeds leaves every item outside the keys of its write set as it was (`State.SameOutside`) | [IPC-R11](requirements.md#ipc-r11) | [Check and execute](contract.md#check-and-execute) |
+| `WritesWithinKeys` | On a well-formed state where the functional invariants hold, each write entry that succeeds leaves every item outside the keys of its write set as it was (`State.SameOutside`) | [IPC-R11](requirements.md#ipc-r11) | [Check and execute](contract.md#check-and-execute) |
 | `OutcomesFinal` | A settlement of a thread whose call or receive has ended, a deletion of a reply capability of an ended call and a step of a drained endpoint write nothing, so a later event leaves an earlier outcome as it was | [IPC-R08](requirements.md#ipc-r08) | [Settlement of a call](contract.md#settlement-of-a-call) |
 | `RepliesOneShot` | A reply deletes its reply capability, which no later lookup finds, and raises the reply generation of the caller, as every other end of a delivered call does | [IPC-R04](requirements.md#ipc-r04) | [Replies](contract.md#replies) |
 
@@ -568,7 +572,7 @@ result: an entry that fails returns an error and no state, and
 `check_receiver` and `has_call` return values and no state, so the caller
 keeps the state that it had. `WritesWithinKeys` states what the types do
 not, that an entry that succeeds writes only the items that its write set
-names. The termination of the walk and of a drain is stated as one step
+names, on the states where the invariants hold. The termination of the walk and of a drain is stated as one step
 that lowers a measure within a bound; that every walk from a reachable
 state ends within the thread capacity steps, and that a drain ends within
 the thread capacity steps, follow from these with `State.Acyclic` and the
@@ -1000,10 +1004,10 @@ by release 0.2 ([not proved](proof.md#not-proved)).
 
 [IPC-R11](requirements.md#ipc-r11), no change on failure, holds by the
 type of every result; `WritesWithinKeys` states that a success changes only
-its write set, and `OutcomesFinal` that `none` of `settle` and
-`reply_deleted` and `drained` of `drain_step` write nothing. The witnesses
-give each error of each entry, and the tests show that refused calls leave
-the later results as they are.
+its write set, on the states where the invariants hold, and `OutcomesFinal`
+that `none` of `settle` and `reply_deleted` and `drained` of `drain_step`
+write nothing. The witnesses give each error of each entry, and the tests
+show that refused calls leave the later results as they are.
 
 ## Dependencies
 
