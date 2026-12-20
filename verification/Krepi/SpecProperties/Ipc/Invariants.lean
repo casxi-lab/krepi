@@ -17,10 +17,11 @@ records and scheduling states, and the dispatch of the executing CPU.
 The invariants are of two kinds:
 
 - **Structural**, the shape of the values that the entries write: a
-  well-formed state (`State.WellFormed`), with one endpoint slot for each slot
-  of the endpoint pool, one thread slot and one budget record, creator and
-  loan for each slot of the thread pool, and every thread slot number that a
-  slot holds below the thread capacity.
+  well-formed state (`State.WellFormed`), with at most $2^{16}$ slots in a
+  capability table, one endpoint slot for each slot of the endpoint pool,
+  one thread slot and one budget record, creator and loan for each slot of
+  the thread pool, and every thread slot number that a slot holds below the
+  thread capacity.
 - **Functional**, what the state means: the root of the ledger booted
   (`State.RootBooted`); the owners of the threads distinct
   (`State.OwnersDistinct`); the queues linked (`State.QueuesLinked`); every
@@ -101,17 +102,24 @@ def ThreadSlot.shaped (n : Nat) (t : ThreadSlot) : Bool :=
   1 ≤ t.reply.generation.toNat && t.reply.serving.all (· < n) && t.wait.prev.all (· < n) &&
     t.wait.next.all (· < n)
 
-/-- **Structural invariant.** One endpoint slot for each slot of the endpoint
-pool and one thread slot for each slot of the thread pool, each shaped; one
-budget record, one creator and one loan of the composed layer of the budget
-ledger for each slot of the thread pool; and the current thread a thread
-slot.
+/-- **Structural invariant.** At most $2^{16}$ slots in a capability table, as
+the capabilities component has it, so that the slot numbers of handles and
+entry references name them all; one endpoint slot for each slot of the
+endpoint pool and one thread slot for each slot of the thread pool, each
+shaped; one budget record, one creator and one loan of the composed layer of
+the budget ledger for each slot of the thread pool; and the current thread a
+thread slot.
 
-Established by the boot (`BootWellFormed`); preserved by each write entry
-(`InitEndpointWellFormed` to `DrainStepWellFormed`); read by every entry that
-reads a slot by its number and by the functional invariants. Boot check:
-yes, on the slots of this component and the records of the ledger. -/
+Established by the boot (`BootWellFormed`), whose capacities hold at most
+$2^{16}$ slots for a table; preserved by each write entry
+(`InitEndpointWellFormed` to `DrainStepWellFormed`), none of which writes
+the capacities; read by every entry that reads a slot by its number, by the
+delivery, whose reservation of a transfer then names the slot that it
+reserves and whose commit makes that reservation usable and no other, and
+by the functional invariants. Boot check: yes, on the capacities, the slots
+of this component and the records of the ledger. -/
 abbrev State.WellFormed (s : State) : Prop :=
+  s.caps.slots ≤ Capabilities.HANDLE_SLOTS ∧
   s.endpoints.length = s.table.capacity .endpoint ∧ s.threads.length = s.threadCapacity ∧
     s.ledger.state.records.length = s.threadCapacity ∧
     s.ledger.creator.length = s.threadCapacity ∧ s.ledger.lentTo.length = s.threadCapacity ∧
@@ -314,20 +322,20 @@ abbrev State.Holds (s : State) : Prop :=
   s.RootBooted ∧ s.OwnersDistinct ∧ s.QueuesLinked ∧ s.ReceiversWait ∧ s.CallsWait ∧
     s.WaitsBlock ∧ s.ServingMatches ∧ s.LoansFollowCalls ∧ s.Acyclic ∧ s.RepliesHeld
 
-/-- **Transfers committed.** No entry of any table is reserved, and a table
-has at most $2^{16}$ slots, so that the reference of a reservation names its
-slot: the delivery of a transfer commits the reservation that it makes in
-the write set that makes it, and no reservation outlives that write set.
+/-- **Transfers committed.** No entry of any table is reserved: the delivery
+of a transfer commits the reservation that it makes in the write set that
+makes it, and no reservation outlives that write set. On a well-formed
+state the reference of a reservation names the slot that it reserves, a
+table having at most $2^{16}$ slots (`State.WellFormed`).
 
-Established by the boot, where every entry is empty and the capacities hold
-at most $2^{16}$ slots for a table (`BootTransfersCommitted`); preserved by
-each write entry, the delivery reserving and committing in one write set
-and no other entry reserving; read by no other statement, so it is not part
-of `State.Holds`, and its statements of preservation take it beside it.
-Boot check: yes, on the tables. -/
+Established by the boot, where every entry is empty
+(`BootTransfersCommitted`); preserved by each write entry, the delivery
+reserving and committing in one write set and no other entry reserving;
+read by no other statement, so it is not part of `State.Holds`, and its
+statements of preservation take it beside it. Boot check: yes, on the
+tables. -/
 abbrev State.TransfersCommitted (s : State) : Prop :=
-  s.caps.slots ≤ Capabilities.HANDLE_SLOTS ∧
-    ∀ p < s.caps.tables.length, ∀ e ∈ s.caps.tables.getD p [], e.reserved = false
+  ∀ p < s.caps.tables.length, ∀ e ∈ s.caps.tables.getD p [], e.reserved = false
 
 /-! ## The boot and the write entries -/
 
@@ -429,8 +437,7 @@ def BootAcyclic : Prop := ∀ s : State, s.Boot → s.Acyclic
 /-- After the boot no entry is filled. -/
 def BootRepliesHeld : Prop := ∀ s : State, s.Boot → s.RepliesHeld
 
-/-- After the boot no entry is reserved, and a table has at most $2^{16}$
-slots. -/
+/-- After the boot no entry is reserved. -/
 def BootTransfersCommitted : Prop := ∀ s : State, s.Boot → s.TransfersCommitted
 
 /-! ## The write entries
