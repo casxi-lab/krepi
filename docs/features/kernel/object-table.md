@@ -138,8 +138,8 @@ table of the kernel root from the boot memory map of the hand-over first.
 The default record of the QEMU virt board, 64 processes, 256 threads,
 endpoints, notifications and capability slots, 32 device grants, 64 VM
 regions and a control reserve of one process and one thread, passes its
-checks. For one CPU its eight allocations have 4, 4, 4, 4, 1, 128, 64 and 4
-pages, in the order processes, threads, endpoints, notifications, device
+checks. For one CPU its eight allocations have 4, 4, 4, 4, 1, 2944, 64 and
+12 pages, in the order processes, threads, endpoints, notifications, device
 grants, capability tables, VM region tables and write-set buffers.
 
 ### ex2: Fewer threads than processes are refused

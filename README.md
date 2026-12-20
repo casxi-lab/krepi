@@ -177,8 +177,8 @@ CASXI_READY
 casxi-sim-check
 ```
 
-In the same run, the test image of the object table reports where it placed
-each pool of kernel objects, then checks the table:
+In a later run of the QEMU boot suite, the test image of the object table
+reports where it placed each pool of kernel objects, then checks the table:
 
 ```text
 CASXI_TEST image=object-table
@@ -187,9 +187,9 @@ CASXI_ALLOCATION name=threads pages=4 start=0x0000000040104000 end=0x00000000401
 CASXI_ALLOCATION name=endpoints pages=4 start=0x0000000040108000 end=0x000000004010c000
 CASXI_ALLOCATION name=notifications pages=4 start=0x000000004010c000 end=0x0000000040110000
 CASXI_ALLOCATION name=device-grants pages=1 start=0x0000000040110000 end=0x0000000040111000
-CASXI_ALLOCATION name=capability-tables pages=128 start=0x0000000040111000 end=0x0000000040191000
-CASXI_ALLOCATION name=region-tables pages=64 start=0x0000000040191000 end=0x00000000401d1000
-CASXI_ALLOCATION name=write-sets pages=4 start=0x00000000401d1000 end=0x00000000401d5000
+CASXI_ALLOCATION name=capability-tables pages=2944 start=0x000000004029a000 end=0x0000000040e1a000
+CASXI_ALLOCATION name=region-tables pages=64 start=0x0000000040111000 end=0x0000000040151000
+CASXI_ALLOCATION name=write-sets pages=12 start=0x0000000040151000 end=0x000000004015d000
 CASXI_CHECK name=object-table failures=0x0000000000000000
 CASXI_RESUMED
 ```
