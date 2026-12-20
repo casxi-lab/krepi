@@ -11658,3 +11658,36 @@ pub mod try_then_indexed_writes {
         }
     }
 }
+
+/// A count of 64 bits scaled by a rate of 64 bits in `u128`, as the budget
+/// ledger converts a platform parameter in microseconds into ticks of the
+/// counter: both widened with `as u128`, multiplied and divided by a `u128`
+/// constant, rounded down, or up by adding the divisor less one before the
+/// division; the result compared with a constant of `u64::MAX` widened with
+/// `as u128`, and narrowed with `as u64` after the comparison.
+pub mod u128_scaled_conversion {
+    /// The divisor, the microseconds of a second.
+    const MICROS: u128 = 1_000_000;
+
+    /// The largest value of 64 bits, widened.
+    const WORD: u128 = u64::MAX as u128;
+
+    /// `count * rate / 10^6`, rounded down, which fits `u128`.
+    pub fn down(count: u64, rate: u64) -> u128 {
+        count as u128 * rate as u128 / MICROS
+    }
+
+    /// `count * rate / 10^6`, rounded up, which fits `u128`.
+    pub fn up(count: u64, rate: u64) -> u128 {
+        (count as u128 * rate as u128 + (MICROS - 1)) / MICROS
+    }
+
+    /// The scaled count narrowed to 64 bits, or none when it does not fit.
+    pub fn narrowed(count: u64, rate: u64) -> Option<u64> {
+        let wide = down(count, rate);
+        if wide > WORD {
+            return None;
+        }
+        Some(wide as u64)
+    }
+}
