@@ -1,0 +1,9 @@
+# The fields of the ledger of a CPU are private to the module ledger: a
+# struct literal of `Ledger` in another module does not compile, so only
+# `Ledger::new` builds one, every ledger passed its checks, and only the
+# entries of the module change its class ledgers, its unallocated holdings
+# and its root flag.
+file = "kernel/src/lib.rs"
+find = "pub mod ledger;"
+replace = "pub mod ledger;\n\n/// A ledger with a period of 0 ticks, which no constructor checked.\npub fn forged() -> ledger::Ledger {\n    ledger::Ledger {\n        epoch: 0,\n        period: 0,\n        caps: todo!(),\n        margin: 0,\n        classes: todo!(),\n        unallocated: todo!(),\n        root: false,\n        records: todo!(),\n        copies: todo!(),\n    }\n}"
+error = "E0451"

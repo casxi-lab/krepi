@@ -631,7 +631,7 @@ definitions that state its entries, below `Krepi.Spec.BudgetLedger`:
 
 | Line | Entry | Lean |
 | ---: | --- | --- |
-| 94 | `Ledger::new` with `ledger::Parameters` and `ledger::Error` | `Ledger.new` with `ticksDown`, `ticksUp`, `Parameters` and `Error` |
+| 94 | `Ledger::new` with `ledger::Parameters` and `ledger::LedgerError` | `Ledger.new` with `ticksDown`, `ticksUp`, `Parameters` and `Error` |
 | 95 | `ledger::admit` | `State.admitRoot`; `State.admit` with `amountsValid`, `amountsHeld` and `Ledger.admitted` |
 | 96 | `ledger::release` | `State.release` |
 | 97 | `ledger::charge` | `State.charge` with `chargedSpent`, `Ledger.chargeRecord` and `Ledger.chargeClass` |

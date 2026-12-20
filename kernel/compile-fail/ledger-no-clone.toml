@@ -1,0 +1,8 @@
+# The ledger of a CPU is neither `Clone` nor `Copy`: once `Ledger` derives
+# `Clone`, the assertion of rule 6 on it is ambiguous and the module does not
+# compile, so no copy of a ledger diverges from it and counts the cap of a
+# class twice.
+file = "kernel/src/ledger.rs"
+find = "pub struct Ledger {"
+replace = "#[derive(Clone)]\npub struct Ledger {"
+error = "E0283"

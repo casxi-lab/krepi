@@ -1,0 +1,8 @@
+# The fields of a budget record are private to the module ledger: a struct
+# literal of `Record` in another module does not compile, so only the
+# entries of the module write a record, and a thread slot gets one only
+# from the cleared record and from `admit`.
+file = "kernel/src/lib.rs"
+find = "pub mod ledger;"
+replace = "pub mod ledger;\n\n/// A record with a holding that no admission carved.\nfn forged(holdings: ledger::Amounts) -> ledger::Record {\n    ledger::Record {\n        class: ledger::Class::Control,\n        ceiling: ledger::Class::Control,\n        holdings,\n        spent: 0,\n        stamp: 0,\n        cpu: 0,\n        source: None,\n        effective: ledger::Class::Control,\n        pending: 0,\n    }\n}"
+error = "E0451"

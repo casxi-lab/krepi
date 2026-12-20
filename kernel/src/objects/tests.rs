@@ -40,6 +40,27 @@ impl FaultPoint {
     }
 }
 
+impl WriteSet {
+    /// An empty buffer, for the tests of the modules whose entries stage
+    /// their items in a buffer. Only this test module defines it.
+    pub(crate) fn empty() -> WriteSet {
+        buffer()
+    }
+}
+
+impl ObjectSlot {
+    /// A slot of a carved pool as unwritten storage holds it, for the tests
+    /// of the modules that build a table. Only this test module defines it.
+    pub(crate) const UNWRITTEN: ObjectSlot = STALE_OBJECT;
+}
+
+impl ProcessSlot {
+    /// A slot of the process pool as unwritten storage holds it, for the
+    /// tests of the modules that build a table. Only this test module
+    /// defines it.
+    pub(crate) const UNWRITTEN: ProcessSlot = STALE_PROCESS;
+}
+
 /// The names of the twelve fields of the object part of a capacity record,
 /// in their order.
 const FIELDS: [&str; 12] = [

@@ -97,6 +97,11 @@ New in krepi, and not taken from the CAS project:
   `try-then-indexed-writes`, which record further
   [code shapes](../domains/boot-platform/context/proof.md#code-shapes) of
   the context module;
+- the case after `try-then-indexed-writes` in `cases.json` and its module
+  at the end of `src/lib.rs`: `u128-scaled-conversion`, which records the
+  `u128` arithmetic of the
+  [code shapes](../domains/scheduling/budget-ledger/proof.md#code-shapes)
+  of the budget-ledger module;
 - the reviewed external types of `r7-private-enum`,
   `verification/externals/Qual/R7PrivateEnum/TypesExternal.lean`;
 - the definitions in `verification/Krepi/Qualification/Models/`
@@ -175,11 +180,14 @@ New in krepi, and not taken from the CAS project:
 - The 2 further modules of the context cases are appended after
   `align_attribute`: `saved_context_frame` and `try_then_indexed_writes`.
   Each defines the types it uses.
+- The module of the budget-ledger case is appended after
+  `try_then_indexed_writes`: `u128_scaled_conversion`. It defines the
+  constants it uses.
 
 ### The cases
 
 `cases.json` keeps schema 1 and the formatting of the CAS project. Its
-cases are the 103 kept cases in the order of the CAS project, then the 47
+cases are the 103 kept cases in the order of the CAS project, then the 48
 new ones. In the CAS project the kept cases are 67 translated, 28 rejected and
 8 ill-typed (5 with their type errors in `Funs.lean`, 3 in `Types.lean`); 4
 have `opaque`, 2 `loop_sources`, 3 `models` and 3 `proof`. After the
@@ -217,14 +225,14 @@ of its own:
 | `r7-private-enum` | Ill-typed in `TypesExternal.lean`: the `discriminant` attribute rejects the private enumeration with `invalid scope` |
 
 The other new cases record shapes of the device-tree, page-table,
-object-table and context modules and constructs that the tools reject in
-them. Their expectations are what the same tools gave on `darwin-arm64`
-for the extraction with the arguments of the gate: the diagnostics, the
-external items and the loops. The qualification of the gate is the first
-to build the generated code of the device-tree cases that are translated;
-that of each page-table case, of each object-table case that is
-translated and of each context case also built with `lake build --wfail`
-on `darwin-arm64`.
+object-table, context and budget-ledger modules and constructs that the
+tools reject in them. Their expectations are what the same tools gave on
+`darwin-arm64` for the extraction with the arguments of the gate: the
+diagnostics, the external items and the loops. The qualification of the
+gate is the first to build the generated code of the device-tree cases that
+are translated; that of each page-table case, of each object-table case
+that is translated, of each context case and of the budget-ledger case also
+built with `lake build --wfail` on `darwin-arm64`.
 
 | Case | Shape | Expectation |
 | --- | --- | --- |
@@ -266,6 +274,7 @@ on `darwin-arm64`.
 | `align-attribute` | A `Copy` structure with `#[repr(C, align(16))]`, as the saved user context is aligned for the stores of 128 bits: built from its arguments with a repeat expression, written through its fields, and checked by a function of comparisons on its fields that returns `bool` | Translated, without external items or loops |
 | `saved-context-frame` | The saved user context as a frame of 816 bytes with `#[repr(C, align(16))]`: a `Copy` structure whose fields are 31 `u64` registers, five `u64` words, 32 `u128` registers and two `u64` words, in that order, with constant assertions of its size, its alignment and the offset of each field; built from its arguments with repeat expressions of `u64` and `u128` zeros and two constants, read through an element of 128 bits and a word, and written through `&mut` at two constant indices. Its `start_from` names its three functions, as a kernel target names its roots, so the tools do not translate the assertions, which the compiler checks | Translated, without external items or loops |
 | `try-then-indexed-writes` | A method by `&mut self` that calls a check by `&self`, which returns `Result` with an enumeration of errors, with `?` before its first write and then writes the words of an array taken by value to three constant indices of an array field, as a write entry of the saved user context writes the results of a call after `validate`; a refused call returns the error and leaves the structure as it was | Translated, without external items or loops |
+| `u128-scaled-conversion` | A count of 64 bits scaled by a rate of 64 bits in `u128`, as the budget ledger converts a platform parameter in microseconds into ticks of the counter: both widened with `as u128`, multiplied and divided by a `u128` constant, rounded down, or up by adding the divisor less one before the division; the result compared with a constant of `u64::MAX` widened with `as u128` and narrowed with `as u64` after the comparison | Translated, without external items or loops |
 
 `r6-same-enum-name` has a form that no case of the CAS project has: its
 `start_from` is empty and its `parts` list two modules, each with its own
