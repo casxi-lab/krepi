@@ -1,6 +1,7 @@
 module
 
 public import Krepi.SpecProperties.Ipc.Invariants
+public import Krepi.Spec.Capabilities.Composed
 
 /-!
 # IPC: properties
@@ -21,6 +22,8 @@ contract that they restate:
    endpoint whose receiver, first queued call and served call are as the
    drain reads them (IPC-R09; `Release and peer closure`).
 4. `WritesWithinKeys`: on a well-formed state where the invariants hold,
+   and for `call` and `receive` where the capabilities are those of a
+   reachable state of the composed layer of the capabilities component,
    each write entry that succeeds leaves every item outside the keys of its
    write set as it was (IPC-R11; `Check and execute`).
 5. `OutcomesFinal`: a settlement of a thread whose call or receive has ended,
@@ -47,6 +50,19 @@ every thread slot number that an endpoint slot, a thread slot or the
 dispatch holds is below the thread capacity and every loan is to the slot of
 a bound thread, each below $2^{32}$, so the reference that the budget-ledger
 layer forms of it names the slot of its key.
+
+It imports the composed layer of the capabilities component
+(`Krepi.Spec.Capabilities.Composed`) for one more premise of the parts of
+property 4 for `call` and `receive`, as the capabilities specification
+states its own property: their delivery of a move deletes the source, and
+the deletion of the last capability of an endpoint or a notification
+releases the object as `release` of the objects component does, which
+clears the quota record of its slot. That record is clear only by an
+invariant of the objects layer, which the composed layer of the
+capabilities component keeps on every state that it reaches, so the write
+leaves the record as it was on those states alone. The other five entries
+write the capabilities component only in the deletion of the reply
+capability by `reply`, which releases no object.
 -/
 
 @[expose] public section
@@ -132,14 +148,21 @@ the functional invariants hold, each write entry that succeeds leaves every
 item outside the keys of its write set as it was. The premises are those of
 the statements of preservation: on other states a slot number of $2^{32}$ or
 more in an endpoint slot, the dispatch or a loan names, in the reference
-that the budget-ledger layer forms of it, another slot than its key. -/
+that the budget-ledger layer forms of it, another slot than its key. The
+parts of `call` and `receive` take as well that the capabilities are those
+of a reachable state of the composed layer of the capabilities component:
+a move that they deliver may release an endpoint or a notification at its
+last capability, whose release clears the quota record of its slot, and
+that record is clear already on those states alone. -/
 def WritesWithinKeys : Prop :=
   (∀ (s s' : State) ep t, s.WellFormed → s.Holds → s.initEndpoint ep t = .ok s' →
       State.SameOutside (initEndpointKeys ep) s s') ∧
     (∀ (s s' : State) p hd w d x sv now r, s.WellFormed → s.Holds →
+      (∃ c : Capabilities.Composed, Capabilities.Composed.Reachable c ∧ c.state = s.caps) →
       s.call p hd w d x sv now = .ok (s', r) →
         State.SameOutside (s.callKeys p hd w d x sv now) s s') ∧
     (∀ (s s' : State) p hd d rs ts sv now r, s.WellFormed → s.Holds →
+      (∃ c : Capabilities.Composed, Capabilities.Composed.Reachable c ∧ c.state = s.caps) →
       s.receive p hd d rs ts sv now = .ok (s', r) →
         State.SameOutside (s.receiveKeys p hd d rs ts sv now) s s') ∧
     (∀ (s s' : State) p hd w now r, s.WellFormed → s.Holds →

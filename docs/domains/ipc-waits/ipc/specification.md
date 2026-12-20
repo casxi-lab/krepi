@@ -559,19 +559,32 @@ and lifecycle components are to state; it is not stated here
 the cross-cutting properties, each a registered statement. The module
 imports `Invariants`, whose invariants `WritesWithinKeys` and
 `BadgesFromCapability` take as premises, as the statements of preservation
-do: on a state where they hold, every
-thread slot number that a slot or the dispatch holds is below the thread
-capacity and every loan is to the slot of a bound thread, so the reference
-that the budget-ledger layer forms of a slot number, of 32 bits, names the
-slot of its key. `Writes s s'` is a successful call of a write entry with
-any arguments.
+do: on a state where they hold, every thread slot number that a slot or the
+dispatch holds is below the thread capacity and every loan is to the slot
+of a bound thread, so the reference that the budget-ledger layer forms of a
+slot number, of 32 bits, names the slot of its key. It imports the
+composed layer of the capabilities component as well,
+`Krepi.Spec.Capabilities.Composed`, for one more premise of the parts of
+`WritesWithinKeys` for `call` and `receive`: that the capabilities are
+those of a reachable state of that layer. Their delivery of a move deletes
+the source, and the deletion of the last capability of an endpoint or a
+notification releases the object as `release` of the objects component
+does, which clears the quota record of its slot; that record is clear only
+by an invariant of the objects layer, which holds on those states, so the
+write leaves it as it was there alone, as the
+[capabilities specification](../../objects-capabilities/capabilities/specification.md#properties)
+states its own property on its reachable states. The other five entries
+write the capabilities component only in the deletion of the reply
+capability by `reply`, which releases no object, so their parts take no
+such premise. `Writes s s'` is a successful call of a write entry with any
+arguments.
 
 | Property | States | Requirements | Contract |
 | --- | --- | --- | --- |
 | `LoansKeepBudgets` | No write entry changes a holding of the ledger, the unallocated holding of each class and the holdings of each record, so the total of the budgets stays the same while contexts are lent and withdrawn and no credit is copied | [IPC-R07](requirements.md#ipc-r07) | [Budget lending](contract.md#budget-lending) |
 | `WalkBounded` | The walk of the check of a cycle visits at most its bound plus one threads and reads at most two items for each | [IPC-R03](requirements.md#ipc-r03) | [Work bounds](contract.md#work-bounds) |
 | `DrainTerminates` | A step of a drain that gives `more` lowers the number of the waits on the endpoint, at most the thread capacity, on an endpoint whose receiver, first queued call and served call are as the drain reads them (`drainReady`) | [IPC-R09](requirements.md#ipc-r09) | [Release and peer closure](contract.md#release-and-peer-closure) |
-| `WritesWithinKeys` | On a well-formed state where the functional invariants hold, each write entry that succeeds leaves every item outside the keys of its write set as it was (`State.SameOutside`) | [IPC-R11](requirements.md#ipc-r11) | [Check and execute](contract.md#check-and-execute) |
+| `WritesWithinKeys` | On a well-formed state where the functional invariants hold, and for `call` and `receive` where the capabilities are those of a reachable state of the composed layer of the capabilities component, each write entry that succeeds leaves every item outside the keys of its write set as it was (`State.SameOutside`) | [IPC-R11](requirements.md#ipc-r11) | [Check and execute](contract.md#check-and-execute) |
 | `OutcomesFinal` | A settlement of a thread whose call or receive has ended, a deletion of a reply capability of an ended call and a step of a drained endpoint write nothing, so a later event leaves an earlier outcome as it was | [IPC-R08](requirements.md#ipc-r08) | [Settlement of a call](contract.md#settlement-of-a-call) |
 | `RepliesOneShot` | A reply deletes its reply capability, which no later lookup finds, and raises the reply generation of the caller, as every other end of a delivered call does | [IPC-R04](requirements.md#ipc-r04) | [Replies](contract.md#replies) |
 | `BadgesFromCapability` | On a well-formed state where the functional invariants hold, a call of a running party gives a waiting receiver the badge of the capability that its lookup finds and its words, or keeps both in its reply record in the queue, and a receive gives those that the reply record of the queued call keeps, for every value of the words and the other arguments | [IPC-R05](requirements.md#ipc-r05) | [Badges and sender identity](contract.md#badges-and-sender-identity) |
@@ -1032,7 +1045,9 @@ by release 0.2 ([not proved](proof.md#not-proved)).
 
 [IPC-R11](requirements.md#ipc-r11), no change on failure, holds by the
 type of every result; `WritesWithinKeys` states that a success changes only
-its write set, on the states where the invariants hold, and `OutcomesFinal`
+its write set, on the states where the invariants hold, and for `call` and
+`receive` where the capabilities are those of a reachable state of the
+composed layer of the capabilities component, and `OutcomesFinal`
 that `none` of `settle` and `reply_deleted` and `drained` of `drain_step`
 write nothing. The witnesses give each error of each entry, and the tests
 show that refused calls leave the later results as they are.
@@ -1051,10 +1066,15 @@ show that refused calls leave the later results as they are.
   `Settle.lean` `Reply.lean`, `Tokens.lean` `Receive.lean` and
   `Settle.lean`, `Composed.lean` `Tokens.lean`, and `Witnesses.lean`
   `Composed.lean`. No module imports Mathlib, the Aeneas library, a
-  generated module, the tokens or composed layers of the objects and
-  capabilities specifications, or the specification of another component;
+  generated module or the specification of another component, and the
+  modules from `Basic.lean` to `Witnesses.lean` import neither the tokens
+  nor the composed layers of the objects and capabilities specifications;
   the builder of the tests imports `Krepi.Spec.Capabilities.Teardown` as
-  well, for the reap of a process.
+  well, for the reap of a process, and `Properties.lean` imports
+  `Krepi.Spec.Capabilities.Composed`, and through it the tokens of the
+  capabilities specification and the write sets, the tokens and the
+  composed layer of the objects specification, for the premise of
+  reachable capabilities of two parts of `WritesWithinKeys`.
   A change of those specifications changes the meaning of the references,
   the lookups, the installation and transfer of capabilities, and the
   loans of this one.
