@@ -75,7 +75,10 @@ with the two errors `GenerationExhausted` apart, and three carriers. The
 carriers hold an error of an entry of the objects component, the
 capabilities component or the composed layer of the budget-ledger component
 that an entry meets in its write phase, which the contract has never happen
-(`Check and execute`); the invariants exclude them. -/
+(`Check and execute`). On the states that the kernel reaches, the
+invariants of the composition exclude them; this specification does not
+state those invariants, and a state where the invariants of this component
+hold may still give one. -/
 inductive IpcError where
   | invalidRights
   | selfTransfer

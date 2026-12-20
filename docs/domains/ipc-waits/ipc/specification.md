@@ -125,13 +125,13 @@ them. Each entry is stated for all of its inputs at their machine widths:
 Every rule that compares with a power of two compares the exact value, on
 `Nat`: a generation below $2^{64} - 1$, a slot below `capability_slots` and
 the depth of a loan at most `MAX_LOAN_DEPTH`. A reply or wait generation is
-raised by one on `UInt64`, where the entries raise it only below
-$2^{64} - 1$, by the checks of `ReplyExhausted` and `GenerationExhausted`
-and on the states where `State.CallsWait` holds, so it does not wrap. The functions are total, so "for
-every input the entry returns" holds of the specification by construction.
-The results that the contract fixes are those on states that the
-invariants describe ([Invariants](#invariants)), which the statements take
-as hypotheses.
+raised by one on `UInt64`, where the entries raise it only below $2^{64} -
+1$, by the checks of `ReplyExhausted` and `GenerationExhausted` and on the
+states where `State.CallsWait` holds, so it does not wrap. The functions
+are total, so "for every input the entry returns" holds of the
+specification by construction. The results that the contract fixes are
+those on states that the invariants describe ([Invariants](#invariants)),
+which the statements take as hypotheses.
 
 ## Model
 
@@ -342,8 +342,9 @@ entries reach do not have.
 `StaleReference`) and writes the endpoint slot with the thread bound and an
 empty queue, the only write of `bound`. `State.checkReceiver endpoint
 thread` resolves the endpoint and gives `NotReceiver` for a thread that is
-not its bound thread, which it compares and does not resolve; `State.hasCall endpoint` resolves the endpoint and gives
-whether its queue holds a call. Neither gives a state.
+not its bound thread, which it compares and does not resolve;
+`State.hasCall endpoint` resolves the endpoint and gives whether its queue
+holds a call. Neither gives a state.
 
 ### Reply
 
@@ -459,29 +460,32 @@ transaction projects to this sequence, in its order:
 
 The steps are taken with the enabling of that layer, which enables them
 once the root has booted (`State.RootBooted`). The statements that each
-write entry projects to such a sequence and that the sequence keeps the
-state of that layer reachable are in `Invariants`
-([Invariants](#invariants)); the witnesses at the end of the module show
-the sequence of each form on one state each ([Witnesses](#witnesses)). The
-layer is not an entry of the target `ipc`, and no code refines it here
+write entry projects to a finite sequence of such steps, that such a
+sequence keeps the state of that layer reachable and that the boot leaves
+it reachable are in `Invariants` ([Invariants](#invariants)); they do not
+fix the form or the order of the table. The witnesses at the end of the
+module show ten of its forms, on one state each ([Witnesses](#witnesses));
+none shows `finish` then `account` at the end of a delivered call by
+`settle`, `reply_deleted` or `drain_step` whose last thread withdrawn runs.
+The layer is not an entry of the target `ipc`, and no code refines it here
 ([proof path](proof.md#unclosed-dependencies)).
 
 ### Invariants
 
 [`Invariants.lean`](../../../../verification/Krepi/SpecProperties/Ipc/Invariants.lean):
 the invariants of the state of the component and the statements of their
-establishment, of their preservation and of the projection to the
-composed layer. It imports `Composed.lean`. The definitions of the
-invariants, `State.Boot`, `WriteEntry`, `State.PartyRuns`,
-`State.EndpointUnused` and `State.Step` extend the namespace of the
-specification, so that they read as fields of its values; the statements
-are in `Krepi.SpecProperties.Ipc`. A structural invariant states the shape
-of the values that the entries write; a functional invariant states what
-the state means. Every invariant quantifies over the slots of the pools
-and the entries of the tables, so it is decidable in the specification,
-and the definitions are reducible, so that `decide` finds the instances of
-their quantifiers; it decides the invariants one at a time, since the
-instance of the conjunction of ten is not found by default. The column "Boot check" says whether the kernel can
+establishment, of their preservation and of the projection to the composed
+layer. It imports `Composed.lean`. The definitions of the invariants,
+`State.Boot`, `WriteEntry`, `State.PartyRuns`, `State.EndpointUnused` and
+`State.Step` extend the namespace of the specification, so that they read
+as fields of its values; the statements are in `Krepi.SpecProperties.Ipc`.
+A structural invariant states the shape of the values that the entries
+write; a functional invariant states what the state means. Every invariant
+quantifies over the slots of the pools and the entries of the tables, so it
+is decidable in the specification, and the definitions are reducible, so
+that `decide` finds the instances of their quantifiers; it decides the
+invariants one at a time, since the instance of the conjunction of ten is
+not found by default. The column "Boot check" says whether the kernel can
 check the invariant at boot, or at any time, on the state of this
 component.
 
@@ -600,11 +604,13 @@ result: an entry that fails returns an error and no state, and
 `check_receiver` and `has_call` return values and no state, so the caller
 keeps the state that it had. `WritesWithinKeys` states what the types do
 not, that an entry that succeeds writes only the items that its write set
-names, on the states where the invariants hold. The termination of the walk and of a drain is stated as one step
-that lowers a measure within a bound; that every walk from a reachable
-state ends within the thread capacity steps, and that a drain gives
-`drained` within the thread capacity plus one steps, follow from these with
-`State.Acyclic` and the preservation statements; a call made between the
+names, on the states where the invariants hold. The walk is bounded by its
+fuel (`WalkBounded`) and ends before it on the states where `State.Acyclic`
+holds; the termination of a drain is stated as one step that lowers a
+measure within a bound. That every walk from a reachable state ends within
+the thread capacity steps, and that a drain gives `drained` within the
+thread capacity plus one steps, follow from these with `State.Acyclic` and
+the preservation statements; a call made between the
 steps of a drain adds no wait, since the composer passes the endpoint of an
 owner in its destruction as not served and the call ends at once with
 `PeerClosed`. In the code, that a failing function writes
@@ -665,16 +671,16 @@ pause that the settlement records and the removal of the capability.
 [`Witnesses.lean`](../../../../verification/Krepi/Spec/Ipc/Witnesses.lean):
 the 79 theorems that witness that the specification is not vacuous
 ([specifications](../../../formal-verification.md#specifications)). For
-each of the 9 functions of the entry table, one input on which it
-succeeds, with the values that it gives (`<function>Ok`); and for each of
-the 51 errors that the contract gives a function, one input on which it
-fails with that error (`<function><Error>`), 16 of `call`, 15 of
-`receive`, 9 of `reply`, 3 of `check_receiver` and 2 of each of
-`init_endpoint`, `settle`, `drain_step` and `has_call`; `reply_deleted` has
-none. Seventeen witnesses give the order of the errors: for each pair of
-consecutive checks of `call` and `receive` whose errors differ, and within
-a check where the contract orders two errors, an input that breaks both,
-with the error of the earlier, such as `callCycleBeforeWaitGeneration` and
+each of the 9 functions of the entry table, one input on which it succeeds,
+with the values that it gives (`<function>Ok`); and for each of the 51
+errors that the contract gives a function, one input on which it fails with
+that error (`<function><Error>`), 16 of `call`, 15 of `receive`, 9 of
+`reply`, 3 of `check_receiver` and 2 of each of `init_endpoint`, `settle`,
+`drain_step` and `has_call`; `reply_deleted` has none. Seventeen witnesses
+give the order of the errors: for each pair of consecutive checks of `call`
+and `receive` whose errors differ, and within a check where the contract
+orders two errors, an input that breaks both, with the error of the
+earlier, such as `callCycleBeforeWaitGeneration` and
 `receiveNotReceiverBeforeReplyPending`; so do `reply`, whose lookup comes
 before its check of the generation, and `check_receiver`, whose resolution
 comes before its check of the binding. `callEndpointBeforeSource` gives
@@ -682,17 +688,21 @@ both cases of two failed lookups, at different places and at the same
 place; `SlotOccupied` and the `GenerationExhausted` of a retired slot
 cannot hold for one slot, since a filled slot is not retired, so
 `receiveReplySlotBeforeTransferSlot` takes them on the two slots. Every
-pair can hold together on one input, so no witness of the order is
-dropped. `notAlwaysRejecting` and `notAlwaysSucceeding` refute the two
-variants that reject or accept every input. The inputs are the states of
-the composed witnesses and states that change one of them, some into
-states that no sequence of entries makes but that the entries take: a
-reply or wait generation of $2^{64} - 1$, a source whose path holds sixteen
-references, a loan at the depth 8, a capability marked for revocation or
-the source of a pending move, and a reply capability without REPLY.
+pair can hold together on one input, so no witness of the order is dropped.
+Within check 4 of `call` the contract decides `SelfCall` first and walks
+only from another bound thread, so `SelfCall` and `Cycle` are two cases of
+one check that never hold together on one input, and `callSelfCall` and
+`callCycle` give one each. `notAlwaysRejecting` and `notAlwaysSucceeding`
+refute the two variants that reject or accept every input. The inputs are
+the states of the composed witnesses and states that change one of them,
+some into states that no sequence of entries makes but that the entries
+take: a reply or wait generation of $2^{64} - 1$, a source whose path holds
+sixteen references, a loan at the depth 8, a capability marked for
+revocation or the source of a pending move, and a reply capability without
+REPLY.
 
 The 10 theorems at the end of `Composed.lean`, in
-`Krepi.Spec.Ipc.ComposedWitnesses`, witness each form of the projection on
+`Krepi.Spec.Ipc.ComposedWitnesses`, witness ten forms of the projection on
 the table of a record with `processes=4 threads=4 endpoints=3
 notifications=1 device_grants=1 capability_slots=4 vm_regions=1` and the
 ledger `period=100 caps=20/50/20 margin=10 epoch=0`: the root's thread R
@@ -706,9 +716,11 @@ of a queued call whose delivery a receive refuses, its source released,
 with no step, a reply with `finish` and the `account` of its requeue, the
 settlement of a queued call with no step, the settlement of a delivered
 call with `finish`, and the settlement of a delivered call whose receiver
-has lost the context upstream with no step. The 2 theorems at the end of
-`Tokens.lean`, in `Krepi.Spec.Ipc.TokenWitnesses`, show that with the
-tokens of the executing CPU `settle` and `drain_step` are the entries, on
+has lost the context upstream with no step; no witness shows `finish` then
+`account` at the end of a delivered call whose last thread withdrawn runs.
+The 2 theorems at the end of `Tokens.lean`, in
+`Krepi.Spec.Ipc.TokenWitnesses`, show that with the tokens of the executing
+CPU `settle` and `drain_step` are the entries, on
 every state and input, and without the token of the endpoint are not
 enabled. They are registered with their modules,
 not with the target. Every witness is proved in its module, by

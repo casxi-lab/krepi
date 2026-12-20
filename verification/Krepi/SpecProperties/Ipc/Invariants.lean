@@ -40,7 +40,9 @@ it, the steps that read it and whether the kernel can check it at boot or at
 any time on the state of this component (Boot check). Every invariant
 quantifies over the slots of the pools and the entries of the tables, so it
 is decidable in the specification; the definitions are reducible, so that
-`decide` finds the instances of their quantifiers.
+`decide` finds the instances of their quantifiers, and it decides the
+invariants of `State.Holds` one at a time, since the instance of their
+conjunction is not found by default.
 
 The statements are propositions that theorems below `Krepi.Proofs.Ipc`
 prove, in three groups: the establishment of the invariants by the boot, one

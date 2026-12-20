@@ -227,11 +227,14 @@ Estimates for the budget:
   lemmas of the capabilities proof side; those of the composed layer, 9,
   follow the boot of the root and the steps `deliver`, `finish` and
   `account` of the budget-ledger layer with the lemmas of its proof side.
-  The specification tests are closed terms that `decide +kernel` evaluates within the default
-  heartbeats; on a Darwin host the kernel checks one in seconds to tens of
-  seconds, those that run many steps on the fixture of the prototype's
-  tests the longest, so the 22 take minutes, which their proofs measure
-  against the budget of the lane. The witnesses are proved in the
+  The specification tests are closed terms that `decide +kernel` proves
+  under the default `maxHeartbeats`; the kernel's check is not bounded by
+  it, and `#count_heartbeats` counts about 0.2 to 2.5 million for them, a
+  count that decides nothing. On a Darwin host the kernel checks one in
+  seconds to about two minutes, those that run many steps on the fixture of
+  the prototype's tests the longest, and the 22 took about eight minutes on
+  one measurement, which their proofs measure against the budget of the
+  lane. The witnesses are proved in the
   specification.
 - The functions of the other components: the target proves again those of
   the objects, capabilities and budget-ledger components that it reaches,
@@ -504,6 +507,9 @@ target is registered as formal.
   the specification of the waits component aligns its wait records with
   the [local abstraction](specification.md#local-abstraction) and the
   scheduler has a specification ([unclosed dependencies](#unclosed-dependencies)).
+  That the owner that the dispatch names, which the charges of `block` and
+  `requeue` use, is the owner of the context of its thread is the
+  scheduler's to keep; no invariant here states it.
 - **The composition.** The refinement theorems relate each entry to its
   specification; the projection of each transaction to the steps of the
   budget-ledger layer is a statement of the specification, and that the

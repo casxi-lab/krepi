@@ -22,10 +22,13 @@ generation, and `check_receiver`, whose resolution comes before its check of
 the binding. Every such pair can hold together on one input: within check 5
 of `receive`, `SlotOccupied` and the `GenerationExhausted` of a retired slot
 cannot hold for one slot, since a filled slot is not retired, and the
-witness takes them on the two slots. The two variants of the specification
-that reject every input or accept every input are refuted by
-`notAlwaysRejecting` and `notAlwaysSucceeding`. Each witness is proved by
-`decide +kernel`.
+witness takes them on the two slots. Within check 4 of `call` the contract
+decides `SelfCall` first and walks only from another bound thread, so
+`SelfCall` and `Cycle` are two cases of one check that never hold together
+on one input; `callSelfCall` and `callCycle` give one each. The two
+variants of the specification that reject every input or accept every
+input are refuted by `notAlwaysRejecting` and `notAlwaysSucceeding`. Each
+witness is proved by `decide +kernel`.
 
 The inputs are the states of the composed witnesses
 (`Krepi.Spec.Ipc.ComposedWitnesses`): the root's thread R and the threads A,
