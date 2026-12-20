@@ -12,8 +12,14 @@
 //! inlined, so that its temporaries leave the stack before the next step.
 //! The compiler still builds each value in a temporary of that function's
 //! frame and copies it, in an optimized build too, and `Ledger::new` takes
-//! more stack of its own: the stack on which the boot wiring calls
-//! `install` has to hold both, which the boot wiring has yet to measure.
+//! more stack of its own: with the pinned toolchain the writes take about
+//! 101 KB of stack in an optimized build and 213 KB in a debug one, more
+//! than the boot stack of a board holds. `install` therefore runs them on a
+//! stack of their own, a static of 256 KiB in `.bss`, to which a few
+//! instructions switch the stack pointer and back, and then checks the
+//! canary at its low end. Once `Ledger::new` and `RunQueues::new` write
+//! their records in place, the boot stack suffices and the init stack can
+//! go.
 //! The record holds the two by `&'static mut`, and [`Cpu::ledger_mut`] and
 //! [`Cpu::run_queues_mut`] reborrow them for as long as the record is lent.
 //!
@@ -145,14 +151,42 @@ static mut CPU: Option<Cpu> = None;
 #[cfg(all(target_arch = "aarch64", target_os = "none"))]
 static mut LENT: bool = false;
 
-/// Writes the record of the CPU into its static with [`Cpu::new`], or gives
-/// the error of the checks, which stops the boot.
+/// The bytes of the stack on which `install` writes the record.
+#[cfg(all(target_arch = "aarch64", target_os = "none"))]
+const INIT_STACK_BYTES: usize = 256 * 1024;
+
+/// The word at the low end of the init stack, which `install` checks.
+#[cfg(all(target_arch = "aarch64", target_os = "none"))]
+const CANARY: u64 = 0x6b72_6570_6963_7075;
+
+/// A stack, aligned to the 16 bytes that the stack pointer requires.
+#[cfg(all(target_arch = "aarch64", target_os = "none"))]
+#[repr(C, align(16))]
+struct InitStack([u64; INIT_STACK_BYTES / 8]);
+
+/// The stack of the writes of `install`.
+#[cfg(all(target_arch = "aarch64", target_os = "none"))]
+static mut INIT_STACK: InitStack = InitStack([0; INIT_STACK_BYTES / 8]);
+
+/// The arguments of [`Cpu::new`] that `install` passes to `initialize`, and
+/// the result that `initialize` gives back.
+#[cfg(all(target_arch = "aarch64", target_os = "none"))]
+struct Request {
+    /// The platform parameters, the frequency and the time.
+    arguments: (Budgets, u64, u64, Parameters),
+    /// The result of `install`.
+    result: Result<(), InstallError>,
+}
+
+/// Writes the record of the CPU into its static with [`Cpu::new`], on the
+/// init stack, or gives the error of the checks, which stops the boot. It
+/// panics when the canary of the init stack is overwritten.
 ///
 /// # Safety
 ///
-/// The boot wiring calls it once, on the one CPU, with its interrupts
-/// masked, before any call of `enter_masked`: no other reference to the
-/// statics of the record exists or has existed.
+/// The boot wiring calls it once, on the one CPU, early in the boot and
+/// before any call of `enter_masked`: no other reference to the statics of
+/// the record exists or has existed, and nothing else uses the init stack.
 #[cfg(all(target_arch = "aarch64", target_os = "none"))]
 pub unsafe fn install(
     budgets: Budgets,
@@ -160,22 +194,67 @@ pub unsafe fn install(
     now: u64,
     parameters: Parameters,
 ) -> Result<(), InstallError> {
-    let storage = &raw mut STORAGE;
-    let record = &raw mut CPU;
-    // SAFETY: by the contract of `install`, this is the only reference to
-    // `STORAGE` that ever exists; the record keeps the two that `Cpu::new`
-    // splits it into, and nothing else forms one.
-    let cpu = Cpu::new(
-        unsafe { &mut *storage },
-        budgets,
-        frequency,
-        now,
-        parameters,
-    )?;
-    // SAFETY: by the contract of `install`, no reference to `CPU` exists
-    // while it is written.
-    unsafe { record.write(Some(cpu)) };
-    Ok(())
+    let (arguments, result) = ((budgets, frequency, now, parameters), Ok(()));
+    let mut request = Request { arguments, result };
+    let low = (&raw mut INIT_STACK).cast::<u64>();
+    // SAFETY: by the contract of `install`, nothing else uses the init
+    // stack, whose lowest word `low` is, and `initialize` returns.
+    unsafe {
+        low.write(CANARY);
+        on_init_stack(initialize, &raw mut request);
+        assert!(low.read() == CANARY, "the init stack overflowed");
+    }
+    request.result
+}
+
+/// Writes the record of the CPU into its statics with [`Cpu::new`] for the
+/// arguments of `request`, and gives back the result in it.
+#[cfg(all(target_arch = "aarch64", target_os = "none"))]
+extern "C" fn initialize(request: *mut Request) {
+    let (storage, record) = (&raw mut STORAGE, &raw mut CPU);
+    // SAFETY: `install` passes its request and, by its contract, this is the
+    // only reference to `STORAGE` that ever exists, and no reference to
+    // `CPU` exists while it is written; the record keeps the two references
+    // that `Cpu::new` splits the storage into, and nothing else forms one.
+    unsafe {
+        let (budgets, frequency, now, parameters) = (*request).arguments;
+        let cpu = Cpu::new(&mut *storage, budgets, frequency, now, parameters);
+        (*request).result = cpu.map(|cpu| record.write(Some(cpu)));
+    }
+}
+
+/// Calls `entry` with `argument` on the init stack, with the IRQs and FIQs
+/// of the CPU masked, then switches back to the stack of its caller and
+/// restores the masks.
+///
+/// # Safety
+///
+/// Nothing else uses the init stack while `entry` runs, and `entry` returns.
+#[cfg(all(target_arch = "aarch64", target_os = "none"))]
+unsafe fn on_init_stack(entry: extern "C" fn(*mut Request), argument: *mut Request) {
+    let top = (&raw mut INIT_STACK).wrapping_add(1).cast::<u8>();
+    // SAFETY: by the contract of this function, `entry` gets the init stack
+    // to itself, and `top`, its end, is aligned to 16 bytes. `x20` and `x21`,
+    // which the C ABI has `entry` preserve, keep the stack pointer and `DAIF`
+    // of the caller across the call; the clobbers name every other register
+    // that `entry` may change. EL1 owns `DAIF` of the executing CPU.
+    unsafe {
+        asm!(
+            "mrs x21, daif",
+            "msr daifset, #3",
+            "mov x20, sp",
+            "mov sp, {top}",
+            "blr {entry}",
+            "mov sp, x20",
+            "msr daif, x21",
+            top = in(reg) top,
+            entry = in(reg) entry,
+            in("x0") argument,
+            out("x20") _,
+            out("x21") _,
+            clobber_abi("C"),
+        )
+    };
 }
 
 /// Finds the record of the executing CPU, masks its IRQs and FIQs, lends

@@ -834,7 +834,9 @@ for that record.
 | `kernel/src/scheduler/stops.rs` | `code` | - | The proof of object lifetimes, waits and sequential composition | `0.2` |
 | `kernel/arch/src/percpu.rs#Cpu::run_queues_mut` | `code` | - | The proof of the SMP primitives and of the concurrency backend | `0.2` |
 | `kernel/arch/src/percpu.rs` | `code` | - | The proof of the SMP primitives and of the concurrency backend | `0.2` |
-| `kernel/arch/src/percpu.rs#install` | `unsafe` | Writes the budget ledger and the scheduler record that the core's logic describes, the values that `Ledger::new` and `RunQueues::new` return, into their static, once at boot before any entry from EL0, and forms the only references to that storage | The proof of the boot and board assembly, the kernel boot and initialization code and the unsafe sites | `0.2` |
+| `kernel/arch/src/percpu.rs#install` | `unsafe` | Neither (writes and checks the canary at the low end of the init stack, once at boot before any entry from EL0, and runs `initialize` on that stack) | The proof of the boot and board assembly, the kernel boot and initialization code and the unsafe sites | `0.2` |
+| `kernel/arch/src/percpu.rs#initialize` | `unsafe` | Writes the budget ledger and the scheduler record that the core's logic describes, the values that `Ledger::new` and `RunQueues::new` return, into their static, and forms the only references to that storage | The proof of the boot and board assembly, the kernel boot and initialization code and the unsafe sites | `0.2` |
+| `kernel/arch/src/percpu.rs#on_init_stack` | `assembly` | Neither (masks IRQs and FIQs, switches the stack pointer to the init stack for one call and back, and restores the masks) | The proof of the boot and board assembly, the kernel boot and initialization code and the unsafe sites | `0.2` |
 
 ## Legacy test vectors
 
