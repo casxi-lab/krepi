@@ -895,6 +895,150 @@
         "Krepi.Spec.Capabilities.Witnesses.notAlwaysRejecting",
         "Krepi.Spec.Capabilities.Witnesses.notAlwaysSucceeding"
       ]
+    },
+    {
+      "module": "Krepi.Spec.Ipc.Basic",
+      "feature": null,
+      "theorems": []
+    },
+    {
+      "module": "Krepi.Spec.Ipc.State",
+      "feature": null,
+      "theorems": []
+    },
+    {
+      "module": "Krepi.Spec.Ipc.Walk",
+      "feature": null,
+      "theorems": []
+    },
+    {
+      "module": "Krepi.Spec.Ipc.Call",
+      "feature": null,
+      "theorems": []
+    },
+    {
+      "module": "Krepi.Spec.Ipc.Receive",
+      "feature": null,
+      "theorems": []
+    },
+    {
+      "module": "Krepi.Spec.Ipc.Reply",
+      "feature": null,
+      "theorems": []
+    },
+    {
+      "module": "Krepi.Spec.Ipc.Settle",
+      "feature": null,
+      "theorems": []
+    },
+    {
+      "module": "Krepi.Spec.Ipc.Tokens",
+      "feature": null,
+      "theorems": [
+        "Krepi.Spec.Ipc.TokenWitnesses.executingEnables",
+        "Krepi.Spec.Ipc.TokenWitnesses.missingTokenDisables"
+      ]
+    },
+    {
+      "module": "Krepi.Spec.Ipc.Composed",
+      "feature": null,
+      "theorems": [
+        "Krepi.Spec.Ipc.ComposedWitnesses.callEndedNoSteps",
+        "Krepi.Spec.Ipc.ComposedWitnesses.callQueuedCharges",
+        "Krepi.Spec.Ipc.ComposedWitnesses.callDeliveredLendsThenCharges",
+        "Krepi.Spec.Ipc.ComposedWitnesses.receiveBlockedCharges",
+        "Krepi.Spec.Ipc.ComposedWitnesses.receiveDeliveredLendsThenRequeues",
+        "Krepi.Spec.Ipc.ComposedWitnesses.receiveRefusedDeliveryNoSteps",
+        "Krepi.Spec.Ipc.ComposedWitnesses.replyWithdrawsThenRequeues",
+        "Krepi.Spec.Ipc.ComposedWitnesses.settleQueuedNoSteps",
+        "Krepi.Spec.Ipc.ComposedWitnesses.settleDeliveredWithdraws",
+        "Krepi.Spec.Ipc.ComposedWitnesses.settleAfterUpstreamEndNoSteps"
+      ]
+    },
+    {
+      "module": "Krepi.Spec.Ipc.Witnesses",
+      "feature": null,
+      "theorems": [
+        "Krepi.Spec.Ipc.Witnesses.initEndpointOk",
+        "Krepi.Spec.Ipc.Witnesses.callOk",
+        "Krepi.Spec.Ipc.Witnesses.receiveOk",
+        "Krepi.Spec.Ipc.Witnesses.replyOk",
+        "Krepi.Spec.Ipc.Witnesses.settleOk",
+        "Krepi.Spec.Ipc.Witnesses.replyDeletedOk",
+        "Krepi.Spec.Ipc.Witnesses.drainStepOk",
+        "Krepi.Spec.Ipc.Witnesses.checkReceiverOk",
+        "Krepi.Spec.Ipc.Witnesses.hasCallOk",
+        "Krepi.Spec.Ipc.Witnesses.initEndpointWrongPool",
+        "Krepi.Spec.Ipc.Witnesses.initEndpointStaleReference",
+        "Krepi.Spec.Ipc.Witnesses.callInvalidRights",
+        "Krepi.Spec.Ipc.Witnesses.callSelfTransfer",
+        "Krepi.Spec.Ipc.Witnesses.callInvalidHandle",
+        "Krepi.Spec.Ipc.Witnesses.callNoCapability",
+        "Krepi.Spec.Ipc.Witnesses.callStaleHandle",
+        "Krepi.Spec.Ipc.Witnesses.callWrongType",
+        "Krepi.Spec.Ipc.Witnesses.callStaleReference",
+        "Krepi.Spec.Ipc.Witnesses.callPermissionDenied",
+        "Krepi.Spec.Ipc.Witnesses.callRevocationPending",
+        "Krepi.Spec.Ipc.Witnesses.callTransferPending",
+        "Krepi.Spec.Ipc.Witnesses.callReplyExhausted",
+        "Krepi.Spec.Ipc.Witnesses.callSelfCall",
+        "Krepi.Spec.Ipc.Witnesses.callCycle",
+        "Krepi.Spec.Ipc.Witnesses.callWaitGenerationExhausted",
+        "Krepi.Spec.Ipc.Witnesses.callDepthExceeded",
+        "Krepi.Spec.Ipc.Witnesses.callLoanDepth",
+        "Krepi.Spec.Ipc.Witnesses.receiveInvalidSlot",
+        "Krepi.Spec.Ipc.Witnesses.receiveSameSlot",
+        "Krepi.Spec.Ipc.Witnesses.receiveInvalidHandle",
+        "Krepi.Spec.Ipc.Witnesses.receiveNoCapability",
+        "Krepi.Spec.Ipc.Witnesses.receiveStaleHandle",
+        "Krepi.Spec.Ipc.Witnesses.receiveWrongType",
+        "Krepi.Spec.Ipc.Witnesses.receiveStaleReference",
+        "Krepi.Spec.Ipc.Witnesses.receivePermissionDenied",
+        "Krepi.Spec.Ipc.Witnesses.receiveRevocationPending",
+        "Krepi.Spec.Ipc.Witnesses.receiveTransferPending",
+        "Krepi.Spec.Ipc.Witnesses.receiveNotReceiver",
+        "Krepi.Spec.Ipc.Witnesses.receiveReplyPending",
+        "Krepi.Spec.Ipc.Witnesses.receiveSlotOccupied",
+        "Krepi.Spec.Ipc.Witnesses.receiveSlotGenerationExhausted",
+        "Krepi.Spec.Ipc.Witnesses.receiveWaitGenerationExhausted",
+        "Krepi.Spec.Ipc.Witnesses.replyInvalidHandle",
+        "Krepi.Spec.Ipc.Witnesses.replyNoCapability",
+        "Krepi.Spec.Ipc.Witnesses.replyStaleHandle",
+        "Krepi.Spec.Ipc.Witnesses.replyWrongType",
+        "Krepi.Spec.Ipc.Witnesses.replyStaleReference",
+        "Krepi.Spec.Ipc.Witnesses.replyPermissionDenied",
+        "Krepi.Spec.Ipc.Witnesses.replyRevocationPending",
+        "Krepi.Spec.Ipc.Witnesses.replyTransferPending",
+        "Krepi.Spec.Ipc.Witnesses.replyReplyGone",
+        "Krepi.Spec.Ipc.Witnesses.settleWrongPool",
+        "Krepi.Spec.Ipc.Witnesses.settleStaleReference",
+        "Krepi.Spec.Ipc.Witnesses.drainStepWrongPool",
+        "Krepi.Spec.Ipc.Witnesses.drainStepStaleReference",
+        "Krepi.Spec.Ipc.Witnesses.checkReceiverWrongPool",
+        "Krepi.Spec.Ipc.Witnesses.checkReceiverStaleReference",
+        "Krepi.Spec.Ipc.Witnesses.checkReceiverNotReceiver",
+        "Krepi.Spec.Ipc.Witnesses.hasCallWrongPool",
+        "Krepi.Spec.Ipc.Witnesses.hasCallStaleReference",
+        "Krepi.Spec.Ipc.Witnesses.callInvalidRightsBeforeSelfTransfer",
+        "Krepi.Spec.Ipc.Witnesses.callTransferFormBeforeLookup",
+        "Krepi.Spec.Ipc.Witnesses.callEndpointBeforeSource",
+        "Krepi.Spec.Ipc.Witnesses.callLookupBeforeReplyExhausted",
+        "Krepi.Spec.Ipc.Witnesses.callReplyExhaustedBeforeSelfCall",
+        "Krepi.Spec.Ipc.Witnesses.callCycleBeforeWaitGeneration",
+        "Krepi.Spec.Ipc.Witnesses.callWaitGenerationBeforeDepth",
+        "Krepi.Spec.Ipc.Witnesses.callDepthBeforeLoanDepth",
+        "Krepi.Spec.Ipc.Witnesses.receiveInvalidSlotBeforeSameSlot",
+        "Krepi.Spec.Ipc.Witnesses.receiveSlotFormBeforeLookup",
+        "Krepi.Spec.Ipc.Witnesses.receiveLookupBeforeNotReceiver",
+        "Krepi.Spec.Ipc.Witnesses.receiveNotReceiverBeforeReplyPending",
+        "Krepi.Spec.Ipc.Witnesses.receiveReplyPendingBeforeSlotOccupied",
+        "Krepi.Spec.Ipc.Witnesses.receiveReplySlotBeforeTransferSlot",
+        "Krepi.Spec.Ipc.Witnesses.receiveSlotBeforeWaitGeneration",
+        "Krepi.Spec.Ipc.Witnesses.replyStaleReferenceBeforeReplyGone",
+        "Krepi.Spec.Ipc.Witnesses.checkReceiverStaleReferenceBeforeNotReceiver",
+        "Krepi.Spec.Ipc.Witnesses.notAlwaysRejecting",
+        "Krepi.Spec.Ipc.Witnesses.notAlwaysSucceeding"
+      ]
     }
   ],
   "targets": [
@@ -4197,6 +4341,24 @@
         "krepi_kernel::capabilities::Tables::abort",
         "krepi_kernel::capabilities::Tables::teardown_step",
         "krepi_kernel::capabilities::Tables::count"
+      ]
+    },
+    {
+      "name": "ipc",
+      "state": "planned",
+      "module": "Ipc",
+      "feature": null,
+      "description": "The module ipc of the provable core: the endpoints with the receive thread that each binds, their queue of calls and their receiver, the reply record of each thread, call, receive and reply with the states of a call and of a receiver, the refusal of a call to oneself and of a call that closes a cycle of calls, the one-shot reply capability, the badge that a receiver sees, the composition of the transfer of a capability with its message, the times at which a budget loan is made and withdrawn, the settlement of a call by each of its outcomes, and the drain of an endpoint. The roots are the nine functions of the nine rows of the entry table of the component's contract; the value types are reached through them. Each root refines its specification below Krepi.Spec.Ipc under the premises that the proof path states: it returns the value that the specification gives, or the error that it gives in the same order, for every input of its machine widths, and a write entry that fails writes nothing. The functions of the waits and scheduler components that the entries call, which the specification writes on a local abstraction of the states of those components, and the composed layer of the specification are not refined by the target. Planned: the functions do not exist yet, and the target names the roots that the contract of the component fixes.",
+      "start_from": [
+        "krepi_kernel::ipc::init_endpoint",
+        "krepi_kernel::ipc::call",
+        "krepi_kernel::ipc::receive",
+        "krepi_kernel::ipc::reply",
+        "krepi_kernel::ipc::settle",
+        "krepi_kernel::ipc::reply_deleted",
+        "krepi_kernel::ipc::drain_step",
+        "krepi_kernel::ipc::check_receiver",
+        "krepi_kernel::ipc::has_call"
       ]
     }
   ]

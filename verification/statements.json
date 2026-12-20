@@ -4549,6 +4549,750 @@
       "theorem": "Krepi.Proofs.Capabilities.Stp.noChangeRejected",
       "module": "Krepi.Proofs.Capabilities.Stp",
       "state": "proved"
+    },
+    {
+      "name": "Krepi.SpecProperties.Ipc.BootWellFormed",
+      "theorem": "Krepi.Proofs.Ipc.Invariants.bootWellFormed",
+      "module": "Krepi.Proofs.Ipc.Invariants",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.SpecProperties.Ipc.BootRootBooted",
+      "theorem": "Krepi.Proofs.Ipc.Invariants.bootRootBooted",
+      "module": "Krepi.Proofs.Ipc.Invariants",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.SpecProperties.Ipc.BootOwnersDistinct",
+      "theorem": "Krepi.Proofs.Ipc.Invariants.bootOwnersDistinct",
+      "module": "Krepi.Proofs.Ipc.Invariants",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.SpecProperties.Ipc.BootQueuesLinked",
+      "theorem": "Krepi.Proofs.Ipc.Invariants.bootQueuesLinked",
+      "module": "Krepi.Proofs.Ipc.Invariants",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.SpecProperties.Ipc.BootReceiversWait",
+      "theorem": "Krepi.Proofs.Ipc.Invariants.bootReceiversWait",
+      "module": "Krepi.Proofs.Ipc.Invariants",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.SpecProperties.Ipc.BootCallsWait",
+      "theorem": "Krepi.Proofs.Ipc.Invariants.bootCallsWait",
+      "module": "Krepi.Proofs.Ipc.Invariants",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.SpecProperties.Ipc.BootWaitsBlock",
+      "theorem": "Krepi.Proofs.Ipc.Invariants.bootWaitsBlock",
+      "module": "Krepi.Proofs.Ipc.Invariants",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.SpecProperties.Ipc.BootServingMatches",
+      "theorem": "Krepi.Proofs.Ipc.Invariants.bootServingMatches",
+      "module": "Krepi.Proofs.Ipc.Invariants",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.SpecProperties.Ipc.BootLoansFollowCalls",
+      "theorem": "Krepi.Proofs.Ipc.Invariants.bootLoansFollowCalls",
+      "module": "Krepi.Proofs.Ipc.Invariants",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.SpecProperties.Ipc.BootAcyclic",
+      "theorem": "Krepi.Proofs.Ipc.Invariants.bootAcyclic",
+      "module": "Krepi.Proofs.Ipc.Invariants",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.SpecProperties.Ipc.BootRepliesHeld",
+      "theorem": "Krepi.Proofs.Ipc.Invariants.bootRepliesHeld",
+      "module": "Krepi.Proofs.Ipc.Invariants",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.SpecProperties.Ipc.InitEndpointWellFormed",
+      "theorem": "Krepi.Proofs.Ipc.Invariants.initEndpointWellFormed",
+      "module": "Krepi.Proofs.Ipc.Invariants",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.SpecProperties.Ipc.InitEndpointRootBooted",
+      "theorem": "Krepi.Proofs.Ipc.Invariants.initEndpointRootBooted",
+      "module": "Krepi.Proofs.Ipc.Invariants",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.SpecProperties.Ipc.InitEndpointOwnersDistinct",
+      "theorem": "Krepi.Proofs.Ipc.Invariants.initEndpointOwnersDistinct",
+      "module": "Krepi.Proofs.Ipc.Invariants",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.SpecProperties.Ipc.InitEndpointQueuesLinked",
+      "theorem": "Krepi.Proofs.Ipc.Invariants.initEndpointQueuesLinked",
+      "module": "Krepi.Proofs.Ipc.Invariants",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.SpecProperties.Ipc.InitEndpointReceiversWait",
+      "theorem": "Krepi.Proofs.Ipc.Invariants.initEndpointReceiversWait",
+      "module": "Krepi.Proofs.Ipc.Invariants",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.SpecProperties.Ipc.InitEndpointCallsWait",
+      "theorem": "Krepi.Proofs.Ipc.Invariants.initEndpointCallsWait",
+      "module": "Krepi.Proofs.Ipc.Invariants",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.SpecProperties.Ipc.InitEndpointWaitsBlock",
+      "theorem": "Krepi.Proofs.Ipc.Invariants.initEndpointWaitsBlock",
+      "module": "Krepi.Proofs.Ipc.Invariants",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.SpecProperties.Ipc.InitEndpointServingMatches",
+      "theorem": "Krepi.Proofs.Ipc.Invariants.initEndpointServingMatches",
+      "module": "Krepi.Proofs.Ipc.Invariants",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.SpecProperties.Ipc.InitEndpointLoansFollowCalls",
+      "theorem": "Krepi.Proofs.Ipc.Invariants.initEndpointLoansFollowCalls",
+      "module": "Krepi.Proofs.Ipc.Invariants",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.SpecProperties.Ipc.InitEndpointAcyclic",
+      "theorem": "Krepi.Proofs.Ipc.Invariants.initEndpointAcyclic",
+      "module": "Krepi.Proofs.Ipc.Invariants",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.SpecProperties.Ipc.InitEndpointRepliesHeld",
+      "theorem": "Krepi.Proofs.Ipc.Invariants.initEndpointRepliesHeld",
+      "module": "Krepi.Proofs.Ipc.Invariants",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.SpecProperties.Ipc.CallWellFormed",
+      "theorem": "Krepi.Proofs.Ipc.Invariants.callWellFormed",
+      "module": "Krepi.Proofs.Ipc.Invariants",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.SpecProperties.Ipc.CallRootBooted",
+      "theorem": "Krepi.Proofs.Ipc.Invariants.callRootBooted",
+      "module": "Krepi.Proofs.Ipc.Invariants",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.SpecProperties.Ipc.CallOwnersDistinct",
+      "theorem": "Krepi.Proofs.Ipc.Invariants.callOwnersDistinct",
+      "module": "Krepi.Proofs.Ipc.Invariants",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.SpecProperties.Ipc.CallQueuesLinked",
+      "theorem": "Krepi.Proofs.Ipc.Invariants.callQueuesLinked",
+      "module": "Krepi.Proofs.Ipc.Invariants",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.SpecProperties.Ipc.CallReceiversWait",
+      "theorem": "Krepi.Proofs.Ipc.Invariants.callReceiversWait",
+      "module": "Krepi.Proofs.Ipc.Invariants",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.SpecProperties.Ipc.CallCallsWait",
+      "theorem": "Krepi.Proofs.Ipc.Invariants.callCallsWait",
+      "module": "Krepi.Proofs.Ipc.Invariants",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.SpecProperties.Ipc.CallWaitsBlock",
+      "theorem": "Krepi.Proofs.Ipc.Invariants.callWaitsBlock",
+      "module": "Krepi.Proofs.Ipc.Invariants",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.SpecProperties.Ipc.CallServingMatches",
+      "theorem": "Krepi.Proofs.Ipc.Invariants.callServingMatches",
+      "module": "Krepi.Proofs.Ipc.Invariants",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.SpecProperties.Ipc.CallLoansFollowCalls",
+      "theorem": "Krepi.Proofs.Ipc.Invariants.callLoansFollowCalls",
+      "module": "Krepi.Proofs.Ipc.Invariants",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.SpecProperties.Ipc.CallAcyclic",
+      "theorem": "Krepi.Proofs.Ipc.Invariants.callAcyclic",
+      "module": "Krepi.Proofs.Ipc.Invariants",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.SpecProperties.Ipc.CallRepliesHeld",
+      "theorem": "Krepi.Proofs.Ipc.Invariants.callRepliesHeld",
+      "module": "Krepi.Proofs.Ipc.Invariants",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.SpecProperties.Ipc.ReceiveWellFormed",
+      "theorem": "Krepi.Proofs.Ipc.Invariants.receiveWellFormed",
+      "module": "Krepi.Proofs.Ipc.Invariants",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.SpecProperties.Ipc.ReceiveRootBooted",
+      "theorem": "Krepi.Proofs.Ipc.Invariants.receiveRootBooted",
+      "module": "Krepi.Proofs.Ipc.Invariants",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.SpecProperties.Ipc.ReceiveOwnersDistinct",
+      "theorem": "Krepi.Proofs.Ipc.Invariants.receiveOwnersDistinct",
+      "module": "Krepi.Proofs.Ipc.Invariants",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.SpecProperties.Ipc.ReceiveQueuesLinked",
+      "theorem": "Krepi.Proofs.Ipc.Invariants.receiveQueuesLinked",
+      "module": "Krepi.Proofs.Ipc.Invariants",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.SpecProperties.Ipc.ReceiveReceiversWait",
+      "theorem": "Krepi.Proofs.Ipc.Invariants.receiveReceiversWait",
+      "module": "Krepi.Proofs.Ipc.Invariants",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.SpecProperties.Ipc.ReceiveCallsWait",
+      "theorem": "Krepi.Proofs.Ipc.Invariants.receiveCallsWait",
+      "module": "Krepi.Proofs.Ipc.Invariants",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.SpecProperties.Ipc.ReceiveWaitsBlock",
+      "theorem": "Krepi.Proofs.Ipc.Invariants.receiveWaitsBlock",
+      "module": "Krepi.Proofs.Ipc.Invariants",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.SpecProperties.Ipc.ReceiveServingMatches",
+      "theorem": "Krepi.Proofs.Ipc.Invariants.receiveServingMatches",
+      "module": "Krepi.Proofs.Ipc.Invariants",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.SpecProperties.Ipc.ReceiveLoansFollowCalls",
+      "theorem": "Krepi.Proofs.Ipc.Invariants.receiveLoansFollowCalls",
+      "module": "Krepi.Proofs.Ipc.Invariants",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.SpecProperties.Ipc.ReceiveAcyclic",
+      "theorem": "Krepi.Proofs.Ipc.Invariants.receiveAcyclic",
+      "module": "Krepi.Proofs.Ipc.Invariants",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.SpecProperties.Ipc.ReceiveRepliesHeld",
+      "theorem": "Krepi.Proofs.Ipc.Invariants.receiveRepliesHeld",
+      "module": "Krepi.Proofs.Ipc.Invariants",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.SpecProperties.Ipc.ReplyWellFormed",
+      "theorem": "Krepi.Proofs.Ipc.Invariants.replyWellFormed",
+      "module": "Krepi.Proofs.Ipc.Invariants",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.SpecProperties.Ipc.ReplyRootBooted",
+      "theorem": "Krepi.Proofs.Ipc.Invariants.replyRootBooted",
+      "module": "Krepi.Proofs.Ipc.Invariants",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.SpecProperties.Ipc.ReplyOwnersDistinct",
+      "theorem": "Krepi.Proofs.Ipc.Invariants.replyOwnersDistinct",
+      "module": "Krepi.Proofs.Ipc.Invariants",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.SpecProperties.Ipc.ReplyQueuesLinked",
+      "theorem": "Krepi.Proofs.Ipc.Invariants.replyQueuesLinked",
+      "module": "Krepi.Proofs.Ipc.Invariants",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.SpecProperties.Ipc.ReplyReceiversWait",
+      "theorem": "Krepi.Proofs.Ipc.Invariants.replyReceiversWait",
+      "module": "Krepi.Proofs.Ipc.Invariants",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.SpecProperties.Ipc.ReplyCallsWait",
+      "theorem": "Krepi.Proofs.Ipc.Invariants.replyCallsWait",
+      "module": "Krepi.Proofs.Ipc.Invariants",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.SpecProperties.Ipc.ReplyWaitsBlock",
+      "theorem": "Krepi.Proofs.Ipc.Invariants.replyWaitsBlock",
+      "module": "Krepi.Proofs.Ipc.Invariants",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.SpecProperties.Ipc.ReplyServingMatches",
+      "theorem": "Krepi.Proofs.Ipc.Invariants.replyServingMatches",
+      "module": "Krepi.Proofs.Ipc.Invariants",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.SpecProperties.Ipc.ReplyLoansFollowCalls",
+      "theorem": "Krepi.Proofs.Ipc.Invariants.replyLoansFollowCalls",
+      "module": "Krepi.Proofs.Ipc.Invariants",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.SpecProperties.Ipc.ReplyAcyclic",
+      "theorem": "Krepi.Proofs.Ipc.Invariants.replyAcyclic",
+      "module": "Krepi.Proofs.Ipc.Invariants",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.SpecProperties.Ipc.ReplyRepliesHeld",
+      "theorem": "Krepi.Proofs.Ipc.Invariants.replyRepliesHeld",
+      "module": "Krepi.Proofs.Ipc.Invariants",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.SpecProperties.Ipc.SettleWellFormed",
+      "theorem": "Krepi.Proofs.Ipc.Invariants.settleWellFormed",
+      "module": "Krepi.Proofs.Ipc.Invariants",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.SpecProperties.Ipc.SettleRootBooted",
+      "theorem": "Krepi.Proofs.Ipc.Invariants.settleRootBooted",
+      "module": "Krepi.Proofs.Ipc.Invariants",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.SpecProperties.Ipc.SettleOwnersDistinct",
+      "theorem": "Krepi.Proofs.Ipc.Invariants.settleOwnersDistinct",
+      "module": "Krepi.Proofs.Ipc.Invariants",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.SpecProperties.Ipc.SettleQueuesLinked",
+      "theorem": "Krepi.Proofs.Ipc.Invariants.settleQueuesLinked",
+      "module": "Krepi.Proofs.Ipc.Invariants",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.SpecProperties.Ipc.SettleReceiversWait",
+      "theorem": "Krepi.Proofs.Ipc.Invariants.settleReceiversWait",
+      "module": "Krepi.Proofs.Ipc.Invariants",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.SpecProperties.Ipc.SettleCallsWait",
+      "theorem": "Krepi.Proofs.Ipc.Invariants.settleCallsWait",
+      "module": "Krepi.Proofs.Ipc.Invariants",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.SpecProperties.Ipc.SettleWaitsBlock",
+      "theorem": "Krepi.Proofs.Ipc.Invariants.settleWaitsBlock",
+      "module": "Krepi.Proofs.Ipc.Invariants",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.SpecProperties.Ipc.SettleServingMatches",
+      "theorem": "Krepi.Proofs.Ipc.Invariants.settleServingMatches",
+      "module": "Krepi.Proofs.Ipc.Invariants",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.SpecProperties.Ipc.SettleLoansFollowCalls",
+      "theorem": "Krepi.Proofs.Ipc.Invariants.settleLoansFollowCalls",
+      "module": "Krepi.Proofs.Ipc.Invariants",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.SpecProperties.Ipc.SettleAcyclic",
+      "theorem": "Krepi.Proofs.Ipc.Invariants.settleAcyclic",
+      "module": "Krepi.Proofs.Ipc.Invariants",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.SpecProperties.Ipc.SettleRepliesHeld",
+      "theorem": "Krepi.Proofs.Ipc.Invariants.settleRepliesHeld",
+      "module": "Krepi.Proofs.Ipc.Invariants",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.SpecProperties.Ipc.ReplyDeletedWellFormed",
+      "theorem": "Krepi.Proofs.Ipc.Invariants.replyDeletedWellFormed",
+      "module": "Krepi.Proofs.Ipc.Invariants",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.SpecProperties.Ipc.ReplyDeletedRootBooted",
+      "theorem": "Krepi.Proofs.Ipc.Invariants.replyDeletedRootBooted",
+      "module": "Krepi.Proofs.Ipc.Invariants",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.SpecProperties.Ipc.ReplyDeletedOwnersDistinct",
+      "theorem": "Krepi.Proofs.Ipc.Invariants.replyDeletedOwnersDistinct",
+      "module": "Krepi.Proofs.Ipc.Invariants",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.SpecProperties.Ipc.ReplyDeletedQueuesLinked",
+      "theorem": "Krepi.Proofs.Ipc.Invariants.replyDeletedQueuesLinked",
+      "module": "Krepi.Proofs.Ipc.Invariants",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.SpecProperties.Ipc.ReplyDeletedReceiversWait",
+      "theorem": "Krepi.Proofs.Ipc.Invariants.replyDeletedReceiversWait",
+      "module": "Krepi.Proofs.Ipc.Invariants",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.SpecProperties.Ipc.ReplyDeletedCallsWait",
+      "theorem": "Krepi.Proofs.Ipc.Invariants.replyDeletedCallsWait",
+      "module": "Krepi.Proofs.Ipc.Invariants",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.SpecProperties.Ipc.ReplyDeletedWaitsBlock",
+      "theorem": "Krepi.Proofs.Ipc.Invariants.replyDeletedWaitsBlock",
+      "module": "Krepi.Proofs.Ipc.Invariants",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.SpecProperties.Ipc.ReplyDeletedServingMatches",
+      "theorem": "Krepi.Proofs.Ipc.Invariants.replyDeletedServingMatches",
+      "module": "Krepi.Proofs.Ipc.Invariants",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.SpecProperties.Ipc.ReplyDeletedLoansFollowCalls",
+      "theorem": "Krepi.Proofs.Ipc.Invariants.replyDeletedLoansFollowCalls",
+      "module": "Krepi.Proofs.Ipc.Invariants",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.SpecProperties.Ipc.ReplyDeletedAcyclic",
+      "theorem": "Krepi.Proofs.Ipc.Invariants.replyDeletedAcyclic",
+      "module": "Krepi.Proofs.Ipc.Invariants",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.SpecProperties.Ipc.ReplyDeletedRepliesHeld",
+      "theorem": "Krepi.Proofs.Ipc.Invariants.replyDeletedRepliesHeld",
+      "module": "Krepi.Proofs.Ipc.Invariants",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.SpecProperties.Ipc.DrainStepWellFormed",
+      "theorem": "Krepi.Proofs.Ipc.Invariants.drainStepWellFormed",
+      "module": "Krepi.Proofs.Ipc.Invariants",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.SpecProperties.Ipc.DrainStepRootBooted",
+      "theorem": "Krepi.Proofs.Ipc.Invariants.drainStepRootBooted",
+      "module": "Krepi.Proofs.Ipc.Invariants",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.SpecProperties.Ipc.DrainStepOwnersDistinct",
+      "theorem": "Krepi.Proofs.Ipc.Invariants.drainStepOwnersDistinct",
+      "module": "Krepi.Proofs.Ipc.Invariants",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.SpecProperties.Ipc.DrainStepQueuesLinked",
+      "theorem": "Krepi.Proofs.Ipc.Invariants.drainStepQueuesLinked",
+      "module": "Krepi.Proofs.Ipc.Invariants",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.SpecProperties.Ipc.DrainStepReceiversWait",
+      "theorem": "Krepi.Proofs.Ipc.Invariants.drainStepReceiversWait",
+      "module": "Krepi.Proofs.Ipc.Invariants",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.SpecProperties.Ipc.DrainStepCallsWait",
+      "theorem": "Krepi.Proofs.Ipc.Invariants.drainStepCallsWait",
+      "module": "Krepi.Proofs.Ipc.Invariants",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.SpecProperties.Ipc.DrainStepWaitsBlock",
+      "theorem": "Krepi.Proofs.Ipc.Invariants.drainStepWaitsBlock",
+      "module": "Krepi.Proofs.Ipc.Invariants",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.SpecProperties.Ipc.DrainStepServingMatches",
+      "theorem": "Krepi.Proofs.Ipc.Invariants.drainStepServingMatches",
+      "module": "Krepi.Proofs.Ipc.Invariants",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.SpecProperties.Ipc.DrainStepLoansFollowCalls",
+      "theorem": "Krepi.Proofs.Ipc.Invariants.drainStepLoansFollowCalls",
+      "module": "Krepi.Proofs.Ipc.Invariants",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.SpecProperties.Ipc.DrainStepAcyclic",
+      "theorem": "Krepi.Proofs.Ipc.Invariants.drainStepAcyclic",
+      "module": "Krepi.Proofs.Ipc.Invariants",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.SpecProperties.Ipc.DrainStepRepliesHeld",
+      "theorem": "Krepi.Proofs.Ipc.Invariants.drainStepRepliesHeld",
+      "module": "Krepi.Proofs.Ipc.Invariants",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.SpecProperties.Ipc.InitEndpointProjects",
+      "theorem": "Krepi.Proofs.Ipc.Composed.initEndpointProjects",
+      "module": "Krepi.Proofs.Ipc.Composed",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.SpecProperties.Ipc.CallProjects",
+      "theorem": "Krepi.Proofs.Ipc.Composed.callProjects",
+      "module": "Krepi.Proofs.Ipc.Composed",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.SpecProperties.Ipc.ReceiveProjects",
+      "theorem": "Krepi.Proofs.Ipc.Composed.receiveProjects",
+      "module": "Krepi.Proofs.Ipc.Composed",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.SpecProperties.Ipc.ReplyProjects",
+      "theorem": "Krepi.Proofs.Ipc.Composed.replyProjects",
+      "module": "Krepi.Proofs.Ipc.Composed",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.SpecProperties.Ipc.SettleProjects",
+      "theorem": "Krepi.Proofs.Ipc.Composed.settleProjects",
+      "module": "Krepi.Proofs.Ipc.Composed",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.SpecProperties.Ipc.ReplyDeletedProjects",
+      "theorem": "Krepi.Proofs.Ipc.Composed.replyDeletedProjects",
+      "module": "Krepi.Proofs.Ipc.Composed",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.SpecProperties.Ipc.DrainStepProjects",
+      "theorem": "Krepi.Proofs.Ipc.Composed.drainStepProjects",
+      "module": "Krepi.Proofs.Ipc.Composed",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.SpecProperties.Ipc.ProjectsReachable",
+      "theorem": "Krepi.Proofs.Ipc.Composed.projectsReachable",
+      "module": "Krepi.Proofs.Ipc.Composed",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.SpecProperties.Ipc.LoansKeepBudgets",
+      "theorem": "Krepi.Proofs.Ipc.Properties.loansKeepBudgets",
+      "module": "Krepi.Proofs.Ipc.Properties",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.SpecProperties.Ipc.WalkBounded",
+      "theorem": "Krepi.Proofs.Ipc.Properties.walkBounded",
+      "module": "Krepi.Proofs.Ipc.Properties",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.SpecProperties.Ipc.DrainTerminates",
+      "theorem": "Krepi.Proofs.Ipc.Properties.drainTerminates",
+      "module": "Krepi.Proofs.Ipc.Properties",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.SpecProperties.Ipc.WritesWithinKeys",
+      "theorem": "Krepi.Proofs.Ipc.Properties.writesWithinKeys",
+      "module": "Krepi.Proofs.Ipc.Properties",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.SpecProperties.Ipc.OutcomesFinal",
+      "theorem": "Krepi.Proofs.Ipc.Properties.outcomesFinal",
+      "module": "Krepi.Proofs.Ipc.Properties",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.SpecProperties.Ipc.RepliesOneShot",
+      "theorem": "Krepi.Proofs.Ipc.Properties.repliesOneShot",
+      "module": "Krepi.Proofs.Ipc.Properties",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.SpecTests.Ipc.EndpointsAccepted",
+      "theorem": "Krepi.Proofs.Ipc.Stp.endpointsAccepted",
+      "module": "Krepi.Proofs.Ipc.Stp",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.SpecTests.Ipc.EndpointsRejected",
+      "theorem": "Krepi.Proofs.Ipc.Stp.endpointsRejected",
+      "module": "Krepi.Proofs.Ipc.Stp",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.SpecTests.Ipc.CallsAccepted",
+      "theorem": "Krepi.Proofs.Ipc.Stp.callsAccepted",
+      "module": "Krepi.Proofs.Ipc.Stp",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.SpecTests.Ipc.CallsRejected",
+      "theorem": "Krepi.Proofs.Ipc.Stp.callsRejected",
+      "module": "Krepi.Proofs.Ipc.Stp",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.SpecTests.Ipc.CyclesAccepted",
+      "theorem": "Krepi.Proofs.Ipc.Stp.cyclesAccepted",
+      "module": "Krepi.Proofs.Ipc.Stp",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.SpecTests.Ipc.CyclesRejected",
+      "theorem": "Krepi.Proofs.Ipc.Stp.cyclesRejected",
+      "module": "Krepi.Proofs.Ipc.Stp",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.SpecTests.Ipc.RepliesAccepted",
+      "theorem": "Krepi.Proofs.Ipc.Stp.repliesAccepted",
+      "module": "Krepi.Proofs.Ipc.Stp",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.SpecTests.Ipc.RepliesRejected",
+      "theorem": "Krepi.Proofs.Ipc.Stp.repliesRejected",
+      "module": "Krepi.Proofs.Ipc.Stp",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.SpecTests.Ipc.BadgesAccepted",
+      "theorem": "Krepi.Proofs.Ipc.Stp.badgesAccepted",
+      "module": "Krepi.Proofs.Ipc.Stp",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.SpecTests.Ipc.BadgesRejected",
+      "theorem": "Krepi.Proofs.Ipc.Stp.badgesRejected",
+      "module": "Krepi.Proofs.Ipc.Stp",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.SpecTests.Ipc.TransferAccepted",
+      "theorem": "Krepi.Proofs.Ipc.Stp.transferAccepted",
+      "module": "Krepi.Proofs.Ipc.Stp",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.SpecTests.Ipc.TransferRejected",
+      "theorem": "Krepi.Proofs.Ipc.Stp.transferRejected",
+      "module": "Krepi.Proofs.Ipc.Stp",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.SpecTests.Ipc.LendingAccepted",
+      "theorem": "Krepi.Proofs.Ipc.Stp.lendingAccepted",
+      "module": "Krepi.Proofs.Ipc.Stp",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.SpecTests.Ipc.LendingRejected",
+      "theorem": "Krepi.Proofs.Ipc.Stp.lendingRejected",
+      "module": "Krepi.Proofs.Ipc.Stp",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.SpecTests.Ipc.DeadlinesAccepted",
+      "theorem": "Krepi.Proofs.Ipc.Stp.deadlinesAccepted",
+      "module": "Krepi.Proofs.Ipc.Stp",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.SpecTests.Ipc.DeadlinesRejected",
+      "theorem": "Krepi.Proofs.Ipc.Stp.deadlinesRejected",
+      "module": "Krepi.Proofs.Ipc.Stp",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.SpecTests.Ipc.ClosureAccepted",
+      "theorem": "Krepi.Proofs.Ipc.Stp.closureAccepted",
+      "module": "Krepi.Proofs.Ipc.Stp",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.SpecTests.Ipc.ClosureRejected",
+      "theorem": "Krepi.Proofs.Ipc.Stp.closureRejected",
+      "module": "Krepi.Proofs.Ipc.Stp",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.SpecTests.Ipc.RevocationAccepted",
+      "theorem": "Krepi.Proofs.Ipc.Stp.revocationAccepted",
+      "module": "Krepi.Proofs.Ipc.Stp",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.SpecTests.Ipc.RevocationRejected",
+      "theorem": "Krepi.Proofs.Ipc.Stp.revocationRejected",
+      "module": "Krepi.Proofs.Ipc.Stp",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.SpecTests.Ipc.NoChangeAccepted",
+      "theorem": "Krepi.Proofs.Ipc.Stp.noChangeAccepted",
+      "module": "Krepi.Proofs.Ipc.Stp",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.SpecTests.Ipc.NoChangeRejected",
+      "theorem": "Krepi.Proofs.Ipc.Stp.noChangeRejected",
+      "module": "Krepi.Proofs.Ipc.Stp",
+      "state": "planned"
     }
   ]
 }
