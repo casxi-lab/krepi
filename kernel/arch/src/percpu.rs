@@ -13,7 +13,7 @@
 //! The compiler still builds each value in a temporary of that function's
 //! frame and copies it, in an optimized build too, and `Ledger::new` takes
 //! more stack of its own: with the pinned toolchain the writes take about
-//! 101 KB of stack in an optimized build and 213 KB in a debug one, more
+//! 99 KiB of stack in an optimized build and 208 KiB in a debug one, more
 //! than the boot stack of a board holds. `install` therefore runs them on a
 //! stack of their own, a static of 256 KiB in `.bss`, to which a few
 //! instructions switch the stack pointer and back, and then checks the
@@ -38,6 +38,8 @@
 #[cfg(all(target_arch = "aarch64", target_os = "none"))]
 use core::arch::asm;
 use core::mem::MaybeUninit;
+#[cfg(all(target_arch = "aarch64", target_os = "none"))]
+use core::sync::atomic::{AtomicBool, Ordering, compiler_fence};
 use krepi_kernel::ledger::{Ledger, LedgerError, Parameters as Budgets};
 use krepi_kernel::scheduler::{self, Parameters, RunQueues, SchedulerError};
 
@@ -149,7 +151,7 @@ static mut CPU: Option<Cpu> = None;
 
 /// Whether the record is lent.
 #[cfg(all(target_arch = "aarch64", target_os = "none"))]
-static mut LENT: bool = false;
+static LENT: AtomicBool = AtomicBool::new(false);
 
 /// The bytes of the stack on which `install` writes the record.
 #[cfg(all(target_arch = "aarch64", target_os = "none"))]
@@ -200,9 +202,9 @@ pub unsafe fn install(
     // SAFETY: by the contract of `install`, nothing else uses the init
     // stack, whose lowest word `low` is, and `initialize` returns.
     unsafe {
-        low.write(CANARY);
+        low.write_volatile(CANARY);
         on_init_stack(initialize, &raw mut request);
-        assert!(low.read() == CANARY, "the init stack overflowed");
+        assert!(low.read_volatile() == CANARY, "the init stack overflowed");
     }
     request.result
 }
@@ -229,7 +231,8 @@ extern "C" fn initialize(request: *mut Request) {
 ///
 /// # Safety
 ///
-/// Nothing else uses the init stack while `entry` runs, and `entry` returns.
+/// The CPU runs at EL1 with `SP_EL1` selected, nothing else uses the init
+/// stack while `entry` runs, and `entry` returns.
 #[cfg(all(target_arch = "aarch64", target_os = "none"))]
 unsafe fn on_init_stack(entry: extern "C" fn(*mut Request), argument: *mut Request) {
     let top = (&raw mut INIT_STACK).wrapping_add(1).cast::<u8>();
@@ -275,21 +278,21 @@ pub fn enter_masked<R>(lend: impl FnOnce(&mut Cpu) -> R) -> Option<R> {
             options(nostack, preserves_flags)
         )
     };
-    let (record, lent) = (&raw mut CPU, &raw mut LENT);
-    // SAFETY: there is one CPU, its IRQs and FIQs are masked, and `LENT` is
-    // set while the one reference to the record lives, so a nested call, by
-    // a fault while `lend` runs, reads `LENT` first and forms no second one.
-    let given = unsafe {
-        if *lent {
-            None
-        } else if let Some(cpu) = &mut *record {
-            lent.write(true);
-            let given = lend(cpu);
-            lent.write(false);
-            Some(given)
-        } else {
-            None
-        }
+    // `LENT` is set before the reference to the record is formed and
+    // cleared after it ends; the fences keep the accesses of `lend` between
+    // the two, so a nested call, by a fault while `lend` runs, reads it set.
+    let given = if LENT.load(Ordering::Relaxed) {
+        None
+    } else {
+        LENT.store(true, Ordering::Relaxed);
+        compiler_fence(Ordering::SeqCst);
+        let record = &raw mut CPU;
+        // SAFETY: there is one CPU, its IRQs and FIQs are masked and `LENT`
+        // is set, so this is the one reference to the record.
+        let given = unsafe { (*record).as_mut() }.map(lend);
+        compiler_fence(Ordering::SeqCst);
+        LENT.store(false, Ordering::Relaxed);
+        given
     };
     // SAFETY: restores the interrupt masks read above; the asm is not
     // `nomem`, so the accesses to the record stay before it.
