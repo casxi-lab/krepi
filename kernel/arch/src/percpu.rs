@@ -118,6 +118,13 @@ impl Cpu {
     pub fn run_queues_mut(&mut self) -> &mut RunQueues {
         self.run_queues
     }
+
+    /// The budget ledger and the scheduler record of the CPU together, for
+    /// the entries that take both, lent by `&mut` for as long as the record
+    /// is.
+    pub fn parts_mut(&mut self) -> (&mut Ledger, &mut RunQueues) {
+        (self.ledger, self.run_queues)
+    }
 }
 
 /// Writes the result of `Ledger::new` into `slot` and returns it.

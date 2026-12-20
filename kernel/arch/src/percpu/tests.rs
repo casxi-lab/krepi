@@ -42,6 +42,12 @@ fn the_record_lends_what_it_wrote_in_its_storage() {
     let mut cpu = Cpu::new(storage, BUDGETS, 1_000_000, 0, parameters(10)).expect("a record");
     assert_eq!(cpu.ledger_mut() as *mut Ledger as usize, ledger);
     assert_eq!(cpu.run_queues_mut() as *mut RunQueues as usize, run_queues);
+    let (lent_ledger, lent_queues) = cpu.parts_mut();
+    let lent = (
+        lent_ledger as *mut Ledger as usize,
+        lent_queues as *mut RunQueues as usize,
+    );
+    assert_eq!(lent, (ledger, run_queues));
 }
 
 /// A counter frequency of 0 is the error of `Ledger::new`, which comes
