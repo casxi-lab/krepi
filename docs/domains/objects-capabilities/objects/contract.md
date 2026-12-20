@@ -876,9 +876,7 @@ row for the carving and one for the forming of the slices.
 | `kernel/src/objects/table.rs#ObjectTable::capability_count` | `code` | - | The proof of object lifetimes, waits and sequential composition | `0.2` |
 | `kernel/src/objects/table.rs#ObjectTable::set_capability_count` | `code` | - | The proof of object lifetimes, waits and sequential composition | `0.2` |
 | `kernel/src/objects/table.rs#entry_in` | `code` | - | The proof of object lifetimes, waits and sequential composition | `0.2` |
-| `kernel/src/objects/table.rs#entry_index` | `code` | - | The proof of object lifetimes, waits and sequential composition | `0.2` |
 | `kernel/src/objects/table.rs#count_in` | `code` | - | The proof of object lifetimes, waits and sequential composition | `0.2` |
-| `kernel/src/objects/table.rs#set_entry` | `code` | - | The proof of object lifetimes, waits and sequential composition | `0.2` |
 | `kernel/src/objects/table.rs#object_count` | `code` | - | The proof of object lifetimes, waits and sequential composition | `0.2` |
 | `kernel/src/objects/table.rs#set_process_count` | `code` | - | The proof of object lifetimes, waits and sequential composition | `0.2` |
 | `kernel/src/objects/table.rs#set_object_count` | `code` | - | The proof of object lifetimes, waits and sequential composition | `0.2` |

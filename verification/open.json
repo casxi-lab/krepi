@@ -1187,23 +1187,7 @@
       "contract": "docs/domains/objects-capabilities/objects/contract.md"
     },
     {
-      "item": "kernel/src/objects/table.rs#entry_index",
-      "kind": "code",
-      "verified_state": null,
-      "carrier": "The proof of object lifetimes, waits and sequential composition",
-      "stage": "0.2",
-      "contract": "docs/domains/objects-capabilities/objects/contract.md"
-    },
-    {
       "item": "kernel/src/objects/table.rs#object_count",
-      "kind": "code",
-      "verified_state": null,
-      "carrier": "The proof of object lifetimes, waits and sequential composition",
-      "stage": "0.2",
-      "contract": "docs/domains/objects-capabilities/objects/contract.md"
-    },
-    {
-      "item": "kernel/src/objects/table.rs#set_entry",
       "kind": "code",
       "verified_state": null,
       "carrier": "The proof of object lifetimes, waits and sequential composition",

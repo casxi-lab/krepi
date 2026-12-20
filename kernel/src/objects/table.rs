@@ -244,6 +244,8 @@ impl<'a> ObjectTable<'a> {
     /// allocated one. A key of another component, a copy of another kind than
     /// its key, a slot beyond its pool and an entry beyond the tables write
     /// nothing, and the copy of an entry no count of capabilities.
+    // The source mutants change the condition of an `if`, not a guard.
+    #[allow(clippy::collapsible_match)]
     pub(super) fn store(&mut self, audit: &mut Audit, key: WriteKey, copy: WriteCopy) {
         match key {
             WriteKey::Slot(pool, slot) => match copy {
@@ -260,10 +262,17 @@ impl<'a> ObjectTable<'a> {
             },
             WriteKey::Other(_) => {}
             WriteKey::Entry(process, slot) => match copy {
-                WriteCopy::Entry(entry) => match entry_index(&self.capacities, process, slot) {
-                    Some(index) => set_entry(self.capability_tables, index, entry),
-                    None => {}
-                },
+                WriteCopy::Entry(entry) => {
+                    if process < self.capacities.processes
+                        && slot < self.capacities.capability_slots
+                    {
+                        let index = process as usize * self.capacities.capability_slots as usize
+                            + slot as usize;
+                        if index < self.capability_tables.len() {
+                            self.capability_tables[index] = entry;
+                        }
+                    }
+                }
                 _ => {}
             },
         }
@@ -393,10 +402,19 @@ pub(super) fn item(view: TableView<'_>, key: WriteKey) -> WriteCopy {
         WriteKey::Counts(pool) => WriteCopy::Counts(view.counts[pool_index(pool)]),
         WriteKey::Kernel => WriteCopy::Record(view.kernel),
         WriteKey::Other(_) => WriteCopy::None,
-        WriteKey::Entry(process, slot) => match entry_in(view, process, slot) {
-            Some(entry) => WriteCopy::Entry(entry),
-            None => WriteCopy::None,
-        },
+        WriteKey::Entry(process, slot) => {
+            if process < view.capacities.processes && slot < view.capacities.capability_slots {
+                let index =
+                    process as usize * view.capacities.capability_slots as usize + slot as usize;
+                if index < view.capability_tables.len() {
+                    WriteCopy::Entry(view.capability_tables[index])
+                } else {
+                    WriteCopy::None
+                }
+            } else {
+                WriteCopy::None
+            }
+        }
     }
 }
 
@@ -420,24 +438,13 @@ fn slot_in(view: TableView<'_>, pool: Pool, slot: u32) -> Option<Slot> {
 /// Entry `slot` of the capability table of process slot `process` in the
 /// table of the view, or none beyond the tables.
 fn entry_in(view: TableView<'_>, process: u32, slot: u32) -> Option<CapabilityEntry> {
-    match entry_index(&view.capacities, process, slot) {
-        Some(index) => {
-            if index < view.capability_tables.len() {
-                Some(view.capability_tables[index])
-            } else {
-                None
-            }
+    if process < view.capacities.processes && slot < view.capacities.capability_slots {
+        let index = process as usize * view.capacities.capability_slots as usize + slot as usize;
+        if index < view.capability_tables.len() {
+            Some(view.capability_tables[index])
+        } else {
+            None
         }
-        None => None,
-    }
-}
-
-/// The index of entry `slot` of the table of process slot `process` in the
-/// storage of the tables, in the order of their process slots; none beyond
-/// the capacities. It is below a product of two 32-bit values.
-fn entry_index(capacities: &Capacities, process: u32, slot: u32) -> Option<usize> {
-    if process < capacities.processes && slot < capacities.capability_slots {
-        Some(process as usize * capacities.capability_slots as usize + slot as usize)
     } else {
         None
     }
@@ -782,14 +789,6 @@ fn set_object(slots: &mut [ObjectSlot], index: usize, new: Slot) {
         if !is_allocated(new.state) {
             slots[index].capabilities = 0;
         }
-    }
-}
-
-/// Writes `entry` into entry `index` of the storage of the capability
-/// tables; nothing beyond it.
-fn set_entry(entries: &mut [CapabilityEntry], index: usize, entry: CapabilityEntry) {
-    if index < entries.len() {
-        entries[index] = entry;
     }
 }
 
