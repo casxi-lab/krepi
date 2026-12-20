@@ -143,6 +143,7 @@ impl<'a> Bench<'a> {
             endpoints: &mut store.endpoints,
             notifications: &mut store.notifications,
             device_grants: &mut store.grants,
+            capability_tables: &mut [],
         };
         Bench {
             ledger: Ledger::new(parameters, frequency, epoch).expect("the ledger of the test"),

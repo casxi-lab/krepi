@@ -1250,7 +1250,7 @@ const ALLOCATIONS: [&str; 8] = [
 /// module `objects` of the core: a slot of the process pool, of the thread,
 /// endpoint, notification and device-grant pools, an entry of a capability
 /// table, a row of a VM region table and the write-set buffer of a CPU.
-const ITEM_BYTES: [u64; 8] = [224, 56, 56, 56, 56, 32, 64, 15_368];
+const ITEM_BYTES: [u64; 8] = [224, 56, 56, 56, 56, 736, 64, 48_648];
 /// The pages of the table pool of one address space, which check 5 counts
 /// for each process.
 const TABLE_POOL: u64 = 32;

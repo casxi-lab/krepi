@@ -133,8 +133,8 @@ pub struct Record {
 /// virt: 64 processes, 256 threads, endpoints, notifications and capability
 /// slots, 32 device grants, 64 VM regions and a control reserve of one
 /// process and one thread. With the table pools of its processes and the
-/// write-set buffers of the four CPUs it takes about 9 MiB of the RAM of the
-/// board.
+/// write-set buffers of the four CPUs it takes about 20 MiB of the RAM of
+/// the board.
 pub const DEFAULT_CAPACITIES: Record = Record {
     processes: 64,
     threads: 256,

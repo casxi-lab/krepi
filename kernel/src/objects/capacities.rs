@@ -93,6 +93,14 @@ impl Capacities {
         }
     }
 
+    /// `capability_slots()`: the slots of the capability table of each
+    /// process. It writes nothing.
+    // Called by the module capabilities, which is planned.
+    #[allow(dead_code)]
+    pub(crate) fn capability_slots(&self) -> u32 {
+        self.capability_slots
+    }
+
     /// Checks 2 to 4 of the record: each of the seven fields from
     /// `processes` to `vm_regions` at least 1, `capability_slots` at most
     /// 65,536 and `vm_regions` at most the VM component's `MAX_REGIONS`; at
@@ -192,7 +200,7 @@ fn ordinary(capacity: u32, reserve: u32) -> u32 {
 
 /// `items` items of `bytes` bytes each, rounded up to whole pages, or none
 /// when that does not fit 64 bits. `bytes` is one of the item sizes of the
-/// module, below `2^14`, so the bytes of the rest fit.
+/// module, below `2^16`, so the bytes of the rest fit.
 fn pages_of(items: u64, bytes: u64) -> Option<u64> {
     let rest = (items % PAGE_SIZE) * bytes;
     let rest_pages = rest / PAGE_SIZE + if rest % PAGE_SIZE == 0 { 0 } else { 1 };

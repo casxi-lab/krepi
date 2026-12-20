@@ -31,7 +31,7 @@ const IMAGE: Span = Span {
 /// The pages of the eight allocations of the default record for one CPU,
 /// in their order: items times the bytes of an item of the core, rounded up
 /// to whole pages.
-const DEFAULT_PAGES: [u64; 8] = [4, 4, 4, 4, 1, 128, 64, 4];
+const DEFAULT_PAGES: [u64; 8] = [4, 4, 4, 4, 1, 2944, 64, 12];
 
 /// The source of the host tests of the module `objects` of the core, whose
 /// constant `QEMU_VIRT_DEFAULTS` holds the default record of this board.
@@ -163,23 +163,26 @@ fn the_allocations_are_carved_low_in_their_order() {
         zeroed.push(range)
     })
     .unwrap();
+    // The capability tables do not fit the 239 pages left below the image
+    // and go above it, from its end; the others are carved below it.
     let mut start = 0x4010_0000;
-    for (range, pages) in ranges.iter().zip(DEFAULT_PAGES) {
-        assert_eq!((range.start(), range.size()), (start, pages * PAGE_SIZE));
-        start += pages * PAGE_SIZE;
+    for (index, (range, pages)) in ranges.iter().zip(DEFAULT_PAGES).enumerate() {
+        let at = if index == 5 { 0x4029_0000 } else { start };
+        assert_eq!((range.start(), range.size()), (at, pages * PAGE_SIZE));
+        start += if index == 5 { 0 } else { pages * PAGE_SIZE };
     }
     assert_eq!(zeroed, ranges);
-    // The rest of the pages below the image, 43, takes an allocation of 43
-    // pages; one of 44 goes above the image.
+    // The rest of the pages below the image, 163, takes an allocation of 163
+    // pages; one of 164 goes above the image, after the capability tables.
     let mut table = ownership(&map).unwrap();
     let mut pages = DEFAULT_PAGES;
-    pages[7] = 43 + 4;
+    pages[7] = 163 + 12;
     let ranges = carve_with(&mut table, &allocations(pages), |_| {}).unwrap();
-    assert_eq!(ranges[7].start(), start - 4 * PAGE_SIZE);
+    assert_eq!(ranges[7].start(), start - 12 * PAGE_SIZE);
     let mut table = ownership(&map).unwrap();
-    pages[7] = 44 + 4;
+    pages[7] = 164 + 12;
     let ranges = carve_with(&mut table, &allocations(pages), |_| {}).unwrap();
-    assert_eq!(ranges[7].start(), 0x4029_0000);
+    assert_eq!(ranges[7].start(), 0x4029_0000 + 2944 * PAGE_SIZE);
     let mut table = ownership(&map).unwrap();
     pages[7] = free_pages(&map);
     assert_eq!(
