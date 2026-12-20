@@ -9,6 +9,14 @@ modules:
   - kernel/src/ledger/charging.rs
   - kernel/src/ledger/copies.rs
   - kernel/src/ledger/lending.rs
+  - kernel/src/scheduler.rs
+  - kernel/src/scheduler/copies.rs
+  - kernel/src/scheduler/parameters.rs
+  - kernel/src/scheduler/queues.rs
+  - kernel/src/scheduler/readiness.rs
+  - kernel/src/scheduler/selection.rs
+  - kernel/src/scheduler/stops.rs
+  - kernel/arch/src/percpu.rs
 tests:
   - kernel/src/ledger/tests.rs
   - kernel/src/ledger/tests/admission.rs
@@ -17,6 +25,14 @@ tests:
   - kernel/src/ledger/tests/lending.rs
   - kernel/src/ledger/tests/results.rs
   - kernel/src/ledger/tests/writes.rs
+  - kernel/src/scheduler/tests.rs
+  - kernel/src/scheduler/tests/budget.rs
+  - kernel/src/scheduler/tests/examples.rs
+  - kernel/src/scheduler/tests/model.rs
+  - kernel/src/scheduler/tests/rules.rs
+  - kernel/src/scheduler/tests/vectors.rs
+  - kernel/src/scheduler/tests/writes.rs
+  - kernel/arch/src/percpu/tests.rs
 suites: none
 theorems: none
 related:
@@ -30,7 +46,8 @@ related:
 The scheduling of krepi runs each thread in one of three priority classes,
 control, interactive and background, on a budget per period that its
 creator carves from its own holdings. This document covers so far the
-budget ledger of each CPU, the module `ledger` of the core: the period,
+budget ledger and the scheduler of each CPU. The budget ledger, the module
+`ledger` of the core, holds the period,
 the cap of each class and the ledger of each class; the budget record of
 each thread, with its holdings of each class, its spent, its CPU time and
 the context that it borrows; the charge of a stopped dispatch, with the
@@ -38,14 +55,21 @@ debt of an overrun; the replenishment at period boundaries; the admission
 that carves the holdings of a new thread from those of its creator, class
 by class, and the release that returns them; the loan of a caller's
 context to the service of its call and its withdrawal; and the dispatch
-credit that the scheduler is to read.
+credit that the scheduler reads. The scheduler, the module `scheduler` of
+the core, holds a FIFO run queue for each class; the selection of the
+thread that runs, with the deadline of its dispatch; time slices;
+preemption at the deadline and by the reschedule flag; the stops of a
+dispatch, each of which the ledger charges; blocking, readiness and
+removal; and the checks of admission and of the time slice.
 
-The ledger is kernel state in EL1, one for each CPU, which the kernel
-owns; no entry is an operation of the ABI. The run queues, the selection
-of the thread that runs, time slices and preemption belong to the
-scheduler, when a loan is made and withdrawn to IPC, and the creation and
-the reap of a process to the modules that compose the admission and the
-release; none of them exists yet, so the status is `partial`.
+The ledger and the scheduler record are kernel state in EL1, one of each
+for each CPU, which the per-CPU record of the architecture crate holds; no
+entry is an operation of the ABI. When a thread blocks and when its wait
+completes belongs to the waits component and IPC, when a loan is made and
+withdrawn to IPC, and the creation and the reap of a process to the
+modules that compose the admission and the release. None of them exists
+yet, and no board installs the per-CPU record, so the status is
+`partial`.
 
 ## Interface
 
@@ -79,6 +103,42 @@ boot wiring; every other item is `pub(crate)`. Every entry but
 the write-set buffer of that CPU by `&mut`. Every error is one of
 `LedgerError`: `InvalidConfiguration`, `Overflow`, `WrongPool`,
 `StaleReference`, `OutstandingLoan`, `AdmissionRejected` and `LoanDepth`.
+
+The module `scheduler` has no ABI operation either. Its entries are those
+of the component's
+[contract](../../domains/scheduling/scheduler/contract.md#entry-points):
+
+- `validate_parameters(parameters, frequency)`, with the value type
+  `Parameters`, the time slice and the period of a board in microseconds:
+  the check of the time slice, which gives it in ticks; and
+  `RunQueues::new(time_slice)`, the empty scheduler record of one CPU.
+- `scheduler::admit(admitter, thread, class, ceiling, now)`: the admission
+  of a new thread, which the creation composes with `ledger::admit`.
+- `scheduler::enqueue(thread, now)`: a blocked thread made ready.
+- `scheduler::choose(now, external)`: the thread that runs with the
+  deadline of its dispatch, `Selection::Thread`, or an idle CPU with its
+  wake time, if it has one, `Selection::Idle`.
+- `scheduler::preempt(now)`, `scheduler::yield_now(now)` and
+  `scheduler::block(now)`: the stops of the current dispatch.
+- `scheduler::remove(thread, now)` and `scheduler::requeue(thread, now)`: a
+  thread taken out of scheduling, and a thread moved after a loan changed
+  its context.
+- `RunQueues::commit` and `RunQueues::discard`, which the composer calls
+  with those of its buffer and of the ledger.
+
+`validate_parameters`, `Parameters`, `RunQueues` with `RunQueues::new`, and
+`SchedulerError` are `pub`, for the boot wiring; every other item is
+`pub(crate)`. Every other entry takes the scheduler record of the
+executing CPU by `&mut`, its ledger by `&mut` for the entries that charge
+and by `&` for `admit`, `enqueue` and `choose`, the object table by `&`
+and the write-set buffer by `&mut`. Every error is one of
+`SchedulerError`: `InvalidConfiguration`, `WrongPool`, `StaleReference`,
+`InvalidState` and `AdmissionRejected`.
+
+The module `percpu` of `krepi-arch` holds the per-CPU record `Cpu`, with
+the ledger and the scheduler record of the CPU: `percpu::install` writes
+it once at boot, and `percpu::enter_masked` lends it to one caller at a
+time with the interrupts of the CPU masked.
 
 ## Semantics
 
@@ -127,6 +187,47 @@ the write-set buffer of that CPU by `&mut`. Every error is one of
   loop of its own; staging an item searches the at most 64 keys of the
   buffer. An entry writes at most three items of a write set; nothing is
   allocated.
+
+The scheduler:
+
+- **Time slice.** `validate_parameters` converts the time slice and the
+  period by the rule of `Ledger::new` and refuses a time slice below 1 tick
+  or not below the period with `InvalidConfiguration`.
+- **Queues.** A thread that `admit`, `enqueue` or `yield_now` makes ready
+  joins the tail of the queue of its effective class with a whole time
+  slice, as does one whose dispatch stops with no slice or no credit left.
+  A thread that `preempt` stops with slice and credit left returns to the
+  head with the rest of its slice, and `requeue` moves a ready thread to
+  the tail of its new queue with its slice left.
+- **Selection.** `choose` walks the queues from control to background and
+  takes the first thread whose dispatch credit is above 0; a thread
+  without credit is passed over and keeps its place. The dispatch of the
+  chosen thread ends at $\min(\mathit{now} + s,\ \mathit{now} + a,\ p,\ e)$
+  for its slice left $s$, its credit $a$, the end of the period $p$ and
+  the external deadline $e$, if any. With no thread taken, the CPU is idle
+  until the earlier of $p$, when a ready thread is throttled, and $e$, or
+  has no wake time.
+- **Stops.** A dispatch ends only with `preempt`, `yield_now`, `block` or
+  `remove` of the current thread. Each charges the interval since the
+  start of the dispatch, or since its last charge by `requeue`, to the
+  context of the dispatch with `ledger::charge`, and takes it from the
+  slice left.
+- **Preemption.** `preempt` needs a dispatch at or past its deadline, or
+  the reschedule flag. During a dispatch, `admit`, `enqueue` and `requeue`
+  set the flag when the thread that they make ready or move has credit and
+  an effective class above that of the current thread, and `requeue` of
+  the current thread sets it always; every stop clears it.
+- **States.** A thread is new until `admit` makes it ready, and then
+  ready, running, blocked or removed; only a ready thread is chosen, and a
+  removed one is never chosen or admitted again.
+- **Admission.** `admit` checks the references of the creator and of the
+  thread, that the thread is new, and that its class and its ceiling are
+  not above the class of the creator, and refuses the last with
+  `AdmissionRejected`; `ledger::admit` checks the amounts.
+- **Checks first.** As in the ledger, each entry makes all its checks
+  before its first write and returns the first error of its order; a
+  refused entry changes no field of the record, no scheduling state and no
+  budget record.
 
 ## Examples
 
@@ -179,6 +280,27 @@ T8 borrows the context of T0 at depth 8. A loan from T8 to T9 would be the
 ninth level: `lend` refuses it with `LoanDepth`, and no record, class
 ledger or holding changes.
 
+### ex7: A dispatch ends at its earliest limit
+
+With the parameters of ex3 and a time slice of 10 microseconds, the root
+admits A in control with the budget 13 at 0. `choose` at 0 runs A with the
+deadline 10, the end of its slice. Preempted at 10 with the credit 3, A
+takes the tail with a whole slice, and `choose` runs it again with the
+deadline 13, the end of its credit. Preempted at 13 without credit, A is
+throttled, and `choose` leaves the CPU idle with the wake time 100, the end
+of the period. At 197 A has the credit 13 again, and `choose` runs it with
+the deadline 200, the end of the period.
+
+### ex8: A woken control thread preempts
+
+With the parameters and the time slice of ex7, H in control and L in
+background each have the budget 20. H runs from 0 and blocks at 2, and L
+runs from 2 with the deadline 12. A timer interrupt at 5 comes early:
+`preempt` refuses it with `InvalidState`, and L keeps its dispatch. At 7
+`enqueue` makes H ready and sets the reschedule flag; `preempt` at 7 puts L
+back at the head of its queue with 5 ticks of its slice left, and `choose`
+runs H with the deadline 17.
+
 ## Design
 
 - **A ledger for each CPU.** The ledger holds the state of the component
@@ -215,6 +337,40 @@ ledger or holding changes.
   class is a structure of three fields written out one by one, a
   conversion is computed in `u128` and narrowed after a comparison, and a
   truncated subtraction is a comparison and a subtraction.
+- **A scheduler record for each CPU.** The record holds the run queues,
+  the current dispatch with its start, its deadline, the owner of its
+  context and its class, the timer deadline, the reschedule flag and the
+  time slice. It also holds a table of the scheduling states of the
+  threads by slot number, each with the reference of the thread that it
+  describes, so that an entry of another generation reads as a new thread;
+  the table holds `RECORDS` = 256 entries, as the record table of the
+  ledger does, and the thread slots of the objects component hold no
+  scheduling state.
+- **Queues as links.** A run queue is the slots of its first and its last
+  thread, with a link from each thread to the next in its scheduling
+  state, so joining and leaving write a fixed number of states; a thread
+  that leaves from the middle is found by a walk to the thread before it.
+- **Copies.** As the ledger does, the write entries stage each thread slot
+  that they change under its key and the record under a key that the
+  module numbers, and change copies that `RunQueues::commit` writes back
+  and `RunQueues::discard` drops.
+- **Layer 5.** The module refers to `objects` and to `ledger` alone; it
+  defines no callback, and dispatch, the waits, IPC, the creation and the
+  lifecycle compose its entries.
+- **The per-CPU record.** The architecture crate keeps the record of the
+  CPU in a static in `.bss`, never on the boot stack, and writes the
+  ledger and the scheduler record there once at boot on an init stack of
+  its own. It lends the record with the interrupts masked and refuses a
+  second lend while the first lasts.
+- **One CPU.** The run queues of another CPU, the choice of a CPU and the
+  pending queues between CPUs belong to the multicore domain.
+- **One exception to the subset.** The entries hold no branch: they
+  resolve, read the ledger, stage their keys and pass values to a
+  submodule. Two functions call an entry of the ledger, which takes the
+  object table, under a branch or in a loop: the walk of a run queue and
+  the charge of a stop. The pinned tools reject such a function, and the
+  scheduler has no proof target yet
+  ([extractability](../../domains/scheduling/scheduler/contract.md#extractability)).
 
 ## References
 
@@ -246,6 +402,27 @@ ledger or holding changes.
   class, and the withdrawal.
 - `kernel/src/ledger/copies.rs`: the keys of the items, the copies of the
   write set in progress, their write-back and their drop.
+- `kernel/src/scheduler.rs`: the types `Parameters`, `SchedulerError`,
+  `Selection` and `RunQueues` with the scheduling state of a thread, the
+  constant `PRIORITIES`, and the entries, each of which resolves its
+  references, reads the ledger, stages its keys and passes the results to
+  a submodule.
+- `kernel/src/scheduler/parameters.rs`: the check of the time slice.
+- `kernel/src/scheduler/copies.rs`: the empty record, the copies of the
+  write set in progress with their reads and writes, their write-back and
+  their drop, and the keys of the items.
+- `kernel/src/scheduler/queues.rs`: a thread that joins the tail or the
+  head of a queue or leaves it, and the walk to the thread before another.
+- `kernel/src/scheduler/readiness.rs`: the checks and the writes of
+  `admit`, `enqueue`, `remove` and `requeue`.
+- `kernel/src/scheduler/selection.rs`: the walk of each queue for its first
+  thread with credit, the choice of the highest class, the deadline of a
+  dispatch and the wake time of an idle CPU.
+- `kernel/src/scheduler/stops.rs`: `preempt`, `yield_now` and `block`,
+  with the charge of each stop, and the end of the current dispatch that
+  `remove` shares.
+- `kernel/arch/src/percpu.rs`: the per-CPU record `Cpu` with its storage,
+  `install` with the init stack and its canary, and `enter_masked`.
 
 ## Verification
 
@@ -267,27 +444,55 @@ ledger or holding changes.
   results test writes to `scheduling/budget-ledger.results`. The contract
   names no replay of the specification yet, so no comparison of those
   results runs. The tests establish the rules on values in host memory.
+- **Host, scheduler.** The tests of the module `scheduler` run in the same
+  steps and drive the ledger through its entries: the check of the time
+  slice at its limits; the run queues against an independent model of the
+  queues, the states, the slices and the reschedule flag, in a property
+  test of 8 fixed seeds with 400 random steps each that admit, choose,
+  stop, block, wake, remove, lend, withdraw and requeue; the deadline at
+  each of its four limits and the wake time of an idle CPU; a higher class
+  made ready at the return of a call and at the timer interrupt; the
+  states of a thread; the order of the errors of the composed admission;
+  every error, which changes no field of the record, no scheduling state
+  and no budget record; the largest write set of each entry, counted in a
+  write-set buffer; the examples ex7 and ex8; and the 52 frozen
+  [vectors](../../domains/scheduling/scheduler/contract.md#legacy-test-vectors)
+  that have a case of the component, with `objects-13` of the objects
+  contract, each a test that asserts the expected outputs of its row. The
+  vectors are not in a file of the repository yet, so no results are
+  written. The tests of `percpu` write the record into storage of their own
+  and check that the errors of `Ledger::new` come before those of
+  `validate_parameters`.
 - **Compile-time guards.** The `subset` step of `cargo xtask check` builds
   three compile-fail cases below `kernel/compile-fail/`: a struct literal
   of `Ledger` and one of `Record` outside the module, which their private
   fields refuse, and a derive of `Clone` on `Ledger`, which the guard of
   the module refuses.
-- **Proofs.** The planned target `budget-ledger` of
+- **Proofs, ledger.** The planned target `budget-ledger` of
   `verification/targets.json` has the nine functions of the contract's
   [entry table](../../domains/scheduling/budget-ledger/contract.md#entry-points)
   as its roots; a run that names it extracts and type-checks them. No
   theorem covers the code: the specification of the component and its
   statements are proved, and the refinement proof of the target is an open
   obligation of the module.
-- **QEMU and board.** None: no board builds a ledger yet.
+- **Proofs, scheduler.** None: the scheduler has no specification and no
+  target yet, and the statics, the masking and the init stack of `percpu`
+  are open obligations of
+  [`verification/open.json`](../../../verification/open.json).
+- **QEMU and board.** None: no board installs the per-CPU record yet.
 
 ## Limitations
 
-- No module of the core composes the entries: the scheduler, IPC, the
-  creation and the reap of a process are not implemented, and no board
-  calls `Ledger::new`.
+- No module composes the entries of the ledger and the scheduler:
+  dispatch, the waits, IPC, the creation and the reap of a process are not
+  implemented, and no board installs the per-CPU record.
 - The record table holds 256 records, one for each thread slot of a thread
   pool of at most that capacity
   ([budget records](../../domains/scheduling/budget-ledger/contract.md#budget-records)).
-- One CPU: the charges between CPUs and the move of a record between
-  ledgers are not covered.
+- The scheduling state of a thread is kept for a thread pool of at most
+  256 slots, the same bound; a slot beyond it reads as new.
+- The init stack of `percpu` takes 256 KiB of `.bss` while `Ledger::new`
+  and `RunQueues::new` return their records by value, and its canary
+  detects an overrun only after it happened.
+- One CPU: the charges between CPUs, the move of a record between ledgers
+  and the run queues of other CPUs are not covered.

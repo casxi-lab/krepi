@@ -142,7 +142,8 @@ the row, and a reservation is the holding of the creator.
 Replayed in part, as the contract's rows state: the deadlines and the
 selections of a row are the scheduler's, and the records, the class
 ledgers, the dispatch credits and the CPU times of the row are replayed
-here; the scheduler's tests are to replay the rest of the same rows.
+here; the scheduler's tests replay the rest of the same rows, as its
+[porting record](scheduler.md#tests-carried-over) lists.
 
 - `scheduler-budget-scopes-accounting-1`, `-3`, `-4` and `-5`;
 - `scheduler-budget-6` and `scheduler-budget-8`;

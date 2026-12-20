@@ -120,13 +120,13 @@ explicit `&mut` argument
 ([rule 8](../../../conventions/provable-subset.md#8-no-interior-mutability)),
 and the module defines no callback.
 
-The module has no adapter of its own. The write-set buffer of each CPU, in
-the storage carved at boot, is lent through the per-CPU record of the
-architecture crate (planned); finding the record of the executing CPU,
-masking interrupts and lending the buffer by `&mut` is an adapter of the
-architecture crate, outside the proof target, which
-[Open obligations](#open-obligations) lists. The boot wiring, code of the
-board crates, zeroes the storage of
+The module has no adapter of its own. Finding the per-CPU record of the
+executing CPU and masking its interrupts is an adapter of the architecture
+crate, outside the proof target, which
+[Open obligations](#open-obligations) lists; the write-set buffer of each
+CPU, in the storage carved at boot, and its audit counters are not in that
+record, and the first composer of a write entry lends them by `&mut`. The
+boot wiring, code of the board crates, zeroes the storage of
 [Storage carved at boot](#storage-carved-at-boot) that it takes from the
 page ownership table of the kernel root, forms the slices of that storage
 through the direct map and hands them, as the storage of the pools, the
@@ -774,7 +774,7 @@ The component leaves no other choice open.
 | The quota record of each process, in its process slot, and the record of the kernel domain | Shared | The token of the record | The release of the token after the write-back | Under the token |
 | The capacities, the pool numbers and the slot of the device directory | Shared, read-only after boot | The boot CPU, which builds them before any entry from EL0 | The return of `ObjectTable::new` | Once, before the secondary CPUs start; they never change afterwards |
 | The write-set buffer of each CPU | Per-CPU | Its CPU, which lends it to the entry that runs; empty before and after every entry | - | `none`: its single owner never changes |
-| The audit counters: for each pool, the slots occupied and released, one set for each CPU | Shared | Its CPU, which alone increases them, in `commit` | The increase in `commit` | By a Release store of the increase, which a reader on another CPU loads with Acquire |
+| The audit counters: for each pool, the slots occupied and released, one set for each CPU | Shared | Its CPU, which alone increases them, in `commit` | The increase in `commit` | By a Release store of the increase, which a reader on another CPU loads with Acquire; the party that lends the write-set buffer and the audit counters to `commit`, the first composer of a write entry, makes the store, since the core keeps both `pub(crate)` |
 
 The fields of the objects in the slots, the capability tables, the VM
 region tables and the count of capabilities of each object are fields of
@@ -867,7 +867,7 @@ row each. An entry that a later contract adds to the object table beyond the
 entries of this page is an open obligation of the contract that adds it,
 carried by the proof of object lifetimes, waits and sequential composition,
 by release 0.2. The obligations of the code around this page are the adapter
-that lends the write-set buffer of the executing CPU
+that finds the per-CPU record of the executing CPU and masks its interrupts
 ([rule 8](../../../conventions/provable-subset.md#8-no-interior-mutability))
 and the board's zeroing of the storage carved at boot and its forming of
 the slices of that storage ([Extractability](#extractability)). Each board
@@ -876,7 +876,7 @@ row for the carving and one for the forming of the slices.
 
 | Obligation | Kind | Verified state | Carrier | Stage |
 | --- | --- | --- | --- | --- |
-| `kernel/arch/src/percpu.rs#enter_masked` (planned) | `unsafe` | Neither (finds the per-CPU record of the executing CPU, masks its interrupts and lends its write-set buffer by `&mut` for no longer than the token of the CPU lives; it reads and writes none of the buffer's contents) | The proof of the SMP primitives and of the concurrency backend | `0.2` |
+| `kernel/arch/src/percpu.rs#enter_masked` | `unsafe` | Neither (finds the per-CPU record of the executing CPU, masks its IRQs and FIQs, lends the record by `&mut` to one caller at a time and restores the masks; it reads and writes none of the contents of the record. The write-set buffer and the audit counters of the CPU, which the core keeps `pub(crate)`, are lent by the first composer of a write entry, which also makes the Release store of the audit counters) | The proof of the SMP primitives and of the concurrency backend | `0.2` |
 | `kernel/boards/qemu-virt/src/object_table.rs#carve` | `unsafe` | Neither (writes zeros, through the direct map, into the pages that the page ownership table chooses for each of the eight allocations of [Storage carved at boot](#storage-carved-at-boot), before it takes them for the owner identity of the allocation) | The proof of the boot and board assembly, the kernel boot and initialization code and the unsafe sites | `0.2` |
 | `kernel/boards/qemu-virt/src/main.rs#image::object_storage` | `unsafe` | Neither (calls the carving of the boot wiring once and forms, through the direct map, on the pages that the page ownership table holds for their owner identities, after their zeroing, the slices of the eight allocations of [Storage carved at boot](#storage-carved-at-boot): the five pools as the slots of the capacities of the record, the other three as the bytes of their pages, each within the pages that `Capacities::allocations` gives; it reads and writes none of their contents) | The proof of the boot and board assembly, the kernel boot and initialization code and the unsafe sites | `0.2` |
 | `kernel/boards/pi5/src/object_wiring.rs#carve` | `unsafe` | Neither (forms the byte slice of the device tree of the hand-over, which the lower kernel set maps at its physical address, forms the only reference to the static that holds the page ownership table of the kernel root, and writes zeros, through the direct map, into the pages that the table chooses for each of the eight allocations of [Storage carved at boot](#storage-carved-at-boot), before it takes them for the owner identity of the allocation) | The proof of the boot and board assembly, the kernel boot and initialization code and the unsafe sites | `0.2` |

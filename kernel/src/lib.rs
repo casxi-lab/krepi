@@ -19,3 +19,4 @@ pub mod fdt;
 pub mod ledger;
 pub mod objects;
 pub mod page_tables;
+pub mod scheduler;
