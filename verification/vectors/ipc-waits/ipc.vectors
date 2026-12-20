@@ -1,0 +1,394 @@
+# Source: the host tests of the prototype tree at prototype@ec8305c618a8f4e84e0707fa56beac5673f4675e, src/ipc/tests/admission.rs, src/ipc/tests/closure.rs, src/ipc/tests/lifetime.rs, src/ipc/tests/ordering.rs, src/abi/ipc/tests/authority.rs, src/abi/ipc/tests/lifecycle.rs and src/abi/ipc/tests/validation.rs.
+# Inputs and outputs are in the notation of docs/domains/ipc-waits/ipc/contract.md, Legacy test vectors, with the forms of the vector notation of docs/domains/ipc-waits/ipc/specification.md; each expected output is that of the contract's row.
+# A case is one step of the test, or one value that its row asserts, with its output: fixture= the fixture of the row's test file, ipc or abi; do= the earlier steps of the test, from the fixture; call= the step. A row in several runs starts each run from the fixture.
+# An expiry in the same transition as another event is the settlement with Timeout that the composer makes first, a step of its own before that event; the kill of a thread is settle with Cancelled; the destruction of a process is its kill, the drains of the endpoints that it owns or that its thread is bound to and its reap.
+# Not in this file: ipc-lifetime-5 (src/ipc/tests/lifetime.rs:121), not applicable: a result is written into the saved context of its thread at the end of its wait and is never taken, so the prototype's take and its error NotCompleted do not exist; ipc-ordering-6 (src/ipc/tests/ordering.rs:146), not applicable: the time does not decrease within a boot, a premise that no entry checks, so the prototype's refusals of an earlier time do not apply; abi-ipc-lifecycle-8 (src/abi/ipc/tests/lifecycle.rs:148), not applicable: the time does not decrease within a boot, and no operation closes an endpoint; abi-ipc-validation-1 (src/abi/ipc/tests/validation.rs:4), not applicable: the version and the operation number are refused by the dispatch component before any entry of this page; abi-ipc-validation-2 (src/abi/ipc/tests/validation.rs:31), not applicable: the reserved and unused registers are refused by the dispatch component before any entry of this page; abi-ipc-validation-7 (src/abi/ipc/tests/validation.rs:148), not applicable: the prototype's second dispatcher does not exist; abi-ipc-validation-8 (src/abi/ipc/tests/validation.rs:175), not applicable: the numbers of the operations and statuses belong to the ABI inventory.
+# ipc-admission-1: src/ipc/tests/admission.rs:4, 7 cases.
+ipc-admission-1.1	fixture=ipc do=- call=receive(S,0@1,0,1)	blocked
+ipc-admission-1.2	fixture=ipc do=receive(S,0@1,0,1) call=call(A,0@1~2748,18446744073709551615,7,0,2)	delivered
+ipc-admission-1.3	fixture=ipc do=receive(S,0@1,0,1);call(A,0@1~2748,18446744073709551615,7,0,2) call=run(S)	ready
+ipc-admission-1.4	fixture=ipc do=receive(S,0@1,0,1);call(A,0@1~2748,18446744073709551615,7,0,2);run(S) call=received(S)	ok reply=1@1 badge=2748 words=[18446744073709551615, 7] transfer=0
+ipc-admission-1.5	fixture=ipc do=receive(S,0@1,0,1);call(A,0@1~2748,18446744073709551615,7,0,2);run(S);received(S) call=reply(S,1@1,11,12,3)	ok
+ipc-admission-1.6	fixture=ipc do=receive(S,0@1,0,1);call(A,0@1~2748,18446744073709551615,7,0,2);run(S);received(S);reply(S,1@1,11,12,3) call=result(A)	reply [11, 12]
+ipc-admission-1.7	fixture=ipc do=receive(S,0@1,0,1);call(A,0@1~2748,18446744073709551615,7,0,2);run(S);received(S);reply(S,1@1,11,12,3);result(A) call=idle(E)	idle
+# ipc-admission-2: src/ipc/tests/admission.rs:43, 12 cases.
+ipc-admission-2.1	fixture=ipc do=- call=call(A,0@1~10,1,2,0,1)	queued
+ipc-admission-2.2	fixture=ipc do=call(A,0@1~10,1,2,0,1) call=call(B,0@1~20,3,4,0,2)	queued
+ipc-admission-2.3	fixture=ipc do=call(A,0@1~10,1,2,0,1);call(B,0@1~20,3,4,0,2) call=receive(S,0@1,0,3)	ok reply=1@1 badge=10 words=[1, 2] transfer=0
+ipc-admission-2.4	fixture=ipc do=call(A,0@1~10,1,2,0,1);call(B,0@1~20,3,4,0,2);receive(S,0@1,0,3) call=reply(S,1@1,5,6,4)	ok
+ipc-admission-2.5	fixture=ipc do=call(A,0@1~10,1,2,0,1);call(B,0@1~20,3,4,0,2);receive(S,0@1,0,3);reply(S,1@1,5,6,4) call=result(A)	reply [5, 6]
+ipc-admission-2.6	fixture=ipc do=call(A,0@1~10,1,2,0,1);call(B,0@1~20,3,4,0,2);receive(S,0@1,0,3);reply(S,1@1,5,6,4);result(A) call=call(A,0@1~30,7,8,0,5)	queued
+ipc-admission-2.7	fixture=ipc do=call(A,0@1~10,1,2,0,1);call(B,0@1~20,3,4,0,2);receive(S,0@1,0,3);reply(S,1@1,5,6,4);result(A);call(A,0@1~30,7,8,0,5) call=receive(S,0@1,0,6)	ok reply=1@2 badge=20 words=[3, 4] transfer=0
+ipc-admission-2.8	fixture=ipc do=call(A,0@1~10,1,2,0,1);call(B,0@1~20,3,4,0,2);receive(S,0@1,0,3);reply(S,1@1,5,6,4);result(A);call(A,0@1~30,7,8,0,5);receive(S,0@1,0,6) call=reply(S,1@2,9,10,7)	ok
+ipc-admission-2.9	fixture=ipc do=call(A,0@1~10,1,2,0,1);call(B,0@1~20,3,4,0,2);receive(S,0@1,0,3);reply(S,1@1,5,6,4);result(A);call(A,0@1~30,7,8,0,5);receive(S,0@1,0,6);reply(S,1@2,9,10,7) call=result(B)	reply [9, 10]
+ipc-admission-2.10	fixture=ipc do=call(A,0@1~10,1,2,0,1);call(B,0@1~20,3,4,0,2);receive(S,0@1,0,3);reply(S,1@1,5,6,4);result(A);call(A,0@1~30,7,8,0,5);receive(S,0@1,0,6);reply(S,1@2,9,10,7);result(B) call=receive(S,0@1,0,8)	ok reply=1@3 badge=30 words=[7, 8] transfer=0
+ipc-admission-2.11	fixture=ipc do=call(A,0@1~10,1,2,0,1);call(B,0@1~20,3,4,0,2);receive(S,0@1,0,3);reply(S,1@1,5,6,4);result(A);call(A,0@1~30,7,8,0,5);receive(S,0@1,0,6);reply(S,1@2,9,10,7);result(B);receive(S,0@1,0,8) call=reply(S,1@3,11,12,9)	ok
+ipc-admission-2.12	fixture=ipc do=call(A,0@1~10,1,2,0,1);call(B,0@1~20,3,4,0,2);receive(S,0@1,0,3);reply(S,1@1,5,6,4);result(A);call(A,0@1~30,7,8,0,5);receive(S,0@1,0,6);reply(S,1@2,9,10,7);result(B);receive(S,0@1,0,8);reply(S,1@3,11,12,9) call=result(A)	reply [11, 12]
+# ipc-admission-3: src/ipc/tests/admission.rs:72, 10 cases.
+ipc-admission-3.1	fixture=ipc do=- call=call(A,0@1~1,1,2,0,1)	queued
+ipc-admission-3.2	fixture=ipc do=call(A,0@1~1,1,2,0,1) call=call(B,0@1~2,3,4,0,2)	queued
+ipc-admission-3.3	fixture=ipc do=call(A,0@1~1,1,2,0,1);call(B,0@1~2,3,4,0,2) call=call(D,0@1~3,5,6,0,3)	queued
+ipc-admission-3.4	fixture=ipc do=call(A,0@1~1,1,2,0,1);call(B,0@1~2,3,4,0,2);call(D,0@1~3,5,6,0,3) call=receive(S,0@1,0,3)	ok reply=1@1 badge=1 words=[1, 2] transfer=0
+ipc-admission-3.5	fixture=ipc do=call(A,0@1~1,1,2,0,1);call(B,0@1~2,3,4,0,2);call(D,0@1~3,5,6,0,3);receive(S,0@1,0,3) call=settle(A,cancelled,4)	settled
+ipc-admission-3.6	fixture=ipc do=call(A,0@1~1,1,2,0,1);call(B,0@1~2,3,4,0,2);call(D,0@1~3,5,6,0,3);receive(S,0@1,0,3);settle(A,cancelled,4) call=serving(S)	serving=none
+ipc-admission-3.7	fixture=ipc do=call(A,0@1~1,1,2,0,1);call(B,0@1~2,3,4,0,2);call(D,0@1~3,5,6,0,3);receive(S,0@1,0,3);settle(A,cancelled,4);serving(S) call=close(S,1@1)	ok
+ipc-admission-3.8	fixture=ipc do=call(A,0@1~1,1,2,0,1);call(B,0@1~2,3,4,0,2);call(D,0@1~3,5,6,0,3);receive(S,0@1,0,3);settle(A,cancelled,4);serving(S);close(S,1@1) call=reply_deleted(A,1,4)	none
+ipc-admission-3.9	fixture=ipc do=call(A,0@1~1,1,2,0,1);call(B,0@1~2,3,4,0,2);call(D,0@1~3,5,6,0,3);receive(S,0@1,0,3);settle(A,cancelled,4);serving(S);close(S,1@1);reply_deleted(A,1,4) call=receive(S,0@1,0,4)	ok reply=1@2 badge=2 words=[3, 4] transfer=0
+ipc-admission-3.10	fixture=ipc do=call(A,0@1~1,1,2,0,1);call(B,0@1~2,3,4,0,2);call(D,0@1~3,5,6,0,3);receive(S,0@1,0,3);settle(A,cancelled,4);serving(S);close(S,1@1);reply_deleted(A,1,4);receive(S,0@1,0,4) call=state(D)	queued
+# ipc-admission-4: src/ipc/tests/admission.rs:112, 8 cases.
+ipc-admission-4.1	fixture=ipc do=- call=derive(A,0@1,grant,1)	handle=1@1
+ipc-admission-4.2	fixture=ipc do=derive(A,0@1,grant,1) call=call(A,1@1,0,0,0,1)	err=PermissionDenied
+ipc-admission-4.3	fixture=ipc do=derive(A,0@1,grant,1);call(A,1@1,0,0,0,1) call=install(A,3,E,endpoint,receive)	handle=3@1
+ipc-admission-4.4	fixture=ipc do=derive(A,0@1,grant,1);call(A,1@1,0,0,0,1);install(A,3,E,endpoint,receive) call=receive(A,3@1,0,1)	err=NotReceiver
+ipc-admission-4.5	fixture=ipc do=derive(A,0@1,grant,1);call(A,1@1,0,0,0,1);install(A,3,E,endpoint,receive);receive(A,3@1,0,1) call=install(S,3,E,endpoint,send)	handle=3@1
+ipc-admission-4.6	fixture=ipc do=derive(A,0@1,grant,1);call(A,1@1,0,0,0,1);install(A,3,E,endpoint,receive);receive(A,3@1,0,1);install(S,3,E,endpoint,send) call=call(S,3@1,0,0,0,1)	err=SelfCall
+ipc-admission-4.7	fixture=ipc do=derive(A,0@1,grant,1);call(A,1@1,0,0,0,1);install(A,3,E,endpoint,receive);receive(A,3@1,0,1);install(S,3,E,endpoint,send);call(S,3@1,0,0,0,1) call=state(A)	none
+ipc-admission-4.8	fixture=ipc do=derive(A,0@1,grant,1);call(A,1@1,0,0,0,1);install(A,3,E,endpoint,receive);receive(A,3@1,0,1);install(S,3,E,endpoint,send);call(S,3@1,0,0,0,1);state(A) call=idle(E)	idle
+# ipc-admission-5: src/ipc/tests/admission.rs:142, 8 cases.
+ipc-admission-5.1	fixture=ipc do=- call=add(O,B,A)	object=3:1:1
+ipc-admission-5.2	fixture=ipc do=add(O,B,A) call=add(O,A,S)	object=3:2:1
+ipc-admission-5.3	fixture=ipc do=add(O,B,A);add(O,A,S) call=call(A,4@1,0,0,0,1)	queued
+ipc-admission-5.4	fixture=ipc do=add(O,B,A);add(O,A,S);call(A,4@1,0,0,0,1) call=call(B,0@1,0,0,0,2)	queued
+ipc-admission-5.5	fixture=ipc do=add(O,B,A);add(O,A,S);call(A,4@1,0,0,0,1);call(B,0@1,0,0,0,2) call=call(S,4@1,0,0,0,3)	err=Cycle
+ipc-admission-5.6	fixture=ipc do=add(O,B,A);add(O,A,S);call(A,4@1,0,0,0,1);call(B,0@1,0,0,0,2);call(S,4@1,0,0,0,3) call=state(A)	queued
+ipc-admission-5.7	fixture=ipc do=add(O,B,A);add(O,A,S);call(A,4@1,0,0,0,1);call(B,0@1,0,0,0,2);call(S,4@1,0,0,0,3);state(A) call=state(B)	queued
+ipc-admission-5.8	fixture=ipc do=add(O,B,A);add(O,A,S);call(A,4@1,0,0,0,1);call(B,0@1,0,0,0,2);call(S,4@1,0,0,0,3);state(A);state(B) call=state(S)	none
+# ipc-admission-6: src/ipc/tests/admission.rs:163, 8 cases.
+ipc-admission-6.1	fixture=ipc do=- call=reply_generation(A,18446744073709551614)	ok
+ipc-admission-6.2	fixture=ipc do=reply_generation(A,18446744073709551614) call=call(A,0@1,0,0,0,1)	queued
+ipc-admission-6.3	fixture=ipc do=reply_generation(A,18446744073709551614);call(A,0@1,0,0,0,1) call=receive(S,0@1,0,1)	ok reply=1@1 badge=0 words=[0, 0] transfer=0
+ipc-admission-6.4	fixture=ipc do=reply_generation(A,18446744073709551614);call(A,0@1,0,0,0,1);receive(S,0@1,0,1) call=badge(S,1)	badge=18446744073709551614
+ipc-admission-6.5	fixture=ipc do=reply_generation(A,18446744073709551614);call(A,0@1,0,0,0,1);receive(S,0@1,0,1);badge(S,1) call=reply(S,1@1,0,0,2)	ok
+ipc-admission-6.6	fixture=ipc do=reply_generation(A,18446744073709551614);call(A,0@1,0,0,0,1);receive(S,0@1,0,1);badge(S,1);reply(S,1@1,0,0,2) call=generation(A)	generation=18446744073709551615
+ipc-admission-6.7	fixture=ipc do=reply_generation(A,18446744073709551614);call(A,0@1,0,0,0,1);receive(S,0@1,0,1);badge(S,1);reply(S,1@1,0,0,2);generation(A) call=call(A,0@1,0,0,0,3)	err=ReplyExhausted
+ipc-admission-6.8	fixture=ipc do=reply_generation(A,18446744073709551614);call(A,0@1,0,0,0,1);receive(S,0@1,0,1);badge(S,1);reply(S,1@1,0,0,2);generation(A);call(A,0@1,0,0,0,3) call=call(B,0@1,0,0,0,3)	queued
+# ipc-admission-7: src/ipc/tests/admission.rs:188, 3 cases.
+ipc-admission-7.1	fixture=ipc do=- call=init_endpoint(3:1:1,9:1:1)	err=WrongPool
+ipc-admission-7.2	fixture=ipc do=init_endpoint(3:1:1,9:1:1) call=settle(9:1:1,cancelled,1)	err=WrongPool
+ipc-admission-7.3	fixture=ipc do=init_endpoint(3:1:1,9:1:1);settle(9:1:1,cancelled,1) call=idle(E)	idle
+# ipc-closure-1: src/ipc/tests/closure.rs:4, 40 cases.
+ipc-closure-1.1	fixture=ipc do=- call=call(A,0@1~1,1,2,10,1)	queued
+ipc-closure-1.2	fixture=ipc do=call(A,0@1~1,1,2,10,1) call=drain(E,9)	drained bound=2:3:1
+ipc-closure-1.3	fixture=ipc do=call(A,0@1~1,1,2,10,1);drain(E,9) call=result(A)	PeerClosed
+ipc-closure-1.4	fixture=ipc do=call(A,0@1~1,1,2,10,1);drain(E,9);result(A) call=settle(A,timeout,20)	none
+ipc-closure-1.5	fixture=ipc do=call(A,0@1~1,1,2,10,1);drain(E,9);result(A);settle(A,timeout,20) call=result(A)	PeerClosed
+ipc-closure-1.6	fixture=ipc do=- call=call(A,0@1~1,1,2,10,1)	queued
+ipc-closure-1.7	fixture=ipc do=call(A,0@1~1,1,2,10,1) call=settle(A,timeout,10)	settled
+ipc-closure-1.8	fixture=ipc do=call(A,0@1~1,1,2,10,1);settle(A,timeout,10) call=drain(E,10)	drained bound=2:3:1
+ipc-closure-1.9	fixture=ipc do=call(A,0@1~1,1,2,10,1);settle(A,timeout,10);drain(E,10) call=result(A)	Timeout
+ipc-closure-1.10	fixture=ipc do=call(A,0@1~1,1,2,10,1);settle(A,timeout,10);drain(E,10);result(A) call=settle(A,timeout,20)	none
+ipc-closure-1.11	fixture=ipc do=call(A,0@1~1,1,2,10,1);settle(A,timeout,10);drain(E,10);result(A);settle(A,timeout,20) call=result(A)	Timeout
+ipc-closure-1.12	fixture=ipc do=- call=call(A,0@1~1,1,2,10,1)	queued
+ipc-closure-1.13	fixture=ipc do=call(A,0@1~1,1,2,10,1) call=settle(A,timeout,11)	settled
+ipc-closure-1.14	fixture=ipc do=call(A,0@1~1,1,2,10,1);settle(A,timeout,11) call=drain(E,11)	drained bound=2:3:1
+ipc-closure-1.15	fixture=ipc do=call(A,0@1~1,1,2,10,1);settle(A,timeout,11);drain(E,11) call=result(A)	Timeout
+ipc-closure-1.16	fixture=ipc do=call(A,0@1~1,1,2,10,1);settle(A,timeout,11);drain(E,11);result(A) call=settle(A,timeout,20)	none
+ipc-closure-1.17	fixture=ipc do=call(A,0@1~1,1,2,10,1);settle(A,timeout,11);drain(E,11);result(A);settle(A,timeout,20) call=result(A)	Timeout
+ipc-closure-1.18	fixture=ipc do=- call=call(A,0@1~1,1,2,10,1)	queued
+ipc-closure-1.19	fixture=ipc do=call(A,0@1~1,1,2,10,1) call=receive(S,0@1,0,2)	ok reply=1@1 badge=1 words=[1, 2] transfer=0
+ipc-closure-1.20	fixture=ipc do=call(A,0@1~1,1,2,10,1);receive(S,0@1,0,2) call=drain(E,9)	drained bound=2:3:1
+ipc-closure-1.21	fixture=ipc do=call(A,0@1~1,1,2,10,1);receive(S,0@1,0,2);drain(E,9) call=result(A)	PeerClosed
+ipc-closure-1.22	fixture=ipc do=call(A,0@1~1,1,2,10,1);receive(S,0@1,0,2);drain(E,9);result(A) call=settle(A,timeout,20)	none
+ipc-closure-1.23	fixture=ipc do=call(A,0@1~1,1,2,10,1);receive(S,0@1,0,2);drain(E,9);result(A);settle(A,timeout,20) call=reply(S,1@1,3,4,20)	err=ReplyGone
+ipc-closure-1.24	fixture=ipc do=call(A,0@1~1,1,2,10,1);receive(S,0@1,0,2);drain(E,9);result(A);settle(A,timeout,20);reply(S,1@1,3,4,20) call=result(A)	PeerClosed
+ipc-closure-1.25	fixture=ipc do=- call=call(A,0@1~1,1,2,10,1)	queued
+ipc-closure-1.26	fixture=ipc do=call(A,0@1~1,1,2,10,1) call=receive(S,0@1,0,2)	ok reply=1@1 badge=1 words=[1, 2] transfer=0
+ipc-closure-1.27	fixture=ipc do=call(A,0@1~1,1,2,10,1);receive(S,0@1,0,2) call=settle(A,timeout,10)	settled
+ipc-closure-1.28	fixture=ipc do=call(A,0@1~1,1,2,10,1);receive(S,0@1,0,2);settle(A,timeout,10) call=drain(E,10)	drained bound=2:3:1
+ipc-closure-1.29	fixture=ipc do=call(A,0@1~1,1,2,10,1);receive(S,0@1,0,2);settle(A,timeout,10);drain(E,10) call=result(A)	Timeout
+ipc-closure-1.30	fixture=ipc do=call(A,0@1~1,1,2,10,1);receive(S,0@1,0,2);settle(A,timeout,10);drain(E,10);result(A) call=settle(A,timeout,20)	none
+ipc-closure-1.31	fixture=ipc do=call(A,0@1~1,1,2,10,1);receive(S,0@1,0,2);settle(A,timeout,10);drain(E,10);result(A);settle(A,timeout,20) call=reply(S,1@1,3,4,20)	err=ReplyGone
+ipc-closure-1.32	fixture=ipc do=call(A,0@1~1,1,2,10,1);receive(S,0@1,0,2);settle(A,timeout,10);drain(E,10);result(A);settle(A,timeout,20);reply(S,1@1,3,4,20) call=result(A)	Timeout
+ipc-closure-1.33	fixture=ipc do=- call=call(A,0@1~1,1,2,10,1)	queued
+ipc-closure-1.34	fixture=ipc do=call(A,0@1~1,1,2,10,1) call=receive(S,0@1,0,2)	ok reply=1@1 badge=1 words=[1, 2] transfer=0
+ipc-closure-1.35	fixture=ipc do=call(A,0@1~1,1,2,10,1);receive(S,0@1,0,2) call=settle(A,timeout,11)	settled
+ipc-closure-1.36	fixture=ipc do=call(A,0@1~1,1,2,10,1);receive(S,0@1,0,2);settle(A,timeout,11) call=drain(E,11)	drained bound=2:3:1
+ipc-closure-1.37	fixture=ipc do=call(A,0@1~1,1,2,10,1);receive(S,0@1,0,2);settle(A,timeout,11);drain(E,11) call=result(A)	Timeout
+ipc-closure-1.38	fixture=ipc do=call(A,0@1~1,1,2,10,1);receive(S,0@1,0,2);settle(A,timeout,11);drain(E,11);result(A) call=settle(A,timeout,20)	none
+ipc-closure-1.39	fixture=ipc do=call(A,0@1~1,1,2,10,1);receive(S,0@1,0,2);settle(A,timeout,11);drain(E,11);result(A);settle(A,timeout,20) call=reply(S,1@1,3,4,20)	err=ReplyGone
+ipc-closure-1.40	fixture=ipc do=call(A,0@1~1,1,2,10,1);receive(S,0@1,0,2);settle(A,timeout,11);drain(E,11);result(A);settle(A,timeout,20);reply(S,1@1,3,4,20) call=result(A)	Timeout
+# ipc-closure-2: src/ipc/tests/closure.rs:37, 11 cases.
+ipc-closure-2.1	fixture=ipc do=- call=add(R,D,A)	object=3:1:1
+ipc-closure-2.2	fixture=ipc do=add(R,D,A) call=receive(S,0@1,10,1)	blocked
+ipc-closure-2.3	fixture=ipc do=add(R,D,A);receive(S,0@1,10,1) call=call(A,4@1~2,3,4,12,2)	queued
+ipc-closure-2.4	fixture=ipc do=add(R,D,A);receive(S,0@1,10,1);call(A,4@1~2,3,4,12,2) call=drain(E,9)	drained bound=2:3:1
+ipc-closure-2.5	fixture=ipc do=add(R,D,A);receive(S,0@1,10,1);call(A,4@1~2,3,4,12,2);drain(E,9) call=received(S)	PeerClosed
+ipc-closure-2.6	fixture=ipc do=add(R,D,A);receive(S,0@1,10,1);call(A,4@1~2,3,4,12,2);drain(E,9);received(S) call=run(S)	ready
+ipc-closure-2.7	fixture=ipc do=add(R,D,A);receive(S,0@1,10,1);call(A,4@1~2,3,4,12,2);drain(E,9);received(S);run(S) call=state(A)	queued
+ipc-closure-2.8	fixture=ipc do=add(R,D,A);receive(S,0@1,10,1);call(A,4@1~2,3,4,12,2);drain(E,9);received(S);run(S);state(A) call=has_call(3:1:1)	has_call=true
+ipc-closure-2.9	fixture=ipc do=add(R,D,A);receive(S,0@1,10,1);call(A,4@1~2,3,4,12,2);drain(E,9);received(S);run(S);state(A);has_call(3:1:1) call=settle(S,timeout,10)	none
+ipc-closure-2.10	fixture=ipc do=add(R,D,A);receive(S,0@1,10,1);call(A,4@1~2,3,4,12,2);drain(E,9);received(S);run(S);state(A);has_call(3:1:1);settle(S,timeout,10) call=received(S)	PeerClosed
+ipc-closure-2.11	fixture=ipc do=add(R,D,A);receive(S,0@1,10,1);call(A,4@1~2,3,4,12,2);drain(E,9);received(S);run(S);state(A);has_call(3:1:1);settle(S,timeout,10);received(S) call=state(A)	queued
+# ipc-closure-3: src/ipc/tests/closure.rs:62, 5 cases.
+ipc-closure-3.1	fixture=ipc do=- call=call(A,0@1~1,1,2,10,5)	queued
+ipc-closure-3.2	fixture=ipc do=call(A,0@1~1,1,2,10,5) call=drain_step(9:0:1,5)	err=WrongPool
+ipc-closure-3.3	fixture=ipc do=call(A,0@1~1,1,2,10,5);drain_step(9:0:1,5) call=state(A)	queued
+ipc-closure-3.4	fixture=ipc do=call(A,0@1~1,1,2,10,5);drain_step(9:0:1,5);state(A) call=drain(E,9)	drained bound=2:3:1
+ipc-closure-3.5	fixture=ipc do=call(A,0@1~1,1,2,10,5);drain_step(9:0:1,5);state(A);drain(E,9) call=result(A)	PeerClosed
+# ipc-closure-4: src/ipc/tests/closure.rs:99, 13 cases.
+ipc-closure-4.1	fixture=ipc do=- call=call(A,0@1~1,1,2,10,1)	queued
+ipc-closure-4.2	fixture=ipc do=call(A,0@1~1,1,2,10,1) call=receive(S,0@1,0,2)	ok reply=1@1 badge=1 words=[1, 2] transfer=0
+ipc-closure-4.3	fixture=ipc do=call(A,0@1~1,1,2,10,1);receive(S,0@1,0,2) call=reply(S,1@1,3,4,3)	ok
+ipc-closure-4.4	fixture=ipc do=call(A,0@1~1,1,2,10,1);receive(S,0@1,0,2);reply(S,1@1,3,4,3) call=result(A)	reply [3, 4]
+ipc-closure-4.5	fixture=ipc do=call(A,0@1~1,1,2,10,1);receive(S,0@1,0,2);reply(S,1@1,3,4,3);result(A) call=drain(E,4)	drained bound=2:3:1
+ipc-closure-4.6	fixture=ipc do=call(A,0@1~1,1,2,10,1);receive(S,0@1,0,2);reply(S,1@1,3,4,3);result(A);drain(E,4) call=result(A)	reply [3, 4]
+ipc-closure-4.7	fixture=ipc do=call(A,0@1~1,1,2,10,1);receive(S,0@1,0,2);reply(S,1@1,3,4,3);result(A);drain(E,4);result(A) call=release(E)	ok
+ipc-closure-4.8	fixture=ipc do=- call=call(A,0@1~1,1,2,10,1)	queued
+ipc-closure-4.9	fixture=ipc do=call(A,0@1~1,1,2,10,1) call=settle(A,cancelled,3)	settled
+ipc-closure-4.10	fixture=ipc do=call(A,0@1~1,1,2,10,1);settle(A,cancelled,3) call=drain(E,4)	drained bound=2:3:1
+ipc-closure-4.11	fixture=ipc do=call(A,0@1~1,1,2,10,1);settle(A,cancelled,3);drain(E,4) call=state(A)	none
+ipc-closure-4.12	fixture=ipc do=call(A,0@1~1,1,2,10,1);settle(A,cancelled,3);drain(E,4);state(A) call=registers(A)	none
+ipc-closure-4.13	fixture=ipc do=call(A,0@1~1,1,2,10,1);settle(A,cancelled,3);drain(E,4);state(A);registers(A) call=release(E)	ok
+# ipc-lifetime-1: src/ipc/tests/lifetime.rs:4, 10 cases.
+ipc-lifetime-1.1	fixture=ipc do=- call=call(A,0@1~1,1,2,0,1)	queued
+ipc-lifetime-1.2	fixture=ipc do=call(A,0@1~1,1,2,0,1) call=receive(S,0@1,0,2)	ok reply=1@1 badge=1 words=[1, 2] transfer=0
+ipc-lifetime-1.3	fixture=ipc do=call(A,0@1~1,1,2,0,1);receive(S,0@1,0,2) call=call(B,0@1~2,3,4,0,3)	queued
+ipc-lifetime-1.4	fixture=ipc do=call(A,0@1~1,1,2,0,1);receive(S,0@1,0,2);call(B,0@1~2,3,4,0,3) call=drain_step(E,4)	more
+ipc-lifetime-1.5	fixture=ipc do=call(A,0@1~1,1,2,0,1);receive(S,0@1,0,2);call(B,0@1~2,3,4,0,3);drain_step(E,4) call=result(B)	PeerClosed
+ipc-lifetime-1.6	fixture=ipc do=call(A,0@1~1,1,2,0,1);receive(S,0@1,0,2);call(B,0@1~2,3,4,0,3);drain_step(E,4);result(B) call=drain_step(E,4)	more
+ipc-lifetime-1.7	fixture=ipc do=call(A,0@1~1,1,2,0,1);receive(S,0@1,0,2);call(B,0@1~2,3,4,0,3);drain_step(E,4);result(B);drain_step(E,4) call=result(A)	PeerClosed
+ipc-lifetime-1.8	fixture=ipc do=call(A,0@1~1,1,2,0,1);receive(S,0@1,0,2);call(B,0@1~2,3,4,0,3);drain_step(E,4);result(B);drain_step(E,4);result(A) call=drain_step(E,4)	drained bound=2:3:1
+ipc-lifetime-1.9	fixture=ipc do=call(A,0@1~1,1,2,0,1);receive(S,0@1,0,2);call(B,0@1~2,3,4,0,3);drain_step(E,4);result(B);drain_step(E,4);result(A);drain_step(E,4) call=release(E)	ok
+ipc-lifetime-1.10	fixture=ipc do=call(A,0@1~1,1,2,0,1);receive(S,0@1,0,2);call(B,0@1~2,3,4,0,3);drain_step(E,4);result(B);drain_step(E,4);result(A);drain_step(E,4);release(E) call=reply(S,1@1,5,6,4)	err=ReplyGone
+# ipc-lifetime-2: src/ipc/tests/lifetime.rs:35, 15 cases.
+ipc-lifetime-2.1	fixture=ipc do=- call=call(A,0@1~1,1,2,0,1)	queued
+ipc-lifetime-2.2	fixture=ipc do=call(A,0@1~1,1,2,0,1) call=receive(S,0@1,0,2)	ok reply=1@1 badge=1 words=[1, 2] transfer=0
+ipc-lifetime-2.3	fixture=ipc do=call(A,0@1~1,1,2,0,1);receive(S,0@1,0,2) call=source(S)	source=2:1:1 depth=1
+ipc-lifetime-2.4	fixture=ipc do=call(A,0@1~1,1,2,0,1);receive(S,0@1,0,2);source(S) call=settle(A,cancelled,3)	settled
+ipc-lifetime-2.5	fixture=ipc do=call(A,0@1~1,1,2,0,1);receive(S,0@1,0,2);source(S);settle(A,cancelled,3) call=source(S)	source=none
+ipc-lifetime-2.6	fixture=ipc do=call(A,0@1~1,1,2,0,1);receive(S,0@1,0,2);source(S);settle(A,cancelled,3);source(S) call=reply(S,1@1,3,4,3)	err=ReplyGone
+ipc-lifetime-2.7	fixture=ipc do=call(A,0@1~1,1,2,0,1);receive(S,0@1,0,2);source(S);settle(A,cancelled,3);source(S);reply(S,1@1,3,4,3) call=reap(A,3)	ok
+ipc-lifetime-2.8	fixture=ipc do=call(A,0@1~1,1,2,0,1);receive(S,0@1,0,2);source(S);settle(A,cancelled,3);source(S);reply(S,1@1,3,4,3);reap(A,3) call=reply(S,1@1,3,4,3)	err=StaleReference
+ipc-lifetime-2.9	fixture=ipc do=call(A,0@1~1,1,2,0,1);receive(S,0@1,0,2);source(S);settle(A,cancelled,3);source(S);reply(S,1@1,3,4,3);reap(A,3);reply(S,1@1,3,4,3) call=call(B,0@1~2,5,6,0,4)	queued
+ipc-lifetime-2.10	fixture=ipc do=call(A,0@1~1,1,2,0,1);receive(S,0@1,0,2);source(S);settle(A,cancelled,3);source(S);reply(S,1@1,3,4,3);reap(A,3);reply(S,1@1,3,4,3);call(B,0@1~2,5,6,0,4) call=settle(S,cancelled,5)	none
+ipc-lifetime-2.11	fixture=ipc do=call(A,0@1~1,1,2,0,1);receive(S,0@1,0,2);source(S);settle(A,cancelled,3);source(S);reply(S,1@1,3,4,3);reap(A,3);reply(S,1@1,3,4,3);call(B,0@1~2,5,6,0,4);settle(S,cancelled,5) call=drain(E,5)	drained bound=2:3:1
+ipc-lifetime-2.12	fixture=ipc do=call(A,0@1~1,1,2,0,1);receive(S,0@1,0,2);source(S);settle(A,cancelled,3);source(S);reply(S,1@1,3,4,3);reap(A,3);reply(S,1@1,3,4,3);call(B,0@1~2,5,6,0,4);settle(S,cancelled,5);drain(E,5) call=result(B)	PeerClosed
+ipc-lifetime-2.13	fixture=ipc do=call(A,0@1~1,1,2,0,1);receive(S,0@1,0,2);source(S);settle(A,cancelled,3);source(S);reply(S,1@1,3,4,3);reap(A,3);reply(S,1@1,3,4,3);call(B,0@1~2,5,6,0,4);settle(S,cancelled,5);drain(E,5);result(B) call=reap(S,5)	ok
+ipc-lifetime-2.14	fixture=ipc do=call(A,0@1~1,1,2,0,1);receive(S,0@1,0,2);source(S);settle(A,cancelled,3);source(S);reply(S,1@1,3,4,3);reap(A,3);reply(S,1@1,3,4,3);call(B,0@1~2,5,6,0,4);settle(S,cancelled,5);drain(E,5);result(B);reap(S,5) call=call(D,0@1,0,0,0,5)	PeerClosed
+ipc-lifetime-2.15	fixture=ipc do=call(A,0@1~1,1,2,0,1);receive(S,0@1,0,2);source(S);settle(A,cancelled,3);source(S);reply(S,1@1,3,4,3);reap(A,3);reply(S,1@1,3,4,3);call(B,0@1~2,5,6,0,4);settle(S,cancelled,5);drain(E,5);result(B);reap(S,5);call(D,0@1,0,0,0,5) call=state(D)	none
+# ipc-lifetime-3: src/ipc/tests/lifetime.rs:67, 7 cases.
+ipc-lifetime-3.1	fixture=ipc do=- call=receive(S,0@1,0,1)	blocked
+ipc-lifetime-3.2	fixture=ipc do=receive(S,0@1,0,1) call=drain(E,2)	drained bound=2:3:1
+ipc-lifetime-3.3	fixture=ipc do=receive(S,0@1,0,1);drain(E,2) call=received(S)	PeerClosed
+ipc-lifetime-3.4	fixture=ipc do=receive(S,0@1,0,1);drain(E,2);received(S) call=release(E)	ok
+ipc-lifetime-3.5	fixture=ipc do=receive(S,0@1,0,1);drain(E,2);received(S);release(E) call=add(R,S,A)	object=3:0:2
+ipc-lifetime-3.6	fixture=ipc do=receive(S,0@1,0,1);drain(E,2);received(S);release(E);add(R,S,A) call=call(A,0@1,0,0,0,3)	err=StaleReference
+ipc-lifetime-3.7	fixture=ipc do=receive(S,0@1,0,1);drain(E,2);received(S);release(E);add(R,S,A);call(A,0@1,0,0,0,3) call=call(A,4@1~3,7,8,0,3)	queued
+# ipc-lifetime-4: src/ipc/tests/lifetime.rs:94, 7 cases.
+ipc-lifetime-4.1	fixture=ipc do=- call=add(O,D,-)	object=3:1:1
+ipc-lifetime-4.2	fixture=ipc do=add(O,D,-) call=receive(S,0@1,0,1)	blocked
+ipc-lifetime-4.3	fixture=ipc do=add(O,D,-);receive(S,0@1,0,1) call=receive(D,3@1,0,2)	blocked
+ipc-lifetime-4.4	fixture=ipc do=add(O,D,-);receive(S,0@1,0,1);receive(D,3@1,0,2) call=call(A,0@1~12,13,14,0,2)	delivered
+ipc-lifetime-4.5	fixture=ipc do=add(O,D,-);receive(S,0@1,0,1);receive(D,3@1,0,2);call(A,0@1~12,13,14,0,2) call=received(S)	ok reply=1@1 badge=12 words=[13, 14] transfer=0
+ipc-lifetime-4.6	fixture=ipc do=add(O,D,-);receive(S,0@1,0,1);receive(D,3@1,0,2);call(A,0@1~12,13,14,0,2);received(S) call=reply(S,1@1,15,16,3)	ok
+ipc-lifetime-4.7	fixture=ipc do=add(O,D,-);receive(S,0@1,0,1);receive(D,3@1,0,2);call(A,0@1~12,13,14,0,2);received(S);reply(S,1@1,15,16,3) call=result(A)	reply [15, 16]
+# ipc-lifetime-6: src/ipc/tests/lifetime.rs:148, 8 cases.
+ipc-lifetime-6.1	fixture=ipc do=- call=call(A,0@1~1,1,2,0,1)	queued
+ipc-lifetime-6.2	fixture=ipc do=call(A,0@1~1,1,2,0,1) call=settle(A,cancelled,2)	settled
+ipc-lifetime-6.3	fixture=ipc do=call(A,0@1~1,1,2,0,1);settle(A,cancelled,2) call=reap(A,2)	ok
+ipc-lifetime-6.4	fixture=ipc do=call(A,0@1~1,1,2,0,1);settle(A,cancelled,2);reap(A,2) call=respawn(A)	ok
+ipc-lifetime-6.5	fixture=ipc do=call(A,0@1~1,1,2,0,1);settle(A,cancelled,2);reap(A,2);respawn(A) call=install(A,0,E,endpoint,send+grant)	handle=0@1
+ipc-lifetime-6.6	fixture=ipc do=call(A,0@1~1,1,2,0,1);settle(A,cancelled,2);reap(A,2);respawn(A);install(A,0,E,endpoint,send+grant) call=call(A,0@1~2,3,4,0,3)	queued
+ipc-lifetime-6.7	fixture=ipc do=call(A,0@1~1,1,2,0,1);settle(A,cancelled,2);reap(A,2);respawn(A);install(A,0,E,endpoint,send+grant);call(A,0@1~2,3,4,0,3) call=settle(2:1:1,cancelled,4)	err=StaleReference
+ipc-lifetime-6.8	fixture=ipc do=call(A,0@1~1,1,2,0,1);settle(A,cancelled,2);reap(A,2);respawn(A);install(A,0,E,endpoint,send+grant);call(A,0@1~2,3,4,0,3);settle(2:1:1,cancelled,4) call=state(A)	queued
+# ipc-ordering-1: src/ipc/tests/ordering.rs:4, 7 cases.
+ipc-ordering-1.1	fixture=ipc do=- call=receive(S,0@1,10,1)	blocked
+ipc-ordering-1.2	fixture=ipc do=receive(S,0@1,10,1) call=settle(S,timeout,10)	settled
+ipc-ordering-1.3	fixture=ipc do=receive(S,0@1,10,1);settle(S,timeout,10) call=received(S)	Timeout
+ipc-ordering-1.4	fixture=ipc do=receive(S,0@1,10,1);settle(S,timeout,10);received(S) call=run(S)	ready
+ipc-ordering-1.5	fixture=ipc do=receive(S,0@1,10,1);settle(S,timeout,10);received(S);run(S) call=call(A,0@1~1,1,2,10,10)	Timeout
+ipc-ordering-1.6	fixture=ipc do=receive(S,0@1,10,1);settle(S,timeout,10);received(S);run(S);call(A,0@1~1,1,2,10,10) call=state(A)	none
+ipc-ordering-1.7	fixture=ipc do=receive(S,0@1,10,1);settle(S,timeout,10);received(S);run(S);call(A,0@1~1,1,2,10,10);state(A) call=idle(E)	idle
+# ipc-ordering-2: src/ipc/tests/ordering.rs:22, 10 cases.
+ipc-ordering-2.1	fixture=ipc do=- call=call(A,0@1~1,1,2,10,1)	queued
+ipc-ordering-2.2	fixture=ipc do=call(A,0@1~1,1,2,10,1) call=receive(S,0@1,0,2)	ok reply=1@1 badge=1 words=[1, 2] transfer=0
+ipc-ordering-2.3	fixture=ipc do=call(A,0@1~1,1,2,10,1);receive(S,0@1,0,2) call=settle(A,timeout,10)	settled
+ipc-ordering-2.4	fixture=ipc do=call(A,0@1~1,1,2,10,1);receive(S,0@1,0,2);settle(A,timeout,10) call=reply(S,1@1,3,4,10)	err=ReplyGone
+ipc-ordering-2.5	fixture=ipc do=call(A,0@1~1,1,2,10,1);receive(S,0@1,0,2);settle(A,timeout,10);reply(S,1@1,3,4,10) call=call(A,0@1~2,5,6,0,11)	queued
+ipc-ordering-2.6	fixture=ipc do=call(A,0@1~1,1,2,10,1);receive(S,0@1,0,2);settle(A,timeout,10);reply(S,1@1,3,4,10);call(A,0@1~2,5,6,0,11) call=receive(S,0@1,0,12,3,2)	ok reply=3@1 badge=2 words=[5, 6] transfer=0
+ipc-ordering-2.7	fixture=ipc do=call(A,0@1~1,1,2,10,1);receive(S,0@1,0,2);settle(A,timeout,10);reply(S,1@1,3,4,10);call(A,0@1~2,5,6,0,11);receive(S,0@1,0,12,3,2) call=reply(S,1@1,7,8,13)	err=ReplyGone
+ipc-ordering-2.8	fixture=ipc do=call(A,0@1~1,1,2,10,1);receive(S,0@1,0,2);settle(A,timeout,10);reply(S,1@1,3,4,10);call(A,0@1~2,5,6,0,11);receive(S,0@1,0,12,3,2);reply(S,1@1,7,8,13) call=state(A)	delivered
+ipc-ordering-2.9	fixture=ipc do=call(A,0@1~1,1,2,10,1);receive(S,0@1,0,2);settle(A,timeout,10);reply(S,1@1,3,4,10);call(A,0@1~2,5,6,0,11);receive(S,0@1,0,12,3,2);reply(S,1@1,7,8,13);state(A) call=reply(S,3@1,9,10,13)	ok
+ipc-ordering-2.10	fixture=ipc do=call(A,0@1~1,1,2,10,1);receive(S,0@1,0,2);settle(A,timeout,10);reply(S,1@1,3,4,10);call(A,0@1~2,5,6,0,11);receive(S,0@1,0,12,3,2);reply(S,1@1,7,8,13);state(A);reply(S,3@1,9,10,13) call=result(A)	reply [9, 10]
+# ipc-ordering-3: src/ipc/tests/ordering.rs:54, 10 cases.
+ipc-ordering-3.1	fixture=ipc do=- call=call(A,0@1~1,1,2,0,1)	queued
+ipc-ordering-3.2	fixture=ipc do=call(A,0@1~1,1,2,0,1) call=receive(S,0@1,0,2)	ok reply=1@1 badge=1 words=[1, 2] transfer=0
+ipc-ordering-3.3	fixture=ipc do=call(A,0@1~1,1,2,0,1);receive(S,0@1,0,2) call=reply(D,1@1,3,4,3)	err=NoCapability
+ipc-ordering-3.4	fixture=ipc do=call(A,0@1~1,1,2,0,1);receive(S,0@1,0,2);reply(D,1@1,3,4,3) call=reply(S,0@0,3,4,3)	err=StaleHandle
+ipc-ordering-3.5	fixture=ipc do=call(A,0@1~1,1,2,0,1);receive(S,0@1,0,2);reply(D,1@1,3,4,3);reply(S,0@0,3,4,3) call=state(A)	delivered
+ipc-ordering-3.6	fixture=ipc do=call(A,0@1~1,1,2,0,1);receive(S,0@1,0,2);reply(D,1@1,3,4,3);reply(S,0@0,3,4,3);state(A) call=reply(S,1@1,5,6,3)	ok
+ipc-ordering-3.7	fixture=ipc do=call(A,0@1~1,1,2,0,1);receive(S,0@1,0,2);reply(D,1@1,3,4,3);reply(S,0@0,3,4,3);state(A);reply(S,1@1,5,6,3) call=reply(S,1@1,7,8,4)	err=NoCapability
+ipc-ordering-3.8	fixture=ipc do=call(A,0@1~1,1,2,0,1);receive(S,0@1,0,2);reply(D,1@1,3,4,3);reply(S,0@0,3,4,3);state(A);reply(S,1@1,5,6,3);reply(S,1@1,7,8,4) call=settle(A,cancelled,4)	none
+ipc-ordering-3.9	fixture=ipc do=call(A,0@1~1,1,2,0,1);receive(S,0@1,0,2);reply(D,1@1,3,4,3);reply(S,0@0,3,4,3);state(A);reply(S,1@1,5,6,3);reply(S,1@1,7,8,4);settle(A,cancelled,4) call=drain(E,99)	drained bound=2:3:1
+ipc-ordering-3.10	fixture=ipc do=call(A,0@1~1,1,2,0,1);receive(S,0@1,0,2);reply(D,1@1,3,4,3);reply(S,0@0,3,4,3);state(A);reply(S,1@1,5,6,3);reply(S,1@1,7,8,4);settle(A,cancelled,4);drain(E,99) call=result(A)	reply [5, 6]
+# ipc-ordering-4: src/ipc/tests/ordering.rs:91, 12 cases.
+ipc-ordering-4.1	fixture=ipc do=- call=call(A,0@1~1,1,2,0,1)	queued
+ipc-ordering-4.2	fixture=ipc do=call(A,0@1~1,1,2,0,1) call=settle(A,cancelled,2)	settled
+ipc-ordering-4.3	fixture=ipc do=call(A,0@1~1,1,2,0,1);settle(A,cancelled,2) call=state(A)	none
+ipc-ordering-4.4	fixture=ipc do=- call=call(A,0@1~2,3,4,10,3)	queued
+ipc-ordering-4.5	fixture=ipc do=call(A,0@1~2,3,4,10,3) call=receive(S,0@1,0,4)	ok reply=1@1 badge=2 words=[3, 4] transfer=0
+ipc-ordering-4.6	fixture=ipc do=call(A,0@1~2,3,4,10,3);receive(S,0@1,0,4) call=settle(A,cancelled,5)	settled
+ipc-ordering-4.7	fixture=ipc do=call(A,0@1~2,3,4,10,3);receive(S,0@1,0,4);settle(A,cancelled,5) call=settle(A,timeout,10)	none
+ipc-ordering-4.8	fixture=ipc do=call(A,0@1~2,3,4,10,3);receive(S,0@1,0,4);settle(A,cancelled,5);settle(A,timeout,10) call=reply(S,1@1,5,6,10)	err=ReplyGone
+ipc-ordering-4.9	fixture=ipc do=- call=call(A,0@1~3,7,8,20,11)	queued
+ipc-ordering-4.10	fixture=ipc do=call(A,0@1~3,7,8,20,11) call=settle(A,timeout,20)	settled
+ipc-ordering-4.11	fixture=ipc do=call(A,0@1~3,7,8,20,11);settle(A,timeout,20) call=settle(A,cancelled,20)	none
+ipc-ordering-4.12	fixture=ipc do=call(A,0@1~3,7,8,20,11);settle(A,timeout,20);settle(A,cancelled,20) call=result(A)	Timeout
+# ipc-ordering-5: src/ipc/tests/ordering.rs:121, 8 cases.
+ipc-ordering-5.1	fixture=ipc do=- call=call(A,0@1~1,1,2,3,1)	queued
+ipc-ordering-5.2	fixture=ipc do=call(A,0@1~1,1,2,3,1) call=settle(A,timeout,3)	settled
+ipc-ordering-5.3	fixture=ipc do=call(A,0@1~1,1,2,3,1);settle(A,timeout,3) call=receive(S,0@1,9,3)	blocked
+ipc-ordering-5.4	fixture=ipc do=call(A,0@1~1,1,2,3,1);settle(A,timeout,3);receive(S,0@1,9,3) call=call(A,0@1~2,3,4,5,4)	delivered
+ipc-ordering-5.5	fixture=ipc do=call(A,0@1~1,1,2,3,1);settle(A,timeout,3);receive(S,0@1,9,3);call(A,0@1~2,3,4,5,4) call=received(S)	ok reply=1@1 badge=2 words=[3, 4] transfer=0
+ipc-ordering-5.6	fixture=ipc do=call(A,0@1~1,1,2,3,1);settle(A,timeout,3);receive(S,0@1,9,3);call(A,0@1~2,3,4,5,4);received(S) call=settle(A,timeout,5)	settled
+ipc-ordering-5.7	fixture=ipc do=call(A,0@1~1,1,2,3,1);settle(A,timeout,3);receive(S,0@1,9,3);call(A,0@1~2,3,4,5,4);received(S);settle(A,timeout,5) call=received(S)	ok reply=1@1 badge=2 words=[3, 4] transfer=0
+ipc-ordering-5.8	fixture=ipc do=call(A,0@1~1,1,2,3,1);settle(A,timeout,3);receive(S,0@1,9,3);call(A,0@1~2,3,4,5,4);received(S);settle(A,timeout,5);received(S) call=reply(S,1@1,0,0,5)	err=ReplyGone
+# ipc-ordering-7: src/ipc/tests/ordering.rs:180, 7 cases.
+ipc-ordering-7.1	fixture=ipc do=- call=add(O,A,S)	object=3:1:1
+ipc-ordering-7.2	fixture=ipc do=add(O,A,S) call=call(A,0@1~1,1,2,5,1)	queued
+ipc-ordering-7.3	fixture=ipc do=add(O,A,S);call(A,0@1~1,1,2,5,1) call=settle(A,timeout,5)	settled
+ipc-ordering-7.4	fixture=ipc do=add(O,A,S);call(A,0@1~1,1,2,5,1);settle(A,timeout,5) call=call(S,4@1~2,3,4,0,5)	queued
+ipc-ordering-7.5	fixture=ipc do=add(O,A,S);call(A,0@1~1,1,2,5,1);settle(A,timeout,5);call(S,4@1~2,3,4,0,5) call=receive(A,3@1,0,6)	ok reply=1@1 badge=2 words=[3, 4] transfer=0
+ipc-ordering-7.6	fixture=ipc do=add(O,A,S);call(A,0@1~1,1,2,5,1);settle(A,timeout,5);call(S,4@1~2,3,4,0,5);receive(A,3@1,0,6) call=reply(A,1@1,5,6,7)	ok
+ipc-ordering-7.7	fixture=ipc do=add(O,A,S);call(A,0@1~1,1,2,5,1);settle(A,timeout,5);call(S,4@1~2,3,4,0,5);receive(A,3@1,0,6);reply(A,1@1,5,6,7) call=result(S)	reply [5, 6]
+# abi-ipc-authority-1: src/abi/ipc/tests/authority.rs:4, 3 cases.
+abi-ipc-authority-1.1	fixture=abi do=- call=call(X,0@1,18446744073709551615,9223372036854775809,0,10)	err=NoCapability
+abi-ipc-authority-1.2	fixture=abi do=call(X,0@1,18446744073709551615,9223372036854775809,0,10) call=receive(X,0@1,0,10)	err=NoCapability
+abi-ipc-authority-1.3	fixture=abi do=call(X,0@1,18446744073709551615,9223372036854775809,0,10);receive(X,0@1,0,10) call=idle(E)	idle
+# abi-ipc-authority-2: src/abi/ipc/tests/authority.rs:23, 3 cases.
+abi-ipc-authority-2.1	fixture=abi do=- call=receive(C,0@1,0,10)	err=PermissionDenied
+abi-ipc-authority-2.2	fixture=abi do=receive(C,0@1,0,10) call=call(S,0@1,18446744073709551615,9223372036854775809,0,10)	err=PermissionDenied
+abi-ipc-authority-2.3	fixture=abi do=receive(C,0@1,0,10);call(S,0@1,18446744073709551615,9223372036854775809,0,10) call=idle(E)	idle
+# abi-ipc-authority-3: src/abi/ipc/tests/authority.rs:42, 4 cases.
+# abi-ipc-authority-3 is replayed in part: its cases are the call and the receive through the thread capability; the lookup of 0@1 for the query of a thread is an operation of the lifecycle component.
+abi-ipc-authority-3.1	fixture=abi do=- call=install(C,1,2:2:1,thread,all)	handle=1@1
+abi-ipc-authority-3.2	fixture=abi do=install(C,1,2:2:1,thread,all) call=call(C,1@1,18446744073709551615,9223372036854775809,0,10)	err=WrongType
+abi-ipc-authority-3.3	fixture=abi do=install(C,1,2:2:1,thread,all);call(C,1@1,18446744073709551615,9223372036854775809,0,10) call=receive(C,1@1,0,10)	err=WrongType
+abi-ipc-authority-3.4	fixture=abi do=install(C,1,2:2:1,thread,all);call(C,1@1,18446744073709551615,9223372036854775809,0,10);receive(C,1@1,0,10) call=idle(E)	idle
+# abi-ipc-authority-4: src/abi/ipc/tests/authority.rs:69, 6 cases.
+abi-ipc-authority-4.1	fixture=abi do=- call=install(N,0,E,endpoint,receive)	handle=0@1
+abi-ipc-authority-4.2	fixture=abi do=install(N,0,E,endpoint,receive) call=receive(N,0@1,0,10)	err=NotReceiver
+abi-ipc-authority-4.3	fixture=abi do=install(N,0,E,endpoint,receive);receive(N,0@1,0,10) call=call(C,0@1,18446744073709551615,9223372036854775809,0,10)	queued
+abi-ipc-authority-4.4	fixture=abi do=install(N,0,E,endpoint,receive);receive(N,0@1,0,10);call(C,0@1,18446744073709551615,9223372036854775809,0,10) call=receive(S,0@1,0,11)	ok reply=1@1 badge=9833440827789222417 words=[18446744073709551615, 9223372036854775809] transfer=0
+abi-ipc-authority-4.5	fixture=abi do=install(N,0,E,endpoint,receive);receive(N,0@1,0,10);call(C,0@1,18446744073709551615,9223372036854775809,0,10);receive(S,0@1,0,11) call=reply(N,1@1,0,0,11)	err=NoCapability
+abi-ipc-authority-4.6	fixture=abi do=install(N,0,E,endpoint,receive);receive(N,0@1,0,10);call(C,0@1,18446744073709551615,9223372036854775809,0,10);receive(S,0@1,0,11);reply(N,1@1,0,0,11) call=state(C)	delivered
+# abi-ipc-authority-5: src/abi/ipc/tests/authority.rs:92, 3 cases.
+abi-ipc-authority-5.1	fixture=abi do=- call=reap(C,9)	ok
+abi-ipc-authority-5.2	fixture=abi do=reap(C,9) call=respawn(C)	ok
+abi-ipc-authority-5.3	fixture=abi do=reap(C,9);respawn(C) call=call(C,0@1,18446744073709551615,9223372036854775809,0,10)	err=NoCapability
+# abi-ipc-authority-6: src/abi/ipc/tests/authority.rs:142, 3 cases.
+abi-ipc-authority-6.1	fixture=abi do=- call=derive(S,4@1,send,3,9)	handle=3@1
+abi-ipc-authority-6.2	fixture=abi do=derive(S,4@1,send,3,9) call=call(S,3@1,18446744073709551615,9223372036854775809,0,10)	err=SelfCall
+abi-ipc-authority-6.3	fixture=abi do=derive(S,4@1,send,3,9);call(S,3@1,18446744073709551615,9223372036854775809,0,10) call=idle(E)	idle
+# abi-ipc-authority-7: src/abi/ipc/tests/authority.rs:157, 9 cases.
+# abi-ipc-authority-7 is replayed in part: its cases are the end of C's call with Revoked in the pending transition, the pause, the revocation, the receive that blocks and the refused call; the removal of the pause by the step that removes 1@1 is the waits component's, and the revocation's steps are the capabilities component's.
+abi-ipc-authority-7.1	fixture=abi do=- call=derive(C,0@1,send,1)	handle=1@1
+abi-ipc-authority-7.2	fixture=abi do=derive(C,0@1,send,1) call=call(C,1@1,18446744073709551615,9223372036854775809,0,10)	queued
+abi-ipc-authority-7.3	fixture=abi do=derive(C,0@1,send,1);call(C,1@1,18446744073709551615,9223372036854775809,0,10) call=settle(C,revoked:1@1,11)	settled
+abi-ipc-authority-7.4	fixture=abi do=derive(C,0@1,send,1);call(C,1@1,18446744073709551615,9223372036854775809,0,10);settle(C,revoked:1@1,11) call=result(C)	Revoked
+abi-ipc-authority-7.5	fixture=abi do=derive(C,0@1,send,1);call(C,1@1,18446744073709551615,9223372036854775809,0,10);settle(C,revoked:1@1,11);result(C) call=run(C)	blocked
+abi-ipc-authority-7.6	fixture=abi do=derive(C,0@1,send,1);call(C,1@1,18446744073709551615,9223372036854775809,0,10);settle(C,revoked:1@1,11);result(C);run(C) call=pause(C)	pause=1@1
+abi-ipc-authority-7.7	fixture=abi do=derive(C,0@1,send,1);call(C,1@1,18446744073709551615,9223372036854775809,0,10);settle(C,revoked:1@1,11);result(C);run(C);pause(C) call=revoke(S,4@1)	ok
+abi-ipc-authority-7.8	fixture=abi do=derive(C,0@1,send,1);call(C,1@1,18446744073709551615,9223372036854775809,0,10);settle(C,revoked:1@1,11);result(C);run(C);pause(C);revoke(S,4@1) call=receive(S,0@1,0,12)	blocked
+abi-ipc-authority-7.9	fixture=abi do=derive(C,0@1,send,1);call(C,1@1,18446744073709551615,9223372036854775809,0,10);settle(C,revoked:1@1,11);result(C);run(C);pause(C);revoke(S,4@1);receive(S,0@1,0,12) call=call(C,1@1,18446744073709551615,9223372036854775809,0,13)	err=NoCapability
+# abi-ipc-lifecycle-1: src/abi/ipc/tests/lifecycle.rs:4, 9 cases.
+abi-ipc-lifecycle-1.1	fixture=abi do=- call=receive(S,0@1,0,10)	blocked
+abi-ipc-lifecycle-1.2	fixture=abi do=receive(S,0@1,0,10) call=call(C,0@1,18446744073709551615,9223372036854775809,0,11)	delivered
+abi-ipc-lifecycle-1.3	fixture=abi do=receive(S,0@1,0,10);call(C,0@1,18446744073709551615,9223372036854775809,0,11) call=state(C)	delivered
+abi-ipc-lifecycle-1.4	fixture=abi do=receive(S,0@1,0,10);call(C,0@1,18446744073709551615,9223372036854775809,0,11);state(C) call=received(S)	ok reply=1@1 badge=9833440827789222417 words=[18446744073709551615, 9223372036854775809] transfer=0
+abi-ipc-lifecycle-1.5	fixture=abi do=receive(S,0@1,0,10);call(C,0@1,18446744073709551615,9223372036854775809,0,11);state(C);received(S) call=run(S)	ready
+abi-ipc-lifecycle-1.6	fixture=abi do=receive(S,0@1,0,10);call(C,0@1,18446744073709551615,9223372036854775809,0,11);state(C);received(S);run(S) call=reply(S,1@1,9,10,12)	ok
+abi-ipc-lifecycle-1.7	fixture=abi do=receive(S,0@1,0,10);call(C,0@1,18446744073709551615,9223372036854775809,0,11);state(C);received(S);run(S);reply(S,1@1,9,10,12) call=result(C)	reply [9, 10]
+abi-ipc-lifecycle-1.8	fixture=abi do=receive(S,0@1,0,10);call(C,0@1,18446744073709551615,9223372036854775809,0,11);state(C);received(S);run(S);reply(S,1@1,9,10,12);result(C) call=slot(S,1)	state=empty generation=2
+abi-ipc-lifecycle-1.9	fixture=abi do=receive(S,0@1,0,10);call(C,0@1,18446744073709551615,9223372036854775809,0,11);state(C);received(S);run(S);reply(S,1@1,9,10,12);result(C);slot(S,1) call=idle(E)	idle
+# abi-ipc-lifecycle-2: src/abi/ipc/tests/lifecycle.rs:32, 6 cases.
+abi-ipc-lifecycle-2.1	fixture=abi do=- call=call(C,0@1,18446744073709551615,9223372036854775809,0,10)	queued
+abi-ipc-lifecycle-2.2	fixture=abi do=call(C,0@1,18446744073709551615,9223372036854775809,0,10) call=receive(S,0@1,0,11)	ok reply=1@1 badge=9833440827789222417 words=[18446744073709551615, 9223372036854775809] transfer=0
+abi-ipc-lifecycle-2.3	fixture=abi do=call(C,0@1,18446744073709551615,9223372036854775809,0,10);receive(S,0@1,0,11) call=reply(S,1@1,0,18446744073709551615,12)	ok
+abi-ipc-lifecycle-2.4	fixture=abi do=call(C,0@1,18446744073709551615,9223372036854775809,0,10);receive(S,0@1,0,11);reply(S,1@1,0,18446744073709551615,12) call=result(C)	reply [0, 18446744073709551615]
+abi-ipc-lifecycle-2.5	fixture=abi do=call(C,0@1,18446744073709551615,9223372036854775809,0,10);receive(S,0@1,0,11);reply(S,1@1,0,18446744073709551615,12);result(C) call=reply(S,1@1,99,99,13)	err=NoCapability
+abi-ipc-lifecycle-2.6	fixture=abi do=call(C,0@1,18446744073709551615,9223372036854775809,0,10);receive(S,0@1,0,11);reply(S,1@1,0,18446744073709551615,12);result(C);reply(S,1@1,99,99,13) call=reply(S,1@1,99,99,14)	err=NoCapability
+# abi-ipc-lifecycle-3: src/abi/ipc/tests/lifecycle.rs:57, 7 cases.
+abi-ipc-lifecycle-3.1	fixture=abi do=- call=call(C,0@1,18446744073709551615,9223372036854775809,20,10)	queued
+abi-ipc-lifecycle-3.2	fixture=abi do=call(C,0@1,18446744073709551615,9223372036854775809,20,10) call=receive(S,0@1,0,11)	ok reply=1@1 badge=9833440827789222417 words=[18446744073709551615, 9223372036854775809] transfer=0
+abi-ipc-lifecycle-3.3	fixture=abi do=call(C,0@1,18446744073709551615,9223372036854775809,20,10);receive(S,0@1,0,11) call=settle(C,timeout,20)	settled
+abi-ipc-lifecycle-3.4	fixture=abi do=call(C,0@1,18446744073709551615,9223372036854775809,20,10);receive(S,0@1,0,11);settle(C,timeout,20) call=registers(C)	x0=Timeout x1=0 x2=0 x3=0 x4=0 x5=0
+abi-ipc-lifecycle-3.5	fixture=abi do=call(C,0@1,18446744073709551615,9223372036854775809,20,10);receive(S,0@1,0,11);settle(C,timeout,20);registers(C) call=source(S)	source=none
+abi-ipc-lifecycle-3.6	fixture=abi do=call(C,0@1,18446744073709551615,9223372036854775809,20,10);receive(S,0@1,0,11);settle(C,timeout,20);registers(C);source(S) call=reply(S,1@1,99,99,20)	err=ReplyGone
+abi-ipc-lifecycle-3.7	fixture=abi do=call(C,0@1,18446744073709551615,9223372036854775809,20,10);receive(S,0@1,0,11);settle(C,timeout,20);registers(C);source(S);reply(S,1@1,99,99,20) call=idle(E)	idle
+# abi-ipc-lifecycle-4: src/abi/ipc/tests/lifecycle.rs:70, 5 cases.
+abi-ipc-lifecycle-4.1	fixture=abi do=- call=call(C,0@1,18446744073709551615,9223372036854775809,0,10)	queued
+abi-ipc-lifecycle-4.2	fixture=abi do=call(C,0@1,18446744073709551615,9223372036854775809,0,10) call=receive(S,0@1,0,11)	ok reply=1@1 badge=9833440827789222417 words=[18446744073709551615, 9223372036854775809] transfer=0
+abi-ipc-lifecycle-4.3	fixture=abi do=call(C,0@1,18446744073709551615,9223372036854775809,0,10);receive(S,0@1,0,11) call=settle(C,cancelled,12)	settled
+abi-ipc-lifecycle-4.4	fixture=abi do=call(C,0@1,18446744073709551615,9223372036854775809,0,10);receive(S,0@1,0,11);settle(C,cancelled,12) call=registers(C)	none
+abi-ipc-lifecycle-4.5	fixture=abi do=call(C,0@1,18446744073709551615,9223372036854775809,0,10);receive(S,0@1,0,11);settle(C,cancelled,12);registers(C) call=reply(S,1@1,0,0,13)	err=ReplyGone
+# abi-ipc-lifecycle-5: src/abi/ipc/tests/lifecycle.rs:82, 5 cases.
+abi-ipc-lifecycle-5.1	fixture=abi do=- call=call(C,0@1,18446744073709551615,9223372036854775809,12,10)	queued
+abi-ipc-lifecycle-5.2	fixture=abi do=call(C,0@1,18446744073709551615,9223372036854775809,12,10) call=drain(E,11)	drained bound=2:2:1
+abi-ipc-lifecycle-5.3	fixture=abi do=call(C,0@1,18446744073709551615,9223372036854775809,12,10);drain(E,11) call=registers(C)	x0=PeerClosed x1=0 x2=0 x3=0 x4=0 x5=0
+abi-ipc-lifecycle-5.4	fixture=abi do=call(C,0@1,18446744073709551615,9223372036854775809,12,10);drain(E,11);registers(C) call=run(C)	ready
+abi-ipc-lifecycle-5.5	fixture=abi do=call(C,0@1,18446744073709551615,9223372036854775809,12,10);drain(E,11);registers(C);run(C) call=settle(C,timeout,12)	none
+# abi-ipc-lifecycle-6: src/abi/ipc/tests/lifecycle.rs:103, 9 cases.
+abi-ipc-lifecycle-6.1	fixture=abi do=- call=call(C,0@1,18446744073709551615,9223372036854775809,0,10)	queued
+abi-ipc-lifecycle-6.2	fixture=abi do=call(C,0@1,18446744073709551615,9223372036854775809,0,10) call=receive(S,0@1,0,11)	ok reply=1@1 badge=9833440827789222417 words=[18446744073709551615, 9223372036854775809] transfer=0
+abi-ipc-lifecycle-6.3	fixture=abi do=call(C,0@1,18446744073709551615,9223372036854775809,0,10);receive(S,0@1,0,11) call=reply_deleted(C,1,12)	settled
+abi-ipc-lifecycle-6.4	fixture=abi do=call(C,0@1,18446744073709551615,9223372036854775809,0,10);receive(S,0@1,0,11);reply_deleted(C,1,12) call=registers(C)	x0=PeerClosed x1=0 x2=0 x3=0 x4=0 x5=0
+abi-ipc-lifecycle-6.5	fixture=abi do=- call=call(C,0@1,18446744073709551615,9223372036854775809,12,10)	queued
+abi-ipc-lifecycle-6.6	fixture=abi do=call(C,0@1,18446744073709551615,9223372036854775809,12,10) call=receive(S,0@1,0,11)	ok reply=1@1 badge=9833440827789222417 words=[18446744073709551615, 9223372036854775809] transfer=0
+abi-ipc-lifecycle-6.7	fixture=abi do=call(C,0@1,18446744073709551615,9223372036854775809,12,10);receive(S,0@1,0,11) call=settle(C,timeout,12)	settled
+abi-ipc-lifecycle-6.8	fixture=abi do=call(C,0@1,18446744073709551615,9223372036854775809,12,10);receive(S,0@1,0,11);settle(C,timeout,12) call=reply_deleted(C,1,12)	none
+abi-ipc-lifecycle-6.9	fixture=abi do=call(C,0@1,18446744073709551615,9223372036854775809,12,10);receive(S,0@1,0,11);settle(C,timeout,12);reply_deleted(C,1,12) call=registers(C)	x0=Timeout x1=0 x2=0 x3=0 x4=0 x5=0
+# abi-ipc-lifecycle-7: src/abi/ipc/tests/lifecycle.rs:119, 10 cases.
+abi-ipc-lifecycle-7.1	fixture=abi do=- call=call(C,0@1,18446744073709551615,9223372036854775809,0,10)	queued
+abi-ipc-lifecycle-7.2	fixture=abi do=call(C,0@1,18446744073709551615,9223372036854775809,0,10) call=receive(S,0@1,0,11)	ok reply=1@1 badge=9833440827789222417 words=[18446744073709551615, 9223372036854775809] transfer=0
+abi-ipc-lifecycle-7.3	fixture=abi do=call(C,0@1,18446744073709551615,9223372036854775809,0,10);receive(S,0@1,0,11) call=reply(S,1@1,1,2,12)	ok
+abi-ipc-lifecycle-7.4	fixture=abi do=call(C,0@1,18446744073709551615,9223372036854775809,0,10);receive(S,0@1,0,11);reply(S,1@1,1,2,12) call=result(C)	reply [1, 2]
+abi-ipc-lifecycle-7.5	fixture=abi do=call(C,0@1,18446744073709551615,9223372036854775809,0,10);receive(S,0@1,0,11);reply(S,1@1,1,2,12);result(C) call=call(C,0@1,0,0,0,13)	queued
+abi-ipc-lifecycle-7.6	fixture=abi do=call(C,0@1,18446744073709551615,9223372036854775809,0,10);receive(S,0@1,0,11);reply(S,1@1,1,2,12);result(C);call(C,0@1,0,0,0,13) call=receive(S,0@1,0,14)	ok reply=1@2 badge=9833440827789222417 words=[0, 0] transfer=0
+abi-ipc-lifecycle-7.7	fixture=abi do=call(C,0@1,18446744073709551615,9223372036854775809,0,10);receive(S,0@1,0,11);reply(S,1@1,1,2,12);result(C);call(C,0@1,0,0,0,13);receive(S,0@1,0,14) call=reply(S,1@1,99,99,15)	err=StaleHandle
+abi-ipc-lifecycle-7.8	fixture=abi do=call(C,0@1,18446744073709551615,9223372036854775809,0,10);receive(S,0@1,0,11);reply(S,1@1,1,2,12);result(C);call(C,0@1,0,0,0,13);receive(S,0@1,0,14);reply(S,1@1,99,99,15) call=state(C)	delivered
+abi-ipc-lifecycle-7.9	fixture=abi do=call(C,0@1,18446744073709551615,9223372036854775809,0,10);receive(S,0@1,0,11);reply(S,1@1,1,2,12);result(C);call(C,0@1,0,0,0,13);receive(S,0@1,0,14);reply(S,1@1,99,99,15);state(C) call=reply(S,1@2,3,4,16)	ok
+abi-ipc-lifecycle-7.10	fixture=abi do=call(C,0@1,18446744073709551615,9223372036854775809,0,10);receive(S,0@1,0,11);reply(S,1@1,1,2,12);result(C);call(C,0@1,0,0,0,13);receive(S,0@1,0,14);reply(S,1@1,99,99,15);state(C);reply(S,1@2,3,4,16) call=result(C)	reply [3, 4]
+# abi-ipc-lifecycle-9: src/abi/ipc/tests/lifecycle.rs:168, 4 cases.
+abi-ipc-lifecycle-9.1	fixture=abi do=- call=call(C,0@1,18446744073709551615,9223372036854775809,11,10)	queued
+abi-ipc-lifecycle-9.2	fixture=abi do=call(C,0@1,18446744073709551615,9223372036854775809,11,10) call=settle(C,timeout,11)	settled
+abi-ipc-lifecycle-9.3	fixture=abi do=call(C,0@1,18446744073709551615,9223372036854775809,11,10);settle(C,timeout,11) call=drain(E,11)	drained bound=2:2:1
+abi-ipc-lifecycle-9.4	fixture=abi do=call(C,0@1,18446744073709551615,9223372036854775809,11,10);settle(C,timeout,11);drain(E,11) call=result(C)	Timeout
+# abi-ipc-validation-3: src/abi/ipc/tests/validation.rs:61, 12 cases.
+abi-ipc-validation-3.1	fixture=abi do=- call=call(C,0@1,18446744073709551615,9223372036854775809,1,10)	Timeout
+abi-ipc-validation-3.2	fixture=abi do=call(C,0@1,18446744073709551615,9223372036854775809,1,10) call=idle(E)	idle
+abi-ipc-validation-3.3	fixture=abi do=- call=call(C,0@1,18446744073709551615,9223372036854775809,9,10)	Timeout
+abi-ipc-validation-3.4	fixture=abi do=call(C,0@1,18446744073709551615,9223372036854775809,9,10) call=idle(E)	idle
+abi-ipc-validation-3.5	fixture=abi do=- call=call(C,0@1,18446744073709551615,9223372036854775809,10,10)	Timeout
+abi-ipc-validation-3.6	fixture=abi do=call(C,0@1,18446744073709551615,9223372036854775809,10,10) call=idle(E)	idle
+abi-ipc-validation-3.7	fixture=abi do=- call=receive(S,0@1,1,10)	Timeout
+abi-ipc-validation-3.8	fixture=abi do=receive(S,0@1,1,10) call=idle(E)	idle
+abi-ipc-validation-3.9	fixture=abi do=- call=receive(S,0@1,9,10)	Timeout
+abi-ipc-validation-3.10	fixture=abi do=receive(S,0@1,9,10) call=idle(E)	idle
+abi-ipc-validation-3.11	fixture=abi do=- call=receive(S,0@1,10,10)	Timeout
+abi-ipc-validation-3.12	fixture=abi do=receive(S,0@1,10,10) call=idle(E)	idle
+# abi-ipc-validation-4: src/abi/ipc/tests/validation.rs:79, 6 cases.
+# abi-ipc-validation-4 is replayed in part: its cases are the queued call and the deadline of its wait, all 64 bits; the earliest deadline of the CPU is the waits component's.
+abi-ipc-validation-4.1	fixture=abi do=- call=call(C,0@1,18446744073709551615,9223372036854775809,0,10)	queued
+abi-ipc-validation-4.2	fixture=abi do=call(C,0@1,18446744073709551615,9223372036854775809,0,10) call=deadline(C)	deadline=0
+abi-ipc-validation-4.3	fixture=abi do=- call=call(C,0@1,18446744073709551615,9223372036854775809,4294967296,10)	queued
+abi-ipc-validation-4.4	fixture=abi do=call(C,0@1,18446744073709551615,9223372036854775809,4294967296,10) call=deadline(C)	deadline=4294967296
+abi-ipc-validation-4.5	fixture=abi do=- call=call(C,0@1,18446744073709551615,9223372036854775809,18446744073709551615,10)	queued
+abi-ipc-validation-4.6	fixture=abi do=call(C,0@1,18446744073709551615,9223372036854775809,18446744073709551615,10) call=deadline(C)	deadline=18446744073709551615
+# abi-ipc-validation-5: src/abi/ipc/tests/validation.rs:94, 10 cases.
+abi-ipc-validation-5.1	fixture=abi do=- call=call(C,0@0,18446744073709551615,9223372036854775809,0,10)	err=StaleHandle
+abi-ipc-validation-5.2	fixture=abi do=call(C,0@0,18446744073709551615,9223372036854775809,0,10) call=call(C,0@65536,18446744073709551615,9223372036854775809,0,10)	err=StaleHandle
+abi-ipc-validation-5.3	fixture=abi do=call(C,0@0,18446744073709551615,9223372036854775809,0,10);call(C,0@65536,18446744073709551615,9223372036854775809,0,10) call=call(C,65535@281474976710655,18446744073709551615,9223372036854775809,0,10)	err=InvalidHandle
+abi-ipc-validation-5.4	fixture=abi do=call(C,0@0,18446744073709551615,9223372036854775809,0,10);call(C,0@65536,18446744073709551615,9223372036854775809,0,10);call(C,65535@281474976710655,18446744073709551615,9223372036854775809,0,10) call=receive(S,0@0,0,10)	err=StaleHandle
+abi-ipc-validation-5.5	fixture=abi do=call(C,0@0,18446744073709551615,9223372036854775809,0,10);call(C,0@65536,18446744073709551615,9223372036854775809,0,10);call(C,65535@281474976710655,18446744073709551615,9223372036854775809,0,10);receive(S,0@0,0,10) call=receive(S,0@65536,0,10)	err=StaleHandle
+abi-ipc-validation-5.6	fixture=abi do=call(C,0@0,18446744073709551615,9223372036854775809,0,10);call(C,0@65536,18446744073709551615,9223372036854775809,0,10);call(C,65535@281474976710655,18446744073709551615,9223372036854775809,0,10);receive(S,0@0,0,10);receive(S,0@65536,0,10) call=receive(S,65535@281474976710655,0,10)	err=InvalidHandle
+abi-ipc-validation-5.7	fixture=abi do=call(C,0@0,18446744073709551615,9223372036854775809,0,10);call(C,0@65536,18446744073709551615,9223372036854775809,0,10);call(C,65535@281474976710655,18446744073709551615,9223372036854775809,0,10);receive(S,0@0,0,10);receive(S,0@65536,0,10);receive(S,65535@281474976710655,0,10) call=reply(S,0@0,0,0,10)	err=StaleHandle
+abi-ipc-validation-5.8	fixture=abi do=call(C,0@0,18446744073709551615,9223372036854775809,0,10);call(C,0@65536,18446744073709551615,9223372036854775809,0,10);call(C,65535@281474976710655,18446744073709551615,9223372036854775809,0,10);receive(S,0@0,0,10);receive(S,0@65536,0,10);receive(S,65535@281474976710655,0,10);reply(S,0@0,0,0,10) call=reply(S,0@65536,0,0,10)	err=StaleHandle
+abi-ipc-validation-5.9	fixture=abi do=call(C,0@0,18446744073709551615,9223372036854775809,0,10);call(C,0@65536,18446744073709551615,9223372036854775809,0,10);call(C,65535@281474976710655,18446744073709551615,9223372036854775809,0,10);receive(S,0@0,0,10);receive(S,0@65536,0,10);receive(S,65535@281474976710655,0,10);reply(S,0@0,0,0,10);reply(S,0@65536,0,0,10) call=reply(S,65535@281474976710655,0,0,10)	err=InvalidHandle
+abi-ipc-validation-5.10	fixture=abi do=call(C,0@0,18446744073709551615,9223372036854775809,0,10);call(C,0@65536,18446744073709551615,9223372036854775809,0,10);call(C,65535@281474976710655,18446744073709551615,9223372036854775809,0,10);receive(S,0@0,0,10);receive(S,0@65536,0,10);receive(S,65535@281474976710655,0,10);reply(S,0@0,0,0,10);reply(S,0@65536,0,0,10);reply(S,65535@281474976710655,0,0,10) call=idle(E)	idle
+# abi-ipc-validation-6: src/abi/ipc/tests/validation.rs:117, 5 cases.
+abi-ipc-validation-6.1	fixture=abi do=- call=derive(S,4@1,send+grant,6,17)	handle=6@1
+abi-ipc-validation-6.2	fixture=abi do=derive(S,4@1,send+grant,6,17) call=send(S,6@1,send,X,0)	handle=0@1
+abi-ipc-validation-6.3	fixture=abi do=derive(S,4@1,send+grant,6,17);send(S,6@1,send,X,0) call=call(C,0@1,18446744073709551615,9223372036854775809,0,10)	queued
+abi-ipc-validation-6.4	fixture=abi do=derive(S,4@1,send+grant,6,17);send(S,6@1,send,X,0);call(C,0@1,18446744073709551615,9223372036854775809,0,10) call=call(X,0@1,0,0,0,11)	queued
+abi-ipc-validation-6.5	fixture=abi do=derive(S,4@1,send+grant,6,17);send(S,6@1,send,X,0);call(C,0@1,18446744073709551615,9223372036854775809,0,10);call(X,0@1,0,0,0,11) call=receive(S,0@1,0,11)	ok reply=1@1 badge=9833440827789222417 words=[18446744073709551615, 9223372036854775809] transfer=0
