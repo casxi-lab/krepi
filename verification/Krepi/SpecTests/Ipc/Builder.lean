@@ -1,6 +1,7 @@
 module
 
 public import Krepi.Spec.Ipc.Composed
+public import Krepi.Spec.Capabilities.Teardown
 
 /-!
 # IPC: the builder of the specification tests
@@ -51,7 +52,7 @@ namespace Krepi.SpecTests.Ipc
 open Krepi.Spec
 open Krepi.Spec.Objects (ObjectRef ObjectTable Record Capacities Storage Pool)
 open Krepi.Spec.Ipc
-open Krepi.Spec.Capabilities (Handle TransferMode RevokeResult TeardownResult)
+open Krepi.Spec.Capabilities (TransferMode RevokeResult TeardownResult)
 
 /-! ## Fixtures -/
 
@@ -136,7 +137,7 @@ the same number. -/
 def party (s : State) (i : Nat) : Party := ⟨s.threadRef i, processRef s i⟩
 
 /-- The handle `<slot>@<generation>`. -/
-def h (i g : Nat) : UInt64 := Handle.make i g
+def h (i g : Nat) : UInt64 := Capabilities.Handle.make i g
 
 /-- Whether the endpoint of endpoint slot `i` is served: its bound thread
 lives, as the composer passes it. -/

@@ -74,8 +74,8 @@ open Krepi.Spec.Capabilities (Entry)
 /-- The owner of thread slot `i` in the object table: the process whose thread
 the slot holds, none for a free slot or a thread of the kernel domain. -/
 def State.ownerOf (s : State) (i : Nat) : Option ObjectRef :=
-  match (s.table.slot? .thread i).map (·.state) with
-  | some (.allocated (.process p)) => some p
+  match (s.table.slot? .thread i).bind Objects.Slot.owner? with
+  | some (.process p) => some p
   | _ => none
 
 /-- Whether thread slot `c` waits on endpoint slot `i`: its wait record names

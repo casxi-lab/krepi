@@ -106,7 +106,6 @@ namespace Krepi.SpecTests.Ipc.Replay
 open Krepi.Spec
 open Krepi.Spec.Objects (ObjectRef Kind)
 open Krepi.Spec.Ipc
-open Krepi.Spec.Capabilities (Handle)
 open Krepi.SpecTests.Ipc
 
 /-! ## Reading the input -/
@@ -232,7 +231,7 @@ def endpoint (x : String) : Option ObjectRef := if x == "E" then some E else ref
 
 /-- A handle as `<slot>@<generation>`, 0 as `0`. -/
 def handleText (hd : UInt64) : String :=
-  if hd == 0 then "0" else s!"{Handle.slot hd}@{Handle.generation hd}"
+  if hd == 0 then "0" else s!"{Capabilities.Handle.slot hd}@{Capabilities.Handle.generation hd}"
 
 /-- A reference as `<pool>:<slot>:<generation>`. -/
 def refText (r : ObjectRef) : String := s!"{r.pool}:{r.slot}:{r.generation}"
@@ -303,8 +302,8 @@ def entryStep (fx : String) (s : State) : String × List String → Option (Stat
       | ["revoked", e] => do
         let hd ← handle e
         let p := processRef s r.slot.toNat
-        pure (.revoked
-          (Capabilities.refAt p (Handle.slot hd) (UInt64.ofNat (Handle.generation hd))))
+        pure (.revoked (Capabilities.refAt p (Capabilities.Handle.slot hd)
+          (UInt64.ofNat (Capabilities.Handle.generation hd))))
       | _ => none
     match s.settle r o (← u64 t) with
     | .ok (s', .settled) => pure (s', "settled")
@@ -453,7 +452,7 @@ def replay (input : String) : String :=
     let s ← fixtureOf fx
     let earlier ← field input "do"
     let s ← (if earlier == "-" then [] else splitOnChar ';' earlier).foldlM
-      (fun s t => (step fx s t).map (·.1)) s
+      (fun s t => (step fx s t).map Prod.fst) s
     let (_, out) ← step fx s (← field input "call")
     pure out).getD "malformed"
 
