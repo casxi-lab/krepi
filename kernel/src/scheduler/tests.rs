@@ -140,6 +140,7 @@ impl<'a> Bench<'a> {
             endpoints: &mut store.endpoints,
             notifications: &mut store.notifications,
             device_grants: &mut store.grants,
+            capability_tables: &mut [],
         };
         let parameters = Parameters {
             time_slice: slice,

@@ -260,6 +260,8 @@ mod image {
                     endpoints: slice::from_raw_parts_mut(endpoints.0, endpoints.1),
                     notifications: slice::from_raw_parts_mut(notifications.0, notifications.1),
                     device_grants: slice::from_raw_parts_mut(grants.0, grants.1),
+                    // The capability tables join with their component.
+                    capability_tables: &mut [],
                 },
                 others: [
                     slice::from_raw_parts_mut(tables.0, tables.1),

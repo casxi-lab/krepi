@@ -24,7 +24,7 @@ fn bytes() -> String {
 const CAPACITIES: &str = "1/1/1/1/1/1/1/0/0/0/0/0/32/1";
 
 /// The sizes of the core in the order of a request.
-const SIZES_TEXT: &str = "224/56/56/56/56/32/64/15368/4096";
+const SIZES_TEXT: &str = "224/56/56/56/56/736/64/48648/4096";
 
 /// The owner identities of the core, `0x4f42_4a45_4354_0001` to `..._0008`.
 const OWNERS_TEXT: &str = "5711208938801987585/5711208938801987586/5711208938801987587/\
@@ -56,7 +56,7 @@ const SESSION: [(&str, &str); 29] = [
         "op Capacities::allocations capacities=@CAPS sizes=@SIZES owners=@OWNERS",
         "ok allocations=1/5711208938801987585,1/5711208938801987586,1/5711208938801987587,\
          1/5711208938801987588,1/5711208938801987589,1/5711208938801987590,\
-         1/5711208938801987591,4/5711208938801987592",
+         1/5711208938801987591,12/5711208938801987592",
     ),
     (
         "op Capacities::root_limits capacities=@CAPS committed=10 loaded=20",
