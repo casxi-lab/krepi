@@ -21,8 +21,9 @@ run queues to the [scheduler](../../scheduling/scheduler/contract.md)
 component; the creation of an endpoint and the lifetimes of processes and
 threads to the modules `creation` and `lifecycle` (planned), which compose
 the entries of this page. The observable behaviour that these rules serve,
-with its evidence, is in the [requirements](requirements.md), the other
-document of the component.
+with its evidence, is in the [requirements](requirements.md). The
+[specification](specification.md) states these rules in Lean, and the
+[proof path](proof.md) plans the proof of the code against it.
 
 ## Terms
 
@@ -1083,7 +1084,8 @@ transition fails after an earlier part has committed.
   with the pending transition of a revocation reports `Revoked`; with one
   CPU the check always passes.
 
-The component leaves no other choice open.
+The component leaves no other choice open, and its
+[specification](specification.md) leaves none either.
 
 ## State fields
 
@@ -1197,7 +1199,9 @@ kernel classify them; no lock order is stated here.
 ## Open obligations
 
 The module `ipc` has no `unsafe` code, no assembly and no MMIO, and its
-entries are to be covered by its targets. An entry that a later contract
+entries are those that the [specification](specification.md) of the
+component covers and the planned target `ipc` of its
+[proof path](proof.md) is to prove. An entry that a later contract
 adds to this component beyond the entries of this page is an open
 obligation of the contract that adds it, carried by the proof of object
 lifetimes, waits and sequential composition, by release 0.2. The code of

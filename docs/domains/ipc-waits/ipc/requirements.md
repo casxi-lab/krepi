@@ -95,8 +95,13 @@ destroyed queues nothing.
   `ipc::check_receiver` and `ipc::call` (planned).
 - **Contract.** [Endpoint queues](contract.md#endpoint-queues) and
   [Calls and receives](contract.md#calls-and-receives).
-- **Specification.** None: the component has no specification.
-- **Proof path.** None: the component has no proof path.
+- **Specification.** [IPC-R01](specification.md#ipc-r01) of the
+  specification.
+- **Proof path.** The target `ipc`, registered as planned
+  ([proof path](proof.md#ipc)); that the binding holds back no reclamation
+  and that the endpoint is not served once the process of its bound thread
+  has ended are those of the objects and lifecycle components
+  ([not proved](proof.md#not-proved)).
 - **Evidence.** The frozen vectors `ipc-admission-4`, `ipc-admission-7`,
   `ipc-lifetime-2`, `ipc-lifetime-3` and `abi-ipc-authority-4` as host
   tests, and the host tests of the bound thread of the
@@ -123,8 +128,10 @@ the same results.
   (planned).
 - **Contract.** [Calls and receives](contract.md#calls-and-receives) and
   [Endpoint queues](contract.md#endpoint-queues).
-- **Specification.** None: the component has no specification.
-- **Proof path.** None: the component has no proof path.
+- **Specification.** [IPC-R02](specification.md#ipc-r02) of the
+  specification.
+- **Proof path.** The target `ipc`, registered as planned
+  ([proof path](proof.md#ipc)).
 - **Evidence.** The frozen vectors `ipc-admission-1`, `ipc-admission-2`,
   `ipc-admission-3`, `ipc-lifetime-4`, `abi-ipc-lifecycle-1`,
   `abi-ipc-lifecycle-2`, `abi-ipc-validation-4` and `abi-ipc-validation-6`
@@ -150,8 +157,11 @@ form no cycle.
 - **Entry points.** `ipc::call` (planned).
 - **Contract.** [Calls to oneself and cycles](contract.md#calls-to-oneself-and-cycles)
   and [Determinism](contract.md#determinism).
-- **Specification.** None: the component has no specification.
-- **Proof path.** None: the component has no proof path.
+- **Specification.** [IPC-R03](specification.md#ipc-r03) of the
+  specification.
+- **Proof path.** The target `ipc`, registered as planned
+  ([proof path](proof.md#ipc)); that an expired wait is settled before the
+  walk is the order of the composer ([not proved](proof.md#not-proved)).
 - **Evidence.** The frozen vectors `ipc-admission-4`, `ipc-admission-5`,
   `ipc-ordering-7` and `abi-ipc-authority-6` as host tests, and the host
   tests of calls to oneself and cycles of the
@@ -176,8 +186,10 @@ an old reply capability never completes a later call of the same caller.
 - **Entry points.** `ipc::reply`, `ipc::receive` and `ipc::reply_deleted`
   (planned).
 - **Contract.** [Replies](contract.md#replies).
-- **Specification.** None: the component has no specification.
-- **Proof path.** None: the component has no proof path.
+- **Specification.** [IPC-R04](specification.md#ipc-r04) of the
+  specification.
+- **Proof path.** The target `ipc`, registered as planned
+  ([proof path](proof.md#ipc)).
 - **Evidence.** The frozen vectors `ipc-admission-6`, `ipc-ordering-2`,
   `ipc-ordering-3`, `ipc-ordering-5`, `abi-ipc-lifecycle-2`,
   `abi-ipc-lifecycle-3`, `abi-ipc-lifecycle-4`, `abi-ipc-lifecycle-6` and
@@ -197,8 +209,10 @@ capability and its words unchanged.
 - **Examples.** None: no feature document covers the component.
 - **Entry points.** `ipc::call` and `ipc::receive` (planned).
 - **Contract.** [Badges and sender identity](contract.md#badges-and-sender-identity).
-- **Specification.** None: the component has no specification.
-- **Proof path.** None: the component has no proof path.
+- **Specification.** [IPC-R05](specification.md#ipc-r05) of the
+  specification.
+- **Proof path.** The target `ipc`, registered as planned
+  ([proof path](proof.md#ipc)).
 - **Evidence.** The frozen vectors `ipc-admission-1`, `ipc-admission-2` and
   `abi-ipc-lifecycle-1` as host tests, and the host tests of badges of the
   [contract](contract.md#testing-obligations), among them its
@@ -222,8 +236,10 @@ receive.
 - **Examples.** None: no feature document covers the component.
 - **Entry points.** `ipc::call` and `ipc::receive` (planned).
 - **Contract.** [Capability transfer](contract.md#capability-transfer).
-- **Specification.** None: the component has no specification.
-- **Proof path.** None: the component has no proof path.
+- **Specification.** [IPC-R06](specification.md#ipc-r06) of the
+  specification.
+- **Proof path.** The target `ipc`, registered as planned
+  ([proof path](proof.md#ipc)).
 - **Evidence.** The host tests of transfer of the
   [contract](contract.md#testing-obligations), and the frozen vectors of
   transfers of the [waits contract](../waits/contract.md#legacy-test-vectors)
@@ -252,8 +268,10 @@ a ninth nested delivery is refused with `LoanDepth`.
   `ipc::settle`, `ipc::reply_deleted` and `ipc::drain_step` (planned).
 - **Contract.** [Budget lending](contract.md#budget-lending) and
   [Settlement of a call](contract.md#settlement-of-a-call).
-- **Specification.** None: the component has no specification.
-- **Proof path.** None: the component has no proof path.
+- **Specification.** [IPC-R07](specification.md#ipc-r07) of the
+  specification.
+- **Proof path.** The target `ipc`, registered as planned
+  ([proof path](proof.md#ipc)).
 - **Evidence.** The frozen vectors `ipc-admission-3`, `ipc-lifetime-2` and
   `abi-ipc-lifecycle-3` as host tests, the host tests of lending of the
   [contract](contract.md#testing-obligations), and the vectors of loans of
@@ -280,8 +298,12 @@ a kill and a drain at the time of the deadline of the call each leave
 - **Contract.** [Settlement of a call](contract.md#settlement-of-a-call),
   [Calls and receives](contract.md#calls-and-receives) and
   [Determinism](contract.md#determinism).
-- **Specification.** None: the component has no specification.
-- **Proof path.** None: the component has no proof path.
+- **Specification.** [IPC-R08](specification.md#ipc-r08) of the
+  specification.
+- **Proof path.** The target `ipc`, registered as planned
+  ([proof path](proof.md#ipc)); the settlement of an expiry first and the
+  order of the events of one transition are the composer's
+  ([not proved](proof.md#not-proved)).
 - **Evidence.** The frozen vectors `ipc-closure-1`, `ipc-closure-4`,
   `ipc-ordering-1`, `ipc-ordering-2`, `ipc-ordering-4`, `ipc-ordering-5`,
   `abi-ipc-validation-3`, `abi-ipc-lifecycle-6` and `abi-ipc-lifecycle-9`
@@ -306,8 +328,12 @@ the steps of the destruction, also with calls made between the steps.
 - **Entry points.** `ipc::drain_step`, `ipc::reply_deleted` and `ipc::call`
   (planned).
 - **Contract.** [Release and peer closure](contract.md#release-and-peer-closure).
-- **Specification.** None: the component has no specification.
-- **Proof path.** None: the component has no proof path.
+- **Specification.** [IPC-R09](specification.md#ipc-r09) of the
+  specification.
+- **Proof path.** The target `ipc`, registered as planned
+  ([proof path](proof.md#ipc)); the release of an endpoint and the steps
+  of the destruction of a process are those of the composing components
+  ([not proved](proof.md#not-proved)).
 - **Evidence.** The frozen vectors `ipc-closure-1` to `ipc-closure-4`,
   `ipc-lifetime-1` to `ipc-lifetime-3`, `abi-ipc-lifecycle-5` and
   `abi-ipc-lifecycle-6` as host tests, and the host tests of release of the
@@ -328,8 +354,12 @@ the capability.
 - **Examples.** None: no feature document covers the component.
 - **Entry points.** `ipc::settle` (planned).
 - **Contract.** [Settlement of a call](contract.md#settlement-of-a-call).
-- **Specification.** None: the component has no specification.
-- **Proof path.** None: the component has no proof path.
+- **Specification.** [IPC-R10](specification.md#ipc-r10) of the
+  specification.
+- **Proof path.** The target `ipc`, registered as planned
+  ([proof path](proof.md#ipc)); the end of the pause at the removal of the
+  capability is the composition of the waits and capabilities components
+  ([not proved](proof.md#not-proved)).
 - **Evidence.** The frozen vector `abi-ipc-authority-7` as a host test, and
   the host tests of transfer and of outcomes of the
   [contract](contract.md#testing-obligations). The scan of the pending
@@ -349,8 +379,10 @@ every field compared before and after unchanged.
   [entry table](contract.md#entry-points).
 - **Contract.** [Errors](contract.md#errors) and
   [Check and execute](contract.md#check-and-execute).
-- **Specification.** None: the component has no specification.
-- **Proof path.** None: the component has no proof path.
+- **Specification.** [IPC-R11](specification.md#ipc-r11) of the
+  specification.
+- **Proof path.** The target `ipc`, registered as planned
+  ([proof path](proof.md#ipc)).
 - **Evidence.** The frozen vectors `ipc-admission-4` to `ipc-admission-7`,
   `ipc-closure-3`, `abi-ipc-authority-1` to `abi-ipc-authority-3`,
   `abi-ipc-authority-6` and `abi-ipc-validation-5` as host tests, and the
