@@ -43,8 +43,9 @@ prove, in three groups: the establishment of the invariants by the boot, one
 statement for each invariant; for each of the seven write entries,
 `init_endpoint`, `call`, `receive`, `reply`, `settle`, `reply_deleted` and
 `drain_step`, one statement that it keeps the state well-formed and one for
-each functional invariant that it keeps it on a well-formed state where all
-of them hold, from a call with the premises that its composer checks; and
+each functional invariant that it keeps it, each on a well-formed state
+where all of them hold, from a call with the premises that its composer
+checks; and
 for each write entry, that its transaction projects to steps `deliver`,
 `finish` and `account` of the composed layer of the budget-ledger component,
 with the statement that such steps keep the state of that layer reachable. A
@@ -125,8 +126,11 @@ none of which writes the root flag; read by the projections
 has booted. Boot check: yes, on the ledger. -/
 abbrev State.RootBooted (s : State) : Prop := s.ledger.state.ledger.rootAdmitted = true
 
-/-- **Owners distinct.** No two thread slots hold threads of the same process,
-the one thread of each process of this release.
+/-- **Owners distinct.** No two thread slots hold threads of processes in the
+same process slot, the one thread of each process of this release. A
+capability table is that of a process slot, and a lookup reads it by the
+slot and the generation of the caller's process, so the threads are told
+apart by the process slot of their owners.
 
 Established by the boot, where no thread slot is allocated
 (`BootOwnersDistinct`); preserved by each write entry, none of which writes
@@ -135,7 +139,7 @@ whose table holds the reply capability, is then the server of the call.
 Boot check: yes, on the thread pool, quadratic in its slots. -/
 abbrev State.OwnersDistinct (s : State) : Prop :=
   ∀ i < s.threadCapacity, ∀ j < s.threadCapacity, s.ownerOf i ≠ none →
-    s.ownerOf i = s.ownerOf j → i = j
+    (s.ownerOf i).map (·.slot) = (s.ownerOf j).map (·.slot) → i = j
 
 /-- Whether the queue of endpoint slot `i` is linked: its threads, from `first`
 along `next`, are distinct and end at `last` with no `next`, both none for an
@@ -168,14 +172,17 @@ abbrev State.QueuesLinked (s : State) : Prop :=
       (s.waitAt c).source.slot.toNat < s.table.capacity .endpoint
 
 /-- Whether the receiver of endpoint slot `i`, if any, waits in its receive:
-it is the bound thread, waits in a receive on the endpoint through an entry,
-with its two slots and without a served call, and the queue is empty. -/
+it is the bound thread, waits in a receive on the endpoint through an entry
+of the table of its own process, the process slot and the generation of its
+owner, with its two slots and without a served call, and the queue is
+empty. -/
 def State.receiverWaits (s : State) (i : Nat) : Bool :=
   let e := s.endpointAt i
   e.receiver.all fun r =>
     r == e.bound.slot.toNat && (s.waitAt r).kind == .receive && s.waitsOn r i &&
-      !(s.waitAt r).entries.isEmpty && (s.replyAt r).slots.isSome &&
-      (s.replyAt r).serving.isNone && e.first.isNone
+      (s.waitAt r).entries.head?.any (fun x => (s.ownerOf r).any fun o =>
+        o.slot == x.process && o.generation == x.epoch) &&
+      (s.replyAt r).slots.isSome && (s.replyAt r).serving.isNone && e.first.isNone
 
 /-- **Receivers wait.** The receiver of every endpoint slot waits in its
 receive (`State.receiverWaits`), and every thread that waits in a receive is
@@ -185,8 +192,8 @@ Established by the boot (`BootReceiversWait`); preserved by each write
 entry, `receive` setting the receiver as it blocks and the delivery at once,
 `settle` and `drain_step` clearing it; read by `call`, which delivers at
 once to the receiver into the slots that it named and installs the reply
-capability into the table of the process of its entry. Boot check: yes, on
-the slots of this component. -/
+capability into the table of the process of its entry, the receiver's own.
+Boot check: yes, on the slots of this component and the thread pool. -/
 abbrev State.ReceiversWait (s : State) : Prop :=
   (∀ i < s.table.capacity .endpoint, s.receiverWaits i = true) ∧
     ∀ r < s.threadCapacity, (s.waitAt r).kind = .receive →
@@ -385,13 +392,15 @@ def BootRepliesHeld : Prop := ∀ s : State, s.Boot → s.RepliesHeld
 /-! ## The write entries
 
 For each write entry, one statement that it keeps the state well-formed,
-and one statement for each functional invariant that it keeps it, on a
+and one statement for each functional invariant that it keeps it, each on a
 well-formed state where all of them hold, from a call with the premises
-that its composer checks (`State.Step`). -/
+that its composer checks (`State.Step`). The structural statement takes the
+functional invariants too: the end of a delivered call raises the reply
+generation, which stays at least 1 only below $2^{64} - 1$ (`CallsWait`). -/
 
 /-- `init_endpoint` keeps the state well-formed. -/
 def InitEndpointWellFormed : Prop :=
-  ∀ s s' : State, s.WellFormed → State.Step .initEndpoint s s' → s'.WellFormed
+  ∀ s s' : State, s.WellFormed → s.Holds → State.Step .initEndpoint s s' → s'.WellFormed
 
 /-- `init_endpoint` keeps the root of the ledger booted. -/
 def InitEndpointRootBooted : Prop :=
@@ -435,7 +444,7 @@ def InitEndpointRepliesHeld : Prop :=
 
 /-- `call` keeps the state well-formed. -/
 def CallWellFormed : Prop :=
-  ∀ s s' : State, s.WellFormed → State.Step .call s s' → s'.WellFormed
+  ∀ s s' : State, s.WellFormed → s.Holds → State.Step .call s s' → s'.WellFormed
 
 /-- `call` keeps the root of the ledger booted. -/
 def CallRootBooted : Prop :=
@@ -479,7 +488,7 @@ def CallRepliesHeld : Prop :=
 
 /-- `receive` keeps the state well-formed. -/
 def ReceiveWellFormed : Prop :=
-  ∀ s s' : State, s.WellFormed → State.Step .receive s s' → s'.WellFormed
+  ∀ s s' : State, s.WellFormed → s.Holds → State.Step .receive s s' → s'.WellFormed
 
 /-- `receive` keeps the root of the ledger booted. -/
 def ReceiveRootBooted : Prop :=
@@ -523,7 +532,7 @@ def ReceiveRepliesHeld : Prop :=
 
 /-- `reply` keeps the state well-formed. -/
 def ReplyWellFormed : Prop :=
-  ∀ s s' : State, s.WellFormed → State.Step .reply s s' → s'.WellFormed
+  ∀ s s' : State, s.WellFormed → s.Holds → State.Step .reply s s' → s'.WellFormed
 
 /-- `reply` keeps the root of the ledger booted. -/
 def ReplyRootBooted : Prop :=
@@ -567,7 +576,7 @@ def ReplyRepliesHeld : Prop :=
 
 /-- `settle` keeps the state well-formed. -/
 def SettleWellFormed : Prop :=
-  ∀ s s' : State, s.WellFormed → State.Step .settle s s' → s'.WellFormed
+  ∀ s s' : State, s.WellFormed → s.Holds → State.Step .settle s s' → s'.WellFormed
 
 /-- `settle` keeps the root of the ledger booted. -/
 def SettleRootBooted : Prop :=
@@ -611,7 +620,7 @@ def SettleRepliesHeld : Prop :=
 
 /-- `reply_deleted` keeps the state well-formed. -/
 def ReplyDeletedWellFormed : Prop :=
-  ∀ s s' : State, s.WellFormed → State.Step .replyDeleted s s' → s'.WellFormed
+  ∀ s s' : State, s.WellFormed → s.Holds → State.Step .replyDeleted s s' → s'.WellFormed
 
 /-- `reply_deleted` keeps the root of the ledger booted. -/
 def ReplyDeletedRootBooted : Prop :=
@@ -655,7 +664,7 @@ def ReplyDeletedRepliesHeld : Prop :=
 
 /-- `drain_step` keeps the state well-formed. -/
 def DrainStepWellFormed : Prop :=
-  ∀ s s' : State, s.WellFormed → State.Step .drainStep s s' → s'.WellFormed
+  ∀ s s' : State, s.WellFormed → s.Holds → State.Step .drainStep s s' → s'.WellFormed
 
 /-- `drain_step` keeps the root of the ledger booted. -/
 def DrainStepRootBooted : Prop :=
