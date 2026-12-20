@@ -151,8 +151,8 @@ fn check_four_comes_before_check_five() {
 #[test]
 fn the_default_record_of_qemu_virt_passes_the_checks() {
     assert!(QEMU_VIRT_DEFAULTS[0] >= 64 && QEMU_VIRT_DEFAULTS[1] >= 256);
-    // 4 + 4 + 4 + 4 + 1 + 128 + 64 + 4 pages and 64 table pools of 32.
-    let pages = 213 + 64 * 32;
+    // 4 + 4 + 4 + 4 + 1 + 2944 + 64 + 12 pages and 64 table pools of 32.
+    let pages = 3037 + 64 * 32;
     assert_eq!(required(QEMU_VIRT_DEFAULTS, TABLE_POOL, 1, 0), pages);
     let bytes = record(QEMU_VIRT_DEFAULTS);
     let exact = validate_capacities(&bytes, pages as u64, TABLE_POOL, 1, 0);
@@ -178,7 +178,7 @@ fn allocations_give_their_pages_and_distinct_owners() {
         assert!(!owners[..index].contains(owner));
     }
     let defaults = caps(QEMU_VIRT_DEFAULTS).allocations();
-    let literal = [4, 4, 4, 4, 1, 128, 64, 4];
+    let literal = [4, 4, 4, 4, 1, 2944, 64, 12];
     for (index, allocation) in defaults.iter().enumerate() {
         assert_eq!(allocation.pages, literal[index]);
         assert_eq!(allocation.owner, owners[index]);

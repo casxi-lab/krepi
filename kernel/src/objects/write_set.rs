@@ -1,6 +1,6 @@
 //! The write-set buffer: staging the items of a write set, writing them
-//! back with the audit counts, discarding them, and finding the copy of a
-//! key.
+//! back with the audit counts, discarding them, finding the copy of a key,
+//! and reading and replacing the copy of a capability entry.
 //!
 //! Feature: krepi.kernel.object-table
 //!
@@ -10,7 +10,8 @@
 
 use super::table::{TableView, item};
 use super::{
-    Audit, FaultPoint, ObjectError, ObjectTable, WRITE_SET_CAPACITY, WriteKey, WriteSet, same_pool,
+    Audit, CapabilityEntry, FaultPoint, ObjectError, ObjectTable, WRITE_SET_CAPACITY, WriteCopy,
+    WriteKey, WriteSet, same_pool,
 };
 
 impl WriteSet {
@@ -18,8 +19,8 @@ impl WriteSet {
     /// buffer. It keeps the first copy of a key that the buffer holds
     /// already, and refuses a new key in a buffer of `WRITE_SET_CAPACITY`
     /// items with `WriteSetFull`; it checks the room before it copies. A key
-    /// of another component and a slot beyond its pool are staged without a
-    /// copy. It writes nothing into the table.
+    /// of another component, a slot beyond its pool and an entry beyond the
+    /// tables are staged without a copy. It writes nothing into the table.
     // Called by the entries of the core that change more than one item,
     // which are planned.
     #[allow(dead_code)]
@@ -61,6 +62,41 @@ impl WriteSet {
     #[allow(dead_code)]
     pub(crate) fn discard(&mut self) {
         self.len = 0;
+    }
+
+    /// `entry(process, slot)`: the copy of entry `slot` of the capability
+    /// table of process slot `process` that the buffer holds, or none when
+    /// it holds no copy of that entry. It writes nothing.
+    // Called by the module capabilities, which is planned.
+    #[allow(dead_code)]
+    pub(crate) fn entry(&self, process: u32, slot: u32) -> Option<CapabilityEntry> {
+        match self.position(WriteKey::Entry(process, slot)) {
+            Some(at) => entry_copy(self.copies[at]),
+            None => None,
+        }
+    }
+
+    /// `set_entry(process, slot, entry)`: replaces the copy of that entry
+    /// that the buffer holds with `entry`, or changes nothing and gives
+    /// `InvalidState` when it holds none.
+    // Called by the module capabilities, which is planned.
+    #[allow(dead_code)]
+    pub(crate) fn set_entry(
+        &mut self,
+        process: u32,
+        slot: u32,
+        entry: CapabilityEntry,
+    ) -> Result<(), ObjectError> {
+        match self.position(WriteKey::Entry(process, slot)) {
+            Some(at) => match entry_copy(self.copies[at]) {
+                Some(_) => {
+                    self.copies[at] = WriteCopy::Entry(entry);
+                    Ok(())
+                }
+                None => Err(ObjectError::InvalidState),
+            },
+            None => Err(ObjectError::InvalidState),
+        }
     }
 
     /// The body of `stage` on the view of the table, which holds its checks.
@@ -120,5 +156,17 @@ fn same_key(a: WriteKey, b: WriteKey) -> bool {
             WriteKey::Other(other) => number == other,
             _ => false,
         },
+        WriteKey::Entry(process, slot) => match b {
+            WriteKey::Entry(other, other_slot) => process == other && slot == other_slot,
+            _ => false,
+        },
+    }
+}
+
+/// The entry of a copy of a capability entry, or none for another copy.
+fn entry_copy(copy: WriteCopy) -> Option<CapabilityEntry> {
+    match copy {
+        WriteCopy::Entry(entry) => Some(entry),
+        _ => None,
     }
 }

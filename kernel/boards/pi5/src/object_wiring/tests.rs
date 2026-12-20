@@ -26,7 +26,7 @@ const DTB: u64 = 0x1000_0000;
 /// The pages of the eight allocations of the default record for the four
 /// CPUs of the board, in their order: items times the bytes of an item of
 /// the core, rounded up to whole pages.
-const DEFAULT_PAGES: [u64; 8] = [4, 4, 4, 4, 1, 128, 64, 16];
+const DEFAULT_PAGES: [u64; 8] = [4, 4, 4, 4, 1, 2944, 64, 48];
 
 /// The CPU profile `Pi5` of the vectors of the fdt contract, `PI5_CPUS` of
 /// `kernel/src/fdt/tests/profiles.rs`: its five values, copied.
@@ -197,8 +197,8 @@ fn the_allocations_are_carved_low_in_their_order() {
         start += pages * PAGE_SIZE;
     }
     assert_eq!(zeroed, ranges);
-    let rest = (DTB - start) / PAGE_SIZE + 16;
-    for (pages, at) in [(rest, start - 16 * PAGE_SIZE), (rest + 1, DTB + PAGE_SIZE)] {
+    let rest = (DTB - start) / PAGE_SIZE + 48;
+    for (pages, at) in [(rest, start - 48 * PAGE_SIZE), (rest + 1, DTB + PAGE_SIZE)] {
         list[7].pages = pages;
         let mut table = ownership(&map).unwrap();
         let ranges = carve_with(&mut table, &list, |_| {}).unwrap();

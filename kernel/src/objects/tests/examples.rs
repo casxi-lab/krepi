@@ -15,7 +15,7 @@ fn ex1_the_default_record_gives_eight_allocations() {
         .iter()
         .map(|allocation| allocation.pages)
         .collect();
-    assert_eq!(pages, [4, 4, 4, 4, 1, 128, 64, 4]);
+    assert_eq!(pages, [4, 4, 4, 4, 1, 2944, 64, 12]);
 }
 
 /// Example 2: a record with fewer threads than processes is refused.

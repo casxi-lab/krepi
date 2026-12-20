@@ -249,24 +249,26 @@ pub(super) fn allocations_text(allocations: &[Allocation]) -> String {
     each.collect::<Vec<_>>().join(",")
 }
 
-/// A key: `slot:<pool name>:<slot>`, `counts:<pool name>`, `kernel` or
-/// `other:<n>`.
+/// A key: `slot:<pool name>:<slot>`, `counts:<pool name>`, `kernel`,
+/// `other:<n>` or `entry:<process>:<slot>`.
 fn key_text(key: WriteKey) -> String {
     match key {
         WriteKey::Slot(pool, slot) => format!("slot:{}:{slot}", pool_name(pool)),
         WriteKey::Counts(pool) => format!("counts:{}", pool_name(pool)),
         WriteKey::Kernel => "kernel".to_string(),
         WriteKey::Other(n) => format!("other:{n}"),
+        WriteKey::Entry(process, slot) => format!("entry:{process}:{slot}"),
     }
 }
 
-/// A copy: a slot, counts, a record, or `none`.
+/// A copy: a slot, counts, a record, `none` or `entry`.
 fn copy_text(copy: WriteCopy) -> String {
     match copy {
         WriteCopy::Slot(slot) => slot_text(slot.state, slot.generation, &slot.record),
         WriteCopy::Counts(counts) => counts_text(counts),
         WriteCopy::Record(record) => record_text(&record),
         WriteCopy::None => "none".to_string(),
+        WriteCopy::Entry(_) => "entry".to_string(),
     }
 }
 
