@@ -479,7 +479,8 @@ of the values that the entries write; a functional invariant states what
 the state means. Every invariant quantifies over the slots of the pools
 and the entries of the tables, so it is decidable in the specification,
 and the definitions are reducible, so that `decide` finds the instances of
-their quantifiers. The column "Boot check" says whether the kernel can
+their quantifiers; it decides the invariants one at a time, since the
+instance of the conjunction of ten is not found by default. The column "Boot check" says whether the kernel can
 check the invariant at boot, or at any time, on the state of this
 component.
 
@@ -496,9 +497,12 @@ component.
 | `State.LoansFollowCalls` | Functional | A thread that has lent its context has a delivered call and lent it to the server of that call | `BootLoansFollowCalls`, where no thread has lent | Each write entry, the delivery making the loan and the withdrawals of the budget-ledger layer ending it | The withdrawal at the end of a delivered call, which starts at its server | Yes, on the loans of the ledger and the thread slots |
 | `State.Acyclic` | Functional | The walk from every thread along the live calls and the bound threads of their endpoints ends within the thread capacity steps: the threads from which it steps are live and distinct, and its last step may reach a bound thread that is not live | `BootAcyclic`, where no thread has a call | Each write entry, `call` adding an edge only after its check of the cycle and the ends of calls removing edges | The check of the cycle of `call`, whose walk from the bound thread reaches the caller, which runs and has no call, within the thread capacity less one steps if at all; the bound of a chain of loans | Yes, quadratic in the thread slots |
 | `State.RepliesHeld` | Functional | A filled reply capability holds REPLY alone, the rights of its kind; a usable reply capability to a thread at its generation has a badge at most the reply generation of the thread; one at that generation names a delivered call and lies in the table of the owner of the server of the call, at the generation of that owner | `BootRepliesHeld`, where no entry is filled | Each write entry, the delivery installing the reply capability with REPLY alone at the generation of the call, a transfer refusing a source without GRANT, and every end of a delivered call raising the generation | `reply`, whose check of the generation (`ReplyGone`) and whose replier, the server, rest on it; the transfer of `call` and `receive`, whose source is then never a reply capability | Yes, on the tables and the thread slots |
+| `State.TransfersCommitted` | Functional | No entry of a table is reserved, and a table has at most $2^{16}$ slots, so that the reference of a reservation names its slot | `BootTransfersCommitted`, where every entry is empty and the capacities hold at most $2^{16}$ slots for a table | Each write entry, the delivery reserving and committing a transfer in one write set and no other entry reserving | No other statement: its statements of preservation take it beside `State.Holds` | Yes, on the tables |
 
-`State.Holds` is the conjunction of the ten functional invariants, the
-hypothesis of their preservation by the write entries. `State.Boot` is a
+`State.Holds` is the conjunction of the ten functional invariants that the
+others read, the hypothesis of their preservation by the write entries;
+`State.TransfersCommitted`, which no other statement reads, is apart from
+it, and its statements of preservation take it beside `State.Holds`. `State.Boot` is a
 state after `ObjectTable::new`, `Tables::new`, `Ledger::new`, the boot of
 the root by the composed layer of the budget ledger on the same object
 table, and `State.init`. `State.Step` is a successful call of a write entry,
@@ -509,13 +513,13 @@ thread and running, and owned by the process of the party, which the
 dispatch of its system call gives; for `init_endpoint`,
 `State.EndpointUnused`, that no thread has a call or a receive on the
 endpoint slot, which the creation of the endpoint gives; `settle`,
-`reply_deleted` and `drain_step` take none. The 96 statements of the module
-are in three groups:
+`reply_deleted` and `drain_step` take none. The 104 statements of the
+module are in three groups:
 
-- **Establishment**, 11: one statement for each invariant, that every
+- **Establishment**, 12: one statement for each invariant, that every
   state after the boot holds it, `Boot<Invariant>`, such as
   `BootQueuesLinked`.
-- **Write entries**, 77: for each of the seven write entries,
+- **Write entries**, 84: for each of the seven write entries,
   `init_endpoint`, `call`, `receive`, `reply`, `settle`, `reply_deleted` and
   `drain_step`, one statement that it keeps the state well-formed,
   `<Entry>WellFormed`, and one for each functional invariant that it keeps
@@ -550,8 +554,9 @@ and lifecycle components are to state; it is not stated here
 
 [`Properties.lean`](../../../../verification/Krepi/SpecProperties/Ipc/Properties.lean):
 the cross-cutting properties, each a registered statement. The module
-imports `Invariants`, whose invariants `WritesWithinKeys` takes as premises,
-as the statements of preservation do: on a state where they hold, every
+imports `Invariants`, whose invariants `WritesWithinKeys` and
+`BadgesFromCapability` take as premises, as the statements of preservation
+do: on a state where they hold, every
 thread slot number that a slot or the dispatch holds is below the thread
 capacity and every loan is to the slot of a bound thread, so the reference
 that the budget-ledger layer forms of a slot number, of 32 bits, names the
@@ -566,6 +571,7 @@ any arguments.
 | `WritesWithinKeys` | On a well-formed state where the functional invariants hold, each write entry that succeeds leaves every item outside the keys of its write set as it was (`State.SameOutside`) | [IPC-R11](requirements.md#ipc-r11) | [Check and execute](contract.md#check-and-execute) |
 | `OutcomesFinal` | A settlement of a thread whose call or receive has ended, a deletion of a reply capability of an ended call and a step of a drained endpoint write nothing, so a later event leaves an earlier outcome as it was | [IPC-R08](requirements.md#ipc-r08) | [Settlement of a call](contract.md#settlement-of-a-call) |
 | `RepliesOneShot` | A reply deletes its reply capability, which no later lookup finds, and raises the reply generation of the caller, as every other end of a delivered call does | [IPC-R04](requirements.md#ipc-r04) | [Replies](contract.md#replies) |
+| `BadgesFromCapability` | On a well-formed state where the functional invariants hold, a call of a running party gives a waiting receiver the badge of the capability that its lookup finds and its words, or keeps both in its reply record in the queue, and a receive gives those that the reply record of the queued call keeps, for every value of the words and the other arguments | [IPC-R05](requirements.md#ipc-r05) | [Badges and sender identity](contract.md#badges-and-sender-identity) |
 
 That a failure changes nothing holds in the specification by the type of a
 result: an entry that fails returns an error and no state, and
@@ -855,8 +861,8 @@ The rules of the contract and the definitions that state them:
 | [Bound thread](contract.md#bound-thread) | `State.initEndpoint`, check 3 of `receive`, `State.checkReceiver` |
 | [Calls to oneself and cycles](contract.md#calls-to-oneself-and-cycles) | `Walk.lean`; `State.Acyclic`, `WalkBounded` |
 | [Replies](contract.md#replies) | `State.reply`, `State.replyDeleted`, `State.endDelivered`; `State.RepliesHeld`, `State.OwnersDistinct`, `RepliesOneShot` |
-| [Badges and sender identity](contract.md#badges-and-sender-identity) | The badge of the lookup that `State.lookupCall` gives, kept by a queued call and delivered by `Results.received` |
-| [Capability transfer](contract.md#capability-transfer) | `TransferArg`, `QueuedTransfer`, `State.transferOf`, the reservation and commit of `deliverCaps`, `State.deliverWait` |
+| [Badges and sender identity](contract.md#badges-and-sender-identity) | The badge of the lookup that `State.lookupCall` gives, kept by a queued call and delivered by `Results.received`; `BadgesFromCapability` |
+| [Capability transfer](contract.md#capability-transfer) | `TransferArg`, `QueuedTransfer`, `State.transferOf`, the reservation and commit of `deliverCaps`, `State.deliverWait`; `State.TransfersCommitted` |
 | [Budget lending](contract.md#budget-lending) | `State.deliver` with the step `deliver`, `State.withdrawChain` with the step `finish`, `State.block` and `State.requeue` with the step `account`; `State.LoansFollowCalls`, `LoansKeepBudgets`, the composed layer |
 | [Settlement of a call](contract.md#settlement-of-a-call) | `State.settle`, `SettleOutcome`; `OutcomesFinal` |
 | [Release and peer closure](contract.md#release-and-peer-closure) | `State.drainStep`, `State.replyDeleted`, the argument `served`; `DrainTerminates` |
@@ -879,8 +885,8 @@ no ID.
 | [IPC-R02](requirements.md#ipc-r02) | `State.call`, `State.receive`, `State.queue`, `Results` | `State.QueuesLinked` and its statements | `CallsAccepted`, `CallsRejected` | `ipc-admission-1` to `-3`, `ipc-lifetime-4`, `abi-ipc-lifecycle-1` and `-2`, `abi-ipc-validation-4` and `-6` | The register form of the results at EL0, the ABI inventory's |
 | [IPC-R03](requirements.md#ipc-r03) | `Walk.lean`, `State.checkCycle` | `State.Acyclic` and its statements, `WalkBounded` | `CyclesAccepted`, `CyclesRejected` | `ipc-admission-4` and `-5`, `ipc-ordering-7`, `abi-ipc-authority-6` | That an expired wait is settled before the operation of the transition, so that its edge is gone when the walk runs: the order of the composer, carried by the proof of object lifetimes, waits and sequential composition by release 0.2 |
 | [IPC-R04](requirements.md#ipc-r04) | `State.reply`, `State.replyDeleted`, `State.endDelivered` | `State.RepliesHeld` and its statements, `RepliesOneShot` | `RepliesAccepted`, `RepliesRejected` | `ipc-admission-6`, `ipc-ordering-2`, `-3` and `-5`, `abi-ipc-lifecycle-2` to `-4`, `-6` and `-7` | - |
-| [IPC-R05](requirements.md#ipc-r05) | `State.lookupCall`, `Results.received` | `WritesWithinKeys` | `BadgesAccepted`, `BadgesRejected` | `ipc-admission-1` and `-2`, `abi-ipc-lifecycle-1` | - |
-| [IPC-R06](requirements.md#ipc-r06) | `State.transferOf`, `deliverCaps`, `State.endQueued` | The statements of `call` and `receive` | `TransferAccepted`, `TransferRejected` | The vectors of transfers of the waits contract | - |
+| [IPC-R05](requirements.md#ipc-r05) | `State.lookupCall`, `Results.received` | `BadgesFromCapability` | `BadgesAccepted`, `BadgesRejected` | `ipc-admission-1` and `-2`, `abi-ipc-lifecycle-1` | - |
+| [IPC-R06](requirements.md#ipc-r06) | `State.transferOf`, `deliverCaps`, `State.endQueued` | `State.TransfersCommitted` and its statements; the statements of `call` and `receive` | `TransferAccepted`, `TransferRejected` | The vectors of transfers of the waits contract | - |
 | [IPC-R07](requirements.md#ipc-r07) | `State.deliver`, `State.withdrawChain`, `State.block`, `State.requeue`; the composed layer | `State.LoansFollowCalls` and its statements, `<Entry>Projects`, `ProjectsReachable`, `LoansKeepBudgets` | `LendingAccepted`, `LendingRejected` | `ipc-admission-3`, `ipc-lifetime-2`, `abi-ipc-lifecycle-3` | The charges and effective classes of a loan, the budget-ledger component's |
 | [IPC-R08](requirements.md#ipc-r08) | `passed`, `State.settle` | `OutcomesFinal` | `DeadlinesAccepted`, `DeadlinesRejected` | `ipc-closure-1` and `-4`, `ipc-ordering-1`, `-2`, `-4` and `-5`, `abi-ipc-validation-3`, `abi-ipc-lifecycle-6` and `-9` | That an expiry is settled before the operation of its transition, and that of several events of one transition the first decides: the order of the composer, which the vectors give as steps, carried by the proof of object lifetimes, waits and sequential composition by release 0.2 |
 | [IPC-R09](requirements.md#ipc-r09) | `State.drainStep`, `State.replyDeleted`, the argument `served` | `DrainTerminates`, `OutcomesFinal` | `ClosureAccepted`, `ClosureRejected` | `ipc-closure-1` to `-4`, `ipc-lifetime-1` to `-3`, `abi-ipc-lifecycle-5` and `-6` | The release of an endpoint at its last capability or the destruction of its owner, the order of the steps of a destruction and that the endpoint is not served between them: the composition by the objects, capabilities and lifecycle components, carried by the proof of object lifetimes, waits and sequential composition by release 0.2 |
@@ -908,10 +914,13 @@ by release 0.2 ([not proved](proof.md#not-proved)).
 and `State.receive` with the queue of an endpoint: a message of two words,
 the delivery at once to a waiting receiver or the queue in the order of the
 calls, the receive that takes the first deliverable call without blocking,
-and the six result registers. `State.QueuesLinked` keeps the queue in the
-order of the calls, also after a call between others has ended, and the
-test shows that a receive before a call and one after it give the same
-results.
+and the six result registers. `State.QueuesLinked` keeps the links of each
+queue, its first and its last thread; the order of the calls is that of
+`State.pushQueue`, which appends at the tail, and `State.unlinkQueue`, which
+takes a call out between its neighbours, and no statement states it for
+every state: the test shows it for three calls of two callers, also after
+a call has ended, and for a receive before a call and one after it, which
+give the same results, and the vectors of the queue show it.
 
 ### IPC-R03
 
@@ -944,7 +953,8 @@ finds no capability; `ReplyExhausted` is check 3 of `call`.
 [IPC-R05](requirements.md#ipc-r05), badges and sender identity, is the
 badge of the capability that the lookup of `call` finds, kept by a queued
 call and delivered by `Results.received`, independent of the words and the
-other arguments. The tests take the counterexample of the contract.
+other arguments, which `BadgesFromCapability` states for every value of
+them. The tests take the counterexample of the contract.
 
 ### IPC-R06
 
@@ -956,8 +966,9 @@ capability, afterwards both, the source kept for a copy and deleted for a
 move, and a later outcome undoes neither. A queued call whose source has
 been released ends with `StaleReference` when a receive refuses its
 delivery, and the receive takes the next call. That no reservation
-outlives the write set of its delivery holds by the delivery, which
-commits every reservation that it makes.
+outlives the write set of its delivery is `State.TransfersCommitted`, which
+the boot establishes and each write entry keeps: the delivery commits every
+reservation that it makes.
 
 ### IPC-R07
 

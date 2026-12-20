@@ -29,7 +29,10 @@ The invariants are of two kinds:
   (`State.WaitsBlock`); the served calls matching their servers
   (`State.ServingMatches`); every loan along a delivered call
   (`State.LoansFollowCalls`); the calls without a cycle (`State.Acyclic`);
-  and the reply capabilities matching their calls (`State.RepliesHeld`).
+  the reply capabilities matching their calls (`State.RepliesHeld`); and
+  every transfer committed in the write set that reserves it
+  (`State.TransfersCommitted`), which no other statement reads, so it is
+  not part of the hypothesis `State.Holds` of the others.
 
 Each invariant names the transitions that establish it, those that preserve
 it, the steps that read it and whether the kernel can check it at boot or at
@@ -303,11 +306,28 @@ on the tables and the thread slots. -/
 abbrev State.RepliesHeld (s : State) : Prop :=
   ∀ p < s.caps.tables.length, ∀ e ∈ s.caps.tables.getD p [], s.replyHeld p e = true
 
-/-- The functional invariants, the hypothesis of their preservation by the
-write entries. -/
+/-- The functional invariants that the others read, the hypothesis of their
+preservation by the write entries. Each is decidable; `decide` takes them
+one at a time, since the instance of the conjunction of ten is not found
+by default. -/
 abbrev State.Holds (s : State) : Prop :=
   s.RootBooted ∧ s.OwnersDistinct ∧ s.QueuesLinked ∧ s.ReceiversWait ∧ s.CallsWait ∧
     s.WaitsBlock ∧ s.ServingMatches ∧ s.LoansFollowCalls ∧ s.Acyclic ∧ s.RepliesHeld
+
+/-- **Transfers committed.** No entry of any table is reserved, and a table
+has at most $2^{16}$ slots, so that the reference of a reservation names its
+slot: the delivery of a transfer commits the reservation that it makes in
+the write set that makes it, and no reservation outlives that write set.
+
+Established by the boot, where every entry is empty and the capacities hold
+at most $2^{16}$ slots for a table (`BootTransfersCommitted`); preserved by
+each write entry, the delivery reserving and committing in one write set
+and no other entry reserving; read by no other statement, so it is not part
+of `State.Holds`, and its statements of preservation take it beside it.
+Boot check: yes, on the tables. -/
+abbrev State.TransfersCommitted (s : State) : Prop :=
+  s.caps.slots ≤ Capabilities.HANDLE_SLOTS ∧
+    ∀ p < s.caps.tables.length, ∀ e ∈ s.caps.tables.getD p [], e.reserved = false
 
 /-! ## The boot and the write entries -/
 
@@ -407,6 +427,10 @@ def BootAcyclic : Prop := ∀ s : State, s.Boot → s.Acyclic
 /-- After the boot no entry is filled. -/
 def BootRepliesHeld : Prop := ∀ s : State, s.Boot → s.RepliesHeld
 
+/-- After the boot no entry is reserved, and a table has at most $2^{16}$
+slots. -/
+def BootTransfersCommitted : Prop := ∀ s : State, s.Boot → s.TransfersCommitted
+
 /-! ## The write entries
 
 For each write entry, one statement that it keeps the state well-formed,
@@ -414,7 +438,8 @@ and one statement for each functional invariant that it keeps it, each on a
 well-formed state where all of them hold, from a call with the premises
 that its composer checks (`State.Step`). The structural statement takes the
 functional invariants too: the end of a delivered call raises the reply
-generation, which stays at least 1 only below $2^{64} - 1$ (`CallsWait`). -/
+generation, which stays at least 1 only below $2^{64} - 1$ (`CallsWait`).
+The statement of `State.TransfersCommitted` takes it beside `State.Holds`. -/
 
 /-- `init_endpoint` keeps the state well-formed. -/
 def InitEndpointWellFormed : Prop :=
@@ -460,6 +485,11 @@ def InitEndpointAcyclic : Prop :=
 def InitEndpointRepliesHeld : Prop :=
   ∀ s s' : State, s.WellFormed → s.Holds → State.Step .initEndpoint s s' → s'.RepliesHeld
 
+/-- `init_endpoint` keeps every transfer committed. -/
+def InitEndpointTransfersCommitted : Prop :=
+  ∀ s s' : State, s.WellFormed → s.Holds → s.TransfersCommitted →
+    State.Step .initEndpoint s s' → s'.TransfersCommitted
+
 /-- `call` keeps the state well-formed. -/
 def CallWellFormed : Prop :=
   ∀ s s' : State, s.WellFormed → s.Holds → State.Step .call s s' → s'.WellFormed
@@ -503,6 +533,11 @@ def CallAcyclic : Prop :=
 /-- `call` keeps the reply capabilities matching their calls. -/
 def CallRepliesHeld : Prop :=
   ∀ s s' : State, s.WellFormed → s.Holds → State.Step .call s s' → s'.RepliesHeld
+
+/-- `call` keeps every transfer committed. -/
+def CallTransfersCommitted : Prop :=
+  ∀ s s' : State, s.WellFormed → s.Holds → s.TransfersCommitted →
+    State.Step .call s s' → s'.TransfersCommitted
 
 /-- `receive` keeps the state well-formed. -/
 def ReceiveWellFormed : Prop :=
@@ -548,6 +583,11 @@ def ReceiveAcyclic : Prop :=
 def ReceiveRepliesHeld : Prop :=
   ∀ s s' : State, s.WellFormed → s.Holds → State.Step .receive s s' → s'.RepliesHeld
 
+/-- `receive` keeps every transfer committed. -/
+def ReceiveTransfersCommitted : Prop :=
+  ∀ s s' : State, s.WellFormed → s.Holds → s.TransfersCommitted →
+    State.Step .receive s s' → s'.TransfersCommitted
+
 /-- `reply` keeps the state well-formed. -/
 def ReplyWellFormed : Prop :=
   ∀ s s' : State, s.WellFormed → s.Holds → State.Step .reply s s' → s'.WellFormed
@@ -591,6 +631,11 @@ def ReplyAcyclic : Prop :=
 /-- `reply` keeps the reply capabilities matching their calls. -/
 def ReplyRepliesHeld : Prop :=
   ∀ s s' : State, s.WellFormed → s.Holds → State.Step .reply s s' → s'.RepliesHeld
+
+/-- `reply` keeps every transfer committed. -/
+def ReplyTransfersCommitted : Prop :=
+  ∀ s s' : State, s.WellFormed → s.Holds → s.TransfersCommitted →
+    State.Step .reply s s' → s'.TransfersCommitted
 
 /-- `settle` keeps the state well-formed. -/
 def SettleWellFormed : Prop :=
@@ -636,6 +681,11 @@ def SettleAcyclic : Prop :=
 def SettleRepliesHeld : Prop :=
   ∀ s s' : State, s.WellFormed → s.Holds → State.Step .settle s s' → s'.RepliesHeld
 
+/-- `settle` keeps every transfer committed. -/
+def SettleTransfersCommitted : Prop :=
+  ∀ s s' : State, s.WellFormed → s.Holds → s.TransfersCommitted →
+    State.Step .settle s s' → s'.TransfersCommitted
+
 /-- `reply_deleted` keeps the state well-formed. -/
 def ReplyDeletedWellFormed : Prop :=
   ∀ s s' : State, s.WellFormed → s.Holds → State.Step .replyDeleted s s' → s'.WellFormed
@@ -680,6 +730,11 @@ def ReplyDeletedAcyclic : Prop :=
 def ReplyDeletedRepliesHeld : Prop :=
   ∀ s s' : State, s.WellFormed → s.Holds → State.Step .replyDeleted s s' → s'.RepliesHeld
 
+/-- `reply_deleted` keeps every transfer committed. -/
+def ReplyDeletedTransfersCommitted : Prop :=
+  ∀ s s' : State, s.WellFormed → s.Holds → s.TransfersCommitted →
+    State.Step .replyDeleted s s' → s'.TransfersCommitted
+
 /-- `drain_step` keeps the state well-formed. -/
 def DrainStepWellFormed : Prop :=
   ∀ s s' : State, s.WellFormed → s.Holds → State.Step .drainStep s s' → s'.WellFormed
@@ -723,6 +778,11 @@ def DrainStepAcyclic : Prop :=
 /-- `drain_step` keeps the reply capabilities matching their calls. -/
 def DrainStepRepliesHeld : Prop :=
   ∀ s s' : State, s.WellFormed → s.Holds → State.Step .drainStep s s' → s'.RepliesHeld
+
+/-- `drain_step` keeps every transfer committed. -/
+def DrainStepTransfersCommitted : Prop :=
+  ∀ s s' : State, s.WellFormed → s.Holds → s.TransfersCommitted →
+    State.Step .drainStep s s' → s'.TransfersCommitted
 
 /-! ## The composed layer
 

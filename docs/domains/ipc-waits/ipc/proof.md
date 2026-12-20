@@ -218,8 +218,8 @@ among all the targets
 
 Estimates for the budget:
 
-- The statements of the specification: 96 statements of invariants, 6
-  properties and 22 specification tests, 124 in all. Those of the entries
+- The statements of the specification: 104 statements of invariants, 7
+  properties and 22 specification tests, 133 in all. Those of the entries
   follow the queue of an endpoint along its links, the walk of the call
   graph along the live calls and the chain of a withdrawal along the loans,
   by induction on the fuel of each, with the capability tables through the

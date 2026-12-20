@@ -30,6 +30,11 @@ contract that they restate:
 6. `RepliesOneShot`: a reply deletes its reply capability, which no later
    lookup finds, and raises the reply generation of the caller, as every
    other end of a delivered call does (IPC-R04; `Replies`).
+7. `BadgesFromCapability`: on a well-formed state where the invariants
+   hold, a call delivers, at once or through its reply record in the queue,
+   the badge of the capability that its lookup finds and its words, for
+   every value of the words and the other arguments (IPC-R05; `Badges and
+   sender identity`).
 
 That a refused entry changes nothing holds by the types: an entry that fails
 gives its error and no state, and `check_receiver` and `has_call` give no
@@ -137,12 +142,13 @@ def WritesWithinKeys : Prop :=
     (∀ (s s' : State) p hd d rs ts sv now r, s.WellFormed → s.Holds →
       s.receive p hd d rs ts sv now = .ok (s', r) →
         State.SameOutside (s.receiveKeys p hd d rs ts sv now) s s') ∧
-    (∀ (s s' : State) p hd w now r, s.WellFormed → s.Holds → s.reply p hd w now = .ok (s', r) →
-      State.SameOutside (s.replyKeys p hd w now) s s') ∧
+    (∀ (s s' : State) p hd w now r, s.WellFormed → s.Holds →
+      s.reply p hd w now = .ok (s', r) → State.SameOutside (s.replyKeys p hd w now) s s') ∧
     (∀ (s s' : State) t o now r, s.WellFormed → s.Holds → s.settle t o now = .ok (s', r) →
       State.SameOutside (s.settleKeys t o now) s s') ∧
-    (∀ (s s' : State) c g now r, s.WellFormed → s.Holds → s.replyDeleted c g now = .ok (s', r) →
-      State.SameOutside (s.replyDeletedKeys c g now) s s') ∧
+    (∀ (s s' : State) c g now r, s.WellFormed → s.Holds →
+      s.replyDeleted c g now = .ok (s', r) →
+        State.SameOutside (s.replyDeletedKeys c g now) s s') ∧
     ∀ (s s' : State) ep now r, s.WellFormed → s.Holds → s.drainStep ep now = .ok (s', r) →
       State.SameOutside (s.drainStepKeys ep) s s'
 
@@ -180,5 +186,34 @@ def RepliesOneShot : Prop :=
         (s'.replyAt i).generation = (s.replyAt i).generation + 1) ∧
     ∀ (s s' : State) c g now, s.replyDeleted c g now = .ok (s', .settled) →
       (s'.replyAt c.slot.toNat).generation = g + 1
+
+/-- **Badges come from the capability** (IPC-R05: "a call whose words hold
+the badge of another client's capability is delivered with the badge of the
+caller's own capability and its words unchanged"; `Badges and sender
+identity`). On a well-formed state where the invariants hold, a call of a
+running party that blocks gives the receiver that waits, at once, the badge
+of the capability that the lookup of the call finds and the words of the
+call; a call that queues keeps that badge and those words in the caller's
+reply record; and a receive that takes a queued call gives the badge and the
+words that the reply record of that call keeps. Each holds for every value
+of the words, the deadline, the transfer and the time, so no argument of the
+request is taken into the badge. -/
+def BadgesFromCapability : Prop :=
+  (∀ (s s' : State) p hd w d x sv now f src r, s.WellFormed → s.Holds → s.PartyRuns p →
+      s.lookupCall p hd x = .ok (f, src) →
+      (s.endpointAt f.object.slot.toNat).receiver = some r →
+      s.call p hd w d x sv now = .ok (s', .blocked) →
+        ∃ rh th, (s'.threadAt r).results = some (.received rh f.badge w th)) ∧
+    (∀ (s s' : State) p hd w d x sv now f src, s.WellFormed → s.Holds → s.PartyRuns p →
+      s.lookupCall p hd x = .ok (f, src) →
+      (s.endpointAt f.object.slot.toNat).receiver = none →
+      s.call p hd w d x sv now = .ok (s', .blocked) →
+        (s'.replyAt p.thread.slot.toNat).call = .queued ∧
+          (s'.replyAt p.thread.slot.toNat).badge = f.badge ∧
+          (s'.replyAt p.thread.slot.toNat).words = w) ∧
+    ∀ (s s' : State) p hd d rs ts sv now rh b w th, s.WellFormed → s.Holds →
+      s.receive p hd d rs ts sv now = .ok (s', .results (.received rh b w th)) →
+        ∃ c, c < s.threadCapacity ∧ (s.replyAt c).call = .queued ∧ (s.replyAt c).badge = b ∧
+          (s.replyAt c).words = w
 
 end Krepi.SpecProperties.Ipc

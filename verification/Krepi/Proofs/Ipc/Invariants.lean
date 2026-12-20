@@ -71,6 +71,10 @@ public theorem bootAcyclic : BootAcyclic := by
 public theorem bootRepliesHeld : BootRepliesHeld := by
   sorry
 
+/-- Proves `BootTransfersCommitted`. -/
+public theorem bootTransfersCommitted : BootTransfersCommitted := by
+  sorry
+
 /-- Proves `InitEndpointWellFormed`. -/
 public theorem initEndpointWellFormed : InitEndpointWellFormed := by
   sorry
@@ -113,6 +117,10 @@ public theorem initEndpointAcyclic : InitEndpointAcyclic := by
 
 /-- Proves `InitEndpointRepliesHeld`. -/
 public theorem initEndpointRepliesHeld : InitEndpointRepliesHeld := by
+  sorry
+
+/-- Proves `InitEndpointTransfersCommitted`. -/
+public theorem initEndpointTransfersCommitted : InitEndpointTransfersCommitted := by
   sorry
 
 /-- Proves `CallWellFormed`. -/
@@ -159,6 +167,10 @@ public theorem callAcyclic : CallAcyclic := by
 public theorem callRepliesHeld : CallRepliesHeld := by
   sorry
 
+/-- Proves `CallTransfersCommitted`. -/
+public theorem callTransfersCommitted : CallTransfersCommitted := by
+  sorry
+
 /-- Proves `ReceiveWellFormed`. -/
 public theorem receiveWellFormed : ReceiveWellFormed := by
   sorry
@@ -201,6 +213,10 @@ public theorem receiveAcyclic : ReceiveAcyclic := by
 
 /-- Proves `ReceiveRepliesHeld`. -/
 public theorem receiveRepliesHeld : ReceiveRepliesHeld := by
+  sorry
+
+/-- Proves `ReceiveTransfersCommitted`. -/
+public theorem receiveTransfersCommitted : ReceiveTransfersCommitted := by
   sorry
 
 /-- Proves `ReplyWellFormed`. -/
@@ -247,6 +263,10 @@ public theorem replyAcyclic : ReplyAcyclic := by
 public theorem replyRepliesHeld : ReplyRepliesHeld := by
   sorry
 
+/-- Proves `ReplyTransfersCommitted`. -/
+public theorem replyTransfersCommitted : ReplyTransfersCommitted := by
+  sorry
+
 /-- Proves `SettleWellFormed`. -/
 public theorem settleWellFormed : SettleWellFormed := by
   sorry
@@ -289,6 +309,10 @@ public theorem settleAcyclic : SettleAcyclic := by
 
 /-- Proves `SettleRepliesHeld`. -/
 public theorem settleRepliesHeld : SettleRepliesHeld := by
+  sorry
+
+/-- Proves `SettleTransfersCommitted`. -/
+public theorem settleTransfersCommitted : SettleTransfersCommitted := by
   sorry
 
 /-- Proves `ReplyDeletedWellFormed`. -/
@@ -335,6 +359,10 @@ public theorem replyDeletedAcyclic : ReplyDeletedAcyclic := by
 public theorem replyDeletedRepliesHeld : ReplyDeletedRepliesHeld := by
   sorry
 
+/-- Proves `ReplyDeletedTransfersCommitted`. -/
+public theorem replyDeletedTransfersCommitted : ReplyDeletedTransfersCommitted := by
+  sorry
+
 /-- Proves `DrainStepWellFormed`. -/
 public theorem drainStepWellFormed : DrainStepWellFormed := by
   sorry
@@ -377,6 +405,10 @@ public theorem drainStepAcyclic : DrainStepAcyclic := by
 
 /-- Proves `DrainStepRepliesHeld`. -/
 public theorem drainStepRepliesHeld : DrainStepRepliesHeld := by
+  sorry
+
+/-- Proves `DrainStepTransfersCommitted`. -/
+public theorem drainStepTransfersCommitted : DrainStepTransfersCommitted := by
   sorry
 
 end Krepi.Proofs.Ipc.Invariants

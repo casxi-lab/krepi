@@ -4617,6 +4617,12 @@
       "state": "planned"
     },
     {
+      "name": "Krepi.SpecProperties.Ipc.BootTransfersCommitted",
+      "theorem": "Krepi.Proofs.Ipc.Invariants.bootTransfersCommitted",
+      "module": "Krepi.Proofs.Ipc.Invariants",
+      "state": "planned"
+    },
+    {
       "name": "Krepi.SpecProperties.Ipc.InitEndpointWellFormed",
       "theorem": "Krepi.Proofs.Ipc.Invariants.initEndpointWellFormed",
       "module": "Krepi.Proofs.Ipc.Invariants",
@@ -4679,6 +4685,12 @@
     {
       "name": "Krepi.SpecProperties.Ipc.InitEndpointRepliesHeld",
       "theorem": "Krepi.Proofs.Ipc.Invariants.initEndpointRepliesHeld",
+      "module": "Krepi.Proofs.Ipc.Invariants",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.SpecProperties.Ipc.InitEndpointTransfersCommitted",
+      "theorem": "Krepi.Proofs.Ipc.Invariants.initEndpointTransfersCommitted",
       "module": "Krepi.Proofs.Ipc.Invariants",
       "state": "planned"
     },
@@ -4749,6 +4761,12 @@
       "state": "planned"
     },
     {
+      "name": "Krepi.SpecProperties.Ipc.CallTransfersCommitted",
+      "theorem": "Krepi.Proofs.Ipc.Invariants.callTransfersCommitted",
+      "module": "Krepi.Proofs.Ipc.Invariants",
+      "state": "planned"
+    },
+    {
       "name": "Krepi.SpecProperties.Ipc.ReceiveWellFormed",
       "theorem": "Krepi.Proofs.Ipc.Invariants.receiveWellFormed",
       "module": "Krepi.Proofs.Ipc.Invariants",
@@ -4811,6 +4829,12 @@
     {
       "name": "Krepi.SpecProperties.Ipc.ReceiveRepliesHeld",
       "theorem": "Krepi.Proofs.Ipc.Invariants.receiveRepliesHeld",
+      "module": "Krepi.Proofs.Ipc.Invariants",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.SpecProperties.Ipc.ReceiveTransfersCommitted",
+      "theorem": "Krepi.Proofs.Ipc.Invariants.receiveTransfersCommitted",
       "module": "Krepi.Proofs.Ipc.Invariants",
       "state": "planned"
     },
@@ -4881,6 +4905,12 @@
       "state": "planned"
     },
     {
+      "name": "Krepi.SpecProperties.Ipc.ReplyTransfersCommitted",
+      "theorem": "Krepi.Proofs.Ipc.Invariants.replyTransfersCommitted",
+      "module": "Krepi.Proofs.Ipc.Invariants",
+      "state": "planned"
+    },
+    {
       "name": "Krepi.SpecProperties.Ipc.SettleWellFormed",
       "theorem": "Krepi.Proofs.Ipc.Invariants.settleWellFormed",
       "module": "Krepi.Proofs.Ipc.Invariants",
@@ -4943,6 +4973,12 @@
     {
       "name": "Krepi.SpecProperties.Ipc.SettleRepliesHeld",
       "theorem": "Krepi.Proofs.Ipc.Invariants.settleRepliesHeld",
+      "module": "Krepi.Proofs.Ipc.Invariants",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.SpecProperties.Ipc.SettleTransfersCommitted",
+      "theorem": "Krepi.Proofs.Ipc.Invariants.settleTransfersCommitted",
       "module": "Krepi.Proofs.Ipc.Invariants",
       "state": "planned"
     },
@@ -5013,6 +5049,12 @@
       "state": "planned"
     },
     {
+      "name": "Krepi.SpecProperties.Ipc.ReplyDeletedTransfersCommitted",
+      "theorem": "Krepi.Proofs.Ipc.Invariants.replyDeletedTransfersCommitted",
+      "module": "Krepi.Proofs.Ipc.Invariants",
+      "state": "planned"
+    },
+    {
       "name": "Krepi.SpecProperties.Ipc.DrainStepWellFormed",
       "theorem": "Krepi.Proofs.Ipc.Invariants.drainStepWellFormed",
       "module": "Krepi.Proofs.Ipc.Invariants",
@@ -5075,6 +5117,12 @@
     {
       "name": "Krepi.SpecProperties.Ipc.DrainStepRepliesHeld",
       "theorem": "Krepi.Proofs.Ipc.Invariants.drainStepRepliesHeld",
+      "module": "Krepi.Proofs.Ipc.Invariants",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.SpecProperties.Ipc.DrainStepTransfersCommitted",
+      "theorem": "Krepi.Proofs.Ipc.Invariants.drainStepTransfersCommitted",
       "module": "Krepi.Proofs.Ipc.Invariants",
       "state": "planned"
     },
@@ -5159,6 +5207,12 @@
     {
       "name": "Krepi.SpecProperties.Ipc.RepliesOneShot",
       "theorem": "Krepi.Proofs.Ipc.Properties.repliesOneShot",
+      "module": "Krepi.Proofs.Ipc.Properties",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.SpecProperties.Ipc.BadgesFromCapability",
+      "theorem": "Krepi.Proofs.Ipc.Properties.badgesFromCapability",
       "module": "Krepi.Proofs.Ipc.Properties",
       "state": "planned"
     },

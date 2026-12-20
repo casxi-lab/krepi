@@ -46,4 +46,8 @@ public theorem outcomesFinal : OutcomesFinal := by
 public theorem repliesOneShot : RepliesOneShot := by
   sorry
 
+/-- Proves `BadgesFromCapability`. -/
+public theorem badgesFromCapability : BadgesFromCapability := by
+  sorry
+
 end Krepi.Proofs.Ipc.Properties
