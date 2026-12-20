@@ -1672,18 +1672,19 @@ mod objects {
 
     /// The allocation records of the default record for a tree of 1 MiB and
     /// the image of [`symbols`], written from the objects contract: the
-    /// allocations take 4, 4, 4, 4, 1, 128, 64 and 4 pages, in their order,
-    /// 213 of the 256 pages from the end of the tree at `0x4010_0000` to the
-    /// image.
+    /// allocations take 4, 4, 4, 4, 1, 2944, 64 and 12 pages, in their
+    /// order; the capability tables go above the image, from its end at
+    /// `0x4029_0000`, and the others take 93 of the 256 pages from the end
+    /// of the tree at `0x4010_0000` to the image.
     const ALLOCATED: [&str; 8] = [
         "CASXI_ALLOCATION name=processes pages=4 start=0x0000000040100000 end=0x0000000040104000",
         "CASXI_ALLOCATION name=threads pages=4 start=0x0000000040104000 end=0x0000000040108000",
         "CASXI_ALLOCATION name=endpoints pages=4 start=0x0000000040108000 end=0x000000004010c000",
         "CASXI_ALLOCATION name=notifications pages=4 start=0x000000004010c000 end=0x0000000040110000",
         "CASXI_ALLOCATION name=device-grants pages=1 start=0x0000000040110000 end=0x0000000040111000",
-        "CASXI_ALLOCATION name=capability-tables pages=128 start=0x0000000040111000 end=0x0000000040191000",
-        "CASXI_ALLOCATION name=region-tables pages=64 start=0x0000000040191000 end=0x00000000401d1000",
-        "CASXI_ALLOCATION name=write-sets pages=4 start=0x00000000401d1000 end=0x00000000401d5000",
+        "CASXI_ALLOCATION name=capability-tables pages=2944 start=0x0000000040290000 end=0x0000000040e10000",
+        "CASXI_ALLOCATION name=region-tables pages=64 start=0x0000000040111000 end=0x0000000040151000",
+        "CASXI_ALLOCATION name=write-sets pages=12 start=0x0000000040151000 end=0x000000004015d000",
     ];
 
     /// The transcript of a run of `object-table` with the allocation records
@@ -1769,8 +1770,8 @@ mod objects {
         };
         for (index, from, to) in [
             (0, "pages=4", "pages=5"),
-            (5, "start=0x0000000040111000", "start=0x0000000040112000"),
-            (7, "end=0x00000000401d5000", "end=0x00000000401d6000"),
+            (5, "start=0x0000000040290000", "start=0x0000000040291000"),
+            (7, "end=0x000000004015d000", "end=0x000000004015e000"),
         ] {
             let mut records = ALLOCATED.map(str::to_string);
             records[index] = records[index].replace(from, to);
@@ -1806,15 +1807,15 @@ mod objects {
         );
         assert_eq!(
             range(&records[5]),
-            "0x0000000040290000 end=0x0000000040310000"
+            "0x0000000040290000 end=0x0000000040e10000"
         );
         assert_eq!(
             range(&records[6]),
-            "0x0000000040310000 end=0x0000000040350000"
+            "0x0000000040e10000 end=0x0000000040e50000"
         );
         assert_eq!(
             range(&records[7]),
-            "0x00000000401d1000 end=0x00000000401d5000"
+            "0x00000000401d1000 end=0x00000000401dd000"
         );
     }
 

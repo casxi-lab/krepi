@@ -3,7 +3,7 @@
 //! the capacity record with its checks and the storage that the boot carves
 //! for it, the root's starting limits, the metadata quota records of the
 //! calling domains, and the write-set buffer through which the entries of
-//! the core change the table.
+//! the core change the table, and the entries of the capability tables.
 //!
 //! Feature: krepi.kernel.object-table
 //!
@@ -42,8 +42,8 @@
 // `%` where it suggests `is_multiple_of`, and a comparison where it suggests
 // `saturating_sub`: each of those would reach a library function without a
 // model or a shape that the pinned tools reject; and a nested `if` where it
-// suggests a let chain. The copy of a slot in the buffer is larger than the
-// other copies, by design.
+// suggests a let chain. The copies of a capability entry and of a slot in the
+// buffer are larger than the other copies, by design.
 #![allow(
     clippy::collapsible_if,
     clippy::implicit_saturating_sub,
@@ -125,18 +125,23 @@ const NOTIFICATION_SLOT_BYTES: u64 = 56;
 /// The bytes of a slot of the device-grant pool, [`ObjectSlot`].
 const DEVICE_GRANT_SLOT_BYTES: u64 = 56;
 
-/// The bytes of an entry of a capability table. The entries are the
-/// capabilities component's, which gives their type with its code; until
-/// then the size is that of the specification's tests.
-const CAPABILITY_ENTRY_BYTES: u64 = 32;
+/// The bytes of an entry of a capability table, [`CapabilityEntry`]: the
+/// fields of an entry of the capabilities contract in their order and in the
+/// layout of C, each the smallest unsigned integer of its width.
+const CAPABILITY_ENTRY_BYTES: u64 = 736;
+
+/// The 64-bit words of a [`CapabilityEntry`].
+const ENTRY_WORDS: usize = 92;
 
 /// The bytes of a row of a VM region table. The rows are the VM
 /// component's, which gives their type with its code; until then the size
 /// is that of the specification's tests.
 const REGION_ROW_BYTES: u64 = 64;
 
-/// The bytes of the write-set buffer of one CPU, [`WriteSet`].
-const WRITE_SET_BYTES: u64 = 15_368;
+/// The bytes of the write-set buffer of one CPU, [`WriteSet`]: $W$ keys of
+/// 16 bytes, $W$ copies of 744 bytes, the size of the copy of a capability
+/// entry, and the number of items.
+const WRITE_SET_BYTES: u64 = 48_648;
 
 /// The six pools of the table.
 const POOLS: usize = 6;
@@ -395,7 +400,6 @@ pub struct ProcessSlot {
     /// The count of capabilities of the object, a field of the capabilities
     /// component, which `ObjectTable::new` and the write-back of a release
     /// clear.
-    #[allow(dead_code)]
     capabilities: u64,
 }
 
@@ -413,7 +417,6 @@ pub struct ObjectSlot {
     /// The count of capabilities of the object, a field of the capabilities
     /// component, which `ObjectTable::new` and the write-back of a release
     /// clear.
-    #[allow(dead_code)]
     capabilities: u64,
 }
 
@@ -489,9 +492,21 @@ pub struct Allocation {
     pub owner: u64,
 }
 
-/// The storage of the five carved pools that the boot wiring hands to
-/// `ObjectTable::new`: the slices that it forms on the zeroed pages of their
-/// allocations, each of the capacity of its pool.
+/// An entry of a capability table as the tables and the copies of a write
+/// set hold it, whose fields the capabilities component gives; this module
+/// reads none of its words. Any words form an entry, zero words included.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[repr(C)]
+pub struct CapabilityEntry {
+    /// The words of the entry.
+    // Read and written by the capabilities component, which is planned.
+    #[allow(dead_code)]
+    pub(crate) words: [u64; ENTRY_WORDS],
+}
+
+/// The storage of the five carved pools and of the capability tables that
+/// the boot wiring hands to `ObjectTable::new`: the slices that it forms on
+/// the zeroed pages of their allocations, each pool of its capacity.
 pub struct Storage<'a> {
     /// The slots of the process pool.
     pub processes: &'a mut [ProcessSlot],
@@ -503,13 +518,20 @@ pub struct Storage<'a> {
     pub notifications: &'a mut [ObjectSlot],
     /// The slots of the device-grant pool.
     pub device_grants: &'a mut [ObjectSlot],
+    /// The entries of the capability tables, `capability_slots` for each
+    /// process slot in their order, which `ObjectTable::new` takes as they
+    /// are.
+    pub capability_tables: &'a mut [CapabilityEntry],
 }
 
 /// The object table: its capacities, the number of its first pool, the five
-/// carved pools on the storage that the boot carves, the slot of the device
-/// directory, the counts of the six pools and the quota record of the kernel
-/// domain. Its fields are private, so only `ObjectTable::new` builds one and
-/// only `WriteSet::commit` changes one; it is neither `Clone` nor `Copy`.
+/// carved pools and the capability tables on the storage that the boot
+/// carves, the slot of the device directory, the counts of the six pools and
+/// the quota record of the kernel domain. Its fields are private, so only
+/// `ObjectTable::new` builds one and only `WriteSet::commit` changes one,
+/// but for the counts of capabilities, which
+/// `ObjectTable::set_capability_count` writes in place; it is neither `Clone`
+/// nor `Copy`.
 pub struct ObjectTable<'a> {
     /// The capacities.
     capacities: Capacities,
@@ -526,6 +548,8 @@ pub struct ObjectTable<'a> {
     notifications: &'a mut [ObjectSlot],
     /// The device-grant pool.
     device_grants: &'a mut [ObjectSlot],
+    /// The entries of the capability tables, as [`Storage`] gives them.
+    capability_tables: &'a mut [CapabilityEntry],
     /// The slot of the device directory.
     directory: ObjectSlot,
     /// The counts of the six pools, in the order of [`Pool`].
@@ -535,8 +559,9 @@ pub struct ObjectTable<'a> {
 }
 
 /// The key of an item of a write set: a slot by its pool and slot number,
-/// the counts of a pool, the record of the kernel domain, or an item of
-/// another component by a number that that component gives.
+/// the counts of a pool, the record of the kernel domain, a capability entry
+/// by the process slot of its table and its slot in that table, or an item
+/// of another component by a number that that component gives.
 // The variants are given by the entries of the core that change more than one
 // item, which are planned.
 #[allow(dead_code)]
@@ -552,11 +577,14 @@ pub(crate) enum WriteKey {
     /// An item of another component, which takes room in the buffer and
     /// holds no copy here.
     Other(u64),
+    /// An entry of a capability table: the process slot of the table and the
+    /// slot of the entry in it.
+    Entry(u32, u32),
 }
 
 /// The copy of an item of a write set: a slot, the counts of a pool, the
-/// record of the kernel domain, or none, for a key of another component or a
-/// slot beyond its pool.
+/// record of the kernel domain, a capability entry, or none, for a key of
+/// another component, a slot beyond its pool or an entry beyond the tables.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[repr(C)]
 pub(crate) enum WriteCopy {
@@ -568,6 +596,8 @@ pub(crate) enum WriteCopy {
     Record(QuotaRecord),
     /// No copy.
     None,
+    /// The copy of a capability entry.
+    Entry(CapabilityEntry),
 }
 
 /// The write-set buffer of one CPU: the first `len` keys with their copies,

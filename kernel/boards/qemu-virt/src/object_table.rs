@@ -117,7 +117,7 @@ pub struct Record {
 /// bundle holds no capacity record: 64 processes, 256 threads, endpoints,
 /// notifications and capability slots, 32 device grants, 64 VM regions and a
 /// control reserve of one process and one thread. With the table pools of
-/// its processes it takes about 9 MiB of the 128 MiB that the runner gives
+/// its processes it takes about 20 MiB of the 128 MiB that the runner gives
 /// the machine.
 pub const DEFAULT_CAPACITIES: Record = Record {
     processes: 64,

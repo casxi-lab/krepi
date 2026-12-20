@@ -22,6 +22,7 @@ use std::vec::Vec;
 mod boot;
 mod capacities;
 mod drt;
+mod entries;
 mod errors;
 mod examples;
 mod generations;
@@ -119,7 +120,14 @@ const STALE_OBJECT: ObjectSlot = ObjectSlot {
     capabilities: 9,
 };
 
-/// The storage of the five carved pools of a test, owned by the test.
+/// An entry of a capability table as unwritten storage holds it in these
+/// tests, so that a test sees that `ObjectTable::new` writes none.
+const STALE_ENTRY: CapabilityEntry = CapabilityEntry {
+    words: [7; ENTRY_WORDS],
+};
+
+/// The storage of the five carved pools and of the capability tables of a
+/// test, owned by the test.
 struct Store {
     /// The slots of the process pool.
     processes: Vec<ProcessSlot>,
@@ -131,18 +139,24 @@ struct Store {
     notifications: Vec<ObjectSlot>,
     /// The slots of the device-grant pool.
     grants: Vec<ObjectSlot>,
+    /// The entries of the capability tables.
+    entries: Vec<CapabilityEntry>,
 }
 
 impl Store {
-    /// The storage of the capacities, each pool exactly its capacity.
+    /// The storage of the capacities, each pool exactly its capacity, and
+    /// `capability_slots` entries for each process slot.
     fn of(capacities: &Capacities) -> Store {
-        Store::sized([
+        let mut store = Store::sized([
             capacities.processes as usize,
             capacities.threads as usize,
             capacities.endpoints as usize,
             capacities.notifications as usize,
             capacities.device_grants as usize,
-        ])
+        ]);
+        let entries = capacities.processes as usize * capacities.capability_slots as usize;
+        store.entries = std::vec![STALE_ENTRY; entries];
+        store
     }
 
     /// The storage of the given numbers of slots, in the order of the
@@ -154,6 +168,7 @@ impl Store {
             endpoints: std::vec![STALE_OBJECT; lengths[2]],
             notifications: std::vec![STALE_OBJECT; lengths[3]],
             grants: std::vec![STALE_OBJECT; lengths[4]],
+            entries: Vec::new(),
         }
     }
 
@@ -165,6 +180,7 @@ impl Store {
             endpoints: &mut self.endpoints,
             notifications: &mut self.notifications,
             device_grants: &mut self.grants,
+            capability_tables: &mut self.entries,
         }
     }
 
@@ -205,6 +221,8 @@ struct Snapshot {
     processes: Vec<ProcessSlot>,
     /// The other carved pools, in their order.
     objects: [Vec<ObjectSlot>; 4],
+    /// The entries of the capability tables.
+    capability_tables: Vec<CapabilityEntry>,
     /// The slot of the device directory.
     directory: ObjectSlot,
     /// The counts of the six pools.
@@ -225,6 +243,7 @@ fn snapshot(table: &ObjectTable<'_>) -> Snapshot {
             table.notifications.to_vec(),
             table.device_grants.to_vec(),
         ],
+        capability_tables: table.capability_tables.to_vec(),
         directory: table.directory,
         counts: table.counts,
         kernel: table.kernel,
@@ -278,5 +297,6 @@ fn item_sizes_hold_their_types() {
     ] {
         assert!(size_of::<ObjectSlot>() as u64 <= bytes);
     }
-    assert!(size_of::<WriteSet>() as u64 <= WRITE_SET_BYTES);
+    assert_eq!(size_of::<CapabilityEntry>() as u64, CAPABILITY_ENTRY_BYTES);
+    assert_eq!(size_of::<WriteSet>() as u64, WRITE_SET_BYTES);
 }

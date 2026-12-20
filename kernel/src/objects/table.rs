@@ -1,7 +1,7 @@
 //! The object table: its construction on the carved storage, the resolution
 //! of references, the choice of free slots, the occupation and the release
-//! of slots on the copies of a write set, the counts, and the slots that the
-//! buffer stages and writes back.
+//! of slots on the copies of a write set, the counts, the slots and entries
+//! that the buffer stages and writes back, and the counts of capabilities.
 //!
 //! Feature: krepi.kernel.object-table
 //!
@@ -12,12 +12,12 @@
 //! gives a result or an error.
 
 use super::{
-    AllocClass, Audit, Capacities, Counts, FRESH_OBJECT, FRESH_PROCESS, ITEM_CAPABILITY_SLOTS,
-    ITEM_CHILD_PROCESSES, ITEM_COMMITTED_PAGES, ITEM_ENDPOINTS, ITEM_LOADED_PAGES,
-    ITEM_NOTIFICATIONS, ItemQuota, NO_ITEM_USAGE, NO_USAGE, ObjectError, ObjectKind, ObjectOwner,
-    ObjectRef, ObjectSlot, ObjectTable, POOLS, Pool, ProcessSlot, QuotaRecord, Slot, SlotState,
-    Storage, WriteCopy, WriteKey, WriteSet, is_allocated, is_free, kind_pool, pool_index,
-    same_pool,
+    AllocClass, Audit, CapabilityEntry, Capacities, Counts, FRESH_OBJECT, FRESH_PROCESS,
+    ITEM_CAPABILITY_SLOTS, ITEM_CHILD_PROCESSES, ITEM_COMMITTED_PAGES, ITEM_ENDPOINTS,
+    ITEM_LOADED_PAGES, ITEM_NOTIFICATIONS, ItemQuota, NO_ITEM_USAGE, NO_USAGE, ObjectError,
+    ObjectKind, ObjectOwner, ObjectRef, ObjectSlot, ObjectTable, POOLS, Pool, ProcessSlot,
+    QuotaRecord, Slot, SlotState, Storage, WriteCopy, WriteKey, WriteSet, is_allocated, is_free,
+    kind_pool, pool_index, same_pool,
 };
 
 impl<'a> ObjectTable<'a> {
@@ -30,7 +30,8 @@ impl<'a> ObjectTable<'a> {
     /// writes every slot of the five pools free at generation 1, their counts,
     /// the slot of the device directory allocated at generation 1 for the
     /// kernel domain and the record of the kernel domain with every limit and
-    /// usage 0. The boot wiring calls it once, for the kernel root.
+    /// usage 0. The boot wiring calls it once, for the kernel root. It writes
+    /// no entry of the capability tables, whatever their number.
     pub fn new(
         capacities: Capacities,
         first: u64,
@@ -56,6 +57,9 @@ impl<'a> ObjectTable<'a> {
             Some(_) => {}
             None => return Err(ObjectError::InvalidConfiguration),
         }
+        // The capabilities component checks the number of the entries and
+        // writes them; the result of this entry depends on the five carved
+        // pools alone, as its specification states.
         fresh_processes(storage.processes);
         fresh_objects(storage.threads);
         fresh_objects(storage.endpoints);
@@ -69,6 +73,7 @@ impl<'a> ObjectTable<'a> {
             endpoints: storage.endpoints,
             notifications: storage.notifications,
             device_grants: storage.device_grants,
+            capability_tables: storage.capability_tables,
             directory: ObjectSlot {
                 state: SlotState::Allocated(ObjectOwner::Kernel),
                 generation: 1,
@@ -174,8 +179,47 @@ impl<'a> ObjectTable<'a> {
         self.counts[pool_index(pool)]
     }
 
+    /// `entry(process, slot)`: entry `slot` of the capability table of
+    /// process slot `process`, or none beyond the capacities or the storage
+    /// of the tables. It writes nothing.
+    // Called by the module capabilities, which is planned.
+    #[allow(dead_code)]
+    pub(crate) fn entry(&self, process: u32, slot: u32) -> Option<CapabilityEntry> {
+        entry_in(self.view(), process, slot)
+    }
+
+    /// `capability_count(pool, slot)`: the count of capabilities of slot
+    /// `slot` of the pool, or none beyond the slots of the pool. It writes
+    /// nothing.
+    // Called by the module capabilities, which is planned.
+    #[allow(dead_code)]
+    pub(crate) fn capability_count(&self, pool: Pool, slot: u32) -> Option<u64> {
+        count_in(self.view(), pool, slot)
+    }
+
+    /// `set_capability_count(pool, slot, count)`: writes `count` in place as
+    /// the count of capabilities of slot `slot` of the pool, and nothing else;
+    /// nothing beyond the slots of the pool.
+    // Called by the module capabilities, which is planned.
+    #[allow(dead_code)]
+    pub(crate) fn set_capability_count(&mut self, pool: Pool, slot: u32, count: u64) {
+        let index = slot as usize;
+        match pool {
+            Pool::Process => set_process_count(self.processes, index, count),
+            Pool::Thread => set_object_count(self.threads, index, count),
+            Pool::Endpoint => set_object_count(self.endpoints, index, count),
+            Pool::Notification => set_object_count(self.notifications, index, count),
+            Pool::DeviceDirectory => {
+                if index == 0 {
+                    self.directory.capabilities = count;
+                }
+            }
+            Pool::DeviceGrant => set_object_count(self.device_grants, index, count),
+        }
+    }
+
     /// The view of the table that the private functions behind its entries
-    /// read: copies of its fields and its five slices reborrowed shared. An
+    /// read: copies of its fields and its six slices reborrowed shared. An
     /// entry that takes the table by `&` and reads its slots passes the view
     /// to such a function and holds no branch itself.
     pub(super) fn view(&self) -> TableView<'_> {
@@ -187,6 +231,7 @@ impl<'a> ObjectTable<'a> {
             endpoints: self.endpoints,
             notifications: self.notifications,
             device_grants: self.device_grants,
+            capability_tables: self.capability_tables,
             directory: self.directory,
             counts: self.counts,
             kernel: self.kernel,
@@ -197,7 +242,8 @@ impl<'a> ObjectTable<'a> {
     /// increases the counts of `audit` of the pool of a slot for an
     /// allocated copy of a free slot or a free or retired copy of an
     /// allocated one. A key of another component, a copy of another kind than
-    /// its key, and a slot beyond its pool write nothing.
+    /// its key, a slot beyond its pool and an entry beyond the tables write
+    /// nothing, and the copy of an entry no count of capabilities.
     pub(super) fn store(&mut self, audit: &mut Audit, key: WriteKey, copy: WriteCopy) {
         match key {
             WriteKey::Slot(pool, slot) => match copy {
@@ -213,6 +259,13 @@ impl<'a> ObjectTable<'a> {
                 _ => {}
             },
             WriteKey::Other(_) => {}
+            WriteKey::Entry(process, slot) => match copy {
+                WriteCopy::Entry(entry) => match entry_index(&self.capacities, process, slot) {
+                    Some(index) => set_entry(self.capability_tables, index, entry),
+                    None => {}
+                },
+                _ => {}
+            },
         }
     }
 
@@ -249,7 +302,7 @@ impl<'a> ObjectTable<'a> {
 /// The table as the private functions behind its entries read it, which
 /// [`ObjectTable::view`] gives: copies of the capacities, the first pool
 /// number, the slot of the device directory, the counts and the record of
-/// the kernel domain, and the slices of the five carved pools reborrowed
+/// the kernel domain, and the six slices of its storage reborrowed
 /// shared. The pinned Aeneas rejects a branch in a function that holds a
 /// shared reference to the table, which holds mutable slices, and
 /// translates the branches of a function that takes the view.
@@ -269,6 +322,8 @@ pub(super) struct TableView<'b> {
     notifications: &'b [ObjectSlot],
     /// The device-grant pool.
     device_grants: &'b [ObjectSlot],
+    /// The entries of the capability tables.
+    capability_tables: &'b [CapabilityEntry],
     /// The slot of the device directory.
     directory: ObjectSlot,
     /// The counts of the six pools, in the order of [`Pool`].
@@ -328,7 +383,7 @@ fn choose_in(view: TableView<'_>, pool: u64, class: AllocClass) -> Result<u32, O
 /// The copy of the item of `key` in the table of the view, as
 /// `WriteSet::stage` copies it: the slot, none for a slot beyond its pool;
 /// the counts of a pool; the record of the kernel domain; none for a key of
-/// another component.
+/// another component; the entry, none for an entry beyond the tables.
 pub(super) fn item(view: TableView<'_>, key: WriteKey) -> WriteCopy {
     match key {
         WriteKey::Slot(pool, slot) => match slot_in(view, pool, slot) {
@@ -338,6 +393,10 @@ pub(super) fn item(view: TableView<'_>, key: WriteKey) -> WriteCopy {
         WriteKey::Counts(pool) => WriteCopy::Counts(view.counts[pool_index(pool)]),
         WriteKey::Kernel => WriteCopy::Record(view.kernel),
         WriteKey::Other(_) => WriteCopy::None,
+        WriteKey::Entry(process, slot) => match entry_in(view, process, slot) {
+            Some(entry) => WriteCopy::Entry(entry),
+            None => WriteCopy::None,
+        },
     }
 }
 
@@ -355,6 +414,58 @@ fn slot_in(view: TableView<'_>, pool: Pool, slot: u32) -> Option<Slot> {
         Pool::Notification => object_slot(view.notifications, index),
         Pool::DeviceDirectory => Some(object_copy(view.directory)),
         Pool::DeviceGrant => object_slot(view.device_grants, index),
+    }
+}
+
+/// Entry `slot` of the capability table of process slot `process` in the
+/// table of the view, or none beyond the tables.
+fn entry_in(view: TableView<'_>, process: u32, slot: u32) -> Option<CapabilityEntry> {
+    match entry_index(&view.capacities, process, slot) {
+        Some(index) => {
+            if index < view.capability_tables.len() {
+                Some(view.capability_tables[index])
+            } else {
+                None
+            }
+        }
+        None => None,
+    }
+}
+
+/// The index of entry `slot` of the table of process slot `process` in the
+/// storage of the tables, in the order of their process slots; none beyond
+/// the capacities. It is below a product of two 32-bit values.
+fn entry_index(capacities: &Capacities, process: u32, slot: u32) -> Option<usize> {
+    if process < capacities.processes && slot < capacities.capability_slots {
+        Some(process as usize * capacities.capability_slots as usize + slot as usize)
+    } else {
+        None
+    }
+}
+
+/// The count of capabilities of slot `slot` of the pool in the table of the
+/// view, or none beyond the slots of the pool.
+fn count_in(view: TableView<'_>, pool: Pool, slot: u32) -> Option<u64> {
+    let index = slot as usize;
+    match pool {
+        Pool::Process => {
+            if index < view.processes.len() {
+                Some(view.processes[index].capabilities)
+            } else {
+                None
+            }
+        }
+        Pool::Thread => object_count(view.threads, index),
+        Pool::Endpoint => object_count(view.endpoints, index),
+        Pool::Notification => object_count(view.notifications, index),
+        Pool::DeviceDirectory => {
+            if index == 0 {
+                Some(view.directory.capabilities)
+            } else {
+                None
+            }
+        }
+        Pool::DeviceGrant => object_count(view.device_grants, index),
     }
 }
 
@@ -671,6 +782,40 @@ fn set_object(slots: &mut [ObjectSlot], index: usize, new: Slot) {
         if !is_allocated(new.state) {
             slots[index].capabilities = 0;
         }
+    }
+}
+
+/// Writes `entry` into entry `index` of the storage of the capability
+/// tables; nothing beyond it.
+fn set_entry(entries: &mut [CapabilityEntry], index: usize, entry: CapabilityEntry) {
+    if index < entries.len() {
+        entries[index] = entry;
+    }
+}
+
+/// The count of capabilities of slot `index` of a carved pool other than
+/// the process pool, or none beyond its slice.
+fn object_count(slots: &[ObjectSlot], index: usize) -> Option<u64> {
+    if index < slots.len() {
+        Some(slots[index].capabilities)
+    } else {
+        None
+    }
+}
+
+/// Writes `count` as the count of capabilities of slot `index` of the
+/// process pool; nothing beyond its slice.
+fn set_process_count(slots: &mut [ProcessSlot], index: usize, count: u64) {
+    if index < slots.len() {
+        slots[index].capabilities = count;
+    }
+}
+
+/// Writes `count` as the count of capabilities of slot `index` of another
+/// carved pool; nothing beyond its slice.
+fn set_object_count(slots: &mut [ObjectSlot], index: usize, count: u64) {
+    if index < slots.len() {
+        slots[index].capabilities = count;
     }
 }
 

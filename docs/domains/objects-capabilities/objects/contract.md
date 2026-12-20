@@ -98,6 +98,7 @@ compose these entries.
 | `QuotaRecord::check`, `charge`, `credit`, `split`, `merge` and `start_root` | A read entry and write entries on the copies of a write set, host-testable | `check`, `charge` and `split`: the module `creation`; `credit` and `merge`: the module `lifecycle`; `charge` and `credit` of capability slots, and `credit` of endpoints and notifications at their last capability: the module `capabilities`; `charge` and `credit` of committed VM pages, and `credit` of private pages of loaded images: the module [`vm`](../../memory/vm/contract.md#quotas); `charge` of private pages of loaded images: the module `creation`; `charge` and `start_root`: the boot of the root, [`creation::boot_root`](../creation/contract.md#the-boot-of-the-root) (planned), `charge` for the root's pair in the control usage of the kernel domain | None | [Metadata quotas](#metadata-quotas) |
 | `WriteSet::stage`, `commit` and `discard` | Write entries on the write-set buffer of the executing CPU, host-testable | Every entry of the core that changes more than one item (planned) | None | [Write-set transactions](#write-set-transactions) |
 | `ObjectTable::counts` and `QuotaRecord::usage` | Read entries, host-testable | The modules `creation` and `lifecycle` (planned), and the tests | None | [Identities and generations](#identities-and-generations), [Metadata quotas](#metadata-quotas) |
+| `ObjectTable::entry`, `capability_count` and `set_capability_count`, `WriteSet::entry` and `set_entry`, and `Capacities::capability_slots` | Read entries and write entries in place and on the copies of a write set, host-testable | The module `capabilities` (planned) | None | [Storage carved at boot](#storage-carved-at-boot), [Write-set transactions](#write-set-transactions) |
 
 ## Extractability
 
@@ -130,7 +131,8 @@ board crates, zeroes the storage of
 page ownership table of the kernel root, forms the slices of that storage
 through the direct map and hands them, as the storage of the pools, the
 capability tables, the VM region tables and the write-set buffers, to
-`ObjectTable::new` and to the components of those tables; zeroing the
+`ObjectTable::new`, which takes the pools and the capability tables, and to
+the components of the other tables; zeroing the
 pages through the direct map and forming the slices from physical pages
 are `unsafe` code of the board crate, outside the proof target, which
 [Open obligations](#open-obligations) lists as well.
@@ -224,6 +226,11 @@ requires.
   rounded up to whole pages; the sizes of the items are constants of the
   core that the types of their components give. `Capacities::allocations`
   gives the eight in this order, each with its pages and its owner identity.
+  A capability entry, `objects::CapabilityEntry`, takes 736 bytes, the
+  fields of an [entry](../capabilities/contract.md#state-fields) in their
+  order and in the layout of C, each the smallest unsigned integer of its
+  width; a write-set buffer takes 48,648 bytes, $W$ keys of 16 bytes, $W$
+  copies of 744 bytes and its length.
 - The eight owner identities are nonzero 64-bit constants of the module,
   distinct from each other and from the owner identity of every other
   holder of the page ownership table.
@@ -242,7 +249,9 @@ requires.
   `Ownership::assign` with the owner identity of the allocation. When the
   page ownership table finds no range for one of them, the boot stops with
   `InsufficientMemory`. It then forms the slices of the eight allocations
-  and calls `ObjectTable::new` on them. The module `objects` gives the
+  and calls `ObjectTable::new` on those of the five pools and the capability
+  tables, whose entries the capabilities component checks and writes. The
+  module `objects` gives the
   allocations as values and calls neither the kernel root nor
   `page_tables`.
 - **Extents.** An allocation adds at most two extents to the page ownership
@@ -603,12 +612,13 @@ The write set of each write entry of this page:
 
 | Entry | Write set |
 | --- | --- |
-| `ObjectTable::new` | Every slot and the counts of every pool, and the record of the kernel domain; it writes them in place, at boot, before any token exists |
+| `ObjectTable::new` | Every slot and the counts of every pool, and the record of the kernel domain; it writes them in place, at boot, before any token exists, and no capability entry |
+| `ObjectTable::set_capability_count` | The count of capabilities of one slot, which the capabilities component keeps; it writes it in place |
 | `occupy` | The slot and the counts of its pool |
 | `release` | The slot and the counts of its pool |
 | `charge`, `credit`, `start_root` | One quota record |
 | `split`, `merge` | The two quota records |
-| `stage`, `commit`, `discard` | The write-set buffer of the executing CPU, which is per-CPU and in no write set; `commit` also writes back the copies of the buffer and increases the audit counters of the executing CPU: one occupied slot for each copy of an allocated slot over a free one, one released slot for each copy of a free or retired slot over an allocated one |
+| `stage`, `commit`, `discard`, `set_entry` | The write-set buffer of the executing CPU, which is per-CPU and in no write set; `commit` also writes back the copies of the buffer and increases the audit counters of the executing CPU: one occupied slot for each copy of an allocated slot over a free one, one released slot for each copy of a free or retired slot over an allocated one |
 
 ## Errors
 
@@ -843,7 +853,8 @@ The page ownership table that holds the storage is a field of the
 
 The module `objects` has no `unsafe` code, no assembly and no MMIO, and
 its target lists the functions that it proves and reaches, so no row covers
-them. An entry that a later contract adds to the object table beyond the
+them, but for those that only the capabilities component calls, with a
+row each. An entry that a later contract adds to the object table beyond the
 entries of this page is an open obligation of the contract that adds it,
 carried by the proof of object lifetimes, waits and sequential composition,
 by release 0.2. The obligations of the code around this page are the adapter
@@ -861,6 +872,20 @@ row for the carving and one for the forming of the slices.
 | `kernel/boards/qemu-virt/src/main.rs#image::object_storage` | `unsafe` | Neither (calls the carving of the boot wiring once and forms, through the direct map, on the pages that the page ownership table holds for their owner identities, after their zeroing, the slices of the eight allocations of [Storage carved at boot](#storage-carved-at-boot): the five pools as the slots of the capacities of the record, the other three as the bytes of their pages, each within the pages that `Capacities::allocations` gives; it reads and writes none of their contents) | The proof of the boot and board assembly, the kernel boot and initialization code and the unsafe sites | `0.2` |
 | `kernel/boards/pi5/src/object_wiring.rs#carve` | `unsafe` | Neither (forms the byte slice of the device tree of the hand-over, which the lower kernel set maps at its physical address, forms the only reference to the static that holds the page ownership table of the kernel root, and writes zeros, through the direct map, into the pages that the table chooses for each of the eight allocations of [Storage carved at boot](#storage-carved-at-boot), before it takes them for the owner identity of the allocation) | The proof of the boot and board assembly, the kernel boot and initialization code and the unsafe sites | `0.2` |
 | `kernel/boards/pi5/src/main.rs#image::object_storage` | `unsafe` | Neither (calls the carving of the boot wiring once and forms, through the direct map, on the pages that the page ownership table holds for their owner identities, after their zeroing, the slices of the eight allocations of [Storage carved at boot](#storage-carved-at-boot): the five pools as the slots of the capacities of the record, the other three as the bytes of their pages, each within the pages that `Capacities::allocations` gives; it reads and writes none of their contents) | The proof of the boot and board assembly, the kernel boot and initialization code and the unsafe sites | `0.2` |
+| `kernel/src/objects/table.rs#ObjectTable::entry` | `code` | - | The proof of object lifetimes, waits and sequential composition | `0.2` |
+| `kernel/src/objects/table.rs#ObjectTable::capability_count` | `code` | - | The proof of object lifetimes, waits and sequential composition | `0.2` |
+| `kernel/src/objects/table.rs#ObjectTable::set_capability_count` | `code` | - | The proof of object lifetimes, waits and sequential composition | `0.2` |
+| `kernel/src/objects/table.rs#entry_in` | `code` | - | The proof of object lifetimes, waits and sequential composition | `0.2` |
+| `kernel/src/objects/table.rs#entry_index` | `code` | - | The proof of object lifetimes, waits and sequential composition | `0.2` |
+| `kernel/src/objects/table.rs#count_in` | `code` | - | The proof of object lifetimes, waits and sequential composition | `0.2` |
+| `kernel/src/objects/table.rs#set_entry` | `code` | - | The proof of object lifetimes, waits and sequential composition | `0.2` |
+| `kernel/src/objects/table.rs#object_count` | `code` | - | The proof of object lifetimes, waits and sequential composition | `0.2` |
+| `kernel/src/objects/table.rs#set_process_count` | `code` | - | The proof of object lifetimes, waits and sequential composition | `0.2` |
+| `kernel/src/objects/table.rs#set_object_count` | `code` | - | The proof of object lifetimes, waits and sequential composition | `0.2` |
+| `kernel/src/objects/write_set.rs#WriteSet::entry` | `code` | - | The proof of object lifetimes, waits and sequential composition | `0.2` |
+| `kernel/src/objects/write_set.rs#WriteSet::set_entry` | `code` | - | The proof of object lifetimes, waits and sequential composition | `0.2` |
+| `kernel/src/objects/write_set.rs#entry_copy` | `code` | - | The proof of object lifetimes, waits and sequential composition | `0.2` |
+| `kernel/src/objects/capacities.rs#Capacities::capability_slots` | `code` | - | The proof of object lifetimes, waits and sequential composition | `0.2` |
 
 ## Legacy test vectors
 
