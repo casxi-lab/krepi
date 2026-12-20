@@ -1051,6 +1051,38 @@
       "contract": "docs/domains/scheduling/budget-ledger/contract.md"
     },
     {
+      "item": "kernel/src/ledger/copies.rs#commit",
+      "kind": "code",
+      "verified_state": null,
+      "carrier": "The proof of object lifetimes, waits and sequential composition",
+      "stage": "0.2",
+      "contract": "docs/domains/scheduling/budget-ledger/contract.md"
+    },
+    {
+      "item": "kernel/src/ledger/copies.rs#discard",
+      "kind": "code",
+      "verified_state": null,
+      "carrier": "The proof of object lifetimes, waits and sequential composition",
+      "stage": "0.2",
+      "contract": "docs/domains/scheduling/budget-ledger/contract.md"
+    },
+    {
+      "item": "kernel/src/ledger/copies.rs#forget",
+      "kind": "code",
+      "verified_state": null,
+      "carrier": "The proof of object lifetimes, waits and sequential composition",
+      "stage": "0.2",
+      "contract": "docs/domains/scheduling/budget-ledger/contract.md"
+    },
+    {
+      "item": "kernel/src/ledger/copies.rs#write_back",
+      "kind": "code",
+      "verified_state": null,
+      "carrier": "The proof of object lifetimes, waits and sequential composition",
+      "stage": "0.2",
+      "contract": "docs/domains/scheduling/budget-ledger/contract.md"
+    },
+    {
       "item": "kernel/src/lifecycle.rs#acknowledge",
       "kind": "code",
       "verified_state": "reads and writes",

@@ -875,13 +875,13 @@ rows of the two paths of the module cover them and the functions that they
 reach until the refinement proof of the target proves them, as the rows of
 the paths of the objects and context modules did. `Ledger::commit` and
 `Ledger::discard`, which the composers call with the commit and the discard
-of their buffers and which no entry reaches, have rows of their own. An
-entry that a later contract adds to the ledger beyond the entries of this
-page is an open obligation of the contract that adds it, carried by the
-proof of object lifetimes, waits and sequential composition, by release
-0.2. The
-entries receive the ledger of the executing CPU from an adapter of the
-architecture crate
+of their buffers and which no entry reaches, have rows of their own, and so
+do the four functions of `copies.rs` that only they reach, `commit`,
+`write_back`, `discard` and `forget`. An entry that a later contract adds
+to the ledger beyond the entries of this page is an open obligation of the
+contract that adds it, carried by the proof of object lifetimes, waits and
+sequential composition, by release 0.2. The entries receive the ledger of
+the executing CPU from an adapter of the architecture crate
 ([rule 8](../../../conventions/provable-subset.md#8-no-interior-mutability));
 finding the per-CPU record and masking interrupts is the row of the
 [objects contract](../../objects-capabilities/objects/contract.md#open-obligations)
@@ -893,6 +893,10 @@ for that record, and the lending of the ledger is the row below.
 | `kernel/src/ledger` | `code` | - | The refinement proof of the target budget-ledger | `0.1` |
 | `kernel/src/ledger.rs#Ledger::commit` | `code` | - | The proof of object lifetimes, waits and sequential composition | `0.2` |
 | `kernel/src/ledger.rs#Ledger::discard` | `code` | - | The proof of object lifetimes, waits and sequential composition | `0.2` |
+| `kernel/src/ledger/copies.rs#commit` | `code` | - | The proof of object lifetimes, waits and sequential composition | `0.2` |
+| `kernel/src/ledger/copies.rs#write_back` | `code` | - | The proof of object lifetimes, waits and sequential composition | `0.2` |
+| `kernel/src/ledger/copies.rs#discard` | `code` | - | The proof of object lifetimes, waits and sequential composition | `0.2` |
+| `kernel/src/ledger/copies.rs#forget` | `code` | - | The proof of object lifetimes, waits and sequential composition | `0.2` |
 | `kernel/arch/src/percpu.rs#Cpu::ledger_mut` (planned) | `code` | - | The proof of the SMP primitives and of the concurrency backend | `0.2` |
 
 ## Legacy test vectors
