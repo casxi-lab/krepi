@@ -159,7 +159,7 @@ struct Bench<'a> {
     buffer: WriteSet,
     /// The audit counters.
     audit: Audit,
-    /// The root's thread, which `ledger::admit` alone admits at the epoch 0.
+    /// The root's thread, which `ledger::admit` alone admits at the epoch.
     root: ObjectRef,
 }
 
@@ -168,6 +168,12 @@ impl<'a> Bench<'a> {
     /// in microseconds, at the epoch 0, on a table of `store`, with the
     /// root's thread in the lowest thread slot.
     fn new(store: &'a mut Store, budgets: Budgets, slice: u64) -> Bench<'a> {
+        Bench::at(store, budgets, slice, 0)
+    }
+
+    /// The fixture of [`Bench::new`] at the epoch `epoch`, at which the root's
+    /// thread is admitted.
+    fn at(store: &'a mut Store, budgets: Budgets, slice: u64, epoch: u64) -> Bench<'a> {
         let storage = Storage {
             processes: &mut store.processes,
             threads: &mut store.threads,
@@ -183,7 +189,7 @@ impl<'a> Bench<'a> {
         let ticks = validate_parameters(parameters, MHZ).expect("the time slice of the test");
         let mut bench = Bench {
             queues: RunQueues::new(ticks),
-            ledger: Ledger::new(budgets, MHZ, 0).expect("the ledger of the test"),
+            ledger: Ledger::new(budgets, MHZ, epoch).expect("the ledger of the test"),
             table: ObjectTable::new(capacities(), FIRST, storage).expect("the table of the tests"),
             buffer: WriteSet::empty(),
             audit: Audit {
@@ -199,7 +205,7 @@ impl<'a> Bench<'a> {
             let none = amounts(Class::Control, 0);
             let (kernel, control) = (Admitter::Kernel, Class::Control);
             ledger::admit(
-                ledger, table, buffer, kernel, root, control, none, control, 0,
+                ledger, table, buffer, kernel, root, control, none, control, epoch,
             )
         });
         admitted.expect("the admission of the root");
@@ -633,6 +639,7 @@ fn the_time_slice_is_at_least_one_tick_and_below_the_period() {
         (54_000_000, 1_999_999, Ok(107_999_946)),
         (54_000_000, 2_000_000, refused),
         (62_500_000, 1, Ok(62)),
+        (62_500_000, 1_999_999, Ok(124_999_937)),
         (62_500_000, 2_000_000, refused),
         (1, 999_999, refused),
         (1, 1_000_000, Ok(1)),

@@ -11,7 +11,9 @@
 //! reschedule flag, and computes the selection, the deadline, the wake time
 //! and the placement after a stop from the rules of the contract. From the
 //! budget ledger it reads only its inputs: the credit and the effective
-//! class that `ledger::available` gives for a thread.
+//! class that `ledger::available` gives for a thread. It sums the intervals
+//! of the dispatches of each thread, which every stop and every requeue of
+//! the running thread charge, and checks them against `ledger::cpu_time`.
 
 use super::*;
 use Class::{Background, Control, Interactive};
@@ -41,6 +43,8 @@ struct Follow {
     left: u64,
     /// The thread that lends it its context, if any.
     lender: Option<ObjectRef>,
+    /// The ticks that it has run.
+    cpu: u64,
 }
 
 /// The dispatch of the model.
@@ -202,6 +206,7 @@ impl Model {
     fn stop(&mut self, bench: &Bench<'_>, stop: Stop, now: u64) {
         let run = self.current.take().expect("a dispatch");
         self.flag = false;
+        self.threads[run.at].cpu += now - run.start;
         let thread = self.threads[run.at].thread;
         let left = self.threads[run.at].left.saturating_sub(now - run.start);
         let given = bench.available(thread, now);
@@ -240,6 +245,7 @@ impl Model {
             Some(run) if run.at == at => {
                 let left = self.threads[at].left.saturating_sub(now - run.start);
                 self.threads[at].left = left;
+                self.threads[at].cpu += now - run.start;
                 self.current = Some(Run {
                     start: now,
                     class: given.effective,
@@ -275,6 +281,7 @@ impl Model {
             if follow.state != Removed {
                 assert_eq!(bench.left(follow.thread), follow.left, "step {step}");
             }
+            assert_eq!(bench.cpu_time(follow.thread), follow.cpu, "step {step}");
         }
         let current = record
             .current
@@ -299,6 +306,7 @@ fn admitted(model: &mut Model, bench: &mut Bench<'_>, class: Class, budget: u64,
         state: Ready,
         left: model.slice,
         lender: None,
+        cpu: 0,
     });
     model.raise(bench.available(thread, now));
     model.join(model.threads.len() - 1, class);
@@ -446,8 +454,9 @@ fn run(seed: u64, steps: usize) -> [u32; EVENTS] {
 }
 
 /// The run queues hold exactly the ready threads in the order of the model,
-/// and `choose` takes the thread of the model with its deadline, after
-/// every write-back of eight runs of 400 steps, which exercise every event.
+/// `choose` takes the thread of the model with its deadline, and each
+/// thread has the CPU time of the model, after every write-back of eight
+/// runs of 400 steps, which exercise every event.
 #[test]
 fn the_run_queues_follow_an_independent_model() {
     let mut seen = [0; EVENTS];

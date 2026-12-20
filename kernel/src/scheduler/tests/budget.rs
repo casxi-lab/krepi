@@ -2,6 +2,9 @@
 //! `src/scheduler/budget/` and `abi-clock-1`, each a test named after the
 //! prototype's test that asserts the expected output of its row; the cases
 //! whose entry belongs to the budget ledger are replayed with its entries.
+//! The scheduler's part of 14 rows of the budget-ledger contract, the
+//! deadlines and the selections of the rows that the ledger's tests replay
+//! in part, follows, each in a test named as the ledger's test of the row.
 //!
 //! Feature: krepi.kernel.scheduling
 //!
@@ -562,5 +565,295 @@ fn frequency_is_nonzero_bounded_and_fixed_for_the_boot() {
     assert_eq!(boot(seconds, slice, u64::MAX), Err(error));
     for frequency in [1, 25, 54_000_000, (1 << 32) - 1, 1 << 32] {
         assert_eq!(boot(seconds, slice, frequency), Ok(10 * frequency));
+    }
+}
+
+/// A loan of the context of `lender` to `borrower`, which `requeue` of the
+/// borrower at `now` follows in the same write set.
+fn loan(bench: &mut Bench<'_>, lender: ObjectRef, borrower: ObjectRef, now: u64) {
+    let lent = bench.compose(|queues, ledger, table, buffer| {
+        let lent = ledger::lend(ledger, table, buffer, lender, borrower);
+        lent.map_err(Refused::Ledger)?;
+        requeue(queues, ledger, table, buffer, borrower, now).map_err(Refused::Scheduler)
+    });
+    assert_eq!(lent, Ok(()));
+}
+
+/// The withdrawal of the loan of `borrower`, ready or running, which
+/// `requeue` of the borrower at `now` follows in the same write set.
+fn end_loan(bench: &mut Bench<'_>, borrower: ObjectRef, now: u64) {
+    let withdrawn = bench.compose(|queues, ledger, table, buffer| {
+        let withdrawn = ledger::withdraw(ledger, table, buffer, borrower);
+        withdrawn.map_err(Refused::Ledger)?;
+        requeue(queues, ledger, table, buffer, borrower, now).map_err(Refused::Scheduler)
+    });
+    assert_eq!(withdrawn, Ok(()));
+}
+
+/// The fixture `blocked_caller` of the loans of the budget-ledger contract:
+/// R admits A in control with 20; A runs from 0 to 2 and calls; R admits B
+/// and C in background with 10 each and the ceiling control.
+fn blocked_caller(bench: &mut Bench<'_>) -> [ObjectRef; 3] {
+    let a = bench.admit(Control, 20, 0).expect("a");
+    bench.runs(0, None, a, 10);
+    assert_eq!(bench.block(2), Ok(()));
+    let (root, ten) = (bench.root, amounts(Background, 10));
+    let b = bench.admit_new(root, Background, ten, Control, 2);
+    let c = bench.admit_new(root, Background, ten, Control, 2);
+    [a, b.expect("b"), c.expect("c")]
+}
+
+/// `scheduler-budget-scopes-accounting-1` of the budget-ledger contract:
+/// the dispatch of a thread with 10 has the deadline 10, and a stop at any
+/// later time charges it in full.
+#[test]
+fn a_cross_period_stop_matches_independent_credit_at_every_ancestor() {
+    for stop in [0, 9, 10, 99, 100, 101, 267, 999] {
+        let mut store = Store::new();
+        let mut bench = budget(&mut store);
+        let t = bench.admit(Interactive, 10, 0).expect("t");
+        bench.runs(0, None, t, 10);
+        let stopped = if stop < 10 {
+            bench.yield_now(stop)
+        } else {
+            bench.preempt(stop)
+        };
+        assert_eq!(stopped, Ok(()), "{stop}");
+        assert_eq!(bench.cpu_time(t), stop);
+    }
+}
+
+/// `scheduler-budget-scopes-accounting-3` of the budget-ledger contract:
+/// after a yield, a sleep or a block at 3 the dispatch has a whole slice,
+/// and once its credit is spent nothing is selectable until 100. A sleep
+/// and a block are both `block` and the `enqueue` that ends the wait.
+#[test]
+fn sleep_wait_and_yield_cannot_refill_parent_credit() {
+    for stop in ["yield", "sleep", "block"] {
+        let mut store = Store::new();
+        let mut bench = budget(&mut store);
+        let t = bench.admit(Control, 20, 0).expect("t");
+        bench.runs(0, None, t, 10);
+        if stop == "yield" {
+            assert_eq!(bench.yield_now(3), Ok(()));
+        } else {
+            assert_eq!(bench.block(3), Ok(()));
+            assert_eq!(bench.enqueue(t, 3), Ok(()));
+        }
+        bench.runs(3, None, t, 13);
+        assert_eq!(bench.preempt(20), Ok(()), "{stop}");
+        bench.idles(20, None, Some(100));
+    }
+}
+
+/// `scheduler-budget-scopes-accounting-4` of the budget-ledger contract:
+/// the overrun of O leaves the class 5, the deadline of Q at 45, and Q runs
+/// again once the class is replenished at 100.
+#[test]
+fn parent_debt_throttles_replacement_threads_without_harming_other_roots() {
+    let mut store = Store::new();
+    let mut bench = budget(&mut store);
+    let o = bench.admit(Interactive, 20, 0).expect("O");
+    let q = bench.admit(Interactive, 30, 0).expect("Q");
+    bench.runs(0, None, o, 10);
+    assert_eq!(bench.remove(o, 45), Ok(()));
+    bench.reap(o, 45);
+    bench.runs(45, None, q, 50);
+    assert_eq!(bench.preempt(50), Ok(()));
+    bench.idles(50, None, Some(100));
+    bench.runs(100, None, q, 110);
+}
+
+/// `scheduler-budget-scopes-accounting-5` of the budget-ledger contract:
+/// the 3 that P leaves the control class is the deadline of Q.
+#[test]
+fn ancestor_credit_clamps_a_fresh_threads_timer_deadline() {
+    let mut store = Store::new();
+    let mut bench = budget(&mut store);
+    let p = bench.admit(Control, 20, 0).expect("P");
+    bench.runs(0, None, p, 10);
+    assert_eq!(bench.remove(p, 17), Ok(()));
+    bench.reap(p, 17);
+    let q = bench.admit(Control, 20, 17).expect("Q");
+    bench.runs(17, None, q, 20);
+}
+
+/// `scheduler-budget-6` of the budget-ledger contract: a thread made ready
+/// after $10^{10}$ periods runs on its budget alone.
+#[test]
+fn no_positive_credit_accumulates_after_many_idle_periods() {
+    let mut store = Store::new();
+    let mut bench = budget(&mut store);
+    let t = bench.admit(Control, 20, 0).expect("t");
+    bench.runs(0, None, t, 10);
+    assert_eq!(bench.block(3), Ok(()));
+    let later = 1_000_000_000_000;
+    assert_eq!(bench.enqueue(t, later), Ok(()));
+    bench.runs(later, None, t, later + 10);
+    assert_eq!(bench.credit(t, later), 20);
+}
+
+/// `scheduler-budget-8` of the budget-ledger contract: with the epoch 37 the
+/// period ends at 137, which ends the dispatch of B, and A is selected
+/// there.
+#[test]
+fn epoch_offsets_align_replenishment_to_one_shared_period() {
+    let mut store = Store::new();
+    let mut bench = Bench::at(&mut store, BUDGET, 10, 37);
+    let a = bench.admit(Control, 20, 40).expect("a");
+    bench.runs(40, None, a, 50);
+    assert_eq!(bench.preempt(60), Ok(()));
+    let b = bench.admit(Background, 20, 135).expect("b");
+    bench.runs(135, None, b, 137);
+    assert_eq!(bench.preempt(137), Ok(()));
+    bench.runs(137, None, a, 147);
+}
+
+/// `scheduler-budget-accounting-1` of the budget-ledger contract: after an
+/// overrun to 27 nothing is selectable until 100, and the debt of 7 ends
+/// the second dispatch of that period at 113.
+#[test]
+fn same_period_overrun_is_charged_and_repaid_before_full_credit_returns() {
+    let mut store = Store::new();
+    let mut bench = budget(&mut store);
+    let t = bench.admit(Control, 20, 0).expect("t");
+    bench.runs(0, None, t, 10);
+    assert_eq!(bench.preempt(27), Ok(()));
+    bench.idles(27, None, Some(100));
+    bench.runs(100, None, t, 110);
+    assert_eq!(bench.preempt(110), Ok(()));
+    bench.runs(110, None, t, 113);
+}
+
+/// `scheduler-budget-accounting-2` of the budget-ledger contract: a stop at
+/// 250 leaves a debt that throttles the thread until 800.
+#[test]
+fn stop_across_many_boundaries_matches_explicit_split_charges() {
+    let mut store = Store::new();
+    let mut bench = budget(&mut store);
+    let t = bench.admit(Control, 20, 0).expect("t");
+    bench.runs(0, None, t, 10);
+    assert_eq!(bench.block(10), Ok(()));
+    assert_eq!(bench.enqueue(t, 90), Ok(()));
+    bench.runs(90, None, t, 100);
+    assert_eq!(bench.preempt(250), Ok(()));
+    assert_eq!(bench.cpu_time(t), 170);
+    bench.idles(250, None, Some(300));
+    bench.idles(700, None, Some(800));
+    bench.runs(800, None, t, 810);
+}
+
+/// `scheduler-budget-accounting-6` of the budget-ledger contract: a thread
+/// that sleeps past its debt is not selectable until it is repaid at 200.
+#[test]
+fn sleeping_preserves_spending_and_period_debt_before_waking() {
+    let mut store = Store::new();
+    let mut bench = budget(&mut store);
+    let t = bench.admit(Control, 20, 0).expect("t");
+    bench.runs(0, None, t, 10);
+    assert_eq!(bench.block(45), Ok(()));
+    assert_eq!(bench.enqueue(t, 150), Ok(()));
+    bench.idles(150, None, Some(200));
+    bench.runs(200, None, t, 210);
+}
+
+/// `scheduler-budget-lifecycle-3` of the budget-ledger contract: the class
+/// that A leaves 8 ends the dispatch of B at 20, and C, admitted then, is
+/// throttled until 100.
+#[test]
+fn termination_and_removal_preserve_class_spending_for_new_threads() {
+    let mut store = Store::new();
+    let mut bench = budget(&mut store);
+    let a = bench.admit(Control, 20, 0).expect("a");
+    bench.runs(0, None, a, 10);
+    assert_eq!(bench.remove(a, 12), Ok(()));
+    bench.reap(a, 12);
+    let b = bench.admit(Control, 20, 12).expect("b");
+    bench.runs(12, None, b, 20);
+    assert_eq!(bench.remove(b, 20), Ok(()));
+    bench.reap(b, 20);
+    let c = bench.admit(Control, 20, 20).expect("c");
+    bench.idles(20, None, Some(100));
+    assert_eq!((bench.state(c), bench.credit(c, 20)), (RunState::Ready, 0));
+}
+
+/// `scheduler-budget-lifecycle-4` of the budget-ledger contract: the debt
+/// that A leaves the class throttles B until 200.
+#[test]
+fn removed_thread_debt_remains_in_class_ledger_until_repaid() {
+    let mut store = Store::new();
+    let mut bench = budget(&mut store);
+    let a = bench.admit(Control, 20, 0).expect("a");
+    bench.runs(0, None, a, 10);
+    assert_eq!(bench.remove(a, 45), Ok(()));
+    bench.reap(a, 45);
+    let b = bench.admit(Control, 20, 45).expect("b");
+    bench.idles(45, None, Some(100));
+    bench.idles(100, None, Some(200));
+    bench.runs(200, None, b, 210);
+}
+
+/// `scheduler-budget-loans-1` of the budget-ledger contract: B on the loan
+/// of A is selected in control before D, and after the withdrawal its
+/// dispatch goes on in background while A, made ready, sets the flag.
+#[test]
+fn one_context_bills_caller_and_keeps_service_credit_separate() {
+    let mut store = Store::new();
+    let mut bench = budget(&mut store);
+    let [a, b, _] = blocked_caller(&mut bench);
+    let d = bench.admit(Interactive, 50, 2).expect("d");
+    loan(&mut bench, a, b, 2);
+    bench.runs(2, None, b, 12);
+    end_loan(&mut bench, b, 9);
+    let current = bench.current().map(|run| (run.owner, run.class));
+    assert_eq!(current, Some((b, Background)));
+    assert_eq!(bench.credit(b, 9), 10);
+    assert_eq!(bench.enqueue(a, 9), Ok(()));
+    assert!(bench.flag());
+    assert_eq!(bench.queue(Control), [a.slot]);
+    assert_eq!(bench.queue(Interactive), [d.slot]);
+}
+
+/// `scheduler-budget-loans-4` of the budget-ledger contract: B on the loan
+/// of A runs until the credit of A is spent, is then not selectable on its
+/// own, and runs again at 100.
+#[test]
+fn exhausted_loan_cannot_fall_back_to_own_credit_or_duplicate_refill() {
+    let mut store = Store::new();
+    let mut bench = budget(&mut store);
+    let [a, b, c] = blocked_caller(&mut bench);
+    assert_eq!(bench.remove(c, 2), Ok(()));
+    loan(&mut bench, a, b, 2);
+    for (now, deadline) in [(2, 12), (12, 20)] {
+        bench.runs(now, None, b, deadline);
+        assert_eq!(bench.preempt(deadline), Ok(()));
+    }
+    bench.idles(20, None, Some(100));
+    bench.runs(100, None, b, 110);
+    assert_eq!(bench.yield_now(103), Ok(()));
+    end_loan(&mut bench, b, 103);
+    assert_eq!(bench.credit(a, 103), 17);
+}
+
+/// `scheduler-budget-loans-10` of the budget-ledger contract: for each class
+/// X of A and Y of B, B on the loan of A has the external deadline 4 as
+/// its deadline, and its 7 ticks leave A the credit 3.
+#[test]
+fn class_pairs_never_double_bill_or_move_consumption_to_inherited_priority() {
+    for x in [Control, Interactive, Background] {
+        for y in [Control, Interactive, Background] {
+            let mut store = Store::new();
+            let mut bench = budget(&mut store);
+            let a = bench.admit(x, 10, 0).expect("a");
+            bench.runs(0, None, a, 10);
+            assert_eq!(bench.block(0), Ok(()));
+            let root = bench.root;
+            let b = bench.admit_new(root, y, amounts(y, 5), Control, 0);
+            let b = b.expect("b");
+            loan(&mut bench, a, b, 0);
+            bench.runs(0, Some(4), b, 4);
+            assert_eq!(bench.preempt(7), Ok(()));
+            assert_eq!(bench.credit(a, 7), 3, "{x:?}, {y:?}");
+        }
     }
 }
