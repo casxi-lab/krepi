@@ -21,11 +21,20 @@
 extern crate std;
 
 use super::*;
-use crate::ledger::{Amounts, LedgerError, Parameters as Budgets};
+use crate::ledger::{Amounts, Available, LedgerError, Parameters as Budgets};
 use crate::objects::{
     AllocClass, Audit, AuditCounts, Capacities, FaultPoint, ObjectOwner, ObjectSlot, Pool,
     ProcessSlot, Storage, WriteKey, validate_capacities,
 };
+use core::fmt::Debug;
+use std::vec::Vec;
+
+mod budget;
+mod examples;
+mod model;
+mod rules;
+mod vectors;
+mod writes;
 
 /// The counter frequency at which a microsecond is a tick.
 const MHZ: u64 = 1_000_000;
@@ -65,6 +74,13 @@ const ROUND_ROBIN: Budgets = Budgets {
 /// interactive.
 const PEER: u64 = 100_000;
 
+/// The reference of thread slot 0 with the pool number of the process pool.
+const WRONG_POOL: ObjectRef = ObjectRef {
+    pool: FIRST,
+    slot: 0,
+    generation: 1,
+};
+
 /// The capacities of the tests: one process, 16 threads and one object of
 /// every other kind, with no reserve, a table pool of 1 page and one CPU.
 fn capacities() -> Capacities {
@@ -103,13 +119,31 @@ impl Store {
     }
 }
 
-/// The error of a composed admission: of the ledger or of the scheduler.
+/// The error of a composed operation: of the ledger or of the scheduler.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Refused {
-    /// An error of `ledger::admit`.
+    /// An error of an entry of the ledger.
     Ledger(LedgerError),
-    /// An error of `admit` of the scheduler.
+    /// An error of an entry of the scheduler.
     Scheduler(SchedulerError),
+}
+
+/// The error of a composed admission in the order of the contract's errors:
+/// the form of the amounts that `ledger::admit` checks, then the errors of
+/// `admit`, the references, the state and the class, then the holdings that
+/// `ledger::admit` checks.
+fn admission(
+    ledger: Result<(), LedgerError>,
+    scheduler: Result<(), SchedulerError>,
+) -> Result<(), Refused> {
+    match (ledger, scheduler) {
+        (Err(LedgerError::InvalidConfiguration), _) => {
+            Err(Refused::Ledger(LedgerError::InvalidConfiguration))
+        }
+        (_, Err(error)) => Err(Refused::Scheduler(error)),
+        (Err(error), Ok(())) => Err(Refused::Ledger(error)),
+        (Ok(()), Ok(())) => Ok(()),
+    }
 }
 
 /// A scheduler record with the budget ledger of its CPU, the object table of
@@ -162,24 +196,11 @@ impl<'a> Bench<'a> {
         };
         let root = bench.occupy();
         let admitted = bench.compose(|_, ledger, table, buffer| {
-            let none = Amounts {
-                control: 0,
-                interactive: 0,
-                background: 0,
-            };
-            let kernel = Admitter::Kernel;
-            let admitted = ledger::admit(
-                ledger,
-                table,
-                buffer,
-                kernel,
-                root,
-                Class::Control,
-                none,
-                Class::Control,
-                0,
-            );
-            admitted.map_err(Refused::Ledger)
+            let none = amounts(Class::Control, 0);
+            let (kernel, control) = (Admitter::Kernel, Class::Control);
+            ledger::admit(
+                ledger, table, buffer, kernel, root, control, none, control, 0,
+            )
         });
         admitted.expect("the admission of the root");
         bench.root = root;
@@ -198,6 +219,16 @@ impl<'a> Bench<'a> {
         let thread = thread.expect("an occupation");
         self.commit_table();
         thread
+    }
+
+    /// The thread slot of `thread` released in a write set of its own.
+    fn free(&mut self, thread: ObjectRef) {
+        self.stage_slot(thread.slot);
+        let released = self
+            .table
+            .release(&mut self.buffer, thread, ObjectKind::Thread);
+        released.expect("a release");
+        self.commit_table();
     }
 
     /// Stages a thread slot and the counts of the thread pool.
@@ -249,6 +280,70 @@ impl<'a> Bench<'a> {
         result
     }
 
+    /// The admission of `thread` by `creator` with `amounts`, the class
+    /// `class` and the ceiling `ceiling` at `now`: `ledger::admit` and
+    /// `admit` in one write set, with the error of the composition.
+    fn admit_by(
+        &mut self,
+        creator: ObjectRef,
+        thread: ObjectRef,
+        class: Class,
+        amounts: Amounts,
+        ceiling: Class,
+        now: u64,
+    ) -> Result<(), Refused> {
+        let creator = Admitter::Creator(creator);
+        self.compose(|queues, ledger, table, buffer| {
+            let carved = ledger::admit(
+                ledger, table, buffer, creator, thread, class, amounts, ceiling, now,
+            );
+            let admitted = admit(
+                queues, ledger, table, buffer, creator, thread, class, ceiling, now,
+            );
+            admission(carved, admitted)
+        })
+    }
+
+    /// The admission of a new thread in the lowest free thread slot by
+    /// `creator` with `amounts`, the class `class` and the ceiling `ceiling`
+    /// at `now`; the slot is released again when the admission is refused.
+    fn admit_new(
+        &mut self,
+        creator: ObjectRef,
+        class: Class,
+        amounts: Amounts,
+        ceiling: Class,
+        now: u64,
+    ) -> Result<ObjectRef, Refused> {
+        let thread = self.occupy();
+        match self.admit_by(creator, thread, class, amounts, ceiling, now) {
+            Ok(()) => Ok(thread),
+            Err(error) => {
+                self.free(thread);
+                Err(error)
+            }
+        }
+    }
+
+    /// The admission of a new thread by the root with `budget` of `class`
+    /// and 0 of every other class and the ceiling `class` at `now`, as the
+    /// contract's notation `admit(t, class, budget)` writes it.
+    fn admit(&mut self, class: Class, budget: u64, now: u64) -> Result<ObjectRef, Refused> {
+        let root = self.root;
+        self.admit_new(root, class, amounts(class, budget), class, now)
+    }
+
+    /// The reap of a removed thread by the root at `now`: `ledger::release`
+    /// and the release of its thread slot.
+    fn reap(&mut self, thread: ObjectRef, now: u64) {
+        let root = self.root;
+        let released = self.compose(|_, ledger, table, buffer| {
+            ledger::release(ledger, table, buffer, root, thread, now)
+        });
+        released.expect("a release");
+        self.free(thread);
+    }
+
     /// A write entry of the scheduler alone, in a write set of its own.
     fn write<T>(
         &mut self,
@@ -260,37 +355,6 @@ impl<'a> Bench<'a> {
         ) -> Result<T, SchedulerError>,
     ) -> Result<T, SchedulerError> {
         self.compose(entry)
-    }
-
-    /// The admission of a new thread by the root with `budget` of `class`
-    /// and 0 of every other class and the ceiling `class` at `now`: the
-    /// occupation of the lowest free thread slot, then `ledger::admit` and
-    /// `admit` in one write set; the slot is released again when either
-    /// refuses.
-    fn admit(&mut self, class: Class, budget: u64, now: u64) -> Result<ObjectRef, Refused> {
-        let thread = self.occupy();
-        let creator = Admitter::Creator(self.root);
-        let amounts = amounts(class, budget);
-        let admitted = self.compose(|queues, ledger, table, buffer| {
-            let ledger_admitted = ledger::admit(
-                ledger, table, buffer, creator, thread, class, amounts, class, now,
-            );
-            let admitted = admit(
-                queues, ledger, table, buffer, creator, thread, class, class, now,
-            );
-            match (ledger_admitted, admitted) {
-                (Err(LedgerError::InvalidConfiguration), _) => {
-                    Err(Refused::Ledger(LedgerError::InvalidConfiguration))
-                }
-                (_, Err(error)) => Err(Refused::Scheduler(error)),
-                (Err(error), Ok(())) => Err(Refused::Ledger(error)),
-                (Ok(()), Ok(())) => Ok(()),
-            }
-        });
-        match admitted {
-            Ok(()) => Ok(thread),
-            Err(error) => Err(error),
-        }
     }
 
     /// `choose(now, external)`.
@@ -329,10 +393,185 @@ impl<'a> Bench<'a> {
         })
     }
 
+    /// `requeue(thread, now)`.
+    fn requeue(&mut self, thread: ObjectRef, now: u64) -> Result<(), SchedulerError> {
+        self.write(|queues, ledger, table, buffer| {
+            requeue(queues, ledger, table, buffer, thread, now)
+        })
+    }
+
+    /// Asserts that `choose(now, external)` gives `thread` with `deadline`.
+    fn runs(&mut self, now: u64, external: Option<u64>, thread: ObjectRef, deadline: u64) {
+        let chosen = self.choose(now, external);
+        let expected = Ok(Selection::Thread(thread, deadline));
+        assert_eq!(chosen, expected, "choose({now}, {external:?})");
+    }
+
+    /// Asserts that `choose(now, external)` gives an idle CPU with `wake`.
+    fn idles(&mut self, now: u64, external: Option<u64>, wake: Option<u64>) {
+        let chosen = self.choose(now, external);
+        assert_eq!(
+            chosen,
+            Ok(Selection::Idle(wake)),
+            "choose({now}, {external:?})"
+        );
+    }
+
+    /// Asserts that `call` refuses with `error` and changes no field of the
+    /// scheduler record and nothing that the ledger gives for `threads` at
+    /// `now`.
+    fn refuses<T, E: Debug + PartialEq>(
+        &mut self,
+        error: E,
+        threads: &[ObjectRef],
+        now: u64,
+        call: impl FnOnce(&mut Bench<'a>) -> Result<T, E>,
+    ) {
+        let before = (self.view(), self.accounts(threads, now));
+        let result = call(self);
+        assert_eq!(result.err(), Some(error));
+        assert_eq!((self.view(), self.accounts(threads, now)), before);
+    }
+
+    /// What `ledger::available` at `now` and `ledger::cpu_time` give for
+    /// each of `threads`.
+    fn accounts(&self, threads: &[ObjectRef], now: u64) -> Vec<Accounts> {
+        let read = |&thread: &ObjectRef| {
+            let available = ledger::available(&self.ledger, &self.table, thread, now);
+            (
+                available,
+                ledger::cpu_time(&self.ledger, &self.table, thread),
+            )
+        };
+        threads.iter().map(read).collect()
+    }
+
     /// The CPU time of `thread`, which the budget ledger gives.
     fn cpu_time(&self, thread: ObjectRef) -> u64 {
         let time = ledger::cpu_time(&self.ledger, &self.table, thread);
         time.expect("the CPU time of a live thread")
+    }
+
+    /// What `ledger::available` gives for `thread` at `now`.
+    fn available(&self, thread: ObjectRef, now: u64) -> Available {
+        let given = ledger::available(&self.ledger, &self.table, thread, now);
+        given.expect("the credit of a live thread")
+    }
+
+    /// The dispatch credit of `thread` at `now`.
+    fn credit(&self, thread: ObjectRef, now: u64) -> u64 {
+        self.available(thread, now).credit
+    }
+
+    /// The scheduling state of `thread` as the copies give it.
+    fn state(&self, thread: ObjectRef) -> RunState {
+        copies::run_state(copies::state_at(&self.queues, thread.slot), thread)
+    }
+
+    /// The time slice left of `thread`.
+    fn left(&self, thread: ObjectRef) -> u64 {
+        copies::state_at(&self.queues, thread.slot).left
+    }
+
+    /// The slots of the run queue of `class`, from its first thread.
+    fn queue(&self, class: Class) -> Vec<u32> {
+        let mut slots = Vec::new();
+        let mut at = queues::queue(copies::record(&self.queues).queues, class).first;
+        while let Some(slot) = at {
+            assert!(slots.len() < RECORDS, "a run queue without an end");
+            slots.push(slot);
+            at = copies::state_at(&self.queues, slot).next;
+        }
+        slots
+    }
+
+    /// The current dispatch.
+    fn current(&self) -> Option<Dispatch> {
+        copies::record(&self.queues).current
+    }
+
+    /// The reschedule flag.
+    fn flag(&self) -> bool {
+        copies::record(&self.queues).flag
+    }
+
+    /// Every field of the scheduler record, as the last write-back left it
+    /// and as the copies give it.
+    fn view(&self) -> View {
+        let staged = self.queues.copies.len;
+        View {
+            slice: self.queues.slice,
+            record: self.queues.record,
+            states: self.queues.states.to_vec(),
+            copied: self.queues.copies.record,
+            slots: self.queues.copies.slots[..staged].to_vec(),
+            staged: self.queues.copies.states[..staged].to_vec(),
+        }
+    }
+}
+
+/// What the ledger gives for a thread: its credit and its CPU time.
+type Accounts = (Result<Available, LedgerError>, Result<u64, LedgerError>);
+
+/// Every field of a scheduler record, which tests compare field by field.
+#[derive(Debug, PartialEq)]
+struct View {
+    /// The time slice.
+    slice: u64,
+    /// The fields of the record of the CPU.
+    record: CpuRecord,
+    /// The table of scheduling states.
+    states: Vec<ThreadState>,
+    /// The copy of the fields of the record of the CPU.
+    copied: CpuRecord,
+    /// The slot numbers of the copied states.
+    slots: Vec<u32>,
+    /// The copied states.
+    staged: Vec<ThreadState>,
+}
+
+/// A call of an entry of the scheduler with its arguments, for the tests
+/// that make many.
+#[derive(Clone, Copy, Debug)]
+enum Call {
+    /// `admit(admitter, thread, class, ceiling, now)`.
+    Admit(Admitter, ObjectRef, Class, Class),
+    /// `enqueue(thread, now)`.
+    Enqueue(ObjectRef),
+    /// `choose(now, external)`, with its output dropped.
+    Choose(Option<u64>),
+    /// `preempt(now)`.
+    Preempt,
+    /// `yield_now(now)`.
+    Yield,
+    /// `block(now)`.
+    Block,
+    /// `remove(thread, now)`.
+    Remove(ObjectRef),
+    /// `requeue(thread, now)`.
+    Requeue(ObjectRef),
+}
+
+/// Makes the call `entry` at `now` on the state of a CPU.
+fn call(
+    entry: Call,
+    queues: &mut RunQueues,
+    ledger: &mut Ledger,
+    table: &ObjectTable<'_>,
+    buffer: &mut WriteSet,
+    now: u64,
+) -> Result<(), SchedulerError> {
+    match entry {
+        Call::Admit(admitter, thread, class, ceiling) => admit(
+            queues, ledger, table, buffer, admitter, thread, class, ceiling, now,
+        ),
+        Call::Enqueue(thread) => enqueue(queues, ledger, table, buffer, thread, now),
+        Call::Choose(external) => choose(queues, ledger, table, buffer, now, external).map(|_| ()),
+        Call::Preempt => preempt(queues, ledger, table, buffer, now),
+        Call::Yield => yield_now(queues, ledger, table, buffer, now),
+        Call::Block => block(queues, ledger, table, buffer, now),
+        Call::Remove(thread) => remove(queues, ledger, table, buffer, thread, now),
+        Call::Requeue(thread) => requeue(queues, ledger, table, buffer, thread, now),
     }
 }
 
@@ -354,6 +593,25 @@ fn amounts(class: Class, budget: u64) -> Amounts {
             interactive: 0,
             background: budget,
         },
+    }
+}
+
+/// A generator of fixed seeds for the property tests: xorshift64*, which
+/// the tests seed with a constant, so every run draws the same values.
+struct Draw(u64);
+
+impl Draw {
+    /// The next value.
+    fn next(&mut self) -> u64 {
+        self.0 ^= self.0 >> 12;
+        self.0 ^= self.0 << 25;
+        self.0 ^= self.0 >> 27;
+        self.0.wrapping_mul(0x2545_f491_4f6c_dd1d)
+    }
+
+    /// A value below `bound`.
+    fn below(&mut self, bound: u64) -> u64 {
+        self.next() % bound
     }
 }
 
@@ -390,91 +648,4 @@ fn the_time_slice_is_at_least_one_tick_and_below_the_period() {
         let checked = validate_parameters(parameters, frequency);
         assert_eq!(checked, expected, "{slice} at {frequency} Hz");
     }
-}
-
-/// `scheduler-1`: two peers rotate on each expired slice of 5 ticks, and
-/// each has run 15 ticks after three dispatches.
-#[test]
-fn two_noncooperative_peers_rotate_on_each_expired_quantum() {
-    let mut store = Store::new();
-    let mut bench = Bench::new(&mut store, ROUND_ROBIN, 5);
-    let a = bench.admit(Class::Interactive, PEER, 0).expect("a");
-    let b = bench.admit(Class::Interactive, PEER, 0).expect("b");
-    for (round, thread) in [a, b, a, b, a, b].into_iter().enumerate() {
-        let now = 5 * round as u64;
-        assert_eq!(
-            bench.choose(now, None),
-            Ok(Selection::Thread(thread, now + 5))
-        );
-        assert_eq!(bench.preempt(now + 5), Ok(()));
-    }
-    assert_eq!(bench.cpu_time(a), 15);
-    assert_eq!(bench.cpu_time(b), 15);
-}
-
-/// `scheduler-budget-1`: with every class loaded, control runs its cap,
-/// interactive its cap and background its cap in one period, then every
-/// thread is throttled and the CPU idles until the end of the period.
-#[test]
-fn strict_classes_preserve_background_capacity_and_nominal_kernel_slack() {
-    let mut store = Store::new();
-    let mut bench = Bench::new(&mut store, BUDGET, 10);
-    let b = bench.admit(Class::Background, 20, 0).expect("b");
-    let i = bench.admit(Class::Interactive, 50, 0).expect("i");
-    let c = bench.admit(Class::Control, 20, 0).expect("c");
-    let order = [c, c, i, i, i, i, i, b, b];
-    for (round, thread) in order.into_iter().enumerate() {
-        let now = 10 * round as u64;
-        assert_eq!(
-            bench.choose(now, None),
-            Ok(Selection::Thread(thread, now + 10)),
-            "round {round}"
-        );
-        assert_eq!(bench.preempt(now + 10), Ok(()));
-    }
-    assert_eq!(bench.choose(90, None), Ok(Selection::Idle(Some(100))));
-    assert_eq!(bench.cpu_time(c), 20);
-    assert_eq!(bench.cpu_time(i), 50);
-    assert_eq!(bench.cpu_time(b), 20);
-    assert_eq!(bench.choose(100, None), Ok(Selection::Thread(c, 110)));
-}
-
-/// `scheduler-3`: a thread woken at the end of its sleep joins the tail, and
-/// the preempted thread with time slice left and credit returns to the
-/// head with the rest of its slice.
-#[test]
-fn a_ready_thread_prevents_idle_even_while_another_thread_sleeps() {
-    let mut store = Store::new();
-    let mut bench = Bench::new(&mut store, ROUND_ROBIN, 10);
-    let a = bench.admit(Class::Interactive, PEER, 0).expect("a");
-    let b = bench.admit(Class::Interactive, PEER, 0).expect("b");
-    assert_eq!(bench.choose(0, None), Ok(Selection::Thread(a, 10)));
-    assert_eq!(bench.block(1), Ok(()));
-    assert_eq!(bench.choose(1, Some(7)), Ok(Selection::Thread(b, 7)));
-    assert_eq!(bench.enqueue(a, 7), Ok(()));
-    assert_eq!(bench.preempt(7), Ok(()));
-    assert_eq!(bench.choose(7, None), Ok(Selection::Thread(b, 11)));
-    assert_eq!(bench.preempt(11), Ok(()));
-    assert_eq!(bench.choose(11, None), Ok(Selection::Thread(a, 21)));
-    assert_eq!(bench.cpu_time(b), 10);
-}
-
-/// `scheduler-8`, for one case: a removal charges the dispatch and leaves
-/// the CPU idle, and a second `remove` is `InvalidState`. Before it, the
-/// stops refuse without a dispatch and change nothing.
-#[test]
-fn terminal_outcomes_are_retained_until_explicit_removal() {
-    let mut store = Store::new();
-    let mut bench = Bench::new(&mut store, ROUND_ROBIN, 10);
-    let a = bench.admit(Class::Interactive, PEER, 0).expect("a");
-    let record = bench.queues.record;
-    assert_eq!(bench.preempt(0), Err(SchedulerError::InvalidState));
-    assert_eq!(bench.yield_now(0), Err(SchedulerError::InvalidState));
-    assert_eq!(bench.block(0), Err(SchedulerError::InvalidState));
-    assert_eq!(bench.queues.record, record);
-    assert_eq!(bench.choose(0, None), Ok(Selection::Thread(a, 10)));
-    assert_eq!(bench.remove(a, 4), Ok(()));
-    assert_eq!(bench.cpu_time(a), 4);
-    assert_eq!(bench.choose(5, None), Ok(Selection::Idle(None)));
-    assert_eq!(bench.remove(a, 5), Err(SchedulerError::InvalidState));
 }
