@@ -25,7 +25,7 @@ impl<'a> ObjectTable<'a> {
     /// capacities on the storage of the five carved pools, whose pools take
     /// the pool number `first` and the five after it. It checks, in this
     /// order, each with `InvalidConfiguration`: the capacities pass checks 2
-    /// to 4; each slice of the storage holds exactly the capacity of its
+    /// to 4; each slice of the five pools holds exactly the capacity of its
     /// pool; `first` is not 0 and its five successors fit 64 bits. Then it
     /// writes every slot of the five pools free at generation 1, their counts,
     /// the slot of the device directory allocated at generation 1 for the
