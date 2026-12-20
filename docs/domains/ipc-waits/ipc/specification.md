@@ -691,10 +691,10 @@ below.
 | Whether an endpoint is served is an input of `call` and `receive`, quantified over both values | [Entry points](contract.md#entry-points); [Extractability](contract.md#extractability) | "Whether an endpoint is served is a state of the lifecycle component, in layer 7, which the composer passes as a value" |
 | The status in `x0` is a value of `IpcStatus`, and the values take `x1` to `x5` in the order of the results table; their numeric values and registers belong to the ABI inventory | [Results](contract.md#results) | The ABI inventory holds the numbers of the statuses and the registers of the results |
 | When both lookups of a call fail, the error of the earlier place in the order of errors decides: the resolution of a handle at 3, rights at 4, the state of an object at 6 and a shared capacity at 8; at the same place that of the endpoint | [Calls and receives](contract.md#calls-and-receives), check 2; [Errors](contract.md#errors), Order | The order of errors of the security model, which places the errors and not the arguments |
-| The walk counts queued and delivered calls and does not read the time; the order of the settlement of expired waits within a transition is the composer's | [Calls to oneself and cycles](contract.md#calls-to-oneself-and-cycles) | "a wait whose deadline has passed is settled before the operation of the transition", by the dispatch |
+| The walk counts queued and delivered calls and does not read the time; the order of the settlement of expired waits within a transition is the composer's | [Calls to oneself and cycles](contract.md#calls-to-oneself-and-cycles) | "A wait whose deadline has expired settles before the operation of its transition, so its edge is gone when the walk runs" |
 | The walk and the calls that a receive takes are bounded by the thread capacity; a walk that reaches its bound accepts and a receive that reaches it blocks, which no state that the entries reach has | [Work bounds](contract.md#work-bounds) | `State.Acyclic`, `WalkBounded` and `State.QueuesLinked` |
 | `scheduler::requeue` charges only the current thread, a step `account`; a ready thread moves to another queue, which is not modelled, and charges nothing. So the end of a delivered call by `settle`, `reply_deleted` or `drain_step` makes `account` only when the last thread withdrawn runs | [Budget lending](contract.md#budget-lending) | The scheduler's [blocking and readiness](../../scheduling/scheduler/contract.md#blocking-and-readiness): the charge of a requeue is that of the dispatch that it continues |
-| The end of a delivered call makes `finish` only when its server holds a context that a thread lent to it in the loan relation of the budget-ledger layer, so no `finish` gives `noLoan` | [Budget lending](contract.md#budget-lending) | "when the receiver has lost that context to the end of a call upstream, the end withdraws nothing" |
+| The end of a delivered call makes `finish` only when its server holds a context that a thread lent to it in the loan relation of the budget-ledger layer, so no `finish` gives `noLoan` | [Budget lending](contract.md#budget-lending) | "A receiver whose withdrawal gives `none` has lost the context to the end of a call upstream, which withdrew the chain with it" |
 | `init_endpoint` resolves the thread alone and writes the endpoint slot by the slot number of its reference, without resolving it: the creation occupies the slot in the same write set | [Entry points](contract.md#entry-points); [Endpoint queues](contract.md#endpoint-queues) | "in the write set that occupies the slot of a new endpoint" |
 | The errors of the checks of the capabilities component map to the errors of this page; an error of an entry of another component in the write phase is carried as it is in `object`, `capability` or `ledger`, which the invariants exclude | [Check and execute](contract.md#check-and-execute), Reads that decide the effect | "decide what an entry does, not whether it fails after its checks, and cannot fail" |
 | The check before a settlement that no revocation through the wait has become pending is not modelled: with one CPU it always passes. `source_ready` writes the completion and the readiness of the bound thread, not the report of the wait set; without a dispatch, `block` only blocks its thread | [Determinism](contract.md#determinism), Several CPUs; the [waits contract](../waits/contract.md#wait-records) | One CPU; the local abstraction holds no report of a wait set |
@@ -818,15 +818,15 @@ definitions that state its function, below `Krepi.Spec.Ipc`:
 
 | Line | Entry | Lean |
 | ---: | --- | --- |
-| 110 | `ipc::init_endpoint` | `State.initEndpoint`, `initEndpointKeys` |
-| 111 | `ipc::call` | `State.call` with `checkTransferForm`, `State.lookupCall`, `State.checkCycle`, `State.transferOf`, `State.deliverAtOnce`, `State.queueCall` and `State.deliver` |
-| 112 | `ipc::receive` | `State.receive` with `State.receiveChecks`, `State.receiveBlocks`, `State.takeCall`, `State.deliverQueued`, `State.endQueued` and `State.blockReceive` |
-| 113 | `ipc::reply` | `State.reply` with `State.endDelivered` and `State.withdrawChain` |
-| 114 | `ipc::settle` | `State.settle` with `State.endQueued`, `State.endDelivered` and `State.endReceive` |
-| 115 | `ipc::reply_deleted` | `State.replyDeleted` with `State.endDelivered` |
-| 116 | `ipc::drain_step` | `State.drainStep` with `State.servedCall?` |
-| 117 | `ipc::check_receiver` | `State.checkReceiver` |
-| 118 | `ipc::has_call` | `State.hasCall` |
+| 111 | `ipc::init_endpoint` | `State.initEndpoint`, `initEndpointKeys` |
+| 112 | `ipc::call` | `State.call` with `checkTransferForm`, `State.lookupCall`, `State.checkCycle`, `State.transferOf`, `State.deliverAtOnce`, `State.queueCall` and `State.deliver` |
+| 113 | `ipc::receive` | `State.receive` with `State.receiveChecks`, `State.receiveBlocks`, `State.takeCall`, `State.deliverQueued`, `State.endQueued` and `State.blockReceive` |
+| 114 | `ipc::reply` | `State.reply` with `State.endDelivered` and `State.withdrawChain` |
+| 115 | `ipc::settle` | `State.settle` with `State.endQueued`, `State.endDelivered` and `State.endReceive` |
+| 116 | `ipc::reply_deleted` | `State.replyDeleted` with `State.endDelivered` |
+| 117 | `ipc::drain_step` | `State.drainStep` with `State.servedCall?` |
+| 118 | `ipc::check_receiver` | `State.checkReceiver` |
+| 119 | `ipc::has_call` | `State.hasCall` |
 
 The rules of the contract and the definitions that state them:
 

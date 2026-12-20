@@ -47,7 +47,7 @@ refinement here.
 | Name | `ipc`, in the state `planned` |
 | Module | `Ipc`, the namespace of the generated definitions |
 | Feature | None: no feature document describes the component, whose requirements list no feature |
-| Entries | The 9 rows of the [entry table](contract.md#entry-points), lines 110 to 118 of the contract: one target, not split, since the rows are at most 12; none is excluded, since the module has no `unsafe` code, assembly or MMIO, and the effects of its operations on other components are not parts of its entries ([open obligations](contract.md#open-obligations)) |
+| Entries | The 9 rows of the [entry table](contract.md#entry-points), lines 111 to 119 of the contract: one target, not split, since the rows are at most 12; none is excluded, since the module has no `unsafe` code, assembly or MMIO, and the effects of its operations on other components are not parts of its entries ([open obligations](contract.md#open-obligations)) |
 | Roots | The 9 functions that the rows name, below |
 | Budget | The default of 1,800 s, one part ([cluster and budget](#cluster-and-budget)) |
 
@@ -61,15 +61,15 @@ them.
 
 | Line | Functions | Roots |
 | ---: | ---: | --- |
-| 110 | 1 | `krepi_kernel::ipc::init_endpoint` |
-| 111 | 1 | `krepi_kernel::ipc::call` |
-| 112 | 1 | `krepi_kernel::ipc::receive` |
-| 113 | 1 | `krepi_kernel::ipc::reply` |
-| 114 | 1 | `krepi_kernel::ipc::settle` |
-| 115 | 1 | `krepi_kernel::ipc::reply_deleted` |
-| 116 | 1 | `krepi_kernel::ipc::drain_step` |
-| 117 | 1 | `krepi_kernel::ipc::check_receiver` |
-| 118 | 1 | `krepi_kernel::ipc::has_call` |
+| 111 | 1 | `krepi_kernel::ipc::init_endpoint` |
+| 112 | 1 | `krepi_kernel::ipc::call` |
+| 113 | 1 | `krepi_kernel::ipc::receive` |
+| 114 | 1 | `krepi_kernel::ipc::reply` |
+| 115 | 1 | `krepi_kernel::ipc::settle` |
+| 116 | 1 | `krepi_kernel::ipc::reply_deleted` |
+| 117 | 1 | `krepi_kernel::ipc::drain_step` |
+| 118 | 1 | `krepi_kernel::ipc::check_receiver` |
+| 119 | 1 | `krepi_kernel::ipc::has_call` |
 
 **Obligations.** One for each root: its refinement theorem states that, for
 every input of its machine widths
@@ -346,26 +346,26 @@ layer has no mutant.
 
 | Name | Line | Source change | Must fail |
 | --- | ---: | --- | --- |
-| `init-endpoint-unresolved` | 110 | `init_endpoint` binds the reference of the thread without resolving it | Refinement of `init_endpoint` |
-| `init-endpoint-keeps-queue` | 110 | `init_endpoint` writes `bound` and leaves `first`, `last` and `receiver` as they were | Refinement of `init_endpoint` |
-| `call-cycle-unchecked` | 111 | Check 4 tests `SelfCall` alone and skips the walk | Refinement of `call` |
-| `call-walk-ignores-queued` | 111 | The walk follows delivered calls alone | Refinement of `call` |
-| `call-badge-from-words` | 111 | The delivery gives the receiver the first word as the badge | Refinement of `call` |
-| `receive-any-thread` | 112 | Check 3 is skipped, so any thread with RECEIVE receives | Refinement of `receive` |
-| `receive-takes-last` | 112 | The receive takes the last queued call instead of the first | Refinement of `receive` |
-| `receive-loan-depth-nine` | 112 | The delivery of a queued call accepts the depth 9, beyond `MAX_LOAN_DEPTH` = 8 | Refinement of `receive` |
-| `reply-ignores-generation` | 113 | The check of the generation against the badge is skipped | Refinement of `reply` |
-| `reply-keeps-capability` | 113 | The reply does not close the reply capability | Refinement of `reply` |
-| `reply-generation-kept` | 113 | The end of the call by a reply does not raise the caller's reply generation | Refinement of `reply` |
-| `settle-cancelled-wakes` | 114 | A settlement with `Cancelled` makes its thread ready | Refinement of `settle` |
-| `settle-revoked-no-pause` | 114 | A settlement with `Revoked` records no pause | Refinement of `settle` |
-| `settle-ended-again` | 114 | A settlement of a thread whose call has ended writes its outcome again instead of giving `none` | Refinement of `settle` |
-| `reply-deleted-any-generation` | 115 | `reply_deleted` ends a delivered call whatever the generation of its reply record | Refinement of `reply_deleted` |
-| `reply-deleted-timeout` | 115 | `reply_deleted` ends the call with `Timeout` instead of `PeerClosed` | Refinement of `reply_deleted` |
-| `drain-queue-first` | 116 | A step settles the first queued call before the receiver | Refinement of `drain_step` |
-| `drain-skips-served` | 116 | A step gives `drained` while the bound thread serves a call to the endpoint | Refinement of `drain_step` |
-| `check-receiver-any-thread` | 117 | `check_receiver` accepts every live thread | Refinement of `check_receiver` |
-| `has-call-receiver` | 118 | `has_call` gives true when a receiver waits, instead of when the queue holds a call | Refinement of `has_call` |
+| `init-endpoint-unresolved` | 111 | `init_endpoint` binds the reference of the thread without resolving it | Refinement of `init_endpoint` |
+| `init-endpoint-keeps-queue` | 111 | `init_endpoint` writes `bound` and leaves `first`, `last` and `receiver` as they were | Refinement of `init_endpoint` |
+| `call-cycle-unchecked` | 112 | Check 4 tests `SelfCall` alone and skips the walk | Refinement of `call` |
+| `call-walk-ignores-queued` | 112 | The walk follows delivered calls alone | Refinement of `call` |
+| `call-badge-from-words` | 112 | The delivery gives the receiver the first word as the badge | Refinement of `call` |
+| `receive-any-thread` | 113 | Check 3 is skipped, so any thread with RECEIVE receives | Refinement of `receive` |
+| `receive-takes-last` | 113 | The receive takes the last queued call instead of the first | Refinement of `receive` |
+| `receive-loan-depth-nine` | 113 | The delivery of a queued call accepts the depth 9, beyond `MAX_LOAN_DEPTH` = 8 | Refinement of `receive` |
+| `reply-ignores-generation` | 114 | The check of the generation against the badge is skipped | Refinement of `reply` |
+| `reply-keeps-capability` | 114 | The reply does not close the reply capability | Refinement of `reply` |
+| `reply-generation-kept` | 114 | The end of the call by a reply does not raise the caller's reply generation | Refinement of `reply` |
+| `settle-cancelled-wakes` | 115 | A settlement with `Cancelled` makes its thread ready | Refinement of `settle` |
+| `settle-revoked-no-pause` | 115 | A settlement with `Revoked` records no pause | Refinement of `settle` |
+| `settle-ended-again` | 115 | A settlement of a thread whose call has ended writes its outcome again instead of giving `none` | Refinement of `settle` |
+| `reply-deleted-any-generation` | 116 | `reply_deleted` ends a delivered call whatever the generation of its reply record | Refinement of `reply_deleted` |
+| `reply-deleted-timeout` | 116 | `reply_deleted` ends the call with `Timeout` instead of `PeerClosed` | Refinement of `reply_deleted` |
+| `drain-queue-first` | 117 | A step settles the first queued call before the receiver | Refinement of `drain_step` |
+| `drain-skips-served` | 117 | A step gives `drained` while the bound thread serves a call to the endpoint | Refinement of `drain_step` |
+| `check-receiver-any-thread` | 118 | `check_receiver` accepts every live thread | Refinement of `check_receiver` |
+| `has-call-receiver` | 119 | `has_call` gives true when a receiver waits, instead of when the queue holds a call | Refinement of `has_call` |
 
 ### Specification mutations
 
