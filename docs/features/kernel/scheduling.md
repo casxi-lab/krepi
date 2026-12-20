@@ -124,7 +124,8 @@ the write-set buffer of that CPU by `&mut`. Every error is one of
   copies of the write set in progress, which the composer commits or
   discards.
 - **Bounds of work.** Every entry makes a fixed number of steps, with no
-  loop, and writes at most three items of a write set; nothing is
+  loop of its own; staging an item searches the at most 64 keys of the
+  buffer. An entry writes at most three items of a write set; nothing is
   allocated.
 
 ## Examples
@@ -183,8 +184,9 @@ ledger or holding changes.
 - **A ledger for each CPU.** The ledger holds the state of the component
   on one CPU: the epoch, the period, the caps and the margin, read-only
   after boot; the class ledgers; the unallocated holdings with the root
-  flag; and a record table with one budget record for each thread slot,
-  by its slot number. The object slots hold no record.
+  flag; and a record table with one budget record for each thread slot
+  of a thread pool of at most 256 slots, by its slot number. The object
+  slots hold no record.
 - **One model.** A budget is a field of a record and a cap a field of a
   class ledger; there is no scheduling-context object, replenishment list
   or timeout handler, and a charge changes one record and one class ledger
@@ -196,7 +198,9 @@ ledger or holding changes.
   ledger keeps, found by slot number, which `Ledger::commit` writes back
   and `Ledger::discard` drops with the commit or the discard of the
   buffer. So an operation that fails after an entry leaves the ledger as
-  it was.
+  it was, as long as its write set stays within the capacity of the
+  buffer, which the composer keeps
+  ([check and execute](../../domains/scheduling/budget-ledger/contract.md#check-and-execute)).
 - **Layer 4.** The module refers to the module `objects` alone, for the
   references, their resolution and the write sets; it defines no callback,
   and the scheduler, IPC, the creation and the reap compose its entries.
@@ -283,6 +287,7 @@ ledger or holding changes.
   creation and the reap of a process are not implemented, and no board
   calls `Ledger::new`.
 - The record table holds 256 records, one for each thread slot of a thread
-  pool of at most that capacity.
+  pool of at most that capacity
+  ([budget records](../../domains/scheduling/budget-ledger/contract.md#budget-records)).
 - One CPU: the charges between CPUs and the move of a record between
   ledgers are not covered.

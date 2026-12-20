@@ -74,10 +74,10 @@ those that have a case of this component are replayed in
   set in progress in `copies.rs`.
 - **Arithmetic.** The prototype's `refill` of `credit.rs` multiplied in
   `u128`, and its `charge` checked each step and returned
-  `ClockWentBackwards` or `Overflow`. Here the conversion of a parameter is computed in `u128` and narrowed
-  after a comparison, and the charge and the replenishment are 64-bit
-  closed forms whose bounds the premises of time keep, so they have no
-  error.
+  `ClockWentBackwards` or `Overflow`. Here the conversion of a parameter is
+  computed in `u128` and narrowed after a comparison, and the charge and
+  the replenishment are 64-bit closed forms whose bounds the premises of
+  time keep, so they have no error.
 - **Per-CPU state.** The ledger of the executing CPU, the object table and
   the write-set buffer come in as arguments; the module has no global
   state, and a write entry changes copies that the composer commits or
@@ -237,8 +237,8 @@ image once they exist.
 
 - The prototype's budget scheduler itself, `src/scheduler/budget/mod.rs`,
   `admission.rs`, `loans.rs`, `run.rs`, `scopes.rs` and the code of
-  `scopes/` and of `credit.rs`: the module is written from the contract, whose error
-  table states what each of the prototype's errors became.
+  `scopes/` and of `credit.rs`: the module is written from the contract,
+  whose error table states what each of the prototype's errors became.
 - The tests of the ten paths that the contract does not freeze here and
   the other tests of `src/scheduler`: 69 tests, which are vectors of the
   [scheduler contract](../domains/scheduling/scheduler/contract.md#legacy-test-vectors).

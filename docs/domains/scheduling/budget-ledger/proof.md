@@ -77,11 +77,21 @@ value that its specification gives, for a write entry the records, class
 ledgers and unallocated holdings of the copies after it, related to them by
 the representation of the value types, or fails with the error that its
 specification gives in the same order, and that a failure returns nothing
-else and writes nothing. `admit` refines `State.admitRoot` for its first
-form and `State.admit` for its second. No function loops, so none needs a
-proof that it returns. The mutants below name the theorem that each must
-fail as the refinement theorem of a function; the registration gives each
-theorem its Lean name.
+else and writes nothing of the ledger or its copies. A write entry stages
+its keys before its checks, so the buffer that it returns, on a failure as
+well, is the buffer that it received with those keys staged by `stage`,
+with the copies of the items of the table as they were; the composer
+discards it with a failed operation. `admit` refines `State.admitRoot` for
+its first form and `State.admit` for its second. No function of the module
+that a root reaches loops: the two loops of the module, the write-back and
+the drop of the copies, belong to `Ledger::commit` and `Ledger::discard`,
+which no root reaches. The write entries reach one loop, that of
+`WriteSet::position` of the objects component through `stage`, over at
+most `WRITE_SET_CAPACITY` keys of the buffer, whose termination the target
+proves with `stage` ([cluster and budget](#cluster-and-budget)). The
+mutants below name the theorem that each must fail as the refinement
+theorem of a function; the registration gives each theorem its Lean
+name.
 
 ### Premises
 
@@ -100,7 +110,8 @@ statements of the composed layer, which no entry reads.
 | The premises of time: the time does not decrease within a boot and stays below $2^{63}$, `since` is not later than `now`, and the dispatches of one CPU do not overlap | The architecture crate, which reads the counter once on entry to a transition ([Terms](contract.md#terms)); the scheduler, which keeps the start of the current dispatch | - | `charge`, `replenish`, `available`, `admit` and `release`, whose arithmetic on 64 bits then neither overflows nor wraps ([No overflow](contract.md#replenishment)) |
 | The state is within the bounds at the time of the last entry, which is not later than the time of the call, `State.Bounded`: every `spent` and `cpu` at most the time less the epoch and every stamp at most the period index of the time; for `charge`, moreover, the `spent` of the record of the owner of the context and of the class ledger of its class and the `cpu` of the thread that ran at most `since` less the epoch, with the stamps of the next row | The state after `Ledger::new` (`InitBounded`); at `since`, the scheduler, whose dispatches of one CPU do not overlap, so no charge has reached these items after `since` | Each write entry under the premises of time (`AdmitRootBounded` to `WithdrawBounded`) | `charge`, `replenish` and `available`, as above |
 | The stamps of the record of the owner of the context and of the class ledger of its class are at most $\pi(since)$ when `charge` runs: no entry brought them up to date while the dispatch ran | The composers of an admission and a release, which call `requeue` of the scheduler first when the record is the owner of the context of the current dispatch ([Admission and release](contract.md#admission-and-release), The current dispatch) | `requeue`, which charges the dispatch up to the change and continues it from its time | `charge`, whose closed form starts at `since` |
-| The state keeps `State.WellFormed` and `State.LoansShaped`: one record in each thread slot, and every depth of a source from 1 to `MAX_LOAN_DEPTH` | The state after `Ledger::new` (`InitWellFormed`, `InitLoansShaped`); in the code the record is a field of the thread slot | Each write entry (`<Entry>WellFormed`, `<Entry>LoansShaped`) | `lend`, whose new depth then fits its type; every entry that reads a record by its slot |
+| The state keeps `State.WellFormed` and `State.LoansShaped`: one record in each thread slot, and every depth of a source from 1 to `MAX_LOAN_DEPTH` | The state after `Ledger::new` (`InitWellFormed`, `InitLoansShaped`), whose record table holds `RECORDS` cleared records by slot number, for a thread pool of at most `RECORDS` slots, a premise of the composition ([budget records](contract.md#budget-records)) | Each write entry (`<Entry>WellFormed`, `<Entry>LoansShaped`) | `lend`, whose new depth then fits its type; every entry that reads a record by its slot |
+| The copies of the ledger keep their shape: `len` is at most `STAGE`; the first `len` entries of `slots` are distinct slot numbers below `RECORDS`, each found by `at` at its index plus one, and every other entry of `at` is 0; between two write sets the copies hold no record, and their class ledgers, unallocated holdings and root flag equal those of the ledger | `Ledger::new`, with empty copies equal to the ledger; guard 1, so no other module builds or changes them | Each write entry, `Ledger::commit` and `Ledger::discard` | Every entry, which reads and writes the records and the class ledgers through the copies; the representation of the state in the refinement theorems, the record table with the copies over it |
 | Each shared field is written under its token, held by one CPU at a time from the first check of a transaction to its write-back; with one CPU, the executing CPU holds it, and `pending` stays 0 | The caller ([state fields](contract.md#state-fields)) | - | Every write entry, whose refinement is sequential; the transactions of `Krepi.Spec.BudgetLedger.Tokens` |
 
 The premises of the composition, that the child of an admission is new and
@@ -113,7 +124,15 @@ transitions of the composed layer, and that the composing components keep
 them is what their specifications are to align with
 ([not proved](#not-proved)). The three statements of the specification that
 take them, `AdmitConservedIf`, `ReleaseConservedIf` and
-`ReleaseHoldingsByClassIf`, serve the proofs of the composed layer.
+`ReleaseHoldingsByClassIf`, serve the proofs of the composed layer. That
+the write set of a composing operation stays within `WRITE_SET_CAPACITY`
+items, so that the buffer holds every key that an entry stages and the
+copies hold every record that a write set changes, is a premise of the
+composition as well; the proofs of `Ledger::commit` and `Ledger::discard`,
+open obligations of the [contract](contract.md#open-obligations), rely on
+it. The refinement theorems do not: a record written when the copies are
+full goes to the record table, so each entry gives the value of its
+specification however full the copies are.
 
 ### Compile-time guards
 
@@ -146,9 +165,11 @@ which the change that adds the module writes below `kernel/`:
 
 `Parameters` carries no invariant, since `Ledger::new` checks every value of
 it; `Class` and `LedgerError` are enumerations whose every value the
-specification describes; and a record is copied into the write-set buffer
-by `stage` and may be `Copy`. The `subset` step also checks the module for
-`static mut`, interior mutability and `cfg` outside its allowlist
+specification describes; and a record is copied into the copies of the
+ledger and read from them by value, so it may be `Copy`; the buffer holds
+the object slot of a thread, not its record. The `subset` step also
+checks the module for `static mut`, interior mutability and `cfg` outside
+its allowlist
 ([rules 7 and 8](../../../conventions/provable-subset.md#8-no-interior-mutability)),
 so the ledger and the buffer of the executing CPU come in by `&mut` alone,
 and the contract places the lending of the ledger in an adapter of the
@@ -157,17 +178,23 @@ architecture crate, so the module has no `unsafe` code and no assembly
 
 ### Cluster and budget
 
-The target cuts no function. It reaches `ObjectTable::resolve` of the
-[objects](../../objects-capabilities/objects/proof.md) component, with
-which every entry but `Ledger::new` resolves its thread references. It
-proves it again, on its own generated types and for every input under the
-premises of the objects proof path, and lists it in its `proves`, so it
-depends on no theorem of the `objects` target. It reads the object table
-as a value, and `resolve` relies on `ObjectTable.WellFormed`, a premise of
-the `objects` target, so the two targets form a cluster connected by
-premises; the proofs of the IPC component's composition, which lend,
-withdraw and settle the loans of a call and are to rely on the theorems of
-this target, join it. The gate does not check premises yet, so
+The target cuts no function. It reaches two functions of the
+[objects](../../objects-capabilities/objects/proof.md) component with the
+functions that they call: `ObjectTable::resolve`, with which every entry
+but `Ledger::new` resolves its thread references, and `WriteSet::stage`,
+with which every write entry stages its keys, which calls `stage_in`,
+`position`, whose loop searches the keys of the buffer, `same_key`, and
+`table::item` with the functions that read a slot of the table. It proves
+them again, on its own generated types and for every input under the
+premises of the objects proof path, and lists them in its `proves`, so it
+depends on no theorem of the `objects` target. The buffer is an input and
+an output of `stage` and of the write entries; the specification of the
+component does not model it. It reads the object table as a value, and
+`resolve` relies on `ObjectTable.WellFormed`, a premise of the `objects`
+target, so the two targets form a cluster connected by premises; the
+proofs of the IPC component's composition, which lend, withdraw and settle
+the loans of a call and are to rely on the theorems of this target, join
+it. The gate does not check premises yet, so
 `cargo xtask formal check` refuses them
 ([proof targets](../../../formal-verification.md#proof-targets)), and the
 targets are registered without them until it does. A Lean module never
@@ -186,6 +213,9 @@ Estimates for the budget:
   their chains of loans. The specification tests are closed terms that
   `decide +kernel` evaluates, and the witnesses are proved in the
   specification.
+- The functions of the objects component: the target proves `resolve`
+  and `stage` with the functions that they call again, among them the
+  loop of `position` and its termination.
 - The gate: the target keeps the default budget of 1,800 s for its
   extraction, the type check of its generated definitions, the build of its
   proofs and its mutants, one part; its part is measured when its
@@ -240,7 +270,7 @@ interrupts. The reading of the counter on entry is the boot component's
 `virtual_counter`, an
 [open obligation](../../boot-platform/boot/contract.md#open-obligations) of
 that component. The target cuts no function; it reaches
-`ObjectTable::resolve` of the objects component
+`ObjectTable::resolve` and `WriteSet::stage` of the objects component
 ([cluster and budget](#cluster-and-budget)).
 
 The composed layer of the specification is refined by no target of this
@@ -361,7 +391,10 @@ qualification cases that record the outcome of the shape in
    check 1, check 3 and a release are written out one by one, not walked by
    an iterator or a `for` loop (R2, `iterator-adapters`), and no entry
    iterates over periods, records or loans
-   ([rule 4](../../../conventions/provable-subset.md#4-bounded-work-per-entry)).
+   ([rule 4](../../../conventions/provable-subset.md#4-bounded-work-per-entry));
+   the only loop that an entry reaches is the search of the buffer in
+   `stage` of the objects component, over at most `WRITE_SET_CAPACITY`
+   keys.
 5. **No closures, no allocation.** `match` and `?` take the place of
    combinators with closures
    ([R4](../../../conventions/provable-subset.md#r4-closures-as-callbacks),

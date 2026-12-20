@@ -428,9 +428,10 @@ impl Ledger {
     }
 
     /// `discard()`: drops the copies of the write set in progress, so that
-    /// the ledger is as the last write-back left it. The composer calls it
-    /// when it discards its write-set buffer, and when a commit of the buffer
-    /// fails at a fault-injection point.
+    /// the ledger is as the last write-back left it, for a write set within
+    /// the capacity of a write-set buffer. The composer calls it when it
+    /// discards its write-set buffer, and when a commit of the buffer fails
+    /// at a fault-injection point.
     // Called by the composers of the write entries, which are planned.
     #[allow(dead_code)]
     pub(crate) fn discard(&mut self) {

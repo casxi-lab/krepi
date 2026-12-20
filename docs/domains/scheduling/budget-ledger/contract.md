@@ -131,18 +131,23 @@ entry also receives the write-set buffer of that CPU by `&mut`
 A write entry stages each thread slot that it changes under the key of the
 slot, and each class ledger and the unallocated holdings with the root
 flag under a key of another component that the module numbers, so that the
-buffer counts the items of [Check and execute](#check-and-execute); it
-changes the copies of those items that the ledger keeps for the write set
-in progress, which `Ledger::commit` writes back and `Ledger::discard`
-drops, called by the composer with the commit and the discard of its
-buffer, and the buffer holds no copy of them. An entry that takes the
-object table holds no branch: it resolves its references, stages its keys
-and passes the results, as values, to a function of the module that makes
-the checks. The module defines no callback: the stop of a dispatch, the
-delivery and end of a call, the creation and the reap of a process are
-composed by the scheduler and by `ipc`, `creation` and `lifecycle`, and
-each entry of this page gives only the checks and the writes of its own
-part.
+buffer counts the items of [Check and execute](#check-and-execute) while
+the write set stays within the capacity of the buffer, a premise of the
+composition; it changes the copies of those items that the ledger keeps
+for the write set in progress, which `Ledger::commit` writes back and
+`Ledger::discard` drops, called by the composer with the commit and the
+discard of its buffer, and the buffer holds no copy of the records, the
+class ledgers or the holdings: for a thread slot it holds the copy of the
+object slot, which no entry of this page changes. The object table that an
+entry receives is the table as the last commit of a buffer left it: a
+reference to a slot that the composer's buffer occupies and has not yet
+written back does not resolve. An entry that takes the object table holds
+no branch: it resolves its references, stages its keys and passes the
+results, as values, to a function of the module that makes the checks. The
+module defines no callback: the stop of a dispatch, the delivery and end of
+a call, the creation and the reap of a process are composed by the
+scheduler and by `ipc`, `creation` and `lifecycle`, and each entry of this
+page gives only the checks and the writes of its own part.
 
 The ledger of each CPU is in the per-CPU record of the architecture crate
 (planned). Finding the record of the executing CPU and masking its
@@ -162,9 +167,13 @@ kernel/src/ledger
 
 The record table of the ledger of each CPU holds a budget record for each
 thread slot, by its slot number: the record of the thread that the slot
-holds, and the cleared record of a slot that holds none. With one thread
-to a process, the record of a thread is also the record of the process. A
-record has these fields:
+holds, and the cleared record of a slot that holds none. The table holds
+`RECORDS` = 256 records: a thread slot at or beyond it holds the cleared
+record and a write there changes nothing, so that the thread pool has at
+most `RECORDS` slots is a premise of the composition. The default capacity
+record of each board has 256 threads; no check refuses a capacity record
+with more yet. With one thread to a process, the record of a thread is also
+the record of the process. A record has these fields:
 
 | Field | Content | Written by |
 | --- | --- | --- |
@@ -565,11 +574,15 @@ ceiling of `borrower`.
   [information-flow boundary](../../../security.md#information-flow-boundary).
 - **No change on failure.** No error changes state: an entry of this page
   that returns an error leaves every record, class ledger and holding as it
-  was, the copies in the write set included, and writes no counter; a
-  composing operation that meets an error discards its buffer, so the
-  kernel state after any failed operation equals the state before it. There
-  is no exception. An error of `Ledger::new` stops the boot before any
-  entry from EL0.
+  was, the copies in the write set included; the keys that it staged before
+  its checks stay in the buffer, with copies of the items of the table as
+  they were, until the composer discards it. It writes no counter. A
+  composing operation that meets an error discards its buffer and the
+  copies, so the kernel state after any failed operation whose write set
+  stays within the capacity of a buffer, the premise of
+  [Check and execute](#check-and-execute), equals the state before it.
+  There is no other exception. An error of `Ledger::new` stops the boot
+  before any entry from EL0.
 - **Results.** `withdraw` has no error of its own: a record without a
   source is its result `none`, and a reference that does not resolve gives
   the error of its resolution, as for every entry that takes a thread.
@@ -613,8 +626,10 @@ of the root. Here:
   their checks, the resolution of their threads, of the `owner` of
   `charge` and of the owner of a source among them, before their first
   write, and then change only the copies in the write set of their caller.
-  The composing entry has made the same checks before its first write, so
-  its write phase meets none of them.
+  Before their checks they stage their keys, which changes no item:
+  `stage` copies the item of the table as it is into the buffer. The
+  composing entry has made the same checks before its first write, so its
+  write phase meets none of them.
 - The class ledgers and the unallocated holdings with the root flag are
   per-CPU state that the write entries stage in the write set with the
   thread slots, each class ledger keyed by its CPU and its class and the
@@ -625,10 +640,20 @@ of the root. Here:
   of the objects component leave the items of the composing components to
   their contracts, like the queue links of other components; with more
   than one CPU, an entry stages only the items of the executing CPU.
-- The write phase of every entry of this page allows only `WriteSetFull`
-  of `stage`, which the write sets below never reach, and the
-  fault-injection points of test builds (`InjectedFault`), each of which
-  discards the buffer and leaves the state from before the entry
+- The write entries of this page stage their keys before their checks
+  and do not read the result of `stage`, so they return no error of the
+  objects component beyond those of the resolution of their threads. That
+  the write set of a composing operation, counted by the items of the
+  table below and of the components that it composes, stays within
+  `WRITE_SET_CAPACITY` items is a premise of the composition, which the
+  composer keeps; the write sets below never reach that capacity. Beyond
+  it, `stage` refuses the keys that do not fit, which the entries do not
+  report, and once the copies of the ledger hold the records of
+  `WRITE_SET_CAPACITY` thread slots, the record of a further slot is
+  written into the record table, which `Ledger::discard` does not undo. A
+  fault-injection point of a test build (`InjectedFault`) discards the
+  buffer, and the composer discards the copies with it, which leaves the
+  state from before the operation
   ([write-set transactions](../../objects-capabilities/objects/contract.md#write-set-transactions)).
 
 The write set of each write entry of this page, by its items: the thread
@@ -686,8 +711,11 @@ counts these items with the settlement of the call.
 - `cpu_time` reads one record.
 - Each bringing up to date is one 64-bit division, one multiplication and
   one subtraction; each closed-form charge is a fixed number of 64-bit
-  operations ([Replenishment](#replenishment)). No entry has a loop: none
-  iterates over periods, records, classes beyond three or loans.
+  operations ([Replenishment](#replenishment)). Each write entry also
+  stages its items, each a search of at most `WRITE_SET_CAPACITY` keys of
+  the buffer by `stage` of the objects component. No entry has a loop of
+  its own: none iterates over periods, records, classes beyond three or
+  loans.
 - The component has no long operation: every entry runs to its end, and no
   progress is stored between two calls. The withdrawal of a chain is at
   most `MAX_LOAN_DEPTH` calls of `withdraw` by the IPC component in one

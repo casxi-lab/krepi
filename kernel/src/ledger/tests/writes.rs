@@ -454,8 +454,10 @@ fn each_write_set_stays_within_its_items() {
 /// charge that is not yet written back lowers the credit that `available`
 /// gives; the commit writes the copies back and the discard drops them. The
 /// copies hold the records of 64 thread slots, the capacity of a buffer,
-/// and a write beyond them goes to the record table; a slot beyond the
-/// record table holds the cleared record, which no write changes.
+/// and a write beyond them, which only a write set beyond the capacity of a
+/// buffer meets, goes to the record table, where the discard does not undo
+/// it; a slot beyond the record table holds the cleared record, which no
+/// write changes.
 #[test]
 fn the_copies_hold_the_write_set_in_progress() {
     let mut store = Store::new();
@@ -482,7 +484,8 @@ fn the_copies_hold_the_write_set_in_progress() {
     bench.charge(thread, thread, 0, 10).expect("a charge");
     assert_eq!(credit(&bench), Ok(10));
     assert_eq!(bench.ledger.records[thread.slot as usize].spent, 10);
-    // Records of 65 slots in one write set: the last goes to the table.
+    // Records of 65 slots in one write set (beyond the premise of the
+    // composition): the last goes to the table.
     let written = |slot: u32| Record {
         cpu: slot as u64 + 1,
         ..CLEARED
