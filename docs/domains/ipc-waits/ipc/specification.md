@@ -604,7 +604,9 @@ result: an entry that fails returns an error and no state, and
 `check_receiver` and `has_call` return values and no state, so the caller
 keeps the state that it had. `WritesWithinKeys` states what the types do
 not, that an entry that succeeds writes only the items that its write set
-names, on the states where the invariants hold. The walk is bounded by its
+names, on the states where the invariants hold and, for `call` and
+`receive`, where the capabilities are those of a reachable state of the
+composed layer of the capabilities component. The walk is bounded by its
 fuel (`WalkBounded`) and ends before it on the states where `State.Acyclic`
 holds; the termination of a drain is stated as one step that lowers a
 measure within a bound. That every walk from a reachable state ends within
