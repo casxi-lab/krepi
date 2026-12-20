@@ -267,29 +267,36 @@ abbrev State.Acyclic (s : State) : Prop :=
   ∀ i < s.threadCapacity, s.walkEnds s.walkBound (s.threadRef i) = true
 
 /-- Whether the entry `e` of the table of process slot `p` keeps the rule of
-replies: a usable reply capability to the thread of slot `c` at its
-generation has a badge at most the reply generation of `c`; one at that
-generation names a delivered call and lies in the table of the owner of the
-server of that call, at the generation of that owner. -/
+replies: a filled reply capability holds no right but REPLY, the rights that
+its kind defines, so no lookup of a source finds it with GRANT and no
+transfer copies or moves it; and a usable reply capability to the thread of
+slot `c` at its generation has a badge at most the reply generation of `c`,
+and one at that generation names a delivered call and lies in the table of
+the owner of the server of that call, at the generation of that owner. -/
 def State.replyHeld (s : State) (p : Nat) (e : Entry) : Bool :=
   let c := e.object.slot.toNat
   let x := s.replyAt c
-  !(e.state == .usable && e.kind == .reply && e.object == s.threadRef c) ||
-    e.badge.toNat ≤ x.generation.toNat &&
-      (e.badge != x.generation ||
-        x.call == .delivered && (s.ownerOf (s.serverOf c)).any fun o =>
-          o.slot.toNat == p && o.generation == e.epoch)
+  (!(e.kind == .reply && e.filled) ||
+      Capabilities.Rights.holds (Capabilities.kindRights .reply) e.rights.toNat) &&
+    (!(e.state == .usable && e.kind == .reply && e.object == s.threadRef c) ||
+      e.badge.toNat ≤ x.generation.toNat &&
+        (e.badge != x.generation ||
+          x.call == .delivered && (s.ownerOf (s.serverOf c)).any fun o =>
+            o.slot.toNat == p && o.generation == e.epoch))
 
 /-- **Replies held.** Every entry of every table keeps the rule of replies
-(`State.replyHeld`): an old reply capability never completes a later call,
+(`State.replyHeld`): a reply capability holds REPLY alone, so it is never the
+source of a transfer, an old reply capability never completes a later call,
 and the current one is the server's.
 
 Established by the boot, where no entry is filled (`BootRepliesHeld`);
 preserved by each write entry, the delivery installing the reply capability
-at the generation of the call and every end of a delivered call raising the
-generation; read by `reply`, whose check of the generation (`ReplyGone`)
-and whose replier, the server, rest on it. Boot check: yes, on the tables
-and the thread slots. -/
+with REPLY alone at the generation of the call, a transfer refusing a source
+without GRANT, and every end of a delivered call raising the generation;
+read by `reply`, whose check of the generation (`ReplyGone`) and whose
+replier, the server, rest on it, and by the transfer of `call` and
+`receive`, whose source is then never a reply capability. Boot check: yes,
+on the tables and the thread slots. -/
 abbrev State.RepliesHeld (s : State) : Prop :=
   ∀ p < s.caps.tables.length, ∀ e ∈ s.caps.tables.getD p [], s.replyHeld p e = true
 
