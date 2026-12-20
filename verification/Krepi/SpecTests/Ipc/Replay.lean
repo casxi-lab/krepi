@@ -23,9 +23,9 @@ An input is fields separated by single spaces:
   `abi`, the fixture of `src/abi/ipc/tests/`: the threads C, S, N and X in
   slots 1 to 4, with tables of 12 slots, S's endpoint E in endpoint slot 0
   with S's thread bound, `4@1` of S a capability to E with every right, `0@1`
-  of S one with RECEIVE derived from it, and `0@1` of C one with SEND, GRANT
-  and REVOKE and the badge B = 9833440827789222417, which S derived from
-  `4@1` and moved to C. The root's thread R is in thread slot 0.
+  of S one with RECEIVE, not derived from it, and `0@1` of C one with SEND,
+  GRANT and REVOKE and the badge B = 9833440827789222417, which S derived
+  from `4@1` and moved to C. The root's thread R is in thread slot 0.
 - `do=` the earlier steps of the test, `-` for none, joined by `;`, run in
   order before the step of the case, their outputs dropped;
 - `call=` the step of the case.
@@ -200,7 +200,7 @@ def abiFixture : Except IpcError State := do
   let s ← build 4 2 12
   let (s, _) ← addEndpoint s 2 2
   let (s, _) ← install s 2 4 .endpoint E 15
-  let (s, _) ← derive s 2 (h 4 1) 2 0 0
+  let (s, _) ← install s 2 0 .endpoint E 2
   let (s, _) ← derive s 2 (h 4 1) 13 5 BADGE_B
   pure (← move s 2 (h 5 1) 13 1 0).1
 
