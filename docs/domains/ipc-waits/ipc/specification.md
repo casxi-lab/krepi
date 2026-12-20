@@ -122,11 +122,12 @@ them. Each entry is stated for all of its inputs at their machine widths:
 | The state of the composed layer of the budget ledger | `BudgetLedger.Composed` | Every value |
 | The dispatch | `Option Dispatch`: a thread slot, a start and an owner | None and every value |
 
-Inside a definition arithmetic is on `Nat`, which does not wrap, and every
-rule that compares with a power of two compares the exact value: a
-generation below $2^{64} - 1$, a slot below `capability_slots` and the
-depth of a loan at most `MAX_LOAN_DEPTH`. A generation written back is the
-exact value plus one, below $2^{64}$. The functions are total, so "for
+Every rule that compares with a power of two compares the exact value, on
+`Nat`: a generation below $2^{64} - 1$, a slot below `capability_slots` and
+the depth of a loan at most `MAX_LOAN_DEPTH`. A reply or wait generation is
+raised by one on `UInt64`, where the entries raise it only below
+$2^{64} - 1$, by the checks of `ReplyExhausted` and `GenerationExhausted`
+and on the states where `State.CallsWait` holds, so it does not wrap. The functions are total, so "for
 every input the entry returns" holds of the specification by construction.
 The results that the contract fixes are those on states that the
 invariants describe ([Invariants](#invariants)), which the statements take
@@ -340,8 +341,8 @@ entries reach do not have.
 `State.initEndpoint endpoint thread` resolves the thread (`WrongPool`,
 `StaleReference`) and writes the endpoint slot with the thread bound and an
 empty queue, the only write of `bound`. `State.checkReceiver endpoint
-thread` resolves both and gives `NotReceiver` for a thread that is not the
-bound thread; `State.hasCall endpoint` resolves the endpoint and gives
+thread` resolves the endpoint and gives `NotReceiver` for a thread that is
+not its bound thread, which it compares and does not resolve; `State.hasCall endpoint` resolves the endpoint and gives
 whether its queue holds a call. Neither gives a state.
 
 ### Reply
@@ -707,7 +708,7 @@ below.
 | The entries by a thread take a `Party`, the reference of the thread and of its process, which the composer passes; the process of a thread is not a field of the local abstraction. The receiver of a delivery at once is found as the process of the entry reference through which it waits | [Terms](contract.md#terms); [Calls and receives](contract.md#calls-and-receives) | The dispatch of a system call names the running thread and its process; the wait record holds the entries of the wait |
 | Whether an endpoint is served is an input of `call` and `receive`, quantified over both values | [Entry points](contract.md#entry-points); [Extractability](contract.md#extractability) | "Whether an endpoint is served is a state of the lifecycle component, in layer 7, which the composer passes as a value" |
 | The status in `x0` is a value of `IpcStatus`, and the values take `x1` to `x5` in the order of the results table; their numeric values and registers belong to the ABI inventory | [Results](contract.md#results) | The ABI inventory holds the numbers of the statuses and the registers of the results |
-| When both lookups of a call fail, the error of the earlier place in the order of errors decides: the resolution of a handle at 3, rights at 4, the state of an object at 6 and a shared capacity at 8; at the same place that of the endpoint | [Calls and receives](contract.md#calls-and-receives), check 2; [Errors](contract.md#errors), Order | The order of errors of the security model, which places the errors and not the arguments |
+| When both lookups of a call fail, the error of the earlier place in the order of errors decides: the resolution of a handle at 3, rights at 4, the state of an object at 6 and a shared capacity at 8; at the same place that of the endpoint | [Calls and receives](contract.md#calls-and-receives), check 2; [Errors](contract.md#errors), Order | The [order of errors](../../runtime-sdk/dispatch/contract.md#order-of-errors) of the dispatch contract, whose rules place each argument and each composed check, and the order of errors of the security model, which places the errors and not the arguments |
 | The walk counts queued and delivered calls and does not read the time; the order of the settlement of expired waits within a transition is the composer's | [Calls to oneself and cycles](contract.md#calls-to-oneself-and-cycles) | "A wait whose deadline has expired settles before the operation of its transition, so its edge is gone when the walk runs" |
 | The walk and the calls that a receive takes are bounded by the thread capacity; a walk that reaches its bound accepts and a receive that reaches it blocks, which no state that the entries reach has | [Work bounds](contract.md#work-bounds) | `State.Acyclic`, `WalkBounded` and `State.QueuesLinked` |
 | `scheduler::requeue` charges only the current thread, a step `account`; a ready thread moves to another queue, which is not modelled, and charges nothing. So the end of a delivered call by `settle`, `reply_deleted` or `drain_step` makes `account` only when the last thread withdrawn runs | [Budget lending](contract.md#budget-lending) | The scheduler's [blocking and readiness](../../scheduling/scheduler/contract.md#blocking-and-readiness): the charge of a requeue is that of the dispatch that it continues |
@@ -808,7 +809,10 @@ call or a receive is whether the bound thread of its endpoint lives, as the
 composer passes it; the owner of an endpoint is not alive from the start of
 its destruction, so a call made between the steps of that destruction is
 passed the endpoint as not served, which no case of the vectors makes and
-the specification test of IPC-R09 does.
+the specification test of IPC-R09 does. And the send capabilities `0@1` of
+A, B and D in the `ipc` fixture, which the contract names send
+capabilities, hold GRANT beside SEND, which the cases of a transfer and of
+a derivation from them need.
 
 ### Vector disposition
 

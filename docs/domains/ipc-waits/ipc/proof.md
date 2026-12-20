@@ -105,7 +105,7 @@ true of every value that another module holds.
 | --- | --- | --- | --- |
 | The object table keeps `ObjectTable.WellFormed`, the capability tables the invariants of the [capabilities proof path](../../objects-capabilities/capabilities/proof.md#premises), and the ledger with its records those of the [budget-ledger proof path](../../scheduling/budget-ledger/proof.md#premises), the premises of time among them | The premises of those proof paths | Their entries, which this target reaches under those premises | The resolution of the references of threads and endpoints; the lookups, the installation of a reply capability, the reservation and commit of a transfer and the close of a reply capability; `lend`, `withdraw` and the charges of `block` and `requeue` |
 | The state keeps `State.WellFormed`: one endpoint slot for each slot of the endpoint pool, one thread slot, budget record, creator and loan for each slot of the thread pool, every slot shaped and the current thread a thread slot | The boot (`BootWellFormed`); with guards 1 to 4, every reply record and endpoint slot that the kernel root holds is one that the boot or the entries of the module wrote | Each write entry (`InitEndpointWellFormed` to `DrainStepWellFormed`) | Every entry that reads a slot by its number, whose index then lies within its pool; the end of a delivered call, whose raised generation then stays at least 1 |
-| The state keeps the functional invariants, `State.Holds`: the root booted, the owners distinct, the queues linked, the receivers waiting, the calls with their waits, the waits blocked, the serving matched, the loans along the calls, the calls acyclic and the replies held | The boot (`Boot<Invariant>`) | Each write entry (`<Entry><Invariant>`) | `call`, whose walk ends within its bound and whose delivery at once finds the receiver's slots and process; `receive`, which takes the first call of a linked queue; `reply`, whose replier is the server and whose generation check rests on the replies held; `settle` and `drain_step`, which end the call that the reply record names; the withdrawal, which starts at the server and follows the loans |
+| The state keeps the functional invariants, `State.Holds`: the root booted, the owners distinct, the queues linked, the receivers waiting, the calls with their waits, the waits blocked, the serving matched, the loans along the calls, the calls acyclic and the replies held | The boot (`Boot<Invariant>`); for `State.OwnersDistinct`, also the creation and lifecycle components, as its own row below gives | Each write entry (`<Entry><Invariant>`) | `call`, whose walk ends within its bound and whose delivery at once finds the receiver's slots and process; `receive`, which takes the first call of a linked queue; `reply`, whose replier is the server and whose generation check rests on the replies held; `settle` and `drain_step`, which end the call that the reply record names; the withdrawal, which starts at the server and follows the loans |
 | The party of `call`, `receive` and `reply` runs, `State.PartyRuns`: its thread is live, the current thread and running, and its process owns it | The dispatch, which passes the running thread of the system call and its process | - | The three entries, whose caller, receiver or replier is then the thread that the dispatch charges and blocks |
 | The endpoint slot of `init_endpoint` is unused, `State.EndpointUnused`: no thread has a call or a receive on it | The creation component, which calls `init_endpoint` in the write set that occupies a free slot | - | `init_endpoint`, which writes an empty queue and no receiver and so keeps `State.QueuesLinked` and `State.ReceiversWait` |
 | The threads of distinct thread slots belong to processes in distinct process slots, `State.OwnersDistinct` | The boot, where no thread slot holds a thread of a process; the creation and lifecycle components, which create one thread for each process and reap it before its process slot is used again | Each write entry, none of which writes an object slot; the transitions of those components | `reply`, whose replier, a thread of the process whose table holds the reply capability, is then the server of the call |
@@ -146,7 +146,8 @@ which the change that adds the module writes below `kernel/`:
    entry, so a copy would let two records of one thread diverge, the
    generation of one raised by the end of a call while the other still
    matches the badge of its reply capability. The case derives `Clone`
-   for `ReplyRecord` and expects the assertion to fail the build.
+   for `ReplyRecord` and expects the assertion to fail the build with
+   `E0283`.
 3. **Private fields of the endpoint fields.** The type of the fields of
    this page in an endpoint slot keeps them private to the module, so that
    only `init_endpoint` writes `bound` and only the entries of the module
@@ -157,7 +158,7 @@ which the change that adds the module writes below `kernel/`:
    `Clone` nor `Copy`, by the same assertion: the fields of an endpoint
    have a single owner, its slot, so a copy would let two queues of one
    endpoint diverge. The case derives `Clone` for it and expects the
-   assertion to fail the build.
+   assertion to fail the build with `E0283`.
 
 A reply capability is an entry of the capability tables, which the guards
 of the [capabilities proof path](../../objects-capabilities/capabilities/proof.md#compile-time-guards)
@@ -226,8 +227,12 @@ Estimates for the budget:
   lemmas of the capabilities proof side; those of the composed layer, 8,
   follow the steps `deliver`, `finish` and `account` of the budget-ledger
   layer with the lemmas of its proof side. The specification tests are
-  closed terms that `decide +kernel` evaluates, in a few seconds in all on
-  a Darwin host, and the witnesses are proved in the specification.
+  closed terms that `decide +kernel` evaluates within the default
+  heartbeats; on a Darwin host the kernel checks one in seconds to tens of
+  seconds, those that run many steps on the fixture of the prototype's
+  tests the longest, so the 22 take minutes, which their proofs measure
+  against the budget of the lane. The witnesses are proved in the
+  specification.
 - The functions of the other components: the target proves again those of
   the objects, capabilities and budget-ledger components that it reaches,
   among them the loops of the walks of the capability tables and of
@@ -236,7 +241,11 @@ Estimates for the budget:
   extraction, the type check of its generated definitions, the build of its
   proofs and its mutants, one part; its part, which proves again the
   functions of three components, is measured against that budget when its
-  obligations are registered, and split into parts if it exceeds it. The
+  obligations are registered, and split into parts if it exceeds it.
+  Unless the registration cuts them, the functions of the waits and
+  scheduler components that the entries call bring their own callees, the
+  deadline table and the run queues among them, into the extraction and
+  the type check of the target, which that measure includes. The
   lane `ipc` holds the modules of the statement side of the component, 15
   modules of 5,337 lines, the 21 modules of the objects, capabilities and
   budget-ledger specifications that they import, 4,279 lines, and its 4
@@ -314,7 +323,11 @@ page then lists. The specification of the waits component, when it is
 written, is to align its wait records with the local abstraction and
 discharge the premise for its functions; the scheduler has no
 specification in this release, and its functions stay unclosed until it
-has one.
+has one. A premise that a translated function does not keep would make the
+refinement theorems hold vacuously: the review of the registration of the
+obligations checks each such premise against the translated body, and the
+source mutants of the entries, each of which must fail its theorem, would
+survive, which the gate reports.
 
 The order of the operations of different components within a transition
 is the composer's: the dispatch settles an expired wait before the
@@ -370,16 +383,16 @@ layer has no mutant.
 ### Specification mutations
 
 Two changes of the specification check that the refinement theorems bind
-it, by hand, until a tool makes such changes. Each changes the
-specification where the contract fixes the result, so that the
-implementation no longer refines it, and is expected to make the
-refinement theorem of its function fail; when that theorem still holds,
-the specification is weaker than the implementation where the change lies,
-and that is recorded as a finding.
+it, by hand, until a tool makes such changes. Each strengthens the frame of
+an entry where the contract fixes a write, so that the specification leaves
+an item as it was that the implementation writes, and is expected to make
+the refinement theorem of its function fail; when that theorem still
+holds, the specification is weaker than the implementation where the
+change lies, and that is recorded as a finding.
 
 | Change | Expected outcome |
 | --- | --- |
-| The edge of `State.edge?`: a queued call is no edge of the call graph | The refinement theorem of `call` fails on a call that closes a cycle through a queued call, which the implementation refuses with `Cycle` ([Calls to oneself and cycles](contract.md#calls-to-oneself-and-cycles)); so does the specification test `CyclesRejected` |
+| The delivery of `State.deliver`: the receiver's `serving` is not written | The refinement theorems of `call` and `receive` fail on a delivery, after which the implementation records the call that the receiver serves ([Delivery](contract.md#delivery), step 4); so does the specification test `LendingRejected`, whose second receive of the server is then not refused with `ReplyPending` |
 | The end of `State.endDelivered`: an end with `Timeout` keeps the caller's reply generation | The refinement theorem of `settle` fails on the timeout of a delivered call, after which the implementation refuses the reply with `ReplyGone` ([Replies](contract.md#replies)); so does the specification test `RepliesRejected` |
 
 ## Qualification
