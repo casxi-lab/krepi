@@ -37,6 +37,8 @@ fn new_takes_the_entries_as_they_are() {
 fn an_entry_is_replaced_in_the_buffer_and_written_back() {
     let (mut store, capacities) = carved();
     let mut table = store.table(capacities, 1);
+    // A count that the write-back must leave as it is.
+    table.set_capability_count(Pool::Process, 1, 7);
     let (mut set, mut counters) = (buffer(), audit());
     let refused = Err(ObjectError::InvalidState);
     assert_eq!(set.set_entry(1, 2, FIVE), refused);
