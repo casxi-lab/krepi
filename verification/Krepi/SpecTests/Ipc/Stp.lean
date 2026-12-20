@@ -286,15 +286,16 @@ def BadgesAccepted : Prop :=
 /-- **IPC-R05, rejected.** Criterion: "a call whose words hold the badge of
 another client's capability": the badge in the words is not delivered as
 the caller's: B's call through its capability without a badge reaches S
-with the badge 0, and A's through its capability with the badge 10, whose
-words hold B's badge 20, with the badge 10. -/
+with the badge 0; and, the counterexample of the contract, B's call through
+its capability with the badge 5, whose words are A's badge 9 and the value
+of A's handle 5@1, reaches S with the badge 5 and those words unchanged. -/
 def BadgesRejected : Prop :=
   obs F [mn A 5 10, cs B (h 0 1) 10 10 0 1]
       (fun s => (receiveBy s S (h 0 1) 0 1 2 2).map (·.2)) =
     .ok (.results (.received (h 1 1) 0 ⟨10, 10⟩ 0)) ∧
-  obs F [mn A 5 10, mn B 5 20, cs A (h 5 1) 20 20 0 1]
+  obs F [mn A 5 9, mn B 5 5, cs B (h 5 1) 9 (h 5 1) 0 1]
       (fun s => (receiveBy s S (h 0 1) 0 1 2 2).map (·.2)) =
-    .ok (.results (.received (h 1 1) 10 ⟨20, 20⟩ 0))
+    .ok (.results (.received (h 1 1) 5 ⟨9, h 5 1⟩ 0))
 
 /-! ## IPC-R06: capability transfer -/
 
