@@ -82,9 +82,9 @@ slice.
 | Feature | Scope | Feature documents | Components |
 | --- | --- | --- | --- |
 | [Priority classes](#priority-classes) | The three classes in strict order, the FIFO run queues of each CPU, selection, blocking, readiness and removal, and `yield` | - | [scheduler](scheduler/requirements.md) |
-| [Budgets and replenishment](#budgets-and-replenishment) | The budget records and class ledgers, the charge of every dispatch, debt, replenishment at period boundaries, CPU time and the platform parameters of the ledger | - | [budget-ledger](budget-ledger/requirements.md) |
+| [Budgets and replenishment](#budgets-and-replenishment) | The budget records and class ledgers, the charge of every dispatch, debt, replenishment at period boundaries, CPU time and the platform parameters of the ledger | [`krepi.kernel.scheduling`](../../features/kernel/scheduling.md) (partial) | [budget-ledger](budget-ledger/requirements.md) |
 | [Preemption](#preemption) | Time slices, the deadline of a dispatch, preemption by the timer and at the return of an entry, and the time of a transition | - | [scheduler](scheduler/requirements.md) |
-| [Synchronous budget lending](#synchronous-budget-lending) | The loan of a caller's context to the service of its call, nested loans, the effective class within a ceiling and the withdrawal of loans | - | [budget-ledger](budget-ledger/requirements.md); the IPC component of the IPC and waits domain, for when a loan is made and withdrawn |
+| [Synchronous budget lending](#synchronous-budget-lending) | The loan of a caller's context to the service of its call, nested loans, the effective class within a ceiling and the withdrawal of loans | [`krepi.kernel.scheduling`](../../features/kernel/scheduling.md) (partial) | [budget-ledger](budget-ledger/requirements.md); [ipc](../ipc-waits/ipc/requirements.md) of the IPC and waits domain, whose [contract](../ipc-waits/ipc/contract.md#budget-lending) states when a loan is made and withdrawn |
 | [Reserved control capacity](#reserved-control-capacity) | The caps of the classes and the kernel margin within the period, and the share that the control class keeps under load | - | [scheduler](scheduler/requirements.md) |
 | [Admission](#admission) | The class, the amount of each class and the ceiling of a new thread, their checks, and the holdings of each class carved from its creator and returned at its reap | - | [scheduler](scheduler/requirements.md); [budget-ledger](budget-ledger/requirements.md), for the holdings |
 
@@ -359,12 +359,14 @@ the kernel, the budget ledger lends a context and withdraws a loan
 an error of shared capacity. A loan back to the owner of a context is an
 error, which the IPC component avoids by refusing a call to oneself and a
 cycle of calls before delivery; a second loan to a borrower that already
-borrows is an error as well, and the IPC component states what such a
-delivery does.
+borrows is an error as well, which no delivery meets, since the IPC
+component refuses a receive by a thread that serves a call with
+`ReplyPending` ([budget lending](../ipc-waits/ipc/contract.md#budget-lending)).
 
 **Prerequisites.** [Budgets and replenishment](#budgets-and-replenishment),
 [Priority classes](#priority-classes), and [Admission](#admission) for the
-ceiling; the calls of the IPC and waits domain and their settlement; the
+ceiling; the calls of the IPC and waits domain and their settlement in the
+[IPC contract](../ipc-waits/ipc/contract.md#settlement-of-a-call); the
 [budget-ledger contract](budget-ledger/contract.md#lending).
 
 **Engineering notes.** A loan and a withdrawal each write one budget
@@ -380,7 +382,9 @@ budget-ledger contract.
 **Verification.** Invariants: every interval is charged to the owner of
 exactly one context; a context has at most one holder that runs; the sum of
 the credits of all records is the same with and without loans; after a call
-ends, no thread downstream of its receiver has a borrowed context. Required
+ends, no thread downstream of its receiver, as the
+[IPC contract](../ipc-waits/ipc/contract.md#terms) defines it, holds the
+context that the call lent. Required
 counterexamples: a ninth loan, a second lender of one borrower, a loan back
 to the owner, a borrowed context without credit beside the credit of the
 receiver's own budget, the end of a call in the middle of a chain.

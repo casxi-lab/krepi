@@ -16,5 +16,6 @@
 pub mod address_space;
 pub mod context;
 pub mod fdt;
+pub mod ledger;
 pub mod objects;
 pub mod page_tables;

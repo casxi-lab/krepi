@@ -24,7 +24,8 @@ The registries `verification/targets.json`, `verification/models.json` and
 ([waivers](#waivers)). Six specifications are registered: those of the
 device-tree, page-tables, objects, context, budget-ledger and capabilities
 components, with their statements, all proved. The last two each have a
-planned target, `budget-ledger` and `capabilities`, whose roots do not
+planned target, `budget-ledger` and `capabilities`: the code of the first
+exists and its target extracts it, and the roots of the second do not
 exist yet ([specifications](#specifications)). The planned target
 `address-space` extracts the code of the address-space component, which
 has no specification yet. Four formal targets, `fdt`, `page-tables`,
@@ -4929,7 +4930,9 @@ of `u128` elements in a structure (`u128-array-element`), a structure
 aligned to 16 bytes (`align-attribute`), the frame of a saved context in
 the C layout, built, read and written by constant index
 (`saved-context-frame`), and a check by `?` before writes by constant
-index (`try-then-indexed-writes`). Some constructs that
+index (`try-then-indexed-writes`), and that of the budget ledger: a count
+scaled by a rate in `u128` and narrowed after a comparison
+(`u128-scaled-conversion`). Some constructs that
 the prototype used, such as `Iterator::any` and `flatten`, do not translate
 into code that a proof can rely on; the
 [provable Rust subset](conventions/provable-subset.md) lists them with the

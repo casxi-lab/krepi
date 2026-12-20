@@ -2285,6 +2285,18 @@
       "external_functions": [],
       "external_types": [],
       "loop_sources": []
+    },
+    {
+      "name": "u128-scaled-conversion",
+      "module": "Qual.U128ScaledConversion",
+      "start_from": [
+        "crate::u128_scaled_conversion"
+      ],
+      "expect": "translated",
+      "diagnostics": [],
+      "external_functions": [],
+      "external_types": [],
+      "loop_sources": []
     }
   ]
 }
