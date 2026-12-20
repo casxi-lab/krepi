@@ -32,7 +32,7 @@ that these rules serve, with its evidence, is in the
   the context that it borrows; every interval that it runs is charged to
   the owner of its context
   ([charging](../budget-ledger/contract.md#charging-and-debt)).
-- **Credit.** The dispatch credit that `ledger::available` (planned) of the
+- **Credit.** The dispatch credit that `ledger::available` of the
   budget-ledger component gives for a thread at a time, with the owner of
   its context, the end of the current period and its effective class: the
   part of the budget of its context, and of the cap of the class of that
@@ -45,10 +45,12 @@ that these rules serve, with its evidence, is in the
   (planned).
 - **Run queue.** The FIFO of the ready threads of one class on one CPU
   ([Run queues](#run-queues)).
-- **Scheduling state.** The fields of this page in the slot of a thread:
-  its state, new, running, ready, blocked or removed; the class of the run
-  queue that holds it while it is ready; its link in that queue; and its
-  time slice left ([Blocking and readiness](#blocking-and-readiness)).
+- **Scheduling state.** The fields of this page for a thread, which the
+  scheduler record keeps by the slot number of the thread, not in its
+  thread slot ([Extractability](#extractability)): its state, new,
+  running, ready, blocked or removed; the class of the run queue that
+  holds it while it is ready; its link in that queue; and its time slice
+  left ([Blocking and readiness](#blocking-and-readiness)).
 - **Dispatch.** The interval in which a CPU runs one thread at EL0 and in
   the entries that it makes, from the `choose` that selects the thread to
   the stop of the dispatch: `preempt`, `yield_now`, `block` or `remove`. A
@@ -96,12 +98,12 @@ composers.
 | --- | --- | --- | --- | --- |
 | `scheduler::validate_parameters` (planned), with the value type `scheduler::Parameters` | Function that writes nothing, host-testable | The boot wiring of each board, once, after `Ledger::new` of the budget-ledger component has accepted the period and the counter frequency, before the first entry from EL0 | None | [Platform parameters and time](#platform-parameters-and-time) |
 | `RunQueues::new` (planned), with the value type `scheduler::RunQueues` | Function that writes nothing, host-testable | The boot wiring, once for each CPU, with the time slice that `validate_parameters` gives, which stores the record in the per-CPU record of the CPU (planned) | None | [Run queues](#run-queues), [Platform parameters and time](#platform-parameters-and-time) |
-| `scheduler::admit` (planned) | Write entry on the copies of a write set, host-testable | `creation`, for the thread of a new process; the boot of the root by the kernel root (planned), for the root's thread | None | [Admission](#admission), [Reserved control capacity](#reserved-control-capacity), [Run queues](#run-queues) |
-| `scheduler::enqueue` (planned) | Write entry on the copies of a write set, host-testable | The composers that complete a wait or end the pause of a thread: `ipc`, `lifecycle` and `dispatch` (planned) | None | [Blocking and readiness](#blocking-and-readiness), [Run queues](#run-queues), [Preemption](#preemption) |
-| `scheduler::choose` (planned) | Write entry on the copies of a write set, host-testable | `dispatch` (planned), as the composer of the return to EL0 and of the wait of an idle CPU | None | [Selection and time slices](#selection-and-time-slices) |
-| `scheduler::preempt` (planned) | Write entry on the copies of a write set, host-testable | `dispatch` (planned), at the return of an entry whose dispatch has reached its deadline or whose reschedule flag is set | None | [Preemption](#preemption), [Run queues](#run-queues) |
-| `scheduler::yield_now` (planned) | Write entry on the copies of a write set, host-testable | `dispatch` (planned), for the operation `yield` | `yield` | [Run queues](#run-queues), [Selection and time slices](#selection-and-time-slices) |
-| `scheduler::block` (planned) | Write entry on the copies of a write set, host-testable | The composers of the calls that block their caller: `ipc` for `call` and `receive`, and `dispatch` for the waits on notifications and wait sets and for sleeps (planned) | None | [Blocking and readiness](#blocking-and-readiness) |
+| `scheduler::admit` (planned) | Write entry on the copies of a write set, host-testable | `creation`, for the thread of a new process; the boot of the root, [`creation::boot_root`](../../objects-capabilities/creation/contract.md#the-boot-of-the-root) (planned), for the root's thread | None | [Admission](#admission), [Reserved control capacity](#reserved-control-capacity), [Run queues](#run-queues) |
+| `scheduler::enqueue` (planned) | Write entry on the copies of a write set, host-testable | The composers that complete a wait or end the pause of a thread: `ipc`, `lifecycle` and the module `dispatch` of the [dispatch](../../runtime-sdk/dispatch/contract.md#operations) component (planned) | None | [Blocking and readiness](#blocking-and-readiness), [Run queues](#run-queues), [Preemption](#preemption) |
+| `scheduler::choose` (planned) | Write entry on the copies of a write set, host-testable | The module `dispatch` (planned) of the [dispatch](../../runtime-sdk/dispatch/contract.md#the-return) component, as the composer of the return to EL0 and of the wait of an idle CPU | None | [Selection and time slices](#selection-and-time-slices) |
+| `scheduler::preempt` (planned) | Write entry on the copies of a write set, host-testable | The module `dispatch` (planned) of the [dispatch](../../runtime-sdk/dispatch/contract.md#the-return) component, at the return of an entry whose dispatch has reached its deadline or whose reschedule flag is set | None | [Preemption](#preemption), [Run queues](#run-queues) |
+| `scheduler::yield_now` (planned) | Write entry on the copies of a write set, host-testable | The module `dispatch` (planned) of the [dispatch](../../runtime-sdk/dispatch/contract.md#operations) component, for the operation `yield` | `yield` | [Run queues](#run-queues), [Selection and time slices](#selection-and-time-slices) |
+| `scheduler::block` (planned) | Write entry on the copies of a write set, host-testable | The composers of the calls that block their caller: `ipc` for `call` and `receive`, and the module `dispatch` of the [dispatch](../../runtime-sdk/dispatch/contract.md#operations) component for the waits on notifications and wait sets and for sleeps (planned) | None | [Blocking and readiness](#blocking-and-readiness) |
 | `scheduler::remove` (planned) | Write entry on the copies of a write set, host-testable | `lifecycle` (planned), in the steps of the destruction of a process | None | [Blocking and readiness](#blocking-and-readiness) |
 | `scheduler::requeue` (planned) | Write entry on the copies of a write set, host-testable | `ipc` (planned), after `ledger::lend` or `ledger::withdraw` of the budget-ledger component has changed the context of a thread that is ready or running; `creation` and `lifecycle` (planned), for the current thread, before `ledger::admit` or `ledger::release` changes the record of the owner of the context of its dispatch | None | [Priority classes](#priority-classes), [Run queues](#run-queues) |
 
@@ -109,8 +111,8 @@ composers.
 
 ## Extractability
 
-The module `scheduler` of the core (planned), in `kernel/src/scheduler.rs`
-(planned), follows the
+The module `scheduler` of the core, in `kernel/src/scheduler.rs` and the
+files below `kernel/src/scheduler`, follows the
 [provable Rust subset](../../../conventions/provable-subset.md): the run
 queues, the selection by class with the deadline of a dispatch, the stops
 of a dispatch, readiness and removal, the checks of admission and the check
@@ -121,37 +123,74 @@ of it is planned in release 0.1, and its entries are
 
 It takes layer 5 by the rules of the
 [module order](../../../architecture.md#module-order-in-the-core), whose
-table lists only the modules of the subset's roles: it refers to the
-modules `objects` and `ledger` and to the kernel root, and to no module of
-its own layer, `vm` and `waits`, or above; the module `waits` does not
-refer to it either. So the operations that make a thread ready are
-composed above both, each by a module that refers to `waits` and to this
-module: the events of IPC by `ipc` (layer 6); the signals, sleeps,
-expiries, revocations and their pauses by `dispatch` (layer 9); the forced
-kill and the destruction of a process by `lifecycle` (layer 7). The waits
-component gives the threads that a completion makes ready, in the order of
+table lists it with the modules of the subset's roles: it refers to the
+modules `objects` and `ledger`, and to no module of its own layer, `vm` and
+`waits`, or above; the module `waits` does not refer to it either. So the
+operations that make a thread ready are composed above both, each by a
+module that refers to `waits` and to this module: the events of IPC by
+`ipc` (layer 6); the signals, sleeps, expiries, revocations and their
+pauses by `dispatch` (layer 9); the forced kill and the destruction of a
+process by `lifecycle` (layer 7). The waits component gives the threads
+that a completion makes ready, in the order of
 [Determinism](#determinism), and the composer calls `enqueue` for each in
 the same transaction. The external deadline, state of the module `waits` of
 the same layer, comes in as a value: `dispatch` reads it and passes it to
 `choose`.
 
 Its items are `pub(crate)` except the rows of the entry table that the
-board crates call, `validate_parameters` and `RunQueues::new`, with the value
-types that those rows take and return
-([provable core](../../../architecture.md#the-provable-core)). Its other
-entries receive the one kernel root, by `&mut` for the write entries
-([rule 3](../../../conventions/provable-subset.md#3-flat-relations-and-one-kernel-root)),
-and the scheduler record, the budget ledger and the write-set buffer of the
-executing CPU by explicit `&mut` arguments
+board crates call, `validate_parameters` and `RunQueues::new`, with the
+value types that those rows take and return, `scheduler::Parameters`,
+`scheduler::RunQueues` and `scheduler::SchedulerError`
+([provable core](../../../architecture.md#the-provable-core)). The errors
+of this page are the enumeration `SchedulerError`, a name that no
+enumeration of another target has
+([R6](../../../conventions/provable-subset.md#r6-enumeration-names-across-targets));
+`choose` gives a `scheduler::Selection`, the chosen thread with the
+deadline of its dispatch or an idle CPU with its wake time. The core has no
+kernel root yet, so the entries take the state that they read and write as
+arguments of their own in place of the one kernel root by `&mut` of
+[rule 3](../../../conventions/provable-subset.md#3-flat-relations-and-one-kernel-root):
+every entry other than `validate_parameters` and `RunQueues::new` receives
+the scheduler record of the executing CPU by `&mut`; the budget ledger of
+that CPU, by `&mut` for the entries that charge a dispatch, `preempt`,
+`yield_now`, `block`, `remove` and `requeue`, and by `&` for `admit`,
+`enqueue` and `choose`; the object table by `&`, with which it resolves
+its thread references and calls the ledger; and the write-set buffer of
+that CPU by `&mut`
 ([rule 8](../../../conventions/provable-subset.md#8-no-interior-mutability)).
 The module touches no register and defines no callback: it gives the timer
 deadline as a value, with which the architecture crate arms the timer, and
 it takes the time as an argument.
 
+The scheduling state of each thread is not in its thread slot, which
+belongs to the objects component: the scheduler record keeps a table of
+them by the slot number of the thread, each with the reference of the
+thread that it describes, so that a state that describes another
+generation of the slot reads as that of a new thread. The table holds
+`RECORDS` = 256 states, the bound of the record table of the
+[budget ledger](../budget-ledger/contract.md#budget-records): a thread slot
+at or beyond it reads as new and a write there changes nothing, so that the
+thread pool has at most `RECORDS` slots is a premise of the composition. A
+write entry stages the thread slot of each state that it changes under the
+key of the slot, and the scheduler record of the CPU under a key of another
+component that the module numbers, so that the buffer counts the items of
+[Check and execute](#check-and-execute); it changes the copies of those
+items that the scheduler record keeps for the write set in progress, which
+`RunQueues::commit` writes back and `RunQueues::discard` drops, called by
+the composer with the commit and the discard of its buffer and of the
+ledger, and the buffer holds no copy of the scheduling states. An entry
+reads the ledger through its entries, which read the copies of the ledger,
+so it sees the changes of the write set in progress, such as the credit
+that `ledger::admit` gives the thread that `admit` makes ready. The object
+table that an entry receives is the table as the last commit of a buffer
+left it: a reference to a slot that the composer's buffer occupies and has
+not yet written back does not resolve, as for the entries of the budget
+ledger ([extractability](../budget-ledger/contract.md#extractability)).
+
 The scheduler record of each CPU is in the per-CPU record of the
-architecture crate (planned). Finding the record of the executing CPU and
-masking its interrupts is the adapter that the objects contract lists among
-its
+architecture crate, with the budget ledger of the CPU. Finding the record
+of the executing CPU and masking its interrupts is the adapter that the
+objects contract lists among its
 [open obligations](../../objects-capabilities/objects/contract.md#open-obligations);
 lending the scheduler record by `&mut` for no longer than the token of the
 CPU lives is an adapter of the architecture crate, outside the proof
@@ -166,7 +205,9 @@ in a loop, which the pinned tools reject in a function that holds a shared
 reference to the table. They are the walk of a run queue by `choose`,
 which reads the credit of each thread that it passes, and the charge of a
 stop, which only the outcomes whose checks pass make. The entries hold no
-branch. The source paths of the module:
+branch: each resolves its references, reads the ledger, stages its keys
+and passes the results, as values, to a function of a submodule that makes
+the checks and the writes. The source paths of the module:
 
 ```paths
 kernel/src/scheduler.rs
@@ -178,7 +219,7 @@ kernel/src/scheduler
 - **Three classes.** `scheduler::PRIORITIES` (planned) = 3: control,
   interactive and background, in this order. Every thread has one class,
   fixed when it is admitted ([Admission](#admission)). The classes and
-  their order are those of `ledger::Class` (planned), which the
+  their order are those of `ledger::Class`, which the
   [budget-ledger](../budget-ledger/contract.md#terms) component defines,
   since its loans compare classes and its module is below this one;
   selection takes the classes in that order.
@@ -199,7 +240,7 @@ kernel/src/scheduler
 
 - **One queue for each class and CPU.** The scheduler record of a CPU holds
   a FIFO run queue for each class: its first and its last thread, with a
-  link from each thread to the next in the scheduling state of its slot. A
+  link from each thread to the next in the scheduling state of the thread. A
   ready thread is in exactly one run queue, that of its effective class on
   the CPU that holds it; a new, running, blocked or removed thread is in
   none. A thread joins the run queue of the CPU that runs the entry; with
@@ -594,16 +635,27 @@ Every write entry of this page checks, before its first write, everything
 that its effect needs, as [Errors](#errors) lists, then changes only the
 copies in the write set of its caller
 ([write sets](../../objects-capabilities/objects/contract.md#write-set-transactions)).
-The items of this page are thread slots, keyed by their pool and slot, and
-the scheduler record of the CPU, one item keyed by its CPU. That kind of
-key is this component's, as the objects component leaves the items of the
-composing components to their contracts, like the queue links of other
-components; with more than one CPU, an entry stages only the scheduler
-record of the executing CPU. The composer completes the checks of every
-entry that it composes before its first write; afterwards only
-`WriteSetFull` of `stage`, which a write set within $W$ = 64 items never
-meets, and the fault-injection points of test builds can stop it, and
-either discards the buffer and leaves the state from before the operation.
+Before its checks it stages its keys, which changes no item. The items of
+this page are the scheduling states of threads, each staged under the key
+of its thread slot, and the scheduler record of the CPU, one item under a
+key that names the record of the executing CPU. That kind of key is this
+component's, as the objects component leaves the items of the composing
+components to their contracts, like the queue links of other components;
+with more than one CPU, an entry stages only the scheduler record of the
+executing CPU. The composer completes the checks of every entry that it
+composes before its first write. The entries do not read the result of
+`stage`, so they return no error of the objects component beyond those of
+the resolution of their threads: that the write set of a composing
+operation, counted by the items of the table below and of the components
+that it composes, stays within $W$ = 64 items is a premise of the
+composition, which the composer keeps, as for the
+[budget ledger](../budget-ledger/contract.md#check-and-execute). Beyond it,
+`stage` refuses the keys that do not fit, which the entries do not report,
+and once the copies of the scheduler record hold the states of $W$ thread
+slots, the state of a further slot is written into the table of the
+record, which `RunQueues::discard` does not undo. A fault-injection point
+of a test build discards the buffer, and the composer discards the copies
+with it, which leaves the state from before the operation.
 
 | Entry | Checks before the first write | Write set of this page |
 | --- | --- | --- |
@@ -716,14 +768,14 @@ The component leaves no other choice open.
 | The run queues of the scheduler record of each CPU: for each class its first and its last thread | Per-CPU | Its CPU, which lends the record by `&mut` to the entry that runs; another CPU asks for a change through the pending queue of the CPU, which that CPU applies | The write-back of the write set that changes it, on its CPU | `none`: its single owner never changes |
 | The current thread of each CPU, with the start, the deadline and the context of its dispatch, and the timer deadline | Per-CPU | Its CPU, as above | The write-back of the write set that changes it, on its CPU | `none`: its single owner never changes |
 | The reschedule flag of each CPU | Per-CPU | Its CPU, as above; another CPU sets it through the pending queue of the CPU | The write-back of the write set that changes it, on its CPU | `none`: its single owner never changes |
-| The scheduling state of each thread, in its thread slot: its state, the class of the queue that holds it, its link in that queue and its time slice left | Per-thread | The CPU that runs the thread, the CPU whose run queue holds it while it is ready, or the object that it waits on while it is blocked | The write-back of the write set that changes it, under the token of its owner | At a handover: by the release of the token of the object whose completion makes it ready, or through the pending queue of the CPU that it goes to |
+| The scheduling state of each thread, in the table of the scheduler record of the CPU by its slot number: its state, the class of the queue that holds it, its link in that queue and its time slice left | Per-thread | The CPU that runs the thread, the CPU whose run queue holds it while it is ready, or the object that it waits on while it is blocked | The write-back of the write set that changes it, under the token of its owner | At a handover: by the release of the token of the object whose completion makes it ready, or through the pending queue of the CPU that it goes to |
 | The time slice in ticks of the scheduler record of each CPU | Per-CPU, read-only after boot | Its CPU, which `RunQueues::new` builds the record for before any entry from EL0 | The return of `RunQueues::new` | `none`: its single owner never changes |
 
 The scheduler record is a compound record whose fields are classified one by
 one; it lives in the per-CPU record of the architecture crate, so this page
 adds no allocation to the storage carved at boot. The budget ledger of each
 CPU is per-CPU as well, except its lending and cross-CPU settlement fields,
-which are shared; its fields, the budget records in the thread slots with
+which are shared; its fields, the budget records of its record table with
 the class and the effective class of each thread among them, are in the
 [State fields](../budget-ledger/contract.md#state-fields) of the
 budget-ledger contract. The slots of the thread pool and their counts are
@@ -734,11 +786,12 @@ pending queues are empty; no lock order is stated here.
 
 ## Testing obligations
 
-- The host tests of the module `scheduler` (planned) replay every vector of
+- The host tests of the module `scheduler` replay every vector of
   [Legacy test vectors](#legacy-test-vectors) whose entry is on this page,
   with its expected output, and the vector `objects-13` of the
   [objects contract](../../objects-capabilities/objects/contract.md#legacy-test-vectors),
-  whose rule is on this page, and write their results
+  whose rule is on this page, and write their results once the vectors are
+  in a file of the repository
   ([host results](../../../formal-verification.md#host-results)); the cases
   whose entry belongs to the budget-ledger component are replayed with its
   entries.
@@ -800,17 +853,16 @@ a row here, carried by the proof of object lifetimes, waits and sequential
 composition, by release 0.2; a function of the module that is not an entry
 of this page is covered by a row that the change that adds it writes: the
 rows of the commit and the discard of the copies, which the composers call,
-and a row for each file of the submodules. The
-fairness of selection and the time bounds of scheduling are progress
-obligations, which the change that adds the code records; the proof gate
-is to register them as its progress obligations by release 0.2, and the
-proof of SMP composition and progress is to prove them by release 0.3.
-They are not rows of this table. The adapter that lends the scheduler
-record of the executing CPU has a row as well
+and a row for each file of the submodules. The adapter that lends the
+scheduler record of the executing CPU has a row as well
 ([rule 8](../../../conventions/provable-subset.md#8-no-interior-mutability));
 finding the per-CPU record and masking interrupts is the row of the
 [objects contract](../../objects-capabilities/objects/contract.md#open-obligations)
-for that record.
+for that record. The file of the per-CPU record has a row, and the writing
+of the record at boot, which runs on an init stack of its own, a row for
+each of its unsafe and assembly sites
+([rule 9](../../../conventions/provable-subset.md#9-unsafe-sites)). The
+progress obligations of the module, which are not rows, follow the table.
 
 | Obligation | Kind | Verified state | Carrier | Stage |
 | --- | --- | --- | --- | --- |
@@ -837,6 +889,25 @@ for that record.
 | `kernel/arch/src/percpu.rs#install` | `unsafe` | Neither (writes and checks the canary at the low end of the init stack, once at boot before any entry from EL0, and runs `initialize` on that stack) | The proof of the boot and board assembly, the kernel boot and initialization code and the unsafe sites | `0.2` |
 | `kernel/arch/src/percpu.rs#initialize` | `unsafe` | Writes the budget ledger and the scheduler record that the core's logic describes, the values that `Ledger::new` and `RunQueues::new` return, into their static, and forms the only references to that storage | The proof of the boot and board assembly, the kernel boot and initialization code and the unsafe sites | `0.2` |
 | `kernel/arch/src/percpu.rs#on_init_stack` | `assembly` | Neither (masks IRQs and FIQs, switches the stack pointer to the init stack for one call and back, and restores the masks) | The proof of the boot and board assembly, the kernel boot and initialization code and the unsafe sites | `0.2` |
+
+The progress obligations of the module:
+
+- **Fairness of selection.** Within one class and while no thread of a
+  higher class with credit is ready, a ready thread with credit is chosen
+  before every thread that joins the tail of its run queue after it, and a
+  throttled thread keeps its place until its context has credit again
+  ([Run queues](#run-queues)). The budget, reuse and progress registration
+  of the proof gate is to register it as a progress obligation by release
+  0.2, and the proof of SMP composition and progress is to prove it by
+  release 0.3.
+- **Time bounds of scheduling.** Within one class and while no thread of a
+  higher class with credit is ready, a ready thread with credit waits at
+  most for the time slices of the threads ahead of it in its queue, each of
+  which a late stop can exceed by the latency of the timer interrupt, and
+  every entry runs within its [work bounds](#work-bounds). The budget,
+  reuse and progress registration of the proof gate is to register it as a
+  progress obligation by release 0.2, and the proof of SMP composition and
+  progress is to prove it by release 0.3.
 
 ## Legacy test vectors
 

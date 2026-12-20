@@ -1,5 +1,6 @@
 ---
-features: none
+features:
+  - krepi.kernel.scheduling
 ---
 
 # Scheduler requirements
@@ -10,8 +11,9 @@ run queues of each CPU, the selection of the thread that runs with the
 deadline of its dispatch, preemption, blocking, readiness and removal, the
 reserved control capacity, the checks of admission, the time slice among
 the platform parameters, and the time of a transition as an input. The
-rules that its code and tests follow are in the [contract](contract.md). No
-feature document covers the component, so the metadata lists none.
+rules that its code and tests follow are in the [contract](contract.md). The
+[scheduling](../../../features/kernel/scheduling.md) feature documents what
+krepi provides of it.
 
 ## Sources
 
@@ -78,7 +80,9 @@ a background thread are selected in this order until each has used its
 budget, a control thread that wakes runs before a background one, and a
 control thread without credit lets a background one run.
 
-- **Examples.** None: no feature document covers the component.
+- **Examples.** None: the
+  [feature document](../../../features/kernel/scheduling.md) has no example
+  of this requirement.
 - **Entry points.** `scheduler::choose`, `scheduler::admit` and
   `scheduler::requeue` (planned).
 - **Contract.** [Priority classes](contract.md#priority-classes) and
@@ -103,7 +107,9 @@ stopped at the deadline of another's wait keeps its place and its slice, and
 two threads whose sleeps expire together are queued in the order of their
 registration.
 
-- **Examples.** None: no feature document covers the component.
+- **Examples.** None: the
+  [feature document](../../../features/kernel/scheduling.md) has no example
+  of this requirement.
 - **Entry points.** `scheduler::admit`, `scheduler::enqueue`,
   `scheduler::preempt`, `scheduler::yield_now` and `scheduler::requeue`
   (planned).
@@ -128,7 +134,8 @@ throttled, and that deadline, or not by time. The criterion: each of the
 four limits decides the deadline in a case of its own, and an idle CPU
 wakes at the end of the period, at the deadline of a wait or not at all.
 
-- **Examples.** None: no feature document covers the component.
+- **Examples.**
+  [ex7](../../../features/kernel/scheduling.md#ex7-a-dispatch-ends-at-its-earliest-limit)
 - **Entry points.** `scheduler::choose` (planned).
 - **Contract.** [Selection and time slices](contract.md#selection-and-time-slices).
 - **Specification.** None: the component has no specification.
@@ -149,7 +156,9 @@ stop after no tick. The criterion: choices while a dispatch runs are
 refused and change nothing, and the CPU time of a thread after late stops
 and yields is the sum of the intervals of its dispatches.
 
-- **Examples.** None: no feature document covers the component.
+- **Examples.** None: the
+  [feature document](../../../features/kernel/scheduling.md) has no example
+  of this requirement.
 - **Entry points.** `scheduler::choose`, `scheduler::preempt`,
   `scheduler::yield_now`, `scheduler::block` and `scheduler::remove`
   (planned).
@@ -174,7 +183,8 @@ control thread preempts a background one at the end of its sleep, and on
 QEMU virt a thread of a higher class that the timer makes ready preempts a
 thread of a lower class that loops at EL0.
 
-- **Examples.** None: no feature document covers the component.
+- **Examples.**
+  [ex8](../../../features/kernel/scheduling.md#ex8-a-woken-control-thread-preempts)
 - **Entry points.** `scheduler::preempt`, `scheduler::enqueue` and
   `scheduler::choose` (planned).
 - **Contract.** [Preemption](contract.md#preemption).
@@ -199,7 +209,9 @@ stays blocked until it is made ready, a ready, a running and a blocked
 thread can each be removed, a second wake and a wake of a removed or stale
 thread are refused, and a thread can be made ready while another runs.
 
-- **Examples.** None: no feature document covers the component.
+- **Examples.** None: the
+  [feature document](../../../features/kernel/scheduling.md) has no example
+  of this requirement.
 - **Entry points.** `scheduler::block`, `scheduler::enqueue` and
   `scheduler::remove` (planned).
 - **Contract.** [Blocking and readiness](contract.md#blocking-and-readiness).
@@ -224,9 +236,11 @@ order up to their caps with the margin left idle, and on QEMU virt a
 control thread under full load from the other classes runs on its credit in
 every period.
 
-- **Examples.** None: no feature document covers the component.
+- **Examples.** None: the
+  [feature document](../../../features/kernel/scheduling.md) has no example
+  of this requirement.
 - **Entry points.** `scheduler::choose` and `scheduler::admit`, with
-  `Ledger::new` of the budget-ledger component (planned).
+  `Ledger::new` of the budget-ledger component.
 - **Contract.** [Reserved control capacity](contract.md#reserved-control-capacity).
 - **Specification.** None: the component has no specification.
 - **Proof path.** None: the component has no proof path.
@@ -251,9 +265,11 @@ nested admissions that take their budgets from their creators, and a
 second admission of a thread; and the host test of the carving by class
 of the budget-ledger contract holds.
 
-- **Examples.** None: no feature document covers the component.
+- **Examples.** None: the
+  [feature document](../../../features/kernel/scheduling.md) has no example
+  of this requirement.
 - **Entry points.** `scheduler::admit`, with `ledger::admit` of the
-  budget-ledger component (planned).
+  budget-ledger component.
 - **Contract.** [Admission](contract.md#admission).
 - **Specification.** None: the component has no specification.
 - **Proof path.** None: the component has no proof path.
@@ -281,9 +297,11 @@ accepts its limit and refuses one beyond it, the frequencies of both boards
 and of 1 Hz to $2^{32}$ Hz are accepted with values that fit, and the values
 of each board pass.
 
-- **Examples.** None: no feature document covers the component.
+- **Examples.** None: the
+  [feature document](../../../features/kernel/scheduling.md) has no example
+  of this requirement.
 - **Entry points.** `scheduler::validate_parameters` and `RunQueues::new`,
-  with `Ledger::new` of the budget-ledger component (planned).
+  with `Ledger::new` of the budget-ledger component.
 - **Contract.** [Platform parameters and time](contract.md#platform-parameters-and-time).
 - **Specification.** None: the component has no specification.
 - **Proof path.** None: the component has no proof path.
@@ -304,7 +322,9 @@ criterion: every host test passes its times and parameters, the results do
 not depend on the speed of the host or on a fixed instruction count, and a
 deadline that EL0 builds expires at the time of the count that it names.
 
-- **Examples.** None: no feature document covers the component.
+- **Examples.** None: the
+  [feature document](../../../features/kernel/scheduling.md) has no example
+  of this requirement.
 - **Entry points.** `scheduler::choose`, `scheduler::preempt`,
   `scheduler::yield_now`, `scheduler::block`, `scheduler::remove`,
   `scheduler::enqueue`, `scheduler::requeue` and `scheduler::admit`
@@ -327,7 +347,9 @@ counted. The criterion: for each error of the contract, a call that gives it
 leaves every field compared before and after unchanged, and the frozen
 vectors of refusals hold.
 
-- **Examples.** None: no feature document covers the component.
+- **Examples.** None: the
+  [feature document](../../../features/kernel/scheduling.md) has no example
+  of this requirement.
 - **Entry points.** Every row of the
   [entry table](contract.md#entry-points).
 - **Contract.** [Errors](contract.md#errors) and
