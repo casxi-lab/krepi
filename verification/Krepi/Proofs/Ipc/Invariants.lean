@@ -6,6 +6,7 @@ import Krepi.Proofs.Ipc.IpcBootLemmas
 import Krepi.Proofs.Ipc.InitEndpointLemmas
 import Krepi.Proofs.Ipc.SettleLemmas
 import Krepi.Proofs.Ipc.ComposedLemmas
+import Krepi.Proofs.Ipc.CallLemmas
 
 /-!
 # IPC: proofs of the invariants of the entries
@@ -124,52 +125,52 @@ public theorem initEndpointTransfersCommitted : InitEndpointTransfersCommitted :
   fun _ _ _ _ ht h => InitEndpointLemmas.initEndpoint_transfersCommitted ht h
 
 /-- Proves `CallWellFormed`. -/
-public theorem callWellFormed : CallWellFormed := by
-  sorry
+public theorem callWellFormed : CallWellFormed :=
+  fun _ _ hw hh h => (CallLemmas.call_all hw hh h).1
 
 /-- Proves `CallRootBooted`. -/
-public theorem callRootBooted : CallRootBooted := by
-  sorry
+public theorem callRootBooted : CallRootBooted :=
+  fun _ _ hw hh h => (CallLemmas.call_all hw hh h).2.1.1
 
 /-- Proves `CallOwnersDistinct`. -/
-public theorem callOwnersDistinct : CallOwnersDistinct := by
-  sorry
+public theorem callOwnersDistinct : CallOwnersDistinct :=
+  fun _ _ hw hh h => (CallLemmas.call_all hw hh h).2.1.2.1
 
 /-- Proves `CallQueuesLinked`. -/
-public theorem callQueuesLinked : CallQueuesLinked := by
-  sorry
+public theorem callQueuesLinked : CallQueuesLinked :=
+  fun _ _ hw hh h => (CallLemmas.call_all hw hh h).2.1.2.2.1
 
 /-- Proves `CallReceiversWait`. -/
-public theorem callReceiversWait : CallReceiversWait := by
-  sorry
+public theorem callReceiversWait : CallReceiversWait :=
+  fun _ _ hw hh h => (CallLemmas.call_all hw hh h).2.1.2.2.2.1
 
 /-- Proves `CallCallsWait`. -/
-public theorem callCallsWait : CallCallsWait := by
-  sorry
+public theorem callCallsWait : CallCallsWait :=
+  fun _ _ hw hh h => (CallLemmas.call_all hw hh h).2.1.2.2.2.2.1
 
 /-- Proves `CallWaitsBlock`. -/
-public theorem callWaitsBlock : CallWaitsBlock := by
-  sorry
+public theorem callWaitsBlock : CallWaitsBlock :=
+  fun _ _ hw hh h => (CallLemmas.call_all hw hh h).2.1.2.2.2.2.2.1
 
 /-- Proves `CallServingMatches`. -/
-public theorem callServingMatches : CallServingMatches := by
-  sorry
+public theorem callServingMatches : CallServingMatches :=
+  fun _ _ hw hh h => (CallLemmas.call_all hw hh h).2.1.2.2.2.2.2.2.1
 
 /-- Proves `CallLoansFollowCalls`. -/
-public theorem callLoansFollowCalls : CallLoansFollowCalls := by
-  sorry
+public theorem callLoansFollowCalls : CallLoansFollowCalls :=
+  fun _ _ hw hh h => (CallLemmas.call_all hw hh h).2.1.2.2.2.2.2.2.2.1
 
 /-- Proves `CallAcyclic`. -/
-public theorem callAcyclic : CallAcyclic := by
-  sorry
+public theorem callAcyclic : CallAcyclic :=
+  fun _ _ hw hh h => (CallLemmas.call_all hw hh h).2.1.2.2.2.2.2.2.2.2.1
 
 /-- Proves `CallRepliesHeld`. -/
-public theorem callRepliesHeld : CallRepliesHeld := by
-  sorry
+public theorem callRepliesHeld : CallRepliesHeld :=
+  fun _ _ hw hh h => (CallLemmas.call_all hw hh h).2.1.2.2.2.2.2.2.2.2.2
 
 /-- Proves `CallTransfersCommitted`. -/
-public theorem callTransfersCommitted : CallTransfersCommitted := by
-  sorry
+public theorem callTransfersCommitted : CallTransfersCommitted :=
+  fun _ _ hw hh ht h => (CallLemmas.call_all hw hh h).2.2 ht
 
 /-- Proves `ReceiveWellFormed`. -/
 public theorem receiveWellFormed : ReceiveWellFormed := by

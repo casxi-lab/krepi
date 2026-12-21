@@ -4698,73 +4698,73 @@
       "name": "Krepi.SpecProperties.Ipc.CallWellFormed",
       "theorem": "Krepi.Proofs.Ipc.Invariants.callWellFormed",
       "module": "Krepi.Proofs.Ipc.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Ipc.CallRootBooted",
       "theorem": "Krepi.Proofs.Ipc.Invariants.callRootBooted",
       "module": "Krepi.Proofs.Ipc.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Ipc.CallOwnersDistinct",
       "theorem": "Krepi.Proofs.Ipc.Invariants.callOwnersDistinct",
       "module": "Krepi.Proofs.Ipc.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Ipc.CallQueuesLinked",
       "theorem": "Krepi.Proofs.Ipc.Invariants.callQueuesLinked",
       "module": "Krepi.Proofs.Ipc.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Ipc.CallReceiversWait",
       "theorem": "Krepi.Proofs.Ipc.Invariants.callReceiversWait",
       "module": "Krepi.Proofs.Ipc.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Ipc.CallCallsWait",
       "theorem": "Krepi.Proofs.Ipc.Invariants.callCallsWait",
       "module": "Krepi.Proofs.Ipc.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Ipc.CallWaitsBlock",
       "theorem": "Krepi.Proofs.Ipc.Invariants.callWaitsBlock",
       "module": "Krepi.Proofs.Ipc.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Ipc.CallServingMatches",
       "theorem": "Krepi.Proofs.Ipc.Invariants.callServingMatches",
       "module": "Krepi.Proofs.Ipc.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Ipc.CallLoansFollowCalls",
       "theorem": "Krepi.Proofs.Ipc.Invariants.callLoansFollowCalls",
       "module": "Krepi.Proofs.Ipc.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Ipc.CallAcyclic",
       "theorem": "Krepi.Proofs.Ipc.Invariants.callAcyclic",
       "module": "Krepi.Proofs.Ipc.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Ipc.CallRepliesHeld",
       "theorem": "Krepi.Proofs.Ipc.Invariants.callRepliesHeld",
       "module": "Krepi.Proofs.Ipc.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Ipc.CallTransfersCommitted",
       "theorem": "Krepi.Proofs.Ipc.Invariants.callTransfersCommitted",
       "module": "Krepi.Proofs.Ipc.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Ipc.ReceiveWellFormed",
