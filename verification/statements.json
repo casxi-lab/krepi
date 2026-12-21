@@ -5256,7 +5256,7 @@
       "name": "Krepi.SpecTests.Ipc.CyclesRejected",
       "theorem": "Krepi.Proofs.Ipc.Stp.cyclesRejected",
       "module": "Krepi.Proofs.Ipc.Stp",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecTests.Ipc.RepliesAccepted",
@@ -5298,13 +5298,13 @@
       "name": "Krepi.SpecTests.Ipc.LendingAccepted",
       "theorem": "Krepi.Proofs.Ipc.Stp.lendingAccepted",
       "module": "Krepi.Proofs.Ipc.Stp",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecTests.Ipc.LendingRejected",
       "theorem": "Krepi.Proofs.Ipc.Stp.lendingRejected",
       "module": "Krepi.Proofs.Ipc.Stp",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecTests.Ipc.DeadlinesAccepted",
