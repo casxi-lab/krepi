@@ -55,18 +55,20 @@
 <text x="360.0" y="319.0" font-family="ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, 'Liberation Mono', monospace" font-size="11" font-weight="normal" fill="#59636E" text-anchor="middle">capabilities</text>
 <rect x="412" y="302" width="88" height="26" rx="5" fill="#EAF2FC" stroke="#2468C8" stroke-width="1.2"/>
 <text x="456.0" y="319.0" font-family="ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, 'Liberation Mono', monospace" font-size="11" font-weight="normal" fill="#1F2328" text-anchor="middle">ledger</text>
-<rect x="124" y="336" width="88" height="26" rx="5" fill="#FFFFFF" stroke="#818B98" stroke-width="1.2" stroke-dasharray="5 4"/>
-<text x="168.0" y="353.0" font-family="ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, 'Liberation Mono', monospace" font-size="11" font-weight="normal" fill="#59636E" text-anchor="middle">vm</text>
+<rect x="124" y="336" width="88" height="26" rx="5" fill="#FFFFFF" stroke="#818B98" stroke-width="1.2"/>
+<text x="168.0" y="353.0" font-family="ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, 'Liberation Mono', monospace" font-size="11" font-weight="normal" fill="#1F2328" text-anchor="middle">scheduler</text>
 <rect x="220" y="336" width="88" height="26" rx="5" fill="#FFFFFF" stroke="#818B98" stroke-width="1.2" stroke-dasharray="5 4"/>
-<text x="264.0" y="353.0" font-family="ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, 'Liberation Mono', monospace" font-size="11" font-weight="normal" fill="#59636E" text-anchor="middle">waits</text>
+<text x="264.0" y="353.0" font-family="ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, 'Liberation Mono', monospace" font-size="11" font-weight="normal" fill="#59636E" text-anchor="middle">vm</text>
 <rect x="316" y="336" width="88" height="26" rx="5" fill="#FFFFFF" stroke="#818B98" stroke-width="1.2" stroke-dasharray="5 4"/>
-<text x="360.0" y="353.0" font-family="ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, 'Liberation Mono', monospace" font-size="11" font-weight="normal" fill="#59636E" text-anchor="middle">ipc</text>
+<text x="360.0" y="353.0" font-family="ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, 'Liberation Mono', monospace" font-size="11" font-weight="normal" fill="#59636E" text-anchor="middle">waits</text>
 <rect x="412" y="336" width="88" height="26" rx="5" fill="#FFFFFF" stroke="#818B98" stroke-width="1.2" stroke-dasharray="5 4"/>
-<text x="456.0" y="353.0" font-family="ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, 'Liberation Mono', monospace" font-size="11" font-weight="normal" fill="#59636E" text-anchor="middle">lifecycle</text>
+<text x="456.0" y="353.0" font-family="ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, 'Liberation Mono', monospace" font-size="11" font-weight="normal" fill="#59636E" text-anchor="middle">ipc</text>
 <rect x="124" y="370" width="88" height="26" rx="5" fill="#FFFFFF" stroke="#818B98" stroke-width="1.2" stroke-dasharray="5 4"/>
-<text x="168.0" y="387.0" font-family="ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, 'Liberation Mono', monospace" font-size="11" font-weight="normal" fill="#59636E" text-anchor="middle">creation</text>
+<text x="168.0" y="387.0" font-family="ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, 'Liberation Mono', monospace" font-size="11" font-weight="normal" fill="#59636E" text-anchor="middle">lifecycle</text>
 <rect x="220" y="370" width="88" height="26" rx="5" fill="#FFFFFF" stroke="#818B98" stroke-width="1.2" stroke-dasharray="5 4"/>
-<text x="264.0" y="387.0" font-family="ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, 'Liberation Mono', monospace" font-size="11" font-weight="normal" fill="#59636E" text-anchor="middle">dispatch</text>
+<text x="264.0" y="387.0" font-family="ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, 'Liberation Mono', monospace" font-size="11" font-weight="normal" fill="#59636E" text-anchor="middle">creation</text>
+<rect x="316" y="370" width="88" height="26" rx="5" fill="#FFFFFF" stroke="#818B98" stroke-width="1.2" stroke-dasharray="5 4"/>
+<text x="360.0" y="387.0" font-family="ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, 'Liberation Mono', monospace" font-size="11" font-weight="normal" fill="#59636E" text-anchor="middle">dispatch</text>
 <text x="124" y="416" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" font-size="11.5" font-weight="normal" fill="#59636E" text-anchor="start">touches no hardware and names no board</text>
 <rect x="576" y="194" width="242" height="234" rx="8" fill="#FFFFFF" stroke="#D1D9E0" stroke-width="1.2"/>
 <text x="590" y="218" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" font-size="14" font-weight="600" fill="#1F2328" text-anchor="start">Architecture and boards</text>
