@@ -48,7 +48,7 @@ def EMPTY : String := "ws= " ++ AUDIT ++ " records="
 
 /-- The sizes of the items of the eight allocations and of a page that the
 constants of the core give. -/
-def SIZES : String := "224/56/56/56/56/32/64/15368/4096"
+def SIZES : String := "224/56/56/56/56/736/64/48648/4096"
 
 /-- `validate_capacities` of the bytes `bytes` with `free` pages, the table
 pool of 32 pages, one CPU, no pages for other holders and `SIZES`. -/
@@ -147,18 +147,18 @@ def records (h0 h1 : String) : String := EMPTY ++ "h0:" ++ h0 ++ ";h1:" ++ h1
       ok "" (world OWNED "1/1/0" (copies gone "2/0/0") "1/0"), ok "" after, err "StaleReference" after,
       ok "" (world gone "2/0/0" ("kernel>" ++ ZERO) "1/1"), ok "" after]
 
--- Check 5 of the record of that table with the sizes of the core: 11 pages
--- of the eight allocations and 64 of two table pools fit 75 free pages and
--- not 74; the allocations, one page each but four of the buffer of one CPU;
+-- Check 5 of the record of that table with the sizes of the core: 19 pages
+-- of the eight allocations and 64 of two table pools fit 83 free pages and
+-- not 82; the allocations, one page each but 12 of the buffer of one CPU;
 -- and the root's limits, the smaller ordinary capacity of the process and
 -- thread pools, the endpoints, the notifications and the two page limits.
 #guard session
-  [validate BYTES "75", validate BYTES "74", validate "0200000002000000" "75",
+  [validate BYTES "83", validate BYTES "82", validate "0200000002000000" "83",
     r#"{"op":"Capacities::allocations","args":{"capacities":"2/2/1/1/1/1/1/0/0/0/0/0/32/1","sizes":""# ++
       SIZES ++ r#"","owners":"1/2/3/4/5/6/7/8"}}"#,
     r#"{"op":"Capacities::root_limits","args":{"capacities":"2/2/1/1/1/1/1/0/0/0/0/0/32/1","committed":8,"loaded":4}}"#] ==
   [ok r#""capacities":"2/2/1/1/1/1/1/0/0/0/0/0/32/1""# EMPTY, err "InsufficientMemory" EMPTY,
-    err "InvalidConfiguration" EMPTY, ok r#""allocations":"1/1,1/2,1/3,1/4,1/5,1/6,1/7,4/8""# EMPTY,
+    err "InvalidConfiguration" EMPTY, ok r#""allocations":"1/1,1/2,1/3,1/4,1/5,1/6,1/7,12/8""# EMPTY,
     ok r#""limits":"2/1/1/8/4""# EMPTY]
 
 -- Two free records: the root's limits in the first, a share beyond its

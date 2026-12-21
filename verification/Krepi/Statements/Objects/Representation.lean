@@ -40,10 +40,14 @@ target `objects` alone.
   record of the kernel domain whose five carved pools hold the slots of its
   slices, whose device directory holds its one slot, and whose pools have
   the counts of their places. The storage that the boot wiring passes
-  stands for the lengths of its slices.
+  stands for the lengths of its five slices of slots; the capability tables
+  are the capabilities component's, and the representation does not read
+  them.
 - A write-set buffer stands for its first `len` keys with their copies, in
   their order, with `len` at most $W$. A key or a copy stands for the key or
-  copy of the same name of the values that it holds.
+  copy of the same name of the values that it holds; the key of a
+  capability entry stands for a key of another component, and its copy for
+  no copy.
 - The sizes and the owner identities, which the specification takes as
   parameters, are the constants of the module.
 -/
@@ -241,20 +245,23 @@ def tableOf (t : objects.ObjectTable) : ObjectTable :=
         ⟨t.device_grants.val.map objectSlotOf, c 5⟩⟩
     kernel := recordOf t.kernel }
 
-/-- The storage that a table holds: its five slices. -/
+/-- The storage that a table holds: its five slices of slots and its slice of
+the capability tables. -/
 def storageIn (t : objects.ObjectTable) : objects.Storage :=
-  ⟨t.processes, t.threads, t.endpoints, t.notifications, t.device_grants⟩
+  ⟨t.processes, t.threads, t.endpoints, t.notifications, t.device_grants,
+    t.capability_tables⟩
 
 /-- The backward function `back` of a table `t` that an entry takes by `&mut`
-writes the pools in place: when the borrow of the storage ends, it gives that
-storage the slices of the table as they are then, and every other field of
-`t`. -/
+writes the pools and the capability tables in place: when the borrow of the
+storage ends, it gives that storage the six slices of the table as they are
+then, and every other field of `t`. -/
 def InPlace (t : objects.ObjectTable) (back : objects.ObjectTable → objects.ObjectTable) :
     Prop :=
   ∀ t', back t' =
     { t with
       processes := t'.processes, threads := t'.threads, endpoints := t'.endpoints,
-      notifications := t'.notifications, device_grants := t'.device_grants }
+      notifications := t'.notifications, device_grants := t'.device_grants,
+      capability_tables := t'.capability_tables }
 
 /-! ## The counts of capabilities -/
 
@@ -295,19 +302,27 @@ def CapsFrame (t : objects.ObjectTable) (B : WriteSet) (t' : objects.ObjectTable
 
 /-- A key of the code as the key of the specification of the same name: a
 slot by its pool and slot number, the counts of a pool, the record of the
-kernel domain, or an item of another component by its number. -/
+kernel domain, or an item of another component by its number. The entry of
+slot `s` of the capability table of process slot `p` is an item of another
+component, of the number $2^{64} + p \cdot 2^{32} + s$: `p` and `s` have 32
+bits, so two entries have the same number only when both are equal, and the
+number is at least $2^{64}$, above the 64-bit number of every other item of
+another component. Keys that the code compares as distinct stay distinct. -/
 def keyOf : objects.WriteKey → Key
   | .Slot p i => .slot (poolOf p) i.val
   | .Counts p => .counts (poolOf p)
   | .Kernel => .kernel
   | .Other n => .other n.val
+  | .Entry p s => .other (2 ^ 64 + p.val * 2 ^ 32 + s.val)
 
-/-- A copy of the code as the copy of the specification of the same name. -/
+/-- A copy of the code as the copy of the specification of the same name; the
+copy of a capability entry, an item of another component, as no copy. -/
 def copyOf : objects.WriteCopy → Copy
   | .Slot s => .slot (slotOf s)
   | .Counts c => .counts (countsOf c)
   | .Record r => .record (recordOf r)
   | .None => .none
+  | .Entry _ => .none
 
 /-- A write-set buffer of the code stands for the buffer of the
 specification of its first `len` keys, each with the copy of the same
