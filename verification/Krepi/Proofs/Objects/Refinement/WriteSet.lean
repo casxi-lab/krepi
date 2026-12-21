@@ -25,11 +25,11 @@ open Krepi.Statements.Objects
 
 /-- Proves `WriteSetStage`. Feature: `krepi.kernel.object-table`. -/
 public theorem writeSetStage : WriteSetStage :=
-  fun _ buffer B t key hB => stage_spec buffer B t key hB
+  fun h buffer B t key hB => stage_spec buffer B t key hB h
 
 /-- Proves `WriteSetCommit`. Feature: `krepi.kernel.object-table`. -/
 public theorem writeSetCommit : WriteSetCommit :=
-  fun _ ws B t audit point hr hw hf => commit_spec ws B t audit point hr hw hf
+  fun h ws B t audit point hr hw hf => commit_spec ws B t audit point hr hw hf h
 
 /-- Proves `WriteSetDiscard`. Feature: `krepi.kernel.object-table`. -/
 public theorem writeSetDiscard : WriteSetDiscard := fun _ ws _ => discard_spec ws

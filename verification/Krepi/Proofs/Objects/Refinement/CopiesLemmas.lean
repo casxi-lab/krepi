@@ -107,6 +107,10 @@ theorem copies_slot? (hB : WriteSetRepr buffer B) {which : objects.Pool} {slot :
     cases o3 with
     | none => rfl
     | some s => exact absurd ((h3 s).1 rfl) (by simp)
+  | Entry e =>
+    cases o3 with
+    | none => rfl
+    | some s => exact absurd ((h3 s).1 rfl) (by simp)
 
 /-- The counts that `counts_copy` finds in the copy at the place of the key of
 the counts of a pool are the copy of those counts in the buffer of the
@@ -131,6 +135,10 @@ theorem copies_counts? (hB : WriteSetRepr buffer B) {which : objects.Pool} {o : 
     | none => rfl
     | some n => exact absurd ((h4 n).1 rfl) (by simp)
   | None =>
+    cases o4 with
+    | none => rfl
+    | some n => exact absurd ((h4 n).1 rfl) (by simp)
+  | Entry e =>
     cases o4 with
     | none => rfl
     | some n => exact absurd ((h4 n).1 rfl) (by simp)
