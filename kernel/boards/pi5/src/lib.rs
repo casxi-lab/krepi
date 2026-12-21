@@ -4,7 +4,10 @@
 //! that the firmware hands over, the hand-over itself, which builds the
 //! kernel tables and turns the MMU on with the caches on, the checks of the
 //! default image, the boot wiring of the object table, which carves its
-//! storage, and the platform parameters of the board.
+//! storage, and the platform parameters of the board, with those of the
+//! budget ledger and the scheduler, which the boot wiring passes to the
+//! per-CPU record of `krepi-arch`, and the stop of the boot when they are
+//! refused.
 //!
 //! Feature: krepi.platform.pi5-boot
 //!
@@ -37,6 +40,9 @@ pub mod self_check;
 pub mod uart10;
 
 use krepi_arch::console::Bounds;
+use krepi_arch::percpu::InstallError;
+use krepi_kernel::ledger::{self, LedgerError};
+use krepi_kernel::scheduler::{self, SchedulerError};
 
 /// The name of the board in the boot record.
 pub const BOARD: &str = "raspberry-pi-5";
@@ -85,3 +91,72 @@ pub const TIMER_RATE: u64 = 100;
 /// milliseconds on the counter, a platform parameter of the Raspberry Pi 5:
 /// the interrupt comes after one period of 10 ms.
 pub const INTERRUPT_WAIT_MS: u64 = 1000;
+
+/// `REPLENISH_PERIOD` of the Raspberry Pi 5 in microseconds, a platform
+/// parameter of the budget ledger and the scheduler: the period of
+/// replenishment, 100 ms.
+pub const REPLENISH_PERIOD: u64 = 100_000;
+
+/// `TIME_SLICE` of the Raspberry Pi 5 in microseconds, a platform parameter
+/// of the scheduler: the time slice of a dispatch, a 128th of a second
+/// rounded down to the microsecond.
+pub const TIME_SLICE: u64 = 7_812;
+
+/// `CONTROL_CAP` of the Raspberry Pi 5 in microseconds, a platform parameter
+/// of the budget ledger: 20 % of the period for the class control.
+pub const CONTROL_CAP: u64 = 20_000;
+
+/// `INTERACTIVE_CAP` of the Raspberry Pi 5 in microseconds: 50 % of the
+/// period for the class interactive.
+pub const INTERACTIVE_CAP: u64 = 50_000;
+
+/// `BACKGROUND_CAP` of the Raspberry Pi 5 in microseconds: 20 % of the
+/// period for the class background.
+pub const BACKGROUND_CAP: u64 = 20_000;
+
+/// `KERNEL_MARGIN` of the Raspberry Pi 5 in microseconds: the 10 % of the
+/// period that no class is admitted to, for the kernel and interrupts.
+pub const KERNEL_MARGIN: u64 = 10_000;
+
+/// The platform parameters of the budget ledger of the Raspberry Pi 5,
+/// which the boot wiring passes to `Ledger::new` with the counter
+/// frequency.
+pub const BUDGETS: ledger::Parameters = ledger::Parameters {
+    replenish_period: REPLENISH_PERIOD,
+    control_cap: CONTROL_CAP,
+    interactive_cap: INTERACTIVE_CAP,
+    background_cap: BACKGROUND_CAP,
+    kernel_margin: KERNEL_MARGIN,
+};
+
+/// The platform parameters of the scheduler of the Raspberry Pi 5, which
+/// the boot wiring passes to `scheduler::validate_parameters` with the
+/// counter frequency.
+pub const SCHEDULING: scheduler::Parameters = scheduler::Parameters {
+    time_slice: TIME_SLICE,
+    replenish_period: REPLENISH_PERIOD,
+};
+
+/// Stops the boot with `error` of the per-CPU record, the error of the
+/// checks of the platform parameters: a panic whose static message is
+/// `ledger: ` or `scheduler: ` and the name of the error.
+pub fn stop_install(error: InstallError) -> ! {
+    match error {
+        InstallError::Ledger(error) => match error {
+            LedgerError::InvalidConfiguration => panic!("ledger: InvalidConfiguration"),
+            LedgerError::Overflow => panic!("ledger: Overflow"),
+            LedgerError::WrongPool => panic!("ledger: WrongPool"),
+            LedgerError::StaleReference => panic!("ledger: StaleReference"),
+            LedgerError::OutstandingLoan => panic!("ledger: OutstandingLoan"),
+            LedgerError::AdmissionRejected => panic!("ledger: AdmissionRejected"),
+            LedgerError::LoanDepth => panic!("ledger: LoanDepth"),
+        },
+        InstallError::Scheduler(error) => match error {
+            SchedulerError::InvalidConfiguration => panic!("scheduler: InvalidConfiguration"),
+            SchedulerError::WrongPool => panic!("scheduler: WrongPool"),
+            SchedulerError::StaleReference => panic!("scheduler: StaleReference"),
+            SchedulerError::InvalidState => panic!("scheduler: InvalidState"),
+            SchedulerError::AdmissionRejected => panic!("scheduler: AdmissionRejected"),
+        },
+    }
+}

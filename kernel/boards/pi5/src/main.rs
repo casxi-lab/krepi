@@ -33,13 +33,16 @@
 //! the image panics after the record of UART10, in place of its ready
 //! record, so that one board run shows the readings of every step. When
 //! every check and the interrupt passed, the image carves the storage of
-//! the object table for the default capacity record of the board and builds
-//! the table before its ready record; this writes no record, and a step
-//! that fails panics with its static message: `invalid device tree` or
-//! `CPU nodes rejected` for the CPU nodes of the tree, `page ownership table
-//! rejected`, `objects: <error>` with the error of the objects component for
-//! a check of the record, an allocation or the table, and `object storage
-//! rejected`.
+//! the object table for the default capacity record of the board, builds
+//! the table and writes the per-CPU record of the CPU with the platform
+//! parameters of the board before its ready record; this writes no record,
+//! and a step that fails panics with its static message: `invalid device
+//! tree` or `CPU nodes rejected` for the CPU nodes of the tree, `page
+//! ownership table rejected`, `objects: <error>` with the error of the
+//! objects component for a check of the record, an allocation or the table,
+//! `ledger: RecordCapacity` for the check of the budget ledger on the
+//! record, `object storage rejected`, and `ledger: <error>` or `scheduler:
+//! <error>` for the platform parameters.
 //!
 //! The image runs only on the bare-metal target. On the host, where the
 //! repository checks build and lint the crate, the binary is an empty
@@ -56,6 +59,7 @@ mod image {
     use krepi_arch::console::{PanicLocation, window_ticks};
     use krepi_arch::cpu;
     use krepi_arch::exception::{Frame, IRQ};
+    use krepi_arch::percpu;
     use krepi_kernel::fdt::Span;
     use krepi_kernel::objects::{Capacities, ObjectSlot, ObjectTable, ProcessSlot, Storage};
     use krepi_kernel::page_tables::{PhysRange, direct_address};
@@ -63,8 +67,8 @@ mod image {
     use krepi_pi5::object_wiring::{self, DEFAULT_CAPACITIES, FIRST_POOL};
     use krepi_pi5::self_check::{self, BuildId, ImageReads};
     use krepi_pi5::{
-        BOARD, CPU_MODEL, GIC_DISTRIBUTOR, INTERRUPT_WAIT_MS, TIMER_INTID, UART_BASE, interrupts,
-        uart10,
+        BOARD, BUDGETS, CPU_MODEL, GIC_DISTRIBUTOR, INTERRUPT_WAIT_MS, SCHEDULING, TIMER_INTID,
+        UART_BASE, interrupts, stop_install, uart10,
     };
 
     /// The value of [`DATA_PROBE`] in the image.
@@ -157,6 +161,7 @@ mod image {
             Ok(table) => table,
             Err(error) => object_wiring::stop(error),
         };
+        install_cpu();
         uart10::print(format_args!("CASXI_READY\n"));
         loop {
             match uart10::get() {
@@ -164,6 +169,27 @@ mod image {
                 Some(Err(_)) => panic!("UART receive error"),
                 None => core::hint::spin_loop(),
             }
+        }
+    }
+
+    /// Writes the per-CPU record of the CPU with the platform parameters of
+    /// the board, the counter frequency and the virtual count, once, before
+    /// any entry from EL0.
+    ///
+    /// # Panics
+    ///
+    /// Panics as `stop_install` does when the checks of the platform
+    /// parameters refuse them.
+    fn install_cpu() {
+        let (frequency, now) = (cpu::counter_frequency(), cpu::virtual_counter());
+        // SAFETY: `kernel_main` calls this function once, on CPU 0, the only
+        // CPU that runs, before any call of `enter_masked`, after its one
+        // timer interrupt, whose dispatch does not use the per-CPU record;
+        // nothing else uses the statics of the record or its init stack,
+        // and `install` masks IRQs and FIQs while it runs on that stack.
+        let installed = unsafe { percpu::install(BUDGETS, frequency, now, SCHEDULING) };
+        if let Err(error) = installed {
+            stop_install(error)
         }
     }
 

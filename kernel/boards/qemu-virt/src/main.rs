@@ -13,11 +13,12 @@
 //! loader placed at the start of RAM, builds the boot memory map, the page
 //! ownership table and the kernel tables and turns the MMU on with the
 //! caches off, carves the storage of the object table for the default
-//! capacity record of the board and builds the table, writes its ready
-//! record and echoes every byte that it receives. Its exception dispatch
-//! reports every exception that the vectors take and halts. It holds no
-//! diagnostic operation, fault probe or command that a received byte
-//! triggers.
+//! capacity record of the board and builds the table, writes the per-CPU
+//! record of the CPU with the platform parameters of the board, writes its
+//! ready record and echoes every byte that it receives. Its exception
+//! dispatch reports every exception that the vectors take and halts. It
+//! holds no diagnostic operation, fault probe or command that a received
+//! byte triggers.
 //!
 //! The image runs only on the bare-metal target. On the host, where the
 //! repository checks build and lint the crate, the binary is an empty
@@ -34,12 +35,13 @@ mod image {
     use krepi_arch::console::PanicLocation;
     use krepi_arch::cpu::{self, MIDR_CORTEX_A76, MIDR_PART_MASK};
     use krepi_arch::exception::Frame;
+    use krepi_arch::percpu;
     use krepi_kernel::fdt::MAX_BLOB_SIZE;
     use krepi_kernel::objects::{Capacities, ObjectSlot, ObjectTable, ProcessSlot, Storage};
     use krepi_kernel::page_tables::{PhysRange, direct_address};
     use krepi_qemu_virt::boot_memory::{TREE_BASE, Wired, wire};
     use krepi_qemu_virt::object_table::{self, DEFAULT_CAPACITIES, FIRST_POOL, OTHER_PAGES};
-    use krepi_qemu_virt::{CPU_MODEL, uart};
+    use krepi_qemu_virt::{BUDGETS, CPU_MODEL, SCHEDULING, stop_install, uart};
 
     /// The size of the header of a device tree, which holds its
     /// `totalsize` at offset 4.
@@ -83,6 +85,7 @@ mod image {
             Ok(table) => table,
             Err(error) => object_table::stop(error),
         };
+        install_cpu();
         uart::print(format_args!("CASXI_READY\n"));
         loop {
             match uart::get() {
@@ -269,6 +272,26 @@ mod image {
                     slice::from_raw_parts_mut(buffers.0, buffers.1),
                 ],
             }
+        }
+    }
+
+    /// Writes the per-CPU record of the CPU with the platform parameters of
+    /// the board, the counter frequency and the virtual count, once, before
+    /// any entry from EL0.
+    ///
+    /// # Panics
+    ///
+    /// Panics as `stop_install` does when the checks of the platform
+    /// parameters refuse them.
+    fn install_cpu() {
+        let (frequency, now) = (cpu::counter_frequency(), cpu::virtual_counter());
+        // SAFETY: `kernel_main` calls this function once, on CPU 0, the only
+        // CPU that runs, before any call of `enter_masked` and with every
+        // exception masked; nothing else uses the statics of the per-CPU
+        // record or its init stack.
+        let installed = unsafe { percpu::install(BUDGETS, frequency, now, SCHEDULING) };
+        if let Err(error) = installed {
+            stop_install(error)
         }
     }
 
