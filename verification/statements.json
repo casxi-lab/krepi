@@ -5184,19 +5184,19 @@
       "name": "Krepi.SpecProperties.Ipc.LoansKeepBudgets",
       "theorem": "Krepi.Proofs.Ipc.Properties.loansKeepBudgets",
       "module": "Krepi.Proofs.Ipc.Properties",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Ipc.WalkBounded",
       "theorem": "Krepi.Proofs.Ipc.Properties.walkBounded",
       "module": "Krepi.Proofs.Ipc.Properties",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Ipc.DrainTerminates",
       "theorem": "Krepi.Proofs.Ipc.Properties.drainTerminates",
       "module": "Krepi.Proofs.Ipc.Properties",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Ipc.WritesWithinKeys",
@@ -5208,19 +5208,19 @@
       "name": "Krepi.SpecProperties.Ipc.OutcomesFinal",
       "theorem": "Krepi.Proofs.Ipc.Properties.outcomesFinal",
       "module": "Krepi.Proofs.Ipc.Properties",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Ipc.RepliesOneShot",
       "theorem": "Krepi.Proofs.Ipc.Properties.repliesOneShot",
       "module": "Krepi.Proofs.Ipc.Properties",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Ipc.BadgesFromCapability",
       "theorem": "Krepi.Proofs.Ipc.Properties.badgesFromCapability",
       "module": "Krepi.Proofs.Ipc.Properties",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecTests.Ipc.EndpointsAccepted",
