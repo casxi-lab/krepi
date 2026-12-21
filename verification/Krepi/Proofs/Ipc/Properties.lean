@@ -8,6 +8,8 @@ import Krepi.Proofs.Ipc.IpcStateLemmas
 import Krepi.Proofs.Ipc.IpcLedgerLemmas
 import Krepi.Proofs.Ipc.PropStepLemmas
 import Krepi.Proofs.Ipc.PropBadgeLemmas
+import Krepi.Proofs.Ipc.PropKeysLemmas
+import Krepi.Proofs.Ipc.PropDeliverKeysLemmas
 import Krepi.Proofs.Capabilities.CapPropertiesLemmas
 
 /-!
@@ -16,14 +18,14 @@ import Krepi.Proofs.Capabilities.CapPropertiesLemmas
 One theorem for each property of `Krepi.SpecProperties.Ipc.Properties`,
 whose type is exactly that property, in the order of that module.
 
-Every theorem here but `writesWithinKeys` is proved, from the lemmas of
-`Krepi.Proofs.Ipc.PropStepLemmas` (what the ends of a wait change) and
-`Krepi.Proofs.Ipc.PropBadgeLemmas` (where a delivered badge comes from).
-`writesWithinKeys` is planned: its proof is `sorry` until a proof pull
-request proves it, and `verification/statements.json` registers it as
-`planned`. No proof module imports this one, so that a proved module never
-imports a planned theorem; lemmas that several proof modules share go into
-modules of their own that hold no registered theorem. Mathlib is imported so
+Every theorem here is proved, from the lemmas of
+`Krepi.Proofs.Ipc.PropStepLemmas` (what the ends of a wait change),
+`Krepi.Proofs.Ipc.PropBadgeLemmas` (where a delivered badge comes from),
+`Krepi.Proofs.Ipc.PropKeysLemmas` and
+`Krepi.Proofs.Ipc.PropDeliverKeysLemmas` (the writes of each entry stay
+within its keys). No proof module imports this one; lemmas that several
+proof modules share go into modules of their own that hold no registered
+theorem. Mathlib is imported so
 that the gate counts the heartbeats of each theorem. No feature document
 covers the component, so the theorems name no feature ID.
 -/
@@ -70,8 +72,16 @@ public theorem drainTerminates : DrainTerminates := by
   · cases hb
 
 /-- Proves `WritesWithinKeys`. -/
-public theorem writesWithinKeys : WritesWithinKeys := by
-  sorry
+public theorem writesWithinKeys : WritesWithinKeys :=
+  ⟨fun _ _ _ _ _ _ h => PropKeysLemmas.initEndpoint_so h,
+    fun _ _ _ _ _ _ _ _ _ _ hw _ hc h =>
+      PropDeliverKeysLemmas.call_so hw (PropDeliverKeysLemmas.zero_of_reachable hc) h,
+    fun _ _ _ _ _ _ _ _ _ _ hw hh hc h =>
+      PropDeliverKeysLemmas.receive_so hw hh (PropDeliverKeysLemmas.zero_of_reachable hc) h,
+    fun _ _ _ _ _ _ _ hw hh h => PropKeysLemmas.reply_so hw hh h,
+    fun _ _ _ _ _ _ hw hh h => PropKeysLemmas.settle_so hw hh h,
+    fun _ _ _ _ _ _ hw hh h => PropKeysLemmas.replyDeleted_so hw hh h,
+    fun _ _ _ _ _ hw hh h => PropKeysLemmas.drainStep_so hw hh h⟩
 
 /-- Proves `OutcomesFinal`. -/
 public theorem outcomesFinal : OutcomesFinal := by

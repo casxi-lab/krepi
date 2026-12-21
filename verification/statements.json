@@ -5202,7 +5202,7 @@
       "name": "Krepi.SpecProperties.Ipc.WritesWithinKeys",
       "theorem": "Krepi.Proofs.Ipc.Properties.writesWithinKeys",
       "module": "Krepi.Proofs.Ipc.Properties",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Ipc.OutcomesFinal",

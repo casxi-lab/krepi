@@ -35,8 +35,6 @@ def Kept (s s' : State) (d : Nat) : Prop :=
   (s'.waitAt d).source = (s.waitAt d).source ∧ (s'.waitAt d).kind = (s.waitAt d).kind ∧
     (s'.replyAt d).call = (s.replyAt d).call
 
-theorem Kept.refl (s : State) (d : Nat) : Kept s s d := ⟨rfl, rfl, rfl⟩
-
 theorem Kept.trans {s t u : State} {d : Nat} (h : Kept s t d) (h' : Kept t u d) : Kept s u d :=
   ⟨h'.1.trans h.1, h'.2.1.trans h.2.1, h'.2.2.trans h.2.2⟩
 
