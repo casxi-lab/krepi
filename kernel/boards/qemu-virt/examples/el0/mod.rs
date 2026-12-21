@@ -11,9 +11,10 @@
 //! of the lower kernel set being $K$. It checks the default capacity record
 //! of the board, as the bundle holds none, and carves the storage of the
 //! object table, with the private allocations of the image as the pages for
-//! other holders; then it carves the table pool and the first private
-//! allocation, and the others in the same way, builds the ASID allocator
-//! and writes the EL0 controls. [`create`] takes the steps of the module
+//! other holders, which [`Boot`] keeps for an image that builds the table
+//! on it; then it carves the table pool and the first private allocation,
+//! and the others in the same way, builds the ASID allocator and writes the
+//! EL0 controls. [`create`] takes the steps of the module
 //! `creation`, which is planned, for the address space and the initial
 //! context of a process: it takes the lowest free ASID, builds the record
 //! of the address space, copies the RW segments and the boot information
@@ -50,7 +51,7 @@ use krepi_kernel::address_space::{
 use krepi_kernel::context::{Bounds, Context, ContextError};
 use krepi_kernel::page_tables::{Direction, ENTRIES, KERNEL_TABLES, PhysRange, Placement, Tables};
 use krepi_qemu_virt::boot_memory::Wired;
-use krepi_qemu_virt::object_table::{self, DEFAULT_CAPACITIES};
+use krepi_qemu_virt::object_table::{self, Carved, DEFAULT_CAPACITIES};
 use krepi_qemu_virt::{root, uart};
 
 use crate::{common, memory};
@@ -108,6 +109,10 @@ pub struct Boot<const N: usize> {
     pub private: [PhysRange; N],
     /// The boot bundle.
     pub bundle: &'static [u8],
+    /// The storage of the object table that the boot carved.
+    // Read by the test image that builds the object table on it.
+    #[allow(dead_code)]
+    pub carved: Carved,
 }
 
 /// The top of the kernel stack of the boot CPU, `__stack_top`.
@@ -148,7 +153,7 @@ pub fn boot<const N: usize>(image: &str, bundle: &'static [u8]) -> Boot<N> {
     // boot wiring of memory turned the MMU on with the direct map of the
     // usable ranges; the free pages of the page ownership table are used
     // by nothing else, and `tree` is the tree of that wiring.
-    let _carved = unsafe { object_table::carve(tree, &mut wired, &bytes, N as u64 * pages) };
+    let carved = unsafe { object_table::carve(tree, &mut wired, &bytes, N as u64 * pages) };
     // SAFETY: as for the object table, after it.
     let [_, first] = unsafe { root::carve_storage(&mut wired, record.processes, &plan) };
     let private = core::array::from_fn(|index| match index {
@@ -167,6 +172,7 @@ pub fn boot<const N: usize>(image: &str, bundle: &'static [u8]) -> Boot<N> {
         asids,
         private,
         bundle,
+        carved,
     }
 }
 

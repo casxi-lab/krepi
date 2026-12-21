@@ -204,3 +204,11 @@ smoke = false
 slow = false
 runs = 1
 timeout = 20
+
+[[suite.case]]
+name = "budget-schedule"
+image = "budget-schedule"
+smoke = false
+slow = false
+runs = 1
+timeout = 20
