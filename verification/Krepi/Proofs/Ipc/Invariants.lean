@@ -2,6 +2,8 @@ module
 
 public import Krepi.SpecProperties.Ipc.Invariants
 import Mathlib.Util.CountHeartbeats
+import Krepi.Proofs.Ipc.IpcBootLemmas
+import Krepi.Proofs.Ipc.InitEndpointLemmas
 
 /-!
 # IPC: proofs of the invariants of the entries
@@ -28,100 +30,96 @@ namespace Krepi.Proofs.Ipc.Invariants
 open Krepi.SpecProperties.Ipc
 
 /-- Proves `BootWellFormed`. -/
-public theorem bootWellFormed : BootWellFormed := by
-  sorry
+public theorem bootWellFormed : BootWellFormed := fun _ h => IpcBootLemmas.boot_wellFormed h
 
 /-- Proves `BootRootBooted`. -/
-public theorem bootRootBooted : BootRootBooted := by
-  sorry
+public theorem bootRootBooted : BootRootBooted := fun _ h => (IpcBootLemmas.boot_holds h).1
 
 /-- Proves `BootOwnersDistinct`. -/
-public theorem bootOwnersDistinct : BootOwnersDistinct := by
-  sorry
+public theorem bootOwnersDistinct : BootOwnersDistinct :=
+  fun _ h => (IpcBootLemmas.boot_holds h).2.1
 
 /-- Proves `BootQueuesLinked`. -/
-public theorem bootQueuesLinked : BootQueuesLinked := by
-  sorry
+public theorem bootQueuesLinked : BootQueuesLinked := fun _ h => (IpcBootLemmas.boot_holds h).2.2.1
 
 /-- Proves `BootReceiversWait`. -/
-public theorem bootReceiversWait : BootReceiversWait := by
-  sorry
+public theorem bootReceiversWait : BootReceiversWait :=
+  fun _ h => (IpcBootLemmas.boot_holds h).2.2.2.1
 
 /-- Proves `BootCallsWait`. -/
-public theorem bootCallsWait : BootCallsWait := by
-  sorry
+public theorem bootCallsWait : BootCallsWait := fun _ h => (IpcBootLemmas.boot_holds h).2.2.2.2.1
 
 /-- Proves `BootWaitsBlock`. -/
-public theorem bootWaitsBlock : BootWaitsBlock := by
-  sorry
+public theorem bootWaitsBlock : BootWaitsBlock :=
+  fun _ h => (IpcBootLemmas.boot_holds h).2.2.2.2.2.1
 
 /-- Proves `BootServingMatches`. -/
-public theorem bootServingMatches : BootServingMatches := by
-  sorry
+public theorem bootServingMatches : BootServingMatches :=
+  fun _ h => (IpcBootLemmas.boot_holds h).2.2.2.2.2.2.1
 
 /-- Proves `BootLoansFollowCalls`. -/
-public theorem bootLoansFollowCalls : BootLoansFollowCalls := by
-  sorry
+public theorem bootLoansFollowCalls : BootLoansFollowCalls :=
+  fun _ h => (IpcBootLemmas.boot_holds h).2.2.2.2.2.2.2.1
 
 /-- Proves `BootAcyclic`. -/
-public theorem bootAcyclic : BootAcyclic := by
-  sorry
+public theorem bootAcyclic : BootAcyclic :=
+  fun _ h => (IpcBootLemmas.boot_holds h).2.2.2.2.2.2.2.2.1
 
 /-- Proves `BootRepliesHeld`. -/
-public theorem bootRepliesHeld : BootRepliesHeld := by
-  sorry
+public theorem bootRepliesHeld : BootRepliesHeld :=
+  fun _ h => (IpcBootLemmas.boot_holds h).2.2.2.2.2.2.2.2.2
 
 /-- Proves `BootTransfersCommitted`. -/
-public theorem bootTransfersCommitted : BootTransfersCommitted := by
-  sorry
+public theorem bootTransfersCommitted : BootTransfersCommitted :=
+  fun _ h => IpcBootLemmas.boot_transfersCommitted h
 
 /-- Proves `InitEndpointWellFormed`. -/
-public theorem initEndpointWellFormed : InitEndpointWellFormed := by
-  sorry
+public theorem initEndpointWellFormed : InitEndpointWellFormed :=
+  fun _ _ hw _ h => InitEndpointLemmas.initEndpoint_wellFormed hw h
 
 /-- Proves `InitEndpointRootBooted`. -/
-public theorem initEndpointRootBooted : InitEndpointRootBooted := by
-  sorry
+public theorem initEndpointRootBooted : InitEndpointRootBooted :=
+  fun _ _ hw hh h => (InitEndpointLemmas.initEndpoint_holds hw hh h).1
 
 /-- Proves `InitEndpointOwnersDistinct`. -/
-public theorem initEndpointOwnersDistinct : InitEndpointOwnersDistinct := by
-  sorry
+public theorem initEndpointOwnersDistinct : InitEndpointOwnersDistinct :=
+  fun _ _ hw hh h => (InitEndpointLemmas.initEndpoint_holds hw hh h).2.1
 
 /-- Proves `InitEndpointQueuesLinked`. -/
-public theorem initEndpointQueuesLinked : InitEndpointQueuesLinked := by
-  sorry
+public theorem initEndpointQueuesLinked : InitEndpointQueuesLinked :=
+  fun _ _ hw hh h => (InitEndpointLemmas.initEndpoint_holds hw hh h).2.2.1
 
 /-- Proves `InitEndpointReceiversWait`. -/
-public theorem initEndpointReceiversWait : InitEndpointReceiversWait := by
-  sorry
+public theorem initEndpointReceiversWait : InitEndpointReceiversWait :=
+  fun _ _ hw hh h => (InitEndpointLemmas.initEndpoint_holds hw hh h).2.2.2.1
 
 /-- Proves `InitEndpointCallsWait`. -/
-public theorem initEndpointCallsWait : InitEndpointCallsWait := by
-  sorry
+public theorem initEndpointCallsWait : InitEndpointCallsWait :=
+  fun _ _ hw hh h => (InitEndpointLemmas.initEndpoint_holds hw hh h).2.2.2.2.1
 
 /-- Proves `InitEndpointWaitsBlock`. -/
-public theorem initEndpointWaitsBlock : InitEndpointWaitsBlock := by
-  sorry
+public theorem initEndpointWaitsBlock : InitEndpointWaitsBlock :=
+  fun _ _ hw hh h => (InitEndpointLemmas.initEndpoint_holds hw hh h).2.2.2.2.2.1
 
 /-- Proves `InitEndpointServingMatches`. -/
-public theorem initEndpointServingMatches : InitEndpointServingMatches := by
-  sorry
+public theorem initEndpointServingMatches : InitEndpointServingMatches :=
+  fun _ _ hw hh h => (InitEndpointLemmas.initEndpoint_holds hw hh h).2.2.2.2.2.2.1
 
 /-- Proves `InitEndpointLoansFollowCalls`. -/
-public theorem initEndpointLoansFollowCalls : InitEndpointLoansFollowCalls := by
-  sorry
+public theorem initEndpointLoansFollowCalls : InitEndpointLoansFollowCalls :=
+  fun _ _ hw hh h => (InitEndpointLemmas.initEndpoint_holds hw hh h).2.2.2.2.2.2.2.1
 
 /-- Proves `InitEndpointAcyclic`. -/
-public theorem initEndpointAcyclic : InitEndpointAcyclic := by
-  sorry
+public theorem initEndpointAcyclic : InitEndpointAcyclic :=
+  fun _ _ hw hh h => (InitEndpointLemmas.initEndpoint_holds hw hh h).2.2.2.2.2.2.2.2.1
 
 /-- Proves `InitEndpointRepliesHeld`. -/
-public theorem initEndpointRepliesHeld : InitEndpointRepliesHeld := by
-  sorry
+public theorem initEndpointRepliesHeld : InitEndpointRepliesHeld :=
+  fun _ _ hw hh h => (InitEndpointLemmas.initEndpoint_holds hw hh h).2.2.2.2.2.2.2.2.2
 
 /-- Proves `InitEndpointTransfersCommitted`. -/
-public theorem initEndpointTransfersCommitted : InitEndpointTransfersCommitted := by
-  sorry
+public theorem initEndpointTransfersCommitted : InitEndpointTransfersCommitted :=
+  fun _ _ _ _ ht h => InitEndpointLemmas.initEndpoint_transfersCommitted ht h
 
 /-- Proves `CallWellFormed`. -/
 public theorem callWellFormed : CallWellFormed := by

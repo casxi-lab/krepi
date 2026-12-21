@@ -4554,145 +4554,145 @@
       "name": "Krepi.SpecProperties.Ipc.BootWellFormed",
       "theorem": "Krepi.Proofs.Ipc.Invariants.bootWellFormed",
       "module": "Krepi.Proofs.Ipc.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Ipc.BootRootBooted",
       "theorem": "Krepi.Proofs.Ipc.Invariants.bootRootBooted",
       "module": "Krepi.Proofs.Ipc.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Ipc.BootOwnersDistinct",
       "theorem": "Krepi.Proofs.Ipc.Invariants.bootOwnersDistinct",
       "module": "Krepi.Proofs.Ipc.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Ipc.BootQueuesLinked",
       "theorem": "Krepi.Proofs.Ipc.Invariants.bootQueuesLinked",
       "module": "Krepi.Proofs.Ipc.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Ipc.BootReceiversWait",
       "theorem": "Krepi.Proofs.Ipc.Invariants.bootReceiversWait",
       "module": "Krepi.Proofs.Ipc.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Ipc.BootCallsWait",
       "theorem": "Krepi.Proofs.Ipc.Invariants.bootCallsWait",
       "module": "Krepi.Proofs.Ipc.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Ipc.BootWaitsBlock",
       "theorem": "Krepi.Proofs.Ipc.Invariants.bootWaitsBlock",
       "module": "Krepi.Proofs.Ipc.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Ipc.BootServingMatches",
       "theorem": "Krepi.Proofs.Ipc.Invariants.bootServingMatches",
       "module": "Krepi.Proofs.Ipc.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Ipc.BootLoansFollowCalls",
       "theorem": "Krepi.Proofs.Ipc.Invariants.bootLoansFollowCalls",
       "module": "Krepi.Proofs.Ipc.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Ipc.BootAcyclic",
       "theorem": "Krepi.Proofs.Ipc.Invariants.bootAcyclic",
       "module": "Krepi.Proofs.Ipc.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Ipc.BootRepliesHeld",
       "theorem": "Krepi.Proofs.Ipc.Invariants.bootRepliesHeld",
       "module": "Krepi.Proofs.Ipc.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Ipc.BootTransfersCommitted",
       "theorem": "Krepi.Proofs.Ipc.Invariants.bootTransfersCommitted",
       "module": "Krepi.Proofs.Ipc.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Ipc.InitEndpointWellFormed",
       "theorem": "Krepi.Proofs.Ipc.Invariants.initEndpointWellFormed",
       "module": "Krepi.Proofs.Ipc.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Ipc.InitEndpointRootBooted",
       "theorem": "Krepi.Proofs.Ipc.Invariants.initEndpointRootBooted",
       "module": "Krepi.Proofs.Ipc.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Ipc.InitEndpointOwnersDistinct",
       "theorem": "Krepi.Proofs.Ipc.Invariants.initEndpointOwnersDistinct",
       "module": "Krepi.Proofs.Ipc.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Ipc.InitEndpointQueuesLinked",
       "theorem": "Krepi.Proofs.Ipc.Invariants.initEndpointQueuesLinked",
       "module": "Krepi.Proofs.Ipc.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Ipc.InitEndpointReceiversWait",
       "theorem": "Krepi.Proofs.Ipc.Invariants.initEndpointReceiversWait",
       "module": "Krepi.Proofs.Ipc.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Ipc.InitEndpointCallsWait",
       "theorem": "Krepi.Proofs.Ipc.Invariants.initEndpointCallsWait",
       "module": "Krepi.Proofs.Ipc.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Ipc.InitEndpointWaitsBlock",
       "theorem": "Krepi.Proofs.Ipc.Invariants.initEndpointWaitsBlock",
       "module": "Krepi.Proofs.Ipc.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Ipc.InitEndpointServingMatches",
       "theorem": "Krepi.Proofs.Ipc.Invariants.initEndpointServingMatches",
       "module": "Krepi.Proofs.Ipc.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Ipc.InitEndpointLoansFollowCalls",
       "theorem": "Krepi.Proofs.Ipc.Invariants.initEndpointLoansFollowCalls",
       "module": "Krepi.Proofs.Ipc.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Ipc.InitEndpointAcyclic",
       "theorem": "Krepi.Proofs.Ipc.Invariants.initEndpointAcyclic",
       "module": "Krepi.Proofs.Ipc.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Ipc.InitEndpointRepliesHeld",
       "theorem": "Krepi.Proofs.Ipc.Invariants.initEndpointRepliesHeld",
       "module": "Krepi.Proofs.Ipc.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Ipc.InitEndpointTransfersCommitted",
       "theorem": "Krepi.Proofs.Ipc.Invariants.initEndpointTransfersCommitted",
       "module": "Krepi.Proofs.Ipc.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Ipc.CallWellFormed",
