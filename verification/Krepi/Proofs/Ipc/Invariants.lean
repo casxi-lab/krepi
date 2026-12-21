@@ -7,6 +7,7 @@ import Krepi.Proofs.Ipc.InitEndpointLemmas
 import Krepi.Proofs.Ipc.SettleLemmas
 import Krepi.Proofs.Ipc.ComposedLemmas
 import Krepi.Proofs.Ipc.CallLemmas
+import Krepi.Proofs.Ipc.ReplyEntryLemmas
 
 /-!
 # IPC: proofs of the invariants of the entries
@@ -221,52 +222,52 @@ public theorem receiveTransfersCommitted : ReceiveTransfersCommitted := by
   sorry
 
 /-- Proves `ReplyWellFormed`. -/
-public theorem replyWellFormed : ReplyWellFormed := by
-  sorry
+public theorem replyWellFormed : ReplyWellFormed :=
+  fun _ _ hw hh h => ReplyEntryLemmas.reply_wellFormed hw hh h
 
 /-- Proves `ReplyRootBooted`. -/
-public theorem replyRootBooted : ReplyRootBooted := by
-  sorry
+public theorem replyRootBooted : ReplyRootBooted :=
+  fun _ _ _ hh h => ((ComposedLemmas.step_moves h).projects hh.1).2
 
 /-- Proves `ReplyOwnersDistinct`. -/
-public theorem replyOwnersDistinct : ReplyOwnersDistinct := by
-  sorry
+public theorem replyOwnersDistinct : ReplyOwnersDistinct :=
+  fun _ _ hw hh h => (ReplyEntryLemmas.reply_holds hw hh h).2.1
 
 /-- Proves `ReplyQueuesLinked`. -/
-public theorem replyQueuesLinked : ReplyQueuesLinked := by
-  sorry
+public theorem replyQueuesLinked : ReplyQueuesLinked :=
+  fun _ _ hw hh h => (ReplyEntryLemmas.reply_holds hw hh h).2.2.1
 
 /-- Proves `ReplyReceiversWait`. -/
-public theorem replyReceiversWait : ReplyReceiversWait := by
-  sorry
+public theorem replyReceiversWait : ReplyReceiversWait :=
+  fun _ _ hw hh h => (ReplyEntryLemmas.reply_holds hw hh h).2.2.2.1
 
 /-- Proves `ReplyCallsWait`. -/
-public theorem replyCallsWait : ReplyCallsWait := by
-  sorry
+public theorem replyCallsWait : ReplyCallsWait :=
+  fun _ _ hw hh h => (ReplyEntryLemmas.reply_holds hw hh h).2.2.2.2.1
 
 /-- Proves `ReplyWaitsBlock`. -/
-public theorem replyWaitsBlock : ReplyWaitsBlock := by
-  sorry
+public theorem replyWaitsBlock : ReplyWaitsBlock :=
+  fun _ _ hw hh h => (ReplyEntryLemmas.reply_holds hw hh h).2.2.2.2.2.1
 
 /-- Proves `ReplyServingMatches`. -/
-public theorem replyServingMatches : ReplyServingMatches := by
-  sorry
+public theorem replyServingMatches : ReplyServingMatches :=
+  fun _ _ hw hh h => (ReplyEntryLemmas.reply_holds hw hh h).2.2.2.2.2.2.1
 
 /-- Proves `ReplyLoansFollowCalls`. -/
-public theorem replyLoansFollowCalls : ReplyLoansFollowCalls := by
-  sorry
+public theorem replyLoansFollowCalls : ReplyLoansFollowCalls :=
+  fun _ _ hw hh h => (ReplyEntryLemmas.reply_holds hw hh h).2.2.2.2.2.2.2.1
 
 /-- Proves `ReplyAcyclic`. -/
-public theorem replyAcyclic : ReplyAcyclic := by
-  sorry
+public theorem replyAcyclic : ReplyAcyclic :=
+  fun _ _ hw hh h => (ReplyEntryLemmas.reply_holds hw hh h).2.2.2.2.2.2.2.2.1
 
 /-- Proves `ReplyRepliesHeld`. -/
-public theorem replyRepliesHeld : ReplyRepliesHeld := by
-  sorry
+public theorem replyRepliesHeld : ReplyRepliesHeld :=
+  fun _ _ hw hh h => (ReplyEntryLemmas.reply_holds hw hh h).2.2.2.2.2.2.2.2.2
 
 /-- Proves `ReplyTransfersCommitted`. -/
-public theorem replyTransfersCommitted : ReplyTransfersCommitted := by
-  sorry
+public theorem replyTransfersCommitted : ReplyTransfersCommitted :=
+  fun _ _ hw hh ht h => ReplyEntryLemmas.reply_transfersCommitted hw hh ht h
 
 /-- Proves `SettleWellFormed`. -/
 public theorem settleWellFormed : SettleWellFormed :=
