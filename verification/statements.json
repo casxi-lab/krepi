@@ -5226,31 +5226,31 @@
       "name": "Krepi.SpecTests.Ipc.EndpointsAccepted",
       "theorem": "Krepi.Proofs.Ipc.Stp.endpointsAccepted",
       "module": "Krepi.Proofs.Ipc.Stp",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecTests.Ipc.EndpointsRejected",
       "theorem": "Krepi.Proofs.Ipc.Stp.endpointsRejected",
       "module": "Krepi.Proofs.Ipc.Stp",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecTests.Ipc.CallsAccepted",
       "theorem": "Krepi.Proofs.Ipc.Stp.callsAccepted",
       "module": "Krepi.Proofs.Ipc.Stp",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecTests.Ipc.CallsRejected",
       "theorem": "Krepi.Proofs.Ipc.Stp.callsRejected",
       "module": "Krepi.Proofs.Ipc.Stp",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecTests.Ipc.CyclesAccepted",
       "theorem": "Krepi.Proofs.Ipc.Stp.cyclesAccepted",
       "module": "Krepi.Proofs.Ipc.Stp",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecTests.Ipc.CyclesRejected",
@@ -5262,37 +5262,37 @@
       "name": "Krepi.SpecTests.Ipc.RepliesAccepted",
       "theorem": "Krepi.Proofs.Ipc.Stp.repliesAccepted",
       "module": "Krepi.Proofs.Ipc.Stp",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecTests.Ipc.RepliesRejected",
       "theorem": "Krepi.Proofs.Ipc.Stp.repliesRejected",
       "module": "Krepi.Proofs.Ipc.Stp",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecTests.Ipc.BadgesAccepted",
       "theorem": "Krepi.Proofs.Ipc.Stp.badgesAccepted",
       "module": "Krepi.Proofs.Ipc.Stp",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecTests.Ipc.BadgesRejected",
       "theorem": "Krepi.Proofs.Ipc.Stp.badgesRejected",
       "module": "Krepi.Proofs.Ipc.Stp",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecTests.Ipc.TransferAccepted",
       "theorem": "Krepi.Proofs.Ipc.Stp.transferAccepted",
       "module": "Krepi.Proofs.Ipc.Stp",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecTests.Ipc.TransferRejected",
       "theorem": "Krepi.Proofs.Ipc.Stp.transferRejected",
       "module": "Krepi.Proofs.Ipc.Stp",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecTests.Ipc.LendingAccepted",
@@ -5310,49 +5310,49 @@
       "name": "Krepi.SpecTests.Ipc.DeadlinesAccepted",
       "theorem": "Krepi.Proofs.Ipc.Stp.deadlinesAccepted",
       "module": "Krepi.Proofs.Ipc.Stp",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecTests.Ipc.DeadlinesRejected",
       "theorem": "Krepi.Proofs.Ipc.Stp.deadlinesRejected",
       "module": "Krepi.Proofs.Ipc.Stp",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecTests.Ipc.ClosureAccepted",
       "theorem": "Krepi.Proofs.Ipc.Stp.closureAccepted",
       "module": "Krepi.Proofs.Ipc.Stp",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecTests.Ipc.ClosureRejected",
       "theorem": "Krepi.Proofs.Ipc.Stp.closureRejected",
       "module": "Krepi.Proofs.Ipc.Stp",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecTests.Ipc.RevocationAccepted",
       "theorem": "Krepi.Proofs.Ipc.Stp.revocationAccepted",
       "module": "Krepi.Proofs.Ipc.Stp",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecTests.Ipc.RevocationRejected",
       "theorem": "Krepi.Proofs.Ipc.Stp.revocationRejected",
       "module": "Krepi.Proofs.Ipc.Stp",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecTests.Ipc.NoChangeAccepted",
       "theorem": "Krepi.Proofs.Ipc.Stp.noChangeAccepted",
       "module": "Krepi.Proofs.Ipc.Stp",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecTests.Ipc.NoChangeRejected",
       "theorem": "Krepi.Proofs.Ipc.Stp.noChangeRejected",
       "module": "Krepi.Proofs.Ipc.Stp",
-      "state": "planned"
+      "state": "proved"
     }
   ]
 }
