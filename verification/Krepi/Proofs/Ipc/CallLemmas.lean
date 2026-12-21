@@ -4,7 +4,7 @@ public import Krepi.SpecProperties.Ipc.Invariants
 import Mathlib.Util.CountHeartbeats
 import Krepi.Proofs.Ipc.IpcStateLemmas
 import Krepi.Proofs.Ipc.IpcDeliverLemmas
-import Krepi.Proofs.Ipc.EntryLemmas
+import Krepi.Proofs.Ipc.IpcEntryLemmas
 import Krepi.Proofs.Ipc.ComposedLemmas
 import Krepi.Proofs.Ipc.QueueLemmas
 import Krepi.Proofs.Ipc.CallFrameLemmas
@@ -46,7 +46,7 @@ theorem atOnce_all {s s' : State} {p : Party} {f : Found} {rv : Nat} {w : Words}
     (h : s.deliverAtOnce p f rv w t d now = .ok (s', r)) :
     s'.WellFormed ∧ s'.Holds ∧ (s.TransfersCommitted → s'.TransfersCommitted) := by
   obtain ⟨hc, href, hcall, -, hkr⟩ := party_facts hh hp
-  obtain ⟨s1, res, h1, h2, -⟩ := EntryLemmas.deliverAtOnce_ok h
+  obtain ⟨s1, res, h1, h2, -⟩ := IpcEntryLemmas.deliverAtOnce_ok h
   generalize hci : p.thread.slot.toNat = c at hc href hcall hkr hg h1 h2
   generalize hii : f.object.slot.toNat = i at hcyc hrv h2
   obtain ⟨hi, hrvc, hrb, hkR, hsR, ⟨x, o, hx, ho, hox, hog⟩, hsvR, -, hcallR⟩ :=
@@ -55,7 +55,7 @@ theorem atOnce_all {s s' : State} {p : Party} {f : Found} {rv : Nat} {w : Words}
   have hct : c < s.threads.length := hw.2.2.1 ▸ hc
   have hrt : rv < s.threads.length := hw.2.2.1 ▸ hrvc
   obtain ⟨v, hcaps, hlent⟩ := CallAtOnceLemmas.atOnce_ok h1 h2 hii hct hrt hrc hi
-  obtain ⟨caps', rh, th, ks, l, hDC, -, hs1, -⟩ := EntryLemmas.deliver_ok h1
+  obtain ⟨caps', rh, th, ks, l, hDC, -, hs1, -⟩ := IpcEntryLemmas.deliver_ok h1
   have hcaps' : s'.caps = caps' := by rw [hcaps, hs1]; rfl
   have hK : ThreadsKept s.table s'.table := by
     have := (deliver_frame h1).2.2.2
@@ -105,7 +105,7 @@ theorem queued_all {s s' : State} {p : Party} {f : Found} {hd : UInt64}
     s'.WellFormed ∧ s'.Holds ∧ (s.TransfersCommitted → s'.TransfersCommitted) := by
   obtain ⟨hc, -, hcall, -, hkr⟩ := party_facts hh hp
   have hie := lookupCall_lt hlook
-  obtain ⟨h1, -⟩ := EntryLemmas.queueCall_ok h
+  obtain ⟨h1, -⟩ := IpcEntryLemmas.queueCall_ok h
   generalize hci : p.thread.slot.toNat = c at hc hcall hkr hg h1
   generalize hii : f.object.slot.toNat = i at hcyc hrv hie h1
   have hi : i < s.endpoints.length := by rw [hw.2.1]; exact hie
@@ -144,7 +144,7 @@ theorem call_all {s s' : State} (hw : s.WellFormed) (hh : s.Holds) (h : State.St
   have hm := ComposedLemmas.step_moves h
   have hroot := (hm.projects hh.1).2
   obtain ⟨p, hd, w, d, x, sv, now, r, hp, hc⟩ := h
-  obtain ⟨f, src, t, -, hlook, hg, hcyc, -, hout⟩ := EntryLemmas.call_ok hc
+  obtain ⟨f, src, t, -, hlook, hg, hcyc, -, hout⟩ := IpcEntryLemmas.call_ok hc
   rcases hout with ⟨-, rfl⟩ | ⟨-, -, -, ⟨rv, hrv, -, hA⟩ | ⟨hrv, hB⟩⟩
   · exact ⟨hw, hh, id⟩
   · exact atOnce_all hw hh hp hg hcyc hrv hm.shape hroot hA

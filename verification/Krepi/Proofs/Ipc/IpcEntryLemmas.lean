@@ -31,7 +31,7 @@ Mathlib is imported so that the gate counts the heartbeats of each theorem.
 
 @[expose] public section
 
-namespace Krepi.Proofs.Ipc.EntryLemmas
+namespace Krepi.Proofs.Ipc.IpcEntryLemmas
 
 open Krepi.Spec.Ipc
 open Krepi.Spec.Objects (ObjectRef)
@@ -444,4 +444,4 @@ theorem drainStep_ok {s s' : State} {ep : ObjectRef} {now : UInt64} {r : DrainRe
         simp only [hrv, hfst, hsc, exc_pure_ok, Prod.mk.injEq] at h
         exact Or.inr (Or.inr (Or.inr ⟨rfl, rfl, rfl, h.1.symm, h.2.symm⟩))
 
-end Krepi.Proofs.Ipc.EntryLemmas
+end Krepi.Proofs.Ipc.IpcEntryLemmas

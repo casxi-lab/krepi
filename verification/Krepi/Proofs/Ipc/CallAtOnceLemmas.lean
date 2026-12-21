@@ -5,7 +5,7 @@ import Mathlib.Util.CountHeartbeats
 public import Krepi.Proofs.Ipc.CallFrameLemmas
 public import Krepi.Proofs.Ipc.IpcDeliverLemmas
 import Krepi.Proofs.Ipc.IpcStateLemmas
-import Krepi.Proofs.Ipc.EntryLemmas
+import Krepi.Proofs.Ipc.IpcEntryLemmas
 import Krepi.Proofs.Ipc.QueueLemmas
 import Krepi.Proofs.Ipc.CallQueueLemmas
 import Krepi.Proofs.Ipc.EndQueuedLemmas

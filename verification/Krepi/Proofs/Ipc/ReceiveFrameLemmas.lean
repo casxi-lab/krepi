@@ -5,7 +5,7 @@ import Mathlib.Util.CountHeartbeats
 public import Krepi.Proofs.Ipc.IpcDeliverLemmas
 import Krepi.Proofs.Ipc.IpcStateLemmas
 import Krepi.Proofs.Ipc.QueueLemmas
-import Krepi.Proofs.Ipc.WalkLemmas
+import Krepi.Proofs.Ipc.IpcWalkLemmas
 import Krepi.Proofs.Ipc.EndQueuedLemmas
 import Krepi.Proofs.Ipc.CallFrameLemmas
 import Krepi.Proofs.BudgetLedger.StateLemmas
@@ -165,7 +165,7 @@ theorem edges_keep {s s' : State} (hK : ThreadsKept s.table s'.table)
       ((s.replyAt x).call ≠ .none → (s'.waitAt x).source = (s.waitAt x).source))
     (hA : s.Acyclic) : s'.Acyclic := by
   obtain ⟨hcap, href, -, hlive, -⟩ := reads_of_threadsKept hK
-  refine WalkLemmas.acyclic_mono hcap href (fun u => Or.inr ?_) hA
+  refine IpcWalkLemmas.acyclic_mono hcap href (fun u => Or.inr ?_) hA
   unfold State.walkStep State.edge? State.callEndpoint?
   rw [hlive]
   obtain ⟨h1, h2⟩ := hx u.slot.toNat

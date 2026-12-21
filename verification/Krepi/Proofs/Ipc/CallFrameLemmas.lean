@@ -5,7 +5,7 @@ import Mathlib.Util.CountHeartbeats
 public import Krepi.Proofs.Ipc.IpcDeliverLemmas
 import Krepi.Proofs.Ipc.IpcStateLemmas
 import Krepi.Proofs.Ipc.IpcLedgerLemmas
-import Krepi.Proofs.Ipc.WalkLemmas
+import Krepi.Proofs.Ipc.IpcWalkLemmas
 import Krepi.Proofs.Ipc.CallWalkLemmas
 import Krepi.Proofs.Capabilities.CapTableLemmas
 import Krepi.Proofs.Capabilities.CloseLemmas
@@ -314,8 +314,8 @@ theorem acyclic (hf : CallFrame s s' c i) (hA : s.Acyclic) {P : ObjectRef}
     · simp [State.checkCycle, hrr, hB] at hcyc
   have hPref : s.threadRef c = P := hPc ▸ (resolveThread_ok (liveThread_iff.1 hP)).2.2.1
   refine CallWalkLemmas.acyclic_edge hA hcap href hP
-    (WalkLemmas.walkStep_eq_none.2 fun _ => hPc ▸ hn) ?_ (fun t ht => ?_) hB hr
-  · refine WalkLemmas.walkStep_eq_some.2 ⟨by rw [hlive]; exact hP, ?_, ?_⟩
+    (IpcWalkLemmas.walkStep_eq_none.2 fun _ => hPc ▸ hn) ?_ (fun t ht => ?_) hB hr
+  · refine IpcWalkLemmas.walkStep_eq_some.2 ⟨by rw [hlive]; exact hP, ?_, ?_⟩
     · rw [hPc]; exact hf.callC
     · rw [hPc, hf.sourceC, hf.bound]
   · unfold State.walkStep

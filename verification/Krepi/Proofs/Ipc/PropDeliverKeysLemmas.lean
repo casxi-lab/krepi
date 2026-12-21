@@ -4,7 +4,7 @@ public import Krepi.SpecProperties.Ipc.Properties
 import Mathlib.Util.CountHeartbeats
 public import Krepi.Proofs.Ipc.PropKeysLemmas
 public import Krepi.Proofs.Ipc.PropBadgeLemmas
-import Krepi.Proofs.Ipc.EntryLemmas
+import Krepi.Proofs.Ipc.IpcEntryLemmas
 import Krepi.Proofs.Ipc.IpcStateLemmas
 import Krepi.Proofs.Ipc.IpcLedgerLemmas
 import Krepi.Proofs.Ipc.PropStepLemmas
@@ -102,7 +102,7 @@ theorem deliverCaps_so {c c' : Krepi.Spec.Capabilities.State} {procOf : EntryRef
     {ks : List Krepi.Spec.Capabilities.Key} (hz : Capabilities.CapWritesLemmas.ZeroRecords c)
     (h : deliverCaps c procOf rp cr slots g tr = .ok (c', rh, th, ks)) :
     Krepi.Spec.Capabilities.State.SameOutside ks c c' := by
-  obtain ⟨c1, h1, ⟨-, rfl, -, rfl⟩ | ⟨q, c2, res, -, h2, h3, rfl⟩⟩ := EntryLemmas.deliverCaps_ok h
+  obtain ⟨c1, h1, ⟨-, rfl, -, rfl⟩ | ⟨q, c2, res, -, h2, h3, rfl⟩⟩ := IpcEntryLemmas.deliverCaps_ok h
   · exact Capabilities.CapWritesLemmas.install_so h1
   · have s1 := Capabilities.CapWritesLemmas.install_so h1
     have s2 := reserve_so h2
@@ -122,7 +122,7 @@ theorem deliver_so {c r : Nat} {cr rp : ObjectRef} {slots : UInt64 × UInt64} {b
     (h : s.deliver c cr r rp slots badge words tr = .ok (t, res)) :
     State.SameOutside K s t ∧ t.dispatch = s.dispatch ∧
       ∀ x, (t.ledger.state.recordAt x).cls = (s.ledger.state.recordAt x).cls := by
-  obtain ⟨caps', rh, th, ks, l, h1, h2, rfl, -⟩ := EntryLemmas.deliver_ok h
+  obtain ⟨caps', rh, th, ks, l, h1, h2, rfl, -⟩ := IpcEntryLemmas.deliver_ok h
   have hks : ∀ k ∈ ks, Key.caps k ∈ K := fun k hk => hK _ (by simp [State.deliverKeys, h1, hk])
   have hc' : Key.thread c ∈ K := hK _ (by simp [State.deliverKeys])
   have hr' : Key.thread r ∈ K := hK _ (by simp [State.deliverKeys])
@@ -142,7 +142,7 @@ theorem deliverAtOnce_so {p : Party} {f : Found} {rv : Nat} {w : Words} {tr : Op
       k ∈ K)
     (he : Key.endpoint f.object.slot.toNat ∈ K) (hch : ∀ k ∈ s.chargeKeys, k ∈ K)
     (h : s.deliverAtOnce p f rv w tr d now = .ok (t, ret)) : State.SameOutside K s t := by
-  obtain ⟨s1, res, h1, h2, -⟩ := EntryLemmas.deliverAtOnce_ok h
+  obtain ⟨s1, res, h1, h2, -⟩ := IpcEntryLemmas.deliverAtOnce_ok h
   obtain ⟨hs1, hd, hcls⟩ := deliver_so hz rfl hrv hK h1
   have hc1 : ChargeOk s1 K := chargeOk_congr (chargeOk_of hw hch) hd hcls
   have hc : Key.thread p.thread.slot.toNat ∈ K := hK _ (by simp [State.deliverKeys])
@@ -157,7 +157,7 @@ theorem queueCall_so {p : Party} {f : Found} {w : Words} {tr : Option QueuedTran
     State.SameOutside (.thread p.thread.slot.toNat :: .endpoint f.object.slot.toNat ::
       .thread (s.endpointAt f.object.slot.toNat).bound.slot.toNat ::
       (s.endpointAt f.object.slot.toNat).last.toList.map .thread ++ s.chargeKeys) s t := by
-  obtain ⟨h, -⟩ := EntryLemmas.queueCall_ok h
+  obtain ⟨h, -⟩ := IpcEntryLemmas.queueCall_ok h
   unfold State.sourceReady at h
   simp only [State.pushQueue, State.begin, State.modifyWait, State.modifyReply,
     modifyThread_endpointAt] at h
@@ -172,15 +172,15 @@ theorem call_so {p : Party} {hd : UInt64} {w : Words} {d : UInt64} {x : Option T
     (hz : Capabilities.CapWritesLemmas.ZeroRecords s.caps) (h : s.call p hd w d x sv now = .ok (t, r)) :
     State.SameOutside (s.callKeys p hd w d x sv now) s t := by
   obtain ⟨f, src, tr, -, hl, -, -, ht, ⟨-, rfl⟩ | ⟨-, -, -, ⟨rv, hrv, -, h'⟩ | ⟨hrv, h'⟩⟩⟩ :=
-    EntryLemmas.call_ok h
+    IpcEntryLemmas.call_ok h
   · exact so_refl
-  · obtain ⟨-, -, -, -, rfl⟩ := EntryLemmas.deliverAtOnce_ok h'
+  · obtain ⟨-, -, -, -, rfl⟩ := IpcEntryLemmas.deliverAtOnce_ok h'
     unfold State.callKeys; rw [h, hl]; simp only [hrv, ht, Except.toOption, Option.join_some]
     have := shaped_endpointAt hw f.object.slot.toNat
     simp only [Endpoint.shaped, hrv, Option.all_some, Bool.and_eq_true, decide_eq_true_eq] at this
     exact deliverAtOnce_so hw hz (Nat.lt_trans this.2 (Krepi.Proofs.BudgetLedger.threadCapacity_lt _))
       (fun k hk => by simp [hk]) (by simp) (fun k hk => by simp [hk]) h'
-  · obtain ⟨-, rfl⟩ := EntryLemmas.queueCall_ok h'
+  · obtain ⟨-, rfl⟩ := IpcEntryLemmas.queueCall_ok h'
     unfold State.callKeys; rw [h, hl]; simp only [hrv]
     exact queueCall_so hw h'
 
@@ -198,7 +198,7 @@ theorem blockReceive_so {p : Party} {f : Found} {d now : UInt64} {slots : UInt64
     {ret : ReceiveReturn} (hc : ChargeOk s K) (hr : Key.thread p.thread.slot.toNat ∈ K)
     (he : Key.endpoint f.object.slot.toNat ∈ K) (h : s.blockReceive p f d slots now = .ok (t, ret)) :
     State.SameOutside K s t := by
-  obtain ⟨h, -⟩ := EntryLemmas.blockReceive_ok h
+  obtain ⟨h, -⟩ := IpcEntryLemmas.blockReceive_ok h
   exact so_trans (so_trans (so_trans (so_endpoint he) (so_thread hr)) (so_thread hr))
     (block_so (chargeOk_congr hc rfl fun _ => rfl) hr h)
 
@@ -211,7 +211,7 @@ theorem deliverQueued_so {p : Party} {f : Found} {c : Nat} {slots : UInt64 × UI
     State.SameOutside (.endpoint f.object.slot.toNat :: s.endQueuedKeys c ++
       s.deliverKeys c (s.threadRef c) p.thread.slot.toNat p.process slots (s.replyAt c).transfer ++
       s.chargeKeys) s t := by
-  obtain ⟨s1, res, h1, h2, -⟩ := EntryLemmas.deliverQueued_ok h
+  obtain ⟨s1, res, h1, h2, -⟩ := IpcEntryLemmas.deliverQueued_ok h
   obtain ⟨a, b, e, -, -, g⟩ := PropStepLemmas.unlinkQueue_frame s f.object.slot.toNat c
   have hdk : (s.unlinkQueue f.object.slot.toNat c).deliverKeys c (s.threadRef c) p.thread.slot.toNat
       p.process slots (s.replyAt c).transfer =
@@ -244,7 +244,7 @@ theorem takeCall_so {s0 : State} {p : Party} {f : Found} {d now : UInt64} {slots
       (by simp [State.takeCallKeys]) (by simp [State.takeCallKeys]) h
   | succ m ih =>
     intro s l ht h
-    rcases EntryLemmas.takeCall_ok h with ⟨hn, h⟩ | ⟨m', c, hm, hc, ⟨hck, h⟩ | ⟨e, hck, h⟩⟩
+    rcases IpcEntryLemmas.takeCall_ok h with ⟨hn, h⟩ | ⟨m', c, hm, hc, ⟨hck, h⟩ | ⟨e, hck, h⟩⟩
     · have hf : (s.endpointAt f.object.slot.toNat).first = none := hn.resolve_left (by omega)
       unfold State.takeCallKeys; simp only [hf]
       exact blockReceive_so (hco s l ht _ fun k hk => by simp [hk]) (by simp) (by simp) h
@@ -263,7 +263,7 @@ theorem receive_so {p : Party} {hd d rs ts : UInt64} {sv : Bool} {now : UInt64} 
     (hw : s.WellFormed) (hh : s.Holds) (hz : Capabilities.CapWritesLemmas.ZeroRecords s.caps)
     (h : s.receive p hd d rs ts sv now = .ok (t, r)) :
     State.SameOutside (s.receiveKeys p hd d rs ts sv now) s t := by
-  obtain ⟨f, hf, ⟨-, rfl⟩ | ⟨hp, hs, -, h'⟩⟩ := EntryLemmas.receive_ok h
+  obtain ⟨f, hf, ⟨-, rfl⟩ | ⟨hp, hs, -, h'⟩⟩ := IpcEntryLemmas.receive_ok h
   · exact so_refl
   · unfold State.receiveKeys; rw [h, hf]; simp only [hp, hs]
     exact takeCall_so hw hz _ s _ (PropBadgeLemmas.taken_init hw hh) h'

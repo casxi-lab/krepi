@@ -3,7 +3,7 @@ module
 public import Krepi.SpecProperties.Ipc.Invariants
 import Mathlib.Util.CountHeartbeats
 public import Krepi.Proofs.Ipc.IpcStateLemmas
-import Krepi.Proofs.Ipc.WalkLemmas
+import Krepi.Proofs.Ipc.IpcWalkLemmas
 
 /-!
 # IPC: the walk after a new call edge
@@ -83,7 +83,7 @@ theorem walkEnds_of_mem {s : State} : ∀ {n : Nat} {t u : ObjectRef}, u ∈ ste
         | zero => simp [State.walkEnds, hs] at h
         | succ m =>
           simp only [State.walkEnds, hs] at h
-          exact WalkLemmas.walkEnds_succ h
+          exact IpcWalkLemmas.walkEnds_succ h
 
 /-- The threads from which a walk that ends steps are distinct. -/
 theorem steps_nodup {s : State} : ∀ {n : Nat} {t : ObjectRef}, s.walkEnds n t = true →
@@ -141,7 +141,7 @@ theorem walkEnds_le {s : State} {n : Nat} {t : ObjectRef} {A : List Nat}
     have := List.Nodup.length_le_of_subset hmap (fun x hx => by
       obtain ⟨u, hu, rfl⟩ := List.mem_map.1 hx; exact hA u hu)
     simpa using this
-  exact WalkLemmas.walkEnds_mono_le hlen (walkEnds_steps h)
+  exact IpcWalkLemmas.walkEnds_mono_le hlen (walkEnds_steps h)
 
 /-- A walk that ends ends within the thread capacity. -/
 theorem walkEnds_cap {s : State} {n : Nat} {t : ObjectRef} (h : s.walkEnds n t = true) :
@@ -187,7 +187,7 @@ theorem acyclic_edge {s s' : State} {P B : ObjectRef} (hA : s.Acyclic)
         simp only [State.walkEnds, hst t htP, hs]
         simp only [State.reaches, hs, Bool.or_eq_true, beq_iff_eq] at hrt
         rcases hrt with rfl | hrt
-        · exact WalkLemmas.walkEnds_mono_le (by omega) hm
+        · exact IpcWalkLemmas.walkEnds_mono_le (by omega) hm
         · exact ih t' m hrt hm
   have hc : P.slot.toNat < s.threadCapacity := lt_of_liveThread hP
   have hPref : s.threadRef P.slot.toNat = P := (resolveThread_ok (liveThread_iff.1 hP)).2.2.1
@@ -215,9 +215,9 @@ theorem acyclic_edge {s s' : State} {P B : ObjectRef} (hA : s.Acyclic)
   rw [hcap, href]
   have hN : s'.walkEnds (s.threadCapacity + (s.walkBound + 1)) (s.threadRef j) = true := by
     by_cases htP : s.threadRef j = P
-    · rw [htP]; exact WalkLemmas.walkEnds_mono_le (by omega) hBs'
+    · rw [htP]; exact IpcWalkLemmas.walkEnds_mono_le (by omega) hBs'
     · cases hrt : s.reaches P s.threadCapacity (s.threadRef j)
-      · exact WalkLemmas.walkEnds_mono_le (by omega) ((hfol _ _ htP hrt).trans (hA j hj))
+      · exact IpcWalkLemmas.walkEnds_mono_le (by omega) ((hfol _ _ htP hrt).trans (hA j hj))
       · exact hreach _ _ _ hrt hBs'
   have := walkEnds_cap hN
   rwa [hcap] at this

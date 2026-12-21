@@ -15,8 +15,8 @@ the input that it rejects.
 Every theorem here is proved: each test is a closed proposition, which the
 kernel decides by evaluation (`decide +kernel`); a local instance decides the
 equality of two `Except` values, which the tests compare. Every test starts
-from the literal states of `Krepi.Proofs.Ipc.StpFixtureLemmas`: the fixture,
-and for `CyclesAccepted`, `CyclesRejected`, `LendingAccepted` and
+from the literal states of `Krepi.Proofs.Ipc.StpFixtureLemmas`: the two
+fixtures, and for `CyclesAccepted`, `CyclesRejected`, `LendingAccepted` and
 `LendingRejected` the states after the endpoints that their cases create and
 after each link of the chain of nested calls, each checked there by a
 decision of its own. No proof module imports this one; lemmas that several

@@ -3,14 +3,14 @@ module
 public import Krepi.SpecProperties.Ipc.Invariants
 import Mathlib.Util.CountHeartbeats
 public import Krepi.Proofs.Ipc.EndQueuedLemmas
-public import Krepi.Proofs.Ipc.EntryLemmas
+public import Krepi.Proofs.Ipc.IpcEntryLemmas
 
 /-!
 # IPC: the end of a delivered call
 
 The withdrawal of a chain keeps every invariant and forgets every loan to
 the thread it starts from (`withdrawChain_keeps`, which `reply` uses too);
-the writes after it (`EntryLemmas.endTail`) keep them on a state where no
+the writes after it (`IpcEntryLemmas.endTail`) keep them on a state where no
 loan names the server (`endTail_keeps`); so the end of a delivered call,
 which `settle`, `reply_deleted` and `drain_step` make, keeps them
 (`endDelivered_keeps`).
@@ -28,7 +28,7 @@ open Krepi.Proofs.Ipc.IpcStateLemmas
 open Krepi.Proofs.Ipc.IpcLedgerLemmas
 open Krepi.Proofs.Ipc.QueueLemmas
 open Krepi.Proofs.Ipc.EndQueuedLemmas
-open Krepi.Proofs.Ipc.EntryLemmas (endTail endDelivered_ok)
+open Krepi.Proofs.Ipc.IpcEntryLemmas (endTail endDelivered_ok)
 
 /-! ## The withdrawal -/
 

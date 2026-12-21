@@ -9,7 +9,7 @@ public import Krepi.Proofs.Ipc.EndDeliveredLemmas
 # IPC: `settle`, `reply_deleted` and `drain_step`
 
 Each of the three entries ends at most one wait: a queued call, a delivered
-call or a receive (`EntryLemmas.settle_ok`, `replyDeleted_ok`,
+call or a receive (`IpcEntryLemmas.settle_ok`, `replyDeleted_ok`,
 `drainStep_ok`), so each keeps the well-formed state, `State.Holds` and the
 committed transfers by the lemmas of the three ends (`settle_keeps`,
 `replyDeleted_keeps`, `drainStep_keeps`).
@@ -24,7 +24,7 @@ namespace Krepi.Proofs.Ipc.SettleLemmas
 open Krepi.Spec.Ipc
 open Krepi.Proofs.Ipc.IpcStateLemmas
 open Krepi.Proofs.Ipc.QueueLemmas
-open Krepi.Proofs.Ipc.EntryLemmas (settle_ok replyDeleted_ok drainStep_ok)
+open Krepi.Proofs.Ipc.IpcEntryLemmas (settle_ok replyDeleted_ok drainStep_ok)
 open Krepi.Proofs.Ipc.EndQueuedLemmas (endQueued_keeps)
 open Krepi.Proofs.Ipc.EndReceiveLemmas (endReceive_keeps)
 open Krepi.Proofs.Ipc.EndDeliveredLemmas (endDelivered_keeps)

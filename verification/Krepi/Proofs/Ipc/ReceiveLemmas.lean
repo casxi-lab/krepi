@@ -4,7 +4,7 @@ public import Krepi.SpecProperties.Ipc.Invariants
 import Mathlib.Util.CountHeartbeats
 public import Krepi.Proofs.Ipc.ReceiveFrameLemmas
 import Krepi.Proofs.Ipc.IpcStateLemmas
-import Krepi.Proofs.Ipc.EntryLemmas
+import Krepi.Proofs.Ipc.IpcEntryLemmas
 import Krepi.Proofs.Ipc.QueueLemmas
 import Krepi.Proofs.Ipc.EndQueuedLemmas
 import Krepi.Proofs.Ipc.CallFrameLemmas
@@ -80,7 +80,7 @@ theorem takeCall_all {p : Party} {f : Found} {d now : UInt64} {sl : UInt64 × UI
   induction n with
   | zero =>
     intro s s' ret hw hh hR hn h
-    rcases EntryLemmas.takeCall_ok h with ⟨-, hb⟩ | ⟨m, c, hm, -⟩
+    rcases IpcEntryLemmas.takeCall_ok h with ⟨-, hb⟩ | ⟨m, c, hm, -⟩
     · refine ReceiveStepLemmas.blockReceive_all hw hh hR hx ?_ hb
       rw [(queueOk_of_linked (hh.2.2.1.1 _ hR.lt)).first,
         List.eq_nil_of_length_eq_zero (Nat.le_zero.1 hn)]
@@ -88,7 +88,7 @@ theorem takeCall_all {p : Party} {f : Found} {d now : UInt64} {sl : UInt64 × UI
     · exact absurd hm (by omega)
   | succ n ih =>
     intro s s' ret hw hh hR hn h
-    rcases EntryLemmas.takeCall_ok h with ⟨h0, hb⟩ | ⟨m, c, hm, hfst, ⟨-, hd⟩ | ⟨e, -, ht⟩⟩
+    rcases IpcEntryLemmas.takeCall_ok h with ⟨h0, hb⟩ | ⟨m, c, hm, hfst, ⟨-, hd⟩ | ⟨e, -, ht⟩⟩
     · exact ReceiveStepLemmas.blockReceive_all hw hh hR hx (h0.resolve_left (by omega)) hb
     · exact ReceiveStepLemmas.deliverQueued_all hw hh hR hfst hd
     · obtain rfl : n = m := by omega
@@ -106,7 +106,7 @@ theorem receive_all {s s' : State} (hw : s.WellFormed) (hh : s.Holds)
     (h : State.Step .receive s s') :
     s'.WellFormed ∧ s'.Holds ∧ (s.TransfersCommitted → s'.TransfersCommitted) := by
   obtain ⟨p, hd, d, rs, ts, sv, now, r, hp, h⟩ := h
-  obtain ⟨f, hf, ⟨-, rfl⟩ | ⟨-, -, -, ht⟩⟩ := EntryLemmas.receive_ok h
+  obtain ⟨f, hf, ⟨-, rfl⟩ | ⟨-, -, -, ht⟩⟩ := IpcEntryLemmas.receive_ok h
   · exact ⟨hw, hh, id⟩
   obtain ⟨hl, hb, hsv⟩ := receiveChecks_ok hf
   obtain ⟨hi, hx⟩ := lookup_facts hl

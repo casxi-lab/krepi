@@ -2,7 +2,7 @@ module
 
 public import Krepi.SpecProperties.Ipc.Properties
 import Mathlib.Util.CountHeartbeats
-public import Krepi.Proofs.Ipc.EntryLemmas
+public import Krepi.Proofs.Ipc.IpcEntryLemmas
 public import Krepi.Proofs.Ipc.QueueLemmas
 public import Krepi.Proofs.Ipc.PropStepLemmas
 import Krepi.Proofs.Ipc.IpcStateLemmas
@@ -100,8 +100,8 @@ theorem deliverAtOnce_results {s s' : State} {p : Party} {f : Found} {r : Nat} {
     {t : Option QueuedTransfer} {d now : UInt64} {ret : CallReturn}
     (h : s.deliverAtOnce p f r w t d now = .ok (s', ret)) (hr : r < s.threads.length) :
     ∃ rh th, (s'.threadAt r).results = some (.received rh f.badge w th) := by
-  obtain ⟨s1, res, h1, h2, -⟩ := EntryLemmas.deliverAtOnce_ok h
-  obtain ⟨caps', rh, th, ks, l, -, -, rfl, rfl⟩ := EntryLemmas.deliver_ok h1
+  obtain ⟨s1, res, h1, h2, -⟩ := IpcEntryLemmas.deliverAtOnce_ok h
+  obtain ⟨caps', rh, th, ks, l, -, -, rfl, rfl⟩ := IpcEntryLemmas.deliver_ok h1
   refine ⟨rh, th, ?_⟩
   obtain ⟨s2, hs2, rfl⟩ := IpcLedgerLemmas.block_ok h2
   rw [PropStepLemmas.results_modifyThread_of _ _ (f := fun t => { t with run := .blocked })
@@ -116,7 +116,7 @@ theorem queueCall_reply {s s' : State} {p : Party} {f : Found} {w : Words}
     (h : s.queueCall p f w t d now = .ok (s', ret)) (hc : p.thread.slot.toNat < s.threads.length) :
     (s'.replyAt p.thread.slot.toNat).call = .queued ∧ (s'.replyAt p.thread.slot.toNat).badge = f.badge ∧
       (s'.replyAt p.thread.slot.toNat).words = w := by
-  obtain ⟨h, -⟩ := EntryLemmas.queueCall_ok h
+  obtain ⟨h, -⟩ := IpcEntryLemmas.queueCall_ok h
   obtain ⟨s2, hs2, rfl⟩ := IpcLedgerLemmas.block_ok h
   rw [PropStepLemmas.replyAt_modifyThread_of _ _ (f := fun t => { t with run := .blocked })
     (fun _ => rfl)]
@@ -259,17 +259,17 @@ theorem takeCall_badge {s s' : State} {p : Party} {f : Found} {d now : UInt64}
   induction n with
   | zero =>
     intro t l _ h
-    rcases EntryLemmas.takeCall_ok h with ⟨-, h⟩ | ⟨m, c, hm, -⟩
-    · cases (EntryLemmas.blockReceive_ok h).2
+    rcases IpcEntryLemmas.takeCall_ok h with ⟨-, h⟩ | ⟨m, c, hm, -⟩
+    · cases (IpcEntryLemmas.blockReceive_ok h).2
     · cases hm
   | succ m ih =>
     intro t l ht h
-    rcases EntryLemmas.takeCall_ok h with ⟨-, h⟩ | ⟨m', c, hm, hc, ⟨-, h⟩ | ⟨e, -, h⟩⟩
-    · cases (EntryLemmas.blockReceive_ok h).2
+    rcases IpcEntryLemmas.takeCall_ok h with ⟨-, h⟩ | ⟨m', c, hm, hc, ⟨-, h⟩ | ⟨e, -, h⟩⟩
+    · cases (IpcEntryLemmas.blockReceive_ok h).2
     · obtain ⟨l', rfl⟩ := taken_head ht hc
       obtain ⟨hq, hcall, -, hrep, -⟩ := ht.mem c (by simp)
-      obtain ⟨s1, res, h1, h2, h3⟩ := EntryLemmas.deliverQueued_ok h
-      obtain ⟨caps', rh', th', ks, l1, -, -, rfl, rfl⟩ := EntryLemmas.deliver_ok h1
+      obtain ⟨s1, res, h1, h2, h3⟩ := IpcEntryLemmas.deliverQueued_ok h
+      obtain ⟨caps', rh', th', ks, l1, -, -, rfl, rfl⟩ := IpcEntryLemmas.deliver_ok h1
       simp only [ReceiveReturn.results.injEq, Results.received, Results.mk.injEq] at h3
       obtain ⟨-, -, hth, -⟩ := IpcLedgerLemmas.requeue_frame h2
       have hu := (PropStepLemmas.unlinkQueue_frame t f.object.slot.toNat c).2.2.2.1

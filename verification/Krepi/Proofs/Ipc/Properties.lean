@@ -3,7 +3,7 @@ module
 public import Krepi.SpecProperties.Ipc.Properties
 import Mathlib.Util.CountHeartbeats
 import Krepi.Proofs.Ipc.ComposedLemmas
-import Krepi.Proofs.Ipc.EntryLemmas
+import Krepi.Proofs.Ipc.IpcEntryLemmas
 import Krepi.Proofs.Ipc.IpcStateLemmas
 import Krepi.Proofs.Ipc.IpcLedgerLemmas
 import Krepi.Proofs.Ipc.PropStepLemmas
@@ -23,11 +23,13 @@ Every theorem here is proved, from the lemmas of
 `Krepi.Proofs.Ipc.PropBadgeLemmas` (where a delivered badge comes from),
 `Krepi.Proofs.Ipc.PropKeysLemmas` and
 `Krepi.Proofs.Ipc.PropDeliverKeysLemmas` (the writes of each entry stay
-within its keys). No proof module imports this one; lemmas that several
-proof modules share go into modules of their own that hold no registered
-theorem. Mathlib is imported so
-that the gate counts the heartbeats of each theorem. No feature document
-covers the component, so the theorems name no feature ID.
+within its keys), with the decompositions of the entries in
+`Krepi.Proofs.Ipc.IpcEntryLemmas` and, for `loansKeepBudgets`, the moves of
+the ledger layer in `Krepi.Proofs.Ipc.ComposedLemmas`. No proof module
+imports this one; lemmas that several proof modules share go into modules
+of their own that hold no registered theorem. Mathlib is imported so that
+the gate counts the heartbeats of each theorem. No feature document covers
+the component, so the theorems name no feature ID.
 -/
 
 namespace Krepi.Proofs.Ipc.Properties
@@ -52,7 +54,7 @@ public theorem walkBounded : WalkBounded := fun s n t => by
 public theorem drainTerminates : DrainTerminates := by
   intro s s' ep now hr h
   refine ⟨?_, measure_le s _⟩
-  obtain ⟨i, hi, hc⟩ := EntryLemmas.drainStep_ok h
+  obtain ⟨i, hi, hc⟩ := IpcEntryLemmas.drainStep_ok h
   obtain rfl := resolveEndpoint_slot hi
   simp only [drainReady, Bool.and_eq_true] at hr
   obtain ⟨⟨hrv, hfst⟩, hsc⟩ := hr
@@ -92,14 +94,14 @@ public theorem outcomesFinal : OutcomesFinal := by
     have : ((s.replyAt i).call == .delivered && (s.replyAt i).generation == g) = false := by
       rcases hc with hc | hc <;> simp [hc]
     simp only [this, Bool.false_eq_true, ↓reduceIte]
-  · obtain ⟨i, -, hc⟩ := EntryLemmas.drainStep_ok h
+  · obtain ⟨i, -, hc⟩ := IpcEntryLemmas.drainStep_ok h
     rcases hc with ⟨_, _, _, h⟩ | ⟨_, _, _, _, h⟩ | ⟨_, _, _, _, _, h⟩ | ⟨-, -, -, h, -⟩ <;>
       first | exact h | cases h
 
 /-- Proves `RepliesOneShot`. -/
 public theorem repliesOneShot : RepliesOneShot := by
   refine ⟨fun s s' p hd w now r h => ?_, fun s s' t o now i hi hd h => ?_, fun s s' c g now h => ?_⟩
-  · obtain ⟨f, s1, caps', hf, hc, -, h1, h2, rfl, -⟩ := EntryLemmas.reply_ok h
+  · obtain ⟨f, s1, caps', hf, hc, -, h1, h2, rfl, -⟩ := IpcEntryLemmas.reply_ok h
     obtain ⟨-, -, hth, -⟩ := IpcLedgerLemmas.withdrawChain_frame h1
     have hl : f.object.slot.toNat < s1.threads.length :=
       hth ▸ lt_length (Or.inl (by rw [hc]; simp))
@@ -112,14 +114,14 @@ public theorem repliesOneShot : RepliesOneShot := by
     · simp only [State.enqueue, modifyThread_caps, Krepi.Spec.Capabilities.State.lookupFor, he]; rfl
     · simp only [replyAt_enqueue, mk_replyAt, g2, e1]
     · simp only [replyAt_enqueue, mk_replyAt, g1]
-  · obtain ⟨i', hi', hc⟩ := EntryLemmas.settle_ok h
+  · obtain ⟨i', hi', hc⟩ := IpcEntryLemmas.settle_ok h
     rw [hi] at hi'; cases hi'
     rcases hc with ⟨hq, -⟩ | ⟨-, hd', -⟩ | ⟨hn, -⟩ | ⟨hn, -⟩
     · rw [hd] at hq; cases hq
     · exact (endDelivered_facts hd' (by rw [hd]; simp)).2.2.2.2
     · rw [hd] at hn; cases hn
     · rw [hd] at hn; cases hn
-  · rcases EntryLemmas.replyDeleted_ok h with ⟨-, hr⟩ | ⟨i, hi, hd, hg, he, -⟩
+  · rcases IpcEntryLemmas.replyDeleted_ok h with ⟨-, hr⟩ | ⟨i, hi, hd, hg, he, -⟩
     · cases hr
     · obtain ⟨rfl, -⟩ := resolveThread_ok hi
       rw [(endDelivered_facts he (by rw [hd]; simp)).2.2.2.2, hg]
@@ -131,7 +133,7 @@ public theorem badgesFromCapability : BadgesFromCapability := by
     fun s s' p hd d rs ts sv now rh b w th hw hh hp h => ?_⟩
   · obtain ⟨hpass, hsv⟩ := PropBadgeLemmas.call_blocked h
     obtain ⟨f', src', t, -, hl', -, -, -, ⟨hps, -⟩ | ⟨-, -, -, ⟨rv, hrv, -, h'⟩ | ⟨hrv, -⟩⟩⟩ :=
-      EntryLemmas.call_ok h
+      IpcEntryLemmas.call_ok h
     · rcases hps with hps | hps <;> simp_all
     · rw [hl] at hl'; cases hl'
       rw [hr] at hrv; cases hrv
@@ -141,7 +143,7 @@ public theorem badgesFromCapability : BadgesFromCapability := by
     · rw [hl] at hl'; cases hl'; rw [hr] at hrv; cases hrv
   · obtain ⟨hpass, hsv⟩ := PropBadgeLemmas.call_blocked h
     obtain ⟨f', src', t, -, hl', -, -, -, ⟨hps, -⟩ | ⟨-, -, -, ⟨rv, hrv, -, h'⟩ | ⟨hrv, h'⟩⟩⟩ :=
-      EntryLemmas.call_ok h
+      IpcEntryLemmas.call_ok h
     · rcases hps with hps | hps <;> simp_all
     · rw [hl] at hl'; cases hl'; rw [hr] at hrv; cases hrv
     · rw [hl] at hl'; cases hl'

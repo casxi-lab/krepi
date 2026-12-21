@@ -14,7 +14,7 @@ import Krepi.Proofs.Capabilities.CloseLemmas
 
 The replier of a reply that passes its checks is the server of the call
 that its reply capability names (`replyEntry_server`); after the
-withdrawal, the writes of `reply` are those of `EntryLemmas.endTail` with
+withdrawal, the writes of `reply` are those of `IpcEntryLemmas.endTail` with
 the replied words and the capabilities after the close (`replyEntry_eq`);
 the close of the reply capability keeps every invariant
 (`replyEntry_withCaps`); so `reply` keeps the well-formed state,
@@ -106,7 +106,7 @@ theorem replyEntry_withCaps {X : State} {k : CState} (hw : X.WellFormed) (hh : X
         fun c hc h => by rw [hcape]; exact hRW2 c (hcap ▸ hc) h⟩,
       fun c hc => hC c (hcap ▸ hc), fun c hc => hWB c (hcap ▸ hc), fun c hc => hS c (hcap ▸ hc),
       fun c hc => hL c (hcap ▸ hc),
-      WalkLemmas.acyclic_mono hcap href (fun t => Or.inr (by
+      IpcWalkLemmas.acyclic_mono hcap href (fun t => Or.inr (by
         unfold State.walkStep State.edge? State.callEndpoint?; rw [hlive]; rfl)) hA,
       fun q _ y hy => ?_⟩, fun ht q _ y hy => ?_⟩
   · obtain ⟨j, hj⟩ := entry?_of_mem hy
@@ -145,23 +145,23 @@ of `c` that `r` serves are those of `endTail` with the replied words, with
 the capabilities `k`. -/
 theorem replyEntry_eq {s : State} {c r : Nat} (w : Words) (k : CState) (hcr : c ≠ r)
     (hc : c < s.threads.length) (hsr : (s.replyAt r).serving = some c) :
-    ({ EntryLemmas.replyTail s c r w with caps := k } : State).enqueue c =
-      { EntryLemmas.endTail s c r (some (.replied w)) none true with caps := k } := by
+    ({ IpcEntryLemmas.replyTail s c r w with caps := k } : State).enqueue c =
+      { IpcEntryLemmas.endTail s c r (some (.replied w)) none true with caps := k } := by
   refine replyEntry_ext rfl rfl rfl rfl (by
-    simp [EntryLemmas.replyTail, EntryLemmas.endTail, State.enqueue, State.complete,
+    simp [IpcEntryLemmas.replyTail, IpcEntryLemmas.endTail, State.enqueue, State.complete,
       State.modifyReply]) fun x => ?_
-  show ((EntryLemmas.replyTail s c r w).enqueue c).threadAt x =
-    (EntryLemmas.endTail s c r (some (.replied w)) none true).threadAt x
+  show ((IpcEntryLemmas.replyTail s c r w).enqueue c).threadAt x =
+    (IpcEntryLemmas.endTail s c r (some (.replied w)) none true).threadAt x
   simp only [State.replyAt] at hsr
   by_cases hxc : x = c
   · subst hxc
-    simp [EntryLemmas.replyTail, EntryLemmas.endTail, State.enqueue, State.complete,
+    simp [IpcEntryLemmas.replyTail, IpcEntryLemmas.endTail, State.enqueue, State.complete,
       State.modifyReply, threadAt_modifyThread, hc, hcr]
   · by_cases hxr : x = r
     · subst hxr
-      simp [EntryLemmas.replyTail, EntryLemmas.endTail, State.enqueue, State.complete,
+      simp [IpcEntryLemmas.replyTail, IpcEntryLemmas.endTail, State.enqueue, State.complete,
         State.modifyReply, threadAt_modifyThread, hxc, hsr]
-    · simp [EntryLemmas.replyTail, EntryLemmas.endTail, State.enqueue, State.complete,
+    · simp [IpcEntryLemmas.replyTail, IpcEntryLemmas.endTail, State.enqueue, State.complete,
         State.modifyReply, threadAt_modifyThread, hxc, hxr]
 
 /-! ## `reply` -/
@@ -171,7 +171,7 @@ transfers. -/
 theorem reply_keeps {s s' : State} (hw : s.WellFormed) (hh : s.Holds) (h : State.Step .reply s s') :
     s'.WellFormed ∧ s'.Holds ∧ (s.TransfersCommitted → s'.TransfersCommitted) := by
   obtain ⟨p, hd, w, now, r, hp, h⟩ := h
-  obtain ⟨f, s1, caps', hf, hdl, hg, h1, h2, rfl, -⟩ := EntryLemmas.reply_ok h
+  obtain ⟨f, s1, caps', hf, hdl, hg, h1, h2, rfl, -⟩ := IpcEntryLemmas.reply_ok h
   have hsv := replyEntry_server hw hh hp hf hdl hg
   obtain ⟨hrr, -, hrn, -⟩ := CallFrameLemmas.party_facts hh hp
   generalize f.object.slot.toNat = c at hdl hsv h2 ⊢
@@ -188,8 +188,8 @@ theorem reply_keeps {s s' : State} (hw : s.WellFormed) (hh : s.Holds) (h : State
   have hsr1 : (s1.replyAt v).serving = some c := by
     simp only [State.replyAt, State.threadAt, f3]; exact hsr
   have hc1 : c < s1.threads.length := by rw [f3, hw.2.2.1]; exact hc
-  have hrc : (EntryLemmas.replyTail s1 c v w).caps = s.caps := by
-    simp [EntryLemmas.replyTail, State.complete, State.modifyReply, f1]
+  have hrc : (IpcEntryLemmas.replyTail s1 c v w).caps = s.caps := by
+    simp [IpcEntryLemmas.replyTail, State.complete, State.modifyReply, f1]
   rw [hrc] at h2
   obtain ⟨_, _, -, hrm⟩ := Krepi.Proofs.Capabilities.CloseLemmas.close_ok h2
   obtain ⟨hK, he⟩ := remove_entries hrm
@@ -197,8 +197,8 @@ theorem reply_keeps {s s' : State} (hw : s.WellFormed) (hh : s.Holds) (h : State
   obtain ⟨k1, k2, k3⟩ := EndDeliveredLemmas.endTail_keeps w1 w2 hd1 (hsv1 ▸ f4)
     (some (.replied w)) none true
   rw [hsv1] at k1 k2 k3
-  have hX : (EntryLemmas.endTail s1 c v (some (.replied w)) none true).caps = s.caps := by
-    simp [EntryLemmas.endTail, State.complete, State.enqueue, State.modifyReply, f1]
+  have hX : (IpcEntryLemmas.endTail s1 c v (some (.replied w)) none true).caps = s.caps := by
+    simp [IpcEntryLemmas.endTail, State.complete, State.enqueue, State.modifyReply, f1]
   obtain ⟨m1, m2, m3⟩ := replyEntry_withCaps k1 k2 (by rw [hX]; exact hK) (by rw [hX]; exact he)
   exact ⟨m1, m2, m3 ∘ k3 ∘ w3⟩
 

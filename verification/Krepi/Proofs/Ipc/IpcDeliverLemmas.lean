@@ -14,7 +14,7 @@ import Krepi.Proofs.Capabilities.CloseLemmas
 import Krepi.Proofs.Objects.TableLemmas
 public import Krepi.Proofs.Ipc.IpcStateLemmas
 import Krepi.Proofs.Ipc.IpcLedgerLemmas
-import Krepi.Proofs.Ipc.EntryLemmas
+import Krepi.Proofs.Ipc.IpcEntryLemmas
 
 /-!
 # IPC: the delivery of a call
@@ -371,7 +371,7 @@ theorem deliverCaps_kept {caps caps' : CState} {procOf : EntryRef → ObjectRef}
     {ks : List Krepi.Spec.Capabilities.Key}
     (h : deliverCaps caps procOf rp cr slots g t = .ok (caps', rh, th, ks)) :
     ThreadsKept caps.objects caps'.objects := by
-  obtain ⟨c1, hi, ht⟩ := EntryLemmas.deliverCaps_ok h
+  obtain ⟨c1, hi, ht⟩ := IpcEntryLemmas.deliverCaps_ok h
   rcases ht with ⟨-, rfl, -, -⟩ | ⟨q, c2, res, -, hres, hcom, -⟩
   · exact (install_entries hi).1
   · obtain ⟨-, -, si, se, sr, path, s1, -, -, -, hp, hm⟩ :=
@@ -397,7 +397,7 @@ theorem deliverCaps_entries {caps caps' : CState} {procOf : EntryRef → ObjectR
       x.rights.toNat ≤ 1) :
     ∀ p i y, caps'.entry? p i = some y → FromDelivery caps rp cr g p i y ∧
       (y.reserved = true → ∃ x, caps.entry? p i = some x ∧ Keep x y) := by
-  obtain ⟨c1, hi, ht⟩ := EntryLemmas.deliverCaps_ok h
+  obtain ⟨c1, hi, ht⟩ := IpcEntryLemmas.deliverCaps_ok h
   obtain ⟨k1, e1⟩ := install_entries hi
   have P1 : ∀ p i y, c1.entry? p i = some y → FromDelivery caps rp cr g p i y ∧
       (y.reserved = true → ∃ x, caps.entry? p i = some x ∧ Keep x y) ∧
@@ -453,7 +453,7 @@ theorem deliver_threadAt {s s1 : State} {c r : Nat} {cr rp : ObjectRef} {slots :
       else if x = r then
         { s.threadAt r with reply := { s.replyAt r with serving := some c, slots := none } }
       else s.threadAt x := by
-  obtain ⟨caps', rh, th, ks, l, -, -, rfl, -⟩ := EntryLemmas.deliver_ok h
+  obtain ⟨caps', rh, th, ks, l, -, -, rfl, -⟩ := IpcEntryLemmas.deliver_ok h
   simp only [State.modifyReply, threadAt_modifyThread, modifyThread_length]
   by_cases hxc : x = c
   · subst hxc; simp [hrc.symm, hc, State.replyAt, State.threadAt]
@@ -468,7 +468,7 @@ theorem deliver_frame {s s1 : State} {c r : Nat} {cr rp : ObjectRef} {slots : UI
     (h : s.deliver c cr r rp slots badge words t = .ok (s1, res)) :
     s1.endpoints = s.endpoints ∧ s1.dispatch = s.dispatch ∧ s1.threads.length = s.threads.length ∧
       ThreadsKept s.table s1.table := by
-  obtain ⟨caps', rh, th, ks, l, hd, -, rfl, -⟩ := EntryLemmas.deliver_ok h
+  obtain ⟨caps', rh, th, ks, l, hd, -, rfl, -⟩ := IpcEntryLemmas.deliver_ok h
   exact ⟨rfl, rfl, by simp [State.modifyReply], deliverCaps_kept hd⟩
 
 /-- The loans after a delivery from slot `c`, with its reference, to slot `r`,
@@ -479,7 +479,7 @@ theorem deliver_lentAt {s s1 : State} {c r : Nat} {cr rp : ObjectRef} {slots : U
     (hc : c < s.threadCapacity) (hr : r < s.threadCapacity) (hcr : cr = s.threadRef c)
     (hl : s.ledger.lentTo.length = s.threadCapacity) (x : Nat) :
     s1.ledger.lentAt x = if x = c then some r else s.ledger.lentAt x := by
-  obtain ⟨caps', rh, th, ks, l, -, hl', rfl, -⟩ := EntryLemmas.deliver_ok h
+  obtain ⟨caps', rh, th, ks, l, -, hl', rfl, -⟩ := IpcEntryLemmas.deliver_ok h
   obtain ⟨st, -, -, -, rfl⟩ := IpcLedgerLemmas.ledgerDeliver_ok hl'
   simp only [State.modifyReply, modifyThread_ledger, Krepi.Spec.BudgetLedger.Composed.lentAt, hcr,
     threadRef_slot hc, threadRef_slot hr, getD_set]

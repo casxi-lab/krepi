@@ -6,7 +6,7 @@ public import Krepi.Proofs.Ipc.ReceiveFrameLemmas
 import Krepi.Proofs.Ipc.IpcStateLemmas
 import Krepi.Proofs.Ipc.IpcLedgerLemmas
 import Krepi.Proofs.Ipc.IpcDeliverLemmas
-import Krepi.Proofs.Ipc.EntryLemmas
+import Krepi.Proofs.Ipc.IpcEntryLemmas
 import Krepi.Proofs.Ipc.QueueLemmas
 import Krepi.Proofs.Ipc.EndQueuedLemmas
 import Krepi.Proofs.Ipc.CallFrameLemmas
@@ -64,7 +64,7 @@ theorem blocked_ok {s s' : State} {p : Party} {f : Found} {d now : UInt64}
     (hr : p.thread.slot.toNat < s.threads.length) (hi : f.object.slot.toNat < s.endpoints.length) :
     Blocked s s' p.thread.slot.toNat f.object.slot.toNat f.object f.entry := by
   obtain ⟨bR, bW, bRun, bT, bE, bC, bL, bD⟩ :=
-    CallFrameLemmas.block_view (EntryLemmas.blockReceive_ok h).1
+    CallFrameLemmas.block_view (IpcEntryLemmas.blockReceive_ok h).1
   generalize p.thread.slot.toNat = r at *
   generalize f.object.slot.toNat = i at *
   have eR : ∀ y, s'.replyAt y = if y = r then { s.replyAt r with slots := some sl }
@@ -226,7 +226,7 @@ theorem delivered_ok {s s' : State} {p : Party} {f : Found} {c : Nat} {sl : UInt
       (∀ y, s'.ledger.lentAt y = if y = c then some p.thread.slot.toNat else s.ledger.lentAt y) ∧
       ∃ procOf rh th ks, deliverCaps s.caps procOf p.process (s.threadRef c) sl
         (s.replyAt c).generation (s.replyAt c).transfer = .ok (s'.caps, rh, th, ks) := by
-  obtain ⟨s1, res, h1, h2, -⟩ := EntryLemmas.deliverQueued_ok h
+  obtain ⟨s1, res, h1, h2, -⟩ := IpcEntryLemmas.deliverQueued_ok h
   generalize p.thread.slot.toNat = r at *
   generalize f.object.slot.toNat = i at *
   obtain ⟨u1, u2, u3, u4, u5, u6⟩ := EndQueuedLemmas.unlink_frame s i c
@@ -240,7 +240,7 @@ theorem delivered_ok {s s' : State} {p : Party} {f : Found} {c : Nat} {sl : UInt
   obtain ⟨q1, q2, q3, q4, -, q6, -, -⟩ := IpcLedgerLemmas.requeue_frame h2
   have hl1 := deliver_lentAt h1 (hcap ▸ hc) (hcap ▸ hr) (by rw [threadRef_of_table htab])
     (by rw [u2, hcap]; exact hw.2.2.2.2.2.1)
-  obtain ⟨caps', rh, th, ks, l, hDC, -, hs1, -⟩ := EntryLemmas.deliver_ok h1
+  obtain ⟨caps', rh, th, ks, l, hDC, -, hs1, -⟩ := IpcEntryLemmas.deliver_ok h1
   have hR0 : ∀ y, ((s.unlinkQueue i c).threadAt y).reply = (s.threadAt y).reply := fun y => (u6 y).1
   have eT : ∀ y, s'.threadAt y = (s1.deliverWait c).threadAt y := fun y => by
     simp only [State.threadAt, q3]

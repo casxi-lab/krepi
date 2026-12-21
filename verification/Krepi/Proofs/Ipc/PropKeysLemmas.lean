@@ -2,7 +2,7 @@ module
 
 public import Krepi.SpecProperties.Ipc.Properties
 import Mathlib.Util.CountHeartbeats
-public import Krepi.Proofs.Ipc.EntryLemmas
+public import Krepi.Proofs.Ipc.IpcEntryLemmas
 public import Krepi.Proofs.Capabilities.CapWritesLemmas
 public import Krepi.Proofs.BudgetLedger.WritesLemmas
 import Krepi.Proofs.Ipc.IpcStateLemmas
@@ -310,11 +310,11 @@ theorem endQueued_so (c : Nat) (res : Option Results) (p : Option Krepi.Spec.Cap
 theorem endDelivered_so {c : Nat} {r : Option Results} {p : Option Krepi.Spec.Capabilities.EntryRef}
     {wake : Bool} {now : UInt64} (hw : s.WellFormed) (hh : s.Holds)
     (h : s.endDelivered c r p wake now = .ok t) : State.SameOutside (s.endDeliveredKeys c) s t := by
-  obtain ⟨s1, h1, rfl⟩ := EntryLemmas.endDelivered_ok h
+  obtain ⟨s1, h1, rfl⟩ := IpcEntryLemmas.endDelivered_ok h
   unfold State.endDeliveredKeys
   refine so_trans (so_mono (fun k hk => List.mem_cons_of_mem _ (List.mem_cons_of_mem _ hk))
     (withdrawChain_so hw hh.2.2.2.2.2.2.2.1 (UInt32.toNat_lt _) h1)) ?_
-  unfold EntryLemmas.endTail State.complete State.enqueue State.modifyReply
+  unfold IpcEntryLemmas.endTail State.complete State.enqueue State.modifyReply
   split <;> so_peel
 
 /-! ## The reply capability -/
@@ -387,7 +387,7 @@ theorem initEndpoint_so {ep th : ObjectRef} (h : s.initEndpoint ep th = .ok t) :
 theorem settle_so {th : ObjectRef} {o : SettleOutcome} {now : UInt64} {r : SettleResult}
     (hw : s.WellFormed) (hh : s.Holds) (h : s.settle th o now = .ok (t, r)) :
     State.SameOutside (s.settleKeys th o now) s t := by
-  obtain ⟨i, hi, hc⟩ := EntryLemmas.settle_ok h
+  obtain ⟨i, hi, hc⟩ := IpcEntryLemmas.settle_ok h
   obtain ⟨rfl, -⟩ := resolveThread_ok hi
   unfold State.settleKeys; rw [h]
   rcases hc with ⟨hq, rfl, rfl⟩ | ⟨hd, he, rfl⟩ | ⟨hn, -, rfl, rfl⟩ | ⟨-, -, rfl, rfl⟩
@@ -400,13 +400,13 @@ theorem replyDeleted_so {c : ObjectRef} {g now : UInt64} {r : SettleResult} (hw 
     (hh : s.Holds) (h : s.replyDeleted c g now = .ok (t, r)) :
     State.SameOutside (s.replyDeletedKeys c g now) s t := by
   unfold State.replyDeletedKeys; rw [h]
-  rcases EntryLemmas.replyDeleted_ok h with ⟨rfl, rfl⟩ | ⟨i, hi, -, -, he, rfl⟩
+  rcases IpcEntryLemmas.replyDeleted_ok h with ⟨rfl, rfl⟩ | ⟨i, hi, -, -, he, rfl⟩
   · exact so_refl
   · obtain ⟨rfl, -⟩ := resolveThread_ok hi; exact endDelivered_so hw hh he
 
 theorem drainStep_so {ep : ObjectRef} {now : UInt64} {r : DrainResult} (hw : s.WellFormed)
     (hh : s.Holds) (h : s.drainStep ep now = .ok (t, r)) : State.SameOutside (s.drainStepKeys ep) s t := by
-  obtain ⟨i, hi, hc⟩ := EntryLemmas.drainStep_ok h
+  obtain ⟨i, hi, hc⟩ := IpcEntryLemmas.drainStep_ok h
   obtain rfl := PropStepLemmas.resolveEndpoint_slot hi
   unfold State.drainStepKeys
   rcases hc with ⟨rv, hrv, rfl, -⟩ | ⟨c, hrv, hf, rfl, -⟩ | ⟨c, hrv, hf, hs, he, -⟩ | ⟨-, -, -, rfl, -⟩
@@ -418,14 +418,14 @@ theorem drainStep_so {ep : ObjectRef} {now : UInt64} {r : DrainResult} (hw : s.W
 theorem reply_so {p : Party} {hd : UInt64} {w : Words} {now : UInt64} {r : Results}
     (hw : s.WellFormed) (hh : s.Holds) (h : s.reply p hd w now = .ok (t, r)) :
     State.SameOutside (s.replyKeys p hd w now) s t := by
-  obtain ⟨f, s1, caps', hf, -, -, h1, h2, rfl, -⟩ := EntryLemmas.reply_ok h
+  obtain ⟨f, s1, caps', hf, -, -, h1, h2, rfl, -⟩ := IpcEntryLemmas.reply_ok h
   unfold State.replyKeys; rw [h, hf]
   simp only
   obtain ⟨hcaps, -⟩ := IpcLedgerLemmas.withdrawChain_frame h1
   refine so_trans (so_trans (so_trans (so_mono (fun k hk => ?_) (withdrawChain_so hw
     hh.2.2.2.2.2.2.2.1 (UInt32.toNat_lt _) h1)) ?_) (so_caps ?_)) (so_thread (by simp))
   · simp [hk]
-  · unfold EntryLemmas.replyTail State.complete State.modifyReply; so_peel
+  · unfold IpcEntryLemmas.replyTail State.complete State.modifyReply; so_peel
   · show Krepi.Spec.Capabilities.State.SameOutside _ s1.caps caps'
     rw [hcaps]
     have h2' : s.caps.close p.process hd = .ok caps' := by rw [← hcaps]; exact h2

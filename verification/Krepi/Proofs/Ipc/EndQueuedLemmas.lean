@@ -3,7 +3,7 @@ module
 public import Krepi.SpecProperties.Ipc.Invariants
 import Mathlib.Util.CountHeartbeats
 public import Krepi.Proofs.Ipc.QueueLemmas
-public import Krepi.Proofs.Ipc.WalkLemmas
+public import Krepi.Proofs.Ipc.IpcWalkLemmas
 
 /-!
 # IPC: the end of a queued call
@@ -174,10 +174,10 @@ theorem acyclic_of_calls {s s' : State} (hcaps : s'.caps = s.caps)
     (hc : ∀ x, (s'.replyAt x).call = .none ∨ (s'.replyAt x).call = (s.replyAt x).call)
     (ha : s.Acyclic) : s'.Acyclic := by
   have htab : s'.table = s.table := by simp [State.table, hcaps]
-  refine WalkLemmas.acyclic_mono (by simp [State.threadCapacity, htab]) (threadRef_of_table htab)
+  refine IpcWalkLemmas.acyclic_mono (by simp [State.threadCapacity, htab]) (threadRef_of_table htab)
     (fun t => ?_) ha
   rcases hc t.slot.toNat with h | h
-  · exact Or.inl (WalkLemmas.walkStep_eq_none.2 fun _ => h)
+  · exact Or.inl (IpcWalkLemmas.walkStep_eq_none.2 fun _ => h)
   · right
     unfold State.walkStep State.edge? State.callEndpoint?
     rw [liveThread_of_table htab, h]

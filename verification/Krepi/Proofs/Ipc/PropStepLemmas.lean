@@ -2,7 +2,7 @@ module
 
 public import Krepi.SpecProperties.Ipc.Properties
 import Mathlib.Util.CountHeartbeats
-public import Krepi.Proofs.Ipc.EntryLemmas
+public import Krepi.Proofs.Ipc.IpcEntryLemmas
 public import Krepi.Proofs.Ipc.IpcStateLemmas
 import Krepi.Proofs.Ipc.IpcLedgerLemmas
 import Krepi.Proofs.Ipc.EndQueuedLemmas
@@ -177,17 +177,17 @@ theorem endQueued_facts (s : State) (c : Nat) (res : Option Results) (p : Option
 /-- What the writes after the withdrawal of an end of a delivered call change. -/
 theorem endTail_facts (s : State) (c v : Nat) (r : Option Results) (p : Option EntryRef)
     (wake : Bool) (hl : c < s.threads.length) :
-    (EntryLemmas.endTail s c v r p wake).threadCapacity = s.threadCapacity ∧
-      (∀ d, d ≠ c → Kept s (EntryLemmas.endTail s c v r p wake) d) ∧
-      ((EntryLemmas.endTail s c v r p wake).replyAt c).call = .none ∧
-      ((EntryLemmas.endTail s c v r p wake).waitAt c).kind = .none ∧
-      ((EntryLemmas.endTail s c v r p wake).replyAt c).generation = (s.replyAt c).generation + 1 := by
-  refine ⟨by unfold EntryLemmas.endTail; split <;> rfl, fun d hd => ?_, ?_⟩
-  · unfold EntryLemmas.endTail Kept
+    (IpcEntryLemmas.endTail s c v r p wake).threadCapacity = s.threadCapacity ∧
+      (∀ d, d ≠ c → Kept s (IpcEntryLemmas.endTail s c v r p wake) d) ∧
+      ((IpcEntryLemmas.endTail s c v r p wake).replyAt c).call = .none ∧
+      ((IpcEntryLemmas.endTail s c v r p wake).waitAt c).kind = .none ∧
+      ((IpcEntryLemmas.endTail s c v r p wake).replyAt c).generation = (s.replyAt c).generation + 1 := by
+  refine ⟨by unfold IpcEntryLemmas.endTail; split <;> rfl, fun d hd => ?_, ?_⟩
+  · unfold IpcEntryLemmas.endTail Kept
     split <;> simp only [waitAt_enqueue, replyAt_enqueue, waitAt_complete_ne _ _ _ _ hd,
       complete_replyAt, modifyReply_waitAt, call_modifyReply _ _ _ _ (fun x => call_serving x c),
       replyAt_modifyReply_ne _ _ _ hd, and_self]
-  · unfold EntryLemmas.endTail
+  · unfold IpcEntryLemmas.endTail
     by_cases hv : c = v
     · subst hv
       split <;> simp only [replyAt_enqueue, waitAt_enqueue, complete_replyAt, complete_waitAt,
@@ -202,7 +202,7 @@ theorem endDelivered_facts {s s' : State} {c : Nat} {r : Option Results} {p : Op
     (hc : (s.replyAt c).call ≠ .none) :
     s'.threadCapacity = s.threadCapacity ∧ (∀ d, d ≠ c → Kept s s' d) ∧ (s'.replyAt c).call = .none ∧
       (s'.waitAt c).kind = .none ∧ (s'.replyAt c).generation = (s.replyAt c).generation + 1 := by
-  obtain ⟨s1, h1, rfl⟩ := EntryLemmas.endDelivered_ok h
+  obtain ⟨s1, h1, rfl⟩ := IpcEntryLemmas.endDelivered_ok h
   obtain ⟨hcaps, -, hth, -⟩ := IpcLedgerLemmas.withdrawChain_frame h1
   have e1 : s1.threadAt = s.threadAt := by funext j; simp [State.threadAt, hth]
   have hl : c < s1.threads.length := hth ▸ lt_length (Or.inl hc)
@@ -214,9 +214,9 @@ theorem endDelivered_facts {s s' : State} {c : Nat} {r : Option Results} {p : Op
 
 /-- What the writes of a reply after the withdrawal change on the caller. -/
 theorem replyTail_facts (s : State) (c r : Nat) (w : Words) (hl : c < s.threads.length) :
-    ((EntryLemmas.replyTail s c r w).replyAt c).call = .none ∧
-      ((EntryLemmas.replyTail s c r w).replyAt c).generation = (s.replyAt c).generation + 1 := by
-  unfold EntryLemmas.replyTail
+    ((IpcEntryLemmas.replyTail s c r w).replyAt c).call = .none ∧
+      ((IpcEntryLemmas.replyTail s c r w).replyAt c).generation = (s.replyAt c).generation + 1 := by
+  unfold IpcEntryLemmas.replyTail
   by_cases hv : c = r
   · subst hv; simp [replyAt_modifyReply, hl]
   · simp [replyAt_modifyReply, hl, hv]

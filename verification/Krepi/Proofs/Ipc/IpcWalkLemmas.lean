@@ -18,7 +18,7 @@ Mathlib is imported so that the gate counts the heartbeats of each theorem.
 
 @[expose] public section
 
-namespace Krepi.Proofs.Ipc.WalkLemmas
+namespace Krepi.Proofs.Ipc.IpcWalkLemmas
 
 open Krepi.Spec.Ipc
 open Krepi.Spec.Objects (ObjectRef)
@@ -92,4 +92,4 @@ theorem acyclic_mono {s s' : State} (hc : s'.threadCapacity = s.threadCapacity)
   rw [hc, hr]
   exact walkEnds_mono hm (ha i (hc ▸ hi))
 
-end Krepi.Proofs.Ipc.WalkLemmas
+end Krepi.Proofs.Ipc.IpcWalkLemmas
