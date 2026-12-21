@@ -9,6 +9,7 @@ import Krepi.Proofs.BudgetLedger.WithdrawLemmas
 import Krepi.Proofs.BudgetLedger.FinishLemmas
 import Krepi.Proofs.BudgetLedger.ChargeLemmas
 import Krepi.Proofs.BudgetLedger.InitLemmas
+import Krepi.Proofs.BudgetLedger.SameTableLemmas
 
 /-!
 # IPC: the write entries on the composed layer of the budget ledger
@@ -19,10 +20,12 @@ composed layer of the budget-ledger component, `State.ledger`:
 - `LedgerMove`, a call of `deliver`, `finish` or the `account` of a charge
   of that layer that succeeds, and `Moves`, a finite sequence of them from
   the layer of one state to that of another;
-- `move_ledger`, `move_holdings`: a move keeps every field of the ledger but
-  its class ledgers, and the holdings of every record;
+- `move_frame`: a move keeps every field of the ledger but its class
+  ledgers, the holdings of every record, the creators and the number of
+  loans;
 - `Moves.projects`: from a booted root, a sequence of moves is a projection
-  (`Projects`) and keeps the root booted; `Moves.holdings_eq` keeps `holdings`;
+  (`Projects`) and keeps the root booted; `Moves.holdings_eq` keeps `holdings`,
+  and `Moves.shape` the creators and the numbers of records and loans;
 - `<op>_moves` for each write entry and each sub-step that touches the
   layer (`charge`, `block`, `requeue`, `deliver`, `withdrawChain`,
   `endDelivered`, `deliverAtOnce`, `queueCall`, `blockReceive`,
@@ -39,7 +42,7 @@ namespace Krepi.Proofs.Ipc.ComposedLemmas
 
 open Krepi.Spec Krepi.Spec.Ipc Krepi.SpecProperties.Ipc
 open Krepi.Proofs.BudgetLedger (exc_bind_ok exc_pure_ok exc_mapError_ok exc_throw_bind_ne lend_ok
-  finish_fold_frame charge_frame charge_ok new_rootAdmitted)
+  finish_fold_frame charge_frame charge_ok new_rootAdmitted sameTable_length_foldl_set)
 
 /-! ## Moves of the composed layer -/
 
@@ -66,45 +69,6 @@ theorem Moves.move {s s' : State} (h : LedgerMove s.ledger s'.ledger) : Moves s 
 theorem Moves.trans {a b c : State} (h1 : Moves a b) (h2 : Moves b c) : Moves a c :=
   Relation.ReflTransGen.trans h1 h2
 
-/-- A move keeps every field of the ledger but its class ledgers. -/
-theorem move_ledger {c c' : BudgetLedger.Composed} (h : LedgerMove c c') :
-    c'.state.ledger = { c.state.ledger with classes := c'.state.ledger.classes } := by
-  cases h with
-  | deliver a b h =>
-    unfold BudgetLedger.Composed.deliver at h
-    obtain ⟨s, h1, h⟩ := exc_bind_ok.1 h
-    rw [exc_mapError_ok] at h1
-    simp only at h
-    split at h
-    · exact absurd h (exc_throw_bind_ne _ _ _)
-    rw [exc_pure_ok] at h
-    subst h
-    obtain ⟨_, _, _, -, -, -, -, -, -, -, rfl⟩ := lend_ok h1
-    rfl
-  | finish r h =>
-    unfold BudgetLedger.Composed.finish at h
-    simp only at h
-    split at h
-    · exact absurd h (exc_throw_bind_ne _ _ _)
-    obtain ⟨s, h1, h⟩ := exc_bind_ok.1 h
-    rw [exc_mapError_ok] at h1
-    rw [exc_pure_ok] at h
-    subst h
-    have hfr := finish_fold_frame h1 fun t j t' hF => by
-      obtain ⟨p, hp, he⟩ := exc_bind_ok.1 hF
-      rw [exc_pure_ok] at he
-      subst he
-      exact ⟨_, p.1, hp⟩
-    show s.ledger = { c.state.ledger with classes := s.ledger.classes }
-    rw [hfr.1]
-  | charge t o since now h =>
-    unfold BudgetLedger.Composed.account at h
-    obtain ⟨s, h1, h⟩ := exc_bind_ok.1 h
-    rw [exc_mapError_ok] at h1
-    rw [exc_pure_ok] at h
-    subst h
-    exact (charge_frame h1).2.2
-
 /-- A record replaced by one with the same holdings keeps the holdings of
 every record. -/
 theorem holdings_setRecord (s : BudgetLedger.State) (i : Nat) (r : BudgetLedger.Record)
@@ -117,9 +81,28 @@ theorem holdings_setRecord (s : BudgetLedger.State) (i : Nat) (r : BudgetLedger.
     rw [e, List.set_getElem_self]
   · exact List.set_eq_of_length_le (by simp; omega)
 
-/-- A move keeps the holdings of every record. -/
-theorem move_holdings {c c' : BudgetLedger.Composed} (h : LedgerMove c c') :
-    c'.state.records.map (·.holdings) = c.state.records.map (·.holdings) := by
+private theorem fold_frame {F : BudgetLedger.State → Nat → Except BudgetLedger.Error
+      BudgetLedger.State} {L : List Nat} {s s' : BudgetLedger.State} (h : L.foldlM F s = .ok s')
+    (hF : ∀ t j t', F t j = .ok t' → ∃ b w, t.withdraw b = .ok (w, t')) :
+    s'.ledger = s.ledger ∧ s'.records.map (·.holdings) = s.records.map (·.holdings) := by
+  refine ⟨(finish_fold_frame h hF).1, ?_⟩
+  induction L generalizing s with
+  | nil => rw [List.foldlM_nil, exc_pure_ok] at h; rw [h]
+  | cons j L ih =>
+    rw [List.foldlM_cons] at h
+    obtain ⟨s1, h1, h⟩ := exc_bind_ok.1 h
+    obtain ⟨b, w, hb⟩ := hF s j s1 h1
+    rw [ih h]
+    obtain ⟨bi, -, ⟨-, -, rfl⟩ | ⟨-, -, rfl⟩⟩ := Krepi.Proofs.BudgetLedger.withdraw_ok hb
+    · rfl
+    · exact holdings_setRecord _ _ _ rfl
+
+/-- A move keeps every field of the ledger but its class ledgers, the
+holdings of every record, the creators and the number of loans. -/
+theorem move_frame {c c' : BudgetLedger.Composed} (h : LedgerMove c c') :
+    c'.state.ledger = { c.state.ledger with classes := c'.state.ledger.classes } ∧
+      c'.state.records.map (·.holdings) = c.state.records.map (·.holdings) ∧
+      c'.creator = c.creator ∧ c'.lentTo.length = c.lentTo.length := by
   cases h with
   | deliver a b h =>
     unfold BudgetLedger.Composed.deliver at h
@@ -131,7 +114,7 @@ theorem move_holdings {c c' : BudgetLedger.Composed} (h : LedgerMove c c') :
     rw [exc_pure_ok] at h
     subst h
     obtain ⟨_, _, _, -, -, -, -, -, -, -, rfl⟩ := lend_ok h1
-    exact holdings_setRecord _ _ _ rfl
+    exact ⟨rfl, holdings_setRecord _ _ _ rfl, rfl, by simp⟩
   | finish r h =>
     unfold BudgetLedger.Composed.finish at h
     simp only at h
@@ -141,27 +124,21 @@ theorem move_holdings {c c' : BudgetLedger.Composed} (h : LedgerMove c c') :
     rw [exc_mapError_ok] at h1
     rw [exc_pure_ok] at h
     subst h
-    show s.records.map _ = c.state.records.map _
-    generalize c.state = s0 at h1
-    generalize c.chain r.slot.toNat BudgetLedger.MAX_LOAN_DEPTH = L at h1
-    induction L generalizing s0 with
-    | nil => rw [List.foldlM_nil, exc_pure_ok] at h1; rw [h1]
-    | cons j L ih =>
-      rw [List.foldlM_cons] at h1
-      obtain ⟨s1, h2, h1⟩ := exc_bind_ok.1 h1
-      obtain ⟨⟨w, s2⟩, hp, he⟩ := exc_bind_ok.1 h2
-      simp only [exc_pure_ok] at he
+    obtain ⟨e1, e2⟩ := fold_frame h1 fun t j t' hF => by
+      obtain ⟨p, hp, he⟩ := exc_bind_ok.1 hF
+      rw [exc_pure_ok] at he
       subst he
-      rw [ih _ h1]
-      obtain ⟨bi, -, ⟨-, -, e⟩ | ⟨-, -, e⟩⟩ := Krepi.Proofs.BudgetLedger.withdraw_ok hp
-      · rw [e]
-      · rw [e]; exact holdings_setRecord _ _ _ rfl
+      exact ⟨_, p.1, hp⟩
+    refine ⟨?_, e2, rfl, by simp [sameTable_length_foldl_set]⟩
+    show s.ledger = { c.state.ledger with classes := s.ledger.classes }
+    rw [e1]
   | charge t o since now h =>
     unfold BudgetLedger.Composed.account at h
     obtain ⟨s, h1, h⟩ := exc_bind_ok.1 h
     rw [exc_mapError_ok] at h1
     rw [exc_pure_ok] at h
     subst h
+    refine ⟨(charge_frame h1).2.2, ?_, rfl, rfl⟩
     obtain ⟨ti, oi, -, -, rfl⟩ := charge_ok h1
     exact (holdings_setRecord _ _ _ (by rfl)).trans (holdings_setRecord _ _ _ (by rfl))
 
@@ -172,7 +149,7 @@ private theorem moves_projects {c c' : BudgetLedger.Composed}
   | refl => exact ⟨.refl _, hr⟩
   | tail _ hm ih =>
     obtain ⟨hs, hr'⟩ := ih
-    refine ⟨.step hs ?_, by rw [move_ledger hm]; exact hr'⟩
+    refine ⟨.step hs ?_, by rw [(move_frame hm).1]; exact hr'⟩
     cases hm with
     | deliver a b h =>
       exact .inl ⟨a, b, by simp only [BudgetLedger.Composed.apply, hr', ↓reduceIte, h]⟩
@@ -194,11 +171,29 @@ private theorem moves_holdings {c c' : BudgetLedger.Composed}
       (c.state.ledger.unallocated, c.state.records.map (·.holdings)) := by
   induction h with
   | refl => rfl
-  | tail _ hm ih => rw [← ih, move_holdings hm, move_ledger hm]
+  | tail _ hm ih => rw [← ih, (move_frame hm).2.1, (move_frame hm).1]
 
 /-- A sequence of moves keeps the holdings of the ledger. -/
 theorem Moves.holdings_eq {s s' : State} (h : Moves s s') : holdings s' = holdings s :=
   moves_holdings h
+
+private theorem moves_shape {c c' : BudgetLedger.Composed}
+    (h : Relation.ReflTransGen LedgerMove c c') :
+    c'.creator = c.creator ∧ c'.lentTo.length = c.lentTo.length ∧
+      c'.state.records.length = c.state.records.length := by
+  induction h with
+  | refl => exact ⟨rfl, rfl, rfl⟩
+  | tail _ hm ih =>
+    obtain ⟨-, e2, e3, e4⟩ := move_frame hm
+    refine ⟨e3.trans ih.1, e4.trans ih.2.1, ?_⟩
+    rw [← ih.2.2, ← List.length_map (f := (·.holdings)), e2, List.length_map]
+
+/-- A sequence of moves keeps the creators and the numbers of records and of
+loans of the composed layer. -/
+theorem Moves.shape {s s' : State} (h : Moves s s') :
+    s'.ledger.creator = s.ledger.creator ∧ s'.ledger.lentTo.length = s.ledger.lentTo.length ∧
+      s'.ledger.state.records.length = s.ledger.state.records.length :=
+  moves_shape h
 
 /-! ## The sub-steps -/
 
