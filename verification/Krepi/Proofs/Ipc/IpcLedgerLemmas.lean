@@ -347,4 +347,53 @@ theorem withdrawChain_ok {s s' : State} {r : Nat} {now : UInt64}
       simp [Composed.chain] at hl
     · simpa using ‹¬s.holdsLoan r = true›
 
+/-- A charge of the composed layer keeps its creators, its loans, the number
+of its records and its root flag. -/
+theorem account_frame {c c' : Composed} {t o : ObjectRef} {since now : UInt64}
+    (h : c.account (.charge t o since now) = .ok c') :
+    c'.creator = c.creator ∧ c'.lentTo = c.lentTo ∧
+      c'.state.records.length = c.state.records.length ∧
+      c'.state.ledger.rootAdmitted = c.state.ledger.rootAdmitted := by
+  obtain ⟨st, hst, rfl⟩ := ledgerAccount_ok h
+  obtain ⟨h1, -, h3⟩ := charge_frame hst
+  exact ⟨rfl, rfl, h3, h1⟩
+
+/-- `scheduler::requeue` writes only the ledger by a charge and the
+dispatch of the current thread. -/
+theorem requeue_frame {s s' : State} {i : Nat} {now : UInt64} (h : s.requeue i now = .ok s') :
+    s'.caps = s.caps ∧ s'.endpoints = s.endpoints ∧ s'.threads = s.threads ∧
+      (s'.dispatch = s.dispatch ∨ ∃ d o, s.dispatch = some d ∧ s'.dispatch = some ⟨d.thread, now, o⟩) ∧
+      s'.ledger.creator = s.ledger.creator ∧ s'.ledger.lentTo = s.ledger.lentTo ∧
+      s'.ledger.state.records.length = s.ledger.state.records.length ∧
+      s'.ledger.state.ledger.rootAdmitted = s.ledger.state.ledger.rootAdmitted := by
+  rcases requeue_ok h with rfl | ⟨d, c, hd, rfl, -, hc, s1, rfl, rfl⟩
+  · exact ⟨rfl, rfl, rfl, Or.inl rfl, rfl, rfl, rfl, rfl⟩
+  · obtain ⟨h1, h2, h3, h4⟩ := account_frame hc
+    exact ⟨rfl, rfl, rfl, Or.inr ⟨d, _, hd, rfl⟩, h1, h2, h3, h4⟩
+
+/-- The withdrawal from thread slot `r` writes only the ledger, by a step
+`finish` that only forgets loans and a charge, and the dispatch of the
+current thread. -/
+theorem withdrawChain_frame {s s' : State} {r : Nat} {now : UInt64}
+    (h : s.withdrawChain r now = .ok s') :
+    s'.caps = s.caps ∧ s'.endpoints = s.endpoints ∧ s'.threads = s.threads ∧
+      (s'.dispatch = s.dispatch ∨ ∃ d o, s.dispatch = some d ∧ s'.dispatch = some ⟨d.thread, now, o⟩) ∧
+      s'.ledger.creator = s.ledger.creator ∧ s'.ledger.lentTo.length = s.ledger.lentTo.length ∧
+      s'.ledger.state.records.length = s.ledger.state.records.length ∧
+      s'.ledger.state.ledger.rootAdmitted = s.ledger.state.ledger.rootAdmitted ∧
+      ∀ x, s'.ledger.lentAt x = none ∨ s'.ledger.lentAt x = s.ledger.lentAt x := by
+  rcases withdrawChain_ok h with ⟨-, rfl⟩ | ⟨last, c, -, -, hf, hq⟩
+  · exact ⟨rfl, rfl, rfl, Or.inl rfl, rfl, rfl, rfl, rfl, fun _ => Or.inr rfl⟩
+  · obtain ⟨-, hcr, hl, hn, -, hll, hlx, -⟩ := ledgerFinish_ok hf
+    obtain ⟨e1, e2, e3, e4, e5, e6, e7, e8⟩ := requeue_frame hq
+    refine ⟨e1, e2, e3, e4, e5.trans hcr, by rw [e6]; exact hll, e7.trans hn,
+      by rw [e8]; exact congrArg _ hl, fun x => ?_⟩
+    have : s'.ledger.lentAt x = c.lentAt x := by simp only [Composed.lentAt, e6]
+    rw [this, hlx x]
+    split
+    · exact Or.inl rfl
+    · split
+      · exact Or.inl rfl
+      · exact Or.inr rfl
+
 end Krepi.Proofs.Ipc.IpcLedgerLemmas
