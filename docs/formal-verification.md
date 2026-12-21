@@ -32,10 +32,8 @@ exist yet ([specifications](#specifications)). The planned target
 has no specification yet. Four formal targets, `fdt`, `page-tables`,
 `objects` and `context`, refine the code of the first four components
 against theirs
-([proof targets](#proof-targets)), but the gate does not prove `objects`
-while its waiver holds; no model, library axiom or trusted item is
-registered, and one waiver, of `objects` ([waivers](#waivers)). The
-pinned tools exist: the tool manifest
+([proof targets](#proof-targets)); no model, library axiom, trusted item
+or waiver is registered. The pinned tools exist: the tool manifest
 `verification/toolchain.json`, the reviewed Aeneas patch, the recipe of
 the image that holds the tools, the workflows that build and publish it,
 the pin of the published image, `verification/image-pin.json`, and `cargo
@@ -92,8 +90,7 @@ tools of Aeneas main through the steps of `cargo xtask formal canary` and
 records what they would break ([toolchain canary](#toolchain-canary)). The
 four targets prove that the code of the device-tree, page-tables, objects
 and context components refines their specifications, under the premises
-of their proof paths, except `objects` while its waiver holds. The cases
-taken from the CAS project expect what the
+of their proof paths. The cases taken from the CAS project expect what the
 pinned tools give; for 27 of them this differs from the expectation
 recorded with the earlier Charon and Aeneas, and each such change is
 explained
@@ -109,8 +106,7 @@ job](#ci-job)). Everything else on this page is planned: further
 specifications and targets and the other commands of `cargo xtask formal`.
 They are set up by porting the tooling of the CAS project and the
 prototype tree, and this page changes with them. Of the kernel, only the
-code of those four components is proved, that of `objects` not while its
-waiver holds; the rest is open obligations
+code of those four components is proved; the rest is open obligations
 ([legacy inventory and admission](#legacy-inventory-and-admission)).
 
 Proofs of the prototype are proofs about that code.
@@ -163,7 +159,7 @@ never moved into the trusted boundary to close a gap.
 | `verification/statements.json` | The statement hash, and each statement with its theorem and state ([statements and proofs](#statements-and-proofs)) | Present |
 | `verification/axioms.json` | The axioms of the Aeneas Lean library that target theorems may use, each with its source and reason ([base round](#base-round)) | Present, empty |
 | `verification/tcb.json` | Items of the trusted base: native decisions and patterns of generated axioms, whose classification comes later ([base round](#base-round)) | Present, empty |
-| `verification/waivers.json` | The waiver record: each waiver of registered targets with its reason, scope, expiry and author ([waivers](#waivers)) | Present: a waiver of `objects` |
+| `verification/waivers.json` | The waiver record: each waiver of registered targets with its reason, scope, expiry and author ([waivers](#waivers)) | Present, empty |
 | `verification/legacy.json` | Kept empty: production functions without a proof are listed in `open.json` ([legacy inventory and admission](#legacy-inventory-and-admission)) | Present, empty by design |
 | `verification/open.json` | The open obligations of the production code, generated from the `Open obligations` tables of the contracts of the components ([legacy inventory and admission](#legacy-inventory-and-admission)) | Present |
 | `verification/qualification/` | A small crate of code shapes and their expected tool outcomes (`cases.json`) | Present |
@@ -1563,7 +1559,7 @@ For example, with values that are only an illustration:
 ### Waivers
 
 `verification/waivers.json`, the waiver record, is a gate input with
-schema 1 and a list `waivers`. Each waiver has
+schema 1 and a list `waivers`, and is committed empty. Each waiver has
 
 - `reason`, why the targets that it covers may stay unverified;
 - `scope`, the names of the registered targets that it covers;

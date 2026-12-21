@@ -15,8 +15,9 @@ The triples of the generated functions behind `WriteSet::commit`, each
 stated as the refinement of its counterpart in the specification, so that
 the proof of a caller steps over the call with the triple of the callee and
 a mutant of a callee fails the proof of the callee alone; with the facts of
-the representation that they use. No triple here needs the premise
-`Usize64`.
+the representation that they use. `store_spec` and the triples that call
+it need the premise `Usize64`, under which the place of a capability entry
+fits a `usize`.
 
 - Audit counters: `count_spec` (`auditStep`, which is `Audit.count` of a
   slot of the table), with `commit_word64_wrapping_add_one`,
@@ -42,7 +43,7 @@ the representation that they use. No triple here needs the premise
   invariant of the loop) and `commitInv_end`; `write_back_loop_spec`,
   `write_back_spec` (`WriteSet.result` and the audit counts of every entry
   against the table before the commit) and `commit_spec`, the statement
-  `WriteSetCommit` without its premise `Usize64`.
+  `WriteSetCommit`.
 
 The copy of a slot that the loop writes back is compared with the slot of
 the table being written, which is the slot of the table before the commit:
@@ -231,7 +232,8 @@ theorem commit_inPlace_apply {u : objects.ObjectTable}
     {f : objects.ObjectTable → objects.ObjectTable} (h : InPlace u f) (x : objects.ObjectTable) :
     f x = { u with
       processes := x.processes, threads := x.threads, endpoints := x.endpoints,
-      notifications := x.notifications, device_grants := x.device_grants } :=
+      notifications := x.notifications, device_grants := x.device_grants,
+      capability_tables := x.capability_tables } :=
   h x
 
 /-! ## The table after a slot is written -/
@@ -447,7 +449,8 @@ theorem store_slot_spec (t : objects.ObjectTable) (audit : objects.Audit) (pool 
     · rw [audit1_post, commit_count_slot o_post.symm]; rfl
 
 /-- The counts of capabilities after the write-back of a copy that is not
-the copy of a slot, which writes no slice and not the device directory. -/
+the copy of a slot, which writes no slice of slots and not the device
+directory. -/
 theorem commit_caps_other {t t' : objects.ObjectTable} {e : Key × Copy}
     (he : ∀ P I S, e ≠ (.slot P I, .slot S)) (hd : t'.directory = t.directory)
     (h1 : t'.processes = t.processes) (h2 : t'.threads = t.threads)
@@ -455,7 +458,7 @@ theorem commit_caps_other {t t' : objects.ObjectTable} {e : Key × Copy}
     (h5 : t'.device_grants = t.device_grants) : CapsFrame t ⟨[e]⟩ t' := by
   have hc : capabilitiesAt t' = capabilitiesAt t := by
     funext p i; cases p <;> simp only [capabilitiesAt, h1, h2, h3, h4, h5]
-  refine ⟨by rw [hd], by simp only [storageIn, h1, h2, h3, h4, h5], fun p i c h => ?_⟩
+  refine ⟨by rw [hd], by simp only [storageOf, storageIn, h1, h2, h3, h4, h5], fun p i c h => ?_⟩
   rw [hc, h, commit_slot?_single_other he]
   rfl
 
@@ -476,7 +479,7 @@ other than the process pool has the record of 0. -/
 theorem store_spec (t : objects.ObjectTable) (audit : objects.Audit) (key : objects.WriteKey)
     (copy : objects.WriteCopy) (hf : Copy.fits (tableOf t) (keyOf key) (copyOf copy) = true)
     (hr : ∀ p i s, keyOf key = .slot p i → copyOf copy = .slot s → p ≠ .process →
-      s.record = .zero) :
+      s.record = .zero) (hU : Usize64) :
     objects.table.ObjectTable.store t audit key copy ⦃ t' back audit' =>
       InPlace t back ∧ tableOf t' = (tableOf t).writeBack (keyOf key) (copyOf copy) ∧
         auditOf audit' = (auditOf audit).count (tableOf t) (keyOf key) (copyOf copy) ∧
@@ -493,6 +496,11 @@ theorem store_spec (t : objects.ObjectTable) (audit : objects.Audit) (key : obje
       commit_caps_other (by simp [keyOf, copyOf]) rfl rfl rfl rfl rfl rfl⟩
     rw [a_post]
     exact commit_tableOf_counts t _ i i_post _
+  case Entry.Entry p s e =>
+    have := usize_entry_le hU (u32_lt p) (u32_lt t.capacities.capability_slots) (u32_lt s)
+    step*
+    all_goals exact ⟨fun _ => rfl, rfl, rfl,
+      commit_caps_other (by simp [keyOf, copyOf]) rfl rfl rfl rfl rfl rfl⟩
   all_goals simp only [spec_ok]
   all_goals exact ⟨fun _ => rfl, rfl, rfl,
     commit_caps_other (by simp [keyOf, copyOf]) rfl rfl rfl rfl rfl rfl⟩
@@ -523,13 +531,13 @@ theorem commit_entry {ws : objects.WriteSet} {B : WriteSet} (hr : WriteSetRepr w
   simp only [hk, ↓reduceIte, List.getElem?_eq_getElem h1, List.getElem?_eq_getElem h2]
   rfl
 
-/-- The backward function of the five slices that the loop of `write_back`
+/-- The backward function of the six slices that the loop of `write_back`
 carries. -/
 abbrev SlicesBack : Type :=
   Slice objects.ProcessSlot → Slice objects.ObjectSlot → Slice objects.ObjectSlot →
-    Slice objects.ObjectSlot → Slice objects.ObjectSlot →
+    Slice objects.ObjectSlot → Slice objects.ObjectSlot → Slice objects.CapabilityEntry →
     (Slice objects.ProcessSlot) × (Slice objects.ObjectSlot) × (Slice objects.ObjectSlot) ×
-      (Slice objects.ObjectSlot) × (Slice objects.ObjectSlot)
+      (Slice objects.ObjectSlot) × (Slice objects.ObjectSlot) × (Slice objects.CapabilityEntry)
 
 /-- The invariant of the loop of `write_back` after the first `k` entries of
 the buffer `B`, from the table `t0` and the counters `audit0`: the slices
@@ -539,7 +547,7 @@ entries against `t0`, and the counts of capabilities follow `CapsFrame` of
 those entries. -/
 def CommitInv (B : WriteSet) (t0 : objects.ObjectTable) (audit0 : objects.Audit)
     (back : SlicesBack) (x : objects.ObjectTable) (audit : objects.Audit) (k : Nat) : Prop :=
-  (∀ s5 s6 s7 s8 s9, back s5 s6 s7 s8 s9 = (s5, s6, s7, s8, s9)) ∧
+  (∀ s5 s6 s7 s8 s9 s10, back s5 s6 s7 s8 s9 s10 = (s5, s6, s7, s8, s9, s10)) ∧
     tableOf x = (⟨B.entries.take k⟩ : WriteSet).result (tableOf t0) ∧
     auditOf audit = (B.entries.take k).foldl (fun a e => a.count (tableOf t0) e.1 e.2)
       (auditOf audit0) ∧
@@ -562,23 +570,25 @@ theorem write_back_loop_spec (ws : objects.WriteSet) (B : WriteSet) (t0 : object
     (hf : B.Fits (tableOf t0)) (back : SlicesBack) (c : objects.Capacities) (i : U64)
     (s : Slice objects.ProcessSlot) (s1 s2 s3 s4 : Slice objects.ObjectSlot)
     (os : objects.ObjectSlot) (a : Std.Array objects.Counts 6#usize) (qr : objects.QuotaRecord)
-    (audit : objects.Audit) (index : Usize)
-    (h : CommitInv B t0 audit0 back ⟨c, i, s, s1, s2, s3, s4, os, a, qr⟩ audit index.val) :
-    objects.write_set.WriteSet.write_back_loop back ws c i s s1 s2 s3 s4 os a qr audit index
-      ⦃ c' i' s' s1' s2' s3' s4' os' a' qr' audit' back' =>
-        CommitInv B t0 audit0 back' ⟨c', i', s', s1', s2', s3', s4', os', a', qr'⟩ audit'
+    (s5 : Slice objects.CapabilityEntry) (audit : objects.Audit) (index : Usize) (hU : Usize64)
+    (h : CommitInv B t0 audit0 back ⟨c, i, s, s1, s2, s3, s4, s5, os, a, qr⟩ audit index.val) :
+    objects.write_set.WriteSet.write_back_loop back ws c i s s1 s2 s3 s4 s5 os a qr audit index
+      ⦃ c' i' s' s1' s2' s3' s4' s5' os' a' qr' audit' back' =>
+        CommitInv B t0 audit0 back' ⟨c', i', s', s1', s2', s3', s4', s5', os', a', qr'⟩ audit'
           B.entries.length ⦄ := by
   unfold objects.write_set.WriteSet.write_back_loop
   apply loop.spec_decr_nat
     (measure := fun (x : SlicesBack × objects.Capacities × U64 × Slice objects.ProcessSlot ×
       Slice objects.ObjectSlot × Slice objects.ObjectSlot × Slice objects.ObjectSlot ×
-      Slice objects.ObjectSlot × objects.ObjectSlot × Std.Array objects.Counts 6#usize ×
-      objects.QuotaRecord × objects.Audit × Usize) => 64 - x.2.2.2.2.2.2.2.2.2.2.2.2.val)
+      Slice objects.ObjectSlot × Slice objects.CapabilityEntry × objects.ObjectSlot ×
+      Std.Array objects.Counts 6#usize × objects.QuotaRecord × objects.Audit × Usize) =>
+      64 - x.2.2.2.2.2.2.2.2.2.2.2.2.2.val)
     (inv := fun x => CommitInv B t0 audit0 x.1
       ⟨x.2.1, x.2.2.1, x.2.2.2.1, x.2.2.2.2.1, x.2.2.2.2.2.1, x.2.2.2.2.2.2.1,
-        x.2.2.2.2.2.2.2.1, x.2.2.2.2.2.2.2.2.1, x.2.2.2.2.2.2.2.2.2.1, x.2.2.2.2.2.2.2.2.2.2.1⟩
-      x.2.2.2.2.2.2.2.2.2.2.2.1 x.2.2.2.2.2.2.2.2.2.2.2.2.val)
-  · rintro ⟨back, c, i, s, s1, s2, s3, s4, os, a, qr, audit, index⟩ hinv
+        x.2.2.2.2.2.2.2.1, x.2.2.2.2.2.2.2.2.1, x.2.2.2.2.2.2.2.2.2.1, x.2.2.2.2.2.2.2.2.2.2.1,
+        x.2.2.2.2.2.2.2.2.2.2.2.1⟩
+      x.2.2.2.2.2.2.2.2.2.2.2.2.1 x.2.2.2.2.2.2.2.2.2.2.2.2.2.val)
+  · rintro ⟨back, c, i, s, s1, s2, s3, s4, s5, os, a, qr, audit, index⟩ hinv
     dsimp only at hinv ⊢
     unfold objects.write_set.WriteSet.write_back_loop.body
     simp only [write_set_capacity_eq]
@@ -595,15 +605,15 @@ theorem write_back_loop_spec (ws : objects.WriteSet) (B : WriteSet) (t0 : object
         rw [List.getElem?_eq_getElem hlen, Option.some.injEq] at this
         rw [this, wk_post, wc_post]
       have hmem : (keyOf wk, copyOf wc) ∈ B.entries := he ▸ List.getElem_mem hlen
-      have hfit : Copy.fits (tableOf ⟨c, i, s, s1, s2, s3, s4, os, a, qr⟩) (keyOf wk) (copyOf wc) =
-          true := by
+      have hfit : Copy.fits (tableOf ⟨c, i, s, s1, s2, s3, s4, s5, os, a, qr⟩) (keyOf wk)
+          (copyOf wc) = true := by
         rw [ht, fits_result]; exact hw.2.2 _ hmem
       have hrec : ∀ p j x, keyOf wk = .slot p j → copyOf wc = .slot x → p ≠ .process →
           x.record = .zero := by
         intro p j x e1 e2 hp
         rw [e1, e2] at hmem
         exact commit_record_zero hw hf hmem hp
-      step with store_spec _ audit wk wc hfit hrec
+      step with store_spec _ audit wk wc hfit hrec hU
       step*
       have hn := commit_nodup_take hw.2.1 (index.val + 1)
       rw [commit_take_succ hlen, he] at hn
@@ -611,7 +621,7 @@ theorem write_back_loop_spec (ws : objects.WriteSet) (B : WriteSet) (t0 : object
         have := commit_not_mem_take hw.2.1 hlen
         rwa [he] at this
       refine ⟨⟨?_, ?_, ?_, ?_⟩, by omega⟩
-      · intro x1 x2 x3 x4 x5
+      · intro x1 x2 x3 x4 x5 x6
         simp only [commit_inPlace_apply table_post, hb]
       · show tableOf table = _
         rw [table_post1, ht, index1_post, commit_take_succ hlen, he, result_append_single]
@@ -631,33 +641,34 @@ counts of every entry against the table before the commit; the pools
 written in place, and the counts of capabilities of `CapsFrame`. -/
 theorem write_back_spec (ws : objects.WriteSet) (B : WriteSet) (t : objects.ObjectTable)
     (audit : objects.Audit) (hr : WriteSetRepr ws B) (hw : B.WellFormed (tableOf t))
-    (hf : B.Fits (tableOf t)) :
+    (hf : B.Fits (tableOf t)) (hU : Usize64) :
     objects.write_set.WriteSet.write_back ws t audit ⦃ t' back audit' =>
       InPlace t back ∧ tableOf t' = B.result (tableOf t) ∧
         auditOf audit' = B.entries.foldl (fun a e => a.count (tableOf t) e.1 e.2) (auditOf audit) ∧
         CapsFrame t B t' ⦄ := by
   unfold objects.write_set.WriteSet.write_back
   have h0 : B.entries.take (0#usize : Usize).val = [] := by simp
-  have hinit : CommitInv B t audit (fun s5 s6 s7 s8 s9 => (s5, s6, s7, s8, s9))
+  have hinit : CommitInv B t audit (fun s5 s6 s7 s8 s9 s10 => (s5, s6, s7, s8, s9, s10))
       ⟨t.capacities, t.first, t.processes, t.threads, t.endpoints, t.notifications,
-        t.device_grants, t.directory, t.counts, t.kernel⟩ audit (0#usize : Usize).val := by
+        t.device_grants, t.capability_tables, t.directory, t.counts, t.kernel⟩ audit
+      (0#usize : Usize).val := by
     unfold CommitInv
     rw [h0]
-    exact ⟨fun _ _ _ _ _ => rfl, rfl, rfl, commit_capsFrame_nil t⟩
-  step with write_back_loop_spec ws B t audit hr hw hf _ _ _ _ _ _ _ _ _ _ _ _ _ hinit
+    exact ⟨fun _ _ _ _ _ _ => rfl, rfl, rfl, commit_capsFrame_nil t⟩
+  step with write_back_loop_spec ws B t audit hr hw hf _ _ _ _ _ _ _ _ _ _ _ _ _ _ hU hinit
   obtain ⟨hb, ht, ha, hc⟩ := c_post
   rw [List.take_of_length_le (Nat.le_refl _)] at ht ha hc
   exact ⟨fun t1 => by simp only [hb], ht, ha, hc⟩
 
-/-- `WriteSet::commit`: the statement `WriteSetCommit` without its premise
-`Usize64`. At an armed point, `InjectedFault` with the table and the
+/-- `WriteSet::commit`: the statement `WriteSetCommit`. At an armed point,
+`InjectedFault` with the table and the
 counters unchanged; otherwise the table and the counters of
 `WriteSet.commit` (`write_back_spec`); the buffer empty in both outcomes,
 the pools written in place, and on a success the counts of capabilities of
 `CapsFrame`. -/
 theorem commit_spec (ws : objects.WriteSet) (B : WriteSet) (t : objects.ObjectTable)
     (audit : objects.Audit) (point : objects.FaultPoint) (hr : WriteSetRepr ws B)
-    (hw : B.WellFormed (tableOf t)) (hf : B.Fits (tableOf t)) :
+    (hw : B.WellFormed (tableOf t)) (hf : B.Fits (tableOf t)) (hU : Usize64) :
     objects.write_set.WriteSet.commit ws t audit point ⦃ r buffer' t' back audit' =>
       WriteSetRepr buffer' .empty ∧ InPlace t back ∧ (r = .Ok () → CapsFrame t B t') ∧
         Writes (fun (t, a) (T, A) => tableOf t = T ∧ auditOf a = A) (fun _ _ => True)
@@ -670,7 +681,7 @@ theorem commit_spec (ws : objects.WriteSet) (B : WriteSet) (t : objects.ObjectTa
     simp only [WriteSet.commit, ↓reduceIte, Except.map, writes_err_error, errorOf, and_self]
   · have ha' : point.armed = false := by simpa using ha
     simp only [ha', Bool.false_eq_true, ↓reduceIte]
-    step with write_back_spec ws B t audit hr hw hf
+    step with write_back_spec ws B t audit hr hw hf hU
     refine ⟨writeSetRepr_empty ws, fun t2 => by simp only [commit_inPlace_apply table1_post],
       fun _ => table1_post3, ?_⟩
     simp only [WriteSet.commit, Bool.false_eq_true, ↓reduceIte, Except.map, writes_ok_ok,
