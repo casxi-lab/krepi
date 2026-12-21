@@ -771,7 +771,7 @@ no other case. The suite `test-elf` boots the test image and lists no
 paths; its case `boot` is a smoke case of one run, and `repeat`, a slow
 case, makes three. The suite `qemu-boot` boots the default image, lists the
 paths `kernel/` and `user/`, whose programs the test images that boot a
-root carry, and holds the 21 cases of `cargo xtask qemu-boot`, none of
+root carry, and holds the 22 cases of `cargo xtask qemu-boot`, none of
 them smoke or slow, each but `cold-boot-echo` with the image of its case,
 and of one run but `cold-boot-echo`, `boot-memory`, `object-table` and
 `root-boot`, which make three.
@@ -971,7 +971,8 @@ invalidate-to-poc --example invalidate-tlb-page --example code-publication
 --example boot-memory --example kernel-memory --example object-table
 --example object-table-too-large --example root-boot --example
 el0-processes --example asid-reuse --example context-switch --example
-context-validate --message-format=json-render-diagnostics` in `kernel/`,
+context-validate --example budget-schedule
+--message-format=json-render-diagnostics` in `kernel/`,
 where the `.cargo/config.toml` of the repository root gives the target its
 flags, takes each image from Cargo's artifact message and records
 `rustc -vV`.
@@ -983,8 +984,9 @@ each links the production code of the default image and adds its own
 `kernel_main`, exception dispatch and trigger sequence, and on the host it
 is an empty program. The default image and the test images of
 `boot-memory`, `kernel-memory`, `object-table`, `object-table-too-large`,
-`root-boot`, `el0-processes`, `asid-reuse`, `context-switch` and
-`context-validate` run the boot wiring of memory of the board, which
+`root-boot`, `el0-processes`, `asid-reuse`, `context-switch`,
+`context-validate` and `budget-schedule` run the boot wiring of memory of
+the board, which
 turns the MMU on with the caches off; the default image, the test images
 of the object table and the images
 that boot a root then run the boot wiring of the object table. Before the
@@ -1299,6 +1301,59 @@ run holds the start record, the self-checks `fault-records`, `refused-pc`,
 `refused-sp`, `refused-pstate` and `control-exit` with no failure and
 `CASXI_RESUMED`, 344 bytes.
 
+The case `budget-schedule` runs its test image once and tests the
+[budget ledger](../domains/scheduling/budget-ledger/contract.md) and the
+[scheduler](../domains/scheduling/scheduler/contract.md) of the per-CPU
+record on QEMU virt, through the test composition `scheduling_rig` of the
+core. The image runs three processes of the program `budget-schedule` of
+the harness, each with lower tables, a private allocation and a saved
+context of the image and one thread, of the class control, interactive
+or background, whose budget is the cap of its class; each thread spins at
+EL0 and makes no call. The image writes the per-CPU record with
+`percpu::install`, the platform parameters of the board, the counter
+frequency and the virtual count as the epoch, spawns the three threads with
+`scheduling_rig::spawn` in one lend of the record, and schedules them for
+four whole periods of replenishment: it arms the virtual timer at the
+deadline that `scheduling_rig::choose` gives and enters the thread chosen,
+calls `scheduling_rig::preempt` and then `choose` at a timer interrupt at
+or after that deadline, and, while the CPU is idle, waits for the
+interrupt at its wake time. It starts at the point of a period at which
+the control thread has run on its budget and the interactive thread runs
+at the end of the period, so that the end of a period stops a dispatch of
+a lower class in every run. The image keeps a model of the budget records
+by the rules of the budget-ledger contract, with the parameters converted
+to ticks as `Ledger::new` converts them, and judges each check by the
+period boundaries and the parameters of the board, with no time
+threshold. Its five self-checks:
+
+- `per-cpu`: a call of `enter_masked` within a lend of the record gives
+  none, and every other lend gives the record;
+- `exhausted`: no thread is chosen while the model gives it no credit; the
+  CPU is idle only while no thread has credit, with the end of the period
+  as its wake time; each entry from EL0 finds the `TTBR0_EL1` of the thread
+  of the dispatch; and each of the three threads is passed over without
+  credit and chosen again in a later period;
+- `preemption`: after a timer interrupt at the end of a period that stops
+  the interactive or the background thread, the control thread, which had
+  no credit when that dispatch started, is chosen; every interrupt is the
+  timer's; and every call of `preempt` and `choose` passes;
+- `control-reserve`: no other thread is chosen and the CPU is not idle
+  while the model gives the control thread credit, and in each whole period
+  the control thread is chosen first and runs until its credit ends, and
+  the interactive and the background thread each run after it;
+- `stack-depth`: the boot stack held at most 48 KiB. The cold entry clears
+  the whole stack, so after the periods the lowest word of the stack that
+  is not zero marks the deepest point that a frame wrote since the boot,
+  on the path from `kernel_main` through the boot wiring or on the paths
+  from the exception vectors through the composition. The record of the
+  CPU is written on an init stack of its own, which the check does not
+  measure.
+
+A thread of a higher class that becomes ready by a call, which no spinning
+thread makes, is left to the host tests of the scheduler. The case passes
+when the run holds the start record, the five self-checks with no failure
+and `CASXI_RESUMED`, 336 bytes.
+
 The EL0 test harness is the crate `krepi-harness` in `user/harness`, whose
 binaries are the root programs of the test images. Each is built for
 `aarch64-unknown-none-softfloat`, so its Rust code holds no FP or SIMD
@@ -1352,7 +1407,10 @@ creates a process of the role `x0` in its second slot and returns its
 fault record in `x0` to `x2` once the process has ended, and `0x800d`,
 `REFUSE`, after which it changes the saved context of the calling process,
 unless that is the control, and takes any later entry from that process,
-`EXIT` among them, as a trace that ends it. For an `SVC` that is not a call,
+`EXIT` among them, as a trace that ends it; `budget-schedule` serves the
+check alone, not the end, since the image ends its case itself after its
+periods, and a check of its program, which makes none, fails the case.
+For an `SVC` that is not a call,
 such as `SVC #1`, `el0-processes` returns
 `UNSUPPORTED_OPERATION`, `0xFFFFFFFFFFFFFFFF` in `x0`, a constant of the
 test images that the ABI does not define, and the process goes on.

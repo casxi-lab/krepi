@@ -1488,9 +1488,9 @@ whose effect spans several modules, such as revocation, the release of a
 region or the destruction of a process, is composed by a module above all
 of them or by its entry in `dispatch`; each of those modules provides only
 the checks and the writes of its own part. Every item but `fdt`,
-`objects`, `address_space`, `page_tables`, `context`, `ledger` and
-`scheduler` is planned, and the module names differ from those of the
-other kernel crates
+`objects`, `address_space`, `page_tables`, `context`, `ledger`,
+`scheduler` and `scheduling_rig` is planned, and the module names differ
+from those of the other kernel crates
 ([porting records](conventions/porting.md#porting-records)).
 From the lowest layer:
 
@@ -1509,6 +1509,7 @@ From the lowest layer:
 | 5 | `vm` | VM |
 | 5 | `waits` | Waits and notifications |
 | 6 | `ipc` | IPC |
+| 6 | `scheduling_rig` | Test composition of scheduling for a test image, outside the roles of the subset; no module refers to it |
 | 7 | `lifecycle` | Lifecycle state machine |
 | 8 | `creation` | Creation |
 | 9 | `dispatch` | ABI dispatch |
