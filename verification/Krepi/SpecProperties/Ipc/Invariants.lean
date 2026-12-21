@@ -20,8 +20,9 @@ The invariants are of two kinds:
   well-formed state (`State.WellFormed`), with at most $2^{16}$ slots in a
   capability table, one endpoint slot for each slot of the endpoint pool,
   one thread slot and one budget record, creator and loan for each slot of
-  the thread pool, and every thread slot number that a slot holds below the
-  thread capacity.
+  the thread pool, and the thread slot numbers that a slot holds below the
+  thread capacity; the reference of the thread that an endpoint is bound to
+  is not bounded.
 - **Functional**, what the state means: the root of the ledger booted
   (`State.RootBooted`); the owners of the threads distinct
   (`State.OwnersDistinct`); the queues linked (`State.QueuesLinked`); every
@@ -93,7 +94,8 @@ def State.waitsOn (s : State) (c i : Nat) : Bool := (s.waitAt c).source.slot.toN
 /-! ## Structural invariant -/
 
 /-- Whether the thread slot numbers that an endpoint slot holds are below
-`n`. -/
+`n`: its first and last call and its receiver, not the reference of its bound
+thread. -/
 def Endpoint.shaped (n : Nat) (e : Endpoint) : Bool :=
   e.first.all (· < n) && e.last.all (· < n) && e.receiver.all (· < n)
 

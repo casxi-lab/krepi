@@ -48,10 +48,16 @@ state at all, so the caller keeps the state that it had (IPC-R11). Property
 items that its write set names. The module imports the invariants
 (`Krepi.SpecProperties.Ipc.Invariants`), which properties 4 and 7 take as
 premises, as the statements of preservation do: on a state where they hold,
-every thread slot number that an endpoint slot, a thread slot or the
-dispatch holds is below the thread capacity and every loan is to the slot of
-a bound thread, each below $2^{32}$, so the reference that the budget-ledger
-layer forms of it names the slot of its key.
+the thread slot numbers that the endpoint slots, the thread slots and the
+dispatch hold, the first and last call of a queue, the receiver, the served
+call, the links of a queue and the current thread, are below the thread
+capacity, and every loan is to the slot of a bound thread, each below
+$2^{32}$, so the reference that the budget-ledger layer forms of it names
+the slot of its key. The thread that an endpoint is bound to is a reference
+that the well-formed state does not bound (`Endpoint.shaped`), and the
+thread of a party is an argument: the statements that read the slot of the
+thread of a party take `State.PartyRuns`, whose live thread and dispatch put
+it within the thread pool.
 
 It imports the composed layer of the capabilities component
 (`Krepi.Spec.Capabilities.Composed`) for one more premise of the parts of

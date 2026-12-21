@@ -491,7 +491,7 @@ component.
 
 | Invariant | Kind | States | Established by | Preserved by | Read by | Boot check |
 | --- | --- | --- | --- | --- | --- | --- |
-| `State.WellFormed` | Structural | At most $2^{16}$ slots in a capability table, so that the slot numbers of handles and entry references name them all; one endpoint slot for each slot of the endpoint pool and one thread slot for each slot of the thread pool; one budget record, one creator and one loan of the budget-ledger layer for each slot of the thread pool; every endpoint slot and thread slot shaped, a reply generation of at least 1 and every thread slot number that a slot holds below the thread capacity; the current thread a thread slot | The boot (`BootWellFormed`), whose capacities hold at most $2^{16}$ slots for a table | Each write entry, none of which writes the capacities, on a state where the functional invariants hold too (`<Entry>WellFormed`): the end of a delivered call raises the reply generation, which stays at least 1 only below $2^{64} - 1$ | Every entry that reads a slot by its number; the delivery, whose reservation of a transfer then names the slot that it reserves, so that its commit makes that reservation usable and no other; the functional invariants | Yes, on the capacities, the slots of this component and the records of the ledger |
+| `State.WellFormed` | Structural | At most $2^{16}$ slots in a capability table, so that the slot numbers of handles and entry references name them all; one endpoint slot for each slot of the endpoint pool and one thread slot for each slot of the thread pool; one budget record, one creator and one loan of the budget-ledger layer for each slot of the thread pool; every endpoint slot and thread slot shaped, a reply generation of at least 1 and the thread slot numbers that a slot holds, the first and last call of a queue, the receiver, the served call and the links of a queue, below the thread capacity, while the thread that an endpoint is bound to is not bounded; the current thread a thread slot | The boot (`BootWellFormed`), whose capacities hold at most $2^{16}$ slots for a table | Each write entry, none of which writes the capacities, on a state where the functional invariants hold too (`<Entry>WellFormed`): the end of a delivered call raises the reply generation, which stays at least 1 only below $2^{64} - 1$ | Every entry that reads a slot by its number; the delivery, whose reservation of a transfer then names the slot that it reserves, so that its commit makes that reservation usable and no other; the functional invariants | Yes, on the capacities, the slots of this component and the records of the ledger |
 | `State.RootBooted` | Functional | The budget-ledger layer has booted the root | `BootRootBooted` | Each write entry, none of which writes the root flag | The projections, whose steps that layer enables only once the root has booted | Yes, on the ledger |
 | `State.OwnersDistinct` | Functional | No two thread slots hold threads of processes in the same process slot, the one thread of each process of this release | `BootOwnersDistinct`, where no thread slot holds a thread of a process | Each write entry, none of which writes an object slot | `reply`, whose replier, a thread of the process whose table holds the reply capability, is then the server of the call | Yes, on the thread pool, quadratic in its slots |
 | `State.QueuesLinked` | Functional | The queue of every endpoint slot is linked: its threads, from `first` along `next`, are distinct and end at `last`, each with a queued call and a wait of the kind call on the endpoint and the thread before it as `prev`; every thread with a queued call on an endpoint is in its queue | `BootQueuesLinked` | Each write entry, `call` appending to the tail and `receive`, `settle` and `drain_step` unlinking | `receive`, which takes the first call; the end of a queued call, which unlinks it between its neighbours; `has_call` | Yes, quadratic in the thread slots |
@@ -569,11 +569,17 @@ and lifecycle components are to state; it is not stated here
 the cross-cutting properties, each a registered statement. The module
 imports `Invariants`, whose invariants `WritesWithinKeys` and
 `BadgesFromCapability` take as premises, as the statements of preservation
-do: on a state where they hold, every thread slot number that a slot or the
-dispatch holds is below the thread capacity and every loan is to the slot
-of a bound thread, so the reference that the budget-ledger layer forms of a
-slot number, of 32 bits, names the slot of its key. It imports the
-composed layer of the capabilities component as well,
+do: on a state where they hold, the thread slot numbers that the endpoint
+slots, the thread slots and the dispatch hold, the first and last call of
+a queue, the receiver, the served call, the links of a queue and the
+current thread, are below the thread capacity, and every loan is to the
+slot of a bound thread, so the reference that the budget-ledger layer forms
+of a slot number, of 32 bits, names the slot of its key. The thread that an
+endpoint is bound to is a reference that the well-formed state does not
+bound (`Endpoint.shaped`), and the thread of a party is an argument: the
+statements that read the slot of the thread of a party take
+`State.PartyRuns`, whose live thread and dispatch put it within the thread
+pool. It imports the composed layer of the capabilities component as well,
 `Krepi.Spec.Capabilities.Composed`, for one more premise of the parts of
 `WritesWithinKeys` for `call` and `receive`: that the capabilities are
 those of a reachable state of that layer. Their delivery of a move deletes
