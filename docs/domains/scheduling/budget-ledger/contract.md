@@ -111,7 +111,10 @@ loans and the CPU time. Its items are `pub(crate)` except `Ledger::new`,
 the row of the entry table that the boot wiring calls, with the value
 types that it takes and returns, `ledger::Parameters`, `ledger::Ledger`
 and `ledger::LedgerError`
-([provable core](../../../architecture.md#the-provable-core)). The module is
+([provable core](../../../architecture.md#the-provable-core)), and the
+constant `ledger::MAX_THREADS`, equal to `RECORDS`, which the boot wiring of
+each board reads to refuse a capacity record with more threads than the
+record table holds ([budget records](#budget-records)). The module is
 in layer 4 of the
 [module order](../../../architecture.md#module-order-in-the-core): it
 refers to the module `objects`, for the references, the resolution of
