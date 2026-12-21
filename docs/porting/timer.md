@@ -9,6 +9,7 @@ treatment: ported
 features:
   - krepi.platform.qemu-virt-boot
   - krepi.platform.pi5-boot
+  - krepi.kernel.scheduling
 ---
 
 # Porting record: kernel/arch/src/timer.rs
@@ -25,8 +26,11 @@ From the physical timer of the Pi 5 path,
 `src/arch/aarch64/physical_timer.rs`, it takes `disable` and the writes of
 `arm_at` as `stop_physical` and `arm_physical`, beside the virtual timer.
 The period and the interrupt of QEMU virt are in [irq](irq.md). The module
-is compiled only for the bare-metal target. The legacy areas `src/board`
-and `src/arch` are ported, as
+adds the setting of each timer to a deadline of the scheduler, which is in
+the virtual count, with the conversion of that deadline into the compare
+value of the physical timer. The register writes are compiled only for the
+bare-metal target, and the conversion is plain code. The legacy areas
+`src/board` and `src/arch` are ported, as
 [porting](../conventions/porting.md#classification-of-the-legacy-areas)
 classifies them.
 
@@ -44,15 +48,23 @@ classifies them.
   with ENABLE set and IMASK clear, and the `ISB`, for a deadline that the
   caller gives on the physical count, which `krepi_arch::cpu` reads
   ([cpu](cpu.md)).
+- `set_virtual_deadline` and `set_physical_deadline` are new: they arm
+  the timer at a timer deadline of the scheduler, or stop it without one.
+  The legacy Pi 5 path armed the physical timer at a deadline on the
+  physical count; the scheduler gives its deadlines in the virtual count,
+  so `set_physical_deadline` reads the virtual count and then the physical
+  count and arms the timer at the deadline that `physical_compare` moves by
+  their difference, which saturates at both ends of 64 bits.
 - The asm keeps its options and is not `nomem`, so that the compiler keeps
   the accesses to the interrupt controller around it on their side.
 - The `SAFETY` comments are written again; the module and each function
-  have documentation, and the line
-  `//! Feature: krepi.platform.qemu-virt-boot` names the feature.
+  have documentation, and the lines `//! Feature:` name the features of
+  the boards and of scheduling.
 
 ## Tests carried over
 
-None: the legacy module had no host tests.
+None: the legacy module had no host tests. The conversion of the deadline
+has host tests of its own.
 
 ## Behaviour changes
 
@@ -68,8 +80,11 @@ The instructions of the virtual timer are those of the legacy QEMU code.
   `timer-irq`, whose image checks that the second interrupt came at least a
   period after the first, and `irq-preserves-registers` of
   `cargo xtask qemu-boot`, in CI.
+- The virtual timer of QEMU virt set to the deadlines of the scheduler:
+  the case `budget-schedule` of `cargo xtask qemu-boot`, in CI.
 - The physical timer of the Raspberry Pi 5, which interrupts as interrupt
-  30, with its board support: the entry `pi5-default` on the bench.
+  30, with its board support: the entry `pi5-default` on the bench. No
+  bench entry runs the physical timer at a deadline of the scheduler yet.
 
 ## Not carried over
 

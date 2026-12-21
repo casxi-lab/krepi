@@ -174,9 +174,12 @@ holds, and the cleared record of a slot that holds none. The table holds
 `RECORDS` = 256 records: a thread slot at or beyond it holds the cleared
 record and a write there changes nothing, so that the thread pool has at
 most `RECORDS` slots is a premise of the composition. The default capacity
-record of each board has 256 threads; no check refuses a capacity record
-with more yet. With one thread to a process, the record of a thread is also
-the record of the process. A record has these fields:
+record of each board has 256 threads, and the boot wiring of each board
+refuses a capacity record with more than `ledger::MAX_THREADS` threads, as
+many as `RECORDS`, before it carves the object table, with a stop whose
+message is `ledger: RecordCapacity`. With one thread to a process, the
+record of a thread is also the record of the process. A record has these
+fields:
 
 | Field | Content | Written by |
 | --- | --- | --- |

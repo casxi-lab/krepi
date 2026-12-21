@@ -547,12 +547,22 @@ the frequency $f$, checks the time slice and gives it in ticks;
 `RunQueues::new` keeps that time slice in the scheduler record of each CPU.
 The values are read-only after boot.
 
-| Parameter | Meaning | Constraint, and the entry that checks it | QEMU virt | Raspberry Pi 5 |
+| Parameter | Meaning | Constraint, and the entry that checks it | QEMU virt, microseconds | Raspberry Pi 5, microseconds |
 | --- | --- | --- | --- | --- |
-| `TIME_SLICE` | The time slice of a dispatch | At least 1 tick and fewer ticks than `REPLENISH_PERIOD`: `validate_parameters` | Set by the board (planned) | Set by the board (planned) |
-| `REPLENISH_PERIOD` | The period of replenishment, one for every class and record of a CPU | At least 1 tick and fewer than $2^{62}$: `Ledger::new` | Set by the board (planned) | Set by the board (planned) |
-| `CONTROL_CAP`, `INTERACTIVE_CAP` and `BACKGROUND_CAP` | The cap of each class for each period | With `KERNEL_MARGIN`, at most `REPLENISH_PERIOD` in ticks: `Ledger::new`. For a board, `CONTROL_CAP` is at least 1 tick, since the root's thread runs on it; no entry checks this ([classes](../budget-ledger/contract.md#classes)) | Set by the board (planned) | Set by the board (planned) |
-| `KERNEL_MARGIN` | The part of each period set aside for the kernel and interrupts | As the caps: `Ledger::new` | Set by the board (planned) | Set by the board (planned) |
+| `TIME_SLICE` | The time slice of a dispatch | At least 1 tick and fewer ticks than `REPLENISH_PERIOD`: `validate_parameters` | 7,812 | 7,812 |
+| `REPLENISH_PERIOD` | The period of replenishment, one for every class and record of a CPU | At least 1 tick and fewer than $2^{62}$: `Ledger::new` | 100,000 | 100,000 |
+| `CONTROL_CAP`, `INTERACTIVE_CAP` and `BACKGROUND_CAP` | The cap of each class for each period | With `KERNEL_MARGIN`, at most `REPLENISH_PERIOD` in ticks: `Ledger::new`. For a board, `CONTROL_CAP` is at least 1 tick, since the root's thread runs on it; no entry checks this ([classes](../budget-ledger/contract.md#classes)) | 20,000, 50,000 and 20,000 | 20,000, 50,000 and 20,000 |
+| `KERNEL_MARGIN` | The part of each period set aside for the kernel and interrupts | As the caps: `Ledger::new` | 10,000 | 10,000 |
+
+The values of both boards are those of the budget suite of the prototype
+tree at `prototype@ec8305c618a8f4e84e0707fa56beac5673f4675e`, which its
+feature document of scheduling states: a period of 100 ms, caps of 20, 50
+and 20 % of it, the remaining 10 % as the margin, and a time slice of a
+128th of a second, which the prototype took from the counter frequency and
+the boards give in microseconds, rounded down. Each board crate holds them
+as constants of the names of the table, which its boot wiring passes to
+`percpu::install`. On the Raspberry Pi 5 they are parameters of this page
+only: no run on the board has exercised them.
 
 - **Counter frequency.** `CNTFRQ_EL0` is not 0, and each converted value
   fits 64 bits: checks of `Ledger::new`. A time slice that fits fewer ticks
@@ -592,7 +602,11 @@ The values are read-only after boot.
   board's: the virtual timer on QEMU virt and the physical timer on the
   Pi 5. Where it is not the virtual timer, the architecture crate and the
   board support convert the timer deadline, which is in the virtual count,
-  into the compare value of that timer (planned).
+  into the compare value of that timer: `timer::physical_compare` moves it
+  by the difference of a read of the virtual count and a later read of the
+  physical count, so the timer fires once the virtual count has reached
+  the deadline, at most the ticks between the two reads after it, and
+  `timer::set_physical_deadline` arms the physical timer at the result.
 
 ## Errors
 
