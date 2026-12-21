@@ -14,9 +14,8 @@ proof can rely on, its trusted boundary, its mutants and what no theorem
 states. The target is registered in `verification/targets.json` as a
 formal target, with its roots, the functions that it proves and reaches,
 its obligations, its proof modules and its mutants in one part
-([proof targets](../../../formal-verification.md#proof-targets)), and a
-waiver holds for it while its proofs follow the code of the capability
-tables, so the gate does not verify it.
+([proof targets](../../../formal-verification.md#proof-targets)), and the
+gate verifies it.
 
 The statements of the specification itself, its invariants, its
 properties and its specification tests, are registered in
@@ -457,6 +456,14 @@ of its own before the code that has it merges.
   allocations, the extents that they add and the forming of the slices are
   the boot wiring's; no theorem of this target states them, and the QEMU
   boot and the host tests of the contract show them.
+- **The capability entries.** The representation does not read the slice
+  of the capability tables, and `CapsZero` and `CapsFrame` constrain only
+  the counts of capabilities. No theorem of this target states that
+  `commit` writes each copy of an entry in the buffer back to its slot and
+  to no other entry, or that `ObjectTable::new` leaves the entries as the
+  boot wiring passes them ([write sets](contract.md#write-set-transactions));
+  the proof of object lifetimes, waits and sequential composition carries
+  them by release 0.2.
 - **The fault-injection points.** The specification has one point at
   `commit` and at each transition; which points the implementation names
   in its test builds, at most ten, and that each stops the write phase

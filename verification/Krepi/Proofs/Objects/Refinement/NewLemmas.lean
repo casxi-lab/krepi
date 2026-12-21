@@ -199,8 +199,8 @@ theorem new_tableOf (caps : objects.Capacities) (first : U64) (s : Slice objects
     (hc : countsOf c = ⟨caps.processes.val, 0, 0⟩) (hc1 : countsOf c1 = ⟨caps.threads.val, 0, 0⟩)
     (hc2 : countsOf c2 = ⟨caps.endpoints.val, 0, 0⟩)
     (hc3 : countsOf c3 = ⟨caps.notifications.val, 0, 0⟩)
-    (hc4 : countsOf c4 = ⟨caps.device_grants.val, 0, 0⟩) :
-    tableOf ⟨caps, first, s, s1, s2, s3, s4, ⟨.Allocated .Kernel, 1#u64, 0#u64⟩,
+    (hc4 : countsOf c4 = ⟨caps.device_grants.val, 0, 0⟩) {e : Slice objects.CapabilityEntry} :
+    tableOf ⟨caps, first, s, s1, s2, s3, s4, e, ⟨.Allocated .Kernel, 1#u64, 0#u64⟩,
         Array.make 6#usize [c, c1, c2, c3, ⟨0#u64, 1#u64, 0#u64⟩, c4], objects.NO_USAGE⟩ =
       { caps := capsOf caps, first := word64 first,
         pools := ⟨PoolState.fresh ((capsOf caps).capacity .process),
@@ -219,14 +219,14 @@ theorem new_tableOf (caps : objects.Capacities) (first : U64) (s : Slice objects
 and whose device directory holds the count 0 is 0. -/
 theorem new_capsZero (caps : objects.Capacities) (first : U64) (s : Slice objects.ProcessSlot)
     (s1 s2 s3 s4 : Slice objects.ObjectSlot) (counts : Array objects.Counts 6#usize)
-    (kernel : objects.QuotaRecord) {n n1 n2 n3 n4 : Nat}
+    (kernel : objects.QuotaRecord) {e : Slice objects.CapabilityEntry} {n n1 n2 n3 n4 : Nat}
     (hs : s.val = List.replicate n objects.FRESH_PROCESS)
     (hs1 : s1.val = List.replicate n1 objects.FRESH_OBJECT)
     (hs2 : s2.val = List.replicate n2 objects.FRESH_OBJECT)
     (hs3 : s3.val = List.replicate n3 objects.FRESH_OBJECT)
     (hs4 : s4.val = List.replicate n4 objects.FRESH_OBJECT) :
     CapsZero
-      ⟨caps, first, s, s1, s2, s3, s4, ⟨.Allocated .Kernel, 1#u64, 0#u64⟩, counts, kernel⟩ := by
+      ⟨caps, first, s, s1, s2, s3, s4, e, ⟨.Allocated .Kernel, 1#u64, 0#u64⟩, counts, kernel⟩ := by
   refine ⟨fun p i x hx => ?_, rfl⟩
   cases p <;> simp only [capabilitiesAt, hs, hs1, hs2, hs3, hs4, List.getElem?_replicate] at hx
   · split at hx

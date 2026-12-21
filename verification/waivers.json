@@ -1,11 +1,4 @@
 {
   "schema": 1,
-  "waivers": [
-    {
-      "reason": "The source change of the objects component adds the slice of the capability tables to the storage of the object table, a capability entry to the keys and copies of the write-set buffer and the accessors of the counts of capabilities, and sets the size of a capability entry and of the buffer; the representation of the generated definitions of the target no longer matches its statements, and its proofs are restored by the statement and proof changes that follow.",
-      "scope": ["objects"],
-      "expires": "2027-01-03",
-      "author": "erthoaers"
-    }
-  ]
+  "waivers": []
 }

@@ -320,8 +320,7 @@ a second gives `QuotaExceeded` before any write.
   premises of the
   [proof path](../../domains/objects-capabilities/objects/proof.md); the
   gate builds and audits them and runs the registered mutants of the
-  target, which the proofs reject, but not while a waiver holds for it,
-  as one does now. The results that the host tests write
+  target, which the proofs reject. The results that the host tests write
   are compared line by line with the replay of the specification by
   `cargo xtask formal vectors`.
 

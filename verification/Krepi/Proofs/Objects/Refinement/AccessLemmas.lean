@@ -78,7 +78,7 @@ theorem recordOf_no_usage : recordOf objects.NO_USAGE = QuotaRecord.zero := by
 field of the table, so the view of a table gives the table back. -/
 def viewTable (v : objects.table.TableView) : objects.ObjectTable :=
   ⟨v.capacities, v.first, v.processes, v.threads, v.endpoints, v.notifications,
-    v.device_grants, v.directory, v.counts, v.kernel⟩
+    v.device_grants, v.capability_tables, v.directory, v.counts, v.kernel⟩
 
 @[step] theorem view_spec (t : objects.ObjectTable) :
     objects.table.ObjectTable.view t ⦃ v => viewTable v = t ⦄ := by
@@ -439,6 +439,13 @@ def entryAt (ws : objects.WriteSet) (j : Nat) : Option (Key × Copy) :=
   · rw [Bool.eq_iff_iff, decide_eq_true_eq, beq_iff_eq]
     simp only [keyOf, Key.other.injEq]
     exact ⟨fun h => h ▸ rfl, fun h => UScalar.eq_of_val_eq h⟩
+  all_goals first
+    | (rw [Bool.eq_iff_iff, decide_eq_true_eq, beq_iff_eq]
+       simp only [keyOf, Key.other.injEq, Nat.add_left_cancel_iff]
+       exact ⟨fun h => h ▸ rfl, fun h => UScalar.eq_of_val_eq h⟩)
+    | (rw [eq_comm, beq_eq_false_iff_ne]
+       simp only [keyOf, ne_eq, Key.other.injEq]
+       scalar_tac)
 
 /-- The loop of `position` from place `index`, when no key before it is
 `key`: the place of the first key equal to `key` among the keys that the
