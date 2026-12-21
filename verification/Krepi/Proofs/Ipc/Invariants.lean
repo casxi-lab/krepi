@@ -4,6 +4,8 @@ public import Krepi.SpecProperties.Ipc.Invariants
 import Mathlib.Util.CountHeartbeats
 import Krepi.Proofs.Ipc.IpcBootLemmas
 import Krepi.Proofs.Ipc.InitEndpointLemmas
+import Krepi.Proofs.Ipc.SettleLemmas
+import Krepi.Proofs.Ipc.ComposedLemmas
 
 /-!
 # IPC: proofs of the invariants of the entries
@@ -266,147 +268,147 @@ public theorem replyTransfersCommitted : ReplyTransfersCommitted := by
   sorry
 
 /-- Proves `SettleWellFormed`. -/
-public theorem settleWellFormed : SettleWellFormed := by
-  sorry
+public theorem settleWellFormed : SettleWellFormed :=
+  fun _ _ hw hh h => SettleLemmas.settle_wellFormed hw hh h
 
 /-- Proves `SettleRootBooted`. -/
-public theorem settleRootBooted : SettleRootBooted := by
-  sorry
+public theorem settleRootBooted : SettleRootBooted :=
+  fun _ _ _ hh h => ((ComposedLemmas.step_moves h).projects hh.1).2
 
 /-- Proves `SettleOwnersDistinct`. -/
-public theorem settleOwnersDistinct : SettleOwnersDistinct := by
-  sorry
+public theorem settleOwnersDistinct : SettleOwnersDistinct :=
+  fun _ _ hw hh h => (SettleLemmas.settle_holds hw hh h).2.1
 
 /-- Proves `SettleQueuesLinked`. -/
-public theorem settleQueuesLinked : SettleQueuesLinked := by
-  sorry
+public theorem settleQueuesLinked : SettleQueuesLinked :=
+  fun _ _ hw hh h => (SettleLemmas.settle_holds hw hh h).2.2.1
 
 /-- Proves `SettleReceiversWait`. -/
-public theorem settleReceiversWait : SettleReceiversWait := by
-  sorry
+public theorem settleReceiversWait : SettleReceiversWait :=
+  fun _ _ hw hh h => (SettleLemmas.settle_holds hw hh h).2.2.2.1
 
 /-- Proves `SettleCallsWait`. -/
-public theorem settleCallsWait : SettleCallsWait := by
-  sorry
+public theorem settleCallsWait : SettleCallsWait :=
+  fun _ _ hw hh h => (SettleLemmas.settle_holds hw hh h).2.2.2.2.1
 
 /-- Proves `SettleWaitsBlock`. -/
-public theorem settleWaitsBlock : SettleWaitsBlock := by
-  sorry
+public theorem settleWaitsBlock : SettleWaitsBlock :=
+  fun _ _ hw hh h => (SettleLemmas.settle_holds hw hh h).2.2.2.2.2.1
 
 /-- Proves `SettleServingMatches`. -/
-public theorem settleServingMatches : SettleServingMatches := by
-  sorry
+public theorem settleServingMatches : SettleServingMatches :=
+  fun _ _ hw hh h => (SettleLemmas.settle_holds hw hh h).2.2.2.2.2.2.1
 
 /-- Proves `SettleLoansFollowCalls`. -/
-public theorem settleLoansFollowCalls : SettleLoansFollowCalls := by
-  sorry
+public theorem settleLoansFollowCalls : SettleLoansFollowCalls :=
+  fun _ _ hw hh h => (SettleLemmas.settle_holds hw hh h).2.2.2.2.2.2.2.1
 
 /-- Proves `SettleAcyclic`. -/
-public theorem settleAcyclic : SettleAcyclic := by
-  sorry
+public theorem settleAcyclic : SettleAcyclic :=
+  fun _ _ hw hh h => (SettleLemmas.settle_holds hw hh h).2.2.2.2.2.2.2.2.1
 
 /-- Proves `SettleRepliesHeld`. -/
-public theorem settleRepliesHeld : SettleRepliesHeld := by
-  sorry
+public theorem settleRepliesHeld : SettleRepliesHeld :=
+  fun _ _ hw hh h => (SettleLemmas.settle_holds hw hh h).2.2.2.2.2.2.2.2.2
 
 /-- Proves `SettleTransfersCommitted`. -/
-public theorem settleTransfersCommitted : SettleTransfersCommitted := by
-  sorry
+public theorem settleTransfersCommitted : SettleTransfersCommitted :=
+  fun _ _ hw hh ht h => SettleLemmas.settle_transfersCommitted hw hh ht h
 
 /-- Proves `ReplyDeletedWellFormed`. -/
-public theorem replyDeletedWellFormed : ReplyDeletedWellFormed := by
-  sorry
+public theorem replyDeletedWellFormed : ReplyDeletedWellFormed :=
+  fun _ _ hw hh h => SettleLemmas.replyDeleted_wellFormed hw hh h
 
 /-- Proves `ReplyDeletedRootBooted`. -/
-public theorem replyDeletedRootBooted : ReplyDeletedRootBooted := by
-  sorry
+public theorem replyDeletedRootBooted : ReplyDeletedRootBooted :=
+  fun _ _ _ hh h => ((ComposedLemmas.step_moves h).projects hh.1).2
 
 /-- Proves `ReplyDeletedOwnersDistinct`. -/
-public theorem replyDeletedOwnersDistinct : ReplyDeletedOwnersDistinct := by
-  sorry
+public theorem replyDeletedOwnersDistinct : ReplyDeletedOwnersDistinct :=
+  fun _ _ hw hh h => (SettleLemmas.replyDeleted_holds hw hh h).2.1
 
 /-- Proves `ReplyDeletedQueuesLinked`. -/
-public theorem replyDeletedQueuesLinked : ReplyDeletedQueuesLinked := by
-  sorry
+public theorem replyDeletedQueuesLinked : ReplyDeletedQueuesLinked :=
+  fun _ _ hw hh h => (SettleLemmas.replyDeleted_holds hw hh h).2.2.1
 
 /-- Proves `ReplyDeletedReceiversWait`. -/
-public theorem replyDeletedReceiversWait : ReplyDeletedReceiversWait := by
-  sorry
+public theorem replyDeletedReceiversWait : ReplyDeletedReceiversWait :=
+  fun _ _ hw hh h => (SettleLemmas.replyDeleted_holds hw hh h).2.2.2.1
 
 /-- Proves `ReplyDeletedCallsWait`. -/
-public theorem replyDeletedCallsWait : ReplyDeletedCallsWait := by
-  sorry
+public theorem replyDeletedCallsWait : ReplyDeletedCallsWait :=
+  fun _ _ hw hh h => (SettleLemmas.replyDeleted_holds hw hh h).2.2.2.2.1
 
 /-- Proves `ReplyDeletedWaitsBlock`. -/
-public theorem replyDeletedWaitsBlock : ReplyDeletedWaitsBlock := by
-  sorry
+public theorem replyDeletedWaitsBlock : ReplyDeletedWaitsBlock :=
+  fun _ _ hw hh h => (SettleLemmas.replyDeleted_holds hw hh h).2.2.2.2.2.1
 
 /-- Proves `ReplyDeletedServingMatches`. -/
-public theorem replyDeletedServingMatches : ReplyDeletedServingMatches := by
-  sorry
+public theorem replyDeletedServingMatches : ReplyDeletedServingMatches :=
+  fun _ _ hw hh h => (SettleLemmas.replyDeleted_holds hw hh h).2.2.2.2.2.2.1
 
 /-- Proves `ReplyDeletedLoansFollowCalls`. -/
-public theorem replyDeletedLoansFollowCalls : ReplyDeletedLoansFollowCalls := by
-  sorry
+public theorem replyDeletedLoansFollowCalls : ReplyDeletedLoansFollowCalls :=
+  fun _ _ hw hh h => (SettleLemmas.replyDeleted_holds hw hh h).2.2.2.2.2.2.2.1
 
 /-- Proves `ReplyDeletedAcyclic`. -/
-public theorem replyDeletedAcyclic : ReplyDeletedAcyclic := by
-  sorry
+public theorem replyDeletedAcyclic : ReplyDeletedAcyclic :=
+  fun _ _ hw hh h => (SettleLemmas.replyDeleted_holds hw hh h).2.2.2.2.2.2.2.2.1
 
 /-- Proves `ReplyDeletedRepliesHeld`. -/
-public theorem replyDeletedRepliesHeld : ReplyDeletedRepliesHeld := by
-  sorry
+public theorem replyDeletedRepliesHeld : ReplyDeletedRepliesHeld :=
+  fun _ _ hw hh h => (SettleLemmas.replyDeleted_holds hw hh h).2.2.2.2.2.2.2.2.2
 
 /-- Proves `ReplyDeletedTransfersCommitted`. -/
-public theorem replyDeletedTransfersCommitted : ReplyDeletedTransfersCommitted := by
-  sorry
+public theorem replyDeletedTransfersCommitted : ReplyDeletedTransfersCommitted :=
+  fun _ _ hw hh ht h => SettleLemmas.replyDeleted_transfersCommitted hw hh ht h
 
 /-- Proves `DrainStepWellFormed`. -/
-public theorem drainStepWellFormed : DrainStepWellFormed := by
-  sorry
+public theorem drainStepWellFormed : DrainStepWellFormed :=
+  fun _ _ hw hh h => SettleLemmas.drainStep_wellFormed hw hh h
 
 /-- Proves `DrainStepRootBooted`. -/
-public theorem drainStepRootBooted : DrainStepRootBooted := by
-  sorry
+public theorem drainStepRootBooted : DrainStepRootBooted :=
+  fun _ _ _ hh h => ((ComposedLemmas.step_moves h).projects hh.1).2
 
 /-- Proves `DrainStepOwnersDistinct`. -/
-public theorem drainStepOwnersDistinct : DrainStepOwnersDistinct := by
-  sorry
+public theorem drainStepOwnersDistinct : DrainStepOwnersDistinct :=
+  fun _ _ hw hh h => (SettleLemmas.drainStep_holds hw hh h).2.1
 
 /-- Proves `DrainStepQueuesLinked`. -/
-public theorem drainStepQueuesLinked : DrainStepQueuesLinked := by
-  sorry
+public theorem drainStepQueuesLinked : DrainStepQueuesLinked :=
+  fun _ _ hw hh h => (SettleLemmas.drainStep_holds hw hh h).2.2.1
 
 /-- Proves `DrainStepReceiversWait`. -/
-public theorem drainStepReceiversWait : DrainStepReceiversWait := by
-  sorry
+public theorem drainStepReceiversWait : DrainStepReceiversWait :=
+  fun _ _ hw hh h => (SettleLemmas.drainStep_holds hw hh h).2.2.2.1
 
 /-- Proves `DrainStepCallsWait`. -/
-public theorem drainStepCallsWait : DrainStepCallsWait := by
-  sorry
+public theorem drainStepCallsWait : DrainStepCallsWait :=
+  fun _ _ hw hh h => (SettleLemmas.drainStep_holds hw hh h).2.2.2.2.1
 
 /-- Proves `DrainStepWaitsBlock`. -/
-public theorem drainStepWaitsBlock : DrainStepWaitsBlock := by
-  sorry
+public theorem drainStepWaitsBlock : DrainStepWaitsBlock :=
+  fun _ _ hw hh h => (SettleLemmas.drainStep_holds hw hh h).2.2.2.2.2.1
 
 /-- Proves `DrainStepServingMatches`. -/
-public theorem drainStepServingMatches : DrainStepServingMatches := by
-  sorry
+public theorem drainStepServingMatches : DrainStepServingMatches :=
+  fun _ _ hw hh h => (SettleLemmas.drainStep_holds hw hh h).2.2.2.2.2.2.1
 
 /-- Proves `DrainStepLoansFollowCalls`. -/
-public theorem drainStepLoansFollowCalls : DrainStepLoansFollowCalls := by
-  sorry
+public theorem drainStepLoansFollowCalls : DrainStepLoansFollowCalls :=
+  fun _ _ hw hh h => (SettleLemmas.drainStep_holds hw hh h).2.2.2.2.2.2.2.1
 
 /-- Proves `DrainStepAcyclic`. -/
-public theorem drainStepAcyclic : DrainStepAcyclic := by
-  sorry
+public theorem drainStepAcyclic : DrainStepAcyclic :=
+  fun _ _ hw hh h => (SettleLemmas.drainStep_holds hw hh h).2.2.2.2.2.2.2.2.1
 
 /-- Proves `DrainStepRepliesHeld`. -/
-public theorem drainStepRepliesHeld : DrainStepRepliesHeld := by
-  sorry
+public theorem drainStepRepliesHeld : DrainStepRepliesHeld :=
+  fun _ _ hw hh h => (SettleLemmas.drainStep_holds hw hh h).2.2.2.2.2.2.2.2.2
 
 /-- Proves `DrainStepTransfersCommitted`. -/
-public theorem drainStepTransfersCommitted : DrainStepTransfersCommitted := by
-  sorry
+public theorem drainStepTransfersCommitted : DrainStepTransfersCommitted :=
+  fun _ _ hw hh ht h => SettleLemmas.drainStep_transfersCommitted hw hh ht h
 
 end Krepi.Proofs.Ipc.Invariants
