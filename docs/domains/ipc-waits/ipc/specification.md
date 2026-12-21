@@ -597,7 +597,7 @@ arguments.
 | `WritesWithinKeys` | On a well-formed state where the functional invariants hold, and for `call` and `receive` where the capabilities are those of a reachable state of the composed layer of the capabilities component, each write entry that succeeds leaves every item outside the keys of its write set as it was (`State.SameOutside`) | [IPC-R11](requirements.md#ipc-r11) | [Check and execute](contract.md#check-and-execute) |
 | `OutcomesFinal` | A settlement of a thread whose call or receive has ended, a deletion of a reply capability of an ended call and a step of a drained endpoint write nothing, so a later event leaves an earlier outcome as it was | [IPC-R08](requirements.md#ipc-r08) | [Settlement of a call](contract.md#settlement-of-a-call) |
 | `RepliesOneShot` | A reply deletes its reply capability, which no later lookup finds, and raises the reply generation of the caller, as every other end of a delivered call does | [IPC-R04](requirements.md#ipc-r04) | [Replies](contract.md#replies) |
-| `BadgesFromCapability` | On a well-formed state where the functional invariants hold, a call of a running party gives a waiting receiver the badge of the capability that its lookup finds and its words, or keeps both in its reply record in the queue, and a receive that delivers a call takes it from the queue of the endpoint that its lookup finds, serves it and gives the badge and the words that its reply record keeps, for every value of the words and the other arguments | [IPC-R05](requirements.md#ipc-r05) | [Badges and sender identity](contract.md#badges-and-sender-identity) |
+| `BadgesFromCapability` | On a well-formed state where the functional invariants hold, a call of a running party gives a waiting receiver the badge of the capability that its lookup finds and its words, or keeps both in its reply record in the queue, and a receive of a running party that delivers a call takes it from the queue of the endpoint that its lookup finds, serves it and gives the badge and the words that its reply record keeps, for every value of the words and the other arguments | [IPC-R05](requirements.md#ipc-r05) | [Badges and sender identity](contract.md#badges-and-sender-identity) |
 
 That a failure changes nothing holds in the specification by the type of a
 result: an entry that fails returns an error and no state, and
@@ -996,10 +996,14 @@ other arguments, which `BadgesFromCapability` states for every value of
 them: a call delivered at once gives that badge and the words, a call that
 queues keeps both in its reply record, and a receive that delivers a call
 takes it from the queue of the endpoint that its lookup finds, serves it
-and gives what its reply record keeps. That the badge and the words of a
-queued call stay as its call wrote them until a receive takes it is shown
-by the tests and the vectors of the queue; no statement states it for every
-state. The tests take the counterexample of the contract.
+and gives what its reply record keeps. Each part takes the premise that
+the dispatch gives, `State.PartyRuns`: the receive serves the call in the
+slot of the receiver's thread, which that premise puts within the thread
+pool, and the well-formed state does not bound the thread that an endpoint
+is bound to. That the badge and the words of a queued call stay as its
+call wrote them until a receive takes it is shown by the tests and the
+vectors of the queue; no statement states it for every state. The tests
+take the counterexample of the contract.
 
 ### IPC-R06
 

@@ -34,11 +34,12 @@ contract that they restate:
    lookup finds, and raises the reply generation of the caller, as every
    other end of a delivered call does (IPC-R04; `Replies`).
 7. `BadgesFromCapability`: on a well-formed state where the invariants
-   hold, a call delivers, at once or through its reply record in the queue,
-   the badge of the capability that its lookup finds and its words, and a
-   receive delivers those that the reply record of the call that it takes
-   from the queue of its endpoint keeps, for every value of the words and
-   the other arguments (IPC-R05; `Badges and sender identity`).
+   hold, a call of a running party delivers, at once or through its reply
+   record in the queue, the badge of the capability that its lookup finds
+   and its words, and a receive of a running party serves the call that it
+   takes from the queue of its endpoint and delivers those that the reply
+   record of that call keeps, for every value of the words and the other
+   arguments (IPC-R05; `Badges and sender identity`).
 
 That a refused entry changes nothing holds by the types: an entry that fails
 gives its error and no state, and `check_receiver` and `has_call` give no
@@ -218,11 +219,15 @@ identity`). On a well-formed state where the invariants hold, a call of a
 running party that blocks gives the receiver that waits, at once, the badge
 of the capability that the lookup of the call finds and the words of the
 call; a call that queues keeps that badge and those words in the caller's
-reply record; and a receive that delivers a call takes it from the queue of
-the endpoint that the lookup of the receive finds, serves it, and gives the
-badge and the words that the reply record of that call keeps. Each holds for
-every value of the words, the deadline, the transfer and the time, so no
-argument of the request is taken into the badge. -/
+reply record; and a receive of a running party that delivers a call takes it
+from the queue of the endpoint that the lookup of the receive finds, serves
+it, and gives the badge and the words that the reply record of that call
+keeps. Each holds for every value of the words, the deadline, the transfer
+and the time, so no argument of the request is taken into the badge. The
+receive takes the premise that its composer gives, `State.PartyRuns`, as
+the call does: it serves the call in the slot of the receiver's thread, and
+that premise puts the slot within the thread pool, which the well-formed
+state does not give of the thread that an endpoint is bound to. -/
 def BadgesFromCapability : Prop :=
   (∀ (s s' : State) p hd w d x sv now f src r, s.WellFormed → s.Holds → s.PartyRuns p →
       s.lookupCall p hd x = .ok (f, src) →
@@ -236,7 +241,7 @@ def BadgesFromCapability : Prop :=
         (s'.replyAt p.thread.slot.toNat).call = .queued ∧
           (s'.replyAt p.thread.slot.toNat).badge = f.badge ∧
           (s'.replyAt p.thread.slot.toNat).words = w) ∧
-    ∀ (s s' : State) p hd d rs ts sv now rh b w th, s.WellFormed → s.Holds →
+    ∀ (s s' : State) p hd d rs ts sv now rh b w th, s.WellFormed → s.Holds → s.PartyRuns p →
       s.receive p hd d rs ts sv now = .ok (s', .results (.received rh b w th)) →
         ∃ f c, s.caps.lookupFor p.process hd .receive = .ok f ∧
           c ∈ s.queue f.object.slot.toNat ∧ c < s.threadCapacity ∧
