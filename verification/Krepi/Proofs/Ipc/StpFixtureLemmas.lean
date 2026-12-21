@@ -9,7 +9,7 @@ import Mathlib.Util.CountHeartbeats
 The kernel decides a specification test by evaluating its steps from the
 fixture. A step after the creation of an endpoint, unevaluated (the fixture
 `F` ends with one), costs it far more than the same step from the evaluated
-state, so the costliest tests are decided from literal states:
+state, so the tests are decided from literal states:
 
 - `LF` and `LF10`, the fixtures `F` and `F10` (`F_eq`, `F10_eq`);
 - `LC2` and `LN2`, `F` after the two endpoints of `CYCLE` and of `NESTED`
