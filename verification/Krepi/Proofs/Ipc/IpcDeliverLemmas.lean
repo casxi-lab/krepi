@@ -23,7 +23,7 @@ The delivery that `call` and `receive` share (`State.deliver`), by what it
 writes, for any caller slot `c` and receiver slot `r` of the pool:
 
 - the reads of a thread slot through the updates of the state
-  (`replyAt_modifyThread`, `modifyWait_waitAt`, `setRun_run`, ...);
+  (`replyAt_modifyThread`, `modifyWait_replyAt`, `setRun_run`, ...);
 - the capability side (`deliverCaps`) keeps the thread pool of the object
   table (`ThreadsKept`, `deliverCaps_kept`), and every entry after it is
   unreserved and either an entry before it kept but for its links and
@@ -78,10 +78,6 @@ theorem run_modifyThread (s : State) (i : Nat) (f : ThreadSlot → ThreadSlot) (
     ((s.modifyWait i f).threadAt x).run = (s.threadAt x).run := by
   rw [State.modifyWait, run_modifyThread]; split <;> simp_all
 
-theorem modifyWait_waitAt (s : State) (i : Nat) (f : WaitRecord → WaitRecord) (x : Nat) :
-    (s.modifyWait i f).waitAt x = if x = i ∧ i < s.threads.length then f (s.waitAt i) else s.waitAt x := by
-  rw [State.modifyWait, waitAt_modifyThread]; rfl
-
 @[simp] theorem modifyReply_waitAt (s : State) (i : Nat) (f : ReplyRecord → ReplyRecord) (x : Nat) :
     (s.modifyReply i f).waitAt x = s.waitAt x := by
   rw [State.modifyReply, waitAt_modifyThread]; split <;> simp_all [State.waitAt]
@@ -89,10 +85,6 @@ theorem modifyWait_waitAt (s : State) (i : Nat) (f : WaitRecord → WaitRecord) 
 @[simp] theorem modifyReply_run (s : State) (i : Nat) (f : ReplyRecord → ReplyRecord) (x : Nat) :
     ((s.modifyReply i f).threadAt x).run = (s.threadAt x).run := by
   rw [State.modifyReply, run_modifyThread]; split <;> simp_all
-
-theorem modifyReply_replyAt (s : State) (i : Nat) (f : ReplyRecord → ReplyRecord) (x : Nat) :
-    (s.modifyReply i f).replyAt x = if x = i ∧ i < s.threads.length then f (s.replyAt i) else s.replyAt x := by
-  rw [State.modifyReply, replyAt_modifyThread]; rfl
 
 @[simp] theorem setRun_replyAt (s : State) (i : Nat) (r : RunState) (x : Nat) :
     (s.modifyThread i fun t => { t with run := r }).replyAt x = s.replyAt x := by

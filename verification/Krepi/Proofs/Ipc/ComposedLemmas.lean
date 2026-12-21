@@ -10,6 +10,8 @@ import Krepi.Proofs.BudgetLedger.FinishLemmas
 import Krepi.Proofs.BudgetLedger.ChargeLemmas
 import Krepi.Proofs.BudgetLedger.InitLemmas
 import Krepi.Proofs.BudgetLedger.SameTableLemmas
+import Krepi.Proofs.Ipc.IpcStateLemmas
+import Krepi.Proofs.Ipc.IpcLedgerLemmas
 
 /-!
 # IPC: the write entries on the composed layer of the budget ledger
@@ -43,6 +45,8 @@ namespace Krepi.Proofs.Ipc.ComposedLemmas
 open Krepi.Spec Krepi.Spec.Ipc Krepi.SpecProperties.Ipc
 open Krepi.Proofs.BudgetLedger (exc_bind_ok exc_pure_ok exc_mapError_ok exc_throw_bind_ne lend_ok
   finish_fold_frame charge_frame charge_ok new_rootAdmitted sameTable_length_foldl_set)
+open Krepi.Proofs.Ipc.IpcStateLemmas (ipc_map_ok)
+open Krepi.Proofs.Ipc.IpcLedgerLemmas (withLedger_ok)
 
 /-! ## Moves of the composed layer -/
 
@@ -197,24 +201,14 @@ theorem Moves.shape {s s' : State} (h : Moves s s') :
 
 /-! ## The sub-steps -/
 
-private theorem exc_map_ok {ε α β : Type} {x : Except ε α} {f : α → β} {b : β} :
-    Except.map f x = .ok b ↔ ∃ a, x = .ok a ∧ f a = b := by
-  cases x <;> simp [Except.map]
-
 private theorem pair_ok {ε α β : Type} {a : α} {b : β} {x : α} {y : β} :
     (pure (a, b) : Except ε (α × β)) = .ok (x, y) ↔ a = x ∧ b = y := by
   simp [pure, Except.pure]
 
-@[simp] private theorem modifyThread_ledger (s : State) (i : Nat) (f : ThreadSlot → ThreadSlot) :
-    (s.modifyThread i f).ledger = s.ledger := rfl
-@[simp] private theorem setEndpoint_ledger (s : State) (i : Nat) (e : Endpoint) :
-    (s.setEndpoint i e).ledger = s.ledger := rfl
 @[simp] private theorem modifyEndpoint_ledger (s : State) (i : Nat) (f : Endpoint → Endpoint) :
     (s.modifyEndpoint i f).ledger = s.ledger := rfl
 @[simp] private theorem modifyReply_ledger (s : State) (i : Nat) (f : ReplyRecord → ReplyRecord) :
     (s.modifyReply i f).ledger = s.ledger := rfl
-@[simp] private theorem modifyWait_ledger (s : State) (i : Nat) (f : WaitRecord → WaitRecord) :
-    (s.modifyWait i f).ledger = s.ledger := rfl
 @[simp] private theorem begin_ledger (s : State) i k src es d :
     (s.begin i k src es d).ledger = s.ledger := rfl
 @[simp] private theorem deliverWait_ledger (s : State) i : (s.deliverWait i).ledger = s.ledger :=
@@ -246,14 +240,6 @@ private theorem pair_ok {ε α β : Type} {a : α} {b : β} {x : α} {y : β} :
     (s.endReceive c r p w).ledger = s.ledger := by
   unfold State.endReceive; split <;> simp
 
-private theorem withLedger_ok {s s' : State} {f : BudgetLedger.Composed →
-      Except BudgetLedger.StepError BudgetLedger.Composed}
-    (h : s.withLedger f = .ok s') : ∃ c, f s.ledger = .ok c ∧ s' = { s with ledger := c } := by
-  unfold State.withLedger at h
-  split at h
-  · rename_i c hc; simp only [Except.ok.injEq] at h; exact ⟨c, hc, h.symm⟩
-  · simp at h
-
 theorem charge_moves {s s' : State} {d : Dispatch} {now : UInt64} (h : s.charge d now = .ok s') :
     Moves s s' := by
   obtain ⟨c, hc, rfl⟩ := withLedger_ok h
@@ -262,11 +248,11 @@ theorem charge_moves {s s' : State} {d : Dispatch} {now : UInt64} (h : s.charge 
 theorem block_moves {s s' : State} {i : Nat} {now : UInt64} (h : s.block i now = .ok s') :
     Moves s s' := by
   unfold State.block at h
-  obtain ⟨s1, h1, rfl⟩ := exc_map_ok.1 h
+  obtain ⟨s1, h1, rfl⟩ := ipc_map_ok.1 h
   refine Moves.trans (b := s1) ?_ (.of_ledger rfl)
   split at h1
   · split at h1
-    · obtain ⟨s2, h2, rfl⟩ := exc_map_ok.1 h1
+    · obtain ⟨s2, h2, rfl⟩ := ipc_map_ok.1 h1
       exact (charge_moves h2).trans (.of_ledger rfl)
     · simp only [Except.ok.injEq] at h1; exact .of_ledger (by rw [h1])
   · simp only [Except.ok.injEq] at h1; exact .of_ledger (by rw [h1])
@@ -276,7 +262,7 @@ theorem requeue_moves {s s' : State} {i : Nat} {now : UInt64} (h : s.requeue i n
   unfold State.requeue at h
   split at h
   · split at h
-    · obtain ⟨s2, h2, rfl⟩ := exc_map_ok.1 h
+    · obtain ⟨s2, h2, rfl⟩ := ipc_map_ok.1 h
       exact (charge_moves h2).trans (.of_ledger rfl)
     · simp only [Except.ok.injEq] at h; exact .of_ledger (by rw [h])
   · simp only [Except.ok.injEq] at h; exact .of_ledger (by rw [h])
@@ -423,7 +409,7 @@ theorem replyDeleted_moves {s s' : State} {c : Objects.ObjectRef} {g now : UInt6
   · simp only [Except.ok.injEq, Prod.mk.injEq] at h
     obtain ⟨rfl, -⟩ := h; exact .of_ledger rfl
   · split at h
-    · obtain ⟨s1, h1, h⟩ := exc_map_ok.1 h
+    · obtain ⟨s1, h1, h⟩ := ipc_map_ok.1 h
       simp only [Prod.mk.injEq] at h; obtain ⟨rfl, -⟩ := h; exact endDelivered_moves h1
     · simp only [Except.ok.injEq, Prod.mk.injEq] at h
       obtain ⟨rfl, -⟩ := h; exact .of_ledger rfl

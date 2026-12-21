@@ -8,6 +8,7 @@ import Krepi.Proofs.Ipc.IpcStateLemmas
 import Krepi.Proofs.Ipc.EntryLemmas
 import Krepi.Proofs.Ipc.QueueLemmas
 import Krepi.Proofs.Ipc.CallQueueLemmas
+import Krepi.Proofs.Ipc.EndQueuedLemmas
 
 /-!
 # IPC: the delivery of a call at once
@@ -34,6 +35,7 @@ open Krepi.Spec.Capabilities (EntryRef)
 open Krepi.Proofs.Ipc.IpcStateLemmas
 open Krepi.Proofs.Ipc.IpcDeliverLemmas
 open Krepi.Proofs.Ipc.CallFrameLemmas
+open Krepi.Proofs.Ipc.EndQueuedLemmas (waitAt_modifyWait)
 
 /-- The state `s'` after the delivery at once of the call of thread slot `c`
 to the receiver in thread slot `rv` on endpoint slot `i`. -/
@@ -99,7 +101,7 @@ theorem atOnce_ok {s s1 s' : State} {c rv i : Nat} {P o : ObjectRef} {en : Entry
         { s.waitAt rv with kind := .none, pause := none, prev := none, next := none }
       else s.waitAt x := fun x => by
     rw [bW]
-    simp only [State.begin, modifyWait_waitAt, State.enqueue, setRun_waitAt, complete_waitAt,
+    simp only [State.begin, waitAt_modifyWait, State.enqueue, setRun_waitAt, complete_waitAt,
       modifyThread_length, complete_length, State.modifyEndpoint, setEndpoint_waitAt,
       setEndpoint_threads, hW1, hT1, hc, hr, and_true]
     by_cases hxc : x = c

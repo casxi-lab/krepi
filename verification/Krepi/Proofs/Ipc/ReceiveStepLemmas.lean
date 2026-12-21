@@ -36,6 +36,7 @@ open Krepi.Proofs.Ipc.IpcStateLemmas
 open Krepi.Proofs.Ipc.IpcDeliverLemmas
 open Krepi.Proofs.Ipc.QueueLemmas
 open Krepi.Proofs.Ipc.ReceiveFrameLemmas
+open Krepi.Proofs.Ipc.EndQueuedLemmas (waitAt_modifyWait replyAt_modifyReply)
 
 /-! ## The block -/
 
@@ -69,11 +70,11 @@ theorem blocked_ok {s s' : State} {p : Party} {f : Found} {d now : UInt64}
   have eR : ∀ y, s'.replyAt y = if y = r then { s.replyAt r with slots := some sl }
       else s.replyAt y := fun y => by
     rw [bR]
-    simp only [State.begin, modifyWait_replyAt, modifyReply_replyAt, State.modifyEndpoint,
+    simp only [State.begin, modifyWait_replyAt, replyAt_modifyReply, State.modifyEndpoint,
       setEndpoint_replyAt, setEndpoint_threads, hr, and_true]
   have eW : ∀ y, y ≠ r → s'.waitAt y = s.waitAt y := fun y hy => by
     rw [bW]
-    simp [State.begin, modifyWait_waitAt, State.modifyEndpoint, hy]
+    simp [State.begin, waitAt_modifyWait, State.modifyEndpoint, hy]
   have eRun : ∀ y, (s'.threadAt y).run = if y = r then .blocked else (s.threadAt y).run :=
     fun y => by
       rw [bRun]
@@ -84,7 +85,7 @@ theorem blocked_ok {s s' : State} {p : Party} {f : Found} {d now : UInt64}
       State.modifyEndpoint], by rw [bC]; simp [State.begin, State.modifyWait, State.modifyReply,
       State.modifyEndpoint], bL, ?_⟩
   · rw [bW]
-    simp [State.begin, modifyWait_waitAt, State.modifyEndpoint, hr]
+    simp [State.begin, waitAt_modifyWait, State.modifyEndpoint, hr]
   · have : s'.endpointAt j = (s.setEndpoint i { s.endpointAt i with receiver := some r }).endpointAt j := by
       simp only [State.endpointAt, bE]; rfl
     rw [this, endpointAt_setEndpoint]

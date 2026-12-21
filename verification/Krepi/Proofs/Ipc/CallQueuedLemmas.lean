@@ -7,6 +7,7 @@ public import Krepi.Proofs.Ipc.IpcDeliverLemmas
 import Krepi.Proofs.Ipc.IpcStateLemmas
 import Krepi.Proofs.Ipc.QueueLemmas
 import Krepi.Proofs.Ipc.CallQueueLemmas
+import Krepi.Proofs.Ipc.EndQueuedLemmas
 
 /-!
 # IPC: a call that joins the queue
@@ -33,6 +34,7 @@ open Krepi.Spec.Capabilities (EntryRef)
 open Krepi.Proofs.Ipc.IpcStateLemmas
 open Krepi.Proofs.Ipc.IpcDeliverLemmas
 open Krepi.Proofs.Ipc.CallFrameLemmas
+open Krepi.Proofs.Ipc.EndQueuedLemmas (waitAt_modifyWait replyAt_modifyReply)
 
 /-- The state `s'` after the call of thread slot `c` joins the queue of
 endpoint slot `i`. -/
@@ -84,14 +86,14 @@ theorem queued_ok {s s' : State} {c i b : Nat} {o : ObjectRef} {es : List EntryR
   have s2R : ∀ x, s2.replyAt x = if x = c then
       { s.replyAt c with call := .queued, badge := fb, words := w, transfer := t }
       else s.replyAt x := fun x => by
-    subst hs2; simp only [State.begin, modifyWait_replyAt, modifyReply_replyAt, hc, and_true]
+    subst hs2; simp only [State.begin, modifyWait_replyAt, replyAt_modifyReply, hc, and_true]
   have s2W : ∀ x, s2.waitAt x = if x = c then
       { s.waitAt c with kind := .call, source := o, entries := es,
                         generation := (s.waitAt c).generation + 1, deadline := d, pause := none,
                         prev := none, next := none }
       else s.waitAt x := fun x => by
     subst hs2
-    simp only [State.begin, modifyWait_waitAt, modifyReply_waitAt, modifyReply_length, hc, and_true]
+    simp only [State.begin, waitAt_modifyWait, modifyReply_waitAt, modifyReply_length, hc, and_true]
   have s2Run : ∀ x, (s2.threadAt x).run = (s.threadAt x).run := fun x => by
     subst hs2; simp only [State.begin, modifyWait_run, modifyReply_run]
   have s2E : ∀ j, s2.endpointAt j = s.endpointAt j := fun j => by subst hs2; rfl

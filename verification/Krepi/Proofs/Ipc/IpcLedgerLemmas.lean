@@ -7,7 +7,6 @@ import Krepi.Proofs.BudgetLedger.StateLemmas
 import Krepi.Proofs.BudgetLedger.FrameLemmas
 import Krepi.Proofs.BudgetLedger.SameTableLemmas
 import Krepi.Proofs.BudgetLedger.ChargeLemmas
-import Krepi.Proofs.BudgetLedger.LendLemmas
 public import Krepi.Proofs.Ipc.IpcStateLemmas
 
 /-!
@@ -21,8 +20,6 @@ them, without the enabling of `Composed.apply`:
   the private `finish_ok` of the budget-ledger proofs, on `Composed.finish`)
   give the state after each step; `ledgerFinish_records` gives that every
   record after a `finish` is the one before or its withdrawal;
-  `apply_deliver`, `apply_finish` and `apply_account` give the step that
-  `Composed.apply` enables once the root has booted;
 - on the state of this component: `withLedger_ok`, `charge_ok`, `block_ok`,
   `requeue_ok` and `withdrawChain_ok` take apart the charge of the
   dispatch, `scheduler::block`, `scheduler::requeue` and the withdrawal of a
@@ -36,7 +33,7 @@ Mathlib is imported so that the gate counts the heartbeats of each theorem.
 namespace Krepi.Proofs.Ipc.IpcLedgerLemmas
 
 open Krepi.Spec.Ipc
-open Krepi.Spec.BudgetLedger (Composed Record MAX_LOAN_DEPTH Accounting Action)
+open Krepi.Spec.BudgetLedger (Composed Record MAX_LOAN_DEPTH Action)
 open Krepi.Spec.Objects (ObjectRef ObjectTable)
 open Krepi.Proofs.BudgetLedger (exc_bind_ok exc_pure_ok exc_mapError_ok exc_throw_bind_ne
   withdrawnRecord withdraw_ok withdraw_keeps withdraw_eq recordAt_setRecord resolve_ok
@@ -44,21 +41,6 @@ open Krepi.Proofs.BudgetLedger (exc_bind_ok exc_pure_ok exc_mapError_ok exc_thro
   sameTable_length_foldl_set)
 
 /-! ## The steps of the composed layer -/
-
-/-- `Composed.apply` enables a delivery once the root has booted. -/
-theorem apply_deliver {c : Composed} (hr : c.state.ledger.rootAdmitted = true) (a b : ObjectRef) :
-    c.apply (.deliver a b) = some (c.deliver a b) := by
-  simp [Composed.apply, hr]
-
-/-- `Composed.apply` enables the end of a call once the root has booted. -/
-theorem apply_finish {c : Composed} (hr : c.state.ledger.rootAdmitted = true) (r : ObjectRef) :
-    c.apply (.finish r) = some (c.finish r) := by
-  simp [Composed.apply, hr]
-
-/-- `Composed.apply` enables an accounting step once the root has booted. -/
-theorem apply_account {c : Composed} (hr : c.state.ledger.rootAdmitted = true) (a : Accounting) :
-    c.apply (.account a) = some (c.account a) := by
-  simp [Composed.apply, hr]
 
 /-- A delivery that succeeds: the loan of the ledger, the lender and the
 borrower without a loan, and the loan recorded. -/
@@ -94,14 +76,6 @@ theorem charge_frame {s s' : Krepi.Spec.BudgetLedger.State} {t o : ObjectRef} {s
     s'.ledger.rootAdmitted = s.ledger.rootAdmitted ∧ s'.table = s.table ∧
       s'.records.length = s.records.length := by
   obtain ⟨ti, oi, -, -, rfl⟩ := Krepi.Proofs.BudgetLedger.charge_ok h
-  simp
-
-/-- A loan of the ledger keeps its ledger, its table and the number of its
-records. -/
-theorem lend_frame {s s' : Krepi.Spec.BudgetLedger.State} {a b : ObjectRef}
-    (h : s.lend a b = .ok s') :
-    s'.ledger = s.ledger ∧ s'.table = s.table ∧ s'.records.length = s.records.length := by
-  obtain ⟨-, -, -, -, -, -, -, -, -, -, rfl⟩ := Krepi.Proofs.BudgetLedger.lend_ok h
   simp
 
 private theorem finish_withdrawn_withdrawn (r : Record) :

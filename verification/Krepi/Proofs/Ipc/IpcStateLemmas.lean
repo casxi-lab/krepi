@@ -87,16 +87,6 @@ theorem getD_replicate {α : Type} (n j : Nat) (a : α) : (List.replicate n a).g
     (s.setEndpoint i e).ownerOf = s.ownerOf := rfl
 @[simp] theorem setEndpoint_liveThread (s : State) (i : Nat) (e : Endpoint) :
     (s.setEndpoint i e).liveThread = s.liveThread := rfl
-@[simp] theorem modifyThread_threadRef (s : State) (i : Nat) (f : ThreadSlot → ThreadSlot) :
-    (s.modifyThread i f).threadRef = s.threadRef := rfl
-@[simp] theorem modifyThread_ownerOf (s : State) (i : Nat) (f : ThreadSlot → ThreadSlot) :
-    (s.modifyThread i f).ownerOf = s.ownerOf := rfl
-@[simp] theorem modifyThread_liveThread (s : State) (i : Nat) (f : ThreadSlot → ThreadSlot) :
-    (s.modifyThread i f).liveThread = s.liveThread := rfl
-@[simp] theorem modifyThread_table (s : State) (i : Nat) (f : ThreadSlot → ThreadSlot) :
-    (s.modifyThread i f).table = s.table := rfl
-@[simp] theorem modifyThread_threadCapacity (s : State) (i : Nat) (f : ThreadSlot → ThreadSlot) :
-    (s.modifyThread i f).threadCapacity = s.threadCapacity := rfl
 @[simp] theorem modifyThread_endpointAt (s : State) (i : Nat) (f : ThreadSlot → ThreadSlot)
     (j : Nat) : (s.modifyThread i f).endpointAt j = s.endpointAt j := rfl
 @[simp] theorem modifyThread_caps (s : State) (i : Nat) (f : ThreadSlot → ThreadSlot) :
@@ -131,11 +121,6 @@ theorem threadAt_modifyThread (s : State) (i : Nat) (f : ThreadSlot → ThreadSl
     (s.modifyThread i f).threadAt j =
       if j = i ∧ i < s.threads.length then f (s.threadAt i) else s.threadAt j :=
   getD_set _ _ _ _ _
-
-/-- The thread slot that `modifyThread` writes, within the slots. -/
-theorem threadAt_modifyThread_self {s : State} {i : Nat} (f : ThreadSlot → ThreadSlot)
-    (h : i < s.threads.length) : (s.modifyThread i f).threadAt i = f (s.threadAt i) := by
-  simp [threadAt_modifyThread, h]
 
 /-- The thread slots that `modifyThread` does not write. -/
 theorem threadAt_modifyThread_ne (s : State) {i j : Nat} (f : ThreadSlot → ThreadSlot)

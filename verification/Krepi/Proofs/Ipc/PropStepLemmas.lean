@@ -5,6 +5,9 @@ import Mathlib.Util.CountHeartbeats
 public import Krepi.Proofs.Ipc.EntryLemmas
 public import Krepi.Proofs.Ipc.IpcStateLemmas
 import Krepi.Proofs.Ipc.IpcLedgerLemmas
+import Krepi.Proofs.Ipc.EndQueuedLemmas
+import Krepi.Proofs.Ipc.IpcDeliverLemmas
+import Krepi.Proofs.Ipc.CallFrameLemmas
 
 /-!
 # IPC: what the ends of a wait change, for the properties
@@ -29,6 +32,10 @@ open Krepi.SpecProperties.Ipc
 open Krepi.Spec.Objects (ObjectRef)
 open Krepi.Spec.Capabilities (EntryRef)
 open Krepi.Proofs.Ipc.IpcStateLemmas
+open Krepi.Proofs.Ipc.EndQueuedLemmas (replyAt_modifyReply)
+open Krepi.Proofs.Ipc.IpcDeliverLemmas (modifyWait_replyAt modifyReply_waitAt complete_replyAt
+  complete_waitAt)
+open Krepi.Proofs.Ipc.CallFrameLemmas (modifyReply_length complete_length)
 
 /-- The thread `d` keeps the endpoint and the kind of its wait and the state of its call. -/
 def Kept (s s' : State) (d : Nat) : Prop :=
@@ -54,18 +61,6 @@ theorem modifyThread_at (s : State) (i : Nat) (f : ThreadSlot → ThreadSlot) (d
     (b : Krepi.Spec.BudgetLedger.Composed) (c : List Endpoint) (e : Option Dispatch) :
     (State.mk a b c s.threads e).replyAt = s.replyAt := rfl
 
-@[simp] theorem replyAt_modifyWait (s : State) (i : Nat) (g : WaitRecord → WaitRecord) (d : Nat) :
-    (s.modifyWait i g).replyAt d = s.replyAt d :=
-  modifyThread_at s i _ d (fun a b => a.reply = b.reply) (fun _ => rfl) (fun _ => rfl)
-
-@[simp] theorem waitAt_modifyReply (s : State) (i : Nat) (g : ReplyRecord → ReplyRecord) (d : Nat) :
-    (s.modifyReply i g).waitAt d = s.waitAt d :=
-  modifyThread_at s i _ d (fun a b => a.wait = b.wait) (fun _ => rfl) (fun _ => rfl)
-
-@[simp] theorem replyAt_complete (s : State) (i : Nat) (r : Option Results) (p : Option EntryRef)
-    (d : Nat) : (s.complete i r p).replyAt d = s.replyAt d :=
-  modifyThread_at s i _ d (fun a b => a.reply = b.reply) (fun _ => rfl) (fun _ => rfl)
-
 @[simp] theorem replyAt_enqueue (s : State) (i d : Nat) : (s.enqueue i).replyAt d = s.replyAt d :=
   modifyThread_at s i _ d (fun a b => a.reply = b.reply) (fun _ => rfl) (fun _ => rfl)
 
@@ -73,23 +68,7 @@ theorem modifyThread_at (s : State) (i : Nat) (f : ThreadSlot → ThreadSlot) (d
   modifyThread_at s i _ d (fun a b => a.wait = b.wait) (fun _ => rfl) (fun _ => rfl)
 
 @[simp] theorem replyAt_begin (s : State) i k src es dl (d : Nat) :
-    (s.begin i k src es dl).replyAt d = s.replyAt d := replyAt_modifyWait ..
-
-@[simp] theorem modifyReply_length (s : State) (i : Nat) (g : ReplyRecord → ReplyRecord) :
-    (s.modifyReply i g).threads.length = s.threads.length := List.length_set ..
-
-@[simp] theorem complete_length (s : State) (i : Nat) (r : Option Results) (p : Option EntryRef) :
-    (s.complete i r p).threads.length = s.threads.length := List.length_set ..
-
-theorem replyAt_modifyReply (s : State) (i : Nat) (g : ReplyRecord → ReplyRecord) (d : Nat) :
-    (s.modifyReply i g).replyAt d =
-      if d = i ∧ i < s.threads.length then g (s.replyAt i) else s.replyAt d := by
-  simp only [State.modifyReply, State.replyAt, threadAt_modifyThread]; split <;> rfl
-
-theorem waitAt_complete (s : State) (i : Nat) (r : Option Results) (p : Option EntryRef) (d : Nat) :
-    (s.complete i r p).waitAt d = if d = i ∧ i < s.threads.length then
-      { s.waitAt i with kind := .none, pause := p, prev := none, next := none } else s.waitAt d := by
-  simp only [State.complete, State.waitAt, threadAt_modifyThread]; split <;> rfl
+    (s.begin i k src es dl).replyAt d = s.replyAt d := modifyWait_replyAt ..
 
 theorem source_modifyWait (s : State) (j : Nat) (g : WaitRecord → WaitRecord) (d : Nat)
     (hg : ∀ w, (g w).source = w.source) : ((s.modifyWait j g).waitAt d).source = (s.waitAt d).source :=
@@ -109,7 +88,7 @@ theorem replyAt_modifyReply_ne (s : State) (j : Nat) (g : ReplyRecord → ReplyR
 
 theorem waitAt_complete_ne (s : State) (j : Nat) (r : Option Results) (p : Option EntryRef) {d : Nat}
     (hd : d ≠ j) : (s.complete j r p).waitAt d = s.waitAt d := by
-  rw [waitAt_complete]; simp [hd]
+  rw [complete_waitAt]; simp [hd]
 
 theorem call_serving (x : ReplyRecord) (c : Nat) :
     (if x.serving == some c then { x with serving := none } else x).call = x.call := by
@@ -133,7 +112,7 @@ theorem unlinkQueue_frame (s : State) (i c : Nat) :
   unfold State.unlinkQueue
   cases hp : (s.waitAt c).prev <;> cases hn : (s.waitAt c).next <;> simp only [hp, hn] <;>
     refine ⟨?_, ?_, ?_, ?_, ?_, fun d => by
-      simp only [replyAt_modifyWait, State.modifyEndpoint, setEndpoint_replyAt]⟩ <;>
+      simp only [modifyWait_replyAt, State.modifyEndpoint, setEndpoint_replyAt]⟩ <;>
     simp [State.modifyWait, State.modifyEndpoint]
 
 /-- The unlink of a queue keeps the three fields of every thread. -/
@@ -141,7 +120,7 @@ theorem unlinkQueue_kept (s : State) (i c d : Nat) : Kept s (s.unlinkQueue i c) 
   unfold State.unlinkQueue Kept
   cases hp : (s.waitAt c).prev <;> cases hn : (s.waitAt c).next <;>
     simp only [hp, hn, source_modifyWait, kind_modifyWait, implies_true,
-      replyAt_modifyWait, State.modifyEndpoint, setEndpoint_waitAt, setEndpoint_replyAt, and_self]
+      modifyWait_replyAt, State.modifyEndpoint, setEndpoint_waitAt, setEndpoint_replyAt, and_self]
 
 /-- The end of a queued call writes no reply record but its own and keeps the other
 components. -/
@@ -155,7 +134,7 @@ theorem endQueued_frame (s : State) (c : Nat) (res : Option Results) (p : Option
   obtain ⟨a, b, e, f, g, k⟩ := unlinkQueue_frame s (s.waitAt c).source.slot.toNat c
   have hr : ∀ d, d ≠ c → (s.endQueued c res p wake).replyAt d = s.replyAt d := fun d hd => by
     unfold State.endQueued
-    split <;> simp only [replyAt_enqueue, replyAt_complete, replyAt_modifyReply_ne _ _ _ hd, k]
+    split <;> simp only [replyAt_enqueue, complete_replyAt, replyAt_modifyReply_ne _ _ _ hd, k]
   refine ⟨?_, ?_, ?_, ?_, ?_, hr⟩ <;> unfold State.endQueued <;> split <;>
     simp only [State.enqueue, State.complete, State.modifyReply, modifyThread_caps,
       modifyThread_ledger, modifyThread_dispatch, modifyThread_length, modifyThread_endpoints,
@@ -172,10 +151,10 @@ theorem endReceive_facts (s : State) (r : Nat) (res : Option Results) (p : Optio
   refine ⟨by unfold State.endReceive; split <;> rfl, fun d hd => ?_, ?_⟩
   · unfold State.endReceive Kept
     split <;> simp only [waitAt_enqueue, replyAt_enqueue, waitAt_complete_ne _ _ _ _ hd,
-      replyAt_complete, waitAt_modifyReply, replyAt_modifyReply_ne _ _ _ hd, State.modifyEndpoint,
+      complete_replyAt, modifyReply_waitAt, replyAt_modifyReply_ne _ _ _ hd, State.modifyEndpoint,
       setEndpoint_waitAt, setEndpoint_replyAt, and_self]
   · unfold State.endReceive
-    split <;> simp [replyAt_modifyReply, waitAt_complete, State.modifyEndpoint, hl]
+    split <;> simp [replyAt_modifyReply, complete_waitAt, State.modifyEndpoint, hl]
 
 /-- What the end of a queued call changes. -/
 theorem endQueued_facts (s : State) (c : Nat) (res : Option Results) (p : Option EntryRef)
@@ -191,9 +170,9 @@ theorem endQueued_facts (s : State) (c : Nat) (res : Option Results) (p : Option
     fun d hd => Kept.trans (unlinkQueue_kept s (s.waitAt c).source.slot.toNat c d) ?_, ?_⟩
   · unfold State.endQueued Kept
     split <;> simp only [waitAt_enqueue, replyAt_enqueue, waitAt_complete_ne _ _ _ _ hd,
-      replyAt_complete, waitAt_modifyReply, replyAt_modifyReply_ne _ _ _ hd, and_self]
+      complete_replyAt, modifyReply_waitAt, replyAt_modifyReply_ne _ _ _ hd, and_self]
   · unfold State.endQueued
-    split <;> simp [replyAt_modifyReply, waitAt_complete, hl]
+    split <;> simp [replyAt_modifyReply, complete_waitAt, hl]
 
 /-- What the writes after the withdrawal of an end of a delivered call change. -/
 theorem endTail_facts (s : State) (c v : Nat) (r : Option Results) (p : Option EntryRef)
@@ -206,16 +185,16 @@ theorem endTail_facts (s : State) (c v : Nat) (r : Option Results) (p : Option E
   refine ⟨by unfold EntryLemmas.endTail; split <;> rfl, fun d hd => ?_, ?_⟩
   · unfold EntryLemmas.endTail Kept
     split <;> simp only [waitAt_enqueue, replyAt_enqueue, waitAt_complete_ne _ _ _ _ hd,
-      replyAt_complete, waitAt_modifyReply, call_modifyReply _ _ _ _ (fun x => call_serving x c),
+      complete_replyAt, modifyReply_waitAt, call_modifyReply _ _ _ _ (fun x => call_serving x c),
       replyAt_modifyReply_ne _ _ _ hd, and_self]
   · unfold EntryLemmas.endTail
     by_cases hv : c = v
     · subst hv
-      split <;> simp only [replyAt_enqueue, waitAt_enqueue, replyAt_complete, waitAt_complete,
-        replyAt_modifyReply, waitAt_modifyReply, modifyReply_length, hl, and_self, ite_true,
+      split <;> simp only [replyAt_enqueue, waitAt_enqueue, complete_replyAt, complete_waitAt,
+        replyAt_modifyReply, modifyReply_waitAt, modifyReply_length, hl, and_self, ite_true,
         true_and] <;>
         constructor <;> split <;> rfl
-    · split <;> simp [replyAt_modifyReply, waitAt_complete, hl, hv]
+    · split <;> simp [replyAt_modifyReply, complete_waitAt, hl, hv]
 
 /-- What the end of a delivered call changes. -/
 theorem endDelivered_facts {s s' : State} {c : Nat} {r : Option Results} {p : Option EntryRef}
@@ -256,13 +235,13 @@ theorem results_modifyThread_of (s : State) (i : Nat) {f : ThreadSlot → Thread
 @[simp] theorem replyAt_pushQueue (s : State) (i c d : Nat) :
     (s.pushQueue i c).replyAt d = s.replyAt d := by
   unfold State.pushQueue
-  cases hl : (s.endpointAt i).last <;> simp only [hl, setEndpoint_replyAt, replyAt_modifyWait]
+  cases hl : (s.endpointAt i).last <;> simp only [hl, setEndpoint_replyAt, modifyWait_replyAt]
 
 @[simp] theorem replyAt_sourceReady (s : State) (ep : ObjectRef) (b d : Nat) :
     (s.sourceReady ep b).replyAt d = s.replyAt d := by
   unfold State.sourceReady; split
   · split
-    · simp only [replyAt_enqueue, replyAt_modifyWait]
+    · simp only [replyAt_enqueue, modifyWait_replyAt]
     · rfl
   · rfl
 

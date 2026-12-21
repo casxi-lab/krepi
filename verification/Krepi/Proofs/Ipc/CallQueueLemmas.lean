@@ -5,6 +5,7 @@ import Mathlib.Util.CountHeartbeats
 public import Krepi.Proofs.Ipc.QueueLemmas
 import Krepi.Proofs.Ipc.IpcStateLemmas
 import Krepi.Proofs.Ipc.IpcDeliverLemmas
+import Krepi.Proofs.Ipc.EndQueuedLemmas
 
 /-!
 # IPC: the push of a call onto a queue
@@ -24,7 +25,8 @@ namespace Krepi.Proofs.Ipc.CallQueueLemmas
 
 open Krepi.Spec.Ipc
 open Krepi.Proofs.Ipc.IpcStateLemmas Krepi.Proofs.Ipc.QueueLemmas
-open Krepi.Proofs.Ipc.IpcDeliverLemmas (modifyWait_waitAt modifyWait_replyAt modifyWait_run)
+open Krepi.Proofs.Ipc.IpcDeliverLemmas (modifyWait_replyAt modifyWait_run)
+open Krepi.Proofs.Ipc.EndQueuedLemmas (waitAt_modifyWait)
 
 /-! ## The writes of `pushQueue` -/
 
@@ -62,13 +64,13 @@ theorem pushQueue_waitAt {s : State} {i c : Nat} (hc : c < s.threads.length)
   rw [pushQueue_eq]
   cases hlast : (s.endpointAt i).last with
   | none =>
-    rw [setEndpoint_waitAt, modifyWait_waitAt]
+    rw [setEndpoint_waitAt, waitAt_modifyWait]
     by_cases hx : x = c <;> simp [hx, hc]
   | some l =>
     have hl' := hl l hlast
     have hlen : (s.modifyWait l fun w => { w with next := some c }).threads.length =
         s.threads.length := by simp [State.modifyWait]
-    simp only [setEndpoint_waitAt, modifyWait_waitAt, hlen]
+    simp only [setEndpoint_waitAt, waitAt_modifyWait, hlen]
     by_cases hx : x = c
     · subst hx
       by_cases hxl : x = l

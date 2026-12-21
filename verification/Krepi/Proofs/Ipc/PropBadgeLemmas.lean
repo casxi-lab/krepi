@@ -7,6 +7,10 @@ public import Krepi.Proofs.Ipc.QueueLemmas
 public import Krepi.Proofs.Ipc.PropStepLemmas
 import Krepi.Proofs.Ipc.IpcStateLemmas
 import Krepi.Proofs.Ipc.IpcLedgerLemmas
+import Krepi.Proofs.Ipc.CallQueueLemmas
+import Krepi.Proofs.Ipc.EndQueuedLemmas
+import Krepi.Proofs.Ipc.IpcDeliverLemmas
+import Krepi.Proofs.Ipc.CallFrameLemmas
 import Krepi.Proofs.BudgetLedger.StateLemmas
 
 /-!
@@ -32,6 +36,7 @@ open Krepi.Spec.Capabilities (EntryRef Found)
 open Krepi.Proofs.BudgetLedger (exc_bind_ok exc_pure_ok exc_throw_bind_ne exc_mapError_ok)
 open Krepi.Proofs.Ipc.IpcStateLemmas
 open Krepi.Proofs.Ipc.QueueLemmas
+open Krepi.Proofs.Ipc.CallQueueLemmas (linked_congr prevLinked_congr)
 
 /-- A call that blocks its caller has a deadline that has not passed and a served endpoint. -/
 theorem call_blocked {s s' : State} {p : Party} {hd : UInt64} {w : Words} {d : UInt64}
@@ -169,19 +174,6 @@ theorem taken_init {s : State} {i : Nat} (hw : s.WellFormed) (hh : s.Holds) :
     exact ⟨by simp [he, Endpoint.cleared], trivial, trivial, List.nodup_nil, by simp, rfl, rfl, rfl,
       rfl⟩
 
-theorem linked_congr {s t : State} : ∀ {l : List Nat}, (∀ d ∈ l, (t.waitAt d).next = (s.waitAt d).next) →
-    Linked s l → Linked t l
-  | [], _, _ => trivial
-  | [c], h, hl => by simp only [Linked] at hl ⊢; rw [h c (by simp), hl]
-  | c :: d :: l, h, hl => ⟨by rw [h c (by simp)]; exact hl.1,
-      linked_congr (fun x hx => h x (List.mem_cons_of_mem _ hx)) hl.2⟩
-
-theorem prevLinked_congr {s t : State} : ∀ {l : List Nat} {o : Option Nat},
-    (∀ d ∈ l, (t.waitAt d).prev = (s.waitAt d).prev) → PrevLinked s o l → PrevLinked t o l
-  | [], _, _, _ => trivial
-  | c :: l, _, h, hl => ⟨by rw [h c (by simp)]; exact hl.1,
-      prevLinked_congr (fun x hx => h x (List.mem_cons_of_mem _ hx)) hl.2⟩
-
 /-- The end of the first refused call keeps `Taken` for the rest of the queue. -/
 theorem taken_step {s t : State} {i c : Nat} {l : List Nat} (h : Taken s t i (c :: l))
     (res : Option Results) : Taken s (t.endQueued c res none true) i l := by
@@ -283,7 +275,7 @@ theorem takeCall_badge {s s' : State} {p : Party} {f : Found} {d now : UInt64}
       have hu := (PropStepLemmas.unlinkQueue_frame t f.object.slot.toNat c).2.2.2.1
       refine ⟨c, hq, hcall, ?_, by rw [← hrep]; exact h3.2.2.1.symm, ?_⟩
       · rw [replyAt_of_threads hth]
-        simp [State.deliverWait, PropStepLemmas.replyAt_modifyReply, hu, ht.threads, hr]
+        simp [State.deliverWait, EndQueuedLemmas.replyAt_modifyReply, hu, ht.threads, hr]
       · rw [← hrep]; exact (words_ext h3.2.2.2.1 h3.2.2.2.2.1).symm
     · obtain ⟨l', rfl⟩ := taken_head ht hc
       cases hm
