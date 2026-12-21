@@ -524,9 +524,12 @@ target is registered as formal.
   budget-ledger layer is a statement of the specification, and that the
   composing components make those transactions, with the premises that
   they give, `State.PartyRuns`, `State.EndpointUnused` and
-  `State.OwnersDistinct`, and that the object tables of the capabilities
-  state and of the budget-ledger layer agree on the thread pool, is the
-  proof of sequential composition ([unclosed dependencies](#unclosed-dependencies)).
+  `State.OwnersDistinct`, that the object tables of the capabilities state
+  and of the budget-ledger layer agree on the thread pool, and that the
+  capabilities of every state that the kernel reaches are those of a
+  reachable state of the composed layer of the capabilities component, the
+  premise of two parts of `WritesWithinKeys`, is the proof of sequential
+  composition ([unclosed dependencies](#unclosed-dependencies)).
   The first and the last of those premises hold only under the reading of
   the owner of a thread slot as the process of the thread itself, which
   departs from the objects and creation contracts

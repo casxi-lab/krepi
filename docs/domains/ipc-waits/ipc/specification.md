@@ -125,10 +125,10 @@ them. Each entry is stated for all of its inputs at their machine widths:
 Every rule that compares with a power of two compares the exact value, on
 `Nat`: a generation below $2^{64} - 1$, a slot below `capability_slots` and
 the depth of a loan at most `MAX_LOAN_DEPTH`. A reply or wait generation is
-raised by one on `UInt64`, where the entries raise it only below $2^{64} -
-1$, by the checks of `ReplyExhausted` and `GenerationExhausted` and on the
-states where `State.CallsWait` holds, so it does not wrap. The functions
-are total, so "for every input the entry returns" holds of the
+raised by one on `UInt64`, where the entries raise it only below
+$2^{64} - 1$, by the checks of `ReplyExhausted` and `GenerationExhausted`
+and on the states where `State.CallsWait` holds, so it does not wrap. The
+functions are total, so "for every input the entry returns" holds of the
 specification by construction. The results that the contract fixes are
 those on states that the invariants describe ([Invariants](#invariants)),
 which the statements take as hypotheses.
@@ -1133,10 +1133,11 @@ show that refused calls leave the later results as they are.
   nor the composed layers of the objects and capabilities specifications;
   the builder of the tests imports `Krepi.Spec.Capabilities.Teardown` as
   well, for the reap of a process, and `Properties.lean` imports
-  `Krepi.Spec.Capabilities.Composed`, and through it the tokens of the
-  capabilities specification and the write sets, the tokens and the
-  composed layer of the objects specification, for the premise of
-  reachable capabilities of two parts of `WritesWithinKeys`.
+  `Krepi.Spec.Capabilities.Composed`, and through it the tokens, the
+  revocation and the teardown of the capabilities specification and the
+  write sets, the tokens and the composed layer of the objects
+  specification, for the premise of reachable capabilities of two parts of
+  `WritesWithinKeys`.
   A change of those specifications changes the meaning of the references,
   the lookups, the installation and transfer of capabilities, and the
   loans of this one.
