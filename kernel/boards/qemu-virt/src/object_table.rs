@@ -10,15 +10,18 @@
 //! wiring of memory has built the page ownership table and turned the MMU
 //! on, this wiring checks the bytes of the record before it carves
 //! anything: checks 2 to 5 with `objects::validate_capacities` against the
-//! free pages of the table, then check 6, the process capacity against the
-//! ASID capacity of the CPU, with `address_space::check_processes`. It then
+//! free pages of the table, then the check of the budget ledger, the thread
+//! capacity against the records of a ledger, `ledger::MAX_THREADS`, then
+//! check 6, the process capacity against the ASID capacity of the CPU, with
+//! `address_space::check_processes`. It then
 //! carves the eight allocations of `Capacities::allocations` in their
 //! order, each in one step of zeroing before publication:
 //! `Ownership::choose` at an alignment of one page and a low placement
 //! without a window, the zeroing of the chosen pages through the direct map,
 //! and `Ownership::assign`. A check or an allocation that fails stops the
 //! boot with a panic whose static message names the component and its
-//! error, `objects: <error>` or `address-space: <error>`.
+//! error, `objects: <error>`, `ledger: RecordCapacity` or
+//! `address-space: <error>`.
 //!
 //! The parts of the boot that later components carve are passed as they
 //! are: the pages that the boot carves for other holders before the root,
@@ -31,6 +34,7 @@
 
 use krepi_kernel::address_space::{AddressSpaceError, check_processes};
 use krepi_kernel::fdt::{AffinityLevel, CpuProfile, MemoryPlan, PsciConduit};
+use krepi_kernel::ledger::MAX_THREADS;
 use krepi_kernel::objects::{Allocation, Capacities, ObjectError, validate_capacities};
 use krepi_kernel::page_tables::{
     Direction, EXCLUSION_RECORDS, EXTENTS, Ownership, PhysRange, Placement,
@@ -224,19 +228,28 @@ pub struct Limits {
 pub enum CheckError {
     /// An error of checks 2 to 5, of the objects component.
     Objects(ObjectError),
+    /// The error of the check of the budget ledger: more threads than a
+    /// ledger has records, `ledger::MAX_THREADS`.
+    RecordCapacity,
     /// An error of check 6, of the address-space component.
     AddressSpace(AddressSpaceError),
 }
 
 /// Checks 2 to 6 of the capacity record `bytes` with `limits`, in this
-/// order: checks 2 to 5 with `validate_capacities`, with [`TABLE_POOL`],
-/// then check 6, the process capacity of the record against the ASID
-/// capacity, with `check_processes`. The capacities, or the error of the
-/// first check that fails with its component. It writes nothing.
+/// order: checks 2 to 5 with `validate_capacities`, with [`TABLE_POOL`];
+/// the check of the budget ledger, the thread capacity of the record at
+/// most `ledger::MAX_THREADS`; then check 6, the process capacity of the
+/// record against the ASID capacity, with `check_processes`. The
+/// capacities, or the error of the first check that fails with its
+/// component. It writes nothing.
 pub fn check_record(bytes: &[u8], limits: Limits) -> Result<Capacities, CheckError> {
     let capacities =
         validate_capacities(bytes, limits.free, TABLE_POOL, limits.cpus, limits.others)
             .map_err(CheckError::Objects)?;
+    let threads = u32::from_le_bytes([bytes[4], bytes[5], bytes[6], bytes[7]]);
+    if threads as usize > MAX_THREADS {
+        return Err(CheckError::RecordCapacity);
+    }
     let processes = u32::from_le_bytes([bytes[0], bytes[1], bytes[2], bytes[3]]);
     check_processes(processes, limits.asids).map_err(CheckError::AddressSpace)?;
     Ok(capacities)
@@ -259,11 +272,13 @@ pub fn carve_record(
 }
 
 /// Stops the boot with `error` of the checks: as [`stop`] for the objects
-/// component, and with the static message `address-space: AsidCapacity`
-/// for check 6, the only error that it gives.
+/// component, with the static message `ledger: RecordCapacity` for the
+/// check of the budget ledger, and with `address-space: AsidCapacity` for
+/// check 6, the only error that it gives.
 pub fn stop_check(error: CheckError) -> ! {
     match error {
         CheckError::Objects(error) => stop(error),
+        CheckError::RecordCapacity => panic!("ledger: RecordCapacity"),
         CheckError::AddressSpace(_) => panic!("address-space: AsidCapacity"),
     }
 }
