@@ -50,6 +50,14 @@
       ],
       "modules": [],
       "budget": 2400
+    },
+    {
+      "name": "ipc",
+      "components": [
+        "Ipc"
+      ],
+      "modules": [],
+      "budget": 2400
     }
   ]
 }

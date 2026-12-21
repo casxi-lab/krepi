@@ -21,8 +21,9 @@ run queues to the [scheduler](../../scheduling/scheduler/contract.md)
 component; the creation of an endpoint and the lifetimes of processes and
 threads to the modules `creation` and `lifecycle` (planned), which compose
 the entries of this page. The observable behaviour that these rules serve,
-with its evidence, is in the [requirements](requirements.md), the other
-document of the component.
+with its evidence, is in the [requirements](requirements.md). The
+[specification](specification.md) states these rules in Lean, and the
+[proof path](proof.md) plans the proof of the code against it.
 
 ## Terms
 
@@ -108,14 +109,14 @@ are called by the composers.
 | Entry point | Kind | Called by | ABI operation | Rules |
 | --- | --- | --- | --- | --- |
 | `ipc::init_endpoint` (planned) | Write entry on the copies of a write set, host-testable | `creation` (planned), in the write set that occupies the slot of a new endpoint, with the reference of the thread that the creator's capability to a thread with CONTROL names | None | [Endpoint queues](#endpoint-queues), [Calls and receives](#calls-and-receives) |
-| `ipc::call` (planned) | Write entry on the copies of a write set, host-testable | `dispatch` (planned), for the operation `call`, with whether the endpoint is served | `call` | [Calls and receives](#calls-and-receives), [Badges and sender identity](#badges-and-sender-identity), [Capability transfer](#capability-transfer), [Budget lending](#budget-lending) |
-| `ipc::receive` (planned) | Write entry on the copies of a write set, host-testable | `dispatch` (planned), for the operation `receive`, with whether the endpoint is served | `receive` | [Calls and receives](#calls-and-receives), [Replies](#replies), [Capability transfer](#capability-transfer), [Budget lending](#budget-lending) |
-| `ipc::reply` (planned) | Write entry on the copies of a write set, host-testable | `dispatch` (planned), for the operation `reply` | `reply` | [Replies](#replies), [Budget lending](#budget-lending), [Settlement of a call](#settlement-of-a-call) |
-| `ipc::settle` (planned) | Write entry on the copies of a write set, host-testable | `dispatch` (planned): for a call or a receive whose deadline has passed, which `waits::first_deadline` gives, before the operation of the transition, and in the pending transition of a revocation, for a call or a receive that waits through its subtree, which `waits::revoked` names; `lifecycle` (planned): for the call or the receive of a thread that a forced kill ends | None | [Settlement of a call](#settlement-of-a-call) |
-| `ipc::reply_deleted` (planned) | Write entry on the copies of a write set, host-testable | `dispatch` (planned), for the operation `close` of a reply capability, with `Tables::close`; `lifecycle` (planned), for a reply capability that a step of the teardown of a table deletes, with `Tables::teardown_step` | None | [Replies](#replies), [Release and peer closure](#release-and-peer-closure) |
+| `ipc::call` (planned) | Write entry on the copies of a write set, host-testable | [`dispatch`](../../runtime-sdk/dispatch/contract.md#operations), for the operation `call` (planned), with whether the endpoint is served | `call` | [Calls and receives](#calls-and-receives), [Badges and sender identity](#badges-and-sender-identity), [Capability transfer](#capability-transfer), [Budget lending](#budget-lending) |
+| `ipc::receive` (planned) | Write entry on the copies of a write set, host-testable | [`dispatch`](../../runtime-sdk/dispatch/contract.md#operations), for the operation `receive` (planned), with whether the endpoint is served | `receive` | [Calls and receives](#calls-and-receives), [Replies](#replies), [Capability transfer](#capability-transfer), [Budget lending](#budget-lending) |
+| `ipc::reply` (planned) | Write entry on the copies of a write set, host-testable | [`dispatch`](../../runtime-sdk/dispatch/contract.md#operations), for the operation `reply` (planned) | `reply` | [Replies](#replies), [Budget lending](#budget-lending), [Settlement of a call](#settlement-of-a-call) |
+| `ipc::settle` (planned) | Write entry on the copies of a write set, host-testable | [`dispatch`](../../runtime-sdk/dispatch/contract.md#operations) (planned): for a call or a receive whose deadline has passed, which `waits::first_deadline` gives, before the operation of the transition, and in the pending transition of a revocation, for a call or a receive that waits through its subtree, which `waits::revoked` names; `lifecycle` (planned): for the call or the receive of a thread that a forced kill ends | None | [Settlement of a call](#settlement-of-a-call) |
+| `ipc::reply_deleted` (planned) | Write entry on the copies of a write set, host-testable | [`dispatch`](../../runtime-sdk/dispatch/contract.md#operations), for the operation `close` of a reply capability (planned), with `Tables::close`; `lifecycle` (planned), for a reply capability that a step of the teardown of a table deletes, with `Tables::teardown_step` | None | [Replies](#replies), [Release and peer closure](#release-and-peer-closure) |
 | `ipc::drain_step` (planned) | Write entry, one settlement for each write set, host-testable | `lifecycle` (planned), in the steps of the destruction of the owner of an endpoint, before the release of its slot and `waits::drain`, and in the steps of the destruction of the process of its bound thread | None | [Release and peer closure](#release-and-peer-closure) |
-| `ipc::check_receiver` (planned) | Read entry, host-testable | `dispatch` (planned), for the operation `wait_set_add` of the waits component with an endpoint as its source, after `waits::check_source` and before `waits::wait_set_add` | None | [Calls and receives](#calls-and-receives) |
-| `ipc::has_call` (planned) | Read entry, host-testable | `dispatch` (planned), for the operation `wait_set_wait` of the waits component, once for each endpoint that `waits::sources` gives, before `waits::wait_set_wait` | None | [Endpoint queues](#endpoint-queues) |
+| `ipc::check_receiver` (planned) | Read entry, host-testable | [`dispatch`](../../runtime-sdk/dispatch/contract.md#operations), for the operation `wait_set_add` (planned) of the waits component with an endpoint as its source, after `waits::check_source` and before `waits::wait_set_add` | None | [Calls and receives](#calls-and-receives) |
+| `ipc::has_call` (planned) | Read entry, host-testable | [`dispatch`](../../runtime-sdk/dispatch/contract.md#operations), for the operation `wait_set_wait` (planned) of the waits component, once for each endpoint that `waits::sources` gives, before `waits::wait_set_wait` | None | [Endpoint queues](#endpoint-queues) |
 
 ## Extractability
 
@@ -865,9 +866,13 @@ state.
   the order of errors of the
   [security model](../../../security.md#internal-choices), after the
   operation number and version and the reserved registers, which the
-  dispatch component checks as the ABI inventory states. `SelfCall` and
-  `Cycle` depend on the calls of other threads; [Determinism](#determinism)
-  states their sources.
+  dispatch component checks as the ABI inventory states. Every argument of
+  `call`, `receive` and `reply` is in a register, so its form is checked
+  in place 2, before handle resolution, by the rule of the place of an
+  argument of the
+  [dispatch contract](../../runtime-sdk/dispatch/contract.md#order-of-errors).
+  `SelfCall` and `Cycle` depend on the calls of other threads;
+  [Determinism](#determinism) states their sources.
 - **Outcomes are not errors.** `Timeout`, `Revoked` and `PeerClosed` are
   outcomes of an accepted call or receive, written into its results, and so
   is the error of a refused delivery, which ends a queued call; `Cancelled`
@@ -1079,7 +1084,8 @@ transition fails after an earlier part has committed.
   with the pending transition of a revocation reports `Revoked`; with one
   CPU the check always passes.
 
-The component leaves no other choice open.
+The component leaves no other choice open, and its
+[specification](specification.md) leaves none either.
 
 ## State fields
 
@@ -1193,7 +1199,9 @@ kernel classify them; no lock order is stated here.
 ## Open obligations
 
 The module `ipc` has no `unsafe` code, no assembly and no MMIO, and its
-entries are to be covered by its targets. An entry that a later contract
+entries are those that the [specification](specification.md) of the
+component covers and the planned target `ipc` of its
+[proof path](proof.md) is to prove. An entry that a later contract
 adds to this component beyond the entries of this page is an open
 obligation of the contract that adds it, carried by the proof of object
 lifetimes, waits and sequential composition, by release 0.2. The code of
@@ -1207,8 +1215,12 @@ this page adds no obligation, so the table has no row.
 The vectors are host tests of the prototype tree at
 `prototype@ec8305c618a8f4e84e0707fa56beac5673f4675e`, 48 in all. Their
 expected outputs are those that the test bodies assert, written in the
-rules of this page. The vectors are not yet in a file of the repository, so
-the section holds no `vectors` block.
+rules of this page. The vector file is the one that the block below
+names; the replay is named once the host tests write their results.
+
+```vectors
+vectors = "verification/vectors/ipc-waits/ipc.vectors"
+```
 
 | File | Vectors |
 | --- | ---: |
@@ -1228,8 +1240,8 @@ the section holds no `vectors` block.
   `-`, followed by the position of its test among all the tests of that
   file, counted from 1.
 
-A vector of this page is one test function. The vector file is to hold one
-line for each case of it through an entry of this page, with the id
+A vector of this page is one test function. The vector file holds one line
+for each case of it through an entry of this page, with the id
 `<vector>.<n>`, `n` counting those cases from 1 in the order of the test; a
 case that its row marks not applicable has no line, and a vector whose
 Entry column names no entry of this page has none.
@@ -1422,8 +1434,8 @@ destruction of its owner O here.
 
 | Vector | Line | Test | Expected output | Entry |
 | --- | ---: | --- | --- | --- |
-| `abi-ipc-validation-1` | 4 | `full_width_version_and_operation_reject_without_side_effects` | The versions 1, $2^{32}$ and $2^{64} - 1$ of a call, and the operation numbers 0, the prototype's query, 20, $2^{32}$ plus the number of a call and $2^{64} - 1$, are refused by the dispatch component (planned) before any entry of this page, with its errors of the version and of the operation number, and change nothing; which values are valid belongs to the ABI inventory | None of this page: the dispatch component (planned) |
-| `abi-ipc-validation-2` | 31 | `every_reserved_argument_is_rejected_before_registration_or_endpoint_closure` | For `call`, `receive` and `reply`, a reserved register, or an argument register that the operation does not use, holding 1, $2^{63}$ or $2^{64} - 1$ is refused by the dispatch component (planned) as a malformed register argument, before any entry of this page, and changes nothing; which registers an operation uses belongs to the ABI inventory. The prototype's closure does not apply | None of this page: the dispatch component (planned) |
+| `abi-ipc-validation-1` | 4 | `full_width_version_and_operation_reject_without_side_effects` | The versions 0, $2^{32}$ and $2^{64} - 1$ of a call, in place of the prototype's 1, $2^{32}$ and $2^{64} - 1$ by the conversion of the dispatch contract, and with the version 1 the operation numbers 0, $2^{32}$ plus the number of `call` and $2^{64} - 1$, are refused by the dispatch component before any entry of this page, with `err=UNSUPPORTED_VERSION` and `err=UNSUPPORTED_OPERATION`, and change nothing; the prototype's query and 20 have no case, since whether a number has a row depends on the ABI inventory | None of this page: the [dispatch component](../../runtime-sdk/dispatch/contract.md#vectors-of-other-pages) |
+| `abi-ipc-validation-2` | 31 | `every_reserved_argument_is_rejected_before_registration_or_endpoint_closure` | For `call`, `receive` and `reply`, a reserved register, or an argument register that the operation does not use, holding 1, $2^{63}$ or $2^{64} - 1$ is refused by the dispatch component as a malformed register argument, before any entry of this page, and changes nothing; which registers an operation uses belongs to the ABI inventory. The prototype's closure does not apply | None of this page: the [dispatch component](../../runtime-sdk/dispatch/contract.md#vectors-of-other-pages) |
 | `abi-ipc-validation-3` | 61 | `expired_admission_has_no_delivery_or_retained_authority` | For each of the deadlines 1, 9 and 10: C's call with that deadline at 10, and S's receive with it at 10, each from the fixture, end at once with `Timeout`, deliver nothing, take no call and change nothing | `call`, `receive` |
 | `abi-ipc-validation-4` | 79 | `deadline_zero_is_unbounded_and_nonzero_values_keep_all_sixty_four_bits` | C's call at 10 is `queued` for each deadline in turn: with the deadline 0 the wait has no deadline, and the CPU has no earliest deadline; with $2^{32}$ and with $2^{64} - 1$ the earliest deadline of the CPU is that value, all 64 bits of it | `call` |
 | `abi-ipc-validation-5` | 94 | `malformed_endpoint_tokens_cannot_mutate_any_namespace` | For C's call, S's receive and S's reply: the handles 0 and $2^{32}$ name slot 0 at the generations 0 and 65,536, and slot 0 holds a capability of generation 1, so each is `err=StaleHandle`; the handle $2^{64} - 1$ names slot 65,535, beyond the 12 slots of the table: `err=InvalidHandle`. None changes anything. The prototype's closure does not apply | `call`, `receive`, `reply` |
