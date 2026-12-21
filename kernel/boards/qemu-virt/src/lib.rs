@@ -33,6 +33,9 @@ pub mod root;
 #[cfg(all(target_arch = "aarch64", target_os = "none"))]
 pub mod uart;
 
+#[cfg(test)]
+mod tests;
+
 use krepi_arch::console::Bounds;
 use krepi_arch::percpu::InstallError;
 use krepi_kernel::ledger::{self, LedgerError};

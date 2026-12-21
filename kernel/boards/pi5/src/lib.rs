@@ -39,6 +39,9 @@ pub mod resources;
 pub mod self_check;
 pub mod uart10;
 
+#[cfg(test)]
+mod tests;
+
 use krepi_arch::console::Bounds;
 use krepi_arch::percpu::InstallError;
 use krepi_kernel::ledger::{self, LedgerError};
