@@ -104,8 +104,8 @@ true of every value that another module holds.
 | Premise | Established by | Preserved by | Consumed by |
 | --- | --- | --- | --- |
 | The object table keeps `ObjectTable.WellFormed`, the capability tables the invariants of the [capabilities proof path](../../objects-capabilities/capabilities/proof.md#premises), and the ledger with its records those of the [budget-ledger proof path](../../scheduling/budget-ledger/proof.md#premises), the premises of time among them | The premises of those proof paths | Their entries, which this target reaches under those premises | The resolution of the references of threads and endpoints; the lookups, the installation of a reply capability, the reservation and commit of a transfer and the close of a reply capability; `lend`, `withdraw` and the charges of `block` and `requeue`. The parts of `WritesWithinKeys` for `call` and `receive` state the premise of the capability tables and the object table as one of the specification: the capabilities are those of a reachable state of the composed layer of the capabilities component |
-| The state keeps `State.WellFormed`: at most $2^{16}$ slots in a capability table, one endpoint slot for each slot of the endpoint pool, one thread slot, budget record, creator and loan for each slot of the thread pool, every slot shaped and the current thread a thread slot | The boot (`BootWellFormed`); with guards 1 to 4, every reply record and endpoint slot that the kernel root holds is one that the boot or the entries of the module wrote | Each write entry (`InitEndpointWellFormed` to `DrainStepWellFormed`) | Every entry that reads a slot by its number, whose index then lies within its pool; the delivery, whose reservation of a transfer then names the slot that it reserves; the end of a delivered call, whose raised generation then stays at least 1 |
-| The state keeps the functional invariants, `State.Holds`: the root booted, the owners distinct, the queues linked, the receivers waiting, the calls with their waits, the waits blocked, the serving matched, the loans along the calls, the calls acyclic and the replies held | The boot (`Boot<Invariant>`); for `State.OwnersDistinct`, also the creation and lifecycle components, as its own row below gives | Each write entry (`<Entry><Invariant>`) | `call`, whose walk ends within its bound and whose delivery at once finds the receiver's slots and process; `receive`, which takes the first call of a linked queue; `reply`, whose replier is the server and whose generation check rests on the replies held; `settle` and `drain_step`, which end the call that the reply record names; the withdrawal, which starts at the server and follows the loans |
+| The state keeps `State.WellFormed`: at most $2^{16}$ slots in a capability table, one endpoint slot for each slot of the endpoint pool, one thread slot, budget record, creator and loan for each slot of the thread pool, every endpoint slot and thread slot shaped, a reply generation of at least 1 and the thread slot numbers that a slot holds, the first and last call of a queue, the receiver, the served call and the links of a queue, below the thread capacity, while the thread that an endpoint is bound to is not bounded; and the current thread a thread slot | The boot (`BootWellFormed`); with guards 1 to 4, every reply record and endpoint slot that the kernel root holds is one that the boot or the entries of the module wrote | Each write entry (`InitEndpointWellFormed` to `DrainStepWellFormed`) | Every entry that reads a slot by a number that the object table resolves or that this premise bounds, whose index then lies within its pool: the slot of the thread of a party too, since `State.PartyRuns` makes that thread live, but not that of the thread that an endpoint is bound to, which this premise does not bound; the delivery, whose reservation of a transfer then names the slot that it reserves; the end of a delivered call, whose raised generation then stays at least 1 |
+| The state keeps the functional invariants, `State.Holds`: the root booted, the owners distinct, the queues linked, the receivers waiting, the calls with their waits, the waits blocked, the serving matched, the loans along the calls, the calls acyclic and the replies held | The boot (`Boot<Invariant>`); for `State.OwnersDistinct`, also the creation and lifecycle components, as its own row below gives. `State.ReceiversWait` and `State.RepliesHeld` read the owner of a thread slot too, that of the receiver and that of the server of a delivered call: on the states that the creation component produces, the first fails once a thread waits in a receive and the second once a call is delivered, until the specifications of the creation and lifecycle components align the reading ([invariants](specification.md#invariants)), and the refinement theorems take neither of the conjuncts that read it (below) | Each write entry (`<Entry><Invariant>`) | `call`, whose walk ends within its bound and whose delivery at once finds the receiver's slots and process; `receive`, which takes the first call of a linked queue; `reply`, whose replier is the server and whose generation check rests on the replies held; `settle` and `drain_step`, which end the call that the reply record names; the withdrawal, which starts at the server and follows the loans |
 | The party of `call`, `receive` and `reply` runs, `State.PartyRuns`: its thread is live, the current thread and running, and its process owns it | The dispatch, which passes the running thread of the system call and its process, under the reading of the owner of a thread slot as the process of the thread itself. The objects and creation contracts make the creator the owner of a thread, so on the states that the creation component produces the dispatch does not give the last conjunct until the specifications of the creation and lifecycle components align the reading ([invariants](specification.md#invariants)) | - | The three entries, whose caller, receiver or replier is then the thread that the dispatch charges and blocks |
 | The endpoint slot of `init_endpoint` is unused, `State.EndpointUnused`: no thread has a call or a receive on it | The creation component, which calls `init_endpoint` in the write set that occupies a free slot | - | `init_endpoint`, which writes an empty queue and no receiver and so keeps `State.QueuesLinked` and `State.ReceiversWait` |
 | The threads of distinct thread slots belong to processes in distinct process slots, `State.OwnersDistinct` | The boot, where no thread slot holds a thread of a process; under the reading of the owner of a thread slot as the process of the thread itself, the creation and lifecycle components, which create one thread for each process and reap it before its process slot is used again. The objects and creation contracts make the creator the owner of a thread, so on the states that the creation component produces the invariant fails once a creator has two live children, until the specifications of the creation and lifecycle components align the reading ([invariants](specification.md#invariants)) | Each write entry, none of which writes an object slot; the transitions of those components | `reply`, whose replier, a thread of the process whose table holds the reply capability, is then the server of the call |
@@ -113,14 +113,20 @@ true of every value that another module holds.
 | Each field of the [state fields](contract.md#state-fields) is written under its token, held by one CPU at a time from the first check of a transaction to its write-back; with one CPU, the executing CPU | The caller | - | Every write entry, whose refinement is sequential; the transactions of `Krepi.Spec.Ipc.Tokens` |
 | The write-set buffer has room for the items of the entry, at most 25 of this page with those of the entries that it composes, within $W$ = 64 | The composers ([Check and execute](contract.md#check-and-execute)) | - | `stage`, whose `WriteSetFull` the entries then never meet |
 
-No function of the specification reads the owner of an object slot; only
+No function of the specification reads the owner of a thread slot; only
 the invariants read it, through `State.ownerOf`. So the refinement theorems
-take neither the last conjunct of `State.PartyRuns`, that the process of
-the party owns its thread, nor `State.OwnersDistinct`: on the states that
-the creation component produces under the objects and creation contracts,
-the first fails for the thread of a child with its own process and the
-second once a creator has two live children, and a refinement theorem that
-took them would not apply to the calls of the kernel.
+take no conjunct that reads it: neither the last conjunct of
+`State.PartyRuns`, that the process of the party owns its thread, nor
+`State.OwnersDistinct`, nor, of `State.Holds`, the conjunct of
+`State.ReceiversWait` that a receiver waits through an entry of the table
+of its owner and the conjunct of `State.RepliesHeld` that the current
+reply capability of a delivered call lies in the table of the owner of its
+server. On the states that the creation component produces under the
+objects and creation contracts, the first fails for the thread of a child
+with its own process and for the root's thread, the second once a creator
+has two live children, the third once a thread waits in a receive and the
+fourth once a call is delivered; a refinement theorem that took them would
+not apply to the calls of the kernel.
 
 Whether an endpoint is served is not a premise: it is an argument that the
 composer passes, and the refinement theorems hold for both of its values.
@@ -272,9 +278,10 @@ The target relies on these rows of the
 Lean kernel and the three standard axioms; Mathlib and the Aeneas Lean
 library; Charon, the Rust nightly and Aeneas; and the compiler, which no
 proof covers. It relies on no assembly, `unsafe` code, atomics, IRQ path or
-hardware: the module has none. The write-set buffer, the scheduler record
-and the ledger of the executing CPU come from the adapters of other
-components, open obligations, not trusted items
+hardware: the module has none. The scheduler record and the ledger of the
+executing CPU come from adapters that other contracts list, open
+obligations, and the write-set buffer from the first composer of a write
+entry, which lends it; none of them is a trusted item
 ([unclosed dependencies](#unclosed-dependencies)).
 
 The target is to add no item to the boundary:
@@ -308,12 +315,17 @@ The target is to add no item to the boundary:
 
 The target leaves open what the contract lists in
 [open obligations](contract.md#open-obligations), which has no row of its
-own: the adapters that lend the write-set buffer, the scheduler record and
-the ledger of the executing CPU are rows of the open obligations of the
-[objects](../../objects-capabilities/objects/contract.md#open-obligations),
+own: the adapters that lend the scheduler record and the ledger of the
+executing CPU are rows of the open obligations of the
 [scheduler](../../scheduling/scheduler/contract.md#open-obligations) and
 [budget-ledger](../../scheduling/budget-ledger/contract.md#open-obligations)
-contracts.
+contracts, and the one that finds the per-CPU record of the executing CPU
+and masks its interrupts a row of those of the
+[objects](../../objects-capabilities/objects/contract.md#open-obligations)
+contract. The write-set buffer is not in that record: the first composer
+of a write entry lends it by `&mut`, as the
+[objects contract](../../objects-capabilities/objects/contract.md#extractability)
+says.
 
 The functions of the waits and scheduler components that the entries
 call, `waits::begin`, `waits::deliver`, `waits::complete`,
@@ -530,9 +542,13 @@ target is registered as formal.
   reachable state of the composed layer of the capabilities component, the
   premise of two parts of `WritesWithinKeys`, is the proof of sequential
   composition ([unclosed dependencies](#unclosed-dependencies)).
-  `State.PartyRuns` and `State.OwnersDistinct` hold only under the reading
-  of the owner of a thread slot as the process of the thread itself, which
-  departs from the objects and creation contracts
+  `State.PartyRuns`, `State.OwnersDistinct` and the conjuncts of
+  `State.ReceiversWait` and `State.RepliesHeld` that read the owner, that
+  a receiver waits through an entry of the table of its owner and that
+  the current reply capability of a delivered call lies in the table of
+  the owner of its server, hold only under the reading of the owner of a
+  thread slot as the process of the thread itself, which departs from the
+  objects and creation contracts
   ([invariants](specification.md#invariants)): the specifications of the
   creation and lifecycle components are to align it, and the statements
   of the specification that read it change with it.

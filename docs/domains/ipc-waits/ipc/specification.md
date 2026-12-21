@@ -575,18 +575,25 @@ which occupies the process slot and the thread slot of a child with the
 creator as their owner, as `Kernel.spawn` of the objects specification
 does; the objects specification records no process of a thread. On the
 states that the creation component produces, the owner of the thread slot
-of a child is its creator, so `State.PartyRuns` does not hold of a running
-thread with its own process, and `State.OwnersDistinct` fails once a
-creator has two live children. The statements that take `State.PartyRuns`,
-those of `call`, `receive` and `reply` through `State.Step` and
-`BadgesFromCapability`, therefore do not yet apply to the calls of such a
-thread, nor those that take `State.Holds` to a state where a creator has
-two live children; the builder of the tests gives each thread its own
-process as owner and so builds states of this reading. Aligning the
-reading with those contracts, by a process of a thread in the objects
-specification or in this one, is left to the specifications of the
-creation and lifecycle components with the agreement of the thread pool;
-it changes `State.ownerOf` and the invariants that read it.
+of a child is its creator, and that of the root's thread the kernel
+domain, for which `State.ownerOf` gives none. So `State.PartyRuns` does
+not hold of a running thread with its own process; `State.OwnersDistinct`
+fails once a creator has two live children; `State.ReceiversWait` fails
+once a thread waits in a receive, since its wait names an entry of the
+table of its own process, not of its owner; and `State.RepliesHeld` fails
+once a call is delivered, since the delivery installs the reply
+capability in the table of the server's own process, not of its owner.
+The statements that take `State.PartyRuns`, those of `call`, `receive`
+and `reply` through `State.Step` and `BadgesFromCapability`, therefore do
+not yet apply to the calls of such a thread, nor those that take
+`State.Holds` to a state where a creator has two live children, a thread
+waits in a receive or a call is delivered; the builder of the tests gives
+each thread its own process as owner and so builds states of this
+reading. Aligning the reading with those contracts, by a process of a
+thread in the objects specification or in this one, is left to the
+specifications of the creation and lifecycle components with the
+agreement of the thread pool; it changes `State.ownerOf` and the
+invariants that read it.
 
 ### Properties
 
@@ -1169,10 +1176,14 @@ show that refused calls leave the later results as they are.
   `drain_step` in the steps of a destruction, passes whether an endpoint
   is served and keeps `State.OwnersDistinct`
   ([open obligations](contract.md#open-obligations)). The dispatch gives
-  `State.PartyRuns`, and the creation and lifecycle components keep
-  `State.OwnersDistinct`, only under the reading of the owner of a thread
-  slot as the process of the thread itself, which departs from the objects
-  and creation contracts ([invariants](#invariants)); the specifications
-  of the creation and lifecycle components are to align it.
+  `State.PartyRuns`, the creation and lifecycle components keep
+  `State.OwnersDistinct`, and the wait of a receive names an entry of the
+  table of the receiver's owner and a delivery installs the reply
+  capability in that of the server's owner, as `State.ReceiversWait` and
+  `State.RepliesHeld` read them, only under the reading of the owner of a
+  thread slot as the process of the thread itself, which departs from the
+  objects and creation contracts ([invariants](#invariants)); the
+  specifications of the creation and lifecycle components are to align
+  it.
 - The objects component for the object table and the write sets in which
   the composers stage the items of these entries.
