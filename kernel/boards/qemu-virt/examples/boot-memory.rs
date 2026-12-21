@@ -16,9 +16,8 @@
 //! direct=<tables>,<blocks>,<pages>`, the tables in use, the root and one
 //! for each table that a plan zeroed, and the block and page descriptors
 //! that the plans of the lower kernel set and of the direct map wrote. The
-//! self-check `stack-depth` holds that the stack reached at most 48 KiB:
-//! the cold entry clears the whole stack, so the lowest word that is not
-//! zero marks the deepest point that the image used. Then `CASXI_RESUMED`.
+//! self-check `stack-depth` holds that the stack reached at most 48 KiB, as
+//! the module `stack` measures it. Then `CASXI_RESUMED`.
 //! On the host the image is an empty program.
 
 #![cfg_attr(all(target_arch = "aarch64", target_os = "none"), no_std, no_main)]
@@ -27,11 +26,15 @@
 mod common;
 #[cfg(all(target_arch = "aarch64", target_os = "none"))]
 mod memory;
+#[cfg(all(target_arch = "aarch64", target_os = "none"))]
+#[path = "common/stack.rs"]
+mod stack;
 
 #[cfg(all(target_arch = "aarch64", target_os = "none"))]
 mod image {
-    use core::arch::{asm, global_asm};
+    use core::arch::global_asm;
 
+    use crate::stack::stack_depth;
     use crate::{common, memory};
     use krepi_arch::exception::Frame;
     use krepi_qemu_virt::uart;
@@ -51,33 +54,6 @@ mod image {
         .size krepi_test_entry, . - krepi_test_entry
         "#
     );
-
-    /// The bytes of the stack `[bottom, top)` that the image used: from the
-    /// lowest word that is not zero to the top, or 0 when every word is zero.
-    fn stack_depth(bottom: u64, top: u64) -> u64 {
-        let mut word = bottom;
-        while word < top {
-            let value: u64;
-            // SAFETY: `word` is an aligned word of the stack of the image,
-            // which the lower kernel set maps `ReadWrite` at its address; the
-            // load reads it without a Rust reference and changes nothing,
-            // and only this code runs on the CPU, which takes no exception
-            // here.
-            unsafe {
-                asm!(
-                    "ldr {value}, [{word}]",
-                    value = out(reg) value,
-                    word = in(reg) word,
-                    options(nostack, readonly, preserves_flags)
-                )
-            };
-            if value != 0 {
-                return top - word;
-            }
-            word += 8;
-        }
-        0
-    }
 
     /// The Rust entry of the image, which `_start` calls once on CPU 0.
     #[unsafe(no_mangle)]
