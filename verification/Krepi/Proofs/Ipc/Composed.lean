@@ -2,6 +2,7 @@ module
 
 public import Krepi.SpecProperties.Ipc.Invariants
 import Mathlib.Util.CountHeartbeats
+import Krepi.Proofs.Ipc.ComposedLemmas
 
 /-!
 # IPC: proofs about the composed layer of the budget ledger
@@ -15,10 +16,10 @@ a projection keeps the state of that layer reachable; and that the boot
 leaves it reachable. This module does not import the proofs of the
 invariants of the entries.
 
-Every theorem here is planned: its proof is `sorry` until a proof pull
-request proves it, and `verification/statements.json` registers it as
-`planned`. No proof module imports this one, so that a proved module never
-imports a planned theorem; lemmas that several proof modules share go into
+Every theorem here is proved, from the lemmas of
+`Krepi.Proofs.Ipc.ComposedLemmas`: each write entry changes that layer by a
+sequence of its moves, which from a booted root is a projection. No proof
+module imports this one; lemmas that several proof modules share go into
 modules of their own that hold no registered theorem. Mathlib is imported so
 that the gate counts the heartbeats of each theorem. No feature document
 covers the component, so the theorems name no feature ID.
@@ -26,42 +27,42 @@ covers the component, so the theorems name no feature ID.
 
 namespace Krepi.Proofs.Ipc.Composed
 
-open Krepi.SpecProperties.Ipc
+open Krepi.SpecProperties.Ipc Krepi.Proofs.Ipc.ComposedLemmas
 
 /-- Proves `InitEndpointProjects`. -/
-public theorem initEndpointProjects : InitEndpointProjects := by
-  sorry
+public theorem initEndpointProjects : InitEndpointProjects :=
+  fun _ _ _ hh h => ((step_moves h).projects hh.1).1
 
 /-- Proves `CallProjects`. -/
-public theorem callProjects : CallProjects := by
-  sorry
+public theorem callProjects : CallProjects :=
+  fun _ _ _ hh h => ((step_moves h).projects hh.1).1
 
 /-- Proves `ReceiveProjects`. -/
-public theorem receiveProjects : ReceiveProjects := by
-  sorry
+public theorem receiveProjects : ReceiveProjects :=
+  fun _ _ _ hh h => ((step_moves h).projects hh.1).1
 
 /-- Proves `ReplyProjects`. -/
-public theorem replyProjects : ReplyProjects := by
-  sorry
+public theorem replyProjects : ReplyProjects :=
+  fun _ _ _ hh h => ((step_moves h).projects hh.1).1
 
 /-- Proves `SettleProjects`. -/
-public theorem settleProjects : SettleProjects := by
-  sorry
+public theorem settleProjects : SettleProjects :=
+  fun _ _ _ hh h => ((step_moves h).projects hh.1).1
 
 /-- Proves `ReplyDeletedProjects`. -/
-public theorem replyDeletedProjects : ReplyDeletedProjects := by
-  sorry
+public theorem replyDeletedProjects : ReplyDeletedProjects :=
+  fun _ _ _ hh h => ((step_moves h).projects hh.1).1
 
 /-- Proves `DrainStepProjects`. -/
-public theorem drainStepProjects : DrainStepProjects := by
-  sorry
+public theorem drainStepProjects : DrainStepProjects :=
+  fun _ _ _ hh h => ((step_moves h).projects hh.1).1
 
 /-- Proves `ProjectsReachable`. -/
-public theorem projectsReachable : ProjectsReachable := by
-  sorry
+public theorem projectsReachable : ProjectsReachable :=
+  fun _ _ h hr => loanSteps_reachable h hr
 
 /-- Proves `BootLedgerReachable`. -/
-public theorem bootLedgerReachable : BootLedgerReachable := by
-  sorry
+public theorem bootLedgerReachable : BootLedgerReachable :=
+  fun _ h => boot_reachable h
 
 end Krepi.Proofs.Ipc.Composed

@@ -5130,55 +5130,55 @@
       "name": "Krepi.SpecProperties.Ipc.InitEndpointProjects",
       "theorem": "Krepi.Proofs.Ipc.Composed.initEndpointProjects",
       "module": "Krepi.Proofs.Ipc.Composed",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Ipc.CallProjects",
       "theorem": "Krepi.Proofs.Ipc.Composed.callProjects",
       "module": "Krepi.Proofs.Ipc.Composed",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Ipc.ReceiveProjects",
       "theorem": "Krepi.Proofs.Ipc.Composed.receiveProjects",
       "module": "Krepi.Proofs.Ipc.Composed",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Ipc.ReplyProjects",
       "theorem": "Krepi.Proofs.Ipc.Composed.replyProjects",
       "module": "Krepi.Proofs.Ipc.Composed",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Ipc.SettleProjects",
       "theorem": "Krepi.Proofs.Ipc.Composed.settleProjects",
       "module": "Krepi.Proofs.Ipc.Composed",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Ipc.ReplyDeletedProjects",
       "theorem": "Krepi.Proofs.Ipc.Composed.replyDeletedProjects",
       "module": "Krepi.Proofs.Ipc.Composed",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Ipc.DrainStepProjects",
       "theorem": "Krepi.Proofs.Ipc.Composed.drainStepProjects",
       "module": "Krepi.Proofs.Ipc.Composed",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Ipc.ProjectsReachable",
       "theorem": "Krepi.Proofs.Ipc.Composed.projectsReachable",
       "module": "Krepi.Proofs.Ipc.Composed",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Ipc.BootLedgerReachable",
       "theorem": "Krepi.Proofs.Ipc.Composed.bootLedgerReachable",
       "module": "Krepi.Proofs.Ipc.Composed",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Ipc.LoansKeepBudgets",
