@@ -8,6 +8,7 @@ import Krepi.Proofs.Ipc.SettleLemmas
 import Krepi.Proofs.Ipc.ComposedLemmas
 import Krepi.Proofs.Ipc.CallLemmas
 import Krepi.Proofs.Ipc.ReplyEntryLemmas
+import Krepi.Proofs.Ipc.ReceiveLemmas
 
 /-!
 # IPC: proofs of the invariants of the entries
@@ -174,52 +175,52 @@ public theorem callTransfersCommitted : CallTransfersCommitted :=
   fun _ _ hw hh ht h => (CallLemmas.call_all hw hh h).2.2 ht
 
 /-- Proves `ReceiveWellFormed`. -/
-public theorem receiveWellFormed : ReceiveWellFormed := by
-  sorry
+public theorem receiveWellFormed : ReceiveWellFormed :=
+  fun _ _ hw hh h => (ReceiveLemmas.receive_all hw hh h).1
 
 /-- Proves `ReceiveRootBooted`. -/
-public theorem receiveRootBooted : ReceiveRootBooted := by
-  sorry
+public theorem receiveRootBooted : ReceiveRootBooted :=
+  fun _ _ _ hh h => ((ComposedLemmas.step_moves h).projects hh.1).2
 
 /-- Proves `ReceiveOwnersDistinct`. -/
-public theorem receiveOwnersDistinct : ReceiveOwnersDistinct := by
-  sorry
+public theorem receiveOwnersDistinct : ReceiveOwnersDistinct :=
+  fun _ _ hw hh h => (ReceiveLemmas.receive_all hw hh h).2.1.2.1
 
 /-- Proves `ReceiveQueuesLinked`. -/
-public theorem receiveQueuesLinked : ReceiveQueuesLinked := by
-  sorry
+public theorem receiveQueuesLinked : ReceiveQueuesLinked :=
+  fun _ _ hw hh h => (ReceiveLemmas.receive_all hw hh h).2.1.2.2.1
 
 /-- Proves `ReceiveReceiversWait`. -/
-public theorem receiveReceiversWait : ReceiveReceiversWait := by
-  sorry
+public theorem receiveReceiversWait : ReceiveReceiversWait :=
+  fun _ _ hw hh h => (ReceiveLemmas.receive_all hw hh h).2.1.2.2.2.1
 
 /-- Proves `ReceiveCallsWait`. -/
-public theorem receiveCallsWait : ReceiveCallsWait := by
-  sorry
+public theorem receiveCallsWait : ReceiveCallsWait :=
+  fun _ _ hw hh h => (ReceiveLemmas.receive_all hw hh h).2.1.2.2.2.2.1
 
 /-- Proves `ReceiveWaitsBlock`. -/
-public theorem receiveWaitsBlock : ReceiveWaitsBlock := by
-  sorry
+public theorem receiveWaitsBlock : ReceiveWaitsBlock :=
+  fun _ _ hw hh h => (ReceiveLemmas.receive_all hw hh h).2.1.2.2.2.2.2.1
 
 /-- Proves `ReceiveServingMatches`. -/
-public theorem receiveServingMatches : ReceiveServingMatches := by
-  sorry
+public theorem receiveServingMatches : ReceiveServingMatches :=
+  fun _ _ hw hh h => (ReceiveLemmas.receive_all hw hh h).2.1.2.2.2.2.2.2.1
 
 /-- Proves `ReceiveLoansFollowCalls`. -/
-public theorem receiveLoansFollowCalls : ReceiveLoansFollowCalls := by
-  sorry
+public theorem receiveLoansFollowCalls : ReceiveLoansFollowCalls :=
+  fun _ _ hw hh h => (ReceiveLemmas.receive_all hw hh h).2.1.2.2.2.2.2.2.2.1
 
 /-- Proves `ReceiveAcyclic`. -/
-public theorem receiveAcyclic : ReceiveAcyclic := by
-  sorry
+public theorem receiveAcyclic : ReceiveAcyclic :=
+  fun _ _ hw hh h => (ReceiveLemmas.receive_all hw hh h).2.1.2.2.2.2.2.2.2.2.1
 
 /-- Proves `ReceiveRepliesHeld`. -/
-public theorem receiveRepliesHeld : ReceiveRepliesHeld := by
-  sorry
+public theorem receiveRepliesHeld : ReceiveRepliesHeld :=
+  fun _ _ hw hh h => (ReceiveLemmas.receive_all hw hh h).2.1.2.2.2.2.2.2.2.2.2
 
 /-- Proves `ReceiveTransfersCommitted`. -/
-public theorem receiveTransfersCommitted : ReceiveTransfersCommitted := by
-  sorry
+public theorem receiveTransfersCommitted : ReceiveTransfersCommitted :=
+  fun _ _ hw hh ht h => (ReceiveLemmas.receive_all hw hh h).2.2 ht
 
 /-- Proves `ReplyWellFormed`. -/
 public theorem replyWellFormed : ReplyWellFormed :=

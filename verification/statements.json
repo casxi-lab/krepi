@@ -4770,73 +4770,73 @@
       "name": "Krepi.SpecProperties.Ipc.ReceiveWellFormed",
       "theorem": "Krepi.Proofs.Ipc.Invariants.receiveWellFormed",
       "module": "Krepi.Proofs.Ipc.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Ipc.ReceiveRootBooted",
       "theorem": "Krepi.Proofs.Ipc.Invariants.receiveRootBooted",
       "module": "Krepi.Proofs.Ipc.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Ipc.ReceiveOwnersDistinct",
       "theorem": "Krepi.Proofs.Ipc.Invariants.receiveOwnersDistinct",
       "module": "Krepi.Proofs.Ipc.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Ipc.ReceiveQueuesLinked",
       "theorem": "Krepi.Proofs.Ipc.Invariants.receiveQueuesLinked",
       "module": "Krepi.Proofs.Ipc.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Ipc.ReceiveReceiversWait",
       "theorem": "Krepi.Proofs.Ipc.Invariants.receiveReceiversWait",
       "module": "Krepi.Proofs.Ipc.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Ipc.ReceiveCallsWait",
       "theorem": "Krepi.Proofs.Ipc.Invariants.receiveCallsWait",
       "module": "Krepi.Proofs.Ipc.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Ipc.ReceiveWaitsBlock",
       "theorem": "Krepi.Proofs.Ipc.Invariants.receiveWaitsBlock",
       "module": "Krepi.Proofs.Ipc.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Ipc.ReceiveServingMatches",
       "theorem": "Krepi.Proofs.Ipc.Invariants.receiveServingMatches",
       "module": "Krepi.Proofs.Ipc.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Ipc.ReceiveLoansFollowCalls",
       "theorem": "Krepi.Proofs.Ipc.Invariants.receiveLoansFollowCalls",
       "module": "Krepi.Proofs.Ipc.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Ipc.ReceiveAcyclic",
       "theorem": "Krepi.Proofs.Ipc.Invariants.receiveAcyclic",
       "module": "Krepi.Proofs.Ipc.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Ipc.ReceiveRepliesHeld",
       "theorem": "Krepi.Proofs.Ipc.Invariants.receiveRepliesHeld",
       "module": "Krepi.Proofs.Ipc.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Ipc.ReceiveTransfersCommitted",
       "theorem": "Krepi.Proofs.Ipc.Invariants.receiveTransfersCommitted",
       "module": "Krepi.Proofs.Ipc.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Ipc.ReplyWellFormed",
