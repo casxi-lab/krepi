@@ -25,7 +25,8 @@ not again for every mutant of the code.
   `u32_cast_usize_val` (a 32-bit word read as a `usize` keeps its value,
   on every platform).
 - The platform: `usize_numBits`, `usize_lt`, `usize_size`, what `Usize64`
-  gives about the bounds of `usize`.
+  gives about the bounds of `usize`, and `usize_entry_le` (the place of a
+  capability entry fits a `usize`).
 - Lists: `findIdx?_some_of`, `findIdx?_none_of` (the answer of a search
   loop from its exit), `getElem?_map_take` and `take_length_le`.
 -/
@@ -183,6 +184,14 @@ theorem usize_lt (x : Usize) : x.val < 2 ^ 64 := by
   have hx := x.hmax
   have h' : System.Platform.numBits = 64 := h
   rw [UScalarTy.Usize_numBits_eq, h'] at hx; exact hx
+
+/-- The place `p * c + s` of a capability entry, for `p`, `c` and `s` below
+`2 ^ 32`, fits a `usize`. -/
+theorem usize_entry_le {p c s : Nat} (hp : p < 2 ^ 32) (hc : c < 2 ^ 32) (hs : s < 2 ^ 32) :
+    p * c + s ≤ Usize.max := by
+  have hm := Nat.mul_le_mul (Nat.le_sub_one_of_lt hp) (Nat.le_sub_one_of_lt hc)
+  rw [Usize.max_def, usize_numBits h]
+  omega
 
 end Platform
 

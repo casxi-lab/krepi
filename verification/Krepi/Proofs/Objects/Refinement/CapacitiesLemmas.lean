@@ -34,7 +34,7 @@ callee fails the proof of the callee alone. None needs the premise
   `capacities_decode_spec` (`Record.decode`), `capacities_valid_spec`
   (`Capacities.valid`, checks 2 to 4, for any capacities),
   `capacities_pages_of_spec` and `capacities_pages_or_all_spec` (`pagesOf`
-  with pages of 4096 bytes, for an item below `2 ^ 14` bytes),
+  with pages of 4096 bytes, for an item below `2 ^ 16` bytes),
   `capacities_add_spec`, `capacities_add_pages_spec`,
   `capacities_required_pages_spec` (the sum of check 5, or none when it
   leaves 64 bits), `validate_capacities_spec` (the statement
@@ -141,18 +141,18 @@ theorem caps_notification_slot_bytes_eq : objects.NOTIFICATION_SLOT_BYTES = 56#u
 theorem caps_device_grant_slot_bytes_eq : objects.DEVICE_GRANT_SLOT_BYTES = 56#u64 := by
   unfold objects.DEVICE_GRANT_SLOT_BYTES; rfl
 
-theorem caps_capability_entry_bytes_eq : objects.CAPABILITY_ENTRY_BYTES = 32#u64 := by
+theorem caps_capability_entry_bytes_eq : objects.CAPABILITY_ENTRY_BYTES = 736#u64 := by
   unfold objects.CAPABILITY_ENTRY_BYTES; rfl
 
 theorem caps_region_row_bytes_eq : objects.REGION_ROW_BYTES = 64#u64 := by
   unfold objects.REGION_ROW_BYTES; rfl
 
-theorem caps_write_set_bytes_eq : objects.WRITE_SET_BYTES = 15368#u64 := by
+theorem caps_write_set_bytes_eq : objects.WRITE_SET_BYTES = 48648#u64 := by
   unfold objects.WRITE_SET_BYTES; rfl
 
 /-- The sizes of the specification are the numbers of the constants of the
 code. -/
-theorem sizes_eq : sizes = ⟨224, 56, 56, 56, 56, 32, 64, 15368, 4096⟩ := by
+theorem sizes_eq : sizes = ⟨224, 56, 56, 56, 56, 736, 64, 48648, 4096⟩ := by
   simp only [sizes, caps_process_slot_bytes_eq, caps_thread_slot_bytes_eq,
     caps_endpoint_slot_bytes_eq, caps_notification_slot_bytes_eq,
     caps_device_grant_slot_bytes_eq, caps_capability_entry_bytes_eq, caps_region_row_bytes_eq,
@@ -265,8 +265,8 @@ capacities. -/
 
 /-- `pages_of(items, bytes)`: the pages of `items` items of `bytes` bytes,
 rounded up to pages of 4096 bytes, or none when they do not fit 64 bits, for
-an item below `2 ^ 14` bytes. -/
-@[step] theorem capacities_pages_of_spec (items bytes : U64) (hb : bytes.val < 2 ^ 14) :
+an item below `2 ^ 16` bytes. -/
+@[step] theorem capacities_pages_of_spec (items bytes : U64) (hb : bytes.val < 2 ^ 16) :
     objects.capacities.pages_of items bytes ⦃ o =>
       o.map (·.val) = capsFit (pagesOf 4096 items.val bytes.val) ⦄ := by
   unfold objects.capacities.pages_of
@@ -292,7 +292,7 @@ an item below `2 ^ 14` bytes. -/
 
 /-- `pages_or_all(items, bytes)`: the pages of `pages_of`, or `2 ^ 64 - 1`
 when they do not fit 64 bits. -/
-@[step] theorem capacities_pages_or_all_spec (items bytes : U64) (hb : bytes.val < 2 ^ 14) :
+@[step] theorem capacities_pages_or_all_spec (items bytes : U64) (hb : bytes.val < 2 ^ 16) :
     objects.capacities.pages_or_all items bytes ⦃ v =>
       v.val = min (pagesOf 4096 items.val bytes.val) (2 ^ 64 - 1) ⦄ := by
   unfold objects.capacities.pages_or_all
@@ -451,13 +451,13 @@ statement `ValidateCapacities` without its premise. -/
     rw [i6_post, i5_post, U32.cast_U64_val_eq]; exact Nat.min_eq_left (by omega)
   have e4 : i8.val = pagesOf 4096 c.device_grants.val 56 := by
     rw [i8_post, i7_post, U32.cast_U64_val_eq]; exact Nat.min_eq_left (by omega)
-  have e5 : i11.val = pagesOf 4096 (c.processes.val * c.capability_slots.val) 32 := by
+  have e5 : i11.val = pagesOf 4096 (c.processes.val * c.capability_slots.val) 736 := by
     rw [i11_post, i10_post, processes_post, i9_post, U32.cast_U64_val_eq, U32.cast_U64_val_eq]
     exact Nat.min_eq_left (by omega)
   have e6 : i14.val = pagesOf 4096 (c.processes.val * c.vm_regions.val) 64 := by
     rw [i14_post, i13_post, processes_post, i12_post, U32.cast_U64_val_eq, U32.cast_U64_val_eq]
     exact Nat.min_eq_left (by omega)
-  have e7 : i15.val = pagesOf 4096 c.cpus.val 15368 := by
+  have e7 : i15.val = pagesOf 4096 c.cpus.val 48648 := by
     rw [i15_post]; exact Nat.min_eq_left (by omega)
   simp only [Array.make_val, List.map_cons, List.map_nil, allocationOf, Capacities.allocations,
     sizes_eq, capsOf, capacityRecordOf, caps_word32_toNat, caps_word64_toNat, ownerIds, e0, e1,
