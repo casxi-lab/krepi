@@ -1,6 +1,6 @@
 //! The host tests of the module `scheduling_rig`: the admission of the
-//! root's thread and of a thread that it creates, the selection and the
-//! preemption, and the three write sets of a refused spawn.
+//! root's thread and of a thread that it creates, the selection, an idle
+//! CPU and the preemption, and the three write sets of a refused spawn.
 //!
 //! Feature: krepi.kernel.scheduling
 //!
@@ -194,4 +194,26 @@ fn spawn_without_a_free_slot_is_pool_exhausted() {
     }
     let full = cpu.spawn(Some(root), Priority::Background, amounts);
     assert_eq!(full, Err(RigError::Objects(ObjectError::PoolExhausted)));
+}
+
+/// Once every thread has spent its credit, `choose` gives an idle CPU whose
+/// wake time is the end of the period, and at that end the replenished root
+/// runs again.
+#[test]
+fn choose_gives_an_idle_cpu_until_the_end_of_the_period() {
+    let mut cpu = Cpu::new();
+    let root = cpu.spawn(None, Priority::Control, NONE).expect("the root");
+    let amounts = Holdings {
+        background: 10,
+        ..NONE
+    };
+    let child = cpu.spawn(Some(root), Priority::Background, amounts);
+    let child = child.expect("the child");
+    // The root runs two slices on its credit of 20, the child one on its 10.
+    for (now, thread, deadline) in [(0, root, 10), (10, root, 20), (20, child, 30)] {
+        assert_eq!(cpu.choose(now), Ok(Choice::Thread(thread, deadline)));
+        assert_eq!(cpu.preempt(deadline), Ok(()));
+    }
+    assert_eq!(cpu.choose(30), Ok(Choice::Idle(Some(100))));
+    assert_eq!(cpu.choose(100), Ok(Choice::Thread(root, 110)));
 }
