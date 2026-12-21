@@ -521,7 +521,8 @@ state on the table that holds the root's thread, that of the layer.
 premises that its composer checks: for `call`, `receive` and `reply`,
 `State.PartyRuns`, that the thread of the party is live, the current
 thread and running, and owned by the process of the party, which the
-dispatch of its system call gives; for `init_endpoint`,
+dispatch of its system call is to give under the reading of the owner
+below; for `init_endpoint`,
 `State.EndpointUnused`, that no thread has a call or a receive on the
 endpoint slot, which the creation of the endpoint gives; `settle`,
 `reply_deleted` and `drain_step` take none. The 105 statements of the
@@ -555,13 +556,37 @@ the capabilities component, the creation and reap of threads by the
 budget-ledger layer and the choice of the thread that runs, are their
 composers' to state, with the premises that they give: the creation
 component establishes `State.EndpointUnused` for a new endpoint slot, the
-lifecycle component keeps `State.OwnersDistinct` as it reaps a thread
-before its process slot is reused, and the dispatch gives
-`State.PartyRuns`. The agreement of the object table of the capabilities
-state with that of the budget-ledger layer on the thread pool is an
-invariant of the composition, which the specifications of the creation
-and lifecycle components are to state; it is not stated here
-([Dependencies](#dependencies)).
+lifecycle component is to keep `State.OwnersDistinct` as it reaps a thread
+before its process slot is reused, and the dispatch is to give
+`State.PartyRuns`, under the reading of the owner of a thread below. The
+agreement of the object table of the capabilities state with that of the
+budget-ledger layer on the thread pool is an invariant of the composition,
+which the specifications of the creation and lifecycle components are to
+state; it is not stated here ([Dependencies](#dependencies)).
+
+`State.ownerOf` reads the owner of a thread slot as the process of the
+thread itself, and `State.OwnersDistinct`, `State.PartyRuns`,
+`State.ReceiversWait` and `State.RepliesHeld` read it so. This departs from
+the
+[objects contract](../../objects-capabilities/objects/contract.md#object-kinds-and-pools),
+whose owner of a thread is the owner of its process, and from the
+[creation contract](../../objects-capabilities/creation/contract.md#child-processes),
+which occupies the process slot and the thread slot of a child with the
+creator as their owner, as `Kernel.spawn` of the objects specification
+does; the objects specification records no process of a thread. On the
+states that the creation component produces, the owner of the thread slot
+of a child is its creator, so `State.PartyRuns` does not hold of a running
+thread with its own process, and `State.OwnersDistinct` fails once a
+creator has two live children. The statements that take `State.PartyRuns`,
+those of `call`, `receive` and `reply` through `State.Step` and
+`BadgesFromCapability`, therefore do not yet apply to the calls of such a
+thread, nor those that take `State.Holds` to a state where a creator has
+two live children; the builder of the tests gives each thread its own
+process as owner and so builds states of this reading. Aligning the
+reading with those contracts, by a process of a thread in the objects
+specification or in this one, is left to the specifications of the
+creation and lifecycle components with the agreement of the thread pool;
+it changes `State.ownerOf` and the invariants that read it.
 
 ### Properties
 
@@ -756,7 +781,7 @@ below.
 | The errors of the checks of the capabilities component map to the errors of this page; an error of an entry of another component in the write phase is carried as it is in `object`, `capability` or `ledger`, which the invariants exclude | [Check and execute](contract.md#check-and-execute), Reads that decide the effect | "decide what an entry does, not whether it fails after its checks, and cannot fail" |
 | The check before a settlement that no revocation through the wait has become pending is not modelled: with one CPU it always passes. `source_ready` writes the completion and the readiness of the bound thread, not the report of the wait set; without a dispatch, `block` only blocks its thread | [Determinism](contract.md#determinism), Several CPUs; the [waits contract](../waits/contract.md#wait-records) | One CPU; the local abstraction holds no report of a wait set |
 | The read entries give no state, so that they change nothing holds by their types and needs no statement | [Entry points](contract.md#entry-points) | "Read entry" |
-| A process has one thread, and the threads are told apart by the process slot of their owners (`State.OwnersDistinct`), since a lookup reads the table of a process slot | [Replies](contract.md#replies) | The requirements' [scope](requirements.md#scope): "A process has one thread" |
+| A process has one thread, and the threads are told apart by the process slot of their owners (`State.OwnersDistinct`), since a lookup reads the table of a process slot. The owner of a thread slot is read as the process of the thread itself, which departs from the objects and creation contracts, whose owner of a thread is its creator; the alignment is left to the creation and lifecycle specifications ([invariants](#invariants)) | [Replies](contract.md#replies) | The requirements' [scope](requirements.md#scope): "A process has one thread" |
 | The per-thread fields of a reply record are covered, while the thread waits, by the token of the endpoint of its wait, and `serving` by the token of the thread slot of the server | [State fields](contract.md#state-fields) | The rows of the reply record and of the endpoint fields |
 | No feature document covers the component, so its statements and theorems name no feature ID | [Requirements](requirements.md) | `features: none` |
 
@@ -1142,6 +1167,11 @@ show that refused calls leave the later results as they are.
   `settle` for a forced kill, `reply_deleted` with a step of a teardown and
   `drain_step` in the steps of a destruction, passes whether an endpoint
   is served and keeps `State.OwnersDistinct`
-  ([open obligations](contract.md#open-obligations)).
+  ([open obligations](contract.md#open-obligations)). The dispatch gives
+  `State.PartyRuns`, and the creation and lifecycle components keep
+  `State.OwnersDistinct`, only under the reading of the owner of a thread
+  slot as the process of the thread itself, which departs from the objects
+  and creation contracts ([invariants](#invariants)); the specifications
+  of the creation and lifecycle components are to align it.
 - The objects component for the object table and the write sets in which
   the composers stage the items of these entries.
