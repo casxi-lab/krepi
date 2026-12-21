@@ -30,7 +30,10 @@
 //! exceptions, the cache-line walks of a range, the plan cursors of the
 //! adapter, the per-CPU record without its statics, the console logic and
 //! the exception record, which its tests run with the register values of
-//! the adapter and with a device and a counter as callbacks.
+//! the adapter and with a device and a counter as callbacks. The host side
+//! also holds the conversion of a timer deadline in the virtual count into
+//! the compare value of the physical timer, without the register writes of
+//! the timer.
 
 #![cfg_attr(not(test), no_std)]
 
@@ -50,5 +53,4 @@ pub mod fpsimd;
 pub mod gic;
 pub mod mmu;
 pub mod percpu;
-#[cfg(all(target_arch = "aarch64", target_os = "none"))]
 pub mod timer;
