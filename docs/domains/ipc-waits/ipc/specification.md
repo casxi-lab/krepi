@@ -781,7 +781,7 @@ below.
 | The errors of the checks of the capabilities component map to the errors of this page; an error of an entry of another component in the write phase is carried as it is in `object`, `capability` or `ledger`, which the invariants exclude | [Check and execute](contract.md#check-and-execute), Reads that decide the effect | "decide what an entry does, not whether it fails after its checks, and cannot fail" |
 | The check before a settlement that no revocation through the wait has become pending is not modelled: with one CPU it always passes. `source_ready` writes the completion and the readiness of the bound thread, not the report of the wait set; without a dispatch, `block` only blocks its thread | [Determinism](contract.md#determinism), Several CPUs; the [waits contract](../waits/contract.md#wait-records) | One CPU; the local abstraction holds no report of a wait set |
 | The read entries give no state, so that they change nothing holds by their types and needs no statement | [Entry points](contract.md#entry-points) | "Read entry" |
-| A process has one thread, and the threads are told apart by the process slot of their owners (`State.OwnersDistinct`), since a lookup reads the table of a process slot. The owner of a thread slot is read as the process of the thread itself, which departs from the objects and creation contracts, whose owner of a thread is its creator; the alignment is left to the creation and lifecycle specifications ([invariants](#invariants)) | [Replies](contract.md#replies) | The requirements' [scope](requirements.md#scope): "A process has one thread" |
+| A process has one thread, and the threads are told apart by the process slot of their owners (`State.OwnersDistinct`), since a lookup reads the table of a process slot. The owner of a thread slot is read as the process of the thread itself, which departs from the objects and creation contracts, whose owner of a thread is the creator of its process; the alignment is left to the creation and lifecycle specifications ([invariants](#invariants)) | [Replies](contract.md#replies) | The requirements' [scope](requirements.md#scope): "A process has one thread" |
 | The per-thread fields of a reply record are covered, while the thread waits, by the token of the endpoint of its wait, and `serving` by the token of the thread slot of the server | [State fields](contract.md#state-fields) | The rows of the reply record and of the endpoint fields |
 | No feature document covers the component, so its statements and theorems name no feature ID | [Requirements](requirements.md) | `features: none` |
 
@@ -1027,11 +1027,11 @@ other arguments, which `BadgesFromCapability` states for every value of
 them: a call delivered at once gives that badge and the words, a call that
 queues keeps both in its reply record, and a receive that delivers a call
 takes it from the queue of the endpoint that its lookup finds, serves it
-and gives what its reply record keeps. Each part takes the premise that
-the dispatch gives, `State.PartyRuns`: the receive serves the call in the
-slot of the receiver's thread, which that premise puts within the thread
-pool, and the well-formed state does not bound the thread that an endpoint
-is bound to. That the badge and the words of a queued call stay as its
+and gives what its reply record keeps. Each part takes the premise of its
+composer, `State.PartyRuns`: the receive serves the call in the slot of
+the receiver's thread, which that premise puts within the thread pool, and
+the well-formed state does not bound the thread that an endpoint is bound
+to. That the badge and the words of a queued call stay as its
 call wrote them until a receive takes it is shown by the tests and the
 vectors of the queue; no statement states it for every state. The tests
 take the counterexample of the contract.

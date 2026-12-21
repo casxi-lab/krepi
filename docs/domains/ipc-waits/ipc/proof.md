@@ -530,8 +530,8 @@ target is registered as formal.
   reachable state of the composed layer of the capabilities component, the
   premise of two parts of `WritesWithinKeys`, is the proof of sequential
   composition ([unclosed dependencies](#unclosed-dependencies)).
-  The first and the last of those premises hold only under the reading of
-  the owner of a thread slot as the process of the thread itself, which
+  `State.PartyRuns` and `State.OwnersDistinct` hold only under the reading
+  of the owner of a thread slot as the process of the thread itself, which
   departs from the objects and creation contracts
   ([invariants](specification.md#invariants)): the specifications of the
   creation and lifecycle components are to align it, and the statements
