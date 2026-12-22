@@ -26,19 +26,21 @@ const NAMES: [&[&str]; 8] = [
 ];
 
 /// The tokens of a source without its comments and its literals: each
-/// identifier or number, and each other character that is not a space. A
-/// nested comment and a raw literal or identifier, which would hide code from
-/// it, fail the test.
-fn tokens(source: &str) -> Vec<String> {
+/// identifier or number, and each other character that is not a space. It
+/// refuses, by its name, what would hide code from it: a nested comment, a
+/// raw literal and a raw identifier.
+fn tokens(source: &str) -> Result<Vec<String>, &'static str> {
     let mut tokens: Vec<String> = Vec::new();
     let mut rest = source;
     while let Some(first) = rest.chars().next() {
         let length = if rest.starts_with("//") {
             rest.find('\n').unwrap_or(rest.len())
-        } else if rest.starts_with("/*") {
-            let end = rest.find("*/").expect("the end of a comment");
-            assert!(!rest[2..end].contains("/*"), "a nested comment");
-            end + 2
+        } else if let Some(comment) = rest.strip_prefix("/*") {
+            let end = comment.find("*/").expect("the end of a comment");
+            if comment[..end].contains("/*") {
+                return Err("a nested comment");
+            }
+            end + 4
         } else if first == '"' {
             let mut characters = rest.char_indices().skip(1);
             loop {
@@ -54,10 +56,12 @@ fn tokens(source: &str) -> Vec<String> {
             let named = |c: char| c.is_alphanumeric() || c == '_';
             let end = rest.find(|c| !named(c)).unwrap_or(rest.len());
             let raw = ["r", "br", "cr"].contains(&&rest[..end]);
-            assert!(
-                !raw || !rest[end..].starts_with(['"', '#']),
-                "a raw literal"
-            );
+            if raw && rest[end..].trim_start_matches('#').starts_with('"') {
+                return Err("a raw literal");
+            }
+            if raw && rest[end..].starts_with('#') {
+                return Err("a raw identifier");
+            }
             tokens.push(rest[..end].to_string());
             end
         } else {
@@ -68,7 +72,12 @@ fn tokens(source: &str) -> Vec<String> {
         };
         rest = &rest[length..];
     }
-    tokens
+    Ok(tokens)
+}
+
+/// The tokens of a source of the module at the path.
+fn tokens_of(path: &str, text: &str) -> Vec<String> {
+    tokens(text).unwrap_or_else(|refused| panic!("{path} holds {refused}"))
 }
 
 /// Whether the tokens hold the name.
@@ -108,15 +117,15 @@ fn only_objects_and_capabilities_reach_the_words_and_the_counts() {
         assert!(others.iter().any(|(other, _)| other == path), "{path}");
     }
     for (path, text) in &others {
-        let tokens = tokens(text);
+        let tokens = tokens_of(path, text);
         for name in NAMES {
             assert!(!names(&tokens, name), "{path} names {}", name.concat());
         }
     }
     // The names are those of the two modules, so a new name is not missed.
     let mut tokens_of_own = Vec::new();
-    for (_, text) in &own {
-        tokens_of_own.extend(tokens(text));
+    for (path, text) in &own {
+        tokens_of_own.extend(tokens_of(path, text));
     }
     for function in ["set_entry", "set_capability_count", "set_record", "entries"] {
         assert!(names(&tokens_of_own, &["fn", function]), "{function}");
@@ -127,6 +136,7 @@ fn only_objects_and_capabilities_reach_the_words_and_the_counts() {
 
 #[test]
 fn a_name_is_found_in_the_code_alone() {
+    let tokens = |source| tokens(source).expect("no refusal");
     let hidden = "// a.words\n/* a.words */ let s = \"\\\"a.words\"; let c = '\"'; a.wordsize";
     assert!(!names(&tokens(hidden), &[".", "words"]));
     for shown in [
@@ -148,5 +158,35 @@ fn a_name_is_found_in_the_code_alone() {
             NAMES.iter().any(|name| names(&tokens(shown), name)),
             "{shown}"
         );
+    }
+}
+
+/// Each source that the search cannot read is refused by its own name, and
+/// the identifiers and comments beside them are read.
+#[test]
+fn a_source_that_hides_code_is_refused() {
+    for (refused, sources) in [
+        (
+            "a nested comment",
+            &["/* /* */ a.words */", "/*/**/*/ a.words"][..],
+        ),
+        (
+            "a raw literal",
+            &["r\"\\\"; a.words", "r#\"\"#", "br\"\"", "cr##\"\"##"],
+        ),
+        ("a raw identifier", &["a.r#words", "r#set_entry(b)"]),
+    ] {
+        for source in sources {
+            assert_eq!(tokens(source), Err(refused), "{source}");
+        }
+    }
+    for read in [
+        "/*/ a */ b",
+        "/* a * / b */ r.a",
+        "br - \"#\"",
+        "bar#",
+        "r = '#'",
+    ] {
+        assert!(tokens(read).is_ok(), "{read}");
     }
 }

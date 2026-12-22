@@ -1,6 +1,7 @@
 //! The filling of a slot: the rights that an installation, a derivation and
-//! a copy give, the badges, the bound of depth, the order of the checks, and
-//! the first capability of an object that the same write set allocates.
+//! a copy give, the badges, the bound of depth, the order of the checks, that
+//! of a reservation among them, and the first capability of an object that
+//! the same write set allocates.
 //!
 //! Feature: krepi.kernel.capabilities
 
@@ -261,24 +262,42 @@ const ORDER: [CapabilityError; 12] = [
     CapabilityError::DepthExceeded,
 ];
 
-/// Every set of broken checks of a derivation and of a copy gives the error
-/// of the first of them, on entries that the same write set has changed. The
-/// copy makes neither the check of a mask nor that of a badge. A second
-/// round breaks the checks of the rights, the mark and the target in another
-/// way: the source has GRANT but not the right of the mask, the mark is its
-/// own and not that of an ancestor, and the target has retired.
+/// An entry that gives a child of a capability.
+#[derive(Clone, Copy, Debug, PartialEq)]
+enum Way {
+    Derives,
+    Copies,
+    /// `reserve`, in the table of another process.
+    Reserves(TransferMode),
+}
+
+/// Every set of broken checks of a derivation, of a copy and of a
+/// reservation gives the error of the first of them, on entries that the
+/// same write set has changed. The copy makes neither the check of a mask nor
+/// that of a badge, and the reservation, which keeps the badge of its source,
+/// not the latter. A second round breaks the checks of the rights, the mark
+/// and the target in another way: the source has GRANT but not the right of
+/// the mask, the mark is its own and not that of an ancestor, and the target
+/// has retired.
 #[test]
 fn a_child_gives_the_error_of_its_first_broken_check() {
     let mut store = Store::new(RECORD);
     let mut bench = Bench::new(&mut store, RECORD);
-    let (a, _) = bench.process();
+    let ((a, _), (b, _)) = (bench.process(), bench.process());
     let endpoint = bench.endpoint(a);
     let kind = ObjectKind::Endpoint;
     let mut last = bench.write(|t| t.install(a, 0, kind, endpoint, ALL));
     for slot in 1..=16 {
         last = bench.write(|t| t.copy(a, last.expect("a capability"), slot));
     }
-    for (copies, other) in [(false, false), (false, true), (true, false), (true, true)] {
+    let ways = [
+        (Way::Derives, a),
+        (Way::Copies, a),
+        (Way::Reserves(TransferMode::Copy), b),
+        (Way::Reserves(TransferMode::Move), b),
+    ];
+    let rounds = ways.into_iter().flat_map(|way| [(way, false), (way, true)]);
+    for ((way, receiver), other) in rounds {
         let mut order = ORDER;
         if other {
             order[10] = CapabilityError::GenerationExhausted;
@@ -310,24 +329,29 @@ fn a_child_gives_the_error_of_its_first_broken_check() {
             }
             if breaks(10) {
                 let state = [EntryState::ReservedMove, EntryState::Retired][other as usize];
-                bench.alter(0, 17, |entry| *entry = blank(state, 1, 1));
+                bench.alter(receiver.slot, 17, |entry| *entry = blank(state, 1, 1));
             }
             let named = if breaks(2) { 20 } else { source as u64 };
             let named = handle(named, 1 + breaks(4) as u64);
             let slot = if breaks(1) { 20 } else { 17 };
-            let filled = if copies {
-                bench.copy(a, named, slot)
-            } else {
-                bench.derive(a, named, !breaks(0) as u64, slot, breaks(9) as u64 * 5)
+            let mask = !breaks(0) as u64;
+            let filled = match way {
+                Way::Derives => bench.derive(a, named, mask, slot, breaks(9) as u64 * 5),
+                Way::Copies => bench.copy(a, named, slot),
+                Way::Reserves(mode) => {
+                    let reserved = bench.reserve(a, named, mask, mode, (receiver, slot));
+                    reserved.map(|made| handle(made.slot as u64, made.generation))
+                }
             };
             let checked = |check: &u32| match check {
-                0 | 9 => !copies,
-                6 => !(copies && other),
+                0 => way != Way::Copies,
+                6 => !(way == Way::Copies && other),
+                9 => way == Way::Derives,
                 _ => true,
             };
             let first = (0..12).filter(checked).find(|check| breaks(*check));
             let expected = first.map(|first| order[first as usize]);
-            assert_eq!(filled.err(), expected, "{broken:#014b} {copies} {other}");
+            assert_eq!(filled.err(), expected, "{broken:#014b} {way:?} {other}");
             bench.discard();
         }
     }
