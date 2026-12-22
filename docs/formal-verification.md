@@ -346,9 +346,16 @@ tool checks have accepted, Charon's with its submodules. The steps
 Two kinds of download have no pin of their own. Cargo fetches the crates that
 Charon uses from crates.io and Git and checks them against the checksums and
 commits of Charon's `Cargo.lock`. `lake exe cache get` takes Mathlib's build
-cache, and the `leantar` tool that unpacks it, from Mathlib's cache service
-for the Mathlib commit of the pinned Lake lock, and Lake clones the packages
-of the lock at the commits that it names.
+cache from Mathlib's cache service for the Mathlib commit of the pinned Lake
+lock, and Lake clones the packages of the lock at the commits that it names.
+
+The `leantar` of the Lean toolchain unpacks the cache. It writes a hash whose
+16 digits are all decimal without its leading zeros. Lake accepts a hash of
+16 digits only: it computes any other again and writes the file, so a build
+that needs such a module fails for a user who cannot write the installation.
+After the build of the library, `pad_hashes` of the recipe restores the
+zeros. It fails the image build when any other hash file does not have 16
+characters, such as an empty one, and when there is no hash file.
 
 The final stage holds the tools only, below `/opt/krepi-formal`:
 

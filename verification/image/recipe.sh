@@ -227,6 +227,39 @@ lake_notices() {
   done
 }
 
+# Pads each Lake hash file below the directory $1 that holds fewer than 16
+# decimal digits and nothing else to 16 with leading zeros, and prints it. The
+# `leantar` of Lean 4.35.0, which unpacks Mathlib's build cache, reads a hash
+# whose 16 digits are all decimal as a number and writes it without its
+# leading zeros. Lake accepts a hash of 16 digits only: it computes any other
+# again and writes the file, and so fails for the users of the image, who
+# cannot write there. Fails when another hash file does not have 16
+# characters, and when there is no hash file.
+pad_hashes() {
+  local files file hash total whole
+  files=$(find "$1" -type f -name '*.hash' ! -size 16c) || return 1
+  while IFS= read -r file; do
+    [ -n "$file" ] || continue
+    hash=$(<"$file")
+    case "$hash" in
+      '' | *[!0-9]* | ????????????????*)
+        echo "$file holds \`$hash\`, not a hash that lost its leading zeros" >&2
+        return 1
+        ;;
+    esac
+    while [ "${#hash}" -lt 16 ]; do hash=0$hash; done
+    printf '%s' "$hash" >"$file" || return 1
+    echo "padded $file to $hash"
+  done <<<"$files"
+  total=$(find "$1" -type f -name '*.hash' | wc -l) || return 1
+  whole=$(find "$1" -type f -name '*.hash' -size 16c | wc -l) || return 1
+  if [ "$total" -eq 0 ] || [ "$whole" -ne "$total" ]; then
+    echo "$((whole)) of $((total)) hash files below $1 have 16 characters" >&2
+    return 1
+  fi
+  echo "all $((total)) hash files below $1 have 16 characters"
+}
+
 # Fails unless every directory that the notice index $1 lists, as the first
 # word of a line that is neither empty nor a comment, exists below the
 # directory of the index and holds a file that is not empty.

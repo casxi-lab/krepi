@@ -916,6 +916,7 @@ mod tests {
 
     use super::environment::{RunDirs, Tool, environment};
     use super::*;
+    use crate::scratch::Scratch;
 
     const COMMITTED: &str = include_str!("../../../verification/toolchain.json");
     const COMMITTED_PATCH: &[u8] =
@@ -1271,6 +1272,52 @@ mod tests {
         );
         let finding = check_patch(&manifest, COMMITTED_PATCH);
         assert!(finding.is_ok(), "{finding:?}");
+    }
+
+    /// Runs `script` in `dir` with the options that the image build gives to
+    /// bash; its standard error when it fails.
+    fn bash(dir: &Path, script: &str) -> Result<(), String> {
+        let output = std::process::Command::new("bash")
+            .args(["--noprofile", "--norc", "-euo", "pipefail", "-c", script])
+            .current_dir(dir)
+            .output()
+            .expect("bash runs");
+        let stderr = String::from_utf8_lossy(&output.stderr).into_owned();
+        output.status.success().then_some(()).ok_or(stderr)
+    }
+
+    /// The texts that `pad_hashes` of the recipe leaves in hash files with
+    /// the texts `hashes`, or its standard error when it fails.
+    fn padded(hashes: &[&str]) -> Result<Vec<String>, String> {
+        let recipe = include_str!("../../../verification/image/recipe.sh");
+        let scratch = Scratch::temporary("hashes");
+        let names = Vec::from_iter((0..hashes.len()).map(|at| format!("lib/{at}.olean.hash")));
+        for (name, hash) in names.iter().zip(hashes) {
+            scratch.write(name, hash);
+        }
+        bash(&scratch.0, &format!("{recipe}\npad_hashes ."))?;
+        let read = |name| fs::read_to_string(scratch.0.join(name)).expect("a hash file");
+        Ok(names.iter().map(read).collect())
+    }
+
+    /// A hash with a letter, which `leantar` keeps whole.
+    const WHOLE_HASH: &str = "0202189694898e25";
+
+    #[test]
+    fn the_recipe_restores_the_leading_zeros_of_a_decimal_hash() {
+        let hashes = padded(&["202189694898125", "1", WHOLE_HASH]);
+        let expected = ["0202189694898125", "0000000000000001", WHOLE_HASH];
+        assert_eq!(hashes.expect("padded"), expected);
+    }
+
+    #[test]
+    fn the_recipe_refuses_every_other_hash_file_and_their_absence() {
+        for refused in ["", "20218969489812e", "00202189694898125"] {
+            let problem = padded(&[WHOLE_HASH, refused]).expect_err(refused);
+            assert!(problem.contains(&format!("holds `{refused}`")), "{problem}");
+        }
+        let problem = padded(&[]).expect_err("no hash file");
+        assert!(problem.starts_with("0 of 0 hash files"), "{problem}");
     }
 
     /// The repository root that the environment tests resolve a relative
