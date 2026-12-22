@@ -355,9 +355,9 @@ section lists no source paths; the change that adds the module writes its
   of at most its length; that place is one, whichever end of the table the
   walk starts from, and this page fixes no direction. A completion or a kill
   takes the wait out of it. `first_deadline` gives the first wait of the
-  table, with its thread, its deadline and its kind, or none. After the
-  expiry, its deadline is the external deadline that `dispatch` passes to
-  `scheduler::choose`
+  table, with its thread, its generation, with which the composer completes
+  it, its deadline and its kind, or none. After the expiry, its deadline is
+  the external deadline that `dispatch` passes to `scheduler::choose`
   ([selection](../../scheduling/scheduler/contract.md#selection-and-time-slices)).
 - **Sleep.** `sleep(deadline, now)` is a wait on no object, and its
   deadline is the time to wake. When that time is not later than `now`, 0
@@ -525,7 +525,8 @@ section lists no source paths; the change that adds the module writes its
   after the write-back of the revocation mark and without a preemption
   point, walks the slots of the thread pool in their order and, for each
   thread with a pending wait, calls `revoked(thread, target)`, which gives
-  the first entry of the wait, in the order of its entries and then of the
+  the generation of the wait, with which the composer completes it, the
+  first entry of the wait, in the order of its entries and then of the
   positions of its registrations, that lies in the subtree of the
   revocation, and for a wait set the set of the positions whose entries lie
   in it, or none. An entry lies in the subtree when the entry reference of
