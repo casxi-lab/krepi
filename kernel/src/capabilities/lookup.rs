@@ -1,17 +1,19 @@
 //! The checks of a handle: its slot number and its generation, and the eight
-//! checks of a lookup with their variants for the source of a derivation and
-//! for a close.
+//! checks of a lookup with their variants for the source of a derivation, for
+//! a close and for a revocation.
 //!
 //! Feature: krepi.kernel.capabilities
 //!
-//! The caller has read the entry of the slot of the handle as its process
-//! sees it, which is retired beyond the table, and resolved the reference of
-//! its object; the checks take both, and read the ancestors that the path
-//! names.
+//! The entry of the slot of the handle is the one that its process sees,
+//! which is retired beyond the table. The checks that need its object take it
+//! with the resolution of the object, which the caller made; the others read
+//! it themselves. All read the ancestors that the path names.
 
-use super::reads::{Stored, ancestors, marked, nearest, removing};
+use super::reads::{Stored, ancestors, marked, nearest, own_copy, removing};
+use super::removal::Deletion;
 use super::{
-    CapabilityError, Entry, EntryRef, EntryState, Found, Handle, Rights, is_none, same_kind,
+    CapabilityError, Entry, EntryRef, EntryState, Found, Handle, RevocationMark, Rights, is_none,
+    same_kind,
 };
 use crate::objects::{ObjectError, ObjectKind, ObjectRef, Pool, Slot, WriteSet};
 
@@ -117,17 +119,45 @@ pub(super) fn source(
 }
 
 /// The checks of `close`: the checks of the handle and of the state of the
-/// entry. It gives the nearest live ancestor of the entry, or none.
+/// entry. It gives the deletion of the entry.
 pub(super) fn close(
     stored: Stored<'_>,
     buffer: &WriteSet,
+    caller: ObjectRef,
     handle: Handle,
-    entry: &Entry,
-) -> Result<EntryRef, CapabilityError> {
-    named(stored, handle, entry)?;
+) -> Result<Deletion, CapabilityError> {
+    let entry = own_copy(stored, buffer, caller, slot_number(handle));
+    named(stored, handle, &entry)?;
     let above = ancestors(stored, buffer, &entry.path);
-    settled(entry, above.marked)?;
-    Ok(nearest(&above))
+    settled(&entry, above.marked)?;
+    Ok(Deletion {
+        reference: reference_of(caller, handle),
+        ancestor: nearest(&above),
+    })
+}
+
+/// The checks of `revoke`: the checks of the handle, REVOKE, and those of the
+/// state of the entry but for its own mark, with which a call continues the
+/// revocation of the entry. It gives that mark.
+pub(super) fn revoke(
+    stored: Stored<'_>,
+    buffer: &WriteSet,
+    caller: ObjectRef,
+    handle: Handle,
+) -> Result<RevocationMark, CapabilityError> {
+    let entry = own_copy(stored, buffer, caller, slot_number(handle));
+    named(stored, handle, &entry)?;
+    if !holds(entry.rights, Rights::REVOKE) {
+        return Err(CapabilityError::PermissionDenied);
+    }
+    let above = ancestors(stored, buffer, &entry.path);
+    if above.marked {
+        return Err(CapabilityError::RevocationPending);
+    }
+    if !is_none(entry.moving) {
+        return Err(CapabilityError::TransferPending);
+    }
+    Ok(entry.revocation)
 }
 
 /// Checks 1 to 3: the slot number of the handle is below `capability_slots`,
@@ -168,7 +198,7 @@ fn settled(entry: &Entry, marked: bool) -> Result<(), CapabilityError> {
 }
 
 /// Whether an entry of the state is usable.
-fn is_usable(state: EntryState) -> bool {
+pub(super) fn is_usable(state: EntryState) -> bool {
     match state {
         EntryState::Usable => true,
         _ => false,
