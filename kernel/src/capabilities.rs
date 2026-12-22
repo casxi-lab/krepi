@@ -35,10 +35,10 @@
 //! What a composer of a write entry does, in this order:
 //!
 //! 1. It calls the entries of its operation with one buffer. An entry that
-//!    is refused or has nothing to change, a `revoke` of a capability without
-//!    children, an `abort` of a reservation that is gone or a `teardown_step`
-//!    over empty slots, changes no copy and no count, but it may leave a key
-//!    in the buffer with the copy of its item as it is.
+//!    is refused or has nothing to change, a `revoke` of an unmarked
+//!    capability without children, an `abort` of a reservation that is gone
+//!    or a `teardown_step` over empty slots, changes no copy and no count,
+//!    but it may leave a key in the buffer with the copy of its item as it is.
 //! 2. When every entry has succeeded, it commits the buffer with
 //!    `WriteSet::commit` and then, with nothing between them that can fail,
 //!    calls [`Tables::write_counts`], which writes the changed counts in

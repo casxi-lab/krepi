@@ -711,7 +711,7 @@ other steps of the destruction of a process.
 | `StaleHandle` | A handle whose generation differs from that of its slot | `lookup` and every entry that takes a handle | Handle resolution: the generation |
 | `WrongType` | An entry of another kind than the operation needs | `lookup` | Handle resolution: the type |
 | `WrongPool` of the objects component | A reference of another pool than its kind's | `install`, `count` | Handle resolution: the type |
-| `StaleReference` of the objects component | A reference that is not live | `lookup`, `derive`, `copy`, `close`, `revoke`, `reserve`, `abort`, `teardown_step`, `install`, `count` | Handle resolution: the liveness of the object |
+| `StaleReference` of the objects component | A reference that is not live | `lookup`, `derive`, `copy`, `reserve`, `install`, `count` | Handle resolution: the liveness of the object |
 | `TransferGone` | A reservation whose entry is no longer reserved at both generations of its entry reference, or a reservation for a move whose source is no longer live with it in its `moving` field | `commit` | Handle resolution: the liveness of the reservation |
 | `PermissionDenied` | A right that the operation needs and the entry lacks: GRANT, REVOKE, a requested right, or a right of the operation | `lookup`, `derive`, `copy`, `revoke`, `reserve` | Rights |
 | `RevocationPending` | An entry, or a live ancestor, whose revocation mark is set, other than for a `revoke` that continues the revocation of the entry | `lookup`, `derive`, `copy`, `close`, `revoke`, `reserve`, `commit` | Object state |
@@ -739,11 +739,10 @@ other steps of the destruction of a process.
   of this page that returns an error leaves every field of the kernel state
   as it was and writes no counter; an error before the first write of the
   entry, a refusal of its checks, also leaves every copy in the write set
-  and every changed count that `Tables` keeps as it was, while a later one,
-  an error of the write phase ([Check and execute](#check-and-execute)), can
-  leave the writes of the parts before it on the copies and in those changed
-  counts, which the composing operation drops with its buffer and with
-  `Tables::drop_counts`. The buffer
+  and every changed count that `Tables` keeps as it was, while a later one
+  ([Check and execute](#check-and-execute)) can leave the writes of the parts
+  before it on the copies and in those changed counts, which the composing
+  operation drops with its buffer and with `Tables::drop_counts`. The buffer
   may hold keys that the refused entry staged, each with the copy of its
   item as it is; a composing operation that meets an error drops them as it
   discards its buffer, so the kernel state after any failed operation equals
@@ -788,17 +787,19 @@ The prototype's capability registry had sixteen errors. Here:
   and the target slot among them, before their first write, and then change
   only the copies in the write set of their caller and the changed counts
   that `Tables` keeps ([capability counts](#capability-counts)).
-- When a deletion of `close`, of `abort` or of a step of `revoke` or
-  `teardown_step` would release an object whose owner process is not live,
-  the entry fails with `StaleReference` of the objects component before the
-  first write of that deletion. The invariants exclude such an object.
-  `close` and `abort` make one deletion, so they fail before their first
-  write. A step makes up to `REVOKE_BATCH` deletions, one after another, and
-  when a later one fails, the writes of those before it stay on the copies
-  and in the changed counts, which the composing operation drops
-  ([Errors](#errors), No change on failure). The deletion of the source that
-  the commit of a move makes releases no object, since the received
-  capability counts for the same one.
+- When a deletion of `close`, of `abort` or of `teardown_step` would release
+  an object whose owner process is not live, the entry fails with
+  `StaleReference` of the objects component before the first write of that
+  deletion. The invariants exclude such an object, so the table of
+  [Errors](#errors) lists this failure for none of these entries, as it
+  lists no error of the write phase below. `close` and `abort` make one
+  deletion, so they fail before their first write. A step of a teardown
+  makes up to `REVOKE_BATCH` deletions, one after another, and when a later
+  one fails, the writes of those before it stay on the copies and in the
+  changed counts, which the composing operation drops ([Errors](#errors), No
+  change on failure). A step of a revocation and the commit of a move
+  release no object, since the target of the revocation and the received
+  capability still count for it.
 - `revoke` makes the checks of its lookup before the pending transition,
   and a call dispatched again after a preemption point repeats them before
   its next step. A step determines the capabilities that it removes, with
