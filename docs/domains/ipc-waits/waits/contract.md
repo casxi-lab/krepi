@@ -164,9 +164,10 @@ argument
 ([rule 8](../../../conventions/provable-subset.md#8-no-interior-mutability)).
 The deadline table is shared state in the kernel root
 ([State fields](#state-fields)), so the module has no per-CPU state of its
-own and no adapter; the write-set buffer is lent by the adapter that the
-objects contract lists among its
-[open obligations](../../objects-capabilities/objects/contract.md#open-obligations).
+own and no adapter; the write-set buffer of the executing CPU is lent by the
+first composer of a write entry, as the
+[objects contract](../../objects-capabilities/objects/contract.md#open-obligations)
+states.
 The module touches no register and defines no callback, and it takes the
 time as an argument. The contract is written before its code, so this
 section lists no source paths; the change that adds the module writes its
@@ -1037,12 +1038,10 @@ The module `waits` has no `unsafe` code, no assembly and no MMIO, and its
 entries are to be covered by its targets. An entry that a later contract
 adds to this component beyond the entries of this page is an open
 obligation of the contract that adds it, carried by the proof of object
-lifetimes, waits and sequential composition, by release 0.2. The entries
-use the write-set buffer that the adapter of the objects component lends,
-a row of the
-[open obligations of the objects contract](../../objects-capabilities/objects/contract.md#open-obligations),
-and the deadline table is in the kernel root; the code of this page adds no
-obligation, so the table has no row.
+lifetimes, waits and sequential composition, by release 0.2. The write-set
+buffer that the entries use is lent by the first composer of a write entry
+([extractability](#extractability)), and the deadline table is in the kernel
+root; the code of this page adds no obligation, so the table has no row.
 
 | Obligation | Kind | Verified state | Carrier | Stage |
 | --- | --- | --- | --- | --- |
