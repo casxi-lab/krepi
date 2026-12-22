@@ -962,17 +962,20 @@ here.
 
 ## Testing obligations
 
-- The host tests of the module `waits` (planned) replay every vector of
-  [Legacy test vectors](#legacy-test-vectors) whose entry is on this page,
-  with its expected output, and the vectors `objects-8`, for its case of a
-  wait, `objects-9` and `objects-12` of the
+- The host tests of the module `waits` (planned) replay every vector of the
+  vector file that [Legacy test vectors](#legacy-test-vectors) names, with
+  its expected output, and write their results for the comparison with the
+  specification
+  ([host results](../../../formal-verification.md#host-results)). They drive
+  the entries of the IPC component, which compose those of this page, where
+  a row names them, and an expiry, a kill, a release and a step of a
+  revocation through the entries of both components in the order in which
+  their composers would call them. The file also holds the vectors
+  `objects-8`, for its case of a wait, `objects-9` and `objects-12` of the
   [objects contract](../../objects-capabilities/objects/contract.md#legacy-test-vectors),
-  whose rules are on this page, and write their results for the comparison
-  with the specification
-  ([host results](../../../formal-verification.md#host-results)); the
-  cases whose entries belong to the IPC, budget-ledger, scheduler or
-  lifecycle components are replayed by the tests of those components with
-  the entries of this page.
+  whose rules are on this page. The parts of a row that belong to the
+  dispatch, scheduler, address-space or lifecycle components are replayed by
+  the tests of those components.
 - Time: every test passes its times; no test reads a counter, depends on
   the speed of the host or uses a fixed instruction count
   ([determinism and time](../../../conventions/testing.md#determinism-and-time)).
@@ -1049,8 +1052,12 @@ obligation, so the table has no row.
 The vectors are host tests of the prototype tree at
 `prototype@ec8305c618a8f4e84e0707fa56beac5673f4675e`, 93 in all. Their
 expected outputs are those that the test bodies assert, written in the
-rules of this page. The vectors are not yet in a file of the repository,
-so the section holds no `vectors` block.
+rules of this page. The vector file is the one that the block below names;
+the replay is named once the host tests write their results.
+
+```vectors
+vectors = "verification/vectors/ipc-waits/waits.vectors"
+```
 
 | File | Vectors |
 | --- | ---: |
@@ -1089,11 +1096,14 @@ so the section holds no `vectors` block.
   between the parts and in place of each underscore, and the position of the
   test among the tests of its file, from 1.
 
-A vector of this page is one test function. The vector file is to hold one
-line for each case of a vector through an entry of this page, with the id
+A vector of this page is one test function. The vector file holds one line
+for each case of a vector through an entry of this page or of the IPC
+component, a step of the test or a value that its row asserts, with the id
 `<vector>.<n>`, `n` counting those cases from 1 in the order of the test; a
 case that its row marks not applicable has no line, and a vector whose
-Entry column names no entry of this page has none.
+Entry column names no entry of either component has none. The file holds in
+the same way the cases of `objects-8`, `objects-9` and `objects-12` whose
+rules are on this page ([vectors of other pages](#vectors-of-other-pages)).
 
 **Notation.** Times, bits and generations are decimal, or hexadecimal with
 `0x`. Threads are named by letters, notifications N and endpoints E, with
