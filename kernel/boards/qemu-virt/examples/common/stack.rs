@@ -11,16 +11,24 @@
 
 use core::arch::asm;
 
-/// The bytes of the stack `[bottom, top)` that the image used: from the
-/// lowest word that is not zero to the top, or 0 when every word is zero.
-pub fn stack_depth(bottom: u64, top: u64) -> u64 {
-    let mut word = bottom;
+/// The bytes of the boot stack `[__stack_bottom, __stack_top)` that the
+/// image used: from the lowest word that is not zero to the top, or 0 when
+/// every word is zero.
+pub fn stack_depth() -> u64 {
+    // The link script defines these symbols; only their addresses are read.
+    unsafe extern "C" {
+        static __stack_bottom: u8;
+        static __stack_top: u8;
+    }
+    let top = (&raw const __stack_top).addr() as u64;
+    let mut word = (&raw const __stack_bottom).addr() as u64;
     while word < top {
         let value: u64;
-        // SAFETY: `word` is an aligned word of the stack of the image,
-        // which the lower kernel set maps `ReadWrite` at its address; the
-        // load reads it without a Rust reference and changes nothing, and
-        // the CPU takes no exception here.
+        // SAFETY: `word` is an aligned word of the boot stack between the
+        // link symbols `__stack_bottom` and `__stack_top`, which the link
+        // script aligns to pages and the lower kernel set maps `ReadWrite`
+        // at its address; the load reads it without a Rust reference and
+        // changes nothing, and the CPU takes no exception here.
         unsafe {
             asm!(
                 "ldr {value}, [{word}]",

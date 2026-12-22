@@ -278,8 +278,6 @@ mod image {
         /// thread was chosen, as `preemption` states.
         boundaries: u64,
         periods: [Period; PERIODS],
-        /// The bottom and the top of the boot stack.
-        stack: (u64, u64),
         /// The mask of the failed checks of each of [`CHECKS`].
         failures: [u64; 4],
     }
@@ -396,7 +394,6 @@ mod image {
             resumed: [0; THREADS],
             boundaries: 0,
             periods: [period; PERIODS],
-            stack: (boot.wired.image.stack_bottom, boot.wired.image.image_end),
             failures: [0; 4],
         };
         // SAFETY: only the boot CPU runs, and no reference to the static
@@ -682,7 +679,7 @@ mod image {
             for (check, name) in CHECKS.iter().enumerate() {
                 el0::report(name, self.failures[check]);
             }
-            let depth = stack_depth(self.stack.0, self.stack.1);
+            let depth = stack_depth();
             common::check("stack-depth", &[depth != 0, depth <= STACK_LIMIT]);
             common::finish()
         }

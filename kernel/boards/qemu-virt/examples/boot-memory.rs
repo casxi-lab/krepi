@@ -79,7 +79,7 @@ mod image {
             "CASXI_TABLES lower={},{},{} direct={},{},{}\n",
             lower.tables, lower.blocks, lower.pages, direct.tables, direct.blocks, direct.pages,
         ));
-        let depth = stack_depth(wired.image.stack_bottom, wired.image.image_end);
+        let depth = stack_depth();
         common::check("stack-depth", &[depth != 0, depth <= STACK_LIMIT]);
         common::finish()
     }
