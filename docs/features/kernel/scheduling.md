@@ -519,9 +519,9 @@ runs H with the deadline 17.
   largest write set of each entry; the examples above; and the 39 frozen
   [vectors](../../domains/scheduling/budget-ledger/contract.md#legacy-test-vectors)
   that have cases of the component, 38,918 cases, whose outputs the
-  results test writes to `scheduling/budget-ledger.results`. The contract
-  names no replay of the specification yet, so no comparison of those
-  results runs. The tests establish the rules on values in host memory.
+  results test writes to `scheduling/budget-ledger.results` and
+  `cargo xtask formal vectors` compares line by line with the replay of the
+  specification. The tests establish the rules on values in host memory.
 - **Host, scheduler.** The tests of the module `scheduler` run in the same
   steps and drive the ledger through its entries: the check of the time
   slice at its limits; the run queues against an independent model of the
@@ -562,8 +562,8 @@ runs H with the deadline 17.
   [entry table](../../domains/scheduling/budget-ledger/contract.md#entry-points)
   as its roots; a run that names it extracts and type-checks them. No
   theorem covers the code: the specification of the component and its
-  statements are proved, and the refinement proof of the target is an open
-  obligation of the module.
+  statements are proved, and the refinement of the nine functions is stated
+  in planned statements, whose proof is an open obligation of the module.
 - **Proofs, scheduler.** None: the scheduler has no specification and no
   target yet, and the statics, the masking and the init stack of `percpu`,
   the functions of `scheduling_rig`, the conversion of `timer` and the

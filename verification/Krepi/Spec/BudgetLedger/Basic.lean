@@ -122,8 +122,8 @@ def Parameters.cap (p : Parameters) : Class → UInt64
 
 /-! ## Errors -/
 
-/-- `ledger::Error`: the seven errors of the error table of `Errors`, in its
-order. `wrongPool` and `staleReference` are the errors of the objects
+/-- `ledger::LedgerError`: the seven errors of the error table of `Errors`, in
+its order. `wrongPool` and `staleReference` are the errors of the objects
 component that the resolution of a thread reference gives. -/
 inductive Error where
   | invalidConfiguration

@@ -362,9 +362,9 @@ entries, and `Composed.Holds` adds the three rules of the composition. The
   time (`<Entry>Bounded`). `charge` keeps it from $t$ to the end of its
   interval under the premises of
   [Charging and debt](contract.md#charging-and-debt) at its start `since`,
-  not before the epoch: the record of the owner of the context and the
-  class ledger of its class within the bounds at `since`, their stamps at
-  most $\pi(since)$, and the `cpu` of the thread that ran at most
+  not before the epoch: the `spent` of the record of the owner of the
+  context and of the class ledger of its class at most $since - E$, their
+  stamps at most $\pi(since)$, and the `cpu` of the thread that ran at most
   $since - E$. Another record may be later than `since`: an admission or a
   release during the dispatch calls `requeue` first only when it writes the
   record of the owner of the context
@@ -526,7 +526,7 @@ states it; the other rows remain readings of the specification.
 
 | Reading | Contract | Basis |
 | --- | --- | --- |
-| The fields of a record, of a ledger and of a class ledger are 64 bits, as the module holds them; the bounds of a record are the invariant `State.Bounded` at a time, and the premises of time, that the time does not decrease and stays below $2^{63}$, that `since` is not later than `now`, and for `charge` that the record of the owner of the context and the class ledger of its class are within the bounds at `since`, their stamps at most $\pi(since)$, and the `cpu` of the thread that ran at most $since - E$, are hypotheses of the statements that need them; another record may be later than `since`; no field of the specification alone records time | [Budget records](contract.md#budget-records), Bounds; [Terms](contract.md#terms), Time; [Charging and debt](contract.md#charging-and-debt) | "no entry checks them"; the premise of `charge` names the record of $O$ and the class ledger of its class alone |
+| The fields of a record, of a ledger and of a class ledger are 64 bits, as the module holds them; the bounds of a record are the invariant `State.Bounded` at a time, and the premises of time, that the time does not decrease and stays below $2^{63}$, that `since` is not later than `now`, and for `charge` that the `spent` of the record of the owner of the context and of the class ledger of its class is at most $since - E$, their stamps at most $\pi(since)$, and the `cpu` of the thread that ran at most $since - E$, are hypotheses of the statements that need them; another record may be later than `since`; no field of the specification alone records time | [Budget records](contract.md#budget-records), Bounds; [Terms](contract.md#terms), Time; [Charging and debt](contract.md#charging-and-debt) | "no entry checks them"; the premise of `charge` names the record of $O$ and the class ledger of its class alone |
 | The records are held by thread slot number, and a slot that holds no thread holds `Record.cleared`; Conservation sums the records of every slot, which on the composed layer is the sum over the live threads (`Composed.FreeCleared`) | [Budget records](contract.md#budget-records) | "Every thread slot that holds a thread holds its budget record" |
 | `admit` checks 1, then resolves the creator and the child, then makes check 3; `release` resolves the owner and then the child before it reads the source; `charge` resolves `thread` and then `owner`; `lend` resolves the lender, the borrower and then the owner of the lender's source; "neither `lender` nor $O$" compares slot numbers | [Admission and release](contract.md#admission-and-release); [Lending](contract.md#lending); [Check and execute](contract.md#check-and-execute) | The order in which the rules name the references |
 | `available` resolves its thread alone and reads the record of the owner of its source by its slot number; the owner of a source lives on every reachable state (`ReachableLoansMatch`) | [Charging and debt](contract.md#charging-and-debt), Dispatch credit; [Work bounds](contract.md#work-bounds) | `available` "makes the same steps" as `replenish`, which resolves one reference |
@@ -541,7 +541,7 @@ states it; the other rows remain readings of the specification.
 | The composed layer: `deliver` also requires that the borrower has lent its context to no thread; `finish` requires a thread that has lent its context to the receiver, and withdraws along the chain of loans from it; `spawn` makes the scheduler's check of the class and the ceiling after the checks of `admit`, so that where the holdings and the class or the ceiling both refuse it gives the error of `admit`, while the scheduler's order puts the class and the ceiling first; both are `AdmissionRejected` in the kernel, and a refused transition adds no state; the slot and its owner are arguments; `account` is a charge or a replenishment | [Lending](contract.md#lending), Premises of the composition and Withdrawal; the IPC component's [states and transitions](../../ipc-waits/ipc/contract.md#states-and-transitions) and [budget lending](../../ipc-waits/ipc/contract.md#budget-lending); the scheduler's [errors](../scheduler/contract.md#errors), Order | A call is delivered only to a receiver that executes `receive` or waits in it, and a thread lends its context only at the delivery of its own call, has at most one call and is blocked in it until the call ends (One holder), so a receiver has lent its context to no thread; the IPC component withdraws at the end of a delivered call, and the chain from its receiver then holds every thread downstream of it within `MAX_LOAN_DEPTH`; a receiver whose withdrawal gives `none` has lost the context to the end of a call upstream, and the settlement then writes nothing (The chain that is withdrawn), so that end is no step of the layer, which `finish` refuses with `noLoan` |
 | A thread downstream of a receiver is one that holds the context that the call lent, as the IPC component defines it | Now stated in [Lending](contract.md#lending), Withdrawal | The IPC component's [chain of a call](../../ipc-waits/ipc/contract.md#terms) |
 | Checks 1 and 2 of `Ledger::new` cannot fail together, since the frequency 0 converts every value to 0 ticks; the pair of consecutive checks whose errors differ is witnessed by the frequency 0 with a period of $2^{64} - 1$ microseconds, whose ticks overflow at every frequency above 1,000,000 Hz, 2,000,000 Hz among them, which gives the error of check 1 | Now stated in [Testing obligations](contract.md#testing-obligations), Boot checks | No input breaks both |
-| No feature document covers the component, so its statements and theorems name no feature ID | [Requirements](requirements.md) | `features: none` |
+| The feature document `krepi.kernel.scheduling` covers the component, and the statements name it | [Requirements](requirements.md) | The key `features` of the page |
 
 ### Vector notation
 
@@ -589,10 +589,11 @@ cpu=<n> holdings=<c>/<i>/<b> source=<owner>:<depth> effective=<class>`, with
 `source=none` without a source, and `class` gives `remaining=<n> debt=<n>
 spent=<n>`, each without `ok`. A call followed by `.` and names of fields of
 its output, joined by `.`, gives those fields alone, in that order, so that
-each line holds the values that its row asserts. A case whose ledger
-`Ledger::new` refuses gives its error. An input that names an unknown call,
-thread, class or field, a number that does not fit 64 bits or the admission
-of a name already taken gives `malformed`.
+each line holds the values that its row asserts. The ledger is built once
+the numbers before the calls are read, so a case whose ledger `Ledger::new`
+refuses gives its error, whatever its calls are. Any other input that names
+an unknown call, thread, class or field, a number that does not fit 64 bits
+or the admission of a name already taken gives `malformed`.
 
 "Nothing is selectable at $t$" is read with the ready threads that the row
 names: for each thread that the row leaves ready, one line gives its
@@ -620,9 +621,11 @@ property vectors and 338 of the 37 scenarios; 6 are not in it.
 
 The comments of the vector file name the source of each vector, its number
 of cases, the part that a vector replayed in part leaves out and the
-vectors that it does not hold. The replay module checks one case of each of
-the 39 vectors of the file in a guard, and the whole file is replayed
-through the same `replay` by the driver of `cargo xtask formal vectors`.
+vectors that it does not hold. The replay module checks in guards one case
+of each of the 39 vectors of the file and inputs whose ledger `Ledger::new`
+refuses, which the file does not hold, and the whole file is replayed
+through the same `replay` by the driver of `cargo xtask formal vectors`,
+which compares each output with that of the host tests.
 
 ## Contract correspondence
 

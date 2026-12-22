@@ -58,14 +58,16 @@ record gives `spent=<n>`. `record` gives
 source=<owner>:<depth> effective=<class>`, with `source=none` without a
 source, and `class` gives `remaining=<n> debt=<n> spent=<n>`, each without
 `ok`. A call followed by `.` and names of fields of its output, joined by
-`.`, gives those fields alone, in that order. A case whose ledger
-`Ledger::new` refuses gives its error. An input that names an unknown call,
-thread, class or field, a number that does not fit 64 bits, or the
-admission of a name already taken gives `malformed`.
+`.`, gives those fields alone, in that order. The ledger is built once the
+numbers before the calls are read, so a case of either form whose ledger
+`Ledger::new` refuses gives its error, whatever its calls are. Any other
+input that names an unknown call, thread, class or field, a number that does
+not fit 64 bits, or the admission of a name already taken gives `malformed`.
 
 The `#guard`s below run one case of each replayed vector of the file, its
-input and output literals of the file. The whole file is replayed by the
-driver of `cargo xtask formal vectors`.
+input and output literals of the file, and inputs of both forms whose ledger
+`Ledger::new` refuses, which the file does not hold. The whole file is
+replayed by the driver of `cargo xtask formal vectors`.
 -/
 
 @[expose] public section
@@ -252,18 +254,22 @@ def runScenario (fs : List (String × String)) : Option String := do
 
 /-! ## The arithmetic of a record -/
 
-/-- The output of the arithmetic of one record, or none for a malformed
+/-- The output of the arithmetic of one record: the error of `Ledger::new`
+for a period that it refuses, as in a scenario, or none for a malformed
 input. -/
 def runRecord (fs : List (String × String)) : Option String := do
-  let l := creditLedger (← number (← field fs "period"))
+  let P ← number (← field fs "period")
   let r := creditRecord (← number (← field fs "budget")) (← number (← field fs "spent"))
-  let (name, args, names) ← parseCall (← field fs "call")
-  let out ← match name, args with
-    | "charge", [since, now] => do
-      pure s!"ok spent={(l.chargeRecord r (← number since) (← number now)).spent}"
-    | "replenish", [now] => do pure s!"ok spent={(l.upToDate r (← number now)).spent}"
-    | _, _ => none
-  select out names
+  match creditLedger P with
+  | .error e => some ("err=" ++ e.name)
+  | .ok l =>
+    let (name, args, names) ← parseCall (← field fs "call")
+    let out ← match name, args with
+      | "charge", [since, now] => do
+        pure s!"ok spent={(l.chargeRecord r (← number since) (← number now)).spent}"
+      | "replenish", [now] => do pure s!"ok spent={(l.upToDate r (← number now)).spent}"
+      | _, _ => none
+    select out names
 
 /-- The output of a line of the vector file for its input. -/
 def replay (input : String) : String :=
@@ -562,5 +568,35 @@ def replay (input : String) : String :=
   do=admit(R,T,control,20/0/0,control,0);run(T,0,45);replenish(T,100) \
   call=available(T,100).credit" ==
   "credit=0"
+
+/-! ## Ledgers that `Ledger::new` refuses
+
+No line of the file has such a ledger. The case gives the error of
+`Ledger::new`, in the arithmetic of a record as in a scenario, and not a
+value on another ledger; the longest period that check 3 accepts gives a
+value, and a number that cannot be read gives `malformed` before the ledger
+is built. -/
+
+-- Check 3 in the arithmetic of a record: the period 0, for both calls.
+#guard replay "period=0 budget=50 spent=57 call=charge(99,598)" == "err=InvalidConfiguration"
+#guard replay "period=0 budget=23 spent=1000 call=replenish(2900)" == "err=InvalidConfiguration"
+
+-- Its other limit: the period of 2^62 ticks, and the longest period accepted.
+#guard replay "period=4611686018427387904 budget=50 spent=57 call=charge(99,598).spent" ==
+  "err=InvalidConfiguration"
+#guard replay "period=4611686018427387903 budget=50 spent=57 call=charge(99,598)" ==
+  "ok spent=556"
+
+-- The same two limits in a scenario, and check 4: caps and a margin beyond the period.
+#guard replay "period=0 caps=0/0/0 margin=0 epoch=0 do=- call=new()" ==
+  "err=InvalidConfiguration"
+#guard replay "period=4611686018427387904 caps=20/50/20 margin=10 epoch=0 do=- call=new()" ==
+  "err=InvalidConfiguration"
+#guard replay "period=99 caps=20/50/20 margin=10 epoch=0 do=- call=new()" ==
+  "err=InvalidConfiguration"
+
+-- A period beyond 64 bits, and a refused period with a budget that cannot be read.
+#guard replay "period=18446744073709551616 budget=50 spent=57 call=charge(99,598)" == "malformed"
+#guard replay "period=0 budget=+5 spent=57 call=charge(99,598)" == "malformed"
 
 end Krepi.SpecTests.BudgetLedger.Replay
