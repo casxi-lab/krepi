@@ -34,9 +34,18 @@
 //! `preempt` and then `choose` in the same way; an interrupt before the
 //! deadline returns to the current thread. When `choose` gives an idle CPU,
 //! the image sets the timer to the wake time, waits for the interrupt with
-//! every exception masked and chooses again. At the first transition at or
-//! after the end of the [`PERIODS`] whole periods after the period of the
-//! start, it writes its self-checks and `CASXI_RESUMED`.
+//! every exception masked and chooses again. While the run lacks the
+//! interrupt or the deadline that `preemption` requires, the image waits for
+//! that point again, in a later period, before it chooses. At the first
+//! transition at which it has them and judged [`PERIODS`] whole periods, or
+//! [`LIMIT`] whole periods after the period of the first start, it writes
+//! its self-checks and `CASXI_RESUMED`.
+//!
+//! An interrupt that the host delivers late extends the dispatch that it
+//! stops, which the ledger charges in full, so the checks do not rely on
+//! when an interrupt comes: a dispatch may end after the end of its period,
+//! a thread with debt may have no credit in the next one, and the classes
+//! may leave no time to a lower class or to an idle CPU.
 //!
 //! The image holds a model of the budget records of the three threads from
 //! the rules of the budget-ledger contract, with the platform parameters
@@ -56,17 +65,23 @@
 //!   (bit 2); and the control, the interactive and the background thread
 //!   each was passed over without credit and chosen again in a later period
 //!   (bits 3 to 5);
-//! - `preemption`: a timer interrupt from EL0 at the end of a period, the
-//!   deadline of a dispatch of the interactive or the background thread,
-//!   was followed by the `choose` of the control thread, to which the model
-//!   gave no credit when that dispatch started (bit 0); each interrupt was
-//!   the timer's (bit 1); and each call of `preempt` and `choose` passed
-//!   (bit 2);
+//! - `preemption`: a timer interrupt from EL0 stopped a dispatch of the
+//!   interactive or the background thread in a later period than that of
+//!   its start, at which the model gave the control thread no credit, and
+//!   each such interrupt after which the model gave it credit was followed
+//!   by its `choose` (bit 0); each interrupt was the timer's (bit 1); each
+//!   call of `preempt` and `choose` passed (bit 2); and no dispatch had a
+//!   deadline later than the end of the period of its start, to which the
+//!   image then sets the timer, and one had that end as its deadline
+//!   (bit 3);
 //! - `control-reserve`: no `choose` took the interactive or the background
 //!   thread, or gave an idle CPU, while the model gave the control thread
-//!   credit (bit 0); and in each of the whole periods the control thread
-//!   was chosen first and ran until the model gave it no credit, and the
-//!   interactive and the background thread each ran after it (bit 1);
+//!   credit (bit 0); in each judged period, a whole period at whose first
+//!   `choose` the model gave each thread credit and in which the CPU was
+//!   idle, the control thread was chosen first and ran until the model gave
+//!   it no credit, and the interactive and the background thread each ran
+//!   after it (bit 1); and the image judged at least [`PERIODS`] periods
+//!   (bit 2);
 //! - `stack-depth`: the boot stack reached at most 48 KiB, as the module
 //!   `stack` measures it.
 //!
@@ -118,9 +133,11 @@ mod image {
     const CONTROL: usize = 0;
     const INTERACTIVE: usize = 1;
     const BACKGROUND: usize = 2;
-    /// The whole periods that the image observes after the period of its
-    /// start.
-    const PERIODS: usize = 4;
+    /// The whole periods that the image judges, at the least.
+    const PERIODS: u64 = 4;
+    /// The whole periods after that of the first start in which it judges
+    /// them: 20 more than it needs when no interrupt is late.
+    const LIMIT: u64 = 24;
     /// The number of the thread pool, after that of the process pool.
     const THREAD_POOL: u64 = FIRST_POOL + 1;
     /// The deepest use of the stack that the self-check admits: 48 KiB of
@@ -241,10 +258,14 @@ mod image {
         }
     }
 
-    /// What the image saw in one of the whole periods.
-    #[derive(Clone, Copy)]
+    /// What the image saw in the period of its last `choose`.
     struct Period {
-        /// The first thread chosen in it.
+        /// The number of the period.
+        number: u64,
+        /// Whether an idle CPU makes it a judged period: it is whole, each
+        /// thread had credit at its first `choose`, and it is not judged.
+        open: bool,
+        /// The thread that its first `choose` gave.
         first: Option<usize>,
         /// Whether a `choose` found the control thread without credit after
         /// it ran.
@@ -265,8 +286,8 @@ mod image {
         since: u64,
         deadline: u64,
         control_credit: u64,
-        /// The number of the period of the start, and the end of the whole
-        /// periods after it.
+        /// The number of the period of the last start, and the end of the
+        /// last period that the image observes.
         first: u64,
         end: u64,
         /// The number of the period in which a `choose` passed over each
@@ -274,10 +295,14 @@ mod image {
         throttled: [Option<u64>; THREADS],
         /// The times that each thread was chosen in a later period than that.
         resumed: [u64; THREADS],
-        /// The interrupts at the end of a period after which the control
-        /// thread was chosen, as `preemption` states.
+        /// The interrupts after the end of a period to which `preemption`
+        /// holds the `choose` of the control thread.
         boundaries: u64,
-        periods: [Period; PERIODS],
+        /// Whether the deadline of a dispatch was the end of its period.
+        bounded: bool,
+        period: Period,
+        /// The judged periods.
+        judged: u64,
         /// The mask of the failed checks of each of [`CHECKS`].
         failures: [u64; 4],
     }
@@ -374,11 +399,6 @@ mod image {
             slot: 0,
             generation: 0,
         };
-        let period = Period {
-            first: None,
-            spent: false,
-            ran: [false; THREADS],
-        };
         let world = World {
             table,
             model,
@@ -393,7 +413,15 @@ mod image {
             throttled: [None; THREADS],
             resumed: [0; THREADS],
             boundaries: 0,
-            periods: [period; PERIODS],
+            bounded: false,
+            period: Period {
+                number: 0,
+                open: false,
+                first: None,
+                spent: false,
+                ran: [false; THREADS],
+            },
+            judged: 0,
             failures: [0; 4],
         };
         // SAFETY: only the boot CPU runs, and no reference to the static
@@ -504,17 +532,23 @@ mod image {
             });
             self.hold(PER_CPU, 0, nested);
             self.threads = threads;
+            let now = self.wait_for_start(now);
+            self.end = self.model.epoch + (self.first + 1 + LIMIT) * self.model.period;
+            self.schedule(now, false)
+        }
+
+        /// Waits for the first point of a start from `now`, as the module
+        /// states it; the time of the transition.
+        fn wait_for_start(&mut self, now: u64) -> u64 {
             let model = &self.model;
-            let others = (budgets[INTERACTIVE] + budgets[BACKGROUND]) / 2;
-            let offset = model.period - budgets[CONTROL] - others;
+            let [control, interactive, background] = model.budgets;
+            let offset = model.period - control - (interactive + background) / 2;
             let mut start = model.epoch + model.number(now) * model.period + offset;
             if start < now {
                 start += model.period;
             }
             self.first = model.number(start);
-            self.end = model.epoch + (self.first + 1 + PERIODS as u64) * model.period;
-            let now = self.wait(start);
-            self.schedule(now, false)
+            self.wait(start)
         }
 
         /// Serves an entry from EL0 of the current thread: a timer interrupt
@@ -547,8 +581,11 @@ mod image {
             self.hold(PREEMPTION, 2, preempted.is_ok());
             let (thread, since) = (self.current, self.since);
             self.model.charge(thread, since, now);
-            let at_end = self.deadline == self.model.period_end(since);
-            let boundary = thread != CONTROL && at_end && self.control_credit == 0;
+            let crossed = self.model.number(since) < self.model.number(now);
+            let boundary = thread != CONTROL
+                && crossed
+                && self.control_credit == 0
+                && self.model.credit(CONTROL, now) > 0;
             self.schedule(now, boundary)
         }
 
@@ -557,8 +594,13 @@ mod image {
         /// transition is a timer interrupt of `preemption`.
         fn schedule(&mut self, mut now: u64, mut boundary: bool) -> ! {
             loop {
-                if now >= self.end {
+                let met = self.boundaries > 0 && self.bounded;
+                if (met && self.judged >= PERIODS) || now >= self.end {
                     self.end()
+                }
+                if !met && !boundary && self.model.number(now) > self.first {
+                    now = self.wait_for_start(now);
+                    continue;
                 }
                 let chosen = self.lend(|queues, ledger, table, buffers| {
                     scheduling_rig::choose(queues, ledger, table, buffers, now, None)
@@ -567,6 +609,7 @@ mod image {
                     self.hold(PREEMPTION, 2, false);
                     self.end()
                 };
+                let period_end = self.model.period_end(now);
                 match choice {
                     Choice::Thread(thread, deadline) => {
                         let known = self.threads.iter().position(|known| *known == thread);
@@ -576,14 +619,15 @@ mod image {
                         self.observe(now, Some(thread), boundary);
                         self.current = thread;
                         self.since = now;
-                        self.deadline = deadline;
+                        self.hold(PREEMPTION, 3, deadline <= period_end);
+                        self.bounded |= deadline == period_end;
+                        self.deadline = deadline.min(period_end);
                         self.control_credit = self.model.credit(CONTROL, now);
-                        timer::set_virtual_deadline(Some(deadline));
+                        timer::set_virtual_deadline(Some(self.deadline));
                         self.resume(thread)
                     }
                     Choice::Idle(wake) => {
                         self.observe(now, None, boundary);
-                        let period_end = self.model.period_end(now);
                         self.hold(EXHAUSTED, 1, wake == Some(period_end));
                         now = self.wait(wake.unwrap_or(period_end));
                         boundary = false;
@@ -617,18 +661,32 @@ mod image {
                     self.throttled[thread] = Some(period);
                 }
             }
-            if boundary && chosen == Some(CONTROL) {
+            if boundary {
+                self.hold(PREEMPTION, 0, chosen == Some(CONTROL));
                 self.boundaries += 1;
             }
-            let whole = period.checked_sub(self.first + 1);
-            if let Some(record) = whole.and_then(|index| self.periods.get_mut(index as usize)) {
-                if let Some(thread) = chosen {
-                    record.first.get_or_insert(thread);
-                    record.ran[thread] = true;
-                }
-                if record.ran[CONTROL] && credits[CONTROL] == 0 {
-                    record.spent = true;
-                }
+            if period > self.period.number {
+                self.period = Period {
+                    number: period,
+                    open: period > self.first && credits.iter().all(|credit| *credit > 0),
+                    first: chosen,
+                    spent: false,
+                    ran: [false; THREADS],
+                };
+            }
+            let seen = &mut self.period;
+            if let Some(thread) = chosen {
+                seen.ran[thread] = true;
+            }
+            if seen.ran[CONTROL] && credits[CONTROL] == 0 {
+                seen.spent = true;
+            }
+            if chosen.is_none() && seen.open {
+                seen.open = false;
+                let [_, interactive, background] = seen.ran;
+                let held = seen.first == Some(CONTROL) && seen.spent && interactive && background;
+                self.hold(RESERVE, 1, held);
+                self.judged += 1;
             }
         }
 
@@ -669,13 +727,8 @@ mod image {
                 self.hold(EXHAUSTED, 3 + thread as u64, resumed > 0);
             }
             self.hold(PREEMPTION, 0, self.boundaries > 0);
-            let whole = self.periods.iter().all(|period| {
-                period.first == Some(CONTROL)
-                    && period.spent
-                    && period.ran[INTERACTIVE]
-                    && period.ran[BACKGROUND]
-            });
-            self.hold(RESERVE, 1, whole);
+            self.hold(PREEMPTION, 3, self.bounded);
+            self.hold(RESERVE, 2, self.judged >= PERIODS);
             for (check, name) in CHECKS.iter().enumerate() {
                 el0::report(name, self.failures[check]);
             }
