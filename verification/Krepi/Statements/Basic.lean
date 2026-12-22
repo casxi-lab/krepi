@@ -25,17 +25,15 @@ specification:
 A refinement statement states its function with the triple `⦃ ⦄` of the
 Aeneas Lean library, so that the function returns, for a function with a
 loop as for any other, neither failing nor diverging, and its result
-satisfies the postcondition. This module imports no generated definitions:
-each module of statements imports the generated definitions of one target
-alone, whose enumerations and external declarations would clash with those
-of another.
+satisfies the postcondition. This module imports no generated definitions,
+and each module of statements imports those of one target alone. Those of
+two targets can be imported together, but not two declarations of one
+external item (`docs/conventions/provable-subset.md`, R6).
 
 Every refinement statement takes `Usize64` as its first premise: `usize` is
 64 bits wide. The premise restricts no input; it states the platform of the
 contracts and of the extraction, whose width Lean and Aeneas leave open. The
-registration of the two targets writes it into the premise tables of their
-proof pages, `docs/domains/boot-platform/fdt/proof.md` and
-`docs/domains/memory/page-tables/proof.md`.
+proof page of each formal target lists it in its table of premises.
 -/
 
 @[expose] public section

@@ -144,9 +144,9 @@ the budget `b`, the spent `s` up to date in period 0, and nothing else. -/
 def creditRecord (b s : Nat) : Record :=
   ⟨.control, .control, ⟨UInt64.ofNat b, 0, 0⟩, UInt64.ofNat s, 0, 0, none, .control, 0⟩
 
-/-- The ledger of the vectors of `budget/credit.rs` with the period `P`: the
-epoch 0, every cap and the margin 0, or the default ledger if `Ledger::new`
-refused it. -/
-def creditLedger (P : Nat) : Ledger := (ledgerOf P 0 0 0 0 0).toOption.getD default
+/-- The ledger of the vectors of `budget/credit.rs` with the period `P`, the
+epoch 0 and every cap and the margin 0, or the error of `Ledger::new`, which
+refuses the period 0 and one of $2^{62}$ ticks or more. -/
+def creditLedger (P : Nat) : Except Error Ledger := ledgerOf P 0 0 0 0 0
 
 end Krepi.SpecTests.BudgetLedger

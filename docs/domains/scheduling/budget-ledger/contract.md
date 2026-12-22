@@ -674,7 +674,7 @@ the unallocated holdings with the root flag:
 | `charge` | The thread slot of the owner of the context; the class ledger of its class; the thread slot of the thread that ran, when it is not that owner | 3 |
 | `replenish` | The thread slot; the class ledger of its class | 2 |
 | `lend` | The thread slot of the borrower | 1 |
-| `withdraw` | The thread slot of the borrower, when it has a source | 1 |
+| `withdraw` | The thread slot of the borrower, staged also when it has no source and nothing changes | 1 |
 
 The withdrawal of a chain when a call ends writes at most 11 items:
 
@@ -910,11 +910,11 @@ for that record, and the lending of the ledger is the row below.
 The vectors are host tests of the prototype tree at
 `prototype@ec8305c618a8f4e84e0707fa56beac5673f4675e`, 45 in all. Their
 expected outputs are those that the test bodies assert, written in the
-rules of this page. The vector file is the one that the block below names;
-the replay is named once the host tests write their results.
+rules of this page. The block names the vector file and replay module.
 
 ```vectors
 vectors = "verification/vectors/scheduling/budget-ledger.vectors"
+replay = "Krepi.SpecTests.BudgetLedger.Replay"
 ```
 
 | File | Vectors |
