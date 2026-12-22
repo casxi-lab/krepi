@@ -394,9 +394,11 @@ section lists no source paths; the change that adds the module writes its
   `NotReceiver` ([bound thread](../ipc/contract.md#bound-thread)); no other
   position registers the same object (`DuplicateSource`); and the position
   holds no registration (`PositionOccupied`). `wait_set_add` then writes the
-  registration. A registration is kept in the thread alone: it is not linked
-  to its source while the thread does not wait on its wait set, and it stays
-  across waits until it is removed or reported removed.
+  registration; it also refuses a position beyond the limit itself
+  (`InvalidPosition`), which no composer passes after `check_source`. A
+  registration is kept in the thread alone: it is not linked to its source
+  while the thread does not wait on its wait set, and it stays across waits
+  until it is removed or reported removed.
 - **Remove.** The operation `wait_set_remove(position)` checks the position
   (`InvalidPosition`) and that it holds a registration (`PositionEmpty`),
   and clears it.
@@ -650,7 +652,7 @@ section lists no source paths; the change that adds the module writes its
 | Error | Rule broken | Entries | Place in the order of errors |
 | --- | --- | --- | --- |
 | `InvalidBits` | Bits of 0 | `signal` | The form of the register arguments |
-| `InvalidPosition` | A position not below `WAIT_SET_SOURCES` | `check_source`, `wait_set_remove` | The form of the register arguments |
+| `InvalidPosition` | A position not below `WAIT_SET_SOURCES` | `check_source`, `wait_set_add`, `wait_set_remove` | The form of the register arguments |
 | The errors of `lookup` of the capabilities component, from `InvalidHandle` to `TransferPending` | The checks of a [lookup](../../objects-capabilities/capabilities/contract.md#lookup) of a notification with SIGNAL or WAIT, or of an endpoint with RECEIVE | `signal` with a handle, `wait`, `check_source` | The places that that contract gives: handle resolution, rights and the state of the entry |
 | `WrongPool` of the objects component | A reference of another pool than its kind's | Every entry that takes a reference | Handle resolution: the type |
 | `StaleReference` of the objects component | A reference that is not live | Every entry that takes a reference | Handle resolution: the liveness of the object |
@@ -767,7 +769,7 @@ expiry, revocation and release have no fault-injection point.
 | `wait` | The lookup; the deadline, the word and, for a wait that blocks, the generation | 1 when it returns at once with the bits: the notification slot; nothing for a `Timeout` at once; at most 6 when it blocks: the caller's slot, the notification slot, the last threads of the waiter queue and of the direct queue, and the neighbours of the caller in the deadline table |
 | `sleep` | The deadline and, for a sleep that blocks, the generation | Nothing when it returns at once; at most 3 when it blocks: the caller's slot and its neighbours in the deadline table |
 | `check_source` | The position; the lookup | Nothing: a read entry |
-| `wait_set_add` | No other position with the same object; the position free | 1: the caller's slot |
+| `wait_set_add` | The position; no other position with the same object; the position free | 1: the caller's slot |
 | `wait_set_remove` | The position; a registration at it | 1: the caller's slot |
 | `sources` | None | Nothing: a read entry |
 | `wait_set_wait` | A registration; the deadline; the lookup of each registration and the readiness of its source; for a wait that blocks, the generation | 1 when it returns at once with a removed source: the caller's slot, with the cleared registrations; nothing when it returns at once without one; at most 11 when it blocks: the caller's slot, for each notification source its slot and the last thread of its waiter queue, and the neighbours of the caller in the deadline table |
