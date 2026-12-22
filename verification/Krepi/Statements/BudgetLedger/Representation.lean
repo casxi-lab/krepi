@@ -42,7 +42,10 @@ definitions. The module reaches the generated definitions of the target
   successful write entry does to them.
 - A write entry stages its keys before its checks and ignores the result of
   `stage`, so the buffer that it returns, on a failure as well, is
-  `stageEach` of its keys in the order of the code.
+  `stageEach` of its keys in the order of the code. The relation of the
+  buffers reads the copy of a capability entry as no copy
+  (`Objects.copyOf`): of such an item, which no entry of the ledger stages,
+  a statement gives the key and the place, not the copy.
 -/
 
 @[expose] public section
@@ -202,8 +205,9 @@ last write-back are unchanged. With `k` the number of the slots of `slots`
 of which the copies held no record, when `k` more records fit the copies,
 the record table is unchanged as well, and the copies hold `k` more records,
 those of these slots, so that the next entry of the same write set can tell
-whether its records fit. When they do not fit, the code writes a record into
-the table, which a write set within the capacity of a buffer never meets. -/
+whether its records fit. When they do not fit, which a write set within the
+capacity of a buffer never meets, the code writes a record into the table,
+and `Frame` says nothing of the table and of the copies. -/
 def Frame (slots : List Nat) (l l' : ledger.Ledger) : Prop :=
   l'.classes = l.classes ∧ l'.unallocated = l.unallocated ∧ l'.root = l.root ∧
     let k := (slots.filter (atOf l.copies · = 0)).eraseDups.length

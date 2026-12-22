@@ -14,9 +14,9 @@ error with its order included; it leaves the ledger and the buffer as
 `Krepi.Statements.BudgetLedger.Admission` describes for its entries.
 
 Both stage the slot of the borrower alone. `lend` writes the record of the
-borrower. `withdraw` writes it when it has a source, and gives `None`
-without a write when it has none, though its slot is staged then as well: so
-the records that it writes depend on its result.
+borrower. `withdraw` writes it when it has a source, and when it has none
+gives `None` with the ledger unchanged, though the slot is staged then as
+well.
 
 Neither takes a premise but the representation of its arguments. `lend`
 compares the depth of the source of the lender with the largest depth before
@@ -52,7 +52,7 @@ def LedgerLend : Prop :=
 
 /-- `withdraw(borrower)`: the withdrawal and the state of `State.withdraw`, or
 its error with the ledger unchanged; it writes the record of the borrower
-only when it gives `Withdrawn`.
+when it gives `Withdrawn`, and nothing when it gives `None`.
 Feature: `krepi.kernel.scheduling`. -/
 def LedgerWithdraw : Prop :=
   Usize64 →
@@ -64,6 +64,6 @@ def LedgerWithdraw : Prop :=
           ((s.withdraw (refOf borrower)).map Prod.swap) ∧
         WriteSetRepr buffer' (stageEach B s.table [.slot borrower.slot.val]) ∧
         (r = .Ok .Withdrawn → Frame [borrower.slot.val] l l') ∧
-        (r = .Ok .None → Frame [] l l') ⦄
+        (r = .Ok .None → l' = l) ⦄
 
 end Krepi.Statements.BudgetLedger
