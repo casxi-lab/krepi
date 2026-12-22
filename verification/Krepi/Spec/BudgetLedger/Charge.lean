@@ -13,11 +13,11 @@ rules of `Charging and debt` and `CPU time`.
 `now` of a dispatch of `thread` to the record of `owner`, the owner $O$ of
 the context that the dispatch had at its start, and to the class ledger of
 the class of $O$: it brings each up to date at `since` and then applies the
-closed form, whose result equals that of a model that charges one tick at a
-time and replenishes at each boundary. The part of the charge beyond the
-remaining credit becomes debt in full. The charge adds the length of the
-interval to the `cpu` of `thread`, not of $O$; it writes nothing in the
-credit of a borrower.
+closed form, whose result equals, for a budget or cap of at most the period,
+that of a model that charges one tick at a time and replenishes at each
+boundary. The part of the charge beyond the remaining credit becomes debt in
+full. The charge adds the length of the interval to the `cpu` of `thread`,
+not of $O$; it writes nothing in the credit of a borrower.
 
 The premises of the charge are those of the scheduler: `since` is not later
 than `now`, the premises of time hold, and the stamps of the record of $O$

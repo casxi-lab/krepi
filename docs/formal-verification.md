@@ -26,8 +26,9 @@ device-tree, page-tables, objects, context, budget-ledger and capabilities
 components, with their statements, all proved, and that of the ipc
 component, with its planned statements. The last three each have a planned
 target, `budget-ledger`, `capabilities` and `ipc`: the code of the first
-two exists and their targets extract it, and the roots of the last do not
-exist yet ([specifications](#specifications)). The planned target
+two exists and their targets extract it, planned statements state the
+refinement of the first, and the roots of the last do not exist yet
+([specifications](#specifications)). The planned target
 `address-space` extracts the code of the address-space component, which
 has no specification yet. Four formal targets, `fdt`, `page-tables`,
 `objects` and `context`, refine the code of the first four components
@@ -52,10 +53,11 @@ of the page tables, of the object table and of the context with their
 properties, their tests, the theorems that witness them and the
 refinement proofs of the four targets, the specifications of the budget
 ledger and of the capability tables with their properties, their tests,
-their witnesses and the proofs of their statements, and the specification
-of the IPC component with its properties, its tests and its witnesses,
-whose planned theorems are built but not audited; and the targets, which
-build and audit the proofs of
+their witnesses and the proofs of their statements, the refinement
+statements of the budget ledger, and the specification of the IPC component
+with its properties, its tests and its witnesses; the planned theorems of
+the last two are built but not audited; and the targets, which build and
+audit the proofs of
 each target in a stage of its own and then build each of its registered
 [mutants](#mutants) in a stage of its own, which its proofs must reject.
 On a pull request, a first phase
@@ -4110,10 +4112,10 @@ host tests wrote. The two sides are independent: the host tests run the
 code, the replay runs the specification, and both answer the vectors that
 the legacy tree froze
 ([independent evidence](conventions/testing.md#independent-evidence)). The
-contracts of the device-tree, page-tables, objects, context and
-capabilities components name their vector files and their replay modules,
-and those of the budget-ledger, address-space and ipc components name their
-vector files and no replay yet.
+contracts of the device-tree, page-tables, objects, context, budget-ledger
+and capabilities components name their vector files and their replay
+modules, and those of the address-space and ipc components name their vector
+files and no replay yet.
 
 ### Contract block
 
