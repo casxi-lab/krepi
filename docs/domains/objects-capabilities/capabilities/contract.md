@@ -124,13 +124,23 @@ composed by
 `lifecycle` or `creation`, and each entry of this page gives only the
 checks and the writes of its own part.
 
+An operation that composes write entries of this page also calls two
+functions of `Tables` that are no entries, for the counts that its write
+set changes: `write_counts` right after the `WriteSet::commit` of its
+buffer, and `drop_counts` when it discards the buffer
+([Capability counts](#capability-counts)).
+
 The module has no adapter of its own. Its entries use the write-set buffer
 that the adapter of the objects component lends, and the storage of the
 tables is formed by the board's forming of the slices of the carved
 storage; the objects contract lists both among its
-[open obligations](../objects/contract.md#open-obligations). The contract
-is written before its code, so this section lists no source paths; the
-change that adds the module writes its `paths` block here.
+[open obligations](../objects/contract.md#open-obligations). The source
+paths of the module:
+
+```paths
+kernel/src/capabilities.rs
+kernel/src/capabilities
+```
 
 ## Handles
 
@@ -617,6 +627,17 @@ other steps of the destruction of a process.
 - **Bound.** A count is at most the number of entries of all tables, at
   most $2^{32} \cdot 2^{16}$, so it fits its 64 bits, and the only entries
   that change it are those of this page.
+- **Write in place.** The buffer of a write set copies no count. A write
+  entry reads the count of an object with the changes of the entries before
+  it in the same write set, and keeps the changed count in `Tables` until
+  the operation that composes the entries ends. That operation commits its
+  buffer with `WriteSet::commit`, which clears the count of each slot that
+  it writes back unallocated, and right after it, with nothing between them,
+  calls `Tables::write_counts`, which writes each changed count in place
+  with `ObjectTable::set_capability_count`, cannot fail and keeps none. When
+  it discards its buffer, or the commit fails at a fault-injection point, it
+  calls `Tables::drop_counts` instead, which drops the changed counts, so
+  the counts of the object table stay as they were.
 - **Release at the last capability.** When a deletion makes the count of an
   endpoint or a notification 0, the same write set releases the object,
   with `ObjectTable::release`, and credits its owner one item of endpoints or
@@ -671,10 +692,12 @@ other steps of the destruction of a process.
   The charge of a capability slot is the caller's quota and never fails.
 - **No change on failure.** No error changes state: an entry of this page
   that returns an error leaves every field of the kernel state as it was,
-  the copies in the write set included, and writes no counter; a composing
-  operation that meets an error discards its buffer, so the kernel state
-  after any failed operation equals the state before it. There is no
-  exception. The result registers of a failed system call follow the
+  the copies in the write set included, and writes no counter. The buffer
+  may hold keys that the refused entry staged, each with the copy of its
+  item as it is; a composing operation that meets an error drops them as it
+  discards its buffer, so the kernel state after any failed operation equals
+  the state before it. There is no exception. The result registers of a
+  failed system call follow the
   [observable outputs](../../../security.md#observable-outputs) of the
   security model. `abort` has no error: a reservation that no longer exists
   is its result `gone`.
@@ -930,13 +953,19 @@ change are fields of the
 The module `capabilities` has no `unsafe` code, no assembly and no MMIO,
 and its entries are those that the [specification](specification.md) of
 the component covers and the planned target `capabilities` of its
-[proof path](proof.md) is to prove, so they have no row here. An entry that
-a later contract adds to the capability tables beyond the entries of this
-page is an open obligation of the contract that adds it, carried by the
-proof of object lifetimes, waits and sequential composition, by release
-0.2. The entries use the write-set buffer that the adapter of the objects
-component lends and the storage that the board's forming of slices gives,
-which are rows of the
+[proof path](proof.md) is to prove, so they have no rows of their own: the
+rows of the two paths of the module cover them and the functions that they
+reach until the refinement proof of the target proves them.
+`Tables::write_counts` and `Tables::drop_counts`, which the composers call
+with the commit and the discard of their buffers and which no entry
+reaches, have rows of their own, and so does the function `write` of
+`counts.rs` that only `write_counts` reaches. An entry that a later
+contract adds to the capability tables beyond the entries of this page is
+an open obligation of the contract that adds it, carried by the proof of
+object lifetimes, waits and sequential composition, by release 0.2. The
+entries use the write-set buffer that the adapter of the objects component
+lends and the storage that the board's forming of slices gives, which are
+rows of the
 [open obligations of the objects contract](../objects/contract.md#open-obligations).
 
 The effects of the operations of this page on other components are not
@@ -974,11 +1003,16 @@ that calls it, and is open as a row of the contract of that operation:
   `kernel/src/lifecycle.rs#destroy_step`.
 
 These are carried, with those rows, by the proof of object lifetimes, waits
-and sequential composition, by release 0.2. The code of this page adds no
-obligation, so the table has no row.
+and sequential composition, by release 0.2. The rows of the code of this
+page:
 
 | Obligation | Kind | Verified state | Carrier | Stage |
 | --- | --- | --- | --- | --- |
+| `kernel/src/capabilities.rs` | `code` | - | The refinement proof of the target capabilities | `0.1` |
+| `kernel/src/capabilities` | `code` | - | The refinement proof of the target capabilities | `0.1` |
+| `kernel/src/capabilities.rs#Tables::write_counts` | `code` | - | The proof of object lifetimes, waits and sequential composition | `0.2` |
+| `kernel/src/capabilities.rs#Tables::drop_counts` | `code` | - | The proof of object lifetimes, waits and sequential composition | `0.2` |
+| `kernel/src/capabilities/counts.rs#write` | `code` | - | The proof of object lifetimes, waits and sequential composition | `0.2` |
 
 ## Legacy test vectors
 

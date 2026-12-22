@@ -1019,6 +1019,46 @@
       "contract": "docs/domains/memory/address-space/contract.md"
     },
     {
+      "item": "kernel/src/capabilities",
+      "kind": "code",
+      "verified_state": null,
+      "carrier": "The refinement proof of the target capabilities",
+      "stage": "0.1",
+      "contract": "docs/domains/objects-capabilities/capabilities/contract.md"
+    },
+    {
+      "item": "kernel/src/capabilities.rs",
+      "kind": "code",
+      "verified_state": null,
+      "carrier": "The refinement proof of the target capabilities",
+      "stage": "0.1",
+      "contract": "docs/domains/objects-capabilities/capabilities/contract.md"
+    },
+    {
+      "item": "kernel/src/capabilities.rs#Tables::drop_counts",
+      "kind": "code",
+      "verified_state": null,
+      "carrier": "The proof of object lifetimes, waits and sequential composition",
+      "stage": "0.2",
+      "contract": "docs/domains/objects-capabilities/capabilities/contract.md"
+    },
+    {
+      "item": "kernel/src/capabilities.rs#Tables::write_counts",
+      "kind": "code",
+      "verified_state": null,
+      "carrier": "The proof of object lifetimes, waits and sequential composition",
+      "stage": "0.2",
+      "contract": "docs/domains/objects-capabilities/capabilities/contract.md"
+    },
+    {
+      "item": "kernel/src/capabilities/counts.rs#write",
+      "kind": "code",
+      "verified_state": null,
+      "carrier": "The proof of object lifetimes, waits and sequential composition",
+      "stage": "0.2",
+      "contract": "docs/domains/objects-capabilities/capabilities/contract.md"
+    },
+    {
       "item": "kernel/src/creation.rs#acknowledge",
       "kind": "code",
       "verified_state": "reads and writes",
