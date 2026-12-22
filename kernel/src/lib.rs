@@ -17,6 +17,7 @@
 #![no_std]
 
 pub mod address_space;
+pub mod capabilities;
 pub mod context;
 pub mod fdt;
 pub mod ledger;

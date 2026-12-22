@@ -102,6 +102,12 @@ New in krepi, and not taken from the CAS project:
   `u128` arithmetic of the
   [code shapes](../domains/scheduling/budget-ledger/proof.md#code-shapes)
   of the budget-ledger module;
+- the 4 cases after `u128-scaled-conversion` in `cases.json` and their
+  modules at the end of `src/lib.rs`: `link-walk-through-tables`,
+  `staged-plan-results` and `record-in-words`, which record
+  [code shapes](../domains/objects-capabilities/capabilities/proof.md#code-shapes)
+  of the capabilities module, and `shared-table-loop`, which records the
+  construct in whose place the first of them stands;
 - the reviewed external types of `r7-private-enum`,
   `verification/externals/Qual/R7PrivateEnum/TypesExternal.lean`;
 - the definitions in `verification/Krepi/Qualification/Models/`
@@ -183,11 +189,15 @@ New in krepi, and not taken from the CAS project:
 - The module of the budget-ledger case is appended after
   `try_then_indexed_writes`: `u128_scaled_conversion`. It defines the
   constants it uses.
+- The 4 modules of the capabilities cases are appended after
+  `u128_scaled_conversion`: `link_walk_through_tables`,
+  `shared_table_loop`, `staged_plan_results` and `record_in_words`. Each
+  defines the types it uses.
 
 ### The cases
 
 `cases.json` keeps schema 1 and the formatting of the CAS project. Its
-cases are the 103 kept cases in the order of the CAS project, then the 48
+cases are the 103 kept cases in the order of the CAS project, then the 52
 new ones. In the CAS project the kept cases are 67 translated, 28 rejected and
 8 ill-typed (5 with their type errors in `Funs.lean`, 3 in `Types.lean`); 4
 have `opaque`, 2 `loop_sources`, 3 `models` and 3 `proof`. After the
@@ -225,13 +235,14 @@ of its own:
 | `r7-private-enum` | Ill-typed in `TypesExternal.lean`: the `discriminant` attribute rejects the private enumeration with `invalid scope` |
 
 The other new cases record shapes of the device-tree, page-table,
-object-table, context and budget-ledger modules and constructs that the
-tools reject in them. Their expectations are what the same tools gave on
-`darwin-arm64` for the extraction with the arguments of the gate: the
-diagnostics, the external items and the loops. The qualification of the
-gate is the first to build the generated code of the device-tree cases that
-are translated; that of each page-table case, of each object-table case
-that is translated, of each context case and of the budget-ledger case also
+object-table, context, budget-ledger and capabilities modules and
+constructs that the tools reject in them. Their expectations are what the
+same tools gave on `darwin-arm64` for the extraction with the arguments of
+the gate: the diagnostics, the external items and the loops. The
+qualification of the gate is the first to build the generated code of the
+device-tree cases that are translated; that of each page-table case, of each
+object-table case that is translated, of each context case, of the
+budget-ledger case and of each capabilities case that is translated also
 built with `lake build --wfail` on `darwin-arm64`.
 
 | Case | Shape | Expectation |
@@ -275,6 +286,10 @@ built with `lake build --wfail` on `darwin-arm64`.
 | `saved-context-frame` | The saved user context as a frame of 816 bytes with `#[repr(C, align(16))]`: a `Copy` structure whose fields are 31 `u64` registers, five `u64` words, 32 `u128` registers and two `u64` words, in that order, with constant assertions of its size, its alignment and the offset of each field; built from its arguments with repeat expressions of `u64` and `u128` zeros and two constants, read through an element of 128 bits and a word, and written through `&mut` at two constant indices. Its `start_from` names its three functions, as a kernel target names its roots, so the tools do not translate the assertions, which the compiler checks | Translated, without external items or loops |
 | `try-then-indexed-writes` | A method by `&mut self` that calls a check by `&self`, which returns `Result` with an enumeration of errors, with `?` before its first write and then writes the words of an array taken by value to three constant indices of an array field, as a write entry of the saved user context writes the results of a call after `validate`; a refused call returns the error and leaves the structure as it was | Translated, without external items or loops |
 | `u128-scaled-conversion` | A count of 64 bits scaled by a rate of 64 bits in `u128`, as the budget ledger converts a platform parameter in microseconds into ticks of the counter: both widened with `as u128`, multiplied and divided by a `u128` constant, rounded down, or up by adding the divisor less one before the division; the result compared with a constant of `u64::MAX` widened with `as u128` and narrowed with `as u64` after the comparison | Translated, without external items or loops |
+| `link-walk-through-tables` | The walk of the links between the entries of several tables that lie in one slice, as the capability tables find the live ancestors of an entry: entries without a branch take a table that holds a `&'a mut` slice by `&` and pass the slice, reborrowed shared, with the number of the slots of a table in a `Copy` structure by value; the functions that take that structure place a link by `process * slots + slot`, read its entry from the copy of a buffer taken by `&` when it holds one and from the slice otherwise, and walk the links of an array by index loops, one with a return at the first marked entry and one that gathers the live links in an array with their number | Translated, without external items; the loops of its two walks |
+| `shared-table-loop` | A loop of a function that takes a table that holds a `&'a mut` slice by `&`, each turn of which reads an element through a method that takes the table by `&` and has no branch; in `link-walk-through-tables` the function that loops takes the slice, reborrowed shared | Rejected: `Joining region abstractions containing shared loans whose shared value contains borrows is not supported yet` in that function; no external items or loops |
+| `staged-plan-results` | A plan in the place of branches, as the write entries of the capability tables take the object table by `&` beside the write-set buffer by `&mut`: a method by `&mut self` without a branch takes the `Result` of the checks, a plan or an error, from a function, derives an array of keys from it by a `match` through `&Result`, stages each key by its constant index in an array literal of calls that return `Result`, and lends the plan and the slice of results, with a field of `self` by `&mut`, to a function that returns the error of the plan, walks the results with `?` in a loop and then writes the copies | Translated, without external items; the loop over the results |
+| `record-in-words` | A record in the words of its storage, as an entry of a capability table lies in the words that the object table holds: two bytes packed into a word with `<<` and `\|` and taken out with `>>` and `as u8`, a field narrower than a word widened and narrowed with `as`, an array of references written and read by index loops at places computed from constants, through helpers that take the array of words by `&` and by `&mut`, and one reference replaced in a storage structure taken by `&mut` | Translated, without external items; the loops that write and read the references |
 
 `r6-same-enum-name` has a form that no case of the CAS project has: its
 `start_from` is empty and its `parts` list two modules, each with its own

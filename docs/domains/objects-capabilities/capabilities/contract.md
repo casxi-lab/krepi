@@ -38,10 +38,10 @@ serve, with its evidence, is in the [requirements](requirements.md). The
   capabilities: process, thread, endpoint, reply, notification, device
   directory and device grant
   ([Object kinds and pools](../objects/contract.md#object-kinds-and-pools)).
-- **Handle.** `capabilities::Handle` (planned): the 64-bit value that names
+- **Handle.** `capabilities::Handle`: the 64-bit value that names
   a slot of the caller's own table with the generation of that slot
   ([Handles](#handles)).
-- **Entry reference.** `capabilities::EntryRef` (planned): a process slot
+- **Entry reference.** `capabilities::EntryRef`: a process slot
   with the generation of the process that occupies it, a table slot and
   the generation of that table slot, 160 bits in all; the reference with
   table generation 0, which no slot has, is **none**. An entry reference is
@@ -73,9 +73,9 @@ serve, with its evidence, is in the [requirements](requirements.md). The
 
 ## Entry points
 
-The entries of the core are in the module `capabilities` of `krepi-kernel`
-(planned). Four of them are operations of the ABI inventory, in its
-production range: `copy`, `derive`, `close` and `revoke` (planned), each
+The entries of the core are in the module `capabilities` of
+`krepi-kernel`. Four of them are operations of the ABI inventory (planned),
+in its production range: `copy`, `derive`, `close` and `revoke`, each
 with the handles and slots of the caller's own table as arguments. Their
 operation numbers and the numeric values of their errors belong to the
 inventory. The other entries are called by the components that compose
@@ -83,38 +83,62 @@ them.
 
 | Entry point | Kind | Called by | ABI operation | Rules |
 | --- | --- | --- | --- | --- |
-| `Tables::new` (planned) | Write entry, host-testable | The boot wiring, once, on the slice of the capability tables of the carved storage, before the kernel root exists | None | [Handles](#handles), [Derivation links](#derivation-links) |
-| `Tables::lookup` (planned) | Read entry, host-testable | Every module of the core that takes a handle: `vm`, `waits`, `ipc`, `lifecycle`, `creation` and [`dispatch`](../../runtime-sdk/dispatch/contract.md) (planned), and the write entries of this page | None | [Lookup](#lookup), [Rights](#rights) |
-| `Tables::derive` (planned) | Write entry on the copies of a write set, host-testable | [`dispatch`](../../runtime-sdk/dispatch/contract.md#operations), for the operation `derive` (planned) | `derive` | [Derivation and badges](#derivation-and-badges) |
-| `Tables::copy` (planned) | Write entry on the copies of a write set, host-testable | [`dispatch`](../../runtime-sdk/dispatch/contract.md#operations), for the operation `copy` (planned) | `copy` | [Derivation and badges](#derivation-and-badges) |
-| `Tables::close` (planned) | Write entry on the copies of a write set, host-testable | [`dispatch`](../../runtime-sdk/dispatch/contract.md#operations), for the operation `close` (planned); `ipc`, for a reply capability once its reply is sent | `close` | [Close](#close), [Capability counts](#capability-counts) |
+| `Tables::new` | Write entry, host-testable | The boot wiring, once, on the slice of the capability tables of the carved storage, before the kernel root exists | None | [Handles](#handles), [Derivation links](#derivation-links) |
+| `Tables::lookup` | Read entry, host-testable | Every module of the core that takes a handle: `vm`, `waits`, `ipc`, `lifecycle`, `creation` and [`dispatch`](../../runtime-sdk/dispatch/contract.md) (planned); the write entries of this page make its checks on the copies of their write set | None | [Lookup](#lookup), [Rights](#rights) |
+| `Tables::derive` | Write entry on the copies of a write set, host-testable | [`dispatch`](../../runtime-sdk/dispatch/contract.md#operations), for the operation `derive` (planned) | `derive` | [Derivation and badges](#derivation-and-badges) |
+| `Tables::copy` | Write entry on the copies of a write set, host-testable | [`dispatch`](../../runtime-sdk/dispatch/contract.md#operations), for the operation `copy` (planned) | `copy` | [Derivation and badges](#derivation-and-badges) |
+| `Tables::close` | Write entry on the copies of a write set, host-testable | [`dispatch`](../../runtime-sdk/dispatch/contract.md#operations), for the operation `close` (planned); `ipc`, for a reply capability once its reply is sent | `close` | [Close](#close), [Capability counts](#capability-counts) |
 | `Tables::revoke` (planned) | Long write entry, one step for each write set, host-testable | [`dispatch`](../../runtime-sdk/dispatch/contract.md#operations), for the operation `revoke` (planned), which composes with each step the drains of [Revocation](#revocation) | `revoke` | [Revocation](#revocation) |
-| `Tables::install` (planned) | Write entry on the copies of a write set, host-testable | `creation`, for the first capability of a new object; the boot of the root, [`creation::boot_root`](../creation/contract.md#the-boot-of-the-root), for the root's first capabilities; `ipc`, for the reply capability of a received call; and the creation of a device grant through the device directory, which the device-authority rules define (planned) | None | [Derivation and badges](#derivation-and-badges), [Capability counts](#capability-counts) |
+| `Tables::install` | Write entry on the copies of a write set, host-testable | `creation`, for the first capability of a new object; the boot of the root, [`creation::boot_root`](../creation/contract.md#the-boot-of-the-root), for the root's first capabilities; `ipc`, for the reply capability of a received call; and the creation of a device grant through the device directory, which the device-authority rules define (planned) | None | [Derivation and badges](#derivation-and-badges), [Capability counts](#capability-counts) |
 | `Tables::reserve` (planned) | Write entry on the copies of a write set, host-testable | `ipc`, for a capability that a message carries, before the message is sent; `creation`, for the initial capabilities of a child, in the write set of its commit (planned) | None | [Transfer](#transfer) |
 | `Tables::commit` and `Tables::abort` (planned) | Write entries on the copies of a write set, host-testable | `ipc`: `commit` at the commit point of the message, `abort` when the transfer ends without it; `creation`: `commit` of each initial capability of a child, in the write set of its `reserve`; `creation` never calls `abort` (planned) | None | [Transfer](#transfer) |
 | `Tables::teardown_step` (planned) | Write entry, one step of a long operation, host-testable | `lifecycle`, in the steps of the destruction of a process (planned) | None | [Teardown of a table](#teardown-of-a-table) |
-| `Tables::count` (planned) | Read entry, host-testable | The write entries of this page, and the tests | None | [Capability counts](#capability-counts) |
+| `Tables::count` | Read entry, host-testable | The tests; the write entries of this page read a count with the changes of their write set | None | [Capability counts](#capability-counts) |
 
 ## Extractability
 
-The module `capabilities` of the core (planned), below `kernel/src/`
-(planned), follows the
+The module `capabilities` of the core, below `kernel/src/`, follows the
 [provable Rust subset](../../../conventions/provable-subset.md): the
 tables and their entries, the handles, the rights, the lookups, the
-derivation links, derivation, copy, `close`, the steps of revocation and of
-teardown, the table side of transfer and the counts. Its items are
+derivation links, derivation, copy, `close` and the counts, and with
+their entries the steps of revocation and of teardown and the table side
+of transfer (planned). Its items are
 `pub(crate)` except `Tables::new`, the row of the entry table that the boot
 wiring calls, with the value types that it takes and returns
 ([provable core](../../../architecture.md#the-provable-core)). The module
 is in layer 4 of the
 [module order](../../../architecture.md#module-order-in-the-core): it
-refers to the module `objects` and to the kernel root, and to no module of
-its own layer or above. Its entries other than `Tables::new` receive the
-one kernel root, by `&mut` for the write entries
-([rule 3](../../../conventions/provable-subset.md#3-flat-relations-and-one-kernel-root)),
-and the write-set buffer of the executing CPU by an explicit `&mut`
-argument
+refers to the module `objects`, for the references, the resolution of
+objects, the quota records and the write sets, and to no module of its own
+layer, such as `ledger`, or above.
+
+The core has no kernel root yet, so the entries take the state that they
+read and write as arguments of their own in place of the one kernel root
+by `&mut` of
+[rule 3](../../../conventions/provable-subset.md#3-flat-relations-and-one-kernel-root):
+every entry other than `Tables::new` receives the tables, by `&mut` for a
+write entry and by `&` for a read entry, and by `&` the object table whose
+entries `Tables::new` wrote; a write entry also receives the write-set
+buffer of the executing CPU by `&mut`
 ([rule 8](../../../conventions/provable-subset.md#8-no-interior-mutability)).
+In the rules of this page `root` stands for the tables and the object
+table. `Tables` holds the number of slots of a table and the counts that
+the write set in progress changes; the entries are the words that the
+object table and the copies of a write set hold, which this module alone
+reads and writes as the fields of [Derivation links](#derivation-links).
+The object table that an entry receives is the table as the last commit of
+a buffer left it: `lookup` and `count` read it alone, and a write entry
+reads each entry, object slot and quota record from the copy that its
+buffer holds, when it holds one, so it sees the changes of the write set
+in progress. An entry that takes the object table holds no branch: it
+reads the facts that its rule needs, passes them to a function of the
+module that makes the checks and gives a plan or the error, stages the
+keys of the plan and passes the buffer to a function that changes the
+copies. Each entry returns its errors as one type,
+`capabilities::CapabilityError`, whose variants are the names of
+[Errors](#errors) and `Object`, which carries an error of the objects
+component in the write phase as it is.
+
 The module defines no callback: an operation whose effect spans other
 modules, such as the release of an endpoint, the settlement of a wait,
 the drain of a device grant, the installation of the first capability of a
@@ -124,13 +148,23 @@ composed by
 `lifecycle` or `creation`, and each entry of this page gives only the
 checks and the writes of its own part.
 
+An operation that composes write entries of this page also calls two
+functions of `Tables` that are no entries, for the counts that its write
+set changes: `write_counts` right after the `WriteSet::commit` of its
+buffer, and `drop_counts` when it discards the buffer
+([Capability counts](#capability-counts)).
+
 The module has no adapter of its own. Its entries use the write-set buffer
 that the adapter of the objects component lends, and the storage of the
 tables is formed by the board's forming of the slices of the carved
 storage; the objects contract lists both among its
-[open obligations](../objects/contract.md#open-obligations). The contract
-is written before its code, so this section lists no source paths; the
-change that adds the module writes its `paths` block here.
+[open obligations](../objects/contract.md#open-obligations). The source
+paths of the module:
+
+```paths
+kernel/src/capabilities.rs
+kernel/src/capabilities
+```
 
 ## Handles
 
@@ -212,9 +246,8 @@ defines:
   directory and of MAP and INTERRUPT on a device grant are those of the
   device-authority rules of the devices and DMA domain; this page names
   their bits.
-- **Encoding.** The names and bits are those of `capabilities::Rights`
-  (planned); the values that reach EL0 through the ABI belong to the
-  inventory.
+- **Encoding.** The names and bits are those of `capabilities::Rights`;
+  the values that reach EL0 through the ABI belong to the inventory.
 
 **Control and observation of a process.** CONTROL on a capability to a
 process authorizes the forced kill of the process, and its reaping by a
@@ -295,7 +328,7 @@ reference with table generation 0:
 | `previous`, `next` | 2 × 160 bits | The neighbours of the entry in its sibling chain, or none |
 | `first_child`, `last_child` | 2 × 160 bits | The ends of the chain of its children, or none |
 
-The fields are those of `capabilities::Entry` (planned); an empty or
+The fields are those of `capabilities::Entry`; an empty or
 retired entry keeps only its `state`, `generation` and `epoch`, the others
 none or 0. `MAX_DEPTH` is 16
 ([Derivation and badges](#derivation-and-badges)).
@@ -349,7 +382,7 @@ none or 0. `MAX_DEPTH` is 16
   and the `badge` field of a reply holds the generation of its reply
   record instead.
 - **Depth.** The path of a new capability holds at most `MAX_DEPTH` =
-  16 references, `capabilities::MAX_DEPTH` (planned); a derivation, copy or
+  16 references, `capabilities::MAX_DEPTH`; a derivation, copy or
   transfer whose new path would be longer is refused (`DepthExceeded`).
   The limit allows the chain of twelve capabilities of the frozen vectors,
   whose last has eleven ancestors, and it bounds the checks of the
@@ -470,7 +503,7 @@ is one rule of it.
   step that removes its mapping.
 - **Order and steps.** After the pending transition the subtree is removed
   in steps, each a transaction. A step removes at most `REVOKE_BATCH` = 4
-  capabilities, `capabilities::REVOKE_BATCH` (planned): each time it walks
+  capabilities, `capabilities::REVOKE_BATCH`: each time it walks
   from the target by `first_child` down to an entry without children and
   removes that leaf. So the subtree is removed in post-order, children
   before parents and siblings in the order of their chain, as the security
@@ -617,6 +650,23 @@ other steps of the destruction of a process.
 - **Bound.** A count is at most the number of entries of all tables, at
   most $2^{32} \cdot 2^{16}$, so it fits its 64 bits, and the only entries
   that change it are those of this page.
+- **Write in place.** The buffer of a write set copies no count. A write
+  entry reads the count of an object with the changes of the entries before
+  it in the same write set, and keeps the changed count in `Tables` until
+  the operation that composes the entries ends. That operation commits its
+  buffer with `WriteSet::commit`, which clears the count of each slot that
+  it writes back unallocated, and right after it, with nothing between them,
+  calls `Tables::write_counts`, which writes each changed count in place
+  with `ObjectTable::set_capability_count`, cannot fail and keeps none. When
+  it discards its buffer, or the commit fails at a fault-injection point, it
+  calls `Tables::drop_counts` instead, which drops the changed counts, so the
+  counts of the object table stay as they were. An operation that releases a
+  slot whose count changed in the same write set does so only when the
+  changed count is 0: `Tables::write_counts` writes a changed count whatever
+  the state of its slot, so any other release would leave a count in a free
+  slot. The module detects neither such a release nor an operation that
+  leaves out `write_counts` or `drop_counts`; the counts of the object table
+  would then no longer be the numbers of filled entries.
 - **Release at the last capability.** When a deletion makes the count of an
   endpoint or a notification 0, the same write set releases the object,
   with `ObjectTable::release`, and credits its owner one item of endpoints or
@@ -631,7 +681,9 @@ other steps of the destruction of a process.
   threads when they are reaped, device grants by the device-authority rules,
   and the device directory never. A count holds back no reclamation.
 - **Query.** `count(root, reference)` gives the count of a live reference,
-  and `resolve`'s error for another.
+  and `resolve`'s error for another. It reads the object table alone, so it
+  gives a count without the changes that `Tables` keeps for a write set in
+  progress.
 
 ## Errors
 
@@ -671,10 +723,12 @@ other steps of the destruction of a process.
   The charge of a capability slot is the caller's quota and never fails.
 - **No change on failure.** No error changes state: an entry of this page
   that returns an error leaves every field of the kernel state as it was,
-  the copies in the write set included, and writes no counter; a composing
-  operation that meets an error discards its buffer, so the kernel state
-  after any failed operation equals the state before it. There is no
-  exception. The result registers of a failed system call follow the
+  the copies in the write set included, and writes no counter. The buffer
+  may hold keys that the refused entry staged, each with the copy of its
+  item as it is; a composing operation that meets an error drops them as it
+  discards its buffer, so the kernel state after any failed operation equals
+  the state before it. There is no exception. The result registers of a
+  failed system call follow the
   [observable outputs](../../../security.md#observable-outputs) of the
   security model. `abort` has no error: a reservation that no longer exists
   is its result `gone`.
@@ -687,7 +741,7 @@ The prototype's capability registry had sixteen errors. Here:
 | --- | --- |
 | `InvalidConfiguration` | Moved to the objects component: the slots of a table are `capability_slots` of the capacity record, whose checks refuse 0 and more than 65,536 |
 | `InvalidRights` | Kept, for a rights mask of 0 or with a bit above bit 4 |
-| `Object(_)` | Not kept as a wrapper: the errors of the objects component that this page meets, `WrongPool` and `StaleReference`, are returned as they are |
+| `Object(_)` | Kept for the errors of the write phase alone ([Check and execute](#check-and-execute)); the errors of the objects component that the checks of this page meet, `WrongPool` and `StaleReference`, are returned by their names |
 | `WrongRegistry` | Not applicable: there is no registry number, and each process has its table |
 | `StaleSpace` | Not applicable: there is no namespace receipt; a table belongs to its process slot |
 | `UnknownCaller` | Not applicable: every process has its table, and the caller is the process of the running thread |
@@ -712,7 +766,11 @@ The prototype's capability registry had sixteen errors. Here:
 - `derive`, `copy`, `install`, `reserve`, `close` and `commit` make all
   their checks, the lookup of their handle, the ancestors of the new path
   and the target slot among them, before their first write, and then change
-  only the copies in the write set of their caller.
+  only the copies in the write set of their caller and the changed counts
+  that `Tables` keeps ([capability counts](#capability-counts)).
+- When the deletion of `close` would release an object whose owner process is
+  not live, `close` fails with `StaleReference` of the objects component
+  before its first write. The invariants exclude such an object.
 - `revoke` makes the checks of its lookup before the pending transition,
   and a call dispatched again after a preemption point repeats them before
   its next step. A step determines the capabilities that it removes, with
@@ -725,9 +783,12 @@ The prototype's capability registry had sixteen errors. Here:
   nothing when it is not.
 - The write phase of every entry of this page allows only `WriteSetFull` of
   `stage`, which the write sets below never reach, `QuotaExceeded` of the
-  charge of a capability slot, which an empty target slot excludes, and the
-  fault-injection points of test builds (`InjectedFault`), each of which
-  discards the buffer and leaves the state from before the entry
+  charge of a capability slot, which an empty target slot excludes,
+  `InvalidState` of a credit beyond the usage or of an item without a copy,
+  which the usages, that count every filled entry and every object, and the
+  staged keys exclude, and the fault-injection points of test builds
+  (`InjectedFault`), each of which discards the buffer and leaves the state
+  from before the entry
   ([write-set transactions](../objects/contract.md#write-set-transactions)).
 
 The write set of each write entry of this page, by the items of the
@@ -852,9 +913,11 @@ change are fields of the
 
 ## Testing obligations
 
-- The host tests of the module `capabilities` (planned) replay every vector
+- The host tests of the module `capabilities` replay every vector
   of [Legacy test vectors](#legacy-test-vectors) whose entry is on this
-  page, with its expected output, and the vector `objects-7` of the
+  page, with its expected output, those of `revoke`, `reserve`, `commit`,
+  `abort` and `teardown_step` with these entries (planned), and the vector
+  `objects-7` of the
   [objects contract](../objects/contract.md#legacy-test-vectors), whose
   rules of rights are on this page, and write their results for the
   comparison with the specification
@@ -930,13 +993,19 @@ change are fields of the
 The module `capabilities` has no `unsafe` code, no assembly and no MMIO,
 and its entries are those that the [specification](specification.md) of
 the component covers and the planned target `capabilities` of its
-[proof path](proof.md) is to prove, so they have no row here. An entry that
-a later contract adds to the capability tables beyond the entries of this
-page is an open obligation of the contract that adds it, carried by the
-proof of object lifetimes, waits and sequential composition, by release
-0.2. The entries use the write-set buffer that the adapter of the objects
-component lends and the storage that the board's forming of slices gives,
-which are rows of the
+[proof path](proof.md) is to prove, so they have no rows of their own: the
+rows of the two paths of the module cover them and the functions that they
+reach until the refinement proof of the target proves them.
+`Tables::write_counts` and `Tables::drop_counts`, which the composers call
+with the commit and the discard of their buffers and which no entry
+reaches, have rows of their own, and so does the function `write` of
+`counts.rs` that only `write_counts` reaches. An entry that a later
+contract adds to the capability tables beyond the entries of this page is
+an open obligation of the contract that adds it, carried by the proof of
+object lifetimes, waits and sequential composition, by release 0.2. The
+entries use the write-set buffer that the adapter of the objects component
+lends and the storage that the board's forming of slices gives, which are
+rows of the
 [open obligations of the objects contract](../objects/contract.md#open-obligations).
 
 The effects of the operations of this page on other components are not
@@ -974,11 +1043,16 @@ that calls it, and is open as a row of the contract of that operation:
   `kernel/src/lifecycle.rs#destroy_step`.
 
 These are carried, with those rows, by the proof of object lifetimes, waits
-and sequential composition, by release 0.2. The code of this page adds no
-obligation, so the table has no row.
+and sequential composition, by release 0.2. The rows of the code of this
+page:
 
 | Obligation | Kind | Verified state | Carrier | Stage |
 | --- | --- | --- | --- | --- |
+| `kernel/src/capabilities.rs` | `code` | - | The refinement proof of the target capabilities | `0.1` |
+| `kernel/src/capabilities` | `code` | - | The refinement proof of the target capabilities | `0.1` |
+| `kernel/src/capabilities.rs#Tables::write_counts` | `code` | - | The proof of object lifetimes, waits and sequential composition | `0.2` |
+| `kernel/src/capabilities.rs#Tables::drop_counts` | `code` | - | The proof of object lifetimes, waits and sequential composition | `0.2` |
+| `kernel/src/capabilities/counts.rs#write` | `code` | - | The proof of object lifetimes, waits and sequential composition | `0.2` |
 
 ## Legacy test vectors
 

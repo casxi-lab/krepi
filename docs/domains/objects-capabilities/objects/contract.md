@@ -8,7 +8,7 @@ boot carves for it, the metadata quotas of the calling domains, and the
 write-set transactions through which the entries of the core change kernel
 state. The capability tables, which name objects to EL0, belong to the
 [capabilities](../capabilities/contract.md) component, the module
-`capabilities` of the core (planned); the creation of objects and the
+`capabilities` of the core; the creation of objects and the
 lifetimes of processes and threads belong to the modules `creation` and
 `lifecycle` (planned), which compose the entries of this page. The
 observable behaviour that these rules serve, with its evidence, is in the
@@ -92,13 +92,13 @@ compose these entries.
 | --- | --- | --- | --- | --- |
 | `objects::validate_capacities`, `Capacities::allocations` and `Capacities::root_limits` | Read entries, host-testable | `validate_capacities` and `allocations`: the boot wiring, once, before the storage is carved; `root_limits`: the boot of the root, [`creation::boot_root`](../creation/contract.md#the-boot-of-the-root) (planned) | None | [Capacity record](#capacity-record), [Storage carved at boot](#storage-carved-at-boot), [Metadata quotas](#metadata-quotas) |
 | `ObjectTable::new` | Write entry, host-testable | The boot wiring, once, for the kernel root, on the slices of the carved storage that it forms | None | [Object kinds and pools](#object-kinds-and-pools), [Storage carved at boot](#storage-carved-at-boot) |
-| `ObjectTable::resolve` | Read entry, host-testable | Every module of the core that follows a reference: `capabilities`, `waits`, `ipc`, `vm`, `lifecycle`, `creation` and [`dispatch`](../../runtime-sdk/dispatch/contract.md) (planned) | None | [Identities and generations](#identities-and-generations) |
+| `ObjectTable::resolve` | Read entry, host-testable | Every module of the core that follows a reference: `capabilities`, and `waits`, `ipc`, `vm`, `lifecycle`, `creation` and [`dispatch`](../../runtime-sdk/dispatch/contract.md) (planned) | None | [Identities and generations](#identities-and-generations) |
 | `ObjectTable::choose` | Read entry, host-testable | The module `creation` and the boot of the root, [`creation::boot_root`](../creation/contract.md#the-boot-of-the-root) (planned), in their checks | None | [Identities and generations](#identities-and-generations), [Determinism](#determinism) |
-| `ObjectTable::occupy` and `ObjectTable::release` | Write entries on the copies of a write set, host-testable | `occupy`: the module `creation` and the boot of the root, `creation::boot_root`; `release`: the module `lifecycle`, for a process and its thread when they are reaped, and for the endpoints and notifications of an owner that is destroyed, in the steps of its destruction; and the module `capabilities`, for an endpoint or a notification whose last capability of its current generation is deleted (planned) | None | [Identities and generations](#identities-and-generations), [Metadata quotas](#metadata-quotas), [Write-set transactions](#write-set-transactions) |
-| `QuotaRecord::check`, `charge`, `credit`, `split`, `merge` and `start_root` | A read entry and write entries on the copies of a write set, host-testable | `check`, `charge` and `split`: the module `creation`; `credit` and `merge`: the module `lifecycle`; `charge` and `credit` of capability slots, and `credit` of endpoints and notifications at their last capability: the module `capabilities`; `charge` and `credit` of committed VM pages, and `credit` of private pages of loaded images: the module [`vm`](../../memory/vm/contract.md#quotas); `charge` of private pages of loaded images: the module `creation`; `charge` and `start_root`: the boot of the root, [`creation::boot_root`](../creation/contract.md#the-boot-of-the-root) (planned), `charge` for the root's pair in the control usage of the kernel domain | None | [Metadata quotas](#metadata-quotas) |
-| `WriteSet::stage`, `commit` and `discard` | Write entries on the write-set buffer of the executing CPU, host-testable | Every entry of the core that changes more than one item (planned) | None | [Write-set transactions](#write-set-transactions) |
+| `ObjectTable::occupy` and `ObjectTable::release` | Write entries on the copies of a write set, host-testable | `occupy`: the module `creation` and the boot of the root, `creation::boot_root` (planned); `release`: the module `lifecycle` (planned), for a process and its thread when they are reaped, and for the endpoints and notifications of an owner that is destroyed, in the steps of its destruction; and the module `capabilities`, for an endpoint or a notification whose last capability of its current generation is deleted | None | [Identities and generations](#identities-and-generations), [Metadata quotas](#metadata-quotas), [Write-set transactions](#write-set-transactions) |
+| `QuotaRecord::check`, `charge`, `credit`, `split`, `merge` and `start_root` | A read entry and write entries on the copies of a write set, host-testable | `check`, `charge` and `split`: the module `creation` (planned); `credit` and `merge`: the module `lifecycle` (planned); `charge` and `credit` of capability slots, and `credit` of endpoints and notifications at their last capability: the module `capabilities`; `charge` and `credit` of committed VM pages, and `credit` of private pages of loaded images: the module [`vm`](../../memory/vm/contract.md#quotas) (planned); `charge` of private pages of loaded images: the module `creation`; `charge` and `start_root`: the boot of the root, [`creation::boot_root`](../creation/contract.md#the-boot-of-the-root) (planned), `charge` for the root's pair in the control usage of the kernel domain | None | [Metadata quotas](#metadata-quotas) |
+| `WriteSet::stage`, `commit` and `discard` | Write entries on the write-set buffer of the executing CPU, host-testable | `stage`: every entry of the core that changes more than one item; `commit` and `discard`: the operations that compose these entries (planned) | None | [Write-set transactions](#write-set-transactions) |
 | `ObjectTable::counts` and `QuotaRecord::usage` | Read entries, host-testable | The modules `creation` and `lifecycle` (planned), and the tests | None | [Identities and generations](#identities-and-generations), [Metadata quotas](#metadata-quotas) |
-| `ObjectTable::entry`, `capability_count` and `set_capability_count`, `WriteSet::entry` and `set_entry`, and `Capacities::capability_slots` | Read entries and write entries in place and on the copies of a write set, host-testable | The module `capabilities` (planned) | None | [Storage carved at boot](#storage-carved-at-boot), [Write-set transactions](#write-set-transactions) |
+| `ObjectTable::entry`, `entries`, `capability_count` and `set_capability_count`, `WriteSet::slot`, `entry`, `set_entry`, `record` and `set_record`, and `Capacities::processes` and `capability_slots` | Read entries and write entries in place and on the copies of a write set, host-testable | The module `capabilities` | None | [Storage carved at boot](#storage-carved-at-boot), [Write-set transactions](#write-set-transactions) |
 
 ## Extractability
 
@@ -132,7 +132,7 @@ page ownership table of the kernel root, forms the slices of that storage
 through the direct map and hands them, as the storage of the pools, the
 capability tables, the VM region tables and the write-set buffers, to
 `ObjectTable::new`, which takes the pools and the capability tables (no
-entries until the capabilities component joins), and to
+entries until the boot wiring calls `capabilities::Tables::new`), and to
 the components of the other tables; zeroing the
 pages through the direct map and forming the slices from physical pages
 are `unsafe` code of the board crate, outside the proof target, which
@@ -251,8 +251,8 @@ requires.
   page ownership table finds no range for one of them, the boot stops with
   `InsufficientMemory`. It then forms the slices of the eight allocations
   and calls `ObjectTable::new` on those of the five pools and the capability
-  tables, whose entries the capabilities component checks and writes
-  (planned: until it joins, the boot wiring passes no entries). The
+  tables, whose entries `capabilities::Tables::new` checks and writes first
+  (planned: until the boot wiring calls it, it passes no entries). The
   module `objects` gives the
   allocations as values and calls neither the kernel root nor
   `page_tables`.
@@ -620,7 +620,7 @@ The write set of each write entry of this page:
 | `release` | The slot and the counts of its pool |
 | `charge`, `credit`, `start_root` | One quota record |
 | `split`, `merge` | The two quota records |
-| `stage`, `commit`, `discard`, `set_entry` | The write-set buffer of the executing CPU, which is per-CPU and in no write set; `commit` also writes back the copies of the buffer and increases the audit counters of the executing CPU: one occupied slot for each copy of an allocated slot over a free one, one released slot for each copy of a free or retired slot over an allocated one |
+| `stage`, `commit`, `discard`, `set_entry`, `set_record` | The write-set buffer of the executing CPU, which is per-CPU and in no write set; `commit` also writes back the copies of the buffer and increases the audit counters of the executing CPU: one occupied slot for each copy of an allocated slot over a free one, one released slot for each copy of a free or retired slot over an allocated one |
 
 ## Errors
 
@@ -632,7 +632,7 @@ The write set of each write entry of this page:
 | `StaleReference` | A reference whose slot number is not below the capacity of its pool, or whose slot is free, retired or of another generation | `resolve`, `release` | Handle resolution: the liveness of the object |
 | `QuotaExceeded` | An ordinary charge or check beyond the limit, or a share beyond the limit less the ordinary usage; a control usage or a child's limit that would not fit 64 bits | `check`, `charge`, `split` | The caller's quota |
 | `PoolExhausted` | No free slot in the range of the allocation class | `choose` | Shared capacity |
-| `InvalidState` | An occupation of a slot that is not free or beyond the capacity; an occupation or a release whose write set does not hold the copies of its slot and counts; a release of the slot of the device directory, or of a process slot whose quota record counts a usage other than its page-table pages; a credit beyond the usage; a merge while a usage of the child in a split item is not 0, or whose parent's limit would not fit 64 bits; a `start_root` on a record whose five split items are not 0; a replacement of the copy of an entry that the buffer does not hold | `occupy`, `release`, `credit`, `merge`, `start_root`, `WriteSet::set_entry` | Object state |
+| `InvalidState` | An occupation of a slot that is not free or beyond the capacity; an occupation or a release whose write set does not hold the copies of its slot and counts; a release of the slot of the device directory, or of a process slot whose quota record counts a usage other than its page-table pages; a credit beyond the usage; a merge while a usage of the child in a split item is not 0, or whose parent's limit would not fit 64 bits; a `start_root` on a record whose five split items are not 0; a replacement of the copy of an entry, or of the quota record of a copy, that the buffer does not hold | `occupy`, `release`, `credit`, `merge`, `start_root`, `WriteSet::set_entry`, `WriteSet::set_record` | Object state |
 | `WriteSetFull` | A new key staged into a buffer of $W$ items | `stage` | A capacity failure of the write phase |
 | `InjectedFault` | A fault-injection point of a test build | `commit` | The write phase, in test builds only |
 
@@ -703,10 +703,14 @@ The prototype's object pool had sixteen errors. Here:
 - `stage` checks the room in the buffer before it copies; `commit` writes
   every copy back and cannot fail, except at a fault-injection point of a
   test build, where it discards instead; `discard` cannot fail.
-- `ObjectTable::entry`, `capability_count`, `WriteSet::entry` and
-  `Capacities::capability_slots` write nothing; `set_capability_count`
-  writes one count and cannot fail; `WriteSet::set_entry` checks that the
-  buffer holds a copy of the entry, then replaces it.
+- `ObjectTable::entry`, `entries` and `capability_count`, `WriteSet::slot`,
+  `entry` and `record`, and `Capacities::processes` and `capability_slots`
+  write nothing; `set_capability_count` writes one count and cannot fail;
+  `WriteSet::set_entry` checks that the buffer holds a copy of the entry,
+  then replaces it, and `set_record` does so for the quota record in the copy
+  of a slot or of the record of the kernel domain. A slot of a pool other
+  than the process pool keeps no record, so the write-back drops one put into
+  its copy.
 - A composing entry completes all its checks before its first write, and
   its write phase allows only the failures that its contract lists among
   `WriteSetFull`, `QuotaExceeded` and `InjectedFault`, each of which
@@ -730,9 +734,10 @@ The prototype's object pool had sixteen errors. Here:
 - `stage` compares its key with at most $W$ staged keys and copies one
   item; `commit` writes at most $W$ items; `discard` makes a fixed number of
   steps.
-- `ObjectTable::entry`, `capability_count`, `set_capability_count` and
-  `Capacities::capability_slots` make a fixed number of steps;
-  `WriteSet::entry` and `set_entry` compare at most $W$ keys.
+- `ObjectTable::entry`, `entries`, `capability_count` and
+  `set_capability_count`, and `Capacities::processes` and `capability_slots`
+  make a fixed number of steps; `WriteSet::slot`, `entry`, `set_entry`,
+  `record` and `set_record` compare at most $W$ keys.
 - The component has no long operation: every entry runs to its end, and no
   progress is stored between two calls. The long operations that use these
   entries, such as the destruction of a process, store their progress in
@@ -882,6 +887,7 @@ row for the carving and one for the forming of the slices.
 | `kernel/boards/pi5/src/object_wiring.rs#carve` | `unsafe` | Neither (forms the byte slice of the device tree of the hand-over, which the lower kernel set maps at its physical address, forms the only reference to the static that holds the page ownership table of the kernel root, and writes zeros, through the direct map, into the pages that the table chooses for each of the eight allocations of [Storage carved at boot](#storage-carved-at-boot), before it takes them for the owner identity of the allocation) | The proof of the boot and board assembly, the kernel boot and initialization code and the unsafe sites | `0.2` |
 | `kernel/boards/pi5/src/main.rs#image::object_storage` | `unsafe` | Neither (calls the carving of the boot wiring once and forms, through the direct map, on the pages that the page ownership table holds for their owner identities, after their zeroing, the slices of the eight allocations of [Storage carved at boot](#storage-carved-at-boot): the five pools as the slots of the capacities of the record, the other three as the bytes of their pages, each within the pages that `Capacities::allocations` gives; it reads and writes none of their contents) | The proof of the boot and board assembly, the kernel boot and initialization code and the unsafe sites | `0.2` |
 | `kernel/src/objects/table.rs#ObjectTable::entry` | `code` | - | The proof of object lifetimes, waits and sequential composition | `0.2` |
+| `kernel/src/objects/table.rs#ObjectTable::entries` | `code` | - | The proof of object lifetimes, waits and sequential composition | `0.2` |
 | `kernel/src/objects/table.rs#ObjectTable::capability_count` | `code` | - | The proof of object lifetimes, waits and sequential composition | `0.2` |
 | `kernel/src/objects/table.rs#ObjectTable::set_capability_count` | `code` | - | The proof of object lifetimes, waits and sequential composition | `0.2` |
 | `kernel/src/objects/table.rs#entry_in` | `code` | - | The proof of object lifetimes, waits and sequential composition | `0.2` |
@@ -892,6 +898,12 @@ row for the carving and one for the forming of the slices.
 | `kernel/src/objects/write_set.rs#WriteSet::entry` | `code` | - | The proof of object lifetimes, waits and sequential composition | `0.2` |
 | `kernel/src/objects/write_set.rs#WriteSet::set_entry` | `code` | - | The proof of object lifetimes, waits and sequential composition | `0.2` |
 | `kernel/src/objects/write_set.rs#entry_copy` | `code` | - | The proof of object lifetimes, waits and sequential composition | `0.2` |
+| `kernel/src/objects/write_set.rs#WriteSet::slot` | `code` | - | The proof of object lifetimes, waits and sequential composition | `0.2` |
+| `kernel/src/objects/write_set.rs#WriteSet::record` | `code` | - | The proof of object lifetimes, waits and sequential composition | `0.2` |
+| `kernel/src/objects/write_set.rs#WriteSet::set_record` | `code` | - | The proof of object lifetimes, waits and sequential composition | `0.2` |
+| `kernel/src/objects/write_set.rs#record_copy` | `code` | - | The proof of object lifetimes, waits and sequential composition | `0.2` |
+| `kernel/src/objects/write_set.rs#with_record` | `code` | - | The proof of object lifetimes, waits and sequential composition | `0.2` |
+| `kernel/src/objects/capacities.rs#Capacities::processes` | `code` | - | The proof of object lifetimes, waits and sequential composition | `0.2` |
 | `kernel/src/objects/capacities.rs#Capacities::capability_slots` | `code` | - | The proof of object lifetimes, waits and sequential composition | `0.2` |
 
 ## Legacy test vectors

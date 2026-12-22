@@ -1,13 +1,15 @@
 ---
-features: none
+features:
+  - krepi.kernel.capabilities
 ---
 
 # Capabilities requirements
 
 The observable behaviour of the `capabilities` component of the
 [kernel objects and capabilities](../README.md) domain. The rules that its
-code and tests follow are in the [contract](contract.md). No feature
-document covers the component, so the metadata lists none.
+code and tests follow are in the [contract](contract.md). The feature
+document [Capabilities](../../../features/kernel/capabilities.md) describes
+what krepi provides of the component.
 
 ## Sources
 
@@ -45,9 +47,9 @@ document covers the component, so the metadata lists none.
 - **Raspberry Pi 5.** Only the 8 GB model is run on a board in release 0.1,
   with one of its four Cortex-A76 cores running and the default capacity
   record of the board.
-- **Host.** The host tests of the module `capabilities` of the core
-  (planned) run on the development host and in CI, with the frozen vectors
-  and the tests that the [contract](contract.md#testing-obligations) adds.
+- **Host.** The host tests of the module `capabilities` of the core run on
+  the development host and in CI, with the frozen vectors and the tests
+  that the [contract](contract.md#testing-obligations) adds.
 - One CPU: no requirement here covers secondary CPUs, the order in which
   several CPUs take the tokens of tables, the acknowledgement of a TLB
   invalidation by another CPU, or the locks that provide the tokens.
@@ -69,9 +71,11 @@ slot that the caller named. The criterion: the frozen vectors hold, among
 them a slot reused at a new generation, a slot retired at the largest
 generation and a process slot that a new process occupies.
 
-- **Examples.** None: no feature document covers the component.
+- **Examples.**
+  [ex1](../../../features/kernel/capabilities.md#ex1-a-handle-is-a-slot-and-its-generation),
+  [ex4](../../../features/kernel/capabilities.md#ex4-bad-handles-are-refused)
 - **Entry points.** `Tables::new`, `Tables::lookup`, `Tables::install` and
-  `Tables::close` (planned).
+  `Tables::close`.
 - **Contract.** [Handles](contract.md#handles).
 - **Specification.** [CAPS-R01](specification.md#caps-r01) of the
   specification.
@@ -98,9 +102,10 @@ with `InvalidRights`. The criterion: for each kind and each rights mask, a
 derivation from a capability with every right of its kind gives exactly
 the requested rights or the stated error, and the frozen vectors hold.
 
-- **Examples.** None: no feature document covers the component.
+- **Examples.**
+  [ex3](../../../features/kernel/capabilities.md#ex3-a-right-that-the-source-lacks-is-refused)
 - **Entry points.** `Tables::lookup`, `Tables::derive` and
-  `Tables::install` (planned).
+  `Tables::install`.
 - **Contract.** [Rights](contract.md#rights).
 - **Specification.** [CAPS-R02](specification.md#caps-r02) of the
   specification.
@@ -130,8 +135,9 @@ consecutive checks with different errors, a handle that breaks both gives
 the error of the earlier, every field is unchanged after each refusal, and
 the frozen vectors hold.
 
-- **Examples.** None: no feature document covers the component.
-- **Entry points.** `Tables::lookup` (planned).
+- **Examples.**
+  [ex4](../../../features/kernel/capabilities.md#ex4-bad-handles-are-refused)
+- **Entry points.** `Tables::lookup`.
 - **Contract.** [Lookup](contract.md#lookup) and [Errors](contract.md#errors).
 - **Specification.** [CAPS-R03](specification.md#caps-r03) of the
   specification.
@@ -157,9 +163,11 @@ criterion: the frozen vectors hold, and a property test finds no filled
 entry with a right that an ancestor lacks after any sequence of
 operations.
 
-- **Examples.** None: no feature document covers the component.
-- **Entry points.** `Tables::derive`, `Tables::copy` and `Tables::reserve`
-  (planned).
+- **Examples.**
+  [ex2](../../../features/kernel/capabilities.md#ex2-a-derivation-gives-fewer-rights-and-a-badge),
+  [ex3](../../../features/kernel/capabilities.md#ex3-a-right-that-the-source-lacks-is-refused)
+- **Entry points.** `Tables::derive` and `Tables::copy`, and
+  `Tables::reserve` (planned).
 - **Contract.** [Derivation and badges](contract.md#derivation-and-badges).
 - **Specification.** [CAPS-R04](specification.md#caps-r04) of the
   specification.
@@ -181,9 +189,11 @@ longer counts. The criterion: a chain of 16 derivations succeeds and one
 more fails, the chain extends again after the close of an ancestor in the
 middle, and the frozen chain of twelve holds.
 
-- **Examples.** None: no feature document covers the component.
-- **Entry points.** `Tables::derive`, `Tables::copy` and `Tables::reserve`
-  (planned).
+- **Examples.** None: the
+  [feature document](../../../features/kernel/capabilities.md) has no example
+  of this requirement.
+- **Entry points.** `Tables::derive` and `Tables::copy`, and
+  `Tables::reserve` (planned).
 - **Contract.** [Derivation links](contract.md#derivation-links) and
   [Derivation and badges](contract.md#derivation-and-badges).
 - **Specification.** [CAPS-R05](specification.md#caps-r05) of the
@@ -203,8 +213,9 @@ slot and fails every operation that uses its object until it is closed. The
 criterion: the frozen vectors hold, with the slot of a closed capability
 free at once and its descendants still usable.
 
-- **Examples.** None: no feature document covers the component.
-- **Entry points.** `Tables::close` (planned).
+- **Examples.**
+  [ex5](../../../features/kernel/capabilities.md#ex5-the-descendants-of-a-closed-capability-stay)
+- **Entry points.** `Tables::close`.
 - **Contract.** [Close](contract.md#close).
 - **Specification.** [CAPS-R06](specification.md#caps-r06) of the
   specification.
@@ -232,7 +243,9 @@ operation on the subtree is refused between the first transition and
 completion, an interrupted revocation ends in the same state as an
 uninterrupted one, and the frozen vectors hold.
 
-- **Examples.** None: no feature document covers the component.
+- **Examples.** None: the
+  [feature document](../../../features/kernel/capabilities.md) has no example
+  of this requirement.
 - **Entry points.** `Tables::revoke` (planned).
 - **Contract.** [Revocation](contract.md#revocation).
 - **Specification.** [CAPS-R07](specification.md#caps-r07) of the
@@ -261,7 +274,9 @@ the teardown of either table ends the transfer, without ever restoring a
 deleted source. The criterion: the frozen vectors hold, for copy and move,
 commit and abort, revocation and the teardown of each side.
 
-- **Examples.** None: no feature document covers the component.
+- **Examples.** None: the
+  [feature document](../../../features/kernel/capabilities.md) has no example
+  of this requirement.
 - **Entry points.** `Tables::reserve`, `Tables::commit` and `Tables::abort`
   (planned).
 - **Contract.** [Transfer](contract.md#transfer).
@@ -285,7 +300,9 @@ process counts no capability slot. The criterion: the frozen vectors hold,
 among them a chain of twelve capabilities across two tables whose last
 survives the teardown of the other table.
 
-- **Examples.** None: no feature document covers the component.
+- **Examples.** None: the
+  [feature document](../../../features/kernel/capabilities.md) has no example
+  of this requirement.
 - **Entry points.** `Tables::teardown_step` (planned).
 - **Contract.** [Teardown of a table](contract.md#teardown-of-a-table).
 - **Specification.** [CAPS-R09](specification.md#caps-r09) of the
@@ -312,9 +329,10 @@ test finds every count equal to the filled entries other than replies that
 name its object, and the frozen vectors hold with the release at the last
 capability.
 
-- **Examples.** None: no feature document covers the component.
+- **Examples.**
+  [ex6](../../../features/kernel/capabilities.md#ex6-the-last-capability-releases-its-endpoint)
 - **Entry points.** `Tables::count`, with the write entries of the
-  [entry table](contract.md#entry-points) (planned).
+  [entry table](contract.md#entry-points).
 - **Contract.** [Capability counts](contract.md#capability-counts).
 - **Specification.** [CAPS-R10](specification.md#caps-r10) of the
   specification, with its composed layer.
@@ -340,7 +358,9 @@ compared before and after unchanged; for each fault-injection point, an
 operation that fails there leaves the tables as before; and the frozen
 vectors hold.
 
-- **Examples.** None: no feature document covers the component.
+- **Examples.** None: the
+  [feature document](../../../features/kernel/capabilities.md) has no example
+  of this requirement.
 - **Entry points.** Every row of the
   [entry table](contract.md#entry-points).
 - **Contract.** [Errors](contract.md#errors) and
@@ -388,4 +408,5 @@ vectors hold.
 - [Work bounds](contract.md#work-bounds) states the bounds that
   [Liveness, time and performance](#liveness-time-and-performance) relies
   on.
-- [Open obligations](contract.md#open-obligations) has no row.
+- [Open obligations](contract.md#open-obligations) lists the functions that
+  no proof covers yet.

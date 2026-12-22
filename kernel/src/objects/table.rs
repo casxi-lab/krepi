@@ -188,6 +188,13 @@ impl<'a> ObjectTable<'a> {
         entry_in(self.view(), process, slot)
     }
 
+    /// `entries()`: the entries of the capability tables, `capability_slots`
+    /// for each process slot in their order, as the storage of the table
+    /// holds them. It writes nothing.
+    pub(crate) fn entries(&self) -> &[CapabilityEntry] {
+        self.capability_tables
+    }
+
     /// `capability_count(pool, slot)`: the count of capabilities of slot
     /// `slot` of the pool, or none beyond the slots of the pool. It writes
     /// nothing.
@@ -843,7 +850,7 @@ fn lowest_free_object(slots: &[ObjectSlot], lo: u32, hi: u32) -> Option<u32> {
 }
 
 /// The slot of a copy of a slot, or none for another copy.
-fn slot_copy(copy: WriteCopy) -> Option<Slot> {
+pub(super) fn slot_copy(copy: WriteCopy) -> Option<Slot> {
     match copy {
         WriteCopy::Slot(slot) => Some(slot),
         _ => None,
