@@ -22,9 +22,6 @@ impl WriteSet {
     /// items with `WriteSetFull`; it checks the room before it copies. A key
     /// of another component, a slot beyond its pool and an entry beyond the
     /// tables are staged without a copy. It writes nothing into the table.
-    // Called by the entries of the core that change more than one item,
-    // which are planned.
-    #[allow(dead_code)]
     pub(crate) fn stage(
         &mut self,
         table: &ObjectTable<'_>,

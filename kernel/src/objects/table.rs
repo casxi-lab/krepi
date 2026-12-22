@@ -101,9 +101,6 @@ impl<'a> ObjectTable<'a> {
     /// no pool (`WrongPool`); the slot number is below the capacity of the
     /// pool, the slot is allocated and its generation equals that of the
     /// reference (`StaleReference`). It writes nothing.
-    // Called by the modules of the core that follow a reference, which are
-    // planned.
-    #[allow(dead_code)]
     pub(crate) fn resolve(
         &self,
         reference: ObjectRef,
