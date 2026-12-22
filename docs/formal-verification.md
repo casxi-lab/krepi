@@ -1237,8 +1237,8 @@ the merge, are among the required checks of `main`.
   of the modules below `Krepi/Qualification/`, with the generated modules
   of the proof cases of the qualification, and the checks of every
   hand-written module, the statement hash, the file and source rules, the
-  list of the modules with the part that holds each, and what the
-  [waivers](#waivers) that hold leave out of them. It extracts no target
+  premises, the list of the modules with the part that holds each, and what
+  the [waivers](#waivers) that hold leave out of them. It extracts no target
   and runs none. Its budget is the gate's 7,200 s, and its disk guard
   counts `qualification` alone.
 - **The base run of a lane** has the extraction of the targets of the
@@ -1653,10 +1653,10 @@ their parts and the `base/<theorem>` of each statement in a proof module
 of theirs that the base round leaves out are recorded and not required:
 the merge passes over their failures, records
 each waiver that holds and whether it used it, and stays `REJECTED` when
-it used one. A waiver covers no unit of the qualification, not the unit
-`base`, and no `base/<theorem>` of a module that the base round leaves
-out only because the module imports what a waiver leaves out: that unit
-is `SCOPED` and fails the merge. Nor does a waiver cover the unit
+it used one. A waiver covers no unit of the qualification, not the units
+`base` and `premises`, and no `base/<theorem>` of a module that the base
+round leaves out only because the module imports what a waiver leaves out:
+that unit is `SCOPED` and fails the merge. Nor does a waiver cover the unit
 `comparator/lane/<name>` of a lane, which holds the statements of its
 modules that no formal target or two formal targets list: a waiver of one
 of two such targets leaves such a module in the base round, where it is
@@ -1962,7 +1962,11 @@ start of the run, to register its units, and stops when one cannot be
 read or the export's `statements.json` is not the same. A planned
 statement has no unit. Other theorems that the audit lists, such as the
 qualification theorems and unregistered ones, are judged within the unit
-of the round, which the rest of this section calls `base`.
+of the round, which the rest of this section calls `base`. The
+qualification job and a run without a part also have the unit `premises`,
+the rules and the text check of the premises of the snapshot
+([proof targets](#proof-targets)): it is `REJECTED` with their problems and
+`VERIFIED` without one, as where no target registers a premise.
 
 A lane extracts the formal targets of its components, as the `module` of a
 target names its component, the planned targets of its components whose

@@ -9,7 +9,8 @@
 //! definition that it cannot state is a parameter of the premise instead.
 //!
 //! [`problems`] compares each premise with what it restates, from the text of
-//! the hand-written modules alone, in `cargo xtask formal check`. The type of a theorem is its statement, a
+//! the hand-written modules alone, in `cargo xtask formal check` and in the
+//! unit [`UNIT`] of the gate. The type of a theorem is its statement, a
 //! constant that `statements.json` names, so the body of the premise must be
 //! that of the statement; each copy must be the text of its original, a whole
 //! declaration up to the next top-level command; the copies and the
@@ -33,6 +34,10 @@ use super::guard::{self, State, Statement};
 use super::lean::{self, Token};
 use super::registry::{self, Premise, Target};
 use super::{Layout, base};
+
+/// The unit of the premises, in the base round of the qualification job and
+/// of a run without a part.
+pub const UNIT: &str = "premises";
 
 /// The text of each hand-written module, by its name.
 pub type Modules = BTreeMap<String, String>;
