@@ -286,6 +286,51 @@ fn a_release_without_a_live_owner_changes_nothing() {
     bench.refuses(stale, |t| t.teardown_step(a, 0));
 }
 
+/// An endpoint that the write set in progress allocates, for a process that
+/// it allocates too, is released with the last of its capabilities in the same
+/// write set, by a close and an abort or by a step of a teardown: a deletion
+/// reads the object and its owner through the copies.
+#[test]
+fn an_object_of_the_same_write_set_is_released_in_it() {
+    let (item, ordinary) = (QuotaItem::Endpoints, AllocClass::Ordinary);
+    let owned = |bench: &mut Bench<'_>| {
+        let owner = bench.occupy(0, ordinary, ObjectOwner::Kernel);
+        let (owner, limits) = (owner.expect("a free slot"), bench.limits);
+        bench.change_record(owner, |record| record.start_root(limits));
+        owner
+    };
+    // The state with the owner alone, in which the two slots of the table and
+    // that of the endpoint are free at their next generations.
+    let mut store = Store::new(RECORD);
+    let mut bench = Bench::new(&mut store, RECORD);
+    bench.process();
+    owned(&mut bench);
+    bench.commit(FaultPoint::NONE).expect("a commit");
+    let mut expected = bench.state();
+    expected.entries[..2].fill(blank(EntryState::Empty, 2, 1));
+    expected.slots[(RECORD[0] + RECORD[1]) as usize].generation = 2;
+    for steps in [false, true] {
+        let mut store = Store::new(RECORD);
+        let mut bench = Bench::new(&mut store, RECORD);
+        let (a, _) = bench.process();
+        let owner = owned(&mut bench);
+        let endpoint = bench.occupy(2, ordinary, ObjectOwner::Process(owner));
+        let endpoint = endpoint.expect("a free slot");
+        bench.change_record(owner, |record| record.charge(item, 1, ordinary));
+        let deleted = bench.write(|t| {
+            let root = t.install(a, 0, ObjectKind::Endpoint, endpoint, ALL)?;
+            let reservation = t.reserve(a, root, 1, Copy, (a, 1))?;
+            if steps {
+                return t.teardown_step(a, 0).map(|_| ());
+            }
+            t.close(a, root)?;
+            t.abort(reservation).map(|_| ())
+        });
+        assert_eq!(deleted, Ok(()));
+        assert_eq!(bench.state(), expected);
+    }
+}
+
 /// The charge of a filling comes before its other writes, so a record at its
 /// limit, which no empty slot leaves, refuses it without a change.
 #[test]

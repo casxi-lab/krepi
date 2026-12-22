@@ -326,6 +326,29 @@ fn the_steps_remove_a_tree_in_post_order() {
     }
 }
 
+/// The walk of a step reaches the end of a chain of [`MAX_DEPTH`]
+/// capabilities, the deepest that a target has below it.
+#[test]
+fn a_chain_of_the_largest_depth_goes_from_its_end() {
+    let mut store = Store::new(RECORD);
+    let mut bench = Bench::new(&mut store, RECORD);
+    let ((a, thread), (b, _)) = (bench.process(), bench.process());
+    let link = |number| link([a, b], number);
+    let target = bench.root(a, 0, ObjectKind::Thread, thread, ALL);
+    for number in 1..=16 {
+        let ((sender, source), (receiver, _)) = (link(number - 1), link(number));
+        bench.sent(sender, source, ALL, (receiver, number));
+    }
+    for left in [16, 12, 8, 4, 0] {
+        let result = if left == 0 { Complete } else { Again };
+        assert_eq!(call(&mut bench, a, target), result);
+        for number in 1..=16 {
+            let entry = bench.entry(link(number).0.slot, number as u32);
+            assert_eq!(entry.state == EntryState::Usable, number <= left);
+        }
+    }
+}
+
 /// The endpoint of two capabilities that one step deletes is released once,
 /// by the deletion that leaves no capability: with the target closed in the
 /// write set of the step, and with a count that the test makes 2, which
