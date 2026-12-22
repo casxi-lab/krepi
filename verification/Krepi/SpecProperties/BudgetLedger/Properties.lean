@@ -78,7 +78,8 @@ period, a `spent` up to date at `since`, and an interval from `since`, not
 before the epoch, to `now`, the closed form equals the model that charges
 each tick in turn and, at each boundary, sets the credit to the smaller of
 the credit plus the budget and the budget; a stop exactly at a boundary is
-charged to the old period and then replenished. -/
+charged to the old period and then replenished.
+Feature: `krepi.kernel.scheduling`. -/
 def ClosedFormIsTickModel : Prop :=
   ∀ E P b s since now : Nat, 1 ≤ P → b ≤ P → E ≤ since → since ≤ now →
     chargedSpent E P b s since now = tickModel E P b s since (now - since)
@@ -88,7 +89,8 @@ sleeps). For a ledger whose period is at least 1 tick, a record or a class
 ledger whose stamp is at most $\pi(t_1)$ brought up to date at $t_1$ and
 then at $t_2$, from $t_1$ to a time below $2^{64}$, is the same as brought
 up to date at $t_2$ alone: what a record has after boundaries does not
-depend on whether it was blocked or ready across them. -/
+depend on whether it was blocked or ready across them.
+Feature: `krepi.kernel.scheduling`. -/
 def UpToDateComposes : Prop :=
   ∀ (l : Ledger) (t₁ t₂ : Nat), 1 ≤ l.P → t₁ ≤ t₂ → t₂ < 2 ^ 64 →
     (∀ r : Record, r.stamp.toNat ≤ l.index t₁ →
@@ -98,7 +100,8 @@ def UpToDateComposes : Prop :=
 
 /-- **Property 3: failures are those of the error table** (`Errors`). Each
 entry fails only with the errors that its row gives, and the replenishment
-of a class has no error. -/
+of a class has no error.
+Feature: `krepi.kernel.scheduling`. -/
 def FailuresAsListed : Prop :=
   (∀ (p : Parameters) (f n : UInt64) (e : Error), Ledger.new p f n = .error e →
       e ∈ [.invalidConfiguration, .overflow]) ∧
@@ -122,7 +125,8 @@ execute`). Each write entry that succeeds changes only the items of its
 write set: the thread slots, class ledgers and unallocated holdings that its
 keys name, at most two, two, three, two, one and one for `admit`,
 `release`, `charge`, `replenish`, `lend` and `withdraw`; the object table,
-the number of records and the read-only fields of the ledger stay. -/
+the number of records and the read-only fields of the ledger stay.
+Feature: `krepi.kernel.scheduling`. -/
 def WritesAsListed : Prop :=
   (∀ (s s' : State) r n, s.admitRoot r n = .ok s' → State.SameOutside (admitRootKeys r) s s') ∧
     (∀ (s s' : State) c d k a x n, s.admit c d k a x n = .ok s' →
@@ -136,7 +140,8 @@ def WritesAsListed : Prop :=
 
 /-- **Property 5: a loan moves no credit** (`Lending`, No duplication). A
 loan and a withdrawal leave the ledger and the table as they were, and every
-record as it was but for the source and the effective class. -/
+record as it was but for the source and the effective class.
+Feature: `krepi.kernel.scheduling`. -/
 def LoanMovesNoCredit : Prop :=
   (∀ (s s' : State) a b, s.lend a b = .ok s' →
       s'.ledger = s.ledger ∧ s'.table = s.table ∧ ∀ i, (s'.recordAt i).sameBudget (s.recordAt i)) ∧
@@ -149,7 +154,8 @@ ran is not the owner of the context, the charge writes the owner's record as the
 it, with its `cpu` as it was; the borrower's record changes only by its
 `cpu`, which grows by the interval; and the class ledger charged is that of
 the owner's class, never that of the borrower's class or of its effective
-class. -/
+class.
+Feature: `krepi.kernel.scheduling`. -/
 def ChargeToOwner : Prop :=
   ∀ (s s' : State) (t o : ObjectRef) (since now : UInt64),
     s.WellFormed → t.slot ≠ o.slot → s.charge t o since now = .ok s' →
@@ -168,7 +174,8 @@ a time from the epoch and below $2^{63}$, `available` gives as the owner the thr
 without a source and the owner of its source with one; a credit at most the
 remaining credit of the owner's record and of its class, both brought up to
 date, and 0 when the owner's budget is 0 or the owner or its class has debt;
-and an end of the current period after the time. -/
+and an end of the current period after the time.
+Feature: `krepi.kernel.scheduling`. -/
 def DispatchCreditBounded : Prop :=
   ∀ (s : State) (t : ObjectRef) (now : UInt64) (av : Available),
     s.WellFormed → s.ledger.E ≤ now.toNat → now.toNat < 2 ^ 63 → s.available t now = .ok av →
@@ -181,7 +188,8 @@ def DispatchCreditBounded : Prop :=
 
 /-- **Property 8: one CPU holds every token** (`State fields`). Under the
 tokens of the executing CPU every entry of the component is enabled and
-gives what the entry gives alone. -/
+gives what the entry gives alone.
+Feature: `krepi.kernel.scheduling`. -/
 def ExecutingHoldsEveryToken : Prop :=
   ∀ (s : State) (a b : ObjectRef) (k : Class) (m : PerClass UInt64) (e : Class) (x y : UInt64)
     (target : Target),
