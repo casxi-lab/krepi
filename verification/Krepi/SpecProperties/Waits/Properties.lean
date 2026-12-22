@@ -199,16 +199,16 @@ def due (s : State) (now : UInt64) (t : Nat) : Bool :=
   (s.waitAt t).kind != .none && passed (s.waitAt t).deadline now
 
 /-- **Expiry first** (WAIT-R04: "Every wait whose deadline is not later than the
-time of a transition settles as a timeout before the operation of that
-transition [...] so an event at the same time finds the wait settled; a wait
-whose deadline has passed when it is made times out at once and consumes
-nothing"; WAIT-R05; `Deadlines and sleep`). After the expiry at `now`, no thread
-has a pending wait whose deadline has passed: each such wait has ended, with
-`Timeout` or, for a sleep, with success, and every other thread has the wait
-that it had, or none. No word changes, so the bits of a signal at that time are
-left for the next wait. At its own call, a wait on a notification or on a wait
-set whose deadline has passed gives `Timeout`, and a sleep whose time has come
-success, each on the state as it was. -/
+time of a transition settles as a timeout, a sleep with success [...], before
+the operation of that transition [...] so an event at the same time finds the
+wait settled; a wait whose deadline has passed when it is made times out at once
+and consumes nothing"; WAIT-R05; `Deadlines and sleep`). After the expiry at
+`now`, no thread has a pending wait whose deadline has passed: each such wait has
+ended, with `Timeout` or, for a sleep, with success, and every other thread has
+the wait that it had, or none. No word changes, so the bits of a signal at that
+time are left for the next wait. At its own call, a wait on a notification or on
+a wait set whose deadline has passed gives `Timeout`, and a sleep whose time has
+come success, each on the state as it was. -/
 def ExpiryFirst : Prop :=
   (∀ (s s' : State) now ts, s.WellFormed → s.Holds → s.expire now = (s', ts) →
       (∀ t, due s' now t = false) ∧

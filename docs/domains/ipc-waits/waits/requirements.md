@@ -92,8 +92,12 @@ generation change nothing, and the vectors of completion hold.
   `waits::wait`, `waits::sleep` and `waits::wait_set_wait` (planned).
 - **Contract.** [Wait records](contract.md#wait-records) and
   [Single winner](contract.md#single-winner).
-- **Specification.** None: the component has no specification.
-- **Proof path.** None: the component has no proof path.
+- **Specification.** [WAIT-R01](specification.md#wait-r01) of the
+  specification.
+- **Proof path.** The target `waits`, registered as planned
+  ([proof path](proof.md#waits)); that a wait begins only by a call of the
+  running thread and that the thread of a completion is made ready are those
+  of the dispatch and the scheduler ([not proved](proof.md#not-proved)).
 - **Evidence.** The frozen vectors `waits-execution-1`,
   `waits-lifecycle-1`, `waits-reuse-1`, `notifications-2`,
   `objects-wait-contract-1`, `objects-wait-contract-2`,
@@ -119,8 +123,10 @@ succeeds.
 - **Entry points.** `waits::wait`, `waits::sleep`, `waits::wait_set_wait`
   and `waits::begin` (planned).
 - **Contract.** [Wait records](contract.md#wait-records).
-- **Specification.** None: the component has no specification.
-- **Proof path.** None: the component has no proof path.
+- **Specification.** [WAIT-R02](specification.md#wait-r02) of the
+  specification.
+- **Proof path.** The target `waits`, registered as planned
+  ([proof path](proof.md#waits)).
 - **Evidence.** The frozen vectors `waits-admission-5`, `notifications-12`
   and `notifications-cancellation-7` as host tests, with `objects-12` of the
   objects contract, and the host test of generations of the
@@ -143,8 +149,10 @@ and the vectors of signals hold.
 - **Examples.** None: no feature document covers the component.
 - **Entry points.** `waits::signal` and `waits::wait` (planned).
 - **Contract.** [Notifications](contract.md#notifications).
-- **Specification.** None: the component has no specification.
-- **Proof path.** None: the component has no proof path.
+- **Specification.** [WAIT-R03](specification.md#wait-r03) of the
+  specification.
+- **Proof path.** The target `waits`, registered as planned
+  ([proof path](proof.md#waits)).
 - **Evidence.** The frozen vectors `notifications-1`, `notifications-3`,
   `notifications-11`, `notifications-quotas-2`, `waits-lifecycle-3`,
   `abi-notification-2`, `abi-notification-4`, `abi-notification-8`,
@@ -156,11 +164,12 @@ and the vectors of signals hold.
 
 **Deadlines and timeouts.** A deadline is an absolute time in ticks of the
 virtual counter, and 0 is no deadline. Every wait whose deadline is not
-later than the time of a transition settles as a timeout before the
-operation of that transition, the earliest deadline first and equal
-deadlines in the order of registration, so an event at the same time finds
-the wait settled; a wait whose deadline has passed when it is made times
-out at once and consumes nothing. A timeout only means that the caller
+later than the time of a transition settles as a timeout, a sleep with
+success ([WAIT-R05](#wait-r05)), before the operation of that transition,
+the earliest deadline first and equal deadlines in the order of
+registration, so an event at the same time finds the wait settled; a wait
+whose deadline has passed when it is made times out at once and consumes
+nothing. A timeout only means that the caller
 stopped waiting: it consumes no bits and undoes nothing. The criterion: a
 signal at the deadline of a wait leaves its bits for the next wait; a wait
 with the deadline 6 at 6 times out with the word 1 kept; a kill at the
@@ -172,8 +181,11 @@ together time out in the order of the rule.
   `waits::wait` (planned).
 - **Contract.** [Deadlines and sleep](contract.md#deadlines-and-sleep) and
   [Determinism](contract.md#determinism).
-- **Specification.** None: the component has no specification.
-- **Proof path.** None: the component has no proof path.
+- **Specification.** [WAIT-R04](specification.md#wait-r04) of the
+  specification.
+- **Proof path.** The target `waits`, registered as planned
+  ([proof path](proof.md#waits)); that every transition begins with the
+  expiry is the order of the dispatch ([not proved](proof.md#not-proved)).
 - **Evidence.** The frozen vectors `notifications-4`, `notifications-8`,
   `notifications-10`, `notifications-cancellation-5`,
   `waits-lifecycle-2`, `waits-budgets-6`, `abi-notification-7`,
@@ -193,8 +205,10 @@ states, and the vectors of sleeps of the scheduler hold.
 - **Examples.** None: no feature document covers the component.
 - **Entry points.** `waits::sleep` and `waits::first_deadline` (planned).
 - **Contract.** [Deadlines and sleep](contract.md#deadlines-and-sleep).
-- **Specification.** None: the component has no specification.
-- **Proof path.** None: the component has no proof path.
+- **Specification.** [WAIT-R05](specification.md#wait-r05) of the
+  specification.
+- **Proof path.** The target `waits`, registered as planned
+  ([proof path](proof.md#waits)).
 - **Evidence.** The frozen vector `waits-lifecycle-1` as a host test, with
   `scheduler-6` of the
   [scheduler contract](../../scheduling/scheduler/contract.md#legacy-test-vectors),
@@ -219,8 +233,10 @@ of these refusals, and a registration of each kind at each position, hold.
   `waits::wait_set_remove` (planned).
 - **Contract.** [Wait sets](contract.md#wait-sets) and
   [Errors](contract.md#errors).
-- **Specification.** None: the component has no specification.
-- **Proof path.** None: the component has no proof path.
+- **Specification.** [WAIT-R06](specification.md#wait-r06) of the
+  specification.
+- **Proof path.** The target `waits`, registered as planned
+  ([proof path](proof.md#waits)).
 - **Evidence.** The host tests of wait sets of the
   [contract](contract.md#testing-obligations); the refusal of a thread that
   is not the bound thread is shown with the tests of the IPC component.
@@ -245,8 +261,12 @@ after which a wait takes the word.
   `waits::source_ready` and `waits::drain` (planned).
 - **Contract.** [Wait sets](contract.md#wait-sets) and
   [Revocation and release](contract.md#revocation-and-release).
-- **Specification.** None: the component has no specification.
-- **Proof path.** None: the component has no proof path.
+- **Specification.** [WAIT-R07](specification.md#wait-r07) of the
+  specification.
+- **Proof path.** The target `waits`, registered as planned
+  ([proof path](proof.md#waits)); that the answers about queued calls are
+  those of the IPC component is the composition of the dispatch
+  ([not proved](proof.md#not-proved)).
 - **Evidence.** The host tests of wait sets of the
   [contract](contract.md#testing-obligations), and the QEMU test of a wait
   set over a notification and an endpoint once the operations exist. No
@@ -266,8 +286,10 @@ against an independent model, and so do the vectors of orders of events.
 - **Entry points.** `waits::signal`, `waits::source_ready` and
   `waits::complete` (planned).
 - **Contract.** [Single winner](contract.md#single-winner).
-- **Specification.** None: the component has no specification.
-- **Proof path.** None: the component has no proof path.
+- **Specification.** [WAIT-R08](specification.md#wait-r08) of the
+  specification.
+- **Proof path.** The target `waits`, registered as planned
+  ([proof path](proof.md#waits)).
 - **Evidence.** The frozen vectors `notifications-7`,
   `notifications-cancellation-6`, `verification-waits-1` and
   `verification-waits-2` as host tests, with `objects-9` of the objects
@@ -289,8 +311,12 @@ and the vectors of kills hold.
 - **Examples.** None: no feature document covers the component.
 - **Entry points.** `waits::cancel` (planned).
 - **Contract.** [Cancellation](contract.md#cancellation).
-- **Specification.** None: the component has no specification.
-- **Proof path.** None: the component has no proof path.
+- **Specification.** [WAIT-R09](specification.md#wait-r09) of the
+  specification.
+- **Proof path.** The target `waits`, registered as planned
+  ([proof path](proof.md#waits)); the kill itself, and that the killed
+  thread never runs again, are those of the lifecycle component and the
+  scheduler ([not proved](proof.md#not-proved)).
 - **Evidence.** The frozen vectors `waits-lifecycle-4`, `notifications-9`,
   `execution-waits-4`, `execution-waits-5`, `waits-budgets-3` and
   `waits-budgets-4` as host tests; the kill itself is shown by the tests of
@@ -312,8 +338,12 @@ revocation hold.
 - **Entry points.** `waits::revoked`, `waits::complete` and
   `waits::unpause` (planned).
 - **Contract.** [Revocation and release](contract.md#revocation-and-release).
-- **Specification.** None: the component has no specification.
-- **Proof path.** None: the component has no proof path.
+- **Specification.** [WAIT-R10](specification.md#wait-r10) of the
+  specification.
+- **Proof path.** The target `waits`, registered as planned
+  ([proof path](proof.md#waits)); the scan of the threads and the steps of
+  the revocation are the composition of the dispatch and the capabilities
+  component ([not proved](proof.md#not-proved)).
 - **Evidence.** The frozen vectors `waits-transfers-3` and
   `waits-transfers-4` as host tests, and the host tests of revocation of
   the [contract](contract.md#testing-obligations). The revocation itself is
@@ -334,8 +364,11 @@ in the order of registration, and the vectors of release hold.
 - **Examples.** None: no feature document covers the component.
 - **Entry points.** `waits::drain` (planned).
 - **Contract.** [Revocation and release](contract.md#revocation-and-release).
-- **Specification.** None: the component has no specification.
-- **Proof path.** None: the component has no proof path.
+- **Specification.** [WAIT-R11](specification.md#wait-r11) of the
+  specification.
+- **Proof path.** The target `waits`, registered as planned
+  ([proof path](proof.md#waits)); the release and its order after the drains
+  are those of the lifecycle component ([not proved](proof.md#not-proved)).
 - **Evidence.** The frozen vectors `notifications-6`,
   `notifications-quotas-6`, `execution-waits-1` and `abi-waits-7` as host
   tests, and the host tests of release of the
@@ -357,8 +390,10 @@ same results.
   and `waits::begin` (planned).
 - **Contract.** [Deadlines and sleep](contract.md#deadlines-and-sleep) and
   [Determinism](contract.md#determinism).
-- **Specification.** None: the component has no specification.
-- **Proof path.** None: the component has no proof path.
+- **Specification.** [WAIT-R12](specification.md#wait-r12) of the
+  specification.
+- **Proof path.** The target `waits`, registered as planned
+  ([proof path](proof.md#waits)).
 - **Evidence.** Every frozen vector as a host test, with the times of the
   test, and the host tests of the
   [contract](contract.md#testing-obligations), each run twice with the same
@@ -380,8 +415,10 @@ hold.
   [entry table](contract.md#entry-points).
 - **Contract.** [Errors](contract.md#errors) and
   [Check and execute](contract.md#check-and-execute).
-- **Specification.** None: the component has no specification.
-- **Proof path.** None: the component has no proof path.
+- **Specification.** [WAIT-R13](specification.md#wait-r13) of the
+  specification.
+- **Proof path.** The target `waits`, registered as planned
+  ([proof path](proof.md#waits)).
 - **Evidence.** The frozen vectors `waits-admission-3`, `notifications-10`,
   `objects-wait-contract-3`, `waits-transfers-5`, `abi-notification-1`,
   `abi-notification-3` and `abi-waits-3` as host tests, and the host test of

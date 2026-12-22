@@ -19,7 +19,9 @@ to the [lifecycle](../../objects-capabilities/lifecycle/contract.md)
 component, joins to a later release, and the binding and the acknowledgement
 of interrupts to the device-authority rules of the devices and DMA domain.
 The observable behaviour that these rules serve, with its evidence, is in
-the [requirements](requirements.md), the other document of the component.
+the [requirements](requirements.md). The [specification](specification.md)
+states these rules in Lean, and the [proof path](proof.md) plans the proof
+of the code against it.
 
 ## Terms
 
@@ -933,7 +935,8 @@ expiry, revocation and release have no fault-injection point.
   the multicore interleaving of [ND-03](../../../security.md#nd-03); for
   each such order, the rules of this page fix the result.
 
-The component leaves no other choice open.
+The component leaves no other choice open, and its
+[specification](specification.md) leaves none either.
 
 ## State fields
 
@@ -1035,7 +1038,9 @@ here.
 ## Open obligations
 
 The module `waits` has no `unsafe` code, no assembly and no MMIO, and its
-entries are to be covered by its targets. An entry that a later contract
+entries are those that the [specification](specification.md) of the
+component covers and the planned target `waits` of its
+[proof path](proof.md) is to prove. An entry that a later contract
 adds to this component beyond the entries of this page is an open
 obligation of the contract that adds it, carried by the proof of object
 lifetimes, waits and sequential composition, by release 0.2. The write-set
