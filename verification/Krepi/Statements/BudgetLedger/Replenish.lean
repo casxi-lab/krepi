@@ -55,13 +55,11 @@ def LedgerReplenish : Prop :=
           ((s.replenish (targetOf target) (word64 now)).map (·, ())) ∧
         match target with
         | .Thread thread =>
-          WriteSetRepr buffer'
-              (stageEach B s.table [.slot thread.slot.val,
-                .classLedger (s.recordAt thread.slot.val).cls]) ∧
+          Staged buffer buffer' B s.table [.slot thread.slot.val,
+              .classLedger (s.recordAt thread.slot.val).cls] ∧
             (r = .Ok () → Frame [thread.slot.val] l l')
         | .Class k =>
-          WriteSetRepr buffer'
-              (stageEach B s.table [.classLedger (classOf k), .classLedger (classOf k)]) ∧
+          Staged buffer buffer' B s.table [.classLedger (classOf k), .classLedger (classOf k)] ∧
             (r = .Ok () → Frame [] l l') ⦄
 
 /-- `available(thread, now)`, on a period from 1 tick to below $2^{62}$ ticks

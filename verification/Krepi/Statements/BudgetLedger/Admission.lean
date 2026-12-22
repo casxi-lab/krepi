@@ -19,7 +19,7 @@ returns, and
   specification; on a failure the error is that of the specification, the
   first of its order, and the ledger, its copies included, is unchanged;
 - the buffer that it leaves holds the keys of its items staged in the order
-  of the code, on a failure as well;
+  of the code after the items that it held, on a failure as well (`Staged`);
 - on a success the parts of the ledger outside the representation follow
   `Frame` for the records that it writes.
 
@@ -67,14 +67,13 @@ def LedgerAdmit : Prop :=
       | .Kernel =>
         Writes (StateRepr · t ·) (fun _ _ => True) (errorOf · = ·) l r l'
             ((s.admitRoot (refOf child) (word64 now)).map (·, ())) ∧
-          WriteSetRepr buffer' (stageEach B s.table [.unallocated, .slot child.slot.val]) ∧
+          Staged buffer buffer' B s.table [.unallocated, .slot child.slot.val] ∧
           (r = .Ok () → Frame [child.slot.val] l l')
       | .Creator creator =>
         Writes (StateRepr · t ·) (fun _ _ => True) (errorOf · = ·) l r l'
             ((s.admit (refOf creator) (refOf child) (classOf k) (amountsOf amounts)
               (classOf ceiling) (word64 now)).map (·, ())) ∧
-          WriteSetRepr buffer'
-            (stageEach B s.table [.slot creator.slot.val, .slot child.slot.val]) ∧
+          Staged buffer buffer' B s.table [.slot creator.slot.val, .slot child.slot.val] ∧
           (r = .Ok () → Frame [creator.slot.val, child.slot.val] l l') ⦄
 
 /-- `release(owner, child, now)`, on a period of at least 1 tick: the state of
@@ -88,8 +87,7 @@ def LedgerRelease : Prop :=
     ledger.release l t buffer owner child now ⦃ r l' buffer' =>
       Writes (StateRepr · t ·) (fun _ _ => True) (errorOf · = ·) l r l'
           ((s.release (refOf owner) (refOf child) (word64 now)).map (·, ())) ∧
-        WriteSetRepr buffer'
-          (stageEach B s.table [.slot owner.slot.val, .slot child.slot.val]) ∧
+        Staged buffer buffer' B s.table [.slot owner.slot.val, .slot child.slot.val] ∧
         (r = .Ok () → Frame [owner.slot.val, child.slot.val] l l') ⦄
 
 end Krepi.Statements.BudgetLedger

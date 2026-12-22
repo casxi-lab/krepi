@@ -47,7 +47,7 @@ def LedgerLend : Prop :=
     ledger.lend l t buffer lender borrower ⦃ r l' buffer' =>
       Writes (StateRepr · t ·) (fun _ _ => True) (errorOf · = ·) l r l'
           ((s.lend (refOf lender) (refOf borrower)).map (·, ())) ∧
-        WriteSetRepr buffer' (stageEach B s.table [.slot borrower.slot.val]) ∧
+        Staged buffer buffer' B s.table [.slot borrower.slot.val] ∧
         (r = .Ok () → Frame [borrower.slot.val] l l') ⦄
 
 /-- `withdraw(borrower)`: the withdrawal and the state of `State.withdraw`, or
@@ -62,7 +62,7 @@ def LedgerWithdraw : Prop :=
     ledger.withdraw l t buffer borrower ⦃ r l' buffer' =>
       Writes (StateRepr · t ·) (withdrawalOf · = ·) (errorOf · = ·) l r l'
           ((s.withdraw (refOf borrower)).map Prod.swap) ∧
-        WriteSetRepr buffer' (stageEach B s.table [.slot borrower.slot.val]) ∧
+        Staged buffer buffer' B s.table [.slot borrower.slot.val] ∧
         (r = .Ok .Withdrawn → Frame [borrower.slot.val] l l') ∧
         (r = .Ok .None → l' = l) ⦄
 

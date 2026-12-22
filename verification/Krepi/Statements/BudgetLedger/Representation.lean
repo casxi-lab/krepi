@@ -45,8 +45,10 @@ definitions. The module reaches the generated definitions of the target
   `stage`, so the buffer that it returns, on a failure as well, is
   `stageEach` of its keys in the order of the code. The relation of the
   buffers reads the copy of a capability entry as no copy
-  (`Objects.copyOf`): of such an item, which no entry of the ledger stages,
-  a statement gives the key and the place, not the copy.
+  (`Objects.copyOf`), so `Staged` states of the values of the code that the
+  items which the buffer held stay as they were: the copy of a capability
+  entry that the composer staged is kept, though no entry of the ledger
+  stages one.
 -/
 
 @[expose] public section
@@ -55,7 +57,7 @@ open Aeneas
 open KrepiGen.BudgetLedger
 open Krepi.Spec.BudgetLedger
 open Krepi.Spec.Objects (ObjectTable WriteSet)
-open Krepi.Statements.BudgetLedger.Objects (refOf tableOf)
+open Krepi.Statements.BudgetLedger.Objects (refOf tableOf WriteSetRepr)
 
 namespace Krepi.Statements.BudgetLedger
 
@@ -196,6 +198,16 @@ def stageEach (B : WriteSet) (T : ObjectTable) (keys : List Key) : WriteSet :=
     match B.stage T (itemKey k) with
     | .ok B' => B'
     | .error _ => B
+
+/-- What a write entry that stages the items `keys` over the table `T` does
+to the buffer `ws`, which stands for `B`: the buffer `ws'` that it leaves
+stands for `stageEach B T keys`, and the items that `ws` held are its first
+items, each key and each copy as it was. -/
+def Staged (ws ws' : objects.WriteSet) (B : WriteSet) (T : ObjectTable) (keys : List Key) :
+    Prop :=
+  WriteSetRepr ws' (stageEach B T keys) ∧
+    (ws'.keys.val.zip ws'.copies.val).take ws.len.val =
+      (ws.keys.val.zip ws.copies.val).take ws.len.val
 
 /-! ## The ledger outside the representation -/
 

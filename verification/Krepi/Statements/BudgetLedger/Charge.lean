@@ -60,9 +60,8 @@ def LedgerCharge : Prop :=
     ledger.charge l t buffer thread owner since now ⦃ r l' buffer' =>
       Writes (StateRepr · t ·) (fun _ _ => True) (errorOf · = ·) l r l'
           ((s.charge (refOf thread) (refOf owner) (word64 since) (word64 now)).map (·, ())) ∧
-        WriteSetRepr buffer'
-          (stageEach B s.table [.slot owner.slot.val,
-            .classLedger (s.recordAt owner.slot.val).cls, .slot thread.slot.val]) ∧
+        Staged buffer buffer' B s.table [.slot owner.slot.val,
+          .classLedger (s.recordAt owner.slot.val).cls, .slot thread.slot.val] ∧
         (r = .Ok () → Frame [owner.slot.val, thread.slot.val] l l') ⦄
 
 /-- `cpu_time(thread)`: the CPU time of `State.cpuTime`, or its error.
