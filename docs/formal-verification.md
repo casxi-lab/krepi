@@ -21,13 +21,13 @@ The registries `verification/targets.json`, `verification/models.json` and
 `verification/statements.json`, the registry of library axioms
 `verification/axioms.json`, the registry of the trusted base
 `verification/tcb.json` and the waiver record `verification/waivers.json`
-([waivers](#waivers)). Seven specifications are registered: those of the
-device-tree, page-tables, objects, context, budget-ledger and capabilities
-components, with their statements, all proved, and that of the ipc
-component, with its planned statements. The last three each have a planned
-target, `budget-ledger`, `capabilities` and `ipc`: the code of the first
-two exists and their targets extract it, planned statements state the
-refinement of the first, and the roots of the last do not exist yet
+([waivers](#waivers)). Eight specifications are registered: those of the
+device-tree, page-tables, objects, context, budget-ledger, capabilities and
+ipc components, with their statements, all proved, and that of the waits
+component, with its planned statements. The last four each have a planned
+target, `budget-ledger`, `capabilities`, `ipc` and `waits`: the code of the
+first two exists and their targets extract it, planned statements state the
+refinement of the first, and the roots of the last two do not exist yet
 ([specifications](#specifications)). The planned target
 `address-space` extracts the code of the address-space component, which
 has no specification yet. Four formal targets, `fdt`, `page-tables`,
@@ -52,11 +52,12 @@ the definitions that they use, the specifications of the device tree,
 of the page tables, of the object table and of the context with their
 properties, their tests, the theorems that witness them and the
 refinement proofs of the four targets, the specifications of the budget
-ledger and of the capability tables with their properties, their tests,
-their witnesses and the proofs of their statements, the refinement
-statements of the budget ledger, and the specification of the IPC component
-with its properties, its tests and its witnesses; the planned theorems of
-the last two are built but not audited; and the targets, which build and
+ledger, of the capability tables and of the IPC component with their
+properties, their tests, their witnesses and the proofs of their
+statements, the refinement statements of the budget ledger, and the
+specification of the waits component with its properties, its tests and its
+witnesses; the planned theorems of the last two are built but not audited;
+and the targets, which build and
 audit the proofs of
 each target in a stage of its own and then build each of its registered
 [mutants](#mutants) in a stage of its own, which its proofs must reject.
@@ -1170,8 +1171,9 @@ the shared module `Krepi.Statements.Basic`, the lane `page-tables`, with
 the component `PageTables`, the lane `objects`, with the component
 `Objects`, the lane `context`, with the component `Context`, the lane
 `budget-ledger`, with the component `BudgetLedger`, the lane
-`capabilities`, with the component `Capabilities`, and the lane `ipc`,
-with the component `Ipc`. The Lake
+`capabilities`, with the component `Capabilities`, the lane `ipc`,
+with the component `Ipc`, and the lane `waits`, with the component
+`Waits`. The Lake
 project of the calibration target has
 no directory of a component: its lanes have the lane `calibration`, with
 the component `Calibration` of its formal target and the shared modules
@@ -4114,8 +4116,8 @@ the legacy tree froze
 ([independent evidence](conventions/testing.md#independent-evidence)). The
 contracts of the device-tree, page-tables, objects, context, budget-ledger
 and capabilities components name their vector files and their replay
-modules, and those of the address-space and ipc components name their vector
-files and no replay yet.
+modules, and those of the address-space, ipc and waits components name their
+vector files and no replay yet.
 
 ### Contract block
 
