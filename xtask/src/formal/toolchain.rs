@@ -914,8 +914,11 @@ pub mod environment {
 mod tests {
     use std::path::PathBuf;
 
+    use yaml_rust2::{Yaml, YamlLoader};
+
     use super::environment::{RunDirs, Tool, environment};
     use super::*;
+    use crate::scratch::Scratch;
 
     const COMMITTED: &str = include_str!("../../../verification/toolchain.json");
     const COMMITTED_PATCH: &[u8] =
@@ -1273,6 +1276,159 @@ mod tests {
         assert!(finding.is_ok(), "{finding:?}");
     }
 
+    /// Why a commit may not hold the manifest `candidate` with the patch
+    /// `patch` as the pins of the next image beside the manifest `in_force`:
+    /// the candidate fails a check that needs no checkout, or it pins what is
+    /// in force, whatever each says of the origin of the patch, so that it was
+    /// taken over but not removed.
+    fn check_candidate(candidate: &str, patch: &[u8], in_force: &str) -> Result<(), String> {
+        let manifest = parse(candidate)?;
+        patch_path(&manifest, &Layout::PRODUCTION)?;
+        check_patch(&manifest, patch)?;
+        check_lean_pins(&manifest)?;
+        check_hosts(&manifest)?;
+        check_targets(&manifest, &Layout::PRODUCTION)?;
+        let pins = |text| {
+            let mut pins: Value = serde_json::from_str(text).map_err(|error| error.to_string())?;
+            pins["aeneas"]["patch_origin"] = Value::Null;
+            Ok::<Value, String>(pins)
+        };
+        if pins(candidate)? == pins(in_force)? {
+            return Err("the candidate pins what is in force".to_string());
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn the_candidate_of_the_commit_passes_its_check() {
+        let candidate = crate::repo::root().join("verification/image/candidate");
+        if candidate.exists() {
+            let text = fs::read_to_string(candidate.join("toolchain.json")).expect("a manifest");
+            let manifest = parse(&text).expect("the manifest of the candidate parses");
+            let path = manifest.aeneas.patch.strip_prefix("verification/");
+            let patch = fs::read(candidate.join(path.expect("a path of the pins")));
+            let checked = check_candidate(&text, &patch.expect("its patch"), COMMITTED);
+            assert_eq!(checked, Ok(()));
+        }
+    }
+
+    #[test]
+    fn a_candidate_with_its_patch_that_is_not_in_force_passes() {
+        assert_eq!(check_candidate(FIXTURE, PATCH, COMMITTED), Ok(()));
+    }
+
+    #[test]
+    fn a_candidate_with_another_patch_than_it_pins_fails() {
+        let problem = check_candidate(FIXTURE, b"patch fixture, edited\n", COMMITTED);
+        let problem = problem.expect_err("another digest");
+        assert!(problem.contains("fixture.patch has SHA-256"), "{problem}");
+    }
+
+    #[test]
+    fn a_candidate_that_is_in_force_fails_in_any_layout_and_of_any_origin() {
+        for in_force in [
+            FIXTURE.to_string(),
+            format!("{FIXTURE}\n"),
+            FIXTURE.replace("\": ", "\" : "),
+            FIXTURE.replace("\"patch\":", "\"patch_origin\": {}, \"patch\":"),
+        ] {
+            let problem = check_candidate(FIXTURE, PATCH, &in_force);
+            let problem = problem.expect_err("the same pins");
+            assert_eq!(problem, "the candidate pins what is in force");
+        }
+    }
+
+    /// The step after the checkout, the first step, in the job `job` of
+    /// `workflow`.
+    fn step_after_the_checkout(workflow: &str, job: &str) -> Yaml {
+        let document = &YamlLoader::load_from_str(workflow).expect("a workflow is YAML")[0];
+        let steps = &document["jobs"][job]["steps"];
+        let checkout = steps[0]["uses"].as_str().expect("an action");
+        assert!(checkout.starts_with("actions/checkout@"), "{checkout}");
+        steps[1].clone()
+    }
+
+    #[test]
+    fn both_image_workflows_take_a_candidate_before_they_read_a_pin() {
+        let build = include_str!("../../../.github/workflows/formal-image-build.yml");
+        let publish = include_str!("../../../.github/workflows/formal-image-publish.yml");
+        let step = step_after_the_checkout(build, "build");
+        assert_eq!(step["name"].as_str(), Some("Take the candidate pins"));
+        assert_eq!(step, step_after_the_checkout(publish, "publish"));
+        let script = step["run"].as_str().expect("a script");
+        let scratch = Scratch::temporary("candidate");
+        let read = |path: &str| fs::read_to_string(scratch.0.join(path)).expect("a pin");
+        let pins = ["toolchain.json", "tooling/fixture.patch"];
+        for pin in pins {
+            scratch.write(&format!("verification/{pin}"), "in force");
+        }
+        bash(&scratch.0, script).expect("no candidate");
+        assert_eq!(read("verification/toolchain.json"), "in force");
+        for pin in pins {
+            scratch.write(&format!("verification/image/candidate/{pin}"), pin);
+        }
+        bash(&scratch.0, script).expect("a candidate");
+        assert_eq!(pins.map(|pin| read(&format!("verification/{pin}"))), pins);
+    }
+
+    /// Runs `script` in `dir` with the options that the image build gives to
+    /// bash; its standard error when it fails.
+    fn bash(dir: &Path, script: &str) -> Result<(), String> {
+        let output = std::process::Command::new("bash")
+            .args(["--noprofile", "--norc", "-euo", "pipefail", "-c", script])
+            .current_dir(dir)
+            .env("GITHUB_STEP_SUMMARY", "/dev/null")
+            .output()
+            .expect("bash runs");
+        let stderr = String::from_utf8_lossy(&output.stderr).into_owned();
+        output.status.success().then_some(()).ok_or(stderr)
+    }
+
+    /// The texts that `pad_hashes` of the recipe leaves in hash files with
+    /// the texts `hashes`, or its standard error when it fails.
+    fn padded(hashes: &[&str]) -> Result<Vec<String>, String> {
+        let recipe = include_str!("../../../verification/image/recipe.sh");
+        let scratch = Scratch::temporary("hashes");
+        let names = Vec::from_iter((0..hashes.len()).map(|at| format!("lib/{at}.olean.hash")));
+        for (name, hash) in names.iter().zip(hashes) {
+            scratch.write(name, hash);
+        }
+        bash(&scratch.0, &format!("{recipe}\npad_hashes ."))?;
+        let read = |name| fs::read_to_string(scratch.0.join(name)).expect("a hash file");
+        Ok(names.iter().map(read).collect())
+    }
+
+    /// A hash with a letter, which `leantar` keeps whole.
+    const WHOLE_HASH: &str = "0202189694898e25";
+
+    #[test]
+    fn the_recipe_restores_the_leading_zeros_of_a_decimal_hash() {
+        let hashes = padded(&["202189694898125", "0", WHOLE_HASH]);
+        let expected = ["0202189694898125", "0000000000000000", WHOLE_HASH];
+        assert_eq!(hashes.expect("padded"), expected);
+    }
+
+    /// The checks of the built image pass without the zeros.
+    #[test]
+    fn the_image_restores_the_zeros_of_the_library_that_it_builds() {
+        let dockerfile = include_str!("../../../verification/image/Dockerfile");
+        let steps = "    lake build Aeneas; \\\n    pad_hashes /opt/krepi-formal/backend; \\\n";
+        assert!(dockerfile.contains(steps));
+    }
+
+    #[test]
+    fn the_recipe_refuses_every_other_hash_file_and_their_absence() {
+        for refused in ["", "0123", "12345\n", "20218e", "00202189694898125"] {
+            let problem = padded(&[WHOLE_HASH, refused]).expect_err(refused);
+            let holds = format!("holds `{}`", refused.trim_end());
+            assert!(problem.contains(&holds), "{problem}");
+        }
+        let problem = padded(&["202189694898125\n"]).expect_err("16 bytes, 15 digits");
+        assert!(problem.starts_with("0 of 1 hash files"), "{problem}");
+        let problem = padded(&[]).expect_err("no hash file");
+        assert!(problem.starts_with("0 of 0 hash files"), "{problem}");
+    }
+
     /// The repository root that the environment tests resolve a relative
     /// prefix against.
     const ROOT: &str = "/work/repo";
@@ -1503,7 +1659,7 @@ mod tests {
     const PIN: &str = include_str!("../../../verification/image-pin.json");
 
     /// The reference of the committed pin, the image that main published.
-    const PINNED: &str = "ghcr.io/casxi-lab/krepi-formal@sha256:cd3bd69b780538593e4cfe247c45145d82a0c351048bcc21882062537300f013";
+    const PINNED: &str = "ghcr.io/casxi-lab/krepi-formal@sha256:a8a4b903a5a388407a4c04b9fc8ba87fe16c67607a4e70c5971c28d5548b01fb";
 
     /// The version manifest of the pinned image.
     const VERSIONS: &str = include_str!("fixtures/image/versions.json");
@@ -1517,7 +1673,7 @@ mod tests {
 
     #[test]
     fn an_image_pin_without_its_schema_repository_digest_or_commit_is_rejected() {
-        let digest = "sha256:cd3bd69b780538593e4cfe247c45145d82a0c351048bcc21882062537300f013";
+        let digest = "sha256:a8a4b903a5a388407a4c04b9fc8ba87fe16c67607a4e70c5971c28d5548b01fb";
         for (from, to) in [
             ("\"schema\": 1", "\"schema\": 2"),
             ("\"schema\": 1,", ""),
@@ -1526,8 +1682,8 @@ mod tests {
             ("ghcr.io/casxi-lab/krepi-formal", ""),
             (digest, &digest[7..]),
             (digest, &digest[..70]),
-            (digest, &digest.replace("cd3b", "CD3B")),
-            ("08316d310722d8277604a38e2608d4c9497866fe", "08316d3"),
+            (digest, &digest.replace("a8a4b9", "A8A4B9")),
+            ("a7007e677b34849b25997dc9927bc647cc4fac05", "a7007e6"),
             ("\"revision\"", "\"commit\""),
         ] {
             let text = PIN.replace(from, to);
@@ -1557,7 +1713,7 @@ mod tests {
 
     #[test]
     fn the_published_version_manifest_agrees_with_the_committed_manifest() {
-        let digest = "8b5e39cb407d4d8f5cf7fd29d0485e43a439276ea6e3808a60e24f4c196a24e6";
+        let digest = "2899f25e6db7ed595e8a842410cf4a2c5b46ce14b5ac7a7e0b4218f1ab6948e7";
         assert_eq!(sha256(VERSIONS.as_bytes()), digest);
         let (found, problems) = image_problems(Some(VERSIONS), COMMITTED);
         assert_eq!(problems, Vec::<String>::new());

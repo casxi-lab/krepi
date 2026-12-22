@@ -26,8 +26,8 @@ device-tree, page-tables, objects, context, budget-ledger and capabilities
 components, with their statements, all proved, and that of the ipc
 component, with its planned statements. The last three each have a planned
 target, `budget-ledger`, `capabilities` and `ipc`: the code of the first
-exists, its target extracts it and planned statements state its refinement,
-and the roots of the other two do not exist yet
+two exists and their targets extract it, planned statements state the
+refinement of the first, and the roots of the last do not exist yet
 ([specifications](#specifications)). The planned target
 `address-space` extracts the code of the address-space component, which
 has no specification yet. Four formal targets, `fdt`, `page-tables`,
@@ -348,9 +348,16 @@ tool checks have accepted, Charon's with its submodules. The steps
 Two kinds of download have no pin of their own. Cargo fetches the crates that
 Charon uses from crates.io and Git and checks them against the checksums and
 commits of Charon's `Cargo.lock`. `lake exe cache get` takes Mathlib's build
-cache, and the `leantar` tool that unpacks it, from Mathlib's cache service
-for the Mathlib commit of the pinned Lake lock, and Lake clones the packages
-of the lock at the commits that it names.
+cache from Mathlib's cache service for the Mathlib commit of the pinned Lake
+lock, and Lake clones the packages of the lock at the commits that it names.
+
+The `leantar` of the Lean toolchain unpacks the cache. It writes a hash whose
+16 digits are all decimal without its leading zeros. Lake accepts a hash of
+16 digits only: it computes any other again and writes the file, so a build
+that needs such a module fails for a user who cannot write the installation.
+After the build of the library, `pad_hashes` of the recipe restores the
+zeros. It fails the image build when any other hash file holds anything but
+16 hexadecimal digits, and when there is no hash file.
 
 The final stage holds the tools only, below `/opt/krepi-formal`:
 
@@ -408,7 +415,7 @@ It has schema 1:
 | `schema` | `1` |
 | `repository` | The repository of the image in the registry, without a tag or a digest |
 | `digest` | The digest of the image: `sha256:` and 64 lowercase hexadecimal digits |
-| `revision` | The commit of `main` from which `formal image publish` built and published the image, for readers; nothing checks it |
+| `revision` | The commit of `main` from which `formal image publish` built and published the image, for readers; nothing checks it. Where that commit has a candidate, the image has the pins of the candidate and not those of its `verification/toolchain.json` ([changing a tool](#changing-a-tool)) |
 
 The file lies outside `verification/image/` and the other paths that start
 the image workflows, so changing it builds and publishes no image, and the
@@ -522,10 +529,14 @@ variables; a test keeps the two lists equal.
 ### Changing a tool
 
 A change of a tool version, of the patch or of the image recipe takes two
-pull requests:
+pull requests. Where it keeps the Rust nightly, Lean and the Lake lock:
 
-1. The first changes `verification/toolchain.json`, `verification/tooling/`
-   or `verification/image/`. The workflow `formal image build` builds the
+1. The first adds the new pins beside those in force as a candidate, the
+   directory `verification/image/candidate/`: a whole tool manifest,
+   `toolchain.json`, and the patch that the manifest names, both at the
+   paths that they have below `verification/`. The first also changes the
+   recipe in `verification/image/` where needed; a change of the recipe
+   alone needs no candidate. The workflow `formal image build` builds the
    image on the pull request without publishing it. Where the change alters
    the opam switch, the `linux-aarch64` column's `switch_export_sha256` is
    `null` for the first build and takes `opam.switch_export_sha256` from the
@@ -534,17 +545,38 @@ pull requests:
    again from `main`, publishes it as
    `ghcr.io/casxi-lab/krepi-formal:<commit>` and prints its digest. It
    refuses to run while `switch_export_sha256` of `linux-aarch64` is `null`.
-2. The second pins that digest: it sets `digest` and `revision` of
+2. The second moves the files of the candidate to
+   `verification/toolchain.json` and `verification/tooling/`, which leaves
+   no candidate, and pins the image: it sets `digest` and `revision` of
    `verification/image-pin.json` and the reference in `IMAGE` of
-   `.github/workflows/formal.yml` together, as the `workflows` step requires
-   ([image pin](#image-pin)), and starts no image workflow. The CI job of
-   the gate on its pull request, which the label `full-check` starts, is
-   the first run of the new image ([CI job](#ci-job)).
+   `formal.yml`, `formal-measure.yml` and `formal-calibration.yml`, as the
+   `workflows` step requires ([image pin](#image-pin)), and replaces
+   `versions.json` in `xtask/src/formal/fixtures/image/`. The CI job of the
+   gate on its pull request, which the label `full-check` starts, is the
+   first run of the new image ([CI job](#ci-job)). Moving a candidate runs
+   the image workflows again; no pin names the image that is then published.
 
-When the first changes a version or digest that the gate compares with the
-image ([image pin](#image-pin)), the CI job of the gate still runs the image
-of the old pin, so the gate stops as a tool failure on that pull request and
-on every run of `main` until the second is merged. Once the second is
+Both image workflows copy a candidate over the pins in force before they
+read any pin. A unit test holds the candidate of a commit against the
+SHA-256 of its patch and the [tool checks](#tool-checks) that need no
+checkout. It also fails when the manifest in force is the same but for
+`patch_origin`, as it is where the second pull request leaves the candidate
+behind. Until the second is merged, the manifest, the patch and the pin in
+force describe the image that the gate runs, so the gate works on `main` and
+on every pull request, the first one included.
+
+A change of the Rust nightly, of Lean or of the Lake lock has no candidate:
+the image workflows check the built image with
+`verification/image/non-root-check.sh`, whose nightly a test ties to the
+manifest in force, and with the Lake project files of `verification/`, which
+name the Lean and the packages in force. Its first pull request changes
+`verification/toolchain.json` and, where needed, `verification/tooling/`,
+that check and the Lake project files themselves. The CI job of the gate
+still runs the image of the old pin and compares it with the new manifest
+([image pin](#image-pin)), so the gate stops as a tool failure on that pull
+request and on every run of `main` until the second is merged.
+
+Once the second pull request of a change, with or without a candidate, is
 merged, a pull request runs the workflow of its merge with `main`, and so
 the new image, while the gate compares that image with the pin of the pull
 request's head: on every open pull request that does not yet contain the
@@ -552,8 +584,9 @@ second, the gate stops as a tool failure, `image: the snapshot pins no
 image or another than the job's`, until the pull request is updated from
 `main`. The same failure names a pin that is missing or cannot be read.
 
-The two image workflows run only for changes to these paths or to the two
-workflows.
+The two image workflows run only for changes to
+`verification/toolchain.json`, `verification/tooling/`,
+`verification/image/`, a candidate included, or the two workflows.
 The publish workflow runs only on pushes to `main`, and its job alone may
 write packages; a pull request never publishes an image. Both run every
 step with `bash -eo pipefail`. Before the image build, both run the tool
@@ -750,7 +783,9 @@ measurement, whose least available space and largest Docker root, which its
 summary calls those of the build, cover the probe and the parts too; and
 the record of the job, the event, the receipts and the logs of its parts.
 
-The canary leaves out the notice check of the image workflows, which does
+The canary leaves out the step of the image workflows that copies a
+candidate, since it derives its manifest from the pins in force. It also
+leaves out the notice check of the two image workflows, which does
 not depend on the tools, and `verification/image/non-root-check.sh`,
 which is written for the committed nightly; the probe and the gate's check
 of the image cover what the gate needs. The build takes Mathlib's build
@@ -4077,10 +4112,10 @@ host tests wrote. The two sides are independent: the host tests run the
 code, the replay runs the specification, and both answer the vectors that
 the legacy tree froze
 ([independent evidence](conventions/testing.md#independent-evidence)). The
-contracts of the device-tree, page-tables, objects, context and
-budget-ledger components name their vector files and their replay modules,
-and those of the address-space, capabilities and ipc components name their
-vector files and no replay yet.
+contracts of the device-tree, page-tables, objects, context, budget-ledger
+and capabilities components name their vector files and their replay
+modules, and those of the address-space and ipc components name their vector
+files and no replay yet.
 
 ### Contract block
 
@@ -4938,7 +4973,14 @@ the C layout, built, read and written by constant index
 (`saved-context-frame`), and a check by `?` before writes by constant
 index (`try-then-indexed-writes`), and that of the budget ledger: a count
 scaled by a rate in `u128` and narrowed after a comparison
-(`u128-scaled-conversion`). Some constructs that
+(`u128-scaled-conversion`), and those of the capability tables: the walk of
+links between the entries of several tables on their shared slice
+(`link-walk-through-tables`), a loop that holds the table itself by `&`,
+which the tools reject (`shared-table-loop`), a plan and the results of its
+staged keys in the place of branches (`staged-plan-results`), a record
+packed into the words of its storage (`record-in-words`) and the calls of a
+method for the places of a plan, written out in place of a loop, with the
+result of each passed to the next (`chained-plan-steps`). Some constructs that
 the prototype used, such as `Iterator::any` and `flatten`, do not translate
 into code that a proof can rely on; the
 [provable Rust subset](conventions/provable-subset.md) lists them with the

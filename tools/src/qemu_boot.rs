@@ -934,7 +934,7 @@ pub const CASES: [Case; 22] = [
     },
     Case {
         name: "budget-schedule",
-        criterion: "The test image that runs three threads at EL0, of the classes control, interactive and background, each with the cap of its class as its budget, all spinning, schedules them by the budget ledger and the scheduler of the per-CPU record for four whole periods: a thread whose budget is exhausted is not chosen and does not run before the boundary that replenishes it and runs after it; the control thread, replenished at the end of a period, runs at the timer interrupt that stops the interactive thread there; under that full load the control thread runs first in every period, on its whole credit; the nested lend of the record is refused, and the boot stack stays within 48 KiB",
+        criterion: "The test image that runs three threads at EL0, of the classes control, interactive and background, each with the cap of its class as its budget, all spinning, schedules them by the budget ledger and the scheduler of the per-CPU record until it has judged four whole periods: a thread whose budget is exhausted is not chosen and does not run before the boundary that replenishes it and runs after it; the control thread, replenished at the end of a period, runs at the timer interrupt that then stops a thread of a lower class; under that full load the control thread runs first in each judged period, on its whole credit; the nested lend of the record is refused, and the boot stack stays within 48 KiB",
         image: Image::Test("budget-schedule"),
         machine: Machine::Virt,
         runs: 1,

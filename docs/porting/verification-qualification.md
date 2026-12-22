@@ -102,6 +102,12 @@ New in krepi, and not taken from the CAS project:
   `u128` arithmetic of the
   [code shapes](../domains/scheduling/budget-ledger/proof.md#code-shapes)
   of the budget-ledger module;
+- the 5 cases after `u128-scaled-conversion` in `cases.json` and their
+  modules at the end of `src/lib.rs`: `link-walk-through-tables`,
+  `staged-plan-results`, `record-in-words` and `chained-plan-steps`, which
+  record [code shapes](../domains/objects-capabilities/capabilities/proof.md#code-shapes)
+  of the capabilities module, and `shared-table-loop`, which records the
+  construct in whose place the first of them stands;
 - the reviewed external types of `r7-private-enum`,
   `verification/externals/Qual/R7PrivateEnum/TypesExternal.lean`;
 - the definitions in `verification/Krepi/Qualification/Models/`
@@ -183,11 +189,15 @@ New in krepi, and not taken from the CAS project:
 - The module of the budget-ledger case is appended after
   `try_then_indexed_writes`: `u128_scaled_conversion`. It defines the
   constants it uses.
+- The 5 modules of the capabilities cases are appended after
+  `u128_scaled_conversion`: `link_walk_through_tables`,
+  `shared_table_loop`, `staged_plan_results`, `record_in_words` and
+  `chained_plan_steps`. Each defines the types it uses.
 
 ### The cases
 
 `cases.json` keeps schema 1 and the formatting of the CAS project. Its
-cases are the 103 kept cases in the order of the CAS project, then the 48
+cases are the 103 kept cases in the order of the CAS project, then the 53
 new ones. In the CAS project the kept cases are 67 translated, 28 rejected and
 8 ill-typed (5 with their type errors in `Funs.lean`, 3 in `Types.lean`); 4
 have `opaque`, 2 `loop_sources`, 3 `models` and 3 `proof`. After the
@@ -221,17 +231,18 @@ of its own:
 | `r3-iterator-flatten` | Ill-typed in `Funs.lean`: the library has no `flatten` in its `Iterator` |
 | `r4-closure-callback` | Translated, without external items: the library defines `Result::map_err` |
 | `r5-stop-path-borrow-join` | Translated, without external items |
-| `r6-same-enum-name` | Ill-typed in `Check.lean`: the two `Discriminant` instances `instDiscriminantErrorIsize` cannot be imported together |
+| `r6-same-enum-name` | Translated, without external items, and the two parts can be imported together; before a change of the reviewed patch, ill-typed in `Check.lean` ([below](#the-case-r6-same-enum-name)) |
 | `r7-private-enum` | Ill-typed in `TypesExternal.lean`: the `discriminant` attribute rejects the private enumeration with `invalid scope` |
 
 The other new cases record shapes of the device-tree, page-table,
-object-table, context and budget-ledger modules and constructs that the
-tools reject in them. Their expectations are what the same tools gave on
-`darwin-arm64` for the extraction with the arguments of the gate: the
-diagnostics, the external items and the loops. The qualification of the
-gate is the first to build the generated code of the device-tree cases that
-are translated; that of each page-table case, of each object-table case
-that is translated, of each context case and of the budget-ledger case also
+object-table, context, budget-ledger and capabilities modules and
+constructs that the tools reject in them. Their expectations are what the
+same tools gave on `darwin-arm64` for the extraction with the arguments of
+the gate: the diagnostics, the external items and the loops. The
+qualification of the gate is the first to build the generated code of the
+device-tree cases that are translated; that of each page-table case, of each
+object-table case that is translated, of each context case, of the
+budget-ledger case and of each capabilities case that is translated also
 built with `lake build --wfail` on `darwin-arm64`.
 
 | Case | Shape | Expectation |
@@ -275,6 +286,11 @@ built with `lake build --wfail` on `darwin-arm64`.
 | `saved-context-frame` | The saved user context as a frame of 816 bytes with `#[repr(C, align(16))]`: a `Copy` structure whose fields are 31 `u64` registers, five `u64` words, 32 `u128` registers and two `u64` words, in that order, with constant assertions of its size, its alignment and the offset of each field; built from its arguments with repeat expressions of `u64` and `u128` zeros and two constants, read through an element of 128 bits and a word, and written through `&mut` at two constant indices. Its `start_from` names its three functions, as a kernel target names its roots, so the tools do not translate the assertions, which the compiler checks | Translated, without external items or loops |
 | `try-then-indexed-writes` | A method by `&mut self` that calls a check by `&self`, which returns `Result` with an enumeration of errors, with `?` before its first write and then writes the words of an array taken by value to three constant indices of an array field, as a write entry of the saved user context writes the results of a call after `validate`; a refused call returns the error and leaves the structure as it was | Translated, without external items or loops |
 | `u128-scaled-conversion` | A count of 64 bits scaled by a rate of 64 bits in `u128`, as the budget ledger converts a platform parameter in microseconds into ticks of the counter: both widened with `as u128`, multiplied and divided by a `u128` constant, rounded down, or up by adding the divisor less one before the division; the result compared with a constant of `u64::MAX` widened with `as u128` and narrowed with `as u64` after the comparison | Translated, without external items or loops |
+| `link-walk-through-tables` | The walk of the links between the entries of several tables that lie in one slice, as the capability tables find the live ancestors of an entry: entries without a branch take a table that holds a `&'a mut` slice by `&` and pass the slice, reborrowed shared, with the number of the slots of a table in a `Copy` structure by value; the functions that take that structure place a link by `process * slots + slot`, read its entry from the copy of a buffer taken by `&` when it holds one and from the slice otherwise, and walk the links of an array by index loops, one with a return at the first marked entry and one that gathers the live links in an array with their number | Translated, without external items; the loops of its two walks |
+| `shared-table-loop` | A loop of a function that takes a table that holds a `&'a mut` slice by `&`, each turn of which reads an element through a method that takes the table by `&` and has no branch; in `link-walk-through-tables` the function that loops takes the slice, reborrowed shared | Rejected: `Joining region abstractions containing shared loans whose shared value contains borrows is not supported yet` in that function; no external items or loops |
+| `staged-plan-results` | A plan in the place of branches, as the write entries of the capability tables take the object table by `&` beside the write-set buffer by `&mut`: a method by `&mut self` without a branch takes the `Result` of the checks, a plan or an error, from a function, derives an array of keys from it by a `match` through `&Result`, stages each key by its constant index in an array literal of calls that return `Result`, and lends the plan and the slice of results, with a field of `self` by `&mut`, to a function that returns the error of the plan, walks the results with `?` in a loop and then writes the copies | Translated, without external items; the loop over the results |
+| `record-in-words` | A record in the words of its storage, as an entry of a capability table lies in the words that the object table holds: two bytes packed into a word with `<<` and `\|` and taken out with `>>` and `as u8`, a field narrower than a word widened and narrowed with `as`, an array of references written and read by index loops at places computed from constants, through helpers that take the array of words by `&` and by `&mut`, and one reference replaced in a storage structure taken by `&mut` | Translated, without external items; the loops that write and read the references |
+| `chained-plan-steps` | The places of a plan carried out one after another in place of a loop, as a step of a revocation of the capability tables makes its deletions: a method by `&mut self` without a branch, which takes a table that holds a `&'a mut` slice by `&`, calls another one for each of three places, and the `Result` of each call goes by value into the function that gives the next place, which takes the plan by `&Result` and returns an error of the call before with `?`; the method of a place lends the place to a function that matches it through `&Result<Option<_>, _>` with the nested pattern `Ok(Some(_))` and with arms for `Ok(None)` and `Err(_)`, which return | Translated, without external items or loops |
 
 `r6-same-enum-name` has a form that no case of the CAS project has: its
 `start_from` is empty and its `parts` list two modules, each with its own
@@ -355,11 +371,14 @@ neither the port of the crate nor the host causes the changes. The old side
 ran the release build of Aeneas `d119a47` without the patch; the CAS
 project pins the patched build (its tool installation and
 `verification/tooling/` at `f2d2fba`), and the release build reproduces all
-103 of its expectations. The pinned side carries the reviewed patch,
+103 of its expectations. The pinned side carried the reviewed patch with
+the SHA-256 `9656c257a42a96af3b7f1660315b2f3c27212b86bb3fc1a332f127b068d04456`,
 which changes only the Lean translation of `Option<&mut T>::unwrap`, called
 by none of the 27 cases, and the uniqueness of generated Lean names, on
 which no compared field depends except the loop sources of `division-walk`,
-unchanged.
+unchanged. The patch in force also names the `Discriminant` instance of an
+enumeration, which changes none of the 27
+([below](#the-case-r6-same-enum-name)).
 
 Where a change of the tools that explains a case was found, its entry names
 it. A commit whose diff adds the new message or the library model, or a
@@ -523,6 +542,39 @@ and the 4 loop sources of `division-walk` are the same. Aeneas `ae18927b`
 (`backends/lean/Aeneas/Std/Core/Borrow.lean:17`), and maps the Rust function
 to it (`src/extract/ExtractBuiltinLean.ml:402`), so the generated code uses
 `core.borrow.Borrow.Blanket` from the library.
+
+#### The case `r6-same-enum-name`
+
+This case is new in krepi and none of the 27. A change of the reviewed patch
+changed its result; the commits of Charon, Aeneas and Lean are the same.
+
+It expected `ill-typed`, with the error in `Check.lean`, the module that
+imports its two parts, each of which has an enumeration `Error`. The
+attribute `discriminant` of the Aeneas library declared the instance of
+`Discriminant` without a name
+(`backends/lean/Aeneas/Data/Discriminant.lean:133`), so Lean named it at the
+root after the last component of the path, `instDiscriminantErrorIsize` in
+both parts, and the second import failed. The third change that the header
+of the patch lists names it `<enumeration>.instDiscriminant`, inside the
+namespace of the part, so the case expects `translated`.
+
+The evidence is a controlled comparison of two runs of the qualification on
+`linux-aarch64`: on the tree of `a7007e6` in the image with the patch
+`9656c257`, and on the tree of `7b917a7` in the image with the patch
+`75929e7b`, which adds that third change. Of the crate and its 155 cases, the
+second tree changes this expectation alone, so neither the host nor the
+crate explains the change:
+
+- the generated files, the diagnostics, the external items and the loops of
+  all 155 cases are the same;
+- the build of `Check.lean` of `r6-same-enum-name` passes instead of failing,
+  and the result of the other 154 cases is the same.
+
+The 13 generated files of the targets `fdt`, `page-tables`, `objects`,
+`context`, `budget-ledger` and `address-space`, extracted from the tree of
+`5303cd9`, are byte for byte the same with both patches. Those of `objects`
+and `budget-ledger`, which both extract 7 enumerations of the objects
+component, can be imported together only with the new patch.
 
 ## Behaviour changes
 

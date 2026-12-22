@@ -23,13 +23,12 @@
 # Mathlib commit, check the opam switch against its pinned export once that
 # is pinned, and fail when a third-party notice is missing. Two downloads
 # have no pin of their own: Cargo checks the crates against the checksums of
-# Charon's Cargo.lock, and `lake exe cache get` takes Mathlib's build cache,
-# with its `leantar` tool, from Mathlib's cache service by the pinned Lake
-# lock. The image holds the versions it observed in
-# /opt/krepi-formal/versions.json. Everything below /opt/krepi-formal belongs
-# to root; every user can read it and search its directories, and no user but
-# root can write it, so that the tools run as another user and cannot change
-# it.
+# Charon's Cargo.lock, and `lake exe cache get` takes Mathlib's build cache
+# from Mathlib's cache service by the pinned Lake lock. The image holds the
+# versions it observed in /opt/krepi-formal/versions.json. Everything below
+# /opt/krepi-formal belongs to root; every user can read it and search its
+# directories, and no user but root can write it, so that the tools run as
+# another user and cannot change it.
 
 ARG BASE=ubuntu:noble-20261024.1@sha256:fe81560990fae86dc4743202b2cb4d3df98d0bcf949173cecef15ce1127ef852
 
@@ -284,8 +283,9 @@ RUN source /pins/recipe.sh; \
 
 # The Aeneas Lean library, built with Mathlib from the Mathlib cache.
 # `lake exe cache get` unpacks the build outputs of Mathlib and of the
-# packages it depends on readable by their owner only; the build makes them
-# readable by all.
+# packages it depends on readable by their owner only, and some of their hash
+# files without their leading zeros; the build restores the zeros and makes
+# the outputs readable by all.
 FROM lean AS backend
 COPY --from=aeneas-source /src/aeneas/backends/lean /opt/krepi-formal/backend
 WORKDIR /opt/krepi-formal/backend
@@ -295,6 +295,7 @@ RUN source /pins/recipe.sh; \
     mathlib=$(pin .aeneas.mathlib_commit); \
     lake exe cache get; \
     lake build Aeneas; \
+    pad_hashes /opt/krepi-formal/backend; \
     rm -rf /root/.cache; \
     check_sha256 lake-manifest.json "$lock_sha256"; \
     at_commit .lake/packages/mathlib "$mathlib"; \

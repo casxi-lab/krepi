@@ -1312,19 +1312,26 @@ or background, whose budget is the cap of its class; each thread spins at
 EL0 and makes no call. The image writes the per-CPU record with
 `percpu::install`, the platform parameters of the board, the counter
 frequency and the virtual count as the epoch, spawns the three threads with
-`scheduling_rig::spawn` in one lend of the record, and schedules them for
-four whole periods of replenishment: it arms the virtual timer at the
-deadline that `scheduling_rig::choose` gives and enters the thread chosen,
-calls `scheduling_rig::preempt` and then `choose` at a timer interrupt at
-or after that deadline, and, while the CPU is idle, waits for the
-interrupt at its wake time. It starts at the point of a period at which
-the control thread has run on its budget and the interactive thread runs
-at the end of the period, so that the end of a period stops a dispatch of
-a lower class in every run. The image keeps a model of the budget records
-by the rules of the budget-ledger contract, with the parameters converted
-to ticks as `Ledger::new` converts them, and judges each check by the
-period boundaries and the parameters of the board, with no time
-threshold. Its five self-checks:
+`scheduling_rig::spawn` in one lend of the record, and schedules them until
+it has judged four whole periods of replenishment: it arms the virtual
+timer at the deadline that `scheduling_rig::choose` gives and enters the
+thread chosen, calls `scheduling_rig::preempt` and then `choose` at a timer
+interrupt at or after that deadline, and, while the CPU is idle, waits for
+the interrupt at its wake time. It starts at the point of a period at which
+the control thread has run on its budget and the interactive thread runs at
+the end of the period, so that the end of a period stops a dispatch of
+a lower class, and starts again in a later period while the run lacks the
+interrupt or the deadline that `preemption` requires. The image keeps a
+model of the budget records by the rules of the budget-ledger contract,
+with the parameters converted to ticks as `Ledger::new` converts them, and
+judges each check by the period boundaries and the parameters of the board,
+with no time threshold. An interrupt that the host delivers late extends
+the dispatch that it stops, and the contract charges it in full, so a
+thread may lack credit in the next period and a period may leave no idle
+CPU: the image judges a whole period when the model gives each thread
+credit at its first `choose` and the CPU is idle in it, and it ends at the
+latest 100 whole periods after the period of its first start. Its five
+self-checks:
 
 - `per-cpu`: a call of `enter_masked` within a lend of the record gives
   none, and every other lend gives the record;
@@ -1333,14 +1340,19 @@ threshold. Its five self-checks:
   as its wake time; each entry from EL0 finds the `TTBR0_EL1` of the thread
   of the dispatch; and each of the three threads is passed over without
   credit and chosen again in a later period;
-- `preemption`: after a timer interrupt at the end of a period that stops
-  the interactive or the background thread, the control thread, which had
-  no credit when that dispatch started, is chosen; every interrupt is the
-  timer's; and every call of `preempt` and `choose` passes;
+- `preemption`: after a timer interrupt that stops the interactive or the
+  background thread in a later period than that of the start of its
+  dispatch, the control thread, which had no credit at that start, is
+  chosen when the model gives it credit, and the run has such an interrupt
+  (bit 0); every interrupt is the timer's (bit 1); every call of `preempt`
+  and `choose` passes (bit 2); and no dispatch has a deadline later than
+  the end of the period of its start, and one has that end as its deadline
+  (bit 3);
 - `control-reserve`: no other thread is chosen and the CPU is not idle
-  while the model gives the control thread credit, and in each whole period
-  the control thread is chosen first and runs until its credit ends, and
-  the interactive and the background thread each run after it;
+  while the model gives the control thread credit (bit 0); in each judged
+  period the control thread is chosen first and runs until its credit ends,
+  and the interactive and the background thread each run after it (bit 1);
+  and the image judged at least four periods (bit 2);
 - `stack-depth`: the boot stack held at most 48 KiB. The cold entry clears
   the whole stack, so after the periods the lowest word of the stack that
   is not zero marks the deepest point that a frame wrote since the boot,
@@ -1470,7 +1482,8 @@ Mathlib commit and the host columns
 in the `test` step above. Two more workflows run it, each for a change of
 the tool manifest, the patches, the image recipe or the image check below
 `verification/image/` or the two workflows themselves, on a GitHub-hosted
-`ubuntu-24.04-arm` runner: `formal image build`
+`ubuntu-24.04-arm` runner, with the pins of `verification/image/candidate/`
+in place of those in force where the commit has them: `formal image build`
 (`.github/workflows/formal-image-build.yml`) on every pull request to
 `main`, which then checks that a missing license notice fails the image
 build, builds the image of the proof tools without publishing it and checks
