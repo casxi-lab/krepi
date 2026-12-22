@@ -220,10 +220,15 @@ of the platform ([processes](#processes-posix-and-linux-compatibility)).
 - **Generations.** Inside the kernel, objects refer to each other by pool,
   slot and generation; pools are fixed at boot, and their numbers are never
   reused. Every slot of a pool or of a capability table has a generation
-  that increases by one each time the slot is freed. A slot whose generation
-  reaches its maximum retires and is not allocated again before the next
-  boot. Generations never wrap, so a stale handle or reference never matches
-  again. The generations in internal references are 64 bits wide; how a
+  that increases by one each time the slot is freed. A slot of a pool whose
+  generation reaches its maximum retires and is not allocated again before
+  the next boot. The generations of a table slot count for the process that
+  occupies the process slot of the table: a table slot that has retired
+  stays retired while that process occupies the process slot, and the next
+  process counts from the first generation again. Generations never wrap,
+  and an internal reference to a table slot also holds the generation of
+  its process, so a stale handle or reference never matches again. The
+  generations in internal references are 64 bits wide; how a
   handle divides its 64 bits between slot number and generation is left to
   the contracts. Retired slots are counted apart: free, allocated and
   retired slots add up to the capacity. ASIDs are not object identities and
@@ -267,8 +272,9 @@ of the platform ([processes](#processes-posix-and-linux-compatibility)).
   capacity and quota failures that the contract lists and the fault-injection
   points of test builds can occur; a failure discards the buffer and leaves
   the state as it was. No operation copies the whole kernel state.
-- **Revocation.** `close` drops one reference; `revoke` withdraws a grant and
-  everything derived from it in two phases. While pending, new derivations
+- **Revocation.** `close` deletes one capability and leaves those derived
+  from it; `revoke` withdraws everything derived from a capability, which
+  itself stays, in two phases. While pending, new derivations
   and operations are refused and affected execution is paused; mappings are
   then removed in bounded batches, TLB invalidation and CPU references are
   drained, and only then is revocation complete. Memory reached by DMA that
@@ -1488,9 +1494,9 @@ whose effect spans several modules, such as revocation, the release of a
 region or the destruction of a process, is composed by a module above all
 of them or by its entry in `dispatch`; each of those modules provides only
 the checks and the writes of its own part. Every item but `fdt`,
-`objects`, `address_space`, `page_tables`, `context`, `ledger`,
-`scheduler` and `scheduling_rig` is planned, and the module names differ
-from those of the other kernel crates
+`objects`, `address_space`, `page_tables`, `context`, `capabilities`,
+`ledger`, `scheduler` and `scheduling_rig` is planned, and the module names
+differ from those of the other kernel crates
 ([porting records](conventions/porting.md#porting-records)).
 From the lowest layer:
 
