@@ -3,6 +3,7 @@ module
 public import Krepi.Statements.BudgetLedger.Representation
 public import Krepi.Proofs.Objects.Refinement.BasicLemmas
 import Krepi.Proofs.BudgetLedger.StateLemmas
+import Krepi.Proofs.BudgetLedger.Refinement.ValuesLemmas
 import Mathlib.Util.CountHeartbeats
 
 /-!
@@ -19,9 +20,9 @@ means for the state of the specification and for `Frame`:
   (`LedgerWritten`: a write that reaches no record);
 - the state after a write: `stateRepr_setRecord`, `stateRepr_setClass` and
   `stateRepr_rootAdmitted`, the last update of the admission of the root;
-- `Frame` of the writes of an entry: `frame_none`, `frame_one`, `frame_two`,
-  each from `frame_append`, by which the frames of two parts of an entry
-  give that of the whole, and `frame_skip` past a write without a record;
+- `Frame` of the writes of an entry: `frame_one` and `frame_two`, each from
+  `frame_append`, by which the frames of two parts of an entry give that of
+  the whole, and `frame_skip` past a write without a record;
 - for the proofs of the entries, the same triples on a ledger that stands
   for a state: `record_at_repr_spec`, `class_at_repr_spec`,
   `class_of_repr_spec`, `set_record_repr_spec`, `set_class_repr_spec`.
@@ -44,14 +45,6 @@ theorem records_eq : ledger.RECORDS = 256#usize := by
 
 theorem stage_eq : ledger.STAGE = 64#usize := by
   unfold ledger.STAGE objects.WRITE_SET_CAPACITY; rfl
-
-/-- The amounts of 0 of the code are 0 for every class. -/
-theorem amountsOf_no_amounts : amountsOf ledger.NO_AMOUNTS = PerClass.const 0 := by
-  unfold ledger.NO_AMOUNTS; rfl
-
-/-- The cleared record of the code is the cleared record. -/
-theorem recordOf_cleared : recordOf ledger.CLEARED = Record.cleared := by
-  unfold ledger.CLEARED ledger.NO_AMOUNTS; rfl
 
 /-! ## Reading the copies -/
 
@@ -130,7 +123,7 @@ theorem record_at_spec (l : ledger.Ledger) (slot : U32) (h : Shaped l.copies) :
   all_goals
     have hix : index.val = slot.val := by rw [index_post, u32_cast_usize_val]
     try rw [← hix]
-  · rw [recordOf_cleared, readRecord_of_le l (by scalar_tac)]
+  · rw [ValuesLemmas.cleared_eq, readRecord_of_le l (by scalar_tac)]
   · have ha := atOf_index l.copies (by scalar_tac) at_post
     rw [readRecord_eq, ha, ite_eq_left (by scalar_tac), tableAt_of_lt l (by scalar_tac), r_post]
   · have ha := atOf_index l.copies (by scalar_tac) at_post
@@ -164,10 +157,6 @@ theorem count_append (p : Nat → Bool) (a b : List Nat) :
 theorem count_one (c : ledger.Copies) (i : Nat) :
     ([i].filter (atOf c · = 0)).eraseDups.length = if atOf c i = 0 then 1 else 0 := by
   by_cases h : atOf c i = 0 <;> simp [h, List.eraseDups_cons]
-
-/-- `Frame` of no write. -/
-theorem frame_none (l : ledger.Ledger) : Frame [] l l :=
-  ⟨rfl, rfl, rfl, fun _ => ⟨rfl, rfl, fun i => by simp⟩⟩
 
 /-- `Frame` of the writes of the slots `a` and then of the slots `b`: that of
 the writes of both, whether or not a slot is in both. -/
@@ -425,19 +414,13 @@ place: no unallocated holdings, and the root flag set. -/
 theorem rootAdmitted_written (l : ledger.Ledger) :
     LedgerWritten { ledgerOf l with unallocated := PerClass.const 0, rootAdmitted := true } l
       { l with copies := { l.copies with unallocated := ledger.NO_AMOUNTS, root := true } } :=
-  ⟨id, fun _ => rfl, by rw [← amountsOf_no_amounts]; rfl, frame_of_eq rfl rfl rfl rfl rfl rfl⟩
+  ⟨id, fun _ => rfl, by rw [← ValuesLemmas.no_amounts_eq]; rfl, frame_of_eq rfl rfl rfl rfl rfl rfl⟩
 
 /-! ## The state after a write -/
 
 section Repr
 
 variable {l l' : ledger.Ledger} {t : objects.ObjectTable} {s : State}
-
-/-- The epoch, the period and the caps of the state are those of the code. -/
-theorem stateRepr_period (hs : StateRepr l t s) :
-    s.ledger.epoch = word64 l.epoch ∧ s.ledger.period = word64 l.period ∧
-      s.ledger.caps = amountsOf l.caps := by
-  rw [← hs.ledger_eq]; exact ⟨rfl, rfl, rfl⟩
 
 /-- A slot below the capacity of the thread pool of the table is one of the 256
 slots. -/

@@ -3,6 +3,7 @@ module
 public import Krepi.Proofs.BudgetLedger.Refinement.ObjectsLemmas
 public import Krepi.Proofs.BudgetLedger.Refinement.CopiesLemmas
 import Krepi.Proofs.BudgetLedger.StateLemmas
+import Krepi.Proofs.BudgetLedger.Refinement.ValuesLemmas
 import Mathlib.Util.CountHeartbeats
 
 /-!
@@ -21,7 +22,7 @@ proves the functions of the code between the two components:
 - the results of the specification: `exc_ok_bind`, `exc_error_bind`,
   `exc_pure`, `exc_throw`, by which `simp` takes its function past the same
   check;
-- the keys: `slot_key_spec`, `class_key_level_spec`, `class_key_spec`,
+- the keys: `slot_key_spec`, `class_key_spec`,
   `unallocated_key_spec`, `creator_key_spec`, `target_key_spec`, each the
   key of the item that the statements number (`itemKey`), with
   `creator_reference_spec`, `target_reference_spec` and `target_class_spec`;
@@ -172,18 +173,12 @@ theorem unallocated_val : ledger.copies.UNALLOCATED.val = 3 := by
   unfold ledger.copies.slot_key
   exact (spec_ok _).2 rfl
 
-/-- `level`: the level of the class. -/
-theorem class_key_level_spec (k : ledger.Class) :
-    ledger.level k ⦃ i => i.val = (classOf k).level ⦄ := by
-  unfold ledger.level
-  cases k <;> exact (spec_ok _).2 rfl
-
 /-- `class_key`: the key of the class ledger of the class. -/
 @[step] theorem class_key_spec (k : ledger.Class) :
     ledger.copies.class_key k ⦃ wk => keyOf wk = itemKey (.classLedger (classOf k)) ⦄ := by
   unfold ledger.copies.class_key
   have hk := keys_val
-  step with class_key_level_spec k as ⟨i, hi⟩
+  step with ValuesLemmas.level_spec k as ⟨i, hi, _⟩
   have hl : (classOf k).level < 3 := by cases k <;> decide
   step*
   simp only [keyOf, itemKey]

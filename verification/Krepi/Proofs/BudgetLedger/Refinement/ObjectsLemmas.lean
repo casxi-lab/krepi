@@ -464,12 +464,6 @@ def Kept (ws ws' : objects.WriteSet) : Prop :=
 
 theorem kept_refl (ws : objects.WriteSet) : Kept ws ws := ⟨Nat.le_refl _, rfl⟩
 
-theorem kept_trans {a b c : objects.WriteSet} (h : Kept a b) (h' : Kept b c) : Kept a c := by
-  refine ⟨Nat.le_trans h.1 h'.1, ?_⟩
-  have := congrArg (List.take a.len.val) h'.2
-  rw [List.take_take, List.take_take, Nat.min_eq_left h.1] at this
-  exact this.trans h.2
-
 /-- An item written at place `len` keeps the items before it. -/
 theorem kept_push (ws : objects.WriteSet) (key : objects.WriteKey) (c : objects.WriteCopy)
     (len : Usize) (hlen : len.val = ws.len.val + 1) :

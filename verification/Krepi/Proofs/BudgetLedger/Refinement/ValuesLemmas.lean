@@ -17,10 +17,10 @@ alone, each as the refinement of its counterpart in the specification:
 - constants: `no_amounts_eq`, `cleared_eq`, `fresh_class_eq`,
   `max_loan_depth_val`;
 - fields and updates of records: `recordOf_cls` to `recordOf_pending`,
-  `recordOf_budget`, `recordOf_holding`, `recordOf_remaining`,
+  `recordOf_budget`, `recordOf_remaining`,
   `classRemaining_classLedgerOf`, and `recordOf_with_spent`,
   `recordOf_with_holdings`, `recordOf_with_cpu`, `recordOf_with_loan`;
-- the ledger: `ledgerOf_E`, `ledgerOf_P`, `ledgerOf_cap`, `ledgerOf_index`;
+- the ledger: `ledgerOf_E`, `ledgerOf_P`;
 - arithmetic and classes: `minus_spec`, `smaller_spec`, `amount_spec`,
   `level_spec`, `borrowed_effective_spec`;
 - amounts: `interactive_valid_spec`, `background_valid_spec`,
@@ -126,10 +126,6 @@ variable (r : ledger.Record)
 theorem recordOf_budget :
     (recordOf r).budget = ((amountsOf r.holdings).get (classOf r.class)).toNat := rfl
 
-/-- The holding of a class of a record of the code. -/
-theorem recordOf_holding (k : Class) :
-    (recordOf r).holding k = ((amountsOf r.holdings).get k).toNat := rfl
-
 /-- The remaining credit of a record, as `remaining` computes it. -/
 theorem recordOf_remaining :
     (recordOf r).remaining = remainingOf r.spent.val (recordOf r).budget := by
@@ -171,14 +167,6 @@ theorem ledgerOf_E : (ledgerOf l).E = l.epoch.val := word64_toNat _
 
 /-- The period, exact. -/
 theorem ledgerOf_P : (ledgerOf l).P = l.period.val := word64_toNat _
-
-/-- The cap of a class, exact. -/
-theorem ledgerOf_cap (k : Class) : (ledgerOf l).cap k = ((amountsOf l.caps).get k).toNat := rfl
-
-/-- The period index in the values of the code. -/
-theorem ledgerOf_index (t : Nat) :
-    (ledgerOf l).index t = (t - l.epoch.val) / l.period.val := by
-  rw [Ledger.index, ledgerOf_E, ledgerOf_P, periodIndex]
 
 end LedgerValues
 

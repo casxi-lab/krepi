@@ -212,7 +212,7 @@ theorem release_body_spec (owner child : objects.ObjectRef)
         replace hrest := hrest (recordOf current) (recordOf released) rfl rfl
         step as ⟨l1, hw1, hf1⟩
         step as ⟨l2, hw2, hf2⟩
-        rw [recordOf_cleared, recordOf_with_holdings, hrest, hcur, hrec, hrel] at hw2
+        rw [cleared_eq, recordOf_with_holdings, hrest, hcur, hrec, hrel] at hw2
         simp only [State.release, c2, d2, exc_ok_bind, ← hb, Bool.false_eq_true, ite_false,
           exc_pure, Except.map, writes_ok_ok, word64_toNat]
         exact ⟨⟨trivial, hw2⟩, fun _ => frame_two hf1 hf2⟩
