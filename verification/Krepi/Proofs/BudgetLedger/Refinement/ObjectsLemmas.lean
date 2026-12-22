@@ -24,9 +24,10 @@ every path, as the refinement of its counterpart in `Krepi.Spec.Objects`:
 
 The proofs are those of `Krepi.Proofs.Objects.Refinement.AccessLemmas` and
 `Krepi.Proofs.Objects.Refinement.StageLemmas` on the types of this target.
-`stage_in_spec` and `stage_spec` state more: the items that the buffer held
-stay as they were (`Kept`), their copies as values of the code, since the
-representation reads the copy of a capability entry as no copy.
+Three state more, since the representation reads the copy of a capability
+entry as no copy: `item_spec` gives the entry that a copy holds, and
+`stage_in_spec` and `stage_spec` that of an added item (`Added`) and that the
+items which the buffer held stay as they were, copies included (`Kept`).
 -/
 
 @[expose] public section
@@ -275,27 +276,84 @@ table of the view. -/
   unfold objects.table.ObjectTable.resolve
   step*
 
+/-- The capability entry that a copy holds, none for a copy of another kind. -/
+def entryOf : objects.WriteCopy → Option objects.CapabilityEntry
+  | .Entry e => some e
+  | _ => none
+
+/-- The capability entry of the item of a key in a table: that of its slot of
+the capability tables, within the capacities and the slice; none for a key of
+another kind. -/
+def entryItem (t : objects.ObjectTable) : objects.WriteKey → Option objects.CapabilityEntry
+  | .Entry p s =>
+    if p.val < t.capacities.processes.val ∧ s.val < t.capacities.capability_slots.val then
+      t.capability_tables.val[p.val * t.capacities.capability_slots.val + s.val]?
+    else none
+  | _ => none
+
+theorem entryItem_of_lt (t : objects.ObjectTable) {p s : U32}
+    (hp : p.val < t.capacities.processes.val) (hs : s.val < t.capacities.capability_slots.val) :
+    entryItem t (.Entry p s) =
+      t.capability_tables.val[p.val * t.capacities.capability_slots.val + s.val]? := by
+  simp only [entryItem, hp, hs, and_self, ↓reduceIte]
+
+theorem entryItem_of_not (t : objects.ObjectTable) {p s : U32}
+    (h : ¬ (p.val < t.capacities.processes.val ∧ s.val < t.capacities.capability_slots.val)) :
+    entryItem t (.Entry p s) = none := by
+  simp only [entryItem, h, ↓reduceIte]
+
 /-- `item` copies the slot of a slot key (none beyond its pool), the counts
-of a pool and the record of the kernel domain; for the key of another
-component its copy, a capability entry or nothing, stands for none:
-`ObjectTable.item` of the table of the view. -/
+of a pool and the record of the kernel domain, `ObjectTable.item` of the table
+of the view. The representation reads the copy of a capability entry as no
+copy, so the entry that a copy holds is stated of the code: that of the item,
+and none for a key of another kind. -/
 @[step] theorem item_spec (v : objects.table.TableView) (key : objects.WriteKey)
     (hU : Usize64) :
-    objects.table.item v key ⦃ c => copyOf c = (tableOf (viewTable v)).item (keyOf key) ⦄ := by
+    objects.table.item v key ⦃ c =>
+      copyOf c = (tableOf (viewTable v)).item (keyOf key) ∧
+        entryOf c = entryItem (viewTable v) key ⦄ := by
   unfold objects.table.item
   rcases key with _ | _ | _ | _ | ⟨p, s⟩ <;> step*
-  · simp only [ObjectTable.item, keyOf, ← o_post, ‹o = none›, Option.map_none]; rfl
-  · simp only [ObjectTable.item, keyOf, ← o_post, ‹o = some slot1›, Option.map_some]; rfl
-  · simp only [ObjectTable.item, keyOf, copyOf]
+  · refine ⟨?_, rfl⟩
+    simp only [ObjectTable.item, keyOf, ← o_post, ‹o = none›, Option.map_none]; rfl
+  · refine ⟨?_, rfl⟩
+    simp only [ObjectTable.item, keyOf, ← o_post, ‹o = some slot1›, Option.map_some]; rfl
+  · refine ⟨?_, rfl⟩
+    simp only [ObjectTable.item, keyOf, copyOf]
     subst c_post
     congr 1
     exact tableOf_counts_getElem (viewTable v) _ _ i_post _
-  · rfl
-  · rfl
-  all_goals first
-    | rfl
-    | (have := usize_entry_le hU (u32_lt p) (u32_lt v.capacities.capability_slots) (u32_lt s)
-       subst_vars; simp only [u32_cast_usize_val] at *; omega)
+  · exact ⟨rfl, rfl⟩
+  · exact ⟨rfl, rfl⟩
+  · -- the place of the entry fits a `usize`
+    have := usize_entry_le hU (u32_lt p) (u32_lt v.capacities.capability_slots) (u32_lt s)
+    subst_vars; simp only [u32_cast_usize_val] at *; omega
+  · have := usize_entry_le hU (u32_lt p) (u32_lt v.capacities.capability_slots) (u32_lt s)
+    subst_vars; simp only [u32_cast_usize_val] at *; omega
+  · -- the entry of the slot
+    have hx : index.val = p.val * v.capacities.capability_slots.val + s.val := by
+      rw [index_post, i2_post, i_post, i1_post, i3_post]; simp only [u32_cast_usize_val]
+    refine ⟨rfl, ?_⟩
+    rw [entryItem_of_lt (viewTable v) (by simp only [viewTable]; scalar_tac)
+      (by simp only [viewTable]; scalar_tac)]
+    change some ce = v.capability_tables.val[_]?
+    simp only [viewTable]
+    rw [← hx, List.getElem?_eq_getElem (by scalar_tac), ce_post]
+  · -- a place beyond the capability tables
+    have hx : index.val = p.val * v.capacities.capability_slots.val + s.val := by
+      rw [index_post, i2_post, i_post, i1_post, i3_post]; simp only [u32_cast_usize_val]
+    refine ⟨rfl, ?_⟩
+    rw [entryItem_of_lt (viewTable v) (by simp only [viewTable]; scalar_tac)
+      (by simp only [viewTable]; scalar_tac)]
+    change none = v.capability_tables.val[_]?
+    simp only [viewTable]
+    rw [← hx, List.getElem?_eq_none (by scalar_tac)]
+  · -- a slot beyond the table of the process
+    exact ⟨rfl, (entryItem_of_not (viewTable v) fun h =>
+      ‹¬s < v.capacities.capability_slots› h.2).symm⟩
+  · -- a process beyond the pool
+    exact ⟨rfl, (entryItem_of_not (viewTable v) fun h =>
+      ‹¬p < v.capacities.processes› h.1).symm⟩
 
 /-! ## The keys of a buffer -/
 
@@ -475,15 +533,24 @@ theorem kept_push (ws : objects.WriteSet) (key : objects.WriteKey) (c : objects.
     rw [List.getElem?_set_ne (by omega), List.getElem?_set_ne (by omega)]
   · rfl
 
+/-- An item that a staging of `key` over the table `t` adds to the buffer `ws`
+holds the capability entry of the item of the key, none for a key of another
+kind. -/
+def Added (t : objects.ObjectTable) (key : objects.WriteKey) (ws ws' : objects.WriteSet) : Prop :=
+  ws.len.val < ws'.len.val →
+    (ws'.copies.val[ws.len.val]?).bind entryOf = entryItem t key
+
 /-- `stage_in` on a buffer that stands for `B`: `WriteSet.stage` of the table
 of the view; a key that the buffer holds keeps its copy, a new key in a full
 buffer is `WriteSetFull`, and a new key otherwise gets the copy of its item
-appended. The items that the buffer held stay as they were. -/
+appended (`Added` for a capability entry, which the representation does not
+read). The items that the buffer held stay as they were. -/
 theorem stage_in_spec (ws : objects.WriteSet) (B : WriteSet) (v : objects.table.TableView)
     (key : objects.WriteKey) (hB : WriteSetRepr ws B) (hU : Usize64) :
     objects.write_set.WriteSet.stage_in ws v key ⦃ r ws' =>
       Writes WriteSetRepr (fun _ _ => True) (errorOf · = ·) ws r ws'
-        ((B.stage (tableOf (viewTable v)) (keyOf key)).map (·, ())) ∧ Kept ws ws' ⦄ := by
+        ((B.stage (tableOf (viewTable v)) (keyOf key)).map (·, ())) ∧
+        Kept ws ws' ∧ Added (viewTable v) key ws ws' ⦄ := by
   unfold objects.write_set.WriteSet.stage_in
   simp only [write_set_capacity_eq]
   have hlen := writeSetRepr_length hB
@@ -493,8 +560,8 @@ theorem stage_in_spec (ws : objects.WriteSet) (B : WriteSet) (v : objects.table.
     have hc : B.keys.contains (keyOf key) = false := by
       rw [contains_eq_findIdx?_isSome, writeSetRepr_keys hB, ← o_post, ‹o = none›]; rfl
     simp only [WriteSet.stage, hc, Bool.false_eq_true, ↓reduceIte, W, hlen,
-      show 64 ≤ ws.len.val by scalar_tac, Except.map, writes_err_error, errorOf,
-      and_self, kept_refl]
+      show 64 ≤ ws.len.val by scalar_tac, Except.map, writes_err_error, errorOf, and_self]
+    exact ⟨trivial, kept_refl ws, fun h => absurd h (Nat.lt_irrefl _)⟩
   · -- a new key: its copy appended
     have hc : B.keys.contains (keyOf key) = false := by
       rw [contains_eq_findIdx?_isSome, writeSetRepr_keys hB, ← o_post, ‹o = none›]; rfl
@@ -502,21 +569,24 @@ theorem stage_in_spec (ws : objects.WriteSet) (B : WriteSet) (v : objects.table.
       show ¬ 64 ≤ ws.len.val by scalar_tac, Except.map, writes_ok_ok, true_and]
     subst a_post a1_post
     rw [← wc_post]
-    exact ⟨writeSetRepr_push hB (by simp only [W]; scalar_tac) key wc i (by scalar_tac),
-      kept_push ws key wc i (by scalar_tac)⟩
+    refine ⟨writeSetRepr_push hB (by simp only [W]; scalar_tac) key wc i (by scalar_tac),
+      kept_push ws key wc i (by scalar_tac), fun _ => ?_⟩
+    simp only [Array.set_val_eq]
+    rw [List.getElem?_set_self (by scalar_tac), Option.bind_some, wc_post1]
   · -- a key that the buffer holds
     have hc : B.keys.contains (keyOf key) = true := by
       rw [contains_eq_findIdx?_isSome, writeSetRepr_keys hB, ← o_post, ‹o = some _›]; rfl
     simp only [WriteSet.stage, hc, ↓reduceIte, Except.map, writes_ok_ok, true_and]
-    exact ⟨hB, kept_refl ws⟩
+    exact ⟨hB, kept_refl ws, fun h => absurd h (Nat.lt_irrefl _)⟩
 
 /-- `WriteSet::stage`: `WriteSet.stage`, or its error with the buffer
-unchanged; the items that the buffer held stay as they were. -/
+unchanged; the items that the buffer held stay as they were, and an item
+that it adds holds the capability entry of its key, if any. -/
 theorem stage_spec (ws : objects.WriteSet) (B : WriteSet) (t : objects.ObjectTable)
     (key : objects.WriteKey) (hB : WriteSetRepr ws B) (hU : Usize64) :
     objects.write_set.WriteSet.stage ws t key ⦃ r ws' =>
       Writes WriteSetRepr (fun _ _ => True) (errorOf · = ·) ws r ws'
-        ((B.stage (tableOf t) (keyOf key)).map (·, ())) ∧ Kept ws ws' ⦄ := by
+        ((B.stage (tableOf t) (keyOf key)).map (·, ())) ∧ Kept ws ws' ∧ Added t key ws ws' ⦄ := by
   unfold objects.write_set.WriteSet.stage
   step*
   subst t_post

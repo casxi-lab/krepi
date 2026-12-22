@@ -55,7 +55,7 @@ theorem lent_owner_spec (lender : objects.ObjectRef) (hs : StateRepr l t s) :
   step as ⟨o, ho⟩
   exact ho _ (by rw [← hr]; rfl)
 
-/-- `owner_slot_of(source, owner, lender)`: with a source the slot of the owner
+/-- `owner_slot_of(source, owner_slot, owner, lender_at)`: with a source the slot of the owner
 or the error of its resolution, and without one the slot of the lender. -/
 theorem owner_slot_of_spec (source : Option ledger.Source)
     (x : core.result.Result objects.Slot objects.ObjectError) (owner : objects.ObjectRef)
@@ -67,7 +67,7 @@ theorem owner_slot_of_spec (source : Option ledger.Source)
   cases source with
   | none => exact (spec_ok _).2 rfl
   | some src =>
-    refine spec_mono (slot_of_spec x owner h) fun o ho => ?_
+    refine spec_mono (slot_of_resolved_spec x owner h) fun o ho => ?_
     cases o with
     | Ok i =>
       obtain ⟨n, hn, -, hi⟩ := agrees_ok_iff.1 ho

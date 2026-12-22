@@ -202,7 +202,8 @@ theorem replenish_spec : LedgerReplenish := by
   step as ⟨wk1, hwk1⟩
   rw [hk] at hwk1
   step with staged_two hB hb1 ht hwk1 hU as ⟨r2, b2, hb2⟩
-  step with replenish_body_spec target x now hs (fun r h => hthread r h ▸ hx) hP as
+  step with replenish_body_spec target x now hs
+    (fun r h => by subst h; subst hthread; exact hx) hP as
     ⟨r, l', hW, hF⟩
   cases target <;> exact ⟨hW, hb2, hF⟩
 

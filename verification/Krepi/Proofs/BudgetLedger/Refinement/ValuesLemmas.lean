@@ -20,7 +20,6 @@ alone, each as the refinement of its counterpart in the specification:
   `recordOf_budget`, `recordOf_remaining`,
   `classRemaining_classLedgerOf`, and `recordOf_with_spent`,
   `recordOf_with_holdings`, `recordOf_with_cpu`, `recordOf_with_loan`;
-- the ledger: `ledgerOf_E`, `ledgerOf_P`;
 - arithmetic and classes: `minus_spec`, `smaller_spec`, `amount_spec`,
   `level_spec`, `borrowed_effective_spec`;
 - amounts: `interactive_valid_spec`, `background_valid_spec`,
@@ -155,20 +154,6 @@ theorem recordOf_with_loan (x : Option ledger.Source) (k : ledger.Class) :
       { recordOf r with source := x.map sourceOf, effective := classOf k } := rfl
 
 end Records
-
-/-! ## The ledger -/
-
-section LedgerValues
-
-variable (l : ledger.Ledger)
-
-/-- The epoch, exact. -/
-theorem ledgerOf_E : (ledgerOf l).E = l.epoch.val := word64_toNat _
-
-/-- The period, exact. -/
-theorem ledgerOf_P : (ledgerOf l).P = l.period.val := word64_toNat _
-
-end LedgerValues
 
 /-! ## Arithmetic and classes -/
 

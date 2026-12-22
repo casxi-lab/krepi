@@ -29,9 +29,10 @@ ledger with this epoch, period and caps, the one after a write included:
 
 The code checks each operation in 64 bits and the specification computes on
 exact numbers and writes the result back once. The premises of the triples
-are what the checks need: a period of at least 1 tick for the division, and
-for a charge an interval that does not end before it starts and a `spent` of
-at most its start less the epoch (`charged_bounds`). A product of boundaries
+are what the checks need: a period of at least 1 tick for the division; for a
+charge an interval that does not end before it starts and a `spent` of at most
+its start less the epoch (`charged_bounds`); and for the end of a period a
+period below $2^{62}$ and a time from the epoch to below $2^{63}$. A product of boundaries
 and a budget beyond 64 bits is more than every `spent`, so both sides give 0.
 -/
 

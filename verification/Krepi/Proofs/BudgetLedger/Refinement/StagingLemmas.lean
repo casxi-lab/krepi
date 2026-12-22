@@ -14,7 +14,8 @@ it calls its body, which reads the results of the resolutions. This module
 proves the functions of the code between the two components:
 
 - the resolution of a thread: `resolve_thread_spec` (what the entry passes to
-  its body, `Resolved`), `slot_of_spec`, `resolve_slot_spec` and
+  its body, `Resolved`), `slot_of_spec` for every result,
+  `slot_of_resolved_spec`, `resolve_slot_spec` and
   `resolve_slot_cases` (`State.resolve`, with its errors, and the slot below
   the capacity of the thread pool);
 - the operator `?` on a result: `branch_ok`, `branch_err`,
@@ -105,20 +106,44 @@ theorem resolve_thread_spec (r : objects.ObjectRef) (hs : StateRepr l t s) :
   rw [hs.table_eq] at h
   exact h
 
-/-- `slot_of`: the slot of the reference when it resolves, otherwise its error
-as `Error.ofResolve` gives it; `State.resolve`. -/
+/-- `slot_of`, for every result of a resolution, those that `resolve` never
+gives for the kind thread included: the slot of the reference on a success,
+otherwise the error that `Error.ofResolve` gives. -/
 theorem slot_of_spec (x : core.result.Result objects.Slot objects.ObjectError)
+    (r : objects.ObjectRef) :
+    ledger.charging.slot_of x r ⦃ o =>
+      match x, o with
+      | .Ok _, .Ok i => i = r.slot
+      | .Err e, .Err d =>
+        errorOf d = Error.ofResolve (Krepi.Statements.BudgetLedger.Objects.errorOf e)
+      | _, _ => False ⦄ := by
+  unfold ledger.charging.slot_of
+  cases x with
+  | Ok a => exact (spec_ok _).2 rfl
+  | Err e => cases e <;> exact (spec_ok _).2 rfl
+
+/-- `slot_of` on the result of `resolve` for the kind thread: `State.resolve`,
+with the slot of the reference. -/
+theorem slot_of_resolved_spec (x : core.result.Result objects.Slot objects.ObjectError)
     (r : objects.ObjectRef) (h : Resolved s r x) :
     ledger.charging.slot_of x r ⦃ o =>
       Agrees (fun i n => i = r.slot ∧ i.val = n) errorOf o (s.resolve (refOf r)) ⦄ := by
-  unfold ledger.charging.slot_of
+  refine spec_mono (slot_of_spec x r) fun o ho => ?_
   cases x with
   | Ok a =>
     obtain ⟨A, hA, -⟩ := agrees_ok_iff.1 h
-    simp only [State.resolve, hA, spec_ok, agrees_ok_ok, refOf_slot_toNat, and_self]
+    cases o with
+    | Ok i =>
+      cases ho
+      simp only [State.resolve, hA, agrees_ok_ok, refOf_slot_toNat, and_self]
+    | Err d => exact ho.elim
   | Err e =>
     have he := agrees_err_iff.1 h
-    cases e <;> simp only [State.resolve, he, spec_ok, agrees_err_error] <;> rfl
+    cases o with
+    | Ok i => exact ho.elim
+    | Err d =>
+      simp only [State.resolve, he, agrees_err_error]
+      exact ho
 
 /-- `resolve` followed by `slot_of`: `State.resolve`; a slot that resolves is
 that of the reference, below the capacity and one of the 256 slots. -/
@@ -127,7 +152,7 @@ theorem resolve_slot_spec (x : core.result.Result objects.Slot objects.ObjectErr
     ledger.charging.slot_of x r ⦃ o =>
       Agrees (fun i n => i.val = n) errorOf o (s.resolve (refOf r)) ∧
         ∀ i, o = .Ok i → i = r.slot ∧ i.val < (tableOf t).capacity .thread ∧ i.val < 256 ⦄ := by
-  refine spec_mono (slot_of_spec x r h) fun o ho => ?_
+  refine spec_mono (slot_of_resolved_spec x r h) fun o ho => ?_
   cases o with
   | Ok i =>
     obtain ⟨n, hn, hi, rfl⟩ := agrees_ok_iff.1 ho
@@ -234,15 +259,17 @@ def targetClass (s : State) : ledger.ReplenishTarget → Class
   | .Thread thread => (s.recordAt thread.slot.val).cls
   | .Class k => classOf k
 
-/-- `target_reference`: the reference of a thread; for a class, which resolves
-none, nothing of the reference is used. -/
+/-- The reference that `replenish` resolves: the thread, and for a class the
+reference of zeros, whose resolution the entry does not read. -/
+def targetRef : ledger.ReplenishTarget → objects.ObjectRef
+  | .Thread thread => thread
+  | .Class _ => ⟨0#u64, 0#u32, 0#u64⟩
+
+/-- `target_reference`: the reference that `replenish` resolves. -/
 @[step] theorem target_reference_spec (target : ledger.ReplenishTarget) :
-    ledger.charging.target_reference target ⦃ r =>
-      ∀ thread, target = .Thread thread → r = thread ⦄ := by
+    ledger.charging.target_reference target ⦃ r => r = targetRef target ⦄ := by
   unfold ledger.charging.target_reference
-  cases target
-  · exact (spec_ok _).2 fun _ h => ledger.ReplenishTarget.Thread.inj h
-  · exact (spec_ok _).2 fun _ h => nomatch h
+  cases target <;> exact (spec_ok _).2 rfl
 
 /-- `target_key`: the key of the item that `replenish` stages first. -/
 @[step] theorem target_key_spec (target : ledger.ReplenishTarget) :
@@ -308,7 +335,7 @@ theorem stage_next_spec {ks : List Key} {k : Key} (hB : WriteSetRepr buffer B)
     objects.write_set.WriteSet.stage ws t key ⦃ _r ws' =>
       Staged buffer ws' B T (ks ++ [k]) ⦄ := by
   subst ht
-  step with stage_spec ws _ t key hw.1 hU as ⟨r, ws', h, hkept⟩
+  step with stage_spec ws _ t key hw.1 hU as ⟨r, ws', h, hkept, _⟩
   have hle : buffer.len.val ≤ ws.len.val := by
     rw [← writeSetRepr_length hB, ← writeSetRepr_length hw.1]
     exact stageEach_length_le _ _ _

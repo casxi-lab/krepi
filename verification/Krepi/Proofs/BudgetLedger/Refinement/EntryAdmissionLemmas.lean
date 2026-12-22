@@ -19,8 +19,8 @@ the module `admission` that they call with the results of the resolutions:
 - `admit_spec` and `release_spec`, the statements `LedgerAdmit` and
   `LedgerRelease`: the resolutions, the two stagings and the body.
 
-A body reads both slots before it writes one of them, and writes the slot of
-the creator or the owner before that of the child. Nothing here takes the two
+A body reads the records that it uses before it writes one of them, and writes
+the slot of the creator or the owner before that of the child. Nothing here takes the two
 slots to be different: the second write replaces the first when they are one,
 in the code as in the specification, and `Frame` counts the slot once.
 -/

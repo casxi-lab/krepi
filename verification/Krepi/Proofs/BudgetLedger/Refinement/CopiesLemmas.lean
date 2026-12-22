@@ -20,9 +20,9 @@ means for the state of the specification and for `Frame`:
   (`LedgerWritten`: a write that reaches no record);
 - the state after a write: `stateRepr_setRecord`, `stateRepr_setClass` and
   `stateRepr_rootAdmitted`, the last update of the admission of the root;
-- `Frame` of the writes of an entry: `frame_one` and `frame_two`, each from
-  `frame_append`, by which the frames of two parts of an entry give that of
-  the whole, and `frame_skip` past a write without a record;
+- `Frame` of the writes of an entry: `frame_one` of the write itself,
+  `frame_two` by `frame_append`, by which the frames of two parts of an entry
+  give that of the whole, and `frame_skip` past a write without a record;
 - for the proofs of the entries, the same triples on a ledger that stands
   for a state: `record_at_repr_spec`, `class_at_repr_spec`,
   `class_of_repr_spec`, `set_record_repr_spec`, `set_class_repr_spec`.
@@ -198,12 +198,18 @@ theorem frame_of_eq {l l' : ledger.Ledger} (hc : l'.classes = l.classes)
 /-- What the write of the record `R` at slot `i` does to a ledger `l` with
 shaped copies: the ledger `l'` has shaped copies, the code reads `R` at `i`
 below 256 and at every other slot what it read, the ledger that it stands for
-is the same, its epoch, period and caps included, and `Frame` holds. -/
+is the same, its epoch, period and caps included, and `Frame` holds. At or
+beyond the 256 slots nothing changes; and where the copies are full and hold
+no record of the slot, `Frame` being silent then, the copies are unchanged and
+so is every other record of the table. -/
 structure RecordWritten (i : Nat) (R : Record) (l l' : ledger.Ledger) : Prop where
   shaped : Shaped l'.copies
   read_eq : ∀ j, readRecord l' j = if j = i ∧ i < 256 then R else readRecord l j
   ledger_eq : ledgerOf l' = ledgerOf l
   frame : i < 256 → Frame [i] l l'
+  beyond : 256 ≤ i → l' = l
+  full : i < 256 → atOf l.copies i = 0 → 64 ≤ l.copies.len.val →
+    l'.copies = l.copies ∧ ∀ j, j ≠ i → tableAt l' j = tableAt l j
 
 section Written
 
@@ -221,7 +227,8 @@ theorem written_held {i : Nat} {p : Usize} (hi : atOf l.copies i = p.val + 1)
       if q = p.val then recordOf r else copyAt l.copies q := fun q => by
     simp only [copyAt, Array.set_val_eq, List.map_set]
     exact getD_set (by simpa using hp) _ _ _
-  refine ⟨h, fun j => ?_, rfl, fun _ => ⟨rfl, rfl, rfl, ?_⟩⟩
+  refine ⟨h, fun j => ?_, rfl, fun _ => ⟨rfl, rfl, rfl, ?_⟩,
+    fun hb => absurd (atOf_lt hi0) (Nat.not_lt.2 hb), fun _ h0 => absurd h0 hi0⟩
   · change (if atOf l.copies j = 0 then tableAt l j else copyAt _ (atOf l.copies j - 1)) = _
     rw [hc, readRecord_eq]
     by_cases hj : j = i
@@ -282,7 +289,8 @@ theorem written_room {i : Usize} {slot : U32} (hs : slot.val = i.val) (hi : i.va
   have hl : c'.len.val = l.copies.len.val + 1 := by subst hc'; exact hn
   obtain ⟨h1, h2, h3⟩ := h
   refine ⟨⟨by simp only [hl]; omega, fun j hj => ?_, fun j hj => ?_⟩, fun j => ?_, ?_,
-    fun _ => ⟨rfl, rfl, rfl, ?_⟩⟩
+    fun _ => ⟨rfl, rfl, rfl, ?_⟩, fun hb => absurd hi (Nat.not_lt.2 hb),
+    fun _ _ hf => absurd hlen (Nat.not_lt.2 hf)⟩
   · simp only [hl] at hj
     simp only [hsl, ha]
     by_cases hj' : j = l.copies.len.val
@@ -318,12 +326,14 @@ the record. -/
 theorem written_full {i : Usize} (hi : i.val < 256) (h0 : atOf l.copies i.val = 0)
     (hlen : ¬ l.copies.len.val < 64) (r : ledger.Record) :
     RecordWritten i.val (recordOf r) l { l with records := l.records.set i r } := by
-  refine ⟨h, fun j => ?_, rfl, fun _ => ⟨rfl, rfl, rfl, ?_⟩⟩
-  · have ht : ∀ q, tableAt { l with records := l.records.set i r } q =
-        if q = i.val then recordOf r else tableAt l q := fun q => by
-      simp only [tableAt, Array.set_val_eq, List.map_set]
-      exact getD_set (by simpa using hi) _ _ _
-    change (if atOf l.copies j = 0 then tableAt _ j else copyAt l.copies (atOf l.copies j - 1)) = _
+  have ht : ∀ q, tableAt { l with records := l.records.set i r } q =
+      if q = i.val then recordOf r else tableAt l q := fun q => by
+    simp only [tableAt, Array.set_val_eq, List.map_set]
+    exact getD_set (by simpa using hi) _ _ _
+  refine ⟨h, fun j => ?_, rfl, fun _ => ⟨rfl, rfl, rfl, ?_⟩,
+    fun hb => absurd hi (Nat.not_lt.2 hb),
+    fun _ _ _ => ⟨rfl, fun j hj => (ht j).trans (ite_eq_right hj)⟩⟩
+  · change (if atOf l.copies j = 0 then tableAt _ j else copyAt l.copies (atOf l.copies j - 1)) = _
     rw [ht, readRecord_eq]
     by_cases hj : j = i.val
     · subst hj; simp [h0, hi]
@@ -346,7 +356,8 @@ theorem set_record_spec (l : ledger.Ledger) (slot : U32) (r : ledger.Record)
     have hix : index.val = slot.val := by rw [index_post, u32_cast_usize_val]
     try rw [← hix]
   · have hi : ¬ index.val < 256 := by scalar_tac
-    exact ⟨h, fun j => by rw [ite_eq_right (by omega)], rfl, fun hi' => absurd hi' hi⟩
+    exact ⟨h, fun j => by rw [ite_eq_right (by omega)], rfl, fun hi' => absurd hi' hi,
+      fun _ => rfl, fun hi' => absurd hi' hi⟩
   · have ha := atOf_index l.copies (by scalar_tac) at_post
     have hp := place_lt h (i := index.val) (by omega)
     have hi1 : i1.val = i.val := by rw [i1_post, U8.cast_Usize_val_eq]
