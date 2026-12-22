@@ -227,6 +227,42 @@ lake_notices() {
   done
 }
 
+# Pads each Lake hash file below the directory $1 that lost its leading zeros
+# to 16 digits, and prints it. The `leantar` of Lean 4.35.0, which unpacks
+# Mathlib's build cache, reads a hash whose 16 digits are all decimal as a
+# number and writes the number: `0`, or decimal digits of which the first is
+# not 0. Lake accepts a hash of 16 digits only: it computes any other again
+# and writes the file, and so fails for the users of the image, who cannot
+# write there. Fails when another hash file holds anything but 16 lowercase
+# hexadecimal digits, and when there is no hash file.
+pad_hashes() {
+  local files file hash size total whole
+  files=$(find "$1" -type f -name '*.hash' ! -size 16c) || return 1
+  while IFS= read -r file; do
+    [ -n "$file" ] || continue
+    hash=$(<"$file") || return 1
+    size=$(wc -c <"$file") || return 1
+    # The size also counts what the substitution drops: NUL bytes and the
+    # newlines at the end.
+    if ! [[ $hash =~ ^(0|[1-9][0-9]{0,14})$ ]] || [ "${#hash}" -ne "$size" ]; then
+      echo "$file, size $((size)), holds \`$hash\`, not a hash that lost its leading zeros" >&2
+      return 1
+    fi
+    while [ "${#hash}" -lt 16 ]; do hash=0$hash; done
+    printf '%s' "$hash" >"$file" || return 1
+    echo "padded $file to $hash"
+  done <<<"$files"
+  total=$(find "$1" -type f -name '*.hash' | wc -l) || return 1
+  # grep, and with it find, also fails when none of its files matches.
+  whole=$(find "$1" -type f -name '*.hash' -size 16c \
+    -exec grep -lxE '[0-9a-f]{16}' {} + | wc -l) || whole=0
+  if [ "$total" -eq 0 ] || [ "$whole" -ne "$total" ]; then
+    echo "$((whole)) of $((total)) hash files below $1 have 16 hexadecimal digits" >&2
+    return 1
+  fi
+  echo "all $((total)) hash files below $1 have 16 hexadecimal digits"
+}
+
 # Fails unless every directory that the notice index $1 lists, as the first
 # word of a line that is neither empty nor a comment, exists below the
 # directory of the index and holds a file that is not empty.

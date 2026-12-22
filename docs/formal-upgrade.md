@@ -61,21 +61,30 @@ on the statement side, and needs no label `spec`.
    `formal-canary-<run>-<attempt>` of the run, also records each derived
    field with its committed value.
    The derived manifest is written in the layout of `serde_json`; write its
-   values into the committed file, so that the diff shows only what moved.
+   values into the committed file, or into a copy of it for a candidate
+   (step 3), so that the diff of the two shows only what moved.
 2. **Port the patch.** When the reviewed patch does not apply to the new
    commit, port it at the tool boundary, never in generated Lean: keep its
    Apache-2.0 notice, and record in `patch_origin` the source, the SHA-256
    and the changes of the version that it was ported from.
 3. **The recipe.** The first pull request changes the tool manifest, the
    patch and, where needed, the image recipe and the Lake project files,
-   as [changing a tool](formal-verification.md#changing-a-tool) describes:
-   `switch_export_sha256` of `linux-aarch64` is `null` for the first build
-   of `formal image build`, and then takes `opam.switch_export_sha256`
-   from the `versions.json` that the build uploads. After the merge,
-   `formal image publish` publishes the image from `main`.
-4. **The pin.** The second pull request pins the published digest in
-   `verification/image-pin.json` and in `IMAGE` of
-   `.github/workflows/formal.yml`. The job `formal run` of the gate's CI on
+   as [changing a tool](formal-verification.md#changing-a-tool) describes.
+   An upgrade that keeps the Rust nightly, Lean and the Lake lock leaves the
+   manifest and the patch in force alone and adds the new ones as a
+   candidate, `verification/image/candidate/`, so that the gate keeps
+   working until the second pull request. `switch_export_sha256` of
+   `linux-aarch64` is `null` for the first build of `formal image build`,
+   and then takes `opam.switch_export_sha256` from the `versions.json` that
+   the build uploads. After the merge, `formal image publish` publishes the
+   image from `main`.
+4. **The pin.** The second pull request puts the candidate, where there is
+   one, into force and pins the published digest in
+   `verification/image-pin.json` and in `IMAGE` of `formal.yml`,
+   `formal-measure.yml` and `formal-calibration.yml` below
+   `.github/workflows/`, with the fixture and the further run of the image
+   workflows that [changing a tool](formal-verification.md#changing-a-tool)
+   describes. The job `formal run` of the gate's CI on
    it, the qualification job, which the label `full-check` starts, is the
    first run of the gate in the new image, and its receipt is the result
    of the requalification. The same pull request also carries the label
@@ -161,7 +170,7 @@ no record or more than one. Triage each run:
 | `PASSED` | The gate verifies the commit with the tools of Aeneas main | Nothing; the resolved versions are in the artifact |
 | `BROKEN` at `resolve` or `derive` | Aeneas main has a form of its pins that the committed checks refuse too: the Lean toolchain, the nightly, the `charon-pin` or the Mathlib lock | A finding with the detail; the next upgrade adapts the checks or the pins |
 | `BROKEN` at `patch` | The reviewed patch does not apply to Aeneas main | A finding with the run, the Aeneas commit and Git's output from `patch.json`; the next upgrade ports the patch |
-| `BROKEN` at `build` | A tool stage of the recipe fails: a compile error of Aeneas or Charon, a failing `lake build Aeneas`, a missing notice | A finding with the stage and the failure block of `build.log`. Read the text of a `backend` failure first: a network error of `lake exe cache get` that no rule of the canary knows is no breakage, and the run is repeated |
+| `BROKEN` at `build` | A tool stage of the recipe fails: a compile error of Aeneas or Charon, a failing `lake build Aeneas`, a hash file that `pad_hashes` refuses, a missing notice | A finding with the stage and the failure block of `build.log`. Read the text of a `backend` failure first: a network error of `lake exe cache get` that no rule of the canary knows is no breakage, and the run is repeated |
 | `BROKEN` at `gate`, `lane`, `comparator` or the `shard` of a target | The qualification job, a lane or the part of a target does not verify the commit in the new image | Compare the canary's receipts with the units of a merge record of `formal.yml` that `cargo xtask formal receipt` calls `CURRENT` for the same commit of `main`, such as that of a manual or weekly run on it, or that of the head whose merge the job `formal receipt review` judged: a unit is broken only when it is `VERIFIED` there and not in the canary. A finding names those units, the qualification cases among them and the tool failures of the gate, as the estimate of an upgrade |
 | `DEFECT` | A field that the canary derived disagrees with a tool or a check, the canary cannot read a form of the trees or the downloads, or the receipts of its parts are not of one commit, tree, run and attempt, as when the images of two rows give different switch exports | No breakage: the canary is fixed, and the run is repeated |
 | `FAILED` | The run did not complete: a step limit, the disk, the network, the runner, a row that left no record, or a step of the canary's own | No breakage: find the cause in the logs of the jobs and run the whole run again, not its failed jobs alone. A build that reached its limit while it built Mathlib, because Mathlib had no build cache for the new Lake lock, or a disk that filled, is a limit of the job and of the hosted runner, not of the tools |
