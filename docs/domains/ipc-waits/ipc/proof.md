@@ -243,12 +243,13 @@ Estimates for the budget:
   follow the boot of the root and the steps `deliver`, `finish` and
   `account` of the budget-ledger layer with the lemmas of its proof side.
   The specification tests are closed terms that `decide +kernel` proves
-  under the default `maxHeartbeats`; the kernel's check is not bounded by
-  it, and `#count_heartbeats` counts about 0.2 to 2.5 million for them, a
-  count that decides nothing. On a Darwin host the kernel checks one in
-  seconds to about two minutes, those that run many steps on the fixture of
-  the prototype's tests the longest, and the 22 took about eight minutes on
-  one measurement, which their proofs measure against the budget of the
+  under the default `maxHeartbeats`, which the kernel enforces too: it
+  stops a check that counts more than about 585,000 heartbeats, as some
+  tests do from the fixtures as built. Each test therefore starts from
+  literal states, the fixtures and the states after the endpoints and
+  links of some cases, each checked against the specification by a
+  decision of its own; on a Darwin host the kernel checks the 22 and
+  these states in about 1.3 s, measured against the budget of the
   lane. The witnesses are proved in the
   specification.
 - The functions of the other components: the target proves again those of
