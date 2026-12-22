@@ -1,16 +1,16 @@
-//! The filling of an entry: the checks of an installation, a derivation and
-//! a copy, which give the plan of the new entry; the keys of its write set;
-//! and its writes on the copies, with the links of the parent and of the
-//! former last child, the count of the object and the charge.
+//! The filling of an entry: the checks of an installation, a derivation, a
+//! copy and a reservation, which give the plan of the new entry; the keys of
+//! its write set; and its writes on the copies, with the links of the parent
+//! and of the former last child, the count of the object and the charge.
 //!
 //! Feature: krepi.kernel.capabilities
 
-use super::entry::{EntryLink, cleared, encode, relink};
+use super::entry::{EntryLink, cleared, encode, relink, set_mark, set_state};
 use super::lookup::{self, handle_of, holds, object_pool, reference_of};
-use super::reads::{Ancestors, Stored, ancestors, live_or_none, own_copy};
+use super::reads::{Ancestors, Stored, ancestors, live_or_none, own_standing};
 use super::{
-    CapabilityError, Changes, Entry, EntryRef, EntryState, Handle, MAX_DEPTH, Rights, counts,
-    entry_key, is_filled, is_none, key_or, of_object, same_kind,
+    CapabilityError, Changes, Entry, EntryRef, EntryState, Handle, MAX_DEPTH, RevocationMark,
+    Rights, counts, entry_key, is_filled, is_move, is_none, key_or, of_object, same_kind,
 };
 use crate::objects::{
     AllocClass, ObjectError, ObjectKind, ObjectRef, Pool, QuotaItem, Slot, WriteKey, WriteSet,
@@ -77,9 +77,10 @@ pub(super) fn install(
     })
 }
 
-/// The checks of `derive` in their order, on the entry of the slot of its
-/// source and the resolution of its object, and its plan: a child of the
-/// source.
+/// The checks of `derive` and, with the badge 0, of `reserve` in their order,
+/// on the entry of the slot of their source and the resolution of its object,
+/// and their plan: a child of the source in the state `state` in the slot of
+/// the table of the process `holder`.
 pub(super) fn derive(
     stored: Stored<'_>,
     buffer: &WriteSet,
@@ -88,8 +89,10 @@ pub(super) fn derive(
     source: &Entry,
     object: Result<Slot, ObjectError>,
     rights: u64,
+    holder: ObjectRef,
     slot: u64,
     badge: u64,
+    state: EntryState,
 ) -> Result<Placement, CapabilityError> {
     let mask = well_formed(rights)?;
     let slot = table_slot(stored, slot)?;
@@ -98,7 +101,7 @@ pub(super) fn derive(
     let badge = minted(source, mask, badge)?;
     let parent = reference_of(caller, handle);
     child(
-        stored, buffer, caller, slot, parent, source, &above, mask, badge,
+        stored, buffer, holder, slot, parent, source, &above, mask, badge, state,
     )
 }
 
@@ -127,12 +130,14 @@ pub(super) fn copy(
         &above,
         source.rights,
         source.badge,
+        EntryState::Usable,
     )
 }
 
 /// The last checks of a child of `source`, the entry of `parent` with the
-/// live ancestors `above`, in the slot of the table of the process, and its
-/// plan: the last entry of the chain of the children of the source.
+/// live ancestors `above`, in the state `state` in the slot of the table of
+/// the process, and its plan: the last entry of the chain of the children of
+/// the source.
 fn child(
     stored: Stored<'_>,
     buffer: &WriteSet,
@@ -143,12 +148,13 @@ fn child(
     above: &Ancestors,
     rights: Rights,
     badge: u64,
+    state: EntryState,
 ) -> Result<Placement, CapabilityError> {
     let target = free_slot(stored, buffer, process, slot)?;
     if above.len >= MAX_DEPTH {
         return Err(CapabilityError::DepthExceeded);
     }
-    let mut entry = cleared(EntryState::Usable, target.generation, target.epoch);
+    let mut entry = cleared(state, target.generation, target.epoch);
     entry.kind = source.kind;
     entry.rights = rights;
     entry.object = source.object;
@@ -203,7 +209,7 @@ fn free_slot(
     process: ObjectRef,
     slot: u32,
 ) -> Result<EntryRef, CapabilityError> {
-    let entry = own_copy(stored, buffer, process, slot);
+    let entry = own_standing(stored, buffer, process, slot);
     if is_filled(entry.state) {
         return Err(CapabilityError::SlotOccupied);
     }
@@ -278,14 +284,15 @@ pub(super) fn counted(plan: &Result<Placement, CapabilityError>) -> (Pool, u32) 
 /// The writes of a filling on the copies, once every key is staged, with
 /// `stored`, the count of the object in the table: the charge, the only write
 /// that can fail, first; the new entry; the former last child and the parent,
-/// which link it; and the count. It gives the handle of the new capability.
+/// which link it, for a move also as the reservation; and the count. It gives
+/// the reference of the new entry.
 pub(super) fn fill(
     buffer: &mut WriteSet,
     changes: &mut Changes,
     plan: &Result<Placement, CapabilityError>,
     staged: &[Result<(), ObjectError>],
     stored: Option<u64>,
-) -> Result<Handle, CapabilityError> {
+) -> Result<EntryRef, CapabilityError> {
     let plan = match plan {
         Ok(plan) => plan,
         Err(error) => return Err(*error),
@@ -299,8 +306,19 @@ pub(super) fn fill(
     if !plan.sibling {
         link(buffer, plan.parent, EntryLink::FirstChild, target)?;
     }
+    if is_move(plan.entry.state) {
+        link(buffer, plan.parent, EntryLink::Moving, target)?;
+    }
     count_one(changes, plan.entry.kind, plan.entry.object.slot, stored)?;
-    Ok(handle_of(target))
+    Ok(target)
+}
+
+/// The handle of the entry of a filling or its error.
+pub(super) fn handle(filled: Result<EntryRef, CapabilityError>) -> Result<Handle, CapabilityError> {
+    match filled {
+        Ok(reference) => Ok(handle_of(reference)),
+        Err(error) => Err(error),
+    }
 }
 
 /// Whether every key was staged, or the first error.
@@ -346,6 +364,42 @@ pub(super) fn link(
         Some(copy) => {
             let mut stored = copy;
             relink(&mut stored, field, other);
+            carried(buffer.set_entry(reference.process, reference.slot as u32, stored))
+        }
+        None => Err(NO_COPY),
+    }
+}
+
+/// Makes `state` the state of the copy of the entry of the reference.
+pub(super) fn restate(
+    buffer: &mut WriteSet,
+    reference: EntryRef,
+    state: EntryState,
+) -> Result<(), CapabilityError> {
+    match buffer.entry(reference.process, reference.slot as u32) {
+        Some(copy) => {
+            let mut stored = copy;
+            set_state(&mut stored, state);
+            carried(buffer.set_entry(reference.process, reference.slot as u32, stored))
+        }
+        None => Err(NO_COPY),
+    }
+}
+
+/// Makes `mark` the revocation mark of the copy of the entry of the
+/// reference; nothing for none.
+pub(super) fn remark(
+    buffer: &mut WriteSet,
+    reference: EntryRef,
+    mark: RevocationMark,
+) -> Result<(), CapabilityError> {
+    if is_none(reference) {
+        return Ok(());
+    }
+    match buffer.entry(reference.process, reference.slot as u32) {
+        Some(copy) => {
+            let mut stored = copy;
+            set_mark(&mut stored, mark);
             carried(buffer.set_entry(reference.process, reference.slot as u32, stored))
         }
         None => Err(NO_COPY),

@@ -1,8 +1,9 @@
-//! The deletion of a filled entry: its plan, with the live neighbours of the
-//! entry and the release of an object at its last capability; the keys of
-//! its write set; and its writes on the copies, with the children of the
-//! entry in its place, its slot emptied or retired, the credits and the
-//! count.
+//! The deletion of a filled entry, which a close, a step of a revocation or
+//! of a teardown, an abort and the commit of a move share: its plan, with the
+//! live neighbours of the entry and the release of an object at its last
+//! capability; the keys of its write set; and its writes on the copies, with
+//! the children of the entry in its place, the end of the move of a
+//! reservation, its slot emptied or retired, the credits and the count.
 //!
 //! Feature: krepi.kernel.capabilities
 //!
@@ -14,10 +15,10 @@
 use super::entry::{EntryLink, cleared};
 use super::lookup::object_pool;
 use super::placing::{all_staged, carried, credit, link, write};
-use super::reads::{Stored, live_or_none, owner_of};
+use super::reads::{Stored, linked, live_or_none, named_copy, owner_of};
 use super::{
     CapabilityError, Changes, Entry, EntryRef, EntryState, GENERATION_MAX, counts, entry_key,
-    is_none, key_or, of_object,
+    is_move, is_none, key_or, of_object, same_reference,
 };
 use crate::objects::{
     ObjectError, ObjectKind, ObjectOwner, ObjectRef, Pool, QuotaItem, Slot, WriteKey, WriteSet,
@@ -32,6 +33,23 @@ const NOWHERE: ObjectRef = ObjectRef {
     slot: 0,
     generation: 0,
 };
+
+/// The deletion of an entry as the checks of a call give it.
+#[derive(Clone, Copy)]
+pub(super) struct Deletion {
+    /// The reference of the filled entry, or none for no deletion.
+    pub(super) reference: EntryRef,
+    /// Its nearest live ancestor when the deletion starts, or none.
+    pub(super) ancestor: EntryRef,
+}
+
+impl Deletion {
+    /// No deletion.
+    pub(super) const NONE: Deletion = Deletion {
+        reference: EntryRef::NONE,
+        ancestor: EntryRef::NONE,
+    };
+}
 
 /// The plan of a deletion: the entry, its live neighbours in the derivation
 /// tree and what becomes of the count of its object.
@@ -49,6 +67,9 @@ pub(super) struct Removal {
     last: EntryRef,
     /// The nearest live ancestor, or none.
     ancestor: EntryRef,
+    /// The source of the pending move that ends with the entry, its
+    /// reservation, or none.
+    source: EntryRef,
     /// The kind of the entry.
     kind: ObjectKind,
     /// The object of the entry.
@@ -61,6 +82,19 @@ pub(super) struct Removal {
     /// The key of the record that is credited for the released object, or
     /// that of the process of the table without a release.
     owner: WriteKey,
+}
+
+/// The entry that a call deletes, through the copies, or a retired one for no
+/// deletion and for a refused call.
+pub(super) fn deleting(
+    stored: Stored<'_>,
+    buffer: &WriteSet,
+    deletion: &Result<Deletion, CapabilityError>,
+) -> Entry {
+    match deletion {
+        Ok(deletion) => named_copy(stored, buffer, deletion.reference),
+        Err(_) => cleared(EntryState::Retired, 0, 0),
+    }
 }
 
 /// The process that owns the object, or a reference that never resolves when
@@ -80,48 +114,62 @@ fn owner_in(object: Result<Slot, ObjectError>) -> Option<ObjectOwner> {
     }
 }
 
-/// The plan of the deletion of the filled entry `entry` of slot `slot` of
-/// the table of process slot `process`, or the error of its checks.
-/// `checked` is the nearest live ancestor that the checks gave, `object` the
-/// slot of the object, `owner` the slot of the process that owns the object,
-/// and `count` the count of the object. A release whose owner is a process
-/// that is not live fails with the error of its reference.
+/// The plan of the deletion, whose entry is `entry`, none for no deletion,
+/// or the error of the checks of the call. `object` is the slot of the
+/// object, `owner` the slot of the process that owns the object, and `count`
+/// the count of the object. A release whose owner is a process that is not
+/// live fails with the error of its reference.
 pub(super) fn plan(
     stored: Stored<'_>,
     buffer: &WriteSet,
-    process: u32,
-    slot: u32,
+    deletion: &Result<Deletion, CapabilityError>,
     entry: &Entry,
-    checked: Result<EntryRef, CapabilityError>,
     object: Result<Slot, ObjectError>,
     owner: Result<Slot, ObjectError>,
     count: u64,
-) -> Result<Removal, CapabilityError> {
-    let ancestor = checked?;
+) -> Result<Option<Removal>, CapabilityError> {
+    let deletion = match deletion {
+        Ok(deletion) => deletion,
+        Err(error) => return Err(*error),
+    };
+    if is_none(deletion.reference) {
+        return Ok(None);
+    }
     let count = count_after(entry.kind, object, count);
     let release = released_item(entry.kind, count);
     let owner = match release {
         Some(_) => owner_key(object, owner)?,
-        None => WriteKey::Slot(Pool::Process, process),
+        None => WriteKey::Slot(Pool::Process, deletion.reference.process),
     };
-    Ok(Removal {
-        reference: EntryRef {
-            process,
-            epoch: entry.epoch,
-            slot: slot as u16,
-            generation: entry.generation,
-        },
+    Ok(Some(Removal {
+        reference: deletion.reference,
         previous: live_or_none(stored, buffer, entry.previous),
         next: live_or_none(stored, buffer, entry.next),
         first: live_or_none(stored, buffer, entry.first_child),
         last: live_or_none(stored, buffer, entry.last_child),
-        ancestor,
+        ancestor: deletion.ancestor,
+        source: source(stored, buffer, deletion, entry),
         kind: entry.kind,
         object: entry.object,
         count,
         release,
         owner,
-    })
+    }))
+}
+
+/// The source of the move for which the entry is the reservation, or none:
+/// the entry that the first reference of its path names, which is its nearest
+/// live ancestor while it is live, with the entry in its `moving`.
+fn source(stored: Stored<'_>, buffer: &WriteSet, deletion: &Deletion, entry: &Entry) -> EntryRef {
+    if !is_move(entry.state) || !same_reference(entry.path[0], deletion.ancestor) {
+        return EntryRef::NONE;
+    }
+    let moving = linked(stored, buffer, deletion.ancestor, EntryLink::Moving);
+    if same_reference(moving, deletion.reference) {
+        deletion.ancestor
+    } else {
+        EntryRef::NONE
+    }
 }
 
 /// The count of the object of an entry of the kind after its deletion, or
@@ -178,17 +226,20 @@ fn owner_key(
     }
 }
 
-/// The keys of the write set of a deletion in the table of process slot
-/// `process`, in the order of the contract: the entry, its previous and next
-/// siblings, its first and last children, its nearest live ancestor, the
-/// object slot, the process slot of the table, and, for a release, the counts
-/// of the pool and the record of the owner. The process slot of the table
-/// also stands for each item that the deletion lacks, and alone for a refused
-/// call.
-pub(super) fn keys(plan: &Result<Removal, CapabilityError>, process: u32) -> [WriteKey; ITEMS] {
-    let record = WriteKey::Slot(Pool::Process, process);
+/// The keys of the write set of a deletion, in the order of the contract: the
+/// entry, its previous and next siblings, its first and last children, its
+/// nearest live ancestor, the object slot, the process slot of the table,
+/// and, for a release, the counts of the pool and the record of the owner.
+/// The process slot of the table also stands for each item that the deletion
+/// lacks. `other`, a key of the call, stands alone for no deletion and for a
+/// refused call.
+pub(super) fn keys(
+    plan: &Result<Option<Removal>, CapabilityError>,
+    other: WriteKey,
+) -> [WriteKey; ITEMS] {
     match plan {
-        Ok(plan) => {
+        Ok(Some(plan)) => {
+            let record = WriteKey::Slot(Pool::Process, plan.reference.process);
             let pool = object_pool(plan.kind);
             let counts = match plan.release {
                 Some(_) => WriteKey::Counts(pool),
@@ -207,27 +258,29 @@ pub(super) fn keys(plan: &Result<Removal, CapabilityError>, process: u32) -> [Wr
                 plan.owner,
             ]
         }
-        Err(_) => [record; ITEMS],
+        _ => [other; ITEMS],
     }
 }
 
 /// The writes of a deletion on the copies but for its release and its count,
 /// once every key is staged: the credit of one capability slot to the
-/// process of the table, the links around the entry, and the entry emptied
-/// or retired.
+/// process of the table, the links around the entry, the source of its move,
+/// which is usable again, and the entry emptied or retired.
 pub(super) fn apply(
     buffer: &mut WriteSet,
-    plan: &Result<Removal, CapabilityError>,
+    plan: &Result<Option<Removal>, CapabilityError>,
     staged: &[Result<(), ObjectError>],
 ) -> Result<(), CapabilityError> {
     let plan = match plan {
-        Ok(plan) => plan,
+        Ok(Some(plan)) => plan,
+        Ok(None) => return Ok(()),
         Err(error) => return Err(*error),
     };
     all_staged(staged)?;
     let record = WriteKey::Slot(Pool::Process, plan.reference.process);
     credit(buffer, record, QuotaItem::CapabilitySlots)?;
     unlink(buffer, plan)?;
+    link(buffer, plan.source, EntryLink::Moving, EntryRef::NONE)?;
     write(buffer, plan.reference, &deleted(plan.reference))
 }
 
@@ -276,16 +329,16 @@ fn deleted(reference: EntryRef) -> Entry {
 /// [`apply`] gave `applied`: the object that the deletion releases, or a
 /// reference of no pool.
 pub(super) fn released(
-    plan: &Result<Removal, CapabilityError>,
+    plan: &Result<Option<Removal>, CapabilityError>,
     applied: Result<(), CapabilityError>,
 ) -> (ObjectRef, ObjectKind) {
     match applied {
         Ok(()) => match plan {
-            Ok(plan) => match plan.release {
+            Ok(Some(plan)) => match plan.release {
                 Some(_) => (plan.object, plan.kind),
                 None => (NOWHERE, plan.kind),
             },
-            Err(_) => (NOWHERE, ObjectKind::Endpoint),
+            _ => (NOWHERE, ObjectKind::Endpoint),
         },
         Err(_) => (NOWHERE, ObjectKind::Endpoint),
     }
@@ -297,13 +350,14 @@ pub(super) fn released(
 pub(super) fn finish(
     buffer: &mut WriteSet,
     changes: &mut Changes,
-    plan: &Result<Removal, CapabilityError>,
+    plan: &Result<Option<Removal>, CapabilityError>,
     applied: Result<(), CapabilityError>,
     released: Result<(), ObjectError>,
 ) -> Result<(), CapabilityError> {
     applied?;
     let plan = match plan {
-        Ok(plan) => plan,
+        Ok(Some(plan)) => plan,
+        Ok(None) => return Ok(()),
         Err(error) => return Err(*error),
     };
     match plan.count {

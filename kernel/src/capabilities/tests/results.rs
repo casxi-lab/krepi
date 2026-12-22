@@ -1,21 +1,29 @@
 //! The frozen vectors of the component: every line of
-//! `verification/vectors/objects-capabilities/capabilities.vectors` whose
-//! calls are entries of the module is read in the vector notation of the
-//! specification, its calls are made on the code, and the output is written
-//! in the notation of the contract and compared with the expected output of
-//! the line. Each vector has a test of its own; when `KREPI_VECTOR_RESULTS`
-//! names a directory, the outputs are written to
-//! `objects-capabilities/capabilities.results` below it, one line for each
-//! case in the order of the vector file, for the comparison with the replay
-//! of the specification.
+//! `verification/vectors/objects-capabilities/capabilities.vectors` is read
+//! in the vector notation of the specification, its calls are made on the
+//! code, and the output is written in the notation of the contract and
+//! compared with the expected output of the line. Each vector has a test of
+//! its own; when `KREPI_VECTOR_RESULTS` names a directory, the outputs are
+//! written to `objects-capabilities/capabilities.results` below it, one line
+//! for each case in the order of the vector file, for the comparison with the
+//! replay of the specification.
 //!
 //! Feature: krepi.kernel.capabilities
 //!
 //! The expected outputs are the literals of the vector file; nothing here
-//! computes them. An input that the notation does not allow, or with a call
-//! of a transfer, a revocation or a teardown, which are planned, gives
+//! computes them. An input that the notation does not allow gives
 //! `malformed`, which no expected output is. Each line holds the whole test
 //! up to its case, so each is run from a new fixture.
+//!
+//! Two vectors leave a part of their prototype test out, which the contract
+//! gives another place or none. For `caps-endpoint-admission-3`, the
+//! installations from endpoint handles restricted to OBSERVE or CONTROL do
+//! not exist, since a reference carries no rights, and the notation has no
+//! reference of another table; the tests of an installation refuse one with
+//! `WrongPool`. For `objects-7`, the creation of a thread, the termination of
+//! a process and of a thread, the beginning of a wait and the retention of a
+//! resource are entries of other components; its cases are the rights that
+//! refuse them.
 
 use super::*;
 use std::format;
@@ -154,11 +162,29 @@ fn show(object: ObjectRef) -> String {
     format!("{}:{}:{}", object.pool, object.slot, object.generation)
 }
 
+/// A handle in the notation.
+fn show_handle(handle: Handle) -> String {
+    format!("{}@{}", handle.0 % 65_536, handle.0 / 65_536)
+}
+
 /// The output of an entry that gives the handle of a new capability.
 fn new_handle(result: Result<Handle, CapabilityError>) -> String {
     shown(result, |handle| {
-        format!("ok handle={}@{}", handle.0 % 65_536, handle.0 / 65_536)
+        format!("ok handle={}", show_handle(handle))
     })
+}
+
+/// The output of a commit, which gives the handle of the received
+/// capability.
+fn received(result: Result<Handle, CapabilityError>) -> String {
+    shown(result, |handle| {
+        format!("ok received={}", show_handle(handle))
+    })
+}
+
+/// A reservation `<slot>@<generation>` in the table of the process.
+fn reserved(process: ObjectRef, text: &str) -> Option<EntryRef> {
+    named(text).map(|handle| reference(process, handle))
 }
 
 /// The entry of a slot as the process sees it.
@@ -221,6 +247,63 @@ fn on_bench(bench: &mut Bench<'_>, name: &str, arguments: &[&str]) -> Option<Str
         ("close", [x, handle]) => {
             let (x, handle) = (process(x)?, named(handle)?);
             shown(bench.write(|t| t.close(x, handle)), |()| ok)
+        }
+        ("revoke", [x, handle]) => {
+            let (x, handle) = (process(x)?, named(handle)?);
+            shown(bench.revokes(x, handle), |_| ok)
+        }
+        ("reserve", [x, source, mask, mode, y, slot]) => {
+            let (x, source) = (process(x)?, named(source)?);
+            let mask = of_source(bench, x, source, mask)?;
+            let mode = match *mode {
+                "copy" => TransferMode::Copy,
+                "move" => TransferMode::Move,
+                _ => return None,
+            };
+            let to = (process(y)?, number(slot, 64)?);
+            let made = bench.write(|t| t.reserve(x, source, mask, mode, to));
+            shown(made, |made| {
+                format!("ok reservation={}@{}", made.slot, made.generation)
+            })
+        }
+        ("commit", [y, reservation]) => {
+            let reservation = reserved(process(y)?, reservation)?;
+            received(bench.write(|t| t.receive(reservation)))
+        }
+        ("abort", [y, reservation]) => {
+            let reservation = reserved(process(y)?, reservation)?;
+            shown(bench.write(|t| t.abort(reservation)), |end| {
+                let end = match end {
+                    AbortResult::Aborted => "aborted",
+                    AbortResult::Gone => "gone",
+                };
+                end.to_string()
+            })
+        }
+        // A reservation and its commit, in one write set.
+        ("send" | "move", [x, source, mask, y, slot]) => {
+            let (x, source) = (process(x)?, named(source)?);
+            let mask = of_source(bench, x, source, mask)?;
+            let mode = match name {
+                "send" => TransferMode::Copy,
+                _ => TransferMode::Move,
+            };
+            let to = (process(y)?, number(slot, 64)?);
+            received(bench.write(|t| {
+                let reservation = t.reserve(x, source, mask, mode, to)?;
+                t.receive(reservation)
+            }))
+        }
+        ("teardown_step", [x, next]) => {
+            let (x, next) = (process(x)?, number(next, 64)?);
+            shown(bench.write(|t| t.teardown_step(x, next)), |end| match end {
+                TeardownResult::Next(next) => format!("ok next={next}"),
+                TeardownResult::Complete => "ok complete".to_string(),
+            })
+        }
+        ("teardown", [x]) => {
+            bench.tears(process(x)?);
+            ok
         }
         ("lookup", [x, handle, k, mask]) => {
             let (x, handle, kind) = (process(x)?, named(handle)?, kind(k)?);
@@ -345,8 +428,8 @@ fn output(input: &str) -> String {
     case(input).unwrap_or_else(|| "malformed".to_string())
 }
 
-/// The lines of the vectors of [`FILE`] in the vector file: the id, the
-/// input and the expected output of each.
+/// The lines of the vector file: the id, the input and the expected output
+/// of each.
 fn lines() -> Vec<(String, String, String)> {
     let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
     let text = std::fs::read_to_string(root.join(VECTORS)).expect("the vector file");
@@ -358,8 +441,7 @@ fn lines() -> Vec<(String, String, String)> {
         };
         (id.to_string(), input.to_string(), expected.to_string())
     });
-    let replayed = |id: &str| FILE.iter().any(|(vector, _)| *vector == vector_of(id));
-    lines.filter(|(id, _, _)| replayed(id)).collect()
+    lines.collect()
 }
 
 /// The vector of the id of a case, `<vector>.<n>`.
@@ -380,7 +462,7 @@ fn replay(vector: &str, cases: usize) {
     assert_eq!(seen, cases, "{vector}");
 }
 
-/// A test for each vector that is replayed, with its number of cases.
+/// A test for each vector of the file, with its number of cases.
 macro_rules! vectors {
     ($($test:ident: $vector:literal, $cases:literal;)*) => {
         $(
@@ -390,8 +472,8 @@ macro_rules! vectors {
             }
         )*
 
-        /// The vectors that are replayed, in the order of the file, with
-        /// their numbers of cases.
+        /// The vectors of the file in their order, with their numbers of
+        /// cases.
         const FILE: &[(&str, usize)] = &[$(($vector, $cases)),*];
     };
 }
@@ -400,19 +482,46 @@ vectors! {
     caps_admission_1: "caps-admission-1", 39;
     caps_admission_2: "caps-admission-2", 6;
     caps_admission_3: "caps-admission-3", 3;
+    caps_admission_4: "caps-admission-4", 7;
+    caps_admission_5: "caps-admission-5", 6;
+    caps_admission_6: "caps-admission-6", 8;
     caps_admission_7: "caps-admission-7", 5;
     caps_admission_8: "caps-admission-8", 1;
+    caps_endpoint_admission_1: "caps-endpoint-admission-1", 14;
+    caps_endpoint_admission_2: "caps-endpoint-admission-2", 10;
     caps_endpoint_admission_3: "caps-endpoint-admission-3", 2;
     caps_endpoint_admission_4: "caps-endpoint-admission-4", 6;
     caps_endpoint_admission_5: "caps-endpoint-admission-5", 7;
+    caps_endpoint_lifetime_1: "caps-endpoint-lifetime-1", 12;
     caps_endpoint_lifetime_2: "caps-endpoint-lifetime-2", 4;
+    caps_endpoint_lifetime_3: "caps-endpoint-lifetime-3", 6;
+    caps_endpoint_lifetime_4: "caps-endpoint-lifetime-4", 7;
+    caps_endpoint_lifetime_5: "caps-endpoint-lifetime-5", 10;
+    caps_lifetime_1: "caps-lifetime-1", 12;
     caps_lifetime_2: "caps-lifetime-2", 5;
+    caps_lifetime_3: "caps-lifetime-3", 3;
+    caps_lifetime_4: "caps-lifetime-4", 7;
     caps_lifetime_5: "caps-lifetime-5", 5;
+    caps_lifetime_6: "caps-lifetime-6", 13;
+    caps_lifetime_7: "caps-lifetime-7", 8;
+    caps_lifetime_8: "caps-lifetime-8", 6;
+    caps_lifetime_9: "caps-lifetime-9", 8;
+    caps_quota_1: "caps-quota-1", 13;
+    caps_quota_2: "caps-quota-2", 22;
+    caps_quota_3: "caps-quota-3", 22;
+    caps_quota_4: "caps-quota-4", 9;
+    caps_transfer_1: "caps-transfer-1", 13;
+    caps_transfer_2: "caps-transfer-2", 12;
+    caps_transfer_3: "caps-transfer-3", 7;
+    caps_transfer_4: "caps-transfer-4", 11;
+    caps_transfer_5: "caps-transfer-5", 12;
+    caps_transfer_6: "caps-transfer-6", 14;
+    caps_transfer_7: "caps-transfer-7", 26;
     objects_7: "objects-7", 8;
 }
 
-/// Every case of the replayed vectors gives its expected output, in the
-/// order of the vector file, and the outputs are written to the result file
+/// Every case of the vector file gives its expected output, in the order of
+/// the file, and the outputs are written to the result file
 /// when `KREPI_VECTOR_RESULTS` names a directory.
 #[test]
 fn results_of_the_frozen_vectors() {
@@ -461,7 +570,13 @@ fn malformed_inputs_give_no_output() {
         "do=- call=slot(A,1)",
         "do=- call=usage(A).count",
         "do=- call=usage(A",
-        "do=- call=revoke(A,0@1)",
+        "do=- call=revoke(A,0)",
+        "do=- call=reserve(A,0@1,all,lend,B,0)",
+        "do=- call=commit(B,0)",
+        "do=- call=abort(E,0@1)",
+        "do=- call=send(A,0@1,all,B)",
+        "do=- call=teardown_step(A)",
+        "do=- call=teardown(A,0)",
         "do=usage(A);none() call=usage(A)",
         "call=usage(A)",
     ] {

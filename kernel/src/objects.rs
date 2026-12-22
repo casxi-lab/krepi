@@ -209,9 +209,6 @@ pub enum ObjectError {
 }
 
 /// The eight kinds of object.
-// The variants are given by the modules of the core that follow a reference,
-// which are planned.
-#[allow(dead_code)]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum ObjectKind {
     /// A process.
@@ -499,8 +496,6 @@ pub struct Allocation {
 #[repr(C)]
 pub struct CapabilityEntry {
     /// The words of the entry.
-    // Read and written by the capabilities component, which is planned.
-    #[allow(dead_code)]
     pub(crate) words: [u64; ENTRY_WORDS],
 }
 
@@ -562,9 +557,6 @@ pub struct ObjectTable<'a> {
 /// the counts of a pool, the record of the kernel domain, a capability entry
 /// by the process slot of its table and its slot in that table, or an item
 /// of another component by a number that that component gives.
-// The variants are given by the entries of the core that change more than one
-// item, which are planned.
-#[allow(dead_code)]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[repr(C)]
 pub(crate) enum WriteKey {

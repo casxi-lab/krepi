@@ -79,7 +79,7 @@ processes and threads.
 | [Write-set transactions](#write-set-transactions) | Check, then execute; the write set of an entry, its buffer, its write-back and its failure | [Object table](../../features/kernel/object-table.md) | [objects](objects/requirements.md) |
 | [Process and thread lifetimes](#process-and-thread-lifetimes) | Creation, the states alive, dying, dead and reaped, exit reasons, destruction in bounded steps and reaping | - | [creation](creation/requirements.md), for creation; [lifecycle](lifecycle/requirements.md), for the states, exit reasons, destruction and reaping |
 | [Capability tables](#capability-tables) | The capability table of each process, handles, rights and lookup | [Capabilities](../../features/kernel/capabilities.md) | [capabilities](capabilities/requirements.md) |
-| [Delegation and revocation](#delegation-and-revocation) | Copy, derivation and transfer of capabilities, badges, close, and revocation in two phases | [Capabilities](../../features/kernel/capabilities.md), for copy, derivation, badges and close | [capabilities](capabilities/requirements.md) |
+| [Delegation and revocation](#delegation-and-revocation) | Copy, derivation and transfer of capabilities, badges, close, and revocation in two phases | [Capabilities](../../features/kernel/capabilities.md) | [capabilities](capabilities/requirements.md) |
 
 ## Object table
 

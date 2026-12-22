@@ -3,8 +3,11 @@
 //! lookup of a handle; the derivation links between capabilities, through
 //! every table; installation, derivation and copy with badges and the bound
 //! of depth; `close`, which leaves the descendants of a capability in its
-//! place; and the count of the capabilities of each object, with the release
-//! of an endpoint or a notification at its last one.
+//! place; `revoke`, which withdraws them in two phases, a pending transition
+//! and steps; the reservation, the commit and the abort of a transfer; the
+//! teardown of the table of a process in steps; and the count of the
+//! capabilities of each object, with the release of an endpoint or a
+//! notification at its last one.
 //!
 //! Feature: krepi.kernel.capabilities
 //!
@@ -31,9 +34,11 @@
 //!
 //! What a composer of a write entry does, in this order:
 //!
-//! 1. It calls the entries of its operation with one buffer. A refused entry
-//!    changes no copy and no count, but it may leave a key in the buffer
-//!    with the copy of its item as it is.
+//! 1. It calls the entries of its operation with one buffer. An entry that
+//!    is refused or has nothing to change, a `revoke` of an unmarked
+//!    capability without children, an `abort` of a reservation that is gone
+//!    or a `teardown_step` over empty slots, changes no copy and no count,
+//!    but it may leave a key in the buffer with the copy of its item as it is.
 //! 2. When every entry has succeeded, it commits the buffer with
 //!    `WriteSet::commit` and then, with nothing between them that can fail,
 //!    calls [`Tables::write_counts`], which writes the changed counts in
@@ -89,11 +94,15 @@
 //! values to a function of a submodule that holds the checks and gives a
 //! plan, a value that says what to write or the error of the call; it stages
 //! the keys of the plan, which are those of its write set, and a function
-//! that takes the buffer alone changes the copies. Entry references and
-//! object references are compared field by field, and kinds, states and
-//! marks with a `match`, never with a derived method. The walks of a path
-//! are index loops over its [`MAX_DEPTH`] references. An entry is read by
-//! reference where its fields are enough, and a link is replaced in the words
+//! that takes the buffer alone changes the copies. Every deletion of an entry
+//! goes through one function, `Tables::delete`, and a step of a revocation or
+//! of a teardown calls it once for each place of a plan that names all its
+//! deletions before the first write. Entry references and object references
+//! are compared field by field, and kinds, states and marks with a `match`,
+//! never with a derived method. The walks of a path, of the first children
+//! below a target and of the places of a plan are index loops up to
+//! [`MAX_DEPTH`] or [`REVOKE_BATCH`]. An entry is read by reference where its
+//! fields are enough, and a link, a state or a mark is replaced in the words
 //! of the copy, so that few entries lie on the stack at once.
 
 // The code shapes of the proof path write a `match` where Clippy suggests a
@@ -118,6 +127,8 @@ mod lookup;
 mod placing;
 mod reads;
 mod removal;
+mod revocation;
+mod transfer;
 
 #[cfg(test)]
 mod tests;
@@ -133,8 +144,6 @@ pub(crate) const MAX_DEPTH: usize = 16;
 
 /// `REVOKE_BATCH`: the most capabilities that a step of a revocation
 /// removes, and the slots that a step of a teardown takes.
-// Read by the steps of a revocation and of a teardown, which are planned.
-#[allow(dead_code)]
 pub(crate) const REVOKE_BATCH: usize = 4;
 
 /// The largest generation of a table slot, $2^{48} - 1$: a deletion at it
@@ -385,6 +394,48 @@ pub(crate) struct Found {
     pub(crate) badge: u64,
 }
 
+/// How a transfer passes its capability on.
+// The variants are given by the modules ipc and creation, which are planned.
+#[allow(dead_code)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum TransferMode {
+    /// The source stays with the sender.
+    Copy,
+    /// The commit deletes the source, which no lookup reaches meanwhile.
+    Move,
+}
+
+/// What `revoke` gives.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum RevokeResult {
+    /// The revocation is pending: the same call goes on with it.
+    Again,
+    /// The capability has no descendant and no mark.
+    Complete,
+}
+
+/// What `abort` gives.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum AbortResult {
+    /// The reservation is deleted.
+    Aborted,
+    /// The reservation did not exist any more, and nothing changed.
+    Gone,
+}
+
+/// What `teardown_step` gives.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum TeardownResult {
+    /// The progress of the next step.
+    Next(u64),
+    /// Every slot of the table is empty or retired.
+    Complete,
+}
+
+// `Tables::step` holds no loop, so it names the places of the plan of a step
+// one by one: four.
+const _: () = assert!(REVOKE_BATCH == 4);
+
 // The storage of an entry holds exactly the fields of the contract in the
 // layout of C, so the words of `CapabilityEntry` have room for each field
 // at its place.
@@ -493,7 +544,7 @@ impl Tables {
         let plan = placing::install(
             stored, buffer, process, slot, kind, reference, object, rights, record,
         );
-        self.place(table, buffer, process, plan)
+        placing::handle(self.place(table, buffer, process, plan))
     }
 
     /// `derive(table, buffer, caller, source, rights, slot, badge)`, on the
@@ -530,9 +581,19 @@ impl Tables {
         let resolved = table.resolve(entry.object, lookup::object_kind(entry.kind));
         let object = reads::object(resolved, buffer, entry.object, entry.kind);
         let plan = placing::derive(
-            stored, buffer, caller, source, &entry, object, rights, slot, badge,
+            stored,
+            buffer,
+            caller,
+            source,
+            &entry,
+            object,
+            rights,
+            caller,
+            slot,
+            badge,
+            EntryState::Usable,
         );
-        self.place(table, buffer, caller, plan)
+        placing::handle(self.place(table, buffer, caller, plan))
     }
 
     /// `copy(table, buffer, caller, source, slot)`, on the copies of
@@ -554,7 +615,7 @@ impl Tables {
         let resolved = table.resolve(entry.object, lookup::object_kind(entry.kind));
         let object = reads::object(resolved, buffer, entry.object, entry.kind);
         let plan = placing::copy(stored, buffer, caller, source, &entry, object, slot);
-        self.place(table, buffer, caller, plan)
+        placing::handle(self.place(table, buffer, caller, plan))
     }
 
     /// `close(table, buffer, caller, handle)`, on the copies of `buffer`:
@@ -584,10 +645,170 @@ impl Tables {
         handle: Handle,
     ) -> Result<(), CapabilityError> {
         let stored = reads::stored(table.entries(), self.slots);
-        let slot = lookup::slot_number(handle);
-        let entry = reads::own_copy(stored, buffer, caller, slot);
-        let checked = lookup::close(stored, buffer, handle, &entry);
-        self.remove(table, buffer, caller.slot, slot, &entry, checked)
+        let deletion = lookup::close(stored, buffer, caller, handle);
+        let record = WriteKey::Slot(Pool::Process, caller.slot);
+        self.delete(table, buffer, deletion, record)
+    }
+
+    /// `revoke(table, buffer, caller, handle)`, on the copies of `buffer`:
+    /// withdraws every descendant of the capability that the handle names in
+    /// the caller's table, which itself stays. It needs no live object. It
+    /// checks in this order: the slot number is below `capability_slots`
+    /// (`InvalidHandle`); the slot holds a usable capability of the caller
+    /// (`NoCapability`); its generation is that of the handle
+    /// (`StaleHandle`); it holds REVOKE (`PermissionDenied`); no live
+    /// ancestor is marked for revocation (`RevocationPending`), while its own
+    /// mark is that of the revocation that the call goes on with; it is not
+    /// the source of a pending move (`TransferPending`).
+    ///
+    /// It is a long operation, and each call makes one transaction. A
+    /// capability without children is `Complete` at once. For one with a
+    /// child and without a mark, the call is the pending transition: it sets
+    /// the mark, from which on no lookup reaches the descendants, and gives
+    /// `Again`. For a marked one it is a step: it deletes, as `close` does, at
+    /// most [`REVOKE_BATCH`] descendants in post-order, each time the entry
+    /// without children that the first children lead to. The step that leaves
+    /// no descendant, or finds none, clears the mark and gives `Complete`;
+    /// every other one gives `Again`, and the same call goes on. The progress
+    /// is the mark and the descendants that remain. The write set of the
+    /// pending transition is the entry; that of a step, for each deleted
+    /// entry, the items of its deletion, with the entry when its mark
+    /// changes: at most 32 items.
+    // Called by the module dispatch, which is planned.
+    #[allow(dead_code)]
+    pub(crate) fn revoke(
+        &mut self,
+        table: &ObjectTable<'_>,
+        buffer: &mut WriteSet,
+        caller: ObjectRef,
+        handle: Handle,
+    ) -> Result<RevokeResult, CapabilityError> {
+        let stored = reads::stored(table.entries(), self.slots);
+        let plan = revocation::revoke(stored, buffer, caller, handle);
+        revocation::revoked(self.step(table, buffer, &plan, caller.slot))
+    }
+
+    /// `reserve(table, buffer, sender, source, rights, mode, receiver,
+    /// slot)`, on the copies of `buffer`: puts a reserved child of the
+    /// capability that `source` names in the sender's table, with the rights
+    /// of the mask and the badge of the source, into the slot of the table of
+    /// `receiver`, and gives its reference, by which `commit` and `abort` name
+    /// it. It checks as `derive` does, without a badge, the source in the
+    /// sender's table and the slot in the receiver's. No lookup reaches a
+    /// reserved entry, and for a move the source names the reservation, which
+    /// hides the source from every lookup too (`TransferPending`). It charges
+    /// one capability slot to the receiver and adds one to the count of the
+    /// object. Its write set is that of `derive`, with the process slot of
+    /// the receiver.
+    // Called by the modules ipc and creation, which are planned.
+    #[allow(dead_code)]
+    pub(crate) fn reserve(
+        &mut self,
+        table: &ObjectTable<'_>,
+        buffer: &mut WriteSet,
+        sender: ObjectRef,
+        source: Handle,
+        rights: u64,
+        mode: TransferMode,
+        receiver: ObjectRef,
+        slot: u64,
+    ) -> Result<EntryRef, CapabilityError> {
+        let stored = reads::stored(table.entries(), self.slots);
+        let entry = reads::own_copy(stored, buffer, sender, lookup::slot_number(source));
+        let resolved = table.resolve(entry.object, lookup::object_kind(entry.kind));
+        let object = reads::object(resolved, buffer, entry.object, entry.kind);
+        let plan = placing::derive(
+            stored,
+            buffer,
+            sender,
+            source,
+            &entry,
+            object,
+            rights,
+            receiver,
+            slot,
+            0,
+            transfer::reserved(mode),
+        );
+        self.place(table, buffer, receiver, plan)
+    }
+
+    /// `commit(table, buffer, reservation)`, on the copies of `buffer`: makes
+    /// the reserved entry usable and gives the receiver's handle of it. For a
+    /// move it then deletes the source as `close` does, so the received
+    /// capability takes its place among its siblings. It checks in this
+    /// order: the entry is still reserved at both generations of the
+    /// reference, and the source of a move is live and names the reservation
+    /// (`TransferGone`); no live ancestor is marked for revocation
+    /// (`RevocationPending`). A copy whose source has been closed commits all
+    /// the same. The write set is the reservation and, for a move, that of the
+    /// deletion of the source: at most 9 items.
+    // Called by the modules ipc and creation, which are planned.
+    #[allow(dead_code)]
+    pub(crate) fn commit(
+        &mut self,
+        table: &ObjectTable<'_>,
+        buffer: &mut WriteSet,
+        reservation: EntryRef,
+    ) -> Result<Handle, CapabilityError> {
+        let stored = reads::stored(table.entries(), self.slots);
+        let source = transfer::commit(stored, buffer, reservation);
+        let key = transfer::key(&source, reservation);
+        let staged = buffer.stage(table, key);
+        let source = transfer::receive(buffer, source, staged, reservation);
+        transfer::received(self.delete(table, buffer, source, key), reservation)
+    }
+
+    /// `abort(table, buffer, reservation)`, on the copies of `buffer`:
+    /// deletes the entry when it is still reserved at both generations of the
+    /// reference, credits the receiver, takes it from the count of its object
+    /// and, for a move whose source is live, makes the source usable again,
+    /// and gives `Aborted`. Otherwise it changes nothing and gives `Gone`: it
+    /// never restores a source that has been deleted and never touches a
+    /// capability that has taken the slot since. It refuses no reservation.
+    /// The write set is that of the deletion of the reservation: at most 8
+    /// items.
+    // Called by the module ipc, which is planned.
+    #[allow(dead_code)]
+    pub(crate) fn abort(
+        &mut self,
+        table: &ObjectTable<'_>,
+        buffer: &mut WriteSet,
+        reservation: EntryRef,
+    ) -> Result<AbortResult, CapabilityError> {
+        let stored = reads::stored(table.entries(), self.slots);
+        let deletion = transfer::abort(stored, buffer, reservation);
+        let record = transfer::table_key(reservation);
+        transfer::aborted(deletion, self.delete(table, buffer, Ok(deletion), record))
+    }
+
+    /// `teardown_step(table, buffer, process, next)`, on the copies of
+    /// `buffer`: one step of the closing of the table of a process that is
+    /// destroyed, from the progress `next`, a slot number, which its caller
+    /// keeps and starts from 0. It checks that `next` is below
+    /// `capability_slots` (`InvalidSlot`); its caller makes the checks of the
+    /// destruction. The step takes at most [`REVOKE_BATCH`] slots from `next`
+    /// on, as the process sees them. It deletes each filled entry of them in
+    /// ascending order, a usable one as `close` does without its refusals and
+    /// a reservation as `abort` does, and gives the next progress, or
+    /// `Complete` after the last slot of the table. When one of the slots is
+    /// the target of a pending revocation, it instead makes one step of the
+    /// revocation of the lowest such slot and gives `next` unchanged. The
+    /// write set is that of the deletions, or that of the step of the
+    /// revocation: at most 37 items.
+    // Called by the module lifecycle, which is planned.
+    #[allow(dead_code)]
+    pub(crate) fn teardown_step(
+        &mut self,
+        table: &ObjectTable<'_>,
+        buffer: &mut WriteSet,
+        process: ObjectRef,
+        next: u64,
+    ) -> Result<TeardownResult, CapabilityError> {
+        let stored = reads::stored(table.entries(), self.slots);
+        let plan = revocation::teardown(stored, buffer, process, next);
+        let complete = self.step(table, buffer, &plan, process.slot);
+        revocation::progress(stored.slots, next, complete)
     }
 
     /// `count(table, reference)`: the count of capabilities of a live object
@@ -641,7 +862,7 @@ impl Tables {
         buffer: &mut WriteSet,
         process: ObjectRef,
         plan: Result<placing::Placement, CapabilityError>,
-    ) -> Result<Handle, CapabilityError> {
+    ) -> Result<EntryRef, CapabilityError> {
         let keys = placing::keys(&plan, process.slot);
         let staged = [
             buffer.stage(table, keys[0]),
@@ -655,21 +876,44 @@ impl Tables {
         placing::fill(buffer, &mut self.changes, &plan, &staged, count)
     }
 
-    /// The deletion of the filled entry `entry` of slot `slot` of the table
-    /// of process slot `process`, whose checks gave its nearest live
-    /// ancestor or their error: the plan of the deletion, the keys of its
-    /// write set and the changes of the copies. For a refused call it stages
-    /// the process slot of the table alone, as it is.
-    fn remove(
+    /// The write phase of a step of a revocation or of a teardown: the
+    /// deletions of the plan, each on the copies that the one before it
+    /// leaves, and the mark of the target. It gives whether the plan completes
+    /// its operation, or the error of the plan. `process` is the process slot
+    /// of the table of the call.
+    fn step(
         &mut self,
         table: &ObjectTable<'_>,
         buffer: &mut WriteSet,
+        plan: &Result<revocation::Batch, CapabilityError>,
         process: u32,
-        slot: u32,
-        entry: &Entry,
-        checked: Result<EntryRef, CapabilityError>,
+    ) -> Result<bool, CapabilityError> {
+        let key = revocation::key(plan, process);
+        let deletion = revocation::deletion(plan, 0, Ok(()));
+        let deleted = self.delete(table, buffer, deletion, key);
+        let deletion = revocation::deletion(plan, 1, deleted);
+        let deleted = self.delete(table, buffer, deletion, key);
+        let deletion = revocation::deletion(plan, 2, deleted);
+        let deleted = self.delete(table, buffer, deletion, key);
+        let deletion = revocation::deletion(plan, 3, deleted);
+        let deleted = self.delete(table, buffer, deletion, key);
+        let staged = buffer.stage(table, key);
+        revocation::settle(buffer, plan, deleted, staged)
+    }
+
+    /// The deletion that the checks of a call gave, or their error: the plan
+    /// of the deletion on the entry as the copies hold it, the keys of its
+    /// write set and the changes of the copies. For no deletion and for a
+    /// refused call it stages `other`, a key of the call, alone, as it is.
+    fn delete(
+        &mut self,
+        table: &ObjectTable<'_>,
+        buffer: &mut WriteSet,
+        deletion: Result<removal::Deletion, CapabilityError>,
+        other: WriteKey,
     ) -> Result<(), CapabilityError> {
         let stored = reads::stored(table.entries(), self.slots);
+        let entry = removal::deleting(stored, buffer, &deletion);
         let resolved = table.resolve(entry.object, lookup::object_kind(entry.kind));
         let object = reads::object(resolved, buffer, entry.object, entry.kind);
         let (pool, number) = (lookup::object_pool(entry.kind), entry.object.slot);
@@ -678,10 +922,8 @@ impl Tables {
         let holder = removal::holder(object);
         let resolved = table.resolve(holder, ObjectKind::Process);
         let owner = reads::object(resolved, buffer, holder, ObjectKind::Process);
-        let plan = removal::plan(
-            stored, buffer, process, slot, entry, checked, object, owner, count,
-        );
-        let keys = removal::keys(&plan, process);
+        let plan = removal::plan(stored, buffer, &deletion, &entry, object, owner, count);
+        let keys = removal::keys(&plan, other);
         let staged = [
             buffer.stage(table, keys[0]),
             buffer.stage(table, keys[1]),
@@ -731,6 +973,19 @@ fn entry_key(reference: EntryRef) -> WriteKey {
 /// Whether a reference is none.
 fn is_none(reference: EntryRef) -> bool {
     reference.generation == 0
+}
+
+/// Whether two references are the same.
+fn same_reference(a: EntryRef, b: EntryRef) -> bool {
+    a.process == b.process && a.epoch == b.epoch && a.slot == b.slot && a.generation == b.generation
+}
+
+/// Whether an entry of the state is the reservation of a move.
+fn is_move(state: EntryState) -> bool {
+    match state {
+        EntryState::ReservedMove => true,
+        _ => false,
+    }
 }
 
 /// Whether an entry of the state is filled: usable or reserved.

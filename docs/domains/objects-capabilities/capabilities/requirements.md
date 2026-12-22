@@ -166,8 +166,8 @@ operations.
 - **Examples.**
   [ex2](../../../features/kernel/capabilities.md#ex2-a-derivation-gives-fewer-rights-and-a-badge),
   [ex3](../../../features/kernel/capabilities.md#ex3-a-right-that-the-source-lacks-is-refused)
-- **Entry points.** `Tables::derive` and `Tables::copy`, and
-  `Tables::reserve` (planned).
+- **Entry points.** `Tables::derive`, `Tables::copy` and
+  `Tables::reserve`.
 - **Contract.** [Derivation and badges](contract.md#derivation-and-badges).
 - **Specification.** [CAPS-R04](specification.md#caps-r04) of the
   specification.
@@ -192,8 +192,8 @@ middle, and the frozen chain of twelve holds.
 - **Examples.** None: the
   [feature document](../../../features/kernel/capabilities.md) has no example
   of this requirement.
-- **Entry points.** `Tables::derive` and `Tables::copy`, and
-  `Tables::reserve` (planned).
+- **Entry points.** `Tables::derive`, `Tables::copy` and
+  `Tables::reserve`.
 - **Contract.** [Derivation links](contract.md#derivation-links) and
   [Derivation and badges](contract.md#derivation-and-badges).
 - **Specification.** [CAPS-R05](specification.md#caps-r05) of the
@@ -243,10 +243,10 @@ operation on the subtree is refused between the first transition and
 completion, an interrupted revocation ends in the same state as an
 uninterrupted one, and the frozen vectors hold.
 
-- **Examples.** None: the
-  [feature document](../../../features/kernel/capabilities.md) has no example
-  of this requirement.
-- **Entry points.** `Tables::revoke` (planned).
+- **Examples.**
+  [ex7](../../../features/kernel/capabilities.md#ex7-a-revocation-withdraws-the-descendants-in-steps),
+  [ex10](../../../features/kernel/capabilities.md#ex10-a-revocation-ends-a-pending-transfer)
+- **Entry points.** `Tables::revoke`.
 - **Contract.** [Revocation](contract.md#revocation).
 - **Specification.** [CAPS-R07](specification.md#caps-r07) of the
   specification.
@@ -274,11 +274,12 @@ the teardown of either table ends the transfer, without ever restoring a
 deleted source. The criterion: the frozen vectors hold, for copy and move,
 commit and abort, revocation and the teardown of each side.
 
-- **Examples.** None: the
-  [feature document](../../../features/kernel/capabilities.md) has no example
-  of this requirement.
-- **Entry points.** `Tables::reserve`, `Tables::commit` and `Tables::abort`
-  (planned).
+- **Examples.**
+  [ex8](../../../features/kernel/capabilities.md#ex8-a-moved-capability-is-reserved-then-received),
+  [ex9](../../../features/kernel/capabilities.md#ex9-an-aborted-move-gives-the-capability-back),
+  [ex10](../../../features/kernel/capabilities.md#ex10-a-revocation-ends-a-pending-transfer)
+- **Entry points.** `Tables::reserve`, `Tables::commit` and
+  `Tables::abort`.
 - **Contract.** [Transfer](contract.md#transfer).
 - **Specification.** [CAPS-R08](specification.md#caps-r08) of the
   specification.
@@ -300,10 +301,9 @@ process counts no capability slot. The criterion: the frozen vectors hold,
 among them a chain of twelve capabilities across two tables whose last
 survives the teardown of the other table.
 
-- **Examples.** None: the
-  [feature document](../../../features/kernel/capabilities.md) has no example
-  of this requirement.
-- **Entry points.** `Tables::teardown_step` (planned).
+- **Examples.**
+  [ex11](../../../features/kernel/capabilities.md#ex11-a-teardown-closes-a-table-in-steps)
+- **Entry points.** `Tables::teardown_step`.
 - **Contract.** [Teardown of a table](contract.md#teardown-of-a-table).
 - **Specification.** [CAPS-R09](specification.md#caps-r09) of the
   specification.

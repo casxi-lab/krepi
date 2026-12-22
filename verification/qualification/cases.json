@@ -2355,6 +2355,18 @@
         "record_in_words.encode_loop src/lib.rs",
         "record_in_words.links_loop src/lib.rs"
       ]
+    },
+    {
+      "name": "chained-plan-steps",
+      "module": "Qual.ChainedPlanSteps",
+      "start_from": [
+        "crate::chained_plan_steps"
+      ],
+      "expect": "translated",
+      "diagnostics": [],
+      "external_functions": [],
+      "external_types": [],
+      "loop_sources": []
     }
   ]
 }

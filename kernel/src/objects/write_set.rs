@@ -22,9 +22,6 @@ impl WriteSet {
     /// items with `WriteSetFull`; it checks the room before it copies. A key
     /// of another component, a slot beyond its pool and an entry beyond the
     /// tables are staged without a copy. It writes nothing into the table.
-    // Called by the entries of the core that change more than one item,
-    // which are planned.
-    #[allow(dead_code)]
     pub(crate) fn stage(
         &mut self,
         table: &ObjectTable<'_>,
@@ -68,8 +65,6 @@ impl WriteSet {
     /// `entry(process, slot)`: the copy of entry `slot` of the capability
     /// table of process slot `process` that the buffer holds, or none when
     /// it holds no copy of that entry. It writes nothing.
-    // Called by the module capabilities, which is planned.
-    #[allow(dead_code)]
     pub(crate) fn entry(&self, process: u32, slot: u32) -> Option<CapabilityEntry> {
         match self.position(WriteKey::Entry(process, slot)) {
             Some(at) => entry_copy(self.copies[at]),
@@ -80,8 +75,6 @@ impl WriteSet {
     /// `set_entry(process, slot, entry)`: replaces the copy of that entry
     /// that the buffer holds with `entry`, or changes nothing and gives
     /// `InvalidState` when it holds none.
-    // Called by the module capabilities, which is planned.
-    #[allow(dead_code)]
     pub(crate) fn set_entry(
         &mut self,
         process: u32,

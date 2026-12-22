@@ -18,9 +18,7 @@ description and roots alone
 obligations, its mutants and the lists of the functions that it proves and
 reaches are registered with its refinement proof, as this page plans them;
 until then the target is extracted and type-checked only when a run names
-it, and a run that names it fails, since 5 of its 12 roots do not exist:
-the module `capabilities` has no `revoke`, `reserve`, `commit`, `abort` and
-`teardown_step` yet.
+it.
 
 The statements of the specification itself, its invariants, its properties
 and its specification tests, among them those of its composed layer, are
@@ -155,11 +153,15 @@ write set hold. The functions of the objects component that give or replace
 them, a count or the copy of a quota record are `pub(crate)`, so no guard
 refuses their call in a third module of the core. The host test
 `only_objects_and_capabilities_reach_the_words_and_the_counts` of the
-module does: it reads the sources of the core as text and fails when a
-module other than `objects` and `capabilities` names one of them or the
+module refuses part of them: it reads the sources of the core as text and
+fails when a module other than `objects` and `capabilities` names one of
+the functions that replace an entry, a count or the copy of a quota record,
+the function `ObjectTable::entries`, the field `words` of an entry or the
 type `CapabilityEntry`, or when a source holds a nested comment, a raw
-literal or a raw identifier, which it does not read. It guards against a
-slip, not against a detour such as a type alias.
+literal or a raw identifier, which it does not read. It does not look for
+the other functions, which give an entry, a count or a record without
+replacing it. It guards against a slip, not against a detour such as a type
+alias.
 
 The guards of the handle type that rule 6 names are those of `Tables`,
 the value on which the premises of the target rest. `Handle` and
@@ -274,10 +276,11 @@ The target is to add no item to the boundary:
   which would stay unverified: it compares entry references and object
   references field by field and kinds, states and marks with `match`. The
   extraction translates the `clone` that `#[derive(Clone)]` defines for
-  `Change`, `EntryRef`, `WriteKey` and `ItemQuota`, which the repeats that
-  fill arrays of these types reach through their `Clone` bound and which no
-  function of the module calls; the generated repeats copy the value without
-  them. The target is to list them in `derived`, and they stay unverified.
+  `Change`, `Deletion`, `EntryRef`, `WriteKey` and `ItemQuota`, which the
+  repeats that fill arrays of these types reach through their `Clone` bound
+  and which no function of the module calls; the generated repeats copy the
+  value without them. The target is to list them in `derived`, and they stay
+  unverified.
 - **Unconstrained items.** None when the module keeps the
   [code shapes](#code-shapes). Each library item below would otherwise be
   reached as an external declaration without a model
@@ -402,9 +405,15 @@ qualification cases that record the outcome of the shape in
    passes the slice of the entries with the number of slots of a table, a
    `Copy` structure, and the results of `resolve` to a function that makes
    the checks and gives a plan or the error; stages the keys of the plan,
-   which for an error are one key; and passes the plan, the results of
-   `stage` and the buffer to functions that return the first error or change
-   the copies (`staged-plan-results`).
+   which for an error and for a plan that changes nothing are one key; and
+   passes the plan, the results of `stage` and the buffer to functions that
+   return the first error or change the copies (`staged-plan-results`). Each
+   deletion of an entry has this shape in one method, which `close` and
+   `abort` call once and `commit` after the state of its reservation; a step
+   of a revocation or of a teardown calls it once for each of the
+   `REVOKE_BATCH` places of its plan, written out one after another in place
+   of a loop, and the result of each goes by value into the next
+   (`chained-plan-steps`).
 2. **Checks first, one error type.** Each entry makes its checks in the
    order of its rule before its first write and returns `Result` with one
    error enumeration, `CapabilityError`, of the names of the contract; an
@@ -449,15 +458,16 @@ qualification cases that record the outcome of the shape in
    value types that it takes and returns, as
    [extractability](contract.md#extractability) states.
 
-The qualification cases cover these shapes. Four of them record shapes of
+The qualification cases cover these shapes. Five of them record shapes of
 this module: `link-walk-through-tables`, the walk of the links between
 entries of several tables, which a function makes on the shared slice of
 the entries that an entry of the module takes from the object table;
 `shared-table-loop`, a loop that holds the table itself by `&`, which the
 tools reject; `staged-plan-results`, the plan and the results of `stage` in
-the place of branches; and `record-in-words`, an entry in its words. Each
-further shape of the implementation that no case records gets a case of its
-own before the target is registered as formal.
+the place of branches; `record-in-words`, an entry in its words; and
+`chained-plan-steps`, the deletions of a step, one call for each place of
+its plan. Each further shape of the implementation that no case records
+gets a case of its own before the target is registered as formal.
 
 ## Not proved
 

@@ -2,8 +2,8 @@
 //! the pools and the tables of a record; a bench, which makes the objects of
 //! a test as the creation component does, calls the entries of this module
 //! in write sets as their composers do and puts entries into the tables that
-//! only planned operations write; and the state of the tables, compared field
-//! by field. Here are the words of an entry against the layout of its fields.
+//! a test needs beside them; and the state of the tables, compared field by
+//! field. Here are the words of an entry against the layout of its fields.
 //! The other tests are in the modules of their rules, and the property test
 //! of the derivation links in `links`.
 //!
@@ -25,7 +25,10 @@ mod filling;
 mod handles;
 mod links;
 mod results;
+mod revocation;
 mod sources;
+mod teardown;
+mod transfer;
 mod writes;
 
 /// The kinds with the rights that each defines, from the table of the
@@ -102,6 +105,12 @@ impl Store {
 /// writes.
 const UNWRITTEN: CapabilityEntry = CapabilityEntry { words: [7; 92] };
 
+/// The audit counters of a pool before its first change.
+const NOTHING: AuditCounts = AuditCounts {
+    occupied: 0,
+    released: 0,
+};
+
 /// The tables of a record with their object table, the buffer of the CPU
 /// and the audit counters.
 struct Bench<'a> {
@@ -142,16 +151,12 @@ impl<'a> Bench<'a> {
             device_grants: &mut store.device_grants,
             capability_tables: &mut store.entries,
         };
-        let nothing = AuditCounts {
-            occupied: 0,
-            released: 0,
-        };
         Bench {
             table: ObjectTable::new(capacities, 1, storage).expect("a table"),
             tables,
             buffer: WriteSet::empty(),
             audit: Audit {
-                pools: [nothing; 6],
+                pools: [NOTHING; 6],
             },
             limits: Limits {
                 child_processes: 0,
@@ -160,6 +165,18 @@ impl<'a> Bench<'a> {
                 committed_pages: 0,
                 loaded_pages: 0,
             },
+        }
+    }
+
+    /// The bench with a new buffer and new audit counters, from the tables
+    /// alone.
+    fn restarted(self) -> Bench<'a> {
+        Bench {
+            buffer: WriteSet::empty(),
+            audit: Audit {
+                pools: [NOTHING; 6],
+            },
+            ..self
         }
     }
 
@@ -338,6 +355,53 @@ impl<'a> Bench<'a> {
         self.tables.close(&self.table, buffer, caller, handle)
     }
 
+    /// `revoke` on the copies.
+    fn revoke(
+        &mut self,
+        caller: ObjectRef,
+        handle: Handle,
+    ) -> Result<RevokeResult, CapabilityError> {
+        let buffer = &mut self.buffer;
+        self.tables.revoke(&self.table, buffer, caller, handle)
+    }
+
+    /// `reserve` on the copies, into a slot of the table of a process.
+    fn reserve(
+        &mut self,
+        sender: ObjectRef,
+        source: Handle,
+        rights: u64,
+        mode: TransferMode,
+        (receiver, slot): (ObjectRef, u64),
+    ) -> Result<EntryRef, CapabilityError> {
+        let (table, buffer) = (&self.table, &mut self.buffer);
+        self.tables
+            .reserve(table, buffer, sender, source, rights, mode, receiver, slot)
+    }
+
+    /// The `commit` of a reservation on the copies.
+    fn receive(&mut self, reservation: EntryRef) -> Result<Handle, CapabilityError> {
+        let buffer = &mut self.buffer;
+        self.tables.commit(&self.table, buffer, reservation)
+    }
+
+    /// `abort` on the copies.
+    fn abort(&mut self, reservation: EntryRef) -> Result<AbortResult, CapabilityError> {
+        let buffer = &mut self.buffer;
+        self.tables.abort(&self.table, buffer, reservation)
+    }
+
+    /// `teardown_step` on the copies.
+    fn teardown_step(
+        &mut self,
+        process: ObjectRef,
+        next: u64,
+    ) -> Result<TeardownResult, CapabilityError> {
+        let buffer = &mut self.buffer;
+        self.tables
+            .teardown_step(&self.table, buffer, process, next)
+    }
+
     /// A root entry with the rights, installed in a write set of its own.
     fn root(
         &mut self,
@@ -369,6 +433,64 @@ impl<'a> Bench<'a> {
         assert_eq!(self.write(|t| t.close(caller, handle)), Ok(()));
     }
 
+    /// A reservation with the rights, made in a write set of its own.
+    fn reservation(
+        &mut self,
+        sender: ObjectRef,
+        source: Handle,
+        rights: u64,
+        mode: TransferMode,
+        to: (ObjectRef, u64),
+    ) -> EntryRef {
+        let reserved = self.write(|t| t.reserve(sender, source, rights, mode, to));
+        reserved.expect("a reservation")
+    }
+
+    /// A child of the source with the rights in the table of another process,
+    /// a copy reserved and committed in a write set of its own.
+    fn sent(
+        &mut self,
+        sender: ObjectRef,
+        source: Handle,
+        rights: u64,
+        to: (ObjectRef, u64),
+    ) -> Handle {
+        let received = self.write(|t| {
+            let reservation = t.reserve(sender, source, rights, TransferMode::Copy, to)?;
+            t.receive(reservation)
+        });
+        received.expect("a received capability")
+    }
+
+    /// The calls of `revoke` until it is complete, each in a write set of its
+    /// own, or the error of the first of them. It gives their number, which
+    /// the entries of the tables bound.
+    fn revokes(&mut self, caller: ObjectRef, handle: Handle) -> Result<usize, CapabilityError> {
+        for calls in 1..=self.table.entries().len() + 1 {
+            if self.write(|t| t.revoke(caller, handle))? == RevokeResult::Complete {
+                return Ok(calls);
+            }
+        }
+        panic!("a revocation without an end")
+    }
+
+    /// The steps of the teardown of the table of a process from slot 0 until
+    /// it is complete, each in a write set of its own. It gives their number,
+    /// which the entries of the tables bound.
+    fn tears(&mut self, process: ObjectRef) -> usize {
+        let mut next = 0;
+        for steps in 1..=2 * self.table.entries().len() {
+            match self.write(|t| t.teardown_step(process, next)) {
+                Ok(TeardownResult::Next(later)) => next = later,
+                result => {
+                    assert_eq!(result, Ok(TeardownResult::Complete));
+                    return steps;
+                }
+            }
+        }
+        panic!("a teardown without an end")
+    }
+
     /// `lookup` in the tables.
     fn lookup(
         &self,
@@ -386,8 +508,8 @@ impl<'a> Bench<'a> {
         self.tables.count(&self.table, object)
     }
 
-    /// Changes the copy of the entry of a slot, as an operation or a state
-    /// that no entry of the module makes yet.
+    /// Changes the copy of the entry of a slot, for a state that a test sets
+    /// without the calls that lead to it.
     fn alter(&mut self, process: u32, slot: u32, change: impl FnOnce(&mut Entry)) {
         self.stage(&[WriteKey::Entry(process, slot)]);
         let copy = self.buffer.entry(process, slot).expect("a copy");
@@ -477,6 +599,54 @@ impl<'a> Bench<'a> {
         let before = self.state();
         assert_eq!(call(self), Err(error));
         assert_eq!(self.state(), before, "{error:?}");
+    }
+
+    /// Checks that the write set of the calls releases the endpoint of the
+    /// owner, its only one, exactly once: the slot is free at its next
+    /// generation with the count 0, and the pool, the audit counter and the
+    /// owner each change by one.
+    fn releases(
+        &mut self,
+        owner: ObjectRef,
+        endpoint: ObjectRef,
+        calls: impl FnOnce(&mut Bench<'a>) -> Result<(), CapabilityError>,
+    ) {
+        let (pool, item) = (Pool::Endpoint, QuotaItem::Endpoints);
+        let audit = self.audit.pools[2].released;
+        let (free, used) = (self.table.counts(pool).free, self.usage(owner, item));
+        assert_eq!((audit, used.ordinary), (0, 1));
+        assert_eq!(self.write(calls), Ok(()));
+        let slot = self.slot(pool, endpoint.slot).expect("a slot");
+        let generation = endpoint.generation + 1;
+        assert_eq!((slot.state, slot.generation), (SlotState::Free, generation));
+        assert_eq!(self.table.capability_count(pool, endpoint.slot), Some(0));
+        assert_eq!(self.table.counts(pool).free, free + 1);
+        assert_eq!(self.audit.pools[2].released, 1);
+        assert_eq!(self.usage(owner, item).ordinary, 0);
+        let gone = self.count(endpoint);
+        assert_eq!(gone, Err(CapabilityError::StaleReference));
+    }
+
+    /// Checks that every use of a handle of the holder is refused with the
+    /// error and changes nothing: a lookup, a derivation, a copy, a close and
+    /// a reservation of either mode in the table of `other`. The last slot of
+    /// both tables is empty.
+    fn hides(
+        &mut self,
+        error: CapabilityError,
+        holder: ObjectRef,
+        handle: Handle,
+        other: ObjectRef,
+    ) {
+        let entry = self.entry(holder.slot, (handle.0 % 65_536) as u32);
+        let last = self.tables.slots as u64 - 1;
+        self.refuses(error, |t| t.lookup(holder, handle, entry.kind, Rights(1)));
+        self.refuses(error, |t| t.derive(holder, handle, 1, last, 0));
+        self.refuses(error, |t| t.copy(holder, handle, last));
+        self.refuses(error, |t| t.close(holder, handle));
+        for mode in [TransferMode::Copy, TransferMode::Move] {
+            self.refuses(error, |t| t.reserve(holder, handle, 1, mode, (other, last)));
+        }
     }
 }
 

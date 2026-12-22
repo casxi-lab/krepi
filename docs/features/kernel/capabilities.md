@@ -10,6 +10,8 @@ modules:
   - kernel/src/capabilities/placing.rs
   - kernel/src/capabilities/reads.rs
   - kernel/src/capabilities/removal.rs
+  - kernel/src/capabilities/revocation.rs
+  - kernel/src/capabilities/transfer.rs
 tests:
   - kernel/src/capabilities/tests.rs
   - kernel/src/capabilities/tests/close.rs
@@ -18,7 +20,10 @@ tests:
   - kernel/src/capabilities/tests/handles.rs
   - kernel/src/capabilities/tests/links.rs
   - kernel/src/capabilities/tests/results.rs
+  - kernel/src/capabilities/tests/revocation.rs
   - kernel/src/capabilities/tests/sources.rs
+  - kernel/src/capabilities/tests/teardown.rs
+  - kernel/src/capabilities/tests/transfer.rs
   - kernel/src/capabilities/tests/writes.rs
 suites: none
 theorems: none
@@ -37,17 +42,17 @@ the slot number with the generation of the slot, and the kernel looks it up
 for the kind and the rights that the operation needs. This document covers
 so far the module `capabilities` of the core: the tables, the lookup of a
 handle, the installation of the first capability of an object, derivation
-with fewer rights and a badge, copy, `close`, and the count of the
-capabilities of each object, whose last one releases an endpoint or a
-notification.
+with fewer rights and a badge, copy, `close`, the revocation of everything
+derived from a capability, the reservation, commit and abort of a transfer
+to another process, the teardown of the table of a dying process, and the
+count of the capabilities of each object, whose last one releases an
+endpoint or a notification.
 
 The tables are kernel state in EL1, one for each process slot, in storage
-that the boot carves. The revocation of the descendants of a capability,
-the reservation, commit and abort of a transfer and the teardown of the
-table of a dying process are parts of the same component that do not exist
-yet, and no operation of the ABI reaches the module, so the status is
-`partial`. Creating objects, the messages that carry capabilities and the
-lifetimes of processes belong to other components.
+that the boot carves. No board builds them and no operation of the ABI
+reaches the module yet, so the status is `partial`. Creating objects, the
+messages that carry capabilities and the lifetimes of processes belong to
+other components.
 
 ## Interface
 
@@ -68,6 +73,22 @@ operation yet. Its entries are rows of the component's
   source in a slot of the caller's table. `install`, `derive` and `copy`
   give the handle of the new capability.
 - `Tables::close(table, buffer, caller, handle)`: deletes a capability.
+- `Tables::revoke(table, buffer, caller, handle)`: one call of the
+  revocation of the descendants of the capability. It gives `RevokeResult`:
+  `Again` until the revocation is over, and then `Complete`.
+- `Tables::reserve(table, buffer, sender, source, rights, mode, receiver,
+  slot)`: a reserved child of the source in a slot of the table of the
+  receiver, for a transfer of the `TransferMode` `Copy` or `Move`. It gives
+  the entry reference of the reservation, never a handle.
+- `Tables::commit(table, buffer, reservation)`: makes the reservation usable
+  and gives the receiver's handle of it; for a move it deletes the source.
+- `Tables::abort(table, buffer, reservation)`: deletes the reservation. It
+  gives `AbortResult`: `Aborted`, or `Gone` when the reservation no longer
+  exists.
+- `Tables::teardown_step(table, buffer, process, next)`: one step of the
+  closing of the table of a process that is destroyed, from the slot
+  `next`. It gives `TeardownResult`: `Next` with the slot of the next step,
+  or `Complete`.
 - `Tables::count(table, reference)`: the count of the capabilities of a live
   object.
 
@@ -80,7 +101,8 @@ the boot wiring; every other item is `pub(crate)`. `table` is the object
 table, which holds the entries of the capability tables, by `&` for every
 entry and by `&mut` for `write_counts`; `buffer` is the write-set buffer of
 the executing CPU, by `&mut`. A handle is a `Handle` of 64 bits, a lookup
-takes its rights as `Rights`, and masks, slots, badges and records are `u64`
+takes its rights as `Rights`, a reservation is named by its `EntryRef`, and
+masks, slots, badges, records and the progress of a teardown are `u64`
 values that the entries check.
 An entry returns one error of `CapabilityError`, whose names are those of
 the
@@ -100,8 +122,7 @@ of the contract.
   the rights, the revocation marks of the capability and its ancestors and
   a pending move, in this order, and gives the first error: `InvalidHandle`,
   `NoCapability`, `StaleHandle`, `WrongType`, `StaleReference`,
-  `PermissionDenied`, `RevocationPending` or `TransferPending`. No entry
-  sets a mark or a move yet.
+  `PermissionDenied`, `RevocationPending` or `TransferPending`.
 - **Rights.** Each of the seven kinds defines up to five bits: a process
   OBSERVE, CONTROL, GRANT, REVOKE and CREATE; a thread the first four; an
   endpoint SEND, RECEIVE, GRANT and REVOKE; a notification SIGNAL, WAIT,
@@ -122,19 +143,50 @@ of the contract.
 - **Close.** `close` needs no right and no live object. It empties the slot,
   credits the process one capability slot, and puts the children of the
   capability in its place in the chain of its siblings, with their rights.
+- **Revocation.** `revoke` needs REVOKE and withdraws every descendant of
+  the capability, in every table, and not the capability itself. A
+  capability without a child is `Complete` at once. Otherwise the first call
+  sets the mark of the capability, the pending transition, and gives
+  `Again`: from then on every use of a descendant, and every use of the
+  capability but a further `revoke`, fails with `RevocationPending`. Each
+  further call deletes at most `REVOKE_BATCH` = 4 descendants, children
+  before parents and siblings in the order of their derivation, and the one
+  that leaves none clears the mark and gives `Complete`. The mark and the
+  descendants that remain are the whole progress, so any later call goes on.
+- **Transfer.** `reserve` checks the source as `derive` does, without a
+  badge, and fills a slot of the receiver with a reserved child that no
+  lookup reaches, charged to the receiver. A move also hides its source
+  (`TransferPending`). A commit makes the child usable; that of a move
+  deletes the source, whose place the child takes. An abort deletes the
+  child and makes the source of a move usable again. A commit is refused
+  with `TransferGone` once the reservation, or the source of its move, is
+  gone, and with `RevocationPending` below a pending revocation; an abort is
+  never refused. A revocation removes a reservation as any descendant. No
+  call restores a source that has been deleted.
+- **Teardown.** A step takes the next 4 slots of the table, deletes their
+  capabilities as `close` does, without its refusals, and their
+  reservations as an abort does, and leaves the capabilities derived from
+  them in other tables. When one of the slots holds the target of a pending
+  revocation, the step is one of that revocation instead, and the next step
+  takes the same slots. A slot beyond the table is `InvalidSlot`.
 - **Counts.** A filled entry other than a reply counts for its object, and
   the last capability of an endpoint or a notification releases it and
-  credits its owner, in the write set of the close.
+  credits its owner, in the write set that deletes the capability.
 - **Checks first.** Each entry makes all its checks before its first write.
   A refused call changes no copy and no count, though the buffer may hold
-  keys that it staged; the write entries change only the copies of the
-  write set, which the composer commits or discards.
-- **Bounds of work.** A lookup reads at most 17 entries, `derive` and
-  `copy` write 5 items, `install` 3 and `close` 10; nothing is allocated.
+  a key that it staged; the write entries change only the copies of the
+  write set, which the composer commits or discards. An error of the write
+  phase can leave the first deletions of a step on the copies, so the
+  composer discards the write set after any error.
+- **Bounds of work.** A lookup reads at most 17 entries. `derive`, `copy`
+  and `reserve` write at most 5 items, `install` 3, `close` 10, `commit` 9,
+  `abort` 8, a step of a revocation 32 and one of a teardown 37; nothing is
+  allocated.
 
 ## Examples
 
-Each example has a process with a table of 20 slots.
+Each example has a process with a table of 20 slots; those of a transfer and
+ex11 have a second one.
 
 ### ex1: A handle is a slot and its generation
 
@@ -177,6 +229,47 @@ derived from it. After the close of slot 0 the endpoint has the count 1.
 The close of slot 1 releases the endpoint: its count and an installation of
 its reference then give `StaleReference`.
 
+### ex7: A revocation withdraws the descendants in steps
+
+Slot 0 holds a thread with every right, and slots 1 to 6 a chain, each
+capability derived from the one before it. The first `revoke` of slot 0
+gives `Again` and deletes nothing: a lookup of slot 6 and a derivation from
+slot 0 are refused with `RevocationPending`. The second deletes slots 6, 5,
+4 and 3 and gives `Again`, and the third deletes slots 2 and 1 and gives
+`Complete`. Slot 0 is then usable, a derivation from it succeeds, and before
+that derivation the thread has the count 1.
+
+### ex8: A moved capability is reserved, then received
+
+Slot 0 of the first process holds an endpoint with SEND and GRANT. `reserve`
+puts a move of it, with the right SEND, into slot 3 of the second process.
+Until the commit a lookup of slot 0 gives `TransferPending`, and a lookup of
+`0x1_0003` by the second process `NoCapability`. The commit gives the handle
+`0x1_0003`, which then names the endpoint; slot 0 of the first process is
+empty, and the endpoint has the count 1.
+
+### ex9: An aborted move gives the capability back
+
+Slot 0 of the first process holds a thread with every right, reserved as a
+move for slot 3 of the second. An abort gives `Aborted`, and slot 0 is
+usable again with every right. A second abort of the same reservation gives
+`Gone`, and its commit is refused with `TransferGone`.
+
+### ex10: A revocation ends a pending transfer
+
+A copy of a thread capability is reserved for the second process. The first
+`revoke` of the source gives `Again`, and a commit of the reservation is
+refused with `RevocationPending`. The second deletes the reservation and
+gives `Complete`; an abort then gives `Gone`.
+
+### ex11: A teardown closes a table in steps
+
+Slot 0 of a process holds a thread with every right, from which the second
+process received a capability with OBSERVE. Steps of `teardown_step` from
+slot 0 give `Next` with 4, 8, 12 and 16, and the fifth gives `Complete`. The
+table of the process is then empty, and the second process still looks up
+the thread, which has the count 1.
+
 ## Design
 
 - **Generations in the slot.** Each slot of each table counts its own
@@ -189,6 +282,18 @@ its reference then give `StaleReference`.
   write to it, and a close writes a bounded number of items. The
   capability derivation tree of seL4 is the model of these links
   ([references](#references)).
+- **Two phases.** The mark of the target makes a revocation effective in one
+  transaction, since a lookup reads the marks of the ancestors of its
+  capability, while the deletions proceed in steps of bounded work. A step
+  finds each entry that it deletes by the first children below the target,
+  so no cursor is kept that a close or a teardown between two steps could
+  make stale.
+- **Reservations as entries.** A capability on its way is a child of its
+  source in the slot of its receiver, so a revocation, a close and a
+  teardown treat it as any other descendant.
+- **One deletion.** `close`, a step of a revocation or of a teardown, an
+  abort and the commit of a move delete an entry through one function, so
+  the release at the last capability has one place.
 - **Words in the object table.** The object table holds the storage of the
   entries, 736 bytes each, as words, and the write-set buffer their copies.
   The module `capabilities` alone gives the words a meaning; it refers to
@@ -222,7 +327,8 @@ its reference then give `StaleReference`.
 ## Implementation
 
 - `kernel/src/capabilities.rs`: the types `Handle`, `EntryRef`, `Rights`,
-  `Entry`, `Found`, `Tables` and `CapabilityError`, the constants, and the
+  `Entry`, `Found`, `TransferMode`, `RevokeResult`, `AbortResult`,
+  `TeardownResult`, `Tables` and `CapabilityError`, the constants, and the
   entries, each of which reads its facts, gets its plan from a submodule,
   stages the keys and lets a submodule write the copies.
 - `kernel/src/capabilities/entry.rs`: the words of an entry, read and
@@ -231,60 +337,73 @@ its reference then give `StaleReference`.
   sees it, the live ancestors and the object slots, from the table or
   through the copies.
 - `kernel/src/capabilities/lookup.rs`: the format of a handle and the checks
-  of a lookup, of the source of a derivation and of a close.
+  of a lookup, of the source of a derivation, of a close and of a
+  revocation.
 - `kernel/src/capabilities/placing.rs`: the checks, the plan and the writes
-  of `install`, `derive` and `copy`.
+  of `install`, `derive`, `copy` and `reserve`.
 - `kernel/src/capabilities/removal.rs`: the plan and the writes of the
   deletion of an entry, with the release at the last capability.
+- `kernel/src/capabilities/revocation.rs`: the plan of a call of `revoke`
+  and of a step of a teardown, with every entry that the step deletes.
+- `kernel/src/capabilities/transfer.rs`: the checks of `commit`, what an
+  `abort` deletes, and the state of a reservation.
 - `kernel/src/capabilities/counts.rs`: the changed counts of a write set,
   their write and the query.
 
 ## Verification
 
 - **Host.** The tests of the module run in the `test` and `test-release`
-  steps of `cargo xtask check`: the format of a handle, slots that retire at
-  the largest generation and a process slot that a later process occupies;
-  the order of the checks of a lookup for every set of its broken checks,
-  and that of `install`, `derive`, `copy` and `close`; the 32 masks of each
-  kind; badges; a chain of 16 derivations, a further one refused, and the
-  chain extended after a close in its middle; `close` with every
-  combination of siblings, children and ancestor over three tables, and
-  the release at the last capability; each error, a charge beyond the limit
-  and a fault at the fault-injection point of the commit, which change
-  nothing; the items that each entry stages; the examples above; and the 12
+  steps of `cargo xtask check`, on tables in host memory: the format of a
+  handle, slots that retire at the largest generation and a process slot
+  that a later process occupies; the order of the checks of a lookup for
+  every set of its broken checks, and that of each write entry; the 32 masks
+  of each kind; badges; a chain of 16 derivations, a further one refused,
+  and the chain extended after a close in its middle; `close` with every
+  combination of siblings, children and ancestor over three tables, and the
+  release at the last capability; the steps of a revocation in post-order
+  over two tables, which goes on after refused calls, a fault or a restart
+  between two steps, and one revocation inside another; copies and moves,
+  committed and aborted, after the close, the revocation or the teardown of
+  either side; the teardown of a table with descendants in another and with
+  targets of pending revocations; each error, a charge beyond the limit and
+  a fault at the fault-injection point of the commit, which change nothing;
+  the items that each entry stages, at their largest number; and the
+  examples above.
+- **Vectors.** `kernel/src/capabilities/tests/results.rs` answers the 39
   frozen
   [vectors](../../domains/objects-capabilities/capabilities/contract.md#legacy-test-vectors)
-  whose calls are entries of the module, 91 cases, whose outputs the results
-  test writes to `objects-capabilities/capabilities.results`. The contract
-  names no replay of the specification yet, so no comparison of those
-  results runs. A property test with fixed seeds drives sequences of
-  installations, derivations, copies and closes over three tables, with
-  injected faults, and compares every entry, count and quota record after
-  each write set with an independent model of the derivation trees; it
-  samples sequences and does not prove the rules for all of them. A test
-  that reads the sources holds that no module of the core but `objects` and
-  `capabilities` names the words of an entry or the functions that replace
-  a copy or a count. The tests establish the rules on tables in host
-  memory.
+  whose rules are those of the module, in 389 cases, checks each output and
+  writes them to `objects-capabilities/capabilities.results`, which
+  `cargo xtask formal vectors` compares line by line with the answers of the
+  [specification](../../domains/objects-capabilities/capabilities/specification.md).
+- **Property test.** With fixed seeds, sequences of installations,
+  derivations, copies, closes, transfers and steps of revocations and of
+  teardowns run over three tables, with injected faults, and every entry,
+  count and quota record is compared after each write set with an
+  independent model of the derivation trees. The test samples sequences and
+  does not prove the rules for all of them.
+- **Sources.** A test that reads the sources holds that no module of the
+  core but `objects` and `capabilities` names the words of an entry or the
+  functions that replace a copy or a count.
 - **Compile-time guards.** The `subset` step of `cargo xtask check` builds
   three compile-fail cases below `kernel/compile-fail/`: a struct literal of
   `Tables` and one of `Entry` outside the module, which their private
   fields refuse, and a derive of `Clone` on `Tables`, which the guard of
   the module refuses.
 - **Proofs.** The planned target `capabilities` of
-  `verification/targets.json` names twelve functions as its roots, five of
-  which do not exist, so a run that names it fails. No theorem covers the
-  code: the refinement proof of the target is an open obligation of the
-  module.
+  `verification/targets.json` names the twelve entries as its roots: the
+  pinned tools translate them, and Lean accepts the definitions without a
+  warning. No theorem covers the code: the refinement proof of the target is
+  an open obligation of the module.
 - **QEMU and board.** None: no board builds the capability tables.
 
 ## Limitations
 
-- Revocation, the reservation, commit and abort of a transfer, and the
-  teardown of a table are not implemented, so no entry gives a capability
-  to another process or withdraws one from it.
 - No module of the core composes the entries: the creation, IPC, lifecycle
   and dispatch components are not implemented, and no board calls
-  `Tables::new`.
+  `Tables::new`. So no message carries a capability, no destruction of a
+  process runs a teardown, and the parts of a revocation that belong to
+  other components do not exist: the settlement of the calls that wait
+  through a withdrawn capability and the drains of device grants.
 - One CPU: the order in which several CPUs take the tokens of tables is not
   covered.

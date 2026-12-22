@@ -101,8 +101,6 @@ impl Capacities {
 
     /// `capability_slots()`: the slots of the capability table of each
     /// process. It writes nothing.
-    // Called by the module capabilities, which is planned.
-    #[allow(dead_code)]
     pub(crate) fn capability_slots(&self) -> u32 {
         self.capability_slots
     }

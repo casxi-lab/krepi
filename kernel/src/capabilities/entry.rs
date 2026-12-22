@@ -1,7 +1,8 @@
 //! The words of an entry: the storage that the object table and the copies
 //! of a write set hold for an entry of a capability table, read and written
 //! as the fields of the contract; the fresh and the cleared entries; and the
-//! link fields by their names.
+//! fields that change alone after an entry was filled, its links, its state
+//! and its mark.
 //!
 //! Feature: krepi.kernel.capabilities
 //!
@@ -58,9 +59,11 @@ const LAST_CHILD: usize = 88;
 /// The words of an entry reference.
 const REFERENCE_WORDS: usize = 4;
 
-/// The four links of an entry that change after it was filled.
+/// The five references of an entry that change after it was filled.
 #[derive(Clone, Copy)]
 pub(super) enum EntryLink {
+    /// `moving`.
+    Moving,
     /// `previous`.
     Previous,
     /// `next`.
@@ -123,13 +126,41 @@ pub(super) fn cleared(state: EntryState, generation: u64, epoch: u64) -> Entry {
 /// Makes `reference` the link `link` of the entry of the words, whose other
 /// words stay as they are.
 pub(super) fn relink(stored: &mut CapabilityEntry, link: EntryLink, reference: EntryRef) {
-    let word = match link {
+    put(&mut stored.words, word_of(link), reference);
+}
+
+/// The link `link` of the entry of the words.
+pub(super) fn link_of(stored: &CapabilityEntry, link: EntryLink) -> EntryRef {
+    reference(&stored.words, word_of(link))
+}
+
+/// The first word of a link.
+fn word_of(link: EntryLink) -> usize {
+    match link {
+        EntryLink::Moving => MOVING,
         EntryLink::Previous => PREVIOUS,
         EntryLink::Next => NEXT,
         EntryLink::FirstChild => FIRST_CHILD,
         EntryLink::LastChild => LAST_CHILD,
-    };
-    put(&mut stored.words, word, reference);
+    }
+}
+
+/// The path of the entry of the words.
+pub(super) fn path_of(stored: &CapabilityEntry) -> [EntryRef; MAX_DEPTH] {
+    path(&stored.words)
+}
+
+/// Makes `state` the state of the entry of the words, whose other words stay
+/// as they are.
+pub(super) fn set_state(stored: &mut CapabilityEntry, state: EntryState) {
+    stored.words[STATE] = state_number(state) as u64;
+}
+
+/// Makes `mark` the revocation mark of the entry of the words, whose kind,
+/// rights and other words stay as they are.
+pub(super) fn set_mark(stored: &mut CapabilityEntry, mark: RevocationMark) {
+    let traits = stored.words[TRAITS] & 0xffff;
+    stored.words[TRAITS] = traits | ((mark_number(mark) as u64) << 16);
 }
 
 /// The epoch of the entry of the words.

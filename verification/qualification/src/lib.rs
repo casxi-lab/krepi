@@ -12108,3 +12108,71 @@ pub mod record_in_words {
         words[word + 1] = link.generation;
     }
 }
+
+/// The places of a plan carried out one after another in place of a loop, as
+/// a step of a revocation of the capability tables makes its deletions: a
+/// method by `&mut self` without a branch, which takes a table by `&`, calls
+/// another one for each place, and the `Result` of each call goes by value
+/// into the function that gives the next place, which returns an error of it
+/// with `?`; the method of a place lends the place to a function that matches
+/// it through `&Result<Option<_>, _>` with the nested pattern `Ok(Some(_))`.
+pub mod chained_plan_steps {
+    /// The error of a plan, or of a slot beyond the table.
+    #[derive(Clone, Copy)]
+    pub enum Error {
+        Refused,
+        Beyond,
+    }
+
+    /// A place of a plan, its slot or none, or the error of the plan.
+    pub type Place = Result<Option<usize>, Error>;
+    /// The places of a plan, or its error.
+    pub type Plan = Result<[Option<usize>; 3], Error>;
+
+    /// The values of the slots, on storage that the caller gives.
+    pub struct Table<'a> {
+        pub values: &'a mut [u64],
+    }
+
+    /// The sum of the values taken.
+    pub struct Taken {
+        pub sum: u64,
+    }
+
+    impl Taken {
+        /// Takes the value of each place of the plan, up to the first error.
+        pub fn step(&mut self, table: &Table<'_>, plan: &Plan) -> Result<(), Error> {
+            let taken = self.take(table, place(plan, 0, Ok(())));
+            let taken = self.take(table, place(plan, 1, taken));
+            self.take(table, place(plan, 2, taken))
+        }
+
+        /// Takes the value of one place.
+        fn take(&mut self, table: &Table<'_>, place: Place) -> Result<(), Error> {
+            add(&mut self.sum, table.values, &place)
+        }
+    }
+
+    /// The place `index` of the plan, or the error of `before` or of the plan.
+    fn place(plan: &Plan, index: usize, before: Result<(), Error>) -> Place {
+        before?;
+        match plan {
+            Ok(places) => Ok(places[index]),
+            Err(error) => Err(*error),
+        }
+    }
+
+    /// Adds the value of the place, when it has a slot.
+    fn add(sum: &mut u64, values: &[u64], place: &Place) -> Result<(), Error> {
+        let slot = match place {
+            Ok(Some(slot)) => *slot,
+            Ok(None) => return Ok(()),
+            Err(error) => return Err(*error),
+        };
+        if slot >= values.len() {
+            return Err(Error::Beyond);
+        }
+        *sum = sum.wrapping_add(values[slot]);
+        Ok(())
+    }
+}

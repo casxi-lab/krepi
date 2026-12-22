@@ -571,13 +571,13 @@ runs H with the deadline 17.
   [`verification/open.json`](../../../verification/open.json).
 - **QEMU.** The default image of `cargo xtask qemu-boot` installs the
   per-CPU record at each of its boots. Its case `budget-schedule` runs
-  three spinning threads of the three classes on QEMU virt for four whole
-  periods, each with the cap of its class as its budget, and judges by the
-  period boundaries and the parameters of the board, with no time
+  three spinning threads of the three classes on QEMU virt until it has
+  judged four whole periods, each with the cap of its class as its budget,
+  and judges by the period boundaries and the board's parameters, with no time
   threshold, that a thread without credit does not run before the boundary
   that replenishes it, that the control thread replenished at the end of a
-  period runs at the timer interrupt that stops a lower class there, that
-  under that load the control thread runs first in every period on its
+  period runs at the timer interrupt that then stops a lower class, that
+  under that load the control thread runs first in each judged period on its
   whole credit, and that a nested lend of the record is refused
   ([testing](../../conventions/testing.md#entry-points)). A thread made
   ready by a call is covered by the host tests alone.

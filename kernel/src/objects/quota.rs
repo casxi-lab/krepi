@@ -33,9 +33,6 @@ impl QuotaRecord {
     /// refusing with `QuotaExceeded` as `check` does, or, for the control
     /// class, to its control usage, which no limit bounds, refusing with
     /// `QuotaExceeded` a control usage that would not fit 64 bits.
-    // Called by the modules creation, capabilities and vm and the boot of the
-    // root, which are planned.
-    #[allow(dead_code)]
     pub(crate) fn charge(
         &mut self,
         item: QuotaItem,
@@ -74,9 +71,6 @@ impl QuotaRecord {
     /// `credit(item, n, class)`: takes `n` from the usage of the class of the
     /// item, refusing with `InvalidState` when that usage is smaller than
     /// `n`.
-    // Called by the modules lifecycle, capabilities and vm, which are
-    // planned.
-    #[allow(dead_code)]
     pub(crate) fn credit(
         &mut self,
         item: QuotaItem,

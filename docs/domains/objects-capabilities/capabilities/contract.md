@@ -88,11 +88,11 @@ them.
 | `Tables::derive` | Write entry on the copies of a write set, host-testable | [`dispatch`](../../runtime-sdk/dispatch/contract.md#operations), for the operation `derive` (planned) | `derive` | [Derivation and badges](#derivation-and-badges) |
 | `Tables::copy` | Write entry on the copies of a write set, host-testable | [`dispatch`](../../runtime-sdk/dispatch/contract.md#operations), for the operation `copy` (planned) | `copy` | [Derivation and badges](#derivation-and-badges) |
 | `Tables::close` | Write entry on the copies of a write set, host-testable | [`dispatch`](../../runtime-sdk/dispatch/contract.md#operations), for the operation `close` (planned); `ipc`, for a reply capability once its reply is sent | `close` | [Close](#close), [Capability counts](#capability-counts) |
-| `Tables::revoke` (planned) | Long write entry, one step for each write set, host-testable | [`dispatch`](../../runtime-sdk/dispatch/contract.md#operations), for the operation `revoke` (planned), which composes with each step the drains of [Revocation](#revocation) | `revoke` | [Revocation](#revocation) |
+| `Tables::revoke` | Long write entry, one step for each write set, host-testable | [`dispatch`](../../runtime-sdk/dispatch/contract.md#operations), for the operation `revoke` (planned), which composes with each step the drains of [Revocation](#revocation) | `revoke` | [Revocation](#revocation) |
 | `Tables::install` | Write entry on the copies of a write set, host-testable | `creation`, for the first capability of a new object; the boot of the root, [`creation::boot_root`](../creation/contract.md#the-boot-of-the-root), for the root's first capabilities; `ipc`, for the reply capability of a received call; and the creation of a device grant through the device directory, which the device-authority rules define (planned) | None | [Derivation and badges](#derivation-and-badges), [Capability counts](#capability-counts) |
-| `Tables::reserve` (planned) | Write entry on the copies of a write set, host-testable | `ipc`, for a capability that a message carries, before the message is sent; `creation`, for the initial capabilities of a child, in the write set of its commit (planned) | None | [Transfer](#transfer) |
-| `Tables::commit` and `Tables::abort` (planned) | Write entries on the copies of a write set, host-testable | `ipc`: `commit` at the commit point of the message, `abort` when the transfer ends without it; `creation`: `commit` of each initial capability of a child, in the write set of its `reserve`; `creation` never calls `abort` (planned) | None | [Transfer](#transfer) |
-| `Tables::teardown_step` (planned) | Write entry, one step of a long operation, host-testable | `lifecycle`, in the steps of the destruction of a process (planned) | None | [Teardown of a table](#teardown-of-a-table) |
+| `Tables::reserve` | Write entry on the copies of a write set, host-testable | `ipc`, for a capability that a message carries, before the message is sent; `creation`, for the initial capabilities of a child, in the write set of its commit (planned) | None | [Transfer](#transfer) |
+| `Tables::commit` and `Tables::abort` | Write entries on the copies of a write set, host-testable | `ipc`: `commit` at the commit point of the message, `abort` when the transfer ends without it; `creation`: `commit` of each initial capability of a child, in the write set of its `reserve`; `creation` never calls `abort` (planned) | None | [Transfer](#transfer) |
+| `Tables::teardown_step` | Write entry, one step of a long operation, host-testable | `lifecycle`, in the steps of the destruction of a process (planned) | None | [Teardown of a table](#teardown-of-a-table) |
 | `Tables::count` | Read entry, host-testable | The tests; the write entries of this page read a count with the changes of their write set | None | [Capability counts](#capability-counts) |
 
 ## Extractability
@@ -100,9 +100,8 @@ them.
 The module `capabilities` of the core, below `kernel/src/`, follows the
 [provable Rust subset](../../../conventions/provable-subset.md): the
 tables and their entries, the handles, the rights, the lookups, the
-derivation links, derivation, copy, `close` and the counts, and with
-their entries the steps of revocation and of teardown and the table side
-of transfer (planned). Its items are
+derivation links, derivation, copy, `close`, the steps of revocation and of
+teardown, the table side of transfer and the counts. Its items are
 `pub(crate)` except `Tables::new`, the row of the entry table that the boot
 wiring calls, with the value types that it takes and returns
 ([provable core](../../../architecture.md#the-provable-core)). The module
@@ -134,7 +133,22 @@ in progress. An entry that takes the object table holds no branch: it
 reads the facts that its rule needs, passes them to a function of the
 module that makes the checks and gives a plan or the error, stages the
 keys of the plan and passes the buffer to a function that changes the
-copies. Each entry returns its errors as one type,
+copies. The commit of a move and a step of a revocation or of a teardown
+write in parts, the state of the reservation and then the deletion of its
+source, or one deletion after another and then the mark of the target; the
+checks and the choice of every entry to delete come before the first part,
+and each part stages its keys on the copies that the one before it left. A
+call that is refused, or that has nothing to change, a `revoke` of an
+unmarked capability without children, an `abort` of a reservation that is
+gone or a `teardown_step` over empty slots, stages one key, that of the
+process slot of its table, the receiver's for `reserve` and that of the
+reservation for `commit` and `abort`, with the copy as it is. `revoke`
+returns `capabilities::RevokeResult`, `Again` or `Complete`; `reserve` takes
+`capabilities::TransferMode`, `Copy` or `Move`, and returns the entry
+reference of the reservation; `abort` returns `capabilities::AbortResult`,
+`Aborted` or `Gone`; and `teardown_step` returns
+`capabilities::TeardownResult`, `Next` with the next progress or
+`Complete`. Each entry returns its errors as one type,
 `capabilities::CapabilityError`, whose variants are the names of
 [Errors](#errors) and `Object`, which carries an error of the objects
 component in the write phase as it is.
@@ -721,17 +735,22 @@ other steps of the destruction of a process.
   shared capacity, one of the declared global flows of the
   [information-flow boundary](../../../security.md#information-flow-boundary).
   The charge of a capability slot is the caller's quota and never fails.
-- **No change on failure.** No error changes state: an entry of this page
-  that returns an error leaves every field of the kernel state as it was,
-  the copies in the write set included, and writes no counter. The buffer
+- **No change on failure.** No error changes the committed state: an entry
+  of this page that returns an error leaves every field of the kernel state
+  as it was and writes no counter; an error before the first write of the
+  entry, a refusal of its checks, also leaves every copy in the write set
+  and every changed count that `Tables` keeps as it was, while a later one
+  ([Check and execute](#check-and-execute)) can leave the writes of the parts
+  before it on the copies and in those changed counts, which the composing
+  operation drops with its buffer and with `Tables::drop_counts`. The buffer
   may hold keys that the refused entry staged, each with the copy of its
   item as it is; a composing operation that meets an error drops them as it
   discards its buffer, so the kernel state after any failed operation equals
   the state before it. There is no exception. The result registers of a
   failed system call follow the
   [observable outputs](../../../security.md#observable-outputs) of the
-  security model. `abort` has no error: a reservation that no longer exists
-  is its result `gone`.
+  security model. `abort` has no error for a reservation that no longer
+  exists, which is its result `gone`.
 - **Names.** The names are those of this contract; the numeric values of the
   errors that reach EL0 belong to the ABI inventory.
 
@@ -768,9 +787,19 @@ The prototype's capability registry had sixteen errors. Here:
   and the target slot among them, before their first write, and then change
   only the copies in the write set of their caller and the changed counts
   that `Tables` keeps ([capability counts](#capability-counts)).
-- When the deletion of `close` would release an object whose owner process is
-  not live, `close` fails with `StaleReference` of the objects component
-  before its first write. The invariants exclude such an object.
+- When a deletion of `close`, of `abort` or of `teardown_step` would release
+  an object whose owner process is not live, the entry fails with
+  `StaleReference` of the objects component before the first write of that
+  deletion. The invariants exclude such an object, so the table of
+  [Errors](#errors) lists this failure for none of these entries, as it
+  lists no error of the write phase below. `close` and `abort` make one
+  deletion, so they fail before their first write. A step of a teardown
+  makes up to `REVOKE_BATCH` deletions, one after another, and when a later
+  one fails, the writes of those before it stay on the copies and in the
+  changed counts, which the composing operation drops ([Errors](#errors), No
+  change on failure). A step of a revocation and the commit of a move
+  release no object, since the target of the revocation and the received
+  capability still count for it.
 - `revoke` makes the checks of its lookup before the pending transition,
   and a call dispatched again after a preemption point repeats them before
   its next step. A step determines the capabilities that it removes, with
@@ -915,9 +944,7 @@ change are fields of the
 
 - The host tests of the module `capabilities` replay every vector
   of [Legacy test vectors](#legacy-test-vectors) whose entry is on this
-  page, with its expected output, those of `revoke`, `reserve`, `commit`,
-  `abort` and `teardown_step` with these entries (planned), and the vector
-  `objects-7` of the
+  page, with its expected output, and the vector `objects-7` of the
   [objects contract](../objects/contract.md#legacy-test-vectors), whose
   rules of rights are on this page, and write their results for the
   comparison with the specification
@@ -1062,11 +1089,14 @@ expected outputs are those that the test bodies assert, written in the
 rules of this page. The vector file is the one that the block below
 names, with the lines of `objects-7` of the
 [objects contract](../objects/contract.md#legacy-test-vectors), whose rules
-of rights are on this page; the replay is named once the host tests write
-their results.
+of rights are on this page. The replay module answers each line from the
+[specification](specification.md), and its answers are compared with the
+results that the host tests write
+([test vectors](../../../formal-verification.md#test-vectors)).
 
 ```vectors
 vectors = "verification/vectors/objects-capabilities/capabilities.vectors"
+replay = "Krepi.SpecTests.Capabilities.Replay"
 ```
 
 | File | Vectors |
