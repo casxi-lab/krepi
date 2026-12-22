@@ -1569,13 +1569,11 @@ fn merge(a: &Set, b: &Set) -> Set { a.union(b) }
 
     #[test]
     fn the_refusals_of_the_registries_fail_the_check() {
-        let targets = r#"{"schema": 3, "targets": [{"name": "a", "state": "planned", "premises": [{}], "exclude": ["k::f"]}]}"#;
+        let targets =
+            r#"{"schema": 3, "targets": [{"name": "a", "state": "planned", "exclude": ["k::f"]}]}"#;
         assert_eq!(
             problems(&[(LIB, ""), (LAYOUT.registry, targets)]),
-            [
-                "target a: exclude is not supported yet",
-                "target a: premises are not supported yet"
-            ]
+            ["target a: exclude is not supported yet"]
         );
         let models = r#"{"schema": 1, "models": [{}]}"#;
         assert_eq!(problems(&[(LIB, ""), (LAYOUT.models, models)]).len(), 1);
