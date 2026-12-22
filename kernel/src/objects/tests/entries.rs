@@ -1,6 +1,7 @@
 //! The capability tables and the counts of capabilities: `ObjectTable::new`,
-//! an entry replaced in the buffer and written back, the counts in place,
-//! and the size of an entry from the fields of the contract.
+//! an entry replaced in the buffer and written back, the copies of a slot
+//! and of a quota record read and replaced in the buffer, the counts in
+//! place, and the size of an entry from the fields of the contract.
 //!
 //! Feature: krepi.kernel.object-table
 
@@ -24,6 +25,7 @@ fn new_takes_the_entries_as_they_are() {
     let table = store.table(capacities, 1);
     assert!(table.capability_tables.iter().all(|e| *e == STALE_ENTRY));
     assert_eq!(table.entry(3, 15), Some(STALE_ENTRY));
+    assert_eq!((capacities.processes(), table.entries().len()), (4, 4 * 16));
     assert_eq!((table.entry(4, 0), table.entry(0, 16)), (None, None));
     // The number of the entries is the capabilities component's to check.
     let (mut short, _) = carved();
@@ -57,6 +59,71 @@ fn an_entry_is_replaced_in_the_buffer_and_written_back() {
     after.capability_tables[16 + 2] = STALE_ENTRY;
     assert_eq!((after, counters), (before, audit()));
     assert_eq!(table.entry(1, 2), Some(FIVE));
+    assert_eq!(table.entries()[16 + 2], FIVE);
+}
+
+#[test]
+fn the_copies_of_slots_and_records_are_read_and_replaced() {
+    let (mut store, capacities) = carved();
+    let mut table = store.table(capacities, 1);
+    let (mut set, mut counters) = (buffer(), audit());
+    let refused = Err(ObjectError::InvalidState);
+    let key = WriteKey::Slot(Pool::Process, 1);
+    let charged = QuotaRecord {
+        items: [ItemQuota {
+            limit: 3,
+            ordinary: 2,
+            control: 1,
+        }; ITEMS],
+    };
+    // The buffer holds no copy yet, whatever the table holds.
+    assert_eq!((set.slot(Pool::Process, 1), set.record(key)), (None, None));
+    assert_eq!(set.set_record(key, charged), refused);
+    let without = [
+        WriteKey::Counts(Pool::Process),
+        WriteKey::Entry(1, 2),
+        WriteKey::Other(9),
+        WriteKey::Slot(Pool::Process, 4),
+    ];
+    for staged in [key, WriteKey::Kernel].into_iter().chain(without) {
+        set.stage(&table, staged).expect("room");
+    }
+    for staged in without {
+        let before = contents(&set);
+        assert_eq!(set.record(staged), None);
+        assert_eq!(set.set_record(staged, charged), refused);
+        assert_eq!(contents(&set), before);
+    }
+    assert_eq!(set.slot(Pool::Process, 4), None);
+    assert_eq!(set.slot(Pool::Thread, 1), None);
+    let free = Slot {
+        state: SlotState::Free,
+        generation: 1,
+        record: NO_USAGE,
+    };
+    assert_eq!(set.slot(Pool::Process, 1), Some(free));
+    let before = snapshot(&table);
+    for staged in [key, WriteKey::Kernel] {
+        assert_eq!(set.record(staged), Some(NO_USAGE));
+        assert_eq!(set.set_record(staged, charged), Ok(()));
+        assert_eq!(set.record(staged), Some(charged));
+    }
+    let replaced = Slot {
+        record: charged,
+        ..free
+    };
+    assert_eq!(set.slot(Pool::Process, 1), Some(replaced));
+    assert_eq!(snapshot(&table), before);
+    let none = FaultPoint::NONE;
+    set.commit(&mut table, &mut counters, none).unwrap();
+    let mut after = snapshot(&table);
+    after.processes[1].record = NO_USAGE;
+    after.kernel = NO_USAGE;
+    assert_eq!((after, counters), (before, audit()));
+    assert_eq!(
+        (table.kernel, table.processes[1].record),
+        (charged, charged)
+    );
 }
 
 #[test]

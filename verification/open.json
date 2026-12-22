@@ -1203,7 +1203,23 @@
       "contract": "docs/domains/objects-capabilities/objects/contract.md"
     },
     {
+      "item": "kernel/src/objects/capacities.rs#Capacities::processes",
+      "kind": "code",
+      "verified_state": null,
+      "carrier": "The proof of object lifetimes, waits and sequential composition",
+      "stage": "0.2",
+      "contract": "docs/domains/objects-capabilities/objects/contract.md"
+    },
+    {
       "item": "kernel/src/objects/table.rs#ObjectTable::capability_count",
+      "kind": "code",
+      "verified_state": null,
+      "carrier": "The proof of object lifetimes, waits and sequential composition",
+      "stage": "0.2",
+      "contract": "docs/domains/objects-capabilities/objects/contract.md"
+    },
+    {
+      "item": "kernel/src/objects/table.rs#ObjectTable::entries",
       "kind": "code",
       "verified_state": null,
       "carrier": "The proof of object lifetimes, waits and sequential composition",
@@ -1275,6 +1291,14 @@
       "contract": "docs/domains/objects-capabilities/objects/contract.md"
     },
     {
+      "item": "kernel/src/objects/write_set.rs#WriteSet::record",
+      "kind": "code",
+      "verified_state": null,
+      "carrier": "The proof of object lifetimes, waits and sequential composition",
+      "stage": "0.2",
+      "contract": "docs/domains/objects-capabilities/objects/contract.md"
+    },
+    {
       "item": "kernel/src/objects/write_set.rs#WriteSet::set_entry",
       "kind": "code",
       "verified_state": null,
@@ -1283,7 +1307,39 @@
       "contract": "docs/domains/objects-capabilities/objects/contract.md"
     },
     {
+      "item": "kernel/src/objects/write_set.rs#WriteSet::set_record",
+      "kind": "code",
+      "verified_state": null,
+      "carrier": "The proof of object lifetimes, waits and sequential composition",
+      "stage": "0.2",
+      "contract": "docs/domains/objects-capabilities/objects/contract.md"
+    },
+    {
+      "item": "kernel/src/objects/write_set.rs#WriteSet::slot",
+      "kind": "code",
+      "verified_state": null,
+      "carrier": "The proof of object lifetimes, waits and sequential composition",
+      "stage": "0.2",
+      "contract": "docs/domains/objects-capabilities/objects/contract.md"
+    },
+    {
       "item": "kernel/src/objects/write_set.rs#entry_copy",
+      "kind": "code",
+      "verified_state": null,
+      "carrier": "The proof of object lifetimes, waits and sequential composition",
+      "stage": "0.2",
+      "contract": "docs/domains/objects-capabilities/objects/contract.md"
+    },
+    {
+      "item": "kernel/src/objects/write_set.rs#record_copy",
+      "kind": "code",
+      "verified_state": null,
+      "carrier": "The proof of object lifetimes, waits and sequential composition",
+      "stage": "0.2",
+      "contract": "docs/domains/objects-capabilities/objects/contract.md"
+    },
+    {
+      "item": "kernel/src/objects/write_set.rs#with_record",
       "kind": "code",
       "verified_state": null,
       "carrier": "The proof of object lifetimes, waits and sequential composition",

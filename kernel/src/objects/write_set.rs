@@ -1,6 +1,7 @@
 //! The write-set buffer: staging the items of a write set, writing them
 //! back with the audit counts, discarding them, finding the copy of a key,
-//! and reading and replacing the copy of a capability entry.
+//! reading the copy of a slot, and reading and replacing the copy of a
+//! capability entry and of a quota record.
 //!
 //! Feature: krepi.kernel.object-table
 //!
@@ -8,10 +9,10 @@
 //! order with the same result; it stores them in the order of the buffer.
 //! The buffer is empty after `commit` and `discard`, whatever their outcome.
 
-use super::table::{TableView, item};
+use super::table::{TableView, item, slot_copy};
 use super::{
-    Audit, CapabilityEntry, FaultPoint, ObjectError, ObjectTable, WRITE_SET_CAPACITY, WriteCopy,
-    WriteKey, WriteSet, same_pool,
+    Audit, CapabilityEntry, FaultPoint, ObjectError, ObjectTable, Pool, QuotaRecord, Slot,
+    WRITE_SET_CAPACITY, WriteCopy, WriteKey, WriteSet, same_pool,
 };
 
 impl WriteSet {
@@ -99,6 +100,47 @@ impl WriteSet {
         }
     }
 
+    /// `slot(pool, slot)`: the copy of slot `slot` of the pool that the
+    /// buffer holds, or none when it holds no copy of that slot. It writes
+    /// nothing.
+    pub(crate) fn slot(&self, pool: Pool, slot: u32) -> Option<Slot> {
+        match self.position(WriteKey::Slot(pool, slot)) {
+            Some(index) => slot_copy(self.copies[index]),
+            None => None,
+        }
+    }
+
+    /// `record(key)`: the quota record in the copy of `key` that the buffer
+    /// holds, the record of a slot or that of the kernel domain, or none when
+    /// it holds no copy with a record. It writes nothing.
+    pub(crate) fn record(&self, key: WriteKey) -> Option<QuotaRecord> {
+        match self.position(key) {
+            Some(index) => record_copy(self.copies[index]),
+            None => None,
+        }
+    }
+
+    /// `set_record(key, record)`: replaces the quota record in the copy of
+    /// `key` that the buffer holds with `record`, leaving the state and the
+    /// generation of a slot as they are, or changes nothing and gives
+    /// `InvalidState` when it holds no copy with a record.
+    pub(crate) fn set_record(
+        &mut self,
+        key: WriteKey,
+        record: QuotaRecord,
+    ) -> Result<(), ObjectError> {
+        match self.position(key) {
+            Some(index) => match with_record(self.copies[index], record) {
+                Some(copy) => {
+                    self.copies[index] = copy;
+                    Ok(())
+                }
+                None => Err(ObjectError::InvalidState),
+            },
+            None => Err(ObjectError::InvalidState),
+        }
+    }
+
     /// The body of `stage` on the view of the table, which holds its checks.
     fn stage_in(&mut self, view: TableView<'_>, key: WriteKey) -> Result<(), ObjectError> {
         match self.position(key) {
@@ -167,6 +209,30 @@ fn same_key(a: WriteKey, b: WriteKey) -> bool {
 fn entry_copy(copy: WriteCopy) -> Option<CapabilityEntry> {
     match copy {
         WriteCopy::Entry(entry) => Some(entry),
+        _ => None,
+    }
+}
+
+/// The quota record of a copy of a slot or of the copy of the record of the
+/// kernel domain, or none for another copy.
+fn record_copy(copy: WriteCopy) -> Option<QuotaRecord> {
+    match copy {
+        WriteCopy::Slot(slot) => Some(slot.record),
+        WriteCopy::Record(record) => Some(record),
+        _ => None,
+    }
+}
+
+/// A copy of a slot or of the record of the kernel domain with `record` as
+/// its quota record and nothing else changed, or none for another copy.
+fn with_record(copy: WriteCopy, record: QuotaRecord) -> Option<WriteCopy> {
+    match copy {
+        WriteCopy::Slot(slot) => Some(WriteCopy::Slot(Slot {
+            state: slot.state,
+            generation: slot.generation,
+            record,
+        })),
+        WriteCopy::Record(_) => Some(WriteCopy::Record(record)),
         _ => None,
     }
 }
