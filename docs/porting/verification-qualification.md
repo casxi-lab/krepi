@@ -231,7 +231,7 @@ of its own:
 | `r3-iterator-flatten` | Ill-typed in `Funs.lean`: the library has no `flatten` in its `Iterator` |
 | `r4-closure-callback` | Translated, without external items: the library defines `Result::map_err` |
 | `r5-stop-path-borrow-join` | Translated, without external items |
-| `r6-same-enum-name` | Ill-typed in `Check.lean`: the two `Discriminant` instances `instDiscriminantErrorIsize` cannot be imported together |
+| `r6-same-enum-name` | Translated, without external items, and the two parts can be imported together; before a change of the reviewed patch, ill-typed in `Check.lean` ([below](#the-case-r6-same-enum-name)) |
 | `r7-private-enum` | Ill-typed in `TypesExternal.lean`: the `discriminant` attribute rejects the private enumeration with `invalid scope` |
 
 The other new cases record shapes of the device-tree, page-table,
@@ -370,11 +370,14 @@ neither the port of the crate nor the host causes the changes. The old side
 ran the release build of Aeneas `d119a47` without the patch; the CAS
 project pins the patched build (its tool installation and
 `verification/tooling/` at `f2d2fba`), and the release build reproduces all
-103 of its expectations. The pinned side carries the reviewed patch,
+103 of its expectations. The pinned side carried the reviewed patch with
+the SHA-256 `9656c257a42a96af3b7f1660315b2f3c27212b86bb3fc1a332f127b068d04456`,
 which changes only the Lean translation of `Option<&mut T>::unwrap`, called
 by none of the 27 cases, and the uniqueness of generated Lean names, on
 which no compared field depends except the loop sources of `division-walk`,
-unchanged.
+unchanged. The patch in force also names the `Discriminant` instance of an
+enumeration, which changes none of the 27
+([below](#the-case-r6-same-enum-name)).
 
 Where a change of the tools that explains a case was found, its entry names
 it. A commit whose diff adds the new message or the library model, or a
@@ -538,6 +541,39 @@ and the 4 loop sources of `division-walk` are the same. Aeneas `ae18927b`
 (`backends/lean/Aeneas/Std/Core/Borrow.lean:17`), and maps the Rust function
 to it (`src/extract/ExtractBuiltinLean.ml:402`), so the generated code uses
 `core.borrow.Borrow.Blanket` from the library.
+
+#### The case `r6-same-enum-name`
+
+This case is new in krepi and none of the 27. A change of the reviewed patch
+changed its result; the commits of Charon, Aeneas and Lean are the same.
+
+It expected `ill-typed`, with the error in `Check.lean`, the module that
+imports its two parts, each of which has an enumeration `Error`. The
+attribute `discriminant` of the Aeneas library declared the instance of
+`Discriminant` without a name
+(`backends/lean/Aeneas/Data/Discriminant.lean:133`), so Lean named it at the
+root after the last component of the path, `instDiscriminantErrorIsize` in
+both parts, and the second import failed. The third change that the header
+of the patch lists names it `<enumeration>.instDiscriminant`, inside the
+namespace of the part, so the case expects `translated`.
+
+The evidence is a controlled comparison of two runs of the qualification on
+`linux-aarch64`: on the tree of `a7007e6` in the image with the patch
+`9656c257`, and on the tree of `7b917a7` in the image with the patch
+`75929e7b`, which adds that third change. Of the crate and its 155 cases, the
+second tree changes this expectation alone, so neither the host nor the
+crate explains the change:
+
+- the generated files, the diagnostics, the external items and the loops of
+  all 155 cases are the same;
+- the build of `Check.lean` of `r6-same-enum-name` passes instead of failing,
+  and the result of the other 154 cases is the same.
+
+The 13 generated files of the targets `fdt`, `page-tables`, `objects`,
+`context`, `budget-ledger` and `address-space`, extracted from the tree of
+`5303cd9`, are byte for byte the same with both patches. Those of `objects`
+and `budget-ledger`, which both extract 7 enumerations of the objects
+component, can be imported together only with the new patch.
 
 ## Behaviour changes
 

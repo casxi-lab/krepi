@@ -984,8 +984,7 @@ this section states how this component represents them.
 ### Errors
 
 `address_space::AddressSpaceError`, whose name differs from those of the
-error enumerations of the other components
-([R6](../../../conventions/provable-subset.md#r6-enumeration-names-across-targets)):
+error enumerations of the other components:
 
 | Error | Rule broken | Entries | Order |
 | --- | --- | --- | --- |

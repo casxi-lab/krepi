@@ -161,8 +161,7 @@ value types that those rows take and return, `scheduler::Parameters`,
 `scheduling_rig` are `pub` for the test image, with value types of that
 module, so that no `pub(crate)` type of another module becomes `pub`. The
 errors of this page are the enumeration `SchedulerError`, a name that no
-enumeration of another target has
-([R6](../../../conventions/provable-subset.md#r6-enumeration-names-across-targets));
+enumeration of another target has;
 `choose` gives a `scheduler::Selection`, the chosen thread with the
 deadline of its dispatch or an idle CPU with its wake time. The core has no
 kernel root yet, so the entries take the state that they read and write as
