@@ -1,0 +1,8 @@
+# The fields of the capability tables are private to the module capabilities:
+# a struct literal of `Tables` in another module does not compile, so only
+# `Tables::new` builds the tables and only the entries of the module change
+# them and the counts of the write set in progress.
+file = "kernel/src/lib.rs"
+find = "pub mod capabilities;"
+replace = "pub mod capabilities;\n\n/// Tables that their entry did not build.\npub fn forged(tables: capabilities::Tables) -> capabilities::Tables {\n    capabilities::Tables { ..tables }\n}"
+error = "E0451"

@@ -93,6 +93,12 @@ impl Capacities {
         }
     }
 
+    /// `processes()`: the capacity of the process pool, which is the number
+    /// of the capability tables. It writes nothing.
+    pub(crate) fn processes(&self) -> u32 {
+        self.processes
+    }
+
     /// `capability_slots()`: the slots of the capability table of each
     /// process. It writes nothing.
     // Called by the module capabilities, which is planned.

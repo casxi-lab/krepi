@@ -11,14 +11,16 @@ refine the [specification](specification.md) of the
 [contract](contract.md), the premises of its theorems with the guards that
 keep them, the code shapes that the implementation adopts so that the tools
 translate it into code a proof can rely on, its trusted boundary, its
-mutants and what no theorem states. The module `capabilities` does not
-exist yet, so the target is registered in `verification/targets.json` in
-the state `planned`, with its name, module, description and roots alone
+mutants and what no theorem states. The target is registered in
+`verification/targets.json` in the state `planned`, with its name, module,
+description and roots alone
 ([proof targets](../../../formal-verification.md#proof-targets)). Its
 obligations, its mutants and the lists of the functions that it proves and
-reaches are registered once the code exists, as this page plans them;
+reaches are registered with its refinement proof, as this page plans them;
 until then the target is extracted and type-checked only when a run names
-it, and a run that names it fails, since its roots do not exist.
+it, and a run that names it fails, since 5 of its 12 roots do not exist:
+the module `capabilities` has no `revoke`, `reserve`, `commit`, `abort` and
+`teardown_step` yet.
 
 The statements of the specification itself, its invariants, its properties
 and its specification tests, among them those of its composed layer, are
@@ -44,7 +46,7 @@ and no refinement here.
 | --- | --- |
 | Name | `capabilities`, in the state `planned` |
 | Module | `Capabilities`, the namespace of the generated definitions |
-| Feature | None: no feature document describes the component, whose requirements list no feature |
+| Feature | `krepi.kernel.capabilities`, the [feature document](../../../features/kernel/capabilities.md) that the requirements list; `verification/targets.json` names it once the target is registered as formal |
 | Entries | The 11 rows of the [entry table](contract.md#entry-points), lines 86 to 96 of the contract: one target, not split, since the rows are at most 12; none is excluded, since the module has no `unsafe` code, assembly or MMIO, and the effects of its operations on other components are not parts of its entries ([open obligations](contract.md#open-obligations)) |
 | Roots | The 12 functions that the rows name, below |
 | Budget | The default of 1,800 s, one part ([cluster and budget](#cluster-and-budget)) |
@@ -103,10 +105,12 @@ true of every value that another module holds.
 | Premise | Established by | Preserved by | Consumed by |
 | --- | --- | --- | --- |
 | The object table keeps `ObjectTable.WellFormed` of the objects specification | `ObjectTable::new`, a premise of the [objects](../objects/proof.md#premises) target | The entries of the objects component that this target reaches, under the premises of that proof path | `resolve`, `stage`, `release`, `charge` and `credit` of the objects component, which this target reaches ([cluster and budget](#cluster-and-budget)) |
-| The tables keep `State.WellFormed`: one table of `capability_slots` entries for each process slot, every entry shaped, and one count for each slot of each pool | `Tables::new` (`NewWellFormed`, `InitWellFormed`); with guards 1 to 3, every table that the kernel root holds is one that `Tables::new` built and the entries of the module wrote | Each write entry (`InstallWellFormed` to `TeardownStepWellFormed`) | Every entry that reads an entry by its slot numbers, whose index then lies within its table; the deletion, whose next generation then fits 48 bits |
+| The tables keep `State.WellFormed`: one table of `capability_slots` entries for each process slot, every entry shaped, and one count for each slot of each pool | `Tables::new` (`NewWellFormed`, `InitWellFormed`); with guards 1 to 3 and the [test of the sources](#compile-time-guards), every entry of the object table is one that `Tables::new` or the entries of the module wrote | Each write entry (`InstallWellFormed` to `TeardownStepWellFormed`) | Every entry that reads an entry by its slot numbers, whose index then lies within its table; the deletion, whose next generation then fits 48 bits |
 | The tables keep the functional invariants, `State.Holds`: the epochs, the references, the links, the children, the paths, attenuation, the counts, the usage of capability slots, the marks and the moves | The state after `ObjectTable::new` and `Tables::new` (`Init<Invariant>`); on every reachable state of the composed layer (`ReachableHolds`) | Each write entry (`<Entry><Invariant>`) | The deletion of an entry, whose neighbours, children and nearest live ancestor are then live and listed, and whose chain of siblings has two ends, so that its children take its place between neighbours other than itself; the walk of a step of a revocation, which then reaches a leaf within `MAX_DEPTH` first children; the credit of a capability slot, which then does not fail, since the ordinary usage covers the filled entries; the release at the last capability, which does not fail either where the owner's ordinary usage of the item counts the object, as the conservation of the objects component and the creation of endpoints and notifications in the ordinary class give on the states of the kernel; `commit`, whose source of a move then names its reservation |
 | The processes that an entry names are live: the caller is the process of the running thread, and the composer names a live process as the receiver of `reserve`, the process of `install` and the dying process of `teardown_step` | The caller and the composers ([Terms](contract.md#terms), Caller) | - | Every entry that takes a process, whose table and quota record it then writes for that process (`State.EpochsMatch`) |
 | Each field of the [state fields](contract.md#state-fields) is written under its token, held by one CPU at a time from the first check of a transaction to its write-back; with one CPU, the executing CPU | The caller | - | Every write entry, whose refinement is sequential; the transactions of `Krepi.Spec.Capabilities.Tokens` |
+| The tables and the object table belong together: `Tables::new` made the tables on the entries that the object table holds, from the same capacities | The boot wiring, which passes the slice of the capability tables to `Tables::new` and then, in its storage, to `ObjectTable::new` | No entry changes the capacities or the slice | Every entry, which finds an entry by its slot numbers and the number of slots that `Tables` holds |
+| The changed counts in `Tables` keep their shape: at most `WRITE_SET_CAPACITY` of them, each of another object slot whose key the buffer holds, and none between two write sets | `Tables::new`, with none; guard 1, so no other module changes them | Each write entry; `Tables::write_counts` and `Tables::drop_counts`, which the composers call with the commit and the discard of their buffers; the composers also release a slot whose count changed in the same write set only when the changed count is 0 ([capability counts](contract.md#capability-counts)) | The write entries, which read a count through them and never meet a full array; the representation of the counts in the refinement theorems, those of the object table with the changed ones over them |
 | The write-set buffer has room for the items of the entry: the composer keeps the parts of other components within the 27 items that remain of $W$ = 64 beside the largest write set of 37 | The composers ([Check and execute](contract.md#check-and-execute)) | - | `stage`, whose `WriteSetFull` the entries then never meet |
 
 The premises of the composition, that the composers check the processes
@@ -123,22 +127,21 @@ specifications are to align with ([not proved](#not-proved)).
 Premises that the translation does not show are fixed when the code
 compiles ([rule 6](../../../conventions/provable-subset.md#6-compile-time-guards)),
 each with a compile-fail case that the `subset` step runs
-([mechanical checks](../../../conventions/provable-subset.md#mechanical-checks)),
-which the change that adds the module writes below `kernel/`:
+([mechanical checks](../../../conventions/provable-subset.md#mechanical-checks))
+below `kernel/compile-fail/`:
 
 1. **Private fields of `Tables`.** `Tables` keeps its fields private to
-   the module, so that only `Tables::new` builds the tables and only the
-   entries of the module change their entries and counts; every table
-   that another module holds then keeps the invariants that `Tables::new`
-   establishes and the entries preserve. The case writes a struct literal
-   of `Tables` in another module and expects `E0451`.
+   the module, so that only `Tables::new` builds the tables, with the
+   number of slots that it checked against the storage, and only the
+   functions of the module change the counts of the write set in progress.
+   The case writes a struct literal of `Tables` in another module and
+   expects `E0451`.
 2. **No duplication of `Tables`.** `Tables` implements neither `Clone` nor
-   `Copy`, by the assertion of rule 6: the tables have a single owner, the
-   kernel root, which lends them by `&mut` for one entry, so a copy would
-   let two sets of tables diverge, a handle name a capability in one that
-   the other has deleted, and a count stop being the number of filled
-   entries that name its object. The case derives `Clone` for `Tables` and
-   expects `E0283`.
+   `Copy`, by the assertion of rule 6: the tables have a single owner,
+   which lends them by `&mut` for one entry, so a copy would let the
+   changed counts of two write sets diverge, and a count stop being the
+   number of filled entries that name its object. The case derives `Clone`
+   for `Tables` and expects `E0283`.
 3. **Private fields of `Entry`.** `Entry` keeps its fields private to the
    module, so that only the entries of the module write an entry, its
    rights, links, path, mark and `moving` among them, and no other module
@@ -146,6 +149,17 @@ which the change that adds the module writes below `kernel/`:
    modules read an entry through `lookup`, which gives its reference, its
    object and its badge. The case writes a struct literal of `Entry` in
    another module and expects `E0451`.
+
+The entries themselves are words that the object table and the copies of a
+write set hold. The functions of the objects component that give or replace
+them, a count or the copy of a quota record are `pub(crate)`, so no guard
+refuses their call in a third module of the core. The host test
+`only_objects_and_capabilities_reach_the_words_and_the_counts` of the
+module does: it reads the sources of the core as text and fails when a
+module other than `objects` and `capabilities` names one of them or the
+type `CapabilityEntry`, or when a source holds a nested comment, a raw
+literal or a raw identifier, which it does not read. It guards against a
+slip, not against a detour such as a type alias.
 
 The guards of the handle type that rule 6 names are those of `Tables`,
 the value on which the premises of the target rest. `Handle` and
@@ -162,17 +176,22 @@ whose every variant the specification describes. The `subset` step also
 checks the module for `static mut`, interior mutability and `cfg` outside
 its allowlist
 ([rules 7 and 8](../../../conventions/provable-subset.md#8-no-interior-mutability)),
-so the tables and the buffer come in by `&mut` alone, and the module has
-no `unsafe` code and no assembly
+so the state comes in by the arguments of an entry alone, the tables and
+the buffer of a write entry by `&mut`, and the module has no `unsafe` code
+and no assembly
 ([extractability](contract.md#extractability)).
 
 ### Cluster and budget
 
 The target cuts no function. It reaches the entries of the
 [objects](../objects/proof.md) component that its rules name:
-`ObjectTable::resolve`, with which it resolves the references of its
-objects; `WriteSet::stage`, with which it stages the copies of its write
-set; `ObjectTable::release`, for an endpoint or a notification at its last
+`Capacities::processes` and `capability_slots`, the size of the tables;
+`ObjectTable::entries` and `capability_count`, with which it reads the
+entries and the counts; `ObjectTable::resolve`, with which it resolves the
+references of its objects; `WriteSet::stage`, with which it stages the
+copies of its write set; `WriteSet::slot`, `entry`, `set_entry`, `record`
+and `set_record`, with which it reads and replaces them;
+`ObjectTable::release`, for an endpoint or a notification at its last
 capability; and `QuotaRecord::charge` and `credit`, for capability slots
 and for the item of a released object. It proves them again, on its own
 generated types and for every input under the premises of the objects
@@ -254,7 +273,12 @@ The target is to add no item to the boundary:
 - **Derived methods.** The module calls no method that a `#[derive(..)]`
   defines, such as a derived `eq` of entry references, kinds or states,
   which would stay unverified: it compares entry references and object
-  references field by field and kinds, states and marks with `match`.
+  references field by field and kinds, states and marks with `match`. The
+  extraction translates the `clone` that `#[derive(Clone)]` defines for
+  `Change`, `EntryRef`, `WriteKey` and `ItemQuota`, which the repeats that
+  fill arrays of these types reach through their `Clone` bound and which no
+  function of the module calls; the generated repeats copy the value without
+  them. The target is to list them in `derived`, and they stay unverified.
 - **Unconstrained items.** None when the module keeps the
   [code shapes](#code-shapes). Each library item below would otherwise be
   reached as an external declaration without a model
@@ -365,13 +389,23 @@ qualification cases that record the outcome of the shape in
 1. **Entries at the roots.** The functions are defined at the paths of the
    roots, with the arguments of their rules: `Tables::new` takes the
    capacities and the slice of the entries of the carved storage; every
-   other entry takes the kernel root, by `&mut` for the write entries
-   ([rule 3](../../../conventions/provable-subset.md#3-flat-relations-and-one-kernel-root)),
-   and the write entries also the write-set buffer by `&mut`
+   other entry takes the tables, by `&mut` for a write entry and by `&` for
+   a read entry, and the object table by `&`, in place of the kernel root of
+   [rule 3](../../../conventions/provable-subset.md#3-flat-relations-and-one-kernel-root),
+   which the core does not have yet; the write entries also take the
+   write-set buffer by `&mut`
    ([rule 8](../../../conventions/provable-subset.md#8-no-interior-mutability));
-   a handle, a mask, a slot, a badge, a record and a progress are `u64`
-   arguments, a process a reference of the objects component and a
-   reservation an `EntryRef`.
+   a handle is a `Handle`, the rights of a lookup are a `Rights`, a mask, a
+   slot, a badge, a record and a progress are `u64` arguments, a process a
+   reference of the objects component and a reservation an `EntryRef`. An
+   entry that takes the object table holds no branch and no loop
+   (`shared-table-read`, `shared-table-join`, `shared-table-loop`): it
+   passes the slice of the entries with the number of slots of a table, a
+   `Copy` structure, and the results of `resolve` to a function that makes
+   the checks and gives a plan or the error; stages the keys of the plan,
+   which for an error are one key; and passes the plan, the results of
+   `stage` and the buffer to functions that return the first error or change
+   the copies (`staged-plan-results`).
 2. **Checks first, one error type.** Each entry makes its checks in the
    order of its rule before its first write and returns `Result` with one
    error enumeration, `CapabilityError`, of the names of the contract; an
@@ -396,17 +430,22 @@ qualification cases that record the outcome of the shape in
    (R2, `index-loop`, `checks-before-loop`), each bounded by its work
    bound: `MAX_DEPTH` references, `MAX_DEPTH` first children,
    `REVOKE_BATCH` leaves and `REVOKE_BATCH` slots
-   ([rule 4](../../../conventions/provable-subset.md#4-bounded-work-per-entry)).
+   ([rule 4](../../../conventions/provable-subset.md#4-bounded-work-per-entry));
+   the other loops are over every entry in `Tables::new`, over the at most
+   10 results of `stage`, over the at most `WRITE_SET_CAPACITY` changed
+   counts and over the six pools in `count`. A walk through several tables
+   holds the shared slice of their entries (`link-walk-through-tables`).
    A step of a revocation determines each leaf, its walk and its nearest
    live ancestor before its write, as the contract states.
 5. **No closures, no allocation.** `match` takes the place of combinators
    with closures, and no function takes a callback
    ([R4](../../../conventions/provable-subset.md#r4-closures-as-callbacks),
    `option-combinators`). A path is an array of `MAX_DEPTH` entry
-   references with none for the unused ones, and the tables are the slice
-   of the carved storage that `Tables::new` takes
+   references with none for the unused ones, and the entries lie in the
+   carved storage that `Tables::new` writes, each an array of 92 words that
+   the module decodes and encodes with shifts and `as` conversions
    ([rule 2](../../../conventions/provable-subset.md#2-no-allocation-at-run-time),
-   `const-array-repeat`, `nested-array-index`).
+   `const-array-repeat`, `nested-array-index`, `record-in-words`).
 6. **One shape for every board.** The capacities and the slots of a table
    are values, not a `cfg`
    ([rule 7](../../../conventions/provable-subset.md#7-no-shape-changing-cfg),
@@ -417,11 +456,15 @@ qualification cases that record the outcome of the shape in
    value types that it takes and returns, as
    [extractability](contract.md#extractability) states.
 
-The qualification cases cover these shapes but the walk of the links of
-entries of several tables, held through the kernel root by `&mut`, which
-the objects component's `loop-through-mut-table` comes nearest to; each
-shape of the implementation that no case records gets a case of its own
-before the target is registered as formal.
+The qualification cases cover these shapes. Four of them record shapes of
+this module: `link-walk-through-tables`, the walk of the links between
+entries of several tables, which a function makes on the shared slice of
+the entries that an entry of the module takes from the object table;
+`shared-table-loop`, a loop that holds the table itself by `&`, which the
+tools reject; `staged-plan-results`, the plan and the results of `stage` in
+the place of branches; and `record-in-words`, an entry in its words. Each
+further shape of the implementation that no case records gets a case of its
+own before the target is registered as formal.
 
 ## Not proved
 

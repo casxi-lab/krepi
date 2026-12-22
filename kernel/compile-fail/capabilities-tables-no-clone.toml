@@ -1,0 +1,7 @@
+# The capability tables are neither `Clone` nor `Copy`: once `Tables` derives
+# `Clone`, the assertion of rule 6 on it is ambiguous and the module does not
+# compile, so no copy keeps other counts of a write set in progress.
+file = "kernel/src/capabilities.rs"
+find = "pub struct Tables {"
+replace = "#[derive(Clone)]\npub struct Tables {"
+error = "E0283"
