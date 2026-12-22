@@ -111,13 +111,14 @@ Its entries are those of the component's
   the copies that the write entries change, which the composer calls with
   the commit and the discard of its write-set buffer.
 
-`Ledger::new`, `Parameters`, `Ledger` and `LedgerError` are `pub`, for the
-boot wiring; every other item is `pub(crate)`. Every entry but
-`Ledger::new` takes the ledger of the executing CPU, the object table by
-`&`, with which it resolves its thread references, and, for a write entry,
-the write-set buffer of that CPU by `&mut`. Every error is one of
-`LedgerError`: `InvalidConfiguration`, `Overflow`, `WrongPool`,
-`StaleReference`, `OutstandingLoan`, `AdmissionRejected` and `LoanDepth`.
+`Ledger::new`, `Parameters`, `Ledger`, `LedgerError` and the constant
+`MAX_THREADS` are `pub`, for the boot wiring; every other item is
+`pub(crate)`. Every entry but `Ledger::new` takes the ledger of the
+executing CPU, the object table by `&`, with which it resolves its thread
+references, and, for a write entry, the write-set buffer of that CPU by
+`&mut`. Every error is one of `LedgerError`: `InvalidConfiguration`,
+`Overflow`, `WrongPool`, `StaleReference`, `OutstandingLoan`,
+`AdmissionRejected` and `LoanDepth`.
 
 The module `scheduler` has no ABI operation either. Its entries are those
 of the component's
@@ -455,8 +456,9 @@ runs H with the deadline 17.
 
 - `kernel/src/ledger.rs`: the types `Parameters`, `LedgerError`, `Class`,
   `Amounts`, `ClassLedger`, `Source`, `Record` and `Ledger`, the constants
-  `MAX_LOAN_DEPTH` and `RECORDS`, and the entries, each of which resolves
-  its references, stages its keys and passes the results to a submodule.
+  `MAX_LOAN_DEPTH`, `RECORDS` and `MAX_THREADS`, and the entries, each of
+  which resolves its references, stages its keys and passes the results to
+  a submodule.
 - `kernel/src/ledger/accounts.rs`: the conversion and the checks of
   `Ledger::new`, the period index, the bringing up to date of a record and
   a class ledger, and the closed form of a charge.
