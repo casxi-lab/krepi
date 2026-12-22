@@ -3528,13 +3528,13 @@
       "name": "Krepi.Statements.BudgetLedger.LedgerAdmit",
       "theorem": "Krepi.Proofs.BudgetLedger.Refinement.Admission.ledgerAdmit",
       "module": "Krepi.Proofs.BudgetLedger.Refinement.Admission",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.Statements.BudgetLedger.LedgerRelease",
       "theorem": "Krepi.Proofs.BudgetLedger.Refinement.Admission.ledgerRelease",
       "module": "Krepi.Proofs.BudgetLedger.Refinement.Admission",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.Statements.BudgetLedger.LedgerCharge",
@@ -3552,13 +3552,13 @@
       "name": "Krepi.Statements.BudgetLedger.LedgerLend",
       "theorem": "Krepi.Proofs.BudgetLedger.Refinement.Lending.ledgerLend",
       "module": "Krepi.Proofs.BudgetLedger.Refinement.Lending",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.Statements.BudgetLedger.LedgerWithdraw",
       "theorem": "Krepi.Proofs.BudgetLedger.Refinement.Lending.ledgerWithdraw",
       "module": "Krepi.Proofs.BudgetLedger.Refinement.Lending",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.Statements.BudgetLedger.LedgerAvailable",
