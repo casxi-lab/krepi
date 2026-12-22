@@ -349,10 +349,11 @@ section lists no source paths; the change that adds the module writes its
   a deadline, linked through the `deadlines` field of the records, in the
   order of the deadline and then of the joining. A wait that blocks with a
   deadline joins it after every wait whose deadline is not later, by a walk
-  from its first wait of at most its length; a completion or a kill takes
-  the wait out of it. `first_deadline` gives the first wait of the table,
-  with its thread, its deadline and its kind, or none. After the expiry,
-  its deadline is the external deadline that `dispatch` passes to
+  of at most its length; that place is one, whichever end of the table the
+  walk starts from, and this page fixes no direction. A completion or a kill
+  takes the wait out of it. `first_deadline` gives the first wait of the
+  table, with its thread, its deadline and its kind, or none. After the
+  expiry, its deadline is the external deadline that `dispatch` passes to
   `scheduler::choose`
   ([selection](../../scheduling/scheduler/contract.md#selection-and-time-slices)).
 - **Sleep.** `sleep(deadline, now)` is a wait on no object, and its
