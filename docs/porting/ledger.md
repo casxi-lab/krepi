@@ -227,12 +227,17 @@ module:
 The prototype ran the QEMU suites of `tools/src/suites/kernel/budget.rs`,
 priority budgets, reserved capacity, replenishment, throttling and overrun
 debt, and of `tools/src/suites/kernel/lending.rs`, loans along delivered
-call chains. They need the scheduler, the creation of processes and IPC,
-which krepi does not have yet; the contract's
-[testing obligations](../domains/scheduling/budget-ledger/contract.md#testing-obligations)
-name the QEMU test of the boot with the platform parameters of QEMU virt
-and of a thread that spins from EL0, which krepi is to obtain on its own
-image once they exist.
+call chains.
+
+- The QEMU test that the contract's
+  [testing obligations](../domains/scheduling/budget-ledger/contract.md#testing-obligations)
+  name, the boot with the platform parameters of QEMU virt and a thread
+  that spins from EL0, charged by the scheduler's preemption, through the
+  test composition `scheduling_rig`: the case `budget-schedule` of
+  `cargo xtask qemu-boot`, in CI.
+- The rest of those suites, with the overrun debt and the loans along call
+  chains: they need the creation of processes and IPC, which krepi does
+  not have yet.
 
 ## Not carried over
 

@@ -20,17 +20,19 @@ of the two module files of the legacy architecture area: `src/arch/mod.rs`,
 which declared `aarch64`, and `src/arch/aarch64/mod.rs`, which declared the
 AArch64 modules and compiled those that touch the CPU only for the
 bare-metal target. krepi has one architecture, so the crate is the AArch64
-module itself: its root declares `boot`, `cache`, `cpu`, `gic` and
-`timer`, each compiled only for `target_arch = "aarch64"` with
-`target_os = "none"`, as the legacy root compiled `cache` and `cpu`, and
-`exception` and `cache_range`, compiled on the host too, as the legacy root
-compiled them, `console` and `fault`, the serial console and the exception
-record, compiled on the host too, and `mmu`, the adapter of the page
-tables, compiled on the host too, with the parts that touch the hardware
-compiled only for the bare-metal target. The records of the two cache
-modules are [cache](cache.md) and [cache_range](cache_range.md), those of
-the console and the record [console](console.md) and [fault](fault.md),
-that of the adapter [mmu](mmu.md). The manifest makes the
+module itself: its root declares `boot`, `cache`, `cpu` and `gic`, each
+compiled only for `target_arch = "aarch64"` with `target_os = "none"`, as
+the legacy root compiled `cache` and `cpu`, and `exception` and
+`cache_range`, compiled on the host too, as the legacy root compiled them,
+`console` and `fault`, the serial console and the exception record,
+compiled on the host too, `mmu`, the adapter of the page tables, compiled
+on the host too, with the parts that touch the hardware compiled only for
+the bare-metal target, and `timer`, the generic timer, compiled on the host
+too, with its register accesses compiled only for the bare-metal target.
+The records of the two cache modules are [cache](cache.md) and
+[cache_range](cache_range.md), those of the console and the record
+[console](console.md) and [fault](fault.md), that of the adapter
+[mmu](mmu.md). The manifest makes the
 crate a member of the kernel workspace. The legacy area `src/arch` is
 ported, as
 [porting](../conventions/porting.md#classification-of-the-legacy-areas)

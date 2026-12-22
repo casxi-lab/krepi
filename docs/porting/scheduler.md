@@ -346,15 +346,18 @@ The prototype ran the QEMU suites of
 `tools/src/suites/kernel/scheduler.rs`, preemptive round robin with sleeps,
 wake-ups, exits and terminations, of `tools/src/suites/kernel/budget.rs`,
 priority budgets, reserved capacity and throttling, and of
-`tools/src/suites/kernel/runtime_clock.rs`, the clock under UART load. They
-need dispatch, the waits, the creation of processes and a board that
-installs the per-CPU record, which krepi does not have yet; the contract's
-[testing obligations](../domains/scheduling/scheduler/contract.md#testing-obligations)
-name the QEMU tests from EL0 on QEMU virt that krepi is to obtain on its
-own image once they exist: a thread with an exhausted budget does not run
-before its replenishment, a thread of a higher class made ready by the
-timer preempts at the timer interrupt, and a control thread runs on its
-credit in every period under full load.
+`tools/src/suites/kernel/runtime_clock.rs`, the clock under UART load.
+
+- The QEMU tests from EL0 on QEMU virt that the contract's
+  [testing obligations](../domains/scheduling/scheduler/contract.md#testing-obligations)
+  name, a thread with an exhausted budget not running before its
+  replenishment, a thread of a higher class made ready by the timer
+  preempting at the timer interrupt, and a control thread running on its
+  credit in every period under full load, through the test composition
+  `scheduling_rig`: the case `budget-schedule` of `cargo xtask qemu-boot`,
+  in CI.
+- The rest of those suites: they need dispatch, the waits and the creation
+  of processes, which krepi does not have yet.
 
 ## Not carried over
 

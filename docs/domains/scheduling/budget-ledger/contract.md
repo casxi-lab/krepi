@@ -865,8 +865,8 @@ threads of a chain of loans. No lock order is stated here.
   [Check and execute](#check-and-execute).
 - QEMU tests: the boot of QEMU virt with its platform parameters passes
   `Ledger::new`, and a thread that spins from EL0 is charged by the
-  scheduler's preemption, once the scheduler and the creation operations
-  exist.
+  scheduler's preemption, through the test composition `scheduling_rig`
+  until the creation operations exist.
 - The tests take their expected values from this page, from the vectors and
   from independent models, never from an earlier run of the code under test
   ([testing](../../../conventions/testing.md#independent-evidence)).
