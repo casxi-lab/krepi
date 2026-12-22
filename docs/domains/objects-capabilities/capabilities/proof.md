@@ -413,7 +413,8 @@ qualification cases that record the outcome of the shape in
    `abort` call once and `commit` after the state of its reservation; a step
    of a revocation or of a teardown calls it once for each of the
    `REVOKE_BATCH` places of its plan, written out one after another in place
-   of a loop, and the result of each goes by value into the next.
+   of a loop, and the result of each goes by value into the next
+   (`chained-plan-steps`).
 2. **Checks first, one error type.** Each entry makes its checks in the
    order of its rule before its first write and returns `Result` with one
    error enumeration, `CapabilityError`, of the names of the contract; an
@@ -464,15 +465,16 @@ qualification cases that record the outcome of the shape in
    value types that it takes and returns, as
    [extractability](contract.md#extractability) states.
 
-The qualification cases cover these shapes. Four of them record shapes of
+The qualification cases cover these shapes. Five of them record shapes of
 this module: `link-walk-through-tables`, the walk of the links between
 entries of several tables, which a function makes on the shared slice of
 the entries that an entry of the module takes from the object table;
 `shared-table-loop`, a loop that holds the table itself by `&`, which the
 tools reject; `staged-plan-results`, the plan and the results of `stage` in
-the place of branches; and `record-in-words`, an entry in its words. Each
-further shape of the implementation that no case records gets a case of its
-own before the target is registered as formal.
+the place of branches; `record-in-words`, an entry in its words; and
+`chained-plan-steps`, the deletions of a step, one call for each place of
+its plan. Each further shape of the implementation that no case records
+gets a case of its own before the target is registered as formal.
 
 ## Not proved
 

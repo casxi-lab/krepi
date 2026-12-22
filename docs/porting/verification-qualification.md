@@ -102,10 +102,10 @@ New in krepi, and not taken from the CAS project:
   `u128` arithmetic of the
   [code shapes](../domains/scheduling/budget-ledger/proof.md#code-shapes)
   of the budget-ledger module;
-- the 4 cases after `u128-scaled-conversion` in `cases.json` and their
+- the 5 cases after `u128-scaled-conversion` in `cases.json` and their
   modules at the end of `src/lib.rs`: `link-walk-through-tables`,
-  `staged-plan-results` and `record-in-words`, which record
-  [code shapes](../domains/objects-capabilities/capabilities/proof.md#code-shapes)
+  `staged-plan-results`, `record-in-words` and `chained-plan-steps`, which
+  record [code shapes](../domains/objects-capabilities/capabilities/proof.md#code-shapes)
   of the capabilities module, and `shared-table-loop`, which records the
   construct in whose place the first of them stands;
 - the reviewed external types of `r7-private-enum`,
@@ -189,15 +189,15 @@ New in krepi, and not taken from the CAS project:
 - The module of the budget-ledger case is appended after
   `try_then_indexed_writes`: `u128_scaled_conversion`. It defines the
   constants it uses.
-- The 4 modules of the capabilities cases are appended after
+- The 5 modules of the capabilities cases are appended after
   `u128_scaled_conversion`: `link_walk_through_tables`,
-  `shared_table_loop`, `staged_plan_results` and `record_in_words`. Each
-  defines the types it uses.
+  `shared_table_loop`, `staged_plan_results`, `record_in_words` and
+  `chained_plan_steps`. Each defines the types it uses.
 
 ### The cases
 
 `cases.json` keeps schema 1 and the formatting of the CAS project. Its
-cases are the 103 kept cases in the order of the CAS project, then the 52
+cases are the 103 kept cases in the order of the CAS project, then the 53
 new ones. In the CAS project the kept cases are 67 translated, 28 rejected and
 8 ill-typed (5 with their type errors in `Funs.lean`, 3 in `Types.lean`); 4
 have `opaque`, 2 `loop_sources`, 3 `models` and 3 `proof`. After the
@@ -290,6 +290,7 @@ built with `lake build --wfail` on `darwin-arm64`.
 | `shared-table-loop` | A loop of a function that takes a table that holds a `&'a mut` slice by `&`, each turn of which reads an element through a method that takes the table by `&` and has no branch; in `link-walk-through-tables` the function that loops takes the slice, reborrowed shared | Rejected: `Joining region abstractions containing shared loans whose shared value contains borrows is not supported yet` in that function; no external items or loops |
 | `staged-plan-results` | A plan in the place of branches, as the write entries of the capability tables take the object table by `&` beside the write-set buffer by `&mut`: a method by `&mut self` without a branch takes the `Result` of the checks, a plan or an error, from a function, derives an array of keys from it by a `match` through `&Result`, stages each key by its constant index in an array literal of calls that return `Result`, and lends the plan and the slice of results, with a field of `self` by `&mut`, to a function that returns the error of the plan, walks the results with `?` in a loop and then writes the copies | Translated, without external items; the loop over the results |
 | `record-in-words` | A record in the words of its storage, as an entry of a capability table lies in the words that the object table holds: two bytes packed into a word with `<<` and `\|` and taken out with `>>` and `as u8`, a field narrower than a word widened and narrowed with `as`, an array of references written and read by index loops at places computed from constants, through helpers that take the array of words by `&` and by `&mut`, and one reference replaced in a storage structure taken by `&mut` | Translated, without external items; the loops that write and read the references |
+| `chained-plan-steps` | The places of a plan carried out one after another in place of a loop, as a step of a revocation of the capability tables makes its deletions: a method by `&mut self` without a branch, which takes a table that holds a `&'a mut` slice by `&`, calls another one for each of three places, and the `Result` of each call goes by value into the function that gives the next place, which takes the plan by `&Result` and returns an error of the call before with `?`; the method of a place lends the place to a function that matches it through `&Result<Option<_>, _>` with the nested pattern `Ok(Some(_))` and with arms for `Ok(None)` and `Err(_)`, which return | Translated, without external items or loops |
 
 `r6-same-enum-name` has a form that no case of the CAS project has: its
 `start_from` is empty and its `parts` list two modules, each with its own

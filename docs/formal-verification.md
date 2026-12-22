@@ -4975,8 +4975,10 @@ scaled by a rate in `u128` and narrowed after a comparison
 links between the entries of several tables on their shared slice
 (`link-walk-through-tables`), a loop that holds the table itself by `&`,
 which the tools reject (`shared-table-loop`), a plan and the results of its
-staged keys in the place of branches (`staged-plan-results`) and a record
-packed into the words of its storage (`record-in-words`). Some constructs that
+staged keys in the place of branches (`staged-plan-results`), a record
+packed into the words of its storage (`record-in-words`) and the calls of a
+method for the places of a plan, written out in place of a loop, with the
+result of each passed to the next (`chained-plan-steps`). Some constructs that
 the prototype used, such as `Iterator::any` and `flatten`, do not translate
 into code that a proof can rely on; the
 [provable Rust subset](conventions/provable-subset.md) lists them with the
