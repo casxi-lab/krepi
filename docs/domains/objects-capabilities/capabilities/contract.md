@@ -697,7 +697,7 @@ other steps of the destruction of a process.
 | `StaleHandle` | A handle whose generation differs from that of its slot | `lookup` and every entry that takes a handle | Handle resolution: the generation |
 | `WrongType` | An entry of another kind than the operation needs | `lookup` | Handle resolution: the type |
 | `WrongPool` of the objects component | A reference of another pool than its kind's | `install`, `count` | Handle resolution: the type |
-| `StaleReference` of the objects component | A reference that is not live | `lookup`, `derive`, `copy`, `reserve`, `install`, `count` | Handle resolution: the liveness of the object |
+| `StaleReference` of the objects component | A reference that is not live | `lookup`, `derive`, `copy`, `close`, `reserve`, `install`, `count` | Handle resolution: the liveness of the object |
 | `TransferGone` | A reservation whose entry is no longer reserved at both generations of its entry reference, or a reservation for a move whose source is no longer live with it in its `moving` field | `commit` | Handle resolution: the liveness of the reservation |
 | `PermissionDenied` | A right that the operation needs and the entry lacks: GRANT, REVOKE, a requested right, or a right of the operation | `lookup`, `derive`, `copy`, `revoke`, `reserve` | Rights |
 | `RevocationPending` | An entry, or a live ancestor, whose revocation mark is set, other than for a `revoke` that continues the revocation of the entry | `lookup`, `derive`, `copy`, `close`, `revoke`, `reserve`, `commit` | Object state |
@@ -721,9 +721,15 @@ other steps of the destruction of a process.
   shared capacity, one of the declared global flows of the
   [information-flow boundary](../../../security.md#information-flow-boundary).
   The charge of a capability slot is the caller's quota and never fails.
-- **No change on failure.** No error changes state: an entry of this page
-  that returns an error leaves every field of the kernel state as it was,
-  the copies in the write set included, and writes no counter. The buffer
+- **No change on failure.** No error changes the committed state: an entry
+  of this page that returns an error leaves every field of the kernel state
+  as it was and writes no counter; an error before the first write of the
+  entry, a refusal of its checks, also leaves every copy in the write set
+  and every changed count that `Tables` keeps as it was, while a later one,
+  an error of the write phase ([Check and execute](#check-and-execute)), can
+  leave the writes of the parts before it on the copies and in those changed
+  counts, which the composing operation drops with its buffer and with
+  `Tables::drop_counts`. The buffer
   may hold keys that the refused entry staged, each with the copy of its
   item as it is; a composing operation that meets an error drops them as it
   discards its buffer, so the kernel state after any failed operation equals

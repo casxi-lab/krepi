@@ -155,11 +155,15 @@ write set hold. The functions of the objects component that give or replace
 them, a count or the copy of a quota record are `pub(crate)`, so no guard
 refuses their call in a third module of the core. The host test
 `only_objects_and_capabilities_reach_the_words_and_the_counts` of the
-module does: it reads the sources of the core as text and fails when a
-module other than `objects` and `capabilities` names one of them or the
+module refuses part of them: it reads the sources of the core as text and
+fails when a module other than `objects` and `capabilities` names one of
+the functions that replace an entry, a count or the copy of a quota record,
+the function `ObjectTable::entries`, the field `words` of an entry or the
 type `CapabilityEntry`, or when a source holds a nested comment, a raw
-literal or a raw identifier, which it does not read. It guards against a
-slip, not against a detour such as a type alias.
+literal or a raw identifier, which it does not read. It does not look for
+the other functions, which give an entry, a count or a record without
+replacing it. It guards against a slip, not against a detour such as a type
+alias.
 
 The guards of the handle type that rule 6 names are those of `Tables`,
 the value on which the premises of the target rest. `Handle` and
