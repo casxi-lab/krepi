@@ -109,3 +109,129 @@ fn ex6_the_last_capability_releases_its_endpoint() {
     let later = bench.write(|t| t.install(process, 2, kind, endpoint, 1));
     assert_eq!(later, Err(CapabilityError::StaleReference));
 }
+
+/// ex7: a chain of six capabilities below the revoked one, withdrawn in the
+/// pending transition and two steps.
+#[test]
+fn ex7_a_revocation_withdraws_the_descendants_in_steps() {
+    let mut store = Store::new(RECORD);
+    let mut bench = Bench::new(&mut store, RECORD);
+    let (process, thread) = bench.process();
+    let kind = ObjectKind::Thread;
+    let root = bench.root(process, 0, kind, thread, 15);
+    let mut chain = std::vec![root];
+    for slot in 1..=6 {
+        let source = chain[slot as usize - 1];
+        chain.push(bench.child(process, source, 15, slot, 0));
+    }
+    let revoke = |bench: &mut Bench<'_>| bench.write(|t| t.revoke(process, root));
+    let look = |bench: &Bench<'_>, slot: usize| {
+        let found = bench.lookup(process, chain[slot], kind, Rights::OBSERVE);
+        found.err()
+    };
+    let pending = CapabilityError::RevocationPending;
+    let empty = CapabilityError::NoCapability;
+
+    // The pending transition: nothing is deleted, and nothing can be used.
+    assert_eq!(revoke(&mut bench), Ok(RevokeResult::Again));
+    assert_eq!(look(&bench, 6), Some(pending));
+    let derived = bench.write(|t| t.derive(process, root, 1, 7, 0));
+    assert_eq!(derived, Err(pending));
+    assert_eq!(bench.count(thread), Ok(7));
+    // Slots 6, 5, 4 and 3, and then 2 and 1.
+    assert_eq!(revoke(&mut bench), Ok(RevokeResult::Again));
+    assert_eq!(
+        [2, 3].map(|slot| look(&bench, slot)),
+        [pending, empty].map(Some)
+    );
+    assert_eq!(revoke(&mut bench), Ok(RevokeResult::Complete));
+    assert_eq!([0, 1].map(|slot| look(&bench, slot)), [None, Some(empty)]);
+    assert_eq!(bench.count(thread), Ok(1));
+    bench.child(process, root, 1, 7, 0);
+}
+
+/// ex8: the move of a send capability to slot 3 of another process.
+#[test]
+fn ex8_a_moved_capability_is_reserved_then_received() {
+    let mut store = Store::new(RECORD);
+    let mut bench = Bench::new(&mut store, RECORD);
+    let [(sender, _), (receiver, _)] = [bench.process(), bench.process()];
+    let endpoint = bench.endpoint(sender);
+    let kind = ObjectKind::Endpoint;
+    // SEND and GRANT, and SEND alone for the receiver.
+    let source = bench.root(sender, 0, kind, endpoint, 5);
+    let reservation = bench.reservation(sender, source, 1, TransferMode::Move, (receiver, 3));
+    let slot = Handle(0x1_0003);
+    let sent = bench.lookup(sender, source, kind, Rights::SEND);
+    assert_eq!(sent, Err(CapabilityError::TransferPending));
+    let early = bench.lookup(receiver, slot, kind, Rights::SEND);
+    assert_eq!(early, Err(CapabilityError::NoCapability));
+
+    assert_eq!(bench.write(|t| t.receive(reservation)), Ok(slot));
+    let found = bench.lookup(receiver, slot, kind, Rights::SEND);
+    assert_eq!(found.expect("the capability").object, endpoint);
+    let sent = bench.lookup(sender, source, kind, Rights::SEND);
+    assert_eq!(sent, Err(CapabilityError::NoCapability));
+    assert_eq!(bench.count(endpoint), Ok(1));
+}
+
+/// ex9: the abort of a move, and what names its reservation afterwards.
+#[test]
+fn ex9_an_aborted_move_gives_the_capability_back() {
+    let mut store = Store::new(RECORD);
+    let mut bench = Bench::new(&mut store, RECORD);
+    let [(sender, thread), (receiver, _)] = [bench.process(), bench.process()];
+    let kind = ObjectKind::Thread;
+    let source = bench.root(sender, 0, kind, thread, 15);
+    let reservation = bench.reservation(sender, source, 1, TransferMode::Move, (receiver, 3));
+    assert_eq!(
+        bench.write(|t| t.abort(reservation)),
+        Ok(AbortResult::Aborted)
+    );
+    let found = bench.lookup(sender, source, kind, Rights::CONTROL);
+    assert_eq!(found.expect("the source").object, thread);
+    assert_eq!(bench.count(thread), Ok(1));
+    assert_eq!(bench.write(|t| t.abort(reservation)), Ok(AbortResult::Gone));
+    let late = bench.write(|t| t.receive(reservation));
+    assert_eq!(late, Err(CapabilityError::TransferGone));
+}
+
+/// ex10: a copy on its way to another process when its source is revoked.
+#[test]
+fn ex10_a_revocation_ends_a_pending_transfer() {
+    let mut store = Store::new(RECORD);
+    let mut bench = Bench::new(&mut store, RECORD);
+    let [(sender, thread), (receiver, _)] = [bench.process(), bench.process()];
+    let source = bench.root(sender, 0, ObjectKind::Thread, thread, 15);
+    let reservation = bench.reservation(sender, source, 1, TransferMode::Copy, (receiver, 3));
+    let revoke = |bench: &mut Bench<'_>| bench.write(|t| t.revoke(sender, source));
+    assert_eq!(revoke(&mut bench), Ok(RevokeResult::Again));
+    let refused = bench.write(|t| t.receive(reservation));
+    assert_eq!(refused, Err(CapabilityError::RevocationPending));
+    assert_eq!(revoke(&mut bench), Ok(RevokeResult::Complete));
+    assert_eq!(bench.write(|t| t.abort(reservation)), Ok(AbortResult::Gone));
+    assert_eq!(bench.count(thread), Ok(1));
+}
+
+/// ex11: the table of 20 slots of a process that is destroyed, in five
+/// steps.
+#[test]
+fn ex11_a_teardown_closes_a_table_in_steps() {
+    let mut store = Store::new(RECORD);
+    let mut bench = Bench::new(&mut store, RECORD);
+    let [(process, thread), (other, _)] = [bench.process(), bench.process()];
+    let kind = ObjectKind::Thread;
+    let source = bench.root(process, 0, kind, thread, 15);
+    let given = bench.sent(process, source, 1, (other, 3));
+    for (next, later) in [(0, 4), (4, 8), (8, 12), (12, 16)] {
+        let step = bench.write(|t| t.teardown_step(process, next));
+        assert_eq!(step, Ok(TeardownResult::Next(later)));
+    }
+    let last = bench.write(|t| t.teardown_step(process, 16));
+    assert_eq!(last, Ok(TeardownResult::Complete));
+    let closed = bench.lookup(process, source, kind, Rights::OBSERVE);
+    assert_eq!(closed, Err(CapabilityError::NoCapability));
+    let found = bench.lookup(other, given, kind, Rights::OBSERVE);
+    assert_eq!(found.expect("the capability").object, thread);
+    assert_eq!(bench.count(thread), Ok(1));
+}
