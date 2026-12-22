@@ -1751,8 +1751,7 @@
           ]
         }
       ],
-      "expect": "ill-typed",
-      "type_errors_in": "Check.lean",
+      "expect": "translated",
       "diagnostics": [],
       "external_functions": [],
       "external_types": []

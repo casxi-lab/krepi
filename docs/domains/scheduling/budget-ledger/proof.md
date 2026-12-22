@@ -197,9 +197,9 @@ the loans of a call and are to rely on the theorems of this target, join
 it. The gate does not check premises yet, so
 `cargo xtask formal check` refuses them
 ([proof targets](../../../formal-verification.md#proof-targets)), and the
-targets are registered without them until it does. A Lean module never
-imports the generated definitions of both targets: their enumerations and
-external declarations would clash
+targets are registered without them until it does. A Lean module can import
+the generated definitions of both targets, but not two declarations of one
+external item
 ([R6](../../../conventions/provable-subset.md#r6-enumeration-names-across-targets)).
 
 Estimates for the budget:
@@ -364,14 +364,9 @@ qualification cases that record the outcome of the shape in
    copies.
 2. **Checks first, one error type.** Each entry makes its checks in the
    order of its rule before its first write and returns `Result` with one
-   error enumeration of the seven names of the contract; an error of
-   `resolve` is matched to `WrongPool` or `StaleReference` without a
-   conversion (`error-conversion`); the name of the enumeration is unique
-   among the enumerations of all the targets, and the fdt target has an
-   enumeration `Error`, so the enumeration is `LedgerError`, the name that
-   the contract gives it
-   ([R6](../../../conventions/provable-subset.md#r6-enumeration-names-across-targets),
-   `r6-same-enum-name`).
+   error enumeration, `LedgerError`, of the seven names of the contract; an
+   error of `resolve` is matched to `WrongPool` or `StaleReference` without
+   a conversion (`error-conversion`).
 3. **Exact arithmetic.** A subtraction that the rules truncate at 0, such as
    $\max(b - s, 0)$, is a comparison and a subtraction, and the smaller of
    two values an `if`, not a function of the library (`arithmetic`); the

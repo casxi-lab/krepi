@@ -65,7 +65,7 @@ those that have a case of this component are replayed in
   slots of an allocator.
 - **Errors.** The errors are one enumeration of the module,
   `AddressSpaceError`, whose name differs from the `Error` of the
-  device-tree module, as the provable subset requires of enumerations.
+  device-tree module.
 - **The CPU record and `TTBR0_EL1`.** `Space` holds the token and the CPUs
   that may hold its translations; the prototype had no record and no value
   of `TTBR0_EL1`.
