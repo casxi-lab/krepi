@@ -18,9 +18,7 @@ description and roots alone
 obligations, its mutants and the lists of the functions that it proves and
 reaches are registered with its refinement proof, as this page plans them;
 until then the target is extracted and type-checked only when a run names
-it, and a run that names it fails, since 5 of its 12 roots do not exist:
-the module `capabilities` has no `revoke`, `reserve`, `commit`, `abort` and
-`teardown_step` yet.
+it.
 
 The statements of the specification itself, its invariants, its properties
 and its specification tests, among them those of its composed layer, are
@@ -279,10 +277,11 @@ The target is to add no item to the boundary:
   which would stay unverified: it compares entry references and object
   references field by field and kinds, states and marks with `match`. The
   extraction translates the `clone` that `#[derive(Clone)]` defines for
-  `Change`, `EntryRef`, `WriteKey` and `ItemQuota`, which the repeats that
-  fill arrays of these types reach through their `Clone` bound and which no
-  function of the module calls; the generated repeats copy the value without
-  them. The target is to list them in `derived`, and they stay unverified.
+  `Change`, `Deletion`, `EntryRef`, `WriteKey` and `ItemQuota`, which the
+  repeats that fill arrays of these types reach through their `Clone` bound
+  and which no function of the module calls; the generated repeats copy the
+  value without them. The target is to list them in `derived`, and they stay
+  unverified.
 - **Unconstrained items.** None when the module keeps the
   [code shapes](#code-shapes). Each library item below would otherwise be
   reached as an external declaration without a model

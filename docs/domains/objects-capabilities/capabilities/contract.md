@@ -711,7 +711,7 @@ other steps of the destruction of a process.
 | `StaleHandle` | A handle whose generation differs from that of its slot | `lookup` and every entry that takes a handle | Handle resolution: the generation |
 | `WrongType` | An entry of another kind than the operation needs | `lookup` | Handle resolution: the type |
 | `WrongPool` of the objects component | A reference of another pool than its kind's | `install`, `count` | Handle resolution: the type |
-| `StaleReference` of the objects component | A reference that is not live | `lookup`, `derive`, `copy`, `close`, `reserve`, `install`, `count` | Handle resolution: the liveness of the object |
+| `StaleReference` of the objects component | A reference that is not live | `lookup`, `derive`, `copy`, `close`, `revoke`, `reserve`, `abort`, `teardown_step`, `install`, `count` | Handle resolution: the liveness of the object |
 | `TransferGone` | A reservation whose entry is no longer reserved at both generations of its entry reference, or a reservation for a move whose source is no longer live with it in its `moving` field | `commit` | Handle resolution: the liveness of the reservation |
 | `PermissionDenied` | A right that the operation needs and the entry lacks: GRANT, REVOKE, a requested right, or a right of the operation | `lookup`, `derive`, `copy`, `revoke`, `reserve` | Rights |
 | `RevocationPending` | An entry, or a live ancestor, whose revocation mark is set, other than for a `revoke` that continues the revocation of the entry | `lookup`, `derive`, `copy`, `close`, `revoke`, `reserve`, `commit` | Object state |
@@ -750,8 +750,8 @@ other steps of the destruction of a process.
   the state before it. There is no exception. The result registers of a
   failed system call follow the
   [observable outputs](../../../security.md#observable-outputs) of the
-  security model. `abort` has no error: a reservation that no longer exists
-  is its result `gone`.
+  security model. `abort` has no error for a reservation that no longer
+  exists, which is its result `gone`.
 - **Names.** The names are those of this contract; the numeric values of the
   errors that reach EL0 belong to the ABI inventory.
 
@@ -788,9 +788,17 @@ The prototype's capability registry had sixteen errors. Here:
   and the target slot among them, before their first write, and then change
   only the copies in the write set of their caller and the changed counts
   that `Tables` keeps ([capability counts](#capability-counts)).
-- When the deletion of `close` would release an object whose owner process is
-  not live, `close` fails with `StaleReference` of the objects component
-  before its first write. The invariants exclude such an object.
+- When a deletion of `close`, of `abort` or of a step of `revoke` or
+  `teardown_step` would release an object whose owner process is not live,
+  the entry fails with `StaleReference` of the objects component before the
+  first write of that deletion. The invariants exclude such an object.
+  `close` and `abort` make one deletion, so they fail before their first
+  write. A step makes up to `REVOKE_BATCH` deletions, one after another, and
+  when a later one fails, the writes of those before it stay on the copies
+  and in the changed counts, which the composing operation drops
+  ([Errors](#errors), No change on failure). The deletion of the source that
+  the commit of a move makes releases no object, since the received
+  capability counts for the same one.
 - `revoke` makes the checks of its lookup before the pending transition,
   and a call dispatched again after a preemption point repeats them before
   its next step. A step determines the capabilities that it removes, with
