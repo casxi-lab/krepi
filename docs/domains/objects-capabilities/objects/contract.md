@@ -707,8 +707,10 @@ The prototype's object pool had sixteen errors. Here:
   `entry` and `record`, and `Capacities::processes` and `capability_slots`
   write nothing; `set_capability_count` writes one count and cannot fail;
   `WriteSet::set_entry` checks that the buffer holds a copy of the entry,
-  then replaces it, and `set_record` does so for the quota record in the
-  copy of a process slot or of the record of the kernel domain.
+  then replaces it, and `set_record` does so for the quota record in the copy
+  of a slot or of the record of the kernel domain. A slot of a pool other
+  than the process pool keeps no record, so the write-back drops one put into
+  its copy.
 - A composing entry completes all its checks before its first write, and
   its write phase allows only the failures that its contract lists among
   `WriteSetFull`, `QuotaExceeded` and `InjectedFault`, each of which
@@ -732,9 +734,10 @@ The prototype's object pool had sixteen errors. Here:
 - `stage` compares its key with at most $W$ staged keys and copies one
   item; `commit` writes at most $W$ items; `discard` makes a fixed number of
   steps.
-- `ObjectTable::entry`, `capability_count`, `set_capability_count` and
-  `Capacities::capability_slots` make a fixed number of steps;
-  `WriteSet::entry` and `set_entry` compare at most $W$ keys.
+- `ObjectTable::entry`, `entries`, `capability_count` and
+  `set_capability_count`, and `Capacities::processes` and `capability_slots`
+  make a fixed number of steps; `WriteSet::slot`, `entry`, `set_entry`,
+  `record` and `set_record` compare at most $W$ keys.
 - The component has no long operation: every entry runs to its end, and no
   progress is stored between two calls. The long operations that use these
   entries, such as the destruction of a process, store their progress in

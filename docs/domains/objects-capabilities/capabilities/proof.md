@@ -110,7 +110,7 @@ true of every value that another module holds.
 | The processes that an entry names are live: the caller is the process of the running thread, and the composer names a live process as the receiver of `reserve`, the process of `install` and the dying process of `teardown_step` | The caller and the composers ([Terms](contract.md#terms), Caller) | - | Every entry that takes a process, whose table and quota record it then writes for that process (`State.EpochsMatch`) |
 | Each field of the [state fields](contract.md#state-fields) is written under its token, held by one CPU at a time from the first check of a transaction to its write-back; with one CPU, the executing CPU | The caller | - | Every write entry, whose refinement is sequential; the transactions of `Krepi.Spec.Capabilities.Tokens` |
 | The tables and the object table belong together: `Tables::new` made the tables on the entries that the object table holds, from the same capacities | The boot wiring, which passes the slice of the capability tables to `Tables::new` and then, in its storage, to `ObjectTable::new` | No entry changes the capacities or the slice | Every entry, which finds an entry by its slot numbers and the number of slots that `Tables` holds |
-| The changed counts in `Tables` keep their shape: at most `WRITE_SET_CAPACITY` of them, each of another object slot whose key the buffer holds, and none between two write sets | `Tables::new`, with none; guard 1, so no other module changes them | Each write entry; `Tables::write_counts` and `Tables::drop_counts`, which the composers call with the commit and the discard of their buffers | The write entries, which read a count through them and never meet a full array; the representation of the counts in the refinement theorems, those of the object table with the changed ones over them |
+| The changed counts in `Tables` keep their shape: at most `WRITE_SET_CAPACITY` of them, each of another object slot whose key the buffer holds, and none between two write sets | `Tables::new`, with none; guard 1, so no other module changes them | Each write entry; `Tables::write_counts` and `Tables::drop_counts`, which the composers call with the commit and the discard of their buffers; the composers also release a slot whose count changed in the same write set only when the changed count is 0 ([capability counts](contract.md#capability-counts)) | The write entries, which read a count through them and never meet a full array; the representation of the counts in the refinement theorems, those of the object table with the changed ones over them |
 | The write-set buffer has room for the items of the entry: the composer keeps the parts of other components within the 27 items that remain of $W$ = 64 beside the largest write set of 37 | The composers ([Check and execute](contract.md#check-and-execute)) | - | `stage`, whose `WriteSetFull` the entries then never meet |
 
 The premises of the composition, that the composers check the processes
@@ -155,8 +155,11 @@ write set hold. The functions of the objects component that give or replace
 them, a count or the copy of a quota record are `pub(crate)`, so no guard
 refuses their call in a third module of the core. The host test
 `only_objects_and_capabilities_reach_the_words_and_the_counts` of the
-module does: it reads the sources of the core and fails when a module
-other than `objects` and `capabilities` names one of them.
+module does: it reads the sources of the core as text and fails when a
+module other than `objects` and `capabilities` names one of them or the
+type `CapabilityEntry`, or when a source holds a nested comment, a raw
+literal or a raw identifier, which it does not read. It guards against a
+slip, not against a detour such as a type alias.
 
 The guards of the handle type that rule 6 names are those of `Tables`,
 the value on which the premises of the target rest. `Handle` and
@@ -270,7 +273,12 @@ The target is to add no item to the boundary:
 - **Derived methods.** The module calls no method that a `#[derive(..)]`
   defines, such as a derived `eq` of entry references, kinds or states,
   which would stay unverified: it compares entry references and object
-  references field by field and kinds, states and marks with `match`.
+  references field by field and kinds, states and marks with `match`. The
+  extraction translates the `clone` that `#[derive(Clone)]` defines for
+  `Change`, `EntryRef`, `WriteKey` and `ItemQuota`, which the repeats that
+  fill arrays of these types reach through their `Clone` bound and which no
+  function of the module calls; the generated repeats copy the value without
+  them. The target is to list them in `derived`, and they stay unverified.
 - **Unconstrained items.** None when the module keeps the
   [code shapes](#code-shapes). Each library item below would otherwise be
   reached as an external declaration without a model

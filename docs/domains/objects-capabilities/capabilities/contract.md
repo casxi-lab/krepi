@@ -659,8 +659,14 @@ other steps of the destruction of a process.
   calls `Tables::write_counts`, which writes each changed count in place
   with `ObjectTable::set_capability_count`, cannot fail and keeps none. When
   it discards its buffer, or the commit fails at a fault-injection point, it
-  calls `Tables::drop_counts` instead, which drops the changed counts, so
-  the counts of the object table stay as they were.
+  calls `Tables::drop_counts` instead, which drops the changed counts, so the
+  counts of the object table stay as they were. An operation that releases a
+  slot whose count changed in the same write set does so only when the
+  changed count is 0: `Tables::write_counts` writes a changed count whatever
+  the state of its slot, so any other release would leave a count in a free
+  slot. The module detects neither such a release nor an operation that
+  leaves out `write_counts` or `drop_counts`; the counts of the object table
+  would then no longer be the numbers of filled entries.
 - **Release at the last capability.** When a deletion makes the count of an
   endpoint or a notification 0, the same write set releases the object,
   with `ObjectTable::release`, and credits its owner one item of endpoints or
@@ -760,7 +766,11 @@ The prototype's capability registry had sixteen errors. Here:
 - `derive`, `copy`, `install`, `reserve`, `close` and `commit` make all
   their checks, the lookup of their handle, the ancestors of the new path
   and the target slot among them, before their first write, and then change
-  only the copies in the write set of their caller.
+  only the copies in the write set of their caller and the changed counts
+  that `Tables` keeps ([capability counts](#capability-counts)).
+- When the deletion of `close` would release an object whose owner process is
+  not live, `close` fails with `StaleReference` of the objects component
+  before its first write. The invariants exclude such an object.
 - `revoke` makes the checks of its lookup before the pending transition,
   and a call dispatched again after a preemption point repeats them before
   its next step. A step determines the capabilities that it removes, with
