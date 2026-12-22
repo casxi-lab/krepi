@@ -1470,7 +1470,8 @@ Mathlib commit and the host columns
 in the `test` step above. Two more workflows run it, each for a change of
 the tool manifest, the patches, the image recipe or the image check below
 `verification/image/` or the two workflows themselves, on a GitHub-hosted
-`ubuntu-24.04-arm` runner: `formal image build`
+`ubuntu-24.04-arm` runner, with the pins of `verification/image/candidate/`
+in place of those in force where the commit has them: `formal image build`
 (`.github/workflows/formal-image-build.yml`) on every pull request to
 `main`, which then checks that a missing license notice fails the image
 build, builds the image of the proof tools without publishing it and checks

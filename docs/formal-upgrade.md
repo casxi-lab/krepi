@@ -61,21 +61,28 @@ on the statement side, and needs no label `spec`.
    `formal-canary-<run>-<attempt>` of the run, also records each derived
    field with its committed value.
    The derived manifest is written in the layout of `serde_json`; write its
-   values into the committed file, so that the diff shows only what moved.
+   values into the committed file, or into a copy of it for a candidate
+   (step 3), so that the diff of the two shows only what moved.
 2. **Port the patch.** When the reviewed patch does not apply to the new
    commit, port it at the tool boundary, never in generated Lean: keep its
    Apache-2.0 notice, and record in `patch_origin` the source, the SHA-256
    and the changes of the version that it was ported from.
 3. **The recipe.** The first pull request changes the tool manifest, the
    patch and, where needed, the image recipe and the Lake project files,
-   as [changing a tool](formal-verification.md#changing-a-tool) describes:
-   `switch_export_sha256` of `linux-aarch64` is `null` for the first build
-   of `formal image build`, and then takes `opam.switch_export_sha256`
-   from the `versions.json` that the build uploads. After the merge,
-   `formal image publish` publishes the image from `main`.
-4. **The pin.** The second pull request pins the published digest in
-   `verification/image-pin.json` and in `IMAGE` of
-   `.github/workflows/formal.yml`. The job `formal run` of the gate's CI on
+   as [changing a tool](formal-verification.md#changing-a-tool) describes.
+   An upgrade that keeps the Rust nightly, Lean and the Lake lock leaves the
+   manifest and the patch in force alone and adds the new ones as a
+   candidate, `verification/image/candidate/`, so that the gate keeps
+   working until the second pull request. `switch_export_sha256` of
+   `linux-aarch64` is `null` for the first build of `formal image build`,
+   and then takes `opam.switch_export_sha256` from the `versions.json` that
+   the build uploads. After the merge, `formal image publish` publishes the
+   image from `main`.
+4. **The pin.** The second pull request puts the candidate, where there is
+   one, into force and pins the published digest in
+   `verification/image-pin.json` and in `IMAGE` of `formal.yml`,
+   `formal-measure.yml` and `formal-calibration.yml` below
+   `.github/workflows/`. The job `formal run` of the gate's CI on
    it, the qualification job, which the label `full-check` starts, is the
    first run of the gate in the new image, and its receipt is the result
    of the requalification. The same pull request also carries the label

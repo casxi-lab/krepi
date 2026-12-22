@@ -413,7 +413,7 @@ It has schema 1:
 | `schema` | `1` |
 | `repository` | The repository of the image in the registry, without a tag or a digest |
 | `digest` | The digest of the image: `sha256:` and 64 lowercase hexadecimal digits |
-| `revision` | The commit of `main` from which `formal image publish` built and published the image, for readers; nothing checks it |
+| `revision` | The commit of `main` from which `formal image publish` built and published the image, for readers; nothing checks it. Where that commit has a candidate, the image has the pins of the candidate and not those of its `verification/toolchain.json` ([changing a tool](#changing-a-tool)) |
 
 The file lies outside `verification/image/` and the other paths that start
 the image workflows, so changing it builds and publishes no image, and the
@@ -527,10 +527,14 @@ variables; a test keeps the two lists equal.
 ### Changing a tool
 
 A change of a tool version, of the patch or of the image recipe takes two
-pull requests:
+pull requests. Where it keeps the Rust nightly, Lean and the Lake lock:
 
-1. The first changes `verification/toolchain.json`, `verification/tooling/`
-   or `verification/image/`. The workflow `formal image build` builds the
+1. The first adds the new pins beside those in force as a candidate, the
+   directory `verification/image/candidate/`: a whole tool manifest,
+   `toolchain.json`, and the patch that the manifest names, both at the
+   paths that they have below `verification/`. The first also changes the
+   recipe in `verification/image/` where needed; a change of the recipe
+   alone needs no candidate. The workflow `formal image build` builds the
    image on the pull request without publishing it. Where the change alters
    the opam switch, the `linux-aarch64` column's `switch_export_sha256` is
    `null` for the first build and takes `opam.switch_export_sha256` from the
@@ -539,17 +543,38 @@ pull requests:
    again from `main`, publishes it as
    `ghcr.io/casxi-lab/krepi-formal:<commit>` and prints its digest. It
    refuses to run while `switch_export_sha256` of `linux-aarch64` is `null`.
-2. The second pins that digest: it sets `digest` and `revision` of
+2. The second moves the files of the candidate to
+   `verification/toolchain.json` and `verification/tooling/`, which leaves
+   no candidate, and pins the image: it sets `digest` and `revision` of
    `verification/image-pin.json` and the reference in `IMAGE` of
-   `.github/workflows/formal.yml` together, as the `workflows` step requires
-   ([image pin](#image-pin)), and starts no image workflow. The CI job of
-   the gate on its pull request, which the label `full-check` starts, is
-   the first run of the new image ([CI job](#ci-job)).
+   `formal.yml`, `formal-measure.yml` and `formal-calibration.yml`, as the
+   `workflows` step requires ([image pin](#image-pin)), and replaces
+   `versions.json` in `xtask/src/formal/fixtures/image/`. The CI job of the
+   gate on its pull request, which the label `full-check` starts, is the
+   first run of the new image ([CI job](#ci-job)). Moving a candidate runs
+   the image workflows again; no pin names the image that is then published.
 
-When the first changes a version or digest that the gate compares with the
-image ([image pin](#image-pin)), the CI job of the gate still runs the image
-of the old pin, so the gate stops as a tool failure on that pull request and
-on every run of `main` until the second is merged. Once the second is
+Both image workflows copy a candidate over the pins in force before they
+read any pin. A unit test holds the candidate of a commit against the
+SHA-256 of its patch and the [tool checks](#tool-checks) that need no
+checkout, and fails when it has the content of the manifest in force, so
+that the second pull request cannot leave it behind. Until the second is
+merged, the manifest, the patch and the pin in force describe the image that
+the gate runs, so the gate works on `main` and on every pull request, the
+first one included.
+
+A change of the Rust nightly, of Lean or of the Lake lock has no candidate:
+the image workflows check the built image with
+`verification/image/non-root-check.sh`, whose nightly a test ties to the
+manifest in force, and with the Lake project files of `verification/`, which
+name the Lean and the packages in force. Its first pull request changes
+`verification/toolchain.json`, `verification/tooling/`, that check and the
+Lake project files themselves. The CI job of the gate still runs the image
+of the old pin and compares it with the new manifest ([image
+pin](#image-pin)), so the gate stops as a tool failure on that pull request
+and on every run of `main` until the second is merged.
+
+Once the second pull request of a change, with or without a candidate, is
 merged, a pull request runs the workflow of its merge with `main`, and so
 the new image, while the gate compares that image with the pin of the pull
 request's head: on every open pull request that does not yet contain the
@@ -755,7 +780,9 @@ measurement, whose least available space and largest Docker root, which its
 summary calls those of the build, cover the probe and the parts too; and
 the record of the job, the event, the receipts and the logs of its parts.
 
-The canary leaves out the notice check of the image workflows, which does
+The canary leaves out the step of the image workflows that copies a
+candidate, since it derives its manifest from the pins in force. It also
+leaves out the notice check of the two image workflows, which does
 not depend on the tools, and `verification/image/non-root-check.sh`,
 which is written for the committed nightly; the probe and the gate's check
 of the image cover what the gate needs. The build takes Mathlib's build

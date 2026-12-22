@@ -41,6 +41,17 @@ jobs:
           ref: ${{ github.sha }}
           persist-credentials: false
 
+      # A candidate holds the pins of the next image; the pins in force describe
+      # the image that the gate runs.
+      - name: Take the candidate pins
+        run: |
+          candidate=verification/image/candidate
+          if [ -d "$candidate" ]; then
+            cp "$candidate/toolchain.json" verification/
+            cp "$candidate/tooling/"* verification/tooling/
+            echo "the image is built with the pins of $candidate" | tee -a "$GITHUB_STEP_SUMMARY"
+          fi
+
       - name: Require a pinned opam switch export
         run: |
           if ! jq -e '.hosts["linux-aarch64"].switch_export_sha256 | strings' \

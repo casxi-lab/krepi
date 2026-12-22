@@ -914,6 +914,8 @@ pub mod environment {
 mod tests {
     use std::path::PathBuf;
 
+    use yaml_rust2::{Yaml, YamlLoader};
+
     use super::environment::{RunDirs, Tool, environment};
     use super::*;
     use crate::scratch::Scratch;
@@ -1274,12 +1276,102 @@ mod tests {
         assert!(finding.is_ok(), "{finding:?}");
     }
 
+    /// Why a commit may not hold the manifest `candidate` with the patch
+    /// `patch` as the pins of the next image beside the manifest `in_force`:
+    /// the candidate fails a check that needs no checkout, or it pins what is
+    /// in force, so that it was taken over but not removed.
+    fn check_candidate(candidate: &str, patch: &[u8], in_force: &str) -> Result<(), String> {
+        let manifest = parse(candidate)?;
+        patch_path(&manifest, &Layout::PRODUCTION)?;
+        check_patch(&manifest, patch)?;
+        check_lean_pins(&manifest)?;
+        check_hosts(&manifest)?;
+        check_targets(&manifest, &Layout::PRODUCTION)?;
+        let value = |text| serde_json::from_str::<Value>(text).map_err(|error| error.to_string());
+        if value(candidate)? == value(in_force)? {
+            return Err("the candidate is the manifest in force".to_string());
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn the_candidate_of_the_commit_passes_its_check() {
+        let candidate = crate::repo::root().join("verification/image/candidate");
+        if candidate.exists() {
+            let text = fs::read_to_string(candidate.join("toolchain.json")).expect("a manifest");
+            let manifest = parse(&text).expect("the manifest of the candidate parses");
+            let path = manifest.aeneas.patch.strip_prefix("verification/");
+            let patch = fs::read(candidate.join(path.expect("a path of the pins")));
+            let checked = check_candidate(&text, &patch.expect("its patch"), COMMITTED);
+            assert_eq!(checked, Ok(()));
+        }
+    }
+
+    #[test]
+    fn a_candidate_with_its_patch_that_is_not_in_force_passes() {
+        assert_eq!(check_candidate(FIXTURE, PATCH, COMMITTED), Ok(()));
+    }
+
+    #[test]
+    fn a_candidate_with_another_patch_than_it_pins_fails() {
+        let problem = check_candidate(FIXTURE, b"patch fixture, edited\n", COMMITTED);
+        let problem = problem.expect_err("another digest");
+        assert!(problem.contains("fixture.patch has SHA-256"), "{problem}");
+    }
+
+    #[test]
+    fn a_candidate_that_is_in_force_fails_in_any_layout() {
+        for in_force in [
+            FIXTURE.to_string(),
+            format!("{FIXTURE}\n"),
+            FIXTURE.replace("\": ", "\" : "),
+        ] {
+            let problem = check_candidate(FIXTURE, PATCH, &in_force);
+            let problem = problem.expect_err("the same pins");
+            assert_eq!(problem, "the candidate is the manifest in force");
+        }
+    }
+
+    /// The step after the checkout, the first step, in the job `job` of
+    /// `workflow`.
+    fn step_after_the_checkout(workflow: &str, job: &str) -> Yaml {
+        let document = &YamlLoader::load_from_str(workflow).expect("a workflow is YAML")[0];
+        let steps = &document["jobs"][job]["steps"];
+        let checkout = steps[0]["uses"].as_str().expect("an action");
+        assert!(checkout.starts_with("actions/checkout@"), "{checkout}");
+        steps[1].clone()
+    }
+
+    #[test]
+    fn both_image_workflows_take_a_candidate_before_they_read_a_pin() {
+        let build = include_str!("../../../.github/workflows/formal-image-build.yml");
+        let publish = include_str!("../../../.github/workflows/formal-image-publish.yml");
+        let step = step_after_the_checkout(build, "build");
+        assert_eq!(step["name"].as_str(), Some("Take the candidate pins"));
+        assert_eq!(step, step_after_the_checkout(publish, "publish"));
+        let script = step["run"].as_str().expect("a script");
+        let scratch = Scratch::temporary("candidate");
+        let read = |path: &str| fs::read_to_string(scratch.0.join(path)).expect("a pin");
+        let pins = ["toolchain.json", "tooling/fixture.patch"];
+        for pin in pins {
+            scratch.write(&format!("verification/{pin}"), "in force");
+        }
+        bash(&scratch.0, script).expect("no candidate");
+        assert_eq!(read("verification/toolchain.json"), "in force");
+        for pin in pins {
+            scratch.write(&format!("verification/image/candidate/{pin}"), pin);
+        }
+        bash(&scratch.0, script).expect("a candidate");
+        assert_eq!(pins.map(|pin| read(&format!("verification/{pin}"))), pins);
+    }
+
     /// Runs `script` in `dir` with the options that the image build gives to
     /// bash; its standard error when it fails.
     fn bash(dir: &Path, script: &str) -> Result<(), String> {
         let output = std::process::Command::new("bash")
             .args(["--noprofile", "--norc", "-euo", "pipefail", "-c", script])
             .current_dir(dir)
+            .env("GITHUB_STEP_SUMMARY", "/dev/null")
             .output()
             .expect("bash runs");
         let stderr = String::from_utf8_lossy(&output.stderr).into_owned();
