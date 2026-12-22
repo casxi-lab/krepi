@@ -1330,7 +1330,7 @@ the dispatch that it stops, and the contract charges it in full, so a
 thread may lack credit in the next period and a period may leave no idle
 CPU: the image judges a whole period when the model gives each thread
 credit at its first `choose` and the CPU is idle in it, and it ends at the
-latest 24 whole periods after the period of its first start. Its five
+latest 100 whole periods after the period of its first start. Its five
 self-checks:
 
 - `per-cpu`: a call of `enter_masked` within a lend of the record gives

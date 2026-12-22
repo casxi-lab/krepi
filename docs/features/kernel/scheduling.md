@@ -571,9 +571,9 @@ runs H with the deadline 17.
   [`verification/open.json`](../../../verification/open.json).
 - **QEMU.** The default image of `cargo xtask qemu-boot` installs the
   per-CPU record at each of its boots. Its case `budget-schedule` runs
-  three spinning threads of the three classes on QEMU virt until it judged
-  four whole periods, each with the cap of its class as its budget, and
-  judges by the period boundaries and the board's parameters, with no time
+  three spinning threads of the three classes on QEMU virt until it has
+  judged four whole periods, each with the cap of its class as its budget,
+  and judges by the period boundaries and the board's parameters, with no time
   threshold, that a thread without credit does not run before the boundary
   that replenishes it, that the control thread replenished at the end of a
   period runs at the timer interrupt that then stops a lower class, that

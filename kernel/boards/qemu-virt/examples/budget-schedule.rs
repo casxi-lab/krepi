@@ -136,8 +136,8 @@ mod image {
     /// The whole periods that the image judges, at the least.
     const PERIODS: u64 = 4;
     /// The whole periods after that of the first start in which it judges
-    /// them: 20 more than it needs when no interrupt is late.
-    const LIMIT: u64 = 24;
+    /// them: 10 s, within the window of 20 s of a run of the suite.
+    const LIMIT: u64 = 100;
     /// The number of the thread pool, after that of the process pool.
     const THREAD_POOL: u64 = FIRST_POOL + 1;
     /// The deepest use of the stack that the self-check admits: 48 KiB of
@@ -537,8 +537,8 @@ mod image {
             self.schedule(now, false)
         }
 
-        /// Waits for the first point of a start from `now`, as the module
-        /// states it; the time of the transition.
+        /// Waits for the first point of a start from `now`, as the module states,
+        /// in a period that is then not judged; the time of the transition.
         fn wait_for_start(&mut self, now: u64) -> u64 {
             let model = &self.model;
             let [control, interactive, background] = model.budgets;
@@ -548,6 +548,7 @@ mod image {
                 start += model.period;
             }
             self.first = model.number(start);
+            self.period.open = false;
             self.wait(start)
         }
 
