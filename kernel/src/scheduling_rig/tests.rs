@@ -178,6 +178,16 @@ fn refused_spawn_releases_its_slot_in_a_third_write_set() {
     let above = cpu.spawn(Some(thread(1, 2)), Priority::Control, control);
     let class = RigError::Scheduler(SchedulerError::AdmissionRejected);
     assert_eq!(above, Err(class));
+    // A malformed amount is the ledger's error, which comes before the
+    // scheduler's error of the class.
+    let malformed = cpu.spawn(Some(thread(1, 2)), Priority::Control, NONE);
+    let form = RigError::Ledger(LedgerError::InvalidConfiguration);
+    assert_eq!(malformed, Err(form));
+    let counts = AuditCounts {
+        occupied: 5,
+        released: 3,
+    };
+    assert_eq!(cpu.3.audit.pools[1], counts);
 }
 
 #[test]
