@@ -499,8 +499,6 @@ pub struct Allocation {
 #[repr(C)]
 pub struct CapabilityEntry {
     /// The words of the entry.
-    // Read and written by the capabilities component, which is planned.
-    #[allow(dead_code)]
     pub(crate) words: [u64; ENTRY_WORDS],
 }
 

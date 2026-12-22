@@ -160,8 +160,6 @@ impl<'a> ObjectTable<'a> {
     /// generation of the reference (`StaleReference`); and that the slot is
     /// neither that of the device directory nor a process slot whose record
     /// counts a usage other than its page-table pages (`InvalidState`).
-    // Called by the modules lifecycle and capabilities, which are planned.
-    #[allow(dead_code)]
     pub(crate) fn release(
         &self,
         buffer: &mut WriteSet,
@@ -198,8 +196,6 @@ impl<'a> ObjectTable<'a> {
     /// `capability_count(pool, slot)`: the count of capabilities of slot
     /// `slot` of the pool, or none beyond the slots of the pool. It writes
     /// nothing.
-    // Called by the module capabilities, which is planned.
-    #[allow(dead_code)]
     pub(crate) fn capability_count(&self, pool: Pool, slot: u32) -> Option<u64> {
         count_in(self.view(), pool, slot)
     }
@@ -207,8 +203,6 @@ impl<'a> ObjectTable<'a> {
     /// `set_capability_count(pool, slot, count)`: writes `count` in place as
     /// the count of capabilities of slot `slot` of the pool, and nothing else;
     /// nothing beyond the slots of the pool.
-    // Called by the module capabilities, which is planned.
-    #[allow(dead_code)]
     pub(crate) fn set_capability_count(&mut self, pool: Pool, slot: u32, count: u64) {
         let index = slot as usize;
         match pool {
