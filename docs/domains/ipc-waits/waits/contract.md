@@ -51,7 +51,9 @@ document of the component.
   deadline. A deadline **has passed** at `now` when it is not 0 and not
   later than `now`.
 - **Outcome.** The result state of a wait that has ended: success, with the
-  results of its operation; `Timeout`; `PeerClosed`; `Revoked`; or
+  results of its operation; `Timeout`; `PeerClosed`; `Revoked`; the error of
+  a refused delivery, `StaleReference` or `LoanDepth`, with which the IPC
+  component ends a queued call ([results](../ipc/contract.md#results)); or
   `Cancelled`, the outcome of a kill, which no thread observes. An outcome
   is not an error ([Errors](#errors)).
 - **Completion.** The transaction that ends a pending wait and writes its
@@ -227,9 +229,11 @@ section lists no source paths; the change that adds the module writes its
   positions of a wait set removed, records that entry as the pause instead
   and gives no thread; for `Cancelled`, which `ipc::settle` gives for the
   kill of a thread that waits in a call or a receive, it writes no result
-  and gives no thread, since the thread never runs again. The IPC component,
-  for a wait of the IPC component, takes the thread out of its own queues in
-  the same transaction.
+  and gives no thread, since the thread never runs again. The error of a
+  refused delivery is an outcome like the others: the thread of the queued
+  call gets it as its result and is made ready. The IPC component, for a
+  wait of the IPC component, takes the thread out of its own queues in the
+  same transaction.
 - **The first only.** Only the first completion of a wait takes effect. A
   completion of a thread whose wait has ended, or whose pending wait has
   another generation, has no effect and no error: `complete` gives none. The
@@ -675,10 +679,11 @@ section lists no source paths; the change that adds the module writes its
   [observable outputs](../../../security.md#observable-outputs) of the
   security model.
 - **Outcomes are not errors.** `Timeout`, `PeerClosed`, `Revoked` and
-  `Cancelled` are outcomes of a wait, and a removed source is a fixed
-  reason of a report: an operation that gives one has succeeded in the sense
-  of this rule and writes its outcome into the result registers, also when
-  it returns at once, except `Cancelled`, whose thread never runs again and
+  `Cancelled` are outcomes of a wait, so is the error of a refused delivery
+  for the queued call that it ends, and a removed source is a fixed reason
+  of a report: an operation that gives one has succeeded in the sense of
+  this rule and writes its outcome into the result registers, also when it
+  returns at once, except `Cancelled`, whose thread never runs again and
   gets no result ([shared conventions](../../README.md#shared-conventions)).
 - **Totality.** `InvalidState` and the errors of references answer calls
   that no composer makes: the composers pass live references and call
