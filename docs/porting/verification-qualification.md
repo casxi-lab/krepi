@@ -557,22 +557,23 @@ both parts, and the second import failed. The third change that the header
 of the patch lists names it `<enumeration>.instDiscriminant`, inside the
 namespace of the part, so the case expects `translated`.
 
-The evidence compares two runs of the qualification on the tree of
-`5303cd9`, one in the image with the patch `9656c257` on `linux-aarch64` and
-one with the patch `75929e7b`, which adds that third change, on
-`darwin-arm64`, where the old expectation was recorded too. It covers the
-151 cases of that tree, up to `u128-scaled-conversion`, not those added
-since:
+The evidence is a controlled comparison of two runs of the qualification on
+`linux-aarch64`: on the tree of `a7007e6` in the image with the patch
+`9656c257`, and on the tree of `7b917a7` in the image with the patch
+`75929e7b`, which adds that third change. Of the crate and its 155 cases, the
+second tree changes this expectation alone, so neither the host nor the
+crate explains the change:
 
 - the generated files, the diagnostics, the external items and the loops of
-  all 151 cases are the same;
+  all 155 cases are the same;
 - the build of `Check.lean` of `r6-same-enum-name` passes instead of failing,
-  and the result of the other 150 cases is the same;
-- the 13 generated files of the targets `fdt`, `page-tables`, `objects`,
-  `context`, `budget-ledger` and `address-space` are byte for byte the same.
-  Those of `objects` and `budget-ledger`, which both extract 7 enumerations
-  of the objects component, can be imported together only with the new
-  patch.
+  and the result of the other 154 cases is the same.
+
+The 13 generated files of the targets `fdt`, `page-tables`, `objects`,
+`context`, `budget-ledger` and `address-space`, extracted from the tree of
+`5303cd9`, are byte for byte the same with both patches. Those of `objects`
+and `budget-ledger`, which both extract 7 enumerations of the objects
+component, can be imported together only with the new patch.
 
 ## Behaviour changes
 

@@ -381,7 +381,8 @@ whose arms both return.
 
 ### R6 Enumeration names across targets
 
-**Outcome.** Translated by the pinned tools. Two targets may each define an
+**Outcome.** Translated by the tools that krepi pins; this item states their
+outcome, not that of the versions above. Two targets may each define an
 enumeration of the same name, and two targets may extract the same
 enumeration: a Lean module can import the generated definitions of both.
 Every enumeration has a `Discriminant` instance, which the reviewed patch of
