@@ -220,6 +220,33 @@ fn a_stop_names_the_component_and_its_error() {
     stop(ObjectError::InsufficientMemory)
 }
 
+/// The check of the budget ledger refuses a record of 257 threads, one more
+/// than the 256 records of a ledger, and passes 256, also when the record
+/// passes `validate_capacities` on the 8 GB model; `carve` makes it after
+/// `validate_capacities`, so a record that fails both stops the boot with
+/// the error of the objects component.
+#[test]
+fn a_thread_capacity_above_the_records_of_a_ledger_is_refused() {
+    let threads = |threads| Record {
+        threads,
+        ..DEFAULT_CAPACITIES
+    };
+    let free = free_pages(&map());
+    let checked = |record: Record| {
+        let capacities = validate_capacities(&record.encode(), free, TABLE_POOL, 4, OTHER_PAGES);
+        capacities.map(|_| check_threads(&record))
+    };
+    assert_eq!(checked(threads(256)), Ok(Ok(())));
+    assert_eq!(checked(threads(257)), Ok(Err(RecordCapacity)));
+    let both = Record {
+        processes: 257,
+        capability_slots: 65_536,
+        ..threads(257)
+    };
+    assert_eq!(checked(both), Err(ObjectError::InsufficientMemory));
+    assert_eq!(check_threads(&both), Err(RecordCapacity));
+}
+
 /// The trees that the firmware ships, and those merged with the overlays of
 /// a boot configuration, give four CPUs with the profile of the board.
 #[test]

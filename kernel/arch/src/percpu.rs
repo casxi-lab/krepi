@@ -20,8 +20,9 @@
 //! canary at its low end. Once `Ledger::new` and `RunQueues::new` write
 //! their records in place, the boot stack suffices and the init stack can
 //! go.
-//! The record holds the two by `&'static mut`, and [`Cpu::ledger_mut`] and
-//! [`Cpu::run_queues_mut`] reborrow them for as long as the record is lent.
+//! The record holds the two by `&'static mut`, and [`Cpu::ledger_mut`],
+//! [`Cpu::run_queues_mut`] and, for both together, [`Cpu::parts_mut`]
+//! reborrow them for as long as the record is lent.
 //!
 //! `install`, which the boot wiring of the board calls once before any
 //! entry from EL0, writes the record into the static, and `enter_masked`

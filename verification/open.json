@@ -691,6 +691,14 @@
       "contract": "docs/domains/boot-platform/boot/contract.md"
     },
     {
+      "item": "kernel/arch/src/timer.rs#physical_compare",
+      "kind": "code",
+      "verified_state": null,
+      "carrier": "The proof of the boot and board assembly, the kernel boot and initialization code and the unsafe sites",
+      "stage": "0.2",
+      "contract": "docs/domains/scheduling/scheduler/contract.md"
+    },
+    {
       "item": "kernel/arch/src/timer.rs#stop_physical",
       "kind": "unsafe",
       "verified_state": "neither",
@@ -785,6 +793,14 @@
       "carrier": "The proof of the boot and board assembly, the kernel boot and initialization code and the unsafe sites",
       "stage": "0.2",
       "contract": "docs/domains/boot-platform/boot/contract.md"
+    },
+    {
+      "item": "kernel/boards/pi5/src/main.rs#image::install_cpu",
+      "kind": "unsafe",
+      "verified_state": "neither",
+      "carrier": "The proof of the boot and board assembly, the kernel boot and initialization code and the unsafe sites",
+      "stage": "0.2",
+      "contract": "docs/domains/scheduling/scheduler/contract.md"
     },
     {
       "item": "kernel/boards/pi5/src/main.rs#image::kernel_main",
@@ -921,6 +937,14 @@
       "carrier": "The proof of the boot and board assembly, the kernel boot and initialization code and the unsafe sites",
       "stage": "0.2",
       "contract": "docs/domains/boot-platform/boot/contract.md"
+    },
+    {
+      "item": "kernel/boards/qemu-virt/src/main.rs#image::install_cpu",
+      "kind": "unsafe",
+      "verified_state": "neither",
+      "carrier": "The proof of the boot and board assembly, the kernel boot and initialization code and the unsafe sites",
+      "stage": "0.2",
+      "contract": "docs/domains/scheduling/scheduler/contract.md"
     },
     {
       "item": "kernel/boards/qemu-virt/src/main.rs#image::kernel_main",
@@ -1452,6 +1476,30 @@
     },
     {
       "item": "kernel/src/scheduler/stops.rs",
+      "kind": "code",
+      "verified_state": null,
+      "carrier": "The proof of object lifetimes, waits and sequential composition",
+      "stage": "0.2",
+      "contract": "docs/domains/scheduling/scheduler/contract.md"
+    },
+    {
+      "item": "kernel/src/scheduling_rig.rs#choose",
+      "kind": "code",
+      "verified_state": null,
+      "carrier": "The proof of object lifetimes, waits and sequential composition",
+      "stage": "0.2",
+      "contract": "docs/domains/scheduling/scheduler/contract.md"
+    },
+    {
+      "item": "kernel/src/scheduling_rig.rs#preempt",
+      "kind": "code",
+      "verified_state": null,
+      "carrier": "The proof of object lifetimes, waits and sequential composition",
+      "stage": "0.2",
+      "contract": "docs/domains/scheduling/scheduler/contract.md"
+    },
+    {
+      "item": "kernel/src/scheduling_rig.rs#spawn",
       "kind": "code",
       "verified_state": null,
       "carrier": "The proof of object lifetimes, waits and sequential composition",

@@ -317,6 +317,13 @@ The frame is the `repr(C)` structure `Frame` of `krepi_arch::exception`,
   interrupt is ended once.
 - The period is the counter frequency divided by `TIMER_RATE`, rounded up
   and at least 1.
+- An image whose scheduler takes the timer over, the test image
+  `budget-schedule`, sets the timer after `irq::handle` returns to the
+  timer deadline that the
+  [scheduler](../../scheduling/scheduler/contract.md#platform-parameters-and-time)
+  gives, the deadline of the next dispatch or the wake time of an idle
+  CPU, with `timer::set_virtual_deadline`, before it returns to EL0 or
+  waits; so its timer follows those deadlines, not the period.
 - The default image calls neither function: it never unmasks IRQs, so no
   IRQ reaches its dispatch.
 
@@ -366,7 +373,7 @@ fields of the exception record are the registers of the exception.
 | `CASXI_EXCEPTION` | A line break, then `CASXI_EXCEPTION vector=<n> ESR=0x<16> ELR=0x<16> FAR=0x<16> SPSR=0x<16> class=<class>`: the vector number in decimal, the four registers of the frame in 16 lowercase hexadecimal digits, and the class of the table below | When a dispatch reports an exception | `CASXI_HALTED` on a fatal path; otherwise the dispatch returns |
 | `CASXI_UART_FAIL` | A line break, then `CASXI_UART_FAIL reason=` and `clock`, `length`, `deadline`, `stalled` or `format` | When a console write fails | `CASXI_HALTED` |
 | `CASXI_HALTED` | `CASXI_HALTED` | Last, on a fatal path | The CPU masks every exception and waits forever |
-| `CASXI_TEST` | `CASXI_TEST image=<image>`, the name of the test image | First, in a test image only | `CASXI_MEMORY` in the test image of `boot-memory`; `CASXI_ALLOCATION` in the test image of `object-table`; `CASXI_PANIC` in the test image of `object-table-too-large`; `CASXI_PUBLISH` in the test image of `root-boot`; `CASXI_PAGE` in the test image of `el0-processes`; `CASXI_ROUNDS` in the test image of `asid-reuse`; the self-checks in the test images of `context-switch` and `context-validate`; otherwise the records of the exceptions that the image takes |
+| `CASXI_TEST` | `CASXI_TEST image=<image>`, the name of the test image | First, in a test image only | `CASXI_MEMORY` in the test image of `boot-memory`; `CASXI_ALLOCATION` in the test image of `object-table`; `CASXI_PANIC` in the test image of `object-table-too-large`; `CASXI_PUBLISH` in the test image of `root-boot`; `CASXI_PAGE` in the test image of `el0-processes`; `CASXI_ROUNDS` in the test image of `asid-reuse`; the self-checks in the test images of `context-switch`, `context-validate` and `budget-schedule`; otherwise the records of the exceptions that the image takes |
 | `CASXI_MEMORY` | `CASXI_MEMORY tree=<bytes> ram=<n> reserved=<n> boot=<n> managed=<n> usable=<n>`, in decimal: the `totalsize` of the device tree and the numbers of RAM banks, firmware reservations, spans of boot storage, managed banks and usable ranges of the boot memory map | Once, after `CASXI_TEST`, in the test image of `boot-memory` only | `CASXI_TABLES` |
 | `CASXI_TABLES` | `CASXI_TABLES lower=<tables>,<blocks>,<pages> direct=<tables>,<blocks>,<pages>`, in decimal: for the lower kernel set and for the direct map, the tables in use, the root and one for each table that its plan zeroed, and the block and the page descriptors that its plan stored | Once, after `CASXI_MEMORY` | The self-checks of the image |
 | `CASXI_ALLOCATION` | `CASXI_ALLOCATION name=<allocation> pages=<n> start=0x<16> end=0x<16>`: the name of an allocation of the [storage of the object table](../../objects-capabilities/objects/contract.md#storage-carved-at-boot), `processes`, `threads`, `endpoints`, `notifications`, `device-grants`, `capability-tables`, `region-tables` or `write-sets`, its pages in decimal, and the start and the end of its physical range in 16 lowercase hexadecimal digits | Once for each allocation, in their order, after `CASXI_TEST`, in the test image of `object-table` only | The next allocation record, then the self-check of the image |
@@ -553,7 +560,7 @@ not provided. No function reports a result.
 | `attempts_per_byte` | Refusals of one byte before a record fails | 1,000,000 |
 | `failure_attempts` | Attempts of the failure marker in all | 1,000,000 |
 | `window_ms` | Longest time of one record on the counter | 250 ms |
-| `TIMER_RATE` | Timer interrupts per second, whose inverse is the period of the timer | 100 |
+| `TIMER_RATE` | Timer interrupts per second, whose inverse is the period of the timer that `irq::handle` re-arms; an image whose scheduler takes the timer over sets it to the scheduler's deadlines instead | 100 |
 
 At 115200 baud a record of 1,024 bytes takes about 89 ms on the wire, so the
 window leaves room for a whole record; QEMU does not model the baud rate.

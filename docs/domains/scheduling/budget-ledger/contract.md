@@ -111,7 +111,10 @@ loans and the CPU time. Its items are `pub(crate)` except `Ledger::new`,
 the row of the entry table that the boot wiring calls, with the value
 types that it takes and returns, `ledger::Parameters`, `ledger::Ledger`
 and `ledger::LedgerError`
-([provable core](../../../architecture.md#the-provable-core)). The module is
+([provable core](../../../architecture.md#the-provable-core)), and the
+constant `ledger::MAX_THREADS`, equal to `RECORDS`, which the boot wiring of
+each board reads to refuse a capacity record with more threads than the
+record table holds ([budget records](#budget-records)). The module is
 in layer 4 of the
 [module order](../../../architecture.md#module-order-in-the-core): it
 refers to the module `objects`, for the references, the resolution of
@@ -171,9 +174,12 @@ holds, and the cleared record of a slot that holds none. The table holds
 `RECORDS` = 256 records: a thread slot at or beyond it holds the cleared
 record and a write there changes nothing, so that the thread pool has at
 most `RECORDS` slots is a premise of the composition. The default capacity
-record of each board has 256 threads; no check refuses a capacity record
-with more yet. With one thread to a process, the record of a thread is also
-the record of the process. A record has these fields:
+record of each board has 256 threads, and the boot wiring of each board
+refuses a capacity record with more than `ledger::MAX_THREADS` threads, as
+many as `RECORDS`, before it carves the object table, with a stop whose
+message is `ledger: RecordCapacity`. With one thread to a process, the
+record of a thread is also the record of the process. A record has these
+fields:
 
 | Field | Content | Written by |
 | --- | --- | --- |
@@ -859,8 +865,8 @@ threads of a chain of loans. No lock order is stated here.
   [Check and execute](#check-and-execute).
 - QEMU tests: the boot of QEMU virt with its platform parameters passes
   `Ledger::new`, and a thread that spins from EL0 is charged by the
-  scheduler's preemption, once the scheduler and the creation operations
-  exist.
+  scheduler's preemption, through the test composition `scheduling_rig`
+  until the creation operations exist.
 - The tests take their expected values from this page, from the vectors and
   from independent models, never from an earlier run of the code under test
   ([testing](../../../conventions/testing.md#independent-evidence)).

@@ -299,9 +299,11 @@ static mut DIRECT: Aligned<Tables<DIRECT_MAP_TABLES, true>> =
 #[cfg(all(target_arch = "aarch64", target_os = "none"))]
 static mut MEMORY: MaybeUninit<MemoryPlan> = MaybeUninit::uninit();
 
-/// The page ownership table of the kernel root, which `wire` writes once.
+/// The page ownership table of the kernel root, as the result of
+/// [`ownership`], which `wire` writes once and stops on unless it is `Ok`.
 #[cfg(all(target_arch = "aarch64", target_os = "none"))]
-static mut OWNERSHIP: MaybeUninit<Ownership<EXTENTS, EXCLUSION_RECORDS>> = MaybeUninit::uninit();
+static mut OWNERSHIP: MaybeUninit<Result<Ownership<EXTENTS, EXCLUSION_RECORDS>, OwnershipError>> =
+    MaybeUninit::uninit();
 
 /// What the boot wiring leaves: the span of the tree, the link symbols of
 /// the image, the span of the boot bundle, the physical address size, the
@@ -533,8 +535,11 @@ fn store_memory(
 }
 
 /// Writes the page ownership table of the kernel root of `memory` into
-/// `slot`, in a call of its own, so that its temporaries leave the stack
-/// before the next step, and returns it.
+/// `slot` and returns it. The result of [`ownership`] goes into the slot
+/// whole and is matched there, so that the frame holds the one copy that
+/// the call returns into, and no second copy of its payload. Not inlined,
+/// so that this copy and the temporaries of the table leave the stack
+/// before the next step of `wire`.
 ///
 /// # Panics
 ///
@@ -542,11 +547,11 @@ fn store_memory(
 #[cfg(all(target_arch = "aarch64", target_os = "none"))]
 #[inline(never)]
 fn store_ownership(
-    slot: &'static mut MaybeUninit<Ownership<EXTENTS, EXCLUSION_RECORDS>>,
+    slot: &'static mut MaybeUninit<Result<Ownership<EXTENTS, EXCLUSION_RECORDS>, OwnershipError>>,
     memory: &MemoryPlan,
 ) -> &'static mut Ownership<EXTENTS, EXCLUSION_RECORDS> {
-    let Ok(table) = ownership(memory) else {
-        panic!("page ownership table rejected")
-    };
-    slot.write(table)
+    match slot.write(ownership(memory)) {
+        Ok(table) => table,
+        Err(_) => panic!("page ownership table rejected"),
+    }
 }

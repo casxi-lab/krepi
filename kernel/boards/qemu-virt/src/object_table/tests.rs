@@ -270,3 +270,39 @@ fn a_record_that_fails_checks_5_and_6_gets_the_error_of_check_5() {
 fn a_stop_of_check_6_names_the_address_space_component() {
     stop_check(CheckError::AddressSpace(AddressSpaceError::AsidCapacity))
 }
+
+/// The check of the budget ledger refuses a record of 257 threads, one more
+/// than the 256 records of a ledger, and passes 256. It comes after check
+/// 5, whose error a record that fails both gets, and before check 6, whose
+/// error it takes the place of; the stop names the budget ledger.
+#[test]
+fn a_thread_capacity_above_the_records_of_a_ledger_stops_the_boot() {
+    let threads = |threads| Record {
+        threads,
+        ..DEFAULT_CAPACITIES
+    };
+    assert!(check_record(&threads(256).encode(), limits()).is_ok());
+    let refused = Err(CheckError::RecordCapacity);
+    assert_eq!(check_record(&threads(257).encode(), limits()), refused);
+    let with_check_5 = Record {
+        capability_slots: 65_536,
+        ..threads(257)
+    };
+    assert_eq!(
+        check_record(&with_check_5.encode(), limits()),
+        Err(CheckError::Objects(ObjectError::InsufficientMemory))
+    );
+    let with_check_6 = Record {
+        processes: 256,
+        ..threads(257)
+    };
+    assert_eq!(check_record(&with_check_6.encode(), limits()), refused);
+}
+
+/// The stop of the check of the budget ledger names the ledger and the
+/// error.
+#[test]
+#[should_panic(expected = "ledger: RecordCapacity")]
+fn a_stop_of_the_check_of_the_budget_ledger_names_the_ledger() {
+    stop_check(CheckError::RecordCapacity)
+}

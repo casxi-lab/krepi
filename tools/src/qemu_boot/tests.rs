@@ -359,6 +359,8 @@ fn the_build_command_names_the_images() {
             "context-switch",
             "--example",
             "context-validate",
+            "--example",
+            "budget-schedule",
             "--message-format=json-render-diagnostics",
         ]
     );
@@ -1653,7 +1655,8 @@ fn the_cases_name_their_symbols_images_and_outcome() {
             "el0-processes",
             "asid-reuse",
             "context-switch",
-            "context-validate"
+            "context-validate",
+            "budget-schedule"
         ]
     );
     let all = |outcomes: &[Outcome]| suite_outcome(outcomes);
@@ -1931,6 +1934,7 @@ mod objects {
     }
 }
 
+mod budget;
 mod context;
 mod el0;
 mod root;

@@ -91,7 +91,13 @@ One of them is an operation of the ABI inventory, in its
 production range: `yield` (planned), which takes no argument and returns
 success. Its operation number and the registers of its result belong to the
 inventory. The other entries are called by the boot wiring and by the
-composers.
+composers. Three more, the functions of the module `scheduling_rig` of
+`krepi-kernel`, are a test composition: while the composers do not exist,
+they compose entries of the
+[objects](../../objects-capabilities/objects/contract.md#entry-points)
+component, of the [budget ledger](../budget-ledger/contract.md#entry-points)
+and of this page for a test image of QEMU virt, and they go with the module
+once `creation` and `dispatch` compose those entries.
 
 | Entry point | Kind | Called by | ABI operation | Rules |
 | --- | --- | --- | --- | --- |
@@ -105,6 +111,9 @@ composers.
 | `scheduler::block` | Write entry on the copies of a write set, host-testable | The composers of the calls that block their caller: `ipc` for `call` and `receive`, and the module `dispatch` of the [dispatch](../../runtime-sdk/dispatch/contract.md#operations) component for the waits on notifications and wait sets and for sleeps (planned) | None | [Blocking and readiness](#blocking-and-readiness) |
 | `scheduler::remove` | Write entry on the copies of a write set, host-testable | `lifecycle` (planned), in the steps of the destruction of a process | None | [Blocking and readiness](#blocking-and-readiness) |
 | `scheduler::requeue` | Write entry on the copies of a write set, host-testable | `ipc` (planned), after `ledger::lend` or `ledger::withdraw` of the budget-ledger component has changed the context of a thread that is ready or running; `creation` and `lifecycle` (planned), for the current thread, before `ledger::admit` or `ledger::release` changes the record of the owner of the context of its dispatch | None | [Priority classes](#priority-classes), [Run queues](#run-queues) |
+| `scheduling_rig::spawn`, with the value types `scheduling_rig::Buffers`, `Thread`, `Priority`, `Holdings` and `RigError` | Test composition of three write sets, host-testable | The test image `budget-schedule` of QEMU virt, for each thread that it creates: the occupation of a thread slot by `ObjectTable::choose` and `ObjectTable::occupy`, written back, then `ledger::admit` and `admit` in a write set of their own, and on their error the release of the slot by `ObjectTable::release` | None | [Admission](#admission), [Extractability](#extractability) |
+| `scheduling_rig::choose`, with the value type `scheduling_rig::Choice` | Test composition of a write set, host-testable | The test image `budget-schedule`, for each return to EL0 or wait of the CPU that has no dispatch: `choose` in a write set of its own | None | [Selection and time slices](#selection-and-time-slices) |
+| `scheduling_rig::preempt` | Test composition of a write set, host-testable | The test image `budget-schedule`, at the timer interrupt at the deadline of a dispatch: `preempt` in a write set of its own | None | [Preemption](#preemption) |
 
 `yield_now` is the entry of the operation `yield`, a reserved word of Rust.
 
@@ -118,7 +127,15 @@ of a dispatch, readiness and removal, the checks of admission and the check
 of the time slice. It is not among the roles of the subset's scope, which
 lists the modules for which a specification is planned; no specification
 of it is planned in release 0.1, and its entries are
-[open obligations](#open-obligations).
+[open obligations](#open-obligations). The module `scheduling_rig` of the
+test composition, in `kernel/src/scheduling_rig.rs` and the files below
+`kernel/src/scheduling_rig`, is outside those roles as well and keeps the
+mechanical checks of the subset; it takes layer 6, refers to `objects`,
+`ledger` and this module, and no module refers to it, and its functions are
+open obligations too. Its admission writes the occupation of the thread
+slot back before `ledger::admit` and `admit`, in place of the one write set
+of the [creation](../../objects-capabilities/creation/contract.md) contract,
+as its module documentation states with what a refused admission leaves.
 
 It takes layer 5 by the rules of the
 [module order](../../../architecture.md#module-order-in-the-core), whose
@@ -140,8 +157,10 @@ Its items are `pub(crate)` except the rows of the entry table that the
 board crates call, `validate_parameters` and `RunQueues::new`, with the
 value types that those rows take and return, `scheduler::Parameters`,
 `scheduler::RunQueues` and `scheduler::SchedulerError`
-([provable core](../../../architecture.md#the-provable-core)). The errors
-of this page are the enumeration `SchedulerError`, a name that no
+([provable core](../../../architecture.md#the-provable-core)). The rows of
+`scheduling_rig` are `pub` for the test image, with value types of that
+module, so that no `pub(crate)` type of another module becomes `pub`. The
+errors of this page are the enumeration `SchedulerError`, a name that no
 enumeration of another target has
 ([R6](../../../conventions/provable-subset.md#r6-enumeration-names-across-targets));
 `choose` gives a `scheduler::Selection`, the chosen thread with the
@@ -219,6 +238,8 @@ the checks and the writes. The source paths of the module:
 ```paths
 kernel/src/scheduler.rs
 kernel/src/scheduler
+kernel/src/scheduling_rig.rs
+kernel/src/scheduling_rig
 ```
 
 ## Priority classes
@@ -526,12 +547,22 @@ the frequency $f$, checks the time slice and gives it in ticks;
 `RunQueues::new` keeps that time slice in the scheduler record of each CPU.
 The values are read-only after boot.
 
-| Parameter | Meaning | Constraint, and the entry that checks it | QEMU virt | Raspberry Pi 5 |
+| Parameter | Meaning | Constraint, and the entry that checks it | QEMU virt, microseconds | Raspberry Pi 5, microseconds |
 | --- | --- | --- | --- | --- |
-| `TIME_SLICE` | The time slice of a dispatch | At least 1 tick and fewer ticks than `REPLENISH_PERIOD`: `validate_parameters` | Set by the board (planned) | Set by the board (planned) |
-| `REPLENISH_PERIOD` | The period of replenishment, one for every class and record of a CPU | At least 1 tick and fewer than $2^{62}$: `Ledger::new` | Set by the board (planned) | Set by the board (planned) |
-| `CONTROL_CAP`, `INTERACTIVE_CAP` and `BACKGROUND_CAP` | The cap of each class for each period | With `KERNEL_MARGIN`, at most `REPLENISH_PERIOD` in ticks: `Ledger::new`. For a board, `CONTROL_CAP` is at least 1 tick, since the root's thread runs on it; no entry checks this ([classes](../budget-ledger/contract.md#classes)) | Set by the board (planned) | Set by the board (planned) |
-| `KERNEL_MARGIN` | The part of each period set aside for the kernel and interrupts | As the caps: `Ledger::new` | Set by the board (planned) | Set by the board (planned) |
+| `TIME_SLICE` | The time slice of a dispatch | At least 1 tick and fewer ticks than `REPLENISH_PERIOD`: `validate_parameters` | 7,812 | 7,812 |
+| `REPLENISH_PERIOD` | The period of replenishment, one for every class and record of a CPU | At least 1 tick and fewer than $2^{62}$: `Ledger::new` | 100,000 | 100,000 |
+| `CONTROL_CAP`, `INTERACTIVE_CAP` and `BACKGROUND_CAP` | The cap of each class for each period | With `KERNEL_MARGIN`, at most `REPLENISH_PERIOD` in ticks: `Ledger::new`. For a board, `CONTROL_CAP` is at least 1 tick, since the root's thread runs on it; no entry checks this ([classes](../budget-ledger/contract.md#classes)) | 20,000, 50,000 and 20,000 | 20,000, 50,000 and 20,000 |
+| `KERNEL_MARGIN` | The part of each period set aside for the kernel and interrupts | As the caps: `Ledger::new` | 10,000 | 10,000 |
+
+The values of both boards are those of the budget suite of the prototype
+tree at `prototype@ec8305c618a8f4e84e0707fa56beac5673f4675e`, which its
+feature document of scheduling states: a period of 100 ms, caps of 20, 50
+and 20 % of it, the remaining 10 % as the margin, and a time slice of a
+128th of a second, which the prototype took from the counter frequency and
+the boards give in microseconds, rounded down. Each board crate holds them
+as constants of the names of the table, which its boot wiring passes to
+`percpu::install`. On the Raspberry Pi 5 they are parameters of this page
+only: no run on the board has exercised them.
 
 - **Counter frequency.** `CNTFRQ_EL0` is not 0, and each converted value
   fits 64 bits: checks of `Ledger::new`. A time slice that fits fewer ticks
@@ -571,7 +602,11 @@ The values are read-only after boot.
   board's: the virtual timer on QEMU virt and the physical timer on the
   Pi 5. Where it is not the virtual timer, the architecture crate and the
   board support convert the timer deadline, which is in the virtual count,
-  into the compare value of that timer (planned).
+  into the compare value of that timer: `timer::physical_compare` moves it
+  by the difference of a read of the virtual count and a later read of the
+  physical count, so the timer fires once the virtual count has reached
+  the deadline, at most the ticks between the two reads after it, and
+  `timer::set_physical_deadline` arms the physical timer at the result.
 
 ## Errors
 
@@ -854,22 +889,27 @@ pending queues are empty; no lock order is stated here.
 
 ## Open obligations
 
-The module `scheduler` has no `unsafe` code, no assembly and no MMIO. No
-specification of it is planned in release 0.1, so each of its entries has
-a row here, carried by the proof of object lifetimes, waits and sequential
-composition, by release 0.2; a function of the module that is not an entry
-of this page is covered by a row that the change that adds it writes: the
-rows of the commit and the discard of the copies, which the composers call,
-and a row for each file of the submodules. The adapter that lends the
-scheduler record of the executing CPU has a row as well
+The rows of the test composition, the functions of `scheduling_rig`, are
+removed with that module. The module `scheduler` has no `unsafe` code, no
+assembly and no MMIO. No specification of it is planned in release 0.1, so
+each of its entries has a row here, carried by the proof of object
+lifetimes, waits and sequential composition, by release 0.2; a function of
+the module that is not an entry of this page is covered by a row that the
+change that adds it writes: the rows of the commit and the discard of the
+copies, which the composers call, and a row for each file of the
+submodules. The adapter that lends the scheduler record of the executing
+CPU has a row as well
 ([rule 8](../../../conventions/provable-subset.md#8-no-interior-mutability));
 finding the per-CPU record and masking interrupts is the row of the
 [objects contract](../../objects-capabilities/objects/contract.md#open-obligations)
 for that record. The file of the per-CPU record has a row, and the writing
 of the record at boot, which runs on an init stack of its own, a row for
 each of its unsafe sites
-([rule 9](../../../conventions/provable-subset.md#9-unsafe-sites)). The
-progress obligations of the module, which are not rows, follow the table.
+([rule 9](../../../conventions/provable-subset.md#9-unsafe-sites)), and so
+has the call of that writing by the boot wiring of each board. The
+conversion of the timer deadline into the compare value of the physical
+timer has a row. The progress obligations of the module, which are not
+rows, follow the table.
 
 | Obligation | Kind | Verified state | Carrier | Stage |
 | --- | --- | --- | --- | --- |
@@ -891,11 +931,17 @@ progress obligations of the module, which are not rows, follow the table.
 | `kernel/src/scheduler/readiness.rs` | `code` | - | The proof of object lifetimes, waits and sequential composition | `0.2` |
 | `kernel/src/scheduler/selection.rs` | `code` | - | The proof of object lifetimes, waits and sequential composition | `0.2` |
 | `kernel/src/scheduler/stops.rs` | `code` | - | The proof of object lifetimes, waits and sequential composition | `0.2` |
+| `kernel/src/scheduling_rig.rs#spawn` | `code` | - | The proof of object lifetimes, waits and sequential composition | `0.2` |
+| `kernel/src/scheduling_rig.rs#choose` | `code` | - | The proof of object lifetimes, waits and sequential composition | `0.2` |
+| `kernel/src/scheduling_rig.rs#preempt` | `code` | - | The proof of object lifetimes, waits and sequential composition | `0.2` |
 | `kernel/arch/src/percpu.rs#Cpu::run_queues_mut` | `code` | - | The proof of the SMP primitives and of the concurrency backend | `0.2` |
 | `kernel/arch/src/percpu.rs` | `code` | - | The proof of the SMP primitives and of the concurrency backend | `0.2` |
 | `kernel/arch/src/percpu.rs#install` | `unsafe` | Neither (writes and checks the canary at the low end of the init stack, once at boot before any entry from EL0, and runs `initialize` on that stack) | The proof of the boot and board assembly, the kernel boot and initialization code and the unsafe sites | `0.2` |
 | `kernel/arch/src/percpu.rs#initialize` | `unsafe` | Writes the budget ledger and the scheduler record that the core's logic describes, the values that `Ledger::new` and `RunQueues::new` return, into their static, and forms the only references to that storage | The proof of the boot and board assembly, the kernel boot and initialization code and the unsafe sites | `0.2` |
 | `kernel/arch/src/percpu.rs#on_init_stack` | `unsafe` | Neither (masks IRQs and FIQs, switches the stack pointer to the init stack for one call and back, and restores the masks) | The proof of the boot and board assembly, the kernel boot and initialization code and the unsafe sites | `0.2` |
+| `kernel/boards/qemu-virt/src/main.rs#image::install_cpu` | `unsafe` | Neither (calls `percpu::install` once, before any entry from EL0, with the platform parameters of the board, the counter frequency and the virtual count) | The proof of the boot and board assembly, the kernel boot and initialization code and the unsafe sites | `0.2` |
+| `kernel/boards/pi5/src/main.rs#image::install_cpu` | `unsafe` | Neither (calls `percpu::install` once, before any entry from EL0, with the platform parameters of the board, the counter frequency and the virtual count) | The proof of the boot and board assembly, the kernel boot and initialization code and the unsafe sites | `0.2` |
+| `kernel/arch/src/timer.rs#physical_compare` | `code` | - | The proof of the boot and board assembly, the kernel boot and initialization code and the unsafe sites | `0.2` |
 
 The progress obligations of the module:
 

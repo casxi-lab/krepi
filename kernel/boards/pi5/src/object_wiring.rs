@@ -13,7 +13,9 @@
 //! the boot memory map of the hand-over: its managed banks, the image as
 //! the image, the tree as boot storage and the firmware reservations. It
 //! encodes the record and checks it with `objects::validate_capacities`
-//! against the free pages of the table, before it carves anything. It then
+//! against the free pages of the table, then with [`check_threads`], the
+//! thread capacity against the records of a ledger, `ledger::MAX_THREADS`,
+//! before it carves anything. It then
 //! carves the eight allocations of `Capacities::allocations` in their
 //! order, each in one step of zeroing before publication:
 //! `Ownership::choose` at an alignment of one page and a low placement
@@ -21,7 +23,8 @@
 //! map, and `Ownership::assign`. The lowest free pages lie right after the
 //! image, in the window that `config.txt` leaves it below the tree. A check
 //! or an allocation that fails stops the boot with a panic whose static
-//! message names the component and its error, `objects: <error>`.
+//! message names the component and its error, `objects: <error>` or
+//! `ledger: RecordCapacity`.
 //!
 //! The parts of the boot that later components carve are passed as they
 //! are: no pages for other holders, the table pool of one address space
@@ -38,6 +41,7 @@
 use core::mem::MaybeUninit;
 
 use krepi_kernel::fdt::{AffinityLevel, CpuProfile, MemoryPlan, PsciConduit};
+use krepi_kernel::ledger::MAX_THREADS;
 use krepi_kernel::objects::{Allocation, ObjectError};
 use krepi_kernel::page_tables::{
     Direction, EXCLUSION_RECORDS, EXTENTS, Excluder, Exclusion, Ownership, OwnershipError,
@@ -286,6 +290,23 @@ pub fn carve_with(
     Ok(ranges)
 }
 
+/// The error of the check of the budget ledger: more threads than a ledger
+/// has records.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct RecordCapacity;
+
+/// The check of the budget ledger on `record`: its thread capacity is at
+/// most `ledger::MAX_THREADS`, the records of a ledger, and otherwise
+/// [`RecordCapacity`]. It writes nothing; [`carve`] makes it after
+/// `validate_capacities`.
+pub fn check_threads(record: &Record) -> Result<(), RecordCapacity> {
+    if record.threads as usize > MAX_THREADS {
+        Err(RecordCapacity)
+    } else {
+        Ok(())
+    }
+}
+
 /// Stops the boot with `error` of the objects component: a panic whose
 /// static message is `objects: ` and the name of the error.
 pub fn stop(error: ObjectError) -> ! {
@@ -325,17 +346,18 @@ pub struct Carved {
 /// with [`CPU_PROFILE`], builds the page ownership table of the kernel root
 /// from the boot memory map of `wired` with [`ownership`], checks the record
 /// with `validate_capacities` against [`free_pages`] of the map, with
-/// [`TABLE_POOL`], the CPUs and [`OTHER_PAGES`], and carves the allocations
-/// of the capacities with [`carve_with`], zeroing each range with
-/// `mmu::zero_frames`.
+/// [`TABLE_POOL`], the CPUs and [`OTHER_PAGES`], and then with
+/// [`check_threads`], and carves the allocations of the capacities with
+/// [`carve_with`], zeroing each range with `mmu::zero_frames`.
 ///
 /// # Panics
 ///
 /// Panics with `invalid device tree` or `CPU nodes rejected` when the CPU
 /// nodes cannot be read, with `page ownership table rejected` when the
-/// table cannot be built, and as [`stop`] does with the error of the first
-/// check that fails or with `InsufficientMemory` for an allocation that the
-/// table cannot carve.
+/// table cannot be built, as [`stop`] does with the error of
+/// `validate_capacities` or with `InsufficientMemory` for an allocation that
+/// the table cannot carve, and with `ledger: RecordCapacity` when
+/// [`check_threads`] fails.
 ///
 /// # Safety
 ///
@@ -376,6 +398,9 @@ pub unsafe fn carve(wired: &Wired, record: &Record) -> Carved {
         Ok(capacities) => capacities,
         Err(error) => stop(error),
     };
+    if check_threads(record).is_err() {
+        panic!("ledger: RecordCapacity");
+    }
     let zero = |range| {
         // SAFETY: the MMU is on with the direct map, which maps the usable
         // ranges `ReadWrite`, as the caller vouches; `range` holds free pages

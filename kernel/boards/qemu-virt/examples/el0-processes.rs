@@ -60,7 +60,7 @@ mod image {
     use krepi_kernel::address_space::{Access, Cause, Exception, Space, classify};
     use krepi_kernel::context::{Context, USER_PSTATE};
     use krepi_qemu_virt::irq::{self, Interrupt};
-    use krepi_qemu_virt::{root, uart};
+    use krepi_qemu_virt::{TIMER_RATE, root, uart};
 
     /// The diagnostic operations of the harness that the image serves
     /// besides the check and the end, in the order of their numbers from
@@ -377,7 +377,7 @@ mod image {
                 SPIN => {
                     self.saved(slot, &x, SKIP[1], 1);
                     self.spin = Some([x[9], x[10], x[11], x[12], x[13]]);
-                    let period = cpu::counter_frequency().div_ceil(100);
+                    let period = cpu::counter_frequency().div_ceil(TIMER_RATE);
                     timer::arm_virtual(cpu::virtual_counter().wrapping_add(period));
                     self.resume(slot)
                 }

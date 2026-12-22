@@ -115,10 +115,15 @@ use crate::objects::{ObjectKind, ObjectRef, ObjectTable, WRITE_SET_CAPACITY, Wri
 pub(crate) const MAX_LOAN_DEPTH: u8 = 8;
 
 /// The records of the record table of a ledger: one for each thread slot of
-/// the thread pool, whose capacity the boot wiring keeps at most this. A
-/// thread slot at or beyond it holds the cleared record, and a write there
-/// changes nothing.
+/// the thread pool, whose capacity the boot wiring keeps at most this, as
+/// [`MAX_THREADS`] gives it to the boards. A thread slot at or beyond it
+/// holds the cleared record, and a write there changes nothing.
 pub(crate) const RECORDS: usize = 256;
+
+/// `MAX_THREADS`, equal to `RECORDS`: the largest capacity of the thread
+/// pool for which a ledger holds a record of every slot. The boot wiring of
+/// each board refuses a capacity record with more threads.
+pub const MAX_THREADS: usize = RECORDS;
 
 /// The records that the copies of a ledger hold: those of the largest write
 /// set of an entry of the core, the capacity of a write-set buffer.

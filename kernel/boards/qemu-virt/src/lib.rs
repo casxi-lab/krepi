@@ -3,7 +3,10 @@
 //! wiring of memory, which builds the boot memory map and the kernel tables
 //! and turns the MMU on, the boot wiring of the object table, which carves
 //! its storage, the steps of the boot of the root that the boot wiring
-//! takes, and the platform parameters of the machine.
+//! takes, and the platform parameters of the machine, with those of the
+//! budget ledger and the scheduler, which the boot wiring passes to the
+//! per-CPU record of `krepi-arch`, and the stop of the boot when they are
+//! refused.
 //!
 //! Feature: krepi.platform.qemu-virt-boot
 //!
@@ -30,7 +33,13 @@ pub mod root;
 #[cfg(all(target_arch = "aarch64", target_os = "none"))]
 pub mod uart;
 
+#[cfg(test)]
+mod tests;
+
 use krepi_arch::console::Bounds;
+use krepi_arch::percpu::InstallError;
+use krepi_kernel::ledger::{self, LedgerError};
+use krepi_kernel::scheduler::{self, SchedulerError};
 
 /// The base address of the 4 KiB register frame of the PL011 UART of QEMU
 /// virt, whose input and output are QEMU's serial port.
@@ -70,3 +79,70 @@ pub const TIMER_PRIORITY: u8 = 0x80;
 /// QEMU virt: the period is the counter frequency divided by it, rounded
 /// up, so 10 ms.
 pub const TIMER_RATE: u64 = 100;
+
+/// `REPLENISH_PERIOD` of QEMU virt in microseconds, a platform parameter of
+/// the budget ledger and the scheduler: the period of replenishment, 100 ms.
+pub const REPLENISH_PERIOD: u64 = 100_000;
+
+/// `TIME_SLICE` of QEMU virt in microseconds, a platform parameter of the
+/// scheduler: the time slice of a dispatch, a 128th of a second rounded
+/// down to the microsecond.
+pub const TIME_SLICE: u64 = 7_812;
+
+/// `CONTROL_CAP` of QEMU virt in microseconds, a platform parameter of the
+/// budget ledger: 20 % of the period for the class control.
+pub const CONTROL_CAP: u64 = 20_000;
+
+/// `INTERACTIVE_CAP` of QEMU virt in microseconds: 50 % of the period for
+/// the class interactive.
+pub const INTERACTIVE_CAP: u64 = 50_000;
+
+/// `BACKGROUND_CAP` of QEMU virt in microseconds: 20 % of the period for
+/// the class background.
+pub const BACKGROUND_CAP: u64 = 20_000;
+
+/// `KERNEL_MARGIN` of QEMU virt in microseconds: the 10 % of the period that
+/// no class is admitted to, for the kernel and interrupts.
+pub const KERNEL_MARGIN: u64 = 10_000;
+
+/// The platform parameters of the budget ledger of QEMU virt, which the
+/// boot wiring passes to `Ledger::new` with the counter frequency.
+pub const BUDGETS: ledger::Parameters = ledger::Parameters {
+    replenish_period: REPLENISH_PERIOD,
+    control_cap: CONTROL_CAP,
+    interactive_cap: INTERACTIVE_CAP,
+    background_cap: BACKGROUND_CAP,
+    kernel_margin: KERNEL_MARGIN,
+};
+
+/// The platform parameters of the scheduler of QEMU virt, which the boot
+/// wiring passes to `scheduler::validate_parameters` with the counter
+/// frequency.
+pub const SCHEDULING: scheduler::Parameters = scheduler::Parameters {
+    time_slice: TIME_SLICE,
+    replenish_period: REPLENISH_PERIOD,
+};
+
+/// Stops the boot with `error` of the per-CPU record, the error of the
+/// checks of the platform parameters: a panic whose static message is
+/// `ledger: ` or `scheduler: ` and the name of the error.
+pub fn stop_install(error: InstallError) -> ! {
+    match error {
+        InstallError::Ledger(error) => match error {
+            LedgerError::InvalidConfiguration => panic!("ledger: InvalidConfiguration"),
+            LedgerError::Overflow => panic!("ledger: Overflow"),
+            LedgerError::WrongPool => panic!("ledger: WrongPool"),
+            LedgerError::StaleReference => panic!("ledger: StaleReference"),
+            LedgerError::OutstandingLoan => panic!("ledger: OutstandingLoan"),
+            LedgerError::AdmissionRejected => panic!("ledger: AdmissionRejected"),
+            LedgerError::LoanDepth => panic!("ledger: LoanDepth"),
+        },
+        InstallError::Scheduler(error) => match error {
+            SchedulerError::InvalidConfiguration => panic!("scheduler: InvalidConfiguration"),
+            SchedulerError::WrongPool => panic!("scheduler: WrongPool"),
+            SchedulerError::StaleReference => panic!("scheduler: StaleReference"),
+            SchedulerError::InvalidState => panic!("scheduler: InvalidState"),
+            SchedulerError::AdmissionRejected => panic!("scheduler: AdmissionRejected"),
+        },
+    }
+}
