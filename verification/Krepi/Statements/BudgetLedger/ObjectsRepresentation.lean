@@ -16,10 +16,10 @@ stand for the values of `Krepi.Spec.Objects`.
 Each definition is that of the same name of
 `Krepi.Statements.Objects.Representation`, docstring included: the two
 modules differ in the namespace of the generated types that they read, and
-a change of one is a change of the other. That module cannot be imported,
-since it imports the generated definitions of the target `objects`, and a
-module of statements imports those of one target alone
-(`Krepi.Statements.Basic`). Its module documentation describes the
+a change of one is a change of the other. That module does not serve here:
+it reads the types of `KrepiGen.Objects`, which are not those of this target,
+and a module of statements imports the generated definitions of one target
+alone (`Krepi.Statements.Basic`). Its module documentation describes the
 representation: what a table and a buffer stand for, and that the
 representation reads neither the count of capabilities of a slot nor the
 copy of a capability entry, which belong to the capabilities component.

@@ -562,8 +562,8 @@ runs H with the deadline 17.
   [entry table](../../domains/scheduling/budget-ledger/contract.md#entry-points)
   as its roots; a run that names it extracts and type-checks them. No
   theorem covers the code: the specification of the component and its
-  statements are proved, and the refinement proof of the target is an open
-  obligation of the module.
+  statements are proved, and the refinement of the nine functions is stated
+  in planned statements, whose proof is an open obligation of the module.
 - **Proofs, scheduler.** None: the scheduler has no specification and no
   target yet, and the statics, the masking and the init stack of `percpu`,
   the functions of `scheduling_rig`, the conversion of `timer` and the

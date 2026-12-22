@@ -36,10 +36,11 @@ definitions. The module reaches the generated definitions of the target
   well: an entry reads the class of the record of a reference before it knows
   that the reference resolves, and `available` reads the record of the owner
   of a source by its slot number alone.
-- The relation reads the copies, so it does not see the class ledgers, the
-  unallocated holdings, the root flag and the record table that the last
-  write-back left, which `Ledger::discard` restores. `Frame` states what a
-  successful write entry does to them.
+- The relation reads through the copies, so it does not see the class
+  ledgers, the unallocated holdings and the root flag that the last
+  write-back left, nor a record of the record table whose slot has a copy;
+  `Ledger::discard` restores them. `Frame` states what a successful write
+  entry does to them.
 - A write entry stages its keys before its checks and ignores the result of
   `stage`, so the buffer that it returns, on a failure as well, is
   `stageEach` of its keys in the order of the code. The relation of the

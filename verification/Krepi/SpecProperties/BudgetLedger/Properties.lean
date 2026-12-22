@@ -12,7 +12,8 @@ and the sentences of its contract that they restate:
 
 1. `ClosedFormIsTickModel`: the closed form of a charge equals a model that
    charges one tick at a time and applies the rule of one boundary at each
-   boundary, for every interval, budget or cap and `spent` (LEDG-R03).
+   boundary, for every interval, `spent` and budget or cap of at most the
+   period (LEDG-R03).
 2. `UpToDateComposes`: bringing a record or a class ledger up to date at one
    time and then at a later one equals bringing it up to date at the later
    one, so a wait or a sleep across boundaries neither adds nor removes

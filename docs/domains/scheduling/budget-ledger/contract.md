@@ -674,7 +674,7 @@ the unallocated holdings with the root flag:
 | `charge` | The thread slot of the owner of the context; the class ledger of its class; the thread slot of the thread that ran, when it is not that owner | 3 |
 | `replenish` | The thread slot; the class ledger of its class | 2 |
 | `lend` | The thread slot of the borrower | 1 |
-| `withdraw` | The thread slot of the borrower, when it has a source | 1 |
+| `withdraw` | The thread slot of the borrower, staged also when it has no source and nothing changes | 1 |
 
 The withdrawal of a chain when a call ends writes at most 11 items:
 

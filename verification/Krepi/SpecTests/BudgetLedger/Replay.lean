@@ -58,10 +58,11 @@ record gives `spent=<n>`. `record` gives
 source=<owner>:<depth> effective=<class>`, with `source=none` without a
 source, and `class` gives `remaining=<n> debt=<n> spent=<n>`, each without
 `ok`. A call followed by `.` and names of fields of its output, joined by
-`.`, gives those fields alone, in that order. A case of either form whose
-ledger `Ledger::new` refuses gives its error. An input that names an
-unknown call, thread, class or field, a number that does not fit 64 bits,
-or the admission of a name already taken gives `malformed`.
+`.`, gives those fields alone, in that order. The ledger is built once the
+numbers before the calls are read, so a case of either form whose ledger
+`Ledger::new` refuses gives its error, whatever its calls are. Any other
+input that names an unknown call, thread, class or field, a number that does
+not fit 64 bits, or the admission of a name already taken gives `malformed`.
 
 The `#guard`s below run one case of each replayed vector of the file, its
 input and output literals of the file, and inputs of both forms whose ledger
