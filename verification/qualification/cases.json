@@ -2309,8 +2309,8 @@
       "external_functions": [],
       "external_types": [],
       "loop_sources": [
-        "link_walk_through_tables.marked_loop src/lib.rs",
-        "link_walk_through_tables.live_loop src/lib.rs"
+        "link_walk_through_tables.live_loop src/lib.rs",
+        "link_walk_through_tables.marked_loop src/lib.rs"
       ]
     },
     {

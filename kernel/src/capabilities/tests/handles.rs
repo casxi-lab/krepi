@@ -212,20 +212,26 @@ fn only_the_marks_of_live_ancestors_refuse_a_lookup() {
     }
 }
 
-/// The last generation of a slot is given once, and the slot stays retired
-/// until another process takes the process slot. That process finds every
-/// slot empty at generation 1, and a reference to an entry of the earlier
-/// process names no entry of the new one.
+/// The generation before the last leaves the slot empty at the last one,
+/// which is given once, and the slot stays retired until another process
+/// takes the process slot. That process finds every slot empty at generation
+/// 1, and a reference to an entry of the earlier process names no entry of
+/// the new one.
 #[test]
 fn a_slot_retires_and_the_next_process_starts_anew() {
     let mut store = Store::new(RECORD);
     let mut bench = Bench::new(&mut store, RECORD);
     let ((b, _), (a, own)) = (bench.process(), bench.process());
     let (_, thread) = bench.process();
-    let old = blank(EntryState::Empty, LAST_GENERATION, 1);
+    let old = blank(EntryState::Empty, LAST_GENERATION - 1, 1);
     bench.put(1, 0, |entry| *entry = old);
     let last = handle(0, LAST_GENERATION);
     let install = |slot| move |t: &mut Bench<'_>| t.install(a, slot, KIND, thread, ALL);
+    let before = handle(0, LAST_GENERATION - 1);
+    assert_eq!(bench.write(install(0)), Ok(before));
+    bench.drop(a, before);
+    let next = blank(EntryState::Empty, LAST_GENERATION, 1);
+    assert_eq!(bench.entry(1, 0), next);
     assert_eq!(bench.write(install(0)), Ok(last));
     for slot in 1..20 {
         assert_eq!(bench.write(install(slot)), Ok(handle(slot, 1)));

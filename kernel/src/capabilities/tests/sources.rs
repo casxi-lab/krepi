@@ -13,8 +13,8 @@ use std::path::Path;
 use std::string::{String, ToString};
 
 /// The names that only the two modules use, each as the tokens of its use: a
-/// method call or a path of its type, or the field.
-const NAMES: [&[&str]; 7] = [
+/// method call or a path of its type, the field, or the type of an entry.
+const NAMES: [&[&str]; 8] = [
     &["set_entry"],
     &["set_capability_count"],
     &[".", "set_record"],
@@ -22,10 +22,13 @@ const NAMES: [&[&str]; 7] = [
     &[".", "entries", "("],
     &["ObjectTable", ":", ":", "entries"],
     &[".", "words"],
+    &["CapabilityEntry"],
 ];
 
 /// The tokens of a source without its comments and its literals: each
-/// identifier or number, and each other character that is not a space.
+/// identifier or number, and each other character that is not a space. A
+/// nested comment and a raw literal or identifier, which would hide code from
+/// it, fail the test.
 fn tokens(source: &str) -> Vec<String> {
     let mut tokens: Vec<String> = Vec::new();
     let mut rest = source;
@@ -33,18 +36,28 @@ fn tokens(source: &str) -> Vec<String> {
         let length = if rest.starts_with("//") {
             rest.find('\n').unwrap_or(rest.len())
         } else if rest.starts_with("/*") {
-            rest.find("*/").map_or(rest.len(), |end| end + 2)
+            let end = rest.find("*/").expect("the end of a comment");
+            assert!(!rest[2..end].contains("/*"), "a nested comment");
+            end + 2
         } else if first == '"' {
-            let mut end = 1;
-            while !rest[end..].starts_with('"') {
-                end += if rest[end..].starts_with('\\') { 2 } else { 1 };
+            let mut characters = rest.char_indices().skip(1);
+            loop {
+                match characters.next().expect("the end of a string") {
+                    (_, '\\') => _ = characters.next(),
+                    (at, '"') => break at + 1,
+                    _ => (),
+                }
             }
-            end + 1
         } else if rest.starts_with("'\"'") || rest.starts_with("'\\\"'") {
             rest[1..].find("'").map_or(rest.len(), |end| end + 2)
         } else if first.is_alphanumeric() || first == '_' {
             let named = |c: char| c.is_alphanumeric() || c == '_';
             let end = rest.find(|c| !named(c)).unwrap_or(rest.len());
+            let raw = ["r", "br", "cr"].contains(&&rest[..end]);
+            assert!(
+                !raw || !rest[end..].starts_with(['"', '#']),
+                "a raw literal"
+            );
             tokens.push(rest[..end].to_string());
             end
         } else {
@@ -121,6 +134,7 @@ fn a_name_is_found_in_the_code_alone() {
         "'\"'; a.words",
         "/* */a.words",
         "\"\"; a.words",
+        "\"\u{e9}\"; a.words",
     ] {
         assert!(names(&tokens(shown), &[".", "words"]), "{shown}");
     }
@@ -128,6 +142,7 @@ fn a_name_is_found_in_the_code_alone() {
     for shown in [
         "buffer.set_record(key, r)",
         "WriteSet::set_record(b, key, r)",
+        "CapabilityEntry { words: w }",
     ] {
         assert!(
             NAMES.iter().any(|name| names(&tokens(shown), name)),

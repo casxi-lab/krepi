@@ -114,6 +114,11 @@ fn the_copies_of_slots_and_records_are_read_and_replaced() {
     };
     assert_eq!(set.slot(Pool::Process, 1), Some(replaced));
     assert_eq!(snapshot(&table), before);
+    // The slot of another pool keeps no record, so its write-back drops one.
+    let thread = WriteKey::Slot(Pool::Thread, 1);
+    set.stage(&table, thread).expect("room");
+    assert_eq!(set.set_record(thread, charged), Ok(()));
+    assert_eq!(set.record(thread), Some(charged));
     let none = FaultPoint::NONE;
     set.commit(&mut table, &mut counters, none).unwrap();
     let mut after = snapshot(&table);
