@@ -636,11 +636,15 @@ section lists no source paths; the change that adds the module writes its
   ([release and peer closure](../ipc/contract.md#release-and-peer-closure));
   `drain` then completes the bound thread that `ipc::drain_step` gives with
   `drained` when it waits on its wait set with that endpoint registered, in
-  the same way. Every call on the endpoint began before that wait, since a
-  call queued during it would have completed it and one queued before it
-  would have made it return at once, so this is the order of registration.
-  The calls of `drain` for one object are at most the thread capacity; how
-  many objects one step of the destruction releases is the
+  the same way. The process of the bound thread may have been reaped before,
+  which leaves the binding stale
+  ([endpoint queues](../ipc/contract.md#endpoint-queues)): a thread that is
+  not live has no wait on the endpoint, so `drain` gives none for it. Every
+  call on the endpoint began before that wait, since a call queued during it
+  would have completed it and one queued before it would have made it return
+  at once, so this is the order of registration. The calls of `drain` for
+  one object are at most the thread capacity; how many objects one step of
+  the destruction releases is the
   [lifecycle contract](../../objects-capabilities/lifecycle/contract.md#destruction)'s.
 - **The word.** The release clears the word of a notification with its
   slot; a later lookup of a capability to it fails (`StaleReference`), so a
@@ -658,7 +662,7 @@ section lists no source paths; the change that adds the module writes its
 | `InvalidPosition` | A position not below `WAIT_SET_SOURCES` | `check_source`, `wait_set_add`, `wait_set_remove` | The form of the register arguments |
 | The errors of `lookup` of the capabilities component, from `InvalidHandle` to `TransferPending` | The checks of a [lookup](../../objects-capabilities/capabilities/contract.md#lookup) of a notification with SIGNAL or WAIT, or of an endpoint with RECEIVE | `signal` with a handle, `wait`, `check_source` | The places that that contract gives: handle resolution, rights and the state of the entry |
 | `WrongPool` of the objects component | A reference of another pool than its kind's | Every entry that takes a reference | Handle resolution: the type |
-| `StaleReference` of the objects component | A reference that is not live | Every entry that takes a reference | Handle resolution: the liveness of the object |
+| `StaleReference` of the objects component | A reference that is not live | Every entry that takes a reference, but not `drain` for the bound thread of an endpoint, for which it gives none | Handle resolution: the liveness of the object |
 | `NotReceiver` of the IPC component | A registration of an endpoint by a thread other than its bound thread, which `ipc::check_receiver` refuses | The operation `wait_set_add`, which `dispatch` composes | Object state, before `DuplicateSource` |
 | `DuplicateSource` | Another position registers the same object | `wait_set_add` | Object state |
 | `PositionOccupied` | The position holds a registration | `wait_set_add` | Object state |
@@ -700,13 +704,17 @@ section lists no source paths; the change that adds the module writes its
   completer of the wait or, when the operation returns at once, by the
   dispatch, except `Cancelled`, whose thread never runs again and gets no
   result ([shared conventions](../../README.md#shared-conventions)).
-- **Totality.** `InvalidState` and the errors of references answer calls
-  that no composer makes: the composers pass live references and call
-  `begin` and `deliver` only after their own checks. `complete`,
-  `source_ready`, `drain`, `unpause` and `cancel` have no error beyond the
-  resolution of their references: a wait that is not pending, a bound thread
-  that does not wait on its wait set, a queue that is empty and a pause that
-  names another entry are their result none.
+- **Totality.** `InvalidState`, `InvalidPosition` of `wait_set_add` and the
+  errors of references answer calls that no composer makes: the composers
+  pass live references, but for the bound thread of an endpoint that they
+  drain, and call `begin` and `deliver` only after their own checks.
+  `complete`, `source_ready`, `drain`, `revoked`, `unpause` and `cancel`
+  have no error beyond the resolution of their references: a wait that is
+  not pending or none of whose entries lies in the subtree, a bound thread
+  that is not live or does not wait on its wait set, a queue that is empty
+  and a pause that names another entry are their result none. `sources` and
+  `first_deadline` take no reference but the caller's and have no error: a
+  position without a live endpoint and an empty table are their result none.
 - **Names.** The names are those of this contract; the numeric values of
   the errors and outcomes that reach EL0 belong to the ABI inventory.
 
@@ -781,7 +789,7 @@ expiry, revocation and release have no fault-injection point.
 | `complete` | The reference; the wait pending with the generation; for a wait set, the words of its notification sources | At most 11 for a wait set: the slot of the thread, at most 2 neighbours for each notification source and 2 in the deadline table; at most 7 for a wait on a notification: the slot, at most 4 neighbours in its two queues, the notification slot among them, and 2 in the deadline table; at most 3 for a sleep and for a wait of the IPC component |
 | `first_deadline` | None | Nothing: a read entry |
 | `source_ready` | The reference of the bound thread; its wait set with the endpoint registered | At most 9: the slot of the bound thread, at most 2 neighbours for each of its at most 3 notification sources and 2 in the deadline table |
-| `drain` | The reference of the object, or of the bound thread; the first thread of the waiter queue, or the wait of the bound thread | At most 11, as `complete` |
+| `drain` | The reference of the notification, or of the bound thread, none for one that is not live; the first thread of the waiter queue, or the wait of the bound thread | At most 11, as `complete` |
 | `revoked` | The reference of the thread | Nothing: a read entry |
 | `unpause` | The reference; the pause naming the entry | 1: the slot of the thread |
 | `cancel` | The reference | At most 11, as `complete`; 1 for a paused thread; nothing for a wait of the IPC component |
