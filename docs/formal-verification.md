@@ -2542,6 +2542,7 @@ one table, to which later checks add theirs; each rule from
 | `registry-mutant-renamed` | A mutant of a target of both commits is missing at the head, where the target has a new mutant with the same `file`, `find` and `replace` |
 | `registry-mutant-fails-grown` | A mutant of a target of both commits lists a theorem in `fails` that it does not list at the merge base |
 | `registry-trusted-reason-changed` | A trusted axiom or a cut point of a target, or an item of `tcb.json`, that both commits have, has another reason |
+| `registry-premise-changed` | A premise of a target, by its `definition`, is registered at only one of the merge base and the head, or has another `restates`, `function`, set of `copies` or list of `parameters` |
 | `registry-unreadable` | A changed registry cannot be read at the merge base or at the head |
 
 `proof-of-registered-statements` judges every pull request, whatever its
@@ -2553,7 +2554,9 @@ at the head removes nothing; the rules of additions, which widen the trusted
 base or the models, compare the head, so a target new at the head adds all
 that it has; and the rules of changes compare only the targets and mutants
 that both commits have, where a target that gains its first obligation or
-root in `start_from` changes them. Removing a theorem of an obligation also
+root in `start_from` changes them. The rule of the premises compares them
+on both sides, those of a target that only one side has included.
+Removing a theorem of an obligation also
 changes the obligation, and renaming a mutant also removes its old name, so
 both rules fail. Tightening a registry, such as making a planned target
 formal, removing a trusted axiom, an unconstrained function, a cut point or
