@@ -1,0 +1,8 @@
+# The fields of an entry of the capability tables are private to the module
+# capabilities: a struct literal of `Entry` in another module does not
+# compile, so only the entries of the module write a generation, a right, a
+# badge or a link.
+file = "kernel/src/lib.rs"
+find = "pub mod capabilities;"
+replace = "pub mod capabilities;\n\n/// An entry that the entries of the module did not write.\npub(crate) fn forged(entry: capabilities::Entry) -> capabilities::Entry {\n    capabilities::Entry { ..entry }\n}"
+error = "E0451"
