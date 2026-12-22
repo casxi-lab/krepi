@@ -274,25 +274,21 @@ pub fn planned_imports(
 }
 
 /// The target of `targets` whose generated modules each hand-written module
-/// file of `files` in `project` reaches alone, directly or through the
-/// hand-written modules that it imports, by module.
-fn owners(
+/// reaches alone, directly or through the hand-written modules that it
+/// imports, by module, from the `imports` of each.
+pub(super) fn owners(
     layout: &Layout,
-    project: &Path,
-    files: &[String],
+    imports: &BTreeMap<String, Vec<String>>,
     targets: &[Target],
-) -> Result<BTreeMap<String, String>, String> {
-    let module = |file: &String| file.trim_end_matches(".lean").replace('/', ".");
-    let (mut imports, mut reach) = (BTreeMap::new(), BTreeMap::new());
-    for file in files {
-        let header = header(&project.join(file))?;
-        reach.insert(module(file), generating(layout, &header, targets));
-        imports.insert(module(file), header);
-    }
+) -> BTreeMap<String, String> {
+    let own = |(module, header): (&String, &Vec<String>)| {
+        (module.clone(), generating(layout, header, targets))
+    };
+    let mut reach = BTreeMap::from_iter(imports.iter().map(own));
     // Each pass adds the targets of the imported modules, until none is added.
     loop {
         let before = reach.clone();
-        for (module, header) in &imports {
+        for (module, header) in imports {
             let of = (header.iter())
                 .filter_map(|i| before.get(i))
                 .flatten()
@@ -307,7 +303,7 @@ fn owners(
         let [target] = <[String; 1]>::try_from(Vec::from_iter(found)).ok()?;
         Some((module, target))
     };
-    Ok(reach.into_iter().filter_map(alone).collect())
+    reach.into_iter().filter_map(alone).collect()
 }
 
 /// Runs `request` as a command of the unit of the round whose files `read`
@@ -519,7 +515,11 @@ fn round(
     }
     // A module that reaches the generated modules of one planned target alone
     // may use what a proof module of the target could.
-    for (module, owner) in owners(&layout, &project, &gate.handwritten, &registered)? {
+    let mut imports = BTreeMap::new();
+    for file in &gate.handwritten {
+        imports.insert(module(file), header(&project.join(file))?);
+    }
+    for (module, owner) in owners(&layout, &imports, &registered) {
         if let Some(allowed) = (planned.get(&owner)).filter(|_| !targets.contains_key(&module)) {
             targets.insert(module, allowed.clone());
         }

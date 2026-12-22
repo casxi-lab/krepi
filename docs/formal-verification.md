@@ -3397,7 +3397,7 @@ written as an object; a field that the table does not list is refused:
 | `unconstrained` | Rust names of the external functions and types the extraction reaches |
 | `models` | Optional directory of reviewed external declarations installed in place of the generated templates |
 | `trusted_axioms` | Further axioms the theorems may use, each with a reviewed reason |
-| `premises` | Hypotheses that restate, over this target's generated types, a registered theorem of another target about a function this target cuts; each an object with its `definition`, the theorem that it `restates`, the `function` and the `copies` and `parameters` for what the statement reaches; `cargo xtask formal check` refuses non-empty `premises`, which the gate does not check yet |
+| `premises` | Hypotheses that restate, over this target's generated types, a registered theorem of another target about a function this target cuts; each an object with its `definition`, the theorem that it `restates`, the `function` and the `copies` and `parameters` for what the statement reaches; `cargo xtask formal check` compares their text and refuses non-empty `premises`, whose elaborated terms the gate does not compare yet |
 | `proof_modules`, `obligations` | Lean modules, and the statements, each with its `id`, `statement` and the `theorems` that establish it |
 | `mutants` | Source edits, each with its `name`, the `file`, the text `find`, which occurs once in the file, its `replace` and the theorems `fails`, one of which the edit must make fail |
 
@@ -3437,7 +3437,9 @@ a tool, and each broken rule is a problem:
 `cargo xtask formal check` also checks the shard plan
 ([shard plan and disk guard](#shard-plan-and-disk-guard)) and the lanes,
 which hold the module of every formal target as a component
-([lanes](#lanes)).
+([lanes](#lanes)), and compares the text of each premise with that of the
+statement that it restates, and its copies with their originals, in the
+hand-written modules (`premises.rs`).
 
 The job `formal limits` of the workflow `formal` ([CI job](#ci-job)) also
 fails on another target name before the names reach a gate, on a target of
