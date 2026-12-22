@@ -404,8 +404,11 @@ section lists no source paths; the change that adds the module writes its
   and clears it.
 - **Wait.** The operation `wait_set_wait(deadline)` takes, from `dispatch`,
   for each endpoint that `sources` gives, whether a call is queued on it,
-  which `ipc::has_call` gives, and checks that the wait set holds a
-  registration (`EmptyWaitSet`). Then:
+  which `ipc::has_call` gives. `sources` gives the registered endpoints that
+  are live; it gives none at a position whose endpoint has been released,
+  and the entry reads no answer there, since its own lookup finds that
+  position removed. The entry checks that the wait set holds a registration
+  (`EmptyWaitSet`). Then:
   1. when the deadline has passed, the result is `Timeout` at once, and the
      registrations stay as they are;
   2. otherwise, for each position that holds a registration, in the order
@@ -823,7 +826,7 @@ expiry, revocation and release have no fault-injection point.
 - `check_source` makes one lookup; `wait_set_add` compares the object with
   at most `WAIT_SET_SOURCES` - 1 registrations and writes 1 item;
   `wait_set_remove` writes 1 item; `sources` reads `WAIT_SET_SOURCES`
-  registrations.
+  registrations and resolves the reference of each endpoint among them.
 - `wait_set_wait` makes at most `WAIT_SET_SOURCES` lookups and reads at
   most `WAIT_SET_SOURCES` words, and, when it blocks, joins at most
   `WAIT_SET_SOURCES` queues and walks the deadline table, at most the
