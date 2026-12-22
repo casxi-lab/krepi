@@ -1067,6 +1067,7 @@ their results.
 
 ```vectors
 vectors = "verification/vectors/objects-capabilities/capabilities.vectors"
+replay = "Krepi.SpecTests.Capabilities.Replay"
 ```
 
 | File | Vectors |
