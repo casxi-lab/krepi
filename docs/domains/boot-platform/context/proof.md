@@ -313,11 +313,7 @@ qualification cases that record the outcome of the shape in
    `[0; 31]` and `[0; 32]` (`const-array-repeat`), not with `from_fn` or
    `Default`.
 7. **The error type.** `ContextError` is an enumeration with the five
-   names of the contract; the functions return `Result` with it. Its name
-   is unique among the enumerations of all the targets, so it differs from
-   the `Error` of the fdt target
-   ([R6](../../../conventions/provable-subset.md#r6-enumeration-names-across-targets),
-   `r6-same-enum-name`).
+   names of the contract; the functions return `Result` with it.
 8. **One shape for every board.** The module has no `cfg` and no interior
    mutability ([rule 7](../../../conventions/provable-subset.md#7-no-shape-changing-cfg),
    [rule 8](../../../conventions/provable-subset.md#8-no-interior-mutability)).

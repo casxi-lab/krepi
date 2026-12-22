@@ -212,10 +212,9 @@ composition by the dispatch, IPC, creation and lifecycle components, which
 are to rely on the theorems of this target, join it. The gate does not
 check premises yet, so `cargo xtask formal check` refuses them
 ([proof targets](../../../formal-verification.md#proof-targets)), and the
-targets are registered without them until it does. A Lean module never
-imports the generated definitions of both targets: their external
-declarations would clash, and the names of their enumerations are unique
-among all the targets
+targets are registered without them until it does. A Lean module can import
+the generated definitions of both targets, but not two declarations of one
+external item
 ([R6](../../../conventions/provable-subset.md#r6-enumeration-names-across-targets)).
 
 Estimates for the budget:
@@ -410,13 +409,7 @@ qualification cases that record the outcome of the shape in
    order of its rule before its first write and returns `Result` with one
    error enumeration, `CapabilityError`, of the names of the contract; an
    error of `resolve` is matched to `WrongPool` or `StaleReference` without
-   a conversion (`error-conversion`). The name of every enumeration that
-   the extraction reaches is unique among the enumerations of all the
-   targets, so the states of an entry, the mark, the mode and the results
-   take names that no other target has, such as `EntryState` beside the
-   `SlotState` of the objects component
-   ([R6](../../../conventions/provable-subset.md#r6-enumeration-names-across-targets),
-   `r6-same-enum-name`).
+   a conversion (`error-conversion`).
 3. **Exact arithmetic.** The slot and the generation of a handle are its
    low 16 bits and its value shifted right by 16; the next generation of a
    deletion is compared with $2^{48} - 1$ before it is written; the end of

@@ -381,14 +381,29 @@ whose arms both return.
 
 ### R6 Enumeration names across targets
 
-**Outcome.** Lean-side failure. Every enumeration is translated with a
-`Discriminant` instance that is named after the last component of its path
-and lies outside the generated namespace. Two targets that each define an
-enumeration of the same name produce two instances of the same name, such as
-`instDiscriminantErrorIsize` for two enumerations `Error`, and a Lean module
-that imports both, such as a composition proof, fails at the import.
+**Outcome.** Translated by the pinned tools. Two targets may each define an
+enumeration of the same name, and two targets may extract the same
+enumeration: a Lean module can import the generated definitions of both.
+Every enumeration has a `Discriminant` instance, which the reviewed patch of
+the pinned Aeneas names `<enumeration>.instDiscriminant`, inside the
+generated namespace of its target. The tools of the CAS project name it at
+the root after the last component of the path, such as
+`instDiscriminantErrorIsize` for two enumerations `Error`, and the import
+fails.
 
-**Example.**
+Two targets may still not both reach one external item, which the generated
+Lean declares without a definition
+([extraction](../formal-verification.md#extraction)): an item of the
+standard library that the Aeneas library does not model, or a local one that
+the target cuts. Each target declares it at the root under its Rust path,
+such as `core.str.Str.as_bytes`, so a Lean module that imports both
+declarations fails. Keeping the two targets apart in the Lean modules that
+import them is not enough: the merge of the gate checks the public constants
+of the base rounds of all lanes together
+([shards and merge](../formal-verification.md#shards-and-merge)), so the two
+declarations clash there even when no proof imports both.
+
+**Example.** Two enumerations of one name, each in a target of its own.
 
 ```rust
 pub mod objects {
@@ -406,42 +421,19 @@ pub mod capabilities {
 }
 ```
 
-**Alternative.** The name of an enumeration is unique among the
-enumerations of all the targets. Keeping two targets apart in the Lean
-modules that import them is not enough: the merge of the gate checks the
-public constants of the base rounds of all lanes together
-([shards and merge](../formal-verification.md#shards-and-merge)), so two
-enumerations of one name clash there even when no proof imports both.
-
-```rust
-pub mod objects {
-    pub enum ObjectError {
-        Stale,
-        Exhausted,
-    }
-}
-
-pub mod capabilities {
-    pub enum CapabilityError {
-        Stale,
-        RightsExceeded,
-    }
-}
-```
-
-Unique names are not enough on their own: external declarations that two
-targets both make also lie outside the generated namespace, so the generated
-code of such targets cannot be imported into one Lean module at all. A proof
-about functions of two components therefore extracts them in one target, or
-the target that reaches functions which another target proves lists them as
-`unclosed` and states its theorems in terms of them
+**Alternative.** None is needed for the name of an enumeration. An external
+item is reached by one target alone: the code of the other avoids it, as the
+alternative of R2 avoids `any`; or one target extracts the functions of both
+that call it; or one of the two cuts the function that calls it, lists that
+function as `unclosed` and states its theorems in terms of it
 ([proof targets](../formal-verification.md#proof-targets)).
 
-**Qualification.** In krepi, the case `r6-same-enum-name`. In the CAS
-project, no corresponding case. Nearest: `series-summer` and
-`series-summer-owned` (translated, with proofs), whose enumerations `Halt`
-and `SeriesStop` have distinct names. The rule is the paragraph of the Code
-shapes section on `Discriminant` instances and external declarations.
+**Qualification.** In krepi, the case `r6-same-enum-name`, which imports the
+definitions of two such modules together. In the CAS project, no
+corresponding case. Nearest: `series-summer` and `series-summer-owned`
+(translated, with proofs), whose enumerations `Halt` and `SeriesStop` have
+distinct names. The paragraph of the Code shapes section on `Discriminant`
+instances and external declarations describes the tools of that project.
 
 ### R7 Private enumerations in Lean
 
@@ -476,7 +468,7 @@ end Model
 
 **Alternative.** The enumeration is public: in a `module` file it is
 declared inside a `public section`, as the hand-written models of the CAS
-project are (`verification/Casxi/Models/Arc.lean`), and its name follows R6.
+project are (`verification/Casxi/Models/Arc.lean`).
 
 ```lean
 module
@@ -918,14 +910,15 @@ sequential refinement:
   alternative for a callback parameter, a generic parameter bounded by a
   crate-private trait or a loop that the caller drives, changes the
   interface between caller and callee: new code is written that way from
-  the start, and in merged code it is a design change. R6 renames an
-  enumeration without changing its values or representation, but every
-  signature and proof statement that names the type changes with it: new
-  code takes a unique name from the start, and a rename of merged code is a
-  design change. R7 concerns hand-written Lean only, and a change under it
-  is a change of the statements or proofs that contain the enumeration. A
-  change that needs another data representation, object relation or
-  interface is a design change, not a rewrite under this convention.
+  the start, and in merged code it is a design change. R6 leaves the name of
+  an enumeration free: new code need not take one that is unique among the
+  targets. A rename in merged code changes no value and no representation,
+  but every signature and proof statement that names the type changes with
+  it, so it is a design change. R7 concerns hand-written Lean only, and a
+  change under it is a change of the statements or proofs that contain the
+  enumeration. A change that needs another data representation, object
+  relation or interface is a design change, not a rewrite under this
+  convention.
 - A rewrite of merged code preserves behaviour. It brings code to a local
   form that this convention covers, such as a local alternative of the list
   or a loop shape above, or makes a local change that a named proof

@@ -226,10 +226,9 @@ with the withdrawal at the end of every delivered call, while the theorems
 of this target rest on the premises of that one. The gate does not check
 premises yet, so `cargo xtask formal check` refuses them
 ([proof targets](../../../formal-verification.md#proof-targets)), and the
-targets are registered without them until it does. A Lean module never
-imports the generated definitions of two of these targets: their external
-declarations would clash, and the names of their enumerations are unique
-among all the targets
+targets are registered without them until it does. A Lean module can import
+the generated definitions of several of these targets, but not two
+declarations of one external item
 ([R6](../../../conventions/provable-subset.md#r6-enumeration-names-across-targets)).
 
 Estimates for the budget:
@@ -447,12 +446,7 @@ qualification cases that record the outcome of the shape in
    and returns `Result` with one error enumeration, `IpcError`, of the
    names of the contract; an error of a lookup or of `resolve` is matched
    to the error of this page without a conversion (`error-conversion`,
-   `checks-before-loop`). The name of every enumeration that the
-   extraction reaches is unique among the enumerations of all the targets,
-   so the state of a call, the outcomes and the results take names that no
-   other target has
-   ([R6](../../../conventions/provable-subset.md#r6-enumeration-names-across-targets),
-   `r6-same-enum-name`).
+   `checks-before-loop`).
 3. **Exact arithmetic.** A reply or wait generation is compared with
    $2^{64} - 1$ before it is raised, the depth of a loan with
    `MAX_LOAN_DEPTH` before the delivery, and a deadline passes when it is

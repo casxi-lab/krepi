@@ -223,9 +223,9 @@ ranges of a map that the fdt entries built (`BuiltPlan`), so this target and the
 `available_ranges` are restated over the generated types of this target. The
 gate does not check premises yet, so `cargo xtask formal check` refuses them
 ([proof targets](../../../formal-verification.md#proof-targets)), and the two
-targets are registered without them until it does. A Lean module never imports
-the generated definitions of both targets: their enumerations and external
-declarations would clash
+targets are registered without them until it does. A Lean module can import
+the generated definitions of both targets, but not two declarations of one
+external item
 ([R6](../../../conventions/provable-subset.md#r6-enumeration-names-across-targets)).
 Within the target, the premises of the table sets and those of the page
 ownership table are not connected ([premises](#premises)), so their proofs
@@ -457,10 +457,6 @@ qualification cases that record the outcome of the shape in
    variants and names of their own, unlike the `Error` and `PlanError` of
    the fdt target; the functions return `Result` with one of them and
    propagate errors with `?` without a conversion (`error-conversion`).
-   The name of each enumeration is unique among the enumerations of all
-   the targets
-   ([R6](../../../conventions/provable-subset.md#r6-enumeration-names-across-targets),
-   `r6-same-enum-name`).
 10. **One shape for every board.** QEMU virt and the Pi 5 differ in the
     values of their layouts and boot memory maps, not in a `cfg`
     ([rule 7](../../../conventions/provable-subset.md#7-no-shape-changing-cfg),
