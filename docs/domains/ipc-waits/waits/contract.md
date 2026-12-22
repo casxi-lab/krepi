@@ -690,9 +690,10 @@ section lists no source paths; the change that adds the module writes its
   `Cancelled` are outcomes of a wait, so is the error of a refused delivery
   for the queued call that it ends, and a removed source is a fixed reason
   of a report: an operation that gives one has succeeded in the sense of
-  this rule and writes its outcome into the result registers, also when it
-  returns at once, except `Cancelled`, whose thread never runs again and
-  gets no result ([shared conventions](../../README.md#shared-conventions)).
+  this rule, and its outcome is written into the result registers, by the
+  completer of the wait or, when the operation returns at once, by the
+  dispatch, except `Cancelled`, whose thread never runs again and gets no
+  result ([shared conventions](../../README.md#shared-conventions)).
 - **Totality.** `InvalidState` and the errors of references answer calls
   that no composer makes: the composers pass live references and call
   `begin` and `deliver` only after their own checks. `complete`,
@@ -762,13 +763,13 @@ expiry, revocation and release have no fault-injection point.
 | Entry | Checks before the first write | Write set of this page |
 | --- | --- | --- |
 | `signal` | The bits; the lookup of the handle, or the resolution of the reference | At most 11: the notification slot; with a completion, the slot of the completed thread, its neighbours in the queues of the notification, which are the notification slot and at most 3 thread slots for a direct waiter and its successor for a wait-set waiter, at most 2 neighbours in the queue of each other notification source of a wait-set waiter, and at most 2 in the deadline table |
-| `wait` | The lookup; the deadline, the word and, for a wait that blocks, the generation | 2 when it returns at once with the bits: the notification slot and the caller's slot with its result; 1 for a `Timeout` at once; at most 6 when it blocks: the caller's slot, the notification slot, the last threads of the waiter queue and of the direct queue, and the neighbours of the caller in the deadline table |
-| `sleep` | The deadline and, for a sleep that blocks, the generation | 1 when it returns at once; at most 3 when it blocks: the caller's slot and its neighbours in the deadline table |
+| `wait` | The lookup; the deadline, the word and, for a wait that blocks, the generation | 1 when it returns at once with the bits: the notification slot; nothing for a `Timeout` at once; at most 6 when it blocks: the caller's slot, the notification slot, the last threads of the waiter queue and of the direct queue, and the neighbours of the caller in the deadline table |
+| `sleep` | The deadline and, for a sleep that blocks, the generation | Nothing when it returns at once; at most 3 when it blocks: the caller's slot and its neighbours in the deadline table |
 | `check_source` | The position; the lookup | Nothing: a read entry |
-| `wait_set_add` | No other position with the same object; the position free | 1: the caller's slot, with its result |
-| `wait_set_remove` | The position; a registration at it | 1: the caller's slot, with its result |
+| `wait_set_add` | No other position with the same object; the position free | 1: the caller's slot |
+| `wait_set_remove` | The position; a registration at it | 1: the caller's slot |
 | `sources` | None | Nothing: a read entry |
-| `wait_set_wait` | A registration; the deadline; the lookup of each registration and the readiness of its source; for a wait that blocks, the generation | 1 when it returns at once: the caller's slot, with its result and the cleared registrations; at most 11 when it blocks: the caller's slot, for each notification source its slot and the last thread of its waiter queue, and the neighbours of the caller in the deadline table |
+| `wait_set_wait` | A registration; the deadline; the lookup of each registration and the readiness of its source; for a wait that blocks, the generation | 1 when it returns at once with a removed source: the caller's slot, with the cleared registrations; nothing when it returns at once without one; at most 11 when it blocks: the caller's slot, for each notification source its slot and the last thread of its waiter queue, and the neighbours of the caller in the deadline table |
 | `begin` | The reference; no pending wait and no pause; the deadline not passed; the generation | At most 3: the slot of the thread and its neighbours in the deadline table |
 | `deliver` | The reference; a pending call | 1: the slot of the caller |
 | `complete` | The reference; the wait pending with the generation; for a wait set, the words of its notification sources | At most 11 for a wait set: the slot of the thread, at most 2 neighbours for each notification source and 2 in the deadline table; at most 7 for a wait on a notification: the slot, at most 4 neighbours in its two queues, the notification slot among them, and 2 in the deadline table; at most 3 for a sleep and for a wait of the IPC component |
@@ -781,19 +782,25 @@ expiry, revocation and release have no fault-injection point.
 
 - `check_source`, `sources`, `first_deadline` and `revoked` write nothing;
   the other entries cannot fail after their checks.
+- The results of a call that returns at once are in no write set of this
+  page: the entry gives them, and the dispatch writes them into the saved
+  context of the caller after the write-back
+  ([results](../../runtime-sdk/dispatch/contract.md#results)). Those of a
+  wait that blocked are the completer's, in the thread slot of its write
+  set ([Wait records](#wait-records)).
 - Reads that decide the effect of an entry, not whether it fails, cannot
   fail: the deadline and the word of a `wait`; the lookups of the
   registrations of `wait_set_wait`, whose failure removes a position; the
   words that a report reads; and the walk of the deadline table to the
   place of a wait.
-- The composed write sets stay within $W$: a signal with its completion,
-  `scheduler::enqueue`, 2 more items, and the caller's slot, at most 14; a
-  wait, a sleep or a wait set that blocks with `scheduler::block` and
-  `ledger::charge`, 3 more items, at most 9, 6 and 14; `source_ready` and
-  `drain` with `scheduler::enqueue`, at most 11 and 13; an expiry of a wait
-  of this page with `scheduler::enqueue`, at most 13. The IPC component
-  counts its composed write sets with the items of `begin`, `deliver`,
-  `complete` and `source_ready`.
+- The composed write sets stay within $W$: a signal with its completion and
+  `scheduler::enqueue`, 2 more items, at most 13; a wait, a sleep or a wait
+  set that blocks with `scheduler::block` and `ledger::charge`, 3 more
+  items, at most 9, 6 and 14; `source_ready` and `drain` with
+  `scheduler::enqueue`, at most 11 and 13; an expiry of a wait of this page
+  with `scheduler::enqueue`, at most 13. The IPC component counts its
+  composed write sets with the items of `begin`, `deliver`, `complete` and
+  `source_ready`.
 - The settlements of a pending revocation keep within $k$ = 15 items, and
   the end of the pauses within 9 items of a step of the revocation
   ([Revocation and release](#revocation-and-release)).
