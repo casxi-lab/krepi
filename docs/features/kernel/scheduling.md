@@ -519,9 +519,9 @@ runs H with the deadline 17.
   largest write set of each entry; the examples above; and the 39 frozen
   [vectors](../../domains/scheduling/budget-ledger/contract.md#legacy-test-vectors)
   that have cases of the component, 38,918 cases, whose outputs the
-  results test writes to `scheduling/budget-ledger.results`. The contract
-  names no replay of the specification yet, so no comparison of those
-  results runs. The tests establish the rules on values in host memory.
+  results test writes to `scheduling/budget-ledger.results` and
+  `cargo xtask formal vectors` compares line by line with the replay of the
+  specification. The tests establish the rules on values in host memory.
 - **Host, scheduler.** The tests of the module `scheduler` run in the same
   steps and drive the ledger through its entries: the check of the time
   slice at its limits; the run queues against an independent model of the

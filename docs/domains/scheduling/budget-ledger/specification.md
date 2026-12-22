@@ -620,9 +620,11 @@ property vectors and 338 of the 37 scenarios; 6 are not in it.
 
 The comments of the vector file name the source of each vector, its number
 of cases, the part that a vector replayed in part leaves out and the
-vectors that it does not hold. The replay module checks one case of each of
-the 39 vectors of the file in a guard, and the whole file is replayed
-through the same `replay` by the driver of `cargo xtask formal vectors`.
+vectors that it does not hold. The replay module checks in guards one case
+of each of the 39 vectors of the file and inputs whose ledger `Ledger::new`
+refuses, which the file does not hold, and the whole file is replayed
+through the same `replay` by the driver of `cargo xtask formal vectors`,
+which compares each output with that of the host tests.
 
 ## Contract correspondence
 
