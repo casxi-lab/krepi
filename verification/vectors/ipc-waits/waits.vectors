@@ -1,0 +1,884 @@
+# Source: the host tests of the prototype tree at prototype@ec8305c618a8f4e84e0707fa56beac5673f4675e, src/waits/tests/admission.rs, src/waits/tests/budgets.rs, src/waits/tests/execution.rs, src/waits/tests/lifecycle.rs, src/waits/tests/reuse.rs, src/waits/tests/transfers.rs, src/notifications/tests.rs, src/notifications/tests/cancellation.rs, src/notifications/tests/quotas.rs, src/objects/tests/wait_contract.rs, src/execution/tests/waits.rs, src/abi/notification/tests.rs, src/abi/notification/tests/cancellation.rs, src/abi/notification/tests/quotas.rs, src/abi/waits/tests.rs, src/verification/waits/tests.rs and src/objects/tests.rs.
+# Inputs and outputs are in the notation of docs/domains/ipc-waits/waits/contract.md, Legacy test vectors, with the forms of the vector notation of docs/domains/ipc-waits/waits/specification.md; each expected output is that of the contract's row, and that of an error of another component the one of the contract that the row names.
+# A case is one step of the test, or one value that its row asserts, with its output: fixture= the fixture of the row's test file; do= the earlier steps of the test, from the fixture; call= the step. A row in several runs starts each run from the fixture, and steps that an earlier run of the row has as cases are not repeated as cases.
+# The expiry at the start of a transition is a step of its own before the event of that transition; the destruction of a process is the kill of its thread, the releases of the objects that it owns and its reap; one call of revoke is one step.
+# Not in this file: waits-admission-1 (src/waits/tests/admission.rs:3), not applicable: every thread has its wait record, and no ceiling and no admission of waits exists; waits-lifecycle-5 (src/waits/tests/lifecycle.rs:118), not applicable: a join, its exit records and its exception to expiry first belong to the lifecycle component; waits-transfers-2 (src/waits/tests/transfers.rs:134), not applicable: no pool of wait records and no class of waits exists; notifications-5 (src/notifications/tests.rs:86), not applicable: a wait has no ticket, and its only cancellation is the kill of its thread; notifications-cancellation-1 (src/notifications/tests/cancellation.rs:4), not applicable: there is no query and no cancellation of a wait through an identity; notifications-cancellation-2 (src/notifications/tests/cancellation.rs:23), not applicable: there is no query and no cancellation of a wait through an identity; notifications-cancellation-3 (src/notifications/tests/cancellation.rs:74), not applicable: there is no query and no cancellation of a wait through an identity; notifications-cancellation-4 (src/notifications/tests/cancellation.rs:101), not applicable: there is no query and no cancellation of a wait through a thread capability; the kill's CONTROL is looked up by the lifecycle component; notifications-quotas-1 (src/notifications/tests/quotas.rs:25), not applicable: there is no registry, reserve, admission or ceiling of waits; notifications-quotas-3 (src/notifications/tests/quotas.rs:97), not applicable: a process has one thread, and there is no ceiling and no admission of waits; notifications-quotas-4 (src/notifications/tests/quotas.rs:132), not applicable: every thread has its wait record, and no class, ceiling or reserve of waits exists; notifications-quotas-5 (src/notifications/tests/quotas.rs:180), not applicable: every thread has its wait record, and no class, ceiling or reserve of waits exists; notifications-quotas-7 (src/notifications/tests/quotas.rs:238), not applicable: there is no admission of waits, and references go stale lazily; notifications-quotas-8 (src/notifications/tests/quotas.rs:269), not applicable: there is no admission of waits, and references go stale lazily; objects-wait-resources-1 (src/objects/tests/wait_resources.rs:5), not applicable: there is no admission of waits and no count of wait references; execution-waits-2 (src/execution/tests/waits.rs:111), not applicable: a wait begins only by a call of the running thread, whose saved context exists; WrongPool is a vector of the objects contract; execution-waits-3 (src/execution/tests/waits.rs:146), not applicable: every entry runs within the dispatch of the current thread, so the prototype's Busy does not exist; execution-waits-6 (src/execution/tests/waits.rs:290), not applicable: references go stale lazily and hold back no destruction; execution-wait-capacity-1 (src/execution/tests/wait_capacity.rs:5), not applicable: there is no admission of waits; abi-notification-3 (src/abi/notification/tests.rs:180), not applicable: the version, the reserved words and the unused arguments are refused by the dispatch of the ABI before any entry; abi-notification-5 (src/abi/notification/tests.rs:256), not applicable: a blocked thread cannot close the capability through which it waits, and references are not counted; abi-notification-6 (src/abi/notification/tests.rs:276), not applicable: a notification has no closure and no closed state; abi-notification-cancellation-1 (src/abi/notification/tests/cancellation.rs:42), not applicable: there is no query and no cancellation of a wait through an identity; abi-notification-cancellation-2 (src/abi/notification/tests/cancellation.rs:88), not applicable: there is no query and no cancellation of a wait through an identity; abi-notification-cancellation-4 (src/abi/notification/tests/cancellation.rs:173), not applicable: there is no cancellation from EL0, and the caller of an operation is the running thread; abi-notification-cancellation-5 (src/abi/notification/tests/cancellation.rs:214), not applicable: no operation takes the identity of a wait; the version, the reserved words and the unused arguments are refused by the dispatch of the ABI before any entry; abi-notification-quotas-1 (src/abi/notification/tests/quotas.rs:4), not applicable: there is no ceiling and no class of waits; the version, the reserved words and the unused arguments are refused by the dispatch of the ABI before any entry; abi-waits-1 (src/abi/waits/tests.rs:110), not applicable: there is no query and no cancellation of a wait through an identity; abi-waits-2 (src/abi/waits/tests.rs:169), not applicable: there is no query and no cancellation of a wait through an identity; abi-waits-3 (src/abi/waits/tests.rs:228), not applicable: the version, the reserved words and the unused arguments are refused by the dispatch of the ABI before any entry; abi-waits-6 (src/abi/waits/tests.rs:362), not applicable: there is no closure of a notification or an endpoint; verification-waits-4 (src/verification/waits/tests.rs:238), not applicable: it tests the model of the property tests and no entry.
+# waits-admission-2: src/waits/tests/admission.rs:54, 8 cases.
+waits-admission-2.1	fixture=waits do=- call=wait(T0,0@1,0,1)	blocks
+waits-admission-2.2	fixture=waits do=wait(T0,0@1,0,1) call=call(T1,2@1,13,17,0,2)	blocks
+waits-admission-2.3	fixture=waits do=wait(T0,0@1,0,1);call(T1,2@1,13,17,0,2) call=wait(T2,0@1,0,3)	blocks
+waits-admission-2.4	fixture=waits do=wait(T0,0@1,0,1);call(T1,2@1,13,17,0,2) call=call(T2,2@1,13,17,0,3)	blocks
+waits-admission-2.5	fixture=waits do=wait(T0,0@1,0,1);call(T1,2@1,13,17,0,2) call=receive(T2,1@1,0,3)	ok reply=4@1 badge=9 words=[13, 17] transfer=0
+waits-admission-2.6	fixture=waits do=wait(T0,0@1,0,1);call(T1,2@1,13,17,0,2) call=wait(T3,0@1,0,3)	blocks
+waits-admission-2.7	fixture=waits do=wait(T0,0@1,0,1);call(T1,2@1,13,17,0,2) call=call(T3,2@1,13,17,0,3)	blocks
+waits-admission-2.8	fixture=waits do=wait(T0,0@1,0,1);call(T1,2@1,13,17,0,2) call=receive(T3,1@1,0,3)	blocks
+# waits-admission-3: src/waits/tests/admission.rs:87, 7 cases.
+waits-admission-3.1	fixture=waits do=- call=signal(T1,0@1,4,1)	ok
+waits-admission-3.2	fixture=waits do=signal(T1,0@1,4,1) call=word(N1)	word=4
+waits-admission-3.3	fixture=waits do=signal(T1,0@1,4,1);word(N1) call=wait(T0,9@1,0,2)	err=NoCapability
+waits-admission-3.4	fixture=waits do=signal(T1,0@1,4,1);word(N1);wait(T0,9@1,0,2) call=install(T0,8,N1,1)	handle=8@1
+waits-admission-3.5	fixture=waits do=signal(T1,0@1,4,1);word(N1);wait(T0,9@1,0,2);install(T0,8,N1,1) call=wait(T0,8@1,0,2)	err=PermissionDenied
+waits-admission-3.6	fixture=waits do=signal(T1,0@1,4,1);word(N1);wait(T0,9@1,0,2);install(T0,8,N1,1);wait(T0,8@1,0,2) call=word(N1)	word=4
+waits-admission-3.7	fixture=waits do=signal(T1,0@1,4,1);word(N1);wait(T0,9@1,0,2);install(T0,8,N1,1);wait(T0,8@1,0,2);word(N1) call=record(T0)	kind=none generation=0
+# waits-admission-4: src/waits/tests/admission.rs:126, 3 cases.
+# waits-admission-4 is replayed in part: its case is the call; the join, which forms no edge of the check of cycles, belongs to the lifecycle component of a later release.
+waits-admission-4.1	fixture=waits do=- call=install(T1,8,E0,1)	handle=8@1
+waits-admission-4.2	fixture=waits do=install(T1,8,E0,1) call=call(T1,8@1,13,17,0,2)	blocks
+waits-admission-4.3	fixture=waits do=install(T1,8,E0,1);call(T1,8@1,13,17,0,2) call=state(T1)	queued
+# waits-admission-5: src/waits/tests/admission.rs:145, 9 cases.
+waits-admission-5.1	fixture=waits do=- call=set_generation(T0,18446744073709551614)	ok
+waits-admission-5.2	fixture=waits do=set_generation(T0,18446744073709551614) call=wait(T0,0@1,0,1)	blocks
+waits-admission-5.3	fixture=waits do=set_generation(T0,18446744073709551614);wait(T0,0@1,0,1) call=record(T0)	kind=notification generation=18446744073709551615
+waits-admission-5.4	fixture=waits do=set_generation(T0,18446744073709551614);wait(T0,0@1,0,1);record(T0) call=signal(kernel,N0,1,2)	ok
+waits-admission-5.5	fixture=waits do=set_generation(T0,18446744073709551614);wait(T0,0@1,0,1);record(T0);signal(kernel,N0,1,2) call=result(T0)	ok bits=1
+waits-admission-5.6	fixture=waits do=set_generation(T0,18446744073709551614);wait(T0,0@1,0,1);record(T0);signal(kernel,N0,1,2);result(T0) call=wait(T0,0@1,0,3)	err=GenerationExhausted
+waits-admission-5.7	fixture=waits do=set_generation(T0,18446744073709551614);wait(T0,0@1,0,1);record(T0);signal(kernel,N0,1,2);result(T0);wait(T0,0@1,0,3) call=record(T0)	kind=none generation=18446744073709551615
+waits-admission-5.8	fixture=waits do=set_generation(T0,18446744073709551614);wait(T0,0@1,0,1);record(T0);signal(kernel,N0,1,2);result(T0);wait(T0,0@1,0,3);record(T0) call=word(N0)	word=0
+waits-admission-5.9	fixture=waits do=set_generation(T0,18446744073709551614);wait(T0,0@1,0,1);record(T0);signal(kernel,N0,1,2);result(T0);wait(T0,0@1,0,3);record(T0);word(N0) call=result(T0)	ok bits=1
+# waits-budgets-1: src/waits/tests/budgets.rs:67, 10 cases.
+waits-budgets-1.1	fixture=budget do=- call=run(T0,0)	ok
+waits-budgets-1.2	fixture=budget do=run(T0,0) call=call(T0,2@1,13,17,50,1)	blocks
+waits-budgets-1.3	fixture=budget do=run(T0,0);call(T0,2@1,13,17,50,1) call=state(T0)	queued
+waits-budgets-1.4	fixture=budget do=run(T0,0);call(T0,2@1,13,17,50,1);state(T0) call=source(T1)	source=none
+waits-budgets-1.5	fixture=budget do=run(T0,0);call(T0,2@1,13,17,50,1);state(T0);source(T1) call=class(T1)	class=background
+waits-budgets-1.6	fixture=budget do=run(T0,0);call(T0,2@1,13,17,50,1);state(T0);source(T1);class(T1) call=receive(T1,1@1,0,1)	ok reply=4@1 badge=9 words=[13, 17] transfer=0
+waits-budgets-1.7	fixture=budget do=run(T0,0);call(T0,2@1,13,17,50,1);state(T0);source(T1);class(T1);receive(T1,1@1,0,1) call=state(T0)	delivered
+waits-budgets-1.8	fixture=budget do=run(T0,0);call(T0,2@1,13,17,50,1);state(T0);source(T1);class(T1);receive(T1,1@1,0,1);state(T0) call=source(T1)	source=T0 depth=1
+waits-budgets-1.9	fixture=budget do=run(T0,0);call(T0,2@1,13,17,50,1);state(T0);source(T1);class(T1);receive(T1,1@1,0,1);state(T0);source(T1) call=class(T1)	class=control
+waits-budgets-1.10	fixture=budget do=run(T0,0);call(T0,2@1,13,17,50,1);state(T0);source(T1);class(T1);receive(T1,1@1,0,1);state(T0);source(T1);class(T1) call=source(T0)	source=none
+# waits-budgets-2: src/waits/tests/budgets.rs:92, 17 cases.
+waits-budgets-2.1	fixture=budget do=- call=run(T0,0)	ok
+waits-budgets-2.2	fixture=budget do=run(T0,0) call=call(T0,2@1,13,17,50,1)	blocks
+waits-budgets-2.3	fixture=budget do=run(T0,0);call(T0,2@1,13,17,50,1) call=receive(T1,1@1,0,1)	ok reply=4@1 badge=9 words=[13, 17] transfer=0
+waits-budgets-2.4	fixture=budget do=run(T0,0);call(T0,2@1,13,17,50,1);receive(T1,1@1,0,1) call=install(T2,8,E1,5)	handle=8@1
+waits-budgets-2.5	fixture=budget do=run(T0,0);call(T0,2@1,13,17,50,1);receive(T1,1@1,0,1);install(T2,8,E1,5) call=derive(T2,8@1,1,9,22)	handle=9@1
+waits-budgets-2.6	fixture=budget do=run(T0,0);call(T0,2@1,13,17,50,1);receive(T1,1@1,0,1);install(T2,8,E1,5);derive(T2,8@1,1,9,22) call=call(T2,9@1,2,2,0,2)	blocks
+waits-budgets-2.7	fixture=budget do=run(T0,0);call(T0,2@1,13,17,50,1);receive(T1,1@1,0,1);install(T2,8,E1,5);derive(T2,8@1,1,9,22);call(T2,9@1,2,2,0,2) call=state(T2)	queued
+waits-budgets-2.8	fixture=budget do=run(T0,0);call(T0,2@1,13,17,50,1);receive(T1,1@1,0,1);install(T2,8,E1,5);derive(T2,8@1,1,9,22);call(T2,9@1,2,2,0,2);state(T2) call=receive(T1,1@1,0,2)	err=ReplyPending
+waits-budgets-2.9	fixture=budget do=run(T0,0);call(T0,2@1,13,17,50,1);receive(T1,1@1,0,1);install(T2,8,E1,5);derive(T2,8@1,1,9,22);call(T2,9@1,2,2,0,2);state(T2);receive(T1,1@1,0,2) call=state(T2)	queued
+waits-budgets-2.10	fixture=budget do=run(T0,0);call(T0,2@1,13,17,50,1);receive(T1,1@1,0,1);install(T2,8,E1,5);derive(T2,8@1,1,9,22);call(T2,9@1,2,2,0,2);state(T2);receive(T1,1@1,0,2);state(T2) call=source(T1)	source=T0 depth=1
+waits-budgets-2.11	fixture=budget do=run(T0,0);call(T0,2@1,13,17,50,1);receive(T1,1@1,0,1);install(T2,8,E1,5);derive(T2,8@1,1,9,22);call(T2,9@1,2,2,0,2);state(T2);receive(T1,1@1,0,2);state(T2);source(T1) call=reply(T1,4@1,7,8,3)	ok
+waits-budgets-2.12	fixture=budget do=run(T0,0);call(T0,2@1,13,17,50,1);receive(T1,1@1,0,1);install(T2,8,E1,5);derive(T2,8@1,1,9,22);call(T2,9@1,2,2,0,2);state(T2);receive(T1,1@1,0,2);state(T2);source(T1);reply(T1,4@1,7,8,3) call=result(T0)	ok words=[7, 8]
+waits-budgets-2.13	fixture=budget do=run(T0,0);call(T0,2@1,13,17,50,1);receive(T1,1@1,0,1);install(T2,8,E1,5);derive(T2,8@1,1,9,22);call(T2,9@1,2,2,0,2);state(T2);receive(T1,1@1,0,2);state(T2);source(T1);reply(T1,4@1,7,8,3);result(T0) call=source(T1)	source=none
+waits-budgets-2.14	fixture=budget do=run(T0,0);call(T0,2@1,13,17,50,1);receive(T1,1@1,0,1);install(T2,8,E1,5);derive(T2,8@1,1,9,22);call(T2,9@1,2,2,0,2);state(T2);receive(T1,1@1,0,2);state(T2);source(T1);reply(T1,4@1,7,8,3);result(T0);source(T1) call=scheduled(T0)	ready
+waits-budgets-2.15	fixture=budget do=run(T0,0);call(T0,2@1,13,17,50,1);receive(T1,1@1,0,1);install(T2,8,E1,5);derive(T2,8@1,1,9,22);call(T2,9@1,2,2,0,2);state(T2);receive(T1,1@1,0,2);state(T2);source(T1);reply(T1,4@1,7,8,3);result(T0);source(T1);scheduled(T0) call=state(T2)	queued
+waits-budgets-2.16	fixture=budget do=run(T0,0);call(T0,2@1,13,17,50,1);receive(T1,1@1,0,1);install(T2,8,E1,5);derive(T2,8@1,1,9,22);call(T2,9@1,2,2,0,2);state(T2);receive(T1,1@1,0,2);state(T2);source(T1);reply(T1,4@1,7,8,3);result(T0);source(T1);scheduled(T0);state(T2) call=receive(T1,1@1,0,3)	ok reply=4@2 badge=22 words=[2, 2] transfer=0
+waits-budgets-2.17	fixture=budget do=run(T0,0);call(T0,2@1,13,17,50,1);receive(T1,1@1,0,1);install(T2,8,E1,5);derive(T2,8@1,1,9,22);call(T2,9@1,2,2,0,2);state(T2);receive(T1,1@1,0,2);state(T2);source(T1);reply(T1,4@1,7,8,3);result(T0);source(T1);scheduled(T0);state(T2);receive(T1,1@1,0,3) call=source(T1)	source=T2 depth=1
+# waits-budgets-3: src/waits/tests/budgets.rs:127, 33 cases.
+waits-budgets-3.1	fixture=budget do=- call=run(T0,0)	ok
+waits-budgets-3.2	fixture=budget do=run(T0,0) call=call(T0,2@1,13,17,50,1)	blocks
+waits-budgets-3.3	fixture=budget do=run(T0,0);call(T0,2@1,13,17,50,1) call=receive(T1,1@1,0,1)	ok reply=4@1 badge=9 words=[13, 17] transfer=0
+waits-budgets-3.4	fixture=budget do=run(T0,0);call(T0,2@1,13,17,50,1);receive(T1,1@1,0,1) call=reply(T1,4@1,1,2,7)	ok
+waits-budgets-3.5	fixture=budget do=run(T0,0);call(T0,2@1,13,17,50,1);receive(T1,1@1,0,1);reply(T1,4@1,1,2,7) call=budget(T0)	spent=7 remaining=13
+waits-budgets-3.6	fixture=budget do=run(T0,0);call(T0,2@1,13,17,50,1);receive(T1,1@1,0,1);reply(T1,4@1,1,2,7);budget(T0) call=budget(T1)	spent=0 remaining=10
+waits-budgets-3.7	fixture=budget do=run(T0,0);call(T0,2@1,13,17,50,1);receive(T1,1@1,0,1);reply(T1,4@1,1,2,7);budget(T0);budget(T1) call=source(T1)	source=none
+waits-budgets-3.8	fixture=budget do=run(T0,0);call(T0,2@1,13,17,50,1);receive(T1,1@1,0,1);reply(T1,4@1,1,2,7);budget(T0);budget(T1);source(T1) call=class(T1)	class=background
+waits-budgets-3.9	fixture=budget do=run(T0,0);call(T0,2@1,13,17,50,1);receive(T1,1@1,0,1);reply(T1,4@1,1,2,7);budget(T0);budget(T1);source(T1);class(T1) call=result(T0)	ok words=[1, 2]
+waits-budgets-3.10	fixture=budget do=run(T0,0);call(T0,2@1,13,17,50,1);receive(T1,1@1,0,1);reply(T1,4@1,1,2,7);budget(T0);budget(T1);source(T1);class(T1);result(T0) call=scheduled(T0)	ready
+waits-budgets-3.11	fixture=budget do=run(T0,0);call(T0,2@1,13,17,50,1);receive(T1,1@1,0,1) call=kill(T0,7)	settled
+waits-budgets-3.12	fixture=budget do=run(T0,0);call(T0,2@1,13,17,50,1);receive(T1,1@1,0,1);kill(T0,7) call=budget(T0)	spent=7 remaining=13
+waits-budgets-3.13	fixture=budget do=run(T0,0);call(T0,2@1,13,17,50,1);receive(T1,1@1,0,1);kill(T0,7);budget(T0) call=budget(T1)	spent=0 remaining=10
+waits-budgets-3.14	fixture=budget do=run(T0,0);call(T0,2@1,13,17,50,1);receive(T1,1@1,0,1);kill(T0,7);budget(T0);budget(T1) call=source(T1)	source=none
+waits-budgets-3.15	fixture=budget do=run(T0,0);call(T0,2@1,13,17,50,1);receive(T1,1@1,0,1);kill(T0,7);budget(T0);budget(T1);source(T1) call=class(T1)	class=background
+waits-budgets-3.16	fixture=budget do=run(T0,0);call(T0,2@1,13,17,50,1);receive(T1,1@1,0,1);kill(T0,7);budget(T0);budget(T1);source(T1);class(T1) call=result(T0)	none
+waits-budgets-3.17	fixture=budget do=run(T0,0);call(T0,2@1,13,17,50,1);receive(T1,1@1,0,1);kill(T0,7);budget(T0);budget(T1);source(T1);class(T1);result(T0) call=scheduled(T0)	blocked
+waits-budgets-3.18	fixture=budget do=run(T0,0);call(T0,2@1,13,17,50,1);receive(T1,1@1,0,1) call=kill(T1,7)	none
+waits-budgets-3.19	fixture=budget do=run(T0,0);call(T0,2@1,13,17,50,1);receive(T1,1@1,0,1);kill(T1,7) call=release(E1,7)	settled=T0
+waits-budgets-3.20	fixture=budget do=run(T0,0);call(T0,2@1,13,17,50,1);receive(T1,1@1,0,1);kill(T1,7);release(E1,7) call=budget(T0)	spent=7 remaining=13
+waits-budgets-3.21	fixture=budget do=run(T0,0);call(T0,2@1,13,17,50,1);receive(T1,1@1,0,1);kill(T1,7);release(E1,7);budget(T0) call=budget(T1)	spent=0 remaining=10
+waits-budgets-3.22	fixture=budget do=run(T0,0);call(T0,2@1,13,17,50,1);receive(T1,1@1,0,1);kill(T1,7);release(E1,7);budget(T0);budget(T1) call=source(T1)	source=none
+waits-budgets-3.23	fixture=budget do=run(T0,0);call(T0,2@1,13,17,50,1);receive(T1,1@1,0,1);kill(T1,7);release(E1,7);budget(T0);budget(T1);source(T1) call=class(T1)	class=background
+waits-budgets-3.24	fixture=budget do=run(T0,0);call(T0,2@1,13,17,50,1);receive(T1,1@1,0,1);kill(T1,7);release(E1,7);budget(T0);budget(T1);source(T1);class(T1) call=result(T0)	peer-closed
+waits-budgets-3.25	fixture=budget do=run(T0,0);call(T0,2@1,13,17,50,1);receive(T1,1@1,0,1);kill(T1,7);release(E1,7);budget(T0);budget(T1);source(T1);class(T1);result(T0) call=scheduled(T0)	ready
+waits-budgets-3.26	fixture=budget do=run(T0,0);call(T0,2@1,13,17,50,1);receive(T1,1@1,0,1) call=stop(7)	ok
+waits-budgets-3.27	fixture=budget do=run(T0,0);call(T0,2@1,13,17,50,1);receive(T1,1@1,0,1);stop(7) call=expire(50)	settled=T0
+waits-budgets-3.28	fixture=budget do=run(T0,0);call(T0,2@1,13,17,50,1);receive(T1,1@1,0,1);stop(7);expire(50) call=budget(T0)	spent=7 remaining=13
+waits-budgets-3.29	fixture=budget do=run(T0,0);call(T0,2@1,13,17,50,1);receive(T1,1@1,0,1);stop(7);expire(50);budget(T0) call=budget(T1)	spent=0 remaining=10
+waits-budgets-3.30	fixture=budget do=run(T0,0);call(T0,2@1,13,17,50,1);receive(T1,1@1,0,1);stop(7);expire(50);budget(T0);budget(T1) call=source(T1)	source=none
+waits-budgets-3.31	fixture=budget do=run(T0,0);call(T0,2@1,13,17,50,1);receive(T1,1@1,0,1);stop(7);expire(50);budget(T0);budget(T1);source(T1) call=class(T1)	class=background
+waits-budgets-3.32	fixture=budget do=run(T0,0);call(T0,2@1,13,17,50,1);receive(T1,1@1,0,1);stop(7);expire(50);budget(T0);budget(T1);source(T1);class(T1) call=result(T0)	timeout
+waits-budgets-3.33	fixture=budget do=run(T0,0);call(T0,2@1,13,17,50,1);receive(T1,1@1,0,1);stop(7);expire(50);budget(T0);budget(T1);source(T1);class(T1);result(T0) call=scheduled(T0)	ready
+# waits-budgets-4: src/waits/tests/budgets.rs:186, 18 cases.
+waits-budgets-4.1	fixture=budget do=- call=run(T0,0)	ok
+waits-budgets-4.2	fixture=budget do=run(T0,0) call=call(T0,2@1,13,17,50,1)	blocks
+waits-budgets-4.3	fixture=budget do=run(T0,0);call(T0,2@1,13,17,50,1) call=receive(T1,1@1,0,1)	ok reply=4@1 badge=9 words=[13, 17] transfer=0
+waits-budgets-4.4	fixture=budget do=run(T0,0);call(T0,2@1,13,17,50,1);receive(T1,1@1,0,1) call=call(T1,2@1,13,17,0,2)	blocks
+waits-budgets-4.5	fixture=budget do=run(T0,0);call(T0,2@1,13,17,50,1);receive(T1,1@1,0,1);call(T1,2@1,13,17,0,2) call=receive(T2,1@1,0,2)	ok reply=4@1 badge=9 words=[13, 17] transfer=0
+waits-budgets-4.6	fixture=budget do=run(T0,0);call(T0,2@1,13,17,50,1);receive(T1,1@1,0,1);call(T1,2@1,13,17,0,2);receive(T2,1@1,0,2) call=source(T2)	source=T0 depth=2
+waits-budgets-4.7	fixture=budget do=run(T0,0);call(T0,2@1,13,17,50,1);receive(T1,1@1,0,1);call(T1,2@1,13,17,0,2);receive(T2,1@1,0,2);source(T2) call=record(T1)	kind=call generation=1
+waits-budgets-4.8	fixture=budget do=run(T0,0);call(T0,2@1,13,17,50,1);receive(T1,1@1,0,1);call(T1,2@1,13,17,0,2);receive(T2,1@1,0,2);source(T2);record(T1) call=kill(T0,6)	settled
+waits-budgets-4.9	fixture=budget do=run(T0,0);call(T0,2@1,13,17,50,1);receive(T1,1@1,0,1);call(T1,2@1,13,17,0,2);receive(T2,1@1,0,2);source(T2);record(T1);kill(T0,6) call=source(T1)	source=none
+waits-budgets-4.10	fixture=budget do=run(T0,0);call(T0,2@1,13,17,50,1);receive(T1,1@1,0,1);call(T1,2@1,13,17,0,2);receive(T2,1@1,0,2);source(T2);record(T1);kill(T0,6);source(T1) call=source(T2)	source=none
+waits-budgets-4.11	fixture=budget do=run(T0,0);call(T0,2@1,13,17,50,1);receive(T1,1@1,0,1);call(T1,2@1,13,17,0,2);receive(T2,1@1,0,2);source(T2);record(T1);kill(T0,6);source(T1);source(T2) call=record(T1)	kind=call generation=1
+waits-budgets-4.12	fixture=budget do=run(T0,0);call(T0,2@1,13,17,50,1);receive(T1,1@1,0,1);call(T1,2@1,13,17,0,2);receive(T2,1@1,0,2);source(T2);record(T1);kill(T0,6);source(T1);source(T2);record(T1) call=result(T1)	none
+waits-budgets-4.13	fixture=budget do=run(T0,0);call(T0,2@1,13,17,50,1);receive(T1,1@1,0,1);call(T1,2@1,13,17,0,2);receive(T2,1@1,0,2);source(T2);record(T1);kill(T0,6);source(T1);source(T2);record(T1);result(T1) call=scheduled(T1)	blocked
+waits-budgets-4.14	fixture=budget do=run(T0,0);call(T0,2@1,13,17,50,1);receive(T1,1@1,0,1);call(T1,2@1,13,17,0,2);receive(T2,1@1,0,2);source(T2);record(T1);kill(T0,6);source(T1);source(T2);record(T1);result(T1);scheduled(T1) call=reply(T2,4@1,1,2,7)	ok
+waits-budgets-4.15	fixture=budget do=run(T0,0);call(T0,2@1,13,17,50,1);receive(T1,1@1,0,1);call(T1,2@1,13,17,0,2);receive(T2,1@1,0,2);source(T2);record(T1);kill(T0,6);source(T1);source(T2);record(T1);result(T1);scheduled(T1);reply(T2,4@1,1,2,7) call=result(T1)	ok words=[1, 2]
+waits-budgets-4.16	fixture=budget do=run(T0,0);call(T0,2@1,13,17,50,1);receive(T1,1@1,0,1);call(T1,2@1,13,17,0,2);receive(T2,1@1,0,2);source(T2);record(T1);kill(T0,6);source(T1);source(T2);record(T1);result(T1);scheduled(T1);reply(T2,4@1,1,2,7);result(T1) call=scheduled(T1)	ready
+waits-budgets-4.17	fixture=budget do=run(T0,0);call(T0,2@1,13,17,50,1);receive(T1,1@1,0,1);call(T1,2@1,13,17,0,2);receive(T2,1@1,0,2);source(T2);record(T1);kill(T0,6);source(T1);source(T2);record(T1);result(T1);scheduled(T1);reply(T2,4@1,1,2,7);result(T1);scheduled(T1) call=class(T1)	class=background
+waits-budgets-4.18	fixture=budget do=run(T0,0);call(T0,2@1,13,17,50,1);receive(T1,1@1,0,1);call(T1,2@1,13,17,0,2);receive(T2,1@1,0,2);source(T2);record(T1);kill(T0,6);source(T1);source(T2);record(T1);result(T1);scheduled(T1);reply(T2,4@1,1,2,7);result(T1);scheduled(T1);class(T1) call=source(T2)	source=none
+# waits-budgets-5: src/waits/tests/budgets.rs:217, 8 cases.
+waits-budgets-5.1	fixture=budget do=- call=run(T0,0)	ok
+waits-budgets-5.2	fixture=budget do=run(T0,0) call=call(T0,2@1,13,17,50,1)	blocks
+waits-budgets-5.3	fixture=budget do=run(T0,0);call(T0,2@1,13,17,50,1) call=receive(T1,1@1,0,1)	ok reply=4@1 badge=9 words=[13, 17] transfer=0
+waits-budgets-5.4	fixture=budget do=run(T0,0);call(T0,2@1,13,17,50,1);receive(T1,1@1,0,1) call=expire(50)	settled=T0
+waits-budgets-5.5	fixture=budget do=run(T0,0);call(T0,2@1,13,17,50,1);receive(T1,1@1,0,1);expire(50) call=budget(T0)	spent=50 remaining=0
+waits-budgets-5.6	fixture=budget do=run(T0,0);call(T0,2@1,13,17,50,1);receive(T1,1@1,0,1);expire(50);budget(T0) call=source(T1)	source=none
+waits-budgets-5.7	fixture=budget do=run(T0,0);call(T0,2@1,13,17,50,1);receive(T1,1@1,0,1);expire(50);budget(T0);source(T1) call=result(T0)	timeout
+waits-budgets-5.8	fixture=budget do=run(T0,0);call(T0,2@1,13,17,50,1);receive(T1,1@1,0,1);expire(50);budget(T0);source(T1);result(T0) call=scheduled(T0)	ready
+# waits-budgets-6: src/waits/tests/budgets.rs:233, 9 cases.
+waits-budgets-6.1	fixture=budget do=- call=run(T0,0)	ok
+waits-budgets-6.2	fixture=budget do=run(T0,0) call=call(T0,2@1,13,17,3,1)	blocks
+waits-budgets-6.3	fixture=budget do=run(T0,0);call(T0,2@1,13,17,3,1) call=receive(T1,1@1,0,1)	ok reply=4@1 badge=9 words=[13, 17] transfer=0
+waits-budgets-6.4	fixture=budget do=run(T0,0);call(T0,2@1,13,17,3,1);receive(T1,1@1,0,1) call=source(T1)	source=T0 depth=1
+waits-budgets-6.5	fixture=budget do=run(T0,0);call(T0,2@1,13,17,3,1);receive(T1,1@1,0,1);source(T1) call=expire(3)	settled=T0
+waits-budgets-6.6	fixture=budget do=run(T0,0);call(T0,2@1,13,17,3,1);receive(T1,1@1,0,1);source(T1);expire(3) call=result(T0)	timeout
+waits-budgets-6.7	fixture=budget do=run(T0,0);call(T0,2@1,13,17,3,1);receive(T1,1@1,0,1);source(T1);expire(3);result(T0) call=source(T1)	source=none
+waits-budgets-6.8	fixture=budget do=run(T0,0);call(T0,2@1,13,17,3,1);receive(T1,1@1,0,1);source(T1);expire(3);result(T0);source(T1) call=class(T1)	class=background
+waits-budgets-6.9	fixture=budget do=run(T0,0);call(T0,2@1,13,17,3,1);receive(T1,1@1,0,1);source(T1);expire(3);result(T0);source(T1);class(T1) call=scheduled(T0)	ready
+# waits-execution-1: src/waits/tests/execution.rs:25, 10 cases.
+# waits-execution-1 is replayed in part: its cases are the wait, its completion and the CPU time; the place of H in a run queue is the scheduler's.
+waits-execution-1.1	fixture=dispatch do=- call=run(H,1)	ok
+waits-execution-1.2	fixture=dispatch do=run(H,1) call=wait(H,0@1,0,3)	blocks
+waits-execution-1.3	fixture=dispatch do=run(H,1);wait(H,0@1,0,3) call=scheduled(H)	blocked
+waits-execution-1.4	fixture=dispatch do=run(H,1);wait(H,0@1,0,3);scheduled(H) call=cpu(H)	cpu=2
+waits-execution-1.5	fixture=dispatch do=run(H,1);wait(H,0@1,0,3);scheduled(H);cpu(H) call=run(Q,3)	ok
+waits-execution-1.6	fixture=dispatch do=run(H,1);wait(H,0@1,0,3);scheduled(H);cpu(H);run(Q,3) call=signal(kernel,N,7,4)	ok
+waits-execution-1.7	fixture=dispatch do=run(H,1);wait(H,0@1,0,3);scheduled(H);cpu(H);run(Q,3);signal(kernel,N,7,4) call=result(H)	ok bits=7
+waits-execution-1.8	fixture=dispatch do=run(H,1);wait(H,0@1,0,3);scheduled(H);cpu(H);run(Q,3);signal(kernel,N,7,4);result(H) call=registers(H)	x0=ok x1=7
+waits-execution-1.9	fixture=dispatch do=run(H,1);wait(H,0@1,0,3);scheduled(H);cpu(H);run(Q,3);signal(kernel,N,7,4);result(H);registers(H) call=scheduled(H)	ready
+waits-execution-1.10	fixture=dispatch do=run(H,1);wait(H,0@1,0,3);scheduled(H);cpu(H);run(Q,3);signal(kernel,N,7,4);result(H);registers(H);scheduled(H) call=cpu(H)	cpu=2
+# waits-lifecycle-1: src/waits/tests/lifecycle.rs:3, 28 cases.
+waits-lifecycle-1.1	fixture=waits do=- call=wait(T0,0@1,0,1)	blocks
+waits-lifecycle-1.2	fixture=waits do=wait(T0,0@1,0,1) call=signal(kernel,N0,1,2)	ok
+waits-lifecycle-1.3	fixture=waits do=wait(T0,0@1,0,1);signal(kernel,N0,1,2) call=result(T0)	ok bits=1
+waits-lifecycle-1.4	fixture=waits do=wait(T0,0@1,0,1);signal(kernel,N0,1,2);result(T0) call=record(T0)	kind=none generation=1
+waits-lifecycle-1.5	fixture=waits do=wait(T0,0@1,0,1);signal(kernel,N0,1,2);result(T0);record(T0) call=wait(T0,0@1,0,3)	blocks
+waits-lifecycle-1.6	fixture=waits do=wait(T0,0@1,0,1);signal(kernel,N0,1,2);result(T0);record(T0);wait(T0,0@1,0,3) call=record(T0)	kind=notification generation=2
+waits-lifecycle-1.7	fixture=waits do=wait(T0,0@1,0,1);signal(kernel,N0,1,2);result(T0);record(T0);wait(T0,0@1,0,3);record(T0) call=complete(T0,1,timeout)	none
+waits-lifecycle-1.8	fixture=waits do=wait(T0,0@1,0,1);signal(kernel,N0,1,2);result(T0);record(T0);wait(T0,0@1,0,3);record(T0);complete(T0,1,timeout) call=record(T0)	kind=notification generation=2
+waits-lifecycle-1.9	fixture=waits do=wait(T0,0@1,0,1);signal(kernel,N0,1,2);result(T0);record(T0);wait(T0,0@1,0,3);record(T0);complete(T0,1,timeout);record(T0) call=result(T0)	ok bits=1
+waits-lifecycle-1.10	fixture=waits do=wait(T0,0@1,0,1);signal(kernel,N0,1,2);result(T0);record(T0) call=sleep(T0,10,3)	blocks
+waits-lifecycle-1.11	fixture=waits do=wait(T0,0@1,0,1);signal(kernel,N0,1,2);result(T0);record(T0);sleep(T0,10,3) call=record(T0)	kind=sleep generation=2
+waits-lifecycle-1.12	fixture=waits do=wait(T0,0@1,0,1);signal(kernel,N0,1,2);result(T0);record(T0);sleep(T0,10,3);record(T0) call=complete(T0,1,timeout)	none
+waits-lifecycle-1.13	fixture=waits do=wait(T0,0@1,0,1);signal(kernel,N0,1,2);result(T0);record(T0);sleep(T0,10,3);record(T0);complete(T0,1,timeout) call=record(T0)	kind=sleep generation=2
+waits-lifecycle-1.14	fixture=waits do=wait(T0,0@1,0,1);signal(kernel,N0,1,2);result(T0);record(T0);sleep(T0,10,3);record(T0);complete(T0,1,timeout);record(T0) call=result(T0)	ok bits=1
+waits-lifecycle-1.15	fixture=waits do=- call=sleep(T0,2,1)	blocks
+waits-lifecycle-1.16	fixture=waits do=sleep(T0,2,1) call=expire(2)	settled=T0
+waits-lifecycle-1.17	fixture=waits do=sleep(T0,2,1);expire(2) call=result(T0)	ok
+waits-lifecycle-1.18	fixture=waits do=sleep(T0,2,1);expire(2);result(T0) call=record(T0)	kind=none generation=1
+waits-lifecycle-1.19	fixture=waits do=sleep(T0,2,1);expire(2);result(T0);record(T0) call=wait(T0,0@1,0,3)	blocks
+waits-lifecycle-1.20	fixture=waits do=sleep(T0,2,1);expire(2);result(T0);record(T0);wait(T0,0@1,0,3) call=record(T0)	kind=notification generation=2
+waits-lifecycle-1.21	fixture=waits do=sleep(T0,2,1);expire(2);result(T0);record(T0);wait(T0,0@1,0,3);record(T0) call=complete(T0,1,timeout)	none
+waits-lifecycle-1.22	fixture=waits do=sleep(T0,2,1);expire(2);result(T0);record(T0);wait(T0,0@1,0,3);record(T0);complete(T0,1,timeout) call=record(T0)	kind=notification generation=2
+waits-lifecycle-1.23	fixture=waits do=sleep(T0,2,1);expire(2);result(T0);record(T0);wait(T0,0@1,0,3);record(T0);complete(T0,1,timeout);record(T0) call=result(T0)	ok
+waits-lifecycle-1.24	fixture=waits do=sleep(T0,2,1);expire(2);result(T0);record(T0) call=sleep(T0,10,3)	blocks
+waits-lifecycle-1.25	fixture=waits do=sleep(T0,2,1);expire(2);result(T0);record(T0);sleep(T0,10,3) call=record(T0)	kind=sleep generation=2
+waits-lifecycle-1.26	fixture=waits do=sleep(T0,2,1);expire(2);result(T0);record(T0);sleep(T0,10,3);record(T0) call=complete(T0,1,timeout)	none
+waits-lifecycle-1.27	fixture=waits do=sleep(T0,2,1);expire(2);result(T0);record(T0);sleep(T0,10,3);record(T0);complete(T0,1,timeout) call=record(T0)	kind=sleep generation=2
+waits-lifecycle-1.28	fixture=waits do=sleep(T0,2,1);expire(2);result(T0);record(T0);sleep(T0,10,3);record(T0);complete(T0,1,timeout);record(T0) call=result(T0)	ok
+# waits-lifecycle-2: src/waits/tests/lifecycle.rs:28, 21 cases.
+waits-lifecycle-2.1	fixture=waits do=- call=wait(T0,0@1,10,1)	blocks
+waits-lifecycle-2.2	fixture=waits do=wait(T0,0@1,10,1) call=expire(10)	settled=T0
+waits-lifecycle-2.3	fixture=waits do=wait(T0,0@1,10,1);expire(10) call=result(T0)	timeout
+waits-lifecycle-2.4	fixture=waits do=wait(T0,0@1,10,1);expire(10);result(T0) call=kill(T0,10)	none
+waits-lifecycle-2.5	fixture=waits do=wait(T0,0@1,10,1);expire(10);result(T0);kill(T0,10) call=result(T0)	timeout
+waits-lifecycle-2.6	fixture=waits do=wait(T0,0@1,10,1);expire(10);result(T0);kill(T0,10);result(T0) call=complete(T0,1,peer-closed)	none
+waits-lifecycle-2.7	fixture=waits do=wait(T0,0@1,10,1);expire(10);result(T0);kill(T0,10);result(T0);complete(T0,1,peer-closed) call=result(T0)	timeout
+waits-lifecycle-2.8	fixture=waits do=- call=call(T0,2@1,13,17,10,1)	blocks
+waits-lifecycle-2.9	fixture=waits do=call(T0,2@1,13,17,10,1) call=expire(10)	settled=T0
+waits-lifecycle-2.10	fixture=waits do=call(T0,2@1,13,17,10,1);expire(10) call=result(T0)	timeout
+waits-lifecycle-2.11	fixture=waits do=call(T0,2@1,13,17,10,1);expire(10);result(T0) call=kill(T0,10)	none
+waits-lifecycle-2.12	fixture=waits do=call(T0,2@1,13,17,10,1);expire(10);result(T0);kill(T0,10) call=result(T0)	timeout
+waits-lifecycle-2.13	fixture=waits do=call(T0,2@1,13,17,10,1);expire(10);result(T0);kill(T0,10);result(T0) call=complete(T0,1,peer-closed)	none
+waits-lifecycle-2.14	fixture=waits do=call(T0,2@1,13,17,10,1);expire(10);result(T0);kill(T0,10);result(T0);complete(T0,1,peer-closed) call=result(T0)	timeout
+waits-lifecycle-2.15	fixture=waits do=- call=receive(T0,1@1,10,1)	blocks
+waits-lifecycle-2.16	fixture=waits do=receive(T0,1@1,10,1) call=expire(10)	settled=T0
+waits-lifecycle-2.17	fixture=waits do=receive(T0,1@1,10,1);expire(10) call=result(T0)	timeout
+waits-lifecycle-2.18	fixture=waits do=receive(T0,1@1,10,1);expire(10);result(T0) call=kill(T0,10)	none
+waits-lifecycle-2.19	fixture=waits do=receive(T0,1@1,10,1);expire(10);result(T0);kill(T0,10) call=result(T0)	timeout
+waits-lifecycle-2.20	fixture=waits do=receive(T0,1@1,10,1);expire(10);result(T0);kill(T0,10);result(T0) call=complete(T0,1,peer-closed)	none
+waits-lifecycle-2.21	fixture=waits do=receive(T0,1@1,10,1);expire(10);result(T0);kill(T0,10);result(T0);complete(T0,1,peer-closed) call=result(T0)	timeout
+# waits-lifecycle-3: src/waits/tests/lifecycle.rs:53, 8 cases.
+waits-lifecycle-3.1	fixture=waits do=- call=wait(T0,0@1,0,1)	blocks
+waits-lifecycle-3.2	fixture=waits do=wait(T0,0@1,0,1) call=signal(kernel,N0,1,2)	ok
+waits-lifecycle-3.3	fixture=waits do=wait(T0,0@1,0,1);signal(kernel,N0,1,2) call=result(T0)	ok bits=1
+waits-lifecycle-3.4	fixture=waits do=wait(T0,0@1,0,1);signal(kernel,N0,1,2);result(T0) call=word(N0)	word=0
+waits-lifecycle-3.5	fixture=waits do=wait(T0,0@1,0,1);signal(kernel,N0,1,2);result(T0);word(N0) call=signal(kernel,N0,8,3)	ok
+waits-lifecycle-3.6	fixture=waits do=wait(T0,0@1,0,1);signal(kernel,N0,1,2);result(T0);word(N0);signal(kernel,N0,8,3) call=word(N0)	word=8
+waits-lifecycle-3.7	fixture=waits do=wait(T0,0@1,0,1);signal(kernel,N0,1,2);result(T0);word(N0);signal(kernel,N0,8,3);word(N0) call=result(T0)	ok bits=1
+waits-lifecycle-3.8	fixture=waits do=wait(T0,0@1,0,1);signal(kernel,N0,1,2);result(T0);word(N0);signal(kernel,N0,8,3);word(N0);result(T0) call=wait(T0,0@1,0,4)	ok bits=8
+# waits-lifecycle-4: src/waits/tests/lifecycle.rs:82, 7 cases.
+waits-lifecycle-4.1	fixture=waits do=- call=wait(T0,0@1,0,1)	blocks
+waits-lifecycle-4.2	fixture=waits do=wait(T0,0@1,0,1) call=queues(N0)	waiters=T0 direct=T0
+waits-lifecycle-4.3	fixture=waits do=wait(T0,0@1,0,1);queues(N0) call=kill(T0,2)	settled
+waits-lifecycle-4.4	fixture=waits do=wait(T0,0@1,0,1);queues(N0);kill(T0,2) call=queues(N0)	waiters=- direct=-
+waits-lifecycle-4.5	fixture=waits do=wait(T0,0@1,0,1);queues(N0);kill(T0,2);queues(N0) call=result(T0)	none
+waits-lifecycle-4.6	fixture=waits do=wait(T0,0@1,0,1);queues(N0);kill(T0,2);queues(N0);result(T0) call=record(T0)	kind=none generation=1
+waits-lifecycle-4.7	fixture=waits do=wait(T0,0@1,0,1);queues(N0);kill(T0,2);queues(N0);result(T0);record(T0) call=scheduled(T0)	blocked
+# waits-lifecycle-6: src/waits/tests/lifecycle.rs:158, 6 cases.
+waits-lifecycle-6.1	fixture=waits do=- call=call(T0,2@1,13,17,10,1)	blocks
+waits-lifecycle-6.2	fixture=waits do=call(T0,2@1,13,17,10,1) call=receive(T1,1@1,0,2)	ok reply=4@1 badge=9 words=[13, 17] transfer=0
+waits-lifecycle-6.3	fixture=waits do=call(T0,2@1,13,17,10,1);receive(T1,1@1,0,2) call=expire(10)	settled=T0
+waits-lifecycle-6.4	fixture=waits do=call(T0,2@1,13,17,10,1);receive(T1,1@1,0,2);expire(10) call=result(T0)	timeout
+waits-lifecycle-6.5	fixture=waits do=call(T0,2@1,13,17,10,1);receive(T1,1@1,0,2);expire(10);result(T0) call=reply(T1,4@1,3,4,10)	err=ReplyGone
+waits-lifecycle-6.6	fixture=waits do=call(T0,2@1,13,17,10,1);receive(T1,1@1,0,2);expire(10);result(T0);reply(T1,4@1,3,4,10) call=result(T0)	timeout
+# waits-lifecycle-7: src/waits/tests/lifecycle.rs:233, 12 cases.
+waits-lifecycle-7.1	fixture=waits do=- call=call(T0,2@1,13,17,10,1)	blocks
+waits-lifecycle-7.2	fixture=waits do=call(T0,2@1,13,17,10,1) call=receive(T1,1@1,0,2)	ok reply=4@1 badge=9 words=[13, 17] transfer=0
+waits-lifecycle-7.3	fixture=waits do=call(T0,2@1,13,17,10,1);receive(T1,1@1,0,2) call=signal(kernel,N2,1,3)	ok
+waits-lifecycle-7.4	fixture=waits do=call(T0,2@1,13,17,10,1);receive(T1,1@1,0,2);signal(kernel,N2,1,3) call=state(T0)	delivered
+waits-lifecycle-7.5	fixture=waits do=call(T0,2@1,13,17,10,1);receive(T1,1@1,0,2);signal(kernel,N2,1,3);state(T0) call=reply(T1,0@0,3,4,3)	err=StaleHandle
+waits-lifecycle-7.6	fixture=waits do=call(T0,2@1,13,17,10,1);receive(T1,1@1,0,2);signal(kernel,N2,1,3);state(T0);reply(T1,0@0,3,4,3) call=reply(T2,4@1,3,4,3)	err=NoCapability
+waits-lifecycle-7.7	fixture=waits do=call(T0,2@1,13,17,10,1);receive(T1,1@1,0,2);signal(kernel,N2,1,3);state(T0);reply(T1,0@0,3,4,3);reply(T2,4@1,3,4,3) call=state(T0)	delivered
+waits-lifecycle-7.8	fixture=waits do=call(T0,2@1,13,17,10,1);receive(T1,1@1,0,2);signal(kernel,N2,1,3);state(T0);reply(T1,0@0,3,4,3);reply(T2,4@1,3,4,3);state(T0) call=result(T0)	none
+waits-lifecycle-7.9	fixture=waits do=call(T0,2@1,13,17,10,1);receive(T1,1@1,0,2);signal(kernel,N2,1,3);state(T0);reply(T1,0@0,3,4,3);reply(T2,4@1,3,4,3);state(T0);result(T0) call=reply(T1,4@1,3,4,4)	ok
+waits-lifecycle-7.10	fixture=waits do=call(T0,2@1,13,17,10,1);receive(T1,1@1,0,2);signal(kernel,N2,1,3);state(T0);reply(T1,0@0,3,4,3);reply(T2,4@1,3,4,3);state(T0);result(T0);reply(T1,4@1,3,4,4) call=result(T0)	ok words=[3, 4]
+waits-lifecycle-7.11	fixture=waits do=call(T0,2@1,13,17,10,1);receive(T1,1@1,0,2);signal(kernel,N2,1,3);state(T0);reply(T1,0@0,3,4,3);reply(T2,4@1,3,4,3);state(T0);result(T0);reply(T1,4@1,3,4,4);result(T0) call=reply(T1,4@1,5,6,4)	err=NoCapability
+waits-lifecycle-7.12	fixture=waits do=call(T0,2@1,13,17,10,1);receive(T1,1@1,0,2);signal(kernel,N2,1,3);state(T0);reply(T1,0@0,3,4,3);reply(T2,4@1,3,4,3);state(T0);result(T0);reply(T1,4@1,3,4,4);result(T0);reply(T1,4@1,5,6,4) call=result(T0)	ok words=[3, 4]
+# waits-reuse-1: src/waits/tests/reuse.rs:3, 14 cases.
+waits-reuse-1.1	fixture=waits do=- call=wait(T0,0@1,0,1)	blocks
+waits-reuse-1.2	fixture=waits do=wait(T0,0@1,0,1) call=kill(T0,2)	settled
+waits-reuse-1.3	fixture=waits do=wait(T0,0@1,0,1);kill(T0,2) call=release(E0,2)	settled=-
+waits-reuse-1.4	fixture=waits do=wait(T0,0@1,0,1);kill(T0,2);release(E0,2) call=release(N0,2)	settled=-
+waits-reuse-1.5	fixture=waits do=wait(T0,0@1,0,1);kill(T0,2);release(E0,2);release(N0,2) call=reap(T0,2)	ok
+waits-reuse-1.6	fixture=waits do=wait(T0,0@1,0,1);kill(T0,2);release(E0,2);release(N0,2);reap(T0,2) call=respawn(T0)	ok
+waits-reuse-1.7	fixture=waits do=wait(T0,0@1,0,1);kill(T0,2);release(E0,2);release(N0,2);reap(T0,2);respawn(T0) call=record(2:1:2)	kind=none generation=0
+waits-reuse-1.8	fixture=waits do=wait(T0,0@1,0,1);kill(T0,2);release(E0,2);release(N0,2);reap(T0,2);respawn(T0);record(2:1:2) call=add_endpoint(2:1:2)	object=3:0:2
+waits-reuse-1.9	fixture=waits do=wait(T0,0@1,0,1);kill(T0,2);release(E0,2);release(N0,2);reap(T0,2);respawn(T0);record(2:1:2);add_endpoint(2:1:2) call=install(2:1:2,0,3:0:2,2)	handle=0@1
+waits-reuse-1.10	fixture=waits do=wait(T0,0@1,0,1);kill(T0,2);release(E0,2);release(N0,2);reap(T0,2);respawn(T0);record(2:1:2);add_endpoint(2:1:2);install(2:1:2,0,3:0:2,2) call=receive(2:1:2,0@1,0,3)	blocks
+waits-reuse-1.11	fixture=waits do=wait(T0,0@1,0,1);kill(T0,2);release(E0,2);release(N0,2);reap(T0,2);respawn(T0);record(2:1:2);add_endpoint(2:1:2);install(2:1:2,0,3:0:2,2);receive(2:1:2,0@1,0,3) call=complete(2:1:1,1,timeout)	err=StaleReference
+waits-reuse-1.12	fixture=waits do=wait(T0,0@1,0,1);kill(T0,2);release(E0,2);release(N0,2);reap(T0,2);respawn(T0);record(2:1:2);add_endpoint(2:1:2);install(2:1:2,0,3:0:2,2);receive(2:1:2,0@1,0,3);complete(2:1:1,1,timeout) call=cancel(2:1:1)	err=StaleReference
+waits-reuse-1.13	fixture=waits do=wait(T0,0@1,0,1);kill(T0,2);release(E0,2);release(N0,2);reap(T0,2);respawn(T0);record(2:1:2);add_endpoint(2:1:2);install(2:1:2,0,3:0:2,2);receive(2:1:2,0@1,0,3);complete(2:1:1,1,timeout);cancel(2:1:1) call=record(2:1:2)	kind=receive generation=1
+waits-reuse-1.14	fixture=waits do=wait(T0,0@1,0,1);kill(T0,2);release(E0,2);release(N0,2);reap(T0,2);respawn(T0);record(2:1:2);add_endpoint(2:1:2);install(2:1:2,0,3:0:2,2);receive(2:1:2,0@1,0,3);complete(2:1:1,1,timeout);cancel(2:1:1);record(2:1:2) call=result(2:1:2)	none
+# waits-transfers-1: src/waits/tests/transfers.rs:56, 38 cases.
+waits-transfers-1.1	fixture=transfer do=- call=receive(T1,1@1,0,0)	blocks
+waits-transfers-1.2	fixture=transfer do=receive(T1,1@1,0,0) call=received(T1)	none
+waits-transfers-1.3	fixture=transfer do=receive(T1,1@1,0,0);received(T1) call=call(T0,7@1,19,23,50,0,6@1,1,copy)	blocks
+waits-transfers-1.4	fixture=transfer do=receive(T1,1@1,0,0);received(T1);call(T0,7@1,19,23,50,0,6@1,1,copy) call=received(T1)	ok reply=4@1 badge=17 words=[19, 23] transfer=5@1
+waits-transfers-1.5	fixture=transfer do=receive(T1,1@1,0,0);received(T1);call(T0,7@1,19,23,50,0,6@1,1,copy);received(T1) call=lookup(T1,5@1,2:3:1,1)	ok
+waits-transfers-1.6	fixture=transfer do=receive(T1,1@1,0,0);received(T1);call(T0,7@1,19,23,50,0,6@1,1,copy);received(T1);lookup(T1,5@1,2:3:1,1) call=lookup(T1,5@1,2:3:1,2)	err=PermissionDenied
+waits-transfers-1.7	fixture=transfer do=receive(T1,1@1,0,0);received(T1);call(T0,7@1,19,23,50,0,6@1,1,copy);received(T1);lookup(T1,5@1,2:3:1,1);lookup(T1,5@1,2:3:1,2) call=lookup(T0,6@1,2:3:1,1)	ok
+waits-transfers-1.8	fixture=transfer do=receive(T1,1@1,0,0);received(T1);call(T0,7@1,19,23,50,0,6@1,1,copy);received(T1);lookup(T1,5@1,2:3:1,1);lookup(T1,5@1,2:3:1,2);lookup(T0,6@1,2:3:1,1) call=expire(50)	settled=T0
+waits-transfers-1.9	fixture=transfer do=receive(T1,1@1,0,0);received(T1);call(T0,7@1,19,23,50,0,6@1,1,copy);received(T1);lookup(T1,5@1,2:3:1,1);lookup(T1,5@1,2:3:1,2);lookup(T0,6@1,2:3:1,1);expire(50) call=result(T0)	timeout
+waits-transfers-1.10	fixture=transfer do=receive(T1,1@1,0,0);received(T1);call(T0,7@1,19,23,50,0,6@1,1,copy);received(T1);lookup(T1,5@1,2:3:1,1);lookup(T1,5@1,2:3:1,2);lookup(T0,6@1,2:3:1,1);expire(50);result(T0) call=lookup(T1,5@1,2:3:1,1)	ok
+waits-transfers-1.11	fixture=transfer do=- call=call(T0,7@1,19,23,50,0,6@1,1,copy)	blocks
+waits-transfers-1.12	fixture=transfer do=call(T0,7@1,19,23,50,0,6@1,1,copy) call=received(T1)	none
+waits-transfers-1.13	fixture=transfer do=call(T0,7@1,19,23,50,0,6@1,1,copy);received(T1) call=lookup(T1,5@1,2:3:1,1)	err=NoCapability
+waits-transfers-1.14	fixture=transfer do=call(T0,7@1,19,23,50,0,6@1,1,copy);received(T1);lookup(T1,5@1,2:3:1,1) call=receive(T1,1@1,0,1)	ok reply=4@1 badge=17 words=[19, 23] transfer=5@1
+waits-transfers-1.15	fixture=transfer do=call(T0,7@1,19,23,50,0,6@1,1,copy);received(T1);lookup(T1,5@1,2:3:1,1);receive(T1,1@1,0,1) call=lookup(T1,5@1,2:3:1,1)	ok
+waits-transfers-1.16	fixture=transfer do=call(T0,7@1,19,23,50,0,6@1,1,copy);received(T1);lookup(T1,5@1,2:3:1,1);receive(T1,1@1,0,1);lookup(T1,5@1,2:3:1,1) call=lookup(T1,5@1,2:3:1,2)	err=PermissionDenied
+waits-transfers-1.17	fixture=transfer do=call(T0,7@1,19,23,50,0,6@1,1,copy);received(T1);lookup(T1,5@1,2:3:1,1);receive(T1,1@1,0,1);lookup(T1,5@1,2:3:1,1);lookup(T1,5@1,2:3:1,2) call=lookup(T0,6@1,2:3:1,1)	ok
+waits-transfers-1.18	fixture=transfer do=call(T0,7@1,19,23,50,0,6@1,1,copy);received(T1);lookup(T1,5@1,2:3:1,1);receive(T1,1@1,0,1);lookup(T1,5@1,2:3:1,1);lookup(T1,5@1,2:3:1,2);lookup(T0,6@1,2:3:1,1) call=expire(50)	settled=T0
+waits-transfers-1.19	fixture=transfer do=call(T0,7@1,19,23,50,0,6@1,1,copy);received(T1);lookup(T1,5@1,2:3:1,1);receive(T1,1@1,0,1);lookup(T1,5@1,2:3:1,1);lookup(T1,5@1,2:3:1,2);lookup(T0,6@1,2:3:1,1);expire(50) call=result(T0)	timeout
+waits-transfers-1.20	fixture=transfer do=call(T0,7@1,19,23,50,0,6@1,1,copy);received(T1);lookup(T1,5@1,2:3:1,1);receive(T1,1@1,0,1);lookup(T1,5@1,2:3:1,1);lookup(T1,5@1,2:3:1,2);lookup(T0,6@1,2:3:1,1);expire(50);result(T0) call=lookup(T1,5@1,2:3:1,1)	ok
+waits-transfers-1.21	fixture=transfer do=receive(T1,1@1,0,0);received(T1) call=call(T0,7@1,19,23,50,0,6@1,1,move)	blocks
+waits-transfers-1.22	fixture=transfer do=receive(T1,1@1,0,0);received(T1);call(T0,7@1,19,23,50,0,6@1,1,move) call=received(T1)	ok reply=4@1 badge=17 words=[19, 23] transfer=5@1
+waits-transfers-1.23	fixture=transfer do=receive(T1,1@1,0,0);received(T1);call(T0,7@1,19,23,50,0,6@1,1,move);received(T1) call=lookup(T1,5@1,2:3:1,1)	ok
+waits-transfers-1.24	fixture=transfer do=receive(T1,1@1,0,0);received(T1);call(T0,7@1,19,23,50,0,6@1,1,move);received(T1);lookup(T1,5@1,2:3:1,1) call=lookup(T1,5@1,2:3:1,2)	err=PermissionDenied
+waits-transfers-1.25	fixture=transfer do=receive(T1,1@1,0,0);received(T1);call(T0,7@1,19,23,50,0,6@1,1,move);received(T1);lookup(T1,5@1,2:3:1,1);lookup(T1,5@1,2:3:1,2) call=lookup(T0,6@1,2:3:1,1)	err=NoCapability
+waits-transfers-1.26	fixture=transfer do=receive(T1,1@1,0,0);received(T1);call(T0,7@1,19,23,50,0,6@1,1,move);received(T1);lookup(T1,5@1,2:3:1,1);lookup(T1,5@1,2:3:1,2);lookup(T0,6@1,2:3:1,1) call=expire(50)	settled=T0
+waits-transfers-1.27	fixture=transfer do=receive(T1,1@1,0,0);received(T1);call(T0,7@1,19,23,50,0,6@1,1,move);received(T1);lookup(T1,5@1,2:3:1,1);lookup(T1,5@1,2:3:1,2);lookup(T0,6@1,2:3:1,1);expire(50) call=result(T0)	timeout
+waits-transfers-1.28	fixture=transfer do=receive(T1,1@1,0,0);received(T1);call(T0,7@1,19,23,50,0,6@1,1,move);received(T1);lookup(T1,5@1,2:3:1,1);lookup(T1,5@1,2:3:1,2);lookup(T0,6@1,2:3:1,1);expire(50);result(T0) call=lookup(T1,5@1,2:3:1,1)	ok
+waits-transfers-1.29	fixture=transfer do=- call=call(T0,7@1,19,23,50,0,6@1,1,move)	blocks
+waits-transfers-1.30	fixture=transfer do=call(T0,7@1,19,23,50,0,6@1,1,move) call=received(T1)	none
+waits-transfers-1.31	fixture=transfer do=call(T0,7@1,19,23,50,0,6@1,1,move);received(T1) call=lookup(T1,5@1,2:3:1,1)	err=NoCapability
+waits-transfers-1.32	fixture=transfer do=call(T0,7@1,19,23,50,0,6@1,1,move);received(T1);lookup(T1,5@1,2:3:1,1) call=receive(T1,1@1,0,1)	ok reply=4@1 badge=17 words=[19, 23] transfer=5@1
+waits-transfers-1.33	fixture=transfer do=call(T0,7@1,19,23,50,0,6@1,1,move);received(T1);lookup(T1,5@1,2:3:1,1);receive(T1,1@1,0,1) call=lookup(T1,5@1,2:3:1,1)	ok
+waits-transfers-1.34	fixture=transfer do=call(T0,7@1,19,23,50,0,6@1,1,move);received(T1);lookup(T1,5@1,2:3:1,1);receive(T1,1@1,0,1);lookup(T1,5@1,2:3:1,1) call=lookup(T1,5@1,2:3:1,2)	err=PermissionDenied
+waits-transfers-1.35	fixture=transfer do=call(T0,7@1,19,23,50,0,6@1,1,move);received(T1);lookup(T1,5@1,2:3:1,1);receive(T1,1@1,0,1);lookup(T1,5@1,2:3:1,1);lookup(T1,5@1,2:3:1,2) call=lookup(T0,6@1,2:3:1,1)	err=NoCapability
+waits-transfers-1.36	fixture=transfer do=call(T0,7@1,19,23,50,0,6@1,1,move);received(T1);lookup(T1,5@1,2:3:1,1);receive(T1,1@1,0,1);lookup(T1,5@1,2:3:1,1);lookup(T1,5@1,2:3:1,2);lookup(T0,6@1,2:3:1,1) call=expire(50)	settled=T0
+waits-transfers-1.37	fixture=transfer do=call(T0,7@1,19,23,50,0,6@1,1,move);received(T1);lookup(T1,5@1,2:3:1,1);receive(T1,1@1,0,1);lookup(T1,5@1,2:3:1,1);lookup(T1,5@1,2:3:1,2);lookup(T0,6@1,2:3:1,1);expire(50) call=result(T0)	timeout
+waits-transfers-1.38	fixture=transfer do=call(T0,7@1,19,23,50,0,6@1,1,move);received(T1);lookup(T1,5@1,2:3:1,1);receive(T1,1@1,0,1);lookup(T1,5@1,2:3:1,1);lookup(T1,5@1,2:3:1,2);lookup(T0,6@1,2:3:1,1);expire(50);result(T0) call=lookup(T1,5@1,2:3:1,1)	ok
+# waits-transfers-3: src/waits/tests/transfers.rs:165, 52 cases.
+waits-transfers-3.1	fixture=transfer do=- call=install(T2,8,2:3:1,15)	handle=8@1
+waits-transfers-3.2	fixture=transfer do=install(T2,8,2:3:1,15) call=send(T2,8@1,15,T0,8)	handle=8@1
+waits-transfers-3.3	fixture=transfer do=install(T2,8,2:3:1,15);send(T2,8@1,15,T0,8) call=call(T0,7@1,19,23,20,0,8@1,1,move)	blocks
+waits-transfers-3.4	fixture=transfer do=install(T2,8,2:3:1,15);send(T2,8@1,15,T0,8);call(T0,7@1,19,23,20,0,8@1,1,move) call=expire(20)	settled=T0
+waits-transfers-3.5	fixture=transfer do=install(T2,8,2:3:1,15);send(T2,8@1,15,T0,8);call(T0,7@1,19,23,20,0,8@1,1,move);expire(20) call=result(T0)	timeout
+waits-transfers-3.6	fixture=transfer do=install(T2,8,2:3:1,15);send(T2,8@1,15,T0,8);call(T0,7@1,19,23,20,0,8@1,1,move);expire(20);result(T0) call=lookup(T0,8@1,2:3:1,1)	ok
+waits-transfers-3.7	fixture=transfer do=install(T2,8,2:3:1,15);send(T2,8@1,15,T0,8);call(T0,7@1,19,23,20,0,8@1,1,move);expire(20);result(T0);lookup(T0,8@1,2:3:1,1) call=lookup(T1,5@1,2:3:1,1)	err=NoCapability
+waits-transfers-3.8	fixture=transfer do=install(T2,8,2:3:1,15);send(T2,8@1,15,T0,8);call(T0,7@1,19,23,20,0,8@1,1,move) call=kill(T0,5)	settled
+waits-transfers-3.9	fixture=transfer do=install(T2,8,2:3:1,15);send(T2,8@1,15,T0,8);call(T0,7@1,19,23,20,0,8@1,1,move);kill(T0,5) call=result(T0)	none
+waits-transfers-3.10	fixture=transfer do=install(T2,8,2:3:1,15);send(T2,8@1,15,T0,8);call(T0,7@1,19,23,20,0,8@1,1,move);kill(T0,5);result(T0) call=release(E0,5)	settled=-
+waits-transfers-3.11	fixture=transfer do=install(T2,8,2:3:1,15);send(T2,8@1,15,T0,8);call(T0,7@1,19,23,20,0,8@1,1,move);kill(T0,5);result(T0);release(E0,5) call=release(N0,5)	settled=-
+waits-transfers-3.12	fixture=transfer do=install(T2,8,2:3:1,15);send(T2,8@1,15,T0,8);call(T0,7@1,19,23,20,0,8@1,1,move);kill(T0,5);result(T0);release(E0,5);release(N0,5) call=reap(T0,5)	ok
+waits-transfers-3.13	fixture=transfer do=install(T2,8,2:3:1,15);send(T2,8@1,15,T0,8);call(T0,7@1,19,23,20,0,8@1,1,move);kill(T0,5);result(T0);release(E0,5);release(N0,5);reap(T0,5) call=lookup(T0,8@1,2:3:1,1)	err=NoCapability
+waits-transfers-3.14	fixture=transfer do=install(T2,8,2:3:1,15);send(T2,8@1,15,T0,8);call(T0,7@1,19,23,20,0,8@1,1,move);kill(T0,5);result(T0);release(E0,5);release(N0,5);reap(T0,5);lookup(T0,8@1,2:3:1,1) call=lookup(T1,5@1,2:3:1,1)	err=NoCapability
+waits-transfers-3.15	fixture=transfer do=install(T2,8,2:3:1,15);send(T2,8@1,15,T0,8);call(T0,7@1,19,23,20,0,8@1,1,move) call=kill(T1,5)	none
+waits-transfers-3.16	fixture=transfer do=install(T2,8,2:3:1,15);send(T2,8@1,15,T0,8);call(T0,7@1,19,23,20,0,8@1,1,move);kill(T1,5) call=release(E1,5)	settled=T0
+waits-transfers-3.17	fixture=transfer do=install(T2,8,2:3:1,15);send(T2,8@1,15,T0,8);call(T0,7@1,19,23,20,0,8@1,1,move);kill(T1,5);release(E1,5) call=result(T0)	peer-closed
+waits-transfers-3.18	fixture=transfer do=install(T2,8,2:3:1,15);send(T2,8@1,15,T0,8);call(T0,7@1,19,23,20,0,8@1,1,move);kill(T1,5);release(E1,5);result(T0) call=lookup(T0,8@1,2:3:1,1)	ok
+waits-transfers-3.19	fixture=transfer do=install(T2,8,2:3:1,15);send(T2,8@1,15,T0,8);call(T0,7@1,19,23,20,0,8@1,1,move);kill(T1,5);release(E1,5);result(T0);lookup(T0,8@1,2:3:1,1) call=lookup(T1,5@1,2:3:1,1)	err=NoCapability
+waits-transfers-3.20	fixture=transfer do=install(T2,8,2:3:1,15);send(T2,8@1,15,T0,8);call(T0,7@1,19,23,20,0,8@1,1,move) call=revoke(T2,8@1,5)	again threads=T0
+waits-transfers-3.21	fixture=transfer do=install(T2,8,2:3:1,15);send(T2,8@1,15,T0,8);call(T0,7@1,19,23,20,0,8@1,1,move);revoke(T2,8@1,5) call=result(T0)	revoked
+waits-transfers-3.22	fixture=transfer do=install(T2,8,2:3:1,15);send(T2,8@1,15,T0,8);call(T0,7@1,19,23,20,0,8@1,1,move);revoke(T2,8@1,5);result(T0) call=pause(T0)	pause=1:8@1
+waits-transfers-3.23	fixture=transfer do=install(T2,8,2:3:1,15);send(T2,8@1,15,T0,8);call(T0,7@1,19,23,20,0,8@1,1,move);revoke(T2,8@1,5);result(T0);pause(T0) call=scheduled(T0)	blocked
+waits-transfers-3.24	fixture=transfer do=install(T2,8,2:3:1,15);send(T2,8@1,15,T0,8);call(T0,7@1,19,23,20,0,8@1,1,move);revoke(T2,8@1,5);result(T0);pause(T0);scheduled(T0) call=revoke(T2,8@1,5)	complete threads=T0
+waits-transfers-3.25	fixture=transfer do=install(T2,8,2:3:1,15);send(T2,8@1,15,T0,8);call(T0,7@1,19,23,20,0,8@1,1,move);revoke(T2,8@1,5);result(T0);pause(T0);scheduled(T0);revoke(T2,8@1,5) call=pause(T0)	pause=none
+waits-transfers-3.26	fixture=transfer do=install(T2,8,2:3:1,15);send(T2,8@1,15,T0,8);call(T0,7@1,19,23,20,0,8@1,1,move);revoke(T2,8@1,5);result(T0);pause(T0);scheduled(T0);revoke(T2,8@1,5);pause(T0) call=scheduled(T0)	ready
+waits-transfers-3.27	fixture=transfer do=install(T2,8,2:3:1,15);send(T2,8@1,15,T0,8);call(T0,7@1,19,23,20,0,8@1,1,move);revoke(T2,8@1,5);result(T0);pause(T0);scheduled(T0);revoke(T2,8@1,5);pause(T0);scheduled(T0) call=result(T0)	revoked
+waits-transfers-3.28	fixture=transfer do=install(T2,8,2:3:1,15);send(T2,8@1,15,T0,8);call(T0,7@1,19,23,20,0,8@1,1,move);revoke(T2,8@1,5);result(T0);pause(T0);scheduled(T0);revoke(T2,8@1,5);pause(T0);scheduled(T0);result(T0) call=lookup(T0,8@1,2:3:1,1)	err=NoCapability
+waits-transfers-3.29	fixture=transfer do=install(T2,8,2:3:1,15);send(T2,8@1,15,T0,8);call(T0,7@1,19,23,20,0,8@1,1,move);revoke(T2,8@1,5);result(T0);pause(T0);scheduled(T0);revoke(T2,8@1,5);pause(T0);scheduled(T0);result(T0);lookup(T0,8@1,2:3:1,1) call=lookup(T1,5@1,2:3:1,1)	err=NoCapability
+waits-transfers-3.30	fixture=transfer do=install(T2,8,2:3:1,15);send(T2,8@1,15,T0,8);call(T0,7@1,19,23,20,0,8@1,1,move) call=receive(T1,1@1,0,1)	ok reply=4@1 badge=17 words=[19, 23] transfer=5@1
+waits-transfers-3.31	fixture=transfer do=install(T2,8,2:3:1,15);send(T2,8@1,15,T0,8);call(T0,7@1,19,23,20,0,8@1,1,move);receive(T1,1@1,0,1) call=lookup(T1,5@1,2:3:1,1)	ok
+waits-transfers-3.32	fixture=transfer do=install(T2,8,2:3:1,15);send(T2,8@1,15,T0,8);call(T0,7@1,19,23,20,0,8@1,1,move);receive(T1,1@1,0,1);lookup(T1,5@1,2:3:1,1) call=lookup(T0,8@1,2:3:1,1)	err=NoCapability
+waits-transfers-3.33	fixture=transfer do=install(T2,8,2:3:1,15);send(T2,8@1,15,T0,8);call(T0,7@1,19,23,20,0,8@1,1,move);receive(T1,1@1,0,1);lookup(T1,5@1,2:3:1,1);lookup(T0,8@1,2:3:1,1) call=expire(20)	settled=T0
+waits-transfers-3.34	fixture=transfer do=install(T2,8,2:3:1,15);send(T2,8@1,15,T0,8);call(T0,7@1,19,23,20,0,8@1,1,move);receive(T1,1@1,0,1);lookup(T1,5@1,2:3:1,1);lookup(T0,8@1,2:3:1,1);expire(20) call=lookup(T1,5@1,2:3:1,1)	ok
+waits-transfers-3.35	fixture=transfer do=install(T2,8,2:3:1,15);send(T2,8@1,15,T0,8);call(T0,7@1,19,23,20,0,8@1,1,move);receive(T1,1@1,0,1);lookup(T1,5@1,2:3:1,1);lookup(T0,8@1,2:3:1,1) call=kill(T0,5)	settled
+waits-transfers-3.36	fixture=transfer do=install(T2,8,2:3:1,15);send(T2,8@1,15,T0,8);call(T0,7@1,19,23,20,0,8@1,1,move);receive(T1,1@1,0,1);lookup(T1,5@1,2:3:1,1);lookup(T0,8@1,2:3:1,1);kill(T0,5) call=release(E0,5)	settled=-
+waits-transfers-3.37	fixture=transfer do=install(T2,8,2:3:1,15);send(T2,8@1,15,T0,8);call(T0,7@1,19,23,20,0,8@1,1,move);receive(T1,1@1,0,1);lookup(T1,5@1,2:3:1,1);lookup(T0,8@1,2:3:1,1);kill(T0,5);release(E0,5) call=release(N0,5)	settled=-
+waits-transfers-3.38	fixture=transfer do=install(T2,8,2:3:1,15);send(T2,8@1,15,T0,8);call(T0,7@1,19,23,20,0,8@1,1,move);receive(T1,1@1,0,1);lookup(T1,5@1,2:3:1,1);lookup(T0,8@1,2:3:1,1);kill(T0,5);release(E0,5);release(N0,5) call=reap(T0,5)	ok
+waits-transfers-3.39	fixture=transfer do=install(T2,8,2:3:1,15);send(T2,8@1,15,T0,8);call(T0,7@1,19,23,20,0,8@1,1,move);receive(T1,1@1,0,1);lookup(T1,5@1,2:3:1,1);lookup(T0,8@1,2:3:1,1);kill(T0,5);release(E0,5);release(N0,5);reap(T0,5) call=lookup(T1,5@1,2:3:1,1)	ok
+waits-transfers-3.40	fixture=transfer do=install(T2,8,2:3:1,15);send(T2,8@1,15,T0,8);call(T0,7@1,19,23,20,0,8@1,1,move);receive(T1,1@1,0,1);lookup(T1,5@1,2:3:1,1);lookup(T0,8@1,2:3:1,1) call=kill(T1,5)	none
+waits-transfers-3.41	fixture=transfer do=install(T2,8,2:3:1,15);send(T2,8@1,15,T0,8);call(T0,7@1,19,23,20,0,8@1,1,move);receive(T1,1@1,0,1);lookup(T1,5@1,2:3:1,1);lookup(T0,8@1,2:3:1,1);kill(T1,5) call=release(E1,5)	settled=T0
+waits-transfers-3.42	fixture=transfer do=install(T2,8,2:3:1,15);send(T2,8@1,15,T0,8);call(T0,7@1,19,23,20,0,8@1,1,move);receive(T1,1@1,0,1);lookup(T1,5@1,2:3:1,1);lookup(T0,8@1,2:3:1,1);kill(T1,5);release(E1,5) call=result(T0)	peer-closed
+waits-transfers-3.43	fixture=transfer do=install(T2,8,2:3:1,15);send(T2,8@1,15,T0,8);call(T0,7@1,19,23,20,0,8@1,1,move);receive(T1,1@1,0,1);lookup(T1,5@1,2:3:1,1);lookup(T0,8@1,2:3:1,1);kill(T1,5);release(E1,5);result(T0) call=release(N1,5)	settled=-
+waits-transfers-3.44	fixture=transfer do=install(T2,8,2:3:1,15);send(T2,8@1,15,T0,8);call(T0,7@1,19,23,20,0,8@1,1,move);receive(T1,1@1,0,1);lookup(T1,5@1,2:3:1,1);lookup(T0,8@1,2:3:1,1);kill(T1,5);release(E1,5);result(T0);release(N1,5) call=reap(T1,5)	ok
+waits-transfers-3.45	fixture=transfer do=install(T2,8,2:3:1,15);send(T2,8@1,15,T0,8);call(T0,7@1,19,23,20,0,8@1,1,move);receive(T1,1@1,0,1);lookup(T1,5@1,2:3:1,1);lookup(T0,8@1,2:3:1,1);kill(T1,5);release(E1,5);result(T0);release(N1,5);reap(T1,5) call=lookup(T1,5@1,2:3:1,1)	err=NoCapability
+waits-transfers-3.46	fixture=transfer do=install(T2,8,2:3:1,15);send(T2,8@1,15,T0,8);call(T0,7@1,19,23,20,0,8@1,1,move);receive(T1,1@1,0,1);lookup(T1,5@1,2:3:1,1);lookup(T0,8@1,2:3:1,1);kill(T1,5);release(E1,5);result(T0);release(N1,5);reap(T1,5);lookup(T1,5@1,2:3:1,1) call=lookup(T0,8@1,2:3:1,1)	err=NoCapability
+waits-transfers-3.47	fixture=transfer do=install(T2,8,2:3:1,15);send(T2,8@1,15,T0,8);call(T0,7@1,19,23,20,0,8@1,1,move);receive(T1,1@1,0,1);lookup(T1,5@1,2:3:1,1);lookup(T0,8@1,2:3:1,1) call=revoke(T2,8@1,5)	again threads=-
+waits-transfers-3.48	fixture=transfer do=install(T2,8,2:3:1,15);send(T2,8@1,15,T0,8);call(T0,7@1,19,23,20,0,8@1,1,move);receive(T1,1@1,0,1);lookup(T1,5@1,2:3:1,1);lookup(T0,8@1,2:3:1,1);revoke(T2,8@1,5) call=state(T0)	delivered
+waits-transfers-3.49	fixture=transfer do=install(T2,8,2:3:1,15);send(T2,8@1,15,T0,8);call(T0,7@1,19,23,20,0,8@1,1,move);receive(T1,1@1,0,1);lookup(T1,5@1,2:3:1,1);lookup(T0,8@1,2:3:1,1);revoke(T2,8@1,5);state(T0) call=revoke(T2,8@1,5)	complete threads=-
+waits-transfers-3.50	fixture=transfer do=install(T2,8,2:3:1,15);send(T2,8@1,15,T0,8);call(T0,7@1,19,23,20,0,8@1,1,move);receive(T1,1@1,0,1);lookup(T1,5@1,2:3:1,1);lookup(T0,8@1,2:3:1,1);revoke(T2,8@1,5);state(T0);revoke(T2,8@1,5) call=lookup(T1,5@1,2:3:1,1)	err=NoCapability
+waits-transfers-3.51	fixture=transfer do=install(T2,8,2:3:1,15);send(T2,8@1,15,T0,8);call(T0,7@1,19,23,20,0,8@1,1,move);receive(T1,1@1,0,1);lookup(T1,5@1,2:3:1,1);lookup(T0,8@1,2:3:1,1);revoke(T2,8@1,5);state(T0);revoke(T2,8@1,5);lookup(T1,5@1,2:3:1,1) call=state(T0)	delivered
+waits-transfers-3.52	fixture=transfer do=install(T2,8,2:3:1,15);send(T2,8@1,15,T0,8);call(T0,7@1,19,23,20,0,8@1,1,move);receive(T1,1@1,0,1);lookup(T1,5@1,2:3:1,1);lookup(T0,8@1,2:3:1,1);revoke(T2,8@1,5);state(T0);revoke(T2,8@1,5);lookup(T1,5@1,2:3:1,1);state(T0) call=result(T0)	none
+# waits-transfers-4: src/waits/tests/transfers.rs:242, 13 cases.
+waits-transfers-4.1	fixture=transfer do=- call=install(T2,8,E1,13)	handle=8@1
+waits-transfers-4.2	fixture=transfer do=install(T2,8,E1,13) call=derive(T2,8@1,5,9,99)	handle=9@1
+waits-transfers-4.3	fixture=transfer do=install(T2,8,E1,13);derive(T2,8@1,5,9,99) call=send(T2,9@1,1,T0,8)	handle=8@1
+waits-transfers-4.4	fixture=transfer do=install(T2,8,E1,13);derive(T2,8@1,5,9,99);send(T2,9@1,1,T0,8) call=call(T0,8@1,13,17,0,0)	blocks
+waits-transfers-4.5	fixture=transfer do=install(T2,8,E1,13);derive(T2,8@1,5,9,99);send(T2,9@1,1,T0,8);call(T0,8@1,13,17,0,0) call=state(T0)	queued
+waits-transfers-4.6	fixture=transfer do=install(T2,8,E1,13);derive(T2,8@1,5,9,99);send(T2,9@1,1,T0,8);call(T0,8@1,13,17,0,0);state(T0) call=revoke(T2,8@1,1)	again threads=T0
+waits-transfers-4.7	fixture=transfer do=install(T2,8,E1,13);derive(T2,8@1,5,9,99);send(T2,9@1,1,T0,8);call(T0,8@1,13,17,0,0);state(T0);revoke(T2,8@1,1) call=result(T0)	revoked
+waits-transfers-4.8	fixture=transfer do=install(T2,8,E1,13);derive(T2,8@1,5,9,99);send(T2,9@1,1,T0,8);call(T0,8@1,13,17,0,0);state(T0);revoke(T2,8@1,1);result(T0) call=pause(T0)	pause=1:8@1
+waits-transfers-4.9	fixture=transfer do=install(T2,8,E1,13);derive(T2,8@1,5,9,99);send(T2,9@1,1,T0,8);call(T0,8@1,13,17,0,0);state(T0);revoke(T2,8@1,1);result(T0);pause(T0) call=scheduled(T0)	blocked
+waits-transfers-4.10	fixture=transfer do=install(T2,8,E1,13);derive(T2,8@1,5,9,99);send(T2,9@1,1,T0,8);call(T0,8@1,13,17,0,0);state(T0);revoke(T2,8@1,1);result(T0);pause(T0);scheduled(T0) call=revoke(T2,8@1,1)	complete threads=T0
+waits-transfers-4.11	fixture=transfer do=install(T2,8,E1,13);derive(T2,8@1,5,9,99);send(T2,9@1,1,T0,8);call(T0,8@1,13,17,0,0);state(T0);revoke(T2,8@1,1);result(T0);pause(T0);scheduled(T0);revoke(T2,8@1,1) call=pause(T0)	pause=none
+waits-transfers-4.12	fixture=transfer do=install(T2,8,E1,13);derive(T2,8@1,5,9,99);send(T2,9@1,1,T0,8);call(T0,8@1,13,17,0,0);state(T0);revoke(T2,8@1,1);result(T0);pause(T0);scheduled(T0);revoke(T2,8@1,1);pause(T0) call=scheduled(T0)	ready
+waits-transfers-4.13	fixture=transfer do=install(T2,8,E1,13);derive(T2,8@1,5,9,99);send(T2,9@1,1,T0,8);call(T0,8@1,13,17,0,0);state(T0);revoke(T2,8@1,1);result(T0);pause(T0);scheduled(T0);revoke(T2,8@1,1);pause(T0);scheduled(T0) call=result(T0)	revoked
+# waits-transfers-5: src/waits/tests/transfers.rs:275, 6 cases.
+# waits-transfers-5 is replayed in part: its cases are the endpoint handle and the source handle of 2^64 - 1; the version, the reserved word and the encoding of the mode are refused by the dispatch of the ABI before any entry.
+waits-transfers-5.1	fixture=transfer do=- call=call(T0,65535@281474976710655,19,23,0,0,6@1,1,move)	err=InvalidHandle
+waits-transfers-5.2	fixture=transfer do=call(T0,65535@281474976710655,19,23,0,0,6@1,1,move) call=call(T0,7@1,19,23,0,0,65535@281474976710655,1,move)	err=InvalidHandle
+waits-transfers-5.3	fixture=transfer do=call(T0,65535@281474976710655,19,23,0,0,6@1,1,move);call(T0,7@1,19,23,0,0,65535@281474976710655,1,move) call=record(T0)	kind=none generation=0
+waits-transfers-5.4	fixture=transfer do=call(T0,65535@281474976710655,19,23,0,0,6@1,1,move);call(T0,7@1,19,23,0,0,65535@281474976710655,1,move);record(T0) call=state(T0)	none
+waits-transfers-5.5	fixture=transfer do=call(T0,65535@281474976710655,19,23,0,0,6@1,1,move);call(T0,7@1,19,23,0,0,65535@281474976710655,1,move);record(T0);state(T0) call=lookup(T0,6@1,2:3:1,15)	ok
+waits-transfers-5.6	fixture=transfer do=call(T0,65535@281474976710655,19,23,0,0,6@1,1,move);call(T0,7@1,19,23,0,0,65535@281474976710655,1,move);record(T0);state(T0);lookup(T0,6@1,2:3:1,15) call=lookup(T1,5@1,2:3:1,1)	err=NoCapability
+# notifications-1: src/notifications/tests.rs:33, 9 cases.
+notifications-1.1	fixture=notification do=- call=signal(T,0@1,1,1)	ok
+notifications-1.2	fixture=notification do=signal(T,0@1,1,1) call=signal(T,0@1,1,1)	ok
+notifications-1.3	fixture=notification do=signal(T,0@1,1,1);signal(T,0@1,1,1) call=signal(T,0@1,4,1)	ok
+notifications-1.4	fixture=notification do=signal(T,0@1,1,1);signal(T,0@1,1,1);signal(T,0@1,4,1) call=signal(T,0@1,9223372036854775808,1)	ok
+notifications-1.5	fixture=notification do=signal(T,0@1,1,1);signal(T,0@1,1,1);signal(T,0@1,4,1);signal(T,0@1,9223372036854775808,1) call=word(N)	word=9223372036854775813
+notifications-1.6	fixture=notification do=signal(T,0@1,1,1);signal(T,0@1,1,1);signal(T,0@1,4,1);signal(T,0@1,9223372036854775808,1);word(N) call=wait(T,0@1,0,2)	ok bits=9223372036854775813
+notifications-1.7	fixture=notification do=signal(T,0@1,1,1);signal(T,0@1,1,1);signal(T,0@1,4,1);signal(T,0@1,9223372036854775808,1);word(N);wait(T,0@1,0,2) call=word(N)	word=0
+notifications-1.8	fixture=notification do=signal(T,0@1,1,1);signal(T,0@1,1,1);signal(T,0@1,4,1);signal(T,0@1,9223372036854775808,1);word(N);wait(T,0@1,0,2);word(N) call=wait(T,0@1,0,3)	blocks
+notifications-1.9	fixture=notification do=signal(T,0@1,1,1);signal(T,0@1,1,1);signal(T,0@1,4,1);signal(T,0@1,9223372036854775808,1);word(N);wait(T,0@1,0,2);word(N);wait(T,0@1,0,3) call=result(T)	none
+# notifications-2: src/notifications/tests.rs:47, 4 cases.
+notifications-2.1	fixture=notification do=- call=wait(T,0@1,0,1)	blocks
+notifications-2.2	fixture=notification do=wait(T,0@1,0,1) call=signal(kernel,N,2,2)	ok
+notifications-2.3	fixture=notification do=wait(T,0@1,0,1);signal(kernel,N,2,2) call=result(T)	ok bits=2
+notifications-2.4	fixture=notification do=wait(T,0@1,0,1);signal(kernel,N,2,2);result(T) call=scheduled(T)	ready
+# notifications-3: src/notifications/tests.rs:65, 7 cases.
+notifications-3.1	fixture=notification do=- call=wait(T,0@1,0,1)	blocks
+notifications-3.2	fixture=notification do=wait(T,0@1,0,1) call=signal(kernel,N,1,2)	ok
+notifications-3.3	fixture=notification do=wait(T,0@1,0,1);signal(kernel,N,1,2) call=result(T)	ok bits=1
+notifications-3.4	fixture=notification do=wait(T,0@1,0,1);signal(kernel,N,1,2);result(T) call=signal(kernel,N,8,3)	ok
+notifications-3.5	fixture=notification do=wait(T,0@1,0,1);signal(kernel,N,1,2);result(T);signal(kernel,N,8,3) call=result(T)	ok bits=1
+notifications-3.6	fixture=notification do=wait(T,0@1,0,1);signal(kernel,N,1,2);result(T);signal(kernel,N,8,3);result(T) call=word(N)	word=8
+notifications-3.7	fixture=notification do=wait(T,0@1,0,1);signal(kernel,N,1,2);result(T);signal(kernel,N,8,3);result(T);word(N) call=wait(T,0@1,0,4)	ok bits=8
+# notifications-4: src/notifications/tests.rs:76, 7 cases.
+notifications-4.1	fixture=notification do=- call=wait(T,0@1,10,1)	blocks
+notifications-4.2	fixture=notification do=wait(T,0@1,10,1) call=expire(10)	settled=T
+notifications-4.3	fixture=notification do=wait(T,0@1,10,1);expire(10) call=result(T)	timeout
+notifications-4.4	fixture=notification do=wait(T,0@1,10,1);expire(10);result(T) call=signal(kernel,N,4,10)	ok
+notifications-4.5	fixture=notification do=wait(T,0@1,10,1);expire(10);result(T);signal(kernel,N,4,10) call=word(N)	word=4
+notifications-4.6	fixture=notification do=wait(T,0@1,10,1);expire(10);result(T);signal(kernel,N,4,10);word(N) call=result(T)	timeout
+notifications-4.7	fixture=notification do=wait(T,0@1,10,1);expire(10);result(T);signal(kernel,N,4,10);word(N);result(T) call=wait(T,0@1,0,10)	ok bits=4
+# notifications-6: src/notifications/tests.rs:108, 16 cases.
+notifications-6.1	fixture=notification do=- call=wait(T,0@1,10,1)	blocks
+notifications-6.2	fixture=notification do=wait(T,0@1,10,1) call=release(N,9)	settled=T
+notifications-6.3	fixture=notification do=wait(T,0@1,10,1);release(N,9) call=result(T)	peer-closed
+notifications-6.4	fixture=notification do=wait(T,0@1,10,1);release(N,9);result(T) call=expire(10)	settled=-
+notifications-6.5	fixture=notification do=wait(T,0@1,10,1);release(N,9);result(T);expire(10) call=result(T)	peer-closed
+notifications-6.6	fixture=notification do=wait(T,0@1,10,1);release(N,9);result(T);expire(10);result(T) call=signal(T,0@1,1,10)	err=StaleReference
+notifications-6.7	fixture=notification do=wait(T,0@1,10,1) call=expire(10)	settled=T
+notifications-6.8	fixture=notification do=wait(T,0@1,10,1);expire(10) call=release(N,10)	settled=-
+notifications-6.9	fixture=notification do=wait(T,0@1,10,1);expire(10);release(N,10) call=result(T)	timeout
+notifications-6.10	fixture=notification do=wait(T,0@1,10,1);expire(10);release(N,10);result(T) call=expire(11)	settled=-
+notifications-6.11	fixture=notification do=wait(T,0@1,10,1);expire(10);release(N,10);result(T);expire(11) call=result(T)	timeout
+notifications-6.12	fixture=notification do=wait(T,0@1,10,1);expire(10);release(N,10);result(T);expire(11);result(T) call=signal(T,0@1,1,11)	err=StaleReference
+notifications-6.13	fixture=notification do=- call=signal(T,0@1,18446744073709551615,1)	ok
+notifications-6.14	fixture=notification do=signal(T,0@1,18446744073709551615,1) call=word(N)	word=18446744073709551615
+notifications-6.15	fixture=notification do=signal(T,0@1,18446744073709551615,1);word(N) call=release(N,2)	settled=-
+notifications-6.16	fixture=notification do=signal(T,0@1,18446744073709551615,1);word(N);release(N,2) call=word(N)	word=0
+# notifications-7: src/notifications/tests.rs:127, 9 cases.
+notifications-7.1	fixture=notification do=- call=wait(T,0@1,10,1)	blocks
+notifications-7.2	fixture=notification do=wait(T,0@1,10,1) call=signal(kernel,N,1,9)	ok
+notifications-7.3	fixture=notification do=wait(T,0@1,10,1);signal(kernel,N,1,9) call=result(T)	ok bits=1
+notifications-7.4	fixture=notification do=wait(T,0@1,10,1);signal(kernel,N,1,9);result(T) call=release(N,9)	settled=-
+notifications-7.5	fixture=notification do=wait(T,0@1,10,1);signal(kernel,N,1,9);result(T);release(N,9) call=result(T)	ok bits=1
+notifications-7.6	fixture=notification do=wait(T,0@1,10,1);signal(kernel,N,1,9);result(T);release(N,9);result(T) call=expire(11)	settled=-
+notifications-7.7	fixture=notification do=wait(T,0@1,10,1);signal(kernel,N,1,9);result(T);release(N,9);result(T);expire(11) call=result(T)	ok bits=1
+notifications-7.8	fixture=notification do=wait(T,0@1,10,1);signal(kernel,N,1,9);result(T);release(N,9);result(T);expire(11);result(T) call=kill(T,11)	none
+notifications-7.9	fixture=notification do=wait(T,0@1,10,1);signal(kernel,N,1,9);result(T);release(N,9);result(T);expire(11);result(T);kill(T,11) call=result(T)	ok bits=1
+# notifications-8: src/notifications/tests.rs:138, 5 cases.
+notifications-8.1	fixture=notification do=- call=wait(T,0@1,10,1)	blocks
+notifications-8.2	fixture=notification do=wait(T,0@1,10,1) call=expire(10)	settled=T
+notifications-8.3	fixture=notification do=wait(T,0@1,10,1);expire(10) call=result(T)	timeout
+notifications-8.4	fixture=notification do=wait(T,0@1,10,1);expire(10);result(T) call=kill(T,10)	none
+notifications-8.5	fixture=notification do=wait(T,0@1,10,1);expire(10);result(T);kill(T,10) call=result(T)	timeout
+# notifications-9: src/notifications/tests.rs:146, 9 cases.
+notifications-9.1	fixture=notification do=- call=wait(T,0@1,0,1)	blocks
+notifications-9.2	fixture=notification do=wait(T,0@1,0,1) call=kill(T,2)	settled
+notifications-9.3	fixture=notification do=wait(T,0@1,0,1);kill(T,2) call=queues(N)	waiters=- direct=-
+notifications-9.4	fixture=notification do=wait(T,0@1,0,1);kill(T,2);queues(N) call=result(T)	none
+notifications-9.5	fixture=notification do=wait(T,0@1,0,1);kill(T,2);queues(N);result(T) call=record(T)	kind=none generation=1
+notifications-9.6	fixture=notification do=wait(T,0@1,0,1);kill(T,2);queues(N);result(T);record(T) call=reap(T,2)	ok
+notifications-9.7	fixture=notification do=wait(T,0@1,0,1);kill(T,2);queues(N);result(T);record(T);reap(T,2) call=release(N,2)	settled=-
+notifications-9.8	fixture=notification do=wait(T,0@1,0,1);kill(T,2) call=release(N,2)	settled=-
+notifications-9.9	fixture=notification do=wait(T,0@1,0,1);kill(T,2);release(N,2) call=reap(T,2)	ok
+# notifications-10: src/notifications/tests.rs:168, 13 cases.
+notifications-10.1	fixture=notification do=- call=signal(T,0@1,1,5)	ok
+notifications-10.2	fixture=notification do=signal(T,0@1,1,5) call=wait(U,9@1,0,5)	err=NoCapability
+notifications-10.3	fixture=notification do=signal(T,0@1,1,5);wait(U,9@1,0,5) call=install(T,8,N,1)	handle=8@1
+notifications-10.4	fixture=notification do=signal(T,0@1,1,5);wait(U,9@1,0,5);install(T,8,N,1) call=wait(T,8@1,0,5)	err=PermissionDenied
+notifications-10.5	fixture=notification do=signal(T,0@1,1,5);wait(U,9@1,0,5);install(T,8,N,1);wait(T,8@1,0,5) call=signal(T,0@1,0,5)	err=InvalidBits
+notifications-10.6	fixture=notification do=signal(T,0@1,1,5);wait(U,9@1,0,5);install(T,8,N,1);wait(T,8@1,0,5);signal(T,0@1,0,5) call=install(T,9,N,2)	handle=9@1
+notifications-10.7	fixture=notification do=signal(T,0@1,1,5);wait(U,9@1,0,5);install(T,8,N,1);wait(T,8@1,0,5);signal(T,0@1,0,5);install(T,9,N,2) call=signal(T,9@1,2,5)	err=PermissionDenied
+notifications-10.8	fixture=notification do=signal(T,0@1,1,5);wait(U,9@1,0,5);install(T,8,N,1);wait(T,8@1,0,5);signal(T,0@1,0,5);install(T,9,N,2);signal(T,9@1,2,5) call=word(N)	word=1
+notifications-10.9	fixture=notification do=signal(T,0@1,1,5);wait(U,9@1,0,5);install(T,8,N,1);wait(T,8@1,0,5);signal(T,0@1,0,5);install(T,9,N,2);signal(T,9@1,2,5);word(N) call=record(U)	kind=none generation=0
+notifications-10.10	fixture=notification do=signal(T,0@1,1,5);wait(U,9@1,0,5);install(T,8,N,1);wait(T,8@1,0,5);signal(T,0@1,0,5);install(T,9,N,2);signal(T,9@1,2,5);word(N);record(U) call=wait(T,0@1,6,6)	timeout
+notifications-10.11	fixture=notification do=signal(T,0@1,1,5);wait(U,9@1,0,5);install(T,8,N,1);wait(T,8@1,0,5);signal(T,0@1,0,5);install(T,9,N,2);signal(T,9@1,2,5);word(N);record(U);wait(T,0@1,6,6) call=word(N)	word=1
+notifications-10.12	fixture=notification do=signal(T,0@1,1,5);wait(U,9@1,0,5);install(T,8,N,1);wait(T,8@1,0,5);signal(T,0@1,0,5);install(T,9,N,2);signal(T,9@1,2,5);word(N);record(U);wait(T,0@1,6,6);word(N) call=record(T)	kind=none generation=0
+notifications-10.13	fixture=notification do=signal(T,0@1,1,5);wait(U,9@1,0,5);install(T,8,N,1);wait(T,8@1,0,5);signal(T,0@1,0,5);install(T,9,N,2);signal(T,9@1,2,5);word(N);record(U);wait(T,0@1,6,6);word(N);record(T) call=wait(T,0@1,0,6)	ok bits=1
+# notifications-11: src/notifications/tests.rs:199, 5 cases.
+notifications-11.1	fixture=notification do=- call=wait(T,0@1,0,1)	blocks
+notifications-11.2	fixture=notification do=wait(T,0@1,0,1) call=signal(U,0@1,2,2)	ok
+notifications-11.3	fixture=notification do=wait(T,0@1,0,1);signal(U,0@1,2,2) call=wait(U,0@1,0,3)	ok bits=2
+notifications-11.4	fixture=notification do=wait(T,0@1,0,1);signal(U,0@1,2,2);wait(U,0@1,0,3) call=signal(kernel,N,1,3)	ok
+notifications-11.5	fixture=notification do=wait(T,0@1,0,1);signal(U,0@1,2,2);wait(U,0@1,0,3);signal(kernel,N,1,3) call=result(T)	ok bits=1
+# notifications-12: src/notifications/tests.rs:226, 13 cases.
+notifications-12.1	fixture=notification do=- call=set_generation(T,18446744073709551614)	ok
+notifications-12.2	fixture=notification do=set_generation(T,18446744073709551614) call=signal(T,0@1,1,1)	ok
+notifications-12.3	fixture=notification do=set_generation(T,18446744073709551614);signal(T,0@1,1,1) call=wait(T,0@1,0,2)	ok bits=1
+notifications-12.4	fixture=notification do=set_generation(T,18446744073709551614);signal(T,0@1,1,1);wait(T,0@1,0,2) call=record(T)	kind=none generation=18446744073709551614
+notifications-12.5	fixture=notification do=set_generation(T,18446744073709551614);signal(T,0@1,1,1);wait(T,0@1,0,2);record(T) call=wait(T,0@1,0,3)	blocks
+notifications-12.6	fixture=notification do=set_generation(T,18446744073709551614);signal(T,0@1,1,1);wait(T,0@1,0,2);record(T);wait(T,0@1,0,3) call=record(T)	kind=notification generation=18446744073709551615
+notifications-12.7	fixture=notification do=set_generation(T,18446744073709551614);signal(T,0@1,1,1);wait(T,0@1,0,2);record(T);wait(T,0@1,0,3);record(T) call=signal(kernel,N,2,4)	ok
+notifications-12.8	fixture=notification do=set_generation(T,18446744073709551614);signal(T,0@1,1,1);wait(T,0@1,0,2);record(T);wait(T,0@1,0,3);record(T);signal(kernel,N,2,4) call=result(T)	ok bits=2
+notifications-12.9	fixture=notification do=set_generation(T,18446744073709551614);signal(T,0@1,1,1);wait(T,0@1,0,2);record(T);wait(T,0@1,0,3);record(T);signal(kernel,N,2,4);result(T) call=signal(kernel,N,4,5)	ok
+notifications-12.10	fixture=notification do=set_generation(T,18446744073709551614);signal(T,0@1,1,1);wait(T,0@1,0,2);record(T);wait(T,0@1,0,3);record(T);signal(kernel,N,2,4);result(T);signal(kernel,N,4,5) call=wait(T,0@1,0,6)	ok bits=4
+notifications-12.11	fixture=notification do=set_generation(T,18446744073709551614);signal(T,0@1,1,1);wait(T,0@1,0,2);record(T);wait(T,0@1,0,3);record(T);signal(kernel,N,2,4);result(T);signal(kernel,N,4,5);wait(T,0@1,0,6) call=word(N)	word=0
+notifications-12.12	fixture=notification do=set_generation(T,18446744073709551614);signal(T,0@1,1,1);wait(T,0@1,0,2);record(T);wait(T,0@1,0,3);record(T);signal(kernel,N,2,4);result(T);signal(kernel,N,4,5);wait(T,0@1,0,6);word(N) call=wait(T,0@1,0,7)	err=GenerationExhausted
+notifications-12.13	fixture=notification do=set_generation(T,18446744073709551614);signal(T,0@1,1,1);wait(T,0@1,0,2);record(T);wait(T,0@1,0,3);record(T);signal(kernel,N,2,4);result(T);signal(kernel,N,4,5);wait(T,0@1,0,6);word(N);wait(T,0@1,0,7) call=record(T)	kind=none generation=18446744073709551615
+# notifications-cancellation-5: src/notifications/tests/cancellation.rs:121, 8 cases.
+notifications-cancellation-5.1	fixture=notification do=- call=wait(T,0@1,10,1)	blocks
+notifications-cancellation-5.2	fixture=notification do=wait(T,0@1,10,1) call=expire(10)	settled=T
+notifications-cancellation-5.3	fixture=notification do=wait(T,0@1,10,1);expire(10) call=kill(T,10)	none
+notifications-cancellation-5.4	fixture=notification do=wait(T,0@1,10,1);expire(10);kill(T,10) call=result(T)	timeout
+notifications-cancellation-5.5	fixture=notification do=wait(T,0@1,10,1) call=release(N,9)	settled=T
+notifications-cancellation-5.6	fixture=notification do=wait(T,0@1,10,1);release(N,9) call=result(T)	peer-closed
+notifications-cancellation-5.7	fixture=notification do=wait(T,0@1,10,1);release(N,9);result(T) call=kill(T,9)	none
+notifications-cancellation-5.8	fixture=notification do=wait(T,0@1,10,1);release(N,9);result(T);kill(T,9) call=result(T)	peer-closed
+# notifications-cancellation-6: src/notifications/tests/cancellation.rs:143, 48 cases.
+# notifications-cancellation-6 is a property: a case is one order of its four events, for each of the two deadlines.
+notifications-cancellation-6.1	fixture=notification deadline=0 events=signal,cancel,die,release	ok bits=8
+notifications-cancellation-6.2	fixture=notification deadline=0 events=signal,cancel,release,die	ok bits=8
+notifications-cancellation-6.3	fixture=notification deadline=0 events=signal,die,cancel,release	ok bits=8
+notifications-cancellation-6.4	fixture=notification deadline=0 events=signal,die,release,cancel	ok bits=8
+notifications-cancellation-6.5	fixture=notification deadline=0 events=signal,release,cancel,die	ok bits=8
+notifications-cancellation-6.6	fixture=notification deadline=0 events=signal,release,die,cancel	ok bits=8
+notifications-cancellation-6.7	fixture=notification deadline=0 events=cancel,signal,die,release	cancelled
+notifications-cancellation-6.8	fixture=notification deadline=0 events=cancel,signal,release,die	cancelled
+notifications-cancellation-6.9	fixture=notification deadline=0 events=cancel,die,signal,release	cancelled
+notifications-cancellation-6.10	fixture=notification deadline=0 events=cancel,die,release,signal	cancelled
+notifications-cancellation-6.11	fixture=notification deadline=0 events=cancel,release,signal,die	cancelled
+notifications-cancellation-6.12	fixture=notification deadline=0 events=cancel,release,die,signal	cancelled
+notifications-cancellation-6.13	fixture=notification deadline=0 events=die,signal,cancel,release	cancelled
+notifications-cancellation-6.14	fixture=notification deadline=0 events=die,signal,release,cancel	cancelled
+notifications-cancellation-6.15	fixture=notification deadline=0 events=die,cancel,signal,release	cancelled
+notifications-cancellation-6.16	fixture=notification deadline=0 events=die,cancel,release,signal	cancelled
+notifications-cancellation-6.17	fixture=notification deadline=0 events=die,release,signal,cancel	cancelled
+notifications-cancellation-6.18	fixture=notification deadline=0 events=die,release,cancel,signal	cancelled
+notifications-cancellation-6.19	fixture=notification deadline=0 events=release,signal,cancel,die	peer-closed
+notifications-cancellation-6.20	fixture=notification deadline=0 events=release,signal,die,cancel	peer-closed
+notifications-cancellation-6.21	fixture=notification deadline=0 events=release,cancel,signal,die	peer-closed
+notifications-cancellation-6.22	fixture=notification deadline=0 events=release,cancel,die,signal	peer-closed
+notifications-cancellation-6.23	fixture=notification deadline=0 events=release,die,signal,cancel	peer-closed
+notifications-cancellation-6.24	fixture=notification deadline=0 events=release,die,cancel,signal	peer-closed
+notifications-cancellation-6.25	fixture=notification deadline=2 events=signal,cancel,die,release	timeout
+notifications-cancellation-6.26	fixture=notification deadline=2 events=signal,cancel,release,die	timeout
+notifications-cancellation-6.27	fixture=notification deadline=2 events=signal,die,cancel,release	timeout
+notifications-cancellation-6.28	fixture=notification deadline=2 events=signal,die,release,cancel	timeout
+notifications-cancellation-6.29	fixture=notification deadline=2 events=signal,release,cancel,die	timeout
+notifications-cancellation-6.30	fixture=notification deadline=2 events=signal,release,die,cancel	timeout
+notifications-cancellation-6.31	fixture=notification deadline=2 events=cancel,signal,die,release	timeout
+notifications-cancellation-6.32	fixture=notification deadline=2 events=cancel,signal,release,die	timeout
+notifications-cancellation-6.33	fixture=notification deadline=2 events=cancel,die,signal,release	timeout
+notifications-cancellation-6.34	fixture=notification deadline=2 events=cancel,die,release,signal	timeout
+notifications-cancellation-6.35	fixture=notification deadline=2 events=cancel,release,signal,die	timeout
+notifications-cancellation-6.36	fixture=notification deadline=2 events=cancel,release,die,signal	timeout
+notifications-cancellation-6.37	fixture=notification deadline=2 events=die,signal,cancel,release	timeout
+notifications-cancellation-6.38	fixture=notification deadline=2 events=die,signal,release,cancel	timeout
+notifications-cancellation-6.39	fixture=notification deadline=2 events=die,cancel,signal,release	timeout
+notifications-cancellation-6.40	fixture=notification deadline=2 events=die,cancel,release,signal	timeout
+notifications-cancellation-6.41	fixture=notification deadline=2 events=die,release,signal,cancel	timeout
+notifications-cancellation-6.42	fixture=notification deadline=2 events=die,release,cancel,signal	timeout
+notifications-cancellation-6.43	fixture=notification deadline=2 events=release,signal,cancel,die	timeout
+notifications-cancellation-6.44	fixture=notification deadline=2 events=release,signal,die,cancel	timeout
+notifications-cancellation-6.45	fixture=notification deadline=2 events=release,cancel,signal,die	timeout
+notifications-cancellation-6.46	fixture=notification deadline=2 events=release,cancel,die,signal	timeout
+notifications-cancellation-6.47	fixture=notification deadline=2 events=release,die,signal,cancel	timeout
+notifications-cancellation-6.48	fixture=notification deadline=2 events=release,die,cancel,signal	timeout
+# notifications-cancellation-7: src/notifications/tests/cancellation.rs:195, 8 cases.
+notifications-cancellation-7.1	fixture=notification do=- call=set_generation(T,18446744073709551614)	ok
+notifications-cancellation-7.2	fixture=notification do=set_generation(T,18446744073709551614) call=wait(T,0@1,0,1)	blocks
+notifications-cancellation-7.3	fixture=notification do=set_generation(T,18446744073709551614);wait(T,0@1,0,1) call=record(T)	kind=notification generation=18446744073709551615
+notifications-cancellation-7.4	fixture=notification do=set_generation(T,18446744073709551614);wait(T,0@1,0,1);record(T) call=signal(kernel,N,1,2)	ok
+notifications-cancellation-7.5	fixture=notification do=set_generation(T,18446744073709551614);wait(T,0@1,0,1);record(T);signal(kernel,N,1,2) call=result(T)	ok bits=1
+notifications-cancellation-7.6	fixture=notification do=set_generation(T,18446744073709551614);wait(T,0@1,0,1);record(T);signal(kernel,N,1,2);result(T) call=wait(T,0@1,0,3)	err=GenerationExhausted
+notifications-cancellation-7.7	fixture=notification do=set_generation(T,18446744073709551614);wait(T,0@1,0,1);record(T);signal(kernel,N,1,2);result(T);wait(T,0@1,0,3) call=record(T)	kind=none generation=18446744073709551615
+notifications-cancellation-7.8	fixture=notification do=set_generation(T,18446744073709551614);wait(T,0@1,0,1);record(T);signal(kernel,N,1,2);result(T);wait(T,0@1,0,3);record(T) call=result(T)	ok bits=1
+# notifications-quotas-2: src/notifications/tests/quotas.rs:86, 2 cases.
+notifications-quotas-2.1	fixture=notification do=- call=signal(kernel,N,8,1)	ok
+notifications-quotas-2.2	fixture=notification do=signal(kernel,N,8,1) call=wait(T,0@1,0,2)	ok bits=8
+# notifications-quotas-6: src/notifications/tests/quotas.rs:206, 15 cases.
+notifications-quotas-6.1	fixture=notification do=- call=wait(T,0@1,10,1)	blocks
+notifications-quotas-6.2	fixture=notification do=wait(T,0@1,10,1) call=expire(10)	settled=T
+notifications-quotas-6.3	fixture=notification do=wait(T,0@1,10,1);expire(10) call=result(T)	timeout
+notifications-quotas-6.4	fixture=notification do=wait(T,0@1,10,1);expire(10);result(T) call=record(T)	kind=none generation=1
+notifications-quotas-6.5	fixture=notification do=wait(T,0@1,10,1);expire(10);result(T);record(T) call=queues(N)	waiters=- direct=-
+notifications-quotas-6.6	fixture=notification do=wait(T,0@1,10,1) call=release(N,2)	settled=T
+notifications-quotas-6.7	fixture=notification do=wait(T,0@1,10,1);release(N,2) call=result(T)	peer-closed
+notifications-quotas-6.8	fixture=notification do=wait(T,0@1,10,1);release(N,2);result(T) call=record(T)	kind=none generation=1
+notifications-quotas-6.9	fixture=notification do=wait(T,0@1,10,1);release(N,2);result(T);record(T) call=queues(N)	waiters=- direct=-
+notifications-quotas-6.10	fixture=notification do=wait(T,0@1,10,1);release(N,2);result(T);record(T);queues(N) call=expire(10)	settled=-
+notifications-quotas-6.11	fixture=notification do=wait(T,0@1,10,1) call=kill(T,2)	settled
+notifications-quotas-6.12	fixture=notification do=wait(T,0@1,10,1);kill(T,2) call=result(T)	none
+notifications-quotas-6.13	fixture=notification do=wait(T,0@1,10,1);kill(T,2);result(T) call=record(T)	kind=none generation=1
+notifications-quotas-6.14	fixture=notification do=wait(T,0@1,10,1);kill(T,2);result(T);record(T) call=queues(N)	waiters=- direct=-
+notifications-quotas-6.15	fixture=notification do=wait(T,0@1,10,1);kill(T,2);result(T);record(T);queues(N) call=expire(10)	settled=-
+# objects-wait-contract-1: src/objects/tests/wait_contract.rs:16, 11 cases.
+objects-wait-contract-1.1	fixture=object do=- call=wait(T,0@1,0,1)	blocks
+objects-wait-contract-1.2	fixture=object do=wait(T,0@1,0,1) call=signal(kernel,N,1,2)	ok
+objects-wait-contract-1.3	fixture=object do=wait(T,0@1,0,1);signal(kernel,N,1,2) call=result(T)	ok bits=1
+objects-wait-contract-1.4	fixture=object do=wait(T,0@1,0,1);signal(kernel,N,1,2);result(T) call=complete(T,1,timeout)	none
+objects-wait-contract-1.5	fixture=object do=wait(T,0@1,0,1);signal(kernel,N,1,2);result(T);complete(T,1,timeout) call=record(T)	kind=none generation=1
+objects-wait-contract-1.6	fixture=object do=wait(T,0@1,0,1);signal(kernel,N,1,2);result(T);complete(T,1,timeout);record(T) call=result(T)	ok bits=1
+objects-wait-contract-1.7	fixture=object do=wait(T,0@1,0,1) call=kill(T,2)	settled
+objects-wait-contract-1.8	fixture=object do=wait(T,0@1,0,1);kill(T,2) call=result(T)	none
+objects-wait-contract-1.9	fixture=object do=wait(T,0@1,0,1);kill(T,2);result(T) call=complete(T,1,timeout)	none
+objects-wait-contract-1.10	fixture=object do=wait(T,0@1,0,1);kill(T,2);result(T);complete(T,1,timeout) call=record(T)	kind=none generation=1
+objects-wait-contract-1.11	fixture=object do=wait(T,0@1,0,1);kill(T,2);result(T);complete(T,1,timeout);record(T) call=result(T)	none
+# objects-wait-contract-2: src/objects/tests/wait_contract.rs:46, 16 cases.
+objects-wait-contract-2.1	fixture=object do=- call=wait(T,0@1,0,1)	blocks
+objects-wait-contract-2.2	fixture=object do=wait(T,0@1,0,1) call=budget(T)	spent=0 remaining=20
+objects-wait-contract-2.3	fixture=object do=wait(T,0@1,0,1);budget(T) call=lookup(T,0@1,N,3)	ok
+objects-wait-contract-2.4	fixture=object do=wait(T,0@1,0,1);budget(T);lookup(T,0@1,N,3) call=record(U)	kind=none generation=0
+objects-wait-contract-2.5	fixture=object do=wait(T,0@1,0,1);budget(T);lookup(T,0@1,N,3);record(U) call=result(U)	none
+objects-wait-contract-2.6	fixture=object do=wait(T,0@1,0,1);budget(T);lookup(T,0@1,N,3);record(U);result(U) call=budget(U)	spent=0 remaining=20
+objects-wait-contract-2.7	fixture=object do=wait(T,0@1,0,1);budget(T);lookup(T,0@1,N,3);record(U);result(U);budget(U) call=lookup(U,0@1,N2,3)	ok
+objects-wait-contract-2.8	fixture=object do=wait(T,0@1,0,1);budget(T);lookup(T,0@1,N,3);record(U);result(U);budget(U);lookup(U,0@1,N2,3) call=complete(T,1,peer-closed)	settled
+objects-wait-contract-2.9	fixture=object do=wait(T,0@1,0,1);budget(T);lookup(T,0@1,N,3);record(U);result(U);budget(U);lookup(U,0@1,N2,3);complete(T,1,peer-closed) call=registers(T)	x0=peer-closed x1=0
+objects-wait-contract-2.10	fixture=object do=wait(T,0@1,0,1);budget(T);lookup(T,0@1,N,3);record(U);result(U);budget(U);lookup(U,0@1,N2,3);complete(T,1,peer-closed);registers(T) call=register(T,2)	x2=5
+objects-wait-contract-2.11	fixture=object do=wait(T,0@1,0,1);budget(T);lookup(T,0@1,N,3);record(U);result(U);budget(U);lookup(U,0@1,N2,3);complete(T,1,peer-closed);registers(T);register(T,2) call=budget(T)	spent=0 remaining=20
+objects-wait-contract-2.12	fixture=object do=wait(T,0@1,0,1);budget(T);lookup(T,0@1,N,3);record(U);result(U);budget(U);lookup(U,0@1,N2,3);complete(T,1,peer-closed);registers(T);register(T,2);budget(T) call=lookup(T,0@1,N,3)	ok
+objects-wait-contract-2.13	fixture=object do=wait(T,0@1,0,1);budget(T);lookup(T,0@1,N,3);record(U);result(U);budget(U);lookup(U,0@1,N2,3);complete(T,1,peer-closed);registers(T);register(T,2);budget(T);lookup(T,0@1,N,3) call=record(U)	kind=none generation=0
+objects-wait-contract-2.14	fixture=object do=wait(T,0@1,0,1);budget(T);lookup(T,0@1,N,3);record(U);result(U);budget(U);lookup(U,0@1,N2,3);complete(T,1,peer-closed);registers(T);register(T,2);budget(T);lookup(T,0@1,N,3);record(U) call=result(U)	none
+objects-wait-contract-2.15	fixture=object do=wait(T,0@1,0,1);budget(T);lookup(T,0@1,N,3);record(U);result(U);budget(U);lookup(U,0@1,N2,3);complete(T,1,peer-closed);registers(T);register(T,2);budget(T);lookup(T,0@1,N,3);record(U);result(U) call=budget(U)	spent=0 remaining=20
+objects-wait-contract-2.16	fixture=object do=wait(T,0@1,0,1);budget(T);lookup(T,0@1,N,3);record(U);result(U);budget(U);lookup(U,0@1,N2,3);complete(T,1,peer-closed);registers(T);register(T,2);budget(T);lookup(T,0@1,N,3);record(U);result(U);budget(U) call=lookup(U,0@1,N2,3)	ok
+# objects-wait-contract-3: src/objects/tests/wait_contract.rs:86, 4 cases.
+objects-wait-contract-3.1	fixture=object do=- call=install(T,8,N,1)	handle=8@1
+objects-wait-contract-3.2	fixture=object do=install(T,8,N,1) call=release(N,1)	settled=-
+objects-wait-contract-3.3	fixture=object do=install(T,8,N,1);release(N,1) call=wait(T,8@1,0,2)	err=StaleReference
+objects-wait-contract-3.4	fixture=object do=install(T,8,N,1);release(N,1);wait(T,8@1,0,2) call=record(T)	kind=none generation=0
+# execution-waits-1: src/execution/tests/waits.rs:32, 28 cases.
+# execution-waits-1 is replayed in part: its cases are the three ends of the wait, the registers, the CPU time and the second completion; the run queues are the scheduler's and the address space its own component's.
+execution-waits-1.1	fixture=execution do=- call=run(T,1)	ok
+execution-waits-1.2	fixture=execution do=run(T,1) call=wait(T,0@1,10,3)	blocks
+execution-waits-1.3	fixture=execution do=run(T,1);wait(T,0@1,10,3) call=scheduled(T)	blocked
+execution-waits-1.4	fixture=execution do=run(T,1);wait(T,0@1,10,3);scheduled(T) call=cpu(T)	cpu=2
+execution-waits-1.5	fixture=execution do=run(T,1);wait(T,0@1,10,3);scheduled(T);cpu(T) call=signal(kernel,N,1,4)	ok
+execution-waits-1.6	fixture=execution do=run(T,1);wait(T,0@1,10,3);scheduled(T);cpu(T);signal(kernel,N,1,4) call=registers(T)	x0=ok x1=1
+execution-waits-1.7	fixture=execution do=run(T,1);wait(T,0@1,10,3);scheduled(T);cpu(T);signal(kernel,N,1,4);registers(T) call=register(T,2)	x2=5
+execution-waits-1.8	fixture=execution do=run(T,1);wait(T,0@1,10,3);scheduled(T);cpu(T);signal(kernel,N,1,4);registers(T);register(T,2) call=register(T,30)	x30=5
+execution-waits-1.9	fixture=execution do=run(T,1);wait(T,0@1,10,3);scheduled(T);cpu(T);signal(kernel,N,1,4);registers(T);register(T,2);register(T,30) call=cpu(T)	cpu=2
+execution-waits-1.10	fixture=execution do=run(T,1);wait(T,0@1,10,3);scheduled(T);cpu(T);signal(kernel,N,1,4);registers(T);register(T,2);register(T,30);cpu(T) call=scheduled(T)	ready
+execution-waits-1.11	fixture=execution do=run(T,1);wait(T,0@1,10,3);scheduled(T);cpu(T);signal(kernel,N,1,4);registers(T);register(T,2);register(T,30);cpu(T);scheduled(T) call=complete(T,1,bits:4)	none
+execution-waits-1.12	fixture=execution do=run(T,1);wait(T,0@1,10,3);scheduled(T);cpu(T);signal(kernel,N,1,4);registers(T);register(T,2);register(T,30);cpu(T);scheduled(T);complete(T,1,bits:4) call=registers(T)	x0=ok x1=1
+execution-waits-1.13	fixture=execution do=run(T,1);wait(T,0@1,10,3);scheduled(T);cpu(T) call=expire(10)	settled=T
+execution-waits-1.14	fixture=execution do=run(T,1);wait(T,0@1,10,3);scheduled(T);cpu(T);expire(10) call=registers(T)	x0=timeout x1=0
+execution-waits-1.15	fixture=execution do=run(T,1);wait(T,0@1,10,3);scheduled(T);cpu(T);expire(10);registers(T) call=register(T,2)	x2=5
+execution-waits-1.16	fixture=execution do=run(T,1);wait(T,0@1,10,3);scheduled(T);cpu(T);expire(10);registers(T);register(T,2) call=register(T,30)	x30=5
+execution-waits-1.17	fixture=execution do=run(T,1);wait(T,0@1,10,3);scheduled(T);cpu(T);expire(10);registers(T);register(T,2);register(T,30) call=cpu(T)	cpu=2
+execution-waits-1.18	fixture=execution do=run(T,1);wait(T,0@1,10,3);scheduled(T);cpu(T);expire(10);registers(T);register(T,2);register(T,30);cpu(T) call=scheduled(T)	ready
+execution-waits-1.19	fixture=execution do=run(T,1);wait(T,0@1,10,3);scheduled(T);cpu(T);expire(10);registers(T);register(T,2);register(T,30);cpu(T);scheduled(T) call=complete(T,1,bits:4)	none
+execution-waits-1.20	fixture=execution do=run(T,1);wait(T,0@1,10,3);scheduled(T);cpu(T);expire(10);registers(T);register(T,2);register(T,30);cpu(T);scheduled(T);complete(T,1,bits:4) call=registers(T)	x0=timeout x1=0
+execution-waits-1.21	fixture=execution do=run(T,1);wait(T,0@1,10,3);scheduled(T);cpu(T) call=release(N,4)	settled=T
+execution-waits-1.22	fixture=execution do=run(T,1);wait(T,0@1,10,3);scheduled(T);cpu(T);release(N,4) call=registers(T)	x0=peer-closed x1=0
+execution-waits-1.23	fixture=execution do=run(T,1);wait(T,0@1,10,3);scheduled(T);cpu(T);release(N,4);registers(T) call=register(T,2)	x2=5
+execution-waits-1.24	fixture=execution do=run(T,1);wait(T,0@1,10,3);scheduled(T);cpu(T);release(N,4);registers(T);register(T,2) call=register(T,30)	x30=5
+execution-waits-1.25	fixture=execution do=run(T,1);wait(T,0@1,10,3);scheduled(T);cpu(T);release(N,4);registers(T);register(T,2);register(T,30) call=cpu(T)	cpu=2
+execution-waits-1.26	fixture=execution do=run(T,1);wait(T,0@1,10,3);scheduled(T);cpu(T);release(N,4);registers(T);register(T,2);register(T,30);cpu(T) call=scheduled(T)	ready
+execution-waits-1.27	fixture=execution do=run(T,1);wait(T,0@1,10,3);scheduled(T);cpu(T);release(N,4);registers(T);register(T,2);register(T,30);cpu(T);scheduled(T) call=complete(T,1,bits:4)	none
+execution-waits-1.28	fixture=execution do=run(T,1);wait(T,0@1,10,3);scheduled(T);cpu(T);release(N,4);registers(T);register(T,2);register(T,30);cpu(T);scheduled(T);complete(T,1,bits:4) call=registers(T)	x0=peer-closed x1=0
+# execution-waits-4: src/execution/tests/waits.rs:189, 14 cases.
+# execution-waits-4 is replayed in part: its cases are the wait of a killed thread; that the thread is taken out of scheduling and never runs again is the scheduler's and the lifecycle component's.
+execution-waits-4.1	fixture=execution do=- call=run(T,1)	ok
+execution-waits-4.2	fixture=execution do=run(T,1) call=stop(2)	ok
+execution-waits-4.3	fixture=execution do=run(T,1);stop(2) call=scheduled(T)	ready
+execution-waits-4.4	fixture=execution do=run(T,1);stop(2);scheduled(T) call=kill(T,2)	none
+execution-waits-4.5	fixture=execution do=run(T,1);stop(2);scheduled(T);kill(T,2) call=record(T)	kind=none generation=0
+execution-waits-4.6	fixture=execution do=run(T,1);stop(2);scheduled(T);kill(T,2);record(T) call=complete(T,0,timeout)	none
+execution-waits-4.7	fixture=execution do=- call=wait(T,0@1,10,1)	blocks
+execution-waits-4.8	fixture=execution do=wait(T,0@1,10,1) call=kill(T,2)	settled
+execution-waits-4.9	fixture=execution do=wait(T,0@1,10,1);kill(T,2) call=queues(N)	waiters=- direct=-
+execution-waits-4.10	fixture=execution do=wait(T,0@1,10,1);kill(T,2);queues(N) call=result(T)	none
+execution-waits-4.11	fixture=execution do=wait(T,0@1,10,1);kill(T,2);queues(N);result(T) call=record(T)	kind=none generation=1
+execution-waits-4.12	fixture=execution do=wait(T,0@1,10,1);kill(T,2);queues(N);result(T);record(T) call=complete(T,1,timeout)	none
+execution-waits-4.13	fixture=execution do=wait(T,0@1,10,1);kill(T,2);queues(N);result(T);record(T);complete(T,1,timeout) call=expire(10)	settled=-
+execution-waits-4.14	fixture=execution do=wait(T,0@1,10,1);kill(T,2);queues(N);result(T);record(T);complete(T,1,timeout);expire(10) call=result(T)	none
+# execution-waits-5: src/execution/tests/waits.rs:246, 6 cases.
+# execution-waits-5 is replayed in part: its cases are the cancellation of the wait and its repetition; the steps that reclaim the address space are the address-space and lifecycle components'.
+execution-waits-5.1	fixture=execution do=- call=wait(T,0@1,0,1)	blocks
+execution-waits-5.2	fixture=execution do=wait(T,0@1,0,1) call=cancel(T)	settled
+execution-waits-5.3	fixture=execution do=wait(T,0@1,0,1);cancel(T) call=record(T)	kind=none generation=1
+execution-waits-5.4	fixture=execution do=wait(T,0@1,0,1);cancel(T);record(T) call=queues(N)	waiters=- direct=-
+execution-waits-5.5	fixture=execution do=wait(T,0@1,0,1);cancel(T);record(T);queues(N) call=cancel(T)	none
+execution-waits-5.6	fixture=execution do=wait(T,0@1,0,1);cancel(T);record(T);queues(N);cancel(T) call=result(T)	none
+# execution-waits-7: src/execution/tests/waits.rs:316, 13 cases.
+execution-waits-7.1	fixture=execution do=- call=wait(T,0@1,0,1)	blocks
+execution-waits-7.2	fixture=execution do=wait(T,0@1,0,1) call=kill(T,2)	settled
+execution-waits-7.3	fixture=execution do=wait(T,0@1,0,1);kill(T,2) call=reap(T,2)	ok
+execution-waits-7.4	fixture=execution do=wait(T,0@1,0,1);kill(T,2);reap(T,2) call=respawn(T)	ok
+execution-waits-7.5	fixture=execution do=wait(T,0@1,0,1);kill(T,2);reap(T,2);respawn(T) call=install(2:1:2,0,N,2)	handle=0@1
+execution-waits-7.6	fixture=execution do=wait(T,0@1,0,1);kill(T,2);reap(T,2);respawn(T);install(2:1:2,0,N,2) call=wait(2:1:2,0@1,10,3)	blocks
+execution-waits-7.7	fixture=execution do=wait(T,0@1,0,1);kill(T,2);reap(T,2);respawn(T);install(2:1:2,0,N,2);wait(2:1:2,0@1,10,3) call=complete(2:1:1,1,timeout)	err=StaleReference
+execution-waits-7.8	fixture=execution do=wait(T,0@1,0,1);kill(T,2);reap(T,2);respawn(T);install(2:1:2,0,N,2);wait(2:1:2,0@1,10,3);complete(2:1:1,1,timeout) call=cancel(2:1:1)	err=StaleReference
+execution-waits-7.9	fixture=execution do=wait(T,0@1,0,1);kill(T,2);reap(T,2);respawn(T);install(2:1:2,0,N,2);wait(2:1:2,0@1,10,3);complete(2:1:1,1,timeout);cancel(2:1:1) call=record(2:1:2)	kind=notification generation=1
+execution-waits-7.10	fixture=execution do=wait(T,0@1,0,1);kill(T,2);reap(T,2);respawn(T);install(2:1:2,0,N,2);wait(2:1:2,0@1,10,3);complete(2:1:1,1,timeout);cancel(2:1:1);record(2:1:2) call=scheduled(2:1:2)	blocked
+execution-waits-7.11	fixture=execution do=wait(T,0@1,0,1);kill(T,2);reap(T,2);respawn(T);install(2:1:2,0,N,2);wait(2:1:2,0@1,10,3);complete(2:1:1,1,timeout);cancel(2:1:1);record(2:1:2);scheduled(2:1:2) call=expire(10)	settled=T
+execution-waits-7.12	fixture=execution do=wait(T,0@1,0,1);kill(T,2);reap(T,2);respawn(T);install(2:1:2,0,N,2);wait(2:1:2,0@1,10,3);complete(2:1:1,1,timeout);cancel(2:1:1);record(2:1:2);scheduled(2:1:2);expire(10) call=registers(2:1:2)	x0=timeout x1=0
+execution-waits-7.13	fixture=execution do=wait(T,0@1,0,1);kill(T,2);reap(T,2);respawn(T);install(2:1:2,0,N,2);wait(2:1:2,0@1,10,3);complete(2:1:1,1,timeout);cancel(2:1:1);record(2:1:2);scheduled(2:1:2);expire(10);registers(2:1:2) call=register(2:1:2,2)	x2=5
+# abi-notification-1: src/abi/notification/tests.rs:101, 6 cases.
+abi-notification-1.1	fixture=abi-notification do=- call=signal(R,2@1,129,10)	err=NoCapability
+abi-notification-1.2	fixture=abi-notification do=signal(R,2@1,129,10) call=signal(R,0@1,129,10)	err=PermissionDenied
+abi-notification-1.3	fixture=abi-notification do=signal(R,2@1,129,10);signal(R,0@1,129,10) call=wait(R,1@1,0,10)	err=WrongType
+abi-notification-1.4	fixture=abi-notification do=signal(R,2@1,129,10);signal(R,0@1,129,10);wait(R,1@1,0,10) call=word(N)	word=0
+abi-notification-1.5	fixture=abi-notification do=signal(R,2@1,129,10);signal(R,0@1,129,10);wait(R,1@1,0,10);word(N) call=record(R)	kind=none generation=0
+abi-notification-1.6	fixture=abi-notification do=signal(R,2@1,129,10);signal(R,0@1,129,10);wait(R,1@1,0,10);word(N);record(R) call=wait(P,2@1,0,10)	blocks
+# abi-notification-2: src/abi/notification/tests.rs:157, 6 cases.
+abi-notification-2.1	fixture=abi-notification do=- call=wait(R,0@1,0,10)	blocks
+abi-notification-2.2	fixture=abi-notification do=wait(R,0@1,0,10) call=signal(P,2@1,129,10)	ok
+abi-notification-2.3	fixture=abi-notification do=wait(R,0@1,0,10);signal(P,2@1,129,10) call=result(R)	ok bits=129
+abi-notification-2.4	fixture=abi-notification do=wait(R,0@1,0,10);signal(P,2@1,129,10);result(R) call=registers(R)	x0=ok x1=129
+abi-notification-2.5	fixture=abi-notification do=wait(R,0@1,0,10);signal(P,2@1,129,10);result(R);registers(R) call=signal(P,2@1,129,10)	ok
+abi-notification-2.6	fixture=abi-notification do=wait(R,0@1,0,10);signal(P,2@1,129,10);result(R);registers(R);signal(P,2@1,129,10) call=wait(R,0@1,0,10)	ok bits=129
+# abi-notification-4: src/abi/notification/tests.rs:231, 6 cases.
+abi-notification-4.1	fixture=abi-notification do=- call=derive(P,2@1,1,3,0)	handle=3@1
+abi-notification-4.2	fixture=abi-notification do=derive(P,2@1,1,3,0) call=signal(P,3@1,129,10)	ok
+abi-notification-4.3	fixture=abi-notification do=derive(P,2@1,1,3,0);signal(P,3@1,129,10) call=revoke(P,2@1,10)	again threads=-
+abi-notification-4.4	fixture=abi-notification do=derive(P,2@1,1,3,0);signal(P,3@1,129,10);revoke(P,2@1,10) call=revoke(P,2@1,10)	complete threads=-
+abi-notification-4.5	fixture=abi-notification do=derive(P,2@1,1,3,0);signal(P,3@1,129,10);revoke(P,2@1,10);revoke(P,2@1,10) call=signal(P,3@1,1,10)	err=NoCapability
+abi-notification-4.6	fixture=abi-notification do=derive(P,2@1,1,3,0);signal(P,3@1,129,10);revoke(P,2@1,10);revoke(P,2@1,10);signal(P,3@1,1,10) call=wait(R,0@1,0,10)	ok bits=129
+# abi-notification-7: src/abi/notification/tests.rs:301, 3 cases.
+abi-notification-7.1	fixture=abi-notification do=- call=wait(R,0@1,10,10)	timeout
+abi-notification-7.2	fixture=abi-notification do=wait(R,0@1,10,10) call=record(R)	kind=none generation=0
+abi-notification-7.3	fixture=abi-notification do=wait(R,0@1,10,10);record(R) call=signal(P,2@1,0,10)	err=InvalidBits
+# abi-notification-8: src/abi/notification/tests.rs:329, 6 cases.
+abi-notification-8.1	fixture=abi-notification do=- call=add_notification(P)	object=4:1:1
+abi-notification-8.2	fixture=abi-notification do=add_notification(P) call=install(R,8,4:1:1,2)	handle=8@1
+abi-notification-8.3	fixture=abi-notification do=add_notification(P);install(R,8,4:1:1,2) call=install(R,9,4:1:1,15)	handle=9@1
+abi-notification-8.4	fixture=abi-notification do=add_notification(P);install(R,8,4:1:1,2);install(R,9,4:1:1,15) call=signal(kernel,4:1:1,4,10)	ok
+abi-notification-8.5	fixture=abi-notification do=add_notification(P);install(R,8,4:1:1,2);install(R,9,4:1:1,15);signal(kernel,4:1:1,4,10) call=word(4:1:1)	word=4
+abi-notification-8.6	fixture=abi-notification do=add_notification(P);install(R,8,4:1:1,2);install(R,9,4:1:1,15);signal(kernel,4:1:1,4,10);word(4:1:1) call=wait(R,8@1,0,10)	ok bits=4
+# abi-notification-cancellation-3: src/abi/notification/tests/cancellation.rs:140, 10 cases.
+# abi-notification-cancellation-3 is replayed in part: its cases are the two rules that its row states as holding here; its query and cancellation do not exist.
+abi-notification-cancellation-3.1	fixture=abi-notification do=- call=wait(R,0@1,0,10)	blocks
+abi-notification-cancellation-3.2	fixture=abi-notification do=wait(R,0@1,0,10) call=install(P,3,2:1:1,15)	handle=3@1
+abi-notification-cancellation-3.3	fixture=abi-notification do=wait(R,0@1,0,10);install(P,3,2:1:1,15) call=derive(P,3@1,3,4,0)	handle=4@1
+abi-notification-cancellation-3.4	fixture=abi-notification do=wait(R,0@1,0,10);install(P,3,2:1:1,15);derive(P,3@1,3,4,0) call=lookup(P,4@1,2:1:1,3)	ok
+abi-notification-cancellation-3.5	fixture=abi-notification do=wait(R,0@1,0,10);install(P,3,2:1:1,15);derive(P,3@1,3,4,0);lookup(P,4@1,2:1:1,3) call=revoke(P,3@1,11)	again threads=-
+abi-notification-cancellation-3.6	fixture=abi-notification do=wait(R,0@1,0,10);install(P,3,2:1:1,15);derive(P,3@1,3,4,0);lookup(P,4@1,2:1:1,3);revoke(P,3@1,11) call=revoke(P,3@1,11)	complete threads=-
+abi-notification-cancellation-3.7	fixture=abi-notification do=wait(R,0@1,0,10);install(P,3,2:1:1,15);derive(P,3@1,3,4,0);lookup(P,4@1,2:1:1,3);revoke(P,3@1,11);revoke(P,3@1,11) call=lookup(P,4@1,2:1:1,3)	err=NoCapability
+abi-notification-cancellation-3.8	fixture=abi-notification do=wait(R,0@1,0,10);install(P,3,2:1:1,15);derive(P,3@1,3,4,0);lookup(P,4@1,2:1:1,3);revoke(P,3@1,11);revoke(P,3@1,11);lookup(P,4@1,2:1:1,3) call=record(R)	kind=notification generation=1
+abi-notification-cancellation-3.9	fixture=abi-notification do=wait(R,0@1,0,10);install(P,3,2:1:1,15);derive(P,3@1,3,4,0);lookup(P,4@1,2:1:1,3);revoke(P,3@1,11);revoke(P,3@1,11);lookup(P,4@1,2:1:1,3);record(R) call=signal(P,2@1,129,12)	ok
+abi-notification-cancellation-3.10	fixture=abi-notification do=wait(R,0@1,0,10);install(P,3,2:1:1,15);derive(P,3@1,3,4,0);lookup(P,4@1,2:1:1,3);revoke(P,3@1,11);revoke(P,3@1,11);lookup(P,4@1,2:1:1,3);record(R);signal(P,2@1,129,12) call=result(R)	ok bits=129
+# abi-notification-cancellation-6: src/abi/notification/tests/cancellation.rs:268, 13 cases.
+abi-notification-cancellation-6.1	fixture=abi-notification do=- call=wait(R,0@1,20,10)	blocks
+abi-notification-cancellation-6.2	fixture=abi-notification do=wait(R,0@1,20,10) call=expire(20)	settled=R
+abi-notification-cancellation-6.3	fixture=abi-notification do=wait(R,0@1,20,10);expire(20) call=result(R)	timeout
+abi-notification-cancellation-6.4	fixture=abi-notification do=wait(R,0@1,20,10);expire(20);result(R) call=kill(R,20)	none
+abi-notification-cancellation-6.5	fixture=abi-notification do=wait(R,0@1,20,10);expire(20);result(R);kill(R,20) call=result(R)	timeout
+abi-notification-cancellation-6.6	fixture=abi-notification do=wait(R,0@1,20,10) call=signal(P,2@1,8,18)	ok
+abi-notification-cancellation-6.7	fixture=abi-notification do=wait(R,0@1,20,10);signal(P,2@1,8,18) call=result(R)	ok bits=8
+abi-notification-cancellation-6.8	fixture=abi-notification do=wait(R,0@1,20,10);signal(P,2@1,8,18);result(R) call=kill(R,19)	none
+abi-notification-cancellation-6.9	fixture=abi-notification do=wait(R,0@1,20,10);signal(P,2@1,8,18);result(R);kill(R,19) call=result(R)	ok bits=8
+abi-notification-cancellation-6.10	fixture=abi-notification do=wait(R,0@1,20,10) call=release(N,18)	settled=R
+abi-notification-cancellation-6.11	fixture=abi-notification do=wait(R,0@1,20,10);release(N,18) call=result(R)	peer-closed
+abi-notification-cancellation-6.12	fixture=abi-notification do=wait(R,0@1,20,10);release(N,18);result(R) call=kill(R,19)	none
+abi-notification-cancellation-6.13	fixture=abi-notification do=wait(R,0@1,20,10);release(N,18);result(R);kill(R,19) call=result(R)	peer-closed
+# abi-notification-quotas-2: src/abi/notification/tests/quotas.rs:70, 3 cases.
+abi-notification-quotas-2.1	fixture=abi-notification do=- call=signal(P,2@1,129,10)	ok
+abi-notification-quotas-2.2	fixture=abi-notification do=signal(P,2@1,129,10) call=word(N)	word=129
+abi-notification-quotas-2.3	fixture=abi-notification do=signal(P,2@1,129,10);word(N) call=wait(R,0@1,0,10)	ok bits=129
+# abi-waits-4: src/abi/waits/tests.rs:271, 10 cases.
+# abi-waits-4 is replayed in part: its cases are the wait and the receive; the join belongs to the lifecycle component of a later release.
+abi-waits-4.1	fixture=abi-waits do=- call=wait(T0,0@1,10,1)	blocks
+abi-waits-4.2	fixture=abi-waits do=wait(T0,0@1,10,1) call=expire(10)	settled=T0
+abi-waits-4.3	fixture=abi-waits do=wait(T0,0@1,10,1);expire(10) call=result(T0)	timeout
+abi-waits-4.4	fixture=abi-waits do=wait(T0,0@1,10,1);expire(10);result(T0) call=kill(T0,10)	none
+abi-waits-4.5	fixture=abi-waits do=wait(T0,0@1,10,1);expire(10);result(T0);kill(T0,10) call=result(T0)	timeout
+abi-waits-4.6	fixture=abi-waits do=- call=receive(T0,1@1,10,1)	blocks
+abi-waits-4.7	fixture=abi-waits do=receive(T0,1@1,10,1) call=expire(10)	settled=T0
+abi-waits-4.8	fixture=abi-waits do=receive(T0,1@1,10,1);expire(10) call=result(T0)	timeout
+abi-waits-4.9	fixture=abi-waits do=receive(T0,1@1,10,1);expire(10);result(T0) call=kill(T0,10)	none
+abi-waits-4.10	fixture=abi-waits do=receive(T0,1@1,10,1);expire(10);result(T0);kill(T0,10) call=result(T0)	timeout
+# abi-waits-5: src/abi/waits/tests.rs:311, 7 cases.
+abi-waits-5.1	fixture=abi-waits do=- call=signal(T2,0@1,8,1)	ok
+abi-waits-5.2	fixture=abi-waits do=signal(T2,0@1,8,1) call=wait(T0,0@1,0,1)	ok bits=8
+abi-waits-5.3	fixture=abi-waits do=signal(T2,0@1,8,1);wait(T0,0@1,0,1) call=call(T0,2@1,11,12,0,2)	blocks
+abi-waits-5.4	fixture=abi-waits do=signal(T2,0@1,8,1);wait(T0,0@1,0,1);call(T0,2@1,11,12,0,2) call=state(T0)	queued
+abi-waits-5.5	fixture=abi-waits do=signal(T2,0@1,8,1);wait(T0,0@1,0,1);call(T0,2@1,11,12,0,2);state(T0) call=receive(T1,1@1,0,2)	ok reply=4@1 badge=77 words=[11, 12] transfer=0
+abi-waits-5.6	fixture=abi-waits do=signal(T2,0@1,8,1);wait(T0,0@1,0,1);call(T0,2@1,11,12,0,2);state(T0);receive(T1,1@1,0,2) call=reply(T1,4@1,21,22,2)	ok
+abi-waits-5.7	fixture=abi-waits do=signal(T2,0@1,8,1);wait(T0,0@1,0,1);call(T0,2@1,11,12,0,2);state(T0);receive(T1,1@1,0,2);reply(T1,4@1,21,22,2) call=registers(T0)	x0=ok x1=21 x2=22 x3=0 x4=0 x5=0
+# abi-waits-7: src/abi/waits/tests.rs:393, 11 cases.
+abi-waits-7.1	fixture=abi-waits do=- call=add_notification(T2)	object=4:1:1
+abi-waits-7.2	fixture=abi-waits do=add_notification(T2) call=install(T0,8,4:1:1,2)	handle=8@1
+abi-waits-7.3	fixture=abi-waits do=add_notification(T2);install(T0,8,4:1:1,2) call=install(T1,8,4:1:1,2)	handle=8@1
+abi-waits-7.4	fixture=abi-waits do=add_notification(T2);install(T0,8,4:1:1,2);install(T1,8,4:1:1,2) call=install(T0,9,4:1:1,15)	handle=9@1
+abi-waits-7.5	fixture=abi-waits do=add_notification(T2);install(T0,8,4:1:1,2);install(T1,8,4:1:1,2);install(T0,9,4:1:1,15) call=signal(T0,8@1,8,1)	err=PermissionDenied
+abi-waits-7.6	fixture=abi-waits do=add_notification(T2);install(T0,8,4:1:1,2);install(T1,8,4:1:1,2);install(T0,9,4:1:1,15);signal(T0,8@1,8,1) call=signal(kernel,4:1:1,8,1)	ok
+abi-waits-7.7	fixture=abi-waits do=add_notification(T2);install(T0,8,4:1:1,2);install(T1,8,4:1:1,2);install(T0,9,4:1:1,15);signal(T0,8@1,8,1);signal(kernel,4:1:1,8,1) call=word(4:1:1)	word=8
+abi-waits-7.8	fixture=abi-waits do=add_notification(T2);install(T0,8,4:1:1,2);install(T1,8,4:1:1,2);install(T0,9,4:1:1,15);signal(T0,8@1,8,1);signal(kernel,4:1:1,8,1);word(4:1:1) call=wait(T1,8@1,0,1)	ok bits=8
+abi-waits-7.9	fixture=abi-waits do=add_notification(T2);install(T0,8,4:1:1,2);install(T1,8,4:1:1,2);install(T0,9,4:1:1,15);signal(T0,8@1,8,1);signal(kernel,4:1:1,8,1);word(4:1:1);wait(T1,8@1,0,1) call=wait(T0,8@1,10,3)	blocks
+abi-waits-7.10	fixture=abi-waits do=add_notification(T2);install(T0,8,4:1:1,2);install(T1,8,4:1:1,2);install(T0,9,4:1:1,15);signal(T0,8@1,8,1);signal(kernel,4:1:1,8,1);word(4:1:1);wait(T1,8@1,0,1);wait(T0,8@1,10,3) call=release(4:1:1,4)	settled=T0
+abi-waits-7.11	fixture=abi-waits do=add_notification(T2);install(T0,8,4:1:1,2);install(T1,8,4:1:1,2);install(T0,9,4:1:1,15);signal(T0,8@1,8,1);signal(kernel,4:1:1,8,1);word(4:1:1);wait(T1,8@1,0,1);wait(T0,8@1,10,3);release(4:1:1,4) call=result(T0)	peer-closed
+# verification-waits-1: src/verification/waits/tests.rs:152, 2 cases.
+# verification-waits-1 is a property: a case is one family over the 40,320 orders of its eight actions.
+verification-waits-1.1	fixture=model family=notification actions=charge,block,publish,cancel,close,advance,poll,deliver check=property+outcomes	holds outcomes=ok,timeout,cancelled,peer-closed
+verification-waits-1.2	fixture=model family=call actions=charge,block,publish,cancel,close,advance,poll,deliver check=property+outcomes	holds outcomes=ok,timeout,cancelled,peer-closed
+# verification-waits-2: src/verification/waits/tests.rs:171, 2 cases.
+# verification-waits-2 is a property: a case is one family over the 5,040 orders of its seven actions.
+verification-waits-2.1	fixture=model family=notification actions=charge,block,cancel,close,advance,poll,die check=property	holds
+verification-waits-2.2	fixture=model family=call actions=charge,block,cancel,close,advance,poll,die check=property	holds
+# verification-waits-3: src/verification/waits/tests.rs:190, 6 cases.
+# verification-waits-3 is replayed in part: its cases are the one completion and the completion of the old generation; the second enqueue is the scheduler's, and the observer is that of the property tests.
+verification-waits-3.1	fixture=model do=- call=wait(T,0@1,0,1)	blocks
+verification-waits-3.2	fixture=model do=wait(T,0@1,0,1) call=signal(kernel,N,1,2)	ok
+verification-waits-3.3	fixture=model do=wait(T,0@1,0,1);signal(kernel,N,1,2) call=scheduled(T)	ready
+verification-waits-3.4	fixture=model do=wait(T,0@1,0,1);signal(kernel,N,1,2);scheduled(T) call=complete(T,1,timeout)	none
+verification-waits-3.5	fixture=model do=wait(T,0@1,0,1);signal(kernel,N,1,2);scheduled(T);complete(T,1,timeout) call=result(T)	ok bits=1
+verification-waits-3.6	fixture=model do=wait(T,0@1,0,1);signal(kernel,N,1,2);scheduled(T);complete(T,1,timeout);result(T) call=scheduled(T)	ready
+# verification-waits-5: src/verification/waits/tests.rs:256, 6 cases.
+# verification-waits-5 is replayed in part: its cases are the wait and the call; the join belongs to the lifecycle component of a later release.
+verification-waits-5.1	fixture=model do=- call=signal(kernel,N,1,10)	ok
+verification-waits-5.2	fixture=model do=signal(kernel,N,1,10) call=wait(T,0@1,10,10)	timeout
+verification-waits-5.3	fixture=model do=signal(kernel,N,1,10);wait(T,0@1,10,10) call=word(N)	word=1
+verification-waits-5.4	fixture=model do=- call=call(T,1@1,13,17,10,10)	timeout
+verification-waits-5.5	fixture=model do=call(T,1@1,13,17,10,10) call=state(T)	none
+verification-waits-5.6	fixture=model do=call(T,1@1,13,17,10,10);state(T) call=record(T)	kind=none generation=0
+# verification-waits-6: src/verification/waits/tests.rs:289, 29 cases.
+verification-waits-6.1	fixture=model do=- call=wait(T,0@1,5,1)	blocks
+verification-waits-6.2	fixture=model do=wait(T,0@1,5,1) call=expire(5)	settled=T
+verification-waits-6.3	fixture=model do=wait(T,0@1,5,1);expire(5) call=result(T)	timeout
+verification-waits-6.4	fixture=model do=wait(T,0@1,5,1);expire(5);result(T) call=wait(T,0@1,0,6)	blocks
+verification-waits-6.5	fixture=model do=wait(T,0@1,5,1);expire(5);result(T);wait(T,0@1,0,6) call=record(T)	kind=notification generation=2
+verification-waits-6.6	fixture=model do=wait(T,0@1,5,1);expire(5);result(T);wait(T,0@1,0,6);record(T) call=complete(T,1,peer-closed)	none
+verification-waits-6.7	fixture=model do=wait(T,0@1,5,1);expire(5);result(T);wait(T,0@1,0,6);record(T);complete(T,1,peer-closed) call=record(T)	kind=notification generation=2
+verification-waits-6.8	fixture=model do=wait(T,0@1,5,1);expire(5);result(T);wait(T,0@1,0,6);record(T);complete(T,1,peer-closed);record(T) call=result(T)	timeout
+verification-waits-6.9	fixture=model do=wait(T,0@1,5,1);expire(5);result(T) call=call(T,1@1,13,17,0,6)	blocks
+verification-waits-6.10	fixture=model do=wait(T,0@1,5,1);expire(5);result(T);call(T,1@1,13,17,0,6) call=record(T)	kind=call generation=2
+verification-waits-6.11	fixture=model do=wait(T,0@1,5,1);expire(5);result(T);call(T,1@1,13,17,0,6);record(T) call=complete(T,1,peer-closed)	none
+verification-waits-6.12	fixture=model do=wait(T,0@1,5,1);expire(5);result(T);call(T,1@1,13,17,0,6);record(T);complete(T,1,peer-closed) call=record(T)	kind=call generation=2
+verification-waits-6.13	fixture=model do=wait(T,0@1,5,1);expire(5);result(T);call(T,1@1,13,17,0,6);record(T);complete(T,1,peer-closed);record(T) call=result(T)	timeout
+verification-waits-6.14	fixture=model do=- call=call(T,1@1,13,17,5,1)	blocks
+verification-waits-6.15	fixture=model do=call(T,1@1,13,17,5,1) call=receive(U,1@1,0,2)	ok reply=4@1 badge=0 words=[13, 17] transfer=0
+verification-waits-6.16	fixture=model do=call(T,1@1,13,17,5,1);receive(U,1@1,0,2) call=expire(5)	settled=T
+verification-waits-6.17	fixture=model do=call(T,1@1,13,17,5,1);receive(U,1@1,0,2);expire(5) call=result(T)	timeout
+verification-waits-6.18	fixture=model do=call(T,1@1,13,17,5,1);receive(U,1@1,0,2);expire(5);result(T) call=wait(T,0@1,0,6)	blocks
+verification-waits-6.19	fixture=model do=call(T,1@1,13,17,5,1);receive(U,1@1,0,2);expire(5);result(T);wait(T,0@1,0,6) call=record(T)	kind=notification generation=2
+verification-waits-6.20	fixture=model do=call(T,1@1,13,17,5,1);receive(U,1@1,0,2);expire(5);result(T);wait(T,0@1,0,6);record(T) call=complete(T,1,peer-closed)	none
+verification-waits-6.21	fixture=model do=call(T,1@1,13,17,5,1);receive(U,1@1,0,2);expire(5);result(T);wait(T,0@1,0,6);record(T);complete(T,1,peer-closed) call=reply(U,4@1,3,4,7)	err=ReplyGone
+verification-waits-6.22	fixture=model do=call(T,1@1,13,17,5,1);receive(U,1@1,0,2);expire(5);result(T);wait(T,0@1,0,6);record(T);complete(T,1,peer-closed);reply(U,4@1,3,4,7) call=record(T)	kind=notification generation=2
+verification-waits-6.23	fixture=model do=call(T,1@1,13,17,5,1);receive(U,1@1,0,2);expire(5);result(T);wait(T,0@1,0,6);record(T);complete(T,1,peer-closed);reply(U,4@1,3,4,7);record(T) call=result(T)	timeout
+verification-waits-6.24	fixture=model do=call(T,1@1,13,17,5,1);receive(U,1@1,0,2);expire(5);result(T) call=call(T,1@1,13,17,0,6)	blocks
+verification-waits-6.25	fixture=model do=call(T,1@1,13,17,5,1);receive(U,1@1,0,2);expire(5);result(T);call(T,1@1,13,17,0,6) call=record(T)	kind=call generation=2
+verification-waits-6.26	fixture=model do=call(T,1@1,13,17,5,1);receive(U,1@1,0,2);expire(5);result(T);call(T,1@1,13,17,0,6);record(T) call=complete(T,1,peer-closed)	none
+verification-waits-6.27	fixture=model do=call(T,1@1,13,17,5,1);receive(U,1@1,0,2);expire(5);result(T);call(T,1@1,13,17,0,6);record(T);complete(T,1,peer-closed) call=reply(U,4@1,3,4,7)	err=ReplyGone
+verification-waits-6.28	fixture=model do=call(T,1@1,13,17,5,1);receive(U,1@1,0,2);expire(5);result(T);call(T,1@1,13,17,0,6);record(T);complete(T,1,peer-closed);reply(U,4@1,3,4,7) call=record(T)	kind=call generation=2
+verification-waits-6.29	fixture=model do=call(T,1@1,13,17,5,1);receive(U,1@1,0,2);expire(5);result(T);call(T,1@1,13,17,0,6);record(T);complete(T,1,peer-closed);reply(U,4@1,3,4,7);record(T) call=result(T)	timeout
+# objects-8: src/objects/tests.rs:159, 5 cases.
+# objects-8 is frozen on the objects contract: its case here is that of a wait.
+objects-8.1	fixture=object do=- call=wait(T,0@1,0,1)	blocks
+objects-8.2	fixture=object do=wait(T,0@1,0,1) call=complete(8:1:1,1,timeout)	err=WrongPool
+objects-8.3	fixture=object do=wait(T,0@1,0,1);complete(8:1:1,1,timeout) call=record(T)	kind=notification generation=1
+objects-8.4	fixture=object do=wait(T,0@1,0,1);complete(8:1:1,1,timeout);record(T) call=record(U)	kind=none generation=0
+objects-8.5	fixture=object do=wait(T,0@1,0,1);complete(8:1:1,1,timeout);record(T);record(U) call=result(T)	none
+# objects-9: src/objects/tests.rs:257, 43 cases.
+# objects-9 is frozen on the objects contract, and its rule is on this page.
+objects-9.1	fixture=object do=- call=wait(T,0@1,10,1)	blocks
+objects-9.2	fixture=object do=wait(T,0@1,10,1) call=complete(T,0,timeout)	none
+objects-9.3	fixture=object do=wait(T,0@1,10,1);complete(T,0,timeout) call=record(T)	kind=notification generation=1
+objects-9.4	fixture=object do=wait(T,0@1,10,1);complete(T,0,timeout);record(T) call=signal(kernel,N,1,2)	ok
+objects-9.5	fixture=object do=wait(T,0@1,10,1);complete(T,0,timeout);record(T);signal(kernel,N,1,2) call=result(T)	ok bits=1
+objects-9.6	fixture=object do=wait(T,0@1,10,1);complete(T,0,timeout);record(T);signal(kernel,N,1,2);result(T) call=complete(T,1,bits:4)	none
+objects-9.7	fixture=object do=wait(T,0@1,10,1);complete(T,0,timeout);record(T);signal(kernel,N,1,2);result(T);complete(T,1,bits:4) call=complete(T,1,timeout)	none
+objects-9.8	fixture=object do=wait(T,0@1,10,1);complete(T,0,timeout);record(T);signal(kernel,N,1,2);result(T);complete(T,1,bits:4);complete(T,1,timeout) call=complete(T,1,peer-closed)	none
+objects-9.9	fixture=object do=wait(T,0@1,10,1);complete(T,0,timeout);record(T);signal(kernel,N,1,2);result(T);complete(T,1,bits:4);complete(T,1,timeout);complete(T,1,peer-closed) call=complete(T,0,timeout)	none
+objects-9.10	fixture=object do=wait(T,0@1,10,1);complete(T,0,timeout);record(T);signal(kernel,N,1,2);result(T);complete(T,1,bits:4);complete(T,1,timeout);complete(T,1,peer-closed);complete(T,0,timeout) call=cancel(T)	none
+objects-9.11	fixture=object do=wait(T,0@1,10,1);complete(T,0,timeout);record(T);signal(kernel,N,1,2);result(T);complete(T,1,bits:4);complete(T,1,timeout);complete(T,1,peer-closed);complete(T,0,timeout);cancel(T) call=expire(10)	settled=-
+objects-9.12	fixture=object do=wait(T,0@1,10,1);complete(T,0,timeout);record(T);signal(kernel,N,1,2);result(T);complete(T,1,bits:4);complete(T,1,timeout);complete(T,1,peer-closed);complete(T,0,timeout);cancel(T);expire(10) call=record(T)	kind=none generation=1
+objects-9.13	fixture=object do=wait(T,0@1,10,1);complete(T,0,timeout);record(T);signal(kernel,N,1,2);result(T);complete(T,1,bits:4);complete(T,1,timeout);complete(T,1,peer-closed);complete(T,0,timeout);cancel(T);expire(10);record(T) call=result(T)	ok bits=1
+objects-9.14	fixture=object do=wait(T,0@1,10,1);complete(T,0,timeout);record(T) call=expire(10)	settled=T
+objects-9.15	fixture=object do=wait(T,0@1,10,1);complete(T,0,timeout);record(T);expire(10) call=result(T)	timeout
+objects-9.16	fixture=object do=wait(T,0@1,10,1);complete(T,0,timeout);record(T);expire(10);result(T) call=complete(T,1,bits:4)	none
+objects-9.17	fixture=object do=wait(T,0@1,10,1);complete(T,0,timeout);record(T);expire(10);result(T);complete(T,1,bits:4) call=complete(T,1,timeout)	none
+objects-9.18	fixture=object do=wait(T,0@1,10,1);complete(T,0,timeout);record(T);expire(10);result(T);complete(T,1,bits:4);complete(T,1,timeout) call=complete(T,1,peer-closed)	none
+objects-9.19	fixture=object do=wait(T,0@1,10,1);complete(T,0,timeout);record(T);expire(10);result(T);complete(T,1,bits:4);complete(T,1,timeout);complete(T,1,peer-closed) call=complete(T,0,timeout)	none
+objects-9.20	fixture=object do=wait(T,0@1,10,1);complete(T,0,timeout);record(T);expire(10);result(T);complete(T,1,bits:4);complete(T,1,timeout);complete(T,1,peer-closed);complete(T,0,timeout) call=cancel(T)	none
+objects-9.21	fixture=object do=wait(T,0@1,10,1);complete(T,0,timeout);record(T);expire(10);result(T);complete(T,1,bits:4);complete(T,1,timeout);complete(T,1,peer-closed);complete(T,0,timeout);cancel(T) call=expire(10)	settled=-
+objects-9.22	fixture=object do=wait(T,0@1,10,1);complete(T,0,timeout);record(T);expire(10);result(T);complete(T,1,bits:4);complete(T,1,timeout);complete(T,1,peer-closed);complete(T,0,timeout);cancel(T);expire(10) call=record(T)	kind=none generation=1
+objects-9.23	fixture=object do=wait(T,0@1,10,1);complete(T,0,timeout);record(T);expire(10);result(T);complete(T,1,bits:4);complete(T,1,timeout);complete(T,1,peer-closed);complete(T,0,timeout);cancel(T);expire(10);record(T) call=result(T)	timeout
+objects-9.24	fixture=object do=wait(T,0@1,10,1);complete(T,0,timeout);record(T) call=kill(T,2)	settled
+objects-9.25	fixture=object do=wait(T,0@1,10,1);complete(T,0,timeout);record(T);kill(T,2) call=result(T)	none
+objects-9.26	fixture=object do=wait(T,0@1,10,1);complete(T,0,timeout);record(T);kill(T,2);result(T) call=complete(T,1,bits:4)	none
+objects-9.27	fixture=object do=wait(T,0@1,10,1);complete(T,0,timeout);record(T);kill(T,2);result(T);complete(T,1,bits:4) call=complete(T,1,timeout)	none
+objects-9.28	fixture=object do=wait(T,0@1,10,1);complete(T,0,timeout);record(T);kill(T,2);result(T);complete(T,1,bits:4);complete(T,1,timeout) call=complete(T,1,peer-closed)	none
+objects-9.29	fixture=object do=wait(T,0@1,10,1);complete(T,0,timeout);record(T);kill(T,2);result(T);complete(T,1,bits:4);complete(T,1,timeout);complete(T,1,peer-closed) call=complete(T,0,timeout)	none
+objects-9.30	fixture=object do=wait(T,0@1,10,1);complete(T,0,timeout);record(T);kill(T,2);result(T);complete(T,1,bits:4);complete(T,1,timeout);complete(T,1,peer-closed);complete(T,0,timeout) call=cancel(T)	none
+objects-9.31	fixture=object do=wait(T,0@1,10,1);complete(T,0,timeout);record(T);kill(T,2);result(T);complete(T,1,bits:4);complete(T,1,timeout);complete(T,1,peer-closed);complete(T,0,timeout);cancel(T) call=expire(10)	settled=-
+objects-9.32	fixture=object do=wait(T,0@1,10,1);complete(T,0,timeout);record(T);kill(T,2);result(T);complete(T,1,bits:4);complete(T,1,timeout);complete(T,1,peer-closed);complete(T,0,timeout);cancel(T);expire(10) call=record(T)	kind=none generation=1
+objects-9.33	fixture=object do=wait(T,0@1,10,1);complete(T,0,timeout);record(T);kill(T,2);result(T);complete(T,1,bits:4);complete(T,1,timeout);complete(T,1,peer-closed);complete(T,0,timeout);cancel(T);expire(10);record(T) call=result(T)	none
+objects-9.34	fixture=object do=wait(T,0@1,10,1);complete(T,0,timeout);record(T) call=release(N,2)	settled=T
+objects-9.35	fixture=object do=wait(T,0@1,10,1);complete(T,0,timeout);record(T);release(N,2) call=result(T)	peer-closed
+objects-9.36	fixture=object do=wait(T,0@1,10,1);complete(T,0,timeout);record(T);release(N,2);result(T) call=complete(T,1,bits:4)	none
+objects-9.37	fixture=object do=wait(T,0@1,10,1);complete(T,0,timeout);record(T);release(N,2);result(T);complete(T,1,bits:4) call=complete(T,1,timeout)	none
+objects-9.38	fixture=object do=wait(T,0@1,10,1);complete(T,0,timeout);record(T);release(N,2);result(T);complete(T,1,bits:4);complete(T,1,timeout) call=complete(T,1,peer-closed)	none
+objects-9.39	fixture=object do=wait(T,0@1,10,1);complete(T,0,timeout);record(T);release(N,2);result(T);complete(T,1,bits:4);complete(T,1,timeout);complete(T,1,peer-closed) call=complete(T,0,timeout)	none
+objects-9.40	fixture=object do=wait(T,0@1,10,1);complete(T,0,timeout);record(T);release(N,2);result(T);complete(T,1,bits:4);complete(T,1,timeout);complete(T,1,peer-closed);complete(T,0,timeout) call=cancel(T)	none
+objects-9.41	fixture=object do=wait(T,0@1,10,1);complete(T,0,timeout);record(T);release(N,2);result(T);complete(T,1,bits:4);complete(T,1,timeout);complete(T,1,peer-closed);complete(T,0,timeout);cancel(T) call=expire(10)	settled=-
+objects-9.42	fixture=object do=wait(T,0@1,10,1);complete(T,0,timeout);record(T);release(N,2);result(T);complete(T,1,bits:4);complete(T,1,timeout);complete(T,1,peer-closed);complete(T,0,timeout);cancel(T);expire(10) call=record(T)	kind=none generation=1
+objects-9.43	fixture=object do=wait(T,0@1,10,1);complete(T,0,timeout);record(T);release(N,2);result(T);complete(T,1,bits:4);complete(T,1,timeout);complete(T,1,peer-closed);complete(T,0,timeout);cancel(T);expire(10);record(T) call=result(T)	peer-closed
+# objects-12: src/objects/tests.rs:396, 18 cases.
+# objects-12 is frozen on the objects contract, and its rule is on this page.
+objects-12.1	fixture=object do=- call=set_generation(T,18446744073709551614)	ok
+objects-12.2	fixture=object do=set_generation(T,18446744073709551614) call=wait(T,0@1,0,1)	blocks
+objects-12.3	fixture=object do=set_generation(T,18446744073709551614);wait(T,0@1,0,1) call=record(T)	kind=notification generation=18446744073709551615
+objects-12.4	fixture=object do=set_generation(T,18446744073709551614);wait(T,0@1,0,1);record(T) call=signal(kernel,N,1,2)	ok
+objects-12.5	fixture=object do=set_generation(T,18446744073709551614);wait(T,0@1,0,1);record(T);signal(kernel,N,1,2) call=result(T)	ok bits=1
+objects-12.6	fixture=object do=set_generation(T,18446744073709551614);wait(T,0@1,0,1);record(T);signal(kernel,N,1,2);result(T) call=wait(T,0@1,0,3)	err=GenerationExhausted
+objects-12.7	fixture=object do=set_generation(T,18446744073709551614);wait(T,0@1,0,1);record(T);signal(kernel,N,1,2);result(T);wait(T,0@1,0,3) call=record(T)	kind=none generation=18446744073709551615
+objects-12.8	fixture=object do=set_generation(T,18446744073709551614);wait(T,0@1,0,1);record(T);signal(kernel,N,1,2);result(T);wait(T,0@1,0,3);record(T) call=result(T)	ok bits=1
+objects-12.9	fixture=object do=set_generation(T,18446744073709551614);wait(T,0@1,0,1);record(T);signal(kernel,N,1,2);result(T) call=sleep(T,10,3)	err=GenerationExhausted
+objects-12.10	fixture=object do=set_generation(T,18446744073709551614);wait(T,0@1,0,1);record(T);signal(kernel,N,1,2);result(T);sleep(T,10,3) call=record(T)	kind=none generation=18446744073709551615
+objects-12.11	fixture=object do=set_generation(T,18446744073709551614);wait(T,0@1,0,1);record(T);signal(kernel,N,1,2);result(T);sleep(T,10,3);record(T) call=result(T)	ok bits=1
+objects-12.12	fixture=object do=set_generation(T,18446744073709551614);wait(T,0@1,0,1);record(T);signal(kernel,N,1,2);result(T) call=add_source(T,0,0@1)	ok
+objects-12.13	fixture=object do=set_generation(T,18446744073709551614);wait(T,0@1,0,1);record(T);signal(kernel,N,1,2);result(T);add_source(T,0,0@1) call=wait_set_wait(T,0,3)	err=GenerationExhausted
+objects-12.14	fixture=object do=set_generation(T,18446744073709551614);wait(T,0@1,0,1);record(T);signal(kernel,N,1,2);result(T);add_source(T,0,0@1);wait_set_wait(T,0,3) call=record(T)	kind=none generation=18446744073709551615
+objects-12.15	fixture=object do=set_generation(T,18446744073709551614);wait(T,0@1,0,1);record(T);signal(kernel,N,1,2);result(T);add_source(T,0,0@1);wait_set_wait(T,0,3);record(T) call=result(T)	ok bits=1
+objects-12.16	fixture=object do=set_generation(T,18446744073709551614);wait(T,0@1,0,1);record(T);signal(kernel,N,1,2);result(T) call=call(T,1@1,13,17,0,3)	err=GenerationExhausted
+objects-12.17	fixture=object do=set_generation(T,18446744073709551614);wait(T,0@1,0,1);record(T);signal(kernel,N,1,2);result(T);call(T,1@1,13,17,0,3) call=record(T)	kind=none generation=18446744073709551615
+objects-12.18	fixture=object do=set_generation(T,18446744073709551614);wait(T,0@1,0,1);record(T);signal(kernel,N,1,2);result(T);call(T,1@1,13,17,0,3);record(T) call=result(T)	ok bits=1

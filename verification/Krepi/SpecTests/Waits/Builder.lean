@@ -549,16 +549,17 @@ def transferFixture : Except StepError Joint := do
 
 /-- The notification, object, execution and model fixtures: the threads T and U
 in the slots 1 and 2, with the notifications N and N2 and an endpoint E bound
-to U, each process owning those of its thread; in T's table, `0@1` to N with
-SIGNAL and WAIT and `1@1` to E with SEND; in U's, `0@1` to N2 with SIGNAL and
-WAIT and `1@1` to E with RECEIVE. -/
+to U, all of the process of U, not of T, which waits on N; in T's table, `0@1`
+to N with SIGNAL and WAIT and `1@1` to E with SEND; in U's, `0@1` to N2 with
+SIGNAL and WAIT, `1@1` to E with RECEIVE and `2@1` to N with every right. -/
 def pairFixture : Except StepError Joint := do
-  let (s, n) ← addNotification (← build ⟨20, 50, 20⟩ [interactive 20, interactive 20] 1 2 12) 1
+  let (s, n) ← addNotification (← build ⟨20, 50, 20⟩ [interactive 20, interactive 20] 1 2 12) 2
   let (s, n2) ← addNotification s 2
   let (s, e) ← addEndpoint s 2
   let (s, _) ← install s 1 0 .notification n 3
   let (s, _) ← install s 1 1 .endpoint e 1
   let (s, _) ← install s 2 0 .notification n2 3
+  let (s, _) ← install s 2 2 .notification n 15
   pure (← install s 2 1 .endpoint e 2).1
 
 /-- The fixture of `src/waits/tests/execution.rs`: the threads H and Q in the

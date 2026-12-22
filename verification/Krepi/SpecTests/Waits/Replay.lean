@@ -49,13 +49,14 @@ makes the current thread:
 - composers: `expire(<t>)`, the expiry at the start of the transition at `<t>`;
   `kill(X,<t>)`; `release(<object>,<t>)`, the drains and the release of a
   notification or an endpoint; `revoke(X,<handle>,<t>)`, one call of `revoke` with
-  the settlements or the ends of pauses that its composer makes; `reap(X,<t>)` and
-  `respawn(X)`; `run(X,<t>)`, the scheduler's choice of X from `<t>`; and
-  `stop(<t>)`, the end of the current dispatch;
+  the settlements or the ends of pauses that its composer makes; `reap(X,<t>)`,
+  after the releases of the objects of the process of X, and `respawn(X)`;
+  `run(X,<t>)`, the scheduler's choice of X from `<t>`; and `stop(<t>)`, the end of
+  the current dispatch;
 - `install(X,<slot>,<object>,<rights>)`; `derive(X,<handle>,<rights>,<slot>,<badge>)`;
   `send(X,<handle>,<rights>,Y,<slot>)`; `lookup(X,<handle>,<object>,<rights>)`, for
-  the kind of the object; `add_endpoint(X)`; and `set_generation(X,<n>)`, which a
-  test sets;
+  the kind of the object; `add_endpoint(X)` and `add_notification(X)`, a new
+  object of the process of X; and `set_generation(X,<n>)`, which a test sets;
 - reads: `result(X)`, the result that the last completion of a wait of X wrote;
   `received(X)`, the same of a receive; `registers(X)`, all its result registers;
   `register(X,<n>)`, register `<n>` of its saved context; `record(X)`, the kind
@@ -73,8 +74,8 @@ a wait or a pause and `none` otherwise; `expire` and `release` give
 `settled=<threads>`, the threads whose waits they end, in their order, joined by
 `,`, `-` for none; `revoke` gives `again` or `complete` with ` threads=<threads>`,
 those that it settles or makes ready; `install`, `derive` and `send` give
-`handle=<handle>`, `add_endpoint` `object=<reference>`, `lookup` `ok` or its error,
-and the other steps `ok`. The reads give `ok words=[<w0>, <w1>]` for a call that
+`handle=<handle>`, `add_endpoint` and `add_notification` `object=<reference>`,
+`lookup` `ok` or its error, and the other steps `ok`. The reads give `ok words=[<w0>, <w1>]` for a call that
 its reply ended and otherwise the forms above, `none` before a completion wrote
 one; `x0=<result> x1=<n> ...`; `x<n>=<value>`;
 `kind=<kind> generation=<n>`, the kind `none`, `notification`, `call`, `receive`,
@@ -98,7 +99,11 @@ against the model of one wait (`Model`), and the output is `holds`, with
 An input whose fixture cannot be built, or that names an unknown step, thread,
 object or handle, or a step of the other components that fails, gives
 `malformed`; a step after which the two parts of the joint state disagree gives
-`misaligned`. The whole file is replayed by the driver of the vectors.
+`misaligned`.
+
+The `#guard`s below run one case of each vector of the file and every case of the
+vectors of a property, with the inputs and the outputs of the file. The whole
+file is replayed by the driver of the vectors.
 -/
 
 @[expose] public section
@@ -381,6 +386,9 @@ def otherStep (ns : Names) (s : Joint) : String × List String → Option (Joint
     pure (s, s!"handle={handleText hd}")
   | ("add_endpoint", [x]) => do
     let (s, r) ← (addEndpoint s (← threadSlot ns x)).toOption
+    pure (s, s!"object={r.pool}:{r.slot}:{r.generation}")
+  | ("add_notification", [x]) => do
+    let (s, r) ← (addNotification s (← threadSlot ns x)).toOption
     pure (s, s!"object={r.pool}:{r.slot}:{r.generation}")
   | ("set_generation", [x, g]) => do pure (setGeneration s (← threadSlot ns x) (← u64 g), "ok")
   | ("lookup", [x, hd, o, rt]) => do
@@ -748,5 +756,302 @@ def replay (input : String) : String :=
         (fun s t => (step ns s t).map Prod.fst) s
       let (_, out) ← step ns s (← field input "call")
       pure out).getD "malformed"
+
+/-! ## The vectors of a property -/
+
+/-- The orders of the `n` words `l`. -/
+def orders : Nat → List String → List (List String)
+  | 0, _ => [[]]
+  | n + 1, l => l.flatMap fun x => (orders n (l.erase x)).map (x :: ·)
+
+-- `notifications-cancellation-6`: with the deadline 2 the expiry decides, without one the first
+-- event.
+#guard
+  let all := orders 4 ["signal", "cancel", "die", "release"]
+  all.length == 24 && all.all fun es =>
+    let input (d : Nat) := s!"fixture=notification deadline={d} events={commas es}"
+    replay (input 2) == "timeout" && replay (input 0) == match es.head? with
+      | some "signal" => "ok bits=8"
+      | some "release" => "peer-closed"
+      | _ => "cancelled"
+
+-- `verification-waits-1`
+#guard ["notification", "call"].all fun family =>
+  replay s!"fixture=model family={family} \
+    actions=charge,block,publish,cancel,close,advance,poll,deliver check=property+outcomes" ==
+  "holds outcomes=ok,timeout,cancelled,peer-closed"
+
+-- `verification-waits-2`
+#guard ["notification", "call"].all fun family =>
+  replay s!"fixture=model family={family} \
+    actions=charge,block,cancel,close,advance,poll,die check=property" == "holds"
+
+/-! ## Representative cases -/
+
+-- `waits-admission-2.5`
+#guard replay "fixture=waits do=wait(T0,0@1,0,1);call(T1,2@1,13,17,0,2) call=receive(T2,1@1,0,\
+  3)" == "ok reply=4@1 badge=9 words=[13, 17] transfer=0"
+
+-- `waits-admission-3.7`
+#guard replay "fixture=waits do=signal(T1,0@1,4,1);word(N1);wait(T0,9@1,0,2);install(T0,8,N1,1);\
+  wait(T0,8@1,0,2);word(N1) call=record(T0)" == "kind=none generation=0"
+
+-- `waits-admission-4.3`
+#guard replay "fixture=waits do=install(T1,8,E0,1);call(T1,8@1,13,17,0,2) call=state(T1)" ==
+  "queued"
+
+-- `waits-admission-5.9`
+#guard replay "fixture=waits do=set_generation(T0,18446744073709551614);wait(T0,0@1,0,1);\
+  record(T0);signal(kernel,N0,1,2);result(T0);wait(T0,0@1,0,3);record(T0);word(N0) \
+  call=result(T0)" == "ok bits=1"
+
+-- `waits-budgets-1.10`
+#guard replay "fixture=budget do=run(T0,0);call(T0,2@1,13,17,50,1);state(T0);source(T1);class(T1);\
+  receive(T1,1@1,0,1);state(T0);source(T1);class(T1) call=source(T0)" == "source=none"
+
+-- `waits-budgets-2.16`
+#guard replay "fixture=budget do=run(T0,0);call(T0,2@1,13,17,50,1);receive(T1,1@1,0,1);install(T2,\
+  8,E1,5);derive(T2,8@1,1,9,22);call(T2,9@1,2,2,0,2);state(T2);receive(T1,1@1,0,2);state(T2);\
+  source(T1);reply(T1,4@1,7,8,3);result(T0);source(T1);scheduled(T0);state(T2) call=receive(T1,\
+  1@1,0,3)" == "ok reply=4@2 badge=22 words=[2, 2] transfer=0"
+
+-- `waits-budgets-3.20`
+#guard replay "fixture=budget do=run(T0,0);call(T0,2@1,13,17,50,1);receive(T1,1@1,0,1);kill(T1,7);\
+  release(E1,7) call=budget(T0)" == "spent=7 remaining=13"
+
+-- `waits-budgets-4.18`
+#guard replay "fixture=budget do=run(T0,0);call(T0,2@1,13,17,50,1);receive(T1,1@1,0,1);call(T1,\
+  2@1,13,17,0,2);receive(T2,1@1,0,2);source(T2);record(T1);kill(T0,6);source(T1);source(T2);\
+  record(T1);result(T1);scheduled(T1);reply(T2,4@1,1,2,7);result(T1);scheduled(T1);class(T1) \
+  call=source(T2)" == "source=none"
+
+-- `waits-budgets-5.8`
+#guard replay "fixture=budget do=run(T0,0);call(T0,2@1,13,17,50,1);receive(T1,1@1,0,1);expire(50);\
+  budget(T0);source(T1);result(T0) call=scheduled(T0)" == "ready"
+
+-- `waits-budgets-6.9`
+#guard replay "fixture=budget do=run(T0,0);call(T0,2@1,13,17,3,1);receive(T1,1@1,0,1);source(T1);\
+  expire(3);result(T0);source(T1);class(T1) call=scheduled(T0)" == "ready"
+
+-- `waits-execution-1.10`
+#guard replay "fixture=dispatch do=run(H,1);wait(H,0@1,0,3);scheduled(H);cpu(H);run(Q,3);\
+  signal(kernel,N,7,4);result(H);registers(H);scheduled(H) call=cpu(H)" == "cpu=2"
+
+-- `waits-lifecycle-1.28`
+#guard replay "fixture=waits do=sleep(T0,2,1);expire(2);result(T0);record(T0);sleep(T0,10,3);\
+  record(T0);complete(T0,1,timeout);record(T0) call=result(T0)" == "ok"
+
+-- `waits-lifecycle-2.21`
+#guard replay "fixture=waits do=receive(T0,1@1,10,1);expire(10);result(T0);kill(T0,10);result(T0);\
+  complete(T0,1,peer-closed) call=result(T0)" == "timeout"
+
+-- `waits-lifecycle-3.8`
+#guard replay "fixture=waits do=wait(T0,0@1,0,1);signal(kernel,N0,1,2);result(T0);word(N0);\
+  signal(kernel,N0,8,3);word(N0);result(T0) call=wait(T0,0@1,0,4)" == "ok bits=8"
+
+-- `waits-lifecycle-4.7`
+#guard replay "fixture=waits do=wait(T0,0@1,0,1);queues(N0);kill(T0,2);queues(N0);result(T0);\
+  record(T0) call=scheduled(T0)" == "blocked"
+
+-- `waits-lifecycle-6.6`
+#guard replay "fixture=waits do=call(T0,2@1,13,17,10,1);receive(T1,1@1,0,2);expire(10);result(T0);\
+  reply(T1,4@1,3,4,10) call=result(T0)" == "timeout"
+
+-- `waits-lifecycle-7.12`
+#guard replay "fixture=waits do=call(T0,2@1,13,17,10,1);receive(T1,1@1,0,2);signal(kernel,N2,1,3);\
+  state(T0);reply(T1,0@0,3,4,3);reply(T2,4@1,3,4,3);state(T0);result(T0);reply(T1,4@1,3,4,4);\
+  result(T0);reply(T1,4@1,5,6,4) call=result(T0)" == "ok words=[3, 4]"
+
+-- `waits-reuse-1.14`
+#guard replay "fixture=waits do=wait(T0,0@1,0,1);kill(T0,2);release(E0,2);release(N0,2);reap(T0,\
+  2);respawn(T0);record(2:1:2);add_endpoint(2:1:2);install(2:1:2,0,3:0:2,2);receive(2:1:2,0@1,0,\
+  3);complete(2:1:1,1,timeout);cancel(2:1:1);record(2:1:2) call=result(2:1:2)" == "none"
+
+-- `waits-transfers-1.35`
+#guard replay "fixture=transfer do=call(T0,7@1,19,23,50,0,6@1,1,move);received(T1);lookup(T1,5@1,\
+  2:3:1,1);receive(T1,1@1,0,1);lookup(T1,5@1,2:3:1,1);lookup(T1,5@1,2:3:1,2) call=lookup(T0,6@1,\
+  2:3:1,1)" == "err=NoCapability"
+
+-- `waits-transfers-3.24`
+#guard replay "fixture=transfer do=install(T2,8,2:3:1,15);send(T2,8@1,15,T0,8);call(T0,7@1,19,23,\
+  20,0,8@1,1,move);revoke(T2,8@1,5);result(T0);pause(T0);scheduled(T0) call=revoke(T2,8@1,5)" ==
+  "complete threads=T0"
+
+-- `waits-transfers-4.13`
+#guard replay "fixture=transfer do=install(T2,8,E1,13);derive(T2,8@1,5,9,99);send(T2,9@1,1,T0,8);\
+  call(T0,8@1,13,17,0,0);state(T0);revoke(T2,8@1,1);result(T0);pause(T0);scheduled(T0);revoke(T2,\
+  8@1,1);pause(T0);scheduled(T0) call=result(T0)" == "revoked"
+
+-- `waits-transfers-5.6`
+#guard replay "fixture=transfer do=call(T0,65535@281474976710655,19,23,0,0,6@1,1,move);call(T0,\
+  7@1,19,23,0,0,65535@281474976710655,1,move);record(T0);state(T0);lookup(T0,6@1,2:3:1,15) \
+  call=lookup(T1,5@1,2:3:1,1)" == "err=NoCapability"
+
+-- `notifications-1.9`
+#guard replay "fixture=notification do=signal(T,0@1,1,1);signal(T,0@1,1,1);signal(T,0@1,4,1);\
+  signal(T,0@1,9223372036854775808,1);word(N);wait(T,0@1,0,2);word(N);wait(T,0@1,0,3) \
+  call=result(T)" == "none"
+
+-- `notifications-2.4`
+#guard replay "fixture=notification do=wait(T,0@1,0,1);signal(kernel,N,2,2);result(T) \
+  call=scheduled(T)" == "ready"
+
+-- `notifications-3.7`
+#guard replay "fixture=notification do=wait(T,0@1,0,1);signal(kernel,N,1,2);result(T);\
+  signal(kernel,N,8,3);result(T);word(N) call=wait(T,0@1,0,4)" == "ok bits=8"
+
+-- `notifications-4.7`
+#guard replay "fixture=notification do=wait(T,0@1,10,1);expire(10);result(T);signal(kernel,N,4,\
+  10);word(N);result(T) call=wait(T,0@1,0,10)" == "ok bits=4"
+
+-- `notifications-6.6`
+#guard replay "fixture=notification do=wait(T,0@1,10,1);release(N,9);result(T);expire(10);\
+  result(T) call=signal(T,0@1,1,10)" == "err=StaleReference"
+
+-- `notifications-7.9`
+#guard replay "fixture=notification do=wait(T,0@1,10,1);signal(kernel,N,1,9);result(T);release(N,\
+  9);result(T);expire(11);result(T);kill(T,11) call=result(T)" == "ok bits=1"
+
+-- `notifications-8.5`
+#guard replay "fixture=notification do=wait(T,0@1,10,1);expire(10);result(T);kill(T,10) \
+  call=result(T)" == "timeout"
+
+-- `notifications-9.9`
+#guard replay "fixture=notification do=wait(T,0@1,0,1);kill(T,2);release(N,2) call=reap(T,2)" ==
+  "ok"
+
+-- `notifications-10.13`
+#guard replay "fixture=notification do=signal(T,0@1,1,5);wait(U,9@1,0,5);install(T,8,N,1);wait(T,\
+  8@1,0,5);signal(T,0@1,0,5);install(T,9,N,2);signal(T,9@1,2,5);word(N);record(U);wait(T,0@1,6,6);\
+  word(N);record(T) call=wait(T,0@1,0,6)" == "ok bits=1"
+
+-- `notifications-11.5`
+#guard replay "fixture=notification do=wait(T,0@1,0,1);signal(U,0@1,2,2);wait(U,0@1,0,3);\
+  signal(kernel,N,1,3) call=result(T)" == "ok bits=1"
+
+-- `notifications-12.13`
+#guard replay "fixture=notification do=set_generation(T,18446744073709551614);signal(T,0@1,1,1);\
+  wait(T,0@1,0,2);record(T);wait(T,0@1,0,3);record(T);signal(kernel,N,2,4);result(T);\
+  signal(kernel,N,4,5);wait(T,0@1,0,6);word(N);wait(T,0@1,0,7) call=record(T)" ==
+  "kind=none generation=18446744073709551615"
+
+-- `notifications-cancellation-5.8`
+#guard replay "fixture=notification do=wait(T,0@1,10,1);release(N,9);result(T);kill(T,9) \
+  call=result(T)" == "peer-closed"
+
+-- `notifications-cancellation-7.8`
+#guard replay "fixture=notification do=set_generation(T,18446744073709551614);wait(T,0@1,0,1);\
+  record(T);signal(kernel,N,1,2);result(T);wait(T,0@1,0,3);record(T) call=result(T)" == "ok bits=1"
+
+-- `notifications-quotas-2.2`
+#guard replay "fixture=notification do=signal(kernel,N,8,1) call=wait(T,0@1,0,2)" == "ok bits=8"
+
+-- `notifications-quotas-6.15`
+#guard replay "fixture=notification do=wait(T,0@1,10,1);kill(T,2);result(T);record(T);queues(N) \
+  call=expire(10)" == "settled=-"
+
+-- `objects-wait-contract-1.11`
+#guard replay "fixture=object do=wait(T,0@1,0,1);kill(T,2);result(T);complete(T,1,timeout);\
+  record(T) call=result(T)" == "none"
+
+-- `objects-wait-contract-2.16`
+#guard replay "fixture=object do=wait(T,0@1,0,1);budget(T);lookup(T,0@1,N,3);record(U);result(U);\
+  budget(U);lookup(U,0@1,N2,3);complete(T,1,peer-closed);registers(T);register(T,2);budget(T);\
+  lookup(T,0@1,N,3);record(U);result(U);budget(U) call=lookup(U,0@1,N2,3)" == "ok"
+
+-- `objects-wait-contract-3.4`
+#guard replay "fixture=object do=install(T,8,N,1);release(N,1);wait(T,8@1,0,2) call=record(T)" ==
+  "kind=none generation=0"
+
+-- `execution-waits-1.28`
+#guard replay "fixture=execution do=run(T,1);wait(T,0@1,10,3);scheduled(T);cpu(T);release(N,4);\
+  registers(T);register(T,2);register(T,30);cpu(T);scheduled(T);complete(T,1,bits:4) \
+  call=registers(T)" == "x0=peer-closed x1=0"
+
+-- `execution-waits-4.14`
+#guard replay "fixture=execution do=wait(T,0@1,10,1);kill(T,2);queues(N);result(T);record(T);\
+  complete(T,1,timeout);expire(10) call=result(T)" == "none"
+
+-- `execution-waits-5.6`
+#guard replay "fixture=execution do=wait(T,0@1,0,1);cancel(T);record(T);queues(N);cancel(T) \
+  call=result(T)" == "none"
+
+-- `execution-waits-7.13`
+#guard replay "fixture=execution do=wait(T,0@1,0,1);kill(T,2);reap(T,2);respawn(T);install(2:1:2,\
+  0,N,2);wait(2:1:2,0@1,10,3);complete(2:1:1,1,timeout);cancel(2:1:1);record(2:1:2);\
+  scheduled(2:1:2);expire(10);registers(2:1:2) call=register(2:1:2,2)" == "x2=5"
+
+-- `abi-notification-1.6`
+#guard replay "fixture=abi-notification do=signal(R,2@1,129,10);signal(R,0@1,129,10);wait(R,1@1,0,\
+  10);word(N);record(R) call=wait(P,2@1,0,10)" == "blocks"
+
+-- `abi-notification-2.6`
+#guard replay "fixture=abi-notification do=wait(R,0@1,0,10);signal(P,2@1,129,10);result(R);\
+  registers(R);signal(P,2@1,129,10) call=wait(R,0@1,0,10)" == "ok bits=129"
+
+-- `abi-notification-4.5`
+#guard replay "fixture=abi-notification do=derive(P,2@1,1,3,0);signal(P,3@1,129,10);revoke(P,2@1,\
+  10);revoke(P,2@1,10) call=signal(P,3@1,1,10)" == "err=NoCapability"
+
+-- `abi-notification-7.3`
+#guard replay "fixture=abi-notification do=wait(R,0@1,10,10);record(R) call=signal(P,2@1,0,10)" ==
+  "err=InvalidBits"
+
+-- `abi-notification-8.6`
+#guard replay "fixture=abi-notification do=add_notification(P);install(R,8,4:1:1,2);install(R,9,\
+  4:1:1,15);signal(kernel,4:1:1,4,10);word(4:1:1) call=wait(R,8@1,0,10)" == "ok bits=4"
+
+-- `abi-notification-cancellation-3.10`
+#guard replay "fixture=abi-notification do=wait(R,0@1,0,10);install(P,3,2:1:1,15);derive(P,3@1,3,\
+  4,0);lookup(P,4@1,2:1:1,3);revoke(P,3@1,11);revoke(P,3@1,11);lookup(P,4@1,2:1:1,3);record(R);\
+  signal(P,2@1,129,12) call=result(R)" == "ok bits=129"
+
+-- `abi-notification-cancellation-6.13`
+#guard replay "fixture=abi-notification do=wait(R,0@1,20,10);release(N,18);result(R);kill(R,19) \
+  call=result(R)" == "peer-closed"
+
+-- `abi-notification-quotas-2.3`
+#guard replay "fixture=abi-notification do=signal(P,2@1,129,10);word(N) call=wait(R,0@1,0,10)" ==
+  "ok bits=129"
+
+-- `abi-waits-4.10`
+#guard replay "fixture=abi-waits do=receive(T0,1@1,10,1);expire(10);result(T0);kill(T0,10) \
+  call=result(T0)" == "timeout"
+
+-- `abi-waits-5.7`
+#guard replay "fixture=abi-waits do=signal(T2,0@1,8,1);wait(T0,0@1,0,1);call(T0,2@1,11,12,0,2);\
+  state(T0);receive(T1,1@1,0,2);reply(T1,4@1,21,22,2) call=registers(T0)" ==
+  "x0=ok x1=21 x2=22 x3=0 x4=0 x5=0"
+
+-- `abi-waits-7.11`
+#guard replay "fixture=abi-waits do=add_notification(T2);install(T0,8,4:1:1,2);install(T1,8,4:1:1,\
+  2);install(T0,9,4:1:1,15);signal(T0,8@1,8,1);signal(kernel,4:1:1,8,1);word(4:1:1);wait(T1,8@1,0,\
+  1);wait(T0,8@1,10,3);release(4:1:1,4) call=result(T0)" == "peer-closed"
+
+-- `verification-waits-3.6`
+#guard replay "fixture=model do=wait(T,0@1,0,1);signal(kernel,N,1,2);scheduled(T);complete(T,1,\
+  timeout);result(T) call=scheduled(T)" == "ready"
+
+-- `verification-waits-5.6`
+#guard replay "fixture=model do=call(T,1@1,13,17,10,10);state(T) call=record(T)" ==
+  "kind=none generation=0"
+
+-- `verification-waits-6.29`
+#guard replay "fixture=model do=call(T,1@1,13,17,5,1);receive(U,1@1,0,2);expire(5);result(T);\
+  call(T,1@1,13,17,0,6);record(T);complete(T,1,peer-closed);reply(U,4@1,3,4,7);record(T) \
+  call=result(T)" == "timeout"
+
+-- `objects-8.5`
+#guard replay "fixture=object do=wait(T,0@1,0,1);complete(8:1:1,1,timeout);record(T);record(U) \
+  call=result(T)" == "none"
+
+-- `objects-9.43`
+#guard replay "fixture=object do=wait(T,0@1,10,1);complete(T,0,timeout);record(T);release(N,2);\
+  result(T);complete(T,1,bits:4);complete(T,1,timeout);complete(T,1,peer-closed);complete(T,0,\
+  timeout);cancel(T);expire(10);record(T) call=result(T)" == "peer-closed"
+
+-- `objects-12.18`
+#guard replay "fixture=object do=set_generation(T,18446744073709551614);wait(T,0@1,0,1);record(T);\
+  signal(kernel,N,1,2);result(T);call(T,1@1,13,17,0,3);record(T) call=result(T)" == "ok bits=1"
 
 end Krepi.SpecTests.Waits.Replay
