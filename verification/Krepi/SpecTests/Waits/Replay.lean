@@ -75,9 +75,9 @@ a wait or a pause and `none` otherwise; `expire` and `release` give
 `,`, `-` for none; `revoke` gives `again` or `complete` with ` threads=<threads>`,
 those that it settles or makes ready; `install`, `derive` and `send` give
 `handle=<handle>`, `add_endpoint` and `add_notification` `object=<reference>`,
-`lookup` `ok` or its error, and the other steps `ok`. The reads give `ok words=[<w0>, <w1>]` for a call that
-its reply ended and otherwise the forms above, `none` before a completion wrote
-one; `x0=<result> x1=<n> ...`; `x<n>=<value>`;
+`lookup` `ok` or its error, and the other steps `ok`. The reads give
+`ok words=[<w0>, <w1>]` for a call that its reply ended and otherwise the forms
+above, `none` before a completion wrote one; `x0=<result> x1=<n> ...`; `x<n>=<value>`;
 `kind=<kind> generation=<n>`, the kind `none`, `notification`, `call`, `receive`,
 `wait-set` or `sleep`; `pause=<process slot>:<slot>@<generation>` or `pause=none`;
 `none`, `queued` or `delivered`; `running`, `ready` or `blocked`; `cpu=<n>`;
