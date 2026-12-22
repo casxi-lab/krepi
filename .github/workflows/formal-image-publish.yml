@@ -57,7 +57,7 @@ jobs:
           if ! jq -e '.hosts["linux-aarch64"].switch_export_sha256 | strings' \
               verification/toolchain.json; then
             echo "main publishes only an image whose opam switch is pinned:" \
-              "hosts.linux-aarch64.switch_export_sha256 in verification/toolchain.json" \
+              "hosts.linux-aarch64.switch_export_sha256 in the tool manifest, or in the candidate's," \
               "takes opam.switch_export_sha256 from the versions.json of the pull-request build" >&2
             exit 1
           fi

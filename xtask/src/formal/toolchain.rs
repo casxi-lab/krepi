@@ -1279,7 +1279,8 @@ mod tests {
     /// Why a commit may not hold the manifest `candidate` with the patch
     /// `patch` as the pins of the next image beside the manifest `in_force`:
     /// the candidate fails a check that needs no checkout, or it pins what is
-    /// in force, so that it was taken over but not removed.
+    /// in force, whatever each says of the origin of the patch, so that it was
+    /// taken over but not removed.
     fn check_candidate(candidate: &str, patch: &[u8], in_force: &str) -> Result<(), String> {
         let manifest = parse(candidate)?;
         patch_path(&manifest, &Layout::PRODUCTION)?;
@@ -1287,9 +1288,13 @@ mod tests {
         check_lean_pins(&manifest)?;
         check_hosts(&manifest)?;
         check_targets(&manifest, &Layout::PRODUCTION)?;
-        let value = |text| serde_json::from_str::<Value>(text).map_err(|error| error.to_string());
-        if value(candidate)? == value(in_force)? {
-            return Err("the candidate is the manifest in force".to_string());
+        let pins = |text| {
+            let mut pins: Value = serde_json::from_str(text).map_err(|error| error.to_string())?;
+            pins["aeneas"]["patch_origin"] = Value::Null;
+            Ok::<Value, String>(pins)
+        };
+        if pins(candidate)? == pins(in_force)? {
+            return Err("the candidate pins what is in force".to_string());
         }
         Ok(())
     }
@@ -1320,15 +1325,16 @@ mod tests {
     }
 
     #[test]
-    fn a_candidate_that_is_in_force_fails_in_any_layout() {
+    fn a_candidate_that_is_in_force_fails_in_any_layout_and_of_any_origin() {
         for in_force in [
             FIXTURE.to_string(),
             format!("{FIXTURE}\n"),
             FIXTURE.replace("\": ", "\" : "),
+            FIXTURE.replace("\"patch\":", "\"patch_origin\": {}, \"patch\":"),
         ] {
             let problem = check_candidate(FIXTURE, PATCH, &in_force);
             let problem = problem.expect_err("the same pins");
-            assert_eq!(problem, "the candidate is the manifest in force");
+            assert_eq!(problem, "the candidate pins what is in force");
         }
     }
 
@@ -1397,17 +1403,28 @@ mod tests {
 
     #[test]
     fn the_recipe_restores_the_leading_zeros_of_a_decimal_hash() {
-        let hashes = padded(&["202189694898125", "1", WHOLE_HASH]);
-        let expected = ["0202189694898125", "0000000000000001", WHOLE_HASH];
+        let hashes = padded(&["202189694898125", "0", WHOLE_HASH]);
+        let expected = ["0202189694898125", "0000000000000000", WHOLE_HASH];
         assert_eq!(hashes.expect("padded"), expected);
+    }
+
+    /// The checks of the built image pass without the zeros.
+    #[test]
+    fn the_image_restores_the_zeros_of_the_library_that_it_builds() {
+        let dockerfile = include_str!("../../../verification/image/Dockerfile");
+        let steps = "    lake build Aeneas; \\\n    pad_hashes /opt/krepi-formal/backend; \\\n";
+        assert!(dockerfile.contains(steps));
     }
 
     #[test]
     fn the_recipe_refuses_every_other_hash_file_and_their_absence() {
-        for refused in ["", "20218969489812e", "00202189694898125"] {
+        for refused in ["", "0123", "12345\n", "20218e", "00202189694898125"] {
             let problem = padded(&[WHOLE_HASH, refused]).expect_err(refused);
-            assert!(problem.contains(&format!("holds `{refused}`")), "{problem}");
+            let holds = format!("holds `{}`", refused.trim_end());
+            assert!(problem.contains(&holds), "{problem}");
         }
+        let problem = padded(&["202189694898125\n"]).expect_err("16 bytes, 15 digits");
+        assert!(problem.starts_with("0 of 1 hash files"), "{problem}");
         let problem = padded(&[]).expect_err("no hash file");
         assert!(problem.starts_with("0 of 0 hash files"), "{problem}");
     }

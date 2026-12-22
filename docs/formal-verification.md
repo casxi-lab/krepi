@@ -354,8 +354,8 @@ The `leantar` of the Lean toolchain unpacks the cache. It writes a hash whose
 16 digits only: it computes any other again and writes the file, so a build
 that needs such a module fails for a user who cannot write the installation.
 After the build of the library, `pad_hashes` of the recipe restores the
-zeros. It fails the image build when any other hash file does not have 16
-characters, such as an empty one, and when there is no hash file.
+zeros. It fails the image build when any other hash file holds anything but
+16 hexadecimal digits, and when there is no hash file.
 
 The final stage holds the tools only, below `/opt/krepi-formal`:
 
@@ -557,22 +557,22 @@ pull requests. Where it keeps the Rust nightly, Lean and the Lake lock:
 Both image workflows copy a candidate over the pins in force before they
 read any pin. A unit test holds the candidate of a commit against the
 SHA-256 of its patch and the [tool checks](#tool-checks) that need no
-checkout, and fails when it has the content of the manifest in force, so
-that the second pull request cannot leave it behind. Until the second is
-merged, the manifest, the patch and the pin in force describe the image that
-the gate runs, so the gate works on `main` and on every pull request, the
-first one included.
+checkout. It also fails when the manifest in force is the same but for
+`patch_origin`, as it is where the second pull request leaves the candidate
+behind. Until the second is merged, the manifest, the patch and the pin in
+force describe the image that the gate runs, so the gate works on `main` and
+on every pull request, the first one included.
 
 A change of the Rust nightly, of Lean or of the Lake lock has no candidate:
 the image workflows check the built image with
 `verification/image/non-root-check.sh`, whose nightly a test ties to the
 manifest in force, and with the Lake project files of `verification/`, which
 name the Lean and the packages in force. Its first pull request changes
-`verification/toolchain.json`, `verification/tooling/`, that check and the
-Lake project files themselves. The CI job of the gate still runs the image
-of the old pin and compares it with the new manifest ([image
-pin](#image-pin)), so the gate stops as a tool failure on that pull request
-and on every run of `main` until the second is merged.
+`verification/toolchain.json` and, where needed, `verification/tooling/`,
+that check and the Lake project files themselves. The CI job of the gate
+still runs the image of the old pin and compares it with the new manifest
+([image pin](#image-pin)), so the gate stops as a tool failure on that pull
+request and on every run of `main` until the second is merged.
 
 Once the second pull request of a change, with or without a candidate, is
 merged, a pull request runs the workflow of its merge with `main`, and so
@@ -582,8 +582,9 @@ second, the gate stops as a tool failure, `image: the snapshot pins no
 image or another than the job's`, until the pull request is updated from
 `main`. The same failure names a pin that is missing or cannot be read.
 
-The two image workflows run only for changes to these paths or to the two
-workflows.
+The two image workflows run only for changes to
+`verification/toolchain.json`, `verification/tooling/`,
+`verification/image/`, a candidate included, or the two workflows.
 The publish workflow runs only on pushes to `main`, and its job alone may
 write packages; a pull request never publishes an image. Both run every
 step with `bash -eo pipefail`. Before the image build, both run the tool
