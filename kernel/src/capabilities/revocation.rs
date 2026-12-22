@@ -334,9 +334,9 @@ pub(super) fn progress(
     if !complete? {
         return Ok(TeardownResult::Next(next));
     }
-    let end = next + REVOKE_BATCH as u64;
-    if end < slots as u64 {
-        Ok(TeardownResult::Next(end))
+    let following = next + REVOKE_BATCH as u64;
+    if following < slots as u64 {
+        Ok(TeardownResult::Next(following))
     } else {
         Ok(TeardownResult::Complete)
     }
