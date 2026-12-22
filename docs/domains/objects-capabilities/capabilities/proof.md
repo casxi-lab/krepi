@@ -407,9 +407,14 @@ qualification cases that record the outcome of the shape in
    passes the slice of the entries with the number of slots of a table, a
    `Copy` structure, and the results of `resolve` to a function that makes
    the checks and gives a plan or the error; stages the keys of the plan,
-   which for an error are one key; and passes the plan, the results of
-   `stage` and the buffer to functions that return the first error or change
-   the copies (`staged-plan-results`).
+   which for an error and for a plan that changes nothing are one key; and
+   passes the plan, the results of `stage` and the buffer to functions that
+   return the first error or change the copies (`staged-plan-results`). Each
+   deletion of an entry has this shape in one method, which `close` and
+   `abort` call once and `commit` after the state of its reservation; a step
+   of a revocation or of a teardown calls it once for each of the
+   `REVOKE_BATCH` places of its plan, written out one after another in place
+   of a loop, and the result of each goes by value into the next.
 2. **Checks first, one error type.** Each entry makes its checks in the
    order of its rule before its first write and returns `Result` with one
    error enumeration, `CapabilityError`, of the names of the contract; an

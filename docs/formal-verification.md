@@ -26,7 +26,7 @@ device-tree, page-tables, objects, context, budget-ledger and capabilities
 components, with their statements, all proved, and that of the ipc
 component, with its planned statements. The last three each have a planned
 target, `budget-ledger`, `capabilities` and `ipc`: the code of the first
-exists and its target extracts it, and the roots of the other two do not
+two exists and their targets extract it, and the roots of the last do not
 exist yet ([specifications](#specifications)). The planned target
 `address-space` extracts the code of the address-space component, which
 has no specification yet. Four formal targets, `fdt`, `page-tables`,
@@ -4110,9 +4110,9 @@ host tests wrote. The two sides are independent: the host tests run the
 code, the replay runs the specification, and both answer the vectors that
 the legacy tree froze
 ([independent evidence](conventions/testing.md#independent-evidence)). The
-contracts of the device-tree, page-tables, objects and context components
-name their vector files and their replay modules, and those of the
-budget-ledger, address-space, capabilities and ipc components name their
+contracts of the device-tree, page-tables, objects, context and
+capabilities components name their vector files and their replay modules,
+and those of the budget-ledger, address-space and ipc components name their
 vector files and no replay yet.
 
 ### Contract block
@@ -4971,7 +4971,12 @@ the C layout, built, read and written by constant index
 (`saved-context-frame`), and a check by `?` before writes by constant
 index (`try-then-indexed-writes`), and that of the budget ledger: a count
 scaled by a rate in `u128` and narrowed after a comparison
-(`u128-scaled-conversion`). Some constructs that
+(`u128-scaled-conversion`), and those of the capability tables: the walk of
+links between the entries of several tables on their shared slice
+(`link-walk-through-tables`), a loop that holds the table itself by `&`,
+which the tools reject (`shared-table-loop`), a plan and the results of its
+staged keys in the place of branches (`staged-plan-results`) and a record
+packed into the words of its storage (`record-in-words`). Some constructs that
 the prototype used, such as `Iterator::any` and `flatten`, do not translate
 into code that a proof can rely on; the
 [provable Rust subset](conventions/provable-subset.md) lists them with the
