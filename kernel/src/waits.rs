@@ -162,6 +162,7 @@ pub(crate) enum Outcome {
     /// The error of a refused delivery.
     Refused(DeliveryError),
     /// A revocation through the entry, which becomes the pause of the thread.
+    /// The positions of a wait set that it removes come with the wait sets.
     Revoked(EntryRef),
     /// The kill of the thread, which gets no result.
     Cancelled,
@@ -293,6 +294,12 @@ const _: () = <WaitRecord as AmbiguousIfClone<_>>::CHECK;
 // A copy of the deadline table would let two tables diverge, one still naming
 // a wait that has ended.
 const _: () = <DeadlineTable as AmbiguousIfClone<_>>::CHECK;
+
+// Both hold wait records and a deadline table: a copy of the state would let
+// two tables of records diverge, and a copy of the copies could write one
+// write set back twice.
+const _: () = <Waits as AmbiguousIfClone<_>>::CHECK;
+const _: () = <WaitCopies as AmbiguousIfClone<_>>::CHECK;
 
 /// `begin(thread, kind, endpoint, entry, transfer, deadline, now)`, on the
 /// copies: the wait of a call or of a receive that blocks its caller. It

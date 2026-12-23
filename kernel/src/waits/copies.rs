@@ -13,8 +13,8 @@
 //! discard walk the copies.
 
 use super::{
-    Completion, DeadlineTable, ENTRIES, Form, Links, RECORDS, STAGE, Wait, WaitCopies, WaitKind,
-    WaitRecord, Waiting, Waits,
+    Completion, DeadlineTable, Form, Links, RECORDS, STAGE, Wait, WaitCopies, WaitKind, WaitRecord,
+    Waiting, Waits,
 };
 use crate::objects::{ObjectRef, Pool, WriteKey};
 
@@ -27,6 +27,8 @@ pub(super) const UNLINKED: Links = Links {
 /// The fields of the record of a new thread: no wait, the generation 0, the
 /// deadline 0 and no pause. Its reference is one that no thread has, since no
 /// pool has the number 0.
+// The entries are written out: a repeat expression of an `Option` brings
+// `Option::clone`, which has no model, into the extraction.
 const NEW: Wait = Wait {
     thread: ObjectRef {
         pool: 0,
@@ -35,7 +37,7 @@ const NEW: Wait = Wait {
     },
     kind: WaitKind::None,
     source: None,
-    entries: [None; ENTRIES],
+    entries: [None, None],
     generation: 0,
     deadline: 0,
     form: Form::Two,
@@ -57,7 +59,8 @@ const EMPTY: DeadlineTable = DeadlineTable {
 
 impl Waits {
     /// The state after boot: the record of every slot that of a new thread,
-    /// and no wait in the deadline table.
+    /// and no wait in the deadline table. The value takes most of a boot stack,
+    /// so an image initializes a static with it.
     // Called by the holder of the state of the module ipc, which is planned.
     #[allow(dead_code)]
     pub(crate) const fn new() -> Waits {
@@ -80,7 +83,9 @@ impl Waits {
         }
     }
 
-    /// The links of the thread of slot `slot` in the queue of an endpoint.
+    /// The links of the thread of slot `slot` in the queue of an endpoint. It
+    /// reads the record of the slot whatever thread it describes: the links
+    /// have a meaning only for a queued call.
     // Called by the module ipc, which is planned.
     #[allow(dead_code)]
     pub(crate) fn queue(&self, copies: &WaitCopies, slot: u32) -> Links {
@@ -98,7 +103,8 @@ impl Waits {
 }
 
 impl WaitCopies {
-    /// Copies that hold nothing.
+    /// Copies that hold nothing. An image keeps them in a static, as it does
+    /// its write-set buffer.
     // Called by the holder of the write-set buffer, which is planned.
     #[allow(dead_code)]
     pub(crate) const fn new() -> WaitCopies {
@@ -114,7 +120,8 @@ impl WaitCopies {
     }
 
     /// Writes the links of the thread of slot `slot` in the queue of an
-    /// endpoint. It has no check, and its caller stages the thread slot.
+    /// endpoint. It has no check, and its caller stages the thread slot, and
+    /// writes the links of a new wait after `begin`, which clears them.
     pub(crate) fn set_queue(&mut self, waits: &Waits, slot: u32, links: Links) {
         match copy_of(waits, self, slot) {
             Some(position) => self.records[position].queue = links,
@@ -124,7 +131,9 @@ impl WaitCopies {
 
     /// `commit(waits)`: writes the copies back into `waits`, empties them and
     /// gives the results of the wait that the write set completed, or none.
-    /// The composer calls it with the commit of its write-set buffer.
+    /// The composer calls it once the commit of its write-set buffer has
+    /// passed, and writes the results into the saved context of their thread
+    /// in the same transition.
     // Called by the composers of the write entries, which are planned.
     #[allow(dead_code)]
     pub(crate) fn commit(&mut self, waits: &mut Waits) -> Option<Completion> {
