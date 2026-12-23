@@ -1388,8 +1388,8 @@ record when it finds nothing, and each finding is a problem:
   where a waiver that holds covers the target that takes it, or where the
   unit of one of the two targets is not `VERIFIED`, which the merge judges
   by the unit; but a waiver of the target that proves it alone is a finding,
-  since what the other target assumes then rests on nothing: one waiver
-  must name both. The check is `null` where it finds nothing and a premise
+  since what the other target assumes then rests on nothing: a waiver must
+  cover both. The check is `null` where it finds nothing and a premise
   was not compared, or the registry has none; `premises` of the record says
   why each was not.
 
@@ -1676,10 +1676,11 @@ of theirs that the base round leaves out are recorded and not required:
 the merge passes over their failures, records
 each waiver that holds and whether it used it, and stays `REJECTED` when
 it used one. A premise is not compared where a waiver covers the target
-that takes it, which uses the waiver; a waiver of the target that proves
-it must name that target too. A waiver covers no unit of the qualification, not the units
-`base` and `premises`, and no `base/<theorem>` of a module that the base
-round leaves out only because the module imports what a waiver leaves out:
+that takes it, which uses the waiver; where one covers the target that
+proves it, one must cover the target that takes it too. A waiver covers no
+unit of the qualification, not the units `base` and `premises`, and no
+`base/<theorem>` of a module that the base round leaves out only because
+the module imports what a waiver leaves out:
 that unit is `SCOPED` and fails the merge. Nor does a waiver cover the unit
 `comparator/lane/<name>` of a lane, which holds the statements of its
 modules that no formal target or two formal targets list: a waiver of one

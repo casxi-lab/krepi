@@ -2202,8 +2202,7 @@ pub(crate) mod tests {
         }
         // A waiver of the target that proves it alone leaves it without a basis.
         waive(&fixture, "p", "9999-12-31");
-        let why =
-            "a waiver covers the target p that proves it and not q: one waiver must name both";
+        let why = "a waiver covers the target p that proves it and not q: a waiver must cover both";
         for merged in [true, false].map(merged) {
             no_conclusion(&merged, &[format!("target q: premise {PREMISE}: {why}")]);
             assert_eq!(
@@ -2211,6 +2210,19 @@ pub(crate) mod tests {
                 (Some(false), false)
             );
         }
+        // Nor does it pass where the waiver is of use, as that target failed.
+        let failed = compared(&fixture, &|target, part| {
+            if target == "p" {
+                let units = part.units.values_mut();
+                units.for_each(|unit| unit.status = Status::Rejected);
+                part.proof_targets.clear();
+            }
+        });
+        no_conclusion(&failed, &[format!("target q: premise {PREMISE}: {why}")]);
+        assert_eq!(
+            (failed.checks.premises, failed.passes),
+            (Some(false), false)
+        );
     }
 
     #[test]

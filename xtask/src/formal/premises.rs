@@ -1150,7 +1150,7 @@ pub fn compared(
             left.insert(definition.clone(), why);
         } else if waived.contains(&provider.name) {
             let (taken, proved) = (&consumer.name, &provider.name);
-            let both = "one waiver must name both";
+            let both = "a waiver must cover both";
             found.push(format!(
                 "a waiver covers the target {proved} that proves it and not {taken}: {both}"
             ));
