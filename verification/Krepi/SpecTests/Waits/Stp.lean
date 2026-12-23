@@ -120,6 +120,11 @@ def ins (i j n rt : Nat) : Step := fun s => (install s i j .notification (NR n) 
 /-- A copy of `8@1` of `i` with `rt` in slot 8 of the table of `k`. -/
 def sd (i : Nat) (rt : UInt64) (k : Nat) : Step := fun s => (send s i (h 8 1) rt k 8).map (·.1)
 
+/-- The close of `8@1` by `i`. -/
+def cl (i : Nat) : Step := fun s =>
+  ((s.waits.caps.close (Ipc.processRef s.ipc i) (h 8 1)).map s.setCaps).mapError fun e =>
+    .waits (.ofCapability e)
+
 /-- One call of `revoke` of `8@1` by `i`, at `t`. -/
 def rv (i : Nat) (t : UInt64) : Step := fun s => (revokeBy s i (h 8 1) t).map (·.1)
 
@@ -371,7 +376,7 @@ ready; N3 released during the wait is reported removed; and after the report of
 a signal of 4 a wait takes the bits 4. E0 released before the wait is none of the
 endpoints of `sources`, and position 1 is reported removed and cleared; and so is
 N1 at position 1, registered through a copy of a capability of T1 whose revocation
-is pending. -/
+is pending, and through a capability of its own that T0 has closed. -/
 def ReportsAccepted : Prop :=
   obs F4 (SET ++ [rl 3, ks 0 1])
       (fun s => (waitSetWaitBy s T0 0 2).map fun (s', r) => (r, regs T0 s', word 0 s')) =
@@ -389,9 +394,10 @@ def ReportsAccepted : Prop :=
         (s.waits.sources (party s T0), r, regs T0 s')) =
       .ok (List.replicate 4 none, .results ⟨.success, .report ⟨[], [1]⟩⟩,
         [some (NR 0), none, none, some (NR 3)]) ∧
-    obs F4 [ins T1 8 1 15, sd T1 2 T0, ad T0 0 0, ad T0 1 8, rv T1 1]
-        (fun s => ret (waitSetWaitBy s T0 0 2)) =
-      .ok (.results ⟨.success, .report ⟨[], [1]⟩⟩)
+    [[ins T1 8 1 15, sd T1 2 T0, ad T0 0 0, ad T0 1 8, rv T1 1],
+        [ins T0 8 1 2, ad T0 0 0, ad T0 1 8, cl T0]].map
+        (fun l => obs F4 l (fun s => ret (waitSetWaitBy s T0 0 2))) =
+      List.replicate 2 (.ok (.results ⟨.success, .report ⟨[], [1]⟩⟩))
 
 /-- **WAIT-R07, rejected.** "A wait set without a registration is refused", with
 `EmptyWaitSet`; and a wait whose deadline has passed, when it is made or while
