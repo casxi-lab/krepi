@@ -12,9 +12,11 @@ contract that they restate:
 
 1. `OneResult`: the first completion of a wait decides its result, no entry
    changes the result of a wait that has ended, a pending wait stays the same
-   wait until it ends, each wait that begins takes the next generation, and the
-   registrations stay across waits (WAIT-R01, WAIT-R02, WAIT-R06; `Wait
-   records`, `Wait sets`).
+   wait until it ends, a call begins a wait exactly when it blocks, each wait
+   that begins takes the next generation and the form of six registers, a wait
+   on a wait set returns at once exactly with the ready and the removed
+   positions that it finds, and the registrations stay across waits (WAIT-R01,
+   WAIT-R02, WAIT-R06, WAIT-R07; `Wait records`, `Wait sets`).
 2. `SingleWinner`: each step of a write entry ends at most one wait; a signal
    ends that of the first direct waiter or, without one, of the first wait-set
    waiter; `source_ready` ends only that of the bound thread; and the other
@@ -31,12 +33,14 @@ contract that they restate:
 5. `BitsDeliveredOnce`: the bits of the signals stay in the word until one wait
    takes the whole word (WAIT-R03, WAIT-R07; `Notifications`, `Wait sets`).
 6. `DrainInOrder`: a drain ends the waits on its object one at a time, those on
-   a notification in the order of its waiter queue, until none is left
-   (WAIT-R11; `Revocation and release`).
-7. `PausesNamed`: a pause begins only with a completion that names its entry and
-   ends only with an `unpause` of that entry or a `cancel` of its thread, which
-   leaves it no pause and no wait of this page (WAIT-R09, WAIT-R10;
-   `Cancellation`, `Revocation and release`).
+   a notification in the order of its waiter queue and that of the bound thread
+   of an endpoint on its wait set, until none is left (WAIT-R11; `Revocation and
+   release`).
+7. `PausesNamed`: `revoked` names a wait exactly when it goes through the
+   subtree, with every position in it; a pause begins only with a completion
+   that names its entry and ends only with an `unpause` of that entry or a
+   `cancel` of its thread, which leaves it no pause and no wait of this page
+   (WAIT-R09, WAIT-R10; `Cancellation`, `Revocation and release`).
 8. `WritesWithinKeys`: each write entry that succeeds leaves every item outside
    the keys of its write set as it was (WAIT-R13; `Check and execute`).
 
@@ -65,6 +69,7 @@ namespace Krepi.SpecProperties.Waits
 open Krepi.Spec
 open Krepi.Spec.Waits
 open Krepi.Spec.Objects (ObjectRef)
+open Krepi.Spec.Capabilities (EntryRef)
 
 /-! ## Waits between two states -/
 
@@ -99,14 +104,73 @@ def accepted (s : State) (t : Nat) : Bool := isOk ((s.threadAt t).context.valida
 ready, none when it gives none. -/
 def slotOf (r : Option ObjectRef) : Option Nat := r.map (·.slot.toNat)
 
+/-- Whether `r` is the report of a completion of the wait of thread slot `t` on
+its wait set in `s` by an event of the sources that satisfy `f`, with the
+positions `gone` removed (`Wait sets`, The report of a completion): two sets of
+registered positions in ascending order, the removed ones exactly those of
+`gone`, and the ready ones exactly the others whose source satisfies `f` or is a
+notification whose word is not 0. -/
+def Reports (s : State) (t : Nat) (f : Source → Bool) (gone : List Nat) (r : Report) : Prop :=
+  r.ready.Pairwise (· < ·) ∧ r.removed.Pairwise (· < ·) ∧
+    (∀ p, p ∈ r.removed ↔
+      p < WAIT_SET_SOURCES ∧ p ∈ gone ∧ (s.registrationAt t p).isSome = true) ∧
+    ∀ p, p ∈ r.ready ↔ p < WAIT_SET_SOURCES ∧ p ∉ gone ∧
+      (s.registrationAt t p).any (fun x => f x.source || x.source.kind == .notification &&
+        (s.notificationAt x.source.object.slot.toNat).word != 0) = true
+
 /-- Whether the wait of thread slot `t` on its wait set has ended, from `s` to
-`s'`, with success and a report without a removed position whose ready set has
-a position with a source that satisfies `f`, when `validate` accepts its saved
-context. -/
-def Reported (s s' : State) (t : Nat) (f : Source → Bool) : Prop :=
-  accepted s t = true → ∃ ready p, p ∈ ready ∧
-    (s.registrationAt t p).any (fun r => f r.source) = true ∧
-    (s'.threadAt t).results = some ⟨(s.waitAt t).form, .success, .report ⟨ready, []⟩⟩
+`s'`, by an event of the sources that satisfy `f`, with the positions `gone`
+removed: their registrations alone are cleared, and its result is success with
+the report (`Reports`) in the form of the wait when `validate` accepts the saved
+context, and as it was otherwise. -/
+def Reported (s s' : State) (t : Nat) (f : Source → Bool) (gone : List Nat) : Prop :=
+  Ended s s' t ∧
+    (∀ p, (s'.registrationAt t p).map (·.source) =
+      if p ∈ gone then none else (s.registrationAt t p).map (·.source)) ∧
+    (accepted s t = true → ∃ r, Reports s t f gone r ∧
+      (s'.threadAt t).results = some ⟨(s.waitAt t).form, .success, .report r⟩) ∧
+    (accepted s t = false → (s'.threadAt t).results = (s.threadAt t).results)
+
+/-- Whether the wait of thread slot `t` has ended, from `s` to `s'`, with the
+results `res`, none for an end without a result: its registrations are kept, and
+its results are `res` in the form of the wait when `validate` accepts the saved
+context, and as they were otherwise. -/
+def EndedWith (s s' : State) (t : Nat) (res : Option Results) : Prop :=
+  Ended s s' t ∧
+    (∀ p, (s'.registrationAt t p).map (·.source) = (s.registrationAt t p).map (·.source)) ∧
+    (s'.threadAt t).results =
+      match accepted s t, res with
+      | true, some r => some ⟨(s.waitAt t).form, r⟩
+      | _, _ => (s.threadAt t).results
+
+/-- Whether `r` is what a wait of `p` on its wait set finds in `s`, with the
+answers `queued` about its endpoints (`Wait sets`, Wait): two sets of registered
+positions in ascending order, the removed ones exactly those whose capability
+fails its lookup with the kind and the right of the registration, and the ready
+ones exactly the others with a notification whose word is not 0 or an endpoint on
+which a call is queued. -/
+def Finds (s : State) (p : Party) (queued : List Bool) (r : Report) : Prop :=
+  let live (x : Source) : Bool := isOk (s.caps.lookupFor p.process (handleOf x.entry) x.kind.use)
+  let at' (i : Nat) (f : Source → Bool) : Prop := i < WAIT_SET_SOURCES ∧
+    (s.registrationAt p.thread.slot.toNat i).any (fun x => f x.source) = true
+  r.ready.Pairwise (· < ·) ∧ r.removed.Pairwise (· < ·) ∧
+    ∀ i, (i ∈ r.removed ↔ at' i (!live ·)) ∧
+      (i ∈ r.ready ↔ at' i fun x => live x &&
+        if x.kind == .notification then (s.notificationAt x.object.slot.toNat).word != 0
+        else queued.getD i false)
+
+/-- Whether thread slot `t` registers the endpoint `ep` at the position `p` of
+its wait set and waits on that. -/
+def WaitsAt (s : State) (t : Nat) (ep : ObjectRef) (p : Nat) : Prop :=
+  (s.waitAt t).kind = .waitSet ∧ (s.registrationAt t p).any (fun x =>
+    x.source.kind == .endpoint && x.source.object == ep) = true
+
+/-- Whether the pending wait of thread slot `t` goes through the entry `x`
+(`Terms`, Entries of a wait): one of the entries of its record or, for a wait on
+its wait set, that of a registration. -/
+def GoesThrough (s : State) (t : Nat) (x : EntryRef) : Prop :=
+  (s.waitAt t).kind ≠ .none ∧ (x ∈ (s.waitAt t).entries ∨ (s.waitAt t).kind = .waitSet ∧
+    ∃ p < WAIT_SET_SOURCES, (s.registrationAt t p).any (·.source.entry == x) = true)
 
 /-! ## The properties -/
 
@@ -117,42 +181,63 @@ completion of an earlier wait of the thread, has no effect and no error, and
 the outcome never changes. A completion leaves every other thread, process and
 field of the slot as it was"; `Wait records`). A completion of a wait that is
 pending with its generation ends it with the results of its outcome, which it
-writes when `validate` accepts the saved context, records the pause of
-`Revoked`, gives the thread unless the outcome is `Revoked` or `Cancelled`, and
-keeps the registrations but those of the positions that it reports removed; one
-of a wait that has ended or has another generation changes nothing and gives
-none; and after either, a completion with the same generation and any outcome
-changes nothing and gives none. A step of any write entry leaves the results of
-a thread as they were when it has no pending wait or `validate` refuses its
-saved context, and `cancel` leaves those of every thread. A wait that is
-pending before the step and after it is the same wait. Each wait that begins
-has the form of six registers, so its completion writes the result registers that
-the dispatch writes for a call that returns at once, and has the generation after
-the last one of its thread, exactly, so an earlier generation never matches a
-later wait (WAIT-R02: "Each wait that blocks takes the next generation of its
-thread"). A registration keeps its source across all
-of them until `wait_set_remove`, a report or a completion clears it, and
-`wait_set_add` writes one only at a free position (WAIT-R06). -/
+writes when `validate` accepts the saved context: success with the values that
+its composer passes, the status of `Timeout`, `PeerClosed`, a refused delivery or
+`Revoked`, and none for `Cancelled`. It records the pause of `Revoked`, gives the
+thread unless the outcome is `Revoked` or `Cancelled`, and keeps the
+registrations but for a wait on a wait set that `Revoked` ends: that one ends with
+success and reports removed exactly the registered positions that the outcome
+names, whose registrations alone are cleared, and ready every other notification
+source whose word is not 0. A completion of a wait that has ended or has another
+generation changes nothing and gives none; and after either, a completion with
+the same generation and any outcome changes nothing and gives none. `wait`, `sleep` and `wait_set_wait` begin a wait, with their
+deadline, exactly when they block. A wait on a wait set whose deadline has not
+passed returns at once with the positions whose lookup fails removed, their
+registrations alone cleared, and the others with pending bits or a queued call
+ready, and blocks when there is no such position (WAIT-R07). A step of any write
+entry leaves the results of a thread as they were when it has no pending wait or
+`validate` refuses its saved context, and `cancel` leaves those of every thread.
+A wait that is pending before the step and after it is the same wait, its entries
+changed by `deliver` alone. Each wait that begins has the form of six registers,
+so its completion writes the result registers that the dispatch writes for a call
+that returns at once, and has the generation after the last one of its thread,
+exactly, so an earlier generation never matches a later wait (WAIT-R02: "Each
+wait that blocks takes the next generation of its thread"). A registration keeps
+its source across all of them until `wait_set_remove`, a report or a completion
+clears it, and `wait_set_add` writes one only at a free position (WAIT-R06). -/
 def OneResult : Prop :=
   (∀ (s s' : State) t g o r, s.complete t g o = .ok (s', r) →
       (s.pending t.slot.toNat g = false → s' = s ∧ r = none) ∧
         (s.pending t.slot.toNat g = true →
-          (s'.waitAt t.slot.toNat).kind = .none ∧ (s'.waitAt t.slot.toNat).pause = o.pause ∧
-            r = (if o.wakes then some t else none) ∧
-            (∀ p, (s'.registrationAt t.slot.toNat p).map (·.source) =
-              if p ∈ s.removedOf t.slot.toNat o then none
-              else (s.registrationAt t.slot.toNat p).map (·.source)) ∧
-            (s'.threadAt t.slot.toNat).results =
-              match s.resultsOf t.slot.toNat o with
-              | some res =>
-                if accepted s t.slot.toNat then some ⟨(s.waitAt t.slot.toNat).form, res⟩
-                else (s.threadAt t.slot.toNat).results
-              | none => (s.threadAt t.slot.toNat).results) ∧
+          (s'.waitAt t.slot.toNat).pause = o.pause ∧ r = (if o.wakes then some t else none) ∧
+            match o with
+            | .success v => EndedWith s s' t.slot.toNat (some ⟨.success, v⟩)
+            | .timeout => EndedWith s s' t.slot.toNat (some (.only .timeout))
+            | .peerClosed => EndedWith s s' t.slot.toNat (some (.only .peerClosed))
+            | .refused e => EndedWith s s' t.slot.toNat (some (.only (.refused e)))
+            | .revoked _ gone =>
+              if (s.waitAt t.slot.toNat).kind = .waitSet then
+                Reported s s' t.slot.toNat (fun _ => false) gone
+              else EndedWith s s' t.slot.toNat (some (.only .revoked))
+            | .cancelled => EndedWith s s' t.slot.toNat none) ∧
         ∀ o', s'.complete t g o' = .ok (s', none)) ∧
+    (∀ (s s' : State) p d now r, s.WellFormed → s.Holds → s.PartyRuns p →
+      ((∃ h, s.wait p h d now = .ok (s', r)) ∨ s.sleep p d now = .ok (s', r) ∨
+          ∃ queued, s.waitSetWait p d queued now = .ok (s', r)) →
+        (r = .blocked ↔ Begun s s' p.thread.slot.toNat) ∧
+          (r = .blocked → (s'.waitAt p.thread.slot.toNat).deadline = d)) ∧
+    (∀ (s s' : State) p d queued now r, passed d now = false →
+      s.waitSetWait p d queued now = .ok (s', r) → ∃ rep, Finds s p queued rep ∧
+        if rep = ⟨[], []⟩ then r = .blocked
+        else r = .results ⟨.success, .report rep⟩ ∧
+          ∀ i, s'.registrationAt p.thread.slot.toNat i =
+            if i ∈ rep.removed then none else s.registrationAt p.thread.slot.toNat i) ∧
     ∀ (e : WriteEntry) (s s' : State), s.WellFormed → s.Holds → State.Step e s s' → ∀ t,
       ((s.waitAt t).kind = .none ∨ accepted s t = false ∨ e = .cancel →
           (s'.threadAt t).results = (s.threadAt t).results) ∧
-        ((s.waitAt t).kind ≠ .none → (s'.waitAt t).kind ≠ .none → Keeps s s' t) ∧
+        ((s.waitAt t).kind ≠ .none → (s'.waitAt t).kind ≠ .none → Keeps s s' t ∧
+          ((s'.waitAt t).entries = (s.waitAt t).entries ∨
+            e = .deliver ∧ (s'.waitAt t).entries = (s.waitAt t).entries.take 1)) ∧
         (Begun s s' t → (s'.waitAt t).form = .six ∧
           (s'.waitAt t).generation.toNat = (s.waitAt t).generation.toNat + 1) ∧
         (¬ Begun s s' t → (s'.waitAt t).generation = (s.waitAt t).generation) ∧
@@ -169,8 +254,9 @@ The other waiters keep waiting"; `Single winner`). A step of any write entry
 ends at most one wait. A signal ends exactly the wait of the thread that it
 gives: the first of the direct queue of its notification or, when that is
 empty, the first of its waiter queue. `source_ready` gives its bound thread
-exactly when that waits on its wait set with the endpoint registered, whose
-position is then in the ready set of its report, and ends no other wait. And a
+exactly when that waits on its wait set with the endpoint registered; the report
+of the thread then has no position removed and has ready that of the endpoint
+and every notification source whose word is not 0; and no other wait ends. And a
 step of any write entry keeps the order of the threads of each queue of a
 notification that keep waiting and puts at most one behind them, a thread whose
 wait has begun in the step, so both queues hold their threads in the order in
@@ -183,12 +269,10 @@ def SingleWinner : Prop :=
         slotOf r = (s.queue (.direct i)).head?.or (s.queue (.waiters i)).head? ∧
           ∀ t, Ended s s' t ↔ slotOf r = some t) ∧
     (∀ (s s' : State) ep b r, s.WellFormed → s.Holds → s.sourceReady ep b = .ok (s', r) →
-        (r = some b ↔ (s.waitAt b.slot.toNat).kind = .waitSet ∧
-          ∃ p < WAIT_SET_SOURCES, (s.registrationAt b.slot.toNat p).any (fun x =>
-            x.source.kind == .endpoint && x.source.object == ep) = true) ∧
-          (r = some b → Reported s s' b.slot.toNat fun x =>
-            x.kind == .endpoint && x.object == ep) ∧
-          ∀ t, Ended s s' t → r = some b ∧ t = b.slot.toNat) ∧
+        (r = some b ↔ ∃ p, WaitsAt s b.slot.toNat ep p) ∧
+          (r = some b → Reported s s' b.slot.toNat
+            (fun x => x.kind == .endpoint && x.object == ep) []) ∧
+          ∀ t, Ended s s' t ↔ r = some b ∧ t = b.slot.toNat) ∧
     ∀ (e : WriteEntry) (s s' : State), s.WellFormed → s.Holds → State.Step e s s' →
       ∀ i < s.table.capacity .notification, ∀ q ∈ [Queue.waiters i, .direct i],
         ∃ new, s'.queue q =
@@ -210,7 +294,7 @@ ended, with `Timeout` or, for a sleep, with success, and every other thread has
 the wait that it had, or none. No word changes, so the bits of a signal at that
 time are left for the next wait. At its own call, a wait on a notification or on
 a wait set whose deadline has passed gives `Timeout`, and a sleep whose time has
-come success, each on the state as it was. -/
+come success, each on the state as it was; a sleep until a later time blocks. -/
 def ExpiryFirst : Prop :=
   (∀ (s s' : State) now ts, s.WellFormed → s.Holds → s.expire now = (s', ts) →
       (∀ t, due s' now t = false) ∧
@@ -225,8 +309,9 @@ def ExpiryFirst : Prop :=
     (∀ (s : State) p d queued now, (s.positionsWith p.thread.slot.toNat fun _ => true) ≠ [] →
       passed d now = true →
         s.waitSetWait p d queued now = .ok (s, .results (.only .timeout))) ∧
-    ∀ (s : State) p d now, d.toNat ≤ now.toNat →
-      s.sleep p d now = .ok (s, .results (.only .success))
+    (∀ (s : State) p d now, d.toNat ≤ now.toNat →
+      s.sleep p d now = .ok (s, .results (.only .success))) ∧
+    ∀ (s s' : State) p d now r, now.toNat < d.toNat → s.sleep p d now = .ok (s', r) → r = .blocked
 
 /-- **Expiry in order** (WAIT-R04: "the earliest deadline first and equal
 deadlines in the order of registration"; `Deadlines and sleep`, Several
@@ -257,12 +342,13 @@ whole word"; WAIT-R07: a wait set "consumes nothing"; `Notifications`,
 Coalescing and consumption). A signal ORs its bits into the word of its
 notification and leaves them there, unless a thread waits on it directly: then
 the first such thread gets the whole word and the word is 0. Without one, the
-first wait-set waiter, if any, gets a report with the position of the
-notification ready, and the word stays. A wait that finds a word that is not 0
-gives the whole word, which becomes 0; a wait that times out or blocks leaves
-it. Neither changes another word, and no other write entry changes any: the
-report of a wait set, a completion, a drain and a kill consume no bits. So
-every bit is in the word until one wait takes it. -/
+first wait-set waiter, if any, gets the report of its ready sources, the position
+of the notification and those of every other notification whose word is not 0,
+and the word stays. A wait that finds a word that is not 0 gives the whole word,
+which becomes 0; a wait whose deadline has passed times out and one on the word 0
+blocks, and both leave it. Neither changes another word, and no other write entry
+changes any: the report of a wait set, a completion, a drain and a kill consume
+no bits. So every bit is in the word until one wait takes it. -/
 def BitsDeliveredOnce : Prop :=
   (∀ (s s' : State) target bits r i, s.WellFormed → s.Holds →
       s.resolveSignal target = .ok i → s.signal target bits = .ok (s', r) →
@@ -272,14 +358,14 @@ def BitsDeliveredOnce : Prop :=
               (accepted s t = true →
                 (s'.threadAt t).results = some ⟨(s.waitAt t).form, .success, .bits word⟩)
           | none => (s'.notificationAt i).word = word ∧
-              ∀ t, (s.queue (.waiters i)).head? = some t → Reported s s' t (·.names i)) ∧
+              ∀ t, (s.queue (.waiters i)).head? = some t → Reported s s' t (·.names i) []) ∧
           ∀ j, j ≠ i → (s'.notificationAt j).word = (s.notificationAt j).word) ∧
     (∀ (s s' : State) p h d now r f, s.caps.lookupFor p.process h .wait = .ok f →
       s.wait p h d now = .ok (s', r) →
         let i := f.object.slot.toNat
         let word := (s.notificationAt i).word
         (word ≠ 0 ∧ r = .results ⟨.success, .bits word⟩ ∧ (s'.notificationAt i).word = 0 ∨
-          (r = .results (.only .timeout) ∨ word = 0 ∧ r = .blocked) ∧
+          (passed d now = true ∧ r = .results (.only .timeout) ∨ word = 0 ∧ r = .blocked) ∧
             (s'.notificationAt i).word = word) ∧
           ∀ j, j ≠ i → (s'.notificationAt j).word = (s.notificationAt j).word) ∧
     ∀ (e : WriteEntry) (s s' : State), e ≠ .signal → e ≠ .wait → State.Step e s s' →
@@ -292,9 +378,12 @@ release`, Release by the destruction of the owner). A drain of a notification
 gives the first thread of its waiter queue and leaves the rest, so calls until
 it gives none, at most the thread capacity of them, end every wait on it in the
 order of the queue. A direct waiter gets `PeerClosed`; a wait-set waiter gets
-success with a report whose removed set is the position of the notification,
-whose registration is cleared. A drain that gives none changes nothing. For an
-endpoint, whose only waiter here is its bound thread, a second drain gives
+success with the report of that position alone removed and of every other
+notification source whose word is not 0 ready, and the registration at that
+position alone is cleared. A drain that gives none changes nothing. For an
+endpoint, whose only waiter here is its bound thread, a drain gives that thread,
+with the report of the position of the endpoint in the same way, exactly when it
+waits on its wait set with the endpoint registered, and a second drain gives
 none. -/
 def DrainInOrder : Prop :=
   (∀ (s s' : State) n r i, s.WellFormed → s.Holds → s.resolveNotification n = .ok i →
@@ -303,33 +392,41 @@ def DrainInOrder : Prop :=
           s'.queue (.waiters i) = (s.queue (.waiters i)).tail ∧
           (s.queue (.waiters i)).length ≤ s.threadCapacity ∧ (r = none → s' = s) ∧
           ∀ t, slotOf r = some t →
-            ((s.waitAt t).kind = .notification ∧
+            ((s.waitAt t).kind = .notification ∧ Ended s s' t ∧
               (accepted s t = true →
                 (s'.threadAt t).results = some ⟨(s.waitAt t).form, .only .peerClosed⟩)) ∨
             ((s.waitAt t).kind = .waitSet ∧
               ∃ p, (s.registrationAt t p).any (·.source.names i) = true ∧
-                s'.registrationAt t p = none ∧
-                (accepted s t = true → ∃ ready, p ∉ ready ∧
-                  (s'.threadAt t).results =
-                    some ⟨(s.waitAt t).form, .success, .report ⟨ready, [p]⟩⟩))) ∧
+                Reported s s' t (fun _ => false) [p])) ∧
     ∀ (s s' : State) ep b r, s.WellFormed → s.Holds →
       s.drain (.endpoint ep b) = .ok (s', r) →
-        (r = none → s' = s) ∧ s'.drain (.endpoint ep b) = .ok (s', none)
+        (r = some b ∧ ∃ p, WaitsAt s b.slot.toNat ep p ∧
+              Reported s s' b.slot.toNat (fun _ => false) [p] ∨
+            r = none ∧ s' = s ∧
+              (isOk (s.resolveThread b) = true → ¬ ∃ p, WaitsAt s b.slot.toNat ep p)) ∧
+          s'.drain (.endpoint ep b) = .ok (s', none)
 
 /-- **Pauses are named** (WAIT-R10: "its thread is paused, in no run queue,
 until the step of the revocation that removes that capability, which makes it
-ready"; `Revocation and release`, The scan and The pause). A wait that `revoked`
-names goes through the entry that it gives, the first of its entries in the
-subtree of the target, and a completion with that outcome ends it, pauses its
-thread with that entry and gives no thread. A step of any write entry sets a
-pause only by such a completion, and ends one only by an `unpause` that names
-its entry, which gives the thread, or by a `cancel` of its thread. An `unpause`
-with any other entry changes nothing and gives none; and a `cancel`, the part
-of this page in a kill, leaves its thread no pause and no wait but one of the
-IPC component (WAIT-R09: the kill "leaves no pending wait"). -/
+ready"; `Revocation and release`, The scan and The pause). `revoked` gives none
+only when no entry of the pending wait of the thread, of whichever kind it is,
+lies in the subtree of the target. A wait that it names goes through the entry
+that it gives, the first of its entries in the subtree, with exactly the
+positions of a wait set whose entries lie in it, and a completion with that
+outcome ends it, pauses its thread with that entry and gives no thread. A step of
+any write entry sets a pause only by such a completion, and ends one only by an
+`unpause` that names its entry, which gives the thread, or by a `cancel` of its
+thread. An `unpause` with any other entry changes nothing and gives none; and a
+`cancel`, the part of this page in a kill, leaves its thread no pause and no wait
+but one of the IPC component (WAIT-R09: the kill "leaves no pending wait"). -/
 def PausesNamed : Prop :=
-  (∀ (s : State) t target v, s.revoked t target = .ok (some v) →
-      (∃ before after, s.waitEntries t.slot.toNat = before ++ v.entry :: after ∧
+  (∀ (s : State) t target, s.revoked t target = .ok none →
+      ∀ x, GoesThrough s t.slot.toNat x → s.inSubtree target x = false) ∧
+    (∀ (s : State) t target v, s.revoked t target = .ok (some v) →
+      GoesThrough s t.slot.toNat v.entry ∧
+        (∀ p, p ∈ v.positions ↔ (s.waitAt t.slot.toNat).kind = .waitSet ∧ p < WAIT_SET_SOURCES ∧
+          (s.registrationAt t.slot.toNat p).any (s.inSubtree target ·.source.entry) = true) ∧
+        (∃ before after, s.waitEntries t.slot.toNat = before ++ v.entry :: after ∧
           s.inSubtree target v.entry = true ∧ ∀ x ∈ before, s.inSubtree target x = false) ∧
         ∃ s', s.complete t v.generation v.outcome = .ok (s', none) ∧
           (s'.waitAt t.slot.toNat).kind = .none ∧
