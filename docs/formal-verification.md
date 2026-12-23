@@ -3561,7 +3561,8 @@ on the proof modules with `lake env lean Audit.lean`, and rejects the
 target unless the audit reports each theorem of its obligations in one of
 its proof modules with only the axioms that the target row of the
 allowlist admits, its `trusted_axioms` and the declarations that its
-templates keep, and unless its registration, its installation and its
+templates keep, and its proved statement of `statements.json`, if any, as
+its type, and unless its registration, its installation and its
 type check had no problem. It then prints the terms of the
 [premises](#premises) that the target takes or proves; where Lean cannot,
 that is a tool failure of the target. A formal target whose obligations name no

@@ -82,10 +82,11 @@ state for the tooling taken from the CAS project.
   `lean.rs`, as in `//-1`, `]'a'` and `2def`.
 - The terms are those of the proposition on the statement side: for the
   proving target the body of the statement, where the CAS project printed the
-  type of the theorem. One Lean program prints either side of any premise:
-  it imports Lean alone and reads the names and the module of that
-  proposition, not the proof modules, as data. That of the CAS project held
-  the names and imported the modules, which could change what it printed.
+  type of the theorem; the audit of the target checks that this type is the
+  statement. One Lean program prints either side of any premise: it imports
+  Lean alone and reads the names and the module of that proposition, not the
+  proof modules, as data. That of the CAS project held the names and imported
+  the modules, which could change what it printed.
 - In a printed term a matcher and any other auxiliary definition stand by
   their value and an auxiliary theorem by its type. Lean 4.35.0 gives a
   definition those of an earlier one of its file with the same shape, so the

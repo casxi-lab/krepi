@@ -1380,7 +1380,8 @@ fn compare_premises(gate: &mut Gate, targets: &[Target]) {
 /// Builds the proof modules of the selected formal target `target` in its
 /// stage, with the hand-written Lean of the export and warnings as errors,
 /// audits the theorems of its obligations with the allowlist of a target,
-/// its trusted axioms and the declarations that its templates keep, prints
+/// its trusted axioms and the declarations that its templates keep, each
+/// theorem with a proved statement for that type, prints
 /// its sides of premises unless it generates source mutants, runs its
 /// mutants, or the source mutants of `generate`, once it is verified, and
 /// concludes its unit, unless its extraction concluded it.
@@ -1427,8 +1428,13 @@ fn finish_target(
     if judges == Some(false) {
         return seeded(gate, target, built.then_some(project.as_path()));
     }
+    // The statements that these prove, which must be their types in this stage
+    // too, from which the target prints its sides of premises.
+    let registered = base::read(&source.join(layout.statements))?;
+    let mut stated = guard::load_statements(&registered, &layout)?.statements;
+    stated.retain(|s| s.state == guard::State::Proved && theorems.contains(&&s.theorem));
     if built {
-        let text = lean::audit_source(layout.namespace, &[], modules);
+        let text = lean::audit_source(layout.namespace, &stated, modules);
         let written = fs::write(project.join(lean::AUDIT), text);
         written.map_err(|error| format!("{}: {error}", lean::AUDIT))?;
         let (ran, verdict, _) = gate.run(&unit, &audit, |_| Ok(()));
@@ -1449,6 +1455,11 @@ fn finish_target(
         let trusted = target.trusted_axioms.iter().map(|axiom| &axiom.name);
         (sources.registry).extend(record.declarations.iter().chain(trusted).cloned());
         problems.extend(lean::target_problems(audit, &theorems, modules, &sources));
+        let exact = |name: &String| audit.statements.get(name).is_some_and(|(_, exact)| *exact);
+        problems.extend(stated.iter().filter(|s| !exact(&s.name)).map(|s| {
+            let (theorem, name) = (&s.theorem, &s.name);
+            format!("{theorem}: its type is not the statement {name}")
+        }));
     } else if built {
         problems.push("the audit did not pass".to_string());
     }
@@ -2193,6 +2204,8 @@ pub(crate) mod tests {
             let text = format!("{{\"schema\": 1, \"{list}\": []}}\n");
             fixture.write(&format!("verification/{file}.json"), &text);
         }
+        let none = serde_json::json!({"schema": 1, "hash": "0".repeat(40), "statements": []});
+        fixture.write("verification/statements.json", &none.to_string());
         let proof = "module\n\npublic theorem f_spec : True := trivial\n";
         fixture.write("verification/Krepi/Proofs/T.lean", proof);
         let failed = "error: Krepi/Proofs/T.lean:3:0: unsolved goals";
@@ -3558,7 +3571,8 @@ pub(crate) mod tests {
              target=${PWD%/stage/*}; target=\"$lake/${target##*/}\"\n\
              cp PremiseTerms.lean \"$target.lean\"; cp PremiseTerms.json \"$target.json\"\n\
              cat \"$target.txt\" 2>/dev/null || exit 3\n\
-             grep -q krepi-premise \"$target.txt\"; exit ;; esac\n";
+             grep -q krepi-premise \"$target.txt\"; exit ;; esac\n\
+             [ ! -e \"$lake/unsaid\" ] || sed -i.bak '/for (statement, thm)/d' Audit.lean\n";
         fixture::lake_script(&fixture, "audit", script);
         let [p, q] = [Provider, Consumer].map(|side| premises::tests::printed(side, "Adds"));
         let print = |target: &str, side: &receipt::Printed, count: usize| {
@@ -3610,6 +3624,31 @@ pub(crate) mod tests {
         };
         assert_eq!(kept("p.lean"), kept("q.lean"));
         assert!(kept("q.json").contains(r#"["Krepi","Statements","Q","3\", \""]"#));
+        // The statement that a target prints is the type of its theorem in this
+        // build too, or the target is rejected, also where the audit says
+        // nothing of it; that of another target or a planned one is not.
+        let exact = "artifacts/lake/statements/Krepi.Statements.P.Adds";
+        let why = "Krepi.Proofs.P.Adds: its type is not the statement Krepi.Statements.P.Adds";
+        for (file, text) in [
+            ("artifacts/lake/unsaid", ""),
+            (exact, "Krepi.Statements.P.Main false"),
+        ] {
+            fixture.write(file, text);
+            let done = whole();
+            assert_eq!(unit(&done, "p"), (Status::Rejected, why.to_string()));
+            assert_eq!(unit(&done, "q"), verified);
+            fs::remove_file(fixture.root().join("artifacts/lake/unsaid")).unwrap_or_default();
+        }
+        let registry = "verification/statements.json";
+        fixture.write(
+            registry,
+            &statements.to_string().replace("proved", "planned"),
+        );
+        fixture.commit_all();
+        assert_eq!(ended(&whole()), verified);
+        fixture.write(registry, &statements.to_string());
+        fixture.commit_all();
+        fs::remove_file(fixture.root().join(exact)).expect("the file");
         // Terms that differ reject a run of both, also by name, and change no
         // unit; a run of one, and its part, print its side alone.
         let mut other = q.clone();
