@@ -43,7 +43,7 @@ implement, so it has no root, no mutant and no refinement here.
 | Feature | `krepi.kernel.scheduling`, [scheduling and budgets](../../../features/kernel/scheduling.md), whose `theorems` are the refinement theorems of the roots |
 | Entries | The 9 rows of the [entry table](contract.md#entry-points), lines 94 to 102 of the contract: one target, not split, since the rows are at most 12; none is excluded, since the module has no `unsafe` code, assembly or MMIO and no entry has an effect on another component ([open obligations](contract.md#open-obligations)) |
 | Roots | The 9 functions that the rows name, below |
-| Budget | One part, with the default budget of 1,800 s ([cluster and budget](#cluster-and-budget)) |
+| Budget | One part, with a budget of 720 s ([cluster and budget](#cluster-and-budget)) |
 
 The roots are the full paths of the functions that the rows of the entry
 table name, in the crate `krepi_kernel` of the root package and its module
@@ -255,12 +255,17 @@ Its proofs and its budget:
   part, a job with its own budget
   ([shards and merge](../../../formal-verification.md#shards-and-merge)),
   which extracts the target, builds its proofs, runs its mutants and
-  concludes the target. The part has the default budget of 1,800 s until
-  runs on the standard runner measure it. The lane `budget-ledger` holds
-  the modules of the statement side of the component and of its proofs,
-  those of the refinement among them, with the default budget of 2,400 s.
-  The replay of the 38,918 cases of the vector file takes a few seconds on
-  a Darwin host, a separate run of `cargo xtask formal vectors`.
+  concludes the target. The budget of a part is 1.5 times the most seconds
+  that the part took in three runs on the standard runner, rounded up to a
+  minute, at most 1,800 s and at least 1.25 times those seconds. Here the
+  three runs were the three attempts of one run of the gate on the
+  standard runner, in which the part took 449 s, 458 s and 460 s, so it
+  has a budget of 720 s. The lane `budget-ledger` holds the modules of the
+  statement side of the component and of its proofs, those of the
+  refinement among them, with the default budget of 2,400 s; in the same
+  attempts it took 465 s, 473 s and 482 s. The replay of the 38,918 cases
+  of the vector file takes a few seconds on a Darwin host, a separate run
+  of `cargo xtask formal vectors`.
 
 ## Trusted boundary
 
@@ -381,6 +386,17 @@ edits.
 | `available-own-credit` | 101 | The dispatch credit of a borrower is that of its own record and of the class ledger of its own class | Refinement of `ledger::available` |
 | `available-ignores-class` | 101 | The dispatch credit is the remaining credit of the record, not bounded by that of its class | Refinement of `ledger::available` |
 | `cpu-time-spent` | 102 | `cpu_time` gives the `spent` of the record | Refinement of `ledger::cpu_time` |
+
+Of the source mutants that `cargo xtask formal mutants` generates from the
+functions of the target with all nine operators
+([source mutants and survivors](../../../formal-verification.md#source-mutants-and-survivors)),
+198 in all, 196 are killed, none is untranslated and two survive, both of
+the class `equivalent` in
+[`verification/mutants/budget-ledger.json`](../../../../verification/mutants/budget-ledger.json).
+One writes 1 instead of 0 as the starting value of `slots`, the case above
+the table. The other turns the `<` of `smaller` into `<=`; the two differ
+only for equal values, of which the function gives the same value either
+way.
 
 ### Specification mutations
 

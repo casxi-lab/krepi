@@ -162,7 +162,7 @@ never moved into the trusted boundary to close a gap.
 | `verification/open.json` | The open obligations of the production code, generated from the `Open obligations` tables of the contracts of the components ([legacy inventory and admission](#legacy-inventory-and-admission)) | Present |
 | `verification/qualification/` | A small crate of code shapes and their expected tool outcomes (`cases.json`) | Present |
 | `verification/qualification/calibration/` | The [calibration target](#calibration-target): a workspace with a root package and a member, its Lake project with its statements and proofs, its registries, shard plan and lanes, and the lists of survivors of its source mutants in `mutants/` | Present |
-| `verification/mutants/` | The list of survivors of the source mutants of each target that has one, `<target>.json` ([source mutants and survivors](#source-mutants-and-survivors)) | Present for `fdt`, `page-tables`, `objects` and `context` |
+| `verification/mutants/` | The list of survivors of the source mutants of each target that has one, `<target>.json` ([source mutants and survivors](#source-mutants-and-survivors)) | Present for `fdt`, `page-tables`, `objects`, `context` and `budget-ledger` |
 | `verification/vectors/` | The frozen test vectors of the components whose contracts name them, one file for each component ([test vectors](#test-vectors)) | Present |
 | `verification/drt/` | The corpus of the differential random tests of each component that has them, `<component>/corpus.txt`: short sequences cut from seeds, each of which keeps an answer, a negative, a difference or a mutant that it shows ([corpus](#corpus)) | Present for `objects` |
 | `xtask/src/formal/` | The commands of `cargo xtask formal` | `toolchain-check`, `run`, `guard`, `check`, `mutants`, `vectors`, `drt`, `canary`, `impact`, `merge` and `receipt` present, the others planned |
@@ -1041,18 +1041,19 @@ measured: `qualification`, `lane/<name>` for a lane of the
 each named as its receipt names its part. It is written by hand from the
 receipts of runs on a standard `ubuntu-24.04-arm` runner, never by a run.
 The entries are those of the runs that measured the parts. Those of
-`verification/shards.json` for `qualification`, the six lanes and the
-part of `context` come from one manual run of the gate in three attempts,
-at the one commit of a measuring branch that gave the part of `context` a
-budget of 3,300 s, the shard limit, and let the gate run by hand on a
-branch other than `main`: `qualification` from the first attempt, whose
-source mutants read its receipt, and each lane and the part from the
-attempt in which it took the most seconds, the first, the second or the
-third. The part of `objects` comes from an earlier manual run of the gate
-in three attempts, at the one commit of a measuring branch that gave the
-part of `objects` a budget of 3,300 s, the shard limit, and let the gate
+`verification/shards.json` for `qualification`, the seven lanes and the
+part of `budget-ledger` come from one manual run of the gate in three
+attempts, at the one commit of a measuring branch that gave the part of
+`budget-ledger` a budget of 3,300 s, the shard limit, and let the gate run
+by hand on a branch other than `main`: `qualification` from the first
+attempt, whose source mutants read its receipt, and each lane and the part
+from the attempt in which it took the most seconds, the second or the
+third. The part of `context` and that of `objects` each come from an
+earlier manual run of the gate in three attempts, at the one commit of a
+measuring branch that gave that part a budget of 3,300 s and let the gate
 run by hand on a branch other than `main`, from the attempt in which it
-took the most seconds, the third. The two parts of each of the targets
+took the most seconds, the second for `context` and the third for
+`objects`. The two parts of each of the targets
 `fdt` and `page-tables` come from three earlier whole runs of the gate by
 hand at the one commit of a measuring branch that gave each of those
 parts a budget of 3,300 s, each from the run in which it took the most
