@@ -1059,6 +1059,70 @@
       "contract": "docs/domains/objects-capabilities/capabilities/contract.md"
     },
     {
+      "item": "kernel/src/capabilities_rig.rs#close",
+      "kind": "code",
+      "verified_state": null,
+      "carrier": "The proof of object lifetimes, waits and sequential composition",
+      "stage": "0.2",
+      "contract": "docs/domains/objects-capabilities/capabilities/contract.md"
+    },
+    {
+      "item": "kernel/src/capabilities_rig.rs#derive",
+      "kind": "code",
+      "verified_state": null,
+      "carrier": "The proof of object lifetimes, waits and sequential composition",
+      "stage": "0.2",
+      "contract": "docs/domains/objects-capabilities/capabilities/contract.md"
+    },
+    {
+      "item": "kernel/src/capabilities_rig.rs#finish",
+      "kind": "code",
+      "verified_state": null,
+      "carrier": "The proof of object lifetimes, waits and sequential composition",
+      "stage": "0.2",
+      "contract": "docs/domains/objects-capabilities/capabilities/contract.md"
+    },
+    {
+      "item": "kernel/src/capabilities_rig.rs#lookup",
+      "kind": "code",
+      "verified_state": null,
+      "carrier": "The proof of object lifetimes, waits and sequential composition",
+      "stage": "0.2",
+      "contract": "docs/domains/objects-capabilities/capabilities/contract.md"
+    },
+    {
+      "item": "kernel/src/capabilities_rig.rs#occupy",
+      "kind": "code",
+      "verified_state": null,
+      "carrier": "The proof of object lifetimes, waits and sequential composition",
+      "stage": "0.2",
+      "contract": "docs/domains/objects-capabilities/capabilities/contract.md"
+    },
+    {
+      "item": "kernel/src/capabilities_rig.rs#reference",
+      "kind": "code",
+      "verified_state": null,
+      "carrier": "The proof of object lifetimes, waits and sequential composition",
+      "stage": "0.2",
+      "contract": "docs/domains/objects-capabilities/capabilities/contract.md"
+    },
+    {
+      "item": "kernel/src/capabilities_rig.rs#revoke",
+      "kind": "code",
+      "verified_state": null,
+      "carrier": "The proof of object lifetimes, waits and sequential composition",
+      "stage": "0.2",
+      "contract": "docs/domains/objects-capabilities/capabilities/contract.md"
+    },
+    {
+      "item": "kernel/src/capabilities_rig.rs#root",
+      "kind": "code",
+      "verified_state": null,
+      "carrier": "The proof of object lifetimes, waits and sequential composition",
+      "stage": "0.2",
+      "contract": "docs/domains/objects-capabilities/capabilities/contract.md"
+    },
+    {
       "item": "kernel/src/creation.rs#acknowledge",
       "kind": "code",
       "verified_state": "reads and writes",

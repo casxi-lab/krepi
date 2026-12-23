@@ -361,7 +361,7 @@ vectors hold.
 - **Examples.** None: the
   [feature document](../../../features/kernel/capabilities.md) has no example
   of this requirement.
-- **Entry points.** Every row of the
+- **Entry points.** Every row of lines 86 to 96 of the
   [entry table](contract.md#entry-points).
 - **Contract.** [Errors](contract.md#errors) and
   [Check and execute](contract.md#check-and-execute).

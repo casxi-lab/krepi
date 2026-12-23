@@ -94,6 +94,18 @@ them.
 | `Tables::commit` and `Tables::abort` | Write entries on the copies of a write set, host-testable | `ipc`: `commit` at the commit point of the message, `abort` when the transfer ends without it; `creation`: `commit` of each initial capability of a child, in the write set of its `reserve`; `creation` never calls `abort` (planned) | None | [Transfer](#transfer) |
 | `Tables::teardown_step` | Write entry, one step of a long operation, host-testable | `lifecycle`, in the steps of the destruction of a process (planned) | None | [Teardown of a table](#teardown-of-a-table) |
 | `Tables::count` | Read entry, host-testable | The tests; the write entries of this page read a count with the changes of their write set | None | [Capability counts](#capability-counts) |
+| `capabilities_rig::root`, with the value types `capabilities_rig::Buffers` and `Process` | Test composition of a write set, host-testable | The test image `object-table` of QEMU virt, once: the occupation of a process slot by `ObjectTable::choose` and `ObjectTable::occupy`, with `install` of the capability of the process to itself | None | [Derivation and badges](#derivation-and-badges), [Extractability](#extractability) |
+| `capabilities_rig::lookup` | Test composition that writes nothing, host-testable | The test image `object-table`, for each handle that it looks up: `lookup` for a process with OBSERVE | None | [Lookup](#lookup) |
+| `capabilities_rig::derive` | Test composition of a write set, host-testable | The test image `object-table`, for each capability that it derives: `derive` with every right and no badge | None | [Derivation and badges](#derivation-and-badges) |
+| `capabilities_rig::close` | Test composition of a write set, host-testable | The test image `object-table`, for each capability that it closes: `close` | None | [Close](#close) |
+| `capabilities_rig::revoke` | Test composition of a write set, host-testable | The test image `object-table`, for each call of a revocation: `revoke` | None | [Revocation](#revocation) |
+
+The last five rows, lines 97 to 101 of this page, are no entries of the
+component. They are the functions of the module `capabilities_rig` of
+`krepi-kernel`, a test composition: while the composers do not exist, they
+compose entries of the [objects](../objects/contract.md#entry-points)
+component and of this page for a test image of QEMU virt, and they go with
+the module once `creation` and `dispatch` compose those entries.
 
 ## Extractability
 
@@ -104,8 +116,11 @@ derivation links, derivation, copy, `close`, the steps of revocation and of
 teardown, the table side of transfer and the counts. Its items are
 `pub(crate)` except `Tables::new`, the row of the entry table that the boot
 wiring calls, with the value types that it takes and returns
-([provable core](../../../architecture.md#the-provable-core)). The module
-is in layer 4 of the
+([provable core](../../../architecture.md#the-provable-core)). The rows of
+`capabilities_rig` are `pub` for the test image, with value types of that
+module, integers for handles and slots and the error type of this page, so
+that no `pub(crate)` type of another module becomes `pub`. The module
+`capabilities` is in layer 4 of the
 [module order](../../../architecture.md#module-order-in-the-core): it
 refers to the module `objects`, for the references, the resolution of
 objects, the quota records and the write sets, and to no module of its own
@@ -172,12 +187,24 @@ The module has no adapter of its own. Its entries use the write-set buffer
 that the adapter of the objects component lends, and the storage of the
 tables is formed by the board's forming of the slices of the carved
 storage; the objects contract lists both among its
-[open obligations](../objects/contract.md#open-obligations). The source
-paths of the module:
+[open obligations](../objects/contract.md#open-obligations).
+
+The module `capabilities_rig` of the test composition, in
+`kernel/src/capabilities_rig.rs` and the files below
+`kernel/src/capabilities_rig`, is outside the roles of the subset's scope
+and keeps the mechanical checks of the subset. It takes layer 5, refers to
+`objects` and `capabilities`, and no module refers to it. Each of its
+functions that writes makes one write set and ends it as this page asks of
+a composer. Its `root` is not the
+[boot of the root](../creation/contract.md#the-boot-of-the-root) of the
+creation contract; its module documentation states what it leaves out. The
+source paths of the two modules:
 
 ```paths
 kernel/src/capabilities.rs
 kernel/src/capabilities
+kernel/src/capabilities_rig.rs
+kernel/src/capabilities_rig
 ```
 
 ## Handles
@@ -1026,13 +1053,15 @@ reach until the refinement proof of the target proves them.
 `Tables::write_counts` and `Tables::drop_counts`, which the composers call
 with the commit and the discard of their buffers and which no entry
 reaches, have rows of their own, and so does the function `write` of
-`counts.rs` that only `write_counts` reaches. An entry that a later
-contract adds to the capability tables beyond the entries of this page is
-an open obligation of the contract that adds it, carried by the proof of
-object lifetimes, waits and sequential composition, by release 0.2. The
-entries use the write-set buffer that the adapter of the objects component
-lends and the storage that the board's forming of slices gives, which are
-rows of the
+`counts.rs` that only `write_counts` reaches. The rows of the test
+composition, the functions of `capabilities_rig`, are removed with that
+module; it has no `unsafe` code, no assembly and no MMIO either. An entry
+that a later contract adds to the capability tables beyond the entries of
+this page is an open obligation of the contract that adds it, carried by
+the proof of object lifetimes, waits and sequential composition, by release
+0.2. The entries use the write-set buffer that the adapter of the objects
+component lends and the storage that the board's forming of slices gives,
+which are rows of the
 [open obligations of the objects contract](../objects/contract.md#open-obligations).
 
 The effects of the operations of this page on other components are not
@@ -1080,6 +1109,14 @@ page:
 | `kernel/src/capabilities.rs#Tables::write_counts` | `code` | - | The proof of object lifetimes, waits and sequential composition | `0.2` |
 | `kernel/src/capabilities.rs#Tables::drop_counts` | `code` | - | The proof of object lifetimes, waits and sequential composition | `0.2` |
 | `kernel/src/capabilities/counts.rs#write` | `code` | - | The proof of object lifetimes, waits and sequential composition | `0.2` |
+| `kernel/src/capabilities_rig.rs#root` | `code` | - | The proof of object lifetimes, waits and sequential composition | `0.2` |
+| `kernel/src/capabilities_rig.rs#lookup` | `code` | - | The proof of object lifetimes, waits and sequential composition | `0.2` |
+| `kernel/src/capabilities_rig.rs#derive` | `code` | - | The proof of object lifetimes, waits and sequential composition | `0.2` |
+| `kernel/src/capabilities_rig.rs#close` | `code` | - | The proof of object lifetimes, waits and sequential composition | `0.2` |
+| `kernel/src/capabilities_rig.rs#revoke` | `code` | - | The proof of object lifetimes, waits and sequential composition | `0.2` |
+| `kernel/src/capabilities_rig.rs#reference` | `code` | - | The proof of object lifetimes, waits and sequential composition | `0.2` |
+| `kernel/src/capabilities_rig.rs#occupy` | `code` | - | The proof of object lifetimes, waits and sequential composition | `0.2` |
+| `kernel/src/capabilities_rig.rs#finish` | `code` | - | The proof of object lifetimes, waits and sequential composition | `0.2` |
 
 ## Legacy test vectors
 
