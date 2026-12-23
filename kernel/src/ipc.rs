@@ -86,6 +86,9 @@ mod transfers;
 mod waiting;
 mod walk;
 
+#[cfg(test)]
+mod tests;
+
 use crate::capabilities::{CapabilityError, EntryRef, Handle, Rights, Tables, TransferMode};
 use crate::context::{Bounds, Context};
 use crate::ledger::{Ledger, LedgerError};
