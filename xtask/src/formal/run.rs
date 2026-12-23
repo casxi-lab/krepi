@@ -3629,6 +3629,10 @@ pub(crate) mod tests {
         assert_eq!(ended(&done), (Status::ToolFailure, String::new()));
         let last = fixture::commands(&done, "target/q").last().map(|c| c.site);
         assert_eq!(last, Some(Site::PremiseTerms));
+        // A run of source mutants prints none.
+        let phases = generating_run(&fixture, &["q"], Some(vec!["literal".to_string()]));
+        let sites = gate(&fixture, &["q"], phases).sites();
+        assert!(sites.contains(&Site::AxiomAudit) && !sites.contains(&Site::PremiseTerms));
     }
 
     #[test]
