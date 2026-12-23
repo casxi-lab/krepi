@@ -478,13 +478,13 @@ qualification cases that record the outcome of the shape in
 8. **Visibility.** The items are `pub(crate)`, as
    [extractability](contract.md#extractability) states.
 
-The qualification cases cover these shapes but the walk of the call graph
-across the thread and endpoint slots of the object table held through the
-kernel root by `&mut`, which `loop-through-mut-table` comes nearest to,
-and a write set that calls entries of three other components after its
-checks, which `try-then-indexed-writes` comes nearest to; each shape of
-the implementation that no case records gets a case of its own before the
-target is registered as formal.
+The qualification cases cover these shapes, the walk of the call graph
+while the object table is held by `&mut` with `link-walk-with-mut-table`
+and an entry that lends that table by `&` in its branches and its loop with
+`mut-table-lent-shared`, but a write set that calls entries of three other
+components after its checks, which `try-then-indexed-writes` comes nearest
+to; each shape of the implementation that no case records gets a case of
+its own before the target is registered as formal.
 
 ## Not proved
 
