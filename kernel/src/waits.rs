@@ -70,6 +70,9 @@ mod copies;
 mod deadlines;
 mod records;
 
+#[cfg(test)]
+mod tests;
+
 use crate::capabilities::EntryRef;
 use crate::objects::{ObjectKind, ObjectRef, ObjectTable, WRITE_SET_CAPACITY, WriteSet};
 
