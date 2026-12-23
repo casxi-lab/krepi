@@ -27,8 +27,7 @@ the alignment of its wait records with those of the
 [IPC specification](../ipc/specification.md) and its specification tests,
 166 in all, are registered in
 [`verification/statements.json`](../../../../verification/statements.json)
-as planned, with their theorems, which a proof pull request is to prove
-below
+as proved, with their theorems below
 [`verification/Krepi/Proofs/Waits/`](../../../../verification/Krepi/Proofs/Waits/)
 ([statements and proofs](../../../formal-verification.md#statements-and-proofs)).
 They are not obligations of the target: the refinement theorems of the
@@ -261,15 +260,16 @@ Estimates for the budget:
   entries and for `SingleWinner`, `ExpiryOrdered` and `DrainInOrder`; the
   end of a wait on a wait set leaves up to 4 queues in turn and rests on
   `State.SourcesDistinct`. The specification tests are closed terms that
-  `decide +kernel` evaluates. Twenty of them stay below the default
-  `maxHeartbeats` from the fixtures as built, `CancellationsRejected` and
-  `CompletionsAccepted` close to it; `SignalsRejected`, `WinnersAccepted`,
-  `WinnersRejected`, `RevocationsAccepted`, `RevocationsRejected` and
-  `ReleasesAccepted` do not, and are to start from literal states, the
-  fixtures and the states after the leading steps of a case, each checked by
-  a decision of its own, as the proofs of the
-  [IPC tests](../ipc/proof.md#cluster-and-budget) do, or conjunct by
-  conjunct. The witnesses are proved in the specification.
+  `decide +kernel` evaluates below the default `maxHeartbeats`, each from
+  literal states: the two fixtures and, for `SignalsRejected`,
+  `WinnersAccepted`, `WinnersRejected`, `RevocationsAccepted`,
+  `RevocationsRejected` and `ReleasesAccepted`, which exceed that limit from
+  the fixtures as built, the states after the leading steps of a case. Each
+  literal state is checked against the specification by a decision of its
+  own, as in the proofs of the
+  [IPC tests](../ipc/proof.md#cluster-and-budget), and two conjuncts of
+  `RevocationsAccepted` are decided apart. The witnesses are proved in the
+  specification.
 - The gate: the target keeps the default budget of 1,800 s for its
   extraction, the type check of its generated definitions, the build of its
   proofs and its mutants, one part, measured against that budget when its
