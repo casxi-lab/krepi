@@ -188,8 +188,9 @@ depends on no theorem of those targets. Which lemmas of their proof sides
 its proof modules may import, the `*Lemmas` modules that hold no registered
 theorem, is settled when its proofs are written.
 
-The targets are connected by premises all the same. The gate does not check
-premises yet, so `cargo xtask formal check` refuses them
+The targets are connected by premises all the same. The gate compares the
+text of premises and not their elaborated terms yet, so
+`cargo xtask formal check` refuses them
 ([proof targets](../../../formal-verification.md#proof-targets)), and the
 target is registered without them. Once it does, the functions below may be
 cut instead of proved again, each with a premise that restates the
