@@ -26,7 +26,9 @@
 //! and the counts that the write set in progress changes. Every entry but
 //! `Tables::new` takes the object table by `&`, the table on whose entries
 //! `Tables::new` made these tables, as the last commit left it. The read
-//! entries, `lookup` and `count`, read the object table alone. A write entry
+//! entries, `lookup` and `count`, read the object table alone. The checks of
+//! a reservation made apart, `check_source`, `check_depth` and `check_slot`,
+//! take the buffer by `&` and read through its copies. A write entry
 //! also takes the write-set buffer of the executing CPU by `&mut`, reads
 //! every item through the copies that the buffer holds, so it sees the
 //! changes of the write set in progress, stages the items that it changes
@@ -733,6 +735,62 @@ impl Tables {
         self.place(table, buffer, receiver, plan)
     }
 
+    /// `check_source(table, buffer, sender, source, rights)`: the checks that
+    /// `reserve` makes of its source, for a caller that makes them before a
+    /// reservation or without one: those of `lookup` for any kind, with GRANT
+    /// and the rights `rights`, in the same order. It gives the reference of
+    /// the source and writes nothing.
+    // Called by the module ipc, which is planned.
+    #[allow(dead_code)]
+    pub(crate) fn check_source(
+        &self,
+        table: &ObjectTable<'_>,
+        buffer: &WriteSet,
+        sender: ObjectRef,
+        source: Handle,
+        rights: Rights,
+    ) -> Result<EntryRef, CapabilityError> {
+        let stored = reads::stored(table.entries(), self.slots);
+        let entry = reads::own_copy(stored, buffer, sender, lookup::slot_number(source));
+        let resolved = table.resolve(entry.object, lookup::object_kind(entry.kind));
+        let object = reads::object(resolved, buffer, entry.object, entry.kind);
+        lookup::check_source(stored, buffer, sender, source, &entry, object, rights)
+    }
+
+    /// `check_depth(table, buffer, source)`: the check that `reserve` makes
+    /// of the depth of its new path, for the source that `check_source` gave:
+    /// the source and its live ancestors are at most [`MAX_DEPTH`] references
+    /// (`DepthExceeded`). It writes nothing.
+    // Called by the module ipc, which is planned.
+    #[allow(dead_code)]
+    pub(crate) fn check_depth(
+        &self,
+        table: &ObjectTable<'_>,
+        buffer: &WriteSet,
+        source: EntryRef,
+    ) -> Result<(), CapabilityError> {
+        let stored = reads::stored(table.entries(), self.slots);
+        placing::check_depth(stored, buffer, source)
+    }
+
+    /// `check_slot(table, buffer, receiver, slot)`: the checks that `install`
+    /// and `reserve` make of their target, in the same order: the slot is
+    /// below `capability_slots` (`InvalidSlot`), holds no capability
+    /// (`SlotOccupied`) and has not retired (`GenerationExhausted`). It writes
+    /// nothing.
+    // Called by the module ipc, which is planned.
+    #[allow(dead_code)]
+    pub(crate) fn check_slot(
+        &self,
+        table: &ObjectTable<'_>,
+        buffer: &WriteSet,
+        receiver: ObjectRef,
+        slot: u64,
+    ) -> Result<(), CapabilityError> {
+        let stored = reads::stored(table.entries(), self.slots);
+        placing::check_slot(stored, buffer, receiver, slot)
+    }
+
     /// `commit(table, buffer, reservation)`, on the copies of `buffer`: makes
     /// the reserved entry usable and gives the receiver's handle of it. For a
     /// move it then deletes the source as `close` does, so the received
@@ -768,7 +826,8 @@ impl Tables {
     /// capability that has taken the slot since. It refuses no reservation.
     /// The write set is that of the deletion of the reservation: at most 8
     /// items.
-    // Called by the module ipc, which is planned.
+    // No composer of release 0.1 calls it: the module ipc, which is planned,
+    // commits a reservation in the write set that makes it.
     #[allow(dead_code)]
     pub(crate) fn abort(
         &mut self,
