@@ -85,7 +85,7 @@ const PHASES: [&str; 3] = ["statement", "proof", "rewrite"];
 
 /// The rules of the guard, by name; later checks add rows. The last rows are
 /// the classes of registry changes, in the order of [`CLASSES`].
-const RULES: [(&str, Rule); 24] = [
+const RULES: [(&str, Rule); 25] = [
     ("statement-change-needs-spec", |record, _| {
         let side = named("it changes", &record.statement_side);
         let changes = [side, named("it no longer proves", &record.demoted)];
@@ -153,7 +153,8 @@ const RULES: [(&str, Rule); 24] = [
     ("registry-mutant-renamed", class::<14>),
     ("registry-mutant-fails-grown", class::<15>),
     ("registry-trusted-reason-changed", class::<16>),
-    ("registry-unreadable", class::<17>),
+    ("registry-premise-changed", class::<17>),
+    ("registry-unreadable", class::<18>),
 ];
 
 /// The registries that the guard compares at one commit: the targets by
@@ -206,7 +207,8 @@ type Multimap = BTreeMap<String, BTreeSet<String>>;
 
 /// The values of `kind` at the merge base and at the head that a class of
 /// registry changes compares: those of each target by its name, of each
-/// mutant by `<target>/<mutant>`, and the reason of each trusted item.
+/// mutant by `<target>/<mutant>`, the reason of each trusted item, and each
+/// premise by its definition and its target.
 fn of(sides: &Sides, kind: &str) -> [Multimap; 2] {
     sides.each_ref().map(|side| {
         let mut found = Multimap::new();
@@ -275,6 +277,12 @@ fn facts(side: &Registries) -> Vec<(&'static str, String, Vec<String>)> {
             facts.extend(edit.map(|(kind, value)| (kind, key.clone(), vec![value.clone()])));
             facts.push(("fails", key, m.fails.clone()));
         }
+        for premise in &t.premises {
+            let mut premise = premise.clone();
+            premise.copies.sort();
+            let key = format!("{} in {name}", premise.definition);
+            facts.push(("premises", key, vec![format!("{premise:?}")]));
+        }
         let axioms = t.trusted_axioms.iter().map(|a| (&a.name, Some(&a.reason)));
         for (key, why) in axioms.chain(t.opaque.iter().map(|o| (&o.pattern, o.reason.as_ref()))) {
             let key = format!("{key} in {name}");
@@ -324,6 +332,15 @@ fn changed(sides: &Sides, kind: &str) -> Vec<String> {
     Vec::from_iter(before.iter().filter(other).map(|(key, _)| key.clone()))
 }
 
+/// The keys of `kind` with other values on the two sides, those of one side
+/// alone included.
+fn other(sides: &Sides, kind: &str) -> Vec<String> {
+    let [before, after] = of(sides, kind);
+    let keys = BTreeSet::from_iter(before.keys().chain(after.keys()));
+    let other = |key: &&String| before.get(*key) != after.get(*key);
+    keys.into_iter().filter(other).cloned().collect()
+}
+
 /// The mutants of a target of both sides that the head renames: a name of
 /// the merge base that the head lacks, while the head has a new name with
 /// the same file, pattern and replacement.
@@ -352,7 +369,7 @@ type Class = fn(&Sides) -> Vec<String>;
 
 /// The classes of registry changes, each with the start of its reason; each
 /// fails, as a statement change does, without the label `spec`.
-const CLASSES: [(&str, Class); 18] = [
+const CLASSES: [(&str, Class); 19] = [
     ("it removes the targets", |s| lost(s, "targets")),
     ("it removes the theorems", |s| lost(s, "theorems")),
     ("it removes the mutants", |s| lost(s, "mutants")),
@@ -370,6 +387,7 @@ const CLASSES: [(&str, Class); 18] = [
     ("it renames the mutants", renamed),
     ("it adds to fails", |s| grown(s, "fails")),
     ("it changes the reasons of", |s| changed(s, "reasons")),
+    ("it changes the premises", |s| other(s, "premises")),
     ("it cannot read", |s| s[1].unreadable.clone()),
 ];
 
@@ -2017,6 +2035,94 @@ mod tests {
         let hash = hash(&mut fixture, &LAYOUT);
         let labelled = guard(&mut fixture, &base, &["spec"], Some(&approval(&hash)));
         assert_eq!(failed(&labelled), []);
+    }
+
+    /// A premise of the target `table`, with two copies and two parameters.
+    fn premise() -> Value {
+        json!({
+            "definition": "Krepi.Statements.Table.Read",
+            "restates": "Krepi.Proofs.Hardware.read_refines",
+            "function": "kernel/src/table.rs#hardware::read",
+            "copies": ["Krepi.Statements.Hardware.a", "Krepi.Statements.Hardware.b"],
+            "parameters": ["Krepi.Statements.Hardware.c", "Krepi.Statements.Hardware.d"]
+        })
+    }
+
+    /// The registry rule for the premises, and why it fails for `premises`.
+    fn premises_changed(premises: &str) -> (&'static str, String) {
+        let why = format!("it changes the premises {premises} without the label spec");
+        ("registry-premise-changed", why)
+    }
+
+    #[test]
+    fn new_premises_need_review() {
+        let (rule, why) = premises_changed("Krepi.Statements.Table.Read in table");
+        registry_change(
+            "premise-added",
+            |r| table(r)["premises"] = json!([premise()]),
+            &[(rule, &why)],
+        );
+        // Of a target that is new itself.
+        let (rule, why) = premises_changed("Krepi.Statements.Table.Read in added");
+        registry_change(
+            "premise-of-a-new-target",
+            |r| {
+                let added = json!({"name": "added", "state": "planned", "premises": [premise()]});
+                list(&mut r[0], "targets").push(added);
+            },
+            &[(rule, &why)],
+        );
+    }
+
+    #[test]
+    fn changed_and_removed_premises_need_review() {
+        let (mut fixture, _) = registered("premise-changed");
+        let mut values = registries();
+        values[0].1["targets"][0]["premises"] = json!([premise()]);
+        let base = commit_registries(&fixture, &values);
+        // The rules that fail when the one premise becomes `premises`,
+        // without the label `spec` and with it.
+        let mut after = |premises: Value| {
+            values[0].1["targets"][0]["premises"] = premises;
+            commit_registries(&fixture, &values);
+            let record = guard(&mut fixture, &base, &[], None);
+            let failed = |record: &Record| {
+                let failed = failed(record).into_iter();
+                Vec::from_iter(failed.map(|(rule, why)| (rule.to_string(), why.to_string())))
+            };
+            let hash = hash(&mut fixture, &LAYOUT);
+            let labelled = guard(&mut fixture, &base, &["spec"], Some(&approval(&hash)));
+            assert_eq!(failed(&labelled), []);
+            failed(&record)
+        };
+        let read = "Krepi.Statements.Table.Read in table";
+        let changed = |premises: &str| {
+            let (rule, why) = premises_changed(premises);
+            vec![(rule.to_string(), why)]
+        };
+        for (field, value) in [
+            ("restates", json!("Krepi.Proofs.Hardware.other")),
+            ("function", json!("kernel/src/table.rs#lookup")),
+            ("copies", json!(["Krepi.Statements.Hardware.a"])),
+            (
+                "parameters",
+                json!(["Krepi.Statements.Hardware.d", "Krepi.Statements.Hardware.c"]),
+            ),
+        ] {
+            let mut edited = premise();
+            edited[field] = value;
+            assert_eq!(after(json!([edited])), changed(read), "{field}");
+        }
+        assert_eq!(after(json!([])), changed(read));
+        // A premise of another name in its place, and another order of the
+        // copies, which changes nothing.
+        let mut renamed = premise();
+        renamed["definition"] = json!("Krepi.Statements.Table.Other");
+        let both = format!("Krepi.Statements.Table.Other in table, {read}");
+        assert_eq!(after(json!([renamed])), changed(&both));
+        let mut reordered = premise();
+        list(&mut reordered, "copies").reverse();
+        assert_eq!(after(json!([reordered])), []);
     }
 
     #[test]

@@ -1239,8 +1239,8 @@ the merge, are among the required checks of `main`.
   of the modules below `Krepi/Qualification/`, with the generated modules
   of the proof cases of the qualification, and the checks of every
   hand-written module, the statement hash, the file and source rules, the
-  list of the modules with the part that holds each, and what the
-  [waivers](#waivers) that hold leave out of them. It extracts no target
+  premises, the list of the modules with the part that holds each, and what
+  the [waivers](#waivers) that hold leave out of them. It extracts no target
   and runs none. Its budget is the gate's 7,200 s, and its disk guard
   counts `qualification` alone.
 - **The base run of a lane** has the extraction of the targets of the
@@ -1655,10 +1655,10 @@ their parts and the `base/<theorem>` of each statement in a proof module
 of theirs that the base round leaves out are recorded and not required:
 the merge passes over their failures, records
 each waiver that holds and whether it used it, and stays `REJECTED` when
-it used one. A waiver covers no unit of the qualification, not the unit
-`base`, and no `base/<theorem>` of a module that the base round leaves
-out only because the module imports what a waiver leaves out: that unit
-is `SCOPED` and fails the merge. Nor does a waiver cover the unit
+it used one. A waiver covers no unit of the qualification, not the units
+`base` and `premises`, and no `base/<theorem>` of a module that the base
+round leaves out only because the module imports what a waiver leaves out:
+that unit is `SCOPED` and fails the merge. Nor does a waiver cover the unit
 `comparator/lane/<name>` of a lane, which holds the statements of its
 modules that no formal target or two formal targets list: a waiver of one
 of two such targets leaves such a module in the base round, where it is
@@ -1964,7 +1964,11 @@ start of the run, to register its units, and stops when one cannot be
 read or the export's `statements.json` is not the same. A planned
 statement has no unit. Other theorems that the audit lists, such as the
 qualification theorems and unregistered ones, are judged within the unit
-of the round, which the rest of this section calls `base`.
+of the round, which the rest of this section calls `base`. The
+qualification job and a run without a part also have the unit `premises`,
+the rules and the text check of the premises of the snapshot
+([proof targets](#proof-targets)): it is `REJECTED` with their problems and
+`VERIFIED` without one, as where no target registers a premise.
 
 A lane extracts the formal targets of its components, as the `module` of a
 target names its component, the planned targets of its components whose
@@ -2540,6 +2544,7 @@ one table, to which later checks add theirs; each rule from
 | `registry-mutant-renamed` | A mutant of a target of both commits is missing at the head, where the target has a new mutant with the same `file`, `find` and `replace` |
 | `registry-mutant-fails-grown` | A mutant of a target of both commits lists a theorem in `fails` that it does not list at the merge base |
 | `registry-trusted-reason-changed` | A trusted axiom or a cut point of a target, or an item of `tcb.json`, that both commits have, has another reason |
+| `registry-premise-changed` | A premise of a target, by its `definition`, is registered at only one of the merge base and the head, or has another `restates`, `function`, set of `copies` or list of `parameters` |
 | `registry-unreadable` | A changed registry cannot be read at the merge base or at the head |
 
 `proof-of-registered-statements` judges every pull request, whatever its
@@ -2551,7 +2556,9 @@ at the head removes nothing; the rules of additions, which widen the trusted
 base or the models, compare the head, so a target new at the head adds all
 that it has; and the rules of changes compare only the targets and mutants
 that both commits have, where a target that gains its first obligation or
-root in `start_from` changes them. Removing a theorem of an obligation also
+root in `start_from` changes them. The rule of the premises compares them
+on both sides, those of a target that only one side has included.
+Removing a theorem of an obligation also
 changes the obligation, and renaming a mutant also removes its old name, so
 both rules fail. Tightening a registry, such as making a planned target
 formal, removing a trusted axiom, an unconstrained function, a cut point or
@@ -3399,7 +3406,7 @@ written as an object; a field that the table does not list is refused:
 | `unconstrained` | Rust names of the external functions and types the extraction reaches |
 | `models` | Optional directory of reviewed external declarations installed in place of the generated templates |
 | `trusted_axioms` | Further axioms the theorems may use, each with a reviewed reason |
-| `premises` | Hypotheses that restate, over this target's generated types, a registered theorem of another target about a function this target cuts; `cargo xtask formal check` refuses non-empty `premises`, which the gate does not check yet |
+| `premises` | Hypotheses that restate, over this target's generated types, a registered theorem of another target about a function this target cuts; each an object with its `definition`, the theorem that it `restates`, the `function`, the `copies`, the definitions of the other target that the statement reaches and the module of the premise repeats, and the `parameters`, those that the premise binds instead; `cargo xtask formal check` compares their text and refuses non-empty `premises`, whose elaborated terms the gate does not compare yet |
 | `proof_modules`, `obligations` | Lean modules, and the statements, each with its `id`, `statement` and the `theorems` that establish it |
 | `mutants` | Source edits, each with its `name`, the `file`, the text `find`, which occurs once in the file, its `replace` and the theorems `fails`, one of which the edit must make fail |
 
@@ -3422,6 +3429,9 @@ a tool, and each broken rule is a problem:
   whose budgets add up to at most 7,200 s; each of its registered mutants
   is in exactly one part, and a part names only mutants of the target;
 - no key is in two of `proves`, `unclosed` and `derived`;
+- a premise is registered once, by a formal target that lists its
+  `function` in `unclosed`, and restates a theorem of an obligation of
+  another formal target, which lists the function in `proves`;
 - every cut point and every axiom of `verification/axioms.json` has a
   `source` and a `reason` that are not blank;
 - every key of `proves` and `unclosed` is a production function of the
@@ -3436,7 +3446,17 @@ a tool, and each broken rule is a problem:
 `cargo xtask formal check` also checks the shard plan
 ([shard plan and disk guard](#shard-plan-and-disk-guard)) and the lanes,
 which hold the module of every formal target as a component
-([lanes](#lanes)).
+([lanes](#lanes)), and compares the text of each premise with that of the
+statement that it restates, and its copies with their originals, in the
+hand-written modules (`premises.rs`). The module of a premise reaches the
+generated modules of its own target alone. Of the hand-written modules, it
+should import those that the statement reaches outside the other target, no
+fewer and no more: a name of the text that a module of only one side declares
+may mean something else there, and the check refuses it. Since the check
+finds a declaration by its full name, no two hand-written declarations have
+one full name, other than private declarations of two modules. It refuses a
+module whose names or scopes it may misread, such as one with a scope that
+ends within a line. A unit test holds the committed modules to both.
 
 The job `formal limits` of the workflow `formal` ([CI job](#ci-job)) also
 fails on another target name before the names reach a gate, on a target of

@@ -4036,7 +4036,11 @@ pub(crate) mod tests {
         // the budget of the target has already spent.
         let fixture = with_targets("target-budget", &two_targets(3, 1));
         fixture::lake_script(&fixture, "+Krepi", "exec sleep 30\n");
-        let done = gate(&fixture, &[], target_run(&fixture, &[]));
+        // The phases have far more time, so that on any host the budget of
+        // the target alone limits the build.
+        let mut phases = target_run(&fixture, &[]);
+        phases.iter_mut().for_each(|phase| phase.budget = LONG);
+        let done = gate(&fixture, &[], phases);
         assert_eq!(done.code, ExitCode::FAILURE);
         let receipt = done.written();
         assert_eq!(receipt, done.receipt);
