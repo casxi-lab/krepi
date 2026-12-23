@@ -132,11 +132,12 @@ the vectors is to fix it as well:
   capability, and one after another end of the call is `ReplyGone`
   (`ex6_a_call_ends_with_its_one_reply` and
   `ex10_a_reply_after_the_timeout_is_too_late` of `examples.rs`, and
-  `a_reply_ends_its_call_once` of `entries.rs`).
+  `a_second_reply_with_the_same_handle_changes_nothing` and
+  `a_reply_after_the_end_of_its_call_is_gone` of `replies.rs`).
 - **Results in the saved context.** The end of a wait writes the results into
   the saved context of its thread, where the prototype kept a record that the
   thread took or abandoned
-  (`a_call_is_delivered_at_once_to_the_receiver_that_waits` of `entries.rs`).
+  (`a_wait_ends_once_with_the_result_of_its_outcome` of `endings.rs`).
 - **No registry.** A queue has no capacity of its own, and the errors and
   counts of the registry do not exist
   (`ex7_a_receive_takes_the_first_call` of `examples.rs`, in which two calls
@@ -144,21 +145,23 @@ the vectors is to fix it as well:
 - **No closure.** The release of an endpoint, with its drain when its owner or
   the process of its bound thread is destroyed, takes the place of the
   prototype's closure
-  (`a_drain_ends_the_waits_on_an_endpoint_one_by_one` of `entries.rs`).
+  (`a_drain_ends_the_waits_on_its_endpoint_one_by_one` and
+  `the_death_of_a_server_ends_every_call_to_it` of `endings.rs`).
 - **References hold nothing.** A call and a binding hold no object back, so a
   queued call whose source has been released ends when a receive takes it
-  (`a_receive_ends_a_call_whose_source_is_gone_and_takes_the_next` of
-  `entries.rs`).
+  (`a_receive_ends_a_call_whose_source_has_no_object_and_takes_the_next` of
+  `transfers.rs`).
 - **Cancellation is a kill.** The kill of a caller ends its call, and it
   observes no result, where the prototype's caller got the status `CANCELLED`
-  (`a_kill_and_a_revocation_take_a_call_out_of_the_queue` of `entries.rs`).
+  (`the_kill_of_a_caller_ends_its_delivered_call_without_a_result` of
+  `replies.rs`).
 - **Revocation ends a call.** A call that waits through a capability in a
   revoked subtree ends with `Revoked`, where the prototype kept admitted calls
-  (the same test).
+  (`the_revocation_of_the_source_of_a_queued_call_ends_it` of `transfers.rs`).
 - **Expiry first.** The composer settles the deadlines that are due before the
   operation of a transition, where the prototype settled other waits at its
   next poll. The module gives `settle` for it
-  (`a_timeout_withdraws_the_loans_along_the_chain` of `entries.rs`).
+  (`a_timeout_withdraws_the_loans_after_its_call` of `endings.rs`).
 - **The caller runs.** The caller of an operation is the thread that the
   dispatch passes, so the prototype's refusals of a caller that waits, runs
   elsewhere or is dead, and those of an earlier time, do not exist.
@@ -166,8 +169,10 @@ the vectors is to fix it as well:
   call to oneself and of a cycle of queued and delivered calls, and the order
   of the calls are the prototype's
   (`an_endpoint_is_bound_to_one_live_thread` and
-  `a_call_that_closes_a_cycle_is_refused` of `entries.rs`, and
-  `ex8_a_call_that_closes_a_cycle_is_refused` of `examples.rs`).
+  `the_queue_keeps_the_order_of_the_calls_that_remain` of `calls.rs`,
+  `a_ring_of_queued_and_delivered_calls_is_refused_at_every_length` of
+  `cycles.rs`, and `ex8_a_call_that_closes_a_cycle_is_refused` of
+  `examples.rs`).
 
 ## Hardware evidence to re-obtain
 

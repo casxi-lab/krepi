@@ -18,8 +18,14 @@ modules:
   - kernel/src/waits/records.rs
 tests:
   - kernel/src/ipc/tests.rs
-  - kernel/src/ipc/tests/entries.rs
+  - kernel/src/ipc/tests/calls.rs
+  - kernel/src/ipc/tests/cycles.rs
+  - kernel/src/ipc/tests/endings.rs
+  - kernel/src/ipc/tests/errors.rs
   - kernel/src/ipc/tests/examples.rs
+  - kernel/src/ipc/tests/replies.rs
+  - kernel/src/ipc/tests/transfers.rs
+  - kernel/src/ipc/tests/writes.rs
   - kernel/src/waits/tests.rs
   - kernel/src/waits/tests/deadlines.rs
   - kernel/src/waits/tests/examples.rs
@@ -388,13 +394,19 @@ free slot 4 blocks.
 - **Host.** The tests of both modules run in the `test` and `test-release`
   steps of `cargo xtask check`. Those of `ipc` call the entries as their
   composers do, on tables, a scheduler record and a ledger of their own: the
-  binding of an endpoint; a call delivered at once and one that a receive
-  takes, with the results, the loan and the reply capability; a queued call
-  whose source is gone; refused calls and calls that end at once, which
-  change nothing; a cycle of three threads; a write set that fails at the
-  fault-injection point; the one reply; a timeout along a chain of loans; a
-  kill and a revocation of a queued call; the steps of a drain; the deletion
-  of a reply capability; and `ex6` to `ex10`. No frozen vector is replayed
+  binding of an endpoint; a call with its reply in both orders of the call and
+  the receive, with the badge, the words, the loan and the time that it
+  charges; the order of the queue; operations that end at once; each outcome
+  of each wait, and every later end without an effect; the errors of each
+  entry, which change and stage nothing, and their order; rings of calls,
+  queued, delivered and both, of up to 17 threads, or 16 when every call is
+  delivered; a copy and a move of a capability, and a source that is released
+  or revoked; the replies that come late, twice or to a thread that has been
+  reaped; the drain of an endpoint and the death of a server or of the owner
+  of its endpoint; the largest wait and reply generations; the items of the
+  largest write set that the tests reach for each entry, against the numbers
+  of the contract; write sets that fail at the fault-injection point; and
+  `ex6` to `ex10`. No frozen vector is replayed
   yet: the host tests are to replay the
   [vectors of ipc](../../domains/ipc-waits/ipc/contract.md#legacy-test-vectors),
   and those of `waits` also need the entries that do not exist.
