@@ -225,7 +225,7 @@ registered theorem of its target over the generated types of this one:
 | `objects::WriteSet::stage` | The formal target `objects` | `Krepi.Statements.Objects.WriteSetStage` |
 | `context::Context::set_return_values` | The formal target `context` | `Krepi.Statements.Context.ContextSetReturnValues` |
 | `context::Context::set_return_registers` | The formal target `context` | `Krepi.Statements.Context.ContextSetReturnRegisters` |
-| `capabilities::Tables::lookup` | The planned target `capabilities` | The refinement of `State.lookup`, which is not stated yet |
+| `capabilities::Tables::lookup` | The planned target `capabilities` | `Krepi.Statements.Capabilities.TablesLookup`, registered as planned |
 
 In the other direction this target is to provide the premises of the targets
 that call its functions. The planned target [`ipc`](../ipc/proof.md) reaches

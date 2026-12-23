@@ -460,89 +460,102 @@ establish the invariants of the state, for every table: the structural one
 in two lemmas, and each functional invariant in a statement of its own. -/
 
 /-- `Tables::new` gives one table for each slot of the process pool, of
-`capability_slots` entries, each empty at generation 1 with the epoch 0. -/
+`capability_slots` entries, each empty at generation 1 with the epoch 0.
+Feature: `krepi.kernel.capabilities`. -/
 def NewWellFormed : Prop :=
   ∀ (caps : Capacities) (n : Nat) (tables : List (List Entry)),
     Tables.new caps n = .ok tables → tables.length = caps.capacity .process ∧
       ∀ t ∈ tables, t.length = caps.record.capabilitySlots.toNat ∧ ∀ e ∈ t, e = Entry.fresh
 
-/-- The state after `ObjectTable::new` and `Tables::new` is well-formed. -/
+/-- The state after `ObjectTable::new` and `Tables::new` is well-formed.
+Feature: `krepi.kernel.capabilities`. -/
 def InitWellFormed : Prop :=
   ∀ (caps : Capacities) (first : UInt64) (st : Storage) (t : ObjectTable) (n : Nat)
     (tables : List (List Entry)), ObjectTable.new caps first st = .ok t →
       Tables.new caps n = .ok tables → (State.init t tables).WellFormed
 
 /-- After `ObjectTable::new` and `Tables::new` every entry has the epoch 0,
-below the generation of every process slot. -/
+below the generation of every process slot.
+Feature: `krepi.kernel.capabilities`. -/
 def InitEpochsMatch : Prop :=
   ∀ (caps : Capacities) (first : UInt64) (st : Storage) (t : ObjectTable) (n : Nat)
     (tables : List (List Entry)), ObjectTable.new caps first st = .ok t →
       Tables.new caps n = .ok tables → (State.init t tables).EpochsMatch
 
 /-- After `ObjectTable::new` and `Tables::new` no entry is filled, so none
-names an object. -/
+names an object.
+Feature: `krepi.kernel.capabilities`. -/
 def InitObjectsFresh : Prop :=
   ∀ (caps : Capacities) (first : UInt64) (st : Storage) (t : ObjectTable) (n : Nat)
     (tables : List (List Entry)), ObjectTable.new caps first st = .ok t →
       Tables.new caps n = .ok tables → (State.init t tables).ObjectsFresh
 
 /-- After `ObjectTable::new` and `Tables::new` no entry is filled, so none
-holds a reference. -/
+holds a reference.
+Feature: `krepi.kernel.capabilities`. -/
 def InitRefsFresh : Prop :=
   ∀ (caps : Capacities) (first : UInt64) (st : Storage) (t : ObjectTable) (n : Nat)
     (tables : List (List Entry)), ObjectTable.new caps first st = .ok t →
       Tables.new caps n = .ok tables → (State.init t tables).RefsFresh
 
 /-- After `ObjectTable::new` and `Tables::new` no entry is filled, so none has
-a link. -/
+a link.
+Feature: `krepi.kernel.capabilities`. -/
 def InitLinksMatch : Prop :=
   ∀ (caps : Capacities) (first : UInt64) (st : Storage) (t : ObjectTable) (n : Nat)
     (tables : List (List Entry)), ObjectTable.new caps first st = .ok t →
       Tables.new caps n = .ok tables → (State.init t tables).LinksMatch
 
 /-- After `ObjectTable::new` and `Tables::new` no entry is filled, so none has
-a child. -/
+a child.
+Feature: `krepi.kernel.capabilities`. -/
 def InitChildrenListed : Prop :=
   ∀ (caps : Capacities) (first : UInt64) (st : Storage) (t : ObjectTable) (n : Nat)
     (tables : List (List Entry)), ObjectTable.new caps first st = .ok t →
       Tables.new caps n = .ok tables → (State.init t tables).ChildrenListed
 
 /-- After `ObjectTable::new` and `Tables::new` no entry is filled, so none has
-a path. -/
+a path.
+Feature: `krepi.kernel.capabilities`. -/
 def InitPathsMatch : Prop :=
   ∀ (caps : Capacities) (first : UInt64) (st : Storage) (t : ObjectTable) (n : Nat)
     (tables : List (List Entry)), ObjectTable.new caps first st = .ok t →
       Tables.new caps n = .ok tables → (State.init t tables).PathsMatch
 
 /-- After `ObjectTable::new` and `Tables::new` no entry is filled, so none has
-an ancestor. -/
+an ancestor.
+Feature: `krepi.kernel.capabilities`. -/
 def InitAttenuated : Prop :=
   ∀ (caps : Capacities) (first : UInt64) (st : Storage) (t : ObjectTable) (n : Nat)
     (tables : List (List Entry)), ObjectTable.new caps first st = .ok t →
       Tables.new caps n = .ok tables → (State.init t tables).Attenuated
 
 /-- After `ObjectTable::new` and `Tables::new` every count is 0 and no entry
-counts. -/
+counts.
+Feature: `krepi.kernel.capabilities`. -/
 def InitCounted : Prop :=
   ∀ (caps : Capacities) (first : UInt64) (st : Storage) (t : ObjectTable) (n : Nat)
     (tables : List (List Entry)), ObjectTable.new caps first st = .ok t →
       Tables.new caps n = .ok tables → (State.init t tables).Counted
 
 /-- After `ObjectTable::new` and `Tables::new` no table holds a filled entry.
+Feature: `krepi.kernel.capabilities`.
 -/
 def InitUsageCovers : Prop :=
   ∀ (caps : Capacities) (first : UInt64) (st : Storage) (t : ObjectTable) (n : Nat)
     (tables : List (List Entry)), ObjectTable.new caps first st = .ok t →
       Tables.new caps n = .ok tables → (State.init t tables).UsageCovers
 
-/-- After `ObjectTable::new` and `Tables::new` no entry is marked. -/
+/-- After `ObjectTable::new` and `Tables::new` no entry is marked.
+Feature: `krepi.kernel.capabilities`. -/
 def InitMarksShaped : Prop :=
   ∀ (caps : Capacities) (first : UInt64) (st : Storage) (t : ObjectTable) (n : Nat)
     (tables : List (List Entry)), ObjectTable.new caps first st = .ok t →
       Tables.new caps n = .ok tables → (State.init t tables).MarksShaped
 
 /-- After `ObjectTable::new` and `Tables::new` no entry is filled, so none is
-moving. -/
+moving.
+Feature: `krepi.kernel.capabilities`. -/
 def InitMovesMatch : Prop :=
   ∀ (caps : Capacities) (first : UInt64) (st : Storage) (t : ObjectTable) (n : Nat)
     (tables : List (List Entry)), ObjectTable.new caps first st = .ok t →
@@ -556,435 +569,543 @@ one statement for each functional invariant that it keeps it, on a
 well-formed state where all of them hold, from a call whose processes are
 live. -/
 
-/-- `install` keeps the state well-formed. -/
+/-- `install` keeps the state well-formed.
+Feature: `krepi.kernel.capabilities`. -/
 def InstallWellFormed : Prop :=
   ∀ s s' : State, s.WellFormed → State.Step .install s s' → s'.WellFormed
 
-/-- `install` keeps the epochs of the entries matching their process slots. -/
+/-- `install` keeps the epochs of the entries matching their process slots.
+Feature: `krepi.kernel.capabilities`. -/
 def InstallEpochsMatch : Prop :=
   ∀ s s' : State, s.WellFormed → s.Holds → State.Step .install s s' → s'.EpochsMatch
 
-/-- `install` keeps the references to objects fresh. -/
+/-- `install` keeps the references to objects fresh.
+Feature: `krepi.kernel.capabilities`. -/
 def InstallObjectsFresh : Prop :=
   ∀ s s' : State, s.WellFormed → s.Holds → State.Step .install s s' → s'.ObjectsFresh
 
-/-- `install` keeps the references that the filled entries hold fresh. -/
+/-- `install` keeps the references that the filled entries hold fresh.
+Feature: `krepi.kernel.capabilities`. -/
 def InstallRefsFresh : Prop :=
   ∀ s s' : State, s.WellFormed → s.Holds → State.Step .install s s' → s'.RefsFresh
 
-/-- `install` keeps the derivation links matching. -/
+/-- `install` keeps the derivation links matching.
+Feature: `krepi.kernel.capabilities`. -/
 def InstallLinksMatch : Prop :=
   ∀ s s' : State, s.WellFormed → s.Holds → State.Step .install s s' → s'.LinksMatch
 
-/-- `install` keeps the children of every capability listed by their links. -/
+/-- `install` keeps the children of every capability listed by their links.
+Feature: `krepi.kernel.capabilities`. -/
 def InstallChildrenListed : Prop :=
   ∀ s s' : State, s.WellFormed → s.Holds → State.Step .install s s' → s'.ChildrenListed
 
-/-- `install` keeps the paths matching those of the ancestors. -/
+/-- `install` keeps the paths matching those of the ancestors.
+Feature: `krepi.kernel.capabilities`. -/
 def InstallPathsMatch : Prop :=
   ∀ s s' : State, s.WellFormed → s.Holds → State.Step .install s s' → s'.PathsMatch
 
-/-- `install` keeps every capability within its nearest live ancestor. -/
+/-- `install` keeps every capability within its nearest live ancestor.
+Feature: `krepi.kernel.capabilities`. -/
 def InstallAttenuated : Prop :=
   ∀ s s' : State, s.WellFormed → s.Holds → State.Step .install s s' → s'.Attenuated
 
-/-- `install` keeps the counts equal to the entries that count. -/
+/-- `install` keeps the counts equal to the entries that count.
+Feature: `krepi.kernel.capabilities`. -/
 def InstallCounted : Prop :=
   ∀ s s' : State, s.WellFormed → s.Holds → State.Step .install s s' → s'.Counted
 
-/-- `install` keeps the usage of capability slots covering the filled entries. -/
+/-- `install` keeps the usage of capability slots covering the filled entries.
+Feature: `krepi.kernel.capabilities`. -/
 def InstallUsageCovers : Prop :=
   ∀ s s' : State, s.WellFormed → s.Holds → State.Step .install s s' → s'.UsageCovers
 
-/-- `install` keeps the marks of revocation on usable entries without a move. -/
+/-- `install` keeps the marks of revocation on usable entries without a move.
+Feature: `krepi.kernel.capabilities`. -/
 def InstallMarksShaped : Prop :=
   ∀ s s' : State, s.WellFormed → s.Holds → State.Step .install s s' → s'.MarksShaped
 
-/-- `install` keeps the moves matching their reservations. -/
+/-- `install` keeps the moves matching their reservations.
+Feature: `krepi.kernel.capabilities`. -/
 def InstallMovesMatch : Prop :=
   ∀ s s' : State, s.WellFormed → s.Holds → State.Step .install s s' → s'.MovesMatch
 
-/-- `derive` keeps the state well-formed. -/
+/-- `derive` keeps the state well-formed.
+Feature: `krepi.kernel.capabilities`. -/
 def DeriveWellFormed : Prop :=
   ∀ s s' : State, s.WellFormed → State.Step .derive s s' → s'.WellFormed
 
-/-- `derive` keeps the epochs of the entries matching their process slots. -/
+/-- `derive` keeps the epochs of the entries matching their process slots.
+Feature: `krepi.kernel.capabilities`. -/
 def DeriveEpochsMatch : Prop :=
   ∀ s s' : State, s.WellFormed → s.Holds → State.Step .derive s s' → s'.EpochsMatch
 
-/-- `derive` keeps the references to objects fresh. -/
+/-- `derive` keeps the references to objects fresh.
+Feature: `krepi.kernel.capabilities`. -/
 def DeriveObjectsFresh : Prop :=
   ∀ s s' : State, s.WellFormed → s.Holds → State.Step .derive s s' → s'.ObjectsFresh
 
-/-- `derive` keeps the references that the filled entries hold fresh. -/
+/-- `derive` keeps the references that the filled entries hold fresh.
+Feature: `krepi.kernel.capabilities`. -/
 def DeriveRefsFresh : Prop :=
   ∀ s s' : State, s.WellFormed → s.Holds → State.Step .derive s s' → s'.RefsFresh
 
-/-- `derive` keeps the derivation links matching. -/
+/-- `derive` keeps the derivation links matching.
+Feature: `krepi.kernel.capabilities`. -/
 def DeriveLinksMatch : Prop :=
   ∀ s s' : State, s.WellFormed → s.Holds → State.Step .derive s s' → s'.LinksMatch
 
-/-- `derive` keeps the children of every capability listed by their links. -/
+/-- `derive` keeps the children of every capability listed by their links.
+Feature: `krepi.kernel.capabilities`. -/
 def DeriveChildrenListed : Prop :=
   ∀ s s' : State, s.WellFormed → s.Holds → State.Step .derive s s' → s'.ChildrenListed
 
-/-- `derive` keeps the paths matching those of the ancestors. -/
+/-- `derive` keeps the paths matching those of the ancestors.
+Feature: `krepi.kernel.capabilities`. -/
 def DerivePathsMatch : Prop :=
   ∀ s s' : State, s.WellFormed → s.Holds → State.Step .derive s s' → s'.PathsMatch
 
-/-- `derive` keeps every capability within its nearest live ancestor. -/
+/-- `derive` keeps every capability within its nearest live ancestor.
+Feature: `krepi.kernel.capabilities`. -/
 def DeriveAttenuated : Prop :=
   ∀ s s' : State, s.WellFormed → s.Holds → State.Step .derive s s' → s'.Attenuated
 
-/-- `derive` keeps the counts equal to the entries that count. -/
+/-- `derive` keeps the counts equal to the entries that count.
+Feature: `krepi.kernel.capabilities`. -/
 def DeriveCounted : Prop :=
   ∀ s s' : State, s.WellFormed → s.Holds → State.Step .derive s s' → s'.Counted
 
-/-- `derive` keeps the usage of capability slots covering the filled entries. -/
+/-- `derive` keeps the usage of capability slots covering the filled entries.
+Feature: `krepi.kernel.capabilities`. -/
 def DeriveUsageCovers : Prop :=
   ∀ s s' : State, s.WellFormed → s.Holds → State.Step .derive s s' → s'.UsageCovers
 
-/-- `derive` keeps the marks of revocation on usable entries without a move. -/
+/-- `derive` keeps the marks of revocation on usable entries without a move.
+Feature: `krepi.kernel.capabilities`. -/
 def DeriveMarksShaped : Prop :=
   ∀ s s' : State, s.WellFormed → s.Holds → State.Step .derive s s' → s'.MarksShaped
 
-/-- `derive` keeps the moves matching their reservations. -/
+/-- `derive` keeps the moves matching their reservations.
+Feature: `krepi.kernel.capabilities`. -/
 def DeriveMovesMatch : Prop :=
   ∀ s s' : State, s.WellFormed → s.Holds → State.Step .derive s s' → s'.MovesMatch
 
-/-- `copy` keeps the state well-formed. -/
+/-- `copy` keeps the state well-formed.
+Feature: `krepi.kernel.capabilities`. -/
 def CopyWellFormed : Prop :=
   ∀ s s' : State, s.WellFormed → State.Step .copy s s' → s'.WellFormed
 
-/-- `copy` keeps the epochs of the entries matching their process slots. -/
+/-- `copy` keeps the epochs of the entries matching their process slots.
+Feature: `krepi.kernel.capabilities`. -/
 def CopyEpochsMatch : Prop :=
   ∀ s s' : State, s.WellFormed → s.Holds → State.Step .copy s s' → s'.EpochsMatch
 
-/-- `copy` keeps the references to objects fresh. -/
+/-- `copy` keeps the references to objects fresh.
+Feature: `krepi.kernel.capabilities`. -/
 def CopyObjectsFresh : Prop :=
   ∀ s s' : State, s.WellFormed → s.Holds → State.Step .copy s s' → s'.ObjectsFresh
 
-/-- `copy` keeps the references that the filled entries hold fresh. -/
+/-- `copy` keeps the references that the filled entries hold fresh.
+Feature: `krepi.kernel.capabilities`. -/
 def CopyRefsFresh : Prop :=
   ∀ s s' : State, s.WellFormed → s.Holds → State.Step .copy s s' → s'.RefsFresh
 
-/-- `copy` keeps the derivation links matching. -/
+/-- `copy` keeps the derivation links matching.
+Feature: `krepi.kernel.capabilities`. -/
 def CopyLinksMatch : Prop :=
   ∀ s s' : State, s.WellFormed → s.Holds → State.Step .copy s s' → s'.LinksMatch
 
-/-- `copy` keeps the children of every capability listed by their links. -/
+/-- `copy` keeps the children of every capability listed by their links.
+Feature: `krepi.kernel.capabilities`. -/
 def CopyChildrenListed : Prop :=
   ∀ s s' : State, s.WellFormed → s.Holds → State.Step .copy s s' → s'.ChildrenListed
 
-/-- `copy` keeps the paths matching those of the ancestors. -/
+/-- `copy` keeps the paths matching those of the ancestors.
+Feature: `krepi.kernel.capabilities`. -/
 def CopyPathsMatch : Prop :=
   ∀ s s' : State, s.WellFormed → s.Holds → State.Step .copy s s' → s'.PathsMatch
 
-/-- `copy` keeps every capability within its nearest live ancestor. -/
+/-- `copy` keeps every capability within its nearest live ancestor.
+Feature: `krepi.kernel.capabilities`. -/
 def CopyAttenuated : Prop :=
   ∀ s s' : State, s.WellFormed → s.Holds → State.Step .copy s s' → s'.Attenuated
 
-/-- `copy` keeps the counts equal to the entries that count. -/
+/-- `copy` keeps the counts equal to the entries that count.
+Feature: `krepi.kernel.capabilities`. -/
 def CopyCounted : Prop :=
   ∀ s s' : State, s.WellFormed → s.Holds → State.Step .copy s s' → s'.Counted
 
-/-- `copy` keeps the usage of capability slots covering the filled entries. -/
+/-- `copy` keeps the usage of capability slots covering the filled entries.
+Feature: `krepi.kernel.capabilities`. -/
 def CopyUsageCovers : Prop :=
   ∀ s s' : State, s.WellFormed → s.Holds → State.Step .copy s s' → s'.UsageCovers
 
-/-- `copy` keeps the marks of revocation on usable entries without a move. -/
+/-- `copy` keeps the marks of revocation on usable entries without a move.
+Feature: `krepi.kernel.capabilities`. -/
 def CopyMarksShaped : Prop :=
   ∀ s s' : State, s.WellFormed → s.Holds → State.Step .copy s s' → s'.MarksShaped
 
-/-- `copy` keeps the moves matching their reservations. -/
+/-- `copy` keeps the moves matching their reservations.
+Feature: `krepi.kernel.capabilities`. -/
 def CopyMovesMatch : Prop :=
   ∀ s s' : State, s.WellFormed → s.Holds → State.Step .copy s s' → s'.MovesMatch
 
-/-- `close` keeps the state well-formed. -/
+/-- `close` keeps the state well-formed.
+Feature: `krepi.kernel.capabilities`. -/
 def CloseWellFormed : Prop :=
   ∀ s s' : State, s.WellFormed → State.Step .close s s' → s'.WellFormed
 
-/-- `close` keeps the epochs of the entries matching their process slots. -/
+/-- `close` keeps the epochs of the entries matching their process slots.
+Feature: `krepi.kernel.capabilities`. -/
 def CloseEpochsMatch : Prop :=
   ∀ s s' : State, s.WellFormed → s.Holds → State.Step .close s s' → s'.EpochsMatch
 
-/-- `close` keeps the references to objects fresh. -/
+/-- `close` keeps the references to objects fresh.
+Feature: `krepi.kernel.capabilities`. -/
 def CloseObjectsFresh : Prop :=
   ∀ s s' : State, s.WellFormed → s.Holds → State.Step .close s s' → s'.ObjectsFresh
 
-/-- `close` keeps the references that the filled entries hold fresh. -/
+/-- `close` keeps the references that the filled entries hold fresh.
+Feature: `krepi.kernel.capabilities`. -/
 def CloseRefsFresh : Prop :=
   ∀ s s' : State, s.WellFormed → s.Holds → State.Step .close s s' → s'.RefsFresh
 
-/-- `close` keeps the derivation links matching. -/
+/-- `close` keeps the derivation links matching.
+Feature: `krepi.kernel.capabilities`. -/
 def CloseLinksMatch : Prop :=
   ∀ s s' : State, s.WellFormed → s.Holds → State.Step .close s s' → s'.LinksMatch
 
-/-- `close` keeps the children of every capability listed by their links. -/
+/-- `close` keeps the children of every capability listed by their links.
+Feature: `krepi.kernel.capabilities`. -/
 def CloseChildrenListed : Prop :=
   ∀ s s' : State, s.WellFormed → s.Holds → State.Step .close s s' → s'.ChildrenListed
 
-/-- `close` keeps the paths matching those of the ancestors. -/
+/-- `close` keeps the paths matching those of the ancestors.
+Feature: `krepi.kernel.capabilities`. -/
 def ClosePathsMatch : Prop :=
   ∀ s s' : State, s.WellFormed → s.Holds → State.Step .close s s' → s'.PathsMatch
 
-/-- `close` keeps every capability within its nearest live ancestor. -/
+/-- `close` keeps every capability within its nearest live ancestor.
+Feature: `krepi.kernel.capabilities`. -/
 def CloseAttenuated : Prop :=
   ∀ s s' : State, s.WellFormed → s.Holds → State.Step .close s s' → s'.Attenuated
 
-/-- `close` keeps the counts equal to the entries that count. -/
+/-- `close` keeps the counts equal to the entries that count.
+Feature: `krepi.kernel.capabilities`. -/
 def CloseCounted : Prop :=
   ∀ s s' : State, s.WellFormed → s.Holds → State.Step .close s s' → s'.Counted
 
-/-- `close` keeps the usage of capability slots covering the filled entries. -/
+/-- `close` keeps the usage of capability slots covering the filled entries.
+Feature: `krepi.kernel.capabilities`. -/
 def CloseUsageCovers : Prop :=
   ∀ s s' : State, s.WellFormed → s.Holds → State.Step .close s s' → s'.UsageCovers
 
-/-- `close` keeps the marks of revocation on usable entries without a move. -/
+/-- `close` keeps the marks of revocation on usable entries without a move.
+Feature: `krepi.kernel.capabilities`. -/
 def CloseMarksShaped : Prop :=
   ∀ s s' : State, s.WellFormed → s.Holds → State.Step .close s s' → s'.MarksShaped
 
-/-- `close` keeps the moves matching their reservations. -/
+/-- `close` keeps the moves matching their reservations.
+Feature: `krepi.kernel.capabilities`. -/
 def CloseMovesMatch : Prop :=
   ∀ s s' : State, s.WellFormed → s.Holds → State.Step .close s s' → s'.MovesMatch
 
-/-- A call of `revoke` keeps the state well-formed. -/
+/-- A call of `revoke` keeps the state well-formed.
+Feature: `krepi.kernel.capabilities`. -/
 def RevokeWellFormed : Prop :=
   ∀ s s' : State, s.WellFormed → State.Step .revoke s s' → s'.WellFormed
 
-/-- A call of `revoke` keeps the epochs of the entries matching their process slots. -/
+/-- A call of `revoke` keeps the epochs of the entries matching their process slots.
+Feature: `krepi.kernel.capabilities`. -/
 def RevokeEpochsMatch : Prop :=
   ∀ s s' : State, s.WellFormed → s.Holds → State.Step .revoke s s' → s'.EpochsMatch
 
-/-- A call of `revoke` keeps the references to objects fresh. -/
+/-- A call of `revoke` keeps the references to objects fresh.
+Feature: `krepi.kernel.capabilities`. -/
 def RevokeObjectsFresh : Prop :=
   ∀ s s' : State, s.WellFormed → s.Holds → State.Step .revoke s s' → s'.ObjectsFresh
 
-/-- A call of `revoke` keeps the references that the filled entries hold fresh. -/
+/-- A call of `revoke` keeps the references that the filled entries hold fresh.
+Feature: `krepi.kernel.capabilities`. -/
 def RevokeRefsFresh : Prop :=
   ∀ s s' : State, s.WellFormed → s.Holds → State.Step .revoke s s' → s'.RefsFresh
 
-/-- A call of `revoke` keeps the derivation links matching. -/
+/-- A call of `revoke` keeps the derivation links matching.
+Feature: `krepi.kernel.capabilities`. -/
 def RevokeLinksMatch : Prop :=
   ∀ s s' : State, s.WellFormed → s.Holds → State.Step .revoke s s' → s'.LinksMatch
 
-/-- A call of `revoke` keeps the children of every capability listed by their links. -/
+/-- A call of `revoke` keeps the children of every capability listed by their links.
+Feature: `krepi.kernel.capabilities`. -/
 def RevokeChildrenListed : Prop :=
   ∀ s s' : State, s.WellFormed → s.Holds → State.Step .revoke s s' → s'.ChildrenListed
 
-/-- A call of `revoke` keeps the paths matching those of the ancestors. -/
+/-- A call of `revoke` keeps the paths matching those of the ancestors.
+Feature: `krepi.kernel.capabilities`. -/
 def RevokePathsMatch : Prop :=
   ∀ s s' : State, s.WellFormed → s.Holds → State.Step .revoke s s' → s'.PathsMatch
 
-/-- A call of `revoke` keeps every capability within its nearest live ancestor. -/
+/-- A call of `revoke` keeps every capability within its nearest live ancestor.
+Feature: `krepi.kernel.capabilities`. -/
 def RevokeAttenuated : Prop :=
   ∀ s s' : State, s.WellFormed → s.Holds → State.Step .revoke s s' → s'.Attenuated
 
-/-- A call of `revoke` keeps the counts equal to the entries that count. -/
+/-- A call of `revoke` keeps the counts equal to the entries that count.
+Feature: `krepi.kernel.capabilities`. -/
 def RevokeCounted : Prop :=
   ∀ s s' : State, s.WellFormed → s.Holds → State.Step .revoke s s' → s'.Counted
 
-/-- A call of `revoke` keeps the usage of capability slots covering the filled entries. -/
+/-- A call of `revoke` keeps the usage of capability slots covering the filled entries.
+Feature: `krepi.kernel.capabilities`. -/
 def RevokeUsageCovers : Prop :=
   ∀ s s' : State, s.WellFormed → s.Holds → State.Step .revoke s s' → s'.UsageCovers
 
-/-- A call of `revoke` keeps the marks of revocation on usable entries without a move. -/
+/-- A call of `revoke` keeps the marks of revocation on usable entries without a move.
+Feature: `krepi.kernel.capabilities`. -/
 def RevokeMarksShaped : Prop :=
   ∀ s s' : State, s.WellFormed → s.Holds → State.Step .revoke s s' → s'.MarksShaped
 
-/-- A call of `revoke` keeps the moves matching their reservations. -/
+/-- A call of `revoke` keeps the moves matching their reservations.
+Feature: `krepi.kernel.capabilities`. -/
 def RevokeMovesMatch : Prop :=
   ∀ s s' : State, s.WellFormed → s.Holds → State.Step .revoke s s' → s'.MovesMatch
 
-/-- `reserve` keeps the state well-formed. -/
+/-- `reserve` keeps the state well-formed.
+Feature: `krepi.kernel.capabilities`. -/
 def ReserveWellFormed : Prop :=
   ∀ s s' : State, s.WellFormed → State.Step .reserve s s' → s'.WellFormed
 
-/-- `reserve` keeps the epochs of the entries matching their process slots. -/
+/-- `reserve` keeps the epochs of the entries matching their process slots.
+Feature: `krepi.kernel.capabilities`. -/
 def ReserveEpochsMatch : Prop :=
   ∀ s s' : State, s.WellFormed → s.Holds → State.Step .reserve s s' → s'.EpochsMatch
 
-/-- `reserve` keeps the references to objects fresh. -/
+/-- `reserve` keeps the references to objects fresh.
+Feature: `krepi.kernel.capabilities`. -/
 def ReserveObjectsFresh : Prop :=
   ∀ s s' : State, s.WellFormed → s.Holds → State.Step .reserve s s' → s'.ObjectsFresh
 
-/-- `reserve` keeps the references that the filled entries hold fresh. -/
+/-- `reserve` keeps the references that the filled entries hold fresh.
+Feature: `krepi.kernel.capabilities`. -/
 def ReserveRefsFresh : Prop :=
   ∀ s s' : State, s.WellFormed → s.Holds → State.Step .reserve s s' → s'.RefsFresh
 
-/-- `reserve` keeps the derivation links matching. -/
+/-- `reserve` keeps the derivation links matching.
+Feature: `krepi.kernel.capabilities`. -/
 def ReserveLinksMatch : Prop :=
   ∀ s s' : State, s.WellFormed → s.Holds → State.Step .reserve s s' → s'.LinksMatch
 
-/-- `reserve` keeps the children of every capability listed by their links. -/
+/-- `reserve` keeps the children of every capability listed by their links.
+Feature: `krepi.kernel.capabilities`. -/
 def ReserveChildrenListed : Prop :=
   ∀ s s' : State, s.WellFormed → s.Holds → State.Step .reserve s s' → s'.ChildrenListed
 
-/-- `reserve` keeps the paths matching those of the ancestors. -/
+/-- `reserve` keeps the paths matching those of the ancestors.
+Feature: `krepi.kernel.capabilities`. -/
 def ReservePathsMatch : Prop :=
   ∀ s s' : State, s.WellFormed → s.Holds → State.Step .reserve s s' → s'.PathsMatch
 
-/-- `reserve` keeps every capability within its nearest live ancestor. -/
+/-- `reserve` keeps every capability within its nearest live ancestor.
+Feature: `krepi.kernel.capabilities`. -/
 def ReserveAttenuated : Prop :=
   ∀ s s' : State, s.WellFormed → s.Holds → State.Step .reserve s s' → s'.Attenuated
 
-/-- `reserve` keeps the counts equal to the entries that count. -/
+/-- `reserve` keeps the counts equal to the entries that count.
+Feature: `krepi.kernel.capabilities`. -/
 def ReserveCounted : Prop :=
   ∀ s s' : State, s.WellFormed → s.Holds → State.Step .reserve s s' → s'.Counted
 
-/-- `reserve` keeps the usage of capability slots covering the filled entries. -/
+/-- `reserve` keeps the usage of capability slots covering the filled entries.
+Feature: `krepi.kernel.capabilities`. -/
 def ReserveUsageCovers : Prop :=
   ∀ s s' : State, s.WellFormed → s.Holds → State.Step .reserve s s' → s'.UsageCovers
 
-/-- `reserve` keeps the marks of revocation on usable entries without a move. -/
+/-- `reserve` keeps the marks of revocation on usable entries without a move.
+Feature: `krepi.kernel.capabilities`. -/
 def ReserveMarksShaped : Prop :=
   ∀ s s' : State, s.WellFormed → s.Holds → State.Step .reserve s s' → s'.MarksShaped
 
-/-- `reserve` keeps the moves matching their reservations. -/
+/-- `reserve` keeps the moves matching their reservations.
+Feature: `krepi.kernel.capabilities`. -/
 def ReserveMovesMatch : Prop :=
   ∀ s s' : State, s.WellFormed → s.Holds → State.Step .reserve s s' → s'.MovesMatch
 
-/-- `commit` keeps the state well-formed. -/
+/-- `commit` keeps the state well-formed.
+Feature: `krepi.kernel.capabilities`. -/
 def CommitWellFormed : Prop :=
   ∀ s s' : State, s.WellFormed → State.Step .commit s s' → s'.WellFormed
 
-/-- `commit` keeps the epochs of the entries matching their process slots. -/
+/-- `commit` keeps the epochs of the entries matching their process slots.
+Feature: `krepi.kernel.capabilities`. -/
 def CommitEpochsMatch : Prop :=
   ∀ s s' : State, s.WellFormed → s.Holds → State.Step .commit s s' → s'.EpochsMatch
 
-/-- `commit` keeps the references to objects fresh. -/
+/-- `commit` keeps the references to objects fresh.
+Feature: `krepi.kernel.capabilities`. -/
 def CommitObjectsFresh : Prop :=
   ∀ s s' : State, s.WellFormed → s.Holds → State.Step .commit s s' → s'.ObjectsFresh
 
-/-- `commit` keeps the references that the filled entries hold fresh. -/
+/-- `commit` keeps the references that the filled entries hold fresh.
+Feature: `krepi.kernel.capabilities`. -/
 def CommitRefsFresh : Prop :=
   ∀ s s' : State, s.WellFormed → s.Holds → State.Step .commit s s' → s'.RefsFresh
 
-/-- `commit` keeps the derivation links matching. -/
+/-- `commit` keeps the derivation links matching.
+Feature: `krepi.kernel.capabilities`. -/
 def CommitLinksMatch : Prop :=
   ∀ s s' : State, s.WellFormed → s.Holds → State.Step .commit s s' → s'.LinksMatch
 
-/-- `commit` keeps the children of every capability listed by their links. -/
+/-- `commit` keeps the children of every capability listed by their links.
+Feature: `krepi.kernel.capabilities`. -/
 def CommitChildrenListed : Prop :=
   ∀ s s' : State, s.WellFormed → s.Holds → State.Step .commit s s' → s'.ChildrenListed
 
-/-- `commit` keeps the paths matching those of the ancestors. -/
+/-- `commit` keeps the paths matching those of the ancestors.
+Feature: `krepi.kernel.capabilities`. -/
 def CommitPathsMatch : Prop :=
   ∀ s s' : State, s.WellFormed → s.Holds → State.Step .commit s s' → s'.PathsMatch
 
-/-- `commit` keeps every capability within its nearest live ancestor. -/
+/-- `commit` keeps every capability within its nearest live ancestor.
+Feature: `krepi.kernel.capabilities`. -/
 def CommitAttenuated : Prop :=
   ∀ s s' : State, s.WellFormed → s.Holds → State.Step .commit s s' → s'.Attenuated
 
-/-- `commit` keeps the counts equal to the entries that count. -/
+/-- `commit` keeps the counts equal to the entries that count.
+Feature: `krepi.kernel.capabilities`. -/
 def CommitCounted : Prop :=
   ∀ s s' : State, s.WellFormed → s.Holds → State.Step .commit s s' → s'.Counted
 
-/-- `commit` keeps the usage of capability slots covering the filled entries. -/
+/-- `commit` keeps the usage of capability slots covering the filled entries.
+Feature: `krepi.kernel.capabilities`. -/
 def CommitUsageCovers : Prop :=
   ∀ s s' : State, s.WellFormed → s.Holds → State.Step .commit s s' → s'.UsageCovers
 
-/-- `commit` keeps the marks of revocation on usable entries without a move. -/
+/-- `commit` keeps the marks of revocation on usable entries without a move.
+Feature: `krepi.kernel.capabilities`. -/
 def CommitMarksShaped : Prop :=
   ∀ s s' : State, s.WellFormed → s.Holds → State.Step .commit s s' → s'.MarksShaped
 
-/-- `commit` keeps the moves matching their reservations. -/
+/-- `commit` keeps the moves matching their reservations.
+Feature: `krepi.kernel.capabilities`. -/
 def CommitMovesMatch : Prop :=
   ∀ s s' : State, s.WellFormed → s.Holds → State.Step .commit s s' → s'.MovesMatch
 
-/-- `abort` keeps the state well-formed. -/
+/-- `abort` keeps the state well-formed.
+Feature: `krepi.kernel.capabilities`. -/
 def AbortWellFormed : Prop :=
   ∀ s s' : State, s.WellFormed → State.Step .abort s s' → s'.WellFormed
 
-/-- `abort` keeps the epochs of the entries matching their process slots. -/
+/-- `abort` keeps the epochs of the entries matching their process slots.
+Feature: `krepi.kernel.capabilities`. -/
 def AbortEpochsMatch : Prop :=
   ∀ s s' : State, s.WellFormed → s.Holds → State.Step .abort s s' → s'.EpochsMatch
 
-/-- `abort` keeps the references to objects fresh. -/
+/-- `abort` keeps the references to objects fresh.
+Feature: `krepi.kernel.capabilities`. -/
 def AbortObjectsFresh : Prop :=
   ∀ s s' : State, s.WellFormed → s.Holds → State.Step .abort s s' → s'.ObjectsFresh
 
-/-- `abort` keeps the references that the filled entries hold fresh. -/
+/-- `abort` keeps the references that the filled entries hold fresh.
+Feature: `krepi.kernel.capabilities`. -/
 def AbortRefsFresh : Prop :=
   ∀ s s' : State, s.WellFormed → s.Holds → State.Step .abort s s' → s'.RefsFresh
 
-/-- `abort` keeps the derivation links matching. -/
+/-- `abort` keeps the derivation links matching.
+Feature: `krepi.kernel.capabilities`. -/
 def AbortLinksMatch : Prop :=
   ∀ s s' : State, s.WellFormed → s.Holds → State.Step .abort s s' → s'.LinksMatch
 
-/-- `abort` keeps the children of every capability listed by their links. -/
+/-- `abort` keeps the children of every capability listed by their links.
+Feature: `krepi.kernel.capabilities`. -/
 def AbortChildrenListed : Prop :=
   ∀ s s' : State, s.WellFormed → s.Holds → State.Step .abort s s' → s'.ChildrenListed
 
-/-- `abort` keeps the paths matching those of the ancestors. -/
+/-- `abort` keeps the paths matching those of the ancestors.
+Feature: `krepi.kernel.capabilities`. -/
 def AbortPathsMatch : Prop :=
   ∀ s s' : State, s.WellFormed → s.Holds → State.Step .abort s s' → s'.PathsMatch
 
-/-- `abort` keeps every capability within its nearest live ancestor. -/
+/-- `abort` keeps every capability within its nearest live ancestor.
+Feature: `krepi.kernel.capabilities`. -/
 def AbortAttenuated : Prop :=
   ∀ s s' : State, s.WellFormed → s.Holds → State.Step .abort s s' → s'.Attenuated
 
-/-- `abort` keeps the counts equal to the entries that count. -/
+/-- `abort` keeps the counts equal to the entries that count.
+Feature: `krepi.kernel.capabilities`. -/
 def AbortCounted : Prop :=
   ∀ s s' : State, s.WellFormed → s.Holds → State.Step .abort s s' → s'.Counted
 
-/-- `abort` keeps the usage of capability slots covering the filled entries. -/
+/-- `abort` keeps the usage of capability slots covering the filled entries.
+Feature: `krepi.kernel.capabilities`. -/
 def AbortUsageCovers : Prop :=
   ∀ s s' : State, s.WellFormed → s.Holds → State.Step .abort s s' → s'.UsageCovers
 
-/-- `abort` keeps the marks of revocation on usable entries without a move. -/
+/-- `abort` keeps the marks of revocation on usable entries without a move.
+Feature: `krepi.kernel.capabilities`. -/
 def AbortMarksShaped : Prop :=
   ∀ s s' : State, s.WellFormed → s.Holds → State.Step .abort s s' → s'.MarksShaped
 
-/-- `abort` keeps the moves matching their reservations. -/
+/-- `abort` keeps the moves matching their reservations.
+Feature: `krepi.kernel.capabilities`. -/
 def AbortMovesMatch : Prop :=
   ∀ s s' : State, s.WellFormed → s.Holds → State.Step .abort s s' → s'.MovesMatch
 
-/-- A step of a teardown keeps the state well-formed. -/
+/-- A step of a teardown keeps the state well-formed.
+Feature: `krepi.kernel.capabilities`. -/
 def TeardownStepWellFormed : Prop :=
   ∀ s s' : State, s.WellFormed → State.Step .teardownStep s s' → s'.WellFormed
 
-/-- A step of a teardown keeps the epochs of the entries matching their process slots. -/
+/-- A step of a teardown keeps the epochs of the entries matching their process slots.
+Feature: `krepi.kernel.capabilities`. -/
 def TeardownStepEpochsMatch : Prop :=
   ∀ s s' : State, s.WellFormed → s.Holds → State.Step .teardownStep s s' → s'.EpochsMatch
 
-/-- A step of a teardown keeps the references to objects fresh. -/
+/-- A step of a teardown keeps the references to objects fresh.
+Feature: `krepi.kernel.capabilities`. -/
 def TeardownStepObjectsFresh : Prop :=
   ∀ s s' : State, s.WellFormed → s.Holds → State.Step .teardownStep s s' → s'.ObjectsFresh
 
-/-- A step of a teardown keeps the references that the filled entries hold fresh. -/
+/-- A step of a teardown keeps the references that the filled entries hold fresh.
+Feature: `krepi.kernel.capabilities`. -/
 def TeardownStepRefsFresh : Prop :=
   ∀ s s' : State, s.WellFormed → s.Holds → State.Step .teardownStep s s' → s'.RefsFresh
 
-/-- A step of a teardown keeps the derivation links matching. -/
+/-- A step of a teardown keeps the derivation links matching.
+Feature: `krepi.kernel.capabilities`. -/
 def TeardownStepLinksMatch : Prop :=
   ∀ s s' : State, s.WellFormed → s.Holds → State.Step .teardownStep s s' → s'.LinksMatch
 
-/-- A step of a teardown keeps the children of every capability listed by their links. -/
+/-- A step of a teardown keeps the children of every capability listed by their links.
+Feature: `krepi.kernel.capabilities`. -/
 def TeardownStepChildrenListed : Prop :=
   ∀ s s' : State, s.WellFormed → s.Holds → State.Step .teardownStep s s' → s'.ChildrenListed
 
-/-- A step of a teardown keeps the paths matching those of the ancestors. -/
+/-- A step of a teardown keeps the paths matching those of the ancestors.
+Feature: `krepi.kernel.capabilities`. -/
 def TeardownStepPathsMatch : Prop :=
   ∀ s s' : State, s.WellFormed → s.Holds → State.Step .teardownStep s s' → s'.PathsMatch
 
-/-- A step of a teardown keeps every capability within its nearest live ancestor. -/
+/-- A step of a teardown keeps every capability within its nearest live ancestor.
+Feature: `krepi.kernel.capabilities`. -/
 def TeardownStepAttenuated : Prop :=
   ∀ s s' : State, s.WellFormed → s.Holds → State.Step .teardownStep s s' → s'.Attenuated
 
-/-- A step of a teardown keeps the counts equal to the entries that count. -/
+/-- A step of a teardown keeps the counts equal to the entries that count.
+Feature: `krepi.kernel.capabilities`. -/
 def TeardownStepCounted : Prop :=
   ∀ s s' : State, s.WellFormed → s.Holds → State.Step .teardownStep s s' → s'.Counted
 
-/-- A step of a teardown keeps the usage of capability slots covering the filled entries. -/
+/-- A step of a teardown keeps the usage of capability slots covering the filled entries.
+Feature: `krepi.kernel.capabilities`. -/
 def TeardownStepUsageCovers : Prop :=
   ∀ s s' : State, s.WellFormed → s.Holds → State.Step .teardownStep s s' → s'.UsageCovers
 
-/-- A step of a teardown keeps the marks of revocation on usable entries without a move. -/
+/-- A step of a teardown keeps the marks of revocation on usable entries without a move.
+Feature: `krepi.kernel.capabilities`. -/
 def TeardownStepMarksShaped : Prop :=
   ∀ s s' : State, s.WellFormed → s.Holds → State.Step .teardownStep s s' → s'.MarksShaped
 
-/-- A step of a teardown keeps the moves matching their reservations. -/
+/-- A step of a teardown keeps the moves matching their reservations.
+Feature: `krepi.kernel.capabilities`. -/
 def TeardownStepMovesMatch : Prop :=
   ∀ s s' : State, s.WellFormed → s.Holds → State.Step .teardownStep s s' → s'.MovesMatch
 
@@ -1000,7 +1121,8 @@ that no other call runs between them. -/
 /-- **Termination of a revocation.** A call of `revoke` that ends with
 `Again` lowers twice the filled entries and the mark of the target: the
 pending transition marks the target, and a step that does not complete
-removes `REVOKE_BATCH` capabilities and leaves the target. -/
+removes `REVOKE_BATCH` capabilities and leaves the target.
+Feature: `krepi.kernel.capabilities`. -/
 def RevokeTerminates : Prop :=
   ∀ (s s' : State) (caller : ObjectRef) (h : UInt64), s.WellFormed → s.Holds →
     s.revoke caller h = .ok (s', .again) → s'.revokeMeasure caller h < s.revokeMeasure caller h
@@ -1009,7 +1131,8 @@ def RevokeTerminates : Prop :=
 `next` completes only from the last batch of the table, and otherwise gives
 a progress within the table that is above `next`, or equal to it with a
 lower measure, when it runs a step of a revocation pending in its batch;
-so the steps from any progress end. -/
+so the steps from any progress end.
+Feature: `krepi.kernel.capabilities`. -/
 def TeardownTerminates : Prop :=
   ∀ (s s' : State) (process : ObjectRef) (next : UInt64) (r : TeardownResult),
     s.WellFormed → s.Holds → s.teardownStep process next = .ok (s', r) →
@@ -1030,7 +1153,8 @@ release clears the count of its slot, the slots that they allocate were free
 and a reap takes a process whose table holds no filled entry. -/
 
 /-- The state after `ObjectTable::new` and `Tables::new` is well-formed, and
-the invariants of the composed layer hold on it. -/
+the invariants of the composed layer hold on it.
+Feature: `krepi.kernel.capabilities`. -/
 def ComposedInitHolds : Prop :=
   ∀ (caps : Capacities) (first : UInt64) (st : Storage) (t : ObjectTable) (n : Nat)
     (tables : List (List Entry)), ObjectTable.new caps first st = .ok t →
@@ -1038,91 +1162,106 @@ def ComposedInitHolds : Prop :=
         (Composed.init t tables).WellFormed ∧ (Composed.init t tables).Holds
 
 /-- The transaction of `install` keeps the composed state well-formed and its
-invariants. -/
+invariants.
+Feature: `krepi.kernel.capabilities`. -/
 def ComposedInstallKeeps : Prop :=
   ∀ c c' : Composed, c.WellFormed → c.Holds → c.StepBy .install c' →
     c'.WellFormed ∧ c'.Holds
 
 /-- The transaction of `derive` keeps the composed state well-formed and its
-invariants. -/
+invariants.
+Feature: `krepi.kernel.capabilities`. -/
 def ComposedDeriveKeeps : Prop :=
   ∀ c c' : Composed, c.WellFormed → c.Holds → c.StepBy .derive c' →
     c'.WellFormed ∧ c'.Holds
 
 /-- The transaction of `copy` keeps the composed state well-formed and its
-invariants. -/
+invariants.
+Feature: `krepi.kernel.capabilities`. -/
 def ComposedCopyKeeps : Prop :=
   ∀ c c' : Composed, c.WellFormed → c.Holds → c.StepBy .copy c' →
     c'.WellFormed ∧ c'.Holds
 
 /-- The transaction of `close` keeps the composed state well-formed and its
-invariants. -/
+invariants.
+Feature: `krepi.kernel.capabilities`. -/
 def ComposedCloseKeeps : Prop :=
   ∀ c c' : Composed, c.WellFormed → c.Holds → c.StepBy .close c' →
     c'.WellFormed ∧ c'.Holds
 
 /-- The transaction of a call of `revoke` keeps the composed state well-formed
-and its invariants. -/
+and its invariants.
+Feature: `krepi.kernel.capabilities`. -/
 def ComposedRevokeKeeps : Prop :=
   ∀ c c' : Composed, c.WellFormed → c.Holds → c.StepBy .revoke c' →
     c'.WellFormed ∧ c'.Holds
 
 /-- The transaction of `reserve` keeps the composed state well-formed and its
-invariants. -/
+invariants.
+Feature: `krepi.kernel.capabilities`. -/
 def ComposedReserveKeeps : Prop :=
   ∀ c c' : Composed, c.WellFormed → c.Holds → c.StepBy .reserve c' →
     c'.WellFormed ∧ c'.Holds
 
 /-- The transaction of `commit` keeps the composed state well-formed and its
-invariants. -/
+invariants.
+Feature: `krepi.kernel.capabilities`. -/
 def ComposedCommitKeeps : Prop :=
   ∀ c c' : Composed, c.WellFormed → c.Holds → c.StepBy .commit c' →
     c'.WellFormed ∧ c'.Holds
 
 /-- The transaction of `abort` keeps the composed state well-formed and its
-invariants. -/
+invariants.
+Feature: `krepi.kernel.capabilities`. -/
 def ComposedAbortKeeps : Prop :=
   ∀ c c' : Composed, c.WellFormed → c.Holds → c.StepBy .abort c' →
     c'.WellFormed ∧ c'.Holds
 
 /-- The transaction of a step of a teardown keeps the composed state well-
-formed and its invariants. -/
+formed and its invariants.
+Feature: `krepi.kernel.capabilities`. -/
 def ComposedTeardownStepKeeps : Prop :=
   ∀ c c' : Composed, c.WellFormed → c.Holds → c.StepBy .teardownStep c' →
     c'.WellFormed ∧ c'.Holds
 
 /-- The boot of the root keeps the composed state well-formed and its
-invariants. -/
+invariants.
+Feature: `krepi.kernel.capabilities`. -/
 def ComposedBootRootKeeps : Prop :=
   ∀ c c' : Composed, c.WellFormed → c.Holds → c.StepBy .bootRoot c' →
     c'.WellFormed ∧ c'.Holds
 
 /-- The creation of an endpoint or a notification keeps the composed state
-well-formed and its invariants. -/
+well-formed and its invariants.
+Feature: `krepi.kernel.capabilities`. -/
 def ComposedCreateKeeps : Prop :=
   ∀ c c' : Composed, c.WellFormed → c.Holds → c.StepBy .create c' →
     c'.WellFormed ∧ c'.Holds
 
 /-- The creation of a process and its thread keeps the composed state well-
-formed and its invariants. -/
+formed and its invariants.
+Feature: `krepi.kernel.capabilities`. -/
 def ComposedSpawnKeeps : Prop :=
   ∀ c c' : Composed, c.WellFormed → c.Holds → c.StepBy .spawn c' →
     c'.WellFormed ∧ c'.Holds
 
 /-- The release of an endpoint or a notification without a holder keeps the
-composed state well-formed and its invariants. -/
+composed state well-formed and its invariants.
+Feature: `krepi.kernel.capabilities`. -/
 def ComposedReleaseObjectKeeps : Prop :=
   ∀ c c' : Composed, c.WellFormed → c.Holds → c.StepBy .releaseObject c' →
     c'.WellFormed ∧ c'.Holds
 
 /-- The reap of a process whose table holds no filled entry keeps the composed
-state well-formed and its invariants. -/
+state well-formed and its invariants.
+Feature: `krepi.kernel.capabilities`. -/
 def ComposedReapKeeps : Prop :=
   ∀ c c' : Composed, c.WellFormed → c.Holds → c.StepBy .reap c' →
     c'.WellFormed ∧ c'.Holds
 
 /-- A step of a counted item other than the capability slots keeps the
-composed state well-formed and its invariants. -/
+composed state well-formed and its invariants.
+Feature: `krepi.kernel.capabilities`. -/
 def ComposedCountKeeps : Prop :=
   ∀ c c' : Composed, c.WellFormed → c.Holds → c.StepBy .count c' →
     c'.WellFormed ∧ c'.Holds
@@ -1137,19 +1276,22 @@ such a state projects to a finite sequence of steps of the composed layer of
 the objects component (`Krepi.Spec.Capabilities.Composed`, Projection and
 alignment). -/
 
-/-- Every reachable state is well-formed. -/
+/-- Every reachable state is well-formed.
+Feature: `krepi.kernel.capabilities`. -/
 def ReachableWellFormed : Prop := ∀ c : Composed, Composed.Reachable c → c.WellFormed
 
 /-- **The invariants on every reachable state.** The derivation links, paths
 and children match, every capability is within its live ancestors, every
 count is the number of the entries that count, and the capability slots of
-each process cover its filled entries. -/
+each process cover its filled entries.
+Feature: `krepi.kernel.capabilities`. -/
 def ReachableHolds : Prop := ∀ c : Composed, Composed.Reachable c → c.Holds
 
 /-- **Alignment.** Each transaction of a write entry from a reachable state
 projects to a finite sequence of steps `count` of one capability slot and
 `releaseObject` of an endpoint or a notification with a holder, from the
-projection of the state before it to that of the state after it. -/
+projection of the state before it to that of the state after it.
+Feature: `krepi.kernel.capabilities`. -/
 def ReachableProjects : Prop :=
   ∀ (c c' : Composed) (a : Action), Composed.Reachable c → (∀ k, a ≠ .kernel k) →
     c.apply a = some (.ok c') → c.Projects c'
