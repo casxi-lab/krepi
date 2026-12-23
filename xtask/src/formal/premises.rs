@@ -28,11 +28,12 @@
 //! read, it refuses.
 //!
 //! The check cannot see how Lean resolves a name through `open`, a module
-//! that both sides import or generated code, or from the type of a value, as
-//! in `x.f`; what `variable`, `universe` and the options of a file add to a
-//! declaration; notations, macros and instances without a name; the
-//! constructors and fields of a type, and the names that commands other than
-//! declarations add; nor how the parameters are bound, but for their names.
+//! that both sides import, a library or generated code, or from a type, as in
+//! `x.f` and `.f`; what `variable`, `universe` and the options of a file add
+//! to a declaration; notations, macros, attributes and instances, with a name
+//! or without; the constructors and fields of a type, and the names that
+//! commands other than declarations add; nor how the parameters are bound,
+//! but for their names.
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -59,6 +60,9 @@ const DECLARATIONS: &str =
 /// Further keywords that begin a top-level command and no term.
 const COMMANDS: &str = "example namespace section end variable universe attribute mutual notation infix infixl infixr prefix postfix macro macro_rules syntax elab elab_rules initialize builtin_initialize add_decl_doc export import";
 
+/// Keywords that give the declarations after them another namespace.
+const SCOPES: &str = "namespace section mutual end with_weak_namespace";
+
 /// Whether `word` is one of `words`, which spaces separate.
 fn among(words: &str, word: &str) -> bool {
     words.split(' ').any(|other| other == word)
@@ -72,8 +76,56 @@ fn letter(c: char) -> bool {
         | '\u{2090}'..='\u{209c}' | '\u{2100}'..='\u{214f}' | '\u{1d49c}'..='\u{1d59f}')
 }
 
+/// Whether Lean may read other tokens in `line` than `lean.rs`: a token that
+/// ends with `-`, `/` or `'` before what then looks like a comment or a
+/// character, as in `//-1` or `]'a'`; a character that is the end of a line;
+/// or a name in guillemets beside another token without a space.
+fn misread(line: &str) -> bool {
+    let part = |c: char| c.is_alphanumeric() || "_'!?«»".contains(c);
+    let other = |c: char| !c.is_ascii() && !c.is_alphanumeric() && c != '⟨';
+    let ends = |c: char| "]'#".contains(c) || other(c);
+    let odd = |four: &[char]| match four {
+        ['/' | '\\', '/', '-', _] | ['<', '-', '-', _] => true,
+        [before, '\'', '\\', _] | [before, '\'', _, '\''] => ends(*before),
+        [before, '«', ..] => part(*before),
+        [_, '»', after, _] => part(*after),
+        _ => false,
+    };
+    let padded = Vec::from_iter(format!(" {line}   ").chars());
+    line.starts_with('\'') || padded.windows(4).any(odd)
+}
+
+/// Whether `name` ends with a keyword that Lean reads apart from the number,
+/// the field or the letter of no name before it, as in `2def` or `x.1end`.
+fn joined(name: &str) -> bool {
+    let digit = |c: char| c.is_ascii_hexdigit() || c == '_';
+    let numeral = (name.strip_prefix("0x")).is_some_and(|rest| rest.chars().all(digit));
+    let mut keywords = DECLARATIONS.split(' ').chain(SCOPES.split(' '));
+    let apart = |rest: &str| {
+        let part = rest.rsplit('.').next().unwrap_or(rest);
+        part.starts_with(|c: char| c.is_ascii_digit())
+            || rest.ends_with(|c: char| !c.is_ascii() && !letter(c))
+    };
+    !numeral && keywords.any(|word| name.strip_suffix(word).is_some_and(apart))
+}
+
 /// The character that [`read`] puts before each line.
 const MARK: char = '\u{1}';
+
+/// `name` without its guillemets, and as [`read`] leaves it.
+fn bare(name: &str) -> String {
+    let name = name.replace(['«', '»', MARK], "");
+    name.replace('{', "(").replace('}', ")")
+}
+
+/// The brackets that `token` opens, less those that it closes.
+fn opened(token: &Token) -> i32 {
+    match token {
+        Token::Symbol('(' | '[') => 1,
+        Token::Symbol(')' | ']') => -1,
+        _ => 0,
+    }
+}
 
 /// The tokens of the Lean file `text`, with parentheses for its braces and
 /// nothing of what its strings hold, and the lines that begin outside its
@@ -118,8 +170,14 @@ impl Declaration {
     }
 
     /// The parameters and the body of the declaration of a proposition,
-    /// `def name parameters : Prop := body`, with no comment before the body.
+    /// `def name parameters : Prop := body`, with no comment before the body
+    /// and no line `… in` before the declaration.
     fn proposition(&self) -> Option<(Vec<String>, &str)> {
+        let before = lean::tokens(self.text.strip_suffix(&self.code)?);
+        let within = Token::Name("in".to_string());
+        if before.iter().any(|(_, token)| *token == within) {
+            return None;
+        }
         let rest = self.code.strip_prefix("def ")?.trim_start();
         let (binders, body) = rest.strip_prefix(&self.name)?.split_once(":=")?;
         let comment = binders.contains("--") || binders.contains("/-");
@@ -131,9 +189,10 @@ impl Declaration {
 
 /// The declarations of the Lean file `text`, from its `tokens` and `starts`,
 /// its lines that begin outside comments and strings ([`read`]), and the
-/// first line, if any, with something that could give one another name: a
-/// letter that the tokens leave out of a name, or the beginning or the end of
-/// a scope that begins no line, as in a quotation, or closes no open scope.
+/// first line, if any, with something that could give one another name: what
+/// Lean may read as other tokens ([`misread`], [`joined`]), a letter that the
+/// tokens leave out of a name, or the beginning or the end of a scope that
+/// begins no line, as in a quotation, or closes no open scope.
 fn declarations(
     text: &str,
     tokens: &[(usize, Token)],
@@ -152,8 +211,7 @@ fn declarations(
     let closed = |i: usize| {
         let mut depth = 0;
         let closes = |(_, token): &(usize, Token)| {
-            depth += i32::from([Token::Symbol('('), Token::Symbol('[')].contains(token));
-            depth -= i32::from([Token::Symbol(')'), Token::Symbol(']')].contains(token));
+            depth += opened(token);
             depth == 0
         };
         i + 1 + tokens[i..].iter().position(closes).unwrap_or(tokens.len())
@@ -173,12 +231,19 @@ fn declarations(
         }
         i
     };
+    // Whether each token is outside all brackets, those of a quotation too.
+    let outside = tokens.iter().scan(0, |depth, (_, token)| {
+        *depth += opened(token);
+        Some(*depth == 0)
+    });
+    let outside = Vec::from_iter(outside);
     // The first token of each line at which a command certainly begins. A
     // line that a term or a field goes on with may also begin with a comment,
     // a modifier, `open … in`, `#` or any other name.
     let command = |i: &usize| {
         let (line, text) = (tokens[*i].0, lines[tokens[*i].0 - 1]);
-        let begins = first(*i) && starts.contains(&line) && !text.starts_with(char::is_whitespace);
+        let begins = first(*i) && outside[*i] && starts.contains(&line);
+        let begins = begins && !text.starts_with(char::is_whitespace);
         let keyword = |words: &&str| among(words, word(head(*i)));
         begins && (text.starts_with("/-!") || [DECLARATIONS, COMMANDS].iter().any(keyword))
     };
@@ -204,20 +269,26 @@ fn declarations(
     };
     // The names of the open scopes, each with whether it is a namespace.
     let (mut scopes, mut found) = (Vec::<(&str, bool)>::new(), Vec::new());
-    let (mut unread, mut start) = (None, 0);
+    let mut unread = (lines.iter())
+        .position(|line| misread(line))
+        .map(|at| at + 1);
+    let mut start = 0;
     for (i, (line, token)) in tokens.iter().enumerate() {
         start = if first(i) { i } else { start };
-        if matches!(token, Token::Symbol(c) if letter(*c)) {
-            unread.get_or_insert(*line);
-        }
+        let other = match token {
+            Token::Symbol(c) => letter(*c),
+            Token::Name(name) => joined(name),
+            _ => false,
+        };
+        unread = unread.or(other.then_some(*line));
         match word(i) {
-            scope if among("namespace section mutual end", scope) => {
+            scope if among(SCOPES, scope) => {
                 // Its name, on its line but for that of a namespace.
                 let on = tokens.get(i + 1).is_some_and(|next| next.0 == *line);
                 let named = on || scope == "namespace";
                 let name = if named { word(i + 1) } else { "" };
                 let names = name.split('.');
-                let mut read = head(start) == i;
+                let mut read = head(start) == i && outside[i] && scope != "with_weak_namespace";
                 if scope == "end" {
                     let left = scopes.len().saturating_sub(names.clone().count());
                     read &= names.eq(scopes[left..].iter().map(|scope| scope.0));
@@ -245,8 +316,8 @@ fn declarations(
                 let namespace = scopes.iter().filter(|scope| scope.1).map(|scope| scope.0);
                 let namespace = Vec::from_iter(namespace).join(".");
                 found.push(Declaration {
-                    namespace: namespace.replace(['«', '»'], ""),
-                    name: name.replace(['«', '»'], ""),
+                    namespace: bare(&namespace),
+                    name: bare(name),
                     private: (from..i).any(|i| word(i) == "private"),
                     text,
                     code,
@@ -259,7 +330,7 @@ fn declarations(
 }
 
 /// The names that `binders` bind: those of each bracketed group before its
-/// colon, and the bare names outside every group.
+/// colon, also in `{{a : A}}`, and the bare names outside every group.
 fn bound(binders: &str) -> Vec<String> {
     // Lean's tokens leave out braces, which an interpolated string may hold.
     let binders = binders.replace(['{', '⦃'], "(").replace(['}', '⦄'], ")");
@@ -268,8 +339,8 @@ fn bound(binders: &str) -> Vec<String> {
         match token {
             Token::Symbol('(' | '[') => (depth, typed) = (depth + 1, typed && depth > 0),
             Token::Symbol(')' | ']') => depth -= 1,
-            Token::Symbol(':') if depth == 1 => typed = true,
-            Token::Name(name) if depth == 0 || (depth == 1 && !typed) => names.push(name),
+            Token::Symbol(':') if depth > 0 => typed = true,
+            Token::Name(name) if depth == 0 || !typed => names.push(name),
             _ => {}
         }
     }
@@ -278,10 +349,12 @@ fn bound(binders: &str) -> Vec<String> {
 
 /// `body` with its white space collapsed, unless that could change it: it
 /// has a line comment, a string, a character or a name with white space, or
-/// a `let`, `have`, `by` or `do`, which a line break may end.
+/// a brace or a keyword of a term that a line break may end.
 fn normalized(body: &str) -> String {
     let collapsed = Vec::from_iter(body.split_whitespace()).join(" ");
-    let kept = ["--", "\"", "' '", "«", "let", "have", "by ", "do "];
+    let kept = [
+        "--", "\"", "' '", "«", "{", "let", "have", "suffices", "assert!", "dbg", "by ", "do ",
+    ];
     match kept.iter().any(|text| collapsed.contains(text)) {
         true => body.trim().to_string(),
         false => collapsed,
@@ -290,7 +363,8 @@ fn normalized(body: &str) -> String {
 
 /// The names in the Lean text `code`, but numerals: a name `.x` that refers
 /// to `x` in the namespace of its expected type keeps its dot. A name with a
-/// letter that Lean does not count to it, as `sᶜ`, is there with its parts.
+/// letter that Lean does not count to it, as `sᶜ`, is there with its parts,
+/// each without what ends the token before it, as in `⁻¹'s` and `→₀s`.
 fn identifiers(code: &str) -> BTreeSet<String> {
     let (mut names, mut dots) = (BTreeSet::new(), 0);
     for (_, token) in lean::tokens(code) {
@@ -300,11 +374,15 @@ fn identifiers(code: &str) -> BTreeSet<String> {
                 if part.starts_with(|c: char| c.is_ascii_digit()) {
                     continue;
                 }
-                let part = part.replace(['«', '»'], "");
+                let part = bare(part);
                 let part = part.trim_start_matches("_root_.");
                 let parts = part.split(|c: char| !c.is_ascii() && !letter(c));
                 let dot = [".", ""][usize::from(at > 0 || dots != 1)];
-                let named = parts.chain([part]).filter(|part| !part.is_empty());
+                let ends = |c: char| matches!(c, '\'' | '!' | '?' | '\u{2080}'..='\u{209c}');
+                let named = parts
+                    .chain([part])
+                    .map(|part| part.trim_start_matches(ends));
+                let named = named.filter(|part| !part.is_empty());
                 names.extend(named.map(|part| format!("{dot}{part}")));
             }
         }
@@ -856,12 +934,13 @@ def abs (c : Nat) : Nat := kindOf c";
         // What a string holds, a field after a dot and an attribute neither
         // close a scope nor declare; a name in guillemets may be a keyword or
         // begin with a digit.
-        let text = "namespace N.«M»\ndef a := \"{end N.M}{private}\"\ndef b := (s).end + (s).section\nattribute [instance low] b\n@[simp, instance low] def «structure» := { x := 0, }\ninstance (priority := low) «0c» : X := x\ncoinductive d : Prop where\nalias e := a\ndef _root_.R.f := 0\nclass inductive g where\nend N.«M»\nnamespace\n  O\ndef h := 0\n";
+        let text = "namespace N.«M»\ndef a := \"{end N.M}{private}\"\ndef b := (s).end + (s).section\nattribute [instance low] b\n@[simp, instance low] def «structure» := { x := 0, }\ndef «{\n» := 0xdef\ninstance (priority := low) «0c» : X := x\ncoinductive d : Prop where\nalias e := a\ndef _root_.R.f := 0\nclass inductive g where\nend N.«M»\nnamespace\n  O\ndef h := 0\n";
         let read = Vec::from_iter(declared(text).iter().map(|d| (d.full(&d.name), d.private)));
         let names = [
             "N.M.a",
             "N.M.b",
             "N.M.structure",
+            "N.M.(\n",
             "N.M.0c",
             "N.M.d",
             "N.M.e",
@@ -889,8 +968,8 @@ def abs (c : Nat) : Nat := kindOf c";
             ["a", "b", "end", "f", "u", "u8"].map(String::from).into()
         );
         assert_eq!(
-            identifiers("_root_.R.f «0c» sᶜ 0"),
-            ["0c", "R.f", "s", "sᶜ"].map(String::from).into()
+            identifiers("_root_.R.f «0{» sᶜ't 0 ₀t"),
+            ["0(", "R.f", "s", "sᶜ't", "t"].map(String::from).into()
         );
         let tokens = identifiers("(k : E.Kind) := .A");
         assert!(may_refer("X.E.Kind.A", ".A", &tokens));
@@ -916,6 +995,8 @@ def abs (c : Nat) : Nat := kindOf c";
             ("«a  b»", "«a b»"),
             ("f '\u{a0}'", "f ' '"),
             ("let a := b\n  c d", "let a := b c\n  d"),
+            ("{ a := f\n  b }", "{ a := f\n    b }"),
+            ("suffices a from b\n  c d", "suffices a from b c\n  d"),
         ] {
             assert_ne!(normalized(one), normalized(other));
         }
@@ -979,6 +1060,7 @@ def abs (c : Nat) : Nat := kindOf c";
             "/-- a\n\n-- -/ def abs (c : Nat) : Nat := c",
             "variable (n : Nat) in\ndef abs (c : Nat) : Nat := c",
             "section\n  def abs (c : Nat) : Nat := $\nend",
+            "def abs : MacroM Syntax := `(\nattribute [simp] f$)",
         ] {
             let [first, copy] = ["1", "2"].map(|value| text.replace('$', value));
             let modules = modules([KIND, &first, ""], [KIND, &copy, ""], PARAMETERS, BODY);
@@ -1022,8 +1104,8 @@ def abs (c : Nat) : Nat := kindOf c";
             ["it binds the parameters (readings abs), not the registered ones (readings)"]
         );
         assert_eq!(
-            bound("{a b : f (c : d)} [e : g] «h» (i : (j : k))"),
-            ["a", "b", "e", "«h»", "i"]
+            bound("{a b : f (c : d)} [e : g] «h» (i : (j : k)) {{l : m}}"),
+            ["a", "b", "e", "«h»", "i", "l"]
         );
         // A parameter that is not registered is not one the statement may reach.
         let mut unregistered = registry();
@@ -1037,6 +1119,8 @@ def abs (c : Nat) : Nat := kindOf c";
             ]
         );
         // A premise that is no proposition of its own.
+        let opened = [KIND, ABS, "\nopen A in"];
+        let opened = modules([KIND, ABS, ""], opened, PARAMETERS, BODY);
         let mut modules = faithful();
         let text = modules
             .get_mut("Krepi.Statements.Q.Terms")
@@ -1046,6 +1130,7 @@ def abs (c : Nat) : Nat := kindOf c";
             "it or the statement Krepi.Statements.P.ChargeLaws is not a definition `def … : Prop := …`, with parameters only in the premise",
         ];
         assert_eq!(compared(&modules), form);
+        assert_eq!(compared(&opened), form);
         // One whose form a comment hides, and a statement with a parameter.
         assert_eq!(check("-- : Prop := a\n", BODY), form);
         let mut modules = faithful();
@@ -1325,13 +1410,22 @@ def abs (c : Nat) : Nat := kindOf c";
         assert_eq!(with(["def a := 0"; 2]), twice("A", "B"));
         assert_eq!(with(["def a := 0", "private def a := 0"]), twice("A", "B"));
         assert_eq!(with(["", "def a := 0\ndef a := 1"]), twice("B", "B"));
-        // A letter that the check does not read, a scope that ends within a
-        // line, in a quotation or not, and one that is not open.
+        assert_eq!(with(["", "def a := `(\nsection)\nend"]).len(), 1);
+        // What may hide a name, a declaration or a scope, or misplaces one.
         for text in [
             "def a™ := 0",
             "macro \"m\" : command => `(end Krepi.Spec)",
             "namespace A theorem t : True := trivial end A",
             "end A",
+            "with_weak_namespace A def b := 0",
+            "def a (x : B × C) := x.1def b := 0",
+            "def a (x : B) := x⁻¹end Krepi.Spec",
+            "def«a» := 0",
+            "def a := if «b»then 1 else 0",
+            "def a (x : Int) := x = 1 \\/-1 = x",
+            "def a := do let x <--b; pure x",
+            "def a := B ×'c'",
+            "'\"'",
         ] {
             assert_eq!(
                 with(["", text]),
