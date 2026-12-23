@@ -2,6 +2,7 @@ module
 
 public import Krepi.SpecProperties.Waits.Align
 import Mathlib.Util.CountHeartbeats
+import Krepi.Proofs.Waits.WaitAlignLemmas
 
 /-!
 # Waits: proofs of the alignment with the IPC specification
@@ -13,13 +14,14 @@ records is what the IPC specification writes for them, both decide alike
 whether a deadline has passed, and the other entries keep the waits of the IPC
 component.
 
-Every theorem here is planned: its proof is `sorry` until a proof pull
-request proves it, and `verification/statements.json` registers it as
-`planned`. No proof module imports this one, so that a proved module never
-imports a planned theorem; lemmas that several proof modules share go into
-modules of their own that hold no registered theorem. Mathlib is imported so
-that the gate counts the heartbeats of each theorem. No feature document
-covers the component, so the theorems name no feature ID.
+Every theorem here is proved: each restates the lemma of its name in
+`Krepi.Proofs.Waits.WaitAlignLemmas`, which takes the entries from what they
+write (`Krepi.Proofs.Waits.WaitEntryLemmas`) and as steps
+(`Krepi.Proofs.Waits.WaitStepLemmas`). No proof module imports this one;
+lemmas that several proof modules share go into modules of their own that hold
+no registered theorem. Mathlib is imported so that the gate counts the
+heartbeats of each theorem. The feature document of the component covers the
+waits of calls and receives alone, so the theorems name no feature ID.
 -/
 
 namespace Krepi.Proofs.Waits.Align
@@ -27,27 +29,21 @@ namespace Krepi.Proofs.Waits.Align
 open Krepi.SpecProperties.Waits
 
 /-- Proves `BeginAligned`. -/
-public theorem beginAligned : BeginAligned := by
-  sorry
+public theorem beginAligned : BeginAligned := WaitAlignLemmas.beginAligned
 
 /-- Proves `DeliverAligned`. -/
-public theorem deliverAligned : DeliverAligned := by
-  sorry
+public theorem deliverAligned : DeliverAligned := WaitAlignLemmas.deliverAligned
 
 /-- Proves `CompleteAligned`. -/
-public theorem completeAligned : CompleteAligned := by
-  sorry
+public theorem completeAligned : CompleteAligned := WaitAlignLemmas.completeAligned
 
 /-- Proves `SourceReadyAligned`. -/
-public theorem sourceReadyAligned : SourceReadyAligned := by
-  sorry
+public theorem sourceReadyAligned : SourceReadyAligned := WaitAlignLemmas.sourceReadyAligned
 
 /-- Proves `DeadlinesAligned`. -/
-public theorem deadlinesAligned : DeadlinesAligned := by
-  sorry
+public theorem deadlinesAligned : DeadlinesAligned := WaitAlignLemmas.deadlinesAligned
 
 /-- Proves `OwnEntriesAligned`. -/
-public theorem ownEntriesAligned : OwnEntriesAligned := by
-  sorry
+public theorem ownEntriesAligned : OwnEntriesAligned := WaitAlignLemmas.ownEntriesAligned
 
 end Krepi.Proofs.Waits.Align

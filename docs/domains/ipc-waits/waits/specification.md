@@ -54,7 +54,7 @@ definition there, registered in
 [`verification/statements.json`](../../../../verification/statements.json)
 with its theorem below
 [`verification/Krepi/Proofs/Waits/`](../../../../verification/Krepi/Proofs/Waits/),
-166 in all, each planned until a proof pull request proves it
+which proves it, 166 in all
 ([statements and proofs](../../../formal-verification.md#statements-and-proofs)).
 The witnesses that the specification is not vacuous are proved in
 `Witnesses` and, for the tokens and the alignment, at the end of `Tokens`
