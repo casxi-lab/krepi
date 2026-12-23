@@ -56,7 +56,8 @@ of its ancestors lacks"; CAPS-R02). The capability that `derive`, `copy` or
 `reserve` puts into its target slot, as the process of that table sees it,
 has the kind and the object of the source and no right that the source
 lacks; `copy` keeps its rights and badge; `derive` keeps the badge of the
-source unless the source has none, and `reserve` keeps it. -/
+source unless the source has none, and `reserve` keeps it.
+Feature: `krepi.kernel.capabilities`. -/
 def RightsNeverGrow : Prop :=
   (∀ (s s' : State) (a : ObjectRef) (src rights slot badge h : UInt64),
     s.derive a src rights slot badge = .ok (s', h) →
@@ -80,7 +81,8 @@ def RightsNeverGrow : Prop :=
 descendant of a capability that holds REVOKE and keeps the capability
 itself"). On a reachable state, a call of `revoke` that reports completion
 leaves its target live with its mark clear, and no filled entry has the
-target in its path. -/
+target in its path.
+Feature: `krepi.kernel.capabilities`. -/
 def RevokeEmptiesSubtree : Prop :=
   ∀ (c : Composed) (s' : State) (a : ObjectRef) (h : UInt64), Composed.Reachable c →
     c.state.revoke a h = .ok (s', .complete) →
@@ -90,7 +92,8 @@ def RevokeEmptiesSubtree : Prop :=
 
 /-- **Writes within the write set** (CAPS-R11; `Check and execute`). On a
 reachable state, each write entry that succeeds leaves every item outside
-the keys of its write set as it was. -/
+the keys of its write set as it was.
+Feature: `krepi.kernel.capabilities`. -/
 def WritesWithinKeys : Prop :=
   ∀ c : Composed, Composed.Reachable c →
     let s := c.state
@@ -117,7 +120,8 @@ def WritesWithinKeys : Prop :=
 /-- **A closed handle is refused** (CAPS-R01: "a handle that has gone stale
 never names one again"; CAPS-R06: "the slot of a closed capability free at
 once"). After `close` of `h`, every lookup of `h` by the caller fails, and
-its slot is empty at a generation above that of `h`, or retired. -/
+its slot is empty at a generation above that of `h`, or retired.
+Feature: `krepi.kernel.capabilities`. -/
 def ClosedHandleRefused : Prop :=
   ∀ (s s' : State) (a : ObjectRef) (h : UInt64), s.close a h = .ok s' →
     (∀ (k : Kind) (rt : UInt8), ∃ e, s'.lookup a h k rt = .error e) ∧
@@ -129,7 +133,8 @@ generation 1 and gains one each time its capability is deleted"). On a
 reachable state, no transition lowers the generation of a slot of the table
 of a process that is live after it, as that process sees it; with
 `ClosedHandleRefused`, a stale handle never names a capability again while
-its process lives. -/
+its process lives.
+Feature: `krepi.kernel.capabilities`. -/
 def GenerationsGrow : Prop :=
   ∀ (c c' : Composed) (x : ObjectRef) (i : Nat), Composed.Reachable c → Composed.Step c c' →
     (∃ sl, c'.kernel.table.resolve x .process = .ok sl) →
@@ -138,7 +143,8 @@ def GenerationsGrow : Prop :=
 /-- **Deletions are bounded** (CAPS-R07: "in steps of at most four
 capabilities"; CAPS-R09: "in steps of at most four slots"). A call of
 `revoke` and a step of a teardown fill no entry and delete at most
-`REVOKE_BATCH` filled entries. -/
+`REVOKE_BATCH` filled entries.
+Feature: `krepi.kernel.capabilities`. -/
 def DeletionsBounded : Prop :=
   (∀ (s s' : State) (a : ObjectRef) (h : UInt64) (v : RevokeResult), s.revoke a h = .ok (s', v) →
     s'.filledCount ≤ s.filledCount ∧ s.filledCount ≤ s'.filledCount + REVOKE_BATCH) ∧
@@ -149,7 +155,8 @@ def DeletionsBounded : Prop :=
 /-- **A step of a teardown clears its batch** (CAPS-R09: "its capability
 table is closed in steps of at most four slots"). A step from the progress
 `n` whose batch holds no pending revocation leaves no capability in any slot
-of the batch, as the dying process sees it. -/
+of the batch, as the dying process sees it.
+Feature: `krepi.kernel.capabilities`. -/
 def TeardownClearsBatch : Prop :=
   ∀ (s s' : State) (p : ObjectRef) (n : UInt64) (v : TeardownResult),
     s.pendingTarget? p n.toNat = none → s.teardownStep p n = .ok (s', v) →
@@ -158,7 +165,8 @@ def TeardownClearsBatch : Prop :=
 /-- **The count is the holders** (CAPS-R10: "every count equal to the filled
 entries other than replies that name its object"). On a reachable state, the
 count that `Tables::count` gives for a live object is the number of filled
-entries other than replies that name it. -/
+entries other than replies that name it.
+Feature: `krepi.kernel.capabilities`. -/
 def CountIsHolders : Prop :=
   ∀ (c : Composed) (r : ObjectRef) (n : Nat), Composed.Reachable c → c.state.count r = .ok n →
     n = (c.state.tables.flatten.filter fun e =>
