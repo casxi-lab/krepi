@@ -153,7 +153,8 @@ slot retired at the largest generation and a process slot that a new
 process occupies": handle 0@1 names A's capability; after its close the slot
 takes the handle 0@2; a slot closed at $2^{48} - 1$ retires; and after the
 teardown and release of A, the new process of its slot, at generation 2,
-takes the handle 0@1 for its first capability. -/
+takes the handle 0@1 for its first capability.
+Feature: `krepi.kernel.capabilities`. -/
 def HandlesAccepted : Prop :=
   obs F [ins A 0 .thread TA 15] (fun s => (s.lookup A (h 0 1) .thread 1).map (·.object)) =
       .ok TA ∧
@@ -168,7 +169,8 @@ def HandlesAccepted : Prop :=
 slot retired at the largest generation": after the reuse of slot 0 the stale
 handle 0@1 gives `StaleHandle`, and so does the handle 0, which never names a
 capability; the retired slot refuses a new capability with
-`GenerationExhausted`; and A's handle names nothing in B's table. -/
+`GenerationExhausted`; and A's handle names nothing in B's table.
+Feature: `krepi.kernel.capabilities`. -/
 def HandlesRejected : Prop :=
   obs F [ins A 0 .thread TA 15, cl A (h 0 1), ins A 0 .thread TA 15]
       (fun s => (s.lookup A (h 0 1) .thread 1).map (·.object)) = .error .staleHandle ∧
@@ -185,7 +187,8 @@ def HandlesRejected : Prop :=
 derivation from a capability with every right of its kind gives exactly the
 requested rights": every mask of the bits of a process, a thread, an
 endpoint and a notification, derived from a capability with all of them;
-and a reply capability with REPLY looked up for a reply. -/
+and a reply capability with REPLY looked up for a reply.
+Feature: `krepi.kernel.capabilities`. -/
 def RightsAccepted : Prop :=
   (∀ m < 31, derived .process B 31 (m + 1) = .ok (m + 1)) ∧
     (∀ m < 15, derived .thread TA 15 (m + 1) = .ok (m + 1)) ∧
@@ -199,7 +202,8 @@ and $2^{64} - 1$ give `InvalidRights`, the creation right on a thread and
 RECEIVE on a capability with SEND alone `PermissionDenied`; a reply
 capability cannot be derived, since it lacks GRANT; an installation with a
 right that the kind does not define gives `InvalidRights`; and a process
-capability with OBSERVE alone does not authorize the forced kill. -/
+capability with OBSERVE alone does not authorize the forced kill.
+Feature: `krepi.kernel.capabilities`. -/
 def RightsRejected : Prop :=
   derived .thread TA 15 0 = .error .invalidRights ∧
     derived .thread TA 15 32 = .error .invalidRights ∧
@@ -220,7 +224,8 @@ def LOOKUP : List Step := [mk .endpoint, ins A 0 .endpoint E 15, der A (h 0 1) 5
 
 /-- **CAPS-R03, accepted.** Criterion: "the frozen vectors hold": a lookup
 whose checks all pass gives the entry of the capability, its object and its
-badge, A[1] with E and the badge 7. -/
+badge, A[1] with E and the badge 7.
+Feature: `krepi.kernel.capabilities`. -/
 def LookupAccepted : Prop :=
   obs F LOOKUP (fun s => s.lookup A (h 1 1) .endpoint 1) = .ok ⟨⟨0, 1, 1, 1⟩, E, 7⟩
 
@@ -231,7 +236,8 @@ an empty slot with a wrong generation, `NoCapability`; a stale handle of the
 wrong kind, `StaleHandle`; the wrong kind of a released object,
 `WrongType`; a released object with a missing right, `StaleReference`; a
 missing right under a pending revocation, `PermissionDenied`; and a pending
-revocation of the source of a pending move, `RevocationPending`. -/
+revocation of the source of a pending move, `RevocationPending`.
+Feature: `krepi.kernel.capabilities`. -/
 def LookupRejected : Prop :=
   obs F LOOKUP (fun s => s.lookup A (h 65535 GMAX) .endpoint 1) = .error .invalidHandle ∧
     obs F LOOKUP (fun s => s.lookup A (h 2 5) .endpoint 1) = .error .noCapability ∧
@@ -249,7 +255,8 @@ def LookupRejected : Prop :=
 /-- **CAPS-R04, accepted.** Criterion: "the frozen vectors hold": the badge 7
 that a derivation sets on a send capability from E without a badge is kept
 by a copy, with its rights SEND and GRANT, by a derivation with badge 0 and
-by a transfer to B. -/
+by a transfer to B.
+Feature: `krepi.kernel.capabilities`. -/
 def AttenuationAccepted : Prop :=
   obs F (LOOKUP ++ [cp A (h 1 1) 2, der A (h 2 1) 1 3, snd A (h 1 1) 1 B 0])
       (fun s => do
@@ -263,7 +270,8 @@ def AttenuationAccepted : Prop :=
 with a right that an ancestor lacks": a derivation or a reservation with
 RECEIVE from A[1], which lacks it, gives `PermissionDenied`; and a badge on
 a capability that has one, or on a thread capability, gives
-`InvalidBadge`. -/
+`InvalidBadge`.
+Feature: `krepi.kernel.capabilities`. -/
 def AttenuationRejected : Prop :=
   obs F LOOKUP (fun s => (s.derive A (h 1 1) 6 2 0).map (·.2)) = .error .permissionDenied ∧
     obs F LOOKUP (fun s => (s.reserve A (h 1 1) 2 .copy B 0).map (·.2)) =
@@ -280,14 +288,16 @@ def CHAIN16 : List Step := [ins A 0 .thread TA 15, chn A 0 16]
 /-- **CAPS-R05, accepted.** Criterion: "a chain of 16 derivations succeeds
 ... the chain extends again after the close of an ancestor in the middle":
 A[16] has a path of 16 references, and after the close of A[8] a copy of
-A[16] into A[17] succeeds. -/
+A[16] into A[17] succeeds.
+Feature: `krepi.kernel.capabilities`. -/
 def DepthAccepted : Prop :=
   obs F18 CHAIN16 (fun s => .ok (s.view A 16).path.length) = .ok 16 ∧
     obs F18 (CHAIN16 ++ [cl A (h 8 1)]) (fun s => (s.copy A (h 16 1) 17).map (·.2)) =
       .ok (h 17 1)
 
 /-- **CAPS-R05, rejected.** Criterion: "one more fails": a copy, a derivation
-or a reservation from A[16] gives `DepthExceeded`. -/
+or a reservation from A[16] gives `DepthExceeded`.
+Feature: `krepi.kernel.capabilities`. -/
 def DepthRejected : Prop :=
   obs F18 CHAIN16 (fun s => (s.copy A (h 16 1) 17).map (·.2)) = .error .depthExceeded ∧
     obs F18 CHAIN16 (fun s => (s.derive A (h 16 1) 1 17 0).map (·.2)) =
@@ -300,7 +310,8 @@ def DepthRejected : Prop :=
 /-- **CAPS-R06, accepted.** Criterion: "with the slot of a closed capability
 free at once and its descendants still usable": after the close of A[0],
 its slot takes the handle 0@2 and A[1] is looked up with SEND; and A[1]
-closes after the release of E. -/
+closes after the release of E.
+Feature: `krepi.kernel.capabilities`. -/
 def CloseAccepted : Prop :=
   obs F (LOOKUP ++ [cl A (h 0 1)]) (fun s => do
       let (s', hd) ← s.install A 0 .endpoint E 1 0
@@ -310,7 +321,8 @@ def CloseAccepted : Prop :=
 
 /-- **CAPS-R06, rejected.** Criterion: "the frozen vectors hold": the closed
 handle gives `NoCapability`; and a capability whose object has been
-released fails a lookup with `StaleReference` until it is closed. -/
+released fails a lookup with `StaleReference` until it is closed.
+Feature: `krepi.kernel.capabilities`. -/
 def CloseRejected : Prop :=
   obs F (LOOKUP ++ [cl A (h 1 1)]) (fun s => s.close A (h 1 1)) = .error .noCapability ∧
     obs F (LOOKUP ++ [rel E]) (fun s => s.lookup A (h 1 1) .endpoint 1) =
@@ -325,7 +337,8 @@ def CHAIN8 : List Step := [ins A 0 .thread TA 15, chn A 0 8]
 removed in at least two steps, in post-order": the first call marks A[0] and
 ends with `Again`; the second removes A[8] to A[5], the deepest first, and
 ends with `Again`; the third removes A[4] to A[1] and completes, with A[0]
-usable and its mark clear. -/
+usable and its mark clear.
+Feature: `krepi.kernel.capabilities`. -/
 def RevokeAccepted : Prop :=
   obs F18 CHAIN8 (fun s => (s.revoke A (h 0 1)).map (·.2)) = .ok .again ∧
     obs F18 (CHAIN8 ++ [rv A (h 0 1)]) (fun s => (s.revoke A (h 0 1)).map (·.2)) = .ok .again ∧
@@ -343,7 +356,8 @@ def RevokeAccepted : Prop :=
 /-- **CAPS-R07, rejected.** Criterion: "every operation on the subtree is
 refused between the first transition and completion": after the first call,
 a lookup, a derivation, a close and a revocation of A[3] and a derivation
-from A[0] give `RevocationPending`. -/
+from A[0] give `RevocationPending`.
+Feature: `krepi.kernel.capabilities`. -/
 def RevokeRejected : Prop :=
   obs F18 (CHAIN8 ++ [rv A (h 0 1)]) (fun s => (s.lookup A (h 3 1) .thread 1).map (·.object)) =
       .error .revocationPending ∧
@@ -364,7 +378,8 @@ def SOURCE : List Step := [mk .endpoint, ins A 0 .endpoint E 15]
 /-- **CAPS-R08, accepted.** Criterion: "for copy and move, commit and abort":
 a copy committed gives B the handle 0@1 and keeps A[0]; a move committed
 gives B the handle 0@1 and deletes A[0]; and an aborted move leaves A[0]
-usable with its rights. -/
+usable with its rights.
+Feature: `krepi.kernel.capabilities`. -/
 def TransferAccepted : Prop :=
   obs F SOURCE (fun s => do
       let (s1, r) ← s.reserve A (h 0 1) 1 .copy B 0
@@ -386,7 +401,8 @@ def TransferAccepted : Prop :=
 side": a reservation is invisible to B, `NoCapability`; the commit of a move
 whose source is under a pending revocation gives `RevocationPending`, and
 `TransferGone` once the revocation completes or B's table is torn down; and
-an abort after the commit finds the reservation gone. -/
+an abort after the commit finds the reservation gone.
+Feature: `krepi.kernel.capabilities`. -/
 def TransferRejected : Prop :=
   obs F (SOURCE ++ [res A (h 0 1) 1 .move B 0])
       (fun s => (s.lookup B (h 0 1) .endpoint 1).map (·.object)) = .error .noCapability ∧
@@ -412,7 +428,8 @@ two tables whose last survives the teardown of the other table": the
 teardown of A takes two steps, from 0 to 4 and from 4 to completion; then
 every slot of A is empty, A counts no capability slot, B[5] is looked up
 with E and the rights of the chain, and E counts the six capabilities of
-B. -/
+B.
+Feature: `krepi.kernel.capabilities`. -/
 def TeardownAccepted : Prop :=
   obs F CHAIN12 (fun s => (s.teardownStep A 0).map (·.2)) = .ok (.next 4) ∧
     obs F (CHAIN12 ++ [tds A 0]) (fun s => (s.teardownStep A 4).map (·.2)) = .ok .complete ∧
@@ -426,7 +443,8 @@ def TeardownAccepted : Prop :=
 /-- **CAPS-R09, rejected.** Criterion: "the frozen vectors hold": a step whose
 batch holds the target of a pending revocation runs a step of that
 revocation and does not advance, so the target is not closed in it; and a
-progress at the end of the table gives `InvalidSlot`. -/
+progress at the end of the table gives `InvalidSlot`.
+Feature: `krepi.kernel.capabilities`. -/
 def TeardownRejected : Prop :=
   obs F (LOOKUP ++ [rv A (h 0 1)]) (fun s => do
       let (s', v) ← s.teardownStep A 0
@@ -445,7 +463,8 @@ def COUNTS : List Step :=
 entries other than replies that name its object ... with the release at the
 last capability": E counts its three capabilities and TA none for its
 reply; after the close of the three, E is released, its count refused with
-`StaleReference`, and A's usage of endpoints is 0 again. -/
+`StaleReference`, and A's usage of endpoints is 0 again.
+Feature: `krepi.kernel.capabilities`. -/
 def CountsAccepted : Prop :=
   obs F COUNTS (fun s => do pure (← s.count E, ← s.count TA)) = .ok (3, 0) ∧
     obs F (COUNTS ++ [cl B (h 0 1), cl A (h 1 1), cl A (h 0 1)]) (fun s =>
@@ -455,7 +474,8 @@ def CountsAccepted : Prop :=
 /-- **CAPS-R10, rejected.** Criterion: "and not before": after the close of
 two of the three capabilities, E counts one and is not released; and no
 count holds back the reclamation of E, which its release ends with its
-capabilities still in their slots. -/
+capabilities still in their slots.
+Feature: `krepi.kernel.capabilities`. -/
 def CountsRejected : Prop :=
   obs F (COUNTS ++ [cl B (h 0 1), cl A (h 1 1)]) (fun s => s.count E) = .ok 1 ∧
     obs F (COUNTS ++ [rel E]) (fun s => .ok (s.count E, (s.view A 0).state)) =
@@ -466,7 +486,8 @@ def CountsRejected : Prop :=
 /-- **CAPS-R11, accepted.** Criterion: "a call that gives it leaves every
 field compared before and after unchanged": refused calls between the steps
 of a case leave its results, A's usage of 2 capability slots, the handle
-1@1 of its derivation and the count 2 of E, as they are without them. -/
+1@1 of its derivation and the count 2 of E, as they are without them.
+Feature: `krepi.kernel.capabilities`. -/
 def NoChangeAccepted : Prop :=
   obs F (SOURCE ++ [tryStep (der A (h 0 1) 0 1), tryStep (der A (h 0 1) 1 0),
       tryStep (cl A (h 1 1)), tryStep (ins A 0 .endpoint E 1)])
@@ -479,7 +500,8 @@ def NoChangeAccepted : Prop :=
 call that gives it": each refused call gives its error and no state, on the
 case of the transfers: `InvalidRights`, `InvalidSlot`, `SlotOccupied`,
 `NoCapability`, `TransferGone`, `WrongPool` and `InvalidSlot` of a
-teardown. -/
+teardown.
+Feature: `krepi.kernel.capabilities`. -/
 def NoChangeRejected : Prop :=
   obs F SOURCE (fun s => (s.derive A (h 0 1) 0 1 0).map (·.2)) = .error .invalidRights ∧
     obs F SOURCE (fun s => (s.copy A (h 0 1) 8).map (·.2)) = .error .invalidSlot ∧
