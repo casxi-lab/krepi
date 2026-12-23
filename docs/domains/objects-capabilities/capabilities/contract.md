@@ -102,10 +102,10 @@ them.
 
 The last five rows, lines 97 to 101 of this page, are no entries of the
 component. They are the functions of the module `capabilities_rig` of
-`krepi-kernel`, a test composition: while the composers do not exist, they
-compose entries of the [objects](../objects/contract.md#entry-points)
+`krepi-kernel`, a test composition: while `creation` and `dispatch` do not
+exist, they compose entries of the [objects](../objects/contract.md#entry-points)
 component and of this page for a test image of QEMU virt, and they go with
-the module once `creation` and `dispatch` compose those entries.
+the module once these two compose the entries.
 
 ## Extractability
 

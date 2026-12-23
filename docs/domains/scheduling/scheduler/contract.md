@@ -92,12 +92,12 @@ production range: `yield` (planned), which takes no argument and returns
 success. Its operation number and the registers of its result belong to the
 inventory. The other entries are called by the boot wiring and by the
 composers. Three more, the functions of the module `scheduling_rig` of
-`krepi-kernel`, are a test composition: while the composers do not exist,
-they compose entries of the
+`krepi-kernel`, are a test composition: while `creation` and `dispatch` do
+not exist, they compose entries of the
 [objects](../../objects-capabilities/objects/contract.md#entry-points)
 component, of the [budget ledger](../budget-ledger/contract.md#entry-points)
 and of this page for a test image of QEMU virt, and they go with the module
-once `creation` and `dispatch` compose those entries.
+once these two compose the entries.
 
 | Entry point | Kind | Called by | ABI operation | Rules |
 | --- | --- | --- | --- | --- |
