@@ -1846,7 +1846,7 @@
       "item": "kernel/src/waits/records.rs#Completion::write",
       "kind": "code",
       "verified_state": null,
-      "carrier": "The refinement proof of the target ipc",
+      "carrier": "The refinement proof of the target waits",
       "stage": "0.1",
       "contract": "docs/domains/ipc-waits/waits/contract.md"
     }

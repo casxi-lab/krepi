@@ -213,9 +213,9 @@ and the paused thread begins no wait: `begin` is refused with `InvalidState`.
   `validate` refuses; each error of each entry, which changes and stages
   nothing; the items of each entry; write sets that are discarded or fail at
   the fault-injection point; and the examples above. A property test with
-  four fixed seeds compares the deadline table with an independent model
-  after each of 2,000 steps; it samples sequences and does not prove the
-  order for all of them. No frozen vector is replayed yet: the
+  four fixed seeds compares the deadline table and every record with an
+  independent model after each of 2,000 steps; it samples sequences and does
+  not prove the order for all of them. No frozen vector is replayed yet: the
   [vectors](../../domains/ipc-waits/waits/contract.md#legacy-test-vectors) of
   the component also need the entries that do not exist.
 - **Compile-time guards.** The `subset` step of `cargo xtask check` builds
@@ -225,8 +225,10 @@ and the paused thread begins no wait: `begin` is refused with `InvalidState`.
   module refuse.
 - **Proofs.** No theorem covers the code. The planned target `waits` of
   `verification/targets.json` names 17 roots, 13 of which do not exist, so a
-  run that names it fails before it translates the four entries. The code
-  shapes that they use are cases of the qualification crate.
+  run that names it fails before it translates the four entries. The
+  qualification crate has a case for each code shape that they use, but for
+  the change of the copies of two or three records
+  ([code shapes](../../domains/ipc-waits/waits/proof.md#code-shapes)).
 - **QEMU and board.** None: no image holds the state of the module.
 
 ## Limitations

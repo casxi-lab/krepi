@@ -209,8 +209,9 @@ objects component that they reach, so it depends on no theorem of those
 targets. Which lemmas of their proof sides its proof modules may import,
 the `*Lemmas` modules that hold no registered theorem, is settled when its
 proofs are written. It reaches as well the functions of the waits and
-scheduler components that the entries call, which it does not prove
-([unclosed dependencies](#unclosed-dependencies)).
+scheduler components that the entries call, of which it proves only those of
+the module `waits` that read a wait and its queue links, write these links
+and write back the copies ([unclosed dependencies](#unclosed-dependencies)).
 
 It reads and writes the object table, the capability tables and the ledger
 with its records, whose invariants are premises of the `objects`,
@@ -289,8 +290,8 @@ The target is to add no item to the boundary:
 - **Cut points.** None planned, and no `opaque` entry of its own module: no
   function of the module reads hardware or global state, and the time and
   whether an endpoint is served are arguments. The functions of the waits
-  and scheduler components that it reaches are unclosed, not trusted: a
-  function without a proof is never trusted by a proof
+  and scheduler components that it reaches and does not prove are unclosed,
+  not trusted: a function without a proof is never trusted by a proof
   ([unclosed dependencies](#unclosed-dependencies)).
 - **Models and trusted axioms.** None: no item of `models.json` or
   `tcb.json`, and no `trusted_axioms`. The witnesses use `decide +kernel`
@@ -343,11 +344,21 @@ the extraction cannot translate, such as the deadline table or the run
 queues, the registration of the obligations cuts it instead, with its
 source and its reason, still in `unclosed`; such a cut is a cut point of
 the boundary, which the guard reviews (`registry-opaque-added`) and this
-page then lists. The specification of the waits component, when it is
-written, is to align its wait records with the local abstraction and
-discharge the premise for its functions; the scheduler has no
-specification in this release, and its functions stay unclosed until it
-has one. A premise that a translated function does not keep would make the
+page then lists. The other functions of the module `waits` that the entries
+call are the reads of a wait and of its queue links, `Waits::waiting` and
+`Waits::queue`, the write of these links, `WaitCopies::set_queue`, and, at
+the end of a queued call that a receive refuses, the write-back of the
+copies with `WaitCopies::commit`, which drops them. No function of the local
+abstraction stands for them: this target proves them itself and lists them
+in its `proves`, with the functions that they reach. The write of the
+results of that call, `Completion::write`, is for the target
+[`waits`](../waits/proof.md#waits) to prove, as a root that its registration
+adds; it is among the `unclosed` of this one, with the functions of the
+context component that it reaches. The specification of the waits component,
+when it is written, is to align its wait records with the local abstraction
+and discharge the premise for its functions; the scheduler has no
+specification in this release, and its functions stay unclosed until it has
+one. A premise that a translated function does not keep would make the
 refinement theorems hold vacuously: the review of the registration of the
 obligations checks each such premise against the translated body, and the
 source mutants of the entries, each of which must fail its theorem, would

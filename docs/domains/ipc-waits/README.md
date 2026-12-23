@@ -14,17 +14,16 @@ futex-style waits on words of memory.
 
 Four limits bound the domain. A message is two 64-bit words and carries at
 most one capability, so larger data goes through shared buffers or through
-several calls. Every thread has one wait record embedded in its slot, so it
-waits for one thing at a time, no wait allocates memory and no wait can be
-refused for want of a record; a process has one thread, so a thread that
-is blocked in a call cannot receive, and the kernel refuses a call that
-could never be delivered for that reason. Time is the count of the
-virtual counter of the board, read once on entry to each transition, and
-every deadline is an absolute value of it; a result on one CPU does not
-show the order in which several CPUs reach an endpoint or a notification.
-The kernel detects the dependencies of calls on one another, not every
-deadlock of an application: a wait on a notification, a wait set or a
-sleep is no such dependency.
+several calls. Every thread has one wait record, so it waits for one thing
+at a time, no wait allocates memory and no wait can be refused for want of
+a record; a process has one thread, so a thread that is blocked in a call
+cannot receive, and the kernel refuses a call that could never be delivered
+for that reason. Time is the count of the virtual counter of the board,
+read once on entry to each transition, and every deadline is an absolute
+value of it; a result on one CPU does not show the order in which several
+CPUs reach an endpoint or a notification. The kernel detects the
+dependencies of calls on one another, not every deadlock of an application:
+a wait on a notification, a wait set or a sleep is no such dependency.
 
 The domain builds on others, listed in the
 [subject-domain index](../README.md). The kernel objects and capabilities

@@ -198,11 +198,13 @@ called by the composer with the commit and the discard of its buffer; the
 buffer holds no copy of the wait records. A completion leaves its results in
 the copies: the commit gives them, with the thread and the outcome, to the
 composer, which as the completer writes them into the saved context with
-`Completion::write`. That function takes the bounds of the EL0 window and
-the code of the outcome for `x0`, whose number belongs to the ABI inventory.
-A write set within $W$ items and with at most one completion is a premise of
-the composition. The module `ipc` reads the wait of a thread, its kind,
-source and generation, with `Waits::waiting`, and the `queue` links with
+`Completion::write`, in the same transition and before it releases the token
+of the object that the thread waited on ([State fields](#state-fields)).
+That function takes the bounds of the EL0 window and the code of the
+outcome for `x0`, whose number belongs to the ABI inventory. A write set
+within $W$ items and with at most one completion is a premise of the
+composition. The module `ipc` reads the wait of a thread, its kind, source
+and generation, with `Waits::waiting`, and the `queue` links with
 `Waits::queue`; it writes these with `WaitCopies::set_queue`, which checks
 nothing and stages nothing, since the field is open to that module: its
 caller stages the thread slot. These functions are no entries.
@@ -272,7 +274,8 @@ kernel/src/waits
 - **Completion.** `complete(thread, generation, outcome)` resolves the
   thread and finds its wait pending with that generation. In one transaction
   it takes the thread out of the queues of this page and out of the deadline
-  table, writes the outcome into the saved context, sets the kind to none
+  table, writes the outcome into the saved context, through the copies and
+  the composer ([Extractability](#extractability)), sets the kind to none
   and gives the thread to the composer to make ready. For `Revoked`, with
   the entry and the positions that `revoked` gives, it reports those
   positions of a wait set removed, records that entry as the pause instead
@@ -1096,17 +1099,20 @@ component covers and the planned target `waits` of its
 rows of the two paths of the module cover them and the functions that they
 reach until the refinement proof of the target proves them. The functions
 that no entry reaches have rows of their own. The refinement proof of the
-target `ipc` is to carry those that the entries of the module `ipc` reach:
-the reads of a wait and of its queue links, the write-back and the drop of
-the copies, since a receive writes back the end of each queued call whose
-delivery is refused, and the write of the results into a saved context. The
-two constructors are the composition's. `WaitCopies::set_queue` has no row,
-since `begin` reaches it. An entry that a later contract adds to this
-component beyond the entries of this page is an open obligation of the
-contract that adds it, carried by the proof of object lifetimes, waits and
-sequential composition, by release 0.2. The write-set buffer that the
-entries use is lent by the first composer of a write entry
-([extractability](#extractability)).
+target `waits` is to carry `Completion::write`, the part of a completion
+that writes the results into the saved context, with a root that its
+registration adds ([proof path](proof.md#waits)). That of the target `ipc`
+is to carry those that the entries of the module `ipc` alone reach, and to
+[prove them itself](../ipc/proof.md#unclosed-dependencies): the reads of a
+wait and of its queue links, and the write-back and the drop of the copies,
+since a receive writes back the end of each queued call whose delivery is
+refused. The two constructors are the composition's.
+`WaitCopies::set_queue` has no row, since `begin` reaches it. An entry that
+a later contract adds to this component beyond the entries of this page is
+an open obligation of the contract that adds it, carried by the proof of
+object lifetimes, waits and sequential composition, by release 0.2. The
+write-set buffer that the entries use is lent by the first composer of a
+write entry ([extractability](#extractability)).
 
 | Obligation | Kind | Verified state | Carrier | Stage |
 | --- | --- | --- | --- | --- |
@@ -1120,7 +1126,7 @@ entries use is lent by the first composer of a write entry
 | `kernel/src/waits/copies.rs#WaitCopies::discard` | `code` | - | The refinement proof of the target ipc | `0.1` |
 | `kernel/src/waits/copies.rs#write_back` | `code` | - | The refinement proof of the target ipc | `0.1` |
 | `kernel/src/waits/copies.rs#forget` | `code` | - | The refinement proof of the target ipc | `0.1` |
-| `kernel/src/waits/records.rs#Completion::write` | `code` | - | The refinement proof of the target ipc | `0.1` |
+| `kernel/src/waits/records.rs#Completion::write` | `code` | - | The refinement proof of the target waits | `0.1` |
 
 ## Legacy test vectors
 
@@ -1259,8 +1265,8 @@ generation rule.
 
 **Behaviour changes.** These rules differ from the prototype:
 
-- Every thread has its wait record in its thread slot, with a generation of
-  its own: the prototype's common registry of waits, its global sequence of
+- Every thread has a wait record of its own, with a generation of its
+  own: the prototype's common registry of waits, its global sequence of
   identities, its records, principals, ceilings, control reserve, admission
   of processes and exit records do not apply, and neither do its
   `Registry` configurations and their counts.
