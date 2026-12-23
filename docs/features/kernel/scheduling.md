@@ -580,9 +580,10 @@ runs H with the deadline 17.
   premises of time among them; the gate builds and audits them and runs the
   registered mutants of the target, which the proofs reject. The
   specification of the component and its statements are proved. No theorem
-  covers the write-back and the drop of the copies, `Ledger::commit` and
-  `Ledger::discard`, or the composition of the entries by their callers,
-  which are open obligations.
+  covers `ledger::charge_if`, through which the scheduler makes the charge
+  of `ledger::charge`, `ledger::check_loan_depth`, the write-back and the
+  drop of the copies, `Ledger::commit` and `Ledger::discard`, or the
+  composition of the entries by their callers, which are open obligations.
 - **Proofs, scheduler.** None: the scheduler has no specification and no
   target yet, and the statics, the masking and the init stack of `percpu`,
   the functions of `scheduling_rig`, the conversion of `timer` and the

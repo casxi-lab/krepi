@@ -198,15 +198,22 @@ three components whose specifications this one imports: of the
 `ObjectTable::resolve` and `WriteSet::stage`; of the
 [capabilities](../../objects-capabilities/capabilities/proof.md)
 component, `Tables::lookup`, `Tables::install`, `Tables::reserve`,
-`Tables::commit` and `Tables::close`; and of the
+`Tables::commit` and `Tables::close`, and the checks of a reservation made
+apart, `Tables::check_source`, `Tables::check_depth` and
+`Tables::check_slot`; and of the
 [budget-ledger](../../scheduling/budget-ledger/proof.md) component,
-`ledger::lend`, `ledger::withdraw` and `ledger::charge`, through the
-scheduler's charges. It proves them again, on its own generated types and
-for every input under the premises of their proof paths, and lists them in
-its `proves`, with the functions that they reach in turn, as the
-capabilities and budget-ledger targets plan for the functions of the
-objects component that they reach, so it depends on no theorem of those
-targets. Which lemmas of their proof sides its proof modules may import,
+`ledger::lend`, `ledger::withdraw`, `ledger::check_loan_depth` and, through
+the scheduler's charges, `ledger::charge_if`. It proves them on its own
+generated types and for every input under the premises of their proof
+paths, and lists them in its `proves`, with the functions that they reach
+in turn, as the capabilities target plans and the budget-ledger target does
+for the functions of the objects component that they reach, so it depends on
+no theorem of those targets. It proves them again but for the four checks
+and `charge_if`, which no root of those targets reaches and which the
+contracts of the two components list for this one
+([capabilities](../../objects-capabilities/capabilities/contract.md#open-obligations),
+[budget ledger](../../scheduling/budget-ledger/contract.md#open-obligations)).
+Which lemmas of their proof sides its proof modules may import,
 the `*Lemmas` modules that hold no registered theorem, is settled when its
 proofs are written. It reaches as well the functions of the waits and
 scheduler components that the entries call, of which it proves only those of
