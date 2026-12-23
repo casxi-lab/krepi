@@ -12,9 +12,8 @@ notification or the deadline table, is linked as the list `l` of thread
 slots. `State.linked` is a chain of the threads that wait in the queue
 (`linked_iff`, `chain_of_linked`, `linked_of_chain`), a chain of thread slots is
 the queue that a walk gives (`queue_eq_of_chain`), and the writes of a queue
-compute the new list (`insertAfter_chain`, `append_chain`, `unlink_chain`,
-`joinDeadlines_chain`) and keep the lists of the other queues
-(`insertAfter_chain_ne`, `unlink_chain_ne`).
+compute the new list (`splice_chain`, `insertAfter_chain`, `unlink_chain`) and
+keep the lists of the other queues (`splice_chain_ne`).
 
 `Chained s` says it of all queues at once: each is a chain of threads that
 have it among their queues, of which some may not have joined it yet or have
@@ -62,6 +61,15 @@ theorem chain_nil (h : s.ends q = .none) : Chain s q [] :=
 /-- A walk from no thread is empty. -/
 theorem queueFrom_none (s : State) (q : Queue) (n : Nat) : s.queueFrom q n none = [] := by
   cases n <;> rfl
+
+/-- States with equal ends and links have equal queues. -/
+theorem queue_congr (hc : s'.threadCapacity = s.threadCapacity) (he : s'.ends = s.ends)
+    (hl : s'.links = s.links) : s'.queue = s.queue := by
+  have key : ∀ q n x, s'.queueFrom q n x = s.queueFrom q n x := fun q n => by
+    induction n with
+    | zero => intro x; rfl
+    | succ n ih => intro x; cases x <;> simp only [State.queueFrom, hl, ih]
+  funext q; simp only [State.queue, key, hc, he]
 
 /-- A walk along a chain gives the rest of the chain. -/
 theorem queueFrom_of_chain : ∀ (b a : List Nat) (n : Nat), Chain s q (a ++ b) →
@@ -291,13 +299,6 @@ theorem insertAfter_chain (h : Chain s q (a ++ b)) (hq : q.within s.notification
   rw [insertAfter_eq, follower_eq h]
   simpa using splice_chain (m := []) (m' := [t]) h hq hh ht hta htb (Or.inr ⟨rfl, rfl⟩)
 
-/-- `append` of a thread to a chain. -/
-theorem append_chain (h : Chain s q l) (hq : q.within s.notifications.length = true)
-    (hh : ∀ x ∈ l, Held s x q) (ht : Held s t q) (htl : t ∉ l) :
-    Chain (s.append q t) q (l ++ [t]) :=
-  insertAfter_chain (b := []) (by simpa using h) hq (by simpa using hh) ht htl (by simp)
-    (by rw [h.ends])
-
 /-- `unlink` of a thread of a chain: the chain without it, and the thread
 without links in the queue. -/
 theorem unlink_chain (h : Chain s q (a ++ t :: b)) (hq : q.within s.notifications.length = true)
@@ -375,18 +376,6 @@ after it. -/
 theorem before_append_after (h : InOrder s) (d : UInt64) :
     before s d ++ after s d = s.queue .deadlines :=
   filter_append_filter (D := fun t => (s.waitAt t).deadline.toNat) d.toNat h
-
-/-- `joinDeadlines` for a deadline puts a thread behind those whose deadline is
-not later and before the others. -/
-theorem joinDeadlines_chain {d : UInt64} (h : Chain s .deadlines (s.queue .deadlines))
-    (ho : InOrder s) (hh : ∀ x ∈ s.queue .deadlines, x < s.threads.length)
-    (ht : t < s.threads.length) (htl : t ∉ s.queue .deadlines) (hd : d ≠ 0) :
-    Chain (s.joinDeadlines t d) .deadlines (before s d ++ t :: after s d) := by
-  have e := before_append_after ho d
-  rw [← e] at h hh htl
-  have ⟨h1, h2⟩ := not_or.1 fun hx => htl (List.mem_append.2 hx)
-  rw [State.joinDeadlines, ite_eq_right (by simpa using hd)]
-  exact insertAfter_chain h rfl hh ht h1 h2 rfl
 
 /-! ## All queues -/
 
@@ -582,6 +571,28 @@ theorem mem_queue_of_settled (hw : s.WellFormed) (h : Settled s) (hq : q ∈ s.q
   (mem_queue_of_linked (linked_of_settled hw h ((chained_of_settled hw h).within t q hq))
     (hw.2.2.1 ▸ lt_of_kind (kind_of_mem_queuesOf hq))).2 hq
 
+/-- The queues of a thread of a settled state are distinct. -/
+theorem nodup_of_settled (hw : s.WellFormed) (h : Settled s) (t : Nat) : (s.queuesOf t).Nodup :=
+  queuesOf_nodup fun hk =>
+    (h.2.2.2.2.2.1 t (hw.2.2.1 ▸ lt_of_kind (by rw [hk]; simp))).2 hk
+
+/-- The first thread of the ends of a queue is the first of the queue, and it
+waits in the queue. -/
+theorem first_of_settled (hw : s.WellFormed) (hs : Settled s) (q : Queue) :
+    (s.ends q).first = (s.queue q).head? ∧ ∀ x, (s.ends q).first = some x → q ∈ s.queuesOf x := by
+  have hc := chained_of_settled hw hs
+  have e : (s.ends q).first = (s.queue q).head? := congrArg Ends.first (hc.chain q).ends
+  exact ⟨e, fun x hx => hc.member q x (List.mem_of_head? (e ▸ hx))⟩
+
+/-- The reference of a thread that waits resolves to its slot. -/
+theorem resolve_of_pending (hw : s.WellFormed) (hs : Settled s)
+    (hk : (s.waitAt t).kind ≠ .none) :
+    s.resolveThread (s.threadRef t) = .ok t ∧ (s.threadRef t).slot.toNat = t := by
+  have ht : t < s.threadCapacity := hw.2.2.1 ▸ lt_of_kind hk
+  have h := hs.2.2.2.2.1 t ht
+  simp only [State.kindMatches, Bool.or_eq_true, beq_iff_eq, hk, false_or, Bool.and_eq_true] at h
+  exact ⟨resolveThread_threadRef ht h.1.1, threadRef_slot ht⟩
+
 /-! ## Writes of a word -/
 
 /-- Two states that differ in the words of the notifications alone. -/
@@ -633,12 +644,8 @@ theorem links (h : SameButWords s s') : s'.links = s.links := by
   funext q t; exact links_congr (congrFun h.threadAt t) q
 
 /-- The queues do not read the words. -/
-theorem queue (h : SameButWords s s') : s'.queue = s.queue := by
-  have key : ∀ q n x, s'.queueFrom q n x = s.queueFrom q n x := fun q n => by
-    induction n with
-    | zero => intro x; rfl
-    | succ n ih => intro x; cases x <;> simp only [State.queueFrom, h.links, ih]
-  funext q; simp only [State.queue, key, h.threadCapacity, h.ends]
+theorem queue (h : SameButWords s s') : s'.queue = s.queue :=
+  queue_congr h.threadCapacity h.ends h.links
 
 /-- The notification slots of every wait set are equal. -/
 theorem sourceSlots (h : SameButWords s s') : s'.sourceSlots = s.sourceSlots := by

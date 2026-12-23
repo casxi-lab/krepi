@@ -13,8 +13,7 @@ the three links of the wait records and in the links of the registrations.
 Every write of a queue gives it (`sameCore_splice`, `sameCore_insertAfter`,
 `sameCore_append`, `sameCore_unlink`, `sameCore_joinDeadlines`,
 `sameCore_leaveQueues`), and what does not read a link is equal under it
-(`SameCore.queuesOf`, `SameCore.reportOf`, `SameCore.writeResults` and the
-others).
+(`SameCore.kind`, `SameCore.sourceSlots`, `SameCore.queuesOf` and the others).
 
 `insertAfter` and `unlink` are the same three writes with other values, those
 of `splice`: of the neighbour before the thread, of the neighbour after it and
@@ -128,19 +127,6 @@ theorem threadRef (h : SameCore s s') : s'.threadRef = s.threadRef := by
 theorem resolveThread (h : SameCore s s') : s'.resolveThread = s.resolveThread := by
   funext r; simp only [State.resolveThread, h.table]
 
-/-- Every notification reference resolves as before. -/
-theorem resolveNotification (h : SameCore s s') :
-    s'.resolveNotification = s.resolveNotification := by
-  funext r; simp only [State.resolveNotification, h.table]
-
-/-- A source is that of its capability as before. -/
-theorem sourceNamed (h : SameCore s s') : s'.sourceNamed = s.sourceNamed := by
-  funext x; simp only [State.sourceNamed, h.caps]
-
-/-- A source is signalled as before. -/
-theorem signalled (h : SameCore s s') : s'.signalled = s.signalled := by
-  funext x; simp only [State.signalled, h.word]
-
 /-- The positions of the sources with a property are equal. -/
 theorem positionsWith (h : SameCore s s') (t : Nat) : s'.positionsWith t = s.positionsWith t :=
   positionsWith_congr (h.sources t)
@@ -156,36 +142,6 @@ theorem sourceSlots (h : SameCore s s') (t : Nat) : s'.sourceSlots t = s.sourceS
 /-- The queues of every thread are equal. -/
 theorem queuesOf (h : SameCore s s') (t : Nat) : s'.queuesOf t = s.queuesOf t :=
   queuesOf_congr (h.kind t) (h.source t) (h.deadline t) (h.sources t)
-
-/-- A property of the source of a position reads the source alone. -/
-theorem any_source (h : SameCore s s') (t p : Nat) (f : Source → Bool) :
-    ((s'.registrationAt t p).any fun r => f r.source) =
-      (s.registrationAt t p).any fun r => f r.source := by
-  have := h.sources t p
-  cases h1 : s'.registrationAt t p <;> cases h2 : s.registrationAt t p <;> simp_all
-
-/-- The positions that hold a registration are equal. -/
-theorem isSome (h : SameCore s s') (t p : Nat) :
-    (s'.registrationAt t p).isSome = (s.registrationAt t p).isSome := by
-  simpa using congrArg Option.isSome (h.sources t p)
-
-/-- The report of every wait set is equal. -/
-theorem reportOf (h : SameCore s s') : s'.reportOf = s.reportOf := by
-  funext t ready removed
-  simp only [State.reportOf, h.isSome, h.signalled, h.any_source t _ s.signalled]
-
-/-- The result registers that a completion writes are equal. -/
-theorem writeResults (h : SameCore s s') : s'.writeResults = s.writeResults := by
-  funext t r
-  cases r with
-  | none => exact h.results t
-  | some r =>
-    simp only [State.writeResults, h.context, h.bounds, h.results]
-    rw [show (s'.threadAt t).wait.form = (s.threadAt t).wait.form from h.form t]
-
-/-- A wait is pending as before. -/
-theorem pending (h : SameCore s s') : s'.pending = s.pending := by
-  funext t g; simp only [State.pending, h.kind, h.generation]
 
 end SameCore
 

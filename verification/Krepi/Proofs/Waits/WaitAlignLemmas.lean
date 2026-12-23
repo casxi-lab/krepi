@@ -57,9 +57,7 @@ theorem ipcWait_congr (h : bare (s'.waitAt x) = bare (s.waitAt x))
     (hq : (s.waitAt x).kind ≠ .notification → (s'.waitAt x).queue = (s.waitAt x).queue) :
     s'.ipcWait x = s.ipcWait x := by
   obtain ⟨e1, e2, e3, e4, e5, -, e7⟩ := bare_fields h
-  have hs : ∀ j, (s'.registrationAt x j).map (·.source.object) =
-      (s.registrationAt x j).map (·.source.object) := fun j => by
-    simpa [Option.map_map, Function.comp_def] using congrArg (Option.map Source.object) (hr j)
+  have hs := fun j => map_object (hr j)
   simp only [State.ipcWait, State.ipcKind, positionsWith_congr hr, hs, e1, e2, e3, e4, e5, e7]
   by_cases hn : (s.waitAt x).kind = .notification
   · simp [hn]

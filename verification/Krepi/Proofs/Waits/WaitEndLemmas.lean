@@ -16,7 +16,7 @@ The effect of `State.endWait` as one step, so that no caller unfolds it.
 - `EndStep s s' t r p gone` adds the links and the queues: every queue is
   linked without `t`, and `t` keeps no link in the queues of this component.
   It holds on a well-formed settled state (`endWait_step`), and it keeps the
-  state well-formed (`endStep_wellFormed`), settled (`endStep_settled`) and
+  state well-formed (`EndStep.wellFormed`), settled (`endStep_settled`) and
   without a direct waiter beside a word that is not 0 (`endStep_zero`).
 
 From `EndCore` follow the ends of the properties: `Ended` for `t` alone
@@ -81,10 +81,8 @@ theorem leaveQueues_effect (hw : s.WellFormed) (hs : Settled s) :
         (s.leaveQueues t).queue q = (s.queue q).erase t) ∧
       ∀ q ∈ s.queuesOf t, (s.leaveQueues t).links q t = .none := by
   have hc := chained_of_settled hw hs
-  have hn : (s.queuesOf t).Nodup := queuesOf_nodup fun hk =>
-    (hs.2.2.2.2.2.1 t (hw.2.2.1 ▸ lt_of_kind (by rw [hk]; simp))).2 hk
-  obtain ⟨g1, g2, g3, g4, g5, -⟩ := unlinks (s.queuesOf t) s rfl hc hn fun q =>
-    mem_queue_of_settled hw hs
+  obtain ⟨g1, g2, g3, g4, g5, -⟩ := unlinks (s.queuesOf t) s rfl hc (nodup_of_settled hw hs t)
+    fun q => mem_queue_of_settled hw hs
   have hq : ∀ q, (s.leaveQueues t).queue q = (s.queue q).erase t := fun q => by
     by_cases h : q ∈ s.queuesOf t
     · exact (g4 q h).1
@@ -139,38 +137,6 @@ theorem leaveQueues_own (hw : s.WellFormed) (hs : Settled s) (ht : t < s.threadC
       rw [h2, Option.map_some, ← h3, ← h4]
 
 /-! ## The other writes -/
-
-/-- `clearPositions` clears the registrations of its positions alone. -/
-theorem clearPositions_reads : ∀ (gone : List Nat) (s : State), s' = s.clearPositions t gone →
-    (s'.caps = s.caps ∧ s'.bounds = s.bounds ∧ s'.notifications = s.notifications ∧
-      s'.deadlines = s.deadlines ∧ s'.threads.length = s.threads.length) ∧
-    ∀ x, (x ≠ t → s'.threadAt x = s.threadAt x) ∧ s'.waitAt x = s.waitAt x ∧
-      (s'.threadAt x).context = (s.threadAt x).context ∧
-      (s'.threadAt x).results = (s.threadAt x).results ∧
-      (s'.threadAt x).registrations.length = (s.threadAt x).registrations.length ∧
-      ∀ k, s'.registrationAt x k = if x = t ∧ k ∈ gone then none else s.registrationAt x k
-  | [], s, e => by
-    subst e
-    exact ⟨⟨rfl, rfl, rfl, rfl, rfl⟩, fun x => ⟨fun _ => rfl, rfl, rfl, rfl, rfl, fun k => by simp⟩⟩
-  | p :: gone, s, e => by
-    obtain ⟨⟨a1, a2, a3, a4, a5⟩, a⟩ :=
-      clearPositions_reads gone (s.setRegistration t p none) e
-    obtain ⟨b1, b2, b3, b4, b5⟩ := setRegistration_frame s t p none
-    refine ⟨⟨a1.trans b1, a2.trans b2, a3.trans b3, a4.trans b4, a5.trans b5⟩, fun x => ?_⟩
-    obtain ⟨c1, c2, c3, c4, c5, c6⟩ := a x
-    obtain ⟨d1, d2, d3, d4⟩ := setRegistration_reads s t p none x
-    refine ⟨fun hx => (c1 hx).trans (threadAt_modifyThread_ne s _ hx), c2.trans d1, c3.trans d2,
-      c4.trans d3, c5.trans d4, fun k => ?_⟩
-    rw [c6 k, registrationAt_setRegistration]
-    by_cases hx : x = t
-    · subst hx
-      by_cases hp : k = p
-      · subst hp
-        cases hr : s.registrationAt x k with
-        | none => simp
-        | some r => simp [lt_of_registration hr]
-      · simp [hp]
-    · simp [hx]
 
 /-- What the writes of `endWait` after `leaveQueues` keep and write. -/
 theorem endWait_reads (h1 : s1 = s.leaveQueues t) (h' : s' = s.endWait t r p gone) :
@@ -309,9 +275,6 @@ theorem fields (h : EndCore s s' t r p gone) (x : Nat) :
   have e5 := congrArg WaitRecord.form e
   exact ⟨e1, e2, e3, e4, e5⟩
 
-/-- The thread has a slot. -/
-theorem lt (h : EndCore s s' t r p gone) : t < s.threads.length := lt_of_kind h.pending
-
 /-- The object table is equal. -/
 theorem table (h : EndCore s s' t r p gone) : s'.table = s.table := congrArg (·.objects) h.caps
 
@@ -427,14 +390,6 @@ theorem endWait_step (hw : s.WellFormed) (hs : Settled s) (hk : (s.waitAt t).kin
 
 /-! ## The invariants -/
 
-/-- The end of a wait keeps the state well-formed. -/
-theorem endStep_wellFormed (h : EndStep s s' t r p gone) : s'.WellFormed := h.wellFormed
-
-/-- The thread is in no queue after the end of its wait. -/
-theorem endStep_absent (hw : s.WellFormed) (hs : Settled s) (h : EndStep s s' t r p gone)
-    (q : Queue) : t ∉ s'.queue q := by
-  rw [h.queue]; exact ((chained_of_settled hw hs).chain q).nodup.not_mem_erase
-
 /-- The queues after the end of a wait hold the threads that wait on, in their
 order. -/
 theorem endStep_queue_filter (hw : s.WellFormed) (hs : Settled s) (h : EndStep s s' t r p gone)
@@ -527,10 +482,7 @@ theorem endStep_sources (hs : Settled s) (h : EndStep s s' t r p gone) : s'.Sour
       · exact .inl rfl
       · right; cases s.registrationAt x k <;> rfl
     · rw [h.kind_self] at hk; cases hk
-  · have he : ∀ k, (s'.registrationAt x k).map (·.source.object) =
-        (s.registrationAt x k).map (·.source.object) := fun k => by
-      simpa [Option.map_map, Function.comp_def] using
-        congrArg (Option.map fun a : Source => a.object) (h.sources x hx' k)
+  · have he := fun k => map_object (h.sources x hx' k)
     refine ⟨by simpa only [he] using h1, fun hk => ?_⟩
     rw [sourceSlots_congr (h.sources x hx')]
     exact h2 (h.kind hx' ▸ hk)
@@ -570,7 +522,7 @@ before it. -/
 theorem endStep_direct_first (hw : s.WellFormed) (hs : Settled s) (h : EndStep s s' t r p gone)
     {i : Nat} (hd : (s'.notificationAt i).direct.first ≠ none) :
     (s.notificationAt i).direct.first ≠ none := fun h0 => hd <| by
-  have e := congrArg Ends.first ((chained_of_settled hw hs).chain (.direct i)).ends
+  have e := (first_of_settled hw hs (.direct i)).1
   have e' := congrArg Ends.first (h.chained.chain (.direct i)).ends
   rw [h.queue, List.head?_eq_none_iff.1 (e.symm.trans h0)] at e'
   exact e'
@@ -581,23 +533,6 @@ theorem endStep_zero (hw : s.WellFormed) (hs : Settled s) (h : EndStep s s' t r 
   rw [h.word]; exact hz i (h.table ▸ hi) (endStep_direct_first hw hs h hd)
 
 /-! ## The threads that an end takes -/
-
-/-- The first thread of the ends of a queue is the first of the queue, and it
-waits in the queue. -/
-theorem first_of_settled (hw : s.WellFormed) (hs : Settled s) (q : Queue) :
-    (s.ends q).first = (s.queue q).head? ∧ ∀ x, (s.ends q).first = some x → q ∈ s.queuesOf x := by
-  have hc := chained_of_settled hw hs
-  have e : (s.ends q).first = (s.queue q).head? := congrArg Ends.first (hc.chain q).ends
-  exact ⟨e, fun x hx => hc.member q x (List.mem_of_head? (e ▸ hx))⟩
-
-/-- The reference of a thread that waits resolves to its slot. -/
-theorem resolve_of_pending (hw : s.WellFormed) (hs : Settled s)
-    (hk : (s.waitAt t).kind ≠ .none) :
-    s.resolveThread (s.threadRef t) = .ok t ∧ (s.threadRef t).slot.toNat = t := by
-  have ht : t < s.threadCapacity := hw.2.2.1 ▸ lt_of_kind hk
-  have h := hs.2.2.2.2.1 t ht
-  simp only [State.kindMatches, Bool.or_eq_true, beq_iff_eq, hk, false_or, Bool.and_eq_true] at h
-  exact ⟨resolveThread_threadRef ht h.1.1, threadRef_slot ht⟩
 
 /-- After the end of its wait a thread has no links in its `queue` field when,
 for a call, it had none before. -/
@@ -618,12 +553,6 @@ theorem endStep_ended_iff (h : EndCore s s' t r p gone) : Ended s s' x ↔ x = t
   · exact hx'
   · exact absurd ((h.kind hx').symm.trans hx.2) hx.1
 
-/-- An end of a wait begins none. -/
-theorem endStep_not_begun (h : EndCore s s' t r p gone) (x : Nat) : ¬ Begun s s' x := fun hx => by
-  by_cases hx' : x = t
-  · exact h.pending (hx' ▸ hx.1)
-  · exact hx.2 ((h.kind hx').trans hx.1)
-
 /-- An end of a wait keeps the wait of every other thread. -/
 theorem endStep_keeps (h : EndCore s s' t r p gone) (hx : x ≠ t) : Keeps s s' x := by
   obtain ⟨f1, -, f3, f4, f5⟩ := h.fields x
@@ -642,15 +571,22 @@ theorem writeResults_refused (h : accepted s t = false) (r : Option Results) :
   | none => rfl
   | some a => exact ite_eq_right fun e => Bool.false_ne_true (h.symm.trans e)
 
-/-- An end of a wait that clears no registration ends it with its results. -/
-theorem endStep_endedWith (h : EndCore s s' t r p []) : EndedWith s s' t r := by
-  refine ⟨(endStep_ended_iff h).2 rfl, fun k => by simpa using h.kept k, h.written.trans ?_⟩
+/-- A wait that has ended, with every source kept and the results written, has
+ended with those results. -/
+theorem endedWith_of (h : Ended s s' t)
+    (hs : ∀ k, (s'.registrationAt t k).map (·.source) = (s.registrationAt t k).map (·.source))
+    (hr : (s'.threadAt t).results = s.writeResults t r) : EndedWith s s' t r := by
+  refine ⟨h, hs, hr.trans ?_⟩
   cases r with
   | none => cases accepted s t <;> rfl
   | some a =>
     cases ha : accepted s t
     · exact writeResults_refused ha _
     · exact writeResults_accepted ha a
+
+/-- An end of a wait that clears no registration ends it with its results. -/
+theorem endStep_endedWith (h : EndCore s s' t r p []) : EndedWith s s' t r :=
+  endedWith_of ((endStep_ended_iff h).2 rfl) (fun k => by simpa using h.kept k) h.written
 
 /-- A state differs from itself in no word. -/
 theorem sameButWords_refl (s : State) : SameButWords s s :=
@@ -723,31 +659,21 @@ theorem reports_removed (s : State) (t : Nat) (gone : List Nat) :
     Reports s t (fun _ => false) gone (s.reportOf t [] gone) :=
   reportOf_reports fun _ _ _ _ => by simp
 
-/-- The position at which a thread waits on an endpoint is the only one that
-registers it. -/
-theorem waitsOnEndpoint_some {ep : ObjectRef} {k : Nat} (hd : s.SourcesDistinct)
-    (ht : t < s.threadCapacity) (h : s.waitsOnEndpoint t ep = some k) :
-    (s.waitAt t).kind = .waitSet ∧ k < WAIT_SET_SOURCES ∧
-      ∀ j < WAIT_SET_SOURCES, ∀ a, s.registrationAt t j = some a →
-        (j = k ↔ (a.source.kind == .endpoint && a.source.object == ep) = true) := by
-  unfold State.waitsOnEndpoint at h
-  split at h
-  · rename_i hk
-    obtain ⟨hk', b, hb, hf⟩ := mem_positionsWith.1 (List.mem_of_head? h)
-    refine ⟨by simpa using hk, hk', fun j hj a ha => ⟨fun e => ?_, fun hf' => ?_⟩⟩
-    · subst e; rw [hb, Option.some.injEq] at ha; exact ha ▸ hf
-    · simp only [Bool.and_eq_true, beq_iff_eq] at hf hf'
-      exact eq_of_nodup_filterMap (c := ep) (hd t ht).1 (mem_positions.2 hj)
-        (mem_positions.2 hk') (by simp [ha, hf'.2]) (by simp [hb, hf.2])
-  · cases h
-
-/-- The report of a completion by an endpoint that has a call queued. -/
+/-- The report of a completion by an endpoint that has a call queued: no other
+position registers the endpoint. -/
 theorem reports_endpoint {ep : ObjectRef} {k : Nat} (hd : s.SourcesDistinct)
     (ht : t < s.threadCapacity) (h : s.waitsOnEndpoint t ep = some k) :
     Reports s t (fun a => a.kind == .endpoint && a.object == ep) gone
-      (s.reportOf t [k] gone) :=
-  reportOf_reports fun j hj a ha =>
-    List.mem_singleton.trans ((waitsOnEndpoint_some hd ht h).2.2 j hj a ha)
+      (s.reportOf t [k] gone) := by
+  obtain ⟨-, hk, b, hb, h1, h2⟩ := waitsOnEndpoint_some h
+  refine reportOf_reports fun j hj a ha => List.mem_singleton.trans ⟨fun e => ?_, fun hf => ?_⟩
+  · subst e
+    rw [ha, Option.some.injEq] at hb
+    subst hb
+    simp [h1, h2]
+  · simp only [Bool.and_eq_true, beq_iff_eq] at hf
+    exact eq_of_nodup_filterMap (c := ep) (hd t ht).1 (mem_positions.2 hj) (mem_positions.2 hk)
+      (by simp [ha, hf.2]) (by simp [hb, h2])
 
 /-- The report of a completion by a signal with bits, which makes the sources
 that are its notification ready. -/

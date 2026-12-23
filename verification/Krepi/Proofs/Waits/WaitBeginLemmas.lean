@@ -2,7 +2,6 @@ module
 
 public import Krepi.SpecProperties.Waits.Properties
 import Mathlib.Util.CountHeartbeats
-import Krepi.Proofs.Objects.TableLemmas
 public import Krepi.Proofs.Waits.WaitQueueLemmas
 
 /-!
@@ -19,11 +18,9 @@ whose deadline is not later.
 
 - The three beginnings of the specification are such steps: `startWait_step`,
   with `startWait_sleep` and `startWait_ipc` for `sleep` and `begin`,
-  `blockWait_step`, and `blockSources_step`, whose sources are live and
-  distinct when no lookup of them fails (`source_found`,
-  `sourceSlots_nodup`).
+  `blockWait_step`, and `blockSources_step`.
 - A step keeps the state well-formed and the functional invariants
-  (`beginStep_wellFormed`, `beginStep_settled`, `beginStep_zero`,
+  (`BeginStep.wellFormed`, `beginStep_settled`, `beginStep_zero`,
   `beginStep_holds`).
 - What the properties read of it: the wait of `t` alone begins and none ends
   (`beginStep_begun_iff`, `beginStep_not_ended`), its record
@@ -397,110 +394,6 @@ theorem blockWait_step (hw : s.WellFormed) (hs : Settled s) {r : ObjectRef}
   rw [queuesOf_opened (hw.2.2.1 ▸ (resolveThread_ok hl).2.1)]
   simp
 
-/-- The handle of an entry names its slot and its generation. -/
-private theorem handleOf_parts {e : EntryRef}
-    (h : e.generation.toNat ≤ Krepi.Spec.Capabilities.TABLE_GENERATION_MAX) :
-    Krepi.Spec.Capabilities.Handle.slot (handleOf e) = e.slot.toNat ∧
-      Krepi.Spec.Capabilities.Handle.generation (handleOf e) = e.generation.toNat := by
-  have hs := e.slot.toNat_lt
-  unfold Krepi.Spec.Capabilities.TABLE_GENERATION_MAX at h
-  have hn : (handleOf e).toNat = e.generation.toNat * 2 ^ 16 + e.slot.toNat := by
-    unfold handleOf Krepi.Spec.Capabilities.Handle.make Krepi.Spec.Capabilities.HANDLE_SLOTS
-    rw [UInt64.toNat_ofNat_of_lt']
-    show _ < 2 ^ 64
-    omega
-  unfold Krepi.Spec.Capabilities.Handle.slot Krepi.Spec.Capabilities.Handle.generation
-    Krepi.Spec.Capabilities.HANDLE_SLOTS
-  rw [hn]
-  omega
-
-/-- A registration of a running thread whose lookup does not fail is found by
-the lookup of its entry, with its object. -/
-theorem source_found (hw : s.WellFormed) (hs : Settled s) {p : Party} (hr : s.PartyRuns p)
-    {j : Nat} {r : Registration} (hj : j < WAIT_SET_SOURCES)
-    (hx : s.registrationAt p.thread.slot.toNat j = some r)
-    (hn : s.sourceRemoved p r.source = false) :
-    ∃ f, s.caps.lookupFor p.process (handleOf r.source.entry) r.source.kind.use = .ok f ∧
-      f.object = r.source.object := by
-  have hf : ∃ f, s.caps.lookupFor p.process (handleOf r.source.entry) r.source.kind.use =
-      .ok f := by
-    unfold State.sourceRemoved at hn
-    cases h : s.caps.lookupFor p.process (handleOf r.source.entry) r.source.kind.use with
-    | ok f => exact ⟨f, rfl⟩
-    | error e => simp [h, isOk] at hn
-  obtain ⟨f, hf⟩ := hf
-  refine ⟨f, hf, ?_⟩
-  obtain ⟨e, h1, h2, h3, h4, -, -, h7⟩ := lookupFor_ok hf
-  have hsh := (thread_shape hw _).2.2.2.2.2 j r hx
-  simp only [Registration.shaped, Bool.and_eq_true, decide_eq_true_eq] at hsh
-  obtain ⟨g1, g2⟩ := handleOf_parts hsh.2
-  have hpr := hr.2.2.2 j hj
-  rw [hx] at hpr
-  simp only [Option.all_some, Bool.and_eq_true, beq_iff_eq] at hpr
-  have hreg := hs.2.2.2.1 _ (resolveThread_ok (isOk_resolveThread.1 hr.1)).2.1 j hj
-  rw [hx] at hreg
-  simp only [Option.all_some, Bool.and_eq_true] at hreg
-  have hnm := hreg.2
-  unfold State.sourceNamed Krepi.Spec.Capabilities.State.deref? at hnm
-  rw [hpr.1, ← g1, h1] at hnm
-  have hge : e.generation = r.source.entry.generation := UInt64.toNat_inj.1 (h4.trans g2)
-  simp only [Option.all_some, Krepi.Spec.Capabilities.Entry.filled, h3, h2, hpr.2, hge,
-    beq_self_eq_true, Bool.and_self, Bool.not_true, Bool.false_or, Bool.and_eq_true,
-    beq_iff_eq] at hnm
-  rw [h7]
-  exact hnm.2
-
-/-- Two references of live notifications in the same slot are the same. -/
-private theorem resolveNotification_inj {a b : ObjectRef} {i j : Nat}
-    (ha : s.resolveNotification a = .ok i) (hb : s.resolveNotification b = .ok j)
-    (h : a.slot.toNat = b.slot.toNat) : a = b := by
-  have key : ∀ {r : ObjectRef} {i : Nat}, s.resolveNotification r = .ok i →
-      ∃ sl, s.table.slot? .notification r.slot.toNat = some sl ∧
-        s.table.numberNat .notification = r.pool.toNat ∧ sl.generation = r.generation := by
-    intro r i hr
-    unfold State.resolveNotification at hr
-    split at hr
-    · rename_i sl hsl
-      obtain ⟨p, hp, hn, hs, hl⟩ := Krepi.Proofs.Objects.resolve_ok hsl
-      simp only [Krepi.Spec.Objects.Kind.pool?, Option.some.injEq] at hp
-      subst hp
-      simp only [Krepi.Spec.Objects.Slot.liveAt, Bool.and_eq_true, beq_iff_eq] at hl
-      exact ⟨sl, hs, hn, hl.2⟩
-    · cases hr
-  obtain ⟨x, a1, a2, a3⟩ := key ha
-  obtain ⟨y, b1, b2, b3⟩ := key hb
-  rw [h, b1, Option.some.injEq] at a1
-  subst a1
-  have e1 := UInt64.toNat_inj.1 (a2.symm.trans b2)
-  have e2 := UInt32.toNat_inj.1 h
-  have e3 := a3.symm.trans b3
-  cases a; cases b
-  simp only at e1 e2 e3
-  subst e1 e2 e3
-  rfl
-
-/-- The notification slots of a wait set whose sources are of distinct objects
-and whose notifications are live are distinct. -/
-theorem sourceSlots_nodup
-    (h : ∀ j < WAIT_SET_SOURCES, ∀ r, s.registrationAt t j = some r →
-      r.source.kind = .notification →
-        s.resolveNotification r.source.object = .ok r.source.object.slot.toNat)
-    (hd : (positions.filterMap fun p => (s.registrationAt t p).map (·.source.object)).Nodup) :
-    (s.sourceSlots t).Nodup := by
-  unfold State.sourceSlots List.Nodup
-  rw [List.pairwise_filterMap]
-  refine List.Pairwise.imp_of_mem (fun {a b} ha hb hab i hi j hj hij => ?_)
-    (positionsWith_pairwise s t _)
-  obtain ⟨ha1, r, hra, hka⟩ := mem_positionsWith.1 ha
-  obtain ⟨hb1, u, hub, hkb⟩ := mem_positionsWith.1 hb
-  rw [hra, Option.map_some, Option.some.injEq] at hi
-  rw [hub, Option.map_some, Option.some.injEq] at hj
-  have ho := resolveNotification_inj (h a ha1 r hra (by simpa using hka))
-    (h b hb1 u hub (by simpa using hkb)) (hi.trans (hij.trans hj.symm))
-  have : a = b := eq_of_nodup_filterMap (c := r.source.object) hd (mem_positions.2 ha1)
-    (mem_positions.2 hb1) (by rw [hra, Option.map_some]) (by rw [hub, Option.map_some, ho])
-  omega
-
 /-- `blockSources` of a running thread, no source of whose wait set is removed,
 is a step that joins the waiter queue of each notification source. -/
 theorem blockSources_step (hw : s.WellFormed) (hs : Settled s) {p : Party} (hr : s.PartyRuns p)
@@ -509,23 +402,12 @@ theorem blockSources_step (hw : s.WellFormed) (hs : Settled s) {p : Party} (hr :
       s.sourceRemoved p r.source = false) (d : UInt64) :
     BeginStep s (s.blockSources p.thread.slot.toNat d) p.thread.slot.toNat .waitSet none [] d
       (s.sourceSlots p.thread.slot.toNat) [] := by
-  have hl := isOk_resolveThread.1 hr.1
-  have ht := (resolveThread_ok hl).2.1
-  have hlive : ∀ j < WAIT_SET_SOURCES, ∀ r, s.registrationAt p.thread.slot.toNat j = some r →
-      r.source.kind = .notification →
-        s.resolveNotification r.source.object = .ok r.source.object.slot.toNat ∧
-          r.source.object.slot.toNat < s.table.capacity .notification := fun j hj r hx hk => by
-    obtain ⟨f, hf, ho⟩ := source_found hw hs hr hj hx (hn j hj r hx)
-    rw [← ho]
-    exact lookupFor_notification hf (by rw [hk]; rfl)
-  refine beginStep_of_appends hw hs hl hr.2.1 hr.2.2.1 hg ⟨rfl, rfl⟩ (fun _ =>
-    sourceSlots_nodup (fun j hj r hx hk => (hlive j hj r hx hk).1) (hs.2.2.2.2.2.1 _ ht).1) ?_
-    (fun i hi => ?_) (by simp) (by simp [State.blockSources, List.foldl_map])
-  · rw [queuesOf_opened (hw.2.2.1 ▸ ht)]
-    simp
-  · obtain ⟨j, r, hj, hx, hk⟩ := mem_sourceSlots.1 (hi.resolve_right List.not_mem_nil)
-    rw [names_iff] at hk
-    exact hk.2 ▸ (hlive j hj r hx hk.1).2
+  obtain ⟨h1, h2⟩ := sources_live hw hs.2.2.2.1 hs.2.2.2.2.2.1 hr hn
+  refine beginStep_of_appends hw hs (isOk_resolveThread.1 hr.1) hr.2.1 hr.2.2.1 hg ⟨rfl, rfl⟩
+    (fun _ => h1) ?_ (fun i hi => hw.2.1 ▸ h2 i (hi.resolve_right List.not_mem_nil)) (by simp)
+    (by simp [State.blockSources, List.foldl_map])
+  rw [queuesOf_opened (hw.2.2.1 ▸ partyRuns_lt hr)]
+  simp
 
 /-! ## The reads after a step -/
 
@@ -675,10 +557,6 @@ theorem BeginStep.mem_direct (h : BeginStep s s' t k src es d ws ds) {i : Nat} :
 
 /-! ## The invariants -/
 
-/-- The beginning of a wait keeps the state well-formed. -/
-theorem beginStep_wellFormed (h : BeginStep s s' t k src es d ws ds) : s'.WellFormed :=
-  h.wellFormed
-
 /-- Every queue is linked after the step. -/
 theorem BeginStep.linked (hw : s.WellFormed) (hs : Settled s)
     (h : BeginStep s s' t k src es d ws ds) : ∀ q, s'.linked q = true :=
@@ -792,9 +670,8 @@ theorem beginStep_sources (hs : Settled s) (h : BeginStep s s' t k src es d ws d
   have old := hs.2.2.2.2.2.1 x (h.capacity ▸ hx)
   refine ⟨?_, fun hk => ?_⟩
   · have e : (fun p => (s'.registrationAt x p).map (·.source.object)) =
-        fun p => (s.registrationAt x p).map (·.source.object) := funext fun p => by
-      have := congrArg (Option.map Source.object) (h.sources x p)
-      simpa [Option.map_map, Function.comp_def] using this
+        fun p => (s.registrationAt x p).map (·.source.object) :=
+      funext fun p => map_object (h.sources x p)
     rw [e]; exact old.1
   · rw [h.core.sourceSlots, sourceSlots_opened]
     by_cases ex : x = t

@@ -36,9 +36,8 @@ open Krepi.Spec.Objects (ObjectRef)
 open Krepi.Spec.Capabilities (EntryRef Found)
 open Krepi.SpecProperties.Waits
 open Krepi.Proofs.Waits.WaitStateLemmas Krepi.Proofs.Waits.WaitCoreLemmas
-open Krepi.Proofs.Waits.WaitEntryLemmas Krepi.Proofs.Waits.WaitSmallLemmas
-open Krepi.Proofs.Waits.WaitBeginLemmas Krepi.Proofs.Waits.WaitEndLemmas
-open Krepi.Proofs.Waits.WaitStepLemmas
+open Krepi.Proofs.Waits.WaitEntryLemmas Krepi.Proofs.Waits.WaitBeginLemmas
+open Krepi.Proofs.Waits.WaitEndLemmas Krepi.Proofs.Waits.WaitStepLemmas
 
 variable {s s' : State} {e : WriteEntry} {t : ObjectRef} {p : Party} {d now : UInt64}
 

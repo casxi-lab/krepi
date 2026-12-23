@@ -199,13 +199,8 @@ theorem ends_not_begun (h : Ends s s' t r p gone) : ¬ Begun s s' x := fun hx =>
     fun ht => hx.2 ((h.keeps x ht).1.trans hx.1)
 
 /-- An end that clears no registration is an end with its results. -/
-theorem ends_endedWith (h : Ends s s' t r p []) : EndedWith s s' t r := by
-  refine ⟨(ends_ended_iff h).2 rfl, fun j => by simpa using h.sources j, h.results.trans ?_⟩
-  cases ha : accepted s t <;> cases r
-  · rfl
-  · exact writeResults_refused ha _
-  · rfl
-  · exact writeResults_accepted ha _
+theorem ends_endedWith (h : Ends s s' t r p []) : EndedWith s s' t r :=
+  endedWith_of ((ends_ended_iff h).2 rfl) (fun j => by simpa using h.sources j) h.results
 
 /-- The end of a wait keeps the state well-formed and every functional
 invariant. -/
@@ -369,7 +364,7 @@ theorem waitSetWait_step {queued : List Bool} (hw : s.WellFormed) (hs : s.Holds)
   obtain ⟨-, h | ⟨h1, h2, rfl, h4⟩ | ⟨h1, h2, h3, h4, rfl, h6⟩⟩ := waitSetWait_ok h
   · exact .inl h
   · refine .inr (.inl ⟨h1, h2, h4, rfl, quiet_slot (clearPositions_step _
-      (hw.2.2.1 ▸ partyRuns_lt hr) (by rw [hr.2.1]; decide)) (.inl rfl) (.inl rfl) rfl
+      (by rw [hr.2.1]; decide)) (.inl rfl) (.inl rfl) rfl
       fun j => ?_⟩)
     rw [registrationAt_clearPositions]
     by_cases hj : j ∈ (s.checkSources a queued).removed
@@ -413,7 +408,7 @@ theorem expireOne_step (hw : s.WellFormed) (hs : s.Holds)
     (h : s.expireOne now = some (s', o)) :
     ∃ u, Takes s .deadlines u o ∧ due s now u = true ∧ EndStep s s' u
       (some (.only (if (s.waitAt u).kind = .sleep then .success else .timeout))) none [] := by
-  obtain ⟨u, h1, -, h3, h4, -, rfl, rfl⟩ := expireOne_end hw hs h
+  obtain ⟨u, h1, h3, h4, rfl, rfl⟩ := expireOne_end hw hs h
   exact ⟨u, takes_first hw (holds_iff.1 hs).1 (q := .deadlines) h1, by simp [due, h3, h4],
     endWait_step hw (holds_iff.1 hs).1 h3 _ _ _⟩
 
@@ -422,7 +417,7 @@ theorem expireOne_step (hw : s.WellFormed) (hs : s.Holds)
 /-- A thread that waits on an endpoint at a position waits there in the words of
 the properties. -/
 theorem waitsAt_of_some {j : Nat} (h : s.waitsOnEndpoint t ep = some j) : WaitsAt s t ep j := by
-  obtain ⟨hk, -, y, hy, h1, h2⟩ := WaitEntryLemmas.waitsOnEndpoint_some h
+  obtain ⟨hk, -, y, hy, h1, h2⟩ := waitsOnEndpoint_some h
   exact ⟨hk, by simp [hy, h1, h2]⟩
 
 /-- A thread that waits on an endpoint at no position waits at none in the words
@@ -590,14 +585,14 @@ invariant. -/
 theorem waitSetAdd_holds (hw : s.WellFormed) (hs : s.Holds) (h : State.Step .waitSetAdd s s') :
     s'.WellFormed ∧ s'.Holds :=
   have ⟨_, _, _, _, hr, hc, h⟩ := h
-  WaitSmallLemmas.waitSetAdd_holds hw hs hr hc h
+  waitSetAdd_call_holds hw hs hr hc h
 
 /-- `wait_set_remove` keeps the state well-formed and every functional
 invariant. -/
 theorem waitSetRemove_holds (hw : s.WellFormed) (hs : s.Holds)
     (h : State.Step .waitSetRemove s s') : s'.WellFormed ∧ s'.Holds :=
   have ⟨_, _, hr, h⟩ := h
-  WaitSmallLemmas.waitSetRemove_holds hw hs hr h
+  waitSetRemove_call_holds hw hs hr h
 
 /-- `wait_set_wait` keeps the state well-formed and every functional
 invariant. -/
@@ -619,7 +614,7 @@ theorem begin_holds (hw : s.WellFormed) (hs : s.Holds) (h : State.Step .begin s 
 theorem deliver_holds (hw : s.WellFormed) (hs : s.Holds) (h : State.Step .deliver s s') :
     s'.WellFormed ∧ s'.Holds :=
   have ⟨_, h⟩ := h
-  WaitSmallLemmas.deliver_holds hw hs h
+  deliver_call_holds hw hs h
 
 /-- `complete` keeps the state well-formed and every functional invariant. -/
 theorem complete_holds (hw : s.WellFormed) (hs : s.Holds) (h : State.Step .complete s s') :
@@ -658,7 +653,7 @@ theorem drain_holds (hw : s.WellFormed) (hs : s.Holds) (h : State.Step .drain s 
 theorem unpause_holds (hw : s.WellFormed) (hs : s.Holds) (h : State.Step .unpause s s') :
     s'.WellFormed ∧ s'.Holds :=
   have ⟨_, _, _, h⟩ := h
-  WaitSmallLemmas.unpause_holds hw hs h
+  unpause_call_holds hw hs h
 
 /-- `cancel` keeps the state well-formed and every functional invariant. -/
 theorem cancel_holds (hw : s.WellFormed) (hs : s.Holds) (h : State.Step .cancel s s') :
@@ -799,13 +794,9 @@ theorem blockWait_core (s : State) (t : Nat) (f : Found) (d : UInt64) :
 /-- `blockSources` differs from the state in which the wait has begun in links
 and ends of queues alone, on any state. -/
 theorem blockSources_core (s : State) (t : Nat) (d : UInt64) :
-    SameCore (opened s t .waitSet none [] d) (s.blockSources t d) := by
-  have key : ∀ (l : List Nat) (b : State),
-      SameCore b (l.foldl (fun b i => b.append (.waiters i) t) b) := fun l => by
-    induction l with
-    | nil => exact .refl
-    | cons i l ih => exact fun b => (sameCore_append b _ t).trans (ih _)
-  exact (startWait_core ..).trans (key _ _)
+    SameCore (opened s t .waitSet none [] d) (s.blockSources t d) :=
+  (startWait_core ..).trans (foldl_rel (R := SameCore) .refl .trans
+    (f := fun b i => b.append (.waiters i) t) (fun b _ => sameCore_append b _ t) _ _)
 
 /-- No entry but `signal` and `wait` changes a word, on any state. -/
 theorem step_word (h : State.Step e s s') (h1 : e ≠ .signal) (h2 : e ≠ .wait) (i : Nat) :

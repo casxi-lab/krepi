@@ -10,7 +10,7 @@ import Krepi.Proofs.Ipc.IpcStateLemmas
 
 The writes of the entries that change no queue, each with its whole effect
 (`<path>_step`) and the state after it well-formed with every functional
-invariant (`<path>_holds`):
+invariant (`<path>_holds`, for a whole call `<entry>_call_holds`):
 
 - of one thread slot (`SlotStep`): `wait_set_add`, `wait_set_remove`, the
   registrations that `wait_set_wait` clears as it returns at once
@@ -41,15 +41,6 @@ variable {s s' : State} {t : Nat} {y : ThreadSlot} {p : Party}
 
 /-! ## A write of one thread slot that changes no queue -/
 
-/-- States with equal ends and links have equal queues. -/
-theorem queue_congr (hc : s'.threadCapacity = s.threadCapacity) (he : s'.ends = s.ends)
-    (hl : s'.links = s.links) : s'.queue = s.queue := by
-  have key : ∀ q n x, s'.queueFrom q n x = s.queueFrom q n x := fun q n => by
-    induction n with
-    | zero => intro x; rfl
-    | succ n ih => intro x; cases x <;> simp only [State.queueFrom, hl, ih]
-  funext q; simp only [State.queue, key, hc, he]
-
 /-- A write of thread slot `t` alone, which then is `y`, whose record differs
 from the old one in its entries and its pause at most: every queue, the queues
 of every thread and all links are as they were. -/
@@ -66,24 +57,23 @@ structure SlotStep (s s' : State) (t : Nat) (y : ThreadSlot) : Prop where
   links : s'.links = s.links
   queue : s'.queue = s.queue
 
-/-- `modifyThread` that keeps the record but for its entries and its pause, and
-the registrations of a thread that waits on its wait set, changes no queue. -/
-theorem modifyThread_step {f : ThreadSlot → ThreadSlot} (ht : t < s.threads.length)
-    (hw : (f (s.threadAt t)).wait = { s.waitAt t with
-      entries := (f (s.threadAt t)).wait.entries, pause := (f (s.threadAt t)).wait.pause })
-    (hr : (s.waitAt t).kind = .waitSet →
-      (f (s.threadAt t)).registrations = (s.threadAt t).registrations) :
-    SlotStep s (s.modifyThread t f) t (f (s.threadAt t)) := by
-  have hs : (s.modifyThread t f).threadAt t = f (s.threadAt t) := by
-    rw [threadAt_modifyThread, ite_eq_left ⟨rfl, ht⟩]
-  have ho := fun x (hx : x ≠ t) => threadAt_modifyThread_ne s f hx
-  have hs' : (s.modifyThread t f).waitAt t = { s.waitAt t with
-      entries := (f (s.threadAt t)).wait.entries, pause := (f (s.threadAt t)).wait.pause } := by
+/-- A write of thread slot `t` alone, which then is `y`, changes no queue when it
+keeps the record but for its entries and its pause, and the registrations of a
+thread that waits on its wait set. -/
+theorem slotStep_of (hf : s'.caps = s.caps ∧ s'.bounds = s.bounds ∧
+      s'.notifications = s.notifications ∧ s'.deadlines = s.deadlines ∧
+      s'.threads.length = s.threads.length)
+    (hs : s'.threadAt t = y) (ho : ∀ x, x ≠ t → s'.threadAt x = s.threadAt x)
+    (hw : y.wait = { s.waitAt t with entries := y.wait.entries, pause := y.wait.pause })
+    (hr : (s.waitAt t).kind = .waitSet → y.registrations = (s.threadAt t).registrations) :
+    SlotStep s s' t y := by
+  obtain ⟨h1, h2, h3, h4, h5⟩ := hf
+  have hs' : s'.waitAt t = { s.waitAt t with
+      entries := y.wait.entries, pause := y.wait.pause } := by
     rw [State.waitAt, hs]; exact hw
-  have hr' : (s.waitAt t).kind = .waitSet →
-      (s.modifyThread t f).registrationAt t = s.registrationAt t := fun hk => by
+  have hr' : (s.waitAt t).kind = .waitSet → s'.registrationAt t = s.registrationAt t := fun hk => by
     funext j; simp only [State.registrationAt, hs, hr hk]
-  have hl : (s.modifyThread t f).links = s.links := by
+  have hl : s'.links = s.links := by
     funext q x
     by_cases hx : x = t
     · subst hx
@@ -91,24 +81,35 @@ theorem modifyThread_step {f : ThreadSlot → ThreadSlot} (ht : t < s.threads.le
       | waiters i =>
         simp only [State.links, hs']
         by_cases hk : (s.waitAt x).kind = .waitSet
-        · have hp := positionsWith_congr (s := s) (s' := s.modifyThread x f) (t := x)
-            fun j => by rw [hr' hk]
+        · have hp := positionsWith_congr (s := s) (s' := s') (t := x) fun j => by rw [hr' hk]
           simp only [State.positionOf, hp, hr' hk]
         · simp [hk]
       | direct i => simp only [State.links, hs']
       | deadlines => simp only [State.links, hs']
     · exact links_congr (ho x hx) q
-  refine ⟨rfl, rfl, rfl, rfl, (modifyThread_frame s t f).2.2.2.2, hs, ho, hw, ?_, hl,
-    queue_congr rfl (by funext q; cases q <;> rfl) hl⟩
+  refine ⟨h1, h2, h3, h4, h5, hs, ho, hw, ?_, hl,
+    queue_congr (by simp only [State.threadCapacity, State.table, h1])
+      (by funext q; cases q <;> simp only [State.ends, State.notificationAt, h3, h4]) hl⟩
   funext x
   by_cases hx : x = t
   · subst hx
     simp only [State.queuesOf, hs']
     cases hk : (s.waitAt x).kind <;> simp only []
-    rw [sourceSlots_congr (s := s) (s' := s.modifyThread x f) fun j => by rw [hr' hk]]
+    rw [sourceSlots_congr (s := s) (s' := s') fun j => by rw [hr' hk]]
   · exact queuesOf_congr (by simp only [State.waitAt, ho x hx])
       (by simp only [State.waitAt, ho x hx]) (by simp only [State.waitAt, ho x hx])
       fun j => by simp only [State.registrationAt, ho x hx]
+
+/-- `modifyThread` that keeps the record but for its entries and its pause, and
+the registrations of a thread that waits on its wait set, changes no queue. -/
+theorem modifyThread_step {f : ThreadSlot → ThreadSlot} (ht : t < s.threads.length)
+    (hw : (f (s.threadAt t)).wait = { s.waitAt t with
+      entries := (f (s.threadAt t)).wait.entries, pause := (f (s.threadAt t)).wait.pause })
+    (hr : (s.waitAt t).kind = .waitSet →
+      (f (s.threadAt t)).registrations = (s.threadAt t).registrations) :
+    SlotStep s (s.modifyThread t f) t (f (s.threadAt t)) :=
+  slotStep_of (modifyThread_frame s t f) (by rw [threadAt_modifyThread, ite_eq_left ⟨rfl, ht⟩])
+    (fun _ => threadAt_modifyThread_ne s f) hw hr
 
 /-- The fields of every record that a write of one slot keeps: all but the
 entries and the pause. -/
@@ -249,10 +250,6 @@ theorem SlotStep.holds_of_sub (h : SlotStep s s' t y) (hw : s.WellFormed) (hs : 
 
 /-! ## The registrations -/
 
-/-- The thread of a party that runs has a slot. -/
-theorem partyRuns_lt (hp : s.PartyRuns p) : p.thread.slot.toNat < s.threadCapacity :=
-  (resolveThread_ok (isOk_resolveThread.1 hp.1)).2.1
-
 /-- The source that `check_source` gives names the object and the kind of its
 capability, and its entry is of the table of the caller's process, at a
 generation that a handle holds. -/
@@ -286,7 +283,7 @@ theorem waitSetAdd_step {k : UInt64} {x : Source} (hw : s.WellFormed) (hp : s.Pa
 
 /-- `wait_set_add` of a source that `check_source` gave keeps the state
 well-formed and the functional invariants. -/
-theorem waitSetAdd_holds {k hd : UInt64} {x : Source} (hw : s.WellFormed) (hs : s.Holds)
+theorem waitSetAdd_call_holds {k hd : UInt64} {x : Source} (hw : s.WellFormed) (hs : s.Holds)
     (hp : s.PartyRuns p) (hx : s.checkSource p k hd = .ok x) (h : s.waitSetAdd p k x = .ok s') :
     s'.WellFormed ∧ s'.Holds := by
   obtain ⟨hk, -, hne, -⟩ := waitSetAdd_ok h
@@ -330,8 +327,8 @@ theorem waitSetRemove_step {k : UInt64} (hw : s.WellFormed) (hp : s.PartyRuns p)
 
 /-- `wait_set_remove` keeps the state well-formed and the functional
 invariants. -/
-theorem waitSetRemove_holds {k : UInt64} (hw : s.WellFormed) (hs : s.Holds) (hp : s.PartyRuns p)
-    (h : s.waitSetRemove p k = .ok s') : s'.WellFormed ∧ s'.Holds := by
+theorem waitSetRemove_call_holds {k : UInt64} (hw : s.WellFormed) (hs : s.Holds)
+    (hp : s.PartyRuns p) (h : s.waitSetRemove p k = .ok s') : s'.WellFormed ∧ s'.Holds := by
   have hsh := thread_shape hw p.thread.slot.toNat
   refine (waitSetRemove_step hw hp h).holds_of_sub hw hs (Or.inl hp.2.1) (Or.inr rfl) hsh.1
     (by rw [List.length_set]; exact hsh.2.2.2.2.1) (fun j r hj => ?_) (partyRuns_lt hp)
@@ -340,70 +337,28 @@ theorem waitSetRemove_holds {k : UInt64} (hw : s.WellFormed) (hs : s.Holds) (hp 
   · cases hj
   · exact hj
 
-/-- The registrations after `clearPositions`. -/
-theorem registrationAt_clearPositions (s : State) (t : Nat) (l : List Nat) (x j : Nat) :
-    (s.clearPositions t l).registrationAt x j =
-      if x = t ∧ j ∈ l then none else s.registrationAt x j := by
-  induction l generalizing s with
-  | nil => simp [State.clearPositions]
-  | cons k l ih =>
-    have h1 : (s.setRegistration t k none).registrationAt x j =
-        if x = t ∧ j = k then none else s.registrationAt x j := by
-      rw [registrationAt_setRegistration]
-      by_cases hc : x = t ∧ j = k
-      · obtain ⟨rfl, rfl⟩ := hc
-        cases hr : s.registrationAt x j with
-        | none => simp
-        | some r => simp [lt_of_registration hr]
-      · rw [ite_eq_right hc, ite_eq_right fun h => hc ⟨h.1, h.2.1⟩]
-    have h2 : (s.clearPositions t (k :: l)) = (s.setRegistration t k none).clearPositions t l := rfl
-    rw [h2, ih, h1]
-    by_cases hx : x = t <;> by_cases hj : j = k <;> by_cases hm : j ∈ l <;> simp [hx, hj, hm]
-
-/-- `clearPositions` as one write of the slot of its thread. -/
-theorem clearPositions_eq (s : State) (t : Nat) (l : List Nat) (ht : t < s.threads.length) :
-    s.clearPositions t l = s.modifyThread t fun x =>
-      { x with registrations := l.foldl (fun rs j => rs.set j none) x.registrations } := by
-  induction l generalizing s with
-  | nil =>
-    have : s.threads.set t (s.threadAt t) = s.threads := by
-      rw [State.threadAt, List.getD_eq_getElem?_getD, List.getElem?_eq_getElem ht,
-        Option.getD_some, List.set_getElem_self]
-    simp only [State.clearPositions, State.modifyThread, List.foldl_nil, this]
-  | cons k l ih =>
-    have h2 : (s.clearPositions t (k :: l)) = (s.setRegistration t k none).clearPositions t l := rfl
-    rw [h2, ih _ (by rw [(setRegistration_frame s t k none).2.2.2.2]; exact ht)]
-    have h3 : (s.setRegistration t k none).threadAt t = { s.threadAt t with
-        registrations := (s.threadAt t).registrations.set k none } := by
-      rw [State.setRegistration, threadAt_modifyThread, ite_eq_left ⟨rfl, ht⟩]
-    simp only [State.modifyThread, h3]
-    simp only [State.setRegistration, State.modifyThread, List.set_set, List.foldl_cons]
-
-/-- `clearPositions` for a thread that does not wait on its wait set writes its
-slot alone, with those positions free (`registrationAt_clearPositions`). -/
-theorem clearPositions_step (l : List Nat) (ht : t < s.threads.length)
-    (hk : (s.waitAt t).kind ≠ .waitSet) :
+/-- `clearPositions` for a thread that does not wait on its wait set writes the
+registrations of its slot alone (`registrationAt_clearPositions`). -/
+theorem clearPositions_step (l : List Nat) (hk : (s.waitAt t).kind ≠ .waitSet) :
     SlotStep s (s.clearPositions t l) t { s.threadAt t with
-      registrations := l.foldl (fun rs j => rs.set j none) (s.threadAt t).registrations } := by
-  rw [clearPositions_eq s t l ht]
-  exact modifyThread_step ht rfl fun h => absurd h hk
+      registrations := ((s.clearPositions t l).threadAt t).registrations } := by
+  have key : ∀ a b : ThreadSlot, a.wait = b.wait → a.context = b.context →
+      a.results = b.results → a = { b with registrations := a.registrations } := by
+    intro a b h1 h2 h3; cases a; cases b; simp_all
+  obtain ⟨hf, h⟩ := clearPositions_reads l s rfl
+  obtain ⟨-, h1, h2, h3, -⟩ := h t
+  exact slotStep_of hf (key _ _ h1 h2 h3) (fun x => (h x).1) rfl fun hw => absurd hw hk
 
 /-- `clearPositions` for a thread without a wait keeps the state well-formed and
 the functional invariants. -/
 theorem clearPositions_holds (l : List Nat) (hw : s.WellFormed) (hs : s.Holds)
     (ht : t < s.threadCapacity) (hk : (s.waitAt t).kind = .none) :
     (s.clearPositions t l).WellFormed ∧ (s.clearPositions t l).Holds := by
-  have h := clearPositions_step (s := s) (t := t) l (hw.2.2.1 ▸ ht) (by simp [hk])
   have hsh := thread_shape hw t
-  have hlen : ∀ (l : List Nat) (rs : List (Option Registration)),
-      (l.foldl (fun rs j => rs.set j none) rs).length = rs.length := fun l => by
-    induction l with
-    | nil => exact fun _ => rfl
-    | cons k l ih => intro rs; rw [List.foldl_cons, ih, List.length_set]
-  refine h.holds_of_sub hw hs (Or.inl hk) (Or.inr rfl) hsh.1 ((hlen l _).trans hsh.2.2.2.2.1)
-    (fun j r hj => ?_) ht
+  refine (clearPositions_step l (by simp [hk])).holds_of_sub hw hs (Or.inl hk) (Or.inr rfl) hsh.1
+    (((clearPositions_reads l s rfl).2 t).2.2.2.2.1.trans hsh.2.2.2.2.1) (fun j r hj => ?_) ht
   have h1 := registrationAt_clearPositions s t l t j
-  rw [State.registrationAt, h.slot, hj] at h1
+  rw [show (s.clearPositions t l).registrationAt t j = some r from hj] at h1
   split at h1
   · cases h1
   · exact h1.symm
@@ -419,7 +374,7 @@ theorem deliver_step {c : ObjectRef} (hw : s.WellFormed) (h : s.deliver c = .ok 
   exact modifyThread_step (hw.2.2.1 ▸ (resolveThread_ok hr).2.1) rfl fun _ => rfl
 
 /-- `deliver` keeps the state well-formed and the functional invariants. -/
-theorem deliver_holds {c : ObjectRef} (hw : s.WellFormed) (hs : s.Holds)
+theorem deliver_call_holds {c : ObjectRef} (hw : s.WellFormed) (hs : s.Holds)
     (h : s.deliver c = .ok s') : s'.WellFormed ∧ s'.Holds := by
   obtain ⟨hr, hk, -⟩ := deliver_ok h
   have ht := (resolveThread_ok hr).2.1
@@ -450,7 +405,7 @@ theorem clearPause_holds (hw : s.WellFormed) (hs : s.Holds) (hp : (s.waitAt t).p
     (fun j r hj => hj) (hw.2.2.1 ▸ ht)
 
 /-- `unpause` keeps the state well-formed and the functional invariants. -/
-theorem unpause_holds {c : ObjectRef} {e : EntryRef} {r : Option ObjectRef} (hw : s.WellFormed)
+theorem unpause_call_holds {c : ObjectRef} {e : EntryRef} {r : Option ObjectRef} (hw : s.WellFormed)
     (hs : s.Holds) (h : s.unpause c e = .ok (s', r)) : s'.WellFormed ∧ s'.Holds := by
   obtain ⟨-, ⟨hp, rfl, -⟩ | ⟨-, rfl, -⟩⟩ := unpause_ok h
   · exact clearPause_holds hw hs (by simp [hp])
@@ -492,14 +447,6 @@ theorem takeWord_step (s : State) (i : Nat) :
     · rename_i h
       rw [notificationAt_of_le (Nat.le_of_not_lt fun hi => h ⟨rfl, hi⟩)]; rfl
   · rw [ite_eq_right fun h => hj h.1]
-
-/-- Taking the word of a notification keeps the state well-formed and the
-functional invariants. -/
-theorem takeWord_holds (i : Nat) (hw : s.WellFormed) (hs : s.Holds) :
-    (s.modifyNotification i fun n => { n with word := 0 }).WellFormed ∧
-      (s.modifyNotification i fun n => { n with word := 0 }).Holds :=
-  (takeWord_step s i).holds hw (holds_iff.1 hs).1 (fun j hj _ => (holds_iff.1 hs).2 j hj)
-    (Or.inr rfl)
 
 /-- The bits of a signal are in the word of its notification alone. -/
 theorem addBits_step {i : Nat} (bits : UInt64) (hi : i < s.notifications.length) :

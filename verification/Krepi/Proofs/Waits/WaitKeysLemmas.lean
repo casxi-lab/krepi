@@ -2,7 +2,6 @@ module
 
 public import Krepi.SpecProperties.Waits.Properties
 import Mathlib.Util.CountHeartbeats
-import Krepi.Proofs.Objects.TableLemmas
 public import Krepi.Proofs.Waits.WaitQueueLemmas
 import Krepi.Proofs.Waits.WaitEntryLemmas
 
@@ -145,8 +144,7 @@ theorem sameOutside_leaveQueues (hw : s.WellFormed) (hs : Settled s) (t : Nat) :
     (fun s q h _ ht => ⟨⟨_, (h.unlink ht).1⟩, sameOutside_unlink s q t⟩)
     (fun _ _ q h h' ht e => unlinkKeys_congr (h.chain q) (e ▸ h'.chain q) ht)
     (List.mem_cons_self ..) (s.queuesOf t) s (chained_of_settled hw hs)
-    (queuesOf_nodup fun hk =>
-      (hs.2.2.2.2.2.1 t (hw.2.2.1 ▸ lt_of_kind (by rw [hk]; simp))).2 hk)
+    (nodup_of_settled hw hs t)
     fun q hq => ⟨hq, mem_queue_of_settled hw hs hq, fun _ hk =>
       List.mem_cons_of_mem _ (List.mem_flatMap.2 ⟨q, hq, hk⟩)⟩
 
@@ -295,126 +293,6 @@ theorem sameOutside_blockSources (hw : s.WellFormed) (hs : Settled s) (d : UInt6
   rw [List.foldl_map, List.flatMap_map] at h
   exact h
 
-/-! ## The sources of a wait set that its caller finds live -/
-
-section Sources
-
-open Krepi.Spec.Capabilities (Handle.slot Handle.generation TABLE_GENERATION_MAX)
-
-/-- The handle of an entry holds its slot and its generation. -/
-theorem handleOf_parts {e : EntryRef} (h : e.generation.toNat ≤ TABLE_GENERATION_MAX) :
-    Handle.slot (handleOf e) = e.slot.toNat ∧
-      Handle.generation (handleOf e) = e.generation.toNat := by
-  have hs : e.slot.toNat < 65536 := e.slot.toNat_lt
-  have hg : e.generation.toNat ≤ 281474976710655 := h
-  have he : (handleOf e).toNat = e.generation.toNat * 65536 + e.slot.toNat :=
-    UInt64.toNat_ofNat_of_lt' (Nat.lt_of_lt_of_le (m := 18446744073709551616) (by
-      change e.generation.toNat * 65536 + e.slot.toNat < _
-      omega) (by decide))
-  constructor
-  · change (handleOf e).toNat % 65536 = _
-    omega
-  · change (handleOf e).toNat / 65536 = _
-    omega
-
-/-- Two references of notifications that resolve to one slot are equal. -/
-theorem resolveNotification_inj {r r' : ObjectRef} {i : Nat}
-    (h : s.resolveNotification r = .ok i) (h' : s.resolveNotification r' = .ok i) : r = r' := by
-  have key : ∀ {x : ObjectRef}, s.resolveNotification x = .ok i → x.slot.toNat = i ∧
-      s.table.numberNat .notification = x.pool.toNat ∧ ∃ y,
-        s.table.slot? .notification i = some y ∧ y.generation = x.generation := fun {x} hx => by
-    have hi := (resolveNotification_ok hx).1
-    subst hi
-    unfold State.resolveNotification at hx
-    split at hx
-    · rename_i y hy
-      obtain ⟨p, hp, hn, hy, hl⟩ := Krepi.Proofs.Objects.resolve_ok hy
-      simp only [Krepi.Spec.Objects.Kind.pool?, Option.some.injEq] at hp
-      subst hp
-      simp only [Krepi.Spec.Objects.Slot.liveAt, Bool.and_eq_true, beq_iff_eq] at hl
-      exact ⟨rfl, hn, y, hy, hl.2⟩
-    · exact absurd hx (by simp)
-  obtain ⟨h1, h2, y, h3, h4⟩ := key h
-  obtain ⟨g1, g2, y', g3, g4⟩ := key h'
-  rw [h3, Option.some.injEq] at g3
-  subst g3
-  cases r
-  cases r'
-  simp only [Krepi.Spec.Objects.ObjectRef.mk.injEq]
-  exact ⟨UInt64.toNat_inj.1 (h2.symm.trans g2), UInt32.toNat_inj.1 (h1.trans g1.symm),
-    h4.symm.trans g4⟩
-
-/-- A registration of a notification whose capability passes its lookup names a
-live notification. -/
-theorem source_live (hw : s.WellFormed) (hs : Settled s) {p : Party} (hp : s.PartyRuns p)
-    {i : Nat} (hi : i < WAIT_SET_SOURCES) {r : Registration}
-    (hr : s.registrationAt p.thread.slot.toNat i = some r) (hk : r.source.kind = .notification)
-    (hl : s.sourceRemoved p r.source = false) :
-    s.resolveNotification r.source.object = .ok r.source.object.slot.toNat := by
-  have ht : p.thread.slot.toNat < s.threadCapacity := hw.2.2.1 ▸ (lt_of_registration hr).1
-  have hpr := hp.2.2.2 i hi
-  have hreg := hs.2.2.2.1 _ ht i hi
-  have hsh := (thread_shape hw p.thread.slot.toNat).2.2.2.2.2 i r hr
-  rw [hr] at hpr hreg
-  simp only [Option.all_some, Bool.and_eq_true, beq_iff_eq] at hpr hreg
-  simp only [Registration.shaped, Bool.and_eq_true, decide_eq_true_eq] at hsh
-  obtain ⟨g1, g2⟩ := handleOf_parts hsh.2
-  obtain ⟨f, hf⟩ := sourceRemoved_eq_false.1 hl
-  obtain ⟨e, h1, h2, h3, h4, -, -, h7⟩ := lookupFor_ok hf
-  have hn := (lookupFor_notification hf (by rw [hk]; rfl)).1
-  have hsn := hreg.2
-  unfold State.sourceNamed Krepi.Spec.Capabilities.State.deref? at hsn
-  rw [hpr.1, ← g1, h1] at hsn
-  have hfe : e.filled = true := by simp [Krepi.Spec.Capabilities.Entry.filled, h3]
-  have hge : e.generation = r.source.entry.generation := UInt64.toNat_inj.1 (h4.trans g2)
-  have ho : e.object = r.source.object := by
-    simp only [Option.all_some, hfe, h2, hpr.2, hge, beq_self_eq_true, Bool.and_self,
-      Bool.not_true, Bool.false_or, Bool.and_eq_true, beq_iff_eq] at hsn
-    exact hsn.2
-  rw [h7] at hn
-  rwa [ho] at hn
-
-/-- When the caller of `wait_set_wait` finds no source removed, its notification
-sources are on distinct slots of the pool. -/
-theorem sources_live (hw : s.WellFormed) (hs : Settled s) {p : Party} (hp : s.PartyRuns p)
-    (hl : ∀ i < WAIT_SET_SOURCES, ∀ r, s.registrationAt p.thread.slot.toNat i = some r →
-      s.sourceRemoved p r.source = false) :
-    (s.sourceSlots p.thread.slot.toNat).Nodup ∧
-      ∀ i ∈ s.sourceSlots p.thread.slot.toNat, i < s.notifications.length := by
-  have key : ∀ i < WAIT_SET_SOURCES, ∀ r, s.registrationAt p.thread.slot.toNat i = some r →
-      r.source.kind = .notification →
-        s.resolveNotification r.source.object = .ok r.source.object.slot.toNat :=
-    fun i hi r h hk => source_live hw hs hp hi h hk (hl i hi r h)
-  have hlt := (resolveThread_ok (isOk_resolveThread.1 hp.1)).2.1
-  constructor
-  · have hd : ((s.positionsWith p.thread.slot.toNat (·.kind == .notification)).filterMap fun i =>
-        (s.registrationAt p.thread.slot.toNat i).map (·.source.object)).Nodup :=
-      (hs.2.2.2.2.2.1 _ hlt).1.sublist (List.filter_sublist.filterMap _)
-    have hm : s.sourceSlots p.thread.slot.toNat =
-        ((s.positionsWith p.thread.slot.toNat (·.kind == .notification)).filterMap fun i =>
-          (s.registrationAt p.thread.slot.toNat i).map (·.source.object)).map (·.slot.toNat) := by
-      rw [List.map_filterMap]
-      refine congrArg (List.filterMap · _) (funext fun i => ?_)
-      cases s.registrationAt p.thread.slot.toNat i <;> rfl
-    have hres : ∀ x ∈ (s.positionsWith p.thread.slot.toNat (·.kind == .notification)).filterMap
-        (fun i => (s.registrationAt p.thread.slot.toNat i).map (·.source.object)),
-        s.resolveNotification x = .ok x.slot.toNat := fun x hx => by
-      obtain ⟨i, hi, hx⟩ := List.mem_filterMap.1 hx
-      obtain ⟨hi, r, hr, hk⟩ := mem_positionsWith.1 hi
-      rw [hr, Option.map_some, Option.some.injEq] at hx
-      subst hx
-      exact key i hi r hr (by simpa using hk)
-    rw [hm]
-    exact List.pairwise_map.2 (hd.imp_of_mem fun ha hb hab he =>
-      hab (resolveNotification_inj (hres _ ha) (he ▸ hres _ hb)))
-  · intro i hi
-    obtain ⟨x, r, hx, hr, hn⟩ := mem_sourceSlots.1 hi
-    obtain ⟨hk, rfl⟩ := names_iff.1 hn
-    rw [hw.2.1]
-    exact (resolveNotification_ok (key x hx r hr hk)).2
-
-end Sources
-
 /-! ## The entries -/
 
 section Entries
@@ -447,17 +325,12 @@ theorem signal_within {target : SignalTarget} {bits : UInt64} {r : Option Object
     exact sameOutside_signalEnd hw hs i bits u _
   · exact sameOutside_modifyNotification s _ (List.mem_cons_self ..)
 
-omit hs in
-/-- The slot of a thread that runs is one of the thread slots. -/
-theorem partyRuns_lt (hr : s.PartyRuns p) : p.thread.slot.toNat < s.threads.length :=
-  hw.2.2.1 ▸ (resolveThread_ok (isOk_resolveThread.1 hr.1)).2.1
-
 /-- `wait` writes within its keys. -/
 theorem wait_within {hd : UInt64} {r : WaitReturn} (hr : s.PartyRuns p)
     (h : s.wait p hd d now = .ok (s', r)) :
     State.SameOutside (s.waitKeys p hd d now) s s' := by
   obtain ⟨f, hf, -, hi, hp⟩ := wait_ok h
-  have hlt := partyRuns_lt hw hr
+  have hlt : p.thread.slot.toNat < s.threads.length := hw.2.2.1 ▸ partyRuns_lt hr
   rw [← hw.2.1] at hi
   rcases hp with ⟨-, rfl, -⟩ | ⟨hp, -, rfl, rfl⟩ | ⟨-, -, -, rfl, rfl⟩
   · exact sameOutside_refl _ _
@@ -474,7 +347,7 @@ theorem wait_within {hd : UInt64} {r : WaitReturn} (hr : s.PartyRuns p)
 /-- `sleep` writes within its keys. -/
 theorem sleep_within {r : WaitReturn} (hr : s.PartyRuns p) (h : s.sleep p d now = .ok (s', r)) :
     State.SameOutside (s.sleepKeys p d now) s s' := by
-  have hlt := partyRuns_lt hw hr
+  have hlt : p.thread.slot.toNat < s.threads.length := hw.2.2.1 ▸ partyRuns_lt hr
   rcases sleep_ok h with ⟨-, rfl, -⟩ | ⟨-, -, rfl, rfl⟩
   · exact sameOutside_refl _ _
   · simp only [State.sleepKeys, h]
@@ -485,7 +358,7 @@ theorem sleep_within {r : WaitReturn} (hr : s.PartyRuns p) (h : s.sleep p d now 
 theorem waitSetWait_within {queued : List Bool} {r : WaitReturn} (hr : s.PartyRuns p)
     (h : s.waitSetWait p d queued now = .ok (s', r)) :
     State.SameOutside (s.waitSetWaitKeys p d queued now) s s' := by
-  have hlt := partyRuns_lt hw hr
+  have hlt : p.thread.slot.toNat < s.threads.length := hw.2.2.1 ▸ partyRuns_lt hr
   rcases (waitSetWait_ok h).2 with ⟨-, rfl, -⟩ | ⟨-, -, rfl, rfl⟩ | ⟨-, -, hl, -, rfl, rfl⟩
   · exact sameOutside_refl _ _
   · simp only [State.waitSetWaitKeys, h]
@@ -494,7 +367,7 @@ theorem waitSetWait_within {queued : List Bool} {r : WaitReturn} (hr : s.PartyRu
       rw [List.isEmpty_iff.1 he]
       exact sameOutside_refl _ _
     · exact sameOutside_clearPositions _ (List.mem_singleton_self _) _
-  · obtain ⟨h1, h2⟩ := sources_live hw hs hr fun i hi r h => (hl i hi r h).1
+  · obtain ⟨h1, h2⟩ := sources_live hw hs.2.2.2.1 hs.2.2.2.2.2.1 hr fun i hi r h => (hl i hi r h).1
     simp only [State.waitSetWaitKeys, h]
     exact sameOutside_blockSources hw hs d hlt hr.2.1 h1 h2
 

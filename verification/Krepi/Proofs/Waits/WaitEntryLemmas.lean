@@ -31,7 +31,7 @@ namespace Krepi.Proofs.Waits.WaitEntryLemmas
 
 open Krepi.Spec.Waits
 open Krepi.Spec.Objects (ObjectRef)
-open Krepi.Spec.Capabilities (EntryRef Found)
+open Krepi.Spec.Capabilities (EntryRef)
 open Krepi.Proofs.BudgetLedger (exc_bind_ok exc_pure_ok exc_mapError_ok exc_throw_bind_ne)
 open Krepi.Proofs.Waits.WaitStateLemmas Krepi.Proofs.Waits.WaitQueueLemmas
 
@@ -212,13 +212,6 @@ theorem waitSetRemove_ok {k : UInt64} (h : s.waitSetRemove p k = .ok s') :
   exact ⟨Nat.lt_of_not_le h1, Option.ne_none_iff_exists'.1 (by simpa using h2),
     (exc_pure_ok.1 h).symm⟩
 
-/-- A source is not removed exactly when the lookup of its capability
-succeeds. -/
-theorem sourceRemoved_eq_false {x : Source} : s.sourceRemoved p x = false ↔
-    ∃ f, s.caps.lookupFor p.process (handleOf x.entry) x.kind.use = .ok f := by
-  unfold State.sourceRemoved
-  cases s.caps.lookupFor p.process (handleOf x.entry) x.kind.use <;> simp [isOk]
-
 /-- An empty report of a wait set names no position as removed or ready: the
 capability of every source is found, the word of a notification is 0 and no
 call is queued on an endpoint. -/
@@ -355,40 +348,6 @@ theorem complete_ok {g : UInt64} {o : Outcome} {r : Option ObjectRef}
     exact Or.inr ⟨by simpa using hp, h.1.symm, h.2.symm⟩
 
 /-! ## `source_ready` and `drain` -/
-
-/-- A thread that waits on its wait set with an endpoint registered: the
-position registers it. -/
-theorem waitsOnEndpoint_some {i j : Nat} {ep : ObjectRef} (h : s.waitsOnEndpoint i ep = some j) :
-    (s.waitAt i).kind = .waitSet ∧ j < WAIT_SET_SOURCES ∧
-      ∃ r, s.registrationAt i j = some r ∧ r.source.kind = .endpoint ∧ r.source.object = ep := by
-  unfold State.waitsOnEndpoint at h
-  split at h
-  · rename_i hk
-    obtain ⟨hj, r, hr, hx⟩ := mem_positionsWith.1 (List.mem_of_head? h)
-    simp only [Bool.and_eq_true, beq_iff_eq] at hx
-    exact ⟨by simpa using hk, hj, r, hr, hx⟩
-  · cases h
-
-/-- A thread without a position for an endpoint: it does not wait on its wait
-set, or no position registers the endpoint. -/
-theorem waitsOnEndpoint_none {i : Nat} {ep : ObjectRef} : s.waitsOnEndpoint i ep = none ↔
-    ((s.waitAt i).kind = .waitSet → ∀ j < WAIT_SET_SOURCES, ∀ r, s.registrationAt i j = some r →
-      ¬(r.source.kind = .endpoint ∧ r.source.object = ep)) := by
-  unfold State.waitsOnEndpoint
-  by_cases hk : (s.waitAt i).kind = .waitSet
-  · simp only [hk, beq_self_eq_true, ↓reduceIte, List.head?_eq_none_iff, true_imp_iff]
-    constructor
-    · intro h j hj r hr hx
-      have : j ∈ s.positionsWith i (fun x => x.kind == .endpoint && x.object == ep) :=
-        mem_positionsWith.2 ⟨hj, r, hr, by simp [hx.1, hx.2]⟩
-      rw [h] at this
-      cases this
-    · intro h
-      refine List.eq_nil_iff_forall_not_mem.2 fun j hj => ?_
-      obtain ⟨hj, r, hr, hx⟩ := mem_positionsWith.1 hj
-      simp only [Bool.and_eq_true, beq_iff_eq] at hx
-      exact h j hj r hr hx
-  · simp [hk]
 
 /-- `source_ready`: the bound thread is live; its wait on its wait set with the
 endpoint registered ends with that position ready, and otherwise nothing
@@ -548,29 +507,20 @@ theorem expireOne_ok {r : Option ObjectRef} (h : s.expireOne now = some (s', r))
       | ok a => simpa [Except.toOption] using h
     · cases h
 
-/-- The first thread of a queue of a chained state is in it, and a queue
-without one is empty. -/
-theorem first_eq (h : Chained s) (q : Queue) : (s.ends q).first = (s.queue q).head? := by
-  rw [(h.chain q).ends]
-
 /-- One transaction of the expiry on a well-formed state where the invariants
 hold: the wait of the first thread of the deadline table ends, a sleep with
 success and every other wait with `Timeout`, and its thread is given. -/
 theorem expireOne_end {r : Option ObjectRef} (hw : s.WellFormed) (hs : s.Holds)
     (h : s.expireOne now = some (s', r)) :
-    ∃ u, s.deadlines.first = some u ∧ u < s.threadCapacity ∧ (s.waitAt u).kind ≠ .none ∧
-      passed (s.waitAt u).deadline now = true ∧ s.resolveThread (s.threadRef u) = .ok u ∧
+    ∃ u, s.deadlines.first = some u ∧ (s.waitAt u).kind ≠ .none ∧
+      passed (s.waitAt u).deadline now = true ∧
       s' = s.endWait u (some (.only (if (s.waitAt u).kind = .sleep then .success else .timeout)))
         none [] ∧ r = some (s.threadRef u) := by
   obtain ⟨u, hf, hp, hc⟩ := expireOne_ok h
-  have hch := chained_of_settled hw (holds_iff.1 hs).1
-  have hq : u ∈ s.queue .deadlines := List.mem_of_head? ((first_eq hch .deadlines).symm.trans hf)
-  have hk := kind_of_mem_queuesOf (hch.member _ u hq)
-  have hu := hch.lt hq
-  have hm := hs.2.2.2.2.1 u hu
-  simp only [State.kindMatches, Bool.or_eq_true, beq_iff_eq, hk, false_or, Bool.and_eq_true] at hm
-  refine ⟨u, hf, hu, hk, hp, resolveThread_threadRef hu hm.1.1, ?_⟩
-  have hsl := threadRef_slot hu
+  have hs0 := (holds_iff.1 hs).1
+  have hk := kind_of_mem_queuesOf ((first_of_settled hw hs0 .deadlines).2 u hf)
+  have hsl := (resolve_of_pending hw hs0 hk).2
+  refine ⟨u, hf, hk, hp, ?_⟩
   rcases complete_ok hc with ⟨-, ⟨-, h1, h2⟩ | ⟨h1, -⟩⟩
   · rw [hsl] at h1
     by_cases hz : (s.waitAt u).kind = .sleep <;>
