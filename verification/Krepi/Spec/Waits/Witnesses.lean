@@ -30,9 +30,11 @@ input. The two variants of the specification that reject every input or accept
 every input are refuted by `notAlwaysRejecting` and `notAlwaysSucceeding`. The
 last group witnesses the forms of the effects that the contract tells apart:
 the winner of a signal and what it does to the word, the two sets of a report,
-the order of the expiry and of a drain, and the completions that write no
-result or give no thread. A bound thread that is not live is among them and not
-among the rejections, since `drain` gives none for it. Each witness is proved
+the sources that a call finds removed and those that a completion reports ready
+beside its event, the order of the expiry and of a drain, the drain of an
+endpoint, and the completions that write no result or give no thread. A bound
+thread that is not live is among them and not among the rejections, since
+`drain` gives none for it. Each witness is proved
 by `decide +kernel`.
 
 The inputs start from `base`: the threads A, B, C and D in thread slots 0 to
@@ -49,7 +51,7 @@ component that succeed, or change one of them in the way that its docstring
 says, some into states that no sequence of entries makes but that the entries
 take: a generation of $2^{64} - 1$, a saved context that `validate` refuses, a
 capability marked for revocation or the source of a pending move, and a
-released notification. Handles are written `<slot>@<g>` in the docstrings.
+released notification or endpoint. Handles are written `<slot>@<g>` in the docstrings.
 -/
 
 @[expose] public section
@@ -216,15 +218,14 @@ source of a pending move into D[3]. -/
 def moving (s : State) (p i : Nat) : State :=
   withEntry s p i fun e => { e with moving := ref 3 3 }
 
-/-- The state with N0 released, as the destruction of its owner releases it:
-the capabilities to it stay until they are deleted. -/
-def released (s : State) : State :=
+/-- The state with the object `r` of slot 0 of the pool `p` released, N0 by
+default, as the destruction of its owner releases it: the capabilities to it
+stay until they are deleted. -/
+def released (s : State) (p : Pool := .notification) (r : ObjectRef := N0) : State :=
   let t := s.caps.objects
-  match (t.slot? .notification 0).map fun x =>
-      ObjectTable.releaseCopy .notification N0 x (t.counts .notification) with
+  match (t.slot? p 0).map fun x => ObjectTable.releaseCopy p r x (t.counts p) with
   | some (.ok (x, c)) =>
-    { s with caps := { s.caps with
-      objects := (t.setSlot .notification 0 x).setCounts .notification c } }
+    { s with caps := { s.caps with objects := (t.setSlot p 0 x).setCounts p c } }
   | _ => s
 
 /-- `base` after a signal of N0 with the bits 5. -/
@@ -260,6 +261,13 @@ from 2; then A waits on its wait set of `aSources` from 3. -/
 def mixedQueue : State :=
   let s := after ((add aSources pC 0 H0).waitSetWait pC 0 [] 1)
   after ((after (s.wait pB H0 0 2)).waitSetWait pA 0 [] 3)
+
+/-- C waits on its wait set with N1 at position 0 from 1, and then A on that of
+`aSources` with N1 at position 0; a signal of N1 with the bits 4 has completed C
+and left the word, and A keeps waiting. -/
+def besideWord : State :=
+  let s := after ((add (add aSources pA 0 H1) pC 0 H1).waitSetWait pC 0 [] 1)
+  after ((after (s.waitSetWait pA 0 [] 2)).signal (.reference N1) 4)
 
 /-! ## Successes -/
 
@@ -297,11 +305,15 @@ theorem checkSourceOk :
       base.checkSource pA 3 H2 = .ok ⟨.endpoint, E, ref 0 2⟩ := by
   decide +kernel
 
-/-- `wait_set_add` of A of N0 at position 3: registered there, in no queue. -/
+/-- `wait_set_add` of A of N0 at position 3: registered there, in no queue. And,
+while position 1 registers N0, of a later notification of its slot at position 0:
+another object, so no duplicate. -/
 theorem waitSetAddOk :
     okWith (base.waitSetAdd pA 3 ⟨.notification, N0, ref 0 0⟩) (fun s =>
       s.registrationAt 0 3 == some ⟨⟨.notification, N0, ref 0 0⟩, .none⟩ &&
-        s.queue (.waiters 0) == []) = true := by
+        s.queue (.waiters 0) == []) = true ∧
+      okWith (aSources.waitSetAdd pA 0 ⟨.notification, STALE_N0, ref 0 0⟩) (fun s =>
+        (s.registrationAt 0 0).isSome && (s.registrationAt 0 1).isSome) = true := by
   decide +kernel
 
 /-- `wait_set_remove` of A at position 1: N0 removed, E kept. -/
@@ -342,11 +354,15 @@ theorem deliverOk :
   decide +kernel
 
 /-- `complete` of A's wait on N0 at the generation 1 with `Timeout`: it gives A,
-whose result is `Timeout`, out of the queues of N0. -/
+whose result is `Timeout`, out of the queues of N0. And of A's call with success:
+its result has the five values that the composer passes. -/
 theorem completeOk :
     okWith (aWaits.complete A 1 .timeout) (fun (s, r) =>
       r == some A && (s.threadAt 0).results == some ⟨.six, ⟨.timeout, .none⟩⟩ &&
-        (s.waitAt 0).kind == .none && s.notificationAt 0 == .cleared) = true := by
+        (s.waitAt 0).kind == .none && s.notificationAt 0 == .cleared) = true ∧
+      okWith (aCalls.complete A 1 (.success (.registers 1 2 3 4 5))) (fun (s, r) =>
+        r == some A && (s.threadAt 0).results ==
+          some ⟨.six, ⟨.success, .registers 1 2 3 4 5⟩⟩) = true := by
   decide +kernel
 
 /-- `first_deadline` with the deadlines 7, 5 and 7: C's sleep until 5, with its
@@ -544,9 +560,11 @@ theorem waitSetAddDuplicateSource :
     errOf (aSources.waitSetAdd pA 0 ⟨.notification, N0, ref 0 0⟩) = some .duplicateSource := by
   decide +kernel
 
-/-- `wait_set_add` of N1 at position 1, which registers N0. -/
+/-- `wait_set_add` at position 1, which registers N0, of N1 and of N0 itself,
+which no other position registers. -/
 theorem waitSetAddPositionOccupied :
-    errOf (aSources.waitSetAdd pA 1 ⟨.notification, N1, ref 0 1⟩) = some .positionOccupied := by
+    errOf (aSources.waitSetAdd pA 1 ⟨.notification, N1, ref 0 1⟩) = some .positionOccupied ∧
+      errOf (aSources.waitSetAdd pA 1 ⟨.notification, N0, ref 0 0⟩) = some .positionOccupied := by
   decide +kernel
 
 /-- `wait_set_remove` at position 4, which holds no registration either. -/
@@ -779,11 +797,11 @@ theorem notAlwaysRejecting :
     (∃ s : State, ∃ t v, s.cancel t = .ok v) :=
   ⟨⟨_, _, _, exists_of_okWith signalOk⟩, ⟨_, _, _, _, _, exists_of_okWith waitOk⟩,
     ⟨_, _, _, _, exists_of_okWith sleepOk⟩, ⟨_, _, _, _, _, checkSourceOk.1⟩,
-    ⟨_, _, _, _, exists_of_okWith waitSetAddOk⟩, ⟨_, _, _, exists_of_okWith waitSetRemoveOk⟩,
+    ⟨_, _, _, _, exists_of_okWith waitSetAddOk.1⟩, ⟨_, _, _, exists_of_okWith waitSetRemoveOk⟩,
     ⟨aSources, pA, E, by rw [sourcesOk]; decide⟩,
     ⟨_, _, _, _, _, exists_of_okWith waitSetWaitOk⟩,
     ⟨_, _, _, _, _, _, _, _, exists_of_okWith beginOk⟩, ⟨_, _, exists_of_okWith deliverOk⟩,
-    ⟨_, _, _, _, exists_of_okWith completeOk⟩, ⟨_, _, firstDeadlineOk⟩,
+    ⟨_, _, _, _, exists_of_okWith completeOk.1⟩, ⟨_, _, firstDeadlineOk⟩,
     ⟨_, _, _, exists_of_okWith sourceReadyOk⟩, ⟨_, _, exists_of_okWith drainOk⟩,
     ⟨_, _, _, _, revokedOk⟩, ⟨_, _, _, exists_of_okWith unpauseOk⟩,
     ⟨_, _, exists_of_okWith cancelOk⟩⟩
@@ -928,6 +946,52 @@ theorem drainMixedOrder :
         [some ⟨.six, ⟨.success, .report ⟨[], [1]⟩⟩⟩, some ⟨.six, ⟨.peerClosed, .none⟩⟩,
           some ⟨.six, ⟨.success, .report ⟨[], [0]⟩⟩⟩] ∧
       s3.1.registrationAt 0 1 = none ∧ s3.1.registrationAt 2 0 = none := by
+  decide +kernel
+
+/-- `drain` of E with its bound thread A, which waits on its wait set: it gives A,
+whose report has the position of E removed and whose registration of E alone is
+cleared; a second call gives none. -/
+theorem drainEndpointOk :
+    okWith (aSet.drain (.endpoint E A)) (fun (s, r) =>
+      r == some A && (s.threadAt 0).results == some ⟨.six, ⟨.success, .report ⟨[], [2]⟩⟩⟩ &&
+        (s.waitAt 0).kind == .none && s.registrationAt 0 2 == none &&
+        (s.registrationAt 0 1).isSome && s.queue (.waiters 0) == [] &&
+        s.drain (.endpoint E A) == .ok (s, none)) = true := by
+  decide +kernel
+
+/-- After the release of E, `sources` of A gives none at its position, and
+`wait_set_wait` reports that position removed, without reading the answer
+there, and clears its registration. -/
+theorem sourcesReleasedGivesNone :
+    let s := released aSources .endpoint E
+    s.sources pA = [none, none, none, none] ∧
+      okWith (s.waitSetWait pA 0 [false, false, true, false] 1) (fun (s', r) =>
+        r == .results ⟨.success, .report ⟨[], [2]⟩⟩ && s'.registrationAt 0 2 == none &&
+          (s'.registrationAt 0 1).isSome) = true := by
+  decide +kernel
+
+/-- `wait_set_wait` of A with the capability of N0 marked for revocation: that
+position is reported removed. -/
+theorem waitSetWaitMarkedRemoved :
+    okWith ((marked aSources 0 0).waitSetWait pA 0 [] 1) (fun (s, r) =>
+      r == .results ⟨.success, .report ⟨[], [1]⟩⟩ && s.registrationAt 0 1 == none) = true := by
+  decide +kernel
+
+/-- A waits on its wait set beside the word 4 of N1 (`besideWord`). Each event of
+another source that ends its wait reports position 0, that of N1, ready beside
+its own: a signal of N0, a call queued on E, the drains of N0 and of E, and a
+revocation of the capability of N0. The drain of N1 itself reports position 0
+removed and not ready. -/
+theorem reportNamesOtherReady :
+    (besideWord.waitAt 0).kind = .waitSet ∧
+      [besideWord.signal (.reference N0) 1, besideWord.sourceReady E A,
+          besideWord.drain (.notification N0), besideWord.drain (.endpoint E A),
+          besideWord.complete A 1 (.revoked (ref 0 0) [1]),
+          besideWord.drain (.notification N1)].map
+        (fun r => ((after r).threadAt 0).results.map (·.results)) =
+        [some ⟨.success, .report ⟨[0, 1], []⟩⟩, some ⟨.success, .report ⟨[0, 2], []⟩⟩,
+          some ⟨.success, .report ⟨[0], [1]⟩⟩, some ⟨.success, .report ⟨[0], [2]⟩⟩,
+          some ⟨.success, .report ⟨[0], [1]⟩⟩, some ⟨.success, .report ⟨[], [0]⟩⟩] := by
   decide +kernel
 
 /-- `drain` of E with A at generation 2, a bound thread that is not live: none,

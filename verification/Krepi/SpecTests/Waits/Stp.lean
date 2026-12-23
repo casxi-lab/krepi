@@ -110,6 +110,9 @@ def kl (i : Nat) (t : UInt64) : Step := fun s => (kill s i t).map (·.1)
 /-- The release of the notification of slot `n`. -/
 def rl (n : Nat) : Step := fun s => (releaseNotification s (NR n)).map (·.1)
 
+/-- The release of the endpoint of slot `n`, at `t`. -/
+def re (n : Nat) (t : UInt64) : Step := fun s => (releaseEndpoint s (ER n) t).map (·.1)
+
 /-- A capability to the notification of slot `n` with `rt` in slot `j` of the
 table of `i`. -/
 def ins (i j n rt : Nat) : Step := fun s => (install s i j .notification (NR n) rt).map (·.1)
@@ -343,16 +346,16 @@ def RegistrationsAccepted : Prop :=
 /-- **WAIT-R06, rejected.** Criterion: "each of these refusals": the position 4
 of an addition and of a removal is `InvalidPosition`; N2 at a second position,
 through another capability, `DuplicateSource`; an occupied position
-`PositionOccupied`; the removal of a free one `PositionEmpty`; and T's
-registration of E, bound to U, through a capability with RECEIVE
-`NotReceiver`. -/
+`PositionOccupied`, for E and for N2 itself, which no other position registers;
+the removal of a free one `PositionEmpty`; and T's registration of E, bound to U,
+through a capability with RECEIVE `NotReceiver`. -/
 def RegistrationsRejected : Prop :=
   (addSourceBy F U 4 (h 0 1)).map (·.2) = .error (.waits .invalidPosition) ∧
     (removeSourceBy F U 4).map (·.2) = .error (.waits .invalidPosition) ∧
     obs F [ins U 8 1 2, ad U 0 0] (fun s => ret (addSourceBy s U 1 (h 8 1))) =
       .error (.waits .duplicateSource) ∧
-    obs F [ad U 0 0] (fun s => ret (addSourceBy s U 0 (h 1 1))) =
-      .error (.waits .positionOccupied) ∧
+    [0, 1].map (fun j => obs F [ad U 0 0] (fun s => ret (addSourceBy s U 0 (h j 1)))) =
+      List.replicate 2 (.error (.waits .positionOccupied)) ∧
     obs F [ad U 0 0] (fun s => ret (removeSourceBy s U 1)) = .error (.waits .positionEmpty) ∧
     obs F [fun s => (install s T 8 .endpoint (ER 0) 2).map (·.1)]
         (fun s => ret (addSourceBy s T 0 (h 8 1))) = .error (.ipc .notReceiver)
@@ -365,7 +368,10 @@ after which a wait takes the word": with N3 released and N0 signalled before it,
 T0's wait on `SET` reports position 0 ready and 3 removed, clears 3 alone, and
 the next one reports 0 alone; a call that T3 has queued on E0 makes position 1
 ready; N3 released during the wait is reported removed; and after the report of
-a signal of 4 a wait takes the bits 4. -/
+a signal of 4 a wait takes the bits 4. E0 released before the wait is none of the
+endpoints of `sources`, and position 1 is reported removed and cleared; and so is
+N1 at position 1, registered through a copy of a capability of T1 whose revocation
+is pending. -/
 def ReportsAccepted : Prop :=
   obs F4 (SET ++ [rl 3, ks 0 1])
       (fun s => (waitSetWaitBy s T0 0 2).map fun (s', r) => (r, regs T0 s', word 0 s')) =
@@ -378,7 +384,14 @@ def ReportsAccepted : Prop :=
       .ok (report [] [3], [some (NR 0), some (ER 0), none, none], .ready) ∧
     obs F4 (SET ++ [sw T0 0 1, ks 0 4])
         (fun s => (waitBy s T0 (h 0 1) 0 3).map fun (s', r) => (res T0 s', r)) =
-      .ok (report [0] [], .results ⟨.success, .bits 4⟩)
+      .ok (report [0] [], .results ⟨.success, .bits 4⟩) ∧
+    obs F4 (SET ++ [re 0 1]) (fun s => (waitSetWaitBy s T0 0 2).map fun (s', r) =>
+        (s.waits.sources (party s T0), r, regs T0 s')) =
+      .ok (List.replicate 4 none, .results ⟨.success, .report ⟨[], [1]⟩⟩,
+        [some (NR 0), none, none, some (NR 3)]) ∧
+    obs F4 [ins T1 8 1 15, sd T1 2 T0, ad T0 0 0, ad T0 1 8, rv T1 1]
+        (fun s => ret (waitSetWaitBy s T0 0 2)) =
+      .ok (.results ⟨.success, .report ⟨[], [1]⟩⟩)
 
 /-- **WAIT-R07, rejected.** "A wait set without a registration is refused", with
 `EmptyWaitSet`; and a wait whose deadline has passed, when it is made or while
@@ -485,8 +498,9 @@ def paused (i : Nat) (s : Joint) : Paused := ⟨res i s, (s.waits.waitAt i).paus
 /-- **WAIT-R10, accepted.** Criterion: "for each kind of wait, the settlement,
 the pause and its end at its step hold": the pending transition ends T0's wait
 as revoked and T2's with position 1 reported removed, each paused; the step
-that removes the two copies makes both ready with their results; and a call
-through a copy of a capability to E1 ends and pauses in the same way. -/
+that removes the two copies makes both ready with their results; a call through
+a copy of a capability to E1 ends and pauses in the same way; and so does T0's
+receive on E0 through a copy, which the next step makes ready. -/
 def RevocationsAccepted : Prop :=
   [T0, T2].map (fun i => obs F4 REVOKED (get (paused i))) =
       [.ok ⟨only .revoked, some (cap T0 8), .blocked⟩,
@@ -496,7 +510,11 @@ def RevocationsAccepted : Prop :=
       [.ok ⟨only .revoked, none, .ready⟩, .ok ⟨report [] [1], none, .ready⟩] ∧
     obs F4 [fun s => (install s T1 8 .endpoint (ER 1) 13).map (·.1), sd T1 1 T0,
         fun s => (callBy s T0 (h 8 1) 1 2 0 1).map (·.1), rv T1 2] (get (paused T0)) =
-      .ok ⟨only .revoked, some (cap T0 8), .blocked⟩
+      .ok ⟨only .revoked, some (cap T0 8), .blocked⟩ ∧
+    [[rv T1 2], [rv T1 2, rv T1 3]].map (fun l => obs F4 ([
+        fun s => (install s T1 8 .endpoint (ER 0) 15).map (·.1), sd T1 2 T0,
+        fun s => (receiveBy s T0 (h 8 1) 0 1).map (·.1)] ++ l) (get (paused T0))) =
+      [.ok ⟨only .revoked, some (cap T0 8), .blocked⟩, .ok ⟨only .revoked, none, .ready⟩]
 
 /-- **WAIT-R10, rejected.** Only "every wait through a capability of its subtree
 settles": T3's wait on N1, through a capability outside the subtree, stays
@@ -514,19 +532,26 @@ def RevocationsRejected : Prop :=
 and wait-set waiters in mixed order completes them in the order of
 registration": the release of N3 with the waiters of `QUEUE` ends the waits of
 T0, T2 and T1 in this order, T0's with position 3 reported removed and the
-direct ones with `PeerClosed`. -/
+direct ones with `PeerClosed`. The release of E0 ends the wait of T0, its bound
+thread, on `SET`: position 1 is reported removed and alone cleared, and T0 is
+ready. -/
 def ReleasesAccepted : Prop :=
   obs F4 QUEUE (fun s => ret (releaseNotification s (NR 3))) = .ok [T0, T2, T1] ∧
     obs F4 (QUEUE ++ [rl 3]) (get fun s => (res T0 s, res T2 s, res T1 s)) =
-      .ok (report [] [3], only .peerClosed, only .peerClosed)
+      .ok (report [] [3], only .peerClosed, only .peerClosed) ∧
+    obs F4 (SET ++ [sw T0 0 1]) (fun s => (releaseEndpoint s (ER 0) 2).map fun (s', ts) =>
+        (ts, res T0 s', regs T0 s', run T0 s')) =
+      .ok ([T0], report [] [1], [some (NR 0), none, none, some (NR 3)], .ready)
 
-/-- **WAIT-R11, rejected.** A drain of N without a waiter gives none and changes
-nothing; and "after its release a capability to it fails its lookup, and its word
+/-- **WAIT-R11, rejected.** A drain of N without a waiter, and one of E whose
+bound thread U waits on a wait set without it, give none and change nothing;
+and "after its release a capability to it fails its lookup, and its word
 is cleared": after the release of N with the word 1, a signal and a wait through
 T's capability and a signal by the reference are `StaleReference`, and the word
 is 0. -/
 def ReleasesRejected : Prop :=
   obs F [ks 0 1] (kept (·.drain (.notification (NR 0)))) = .ok (true, none) ∧
+    obs F [ad U 0 0, sw U 0 1] (kept (·.drain (.endpoint (ER 0) (TR U)))) = .ok (true, none) ∧
     obs F [ks 0 1, rl 0] (fun s => ret (signalBy s T (h 0 1) 1 2)) =
       .error (.waits .staleReference) ∧
     obs F [ks 0 1, rl 0] (fun s => ret (waitBy s T (h 0 1) 0 2)) =
