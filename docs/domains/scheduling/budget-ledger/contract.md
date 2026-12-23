@@ -94,7 +94,7 @@ of the lifecycle component.
 | `Ledger::new`, with the value types `ledger::Parameters` and `ledger::LedgerError` | Function that writes nothing but the ledger it returns, host-testable | The boot wiring of each board crate, once for each CPU that it starts, with the platform parameters of the board and the value of `CNTFRQ_EL0`, before any entry from EL0 | None | [Classes](#classes), [Replenishment](#replenishment) |
 | `ledger::admit` | Write entry on the copies of a write set, host-testable | The module `creation` (planned), in the write set that occupies the thread slot of a new process, with the [admission](../scheduler/contract.md#admission) of the scheduler, whose checks it makes with those of this entry in the order of errors; the boot of the root, [`creation::boot_root`](../../objects-capabilities/creation/contract.md#the-boot-of-the-root), once, for the root's thread | None | [Admission and release](#admission-and-release), [Budget records](#budget-records) |
 | `ledger::release` | Write entry on the copies of a write set, host-testable | The module `lifecycle` (planned), in the write set that reaps a process and releases its thread slot | None | [Admission and release](#admission-and-release) |
-| `ledger::charge` | Write entry on the copies of a write set, host-testable | The [scheduler](../scheduler/contract.md#entry-points), when the dispatch of the current thread stops, by its preemption, yield, block or removal, and when `requeue` charges the current dispatch up to a change of its context or of the record of the owner of its context, with the start of the dispatch or its last charge and the owner of its context | None | [Charging and debt](#charging-and-debt), [CPU time](#cpu-time) |
+| `ledger::charge` | Write entry on the copies of a write set, host-testable | The tests. The [scheduler](../scheduler/contract.md#entry-points) makes this charge through `ledger::charge_if` ([Extractability](#extractability)), when the dispatch of the current thread stops, by its preemption, yield, block or removal, and when `requeue` charges the current dispatch up to a change of its context or of the record of the owner of its context, with the start of the dispatch or its last charge and the owner of its context | None | [Charging and debt](#charging-and-debt), [CPU time](#cpu-time) |
 | `ledger::replenish` | Write entry on the copies of a write set, host-testable | The write entries of this page, for each record and class ledger that they change, before they change it; and the tests. The scheduler needs no call of its own, since `available` gives the credit as brought up to date | None | [Replenishment](#replenishment) |
 | `ledger::lend` | Write entry on the copies of a write set, host-testable | The module `ipc` (planned), when a call is delivered to its receiver, in `ipc::call` and `ipc::receive` | None | [Lending](#lending) |
 | `ledger::withdraw` | Write entry on the copies of a write set, host-testable | The module `ipc` (planned), when a call ends for any reason, in `ipc::reply`, `ipc::settle`, `ipc::reply_deleted` and `ipc::drain_step`, for its receiver and each thread downstream of it, at most `MAX_LOAN_DEPTH` in one transition | None | [Lending](#lending) |
@@ -151,6 +151,18 @@ module defines no callback: the stop of a dispatch, the delivery and end of
 a call, the creation and the reap of a process are composed by the
 scheduler and by `ipc`, `creation` and `lifecycle`, and each entry of this
 page gives only the checks and the writes of its own part.
+
+Two functions of `ledger.rs` that other modules call are no entries, and no
+roots of the target. `ledger::charge_if` takes a `ledger::Charge`, the
+thread that ran, the owner of the context of its dispatch and the start of
+the interval, or none: for a charge it has the checks, the writes and the
+items of `charge`, and for none it stages one key, which its caller gives
+and stages in any case, and writes nothing. The scheduler charges only the
+outcomes whose checks pass, so this function lets it hold no branch while it
+holds the object table. `ledger::check_loan_depth` resolves a lender and
+makes the check of `lend` on the depth of a new loan (`LoanDepth`), without
+a borrower and without a write: the module `ipc` (planned) is to make it
+among the checks of a delivery.
 
 The ledger of each CPU is in the per-CPU record of the architecture crate.
 Finding the record of the executing CPU and masking its
@@ -883,7 +895,11 @@ the paths of the objects and context modules did. `Ledger::commit` and
 `Ledger::discard`, which the composers call with the commit and the discard
 of their buffers and which no entry reaches, have rows of their own, and so
 do the four functions of `copies.rs` that only they reach, `commit`,
-`write_back`, `discard` and `forget`. An entry that a later contract adds
+`write_back`, `discard` and `forget`. `charge_if` and `check_loan_depth`,
+with the functions of `charging.rs` and `lending.rs` that only they reach,
+have rows as well: no root of the target reaches them, and the refinement
+proof of the target `ipc`, whose entries are to reach both, carries them.
+An entry that a later contract adds
 to the ledger beyond the entries of this page is an open obligation of the
 contract that adds it, carried by the proof of object lifetimes, waits and
 sequential composition, by release 0.2. The entries receive the ledger of
@@ -903,6 +919,12 @@ for that record, and the lending of the ledger is the row below.
 | `kernel/src/ledger/copies.rs#write_back` | `code` | - | The proof of object lifetimes, waits and sequential composition | `0.2` |
 | `kernel/src/ledger/copies.rs#discard` | `code` | - | The proof of object lifetimes, waits and sequential composition | `0.2` |
 | `kernel/src/ledger/copies.rs#forget` | `code` | - | The proof of object lifetimes, waits and sequential composition | `0.2` |
+| `kernel/src/ledger.rs#charge_if` | `code` | - | The refinement proof of the target ipc | `0.1` |
+| `kernel/src/ledger/charging.rs#references` | `code` | - | The refinement proof of the target ipc | `0.1` |
+| `kernel/src/ledger/charging.rs#keys` | `code` | - | The refinement proof of the target ipc | `0.1` |
+| `kernel/src/ledger/charging.rs#charge_if` | `code` | - | The refinement proof of the target ipc | `0.1` |
+| `kernel/src/ledger.rs#check_loan_depth` | `code` | - | The refinement proof of the target ipc | `0.1` |
+| `kernel/src/ledger/lending.rs#check_loan_depth` | `code` | - | The refinement proof of the target ipc | `0.1` |
 | `kernel/arch/src/percpu.rs#Cpu::ledger_mut` | `code` | - | The proof of the SMP primitives and of the concurrency backend | `0.2` |
 
 ## Legacy test vectors

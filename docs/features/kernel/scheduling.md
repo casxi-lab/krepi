@@ -76,12 +76,12 @@ for each CPU, which the per-CPU record of the architecture crate holds; no
 entry is an operation of the ABI. When a thread blocks and when its wait
 completes belongs to the waits component and IPC, when a loan is made and
 withdrawn to IPC, and the creation and the reap of a process to the
-modules that compose the admission and the release, none of which exists
-yet. Each board gives the platform parameters of the ledger and the
-scheduler and installs the per-CPU record at boot, before any entry from
-EL0, and the test composition `scheduling_rig` of the core composes the
-entries for a test image of QEMU virt, which schedules threads at EL0 by
-their budgets under the timer of the board. So the status is
+modules that compose the admission and the release, none of which
+composes the entries yet. Each board gives the platform parameters of the
+ledger and the scheduler and installs the per-CPU record at boot, before
+any entry from EL0, and the test composition `scheduling_rig` of the core
+composes the entries for a test image of QEMU virt, which schedules threads
+at EL0 by their budgets under the timer of the board. So the status is
 `implemented` for the ledger, the scheduler and the per-CPU record; their
 composition in production belongs to the features of the modules that
 compose them.
@@ -110,6 +110,9 @@ Its entries are those of the component's
 - `Ledger::commit` and `Ledger::discard`: the write-back and the drop of
   the copies that the write entries change, which the composer calls with
   the commit and the discard of its write-set buffer.
+- `ledger::charge_if`: the charge of `ledger::charge`, or none, through
+  which the scheduler charges a stop; and `ledger::check_loan_depth`: the
+  check that `lend` makes of the depth of a loan, without one.
 
 `Ledger::new`, `Parameters`, `Ledger`, `LedgerError` and the constant
 `MAX_THREADS` are `pub`, for the boot wiring; every other item is
@@ -433,10 +436,9 @@ runs H with the deadline 17.
   composers exist.
 - **One exception to the subset.** The entries hold no branch: they
   resolve, read the ledger, stage their keys and pass values to a
-  submodule. Two functions call an entry of the ledger, which takes the
-  object table, under a branch or in a loop: the walk of a run queue and
-  the charge of a stop. The pinned tools reject such a function, and the
-  scheduler has no proof target yet
+  submodule. The walk of a run queue calls an entry of the ledger, which
+  takes the object table, in a loop. The pinned tools reject such a
+  function, and the scheduler has no proof target yet
   ([extractability](../../domains/scheduling/scheduler/contract.md#extractability)).
 
 ## References
@@ -587,9 +589,9 @@ runs H with the deadline 17.
 ## Limitations
 
 - No production module composes the entries of the ledger and the
-  scheduler: dispatch, the waits, IPC, the creation and the reap of a
-  process are not implemented, and only the test composition composes them,
-  for one test image, with a spawn that differs from the creation contract.
+  scheduler: dispatch, IPC, the creation and the reap of a process are not
+  implemented, and only the test composition composes them, for one test
+  image, with a spawn that differs from the creation contract.
 - The default images install the per-CPU record but run no thread at EL0
   and do not arm the timer by the scheduler.
 - The record table holds 256 records, one for each thread slot of a thread
