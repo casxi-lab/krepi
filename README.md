@@ -21,7 +21,7 @@ space, with only the capabilities that the system grants them.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset=".github/assets/architecture-dark.svg">
-  <img alt="The layers of krepi. At EL0, planned: the root, the system services, the device drivers and the applications, which reach the kernel through system calls, IPC, notifications and shared pages, all authorized. At EL1, the kernel: the provable core, whose items are each to refine a Lean specification (the refinement of fdt, page_tables, objects and context proved under the premises of their proof paths; ledger with a proved specification and code whose refinement is not proved yet; scheduler with code tested on the host and no specification yet; capabilities with a proved specification and no code; the others planned), returns write plans to the architecture crate, which carries them out on the hardware; the board crates pass board values to the core. The architecture and board code, with its assembly, unsafe and MMIO, is tested and listed as open obligations. Below: the Raspberry Pi 5 and QEMU virt." src=".github/assets/architecture.svg" width="840">
+  <img alt="The layers of krepi. At EL0, planned: the root, the system services, the device drivers and the applications, which reach the kernel through system calls, IPC, notifications and shared pages, all authorized. At EL1, the kernel: the provable core, whose items are each to refine a Lean specification (the refinement of fdt, page_tables, objects and context proved under the premises of their proof paths; ledger and capabilities, each with a proved specification and code whose refinement is not proved yet; scheduler with code tested on the host and no specification yet; the others planned), returns write plans to the architecture crate, which carries them out on the hardware; the board crates pass board values to the core. The architecture and board code, with its assembly, unsafe and MMIO, is tested and listed as open obligations. Below: the Raspberry Pi 5 and QEMU virt." src=".github/assets/architecture.svg" width="840">
 </picture>
 
 krepi is at an early stage, and it is not a verified kernel. It boots on
@@ -131,14 +131,14 @@ What boots today:
 
 - **QEMU virt.** The default image starts at EL1, reads the device tree,
   builds the boot memory map and the kernel page tables, turns the MMU on,
-  builds the kernel object table and echoes its serial input. On every
-  pull request, CI boots it together with test images that exercise
-  exceptions, cache and TLB maintenance, the kernel memory and the object
-  table.
+  builds the capability tables and the object table and echoes its serial
+  input. On every pull request, CI boots it together with test images that
+  exercise exceptions, cache and TLB maintenance, the kernel memory, the
+  object table and the capabilities of a process.
 - **Raspberry Pi 5.** The default image, entered by the firmware at EL2,
   drops to EL1, reads the device tree that the firmware hands over, turns
-  the MMU and the caches on, takes a timer interrupt, builds the object
-  table and echoes its serial input on UART10.
+  the MMU and the caches on, takes a timer interrupt, builds the capability
+  tables and the object table and echoes its serial input on UART10.
 - **EL0 on QEMU virt.** Test images run processes of a test harness at
   EL0, each in an address space of its own, through the kernel's entry
   from EL0 and return to it.
@@ -155,9 +155,10 @@ Where each component stands:
 | Saved user context (`context`) | A thread's saved user context and its validation before each return to EL0 | The code refines its specification under the premises of its [proof path](docs/domains/boot-platform/context/proof.md) |
 | Budget ledger (`ledger`) | The accounting of scheduling budgets | Specification and its properties proved; code written and tested on the host, its refinement not proved yet |
 | Scheduler (`scheduler`) | The run queues of a CPU, the choice of the next thread and the end of its dispatch | Requirements and contract written; code written and tested on the host, no specification yet |
+| Capabilities (`capabilities`) | The capability table of each process: lookup, derivation, revocation and transfer | Specification and its properties proved; code written and tested on the host and on QEMU virt, its refinement not proved yet |
 | Boot, architecture and board code | Cold entry, exception vectors, caches and TLBs, the MMU, drivers | Tested on QEMU and on the Pi 5; not proved |
 | Address spaces (`address_space`) | ASIDs, the boot bundle and the root plan, the entry from EL0 and the return to it | Tested on the host and on QEMU virt; not proved |
-| Capabilities, IPC, waits, VM, process creation and lifecycle, system-call dispatch | The rest of the kernel's mechanisms | Requirements and contracts written; no code yet |
+| IPC, waits, VM, process creation and lifecycle, system-call dispatch | The rest of the kernel's mechanisms | Requirements and contracts written; no code yet |
 | Loader validation and the kernel root | The kernel's validation of a program image that the EL0 loader loaded; the state that the entries of the core share | Planned |
 
 All code outside the four proved targets is unverified. Each privileged
@@ -179,7 +180,8 @@ casxi-sim-check
 ```
 
 In a later run of the QEMU boot suite, the test image of the object table
-reports where it placed each pool of kernel objects, then checks the table:
+reports where it placed each pool of kernel objects and the capability
+tables, then checks both and uses the capabilities of one process:
 
 ```text
 CASXI_TEST image=object-table
@@ -188,10 +190,19 @@ CASXI_ALLOCATION name=threads pages=4 start=0x0000000040104000 end=0x00000000401
 CASXI_ALLOCATION name=endpoints pages=4 start=0x0000000040108000 end=0x000000004010c000
 CASXI_ALLOCATION name=notifications pages=4 start=0x000000004010c000 end=0x0000000040110000
 CASXI_ALLOCATION name=device-grants pages=1 start=0x0000000040110000 end=0x0000000040111000
-CASXI_ALLOCATION name=capability-tables pages=2944 start=0x000000004029a000 end=0x0000000040e1a000
+CASXI_ALLOCATION name=capability-tables pages=2944 start=0x00000000402ae000 end=0x0000000040e2e000
 CASXI_ALLOCATION name=region-tables pages=64 start=0x0000000040111000 end=0x0000000040151000
 CASXI_ALLOCATION name=write-sets pages=12 start=0x0000000040151000 end=0x000000004015d000
+CASXI_CHECK name=capability-tables failures=0x0000000000000000
 CASXI_CHECK name=object-table failures=0x0000000000000000
+CASXI_CHECK name=first-capability failures=0x0000000000000000
+CASXI_CHECK name=forged-handle failures=0x0000000000000000
+CASXI_CHECK name=out-of-range-handle failures=0x0000000000000000
+CASXI_CHECK name=stale-handle failures=0x0000000000000000
+CASXI_CHECK name=revocation-steps failures=0x0000000000000000
+CASXI_CHECK name=revocation-order failures=0x0000000000000000
+CASXI_CHECK name=revocation-end failures=0x0000000000000000
+CASXI_CHECK name=stack-depth failures=0x0000000000000000
 CASXI_RESUMED
 ```
 

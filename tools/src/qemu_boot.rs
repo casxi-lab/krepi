@@ -85,8 +85,9 @@
 //! The case `object-table` boots the test image that runs the boot wirings
 //! of memory and of the object table with the default capacity record of
 //! the board three times. Each transcript must hold the start record, the
-//! eight allocation records, the self-check `object-table` with no failure
-//! and `CASXI_RESUMED`, and the three must be identical byte for byte. The
+//! eight allocation records, the ten self-checks of the tables, of the
+//! capabilities of a process and of the stack with no failure and
+//! `CASXI_RESUMED`, and the three must be identical byte for byte. The
 //! pages and the ranges of the allocations must be those that the suite
 //! computes from the objects contract for the record, the runner's RAM, the
 //! link symbols of the ELF file and the size of the dumped tree: each
@@ -828,11 +829,22 @@ pub const CASES: [Case; 22] = [
     },
     Case {
         name: "object-table",
-        criterion: "Three cold boots of the test image that runs the boot wirings of the board with the default capacity record give identical transcripts, whose eight allocation records hold the pages and the physical ranges that the objects contract gives for the record, each allocation carved in its order at the lowest free pages of the runner's RAM, and whose self-check holds that the object table was built on them",
+        criterion: "Three cold boots of the test image that runs the boot wirings of the board with the default capacity record give identical transcripts, whose eight allocation records hold the pages and the physical ranges that the objects contract gives for the record, each allocation carved in its order at the lowest free pages of the runner's RAM, and whose self-checks hold that the capability tables and the object table were built on them, that a process holds its first capability, that forged, out-of-range and stale handles are refused, that a revocation withdraws a chain of ten derived capabilities in four calls from its end, and that the stack stayed within 48 KiB",
         image: Image::Test("object-table"),
         machine: Machine::Virt,
         runs: RUNS,
-        judgment: Judgment::ObjectTable(End::Resumed(&["object-table"])),
+        judgment: Judgment::ObjectTable(End::Resumed(&[
+            "capability-tables",
+            "object-table",
+            "first-capability",
+            "forged-handle",
+            "out-of-range-handle",
+            "stale-handle",
+            "revocation-steps",
+            "revocation-order",
+            "revocation-end",
+            "stack-depth",
+        ])),
     },
     Case {
         name: "object-table-too-large",

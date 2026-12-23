@@ -115,7 +115,8 @@ mod image {
                 endpoints: slots::<ObjectSlot>(endpoints, record.endpoints)?,
                 notifications: slots::<ObjectSlot>(notifications, record.notifications)?,
                 device_grants: slots::<ObjectSlot>(grants, record.device_grants)?,
-                // The capability tables join with their component.
+                // This build builds no capability tables, so it passes no
+                // entries.
                 capability_tables: &mut [],
             })
         })();

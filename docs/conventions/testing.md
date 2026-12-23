@@ -1056,7 +1056,7 @@ test; a dump that fails ends the case as `ERROR`. The case `object-table`
 runs its test image three times on the runner's machine and passes when
 each run holds the start record, the eight allocation records
 `CASXI_ALLOCATION name=<allocation> pages=<n> start=0x<16> end=0x<16>` in
-their order, the self-check `object-table` with no failure and
+their order, the ten self-checks below with no failure and
 `CASXI_RESUMED`, and when the three transcripts are identical. The pages
 and ranges must be those that the suite computes from the
 [objects contract](../domains/objects-capabilities/objects/contract.md#storage-carved-at-boot)
@@ -1064,15 +1064,48 @@ for the default capacity record of the board, one CPU, the runner's RAM,
 the edge of the image in its ELF file and the dumped tree: the free pages
 are the usable ranges below and above the image, the record must pass
 check 5 on them, and each allocation takes, in its order, the first pages
-of the lowest free range that holds it. The case `object-table-too-large`
-runs its test image once and passes when the run holds the start record,
-an empty line, `CASXI_PANIC objects: InsufficientMemory`, its
-`CASXI_PANIC_LOCATION` and `CASXI_HALTED`, and when its record, the default
-record with 65,536 capability slots for each process, fails check 5 by the
-same computation. The case `root-boot` runs its test image three times on
-the runner's machine; the image boots the root program `root-boot` of the
-EL0 test harness from its boot bundle, as the
-[first process](../domains/memory/address-space/contract.md#first-process-and-boot-information)
+of the lowest free range that holds it. The self-checks of the case
+`object-table`, which use the capabilities of one process at EL1 through
+the test composition `capabilities_rig` of the core:
+
+- `capability-tables`: the slice holds the 16,384 entries of 64 processes
+  with 256 slots each, and `Tables::new` takes it;
+- `object-table`: `ObjectTable::new` builds the object table on the slices
+  of the five pools and of those entries;
+- `first-capability`: a process takes slot 0 of the process pool and holds
+  the capability to itself in slot 0 of its table, which a lookup finds;
+- `forged-handle`: a handle of an empty slot, the lowest and the last one,
+  gives `NoCapability`, and the value 0 `StaleHandle`;
+- `out-of-range-handle`: the slot numbers 256 and 65,535 give
+  `InvalidHandle`;
+- `stale-handle`: the handle of a closed capability gives `NoCapability`
+  and, once its slot holds the next capability, `StaleHandle`;
+- `revocation-steps`: the revocation of a chain of ten capabilities, each
+  derived from the one before it in the same table, takes four calls, of
+  which the first three do not complete it;
+- `revocation-order`: the calls leave 10, 6, 2 and 0 capabilities of the
+  chain, the last derived going first; until the revocation is complete,
+  those left and its target give `RevocationPending`, and those removed
+  give `NoCapability`;
+- `revocation-end`: the target is usable again, and the slot of the first
+  capability of the chain takes a new one at its next generation;
+- `stack-depth`: the boot stack held at most 48 KiB, on the path through
+  the boot wiring or on those through the composition. The write-set buffer
+  is in a static of the image, not on that stack.
+
+The checks run at EL1 and show the tables on the storage that the boot
+carves; lookups and revocations from EL0 need the system calls. What they do
+not show is left to the host tests of the
+[capabilities](../features/kernel/capabilities.md#verification).
+
+The case `object-table-too-large` runs its test image once and passes when
+the run holds the start record, an empty line, `CASXI_PANIC objects:
+InsufficientMemory`, its `CASXI_PANIC_LOCATION` and `CASXI_HALTED`, and when
+its record, the default record with 65,536 capability slots for each
+process, fails check 5 by the same computation. The case `root-boot` runs
+its test image three times on the runner's machine; the image boots the
+root program `root-boot` of the EL0 test harness from its boot bundle, as
+the [first process](../domains/memory/address-space/contract.md#first-process-and-boot-information)
 of the address-space contract states. It passes when each run holds the
 start record, the publication record `CASXI_PUBLISH start=0x<16>
 pages=<n>` of the code of the root's RX segment, with the address and the
