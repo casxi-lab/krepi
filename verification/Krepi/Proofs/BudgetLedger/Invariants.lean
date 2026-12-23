@@ -28,237 +28,236 @@ modules below `Krepi.Proofs.BudgetLedger` (`InitLemmas`, `AdmissionLemmas`,
 `WithdrawLemmas`). No proof module imports this one; lemmas that several
 proof modules share go into modules of their own that hold no registered
 theorem. Mathlib is imported so that the gate counts the heartbeats of each
-theorem. No feature document covers the component, so the theorems name no
-feature ID.
+theorem.
 -/
 
 namespace Krepi.Proofs.BudgetLedger.Invariants
 
 open Krepi.SpecProperties.BudgetLedger
 
-/-- Proves `NewWellFormed`. -/
+/-- Proves `NewWellFormed`. Feature: `krepi.kernel.scheduling`. -/
 public theorem newWellFormed : NewWellFormed := fun _ _ _ _ h => new_wellFormed h
 
-/-- Proves `InitWellFormed`. -/
+/-- Proves `InitWellFormed`. Feature: `krepi.kernel.scheduling`. -/
 public theorem initWellFormed : InitWellFormed := fun _ _ _ _ t h => (new_init h t).1
 
-/-- Proves `InitConserved`. -/
+/-- Proves `InitConserved`. Feature: `krepi.kernel.scheduling`. -/
 public theorem initConserved : InitConserved := fun _ _ _ _ t h => (new_init h t).2.1.1
 
-/-- Proves `InitHoldingsByClass`. -/
+/-- Proves `InitHoldingsByClass`. Feature: `krepi.kernel.scheduling`. -/
 public theorem initHoldingsByClass : InitHoldingsByClass :=
   fun _ _ _ _ t h => (new_init h t).2.1.2.1
 
-/-- Proves `InitBounded`. -/
+/-- Proves `InitBounded`. Feature: `krepi.kernel.scheduling`. -/
 public theorem initBounded : InitBounded := fun _ _ _ _ t h => (new_init h t).2.2 _
 
-/-- Proves `InitLoansShaped`. -/
+/-- Proves `InitLoansShaped`. Feature: `krepi.kernel.scheduling`. -/
 public theorem initLoansShaped : InitLoansShaped := fun _ _ _ _ t h => (new_init h t).2.1.2.2.1
 
-/-- Proves `InitUnallocatedShaped`. -/
+/-- Proves `InitUnallocatedShaped`. Feature: `krepi.kernel.scheduling`. -/
 public theorem initUnallocatedShaped : InitUnallocatedShaped :=
   fun _ _ _ _ t h => (new_init h t).2.1.2.2.2.1
 
-/-- Proves `InitPendingZero`. -/
+/-- Proves `InitPendingZero`. Feature: `krepi.kernel.scheduling`. -/
 public theorem initPendingZero : InitPendingZero := fun _ _ _ _ t h => (new_init h t).2.1.2.2.2.2
 
-/-- Proves `AdmitRootWellFormed`. -/
+/-- Proves `AdmitRootWellFormed`. Feature: `krepi.kernel.scheduling`. -/
 public theorem admitRootWellFormed : AdmitRootWellFormed :=
   fun _ _ hw ⟨_, _, h⟩ => admitRoot_wellFormed hw h
 
-/-- Proves `AdmitRootConserved`. -/
+/-- Proves `AdmitRootConserved`. Feature: `krepi.kernel.scheduling`. -/
 public theorem admitRootConserved : AdmitRootConserved :=
   fun _ _ hw hh ⟨_, _, h⟩ => (admitRoot_keeps hw hh h).2.1
 
-/-- Proves `AdmitRootHoldingsByClass`. -/
+/-- Proves `AdmitRootHoldingsByClass`. Feature: `krepi.kernel.scheduling`. -/
 public theorem admitRootHoldingsByClass : AdmitRootHoldingsByClass :=
   fun _ _ hw hh ⟨_, _, h⟩ => (admitRoot_keeps hw hh h).2.2.1
 
-/-- Proves `AdmitRootLoansShaped`. -/
+/-- Proves `AdmitRootLoansShaped`. Feature: `krepi.kernel.scheduling`. -/
 public theorem admitRootLoansShaped : AdmitRootLoansShaped :=
   fun _ _ hw hh ⟨_, _, h⟩ => (admitRoot_keeps hw hh h).2.2.2.1
 
-/-- Proves `AdmitRootUnallocatedShaped`. -/
+/-- Proves `AdmitRootUnallocatedShaped`. Feature: `krepi.kernel.scheduling`. -/
 public theorem admitRootUnallocatedShaped : AdmitRootUnallocatedShaped :=
   fun _ _ hw hh ⟨_, _, h⟩ => (admitRoot_keeps hw hh h).2.2.2.2.1
 
-/-- Proves `AdmitRootPendingZero`. -/
+/-- Proves `AdmitRootPendingZero`. Feature: `krepi.kernel.scheduling`. -/
 public theorem admitRootPendingZero : AdmitRootPendingZero :=
   fun _ _ hw hh ⟨_, _, h⟩ => (admitRoot_keeps hw hh h).2.2.2.2.2
 
-/-- Proves `AdmitWellFormed`. -/
+/-- Proves `AdmitWellFormed`. Feature: `krepi.kernel.scheduling`. -/
 public theorem admitWellFormed : AdmitWellFormed :=
   fun _ _ hw ⟨_, _, _, _, _, _, h⟩ => admit_wellFormed hw h
 
-/-- Proves `AdmitHoldingsByClass`. -/
+/-- Proves `AdmitHoldingsByClass`. Feature: `krepi.kernel.scheduling`. -/
 public theorem admitHoldingsByClass : AdmitHoldingsByClass :=
   fun _ _ hw hh ⟨_, _, _, _, _, _, h⟩ => (admit_keeps hw hh h).2.1
 
-/-- Proves `AdmitLoansShaped`. -/
+/-- Proves `AdmitLoansShaped`. Feature: `krepi.kernel.scheduling`. -/
 public theorem admitLoansShaped : AdmitLoansShaped :=
   fun _ _ hw hh ⟨_, _, _, _, _, _, h⟩ => (admit_keeps hw hh h).2.2.1
 
-/-- Proves `AdmitUnallocatedShaped`. -/
+/-- Proves `AdmitUnallocatedShaped`. Feature: `krepi.kernel.scheduling`. -/
 public theorem admitUnallocatedShaped : AdmitUnallocatedShaped :=
   fun _ _ hw hh ⟨_, _, _, _, _, _, h⟩ => (admit_keeps hw hh h).2.2.2.1
 
-/-- Proves `AdmitPendingZero`. -/
+/-- Proves `AdmitPendingZero`. Feature: `krepi.kernel.scheduling`. -/
 public theorem admitPendingZero : AdmitPendingZero :=
   fun _ _ hw hh ⟨_, _, _, _, _, _, h⟩ => (admit_keeps hw hh h).2.2.2.2
 
-/-- Proves `ReleaseWellFormed`. -/
+/-- Proves `ReleaseWellFormed`. Feature: `krepi.kernel.scheduling`. -/
 public theorem releaseWellFormed : ReleaseWellFormed :=
   fun _ _ hw ⟨_, _, _, h⟩ => release_wellFormed hw h
 
-/-- Proves `ReleaseLoansShaped`. -/
+/-- Proves `ReleaseLoansShaped`. Feature: `krepi.kernel.scheduling`. -/
 public theorem releaseLoansShaped : ReleaseLoansShaped :=
   fun _ _ hw hh ⟨_, _, _, h⟩ => (release_keeps hw hh h).2.1
 
-/-- Proves `ReleaseUnallocatedShaped`. -/
+/-- Proves `ReleaseUnallocatedShaped`. Feature: `krepi.kernel.scheduling`. -/
 public theorem releaseUnallocatedShaped : ReleaseUnallocatedShaped :=
   fun _ _ hw hh ⟨_, _, _, h⟩ => (release_keeps hw hh h).2.2.1
 
-/-- Proves `ReleasePendingZero`. -/
+/-- Proves `ReleasePendingZero`. Feature: `krepi.kernel.scheduling`. -/
 public theorem releasePendingZero : ReleasePendingZero :=
   fun _ _ hw hh ⟨_, _, _, h⟩ => (release_keeps hw hh h).2.2.2
 
-/-- Proves `ChargeWellFormed`. -/
+/-- Proves `ChargeWellFormed`. Feature: `krepi.kernel.scheduling`. -/
 public theorem chargeWellFormed : ChargeWellFormed :=
   fun _ _ hw ⟨_, _, _, _, h⟩ => charge_wellFormed hw h
 
-/-- Proves `ChargeConserved`. -/
+/-- Proves `ChargeConserved`. Feature: `krepi.kernel.scheduling`. -/
 public theorem chargeConserved : ChargeConserved :=
   fun _ _ hw hh ⟨_, _, _, _, h⟩ => (charge_keeps hw hh h).2.1
 
-/-- Proves `ChargeHoldingsByClass`. -/
+/-- Proves `ChargeHoldingsByClass`. Feature: `krepi.kernel.scheduling`. -/
 public theorem chargeHoldingsByClass : ChargeHoldingsByClass :=
   fun _ _ hw hh ⟨_, _, _, _, h⟩ => (charge_keeps hw hh h).2.2.1
 
-/-- Proves `ChargeLoansShaped`. -/
+/-- Proves `ChargeLoansShaped`. Feature: `krepi.kernel.scheduling`. -/
 public theorem chargeLoansShaped : ChargeLoansShaped :=
   fun _ _ hw hh ⟨_, _, _, _, h⟩ => (charge_keeps hw hh h).2.2.2.1
 
-/-- Proves `ChargeUnallocatedShaped`. -/
+/-- Proves `ChargeUnallocatedShaped`. Feature: `krepi.kernel.scheduling`. -/
 public theorem chargeUnallocatedShaped : ChargeUnallocatedShaped :=
   fun _ _ hw hh ⟨_, _, _, _, h⟩ => (charge_keeps hw hh h).2.2.2.2.1
 
-/-- Proves `ChargePendingZero`. -/
+/-- Proves `ChargePendingZero`. Feature: `krepi.kernel.scheduling`. -/
 public theorem chargePendingZero : ChargePendingZero :=
   fun _ _ hw hh ⟨_, _, _, _, h⟩ => (charge_keeps hw hh h).2.2.2.2.2
 
-/-- Proves `ReplenishWellFormed`. -/
+/-- Proves `ReplenishWellFormed`. Feature: `krepi.kernel.scheduling`. -/
 public theorem replenishWellFormed : ReplenishWellFormed :=
   fun _ _ hw ⟨_, _, h⟩ => replenish_wellFormed hw h
 
-/-- Proves `ReplenishConserved`. -/
+/-- Proves `ReplenishConserved`. Feature: `krepi.kernel.scheduling`. -/
 public theorem replenishConserved : ReplenishConserved :=
   fun _ _ hw hh ⟨_, _, h⟩ => (replenish_keeps hw hh h).2.1
 
-/-- Proves `ReplenishHoldingsByClass`. -/
+/-- Proves `ReplenishHoldingsByClass`. Feature: `krepi.kernel.scheduling`. -/
 public theorem replenishHoldingsByClass : ReplenishHoldingsByClass :=
   fun _ _ hw hh ⟨_, _, h⟩ => (replenish_keeps hw hh h).2.2.1
 
-/-- Proves `ReplenishLoansShaped`. -/
+/-- Proves `ReplenishLoansShaped`. Feature: `krepi.kernel.scheduling`. -/
 public theorem replenishLoansShaped : ReplenishLoansShaped :=
   fun _ _ hw hh ⟨_, _, h⟩ => (replenish_keeps hw hh h).2.2.2.1
 
-/-- Proves `ReplenishUnallocatedShaped`. -/
+/-- Proves `ReplenishUnallocatedShaped`. Feature: `krepi.kernel.scheduling`. -/
 public theorem replenishUnallocatedShaped : ReplenishUnallocatedShaped :=
   fun _ _ hw hh ⟨_, _, h⟩ => (replenish_keeps hw hh h).2.2.2.2.1
 
-/-- Proves `ReplenishPendingZero`. -/
+/-- Proves `ReplenishPendingZero`. Feature: `krepi.kernel.scheduling`. -/
 public theorem replenishPendingZero : ReplenishPendingZero :=
   fun _ _ hw hh ⟨_, _, h⟩ => (replenish_keeps hw hh h).2.2.2.2.2
 
-/-- Proves `LendWellFormed`. -/
+/-- Proves `LendWellFormed`. Feature: `krepi.kernel.scheduling`. -/
 public theorem lendWellFormed : LendWellFormed := fun _ _ hw ⟨_, _, h⟩ => lend_wellFormed hw h
 
-/-- Proves `LendConserved`. -/
+/-- Proves `LendConserved`. Feature: `krepi.kernel.scheduling`. -/
 public theorem lendConserved : LendConserved := fun _ _ hw hh ⟨_, _, h⟩ => (lend_keeps hw hh h).2.1
 
-/-- Proves `LendHoldingsByClass`. -/
+/-- Proves `LendHoldingsByClass`. Feature: `krepi.kernel.scheduling`. -/
 public theorem lendHoldingsByClass : LendHoldingsByClass :=
   fun _ _ hw hh ⟨_, _, h⟩ => (lend_keeps hw hh h).2.2.1
 
-/-- Proves `LendLoansShaped`. -/
+/-- Proves `LendLoansShaped`. Feature: `krepi.kernel.scheduling`. -/
 public theorem lendLoansShaped : LendLoansShaped :=
   fun _ _ hw hh ⟨_, _, h⟩ => (lend_keeps hw hh h).2.2.2.1
 
-/-- Proves `LendUnallocatedShaped`. -/
+/-- Proves `LendUnallocatedShaped`. Feature: `krepi.kernel.scheduling`. -/
 public theorem lendUnallocatedShaped : LendUnallocatedShaped :=
   fun _ _ hw hh ⟨_, _, h⟩ => (lend_keeps hw hh h).2.2.2.2.1
 
-/-- Proves `LendPendingZero`. -/
+/-- Proves `LendPendingZero`. Feature: `krepi.kernel.scheduling`. -/
 public theorem lendPendingZero : LendPendingZero :=
   fun _ _ hw hh ⟨_, _, h⟩ => (lend_keeps hw hh h).2.2.2.2.2
 
-/-- Proves `WithdrawWellFormed`. -/
+/-- Proves `WithdrawWellFormed`. Feature: `krepi.kernel.scheduling`. -/
 public theorem withdrawWellFormed : WithdrawWellFormed :=
   fun _ _ hw ⟨_, _, h⟩ => withdraw_wellFormed hw h
 
-/-- Proves `WithdrawConserved`. -/
+/-- Proves `WithdrawConserved`. Feature: `krepi.kernel.scheduling`. -/
 public theorem withdrawConserved : WithdrawConserved :=
   fun _ _ hw hh ⟨_, _, h⟩ => (withdraw_keeps hw hh h).2.1
 
-/-- Proves `WithdrawHoldingsByClass`. -/
+/-- Proves `WithdrawHoldingsByClass`. Feature: `krepi.kernel.scheduling`. -/
 public theorem withdrawHoldingsByClass : WithdrawHoldingsByClass :=
   fun _ _ hw hh ⟨_, _, h⟩ => (withdraw_keeps hw hh h).2.2.1
 
-/-- Proves `WithdrawLoansShaped`. -/
+/-- Proves `WithdrawLoansShaped`. Feature: `krepi.kernel.scheduling`. -/
 public theorem withdrawLoansShaped : WithdrawLoansShaped :=
   fun _ _ hw hh ⟨_, _, h⟩ => (withdraw_keeps hw hh h).2.2.2.1
 
-/-- Proves `WithdrawUnallocatedShaped`. -/
+/-- Proves `WithdrawUnallocatedShaped`. Feature: `krepi.kernel.scheduling`. -/
 public theorem withdrawUnallocatedShaped : WithdrawUnallocatedShaped :=
   fun _ _ hw hh ⟨_, _, h⟩ => (withdraw_keeps hw hh h).2.2.2.2.1
 
-/-- Proves `WithdrawPendingZero`. -/
+/-- Proves `WithdrawPendingZero`. Feature: `krepi.kernel.scheduling`. -/
 public theorem withdrawPendingZero : WithdrawPendingZero :=
   fun _ _ hw hh ⟨_, _, h⟩ => (withdraw_keeps hw hh h).2.2.2.2.2
 
-/-- Proves `AdmitRootBounded`. -/
+/-- Proves `AdmitRootBounded`. Feature: `krepi.kernel.scheduling`. -/
 public theorem admitRootBounded : AdmitRootBounded :=
   fun _ _ _ _ _ hb ht h => admitRoot_bounded hb ht h
 
-/-- Proves `AdmitBounded`. -/
+/-- Proves `AdmitBounded`. Feature: `krepi.kernel.scheduling`. -/
 public theorem admitBounded : AdmitBounded := fun _ _ _ _ _ _ _ _ _ hb ht h => admit_bounded hb ht h
 
-/-- Proves `ReleaseBounded`. -/
+/-- Proves `ReleaseBounded`. Feature: `krepi.kernel.scheduling`. -/
 public theorem releaseBounded : ReleaseBounded := fun _ _ _ _ _ _ hb ht h => release_bounded hb ht h
 
-/-- Proves `ChargeBounded`. -/
+/-- Proves `ChargeBounded`. Feature: `krepi.kernel.scheduling`. -/
 public theorem chargeBounded : ChargeBounded :=
   fun _ _ _ _ _ _ _ hb ht hE hs hos _ hcs _ htc h =>
     charge_bounded hb ht hE hs hos hcs htc h
 
-/-- Proves `ReplenishBounded`. -/
+/-- Proves `ReplenishBounded`. Feature: `krepi.kernel.scheduling`. -/
 public theorem replenishBounded : ReplenishBounded :=
   fun _ _ _ _ _ hb ht h => replenish_bounded hb ht h
 
-/-- Proves `LendBounded`. -/
+/-- Proves `LendBounded`. Feature: `krepi.kernel.scheduling`. -/
 public theorem lendBounded : LendBounded := fun _ _ _ _ _ hb h => lend_bounded hb h
 
-/-- Proves `WithdrawBounded`. -/
+/-- Proves `WithdrawBounded`. Feature: `krepi.kernel.scheduling`. -/
 public theorem withdrawBounded : WithdrawBounded := fun _ _ _ _ _ hb h => withdraw_bounded hb h
 
-/-- Proves `AdmitConservedIf`. -/
+/-- Proves `AdmitConservedIf`. Feature: `krepi.kernel.scheduling`. -/
 public theorem admitConservedIf : AdmitConservedIf :=
   fun _ _ _ _ _ _ _ _ hw hh hcd hz h =>
     admit_conserved_if hw hh hcd hz h
 
-/-- Proves `ReleaseConservedIf`. -/
+/-- Proves `ReleaseConservedIf`. Feature: `krepi.kernel.scheduling`. -/
 public theorem releaseConservedIf : ReleaseConservedIf :=
   fun _ _ _ _ _ hw hh hod h => release_conserved_if hw hh hod h
 
-/-- Proves `ReleaseHoldingsByClassIf`. -/
+/-- Proves `ReleaseHoldingsByClassIf`. Feature: `krepi.kernel.scheduling`. -/
 public theorem releaseHoldingsByClassIf : ReleaseHoldingsByClassIf :=
   fun _ _ _ _ _ _ hh _ hcls h =>
     release_holdingsByClass_if hh hcls h
 
-/-- Proves `ReplenishedIsBoundaries`. -/
+/-- Proves `ReplenishedIsBoundaries`. Feature: `krepi.kernel.scheduling`. -/
 public theorem replenishedIsBoundaries : ReplenishedIsBoundaries := replenished_eq_boundaries
 
-/-- Proves `DebtTerminates`. -/
+/-- Proves `DebtTerminates`. Feature: `krepi.kernel.scheduling`. -/
 public theorem debtTerminates : DebtTerminates :=
   fun _ _ hb => ⟨debtOf_oneBoundary_lt hb, debtOf_boundaries_ceil hb⟩
 
