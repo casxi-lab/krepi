@@ -190,13 +190,14 @@ success and reports removed exactly the registered positions that the outcome
 names, whose registrations alone are cleared, and ready every other notification
 source whose word is not 0. A completion of a wait that has ended or has another
 generation changes nothing and gives none; and after either, a completion with
-the same generation and any outcome changes nothing and gives none. `wait`, `sleep` and `wait_set_wait` begin a wait, with their
-deadline, exactly when they block. A wait on a wait set whose deadline has not
-passed returns at once with the positions whose lookup fails removed, their
-registrations alone cleared, and the others with pending bits or a queued call
-ready, and blocks when there is no such position (WAIT-R07). A step of any write
-entry leaves the results of a thread as they were when it has no pending wait or
-`validate` refuses its saved context, and `cancel` leaves those of every thread.
+the same generation and any outcome changes nothing and gives none. `wait`,
+`sleep` and `wait_set_wait` begin a wait, with their deadline, exactly when they
+block. A wait on a wait set whose deadline has not passed returns at once with
+the positions whose lookup fails removed, their registrations alone cleared, and
+the others with pending bits or a queued call ready, and blocks when there is no
+such position (WAIT-R07). A step of any write entry leaves the results of a
+thread as they were when it has no pending wait or `validate` refuses its saved
+context, and `cancel` leaves those of every thread.
 A wait that is pending before the step and after it is the same wait, its entries
 changed by `deliver` alone. Each wait that begins has the form of six registers,
 so its completion writes the result registers that the dispatch writes for a call
