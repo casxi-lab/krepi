@@ -32,12 +32,13 @@ as proved, with their theorems below
 ([statements and proofs](../../../formal-verification.md#statements-and-proofs)).
 They are not obligations of the target: the refinement theorems of the
 target take the invariants that they need as hypotheses
-([premises](#premises)). No module imports one of the four that hold these
-theorems, `Invariants`, `Properties`, `Align` and `Stp`; the lemmas that they
-rest on are in the `*Lemmas` modules beside them. The expiry of the deadline
-table (`State.expire`) and the operation `wait_set_add` of an endpoint
-(`State.addSource`) are compositions of the dispatch and not functions of
-this component, so they have no root, no mutant and no refinement here.
+([premises](#premises)). No proof module imports one of the four that hold
+these theorems, `Invariants`, `Properties`, `Align` and `Stp`; the lemmas
+that they rest on are in the `*Lemmas` modules beside them. The expiry of
+the deadline table (`State.expire`) and the operation `wait_set_add` of an
+endpoint (`State.addSource`) are compositions of the dispatch and not
+functions of this component, so they have no root, no mutant and no
+refinement here.
 
 ## Targets
 
@@ -258,10 +259,10 @@ Estimates for the budget:
   effect of each on the queues of a state is proved once, on the list of the
   threads of a queue, for the preservation of three invariants by thirteen
   entries and for `SingleWinner`, `ExpiryOrdered` and `DrainInOrder`; the
-  end of a wait on a wait set leaves up to 4 queues in turn and rests on
-  `State.SourcesDistinct`. The specification tests are closed terms that
-  `decide +kernel` evaluates below the default `maxHeartbeats`, each from
-  literal states: the two fixtures and, for `SignalsRejected`,
+  end of a wait on a wait set leaves up to 4 waiter queues and the deadline
+  table in turn and rests on `State.SourcesDistinct`. The specification
+  tests are closed terms that `decide +kernel` evaluates below the default
+  `maxHeartbeats`, each from literal states: the two fixtures and, for `SignalsRejected`,
   `WinnersAccepted`, `WinnersRejected`, `RevocationsAccepted`,
   `RevocationsRejected` and `ReleasesAccepted`, which exceed that limit from
   the fixtures as built, the states after the leading steps of a case. Each
@@ -278,10 +279,11 @@ Estimates for the budget:
   modules of 6,971 lines, and its 20 proof modules, with the budget of
   2,400 s; it imports the objects, capabilities, context, budget-ledger and
   IPC specifications and lemma modules of the objects, capabilities and IPC
-  proofs. Its guards replay the three vectors of a property over every order
-  in about 30 s of its build on a Darwin host, the largest single part of
-  the statement side, and the replay of the 799 cases of the vector file
-  takes about 30 s there, a separate run of `cargo xtask formal vectors`.
+  proofs and, through the last, of the budget-ledger proofs. Its guards
+  replay the three vectors of a property over every order in about 30 s of
+  its build on a Darwin host, the largest single part of the statement side,
+  and the replay of the 799 cases of the vector file takes about 30 s there,
+  a separate run of `cargo xtask formal vectors`.
 
 ## Trusted boundary
 
