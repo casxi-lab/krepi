@@ -230,7 +230,8 @@ def LAST : List Step := [gen T 18446744073709551614, wt T 0 0 1, ks 0 1]
 /-- **WAIT-R02, accepted.** Criterion: "a wait blocks with the generation
 $2^{64} - 1$ and completes," and "one that a pending word satisfies at once
 succeeds": T's wait does, and after it a wait on the word 2 returns at once with
-the bits 2 and takes no generation. The wait, the sleep and the wait on a wait
+the bits 2 and takes no generation. A sleep, a wait on a wait set and a call block
+with that last generation as well. The wait, the sleep and the wait on a wait
 set that block take the generation 1, with their source, their entries, their
 deadline and the form of their results, alone in every queue. -/
 def GenerationsAccepted : Prop :=
@@ -238,6 +239,10 @@ def GenerationsAccepted : Prop :=
     obs F LAST (get (res T)) = .ok (bits 1) ∧
     obs F (LAST ++ [ks 0 2]) (fun s => (waitBy s T (h 0 1) 0 4).map fun (s', r) => (r, rec T s')) =
       .ok (.results ⟨.success, .bits 2⟩, .none, 18446744073709551615) ∧
+    [[sl T 7 1], [ad T 0 0, sw T 0 1], [fun s => (callBy s T (h 1 1) 1 2 0 1).map (·.1)]].map
+        (fun l => obs F (gen T 18446744073709551614 :: l) (get (rec T))) =
+      [.ok (.sleep, 18446744073709551615), .ok (.waitSet, 18446744073709551615),
+        .ok (.call, 18446744073709551615)] ∧
     obs F [WAIT] (get (·.waits.waitAt T)) = .ok { WaitRecord.fresh with
       kind := .notification, source := some (NR 0), entries := [cap T 0], generation := 1,
       deadline := 10, form := .six } ∧
@@ -335,7 +340,7 @@ def SleepsRejected : Prop :=
 position": U registers N2 through `0@1` and E, whose bound thread it is, through
 `1@1`, each at each position. "A registration stays across waits until it is
 removed": after a wait on the wait set that a signal ends, both registrations
-stay, and the removal of one leaves the other. -/
+stay, and the removal of one leaves the other; and a removal at each position. -/
 def RegistrationsAccepted : Prop :=
   [0, 1, 2, 3].map (fun p => obs F [ad U p 0] (get (regs U))) =
       [.ok [some (NR 1), none, none, none], .ok [none, some (NR 1), none, none],
@@ -346,14 +351,20 @@ def RegistrationsAccepted : Prop :=
     obs F [ad U 0 0, ad U 2 1, sw U 0 1, ks 1 1] (get (regs U)) =
       .ok [some (NR 1), none, some (ER 0), none] ∧
     obs F [ad U 0 0, ad U 2 1] (fun s => (removeSourceBy s U 0).map fun (s', _) => regs U s') =
-      .ok [none, none, some (ER 0), none]
+      .ok [none, none, some (ER 0), none] ∧
+    [0, 1, 2, 3].map (fun p => obs F [ad U p 0]
+        (fun s => (removeSourceBy s U p).map fun (s', _) => regs U s')) =
+      List.replicate 4 (.ok (List.replicate 4 none))
 
 /-- **WAIT-R06, rejected.** Criterion: "each of these refusals": the position 4
 of an addition and of a removal is `InvalidPosition`; N2 at a second position,
 through another capability, `DuplicateSource`; an occupied position
 `PositionOccupied`, for E and for N2 itself, which no other position registers;
-the removal of a free one `PositionEmpty`; and T's registration of E, bound to U,
-through a capability with RECEIVE `NotReceiver`. -/
+the removal of a free one `PositionEmpty`; T's registration of E, bound to U,
+through a capability with RECEIVE `NotReceiver`; and U's of E through one with SEND
+alone and of N2 through one with SIGNAL alone, where the requirement says "a
+notification through a capability with WAIT, or an endpoint through a capability with
+RECEIVE", `PermissionDenied`. -/
 def RegistrationsRejected : Prop :=
   (addSourceBy F U 4 (h 0 1)).map (·.2) = .error (.waits .invalidPosition) ∧
     (removeSourceBy F U 4).map (·.2) = .error (.waits .invalidPosition) ∧
@@ -363,7 +374,10 @@ def RegistrationsRejected : Prop :=
       List.replicate 2 (.error (.waits .positionOccupied)) ∧
     obs F [ad U 0 0] (fun s => ret (removeSourceBy s U 1)) = .error (.waits .positionEmpty) ∧
     obs F [fun s => (install s T 8 .endpoint (ER 0) 2).map (·.1)]
-        (fun s => ret (addSourceBy s T 0 (h 8 1))) = .error (.ipc .notReceiver)
+        (fun s => ret (addSourceBy s T 0 (h 8 1))) = .error (.ipc .notReceiver) ∧
+    [fun s => (install s U 8 .endpoint (ER 0) 1).map (·.1), ins U 8 1 1].map (fun f =>
+        obs F [f] (fun s => ret (addSourceBy s U 0 (h 8 1)))) =
+      List.replicate 2 (.error (.waits .permissionDenied))
 
 /-! ## WAIT-R07: waiting on a wait set -/
 
