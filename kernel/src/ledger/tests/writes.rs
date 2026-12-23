@@ -450,6 +450,48 @@ fn each_write_set_stays_within_its_items() {
     }
 }
 
+/// `charge_if` of a charge gives the result of `charge`, writes what it
+/// writes and stages as many items, also when it is refused; for none it
+/// passes, writes nothing and stages its key alone.
+#[test]
+fn a_charge_is_made_or_not() {
+    let mut store = Store::new();
+    let mut bench = Bench::new(&mut store, FIXTURE, 0);
+    let Threads {
+        a, b, chain, stale, ..
+    } = state(&mut bench);
+    let (c, since, key) = (chain[0], 45, WriteKey::Other(99));
+    for (thread, owner, staged) in [(c, a, 3), (b, b, 2), (c, stale, 3), (WRONG_POOL, a, 3)] {
+        let run = Some(Charge {
+            thread,
+            owner,
+            since,
+        });
+        let outcomes = [None, run].map(|made| {
+            let mut outcome = None;
+            let count = items(&mut bench, |ledger, table, buffer| {
+                let result = match made {
+                    None => charge(ledger, table, buffer, thread, owner, since, 160),
+                    run => charge_if(ledger, table, buffer, run, key, 160),
+                };
+                outcome = Some((result, ledger.copies.records, ledger.copies.classes));
+                Ok(())
+            });
+            assert_eq!(count, staged);
+            outcome
+        });
+        assert_eq!(outcomes[0], outcomes[1]);
+    }
+    let before = bench.view();
+    let staged = items(&mut bench, |ledger, table, buffer| {
+        charge_if(ledger, table, buffer, None, key, 160)?;
+        assert_eq!(ledger.copies.len, 0);
+        assert_eq!(ledger.copies.classes, before.classes);
+        buffer.stage(table, key).map_err(|_| LedgerError::Overflow)
+    });
+    assert_eq!(staged, 1);
+}
+
 /// The entries read through the copies of the write set in progress, so a
 /// charge that is not yet written back lowers the credit that `available`
 /// gives; the commit writes the copies back and the discard drops them. The
