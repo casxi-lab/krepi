@@ -21,12 +21,13 @@ The registries `verification/targets.json`, `verification/models.json` and
 `verification/statements.json`, the registry of library axioms
 `verification/axioms.json`, the registry of the trusted base
 `verification/tcb.json` and the waiver record `verification/waivers.json`
-([waivers](#waivers)). Seven specifications are registered: those of the
+([waivers](#waivers)). Eight specifications are registered: those of the
 device-tree, page-tables, objects, context, budget-ledger, capabilities and
-ipc components, with their statements, all proved. The last two each have a
-planned target, `capabilities` and `ipc`: the code of the first exists, its
+ipc components, with their statements, all proved, and that of the waits
+component, with its planned statements. The last three each have a planned
+target, `capabilities`, `ipc` and `waits`: the code of the first exists, its
 target extracts it and planned statements state its refinement, and the
-roots of the second do not exist yet
+roots of the other two do not exist yet
 ([specifications](#specifications)). The planned target
 `address-space` extracts the code of the address-space component, which
 has no specification yet. Five formal targets, `fdt`, `page-tables`,
@@ -52,10 +53,12 @@ of the page tables, of the object table, of the context and of the budget
 ledger with their properties, their tests, the theorems that witness them
 and the refinement proofs of the five targets, the specifications of the
 capability tables and of the IPC component with their properties, their
-tests, their witnesses and the proofs of their statements, and the
-refinement statements of the capability tables, whose planned theorems are
-built but not audited; and the targets, which build and audit the proofs of
-each target in a stage of its own and then build each of its registered
+tests, their witnesses and the proofs of their statements, the
+refinement statements of the capability tables and the specification of the
+waits component with its properties, its tests and its witnesses, the planned
+theorems of both built but not audited; and the targets, which build and
+audit the proofs of each target in a stage of its own and then build each of
+its registered
 [mutants](#mutants) in a stage of its own, which its proofs must reject.
 On a pull request, a first phase
 records the [guard](#guard), which `cargo xtask formal guard` runs on its
@@ -1168,8 +1171,9 @@ the shared module `Krepi.Statements.Basic`, the lane `page-tables`, with
 the component `PageTables`, the lane `objects`, with the component
 `Objects`, the lane `context`, with the component `Context`, the lane
 `budget-ledger`, with the component `BudgetLedger`, the lane
-`capabilities`, with the component `Capabilities`, and the lane `ipc`,
-with the component `Ipc`. The Lake
+`capabilities`, with the component `Capabilities`, the lane `ipc`,
+with the component `Ipc`, and the lane `waits`, with the component
+`Waits`. The Lake
 project of the calibration target has
 no directory of a component: its lanes have the lane `calibration`, with
 the component `Calibration` of its formal target and the shared modules
@@ -4132,8 +4136,8 @@ the legacy tree froze
 ([independent evidence](conventions/testing.md#independent-evidence)). The
 contracts of the device-tree, page-tables, objects, context, budget-ledger
 and capabilities components name their vector files and their replay
-modules, and those of the address-space and ipc components name their vector
-files and no replay yet.
+modules, and those of the address-space, ipc and waits components name their
+vector files and no replay yet.
 
 ### Contract block
 

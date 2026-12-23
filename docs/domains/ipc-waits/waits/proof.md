@@ -1,0 +1,507 @@
+---
+targets:
+  - waits
+planned: []
+---
+
+# Waits proof path
+
+The proof path of the `waits` component: the target that is to refine the
+[specification](specification.md) of the [contract](contract.md), the
+premises of its theorems with the guards that keep them, the code shapes
+that the implementation adopts so that the tools translate it into code a
+proof can rely on, its trusted boundary, its mutants and what no theorem
+states. The module `waits` does not exist yet, so the target is registered
+in `verification/targets.json` in the state `planned`, with its name,
+module, description and roots alone
+([proof targets](../../../formal-verification.md#proof-targets)). Its
+obligations, its mutants and the lists of the functions that it proves and
+reaches are registered once the code exists, as this page plans them; until
+then the target is extracted and type-checked only when a run names it, and
+a run that names it fails, since its roots do not exist.
+
+The statements of the specification itself, its invariants, its properties,
+the alignment of its wait records with those of the
+[IPC specification](../ipc/specification.md) and its specification tests,
+166 in all, are registered in
+[`verification/statements.json`](../../../../verification/statements.json)
+as planned, with their theorems, which a proof pull request is to prove
+below
+[`verification/Krepi/Proofs/Waits/`](../../../../verification/Krepi/Proofs/Waits/)
+([statements and proofs](../../../formal-verification.md#statements-and-proofs)).
+They are not obligations of the target: the refinement theorems of the
+target take the invariants that they need as hypotheses
+([premises](#premises)). The proof modules are leaves: no proof module
+imports another, so a module of planned theorems is never imported by a
+proved one. The expiry of the deadline table (`State.expire`) and the
+operation `wait_set_add` of an endpoint (`State.addSource`) are compositions
+of the dispatch and not functions of this component, so they have no root,
+no mutant and no refinement here.
+
+## Targets
+
+### waits
+
+| Field | Value |
+| --- | --- |
+| Name | `waits`, in the state `planned` |
+| Module | `Waits`, the namespace of the generated definitions |
+| Feature | None: no feature document describes the component, whose requirements list no feature |
+| Entries | The 12 rows of the [entry table](contract.md#entry-points), lines 115 to 126 of the contract: one target, not split, since the rows are at most 12; none is excluded, since the module has no `unsafe` code, assembly or MMIO and the contract lists no open obligation ([open obligations](contract.md#open-obligations)) |
+| Roots | The 17 functions that the rows name, below |
+| Budget | The default of 1,800 s, one part ([cluster and budget](#cluster-and-budget)) |
+
+The roots are the full paths of the functions that the rows of the entry
+table name, in the crate `krepi_kernel` of the root package and its module
+`waits` ([extractability](contract.md#extractability)): its `start_from`.
+The value types, the wait record, the registration, the fields of a
+notification slot, the deadline table, the outcomes, the results and
+`WaitsError`, and the constant `WAIT_SET_SOURCES` are not roots: the
+extraction reaches them through the functions that use them.
+
+| Line | Functions | Roots |
+| ---: | ---: | --- |
+| 115 | 1 | `krepi_kernel::waits::signal` |
+| 116 | 1 | `krepi_kernel::waits::wait` |
+| 117 | 1 | `krepi_kernel::waits::sleep` |
+| 118 | 2 | `krepi_kernel::waits::check_source`, `krepi_kernel::waits::wait_set_add` |
+| 119 | 1 | `krepi_kernel::waits::wait_set_remove` |
+| 120 | 2 | `krepi_kernel::waits::sources`, `krepi_kernel::waits::wait_set_wait` |
+| 121 | 2 | `krepi_kernel::waits::begin`, `krepi_kernel::waits::deliver` |
+| 122 | 1 | `krepi_kernel::waits::complete` |
+| 123 | 1 | `krepi_kernel::waits::first_deadline` |
+| 124 | 2 | `krepi_kernel::waits::source_ready`, `krepi_kernel::waits::drain` |
+| 125 | 2 | `krepi_kernel::waits::revoked`, `krepi_kernel::waits::unpause` |
+| 126 | 1 | `krepi_kernel::waits::cancel` |
+
+**Obligations.** One for each root: its refinement theorem states that, for
+every input of its machine widths
+([widths and quantifiers](specification.md#widths-and-quantifiers)) and
+under the premises below that its inputs need, the function returns the
+value that its specification gives, for a write entry the thread slots, the
+notification slots and the ends of the deadline table of the copies after
+it, related to the state of the specification by the representation of the
+value types, or fails with the error that its specification gives in the
+same order, and that a failure returns nothing else and writes nothing. The
+saved context of a completed thread is the one that the specification keeps
+with the result registers of `State.writeResults` in it. Every loop of a
+function is bounded by the [work bounds](contract.md#work-bounds) of its
+entry, so each refinement theorem shows that the function returns. The
+mutants below name the theorem that each must fail as the refinement theorem
+of a function; the registration gives each theorem its Lean name.
+
+### Premises
+
+The refinement theorems take these hypotheses where a function needs them.
+Each is an invariant of the specification
+([invariants](specification.md#invariants)), a premise of the proof path of
+a component that the target reaches, a rule that a caller keeps, or a
+representation of a value of the code. The translation does not show which
+module may build a value, so the [compile-time guards](#compile-time-guards)
+make each premise of a value true of every value that another module holds.
+
+| Premise | Established by | Preserved by | Consumed by |
+| --- | --- | --- | --- |
+| The object table keeps `ObjectTable.WellFormed`, the capability tables the invariants of the [capabilities proof path](../../objects-capabilities/capabilities/proof.md#premises), and the bounds of the EL0 window `Bounds.WellFormed` of the [context proof path](../../boot-platform/context/proof.md#premises) | The premises of those proof paths | Their entries, of which this target reaches those that read | The resolution of the references of threads, notifications and endpoints; the lookups of `signal`, `wait`, `check_source` and `wait_set_wait`; the check of a saved context by a completer |
+| The state keeps `State.WellFormed`: at most $2^{16}$ slots in a capability table, one notification slot for each slot of the notification pool and one thread slot for each slot of the thread pool, the links and the ends of every queue below the thread capacity, 4 positions in every thread slot, at most two entries in its record and in every registration an entry whose generation a handle holds | The boot (`BootWellFormed`); with guards 1 to 9, every value of these types that the kernel root holds is one that the boot, the release of a slot or the entries of the module wrote | Each write entry (`SignalWellFormed` to `CancelWellFormed`) | Every entry that reads a slot by a number that a link, an end of a queue or a registration holds, whose index then lies within its pool; `wait_set_wait`, whose handles then name the entries of the registrations |
+| The state keeps the functional invariants, `State.Holds`: the waiter queues, the direct queues and the deadline table linked, the registrations linked, the kinds matched, the sources distinct, the direct waits on zero and the pauses settled | The boot (`Boot<Invariant>`); for a slot that is released or occupied again, the creation and lifecycle components, whose release clears it once the drains have emptied its queues and the kill has ended its wait | Each write entry (`<Entry><Invariant>`); of the IPC component, the writes of the `queue` links of a queued call, which no conjunct reads | `signal` and `drain`, which take the first thread of a queue and complete its wait; every end of a wait, which unlinks the thread between its neighbours; the walk to the place of a new wait in the deadline table, whichever end it starts from; `complete` of the first wait of the table |
+| The party of `wait`, `sleep`, `wait_set_add`, `wait_set_remove` and `wait_set_wait` runs, `State.PartyRuns`: its thread is live, has no pending wait and no pause, and its registrations were made through the table of its process | The dispatch, which passes the running thread of the system call with its own process, the one process of the thread, for every operation; a running thread is not blocked | - | The five entries, whose thread slot is then that of the caller, in no queue; `wait_set_wait`, whose lookups are then those of the entries of the registrations. No conjunct reads the owner of a thread slot, which is the process that created the thread |
+| The source that `wait_set_add` takes is the one that `check_source` gave on the same state, and for an endpoint `ipc::check_receiver` has accepted the caller | Guard 9, by which every source comes from `check_source`; the dispatch, which composes the three in one transaction, so on one state | - | `wait_set_add`, which writes the source as it is and so keeps `State.RegistrationsLinked` |
+| Each field of the [state fields](contract.md#state-fields) is written under its token, held by one CPU at a time from the first check of a transaction to its write-back; with one CPU, the executing CPU | The caller | - | Every write entry, whose refinement is sequential; the transactions of `Krepi.Spec.Waits.Tokens` |
+| The write-set buffer has room for the items of the entry, at most 11 of this page, within $W$ = 64 | The composers ([Check and execute](contract.md#check-and-execute)) | - | `stage`, whose `WriteSetFull` the entries then never meet |
+
+Three values are no premises. The answers of `ipc::has_call` that
+`wait_set_wait` takes are an argument, and its theorem holds for every
+value. The time is an argument too, and no theorem uses that it does not
+decrease or stays below $2^{63}$. And that a call has left the queue of its
+endpoint before its completion is a premise of the statement
+`CompleteAligned` of the specification, which the IPC component keeps, not
+of the refinement of `complete`, which holds without it. The premises of the
+composition, that the dispatch makes the expiry before the operation of a
+transition, that the scan of a pending revocation and the end of its pauses
+reach every thread, and that the lifecycle component drains an object before
+its release and kills a thread before it tears down its table, are not
+premises of the refinement theorems: the entries do not need them to give
+the values of their specifications ([not proved](#not-proved)).
+
+### Compile-time guards
+
+Premises that the translation does not show are fixed when the code compiles
+([rule 6](../../../conventions/provable-subset.md#6-compile-time-guards)),
+each with a compile-fail case that the `subset` step runs
+([mechanical checks](../../../conventions/provable-subset.md#mechanical-checks)),
+which the change that adds the module writes below `kernel/`. For each of
+the four types that hold the state of the page, one guard keeps its fields
+private and one refuses a copy; a ninth keeps the fields of a source
+private:
+
+| Guards | Type | Private fields | No duplication |
+| --- | --- | --- | --- |
+| 1, 2 | The wait record of a thread | Every field but the `queue` links is private to the module, so that only its entries begin and end a wait, raise a generation or write a pause; the `queue` links are open to the core, since the IPC component links its queues of calls through them ([extractability](contract.md#extractability)) | A copy would let two records of one thread diverge, one ended while the other stays pending, so that a wait could complete twice |
+| 3, 4 | The wait set of a thread, its four positions with their registrations | The positions and the fields of a registration are private to the module, so that only its entries register, clear and link a source, each at its position | A copy at a second position would register one object twice and link the thread twice into one queue; a copy of the set would put back a registration that a report has cleared |
+| 5, 6 | The fields of this page in a notification slot | The fields are private to the module, so that only its entries write the word and the ends of the two queues | A copy would let two words of one notification diverge, so that bits could be delivered twice |
+| 7, 8 | The deadline table | Its first and last wait are private to the module, so that only its entries link a wait | A copy would let two tables diverge, one still naming a wait that has ended |
+| 9 | A source, which `check_source` gives and `wait_set_add` takes | The fields are private to the module, so that only `check_source` makes one, whose object is that of its capability; functions of the module read its kind and its object, with which the dispatch calls `ipc::check_receiver` | None: a copy names the same capability, and `wait_set_add` refuses its object at a second position |
+
+Two rules stay with their callers. Guard 1 does not keep the core from
+writing the `queue` links of a thread that does not wait in a call: the rule
+of the contract excludes it, by which the IPC component alone writes them,
+for a queued call ([state fields](contract.md#state-fields)). And guard 9
+does not show that a source was given on the state on which it is
+registered, which is the premise of the dispatch above.
+
+The case of a guard on private fields writes a struct literal of the type in
+another module and expects `E0451`. That of a guard against duplication
+derives `Clone` for the type and expects the assertion of rule 6 to fail the
+build with `E0283`. The release of a slot, which clears the fields of this
+page in it, and the creation of a thread use the constructors of a cleared
+notification and a fresh wait record that the module gives. The handles, the
+references, the generations, the positions and the outcomes that the entries
+take are values that a caller passes, each checked by its entry against the
+state or an argument of its theorem, so a forged, stale or copied one gives
+an error or ends no wait; they carry no premise and are `Copy`. `WaitsError`
+and the other enumerations of the module are values whose every variant the
+specification describes. The `subset` step also checks the module for
+`static mut`, interior mutability and `cfg` outside its allowlist
+([rules 7 and 8](../../../conventions/provable-subset.md#8-no-interior-mutability)),
+so the state and the buffer come in by `&mut` alone, and the module has no
+`unsafe` code and no assembly
+([extractability](contract.md#extractability)).
+
+### Cluster and budget
+
+The target cuts no function. It reaches the entries of three components: of
+the [objects](../../objects-capabilities/objects/proof.md) component,
+`ObjectTable::resolve`, with which it resolves a reference,
+`WriteSet::stage`, with which it stages the copies of its write set, and the
+reads and writes of a staged copy; of the
+[capabilities](../../objects-capabilities/capabilities/proof.md) component,
+`Tables::lookup`, and the reads of an entry that `revoked` compares with the
+target of a revocation; and of the
+[context](../../boot-platform/context/proof.md) component,
+`Context::set_return_values` and `Context::set_return_registers`, which
+reach `Context::validate`. It proves them again, on its own generated types
+and for every input under the premises of their proof paths, and lists them
+in its `proves` with the functions that they reach in turn, as the
+capabilities and IPC targets plan for the functions that they reach, so it
+depends on no theorem of those targets. Which lemmas of their proof sides
+its proof modules may import, the `*Lemmas` modules that hold no registered
+theorem, is settled when its proofs are written.
+
+The targets are connected by premises all the same. The gate compares the
+text of premises and not their elaborated terms yet, so
+`cargo xtask formal check` refuses them
+([proof targets](../../../formal-verification.md#proof-targets)), and the
+target is registered without them. Once it does, the functions below may be
+cut instead of proved again, each with a premise that restates the
+registered theorem of its target over the generated types of this one:
+
+| Function | Provided by | Statement |
+| --- | --- | --- |
+| `objects::ObjectTable::resolve` | The formal target `objects` | `Krepi.Statements.Objects.ObjectTableResolve` |
+| `objects::WriteSet::stage` | The formal target `objects` | `Krepi.Statements.Objects.WriteSetStage` |
+| `context::Context::set_return_values` | The formal target `context` | `Krepi.Statements.Context.ContextSetReturnValues` |
+| `context::Context::set_return_registers` | The formal target `context` | `Krepi.Statements.Context.ContextSetReturnRegisters` |
+| `capabilities::Tables::lookup` | The planned target `capabilities` | The refinement of `State.lookup`, which is not stated yet |
+
+In the other direction this target is to provide the premises of the targets
+that call its functions. The planned target [`ipc`](../ipc/proof.md) reaches
+`begin`, `deliver`, `complete` and `source_ready` and takes as a premise
+that each acts on the projection of the wait records as the function of its
+local abstraction does: the refinement theorems of these four functions with
+the statements `BeginAligned`, `DeliverAligned`, `CompleteAligned` and
+`SourceReadyAligned` give it for the records, and for the results only where
+`validate` accepts the saved context, since the function of that abstraction
+writes them always. The entries of the dispatch and lifecycle components
+that compose this page are to rely on the refinement of all of them.
+
+**External items.** With the code shapes below the target reaches no
+external item without a model, so its `unconstrained` is to be empty. Of the
+registered targets only `fdt` lists one, `core::str::as_bytes`, and this
+module handles no string, so no item is declared by two targets, which a
+Lean module could not import together
+([R6](../../../conventions/provable-subset.md#r6-enumeration-names-across-targets)).
+A target that cuts a function of this module declares it at the root under
+its Rust path; this target translates each of its functions, in its own
+namespace, so such a cut of the `ipc` target clashes with nothing here,
+while two targets that both cut one of them would clash with each other.
+
+Estimates for the budget:
+
+- The statements of the specification: 126 statements of invariants, 8
+  properties, 6 statements of the alignment and 26 specification tests, 166
+  in all. The three queues share one definition of a linked queue and one
+  each of the insertion, the append and the unlinking of a thread, so the
+  effect of each on the queues of a state is proved once, by induction on
+  the fuel of the walk, for the preservation of three invariants by thirteen
+  entries and for `SingleWinner`, `ExpiryOrdered` and `DrainInOrder`; the
+  end of a wait on a wait set leaves up to 4 queues in turn and rests on
+  `State.SourcesDistinct`. The specification tests are closed terms that
+  `decide +kernel` evaluates. Twenty of them stay below the default
+  `maxHeartbeats` from the fixtures as built, `CancellationsRejected` and
+  `CompletionsAccepted` close to it; `SignalsRejected`, `WinnersAccepted`,
+  `WinnersRejected`, `RevocationsAccepted`, `RevocationsRejected` and
+  `ReleasesAccepted` do not, and are to start from literal states, the
+  fixtures and the states after the leading steps of a case, each checked by
+  a decision of its own, as the proofs of the
+  [IPC tests](../ipc/proof.md#cluster-and-budget) do, or conjunct by
+  conjunct. The witnesses are proved in the specification.
+- The gate: the target keeps the default budget of 1,800 s for its
+  extraction, the type check of its generated definitions, the build of its
+  proofs and its mutants, one part, measured against that budget when its
+  obligations are registered, and split into parts if it exceeds it. The
+  lane `waits` holds the modules of the statement side of the component, 16
+  modules of 6,971 lines, and its 4 proof modules, with the budget of
+  2,400 s; it imports the objects, capabilities, context, budget-ledger and
+  IPC specifications. Its guards replay the three vectors of a property over
+  every order in about 30 s of its build on a Darwin host, the largest
+  single part of the statement side, and the replay of the 799 cases of the
+  vector file takes about 30 s there, a separate run of
+  `cargo xtask formal vectors`.
+
+## Trusted boundary
+
+The target relies on these rows of the
+[trusted boundary](../../../formal-verification.md#trusted-boundary): the
+Lean kernel and the three standard axioms; Mathlib and the Aeneas Lean
+library; Charon, the Rust nightly and Aeneas; and the compiler, which no
+proof covers. It relies on no assembly, `unsafe` code, atomics, IRQ path or
+hardware: the module has none. The deadline table is a field of the kernel
+root, and the write-set buffer comes from the first composer of a write
+entry, which lends it; neither is a trusted item
+([unclosed dependencies](#unclosed-dependencies)).
+
+The target is to add no item to the boundary:
+
+- **Cut points.** None, and no `opaque` entry: no function of the module
+  reads hardware or global state, and the time is an argument.
+- **Models and trusted axioms.** None: no item of `models.json` or
+  `tcb.json`, and no `trusted_axioms`. The witnesses use `decide +kernel` or
+  the cases of a token, which the kernel checks, and no native decision.
+- **Derived methods.** The module calls no method that a `#[derive(..)]`
+  defines, such as a derived `eq` of references, kinds or outcomes, which
+  would stay unverified: it compares references field by field, and kinds
+  and outcomes with `match`.
+- **Unconstrained items.** None when the module keeps the
+  [code shapes](#code-shapes). Each library item below would otherwise be
+  reached as an external declaration without a model
+  ([R2](../../../conventions/provable-subset.md#r2-iteratorany)).
+
+| Library item | Where the module would reach it | Shape that avoids it |
+| --- | --- | --- |
+| The provided methods of `Iterator` and the `IntoIterator::into_iter` of a `for` loop | The positions of a wait set, the walk of the deadline table and the entries of a wait | Code shape 4 |
+| `Option` and `Result` combinators that take closures | The links of a queue, a registration, a pause and the resolution of a reference | Code shape 5 |
+| `checked_add`, `count_ones` | The raise of a generation; the sets of a report | Code shape 3 |
+| `Vec` and the other collections of `alloc` | The queues, the registrations and the positions of a report | Code shape 5 |
+
+## Unclosed dependencies
+
+The target leaves open what the contract lists in
+[open obligations](contract.md#open-obligations), which has no row: the code
+of the page is safe Rust without assembly or MMIO. Its `unclosed` is to be
+empty, since it proves again every function of the core that it reaches. The
+adapter that finds the per-CPU record of the executing CPU and masks its
+interrupts is a row of the open obligations of the
+[objects](../../objects-capabilities/objects/contract.md#open-obligations)
+contract; the write-set buffer in that record comes to the entries as an
+argument, which the first composer of a write entry lends.
+
+What the entries give to the scheduler, the thread to make ready or to
+block, is a value, so no function of the scheduler is reached. The state of
+the IPC component comes in as values, and the functions of that component
+are not reached either ([extractability](contract.md#extractability)). The
+sequential composition of the entries by the dispatch, IPC and lifecycle
+components is the proof of object lifetimes, waits and sequential
+composition, by release 0.2 ([dependencies](specification.md#dependencies)).
+
+The proof path of the `ipc` component lists `begin`, `deliver`, `complete`
+and `source_ready` among its own
+[unclosed dependencies](../ipc/proof.md#unclosed-dependencies) until this
+target proves them; the
+[alignment statements](specification.md#alignment-statements) are the part
+of that premise that a specification can state.
+
+## Mutants
+
+The target is to register 24 source mutants, 1 to 3 for each row of the
+entry table, among them the defects that the rules exclude: a signal that
+wakes a wait-set waiter before a direct one (`signal-waiters-first`), a wait
+that times out after it took the word (`wait-word-before-deadline`), a
+second completion that takes effect (`complete-any-generation`), an expiry
+in the order of registration alone (`join-table-tail`) and a kill that
+writes a result (`cancel-writes-result`). Each mutant is to be registered
+with its file, the text that it finds and replaces and the theorems that
+must fail once the code exists; the table describes the edit, and the final
+list follows the classes that the implementation finds applicable.
+
+| Name | Line | Source change | Must fail |
+| --- | ---: | --- | --- |
+| `signal-waiters-first` | 115 | `signal` completes the first thread of the waiter queue also when the direct queue holds one | Refinement of `signal` |
+| `signal-keeps-word` | 115 | A signal that completes a direct waiter leaves the word as it is | Refinement of `signal` |
+| `signal-replaces-word` | 115 | `signal` writes the bits instead of ORing them into the word | Refinement of `signal` |
+| `wait-word-before-deadline` | 116 | `wait` takes a word that is not 0 before it reads the deadline | Refinement of `wait` |
+| `wait-one-queue` | 116 | A wait that blocks joins the waiter queue and not the direct queue | Refinement of `wait` |
+| `wait-generation-kept` | 116 | A wait that blocks keeps the generation of the last one | Refinement of `wait` |
+| `sleep-zero-blocks` | 117 | `sleep` until 0 blocks as a wait without a deadline | Refinement of `sleep` |
+| `join-table-tail` | 117 | A wait joins the deadline table at its tail, whatever its deadline | Refinement of `sleep` |
+| `check-source-endpoint-send` | 118 | `check_source` looks an endpoint up with SEND instead of RECEIVE | Refinement of `check_source` |
+| `add-duplicate-unchecked` | 118 | `wait_set_add` does not compare the object with the other positions | Refinement of `wait_set_add` |
+| `remove-empty-accepted` | 119 | `wait_set_remove` of a free position succeeds | Refinement of `wait_set_remove` |
+| `sources-released` | 120 | `sources` gives a registered endpoint without resolving its reference | Refinement of `sources` |
+| `set-wait-keeps-removed` | 120 | A report at once leaves the registrations that it reports removed | Refinement of `wait_set_wait` |
+| `set-wait-consumes` | 120 | A report at once sets the word of a ready notification to 0 | Refinement of `wait_set_wait` |
+| `begin-pause-ignored` | 121 | `begin` accepts a thread that is paused | Refinement of `begin` |
+| `deliver-keeps-source` | 121 | `deliver` leaves the source of the transfer among the entries | Refinement of `deliver` |
+| `complete-any-generation` | 122 | `complete` ends a pending wait whatever its generation | Refinement of `complete` |
+| `complete-revoked-wakes` | 122 | A completion with `Revoked` gives the thread to be made ready | Refinement of `complete` |
+| `first-deadline-last` | 123 | `first_deadline` gives the last wait of the table | Refinement of `first_deadline` |
+| `source-ready-any-set` | 124 | `source_ready` completes a wait on a wait set that does not register the endpoint | Refinement of `source_ready` |
+| `drain-direct-first` | 124 | `drain` takes the first direct waiter before the first of the waiter queue | Refinement of `drain` |
+| `revoked-target-only` | 125 | `revoked` compares an entry with the target itself and not with its path | Refinement of `revoked` |
+| `unpause-any-entry` | 125 | `unpause` clears every pause, whatever entry it names | Refinement of `unpause` |
+| `cancel-writes-result` | 126 | `cancel` writes `Timeout` into the saved context | Refinement of `cancel` |
+
+### Specification mutations
+
+Two changes of the specification check that the refinement theorems bind it,
+by hand, until a tool makes such changes. Each strengthens the frame of an
+entry where the contract fixes a write, so that the specification leaves an
+item as it was that the implementation writes, and is expected to make the
+refinement theorem of its function fail; when that theorem still holds, the
+specification is weaker than the implementation where the change lies, and
+that is recorded as a finding.
+
+| Change | Expected outcome |
+| --- | --- |
+| The signal of `State.signal` with a direct waiter: the word is not set to 0 | The refinement theorem of `signal` fails on a notification with a direct waiter, whose word the implementation clears ([Notifications](contract.md#notifications)); so do the specification tests `SignalsAccepted` and `WinnersRejected`, which read the word 0 |
+| The report at once of `State.waitSetWait`: the removed registrations are not cleared | The refinement theorem of `wait_set_wait` fails on a wait set with a removed source, whose registration the implementation clears ([Wait sets](contract.md#wait-sets)); so do the property `OneResult` and the specification test `ReportsAccepted` |
+
+## Qualification
+
+The implementation adopts these code shapes, so that the pinned tools
+translate every root into code that a proof can rely on. Each cites the
+[provable Rust subset](../../../conventions/provable-subset.md) or the
+qualification cases that record the outcome of the shape in
+`verification/qualification/cases.json`.
+
+### Code shapes
+
+1. **Entries at the roots.** The functions are defined at the paths of the
+   roots, with the arguments of their rules: the write entries take the
+   kernel root by `&mut`
+   ([rule 3](../../../conventions/provable-subset.md#3-flat-relations-and-one-kernel-root))
+   and the write-set buffer by `&mut`
+   ([rule 8](../../../conventions/provable-subset.md#8-no-interior-mutability)),
+   the read entries the root by `&`; a handle, the bits, a position, a
+   deadline, the time and a generation are `u64` arguments, a caller, a
+   thread, a notification and an endpoint references of the objects
+   component, a source and an outcome values of this module, and the answers
+   of `ipc::has_call` an array of four `bool`s.
+2. **Checks first, one error type.** Each entry makes its checks in the
+   order of its rule before its first write and returns `Result` with one
+   error enumeration, `WaitsError`, of the names of the contract; an error
+   of a lookup or of `resolve` is matched to the error of this page without
+   a conversion (`error-conversion`, `checks-before-loop`). The error of
+   `set_return_values` and `set_return_registers` is no error of a
+   completion: it is matched and dropped.
+3. **Exact arithmetic.** A generation is compared with $2^{64} - 1$ before
+   it is raised, a position with `WAIT_SET_SOURCES` before it indexes, and a
+   deadline passes when it is not 0 and not later than `now`, each with a
+   comparison and `+`, not with a function of the library (`arithmetic`,
+   `checked`). The sets of a report are built bit by bit.
+4. **Index loops, bounded.** The positions of a wait set and the walk of the
+   deadline table are loops with a counter, not iterator adapters or `for`
+   loops (R2, `index-loop`, `single-loop`), bounded by `WAIT_SET_SOURCES`
+   and by the thread capacity
+   ([rule 4](../../../conventions/provable-subset.md#4-bounded-work-per-entry)).
+   The walk may start from either end of the table: the specification fixes
+   the place that it finds, not its direction. No entry loops over a waiter
+   queue or a direct queue.
+5. **No closures, no allocation.** `match` takes the place of combinators
+   with closures, and no function takes a callback
+   ([R4](../../../conventions/provable-subset.md#r4-closures-as-callbacks),
+   `option-combinators`). A queue is the links of its threads by thread
+   slot, the registrations an array of four positions in the thread slot,
+   and the slots are read through the kernel root, with no collection
+   ([rule 2](../../../conventions/provable-subset.md#2-no-allocation-at-run-time),
+   `loop-through-mut-table`, `shared-table-read`).
+6. **One end of a wait.** `complete`, `signal`, `source_ready`, `drain` and
+   `cancel` end a wait through one helper, which leaves the queues, clears
+   the removed registrations, writes the result and sets the kind to none,
+   as `State.endWait` does, so its refinement is proved once for the five.
+   The three queues may share one helper for each of the insertion and the
+   unlinking, or have one each: the specification states them once by
+   `Queue`, and fixes no shape of the code.
+7. **One shape for every board.** The capacities are values, not a `cfg`
+   ([rule 7](../../../conventions/provable-subset.md#7-no-shape-changing-cfg),
+   `cfg-shape`); the only `cfg` is the test module of the compile-fail
+   cases, and the module has no interior mutability.
+8. **Visibility.** The items are `pub(crate)`, as
+   [extractability](contract.md#extractability) states.
+
+The qualification cases cover these shapes but the change of two or three
+thread slots of one table held through the kernel root by `&mut`, a thread
+with its neighbours in a queue, which `loop-through-mut-table` comes nearest
+to, and an array of optional registrations inside a slot, which
+`shared-table-read` comes nearest to; each shape of the implementation that
+no case records gets a case of its own before the target is registered as
+formal.
+
+## Not proved
+
+- **The order of the composer.** That the dispatch makes the expiry before
+  the operation of every transition, so that an event at the deadline of a
+  wait finds it settled ([WAIT-R04](requirements.md#wait-r04)), and that of
+  several events of one transition the first in the order of timeout,
+  cancellation, revocation, peer closure and the event of the wait decides
+  ([Cancellation](contract.md#cancellation)): the specification states the
+  expiry as a composition and each event as a step of its own, and the
+  vectors give the order as the order of their steps. Carried by the proof
+  of object lifetimes, waits and sequential composition by release 0.2.
+- **Blocking and readiness.** That a thread begins a wait only while it
+  runs, that the thread that an entry gives is made ready, or blocked, in
+  the same transaction, that no operation cancels the wait of another
+  thread, and that a killed thread never runs again
+  ([WAIT-R01](requirements.md#wait-r01),
+  [WAIT-R09](requirements.md#wait-r09)): the scheduler, which has no
+  specification in this release, and its composers, carried by the same
+  proof by release 0.2.
+- **The scan and the pauses of a revocation.** That the pending transition
+  completes every wait through the subtree, that each step ends the pauses
+  of the capabilities that it removes, at most four, and that no thread is
+  paused once the revocation is complete
+  ([WAIT-R10](requirements.md#wait-r10)): the composition of `revoked`,
+  `complete` and `unpause` with the steps of `Tables::revoke` by the
+  dispatch, carried by the same proof by release 0.2.
+- **Release and destruction.** That the drains of an object and its release
+  are one transition, that the release clears the word and the fields of the
+  slot, and that no thread waits on an object at its last capability
+  ([WAIT-R11](requirements.md#wait-r11)): the composition by the lifecycle
+  and capabilities components, carried by the same proof by release 0.2.
+- **The answers about calls.** That the dispatch passes the answers of
+  `ipc::has_call` as they are ([WAIT-R07](requirements.md#wait-r07)), and
+  that the IPC component calls `source_ready` whenever a call joins a queue
+  ([WAIT-R08](requirements.md#wait-r08)): the composition, carried by the
+  same proof by release 0.2.
+- **The IPC component.** The alignment statements cover the wait records and
+  not the results, the readiness or the queue of an endpoint, and no theorem
+  states that the two states stay aligned over a sequence of entries of both
+  components: that is the sequential composition.
+- **Results at EL0.** The numbers of the statuses, the registers of the
+  values and the encoding of the two sets of a report belong to the ABI
+  inventory, and the write of the results of a call at once to the dispatch.
+- **Steps.** The [work bounds](contract.md#work-bounds) bound the steps of
+  each entry; the refinement theorems show that each function returns, and
+  no theorem states the number of its steps or its time, nor when an event
+  comes.
+- **Concurrency.** The tokens of the notifications and of the deadline table
+  are held by one CPU at a time, and with one CPU by the executing CPU; the
+  transactions of `Krepi.Spec.Waits.Tokens` are sequential, and no theorem
+  states the order in which several CPUs take the tokens, nor the check of a
+  completion that no revocation through its wait has become pending, which
+  one CPU always passes.
+- **Write sets and faults.** The number of items of each write set, at most
+  11 of this page and within $W$ with those of its composers, and the
+  fault-injection points of test builds are the host tests of the contract;
+  the specification states the keys of each write set and that nothing
+  outside them changes.
