@@ -70,6 +70,7 @@
 #![allow(
     clippy::manual_map,
     clippy::manual_unwrap_or,
+    clippy::manual_unwrap_or_default,
     clippy::match_like_matches_macro,
     clippy::question_mark,
     clippy::redundant_pattern_matching,
