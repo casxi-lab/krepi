@@ -22,8 +22,9 @@ The effect of `State.endWait` as one step, so that no caller unfolds it.
 From `EndCore` follow the ends of the properties: `Ended` for `t` alone
 (`endStep_ended_iff`), `Keeps` for every other thread (`endStep_keeps`), and
 `EndedWith` and `Reported` for `t` (`endStep_endedWith`, `endStep_reported`),
-the latter with the report of `State.reportOf` (`reportOf_reports` and its
-cases `reports_removed`, `reports_endpoint` and `reports_addBits`).
+the latter with the report of `State.reportOf` (`reports_of`, with
+`reports_addBits` for a signal and `reportOf_reports`, whose cases are
+`reports_removed` and `reports_endpoint`).
 
 Mathlib is imported so that the gate counts the heartbeats of each theorem.
 -/
@@ -592,8 +593,8 @@ theorem endStep_endedWith (h : EndCore s s' t r p []) : EndedWith s s' t r :=
 theorem sameButWords_refl (s : State) : SameButWords s s :=
   ⟨rfl, rfl, rfl, rfl, rfl, fun _ => rfl, fun _ => rfl⟩
 
-/-- What the properties say of a wait between two states reads no word: writes
-of words before and after the step do not change it. -/
+/-- `Ended`, `Begun`, `Keeps` and `EndedWith` read no word: writes of words
+before and after the step do not change them. -/
 theorem steps_words (w : SameButWords s s1) (w' : SameButWords s2 s') (x : Nat) :
     (Ended s s' x ↔ Ended s1 s2 x) ∧ (Begun s s' x ↔ Begun s1 s2 x) ∧
       (Keeps s s' x ↔ Keeps s1 s2 x) ∧ ∀ a, EndedWith s s' x a ↔ EndedWith s1 s2 x a := by

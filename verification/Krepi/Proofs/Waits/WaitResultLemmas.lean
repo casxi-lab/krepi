@@ -177,9 +177,9 @@ theorem blocked_iff {r : WaitReturn} (hw : s.WellFormed) (hs : s.Holds) (hr : s.
     · exact quiet h2 (quiet_not_begun h1)
     · exact begun h2 h1
 
-/-- The record of a wait that begins, on any state: a wait of the kind
-notification has the object and the entry that the lookup gives, a sleep and a
-wait on a wait set neither. -/
+/-- The record of a wait that begins, on a well-formed state for a caller that
+runs: a wait of the kind notification has the object and the entry that the
+lookup gives, a sleep and a wait on a wait set neither. -/
 theorem blocked_record (hw : s.WellFormed) (hr : s.PartyRuns p) :
     let w := s'.waitAt p.thread.slot.toNat
     (∀ h f, s.caps.lookupFor p.process h .wait = .ok f → s.wait p h d now = .ok (s', .blocked) →

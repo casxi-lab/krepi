@@ -20,12 +20,14 @@ by one: `OneResult` in `Krepi.Proofs.Waits.WaitResultLemmas`; `SingleWinner`,
 `ExpiryFirst` and `ExpiryOrdered` in `Krepi.Proofs.Waits.WaitExpiryLemmas`, by
 one induction over the transactions of the expiry; `PausesNamed` in
 `Krepi.Proofs.Waits.WaitPauseLemmas`; and `WritesWithinKeys` in
-`Krepi.Proofs.Waits.WaitKeysLemmas`. The first four read each write entry as
-one of the steps of `Krepi.Proofs.Waits.WaitStepLemmas`. No proof module
-imports this one; lemmas that several proof modules share go into modules of
-their own that hold no registered theorem. Mathlib is imported so that the
-gate counts the heartbeats of each theorem. No feature document covers the
-component, so the theorems name no feature ID.
+`Krepi.Proofs.Waits.WaitKeysLemmas`. The first four of these modules
+take each write entry as one of the steps of
+`Krepi.Proofs.Waits.WaitStepLemmas` and, where a conjunct holds on any state,
+from `Krepi.Proofs.Waits.WaitEntryLemmas`. No proof module imports this one;
+lemmas that several proof modules share go into modules of their own that hold
+no registered theorem. Mathlib is imported so that the gate counts the
+heartbeats of each theorem. The feature document of the component covers the
+waits of calls and receives alone, so the theorems name no feature ID.
 -/
 
 namespace Krepi.Proofs.Waits.Properties

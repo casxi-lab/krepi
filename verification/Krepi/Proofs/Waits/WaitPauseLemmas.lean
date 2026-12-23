@@ -2,7 +2,7 @@ module
 
 public import Krepi.SpecProperties.Waits.Properties
 import Mathlib.Util.CountHeartbeats
-import Krepi.Proofs.BudgetLedger.StateLemmas
+import Krepi.Proofs.Ipc.IpcStateLemmas
 public import Krepi.Proofs.Waits.WaitResultLemmas
 
 /-!

@@ -3,7 +3,7 @@ module
 public import Krepi.SpecProperties.Waits.Invariants
 import Mathlib.Util.CountHeartbeats
 public import Krepi.Proofs.Waits.WaitQueueLemmas
-import Krepi.Proofs.BudgetLedger.StateLemmas
+import Krepi.Proofs.Ipc.IpcStateLemmas
 
 /-!
 # Waits: the write entries taken apart
@@ -13,7 +13,7 @@ succeeds gives: the slot that its reference names, the checks that passed,
 and on each path the new state and the result as equations, with the ends and
 the beginnings of waits (`endWait`, `startWait`, `blockWait`,
 `blockSources`), `clearPositions` and `addBits` left folded, so that a proof
-about an entry never unfolds its `do` block. The state is any state: no
+about a successful call never unfolds its `do` block. The state is any state: no
 invariant is a premise.
 
 `drain` is taken apart in two steps, `drain_ok` by the wait that it ends and

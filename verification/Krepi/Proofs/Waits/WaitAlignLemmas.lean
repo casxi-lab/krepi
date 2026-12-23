@@ -9,23 +9,25 @@ import Krepi.Proofs.Ipc.IpcStateLemmas
 # Waits: the alignment with the IPC specification
 
 The six statements of `Krepi.SpecProperties.Waits.Align`, each under the name
-of its registered theorem. They come from two facts:
+of its registered theorem. `DeadlinesAligned` holds by definition; the others
+come from two facts:
 
 - `ipcWait_congr`: the projection of the wait of a thread reads its record but
-  for the links in the waiter queue of a notification and in the deadline
-  table, and the sources of its registrations. So a step keeps the projection of
-  every thread whose wait it neither begins nor ends (`endStep_ipcWait_ne`,
-  `beginStep_ipcWait_ne`, `ipcWait_of_keeps`);
+  for the links in the queues of a notification and in the deadline table, and
+  the sources of its registrations. So the beginning or the end of a wait keeps
+  the projection of every other thread (`endStep_ipcWait_ne`,
+  `beginStep_ipcWait_ne`), and a step that keeps a wait with its entries keeps
+  its projection (`ipcWait_of_keeps`);
 - `aligned_modifyThread`: a write of one thread slot of the IPC state keeps two
   aligned states aligned when it changes the wait record there as the step here
   changes the projection.
 
 `beginAligned` and `deliverAligned` hold on every state and use what the two
-entries write (`Krepi.Proofs.Waits.WaitBeginLemmas`, `opened`). The other
-statements use the end of a wait as a step (`EndStep`): `endStep_ipcWait` is
-the projection of the thread whose wait has ended. `sourceReady_ipc` says when
-`State.sourceReady` of the IPC specification ends a wait, in the words of this
-component (`WaitsAt`).
+entries write (`opened` of `Krepi.Proofs.Waits.WaitBeginLemmas`, `deliver_ok` of
+`Krepi.Proofs.Waits.WaitEntryLemmas`). The other statements use the end of a wait
+as a step (`EndStep`): `endStep_ipcWait` is the projection of the thread whose
+wait has ended. `sourceReady_ipc` says when `State.sourceReady` of the IPC
+specification ends a wait, in the words of this component (`WaitsAt`).
 
 Mathlib is imported so that the gate counts the heartbeats of each theorem.
 -/

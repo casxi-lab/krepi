@@ -27,8 +27,8 @@ open Krepi.Proofs.Ipc.IpcStateLemmas (getD_replicate)
 open Krepi.Proofs.Waits.WaitStateLemmas Krepi.Proofs.Waits.WaitQueueLemmas
 
 /-- On a state with every notification slot cleared, every thread slot fresh
-and an empty deadline table, no thread waits, every queue is empty and every
-functional invariant holds. -/
+and an empty deadline table, every functional invariant holds, since no thread
+waits and every queue is empty. -/
 theorem fresh_holds {s : State} (hn : ∀ i, s.notificationAt i = .cleared)
     (ht : ∀ t, s.threadAt t = .fresh) (hd : s.deadlines = .none) : s.Holds := by
   have hw : ∀ t, s.waitAt t = .fresh := fun t => by simp only [State.waitAt, ht]; rfl

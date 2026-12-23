@@ -10,7 +10,8 @@ import Krepi.Proofs.Ipc.IpcStateLemmas
 
 The writes of the entries that change no queue, each with its whole effect
 (`<path>_step`) and the state after it well-formed with every functional
-invariant (`<path>_holds`, for a whole call `<entry>_call_holds`):
+invariant (`<path>_holds`, for a whole call `<entry>_call_holds`, and
+`WordStep.holds` for the word that is taken):
 
 - of one thread slot (`SlotStep`): `wait_set_add`, `wait_set_remove`, the
   registrations that `wait_set_wait` clears as it returns at once

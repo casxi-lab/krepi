@@ -29,7 +29,7 @@ whose deadline is not later.
   (`beginStep_queues`) and of the deadline table (`beginStep_expiryOrdered`).
 
 `startWait_core` and `startWait_links` say of `startWait` on any state, without
-an invariant, that it writes the record and the deadline table alone.
+an invariant, that it writes the record, links and ends of queues alone.
 
 Mathlib is imported so that the gate counts the heartbeats of each theorem.
 -/
@@ -281,8 +281,8 @@ theorem kindMatches_of {w : WaitRecord} (hf : Fits k src es d)
     simp [a, b, c, hq (by simp)]
 
 /-- A live thread without a wait and a pause, below the generation limit, begins
-a wait whose queues are given, on live notifications, with `startWait` and one
-`append` to each queue. -/
+a wait whose queues are given, on slots of the pool, the direct ones at the word
+0, with `startWait` and one `append` to each queue. -/
 theorem beginStep_of_appends (hw : s.WellFormed) (hs : Settled s) {r : ObjectRef}
     (hl : s.resolveThread r = .ok t) (hk : (s.waitAt t).kind = .none)
     (hp : (s.waitAt t).pause = none) (hg : (s.waitAt t).generation.toNat ≠ GENERATION_LIMIT)
@@ -810,8 +810,8 @@ theorem beginStep_expiryOrdered (h : BeginStep s s' t k src es d ws ds) (hb : Be
 
 /-! ## `startWait` on any state -/
 
-/-- `startWait` differs from the state in which the wait has begun in the links
-and in the ends of the deadline table alone. -/
+/-- `startWait` differs from the state in which the wait has begun in links and in
+ends of queues alone. -/
 theorem startWait_core (s : State) (t : Nat) (k : WaitKind) (src : Option ObjectRef)
     (es : List EntryRef) (d : UInt64) :
     SameCore (opened s t k src es d) (s.startWait t k src es d) := sameCore_joinDeadlines ..

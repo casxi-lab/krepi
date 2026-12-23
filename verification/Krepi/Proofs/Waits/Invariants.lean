@@ -15,17 +15,18 @@ and for each of the thirteen write entries, that it keeps the state
 well-formed and each functional invariant, on a well-formed state where all of
 them hold, from a call with the premises that its composer checks.
 
-Every theorem here is proved, as one part of a lemma that gives the structural
-invariant and all functional ones: `Krepi.Proofs.Waits.WaitBootLemmas` for the
-boot, and `<entry>_holds` of `Krepi.Proofs.Waits.WaitStepLemmas` for each write
-entry, which takes the entry as a step of one kind. Below those are the end of a
+Every theorem here is proved: those of the boot from `boot_wellFormed` and
+`boot_holds` of `Krepi.Proofs.Waits.WaitBootLemmas`, and those of each write entry
+as one part of `<entry>_holds` of `Krepi.Proofs.Waits.WaitStepLemmas`, which gives
+the structural invariant and all functional ones and takes the entry as a step
+of one kind. Below those are the end of a
 wait (`Krepi.Proofs.Waits.WaitEndLemmas`), its beginning
 (`Krepi.Proofs.Waits.WaitBeginLemmas`) and the writes that change no queue
 (`Krepi.Proofs.Waits.WaitSmallLemmas`). No proof module imports this one; lemmas
 that several proof modules share go into modules of their own that hold no
 registered theorem. Mathlib is imported so that the gate counts the heartbeats
-of each theorem. No feature document covers the component, so the theorems name
-no feature ID.
+of each theorem. The feature document of the component covers the waits of calls
+and receives alone, so the theorems name no feature ID.
 -/
 
 namespace Krepi.Proofs.Waits.Invariants

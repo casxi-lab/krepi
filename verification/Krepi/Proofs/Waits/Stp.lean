@@ -22,8 +22,9 @@ after the leading steps of their cases, each checked there by a decision of its
 own; two conjuncts of `RevocationsAccepted` are theorems of that module. No
 proof module imports this one; lemmas that several proof modules share go into
 modules of their own that hold no registered theorem. Mathlib is imported so
-that the gate counts the heartbeats of each theorem. No feature document covers
-the component, so the theorems name no feature ID.
+that the gate counts the heartbeats of each theorem. The feature document of the
+component covers the waits of calls and receives alone, so the theorems name no
+feature ID.
 -/
 
 namespace Krepi.Proofs.Waits.Stp

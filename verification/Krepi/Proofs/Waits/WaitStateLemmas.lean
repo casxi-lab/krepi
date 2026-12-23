@@ -3,8 +3,9 @@ module
 public import Krepi.SpecProperties.Waits.Invariants
 import Mathlib.Util.CountHeartbeats
 import Krepi.Proofs.Objects.TableLemmas
-import Krepi.Proofs.BudgetLedger.StateLemmas
+import Krepi.Proofs.Capabilities.CloseLemmas
 import Krepi.Proofs.Ipc.IpcStateLemmas
+import Krepi.Proofs.Ipc.CallFrameLemmas
 
 /-!
 # Waits: lemmas about the slots of the state
@@ -410,7 +411,9 @@ section Lookup
 
 open Krepi.Spec.Capabilities (Entry EntryRef Use Found objectKind refAt Handle.slot
   Handle.generation TABLE_GENERATION_MAX)
-open Krepi.Proofs.BudgetLedger (exc_bind_ok exc_pure_ok exc_throw_bind_ne)
+open Krepi.Proofs.BudgetLedger (exc_bind_ok exc_pure_ok)
+open Krepi.Proofs.Capabilities.CloseLemmas (resolveHandle_ok)
+open Krepi.Proofs.Ipc.CallFrameLemmas (resolveHandle_kind)
 
 /-- A lookup that succeeds gives the usable entry of the caller's table that the
 handle names, of the kind of the operation, whose object is live. -/
@@ -423,60 +426,11 @@ theorem lookupFor_ok {c : Krepi.Spec.Capabilities.State} {caller : ObjectRef} {h
       f = ⟨refAt caller (Handle.slot hd) e.generation, e.object, e.badge⟩ := by
   unfold Krepi.Spec.Capabilities.State.lookupFor Krepi.Spec.Capabilities.State.lookup at h
   obtain ⟨⟨i, e⟩, h, hf⟩ := exc_bind_ok.1 h
+  have hk : e.kind = u.kind := resolveHandle_kind h rfl
+  obtain ⟨rfl, -, h1, h2, h3, h4, -, -, h5, -⟩ := resolveHandle_ok h
   rw [exc_pure_ok] at hf
-  rename_i h0
-  clear h0
   subst hf
-  unfold Krepi.Spec.Capabilities.State.resolveHandle at h
-  extract_lets i' e' j7 j6 j5 j4 j3 j2 j1 j0 at h
-  split at h
-  · exact absurd h (exc_throw_bind_ne _ _ _)
-  simp only [j0] at h
-  split at h
-  · exact absurd h (exc_throw_bind_ne _ _ _)
-  rename_i h2
-  simp only [j1] at h
-  split at h
-  · exact absurd h (exc_throw_bind_ne _ _ _)
-  rename_i h3
-  simp only [j2] at h
-  split at h
-  · exact absurd h (exc_throw_bind_ne _ _ _)
-  rename_i h4
-  simp only [j3, Krepi.Spec.Capabilities.Checks.lookup, ↓reduceIte] at h
-  split at h
-  rotate_left
-  · exact absurd h (exc_throw_bind_ne _ _ _)
-  rename_i sl h5
-  simp only [j4] at h
-  split at h
-  · exact absurd h (exc_throw_bind_ne _ _ _)
-  simp only [j5] at h
-  split at h
-  · exact absurd h (exc_throw_bind_ne _ _ _)
-  simp only [j6] at h
-  split at h
-  · exact absurd h (exc_throw_bind_ne _ _ _)
-  simp only [j7, exc_pure_ok, Prod.mk.injEq] at h
-  obtain ⟨rfl, rfl⟩ := h
-  have hk : e'.kind = u.kind := by
-    simp only [Krepi.Spec.Capabilities.Checks.lookup, Option.any_some, bne_iff_ne, ne_eq,
-      Decidable.not_not] at h4
-    exact h4.symm
-  have hs : e'.state = .usable := by simpa using h2
-  have hv : c.entry? caller.slot.toNat i' = some e' ∧ e'.epoch = caller.generation := by
-    simp only [e', Krepi.Spec.Capabilities.State.view] at hs ⊢
-    cases hx : c.entry? caller.slot.toNat i' with
-    | none => rw [hx] at hs; cases hs
-    | some x =>
-      rw [hx] at hs
-      simp only at hs ⊢
-      split at hs
-      · rename_i he
-        rw [ite_eq_left he]
-        exact ⟨rfl, by simpa using he⟩
-      · cases hs
-  exact ⟨e', hv.1, hv.2, hs, by simpa using h3, hk, ⟨sl, hk ▸ h5⟩, rfl⟩
+  exact ⟨e, h1, h2, h3, h4, hk, hk ▸ h5 rfl, rfl⟩
 
 /-- The object of a lookup for a notification is a live notification, in the
 notification pool. -/

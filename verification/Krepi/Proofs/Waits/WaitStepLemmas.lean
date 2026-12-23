@@ -52,12 +52,12 @@ variable {s s' s1 s2 : State} {e : WriteEntry} {t x : Nat} {r : Option Results}
 
 /-! ## A step that neither begins nor ends a wait -/
 
-/-- A step of the entry `e` in which no wait begins or ends: the fields of every
-record are as they were, but for the entries, of which `deliver` keeps the
-first, and the pause, which `unpause` and `cancel` clear; the results are; the
-registrations are, but for those that `wait_set_add` writes and
-`wait_set_remove` and `wait_set_wait` clear, of a thread without a wait; and
-every queue is. -/
+/-- A step of the entry `e` in which no wait begins or ends. As they were are the
+fields of every record that a property reads, but for the entries, of which
+`deliver` keeps the first, and the pause, which `unpause` and `cancel` clear;
+the results; the sources of the registrations, but for those that `wait_set_add`
+writes and `wait_set_remove` and `wait_set_wait` clear, of a thread without a
+wait; and every queue. -/
 structure Quiet (e : WriteEntry) (s s' : State) : Prop where
   fields : ∀ x, (s'.waitAt x).kind = (s.waitAt x).kind ∧
     (s'.waitAt x).source = (s.waitAt x).source ∧

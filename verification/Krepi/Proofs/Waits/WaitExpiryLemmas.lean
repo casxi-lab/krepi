@@ -10,7 +10,8 @@ public import Krepi.Proofs.Waits.WaitOrderLemmas
 The properties `ExpiryFirst` and `ExpiryOrdered` of
 `Krepi.SpecProperties.Waits.Properties`. The deadline table holds every wait
 whose deadline has passed (`mem_table_of_due`) and is in the order of its
-deadlines, so the first of the table is due while any is (`expireOne_none_iff`).
+deadlines, so the first of the table is due while any is (`first_due`), and a
+transaction gives none exactly when no thread is due (`expireOne_none_iff`).
 
 `Expired s s' now ts` is the whole effect of the expiry at `now`: every wait that
 is due has ended, every other thread keeps its wait, no word has changed, the
@@ -294,8 +295,8 @@ theorem sleep_blocks (hd : now.toNat < d.toNat) (h : s.sleep a d now = .ok (s', 
   · exact absurd hd (Nat.not_lt.2 h1)
   · exact h1
 
-/-- The waits whose deadlines have passed settle before the operation of a
-transition, and a wait whose deadline has passed when it is made ends at once. -/
+/-- After the expiry no wait is pending whose deadline has passed, and a wait
+whose deadline has passed when it is made ends at once. -/
 theorem expiryFirst : ExpiryFirst :=
   ⟨fun _ _ _ _ hw hs h => expire_first hw hs h, fun _ _ _ _ _ _ hf hp => wait_passed hf hp,
     fun _ _ _ _ _ h hp => waitSetWait_passed h hp, fun _ _ _ _ h => sleep_passed h,
