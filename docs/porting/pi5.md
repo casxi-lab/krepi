@@ -49,10 +49,11 @@ After its checks the default image builds the object table:
 `object_wiring::carve`, on the default capacity record of the board and
 forms the slices of the eight allocations that it carves from the page
 ownership table that the wiring builds from the boot memory map of the
-hand-over, and `kernel_main` calls `ObjectTable::new` on them. This wiring,
-the module `object_wiring` and the test build of the object table, the
-example `examples/pi5-object-table.rs`, which writes the boot memory map
-and the allocations, are new code, not taken from the prototype tree.
+hand-over, and `kernel_main` calls `Tables::new` of `capabilities` and
+`ObjectTable::new` on them. This wiring, the module `object_wiring` and the
+test build of the object table, the example `examples/pi5-object-table.rs`,
+which writes the boot memory map and the allocations, are new code, not
+taken from the prototype tree.
 
 The test build, the example `examples/pi5-test.rs` with the module
 `examples/aliases/mod.rs` that only it declares, is test code, written new

@@ -34,15 +34,17 @@
 //! record, so that one board run shows the readings of every step. When
 //! every check and the interrupt passed, the image carves the storage of
 //! the object table for the default capacity record of the board, builds
-//! the table and writes the per-CPU record of the CPU with the platform
-//! parameters of the board before its ready record; this writes no record,
-//! and a step that fails panics with its static message: `invalid device
-//! tree` or `CPU nodes rejected` for the CPU nodes of the tree, `page
-//! ownership table rejected`, `objects: <error>` with the error of the
-//! objects component for a check of the record, an allocation or the table,
-//! `ledger: RecordCapacity` for the check of the budget ledger on the
-//! record, `object storage rejected`, and `ledger: <error>` or `scheduler:
-//! <error>` for the platform parameters.
+//! the capability tables and then the object table on it and writes the
+//! per-CPU record of the CPU with the platform parameters of the board
+//! before its ready record; this writes no record, and a step that fails
+//! panics with its static message: `invalid device tree` or `CPU nodes
+//! rejected` for the CPU nodes of the tree, `page ownership table
+//! rejected`, `objects: <error>` with the error of the objects component for
+//! a check of the record, an allocation or the table, `ledger:
+//! RecordCapacity` for the check of the budget ledger on the record,
+//! `object storage rejected`, `capabilities: InvalidConfiguration` for the
+//! capability tables, and `ledger: <error>` or `scheduler: <error>` for the
+//! platform parameters.
 //!
 //! The image runs only on the bare-metal target. On the host, where the
 //! repository checks build and lint the crate, the binary is an empty
@@ -60,8 +62,11 @@ mod image {
     use krepi_arch::cpu;
     use krepi_arch::exception::{Frame, IRQ};
     use krepi_arch::percpu;
+    use krepi_kernel::capabilities::Tables;
     use krepi_kernel::fdt::Span;
-    use krepi_kernel::objects::{Capacities, ObjectSlot, ObjectTable, ProcessSlot, Storage};
+    use krepi_kernel::objects::{
+        CapabilityEntry, Capacities, ObjectSlot, ObjectTable, ProcessSlot, Storage,
+    };
     use krepi_kernel::page_tables::{PhysRange, direct_address};
     use krepi_pi5::handover::{IMAGE_START, Wired, wire};
     use krepi_pi5::object_wiring::{self, DEFAULT_CAPACITIES, FIRST_POOL};
@@ -154,9 +159,13 @@ mod image {
         assert!(image, "image maintenance check failed");
         assert!(interrupt, "timer interrupt not taken once");
         let storage = object_storage(&wired);
-        // The capability tables, the VM region tables and the write-set
-        // buffers are handed on once their components exist.
+        // The VM region tables and the write-set buffers are handed on once
+        // their components exist.
         let _others = storage.others;
+        let entries = &mut *storage.pools.capability_tables;
+        let Ok(_tables) = Tables::new(storage.capacities, entries) else {
+            panic!("capabilities: InvalidConfiguration")
+        };
         let _table = match ObjectTable::new(storage.capacities, FIRST_POOL, storage.pools) {
             Ok(table) => table,
             Err(error) => object_wiring::stop(error),
@@ -259,12 +268,13 @@ mod image {
 
     /// The storage of the object table that the boot carves for the default
     /// record of the board: the capacities of the record, the slots of the
-    /// five pools and the bytes of the capability tables, the VM region
-    /// tables and the write-set buffers, whose types their components give.
+    /// five pools with the entries of the capability tables, and the bytes of
+    /// the VM region tables and the write-set buffers, whose types their
+    /// components give.
     struct ObjectStorage {
         capacities: Capacities,
         pools: Storage<'static>,
-        others: [&'static mut [u8]; 3],
+        others: [&'static mut [u8]; 2],
     }
 
     /// The direct-map address of the zeroed pages `range` as a pointer to
@@ -293,8 +303,9 @@ mod image {
     /// wiring of the object table checks the record and carves the eight
     /// allocations from the page ownership table that it builds from the
     /// boot memory map of `wired`, zeroed, and this function forms the slices
-    /// of their ranges through the direct map, the five pools as slots of
-    /// the capacities of the record and the other three as bytes.
+    /// of their ranges through the direct map, the five pools as slots and
+    /// the capability tables as entries of the capacities of the record, and
+    /// the other two as bytes.
     ///
     /// # Panics
     ///
@@ -322,7 +333,8 @@ mod image {
         let endpoints = place::<ObjectSlot>(endpoints, record.endpoints.into());
         let notifications = place::<ObjectSlot>(notifications, record.notifications.into());
         let grants = place::<ObjectSlot>(grants, record.device_grants.into());
-        let tables = place::<u8>(tables, tables.size());
+        let entries = u64::from(record.processes) * u64::from(record.capability_slots);
+        let tables = place::<CapabilityEntry>(tables, entries);
         let regions = place::<u8>(regions, regions.size());
         let buffers = place::<u8>(buffers, buffers.size());
         // SAFETY: each pointer is the address in the direct map of the
@@ -333,9 +345,9 @@ mod image {
         // items fit them. The eight ranges are distinct, nothing else
         // references their bytes, and the boot forms these slices once. Zero
         // bytes are a valid value of every item: the slots are of the C
-        // layout, whose zero is a free slot of generation 0. Held pages
-        // belong to no allocation of the Rust program, so the pointers need
-        // the provenance of none.
+        // layout, whose zero is a free slot of generation 0, and any words
+        // form an entry. Held pages belong to no allocation of the Rust
+        // program, so the pointers need the provenance of none.
         unsafe {
             ObjectStorage {
                 capacities: carved.capacities,
@@ -345,11 +357,9 @@ mod image {
                     endpoints: slice::from_raw_parts_mut(endpoints.0, endpoints.1),
                     notifications: slice::from_raw_parts_mut(notifications.0, notifications.1),
                     device_grants: slice::from_raw_parts_mut(grants.0, grants.1),
-                    // The capability tables join with their component.
-                    capability_tables: &mut [],
+                    capability_tables: slice::from_raw_parts_mut(tables.0, tables.1),
                 },
                 others: [
-                    slice::from_raw_parts_mut(tables.0, tables.1),
                     slice::from_raw_parts_mut(regions.0, regions.1),
                     slice::from_raw_parts_mut(buffers.0, buffers.1),
                 ],
