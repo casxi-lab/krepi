@@ -264,11 +264,11 @@ def mixedQueue : State :=
 /-! ## Successes -/
 
 /-- `signal` of D through `0@1` with the bits 4 while A waits on N0: it gives A,
-whose result is success with the bits, in two registers, and N0 has the word 0
+whose result is success with the bits, in six registers, and N0 has the word 0
 and no waiter. -/
 theorem signalOk :
     okWith (aWaits.signal (.handle pD H0) 4) (fun (s, r) =>
-      r == some A && (s.threadAt 0).results == some ⟨.two, ⟨.success, .bits 4⟩⟩ &&
+      r == some A && (s.threadAt 0).results == some ⟨.six, ⟨.success, .bits 4⟩⟩ &&
         (s.waitAt 0).kind == .none && s.notificationAt 0 == .cleared) = true := by
   decide +kernel
 
@@ -345,7 +345,7 @@ theorem deliverOk :
 whose result is `Timeout`, out of the queues of N0. -/
 theorem completeOk :
     okWith (aWaits.complete A 1 .timeout) (fun (s, r) =>
-      r == some A && (s.threadAt 0).results == some ⟨.two, ⟨.timeout, .none⟩⟩ &&
+      r == some A && (s.threadAt 0).results == some ⟨.six, ⟨.timeout, .none⟩⟩ &&
         (s.waitAt 0).kind == .none && s.notificationAt 0 == .cleared) = true := by
   decide +kernel
 
@@ -367,7 +367,7 @@ theorem sourceReadyOk :
 call gives none. -/
 theorem drainOk :
     okWith (aWaits.drain (.notification N0)) (fun (s, r) =>
-      r == some A && (s.threadAt 0).results == some ⟨.two, ⟨.peerClosed, .none⟩⟩ &&
+      r == some A && (s.threadAt 0).results == some ⟨.six, ⟨.peerClosed, .none⟩⟩ &&
         okWith (s.drain (.notification N0)) (·.2 == none)) = true := by
   decide +kernel
 
@@ -828,7 +828,7 @@ from 2 and A on its wait set from 3: B, the direct waiter, wins although C
 began first; it takes the bits, the word is 0, and C and A keep waiting. -/
 theorem signalDirectBeforeWaitSet :
     okWith (mixedQueue.signal (.reference N0) 1) (fun (s, r) =>
-      r == some B && (s.threadAt 1).results == some ⟨.two, ⟨.success, .bits 1⟩⟩ &&
+      r == some B && (s.threadAt 1).results == some ⟨.six, ⟨.success, .bits 1⟩⟩ &&
         (s.notificationAt 0).word == 0 && s.queue (.waiters 0) == [2, 0] &&
         (s.waitAt 2).kind == .waitSet && (s.waitAt 0).kind == .waitSet) = true := by
   decide +kernel
@@ -869,8 +869,8 @@ joined; at 6, C's alone. -/
 theorem expireInTableOrder :
     (threeDeadlines.expire 7).2 = [C, B, A] ∧ (threeDeadlines.expire 6).2 = [C] ∧
       [0, 1, 2].map (fun t => ((threeDeadlines.expire 7).1.threadAt t).results) =
-        [some ⟨.two, ⟨.timeout, .none⟩⟩, some ⟨.two, ⟨.timeout, .none⟩⟩,
-          some ⟨.two, ⟨.success, .none⟩⟩] := by
+        [some ⟨.six, ⟨.timeout, .none⟩⟩, some ⟨.six, ⟨.timeout, .none⟩⟩,
+          some ⟨.six, ⟨.success, .none⟩⟩] := by
   decide +kernel
 
 /-- A signal of N0 with the bits 3 at 7, the deadline of B's wait: the expiry
@@ -878,7 +878,7 @@ settles the wait with `Timeout` first, the signal gives no thread, and the bits
 stay for the next wait. -/
 theorem expireBeforeSignal :
     okWith ((threeDeadlines.expire 7).1.signal (.reference N0) 3) (fun (s, r) =>
-      r == none && (s.threadAt 1).results == some ⟨.two, ⟨.timeout, .none⟩⟩ &&
+      r == none && (s.threadAt 1).results == some ⟨.six, ⟨.timeout, .none⟩⟩ &&
         okWith (s.wait pB H0 0 7) (·.2 == .results ⟨.success, .bits 3⟩)) = true := by
   decide +kernel
 
@@ -897,7 +897,7 @@ wait set, whose position 1 is reported removed, with success, and cleared. -/
 theorem completeRevokedPauses :
     okWith (bWaits.complete B 1 (.revoked (ref 1 0) [])) (fun (s, r) =>
         r == none && (s.waitAt 1).pause == some (ref 1 0) && (s.waitAt 1).kind == .none &&
-          (s.threadAt 1).results == some ⟨.two, ⟨.revoked, .none⟩⟩) = true ∧
+          (s.threadAt 1).results == some ⟨.six, ⟨.revoked, .none⟩⟩) = true ∧
       okWith (aSet.complete A 1 (.revoked (ref 0 0) [1])) (fun (s, r) =>
         r == none && (s.waitAt 0).pause == some (ref 0 0) &&
           (s.threadAt 0).results == some ⟨.six, ⟨.success, .report ⟨[], [1]⟩⟩⟩ &&
@@ -925,7 +925,7 @@ theorem drainMixedOrder :
     let s3 := d s2.1
     [s1.2, s2.2, s3.2, (d s3.1).2] = [some C, some B, some A, none] ∧
       [0, 1, 2].map (fun t => (s3.1.threadAt t).results) =
-        [some ⟨.six, ⟨.success, .report ⟨[], [1]⟩⟩⟩, some ⟨.two, ⟨.peerClosed, .none⟩⟩,
+        [some ⟨.six, ⟨.success, .report ⟨[], [1]⟩⟩⟩, some ⟨.six, ⟨.peerClosed, .none⟩⟩,
           some ⟨.six, ⟨.success, .report ⟨[], [0]⟩⟩⟩] ∧
       s3.1.registrationAt 0 1 = none ∧ s3.1.registrationAt 2 0 = none := by
   decide +kernel

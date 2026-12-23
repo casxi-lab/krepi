@@ -165,14 +165,14 @@ inductive Form where
   | six
   deriving DecidableEq, Repr, Inhabited
 
-/-- The form of the operation that begins a wait of the kind, which the ABI
-inventory gives: a wait on a notification and a sleep give an outcome with at
-most one value, so theirs is two; a wait on a wait set gives an outcome with
-two sets, and a call and a receive up to five values, so theirs is six. This
-definition alone fixes the form of each operation here. -/
+/-- The form of the operation that begins a wait of the kind: six for every
+one, so that a call leaves the same result registers whether it blocked or
+returned at once, those that its result does not use 0 (`Wait records`, The
+result registers). A record without a wait has the form two, which no
+completion reads. -/
 def WaitKind.form : WaitKind → Form
-  | .call | .receive | .waitSet => .six
-  | .none | .notification | .sleep => .two
+  | .none => .two
+  | .notification | .call | .receive | .waitSet | .sleep => .six
 
 /-- Whether a deadline has passed at `now`: it is not 0 and not later than
 `now` (`Terms`, Deadline). -/

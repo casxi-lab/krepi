@@ -172,11 +172,11 @@ def named (i : Nat) (s : Joint) : Bool :=
     (s.waits.queue (.waiters n)).contains i || (s.waits.queue (.direct n)).contains i ||
       (s.ipc.queue n).contains i
 
-/-- The results of a wait on a notification or of a sleep with the status `st`
-and no value, those with the bits `b`, and the report of a wait set. -/
-def two (st : Status) : Option Written := some ⟨.two, .only st⟩
-@[inherit_doc two] def bits (b : UInt64) : Option Written := some ⟨.two, .success, .bits b⟩
-@[inherit_doc two] def report (ready removed : List Nat) : Option Written :=
+/-- The six result registers with the status `st` and no value, with the bits `b`
+of a wait on a notification, and with the report of a wait set. -/
+def only (st : Status) : Option Written := some ⟨.six, .only st⟩
+@[inherit_doc only] def bits (b : UInt64) : Option Written := some ⟨.six, .success, .bits b⟩
+@[inherit_doc only] def report (ready removed : List Nat) : Option Written :=
   some ⟨.six, .success, .report ⟨ready, removed⟩⟩
 
 /-- T0 with a wait set of N0 at position 0, E0 at position 1 and N3, which the
@@ -197,11 +197,11 @@ kill. A call whose delivery is refused, since the object of its transfer has
 been released, completes with that error. -/
 def CompletionsAccepted : Prop :=
   ENDS.map (fun e => obs F [WAIT, e] (get fun s => (rec T s, res T s, run T s))) =
-      [.ok ((.none, 1), bits 1, .ready), .ok ((.none, 1), two .timeout, .ready),
-        .ok ((.none, 1), two .peerClosed, .ready), .ok ((.none, 1), none, .blocked)] ∧
+      [.ok ((.none, 1), bits 1, .ready), .ok ((.none, 1), only .timeout, .ready),
+        .ok ((.none, 1), only .peerClosed, .ready), .ok ((.none, 1), none, .blocked)] ∧
     obs F4 [ins T0 8 3 6, cs T0 0 1 (some ⟨h 8 1, 2, .copy⟩), rl 3, rs T1 0 2]
         (get fun s => (rec T0 s, res T0 s, run T0 s, rec T1 s)) =
-      .ok ((.none, 1), some ⟨.six, .only (.refused .staleReference)⟩, .ready, .receive, 1)
+      .ok ((.none, 1), only (.refused .staleReference), .ready, .receive, 1)
 
 /-- **WAIT-R01, rejected.** Criterion: "a second completion and a completion of
 the previous generation change nothing": after each of the four ends of T's
@@ -232,9 +232,9 @@ def GenerationsAccepted : Prop :=
       .ok (.results ⟨.success, .bits 2⟩, .none, 18446744073709551615) ∧
     obs F [WAIT] (get (·.waits.waitAt T)) = .ok { WaitRecord.fresh with
       kind := .notification, source := some (NR 0), entries := [cap T 0], generation := 1,
-      deadline := 10 } ∧
+      deadline := 10, form := .six } ∧
     obs F [sl T 7 1] (get (·.waits.waitAt T)) =
-      .ok { WaitRecord.fresh with kind := .sleep, generation := 1, deadline := 7 } ∧
+      .ok { WaitRecord.fresh with kind := .sleep, generation := 1, deadline := 7, form := .six } ∧
     obs F [ad T 2 0, sw T 9 1] (get (·.waits.waitAt T)) =
       .ok { WaitRecord.fresh with kind := .waitSet, generation := 1, deadline := 9, form := .six }
 
@@ -288,9 +288,9 @@ and T0, and T3 keeps waiting. -/
 def DeadlinesAccepted : Prop :=
   obs F [WAIT, ex 10, ks 0 4]
       (fun s => (waitBy s T (h 0 1) 0 10).map fun (s', r) => (r, res T s')) =
-      .ok (.results ⟨.success, .bits 4⟩, two .timeout) ∧
+      .ok (.results ⟨.success, .bits 4⟩, only .timeout) ∧
     obs F [WAIT, ex 10] (fun s => (kill s T 10).map fun (s', b) => (b, res T s')) =
-      .ok (false, two .timeout) ∧
+      .ok (false, only .timeout) ∧
     obs F4 [wt T2 0 8 1, wt T1 0 5 2, wt T0 0 8 3, wt T3 0 9 4]
         (fun s => (expire s 8).map fun (s', ts) => (ts, rec T3 s')) =
       .ok ([T1, T2, T0], .notification, 1)
@@ -312,7 +312,7 @@ def SleepsAccepted : Prop :=
   (sleepBy F T 6 5).map (·.2) = .ok .blocked ∧
     obs F [sl T 6 5, ex 5] (get fun s => (rec T s, run T s)) = .ok ((.sleep, 1), .blocked) ∧
     obs F [sl T 6 5, ex 6] (get fun s => (rec T s, res T s, run T s)) =
-      .ok ((.none, 1), two .success, .ready)
+      .ok ((.none, 1), only .success, .ready)
 
 /-- **WAIT-R05, rejected.** "A sleep until a time not later than the time of its
 call, 0 among them, returns at once without blocking": sleeps until 0, 4 and 5
@@ -390,7 +390,7 @@ def ReportsRejected : Prop :=
         (fun s => (waitSetWaitBy s T0 5 5).map fun (s', r) => (r, regs T0 s')) =
       .ok (.results (.only .timeout), [some (NR 0), some (ER 0), none, some (NR 3)]) ∧
     obs F4 (SET ++ [sw T0 5 1, ex 5]) (get fun s => (res T0 s, regs T0 s)) =
-      .ok (some ⟨.six, .only .timeout⟩, [some (NR 0), some (ER 0), none, some (NR 3)])
+      .ok (only .timeout, [some (NR 0), some (ER 0), none, some (NR 3)])
 
 /-! ## WAIT-R08: single winner -/
 
@@ -459,7 +459,7 @@ def CancellationsRejected : Prop :=
     (F4.waits.cancel (TR T0)).map (fun w => decide (w = F4.waits)) = .ok true ∧
     obs F4 [ins T1 8 1 15, sd T1 2 T0, wt T0 8 0 1, rv T1 2, kl T0 3]
         (get fun s => (res T0 s, (s.waits.waitAt T0).pause, run T0 s)) =
-      .ok (two .revoked, none, .blocked)
+      .ok (only .revoked, none, .blocked)
 
 /-! ## WAIT-R10: revocation -/
 
@@ -489,14 +489,14 @@ that removes the two copies makes both ready with their results; and a call
 through a copy of a capability to E1 ends and pauses in the same way. -/
 def RevocationsAccepted : Prop :=
   [T0, T2].map (fun i => obs F4 REVOKED (get (paused i))) =
-      [.ok ⟨two .revoked, some (cap T0 8), .blocked⟩,
+      [.ok ⟨only .revoked, some (cap T0 8), .blocked⟩,
         .ok ⟨report [] [1], some (cap T2 8), .blocked⟩] ∧
     obs F4 REVOKED (get (regs T2)) = .ok [some (NR 2), none, none, none] ∧
     [T0, T2].map (fun i => obs F4 (REVOKED ++ [rv T1 3]) (get (paused i))) =
-      [.ok ⟨two .revoked, none, .ready⟩, .ok ⟨report [] [1], none, .ready⟩] ∧
+      [.ok ⟨only .revoked, none, .ready⟩, .ok ⟨report [] [1], none, .ready⟩] ∧
     obs F4 [fun s => (install s T1 8 .endpoint (ER 1) 13).map (·.1), sd T1 1 T0,
         fun s => (callBy s T0 (h 8 1) 1 2 0 1).map (·.1), rv T1 2] (get (paused T0)) =
-      .ok ⟨some ⟨.six, .only .revoked⟩, some (cap T0 8), .blocked⟩
+      .ok ⟨only .revoked, some (cap T0 8), .blocked⟩
 
 /-- **WAIT-R10, rejected.** Only "every wait through a capability of its subtree
 settles": T3's wait on N1, through a capability outside the subtree, stays
@@ -518,7 +518,7 @@ direct ones with `PeerClosed`. -/
 def ReleasesAccepted : Prop :=
   obs F4 QUEUE (fun s => ret (releaseNotification s (NR 3))) = .ok [T0, T2, T1] ∧
     obs F4 (QUEUE ++ [rl 3]) (get fun s => (res T0 s, res T2 s, res T1 s)) =
-      .ok (report [] [3], two .peerClosed, two .peerClosed)
+      .ok (report [] [3], only .peerClosed, only .peerClosed)
 
 /-- **WAIT-R11, rejected.** A drain of N without a waiter gives none and changes
 nothing; and "after its release a capability to it fails its lookup, and its word

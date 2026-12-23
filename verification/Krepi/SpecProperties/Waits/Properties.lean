@@ -106,7 +106,7 @@ context. -/
 def Reported (s s' : State) (t : Nat) (f : Source → Bool) : Prop :=
   accepted s t = true → ∃ ready p, p ∈ ready ∧
     (s.registrationAt t p).any (fun r => f r.source) = true ∧
-    (s'.threadAt t).results = some ⟨.six, .success, .report ⟨ready, []⟩⟩
+    (s'.threadAt t).results = some ⟨(s.waitAt t).form, .success, .report ⟨ready, []⟩⟩
 
 /-! ## The properties -/
 
@@ -126,9 +126,11 @@ changes nothing and gives none. A step of any write entry leaves the results of
 a thread as they were when it has no pending wait or `validate` refuses its
 saved context, and `cancel` leaves those of every thread. A wait that is
 pending before the step and after it is the same wait. Each wait that begins
-has the generation after the last one of its thread, exactly, so an earlier
-generation never matches a later wait (WAIT-R02: "Each wait that blocks takes
-the next generation of its thread"). A registration keeps its source across all
+has the form of six registers, so its completion writes the result registers that
+the dispatch writes for a call that returns at once, and has the generation after
+the last one of its thread, exactly, so an earlier generation never matches a
+later wait (WAIT-R02: "Each wait that blocks takes the next generation of its
+thread"). A registration keeps its source across all
 of them until `wait_set_remove`, a report or a completion clears it, and
 `wait_set_add` writes one only at a free position (WAIT-R06). -/
 def OneResult : Prop :=
@@ -151,7 +153,7 @@ def OneResult : Prop :=
       ((s.waitAt t).kind = .none ∨ accepted s t = false ∨ e = .cancel →
           (s'.threadAt t).results = (s.threadAt t).results) ∧
         ((s.waitAt t).kind ≠ .none → (s'.waitAt t).kind ≠ .none → Keeps s s' t) ∧
-        (Begun s s' t →
+        (Begun s s' t → (s'.waitAt t).form = .six ∧
           (s'.waitAt t).generation.toNat = (s.waitAt t).generation.toNat + 1) ∧
         (¬ Begun s s' t → (s'.waitAt t).generation = (s.waitAt t).generation) ∧
         ∀ p, (s'.registrationAt t p).map (·.source) = (s.registrationAt t p).map (·.source) ∨
@@ -267,7 +269,8 @@ def BitsDeliveredOnce : Prop :=
         let word := (s.notificationAt i).word ||| bits
         (match (s.queue (.direct i)).head? with
           | some t => (s'.notificationAt i).word = 0 ∧
-              (accepted s t = true → (s'.threadAt t).results = some ⟨.two, .success, .bits word⟩)
+              (accepted s t = true →
+                (s'.threadAt t).results = some ⟨(s.waitAt t).form, .success, .bits word⟩)
           | none => (s'.notificationAt i).word = word ∧
               ∀ t, (s.queue (.waiters i)).head? = some t → Reported s s' t (·.names i)) ∧
           ∀ j, j ≠ i → (s'.notificationAt j).word = (s.notificationAt j).word) ∧
@@ -302,13 +305,13 @@ def DrainInOrder : Prop :=
           ∀ t, slotOf r = some t →
             ((s.waitAt t).kind = .notification ∧
               (accepted s t = true →
-                (s'.threadAt t).results = some ⟨.two, .only .peerClosed⟩)) ∨
+                (s'.threadAt t).results = some ⟨(s.waitAt t).form, .only .peerClosed⟩)) ∨
             ((s.waitAt t).kind = .waitSet ∧
               ∃ p, (s.registrationAt t p).any (·.source.names i) = true ∧
                 s'.registrationAt t p = none ∧
                 (accepted s t = true → ∃ ready, p ∉ ready ∧
                   (s'.threadAt t).results =
-                    some ⟨.six, .success, .report ⟨ready, [p]⟩⟩))) ∧
+                    some ⟨(s.waitAt t).form, .success, .report ⟨ready, [p]⟩⟩))) ∧
     ∀ (s s' : State) ep b r, s.WellFormed → s.Holds →
       s.drain (.endpoint ep b) = .ok (s', r) →
         (r = none → s' = s) ∧ s'.drain (.endpoint ep b) = .ok (s', none)
