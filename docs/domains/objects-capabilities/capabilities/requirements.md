@@ -331,8 +331,8 @@ capability.
 
 - **Examples.**
   [ex6](../../../features/kernel/capabilities.md#ex6-the-last-capability-releases-its-endpoint)
-- **Entry points.** `Tables::count`, with the write entries of the
-  [entry table](contract.md#entry-points).
+- **Entry points.** `Tables::count`, with the write entries of lines 86 to
+  96 of the [entry table](contract.md#entry-points).
 - **Contract.** [Capability counts](contract.md#capability-counts).
 - **Specification.** [CAPS-R10](specification.md#caps-r10) of the
   specification, with its composed layer.

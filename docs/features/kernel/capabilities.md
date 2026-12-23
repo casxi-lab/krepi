@@ -428,7 +428,7 @@ the thread, which has the count 1.
   an open obligation of the module.
 - **QEMU.** The default image of `cargo xtask qemu-boot` builds the tables
   at each of its boots. The case `object-table` boots its test image three
-  times, which builds them on the default record, 64 processes with 256
+  times. The image builds them on the default record, 64 processes with 256
   slots each, and then, through the test composition and at EL1, installs
   the first capability of a process, sees a handle of an empty slot, one
   beyond the table and one of an earlier generation refused with
@@ -436,8 +436,11 @@ the thread, which has the count 1.
   ten derivations in one table. The revocation takes four calls, of which
   three give `Again`, and they leave 10, 6, 2 and 0 of the ten, the last
   derived going first ([testing](../../conventions/testing.md#entry-points)).
-  The case covers one process at EL1: several tables, transfers and
-  teardowns are shown by the host tests alone, and no lookup comes from EL0.
+  The case covers one process at EL1, and no lookup comes from EL0. It does
+  not show what `Tables::new` writes, since zeroed storage already reads as
+  empty tables, nor the counts, the charges or the order of the deletions
+  within a step: the host tests alone show these, as they do several tables,
+  transfers and teardowns.
 - **Board.** None: CI builds the default image of the Raspberry Pi 5 with
   the tables, and no check of a run on the board covers them.
 

@@ -1068,8 +1068,8 @@ of the lowest free range that holds it. The self-checks of the case
 `object-table`, which use the capabilities of one process at EL1 through
 the test composition `capabilities_rig` of the core:
 
-- `capability-tables`: `Tables::new` builds the capability tables on the
-  slice of the 16,384 entries of 64 processes with 256 slots each;
+- `capability-tables`: the slice holds the 16,384 entries of 64 processes
+  with 256 slots each, and `Tables::new` takes it;
 - `object-table`: `ObjectTable::new` builds the object table on the slices
   of the five pools and of those entries;
 - `first-capability`: a process takes slot 0 of the process pool and holds
@@ -1094,7 +1094,9 @@ the test composition `capabilities_rig` of the core:
   is in a static of the image, not on that stack.
 
 The checks run at EL1 and show the tables on the storage that the boot
-carves; lookups and revocations from EL0 need the system calls.
+carves; lookups and revocations from EL0 need the system calls. What they do
+not show is left to the host tests of the
+[capabilities](../features/kernel/capabilities.md#verification).
 
 The case `object-table-too-large` runs its test image once and passes when
 the run holds the start record, an empty line, `CASXI_PANIC objects:

@@ -46,7 +46,7 @@ and no refinement here.
 | Module | `Capabilities`, the namespace of the generated definitions |
 | Feature | `krepi.kernel.capabilities`, the [feature document](../../../features/kernel/capabilities.md) that the requirements list; `verification/targets.json` names it once the target is registered as formal |
 | Entries | The 11 rows of the [entry table](contract.md#entry-points), lines 86 to 96 of the contract: one target, not split, since the rows are at most 12; none is excluded, since the module has no `unsafe` code, assembly or MMIO, and the effects of its operations on other components are not parts of its entries; the rows of lines 97 to 101, the functions of the test composition `capabilities_rig`, are outside the target ([open obligations](contract.md#open-obligations)) |
-| Roots | The 12 functions that the rows name, below |
+| Roots | The 12 functions that these 11 rows name, below |
 | Budget | The default of 1,800 s, one part ([cluster and budget](#cluster-and-budget)) |
 
 The roots are the full paths of the functions that these 11 rows of the
