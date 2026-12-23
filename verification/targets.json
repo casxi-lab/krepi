@@ -613,42 +613,42 @@
     },
     {
       "module": "Krepi.Spec.BudgetLedger.Basic",
-      "feature": null,
+      "feature": "krepi.kernel.scheduling",
       "theorems": []
     },
     {
       "module": "Krepi.Spec.BudgetLedger.Ledger",
-      "feature": null,
+      "feature": "krepi.kernel.scheduling",
       "theorems": []
     },
     {
       "module": "Krepi.Spec.BudgetLedger.State",
-      "feature": null,
+      "feature": "krepi.kernel.scheduling",
       "theorems": []
     },
     {
       "module": "Krepi.Spec.BudgetLedger.Replenish",
-      "feature": null,
+      "feature": "krepi.kernel.scheduling",
       "theorems": []
     },
     {
       "module": "Krepi.Spec.BudgetLedger.Charge",
-      "feature": null,
+      "feature": "krepi.kernel.scheduling",
       "theorems": []
     },
     {
       "module": "Krepi.Spec.BudgetLedger.Admission",
-      "feature": null,
+      "feature": "krepi.kernel.scheduling",
       "theorems": []
     },
     {
       "module": "Krepi.Spec.BudgetLedger.Lending",
-      "feature": null,
+      "feature": "krepi.kernel.scheduling",
       "theorems": []
     },
     {
       "module": "Krepi.Spec.BudgetLedger.Tokens",
-      "feature": null,
+      "feature": "krepi.kernel.scheduling",
       "theorems": [
         "Krepi.Spec.BudgetLedger.TokenWitnesses.executingEnables",
         "Krepi.Spec.BudgetLedger.TokenWitnesses.missingTokenDisables"
@@ -656,7 +656,7 @@
     },
     {
       "module": "Krepi.Spec.BudgetLedger.Composed",
-      "feature": null,
+      "feature": "krepi.kernel.scheduling",
       "theorems": [
         "Krepi.Spec.BudgetLedger.ComposedWitnesses.bootRootOk",
         "Krepi.Spec.BudgetLedger.ComposedWitnesses.bootRootRejected",
@@ -676,7 +676,7 @@
     },
     {
       "module": "Krepi.Spec.BudgetLedger.Witnesses",
-      "feature": null,
+      "feature": "krepi.kernel.scheduling",
       "theorems": [
         "Krepi.Spec.BudgetLedger.Witnesses.newOk",
         "Krepi.Spec.BudgetLedger.Witnesses.admitRootOk",
@@ -4276,10 +4276,9 @@
     },
     {
       "name": "budget-ledger",
-      "state": "planned",
       "module": "BudgetLedger",
-      "feature": null,
-      "description": "The module ledger of the provable core: the ledger of each CPU with its period, its class caps and the ledger of each class, the budget record of each thread with its holdings, its credit and its CPU time, the charge of a stopped dispatch with the debt of an overrun, the replenishment at period boundaries, the admission that carves the holdings of a new thread from those of its creator and the release that returns them, and the loan of a caller's context to the service of its call and its withdrawal. The roots are the nine functions of the entry table of the component's contract; the value types are reached through them, and the adapter that lends the ledger of the executing CPU is not part of the target. Each root refines its specification below Krepi.Spec.BudgetLedger under the premises that the proof path states: it returns the value that the specification gives, or the error that it gives in the same order, for every input of its machine widths, and a write entry that fails writes nothing. The composed layer of the specification is not refined by the target. Planned: the functions do not exist yet, and the target names the roots that the contract of the component fixes.",
+      "feature": "krepi.kernel.scheduling",
+      "description": "The module ledger of the provable core: the ledger of each CPU with its period, its class caps and the ledger of each class, the budget record of each thread with its holdings, its credit and its CPU time, the charge of a stopped dispatch with the debt of an overrun, the replenishment at period boundaries, the admission that carves the holdings of a new thread from those of its creator and the release that returns them, and the loan of a caller's context to the service of its call and its withdrawal. The roots are the nine functions of the entry table of the component's contract; the value types are reached through them, and so are the functions of the module objects that resolve a reference and stage a key, which the target proves again on its own generated types. The write-back and the discard of the copies, which the composers call, and the adapter that lends the ledger of the executing CPU are not part of the target. Each root refines its specification below Krepi.Spec.BudgetLedger: it returns the value that the specification gives, or the error that it gives in the same order, for every input of its machine widths; a write entry leaves in the copies of the ledger the state of the specification, or, when it fails, the ledger as it was, and in both outcomes the buffer with its keys staged. The premises are those that the proof path states: a ledger and an object table of at most 256 thread slots that stand for a state of the specification; for a write entry a write-set buffer that stands for one of the specification; a period of at least 1 tick, and below 2^62 ticks for available, with its time from the epoch to below 2^63; for charge, a start not later than the end and the spent of the owner and of its class and the cpu of the thread within the time since the epoch at the start; and a usize of 64 bits. The composed layer of the specification is not refined by the target. The refinement theorems are below Krepi.Proofs.BudgetLedger.Refinement, one for each root.",
       "start_from": [
         "krepi_kernel::ledger::Ledger::new",
         "krepi_kernel::ledger::admit",
@@ -4290,6 +4289,567 @@
         "krepi_kernel::ledger::withdraw",
         "krepi_kernel::ledger::available",
         "krepi_kernel::ledger::cpu_time"
+      ],
+      "proves": [
+        "kernel/src/ledger.rs#Ledger::new",
+        "kernel/src/ledger.rs#admit",
+        "kernel/src/ledger.rs#amount",
+        "kernel/src/ledger.rs#available",
+        "kernel/src/ledger.rs#charge",
+        "kernel/src/ledger.rs#cpu_time",
+        "kernel/src/ledger.rs#lend",
+        "kernel/src/ledger.rs#level",
+        "kernel/src/ledger.rs#minus",
+        "kernel/src/ledger.rs#release",
+        "kernel/src/ledger.rs#replenish",
+        "kernel/src/ledger.rs#withdraw",
+        "kernel/src/ledger/accounts.rs#Ledger::period_of",
+        "kernel/src/ledger/accounts.rs#admitted",
+        "kernel/src/ledger/accounts.rs#all_fit",
+        "kernel/src/ledger/accounts.rs#budget",
+        "kernel/src/ledger/accounts.rs#cap",
+        "kernel/src/ledger/accounts.rs#charge_class",
+        "kernel/src/ledger/accounts.rs#charge_record",
+        "kernel/src/ledger/accounts.rs#charged",
+        "kernel/src/ledger/accounts.rs#class_up_to_date",
+        "kernel/src/ledger/accounts.rs#index",
+        "kernel/src/ledger/accounts.rs#new_ledger",
+        "kernel/src/ledger/accounts.rs#period_end",
+        "kernel/src/ledger/accounts.rs#remaining",
+        "kernel/src/ledger/accounts.rs#replenished",
+        "kernel/src/ledger/accounts.rs#ticks_down",
+        "kernel/src/ledger/accounts.rs#ticks_up",
+        "kernel/src/ledger/accounts.rs#up_to_date",
+        "kernel/src/ledger/accounts.rs#within",
+        "kernel/src/ledger/admission.rs#admit",
+        "kernel/src/ledger/admission.rs#admit_root",
+        "kernel/src/ledger/admission.rs#admit_thread",
+        "kernel/src/ledger/admission.rs#amounts_held",
+        "kernel/src/ledger/admission.rs#amounts_valid",
+        "kernel/src/ledger/admission.rs#background_valid",
+        "kernel/src/ledger/admission.rs#carve",
+        "kernel/src/ledger/admission.rs#creator_key",
+        "kernel/src/ledger/admission.rs#creator_reference",
+        "kernel/src/ledger/admission.rs#has_source",
+        "kernel/src/ledger/admission.rs#interactive_valid",
+        "kernel/src/ledger/admission.rs#release",
+        "kernel/src/ledger/admission.rs#restore",
+        "kernel/src/ledger/charging.rs#available",
+        "kernel/src/ledger/charging.rs#charge",
+        "kernel/src/ledger/charging.rs#context_owner",
+        "kernel/src/ledger/charging.rs#cpu_time",
+        "kernel/src/ledger/charging.rs#replenish",
+        "kernel/src/ledger/charging.rs#replenish_class",
+        "kernel/src/ledger/charging.rs#replenish_thread",
+        "kernel/src/ledger/charging.rs#slot_of",
+        "kernel/src/ledger/charging.rs#smaller",
+        "kernel/src/ledger/charging.rs#target_class",
+        "kernel/src/ledger/charging.rs#target_key",
+        "kernel/src/ledger/charging.rs#target_reference",
+        "kernel/src/ledger/copies.rs#class_at",
+        "kernel/src/ledger/copies.rs#class_in",
+        "kernel/src/ledger/copies.rs#class_key",
+        "kernel/src/ledger/copies.rs#class_of",
+        "kernel/src/ledger/copies.rs#record_at",
+        "kernel/src/ledger/copies.rs#set_class",
+        "kernel/src/ledger/copies.rs#set_record",
+        "kernel/src/ledger/copies.rs#slot_key",
+        "kernel/src/ledger/copies.rs#unallocated_key",
+        "kernel/src/ledger/lending.rs#borrowed_effective",
+        "kernel/src/ledger/lending.rs#depth_of",
+        "kernel/src/ledger/lending.rs#lend",
+        "kernel/src/ledger/lending.rs#lent_owner",
+        "kernel/src/ledger/lending.rs#owner_of",
+        "kernel/src/ledger/lending.rs#owner_slot_of",
+        "kernel/src/ledger/lending.rs#withdraw",
+        "kernel/src/objects.rs#is_allocated",
+        "kernel/src/objects.rs#kind_pool",
+        "kernel/src/objects.rs#pool_index",
+        "kernel/src/objects.rs#same_pool",
+        "kernel/src/objects/table.rs#ObjectTable::resolve",
+        "kernel/src/objects/table.rs#ObjectTable::view",
+        "kernel/src/objects/table.rs#capacity",
+        "kernel/src/objects/table.rs#item",
+        "kernel/src/objects/table.rs#live_at",
+        "kernel/src/objects/table.rs#numbers",
+        "kernel/src/objects/table.rs#object_copy",
+        "kernel/src/objects/table.rs#object_slot",
+        "kernel/src/objects/table.rs#process_slot",
+        "kernel/src/objects/table.rs#resolve_in",
+        "kernel/src/objects/table.rs#slot_in",
+        "kernel/src/objects/write_set.rs#WriteSet::position",
+        "kernel/src/objects/write_set.rs#WriteSet::stage",
+        "kernel/src/objects/write_set.rs#WriteSet::stage_in",
+        "kernel/src/objects/write_set.rs#same_key"
+      ],
+      "unclosed": [],
+      "derived": [
+        "kernel/src/ledger.rs#Record::clone",
+        "kernel/src/objects.rs#ItemQuota::clone"
+      ],
+      "unconstrained": [],
+      "proof_modules": [
+        "Krepi.Proofs.BudgetLedger.Refinement.AccountsLemmas",
+        "Krepi.Proofs.BudgetLedger.Refinement.Admission",
+        "Krepi.Proofs.BudgetLedger.Refinement.Charge",
+        "Krepi.Proofs.BudgetLedger.Refinement.CopiesLemmas",
+        "Krepi.Proofs.BudgetLedger.Refinement.EntryAdmissionLemmas",
+        "Krepi.Proofs.BudgetLedger.Refinement.EntryChargingLemmas",
+        "Krepi.Proofs.BudgetLedger.Refinement.EntryLendingLemmas",
+        "Krepi.Proofs.BudgetLedger.Refinement.Ledger",
+        "Krepi.Proofs.BudgetLedger.Refinement.Lending",
+        "Krepi.Proofs.BudgetLedger.Refinement.ObjectsLemmas",
+        "Krepi.Proofs.BudgetLedger.Refinement.Replenish",
+        "Krepi.Proofs.BudgetLedger.Refinement.StagingLemmas",
+        "Krepi.Proofs.BudgetLedger.Refinement.ValuesLemmas"
+      ],
+      "obligations": [
+        {
+          "id": "ledger::Ledger::new",
+          "statement": "LedgerNew: ledger::Ledger::new returns what its specification gives, related by the representation of the value types, or fails with the error that it gives in the same order and writes nothing, for every input of its machine widths under the premises of the proof path",
+          "theorems": [
+            "Krepi.Proofs.BudgetLedger.Refinement.Ledger.ledgerNew",
+            "Krepi.Proofs.BudgetLedger.Refinement.AccountsLemmas.all_fit_spec",
+            "Krepi.Proofs.BudgetLedger.Refinement.AccountsLemmas.micros_val",
+            "Krepi.Proofs.BudgetLedger.Refinement.AccountsLemmas.new_ledger_spec",
+            "Krepi.Proofs.BudgetLedger.Refinement.AccountsLemmas.period_bound_spec",
+            "Krepi.Proofs.BudgetLedger.Refinement.AccountsLemmas.stateRepr_init",
+            "Krepi.Proofs.BudgetLedger.Refinement.AccountsLemmas.ticks_down_spec",
+            "Krepi.Proofs.BudgetLedger.Refinement.AccountsLemmas.ticks_up_spec",
+            "Krepi.Proofs.BudgetLedger.Refinement.AccountsLemmas.within_spec",
+            "Krepi.Proofs.BudgetLedger.Refinement.AccountsLemmas.word_spec",
+            "Krepi.Proofs.BudgetLedger.Refinement.EntryChargingLemmas.new_spec",
+            "Krepi.Proofs.BudgetLedger.Refinement.ValuesLemmas.cleared_eq",
+            "Krepi.Proofs.BudgetLedger.Refinement.ValuesLemmas.fresh_class_eq",
+            "Krepi.Proofs.BudgetLedger.Refinement.ValuesLemmas.no_amounts_eq"
+          ]
+        },
+        {
+          "id": "ledger::admit",
+          "statement": "LedgerAdmit: ledger::admit returns what its specification gives, related by the representation of the value types, or fails with the error that it gives in the same order and writes nothing of the ledger or its copies, with its keys staged in the buffer in both outcomes, for every input of its machine widths under the premises of the proof path",
+          "theorems": [
+            "Krepi.Proofs.BudgetLedger.Refinement.Admission.ledgerAdmit",
+            "Krepi.Proofs.BudgetLedger.Refinement.AccountsLemmas.admitted_spec",
+            "Krepi.Proofs.BudgetLedger.Refinement.AccountsLemmas.budget_spec",
+            "Krepi.Proofs.BudgetLedger.Refinement.AccountsLemmas.index_spec",
+            "Krepi.Proofs.BudgetLedger.Refinement.AccountsLemmas.period_of_spec",
+            "Krepi.Proofs.BudgetLedger.Refinement.AccountsLemmas.replenished_spec",
+            "Krepi.Proofs.BudgetLedger.Refinement.AccountsLemmas.up_to_date_spec",
+            "Krepi.Proofs.BudgetLedger.Refinement.CopiesLemmas.frame_rootAdmitted",
+            "Krepi.Proofs.BudgetLedger.Refinement.CopiesLemmas.record_at_repr_spec",
+            "Krepi.Proofs.BudgetLedger.Refinement.CopiesLemmas.record_at_spec",
+            "Krepi.Proofs.BudgetLedger.Refinement.CopiesLemmas.records_eq",
+            "Krepi.Proofs.BudgetLedger.Refinement.CopiesLemmas.rootAdmitted_written",
+            "Krepi.Proofs.BudgetLedger.Refinement.CopiesLemmas.set_record_repr_spec",
+            "Krepi.Proofs.BudgetLedger.Refinement.CopiesLemmas.set_record_spec",
+            "Krepi.Proofs.BudgetLedger.Refinement.CopiesLemmas.stage_eq",
+            "Krepi.Proofs.BudgetLedger.Refinement.CopiesLemmas.stateRepr_rootAdmitted",
+            "Krepi.Proofs.BudgetLedger.Refinement.EntryAdmissionLemmas.admit_body_spec",
+            "Krepi.Proofs.BudgetLedger.Refinement.EntryAdmissionLemmas.admit_root_spec",
+            "Krepi.Proofs.BudgetLedger.Refinement.EntryAdmissionLemmas.admit_spec",
+            "Krepi.Proofs.BudgetLedger.Refinement.EntryAdmissionLemmas.admit_thread_spec",
+            "Krepi.Proofs.BudgetLedger.Refinement.ObjectsLemmas.capacity_spec",
+            "Krepi.Proofs.BudgetLedger.Refinement.ObjectsLemmas.is_allocated_spec",
+            "Krepi.Proofs.BudgetLedger.Refinement.ObjectsLemmas.item_spec",
+            "Krepi.Proofs.BudgetLedger.Refinement.ObjectsLemmas.kind_pool_spec",
+            "Krepi.Proofs.BudgetLedger.Refinement.ObjectsLemmas.live_at_spec",
+            "Krepi.Proofs.BudgetLedger.Refinement.ObjectsLemmas.numbers_spec",
+            "Krepi.Proofs.BudgetLedger.Refinement.ObjectsLemmas.object_copy_spec",
+            "Krepi.Proofs.BudgetLedger.Refinement.ObjectsLemmas.object_slot_spec",
+            "Krepi.Proofs.BudgetLedger.Refinement.ObjectsLemmas.pool_index_spec",
+            "Krepi.Proofs.BudgetLedger.Refinement.ObjectsLemmas.position_loop_spec",
+            "Krepi.Proofs.BudgetLedger.Refinement.ObjectsLemmas.position_spec",
+            "Krepi.Proofs.BudgetLedger.Refinement.ObjectsLemmas.process_slot_spec",
+            "Krepi.Proofs.BudgetLedger.Refinement.ObjectsLemmas.recordOf_no_usage",
+            "Krepi.Proofs.BudgetLedger.Refinement.ObjectsLemmas.resolve_in_spec",
+            "Krepi.Proofs.BudgetLedger.Refinement.ObjectsLemmas.resolve_spec",
+            "Krepi.Proofs.BudgetLedger.Refinement.ObjectsLemmas.same_key_spec",
+            "Krepi.Proofs.BudgetLedger.Refinement.ObjectsLemmas.same_pool_spec",
+            "Krepi.Proofs.BudgetLedger.Refinement.ObjectsLemmas.slot_in_spec",
+            "Krepi.Proofs.BudgetLedger.Refinement.ObjectsLemmas.stage_in_spec",
+            "Krepi.Proofs.BudgetLedger.Refinement.ObjectsLemmas.stage_spec",
+            "Krepi.Proofs.BudgetLedger.Refinement.ObjectsLemmas.view_spec",
+            "Krepi.Proofs.BudgetLedger.Refinement.ObjectsLemmas.write_set_capacity_eq",
+            "Krepi.Proofs.BudgetLedger.Refinement.StagingLemmas.creator_key_spec",
+            "Krepi.Proofs.BudgetLedger.Refinement.StagingLemmas.creator_reference_spec",
+            "Krepi.Proofs.BudgetLedger.Refinement.StagingLemmas.keys_val",
+            "Krepi.Proofs.BudgetLedger.Refinement.StagingLemmas.resolve_slot_cases",
+            "Krepi.Proofs.BudgetLedger.Refinement.StagingLemmas.resolve_slot_spec",
+            "Krepi.Proofs.BudgetLedger.Refinement.StagingLemmas.resolve_thread_spec",
+            "Krepi.Proofs.BudgetLedger.Refinement.StagingLemmas.slot_key_spec",
+            "Krepi.Proofs.BudgetLedger.Refinement.StagingLemmas.slot_of_resolved_spec",
+            "Krepi.Proofs.BudgetLedger.Refinement.StagingLemmas.slot_of_spec",
+            "Krepi.Proofs.BudgetLedger.Refinement.StagingLemmas.stage_next_spec",
+            "Krepi.Proofs.BudgetLedger.Refinement.StagingLemmas.staged_one",
+            "Krepi.Proofs.BudgetLedger.Refinement.StagingLemmas.staged_two",
+            "Krepi.Proofs.BudgetLedger.Refinement.StagingLemmas.unallocated_key_spec",
+            "Krepi.Proofs.BudgetLedger.Refinement.StagingLemmas.unallocated_val",
+            "Krepi.Proofs.BudgetLedger.Refinement.ValuesLemmas.amount_spec",
+            "Krepi.Proofs.BudgetLedger.Refinement.ValuesLemmas.amounts_held_spec",
+            "Krepi.Proofs.BudgetLedger.Refinement.ValuesLemmas.amounts_valid_spec",
+            "Krepi.Proofs.BudgetLedger.Refinement.ValuesLemmas.background_valid_spec",
+            "Krepi.Proofs.BudgetLedger.Refinement.ValuesLemmas.carve_spec",
+            "Krepi.Proofs.BudgetLedger.Refinement.ValuesLemmas.interactive_valid_spec",
+            "Krepi.Proofs.BudgetLedger.Refinement.ValuesLemmas.minus_spec"
+          ]
+        },
+        {
+          "id": "ledger::release",
+          "statement": "LedgerRelease: ledger::release returns what its specification gives, related by the representation of the value types, or fails with the error that it gives in the same order and writes nothing of the ledger or its copies, with its keys staged in the buffer in both outcomes, for every input of its machine widths under the premises of the proof path",
+          "theorems": [
+            "Krepi.Proofs.BudgetLedger.Refinement.Admission.ledgerRelease",
+            "Krepi.Proofs.BudgetLedger.Refinement.EntryAdmissionLemmas.release_body_spec",
+            "Krepi.Proofs.BudgetLedger.Refinement.EntryAdmissionLemmas.release_spec",
+            "Krepi.Proofs.BudgetLedger.Refinement.ValuesLemmas.has_source_spec",
+            "Krepi.Proofs.BudgetLedger.Refinement.ValuesLemmas.restore_spec"
+          ]
+        },
+        {
+          "id": "ledger::charge",
+          "statement": "LedgerCharge: ledger::charge returns what its specification gives, related by the representation of the value types, or fails with the error that it gives in the same order and writes nothing of the ledger or its copies, with its keys staged in the buffer in both outcomes, for every input of its machine widths under the premises of the proof path",
+          "theorems": [
+            "Krepi.Proofs.BudgetLedger.Refinement.Charge.ledgerCharge",
+            "Krepi.Proofs.BudgetLedger.Refinement.AccountsLemmas.cap_spec",
+            "Krepi.Proofs.BudgetLedger.Refinement.AccountsLemmas.charge_class_spec",
+            "Krepi.Proofs.BudgetLedger.Refinement.AccountsLemmas.charge_record_spec",
+            "Krepi.Proofs.BudgetLedger.Refinement.AccountsLemmas.charged_spec",
+            "Krepi.Proofs.BudgetLedger.Refinement.AccountsLemmas.class_up_to_date_spec",
+            "Krepi.Proofs.BudgetLedger.Refinement.CopiesLemmas.class_at_repr_spec",
+            "Krepi.Proofs.BudgetLedger.Refinement.CopiesLemmas.class_at_spec",
+            "Krepi.Proofs.BudgetLedger.Refinement.CopiesLemmas.class_in_spec",
+            "Krepi.Proofs.BudgetLedger.Refinement.CopiesLemmas.class_of_repr_spec",
+            "Krepi.Proofs.BudgetLedger.Refinement.CopiesLemmas.class_of_spec",
+            "Krepi.Proofs.BudgetLedger.Refinement.CopiesLemmas.set_class_repr_spec",
+            "Krepi.Proofs.BudgetLedger.Refinement.CopiesLemmas.set_class_spec",
+            "Krepi.Proofs.BudgetLedger.Refinement.EntryChargingLemmas.charge_body_spec",
+            "Krepi.Proofs.BudgetLedger.Refinement.EntryChargingLemmas.charge_spec",
+            "Krepi.Proofs.BudgetLedger.Refinement.StagingLemmas.class_key_spec",
+            "Krepi.Proofs.BudgetLedger.Refinement.StagingLemmas.staged_three",
+            "Krepi.Proofs.BudgetLedger.Refinement.ValuesLemmas.level_spec"
+          ]
+        },
+        {
+          "id": "ledger::replenish",
+          "statement": "LedgerReplenish: ledger::replenish returns what its specification gives, related by the representation of the value types, or fails with the error that it gives in the same order and writes nothing of the ledger or its copies, with its keys staged in the buffer in both outcomes, for every input of its machine widths under the premises of the proof path",
+          "theorems": [
+            "Krepi.Proofs.BudgetLedger.Refinement.Replenish.ledgerReplenish",
+            "Krepi.Proofs.BudgetLedger.Refinement.EntryChargingLemmas.replenish_body_spec",
+            "Krepi.Proofs.BudgetLedger.Refinement.EntryChargingLemmas.replenish_class_spec",
+            "Krepi.Proofs.BudgetLedger.Refinement.EntryChargingLemmas.replenish_spec",
+            "Krepi.Proofs.BudgetLedger.Refinement.EntryChargingLemmas.replenish_thread_spec",
+            "Krepi.Proofs.BudgetLedger.Refinement.StagingLemmas.target_class_spec",
+            "Krepi.Proofs.BudgetLedger.Refinement.StagingLemmas.target_key_spec",
+            "Krepi.Proofs.BudgetLedger.Refinement.StagingLemmas.target_reference_spec"
+          ]
+        },
+        {
+          "id": "ledger::lend",
+          "statement": "LedgerLend: ledger::lend returns what its specification gives, related by the representation of the value types, or fails with the error that it gives in the same order and writes nothing of the ledger or its copies, with its keys staged in the buffer in both outcomes, for every input of its machine widths under the premises of the proof path",
+          "theorems": [
+            "Krepi.Proofs.BudgetLedger.Refinement.Lending.ledgerLend",
+            "Krepi.Proofs.BudgetLedger.Refinement.EntryLendingLemmas.lend_body_spec",
+            "Krepi.Proofs.BudgetLedger.Refinement.EntryLendingLemmas.lend_spec",
+            "Krepi.Proofs.BudgetLedger.Refinement.EntryLendingLemmas.lent_owner_spec",
+            "Krepi.Proofs.BudgetLedger.Refinement.EntryLendingLemmas.owner_slot_of_spec",
+            "Krepi.Proofs.BudgetLedger.Refinement.ValuesLemmas.borrowed_effective_spec",
+            "Krepi.Proofs.BudgetLedger.Refinement.ValuesLemmas.depth_of_spec",
+            "Krepi.Proofs.BudgetLedger.Refinement.ValuesLemmas.max_loan_depth_val",
+            "Krepi.Proofs.BudgetLedger.Refinement.ValuesLemmas.owner_of_spec"
+          ]
+        },
+        {
+          "id": "ledger::withdraw",
+          "statement": "LedgerWithdraw: ledger::withdraw returns what its specification gives, related by the representation of the value types, or fails with the error that it gives in the same order and writes nothing of the ledger or its copies, with its keys staged in the buffer in both outcomes, for every input of its machine widths under the premises of the proof path",
+          "theorems": [
+            "Krepi.Proofs.BudgetLedger.Refinement.Lending.ledgerWithdraw",
+            "Krepi.Proofs.BudgetLedger.Refinement.EntryLendingLemmas.withdraw_body_spec",
+            "Krepi.Proofs.BudgetLedger.Refinement.EntryLendingLemmas.withdraw_spec"
+          ]
+        },
+        {
+          "id": "ledger::available",
+          "statement": "LedgerAvailable: ledger::available returns what its specification gives, related by the representation of the value types, or fails with the error that it gives in the same order and writes nothing, for every input of its machine widths under the premises of the proof path",
+          "theorems": [
+            "Krepi.Proofs.BudgetLedger.Refinement.Replenish.ledgerAvailable",
+            "Krepi.Proofs.BudgetLedger.Refinement.AccountsLemmas.period_end_spec",
+            "Krepi.Proofs.BudgetLedger.Refinement.AccountsLemmas.remaining_spec",
+            "Krepi.Proofs.BudgetLedger.Refinement.EntryChargingLemmas.available_body_spec",
+            "Krepi.Proofs.BudgetLedger.Refinement.EntryChargingLemmas.available_spec",
+            "Krepi.Proofs.BudgetLedger.Refinement.ValuesLemmas.context_owner_spec",
+            "Krepi.Proofs.BudgetLedger.Refinement.ValuesLemmas.smaller_spec"
+          ]
+        },
+        {
+          "id": "ledger::cpu_time",
+          "statement": "LedgerCpuTime: ledger::cpu_time returns what its specification gives, related by the representation of the value types, or fails with the error that it gives in the same order and writes nothing, for every input of its machine widths under the premises of the proof path",
+          "theorems": [
+            "Krepi.Proofs.BudgetLedger.Refinement.Charge.ledgerCpuTime",
+            "Krepi.Proofs.BudgetLedger.Refinement.EntryChargingLemmas.cpu_time_body_spec",
+            "Krepi.Proofs.BudgetLedger.Refinement.EntryChargingLemmas.cpu_time_spec"
+          ]
+        }
+      ],
+      "mutants": [
+        {
+          "name": "new-margin-rounds-down",
+          "file": "src/ledger/accounts.rs",
+          "find": "    (micros as u128 * frequency as u128 + (MICROS - 1)) / MICROS\n",
+          "replace": "    micros as u128 * frequency as u128 / MICROS\n",
+          "fails": [
+            "Krepi.Proofs.BudgetLedger.Refinement.Ledger.ledgerNew",
+            "Krepi.Proofs.BudgetLedger.Refinement.AccountsLemmas.new_ledger_spec",
+            "Krepi.Proofs.BudgetLedger.Refinement.AccountsLemmas.ticks_up_spec"
+          ]
+        },
+        {
+          "name": "new-period-bound-inclusive",
+          "file": "src/ledger/accounts.rs",
+          "find": "    if period >= PERIOD_BOUND {\n",
+          "replace": "    if period > PERIOD_BOUND {\n",
+          "fails": [
+            "Krepi.Proofs.BudgetLedger.Refinement.Ledger.ledgerNew",
+            "Krepi.Proofs.BudgetLedger.Refinement.AccountsLemmas.new_ledger_spec"
+          ]
+        },
+        {
+          "name": "new-sum-without-margin",
+          "file": "src/ledger/accounts.rs",
+          "find": "    if !within(caps, margin, period) {\n",
+          "replace": "    if !within(caps, 0, period) {\n",
+          "fails": [
+            "Krepi.Proofs.BudgetLedger.Refinement.Ledger.ledgerNew",
+            "Krepi.Proofs.BudgetLedger.Refinement.AccountsLemmas.new_ledger_spec"
+          ]
+        },
+        {
+          "name": "admit-zero-budget",
+          "file": "src/ledger/admission.rs",
+          "find": "        Class::Control => amounts.control != 0,\n",
+          "replace": "        Class::Control => true,\n",
+          "fails": [
+            "Krepi.Proofs.BudgetLedger.Refinement.Admission.ledgerAdmit",
+            "Krepi.Proofs.BudgetLedger.Refinement.EntryAdmissionLemmas.admit_thread_spec",
+            "Krepi.Proofs.BudgetLedger.Refinement.ValuesLemmas.amounts_valid_spec"
+          ]
+        },
+        {
+          "name": "admit-holding-off-by-one",
+          "file": "src/ledger/admission.rs",
+          "find": "    amounts.background <= holdings.background\n",
+          "replace": "    amounts.background <= holdings.background + 1\n",
+          "fails": [
+            "Krepi.Proofs.BudgetLedger.Refinement.Admission.ledgerAdmit",
+            "Krepi.Proofs.BudgetLedger.Refinement.EntryAdmissionLemmas.admit_thread_spec",
+            "Krepi.Proofs.BudgetLedger.Refinement.ValuesLemmas.amounts_held_spec"
+          ]
+        },
+        {
+          "name": "admit-root-twice",
+          "file": "src/ledger/admission.rs",
+          "find": "    if ledger.copies.root {\n",
+          "replace": "    if false {\n",
+          "fails": [
+            "Krepi.Proofs.BudgetLedger.Refinement.Admission.ledgerAdmit",
+            "Krepi.Proofs.BudgetLedger.Refinement.EntryAdmissionLemmas.admit_body_spec",
+            "Krepi.Proofs.BudgetLedger.Refinement.EntryAdmissionLemmas.admit_root_spec"
+          ]
+        },
+        {
+          "name": "release-with-source",
+          "file": "src/ledger/admission.rs",
+          "find": "    if has_source(released.source) {\n",
+          "replace": "    if false {\n",
+          "fails": [
+            "Krepi.Proofs.BudgetLedger.Refinement.Admission.ledgerRelease",
+            "Krepi.Proofs.BudgetLedger.Refinement.EntryAdmissionLemmas.release_body_spec",
+            "Krepi.Proofs.BudgetLedger.Refinement.EntryAdmissionLemmas.release_spec"
+          ]
+        },
+        {
+          "name": "release-own-class-only",
+          "file": "src/ledger/admission.rs",
+          "find": "    let raised = Record {\n        holdings: restore(current.holdings, released.holdings),\n",
+          "replace": "    let own = match released.class {\n        Class::Control => Amounts {\n            control: released.holdings.control,\n            ..NO_AMOUNTS\n        },\n        Class::Interactive => Amounts {\n            interactive: released.holdings.interactive,\n            ..NO_AMOUNTS\n        },\n        Class::Background => Amounts {\n            background: released.holdings.background,\n            ..NO_AMOUNTS\n        },\n    };\n    let raised = Record {\n        holdings: restore(current.holdings, own),\n",
+          "fails": [
+            "Krepi.Proofs.BudgetLedger.Refinement.Admission.ledgerRelease",
+            "Krepi.Proofs.BudgetLedger.Refinement.EntryAdmissionLemmas.release_body_spec",
+            "Krepi.Proofs.BudgetLedger.Refinement.EntryAdmissionLemmas.release_spec"
+          ]
+        },
+        {
+          "name": "charge-partial-debt",
+          "file": "src/ledger/accounts.rs",
+          "find": "        return spent + minus(now, since);\n",
+          "replace": "        let ran = minus(now, since);\n        let debt = minus(ran, remaining(spent, limit));\n        return spent + minus(ran, minus(debt, limit));\n",
+          "fails": [
+            "Krepi.Proofs.BudgetLedger.Refinement.Charge.ledgerCharge",
+            "Krepi.Proofs.BudgetLedger.Refinement.AccountsLemmas.charge_class_spec",
+            "Krepi.Proofs.BudgetLedger.Refinement.AccountsLemmas.charge_record_spec",
+            "Krepi.Proofs.BudgetLedger.Refinement.AccountsLemmas.charged_spec"
+          ]
+        },
+        {
+          "name": "charge-to-borrower",
+          "file": "src/ledger/charging.rs",
+          "find": "    let record = record_at(ledger, owner_at);\n    let class = record.class;\n    set_record(ledger, owner_at, charge_record(period, record, since, now));\n",
+          "replace": "    let class = record_at(ledger, owner_at).class;\n    let record = record_at(ledger, thread_at);\n    set_record(ledger, thread_at, charge_record(period, record, since, now));\n",
+          "fails": [
+            "Krepi.Proofs.BudgetLedger.Refinement.Charge.ledgerCharge",
+            "Krepi.Proofs.BudgetLedger.Refinement.EntryChargingLemmas.charge_body_spec",
+            "Krepi.Proofs.BudgetLedger.Refinement.EntryChargingLemmas.charge_spec"
+          ]
+        },
+        {
+          "name": "charge-cpu-to-owner",
+          "file": "src/ledger/charging.rs",
+          "find": "    let ran = record_at(ledger, thread_at);\n    let timed = Record {\n        cpu: ran.cpu + minus(now, since),\n        ..ran\n    };\n    set_record(ledger, thread_at, timed);\n",
+          "replace": "    let _ = thread_at;\n    let ran = record_at(ledger, owner_at);\n    let timed = Record {\n        cpu: ran.cpu + minus(now, since),\n        ..ran\n    };\n    set_record(ledger, owner_at, timed);\n",
+          "fails": [
+            "Krepi.Proofs.BudgetLedger.Refinement.Charge.ledgerCharge",
+            "Krepi.Proofs.BudgetLedger.Refinement.EntryChargingLemmas.charge_body_spec",
+            "Krepi.Proofs.BudgetLedger.Refinement.EntryChargingLemmas.charge_spec"
+          ]
+        },
+        {
+          "name": "replenish-banks-credit",
+          "file": "src/ledger/accounts.rs",
+          "find": "        Some(product) => minus(spent, product),\n",
+          "replace": "        Some(product) => spent - product,\n",
+          "fails": [
+            "Krepi.Proofs.BudgetLedger.Refinement.Replenish.ledgerReplenish",
+            "Krepi.Proofs.BudgetLedger.Refinement.AccountsLemmas.class_up_to_date_spec",
+            "Krepi.Proofs.BudgetLedger.Refinement.AccountsLemmas.replenished_spec",
+            "Krepi.Proofs.BudgetLedger.Refinement.AccountsLemmas.up_to_date_spec"
+          ]
+        },
+        {
+          "name": "replenish-one-boundary",
+          "file": "src/ledger/accounts.rs",
+          "find": "    match boundaries.checked_mul(budget) {\n        Some(product) => minus(spent, product),\n        None => 0,\n    }\n",
+          "replace": "    if boundaries == 0 {\n        spent\n    } else {\n        minus(spent, budget)\n    }\n",
+          "fails": [
+            "Krepi.Proofs.BudgetLedger.Refinement.Replenish.ledgerReplenish",
+            "Krepi.Proofs.BudgetLedger.Refinement.AccountsLemmas.class_up_to_date_spec",
+            "Krepi.Proofs.BudgetLedger.Refinement.AccountsLemmas.replenished_spec",
+            "Krepi.Proofs.BudgetLedger.Refinement.AccountsLemmas.up_to_date_spec"
+          ]
+        },
+        {
+          "name": "lend-depth-nine",
+          "file": "src/ledger/lending.rs",
+          "find": "    if before >= MAX_LOAN_DEPTH {\n",
+          "replace": "    if before > MAX_LOAN_DEPTH {\n",
+          "fails": [
+            "Krepi.Proofs.BudgetLedger.Refinement.Lending.ledgerLend",
+            "Krepi.Proofs.BudgetLedger.Refinement.EntryLendingLemmas.lend_body_spec",
+            "Krepi.Proofs.BudgetLedger.Refinement.EntryLendingLemmas.lend_spec"
+          ]
+        },
+        {
+          "name": "lend-effective-unclipped",
+          "file": "src/ledger/lending.rs",
+          "find": "        effective: borrowed_effective(record.class, record.ceiling, lent.effective),\n",
+          "replace": "        effective: borrowed_effective(record.class, lent.effective, lent.effective),\n",
+          "fails": [
+            "Krepi.Proofs.BudgetLedger.Refinement.Lending.ledgerLend",
+            "Krepi.Proofs.BudgetLedger.Refinement.EntryLendingLemmas.lend_body_spec",
+            "Krepi.Proofs.BudgetLedger.Refinement.EntryLendingLemmas.lend_spec"
+          ]
+        },
+        {
+          "name": "lend-back-to-owner",
+          "file": "src/ledger/lending.rs",
+          "find": "    if has_source(record.source) || borrower_at == lender_at || borrower_at == owner_at {\n",
+          "replace": "    let _ = owner_at;\n    if has_source(record.source) || borrower_at == lender_at {\n",
+          "fails": [
+            "Krepi.Proofs.BudgetLedger.Refinement.Lending.ledgerLend",
+            "Krepi.Proofs.BudgetLedger.Refinement.EntryLendingLemmas.lend_body_spec",
+            "Krepi.Proofs.BudgetLedger.Refinement.EntryLendingLemmas.lend_spec"
+          ]
+        },
+        {
+          "name": "withdraw-keeps-effective",
+          "file": "src/ledger/lending.rs",
+          "find": "        source: None,\n        effective: record.class,\n",
+          "replace": "        source: None,\n",
+          "fails": [
+            "Krepi.Proofs.BudgetLedger.Refinement.Lending.ledgerWithdraw",
+            "Krepi.Proofs.BudgetLedger.Refinement.EntryLendingLemmas.withdraw_body_spec",
+            "Krepi.Proofs.BudgetLedger.Refinement.EntryLendingLemmas.withdraw_spec"
+          ]
+        },
+        {
+          "name": "withdraw-without-source",
+          "file": "src/ledger/lending.rs",
+          "find": "    if !has_source(record.source) {\n",
+          "replace": "    if false {\n",
+          "fails": [
+            "Krepi.Proofs.BudgetLedger.Refinement.Lending.ledgerWithdraw",
+            "Krepi.Proofs.BudgetLedger.Refinement.EntryLendingLemmas.withdraw_body_spec",
+            "Krepi.Proofs.BudgetLedger.Refinement.EntryLendingLemmas.withdraw_spec"
+          ]
+        },
+        {
+          "name": "available-own-credit",
+          "file": "src/ledger/charging.rs",
+          "find": "    let context = up_to_date(period, record_at(ledger, owner.slot), now);\n",
+          "replace": "    let context = up_to_date(period, record, now);\n",
+          "fails": [
+            "Krepi.Proofs.BudgetLedger.Refinement.Replenish.ledgerAvailable",
+            "Krepi.Proofs.BudgetLedger.Refinement.EntryChargingLemmas.available_body_spec",
+            "Krepi.Proofs.BudgetLedger.Refinement.EntryChargingLemmas.available_spec"
+          ]
+        },
+        {
+          "name": "available-ignores-class",
+          "file": "src/ledger/charging.rs",
+          "find": "    if a < b { a } else { b }\n",
+          "replace": "    if true { a } else { b }\n",
+          "fails": [
+            "Krepi.Proofs.BudgetLedger.Refinement.Replenish.ledgerAvailable",
+            "Krepi.Proofs.BudgetLedger.Refinement.EntryChargingLemmas.available_body_spec",
+            "Krepi.Proofs.BudgetLedger.Refinement.ValuesLemmas.smaller_spec"
+          ]
+        },
+        {
+          "name": "cpu-time-spent",
+          "file": "src/ledger/charging.rs",
+          "find": "    Ok(record_at(ledger, at).cpu)\n",
+          "replace": "    Ok(record_at(ledger, at).spent)\n",
+          "fails": [
+            "Krepi.Proofs.BudgetLedger.Refinement.Charge.ledgerCpuTime",
+            "Krepi.Proofs.BudgetLedger.Refinement.EntryChargingLemmas.cpu_time_body_spec",
+            "Krepi.Proofs.BudgetLedger.Refinement.EntryChargingLemmas.cpu_time_spec"
+          ]
+        }
+      ],
+      "parts": [
+        {
+          "budget": 1800,
+          "mutants": [
+            "new-margin-rounds-down",
+            "new-period-bound-inclusive",
+            "new-sum-without-margin",
+            "admit-zero-budget",
+            "admit-holding-off-by-one",
+            "admit-root-twice",
+            "release-with-source",
+            "release-own-class-only",
+            "charge-partial-debt",
+            "charge-to-borrower",
+            "charge-cpu-to-owner",
+            "replenish-banks-credit",
+            "replenish-one-boundary",
+            "lend-depth-nine",
+            "lend-effective-unclipped",
+            "lend-back-to-owner",
+            "withdraw-keeps-effective",
+            "withdraw-without-source",
+            "available-own-credit",
+            "available-ignores-class",
+            "cpu-time-spent"
+          ]
+        }
       ]
     },
     {
