@@ -69,6 +69,16 @@ pub struct Receipt {
     pub failures: Vec<Failure>,
 }
 
+impl Receipt {
+    /// What the targets of the receipt printed of premises, each with its target.
+    pub fn printed(&self) -> Vec<(&str, &Printed)> {
+        let targets = self.proof_targets.iter();
+        targets
+            .flat_map(|(name, target)| target.premises.iter().map(move |p| (name.as_str(), p)))
+            .collect()
+    }
+}
+
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 #[serde(rename_all = "SCREAMING_SNAKE_CASE")]
 pub enum Mode {
@@ -289,8 +299,9 @@ pub struct TargetPart {
 /// only the base round needs, its state, budget and the seconds of its
 /// commands, what its extraction gave, the SHA-256 of each file that Aeneas
 /// wrote, the declarations of its templates that stay axioms, its proof
-/// modules, whether its generated definitions type-check, the seconds of
-/// each mutant and its problems.
+/// modules, whether its generated definitions type-check, the terms that it
+/// printed of premises, none in a receipt written before it did, the seconds
+/// of each mutant and its problems.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct Target {
     pub unit: Option<String>,
@@ -302,8 +313,29 @@ pub struct Target {
     pub declarations: Vec<String>,
     pub proof_modules: Vec<String>,
     pub typed: bool,
+    #[serde(default)]
+    pub premises: Vec<Printed>,
     pub mutants: BTreeMap<String, f64>,
     pub problems: Vec<String>,
+}
+
+/// The side of a premise that a target prints: that of the target that takes
+/// it or that of the target that proves it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum PremiseSide {
+    Consumer,
+    Provider,
+}
+
+/// What a target printed of one side of the premise `definition`: its lines,
+/// as Lean printed them, and how many Lean counted.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Printed {
+    pub side: PremiseSide,
+    pub definition: String,
+    pub count: usize,
+    pub lines: Vec<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -821,6 +853,14 @@ mod tests {
             declarations: vec!["T.f".to_string()],
             proof_modules: vec!["Krepi.Proofs.T".to_string()],
             typed: true,
+            premises: [PremiseSide::Consumer, PremiseSide::Provider]
+                .map(|side| Printed {
+                    side,
+                    definition: "Krepi.Statements.T.S".to_string(),
+                    count: 1,
+                    lines: vec!["statement = (sort 0)".to_string()],
+                })
+                .into(),
             mutants: BTreeMap::from([("m".to_string(), 3.25)]),
             problems: vec!["Krepi.Proofs.T.t depends on sorryAx".to_string()],
         }

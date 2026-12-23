@@ -21,6 +21,7 @@ pub enum Site {
     BaseBuild,
     TargetBuild,
     AxiomAudit,
+    PremiseTerms,
     DeclarationRanges,
     CargoCheck,
     Leanchecker,
@@ -34,7 +35,7 @@ impl Site {
     pub fn cap(self) -> Option<Duration> {
         let seconds = match self {
             Site::Charon | Site::CaseAudit | Site::AxiomAudit => 1_800,
-            Site::DeclarationRanges | Site::CargoCheck => 1_800,
+            Site::PremiseTerms | Site::DeclarationRanges | Site::CargoCheck => 1_800,
             Site::Aeneas => 3_600,
             Site::QualificationBuild | Site::IllTypedBuild | Site::BaseBuild => 7_200,
             Site::TargetBuild => 7_200,
@@ -105,7 +106,7 @@ pub fn classify(site: Site, ran: &Ran, own: usize, unread: Option<&str>) -> Verd
         | Site::BaseBuild
         | Site::TargetBuild
         | Site::AxiomAudit => killed(ran),
-        Site::DeclarationRanges => killed(ran),
+        Site::PremiseTerms | Site::DeclarationRanges => killed(ran),
         Site::Aeneas
         | Site::CargoCheck
         | Site::Leanchecker
@@ -150,6 +151,7 @@ pub fn classify(site: Site, ran: &Ran, own: usize, unread: Option<&str>) -> Verd
         | Site::CaseAudit
         | Site::TargetBuild
         | Site::AxiomAudit
+        | Site::PremiseTerms
         | Site::CargoCheck
         | Site::Leanchecker => (Class::ProofFailure, exited),
     };
@@ -326,7 +328,7 @@ pub(crate) mod conventions {
     use crate::formal::process::{Ended, Limit, LimitBy};
 
     /// Every site.
-    pub const SITES: [Site; 14] = [
+    pub const SITES: [Site; 15] = [
         Site::Charon,
         Site::Aeneas,
         Site::QualificationBuild,
@@ -335,6 +337,7 @@ pub(crate) mod conventions {
         Site::BaseBuild,
         Site::TargetBuild,
         Site::AxiomAudit,
+        Site::PremiseTerms,
         Site::DeclarationRanges,
         Site::CargoCheck,
         Site::Leanchecker,
@@ -344,7 +347,7 @@ pub(crate) mod conventions {
     ];
 
     /// The sites that run tools on the code: Charon, Aeneas, the four
-    /// builds, the two audits and `leanchecker`.
+    /// builds, the two audits, the terms of premises and `leanchecker`.
     pub const TOOLS: &[Site] = &[
         Site::Charon,
         Site::Aeneas,
@@ -354,6 +357,7 @@ pub(crate) mod conventions {
         Site::BaseBuild,
         Site::TargetBuild,
         Site::AxiomAudit,
+        Site::PremiseTerms,
         Site::Leanchecker,
     ];
 
@@ -1034,6 +1038,7 @@ mod tests {
             ("base-build", Some(7_200)),
             ("target-build", Some(7_200)),
             ("axiom-audit", Some(1_800)),
+            ("premise-terms", Some(1_800)),
             ("declaration-ranges", Some(1_800)),
             ("cargo-check", Some(1_800)),
             ("leanchecker", None),

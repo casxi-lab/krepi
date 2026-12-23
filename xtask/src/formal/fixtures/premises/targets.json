@@ -1,0 +1,19 @@
+[
+  {"name": "p", "module": "P", "start_from": ["crate::f"], "proves": ["src/lib.rs#add"],
+   "proof_modules": ["Krepi.Proofs.P"], "obligations": [{"id": "laws", "theorems": []}]},
+  {"name": "q", "module": "Q", "start_from": ["crate::f"], "unclosed": ["src/lib.rs#add"],
+   "proof_modules": ["Krepi.Proofs.Q"], "premises": [
+    {"definition": "Krepi.Statements.Q.Adds", "restates": "Krepi.Proofs.P.Adds", "function": "src/lib.rs#add",
+     "copies": ["Krepi.Statements.P.levelOf", "Krepi.Statements.P.three", "Krepi.Statements.P.Stands", "Krepi.Statements.P.Agrees"],
+     "parameters": ["Krepi.Statements.P.readings"]},
+    {"definition": "Krepi.Statements.Q.implicit", "restates": "Krepi.Proofs.P.Indexed", "function": "src/lib.rs#add", "copies": [], "parameters": ["Krepi.Statements.P.indices"]},
+    {"definition": "Krepi.Statements.Q.typed", "restates": "Krepi.Proofs.P.Indexed", "function": "src/lib.rs#add", "copies": [], "parameters": ["Krepi.Statements.P.indices"]},
+    {"definition": "Krepi.Statements.Q.opened", "restates": "Krepi.Proofs.P.Opened", "function": "src/lib.rs#add", "copies": []},
+    {"definition": "Krepi.Statements.Q.varied", "restates": "Krepi.Proofs.P.Varied", "function": "src/lib.rs#add", "copies": []},
+    {"definition": "Krepi.Statements.Q.notated", "restates": "Krepi.Proofs.P.Summed", "function": "src/lib.rs#add", "copies": []},
+    {"definition": "Krepi.Statements.Q.expanded", "restates": "Krepi.Proofs.P.Summed", "function": "src/lib.rs#add", "copies": []},
+    {"definition": "Krepi.Statements.Q.scaled", "restates": "Krepi.Proofs.P.Scaled", "function": "src/lib.rs#add", "copies": []},
+    {"definition": "Krepi.Statements.Q.named", "restates": "Krepi.Proofs.P.Scaled", "function": "src/lib.rs#add", "copies": []},
+    {"definition": "Krepi.Statements.Q.joined", "restates": "Krepi.Proofs.P.Joined", "function": "src/lib.rs#add", "copies": []}],
+   "obligations": [{"id": "law", "theorems": ["Krepi.Proofs.Q.law"]}]}
+]

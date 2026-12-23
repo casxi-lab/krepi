@@ -1,4 +1,4 @@
-//! The premises of the proof targets and their text check.
+//! The premises of the proof targets and their two checks.
 //!
 //! A target that reaches a function which another target proves can take what
 //! that target proves as a hypothesis: its premise, a proposition of the
@@ -27,7 +27,7 @@
 //! outside the other target, no fewer and no more. What the check cannot
 //! read, it refuses.
 //!
-//! The check cannot see how Lean resolves a name through `open`, a module
+//! The text does not show how Lean resolves a name through `open`, a module
 //! that both sides import, a library or generated code, or from a type, as in
 //! `x.f` and `.f`; what `variable`, `universe` and the options of a file add
 //! to a declaration; notations, also where the token of one ends with a letter
@@ -35,13 +35,25 @@
 //! name or without; the constructors and fields of a type, and the names that
 //! commands other than declarations add; nor how the parameters are bound,
 //! but for their names.
+//!
+//! The second check reads what Lean made of both. Each of the two targets
+//! prints its side in its own stage once its audit passed ([`print()`]), and
+//! [`compared`] requires the same terms of both, in the merge of the parts of
+//! the gate or in a run that judges both. It finds whatever of these changes
+//! a term; an implicit parameter is the same to it as an explicit one. Both
+//! targets are extracted from one commit, so generated functions are compared
+//! by their types alone.
 
 use std::collections::{BTreeMap, BTreeSet};
+use std::path::Path;
 
 use super::guard::{self, State, Statement};
 use super::lean::{self, Token};
+use super::outcome::{Class, Site, word};
+use super::receipt::{PremiseSide, Printed};
 use super::registry::{self, Premise, Target};
-use super::{Layout, base};
+use super::run::{Gate, Request};
+use super::{Layout, base, qualify};
 
 /// The unit of the premises, in the base round of the qualification job and
 /// of a run without a part.
@@ -717,8 +729,454 @@ fn compare(
     problems
 }
 
+/// The file of a target's stage that prints the terms of its premises.
+pub const FILE: &str = "PremiseTerms.lean";
+
+/// A Lean command that prints the elaborated terms of one side of a premise,
+/// each line as `krepi-premise <tag> <key> = <term>`, and at last
+/// `krepi-premise <tag> lines = <count>`. `#krepi_premise tag generated
+/// proposition parameters | copies` prints
+///
+/// - `copy <i>`, the name of each of `copies`;
+/// - `parameter <i>`, the type of each of `parameters`, definitions of the
+///   proving target, in its environment, and what the premise binds in their
+///   order, in the other;
+/// - `statement`, the body of the proposition, with these for what it binds;
+/// - for each constant that these terms use, or those that it prints for
+///   another one: `type`, with the universe parameters, and `value`, or
+///   `inductive`, of a copy and of what is declared below its name;
+///   `generated`, the type of a constant of a module below `generated`, with
+///   the value of one that is a type or its constructors; and `origin`, the
+///   module of any other.
+///
+/// A term is a tree without the names of its bound variables, with the names
+/// of constants in `⟦⟧`. Lean gives a definition the matchers and proofs of an
+/// earlier one of its file where it can, so a term has the value of a matcher
+/// or another auxiliary definition, and the type of an auxiliary theorem, in
+/// place of its name. The identifiers avoid what the syntax of the Aeneas
+/// library makes a keyword, such as `name`.
+const PRINTER: &str = r##"
+namespace KrepiPremiseTerms
+
+open Lean Elab Command
+
+def escaped (s : String) : String :=
+  s.foldl (init := "") fun s c => if "⟦⟧\\\n".contains c then s ++ s!"\\{c.toNat}" else s.push c
+
+def shown (n : Name) : String := s!"⟦{escaped n.toString}⟧"
+
+def binder : BinderInfo → String
+  | .default => "default"
+  | .implicit => "implicit"
+  | .strictImplicit => "strict"
+  | .instImplicit => "instance"
+
+def auxiliary (env : Environment) (n : Name) : Option ConstantInfo :=
+  (env.find? n).filter fun info =>
+    (Meta.isMatcherCore env n || n.isInternalDetail) && (info.isDefinition || info.isTheorem)
+
+partial def text (env : Environment) : Expr → String
+  | .bvar i => s!"(bvar {i})"
+  | .fvar id => s!"(fvar {shown id.name})"
+  | .mvar id => s!"(mvar {shown id.name})"
+  | .sort u => s!"(sort {u})"
+  | .const n us =>
+    match auxiliary env n with
+    | some (.defnInfo d) => s!"(value {text env (d.value.instantiateLevelParams d.levelParams us)})"
+    | some info => s!"(proof {text env (info.type.instantiateLevelParams info.levelParams us)})"
+    | none => s!"(const {shown n} {us})"
+  | .app f a => s!"(app {text env f} {text env a})"
+  | .lam _ t b bi => s!"(fun {binder bi} {text env t} {text env b})"
+  | .forallE _ t b bi => s!"(forall {binder bi} {text env t} {text env b})"
+  | .letE _ t v b _ => s!"(let {text env t} {text env v} {text env b})"
+  | .lit (.natVal k) => s!"(nat {k})"
+  | .lit (.strVal s) => s!"(string {escaped s.quote})"
+  | .mdata _ e => text env e
+  | .proj s i e => s!"(proj {shown s} {i} {text env e})"
+
+def terms (env : Environment) (generated : Name) (copies skip start : Array Name) :
+    Array String := Id.run do
+  let mut (lines, queue, seen) := (#[], copies ++ start, NameSet.empty)
+  while !queue.isEmpty do
+    let n := queue.back!
+    queue := queue.pop
+    if seen.contains n || skip.contains n then
+      continue
+    seen := seen.insert n
+    let some info := env.find? n | lines := lines.push s!"missing {shown n} = "
+    let value := match info with
+      | .defnInfo d => some d.value
+      | _ => none
+    let reached := (value.map (·.getUsedConstants)).getD #[]
+    if (auxiliary env n).isSome then
+      queue := queue ++ info.type.getUsedConstants ++ reached
+      continue
+    let origin := (env.getModuleIdxFor? n).bind (env.allImportedModuleNames[·.toNat]?)
+    let made := origin.any generated.isPrefixOf
+    if !made && !copies.any (·.isPrefixOf n) then
+      lines := lines.push s!"origin {shown n} = {(origin.map shown).getD "none"}"
+      continue
+    let kind := if made then "generated" else "type"
+    lines := lines.push s!"{kind} {shown n} = {info.levelParams} {text env info.type}"
+    queue := queue ++ info.type.getUsedConstants
+    if let .inductInfo i := info then
+      lines := lines.push s!"inductive {shown n} = {i.numParams} {i.numIndices} {i.ctors.map shown}"
+      queue := queue ++ i.ctors
+    if let some v := value.filter fun _ => !made || info.type.getForallBody.isSort then
+      lines := lines.push s!"value {shown n} = {text env v}"
+      queue := queue ++ reached
+  return lines
+
+elab "#krepi_premise " tag:str generated:ident prop:ident parameters:ident* " | " copies:ident* :
+    command => do
+  let env ← getEnv
+  let copies := copies.map (·.getId)
+  let some (.defnInfo d) := env.find? prop.getId | throwError "{prop} is no definition"
+  let mut (lines, start, body) := (#[], #[], d.value)
+  for i in [0:copies.size] do
+    lines := lines.push s!"copy {i} = {shown copies[i]!}"
+  for i in [0:parameters.size] do
+    let parameter := parameters[i]!.getId
+    let type ← match env.find? parameter, body with
+      | some info, _ => pure info.type
+      | none, .lam _ type rest _ => do
+        body := rest.instantiate1 (mkConst parameter)
+        pure type
+      | none, _ => throwError "{prop} does not bind {parameter}"
+    lines := lines.push s!"parameter {i} = {text env type}"
+    start := start ++ type.getUsedConstants
+  lines := lines.push s!"statement = {text env body}"
+  lines := lines ++ terms env generated.getId copies (parameters.map (·.getId))
+    (start ++ body.getUsedConstants)
+  for line in lines do
+    IO.println s!"krepi-premise {tag.getString} {line.replace "\n" "\\10"}"
+  IO.println s!"krepi-premise {tag.getString} lines = {lines.size}"
+
+end KrepiPremiseTerms
+"##;
+
+/// Each premise of `targets`, with the target that takes it and the other
+/// formal target that proves what it restates, if any does.
+fn links(targets: &[Target]) -> impl Iterator<Item = (&Target, &Premise, Option<&Target>)> {
+    let taken = (targets.iter()).flat_map(|t| t.premises.iter().map(move |premise| (t, premise)));
+    taken.map(|(target, premise)| {
+        let provider = registry::provider(targets, target, premise);
+        (target, premise, provider)
+    })
+}
+
+/// The hand-written modules of the Lean project `project` with the `files`.
+pub fn texts(project: &Path, files: &[String]) -> Result<Modules, String> {
+    let module = |file: &String| file.trim_end_matches(".lean").replace('/', ".");
+    let text = |file| Ok((module(file), base::read(&project.join(file))?));
+    files.iter().map(text).collect()
+}
+
+/// The Lean file that prints the sides of the premises of `targets` that
+/// `target` takes or proves, and the side and the definition of each. For a
+/// side it imports the module of its proposition, the premise or the
+/// statement that it restates, which imports no proof module, so that no
+/// proof can change what it prints.
+fn source(
+    layout: &Layout,
+    modules: &Modules,
+    targets: &[Target],
+    statements: &[Statement],
+    target: &Target,
+) -> Result<(String, Vec<(PremiseSide, String)>), String> {
+    let (index, mut imports) = (Index::new(modules).0, BTreeSet::from(["Lean"]));
+    let (mut commands, mut sides) = (String::new(), Vec::new());
+    for (consumer, premise, provider) in links(targets) {
+        let find = |name: &str| {
+            let missing = format!("no hand-written module declares {name}");
+            index
+                .find(name)
+                .ok_or_else(|| premise.problem(consumer, &missing))
+        };
+        let mut copies = premise.copies.clone();
+        let (side, proposition) = if consumer.name == target.name {
+            let (_, taken) = find(&premise.definition)?;
+            for copy in &mut copies {
+                *copy = taken.full(&find(copy)?.1.name);
+            }
+            (PremiseSide::Consumer, &premise.definition)
+        } else if provider.is_some_and(|provider| provider.name == target.name) {
+            let statement = statements.iter().find(|s| s.theorem == premise.restates);
+            let name = statement.map_or(&premise.restates, |statement| &statement.name);
+            (PremiseSide::Provider, name)
+        } else {
+            continue;
+        };
+        imports.insert(find(proposition)?.0);
+        let (tag, generated) = (tag(side, &premise.definition), layout.generated);
+        let [parameters, copies] = [&premise.parameters, &copies].map(|names| names.join(" "));
+        let command = format!("\"{tag}\" {generated} {proposition} {parameters} | {copies}");
+        commands.push_str(&format!("\n#krepi_premise {command}\n"));
+        sides.push((side, premise.definition.clone()));
+    }
+    let imports = String::from_iter(imports.iter().map(|module| format!("import {module}\n")));
+    Ok((imports + PRINTER + &commands, sides))
+}
+
+/// The tag of the lines of the side `side` of the premise `definition`.
+fn tag(side: PremiseSide, definition: &str) -> String {
+    format!("{}:{definition}", word(&side))
+}
+
+/// The terms of each of `sides` in the `output` of the file of [`source`],
+/// or why those of one are not whole.
+fn parse(output: &str, sides: &[(PremiseSide, String)]) -> Result<Vec<Printed>, String> {
+    let read = |(side, definition): &(PremiseSide, String)| {
+        let (side, definition) = (*side, definition.clone());
+        let start = format!("krepi-premise {} ", tag(side, &definition));
+        let lines = output.lines().filter_map(|line| line.strip_prefix(&start));
+        let mut lines = Vec::from_iter(lines.map(String::from));
+        let last = lines.pop().unwrap_or_default();
+        let count = last.strip_prefix("lines = ").and_then(|n| n.parse().ok());
+        let count = count.filter(|count| *count == lines.len());
+        let count = count.ok_or(format!("the terms of {definition} are not whole"))?;
+        Ok(Printed {
+            side,
+            definition,
+            count,
+            lines,
+        })
+    };
+    sides.iter().map(read).collect()
+}
+
+/// Prints the sides of the premises that `target` takes or proves in its
+/// stage `project`, where its proofs are built, as a command of its `unit`;
+/// the inner error says why it did not.
+pub fn print(
+    gate: &Gate,
+    target: &Target,
+    unit: &str,
+    project: &Path,
+) -> Result<Result<Vec<Printed>, String>, String> {
+    let (layout, export) = (*gate.layout(), gate.source());
+    let input = |path: &str| base::read(&export.join(path));
+    let targets = registry::parse(&input(layout.registry)?)?.targets;
+    let ours = |t: &Target| t.name == target.name;
+    if !links(&targets).any(|(consumer, _, provider)| ours(consumer) || provider.is_some_and(ours))
+    {
+        return Ok(Ok(Vec::new()));
+    }
+    let statements = guard::load_statements(&input(layout.statements)?, &layout)?.statements;
+    let modules = texts(&export.join(layout.project), &gate.handwritten)?;
+    let (text, sides) = match source(&layout, &modules, &targets, &statements, target) {
+        Ok(file) => file,
+        Err(problem) => return Ok(Err(problem)),
+    };
+    base::write(&project.join(FILE), &text)?;
+    let args = lean::check_args(FILE);
+    let request = Request {
+        site: Site::PremiseTerms,
+        ..qualify::lake(Site::AxiomAudit, &args, project)
+    };
+    let mut errors = Vec::new();
+    let (_, verdict, printed) = gate.run(unit, &request, |ran| {
+        errors = lean::errors(&ran.output);
+        match ran.code() {
+            Some(0) => parse(&ran.output, &sides),
+            _ => Ok(Vec::new()),
+        }
+    });
+    let printed = printed.filter(|_| verdict.class == Class::Passed);
+    let why = "the terms of its premises were not printed";
+    Ok(printed.ok_or_else(|| format!("{why}: {}", errors.join(" | "))))
+}
+
+/// The printed `lines` of one side of `premise`, each term by its key, in
+/// the names that both sides share: those of the originals for the copies,
+/// and those without the generated namespace `prefix` for what generated
+/// modules declare, also outside it. With each key that two lines have.
+fn entries(
+    premise: &Premise,
+    prefix: &str,
+    lines: &[String],
+) -> (BTreeMap<String, String>, Vec<String>) {
+    let split = |line: &String| {
+        let (key, term) = line.split_once(" = ").unwrap_or((line, ""));
+        (key.to_string(), term.to_string())
+    };
+    let lines = Vec::from_iter(lines.iter().map(split));
+    let shown = |text: &str| Some(text.strip_prefix('⟦')?.strip_suffix('⟧')?.to_string());
+    let (copies, lines): (Vec<_>, Vec<_>) =
+        (lines.into_iter()).partition(|(key, _)| key.starts_with("copy "));
+    let copies = copies.iter().filter_map(|(_, copy)| shown(copy));
+    let copies = Vec::from_iter(copies.zip(&premise.copies));
+    let generated = (lines.iter()).filter_map(|(key, _)| shown(key.strip_prefix("generated ")?));
+    let generated = BTreeSet::from_iter(generated);
+    let shared = |name: &str| {
+        for (copy, original) in &copies {
+            if let Some(rest) = name.strip_prefix(copy.as_str())
+                && (rest.is_empty() || rest.starts_with('.'))
+            {
+                return format!("copy of {original}{rest}");
+            }
+        }
+        let local = name.strip_prefix(prefix);
+        let local = local.or(generated.contains(name).then_some(name));
+        local.map_or(name.to_string(), |local| format!("generated {local}"))
+    };
+    let named = |text: &str| {
+        let mut parts = text.split('⟦');
+        let mut named = parts.next().unwrap_or_default().to_string();
+        for (name, rest) in parts.map(|part| part.split_once('⟧').unwrap_or((part, ""))) {
+            named.push_str(&format!("⟦{}⟧{rest}", shared(name)));
+        }
+        named
+    };
+    let (mut entries, mut twice) = (BTreeMap::new(), Vec::new());
+    for (key, term) in &lines {
+        let (key, term) = (named(key), named(term));
+        if entries.insert(key.clone(), term).is_some() {
+            twice.push(key);
+        }
+    }
+    (entries, twice)
+}
+
+/// The most differences of a premise that [`differences`] tells.
+const SHOWN: usize = 8;
+
+/// The differences between the terms that the target `consumer` printed of
+/// its `premise`, `ours`, and those that `provider` printed, `theirs`: each
+/// side has a statement, a definition of each copy and one line for each
+/// key, and both have the same terms.
+fn differences(
+    layout: &Layout,
+    premise: &Premise,
+    (consumer, ours): (&Target, &[String]),
+    (provider, theirs): (&Target, &[String]),
+) -> Vec<String> {
+    let mut found = Vec::new();
+    let [ours, theirs] = [(consumer, ours), (provider, theirs)].map(|(target, lines)| {
+        let (name, module) = (&target.name, target.module.as_deref().unwrap_or_default());
+        let prefix = format!("{}.{module}.", layout.generated);
+        let (entries, twice) = entries(premise, &prefix, lines);
+        found.extend(
+            twice
+                .iter()
+                .map(|key| format!("{name} printed two lines of {key}")),
+        );
+        let none = |what: &str| format!("{name} printed no {what}");
+        found.extend((!entries.contains_key("statement")).then(|| none("statement")));
+        let defined = |copy: &&String| {
+            ["value", "inductive"]
+                .map(|kind| entries.contains_key(&format!("{kind} ⟦copy of {copy}⟧")))
+        };
+        let undefined = premise
+            .copies
+            .iter()
+            .filter(|copy| defined(copy) == [false; 2]);
+        found.extend(undefined.map(|copy| none(&format!("definition of the copy of {copy}"))));
+        entries
+    });
+    // Another constant in a term shows there first, and then by its origin.
+    let mut keys = Vec::from_iter(BTreeSet::from_iter(ours.keys().chain(theirs.keys())));
+    keys.sort_by_key(|key| key.starts_with("origin "));
+    for key in keys {
+        let alone = |target: &Target| format!("only {} printed {key}", target.name);
+        found.extend(match (ours.get(key), theirs.get(key)) {
+            (Some(a), Some(b)) => (a != b).then(|| format!("{key} differs: {}", difference(a, b))),
+            (Some(_), None) => Some(alone(consumer)),
+            _ => Some(alone(provider)),
+        });
+    }
+    let more = found.len().saturating_sub(SHOWN);
+    found.truncate(SHOWN);
+    found.extend((more > 0).then(|| format!("{more} more differences")));
+    found
+}
+
+/// Where `a` and `b` begin to differ, each with some of what is around it.
+fn difference(a: &str, b: &str) -> String {
+    let same = a.chars().zip(b.chars()).take_while(|(a, b)| a == b).count();
+    let part = |text: &str| String::from_iter(text.chars().skip(same.saturating_sub(40)).take(120));
+    format!("…{}… against …{}…", part(a), part(b))
+}
+
+/// The problems of the premises of `targets` in the terms that each target
+/// `printed`, and why each other premise was not compared: a target of it is
+/// not `verified`, or the target that takes it is `waived`. Where only the
+/// one that proves it is waived, the premise has no basis, which is a
+/// problem, as are a side that is missing, not whole or there twice, and one
+/// of no premise.
+pub fn compared(
+    layout: &Layout,
+    targets: &[Target],
+    waived: &BTreeSet<String>,
+    verified: &dyn Fn(&str) -> bool,
+    printed: &[(&str, &Printed)],
+) -> (Vec<String>, BTreeMap<String, String>) {
+    let (mut problems, mut left) = (Vec::new(), BTreeMap::new());
+    let mut sides = BTreeMap::<_, Vec<&Printed>>::new();
+    for (target, side) in printed {
+        let of = (side.definition.as_str(), side.side, *target);
+        sides.entry(of).or_default().push(side);
+    }
+    for (consumer, premise, provider) in links(targets) {
+        let definition = &premise.definition;
+        let Some(provider) = provider else {
+            let none = format!("no other formal target proves {}", premise.restates);
+            left.insert(definition.clone(), none);
+            continue;
+        };
+        let given = [
+            (consumer, PremiseSide::Consumer),
+            (provider, PremiseSide::Provider),
+        ];
+        let given = given.map(|(target, side)| {
+            let of = (definition.as_str(), side, target.name.as_str());
+            (target, sides.remove(&of).unwrap_or_default())
+        });
+        let mut found = Vec::new();
+        for (target, sides) in &given {
+            let (name, times) = (&target.name, sides.len());
+            found.extend((times > 1).then(|| format!("{name} printed its side {times} times")));
+            for side in sides.iter().filter(|side| side.count != side.lines.len()) {
+                let (count, lines) = (side.count, side.lines.len());
+                found.push(format!(
+                    "{name} printed {count} lines, and {lines} are left"
+                ));
+            }
+        }
+        let unverified = given.iter().find(|(target, _)| !verified(&target.name));
+        let [(_, ours), (_, theirs)] = &given;
+        if waived.contains(&consumer.name) {
+            let why = format!("a waiver covers the target {}", consumer.name);
+            left.insert(definition.clone(), why);
+        } else if waived.contains(&provider.name) {
+            let (taken, proved) = (&consumer.name, &provider.name);
+            let both = "one waiver must name both";
+            found.push(format!(
+                "a waiver covers the target {proved} that proves it and not {taken}: {both}"
+            ));
+        } else if let Some((target, _)) = unverified {
+            let why = format!("the target {} is not verified", target.name);
+            left.insert(definition.clone(), why);
+        } else if let ([ours], [theirs]) = (&ours[..], &theirs[..]) {
+            if found.is_empty() {
+                let (ours, theirs) = ((consumer, &ours.lines[..]), (provider, &theirs.lines[..]));
+                found = differences(layout, premise, ours, theirs);
+            }
+        } else {
+            let absent = given.iter().filter(|(_, sides)| sides.is_empty());
+            found.extend(absent.map(|(t, _)| format!("{} printed no side of it", t.name)));
+        }
+        problems.extend(found.iter().map(|found| premise.problem(consumer, found)));
+    }
+    problems.extend(sides.into_keys().map(|(definition, side, target)| {
+        let side = word(&side);
+        format!("target {target}: it printed the side {side} of {definition}, which it has not")
+    }));
+    (problems, left)
+}
+
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use std::fs;
 
     use serde_json::{Value, json};
@@ -870,6 +1328,83 @@ def abs (c : Nat) : Nat := kindOf c";
     /// The premise in `registry`.
     fn premise(registry: &mut Value) -> &mut Value {
         &mut registry["targets"][1]["premises"][0]
+    }
+
+    /// The hand-written modules of the target `p`, of the target `q`, whose
+    /// premises restate the statements of `p`, and of both.
+    pub(crate) const LEAN: [(&str, &str); 5] = [
+        (
+            "Krepi.Statements.Basic",
+            include_str!("fixtures/premises/basic.lean"),
+        ),
+        (
+            "Krepi.Statements.P.Main",
+            include_str!("fixtures/premises/provider.lean"),
+        ),
+        (
+            "Krepi.Statements.Q.Main",
+            include_str!("fixtures/premises/consumer.lean"),
+        ),
+        (
+            "Krepi.Proofs.P",
+            "module\nimport Krepi.Statements.P.Main\npublic theorem Adds : S := s\n",
+        ),
+        (
+            "Krepi.Proofs.Q",
+            "module\nimport Krepi.Statements.Q.Main\npublic theorem law : S := s\n",
+        ),
+    ];
+
+    /// What the pinned Lean printed of each side with the file of [`source`],
+    /// in the stage of `q` and in that of `p`. That of `p` has the module
+    /// `generated.lean`; that of `q` has it in the namespace `KrepiGen.Q` and
+    /// after it, in place of the `def`, `axiom charge.add`.
+    const PRINTED: [&str; 2] = [
+        include_str!("fixtures/premises/consumer.txt"),
+        include_str!("fixtures/premises/provider.txt"),
+    ];
+
+    /// The side `side` of the premise `name` as Lean printed it.
+    pub(crate) fn printed(side: PremiseSide, name: &str) -> Printed {
+        let sides = [(side, format!("Krepi.Statements.Q.{name}"))];
+        let read = parse(PRINTED[side as usize], &sides);
+        read.expect("a whole side").remove(0)
+    }
+
+    /// The targets `p` and `q`, `q` with its premises `names`, and the
+    /// registry of the statements of `p` that they restate.
+    pub(crate) fn linked(names: &[&str]) -> (Value, Value) {
+        let targets = include_str!("fixtures/premises/targets.json");
+        let mut targets: Value = serde_json::from_str(targets).expect("JSON");
+        let premises = targets[1]["premises"].as_array_mut().expect("a list");
+        let of = |name: &&str| json!(format!("Krepi.Statements.Q.{name}"));
+        premises.retain(|premise| names.iter().any(|name| premise["definition"] == of(name)));
+        let restated = premises
+            .iter()
+            .filter_map(|premise| premise["restates"].as_str());
+        let theorems = BTreeSet::from_iter(restated.map(String::from));
+        let statement = |theorem: &String| {
+            json!({"name": theorem.replace("Proofs", "Statements"), "theorem": theorem,
+                "module": "Krepi.Proofs.P", "state": "proved"})
+        };
+        let statements = Vec::from_iter(theorems.iter().map(statement));
+        targets[0]["obligations"][0]["theorems"] = json!(theorems);
+        let statements = json!({"schema": 1, "hash": "0".repeat(40), "statements": statements});
+        (targets, statements)
+    }
+
+    /// The modules, the targets and the statements of [`linked`].
+    fn stages(names: &[&str]) -> (Modules, Vec<Target>, Vec<Statement>) {
+        let (targets, statements) = linked(names);
+        let targets = registry::parse(&json!({"schema": 3, "targets": targets}).to_string());
+        let statements = guard::load_statements(&statements.to_string(), &LAYOUT);
+        let modules = LEAN.map(|(module, text)| (module.to_string(), text.to_string()));
+        let statements = statements.expect("statements").statements;
+        (
+            modules.into(),
+            targets.expect("a registry").targets,
+            statements,
+        )
     }
 
     #[test]
@@ -1483,5 +2018,144 @@ def abs (c : Nat) : Nat := kindOf c";
                 .count()
                 > 100
         );
+    }
+
+    #[test]
+    fn the_elaborated_sides_agree_up_to_the_identified_names() {
+        let names = [
+            "Adds", "implicit", "typed", "opened", "varied", "notated", "expanded", "scaled",
+            "named", "joined",
+        ];
+        // The text of each is that of its statement, whatever Lean reads in it.
+        let (modules, targets, statements) = stages(&names);
+        let text = problems(&LAYOUT, &modules, &targets, &statements);
+        assert_eq!(text, Vec::<String>::new());
+        let against = |name: &str, ours: &[String], theirs: &[String]| {
+            let premise = &targets[1].premises[names.iter().position(|n| *n == name).expect("one")];
+            differences(&LAYOUT, premise, (&targets[1], ours), (&targets[0], theirs))
+        };
+        let ours = |name: &str| printed(PremiseSide::Consumer, name).lines;
+        let theirs = |name: &str| {
+            let of = [
+                ("typed", "implicit"),
+                ("expanded", "notated"),
+                ("named", "scaled"),
+            ];
+            let same = of.iter().find(|(premise, _)| *premise == name);
+            let name = same.map_or(name, |(_, printed)| printed);
+            printed(PremiseSide::Provider, name).lines
+        };
+        let differs = |name: &str| against(name, &ours(name), &theirs(name));
+        // `p` printed a statement that two premises restate for one of them.
+        // The faithful premise takes its matcher and its proof from no earlier
+        // definition, as its statement does, and its target cuts the function;
+        // and an implicit parameter means what an explicit one does.
+        assert_eq!(
+            [differs("Adds"), differs("implicit")].concat(),
+            Vec::<String>::new()
+        );
+        // What the text does not show: what a name, a notation, a macro or an
+        // instance stands for, a variable and the type of a parameter.
+        for (name, start, constants) in [
+            ("opened", "statement", ["High.bound", "Low.bound"]),
+            ("notated", "statement", ["Nat.mul", "HAdd.hAdd"]),
+            ("expanded", "statement", ["Nat.mul", "HAdd.hAdd"]),
+            (
+                "scaled",
+                "statement",
+                ["Q.instScaleNat", "Statements.shared"],
+            ),
+            ("named", "statement", ["Q.other", "Statements.shared"]),
+            ("joined", "statement", ["Q.counts", "P.counts"]),
+            (
+                "varied",
+                "statement",
+                ["(fun default (const ⟦Nat⟧ [])", "Statements.limit"],
+            ),
+            ("typed", "parameter 0", ["⟦id⟧", "(const ⟦Nat⟧ []))"]),
+        ] {
+            let found = differs(name);
+            assert!(
+                found[0].starts_with(&format!("{start} differs: …")),
+                "{found:?}"
+            );
+            let shown = |constant: &str| found.iter().any(|found| found.contains(constant));
+            assert!(constants.into_iter().all(shown), "{found:?}");
+        }
+        let alone = [("q", "High"), ("p", "Low")]
+            .map(|(by, at)| format!("only {by} printed origin ⟦Krepi.Statements.{at}.bound⟧"));
+        assert_eq!(differs("opened")[1..], alone);
+        // Another law of the same definitions, and a generated type that
+        // differs in a field.
+        let [ours, theirs] = [ours("Adds"), theirs("Adds")];
+        let line = PRINTED[0].lines().last();
+        let line = line.and_then(|line| line.split_once("Q.Wrong "));
+        let mut wrong = ours.clone();
+        wrong[5] = line.expect("a line").1.to_string();
+        let nat = "charge.Record.mk⟧ = [] (forall default (const ⟦Nat";
+        let int = nat.replace("Nat", "Int");
+        let field = Vec::from_iter(ours.iter().map(|line| line.replace(nat, &int)));
+        let record = "generated ⟦generated charge.Record.mk⟧";
+        for (other, start) in [(wrong, "statement"), (field, record)] {
+            let found = against("Adds", &other, &theirs);
+            assert!(
+                found.len() == 1 && found[0].starts_with(&format!("{start} differs: …")),
+                "{found:?}"
+            );
+        }
+        // Two lines of one key, no statement, a copy without a definition on
+        // both sides, such as an `opaque` one, and more than are shown.
+        let twice = [&ours[..], &["origin ⟦Eq⟧ = ⟦Init.Prelude⟧".to_string()]].concat();
+        assert_eq!(
+            against("Adds", &twice, &theirs),
+            ["q printed two lines of origin ⟦Eq⟧"]
+        );
+        let copy = "definition of the copy of Krepi.Statements.P.three";
+        for (start, end, what) in [("statement", "", "statement"), ("value", ".three⟧", copy)] {
+            let left = |line: &&String| {
+                let (key, _) = line.split_once(" = ").unwrap_or_default();
+                !(key.starts_with(start) && key.ends_with(end))
+            };
+            let [ours, theirs] =
+                [&ours, &theirs].map(|side| Vec::from_iter(side.iter().filter(left).cloned()));
+            let none = ["q", "p"].map(|target| format!("{target} printed no {what}"));
+            assert_eq!(against("Adds", &ours, &theirs), none);
+        }
+        let more = against("Adds", &ours[..6], &theirs);
+        assert_eq!(
+            (more.len(), more[SHOWN].ends_with(" more differences")),
+            (SHOWN + 1, true)
+        );
+    }
+
+    #[test]
+    fn each_side_prints_its_terms() {
+        let (modules, targets, statements) = stages(&["Adds", "opened"]);
+        for (target, side, tag, opened) in [
+            (&targets[1], PremiseSide::Consumer, "Q", "opened"),
+            (&targets[0], PremiseSide::Provider, "P", "Opened"),
+        ] {
+            // It imports the module of its proposition alone, no proof.
+            let file = source(&LAYOUT, &modules, &targets, &statements, target);
+            let (text, sides) = file.expect("a file");
+            let (at, of) = (word(&side), format!("Krepi.Statements.{tag}"));
+            let expected = format!(
+                "import {of}.Main\nimport Lean\n{PRINTER}\n\
+                 #krepi_premise \"{at}:Krepi.Statements.Q.Adds\" KrepiGen {of}.Adds Krepi.Statements.P.readings \
+                 | {of}.levelOf {of}.three {of}.Stands {of}.Agrees\n\n\
+                 #krepi_premise \"{at}:Krepi.Statements.Q.opened\" KrepiGen {of}.{opened}  | \n"
+            );
+            assert_eq!(text, expected);
+            let names = ["Adds", "opened"].map(|name| (side, format!("Krepi.Statements.Q.{name}")));
+            assert_eq!(sides, names);
+            // Lines that end early are no side.
+            let text = PRINTED[side as usize];
+            assert_eq!(parse(text, &sides).map(|read| read[1].lines.len()), Ok(4));
+            let short = text.split_once("Q.opened lines = ").expect("a count").0;
+            let whole = "the terms of Krepi.Statements.Q.opened are not whole";
+            assert_eq!(parse(short, &sides), Err(whole.to_string()));
+        }
+        let missing = source(&LAYOUT, &modules, &targets, &[], &targets[0]).expect_err("none");
+        assert!(missing.ends_with(": no hand-written module declares Krepi.Proofs.P.Adds"));
     }
 }
