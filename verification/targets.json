@@ -1039,6 +1039,168 @@
         "Krepi.Spec.Ipc.Witnesses.notAlwaysRejecting",
         "Krepi.Spec.Ipc.Witnesses.notAlwaysSucceeding"
       ]
+    },
+    {
+      "module": "Krepi.Spec.Waits.Basic",
+      "feature": null,
+      "theorems": []
+    },
+    {
+      "module": "Krepi.Spec.Waits.State",
+      "feature": null,
+      "theorems": []
+    },
+    {
+      "module": "Krepi.Spec.Waits.Record",
+      "feature": null,
+      "theorems": []
+    },
+    {
+      "module": "Krepi.Spec.Waits.Notification",
+      "feature": null,
+      "theorems": []
+    },
+    {
+      "module": "Krepi.Spec.Waits.Deadline",
+      "feature": null,
+      "theorems": []
+    },
+    {
+      "module": "Krepi.Spec.Waits.WaitSet",
+      "feature": null,
+      "theorems": []
+    },
+    {
+      "module": "Krepi.Spec.Waits.Release",
+      "feature": null,
+      "theorems": []
+    },
+    {
+      "module": "Krepi.Spec.Waits.Tokens",
+      "feature": null,
+      "theorems": [
+        "Krepi.Spec.Waits.TokenWitnesses.executingEnables",
+        "Krepi.Spec.Waits.TokenWitnesses.missingTokenDisables"
+      ]
+    },
+    {
+      "module": "Krepi.Spec.Waits.Align",
+      "feature": null,
+      "theorems": [
+        "Krepi.Spec.Waits.Align.endpointSourceAdded",
+        "Krepi.Spec.Waits.Align.endpointSourceNotReceiver"
+      ]
+    },
+    {
+      "module": "Krepi.Spec.Waits.Witnesses",
+      "feature": null,
+      "theorems": [
+        "Krepi.Spec.Waits.Witnesses.signalOk",
+        "Krepi.Spec.Waits.Witnesses.waitOk",
+        "Krepi.Spec.Waits.Witnesses.sleepOk",
+        "Krepi.Spec.Waits.Witnesses.checkSourceOk",
+        "Krepi.Spec.Waits.Witnesses.waitSetAddOk",
+        "Krepi.Spec.Waits.Witnesses.waitSetRemoveOk",
+        "Krepi.Spec.Waits.Witnesses.sourcesOk",
+        "Krepi.Spec.Waits.Witnesses.waitSetWaitOk",
+        "Krepi.Spec.Waits.Witnesses.beginOk",
+        "Krepi.Spec.Waits.Witnesses.deliverOk",
+        "Krepi.Spec.Waits.Witnesses.completeOk",
+        "Krepi.Spec.Waits.Witnesses.firstDeadlineOk",
+        "Krepi.Spec.Waits.Witnesses.sourceReadyOk",
+        "Krepi.Spec.Waits.Witnesses.drainOk",
+        "Krepi.Spec.Waits.Witnesses.revokedOk",
+        "Krepi.Spec.Waits.Witnesses.unpauseOk",
+        "Krepi.Spec.Waits.Witnesses.cancelOk",
+        "Krepi.Spec.Waits.Witnesses.signalInvalidBits",
+        "Krepi.Spec.Waits.Witnesses.signalInvalidHandle",
+        "Krepi.Spec.Waits.Witnesses.signalNoCapability",
+        "Krepi.Spec.Waits.Witnesses.signalStaleHandle",
+        "Krepi.Spec.Waits.Witnesses.signalWrongType",
+        "Krepi.Spec.Waits.Witnesses.signalStaleReference",
+        "Krepi.Spec.Waits.Witnesses.signalPermissionDenied",
+        "Krepi.Spec.Waits.Witnesses.signalRevocationPending",
+        "Krepi.Spec.Waits.Witnesses.signalTransferPending",
+        "Krepi.Spec.Waits.Witnesses.signalReferenceWrongPool",
+        "Krepi.Spec.Waits.Witnesses.signalReferenceStaleReference",
+        "Krepi.Spec.Waits.Witnesses.waitInvalidHandle",
+        "Krepi.Spec.Waits.Witnesses.waitNoCapability",
+        "Krepi.Spec.Waits.Witnesses.waitStaleHandle",
+        "Krepi.Spec.Waits.Witnesses.waitWrongType",
+        "Krepi.Spec.Waits.Witnesses.waitStaleReference",
+        "Krepi.Spec.Waits.Witnesses.waitPermissionDenied",
+        "Krepi.Spec.Waits.Witnesses.waitRevocationPending",
+        "Krepi.Spec.Waits.Witnesses.waitTransferPending",
+        "Krepi.Spec.Waits.Witnesses.waitGenerationExhausted",
+        "Krepi.Spec.Waits.Witnesses.sleepGenerationExhausted",
+        "Krepi.Spec.Waits.Witnesses.checkSourceInvalidPosition",
+        "Krepi.Spec.Waits.Witnesses.checkSourceInvalidHandle",
+        "Krepi.Spec.Waits.Witnesses.checkSourceNoCapability",
+        "Krepi.Spec.Waits.Witnesses.checkSourceStaleHandle",
+        "Krepi.Spec.Waits.Witnesses.checkSourceWrongType",
+        "Krepi.Spec.Waits.Witnesses.checkSourceStaleReference",
+        "Krepi.Spec.Waits.Witnesses.checkSourcePermissionDenied",
+        "Krepi.Spec.Waits.Witnesses.checkSourceRevocationPending",
+        "Krepi.Spec.Waits.Witnesses.checkSourceTransferPending",
+        "Krepi.Spec.Waits.Witnesses.waitSetAddInvalidPosition",
+        "Krepi.Spec.Waits.Witnesses.waitSetAddDuplicateSource",
+        "Krepi.Spec.Waits.Witnesses.waitSetAddPositionOccupied",
+        "Krepi.Spec.Waits.Witnesses.waitSetRemoveInvalidPosition",
+        "Krepi.Spec.Waits.Witnesses.waitSetRemovePositionEmpty",
+        "Krepi.Spec.Waits.Witnesses.waitSetWaitEmptyWaitSet",
+        "Krepi.Spec.Waits.Witnesses.waitSetWaitGenerationExhausted",
+        "Krepi.Spec.Waits.Witnesses.beginWrongPool",
+        "Krepi.Spec.Waits.Witnesses.beginStaleReference",
+        "Krepi.Spec.Waits.Witnesses.beginPendingWait",
+        "Krepi.Spec.Waits.Witnesses.beginPaused",
+        "Krepi.Spec.Waits.Witnesses.beginDeadlinePassed",
+        "Krepi.Spec.Waits.Witnesses.beginGenerationExhausted",
+        "Krepi.Spec.Waits.Witnesses.deliverWrongPool",
+        "Krepi.Spec.Waits.Witnesses.deliverStaleReference",
+        "Krepi.Spec.Waits.Witnesses.deliverInvalidState",
+        "Krepi.Spec.Waits.Witnesses.completeWrongPool",
+        "Krepi.Spec.Waits.Witnesses.completeStaleReference",
+        "Krepi.Spec.Waits.Witnesses.sourceReadyWrongPool",
+        "Krepi.Spec.Waits.Witnesses.sourceReadyStaleReference",
+        "Krepi.Spec.Waits.Witnesses.drainNotificationWrongPool",
+        "Krepi.Spec.Waits.Witnesses.drainNotificationStaleReference",
+        "Krepi.Spec.Waits.Witnesses.drainThreadWrongPool",
+        "Krepi.Spec.Waits.Witnesses.revokedWrongPool",
+        "Krepi.Spec.Waits.Witnesses.revokedStaleReference",
+        "Krepi.Spec.Waits.Witnesses.unpauseWrongPool",
+        "Krepi.Spec.Waits.Witnesses.unpauseStaleReference",
+        "Krepi.Spec.Waits.Witnesses.cancelWrongPool",
+        "Krepi.Spec.Waits.Witnesses.cancelStaleReference",
+        "Krepi.Spec.Waits.Witnesses.signalInvalidBitsBeforeLookup",
+        "Krepi.Spec.Waits.Witnesses.waitLookupBeforeTimeout",
+        "Krepi.Spec.Waits.Witnesses.waitTimeoutBeforeWord",
+        "Krepi.Spec.Waits.Witnesses.waitWordBeforeGeneration",
+        "Krepi.Spec.Waits.Witnesses.sleepPastBeforeGeneration",
+        "Krepi.Spec.Waits.Witnesses.checkSourcePositionBeforeLookup",
+        "Krepi.Spec.Waits.Witnesses.waitSetAddPositionBeforeDuplicate",
+        "Krepi.Spec.Waits.Witnesses.waitSetAddDuplicateBeforeOccupied",
+        "Krepi.Spec.Waits.Witnesses.waitSetWaitEmptyBeforeTimeout",
+        "Krepi.Spec.Waits.Witnesses.waitSetWaitTimeoutBeforeRemoval",
+        "Krepi.Spec.Waits.Witnesses.waitSetWaitReportBeforeGeneration",
+        "Krepi.Spec.Waits.Witnesses.beginInvalidStateBeforeGeneration",
+        "Krepi.Spec.Waits.Witnesses.notAlwaysRejecting",
+        "Krepi.Spec.Waits.Witnesses.notAlwaysSucceeding",
+        "Krepi.Spec.Waits.Witnesses.signalDirectBeforeWaitSet",
+        "Krepi.Spec.Waits.Witnesses.signalWaitSetKeepsWord",
+        "Krepi.Spec.Waits.Witnesses.signalNoWaiterCoalesces",
+        "Krepi.Spec.Waits.Witnesses.waitSetWaitReportsBoth",
+        "Krepi.Spec.Waits.Witnesses.expireInTableOrder",
+        "Krepi.Spec.Waits.Witnesses.expireBeforeSignal",
+        "Krepi.Spec.Waits.Witnesses.completeOldGenerationNone",
+        "Krepi.Spec.Waits.Witnesses.completeRevokedPauses",
+        "Krepi.Spec.Waits.Witnesses.completeRefusedContextWritesNothing",
+        "Krepi.Spec.Waits.Witnesses.drainMixedOrder",
+        "Krepi.Spec.Waits.Witnesses.drainEndpointOk",
+        "Krepi.Spec.Waits.Witnesses.sourcesReleasedGivesNone",
+        "Krepi.Spec.Waits.Witnesses.waitSetWaitMarkedRemoved",
+        "Krepi.Spec.Waits.Witnesses.reportNamesOtherReady",
+        "Krepi.Spec.Waits.Witnesses.drainThreadStaleGivesNone"
+      ]
     }
   ],
   "targets": [
@@ -4919,6 +5081,32 @@
         "krepi_kernel::ipc::drain_step",
         "krepi_kernel::ipc::check_receiver",
         "krepi_kernel::ipc::has_call"
+      ]
+    },
+    {
+      "name": "waits",
+      "state": "planned",
+      "module": "Waits",
+      "feature": null,
+      "description": "The module waits of the provable core: the wait record of each thread with its one pending wait and the generation of its waits, the completion of a wait and the results that it writes into the saved context, the notifications with the word of their pending bits, their signal and the wait on them, the deadline table with its first deadline and the sleep, the registrations of a wait set with its reports, the single winner of an event, the cancellation of a wait by the kill of its thread, the scan and the pauses of a pending revocation, and the drain of a notification or an endpoint before its release. The roots are the seventeen functions of the twelve rows of the entry table of the component's contract; the value types are reached through them. Each root refines its specification below Krepi.Spec.Waits under the premises that the proof path states: it returns the value that the specification gives, or the error that it gives in the same order, for every input of its machine widths, and a write entry that fails writes nothing. The expiry of the deadline table, which the composers make from first_deadline and complete, and the alignment with the specification of the ipc component are not refined by the target. Planned: the functions do not exist yet, and the target names the roots that the contract of the component fixes.",
+      "start_from": [
+        "krepi_kernel::waits::signal",
+        "krepi_kernel::waits::wait",
+        "krepi_kernel::waits::sleep",
+        "krepi_kernel::waits::check_source",
+        "krepi_kernel::waits::wait_set_add",
+        "krepi_kernel::waits::wait_set_remove",
+        "krepi_kernel::waits::sources",
+        "krepi_kernel::waits::wait_set_wait",
+        "krepi_kernel::waits::begin",
+        "krepi_kernel::waits::deliver",
+        "krepi_kernel::waits::complete",
+        "krepi_kernel::waits::first_deadline",
+        "krepi_kernel::waits::source_ready",
+        "krepi_kernel::waits::drain",
+        "krepi_kernel::waits::revoked",
+        "krepi_kernel::waits::unpause",
+        "krepi_kernel::waits::cancel"
       ]
     }
   ]
