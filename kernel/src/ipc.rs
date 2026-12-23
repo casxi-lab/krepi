@@ -2,14 +2,14 @@
 //! binds, their queues of calls and their receivers; the call and the
 //! receive, with the refusal of a call to oneself and of a call that closes a
 //! cycle; the reply record of each thread; the delivery of a call with its
-//! badge, its reply capability, its transfer and its loan; and the copies
-//! through which the write entries change them.
+//! badge, its reply capability, its transfer and its loan; the end of a call
+//! by its reply or by another outcome, with the withdrawal of its loan; the
+//! drain of an endpoint; and the copies through which the write entries change
+//! them.
 //!
 //! Feature: krepi.kernel.ipc
 //!
-//! The rules are those of `docs/domains/ipc-waits/ipc/contract.md`. The
-//! entries that end a call and that drain an endpoint, `reply`,
-//! `reply_deleted`, `settle` and `drain_step`, are planned.
+//! The rules are those of `docs/domains/ipc-waits/ipc/contract.md`.
 //!
 //! The module is in layer 6 of the core: it refers to `objects`, for the
 //! references, their resolution and the write sets, to `context`, for the
@@ -96,7 +96,7 @@ use crate::objects::{
     Audit, ObjectError, ObjectKind, ObjectRef, ObjectTable, WRITE_SET_CAPACITY, WriteSet,
 };
 use crate::scheduler::{RunQueues, SchedulerError};
-use crate::waits::{Outcome, WaitCopies, Waits, WaitsError};
+use crate::waits::{Outcome, VALUES, WaitCopies, Waits, WaitsError};
 
 /// `MESSAGE_WORDS` = 2: the words that a call carries to its receiver and a
 /// reply back to the caller.
@@ -162,6 +162,8 @@ pub(crate) enum IpcError {
     /// A call or a receive that would block at the wait generation
     /// $2^{64} - 1$.
     WaitGenerationExhausted,
+    /// A reply with a capability whose call has ended.
+    ReplyGone,
     /// A transferred capability whose new path would be too long.
     DepthExceeded,
     /// A delivery whose loan would be too deep.
@@ -178,8 +180,8 @@ pub(crate) enum IpcError {
     Scheduler(SchedulerError),
 }
 
-/// The running thread that makes a call or a receive, with its process, whose
-/// table holds its handles. The composer passes both.
+/// The running thread that makes a call, a receive or a reply, with its
+/// process, whose table holds its handles. The composer passes both.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) struct Party {
     /// The thread.
@@ -200,9 +202,9 @@ pub(crate) struct Transfer {
     pub(crate) mode: TransferMode,
 }
 
-/// What `call` and `receive` give: the results of an operation that ends at
-/// once, an outcome with its values, or the block of its thread, whose results
-/// the end of its wait writes.
+/// What `call`, `receive` and `reply` give: the results of an operation that
+/// ends at once, an outcome with its values, or the block of its thread, whose
+/// results the end of its wait writes. A reply never blocks.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Returned {
     /// The results.
@@ -212,7 +214,7 @@ pub(crate) enum Returned {
 }
 
 /// The outcome with which `settle` ends a call or a receive.
-// Given by the composers of `settle`, which is planned.
+// Given by the composers of `settle`, which are planned.
 #[allow(dead_code)]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum SettleOutcome {
@@ -225,8 +227,6 @@ pub(crate) enum SettleOutcome {
 }
 
 /// What `settle` and `reply_deleted` give.
-// Given by the two entries, which are planned.
-#[allow(dead_code)]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum SettleResult {
     /// The call or the receive has ended.
@@ -236,8 +236,6 @@ pub(crate) enum SettleResult {
 }
 
 /// What `drain_step` gives.
-// Given by the entry, which is planned.
-#[allow(dead_code)]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum DrainResult {
     /// A wait on the endpoint has ended, and another may remain.
@@ -593,6 +591,142 @@ pub(crate) fn receive(
             now,
         ),
     }
+}
+
+/// `reply(replier, reply, message, now)`, on the copies: the reply to the call
+/// of the reply capability `reply` of the replier. It checks in this order: the
+/// lookup of `reply` for the kind reply with REPLY, which refuses a caller that
+/// has been reaped (`StaleReference`); and that the call of the caller is
+/// delivered at the generation of the badge (`ReplyGone`). It deletes the
+/// capability and ends the call: it withdraws the loan of the replier, raises
+/// the reply generation of the caller, completes its wait with the two words
+/// and makes it ready. It gives success without values, the results of the
+/// replier. It stages at most 16 items.
+// Called by the module dispatch, which is planned.
+#[allow(dead_code)]
+pub(crate) fn reply(
+    ipc: &Ipc,
+    copies: &mut IpcCopies,
+    waits: &Waits,
+    w_copies: &mut WaitCopies,
+    tables: &mut Tables,
+    queues: &mut RunQueues,
+    ledger: &mut Ledger,
+    table: &mut ObjectTable<'_>,
+    buffer: &mut WriteSet,
+    replier: Party,
+    reply: u64,
+    message: [u64; MESSAGE_WORDS],
+    now: u64,
+) -> Result<Returned, IpcError> {
+    let Party { thread, process } = replier;
+    let (handle, kind) = (Handle(reply), ObjectKind::Reply);
+    let found = checks::found(tables.lookup(table, process, handle, kind, Rights::REPLY))?;
+    let caller = found.object;
+    checks::answers(copies::reply_of(ipc, copies, caller), found.badge)?;
+    checks::slot(tables.close(table, buffer, process, handle))?;
+    let outcome = Outcome::Success([message[0], message[1], 0, 0, 0]);
+    ending::delivered(
+        ipc, copies, waits, w_copies, queues, ledger, table, buffer, caller, thread, outcome, now,
+    )?;
+    Ok(Returned::Results(Outcome::Success([0; VALUES])))
+}
+
+/// `settle(thread, outcome, now)`, on the copies: the end of the call or of the
+/// receive of `thread` with a timeout, its kill or a revocation. It resolves
+/// `thread`, its only check, and gives `None` without a write when the thread
+/// has no live call and waits in no receive. A queued call leaves the queue of
+/// its endpoint; of a delivered one the loans are withdrawn along its chain,
+/// the reply generation is raised and the server serves no call; the end of a
+/// receive leaves the endpoint without a receiver. The wait is then completed,
+/// and the thread is ready after a timeout, paused after a revocation. It
+/// stages at most 17 items.
+// Called by the modules dispatch and lifecycle, which are planned.
+#[allow(dead_code)]
+pub(crate) fn settle(
+    ipc: &Ipc,
+    copies: &mut IpcCopies,
+    waits: &Waits,
+    w_copies: &mut WaitCopies,
+    queues: &mut RunQueues,
+    ledger: &mut Ledger,
+    table: &mut ObjectTable<'_>,
+    buffer: &mut WriteSet,
+    thread: ObjectRef,
+    outcome: SettleOutcome,
+    now: u64,
+) -> Result<SettleResult, IpcError> {
+    checks::resolution(table.resolve(thread, ObjectKind::Thread))?;
+    let live = ending::live_of(ipc, copies, waits, w_copies, thread);
+    let outcome = ending::outcome_of(outcome);
+    ending::settle(
+        ipc, copies, waits, w_copies, queues, ledger, table, buffer, thread, live, outcome, now,
+    )
+}
+
+/// `reply_deleted(caller, generation, now)`, on the copies: a reply capability
+/// with the object `caller` and the badge `generation` is deleted without a
+/// reply. It ends the delivered call of the caller at that generation with
+/// `PeerClosed`, as `settle` does. It gives `None` without a write for a
+/// capability that is not live: its caller has been reaped or its call has
+/// ended. It stages at most 17 items.
+// Called by the modules dispatch and lifecycle, which are planned.
+#[allow(dead_code)]
+pub(crate) fn reply_deleted(
+    ipc: &Ipc,
+    copies: &mut IpcCopies,
+    waits: &Waits,
+    w_copies: &mut WaitCopies,
+    queues: &mut RunQueues,
+    ledger: &mut Ledger,
+    table: &mut ObjectTable<'_>,
+    buffer: &mut WriteSet,
+    caller: ObjectRef,
+    generation: u64,
+    now: u64,
+) -> Result<SettleResult, IpcError> {
+    let resolved = table.resolve(caller, ObjectKind::Thread);
+    let own = copies::reply_of(ipc, copies, caller);
+    let live = ending::live_of(ipc, copies, waits, w_copies, caller);
+    let live = ending::answered(resolved, own, live, generation);
+    let outcome = Outcome::PeerClosed;
+    ending::settle(
+        ipc, copies, waits, w_copies, queues, ledger, table, buffer, caller, live, outcome, now,
+    )
+}
+
+/// `drain_step(endpoint, now)`, on the copies: one step of the drain of an
+/// endpoint. It resolves the endpoint, its only check, and ends one wait on it
+/// with `PeerClosed`, as `settle` does, the first of these: the receiver; the
+/// first queued call; the call to the endpoint that its bound thread serves.
+/// It gives `More` after one, and `Drained` with the bound thread, without a
+/// write, when none of them remains. It stages at most 17 items.
+// Called by the module lifecycle, which is planned.
+#[allow(dead_code)]
+pub(crate) fn drain_step(
+    ipc: &Ipc,
+    copies: &mut IpcCopies,
+    waits: &Waits,
+    w_copies: &mut WaitCopies,
+    queues: &mut RunQueues,
+    ledger: &mut Ledger,
+    table: &mut ObjectTable<'_>,
+    buffer: &mut WriteSet,
+    endpoint: ObjectRef,
+    now: u64,
+) -> Result<DrainResult, IpcError> {
+    checks::resolution(table.resolve(endpoint, ObjectKind::Endpoint))?;
+    let target = copies::endpoint_of(ipc, copies, endpoint);
+    let bound = table.resolve(target.bound, ObjectKind::Thread);
+    let (thread, live) = match ending::first_of(ipc, copies, waits, w_copies, target, bound) {
+        Some((thread, live)) => (thread, Some(live)),
+        None => return Ok(DrainResult::Drained(target.bound)),
+    };
+    let outcome = Outcome::PeerClosed;
+    ending::settle(
+        ipc, copies, waits, w_copies, queues, ledger, table, buffer, thread, live, outcome, now,
+    )?;
+    Ok(DrainResult::More)
 }
 
 /// `check_receiver(endpoint, thread)`: that `thread` is the bound thread of

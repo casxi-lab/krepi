@@ -8,9 +8,9 @@
 //! the resolutions and passes their results as values.
 
 use super::copies::same;
-use super::{Endpoint, IpcError, QueuedTransfer, Reply, Transfer};
+use super::{CallState, Endpoint, IpcError, QueuedTransfer, Reply, Transfer};
 use crate::capabilities::{CapabilityError, Found, Handle, TransferMode};
-use crate::ledger::LedgerError;
+use crate::ledger::{LedgerError, Withdrawal};
 use crate::objects::{ObjectError, ObjectRef, Slot};
 use crate::scheduler::SchedulerError;
 use crate::waits::{Outcome, Waiting, WaitsError};
@@ -57,7 +57,7 @@ pub(super) fn found(found: Result<Found, CapabilityError>) -> Result<Found, IpcE
     }
 }
 
-/// The result of a check of a slot or of a path.
+/// The result of a check of a slot or of a path, or of a close.
 pub(super) fn slot(checked: Result<(), CapabilityError>) -> Result<(), IpcError> {
     match checked {
         Ok(()) => Ok(()),
@@ -95,6 +95,26 @@ pub(super) fn scheduled(scheduled: Result<(), SchedulerError>) -> Result<(), Ipc
     match scheduled {
         Ok(()) => Ok(()),
         Err(error) => Err(IpcError::Scheduler(error)),
+    }
+}
+
+/// The result of the requeue of the last thread that an end withdrew: a
+/// blocked one gives `InvalidState` and stays as it is, since only a thread
+/// that is ready or running is requeued.
+pub(super) fn requeued(requeued: Result<(), SchedulerError>) -> Result<(), IpcError> {
+    match requeued {
+        Ok(()) => Ok(()),
+        Err(SchedulerError::InvalidState) => Ok(()),
+        Err(error) => Err(IpcError::Scheduler(error)),
+    }
+}
+
+/// Whether a withdrawal found a loan.
+pub(super) fn withdrawn(withdrawn: Result<Withdrawal, LedgerError>) -> Result<bool, IpcError> {
+    match withdrawn {
+        Ok(Withdrawal::Withdrawn) => Ok(true),
+        Ok(Withdrawal::None) => Ok(false),
+        Err(error) => Err(IpcError::Ledger(error)),
     }
 }
 
@@ -162,6 +182,21 @@ pub(super) fn reply_generation(caller: Reply) -> Result<(), IpcError> {
         Err(IpcError::ReplyExhausted)
     } else {
         Ok(())
+    }
+}
+
+/// The check of a reply with a capability of the badge `badge`: the call of
+/// the caller is delivered and its reply record has that generation
+/// (`ReplyGone`).
+pub(super) fn answers(caller: Reply, badge: u64) -> Result<(), IpcError> {
+    match caller.call {
+        CallState::Delivered => {}
+        _ => return Err(IpcError::ReplyGone),
+    }
+    if caller.generation == badge {
+        Ok(())
+    } else {
+        Err(IpcError::ReplyGone)
     }
 }
 
