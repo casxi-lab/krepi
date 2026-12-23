@@ -1,6 +1,6 @@
 module
 
-public import Krepi.Statements.Capabilities.WriteEntries
+public import Krepi.Statements.Capabilities.Representation
 
 /-!
 # Capabilities: refinement of the building of the tables and of the reads

@@ -90,7 +90,7 @@ def TablesAbort : Prop :=
     (s : State) (reservation : capabilities.EntryRef),
     let keys := s.abortKeys (entryRefOf reservation)
     StateRepr T t ws B s → Room B reservation.process.val keys → s.WellFormed → s.LinksMatch →
-    s.objects.WellFormed → ReleaseCovers s.objects →
+    s.UsageCovers → s.objects.WellFormed → ReleaseCovers s.objects →
     capabilities.Tables.abort T t ws reservation ⦃ r T' ws' =>
       Wrote (abortResultOf · = ·) T t ws s reservation.process.val keys
         (s.abort (entryRefOf reservation)) r T' ws' ⦄

@@ -23,10 +23,11 @@ here.
 Each takes room in the buffer for its write set and a well-formed state. The
 other premises:
 
-- `close` takes `State.LinksMatch`. The code puts the last child of the closed
-  entry before its next sibling when that child is live, and none otherwise,
-  where the specification writes the reference as the entry holds it. The two
-  differ for an entry whose first child is live and whose last child is not.
+- `close` takes `State.LinksMatch`, by which the first and the last child of
+  the closed entry are both none or both live. The two sides differ on an
+  entry with one of them live alone: the code joins each child that is live
+  to the siblings, and the specification both or neither, by the first, with
+  the reference of the last as the entry holds it.
 - `revoke` and `teardown_step` take `State.Holds`, the functional invariants
   together. They choose every entry that the call deletes, with its nearest
   live ancestor, on the state before the call, while the specification walks
@@ -38,15 +39,19 @@ other premises:
   table does not have, that reference could name the process of slot 0, and
   the call would release it.
 - `close` and `teardown_step` release an object at its last capability, after
-  their first write, and take the premises under which that does not fail: a
-  well-formed object table, whose counts of free slots have room for one more,
-  and `ReleaseCovers`. A step of a revocation releases none, since the target
-  still counts for the object.
+  their first write. The counts of free slots of a well-formed table have room
+  for one more, and by `ReleaseCovers` the credit of the owner does not fail;
+  `teardown_step` also takes `OwnersLive`. A step of a revocation releases
+  none, since the target still counts for the object.
+- `close` takes `State.UsageCovers`. When the owner of the object is not live
+  the code fails with the error of its reference before its first write, and
+  the specification after the credit of the capability slot, which must not
+  fail before it with another error.
 
 The process of the call need not be live. A process that does not occupy its
 slot at its generation sees no filled entry there under `State.EpochsMatch`,
-and `close` does not use the process again once the lookup has found the
-entry.
+and `close` reads the generation of the process in the lookup alone; what it
+changes of the process is the record in its slot.
 
 The theorems below `Krepi.Proofs.Capabilities.Refinement` prove them.
 -/
@@ -71,7 +76,7 @@ def TablesClose : Prop :=
     (s : State) (caller : objects.ObjectRef) (handle : capabilities.Handle),
     let keys := s.closeKeys (refOf caller) (word64 handle)
     StateRepr T t ws B s → Room B caller.slot.val keys → s.WellFormed → s.LinksMatch →
-    s.objects.WellFormed → ReleaseCovers s.objects →
+    s.UsageCovers → s.objects.WellFormed → ReleaseCovers s.objects →
     capabilities.Tables.close T t ws caller handle ⦃ r T' ws' =>
       Wrote (fun _ _ => True) T t ws s caller.slot.val keys
         ((s.close (refOf caller) (word64 handle)).map (·, ())) r T' ws' ⦄
@@ -99,7 +104,7 @@ def TablesTeardownStep : Prop :=
     (s : State) (process : objects.ObjectRef) (next : U64),
     let keys := s.teardownKeys (refOf process) (word64 next)
     StateRepr T t ws B s → Room B process.slot.val keys → s.WellFormed → s.Holds →
-    s.objects.WellFormed → ReleaseCovers s.objects →
+    s.objects.WellFormed → ReleaseCovers s.objects → OwnersLive s.objects →
     capabilities.Tables.teardown_step T t ws process next ⦃ r T' ws' =>
       Wrote (teardownResultOf · = ·) T t ws s process.slot.val keys
         (s.teardownStep (refOf process) (word64 next)) r T' ws' ⦄

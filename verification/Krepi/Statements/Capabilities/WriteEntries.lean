@@ -20,7 +20,8 @@ Extractability). Their statements share:
 - `Wrote`, their conclusion: the value and the state, or the error, of the
   specification, and what becomes of the buffer;
 - `ReleaseCovers`, the premise of the three entries that release an object at
-  its last capability.
+  its last capability, and `OwnersLive`, which `teardown_step` takes beside
+  it.
 
 The conclusion ends at the buffer and at the changed counts. The write-back
 of the copies and of the counts, and their discard, are those of the
@@ -71,6 +72,18 @@ write set of this one leaves (`Check and execute`). -/
 def Room (B : WriteSet) (process : Nat) (keys : List Key) : Prop :=
   B.entries.length + ((stagedKeys process keys).filter (· ∉ B.keys)).eraseDups.length ≤ W
 
+/-- The items of the write set `keys` whose keys a call that fails with `x`
+has staged. A call that a check refuses has staged none of them, and stages
+the process slot of its table alone, as one that changes nothing does; the
+errors of the checks have names of their own, those of the objects component
+among them (`Errors`). `CapabilityError.object` carries the errors of the
+write phase: under the premises of the statements only the charge of an entry
+that is filled fails there, once every key is staged. -/
+def failedKeys (x : CapabilityError) (keys : List Key) : List Key :=
+  match x with
+  | .object _ => keys
+  | _ => []
+
 /-! ## The conclusion -/
 
 /-- The buffer `ws'` holds the items of `ws` at their places, under their keys,
@@ -94,11 +107,11 @@ and `rel` relates the values.
 - **Failure.** The error is that of the specification, the first of its
   order; the tables, the changed counts among them, are unchanged; and the
   buffer keeps every item as it was and still stands, with the tables, for
-  the state `s`. Its keys are distinct, so each item that the call added has
-  the copy of the item in the object table. The keys added are among those of
-  the write set and that of the process slot of the table: a call that is
-  refused adds at most the last, and one that fails at the charge its write
-  set. -/
+  the state `s`. Its keys are distinct, so each slot, entry, counts and
+  record of the object table that the call added has the copy that it has
+  there. A key beyond a pool, which names no item, reads as having no copy.
+  The keys added are exactly those that a call with the write set
+  `failedKeys` stages and that the buffer did not hold. -/
 def Wrote {α β : Type} (rel : α → β → Prop) (T : capabilities.Tables) (t : objects.ObjectTable)
     (ws : objects.WriteSet) (s : State) (process : Nat) (keys : List Key)
     (e : Except CapabilityError (State × β))
@@ -109,25 +122,35 @@ def Wrote {α β : Type} (rel : α → β → Prop) (T : capabilities.Tables) (t
     | .ok _ =>
       Kept ws ws' (keys.map itemKey) ∧
         ∀ k, k ∈ keysOf ws' ↔ k ∈ keysOf ws ∨ k ∈ stagedKeys process keys
-    | .error _ =>
+    | .error x =>
       Kept ws ws' [] ∧ (∃ B', StateRepr T t ws' B' s) ∧
-        ∀ k ∈ keysOf ws', k ∈ keysOf ws ∨ k ∈ keys.map itemKey ∨ k = .slot .process process
+        ∀ k, k ∈ keysOf ws' ↔ k ∈ keysOf ws ∨ k ∈ stagedKeys process (failedKeys x keys)
 
-/-! ## The premise of a release -/
+/-! ## The premises of a release -/
 
-/-- No release of an endpoint or a notification of the table fails: the owner
-of each allocated one is the kernel domain or a live process, and the ordinary
-usage of its record for the item of the kind is at least the number of them
-that it owns. The deletion of the last capability of such an object releases
-it and credits its owner after its first write, so without this a call could
-fail after it has changed a copy. The invariants of this component do not
-state it; the conservation of the objects component and the creation of these
-objects in the ordinary class give it on the states of the kernel. -/
+/-- The credit of a release to the kernel domain or to a live process never
+fails: the ordinary usage of each for the endpoints and for the notifications
+is at least the number of them that it owns. The deletion of the last
+capability of such an object releases it and credits its owner after its first
+write, so without this a call could fail after it has changed a copy. The
+invariants of this component do not state it and no registered statement gives
+it yet: the conservation of the objects component counts the ordinary and the
+control usage together, and the creation of these objects is to charge the
+ordinary one. -/
 def ReleaseCovers (t : ObjectTable) : Prop :=
-  ∀ q item, releasedItem? q.kind = some item → ∀ o ∈ t.ownersIn q,
-    match o with
-    | .kernel => t.ownedIn q .kernel ≤ (t.kernel.get item).ordinary.toNat
-    | .process r => ∃ slot, t.resolve r .process = .ok slot ∧
+  ∀ q item, releasedItem? q.kind = some item →
+    t.ownedIn q .kernel ≤ (t.kernel.get item).ordinary.toNat ∧
+      ∀ r slot, t.resolve r .process = .ok slot →
         t.ownedIn q (.process r) ≤ (slot.record.get item).ordinary.toNat
+
+/-- The owner of each allocated endpoint and notification is the kernel domain
+or a live process, as `Kernel.OwnersLive` of the objects component states of
+every object. A deletion whose release would credit a process that is not live
+fails before its first write (`Check and execute`), so `close` and `abort`,
+which make one deletion, change nothing then and do not take this;
+`teardown_step` could fail so after an earlier deletion of its batch. -/
+def OwnersLive (t : ObjectTable) : Prop :=
+  ∀ q item, releasedItem? q.kind = some item → ∀ r, .process r ∈ t.ownersIn q →
+    ∃ slot, t.resolve r .process = .ok slot
 
 end Krepi.Statements.Capabilities
