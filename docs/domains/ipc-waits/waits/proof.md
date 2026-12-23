@@ -11,14 +11,16 @@ The proof path of the `waits` component: the target that is to refine the
 premises of its theorems with the guards that keep them, the code shapes
 that the implementation adopts so that the tools translate it into code a
 proof can rely on, its trusted boundary, its mutants and what no theorem
-states. The module `waits` does not exist yet, so the target is registered
-in `verification/targets.json` in the state `planned`, with its name,
-module, description and roots alone
+states. The module `waits` holds four of the roots so far, `begin`,
+`deliver`, `complete` and `source_ready`, so the target is registered in
+`verification/targets.json` in the state `planned`, with its name, module,
+description and roots alone
 ([proof targets](../../../formal-verification.md#proof-targets)). Its
 obligations, its mutants and the lists of the functions that it proves and
-reaches are registered once the code exists, as this page plans them; until
-then the target is extracted and type-checked only when a run names it, and
-a run that names it fails, since its roots do not exist.
+reaches are registered once the code of every root exists, as this page
+plans them; until then the target is extracted and type-checked only when a
+run names it, and a run that names it fails, since the other 13 roots do
+not exist.
 
 The statements of the specification itself, its invariants, its properties,
 the alignment of its wait records with those of the
@@ -46,8 +48,8 @@ no mutant and no refinement here.
 | --- | --- |
 | Name | `waits`, in the state `planned` |
 | Module | `Waits`, the namespace of the generated definitions |
-| Feature | None: no feature document describes the component, whose requirements list no feature |
-| Entries | The 12 rows of the [entry table](contract.md#entry-points), lines 115 to 126 of the contract: one target, not split, since the rows are at most 12; none is excluded, since the module has no `unsafe` code, assembly or MMIO and the contract lists no open obligation ([open obligations](contract.md#open-obligations)) |
+| Feature | `krepi.kernel.ipc`, the [feature document](../../../features/kernel/ipc.md) that the requirements list, for the waits of calls and receives; no feature document describes the rest of the component yet |
+| Entries | The 12 rows of the [entry table](contract.md#entry-points), lines 115 to 126 of the contract: one target, not split, since the rows are at most 12; none is excluded, since the module has no `unsafe` code, assembly or MMIO; the [open obligations](contract.md#open-obligations) of the contract that the target does not close are functions that no entry reaches |
 | Roots | The 17 functions that the rows name, below |
 | Budget | The default of 1,800 s, one part ([cluster and budget](#cluster-and-budget)) |
 
@@ -84,7 +86,9 @@ it, related to the state of the specification by the representation of the
 value types, or fails with the error that its specification gives in the
 same order, and that a failure returns nothing else and writes nothing. The
 saved context of a completed thread is the one that the specification keeps
-with the result registers of `State.writeResults` in it. Every loop of a
+with the result registers of `State.writeResults` in it: a completion leaves
+the results in the copies, which its refinement theorem states, and
+`Completion::write`, which no root reaches, writes them. Every loop of a
 function is bounded by the [work bounds](contract.md#work-bounds) of its
 entry, so each refinement theorem shows that the function returns. The
 mutants below name the theorem that each must fail as the refinement theorem
@@ -102,7 +106,7 @@ make each premise of a value true of every value that another module holds.
 
 | Premise | Established by | Preserved by | Consumed by |
 | --- | --- | --- | --- |
-| The object table keeps `ObjectTable.WellFormed`, the capability tables the invariants of the [capabilities proof path](../../objects-capabilities/capabilities/proof.md#premises), and the bounds of the EL0 window `Bounds.WellFormed` of the [context proof path](../../boot-platform/context/proof.md#premises) | The premises of those proof paths | Their entries, of which this target reaches those that read | The resolution of the references of threads, notifications and endpoints; the lookups of `signal`, `wait`, `check_source` and `wait_set_wait`; the check of a saved context by a completer |
+| The object table keeps `ObjectTable.WellFormed`, and the capability tables the invariants of the [capabilities proof path](../../objects-capabilities/capabilities/proof.md#premises) | The premises of those proof paths | Their entries, of which this target reaches those that read | The resolution of the references of threads, notifications and endpoints; the lookups of `signal`, `wait`, `check_source` and `wait_set_wait` |
 | The state keeps `State.WellFormed`: at most $2^{16}$ slots in a capability table, one notification slot for each slot of the notification pool and one thread slot for each slot of the thread pool, the links and the ends of every queue below the thread capacity, 4 positions in every thread slot, at most two entries in its record and in every registration an entry whose generation a handle holds | The boot (`BootWellFormed`); with guards 1 to 9, every value of these types that the kernel root holds is one that the boot, the release of a slot or the entries of the module wrote | Each write entry (`SignalWellFormed` to `CancelWellFormed`) | Every entry that reads a slot by a number that a link, an end of a queue or a registration holds, whose index then lies within its pool; `wait_set_wait`, whose handles then name the entries of the registrations |
 | The state keeps the functional invariants, `State.Holds`: the waiter queues, the direct queues and the deadline table linked, the registrations linked, the kinds matched, the sources distinct, the direct waits on zero and the pauses settled | The boot (`Boot<Invariant>`); for a slot that is released or occupied again, the creation and lifecycle components, whose release clears it once the drains have emptied its queues and the kill has ended its wait | Each write entry (`<Entry><Invariant>`); of the IPC component, the writes of the `queue` links of a queued call, which no conjunct reads | `signal` and `drain`, which take the first thread of a queue and complete its wait; every end of a wait, which unlinks the thread between its neighbours; the walk to the place of a new wait in the deadline table, whichever end it starts from; `complete` of the first wait of the table |
 | The party of `wait`, `sleep`, `wait_set_add`, `wait_set_remove` and `wait_set_wait` runs, `State.PartyRuns`: its thread is live, has no pending wait and no pause, and its registrations were made through the table of its process | The dispatch, which passes the running thread of the system call with its own process, the one process of the thread, for every operation; a running thread is not blocked | - | The five entries, whose thread slot is then that of the caller, in no queue; `wait_set_wait`, whose lookups are then those of the entries of the registrations. No conjunct reads the owner of a thread slot, which is the process that created the thread |
@@ -130,14 +134,14 @@ Premises that the translation does not show are fixed when the code compiles
 ([rule 6](../../../conventions/provable-subset.md#6-compile-time-guards)),
 each with a compile-fail case that the `subset` step runs
 ([mechanical checks](../../../conventions/provable-subset.md#mechanical-checks)),
-which the change that adds the module writes below `kernel/`. For each of
-the four types that hold the state of the page, one guard keeps its fields
-private and one refuses a copy; a ninth keeps the fields of a source
-private:
+which the change that adds the type writes below `kernel/compile-fail/`:
+those of guards 1, 2, 7 and 8 exist. For each of the four types that hold
+the state of the page, one guard keeps its fields private and one refuses a
+copy; a ninth keeps the fields of a source private:
 
 | Guards | Type | Private fields | No duplication |
 | --- | --- | --- | --- |
-| 1, 2 | The wait record of a thread | Every field but the `queue` links is private to the module, so that only its entries begin and end a wait, raise a generation or write a pause; the `queue` links are open to the core, since the IPC component links its queues of calls through them ([extractability](contract.md#extractability)) | A copy would let two records of one thread diverge, one ended while the other stays pending, so that a wait could complete twice |
+| 1, 2 | The wait record of a thread | Every field but the `queue` links is private to the module, so that only its entries begin and end a wait, raise a generation or write a pause; the `queue` links are open to the core, since the IPC component links its queues of calls through them, with `Waits::queue` and `WaitCopies::set_queue` ([extractability](contract.md#extractability)) | A copy would let two records of one thread diverge, one ended while the other stays pending, so that a wait could complete twice |
 | 3, 4 | The wait set of a thread, its four positions with their registrations | The positions and the fields of a registration are private to the module, so that only its entries register, clear and link a source, each at its position | A copy at a second position would register one object twice and link the thread twice into one queue; a copy of the set would put back a registration that a report has cleared |
 | 5, 6 | The fields of this page in a notification slot | The fields are private to the module, so that only its entries write the word and the ends of the two queues | A copy would let two words of one notification diverge, so that bits could be delivered twice |
 | 7, 8 | The deadline table | Its first and last wait are private to the module, so that only its entries link a wait | A copy would let two tables diverge, one still naming a wait that has ended |
@@ -153,9 +157,10 @@ registered, which is the premise of the dispatch above.
 The case of a guard on private fields writes a struct literal of the type in
 another module and expects `E0451`. That of a guard against duplication
 derives `Clone` for the type and expects the assertion of rule 6 to fail the
-build with `E0283`. The release of a slot, which clears the fields of this
-page in it, and the creation of a thread use the constructors of a cleared
-notification and a fresh wait record that the module gives. The handles, the
+build with `E0283`. The release and the occupation of a notification slot
+use the constructor of a cleared notification that the module is to give; a
+wait record needs none, since a record that names another generation of its
+slot reads as that of a new thread. The handles, the
 references, the generations, the positions and the outcomes that the entries
 take are values that a caller passes, each checked by its entry against the
 state or an argument of its theorem, so a forged, stale or copied one gives
@@ -164,27 +169,26 @@ and the other enumerations of the module are values whose every variant the
 specification describes. The `subset` step also checks the module for
 `static mut`, interior mutability and `cfg` outside its allowlist
 ([rules 7 and 8](../../../conventions/provable-subset.md#8-no-interior-mutability)),
-so the state and the buffer come in by `&mut` alone, and the module has no
-`unsafe` code and no assembly
+so the state, its copies and the buffer come in as arguments, and the module
+has no `unsafe` code and no assembly
 ([extractability](contract.md#extractability)).
 
 ### Cluster and budget
 
-The target cuts no function. It reaches the entries of three components: of
+The target cuts no function. It reaches the entries of two components: of
 the [objects](../../objects-capabilities/objects/proof.md) component,
 `ObjectTable::resolve`, with which it resolves a reference,
 `WriteSet::stage`, with which it stages the copies of its write set, and the
-reads and writes of a staged copy; of the
+reads and writes of a staged copy; and of the
 [capabilities](../../objects-capabilities/capabilities/proof.md) component,
 `Tables::lookup`, and the reads of an entry that `revoked` compares with the
-target of a revocation; and of the
-[context](../../boot-platform/context/proof.md) component,
-`Context::set_return_values` and `Context::set_return_registers`, which
-reach `Context::validate`. It proves them again, on its own generated types
+target of a revocation. It proves them again, on its own generated types
 and for every input under the premises of their proof paths, and lists them
 in its `proves` with the functions that they reach in turn, as the
 capabilities and IPC targets plan for the functions that they reach, so it
-depends on no theorem of those targets. Which lemmas of their proof sides
+depends on no theorem of those targets. It does not reach the
+[context](../../boot-platform/context/proof.md) component, whose entries
+`Completion::write` alone calls. Which lemmas of their proof sides
 its proof modules may import, the `*Lemmas` modules that hold no registered
 theorem, is settled when its proofs are written.
 
@@ -200,8 +204,6 @@ registered theorem of its target over the generated types of this one:
 | --- | --- | --- |
 | `objects::ObjectTable::resolve` | The formal target `objects` | `Krepi.Statements.Objects.ObjectTableResolve` |
 | `objects::WriteSet::stage` | The formal target `objects` | `Krepi.Statements.Objects.WriteSetStage` |
-| `context::Context::set_return_values` | The formal target `context` | `Krepi.Statements.Context.ContextSetReturnValues` |
-| `context::Context::set_return_registers` | The formal target `context` | `Krepi.Statements.Context.ContextSetReturnRegisters` |
 | `capabilities::Tables::lookup` | The planned target `capabilities` | The refinement of `State.lookup`, which is not stated yet |
 
 In the other direction this target is to provide the premises of the targets
@@ -266,9 +268,9 @@ The target relies on these rows of the
 Lean kernel and the three standard axioms; Mathlib and the Aeneas Lean
 library; Charon, the Rust nightly and Aeneas; and the compiler, which no
 proof covers. It relies on no assembly, `unsafe` code, atomics, IRQ path or
-hardware: the module has none. The deadline table is a field of the kernel
-root, and the write-set buffer comes from the first composer of a write
-entry, which lends it; neither is a trusted item
+hardware: the module has none. The state of the module, its copies and the
+write-set buffer come from the composer of a write entry, which holds or
+lends them; none is a trusted item
 ([unclosed dependencies](#unclosed-dependencies)).
 
 The target is to add no item to the boundary:
@@ -297,9 +299,10 @@ The target is to add no item to the boundary:
 ## Unclosed dependencies
 
 The target leaves open what the contract lists in
-[open obligations](contract.md#open-obligations), which has no row: the code
-of the page is safe Rust without assembly or MMIO. Its `unclosed` is to be
-empty, since it proves again every function of the core that it reaches. The
+[open obligations](contract.md#open-obligations) beside the two paths of the
+module: the functions of the module that no root reaches. The code of the
+page is safe Rust without assembly or MMIO. Its `unclosed` is to be empty,
+since it proves again every function of the core that it reaches. The
 adapter that finds the per-CPU record of the executing CPU and masks its
 interrupts is a row of the open obligations of the
 [objects](../../objects-capabilities/objects/contract.md#open-obligations)
@@ -387,12 +390,16 @@ qualification cases that record the outcome of the shape in
 ### Code shapes
 
 1. **Entries at the roots.** The functions are defined at the paths of the
-   roots, with the arguments of their rules: the write entries take the
-   kernel root by `&mut`
-   ([rule 3](../../../conventions/provable-subset.md#3-flat-relations-and-one-kernel-root))
-   and the write-set buffer by `&mut`
-   ([rule 8](../../../conventions/provable-subset.md#8-no-interior-mutability)),
-   the read entries the root by `&`; a handle, the bits, a position, a
+   roots, with the arguments of their rules, and in place of the kernel root
+   of
+   [rule 3](../../../conventions/provable-subset.md#3-flat-relations-and-one-kernel-root),
+   which the core does not have yet, with its parts: the write entries take
+   the state of the module by `&`, its copies, the object table and the
+   write-set buffer by `&mut`
+   ([rule 8](../../../conventions/provable-subset.md#8-no-interior-mutability)).
+   They branch while they hold the object table by `&mut` and lend it by `&`
+   in each call (`mut-table-lent-shared`), since a function that takes it by
+   `&` may not branch. A handle, the bits, a position, a
    deadline, the time and a generation are `u64` arguments, a caller, a
    thread, a notification and an endpoint references of the objects
    component, a source and an outcome values of this module, and the answers
@@ -415,14 +422,16 @@ qualification cases that record the outcome of the shape in
    and by the thread capacity
    ([rule 4](../../../conventions/provable-subset.md#4-bounded-work-per-entry)).
    The walk may start from either end of the table: the specification fixes
-   the place that it finds, not its direction. No entry loops over a waiter
+   the place that it finds, not its direction; the code starts from the last
+   wait. No entry loops over a waiter
    queue or a direct queue.
 5. **No closures, no allocation.** `match` takes the place of combinators
    with closures, and no function takes a callback
    ([R4](../../../conventions/provable-subset.md#r4-closures-as-callbacks),
    `option-combinators`). A queue is the links of its threads by thread
-   slot, the registrations an array of four positions in the thread slot,
-   and the slots are read through the kernel root, with no collection
+   slot, the registrations an array of four positions by thread slot, and
+   the records are read through the state and its copies, found by the slot
+   number without a loop, with no collection
    ([rule 2](../../../conventions/provable-subset.md#2-no-allocation-at-run-time),
    `loop-through-mut-table`, `shared-table-read`).
 6. **One end of a wait.** `complete`, `signal`, `source_ready`, `drain` and
@@ -439,13 +448,13 @@ qualification cases that record the outcome of the shape in
 8. **Visibility.** The items are `pub(crate)`, as
    [extractability](contract.md#extractability) states.
 
-The qualification cases cover these shapes but the change of two or three
-thread slots of one table held through the kernel root by `&mut`, a thread
-with its neighbours in a queue, which `loop-through-mut-table` comes nearest
-to, and an array of optional registrations inside a slot, which
-`shared-table-read` comes nearest to; each shape of the implementation that
-no case records gets a case of its own before the target is registered as
-formal.
+The qualification cases cover these shapes, the entries that hold the object
+table by `&mut` with `mut-table-lent-shared`, but the change of the copies
+of two or three records, a thread with its neighbours in a queue, which
+`loop-through-mut-table` comes nearest to, and an array of optional
+registrations of a thread, which `shared-table-read` comes nearest to; each
+shape of the implementation that no case records gets a case of its own
+before the target is registered as formal.
 
 ## Not proved
 

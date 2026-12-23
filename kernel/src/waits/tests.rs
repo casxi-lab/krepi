@@ -23,6 +23,7 @@ use crate::objects::{
 use std::vec::Vec;
 
 mod deadlines;
+mod examples;
 mod registers;
 mod rules;
 mod writes;
