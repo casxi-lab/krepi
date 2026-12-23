@@ -16,7 +16,8 @@ use syn::visit::{self, Visit};
 use syn::{Attribute, Expr, Ident, Lit, Token, Type};
 
 use super::lanes::{self, Home, Homes};
-use super::{Layout, classify, mutants, registry, storage, waiver};
+use super::registry::Target;
+use super::{Layout, classify, guard, lean, mutants, premises, registry, storage, waiver};
 use crate::manifests;
 use crate::repo::{self, Tree};
 
@@ -394,6 +395,25 @@ pub fn homes(tree: &Tree, layout: &Layout) -> Homes {
     files.map(|file| (module(&file), home(&file))).collect()
 }
 
+/// The problems of the premises of `targets` in the hand-written modules of
+/// `homes` ([`premises::problems`]), which read the statement registry only
+/// when a target has a premise.
+fn premises(tree: &Tree, layout: &Layout, homes: &Homes, targets: &[Target]) -> Vec<String> {
+    if targets.iter().all(|target| target.premises.is_empty()) {
+        return Vec::new();
+    }
+    let path = layout.statements;
+    let text = tree.text(path).ok_or(format!("{path} is not tracked"));
+    let statements = text.and_then(|text| guard::load_statements(text, layout));
+    let file = |module: &String| format!("{}/{}", layout.project, lean::module_file(module));
+    let text = |module: &String| Some((module.clone(), tree.text(&file(module))?.to_string()));
+    let modules = homes.keys().filter_map(text).collect();
+    match statements {
+        Ok(file) => premises::problems(layout, &modules, targets, &file.statements),
+        Err(problem) => vec![problem],
+    }
+}
+
 /// Checks the tracked files of `tree` with the `roots` of the kernel targets,
 /// with the shard plan, the budget of each shard and the lanes.
 pub fn check(tree: &Tree, roots: &[(String, bool)], layout: &Layout) -> (String, Problems) {
@@ -412,6 +432,7 @@ pub fn check(tree: &Tree, roots: &[(String, bool)], layout: &Layout) -> (String,
     let homes = homes(tree, layout);
     let lanes = text(layout.lanes).map(|t| lanes::check(layout.lanes, t, &homes, &targets));
     problems.extend(lanes.unwrap_or_else(|problem| vec![problem]));
+    problems.extend(premises(tree, layout, &homes, &targets));
     let axioms = text(layout.axioms).and_then(registry::axiom_rules);
     let axioms = axioms.unwrap_or_else(|problem| vec![problem]);
     problems.extend(
@@ -1569,16 +1590,67 @@ fn merge(a: &Set, b: &Set) -> Set { a.union(b) }
 
     #[test]
     fn the_refusals_of_the_registries_fail_the_check() {
-        let targets = r#"{"schema": 3, "targets": [{"name": "a", "state": "planned", "premises": [{}], "exclude": ["k::f"]}]}"#;
+        let targets =
+            r#"{"schema": 3, "targets": [{"name": "a", "state": "planned", "exclude": ["k::f"]}]}"#;
         assert_eq!(
             problems(&[(LIB, ""), (LAYOUT.registry, targets)]),
-            [
-                "target a: exclude is not supported yet",
-                "target a: premises are not supported yet"
-            ]
+            ["target a: exclude is not supported yet"]
         );
         let models = r#"{"schema": 1, "models": [{}]}"#;
         assert_eq!(problems(&[(LIB, ""), (LAYOUT.models, models)]).len(), 1);
+    }
+
+    #[test]
+    fn the_text_of_a_premise_is_compared_in_the_check() {
+        let side = |side: &str, law: &str| {
+            let namespace = format!("Krepi.Statements.{side}");
+            format!(
+                "module\n\npublic import KrepiGen.{side}.Funs\n\nnamespace {namespace}\n\n\
+                 def Law : Prop := ∀ x, charge x = {law}\n\nend {namespace}\n"
+            )
+        };
+        let (theorem, function) = ("Krepi.Proofs.P.law", "kernel/demo/src/lib.rs#charge");
+        let premise = json!({"definition": "Krepi.Statements.Q.Law", "restates": theorem,
+            "function": function, "copies": []});
+        let targets = json!({"schema": 3, "targets": [
+            {"name": "p", "module": "P", "start_from": ["demo::f"], "proves": [function],
+             "obligations": [{"id": "law", "theorems": [theorem]}]},
+            {"name": "q", "module": "Q", "start_from": ["demo::f"], "unclosed": [function],
+             "proof_modules": ["Krepi.Proofs.Q.Law"], "premises": [premise]},
+        ]});
+        let statement = json!({"name": "Krepi.Statements.P.Law", "theorem": theorem,
+            "module": "Krepi.Proofs.P.Law", "state": "proved"});
+        let statements = json!({"schema": 1, "hash": "0".repeat(40), "statements": [statement]});
+        let (targets, statements) = (targets.to_string(), statements.to_string());
+        // The problems of the premise when the law of `Q` is `law`.
+        let found = |law: &str, statements: &[(&str, &str)]| {
+            let (p, q) = (side("P", "x"), side("Q", law));
+            let proof = "module\n\nimport Krepi.Statements.Q.Law\n";
+            let files = [
+                (LIB, "pub fn charge() {}\n"),
+                (LAYOUT.registry, targets.as_str()),
+                ("verification/Krepi/Statements/P/Law.lean", p.as_str()),
+                ("verification/Krepi/Statements/Q/Law.lean", q.as_str()),
+                ("verification/Krepi/Proofs/Q/Law.lean", proof),
+            ];
+            let of = |problem: &String| {
+                ["premise", "statements"]
+                    .iter()
+                    .any(|word| problem.contains(word))
+            };
+            Vec::from_iter(
+                problems(&[&files, statements].concat())
+                    .into_iter()
+                    .filter(of),
+            )
+        };
+        let refused = "target q: premises are not supported yet";
+        let registry = [(LAYOUT.statements, statements.as_str())];
+        assert_eq!(found("x", &registry), [refused]);
+        let differs = "target q: premise Krepi.Statements.Q.Law: its body is not that of the statement Krepi.Statements.P.Law";
+        assert_eq!(found("0", &registry), [differs, refused]);
+        let untracked = "verification/statements.json is not tracked";
+        assert_eq!(found("x", &[]), [refused, untracked]);
     }
 
     #[test]

@@ -23,6 +23,7 @@ pub mod merge;
 pub mod mutants;
 pub mod outcome;
 pub mod paths;
+pub mod premises;
 pub mod process;
 pub mod qualify;
 pub mod receipt;
