@@ -61,7 +61,7 @@ impl Waits {
     /// The state after boot: the record of every slot that of a new thread,
     /// and no wait in the deadline table. The value takes most of a boot stack,
     /// so an image initializes a static with it.
-    // Called by the holder of the state of the module ipc, which is planned.
+    // Called by the holder of the state of the module, which is planned.
     #[allow(dead_code)]
     pub(crate) const fn new() -> Waits {
         Waits {
@@ -72,8 +72,6 @@ impl Waits {
 
     /// The kind, the source and the generation of the wait of `thread`, those
     /// of a new thread when the record of its slot describes another one.
-    // Called by the module ipc, which is planned.
-    #[allow(dead_code)]
     pub(crate) fn waiting(&self, copies: &WaitCopies, thread: ObjectRef) -> Waiting {
         let wait = wait_of(self, copies, thread);
         Waiting {
@@ -86,8 +84,6 @@ impl Waits {
     /// The links of the thread of slot `slot` in the queue of an endpoint. It
     /// reads the record of the slot whatever thread it describes: the links
     /// have a meaning only for a queued call.
-    // Called by the module ipc, which is planned.
-    #[allow(dead_code)]
     pub(crate) fn queue(&self, copies: &WaitCopies, slot: u32) -> Links {
         let index = slot as usize;
         if index >= RECORDS {
@@ -134,8 +130,6 @@ impl WaitCopies {
     /// The composer calls it once the commit of its write-set buffer has
     /// passed, and writes the results into the saved context of their thread
     /// in the same transition.
-    // Called by the composers of the write entries, which are planned.
-    #[allow(dead_code)]
     pub(crate) fn commit(&mut self, waits: &mut Waits) -> Option<Completion> {
         let completion = self.completion;
         if self.changed {
@@ -150,8 +144,6 @@ impl WaitCopies {
     /// `discard()`: empties the copies without a write. The composer calls it
     /// when it discards its write-set buffer, and when a commit of the buffer
     /// fails at a fault-injection point.
-    // Called by the composers of the write entries, which are planned.
-    #[allow(dead_code)]
     pub(crate) fn discard(&mut self) {
         forget(self);
         self.len = 0;

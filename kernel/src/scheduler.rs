@@ -279,8 +279,6 @@ impl RunQueues {
 
     /// `commit()`: writes the copies of the write set in progress back into
     /// the record and empties them, with the commit of the composer's buffer.
-    // Called by the composers of the write entries, which are planned.
-    #[allow(dead_code)]
     pub(crate) fn commit(&mut self) {
         copies::commit(self)
     }
@@ -288,8 +286,6 @@ impl RunQueues {
     /// `discard()`: drops the copies, so that the record is as the last
     /// write-back left it, with the discard of the composer's buffer or a
     /// commit of it that fails at a fault-injection point.
-    // Called by the composers of the write entries, which are planned.
-    #[allow(dead_code)]
     pub(crate) fn discard(&mut self) {
         copies::discard(self)
     }
@@ -348,8 +344,6 @@ pub(crate) fn admit(
 /// (`InvalidState`); the thread joins the tail of the run queue of its
 /// effective class with a whole time slice, with credit or without, and sets
 /// the reschedule flag as `admit` does. It stages the items of `admit`.
-// Called by the modules ipc, lifecycle and dispatch, which are planned.
-#[allow(dead_code)]
 pub(crate) fn enqueue(
     queues: &mut RunQueues,
     ledger: &Ledger,
@@ -451,8 +445,6 @@ pub(crate) fn yield_now(
 /// interval taken from the slice left, the thread blocked and the flag
 /// cleared. It stages the thread slot and the record, with the items of
 /// `ledger::charge`.
-// Called by the modules ipc and dispatch, which are planned.
-#[allow(dead_code)]
 pub(crate) fn block(
     queues: &mut RunQueues,
     ledger: &mut Ledger,
@@ -507,8 +499,6 @@ pub(crate) fn remove(
 /// set. It stages the thread slot and the record, for a ready thread the
 /// slot before it and the slot of the last thread of its new queue, and for
 /// the current thread the items of `ledger::charge`.
-// Called by the modules ipc, creation and lifecycle, which are planned.
-#[allow(dead_code)]
 pub(crate) fn requeue(
     queues: &mut RunQueues,
     ledger: &mut Ledger,

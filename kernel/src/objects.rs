@@ -637,8 +637,6 @@ pub(crate) struct FaultPoint {
 
 impl FaultPoint {
     /// No fault-injection point.
-    // Passed by the entries of the core that commit, which are planned.
-    #[allow(dead_code)]
     pub(crate) const NONE: FaultPoint = FaultPoint { armed: false };
 }
 
