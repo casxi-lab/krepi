@@ -1176,8 +1176,9 @@ pub(super) fn target_phases<'a>(
             let generate = generate.as_ref();
             (formal.iter()).try_for_each(|t| finish_target(gate, t, generate))?;
             // A run without a part compares what its targets printed of the
-            // premises, which the merge compares otherwise.
-            if whole {
+            // premises, which the merge compares otherwise; one of source
+            // mutants prints none.
+            if whole && generate.is_none() {
                 compare_premises(gate, &registered);
             }
             Ok(())
@@ -3629,10 +3630,12 @@ pub(crate) mod tests {
         assert_eq!(ended(&done), (Status::ToolFailure, String::new()));
         let last = fixture::commands(&done, "target/q").last().map(|c| c.site);
         assert_eq!(last, Some(Site::PremiseTerms));
-        // A run of source mutants prints none.
-        let phases = generating_run(&fixture, &["q"], Some(vec!["literal".to_string()]));
-        let sites = gate(&fixture, &["q"], phases).sites();
+        // A run of source mutants prints and compares none.
+        let phases = generating_run(&fixture, &["p", "q"], Some(vec!["literal".to_string()]));
+        let done = gate(&fixture, &["p", "q"], phases);
+        let sites = done.sites();
         assert!(sites.contains(&Site::AxiomAudit) && !sites.contains(&Site::PremiseTerms));
+        assert_eq!(done.failures(), Vec::<String>::new());
     }
 
     #[test]
