@@ -2455,13 +2455,19 @@ pub(crate) mod tests {
             done.failures()
         );
         assert_eq!(status(&done, premises::UNIT), (Status::Verified, None));
+        // The entry breaks a rule of the registry too.
         consumer["premises"] = json!([{"definition": S, "restates": T,
             "function": "src/lib.rs#f", "copies": []}]);
+        consumer["unclosed"] = json!([]);
         targets(&fixture, &json!([provider, consumer]));
         let done = run(&mut fixture);
-        let reason = format!(
-            "target q: premise {S}: no module that reaches the generated modules of the target t alone declares {S}"
-        );
+        let reason = [
+            "the target does not list src/lib.rs#f in unclosed",
+            "its module Krepi.Statements.Counter does not reach the generated modules of the target alone",
+            &format!("no module that reaches the generated modules of the target t alone declares {S}"),
+        ]
+        .map(|problem| format!("target q: premise {S}: {problem}"))
+        .join("; ");
         assert_eq!(
             status(&done, premises::UNIT),
             (Status::Rejected, Some(reason.as_str()))

@@ -464,9 +464,14 @@ pub fn problems(
             // What the module of the premise must be.
             let mut found = Vec::new();
             if let Some((module, _)) = index.find(&premise.definition) {
-                if module.starts_with(&format!("{}.", layout.proofs)) {
+                if !guard::forbidden_imports(&[module.to_string()], layout).is_empty() {
                     found.push(format!(
                         "its module {module} is a proof module, not of the statement side"
+                    ));
+                }
+                if owners.get(module) != Some(&target.name) {
+                    found.push(format!(
+                        "its module {module} does not reach the generated modules of the target alone"
                     ));
                 }
                 if !imported.contains(module) {
@@ -542,12 +547,23 @@ fn compare(
     let (mut consumer, mut other) = (Side::default(), Side::default());
     consumer.add(&premise.definition, taken);
     other.add(statement, stated);
-    // The copies, each the text of its original, and the parameters.
-    let mut sources = BTreeSet::from([source]);
+    // The copies, each the text of its original, and the parameters, which a
+    // copy cannot read, as it is not in the premise.
+    let mut names = BTreeSet::new();
+    let mut distinct = |name: &str| {
+        let taken = !names.insert(name.to_string());
+        taken.then(|| format!("two of its copies and parameters are named {name}"))
+    };
     for name in &premise.copies {
-        let Some((source, first)) = original(name, &mut problems) else {
+        let Some((_, first)) = original(name, &mut problems) else {
             continue;
         };
+        problems.extend(distinct(&first.name));
+        let tokens = identifiers(&first.code);
+        let reads = |full: &&String| tokens.iter().any(|token| may_refer(full, token, &tokens));
+        problems.extend(premise.parameters.iter().filter(reads).map(|parameter| {
+            format!("the copy of {name} may read {parameter}, a parameter of the premise alone")
+        }));
         let full = taken.full(&first.name);
         let copy = index.find(&full).filter(|(found, _)| *found == module);
         let Some((_, copy)) = copy else {
@@ -560,14 +576,13 @@ fn compare(
         problems.extend((!same).then(|| format!("the copy of {name} differs from its original")));
         consumer.add(&full, copy);
         other.add(name, first);
-        sources.insert(source);
     }
     let mut registered = Vec::new();
     for name in &premise.parameters {
-        if let Some((source, first)) = original(name, &mut problems) {
+        if let Some((_, first)) = original(name, &mut problems) {
+            problems.extend(distinct(&first.name));
             registered.push(first.name.clone());
             other.allowed.insert(name.clone());
-            sources.insert(source);
         }
     }
     if parameters != registered {
@@ -607,7 +622,7 @@ fn compare(
     );
     // No other declaration of a module of one side is what its names mean.
     consumer.modules = index.closure([module]);
-    other.modules = index.closure(sources);
+    other.modules = modules;
     problems.extend(consumer.captures(index, &other, "the premise or a copy"));
     problems.extend(other.captures(index, &consumer, "the statement or an original"));
     problems
@@ -1033,6 +1048,19 @@ def abs (c : Nat) : Nat := kindOf c";
             .expect("the module");
         *text = text.replace("def ChargeLaws", "def ChargeLaws (n : Nat)");
         assert_eq!(compared(&modules), form);
+        // A copy has no parameter of the premise to read.
+        let abs = ABS.replace("kindOf c", "kindOf (readings c)");
+        assert_eq!(
+            compared(&self::modules(
+                [KIND, &abs, ""],
+                [KIND, &abs, ""],
+                PARAMETERS,
+                BODY
+            )),
+            [
+                "the copy of Krepi.Statements.P.abs may read Krepi.Statements.P.readings, a parameter of the premise alone"
+            ]
+        );
     }
 
     #[test]
@@ -1061,6 +1089,12 @@ def abs (c : Nat) : Nat := kindOf c";
         assert_eq!(
             found(&longer, &more, &statements(State::Proved)),
             ["Krepi.Statements.P.unused is registered, but the statement does not reach it"]
+        );
+        // Two originals of one name have one copy.
+        premise(&mut longer)["copies"][2] = json!("Krepi.Statements.P.abs");
+        assert_eq!(
+            found(&longer, &faithful(), &statements(State::Proved)),
+            ["two of its copies and parameters are named abs"]
         );
         // What both sides import is no original: it has no copy.
         premise(&mut longer)["copies"][2] = json!("Krepi.Statements.charge");
@@ -1184,6 +1218,20 @@ def abs (c : Nat) : Nat := kindOf c";
             compared(&proved),
             [format!(
                 "its module {proof} is a proof module, not of the statement side"
+            )]
+        );
+        // A premise over the generated types of the provider too.
+        let mut both = faithful();
+        let text = both.get_mut(terms).expect("the module");
+        *text = text.replacen(
+            "public import",
+            "public import KrepiGen.P.Funs\npublic import",
+            1,
+        );
+        assert_eq!(
+            compared(&both),
+            [format!(
+                "its module {terms} does not reach the generated modules of the target alone"
             )]
         );
         // A premise that the stage of the target does not hold.
