@@ -1,7 +1,8 @@
 //! Each entry once on the paths that the others build on: the creation of an
 //! endpoint, a call that finds its receiver, the queue that a receive takes,
-//! the calls whose delivery it refuses, the refusals of a call, and a write
-//! set that fails at its fault-injection point.
+//! the calls whose delivery it refuses, the refusals of a call, a write set
+//! that fails at its fault-injection point, the reply, the settlements, the
+//! deletion of a reply capability and the drain of an endpoint.
 //!
 //! Feature: krepi.kernel.ipc
 
@@ -237,4 +238,143 @@ fn a_write_set_that_fails_leaves_nothing_to_the_next() {
     );
     let taken = bench.receive(server, receive, 0, [2, 3], 30);
     assert_eq!(taken, Ok(Returned::Results(delivered(5, [3, 4]))));
+}
+
+#[test]
+fn a_reply_ends_its_call_once() {
+    let (mut bench, client, server, _, receive, send) = pair();
+    let blocked = Ok(Returned::Blocked);
+    assert_eq!(bench.receive(server, receive, 0, [2, 3], 10), blocked);
+    assert_eq!(bench.call(client, send, [7, 8], 0, None, 20), blocked);
+    let reply = handle(2, 1);
+    let wrong = bench.reply(server, receive, [1, 2], 30);
+    assert_eq!(wrong, Err(IpcError::WrongType));
+    let success = Ok(Returned::Results(Outcome::Success([0; VALUES])));
+    assert_eq!(bench.reply(server, reply, [1, 2], 30), success);
+    assert_eq!(bench.registers(client), [CODES.success, 1, 2, 0, 0, 0]);
+    assert_eq!(bench.context_owner(server), server.thread);
+    let again = bench.reply(server, reply, [3, 4], 40);
+    assert_eq!(again, Err(IpcError::NoCapability));
+    assert_eq!(bench.registers(client), [CODES.success, 1, 2, 0, 0, 0]);
+    // The caller is ready, and the server receives again: the next reply
+    // capability has the next generation of the slot and of the caller.
+    assert_eq!(bench.call(client, send, [5, 6], 0, None, 50), blocked);
+    let taken = bench.receive(server, receive, 0, [2, 3], 60);
+    let second = handle(2, 2);
+    let results = Outcome::Success([second, 5, 5, 6, 0]);
+    assert_eq!(taken, Ok(Returned::Results(results)));
+    let found = bench.lookup(server, second, ObjectKind::Reply, Rights::REPLY);
+    assert_eq!(found.expect("the reply capability").badge, 2);
+    let old = bench.reply(server, reply, [3, 4], 70);
+    assert_eq!(old, Err(IpcError::StaleHandle));
+}
+
+#[test]
+fn a_timeout_withdraws_the_loans_along_the_chain() {
+    let (mut bench, client, middle, _, receive, send) = pair();
+    let [last] = bench.parties();
+    let next = bench.endpoint(last);
+    let second = bench.grant(last, 0, ObjectKind::Endpoint, next, RECEIVE);
+    let onward = bench.badged(middle, 5, next, 6);
+    let blocked = Ok(Returned::Blocked);
+    assert_eq!(bench.receive(last, second, 0, [2, 3], 10), blocked);
+    assert_eq!(bench.receive(middle, receive, 0, [2, 3], 10), blocked);
+    assert_eq!(bench.call(client, send, [7, 8], 50, None, 20), blocked);
+    assert_eq!(bench.call(middle, onward, [9, 1], 0, None, 30), blocked);
+    bench.run(last, 40);
+    assert_eq!(bench.context_owner(last), client.thread);
+    let settled = bench.settle(client.thread, SettleOutcome::Timeout, 50);
+    assert_eq!(settled, Ok(SettleResult::Settled));
+    assert_eq!(bench.registers(client), [CODES.timeout, 0, 0, 0, 0, 0]);
+    for party in [client, middle, last] {
+        assert_eq!(bench.context_owner(party), party.thread);
+    }
+    let settled = bench.settle(client.thread, SettleOutcome::Timeout, 50);
+    assert_eq!(settled, Ok(SettleResult::None));
+    // The call of the middle thread goes on, and its own reply comes too late.
+    let reply = handle(2, 1);
+    assert!(bench.reply(last, reply, [1, 2], 60).is_ok());
+    assert_eq!(bench.registers(middle), [CODES.success, 1, 2, 0, 0, 0]);
+    let late = bench.reply(middle, reply, [3, 4], 70);
+    assert_eq!(late, Err(IpcError::ReplyGone));
+    assert_eq!(bench.registers(client), [CODES.timeout, 0, 0, 0, 0, 0]);
+}
+
+#[test]
+fn a_kill_and_a_revocation_take_a_call_out_of_the_queue() {
+    let (mut bench, client, server, endpoint, receive, send) = pair();
+    let [killed, revoked] = bench.parties();
+    let blocked = Ok(Returned::Blocked);
+    assert_eq!(bench.call(client, send, [7, 8], 0, None, 10), blocked);
+    for (party, badge) in [(killed, 6), (revoked, 7)] {
+        let send = bench.badged(party, 1, endpoint, badge);
+        assert_eq!(bench.call(party, send, [0, 0], 0, None, 20), blocked);
+    }
+    let kill = SettleOutcome::Cancelled;
+    let settled = Ok(SettleResult::Settled);
+    assert_eq!(bench.settle(killed.thread, kill, 30), settled);
+    assert_eq!(bench.registers(killed), [UNTOUCHED; 6]);
+    let send = bench.lookup(revoked, handle(1, 1), ObjectKind::Endpoint, SEND);
+    let entry = send.expect("the capability of the call").entry;
+    let revocation = SettleOutcome::Revoked(entry);
+    assert_eq!(bench.settle(revoked.thread, revocation, 30), settled);
+    assert_eq!(bench.registers(revoked), [CODES.revoked, 0, 0, 0, 0, 0]);
+    let taken = bench.receive(server, receive, 0, [2, 3], 40);
+    assert_eq!(taken, Ok(Returned::Results(delivered(5, [7, 8]))));
+    assert_eq!(bench.has_call(endpoint), Ok(false));
+    for thread in [killed.thread, revoked.thread, server.thread] {
+        assert_eq!(bench.settle(thread, kill, 50), Ok(SettleResult::None));
+    }
+    let wrong = bench.settle(endpoint, kill, 50);
+    assert_eq!(wrong, Err(IpcError::WrongPool));
+}
+
+#[test]
+fn a_drain_ends_the_waits_on_an_endpoint_one_by_one() {
+    let (mut bench, client, server, endpoint, receive, send) = pair();
+    let [other] = bench.parties();
+    let second = bench.badged(other, 1, endpoint, 6);
+    let blocked = Ok(Returned::Blocked);
+    let closed = [CODES.peer_closed, 0, 0, 0, 0, 0];
+    assert_eq!(bench.receive(server, receive, 0, [2, 3], 10), blocked);
+    assert_eq!(bench.drain_step(endpoint, 20), Ok(DrainResult::More));
+    assert_eq!(bench.registers(server), closed);
+    let drained = Ok(DrainResult::Drained(server.thread));
+    assert_eq!(bench.drain_step(endpoint, 20), drained);
+    // A served call and a queued one: the queued one ends first.
+    assert_eq!(bench.receive(server, receive, 0, [2, 3], 30), blocked);
+    assert_eq!(bench.call(client, send, [7, 8], 0, None, 40), blocked);
+    assert_eq!(bench.call(other, second, [9, 1], 0, None, 50), blocked);
+    assert_eq!(bench.drain_step(endpoint, 60), Ok(DrainResult::More));
+    assert_eq!(bench.registers(other), closed);
+    assert_eq!(bench.registers(client), [UNTOUCHED; 6]);
+    assert_eq!(bench.drain_step(endpoint, 60), Ok(DrainResult::More));
+    assert_eq!(bench.registers(client), closed);
+    assert_eq!(bench.context_owner(server), server.thread);
+    assert_eq!(bench.drain_step(endpoint, 60), drained);
+    let wrong = bench.drain_step(server.thread, 60);
+    assert_eq!(wrong, Err(IpcError::WrongPool));
+}
+
+#[test]
+fn a_deleted_reply_capability_ends_its_live_call_alone() {
+    let (mut bench, client, server, _, receive, send) = pair();
+    let blocked = Ok(Returned::Blocked);
+    assert_eq!(bench.receive(server, receive, 0, [2, 3], 10), blocked);
+    assert_eq!(bench.call(client, send, [7, 8], 0, None, 20), blocked);
+    let reaped = ObjectRef {
+        generation: 9,
+        ..client.thread
+    };
+    for (caller, generation) in [(client.thread, 2), (reaped, 1), (server.thread, 1)] {
+        let deleted = bench.reply_deleted(caller, generation, 30);
+        assert_eq!(deleted, Ok(SettleResult::None));
+    }
+    assert_eq!(bench.context_owner(server), client.thread);
+    let deleted = bench.reply_deleted(client.thread, 1, 30);
+    assert_eq!(deleted, Ok(SettleResult::Settled));
+    assert_eq!(bench.registers(client), [CODES.peer_closed, 0, 0, 0, 0, 0]);
+    assert_eq!(bench.context_owner(server), server.thread);
+    let deleted = bench.reply_deleted(client.thread, 1, 30);
+    assert_eq!(deleted, Ok(SettleResult::None));
 }

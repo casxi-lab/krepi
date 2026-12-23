@@ -429,6 +429,100 @@ impl Bench {
         self.returned(result)
     }
 
+    /// `reply` by the thread of `replier`, which runs, in a write set of its
+    /// own.
+    fn reply(
+        &mut self,
+        replier: Party,
+        handle: u64,
+        message: [u64; 2],
+        now: u64,
+    ) -> Result<Returned, IpcError> {
+        self.run(replier, now);
+        let result = reply(
+            &self.ipc,
+            &mut self.copies,
+            &self.waits,
+            &mut self.w_copies,
+            &mut self.tables,
+            &mut self.queues,
+            &mut self.ledger,
+            &mut self.table,
+            &mut self.buffer,
+            replier,
+            handle,
+            message,
+            now,
+        );
+        self.returned(result)
+    }
+
+    /// `settle` in a write set of its own.
+    fn settle(
+        &mut self,
+        thread: ObjectRef,
+        outcome: SettleOutcome,
+        now: u64,
+    ) -> Result<SettleResult, IpcError> {
+        let result = settle(
+            &self.ipc,
+            &mut self.copies,
+            &self.waits,
+            &mut self.w_copies,
+            &mut self.queues,
+            &mut self.ledger,
+            &mut self.table,
+            &mut self.buffer,
+            thread,
+            outcome,
+            now,
+        );
+        self.end(result.is_ok());
+        result
+    }
+
+    /// `reply_deleted` in a write set of its own.
+    fn reply_deleted(
+        &mut self,
+        caller: ObjectRef,
+        generation: u64,
+        now: u64,
+    ) -> Result<SettleResult, IpcError> {
+        let result = reply_deleted(
+            &self.ipc,
+            &mut self.copies,
+            &self.waits,
+            &mut self.w_copies,
+            &mut self.queues,
+            &mut self.ledger,
+            &mut self.table,
+            &mut self.buffer,
+            caller,
+            generation,
+            now,
+        );
+        self.end(result.is_ok());
+        result
+    }
+
+    /// `drain_step` in a write set of its own.
+    fn drain_step(&mut self, endpoint: ObjectRef, now: u64) -> Result<DrainResult, IpcError> {
+        let result = drain_step(
+            &self.ipc,
+            &mut self.copies,
+            &self.waits,
+            &mut self.w_copies,
+            &mut self.queues,
+            &mut self.ledger,
+            &mut self.table,
+            &mut self.buffer,
+            endpoint,
+            now,
+        );
+        self.end(result.is_ok());
+        result
+    }
+
     /// `has_call`.
     fn has_call(&self, endpoint: ObjectRef) -> Result<bool, IpcError> {
         has_call(&self.ipc, &self.copies, &self.table, endpoint)
