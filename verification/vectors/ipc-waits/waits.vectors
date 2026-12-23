@@ -145,7 +145,7 @@ waits-execution-1.4	fixture=dispatch do=run(H,1);wait(H,0@1,0,3);scheduled(H) ca
 waits-execution-1.5	fixture=dispatch do=run(H,1);wait(H,0@1,0,3);scheduled(H);cpu(H) call=run(Q,3)	ok
 waits-execution-1.6	fixture=dispatch do=run(H,1);wait(H,0@1,0,3);scheduled(H);cpu(H);run(Q,3) call=signal(kernel,N,7,4)	ok
 waits-execution-1.7	fixture=dispatch do=run(H,1);wait(H,0@1,0,3);scheduled(H);cpu(H);run(Q,3);signal(kernel,N,7,4) call=result(H)	ok bits=7
-waits-execution-1.8	fixture=dispatch do=run(H,1);wait(H,0@1,0,3);scheduled(H);cpu(H);run(Q,3);signal(kernel,N,7,4);result(H) call=registers(H)	x0=ok x1=7
+waits-execution-1.8	fixture=dispatch do=run(H,1);wait(H,0@1,0,3);scheduled(H);cpu(H);run(Q,3);signal(kernel,N,7,4);result(H) call=registers(H)	x0=ok x1=7 x2=0 x3=0 x4=0 x5=0
 waits-execution-1.9	fixture=dispatch do=run(H,1);wait(H,0@1,0,3);scheduled(H);cpu(H);run(Q,3);signal(kernel,N,7,4);result(H);registers(H) call=scheduled(H)	ready
 waits-execution-1.10	fixture=dispatch do=run(H,1);wait(H,0@1,0,3);scheduled(H);cpu(H);run(Q,3);signal(kernel,N,7,4);result(H);registers(H);scheduled(H) call=cpu(H)	cpu=2
 # waits-lifecycle-1: src/waits/tests/lifecycle.rs:3, 28 cases.
@@ -581,14 +581,14 @@ objects-wait-contract-2.5	fixture=object do=wait(T,0@1,0,1);budget(T);lookup(T,0
 objects-wait-contract-2.6	fixture=object do=wait(T,0@1,0,1);budget(T);lookup(T,0@1,N,3);record(U);result(U) call=budget(U)	spent=0 remaining=20
 objects-wait-contract-2.7	fixture=object do=wait(T,0@1,0,1);budget(T);lookup(T,0@1,N,3);record(U);result(U);budget(U) call=lookup(U,0@1,N2,3)	ok
 objects-wait-contract-2.8	fixture=object do=wait(T,0@1,0,1);budget(T);lookup(T,0@1,N,3);record(U);result(U);budget(U);lookup(U,0@1,N2,3) call=complete(T,1,peer-closed)	settled
-objects-wait-contract-2.9	fixture=object do=wait(T,0@1,0,1);budget(T);lookup(T,0@1,N,3);record(U);result(U);budget(U);lookup(U,0@1,N2,3);complete(T,1,peer-closed) call=registers(T)	x0=peer-closed x1=0
-objects-wait-contract-2.10	fixture=object do=wait(T,0@1,0,1);budget(T);lookup(T,0@1,N,3);record(U);result(U);budget(U);lookup(U,0@1,N2,3);complete(T,1,peer-closed);registers(T) call=register(T,2)	x2=5
-objects-wait-contract-2.11	fixture=object do=wait(T,0@1,0,1);budget(T);lookup(T,0@1,N,3);record(U);result(U);budget(U);lookup(U,0@1,N2,3);complete(T,1,peer-closed);registers(T);register(T,2) call=budget(T)	spent=0 remaining=20
-objects-wait-contract-2.12	fixture=object do=wait(T,0@1,0,1);budget(T);lookup(T,0@1,N,3);record(U);result(U);budget(U);lookup(U,0@1,N2,3);complete(T,1,peer-closed);registers(T);register(T,2);budget(T) call=lookup(T,0@1,N,3)	ok
-objects-wait-contract-2.13	fixture=object do=wait(T,0@1,0,1);budget(T);lookup(T,0@1,N,3);record(U);result(U);budget(U);lookup(U,0@1,N2,3);complete(T,1,peer-closed);registers(T);register(T,2);budget(T);lookup(T,0@1,N,3) call=record(U)	kind=none generation=0
-objects-wait-contract-2.14	fixture=object do=wait(T,0@1,0,1);budget(T);lookup(T,0@1,N,3);record(U);result(U);budget(U);lookup(U,0@1,N2,3);complete(T,1,peer-closed);registers(T);register(T,2);budget(T);lookup(T,0@1,N,3);record(U) call=result(U)	none
-objects-wait-contract-2.15	fixture=object do=wait(T,0@1,0,1);budget(T);lookup(T,0@1,N,3);record(U);result(U);budget(U);lookup(U,0@1,N2,3);complete(T,1,peer-closed);registers(T);register(T,2);budget(T);lookup(T,0@1,N,3);record(U);result(U) call=budget(U)	spent=0 remaining=20
-objects-wait-contract-2.16	fixture=object do=wait(T,0@1,0,1);budget(T);lookup(T,0@1,N,3);record(U);result(U);budget(U);lookup(U,0@1,N2,3);complete(T,1,peer-closed);registers(T);register(T,2);budget(T);lookup(T,0@1,N,3);record(U);result(U);budget(U) call=lookup(U,0@1,N2,3)	ok
+objects-wait-contract-2.9	fixture=object do=wait(T,0@1,0,1);budget(T);lookup(T,0@1,N,3);record(U);result(U);budget(U);lookup(U,0@1,N2,3);complete(T,1,peer-closed) call=registers(T)	x0=peer-closed x1=0 x2=0 x3=0 x4=0 x5=0
+objects-wait-contract-2.10	fixture=object do=wait(T,0@1,0,1);budget(T);lookup(T,0@1,N,3);record(U);result(U);budget(U);lookup(U,0@1,N2,3);complete(T,1,peer-closed);registers(T) call=register(T,6)	x6=5
+objects-wait-contract-2.11	fixture=object do=wait(T,0@1,0,1);budget(T);lookup(T,0@1,N,3);record(U);result(U);budget(U);lookup(U,0@1,N2,3);complete(T,1,peer-closed);registers(T);register(T,6) call=budget(T)	spent=0 remaining=20
+objects-wait-contract-2.12	fixture=object do=wait(T,0@1,0,1);budget(T);lookup(T,0@1,N,3);record(U);result(U);budget(U);lookup(U,0@1,N2,3);complete(T,1,peer-closed);registers(T);register(T,6);budget(T) call=lookup(T,0@1,N,3)	ok
+objects-wait-contract-2.13	fixture=object do=wait(T,0@1,0,1);budget(T);lookup(T,0@1,N,3);record(U);result(U);budget(U);lookup(U,0@1,N2,3);complete(T,1,peer-closed);registers(T);register(T,6);budget(T);lookup(T,0@1,N,3) call=record(U)	kind=none generation=0
+objects-wait-contract-2.14	fixture=object do=wait(T,0@1,0,1);budget(T);lookup(T,0@1,N,3);record(U);result(U);budget(U);lookup(U,0@1,N2,3);complete(T,1,peer-closed);registers(T);register(T,6);budget(T);lookup(T,0@1,N,3);record(U) call=result(U)	none
+objects-wait-contract-2.15	fixture=object do=wait(T,0@1,0,1);budget(T);lookup(T,0@1,N,3);record(U);result(U);budget(U);lookup(U,0@1,N2,3);complete(T,1,peer-closed);registers(T);register(T,6);budget(T);lookup(T,0@1,N,3);record(U);result(U) call=budget(U)	spent=0 remaining=20
+objects-wait-contract-2.16	fixture=object do=wait(T,0@1,0,1);budget(T);lookup(T,0@1,N,3);record(U);result(U);budget(U);lookup(U,0@1,N2,3);complete(T,1,peer-closed);registers(T);register(T,6);budget(T);lookup(T,0@1,N,3);record(U);result(U);budget(U) call=lookup(U,0@1,N2,3)	ok
 # objects-wait-contract-3: src/objects/tests/wait_contract.rs:86, 4 cases.
 objects-wait-contract-3.1	fixture=object do=- call=install(T,8,N,1)	handle=8@1
 objects-wait-contract-3.2	fixture=object do=install(T,8,N,1) call=release(N,1)	settled=-
@@ -601,29 +601,29 @@ execution-waits-1.2	fixture=execution do=run(T,1) call=wait(T,0@1,10,3)	blocks
 execution-waits-1.3	fixture=execution do=run(T,1);wait(T,0@1,10,3) call=scheduled(T)	blocked
 execution-waits-1.4	fixture=execution do=run(T,1);wait(T,0@1,10,3);scheduled(T) call=cpu(T)	cpu=2
 execution-waits-1.5	fixture=execution do=run(T,1);wait(T,0@1,10,3);scheduled(T);cpu(T) call=signal(kernel,N,1,4)	ok
-execution-waits-1.6	fixture=execution do=run(T,1);wait(T,0@1,10,3);scheduled(T);cpu(T);signal(kernel,N,1,4) call=registers(T)	x0=ok x1=1
-execution-waits-1.7	fixture=execution do=run(T,1);wait(T,0@1,10,3);scheduled(T);cpu(T);signal(kernel,N,1,4);registers(T) call=register(T,2)	x2=5
-execution-waits-1.8	fixture=execution do=run(T,1);wait(T,0@1,10,3);scheduled(T);cpu(T);signal(kernel,N,1,4);registers(T);register(T,2) call=register(T,30)	x30=5
-execution-waits-1.9	fixture=execution do=run(T,1);wait(T,0@1,10,3);scheduled(T);cpu(T);signal(kernel,N,1,4);registers(T);register(T,2);register(T,30) call=cpu(T)	cpu=2
-execution-waits-1.10	fixture=execution do=run(T,1);wait(T,0@1,10,3);scheduled(T);cpu(T);signal(kernel,N,1,4);registers(T);register(T,2);register(T,30);cpu(T) call=scheduled(T)	ready
-execution-waits-1.11	fixture=execution do=run(T,1);wait(T,0@1,10,3);scheduled(T);cpu(T);signal(kernel,N,1,4);registers(T);register(T,2);register(T,30);cpu(T);scheduled(T) call=complete(T,1,bits:4)	none
-execution-waits-1.12	fixture=execution do=run(T,1);wait(T,0@1,10,3);scheduled(T);cpu(T);signal(kernel,N,1,4);registers(T);register(T,2);register(T,30);cpu(T);scheduled(T);complete(T,1,bits:4) call=registers(T)	x0=ok x1=1
+execution-waits-1.6	fixture=execution do=run(T,1);wait(T,0@1,10,3);scheduled(T);cpu(T);signal(kernel,N,1,4) call=registers(T)	x0=ok x1=1 x2=0 x3=0 x4=0 x5=0
+execution-waits-1.7	fixture=execution do=run(T,1);wait(T,0@1,10,3);scheduled(T);cpu(T);signal(kernel,N,1,4);registers(T) call=register(T,6)	x6=5
+execution-waits-1.8	fixture=execution do=run(T,1);wait(T,0@1,10,3);scheduled(T);cpu(T);signal(kernel,N,1,4);registers(T);register(T,6) call=register(T,30)	x30=5
+execution-waits-1.9	fixture=execution do=run(T,1);wait(T,0@1,10,3);scheduled(T);cpu(T);signal(kernel,N,1,4);registers(T);register(T,6);register(T,30) call=cpu(T)	cpu=2
+execution-waits-1.10	fixture=execution do=run(T,1);wait(T,0@1,10,3);scheduled(T);cpu(T);signal(kernel,N,1,4);registers(T);register(T,6);register(T,30);cpu(T) call=scheduled(T)	ready
+execution-waits-1.11	fixture=execution do=run(T,1);wait(T,0@1,10,3);scheduled(T);cpu(T);signal(kernel,N,1,4);registers(T);register(T,6);register(T,30);cpu(T);scheduled(T) call=complete(T,1,bits:4)	none
+execution-waits-1.12	fixture=execution do=run(T,1);wait(T,0@1,10,3);scheduled(T);cpu(T);signal(kernel,N,1,4);registers(T);register(T,6);register(T,30);cpu(T);scheduled(T);complete(T,1,bits:4) call=registers(T)	x0=ok x1=1 x2=0 x3=0 x4=0 x5=0
 execution-waits-1.13	fixture=execution do=run(T,1);wait(T,0@1,10,3);scheduled(T);cpu(T) call=expire(10)	settled=T
-execution-waits-1.14	fixture=execution do=run(T,1);wait(T,0@1,10,3);scheduled(T);cpu(T);expire(10) call=registers(T)	x0=timeout x1=0
-execution-waits-1.15	fixture=execution do=run(T,1);wait(T,0@1,10,3);scheduled(T);cpu(T);expire(10);registers(T) call=register(T,2)	x2=5
-execution-waits-1.16	fixture=execution do=run(T,1);wait(T,0@1,10,3);scheduled(T);cpu(T);expire(10);registers(T);register(T,2) call=register(T,30)	x30=5
-execution-waits-1.17	fixture=execution do=run(T,1);wait(T,0@1,10,3);scheduled(T);cpu(T);expire(10);registers(T);register(T,2);register(T,30) call=cpu(T)	cpu=2
-execution-waits-1.18	fixture=execution do=run(T,1);wait(T,0@1,10,3);scheduled(T);cpu(T);expire(10);registers(T);register(T,2);register(T,30);cpu(T) call=scheduled(T)	ready
-execution-waits-1.19	fixture=execution do=run(T,1);wait(T,0@1,10,3);scheduled(T);cpu(T);expire(10);registers(T);register(T,2);register(T,30);cpu(T);scheduled(T) call=complete(T,1,bits:4)	none
-execution-waits-1.20	fixture=execution do=run(T,1);wait(T,0@1,10,3);scheduled(T);cpu(T);expire(10);registers(T);register(T,2);register(T,30);cpu(T);scheduled(T);complete(T,1,bits:4) call=registers(T)	x0=timeout x1=0
+execution-waits-1.14	fixture=execution do=run(T,1);wait(T,0@1,10,3);scheduled(T);cpu(T);expire(10) call=registers(T)	x0=timeout x1=0 x2=0 x3=0 x4=0 x5=0
+execution-waits-1.15	fixture=execution do=run(T,1);wait(T,0@1,10,3);scheduled(T);cpu(T);expire(10);registers(T) call=register(T,6)	x6=5
+execution-waits-1.16	fixture=execution do=run(T,1);wait(T,0@1,10,3);scheduled(T);cpu(T);expire(10);registers(T);register(T,6) call=register(T,30)	x30=5
+execution-waits-1.17	fixture=execution do=run(T,1);wait(T,0@1,10,3);scheduled(T);cpu(T);expire(10);registers(T);register(T,6);register(T,30) call=cpu(T)	cpu=2
+execution-waits-1.18	fixture=execution do=run(T,1);wait(T,0@1,10,3);scheduled(T);cpu(T);expire(10);registers(T);register(T,6);register(T,30);cpu(T) call=scheduled(T)	ready
+execution-waits-1.19	fixture=execution do=run(T,1);wait(T,0@1,10,3);scheduled(T);cpu(T);expire(10);registers(T);register(T,6);register(T,30);cpu(T);scheduled(T) call=complete(T,1,bits:4)	none
+execution-waits-1.20	fixture=execution do=run(T,1);wait(T,0@1,10,3);scheduled(T);cpu(T);expire(10);registers(T);register(T,6);register(T,30);cpu(T);scheduled(T);complete(T,1,bits:4) call=registers(T)	x0=timeout x1=0 x2=0 x3=0 x4=0 x5=0
 execution-waits-1.21	fixture=execution do=run(T,1);wait(T,0@1,10,3);scheduled(T);cpu(T) call=release(N,4)	settled=T
-execution-waits-1.22	fixture=execution do=run(T,1);wait(T,0@1,10,3);scheduled(T);cpu(T);release(N,4) call=registers(T)	x0=peer-closed x1=0
-execution-waits-1.23	fixture=execution do=run(T,1);wait(T,0@1,10,3);scheduled(T);cpu(T);release(N,4);registers(T) call=register(T,2)	x2=5
-execution-waits-1.24	fixture=execution do=run(T,1);wait(T,0@1,10,3);scheduled(T);cpu(T);release(N,4);registers(T);register(T,2) call=register(T,30)	x30=5
-execution-waits-1.25	fixture=execution do=run(T,1);wait(T,0@1,10,3);scheduled(T);cpu(T);release(N,4);registers(T);register(T,2);register(T,30) call=cpu(T)	cpu=2
-execution-waits-1.26	fixture=execution do=run(T,1);wait(T,0@1,10,3);scheduled(T);cpu(T);release(N,4);registers(T);register(T,2);register(T,30);cpu(T) call=scheduled(T)	ready
-execution-waits-1.27	fixture=execution do=run(T,1);wait(T,0@1,10,3);scheduled(T);cpu(T);release(N,4);registers(T);register(T,2);register(T,30);cpu(T);scheduled(T) call=complete(T,1,bits:4)	none
-execution-waits-1.28	fixture=execution do=run(T,1);wait(T,0@1,10,3);scheduled(T);cpu(T);release(N,4);registers(T);register(T,2);register(T,30);cpu(T);scheduled(T);complete(T,1,bits:4) call=registers(T)	x0=peer-closed x1=0
+execution-waits-1.22	fixture=execution do=run(T,1);wait(T,0@1,10,3);scheduled(T);cpu(T);release(N,4) call=registers(T)	x0=peer-closed x1=0 x2=0 x3=0 x4=0 x5=0
+execution-waits-1.23	fixture=execution do=run(T,1);wait(T,0@1,10,3);scheduled(T);cpu(T);release(N,4);registers(T) call=register(T,6)	x6=5
+execution-waits-1.24	fixture=execution do=run(T,1);wait(T,0@1,10,3);scheduled(T);cpu(T);release(N,4);registers(T);register(T,6) call=register(T,30)	x30=5
+execution-waits-1.25	fixture=execution do=run(T,1);wait(T,0@1,10,3);scheduled(T);cpu(T);release(N,4);registers(T);register(T,6);register(T,30) call=cpu(T)	cpu=2
+execution-waits-1.26	fixture=execution do=run(T,1);wait(T,0@1,10,3);scheduled(T);cpu(T);release(N,4);registers(T);register(T,6);register(T,30);cpu(T) call=scheduled(T)	ready
+execution-waits-1.27	fixture=execution do=run(T,1);wait(T,0@1,10,3);scheduled(T);cpu(T);release(N,4);registers(T);register(T,6);register(T,30);cpu(T);scheduled(T) call=complete(T,1,bits:4)	none
+execution-waits-1.28	fixture=execution do=run(T,1);wait(T,0@1,10,3);scheduled(T);cpu(T);release(N,4);registers(T);register(T,6);register(T,30);cpu(T);scheduled(T);complete(T,1,bits:4) call=registers(T)	x0=peer-closed x1=0 x2=0 x3=0 x4=0 x5=0
 # execution-waits-4: src/execution/tests/waits.rs:189, 14 cases.
 # execution-waits-4 is replayed in part: its cases are the wait of a killed thread; that the thread is taken out of scheduling and never runs again is the scheduler's and the lifecycle component's.
 execution-waits-4.1	fixture=execution do=- call=run(T,1)	ok
@@ -660,8 +660,8 @@ execution-waits-7.8	fixture=execution do=wait(T,0@1,0,1);kill(T,2);reap(T,2);res
 execution-waits-7.9	fixture=execution do=wait(T,0@1,0,1);kill(T,2);reap(T,2);respawn(T);install(2:1:2,0,N,2);wait(2:1:2,0@1,10,3);complete(2:1:1,1,timeout);cancel(2:1:1) call=record(2:1:2)	kind=notification generation=1
 execution-waits-7.10	fixture=execution do=wait(T,0@1,0,1);kill(T,2);reap(T,2);respawn(T);install(2:1:2,0,N,2);wait(2:1:2,0@1,10,3);complete(2:1:1,1,timeout);cancel(2:1:1);record(2:1:2) call=scheduled(2:1:2)	blocked
 execution-waits-7.11	fixture=execution do=wait(T,0@1,0,1);kill(T,2);reap(T,2);respawn(T);install(2:1:2,0,N,2);wait(2:1:2,0@1,10,3);complete(2:1:1,1,timeout);cancel(2:1:1);record(2:1:2);scheduled(2:1:2) call=expire(10)	settled=T
-execution-waits-7.12	fixture=execution do=wait(T,0@1,0,1);kill(T,2);reap(T,2);respawn(T);install(2:1:2,0,N,2);wait(2:1:2,0@1,10,3);complete(2:1:1,1,timeout);cancel(2:1:1);record(2:1:2);scheduled(2:1:2);expire(10) call=registers(2:1:2)	x0=timeout x1=0
-execution-waits-7.13	fixture=execution do=wait(T,0@1,0,1);kill(T,2);reap(T,2);respawn(T);install(2:1:2,0,N,2);wait(2:1:2,0@1,10,3);complete(2:1:1,1,timeout);cancel(2:1:1);record(2:1:2);scheduled(2:1:2);expire(10);registers(2:1:2) call=register(2:1:2,2)	x2=5
+execution-waits-7.12	fixture=execution do=wait(T,0@1,0,1);kill(T,2);reap(T,2);respawn(T);install(2:1:2,0,N,2);wait(2:1:2,0@1,10,3);complete(2:1:1,1,timeout);cancel(2:1:1);record(2:1:2);scheduled(2:1:2);expire(10) call=registers(2:1:2)	x0=timeout x1=0 x2=0 x3=0 x4=0 x5=0
+execution-waits-7.13	fixture=execution do=wait(T,0@1,0,1);kill(T,2);reap(T,2);respawn(T);install(2:1:2,0,N,2);wait(2:1:2,0@1,10,3);complete(2:1:1,1,timeout);cancel(2:1:1);record(2:1:2);scheduled(2:1:2);expire(10);registers(2:1:2) call=register(2:1:2,6)	x6=5
 # abi-notification-1: src/abi/notification/tests.rs:101, 6 cases.
 abi-notification-1.1	fixture=abi-notification do=- call=signal(R,2@1,129,10)	err=NoCapability
 abi-notification-1.2	fixture=abi-notification do=signal(R,2@1,129,10) call=signal(R,0@1,129,10)	err=PermissionDenied
@@ -673,7 +673,7 @@ abi-notification-1.6	fixture=abi-notification do=signal(R,2@1,129,10);signal(R,0
 abi-notification-2.1	fixture=abi-notification do=- call=wait(R,0@1,0,10)	blocks
 abi-notification-2.2	fixture=abi-notification do=wait(R,0@1,0,10) call=signal(P,2@1,129,10)	ok
 abi-notification-2.3	fixture=abi-notification do=wait(R,0@1,0,10);signal(P,2@1,129,10) call=result(R)	ok bits=129
-abi-notification-2.4	fixture=abi-notification do=wait(R,0@1,0,10);signal(P,2@1,129,10);result(R) call=registers(R)	x0=ok x1=129
+abi-notification-2.4	fixture=abi-notification do=wait(R,0@1,0,10);signal(P,2@1,129,10);result(R) call=registers(R)	x0=ok x1=129 x2=0 x3=0 x4=0 x5=0
 abi-notification-2.5	fixture=abi-notification do=wait(R,0@1,0,10);signal(P,2@1,129,10);result(R);registers(R) call=signal(P,2@1,129,10)	ok
 abi-notification-2.6	fixture=abi-notification do=wait(R,0@1,0,10);signal(P,2@1,129,10);result(R);registers(R);signal(P,2@1,129,10) call=wait(R,0@1,0,10)	ok bits=129
 # abi-notification-4: src/abi/notification/tests.rs:231, 6 cases.

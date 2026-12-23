@@ -957,7 +957,7 @@ def orders : Nat → List String → List (List String)
 
 -- `objects-wait-contract-2.16`
 #guard replay "fixture=object do=wait(T,0@1,0,1);budget(T);lookup(T,0@1,N,3);record(U);result(U);\
-  budget(U);lookup(U,0@1,N2,3);complete(T,1,peer-closed);registers(T);register(T,2);budget(T);\
+  budget(U);lookup(U,0@1,N2,3);complete(T,1,peer-closed);registers(T);register(T,6);budget(T);\
   lookup(T,0@1,N,3);record(U);result(U);budget(U) call=lookup(U,0@1,N2,3)" == "ok"
 
 -- `objects-wait-contract-3.4`
@@ -966,8 +966,9 @@ def orders : Nat → List String → List (List String)
 
 -- `execution-waits-1.28`
 #guard replay "fixture=execution do=run(T,1);wait(T,0@1,10,3);scheduled(T);cpu(T);release(N,4);\
-  registers(T);register(T,2);register(T,30);cpu(T);scheduled(T);complete(T,1,bits:4) \
-  call=registers(T)" == "x0=peer-closed x1=0"
+  registers(T);register(T,6);register(T,30);cpu(T);scheduled(T);complete(T,1,bits:4) \
+  call=registers(T)" ==
+  "x0=peer-closed x1=0 x2=0 x3=0 x4=0 x5=0"
 
 -- `execution-waits-4.14`
 #guard replay "fixture=execution do=wait(T,0@1,10,1);kill(T,2);queues(N);result(T);record(T);\
@@ -980,7 +981,7 @@ def orders : Nat → List String → List (List String)
 -- `execution-waits-7.13`
 #guard replay "fixture=execution do=wait(T,0@1,0,1);kill(T,2);reap(T,2);respawn(T);install(2:1:2,\
   0,N,2);wait(2:1:2,0@1,10,3);complete(2:1:1,1,timeout);cancel(2:1:1);record(2:1:2);\
-  scheduled(2:1:2);expire(10);registers(2:1:2) call=register(2:1:2,2)" == "x2=5"
+  scheduled(2:1:2);expire(10);registers(2:1:2) call=register(2:1:2,6)" == "x6=5"
 
 -- `abi-notification-1.6`
 #guard replay "fixture=abi-notification do=signal(R,2@1,129,10);signal(R,0@1,129,10);wait(R,1@1,0,\
