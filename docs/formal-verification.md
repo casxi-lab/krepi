@@ -3460,7 +3460,8 @@ a tool, and each broken rule is a problem:
 - no key is in two of `proves`, `unclosed` and `derived`;
 - a premise is registered once, by a formal target that lists its
   `function` in `unclosed`, and restates a theorem of an obligation of
-  another formal target, which lists the function in `proves`;
+  another formal target, which lists the function in `proves`; neither
+  target has a directory `models`;
 - every cut point and every axiom of `verification/axioms.json` has a
   `source` and a `reason` that are not blank;
 - every key of `proves` and `unclosed` is a production function of the
@@ -3673,6 +3674,9 @@ such a run or in the merge, whose status is then `TOOL_FAILURE` and which
 passes no gate.
 Generated functions are compared by their types alone: both targets are
 extracted from one commit with the same tools, which the merge requires.
+Neither may have a directory `models`: the generated functions import its
+files, where an instance or a macro could change what a function means and
+not its type.
 [Limitations](#limitations) says what neither check shows.
 
 ## Mutants

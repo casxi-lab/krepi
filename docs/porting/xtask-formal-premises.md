@@ -55,9 +55,10 @@ state for the tooling taken from the CAS project.
   the proving target alone, as the base round finds them, in place of its
   proof modules: the statement side of krepi may not import a proof.
 - The rules of the registry are apart from the check of the text
-  (`registry::premise_rules`): both targets are formal, and a premise is
-  registered once. New rules of the text check: the theorem has a proved
-  statement in `statements.json`; the module of the premise is not a proof
+  (`registry::premise_rules`): both targets are formal and have no reviewed
+  external declarations, and a premise is registered once. New rules of the
+  text check: the theorem has a proved statement in `statements.json`;
+  the module of the premise is not a proof
   module, where the CAS project required one, so that the statement hash
   covers it; a proof module of the target imports it, so that the stage of
   the target holds it; it reaches the generated modules of the target alone;
