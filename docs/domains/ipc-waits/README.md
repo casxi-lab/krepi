@@ -14,17 +14,16 @@ futex-style waits on words of memory.
 
 Four limits bound the domain. A message is two 64-bit words and carries at
 most one capability, so larger data goes through shared buffers or through
-several calls. Every thread has one wait record embedded in its slot, so it
-waits for one thing at a time, no wait allocates memory and no wait can be
-refused for want of a record; a process has one thread, so a thread that
-is blocked in a call cannot receive, and the kernel refuses a call that
-could never be delivered for that reason. Time is the count of the
-virtual counter of the board, read once on entry to each transition, and
-every deadline is an absolute value of it; a result on one CPU does not
-show the order in which several CPUs reach an endpoint or a notification.
-The kernel detects the dependencies of calls on one another, not every
-deadlock of an application: a wait on a notification, a wait set or a
-sleep is no such dependency.
+several calls. Every thread has one wait record, so it waits for one thing
+at a time, no wait allocates memory and no wait can be refused for want of
+a record; a process has one thread, so a thread that is blocked in a call
+cannot receive, and the kernel refuses a call that could never be delivered
+for that reason. Time is the count of the virtual counter of the board,
+read once on entry to each transition, and every deadline is an absolute
+value of it; a result on one CPU does not show the order in which several
+CPUs reach an endpoint or a notification. The kernel detects the
+dependencies of calls on one another, not every deadlock of an application:
+a wait on a notification, a wait set or a sleep is no such dependency.
 
 The domain builds on others, listed in the
 [subject-domain index](../README.md). The kernel objects and capabilities
@@ -90,7 +89,7 @@ settlement of waits under revocation and at the release of their objects.
 | [Capability transfer](#capability-transfer) | The copy and the move of one capability with a message, the receive slot, and the commit at the delivery | - | [ipc](ipc/requirements.md); [capabilities](../objects-capabilities/capabilities/requirements.md), for the table side |
 | [Shared buffers](#shared-buffers) | Memory that two processes map for data larger than a message, and the private snapshot of its shared indices and descriptors | - | The VM of the core, for the shared objects and their mappings |
 | [Notifications](#notifications) | The word of pending bits, `signal` and `wait`, coalescing and consumption, and the signals of the kernel | - | [waits](waits/requirements.md) |
-| [Timeouts](#timeouts) | Deadlines, expiry first, deadlines that pass together, `sleep`, and the deadline table | - | [waits](waits/requirements.md) |
+| [Timeouts](#timeouts) | Deadlines, expiry first, deadlines that pass together, `sleep`, and the deadline table | [IPC](../../features/kernel/ipc.md), for the deadline table | [waits](waits/requirements.md) |
 | [Wait sets](#wait-sets) | The registrations of a thread, `wait_set_add`, `wait_set_remove` and `wait_set_wait`, readiness, reports and removed sources | - | [waits](waits/requirements.md) |
 | [Futex-style waits](#futex-style-waits) | Waits and wakes on a word of memory, keys from the memory that holds the word, and the end of waits when the memory goes | - | The futex waits of the core, which extend the wait records of [waits](waits/requirements.md) |
 

@@ -699,7 +699,7 @@ below.
 | An entry lies in the subtree of a revocation when it is live and its path holds the reference of the target. `Revoked` reports the registered positions among those that its outcome names, in ascending order, and leaves the registrations of a thread that waits elsewhere | [Revocation and release](contract.md#revocation-and-release), the scan and the settlement | "An entry lies in the subtree when the entry reference of the target is among the references of its path" |
 | The number of items of each write set, which the contract bounds, has no statement and no guard: the keys name the items, `WritesWithinKeys` states that nothing outside them changes, and that the largest write set of each entry stays within its count is a host test of the contract | [Check and execute](contract.md#check-and-execute); [Testing obligations](contract.md#testing-obligations) | "the largest write set of each entry [...] is reached and stays within its count" |
 | With one CPU, the check of the revocation marks of a wait before its completion always passes, and is not modelled | [Revocation and release](contract.md#revocation-and-release), several CPUs | "With one CPU the check always passes" |
-| No feature document covers the component, so its statements and theorems name no feature ID | [Requirements](requirements.md) | `features: none` |
+| The [feature document](../../../features/kernel/ipc.md) covers the waits of calls and receives alone and came after the statements, so they and their theorems name no feature ID | [Requirements](requirements.md) | `features: krepi.kernel.ipc` |
 
 ### Vector notation
 

@@ -1,0 +1,7 @@
+# A wait record is neither `Clone` nor `Copy`: once `WaitRecord` derives
+# `Clone`, the assertion of rule 6 on it is ambiguous and the module does not
+# compile, so no two records of one thread diverge and complete a wait twice.
+file = "kernel/src/waits.rs"
+find = "pub(crate) struct WaitRecord {"
+replace = "#[derive(Clone)]\npub(crate) struct WaitRecord {"
+error = "E0283"

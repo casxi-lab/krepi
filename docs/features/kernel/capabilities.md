@@ -87,6 +87,9 @@ operation yet. Its entries are rows of the component's
   slot)`: a reserved child of the source in a slot of the table of the
   receiver, for a transfer of the `TransferMode` `Copy` or `Move`. It gives
   the entry reference of the reservation, never a handle.
+- `Tables::check_source`, `Tables::check_depth` and `Tables::check_slot`:
+  the checks of `reserve` on its source, on the length of the new path and
+  on the target slot, each without a write.
 - `Tables::commit(table, buffer, reservation)`: makes the reservation usable
   and gives the receiver's handle of it; for a move it deletes the source.
 - `Tables::abort(table, buffer, reservation)`: deletes the reservation. It

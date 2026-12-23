@@ -239,6 +239,29 @@ fn each_write_set_stays_within_its_items() {
     }
 }
 
+/// A refused stop, removal or move makes no charge and stages none of its
+/// items: the record alone, the thread slot alone, or both.
+#[test]
+fn a_refused_entry_stages_no_item_of_a_charge() {
+    let mut store = Store::new();
+    let mut bench = Bench::new(&mut store, BUDGET, 10);
+    let n = bench.occupy();
+    for (entry, expected) in [
+        (Call::Preempt, 1),
+        (Call::Yield, 1),
+        (Call::Block, 1),
+        (Call::Remove(n), 1),
+        (Call::Requeue(n), 2),
+    ] {
+        let staged = items(&mut bench, |queues, ledger, table, buffer| {
+            let refused = call(entry, queues, ledger, table, buffer, 0);
+            assert_eq!(refused, Err(InvalidState), "{entry:?}");
+            Ok::<(), SchedulerError>(())
+        });
+        assert_eq!(staged, expected, "{entry:?}");
+    }
+}
+
 /// The copies hold the scheduling states of 64 thread slots, the capacity
 /// of a buffer, which the commit writes back and the discard drops. A write
 /// beyond them, which only a write set beyond the capacity of a buffer

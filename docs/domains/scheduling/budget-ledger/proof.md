@@ -321,10 +321,17 @@ interrupts. The reading of the counter on entry is the boot component's
 [open obligation](../../boot-platform/boot/contract.md#open-obligations) of
 that component. `Ledger::commit` and `Ledger::discard`, with the functions
 of `copies.rs` that they call, which the composers call and no root
-reaches, are rows of the contract as well. The `unclosed` of the target is
-empty: it proves every function that it reaches, those of the objects
-component among them ([cluster and budget](#cluster-and-budget)), and it
-cuts no function.
+reaches, are rows of the contract as well. So are `ledger::charge_if`, with
+which the scheduler makes a charge or none, and `ledger::check_loan_depth`,
+with the functions of `charging.rs` and `lending.rs` that only they reach.
+For a charge, `charge_if` runs the function of `charging.rs` that holds the
+body of the root `ledger::charge`, which this target proves; but no root
+reaches `charge_if` itself, so that it refines the charge of the
+specification is for the target
+[`ipc`](../../ipc-waits/ipc/proof.md#cluster-and-budget) to prove. The
+`unclosed` of the target is empty: it proves every function that it
+reaches, those of the objects component among them
+([cluster and budget](#cluster-and-budget)), and it cuts no function.
 
 The composed layer of the specification is refined by no target of this
 component. The sequential composition of its transitions by the composing

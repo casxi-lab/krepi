@@ -26,7 +26,8 @@ device-tree, page-tables, objects, context, budget-ledger, capabilities and
 ipc components, with their statements, all proved, and that of the waits
 component, with its planned statements. The last three each have a planned
 target, `capabilities`, `ipc` and `waits`: the code of the first exists and
-its target extracts it, and the roots of the other two do not exist yet
+its target extracts it, and the roots of `ipc` and 13 of the 17 roots of
+`waits` do not exist yet
 ([specifications](#specifications)). The planned target
 `address-space` extracts the code of the address-space component, which
 has no specification yet. Five formal targets, `fdt`, `page-tables`,
@@ -5004,9 +5005,13 @@ that holds the table itself by `&`, which the tools reject
 staged keys in the place of branches (`staged-plan-results`), a record
 packed into the words of its storage (`record-in-words`) and the calls of a
 method for the places of a plan, written out in place of a loop, with the
-result of each passed to the next (`chained-plan-steps`). Some constructs that
-the prototype used, such as `Iterator::any` and `flatten`, do not translate
-into code that a proof can rely on; the
+result of each passed to the next (`chained-plan-steps`), and those of the
+waits and IPC components: a table that a function holds by `&mut` and
+lends by `&` in its branches and its loop (`mut-table-lent-shared`), and a
+walk of links that lends such a table in each turn
+(`link-walk-with-mut-table`).
+Some constructs that the prototype used, such as `Iterator::any` and
+`flatten`, do not translate into code that a proof can rely on; the
 [provable Rust subset](conventions/provable-subset.md) lists them with the
 other constructs that stop extraction or proofs, and the forms to write
 instead, for the modules that proofs are to cover.
