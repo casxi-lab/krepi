@@ -27,18 +27,18 @@ the alignment of its wait records with those of the
 [IPC specification](../ipc/specification.md) and its specification tests,
 166 in all, are registered in
 [`verification/statements.json`](../../../../verification/statements.json)
-as planned, with their theorems, which a proof pull request is to prove
-below
+as proved, with their theorems below
 [`verification/Krepi/Proofs/Waits/`](../../../../verification/Krepi/Proofs/Waits/)
 ([statements and proofs](../../../formal-verification.md#statements-and-proofs)).
 They are not obligations of the target: the refinement theorems of the
 target take the invariants that they need as hypotheses
-([premises](#premises)). The proof modules are leaves: no proof module
-imports another, so a module of planned theorems is never imported by a
-proved one. The expiry of the deadline table (`State.expire`) and the
-operation `wait_set_add` of an endpoint (`State.addSource`) are compositions
-of the dispatch and not functions of this component, so they have no root,
-no mutant and no refinement here.
+([premises](#premises)). No proof module imports one of the four that hold
+these theorems, `Invariants`, `Properties`, `Align` and `Stp`; the lemmas
+that they rest on are in the `*Lemmas` modules beside them. The expiry of
+the deadline table (`State.expire`) and the operation `wait_set_add` of an
+endpoint (`State.addSource`) are compositions of the dispatch and not
+functions of this component, so they have no root, no mutant and no
+refinement here.
 
 ## Targets
 
@@ -225,7 +225,7 @@ registered theorem of its target over the generated types of this one:
 | `objects::WriteSet::stage` | The formal target `objects` | `Krepi.Statements.Objects.WriteSetStage` |
 | `context::Context::set_return_values` | The formal target `context` | `Krepi.Statements.Context.ContextSetReturnValues` |
 | `context::Context::set_return_registers` | The formal target `context` | `Krepi.Statements.Context.ContextSetReturnRegisters` |
-| `capabilities::Tables::lookup` | The planned target `capabilities` | The refinement of `State.lookup`, which is not stated yet |
+| `capabilities::Tables::lookup` | The planned target `capabilities` | `Krepi.Statements.Capabilities.TablesLookup`, registered as planned |
 
 In the other direction this target is to provide the premises of the targets
 that call its functions. The planned target [`ipc`](../ipc/proof.md) reaches
@@ -256,32 +256,34 @@ Estimates for the budget:
   properties, 6 statements of the alignment and 26 specification tests, 166
   in all. The three queues share one definition of a linked queue and one
   each of the insertion, the append and the unlinking of a thread, so the
-  effect of each on the queues of a state is proved once, by induction on
-  the fuel of the walk, for the preservation of three invariants by thirteen
+  effect of each on the queues of a state is proved once, on the list of the
+  threads of a queue, for the preservation of three invariants by thirteen
   entries and for `SingleWinner`, `ExpiryOrdered` and `DrainInOrder`; the
-  end of a wait on a wait set leaves up to 4 queues in turn and rests on
-  `State.SourcesDistinct`. The specification tests are closed terms that
-  `decide +kernel` evaluates. Twenty of them stay below the default
-  `maxHeartbeats` from the fixtures as built, `CancellationsRejected` and
-  `CompletionsAccepted` close to it; `SignalsRejected`, `WinnersAccepted`,
-  `WinnersRejected`, `RevocationsAccepted`, `RevocationsRejected` and
-  `ReleasesAccepted` do not, and are to start from literal states, the
-  fixtures and the states after the leading steps of a case, each checked by
-  a decision of its own, as the proofs of the
-  [IPC tests](../ipc/proof.md#cluster-and-budget) do, or conjunct by
-  conjunct. The witnesses are proved in the specification.
+  end of a wait on a wait set leaves up to 4 waiter queues and the deadline
+  table in turn and rests on `State.SourcesDistinct`. The specification
+  tests are closed terms that `decide +kernel` evaluates below the default
+  `maxHeartbeats`, each from literal states: the two fixtures and, for `SignalsRejected`,
+  `WinnersAccepted`, `WinnersRejected`, `RevocationsAccepted`,
+  `RevocationsRejected` and `ReleasesAccepted`, which exceed that limit from
+  the fixtures as built, the states after the leading steps of a case. Each
+  literal state is checked against the specification by a decision of its
+  own, as in the proofs of the
+  [IPC tests](../ipc/proof.md#cluster-and-budget), and two conjuncts of
+  `RevocationsAccepted` are decided apart. The witnesses are proved in the
+  specification.
 - The gate: the target keeps the default budget of 1,800 s for its
   extraction, the type check of its generated definitions, the build of its
   proofs and its mutants, one part, measured against that budget when its
   obligations are registered, and split into parts if it exceeds it. The
   lane `waits` holds the modules of the statement side of the component, 16
-  modules of 6,971 lines, and its 4 proof modules, with the budget of
+  modules of 6,971 lines, and its 20 proof modules, with the budget of
   2,400 s; it imports the objects, capabilities, context, budget-ledger and
-  IPC specifications. Its guards replay the three vectors of a property over
-  every order in about 30 s of its build on a Darwin host, the largest
-  single part of the statement side, and the replay of the 799 cases of the
-  vector file takes about 30 s there, a separate run of
-  `cargo xtask formal vectors`.
+  IPC specifications and lemma modules of the objects, capabilities and IPC
+  proofs and, through the last, of the budget-ledger proofs. Its guards
+  replay the three vectors of a property over every order in about 30 s of
+  its build on a Darwin host, the largest single part of the statement side,
+  and the replay of the 799 cases of the vector file takes about 30 s there,
+  a separate run of `cargo xtask formal vectors`.
 
 ## Trusted boundary
 
