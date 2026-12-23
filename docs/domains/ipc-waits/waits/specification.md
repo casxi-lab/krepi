@@ -595,7 +595,8 @@ of the 17 functions of the entry table, one input on which it succeeds, with
 the values that it gives (`<function>Ok`); and for each error that the
 contract gives a function, one input on which it fails with that error
 (`<function><Error>`), 59 in all: 11 of `signal`, 9 with a handle and 2 with
-a reference, 9 of `wait`, 1 of `sleep`, 9 of `check_source`, 3 of
+a reference, 9 of `wait`, 1 of `sleep`, 9 of `check_source`, those that
+depend on the capability with one of each kind of source, 3 of
 `wait_set_add`, 2 of `wait_set_remove`, 2 of `wait_set_wait`, 6 of `begin`,
 whose `InvalidState` has one for each of its three reasons, 3 of `deliver`,
 3 of `drain`, and 2 of each of `complete`, `source_ready`, `revoked`,
@@ -633,11 +634,16 @@ Some witnesses of a success give the forms of its effect as well: a
 completion with the values of a call, with the error of a refused delivery,
 which gives the thread, and with `Cancelled`, which gives none
 (`completeOk`); a drain that ends the direct wait of a thread with a wait set
-and keeps its registrations (`drainOk`); the endpoints of a wait set at each
-position that holds one (`sourcesOk`); a wait on a wait set registered
-through a capability of generation 2, whose lookup finds it again
-(`waitSetWaitOk`); and a revocation whose subtree holds both entries of a
-call, which names the first (`revokedOk`).
+and keeps its registrations (`drainOk`); the thread that a signal and a drain
+give, by its reference when its slot is at generation 2 (`signalOk`,
+`drainOk`); the endpoints of a wait set at each position that holds one, also
+while the capability of one fails its lookup (`sourcesOk`); a wait through a
+capability of generation 2, whose entry the record has (`waitOk`), and one on
+a wait set registered through it, whose lookup finds it again; a wait on a
+wait set with an endpoint alone (`waitSetWaitOk`); the first wait of the
+deadline table, of each kind (`firstDeadlineOk`); and a revocation whose
+subtree holds both entries of a call, which names the first, and one that
+goes through no entry of a wait, which names none (`revokedOk`).
 
 The inputs are a state of four threads A to D with their processes, two
 notifications and an endpoint bound to A, and states that entries of this
@@ -645,10 +651,11 @@ component make from it; every caller is a thread with its own process, as
 the dispatch of its system calls passes it. Some inputs change one of these
 states into one that no sequence of entries makes but that the entries take:
 a generation of $2^{64} - 1$, a saved context that `validate` refuses, a
-capability marked for revocation, the source of a pending move or of
-generation 2, a released notification or endpoint, a wait set with one
-endpoint at two positions, and a call whose two entries are copies of one
-capability.
+capability marked for revocation, the source of a pending move, of
+generation 2 or with SEND alone, a thread slot of generation 2, a released
+notification or endpoint, a wait set with one endpoint at two positions, a
+call whose two entries are copies of one capability, and the record of a
+call with another kind.
 
 The 2 theorems at the end of `Tokens.lean`, in
 `Krepi.Spec.Waits.TokenWitnesses`, show that with the tokens of the

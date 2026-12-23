@@ -11,11 +11,12 @@ vacuous: for each of the seventeen functions of the entry table of its
 contract (`docs/domains/ipc-waits/waits/contract.md`, `Entry points`), one
 input on which it succeeds, with the values that it gives; and for each error
 that the contract gives a function, one input on which it fails with that
-error, for `signal` and for `drain` with each form of its target, and for the
-`InvalidState` of `begin` with each of its three reasons. Every expected value
-is a literal worked out from the contract, never computed by the
-specification; a refused call gives its error and no state, so the state
-before it is the state after it.
+error, for `signal` and for `drain` with each form of its target, for
+`check_source` with a capability of each kind of source where the error depends
+on it, and for the `InvalidState` of `begin` with each of its three reasons. Every
+expected value is a literal worked out from the contract, never computed by the
+specification; a refused call gives its error and no state, so the state before it
+is the state after it.
 
 For each pair of consecutive checks whose results differ, a witness gives an
 input that meets both and states the result of the earlier: of `signal`,
@@ -50,10 +51,11 @@ its system calls passes it. Other inputs come from `base` by entries of this
 component that succeed, or change one of them in the way that its docstring
 says, some into states that no sequence of entries makes but that the entries
 take: a generation of $2^{64} - 1$, a saved context that `validate` refuses, a
-capability marked for revocation, the source of a pending move or of generation
-2, a released notification or endpoint, a wait set with one endpoint at two
-positions, and a call whose two entries are copies of one capability. Handles are
-written `<slot>@<g>` in the docstrings.
+capability marked for revocation, the source of a pending move, of generation 2 or
+with SEND alone, a thread slot of generation 2, a released notification or
+endpoint, a wait set with one endpoint at two positions, a call whose two entries
+are copies of one capability, and the record of a call with another kind. Handles
+are written `<slot>@<g>` in the docstrings.
 -/
 
 @[expose] public section
@@ -230,6 +232,15 @@ def released (s : State) (p : Pool := .notification) (r : ObjectRef := N0) : Sta
     { s with caps := { s.caps with objects := (t.setSlot p 0 x).setCounts p c } }
   | _ => s
 
+/-- The state with thread slot 0 at generation 2, as the release of its thread and
+a new thread in the slot leave it: A is then the reference `STALE_A`. -/
+def reused (s : State) : State :=
+  let t := s.caps.objects
+  match t.slot? .thread 0 with
+  | some x => { s with caps := { s.caps with
+      objects := t.setSlot .thread 0 { x with generation := 2 } } }
+  | none => s
+
 /-- `base` after a signal of N0 with the bits 5. -/
 def word5 : State := after (base.signal (.reference N0) 5)
 
@@ -275,21 +286,25 @@ def besideWord : State :=
 
 /-- `signal` of D through `0@1` with the bits 4 while A waits on N0: it gives A,
 whose result is success with the bits, in six registers, and N0 has the word 0
-and no waiter. -/
+and no waiter. And with a thread of generation 2 in the slot of A: its reference. -/
 theorem signalOk :
     okWith (aWaits.signal (.handle pD H0) 4) (fun (s, r) =>
       r == some A && (s.threadAt 0).results == some ⟨.six, ⟨.success, .bits 4⟩⟩ &&
-        (s.waitAt 0).kind == .none && s.notificationAt 0 == .cleared) = true := by
+        (s.waitAt 0).kind == .none && s.notificationAt 0 == .cleared) = true ∧
+      okWith ((reused aWaits).signal (.reference N0) 4) (·.2 == some STALE_A) = true := by
   decide +kernel
 
 /-- `wait` of A on N0 at 1 with the deadline 9: it blocks at the generation 1
-through its capability, in both queues of N0 and in the deadline table. -/
+through its capability, in both queues of N0 and in the deadline table. And
+through `0@2`, the capability of slot 0 at generation 2: through that one. -/
 theorem waitOk :
     okWith (base.wait pA H0 9 1) (fun (s, r) =>
       r == .blocked && (s.waitAt 0).kind == .notification && (s.waitAt 0).source == some N0 &&
         (s.waitAt 0).entries == [ref 0 0] && (s.waitAt 0).generation == 1 &&
         s.queue (.waiters 0) == [0] && s.queue (.direct 0) == [0] &&
-        s.queue .deadlines == [0]) = true := by
+        s.queue .deadlines == [0]) = true ∧
+      okWith ((withEntry base 0 0 ({ · with generation := 2 })).wait pA OLD 0 1) (fun (s, r) =>
+        r == .blocked && (s.waitAt 0).entries == [⟨0, 1, 0, 2⟩]) = true := by
   decide +kernel
 
 /-- `sleep` of A at 1 until 9: it blocks at the generation 1 on no object, in
@@ -324,10 +339,12 @@ theorem waitSetRemoveOk :
       s.registrationAt 0 1 == none && (s.registrationAt 0 2).isSome) = true := by
   decide +kernel
 
-/-- `sources` of A: E, at position 2. And with an endpoint, E again, set at
-position 0 as well: at both positions. -/
+/-- `sources` of A: E, at position 2; also while the capability through which A
+registered it, marked for revocation, fails its lookup, since E is live. And with
+an endpoint, E again, set at position 0 as well: at both positions. -/
 theorem sourcesOk :
     aSources.sources pA = [none, none, some E, none] ∧
+      (marked aSources 0 2).sources pA = [none, none, some E, none] ∧
       (aSources.setRegistration 0 0 (some ⟨⟨.endpoint, E, ref 0 2⟩, .none⟩)).sources pA =
         [some E, none, some E, none] := by
   decide +kernel
@@ -335,14 +352,17 @@ theorem sourcesOk :
 /-- `wait_set_wait` of A at 1 with the deadline 9, with N0 and E registered and
 nothing ready: it blocks, in the waiter queue of N0, not in its direct queue,
 and in the deadline table. And with N0 registered through `0@2`, the capability
-of slot 0 at generation 2: its lookup finds it again, so it blocks. -/
+of slot 0 at generation 2: its lookup finds it again, so it blocks. And with E
+alone registered and the deadline 9: a wait of the same kind. -/
 theorem waitSetWaitOk :
     okWith (aSources.waitSetWait pA 9 [false, false, false, false] 1) (fun (s, r) =>
       r == .blocked && (s.waitAt 0).kind == .waitSet && (s.waitAt 0).generation == 1 &&
         s.queue (.waiters 0) == [0] && s.queue (.direct 0) == [] &&
         s.queue .deadlines == [0]) = true ∧
       okWith ((add (withEntry base 0 0 ({ · with generation := 2 })) pA 1 OLD).waitSetWait pA 0
-        [] 1) (fun (s, r) => r == .blocked && s.queue (.waiters 0) == [0]) = true := by
+        [] 1) (fun (s, r) => r == .blocked && s.queue (.waiters 0) == [0]) = true ∧
+      okWith ((add base pA 2 H2).waitSetWait pA 9 [] 1) (fun (s, r) =>
+        r == .blocked && (s.waitAt 0).kind == .waitSet) = true := by
   decide +kernel
 
 /-- `begin` of a call of A to E at 1 with the deadline 9 and a transfer: its
@@ -383,8 +403,14 @@ theorem completeOk :
   decide +kernel
 
 /-- `first_deadline` with the deadlines 7, 5 and 7: C's sleep until 5, with its
-generation. -/
-theorem firstDeadlineOk : threeDeadlines.firstDeadline = some ⟨C, 1, 5, .sleep⟩ := by
+generation. And A's call with the deadline 9, as it is and with each other kind set
+in its record: that kind. -/
+theorem firstDeadlineOk :
+    threeDeadlines.firstDeadline = some ⟨C, 1, 5, .sleep⟩ ∧
+      [WaitKind.call, .receive, .notification, .waitSet].map (fun k =>
+          (aCalls.modifyWait 0 ({ · with kind := k })).firstDeadline) =
+        [some ⟨A, 1, 9, .call⟩, some ⟨A, 1, 9, .receive⟩, some ⟨A, 1, 9, .notification⟩,
+          some ⟨A, 1, 9, .waitSet⟩] := by
   decide +kernel
 
 /-- `source_ready` of E with A, which waits on its wait set: it gives A, whose
@@ -398,24 +424,29 @@ theorem sourceReadyOk :
 
 /-- `drain` of N0 with A's wait on it: it gives A, with `PeerClosed`; a second
 call gives none. And of N1, on which A waits directly with N0 and E registered:
-A keeps both registrations. -/
+A keeps both registrations. And with a thread of generation 2 in the slot of A, of
+a direct waiter and of a wait-set waiter: its reference. -/
 theorem drainOk :
     okWith (aWaits.drain (.notification N0)) (fun (s, r) =>
       r == some A && (s.threadAt 0).results == some ⟨.six, ⟨.peerClosed, .none⟩⟩ &&
         okWith (s.drain (.notification N0)) (·.2 == none)) = true ∧
       okWith ((after (aSources.wait pA H1 0 1)).drain (.notification N1)) (fun (s, r) =>
         r == some A && (s.threadAt 0).results == some ⟨.six, ⟨.peerClosed, .none⟩⟩ &&
-          (s.registrationAt 0 1).isSome && (s.registrationAt 0 2).isSome) = true := by
+          (s.registrationAt 0 1).isSome && (s.registrationAt 0 2).isSome) = true ∧
+      [aWaits, aSet].map (fun s => okWith ((reused s).drain (.notification N0))
+        (·.2 == some STALE_A)) = [true, true] := by
   decide +kernel
 
 /-- `revoked` of B, which waits on N0, for a revocation of `0@1` of A, of which
 B's capability is a copy: its generation and its entry, without a position. And
 of A in a call whose two entries, set to C's copy and B's copy of that
-capability, both lie in the subtree: the first. -/
+capability, both lie in the subtree: the first. And of B for a revocation of `1@1`
+of A, and of A, which does not wait: none, without an error. -/
 theorem revokedOk :
     bWaits.revoked B (ref 0 0) = .ok (some ⟨1, ref 1 0, []⟩) ∧
       (aCalls.modifyWait 0 ({ · with entries := [ref 2 0, ref 1 0] })).revoked A (ref 0 0) =
-        .ok (some ⟨1, ref 2 0, []⟩) := by
+        .ok (some ⟨1, ref 2 0, []⟩) ∧
+      bWaits.revoked B (ref 0 1) = .ok none ∧ bWaits.revoked A (ref 0 0) = .ok none := by
   decide +kernel
 
 /-- `unpause` of B with the entry that its pause names: it gives B, without a
@@ -547,33 +578,44 @@ theorem checkSourceNoCapability :
     errOf (base.checkSource pB 0 H2) = some .noCapability := by
   decide +kernel
 
-/-- `check_source` through `0@2`. -/
-theorem checkSourceStaleHandle : errOf (base.checkSource pA 0 OLD) = some .staleHandle := by
+/-- `check_source` through `0@2`, slot 0 holding a notification capability of
+generation 1, and through `2@2`, slot 2 an endpoint capability of generation 1. -/
+theorem checkSourceStaleHandle :
+    errOf (base.checkSource pA 0 OLD) = some .staleHandle ∧
+      errOf (base.checkSource pA 0 131074) = some .staleHandle := by
   decide +kernel
 
 /-- `check_source` of A through `3@1`, a process capability. -/
 theorem checkSourceWrongType : errOf (base.checkSource pA 0 H3) = some .wrongType := by
   decide +kernel
 
-/-- `check_source` through `0@1` after the release of N0. -/
+/-- `check_source` through `0@1` after the release of N0, and through `2@1` after
+that of E. -/
 theorem checkSourceStaleReference :
-    errOf ((released base).checkSource pA 0 H0) = some .staleReference := by
+    errOf ((released base).checkSource pA 0 H0) = some .staleReference ∧
+      errOf ((released base .endpoint E).checkSource pA 0 H2) = some .staleReference := by
   decide +kernel
 
-/-- `check_source` of D through `0@1`, a notification with SIGNAL alone. -/
+/-- `check_source` of D through `0@1`, a notification with SIGNAL alone, and of A
+through `2@1`, an endpoint with SEND alone. -/
 theorem checkSourcePermissionDenied :
-    errOf (base.checkSource pD 0 H0) = some .permissionDenied := by
+    errOf (base.checkSource pD 0 H0) = some .permissionDenied ∧
+      errOf ((withEntry base 0 2 ({ · with rights := 1 })).checkSource pA 0 H2) =
+        some .permissionDenied := by
   decide +kernel
 
-/-- `check_source` through `2@1`, an endpoint capability marked for
-revocation. -/
+/-- `check_source` through `2@1`, an endpoint capability marked for revocation,
+and through `0@1`, a notification capability marked. -/
 theorem checkSourceRevocationPending :
-    errOf ((marked base 0 2).checkSource pA 0 H2) = some .revocationPending := by
+    errOf ((marked base 0 2).checkSource pA 0 H2) = some .revocationPending ∧
+      errOf ((marked base 0 0).checkSource pA 0 H0) = some .revocationPending := by
   decide +kernel
 
-/-- `check_source` through `0@1`, the source of a pending move. -/
+/-- `check_source` through `0@1`, a notification capability that is the source of a
+pending move, and through `2@1`, an endpoint capability that is one. -/
 theorem checkSourceTransferPending :
-    errOf ((moving base 0 0).checkSource pA 0 H0) = some .transferPending := by
+    errOf ((moving base 0 0).checkSource pA 0 H0) = some .transferPending ∧
+      errOf ((moving base 0 2).checkSource pA 0 H2) = some .transferPending := by
   decide +kernel
 
 /-- `wait_set_add` at position 4. -/
@@ -828,13 +870,13 @@ theorem notAlwaysRejecting :
     (∃ s : State, ∃ t e v, s.revoked t e = .ok v) ∧
     (∃ s : State, ∃ t e v, s.unpause t e = .ok v) ∧
     (∃ s : State, ∃ t v, s.cancel t = .ok v) :=
-  ⟨⟨_, _, _, exists_of_okWith signalOk⟩, ⟨_, _, _, _, _, exists_of_okWith waitOk⟩,
+  ⟨⟨_, _, _, exists_of_okWith signalOk.1⟩, ⟨_, _, _, _, _, exists_of_okWith waitOk.1⟩,
     ⟨_, _, _, _, exists_of_okWith sleepOk⟩, ⟨_, _, _, _, _, checkSourceOk.1⟩,
     ⟨_, _, _, _, exists_of_okWith waitSetAddOk.1⟩, ⟨_, _, _, exists_of_okWith waitSetRemoveOk⟩,
     ⟨aSources, pA, E, by rw [sourcesOk.1]; decide⟩,
     ⟨_, _, _, _, _, exists_of_okWith waitSetWaitOk.1⟩,
     ⟨_, _, _, _, _, _, _, _, exists_of_okWith beginOk⟩, ⟨_, _, exists_of_okWith deliverOk⟩,
-    ⟨_, _, _, _, exists_of_okWith completeOk.1⟩, ⟨_, _, firstDeadlineOk⟩,
+    ⟨_, _, _, _, exists_of_okWith completeOk.1⟩, ⟨_, _, firstDeadlineOk.1⟩,
     ⟨_, _, _, exists_of_okWith sourceReadyOk⟩, ⟨_, _, exists_of_okWith drainOk.1⟩,
     ⟨_, _, _, _, revokedOk.1⟩, ⟨_, _, _, exists_of_okWith unpauseOk⟩,
     ⟨_, _, exists_of_okWith cancelOk⟩⟩
@@ -957,13 +999,16 @@ theorem completeRevokedPauses :
 
 /-- A completion of A's wait on N0 with a saved context whose `PSTATE.SSBS` is
 set, which `validate` refuses: no result is written, the wait ends, and A is
-given to be made ready. -/
+given to be made ready; so too for a signal, which records no pause. -/
 theorem completeRefusedContextWritesNothing :
     let s := aWaits.modifyThread 0 fun x =>
       { x with context := { x.context with spsr := 0x1340 } }
     okWith (s.complete A 1 .timeout) (fun (s, r) =>
       r == some A && (s.threadAt 0).results == none && (s.waitAt 0).kind == .none &&
-        s.queue (.waiters 0) == []) = true := by
+        s.queue (.waiters 0) == []) = true ∧
+      okWith (s.signal (.reference N0) 4) (fun (s, r) =>
+        r == some A && (s.threadAt 0).results == none && (s.waitAt 0).kind == .none &&
+          (s.waitAt 0).pause == none) = true := by
   decide +kernel
 
 /-- The drain of N0 with the waiters of `mixedQueue`: C, B and A in the order in
