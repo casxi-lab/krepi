@@ -35,6 +35,7 @@ mod calls;
 mod cycles;
 mod endings;
 mod errors;
+mod examples;
 mod replies;
 mod transfers;
 mod writes;
