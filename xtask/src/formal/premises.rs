@@ -48,10 +48,9 @@ const MODIFIERS: &str =
 
 /// Keywords that declare a name.
 const DECLARATIONS: &str =
-    "def theorem lemma abbrev structure inductive class instance opaque axiom";
+    "def theorem lemma abbrev structure inductive coinductive class instance opaque axiom alias";
 
-/// Further keywords that begin a top-level command and cannot continue a
-/// declaration.
+/// Further keywords that begin a top-level command and no term.
 const COMMANDS: &str = "example namespace section end variable universe attribute mutual notation infix infixl infixr prefix postfix macro macro_rules syntax elab elab_rules initialize builtin_initialize add_decl_doc export import";
 
 /// Whether `word` is one of `words`, which spaces separate.
@@ -59,36 +58,38 @@ fn among(words: &str, word: &str) -> bool {
     words.split(' ').any(|other| other == word)
 }
 
-/// Whether `line`, whose first token is at its start, begins a top-level
-/// command, `word` when that token is a name. An `open … in` or a
-/// `set_option … in` may begin a term, so it does not.
-fn begins(line: &str, word: &str) -> bool {
-    let option = ["open", "set_option"].contains(&word) && !line.trim_end().ends_with(" in");
-    let hash = (line.strip_prefix('#')).is_some_and(|rest| rest.starts_with(char::is_alphabetic));
-    let keyword = [MODIFIERS, DECLARATIONS, COMMANDS]
-        .iter()
-        .any(|words| among(words, word));
-    let other = ["/--", "/-!", "@["]
-        .iter()
-        .any(|start| line.starts_with(start));
-    line.starts_with(word) && (option || hash || keyword || other)
+/// Whether Lean counts `c`, which is no ASCII character, to a name. The
+/// tokens count every letter and digit of Unicode, which is more, but not a
+/// character of these ranges that is neither, such as `™`.
+fn letter(c: char) -> bool {
+    matches!(c, '\u{391}'..='\u{3fb}' | '\u{1f00}'..='\u{1ffe}' | '\u{2080}'..='\u{2089}'
+        | '\u{2090}'..='\u{209c}' | '\u{2100}'..='\u{214f}' | '\u{1d49c}'..='\u{1d59f}')
 }
 
-/// Whether a line at the end of a declaration belongs to none: a blank line,
-/// a line comment, or an `open … in` or `set_option … in` of the next command.
-fn trailing(line: &str) -> bool {
-    let line = line.trim();
-    let option = line.starts_with("open ") || line.starts_with("set_option ");
-    line.is_empty() || line.starts_with("--") || (option && line.ends_with(" in"))
+/// The character that [`read`] puts before each line.
+const MARK: char = '\u{1}';
+
+/// The tokens of the Lean file `text`, with parentheses for its braces and
+/// nothing of what its strings hold, and the lines that begin outside its
+/// comments and strings.
+fn read(text: &str) -> (Vec<(usize, Token)>, BTreeSet<usize>) {
+    // Without braces no part of a string is read as code, and the mark of a
+    // line is a token only where the line begins outside of both.
+    let marked = String::from_iter(text.lines().map(|line| format!("{MARK}{line}\n")));
+    let mut tokens = lean::tokens(&marked.replace('{', "(").replace('}', ")"));
+    let mark = |(_, token): &(usize, Token)| *token == Token::Symbol(MARK);
+    let lines = BTreeSet::from_iter(tokens.iter().filter(|t| mark(t)).map(|(line, _)| *line));
+    tokens.retain(|token| !mark(token));
+    (tokens, lines)
 }
 
 /// A declaration of a Lean file: the namespace that it is written in and its
 /// name there, whether it is private, and, when it begins at the first
-/// column, its text with its documentation comment, its attributes and its
-/// modifiers, and its code from the line of its keyword on. Both end before
-/// the next line that begins a top-level command, without trailing spaces
-/// and without the lines at the end that belong to no declaration; blank
-/// lines inside it belong to it.
+/// column, its text with its documentation comment, its attributes, its
+/// modifiers and the lines `open … in` and `set_option … in` before it, and
+/// its code from the line of its keyword on. Both end before the next line
+/// at which a command certainly begins, without the blank lines and line
+/// comments before that; anything else belongs to the declaration.
 #[derive(Debug, Default)]
 struct Declaration {
     namespace: String,
@@ -101,102 +102,146 @@ struct Declaration {
 impl Declaration {
     /// The full name of `name` in the namespace of the declaration.
     fn full(&self, name: &str) -> String {
-        [self.namespace.as_str(), name]
-            .join(".")
-            .trim_start_matches('.')
-            .to_string()
+        match name.strip_prefix("_root_.") {
+            Some(name) => name.to_string(),
+            None => [self.namespace.as_str(), name]
+                .join(".")
+                .trim_start_matches('.')
+                .to_string(),
+        }
     }
 
     /// The parameters and the body of the declaration of a proposition,
-    /// `def name parameters : Prop := body`.
+    /// `def name parameters : Prop := body`, with no comment before the body.
     fn proposition(&self) -> Option<(Vec<String>, &str)> {
         let rest = self.code.strip_prefix("def ")?.trim_start();
         let (binders, body) = rest.strip_prefix(&self.name)?.split_once(":=")?;
+        let comment = binders.contains("--") || binders.contains("/-");
         let binders = binders.trim_end().strip_suffix("Prop")?.trim_end();
-        Some((bound(binders.strip_suffix(':')?), body))
+        let binders = binders.strip_suffix(':').filter(|_| !comment)?;
+        Some((bound(binders), body))
     }
 }
 
-/// The declarations of the Lean file `text`, outside comments.
-fn declarations(text: &str) -> Vec<Declaration> {
-    let (lines, tokens) = (Vec::from_iter(text.lines()), lean::tokens(text));
+/// The declarations of the Lean file `text`, from its `tokens` and `starts`,
+/// its lines that begin outside comments and strings ([`read`]), and the
+/// first line, if any, with something that could give one another name: a
+/// letter that the tokens leave out of a name, or the beginning or the end of
+/// a scope that begins no line, as in a quotation, or closes no open scope.
+fn declarations(
+    text: &str,
+    tokens: &[(usize, Token)],
+    starts: &BTreeSet<usize>,
+) -> (Vec<Declaration>, Option<usize>) {
+    let lines = Vec::from_iter(text.lines());
+    let symbol = |i: usize, c: char| tokens.get(i).is_some_and(|t| t.1 == Token::Symbol(c));
+    // The name or the keyword `i`, unless it is a field, after one dot.
+    let field = |i: usize| i > 0 && symbol(i - 1, '.') && (i < 2 || !symbol(i - 2, '.'));
     let word = |i: usize| match tokens.get(i) {
-        Some((_, Token::Name(word))) => word.as_str(),
+        Some((_, Token::Name(word))) if !field(i) => word.as_str(),
         _ => "",
     };
-    // The first token of each command.
-    let first = |i: &usize| *i == 0 || tokens[i - 1].0 < tokens[*i].0;
-    let command = |i: &usize| first(i) && begins(lines[tokens[*i].0 - 1], word(*i));
-    let commands = Vec::from_iter((0..tokens.len()).filter(command));
-    // The token after the documentation comment, the attributes and the
-    // modifiers from `i` on.
-    let head = |mut i: usize| {
-        loop {
-            match tokens.get(i) {
-                Some((line, Token::Doc)) if !lines[line - 1].contains("/-!") => i += 1,
-                Some((_, Token::Symbol('@'))) => {
-                    let mut depth = 0;
-                    for (_, token) in &tokens[i..] {
-                        i += 1;
-                        depth += i32::from(*token == Token::Symbol('['));
-                        depth -= i32::from(*token == Token::Symbol(']'));
-                        if depth == 0 && *token == Token::Symbol(']') {
-                            break;
-                        }
-                    }
-                }
-                Some(_) if among(MODIFIERS, word(i)) => i += 1,
-                _ => return i,
-            }
-        }
+    let first = |i: usize| i == 0 || tokens[i - 1].0 < tokens[i].0;
+    // The token after the bracket that closes the one at `i`.
+    let closed = |i: usize| {
+        let mut depth = 0;
+        let closes = |(_, token): &(usize, Token)| {
+            depth += i32::from([Token::Symbol('('), Token::Symbol('[')].contains(token));
+            depth -= i32::from([Token::Symbol(')'), Token::Symbol(']')].contains(token));
+            depth == 0
+        };
+        i + 1 + tokens[i..].iter().position(closes).unwrap_or(tokens.len())
     };
-    // The declaration whose keyword is the token `i`, without its name.
+    // The token after the documentation comment, the attributes, the
+    // modifiers and the lines `open … in` and `set_option … in` from `i` on.
+    let head = |mut i: usize| {
+        while let Some((line, token)) = tokens.get(i) {
+            let next = i + tokens[i..].partition_point(|other| other.0 == *line);
+            i = match token {
+                Token::Doc if !lines[line - 1].starts_with("/-!") => i + 1,
+                Token::Symbol('@') if symbol(i + 1, '[') => closed(i + 1),
+                _ if among(MODIFIERS, word(i)) => i + 1,
+                _ if among("open set_option", word(i)) && word(next - 1) == "in" => next,
+                _ => break,
+            };
+        }
+        i
+    };
+    // The first token of each line at which a command certainly begins. A
+    // line that a term or a field goes on with may also begin with a comment,
+    // a modifier, `open … in`, `#` or any other name.
+    let command = |i: &usize| {
+        let (line, text) = (tokens[*i].0, lines[tokens[*i].0 - 1]);
+        let begins = first(*i) && starts.contains(&line) && !text.starts_with(char::is_whitespace);
+        let keyword = |words: &&str| among(words, word(head(*i)));
+        begins && (text.starts_with("/-!") || [DECLARATIONS, COMMANDS].iter().any(keyword))
+    };
+    let commands = Vec::from_iter((0..tokens.len()).filter(command));
+    // The text and the code of the declaration whose keyword is the token
+    // `i`. The line of the keyword must itself begin the declaration or go on
+    // with it, or its start is not known to be code; and no other prefix that
+    // ends with `in` may come before it.
     let text_of = |i: usize| {
         let at = commands.partition_point(|command| *command <= i);
-        let mut from = at.checked_sub(1).filter(|at| head(commands[*at]) == i)?;
-        while from > 0 && head(commands[from - 1]) == i {
-            from -= 1;
+        let mine = |at: &usize| head(commands[*at]) == i;
+        let last = at.checked_sub(1).filter(mine)?;
+        let from = commands[(0..=last).rev().take_while(mine).last()?];
+        if tokens[commands[last]].0 != tokens[i].0 || (from > 0 && word(from - 1) == "in") {
+            return None;
         }
-        let mut end = commands
-            .get(at)
-            .map_or(lines.len(), |next| tokens[*next].0 - 1);
-        while trailing(lines[end - 1]) {
-            end -= 1;
-        }
-        let part = |start: usize| {
-            let lines = lines[start - 1..end].iter().map(|line| line.trim_end());
-            Vec::from_iter(lines).join("\n")
-        };
-        Some((part(tokens[commands[from]].0), part(tokens[i].0)))
+        let next = (commands.get(at)).map_or(lines.len() + 1, |next| tokens[*next].0);
+        let blank = |line: &str| line.is_empty() || line.starts_with("--");
+        let holds = |line: &usize| !(starts.contains(line) && blank(lines[line - 1].trim()));
+        let end = (tokens[i].0..next).rev().find(holds)?;
+        let part = |i: usize| lines[tokens[i].0 - 1..end].join("\n");
+        Some((part(from), part(i)))
     };
-    let (mut scopes, mut found) = (Vec::<Option<&str>>::new(), Vec::new());
-    for (i, (line, _)) in tokens.iter().enumerate() {
-        // The name that a scope has on its line.
-        let named = tokens.get(i + 1).filter(|next| next.0 == *line);
-        let named = named.map(|_| word(i + 1)).filter(|name| !name.is_empty());
-        let parts = named.map_or(1, |name| name.split('.').count());
+    // The names of the open scopes, each with whether it is a namespace.
+    let (mut scopes, mut found) = (Vec::<(&str, bool)>::new(), Vec::new());
+    let (mut unread, mut start) = (None, 0);
+    for (i, (line, token)) in tokens.iter().enumerate() {
+        start = if first(i) { i } else { start };
+        if matches!(token, Token::Symbol(c) if letter(*c)) {
+            unread.get_or_insert(*line);
+        }
         match word(i) {
-            "namespace" => {
-                scopes.extend(named.into_iter().flat_map(|name| name.split('.')).map(Some))
+            scope if among("namespace section mutual end", scope) => {
+                // Its name, on its line but for that of a namespace.
+                let on = tokens.get(i + 1).is_some_and(|next| next.0 == *line);
+                let named = on || scope == "namespace";
+                let name = if named { word(i + 1) } else { "" };
+                let names = name.split('.');
+                let mut read = head(start) == i;
+                if scope == "end" {
+                    let left = scopes.len().saturating_sub(names.clone().count());
+                    read &= names.eq(scopes[left..].iter().map(|scope| scope.0));
+                    scopes.truncate(left);
+                } else {
+                    scopes.extend(names.map(|name| (name, scope == "namespace")));
+                }
+                unread = unread.or((!read).then_some(*line));
             }
-            "section" | "mutual" => scopes.extend(vec![None; parts]),
-            "end" => scopes.truncate(scopes.len().saturating_sub(parts)),
             keyword if among(DECLARATIONS, keyword) => {
-                let name = word(i + 1).trim_end_matches('.').replace(['«', '»'], "");
-                // An attribute, a class of another kind, an instance without a
-                // name and `deriving instance` declare no name here.
+                let priority = symbol(i + 1, '(') && word(i + 2) == "priority";
+                let at = if priority { closed(i + 1) } else { i + 1 };
+                let name = word(at).trim_end_matches('.');
+                let modifiers = (0..i).rev().take_while(|j| among(MODIFIERS, word(*j)));
+                let from = modifiers.last().unwrap_or(i);
+                // An attribute, the first word of `class inductive`, an
+                // instance without a name and `deriving instance` declare none.
                 let digit = name.starts_with(|c: char| c.is_ascii_digit());
-                let derives = i > 0 && word(i - 1) == "deriving";
-                if name.is_empty() || digit || derives || among(DECLARATIONS, &name) {
+                let before = |c: char| from > 0 && symbol(from - 1, c);
+                let other = before('[') || before(',') || (i > 0 && word(i - 1) == "deriving");
+                if name.is_empty() || digit || other || among(DECLARATIONS, name) {
                     continue;
                 }
-                let modifiers = (0..i).rev().map(word);
-                let mut modifiers = modifiers.take_while(|word| among(MODIFIERS, word));
                 let (text, code) = text_of(i).unwrap_or_default();
+                let namespace = scopes.iter().filter(|scope| scope.1).map(|scope| scope.0);
+                let namespace = Vec::from_iter(namespace).join(".");
                 found.push(Declaration {
-                    namespace: Vec::from_iter(scopes.iter().flatten().copied()).join("."),
-                    private: modifiers.any(|word| word == "private"),
-                    name,
+                    namespace: namespace.replace(['«', '»'], ""),
+                    name: name.replace(['«', '»'], ""),
+                    private: (from..i).any(|i| word(i) == "private"),
                     text,
                     code,
                 });
@@ -204,7 +249,7 @@ fn declarations(text: &str) -> Vec<Declaration> {
             _ => {}
         }
     }
-    found
+    (found, unread)
 }
 
 /// The names that `binders` bind: those of each bracketed group before its
@@ -225,27 +270,36 @@ fn bound(binders: &str) -> Vec<String> {
     names
 }
 
-/// `body` with its white space collapsed, unless it has a line comment or a
-/// string, which collapsing could change.
+/// `body` with its white space collapsed, unless that could change it: it
+/// has a line comment, a string, a character or a name with white space, or
+/// a `let`, `have`, `by` or `do`, which a line break may end.
 fn normalized(body: &str) -> String {
-    match ["--", "\""].iter().any(|text| body.contains(text)) {
+    let collapsed = Vec::from_iter(body.split_whitespace()).join(" ");
+    let kept = ["--", "\"", "' '", "«", "let", "have", "by ", "do "];
+    match kept.iter().any(|text| collapsed.contains(text)) {
         true => body.trim().to_string(),
-        false => Vec::from_iter(body.split_whitespace()).join(" "),
+        false => collapsed,
     }
 }
 
 /// The names in the Lean text `code`, but numerals: a name `.x` that refers
-/// to `x` in the namespace of its expected type keeps its dot.
+/// to `x` in the namespace of its expected type keeps its dot. A name with a
+/// letter that Lean does not count to it, as `sᶜ`, is there with its parts.
 fn identifiers(code: &str) -> BTreeSet<String> {
     let (mut names, mut dots) = (BTreeSet::new(), 0);
     for (_, token) in lean::tokens(code) {
         if let Token::Name(name) = &token {
             for (at, part) in name.split("..").enumerate() {
-                let part = part.trim_matches('.').replace(['«', '»'], "");
-                if !part.is_empty() && !part.starts_with(|c: char| c.is_ascii_digit()) {
-                    let dot = [".", ""][usize::from(at > 0 || dots != 1)];
-                    names.insert(format!("{dot}{part}"));
+                let part = part.trim_matches('.');
+                if part.starts_with(|c: char| c.is_ascii_digit()) {
+                    continue;
                 }
+                let part = part.replace(['«', '»'], "");
+                let part = part.trim_start_matches("_root_.");
+                let parts = part.split(|c: char| !c.is_ascii() && !letter(c));
+                let dot = [".", ""][usize::from(at > 0 || dots != 1)];
+                let named = parts.chain([part]).filter(|part| !part.is_empty());
+                names.extend(named.map(|part| format!("{dot}{part}")));
             }
         }
         dots = if token == Token::Symbol('.') {
@@ -285,41 +339,50 @@ fn may_name(full: &str, token: &str) -> bool {
 }
 
 /// The declarations of the hand-written modules, each with its module and
-/// its full name, the module of each public one by its name, and the imports
-/// of each module.
+/// its full name, the first of each full name, and the imports of each
+/// module.
 #[derive(Default)]
 struct Index<'a> {
     all: Vec<(&'a str, String, Declaration)>,
-    public: BTreeMap<String, usize>,
+    first: BTreeMap<String, usize>,
     imports: BTreeMap<String, Vec<String>>,
 }
 
 impl<'a> Index<'a> {
-    /// The index of `modules`, and a problem for each public name that two of
-    /// them declare: the name of a declaration does not tell its module.
+    /// The index of `modules`, and a problem for each name declared twice,
+    /// but by two private declarations of two modules, since a name does not
+    /// tell its module, and for each module that [`declarations`] does not
+    /// read.
     fn new(modules: &'a Modules) -> (Self, Vec<String>) {
         let (mut index, mut problems) = (Index::default(), Vec::new());
         for (module, text) in modules {
-            let imports = guard::header_imports(&lean::tokens(text)).1;
+            let (tokens, starts) = read(text);
+            let imports = guard::header_imports(&tokens).1;
             index.imports.insert(module.clone(), imports);
-            for declaration in declarations(text) {
+            let (declarations, unread) = declarations(text, &tokens, &starts);
+            problems.extend(unread.map(|line| {
+                format!("line {line} of {module} may change a name in a way that this check does not read")
+            }));
+            for declaration in declarations {
                 let (at, full) = (index.all.len(), declaration.full(&declaration.name));
-                let first = index.public.get(&full).map(|first| index.all[*first].0);
-                if let Some(first) = first.filter(|first| first != module && !declaration.private) {
-                    problems.push(format!("{full} is declared in {first} and in {module}"));
-                } else if !declaration.private {
-                    index.public.entry(full.clone()).or_insert(at);
-                }
+                let first = *index.first.entry(full.clone()).or_insert(at);
                 index.all.push((module, full, declaration));
+                let [(one, full, a), (_, _, b)] = [&index.all[first], &index.all[at]];
+                let apart = a.private && b.private && *one != module;
+                if first != at && !apart {
+                    problems.push(format!(
+                        "{full} is declared twice, in {one} and in {module}"
+                    ));
+                }
             }
         }
         (index, problems)
     }
 
-    /// The module that declares `full`, and its declaration.
+    /// The module that declares `full`, no private name, and its declaration.
     fn find(&self, full: &str) -> Option<(&'a str, &Declaration)> {
-        let (module, _, declaration) = &self.all[*self.public.get(full)?];
-        Some((module, declaration))
+        let (module, _, declaration) = &self.all[*self.first.get(full)?];
+        (!declaration.private).then_some((module, declaration))
     }
 
     /// The hand-written modules among `modules` and those that they import,
@@ -707,10 +770,16 @@ def abs (c : Nat) : Nat := kindOf c";
 
     #[test]
     fn declarations_include_their_documentation_and_end_at_the_next_command() {
+        let declared = |text: &str| {
+            let (tokens, starts) = read(text);
+            let (declarations, unread) = declarations(text, &tokens, &starts);
+            assert_eq!(unread, None);
+            declarations
+        };
         // The text and the code of the declaration `full`.
         let of = |text: &str, full: &str| {
             let of = |d: &Declaration| d.full(&d.name) == full;
-            let found = declarations(text).into_iter().find(of);
+            let found = declared(text).into_iter().find(of);
             found.map(|found| (found.text, found.code))
         };
         let both = |text: &str| Some((text.to_string(), text.to_string()));
@@ -730,14 +799,18 @@ def abs (c : Nat) : Nat := kindOf c";
             of(text, "N.f"),
             both("def f : Nat → Nat\n  | 0 => 1\n\n  | _ => 2")
         );
-        assert_eq!(of(text, "N.g"), both("@[simp] theorem g : True := trivial"));
+        let g = "@[simp] theorem g : True := trivial";
+        assert_eq!(
+            of(text, "N.g"),
+            Some((format!("open Nat in\n{g}"), g.to_string()))
+        );
         assert_eq!(of(text, "N.h"), both("def h :=\nopen Nat in\nsucc 0"));
         // Attributes and modifiers on lines of their own belong to the
         // declaration, a comment that mentions one and an instance without a
         // name declare nothing, `end` closes as many scopes as it names, and
         // an indented declaration has a name and no text.
         let text = "/-- An example:\ndef a := 0 -/\n@[simp, implemented_by b[0]]\nprivate\ndef a := s \"--\"\n\nnamespace N.M\nsection S\ninstance : X := x\ninstance i : X := x\nend S\nend M\nmutual\n  def b.c := 0\nend\nderiving instance X for Y\nend N\nstructure d where\n";
-        let read = declarations(text);
+        let read = declared(text);
         let names = Vec::from_iter(read.iter().map(|d| (d.full(&d.name), d.private)));
         let names = Vec::from_iter(
             names
@@ -759,6 +832,23 @@ def abs (c : Nat) : Nat := kindOf c";
             (whole, "def a := s \"--\"")
         );
         assert_eq!((read[2].text.as_str(), read[2].code.as_str()), ("", ""));
+        // What a string holds, a field after a dot and an attribute neither
+        // close a scope nor declare; a name in guillemets may be a keyword or
+        // begin with a digit.
+        let text = "namespace N.«M»\ndef a := \"{end N.M}{private}\"\ndef b := (s).end + (s).section\nattribute [instance low] b\n@[simp, instance low] def «structure» := { x := 0, }\ninstance (priority := low) «0c» : X := x\ncoinductive d : Prop where\nalias e := a\ndef _root_.R.f := 0\nclass inductive g where\nend N.«M»\nnamespace\n  O\ndef h := 0\n";
+        let read = Vec::from_iter(declared(text).iter().map(|d| (d.full(&d.name), d.private)));
+        let names = [
+            "N.M.a",
+            "N.M.b",
+            "N.M.structure",
+            "N.M.0c",
+            "N.M.d",
+            "N.M.e",
+            "R.f",
+            "N.M.g",
+            "O.h",
+        ];
+        assert_eq!(read, names.map(|name| (name.to_string(), false)));
     }
 
     #[test]
@@ -777,6 +867,10 @@ def abs (c : Nat) : Nat := kindOf c";
             identifiers("[a..«end»] ..b f.{u} 0#u8"),
             ["a", "b", "end", "f", "u", "u8"].map(String::from).into()
         );
+        assert_eq!(
+            identifiers("_root_.R.f «0c» sᶜ 0"),
+            ["0c", "R.f", "s", "sᶜ"].map(String::from).into()
+        );
         let tokens = identifiers("(k : E.Kind) := .A");
         assert!(may_refer("X.E.Kind.A", ".A", &tokens));
         assert!(!may_refer("X.Other.A", ".A", &tokens));
@@ -787,16 +881,23 @@ def abs (c : Nat) : Nat := kindOf c";
     #[test]
     fn a_faithful_premise_passes() {
         assert_eq!(compared(&faithful()), Vec::<String>::new());
-        // White space alone may differ in the body, but not around a comment
-        // or in a string, where it can carry the meaning.
+        // White space alone may differ in the body, but not where it can carry
+        // the meaning.
         let body = BODY
             .replace("\n  ∀ span,\n", " ∀ span, ")
             .replace("\n    ", " ");
         assert_ne!(body, BODY);
         let modules = modules([KIND, ABS, ""], [KIND, ABS, ""], PARAMETERS, &body);
         assert_eq!(compared(&modules), Vec::<String>::new());
-        assert_ne!(normalized("a -- b\n  ∧ c"), normalized("a -- b ∧ c"));
-        assert_ne!(normalized("f \"a  b\""), normalized("f \"a b\""));
+        for (one, other) in [
+            ("a -- b\n  ∧ c", "a -- b ∧ c"),
+            ("f \"a  b\"", "f \"a b\""),
+            ("«a  b»", "«a b»"),
+            ("f '\u{a0}'", "f ' '"),
+            ("let a := b\n  c d", "let a := b c\n  d"),
+        ] {
+            assert_ne!(normalized(one), normalized(other));
+        }
         // Without a premise, nothing is read.
         let mut none = registry();
         none["targets"][1]["premises"] = json!([]);
@@ -818,24 +919,54 @@ def abs (c : Nat) : Nat := kindOf c";
         let spaced = KIND.replace("\n  | _", "\n\n  | _");
         let other = spaced.replace("_ => 2", "_ => 3");
         assert_eq!(compared(&modules(&other, &spaced, ABS)), differs("kindOf"));
-        // A copy that the module of the premise does not declare.
-        let mut missing = registry();
-        premise(&mut missing)["definition"] = json!("Krepi.Statements.Q.Other.Charge");
-        let terms = "Krepi.Statements.Q.Terms";
+        // Copies that the module of the premise imports and does not declare.
         let mut modules = faithful();
-        let text =
-            modules[terms].replace("/-- The premise.", "namespace Other\n\n/-- The premise.");
-        let text = text.replace("\n\nend Krepi", "\n\nend Other\n\nend Krepi");
-        modules.insert(terms.to_string(), text);
+        let [terms, main] = ["Krepi.Statements.Q.Terms", "Krepi.Statements.Q.Main"];
+        let text = modules.get_mut(terms).expect("the module");
+        let premise = text.split_off(text.find("/-- The premise.").expect("the premise"));
+        text.push_str("end Krepi.Statements.Q\n");
+        let text = modules[main].replace("end Krepi.Statements.Q\n", &premise);
+        modules.insert(main.to_string(), text);
         let no = |name: &str| {
             format!(
-                "target q: premise Krepi.Statements.Q.Other.Charge: its module {terms} declares no copy Krepi.Statements.Q.Other.{name} of Krepi.Statements.P.{name}"
+                "its module {main} declares no copy Krepi.Statements.Q.{name} of Krepi.Statements.P.{name}"
             )
         };
-        assert_eq!(
-            found(&missing, &modules, &statements(State::Proved))[..2],
-            ["kindOf", "abs"].map(no)
-        );
+        assert_eq!(compared(&modules)[..2], ["kindOf", "abs"].map(no));
+    }
+
+    #[test]
+    fn a_copy_that_the_scan_cannot_follow_differs() {
+        // The original and the copy differ where `$` is, after a line that
+        // only looks like the next command or like a comment, or their text
+        // is not known to begin where it seems to.
+        let mut one = registry();
+        premise(&mut one)["copies"] = json!(["Krepi.Statements.P.abs"]);
+        for text in [
+            "structure abs where\na : Nat\nprivate b : Fin $",
+            "inductive abs where\n/-- A. -/\n| a (n : Fin $)",
+            "def abs : Nat → Nat :=\nunsafe f $",
+            "def abs : Nat → Nat := id <|\nopen Nat in f $",
+            "def abs : Nat → Nat := id <|\nopen Nat\nin f $",
+            "def abs : Nat → Nat := f <|\n#v[$]",
+            "def abs : Nat → Nat := id <|\n@f$\n\n@[simp] theorem t : True := trivial",
+            "def abs (c : Nat) : Nat := c /- a\n-- -/ + $",
+            "def abs : Nat → Nat := f \"a\n-- $\"",
+            "open F$ in\ndef abs : Nat → Nat := f",
+            "/-- The \"abs\nof\" c. -/ def abs (c : Nat) : Nat := c",
+            "@[deprecated f \"a\nb\"] def abs (c : Nat) : Nat := c",
+            "/-- a\n\n-- -/ def abs (c : Nat) : Nat := c",
+            "variable (n : Nat) in\ndef abs (c : Nat) : Nat := c",
+            "section\n  def abs (c : Nat) : Nat := $\nend",
+        ] {
+            let [first, copy] = ["1", "2"].map(|value| text.replace('$', value));
+            let modules = modules([KIND, &first, ""], [KIND, &copy, ""], PARAMETERS, BODY);
+            assert_eq!(
+                found(&one, &modules, &statements(State::Proved)),
+                ["the copy of Krepi.Statements.P.abs differs from its original"],
+                "{text}"
+            );
+        }
     }
 
     #[test]
@@ -890,12 +1021,18 @@ def abs (c : Nat) : Nat := kindOf c";
             .get_mut("Krepi.Statements.Q.Terms")
             .expect("the module");
         *text = text.replace("def Charge", "abbrev Charge");
-        assert_eq!(
-            compared(&modules),
-            [
-                "it or the statement Krepi.Statements.P.ChargeLaws is not a definition `def … : Prop := …`, with parameters only in the premise"
-            ]
-        );
+        let form = [
+            "it or the statement Krepi.Statements.P.ChargeLaws is not a definition `def … : Prop := …`, with parameters only in the premise",
+        ];
+        assert_eq!(compared(&modules), form);
+        // One whose form a comment hides, and a statement with a parameter.
+        assert_eq!(check("-- : Prop := a\n", BODY), form);
+        let mut modules = faithful();
+        let text = modules
+            .get_mut("Krepi.Statements.P.Main")
+            .expect("the module");
+        *text = text.replace("def ChargeLaws", "def ChargeLaws (n : Nat)");
+        assert_eq!(compared(&modules), form);
     }
 
     #[test]
@@ -1115,16 +1252,39 @@ def abs (c : Nat) : Nat := kindOf c";
 
     #[test]
     fn a_name_that_two_modules_declare_fails() {
+        // The problems with two modules of one namespace and these texts.
+        let with = |texts: [&str; 2]| {
+            let mut modules = faithful();
+            for (module, text) in ["Krepi.Spec.A", "Krepi.Spec.B"].into_iter().zip(texts) {
+                let text = format!("module\n\nnamespace Krepi.Spec\n\n{text}\n\nend Krepi.Spec\n");
+                modules.insert(module.into(), text);
+            }
+            compared(&modules)
+        };
+        let twice = |one: &str, other: &str| {
+            vec![format!(
+                "Krepi.Spec.a is declared twice, in Krepi.Spec.{one} and in Krepi.Spec.{other}"
+            )]
+        };
         // The names of two private declarations are not the same.
-        let mut modules = faithful();
-        let other = "module\n\nnamespace Krepi.Statements\n\nprivate def Laws := 0\n\nend Krepi.Statements\n";
-        modules.insert("Krepi.Spec.Other".into(), other.into());
-        assert_eq!(compared(&modules), Vec::<String>::new());
-        modules.insert("Krepi.Spec.Other".into(), other.replace("private ", ""));
-        assert_eq!(
-            compared(&modules),
-            ["Krepi.Statements.Laws is declared in Krepi.Spec.Other and in Krepi.Statements.Basic"]
-        );
+        assert_eq!(with(["private def a := 0"; 2]), Vec::<String>::new());
+        assert_eq!(with(["def a := 0"; 2]), twice("A", "B"));
+        assert_eq!(with(["def a := 0", "private def a := 0"]), twice("A", "B"));
+        assert_eq!(with(["", "def a := 0\ndef a := 1"]), twice("B", "B"));
+        // A letter that the check does not read, a scope that ends within a
+        // line, in a quotation or not, and one that is not open.
+        for text in [
+            "def a™ := 0",
+            "macro \"m\" : command => `(end Krepi.Spec)",
+            "namespace A theorem t : True := trivial end A",
+            "end A",
+        ] {
+            assert_eq!(
+                with(["", text]),
+                ["line 5 of Krepi.Spec.B may change a name in a way that this check does not read"],
+                "{text}"
+            );
+        }
     }
 
     #[test]
@@ -1135,9 +1295,7 @@ def abs (c : Nat) : Nat := kindOf c";
             .texts()
             .filter(|(path, _)| path.starts_with(&below) && path.ends_with(".lean"));
         let module = |path: &str| {
-            let file = path
-                .trim_start_matches("verification/")
-                .trim_end_matches(".lean");
+            let file = path[LAYOUT.project.len() + 1..].trim_end_matches(".lean");
             file.replace('/', ".")
         };
         let modules = Modules::from_iter(lean.map(|(path, text)| (module(path), text.to_string())));
