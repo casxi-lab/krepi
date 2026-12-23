@@ -1195,6 +1195,10 @@
         "Krepi.Spec.Waits.Witnesses.completeRevokedPauses",
         "Krepi.Spec.Waits.Witnesses.completeRefusedContextWritesNothing",
         "Krepi.Spec.Waits.Witnesses.drainMixedOrder",
+        "Krepi.Spec.Waits.Witnesses.drainEndpointOk",
+        "Krepi.Spec.Waits.Witnesses.sourcesReleasedGivesNone",
+        "Krepi.Spec.Waits.Witnesses.waitSetWaitMarkedRemoved",
+        "Krepi.Spec.Waits.Witnesses.reportNamesOtherReady",
         "Krepi.Spec.Waits.Witnesses.drainThreadStaleGivesNone"
       ]
     }
