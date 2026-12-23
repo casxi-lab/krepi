@@ -50,8 +50,10 @@ its system calls passes it. Other inputs come from `base` by entries of this
 component that succeed, or change one of them in the way that its docstring
 says, some into states that no sequence of entries makes but that the entries
 take: a generation of $2^{64} - 1$, a saved context that `validate` refuses, a
-capability marked for revocation or the source of a pending move, and a
-released notification or endpoint. Handles are written `<slot>@<g>` in the docstrings.
+capability marked for revocation, the source of a pending move or of generation
+2, a released notification or endpoint, a wait set with one endpoint at two
+positions, and a call whose two entries are copies of one capability. Handles are
+written `<slot>@<g>` in the docstrings.
 -/
 
 @[expose] public section
@@ -322,18 +324,25 @@ theorem waitSetRemoveOk :
       s.registrationAt 0 1 == none && (s.registrationAt 0 2).isSome) = true := by
   decide +kernel
 
-/-- `sources` of A: E, at position 2. -/
-theorem sourcesOk : aSources.sources pA = [none, none, some E, none] := by
+/-- `sources` of A: E, at position 2. And with an endpoint, E again, set at
+position 0 as well: at both positions. -/
+theorem sourcesOk :
+    aSources.sources pA = [none, none, some E, none] ∧
+      (aSources.setRegistration 0 0 (some ⟨⟨.endpoint, E, ref 0 2⟩, .none⟩)).sources pA =
+        [some E, none, some E, none] := by
   decide +kernel
 
 /-- `wait_set_wait` of A at 1 with the deadline 9, with N0 and E registered and
 nothing ready: it blocks, in the waiter queue of N0, not in its direct queue,
-and in the deadline table. -/
+and in the deadline table. And with N0 registered through `0@2`, the capability
+of slot 0 at generation 2: its lookup finds it again, so it blocks. -/
 theorem waitSetWaitOk :
     okWith (aSources.waitSetWait pA 9 [false, false, false, false] 1) (fun (s, r) =>
       r == .blocked && (s.waitAt 0).kind == .waitSet && (s.waitAt 0).generation == 1 &&
         s.queue (.waiters 0) == [0] && s.queue (.direct 0) == [] &&
-        s.queue .deadlines == [0]) = true := by
+        s.queue .deadlines == [0]) = true ∧
+      okWith ((add (withEntry base 0 0 ({ · with generation := 2 })) pA 1 OLD).waitSetWait pA 0
+        [] 1) (fun (s, r) => r == .blocked && s.queue (.waiters 0) == [0]) = true := by
   decide +kernel
 
 /-- `begin` of a call of A to E at 1 with the deadline 9 and a transfer: its
@@ -355,14 +364,22 @@ theorem deliverOk :
 
 /-- `complete` of A's wait on N0 at the generation 1 with `Timeout`: it gives A,
 whose result is `Timeout`, out of the queues of N0. And of A's call with success:
-its result has the five values that the composer passes. -/
+its result has the five values that the composer passes; with the error of a
+refused delivery, which gives A as well, with that error; and with `Cancelled`,
+which gives no thread and writes no result. -/
 theorem completeOk :
     okWith (aWaits.complete A 1 .timeout) (fun (s, r) =>
       r == some A && (s.threadAt 0).results == some ⟨.six, ⟨.timeout, .none⟩⟩ &&
         (s.waitAt 0).kind == .none && s.notificationAt 0 == .cleared) = true ∧
       okWith (aCalls.complete A 1 (.success (.registers 1 2 3 4 5))) (fun (s, r) =>
         r == some A && (s.threadAt 0).results ==
-          some ⟨.six, ⟨.success, .registers 1 2 3 4 5⟩⟩) = true := by
+          some ⟨.six, ⟨.success, .registers 1 2 3 4 5⟩⟩) = true ∧
+      okWith (aCalls.complete A 1 (.refused .loanDepth)) (fun (s, r) =>
+        r == some A && (s.waitAt 0).kind == .none &&
+          (s.threadAt 0).results == some ⟨.six, ⟨.refused .loanDepth, .none⟩⟩) = true ∧
+      okWith (aCalls.complete A 1 .cancelled) (fun (s, r) =>
+        r == none && (s.waitAt 0).kind == .none && (s.waitAt 0).pause == none &&
+          (s.threadAt 0).results == none) = true := by
   decide +kernel
 
 /-- `first_deadline` with the deadlines 7, 5 and 7: C's sleep until 5, with its
@@ -380,16 +397,25 @@ theorem sourceReadyOk :
   decide +kernel
 
 /-- `drain` of N0 with A's wait on it: it gives A, with `PeerClosed`; a second
-call gives none. -/
+call gives none. And of N1, on which A waits directly with N0 and E registered:
+A keeps both registrations. -/
 theorem drainOk :
     okWith (aWaits.drain (.notification N0)) (fun (s, r) =>
       r == some A && (s.threadAt 0).results == some ⟨.six, ⟨.peerClosed, .none⟩⟩ &&
-        okWith (s.drain (.notification N0)) (·.2 == none)) = true := by
+        okWith (s.drain (.notification N0)) (·.2 == none)) = true ∧
+      okWith ((after (aSources.wait pA H1 0 1)).drain (.notification N1)) (fun (s, r) =>
+        r == some A && (s.threadAt 0).results == some ⟨.six, ⟨.peerClosed, .none⟩⟩ &&
+          (s.registrationAt 0 1).isSome && (s.registrationAt 0 2).isSome) = true := by
   decide +kernel
 
 /-- `revoked` of B, which waits on N0, for a revocation of `0@1` of A, of which
-B's capability is a copy: its generation and its entry, without a position. -/
-theorem revokedOk : bWaits.revoked B (ref 0 0) = .ok (some ⟨1, ref 1 0, []⟩) := by
+B's capability is a copy: its generation and its entry, without a position. And
+of A in a call whose two entries, set to C's copy and B's copy of that
+capability, both lie in the subtree: the first. -/
+theorem revokedOk :
+    bWaits.revoked B (ref 0 0) = .ok (some ⟨1, ref 1 0, []⟩) ∧
+      (aCalls.modifyWait 0 ({ · with entries := [ref 2 0, ref 1 0] })).revoked A (ref 0 0) =
+        .ok (some ⟨1, ref 2 0, []⟩) := by
   decide +kernel
 
 /-- `unpause` of B with the entry that its pause names: it gives B, without a
@@ -626,13 +652,15 @@ theorem deliverWrongPool : errOf (aCalls.deliver FOREIGN) = some .wrongPool := b
 theorem deliverStaleReference : errOf (aWaits.deliver STALE_A) = some .staleReference := by
   decide +kernel
 
-/-- `deliver` of B, which does not wait, and of A, which waits on N0 and in a
-receive: none of them waits in a call. -/
+/-- `deliver` of B, which does not wait, and of A, which waits on N0, in a
+receive, in a sleep and on its wait set: none of them waits in a call. -/
 theorem deliverInvalidState :
     errOf (aCalls.deliver B) = some .invalidState ∧
       errOf (aWaits.deliver A) = some .invalidState ∧
       errOf ((valueOf (base.begin A .receive E (ref 0 2) none 0 1)).deliver A) =
-        some .invalidState := by
+        some .invalidState ∧
+      errOf ((after (base.sleep pA 9 1)).deliver A) = some .invalidState ∧
+      errOf (aSet.deliver A) = some .invalidState := by
   decide +kernel
 
 /-- `complete` of a thread of no pool of the table. -/
@@ -803,12 +831,12 @@ theorem notAlwaysRejecting :
   ⟨⟨_, _, _, exists_of_okWith signalOk⟩, ⟨_, _, _, _, _, exists_of_okWith waitOk⟩,
     ⟨_, _, _, _, exists_of_okWith sleepOk⟩, ⟨_, _, _, _, _, checkSourceOk.1⟩,
     ⟨_, _, _, _, exists_of_okWith waitSetAddOk.1⟩, ⟨_, _, _, exists_of_okWith waitSetRemoveOk⟩,
-    ⟨aSources, pA, E, by rw [sourcesOk]; decide⟩,
-    ⟨_, _, _, _, _, exists_of_okWith waitSetWaitOk⟩,
+    ⟨aSources, pA, E, by rw [sourcesOk.1]; decide⟩,
+    ⟨_, _, _, _, _, exists_of_okWith waitSetWaitOk.1⟩,
     ⟨_, _, _, _, _, _, _, _, exists_of_okWith beginOk⟩, ⟨_, _, exists_of_okWith deliverOk⟩,
     ⟨_, _, _, _, exists_of_okWith completeOk.1⟩, ⟨_, _, firstDeadlineOk⟩,
-    ⟨_, _, _, exists_of_okWith sourceReadyOk⟩, ⟨_, _, exists_of_okWith drainOk⟩,
-    ⟨_, _, _, _, revokedOk⟩, ⟨_, _, _, exists_of_okWith unpauseOk⟩,
+    ⟨_, _, _, exists_of_okWith sourceReadyOk⟩, ⟨_, _, exists_of_okWith drainOk.1⟩,
+    ⟨_, _, _, _, revokedOk.1⟩, ⟨_, _, _, exists_of_okWith unpauseOk⟩,
     ⟨_, _, exists_of_okWith cancelOk⟩⟩
 
 /-- **The variant that accepts every input is refuted.** Each of the fifteen

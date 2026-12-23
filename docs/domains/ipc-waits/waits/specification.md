@@ -628,14 +628,26 @@ queued call, of both drains and of a revocation names beside its own
 position, while the drain of that notification itself reports it removed and
 not ready (`reportNamesOtherReady`).
 
+Some witnesses of a success give the forms of its effect as well: a
+completion with the values of a call, with the error of a refused delivery,
+which gives the thread, and with `Cancelled`, which gives none
+(`completeOk`); a drain that ends the direct wait of a thread with a wait set
+and keeps its registrations (`drainOk`); the endpoints of a wait set at each
+position that holds one (`sourcesOk`); a wait on a wait set registered
+through a capability of generation 2, whose lookup finds it again
+(`waitSetWaitOk`); and a revocation whose subtree holds both entries of a
+call, which names the first (`revokedOk`).
+
 The inputs are a state of four threads A to D with their processes, two
 notifications and an endpoint bound to A, and states that entries of this
 component make from it; every caller is a thread with its own process, as
 the dispatch of its system calls passes it. Some inputs change one of these
 states into one that no sequence of entries makes but that the entries take:
 a generation of $2^{64} - 1$, a saved context that `validate` refuses, a
-capability marked for revocation or the source of a pending move, and a
-released notification or endpoint.
+capability marked for revocation, the source of a pending move or of
+generation 2, a released notification or endpoint, a wait set with one
+endpoint at two positions, and a call whose two entries are copies of one
+capability.
 
 The 2 theorems at the end of `Tokens.lean`, in
 `Krepi.Spec.Waits.TokenWitnesses`, show that with the tokens of the
