@@ -15,8 +15,7 @@ Every theorem here is proved: each test is a closed proposition, which one
 kernel decision evaluates, one decision for each theorem. No proof module
 imports this one; lemmas that several proof modules share go into modules of
 their own that hold no registered theorem. Mathlib is imported so that the
-gate counts the heartbeats of each theorem. No feature document covers the
-component, so the theorems name no feature ID.
+gate counts the heartbeats of each theorem.
 -/
 
 namespace Krepi.Proofs.BudgetLedger.Stp
@@ -34,75 +33,75 @@ local instance instDecidableEqExcept {ε α : Type} [DecidableEq ε] [DecidableE
   | .ok _, .error _ => isFalse nofun
   | .error _, .ok _ => isFalse nofun
 
-/-- Proves `LedgerAccepted`. -/
+/-- Proves `LedgerAccepted`. Feature: `krepi.kernel.scheduling`. -/
 public theorem ledgerAccepted : LedgerAccepted := by
   unfold LedgerAccepted; decide +kernel
 
-/-- Proves `LedgerRejected`. -/
+/-- Proves `LedgerRejected`. Feature: `krepi.kernel.scheduling`. -/
 public theorem ledgerRejected : LedgerRejected := by
   unfold LedgerRejected; decide +kernel
 
-/-- Proves `ClassesAccepted`. -/
+/-- Proves `ClassesAccepted`. Feature: `krepi.kernel.scheduling`. -/
 public theorem classesAccepted : ClassesAccepted := by
   unfold ClassesAccepted; decide +kernel
 
-/-- Proves `ClassesRejected`. -/
+/-- Proves `ClassesRejected`. Feature: `krepi.kernel.scheduling`. -/
 public theorem classesRejected : ClassesRejected := by
   unfold ClassesRejected; decide +kernel
 
-/-- Proves `ChargingAccepted`. -/
+/-- Proves `ChargingAccepted`. Feature: `krepi.kernel.scheduling`. -/
 public theorem chargingAccepted : ChargingAccepted := by
   unfold ChargingAccepted; decide +kernel
 
-/-- Proves `ChargingRejected`. -/
+/-- Proves `ChargingRejected`. Feature: `krepi.kernel.scheduling`. -/
 public theorem chargingRejected : ChargingRejected := by
   unfold ChargingRejected; decide +kernel
 
-/-- Proves `ReplenishmentAccepted`. -/
+/-- Proves `ReplenishmentAccepted`. Feature: `krepi.kernel.scheduling`. -/
 public theorem replenishmentAccepted : ReplenishmentAccepted := by
   unfold ReplenishmentAccepted; decide +kernel
 
-/-- Proves `ReplenishmentRejected`. -/
+/-- Proves `ReplenishmentRejected`. Feature: `krepi.kernel.scheduling`. -/
 public theorem replenishmentRejected : ReplenishmentRejected := by
   unfold ReplenishmentRejected; decide +kernel
 
-/-- Proves `AdmissionAccepted`. -/
+/-- Proves `AdmissionAccepted`. Feature: `krepi.kernel.scheduling`. -/
 public theorem admissionAccepted : AdmissionAccepted := by
   unfold AdmissionAccepted; decide +kernel
 
-/-- Proves `AdmissionRejected`. -/
+/-- Proves `AdmissionRejected`. Feature: `krepi.kernel.scheduling`. -/
 public theorem admissionRejected : AdmissionRejected := by
   unfold AdmissionRejected; decide +kernel
 
-/-- Proves `LendingAccepted`. -/
+/-- Proves `LendingAccepted`. Feature: `krepi.kernel.scheduling`. -/
 public theorem lendingAccepted : LendingAccepted := by
   unfold LendingAccepted; decide +kernel
 
-/-- Proves `LendingRejected`. -/
+/-- Proves `LendingRejected`. Feature: `krepi.kernel.scheduling`. -/
 public theorem lendingRejected : LendingRejected := by
   unfold LendingRejected; decide +kernel
 
-/-- Proves `CpuTimeAccepted`. -/
+/-- Proves `CpuTimeAccepted`. Feature: `krepi.kernel.scheduling`. -/
 public theorem cpuTimeAccepted : CpuTimeAccepted := by
   unfold CpuTimeAccepted; decide +kernel
 
-/-- Proves `CpuTimeRejected`. -/
+/-- Proves `CpuTimeRejected`. Feature: `krepi.kernel.scheduling`. -/
 public theorem cpuTimeRejected : CpuTimeRejected := by
   unfold CpuTimeRejected; decide +kernel
 
-/-- Proves `TimeAccepted`. -/
+/-- Proves `TimeAccepted`. Feature: `krepi.kernel.scheduling`. -/
 public theorem timeAccepted : TimeAccepted := by
   unfold TimeAccepted; decide +kernel
 
-/-- Proves `TimeRejected`. -/
+/-- Proves `TimeRejected`. Feature: `krepi.kernel.scheduling`. -/
 public theorem timeRejected : TimeRejected := by
   unfold TimeRejected; decide +kernel
 
-/-- Proves `NoChangeAccepted`. -/
+/-- Proves `NoChangeAccepted`. Feature: `krepi.kernel.scheduling`. -/
 public theorem noChangeAccepted : NoChangeAccepted := by
   unfold NoChangeAccepted; decide +kernel
 
-/-- Proves `NoChangeRejected`. -/
+/-- Proves `NoChangeRejected`. Feature: `krepi.kernel.scheduling`. -/
 public theorem noChangeRejected : NoChangeRejected := by
   unfold NoChangeRejected; decide +kernel
 

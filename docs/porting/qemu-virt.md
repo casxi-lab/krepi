@@ -63,8 +63,9 @@ record is [boot_memory](boot_memory.md). It then builds the object table:
 `image::object_storage` calls the boot wiring of the object table,
 `object_table::carve`, on the default capacity record of the board and forms
 the slices of the eight allocations that it carves, and `kernel_main` calls
-`ObjectTable::new` on them; this wiring and the module `object_table` are
-new code, not taken from the prototype tree. Two examples are the test
+`Tables::new` of `capabilities` and `ObjectTable::new` on them; this wiring
+and the module `object_table` are new code, not taken from the prototype
+tree. Two examples are the test
 images of kernel memory, with a module that only they and the test images
 of the object table declare, `examples/memory/mod.rs`, which forms the
 slice of the tree as the default image does and calls the wiring:

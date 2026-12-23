@@ -1690,13 +1690,32 @@ mod objects {
         "CASXI_ALLOCATION name=write-sets pages=12 start=0x0000000040151000 end=0x000000004015d000",
     ];
 
+    /// The self-checks of `object-table`, in the order of their records.
+    const CHECKS: [&str; 10] = [
+        "capability-tables",
+        "object-table",
+        "first-capability",
+        "forged-handle",
+        "out-of-range-handle",
+        "stale-handle",
+        "revocation-steps",
+        "revocation-order",
+        "revocation-end",
+        "stack-depth",
+    ];
+
     /// The transcript of a run of `object-table` with the allocation records
-    /// `records` and its self-check with the mask `failures`.
-    fn object_transcript(records: &[&str], failures: u64) -> Vec<u8> {
-        let check = format!("CASXI_CHECK name=object-table failures={failures:#018x}");
+    /// `records` and its self-checks, of which `failing` has the mask 1.
+    fn object_transcript(records: &[&str], failing: Option<&str>) -> Vec<u8> {
+        let check = |name: &str| {
+            let failures = u64::from(failing == Some(name));
+            format!("CASXI_CHECK name={name} failures={failures:#018x}")
+        };
+        let checks = CHECKS.map(check);
         let mut all: Vec<&[u8]> = vec![b"CASXI_TEST image=object-table"];
         all.extend(records.iter().map(|record| record.as_bytes()));
-        all.extend([check.as_bytes(), b"CASXI_RESUMED"]);
+        all.extend(checks.iter().map(|check| check.as_bytes()));
+        all.push(b"CASXI_RESUMED");
         lines(&all)
     }
 
@@ -1724,7 +1743,7 @@ mod objects {
     /// up by a page.
     #[test]
     fn three_identical_runs_of_the_object_table_with_the_contract_ranges_pass() {
-        let good = object_transcript(&ALLOCATED, 0);
+        let good = object_transcript(&ALLOCATED, None);
         assert_eq!(
             failures("object-table", &[good.as_slice(); 3], Some(0x10_0000)),
             ""
@@ -1741,9 +1760,11 @@ mod objects {
             None,
             &[run],
         );
-        assert_eq!(checks.len(), 2 + 8 + 1 + 2);
+        assert_eq!(checks.len(), 2 + 8 + 10 + 2);
         assert_eq!(checks[2].name, "run 1 allocation processes");
         assert_eq!(checks[9].name, "run 1 allocation write-sets");
+        assert_eq!(checks[10].name, "run 1 capability-tables");
+        assert_eq!(checks[19].name, "run 1 stack-depth");
         let object_table = case("object-table");
         assert_eq!(
             (object_table.runs, object_table.machine),
@@ -1759,11 +1780,12 @@ mod objects {
         );
     }
 
-    /// Other pages or ranges, a failed self-check or a run that differs
-    /// fails, and so do the ranges of an unknown tree.
+    /// Other pages or ranges, a failed self-check, a transcript of the object
+    /// table alone or a run that differs fails, and so do the ranges of an
+    /// unknown tree.
     #[test]
     fn other_ranges_a_failed_check_or_differing_runs_fail() {
-        let good = object_transcript(&ALLOCATED, 0);
+        let good = object_transcript(&ALLOCATED, None);
         let second = |transcript: &[u8]| {
             failures(
                 "object-table",
@@ -1781,14 +1803,22 @@ mod objects {
             let records: Vec<&str> = records.iter().map(String::as_str).collect();
             let name = ALLOCATIONS[index];
             assert_eq!(
-                second(&object_transcript(&records, 0)),
+                second(&object_transcript(&records, None)),
                 format!("run 2 allocation {name}, identical transcripts")
             );
         }
-        assert_eq!(
-            second(&object_transcript(&ALLOCATED, 1)),
-            "run 2 object-table, identical transcripts"
-        );
+        for name in CHECKS {
+            assert_eq!(
+                second(&object_transcript(&ALLOCATED, Some(name))),
+                format!("run 2 {name}, identical transcripts")
+            );
+        }
+        let mut alone: Vec<&[u8]> = vec![b"CASXI_TEST image=object-table"];
+        alone.extend(ALLOCATED.iter().map(|record| record.as_bytes()));
+        alone.push(b"CASXI_CHECK name=object-table failures=0x0000000000000000");
+        alone.push(b"CASXI_RESUMED");
+        let failed = second(&lines(&alone));
+        assert!(failed.contains("run 2 transcript"), "{failed}");
         let all: Vec<String> = (1..=3)
             .flat_map(|n| ALLOCATIONS.map(|name| format!("run {n} allocation {name}")))
             .collect();

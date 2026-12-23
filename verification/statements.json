@@ -3522,55 +3522,55 @@
       "name": "Krepi.Statements.BudgetLedger.LedgerNew",
       "theorem": "Krepi.Proofs.BudgetLedger.Refinement.Ledger.ledgerNew",
       "module": "Krepi.Proofs.BudgetLedger.Refinement.Ledger",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.Statements.BudgetLedger.LedgerAdmit",
       "theorem": "Krepi.Proofs.BudgetLedger.Refinement.Admission.ledgerAdmit",
       "module": "Krepi.Proofs.BudgetLedger.Refinement.Admission",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.Statements.BudgetLedger.LedgerRelease",
       "theorem": "Krepi.Proofs.BudgetLedger.Refinement.Admission.ledgerRelease",
       "module": "Krepi.Proofs.BudgetLedger.Refinement.Admission",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.Statements.BudgetLedger.LedgerCharge",
       "theorem": "Krepi.Proofs.BudgetLedger.Refinement.Charge.ledgerCharge",
       "module": "Krepi.Proofs.BudgetLedger.Refinement.Charge",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.Statements.BudgetLedger.LedgerReplenish",
       "theorem": "Krepi.Proofs.BudgetLedger.Refinement.Replenish.ledgerReplenish",
       "module": "Krepi.Proofs.BudgetLedger.Refinement.Replenish",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.Statements.BudgetLedger.LedgerLend",
       "theorem": "Krepi.Proofs.BudgetLedger.Refinement.Lending.ledgerLend",
       "module": "Krepi.Proofs.BudgetLedger.Refinement.Lending",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.Statements.BudgetLedger.LedgerWithdraw",
       "theorem": "Krepi.Proofs.BudgetLedger.Refinement.Lending.ledgerWithdraw",
       "module": "Krepi.Proofs.BudgetLedger.Refinement.Lending",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.Statements.BudgetLedger.LedgerAvailable",
       "theorem": "Krepi.Proofs.BudgetLedger.Refinement.Replenish.ledgerAvailable",
       "module": "Krepi.Proofs.BudgetLedger.Refinement.Replenish",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.Statements.BudgetLedger.LedgerCpuTime",
       "theorem": "Krepi.Proofs.BudgetLedger.Refinement.Charge.ledgerCpuTime",
       "module": "Krepi.Proofs.BudgetLedger.Refinement.Charge",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Capabilities.NewWellFormed",

@@ -51,7 +51,9 @@ feature belongs to the kernel at EL1. Between its boot records the image
 reads the device tree and turns the MMU on with the caches off, through the
 features [`krepi.platform.device-tree`](device-tree.md) and
 [`krepi.kernel.kernel-memory`](../kernel/kernel-memory.md), and carves the
-storage of the object table and builds the table, through the feature
+storage of the object table and builds the capability tables and the object
+table on it, through the features
+[`krepi.kernel.capabilities`](../kernel/capabilities.md) and
 [`krepi.kernel.object-table`](../kernel/object-table.md). The feature does
 not boot a Raspberry Pi 5, start secondary CPUs, turn the caches on or
 handle an exception of EL0.
