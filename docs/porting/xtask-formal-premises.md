@@ -93,8 +93,9 @@ state for the tooling taken from the CAS project.
   apart where only one file had such an earlier definition.
 - The printed lines end with their count, and a side with another is refused.
   The names of the copies are printed too, so that the comparison reads no
-  Lean source. Two lines of one side for one name, and a copy without a
-  definition or constructors on a side, are differences.
+  Lean source. Two lines of one side for one name, a line without a whole
+  term, and a copy without a definition or constructors on a side, are
+  differences.
 - The generated namespace is that of the layout of the gate.
 
 ## Tests carried over

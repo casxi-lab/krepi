@@ -730,7 +730,7 @@ fn compare(
 }
 
 /// The file of a target's stage that prints the terms of its premises.
-pub const FILE: &str = "PremiseTerms.lean";
+const FILE: &str = "PremiseTerms.lean";
 
 /// A Lean program whose `side` prints the elaborated terms of one side of a
 /// premise, each line as `krepi-premise <tag> <key> = <term>`, and at last
@@ -748,8 +748,8 @@ pub const FILE: &str = "PremiseTerms.lean";
 ///   another one: `type`, with the universe parameters, and `value`, or
 ///   `inductive`, of a copy and of what is declared below its name;
 ///   `generated`, the type of a constant of a module below `generated`, with
-///   the value of one that is a type or its constructors; and `origin`, the
-///   module of any other.
+///   the value of one that is a type or its constructors; `origin`, the
+///   module of any other; and `missing`, without a term, where there is none.
 ///
 /// A term is a tree without the names of its bound variables, with the names
 /// of constants in `⟦⟧`. Lean gives a definition the matchers and proofs of an
@@ -989,23 +989,28 @@ pub fn print(
 /// The printed `lines` of one side of `premise`, each term by its key, in
 /// the names that both sides share: those of the originals for the copies,
 /// and those without the generated namespace `prefix` for what generated
-/// modules declare, also outside it. With each key that two lines have.
+/// modules declare, also outside it. With what is wrong in them, whatever the
+/// other side has: a line without a whole term, a constant that Lean did not
+/// find and each key that two lines have.
 fn entries(
     premise: &Premise,
     prefix: &str,
     lines: &[String],
 ) -> (BTreeMap<String, String>, Vec<String>) {
-    let split = |line: &String| {
-        let (key, term) = line.split_once(" = ").unwrap_or((line, ""));
-        (key.to_string(), term.to_string())
-    };
-    let lines = Vec::from_iter(lines.iter().map(split));
+    // The printer gives each line a key and a term, and closes each name.
+    let closed = |text: &str| text.split('⟦').skip(1).all(|name| name.contains('⟧'));
+    let (mut terms, mut problems) = (Vec::new(), Vec::new());
+    for (i, line) in lines.iter().enumerate() {
+        match line.split_once(" = ") {
+            Some((key, term)) if closed(key) && closed(term) => terms.push((key, term)),
+            _ => problems.push(format!("printed no whole term in line {}", i + 1)),
+        }
+    }
     let shown = |text: &str| Some(text.strip_prefix('⟦')?.strip_suffix('⟧')?.to_string());
-    let (copies, lines): (Vec<_>, Vec<_>) =
-        (lines.into_iter()).partition(|(key, _)| key.starts_with("copy "));
-    let copies = copies.iter().filter_map(|(_, copy)| shown(copy));
+    let copies = terms.iter().filter(|(key, _)| key.starts_with("copy "));
+    let copies = copies.filter_map(|(_, copy)| shown(copy));
     let copies = Vec::from_iter(copies.zip(&premise.copies));
-    let generated = (lines.iter()).filter_map(|(key, _)| shown(key.strip_prefix("generated ")?));
+    let generated = (terms.iter()).filter_map(|(key, _)| shown(key.strip_prefix("generated ")?));
     let generated = BTreeSet::from_iter(generated);
     let shared = |name: &str| {
         for (copy, original) in &copies {
@@ -1023,19 +1028,21 @@ fn entries(
     let named = |text: &str| {
         let mut parts = text.split('⟦');
         let mut named = parts.next().unwrap_or_default().to_string();
-        for (name, rest) in parts.map(|part| part.split_once('⟧').unwrap_or((part, ""))) {
+        for (name, rest) in parts.filter_map(|part| part.split_once('⟧')) {
             named.push_str(&format!("⟦{}⟧{rest}", shared(name)));
         }
         named
     };
-    let (mut entries, mut twice) = (BTreeMap::new(), Vec::new());
-    for (key, term) in &lines {
+    let mut entries = BTreeMap::new();
+    for (key, term) in terms {
         let (key, term) = (named(key), named(term));
-        if entries.insert(key.clone(), term).is_some() {
-            twice.push(key);
+        if let Some(name) = key.strip_prefix("missing ") {
+            problems.push(format!("found no constant {name}"));
+        } else if entries.insert(key.clone(), term).is_some() {
+            problems.push(format!("printed two lines of {key}"));
         }
     }
-    (entries, twice)
+    (entries, problems)
 }
 
 /// The most differences of a premise that [`differences`] tells.
@@ -1043,8 +1050,8 @@ const SHOWN: usize = 8;
 
 /// The differences between the terms that the target `consumer` printed of
 /// its `premise`, `ours`, and those that `provider` printed, `theirs`: each
-/// side has a statement, a definition of each copy and one line for each
-/// key, and both have the same terms.
+/// side has a statement, a definition of each copy, every constant and one
+/// line with a whole term for each key, and both have the same terms.
 fn differences(
     layout: &Layout,
     premise: &Premise,
@@ -1055,12 +1062,8 @@ fn differences(
     let [ours, theirs] = [(consumer, ours), (provider, theirs)].map(|(target, lines)| {
         let (name, module) = (&target.name, target.module.as_deref().unwrap_or_default());
         let prefix = format!("{}.{module}.", layout.generated);
-        let (entries, twice) = entries(premise, &prefix, lines);
-        found.extend(
-            twice
-                .iter()
-                .map(|key| format!("{name} printed two lines of {key}")),
-        );
+        let (entries, problems) = entries(premise, &prefix, lines);
+        found.extend(problems.iter().map(|problem| format!("{name} {problem}")));
         let none = |what: &str| format!("{name} printed no {what}");
         found.extend((!entries.contains_key("statement")).then(|| none("statement")));
         let defined = |copy: &&String| {
@@ -2105,13 +2108,21 @@ def abs (c : Nat) : Nat := kindOf c";
                 "{found:?}"
             );
         }
-        // Two lines of one key, no statement, a copy without a definition on
-        // both sides, such as an `opaque` one, and more than are shown.
-        let twice = [&ours[..], &["origin ⟦Eq⟧ = ⟦Init.Prelude⟧".to_string()]].concat();
-        assert_eq!(
-            against("Adds", &twice, &theirs),
-            ["q printed two lines of origin ⟦Eq⟧"]
-        );
+        // Two lines of one key, one without a whole term, a constant that is
+        // missing, no statement and a copy without a definition, such as an
+        // `opaque` one, each on both sides, and more than are shown.
+        let broken = format!("printed no whole term in line {}", ours.len() + 1);
+        for (line, what) in [
+            ("copy 0 = ⟦Eq⟧", "printed two lines of copy 0"),
+            ("origin ⟦Ne⟧", &broken),
+            ("origin ⟦Ne = ⟦Init⟧", &broken),
+            ("origin ⟦Ne⟧ = ⟦Init", &broken),
+            ("missing ⟦Ne⟧ = ", "found no constant ⟦Ne⟧"),
+        ] {
+            let more = |side: &[String]| [side, &[line.to_string()]].concat();
+            let both = ["q", "p"].map(|target| format!("{target} {what}"));
+            assert_eq!(against("Adds", &more(&ours), &more(&theirs)), both);
+        }
         let copy = "definition of the copy of Krepi.Statements.P.three";
         for (start, end, what) in [("statement", "", "statement"), ("value", ".three⟧", copy)] {
             let left = |line: &&String| {

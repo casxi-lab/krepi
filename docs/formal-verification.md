@@ -1382,7 +1382,8 @@ record when it finds nothing, and each finding is a problem:
   the byte;
 - **`premises`**: for each [premise](#premises) of the registry, the target
   that takes it and the one that proves it each printed its side once, with
-  as many lines as Lean counted, and both sides are the same terms; and no
+  as many lines as Lean counted and a whole term in each, and Lean found
+  every constant of these terms; both sides are the same terms; and no
   target printed another side. A finding names the premise and where its
   sides begin to differ. A premise is not compared, which is no finding,
   where a waiver that holds covers the target that takes it, or where the
