@@ -248,10 +248,13 @@ section lists no source paths; the change that adds the module writes its
   the bounds of the EL0 window
   ([the bounds of a thread](../../memory/address-space/contract.md#el0-address-layout),
   [results of a call](../../boot-platform/context/contract.md#results-of-a-call));
-  the result registers that the outcome does not use are 0. While the thread
-  is blocked, only its completer writes its saved context. Its `validate`
-  refuses only a context that was refused already when the thread entered
-  the kernel, such as one whose `PSTATE.SSBS` EL0 left set
+  the result registers that the outcome does not use are 0. In release 0.1
+  the form of every wait is six, so a completion writes `x0` to `x5` as the
+  dispatch writes them for a call that returns at once
+  ([results](../../runtime-sdk/dispatch/contract.md#results)). While the
+  thread is blocked, only its completer writes its saved context. Its
+  `validate` refuses only a context that was refused already when the thread
+  entered the kernel, such as one whose `PSTATE.SSBS` EL0 left set
   ([validation](../../boot-platform/context/contract.md#validation)): then
   the completer writes no register, and the completion still takes effect
   and makes the thread ready; the composer of its return refuses the
@@ -1366,7 +1369,7 @@ generation rule.
 
 | Vector | Line | Test | Expected output | Entry |
 | --- | ---: | --- | --- | --- |
-| `execution-waits-1` | 32 | `repeated_owned_waits_preserve_registers_backing_and_accounting` | T, whose saved context holds the fixture's values, waits on N, blocks and is in no run queue; its wait completes in turn with `ok bits=1` by a signal, with `timeout` by the expiry of its deadline and with `peer-closed` by the release of N. Each completion writes the result registers of the wait into T's saved context, leaves its other registers, its process, its address space and its CPU time as they were and makes T ready, and a second completion of the same generation has no effect. The prototype's outcomes `Cancelled` and `Terminated` are the kill here, after which T does not run again; its resumption by the domain manager, its refusals while T was blocked (`InvalidState`), its take of the result (`StaleWait`) and its count of completions do not apply | `wait`, `complete`, `drain`; `Context::set_return_values` of the context component; `scheduler::block`, `scheduler::enqueue` |
+| `execution-waits-1` | 32 | `repeated_owned_waits_preserve_registers_backing_and_accounting` | T, whose saved context holds the fixture's values, waits on N, blocks and is in no run queue; its wait completes in turn with `ok bits=1` by a signal, with `timeout` by the expiry of its deadline and with `peer-closed` by the release of N. Each completion writes the result registers of the wait into T's saved context, leaves its other registers, its process, its address space and its CPU time as they were and makes T ready, and a second completion of the same generation has no effect. The prototype's outcomes `Cancelled` and `Terminated` are the kill here, after which T does not run again; its resumption by the domain manager, its refusals while T was blocked (`InvalidState`), its take of the result (`StaleWait`) and its count of completions do not apply | `wait`, `complete`, `drain`; `Context::set_return_registers` of the context component; `scheduler::block`, `scheduler::enqueue` |
 | `execution-waits-2` | 111 | `unconfigured_waits_and_foreign_pool_handles_fail_without_mutation` | Not applicable: a wait begins only by a call of the running thread, whose saved context exists, so a thread without one never waits; a reference of another pool is `err=WrongPool` of `ObjectTable::resolve`, which the vectors of the objects contract test, and the termination of a thread is the lifecycle component's | None |
 | `execution-waits-3` | 146 | `any_active_domain_blocks_wait_mutation_and_inactive_termination` | Not applicable: every entry runs within the dispatch of the current thread, so a completion, a kill or a destruction of another thread does not wait for that dispatch to stop, and the prototype's `Busy` does not apply. That a blocked thread is made ready while another runs is `scheduler-waits-3` of the [scheduler contract](../../scheduling/scheduler/contract.md#legacy-test-vectors) | None |
 | `execution-waits-4` | 189 | `terminating_ready_or_blocked_domains_drains_waits_and_prevents_resurrection` | For T ready and for T blocked in a wait on N: the destruction of T's process kills T. For the blocked T, `cancel` takes its wait out of the queues of N and of the deadline table and writes no result; `scheduler::remove` takes T out of scheduling. No wait of T is then pending, `complete` of it has no effect, and T neither runs nor begins a wait again. The prototype's terminal states, exit reasons, counts and the operations that it refused on a dead domain are the lifecycle component's | `cancel`, `complete`; `scheduler::remove` |
