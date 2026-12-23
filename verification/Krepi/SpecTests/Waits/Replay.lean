@@ -361,7 +361,8 @@ def entryStep (ns : Names) (s : Joint) : String × List String → Option (Joint
       else releaseNotification s r) fun ts => s!"settled={threadsText ns ts}")
   | ("revoke", [x, hd, t]) => do
     pure (entry s (revokeBy s (← threadSlot ns x) (← handle hd) (← u64 t)) fun (v, ts) =>
-      s!"{if v == .again then "again" else "complete"} threads={threadsText ns ts}")
+      let word := if v == .again then "again" else "complete"
+      s!"{word} threads={threadsText ns ts}")
   | _ => none
 
 /-- A step of the other components, none for a malformed step or one that
