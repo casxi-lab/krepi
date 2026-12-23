@@ -37,6 +37,7 @@ mod endings;
 mod errors;
 mod replies;
 mod transfers;
+mod writes;
 
 /// The capacity of the process, the thread, the endpoint and the notification
 /// pools. The root's thread holds one of the thread slots.
