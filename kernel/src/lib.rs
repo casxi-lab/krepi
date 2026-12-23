@@ -21,6 +21,7 @@ pub mod capabilities;
 pub mod capabilities_rig;
 pub mod context;
 pub mod fdt;
+pub mod ipc;
 pub mod ledger;
 pub mod objects;
 pub mod page_tables;
