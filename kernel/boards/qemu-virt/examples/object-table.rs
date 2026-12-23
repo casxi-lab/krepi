@@ -38,8 +38,9 @@
 //! - `out-of-range-handle`: the first slot number beyond the table (bit 0) and
 //!   the largest one (bit 1) give `InvalidHandle`;
 //! - `stale-handle`: once the capability in slot 20 is closed (bit 0), its
-//!   handle gives `NoCapability` (bit 1), and once the slot holds the next one,
-//!   whose handle differs (bit 2), `StaleHandle` (bit 3);
+//!   handle gives `NoCapability` (bit 1), and while the slot holds the next
+//!   one, whose handle differs and which closes as well (bit 2),
+//!   `StaleHandle` (bit 3);
 //! - `revocation-steps`: below the first capability a chain of ten
 //!   derivations fills the slots 1 to 10 (bit 0), and the fourth call of its
 //!   revocation reports completion (bit 1) after three that do not (bit 2);
@@ -49,9 +50,9 @@
 //!   `NoCapability`;
 //! - `revocation-end`: the first capability is usable again (bit 0), and slot
 //!   1 takes a new derivation at the next generation (bit 1);
-//! - `stack-depth`: the boot stack held at most 48 KiB, as the module `stack`
-//!   measures it, on the path through the boot wiring or on those through the
-//!   composition.
+//! - `stack-depth`: the boot stack gave a reading, not 0 (bit 0), of at most
+//!   48 KiB (bit 1), as the module `stack` measures it, on the path through the
+//!   boot wiring or on those through the composition.
 //!
 //! Then `CASXI_RESUMED`. On the host the image is an empty program.
 
@@ -197,7 +198,8 @@ mod image {
             let buffers = unsafe { &mut *(&raw mut BUFFERS).cast::<Buffers>() };
             use_capabilities(&mut tables, &mut table, buffers);
         }
-        common::check("stack-depth", &[stack_depth() <= STACK_LIMIT]);
+        let depth = stack_depth();
+        common::check("stack-depth", &[depth != 0, depth <= STACK_LIMIT]);
         common::finish()
     }
 
