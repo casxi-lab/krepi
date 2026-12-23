@@ -273,12 +273,14 @@ theorem sameOutside_blockWait (hw : s.WellFormed) (hs : Settled s) (f : Found) (
     (ht : t < s.threads.length) (hk : (s.waitAt t).kind = .none)
     (hi : f.object.slot.toNat < s.notifications.length) :
     State.SameOutside (s.blockWaitKeys t f.object.slot.toNat d) s (s.blockWait t f d) := by
-  refine sameOutside_mono (fun k hk => ?_) (sameOutside_block (k := .notification)
-    (src := some f.object) [f.entry] d hw hs ht hk (by simp) (fun q hq => ?_)
+  have h := sameOutside_block (k := .notification) (src := some f.object) [f.entry] d hw hs ht hk
+    (by simp) (fun q hq => by
+      cases q <;> simp [Joins] at hq <;> simpa [Queue.within, ← hq] using hi)
     (l := [.waiters f.object.slot.toNat, .direct f.object.slot.toNat]) (by simp)
-    (by simp [Joins]))
-  · simpa [State.blockWaitKeys, or_assoc] using hk
-  · cases q <;> simp [Joins] at hq <;> simpa [Queue.within, ← hq] using hi
+    (by simp [Joins])
+  rw [List.foldl_cons, List.foldl_cons, List.foldl_nil, List.flatMap_cons, List.flatMap_cons,
+    List.flatMap_nil, List.append_nil, ← List.append_assoc] at h
+  exact h
 
 /-- The block of a wait on a wait set whose notification sources are on
 distinct slots of the pool writes within its keys. -/
