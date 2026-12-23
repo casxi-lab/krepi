@@ -58,6 +58,14 @@
       ],
       "modules": [],
       "budget": 2400
+    },
+    {
+      "name": "waits",
+      "components": [
+        "Waits"
+      ],
+      "modules": [],
+      "budget": 2400
     }
   ]
 }
