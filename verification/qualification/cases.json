@@ -2367,6 +2367,42 @@
       "external_functions": [],
       "external_types": [],
       "loop_sources": []
+    },
+    {
+      "name": "sparse-copy-table",
+      "module": "Qual.SparseCopyTable",
+      "start_from": [
+        "crate::sparse_copy_table"
+      ],
+      "expect": "translated",
+      "diagnostics": [],
+      "external_functions": [],
+      "external_types": [],
+      "loop_sources": []
+    },
+    {
+      "name": "nested-class-field",
+      "module": "Qual.NestedClassField",
+      "start_from": [
+        "crate::nested_class_field"
+      ],
+      "expect": "translated",
+      "diagnostics": [],
+      "external_functions": [],
+      "external_types": [],
+      "loop_sources": []
+    },
+    {
+      "name": "source-in-record-update",
+      "module": "Qual.SourceInRecordUpdate",
+      "start_from": [
+        "crate::source_in_record_update"
+      ],
+      "expect": "translated",
+      "diagnostics": [],
+      "external_functions": [],
+      "external_types": [],
+      "loop_sources": []
     }
   ]
 }

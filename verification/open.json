@@ -1179,22 +1179,6 @@
       "contract": "docs/domains/runtime-sdk/dispatch/contract.md"
     },
     {
-      "item": "kernel/src/ledger",
-      "kind": "code",
-      "verified_state": null,
-      "carrier": "The refinement proof of the target budget-ledger",
-      "stage": "0.1",
-      "contract": "docs/domains/scheduling/budget-ledger/contract.md"
-    },
-    {
-      "item": "kernel/src/ledger.rs",
-      "kind": "code",
-      "verified_state": null,
-      "carrier": "The refinement proof of the target budget-ledger",
-      "stage": "0.1",
-      "contract": "docs/domains/scheduling/budget-ledger/contract.md"
-    },
-    {
       "item": "kernel/src/ledger.rs#Ledger::commit",
       "kind": "code",
       "verified_state": null,

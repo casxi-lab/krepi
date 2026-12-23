@@ -108,6 +108,11 @@ New in krepi, and not taken from the CAS project:
   record [code shapes](../domains/objects-capabilities/capabilities/proof.md#code-shapes)
   of the capabilities module, and `shared-table-loop`, which records the
   construct in whose place the first of them stands;
+- the 3 cases after `chained-plan-steps` in `cases.json` and their modules
+  at the end of `src/lib.rs`: `sparse-copy-table`, `nested-class-field` and
+  `source-in-record-update`, which record further
+  [code shapes](../domains/scheduling/budget-ledger/proof.md#code-shapes)
+  of the budget-ledger module;
 - the reviewed external types of `r7-private-enum`,
   `verification/externals/Qual/R7PrivateEnum/TypesExternal.lean`;
 - the definitions in `verification/Krepi/Qualification/Models/`
@@ -193,11 +198,14 @@ New in krepi, and not taken from the CAS project:
   `u128_scaled_conversion`: `link_walk_through_tables`,
   `shared_table_loop`, `staged_plan_results`, `record_in_words` and
   `chained_plan_steps`. Each defines the types it uses.
+- The 3 further modules of the budget-ledger cases are appended after
+  `chained_plan_steps`: `sparse_copy_table`, `nested_class_field` and
+  `source_in_record_update`. Each defines the types it uses.
 
 ### The cases
 
 `cases.json` keeps schema 1 and the formatting of the CAS project. Its
-cases are the 103 kept cases in the order of the CAS project, then the 53
+cases are the 103 kept cases in the order of the CAS project, then the 56
 new ones. In the CAS project the kept cases are 67 translated, 28 rejected and
 8 ill-typed (5 with their type errors in `Funs.lean`, 3 in `Types.lean`); 4
 have `opaque`, 2 `loop_sources`, 3 `models` and 3 `proof`. After the
@@ -291,6 +299,9 @@ built with `lake build --wfail` on `darwin-arm64`.
 | `staged-plan-results` | A plan in the place of branches, as the write entries of the capability tables take the object table by `&` beside the write-set buffer by `&mut`: a method by `&mut self` without a branch takes the `Result` of the checks, a plan or an error, from a function, derives an array of keys from it by a `match` through `&Result`, stages each key by its constant index in an array literal of calls that return `Result`, and lends the plan and the slice of results, with a field of `self` by `&mut`, to a function that returns the error of the plan, walks the results with `?` in a loop and then writes the copies | Translated, without external items; the loop over the results |
 | `record-in-words` | A record in the words of its storage, as an entry of a capability table lies in the words that the object table holds: two bytes packed into a word with `<<` and `\|` and taken out with `>>` and `as u8`, a field narrower than a word widened and narrowed with `as`, an array of references written and read by index loops at places computed from constants, through helpers that take the array of words by `&` and by `&mut`, and one reference replaced in a storage structure taken by `&mut` | Translated, without external items; the loops that write and read the references |
 | `chained-plan-steps` | The places of a plan carried out one after another in place of a loop, as a step of a revocation of the capability tables makes its deletions: a method by `&mut self` without a branch, which takes a table that holds a `&'a mut` slice by `&`, calls another one for each of three places, and the `Result` of each call goes by value into the function that gives the next place, which takes the plan by `&Result` and returns an error of the call before with `?`; the method of a place lends the place to a function that matches it through `&Result<Option<_>, _>` with the nested pattern `Ok(Some(_))` and with arms for `Ok(None)` and `Err(_)`, which return | Translated, without external items or loops |
+| `sparse-copy-table` | A table whose changed items lie in copies, as the budget ledger holds the records of a write set in progress: the copies are a structure inside that of the table, with an array of bytes by slot number, each 0 or one more than the index of the copy of its slot, the slot numbers, the items and their number; a read takes an element of the bytes, less one and widened with `as usize`, as the index into the items, or gives the item of the table, or a constant beyond it; a write by `&mut` replaces the copy of its slot, adds one, whose index plus one it narrows with `as u8`, or, once the copies are full, writes the item of the table | Translated, without external items or loops |
+| `nested-class-field` | A write of a structure into a field of the innermost of three nested structures, as the budget ledger writes the class ledger of a class in its copies: a function by `&mut` whose `match` on an enumeration assigns another field in each arm, a read of the field that the enumeration chooses, by value, and a function that assigns an integer and a flag one structure less deep, one after the other | Translated, without external items or loops |
+| `source-in-record-update` | An `Option` of a structure written inside a structure update, as the budget ledger writes the record of a loan and of its withdrawal: a `Copy` record updated with `..record` to `Some` of a structure of a reference and a sum of `u8`, beside an enumeration that a function gives from two fields of the same record, and updated to `None` beside another field of the same record | Translated, without external items or loops |
 
 `r6-same-enum-name` has a form that no case of the CAS project has: its
 `start_from` is empty and its `parts` list two modules, each with its own
