@@ -9,7 +9,7 @@ open KrepiGen.P Krepi.Statements.Low
 
 namespace Krepi.Statements.P
 
-/-- Lean takes the matcher of `levelOf` and the proof in `three` from here. -/
+/-- Lean takes the matcher of `levelOf` and the proof in `«3", "»` from here. -/
 def earlier : charge.Kind → Nat × Fin 5
   | .Ordinary => (1, ⟨3, by decide⟩)
   | .Control n => (n, 0)
@@ -18,7 +18,7 @@ def levelOf : charge.Kind → Nat
   | .Ordinary => 0
   | .Control n => n
 
-def three : Fin 5 := ⟨3, by decide⟩
+def «3", "» : Fin 5 := ⟨3, by decide⟩
 
 structure Stands (r : charge.Record) (a l : Nat) : Prop where
   amount : a = r.amount
@@ -27,7 +27,7 @@ structure Stands (r : charge.Record) (a l : Nat) : Prop where
 def Agrees (r : Except charge.Kind charge.Record) (a l : Nat) : Prop :=
   match r with
   | .ok s => Stands s a l
-  | .error k => levelOf k = 0 ∧ a = three.val
+  | .error k => levelOf k = 0 ∧ a = «3", "».val
 
 def readings (r : charge.Record) : Nat := r.amount
 def indices (i : Nat) : Nat := i
@@ -43,5 +43,10 @@ def Summed : Prop := ∀ n : Nat, n + n = n
 def Scaled : Prop := ∀ n : Nat, Scale.scale n = n
 def Joined : Prop := ∀ n, n ≼ocounts n
 def Indexed : Prop := ∀ n, n = indices n
+
+local notation "secret" => 1
+opaque hidden : Nat := secret
+inductive «3", "»._inaccessible : Prop
+def Odd : Prop := «3", "».val = hidden ∧ core.width = 1 ∧ odds
 
 end Krepi.Statements.P

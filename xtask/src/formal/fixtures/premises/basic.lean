@@ -1,5 +1,7 @@
 module
 
+public meta import Lean
+
 @[expose] public section
 
 namespace Krepi.Statements
@@ -11,5 +13,35 @@ def limit : Nat := 7
 def Low.bound : Nat := 1
 def High.bound : Nat := 2
 notation:50 a:51 " ≼o" b:51 => Nat.le a b
+def Two.{a, b} : Prop := ∀ (_ : Sort a) (_ : Sort b), True
+def Seen.{u} {α : Sort u} (_ : α) : Prop := True
+
+open Lean Elab
+
+/-- Names that could show alike, each pair for `P` and for `Q`. -/
+meta def names : List (Name × Name) :=
+  let one := Name.str .anonymous
+  let below n := Name.str (.str n "3\", \"") "_inaccessible"
+  [(one "\n214", one "⟦"), (.str (one "a.b") "c", `a.b.c), (.num `a 7, .str `a "7"),
+    (one "«a b»", one "a b"), (`KrepiGen.P.charge.Never, `charge.Never),
+    (below `Krepi.Statements.P, below `Krepi.Statements.Q),
+    (below `Krepi.Statements.P, below (.str (.str (one "copy of Krepi") "Statements") "P"))]
+
+run_cmd Command.liftCoreM do
+  for n in names.flatMap fun (p, q) => [p, q] do
+    unless [`KrepiGen, `Krepi.Statements.P].any (·.isPrefixOf n) do
+      addDecl (.axiomDecl { name := n, levelParams := [], type := mkSort 0, isUnsafe := false })
+
+/-- What `P` and what `Q` has of each of these pairs and of those of a generated name, two levels,
+the levels of a constant and two strings. -/
+elab "odds" : term => do
+  let u := fun s => Level.param (.str .anonymous s)
+  let more := [(mkConst `KrepiGen.P.charge.width, mkConst `charge.width),
+    (.sort (u "?u + 1"), .sort (.succ (u "?u"))), (.sort (u "u\nv"), .sort (u "u\\10v")),
+    (.const ``Two [u "?u, ?v", u "?w"], .const ``Two [u "?u", u "?v, ?w"]),
+    (mkStrLit "\n", mkStrLit "\\10;")]
+  let first := (← getCurrNamespace) == `Krepi.Statements.P
+  (names.map (fun (p, q) => (mkConst p, mkConst q)) ++ more).foldrM (init := mkConst ``True)
+    fun (p, q) rest => return mkAnd (← Meta.mkAppM ``Seen #[if first then p else q]) rest
 
 end Krepi.Statements

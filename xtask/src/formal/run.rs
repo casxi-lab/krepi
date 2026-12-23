@@ -1368,8 +1368,7 @@ fn compare_premises(gate: &mut Gate, targets: &[Target]) {
         conclusion.is_some_and(|(status, _)| *status == Status::Verified)
     };
     let printed = gate.receipt.printed();
-    let (problems, _) =
-        premises::compared(&gate.layout, targets, &BTreeSet::new(), &verified, &printed);
+    let (problems, _) = premises::compared(targets, &BTreeSet::new(), &verified, &printed);
     let failures = problems.into_iter().map(|message| {
         let status = Status::Rejected;
         Failure { status, message }
@@ -3553,14 +3552,17 @@ pub(crate) mod tests {
         });
         fixture.write("verification/statements.json", &statements.to_string());
         fixture.commit_all();
-        // Lean prints the file of its target, or fails without it.
+        // Lean prints the file of its target, or fails without it, and keeps
+        // the program and what it reads.
         let script = "case \"$PWD $4\" in */targets/*' PremiseTerms.lean')\n\
-             target=${PWD%/stage/*}; cat \"$lake/${target##*/}.txt\" ||\n\
-             { echo 'error: no terms'; exit 1; }; exit ;; esac\n";
+             target=${PWD%/stage/*}; target=\"$lake/${target##*/}\"\n\
+             cp PremiseTerms.lean \"$target.lean\"; cp PremiseTerms.json \"$target.json\"\n\
+             cat \"$target.txt\" 2>/dev/null || exit 3\n\
+             grep -q krepi-premise \"$target.txt\"; exit ;; esac\n";
         fixture::lake_script(&fixture, "audit", script);
         let [p, q] = [Provider, Consumer].map(|side| premises::tests::printed(side, "Adds"));
         let print = |target: &str, side: &receipt::Printed, count: usize| {
-            let tag = format!("krepi-premise {}:{} ", word(&side.side), side.definition);
+            let tag = "krepi-premise 0 ";
             let lines = String::from_iter(side.lines.iter().map(|line| format!("{tag}{line}\n")));
             let text = format!("{lines}{tag}lines = {count}\n");
             fixture.write(&format!("artifacts/lake/{target}.txt"), &text);
@@ -3601,10 +3603,17 @@ pub(crate) mod tests {
             );
             assert_eq!(sites.last(), Some(&Site::DeclarationRanges));
         }
+        // One program for both, whatever they are named, and the names as data.
+        let kept = |file: &str| {
+            let path = fixture.root().join("artifacts/lake").join(file);
+            fs::read_to_string(path).expect(file)
+        };
+        assert_eq!(kept("p.lean"), kept("q.lean"));
+        assert!(kept("q.json").contains(r#"["Krepi","Statements","Q","3\", \""]"#));
         // Terms that differ reject a run of both, also by name, and change no
         // unit; a run of one, and its part, print its side alone.
         let mut other = q.clone();
-        other.lines[5] = other.lines[5].replace("(bvar 1)", "(bvar 2)");
+        other.lines[1] = other.lines[1].replace("(bvar 1)", "(bvar 2)");
         print("q", &other, other.count);
         for done in [whole(), named_run(&fixture, &["p", "q"])] {
             let differs = "target q: premise Krepi.Statements.Q.Adds: statement differs: …";
@@ -3619,14 +3628,18 @@ pub(crate) mod tests {
         assert_eq!(ended(&done), (Status::Scoped, String::new()));
         assert_eq!(done.receipt.proof_targets["q"].premises, [other]);
         assert_eq!(ended(&part_run(&fixture, "target/q/1")), verified);
-        // A side that is not whole, and one that Lean does not print.
+        // A side that is not whole, and one that Lean does not print, with a
+        // word on it and without.
+        let failed = |why: &str| (Status::ToolFailure, format!("premise-terms: {why}"));
         print("q", &q, 7);
-        let short = "premise-terms: the terms of Krepi.Statements.Q.Adds are not whole";
-        let short = (Status::ToolFailure, short.to_string());
-        assert_eq!(unit(&named_run(&fixture, &["q"]), "q"), short);
+        let short = "the terms of Krepi.Statements.Q.Adds are not whole";
+        assert_eq!(unit(&named_run(&fixture, &["q"]), "q"), failed(short));
+        fixture.write("artifacts/lake/q.txt", "\nerror: no terms\n");
+        let why = "Lean exited with 1: error: no terms";
+        assert_eq!(unit(&named_run(&fixture, &["q"]), "q"), failed(why));
         fs::remove_file(fixture.root().join("artifacts/lake/q.txt")).expect("the file");
-        let (done, none) = (whole(), "premise-terms: Lean failed: error: no terms");
-        assert_eq!(unit(&done, "q"), (Status::ToolFailure, none.to_string()));
+        let (done, why) = (whole(), "Lean exited with 3: it says no more");
+        assert_eq!(unit(&done, "q"), failed(why));
         assert_eq!(ended(&done), (Status::ToolFailure, String::new()));
         let last = fixture::commands(&done, "target/q").last().map(|c| c.site);
         assert_eq!(last, Some(Site::PremiseTerms));

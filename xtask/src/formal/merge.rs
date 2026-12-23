@@ -473,7 +473,7 @@ pub fn merge(root: &Path, layout: &Layout, paths: &[PathBuf], job: Option<Durati
         unit.is_some_and(|unit| unit.status == Status::Verified)
     };
     let printed = Vec::from_iter(kept.iter().flat_map(|receipt| receipt.printed()));
-    let (found, left) = premises::compared(layout, &targets, &waived, &verified, &printed);
+    let (found, left) = premises::compared(&targets, &waived, &verified, &printed);
     let all = left.is_empty() && targets.iter().any(|target| !target.premises.is_empty());
     merged.checks.premises = (all || !found.is_empty()).then_some(found.is_empty());
     problems.extend(found);
@@ -2152,11 +2152,11 @@ pub(crate) mod tests {
             let of = |problem: &str| format!("target q: premise {PREMISE}: {problem}");
             let by = |problem: &str| of(&format!("{side} printed {problem}"));
             // The same text over a generated type that differs.
-            let nat = "charge.Record.mk⟧ = [] (forall default (const ⟦Nat";
-            let int = nat.replace("Nat", "Int");
-            let differs = of("generated ⟦generated charge.Record.mk⟧ differs: …");
+            let nat = "type generated.charge.Record.mk = [] (forall default const.Nat[]";
+            let unit = nat.replace("Nat", "Unit");
+            let differs = of("type generated.charge.Record.mk differs: …");
             fails(side, &differs, &|sides| {
-                (sides[0].lines.iter_mut()).for_each(|line| *line = line.replace(nat, &int));
+                (sides[0].lines.iter_mut()).for_each(|line| *line = line.replace(nat, &unit));
             });
             // Without its side, with a line less of it, with it twice and with
             // a side of no premise.

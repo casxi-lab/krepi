@@ -13,7 +13,7 @@ def levelOf : charge.Kind → Nat
   | .Ordinary => 0
   | .Control n => n
 
-def three : Fin 5 := ⟨3, by decide⟩
+def «3", "» : Fin 5 := ⟨3, by decide⟩
 
 structure Stands (r : charge.Record) (a l : Nat) : Prop where
   amount : a = r.amount
@@ -22,20 +22,15 @@ structure Stands (r : charge.Record) (a l : Nat) : Prop where
 def Agrees (r : Except charge.Kind charge.Record) (a l : Nat) : Prop :=
   match r with
   | .ok s => Stands s a l
-  | .error k => levelOf k = 0 ∧ a = three.val
+  | .error k => levelOf k = 0 ∧ a = «3", "».val
 
-/-- A faithful premise. -/
-def Adds (readings : charge.Record → Nat) : Prop :=
+/-- A faithful premise, beside a constant with the name of what it binds. -/
+def Adds {readings : charge.Record → Nat} : Prop :=
   ∀ (r : charge.Record) (n a l : Nat), Stands r a l →
     Agrees (charge.add r n) (readings r) l
-
-/-- Another law, with the amount and the level exchanged. -/
-def Wrong (readings : charge.Record → Nat) : Prop :=
-  ∀ (r : charge.Record) (n a l : Nat), Stands r a l →
-    Agrees (charge.add r n) l (readings r)
+structure _root_.Krepi.Statements.P where readings : Nat
 
 /-- The text of each premise below is that of its statement. -/
-def implicit {indices : Nat → Nat} : Prop := ∀ n, n = indices n
 def typed (indices : Nat → id Nat) : Prop := ∀ n, n = indices n
 
 section
@@ -65,5 +60,9 @@ end
 
 def counts (i : Nat) : Nat := i + 1
 def joined : Prop := ∀ n, n ≼ocounts n
+
+local notation "secret" => 2
+opaque hidden : Nat := secret
+def odd : Prop := «3", "».val = hidden ∧ core.width = 1 ∧ odds
 
 end Krepi.Statements.Q
