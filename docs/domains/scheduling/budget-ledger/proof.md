@@ -227,8 +227,9 @@ checks. Neither restates a theorem of the `objects` target, so no premise
 connects the two targets, and this target forms a cluster alone. The
 targets of the components that compose its entries, first that of the IPC
 component, whose calls lend, withdraw and settle loans, are to take its
-theorems as premises and so join it in a cluster; the gate does not check
-premises yet, so `cargo xtask formal check` refuses them
+theorems as premises and so join it in a cluster; the gate does not
+compare the elaborated terms of premises yet, so `cargo xtask formal check`
+refuses a target with premises
 ([proof targets](../../../formal-verification.md#proof-targets)), and the
 targets are registered without them until it does. A Lean module can import
 the generated definitions of both targets, but not two declarations of one
@@ -519,6 +520,10 @@ beside other fields of the same record.
   current dispatch.
 - **The time.** That the time does not decrease and stays below $2^{63}$ is
   a premise; the reading of the counter is the architecture crate's.
+- **The boot.** That the thread pool has at most `RECORDS` slots is a check
+  of the boot wiring of each board
+  ([budget records](contract.md#budget-records)); no theorem of this target
+  states it, and host tests of both boards cover it.
 - **Steps.** The [work bounds](contract.md#work-bounds) bound the steps of
   each entry; the refinement theorems show that each function returns, and
   no theorem states the number of its steps or its time.

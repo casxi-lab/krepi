@@ -947,7 +947,7 @@ replay = "Krepi.SpecTests.BudgetLedger.Replay"
   file, counted from 1. The positions that this page skips are the vectors
   of the scheduler contract.
 
-A vector of this page is one test function. The vector file is to hold one
+A vector of this page is one test function. The vector file holds one
 line for each case of it through an entry of this page, with the id
 `<vector>.<n>`, `n` counting those cases from 1 in the order of the test; a
 case that its row marks not applicable has no line, and a vector whose

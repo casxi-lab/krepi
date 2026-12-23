@@ -22,11 +22,10 @@ The registries `verification/targets.json`, `verification/models.json` and
 `verification/axioms.json`, the registry of the trusted base
 `verification/tcb.json` and the waiver record `verification/waivers.json`
 ([waivers](#waivers)). Seven specifications are registered: those of the
-device-tree, page-tables, objects, context, budget-ledger and capabilities
-components, with their statements, all proved, and that of the ipc
-component, with its planned statements. The last two each have a planned
-target, `capabilities` and `ipc`: the code of the first exists and its
-target extracts it, and the roots of the second do not exist yet
+device-tree, page-tables, objects, context, budget-ledger, capabilities and
+ipc components, with their statements, all proved. The last two each have a
+planned target, `capabilities` and `ipc`: the code of the first exists and
+its target extracts it, and the roots of the second do not exist yet
 ([specifications](#specifications)). The planned target
 `address-space` extracts the code of the address-space component, which
 has no specification yet. Five formal targets, `fdt`, `page-tables`,
@@ -4995,8 +4994,9 @@ array of indices (`sparse-copy-table`), a write of a field three structures
 deep chosen by an enumeration (`nested-class-field`) and a structure update
 that writes an `Option` of a structure (`source-in-record-update`), and
 those of the capability tables: the walk of links between the entries of
-several tables on their shared slice (`link-walk-through-tables`), a loop that holds the table itself by `&`,
-which the tools reject (`shared-table-loop`), a plan and the results of its
+several tables on their shared slice (`link-walk-through-tables`), a loop
+that holds the table itself by `&`, which the tools reject
+(`shared-table-loop`), a plan and the results of its
 staged keys in the place of branches (`staged-plan-results`), a record
 packed into the words of its storage (`record-in-words`) and the calls of a
 method for the places of a plan, written out in place of a loop, with the
