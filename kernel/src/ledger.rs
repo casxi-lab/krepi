@@ -601,6 +601,21 @@ pub(crate) fn lend(
     )
 }
 
+/// `check_loan_depth(lender)`: the check that `lend` makes of the depth of a
+/// new loan, for a caller that makes it before its own first write: it
+/// resolves the lender, and the loan of the lender's context would be at most
+/// [`MAX_LOAN_DEPTH`] deep (`LoanDepth`). It writes nothing.
+// Called by the module ipc, which is planned.
+#[allow(dead_code)]
+pub(crate) fn check_loan_depth(
+    ledger: &Ledger,
+    table: &ObjectTable<'_>,
+    lender: ObjectRef,
+) -> Result<(), LedgerError> {
+    let lender_slot = table.resolve(lender, ObjectKind::Thread);
+    lending::check_loan_depth(ledger, lender, lender_slot)
+}
+
 /// `withdraw(borrower)`, on the copies of `ledger`: it resolves the
 /// borrower, its only check; for a record with a source it clears the
 /// source, sets the effective class to the thread's own class and gives
