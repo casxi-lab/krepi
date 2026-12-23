@@ -289,7 +289,9 @@ against an independent model, and so do the vectors of orders of events.
 - **Specification.** [WAIT-R08](specification.md#wait-r08) of the
   specification.
 - **Proof path.** The target `waits`, registered as planned
-  ([proof path](proof.md#waits)).
+  ([proof path](proof.md#waits)); that the IPC component calls
+  `source_ready` for every call that joins a queue is the composition
+  ([not proved](proof.md#not-proved)).
 - **Evidence.** The frozen vectors `notifications-7`,
   `notifications-cancellation-6`, `verification-waits-1` and
   `verification-waits-2` as host tests, with `objects-9` of the objects
