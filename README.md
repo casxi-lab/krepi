@@ -21,7 +21,7 @@ space, with only the capabilities that the system grants them.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset=".github/assets/architecture-dark.svg">
-  <img alt="The layers of krepi. At EL0, planned: the root, the system services, the device drivers and the applications, which reach the kernel through system calls, IPC, notifications and shared pages, all authorized. At EL1, the kernel: the provable core, whose items are each to refine a Lean specification (the refinement of fdt, page_tables, objects, context and ledger proved under the premises of their proof paths; capabilities with a proved specification and code whose refinement is not proved yet; scheduler with code tested on the host and no specification yet; the others planned), returns write plans to the architecture crate, which carries them out on the hardware; the board crates pass board values to the core. The architecture and board code, with its assembly, unsafe and MMIO, is tested and listed as open obligations. Below: the Raspberry Pi 5 and QEMU virt." src=".github/assets/architecture.svg" width="840">
+  <img alt="The layers of krepi. At EL0, planned: the root, the system services, the device drivers and the applications, which reach the kernel through system calls, IPC, notifications and shared pages, all authorized. At EL1, the kernel: the provable core, whose items are each to refine a Lean specification (the refinement of fdt, page_tables, objects, context and ledger proved under the premises of their proof paths; capabilities and ipc with a proved specification and code whose refinement is not proved yet; scheduler and a part of waits with code tested on the host and no proved specification; the others planned), returns write plans to the architecture crate, which carries them out on the hardware; the board crates pass board values to the core. The architecture and board code, with its assembly, unsafe and MMIO, is tested and listed as open obligations. Below: the Raspberry Pi 5 and QEMU virt." src=".github/assets/architecture.svg" width="840">
 </picture>
 
 krepi is at an early stage, and it is not a verified kernel. It boots on
@@ -142,8 +142,8 @@ What boots today:
 - **EL0 on QEMU virt.** Test images run processes of a test harness at
   EL0, each in an address space of its own, through the kernel's entry
   from EL0 and return to it.
-- **Not yet.** There are no system calls, IPC, resident root or services,
-  so no user program runs.
+- **Not yet.** There are no system calls, so no program reaches the code of
+  IPC, and there is no resident root and no service, so no user program runs.
 
 Where each component stands:
 
@@ -158,7 +158,9 @@ Where each component stands:
 | Capabilities (`capabilities`) | The capability table of each process: lookup, derivation, revocation and transfer | Specification and its properties proved; code written and tested on the host and on QEMU virt, its refinement not proved yet |
 | Boot, architecture and board code | Cold entry, exception vectors, caches and TLBs, the MMU, drivers | Tested on QEMU and on the Pi 5; not proved |
 | Address spaces (`address_space`) | ASIDs, the boot bundle and the root plan, the entry from EL0 and the return to it | Tested on the host and on QEMU virt; not proved |
-| IPC, waits, VM, process creation and lifecycle, system-call dispatch | The rest of the kernel's mechanisms | Requirements and contracts written; of their code, only the wait records of calls and receives exist, tested on the host |
+| IPC (`ipc`) | Endpoints, calls, receives and one-shot replies, the transfer of a capability with a message and the loan of a budget | Specification and its properties proved; code written and tested on the host, reached by no system call, its refinement not proved yet |
+| Waits (`waits`) | What a blocked thread waits for: calls and receives, notifications, deadlines and wait sets | Specification written, not proved yet; of the code, only the waits of calls and receives exist, tested on the host |
+| VM, process creation and lifecycle, system-call dispatch | The rest of the kernel's mechanisms | Requirements and contracts written |
 | Loader validation and the kernel root | The kernel's validation of a program image that the EL0 loader loaded; the state that the entries of the core share | Planned |
 
 All code outside the five proved targets is unverified. Each privileged

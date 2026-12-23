@@ -25,10 +25,9 @@ The registries `verification/targets.json`, `verification/models.json` and
 device-tree, page-tables, objects, context, budget-ledger, capabilities and
 ipc components, with their statements, all proved, and that of the waits
 component, with its planned statements. The last three each have a planned
-target, `capabilities`, `ipc` and `waits`: the code of the first exists and
-its target extracts it, and the roots of `ipc` and 13 of the 17 roots of
-`waits` do not exist yet
-([specifications](#specifications)). The planned target
+target, `capabilities`, `ipc` and `waits`: the code of the first two exists
+and their targets extract it, and 13 of the 17 roots of `waits` do not exist
+yet ([specifications](#specifications)). The planned target
 `address-space` extracts the code of the address-space component, which
 has no specification yet. Five formal targets, `fdt`, `page-tables`,
 `objects`, `context` and `budget-ledger`, refine the code of the first
