@@ -424,8 +424,10 @@ the thread, which has the count 1.
 - **Proofs.** The planned target `capabilities` of
   `verification/targets.json` names the twelve entries as its roots: the
   pinned tools translate them, and Lean accepts the definitions without a
-  warning. No theorem covers the code: the refinement proof of the target is
-  an open obligation of the module.
+  warning. No theorem covers the code: the specification of the component
+  and its statements are proved, and the refinement of the twelve entries is
+  stated in planned statements, whose proof is an open obligation of the
+  module.
 - **QEMU.** The default image of `cargo xtask qemu-boot` builds the tables
   at each of its boots. The case `object-table` boots its test image three
   times. The image builds them on the default record, 64 processes with 256
