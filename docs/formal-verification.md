@@ -5007,9 +5007,11 @@ packed into the words of its storage (`record-in-words`) and the calls of a
 method for the places of a plan, written out in place of a loop, with the
 result of each passed to the next (`chained-plan-steps`), and those of the
 waits and IPC components: a table that a function holds by `&mut` and
-lends by `&` in its branches and its loop (`mut-table-lent-shared`), and a
+lends by `&` in its branches and its loop (`mut-table-lent-shared`), a
 walk of links that lends such a table in each turn
-(`link-walk-with-mut-table`).
+(`link-walk-with-mut-table`), and entries of three components called in one
+write set, with a loop that ends the write set of each turn
+(`components-in-one-write-set`).
 Some constructs that the prototype used, such as `Iterator::any` and
 `flatten`, do not translate into code that a proof can rely on; the
 [provable Rust subset](conventions/provable-subset.md) lists them with the
