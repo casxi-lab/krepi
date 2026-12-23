@@ -667,8 +667,8 @@ section lists no source paths; the change that adds the module writes its
 | `InvalidBits` | Bits of 0 | `signal` | The form of the register arguments |
 | `InvalidPosition` | A position not below `WAIT_SET_SOURCES` | `check_source`, `wait_set_add`, `wait_set_remove` | The form of the register arguments |
 | The errors of `lookup` of the capabilities component, from `InvalidHandle` to `TransferPending` | The checks of a [lookup](../../objects-capabilities/capabilities/contract.md#lookup) of a notification with SIGNAL or WAIT, or of an endpoint with RECEIVE | `signal` with a handle, `wait`, `check_source` | The places that that contract gives: handle resolution, rights and the state of the entry |
-| `WrongPool` of the objects component | A reference of another pool than its kind's | Every entry that resolves a reference | Handle resolution: the type |
-| `StaleReference` of the objects component | A reference that is not live | Every entry that resolves a reference, but not `drain` for the bound thread of an endpoint, for which it gives none | Handle resolution: the liveness of the object |
+| `WrongPool` of the objects component | A reference of another pool than its kind's | Every entry that resolves a reference that its composer passes | Handle resolution: the type |
+| `StaleReference` of the objects component | A reference that is not live | Every entry that resolves a reference that its composer passes, but not `drain` for the bound thread of an endpoint, for which it gives none | Handle resolution: the liveness of the object |
 | `NotReceiver` of the IPC component | A registration of an endpoint by a thread other than its bound thread, which `ipc::check_receiver` refuses | The operation `wait_set_add`, which `dispatch` composes | Object state, before `DuplicateSource` |
 | `DuplicateSource` | Another position registers the same object | `wait_set_add` | Object state |
 | `PositionOccupied` | The position holds a registration | `wait_set_add` | Object state |
