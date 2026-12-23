@@ -30,7 +30,9 @@ other premises:
   `State.Counted` and `State.Attenuated`, by which the received capability
   still counts for the object, so that nothing is released; `State.PathsMatch`,
   since the code takes the nearest live ancestor of the source from the path
-  of the reservation; and `State.LinksMatch`, as `close` does.
+  of the reservation; and `State.LinksMatch` and a well-formed object table,
+  as `close` does, whose first pool number keeps the release that every
+  deletion calls from naming an object where none is to be released.
 - `abort` takes the premises of `close`
   (`Krepi.Statements.Capabilities.Deletion`).
 
@@ -74,7 +76,7 @@ def TablesCommit : Prop :=
     (s : State) (reservation : capabilities.EntryRef),
     let keys := s.commitKeys (entryRefOf reservation)
     StateRepr T t ws B s → Room B reservation.process.val keys → s.WellFormed → s.Counted →
-    s.LinksMatch → s.PathsMatch → s.UsageCovers → s.Attenuated →
+    s.LinksMatch → s.PathsMatch → s.UsageCovers → s.Attenuated → s.objects.WellFormed →
     capabilities.Tables.commit T t ws reservation ⦃ r T' ws' =>
       Wrote (word64 · = ·) T t ws s reservation.process.val keys
         (s.commit (entryRefOf reservation)) r T' ws' ⦄

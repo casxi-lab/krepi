@@ -32,6 +32,11 @@ other premises:
   live ancestor, on the state before the call, while the specification walks
   again after each deletion. The two agree when every state between two
   deletions keeps the invariants, which keep each other.
+- All three take a well-formed object table. Each deletion calls the release
+  of the objects component, and one that releases no object calls it with a
+  reference of the pool 0: with the first pool number 0, which a well-formed
+  table does not have, that reference could name the process of slot 0, and
+  the call would release it.
 - `close` and `teardown_step` release an object at its last capability, after
   their first write, and take the premises under which that does not fail: a
   well-formed object table, whose counts of free slots have room for one more,
@@ -80,6 +85,7 @@ def TablesRevoke : Prop :=
     (s : State) (caller : objects.ObjectRef) (handle : capabilities.Handle),
     let keys := s.revokeKeys (refOf caller) (word64 handle)
     StateRepr T t ws B s → Room B caller.slot.val keys → s.WellFormed → s.Holds →
+    s.objects.WellFormed →
     capabilities.Tables.revoke T t ws caller handle ⦃ r T' ws' =>
       Wrote (revokeResultOf · = ·) T t ws s caller.slot.val keys
         (s.revoke (refOf caller) (word64 handle)) r T' ws' ⦄
