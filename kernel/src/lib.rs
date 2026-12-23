@@ -26,3 +26,4 @@ pub mod objects;
 pub mod page_tables;
 pub mod scheduler;
 pub mod scheduling_rig;
+pub mod waits;
