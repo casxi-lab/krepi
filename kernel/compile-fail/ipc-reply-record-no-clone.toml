@@ -1,0 +1,7 @@
+# A reply record is neither `Clone` nor `Copy`: once `ReplyRecord` derives
+# `Clone`, the assertion of rule 6 on it is ambiguous and the module does not
+# compile, so no copy keeps a generation that the end of a call has raised.
+file = "kernel/src/ipc.rs"
+find = "pub(crate) struct ReplyRecord {"
+replace = "#[derive(Clone)]\npub(crate) struct ReplyRecord {"
+error = "E0283"
