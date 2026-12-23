@@ -1015,9 +1015,10 @@ fn entries(
                 return format!("copy of {original}{rest}");
             }
         }
-        let local = name.strip_prefix(prefix);
-        let local = local.or(generated.contains(name).then_some(name));
-        local.map_or(name.to_string(), |local| format!("generated {local}"))
+        match generated.contains(name) {
+            true => format!("generated {}", name.strip_prefix(prefix).unwrap_or(name)),
+            false => name.to_string(),
+        }
     };
     let named = |text: &str| {
         let mut parts = text.split('⟦');
@@ -1101,8 +1102,8 @@ fn difference(a: &str, b: &str) -> String {
 /// `printed`, and why each other premise was not compared: a target of it is
 /// not `verified`, or the target that takes it is `waived`. Where only the
 /// one that proves it is waived, the premise has no basis, which is a
-/// problem, as are a side that is missing, not whole or there twice, and one
-/// of no premise.
+/// problem, as are a premise that no other target proves, a side that is
+/// missing, not whole or there twice, and one of no premise.
 pub fn compared(
     layout: &Layout,
     targets: &[Target],
@@ -1120,7 +1121,7 @@ pub fn compared(
         let definition = &premise.definition;
         let Some(provider) = provider else {
             let none = format!("no other formal target proves {}", premise.restates);
-            left.insert(definition.clone(), none);
+            problems.push(premise.problem(consumer, &none));
             continue;
         };
         let given = [
@@ -2122,6 +2123,18 @@ def abs (c : Nat) : Nat := kindOf c";
             let none = ["q", "p"].map(|target| format!("{target} printed no {what}"));
             assert_eq!(against("Adds", &ours, &theirs), none);
         }
+        // What both sides import is no copy and not generated, whatever its name.
+        let imported = |lines: &[String], side: &str| {
+            let names = ["KrepiGen", "Krepi.Statements"].map(|of| format!("{of}.{side}.threes"));
+            let more = names.map(|name| format!("origin ⟦{name}⟧ = ⟦Krepi.Statements.Basic⟧"));
+            [lines, &more].concat()
+        };
+        let found = against("Adds", &imported(&ours, "Q"), &imported(&theirs, "P"));
+        assert_eq!(found.len(), 4, "{found:?}");
+        // A premise that no other target proves is a problem, not left out.
+        let (found, left) =
+            super::compared(&LAYOUT, &targets[1..], &BTreeSet::new(), &|_| true, &[]);
+        assert_eq!((found.len(), left.len()), (names.len(), 0));
         let more = against("Adds", &ours[..6], &theirs);
         assert_eq!(
             (more.len(), more[SHOWN].ends_with(" more differences")),
