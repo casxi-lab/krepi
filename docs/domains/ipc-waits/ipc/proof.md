@@ -29,14 +29,14 @@ with their theorems, which proof pull requests prove below
 ([statements and proofs](../../../formal-verification.md#statements-and-proofs)).
 They are not obligations of the target: the refinement theorems of the
 target take the invariants that they need as hypotheses
-([premises](#premises)). The proof modules are leaves: no proof module
-imports another, so a module of planned theorems is never imported by a
-proved one. The composed layer of the specification, by which each
-transaction is aligned with the steps of the composed layer of the
-budget-ledger specification ([Composed](specification.md#composed)), is
-not a target: no function of this component implements those transitions,
-which the composing components make, so it has no root, no mutant and no
-refinement here.
+([premises](#premises)). No proof module imports one of the four that hold
+these theorems, `Invariants`, `Properties`, `Composed` and `Stp`; the lemmas
+that they rest on are in the `*Lemmas` modules beside them. The composed
+layer of the specification, by which each transaction is aligned with the
+steps of the composed layer of the budget-ledger specification
+([Composed](specification.md#composed)), is not a target: no function of
+this component implements those transitions, which the composing components
+make, so it has no root, no mutant and no refinement here.
 
 ## Targets
 
@@ -281,13 +281,14 @@ Estimates for the budget:
   Unless the registration cuts them, the functions of the waits and
   scheduler components that the entries call bring their own callees, the
   deadline table and the run queues among them, into the extraction and
-  the type check of the target, which that measure includes. The
-  lane `ipc` holds the modules of the statement side of the component, 15
-  modules of 5,520 lines, the 26 modules of the objects, capabilities and
-  budget-ledger specifications that they import, 6,089 lines, and its 4
-  proof modules, with the budget of 2,400 s; the statement side builds in
-  seconds, and the replay of the 345 cases of the vector file takes a few
-  seconds on a Darwin host, a separate run of `cargo xtask formal vectors`.
+  the type check of the target, which that measure includes. The lane
+  `ipc` holds the modules of the statement side of the component, 15
+  modules of 5,533 lines, and its 32 proof modules, with the budget of
+  2,400 s; it imports the objects, capabilities and budget-ledger
+  specifications and lemma modules of their proofs. The statement side
+  builds in seconds, and the replay of the 345 cases of the vector file
+  takes a few seconds on a Darwin host, a separate run of `cargo xtask
+  formal vectors`.
 
 ## Trusted boundary
 
@@ -499,9 +500,9 @@ qualification cases that record the outcome of the shape in
    with closures, and no function takes a callback
    ([R4](../../../conventions/provable-subset.md#r4-closures-as-callbacks),
    `option-combinators`). The queue of an endpoint is the links of the
-   wait records of its threads by thread slot, and the walk reads the
-   records of the threads and endpoints by their slot numbers, through the
-   copies and without a loop, with no collection
+   wait records of its threads by thread slot, and each step of the walk
+   reads the records of a thread and of an endpoint by their slot numbers,
+   through the copies, with no collection
    ([rule 2](../../../conventions/provable-subset.md#2-no-allocation-at-run-time),
    `loop-through-mut-table`, `shared-table-read`).
 6. **Handles and generations.** The badge of a reply capability is the
