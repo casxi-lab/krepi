@@ -84,24 +84,20 @@ state for the tooling taken from the CAS project.
   proving target the body of the statement, where the CAS project printed the
   type of the theorem; the audit of the target checks that this type is the
   statement. One Lean program prints either side of any premise: it imports
-  Lean alone and reads the names and the module of that proposition, not the
-  proof modules, as data. That of the CAS project held the names and imported
-  the modules, which could change what it printed.
-- In a printed term a matcher and any other auxiliary definition stand by
-  their value and an auxiliary theorem by its type. Lean 4.35.0 gives a
-  definition those of an earlier one of its file with the same shape, so the
-  printer of the CAS project, which gave their names, told a faithful copy
-  apart where only one file had such an earlier definition.
-- Terms that differ print differently: the printer writes names by their
-  segments and levels by their constructors, where that of the CAS project
-  took what Lean shows, in which `?u + 1` is a level or a name. It writes a
-  copy, a parameter or a generated declaration as what it is to both sides,
-  where the comparison of the CAS project rewrote the names, so that a real
-  one could collide. It prints the definition of an external declaration too.
-- The printed lines end with their count. A side with another is refused, or
-  with a line that is not whole or not in its place, a constant without a line
-  or with two, or a copy without a definition or constructors.
-- The generated namespace is that of the layout of the gate.
+  Lean alone and reads the names, the namespaces of the layout and the module
+  of that proposition, no proof, as data. That of the CAS project held the
+  names and imported the modules, which could change what it printed.
+- A matcher or another auxiliary definition prints as its value and an
+  auxiliary theorem as its type, where the CAS project gave the names, which
+  Lean 4.35.0 may take from an earlier definition of one file alone.
+- The printer writes names by their segments and levels by their
+  constructors, where that of the CAS project took what Lean shows, in which
+  `?u + 1` is a level or a name, and a copy, a parameter or a generated
+  declaration as what it is to both sides, where the CAS project rewrote the
+  names, so that a real one could collide. It also prints the definitions of
+  external declarations and of hand-written constants.
+- The printed lines end with their count and are refused where one is
+  missing, not whole or not in its place.
 
 ## Tests carried over
 
@@ -118,7 +114,7 @@ the table names no other file.
 | `the_copies_are_exactly_the_definitions_the_statement_reaches`, line 293 | The same name | Unchanged; what both sides import is no original |
 | `no_other_declaration_of_one_side_may_carry_a_name_of_the_statement`, line 331 | The same name | Unchanged; a module that only the provider imports is added |
 | `the_registry_entries_of_a_premise_are_checked`, line 404 | The same name in `registry.rs`, and `the_theorem_and_the_module_of_a_premise_are_checked` | The texts are krepi's; a premise in a proof module is a problem, not the reverse |
-| `the_elaborated_sides_agree_up_to_the_identified_names`, line 465 | The same name | On what Lean printed for the modules in `fixtures/premises/`; names, levels and constants that could print alike and sides that are not whole are added |
+| `the_elaborated_sides_agree_up_to_the_identified_names`, line 465 | The same name | On what Lean printed for the modules in `fixtures/premises/`; names, levels and constants that could print alike and sides that are not whole are added, and constants that one stage gives another value |
 | `each_side_prints_its_terms`, line 537 | The same name | One program and what it reads for each side; the hash of what the fixtures depend on and sides out of order are added |
 | `the_gate_checks_the_premises_of_the_targets_it_runs`, line 561 | The same name in `run.rs`, and `the_merge_compares_what_both_targets_printed_of_a_premise` in `merge.rs` | A run that judges both targets, or the merge of the parts, compares them; a run of one compares nothing |
 | `new_premises_need_review` of `legacy/impact_tests.rs`, line 393 | The same name in `guard.rs` | One rule names the premise and its target |
@@ -141,10 +137,9 @@ Lean project, `inventory::tests::the_text_of_a_premise_is_compared_in_the_check`
   every premise of the registry. In the CAS project a run checked the
   premises of its targets and failed without naming a unit. Test:
   `base::tests::the_premises_are_compared_outside_the_lanes`.
-- Each target prints its side in the part of the gate that judges it, into
-  the receipt, and the merge of the parts compares the sides. The CAS
-  project ran its targets in one process and compared them there, as a run
-  of krepi without a part does. Test:
+- Each target prints its side where it is judged, into the receipt, and the
+  merge of the parts compares the sides. The CAS project compared them in one
+  process, as a run of krepi without a part does. Test:
   `merge::tests::the_merge_compares_what_both_targets_printed_of_a_premise`.
 - A premise is not compared where a waiver covers the target that takes it,
   and a waiver of the other target alone leaves the merge without a

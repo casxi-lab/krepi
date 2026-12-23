@@ -3651,13 +3651,16 @@ proves, twice:
   passed and before its mutants, `PremiseTerms.lean` in its stage prints
   what Lean made of its side: the body of the premise or of the statement,
   the definitions of the copies or of the originals with what is declared
-  below their names, the type of each declaration of a generated module
-  that these reach, with the definition of each generated type and reviewed
-  external declaration, and the module of every other constant. The file is
-  one program for every target, which imports Lean alone and reads the names
-  in `PremiseTerms.json` and the modules of the propositions, none of which
-  imports a proof, as data: no name and nothing that these modules or their
-  imports declare, such as a macro, an instance or an initializer, takes
+  below their names, the type of each declaration of a generated module that
+  these reach, with the definition of each generated type and reviewed
+  external declaration, the type and the definition of each constant of
+  another hand-written module, which each stage builds itself, and the module
+  of every other constant, for which it is enough: both stages read one
+  installation, which no command may write, and the merge requires one image
+  of both. The file is one program for every target, which imports Lean alone
+  and reads the names in `PremiseTerms.json` and the modules of the
+  propositions, none of which imports a proof, as data: nothing that these
+  modules or their imports declare, such as a macro or an initializer, takes
   part in the printing. Terms that differ print differently, whatever names
   they hold; a copy, a parameter and a generated declaration print as what
   they are to both sides. In a term, a matcher and any other definition with
@@ -3670,9 +3673,8 @@ proves, twice:
   failure that makes the run `REJECTED` whatever its units conclude. A run
   with `--target` that judges one of them compares nothing.
 
-A difference of the terms alone, where the text is the same, shows only in
-such a run or in the merge, whose status is then `TOOL_FAILURE` and which
-passes no gate.
+A difference of the terms alone shows only in such a run or in the merge,
+whose status is then `TOOL_FAILURE`.
 Generated functions are compared by their types alone: both targets are
 extracted from one commit with the same tools, which the merge requires.
 Neither may have a directory `models`: the generated functions import its
@@ -5225,19 +5227,24 @@ in a checkout are not evidence; only a run of the gate produces receipts.
   that a theorem assumes for another value than the definition of the other
   target. Nor does it check that `function` is the function that the
   statement is about. The review of the statements must settle these. The
-  comparison of the terms finds what the text does not show of the names,
-  notations, macros, variables and instances of only one side. It does not
-  show whether a parameter is explicit, nor options and attributes such as
-  `@[reducible]`, none of which changes the proposition. It takes generated
-  declarations of one name and type for one Rust item; a module `core` of the
-  kernel, which has none, could give an item the name of one of the library.
-  It refuses a faithful premise where the statement reaches a definition of
-  the other target that its text does not name, such as an instance, a theorem
-  of that target, a private constructor of a copy or a generated function
-  whose name begins with `_`. The terms are read from the build outputs of the
-  stage, which a build without a sandbox writes, so a metaprogram of a
-  hand-written module could tamper with them, as with those of a lane below;
-  no second tool checks the printed lines.
+  comparison of the terms does not show whether a parameter is explicit, nor
+  attributes such as `@[reducible]`, none of which changes the proposition,
+  nor compiled code, on which only a native decision would rest. It takes
+  generated declarations of one name and type for one Rust item: a kernel
+  item, of which there is none, whose Lean name begins with a top-level name
+  of the libraries, such as `core` or `Array`, could pass for one of theirs,
+  or be what that name means in the body of another function. It refuses a
+  faithful premise where the statement reaches a definition of the other
+  target that its text does not name, such as an instance, a theorem of that
+  target, a private constructor of a copy or a generated function whose name
+  begins with `_`, or a type that only one target cuts, and where a copy uses
+  `panic!`, `unreachable!` or `assert!`, whose terms hold their line. The
+  terms are those of the stage of the target, but `leanchecker` and the
+  comparator judge that of the lane, another build of the same text: a module
+  whose terms depend on the directory of its build could state one thing in
+  each. A build without a sandbox writes what the terms are read from, so a
+  metaprogram could tamper with it, as with the outputs of a lane below; no
+  second tool checks the printed lines.
 - Sequential refinement does not cover concurrency, weak memory, `unsafe`
   code, assembly, the compiler or the hardware.
 - A proof says nothing about time, memory use or the compiled binary unless a
