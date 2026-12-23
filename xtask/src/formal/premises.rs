@@ -30,8 +30,9 @@
 //! The check cannot see how Lean resolves a name through `open`, a module
 //! that both sides import, a library or generated code, or from a type, as in
 //! `x.f` and `.f`; what `variable`, `universe` and the options of a file add
-//! to a declaration; notations, macros, attributes and instances, with a name
-//! or without; the constructors and fields of a type, and the names that
+//! to a declaration; notations, also where the token of one ends with a letter
+//! right before a name, as in `→oa`, macros, attributes and instances, with a
+//! name or without; the constructors and fields of a type, and the names that
 //! commands other than declarations add; nor how the parameters are bound,
 //! but for their names.
 
@@ -79,14 +80,16 @@ fn letter(c: char) -> bool {
 /// Whether Lean may read other tokens in `line` than `lean.rs`: a token that
 /// ends with `-`, `/` or `'` before what then looks like a comment or a
 /// character, as in `//-1` or `]'a'`; a character that is the end of a line;
-/// or a name in guillemets beside another token without a space.
+/// a raw string beside a number; or a name in guillemets beside another token
+/// without a space.
 fn misread(line: &str) -> bool {
     let part = |c: char| c.is_alphanumeric() || "_'!?«»".contains(c);
-    let other = |c: char| !c.is_ascii() && !c.is_alphanumeric() && c != '⟨';
+    let other = |c: char| !c.is_ascii() && c != '⟨';
     let ends = |c: char| "]'#".contains(c) || other(c);
     let odd = |four: &[char]| match four {
         ['/' | '\\', '/', '-', _] | ['<', '-', '-', _] => true,
         [before, '\'', '\\', _] | [before, '\'', _, '\''] => ends(*before),
+        [before, 'r', '"' | '#', _] => other(*before) || before.is_ascii_digit(),
         [before, '«', ..] => part(*before),
         [_, '»', after, _] => part(*after),
         _ => false,
@@ -96,7 +99,8 @@ fn misread(line: &str) -> bool {
 }
 
 /// Whether `name` ends with a keyword that Lean reads apart from the number,
-/// the field or the letter of no name before it, as in `2def` or `x.1end`.
+/// the field or the letter of no name before it, as in `2def` or `x.1end`, or
+/// has a dot in guillemets, which [`identifiers`] would take to divide it.
 fn joined(name: &str) -> bool {
     let digit = |c: char| c.is_ascii_hexdigit() || c == '_';
     let numeral = (name.strip_prefix("0x")).is_some_and(|rest| rest.chars().all(digit));
@@ -106,7 +110,9 @@ fn joined(name: &str) -> bool {
         part.starts_with(|c: char| c.is_ascii_digit())
             || rest.ends_with(|c: char| !c.is_ascii() && !letter(c))
     };
-    !numeral && keywords.any(|word| name.strip_suffix(word).is_some_and(apart))
+    let dot = |part: &str| part.split('»').next().unwrap_or("").contains('.');
+    let dotted = name.split('«').skip(1).any(dot);
+    dotted || !numeral && keywords.any(|word| name.strip_suffix(word).is_some_and(apart))
 }
 
 /// The character that [`read`] puts before each line.
@@ -349,11 +355,11 @@ fn bound(binders: &str) -> Vec<String> {
 
 /// `body` with its white space collapsed, unless that could change it: it
 /// has a line comment, a string, a character or a name with white space, or
-/// a brace or a keyword of a term that a line break may end.
+/// a brace, an alternative or a keyword of a term that a line break may end.
 fn normalized(body: &str) -> String {
     let collapsed = Vec::from_iter(body.split_whitespace()).join(" ");
     let kept = [
-        "--", "\"", "' '", "«", "{", "let", "have", "suffices", "assert!", "dbg", "by ", "do ",
+        "--", "\"", "' '", "«", "{", "|", "let", "have", "suffices", "assert!", "dbg", "by ", "do ",
     ];
     match kept.iter().any(|text| collapsed.contains(text)) {
         true => body.trim().to_string(),
@@ -364,7 +370,7 @@ fn normalized(body: &str) -> String {
 /// The names in the Lean text `code`, but numerals: a name `.x` that refers
 /// to `x` in the namespace of its expected type keeps its dot. A name with a
 /// letter that Lean does not count to it, as `sᶜ`, is there with its parts,
-/// each without what ends the token before it, as in `⁻¹'s` and `→₀s`.
+/// each also without what may end the token before it, as in `⁻¹'s`.
 fn identifiers(code: &str) -> BTreeSet<String> {
     let (mut names, mut dots) = (BTreeSet::new(), 0);
     for (_, token) in lean::tokens(code) {
@@ -379,9 +385,8 @@ fn identifiers(code: &str) -> BTreeSet<String> {
                 let parts = part.split(|c: char| !c.is_ascii() && !letter(c));
                 let dot = [".", ""][usize::from(at > 0 || dots != 1)];
                 let ends = |c: char| matches!(c, '\'' | '!' | '?' | '\u{2080}'..='\u{209c}');
-                let named = parts
-                    .chain([part])
-                    .map(|part| part.trim_start_matches(ends));
+                let named =
+                    (parts.chain([part])).flat_map(|part| [part, part.trim_start_matches(ends)]);
                 let named = named.filter(|part| !part.is_empty());
                 names.extend(named.map(|part| format!("{dot}{part}")));
             }
@@ -953,10 +958,8 @@ def abs (c : Nat) : Nat := kindOf c";
 
     #[test]
     fn names_keep_the_dot_of_names_resolved_by_their_type() {
-        let names = identifiers(
-            "def f (c : S.T) : U := match c.x with | .a => .B (g c.1) -- h\n/-- d -/ \"s t\"",
-        );
-        let names: Vec<&str> = names.iter().map(String::as_str).collect();
+        let s = "def f (c : S.T) : U := match c.x with | .a => .B (g c.1) -- h\n/-- d -/ \"s t\"";
+        let names = Vec::from_iter(identifiers(s));
         assert_eq!(
             names,
             [
@@ -968,8 +971,8 @@ def abs (c : Nat) : Nat := kindOf c";
             ["a", "b", "end", "f", "u", "u8"].map(String::from).into()
         );
         assert_eq!(
-            identifiers("_root_.R.f «0{» sᶜ't 0 ₀t"),
-            ["0(", "R.f", "s", "sᶜ't", "t"].map(String::from).into()
+            identifiers("_root_.R.f «0{» ᶜ't 0 «'t»"),
+            ["'t", "0(", "R.f", "t", "ᶜ't"].map(String::from).into()
         );
         let tokens = identifiers("(k : E.Kind) := .A");
         assert!(may_refer("X.E.Kind.A", ".A", &tokens));
@@ -997,6 +1000,7 @@ def abs (c : Nat) : Nat := kindOf c";
             ("let a := b\n  c d", "let a := b c\n  d"),
             ("{ a := f\n  b }", "{ a := f\n    b }"),
             ("suffices a from b\n  c d", "suffices a from b c\n  d"),
+            ("| a => b\n  c d", "| a => b c\n  d"),
         ] {
             assert_ne!(normalized(one), normalized(other));
         }
@@ -1119,8 +1123,7 @@ def abs (c : Nat) : Nat := kindOf c";
             ]
         );
         // A premise that is no proposition of its own.
-        let opened = [KIND, ABS, "\nopen A in"];
-        let opened = modules([KIND, ABS, ""], opened, PARAMETERS, BODY);
+        let opened = modules([KIND, ABS, ""], [KIND, ABS, "open A in"], PARAMETERS, BODY);
         let mut modules = faithful();
         let text = modules
             .get_mut("Krepi.Statements.Q.Terms")
@@ -1424,7 +1427,9 @@ def abs (c : Nat) : Nat := kindOf c";
             "def a := if «b»then 1 else 0",
             "def a (x : Int) := x = 1 \\/-1 = x",
             "def a := do let x <--b; pure x",
-            "def a := B ×'c'",
+            "def a := B ×ᵤ'c'",
+            "notation:65r\"a\" => 0",
+            "def «a..» := 0",
             "'\"'",
         ] {
             assert_eq!(
