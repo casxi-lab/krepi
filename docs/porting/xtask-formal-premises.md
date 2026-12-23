@@ -37,8 +37,8 @@ state for the tooling taken from the CAS project.
 - The name of a declaration does not give its module: a namespace of krepi
   is spread over several files. The check reads the declarations of every
   hand-written module once, finds each by its full name and refuses a
-  public name that two modules declare. A copy has the name of its original
-  in the namespace of the premise.
+  name that is declared twice, but by private declarations of two modules. A
+  copy has the name of its original in the namespace of the premise.
 - The type of a theorem of krepi is its statement, a constant that
   `statements.json` names. The check compares the body of the premise with
   that of the statement, a `def` of the type `Prop` each, character by
@@ -46,7 +46,7 @@ state for the tooling taken from the CAS project.
   types of its binders and the hypotheses before it are compared with the
   rest. The CAS project read the binders and the statement of the theorem
   itself, and let a premise leave out the types of its binders. White space
-  counts where the body has a line comment or a string.
+  counts where it can carry a meaning, as in a string or after a `let`.
 - The originals are in the modules that reach the generated definitions of
   the proving target alone, as the base round finds them, in place of its
   proof modules: the statement side of krepi may not import a proof.
@@ -56,13 +56,24 @@ state for the tooling taken from the CAS project.
   statement in `statements.json`; the module of the premise is not a proof
   module, where the CAS project required one, so that the statement hash
   covers it; a proof module of the target imports it, so that the stage of
-  the target holds it; and it holds premises of one provider alone, so that
-  no two copies in it share a name.
+  the target holds it; it reaches the generated modules of the target alone;
+  it holds premises of one provider alone, and no two copies and parameters
+  of a premise share a name; and no copy may read a parameter, which only the
+  premise binds.
 - The Lean text is read through the tokens of `lean.rs` in place of a
-  scanner of its own: comments and strings are left out as the source rules
-  leave them out. A declaration also has the attributes and modifiers on
-  lines before its keyword, which the CAS project left out, and `end` closes
-  as many scopes as it names.
+  scanner of its own, to which every line that starts with documentation, an
+  attribute or `#` began a command. Here a line begins one only when it
+  begins outside comments and strings, at the first column, and has the
+  keyword of a command after its documentation, attributes and modifiers.
+  What else follows a declaration, such as a documented constructor or a `#`
+  command, belongs to it, so that a copy may be refused for it, but never
+  passes without it. A declaration also has the attributes, the modifiers
+  and the lines `open … in` and `set_option … in` before its keyword, which
+  the CAS project left out.
+- Scopes are followed as Lean opens and closes them, `section`, `mutual` and
+  names of several parts among them. A file is refused where a scope begins
+  or ends within a line or ends under another name, or where a name has a
+  letter that the tokens leave out.
 
 ## Tests carried over
 
@@ -71,7 +82,7 @@ the table names no other file.
 
 | CAS project test | krepi test | Expected values |
 | --- | --- | --- |
-| `declarations_include_their_documentation_and_end_at_the_next_command`, line 149 | The same name | Unchanged; more declarations are read |
+| `declarations_include_their_documentation_and_end_at_the_next_command`, line 149 | The same name | The text of a declaration begins at the `open … in` before it; more declarations are read |
 | `names_keep_the_dot_of_names_resolved_by_their_type`, line 179 | The same name | Unchanged; more names are read |
 | `a_faithful_premise_passes`, line 198 | The same name | Unchanged, on a premise and a statement that are both a `def` |
 | `copies_are_compared_as_whole_declarations`, line 209 | The same name | Unchanged; a copy that is not declared is added |
@@ -82,7 +93,8 @@ the table names no other file.
 | `new_premises_need_review` of `legacy/impact_tests.rs`, line 393 | The same name in `guard.rs` | One rule names the premise and its target |
 | `changed_and_removed_premises_need_review` of `legacy/impact_tests.rs`, line 417 | The same name in `guard.rs` | One rule names the premise and its target; every field is changed once |
 
-New are `the_premises_of_two_providers_are_in_two_modules`,
+New are `a_copy_that_the_scan_cannot_follow_differs`,
+`the_premises_of_two_providers_are_in_two_modules`,
 `a_name_that_two_modules_declare_fails` and
 `each_committed_statement_is_found_by_its_name`, which reads the committed
 Lean project, `inventory::tests::the_text_of_a_premise_is_compared_in_the_check`,

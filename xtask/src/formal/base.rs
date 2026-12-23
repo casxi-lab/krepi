@@ -5,8 +5,8 @@
 //! without a part, built in a stage of its own from a generated root module,
 //! audited, replayed by `leanchecker --fresh` and counted in heartbeats.
 //! Its units are `base`, or `base/lane/<name>` in a lane, one for each proved
-//! statement of `statements.json` of the part and, but in a lane, that of the
-//! premises. In the qualification job and in a lane it leaves out what the
+//! statement of `statements.json` of the part and, except in a lane, that of
+//! the premises. In the qualification job and in a lane it leaves out what the
 //! waivers that hold leave out.
 
 use std::collections::{BTreeMap, BTreeSet};

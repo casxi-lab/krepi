@@ -1,12 +1,11 @@
 //! The premises of the proof targets and their text check.
 //!
-//! The generated definitions of two targets cannot be imported into one Lean
-//! module. A target that reaches a function which another target proves can
-//! still take what that target proves as a hypothesis: its premise, a
-//! proposition of the statement side, restates the statement of the other
-//! target's theorem over its own generated types, in a module with copies of
-//! the definitions of the other target that the statement reaches. A
-//! definition that it cannot state is a parameter of the premise instead.
+//! A target that reaches a function which another target proves can take what
+//! that target proves as a hypothesis: its premise, a proposition of the
+//! statement side, restates the statement of the other target's theorem over
+//! its own generated types, in a module with copies of the definitions of
+//! the other target that the statement reaches. A definition that it cannot
+//! state is a parameter of the premise instead.
 //!
 //! [`problems`] compares each premise with what it restates, from the text of
 //! the hand-written modules alone, in `cargo xtask formal check` and in the
@@ -22,11 +21,18 @@
 //! the first column; the last rule also sees indented declarations.
 //!
 //! The last rule takes a name for every declaration that ends with it,
-//! whatever namespaces are open, so it can refuse a faithful premise whose
-//! module imports more than that of the statement. The check cannot see how
-//! Lean resolves a name through `open`, a module that both sides import or
-//! generated code, or from the type of a value, as in `x.f`; nor what
-//! `variable` adds to a declaration, nor the types of the parameters.
+//! whatever namespaces are open, so it can refuse a faithful premise. Only
+//! what one side imports and the other does not counts, so the module of the
+//! premise should import the hand-written modules that the statement reaches
+//! outside the other target, no fewer and no more. What the check cannot
+//! read, it refuses.
+//!
+//! The check cannot see how Lean resolves a name through `open`, a module
+//! that both sides import or generated code, or from the type of a value, as
+//! in `x.f`; what `variable`, `universe` and the options of a file add to a
+//! declaration; notations, macros and instances without a name; the
+//! constructors and fields of a type, and the names that commands other than
+//! declarations add; nor how the parameters are bound, but for their names.
 
 use std::collections::{BTreeMap, BTreeSet};
 

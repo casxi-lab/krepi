@@ -3406,7 +3406,7 @@ written as an object; a field that the table does not list is refused:
 | `unconstrained` | Rust names of the external functions and types the extraction reaches |
 | `models` | Optional directory of reviewed external declarations installed in place of the generated templates |
 | `trusted_axioms` | Further axioms the theorems may use, each with a reviewed reason |
-| `premises` | Hypotheses that restate, over this target's generated types, a registered theorem of another target about a function this target cuts; each an object with its `definition`, the theorem that it `restates`, the `function` and the `copies` and `parameters` for what the statement reaches; `cargo xtask formal check` compares their text and refuses non-empty `premises`, whose elaborated terms the gate does not compare yet |
+| `premises` | Hypotheses that restate, over this target's generated types, a registered theorem of another target about a function this target cuts; each an object with its `definition`, the theorem that it `restates`, the `function`, the `copies`, the definitions of the other target that the statement reaches and the module of the premise repeats, and the `parameters`, those that the premise binds instead; `cargo xtask formal check` compares their text and refuses non-empty `premises`, whose elaborated terms the gate does not compare yet |
 | `proof_modules`, `obligations` | Lean modules, and the statements, each with its `id`, `statement` and the `theorems` that establish it |
 | `mutants` | Source edits, each with its `name`, the `file`, the text `find`, which occurs once in the file, its `replace` and the theorems `fails`, one of which the edit must make fail |
 
@@ -3448,7 +3448,14 @@ a tool, and each broken rule is a problem:
 which hold the module of every formal target as a component
 ([lanes](#lanes)), and compares the text of each premise with that of the
 statement that it restates, and its copies with their originals, in the
-hand-written modules (`premises.rs`).
+hand-written modules (`premises.rs`). The module of a premise reaches the
+generated modules of its own target alone. Of the hand-written modules, it
+should import those that the statement reaches outside the other target, no
+fewer and no more: a name of the text that a module of only one side declares
+may mean something else there, and the check refuses it. Since the check
+finds a declaration by its full name, no two hand-written declarations have
+one full name, other than private declarations of two modules, and a unit
+test holds the committed modules to that.
 
 The job `formal limits` of the workflow `formal` ([CI job](#ci-job)) also
 fails on another target name before the names reach a gate, on a target of
