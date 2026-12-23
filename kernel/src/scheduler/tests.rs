@@ -504,15 +504,29 @@ impl<'a> Bench<'a> {
     /// Every field of the scheduler record, as the last write-back left it
     /// and as the copies give it.
     fn view(&self) -> View {
-        let staged = self.queues.copies.len;
-        View {
-            slice: self.queues.slice,
-            record: self.queues.record,
-            states: self.queues.states.to_vec(),
-            copied: self.queues.copies.record,
-            slots: self.queues.copies.slots[..staged].to_vec(),
-            staged: self.queues.copies.states[..staged].to_vec(),
-        }
+        view(&self.queues)
+    }
+}
+
+impl RunQueues {
+    /// Every field of the record and of its copies, which the tests of the
+    /// module `ipc` compare. Only this test module defines it.
+    pub(crate) fn snapshot(&self) -> impl PartialEq + use<> {
+        view(self)
+    }
+}
+
+/// Every field of the scheduler record, as the last write-back left it and as
+/// the copies give it.
+fn view(queues: &RunQueues) -> View {
+    let staged = queues.copies.len;
+    View {
+        slice: queues.slice,
+        record: queues.record,
+        states: queues.states.to_vec(),
+        copied: queues.copies.record,
+        slots: queues.copies.slots[..staged].to_vec(),
+        staged: queues.copies.states[..staged].to_vec(),
     }
 }
 
