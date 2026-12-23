@@ -551,9 +551,11 @@ pull requests. Where it keeps the Rust nightly, Lean and the Lake lock:
    `verification/image-pin.json` and the reference in `IMAGE` of
    `formal.yml`, `formal-measure.yml` and `formal-calibration.yml`, as the
    `workflows` step requires ([image pin](#image-pin)), and replaces
-   `versions.json` in `xtask/src/formal/fixtures/image/`. The CI job of the
-   gate on its pull request, which the label `full-check` starts, is the
-   first run of the new image ([CI job](#ci-job)). Moving a candidate runs
+   `versions.json` in `xtask/src/formal/fixtures/image/`. The formal step of
+   `cargo xtask check` on its pull request is the first run of the new
+   image, and with the label `formal-calibration` the calibration runs it
+   too; the gate, which the label `full-check` starts, follows
+   ([CI job](#ci-job)). Moving a candidate runs
    the image workflows again; no pin names the image that is then published.
 
 Both image workflows copy a candidate over the pins in force before they
@@ -1700,9 +1702,9 @@ since ([current and fresh records](#current-and-fresh-records)).
 `cargo xtask formal receipt [--require-fresh] [RECORD]` judges the record
 of a merge, by default `artifacts/formal/merge/record.json`, against the
 checkout, in the production layout. It runs no tool and proves nothing. A
-record that cannot be read, that does not parse or whose `schema` is not 3
-([shards and merge](#shards-and-merge)), such as a record of schema 2,
-which has no hard gates, is not current. A record is
+record that cannot be read, that does not parse or whose `schema` is not 4
+([shards and merge](#shards-and-merge)), such as a record of schema 3,
+which has no `checks`, is not current. A record is
 `CURRENT` when
 
 1. its `inputs` are the objects of the gate inputs of the commit checked
@@ -2794,7 +2796,7 @@ Each command has these fields:
 | `sequence` | The number of the command in the run, from 1, in the order in which the commands started |
 | `started` | When the command started, or was found not to start, in seconds from the start of the run |
 | `phase`, `unit` | The phase and the unit of the command, or `null` for the commands of the gate itself |
-| `site` | `charon`, `aeneas`, `qualification-build`, `ill-typed-build`, `case-audit`, `base-build`, `target-build`, `axiom-audit`, `premise-terms`, `leanchecker`, `comparator`, `git` or `cargo-metadata` |
+| `site` | `charon`, `aeneas`, `qualification-build`, `ill-typed-build`, `case-audit`, `base-build`, `target-build`, `axiom-audit`, `premise-terms`, `declaration-ranges`, `cargo-check`, `leanchecker`, `comparator`, `git` or `cargo-metadata` |
 | `argv` | The program and its arguments |
 | `cwd` | The working directory, relative to the repository root |
 | `class`, `reason` | The class of the result, and the reason for any class but `PASSED`, or `null` |
@@ -4895,11 +4897,14 @@ statement hash and needs no label `spec`; such a change is checked by
 `cargo xtask formal toolchain-check` and the image build ([tool
 checks](#tool-checks)).
 
-Statements, and the definitions that they use, are written as
-`@[expose] public def`, such as `@[expose] public def S : Prop := ...` in a
-module below `Krepi.Statements`, and the theorem that proves a statement as
-`public theorem t : S` in a module below `Krepi.Proofs`, whose proof body
-is private to the module. Every hand-written file is a module file. A
+Statements, and the definitions that they use, are exposed and public:
+their module opens `@[expose] public section` after its imports, and a
+registered statement in it is a line that begins with `def S : Prop := ...`,
+without parameters and with no attribute or modifier on the line before
+`def`. The text check of the [premises](#premises) reads this form alone, and a
+unit test holds every registered statement to it. The theorem that proves a
+statement is `public theorem t : S` in a module below `Krepi.Proofs`, whose
+proof body is private to the module. Every hand-written file is a module file. A
 minimal example on Lean 4.35.0 showed that
 
 - the statement and the theorem build with `lake build --wfail`, and the

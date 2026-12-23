@@ -1998,11 +1998,12 @@ def abs (c : Nat) : Nat := kindOf c";
         let refinements = "Krepi.Statements.";
         for statement in &statements {
             let (module, found) = index.find(&statement.name).expect(&statement.name);
+            // The text check of a premise reads a statement in this form alone.
             assert!(
                 found
                     .proposition()
                     .is_some_and(|(binders, _)| binders.is_empty()),
-                "{}",
+                "{} is not a line `def … : Prop := …` without an attribute, a modifier or a parameter, in an `@[expose] public section`",
                 statement.name
             );
             let prefix = statement.name.rsplit_once('.').expect("a namespace").0;
