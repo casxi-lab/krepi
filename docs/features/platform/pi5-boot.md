@@ -59,7 +59,8 @@ image in the caches and turns the MMU on with the caches on. It then checks
 the memory attributes and the image with the caches on, takes one
 interrupt of the physical timer through the GIC-400, writes a record of
 each step to UART10, carves the storage of the object table and builds the
-table, through the feature
+capability tables and the object table on it, through the features
+[`krepi.kernel.capabilities`](../kernel/capabilities.md) and
 [`krepi.kernel.object-table`](../kernel/object-table.md), and echoes the
 bytes that it receives. A test build of
 the board checks the cache and TLB maintenance with the caches on that the

@@ -282,11 +282,13 @@ The prototype ran the QEMU suites of
 `tools/src/suites/kernel/capabilities.rs`, tokens, derivation, revocation
 and the termination of owners from EL0, and of
 `tools/src/suites/kernel/transfers.rs`, the copy and the move of
-capabilities in messages. krepi has none of it yet: it needs the operations
-of the ABI, the creation of processes and, for the second, IPC, and the
-QEMU tests that the contract's
+capabilities in messages. krepi has none of it from EL0 yet: it needs the
+operations of the ABI, the creation of processes and, for the second, IPC,
+and the QEMU tests that the contract's
 [testing obligations](../domains/objects-capabilities/capabilities/contract.md#testing-obligations)
-name.
+name. The case `object-table` of `cargo xtask qemu-boot` looks bad handles
+up and revokes a chain of derivations in one process at EL1, through the
+test composition `capabilities_rig`.
 
 ## Not carried over
 

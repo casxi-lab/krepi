@@ -92,13 +92,19 @@ compose these entries.
 | --- | --- | --- | --- | --- |
 | `objects::validate_capacities`, `Capacities::allocations` and `Capacities::root_limits` | Read entries, host-testable | `validate_capacities` and `allocations`: the boot wiring, once, before the storage is carved; `root_limits`: the boot of the root, [`creation::boot_root`](../creation/contract.md#the-boot-of-the-root) (planned) | None | [Capacity record](#capacity-record), [Storage carved at boot](#storage-carved-at-boot), [Metadata quotas](#metadata-quotas) |
 | `ObjectTable::new` | Write entry, host-testable | The boot wiring, once, for the kernel root, on the slices of the carved storage that it forms | None | [Object kinds and pools](#object-kinds-and-pools), [Storage carved at boot](#storage-carved-at-boot) |
-| `ObjectTable::resolve` | Read entry, host-testable | Every module of the core that follows a reference: `capabilities`, and `waits`, `ipc`, `vm`, `lifecycle`, `creation` and [`dispatch`](../../runtime-sdk/dispatch/contract.md) (planned) | None | [Identities and generations](#identities-and-generations) |
+| `ObjectTable::resolve` | Read entry, host-testable | Every module of the core that follows a reference: `capabilities`, `ledger` and `scheduler`, and `waits`, `ipc`, `vm`, `lifecycle`, `creation` and [`dispatch`](../../runtime-sdk/dispatch/contract.md) (planned) | None | [Identities and generations](#identities-and-generations) |
 | `ObjectTable::choose` | Read entry, host-testable | The module `creation` and the boot of the root, [`creation::boot_root`](../creation/contract.md#the-boot-of-the-root) (planned), in their checks | None | [Identities and generations](#identities-and-generations), [Determinism](#determinism) |
 | `ObjectTable::occupy` and `ObjectTable::release` | Write entries on the copies of a write set, host-testable | `occupy`: the module `creation` and the boot of the root, `creation::boot_root` (planned); `release`: the module `lifecycle` (planned), for a process and its thread when they are reaped, and for the endpoints and notifications of an owner that is destroyed, in the steps of its destruction; and the module `capabilities`, for an endpoint or a notification whose last capability of its current generation is deleted | None | [Identities and generations](#identities-and-generations), [Metadata quotas](#metadata-quotas), [Write-set transactions](#write-set-transactions) |
 | `QuotaRecord::check`, `charge`, `credit`, `split`, `merge` and `start_root` | A read entry and write entries on the copies of a write set, host-testable | `check`, `charge` and `split`: the module `creation` (planned); `credit` and `merge`: the module `lifecycle` (planned); `charge` and `credit` of capability slots, and `credit` of endpoints and notifications at their last capability: the module `capabilities`; `charge` and `credit` of committed VM pages, and `credit` of private pages of loaded images: the module [`vm`](../../memory/vm/contract.md#quotas) (planned); `charge` of private pages of loaded images: the module `creation`; `charge` and `start_root`: the boot of the root, [`creation::boot_root`](../creation/contract.md#the-boot-of-the-root) (planned), `charge` for the root's pair in the control usage of the kernel domain | None | [Metadata quotas](#metadata-quotas) |
 | `WriteSet::stage`, `commit` and `discard` | Write entries on the write-set buffer of the executing CPU, host-testable | `stage`: every entry of the core that changes more than one item; `commit` and `discard`: the operations that compose these entries (planned) | None | [Write-set transactions](#write-set-transactions) |
 | `ObjectTable::counts` and `QuotaRecord::usage` | Read entries, host-testable | The modules `creation` and `lifecycle` (planned), and the tests | None | [Identities and generations](#identities-and-generations), [Metadata quotas](#metadata-quotas) |
 | `ObjectTable::entry`, `entries`, `capability_count` and `set_capability_count`, `WriteSet::slot`, `entry`, `set_entry`, `record` and `set_record`, and `Capacities::processes` and `capability_slots` | Read entries and write entries in place and on the copies of a write set, host-testable | `ObjectTable::entry`: the tests; the others: the module `capabilities` | None | [Storage carved at boot](#storage-carved-at-boot), [Write-set transactions](#write-set-transactions) |
+
+While the composers do not exist, the test compositions `scheduling_rig` and
+`capabilities_rig` of the core also call `choose`, `occupy` and `release`
+and the entries of the write-set buffer, for test images of QEMU virt
+([scheduler](../../scheduling/scheduler/contract.md#entry-points),
+[capabilities](../capabilities/contract.md#entry-points)).
 
 ## Extractability
 
@@ -131,11 +137,11 @@ boot wiring, code of the board crates, zeroes the storage of
 page ownership table of the kernel root, forms the slices of that storage
 through the direct map and hands them, as the storage of the pools, the
 capability tables, the VM region tables and the write-set buffers, to
-`ObjectTable::new`, which takes the pools and the capability tables (no
-entries until the boot wiring calls `capabilities::Tables::new`), and to
-the components of the other tables; zeroing the
-pages through the direct map and forming the slices from physical pages
-are `unsafe` code of the board crate, outside the proof target, which
+`ObjectTable::new`, which takes the pools and the capability tables, whose
+entries `capabilities::Tables::new` has written before, and to the
+components of the other tables; zeroing the pages through the direct map
+and forming the slices from physical pages are `unsafe` code of the board
+crate, outside the proof target, which
 [Open obligations](#open-obligations) lists as well.
 
 ```paths
@@ -251,11 +257,9 @@ requires.
   page ownership table finds no range for one of them, the boot stops with
   `InsufficientMemory`. It then forms the slices of the eight allocations
   and calls `ObjectTable::new` on those of the five pools and the capability
-  tables, whose entries `capabilities::Tables::new` checks and writes first
-  (planned: until the boot wiring calls it, it passes no entries). The
-  module `objects` gives the
-  allocations as values and calls neither the kernel root nor
-  `page_tables`.
+  tables, whose entries `capabilities::Tables::new` checks and writes first.
+  The module `objects` gives the allocations as values and calls neither the
+  kernel root nor `page_tables`.
 - **Extents.** An allocation adds at most two extents to the page ownership
   table, the held range and the rest of the free extent that it splits; a
   low placement at an alignment of one page starts at the start of a free

@@ -223,7 +223,9 @@ a second gives `QuotaExceeded` before any write.
   zeroing through the direct map and `assign`, and the stop of the boot on
   an error; `kernel/boards/qemu-virt/src/main.rs`: `image::object_storage`,
   which forms the slices of the carved storage, and the call of
-  `ObjectTable::new` in `kernel_main`.
+  `ObjectTable::new` in `kernel_main`, after `Tables::new` of the
+  [capabilities](capabilities.md) has written the entries of the capability
+  tables.
 - `kernel/boards/pi5/src/object_wiring.rs` and
   `kernel/boards/pi5/src/main.rs`: the same for the Raspberry Pi 5, with
   the CPU profile of the board and the page ownership table of the kernel
@@ -278,11 +280,13 @@ a second gives `QuotaExceeded` before any write.
   the default record three times; the pages and the physical ranges of its
   eight allocations must be those that the suite computes from the
   contract for the record, the RAM, the image and the device tree, the
-  three transcripts identical, and the table built. `object-table-too-large`
-  runs it with 65,536 capability slots for each process, which do not fit,
-  and must stop the boot with `objects: InsufficientMemory`. The cases show
-  the carving and the checks on QEMU, not on a board, and take no object
-  from the table after it is built.
+  three transcripts identical, and the table built.
+  `object-table-too-large` runs it with 65,536 capability slots for each
+  process, which do not fit, and must stop the boot with
+  `objects: InsufficientMemory`. The cases show the carving and the checks
+  on QEMU, not on a board. After the table is built, `object-table` takes
+  one process slot from it, for its checks of the
+  [capabilities](capabilities.md) of that process.
 - **Board.** The entry `pi5-object-table` of the HIL regression list,
   [`hil/regression.toml`](../../../hil/regression.toml), boots the test
   build of a CI run three times on the bench of a row of the
@@ -337,9 +341,12 @@ a second gives `QuotaExceeded` before any write.
   `CPU nodes rejected`. That of the Raspberry Pi 5 requires PSCI over SMC
   with four CPUs, and stops the boot with `CPU nodes rejected` otherwise,
   and carves a write-set buffer for each, while only CPU 0 runs.
-- No module of the core composes the entries: the creation, capabilities,
-  lifecycle and scheduler components and the per-CPU adapter that lends the
-  buffer are not implemented.
+- No production module composes the entries of an operation: the creation,
+  lifecycle and dispatch components are not implemented, and neither is the
+  adapter that lends the buffer that the boot carves for each CPU. Only the
+  test compositions `scheduling_rig` and `capabilities_rig` of the core
+  occupy slots and commit write sets, for test images of QEMU virt that hold
+  a buffer of their own.
 - The size of a VM region row is that of the specification's tests until
   its component gives its type; a capability entry takes the 736 bytes of
   the fields of the capabilities contract.
