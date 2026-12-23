@@ -20,7 +20,7 @@ the creation and the reap of the thread of a process belong to the modules
 release of this page. The observable behaviour that these rules serve,
 with its evidence, is in the [requirements](requirements.md). The
 [specification](specification.md) states these rules in Lean, and the
-[proof path](proof.md) plans the proof of the code against it.
+[proof path](proof.md) gives the proof of the code against it.
 
 ## Terms
 
@@ -324,10 +324,12 @@ composers of admission and release ensure
   `since` and $n = \pi(\mathit{now}) - \pi(\mathit{since})$ the number of
   boundaries that the interval crosses; the new `stamp` is
   $\pi(\mathit{now})$. The class ledger of the class of $O$ is charged by
-  the same rule with its cap in place of $b$. The value equals that of a
-  model that charges one tick at a time and, at each boundary, sets the
-  credit to the smaller of the credit plus $b$ and $b$; a stop exactly at a
-  boundary charges the old period and then replenishes.
+  the same rule with its cap in place of $b$. For a budget or cap of at
+  most the period, as every one is ([Budget records](#budget-records),
+  Bounds), the value equals that of a model that charges one tick at a time
+  and, at each boundary, sets the credit to the smaller of the credit plus
+  $b$ and $b$; a stop exactly at a boundary charges the old period and then
+  replenishes.
 - **CPU time.** The charge adds $\mathit{now} - \mathit{since}$ to the
   `cpu` of `thread` ([CPU time](#cpu-time)).
 - **Dispatch credit.** `available(thread, now)` writes nothing and gives
@@ -581,8 +583,9 @@ ceiling of `borrower`.
 - **No change on failure.** No error changes state: an entry of this page
   that returns an error leaves every record, class ledger and holding as it
   was, the copies in the write set included; the keys that it staged before
-  its checks stay in the buffer, with copies of the items of the table as
-  they were, until the composer discards it. It writes no counter. A
+  its checks stay in the buffer until the composer discards it, a key that
+  the buffer held before with its copy, and a new key of a thread slot with
+  a copy of the slot as the object table holds it. It writes no counter. A
   composing operation that meets an error discards its buffer and the
   copies, so the kernel state after any failed operation whose write set
   stays within the capacity of a buffer, the premise of
@@ -632,10 +635,12 @@ of the root. Here:
   their checks, the resolution of their threads, of the `owner` of
   `charge` and of the owner of a source among them, before their first
   write, and then change only the copies in the write set of their caller.
-  Before their checks they stage their keys, which changes no item:
-  `stage` copies the item of the table as it is into the buffer. The
-  composing entry has made the same checks before its first write, so its
-  write phase meets none of them.
+  Before their checks they stage their keys, which changes no item: for a
+  key that the buffer does not hold, `stage` copies a thread slot as the
+  object table holds it into the buffer, and stores the key of a class
+  ledger or of the unallocated holdings alone, whose value the copies of
+  the ledger hold. The composing entry has made the same checks before its
+  first write, so its write phase meets none of them.
 - The class ledgers and the unallocated holdings with the root flag are
   per-CPU state that the write entries stage in the write set with the
   thread slots, each class ledger keyed by its CPU and its class and the
@@ -875,19 +880,17 @@ threads of a chain of loans. No lock order is stated here.
 
 The module `ledger` has no `unsafe` code, no assembly and no MMIO, and its
 entries are those that the [specification](specification.md) of the
-component covers and the planned target `budget-ledger` of its
-[proof path](proof.md) is to prove, so they have no rows of their own: the
-rows of the two paths of the module cover them and the functions that they
-reach until the refinement proof of the target proves them, as the rows of
-the paths of the objects and context modules did. `Ledger::commit` and
-`Ledger::discard`, which the composers call with the commit and the discard
-of their buffers and which no entry reaches, have rows of their own, and so
-do the four functions of `copies.rs` that only they reach, `commit`,
-`write_back`, `discard` and `forget`. An entry that a later contract adds
-to the ledger beyond the entries of this page is an open obligation of the
-contract that adds it, carried by the proof of object lifetimes, waits and
-sequential composition, by release 0.2. The entries receive the ledger of
-the executing CPU from an adapter of the architecture crate
+component covers. The target `budget-ledger` of its [proof path](proof.md)
+proves them and lists the functions that it proves and reaches, so no row
+covers them. `Ledger::commit` and `Ledger::discard`, which the composers
+call with the commit and the discard of their buffers and which no entry
+reaches, have rows of their own, and so do the four functions of
+`copies.rs` that only they reach, `commit`, `write_back`, `discard` and
+`forget`. An entry that a later contract adds to the ledger beyond the
+entries of this page is an open obligation of the contract that adds it,
+carried by the proof of object lifetimes, waits and sequential composition,
+by release 0.2. The entries receive the ledger of the executing CPU from an
+adapter of the architecture crate
 ([rule 8](../../../conventions/provable-subset.md#8-no-interior-mutability));
 finding the per-CPU record and masking interrupts is the row of the
 [objects contract](../../objects-capabilities/objects/contract.md#open-obligations)
@@ -895,8 +898,6 @@ for that record, and the lending of the ledger is the row below.
 
 | Obligation | Kind | Verified state | Carrier | Stage |
 | --- | --- | --- | --- | --- |
-| `kernel/src/ledger.rs` | `code` | - | The refinement proof of the target budget-ledger | `0.1` |
-| `kernel/src/ledger` | `code` | - | The refinement proof of the target budget-ledger | `0.1` |
 | `kernel/src/ledger.rs#Ledger::commit` | `code` | - | The proof of object lifetimes, waits and sequential composition | `0.2` |
 | `kernel/src/ledger.rs#Ledger::discard` | `code` | - | The proof of object lifetimes, waits and sequential composition | `0.2` |
 | `kernel/src/ledger/copies.rs#commit` | `code` | - | The proof of object lifetimes, waits and sequential composition | `0.2` |
@@ -946,7 +947,7 @@ replay = "Krepi.SpecTests.BudgetLedger.Replay"
   file, counted from 1. The positions that this page skips are the vectors
   of the scheduler contract.
 
-A vector of this page is one test function. The vector file is to hold one
+A vector of this page is one test function. The vector file holds one
 line for each case of it through an entry of this page, with the id
 `<vector>.<n>`, `n` counting those cases from 1 in the order of the test; a
 case that its row marks not applicable has no line, and a vector whose
