@@ -401,10 +401,10 @@ def DrainInOrder : Prop :=
                 Reported s s' t (fun _ => false) [p])) ∧
     ∀ (s s' : State) ep b r, s.WellFormed → s.Holds →
       s.drain (.endpoint ep b) = .ok (s', r) →
-        (r = some b ∧ ∃ p, WaitsAt s b.slot.toNat ep p ∧
-              Reported s s' b.slot.toNat (fun _ => false) [p] ∨
-            r = none ∧ s' = s ∧
-              (isOk (s.resolveThread b) = true → ¬ ∃ p, WaitsAt s b.slot.toNat ep p)) ∧
+        ((r = some b ∧ ∃ p, WaitsAt s b.slot.toNat ep p ∧
+              Reported s s' b.slot.toNat (fun _ => false) [p]) ∨
+            (r = none ∧ s' = s ∧
+              (isOk (s.resolveThread b) = true → ¬ ∃ p, WaitsAt s b.slot.toNat ep p))) ∧
           s'.drain (.endpoint ep b) = .ok (s', none)
 
 /-- **Pauses are named** (WAIT-R10: "its thread is paused, in no run queue,
