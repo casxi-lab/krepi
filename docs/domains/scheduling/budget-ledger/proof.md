@@ -190,14 +190,12 @@ premises of the objects proof path, and lists them in its `proves`, so it
 depends on no theorem of the `objects` target. The buffer is an input and
 an output of `stage` and of the write entries; the specification of the
 component does not model it. It reads the object table as a value, and
-`resolve` relies on `ObjectTable.WellFormed`, a premise of the `objects`
-target, so the two targets form a cluster connected by premises; the
+`resolve` relies on `ObjectTable.WellFormed`, as the `objects` target
+does: an invariant of the specification that both import, and no premise of
+the registry ([premises](../../../formal-verification.md#premises)). The
 proofs of the IPC component's composition, which lend, withdraw and settle
-the loans of a call and are to rely on the theorems of this target, join
-it. The gate does not check premises yet, so
-`cargo xtask formal check` refuses them
-([proof targets](../../../formal-verification.md#proof-targets)), and the
-targets are registered without them until it does. A Lean module can import
+the loans of a call, are to rely on the theorems of this target. A Lean
+module can import
 the generated definitions of both targets, but not two declarations of one
 external item
 ([R6](../../../conventions/provable-subset.md#r6-enumeration-names-across-targets)).

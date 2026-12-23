@@ -3433,7 +3433,7 @@ written as an object; a field that the table does not list is refused:
 | `unconstrained` | Rust names of the external functions and types the extraction reaches |
 | `models` | Optional directory of reviewed external declarations installed in place of the generated templates |
 | `trusted_axioms` | Further axioms the theorems may use, each with a reviewed reason |
-| `premises` | Hypotheses that restate, over this target's generated types, a registered theorem of another target about a function this target cuts; each an object with its `definition`, the theorem that it `restates`, the `function`, the `copies`, the definitions of the other target that the statement reaches and the module of the premise repeats, and the `parameters`, those that the premise binds instead; `cargo xtask formal check` compares their text and refuses non-empty `premises`, whose elaborated terms the gate does not compare yet |
+| `premises` | Hypotheses that restate, over this target's generated types, a registered theorem of another target about a function that this target leaves in `unclosed` ([premises](#premises)); each an object with its `definition`, the theorem that it `restates`, the `function`, the `copies`, the definitions of the other target that the statement reaches and the module of the premise repeats, and the `parameters`, those that the premise binds instead |
 | `proof_modules`, `obligations` | Lean modules, and the statements, each with its `id`, `statement` and the `theorems` that establish it |
 | `mutants` | Source edits, each with its `name`, the `file`, the text `find`, which occurs once in the file, its `replace` and the theorems `fails`, one of which the edit must make fail |
 
@@ -5164,8 +5164,8 @@ there is any:
 - a list of survivors that does not parse, is not that of a registered
   target at its path, or has a survivor without a class or a reason
   ([source mutants and survivors](#source-mutants-and-survivors));
-- what the gate does not support yet: non-empty `premises` of a target, an
-  `exclude` cut point and a model in `verification/models.json`.
+- what the gate does not support yet: an `exclude` cut point and a model in
+  `verification/models.json`.
 
 Its last line counts the files, functions, derived methods and open
 obligations of the inventory and, after them, names the function of each
@@ -5199,13 +5199,26 @@ in a checkout are not evidence; only a run of the gate produces receipts.
 - Four formal targets are registered, those of the device-tree,
   page-tables, objects and context components; the rest of the kernel, its
   boot and board code, its assembly and its `unsafe` sites among it, is
-  unverified and listed as open obligations. The targets of the
-  device-tree and page-tables components are connected by a premise of
-  page-tables on the boot memory maps that the fdt entries build, which the
-  gate does not check yet; the targets of the objects and context
-  components each form a cluster alone.
+  unverified and listed as open obligations. No target takes a premise that
+  another one proves. The theorems of page-tables assume of a boot memory
+  map what the fdt entries establish, and no check connects the two.
 - Proofs cover only registered targets. Code outside them, including code
   ported from the legacy tree, is unverified until a target proves it.
+- The check of the [premises](#premises) says that a registered premise and
+  the statement of the other target are the same proposition, and no more.
+  It does not see a hypothesis that a theorem of the target assumes and
+  that should be a registered premise, a premise that is registered while
+  the theorem assumes another proposition, or a premise with a parameter
+  that a theorem assumes for another value than the definition of the other
+  target. Nor does it check that `function` is the function that the
+  statement is about. The review of the statements must settle these. The
+  comparison of the terms finds what the text does not show of the names,
+  notations, macros, variables and instances of only one side. It does not
+  show whether a parameter is explicit, nor options and attributes such as
+  `@[reducible]`, none of which changes the proposition. It refuses a
+  faithful premise where the statement reaches a definition of the other
+  target that its text does not name, such as an instance, or a theorem of
+  that target.
 - Sequential refinement does not cover concurrency, weak memory, `unsafe`
   code, assembly, the compiler or the hardware.
 - A proof says nothing about time, memory use or the compiled binary unless a

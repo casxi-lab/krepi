@@ -17,14 +17,18 @@ features: none
 
 ## Summary
 
-The text check of the premises of the proof gate of the CAS project: a
+The two checks of the premises of the proof gate of the CAS project: a
 premise is a hypothesis of a target that restates a theorem of another
-target over its own generated types, and the check compares it with what it
-restates from the Lean sources alone. Taken are `problems`,
+target over its own generated types. The first compares it with what it
+restates from the Lean sources alone, the second compares the terms that
+Lean made of both. Taken for the first are `problems`,
 `premise_problems`, `provider` and `text_problems` (lines 51 to 283),
 `Side`, `reached`, `may_refer`, `may_name` and `imported` (lines 287 to
 423), the reading of declarations (lines 426 to 637), of names and of
-binders (lines 641 to 804) and `premise_statement` (lines 843 to 861); the
+binders (lines 641 to 804) and `premise_statement` (lines 843 to 861); for
+the second `Link`, `links`, `gate_checks`, `PRINTER`, `terms_source`,
+`parse_terms`, `Names`, `generated_names`, `difference` and `compare` (lines
+865 to 1378); the
 fields of `Premise` in `registry.rs` (lines 72 to 88); and the rule that a
 change of a premise needs a review, here a rule of
 [`cargo xtask formal guard`](../formal-verification.md#guard). It is
@@ -76,6 +80,21 @@ state for the tooling taken from the CAS project.
   letter that the tokens leave out, or where Lean may read other tokens than
   `lean.rs`, as in `//-1`, `]'a'` and `2def`.
 
+- The terms are those of the proposition on the statement side: for the
+  proving target the body of the statement, where the CAS project printed the
+  type of the theorem. The file imports the module of that proposition, not
+  the proof modules. One Lean command prints either side.
+- In a printed term a matcher and any other auxiliary definition stand by
+  their value and an auxiliary theorem by its type. Lean 4.35.0 gives a
+  definition those of an earlier one of its file with the same shape, so the
+  printer of the CAS project, which gave their names, told a faithful copy
+  apart where only one file had such an earlier definition.
+- The printed lines end with their count, and a side with fewer is refused.
+  The names of the copies are printed too, so that the comparison reads no
+  Lean source. Two lines of one side for one name, and a copy without a
+  definition or constructors on a side, are differences.
+- The generated namespace is that of the layout of the gate.
+
 ## Tests carried over
 
 The tests of `xtask/src/formal/premises/tests.rs` are in `premises.rs` where
@@ -91,6 +110,9 @@ the table names no other file.
 | `the_copies_are_exactly_the_definitions_the_statement_reaches`, line 293 | The same name | Unchanged; what both sides import is no original |
 | `no_other_declaration_of_one_side_may_carry_a_name_of_the_statement`, line 331 | The same name | Unchanged; a module that only the provider imports is added |
 | `the_registry_entries_of_a_premise_are_checked`, line 404 | The same name in `registry.rs`, and `the_theorem_and_the_module_of_a_premise_are_checked` | The texts are krepi's; a premise in a proof module is a problem, not the reverse |
+| `the_elaborated_sides_agree_up_to_the_identified_names`, line 465 | The same name | On what Lean printed for the modules in `fixtures/premises/`; lines given twice and copies without a definition are added |
+| `each_side_prints_its_terms`, line 537 | The same name | The import and the command of each side are krepi's; the count is added |
+| `the_gate_checks_the_premises_of_the_targets_it_runs`, line 561 | The same name in `run.rs`, and `the_merge_compares_what_both_targets_printed_of_a_premise` in `merge.rs` | A run that judges both targets, or the merge of the parts, compares them; a run of one compares nothing |
 | `new_premises_need_review` of `legacy/impact_tests.rs`, line 393 | The same name in `guard.rs` | One rule names the premise and its target |
 | `changed_and_removed_premises_need_review` of `legacy/impact_tests.rs`, line 417 | The same name in `guard.rs` | One rule names the premise and its target; every field is changed once |
 
@@ -99,8 +121,10 @@ New are `a_copy_that_the_scan_cannot_follow_differs`,
 `a_name_that_two_modules_declare_fails` and
 `each_committed_statement_is_found_by_its_name`, which reads the committed
 Lean project, `inventory::tests::the_text_of_a_premise_is_compared_in_the_check`,
-and `base::tests::the_premises_are_compared_outside_the_lanes` and
-`base::tests::a_merge_without_the_conclusion_of_the_premises_is_not_verified`.
+`base::tests::the_premises_are_compared_outside_the_lanes`,
+`base::tests::a_merge_without_the_conclusion_of_the_premises_is_not_verified`,
+`merge::tests::a_waiver_of_the_target_that_takes_a_premise_leaves_it_uncompared` and
+`merge::tests::a_premise_of_a_rejected_target_leaves_the_merge_rejected`.
 
 ## Behaviour changes
 
@@ -109,21 +133,23 @@ and `base::tests::the_premises_are_compared_outside_the_lanes` and
   every premise of the registry. In the CAS project a run checked the
   premises of its targets and failed without naming a unit. Test:
   `base::tests::the_premises_are_compared_outside_the_lanes`.
-- `cargo xtask formal check` still refuses a target with premises, which
-  keep the rules and the text, since the gate does not compare their
-  elaborated terms. Test: `registry::tests::non_empty_premises_are_refused`.
+- Each target prints its side in the part of the gate that judges it, into
+  the receipt, and the merge of the parts compares the sides. The CAS
+  project ran its targets in one process and compared them there, as a run
+  of krepi without a part does. Test:
+  `merge::tests::the_merge_compares_what_both_targets_printed_of_a_premise`.
+- A premise is not compared where a waiver covers the target that takes it,
+  and a waiver of the other target alone leaves the merge without a
+  conclusion; the CAS project had no waivers. Test:
+  `merge::tests::a_waiver_of_the_target_that_takes_a_premise_leaves_it_uncompared`.
 
 ## Hardware evidence to re-obtain
 
-None: the check reads text on the host.
+None: the checks run on the host.
 
 ## Not carried over
 
-- The check of the elaborated terms: `Link`, `links`, `gate_checks`,
-  `PRINTER`, `terms_source`, `parse_terms`, `Names`, `generated_names`,
-  `difference` and `compare` (lines 865 to 1378), with the tests
-  `the_elaborated_sides_agree_up_to_the_identified_names`,
-  `each_side_prints_its_terms` and
-  `the_gate_checks_the_premises_of_the_targets_it_runs` (lines 465 to 672).
+- The terms of a target that an earlier run printed: the gate of krepi
+  reuses nothing of another run.
 - `theorem_statement` (lines 823 to 839): the statement of a theorem of
   krepi is a definition of its own.

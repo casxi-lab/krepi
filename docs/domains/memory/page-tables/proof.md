@@ -217,13 +217,12 @@ of the boot memory map that `direct_map` walks: `MemoryPlan::available_ranges`,
 every input under the premises of the fdt proof path, and lists them in its
 `proves`, so it depends on no theorem of the fdt target. It relies on the
 boot memory map of that component, which it reads as values: `direct_map` relies on the usable
-ranges of a map that the fdt entries built (`BuiltPlan`), so this target and the
-`fdt` target form a cluster connected by premises, in which the theorems of the
-`fdt` target about `MemoryPlan::all_ram`, `new`, `from_boot_memory` and
-`available_ranges` are restated over the generated types of this target. The
-gate does not check premises yet, so `cargo xtask formal check` refuses them
-([proof targets](../../../formal-verification.md#proof-targets)), and the two
-targets are registered without them until it does. A Lean module can import
+ranges of a map that the fdt entries built (`BuiltPlan`). This hypothesis of its
+theorems restates no theorem about a function that the target leaves unproved,
+so it is no premise of the registry
+([premises](../../../formal-verification.md#premises)), and no check of the gate
+compares it with what the `fdt` target proves of `MemoryPlan::all_ram`, `new`,
+`from_boot_memory` and `available_ranges`. A Lean module can import
 the generated definitions of both targets, but not two declarations of one
 external item
 ([R6](../../../conventions/provable-subset.md#r6-enumeration-names-across-targets)).

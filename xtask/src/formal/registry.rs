@@ -485,9 +485,6 @@ pub fn check(targets: &str, models: &str) -> Result<(Registry, Vec<String>), Str
     let registry = parse(targets)?;
     for target in &registry.targets {
         let name = &target.name;
-        if !target.premises.is_empty() {
-            problems.push(format!("target {name}: premises are not supported yet"));
-        }
         if !target.exclude.is_empty() {
             problems.push(format!("target {name}: exclude is not supported yet"));
         }
@@ -1199,10 +1196,9 @@ pub(crate) mod tests {
     }
 
     #[test]
-    fn non_empty_premises_are_refused() {
-        // They keep the rules; the gate does not compare what they mean yet.
+    fn premises_that_keep_the_rules_are_accepted() {
         let (_, problems) = check(&premised().to_string(), NO_MODELS).expect("valid registries");
-        assert_eq!(problems, ["target reader: premises are not supported yet"]);
+        assert_eq!(problems, Vec::<String>::new());
     }
 
     #[test]

@@ -208,13 +208,11 @@ the extraction reaches is in `proves`, `unclosed` or `derived`
 its proof modules may import the lemmas of the objects proof side that
 state these entries on the objects specification, its `*Lemmas` modules,
 which hold no registered theorem. It reads and writes the object table,
-whose `ObjectTable.WellFormed` is a premise of the `objects` target, so the
-two targets form a cluster connected by premises; the proofs of the
-composition by the dispatch, IPC, creation and lifecycle components, which
-are to rely on the theorems of this target, join it. The gate does not
-check premises yet, so `cargo xtask formal check` refuses them
-([proof targets](../../../formal-verification.md#proof-targets)), and the
-targets are registered without them until it does. A Lean module can import
+whose `ObjectTable.WellFormed` both targets rely on: an invariant of the
+specification that they import, and no premise of the registry
+([premises](../../../formal-verification.md#premises)). The proofs of the
+composition by the dispatch, IPC, creation and lifecycle components are to
+rely on the theorems of this target. A Lean module can import
 the generated definitions of both targets, but not two declarations of one
 external item
 ([R6](../../../conventions/provable-subset.md#r6-enumeration-names-across-targets)).
