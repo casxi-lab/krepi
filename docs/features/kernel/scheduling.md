@@ -43,7 +43,16 @@ tests:
   - kernel/boards/pi5/src/object_wiring/tests.rs
 suites:
   - qemu-boot
-theorems: none
+theorems:
+  - Krepi.Proofs.BudgetLedger.Refinement.Ledger.ledgerNew
+  - Krepi.Proofs.BudgetLedger.Refinement.Admission.ledgerAdmit
+  - Krepi.Proofs.BudgetLedger.Refinement.Admission.ledgerRelease
+  - Krepi.Proofs.BudgetLedger.Refinement.Charge.ledgerCharge
+  - Krepi.Proofs.BudgetLedger.Refinement.Replenish.ledgerReplenish
+  - Krepi.Proofs.BudgetLedger.Refinement.Lending.ledgerLend
+  - Krepi.Proofs.BudgetLedger.Refinement.Lending.ledgerWithdraw
+  - Krepi.Proofs.BudgetLedger.Refinement.Replenish.ledgerAvailable
+  - Krepi.Proofs.BudgetLedger.Refinement.Charge.ledgerCpuTime
 related:
   - krepi.kernel.object-table
 ---
@@ -559,13 +568,21 @@ runs H with the deadline 17.
   of `Ledger` and one of `Record` outside the module, which their private
   fields refuse, and a derive of `Clone` on `Ledger`, which the guard of
   the module refuses.
-- **Proofs, ledger.** The planned target `budget-ledger` of
+- **Proofs, ledger.** The proof target `budget-ledger` of
   `verification/targets.json` has the nine functions of the contract's
   [entry table](../../domains/scheduling/budget-ledger/contract.md#entry-points)
-  as its roots; a run that names it extracts and type-checks them. No
-  theorem covers the code: the specification of the component and its
-  statements are proved, and the refinement of the nine functions is stated
-  in planned statements, whose proof is an open obligation of the module.
+  as its roots. For each root, a theorem listed in `theorems` states that
+  the function returns what the specification gives, for a write entry the
+  state of the copies after it, or its error in the same order, and that a
+  failure writes nothing of the ledger, for every input of its machine
+  widths, under the premises of the
+  [proof path](../../domains/scheduling/budget-ledger/proof.md), the
+  premises of time among them; the gate builds and audits them and runs the
+  registered mutants of the target, which the proofs reject. The
+  specification of the component and its statements are proved. No theorem
+  covers the write-back and the drop of the copies, `Ledger::commit` and
+  `Ledger::discard`, or the composition of the entries by their callers,
+  which are open obligations.
 - **Proofs, scheduler.** None: the scheduler has no specification and no
   target yet, and the statics, the masking and the init stack of `percpu`,
   the functions of `scheduling_rig`, the conversion of `timer` and the

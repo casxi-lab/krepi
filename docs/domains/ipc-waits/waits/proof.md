@@ -275,7 +275,7 @@ Estimates for the budget:
   proofs and its mutants, one part, measured against that budget when its
   obligations are registered, and split into parts if it exceeds it. The
   lane `waits` holds the modules of the statement side of the component, 16
-  modules of 6,786 lines, and its 4 proof modules, with the budget of
+  modules of 6,971 lines, and its 4 proof modules, with the budget of
   2,400 s; it imports the objects, capabilities, context, budget-ledger and
   IPC specifications. Its guards replay the three vectors of a property over
   every order in about 30 s of its build on a Darwin host, the largest

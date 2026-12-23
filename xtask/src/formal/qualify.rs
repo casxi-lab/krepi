@@ -1165,7 +1165,7 @@ mod tests {
             "unwrap-in-helper",
             "division-walk",
         ];
-        const NEW: [&str; 55] = [
+        const NEW: [&str; 58] = [
             "cfg-shape",
             "const-generic",
             "r1-function-item-value",
@@ -1219,6 +1219,9 @@ mod tests {
             "staged-plan-results",
             "record-in-words",
             "chained-plan-steps",
+            "sparse-copy-table",
+            "nested-class-field",
+            "source-in-record-update",
             "mut-table-lent-shared",
             "link-walk-with-mut-table",
         ];
@@ -1227,10 +1230,10 @@ mod tests {
         let names: Vec<&str> = cases.iter().map(|case| case.name.as_str()).collect();
         let frozen: Vec<&str> = KEPT.iter().chain(&NEW).copied().collect();
         assert_eq!(names, frozen);
-        assert_eq!(names.len(), 158);
+        assert_eq!(names.len(), 161);
         let unique: BTreeSet<&str> = frozen.iter().copied().collect();
-        assert_eq!(unique.len(), 158);
-        assert_eq!(units(&cases).len(), 161);
+        assert_eq!(unique.len(), 161);
+        assert_eq!(units(&cases).len(), 164);
     }
 
     /// The extraction of the captured `shape`, of the case `module`, with

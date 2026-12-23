@@ -12177,6 +12177,233 @@ pub mod chained_plan_steps {
     }
 }
 
+/// A table whose changed items lie in copies that a sparse index finds, as
+/// the budget ledger holds the records of a write set in progress: an array
+/// of bytes by slot number, each 0 or one more than the index of the copy of
+/// that slot, so that a read takes an element of one array, less one and
+/// widened to `usize`, as the index into another; and copies in a structure
+/// inside that of the table, so that a write assigns elements of arrays of
+/// a nested field. A read gives the copy of its slot, the item of the table
+/// or, beyond the table, a constant; a write replaces the copy of its slot,
+/// adds one, with its index plus one narrowed to `u8` in the sparse index,
+/// or, once the copies are full, writes the item of the table.
+pub mod sparse_copy_table {
+    /// The number of items of the table.
+    const ITEMS: usize = 8;
+    /// The number of copies.
+    const COPIES: usize = 3;
+
+    /// An item: an amount and a mark.
+    #[derive(Clone, Copy)]
+    pub struct Item {
+        pub amount: u64,
+        pub mark: u32,
+    }
+
+    /// The item of a slot beyond the table.
+    const EMPTY: Item = Item { amount: 0, mark: 0 };
+
+    /// The copies of the items that a write set changes, the first `len` of
+    /// `items` with the slot numbers in `slots`, found by slot number in
+    /// `at`.
+    pub struct Copies {
+        pub at: [u8; ITEMS],
+        pub slots: [u32; COPIES],
+        pub items: [Item; COPIES],
+        pub len: usize,
+    }
+
+    /// The items by slot number, with the copies over them.
+    pub struct Table {
+        pub items: [Item; ITEMS],
+        pub copies: Copies,
+    }
+
+    /// The item of `slot`: its copy, that of the table, or `EMPTY`.
+    pub fn item_at(table: &Table, slot: u32) -> Item {
+        let index = slot as usize;
+        if index >= ITEMS {
+            return EMPTY;
+        }
+        let at = table.copies.at[index];
+        if at == 0 {
+            table.items[index]
+        } else {
+            table.copies.items[(at - 1) as usize]
+        }
+    }
+
+    /// Writes `item` as the item of `slot`: into its copy, into a new copy,
+    /// or into the table when the copies are full; nothing beyond the table.
+    pub fn set_item(table: &mut Table, slot: u32, item: Item) {
+        let index = slot as usize;
+        if index >= ITEMS {
+            return;
+        }
+        let at = table.copies.at[index];
+        if at != 0 {
+            table.copies.items[(at - 1) as usize] = item;
+            return;
+        }
+        let len = table.copies.len;
+        if len < COPIES {
+            table.copies.slots[len] = slot;
+            table.copies.items[len] = item;
+            table.copies.at[index] = (len + 1) as u8;
+            table.copies.len = len + 1;
+        } else {
+            table.items[index] = item;
+        }
+    }
+}
+
+/// A write of the innermost field of three nested structures, chosen by an
+/// enumeration, as the budget ledger writes the class ledger of a class in
+/// its copies: a function by `&mut` whose `match` assigns a whole structure
+/// to another field in each arm, a read of the same field by the same
+/// enumeration, which takes the inner structure by value, and two writes of
+/// fields one level less deep, one after the other.
+pub mod nested_class_field {
+    /// The enumeration that chooses the field.
+    #[derive(Clone, Copy)]
+    pub enum Level {
+        High,
+        Middle,
+        Low,
+    }
+
+    /// The account of one level.
+    #[derive(Clone, Copy)]
+    pub struct Account {
+        pub spent: u64,
+        pub stamp: u64,
+    }
+
+    /// The account of each level.
+    #[derive(Clone, Copy)]
+    pub struct Accounts {
+        pub high: Account,
+        pub middle: Account,
+        pub low: Account,
+    }
+
+    /// The accounts in progress, with an amount and a flag beside them.
+    pub struct Copies {
+        pub accounts: Accounts,
+        pub left: u64,
+        pub closed: bool,
+    }
+
+    /// The copies in the structure that the callers hold.
+    pub struct Book {
+        pub epoch: u64,
+        pub copies: Copies,
+    }
+
+    /// Writes `account` as the account of `level`.
+    pub fn set_account(book: &mut Book, level: Level, account: Account) {
+        match level {
+            Level::High => book.copies.accounts.high = account,
+            Level::Middle => book.copies.accounts.middle = account,
+            Level::Low => book.copies.accounts.low = account,
+        }
+    }
+
+    /// The account of `level`.
+    pub fn account_at(book: &Book, level: Level) -> Account {
+        account_in(book.copies.accounts, level)
+    }
+
+    /// The account of `level` among the accounts.
+    fn account_in(accounts: Accounts, level: Level) -> Account {
+        match level {
+            Level::High => accounts.high,
+            Level::Middle => accounts.middle,
+            Level::Low => accounts.low,
+        }
+    }
+
+    /// Takes the amount and sets the flag.
+    pub fn close(book: &mut Book) {
+        book.copies.left = 0;
+        book.copies.closed = true;
+    }
+}
+
+/// An `Option` of a structure written inside a structure update, as the
+/// budget ledger lends a context and takes it back: a `Copy` record of an
+/// enumeration, a word and an `Option` of a reference with a depth, updated
+/// with `..record` to `Some` of a structure that holds a reference and a
+/// sum, beside an enumeration that a function gives from two fields of the
+/// same record, and updated again to `None` beside a field of the same
+/// record.
+pub mod source_in_record_update {
+    /// The levels of a record.
+    #[derive(Clone, Copy)]
+    pub enum Level {
+        High,
+        Low,
+    }
+
+    /// The reference of a thread.
+    #[derive(Clone, Copy)]
+    pub struct Reference {
+        pub slot: u32,
+        pub generation: u64,
+    }
+
+    /// The owner of a borrowed context and the number of loans from it.
+    #[derive(Clone, Copy)]
+    pub struct Source {
+        pub owner: Reference,
+        pub depth: u8,
+    }
+
+    /// The record of a thread.
+    #[derive(Clone, Copy)]
+    pub struct Record {
+        pub level: Level,
+        pub ceiling: Level,
+        pub spent: u64,
+        pub source: Option<Source>,
+        pub effective: Level,
+    }
+
+    /// The record of a borrower on the context of `owner`, one loan deeper
+    /// than `before`, for a lender that runs at `lender`.
+    pub fn lend(record: Record, owner: Reference, before: u8, lender: Level) -> Record {
+        Record {
+            source: Some(Source {
+                owner,
+                depth: before + 1,
+            }),
+            effective: raised(record.level, record.ceiling, lender),
+            ..record
+        }
+    }
+
+    /// The record without a source, at its own level.
+    pub fn withdraw(record: Record) -> Record {
+        Record {
+            source: None,
+            effective: record.level,
+            ..record
+        }
+    }
+
+    /// `High` for a record of that level, or for one with that ceiling and a
+    /// lender that runs at it; `Low` otherwise.
+    fn raised(level: Level, ceiling: Level, lender: Level) -> Level {
+        match level {
+            Level::High => Level::High,
+            Level::Low => match ceiling {
+                Level::High => lender,
+                Level::Low => Level::Low,
+            },
+        }
+    }
+}
+
 /// A table that a function holds by `&mut` and lends by `&` to others, as an
 /// entry of the IPC module holds the object table while each of its branches
 /// calls another entry that takes the table by `&`: `raise_or_clear` lends it

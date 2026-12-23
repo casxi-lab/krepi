@@ -25,8 +25,8 @@ on a count. The modules lie below
 [`verification/Krepi/Spec/BudgetLedger/`](../../../../verification/Krepi/Spec/BudgetLedger/)
 and import Lean core, the object table of the objects specification and the
 earlier modules of the component alone ([Dependencies](#dependencies)). The
-[proof path](proof.md) plans the proof of the code against this
-specification, as the planned target `budget-ledger`.
+[proof path](proof.md) gives the proof of the code against this
+specification, the formal target `budget-ledger`.
 
 This page describes the modules of the state machine: the classes, the
 platform parameters, the errors and the periods; the ledger of a CPU with

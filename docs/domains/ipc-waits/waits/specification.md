@@ -475,17 +475,18 @@ the slot of the thread of a party: on a state where the invariants hold,
 every queue holds exactly the threads that wait on it, so the thread that an
 entry takes from a queue waits, is live and is in the slot that its
 reference names. A result that a completion writes is stated where
-`validate` accepts the saved context.
+`validate` accepts the saved context, and where it refuses it, that the
+results stay as they were.
 
 | Property | States | Requirements | Contract |
 | --- | --- | --- | --- |
-| `OneResult` | A completion of a wait that is pending with its generation ends it with the results that the contract gives its outcome, records the pause of `Revoked`, gives the thread unless the outcome is `Revoked` or `Cancelled`, and clears only the registrations that it reports removed; one of a wait that has ended or has another generation changes nothing and gives none, and so does any completion with the same generation after either. The report of a wait on a wait set that `Revoked` ends has removed exactly the registered positions that the outcome names, and ready every other notification source whose word is not 0. `wait`, `sleep` and `wait_set_wait` begin a wait, with their deadline, exactly when they block; and a wait on a wait set whose deadline has not passed returns at once with exactly the removed and the ready positions that it finds, the registrations of the removed ones alone cleared, and blocks when it finds none. A step of any write entry leaves the results of a thread without a pending wait, or whose saved context `validate` refuses, and `cancel` those of every thread; a wait that is pending before the step and after it is the same wait, its entries changed by `deliver` alone; each wait that begins has the form of six registers and exactly the next generation of its thread; and a registration keeps its source until `wait_set_remove`, a report or a completion clears it | [WAIT-R01](requirements.md#wait-r01), [WAIT-R02](requirements.md#wait-r02), [WAIT-R06](requirements.md#wait-r06), [WAIT-R07](requirements.md#wait-r07) | [Wait records](contract.md#wait-records), [Wait sets](contract.md#wait-sets) |
-| `SingleWinner` | A step of any write entry ends at most one wait. A signal ends exactly the wait of the thread that it gives, the first of the direct queue of its notification or, when that is empty, the first of its waiter queue; `source_ready` gives its bound thread exactly when that waits on its wait set with the endpoint registered, whose report then has no position removed, and ready that of the endpoint and every notification source whose word is not 0, and ends no other wait; and each step keeps the order of the threads of both queues that keep waiting and puts at most one behind them, a thread whose wait has begun in the step | [WAIT-R08](requirements.md#wait-r08) | [Single winner](contract.md#single-winner) |
-| `ExpiryFirst` | After the expiry at `now` no thread has a pending wait whose deadline has passed: each has ended with `Timeout`, a sleep with success; every other thread has the wait that it had, and no word changes. At its own call a wait on a notification or on a wait set whose deadline has passed gives `Timeout`, and a sleep whose time has come success, each on the state as it was; a sleep until a later time blocks | [WAIT-R04](requirements.md#wait-r04), [WAIT-R05](requirements.md#wait-r05) | [Deadlines and sleep](contract.md#deadlines-and-sleep) |
-| `ExpiryOrdered` | The expiry gives the threads whose deadlines have passed in the order of the deadline table and leaves the others in theirs, so it ends within the thread capacity of transactions; and a wait with a deadline that begins joins the table after every wait whose deadline is not later and before every other | [WAIT-R04](requirements.md#wait-r04) | [Deadlines and sleep](contract.md#deadlines-and-sleep), [Determinism](contract.md#determinism) |
+| `OneResult` | A completion of a wait that is pending with its generation ends it with the results that the contract gives its outcome, records the pause of `Revoked`, gives the thread unless the outcome is `Revoked` or `Cancelled`, and clears only the registrations that it reports removed; one of a wait that has ended or has another generation changes nothing and gives none, and so does any completion with the same generation after either. `complete`, `source_ready`, `drain`, `revoked`, `unpause` and `cancel` have no error for a live reference. The report of a wait on a wait set that `Revoked` ends has removed exactly the registered positions that the outcome names, and ready every other notification source whose word is not 0. `wait`, `sleep` and `wait_set_wait` begin a wait, with their deadline, exactly when they block, and its record has the kind of the operation and, for `wait` alone, a source and one entry, the object and the entry that the lookup of the handle gives. `check_source` gives a source exactly for a position below `WAIT_SET_SOURCES` and a handle whose lookup, for a notification with WAIT or for an endpoint with RECEIVE, gives its object and its entry; `sources` gives exactly the registered endpoints that are live, each at its position; and a wait on a wait set whose deadline has not passed returns at once with exactly the removed and the ready positions that it finds, the registrations of the removed ones alone cleared, and blocks with every registration kept when it finds none. `wait_set_add` writes its source at its position alone, and `wait_set_remove` clears its position alone. A step of any write entry leaves the results of a thread without a pending wait, or whose saved context `validate` refuses, and `cancel` those of every thread; a wait that is pending before the step and after it is the same wait, its entries changed by `deliver` alone; each wait that begins has the form of six registers and exactly the next generation of its thread; and no other entry but a completion and a drain changes the source of a registration | [WAIT-R01](requirements.md#wait-r01), [WAIT-R02](requirements.md#wait-r02), [WAIT-R06](requirements.md#wait-r06), [WAIT-R07](requirements.md#wait-r07) | [Wait records](contract.md#wait-records), [Wait sets](contract.md#wait-sets), [Errors](contract.md#errors) |
+| `SingleWinner` | A step of any write entry ends at most one wait. A signal ends exactly the wait of the thread that it gives by its live reference, the first of the direct queue of its notification or, when that is empty, the first of its waiter queue; `source_ready` gives its bound thread exactly when that waits on its wait set with the endpoint registered, and none otherwise; the report of the thread then has no position removed, and ready that of the endpoint and every notification source whose word is not 0, and no other wait ends; and each step keeps the order of the threads of both queues that keep waiting and puts at most one behind them, a thread whose wait has begun in the step | [WAIT-R08](requirements.md#wait-r08) | [Single winner](contract.md#single-winner) |
+| `ExpiryFirst` | After the expiry at `now` no thread has a pending wait whose deadline has passed: each has ended with `Timeout`, a sleep with success, and its thread keeps its registrations; every other thread has the wait that it had, and no word changes. At its own call a wait on a notification or on a wait set whose deadline has passed gives `Timeout`, and a sleep whose time has come success, each on the state as it was; a sleep until a later time blocks | [WAIT-R04](requirements.md#wait-r04), [WAIT-R05](requirements.md#wait-r05) | [Deadlines and sleep](contract.md#deadlines-and-sleep) |
+| `ExpiryOrdered` | `first_deadline` gives the first wait of the deadline table, with the live reference of its thread, its generation, its deadline and its kind, and none for an empty table; the expiry gives the threads whose deadlines have passed, by their live references, in the order of the table and leaves the others in theirs, so it ends within the thread capacity of transactions; and a wait with a deadline that begins joins the table after every wait whose deadline is not later and before every other | [WAIT-R04](requirements.md#wait-r04) | [Deadlines and sleep](contract.md#deadlines-and-sleep), [Determinism](contract.md#determinism) |
 | `BitsDeliveredOnce` | A signal ORs its bits into the word and leaves them there, unless a direct waiter gets the whole word, which becomes 0; without one, the first wait-set waiter gets a report with no position removed and ready the position of the notification and every other notification source whose word is not 0. A wait that finds a word that is not 0 gives the whole word, which becomes 0; one whose deadline has passed times out and one on the word 0 blocks, and both leave it; and no other write entry changes any word, so every bit is in the word until one wait takes it | [WAIT-R03](requirements.md#wait-r03), [WAIT-R07](requirements.md#wait-r07) | [Notifications](contract.md#notifications), [Wait sets](contract.md#wait-sets) |
-| `DrainInOrder` | A drain of a notification gives the first thread of its waiter queue and leaves the rest, a direct waiter with `PeerClosed` and a wait-set waiter with that position alone reported removed and cleared, and every other notification source whose word is not 0 ready, so at most the thread capacity of drains end every wait on it in the order of the queue; one that gives none changes nothing. A drain of an endpoint gives its bound thread, with the report of the position of the endpoint in the same way, exactly when it waits on its wait set with the endpoint registered; and a second one gives none | [WAIT-R11](requirements.md#wait-r11) | [Revocation and release](contract.md#revocation-and-release) |
-| `PausesNamed` | `revoked` gives none only when no entry of the pending wait, of whichever kind it is, lies in the subtree of the target; a wait that it names goes through the entry that it gives, the first in the subtree, with exactly the positions of a wait set whose entries lie in it, and a completion with that outcome pauses its thread with that entry and gives none; a step of any write entry sets a pause only by a completion with `Revoked` and that entry, and ends one only by an `unpause` that names its entry or by a `cancel` of its thread, which leaves it no pause and no wait of this page | [WAIT-R09](requirements.md#wait-r09), [WAIT-R10](requirements.md#wait-r10) | [Cancellation](contract.md#cancellation), [Revocation and release](contract.md#revocation-and-release) |
+| `DrainInOrder` | A drain of a notification gives the first thread of its waiter queue, by its live reference, and leaves the rest, a direct waiter with `PeerClosed`, which keeps its registrations, and a wait-set waiter with that position alone reported removed and cleared, and every other notification source whose word is not 0 ready, so at most the thread capacity of drains end every wait on it in the order of the queue; one that gives none changes nothing. A drain of an endpoint gives its bound thread, with the report of the position of the endpoint in the same way, exactly when it is live and waits on its wait set with the endpoint registered, and otherwise gives none and changes nothing; and a second one gives none | [WAIT-R11](requirements.md#wait-r11) | [Revocation and release](contract.md#revocation-and-release) |
+| `PausesNamed` | `revoked` gives none only when no entry of the pending wait, of whichever kind it is, lies in the subtree of the target; a wait that it names goes through the entry that it gives, the first in the subtree of the entries of its record and then of its registrations by position, with exactly the positions of a wait set whose entries lie in it, and a completion with `Revoked`, that entry and those positions pauses its thread with that entry and gives none; a step of any write entry sets a pause only when it is a `complete` with `Revoked` and that entry, which gives no thread, and ends one only by an `unpause` that names its entry or by a `cancel` of its thread, which leaves it no pause and no wait of this page | [WAIT-R09](requirements.md#wait-r09), [WAIT-R10](requirements.md#wait-r10) | [Cancellation](contract.md#cancellation), [Revocation and release](contract.md#revocation-and-release) |
 | `WritesWithinKeys` | Each write entry that succeeds leaves every item outside the keys of its write set as it was (`State.SameOutside`) | [WAIT-R13](requirements.md#wait-r13) | [Check and execute](contract.md#check-and-execute) |
 
 That a failure changes nothing holds in the specification by the type of a
@@ -560,7 +561,7 @@ hold.
 | --- | --- | --- | --- |
 | [WAIT-R01](requirements.md#wait-r01) | Accepted: `CompletionsAccepted` | T's wait on N with the deadline 10, ended by a signal of 1, by the expiry at 10, by the release of N and by the kill of T; T0's queued call that transfers its capability to N3, which is released before T1 receives | The bits 1, `Timeout`, `PeerClosed` and no result, T ready but for the kill; the call ends with `StaleReference` and T1 waits |
 | [WAIT-R01](requirements.md#wait-r01) | Rejected: `CompletionsRejected` | A completion of the first generation after each of the four ends, and while T's next wait is pending | None, and the state as it was |
-| [WAIT-R02](requirements.md#wait-r02) | Accepted: `GenerationsAccepted` | T's wait with the generation $2^{64} - 1$, a signal of 1, a signal of 2 and T's next wait; T's wait, sleep and wait on a wait set from the fixture | The wait blocks and gets the bits 1, and the next one returns at once with the bits 2 and takes no generation; the three records at the generation 1, with their source, entries, deadline and form, alone in their queues |
+| [WAIT-R02](requirements.md#wait-r02) | Accepted: `GenerationsAccepted` | T's wait with the generation $2^{64} - 1$, a signal of 1, a signal of 2 and T's next wait; T's sleep, wait on a wait set and call with that last generation; T's wait, sleep and wait on a wait set from the fixture | The wait blocks and gets the bits 1, and the next one returns at once with the bits 2 and takes no generation; the three block with it; the three records at the generation 1, with their source, entries, deadline and form, alone in their queues |
 | [WAIT-R02](requirements.md#wait-r02) | Rejected: `GenerationsRejected` | After the generation $2^{64} - 1$, a wait, a sleep, a wait on a wait set and the beginning of a call | `GenerationExhausted` four times |
 | [WAIT-R03](requirements.md#wait-r03) | Accepted: `SignalsAccepted` | The signals 1, 1, 4 and $2^{63}$ before a wait; a signal of 2 after a wait that blocked; a signal of 8 after a completed wait, then a wait | The bits $2^{63} + 5$ and the word 0; the bits 2; the first result stays and the next wait takes the bits 8 |
 | [WAIT-R03](requirements.md#wait-r03) | Rejected: `SignalsRejected` | On the word 1, a signal of the bits 0, a signal through a capability with WAIT alone and a wait through one with SIGNAL alone | `InvalidBits` and `PermissionDenied` twice; the word stays 1 |
@@ -568,9 +569,9 @@ hold.
 | [WAIT-R04](requirements.md#wait-r04) | Rejected: `DeadlinesRejected` | T's wait at 6 with the deadline 6 on the word 1 | `Timeout` at once, the word 1 and no wait begun |
 | [WAIT-R05](requirements.md#wait-r05) | Accepted: `SleepsAccepted` | T's sleep until 6 at 5, with the expiry at 5 and at 6 | It blocks, still at 5, and ends with success at 6, T ready |
 | [WAIT-R05](requirements.md#wait-r05) | Rejected: `SleepsRejected` | T's sleeps until 0, 4 and 5 at 5 | Success at once, and no wait begun |
-| [WAIT-R06](requirements.md#wait-r06) | Accepted: `RegistrationsAccepted` | U's registration of N2 and of E, each at each position; both, with a wait on the wait set that a signal ends, and with the removal of one | Each at its position; both stay across the wait, and the removal leaves the other |
-| [WAIT-R06](requirements.md#wait-r06) | Rejected: `RegistrationsRejected` | An addition and a removal at the position 4; N2 at a second position through another capability; at the position of N2, N2 itself and E; the removal at a free one; T's registration of E, bound to U | `InvalidPosition` twice, `DuplicateSource`, `PositionOccupied` twice, `PositionEmpty` and `NotReceiver` |
-| [WAIT-R07](requirements.md#wait-r07) | Accepted: `ReportsAccepted` | T0's wait set of N0, E0 and, at position 3, N3: with N3 released and N0 signalled before the wait; with a call queued on E0; with N3 released during the wait; with a signal of 4 during it, then a wait on N0; and with E0 released before the wait. T0's wait set of N0 and, at position 1, N1 through a copy of a capability whose revocation is pending | Position 0 ready and 3 removed and cleared, the word kept, and at the next wait 0 alone; 1 ready; 3 removed; 0 ready, and then the bits 4; no endpoint from `sources`, and 1 removed and alone cleared; 1 removed |
+| [WAIT-R06](requirements.md#wait-r06) | Accepted: `RegistrationsAccepted` | U's registration of N2 and of E, each at each position; both, with a wait on the wait set that a signal ends, and with the removal of one; a removal at each position | Each at its position; both stay across the wait, and the removal leaves the other; no registration is left |
+| [WAIT-R06](requirements.md#wait-r06) | Rejected: `RegistrationsRejected` | An addition and a removal at the position 4; N2 at a second position through another capability; at the position of N2, N2 itself and E; the removal at a free one; T's registration of E, bound to U; U's of E through a capability with SEND alone and of N2 through one with SIGNAL alone | `InvalidPosition` twice, `DuplicateSource`, `PositionOccupied` twice, `PositionEmpty`, `NotReceiver` and `PermissionDenied` twice |
+| [WAIT-R07](requirements.md#wait-r07) | Accepted: `ReportsAccepted` | T0's wait set of N0, E0 and, at position 3, N3: with N3 released and N0 signalled before the wait; with a call queued on E0; with N3 released during the wait; with a signal of 4 during it, then a wait on N0; and with E0 released before the wait. T0's wait set of N0 and, at position 1, N1 through a copy of a capability whose revocation is pending, and through a capability of its own that it has closed | Position 0 ready and 3 removed and cleared, the word kept, and at the next wait 0 alone; 1 ready; 3 removed; 0 ready, and then the bits 4; no endpoint from `sources`, and 1 removed and alone cleared; 1 removed twice |
 | [WAIT-R07](requirements.md#wait-r07) | Rejected: `ReportsRejected` | A wait on a wait set without a registration; one whose deadline has passed when it is made, and one whose deadline passes while it blocks | `EmptyWaitSet`; `Timeout` twice, with no report and the registrations as they were |
 | [WAIT-R08](requirements.md#wait-r08) | Accepted: `WinnersAccepted` | Three signals of N3, on which T0 waits through its wait set from 1, T2 from 2 and T1 from 3 directly; T3's call to E0 while T0 waits on its wait set | T2, T1 and then T0, whose report keeps the word 4; T0 with position 1 ready, and the call queued |
 | [WAIT-R08](requirements.md#wait-r08) | Rejected: `WinnersRejected` | The other waiters after the first of these signals; T3's call to E0 while T0 waits on N0 | T0 and T1 keep waiting in their order, without a result, and the word is 0; T0 keeps waiting |
@@ -594,7 +595,8 @@ of the 17 functions of the entry table, one input on which it succeeds, with
 the values that it gives (`<function>Ok`); and for each error that the
 contract gives a function, one input on which it fails with that error
 (`<function><Error>`), 59 in all: 11 of `signal`, 9 with a handle and 2 with
-a reference, 9 of `wait`, 1 of `sleep`, 9 of `check_source`, 3 of
+a reference, 9 of `wait`, 1 of `sleep`, 9 of `check_source`, those that
+depend on the capability with one of each kind of source, 3 of
 `wait_set_add`, 2 of `wait_set_remove`, 2 of `wait_set_wait`, 6 of `begin`,
 whose `InvalidState` has one for each of its three reasons, 3 of `deliver`,
 3 of `drain`, and 2 of each of `complete`, `source_ready`, `revoked`,
@@ -628,19 +630,38 @@ queued call, of both drains and of a revocation names beside its own
 position, while the drain of that notification itself reports it removed and
 not ready (`reportNamesOtherReady`).
 
+Some witnesses of a success give the forms of its effect as well: a
+completion with the values of a call, with the error of a refused delivery,
+which gives the thread, and with `Cancelled`, which gives none
+(`completeOk`); a drain that ends the direct wait of a thread with a wait set
+and keeps its registrations (`drainOk`); the thread that a signal and a drain
+give, by its reference when its slot is at generation 2 (`signalOk`,
+`drainOk`); the endpoints of a wait set at each position that holds one, also
+while the capability of one fails its lookup (`sourcesOk`); a wait through a
+capability of generation 2, whose entry the record has (`waitOk`), and one on
+a wait set registered through it, whose lookup finds it again; a wait on a
+wait set with an endpoint alone (`waitSetWaitOk`); the first wait of the
+deadline table, of each kind (`firstDeadlineOk`); and a revocation whose
+subtree holds both entries of a call, which names the first, and one that
+goes through no entry of a wait, which names none (`revokedOk`).
+
 The inputs are a state of four threads A to D with their processes, two
 notifications and an endpoint bound to A, and states that entries of this
 component make from it; every caller is a thread with its own process, as
 the dispatch of its system calls passes it. Some inputs change one of these
 states into one that no sequence of entries makes but that the entries take:
 a generation of $2^{64} - 1$, a saved context that `validate` refuses, a
-capability marked for revocation or the source of a pending move, and a
-released notification or endpoint.
+capability marked for revocation, the source of a pending move, of
+generation 2 or with SEND alone, a thread slot of generation 2, a released
+notification or endpoint, a wait set with one endpoint at two positions, a
+call whose two entries are copies of one capability, and the record of a
+call with another kind.
 
 The 2 theorems at the end of `Tokens.lean`, in
 `Krepi.Spec.Waits.TokenWitnesses`, show that with the tokens of the
 executing CPU each of the ten transactions is the entry itself, on every
-state and input, and that without a token none that names one is enabled.
+state and input, and that without a token none is enabled on an input on
+which it reads or writes a word or a queue.
 The 2 at the end of `Align.lean`, in `Krepi.Spec.Waits.Align`, show the
 registration of an endpoint by its bound thread through `State.addSource`,
 and that another thread with RECEIVE is refused with `NotReceiver`, also
@@ -856,7 +877,7 @@ The rules of the contract and the definitions that state them:
 | [Single winner](contract.md#single-winner) | `State.winner`, `State.append`, `State.leaveQueues`, `State.sourceReady`; `State.WaiterQueuesLinked`, `State.DirectQueuesLinked`, `SingleWinner` |
 | [Cancellation](contract.md#cancellation) | `State.cancel`; `PausesNamed` |
 | [Revocation and release](contract.md#revocation-and-release) | `State.revoked`, `Revocation.outcome`, `State.unpause`, `State.drain`; `State.PausesSettled`, `PausesNamed`, `DrainInOrder` |
-| [Errors](contract.md#errors) | `WaitsError` with `ofCapability` and `ofObject`; the order of each entry is that of its definition; the order witnesses |
+| [Errors](contract.md#errors) | `WaitsError` with `ofCapability` and `ofObject`; the order of each entry is that of its definition; the order witnesses; `OneResult` for the totality |
 | [Check and execute](contract.md#check-and-execute) | Each entry checks every rule before it returns a state; `Key`, the key lists of the entries and `State.SameOutside`; `WritesWithinKeys` |
 | [Work bounds](contract.md#work-bounds) | `WAIT_SET_SOURCES`, the fuel of the queues and of the expiry; `SingleWinner`, `ExpiryOrdered`, `DrainInOrder` |
 | [Determinism](contract.md#determinism) | Every definition is a function of its arguments, the time and the answers of `ipc::has_call` among them; the order of the queues, of the expiry and of a drain |
@@ -894,8 +915,9 @@ time and performance of the requirements, which has no ID.
 gives none otherwise, with the write of the result by `State.endWait`, the
 one definition through which `complete`, `signal`, `source_ready`, `drain`
 and `cancel` end a wait. A thread has one wait record, so one pending wait.
-`OneResult` states that a later completion changes nothing and that every
-other pending wait stays the same wait, and `WritesWithinKeys` that a
+`OneResult` states that a completion gives its thread unless its outcome is
+`Revoked` or `Cancelled`, that a later completion changes nothing and that
+every other pending wait stays the same wait, and `WritesWithinKeys` that a
 completion writes only its thread and the neighbours in its queues. That the
 thread begins its wait while it runs is the premise `State.PartyRuns` for
 the entries of this page, and that the thread that an entry gives is made
@@ -926,10 +948,11 @@ the whole word.
 the order of the deadline table, which `State.placeOf` keeps, and the
 composition `State.expire`. `ExpiryFirst` states that no wait whose deadline
 has passed is pending after it, so that an event at the same time finds
-none, and that no word changes; `ExpiryOrdered` states its order and that of
-the table. A sleep whose time has come ends with success. That the dispatch
-makes the expiry before each operation, and ends a wait of the IPC component
-through `ipc::settle`, is the composition
+none, and that no word changes; `ExpiryOrdered` states what `first_deadline`
+gives, the order of the expiry and that of the table. A sleep whose time has
+come ends with success. That the dispatch makes the expiry before each
+operation, and ends a wait of the IPC component through `ipc::settle`, is the
+composition
 ([not proved](proof.md#not-proved)).
 
 ### WAIT-R05
@@ -944,7 +967,14 @@ and that a sleep until a later time blocks.
 [WAIT-R06](requirements.md#wait-r06), registrations of a wait set, is
 `State.checkSource`, `State.waitSetAdd` and `State.waitSetRemove`, and for
 an endpoint the composition `State.addSource` with `ipc::check_receiver`.
-`OneResult` states that a registration keeps its source until it is removed
+`OneResult` states that `check_source` gives exactly the notifications that
+the caller holds with WAIT and the endpoints that it holds with RECEIVE, for a
+position within the limit; that an addition writes and a removal clears its
+position alone, that a wait on the wait set that blocks keeps every
+registration and one that returns at once clears those that it reports
+removed, and that no other entry but a completion and a drain changes one; and
+`OneResult` and `DrainInOrder` state that these two clear exactly the positions
+that they report removed. So a registration keeps its source until it is removed
 or reported removed. None of the 93 vectors registers a source: the
 witnesses and the tests cover the refusals, that of the object that the
 position itself registers among them, and both kinds at every position.
@@ -957,15 +987,14 @@ once with a report that names a position, and `State.reportOf`, the report
 of a completion. `OneResult` states that the call returns at once with
 exactly the positions whose lookup fails removed, their registrations alone
 cleared, and exactly the others with pending bits or a queued call ready,
-and blocks when there is no such position. The report of a completion is
+and blocks when there is no such position; and that `sources` gives exactly
+the registered endpoints that are live. The report of a completion is
 exact in the same way, the position of its event with every other
 notification source whose word is not 0 ready: `BitsDeliveredOnce` states it
 of a signal, `SingleWinner` of `source_ready`, `DrainInOrder` of a drain and
 `OneResult` of a completion with `Revoked`. `BitsDeliveredOnce` states that
-a report consumes no bit. That `sources` gives no endpoint that has been
-released is in the witnesses and in `ReportsAccepted`; no property reads
-that entry. The answers of `ipc::has_call` are an argument, quantified over
-every value.
+a report consumes no bit. The answers of `ipc::has_call` are an argument,
+quantified over every value.
 
 ### WAIT-R08
 
@@ -1004,11 +1033,12 @@ of the dispatch and the capabilities component
 `DrainInOrder` states that the drains of a notification end its waits in the
 order of its waiter queue, which `SingleWinner` states to be the order in
 which they began, until none is left, and that a drain of an endpoint ends
-the wait of its bound thread exactly when that waits on its wait set with
-the endpoint registered. The position of the object is reported removed, and
-its registration alone cleared. The release itself, its order after
-the drains and the premise that no thread waits on an object at its last
-capability are the composition ([not proved](proof.md#not-proved)).
+the wait of its bound thread exactly when that is live and waits on its wait
+set with the endpoint registered. A wait set has the position of the object
+reported removed and its registration alone cleared, and a direct waiter
+keeps its registrations. The release itself, its order after the drains and
+the premise that no thread waits on an object at its last capability are the
+composition ([not proved](proof.md#not-proved)).
 
 ### WAIT-R12
 

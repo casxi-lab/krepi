@@ -24,16 +24,15 @@ The registries `verification/targets.json`, `verification/models.json` and
 ([waivers](#waivers)). Eight specifications are registered: those of the
 device-tree, page-tables, objects, context, budget-ledger, capabilities and
 ipc components, with their statements, all proved, and that of the waits
-component, with its planned statements. The last four each have a planned
-target, `budget-ledger`, `capabilities`, `ipc` and `waits`: the code of the
-first two exists and their targets extract it, planned statements state the
-refinement of the first, and the roots of `ipc` and 13 of the 17 roots of
+component, with its planned statements. The last three each have a planned
+target, `capabilities`, `ipc` and `waits`: the code of the first exists and
+its target extracts it, and the roots of `ipc` and 13 of the 17 roots of
 `waits` do not exist yet
 ([specifications](#specifications)). The planned target
 `address-space` extracts the code of the address-space component, which
-has no specification yet. Four formal targets, `fdt`, `page-tables`,
-`objects` and `context`, refine the code of the first four components
-against theirs
+has no specification yet. Five formal targets, `fdt`, `page-tables`,
+`objects`, `context` and `budget-ledger`, refine the code of the first
+five components against theirs
 ([proof targets](#proof-targets)); no model, library axiom, trusted item
 or waiver is registered. The pinned tools exist: the tool manifest
 `verification/toolchain.json`, the reviewed Aeneas patch, the recipe of
@@ -46,21 +45,19 @@ the gate inputs, exports them, applies their rules, runs its phases and
 writes a receipt. Its phases are the [qualification](#qualification) of
 the tools on the code shapes of the qualification crate, with the three
 proofs about them; the extraction of the [proof targets](#proof-targets),
-the four formal targets of the kernel; the [base round](#base-round), which
+the five formal targets of the kernel; the [base round](#base-round), which
 builds, audits and replays krepi's own Lean, divided between the
 qualification job and the [lanes](#lanes): the qualification proofs and
 the definitions that they use, the specifications of the device tree,
-of the page tables, of the object table and of the context with their
-properties, their tests, the theorems that witness them and the
-refinement proofs of the four targets, the specifications of the budget
-ledger, of the capability tables and of the IPC component with their
-properties, their tests, their witnesses and the proofs of their
-statements, the refinement statements of the budget ledger, and the
+of the page tables, of the object table, of the context and of the budget
+ledger with their properties, their tests, the theorems that witness them
+and the refinement proofs of the five targets, the specifications of the
+capability tables and of the IPC component with their properties, their
+tests, their witnesses and the proofs of their statements, and the
 specification of the waits component with its properties, its tests and its
-witnesses; the planned theorems of the last two are built but not audited;
-and the targets, which build and
-audit the proofs of
-each target in a stage of its own and then build each of its registered
+witnesses, whose planned theorems are built but not audited; and the
+targets, which build and audit the proofs of each target in a stage of its
+own and then build each of its registered
 [mutants](#mutants) in a stage of its own, which its proofs must reject.
 On a pull request, a first phase
 records the [guard](#guard), which `cargo xtask formal guard` runs on its
@@ -92,12 +89,12 @@ both, the second in the pinned image ([vectors in CI](#vectors-in-ci)).
 ([commands](#commands)). A weekly toolchain canary runs the gate with the
 tools of Aeneas main through the steps of `cargo xtask formal canary` and
 records what they would break ([toolchain canary](#toolchain-canary)). The
-four targets prove that the code of the device-tree, page-tables, objects
-and context components refines their specifications, under the premises
-of their proof paths. The cases taken from the CAS project expect what the
-pinned tools give; for 27 of them this differs from the expectation
-recorded with the earlier Charon and Aeneas, and each such change is
-explained
+five targets prove that the code of the device-tree, page-tables, objects,
+context and budget-ledger components refines their specifications, under
+the premises of their proof paths. The cases taken from the CAS project
+expect what the pinned tools give; for 27 of them this differs from the
+expectation recorded with the earlier Charon and Aeneas, and each such
+change is explained
 ([qualification](#qualification)). CI runs the gate in the pinned image
 when the label `full-check` is added to a pull request to `main` whose
 change affects it, on a manual run of `main` and once a week, as the
@@ -110,7 +107,7 @@ job](#ci-job)). Everything else on this page is planned: further
 specifications and targets and the other commands of `cargo xtask formal`.
 They are set up by porting the tooling of the CAS project and the
 prototype tree, and this page changes with them. Of the kernel, only the
-code of those four components is proved; the rest is open obligations
+code of those five components is proved; the rest is open obligations
 ([legacy inventory and admission](#legacy-inventory-and-admission)).
 
 Proofs of the prototype are proofs about that code.
@@ -168,7 +165,7 @@ never moved into the trusted boundary to close a gap.
 | `verification/open.json` | The open obligations of the production code, generated from the `Open obligations` tables of the contracts of the components ([legacy inventory and admission](#legacy-inventory-and-admission)) | Present |
 | `verification/qualification/` | A small crate of code shapes and their expected tool outcomes (`cases.json`) | Present |
 | `verification/qualification/calibration/` | The [calibration target](#calibration-target): a workspace with a root package and a member, its Lake project with its statements and proofs, its registries, shard plan and lanes, and the lists of survivors of its source mutants in `mutants/` | Present |
-| `verification/mutants/` | The list of survivors of the source mutants of each target that has one, `<target>.json` ([source mutants and survivors](#source-mutants-and-survivors)) | Present for `fdt`, `page-tables`, `objects` and `context` |
+| `verification/mutants/` | The list of survivors of the source mutants of each target that has one, `<target>.json` ([source mutants and survivors](#source-mutants-and-survivors)) | Present for `fdt`, `page-tables`, `objects`, `context` and `budget-ledger` |
 | `verification/vectors/` | The frozen test vectors of the components whose contracts name them, one file for each component ([test vectors](#test-vectors)) | Present |
 | `verification/drt/` | The corpus of the differential random tests of each component that has them, `<component>/corpus.txt`: short sequences cut from seeds, each of which keeps an answer, a negative, a difference or a mutant that it shows ([corpus](#corpus)) | Present for `objects` |
 | `xtask/src/formal/` | The commands of `cargo xtask formal` | `toolchain-check`, `run`, `guard`, `check`, `mutants`, `vectors`, `drt`, `canary`, `impact`, `merge` and `receipt` present, the others planned |
@@ -1047,18 +1044,19 @@ measured: `qualification`, `lane/<name>` for a lane of the
 each named as its receipt names its part. It is written by hand from the
 receipts of runs on a standard `ubuntu-24.04-arm` runner, never by a run.
 The entries are those of the runs that measured the parts. Those of
-`verification/shards.json` for `qualification`, the six lanes and the
-part of `context` come from one manual run of the gate in three attempts,
-at the one commit of a measuring branch that gave the part of `context` a
-budget of 3,300 s, the shard limit, and let the gate run by hand on a
-branch other than `main`: `qualification` from the first attempt, whose
-source mutants read its receipt, and each lane and the part from the
-attempt in which it took the most seconds, the first, the second or the
-third. The part of `objects` comes from an earlier manual run of the gate
-in three attempts, at the one commit of a measuring branch that gave the
-part of `objects` a budget of 3,300 s, the shard limit, and let the gate
+`verification/shards.json` for `qualification`, the seven lanes and the
+part of `budget-ledger` come from one manual run of the gate in three
+attempts, at the one commit of a measuring branch that gave the part of
+`budget-ledger` a budget of 3,300 s, the shard limit, and let the gate run
+by hand on a branch other than `main`: `qualification` from the first
+attempt, whose source mutants read its receipt, and each lane and the part
+from the attempt in which it took the most seconds, the second or the
+third. The part of `context` and that of `objects` each come from an
+earlier manual run of the gate in three attempts, at the one commit of a
+measuring branch that gave that part a budget of 3,300 s and let the gate
 run by hand on a branch other than `main`, from the attempt in which it
-took the most seconds, the third. The two parts of each of the targets
+took the most seconds, the second for `context` and the third for
+`objects`. The two parts of each of the targets
 `fdt` and `page-tables` come from three earlier whole runs of the gate by
 hand at the one commit of a measuring branch that gave each of those
 parts a budget of 3,300 s, each from the run in which it took the most
@@ -4994,12 +4992,16 @@ of `u128` elements in a structure (`u128-array-element`), a structure
 aligned to 16 bytes (`align-attribute`), the frame of a saved context in
 the C layout, built, read and written by constant index
 (`saved-context-frame`), and a check by `?` before writes by constant
-index (`try-then-indexed-writes`), and that of the budget ledger: a count
+index (`try-then-indexed-writes`), and those of the budget ledger: a count
 scaled by a rate in `u128` and narrowed after a comparison
-(`u128-scaled-conversion`), and those of the capability tables: the walk of
-links between the entries of several tables on their shared slice
-(`link-walk-through-tables`), a loop that holds the table itself by `&`,
-which the tools reject (`shared-table-loop`), a plan and the results of its
+(`u128-scaled-conversion`), copies of the items of a table found by a sparse
+array of indices (`sparse-copy-table`), a write of a field three structures
+deep chosen by an enumeration (`nested-class-field`) and a structure update
+that writes an `Option` of a structure (`source-in-record-update`), and
+those of the capability tables: the walk of links between the entries of
+several tables on their shared slice (`link-walk-through-tables`), a loop
+that holds the table itself by `&`, which the tools reject
+(`shared-table-loop`), a plan and the results of its
 staged keys in the place of branches (`staged-plan-results`), a record
 packed into the words of its storage (`record-in-words`) and the calls of a
 method for the places of a plan, written out in place of a loop, with the
@@ -5130,14 +5132,14 @@ in a checkout are not evidence; only a run of the gate produces receipts.
 
 ## Limitations
 
-- Four formal targets are registered, those of the device-tree,
-  page-tables, objects and context components; the rest of the kernel, its
-  boot and board code, its assembly and its `unsafe` sites among it, is
-  unverified and listed as open obligations. The targets of the
+- Five formal targets are registered, those of the device-tree,
+  page-tables, objects, context and budget-ledger components; the rest of
+  the kernel, its boot and board code, its assembly and its `unsafe` sites
+  among it, is unverified and listed as open obligations. The targets of the
   device-tree and page-tables components are connected by a premise of
   page-tables on the boot memory maps that the fdt entries build, which the
-  gate does not check yet; the targets of the objects and context
-  components each form a cluster alone.
+  gate does not check yet; the targets of the objects, context and
+  budget-ledger components each form a cluster alone.
 - Proofs cover only registered targets. Code outside them, including code
   ported from the legacy tree, is unverified until a target proves it.
 - Sequential refinement does not cover concurrency, weak memory, `unsafe`
