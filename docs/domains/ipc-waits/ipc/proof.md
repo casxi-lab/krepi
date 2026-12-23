@@ -203,14 +203,14 @@ apart, `Tables::check_source`, `Tables::check_depth` and
 `Tables::check_slot`; and of the
 [budget-ledger](../../scheduling/budget-ledger/proof.md) component,
 `ledger::lend`, `ledger::withdraw`, `ledger::check_loan_depth` and, through
-the scheduler's charges, `ledger::charge_if`. It proves them on its own
-generated types and for every input under the premises of their proof
-paths, and lists them in its `proves`, with the functions that they reach
-in turn, as the capabilities target plans and the budget-ledger target does
-for the functions of the objects component that they reach, so it depends on
-no theorem of those targets. It proves them again but for the four checks
-and `charge_if`, which no root of those targets reaches and which the
-contracts of the two components list for this one
+the scheduler, `ledger::available` and `ledger::charge_if`. It proves them
+on its own generated types and for every input under the premises of their
+proof paths, and lists them in its `proves`, with the functions that they
+reach in turn, as the capabilities target plans and the budget-ledger target
+does for the functions of the objects component that they reach, so it
+depends on no theorem of those targets. It proves them again but for the
+four checks and `charge_if`, which no root of those targets reaches and
+which the contracts of the two components list for this one
 ([capabilities](../../objects-capabilities/capabilities/contract.md#open-obligations),
 [budget ledger](../../scheduling/budget-ledger/contract.md#open-obligations)).
 Which lemmas of their proof sides its proof modules may import,
@@ -340,18 +340,18 @@ call, `waits::begin`, `waits::deliver`, `waits::complete`,
 `waits::source_ready`, `scheduler::block`, `scheduler::enqueue` and
 `scheduler::requeue`, are reached by the extraction and not proved by this
 target: the specification writes them on a local abstraction of the states
-of those components ([local abstraction](specification.md#local-abstraction)),
-which no specification of theirs states yet. They are functions of the
-crate, not external items, so they are never `unconstrained`: they are
-listed in the `unclosed` of the target, translated, and the refinement
-theorems of the roots take as a premise that each acts on the projection
-of those states as its function on the local abstraction does
-([premises](#premises)). Where the translation of one of them reaches what
-the extraction cannot translate, such as the deadline table or the run
-queues, the registration of the obligations cuts it instead, with its
-source and its reason, still in `unclosed`; such a cut is a cut point of
-the boundary, which the guard reviews (`registry-opaque-added`) and this
-page then lists. The other functions of the module `waits` that the entries
+of those components ([local abstraction](specification.md#local-abstraction)).
+They are functions of the crate, not external items, so they are never
+`unconstrained`: they are listed in the `unclosed` of the target,
+translated, and the refinement theorems of the roots take as a premise that
+each acts on the projection of those states as its function on the local
+abstraction does ([premises](#premises)). Where the translation of one of
+them reaches what the extraction cannot translate, such as the deadline
+table or the run queues, the registration of the obligations cuts it
+instead, with its source and its reason, still in `unclosed`; such a cut is
+a cut point of the boundary, which the guard reviews
+(`registry-opaque-added`) and this page then lists.
+The other functions of the module `waits` that the entries
 call are the reads of a wait and of its queue links, `Waits::waiting` and
 `Waits::queue`, the write of these links, `WaitCopies::set_queue`, and, at
 the end of a queued call that a receive refuses, the write-back of the
@@ -361,15 +361,16 @@ in its `proves`, with the functions that they reach. The write of the
 results of that call, `Completion::write`, is for the target
 [`waits`](../waits/proof.md#waits) to prove, as a root that its registration
 adds; it is among the `unclosed` of this one, with the functions of the
-context component that it reaches. The specification of the waits component,
-when it is written, is to align its wait records with the local abstraction
-and discharge the premise for its functions; the scheduler has no
-specification in this release, and its functions stay unclosed until it has
-one. A premise that a translated function does not keep would make the
-refinement theorems hold vacuously: the review of the registration of the
-obligations checks each such premise against the translated body, and the
-source mutants of the entries, each of which must fail its theorem, would
-survive, which the gate reports.
+context component that it reaches. The specification of the waits component
+aligns its wait records with the local abstraction, and the refinement
+theorems of the target `waits` are to discharge the premise for its
+functions; the scheduler has no specification in this release, and its
+functions stay unclosed until it has one. A premise that a translated
+function does not keep would make the refinement theorems hold
+vacuously: the review of the registration of the obligations checks each
+such premise against the translated body, and the source mutants of the
+entries, each of which must fail its theorem, would survive, which the gate
+reports.
 
 The order of the operations of different components within a transition
 is the composer's: the dispatch settles an expired wait before the

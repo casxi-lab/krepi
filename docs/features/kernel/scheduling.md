@@ -580,8 +580,8 @@ runs H with the deadline 17.
   premises of time among them; the gate builds and audits them and runs the
   registered mutants of the target, which the proofs reject. The
   specification of the component and its statements are proved. No theorem
-  covers `ledger::charge_if`, through which the scheduler makes the charge
-  of `ledger::charge`, `ledger::check_loan_depth`, the write-back and the
+  covers `ledger::charge_if` (the charge of `ledger::charge` as the
+  scheduler makes it), `ledger::check_loan_depth`, the write-back and the
   drop of the copies, `Ledger::commit` and `Ledger::discard`, or the
   composition of the entries by their callers, which are open obligations.
 - **Proofs, scheduler.** None: the scheduler has no specification and no
