@@ -33,6 +33,7 @@ use std::vec::Vec;
 
 mod calls;
 mod cycles;
+mod errors;
 
 /// The capacity of the process, the thread, the endpoint and the notification
 /// pools. The root's thread holds one of the thread slots.
