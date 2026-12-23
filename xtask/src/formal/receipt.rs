@@ -363,7 +363,8 @@ pub struct Gates {
     pub comparator: bool,
 }
 
-/// The record of a merge; its fields are written in this order.
+/// The record of a merge; its fields are written in this order. `premises`
+/// has why it did not compare a premise, by its definition.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct Merge {
     pub schema: u32,
@@ -386,6 +387,8 @@ pub struct Merge {
     pub units: BTreeMap<String, Unit>,
     pub axioms: BTreeMap<String, Vec<String>>,
     pub checks: Checks,
+    #[serde(default)]
+    pub premises: BTreeMap<String, String>,
     pub jobs: BTreeMap<String, Job>,
     pub chain: Vec<String>,
     pub chain_seconds: f64,
@@ -397,8 +400,9 @@ pub struct Merge {
 }
 
 /// Whether the hand-written modules of the receipts of a merge pass its
-/// checks of coverage, names, waivers and extraction, and whether the parts
-/// of each target pass that of their seeds.
+/// checks of coverage, names, waivers and extraction, whether the parts of
+/// each target pass that of their seeds, and whether the premises of the
+/// registry pass theirs, or none where one was not compared or there is none.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Checks {
     pub coverage: bool,
@@ -406,6 +410,7 @@ pub struct Checks {
     pub waivers: bool,
     pub extraction: bool,
     pub seeds: Option<bool>,
+    pub premises: Option<bool>,
 }
 
 /// A job of the gate in a merge: the seconds of its receipts, its largest
@@ -1376,7 +1381,9 @@ mod tests {
                 waivers: true,
                 extraction: true,
                 seeds: Some(true),
+                premises: None,
             },
+            premises: BTreeMap::new(),
             jobs: BTreeMap::from([(
                 "formal run".to_string(),
                 Job {
@@ -1477,8 +1484,10 @@ mod tests {
     "names": true,
     "waivers": true,
     "extraction": true,
-    "seeds": true
+    "seeds": true,
+    "premises": null
   }},
+  "premises": {{}},
   "jobs": {{
     "formal run": {{
       "seconds": 1095.7,
