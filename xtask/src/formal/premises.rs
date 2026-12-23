@@ -1359,10 +1359,11 @@ def abs (c : Nat) : Nat := kindOf c";
     ];
 
     /// What the pinned Lean printed of each side with [`PRINTER`], which a
-    /// change of it prints again, in the stage of `q`, of whose last premise
-    /// only the statement is kept, and in that of `p`. That of `p` has the module
-    /// `generated.lean`; that of `q` has it in the namespace `KrepiGen.Q` and
-    /// after it, in place of the `def`, `axiom charge.add`.
+    /// change of it prints again: in the stage of `q`, also for a premise
+    /// `Wrong` like `Adds`, of which only the statement is kept, and in that of
+    /// `p`, once for each statement. That of `p` has the module
+    /// `generated.lean`; that of `q` has it in the namespace `KrepiGen.Q` and,
+    /// after its end, `axiom charge.add` in place of the `def`.
     const PRINTED: [&str; 2] = [
         include_str!("fixtures/premises/consumer.txt"),
         include_str!("fixtures/premises/provider.txt"),

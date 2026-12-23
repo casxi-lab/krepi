@@ -446,8 +446,8 @@ pub struct Part {
 }
 
 /// A waiver that held on the date of a merge, and whether the merge used
-/// it: a unit of its targets is not `VERIFIED`, or a part of them has a
-/// failure.
+/// it: a unit of its targets is not `VERIFIED`, a part of them has a failure
+/// or a premise that they take was not compared.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Waived {
     pub waiver: Waiver,

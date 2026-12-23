@@ -79,7 +79,6 @@ state for the tooling taken from the CAS project.
   or ends within a line or ends under another name, where a name has a
   letter that the tokens leave out, or where Lean may read other tokens than
   `lean.rs`, as in `//-1`, `]'a'` and `2def`.
-
 - The terms are those of the proposition on the statement side: for the
   proving target the body of the statement, where the CAS project printed the
   type of the theorem. One Lean program prints either side: it imports Lean
