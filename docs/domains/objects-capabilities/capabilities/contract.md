@@ -183,6 +183,16 @@ set changes: `write_counts` right after the `WriteSet::commit` of its
 buffer, and `drop_counts` when it discards the buffer
 ([Capability counts](#capability-counts)).
 
+Three more functions of `Tables` are no entries. They make checks of
+`reserve` apart from it, read through the copies of the buffer, which they
+take by `&`, and write nothing. `check_source` makes the checks of the
+source, for any kind, with GRANT and the requested rights, and gives its
+entry reference; `check_depth` makes that of the length of the new path for
+such a reference (`DepthExceeded`); and `check_slot` makes those of the
+target slot, which `install` makes as well (`InvalidSlot`, `SlotOccupied`
+and `GenerationExhausted`). The module `ipc` (planned) is to make them among
+the checks of a call and of a receive, before its first write.
+
 The module has no adapter of its own. Its entries use the write-set buffer
 that the adapter of the objects component lends, and the storage of the
 tables is formed by the board's forming of the slices of the carved
@@ -1053,8 +1063,12 @@ reach until the refinement proof of the target proves them.
 `Tables::write_counts` and `Tables::drop_counts`, which the composers call
 with the commit and the discard of their buffers and which no entry
 reaches, have rows of their own, and so does the function `write` of
-`counts.rs` that only `write_counts` reaches. The rows of the test
-composition, the functions of `capabilities_rig`, are removed with that
+`counts.rs` that only `write_counts` reaches. The three checks of a
+reservation made apart ([Extractability](#extractability)), with the
+functions of `lookup.rs` and `placing.rs` that only they reach, have rows as
+well: no root of the target reaches them, and the refinement proof of the
+target `ipc`, whose entries are to reach them, carries them. The rows of
+the test composition, the functions of `capabilities_rig`, are removed with that
 module; it has no `unsafe` code, no assembly and no MMIO either. An entry
 that a later contract adds to the capability tables beyond the entries of
 this page is an open obligation of the contract that adds it, carried by
@@ -1109,6 +1123,12 @@ page:
 | `kernel/src/capabilities.rs#Tables::write_counts` | `code` | - | The proof of object lifetimes, waits and sequential composition | `0.2` |
 | `kernel/src/capabilities.rs#Tables::drop_counts` | `code` | - | The proof of object lifetimes, waits and sequential composition | `0.2` |
 | `kernel/src/capabilities/counts.rs#write` | `code` | - | The proof of object lifetimes, waits and sequential composition | `0.2` |
+| `kernel/src/capabilities.rs#Tables::check_source` | `code` | - | The refinement proof of the target ipc | `0.1` |
+| `kernel/src/capabilities.rs#Tables::check_depth` | `code` | - | The refinement proof of the target ipc | `0.1` |
+| `kernel/src/capabilities.rs#Tables::check_slot` | `code` | - | The refinement proof of the target ipc | `0.1` |
+| `kernel/src/capabilities/lookup.rs#check_source` | `code` | - | The refinement proof of the target ipc | `0.1` |
+| `kernel/src/capabilities/placing.rs#check_depth` | `code` | - | The refinement proof of the target ipc | `0.1` |
+| `kernel/src/capabilities/placing.rs#check_slot` | `code` | - | The refinement proof of the target ipc | `0.1` |
 | `kernel/src/capabilities_rig.rs#root` | `code` | - | The proof of object lifetimes, waits and sequential composition | `0.2` |
 | `kernel/src/capabilities_rig.rs#lookup` | `code` | - | The proof of object lifetimes, waits and sequential composition | `0.2` |
 | `kernel/src/capabilities_rig.rs#derive` | `code` | - | The proof of object lifetimes, waits and sequential composition | `0.2` |

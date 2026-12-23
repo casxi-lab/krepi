@@ -7,7 +7,7 @@
 //! `choose` walks each run queue from its first thread and reads the credit
 //! of each thread that it passes with `ledger::available`; a thread without
 //! credit stays where it is. The walk, at most `RECORDS` threads, holds the
-//! object table in a loop: it is one of the two exceptions to the subset.
+//! object table in a loop: it is the exception to the subset.
 //! Every sum of a deadline stays below $2^{64}$: the time slice and the
 //! credit are below $2^{62}$, and `now` below $2^{63}$, by the premises of
 //! time.

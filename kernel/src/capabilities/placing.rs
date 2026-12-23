@@ -7,7 +7,7 @@
 
 use super::entry::{EntryLink, cleared, encode, relink, set_mark, set_state};
 use super::lookup::{self, handle_of, holds, object_pool, reference_of};
-use super::reads::{Ancestors, Stored, ancestors, live_or_none, own_standing};
+use super::reads::{Ancestors, Stored, ancestors, live_or_none, own_standing, path};
 use super::{
     CapabilityError, Changes, Entry, EntryRef, EntryState, Handle, MAX_DEPTH, RevocationMark,
     Rights, counts, entry_key, is_filled, is_move, is_none, key_or, of_object, same_kind,
@@ -199,6 +199,34 @@ fn table_slot(stored: Stored<'_>, slot: u64) -> Result<u32, CapabilityError> {
     } else {
         Err(CapabilityError::InvalidSlot)
     }
+}
+
+/// The body of `check_depth`: the source of the reference has fewer than
+/// [`MAX_DEPTH`] live ancestors.
+pub(super) fn check_depth(
+    stored: Stored<'_>,
+    buffer: &WriteSet,
+    source: EntryRef,
+) -> Result<(), CapabilityError> {
+    let named = path(stored, buffer, source);
+    if ancestors(stored, buffer, &named).len < MAX_DEPTH {
+        Ok(())
+    } else {
+        Err(CapabilityError::DepthExceeded)
+    }
+}
+
+/// The body of `check_slot`: the checks of a target slot of the table of the
+/// process.
+pub(super) fn check_slot(
+    stored: Stored<'_>,
+    buffer: &WriteSet,
+    process: ObjectRef,
+    slot: u64,
+) -> Result<(), CapabilityError> {
+    let slot = table_slot(stored, slot)?;
+    free_slot(stored, buffer, process, slot)?;
+    Ok(())
 }
 
 /// The reference that an entry gets in the slot of the table of the process,

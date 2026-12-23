@@ -1,7 +1,7 @@
 //! The filling of a slot: the rights that an installation, a derivation and
 //! a copy give, the badges, the bound of depth, the order of the checks, that
-//! of a reservation among them, and the first capability of an object that
-//! the same write set allocates.
+//! of a reservation among them, which are also made apart from it, and the
+//! first capability of an object that the same write set allocates.
 //!
 //! Feature: krepi.kernel.capabilities
 
@@ -354,6 +354,94 @@ fn a_child_gives_the_error_of_its_first_broken_check() {
             assert_eq!(filled.err(), expected, "{broken:#014b} {way:?} {other}");
             bench.discard();
         }
+    }
+}
+
+/// The checks of a reservation made apart, on entries that the write set in
+/// progress has changed: for every set of broken checks `check_source`,
+/// `check_slot` and `check_depth` give the error of the first of their own,
+/// and `reserve` that of the first of all; an ancestor that is gone counts
+/// no more for the depth.
+#[test]
+fn the_checks_made_apart_give_the_errors_of_a_reservation() {
+    let mut store = Store::new(RECORD);
+    let mut bench = Bench::new(&mut store, RECORD);
+    let ((a, _), (b, _)) = (bench.process(), bench.process());
+    let endpoint = bench.endpoint(a);
+    let mut last = bench.root(a, 0, ObjectKind::Endpoint, endpoint, ALL);
+    for slot in 1..=16 {
+        last = bench.child(a, last, ALL, slot, 0);
+    }
+    // The checks 1 to 8, 10 and 11 of `ORDER`: no mask and no badge.
+    let sets = (0..1_u32 << 12).filter(|broken| broken & (1 | 1 << 9) == 0);
+    for (broken, other) in sets.flat_map(|broken| [(broken, false), (broken, true)]) {
+        let breaks = |check: u32| broken & 1 << check != 0;
+        let source = 15 + breaks(11) as u32;
+        bench.alter(0, source, |entry| {
+            if breaks(3) {
+                entry.state = EntryState::ReservedMove;
+            }
+            if breaks(5) {
+                entry.object.generation += 1;
+            }
+            if breaks(6) {
+                entry.rights = Rights(if other { 4 } else { 11 });
+            }
+            if breaks(8) {
+                entry.moving = reference(b, handle(9, 1));
+            }
+        });
+        if breaks(7) {
+            let marked = if other { source } else { 3 };
+            bench.alter(0, marked, |entry| {
+                entry.revocation = RevocationMark::Removing
+            });
+        }
+        if breaks(10) {
+            let state = [EntryState::Usable, EntryState::Retired][other as usize];
+            bench.alter(b.slot, 17, |entry| *entry = blank(state, 1, 1));
+        }
+        let first = |checks: u32| {
+            let first = (1..12).find(|check| broken & checks & 1 << check != 0)?;
+            Some(match (first, other) {
+                (10, true) => CapabilityError::GenerationExhausted,
+                _ => ORDER[first as usize],
+            })
+        };
+        let slot = if breaks(1) { 20 } else { 17 };
+        let named = if breaks(2) { 20 } else { source as u64 };
+        let named = handle(named, 1 + breaks(4) as u64);
+        let entry = reference(a, handle(source as u64, 1));
+        let (tables, table, buffer) = (&bench.tables, &bench.table, &bench.buffer);
+        let found = tables.check_source(table, buffer, a, named, Rights(1));
+        assert_eq!(found, first(0x1fc).map_or(Ok(entry), Err), "{broken:#014b}");
+        let target = tables.check_slot(table, buffer, b, slot);
+        assert_eq!(target.err(), first(1 << 1 | 1 << 10), "{broken:#014b}");
+        let depth = tables.check_depth(table, buffer, entry);
+        assert_eq!(depth.err(), first(1 << 11), "{broken:#014b}");
+        let reserved = bench.reserve(a, named, 1, TransferMode::Copy, (b, slot));
+        assert_eq!(reserved.err(), first(!0), "{broken:#014b} {other}");
+        bench.discard();
+    }
+    bench.alter(0, 7, |entry| *entry = blank(EntryState::Empty, 2, 1));
+    let (tables, table, leaf) = (&bench.tables, &bench.table, reference(a, last));
+    assert_eq!(tables.check_depth(table, &bench.buffer, leaf), Ok(()));
+}
+
+/// The source of a transfer may be of any kind that has GRANT: a reply and
+/// the device directory have not.
+#[test]
+fn a_source_is_of_any_kind_with_grant() {
+    let mut store = Store::new(RECORD);
+    let mut bench = Bench::new(&mut store, RECORD);
+    let (a, _, objects) = furnished(&mut bench);
+    for (slot, (kind, object)) in (0..).zip(objects) {
+        let source = bench.root(a, slot, kind, object, defined(kind));
+        let (tables, table, buffer) = (&bench.tables, &bench.table, &bench.buffer);
+        let found = tables.check_source(table, buffer, a, source, Rights(1));
+        let granted = has(defined(kind), 4).then(|| reference(a, source));
+        let expected = granted.ok_or(CapabilityError::PermissionDenied);
+        assert_eq!(found, expected, "{kind:?}");
     }
 }
 

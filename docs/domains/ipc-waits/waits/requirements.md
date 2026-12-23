@@ -1,5 +1,6 @@
 ---
-features: none
+features:
+  - krepi.kernel.ipc
 ---
 
 # Waits requirements
@@ -10,8 +11,9 @@ its completion, notifications, deadlines, timeouts and sleeps, wait sets,
 the single winner of an event, the cancellation of a wait by the kill of its
 thread, and the settlement of waits when a revocation becomes pending and
 when their object is released. The rules that its code and tests follow are
-in the [contract](contract.md). No feature document covers the component,
-so the metadata lists none.
+in the [contract](contract.md). The feature document
+[IPC](../../../features/kernel/ipc.md) describes what krepi provides of the
+component.
 
 ## Sources
 
@@ -25,7 +27,7 @@ so the metadata lists none.
   contract list, with their host tests and those of its object pool, its
   execution manager, its ABI of notifications and waits and its bounded
   model of waits as the frozen [vectors](contract.md#legacy-test-vectors).
-- The wait record in the slot of each thread with a generation of its own,
+- The wait record of each thread with a generation of its own,
   completion by continuation into the saved context, the deadline 0 as no
   deadline, wait sets of persistent registrations with level reports that
   consume nothing, the single winner with direct waiters first,
@@ -62,10 +64,10 @@ so the metadata lists none.
   the host, with its virtual timer.
 - **Raspberry Pi 5.** Only the 8 GB model is run on a board in release 0.1,
   with one of its four Cortex-A76 cores running and its physical timer.
-- **Host.** The host tests of the module `waits` of the core (planned) run
-  on the development host and in CI, with the frozen vectors and the tests
-  that the [contract](contract.md#testing-obligations) adds, each with the
-  times that it passes.
+- **Host.** The host tests of the module `waits` of the core run on the
+  development host and in CI, with the tests that the
+  [contract](contract.md#testing-obligations) adds, each with the times that
+  it passes, and the frozen vectors (planned).
 - One CPU. The wait records are per-thread, and the notifications and the
   deadline table are shared state under their tokens, also while one CPU
   runs; no requirement here covers waits across CPUs, the division of the
@@ -87,8 +89,10 @@ criterion: for each completion of a wait, by a signal, a timeout, a peer
 closure and a kill, a second completion and a completion of the previous
 generation change nothing, and the vectors of completion hold.
 
-- **Examples.** None: no feature document covers the component.
-- **Entry points.** `waits::complete`, `waits::begin`, `waits::deliver`,
+- **Examples.**
+  [ex1](../../../features/kernel/ipc.md#ex1-a-call-times-out-once),
+  [ex4](../../../features/kernel/ipc.md#ex4-a-completion-of-an-earlier-wait-changes-nothing)
+- **Entry points.** `waits::complete`, `waits::begin` and `waits::deliver`;
   `waits::wait`, `waits::sleep` and `waits::wait_set_wait` (planned).
 - **Contract.** [Wait records](contract.md#wait-records) and
   [Single winner](contract.md#single-winner).
@@ -119,9 +123,10 @@ with the generation $2^{64} - 1$ and completes, and the next wait that
 would block is refused, while one that a pending word satisfies at once
 succeeds.
 
-- **Examples.** None: no feature document covers the component.
-- **Entry points.** `waits::wait`, `waits::sleep`, `waits::wait_set_wait`
-  and `waits::begin` (planned).
+- **Examples.**
+  [ex4](../../../features/kernel/ipc.md#ex4-a-completion-of-an-earlier-wait-changes-nothing)
+- **Entry points.** `waits::begin`; `waits::wait`, `waits::sleep` and
+  `waits::wait_set_wait` (planned).
 - **Contract.** [Wait records](contract.md#wait-records).
 - **Specification.** [WAIT-R02](specification.md#wait-r02) of the
   specification.
@@ -146,7 +151,9 @@ before a wait give it $2^{63} + 5$; a signal after a wait that blocked
 completes it; a signal after a completed wait is taken by the next wait;
 and the vectors of signals hold.
 
-- **Examples.** None: no feature document covers the component.
+- **Examples.** None: the
+  [feature document](../../../features/kernel/ipc.md) has no example of this
+  requirement.
 - **Entry points.** `waits::signal` and `waits::wait` (planned).
 - **Contract.** [Notifications](contract.md#notifications).
 - **Specification.** [WAIT-R03](specification.md#wait-r03) of the
@@ -176,8 +183,9 @@ with the deadline 6 at 6 times out with the word 1 kept; a kill at the
 deadline finds the wait timed out; and three waits whose deadlines pass
 together time out in the order of the rule.
 
-- **Examples.** None: no feature document covers the component.
-- **Entry points.** `waits::first_deadline`, `waits::complete` and
+- **Examples.**
+  [ex2](../../../features/kernel/ipc.md#ex2-the-order-of-the-deadline-table)
+- **Entry points.** `waits::complete`; `waits::first_deadline` and
   `waits::wait` (planned).
 - **Contract.** [Deadlines and sleep](contract.md#deadlines-and-sleep) and
   [Determinism](contract.md#determinism).
@@ -202,7 +210,9 @@ until that time and then returns success. The criterion: sleeps until 0,
 until the time of the call and until one tick later behave as the rule
 states, and the vectors of sleeps of the scheduler hold.
 
-- **Examples.** None: no feature document covers the component.
+- **Examples.** None: the
+  [feature document](../../../features/kernel/ipc.md) has no example of this
+  requirement.
 - **Entry points.** `waits::sleep` and `waits::first_deadline` (planned).
 - **Contract.** [Deadlines and sleep](contract.md#deadlines-and-sleep).
 - **Specification.** [WAIT-R05](specification.md#wait-r05) of the
@@ -228,7 +238,9 @@ refused, each with its error and without a change. A registration stays
 across waits until it is removed or reported removed. The criterion: each
 of these refusals, and a registration of each kind at each position, hold.
 
-- **Examples.** None: no feature document covers the component.
+- **Examples.** None: the
+  [feature document](../../../features/kernel/ipc.md) has no example of this
+  requirement.
 - **Entry points.** `waits::check_source`, `waits::wait_set_add` and
   `waits::wait_set_remove` (planned).
 - **Contract.** [Wait sets](contract.md#wait-sets) and
@@ -256,9 +268,11 @@ refused. The criterion: the reports of the tests hold, among them a source
 removed while the thread does not wait and while it waits, and a report
 after which a wait takes the word.
 
-- **Examples.** None: no feature document covers the component.
-- **Entry points.** `waits::sources`, `waits::wait_set_wait`,
-  `waits::source_ready` and `waits::drain` (planned).
+- **Examples.** None: the
+  [feature document](../../../features/kernel/ipc.md) has no example of this
+  requirement.
+- **Entry points.** `waits::source_ready`; `waits::sources`,
+  `waits::wait_set_wait` and `waits::drain` (planned).
 - **Contract.** [Wait sets](contract.md#wait-sets) and
   [Revocation and release](contract.md#revocation-and-release).
 - **Specification.** [WAIT-R07](specification.md#wait-r07) of the
@@ -282,9 +296,11 @@ The other waiters keep waiting, and a direct waiter never blocks while the
 word is not 0. The criterion: the property test of the single winner holds
 against an independent model, and so do the vectors of orders of events.
 
-- **Examples.** None: no feature document covers the component.
-- **Entry points.** `waits::signal`, `waits::source_ready` and
-  `waits::complete` (planned).
+- **Examples.** None: the
+  [feature document](../../../features/kernel/ipc.md) has no example of this
+  requirement.
+- **Entry points.** `waits::source_ready` and `waits::complete`;
+  `waits::signal` (planned).
 - **Contract.** [Single winner](contract.md#single-winner).
 - **Specification.** [WAIT-R08](specification.md#wait-r08) of the
   specification.
@@ -310,7 +326,9 @@ operation cancels or interrupts the wait of another thread. The criterion:
 the kill of a thread blocked in each kind of wait leaves no queue naming it,
 and the vectors of kills hold.
 
-- **Examples.** None: no feature document covers the component.
+- **Examples.** None: the
+  [feature document](../../../features/kernel/ipc.md) has no example of this
+  requirement.
 - **Entry points.** `waits::cancel` (planned).
 - **Contract.** [Cancellation](contract.md#cancellation).
 - **Specification.** [WAIT-R09](specification.md#wait-r09) of the
@@ -336,8 +354,9 @@ each kind of wait, the settlement, the pause and its end at its step hold,
 with at most four ends of pauses in one step, and the vectors of
 revocation hold.
 
-- **Examples.** None: no feature document covers the component.
-- **Entry points.** `waits::revoked`, `waits::complete` and
+- **Examples.**
+  [ex5](../../../features/kernel/ipc.md#ex5-a-revocation-pauses-the-thread)
+- **Entry points.** `waits::complete`; `waits::revoked` and
   `waits::unpause` (planned).
 - **Contract.** [Revocation and release](contract.md#revocation-and-release).
 - **Specification.** [WAIT-R10](specification.md#wait-r10) of the
@@ -363,7 +382,9 @@ capability no thread waits on the object. The criterion: the drain of a
 notification with direct and wait-set waiters in mixed order completes them
 in the order of registration, and the vectors of release hold.
 
-- **Examples.** None: no feature document covers the component.
+- **Examples.** None: the
+  [feature document](../../../features/kernel/ipc.md) has no example of this
+  requirement.
 - **Entry points.** `waits::drain` (planned).
 - **Contract.** [Revocation and release](contract.md#revocation-and-release).
 - **Specification.** [WAIT-R11](specification.md#wait-r11) of the
@@ -387,9 +408,11 @@ passes its times, the results do not depend on the speed of the host or on
 a fixed instruction count, and the same calls with the same times give the
 same results.
 
-- **Examples.** None: no feature document covers the component.
-- **Entry points.** `waits::wait`, `waits::sleep`, `waits::wait_set_wait`
-  and `waits::begin` (planned).
+- **Examples.** None: the
+  [feature document](../../../features/kernel/ipc.md) has no example of this
+  requirement.
+- **Entry points.** `waits::begin`; `waits::wait`, `waits::sleep` and
+  `waits::wait_set_wait` (planned).
 - **Contract.** [Deadlines and sleep](contract.md#deadlines-and-sleep) and
   [Determinism](contract.md#determinism).
 - **Specification.** [WAIT-R12](specification.md#wait-r12) of the
@@ -412,7 +435,8 @@ for each error of the contract, a call that gives it leaves every field
 compared before and after unchanged, and the frozen vectors of refusals
 hold.
 
-- **Examples.** None: no feature document covers the component.
+- **Examples.**
+  [ex3](../../../features/kernel/ipc.md#ex3-a-deadline-that-has-passed-begins-no-wait)
 - **Entry points.** Every row of the
   [entry table](contract.md#entry-points).
 - **Contract.** [Errors](contract.md#errors) and
@@ -472,5 +496,5 @@ hold.
 - [Work bounds](contract.md#work-bounds) states the bounds that
   [Liveness, time and performance](#liveness-time-and-performance) relies
   on.
-- [Open obligations](contract.md#open-obligations) has no row: the code of
-  the component adds no obligation beyond its entries.
+- [Open obligations](contract.md#open-obligations) lists the functions that
+  no proof covers yet.

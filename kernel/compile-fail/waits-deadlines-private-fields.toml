@@ -1,0 +1,7 @@
+# The first and the last wait of the deadline table are private to the module
+# waits: a struct literal of `DeadlineTable` in another module does not
+# compile, so only the entries of the module link a wait.
+file = "kernel/src/lib.rs"
+find = "pub mod waits;"
+replace = "pub mod waits;\n\n/// A table that no entry of the module linked.\npub(crate) fn forged(slot: u32) -> waits::DeadlineTable {\n    waits::DeadlineTable {\n        first: Some(slot),\n        last: None,\n    }\n}"
+error = "E0451"

@@ -81,6 +81,21 @@ pub(super) fn lend(
     Ok(())
 }
 
+/// The body of `check_loan_depth`: the lender resolves, and the depth of its
+/// context is below `MAX_LOAN_DEPTH`.
+pub(super) fn check_loan_depth(
+    ledger: &Ledger,
+    lender: ObjectRef,
+    lender_slot: Result<Slot, ObjectError>,
+) -> Result<(), LedgerError> {
+    let lender_at = slot_of(lender_slot, lender)?;
+    if depth_of(record_at(ledger, lender_at).source) < MAX_LOAN_DEPTH {
+        Ok(())
+    } else {
+        Err(LedgerError::LoanDepth)
+    }
+}
+
 /// The slot number of the owner of the lent context: that of the owner of
 /// the source, which must resolve, when the lender has one, and the
 /// lender's own otherwise.

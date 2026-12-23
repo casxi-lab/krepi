@@ -59,13 +59,12 @@
 //! (`docs/conventions/provable-subset.md`) with one exception that its
 //! contract states. The entries hold no branch: they resolve, read the
 //! ledger, stage their keys and pass the results as values to a function of
-//! a submodule that checks and writes. Two functions call an entry of the
-//! ledger, which takes the object table, under a branch or in a loop: the
-//! walk of a run queue, which reads the credit of each thread that it
-//! passes, and the charge of a stop, which only some outcomes make; the
-//! pinned tools reject such a function, and the module has no proof target
-//! yet. The three classes are written out one by one; classes are compared
-//! by level, references field by field, never with a derived method.
+//! a submodule that checks and writes. One function calls an entry of the
+//! ledger, which takes the object table, in a loop: the walk of a run queue,
+//! which reads the credit of each thread that it passes; the pinned tools
+//! reject such a function, and the module has no proof target yet. The three
+//! classes are written out one by one; classes are compared by level,
+//! references field by field, never with a derived method.
 
 // The subset writes a `match` or a comparison where Clippy suggests a
 // library function without a model or a shape that the pinned tools reject;
@@ -415,9 +414,10 @@ pub(crate) fn preempt(
     now: u64,
 ) -> Result<(), SchedulerError> {
     let plan = stops::preempt_plan(queues, now);
-    let charged = stops::settle(ledger, table, buffer, stops::charge_of(plan), now);
+    let key = stops::stopped_key(plan);
+    let charged = stops::settle(ledger, table, buffer, stops::charge_of(plan), key, now);
     let credit = ledger::available(ledger, table, stops::thread_of(plan), now);
-    let _ = buffer.stage(table, stops::stopped_key(plan));
+    let _ = buffer.stage(table, key);
     let _ = buffer.stage(table, stops::placed_key(queues, plan, credit, now));
     let _ = buffer.stage(table, copies::record_key());
     stops::preempt(queues, plan, charged, credit, now)
@@ -437,9 +437,10 @@ pub(crate) fn yield_now(
     now: u64,
 ) -> Result<(), SchedulerError> {
     let plan = stops::current_plan(queues);
-    let charged = stops::settle(ledger, table, buffer, stops::charge_of(plan), now);
+    let key = stops::stopped_key(plan);
+    let charged = stops::settle(ledger, table, buffer, stops::charge_of(plan), key, now);
     let credit = ledger::available(ledger, table, stops::thread_of(plan), now);
-    let _ = buffer.stage(table, stops::stopped_key(plan));
+    let _ = buffer.stage(table, key);
     let _ = buffer.stage(table, stops::tail_key(queues, plan, credit));
     let _ = buffer.stage(table, copies::record_key());
     stops::yield_now(queues, plan, charged, credit)
@@ -460,8 +461,9 @@ pub(crate) fn block(
     now: u64,
 ) -> Result<(), SchedulerError> {
     let plan = stops::current_plan(queues);
-    let charged = stops::settle(ledger, table, buffer, stops::charge_of(plan), now);
-    let _ = buffer.stage(table, stops::stopped_key(plan));
+    let key = stops::stopped_key(plan);
+    let charged = stops::settle(ledger, table, buffer, stops::charge_of(plan), key, now);
+    let _ = buffer.stage(table, key);
     let _ = buffer.stage(table, copies::record_key());
     stops::block(queues, plan, charged, now)
 }
@@ -485,12 +487,11 @@ pub(crate) fn remove(
 ) -> Result<(), SchedulerError> {
     let thread_slot = table.resolve(thread, ObjectKind::Thread);
     let plan = readiness::removal(queues, thread, thread_slot);
-    let charged = stops::settle(ledger, table, buffer, readiness::change_charge(plan), now);
-    let _ = buffer.stage(table, copies::slot_key(thread.slot));
-    let _ = buffer.stage(
-        table,
-        readiness::before_key(plan, copies::slot_key(thread.slot)),
-    );
+    let key = copies::slot_key(thread.slot);
+    let charge = readiness::change_charge(plan);
+    let charged = stops::settle(ledger, table, buffer, charge, key, now);
+    let _ = buffer.stage(table, key);
+    let _ = buffer.stage(table, readiness::before_key(plan, key));
     let _ = buffer.stage(table, readiness::removal_record_key(plan, thread));
     readiness::remove(queues, plan, charged)
 }
@@ -519,8 +520,10 @@ pub(crate) fn requeue(
     let thread_slot = table.resolve(thread, ObjectKind::Thread);
     let credit = ledger::available(ledger, table, thread, now);
     let plan = readiness::requeueing(queues, thread, thread_slot);
-    let charged = stops::settle(ledger, table, buffer, readiness::change_charge(plan), now);
-    let _ = buffer.stage(table, copies::slot_key(thread.slot));
+    let key = copies::slot_key(thread.slot);
+    let charge = readiness::change_charge(plan);
+    let charged = stops::settle(ledger, table, buffer, charge, key, now);
+    let _ = buffer.stage(table, key);
     let _ = buffer.stage(table, readiness::before_key(plan, copies::record_key()));
     let _ = buffer.stage(table, readiness::requeue_tail_key(queues, plan, credit));
     let _ = buffer.stage(table, copies::record_key());

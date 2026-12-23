@@ -1,0 +1,7 @@
+# The deadline table is neither `Clone` nor `Copy`: once `DeadlineTable`
+# derives `Clone`, the assertion of rule 6 on it is ambiguous and the module
+# does not compile, so no copy of the table names a wait that has ended.
+file = "kernel/src/waits.rs"
+find = "pub(crate) struct DeadlineTable {"
+replace = "#[derive(Clone)]\npub(crate) struct DeadlineTable {"
+error = "E0283"

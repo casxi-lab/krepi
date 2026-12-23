@@ -224,13 +224,15 @@ budget-ledger component lists the one that lends the ledger of the CPU in
 its own
 [open obligations](../budget-ledger/contract.md#open-obligations).
 
-The module follows the subset with one exception: two functions call an
-entry of the ledger, which takes the object table by `&`, under a branch or
-in a loop, which the pinned tools reject in a function that holds a shared
-reference to the table. They are the walk of a run queue by `choose`,
-which reads the credit of each thread that it passes, and the charge of a
-stop, which only the outcomes whose checks pass make. The entries hold no
-branch: each resolves its references, reads the ledger, stages its keys
+The module follows the subset with one exception: the walk of a run queue
+by `choose`, which reads the credit of each thread that it passes, calls an
+entry of the ledger, which takes the object table by `&`, in a loop, which
+the pinned tools reject in a function that holds a shared reference to the
+table. The charge of a stop, which only the outcomes whose checks pass make,
+goes through `ledger::charge_if`, which takes the charge or none and makes
+the charge of `ledger::charge`, as the rules of this page name it
+([budget ledger](../budget-ledger/contract.md#extractability)). The entries
+hold no branch: each resolves its references, reads the ledger, stages its keys
 and passes the results, as values, to a function of a submodule that makes
 the checks and the writes. The source paths of the module:
 

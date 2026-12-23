@@ -113,6 +113,11 @@ New in krepi, and not taken from the CAS project:
   `source-in-record-update`, which record further
   [code shapes](../domains/scheduling/budget-ledger/proof.md#code-shapes)
   of the budget-ledger module;
+- the 2 cases after `source-in-record-update` in `cases.json` and their modules
+  at the end of `src/lib.rs`: `mut-table-lent-shared` and
+  `link-walk-with-mut-table`, which record code shapes of the
+  [waits](../domains/ipc-waits/waits/proof.md#code-shapes) and
+  [IPC](../domains/ipc-waits/ipc/proof.md#code-shapes) modules;
 - the reviewed external types of `r7-private-enum`,
   `verification/externals/Qual/R7PrivateEnum/TypesExternal.lean`;
 - the definitions in `verification/Krepi/Qualification/Models/`
@@ -201,11 +206,14 @@ New in krepi, and not taken from the CAS project:
 - The 3 further modules of the budget-ledger cases are appended after
   `chained_plan_steps`: `sparse_copy_table`, `nested_class_field` and
   `source_in_record_update`. Each defines the types it uses.
+- The 2 modules of the waits and IPC cases are appended after
+  `source_in_record_update`: `mut_table_lent_shared` and
+  `link_walk_with_mut_table`. Each defines the types it uses.
 
 ### The cases
 
 `cases.json` keeps schema 1 and the formatting of the CAS project. Its
-cases are the 103 kept cases in the order of the CAS project, then the 56
+cases are the 103 kept cases in the order of the CAS project, then the 58
 new ones. In the CAS project the kept cases are 67 translated, 28 rejected and
 8 ill-typed (5 with their type errors in `Funs.lean`, 3 in `Types.lean`); 4
 have `opaque`, 2 `loop_sources`, 3 `models` and 3 `proof`. After the
@@ -243,15 +251,16 @@ of its own:
 | `r7-private-enum` | Ill-typed in `TypesExternal.lean`: the `discriminant` attribute rejects the private enumeration with `invalid scope` |
 
 The other new cases record shapes of the device-tree, page-table,
-object-table, context, budget-ledger and capabilities modules and
-constructs that the tools reject in them. Their expectations are what the
+object-table, context, budget-ledger, capabilities, waits and IPC modules
+and constructs that the tools reject in them. Their expectations are what the
 same tools gave on `darwin-arm64` for the extraction with the arguments of
 the gate: the diagnostics, the external items and the loops. The
 qualification of the gate is the first to build the generated code of the
 device-tree cases that are translated; that of each page-table case, of each
 object-table case that is translated, of each context case, of the
-budget-ledger case and of each capabilities case that is translated also
-built with `lake build --wfail` on `darwin-arm64`.
+budget-ledger case, of each capabilities case that is translated and of
+the two waits and IPC cases also built with `lake build --wfail` on
+`darwin-arm64`.
 
 | Case | Shape | Expectation |
 | --- | --- | --- |
@@ -302,6 +311,8 @@ built with `lake build --wfail` on `darwin-arm64`.
 | `sparse-copy-table` | A table whose changed items lie in copies, as the budget ledger holds the records of a write set in progress: the copies are a structure inside that of the table, with an array of bytes by slot number, each 0 or one more than the index of the copy of its slot, the slot numbers, the items and their number; a read takes an element of the bytes, less one and widened with `as usize`, as the index into the items, or gives the item of the table, or a constant beyond it; a write by `&mut` replaces the copy of its slot, adds one, whose index plus one it narrows with `as u8`, or, once the copies are full, writes the item of the table | Translated, without external items or loops |
 | `nested-class-field` | A write of a structure into a field of the innermost of three nested structures, as the budget ledger writes the class ledger of a class in its copies: a function by `&mut` whose `match` on an enumeration assigns another field in each arm, a read of the field that the enumeration chooses, by value, and a function that assigns an integer and a flag one structure less deep, one after the other | Translated, without external items or loops |
 | `source-in-record-update` | An `Option` of a structure written inside a structure update, as the budget ledger writes the record of a loan and of its withdrawal: a `Copy` record updated with `..record` to `Some` of a structure of a reference and a sum of `u8`, beside an enumeration that a function gives from two fields of the same record, and updated to `None` beside another field of the same record | Translated, without external items or loops |
+| `mut-table-lent-shared` | A table that holds a `&'a mut` slice, held by `&mut` by functions that branch and loop and lend it by `&` to others, as the entries of the waits module hold the object table and those of the IPC module (planned) are to: one lends it to a check whose error it returns with `?`, then in each arm of a `match` to another function, and writes a copy back into it after the arms; another lends it in each turn of a loop to a check and in both arms of its result to another function, writes back and returns or goes on, and lends it once more after the loop. In `shared-table-join` and `shared-table-loop`, which are rejected, the function that branches or loops takes the table by `&` | Translated, without external items; the loop of the second function |
+| `link-walk-with-mut-table` | A walk along the links between the entries of two tables by a function that holds a third one by `&mut`, as a call of the IPC module (planned) is to follow the calls of other threads: each turn of the loop lends that table by `&` to the check of a reference, reads the next reference from the two others through a function that returns an `Option`, and returns at a reference that is not live, at one without a link and at the slot that it looks for | Translated, without external items; the loop of the walk |
 
 `r6-same-enum-name` has a form that no case of the CAS project has: its
 `start_from` is empty and its `parts` list two modules, each with its own
