@@ -132,7 +132,7 @@ has no `unsafe` code and no assembly
 The target reaches no function of another component, cuts none and takes
 no premise of another target: the ranges of its bounds come from the
 address-space component as values, and their invariant is that of its own
-`Bounds::new`. It forms a cluster alone. Its proofs:
+`Bounds::new`. Its proofs:
 
 - The statements of the specification: 18 statements of invariants, 8
   properties and 14 specification tests, 40 in all. Most unfold the entries
