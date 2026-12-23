@@ -101,8 +101,9 @@ compose these entries.
 | `ObjectTable::entry`, `entries`, `capability_count` and `set_capability_count`, `WriteSet::slot`, `entry`, `set_entry`, `record` and `set_record`, and `Capacities::processes` and `capability_slots` | Read entries and write entries in place and on the copies of a write set, host-testable | `ObjectTable::entry`: the tests; the others: the module `capabilities` | None | [Storage carved at boot](#storage-carved-at-boot), [Write-set transactions](#write-set-transactions) |
 
 While the composers do not exist, the test compositions `scheduling_rig` and
-`capabilities_rig` of the core also call `choose`, `occupy` and `release`
-and the entries of the write-set buffer, for test images of QEMU virt
+`capabilities_rig` of the core also call `choose`, `occupy` and the entries
+of the write-set buffer, and `scheduling_rig` calls `release` as well, for
+test images of QEMU virt
 ([scheduler](../../scheduling/scheduler/contract.md#entry-points),
 [capabilities](../capabilities/contract.md#entry-points)).
 

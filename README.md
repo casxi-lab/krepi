@@ -131,14 +131,14 @@ What boots today:
 
 - **QEMU virt.** The default image starts at EL1, reads the device tree,
   builds the boot memory map and the kernel page tables, turns the MMU on,
-  builds the kernel object table and echoes its serial input. On every
-  pull request, CI boots it together with test images that exercise
-  exceptions, cache and TLB maintenance, the kernel memory and the object
-  table.
+  builds the capability tables and the object table and echoes its serial
+  input. On every pull request, CI boots it together with test images that
+  exercise exceptions, cache and TLB maintenance, the kernel memory, the
+  object table and the capabilities of a process.
 - **Raspberry Pi 5.** The default image, entered by the firmware at EL2,
   drops to EL1, reads the device tree that the firmware hands over, turns
-  the MMU and the caches on, takes a timer interrupt, builds the object
-  table and echoes its serial input on UART10.
+  the MMU and the caches on, takes a timer interrupt, builds the capability
+  tables and the object table and echoes its serial input on UART10.
 - **EL0 on QEMU virt.** Test images run processes of a test harness at
   EL0, each in an address space of its own, through the kernel's entry
   from EL0 and return to it.
