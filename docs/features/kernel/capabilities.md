@@ -1,7 +1,7 @@
 ---
 id: krepi.kernel.capabilities
 title: Capabilities
-status: partial
+status: implemented
 modules:
   - kernel/src/capabilities.rs
   - kernel/src/capabilities/counts.rs
@@ -12,6 +12,7 @@ modules:
   - kernel/src/capabilities/removal.rs
   - kernel/src/capabilities/revocation.rs
   - kernel/src/capabilities/transfer.rs
+  - kernel/src/capabilities_rig.rs
 tests:
   - kernel/src/capabilities/tests.rs
   - kernel/src/capabilities/tests/close.rs
@@ -25,7 +26,9 @@ tests:
   - kernel/src/capabilities/tests/teardown.rs
   - kernel/src/capabilities/tests/transfer.rs
   - kernel/src/capabilities/tests/writes.rs
-suites: none
+  - kernel/src/capabilities_rig/tests.rs
+suites:
+  - qemu-boot
 theorems: none
 related:
   - krepi.kernel.object-table
@@ -40,7 +43,7 @@ own capability table that holds the kind and the reference of the object, a
 mask of rights and, for an endpoint, a badge. The process passes a handle,
 the slot number with the generation of the slot, and the kernel looks it up
 for the kind and the rights that the operation needs. This document covers
-so far the module `capabilities` of the core: the tables, the lookup of a
+the module `capabilities` of the core: the tables, the lookup of a
 handle, the installation of the first capability of an object, derivation
 with fewer rights and a badge, copy, `close`, the revocation of everything
 derived from a capability, the reservation, commit and abort of a transfer
@@ -49,10 +52,14 @@ count of the capabilities of each object, whose last one releases an
 endpoint or a notification.
 
 The tables are kernel state in EL1, one for each process slot, in storage
-that the boot carves. No board builds them and no operation of the ABI
-reaches the module yet, so the status is `partial`. Creating objects, the
-messages that carry capabilities and the lifetimes of processes belong to
-other components.
+that the boot carves; the default images of QEMU virt and of the Raspberry
+Pi 5 build them, empty, at boot. No operation of the ABI reaches the module
+yet: the test composition `capabilities_rig` of the core composes its
+entries for a test image of QEMU virt, which derives and revokes
+capabilities at EL1. So the status is `implemented` for the module; its
+composition in production belongs to the features of the modules that
+create objects, carry capabilities in messages, end processes and dispatch
+the system calls.
 
 ## Interface
 
@@ -108,6 +115,15 @@ An entry returns one error of `CapabilityError`, whose names are those of
 the
 [errors](../../domains/objects-capabilities/capabilities/contract.md#errors)
 of the contract.
+
+The module `capabilities_rig` of the core is a test composition for the
+test image `object-table` of QEMU virt, which no production code calls:
+`root`, a process with the capability to itself in slot 0 of its table;
+`lookup`; `derive`, with every right of a process; `close`; and `revoke`,
+one call of a revocation. Each that writes ends with the write-back or the
+discard of its write set. Its value types are `Buffers`, the write-set
+buffer and the audit counters of the CPU, and `Process`; handles and slots
+are `u64` values.
 
 ## Semantics
 
@@ -175,9 +191,9 @@ of the contract.
 - **Checks first.** Each entry makes all its checks before its first write.
   A refused call changes no copy and no count, though the buffer may hold
   a key that it staged; the write entries change only the copies of the
-  write set, which the composer commits or discards. An error of the write
-  phase can leave the first deletions of a step on the copies, so the
-  composer discards the write set after any error.
+  write set, which the composer commits or discards. A later error can
+  leave the first deletions of a step on the copies, so the composer
+  discards the write set after any error.
 - **Bounds of work.** A lookup reads at most 17 entries. `derive`, `copy`
   and `reserve` write at most 5 items, `install` 3, `close` 10, `commit` 9,
   `abort` 8, a step of a revocation 32 and one of a teardown 37; nothing is
@@ -301,6 +317,12 @@ the thread, which has the count 1.
 - **Counts beside the write set.** The buffer copies no count, so `Tables`
   keeps the counts that a write set changes until the composer writes them
   in place after the commit, where nothing can fail, or drops them.
+- **A test composition.** `capabilities_rig` stands in for the composers of
+  the core until they exist. Its `root` occupies a process slot and installs
+  one capability in one write set; it is not the boot of the root of the
+  creation contract, which among other steps makes the root's thread and
+  writes its starting limits. The module goes once the creation and the
+  dispatch compose the entries.
 - **Several CPUs.** The entries and counts are shared under the tokens of
   the processes and pools that the
   [state fields](../../domains/objects-capabilities/capabilities/contract.md#state-fields)
@@ -349,6 +371,13 @@ the thread, which has the count 1.
   `abort` deletes, and the state of a reservation.
 - `kernel/src/capabilities/counts.rs`: the changed counts of a write set,
   their write and the query.
+- `kernel/src/capabilities_rig.rs`: the test composition, `Buffers` and
+  `Process`, and `root`, `lookup`, `derive`, `close` and `revoke`.
+- The board crates: `image::object_storage` in the `main.rs` of each forms
+  the slice of the entries on the pages that the boot wiring of the object
+  table carves, and `kernel_main` calls `Tables::new` on it before it hands
+  it to the object table. An error stops the boot with
+  `capabilities: InvalidConfiguration`.
 
 ## Verification
 
@@ -368,7 +397,9 @@ the thread, which has the count 1.
   targets of pending revocations; each error, a charge beyond the limit and
   a fault at the fault-injection point of the commit, which change nothing;
   the items that each entry stages, at their largest number; and the
-  examples above.
+  examples above. The tests of `capabilities_rig` make processes until the
+  ordinary range of the pool is full, revoke a chain of ten call by call,
+  and see each refused call leave its write set empty.
 - **Vectors.** `kernel/src/capabilities/tests/results.rs` answers the 39
   frozen
   [vectors](../../domains/objects-capabilities/capabilities/contract.md#legacy-test-vectors)
@@ -395,14 +426,28 @@ the thread, which has the count 1.
   pinned tools translate them, and Lean accepts the definitions without a
   warning. No theorem covers the code: the refinement proof of the target is
   an open obligation of the module.
-- **QEMU and board.** None: no board builds the capability tables.
+- **QEMU.** The default image of `cargo xtask qemu-boot` builds the tables
+  at each of its boots. The case `object-table` boots its test image three
+  times, which builds them on the default record, 64 processes with 256
+  slots each, and then, through the test composition and at EL1, installs
+  the first capability of a process, sees a handle of an empty slot, one
+  beyond the table and one of an earlier generation refused with
+  `NoCapability`, `InvalidHandle` and `StaleHandle`, and revokes a chain of
+  ten derivations in one table. The revocation takes four calls, of which
+  three give `Again`, and they leave 10, 6, 2 and 0 of the ten, the last
+  derived going first ([testing](../../conventions/testing.md#entry-points)).
+  The case covers one process at EL1: several tables, transfers and
+  teardowns are shown by the host tests alone, and no lookup comes from EL0.
+- **Board.** None: CI builds the default image of the Raspberry Pi 5 with
+  the tables, and no check of a run on the board covers them.
 
 ## Limitations
 
-- No module of the core composes the entries: the creation, IPC, lifecycle
-  and dispatch components are not implemented, and no board calls
-  `Tables::new`. So no message carries a capability, no destruction of a
-  process runs a teardown, and the parts of a revocation that belong to
+- No production module composes the entries: the creation, IPC, lifecycle
+  and dispatch components are not implemented, and only the test
+  composition composes them, for one test image. So the tables of the
+  default images stay empty, no message carries a capability, no destruction
+  of a process runs a teardown, and the parts of a revocation that belong to
   other components do not exist: the settlement of the calls that wait
   through a withdrawn capability and the drains of device grants.
 - One CPU: the order in which several CPUs take the tokens of tables is not
