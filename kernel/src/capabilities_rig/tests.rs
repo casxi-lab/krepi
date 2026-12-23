@@ -13,8 +13,8 @@ extern crate std;
 
 use super::*;
 use crate::objects::{
-    AuditCounts, CapabilityEntry, ObjectError, ObjectSlot, ProcessSlot, QuotaItem, Storage,
-    validate_capacities,
+    AuditCounts, CapabilityEntry, ObjectError, ObjectSlot, ProcessSlot, QuotaItem, SlotState,
+    Storage, validate_capacities,
 };
 use std::boxed::Box;
 
@@ -85,6 +85,10 @@ fn a_root_holds_every_right_to_itself_until_the_ordinary_range_is_full() {
         let (caller, own) = (reference(process), Handle(handle(0, 1)));
         let found = t.lookup(o, caller, own, ObjectKind::Process, Rights(31));
         assert_eq!(found.map(|found| found.object), Ok(caller));
+        let state = o
+            .resolve(caller, ObjectKind::Process)
+            .map(|slot| slot.state);
+        assert_eq!(state, Ok(SlotState::Allocated(ObjectOwner::Kernel)));
         assert_eq!(uses(t, o, process), (1, 1));
     }
     let full = CapabilityError::Object(ObjectError::PoolExhausted);
@@ -99,6 +103,9 @@ fn a_chain_of_ten_goes_from_its_end_call_by_call() {
     for slot in 1..=10 {
         let derived = derive(t, o, b, process, handle(slot - 1, 1), slot);
         assert_eq!(derived, Ok(handle(slot, 1)));
+        let (caller, child) = (reference(process), Handle(handle(slot, 1)));
+        let every = t.lookup(o, caller, child, ObjectKind::Process, Rights(31));
+        assert!(every.is_ok());
     }
     // The pending transition leaves the ten, and each step takes the last
     // four at most.
