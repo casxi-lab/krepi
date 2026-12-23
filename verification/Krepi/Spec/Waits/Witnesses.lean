@@ -626,8 +626,13 @@ theorem deliverWrongPool : errOf (aCalls.deliver FOREIGN) = some .wrongPool := b
 theorem deliverStaleReference : errOf (aWaits.deliver STALE_A) = some .staleReference := by
   decide +kernel
 
-/-- `deliver` of B, which waits in no call. -/
-theorem deliverInvalidState : errOf (aCalls.deliver B) = some .invalidState := by
+/-- `deliver` of B, which does not wait, and of A, which waits on N0 and in a
+receive: none of them waits in a call. -/
+theorem deliverInvalidState :
+    errOf (aCalls.deliver B) = some .invalidState ∧
+      errOf (aWaits.deliver A) = some .invalidState ∧
+      errOf ((valueOf (base.begin A .receive E (ref 0 2) none 0 1)).deliver A) =
+        some .invalidState := by
   decide +kernel
 
 /-- `complete` of a thread of no pool of the table. -/
