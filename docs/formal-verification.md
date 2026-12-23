@@ -26,8 +26,8 @@ device-tree, page-tables, objects, context, budget-ledger, capabilities and
 ipc components, with their statements, all proved, and that of the waits
 component, with its planned statements. The last four each have a planned
 target, `budget-ledger`, `capabilities`, `ipc` and `waits`: the code of the
-first two exists and their targets extract it, planned statements state the
-refinement of the first, and the roots of the last two do not exist yet
+first two exists and their targets extract it, the refinement of the first
+is stated and proved, and the roots of the last two do not exist yet
 ([specifications](#specifications)). The planned target
 `address-space` extracts the code of the address-space component, which
 has no specification yet. Four formal targets, `fdt`, `page-tables`,
@@ -54,11 +54,10 @@ properties, their tests, the theorems that witness them and the
 refinement proofs of the four targets, the specifications of the budget
 ledger, of the capability tables and of the IPC component with their
 properties, their tests, their witnesses and the proofs of their
-statements, the refinement statements of the budget ledger, and the
-specification of the waits component with its properties, its tests and its
-witnesses; the planned theorems of the last two are built but not audited;
-and the targets, which build and
-audit the proofs of
+statements, the refinement statements of the budget ledger with their
+proofs, and the specification of the waits component with its properties,
+its tests and its witnesses, whose planned theorems are built but not
+audited; and the targets, which build and audit the proofs of
 each target in a stage of its own and then build each of its registered
 [mutants](#mutants) in a stage of its own, which its proofs must reject.
 On a pull request, a first phase
