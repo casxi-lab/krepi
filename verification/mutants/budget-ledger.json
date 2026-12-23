@@ -1,0 +1,64 @@
+{
+  "schema": 3,
+  "target": "budget-ledger",
+  "commit": "9db4a23717a06e926e29f8fb6d5a3392b12b39b4",
+  "operators": [
+    "ordering",
+    "equality",
+    "arithmetic",
+    "bitwise",
+    "logical",
+    "negation",
+    "literal",
+    "condition",
+    "method"
+  ],
+  "runs": [
+    {
+      "run": "1798009010-7-0",
+      "run_id": "51265184517",
+      "operators": [
+        "ordering",
+        "equality",
+        "arithmetic",
+        "bitwise",
+        "logical",
+        "negation",
+        "literal",
+        "condition",
+        "method"
+      ],
+      "part": null,
+      "generated": 198,
+      "receipt_sha256": "082847a5ecd32d1ad6da54b83306f7dec6058ab5e91758b519da5b7d2692d3a8",
+      "qualification_sha256": "e10aa4ca3a5c340767e3d000f54cfa68d7fee901a2d3355791da5bc2e1660212"
+    }
+  ],
+  "generated": 198,
+  "killed": 196,
+  "unbuildable": 0,
+  "not_unique": 28,
+  "survivors": [
+    {
+      "point": "kernel/src/ledger/accounts.rs:97:21",
+      "operator": "literal",
+      "find": "0; STAGE",
+      "replace": "1; STAGE",
+      "function": "kernel/src/ledger/accounts.rs#new_ledger",
+      "receipt_sha256": "082847a5ecd32d1ad6da54b83306f7dec6058ab5e91758b519da5b7d2692d3a8",
+      "class": "equivalent",
+      "reason": "`Ledger::new` returns copies with `len` 0, and an entry of `slots` has a meaning only at an index below `len`. `set_record` writes the entry at `len` before it raises `len`, `write_back` and `forget` read only entries below `len`, and no other function reads `slots`, which is private to the module; so no result of the module and no write to the record table depends on the starting value. The theorems say nothing of `slots` at or beyond `len`."
+    },
+    {
+      "point": "kernel/src/ledger/charging.rs:147:10",
+      "operator": "ordering",
+      "find": " <",
+      "replace": " <=",
+      "function": "kernel/src/ledger/charging.rs#smaller",
+      "receipt_sha256": "082847a5ecd32d1ad6da54b83306f7dec6058ab5e91758b519da5b7d2692d3a8",
+      "class": "equivalent",
+      "reason": "`smaller` returns `a` when the comparison holds and `b` otherwise. `<` and `<=` differ only when `a` equals `b`, and then both branches return the same value; so the function is the minimum of its arguments with either comparison, which is all that its theorem `smaller_spec` states."
+    }
+  ],
+  "untranslated": []
+}

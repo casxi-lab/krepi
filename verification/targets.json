@@ -4825,7 +4825,7 @@
       ],
       "parts": [
         {
-          "budget": 1800,
+          "budget": 720,
           "mutants": [
             "new-margin-rounds-down",
             "new-period-bound-inclusive",
