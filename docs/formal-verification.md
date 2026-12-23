@@ -2875,7 +2875,7 @@ Each record of `proof_targets` has these fields:
 | `declarations` | The declarations of its templates that stay axioms once its reviewed external declarations are installed |
 | `proof_modules` | Its proof modules, as the registry gives them |
 | `typed` | Whether its generated definitions type-check with warnings as errors |
-| `premises` | What the target printed of the [premises](#premises) that it takes or proves, once its audit passed: for each, its `side`, `consumer` or `provider`, the `definition` of the premise, the `count` of lines that Lean gave and the `lines` as Lean printed them; empty for a target that is not judged or has none, and in a run of `cargo xtask formal mutants` |
+| `premises` | What the target printed of the [premises](#premises) that it takes or proves, once its audit passed: for each, its `side`, `consumer` or `provider`, the `definition` of the premise, the `count` of lines that Lean gave and the `lines`, without the tag that Lean printed before each; empty for a target that is not judged or has none, and in a run of `cargo xtask formal mutants` |
 | `mutants` | The seconds of the commands of each registered mutant that the run ran, by its name, which run one after another; their intervals count in `seconds`, so these may add up to more than it |
 | `problems` | The problems that reject the target |
 
@@ -3666,7 +3666,8 @@ proves, twice:
   compares nothing.
 
 A difference of the terms alone, where the text is the same, shows only in
-the merge, whose status is then `TOOL_FAILURE` and which passes no gate.
+such a run or in the merge, whose status is then `TOOL_FAILURE` and which
+passes no gate.
 Generated functions are compared by their types alone: both targets are
 extracted from one commit with the same tools, which the merge requires.
 [Limitations](#limitations) says what neither check shows.
@@ -4904,8 +4905,8 @@ checks](#tool-checks)).
 Statements, and the definitions that they use, are exposed and public:
 their module opens `@[expose] public section` after its imports, and a
 registered statement in it is a line that begins with `def S : Prop := ...`,
-without parameters and with no attribute or modifier on the line before
-`def`. The text check of the [premises](#premises) reads this form alone, and a
+without parameters and with no attribute or modifier before `def` on that
+line. The text check of the [premises](#premises) reads this form alone, and a
 unit test holds every registered statement to it. The theorem that proves a
 statement is `public theorem t : S` in a module below `Krepi.Proofs`, whose
 proof body is private to the module. Every hand-written file is a module file. A

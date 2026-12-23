@@ -703,7 +703,7 @@ pub(crate) fn execute(
 pub(super) fn conclude(receipt: &mut Receipt, scoped: bool) {
     let failures = receipt.failures.iter().map(|failure| failure.status);
     let units = receipt.units.values().map(|unit| unit.status);
-    // Every failure but STALE stops the run or makes it a tool failure.
+    // Every failure but STALE leaves the run incomplete.
     let complete = !scoped
         && failures.clone().all(|status| status == Status::Stale)
         && (units.clone()).all(|status| !matches!(status, Status::NotRun | Status::Budget));

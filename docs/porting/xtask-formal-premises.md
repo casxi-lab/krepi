@@ -91,7 +91,7 @@ state for the tooling taken from the CAS project.
   definition those of an earlier one of its file with the same shape, so the
   printer of the CAS project, which gave their names, told a faithful copy
   apart where only one file had such an earlier definition.
-- The printed lines end with their count, and a side with fewer is refused.
+- The printed lines end with their count, and a side with another is refused.
   The names of the copies are printed too, so that the comparison reads no
   Lean source. Two lines of one side for one name, and a copy without a
   definition or constructors on a side, are differences.

@@ -329,7 +329,7 @@ pub enum PremiseSide {
 }
 
 /// What a target printed of one side of the premise `definition`: its lines,
-/// as Lean printed them, and how many Lean counted.
+/// without the tag that Lean printed before each, and how many Lean counted.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Printed {
     pub side: PremiseSide,
