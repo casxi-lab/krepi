@@ -11,9 +11,10 @@
     {"definition": "Krepi.Statements.Q.varied", "restates": "Krepi.Proofs.P.Varied", "function": "src/lib.rs#add", "copies": []},
     {"definition": "Krepi.Statements.Q.notated", "restates": "Krepi.Proofs.P.Summed", "function": "src/lib.rs#add", "copies": []},
     {"definition": "Krepi.Statements.Q.expanded", "restates": "Krepi.Proofs.P.Summed", "function": "src/lib.rs#add", "copies": []},
-    {"definition": "Krepi.Statements.Q.scaled", "restates": "Krepi.Proofs.P.Scaled", "function": "src/lib.rs#add", "copies": []},
-    {"definition": "Krepi.Statements.Q.named", "restates": "Krepi.Proofs.P.Scaled", "function": "src/lib.rs#add", "copies": []},
+    {"definition": "Krepi.Statements.Q.scaled", "restates": "Krepi.Proofs.P.Summed", "function": "src/lib.rs#add", "copies": []},
     {"definition": "Krepi.Statements.Q.joined", "restates": "Krepi.Proofs.P.Joined", "function": "src/lib.rs#add", "copies": []},
+    {"definition": "Krepi.Statements.Q.staged", "restates": "Krepi.Proofs.P.Staged", "function": "src/lib.rs#add", "copies": []},
+    {"definition": "Krepi.Statements.Q.kept", "restates": "Krepi.Proofs.P.Kept", "function": "src/lib.rs#add", "copies": ["Krepi.Statements.P.Never"]},
     {"definition": "Krepi.Statements.Q.odd", "restates": "Krepi.Proofs.P.Odd", "function": "src/lib.rs#add",
      "copies": ["Krepi.Statements.P.3\", \"", "Krepi.Statements.P.hidden"]}],
    "obligations": [{"id": "law", "theorems": ["Krepi.Proofs.Q.law"]}]}

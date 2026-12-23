@@ -6,17 +6,20 @@ public meta import Lean
 
 namespace Krepi.Statements
 
-class Scale (α : Type) where
-  scale : α → α
-instance shared : Scale Nat := ⟨id⟩
 def limit : Nat := 7
 def Low.bound : Nat := 1
 def High.bound : Nat := 2
 notation:50 a:51 " ≼o" b:51 => Nat.le a b
 def Two.{a, b} : Prop := ∀ (_ : Sort a) (_ : Sort b), True
 def Seen.{u} {α : Sort u} (_ : α) : Prop := True
+-- The compiler adds this name to `Init`, so Lean refuses a documentation comment here.
+inductive _root_.List.map._redArg : Prop
 
 open Lean Elab
+
+/-- 1 in the stage of `P` and 2 in that of `Q`, which both build this module. -/
+elab "here" : term => return mkRawNatLit (if ← System.FilePath.pathExists "KrepiGen/P" then 1 else 2)
+def stage : Nat := here
 
 /-- Names that could show alike, each pair for `P` and for `Q`. -/
 meta def names : List (Name × Name) :=

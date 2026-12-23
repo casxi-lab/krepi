@@ -50,19 +50,21 @@ local infixl:65 (priority := high) " + " => Nat.mul
 def notated : Prop := ∀ n : Nat, n + n = n
 end
 section
-local instance : Scale Nat := ⟨Nat.succ⟩
-def scaled : Prop := ∀ n : Nat, Scale.scale n = n
-end
-section
-local instance other : Scale Nat := ⟨Nat.succ⟩
-def named : Prop := ∀ n : Nat, Scale.scale n = n
+local instance : Add Nat := ⟨Nat.mul⟩
+def scaled : Prop := ∀ n : Nat, n + n = n
 end
 
 def counts (i : Nat) : Nat := i + 1
 def joined : Prop := ∀ n, n ≼ocounts n
+def staged : Prop := ∀ n, n = stage
+
+inductive Never : Prop
+def kept : Prop := Never → List.map._redArg → limit = 7
 
 local notation "secret" => 2
 opaque hidden : Nat := secret
-def odd : Prop := «3", "».val = hidden ∧ core.width = 1 ∧ odds
+opaque hidden.kind : Nat := 1
+local notation "same" => hidden.kind
+def odd : Prop := «3", "».val = hidden ∧ same = 1 ∧ core.width = 1 ∧ odds
 
 end Krepi.Statements.Q

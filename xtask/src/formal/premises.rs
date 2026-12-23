@@ -40,7 +40,10 @@
 //! prints its side in its own stage once its audit passed ([`print()`]), and
 //! [`compared`] requires the same terms of both, in the merge of the parts of
 //! the gate or in a run that judges both. It finds whatever of these changes
-//! a term; an implicit parameter is the same to it as an explicit one. Both
+//! a term; an implicit parameter is the same to it as an explicit one. Each
+//! stage builds the hand-written modules itself, so also a constant of one
+//! that both sides import is compared by its type and its definition, and only
+//! one of a library, which all stages share, by its name and its module. Both
 //! targets are extracted from one commit, so it takes a name that Aeneas gives
 //! in both for one Rust item, and compares generated functions by their types
 //! alone.
@@ -115,7 +118,8 @@ fn misread(line: &str) -> bool {
 
 /// Whether `name` ends with a keyword that Lean reads apart from the number,
 /// the field or the letter of no name before it, as in `2def` or `x.1end`, or
-/// has a dot in guillemets, which [`identifiers`] would take to divide it.
+/// has in guillemets a dot, which [`identifiers`] would take to divide it, or
+/// a parenthesis, a brace or [`MARK`], which [`bare`] does not keep.
 fn joined(name: &str) -> bool {
     let digit = |c: char| c.is_ascii_hexdigit() || c == '_';
     let numeral = (name.strip_prefix("0x")).is_some_and(|rest| rest.chars().all(digit));
@@ -125,9 +129,10 @@ fn joined(name: &str) -> bool {
         part.starts_with(|c: char| c.is_ascii_digit())
             || rest.ends_with(|c: char| !c.is_ascii() && !letter(c))
     };
-    let dot = |part: &str| part.split('»').next().unwrap_or("").contains('.');
-    let dotted = name.split('«').skip(1).any(dot);
-    dotted || !numeral && keywords.any(|word| name.strip_suffix(word).is_some_and(apart))
+    let lost =
+        |part: &str| (part.split('»').next()).is_some_and(|p| p.contains(['.', '(', ')', MARK]));
+    let lost = name.split('«').skip(1).any(lost);
+    lost || !numeral && keywords.any(|word| name.strip_suffix(word).is_some_and(apart))
 }
 
 /// The character that [`read`] puts before each line.
@@ -750,12 +755,13 @@ const DATA: &str = "PremiseTerms.json";
 ///   takes the premise, that of what the premise binds in this place, whatever
 ///   its module declares, and for the other that of its definition;
 /// - `statement`, the body of the proposition below these binders;
-/// - by their keys, for each constant that a term names and each copy, `type`,
-///   `inductive`, the numbers of parameters and indices and the constructors
-///   of an inductive type, and `value`, of a definition or an `opaque`
+/// - by their keys, for each copy and each constant that a term names and a
+///   module below `generated` or `handwritten` declares, `type`; `inductive`,
+///   the numbers of parameters and indices and the constructors of an
+///   inductive type; and `value` of a definition or `opaque` of an `opaque`
 ///   constant, but of a generated one only if it is a type or a reviewed
-///   external declaration; and for each module that declares other constants
-///   that a term names, `module<name>` with these.
+///   external declaration; and for each other module, one of a library,
+///   `module<name>` with the constants of it that a term names.
 ///
 /// The type of a parameter, the statement and a type come after their universe
 /// parameters. What a constant is to both sides comes before its name:
@@ -791,6 +797,7 @@ structure Side where
 
 structure Input where
   generated : Array String
+  handwritten : Array String
   target : Array String
   modules : Array (Array String)
   sides : Array Side
@@ -798,7 +805,9 @@ structure Input where
 
 structure Context where
   env : Environment
+  declared : NameMap Name
   generated : Name
+  handwritten : Name
   target : Name
   parameters : Array Name
   copies : Array Name
@@ -827,22 +836,32 @@ def level : Level → String
 
 def list (items : List String) : String := s!"[{", ".intercalate items}]"
 
-def origin (env : Environment) (n : Name) : Name :=
-  ((env.getModuleIdxFor? n).bind (env.allImportedModuleNames[·.toNat]?)).getD .anonymous
+/-- The module of each constant that the modules below `roots` declare. `getModuleIdxFor?` also finds
+the names that the compiler adds to a library, such as `List.map._redArg`, which these may declare. -/
+def declared (env : Environment) (roots : List Name) : NameMap Name := Id.run do
+  let mut found := {}
+  for (module, data) in env.header.moduleNames.zip env.header.moduleData do
+    if roots.any (·.isPrefixOf module) then
+      for n in data.constNames do found := found.insert n module
+  return found
+
+def origin (c : Context) (n : Name) : Name :=
+  let index := c.env.getModuleIdxFor? n
+  c.declared.find? n <|> index.bind (c.env.header.moduleNames[·.toNat]?) |>.getD .anonymous
 
 def constant (n : Name) : Print String := do
   let c ← read
   modify (·.push n)
   if let some i := c.parameters.idxOf? n then
     return s!"parameter#{i}"
-  let made := fun n => c.generated.isPrefixOf (origin c.env n)
+  let made := fun n => c.generated.isPrefixOf (origin c n)
   if made n then
     let below := c.target.isPrefixOf n
     let short := if below then n.replacePrefix c.target .anonymous else n
     unless made (if below then short else n.replacePrefix .anonymous c.target) do
       return s!"generated{shown short}"
   let copies := c.copies.zipIdx.filter fun (copy, _) =>
-    copy.isPrefixOf n && origin c.env copy == origin c.env n
+    copy.isPrefixOf n && origin c copy == origin c n
   match copies.getMax? fun a b => a.1.isPrefixOf b.1 with
   | some (copy, i) => return s!"copy#{i}{shown (n.replacePrefix copy .anonymous)}"
   | none => return s!"const{shown n}"
@@ -893,8 +912,9 @@ def described : Print (Array String) := do
       continue
     seen := seen.insert n
     let some info := c.env.find? n | throw <| .userError s!"there is no constant {n}"
-    let (key, module) := (← constant n, origin c.env n)
-    if key.startsWith "const" then
+    let (key, module) := (← constant n, origin c n)
+    let made := c.generated.isPrefixOf module
+    unless made || c.handwritten.isPrefixOf module do
       modules := modules.insert module (key :: (modules.find? module).getD [])
       continue
     lines := lines.push s!"type {key} = {← closed info.levelParams info.type}"
@@ -902,9 +922,10 @@ def described : Print (Array String) := do
       let constructors := list (← i.ctors.mapM constant)
       lines := lines.push s!"inductive {key} = {i.numParams} {i.numIndices} {constructors}"
     let reviewed := !c.target.isPrefixOf n || (shown module).endsWith "External"
-    let whole := key.startsWith "copy" || reviewed || info.type.getForallBody.isSort
+    let whole := !made || reviewed || info.type.getForallBody.isSort
     if let some value := (info.value? (allowOpaque := true)).filter fun _ => whole && !info.isTheorem then
-      lines := lines.push s!"value {key} = {← text value}"
+      let kind := if info matches .opaqueInfo _ then "opaque" else "value"
+      lines := lines.push s!"{kind} {key} = {← text value}"
   for (module, constants) in modules do
     lines := lines.push s!"module{shown module} = {list (constants.toArray.qsort (· < ·)).toList}"
   return lines.qsort (· < ·)
@@ -935,10 +956,11 @@ def main : IO Unit := do
   let input : Input ← IO.ofExcept <|
     Json.parse (← IO.FS.readFile "PremiseTerms.json") >>= fromJson?
   let env ← importModules (input.modules.map ({ module := name · })) {}
+  let (generated, handwritten, target) := (name input.generated, name input.handwritten, name input.target)
+  let declared := declared env [generated, handwritten]
   for (s, i) in input.sides.zipIdx do
-    let (generated, target) := (name input.generated, name input.target)
     let (parameters, copies) := (if s.consumer then #[] else s.parameters.map name, s.copies.map name)
-    let (lines, _) ← (side s { env, generated, target, parameters, copies }).run #[]
+    let (lines, _) ← (side s { env, declared, generated, handwritten, target, parameters, copies }).run #[]
     for line in lines do
       IO.println s!"krepi-premise {i} {line}"
     IO.println s!"krepi-premise {i} lines = {lines.size}"
@@ -1009,8 +1031,8 @@ fn input(
     }
     let module = target.module.as_deref().unwrap_or_default();
     let (generated, namespace) = (layout.generated, format!("{}.{module}", layout.generated));
-    let input = json!({"generated": [generated], "target": name(&namespace),
-        "modules": read, "sides": printed});
+    let input = json!({"generated": [generated], "handwritten": [layout.namespace],
+        "target": name(&namespace), "modules": read, "sides": printed});
     Ok((input, sides))
 }
 
@@ -1098,8 +1120,9 @@ pub fn print(
 /// term, `U` a level, `B` a kind of binder, `L` levels and `K` constants in
 /// brackets, with `M` and `J` for the rest of these, and otherwise for
 /// characters, `N` those of a number, `W` those of a name or a string and `C`
-/// those of a constant. What comes next tells which form it is, and `N`, `W`
-/// and `C` end at the first other character, so a text has one reading.
+/// those of a constant. What comes next tells which form it is, `N`, `W` and
+/// `C` end at the first other character, and `N` and `C` have at least one, so
+/// a text has one reading and `[]` is the empty list alone.
 const GRAMMAR: [(char, &str); 7] = [
     (
         'T',
@@ -1109,7 +1132,7 @@ const GRAMMAR: [(char, &str); 7] = [
     ('U', "0|(succ U)|(max U U)|(imax U U)|(param W)"),
     ('L', "[]|[UM"),
     ('M', "]|, UM"),
-    ('K', "[CJ"),
+    ('K', "[]|[CJ"),
     ('J', "]|, CJ"),
 ];
 
@@ -1132,8 +1155,8 @@ fn whole<'a>(mut text: &'a str, form: &str) -> Option<Vec<&'a str>> {
             let (word, rest) = text.split_at(text.find(|c| !part(c)).unwrap_or(text.len()));
             text = rest;
             match next {
+                'N' | 'C' if word.is_empty() => return None,
                 'C' => named.push(word),
-                'N' if word.is_empty() => return None,
                 _ => {}
             }
         } else {
@@ -1146,8 +1169,9 @@ fn whole<'a>(mut text: &'a str, form: &str) -> Option<Vec<&'a str>> {
 /// The printed `lines` of one side of `premise`, each term by its key, with
 /// what is wrong in them, whatever the other side has: a line without the
 /// next key or a whole term, a parameter or a statement that is missing, a
-/// constant that a term names and no line describes, or the reverse, two
-/// descriptions or definitions of one, and a copy without a definition.
+/// module of the repository or without constants, a constant that a term names
+/// and no line describes, or the reverse, two descriptions or definitions of
+/// one, of which its module is one, and a copy without a definition.
 fn entries<'a>(
     premise: &Premise,
     lines: &'a [String],
@@ -1169,25 +1193,43 @@ fn entries<'a>(
     for (i, line) in lines.iter().enumerate() {
         let (key, term) = line.split_once(" = ").unwrap_or((line, ""));
         let (kind, name) = key.split_once(' ').unwrap_or((key, ""));
-        let own = name.starts_with("copy#") || name.starts_with("generated");
+        let own = ["copy#", "generated", "const."];
+        let own = own.iter().any(|of| name.starts_with(of));
+        // Of a module of the repository each constant has lines of its own.
+        let ours = [
+            "",
+            Layout::PRODUCTION.namespace,
+            Layout::PRODUCTION.generated,
+        ];
+        let module = key
+            .strip_prefix("module.")
+            .filter(|rest| whole(rest, "C").is_some());
+        let root = module.and_then(|module| module.split('.').next());
+        let module = root.is_some_and(|root| !ours.contains(&root));
         let (form, what) = match (first.get(i), kind) {
             (Some(first), _) => ((key == *first).then_some("L T"), None),
             (None, _) if key <= last => (None, None),
             (None, "type") => (own.then_some("L T"), Some(1)),
-            (None, "value") => (own.then_some("T"), Some(2)),
+            (None, "value" | "opaque") => (own.then_some("T"), Some(2)),
             (None, "inductive") => (own.then_some("N N K"), Some(2)),
-            (None, _) => (key.starts_with("module.").then_some("K"), None),
+            (None, _) => (module.then_some("K"), None),
         };
-        let module = kind.starts_with("module.");
+        let library =
+            |names: &Vec<&str>| !names.is_empty() && names.iter().all(|n| n.starts_with("const."));
         let names = form.and_then(|form| whole(term, form));
-        let names = names.filter(|names| !module || names.iter().all(|n| n.starts_with("const.")));
+        let names = names.filter(|names| !module || library(names));
         let Some(names) = names else {
             let line = i + 1;
             problems.push(format!("printed line {line} not whole or not in its place"));
             continue;
         };
         for name in names {
-            counts.entry(name).or_default()[usize::from(module)] += 1;
+            // The module of a constant of a library stands for its type and its definition.
+            let (counts, at) = (
+                counts.entry(name).or_default(),
+                if module { 1..3 } else { 0..1 },
+            );
+            counts[at].iter_mut().for_each(|count| *count += 1);
         }
         if let Some(what) = what {
             counts.entry(name).or_default()[what] += 1;
@@ -1235,9 +1277,10 @@ fn differences(
         );
         entries
     });
-    // Another constant in a term shows there first, and then in its module.
+    // The parameters and the statement, then the lines of each constant, which
+    // may be there because of these, and at last the modules.
     let mut keys = Vec::from_iter(BTreeSet::from_iter(ours.keys().chain(theirs.keys())));
-    keys.sort_by_key(|key| key.starts_with("module."));
+    keys.sort_by_key(|key| (key.starts_with("module."), key.contains(' ')));
     for key in keys {
         let mut copies = premise.copies.iter().enumerate();
         let copy = copies.find(|(i, _)| key.ends_with(&format!(" copy#{i}")));
@@ -1521,17 +1564,19 @@ def abs (c : Nat) : Nat := kindOf c";
     ];
 
     /// The premises of the target `q`, in their order.
-    const PREMISES: [&str; 10] = [
-        "Adds", "typed", "opened", "varied", "notated", "expanded", "scaled", "named", "joined",
-        "odd",
+    const PREMISES: [&str; 11] = [
+        "Adds", "typed", "opened", "varied", "notated", "expanded", "scaled", "joined", "staged",
+        "kept", "odd",
     ];
 
     /// What the pinned Lean printed with [`PRINTER`] of each side of all
     /// [`PREMISES`], after a line with the hash of what it depends on
-    /// ([`made`]). In the stage of `p`, `generated.lean` is the module
-    /// `KrepiGen.P.Funs`, and `KrepiGen.P.FunsExternal`, which it imports,
-    /// defines `core.width` as 1. In that of `q`, whose namespace is
-    /// `KrepiGen.Q`, `core.width` is 2 and `charge.add` an axiom beside it.
+    /// ([`made`]). Each stage builds `Krepi.Statements.Basic` in its directory,
+    /// with the generated modules of its target alone. In that of `p`,
+    /// `generated.lean` is the module `KrepiGen.P.Funs`, and
+    /// `KrepiGen.P.FunsExternal`, which it imports, defines `core.width` as 1.
+    /// In that of `q`, whose namespace is `KrepiGen.Q`, `core.width` is 2 and
+    /// `charge.add` an axiom beside it.
     const PRINTED: [&str; 2] = [
         include_str!("fixtures/premises/consumer.txt"),
         include_str!("fixtures/premises/provider.txt"),
@@ -1656,13 +1701,13 @@ def abs (c : Nat) : Nat := kindOf c";
         // What a string holds, a field after a dot and an attribute neither
         // close a scope nor declare; a name in guillemets may be a keyword or
         // begin with a digit.
-        let text = "namespace N.«M»\ndef a := \"{end N.M}{private}\"\ndef b := (s).end + (s).section\nattribute [instance low] b\n@[simp, instance low] def «structure» := { x := 0, }\ndef «{\n» := 0xdef\ninstance (priority := low) «0c» : X := x\ncoinductive d : Prop where\nalias e := a\ndef _root_.R.f := 0\nclass inductive g where\nend N.«M»\nnamespace\n  O\ndef h := 0\n";
+        let text = "namespace N.«M»\ndef a := \"{end N.M}{private}\"\ndef b := (s).end + (s).section\nattribute [instance low] b\n@[simp, instance low] def «structure» := { x := 0, }\ndef «[» := 0xdef\ninstance (priority := low) «0c» : X := x\ncoinductive d : Prop where\nalias e := a\ndef _root_.R.f := 0\nclass inductive g where\nend N.«M»\nnamespace\n  O\ndef h := 0\n";
         let read = Vec::from_iter(declared(text).iter().map(|d| (d.full(&d.name), d.private)));
         let names = [
             "N.M.a",
             "N.M.b",
             "N.M.structure",
-            "N.M.(\n",
+            "N.M.[",
             "N.M.0c",
             "N.M.d",
             "N.M.e",
@@ -2147,6 +2192,9 @@ def abs (c : Nat) : Nat := kindOf c";
             "def a := B ×ᵤ'c'",
             "notation:65r\"a\" => 0",
             "def «a..» := 0",
+            "def «a{» := 0",
+            "def «a)» := 0",
+            "def «a\u{1}» := 0",
             "'\"'",
         ] {
             assert_eq!(
@@ -2223,6 +2271,30 @@ def abs (c : Nat) : Nat := kindOf c";
         let [adds, theirs] = sides("Adds");
         assert_eq!(adds, theirs);
         assert_eq!(against("Adds", &adds, &theirs), Vec::<String>::new());
+        // As are the sides of one that reaches a type without constructors, a
+        // constant of a module that both build, and one with a name that Lean's
+        // compiler gave a library: these have lines of their own.
+        let [kept, theirs] = sides("kept");
+        assert_eq!(kept, theirs);
+        for line in [
+            "inductive copy#0 = 0 0 []",
+            "inductive const.List.map._redArg = 0 0 []",
+            "value const.Krepi.Statements.limit = ",
+        ] {
+            assert!(kept.iter().any(|own| own.starts_with(line)), "{line}");
+        }
+        // No side has a problem beside itself.
+        for name in PREMISES {
+            for side in sides(name) {
+                assert_eq!(against(name, &side, &side), Vec::<String>::new());
+            }
+        }
+        // A constant of a module that both build may still differ.
+        let [ours, theirs] = sides("staged");
+        assert_eq!(
+            against("staged", &ours, &theirs),
+            ["value const.Krepi.Statements.stage differs: …(nat 2)… against …(nat 1)…"]
+        );
         // A copy has the name that the registry gives its original.
         let edited = |line: &String| line.replace("Fin.mk[] ", "Fin.last[] ");
         let found = against("Adds", &Vec::from_iter(adds.iter().map(edited)), &adds);
@@ -2232,16 +2304,17 @@ def abs (c : Nat) : Nat := kindOf c";
             "{found:?}"
         );
         // What the text does not show: what a name, a notation, a macro or an
-        // instance stands for, a variable and the type of a parameter.
+        // instance stands for, a variable and the type of a parameter; the
+        // statement and the parameters come before the lines of a constant.
         for (name, constants) in [
             ("opened", ["High.bound[]", "Low.bound[]"]),
             ("notated", ["Nat.mul[]", "HAdd.hAdd["]),
             ("expanded", ["Nat.mul[]", "HAdd.hAdd["]),
-            ("scaled", ["Q.instScaleNat", "Statements.shared[]"]),
-            ("named", ["Q.other[]", "Statements.shared[]"]),
+            ("scaled", ["Q.instAddNat", "const.instAddNat[]"]),
             ("joined", ["Q.counts[]", "P.counts[]"]),
             ("varied", ["(fun default const.Nat[]", "limit[]"]),
             ("typed", ["const.id[", " const.Nat[])"]),
+            ("odd", ["(param .?u)", "(param .?u\\32;"]),
         ] {
             let [ours, theirs] = sides(name);
             let found = &against(name, &ours, &theirs)[0];
@@ -2250,21 +2323,25 @@ def abs (c : Nat) : Nat := kindOf c";
             assert!(constants.iter().all(|name| found.contains(name)), "{found}");
         }
         // What is not the same never shows alike (`odds` of `basic.lean`),
-        // nor do the values of an `opaque` copy and of an external declaration.
+        // nor do the values of an `opaque` copy and of an external declaration,
+        // or a definition and an `opaque` constant of one value.
         let [ours, theirs] = sides("odd").map(|lines| {
-            let of = |key: &&str| lines.iter().find(|line| line.starts_with(*key)).cloned();
-            let values = ["value copy#1 = ", "value generated.core.width = "];
-            let values = Vec::from_iter(values.iter().filter_map(of));
-            let parts = lines[0].split("const.And[] ").skip(3).map(String::from);
-            Vec::from_iter(parts.chain(values))
+            let keys = [
+                "opaque copy#1",
+                "value copy#1",
+                "value generated.core.width",
+            ];
+            let of = |line: &&String| keys.iter().any(|key| line.starts_with(key));
+            let parts = lines[0].split("const.And[] ").skip(4).map(String::from);
+            Vec::from_iter(parts.chain(lines.iter().filter(of).cloned()))
         });
-        assert_eq!((ours.len(), theirs.len()), (14, 14));
+        assert_eq!((ours.len(), theirs.len()), (15, 15));
         for (one, other) in ours.iter().zip(&theirs) {
             assert_ne!(one, other);
         }
         // A line that is not whole, not in its place, there twice or missing is
         // a problem of each side, also where both have it.
-        let edits = r#"statement = |other = |no statement
+        let adds_edits = r#"statement = |other = |no statement
 parameter#0 = |parameter#1 = |line 1 not whole or not in its place
 [] (forall|(forall|line 1 not whole or not in its place
 (bvar 0)|(bvar )|line 2 not whole or not in its place
@@ -2277,20 +2354,41 @@ type copy#0 = |type copy#0.x = |copy#0.x, which no term names
 const.Eq, ||no line of const.Eq
 const.Eq, |const.Eq, const.Eq, |const.Eq twice
 const.Eq, |const.Eq, const.Ne, |const.Ne, which no term names
-value copy#1 = |value copy#0.x = |no definition of the copy of Krepi.Statements.P.3", ""#;
-        for line in edits.lines() {
-            let mut parts = line.split('|');
-            let [from, to, problem] = [(); 3].map(|()| parts.next().expect("three parts"));
-            let text = adds.join("\n");
-            assert!(text.contains(from), "{line}");
-            let text = text.replacen(from, to, 1);
-            let lines = Vec::from_iter(text.lines().map(String::from));
-            let found = against("Adds", &lines, &lines);
-            for target in ["q", "p"] {
-                let problem = format!("{target} printed {problem}");
-                assert!(found.contains(&problem), "{line}: {found:?}");
+value copy#1 = |value copy#0.x = |no definition of the copy of Krepi.Statements.P.3", "
+type copy#0 = |type const.Eq = |const.Eq twice
+value copy#0 = |value const.Eq = |const.Eq twice
+inductive copy#2 = |inductive copy#0 = |copy#0 twice
+type copy#0 = |opaque copy#0 = (bvar 0)¶type copy#0 = |copy#0 twice
+type copy#0 = |type parameter#0 = |line 7 not whole or not in its place
+(bvar 0)|(bvar x)|line 2 not whole or not in its place
+[generated.charge.Kind.Ordinary, |[, |line 4 not whole or not in its place"#;
+        // The line of a library, of which more in `Adds` than are told.
+        let module_edits = r"module.Init.Prelude = |module.Init.Prelude x = |line 2 not whole or not in its place
+module.Init.Prelude = |module. = |line 2 not whole or not in its place
+module.Init.Prelude = |module.Krepi.A = |line 2 not whole or not in its place
+module.Init.Prelude = |module.KrepiGen.A = |line 2 not whole or not in its place
+module.Init.Prelude = |modules.Init = |line 2 not whole or not in its place
+[const.Eq, const.Nat]|[]|line 2 not whole or not in its place
+[const.Eq, |[copy#0, |line 2 not whole or not in its place
+const.Nat[]|const.N-t[]|line 1 not whole or not in its place";
+        for (name, edits) in [("Adds", adds_edits), ("staged", module_edits)] {
+            let text = sides(name)[0].join("\n");
+            for line in edits.lines() {
+                let mut parts = line.split('|');
+                let [from, to, problem] = [(); 3].map(|()| parts.next().expect("three parts"));
+                assert!(text.contains(from), "{line}");
+                let text = text.replacen(from, &to.replace('¶', "\n"), 1);
+                let lines = Vec::from_iter(text.lines().map(String::from));
+                let found = against(name, &lines, &lines);
+                for target in ["q", "p"] {
+                    let problem = format!("{target} printed {problem}");
+                    assert!(found.contains(&problem), "{line}: {found:?}");
+                }
             }
         }
+        // So is a line of either side alone.
+        let alone = "only q printed value copy#3 (Krepi.Statements.P.Agrees)".to_string();
+        assert!(against("Adds", &adds, &adds[..adds.len() - 1]).contains(&alone));
         // A premise that no other target proves is a problem, not left out.
         let (found, left) = super::compared(&targets[1..], &BTreeSet::new(), &|_| true, &[]);
         assert_eq!((found.len(), left.len()), (PREMISES.len(), 0));
@@ -2329,11 +2427,11 @@ value copy#1 = |value copy#0.x = |no definition of the copy of Krepi.Statements.
                     "the terms of Krepi.Statements.Q.{name} are not whole"
                 ))
             };
-            let short = text.split("premise 9 lines").next().expect("a part");
+            let short = text.split("premise 10 lines").next().expect("a part");
             assert_eq!(parse(short, &sides), of("odd"));
             let other = text.replacen("premise 1 ", "premise 2 ", 1);
             assert_eq!(parse(&other, &sides), of("typed"));
-            assert!(parse(text, &sides[..9]).is_err());
+            assert!(parse(text, &sides[..10]).is_err());
         }
         let missing = input(&LAYOUT, &modules, &targets, &[], &targets[0]).expect_err("none");
         assert!(missing.ends_with(": no hand-written module declares Krepi.Proofs.P.Adds"));

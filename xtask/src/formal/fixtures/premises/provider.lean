@@ -40,13 +40,18 @@ def Adds : Prop :=
 def Opened : Prop := ∀ n, n = bound
 def Varied : Prop := ∀ n, n = limit
 def Summed : Prop := ∀ n : Nat, n + n = n
-def Scaled : Prop := ∀ n : Nat, Scale.scale n = n
+def Staged : Prop := ∀ n, n = stage
 def Joined : Prop := ∀ n, n ≼ocounts n
 def Indexed : Prop := ∀ n, n = indices n
 
+inductive Never : Prop
+def Kept : Prop := Never → List.map._redArg → limit = 7
+
 local notation "secret" => 1
 opaque hidden : Nat := secret
+def hidden.kind : Nat := 1
+local notation "same" => hidden.kind
 inductive «3", "»._inaccessible : Prop
-def Odd : Prop := «3", "».val = hidden ∧ core.width = 1 ∧ odds
+def Odd : Prop := «3", "».val = hidden ∧ same = 1 ∧ core.width = 1 ∧ odds
 
 end Krepi.Statements.P
