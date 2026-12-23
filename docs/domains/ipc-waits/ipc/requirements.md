@@ -1,5 +1,6 @@
 ---
-features: none
+features:
+  - krepi.kernel.ipc
 ---
 
 # IPC requirements
@@ -10,8 +11,9 @@ each binds, `call`, `receive` and `reply`, the refusal of calls to oneself
 and of cycles of calls, one-shot replies, badges, the transfer of a
 capability with a message, the times of budget loans, the outcomes of a
 call and the release of an endpoint. The rules that its code and tests
-follow are in the [contract](contract.md). No feature document covers the
-component, so the metadata lists none.
+follow are in the [contract](contract.md). The feature document
+[IPC](../../../features/kernel/ipc.md) describes what krepi provides of the
+component.
 
 ## Sources
 
@@ -66,10 +68,10 @@ component, so the metadata lists none.
   the host.
 - **Raspberry Pi 5.** Only the 8 GB model is run on a board in release 0.1,
   with one of its four Cortex-A76 cores running.
-- **Host.** The host tests of the module `ipc` of the core (planned) run on
-  the development host and in CI, with the frozen vectors and the tests that
-  the [contract](contract.md#testing-obligations) adds, each with the times
-  that it passes.
+- **Host.** The host tests of the module `ipc` of the core run on the
+  development host and in CI, with the tests that the
+  [contract](contract.md#testing-obligations) adds, each with the times that
+  it passes, and the frozen vectors (planned).
 - One CPU. The queues of endpoints are shared state and the reply records
   per-thread state, classified as for several CPUs also while one CPU runs;
   no requirement here covers calls between CPUs or the locks that provide
@@ -90,9 +92,11 @@ thread's process has ended, a call to the endpoint ends at once with
 RECEIVE is refused, and a call to an endpoint whose bound thread has been
 destroyed queues nothing.
 
-- **Examples.** None: no feature document covers the component.
+- **Examples.** None: the
+  [feature document](../../../features/kernel/ipc.md) has no example of this
+  requirement.
 - **Entry points.** `ipc::init_endpoint`, `ipc::receive`,
-  `ipc::check_receiver` and `ipc::call` (planned).
+  `ipc::check_receiver` and `ipc::call`.
 - **Contract.** [Endpoint queues](contract.md#endpoint-queues) and
   [Calls and receives](contract.md#calls-and-receives).
 - **Specification.** [IPC-R01](specification.md#ipc-r01) of the
@@ -123,9 +127,10 @@ received in the order of the calls with their badges and words, also after
 earlier calls have ended, and a receive before the call and one after it give
 the same results.
 
-- **Examples.** None: no feature document covers the component.
-- **Entry points.** `ipc::call`, `ipc::receive` and `ipc::has_call`
-  (planned).
+- **Examples.**
+  [ex6](../../../features/kernel/ipc.md#ex6-a-call-ends-with-its-one-reply) and
+  [ex7](../../../features/kernel/ipc.md#ex7-a-receive-takes-the-first-call)
+- **Entry points.** `ipc::call`, `ipc::receive` and `ipc::has_call`.
 - **Contract.** [Calls and receives](contract.md#calls-and-receives) and
   [Endpoint queues](contract.md#endpoint-queues).
 - **Specification.** [IPC-R02](specification.md#ipc-r02) of the
@@ -153,8 +158,9 @@ the same calls are accepted once one of them has timed out, and after
 every write-back no thread has more than one outgoing call and the calls
 form no cycle.
 
-- **Examples.** None: no feature document covers the component.
-- **Entry points.** `ipc::call` (planned).
+- **Examples.**
+  [ex8](../../../features/kernel/ipc.md#ex8-a-call-that-closes-a-cycle-is-refused)
+- **Entry points.** `ipc::call`.
 - **Contract.** [Calls to oneself and cycles](contract.md#calls-to-oneself-and-cycles)
   and [Determinism](contract.md#determinism).
 - **Specification.** [IPC-R03](specification.md#ipc-r03) of the
@@ -182,9 +188,10 @@ a reply capability whose call has not ended ends that call with
 or a peer closure is `ReplyGone`, a second reply finds no capability, and
 an old reply capability never completes a later call of the same caller.
 
-- **Examples.** None: no feature document covers the component.
-- **Entry points.** `ipc::reply`, `ipc::receive` and `ipc::reply_deleted`
-  (planned).
+- **Examples.**
+  [ex6](../../../features/kernel/ipc.md#ex6-a-call-ends-with-its-one-reply) and
+  [ex10](../../../features/kernel/ipc.md#ex10-a-reply-after-the-timeout-is-too-late)
+- **Entry points.** `ipc::reply`, `ipc::receive` and `ipc::reply_deleted`.
 - **Contract.** [Replies](contract.md#replies).
 - **Specification.** [IPC-R04](specification.md#ipc-r04) of the
   specification.
@@ -206,8 +213,9 @@ caller is delivered. The criterion: a call whose words hold the badge of
 another client's capability is delivered with the badge of the caller's own
 capability and its words unchanged.
 
-- **Examples.** None: no feature document covers the component.
-- **Entry points.** `ipc::call` and `ipc::receive` (planned).
+- **Examples.**
+  [ex7](../../../features/kernel/ipc.md#ex7-a-receive-takes-the-first-call)
+- **Entry points.** `ipc::call` and `ipc::receive`.
 - **Contract.** [Badges and sender identity](contract.md#badges-and-sender-identity).
 - **Specification.** [IPC-R05](specification.md#ipc-r05) of the
   specification.
@@ -233,8 +241,9 @@ delivery the receiver has no part of the message or of the capability, and
 afterwards all of them, for a copy and a move, delivered at once and by a
 receive.
 
-- **Examples.** None: no feature document covers the component.
-- **Entry points.** `ipc::call` and `ipc::receive` (planned).
+- **Examples.**
+  [ex9](../../../features/kernel/ipc.md#ex9-a-capability-moves-with-the-message)
+- **Entry points.** `ipc::call` and `ipc::receive`.
 - **Contract.** [Capability transfer](contract.md#capability-transfer).
 - **Specification.** [IPC-R06](specification.md#ipc-r06) of the
   specification.
@@ -263,9 +272,10 @@ call, no thread holds the context that the call lent and the caller is
 ready, a context that such a thread lent later stays with its borrower, and
 a ninth nested delivery is refused with `LoanDepth`.
 
-- **Examples.** None: no feature document covers the component.
+- **Examples.**
+  [ex10](../../../features/kernel/ipc.md#ex10-a-reply-after-the-timeout-is-too-late)
 - **Entry points.** `ipc::call`, `ipc::receive`, `ipc::reply`,
-  `ipc::settle`, `ipc::reply_deleted` and `ipc::drain_step` (planned).
+  `ipc::settle`, `ipc::reply_deleted` and `ipc::drain_step`.
 - **Contract.** [Budget lending](contract.md#budget-lending) and
   [Settlement of a call](contract.md#settlement-of-a-call).
 - **Specification.** [IPC-R07](specification.md#ipc-r07) of the
@@ -293,8 +303,9 @@ and undoes nothing that the server has received. The criterion: a reply,
 a kill and a drain at the time of the deadline of the call each leave
 `Timeout`, and a later event leaves an earlier outcome as it was.
 
-- **Examples.** None: no feature document covers the component.
-- **Entry points.** `ipc::call`, `ipc::receive` and `ipc::settle` (planned).
+- **Examples.**
+  [ex10](../../../features/kernel/ipc.md#ex10-a-reply-after-the-timeout-is-too-late)
+- **Entry points.** `ipc::call`, `ipc::receive` and `ipc::settle`.
 - **Contract.** [Settlement of a call](contract.md#settlement-of-a-call),
   [Calls and receives](contract.md#calls-and-receives) and
   [Determinism](contract.md#determinism).
@@ -324,9 +335,10 @@ once with `PeerClosed`. The criterion: the queued calls, the waiting
 receiver and the served call of an endpoint each end with `PeerClosed` in
 the steps of the destruction, also with calls made between the steps.
 
-- **Examples.** None: no feature document covers the component.
-- **Entry points.** `ipc::drain_step`, `ipc::reply_deleted` and `ipc::call`
-  (planned).
+- **Examples.** None: the
+  [feature document](../../../features/kernel/ipc.md) has no example of this
+  requirement.
+- **Entry points.** `ipc::drain_step`, `ipc::reply_deleted` and `ipc::call`.
 - **Contract.** [Release and peer closure](contract.md#release-and-peer-closure).
 - **Specification.** [IPC-R09](specification.md#ipc-r09) of the
   specification.
@@ -351,8 +363,10 @@ criterion: a call through a derived send capability whose ancestor is
 revoked ends with `Revoked` and its caller runs only after the removal of
 the capability.
 
-- **Examples.** None: no feature document covers the component.
-- **Entry points.** `ipc::settle` (planned).
+- **Examples.** None: the
+  [feature document](../../../features/kernel/ipc.md) has no example of this
+  requirement.
+- **Entry points.** `ipc::settle`.
 - **Contract.** [Settlement of a call](contract.md#settlement-of-a-call).
 - **Specification.** [IPC-R10](specification.md#ipc-r10) of the
   specification.
@@ -374,7 +388,8 @@ delivers, installs, lends and writes nothing, and no refusal is counted.
 The criterion: for each error of the contract, a call that gives it leaves
 every field compared before and after unchanged.
 
-- **Examples.** None: no feature document covers the component.
+- **Examples.**
+  [ex8](../../../features/kernel/ipc.md#ex8-a-call-that-closes-a-cycle-is-refused)
 - **Entry points.** Every row of the
   [entry table](contract.md#entry-points).
 - **Contract.** [Errors](contract.md#errors) and
@@ -435,5 +450,5 @@ every field compared before and after unchanged.
 - [Work bounds](contract.md#work-bounds) states the bounds that
   [Liveness, time and performance](#liveness-time-and-performance) relies
   on.
-- [Open obligations](contract.md#open-obligations) has no row: the code of
-  the component adds no obligation.
+- [Open obligations](contract.md#open-obligations) lists the functions that
+  no proof covers yet.

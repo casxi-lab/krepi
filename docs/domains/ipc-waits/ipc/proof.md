@@ -11,14 +11,14 @@ The proof path of the `ipc` component: the target that is to refine the
 premises of its theorems with the guards that keep them, the code shapes
 that the implementation adopts so that the tools translate it into code a
 proof can rely on, its trusted boundary, its mutants and what no theorem
-states. The module `ipc` does not exist yet, so the target is registered
-in `verification/targets.json` in the state `planned`, with its name,
-module, description and roots alone
+states. The module `ipc` holds every root, and no refinement theorem is
+stated yet, so the target is registered in `verification/targets.json` in
+the state `planned`, with its name, module, description and roots alone
 ([proof targets](../../../formal-verification.md#proof-targets)). Its
 obligations, its mutants and the lists of the functions that it proves and
-reaches are registered once the code exists, as this page plans them;
+reaches are registered with its refinement proof, as this page plans them;
 until then the target is extracted and type-checked only when a run names
-it, and a run that names it fails, since its roots do not exist.
+it.
 
 The statements of the specification itself, its invariants, its properties
 and its specification tests, among them the projections to the composed
@@ -46,7 +46,7 @@ refinement here.
 | --- | --- |
 | Name | `ipc`, in the state `planned` |
 | Module | `Ipc`, the namespace of the generated definitions |
-| Feature | None: no feature document describes the component, whose requirements list no feature |
+| Feature | `krepi.kernel.ipc`, the [feature document](../../../features/kernel/ipc.md) that the requirements list; the registry names the feature once the obligations are registered |
 | Entries | The 9 rows of the [entry table](contract.md#entry-points), lines 111 to 119 of the contract: one target, not split, since the rows are at most 12; none is excluded, since the module has no `unsafe` code, assembly or MMIO, and the effects of its operations on other components are not parts of its entries ([open obligations](contract.md#open-obligations)) |
 | Roots | The 9 functions that the rows name, below |
 | Budget | The default of 1,800 s, one part ([cluster and budget](#cluster-and-budget)) |
@@ -54,10 +54,10 @@ refinement here.
 The roots are the full paths of the functions that the rows of the entry
 table name, in the crate `krepi_kernel` of the root package and its module
 `ipc` ([extractability](contract.md#extractability)): its `start_from`.
-The value types, the reply record, the fields of an endpoint slot, the
-message, the outcomes and `IpcError`, and the constant `MESSAGE_WORDS` are
-not roots: the extraction reaches them through the functions that use
-them.
+The value types, the reply record, the fields of an endpoint, the state
+`Ipc` and its copies, the outcomes and `IpcError`, and the constant
+`MESSAGE_WORDS` are not roots: the extraction reaches them through the
+functions that use them.
 
 | Line | Functions | Roots |
 | ---: | ---: | --- |
@@ -104,7 +104,7 @@ true of every value that another module holds.
 | Premise | Established by | Preserved by | Consumed by |
 | --- | --- | --- | --- |
 | The object table keeps `ObjectTable.WellFormed`, the capability tables the invariants of the [capabilities proof path](../../objects-capabilities/capabilities/proof.md#premises), and the ledger with its records those of the [budget-ledger proof path](../../scheduling/budget-ledger/proof.md#premises), the premises of time among them | The premises of those proof paths | Their entries, which this target reaches under those premises | The resolution of the references of threads and endpoints; the lookups, the installation of a reply capability, the reservation and commit of a transfer and the close of a reply capability; `lend`, `withdraw` and the charges of `block` and `requeue`. The parts of `WritesWithinKeys` for `call` and `receive` state the premise of the capability tables and the object table as one of the specification: the capabilities are those of a reachable state of the composed layer of the capabilities component |
-| The state keeps `State.WellFormed`: at most $2^{16}$ slots in a capability table, one endpoint slot for each slot of the endpoint pool, one thread slot, budget record, creator and loan for each slot of the thread pool, every endpoint slot and thread slot shaped, a reply generation of at least 1 and the thread slot numbers that a slot holds, the first and last call of a queue, the receiver, the served call and the links of a queue, below the thread capacity, while the thread that an endpoint is bound to is not bounded; and the current thread a thread slot | The boot (`BootWellFormed`); with guards 1 to 4, every reply record and endpoint slot that the kernel root holds is one that the boot or the entries of the module wrote | Each write entry (`InitEndpointWellFormed` to `DrainStepWellFormed`) | Every entry that reads a slot by a number that the object table resolves or that this premise bounds, whose index then lies within its pool: the slot of the thread of a party too, since `State.PartyRuns` makes that thread live, but not that of the thread that an endpoint is bound to, which this premise does not bound; the delivery, whose reservation of a transfer then names the slot that it reserves; the end of a delivered call, whose raised generation then stays at least 1 |
+| The state keeps `State.WellFormed`: at most $2^{16}$ slots in a capability table, one endpoint slot for each slot of the endpoint pool, one thread slot, budget record, creator and loan for each slot of the thread pool, every endpoint slot and thread slot shaped, a reply generation of at least 1 and the thread slot numbers that a slot holds, the first and last call of a queue, the receiver, the served call and the links of a queue, below the thread capacity, while the thread that an endpoint is bound to is not bounded; and the current thread a thread slot | The boot (`BootWellFormed`); with guards 1 to 4, every reply record and endpoint record that the state of the module holds is one that the boot or the entries of the module wrote | Each write entry (`InitEndpointWellFormed` to `DrainStepWellFormed`) | Every entry that reads a slot by a number that the object table resolves or that this premise bounds, whose index then lies within its pool: the slot of the thread of a party too, since `State.PartyRuns` makes that thread live, but not that of the thread that an endpoint is bound to, which this premise does not bound; the delivery, whose reservation of a transfer then names the slot that it reserves; the end of a delivered call, whose raised generation then stays at least 1 |
 | The state keeps the functional invariants, `State.Holds`: the root booted, the owners distinct, the queues linked, the receivers waiting, the calls with their waits, the waits blocked, the serving matched, the loans along the calls, the calls acyclic and the replies held | The boot (`Boot<Invariant>`); for `State.OwnersDistinct`, also the creation and lifecycle components, as its own row below gives. `State.ReceiversWait` and `State.RepliesHeld` read the owner of a thread slot too, that of the receiver and that of the server of a delivered call: on the states that the creation component produces, the first fails once a thread waits in a receive and the second once a call is delivered, until the specifications of the creation and lifecycle components align the reading ([invariants](specification.md#invariants)), and the refinement theorems take neither of the conjuncts that read it (below) | Each write entry (`<Entry><Invariant>`) | `call`, whose walk ends within its bound and whose delivery at once finds the receiver's slots and process; `receive`, which takes the first call of a linked queue; `reply`, whose replier is the server and whose generation check rests on the replies held; `settle` and `drain_step`, which end the call that the reply record names; the withdrawal, which starts at the server and follows the loans |
 | The party of `call`, `receive` and `reply` runs, `State.PartyRuns`: its thread is live, the current thread and running, and its process owns it | The dispatch, which passes the running thread of the system call and its process, under the reading of the owner of a thread slot as the process of the thread itself. The objects and creation contracts make the creator the owner of a thread, so on the states that the creation component produces the dispatch does not give the last conjunct until the specifications of the creation and lifecycle components align the reading ([invariants](specification.md#invariants)) | - | The three entries, whose caller, receiver or replier is then the thread that the dispatch charges and blocks |
 | The endpoint slot of `init_endpoint` is unused, `State.EndpointUnused`: no thread has a call or a receive on it | The creation component, which calls `init_endpoint` in the write set that occupies a free slot | - | `init_endpoint`, which writes an empty queue and no receiver and so keeps `State.QueuesLinked` and `State.ReceiversWait` |
@@ -112,6 +112,8 @@ true of every value that another module holds.
 | The functions of the waits and scheduler components that the entries call act on the projection of their states as the functions of the [local abstraction](specification.md#local-abstraction) do | The specifications of those components, open ([unclosed dependencies](#unclosed-dependencies)) | - | Every write entry that begins, delivers or completes a wait, blocks, enqueues or requeues a thread, or completes a bound thread with `source_ready` |
 | Each field of the [state fields](contract.md#state-fields) is written under its token, held by one CPU at a time from the first check of a transaction to its write-back; with one CPU, the executing CPU | The caller | - | Every write entry, whose refinement is sequential; the transactions of `Krepi.Spec.Ipc.Tokens` |
 | The write-set buffer has room for the items of the entry, at most 25 of this page with those of the entries that it composes, within $W$ = 64 | The composers ([Check and execute](contract.md#check-and-execute)) | - | `stage`, whose `WriteSetFull` the entries then never meet |
+| The endpoint pool and the thread pool have at most `RECORDS` = 256 slots | The boot wiring, a premise of the composition ([extractability](contract.md#extractability)) | - | Every entry: at a slot at or beyond the tables a read gives a cleared record and a write changes nothing |
+| The buffer and the copies are empty when `receive` begins | The composers ([extractability](contract.md#extractability)) | - | `receive`, which writes the end of each queued call that it refuses back, and with it whatever the buffer and the copies hold |
 
 No function of the specification reads the owner of a thread slot; only
 the invariants read it, through `State.ownerOf`. So the refinement theorems
@@ -146,7 +148,7 @@ Premises that the translation does not show are fixed when the code
 compiles ([rule 6](../../../conventions/provable-subset.md#6-compile-time-guards)),
 each with a compile-fail case that the `subset` step runs
 ([mechanical checks](../../../conventions/provable-subset.md#mechanical-checks)),
-which the change that adds the module writes below `kernel/`:
+the files `ipc-*.toml` below `kernel/compile-fail/`:
 
 1. **Private fields of `ReplyRecord`.** `ipc::ReplyRecord` keeps its fields
    private to the module, so that only the entries of the module write the
@@ -156,24 +158,26 @@ which the change that adds the module writes below `kernel/`:
    server serves. The case writes a struct literal of `ReplyRecord` in
    another module and expects `E0451`.
 2. **No duplication of `ReplyRecord`.** `ReplyRecord` implements neither
-   `Clone` nor `Copy`, by the assertion of rule 6: the reply record of a
-   thread lies in its slot, which the kernel root lends by `&mut` for one
-   entry, so a copy would let two records of one thread diverge, the
-   generation of one raised by the end of a call while the other still
-   matches the badge of its reply capability. The case derives `Clone`
-   for `ReplyRecord` and expects the assertion to fail the build with
-   `E0283`.
-3. **Private fields of the endpoint fields.** The type of the fields of
-   this page in an endpoint slot keeps them private to the module, so that
+   `Clone` nor `Copy`, by the assertion of rule 6: the table of `Ipc` holds
+   the one reply record of each thread slot, so a copy would let two records
+   of one thread diverge, the generation of one raised by the end of a call
+   while the other still matches the badge of its reply capability. The case
+   derives `Clone` for `ReplyRecord` and expects the assertion to fail the
+   build with `E0283`.
+3. **Private fields of `EndpointRecord`.** `ipc::EndpointRecord`, the fields
+   of this page of an endpoint, keeps them private to the module, so that
    only `init_endpoint` writes `bound` and only the entries of the module
    change the queue and the receiver; no other module binds another thread
    or links a queue that the invariants exclude. The case writes a struct
-   literal of that type in another module and expects `E0451`.
-4. **No duplication of the endpoint fields.** That type implements neither
-   `Clone` nor `Copy`, by the same assertion: the fields of an endpoint
-   have a single owner, its slot, so a copy would let two queues of one
-   endpoint diverge. The case derives `Clone` for it and expects the
-   assertion to fail the build with `E0283`.
+   literal of `EndpointRecord` in another module and expects `E0451`.
+4. **No duplication of `EndpointRecord`.** `EndpointRecord` implements
+   neither `Clone` nor `Copy`, by the same assertion: the table of `Ipc`
+   holds the one record of each endpoint slot, so a copy would let two
+   queues of one endpoint diverge. The case derives `Clone` for it and
+   expects the assertion to fail the build with `E0283`.
+
+`Ipc` and `IpcCopies`, which hold these records, keep their fields private
+as well, and the same assertion covers both.
 
 A reply capability is an entry of the capability tables, which the guards
 of the [capabilities proof path](../../objects-capabilities/capabilities/proof.md#compile-time-guards)
@@ -195,7 +199,8 @@ so the state and the buffer come in by `&mut` alone, and the module has no
 The target cuts no function of its own module. It reaches the entries of
 three components whose specifications this one imports: of the
 [objects](../../objects-capabilities/objects/proof.md) component,
-`ObjectTable::resolve` and `WriteSet::stage`; of the
+`ObjectTable::resolve`, `ObjectTable::counts`, for the bounds of its loops,
+and `WriteSet::stage`; of the
 [capabilities](../../objects-capabilities/capabilities/proof.md)
 component, `Tables::lookup`, `Tables::install`, `Tables::reserve`,
 `Tables::commit` and `Tables::close`, and the checks of a reservation made
@@ -203,22 +208,27 @@ apart, `Tables::check_source`, `Tables::check_depth` and
 `Tables::check_slot`; and of the
 [budget-ledger](../../scheduling/budget-ledger/proof.md) component,
 `ledger::lend`, `ledger::withdraw`, `ledger::check_loan_depth` and, through
-the scheduler, `ledger::available` and `ledger::charge_if`. It proves them
-on its own generated types and for every input under the premises of their
-proof paths, and lists them in its `proves`, with the functions that they
-reach in turn, as the capabilities target plans and the budget-ledger target
-does for the functions of the objects component that they reach, so it
-depends on no theorem of those targets. It proves them again but for the
-four checks and `charge_if`, which no root of those targets reaches and
-which the contracts of the two components list for this one
+the scheduler, `ledger::available` and `ledger::charge_if`. `receive`, which
+writes back the end of each queued call that it refuses, reaches the
+write-backs of the three as well: `WriteSet::commit`,
+`Tables::write_counts` and `Ledger::commit`. It proves them on its own
+generated types and for every input under the premises of their proof paths,
+and lists them in its `proves`, with the functions that they reach in turn,
+as the capabilities target plans and the budget-ledger target does for the
+functions of the objects component that they reach, so it depends on no
+theorem of those targets. It proves them again but for the four checks,
+`charge_if`, `write_counts` and `Ledger::commit`, which no root of those
+targets reaches and which the contracts of the two components list for this
+one
 ([capabilities](../../objects-capabilities/capabilities/contract.md#open-obligations),
 [budget ledger](../../scheduling/budget-ledger/contract.md#open-obligations)).
-Which lemmas of their proof sides its proof modules may import,
-the `*Lemmas` modules that hold no registered theorem, is settled when its
+Which lemmas of their proof sides its proof modules may import, the
+`*Lemmas` modules that hold no registered theorem, is settled when its
 proofs are written. It reaches as well the functions of the waits and
 scheduler components that the entries call, of which it proves only those of
 the module `waits` that read a wait and its queue links, write these links
-and write back the copies ([unclosed dependencies](#unclosed-dependencies)).
+and write back the copies, and `RunQueues::commit`, which writes the copies
+of the scheduler back ([unclosed dependencies](#unclosed-dependencies)).
 
 It reads and writes the object table, the capability tables and the ledger
 with its records, whose invariants are premises of the `objects`,
@@ -321,9 +331,11 @@ The target is to add no item to the boundary:
 
 ## Unclosed dependencies
 
-The target leaves open what the contract lists in
-[open obligations](contract.md#open-obligations), which has no row of its
-own: the adapters that lend the scheduler record and the ledger of the
+The target leaves open the rows of the contract's
+[open obligations](contract.md#open-obligations) that the composition
+carries: the end of a composer's write set, `IpcCopies::finish` with the
+discard that it reaches, and the two constructors, which no root reaches.
+The adapters that lend the scheduler record and the ledger of the
 executing CPU are rows of the open obligations of the
 [scheduler](../../scheduling/scheduler/contract.md#open-obligations) and
 [budget-ledger](../../scheduling/budget-ledger/contract.md#open-obligations)
@@ -355,22 +367,22 @@ The other functions of the module `waits` that the entries
 call are the reads of a wait and of its queue links, `Waits::waiting` and
 `Waits::queue`, the write of these links, `WaitCopies::set_queue`, and, at
 the end of a queued call that a receive refuses, the write-back of the
-copies with `WaitCopies::commit`, which drops them. No function of the local
-abstraction stands for them: this target proves them itself and lists them
-in its `proves`, with the functions that they reach. The write of the
-results of that call, `Completion::write`, is for the target
-[`waits`](../waits/proof.md#waits) to prove, as a root that its registration
-adds; it is among the `unclosed` of this one, with the functions of the
-context component that it reaches. The specification of the waits component
-aligns its wait records with the local abstraction, and the refinement
-theorems of the target `waits` are to discharge the premise for its
-functions; the scheduler has no specification in this release, and its
+copies with `WaitCopies::commit`, which drops them. In the module
+`scheduler` it is `RunQueues::commit`, the write-back of its copies at the
+same end. No function of the local abstraction stands for them: this target
+proves them itself and lists them in its `proves`, with the functions that
+they reach. The write of the results of that call, `Completion::write`, is
+for the target [`waits`](../waits/proof.md#waits) to prove, as a root that
+its registration adds; it is among the `unclosed` of this one, with the
+functions of the context component that it reaches. The specification of the
+waits component aligns its wait records with the local abstraction, and the
+refinement theorems of the target `waits` are to discharge the premise for
+its functions; the scheduler has no specification in this release, and its
 functions stay unclosed until it has one. A premise that a translated
-function does not keep would make the refinement theorems hold
-vacuously: the review of the registration of the obligations checks each
-such premise against the translated body, and the source mutants of the
-entries, each of which must fail its theorem, would survive, which the gate
-reports.
+function does not keep would make the refinement theorems hold vacuously:
+the review of the registration of the obligations checks each such premise
+against the translated body, and the source mutants of the entries, each of
+which must fail its theorem, would survive, which the gate reports.
 
 The order of the operations of different components within a transition
 is the composer's: the dispatch settles an expired wait before the
@@ -396,9 +408,9 @@ is not bound (`receive-any-thread`), a reply that an old capability
 completes (`reply-ignores-generation`) and a kill that makes its thread
 ready (`settle-cancelled-wakes`). Each mutant is to be registered with its
 file, the text that it finds and replaces and the theorems that must fail
-once the code exists; the table describes the edit, and the final list
-follows the classes that the implementation finds applicable. The composed
-layer has no mutant.
+with the obligations of the target; the table describes the edit, and the
+final list follows the classes that the implementation finds applicable.
+The composed layer has no mutant.
 
 | Name | Line | Source change | Must fail |
 | --- | ---: | --- | --- |
@@ -449,16 +461,20 @@ qualification cases that record the outcome of the shape in
 ### Code shapes
 
 1. **Entries at the roots.** The functions are defined at the paths of the
-   roots, with the arguments of their rules: every entry takes the kernel
-   root, by `&mut` for the write entries
-   ([rule 3](../../../conventions/provable-subset.md#3-flat-relations-and-one-kernel-root)),
-   and the write entries also the write-set buffer, the scheduler record
-   and the ledger of the executing CPU by `&mut`
-   ([rule 8](../../../conventions/provable-subset.md#8-no-interior-mutability));
-   a handle, the words, a deadline, the time, a slot and a generation are
-   `u64` arguments, a thread and an endpoint references of the objects
-   component, an outcome an enumeration and whether an endpoint is served
-   a `bool`.
+   roots, with the arguments of their rules, and in place of the kernel root
+   of
+   [rule 3](../../../conventions/provable-subset.md#3-flat-relations-and-one-kernel-root),
+   which the core does not have yet, with its parts, as the
+   [contract](contract.md#extractability) lists them: the state of the
+   module and that of the waits by `&`, by `&mut` for `receive` alone, and
+   what a write entry changes, with the object table, by `&mut`
+   ([rule 8](../../../conventions/provable-subset.md#8-no-interior-mutability)).
+   A function that branches while it lends the object table takes it by
+   `&mut` (`mut-table-lent-shared`). A handle, the words, a deadline, the
+   time, a slot and a generation are `u64` arguments, a thread and an
+   endpoint references of the objects component, the running thread with its
+   process a `Party`, an outcome an enumeration and whether an endpoint is
+   served a `bool`.
 2. **Checks first, one error type.** Each entry makes its checks in the
    order of its rule before its first write, the walk of the call graph and
    the reads of the queued calls of a receive that would block among them,
@@ -477,12 +493,15 @@ qualification cases that record the outcome of the shape in
    `single-loop`), each bounded by its work bound: the thread capacity less
    one steps, the thread capacity calls and `MAX_LOAN_DEPTH` threads
    ([rule 4](../../../conventions/provable-subset.md#4-bounded-work-per-entry)).
+   The thread capacity is the sum of the three counts of the thread pool,
+   which `ObjectTable::counts` gives.
 5. **No closures, no allocation.** `match` takes the place of combinators
    with closures, and no function takes a callback
    ([R4](../../../conventions/provable-subset.md#r4-closures-as-callbacks),
    `option-combinators`). The queue of an endpoint is the links of the
-   wait records of its threads by thread slot, and the walk reads the slots
-   of the threads and endpoints through the kernel root, with no collection
+   wait records of its threads by thread slot, and the walk reads the
+   records of the threads and endpoints by their slot numbers, through the
+   copies and without a loop, with no collection
    ([rule 2](../../../conventions/provable-subset.md#2-no-allocation-at-run-time),
    `loop-through-mut-table`, `shared-table-read`).
 6. **Handles and generations.** The badge of a reply capability is the
@@ -538,10 +557,12 @@ the target is registered as formal.
   settlement records.
 - **The waits and scheduler components.** The functions of those
   components that the entries call are proved by no target here; their
-  effect on the projection is a premise of the refinement theorems until
-  the specification of the waits component aligns its wait records with
-  the [local abstraction](specification.md#local-abstraction) and the
-  scheduler has a specification ([unclosed dependencies](#unclosed-dependencies)).
+  effect on the projection is a premise of the refinement theorems. The
+  specification of the waits component aligns its wait records with the
+  [local abstraction](specification.md#local-abstraction), but not the
+  results that a completion writes into a saved context; the target
+  `waits` is to discharge the premise for its functions, and the scheduler
+  has no specification ([unclosed dependencies](#unclosed-dependencies)).
   That the owner that the dispatch names, which the charges of `block` and
   `requeue` use, is the owner of the context of its thread is the
   scheduler's to keep; no invariant here states it.
