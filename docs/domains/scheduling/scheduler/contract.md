@@ -75,8 +75,8 @@ that these rules serve, with its evidence, is in the
   this page that needs time
   ([Platform parameters and time](#platform-parameters-and-time)).
 - **Composer.** The module of the core above this one that composes an
-  entry of this page into an operation: `dispatch`, `ipc`, `lifecycle` or
-  `creation` (planned).
+  entry of this page into an operation: `ipc`, and `dispatch`, `lifecycle`
+  or `creation` (planned).
 - **Token.** What an access to state that is not per-CPU holds, as the
   [SMP design rules](../../../conventions/smp.md#s1-state-classes) state;
   with one CPU, the executing CPU holds every token.
@@ -104,13 +104,13 @@ once `creation` and `dispatch` compose those entries.
 | `scheduler::validate_parameters`, with the value type `scheduler::Parameters` | Function that writes nothing, host-testable | The boot wiring of each board, once, after `Ledger::new` of the budget-ledger component has accepted the period and the counter frequency, before the first entry from EL0 | None | [Platform parameters and time](#platform-parameters-and-time) |
 | `RunQueues::new`, with the value type `scheduler::RunQueues` | Function that writes nothing, host-testable | The boot wiring, once for each CPU, with the time slice that `validate_parameters` gives, which stores the record in the per-CPU record of the CPU | None | [Run queues](#run-queues), [Platform parameters and time](#platform-parameters-and-time) |
 | `scheduler::admit` | Write entry on the copies of a write set, host-testable | `creation`, for the thread of a new process; the boot of the root, [`creation::boot_root`](../../objects-capabilities/creation/contract.md#the-boot-of-the-root) (planned), for the root's thread | None | [Admission](#admission), [Reserved control capacity](#reserved-control-capacity), [Run queues](#run-queues) |
-| `scheduler::enqueue` | Write entry on the copies of a write set, host-testable | The composers that complete a wait or end the pause of a thread: `ipc`, `lifecycle` and the module `dispatch` of the [dispatch](../../runtime-sdk/dispatch/contract.md#operations) component (planned) | None | [Blocking and readiness](#blocking-and-readiness), [Run queues](#run-queues), [Preemption](#preemption) |
+| `scheduler::enqueue` | Write entry on the copies of a write set, host-testable | The composers that complete a wait or end the pause of a thread: `ipc`; and, planned, `lifecycle` and the module `dispatch` of the [dispatch](../../runtime-sdk/dispatch/contract.md#operations) component | None | [Blocking and readiness](#blocking-and-readiness), [Run queues](#run-queues), [Preemption](#preemption) |
 | `scheduler::choose` | Write entry on the copies of a write set, host-testable | The module `dispatch` (planned) of the [dispatch](../../runtime-sdk/dispatch/contract.md#the-return) component, as the composer of the return to EL0 and of the wait of an idle CPU | None | [Selection and time slices](#selection-and-time-slices) |
 | `scheduler::preempt` | Write entry on the copies of a write set, host-testable | The module `dispatch` (planned) of the [dispatch](../../runtime-sdk/dispatch/contract.md#the-return) component, at the return of an entry whose dispatch has reached its deadline or whose reschedule flag is set | None | [Preemption](#preemption), [Run queues](#run-queues) |
 | `scheduler::yield_now` | Write entry on the copies of a write set, host-testable | The module `dispatch` (planned) of the [dispatch](../../runtime-sdk/dispatch/contract.md#operations) component, for the operation `yield` | `yield` | [Run queues](#run-queues), [Selection and time slices](#selection-and-time-slices) |
-| `scheduler::block` | Write entry on the copies of a write set, host-testable | The composers of the calls that block their caller: `ipc` for `call` and `receive`, and the module `dispatch` of the [dispatch](../../runtime-sdk/dispatch/contract.md#operations) component for the waits on notifications and wait sets and for sleeps (planned) | None | [Blocking and readiness](#blocking-and-readiness) |
+| `scheduler::block` | Write entry on the copies of a write set, host-testable | The composers of the calls that block their caller: `ipc` for `call` and `receive`, and the module `dispatch` (planned) of the [dispatch](../../runtime-sdk/dispatch/contract.md#operations) component for the waits on notifications and wait sets and for sleeps | None | [Blocking and readiness](#blocking-and-readiness) |
 | `scheduler::remove` | Write entry on the copies of a write set, host-testable | `lifecycle` (planned), in the steps of the destruction of a process | None | [Blocking and readiness](#blocking-and-readiness) |
-| `scheduler::requeue` | Write entry on the copies of a write set, host-testable | `ipc` (planned), after `ledger::lend` or `ledger::withdraw` of the budget-ledger component has changed the context of a thread that is ready or running; `creation` and `lifecycle` (planned), for the current thread, before `ledger::admit` or `ledger::release` changes the record of the owner of the context of its dispatch | None | [Priority classes](#priority-classes), [Run queues](#run-queues) |
+| `scheduler::requeue` | Write entry on the copies of a write set, host-testable | `ipc`, after `ledger::lend` or `ledger::withdraw` of the budget-ledger component has changed the context of a thread that is ready or running; `creation` and `lifecycle` (planned), for the current thread, before `ledger::admit` or `ledger::release` changes the record of the owner of the context of its dispatch | None | [Priority classes](#priority-classes), [Run queues](#run-queues) |
 | `scheduling_rig::spawn`, with the value types `scheduling_rig::Buffers`, `Thread`, `Priority`, `Holdings` and `RigError` | Test composition of three write sets, host-testable | The test image `budget-schedule` of QEMU virt, for each thread that it creates: the occupation of a thread slot by `ObjectTable::choose` and `ObjectTable::occupy`, written back, then `ledger::admit` and `admit` in a write set of their own, and on their error the release of the slot by `ObjectTable::release` | None | [Admission](#admission), [Extractability](#extractability) |
 | `scheduling_rig::choose`, with the value type `scheduling_rig::Choice` | Test composition of a write set, host-testable | The test image `budget-schedule`, for each return to EL0 or wait of the CPU that has no dispatch: `choose` in a write set of its own | None | [Selection and time slices](#selection-and-time-slices) |
 | `scheduling_rig::preempt` | Test composition of a write set, host-testable | The test image `budget-schedule`, at the timer interrupt at the deadline of a dispatch: `preempt` in a write set of its own | None | [Preemption](#preemption) |
@@ -898,7 +898,11 @@ lifetimes, waits and sequential composition, by release 0.2; a function of
 the module that is not an entry of this page is covered by a row that the
 change that adds it writes: the rows of the commit and the discard of the
 copies, which the composers call, and a row for each file of the
-submodules. The adapter that lends the scheduler record of the executing
+submodules. `RunQueues::commit` and the two functions of `copies.rs` that
+it reaches, `commit` and `empty_copies`, are carried by the refinement
+proof of the target [`ipc`](../../ipc-waits/ipc/proof.md#cluster-and-budget)
+instead, which reaches them with the write-back that `ipc::receive` makes
+itself. The adapter that lends the scheduler record of the executing
 CPU has a row as well
 ([rule 8](../../../conventions/provable-subset.md#8-no-interior-mutability));
 finding the per-CPU record and masking interrupts is the row of the
@@ -924,9 +928,11 @@ rows, follow the table.
 | `kernel/src/scheduler.rs#block` | `code` | - | The proof of object lifetimes, waits and sequential composition | `0.2` |
 | `kernel/src/scheduler.rs#remove` | `code` | - | The proof of object lifetimes, waits and sequential composition | `0.2` |
 | `kernel/src/scheduler.rs#requeue` | `code` | - | The proof of object lifetimes, waits and sequential composition | `0.2` |
-| `kernel/src/scheduler.rs#RunQueues::commit` | `code` | - | The proof of object lifetimes, waits and sequential composition | `0.2` |
+| `kernel/src/scheduler.rs#RunQueues::commit` | `code` | - | The refinement proof of the target ipc | `0.1` |
 | `kernel/src/scheduler.rs#RunQueues::discard` | `code` | - | The proof of object lifetimes, waits and sequential composition | `0.2` |
 | `kernel/src/scheduler/copies.rs` | `code` | - | The proof of object lifetimes, waits and sequential composition | `0.2` |
+| `kernel/src/scheduler/copies.rs#commit` | `code` | - | The refinement proof of the target ipc | `0.1` |
+| `kernel/src/scheduler/copies.rs#empty_copies` | `code` | - | The refinement proof of the target ipc | `0.1` |
 | `kernel/src/scheduler/parameters.rs` | `code` | - | The proof of object lifetimes, waits and sequential composition | `0.2` |
 | `kernel/src/scheduler/queues.rs` | `code` | - | The proof of object lifetimes, waits and sequential composition | `0.2` |
 | `kernel/src/scheduler/readiness.rs` | `code` | - | The proof of object lifetimes, waits and sequential composition | `0.2` |

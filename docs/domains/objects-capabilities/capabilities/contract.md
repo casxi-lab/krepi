@@ -13,8 +13,8 @@ through which the entries of this page change kernel state belong to the
 [objects](../objects/contract.md) component; the creation of objects and
 the lifetimes of processes and threads belong to the modules `creation`
 and `lifecycle` (planned); the messages that carry capabilities belong to
-the module `ipc` (planned). The observable behaviour that these rules
-serve, with its evidence, is in the [requirements](requirements.md). The
+the module `ipc`. The observable behaviour that these rules serve, with its
+evidence, is in the [requirements](requirements.md). The
 [specification](specification.md) states these rules in Lean, and the
 [proof path](proof.md) plans the proof of the code against it.
 
@@ -84,14 +84,14 @@ them.
 | Entry point | Kind | Called by | ABI operation | Rules |
 | --- | --- | --- | --- | --- |
 | `Tables::new` | Write entry, host-testable | The boot wiring, once, on the slice of the capability tables of the carved storage, before the kernel root exists | None | [Handles](#handles), [Derivation links](#derivation-links) |
-| `Tables::lookup` | Read entry, host-testable | Every module of the core that takes a handle: `vm`, `waits`, `ipc`, `lifecycle`, `creation` and [`dispatch`](../../runtime-sdk/dispatch/contract.md) (planned); the write entries of this page make its checks on the copies of their write set | None | [Lookup](#lookup), [Rights](#rights) |
+| `Tables::lookup` | Read entry, host-testable | Every module of the core that takes a handle: `ipc`, and `vm`, `waits`, `lifecycle`, `creation` and [`dispatch`](../../runtime-sdk/dispatch/contract.md) (planned); the write entries of this page make its checks on the copies of their write set | None | [Lookup](#lookup), [Rights](#rights) |
 | `Tables::derive` | Write entry on the copies of a write set, host-testable | [`dispatch`](../../runtime-sdk/dispatch/contract.md#operations), for the operation `derive` (planned) | `derive` | [Derivation and badges](#derivation-and-badges) |
 | `Tables::copy` | Write entry on the copies of a write set, host-testable | [`dispatch`](../../runtime-sdk/dispatch/contract.md#operations), for the operation `copy` (planned) | `copy` | [Derivation and badges](#derivation-and-badges) |
-| `Tables::close` | Write entry on the copies of a write set, host-testable | [`dispatch`](../../runtime-sdk/dispatch/contract.md#operations), for the operation `close` (planned); `ipc`, for a reply capability once its reply is sent | `close` | [Close](#close), [Capability counts](#capability-counts) |
+| `Tables::close` | Write entry on the copies of a write set, host-testable | [`dispatch`](../../runtime-sdk/dispatch/contract.md#operations), for the operation `close` (planned); `ipc`, for a reply capability, in the write set of its reply | `close` | [Close](#close), [Capability counts](#capability-counts) |
 | `Tables::revoke` | Long write entry, one step for each write set, host-testable | [`dispatch`](../../runtime-sdk/dispatch/contract.md#operations), for the operation `revoke` (planned), which composes with each step the drains of [Revocation](#revocation) | `revoke` | [Revocation](#revocation) |
-| `Tables::install` | Write entry on the copies of a write set, host-testable | `creation`, for the first capability of a new object; the boot of the root, [`creation::boot_root`](../creation/contract.md#the-boot-of-the-root), for the root's first capabilities; `ipc`, for the reply capability of a received call; and the creation of a device grant through the device directory, which the device-authority rules define (planned) | None | [Derivation and badges](#derivation-and-badges), [Capability counts](#capability-counts) |
-| `Tables::reserve` | Write entry on the copies of a write set, host-testable | `ipc`, for a capability that a message carries, before the message is sent; `creation`, for the initial capabilities of a child, in the write set of its commit (planned) | None | [Transfer](#transfer) |
-| `Tables::commit` and `Tables::abort` | Write entries on the copies of a write set, host-testable | `ipc`: `commit` at the commit point of the message, `abort` when the transfer ends without it; `creation`: `commit` of each initial capability of a child, in the write set of its `reserve`; `creation` never calls `abort` (planned) | None | [Transfer](#transfer) |
+| `Tables::install` | Write entry on the copies of a write set, host-testable | `ipc`, for the reply capability of a received call; `creation`, for the first capability of a new object; the boot of the root, [`creation::boot_root`](../creation/contract.md#the-boot-of-the-root), for the root's first capabilities; and the creation of a device grant through the device directory, which the device-authority rules define (planned) | None | [Derivation and badges](#derivation-and-badges), [Capability counts](#capability-counts) |
+| `Tables::reserve` | Write entry on the copies of a write set, host-testable | `ipc`, for a capability that a message carries, in the write set of its delivery; `creation`, for the initial capabilities of a child, in the write set of its commit (planned) | None | [Transfer](#transfer) |
+| `Tables::commit` and `Tables::abort` | Write entries on the copies of a write set, host-testable | `ipc`: `commit` of the capability that a message carries, in the write set of its `reserve`; `creation` (planned): `commit` of each initial capability of a child, in the write set of its `reserve`. No composer of this release calls `abort`: neither `ipc` nor `creation` keeps a reservation beyond a write set | None | [Transfer](#transfer) |
 | `Tables::teardown_step` | Write entry, one step of a long operation, host-testable | `lifecycle`, in the steps of the destruction of a process (planned) | None | [Teardown of a table](#teardown-of-a-table) |
 | `Tables::count` | Read entry, host-testable | The tests; the write entries of this page read a count with the changes of their write set | None | [Capability counts](#capability-counts) |
 | `capabilities_rig::root`, with the value types `capabilities_rig::Buffers` and `Process` | Test composition of a write set, host-testable | The test image `object-table` of QEMU virt, once: the occupation of a process slot by `ObjectTable::choose` and `ObjectTable::occupy`, with `install` of the capability of the process to itself | None | [Derivation and badges](#derivation-and-badges), [Extractability](#extractability) |
@@ -190,13 +190,14 @@ source, for any kind, with GRANT and the requested rights, and gives its
 entry reference; `check_depth` makes that of the length of the new path for
 such a reference (`DepthExceeded`); and `check_slot` makes those of the
 target slot, which `install` makes as well (`InvalidSlot`, `SlotOccupied`
-and `GenerationExhausted`). The module `ipc` (planned) is to make them among
-the checks of a call and of a receive, before its first write.
+and `GenerationExhausted`). The module `ipc` makes them among the checks of
+a call and of a receive, before its first write.
 
 The module has no adapter of its own. Its entries use the write-set buffer
-that the adapter of the objects component lends, and the storage of the
+that the first composer of a write entry lends
+([objects](../objects/contract.md#extractability)), and the storage of the
 tables is formed by the board's forming of the slices of the carved
-storage; the objects contract lists both among its
+storage, which the objects contract lists among its
 [open obligations](../objects/contract.md#open-obligations).
 
 The module `capabilities_rig` of the test composition, in
@@ -1066,17 +1067,18 @@ reaches, have rows of their own, and so does the function `write` of
 `counts.rs` that only `write_counts` reaches. The three checks of a
 reservation made apart ([Extractability](#extractability)), with the
 functions of `lookup.rs` and `placing.rs` that only they reach, have rows as
-well: no root of the target reaches them, and the refinement proof of the
-target `ipc`, whose entries are to reach them, carries them. The rows of
+well. The refinement proof of the target `ipc`, whose entries reach the
+three checks and, with the write-back that `ipc::receive` makes itself,
+`write_counts`, carries these rows but that of `drop_counts`. The rows of
 the test composition, the functions of `capabilities_rig`, are removed with that
 module; it has no `unsafe` code, no assembly and no MMIO either. An entry
 that a later contract adds to the capability tables beyond the entries of
 this page is an open obligation of the contract that adds it, carried by
 the proof of object lifetimes, waits and sequential composition, by release
-0.2. The entries use the write-set buffer that the adapter of the objects
-component lends and the storage that the board's forming of slices gives,
-which are rows of the
-[open obligations of the objects contract](../objects/contract.md#open-obligations).
+0.2. The entries use the storage that the board's forming of slices gives,
+which is a row of the
+[open obligations of the objects contract](../objects/contract.md#open-obligations),
+and the write-set buffer that their composer lends.
 
 The effects of the operations of this page on other components are not
 parts of its entries, which give only the checks and the writes of this
@@ -1120,9 +1122,9 @@ page:
 | --- | --- | --- | --- | --- |
 | `kernel/src/capabilities.rs` | `code` | - | The refinement proof of the target capabilities | `0.1` |
 | `kernel/src/capabilities` | `code` | - | The refinement proof of the target capabilities | `0.1` |
-| `kernel/src/capabilities.rs#Tables::write_counts` | `code` | - | The proof of object lifetimes, waits and sequential composition | `0.2` |
+| `kernel/src/capabilities.rs#Tables::write_counts` | `code` | - | The refinement proof of the target ipc | `0.1` |
 | `kernel/src/capabilities.rs#Tables::drop_counts` | `code` | - | The proof of object lifetimes, waits and sequential composition | `0.2` |
-| `kernel/src/capabilities/counts.rs#write` | `code` | - | The proof of object lifetimes, waits and sequential composition | `0.2` |
+| `kernel/src/capabilities/counts.rs#write` | `code` | - | The refinement proof of the target ipc | `0.1` |
 | `kernel/src/capabilities.rs#Tables::check_source` | `code` | - | The refinement proof of the target ipc | `0.1` |
 | `kernel/src/capabilities.rs#Tables::check_depth` | `code` | - | The refinement proof of the target ipc | `0.1` |
 | `kernel/src/capabilities.rs#Tables::check_slot` | `code` | - | The refinement proof of the target ipc | `0.1` |
