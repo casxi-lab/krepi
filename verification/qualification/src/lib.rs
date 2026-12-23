@@ -12176,3 +12176,214 @@ pub mod chained_plan_steps {
         Ok(())
     }
 }
+
+/// A table that a function holds by `&mut` and lends by `&` to others, as an
+/// entry of the IPC module holds the object table while each of its branches
+/// calls another entry that takes the table by `&`: `raise_or_clear` lends it
+/// to a check whose error it returns with `?`, then in each arm of a `match`
+/// to another function, and writes a copy back into it after the arms;
+/// `raise_first` lends it in each turn of a loop to a check and in both arms
+/// of its result to another function, writes back and returns or goes on,
+/// and lends it once more after the loop. The functions that take the table
+/// by `&` have no branch and pass its slice, reborrowed shared, to one that
+/// has them. In `shared-table-join` and `shared-table-loop`, which the tools
+/// reject, the function that branches or loops takes the table by `&`.
+pub mod mut_table_lent_shared {
+    /// The slots that the loop takes.
+    pub const COUNT: usize = 4;
+
+    /// The error of a slot beyond the table or without a value.
+    #[derive(Clone, Copy)]
+    pub enum Error {
+        Beyond,
+        Empty,
+    }
+
+    /// The values of the slots, 0 for none, on storage that the caller gives.
+    pub struct Table<'a> {
+        pub values: &'a mut [u64],
+    }
+
+    /// The changed copy of a slot.
+    pub struct Buffer {
+        pub slot: usize,
+        pub copy: u64,
+    }
+
+    impl<'a> Table<'a> {
+        /// Checks that the slot has a value.
+        fn check(&self, slot: usize) -> Result<(), Error> {
+            check(self.values, slot)
+        }
+
+        /// Writes the copy back into its slot, nothing beyond the table.
+        fn commit(&mut self, buffer: &Buffer) {
+            if buffer.slot < self.values.len() {
+                self.values[buffer.slot] = buffer.copy;
+            }
+        }
+    }
+
+    /// The body of [`Table::check`].
+    fn check(values: &[u64], slot: usize) -> Result<(), Error> {
+        if slot >= values.len() {
+            return Err(Error::Beyond);
+        }
+        if values[slot] == 0 {
+            return Err(Error::Empty);
+        }
+        Ok(())
+    }
+
+    /// Copies the slot with its value raised by one.
+    fn raise(table: &Table<'_>, buffer: &mut Buffer, slot: usize) -> Result<(), Error> {
+        copy(table.values, buffer, slot, true)
+    }
+
+    /// Copies the slot without a value.
+    fn clear(table: &Table<'_>, buffer: &mut Buffer, slot: usize) -> Result<(), Error> {
+        copy(table.values, buffer, slot, false)
+    }
+
+    /// The body of [`raise`] and of [`clear`].
+    fn copy(values: &[u64], buffer: &mut Buffer, slot: usize, raised: bool) -> Result<(), Error> {
+        if slot >= values.len() {
+            return Err(Error::Beyond);
+        }
+        buffer.slot = slot;
+        buffer.copy = if raised {
+            values[slot].wrapping_add(1)
+        } else {
+            0
+        };
+        Ok(())
+    }
+
+    /// Raises the value of `other` or, without one, clears that of `slot`,
+    /// which has a value.
+    pub fn raise_or_clear(
+        table: &mut Table<'_>,
+        buffer: &mut Buffer,
+        slot: usize,
+        other: Option<usize>,
+    ) -> Result<(), Error> {
+        table.check(slot)?;
+        match other {
+            Some(other) => raise(table, buffer, other)?,
+            None => clear(table, buffer, slot)?,
+        }
+        table.commit(buffer);
+        Ok(())
+    }
+
+    /// Raises the value of the first of the slots that has one, and clears
+    /// slot 0 when none has; whether one has.
+    pub fn raise_first(
+        table: &mut Table<'_>,
+        buffer: &mut Buffer,
+        slots: &[usize; COUNT],
+    ) -> Result<bool, Error> {
+        let mut index = 0;
+        while index < COUNT {
+            match table.check(slots[index]) {
+                Ok(()) => {
+                    raise(table, buffer, slots[index])?;
+                    table.commit(buffer);
+                    return Ok(true);
+                }
+                Err(_) => {
+                    clear(table, buffer, slots[index])?;
+                    table.commit(buffer);
+                }
+            }
+            index += 1;
+        }
+        clear(table, buffer, 0)?;
+        table.commit(buffer);
+        Ok(false)
+    }
+}
+
+/// A walk along the links between the entries of two tables by a function
+/// that holds a third one by `&mut`, as a call of the IPC module follows the
+/// calls of other threads: each turn of the loop lends the table by `&` to
+/// the check of a reference and reads the next reference from the two others,
+/// and the walk returns at a reference that is not live or has no link and at
+/// the slot that it looks for. In `link-walk-through-tables` the function
+/// that walks takes the slice of the table, reborrowed shared.
+pub mod link_walk_with_mut_table {
+    /// The slots of the table, which bound the walk.
+    pub const SLOTS: usize = 4;
+
+    /// A reference to a slot at a generation.
+    #[derive(Clone, Copy)]
+    pub struct Reference {
+        pub slot: u32,
+        pub generation: u64,
+    }
+
+    /// The generations of the slots, on storage that the caller gives.
+    pub struct Table<'a> {
+        pub generations: &'a mut [u64],
+    }
+
+    /// The node that each slot waits on, or none, and the reference that
+    /// each node is bound to.
+    pub struct Links {
+        pub nodes: [Option<u32>; SLOTS],
+        pub bound: [Reference; SLOTS],
+    }
+
+    impl<'a> Table<'a> {
+        /// Whether the reference is live.
+        fn is_live(&self, reference: Reference) -> bool {
+            is_live(self.generations, reference)
+        }
+    }
+
+    /// The body of [`Table::is_live`].
+    fn is_live(generations: &[u64], reference: Reference) -> bool {
+        let slot = reference.slot as usize;
+        slot < generations.len() && generations[slot] == reference.generation
+    }
+
+    /// The reference that the node on which the slot waits is bound to.
+    fn next(links: &Links, slot: u32) -> Option<Reference> {
+        if slot as usize >= SLOTS {
+            return None;
+        }
+        let node = links.nodes[slot as usize];
+        match node {
+            Some(node) => {
+                if (node as usize) < SLOTS {
+                    Some(links.bound[node as usize])
+                } else {
+                    None
+                }
+            }
+            None => None,
+        }
+    }
+
+    /// Whether the walk from the reference `first` reaches the slot `sought`.
+    pub fn reaches(table: &mut Table<'_>, links: &Links, first: Reference, sought: u32) -> bool {
+        let mut current = first;
+        let mut index = 0;
+        while index < SLOTS {
+            if !table.is_live(current) {
+                return false;
+            }
+            match next(links, current.slot) {
+                Some(reference) => {
+                    if reference.slot == sought {
+                        return true;
+                    }
+                    current = reference;
+                }
+                None => return false,
+            }
+            index += 1;
+        }
+        false
+    }
+}
