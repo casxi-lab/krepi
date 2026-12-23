@@ -1382,8 +1382,8 @@ record when it finds nothing, and each finding is a problem:
   the byte;
 - **`premises`**: for each [premise](#premises) of the registry, the target
   that takes it and the one that proves it each printed its side once, with
-  as many lines as Lean counted and a whole term in each, and Lean found
-  every constant of these terms; both sides are the same terms; and no
+  as many lines as Lean counted, each whole and in its place, which describe
+  each constant that they name and no other; both sides are the same; and no
   target printed another side. A finding names the premise and where its
   sides begin to differ. A premise is not compared, which is no finding,
   where a waiver that holds covers the target that takes it, or where the
@@ -3650,21 +3650,23 @@ proves, twice:
   what Lean made of its side: the body of the premise or of the statement,
   the definitions of the copies or of the originals with what is declared
   below their names, the type of each declaration of a generated module
-  that these reach and the definition of each generated type, and the
-  module of every other constant. The file is a program that imports Lean
-  alone and reads the modules of the propositions, none of which imports a
-  proof, as data: nothing that they or their imports declare, such as a
-  macro, an instance or an initializer, takes part in the printing. In a
-  term, a matcher and any other definition with an internal name, such as a
-  private one, stand by their values and a proof with such a name by its
-  type, since a definition may take those of an earlier one of its file. The
-  lines and their count go into the receipt ([receipt](#receipt)). The merge
-  of the parts compares the two sides ([shards and merge](#shards-and-merge))
-  once the generated namespaces, the copies and the parameters have the same
-  names on both; a run without `--shard` that judges both targets compares
-  them itself, and a difference is a failure that makes the run `REJECTED`
-  whatever its units conclude. A run with `--target` that judges one of them
-  compares nothing.
+  that these reach, with the definition of each generated type and reviewed
+  external declaration, and the module of every other constant. The file is
+  one program for every target, which imports Lean alone and reads the names
+  in `PremiseTerms.json` and the modules of the propositions, none of which
+  imports a proof, as data: no name and nothing that these modules or their
+  imports declare, such as a macro, an instance or an initializer, takes
+  part in the printing. Terms that differ print differently, whatever names
+  they hold; a copy, a parameter and a generated declaration print as what
+  they are to both sides. In a term, a matcher and any other definition with
+  an internal name, such as a private one, stand by their values and a proof
+  with such a name by its type, since a definition may take those of an
+  earlier one of its file. The lines and their count go into the receipt
+  ([receipt](#receipt)). The merge of the parts requires the same lines of
+  both sides ([shards and merge](#shards-and-merge)); a run without `--shard`
+  that judges both targets compares them itself, and a difference is a
+  failure that makes the run `REJECTED` whatever its units conclude. A run
+  with `--target` that judges one of them compares nothing.
 
 A difference of the terms alone, where the text is the same, shows only in
 such a run or in the merge, whose status is then `TOOL_FAILURE` and which
@@ -5221,13 +5223,16 @@ in a checkout are not evidence; only a run of the gate produces receipts.
   comparison of the terms finds what the text does not show of the names,
   notations, macros, variables and instances of only one side. It does not
   show whether a parameter is explicit, nor options and attributes such as
-  `@[reducible]`, none of which changes the proposition. It refuses a
-  faithful premise where the statement reaches a definition of the other
-  target that its text does not name, such as an instance, or a theorem of
-  that target. The terms are read from the build outputs of the stage, which
-  a build without a sandbox writes, so a metaprogram of a hand-written module
-  could tamper with them, as with those of a lane below; no second tool
-  checks the printed lines.
+  `@[reducible]`, none of which changes the proposition. It takes generated
+  declarations of one name and type for one Rust item; a module `core` of the
+  kernel, which has none, could give an item the name of one of the library.
+  It refuses a faithful premise where the statement reaches a definition of
+  the other target that its text does not name, such as an instance, a theorem
+  of that target, a private constructor of a copy or a generated function
+  whose name begins with `_`. The terms are read from the build outputs of the
+  stage, which a build without a sandbox writes, so a metaprogram of a
+  hand-written module could tamper with them, as with those of a lane below;
+  no second tool checks the printed lines.
 - Sequential refinement does not cover concurrency, weak memory, `unsafe`
   code, assembly, the compiler or the hardware.
 - A proof says nothing about time, memory use or the compiled binary unless a

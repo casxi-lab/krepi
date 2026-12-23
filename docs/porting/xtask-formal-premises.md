@@ -81,20 +81,24 @@ state for the tooling taken from the CAS project.
   `lean.rs`, as in `//-1`, `]'a'` and `2def`.
 - The terms are those of the proposition on the statement side: for the
   proving target the body of the statement, where the CAS project printed the
-  type of the theorem. One Lean program prints either side: it imports Lean
-  alone and reads the module of that proposition, not the proof modules, as
-  data, where the file of the CAS project imported what it printed, whose
-  syntax and instances could change what it printed.
+  type of the theorem. One Lean program prints either side of any premise:
+  it imports Lean alone and reads the names and the module of that
+  proposition, not the proof modules, as data. That of the CAS project held
+  the names and imported the modules, which could change what it printed.
 - In a printed term a matcher and any other auxiliary definition stand by
   their value and an auxiliary theorem by its type. Lean 4.35.0 gives a
   definition those of an earlier one of its file with the same shape, so the
   printer of the CAS project, which gave their names, told a faithful copy
   apart where only one file had such an earlier definition.
-- The printed lines end with their count, and a side with another is refused.
-  The names of the copies are printed too, so that the comparison reads no
-  Lean source. Two lines of one side for one name, a line without a whole
-  term, and a copy without a definition or constructors on a side, are
-  differences.
+- Terms that differ print differently: the printer writes names by their
+  segments and levels by their constructors, where that of the CAS project
+  took what Lean shows, in which `?u + 1` is a level or a name. It writes a
+  copy, a parameter or a generated declaration as what it is to both sides,
+  where the comparison of the CAS project rewrote the names, so that a real
+  one could collide. It prints the definition of an external declaration too.
+- The printed lines end with their count. A side with another is refused, or
+  with a line that is not whole or not in its place, a constant without a line
+  or with two, or a copy without a definition or constructors.
 - The generated namespace is that of the layout of the gate.
 
 ## Tests carried over
@@ -112,8 +116,8 @@ the table names no other file.
 | `the_copies_are_exactly_the_definitions_the_statement_reaches`, line 293 | The same name | Unchanged; what both sides import is no original |
 | `no_other_declaration_of_one_side_may_carry_a_name_of_the_statement`, line 331 | The same name | Unchanged; a module that only the provider imports is added |
 | `the_registry_entries_of_a_premise_are_checked`, line 404 | The same name in `registry.rs`, and `the_theorem_and_the_module_of_a_premise_are_checked` | The texts are krepi's; a premise in a proof module is a problem, not the reverse |
-| `the_elaborated_sides_agree_up_to_the_identified_names`, line 465 | The same name | On what Lean printed for the modules in `fixtures/premises/`; lines given twice and copies without a definition are added |
-| `each_side_prints_its_terms`, line 537 | The same name | The program and the call of each side are krepi's; the count is added |
+| `the_elaborated_sides_agree_up_to_the_identified_names`, line 465 | The same name | On what Lean printed for the modules in `fixtures/premises/`; names, levels and constants that could print alike and sides that are not whole are added |
+| `each_side_prints_its_terms`, line 537 | The same name | One program and what it reads for each side; the hash of what the fixtures depend on and sides out of order are added |
 | `the_gate_checks_the_premises_of_the_targets_it_runs`, line 561 | The same name in `run.rs`, and `the_merge_compares_what_both_targets_printed_of_a_premise` in `merge.rs` | A run that judges both targets, or the merge of the parts, compares them; a run of one compares nothing |
 | `new_premises_need_review` of `legacy/impact_tests.rs`, line 393 | The same name in `guard.rs` | One rule names the premise and its target |
 | `changed_and_removed_premises_need_review` of `legacy/impact_tests.rs`, line 417 | The same name in `guard.rs` | One rule names the premise and its target; every field is changed once |
