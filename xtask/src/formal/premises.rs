@@ -732,10 +732,12 @@ fn compare(
 /// The file of a target's stage that prints the terms of its premises.
 pub const FILE: &str = "PremiseTerms.lean";
 
-/// A Lean command that prints the elaborated terms of one side of a premise,
-/// each line as `krepi-premise <tag> <key> = <term>`, and at last
-/// `krepi-premise <tag> lines = <count>`. `#krepi_premise tag generated
-/// proposition parameters | copies` prints
+/// A Lean program whose `side` prints the elaborated terms of one side of a
+/// premise, each line as `krepi-premise <tag> <key> = <term>`, and at last
+/// `krepi-premise <tag> lines = <count>`. It imports Lean alone and reads the
+/// modules of the propositions as data ([`source`]): no declaration, syntax
+/// or initializer of theirs has a part in it. `side env tag generated
+/// proposition parameters copies` prints
 ///
 /// - `copy <i>`, the name of each of `copies`;
 /// - `parameter <i>`, the type of each of `parameters`, definitions of the
@@ -752,13 +754,11 @@ pub const FILE: &str = "PremiseTerms.lean";
 /// A term is a tree without the names of its bound variables, with the names
 /// of constants in `⟦⟧`. Lean gives a definition the matchers and proofs of an
 /// earlier one of its file where it can, so a term has the value of a matcher
-/// or another auxiliary definition, and the type of an auxiliary theorem, in
-/// place of its name. The identifiers avoid what the syntax of the Aeneas
-/// library makes a keyword, such as `name`.
-const PRINTER: &str = r##"
-namespace KrepiPremiseTerms
+/// or another definition with an internal name, and the type of a theorem
+/// with one, in place of its name.
+const PRINTER: &str = r##"import Lean
 
-open Lean Elab Command
+open Lean
 
 def escaped (s : String) : String :=
   s.foldl (init := "") fun s c => if "⟦⟧\\\n".contains c then s ++ s!"\\{c.toNat}" else s.push c
@@ -772,8 +772,7 @@ def binder : BinderInfo → String
   | .instImplicit => "instance"
 
 def auxiliary (env : Environment) (n : Name) : Option ConstantInfo :=
-  (env.find? n).filter fun info =>
-    (Meta.isMatcherCore env n || n.isInternalDetail) && (info.isDefinition || info.isTheorem)
+  (env.find? n).filter fun info => n.isInternalDetail && (info.isDefinition || info.isTheorem)
 
 partial def text (env : Environment) : Expr → String
   | .bvar i => s!"(bvar {i})"
@@ -827,32 +826,27 @@ def terms (env : Environment) (generated : Name) (copies skip start : Array Name
       queue := queue ++ reached
   return lines
 
-elab "#krepi_premise " tag:str generated:ident prop:ident parameters:ident* " | " copies:ident* :
-    command => do
-  let env ← getEnv
-  let copies := copies.map (·.getId)
-  let some (.defnInfo d) := env.find? prop.getId | throwError "{prop} is no definition"
+def side (env : Environment) (tag : String) (generated prop : Name)
+    (parameters copies : Array Name) : IO Unit := do
+  let some (.defnInfo d) := env.find? prop | throw <| .userError s!"{prop} is no definition"
   let mut (lines, start, body) := (#[], #[], d.value)
   for i in [0:copies.size] do
     lines := lines.push s!"copy {i} = {shown copies[i]!}"
   for i in [0:parameters.size] do
-    let parameter := parameters[i]!.getId
+    let parameter := parameters[i]!
     let type ← match env.find? parameter, body with
       | some info, _ => pure info.type
       | none, .lam _ type rest _ => do
         body := rest.instantiate1 (mkConst parameter)
         pure type
-      | none, _ => throwError "{prop} does not bind {parameter}"
+      | none, _ => throw <| .userError s!"{prop} does not bind {parameter}"
     lines := lines.push s!"parameter {i} = {text env type}"
     start := start ++ type.getUsedConstants
   lines := lines.push s!"statement = {text env body}"
-  lines := lines ++ terms env generated.getId copies (parameters.map (·.getId))
-    (start ++ body.getUsedConstants)
+  lines := lines ++ terms env generated copies parameters (start ++ body.getUsedConstants)
   for line in lines do
-    IO.println s!"krepi-premise {tag.getString} {line.replace "\n" "\\10"}"
-  IO.println s!"krepi-premise {tag.getString} lines = {lines.size}"
-
-end KrepiPremiseTerms
+    IO.println s!"krepi-premise {tag} {line.replace "\n" "\\10"}"
+  IO.println s!"krepi-premise {tag} lines = {lines.size}"
 "##;
 
 /// Each premise of `targets`, with the target that takes it and the other
@@ -873,10 +867,9 @@ pub fn texts(project: &Path, files: &[String]) -> Result<Modules, String> {
 }
 
 /// The Lean file that prints the sides of the premises of `targets` that
-/// `target` takes or proves, and the side and the definition of each. For a
-/// side it imports the module of its proposition, the premise or the
-/// statement that it restates, which imports no proof module, so that no
-/// proof can change what it prints.
+/// `target` takes or proves, and the side and the definition of each. It
+/// reads the module of each proposition, the premise or the statement that it
+/// restates, which imports no proof module.
 fn source(
     layout: &Layout,
     modules: &Modules,
@@ -884,8 +877,13 @@ fn source(
     statements: &[Statement],
     target: &Target,
 ) -> Result<(String, Vec<(PremiseSide, String)>), String> {
-    let (index, mut imports) = (Index::new(modules).0, BTreeSet::from(["Lean"]));
+    let (index, mut read) = (Index::new(modules).0, BTreeSet::new());
     let (mut commands, mut sides) = (String::new(), Vec::new());
+    // The array of `names` in Lean.
+    let array = |names: &[String]| {
+        let names = Vec::from_iter(names.iter().map(|name| format!("`{name}")));
+        format!("#[{}]", names.join(", "))
+    };
     for (consumer, premise, provider) in links(targets) {
         let find = |name: &str| {
             let missing = format!("no hand-written module declares {name}");
@@ -907,15 +905,17 @@ fn source(
         } else {
             continue;
         };
-        imports.insert(find(proposition)?.0);
+        read.insert(find(proposition)?.0.to_string());
         let (tag, generated) = (tag(side, &premise.definition), layout.generated);
-        let [parameters, copies] = [&premise.parameters, &copies].map(|names| names.join(" "));
-        let command = format!("\"{tag}\" {generated} {proposition} {parameters} | {copies}");
-        commands.push_str(&format!("\n#krepi_premise {command}\n"));
+        let (parameters, copies) = (array(&premise.parameters), array(&copies));
+        commands.push_str(&format!(
+            "  side env \"{tag}\" `{generated} `{proposition} {parameters} {copies}\n"
+        ));
         sides.push((side, premise.definition.clone()));
     }
-    let imports = String::from_iter(imports.iter().map(|module| format!("import {module}\n")));
-    Ok((imports + PRINTER + &commands, sides))
+    let read = array(&Vec::from_iter(read));
+    let main = format!("def main : IO Unit := do\n  let env ← importModules {read} {{}}\n");
+    Ok((format!("{PRINTER}\n{main}{commands}"), sides))
 }
 
 /// The tag of the lines of the side `side` of the premise `definition`.
@@ -969,22 +969,21 @@ pub fn print(
         Err(problem) => return Ok(Err(problem)),
     };
     base::write(&project.join(FILE), &text)?;
-    let args = lean::check_args(FILE);
+    let args = ["env", "lean", "--run", FILE].map(String::from);
+    // The audit's tool: `qualify::lake` takes other sites for builds.
     let request = Request {
         site: Site::PremiseTerms,
         ..qualify::lake(Site::AxiomAudit, &args, project)
     };
-    let mut errors = Vec::new();
     let (_, verdict, printed) = gate.run(unit, &request, |ran| {
-        errors = lean::errors(&ran.output);
+        let mut other = (ran.output.lines()).filter(|line| !line.starts_with("krepi-premise "));
         match ran.code() {
             Some(0) => parse(&ran.output, &sides),
-            _ => Ok(Vec::new()),
+            _ => Err(format!("Lean failed: {}", other.next().unwrap_or_default())),
         }
     });
     let printed = printed.filter(|_| verdict.class == Class::Passed);
-    let why = "the terms of its premises were not printed";
-    Ok(printed.ok_or_else(|| format!("{why}: {}", errors.join(" | "))))
+    Ok(printed.ok_or(verdict.reason.unwrap_or_default()))
 }
 
 /// The printed `lines` of one side of `premise`, each term by its key, in
@@ -1355,8 +1354,9 @@ def abs (c : Nat) : Nat := kindOf c";
         ),
     ];
 
-    /// What the pinned Lean printed of each side with the file of [`source`],
-    /// in the stage of `q` and in that of `p`. That of `p` has the module
+    /// What the pinned Lean printed of each side with [`PRINTER`], which a
+    /// change of it prints again, in the stage of `q`, of whose last premise
+    /// only the statement is kept, and in that of `p`. That of `p` has the module
     /// `generated.lean`; that of `q` has it in the namespace `KrepiGen.Q` and
     /// after it, in place of the `def`, `axiom charge.add`.
     const PRINTED: [&str; 2] = [
@@ -2136,17 +2136,20 @@ def abs (c : Nat) : Nat := kindOf c";
             (&targets[1], PremiseSide::Consumer, "Q", "opened"),
             (&targets[0], PremiseSide::Provider, "P", "Opened"),
         ] {
-            // It imports the module of its proposition alone, no proof.
+            // It reads the module of its proposition alone, no proof.
             let file = source(&LAYOUT, &modules, &targets, &statements, target);
             let (text, sides) = file.expect("a file");
             let (at, of) = (word(&side), format!("Krepi.Statements.{tag}"));
             let expected = format!(
-                "import {of}.Main\nimport Lean\n{PRINTER}\n\
-                 #krepi_premise \"{at}:Krepi.Statements.Q.Adds\" KrepiGen {of}.Adds Krepi.Statements.P.readings \
-                 | {of}.levelOf {of}.three {of}.Stands {of}.Agrees\n\n\
-                 #krepi_premise \"{at}:Krepi.Statements.Q.opened\" KrepiGen {of}.{opened}  | \n"
+                "{PRINTER}\ndef main : IO Unit := do\n  let env ← importModules #[`{of}.Main] {{}}\n  \
+                 side env \"{at}:Krepi.Statements.Q.Adds\" `KrepiGen `{of}.Adds #[`Krepi.Statements.P.readings] \
+                 #[`{of}.levelOf, `{of}.three, `{of}.Stands, `{of}.Agrees]\n  \
+                 side env \"{at}:Krepi.Statements.Q.opened\" `KrepiGen `{of}.{opened} #[] #[]\n"
             );
             assert_eq!(text, expected);
+            // The printer imports Lean alone.
+            let imports = text.lines().filter(|line| line.starts_with("import "));
+            assert_eq!(Vec::from_iter(imports), ["import Lean"]);
             let names = ["Adds", "opened"].map(|name| (side, format!("Krepi.Statements.Q.{name}")));
             assert_eq!(sides, names);
             // Lines that end early are no side.

@@ -82,8 +82,10 @@ state for the tooling taken from the CAS project.
 
 - The terms are those of the proposition on the statement side: for the
   proving target the body of the statement, where the CAS project printed the
-  type of the theorem. The file imports the module of that proposition, not
-  the proof modules. One Lean command prints either side.
+  type of the theorem. One Lean program prints either side: it imports Lean
+  alone and reads the module of that proposition, not the proof modules, as
+  data, where the file of the CAS project imported what it printed, whose
+  syntax and instances could change what it printed.
 - In a printed term a matcher and any other auxiliary definition stand by
   their value and an auxiliary theorem by its type. Lean 4.35.0 gives a
   definition those of an earlier one of its file with the same shape, so the
@@ -111,7 +113,7 @@ the table names no other file.
 | `no_other_declaration_of_one_side_may_carry_a_name_of_the_statement`, line 331 | The same name | Unchanged; a module that only the provider imports is added |
 | `the_registry_entries_of_a_premise_are_checked`, line 404 | The same name in `registry.rs`, and `the_theorem_and_the_module_of_a_premise_are_checked` | The texts are krepi's; a premise in a proof module is a problem, not the reverse |
 | `the_elaborated_sides_agree_up_to_the_identified_names`, line 465 | The same name | On what Lean printed for the modules in `fixtures/premises/`; lines given twice and copies without a definition are added |
-| `each_side_prints_its_terms`, line 537 | The same name | The import and the command of each side are krepi's; the count is added |
+| `each_side_prints_its_terms`, line 537 | The same name | The program and the call of each side are krepi's; the count is added |
 | `the_gate_checks_the_premises_of_the_targets_it_runs`, line 561 | The same name in `run.rs`, and `the_merge_compares_what_both_targets_printed_of_a_premise` in `merge.rs` | A run that judges both targets, or the merge of the parts, compares them; a run of one compares nothing |
 | `new_premises_need_review` of `legacy/impact_tests.rs`, line 393 | The same name in `guard.rs` | One rule names the premise and its target |
 | `changed_and_removed_premises_need_review` of `legacy/impact_tests.rs`, line 417 | The same name in `guard.rs` | One rule names the premise and its target; every field is changed once |

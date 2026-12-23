@@ -2636,8 +2636,8 @@ statement about the code. The conventions:
 | The base build fails without an error or a warning in krepi's own modules | The base build | `TOOL_FAILURE` |
 | The comparator exits with 1 and prints a line that starts with `error: Child exited with ` | The comparator | `TOOL_FAILURE` |
 | The comparator exits with 1 otherwise | The comparator | `PROOF_FAILURE` |
-| The range printer exits with another status than 0 | Declaration ranges | `TOOL_FAILURE` |
-| Exited with 0, and the terms of a premise are missing or fewer than Lean counted | Terms of premises | `TOOL_FAILURE` |
+| The printer exits with another status than 0 | Declaration ranges, terms of premises | `TOOL_FAILURE` |
+| Exited with 0, and the terms of a premise are missing or not as many as Lean counted | Terms of premises | `TOOL_FAILURE` |
 
 A process of the group that survives the kill is a tool failure as well, and
 so is any failure of Git or `cargo metadata`, which the gate runs itself,
@@ -2649,7 +2649,7 @@ build, the axiom audit and `leanchecker` of the [base round](#base-round),
 the target builds of the [targets](#proof-targets) and their
 [mutants](#mutants), whose audits are axiom audits, the declaration ranges
 of a target, `lake env lean Ranges.lean` with a cap of 1,800 s, the terms
-of its [premises](#premises), `lake env lean PremiseTerms.lean` with the
+of its [premises](#premises), `lake env lean --run PremiseTerms.lean` with the
 same cap, the `cargo check` of a source mutant, with a cap of 1,800 s, and the
 comparator of the [comparator](#comparator) part.
 
@@ -3560,8 +3560,8 @@ its proof modules with only the axioms that the target row of the
 allowlist admits, its `trusted_axioms` and the declarations that its
 templates keep, and unless its registration, its installation and its
 type check had no problem. It then prints the terms of the
-[premises](#premises) that the target takes or proves, and a target that
-cannot print them is rejected. A formal target whose obligations name no
+[premises](#premises) that the target takes or proves; where Lean cannot,
+that is a tool failure of the target. A formal target whose obligations name no
 theorem is rejected. A build of the proofs that fails without an error or a
 warning in a proof module is a tool failure of the target, generated or
 model code that did not build. Once the target is verified, each of its
@@ -3649,17 +3649,20 @@ proves, twice:
   the definitions of the copies or of the originals with what is declared
   below their names, the type of each declaration of a generated module
   that these reach and the definition of each generated type, and the
-  module of every other constant. The file imports the module of that
-  proposition alone, which imports no proof. In a term, the matchers and
-  other auxiliary definitions that Lean makes stand by their values and
-  auxiliary proofs by their types, since a definition may take those of an
-  earlier one of its file. The lines and their count go into the receipt
-  ([receipt](#receipt)). The merge of the parts compares the two sides
-  ([shards and merge](#shards-and-merge)) once the generated namespaces, the
-  copies and the parameters have the same names on both; a run without
-  `--shard` that judges both targets compares them itself, and a difference
-  is a failure that makes the run `REJECTED` whatever its units conclude. A
-  run with `--target` that judges one of them compares nothing.
+  module of every other constant. The file is a program that imports Lean
+  alone and reads the modules of the propositions, none of which imports a
+  proof, as data: nothing that they or their imports declare, such as a
+  macro, an instance or an initializer, takes part in the printing. In a
+  term, a matcher and any other definition with an internal name, such as a
+  private one, stand by their values and a proof with such a name by its
+  type, since a definition may take those of an earlier one of its file. The
+  lines and their count go into the receipt ([receipt](#receipt)). The merge
+  of the parts compares the two sides ([shards and merge](#shards-and-merge))
+  once the generated namespaces, the copies and the parameters have the same
+  names on both; a run without `--shard` that judges both targets compares
+  them itself, and a difference is a failure that makes the run `REJECTED`
+  whatever its units conclude. A run with `--target` that judges one of them
+  compares nothing.
 
 A difference of the terms alone, where the text is the same, shows only in
 the merge, whose status is then `TOOL_FAILURE` and which passes no gate.
@@ -5218,7 +5221,10 @@ in a checkout are not evidence; only a run of the gate produces receipts.
   `@[reducible]`, none of which changes the proposition. It refuses a
   faithful premise where the statement reaches a definition of the other
   target that its text does not name, such as an instance, or a theorem of
-  that target.
+  that target. The terms are read from the build outputs of the stage, which
+  a build without a sandbox writes, so a metaprogram of a hand-written module
+  could tamper with them, as with those of a lane below; no second tool
+  checks the printed lines.
 - Sequential refinement does not cover concurrency, weak memory, `unsafe`
   code, assembly, the compiler or the hardware.
 - A proof says nothing about time, memory use or the compiled binary unless a

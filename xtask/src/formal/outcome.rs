@@ -142,7 +142,8 @@ pub fn classify(site: Site, ran: &Ran, own: usize, unread: Option<&str>) -> Verd
             format!("{exited}: what it compares was not built"),
         ),
         Site::Comparator if code == 1 => (Class::ProofFailure, exited),
-        Site::DeclarationRanges | Site::Comparator => (Class::ToolFailure, exited),
+        Site::PremiseTerms | Site::DeclarationRanges => (Class::ToolFailure, exited),
+        Site::Comparator => (Class::ToolFailure, exited),
         Site::Git | Site::CargoMetadata => (Class::ToolFailure, exited),
         Site::Charon
         | Site::Aeneas
@@ -151,7 +152,6 @@ pub fn classify(site: Site, ran: &Ran, own: usize, unread: Option<&str>) -> Verd
         | Site::CaseAudit
         | Site::TargetBuild
         | Site::AxiomAudit
-        | Site::PremiseTerms
         | Site::CargoCheck
         | Site::Leanchecker => (Class::ProofFailure, exited),
     };
@@ -873,10 +873,15 @@ mod tests {
         {
             let name = word(&site);
             let verdict = classify(site, &ran(&name, Ended::Exited(2), "error: x\n"), 0, None);
+            // The printer of the terms judges no proof.
+            let class = match site {
+                Site::PremiseTerms => Class::ToolFailure,
+                _ => Class::ProofFailure,
+            };
             assert_eq!(
                 verdict,
                 Verdict {
-                    class: Class::ProofFailure,
+                    class,
                     reason: Some(format!("{name} exited with 2")),
                 }
             );

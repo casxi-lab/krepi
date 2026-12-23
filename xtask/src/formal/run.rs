@@ -3553,7 +3553,7 @@ pub(crate) mod tests {
         fixture.write("verification/statements.json", &statements.to_string());
         fixture.commit_all();
         // Lean prints the file of its target, or fails without it.
-        let script = "case \"$PWD $3\" in */targets/*' PremiseTerms.lean')\n\
+        let script = "case \"$PWD $4\" in */targets/*' PremiseTerms.lean')\n\
              target=${PWD%/stage/*}; cat \"$lake/${target##*/}.txt\" ||\n\
              { echo 'error: no terms'; exit 1; }; exit ;; esac\n";
         fixture::lake_script(&fixture, "audit", script);
@@ -3624,12 +3624,9 @@ pub(crate) mod tests {
         let short = (Status::ToolFailure, short.to_string());
         assert_eq!(unit(&named_run(&fixture, &["q"]), "q"), short);
         fs::remove_file(fixture.root().join("artifacts/lake/q.txt")).expect("the file");
-        let (done, none) = (
-            whole(),
-            "the terms of its premises were not printed: error: no terms",
-        );
-        assert_eq!(unit(&done, "q"), (Status::Rejected, none.to_string()));
-        assert_eq!(ended(&done), (Status::Rejected, String::new()));
+        let (done, none) = (whole(), "premise-terms: Lean failed: error: no terms");
+        assert_eq!(unit(&done, "q"), (Status::ToolFailure, none.to_string()));
+        assert_eq!(ended(&done), (Status::ToolFailure, String::new()));
         let last = fixture::commands(&done, "target/q").last().map(|c| c.site);
         assert_eq!(last, Some(Site::PremiseTerms));
     }
