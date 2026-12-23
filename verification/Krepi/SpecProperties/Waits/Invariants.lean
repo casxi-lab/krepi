@@ -277,9 +277,10 @@ is 0.
 
 Established by the boot, where every word is 0 (`BootDirectWaitsOnZero`);
 preserved by each write entry, `wait` blocking only on the word 0 and `signal`
-giving the whole word to the first direct waiter; read by `signal`, which then
-gives a direct waiter exactly the bits of the signal. Boot check: yes, on the
-notification slots. -/
+giving the whole word to the first direct waiter; read by no other statement: it
+is the rule of WAIT-R08 that a direct waiter never blocks while the word is not
+0, by which `signal` gives a direct waiter exactly its own bits. Boot check: yes,
+on the notification slots. -/
 abbrev State.DirectWaitsOnZero (s : State) : Prop :=
   ∀ i < s.table.capacity .notification,
     (s.notificationAt i).direct.first ≠ none → (s.notificationAt i).word = 0
@@ -332,10 +333,10 @@ inductive WriteEntry where
 /-- The premise of an entry by the party `p`, which the dispatch of its system
 call gives: the thread of `p` runs, so it is live and has no pending wait and
 no pause; and its registrations were made through the table of `p`'s process,
-the one process of the thread, so their entries are of that table. The object
-table does not hold the process of a thread: the owner of a thread slot is the
-process that created the thread. So the second part is a premise here and not
-an invariant. -/
+the one process of the thread, so their entries are of that table. No field of
+the state of this specification holds the process of a thread: the owner of a
+thread slot in the object table is the process that created the thread. So the
+second part is a premise here and not an invariant. -/
 def State.PartyRuns (s : State) (p : Party) : Prop :=
   isOk (s.resolveThread p.thread) = true ∧ (s.waitAt p.thread.slot.toNat).kind = .none ∧
     (s.waitAt p.thread.slot.toNat).pause = none ∧

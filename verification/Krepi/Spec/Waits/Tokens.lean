@@ -34,7 +34,9 @@ them after its write-back. A transaction whose tokens do not cover one of its
 keys is not enabled and gives none. The other seven entries, `check_source`,
 `wait_set_add`, `wait_set_remove`, `sources`, `deliver`, `revoked` and
 `unpause`, read and write no word and no queue and take no token of this page:
-a registration that they add or clear is in no queue, since its thread runs.
+a registration that they add or clear is in no queue, since its thread runs, and
+the record of a paused thread, which `unpause` writes, is covered by the token of
+the capability table of its process, which the steps of the revocation hold.
 With one CPU the executing CPU holds every token, `Tokens.executing`, so every
 transaction is the entry itself.
 -/
