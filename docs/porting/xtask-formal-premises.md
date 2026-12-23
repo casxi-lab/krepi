@@ -63,8 +63,8 @@ state for the tooling taken from the CAS project.
 - The Lean text is read through the tokens of `lean.rs` in place of a
   scanner of its own, to which every line that starts with documentation, an
   attribute or `#` began a command. Here a line begins one only when it
-  begins outside comments and strings, at the first column, and has the
-  keyword of a command after its documentation, attributes and modifiers.
+  begins outside comments, strings and brackets, at the first column, and has
+  the keyword of a command after its documentation, attributes and modifiers.
   What else follows a declaration, such as a documented constructor or a `#`
   command, belongs to it, so that a copy may be refused for it, but never
   passes without it. A declaration also has the attributes, the modifiers
@@ -72,8 +72,9 @@ state for the tooling taken from the CAS project.
   the CAS project left out.
 - Scopes are followed as Lean opens and closes them, `section`, `mutual` and
   names of several parts among them. A file is refused where a scope begins
-  or ends within a line or ends under another name, or where a name has a
-  letter that the tokens leave out.
+  or ends within a line or ends under another name, where a name has a
+  letter that the tokens leave out, or where Lean may read other tokens than
+  `lean.rs`, as in `//-1`, `]'a'` and `2def`.
 
 ## Tests carried over
 

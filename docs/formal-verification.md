@@ -3454,8 +3454,9 @@ should import those that the statement reaches outside the other target, no
 fewer and no more: a name of the text that a module of only one side declares
 may mean something else there, and the check refuses it. Since the check
 finds a declaration by its full name, no two hand-written declarations have
-one full name, other than private declarations of two modules, and a unit
-test holds the committed modules to that.
+one full name, other than private declarations of two modules. It refuses a
+module whose names or scopes it may misread, such as one with a scope that
+ends within a line. A unit test holds the committed modules to both.
 
 The job `formal limits` of the workflow `formal` ([CI job](#ci-job)) also
 fails on another target name before the names reach a gate, on a target of
