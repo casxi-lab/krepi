@@ -1239,7 +1239,7 @@ the merge, are among the required checks of `main`.
   of the modules below `Krepi/Qualification/`, with the generated modules
   of the proof cases of the qualification, and the checks of every
   hand-written module, the statement hash, the file and source rules, the
-  premises, the list of the modules with the part that holds each, and what
+  text of the premises, the list of the modules with the part that holds each, and what
   the [waivers](#waivers) that hold leave out of them. It extracts no target
   and runs none. Its budget is the gate's 7,200 s, and its disk guard
   counts `qualification` alone.
@@ -1264,10 +1264,10 @@ the merge, are among the required checks of `main`.
 - **A part of a target**, `target/<name>/<i>` of the `k` parts of its
   target, has the extraction of that formal target, whose commands are
   those of its unit, and the phase `targets` for it: its build, the seed,
-  type check, audit, declaration ranges and the registered
-  [mutants](#mutants) of the part. Only the first part judges the target,
-  its build, type check, audit and declaration range, and concludes its
-  unit; each other part builds the seed alone, without judging it, and
+  type check, audit, terms of [premises](#premises), declaration ranges and
+  the registered [mutants](#mutants) of the part. Only the first part judges
+  the target, its build, type check, audit, terms and declaration range, and
+  concludes its unit; each other part builds the seed alone, without judging it, and
   runs its mutants on it ([proof targets](#proof-targets)). It has no
   guard, qualification or base round, and lists the hand-written Lean
   modules of the snapshot as the base round does, without building or
@@ -1346,9 +1346,10 @@ conclusion of the whole gate only when:
 
 The first four checks judge what the base rounds of the qualification job
 and of the lanes held, from `handwritten`, `left_out` and `lane` of their
-receipts, and the last the seeds of the parts of the targets, from their
-`part` ([receipt](#receipt)). Each is `true` in `checks` of the record
-when it finds nothing, and each finding is a problem:
+receipts, the fifth the seeds of the parts of the targets, from their
+`part`, and the last what the targets printed of the premises, from
+`proof_targets` ([receipt](#receipt)). Each is `true` in `checks` of the
+record when it finds nothing, and each finding is a problem:
 
 - **`coverage`**: each hand-written module that the qualification job
   lists is held by exactly one of the job and the lanes, and each module
@@ -1376,7 +1377,19 @@ when it finds nothing, and each finding is a problem:
   wrote, and each built it, or none did, as where the proofs of the target
   do not build and its first part rejects it. The build products are not
   compared, since the build of a seed is not shown to be reproducible to
-  the byte.
+  the byte;
+- **`premises`**: for each [premise](#premises) of the registry, the target
+  that takes it and the one that proves it each printed its side once, with
+  as many lines as Lean counted, and both sides are the same terms; and no
+  target printed another side. A finding names the premise and where its
+  sides begin to differ. A premise is not compared, which is no finding,
+  where a waiver that holds covers the target that takes it, or where the
+  unit of one of the two targets is not `VERIFIED`, which the merge judges
+  by the unit; but a waiver of the target that proves it alone is a finding,
+  since what the other target assumes then rests on nothing: one waiver
+  must name both. The check is `null` where it finds nothing and a premise
+  was not compared, or the registry has none; `premises` of the record says
+  why each was not.
 
 Without the receipt of the qualification job, which is a problem already,
 the first four checks are `false`.
@@ -1403,9 +1416,11 @@ module imports what a waiver leaves out stays required: its `SCOPED`
 `base/<theorem>` fails the merge ([waivers](#waivers)). The merge passes
 when it has no problem, every other unit is `VERIFIED` and no other part
 has a failure. A waiver is used when a unit of its targets is not
-`VERIFIED` or a part of them has a failure, and a merge that passes with a
+`VERIFIED`, a part of them has a failure or a premise that they take was
+not compared, and a merge that passes with a
 used waiver is `REJECTED`: a waiver only lets the merge pass. A merge
-whose units are all `VERIFIED` and whose parts have no failure is
+whose units are all `VERIFIED`, whose parts have no failure and whose
+waivers cover no target with a premise is
 `VERIFIED`, with its waivers unused. A merge without a waiver that holds
 passes only when every unit is `VERIFIED` and no part has a failure. A
 waiver that expires after the base run of a lane and before the merge
@@ -1464,9 +1479,9 @@ the record then on standard error. The summary has the conclusion and the
 synthetic wall clock, the trigger, a line
 `- checks: axioms pass, leanchecker pass, comparator pass` with `fail` for
 each hard gate that fails, that the merge passes when it is not
-`VERIFIED`, each waiver that holds, each flag and each problem; the
-trigger, the jobs, the parts, the waivers and the problems are escaped, so
-that none splits a line. The record has schema 4 and the form of a receipt
+`VERIFIED`, each waiver that holds, each premise that was not compared,
+each flag and each problem; the trigger, the jobs, the parts, the waivers,
+the premises and the problems are escaped, so that none splits a line. The record has schema 4 and the form of a receipt
 ([receipt](#receipt)):
 
 | Field | Content |
@@ -1485,7 +1500,8 @@ that none splits a line. The record has schema 4 and the form of a receipt
 | `parts` | Each receipt given, in order: `receipt`, its path; `sha256`, of its bytes, or `null`; and when it parses, `shard`, `job`, the job that runs its part, `run_id`, `attempt`, `superseded`, `status`, `complete`, `seconds` and the `cgroup_memory_peak` of its `resources`; `over_seconds`, whether the `seconds` of its job are above 2,880 s, as above; and `over_memory`, whether its peak is above 13,372,738,764 B, or `null` without a peak |
 | `units` | Each registered unit with its phase, status and reason |
 | `axioms` | Each theorem that the base rounds of the qualification job and of the lanes audited, with the axioms that the audit reported for it, the report of the gate `axioms` |
-| `checks` | Whether each check found nothing: `coverage`, `names`, `waivers`, `extraction` and `seeds`, as above |
+| `checks` | Whether each check found nothing: `coverage`, `names`, `waivers`, `extraction`, `seeds` and `premises`, which may be `null`, as above |
+| `premises` | Why each premise that was not compared was not, by its definition |
 | `jobs` | Each job of the parts that the merge kept, by its name: `seconds`, the sum of the `seconds` of its receipts; `over_seconds`, whether these are above 2,880 s; and `cgroup_memory_peak`, the largest of its receipts, with `over_memory`, as for a part |
 | `chain`, `chain_seconds`, `merge_seconds`, `merge_from`, `wall_clock_seconds`, `over_80_percent` | The synthetic wall clock: the longest chain of jobs, the first first, and the sum of their seconds, the merge from its `job` or its `command`, the sum of both and whether it is above 2,880 s |
 | `problems` | Each condition that fails |
@@ -1568,8 +1584,10 @@ For example, with values that are only an illustration:
     "names": true,
     "waivers": true,
     "extraction": true,
-    "seeds": true
+    "seeds": true,
+    "premises": null
   },
+  "premises": {},
   "jobs": {
     "formal run": {
       "seconds": 1095.7,
@@ -1655,7 +1673,9 @@ their parts and the `base/<theorem>` of each statement in a proof module
 of theirs that the base round leaves out are recorded and not required:
 the merge passes over their failures, records
 each waiver that holds and whether it used it, and stays `REJECTED` when
-it used one. A waiver covers no unit of the qualification, not the units
+it used one. A premise is not compared where a waiver covers the target
+that takes it, which uses the waiver; a waiver of the target that proves
+it must name that target too. A waiver covers no unit of the qualification, not the units
 `base` and `premises`, and no `base/<theorem>` of a module that the base
 round leaves out only because the module imports what a waiver leaves out:
 that unit is `SCOPED` and fails the merge. Nor does a waiver cover the unit
@@ -2615,6 +2635,7 @@ statement about the code. The conventions:
 | The comparator exits with 1 and prints a line that starts with `error: Child exited with ` | The comparator | `TOOL_FAILURE` |
 | The comparator exits with 1 otherwise | The comparator | `PROOF_FAILURE` |
 | The range printer exits with another status than 0 | Declaration ranges | `TOOL_FAILURE` |
+| Exited with 0, and the terms of a premise are missing or fewer than Lean counted | Terms of premises | `TOOL_FAILURE` |
 
 A process of the group that survives the kill is a tool failure as well, and
 so is any failure of Git or `cargo metadata`, which the gate runs itself,
@@ -2625,8 +2646,9 @@ the ill-typed builds and the case audits of the qualification, the base
 build, the axiom audit and `leanchecker` of the [base round](#base-round),
 the target builds of the [targets](#proof-targets) and their
 [mutants](#mutants), whose audits are axiom audits, the declaration ranges
-of a target, `lake env lean Ranges.lean` with a cap of 1,800 s, the
-`cargo check` of a source mutant, with a cap of 1,800 s, and the
+of a target, `lake env lean Ranges.lean` with a cap of 1,800 s, the terms
+of its [premises](#premises), `lake env lean PremiseTerms.lean` with the
+same cap, the `cargo check` of a source mutant, with a cap of 1,800 s, and the
 comparator of the [comparator](#comparator) part.
 
 krepi's own modules, in the rows of the base build, are every module below
@@ -2772,7 +2794,7 @@ Each command has these fields:
 | `sequence` | The number of the command in the run, from 1, in the order in which the commands started |
 | `started` | When the command started, or was found not to start, in seconds from the start of the run |
 | `phase`, `unit` | The phase and the unit of the command, or `null` for the commands of the gate itself |
-| `site` | `charon`, `aeneas`, `qualification-build`, `ill-typed-build`, `case-audit`, `base-build`, `target-build`, `axiom-audit`, `leanchecker`, `comparator`, `git` or `cargo-metadata` |
+| `site` | `charon`, `aeneas`, `qualification-build`, `ill-typed-build`, `case-audit`, `base-build`, `target-build`, `axiom-audit`, `premise-terms`, `leanchecker`, `comparator`, `git` or `cargo-metadata` |
 | `argv` | The program and its arguments |
 | `cwd` | The working directory, relative to the repository root |
 | `class`, `reason` | The class of the result, and the reason for any class but `PASSED`, or `null` |
@@ -2850,6 +2872,7 @@ Each record of `proof_targets` has these fields:
 | `declarations` | The declarations of its templates that stay axioms once its reviewed external declarations are installed |
 | `proof_modules` | Its proof modules, as the registry gives them |
 | `typed` | Whether its generated definitions type-check with warnings as errors |
+| `premises` | What the target printed of the [premises](#premises) that it takes or proves, once its audit passed: for each, its `side`, `consumer` or `provider`, the `definition` of the premise, the `count` of lines that Lean gave and the `lines` as Lean printed them; empty for a target that is not judged or has none, and in a run of `cargo xtask formal mutants` |
 | `mutants` | The seconds of the commands of each registered mutant that the run ran, by its name, which run one after another; their intervals count in `seconds`, so these may add up to more than it |
 | `problems` | The problems that reject the target |
 
@@ -2870,10 +2893,12 @@ The `guard` record has these fields:
 
 CI keeps the receipts of its runs, so any change of a field takes a new
 schema, except that schema 7 is extended in place, with `part`, with
-`source_mutants` and with its `untranslated`, so a receipt of schema 7
+`source_mutants` and with its `untranslated` and with the `premises` of a
+target, and schema 4 of a merge record with its `premises` and that of its
+`checks`, so a receipt or a record
 written before a field was added has no such field and reads it as `null`,
-or as no untranslated mutant, and a merge reads the receipts of one run
-only.
+or as no untranslated mutant or premise, and a merge reads the receipts of
+one run only.
 Receipts come from two hosts. CI runs the gate on `linux-aarch64`
 in the pinned image, as the runner's user, which cannot write the image's
 installation, and records the image ([CI job](#ci-job)). Local runs on
@@ -3532,7 +3557,9 @@ target unless the audit reports each theorem of its obligations in one of
 its proof modules with only the axioms that the target row of the
 allowlist admits, its `trusted_axioms` and the declarations that its
 templates keep, and unless its registration, its installation and its
-type check had no problem. A formal target whose obligations name no
+type check had no problem. It then prints the terms of the
+[premises](#premises) that the target takes or proves, and a target that
+cannot print them is rejected. A formal target whose obligations name no
 theorem is rejected. A build of the proofs that fails without an error or a
 warning in a proof module is a tool failure of the target, generated or
 model code that did not build. Once the target is verified, each of its
@@ -3596,6 +3623,47 @@ only one of them is reached.
 A target extracts the production code itself. A hand-written mirror of the
 implementation, an unmatched extraction root, an unreviewed rewrite of
 execution semantics or an edited generated file is rejected.
+
+### Premises
+
+A premise of a target is a proposition of the statement side that restates,
+over the generated types of the target, the statement of a theorem that
+another formal target proves about a function that this one leaves in
+`unclosed`. The theorems of the target may assume it. Only such a
+restatement is a premise of the registry: an invariant that two targets rely
+on is part of the specification that both import, or a hypothesis of their
+own statements, and is not registered. The two targets need not be in one
+lane or job. The gate checks that a premise says what the other target
+proves, twice:
+
+- **The text**, in `cargo xtask formal check` and in the unit `premises` of
+  the qualification job: the body of the premise is that of the statement,
+  and each definition of the other target that the statement reaches is a
+  copy with the text of its original or a parameter of the premise
+  (`premises.rs`).
+- **The terms.** Where each of the two targets is judged, once its audit
+  passed and before its mutants, `PremiseTerms.lean` in its stage prints
+  what Lean made of its side: the body of the premise or of the statement,
+  the definitions of the copies or of the originals with what is declared
+  below their names, the type of each declaration of a generated module
+  that these reach and the definition of each generated type, and the
+  module of every other constant. The file imports the module of that
+  proposition alone, which imports no proof. In a term, the matchers and
+  other auxiliary definitions that Lean makes stand by their values and
+  auxiliary proofs by their types, since a definition may take those of an
+  earlier one of its file. The lines and their count go into the receipt
+  ([receipt](#receipt)). The merge of the parts compares the two sides
+  ([shards and merge](#shards-and-merge)) once the generated namespaces, the
+  copies and the parameters have the same names on both; a run without
+  `--shard` that judges both targets compares them itself, and a difference
+  is a failure that makes the run `REJECTED` whatever its units conclude. A
+  run with `--target` that judges one of them compares nothing.
+
+A difference of the terms alone, where the text is the same, shows only in
+the merge, whose status is then `TOOL_FAILURE` and which passes no gate.
+Generated functions are compared by their types alone: both targets are
+extracted from one commit with the same tools, which the merge requires.
+[Limitations](#limitations) says what neither check shows.
 
 ## Mutants
 
