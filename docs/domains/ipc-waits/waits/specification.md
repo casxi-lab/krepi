@@ -660,7 +660,8 @@ call with another kind.
 The 2 theorems at the end of `Tokens.lean`, in
 `Krepi.Spec.Waits.TokenWitnesses`, show that with the tokens of the
 executing CPU each of the ten transactions is the entry itself, on every
-state and input, and that without a token none that names one is enabled.
+state and input, and that without a token none is enabled on an input on
+which it reads or writes a word or a queue.
 The 2 at the end of `Align.lean`, in `Krepi.Spec.Waits.Align`, show the
 registration of an endpoint by its bound thread through `State.addSource`,
 and that another thread with RECEIVE is refused with `NotReceiver`, also

@@ -208,9 +208,9 @@ end Krepi.Spec.Waits
 
 Theorems that witness that the transactions under tokens neither always run
 nor never run: with the tokens of the executing CPU, each is the entry itself,
-on every state and every input; without a token, none that names one is
-enabled, among them `first_deadline` on every state and a signal of every
-notification that its target names. -/
+on every state and every input; without a token, none that reads or writes a
+word or a queue is enabled, among them `first_deadline` on every state and a
+signal of every notification that its target names. -/
 
 namespace Krepi.Spec.Waits.TokenWitnesses
 
@@ -249,23 +249,48 @@ theorem executingEnables (s : State) (p : Party) (t ep : ObjectRef) (target : Si
     hold_executing _ _, hold_executing _ _, hold_executing _ _, hold_executing _ _,
     hold_executing _ _, hold_executing _ _⟩
 
-/-- Without the tokens that it names, none of the ten entries is enabled. -/
+/-- Without a token, none of the ten entries is enabled on an input on which it
+reads or writes a word or a queue: a signal and a wait whose target or handle
+names a notification; a sleep that would block; a wait on a wait set whose
+deadline has not passed, with a deadline or a notification source; the beginning
+of a wait with a deadline; `first_deadline`; a drain of a notification; and a
+completion, `source_ready`, a drain of an endpoint and a `cancel` that end a wait
+that a queue of this page holds. -/
 theorem missingTokenDisables (s : State) (p : Party) (t ep : ObjectRef) (target : SignalTarget)
     (d : DrainTarget) (k : IpcWait) (e : EntryRef) (x : Option EntryRef) (o : Outcome)
     (q : List Bool) (h g bits deadline now : UInt64) :
-    (s.signalTokens target ≠ [] → s.signalUnder .empty target bits = none) ∧
-      (s.waitTokens p h deadline now ≠ [] → s.waitUnder .empty p h deadline now = none) ∧
-      (sleepTokens deadline now ≠ [] → s.sleepUnder .empty p deadline now = none) ∧
-      (s.waitSetWaitTokens p deadline now ≠ [] →
+    let queued (i : Nat) : Prop := s.queuesOf i ≠ []
+    (isOk (s.resolveSignal target) = true → s.signalUnder .empty target bits = none) ∧
+      (isOk (s.caps.lookupFor p.process h .wait) = true →
+        s.waitUnder .empty p h deadline now = none) ∧
+      (now.toNat < deadline.toNat → s.sleepUnder .empty p deadline now = none) ∧
+      (passed deadline now = false → deadline ≠ 0 ∨ s.sourceSlots p.thread.slot.toNat ≠ [] →
         s.waitSetWaitUnder .empty p deadline q now = none) ∧
       (deadline ≠ 0 → s.beginUnder .empty t k ep e x deadline now = none) ∧
-      (s.completeTokens t g ≠ [] → s.completeUnder .empty t g o = none) ∧
+      (s.pending t.slot.toNat g = true → queued t.slot.toNat →
+        s.completeUnder .empty t g o = none) ∧
       s.firstDeadlineUnder .empty = none ∧
-      (s.sourceReadyTokens ep t ≠ [] → s.sourceReadyUnder .empty ep t = none) ∧
-      (s.drainTokens d ≠ [] → s.drainUnder .empty d = none) ∧
-      (s.cancelTokens t ≠ [] → s.cancelUnder .empty t = none) :=
-  ⟨(hold_empty · _), (hold_empty · _), (hold_empty · _), (hold_empty · _),
-    fun h => hold_empty (by simp [joinTokens, h]) _, (hold_empty · _), rfl, (hold_empty · _),
-    (hold_empty · _), (hold_empty · _)⟩
+      ((s.waitsOnEndpoint t.slot.toNat ep).isSome = true → queued t.slot.toNat →
+        s.sourceReadyUnder .empty ep t = none) ∧
+      (∀ r, s.drainUnder .empty (.notification r) = none) ∧
+      (∀ i j, s.drained d = .ok (some (i, j)) → queued i → s.drainUnder .empty d = none) ∧
+      ((s.waitAt t.slot.toNat).kind ∉ [WaitKind.call, .receive] → queued t.slot.toNat →
+        s.cancelUnder .empty t = none) := by
+  refine ⟨fun a => hold_empty ?_ _, fun a => hold_empty ?_ _, fun a => hold_empty ?_ _,
+    fun a b => hold_empty ?_ _, fun a => hold_empty ?_ _, fun a b => hold_empty ?_ _, rfl,
+    fun a b => hold_empty ?_ _, fun r => hold_empty ?_ _, fun i j a b => hold_empty ?_ _,
+    fun a b => hold_empty ?_ _⟩
+  · unfold State.signalTokens
+    cases hr : s.resolveSignal target <;> simp_all [isOk]
+  · unfold State.waitTokens
+    cases hr : s.caps.lookupFor p.process h .wait <;> simp_all [isOk]
+  · simp [sleepTokens, Nat.not_le.mpr a]
+  · rcases b with b | b <;> simp [State.waitSetWaitTokens, joinTokens, a, b]
+  · simp [joinTokens, a]
+  · simpa [State.completeTokens, State.endTokens, a] using b
+  · simpa [State.sourceReadyTokens, State.endTokens, a] using b
+  · unfold State.drainTokens; dsimp only; split <;> simp
+  · simpa [State.drainTokens, State.endTokens, a] using fun _ => b
+  · unfold State.cancelTokens; split <;> simp_all [State.endTokens]
 
 end Krepi.Spec.Waits.TokenWitnesses
