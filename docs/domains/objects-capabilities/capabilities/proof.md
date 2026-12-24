@@ -105,7 +105,7 @@ mutant fails in those modules, and the modules that import a module that
 fails are not built. The obligations hold the public theorems of these
 modules that name a definition that Aeneas generated for a function or a
 constant, directly or through a definition of the statements or of the
-proof modules, 286 in all, each in the first obligation, in the order of
+proof modules, 289 in all, each in the first obligation, in the order of
 the roots, whose root reaches every generated definition that the theorem
 names. Each of the 205 functions that the extraction reaches, 161 of the
 module and 44 of the objects component, has a theorem of its own among
@@ -293,7 +293,7 @@ Its proofs and its budget:
   take both cases. The specification tests are closed terms that
   `decide +kernel` evaluates, in under 2 s in all on a Darwin host, and
   the witnesses are proved in the specification.
-- The refinement: the 286 theorems of the [obligations](#capabilities) in
+- The refinement: the 289 theorems of the [obligations](#capabilities) in
   21 of the 22 proof modules of the target; `RunLemmas` holds definitions
   alone. An entry reads its facts, takes its plan from functions that do
   not take the object table, stages the keys of the plan and changes the
