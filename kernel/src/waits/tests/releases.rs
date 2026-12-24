@@ -80,7 +80,7 @@ impl Bench<'_> {
     /// The handle of a capability derived from that of the handle `source`,
     /// with its right to be derived again and the right 2, into the slot of the
     /// table of the process.
-    fn derive(&mut self, source: u64, slot: u64) -> u64 {
+    pub(super) fn derive(&mut self, source: u64, slot: u64) -> u64 {
         let (table, buffer, process) = (&self.table, &mut self.buffer, self.process);
         let rights = (Rights::GRANT.0 | Rights::WAIT.0) as u64;
         let derived = (self.tables).derive(table, buffer, process, Handle(source), rights, slot, 0);
@@ -89,9 +89,18 @@ impl Bench<'_> {
         derived.expect("a capability").0
     }
 
+    /// The deletion of the capability of the handle by its process.
+    pub(super) fn close(&mut self, handle: u64) {
+        let (table, buffer, process) = (&self.table, &mut self.buffer, self.process);
+        let closed = self.tables.close(table, buffer, process, Handle(handle));
+        assert_eq!(closed, Ok(()));
+        self.commit_table();
+        self.tables.write_counts(&mut self.table);
+    }
+
     /// What a pending revocation of the capability of the handle ends of the
     /// wait of `thread`. The entry has no buffer and no copies to change.
-    fn revoked(
+    pub(super) fn revoked(
         &mut self,
         thread: ObjectRef,
         target: u64,
@@ -121,7 +130,8 @@ impl Bench<'_> {
 /// set the positions of the sources in the subtree. The registrations of a
 /// thread that does not wait on them are no part of its wait. The composer
 /// completes the wait with what it gives, and the thread is paused until that
-/// entry is removed.
+/// entry is removed. A wait through a capability that is closed meanwhile is in
+/// no subtree, though the next capability of its slot is in one.
 #[test]
 fn a_revocation_finds_the_waits_through_its_subtree() {
     let mut store = Store::new();
@@ -181,6 +191,10 @@ fn a_revocation_finds_the_waits_through_its_subtree() {
     assert_eq!(bench.registrations(set), unlinked(left));
     let ended = bench.call(Call::Unpause(set, entry_of(beside)));
     assert_eq!(ended, Ok((Some(set), None)));
+
+    bench.close(leaf);
+    assert_eq!(bench.derive(child, 4), leaf + (1 << 16));
+    assert_eq!(bench.revoked(direct, child), Ok(None));
 
     bench.reuse(old);
     let stale = Err(WaitsError::StaleReference);

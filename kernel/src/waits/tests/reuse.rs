@@ -69,3 +69,34 @@ fn a_late_completion_ends_no_later_wait_and_no_wait_of_a_new_thread() {
     }
     assert_eq!(bench.queues(object), held(0, &[new]));
 }
+
+/// A new thread in the slot of a killed one has none of its registrations,
+/// though the release and the occupation change no field, and its first wait,
+/// which writes the record of the slot, brings none of them back.
+#[test]
+fn a_new_thread_of_a_slot_has_no_registration() {
+    let mut store = Store::new();
+    let (mut bench, [thread], a, [_, on_a]) = Bench::notified(&mut store);
+    let [b] = bench.more();
+    let sources = [Some((a, on_a)), None, Some(b), None];
+    bench.register(thread, sources);
+    assert_eq!(bench.wait_on_set(thread, 9, NOT_CALLED, 1), BLOCKED);
+    assert_eq!(bench.call(Call::Cancel(thread)), NOTHING);
+    assert_eq!(bench.registrations(thread), unlinked(sources));
+    let before = bench.view();
+    let new = bench.reuse(thread);
+    assert_eq!(bench.view(), before);
+    for waits in [false, true] {
+        if waits {
+            assert_eq!(bench.wait_on(new, on_a, 0, 2), BLOCKED);
+            assert_eq!(bench.signal(a, 1), ended(new, success(1)));
+        }
+        assert_eq!(bench.registrations(new), [None; WAIT_SET_SOURCES]);
+        let empty = Err(WaitsError::EmptyWaitSet);
+        assert_eq!(bench.wait_on_set(new, 0, NOT_CALLED, 2), empty);
+    }
+    bench.register(new, [None, Some(b), None, None]);
+    assert_eq!(bench.wait_on_set(new, 0, NOT_CALLED, 2), BLOCKED);
+    assert_eq!(bench.queues(a), held(0, &[]));
+    assert_eq!(bench.signal(b.0, 1), ended(new, report(0b0010, 0)));
+}

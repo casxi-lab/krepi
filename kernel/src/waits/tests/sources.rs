@@ -5,6 +5,7 @@
 //! Feature: krepi.kernel.waits
 
 use super::*;
+use crate::capabilities::RevokeResult::{Again, Complete};
 
 /// The check of a source gives the object of the handle with its entry: a
 /// notification with WAIT and an endpoint with RECEIVE. The position is checked
@@ -214,4 +215,76 @@ fn a_wait_on_a_wait_set_clears_the_removed_sources() {
     assert_eq!(bench.registrations(thread), [None; WAIT_SET_SOURCES]);
     let empty = Err(WaitsError::EmptyWaitSet);
     assert_eq!(bench.wait_on_set(thread, 9, called, 1), empty);
+}
+
+/// The removal of a registration leaves the others, and a second one finds the
+/// position empty. The next wait on the wait set is not in the queue of the
+/// source that was removed and reports it neither when it blocks nor at its end.
+#[test]
+fn a_removed_registration_is_in_no_queue_and_no_report() {
+    let mut store = Store::new();
+    let (mut bench, [thread], a, [_, on_a]) = Bench::notified(&mut store);
+    let [b, c] = bench.more();
+    let sources = [Some((a, on_a)), Some(b), None, Some(c)];
+    bench.register(thread, sources);
+    assert_eq!(bench.call(Call::Remove(thread, 1)), NOTHING);
+    let left = [sources[0], None, None, sources[3]];
+    assert_eq!(bench.registrations(thread), unlinked(left));
+    let empty = Err(WaitsError::PositionEmpty);
+    assert_eq!(bench.call(Call::Remove(thread, 1)), empty);
+    assert_eq!(bench.signal(b.0, 1), NOTHING);
+    assert_eq!(bench.wait_on_set(thread, 0, NOT_CALLED, 1), BLOCKED);
+    assert_eq!(bench.queues(b.0), held(1, &[]));
+    assert_eq!(bench.queues(c.0).1[0], slots(&[thread]));
+    assert_eq!(bench.signal(b.0, 2), NOTHING);
+    assert_eq!(bench.signal(a, 4), ended(thread, report(0b0001, 0)));
+}
+
+/// A wait on a wait set of four sources reports the one that is ready and, as
+/// removed, the one whose capability was closed and the one that a revocation
+/// withdraws, while it is pending and once it has removed the capability; it
+/// writes the slot of the thread alone, blocks nothing and takes no generation.
+/// The source that is neither stays registered; once both are ready, the report
+/// has both, and consumes neither.
+#[test]
+fn a_wait_on_a_wait_set_reports_ready_and_removed_sources_together() {
+    for completes in [false, true] {
+        let mut store = Store::new();
+        let (mut bench, [thread], a, [_, on_a]) = Bench::notified(&mut store);
+        let [b, c] = bench.more();
+        let d = bench.occupy(Pool::Notification);
+        let every = Rights(Rights::WAIT.0 | Rights::GRANT.0 | Rights::REVOKE.0);
+        let above = bench.grant(5, d, every);
+        let on_d = bench.derive(above, 6);
+        let sources = [Some((a, on_a)), Some(b), Some(c), Some((d, on_d))];
+        bench.register(thread, sources);
+        assert_eq!(bench.signal(b.0, 1), NOTHING);
+        let (process, above) = (bench.process, Handle(above));
+        for step in 0..=completes as usize {
+            let (table, buffer) = (&bench.table, &mut bench.buffer);
+            let revoked = bench.tables.revoke(table, buffer, process, above);
+            assert_eq!(revoked, [Ok(Again), Ok(Complete)][step]);
+            bench.commit_table();
+            bench.tables.write_counts(&mut bench.table);
+        }
+        bench.close(on_a);
+        let entry = Call::WaitOnSet(thread, 6, NOT_CALLED, 5);
+        let items = bench.items(&[entry], |given| assert_eq!(given, Ok(None)));
+        assert_eq!(items, 1);
+        let reported = bench.wait_on_set(thread, 6, NOT_CALLED, 5);
+        assert_eq!(reported, at_once(report(0b0010, 0b1001)));
+        let wait = bench.wait(thread);
+        assert_eq!((wait.kind, wait.generation), (WaitKind::None, 0));
+        assert_eq!(bench.deadlines(), []);
+        let left = [None, sources[1], sources[2], None];
+        assert_eq!(bench.registrations(thread), unlinked(left));
+
+        assert_eq!(bench.signal(c.0, 2), NOTHING);
+        let again = |bench: &mut Bench<'_>| bench.wait_on_set(thread, 0, NOT_CALLED, 5);
+        for _ in 0..2 {
+            assert_eq!(again(&mut bench), at_once(report(0b0110, 0)));
+        }
+        assert_eq!(bench.wait_on(thread, b.1, 0, 5), at_once(success(1)));
+        assert_eq!(again(&mut bench), at_once(report(0b0100, 0)));
+    }
 }

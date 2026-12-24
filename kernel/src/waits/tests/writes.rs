@@ -6,19 +6,21 @@
 use super::*;
 use crate::objects::{Counts, Slot};
 use WaitsError::{
-    GenerationExhausted, InvalidBits, InvalidHandle, InvalidState, NoCapability, PermissionDenied,
+    DuplicateSource, EmptyWaitSet, GenerationExhausted, InvalidBits, InvalidHandle,
+    InvalidPosition, InvalidState, NoCapability, PermissionDenied, PositionEmpty, PositionOccupied,
     RevocationPending, StaleHandle, StaleReference, TransferPending, WrongPool, WrongType,
 };
 
 /// The calls of every entry that resolves the reference of a thread, each one
 /// that passes for a thread that can make it.
-fn entries(thread: ObjectRef) -> [Call; 5] {
+fn entries(thread: ObjectRef) -> [Call; 6] {
     [
         Call::Begin(thread, IpcWait::Call, Some(SOURCE), 90, 0),
         Call::Deliver(thread),
         Call::Complete(thread, 1, Outcome::Timeout),
         Call::SourceReady(thread),
         Call::Cancel(thread),
+        Call::Unpause(thread, SOURCE),
     ]
 }
 
@@ -116,11 +118,12 @@ fn every_error_changes_and_stages_nothing() {
     bench.refuses(&cases, begin(other, 0));
 }
 
-/// Each error that a lookup gives is the error of the same name of a signal and
-/// of a wait, the bits 0 are refused before it, and the generation of the thread
-/// after it; none changes a field or stages an item. The bits 16 to 23 of the
-/// word 3 of an entry are the mark of a revocation, and the word 11 is the
-/// generation of the entry that a pending move names.
+/// Each error that a lookup gives is the error of the same name of a signal, of
+/// a wait and of the check of a source, the bits 0 are refused before it, and
+/// the generation of the thread after it; none changes a field or stages an
+/// item. The bits 16 to 23 of the word 3 of an entry are the mark of a
+/// revocation, and the word 11 is the generation of the entry that a pending
+/// move names.
 #[test]
 fn every_error_of_a_signal_and_of_a_wait_changes_and_stages_nothing() {
     let mut store = Store::new();
@@ -167,9 +170,51 @@ fn every_error_of_a_signal_and_of_a_wait_changes_and_stages_nothing() {
         cases.push((Call::Wait(thread, handle, 0, 5), error));
         // Neither a deadline that has passed nor the last generation hides it.
         cases.push((Call::Wait(last, handle, 5, 5), error));
+        let before = bench.everything();
+        assert_eq!(bench.source(thread, 3, handle), Err(error));
+        assert!(bench.everything() == before, "{error:?}");
     }
     bench.refuses(&cases, Call::Wait(other, waits, 9, 5));
     assert_eq!(bench.queues(object), held(0, &[]));
+}
+
+/// Each error of the entries of a wait set and of a drain changes no field and
+/// stages no item. The position comes first and an object of another position
+/// before a taken one; a wait set without a registration is refused before its
+/// deadline is read, and the last generation after it. A drain resolves its
+/// notification, and a thread of another pool.
+#[test]
+fn every_error_of_a_wait_set_and_of_a_drain_changes_and_stages_nothing() {
+    let mut store = Store::new();
+    let (mut bench, [thread, last, bare, other], a, [_, on_a]) = Bench::notified(&mut store);
+    let [(b, on_b)] = bench.more();
+    let gone = bench.occupy(Pool::Notification);
+    bench.release(gone);
+    let [first, second] =
+        [on_a, on_b].map(|handle| bench.source(thread, 0, handle).expect("a source"));
+    for thread in [thread, last] {
+        bench.register(thread, [Some((a, on_a)), None, None, None]);
+    }
+    bench.waits.set_generation(last, u64::MAX);
+    let wait = |thread, until| Call::WaitOnSet(thread, until, NOT_CALLED, 5);
+    let drain = |object| Call::Drain(DrainTarget::Notification(object));
+    let bound = |thread| Call::Drain(DrainTarget::Endpoint(ENDPOINT, thread));
+    let cases = [
+        (Call::Add(thread, 4, first), InvalidPosition),
+        (Call::Add(thread, u64::MAX, second), InvalidPosition),
+        (Call::Add(thread, 1, first), DuplicateSource),
+        (Call::Add(thread, 0, second), PositionOccupied),
+        (Call::Remove(thread, 4), InvalidPosition),
+        (Call::Remove(thread, 1), PositionEmpty),
+        (wait(bare, 0), EmptyWaitSet),
+        (wait(bare, 5), EmptyWaitSet),
+        (wait(last, 0), GenerationExhausted),
+        (wait(last, 6), GenerationExhausted),
+        (drain(gone), StaleReference),
+        (drain(thread), WrongPool),
+        (bound(b), WrongPool),
+    ];
+    bench.refuses(&cases, Call::Add(other, 3, second));
 }
 
 /// The nine errors of the capabilities component from `InvalidHandle` to
@@ -236,11 +281,12 @@ fn each_write_set_stays_within_its_items() {
 }
 
 /// Each entry of this page reaches the most items that it can write while no
-/// thread waits on a wait set, and stays within the bound of the contract: the slot of the thread, the neighbours in the deadline table, and
-/// for a wait on a notification its slot and the neighbours in its queues. A
-/// neighbour in the waiter queue is then the same thread in the direct queue,
-/// so the end of such a wait writes 5 of its 7 items, its beginning 5 of its 6,
-/// and a signal or a kill 5 of the 11 of a wait on a wait set.
+/// thread waits on a wait set, and stays within the bound of the contract: the
+/// slot of the thread, the neighbours in the deadline table, and for a wait on a
+/// notification its slot and the neighbours in its queues. A neighbour in the
+/// waiter queue is then the same thread in the direct queue, so the end of such
+/// a wait writes 5 of its 7 items, its beginning 5 of its 6, and a signal or a
+/// kill 5 of the 11 of a wait on a wait set. The next test reaches the others.
 #[test]
 fn the_largest_write_sets_of_notifications_and_sleeps() {
     let mut store = Store::new();
@@ -292,6 +338,41 @@ fn the_largest_write_sets_of_notifications_and_sleeps() {
     assert_eq!(bench.call(call), NOTHING);
     let staged = bench.items(&[Call::Cancel(idle)], |given| assert_eq!(given, Ok(None)));
     assert_eq!(staged, 0);
+}
+
+/// With a wait set between two direct waiters the neighbours in the waiter queue
+/// are not those in the direct queue, and a wait on the notification reaches the
+/// bounds of the contract: its end 7 items, by a completion, by a kill and by the
+/// signal that takes the first direct waiter, and its beginning 6, the caller,
+/// the notification, the last thread of each queue and two neighbours in the
+/// deadline table. A drain takes the first waiter, here a wait set.
+#[test]
+fn the_largest_write_sets_of_a_queue_of_both_kinds() {
+    let mut store = Store::new();
+    let (mut bench, threads, a, [_, on_a]) = Bench::notified::<11>(&mut store);
+    let [s1, d1, s2, d2, s3, d3, s4, idle, asleep @ ..] = threads;
+    for thread in [s1, s2, s3, s4] {
+        bench.register(thread, [Some((a, on_a)), None, None, None]);
+    }
+    // The queue has the wait sets and the direct waiters in turn.
+    for (set, direct, until) in [(s1, d1, 40), (s2, d2, 20), (s3, d3, 0)] {
+        assert_eq!(bench.wait_on_set(set, 0, NOT_CALLED, 1), BLOCKED);
+        assert_eq!(bench.wait_on(direct, on_a, until, 1), BLOCKED);
+    }
+    assert_eq!(bench.wait_on_set(s4, 0, NOT_CALLED, 1), BLOCKED);
+    for (thread, until) in asleep.into_iter().zip([10, 30, 50]) {
+        assert_eq!(bench.sleep(thread, until, 1), BLOCKED);
+    }
+    for (entry, items) in [
+        (Call::Complete(d2, 1, Outcome::Timeout), 7),
+        (Call::Cancel(d2), 7),
+        (Call::Signal(SignalTarget::Reference(a), 1), 7),
+        (Call::Wait(idle, on_a, 45, 1), 6),
+        (Call::Drain(DrainTarget::Notification(a)), 3),
+    ] {
+        let staged = bench.items(&[entry], |given| assert!(given.is_ok(), "{given:?}"));
+        assert_eq!(staged, items, "{entry:?}");
+    }
 }
 
 /// Every entry of the write set in progress is written back or discarded with
@@ -358,6 +439,73 @@ fn an_entry_reads_the_writes_of_its_write_set() {
         assert_eq!(Ok((woken, bench.commit())), given);
         assert_eq!(bench.queues(object), held(0, &[]));
         assert_eq!(bench.deadlines(), [(asleep.slot, 20)]);
+    }
+}
+
+/// The same for the registrations: in one write set a thread registers two
+/// sources, of which a second registration is a duplicate, removes a third, and
+/// waits on them; the composer reads its endpoint, its deadline and its entry in
+/// the subtree of a revocation. Then a call, a drain or a revocation ends the
+/// wait, and the last one's pause ends as well. All of it is written back, or
+/// discarded.
+#[test]
+fn an_entry_reads_the_registrations_of_its_write_set() {
+    let first = [true, false, false, false];
+    for (end, ready, removed) in [(0, 0b10, 0), (1, 0, 0b01), (2, 0, 0b10), (3, 0, 0b01)] {
+        let mut store = Store::new();
+        let (mut bench, [thread], a, _) = Bench::notified(&mut store);
+        let above = bench.grant(5, a, Rights(Rights::WAIT.0 | Rights::GRANT.0));
+        let on_a = bench.derive(above, 6);
+        let [b] = bench.more();
+        let named = [(a, on_a), bench.endpoint(), b];
+        let [on_a, called, on_b] =
+            named.map(|(_, handle)| bench.source(thread, 0, handle).expect("a source"));
+        let entry = on_a.entry;
+        let ends = [
+            Call::SourceReady(thread),
+            Call::Drain(DrainTarget::Notification(a)),
+            Call::Drain(DrainTarget::Endpoint(ENDPOINT, thread)),
+            Call::Complete(thread, 1, Outcome::Revoked(entry, first)),
+        ];
+        let before = bench.view();
+        for commits in [false, true] {
+            let (position, again) = (Call::Add(thread, 0, on_a), Call::Add(thread, 3, on_a));
+            assert_eq!(bench.stage(position), Ok(None));
+            assert_eq!(bench.stage(again), Err(DuplicateSource));
+            assert_eq!(bench.stage(Call::Add(thread, 1, called)), Ok(None));
+            assert_eq!(bench.stage(Call::Add(thread, 2, on_b)), Ok(None));
+            assert_eq!(bench.stage(Call::Remove(thread, 2)), Ok(None));
+            assert_eq!(bench.stage(Call::Remove(thread, 2)), Err(PositionEmpty));
+            let caller = bench.party(thread);
+            let endpoints = sources(&bench.waits, &bench.copies, &mut bench.table, caller);
+            assert_eq!(endpoints, [None, Some(ENDPOINT), None, None]);
+            let blocked = bench.stage_wait_on_set(thread, 9, NOT_CALLED, 1);
+            assert_eq!(blocked, BLOCKED);
+            assert_eq!(bench.queues(a), (0, [slots(&[thread]), Vec::new()]));
+            assert_eq!(bench.first().map(|first| first.thread), Some(thread));
+            let found = bench.revoked(thread, above).expect("a live thread");
+            let found = found.map(|wait| (wait.generation, wait.entry, wait.positions));
+            assert_eq!(found, Some((1, entry, first)));
+            let mut woken = bench.stage(ends[end]);
+            if end == 3 {
+                assert_eq!(woken, Ok(None));
+                woken = bench.stage(Call::Unpause(thread, entry));
+            }
+            assert_eq!((woken, bench.first()), (Ok(Some(thread)), None));
+            if commits {
+                let results = (Some(thread), bench.commit());
+                assert_eq!(Ok(results), ended(thread, report(ready, removed)));
+            } else {
+                bench.discard();
+                assert_eq!(bench.view(), before);
+            }
+        }
+        let mut left = [Some(named[0]), Some(named[1]), None, None];
+        for (position, source) in left.iter_mut().enumerate() {
+            *source = source.filter(|_| (removed >> position) & 1 == 0);
+        }
+        assert_eq!(bench.registrations(thread), unlinked(left));
+        assert_eq!(bench.queues(a), held(0, &[]));
     }
 }
 

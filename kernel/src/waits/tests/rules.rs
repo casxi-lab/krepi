@@ -274,7 +274,7 @@ fn the_queue_links_are_left_to_their_writer() {
     assert_eq!(queue(&bench), copies::UNLINKED);
     let before = bench.wait(thread);
     bench.copies.set_queue(&bench.waits, thread.slot, links);
-    bench.commit();
+    bench.copies.commit(&mut bench.waits);
     assert_eq!((queue(&bench), bench.wait(thread)), (links, before));
     bench.call(Call::Deliver(thread)).expect("the delivery");
     bench.complete(thread, Outcome::Timeout);

@@ -534,8 +534,20 @@ impl<'a> Bench<'a> {
         self.waits.notified(&self.copies, object)
     }
 
-    /// Writes back the write set in progress; the results that it gives.
+    /// Writes back the write set in progress; the results that it gives. The
+    /// buffer has an item for every slot of which the copies hold fields.
     fn commit(&mut self) -> Option<Completion> {
+        let (copies, buffer) = (&self.copies, &self.buffer);
+        let records = copies.slots[..copies.len].iter().copied();
+        let sets = &copies.sets.fields[..copies.sets.len];
+        for slot in records.chain(sets.iter().map(|set| set.thread.slot)) {
+            assert!(buffer.slot(Pool::Thread, slot).is_some(), "thread {slot}");
+        }
+        for fields in &copies.notifications.fields[..copies.notifications.len] {
+            let slot = fields.object.slot;
+            let staged = buffer.slot(Pool::Notification, slot).is_some();
+            assert!(staged, "notification {slot}");
+        }
         self.commit_table();
         self.copies.commit(&mut self.waits)
     }

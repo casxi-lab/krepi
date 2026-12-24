@@ -384,3 +384,28 @@ fn the_copies_hold_the_wait_sets_of_the_write_set() {
         assert_eq!(held, [None; WAIT_SET_SOURCES], "{written_back}");
     }
 }
+
+/// Of two waiters of one kind the one whose wait began first wins, one for each
+/// signal: a direct waiter takes the bits of its signal, and a wait set reports
+/// the source, whichever of the two registered it first.
+#[test]
+fn waiters_of_one_kind_win_in_the_order_of_their_waits() {
+    let mut store = Store::new();
+    let (mut bench, [first, second, early, late], a, [_, on_a]) = Bench::notified(&mut store);
+    for thread in [first, second] {
+        assert_eq!(bench.wait_on(thread, on_a, 0, 1), BLOCKED);
+    }
+    assert_eq!(bench.signal(a, 1), ended(first, success(1)));
+    assert_eq!(bench.queues(a), held(0, &[second]));
+    assert_eq!(bench.signal(a, 2), ended(second, success(2)));
+    for thread in [early, late] {
+        bench.register(thread, [Some((a, on_a)), None, None, None]);
+    }
+    for thread in [late, early] {
+        assert_eq!(bench.wait_on_set(thread, 0, NOT_CALLED, 1), BLOCKED);
+    }
+    assert_eq!(bench.signal(a, 4), ended(late, report(0b0001, 0)));
+    assert_eq!(bench.queues(a), (4, [slots(&[early]), Vec::new()]));
+    assert_eq!(bench.signal(a, 8), ended(early, report(0b0001, 0)));
+    assert_eq!(bench.queues(a), held(12, &[]));
+}
