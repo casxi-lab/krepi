@@ -29,7 +29,9 @@ the loader of the runtime of EL0
 and the operation numbers, the registers of arguments and results and the
 numeric codes of errors to the ABI inventory (planned). The observable
 behaviour that these rules serve, with its evidence, is in the
-[requirements](requirements.md), the other document of the component.
+[requirements](requirements.md). The [specification](specification.md)
+states the rules of the dispatch function and of load validation in Lean,
+and the [proof path](proof.md) plans the proof of the code against it.
 
 ## Terms
 
@@ -278,9 +280,11 @@ them.
   dispatch; the path of a Linux process, which dispatches by the exception
   class whatever the immediate, belongs to Linux compatibility (planned).
 - **The inventory.** The numbers, the registers of the arguments and
-  results and the codes of the statuses belong to the ABI inventory; the
-  `match` of the core and the definitions of `krepi-abi` are each written
-  from it ([Extractability](#extractability)).
+  results and the codes of the statuses belong to the ABI inventory. It
+  lists the argument registers that an operation uses, each once, in the
+  order of the arguments; a register that packs several arguments is one
+  of them. The `match` of the core and the definitions of `krepi-abi` are
+  each written from it ([Extractability](#extractability)).
 
 ## Rejection
 
@@ -467,7 +471,9 @@ component and the bounds of the
   moves `elr`.
 - **A blocked call.** A call that blocks gets no result in its transition;
   the completer of its wait writes it later, in its own transaction, in
-  `x0` and `x1` or in `x0` to `x5`, as the contract of the call states
+  `x0` to `x5`, the form of every wait of release 0.1
+  ([wait records](../../ipc-waits/waits/contract.md#wait-records)), as the
+  contract of the call states
   ([blocking](../../memory/address-space/contract.md#kernel-stacks-and-blocking)).
 - **Execution again.** A call whose step ends with `Again` gets no result:
   the dispatch moves the saved `elr` back by 4, to its `SVC`
@@ -609,13 +615,20 @@ The core sets no callback for a hardware action and writes no frame, so
 | A frame plan, with a pending value: the zeroing of a frame or the copy of bytes of the boot bundle into a frame | `krepi_arch::frames::apply`, then `resume` with the pending value |
 | The halt of the system | The fatal path of the [boot](../../boot-platform/boot/contract.md#records) component ([The halt](#the-halt)) |
 
-- **The first return of the root.** Before the first return of the root,
-  the boot wiring does with the return plan that the boot of the root gives
-  what `el0_dispatch` does with a return plan: while no interrupt is
-  pending it calls `__el0_return`; with one pending, it acknowledges it and
-  calls `entry` with that IRQ for the root's thread, and from then on it
-  handles each result of a transition as `el0_dispatch` does, in the table
-  above.
+- **The first return of the root.** The boot wiring is the
+  [composer](../../memory/address-space/contract.md#terms) of the first
+  return of the root: after the boot of the root has given its result, it
+  composes that return itself, by the steps of
+  [entry and return](../../memory/address-space/contract.md#entry-and-return),
+  and does not call `compose_return`, which `entry` and `resume` alone call.
+  The change that adds this wiring writes the callers and the visibility of
+  the entries that it calls for these steps, the start of the root's
+  scheduler dispatch among them, into the contracts of their components
+  (planned). The boot wiring does with the return plan so composed what
+  `el0_dispatch` does with one: while no interrupt is pending it calls
+  `__el0_return`; with one pending, it acknowledges it and calls `entry`
+  with that IRQ for the root's thread, and from then on it handles each
+  result of a transition as `el0_dispatch` does, in the table above.
 - **Resume.** `resume(root, cpu, pending)` calls the acknowledgement of the
   component that the pending value names, for its process: `vm::acknowledge`
   of the caller, whose VM head holds the cursor of an operation of the VM
@@ -853,7 +866,8 @@ Object state:
 
 The caller's quota:
 
-10. the plan holds fewer than `image_segments` segments (`Capacity`);
+10. the plan holds fewer than `image_segments` segments, and fewer than
+    `MAX_SEGMENTS` (`Capacity`);
 11. the pages of the memory of the RW segments of the plan, with this
     segment, are at most `image_private_pages` (`PrivatePages`).
 
@@ -925,9 +939,10 @@ little-endian, without padding, in this order.
 **The step `Limits`.** The boot wiring calls `validate(none, Limits(boot),
 limits)` once. `limits` holds the seven fields as the boot wiring reads
 them from the record, a field beyond the end of the record being 0;
-`loader::Boot` (planned) holds the length of the record in bytes, the
-tables that the copy of the lower kernel set leaves to EL0, $N - K$
-([table pools](../../memory/address-space/contract.md#table-pools)), and
+`loader::Boot` (planned) holds the length of the record in bytes, that of
+the default record of the board when the directory holds none; the tables
+that the copy of the lower kernel set leaves to EL0, $N - K$
+([table pools](../../memory/address-space/contract.md#table-pools)); and
 the root's private pages, the pages of the boot bundle and the entries of
 its directory, which the boot wiring counts from the directory that
 `Directory::parse` has checked. Its checks, in this order, each with its
@@ -1006,10 +1021,11 @@ fixed error:
 - **Defaults.** When the directory holds no capacity record, the default
   record of the board, `DEFAULT_CAPACITIES` (planned) of the
   [objects](../../objects-capabilities/objects/contract.md#capacity-record)
-  contract, gives the loading part, which is checked in the same way. Each
-  default value is a constant of the board crate, named by its field as the
-  last column states, and passes these checks with the image of the board;
-  the tests of the limits of loading measure them (planned).
+  contract, gives the loading part, which is checked in the same way, with
+  the length of that record, at least 92 bytes. Each default value is a
+  constant of the board crate, named by its field as the last column
+  states, and passes these checks with the image of the board; the tests of
+  the limits of loading measure them (planned).
 
 The largest image window that check 4 admits, for the images of the
 [table pools](../../memory/address-space/contract.md#table-pools) of the
@@ -1040,7 +1056,7 @@ The dispatch refuses a call with three statuses of the ABI, which the
 | `NotStaged` | A plan of none: the caller has no creation staged | `validate`, segment and commit steps | Object state, first |
 | `Truncated` | A range of the file beyond the bytes of the entry of the image, rounded up to a page | `validate`, segment step | Object state, after `NotStaged` |
 | `Overlap` | A segment that shares a page with a segment of the plan | `validate`, segment step | Object state, after `Truncated` |
-| `Capacity` | A plan that holds `image_segments` segments, at a segment; a plan without a segment, at a commit | `validate`, segment and commit steps | The caller's quota, first, at a segment; object state, after `NotStaged`, at a commit |
+| `Capacity` | A plan that holds `image_segments` or `MAX_SEGMENTS` segments, at a segment; a plan without a segment, at a commit | `validate`, segment and commit steps | The caller's quota, first, at a segment; object state, after `NotStaged`, at a commit |
 | `PrivatePages` | Private pages of the image beyond `image_private_pages`: those of its RW segments at a segment, with the stack at a commit | `validate`, segment and commit steps | The caller's quota, last |
 | `InvalidConfiguration` | A record shorter than 92 bytes; a field of 0 or above its hard limit; an initial stack that leaves no page of the window to the segments or exceeds the private pages of an image | `validate`, step `Limits` | At boot, after the checks of the VM part |
 | `WindowTables` | An image window whose tables, with those of the VM window, exceed the tables that the lower kernel set leaves | `validate`, step `Limits` | At boot, after `InvalidConfiguration` |
@@ -1068,7 +1084,9 @@ The dispatch refuses a call with three statuses of the ABI, which the
   outcomes that the contracts of the operations write are results of
   accepted calls ([Results](#results)).
 - **Totality.** `syscall` gives a result for every value of the registers,
-  and `validate` for every plan, step and limits. The `InvalidState` of an
+  and `validate` for every plan, step and limits, those that the step
+  `Limits` refuses among them: whatever `image_segments` is, a plan holds
+  at most `MAX_SEGMENTS` segments. The `InvalidState` of an
   acknowledgement that a pending value without a plan in flight would
   meet answers a call that the architecture crate never makes
   ([The round trip of plans](#the-round-trip-of-plans)).
@@ -1093,7 +1111,7 @@ the IPC and waits contracts map, and its loader nine errors. Here:
 | `OVERFLOW` | Not a status of this page: a status of the inventory for errors of the caller's quota and of exhausted generations (planned); the prototype's overflow of its global token and transaction counters does not apply, since no identifier of the kernel is global |
 | `Truncated` | Rewritten: a range of the file beyond the entry of its image, rounded up to a page, not beyond the whole bundle; the truncations of an ELF file belong to the parser of the runtime of EL0 |
 | `Format` | Moved to the creation component: `NoImage` of `spawn_begin`, an index that names no entry of the kind Image; the format of an ELF file belongs to the parser of the runtime of EL0 |
-| `Capacity` | Kept, for a plan with no segment at a commit and for a segment beyond `image_segments` |
+| `Capacity` | Kept, for a plan with no segment at a commit and for a segment beyond `image_segments` or `MAX_SEGMENTS` |
 | `Overflow` | Kept, for an addition beyond 64 bits |
 | `Alignment` | Kept, for an address, offset or size that is not a multiple of 4096 |
 | `Bounds` | Kept, for the sizes and the range of a segment; the private pages beyond their limit, which the prototype's `Bounds` held as the size of its data segment, are `PrivatePages` |
@@ -1313,7 +1331,8 @@ contracts.
 ## Open obligations
 
 The modules `dispatch` and `loader` have no `unsafe` code, no assembly and
-no MMIO. Their targets are to be two: the dispatch function `syscall`,
+no MMIO. Their targets are two, `dispatch` and `loader`, registered as
+planned ([proof path](proof.md)): the dispatch function `syscall`,
 whose obligations are the six rules of the dispatch function of
 [Rejection](#rejection), over every row of the table, and `validate`,
 with its three steps. The value types of the rows of `syscall` and
@@ -1350,8 +1369,12 @@ states; and the halt is the fatal path of the boot contract.
 The vectors are host tests of the prototype tree at
 `prototype@ec8305c618a8f4e84e0707fa56beac5673f4675e`, 20 in all. Their
 expected outputs are those that the test bodies assert, written in the
-rules of this page. The vectors are not yet in a file of the repository,
-so the section holds no `vectors` block.
+rules of this page. The vector file is the one that the block below names;
+the replay is named once the host tests write their results.
+
+```vectors
+vectors = "verification/vectors/runtime-sdk/dispatch.vectors"
+```
 
 | File | Vectors |
 | --- | ---: |
@@ -1375,11 +1398,27 @@ so the section holds no `vectors` block.
   between the parts and in place of each underscore, and the position of
   the test among the tests of its file, from 1.
 
-A vector of this page is one test function. The vector file is to hold one
-line for each case of a vector through an entry of this page, with the id
-`<vector>.<n>`, `n` counting those cases from 1 in the order of the test; a
-case that its row marks not applicable has no line, and a vector whose
-Entry column names no entry of this page has none.
+A vector of this page is one test function. The vector file holds one line
+for each case of a vector through an entry of this page, a step of the test
+or a value that its row asserts, with the id `<vector>.<n>`, `n` counting
+those cases from 1 in the order of the test; a case that its row marks not
+applicable has no line, and a vector whose Entry column names no entry of
+this page has none. A case whose expected result is lifecycle state, the
+state of a process that a `query` gives or the effect of a `kill`, has no
+line either, since the specification of this component holds no such state;
+it keeps its number, so a line added for it moves no other. These cases are
+to be replayed with the
+[lifecycle](../../objects-capabilities/lifecycle/contract.md#vectors-of-other-pages)
+component:
+
+- every case of `abi-lifecycle-1`, which that contract lists too; the last,
+  the `query` after the reap, has the same result as `abi-authority-5.1`,
+  which has its line here;
+- the `query` that gives `state=Alive` in `abi-authority-1.6`,
+  `abi-authority-2.2`, `abi-authority-4.3`, `abi-lifecycle-2.5`,
+  `abi-lifecycle-2.8` and `abi-lifecycle-2.11`;
+- the `kill` `abi-lifecycle-3.3` and the `query` after it,
+  `abi-lifecycle-3.4`, which that contract lists too.
 
 **The fixtures.** The tests of `src/loader/tests.rs` build an ELF file of
 8192 bytes whose one program header names an RX segment of 4096 bytes
@@ -1486,10 +1525,11 @@ of the kernel state is as before, the result registers aside.
 ### Vectors of other pages
 
 These vectors are frozen on other pages, whose rows leave their cases of
-the dispatch to this page, and the count of 20 leaves them out. Their
-rows on those pages name the prototype's versions; by the conversion of
-**Behaviour changes**, their invalid versions are 0, $2^{32}$ and
-$2^{64} - 1$ here, and the version 1 is the valid one.
+the dispatch to this page, and the count of 20 leaves them out. Their rows
+on those pages give their versions by the conversion of **Behaviour
+changes**, as the rows here do: the version 0 is invalid in place of the
+prototype's 1, and the version 1 is the valid one. The vector file holds
+their cases too, each with the id of its vector on those pages.
 
 | Vector | Page and file | Line | Test | Here | Entry |
 | --- | --- | ---: | --- | --- | --- |
@@ -1519,10 +1559,8 @@ loader, which [References](#references) lists:
   the status and one value, and its IPC calls `x0` to `x5`; here every call
   that completes or is refused in its transition writes `x0` to `x5`, with 0
   in each unused result register and in `x1` to `x5` of a failure, and the
-  completer of a blocked call writes the form, `x0` and `x1` or `x0` to
-  `x5`, that the
-  [waits](../../ipc-waits/waits/contract.md#wait-records) contract records
-  for its operation.
+  completer of a blocked call writes `x0` to `x5` too, as the
+  [waits](../../ipc-waits/waits/contract.md#wait-records) contract states.
 - **Statuses.** The prototype's dispatcher mapped the errors of its
   components to fifteen statuses; here the errors keep the names of their
   contracts, and the ABI inventory maps them to statuses.
