@@ -1810,7 +1810,8 @@ fn the_calibration_checks_that_the_comparator_rejects_its_fixed_challenges() {
     let summary = at("Summarize the receipt and compress the logs");
     assert_eq!(summary, Some(removal + 2));
     let step = step_named(run, CHALLENGES_STEP);
-    assert_eq!(step["if"].as_str(), Some("${{ !cancelled() }}"));
+    let condition = "${{ !cancelled() && matrix.name == 'calibration' }}";
+    assert_eq!(step["if"].as_str(), Some(condition));
     assert_eq!(step["timeout-minutes"].as_i64(), Some(1));
     let script = step["run"].as_str().expect("a script");
     let units = [

@@ -1114,7 +1114,7 @@ whichever worker runs it, and the run of the part has a deadline of 300 s
 and that budget from its start. Two workers build the mutants of a part
 side by side, each in a stage of its own that starts from the build of its
 target ([registered mutants](#registered-mutants)). On a standard
-`ubuntu-24.04-arm` runner each of the three parts of the calibration
+`ubuntu-24.04-arm` runner each of the three parts of the `calibration`
 target, with ten of its 30 mutants, took about 90 s, against its
 registered budget of 1,000 s, and the parts of the gate stayed well within
 the wall-clock limit, the memory and the disk of the runner.
@@ -1177,10 +1177,10 @@ the component `PageTables`, the lane `objects`, with the component
 `capabilities`, with the component `Capabilities`, the lane `ipc`,
 with the component `Ipc`, the lane `waits`, with the component `Waits`, and
 the lane `dispatch`, with the components `Dispatch` and `Loader`. The Lake
-project of the calibration target has
-no directory of a component: its lanes have the lane `calibration`, with
-the component `Calibration` of its formal target and the shared modules
-`Krepi.Calibration.Statements` and `Krepi.Proofs.Calibration`. Each lane has
+project of the calibration target has the lane `calibration`, with
+the component `Calibration` of one formal target and the shared modules
+`Krepi.Calibration.Statements` and `Krepi.Proofs.Calibration`, and the lane
+`lease`, with the component `Lease` of the other. Each lane has
 the budget 2,400 s.
 
 `cargo xtask formal check` refuses, in either layout, lanes that do not
@@ -3599,7 +3599,7 @@ start once the budget is used up does not start, is `NOT_RUN` and
 concludes its unit `BUDGET` too; the run is `BUDGET` either way. In a part
 that does not conclude the unit of the target, a command of the seed that
 meets the budget makes the mutants of the part `BUDGET`. The calibration
-target registers three parts of 1,000 s, each within the shard limit
+target registers four parts of 1,000 s, each within the shard limit
 ([calibration target](#calibration-target)); each target of the kernel
 registers the parts and the budgets that its proof path gives, which the
 measurement of its parts on the standard runner sets.
@@ -4011,11 +4011,12 @@ no image holds:
   shapes of the first kernel targets, a handle in bit fields, checked
   arithmetic, a table of slots whose capacity is fixed when it is made,
   with a generation for each slot, writes after a check and a bounded
-  loop; and one member, `formal-calibration-member`, which the root
+  loop, and whose module `lease` calls two of them; and one member, `formal-calibration-member`, which the root
   package does not depend on;
 - its Lake project, with the libraries of that of `verification/`: its
   `lakefile.toml`, the statements in `Krepi/Calibration/Statements.lean`
-  and their proofs in `Krepi/Proofs/Calibration.lean`. It has no
+  and their proofs in `Krepi/Proofs/Calibration.lean`, and those of `lease`
+  below `Krepi/Statements/Lease/` and `Krepi/Proofs/Lease/`. It has no
   `lean-toolchain` and no `lake-manifest.json`: the gate writes those of
   `verification/` into each of its stages, the lock with the name of this
   project, so the two projects pin the same Lean and the same packages,
@@ -4025,9 +4026,9 @@ no image holds:
   `shards.json`, with the entries `qualification`, `lane/calibration` and
   `target/calibration/1` to `target/calibration/3`
   ([shard plan and disk guard](#shard-plan-and-disk-guard)); and its lanes
-  `lanes.json`, with the lane `calibration` ([lanes](#lanes)).
+  `lanes.json`, with the lanes `calibration` and `lease` ([lanes](#lanes)).
 
-`targets.json` registers two targets. `calibration` is formal: twelve
+`targets.json` registers three targets. `calibration` is formal: twelve
 roots in `start_from`, one obligation with one theorem for each, thirty
 mutants, each of which fails the proof of the theorem that it names alone,
 and three parts of 1,000 s, each with ten of the mutants in the order of
@@ -4039,6 +4040,15 @@ since each mutant is built again in a stage of its own.
 `core::num::{u32}::count_ones`, which the pinned Aeneas does not model, and
 whose generated declaration stays a declaration.
 
+`lease` is formal too, with one theorem, two mutants and one part of
+1,000 s. It takes three [premises](#premises), which are what `calibration`
+proves of functions that it calls, one of them cut, so a run of the
+calibration prints and compares the terms of both sides. That they are equal
+does not show that the build in which a statement is proved and the one that
+prints its terms make one proposition of it: no check compares the two, and
+no target of the kernel may take a premise before one does
+([limitations](#limitations)).
+
 `cargo xtask formal run --calibration` runs the gate in the layout of the
 calibration target: the gate inputs and the qualification of the tools,
 whose cases build in the Lake project of `verification/`, are those of
@@ -4046,8 +4056,8 @@ every run, and the extraction, the base round and the targets take the
 workspace, the Lake project and the registries of the calibration. With
 `--target calibration-planned` it extracts and concludes the planned target
 alone, without the qualification and the base round. With
-`--shard qualification`, `--shard lane/calibration`, with `--keep` and then
-`--comparator`, and `--shard target/calibration/<i>` for `i` from 1 to 3
+`--shard qualification`, `--shard lane/<name>`, with `--keep` and then
+`--comparator`, and `--shard target/<name>/<i>`
 it runs the parts of the calibration, and
 `cargo xtask formal merge --calibration` merges
 their receipts ([shards and merge](#shards-and-merge)). Neither
@@ -4091,7 +4101,7 @@ credentials and run actions pinned to full commit SHAs:
   --keep`, and then its comparator run, `cargo xtask formal run
   --calibration --shard lane/<name> --comparator`, in a container of its
   own on the stage that the base run kept, with the copy of xtask.
-  A step after it, of one minute, fails unless the comparator left one
+  In the lane `calibration`, a step after it, of one minute, fails unless the comparator left one
   receipt of the lane in which the unit `comparator/calibration` is
   `VERIFIED` and the
   commands of the two challenges that the comparator must reject
@@ -4134,11 +4144,11 @@ it prints. With `/usr/bin/time` in front, as for the check and the merge,
 a SIGTERM, at the deadline or from the runner on a cancellation, can end
 the step before the command has ended, and no SIGKILL follows. The
 deadline of the qualification job of the calibration is
-the gate's 7,200 s, that of the base run of its lane 300 s, the 2,400 s of
+the gate's 7,200 s, that of the base run of a lane 300 s, the 2,400 s of
 the lane and 600 s for its extraction, that of its comparator the 1,800 s
 of its phase, that of the planned example, which runs the part of its
 target alone, 300 s and the 1,800 s of its planned target, that of each
-part of `calibration` 300 s and its 1,000 s, and that of the mutants the
+part of a target 300 s and its 1,000 s, and that of the mutants the
 14,400 s of `formal mutants`; with the 300 s of the receipt, 125, 60, 35,
 40, 27 and 245 minutes. Each step has two minutes more than its deadline.
 The jobs of the qualification and of the planned example have 23 minutes
@@ -5224,7 +5234,7 @@ in a checkout are not evidence; only a run of the gate produces receipts.
 - Five formal targets are registered, those of the device-tree,
   page-tables, objects, context and budget-ledger components; the rest of
   the kernel, its boot and board code, its assembly and its `unsafe` sites
-  among it, is unverified and listed as open obligations. No target takes a
+  among it, is unverified and listed as open obligations. No target of the kernel takes a
   premise that another one proves. The theorems of page-tables assume of a
   boot memory map what the fdt entries establish, and no check connects the
   two.

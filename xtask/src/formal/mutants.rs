@@ -3335,6 +3335,7 @@ mod tests { fn t() { let _ = 1 + 1; } }
             "target/calibration/1",
             "target/calibration/2",
             "target/calibration/3",
+            "target/lease/1",
         ];
         assert_eq!(Vec::from_iter(written.keys()), parts);
         for row in shards {
