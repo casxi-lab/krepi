@@ -30,8 +30,7 @@ static rules of the registry and of `verification/axioms.json`; and the
 refusal of what the gate does not support yet. `cargo xtask formal check`
 reports both:
 the rules ([proof targets](../formal-verification.md#proof-targets)), and
-premises, `exclude` cut points and the models of
-`verification/models.json`. The rules cover those that the CAS project
+`exclude` cut points and the models of `verification/models.json`. The rules cover those that the CAS project
 applied while it read its registry, such as unique names and modules, a
 theorem registered once, an obligation and a mutant for every target and
 disjoint lists, and add the planned state, the sources and reasons of cut

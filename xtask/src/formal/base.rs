@@ -408,10 +408,7 @@ fn round(
     // The premises, compared in every hand-written module: no waiver covers
     // their unit.
     if global {
-        let mut texts = premises::Modules::new();
-        for file in &files {
-            texts.insert(module(file), read(&export.join(file))?);
-        }
+        let texts = premises::texts(&export, &files)?;
         let mut found = registry::premise_rules(&registered);
         let compared = premises::problems(&layout, &texts, &registered, &statements.statements);
         found.extend(compared);

@@ -36,8 +36,11 @@ mod cycles;
 mod endings;
 mod errors;
 mod examples;
+mod model;
 mod replies;
+mod results;
 mod transfers;
+mod transitions;
 mod writes;
 
 /// The capacity of the process, the thread, the endpoint and the notification
@@ -46,6 +49,12 @@ const PARTIES: usize = 17;
 
 /// The slots of a capability table.
 const SLOTS: usize = 16;
+
+/// The period of the budgets.
+const PERIOD: u64 = 1_000_000;
+
+/// The caps of the classes control, interactive and background.
+const CAPS: [u64; 3] = [10_000, 850_000, 40_000];
 
 /// The number of the process pool; the thread, the endpoint and the
 /// notification pool take the numbers after it.
@@ -124,6 +133,44 @@ const CODES: Codes = Codes {
     loan_depth: 105,
 };
 
+/// What a test chooses of its bench.
+struct Setup {
+    /// The slots of a capability table.
+    slots: usize,
+    /// The period and the caps of the budget ledger, in ticks.
+    budgets: ledger::Parameters,
+    /// The time slice.
+    slice: u64,
+    /// The ceiling of the threads that the root admits.
+    ceiling: Class,
+    /// The saved context of every thread at the start.
+    context: Context,
+}
+
+impl Setup {
+    /// A period of 1,000,000 ticks, a time slice of 100,000, the ceiling
+    /// interactive and a context that `validate` accepts.
+    fn standard() -> Setup {
+        let budgets = ledger::Parameters {
+            replenish_period: PERIOD,
+            control_cap: CAPS[0],
+            interactive_cap: CAPS[1],
+            background_cap: CAPS[2],
+            kernel_margin: 100_000,
+        };
+        let mut context = Context::new(CODE, STACK);
+        context.x = [UNTOUCHED; 31];
+        assert_eq!(context.spsr, USER_PSTATE);
+        Setup {
+            slots: SLOTS,
+            budgets,
+            slice: 100_000,
+            ceiling: Class::Interactive,
+            context,
+        }
+    }
+}
+
 /// The state of the kernel that the entries act on, with the copies, the
 /// write-set buffer and the audit counters of the CPU.
 struct Bench {
@@ -158,6 +205,8 @@ struct Bench {
     current: Option<ObjectRef>,
     /// Whether the composer passes the endpoints as served.
     served: bool,
+    /// The ceiling of the threads that the root admits.
+    ceiling: Class,
 }
 
 /// A leaked slice of `len` copies of `value`.
@@ -166,15 +215,27 @@ fn leaked<T: Clone>(value: T, len: usize) -> &'static mut [T] {
 }
 
 impl Bench {
-    /// The state after boot at the epoch 0, with a period of 1,000,000 ticks
-    /// and a time slice of 100,000.
+    /// The state after boot at the epoch 0 of the standard setup.
     fn new() -> Bench {
-        let (n, slots) = (PARTIES as u32, SLOTS as u32);
-        let fields: [u32; 12] = [n, n, n, n, 1, slots, 1, 0, 0, 0, 0, 0];
+        Bench::of(Setup::standard())
+    }
+
+    /// The same state with `slots` slots in each capability table.
+    fn with_slots(slots: usize) -> Bench {
+        Bench::of(Setup {
+            slots,
+            ..Setup::standard()
+        })
+    }
+
+    /// The state after boot at the epoch 0 of the setup.
+    fn of(setup: Setup) -> Bench {
+        let (n, m, slots) = (PARTIES as u32, setup.slots as u32, setup.slots);
+        let fields: [u32; 12] = [n, n, n, n, 1, m, 1, 0, 0, 0, 0, 0];
         let bytes: Vec<u8> = fields.iter().flat_map(|f| f.to_le_bytes()).collect();
         let capacities = validate_capacities(&bytes, u64::MAX, 1, 1, 0).expect("the record");
         let entries = CapabilityEntry { words: [0; 92] };
-        let entries = leaked(entries, PARTIES * SLOTS);
+        let entries = leaked(entries, PARTIES * slots);
         let tables = Tables::new(capacities, entries).expect("the tables");
         let storage = Storage {
             processes: leaked(ProcessSlot::UNWRITTEN, PARTIES),
@@ -184,32 +245,23 @@ impl Bench {
             device_grants: leaked(ObjectSlot::UNWRITTEN, 1),
             capability_tables: entries,
         };
-        let budgets = ledger::Parameters {
-            replenish_period: 1_000_000,
-            control_cap: 10_000,
-            interactive_cap: 850_000,
-            background_cap: 40_000,
-            kernel_margin: 100_000,
-        };
         let none = AuditCounts {
             occupied: 0,
             released: 0,
         };
-        let mut context = Context::new(CODE, STACK);
-        context.x = [UNTOUCHED; 31];
-        assert_eq!(context.spsr, USER_PSTATE);
+        let ledger = Ledger::new(setup.budgets, 1_000_000, 0).expect("the ledger");
         let mut bench = Bench {
             ipc: Box::new(Ipc::new()),
             copies: Box::new(IpcCopies::new()),
             waits: Box::new(Waits::new()),
             w_copies: Box::new(WaitCopies::new()),
             tables: Box::new(tables),
-            queues: Box::new(RunQueues::new(100_000)),
-            ledger: Box::new(Ledger::new(budgets, 1_000_000, 0).expect("the ledger")),
+            queues: Box::new(RunQueues::new(setup.slice)),
+            ledger: Box::new(ledger),
             table: ObjectTable::new(capacities, FIRST, storage).expect("the table"),
             buffer: Box::new(WriteSet::empty()),
             audit: Audit { pools: [none; 6] },
-            contexts: std::vec![context; PARTIES],
+            contexts: std::vec![setup.context; PARTIES],
             bounds: Bounds::new(CODE, 0x1000, STACK - 0x1000, 0x1000).expect("the bounds"),
             root: ObjectRef {
                 pool: 0,
@@ -218,6 +270,7 @@ impl Bench {
             },
             current: None,
             served: true,
+            ceiling: setup.ceiling,
         };
         bench.root = bench.occupy(Pool::Thread, ObjectOwner::Kernel);
         bench.end(true);
@@ -299,12 +352,12 @@ impl Bench {
     }
 
     /// A process with its thread, admitted by the root in the class with the
-    /// budget and the ceiling interactive, in the run queue.
+    /// budget and the ceiling of the bench, in the run queue.
     fn party_of(&mut self, class: Class, budget: u64) -> Party {
         let process = self.process();
         let thread = self.occupy(Pool::Thread, ObjectOwner::Kernel);
         self.end(true);
-        let (creator, ceiling) = (Admitter::Creator(self.root), Class::Interactive);
+        let (creator, ceiling) = (Admitter::Creator(self.root), self.ceiling);
         let (ledger, table, buffer) = (&mut self.ledger, &self.table, &mut self.buffer);
         let budget = amounts(class, budget);
         ledger::admit(
@@ -498,25 +551,40 @@ impl Bench {
     /// The teardown of the table of `party`, each step with `reply_deleted` for
     /// each reply capability that it deletes. It gives what those gave.
     fn teardown(&mut self, party: Party, now: u64) -> Vec<SettleResult> {
-        let (mut ends, mut next) = (Vec::new(), 0);
-        loop {
-            let deleted = (next..next + REVOKE_BATCH as u64).filter_map(|slot| {
-                let entry = self.table.entry(party.process.slot, slot as u32)?;
-                let reply = (party, handle(slot, entry.words[1]));
-                self.lookup(reply, ObjectKind::Reply, Rights::REPLY).ok()
-            });
-            let deleted: Vec<Found> = deleted.collect();
-            let (table, buffer, process) = (&self.table, &mut self.buffer, party.process);
-            let step = (self.tables).teardown_step(table, buffer, process, next);
-            for reply in deleted {
-                let ended = self.stage_deleted(reply.object, reply.badge, now);
-                ends.push(ended.expect("a wait"));
-            }
-            self.end(true);
-            match step.expect("a step") {
-                TeardownResult::Next(slot) => next = slot,
-                TeardownResult::Complete => return ends,
-            }
+        let (mut ends, mut next) = (Vec::new(), Some(0));
+        while let Some(slot) = next {
+            let (given, after) = self.teardown_step(party, slot, now);
+            ends.extend(given);
+            next = after;
+        }
+        ends
+    }
+
+    /// One step of that teardown from the slot on, with what each
+    /// `reply_deleted` gave and the slot of the next step, or none.
+    fn teardown_step(
+        &mut self,
+        party: Party,
+        next: u64,
+        now: u64,
+    ) -> (Vec<SettleResult>, Option<u64>) {
+        let deleted = (next..next + REVOKE_BATCH as u64).filter_map(|slot| {
+            let entry = self.table.entry(party.process.slot, slot as u32)?;
+            let reply = (party, handle(slot, entry.words[1]));
+            self.lookup(reply, ObjectKind::Reply, Rights::REPLY).ok()
+        });
+        let deleted: Vec<Found> = deleted.collect();
+        let (table, buffer, process) = (&self.table, &mut self.buffer, party.process);
+        let step = (self.tables).teardown_step(table, buffer, process, next);
+        let ends = deleted.iter().map(|reply| {
+            let ended = self.stage_deleted(reply.object, reply.badge, now);
+            ended.expect("a wait")
+        });
+        let ends = ends.collect();
+        self.end(true);
+        match step.expect("a step") {
+            TeardownResult::Next(slot) => (ends, Some(slot)),
+            TeardownResult::Complete => (ends, None),
         }
     }
 

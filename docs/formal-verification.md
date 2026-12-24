@@ -22,19 +22,17 @@ The registries `verification/targets.json`, `verification/models.json` and
 `verification/axioms.json`, the registry of the trusted base
 `verification/tcb.json` and the waiver record `verification/waivers.json`
 ([waivers](#waivers)). Nine specifications are registered: those of the
-device-tree, page-tables, objects, context, budget-ledger, capabilities, ipc
-and waits components, with their statements, all proved, and that of the
-dispatch component, with its planned statements. The capabilities, ipc and
-waits components each have a planned target, `capabilities`, `ipc` and
-`waits`: the code of the first two exists and their targets extract it,
-planned statements state the refinement of the first, and 13 of the 17
+device-tree, page-tables, objects, context, budget-ledger, capabilities, ipc,
+waits and dispatch components, with their statements, all proved. The ipc
+and waits components each have a planned target, `ipc` and `waits`: the
+code of the first exists and its target extracts it, and 8 of the 17
 roots of `waits` do not exist yet. The dispatch component has two planned
 targets, `dispatch` and `loader`, whose three roots do not exist yet
 ([specifications](#specifications)). The planned target
 `address-space` extracts the code of the address-space component, which
-has no specification yet. Five formal targets, `fdt`, `page-tables`,
-`objects`, `context` and `budget-ledger`, refine the code of the first
-five components against theirs
+has no specification yet. Six formal targets, `fdt`, `page-tables`,
+`objects`, `context`, `budget-ledger` and `capabilities`, refine the code
+of the first six components against theirs
 ([proof targets](#proof-targets)); no model, library axiom, trusted item
 or waiver is registered. The pinned tools exist: the tool manifest
 `verification/toolchain.json`, the reviewed Aeneas patch, the recipe of
@@ -47,23 +45,20 @@ the gate inputs, exports them, applies their rules, runs its phases and
 writes a receipt. Its phases are the [qualification](#qualification) of
 the tools on the code shapes of the qualification crate, with the three
 proofs about them; the extraction of the [proof targets](#proof-targets),
-the five formal targets of the kernel; the [base round](#base-round), which
+the six formal targets of the kernel; the [base round](#base-round), which
 builds, audits and replays krepi's own Lean, divided between the
 qualification job and the [lanes](#lanes): the qualification proofs and
 the definitions that they use, the specifications of the device tree,
-of the page tables, of the object table, of the context and of the budget
-ledger with their properties, their tests, the theorems that witness them
-and the refinement proofs of the five targets, the specifications of the
-capability tables, of the IPC component and of the waits component with
-their properties, their tests, their witnesses and the proofs of their
-statements, and the refinement statements of the capability tables and the
-specification of the dispatch component with its properties, its tests and
-its witnesses, whose planned theorems are built but not audited; and the
-targets, which build and audit the proofs of each target in a stage of its
-own and then build each of its registered
-[mutants](#mutants) in a stage of its own, which its proofs must reject.
-On a pull request, a first phase
-records the [guard](#guard), which `cargo xtask formal guard` runs on its
+of the page tables, of the object table, of the context, of the budget
+ledger and of the capability tables with their properties, their tests, the
+theorems that witness them and the refinement proofs of the six targets, and
+the specifications of the IPC component, of the waits component and of the
+dispatch component with their properties, their tests, their witnesses and
+the proofs of their statements; and the targets, which build and audit the
+proofs of each target in a stage of its own and then build each of its
+registered [mutants](#mutants) in a stage of its own, which its proofs must
+reject. On a pull request, a first phase records the [guard](#guard), which
+`cargo xtask formal guard` runs on its
 own. With `--shard`, `cargo xtask formal run` runs one part of the gate,
 the qualification job, a lane, whose base run `--comparator` follows with
 its [comparator](#comparator), or the part of one formal target, and
@@ -92,12 +87,12 @@ both, the second in the pinned image ([vectors in CI](#vectors-in-ci)).
 ([commands](#commands)). A weekly toolchain canary runs the gate with the
 tools of Aeneas main through the steps of `cargo xtask formal canary` and
 records what they would break ([toolchain canary](#toolchain-canary)). The
-five targets prove that the code of the device-tree, page-tables, objects,
-context and budget-ledger components refines their specifications, under
-the premises of their proof paths. The cases taken from the CAS project
-expect what the pinned tools give; for 27 of them this differs from the
-expectation recorded with the earlier Charon and Aeneas, and each such
-change is explained
+six targets prove that the code of the device-tree, page-tables, objects,
+context, budget-ledger and capabilities components refines their
+specifications, under the premises of their proof paths. The cases taken
+from the CAS project expect what the pinned tools give; for 27 of them this
+differs from the expectation recorded with the earlier Charon and Aeneas,
+and each such change is explained
 ([qualification](#qualification)). CI runs the gate in the pinned image
 when the label `full-check` is added to a pull request to `main` whose
 change affects it, on a manual run of `main` and once a week, as the
@@ -110,7 +105,7 @@ job](#ci-job)). Everything else on this page is planned: further
 specifications and targets and the other commands of `cargo xtask formal`.
 They are set up by porting the tooling of the CAS project and the
 prototype tree, and this page changes with them. Of the kernel, only the
-code of those five components is proved; the rest is open obligations
+code of those six components is proved; the rest is open obligations
 ([legacy inventory and admission](#legacy-inventory-and-admission)).
 
 Proofs of the prototype are proofs about that code.
@@ -168,7 +163,7 @@ never moved into the trusted boundary to close a gap.
 | `verification/open.json` | The open obligations of the production code, generated from the `Open obligations` tables of the contracts of the components ([legacy inventory and admission](#legacy-inventory-and-admission)) | Present |
 | `verification/qualification/` | A small crate of code shapes and their expected tool outcomes (`cases.json`) | Present |
 | `verification/qualification/calibration/` | The [calibration target](#calibration-target): a workspace with a root package and a member, its Lake project with its statements and proofs, its registries, shard plan and lanes, and the lists of survivors of its source mutants in `mutants/` | Present |
-| `verification/mutants/` | The list of survivors of the source mutants of each target that has one, `<target>.json` ([source mutants and survivors](#source-mutants-and-survivors)) | Present for `fdt`, `page-tables`, `objects`, `context` and `budget-ledger` |
+| `verification/mutants/` | The list of survivors of the source mutants of each target that has one, `<target>.json` ([source mutants and survivors](#source-mutants-and-survivors)) | Present for `fdt`, `page-tables`, `objects`, `context`, `budget-ledger` and `capabilities` |
 | `verification/vectors/` | The frozen test vectors of the components whose contracts name them, one file for each component ([test vectors](#test-vectors)) | Present |
 | `verification/drt/` | The corpus of the differential random tests of each component that has them, `<component>/corpus.txt`: short sequences cut from seeds, each of which keeps an answer, a negative, a difference or a mutant that it shows ([corpus](#corpus)) | Present for `objects` |
 | `xtask/src/formal/` | The commands of `cargo xtask formal` | `toolchain-check`, `run`, `guard`, `check`, `mutants`, `vectors`, `drt`, `canary`, `impact`, `merge` and `receipt` present, the others planned |
@@ -553,9 +548,11 @@ pull requests. Where it keeps the Rust nightly, Lean and the Lake lock:
    `verification/image-pin.json` and the reference in `IMAGE` of
    `formal.yml`, `formal-measure.yml` and `formal-calibration.yml`, as the
    `workflows` step requires ([image pin](#image-pin)), and replaces
-   `versions.json` in `xtask/src/formal/fixtures/image/`. The CI job of the
-   gate on its pull request, which the label `full-check` starts, is the
-   first run of the new image ([CI job](#ci-job)). Moving a candidate runs
+   `versions.json` in `xtask/src/formal/fixtures/image/`. The formal step of
+   `cargo xtask check` on its pull request is the first run of the new
+   image, and with the label `formal-calibration` the calibration runs it
+   too; the gate, which the label `full-check` starts, follows
+   ([CI job](#ci-job)). Moving a candidate runs
    the image workflows again; no pin names the image that is then published.
 
 Both image workflows copy a candidate over the pins in force before they
@@ -1047,23 +1044,22 @@ measured: `qualification`, `lane/<name>` for a lane of the
 each named as its receipt names its part. It is written by hand from the
 receipts of runs on a standard `ubuntu-24.04-arm` runner, never by a run.
 The entries are those of the runs that measured the parts. Those of
-`verification/shards.json` for `qualification`, the seven lanes and the
-part of `budget-ledger` come from one manual run of the gate in three
-attempts, at the one commit of a measuring branch that gave the part of
-`budget-ledger` a budget of 3,300 s, the shard limit, and let the gate run
-by hand on a branch other than `main`: `qualification` from the first
-attempt, whose source mutants read its receipt, and each lane and the part
-from the attempt in which it took the most seconds, the second or the
-third. The part of `context` and that of `objects` each come from an
-earlier manual run of the gate in three attempts, at the one commit of a
-measuring branch that gave that part a budget of 3,300 s and let the gate
-run by hand on a branch other than `main`, from the attempt in which it
-took the most seconds, the second for `context` and the third for
-`objects`. The two parts of each of the targets
-`fdt` and `page-tables` come from three earlier whole runs of the gate by
-hand at the one commit of a measuring branch that gave each of those
-parts a budget of 3,300 s, each from the run in which it took the most
-seconds. The plan of the calibration target has `qualification`,
+`verification/shards.json` for `qualification`, the nine lanes and the
+part of `capabilities` come from three manual runs of the gate, at the one
+commit of a measuring branch that gave the part of `capabilities` a budget
+of 3,300 s, the shard limit, and let the gate run by hand on a branch other
+than `main`: `qualification` from the second run, whose source mutants read
+its receipt, and each lane and the part from the run in which it took the
+most seconds, the second for the part. The parts of `budget-ledger`,
+`context` and `objects` each come from an earlier manual run of the gate in
+three attempts, at the one commit of a measuring branch that gave that part
+a budget of 3,300 s and let the gate run by hand on a branch other than
+`main`, from the attempt in which it took the most seconds, the second for
+`context` and the third for `budget-ledger` and `objects`. The two parts of
+each of the targets `fdt` and `page-tables` come from three earlier whole
+runs of the gate by hand at the one commit of a measuring branch that gave
+each of those parts a budget of 3,300 s, each from the run in which it took
+the most seconds. The plan of the calibration target has `qualification`,
 `lane/calibration` and its three parts `target/calibration/1` to
 `target/calibration/3`, all of one run. Each entry has these fields:
 
@@ -1243,7 +1239,7 @@ the merge, are among the required checks of `main`.
   of the modules below `Krepi/Qualification/`, with the generated modules
   of the proof cases of the qualification, and the checks of every
   hand-written module, the statement hash, the file and source rules, the
-  premises, the list of the modules with the part that holds each, and what
+  text of the premises, the list of the modules with the part that holds each, and what
   the [waivers](#waivers) that hold leave out of them. It extracts no target
   and runs none. Its budget is the gate's 7,200 s, and its disk guard
   counts `qualification` alone.
@@ -1268,10 +1264,10 @@ the merge, are among the required checks of `main`.
 - **A part of a target**, `target/<name>/<i>` of the `k` parts of its
   target, has the extraction of that formal target, whose commands are
   those of its unit, and the phase `targets` for it: its build, the seed,
-  type check, audit, declaration ranges and the registered
-  [mutants](#mutants) of the part. Only the first part judges the target,
-  its build, type check, audit and declaration range, and concludes its
-  unit; each other part builds the seed alone, without judging it, and
+  type check, audit, terms of [premises](#premises), declaration ranges and
+  the registered [mutants](#mutants) of the part. Only the first part judges
+  the target, its build, type check, audit, terms and declaration range, and
+  concludes its unit; each other part builds the seed alone, without judging it, and
   runs its mutants on it ([proof targets](#proof-targets)). It has no
   guard, qualification or base round, and lists the hand-written Lean
   modules of the snapshot as the base round does, without building or
@@ -1350,9 +1346,10 @@ conclusion of the whole gate only when:
 
 The first four checks judge what the base rounds of the qualification job
 and of the lanes held, from `handwritten`, `left_out` and `lane` of their
-receipts, and the last the seeds of the parts of the targets, from their
-`part` ([receipt](#receipt)). Each is `true` in `checks` of the record
-when it finds nothing, and each finding is a problem:
+receipts, the fifth the seeds of the parts of the targets, from their
+`part`, and the last what the targets printed of the premises, from
+`proof_targets` ([receipt](#receipt)). Each is `true` in `checks` of the
+record when it finds nothing, and each finding is a problem:
 
 - **`coverage`**: each hand-written module that the qualification job
   lists is held by exactly one of the job and the lanes, and each module
@@ -1380,7 +1377,20 @@ when it finds nothing, and each finding is a problem:
   wrote, and each built it, or none did, as where the proofs of the target
   do not build and its first part rejects it. The build products are not
   compared, since the build of a seed is not shown to be reproducible to
-  the byte.
+  the byte;
+- **`premises`**: for each [premise](#premises) of the registry, the target
+  that takes it and the one that proves it each printed its side once, with
+  as many lines as Lean counted, each whole and in its place, which describe
+  each constant that they name and no other; both sides are the same; and no
+  target printed another side. A finding names the premise and where its
+  sides begin to differ. A premise is not compared, which is no finding,
+  where a waiver that holds covers the target that takes it, or where the
+  unit of one of the two targets is not `VERIFIED`, which the merge judges
+  by the unit; but a waiver of the target that proves it alone is a finding,
+  since what the other target assumes then rests on nothing: a waiver must
+  cover both. The check is `null` where it finds nothing and a premise
+  was not compared, or the registry has none; `premises` of the record says
+  why each was not.
 
 Without the receipt of the qualification job, which is a problem already,
 the first four checks are `false`.
@@ -1407,9 +1417,11 @@ module imports what a waiver leaves out stays required: its `SCOPED`
 `base/<theorem>` fails the merge ([waivers](#waivers)). The merge passes
 when it has no problem, every other unit is `VERIFIED` and no other part
 has a failure. A waiver is used when a unit of its targets is not
-`VERIFIED` or a part of them has a failure, and a merge that passes with a
+`VERIFIED`, a part of them has a failure or a premise that they take was
+not compared, and a merge that passes with a
 used waiver is `REJECTED`: a waiver only lets the merge pass. A merge
-whose units are all `VERIFIED` and whose parts have no failure is
+whose units are all `VERIFIED`, whose parts have no failure and whose
+waivers cover no target with a premise is
 `VERIFIED`, with its waivers unused. A merge without a waiver that holds
 passes only when every unit is `VERIFIED` and no part has a failure. A
 waiver that expires after the base run of a lane and before the merge
@@ -1468,9 +1480,9 @@ the record then on standard error. The summary has the conclusion and the
 synthetic wall clock, the trigger, a line
 `- checks: axioms pass, leanchecker pass, comparator pass` with `fail` for
 each hard gate that fails, that the merge passes when it is not
-`VERIFIED`, each waiver that holds, each flag and each problem; the
-trigger, the jobs, the parts, the waivers and the problems are escaped, so
-that none splits a line. The record has schema 4 and the form of a receipt
+`VERIFIED`, each waiver that holds, each premise that was not compared,
+each flag and each problem; the trigger, the jobs, the parts, the waivers,
+the premises and the problems are escaped, so that none splits a line. The record has schema 4 and the form of a receipt
 ([receipt](#receipt)):
 
 | Field | Content |
@@ -1489,7 +1501,8 @@ that none splits a line. The record has schema 4 and the form of a receipt
 | `parts` | Each receipt given, in order: `receipt`, its path; `sha256`, of its bytes, or `null`; and when it parses, `shard`, `job`, the job that runs its part, `run_id`, `attempt`, `superseded`, `status`, `complete`, `seconds` and the `cgroup_memory_peak` of its `resources`; `over_seconds`, whether the `seconds` of its job are above 2,880 s, as above; and `over_memory`, whether its peak is above 13,372,738,764 B, or `null` without a peak |
 | `units` | Each registered unit with its phase, status and reason |
 | `axioms` | Each theorem that the base rounds of the qualification job and of the lanes audited, with the axioms that the audit reported for it, the report of the gate `axioms` |
-| `checks` | Whether each check found nothing: `coverage`, `names`, `waivers`, `extraction` and `seeds`, as above |
+| `checks` | Whether each check found nothing: `coverage`, `names`, `waivers`, `extraction`, `seeds` and `premises`, which may be `null`, as above |
+| `premises` | Why each premise that was not compared was not, by its definition |
 | `jobs` | Each job of the parts that the merge kept, by its name: `seconds`, the sum of the `seconds` of its receipts; `over_seconds`, whether these are above 2,880 s; and `cgroup_memory_peak`, the largest of its receipts, with `over_memory`, as for a part |
 | `chain`, `chain_seconds`, `merge_seconds`, `merge_from`, `wall_clock_seconds`, `over_80_percent` | The synthetic wall clock: the longest chain of jobs, the first first, and the sum of their seconds, the merge from its `job` or its `command`, the sum of both and whether it is above 2,880 s |
 | `problems` | Each condition that fails |
@@ -1572,8 +1585,10 @@ For example, with values that are only an illustration:
     "names": true,
     "waivers": true,
     "extraction": true,
-    "seeds": true
+    "seeds": true,
+    "premises": null
   },
+  "premises": {},
   "jobs": {
     "formal run": {
       "seconds": 1095.7,
@@ -1659,9 +1674,12 @@ their parts and the `base/<theorem>` of each statement in a proof module
 of theirs that the base round leaves out are recorded and not required:
 the merge passes over their failures, records
 each waiver that holds and whether it used it, and stays `REJECTED` when
-it used one. A waiver covers no unit of the qualification, not the units
-`base` and `premises`, and no `base/<theorem>` of a module that the base
-round leaves out only because the module imports what a waiver leaves out:
+it used one. A premise is not compared where a waiver covers the target
+that takes it, which uses the waiver; where one covers the target that
+proves it, one must cover the target that takes it too. A waiver covers no
+unit of the qualification, not the units `base` and `premises`, and no
+`base/<theorem>` of a module that the base round leaves out only because
+the module imports what a waiver leaves out:
 that unit is `SCOPED` and fails the merge. Nor does a waiver cover the unit
 `comparator/lane/<name>` of a lane, which holds the statements of its
 modules that no formal target or two formal targets list: a waiver of one
@@ -1684,9 +1702,9 @@ since ([current and fresh records](#current-and-fresh-records)).
 `cargo xtask formal receipt [--require-fresh] [RECORD]` judges the record
 of a merge, by default `artifacts/formal/merge/record.json`, against the
 checkout, in the production layout. It runs no tool and proves nothing. A
-record that cannot be read, that does not parse or whose `schema` is not 3
-([shards and merge](#shards-and-merge)), such as a record of schema 2,
-which has no hard gates, is not current. A record is
+record that cannot be read, that does not parse or whose `schema` is not 4
+([shards and merge](#shards-and-merge)), such as a record of schema 3,
+which has no `checks`, is not current. A record is
 `CURRENT` when
 
 1. its `inputs` are the objects of the gate inputs of the commit checked
@@ -2618,7 +2636,8 @@ statement about the code. The conventions:
 | The base build fails without an error or a warning in krepi's own modules | The base build | `TOOL_FAILURE` |
 | The comparator exits with 1 and prints a line that starts with `error: Child exited with ` | The comparator | `TOOL_FAILURE` |
 | The comparator exits with 1 otherwise | The comparator | `PROOF_FAILURE` |
-| The range printer exits with another status than 0 | Declaration ranges | `TOOL_FAILURE` |
+| The printer exits with another status than 0 | Declaration ranges, terms of premises | `TOOL_FAILURE` |
+| Exited with 0, and the terms of a premise are missing or not as many as Lean counted | Terms of premises | `TOOL_FAILURE` |
 
 A process of the group that survives the kill is a tool failure as well, and
 so is any failure of Git or `cargo metadata`, which the gate runs itself,
@@ -2629,8 +2648,9 @@ the ill-typed builds and the case audits of the qualification, the base
 build, the axiom audit and `leanchecker` of the [base round](#base-round),
 the target builds of the [targets](#proof-targets) and their
 [mutants](#mutants), whose audits are axiom audits, the declaration ranges
-of a target, `lake env lean Ranges.lean` with a cap of 1,800 s, the
-`cargo check` of a source mutant, with a cap of 1,800 s, and the
+of a target, `lake env lean Ranges.lean` with a cap of 1,800 s, the terms
+of its [premises](#premises), `lake env lean --run PremiseTerms.lean` with the
+same cap, the `cargo check` of a source mutant, with a cap of 1,800 s, and the
 comparator of the [comparator](#comparator) part.
 
 krepi's own modules, in the rows of the base build, are every module below
@@ -2776,7 +2796,7 @@ Each command has these fields:
 | `sequence` | The number of the command in the run, from 1, in the order in which the commands started |
 | `started` | When the command started, or was found not to start, in seconds from the start of the run |
 | `phase`, `unit` | The phase and the unit of the command, or `null` for the commands of the gate itself |
-| `site` | `charon`, `aeneas`, `qualification-build`, `ill-typed-build`, `case-audit`, `base-build`, `target-build`, `axiom-audit`, `leanchecker`, `comparator`, `git` or `cargo-metadata` |
+| `site` | `charon`, `aeneas`, `qualification-build`, `ill-typed-build`, `case-audit`, `base-build`, `target-build`, `axiom-audit`, `premise-terms`, `declaration-ranges`, `cargo-check`, `leanchecker`, `comparator`, `git` or `cargo-metadata` |
 | `argv` | The program and its arguments |
 | `cwd` | The working directory, relative to the repository root |
 | `class`, `reason` | The class of the result, and the reason for any class but `PASSED`, or `null` |
@@ -2854,6 +2874,7 @@ Each record of `proof_targets` has these fields:
 | `declarations` | The declarations of its templates that stay axioms once its reviewed external declarations are installed |
 | `proof_modules` | Its proof modules, as the registry gives them |
 | `typed` | Whether its generated definitions type-check with warnings as errors |
+| `premises` | What the target printed of the [premises](#premises) that it takes or proves, once its audit passed: for each, its `side`, `consumer` or `provider`, the `definition` of the premise, the `count` of lines that Lean gave and the `lines`, without the tag that Lean printed before each; empty for a target that is not judged or has none, and in a run of `cargo xtask formal mutants` |
 | `mutants` | The seconds of the commands of each registered mutant that the run ran, by its name, which run one after another; their intervals count in `seconds`, so these may add up to more than it |
 | `problems` | The problems that reject the target |
 
@@ -2874,10 +2895,12 @@ The `guard` record has these fields:
 
 CI keeps the receipts of its runs, so any change of a field takes a new
 schema, except that schema 7 is extended in place, with `part`, with
-`source_mutants` and with its `untranslated`, so a receipt of schema 7
+`source_mutants` and with its `untranslated` and with the `premises` of a
+target, and schema 4 of a merge record with its `premises` and that of its
+`checks`, so a receipt or a record
 written before a field was added has no such field and reads it as `null`,
-or as no untranslated mutant, and a merge reads the receipts of one run
-only.
+or as no untranslated mutant or premise, and a merge reads the receipts of
+one run only.
 Receipts come from two hosts. CI runs the gate on `linux-aarch64`
 in the pinned image, as the runner's user, which cannot write the image's
 installation, and records the image ([CI job](#ci-job)). Local runs on
@@ -3410,7 +3433,7 @@ written as an object; a field that the table does not list is refused:
 | `unconstrained` | Rust names of the external functions and types the extraction reaches |
 | `models` | Optional directory of reviewed external declarations installed in place of the generated templates |
 | `trusted_axioms` | Further axioms the theorems may use, each with a reviewed reason |
-| `premises` | Hypotheses that restate, over this target's generated types, a registered theorem of another target about a function this target cuts; each an object with its `definition`, the theorem that it `restates`, the `function`, the `copies`, the definitions of the other target that the statement reaches and the module of the premise repeats, and the `parameters`, those that the premise binds instead; `cargo xtask formal check` compares their text and refuses non-empty `premises`, whose elaborated terms the gate does not compare yet |
+| `premises` | Hypotheses that restate, over this target's generated types, a registered theorem of another target about a function that this target leaves in `unclosed` ([premises](#premises)); each an object with its `definition`, the theorem that it `restates`, the `function`, the `copies`, the definitions of the other target that the statement reaches and the module of the premise repeats, and the `parameters`, those that the premise binds instead |
 | `proof_modules`, `obligations` | Lean modules, and the statements, each with its `id`, `statement` and the `theorems` that establish it |
 | `mutants` | Source edits, each with its `name`, the `file`, the text `find`, which occurs once in the file, its `replace` and the theorems `fails`, one of which the edit must make fail |
 
@@ -3435,7 +3458,8 @@ a tool, and each broken rule is a problem:
 - no key is in two of `proves`, `unclosed` and `derived`;
 - a premise is registered once, by a formal target that lists its
   `function` in `unclosed`, and restates a theorem of an obligation of
-  another formal target, which lists the function in `proves`;
+  another formal target, which lists the function in `proves`; neither
+  target has a directory `models`;
 - every cut point and every axiom of `verification/axioms.json` has a
   `source` and a `reason` that are not blank;
 - every key of `proves` and `unclosed` is a production function of the
@@ -3535,8 +3559,11 @@ on the proof modules with `lake env lean Audit.lean`, and rejects the
 target unless the audit reports each theorem of its obligations in one of
 its proof modules with only the axioms that the target row of the
 allowlist admits, its `trusted_axioms` and the declarations that its
-templates keep, and unless its registration, its installation and its
-type check had no problem. A formal target whose obligations name no
+templates keep, and its proved statement of `statements.json`, if any, as
+its type, and unless its registration, its installation and its
+type check had no problem. It then prints the terms of the
+[premises](#premises) that the target takes or proves; where Lean cannot,
+that is a tool failure of the target. A formal target whose obligations name no
 theorem is rejected. A build of the proofs that fails without an error or a
 warning in a proof module is a tool failure of the target, generated or
 model code that did not build. Once the target is verified, each of its
@@ -3600,6 +3627,55 @@ only one of them is reached.
 A target extracts the production code itself. A hand-written mirror of the
 implementation, an unmatched extraction root, an unreviewed rewrite of
 execution semantics or an edited generated file is rejected.
+
+### Premises
+
+A premise of a target restates, over the generated types of the target, the
+statement of a theorem that another formal target proves about a function
+that this one leaves in `unclosed`, and the theorems of the target may assume
+it. An invariant on which two targets rely is no such premise: it is part of
+the specification that both import, or a hypothesis of their own statements.
+The two targets need not be in one lane or job. The gate checks twice that a
+premise says what the other target proves:
+
+- **The text**, in `cargo xtask formal check` and in the unit `premises` of
+  the qualification job: the body of the premise is that of the statement,
+  and each definition of the other target that the statement reaches is a
+  copy with the text of its original or a parameter of the premise
+  (`premises.rs`).
+- **The terms.** Where each of the two targets is judged, once its audit
+  passed and before its mutants, `PremiseTerms.lean` in its stage prints what
+  Lean made of its side: the body of the premise or of the statement; the
+  definitions of the copies or of the originals, with what is declared below
+  their names; the type of each generated declaration that these reach, with
+  the definition of each generated type and reviewed external declaration;
+  the type and the definition of each constant of another hand-written
+  module, which each stage builds itself; and of any other constant the
+  module, which is enough, since both stages read one installation, which no
+  command may write, and the merge requires one image of both. The program is
+  one for every target. It imports Lean alone and reads the names, from
+  `PremiseTerms.json`, and the modules of the propositions, none of which
+  imports a proof, as data, so nothing that they declare, such as a macro or
+  an initializer, takes part in the printing. Terms that differ print
+  differently: names and strings print by their bytes, and a line with two
+  universe parameters that print alike is refused. A copy, a parameter and a
+  generated declaration print as what they are to both sides; a matcher and
+  any other
+  definition with an internal name, such as a private one, as its value, and
+  a proof with such a name as its type, since a definition may take those of
+  an earlier one of its file. The merge of the parts requires the same lines
+  of both sides, or its status is `TOOL_FAILURE` ([shards and
+  merge](#shards-and-merge)); a run without `--shard` that judges both
+  targets compares them itself and is `REJECTED` where they differ, whatever
+  its units conclude; a run that judges one of them compares nothing.
+
+Generated functions are compared by their types alone: both targets are
+extracted from one commit with the same tools, which the merge requires.
+Neither may have a directory `models`, whose files the generated functions
+import: an instance or a macro in one could change what a function means and
+not its type. [Limitations](#limitations) says what neither check shows. No
+target of the kernel takes a premise, and none may while the proofs and the
+terms come from two builds that no check compares.
 
 ## Mutants
 
@@ -4831,11 +4907,14 @@ statement hash and needs no label `spec`; such a change is checked by
 `cargo xtask formal toolchain-check` and the image build ([tool
 checks](#tool-checks)).
 
-Statements, and the definitions that they use, are written as
-`@[expose] public def`, such as `@[expose] public def S : Prop := ...` in a
-module below `Krepi.Statements`, and the theorem that proves a statement as
-`public theorem t : S` in a module below `Krepi.Proofs`, whose proof body
-is private to the module. Every hand-written file is a module file. A
+Statements, and the definitions that they use, are exposed and public:
+their module opens `@[expose] public section` after its imports, and a
+registered statement in it is a line that begins with `def S : Prop := ...`,
+without parameters and with no attribute or modifier before `def` on that
+line. The text check of the [premises](#premises) reads this form alone, and a
+unit test holds every registered statement to it. The theorem that proves a
+statement is `public theorem t : S` in a module below `Krepi.Proofs`, whose
+proof body is private to the module. Every hand-written file is a module file. A
 minimal example on Lean 4.35.0 showed that
 
 - the statement and the theorem build with `lake build --wfail`, and the
@@ -5006,15 +5085,24 @@ several tables on their shared slice (`link-walk-through-tables`), a loop
 that holds the table itself by `&`, which the tools reject
 (`shared-table-loop`), a plan and the results of its
 staged keys in the place of branches (`staged-plan-results`), a record
-packed into the words of its storage (`record-in-words`) and the calls of a
+packed into the words of its storage (`record-in-words`), the calls of a
 method for the places of a plan, written out in place of a loop, with the
-result of each passed to the next (`chained-plan-steps`), and those of the
-waits and IPC components: a table that a function holds by `&mut` and
+result of each passed to the next (`chained-plan-steps`), the results of
+several calls given by value in one array to the loop that returns the one
+that answers (`result-array-by-value`) and a loop over the places of a plan
+whose state is the plan and the place of a descent, and which looks up the
+items so far before it writes the next one (`plan-loop-descent`), and those
+of the waits and IPC components: a table that a function holds by `&mut` and
 lends by `&` in its branches and its loop (`mut-table-lent-shared`), a
 walk of links that lends such a table in each turn
-(`link-walk-with-mut-table`), and entries of three components called in one
+(`link-walk-with-mut-table`), entries of three components called in one
 write set, with a loop that ends the write set of each turn
-(`components-in-one-write-set`).
+(`components-in-one-write-set`), a thread put into a queue and taken out of
+it on the copies of its neighbours (`queue-neighbours-in-copies`), an array
+of optional registrations (`optional-registrations`) and links that the kind
+of a wait chooses (`links-by-wait-kind`). One more case records two
+extractions of one enumeration, as two targets make them, whose definitions
+one Lean module imports together (`enum-in-two-parts`).
 Some constructs that the prototype used, such as `Iterator::any` and
 `flatten`, do not translate into code that a proof can rely on; the
 [provable Rust subset](conventions/provable-subset.md) lists them with the
@@ -5105,8 +5193,8 @@ there is any:
 - a list of survivors that does not parse, is not that of a registered
   target at its path, or has a survivor without a class or a reason
   ([source mutants and survivors](#source-mutants-and-survivors));
-- what the gate does not support yet: non-empty `premises` of a target, an
-  `exclude` cut point and a model in `verification/models.json`.
+- what the gate does not support yet: an `exclude` cut point and a model in
+  `verification/models.json`.
 
 Its last line counts the files, functions, derived methods and open
 obligations of the inventory and, after them, names the function of each
@@ -5137,16 +5225,51 @@ in a checkout are not evidence; only a run of the gate produces receipts.
 
 ## Limitations
 
-- Five formal targets are registered, those of the device-tree,
-  page-tables, objects, context and budget-ledger components; the rest of
-  the kernel, its boot and board code, its assembly and its `unsafe` sites
-  among it, is unverified and listed as open obligations. The targets of the
-  device-tree and page-tables components are connected by a premise of
-  page-tables on the boot memory maps that the fdt entries build, which the
-  gate does not check yet; the targets of the objects, context and
-  budget-ledger components each form a cluster alone.
+- Six formal targets are registered, those of the device-tree,
+  page-tables, objects, context, budget-ledger and capabilities components;
+  the rest of the kernel, its boot and board code, its assembly and its
+  `unsafe` sites among it, is unverified and listed as open obligations. No
+  target takes a premise that another one proves. The theorems of
+  page-tables assume of a boot memory map what the fdt entries establish,
+  and no check connects the two.
 - Proofs cover only registered targets. Code outside them, including code
   ported from the legacy tree, is unverified until a target proves it.
+- The check of the [premises](#premises) says that a registered premise and
+  the statement of the other target are the same proposition, and no more.
+  The review of the statements must settle whether a theorem of the target
+  assumes what should be a registered premise and is none, another
+  proposition than the registered one, or a parameter of it for another value
+  than the definition of the other target, and whether `function` is the
+  function that the statement is about. The comparison of the terms does not
+  show whether a parameter is explicit, nor attributes such as
+  `@[reducible]`, none of which changes the proposition, nor compiled code,
+  on which only a native decision would rest. It takes generated declarations
+  of one name and type for one Rust item: a kernel item, of which there is
+  none, whose Lean name begins with a top-level name of the libraries, such
+  as `core` or `Array`, could pass for one of theirs, or be what that name
+  means in the body of another function. It refuses a faithful premise where
+  the statement reaches a definition of the other target that its text does
+  not name, such as an instance, a theorem of that target, a private
+  constructor of a copy, a generated function whose name begins with `_` or a
+  type that only one target cuts, where the statement declares a helper by
+  `where`, whose name begins with that of the statement, and where a copy uses
+  `panic!`, `unreachable!` or `assert!`, whose terms hold their line. A build
+  without a sandbox writes what the terms are read from, so a metaprogram
+  could tamper with it, as with the outputs of a lane below; no second tool
+  checks the printed lines. They do not show what Lean keeps beside a term in
+  memory, such as the hash of a name, which `unsafe` code can forge: the
+  comparator of the lane judges the proof on terms that it reads from an
+  export.
+- The proof of a statement and the terms of a premise come from two builds of
+  one text: the base round proves it in the stage of the lane, which
+  `leanchecker` and the comparator judge, and the target prints the terms in
+  its own stage, where its audit checks the types of its theorems. No check
+  compares the two, so a module whose terms depend on the directory of its
+  build could state one thing in each. The audit of the target stops only
+  what is not meant: a proof module can rewrite it by a macro or an
+  elaborator that it exports, and neither `leanchecker` nor the comparator
+  reads that stage. This must be closed before a target of the kernel takes a
+  premise: no check would refuse the first one that is registered.
 - Sequential refinement does not cover concurrency, weak memory, `unsafe`
   code, assembly, the compiler or the hardware.
 - A proof says nothing about time, memory use or the compiled binary unless a

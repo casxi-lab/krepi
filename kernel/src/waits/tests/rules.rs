@@ -3,7 +3,7 @@
 //! pause, the limit of the generation, the reuse of a slot and the queue
 //! links.
 //!
-//! Feature: krepi.kernel.ipc
+//! Feature: krepi.kernel.waits
 
 use super::*;
 use WaitsError::{GenerationExhausted, InvalidState};
@@ -66,6 +66,7 @@ fn a_wait_takes_its_fields_and_the_next_generation() {
             deadline,
             form: Form::Six,
             pause: None,
+            direct: copies::UNLINKED,
             deadlines: copies::UNLINKED,
         };
         assert_eq!(bench.wait(thread), expected);

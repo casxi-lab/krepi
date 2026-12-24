@@ -1,31 +1,36 @@
 //! The host tests of the module `waits`: the record of a wait from its
 //! beginning to its end, the order of the deadline table against an
 //! independent model, the results in a saved context, the errors that change
-//! nothing, and the write sets.
+//! nothing, the write sets, the signals and the waits of a notification in
+//! their orders, the expiries, and the slots that another object takes.
 //!
-//! Feature: krepi.kernel.ipc
+//! Feature: krepi.kernel.waits
 //!
 //! The expected values come from the contract and from independent models,
 //! never from an earlier run. Every test passes its times. A test holds the
 //! state of the component with an object table, the copies and the write-set
 //! buffer as a composer does: an entry is staged in the buffer, which is then
 //! written back with the copies, or discarded with them when the entry fails.
-//! The table holds one process, 16 threads and one object of every other kind,
-//! at the first pool number 1, so that the thread pool has the number 2.
+//! The table holds one process with a capability table, 16 threads, 4
+//! notifications and one object of every other kind, at the first pool number
+//! 1, so that the thread pool has the number 2.
 
 extern crate std;
 
 use super::*;
 use crate::objects::{
-    AllocClass, Audit, AuditCounts, Capacities, FaultPoint, ObjectOwner, ObjectSlot, Pool,
-    ProcessSlot, Storage, WriteKey, validate_capacities,
+    AllocClass, Audit, AuditCounts, CapabilityEntry, Capacities, FaultPoint, Limits, ObjectOwner,
+    ObjectSlot, Pool, ProcessSlot, Storage, WriteKey, validate_capacities,
 };
 use std::vec::Vec;
 
 mod deadlines;
 mod examples;
+mod expiries;
 mod registers;
+mod reuse;
 mod rules;
+mod signals;
 mod writes;
 
 /// The thread slots of the table of the tests.
@@ -33,6 +38,12 @@ const THREADS: usize = 16;
 
 /// The number of the thread pool of the table of the tests.
 const THREAD_POOL: u64 = 2;
+
+/// The notification slots of the table of the tests.
+const NOTIFIED: usize = 4;
+
+/// The slots of the capability table of the process of the tests.
+const SLOTS: usize = 8;
 
 /// The endpoint of the waits of the tests, which no entry resolves.
 const ENDPOINT: ObjectRef = ObjectRef {
@@ -55,10 +66,39 @@ const SOURCE: EntryRef = EntryRef {
     ..CAPABILITY
 };
 
-/// The capacities of the tests: one process, 16 threads and one object of
-/// every other kind, with no reserve, a table pool of 1 page and one CPU.
+/// What an entry gives that makes no thread ready and ends no wait.
+const NOTHING: Result<Given, WaitsError> = Ok((None, None));
+
+/// What a wait or a sleep gives that blocks its thread.
+const BLOCKED: Result<WaitReturn, WaitsError> = Ok(WaitReturn::Blocked);
+
+/// What a wait or a sleep gives that ends at once.
+const fn at_once(outcome: Outcome) -> Result<WaitReturn, WaitsError> {
+    Ok(WaitReturn::Results(outcome))
+}
+
+/// What an entry gives that ends the wait of `thread` and makes it ready.
+const fn ended(thread: ObjectRef, outcome: Outcome) -> Result<Given, WaitsError> {
+    let form = Form::Six;
+    let completion = Completion {
+        thread,
+        outcome,
+        form,
+    };
+    Ok((Some(thread), Some(completion)))
+}
+
+/// The success of a wait with the bits, and with 0 that of a sleep.
+const fn success(bits: u64) -> Outcome {
+    Outcome::Success([bits, 0, 0, 0, 0])
+}
+
+/// The capacities of the tests: one process with 8 capability slots, 16
+/// threads, 4 notifications and one object of every other kind, with no
+/// reserve, a table pool of 1 page and one CPU.
 fn capacities() -> Capacities {
-    let fields: [u32; 12] = [1, THREADS as u32, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0];
+    let (threads, notified, slots) = (THREADS as u32, NOTIFIED as u32, SLOTS as u32);
+    let fields: [u32; 12] = [1, threads, 1, notified, 1, slots, 1, 0, 0, 0, 0, 0];
     let mut bytes = [0; 48];
     for (index, field) in fields.iter().enumerate() {
         bytes[index * 4..index * 4 + 4].copy_from_slice(&field.to_le_bytes());
@@ -66,14 +106,19 @@ fn capacities() -> Capacities {
     validate_capacities(&bytes, u64::MAX, 1, 1, 0).expect("the record of the tests")
 }
 
-/// The storage of the five carved pools of the table of the tests.
+/// The storage of the five carved pools and of the capability table of the
+/// tests.
 struct Store {
     /// The process pool.
     processes: [ProcessSlot; 1],
     /// The thread pool.
     threads: [ObjectSlot; THREADS],
-    /// The endpoint, the notification and the device-grant pool.
-    others: [[ObjectSlot; 1]; 3],
+    /// The notification pool.
+    notifications: [ObjectSlot; NOTIFIED],
+    /// The endpoint and the device-grant pool.
+    others: [[ObjectSlot; 1]; 2],
+    /// The capability table of the process.
+    entries: [CapabilityEntry; SLOTS],
 }
 
 impl Store {
@@ -82,13 +127,15 @@ impl Store {
         Store {
             processes: [ProcessSlot::UNWRITTEN],
             threads: [ObjectSlot::UNWRITTEN; THREADS],
-            others: [[ObjectSlot::UNWRITTEN]; 3],
+            notifications: [ObjectSlot::UNWRITTEN; NOTIFIED],
+            others: [[ObjectSlot::UNWRITTEN]; 2],
+            entries: [CapabilityEntry { words: [0; 92] }; SLOTS],
         }
     }
 }
 
-/// A call of an entry with its arguments; every wait of the tests is on
-/// `ENDPOINT` through `CAPABILITY`.
+/// A call of an entry with its arguments; every call and every receive of the
+/// tests is on `ENDPOINT` through `CAPABILITY`.
 #[derive(Clone, Copy, Debug)]
 enum Call {
     /// `begin(thread, kind, ..)`, with the transfer, the deadline and `now`.
@@ -99,6 +146,14 @@ enum Call {
     Complete(ObjectRef, u64, Outcome),
     /// `source_ready(endpoint, thread)`.
     SourceReady(ObjectRef),
+    /// `signal(target, bits)`.
+    Signal(SignalTarget, u64),
+    /// `wait(caller, handle, deadline, now)`, by the thread of the caller.
+    Wait(ObjectRef, u64, u64, u64),
+    /// `sleep(caller, deadline, now)`, by the thread of the caller.
+    Sleep(ObjectRef, u64, u64),
+    /// `cancel(thread)`.
+    Cancel(ObjectRef),
 }
 
 /// The thread that a call gives, none for those that give no value, with the
@@ -112,26 +167,31 @@ struct Bench<'a> {
     waits: Waits,
     /// The copies.
     copies: WaitCopies,
+    /// The capability tables.
+    tables: Tables,
     /// The object table.
     table: ObjectTable<'a>,
     /// The write-set buffer.
     buffer: WriteSet,
     /// The audit counters.
     audit: Audit,
+    /// The process, whose table holds the handles of every thread.
+    process: ObjectRef,
 }
 
 impl<'a> Bench<'a> {
-    /// The state after boot on a table of `store`, with `N` threads in the
-    /// lowest thread slots.
+    /// The state after boot on a table of `store`, with a process and `N`
+    /// threads in the lowest thread slots.
     fn new<const N: usize>(store: &'a mut Store) -> (Bench<'a>, [ObjectRef; N]) {
-        let [endpoints, notifications, device_grants] = &mut store.others;
+        let [endpoints, device_grants] = &mut store.others;
+        let tables = Tables::new(capacities(), &mut store.entries).expect("the tables");
         let storage = Storage {
             processes: &mut store.processes,
             threads: &mut store.threads,
             endpoints,
-            notifications,
+            notifications: &mut store.notifications,
             device_grants,
-            capability_tables: &mut [],
+            capability_tables: &mut store.entries,
         };
         let none = AuditCounts {
             occupied: 0,
@@ -140,42 +200,102 @@ impl<'a> Bench<'a> {
         let mut bench = Bench {
             waits: Waits::new(),
             copies: WaitCopies::new(),
+            tables,
             table: ObjectTable::new(capacities(), 1, storage).expect("the table of the tests"),
             buffer: WriteSet::empty(),
             audit: Audit { pools: [none; 6] },
+            process: ENDPOINT,
         };
-        let threads = [(); N].map(|()| bench.occupy());
+        bench.process = bench.create();
+        let threads = [(); N].map(|()| bench.occupy(Pool::Thread));
         (bench, threads)
     }
 
-    /// The lowest free thread slot, occupied for the kernel domain in a write
-    /// set of its own, and its reference.
-    fn occupy(&mut self) -> ObjectRef {
-        let slot = self.table.choose(THREAD_POOL, AllocClass::Ordinary);
-        let slot = slot.expect("a free thread slot");
-        self.stage_slot(slot);
-        let kernel = ObjectOwner::Kernel;
-        let thread = (self.table).occupy(&mut self.buffer, THREAD_POOL, slot, kernel);
-        self.commit_table();
-        thread.expect("an occupation")
+    /// The same with a notification, and the handles of the process with
+    /// SIGNAL alone and with WAIT alone to it.
+    fn notified<const N: usize>(
+        store: &'a mut Store,
+    ) -> (Bench<'a>, [ObjectRef; N], ObjectRef, [u64; 2]) {
+        let (mut bench, threads) = Bench::new(store);
+        let object = bench.occupy(Pool::Notification);
+        let signals = bench.grant(0, object, Rights::SIGNAL);
+        let waits = bench.grant(1, object, Rights::WAIT);
+        (bench, threads, object, [signals, waits])
     }
 
-    /// The slot of `thread` released and occupied again, each in a write set of
-    /// its own; the reference of the new thread.
-    fn reuse(&mut self, thread: ObjectRef) -> ObjectRef {
-        self.stage_slot(thread.slot);
-        let released = (self.table).release(&mut self.buffer, thread, ObjectKind::Thread);
+    /// The process of the tests, with a quota of notifications.
+    fn create(&mut self) -> ObjectRef {
+        let key = WriteKey::Slot(Pool::Process, 0);
+        self.stage_keys(&[key, WriteKey::Counts(Pool::Process)]);
+        let kernel = ObjectOwner::Kernel;
+        let process = (self.table).occupy(&mut self.buffer, 1, 0, kernel);
+        let mut record = self.buffer.record(key).expect("a copy");
+        let limits = Limits {
+            child_processes: 0,
+            endpoints: 0,
+            notifications: NOTIFIED as u64,
+            committed_pages: 0,
+            loaded_pages: 0,
+        };
+        record.start_root(limits).expect("a new process");
+        self.buffer.set_record(key, record).expect("a copy");
+        self.commit_table();
+        process.expect("an occupation")
+    }
+
+    /// The handle of a capability to the object, a thread or a notification,
+    /// with `rights` in the slot of the table of the process.
+    fn grant(&mut self, slot: u64, object: ObjectRef, rights: Rights) -> u64 {
+        let (kind, rights) = (place_of(object).1, rights.0 as u64);
+        let (table, buffer, process) = (&self.table, &mut self.buffer, self.process);
+        let handle = (self.tables).install(table, buffer, process, slot, kind, object, rights, 0);
+        self.commit_table();
+        self.tables.write_counts(&mut self.table);
+        handle.expect("a capability").0
+    }
+
+    /// The thread with the process.
+    fn party(&self, thread: ObjectRef) -> Party {
+        let process = self.process;
+        Party { thread, process }
+    }
+
+    /// The lowest free slot of the pool, occupied for the kernel domain in a
+    /// write set of its own, and its reference.
+    fn occupy(&mut self, pool: Pool) -> ObjectRef {
+        let number = 1 + pool as u64;
+        let slot = self.table.choose(number, AllocClass::Ordinary);
+        let slot = slot.expect("a free slot");
+        self.stage_keys(&[WriteKey::Slot(pool, slot), WriteKey::Counts(pool)]);
+        let kernel = ObjectOwner::Kernel;
+        let object = (self.table).occupy(&mut self.buffer, number, slot, kernel);
+        self.commit_table();
+        object.expect("an occupation")
+    }
+
+    /// Releases the object, a thread or a notification, in a write set of its
+    /// own.
+    fn release(&mut self, object: ObjectRef) {
+        let (pool, kind) = place_of(object);
+        self.stage_keys(&[WriteKey::Slot(pool, object.slot), WriteKey::Counts(pool)]);
+        let released = (self.table).release(&mut self.buffer, object, kind);
         released.expect("a release");
         self.commit_table();
-        self.occupy()
     }
 
-    /// Stages a thread slot and the counts of the thread pool.
-    fn stage_slot(&mut self, slot: u32) {
-        for key in [
-            WriteKey::Slot(Pool::Thread, slot),
-            WriteKey::Counts(Pool::Thread),
-        ] {
+    /// The slot of the object released and occupied again; the reference of the
+    /// new object.
+    fn reuse(&mut self, object: ObjectRef) -> ObjectRef {
+        self.release(object);
+        let new = self.occupy(place_of(object).0);
+        let expected = (object.slot, object.generation + 1);
+        assert_eq!((new.slot, new.generation), expected);
+        new
+    }
+
+    /// Stages items that the bench changes itself.
+    fn stage_keys(&mut self, keys: &[WriteKey]) {
+        for &key in keys {
             let staged = self.buffer.stage(&self.table, key);
             staged.expect("room in the buffer");
         }
@@ -205,7 +325,45 @@ impl<'a> Bench<'a> {
             Call::SourceReady(thread) => {
                 source_ready(waits, copies, table, buffer, ENDPOINT, thread)
             }
+            Call::Signal(target, bits) => {
+                signal(waits, copies, &self.tables, table, buffer, target, bits)
+            }
+            Call::Wait(thread, handle, until, now) => {
+                self.stage_wait(thread, handle, until, now).map(|_| None)
+            }
+            Call::Sleep(thread, until, now) => self.stage_sleep(thread, until, now).map(|_| None),
+            Call::Cancel(thread) => cancel(waits, copies, table, buffer, thread).map(|()| None),
         }
+    }
+
+    /// Makes the wait of `thread` through the handle in the write set in
+    /// progress.
+    fn stage_wait(
+        &mut self,
+        thread: ObjectRef,
+        handle: u64,
+        until: u64,
+        now: u64,
+    ) -> Result<WaitReturn, WaitsError> {
+        let caller = self.party(thread);
+        let (waits, copies, tables) = (&self.waits, &mut self.copies, &self.tables);
+        let (table, buffer) = (&mut self.table, &mut self.buffer);
+        wait(
+            waits, copies, tables, table, buffer, caller, handle, until, now,
+        )
+    }
+
+    /// Makes the sleep of `thread` in the write set in progress.
+    fn stage_sleep(
+        &mut self,
+        thread: ObjectRef,
+        until: u64,
+        now: u64,
+    ) -> Result<WaitReturn, WaitsError> {
+        let caller = self.party(thread);
+        let (waits, copies) = (&self.waits, &mut self.copies);
+        let (table, buffer) = (&mut self.table, &mut self.buffer);
+        sleep(waits, copies, table, buffer, caller, until, now)
     }
 
     /// Makes the call `entry` in a write set of its own, which is written back,
@@ -218,6 +376,72 @@ impl<'a> Bench<'a> {
                 Err(error)
             }
         }
+    }
+
+    /// Ends the write set of a wait or of a sleep, which ends no wait: written
+    /// back, or discarded when the entry fails.
+    fn returned(
+        &mut self,
+        given: Result<WaitReturn, WaitsError>,
+    ) -> Result<WaitReturn, WaitsError> {
+        match given {
+            Ok(_) => assert_eq!(self.commit(), None),
+            Err(_) => self.discard(),
+        }
+        given
+    }
+
+    /// The wait of `thread` through the handle in a write set of its own.
+    fn wait_on(
+        &mut self,
+        thread: ObjectRef,
+        handle: u64,
+        until: u64,
+        now: u64,
+    ) -> Result<WaitReturn, WaitsError> {
+        let given = self.stage_wait(thread, handle, until, now);
+        self.returned(given)
+    }
+
+    /// The sleep of `thread` in a write set of its own.
+    fn sleep(&mut self, thread: ObjectRef, until: u64, now: u64) -> Result<WaitReturn, WaitsError> {
+        let given = self.stage_sleep(thread, until, now);
+        self.returned(given)
+    }
+
+    /// The signal of the kernel, through the reference, in a write set of its
+    /// own.
+    fn signal(&mut self, object: ObjectRef, bits: u64) -> Result<Given, WaitsError> {
+        self.call(Call::Signal(SignalTarget::Reference(object), bits))
+    }
+
+    /// The first wait of the deadline table.
+    fn first(&self) -> Option<Expiry> {
+        first_deadline(&self.waits, &self.copies)
+    }
+
+    /// The settlements that a composer makes before the operation of a
+    /// transition at `now`: while the deadline of the first wait of the table
+    /// has passed, its completion at its generation, with success for a sleep
+    /// and with `Timeout` for a wait. It gives each thread with its outcome.
+    fn expire(&mut self, now: u64) -> Vec<(ObjectRef, Outcome)> {
+        let mut settled = Vec::new();
+        while let Some(first) = self.first().filter(|first| first.deadline <= now) {
+            assert!(settled.len() < THREADS, "an expiry without an end");
+            let outcome = match first.kind {
+                WaitKind::Sleep => success(0),
+                _ => Outcome::Timeout,
+            };
+            let given = self.call(Call::Complete(first.thread, first.generation, outcome));
+            assert_eq!(given, ended(first.thread, outcome));
+            settled.push((first.thread, outcome));
+        }
+        settled
+    }
+
+    /// The word of the notification and the threads of its two queues.
+    fn queues(&self, object: ObjectRef) -> (u64, [Vec<u32>; 2]) {
+        self.waits.notified(&self.copies, object)
     }
 
     /// Writes back the write set in progress; the results that it gives.
@@ -321,6 +545,54 @@ impl Waits {
         let wait = &mut self.records[thread.slot as usize].wait;
         (wait.thread, wait.generation) = (thread, generation);
     }
+
+    /// The word of the notification and the threads of its waiter queue and of
+    /// its direct queue, by slot, from the first, which the tests of the module
+    /// `ipc` read too. The links back name the same threads. Only this test
+    /// module defines it.
+    pub(crate) fn notified(&self, copies: &WaitCopies, object: ObjectRef) -> (u64, [Vec<u32>; 2]) {
+        let fields = notifications::notification_of(self, copies, object);
+        let queues = [
+            (Queue::Waiters(object), fields.waiters),
+            (Queue::Direct(object), fields.direct),
+        ];
+        let threads = queues.map(|(queue, ends)| {
+            let (mut found, mut next, mut last) = (Vec::new(), ends.first, None);
+            while let Some(slot) = next {
+                assert!(found.len() < RECORDS, "a queue without an end");
+                let links = queues::links_in(self, copies, queue, slot);
+                assert_eq!(links.prev, last);
+                found.push(slot);
+                (last, next) = (next, links.next);
+            }
+            assert_eq!(ends.last, last);
+            found
+        });
+        (fields.word, threads)
+    }
+
+    /// The deadline and the pause of the wait record of `thread`, which the
+    /// tests of the module `ipc` read. Only this test module defines it.
+    pub(crate) fn limits(&self, copies: &WaitCopies, thread: ObjectRef) -> (u64, Option<EntryRef>) {
+        let wait = copies::wait_of(self, copies, thread);
+        (wait.deadline, wait.pause)
+    }
+}
+
+/// The pool and the kind of a thread or of a notification, by its pool number.
+fn place_of(object: ObjectRef) -> (Pool, ObjectKind) {
+    if object.pool == THREAD_POOL {
+        (Pool::Thread, ObjectKind::Thread)
+    } else {
+        (Pool::Notification, ObjectKind::Notification)
+    }
+}
+
+/// The word with the threads, in both queues of a notification: while no thread
+/// can wait on a wait set (planned), every waiter is a direct one.
+fn held(word: u64, threads: &[ObjectRef]) -> (u64, [Vec<u32>; 2]) {
+    let slots: Vec<u32> = threads.iter().map(|thread| thread.slot).collect();
+    (word, [slots.clone(), slots])
 }
 
 /// Every field of the state and of the copies.
@@ -330,10 +602,13 @@ fn view(waits: &Waits, copies: &WaitCopies) -> View {
     let ends = |table: &DeadlineTable| (table.first, table.last);
     View {
         records: fields(&waits.records),
+        notifications: waits.notifications.slots.to_vec(),
         deadlines: ends(&waits.deadlines),
         slots: copies.slots[..staged].to_vec(),
         index: copies.index.to_vec(),
         copied: fields(&copies.records[..staged]),
+        notified: copies.notifications.fields[..copies.notifications.len].to_vec(),
+        places: copies.notifications.index.to_vec(),
         changed: copies.changed.then(|| ends(&copies.deadlines)),
         completion: copies.completion,
     }
@@ -347,6 +622,8 @@ type Ends = (Option<u32>, Option<u32>);
 struct View {
     /// The table of records.
     records: Vec<(Wait, Links)>,
+    /// The notifications.
+    notifications: Vec<Notification>,
     /// The ends of the deadline table.
     deadlines: Ends,
     /// The slot numbers of the copied records.
@@ -355,6 +632,10 @@ struct View {
     index: Vec<u8>,
     /// The copied records.
     copied: Vec<(Wait, Links)>,
+    /// The copied notifications.
+    notified: Vec<Notification>,
+    /// The index of the copied notifications.
+    places: Vec<u8>,
     /// The copied ends of the deadline table, when the write set changed them.
     changed: Option<Ends>,
     /// The results.

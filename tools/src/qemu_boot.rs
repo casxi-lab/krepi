@@ -146,8 +146,9 @@
 //! and `CASXI_RESUMED`.
 //! The case `budget-schedule` boots the test image that schedules three
 //! spinning threads of the three classes by their budgets for several
-//! periods once; its transcript must hold the start record, the five
-//! self-checks of the image with no failure and `CASXI_RESUMED`.
+//! periods and then makes a call between two of them once; its transcript
+//! must hold the start record, the seven self-checks of the image with no
+//! failure and `CASXI_RESUMED`.
 //!
 //! The suite exits with 0 for `PASS`, 1 for `FAIL`, 2 for `ERROR`, such as
 //! a failed build or a run that could not start, and for a usage error, 130
@@ -189,9 +190,15 @@ pub const CHALLENGE: &[u8] = b"casxi-sim-check\r";
 pub const READY: &[u8] = b"CASXI_READY\r\n";
 /// The cold boots of the case.
 pub const RUNS: usize = 3;
-/// The window of one run in seconds, a platform parameter of QEMU virt: a
-/// boot to the echo takes well under a second there.
-pub const RUN_WINDOW: f64 = 20.0;
+/// The window of one run in seconds, a platform parameter of QEMU virt: the
+/// least whole number of seconds that keeps two lower bounds. One is 1.5
+/// times the longest time from the start of QEMU to the last byte of a
+/// transcript. The other is for an image that ends its work at a limit of
+/// its own: the sum of that limit, the longest time to its start record and
+/// 2 s. On the runner of CI these times are 1.1 s and 0.03 s, rounded up, so
+/// `budget-schedule`, with its limit of 10 s, decides the value. A case or
+/// an image that raises a bound above the window needs a longer one.
+pub const RUN_WINDOW: f64 = 13.0;
 /// The serial output limit of one run.
 pub const RUN_MAX_BYTES: u64 = 4096;
 /// The machine of the runner, which the receipt of every run of the case
@@ -946,7 +953,7 @@ pub const CASES: [Case; 22] = [
     },
     Case {
         name: "budget-schedule",
-        criterion: "The test image that runs three threads at EL0, of the classes control, interactive and background, each with the cap of its class as its budget, all spinning, schedules them by the budget ledger and the scheduler of the per-CPU record until it has judged four whole periods: a thread whose budget is exhausted is not chosen and does not run before the boundary that replenishes it and runs after it; the control thread, replenished at the end of a period, runs at the timer interrupt that then stops a thread of a lower class; under that full load the control thread runs first in each judged period, on its whole credit; the nested lend of the record is refused, and the boot stack stays within 48 KiB",
+        criterion: "The test image that runs three threads at EL0, of the classes control, interactive and background, each with the cap of its class as its budget, all spinning, schedules them by the budget ledger and the scheduler of the per-CPU record until it has judged four whole periods: a thread whose budget is exhausted is not chosen and does not run before the boundary that replenishes it and runs after it; the control thread, replenished at the end of a period, runs at the timer interrupt that then stops a thread of a lower class; under that full load the control thread runs first in each judged period, on its whole credit; the nested lend of the record is refused, and the boot stack stays within 48 KiB; a call at EL1 from the interactive to the control thread, which waits in a receive, reaches it at once with its badge and its two words, the reply gives the caller its two words, and a second reply is refused; the server runs on the budget of the caller from the call to the reply, one loan deep, and on its own after it",
         image: Image::Test("budget-schedule"),
         machine: Machine::Virt,
         runs: 1,
@@ -958,6 +965,8 @@ pub const CASES: [Case; 22] = [
                 "preemption",
                 "control-reserve",
                 "stack-depth",
+                "ipc-round-trip",
+                "ipc-loan",
             ]),
         ),
     },

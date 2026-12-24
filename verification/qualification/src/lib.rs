@@ -12805,3 +12805,914 @@ pub mod components_in_one_write_set {
         Ok(None)
     }
 }
+
+/// The results of several calls given by value in one array, as the
+/// capability tables find the count of an object among the pools of the
+/// object table: a function without a branch takes the table by `&` and
+/// passes an array literal of calls, one for each pool, that return
+/// `Result<u64, _>`, by value to a function that walks it by an index loop.
+/// The loop returns the first element that is not the refusal of its pool,
+/// through a function that changes the error: a count, or another error of
+/// that pool. When every pool refuses the reference, the loop ends and the
+/// function returns an error of its own. In `staged_plan_results` such an
+/// array goes by `&`, its results carry no value, and the loop returns only
+/// an error.
+pub mod result_array_by_value {
+    /// The pools of the table.
+    pub const POOLS: usize = 3;
+
+    /// The slots of a pool.
+    pub const SLOTS: usize = 4;
+
+    /// The error of a resolution.
+    #[derive(Clone, Copy)]
+    pub enum ObjectError {
+        WrongPool,
+        Stale,
+        Beyond,
+    }
+
+    /// The error of a count, which carries one of the errors of a resolution.
+    #[derive(Clone, Copy)]
+    pub enum CountError {
+        WrongPool,
+        Stale,
+        Object(ObjectError),
+    }
+
+    /// A reference to an object: its pool, its slot and its generation.
+    #[derive(Clone, Copy)]
+    pub struct Reference {
+        pub pool: usize,
+        pub slot: usize,
+        pub generation: u64,
+    }
+
+    /// A slot: its generation and its count.
+    #[derive(Clone, Copy)]
+    pub struct Slot {
+        pub generation: u64,
+        pub count: u64,
+    }
+
+    /// The slots of every pool in one slice, on storage that the caller gives.
+    pub struct Table<'a> {
+        pub slots: &'a mut [Slot],
+    }
+
+    /// The count of the object of the reference.
+    pub fn count(table: &Table<'_>, reference: Reference) -> Result<u64, CountError> {
+        found([
+            counted(table, reference, 0),
+            counted(table, reference, 1),
+            counted(table, reference, 2),
+        ])
+    }
+
+    /// The count of the reference in the pool, or the error of its resolution.
+    fn counted(table: &Table<'_>, reference: Reference, pool: usize) -> Result<u64, ObjectError> {
+        counted_in(table.slots, reference, pool)
+    }
+
+    /// The body of [`counted`] on the slots.
+    fn counted_in(slots: &[Slot], reference: Reference, pool: usize) -> Result<u64, ObjectError> {
+        if reference.pool != pool {
+            return Err(ObjectError::WrongPool);
+        }
+        if reference.slot >= SLOTS {
+            return Err(ObjectError::Beyond);
+        }
+        let index = pool * SLOTS + reference.slot;
+        if index >= slots.len() {
+            return Err(ObjectError::Beyond);
+        }
+        let slot = slots[index];
+        if slot.generation != reference.generation {
+            return Err(ObjectError::Stale);
+        }
+        Ok(slot.count)
+    }
+
+    /// The first of the results that is not the refusal of its pool, or
+    /// `WrongPool` when each of them is.
+    fn found(results: [Result<u64, ObjectError>; POOLS]) -> Result<u64, CountError> {
+        let mut index = 0;
+        while index < POOLS {
+            if !refuses_pool(results[index]) {
+                return answer(results[index]);
+            }
+            index += 1;
+        }
+        Err(CountError::WrongPool)
+    }
+
+    /// Whether the result is the refusal of the pool of the reference.
+    fn refuses_pool(result: Result<u64, ObjectError>) -> bool {
+        match result {
+            Ok(_) => false,
+            Err(error) => is_pool_error(error),
+        }
+    }
+
+    /// Whether the error is the refusal of a pool.
+    fn is_pool_error(error: ObjectError) -> bool {
+        match error {
+            ObjectError::WrongPool => true,
+            _ => false,
+        }
+    }
+
+    /// The result with its error as the entry returns it.
+    fn answer(result: Result<u64, ObjectError>) -> Result<u64, CountError> {
+        match result {
+            Ok(count) => Ok(count),
+            Err(error) => Err(of_object(error)),
+        }
+    }
+
+    /// The error of a resolution as the entry returns it.
+    fn of_object(error: ObjectError) -> CountError {
+        match error {
+            ObjectError::WrongPool => CountError::WrongPool,
+            ObjectError::Stale => CountError::Stale,
+            other => CountError::Object(other),
+        }
+    }
+}
+
+/// The plan of a step made by a loop over its places, as a step of a
+/// revocation of the capability tables plans its deletions, with the search
+/// of the items so far that the loop of a step of a teardown makes: the state
+/// of the loop of `step` is two structures, the plan with an array of its
+/// items and the place where the descent goes on, beside the index. While an
+/// entry is left below the target, a turn takes the next leaf and the entries
+/// above it from functions that loop, lends the array of the items so far to
+/// a function that looks them up in a loop, writes its item into the array
+/// and takes the new place from a function that reads the links; the value of
+/// that `if` is the pair of the structures, which a turn without an entry
+/// left carries on as they are. After the loop, the place decides which of
+/// two other fields of the plan, a reference and a flag, is written. The
+/// descent goes to the first child, then to the next sibling, then to the
+/// entry above: a target without a child gives the empty plan, one with a
+/// single entry below it a plan that ends early, and one with more entries
+/// below it than places a full plan that is not complete. In
+/// `link_walk_through_tables` the array that a loop writes is lent to no
+/// function, and in `chained_plan_steps` the places are written out in place
+/// of a loop.
+pub mod plan_loop_descent {
+    /// The places of a plan.
+    pub const PLACES: usize = 2;
+
+    /// The most entries above an entry.
+    pub const DEPTH: usize = 4;
+
+    /// The most copies of a buffer.
+    pub const COPIES: usize = 2;
+
+    /// A reference to an entry; the generation 0 is no reference.
+    #[derive(Clone, Copy)]
+    pub struct Reference {
+        pub slot: u32,
+        pub generation: u64,
+    }
+
+    /// No reference.
+    const NONE: Reference = Reference {
+        slot: 0,
+        generation: 0,
+    };
+
+    /// An entry of a tree: its generation and its links, each a live
+    /// reference or none.
+    #[derive(Clone, Copy)]
+    pub struct Entry {
+        pub generation: u64,
+        pub parent: Reference,
+        pub first_child: Reference,
+        pub next: Reference,
+    }
+
+    /// The links of an entry.
+    #[derive(Clone, Copy)]
+    enum Link {
+        Parent,
+        FirstChild,
+        Next,
+    }
+
+    /// The changed copies of entries with their slots and their number.
+    pub struct Buffer {
+        pub slots: [u32; COPIES],
+        pub copies: [Entry; COPIES],
+        pub len: usize,
+    }
+
+    /// An item of a plan: an entry to remove, and the nearest entry above it
+    /// that the items before it leave.
+    #[derive(Clone, Copy)]
+    pub struct Removal {
+        pub entry: Reference,
+        pub ancestor: Reference,
+    }
+
+    /// A plan: its items in their order, then none; the target when nothing
+    /// is left below it, and whether that is so.
+    #[derive(Clone, Copy)]
+    pub struct Plan {
+        pub removals: [Removal; PLACES],
+        pub target: Reference,
+        pub complete: bool,
+    }
+
+    /// Where the descent goes on: an entry, or none, and whether the items
+    /// remove every child of it.
+    #[derive(Clone, Copy)]
+    struct Descent {
+        start: Reference,
+        childless: bool,
+    }
+
+    /// No removal.
+    const NO_REMOVAL: Removal = Removal {
+        entry: NONE,
+        ancestor: NONE,
+    };
+
+    /// A plan without an item.
+    const EMPTY: Plan = Plan {
+        removals: [NO_REMOVAL; PLACES],
+        target: NONE,
+        complete: true,
+    };
+
+    /// The plan of a step: the first entries below the target, children
+    /// before parents and siblings in the order of their chain.
+    pub fn step(entries: &[Entry], buffer: &Buffer, target: Reference) -> Plan {
+        let mut plan = EMPTY;
+        let mut descent = Descent {
+            start: linked(entries, buffer, target, Link::FirstChild),
+            childless: false,
+        };
+        let mut index = 0;
+        while index < PLACES {
+            if !is_none(descent.start) {
+                let entry = leaf(entries, buffer, descent);
+                let ancestor = left(&above(entries, buffer, entry), &plan.removals);
+                let removal = Removal { entry, ancestor };
+                plan.removals[index] = removal;
+                descent = after(entries, buffer, target, removal);
+            }
+            index += 1;
+        }
+        if is_none(descent.start) {
+            plan.target = target;
+        } else {
+            plan.complete = false;
+        }
+        plan
+    }
+
+    /// Whether the reference is none.
+    fn is_none(reference: Reference) -> bool {
+        reference.generation == 0
+    }
+
+    /// Whether two references name the same entry.
+    fn same(one: Reference, other: Reference) -> bool {
+        one.slot == other.slot && one.generation == other.generation
+    }
+
+    /// The index of the copy of the slot in the buffer, or none.
+    fn copied(buffer: &Buffer, slot: u32) -> Option<usize> {
+        let mut index = 0;
+        while index < buffer.len && index < COPIES {
+            if buffer.slots[index] == slot {
+                return Some(index);
+            }
+            index += 1;
+        }
+        None
+    }
+
+    /// A link of the entry of the reference, from its copy when the buffer
+    /// holds one; none for a reference that is not live.
+    fn linked(entries: &[Entry], buffer: &Buffer, reference: Reference, link: Link) -> Reference {
+        match copied(buffer, reference.slot) {
+            Some(index) => link_of(&buffer.copies[index], reference, link),
+            None => {
+                if (reference.slot as usize) < entries.len() {
+                    link_of(&entries[reference.slot as usize], reference, link)
+                } else {
+                    NONE
+                }
+            }
+        }
+    }
+
+    /// The link of the entry when the reference is to it, and none otherwise.
+    fn link_of(entry: &Entry, reference: Reference, link: Link) -> Reference {
+        if is_none(reference) || entry.generation != reference.generation {
+            return NONE;
+        }
+        match link {
+            Link::Parent => entry.parent,
+            Link::FirstChild => entry.first_child,
+            Link::Next => entry.next,
+        }
+    }
+
+    /// The next leaf.
+    fn leaf(entries: &[Entry], buffer: &Buffer, descent: Descent) -> Reference {
+        if descent.childless {
+            descent.start
+        } else {
+            lowest(entries, buffer, descent.start)
+        }
+    }
+
+    /// The entry without a child to which the first children lead.
+    fn lowest(entries: &[Entry], buffer: &Buffer, start: Reference) -> Reference {
+        let mut reference = start;
+        let mut depth = 0;
+        while depth < DEPTH {
+            let child = linked(entries, buffer, reference, Link::FirstChild);
+            if is_none(child) {
+                return reference;
+            }
+            reference = child;
+            depth += 1;
+        }
+        reference
+    }
+
+    /// The entries above an entry, nearest first, then none.
+    fn above(entries: &[Entry], buffer: &Buffer, entry: Reference) -> [Reference; DEPTH] {
+        let mut found = [NONE; DEPTH];
+        let mut reference = entry;
+        let mut index = 0;
+        while index < DEPTH {
+            reference = linked(entries, buffer, reference, Link::Parent);
+            found[index] = reference;
+            index += 1;
+        }
+        found
+    }
+
+    /// The nearest of the entries that the items leave, or none.
+    fn left(above: &[Reference; DEPTH], removals: &[Removal; PLACES]) -> Reference {
+        let mut index = 0;
+        while index < DEPTH {
+            if !removes(removals, above[index]) {
+                return above[index];
+            }
+            index += 1;
+        }
+        NONE
+    }
+
+    /// Whether one of the items removes the entry of the reference.
+    fn removes(removals: &[Removal; PLACES], reference: Reference) -> bool {
+        let mut index = 0;
+        while index < PLACES {
+            if same(removals[index].entry, reference) {
+                return true;
+            }
+            index += 1;
+        }
+        false
+    }
+
+    /// Where the descent goes on after an item: at the next sibling of its
+    /// entry, or, for the last one, at the entry above it, unless that is the
+    /// target.
+    fn after(entries: &[Entry], buffer: &Buffer, target: Reference, removal: Removal) -> Descent {
+        let next = linked(entries, buffer, removal.entry, Link::Next);
+        if !is_none(next) {
+            return Descent {
+                start: next,
+                childless: false,
+            };
+        }
+        let start = if same(removal.ancestor, target) {
+            NONE
+        } else {
+            removal.ancestor
+        };
+        Descent {
+            start,
+            childless: true,
+        }
+    }
+}
+
+/// One enumeration that two parts extract, each on its own, as the proof
+/// targets of the objects and the capabilities components both extract the
+/// enumerations of the objects component: the part of `objects`, the module
+/// that defines the enumeration, and the part of `capabilities`, whose
+/// function calls that of `objects` and matches on its error. The case builds
+/// a Lean module that imports the definitions of both. In
+/// `r6_same_enum_name` each part has an enumeration of its own under the same
+/// name.
+pub mod enum_in_two_parts {
+    pub mod objects {
+        /// The error of a resolution.
+        #[derive(Clone, Copy)]
+        pub enum Error {
+            WrongPool,
+            Stale,
+        }
+
+        /// The generation of a reference to the pool `pool`, when that is the
+        /// pool `own` and the slot is live at the generation.
+        pub fn resolve(own: u32, live: u64, pool: u32, generation: u64) -> Result<u64, Error> {
+            if pool != own {
+                return Err(Error::WrongPool);
+            }
+            if generation != live {
+                return Err(Error::Stale);
+            }
+            Ok(generation)
+        }
+    }
+
+    pub mod capabilities {
+        use super::objects::{Error, resolve};
+
+        /// Whether a reference to the pool `pool` is live, or the error of
+        /// its pool.
+        pub fn is_live(own: u32, live: u64, pool: u32, generation: u64) -> Result<bool, Error> {
+            match resolve(own, live, pool, generation) {
+                Ok(_) => Ok(true),
+                Err(error) => refused(error),
+            }
+        }
+
+        /// The answer to the error of a resolution.
+        fn refused(error: Error) -> Result<bool, Error> {
+            match error {
+                Error::Stale => Ok(false),
+                other => Err(other),
+            }
+        }
+    }
+}
+
+/// A thread put into a queue and taken out of it on the copies of a write set,
+/// as the waits component links the waiters of a notification and the waits
+/// with a deadline: one write set changes the copies of two or three records,
+/// the thread and its neighbours, and the ends of the queue where it has no
+/// neighbour. An enumeration chooses the queue, and so the links in a record
+/// that a `match` gives or replaces by a structure update; and a neighbour is
+/// an `Option` whose arms each write another item. In `sparse-copy-table` a
+/// write changes one item.
+pub mod queue_neighbours_in_copies {
+    /// The number of threads.
+    const THREADS: usize = 8;
+    /// The number of copies.
+    const COPIES: usize = 3;
+
+    /// The slots of the threads before and after a thread, or none.
+    #[derive(Clone, Copy)]
+    pub struct Links {
+        pub prev: Option<u32>,
+        pub next: Option<u32>,
+    }
+
+    /// The slots of the first and of the last thread of a queue, or none.
+    #[derive(Clone, Copy)]
+    pub struct Ends {
+        pub first: Option<u32>,
+        pub last: Option<u32>,
+    }
+
+    /// A queue.
+    #[derive(Clone, Copy)]
+    pub enum Queue {
+        Waiters,
+        Deadlines,
+    }
+
+    /// The record of a thread: its links in each queue.
+    #[derive(Clone, Copy)]
+    pub struct Record {
+        pub waiters: Links,
+        pub deadlines: Links,
+    }
+
+    /// The records by slot number.
+    pub struct State {
+        pub records: [Record; THREADS],
+    }
+
+    /// The copies of the records that a write set changes, found by slot
+    /// number in `index`, and those of the ends of the queues.
+    pub struct Copies {
+        pub index: [u8; THREADS],
+        pub records: [Record; COPIES],
+        pub len: usize,
+        pub waiters: Ends,
+        pub deadlines: Ends,
+    }
+
+    /// The links of a thread in no queue.
+    const UNLINKED: Links = Links {
+        prev: None,
+        next: None,
+    };
+
+    /// The record of a slot beyond the threads.
+    const FRESH: Record = Record {
+        waiters: UNLINKED,
+        deadlines: UNLINKED,
+    };
+
+    /// The record of `slot`: its copy, that of the state, or `FRESH`.
+    fn record_at(state: &State, copies: &Copies, slot: u32) -> Record {
+        let index = slot as usize;
+        if index >= THREADS {
+            return FRESH;
+        }
+        let position = copies.index[index];
+        if position == 0 {
+            state.records[index]
+        } else {
+            copies.records[(position - 1) as usize]
+        }
+    }
+
+    /// Writes the record of `slot` into its copy or into a new one; nothing
+    /// beyond the threads or once the copies are full.
+    fn set_record(copies: &mut Copies, slot: u32, record: Record) {
+        let index = slot as usize;
+        if index >= THREADS {
+            return;
+        }
+        let position = copies.index[index];
+        let len = copies.len;
+        if position != 0 {
+            copies.records[(position - 1) as usize] = record;
+        } else if len < COPIES {
+            copies.records[len] = record;
+            copies.index[index] = (len + 1) as u8;
+            copies.len = len + 1;
+        }
+    }
+
+    /// The links of the thread of `slot` in the queue.
+    fn links_in(state: &State, copies: &Copies, queue: Queue, slot: u32) -> Links {
+        let record = record_at(state, copies, slot);
+        match queue {
+            Queue::Waiters => record.waiters,
+            Queue::Deadlines => record.deadlines,
+        }
+    }
+
+    /// Writes the links of the thread of `slot` in the queue.
+    fn set_links(state: &State, copies: &mut Copies, queue: Queue, slot: u32, links: Links) {
+        let record = record_at(state, copies, slot);
+        let changed = match queue {
+            Queue::Waiters => Record {
+                waiters: links,
+                ..record
+            },
+            Queue::Deadlines => Record {
+                deadlines: links,
+                ..record
+            },
+        };
+        set_record(copies, slot, changed);
+    }
+
+    /// Writes the ends of the queue.
+    fn set_ends(copies: &mut Copies, queue: Queue, ends: Ends) {
+        match queue {
+            Queue::Waiters => copies.waiters = ends,
+            Queue::Deadlines => copies.deadlines = ends,
+        }
+    }
+
+    /// The ends of the queue as the copies hold them.
+    fn ends_of(copies: &Copies, queue: Queue) -> Ends {
+        match queue {
+            Queue::Waiters => copies.waiters,
+            Queue::Deadlines => copies.deadlines,
+        }
+    }
+
+    /// Writes `next` as the thread after `prev`, or as the first for none.
+    fn set_next(
+        state: &State,
+        copies: &mut Copies,
+        queue: Queue,
+        prev: Option<u32>,
+        next: Option<u32>,
+    ) {
+        match prev {
+            Some(slot) => {
+                let links = links_in(state, copies, queue, slot);
+                set_links(state, copies, queue, slot, Links { next, ..links });
+            }
+            None => {
+                let last = ends_of(copies, queue).last;
+                set_ends(copies, queue, Ends { first: next, last });
+            }
+        }
+    }
+
+    /// Writes `prev` as the thread before `next`, or as the last for none.
+    fn set_prev(
+        state: &State,
+        copies: &mut Copies,
+        queue: Queue,
+        next: Option<u32>,
+        prev: Option<u32>,
+    ) {
+        match next {
+            Some(slot) => {
+                let links = links_in(state, copies, queue, slot);
+                set_links(state, copies, queue, slot, Links { prev, ..links });
+            }
+            None => {
+                let first = ends_of(copies, queue).first;
+                set_ends(copies, queue, Ends { first, last: prev });
+            }
+        }
+    }
+
+    /// Puts the thread of `slot` at the tail of the queue.
+    pub fn append(state: &State, copies: &mut Copies, queue: Queue, slot: u32) {
+        let prev = ends_of(copies, queue).last;
+        set_next(state, copies, queue, prev, Some(slot));
+        set_prev(state, copies, queue, None, Some(slot));
+        set_links(state, copies, queue, slot, Links { prev, next: None });
+    }
+
+    /// Takes the thread of `slot` out of the queue, wherever it is.
+    pub fn unlink(state: &State, copies: &mut Copies, queue: Queue, slot: u32) {
+        let links = links_in(state, copies, queue, slot);
+        set_next(state, copies, queue, links.prev, links.next);
+        set_prev(state, copies, queue, links.next, links.prev);
+        set_links(state, copies, queue, slot, UNLINKED);
+    }
+}
+
+/// The wait set of a thread as an array of optional registrations by position,
+/// as the waits component adds, removes and compares its sources: a function
+/// takes the element of a checked position by value and passes the `Option` to
+/// one that matches on it, a loop compares the elements of the other positions
+/// with an object, and an entry then writes one element, a registration or
+/// none, into the array in the record of the thread. The free positions are
+/// written out, since a repeat expression of an `Option` brings
+/// `Option::clone`, which has no model, into the extraction.
+pub mod optional_registrations {
+    /// The number of threads.
+    const THREADS: usize = 4;
+    /// The positions of a wait set.
+    const POSITIONS: usize = 4;
+
+    /// The reference of an object.
+    #[derive(Clone, Copy)]
+    pub struct Reference {
+        pub slot: u32,
+        pub generation: u64,
+    }
+
+    /// A registration: the object of its source and the slot of the entry
+    /// through which it was made.
+    #[derive(Clone, Copy)]
+    pub struct Registration {
+        pub object: Reference,
+        pub entry: u16,
+    }
+
+    /// The errors of the entries.
+    #[derive(Clone, Copy)]
+    pub enum Error {
+        InvalidPosition,
+        DuplicateSource,
+        PositionOccupied,
+        PositionEmpty,
+    }
+
+    /// The wait set of a thread, with the reference of the thread.
+    pub struct WaitSet {
+        thread: Reference,
+        positions: [Option<Registration>; POSITIONS],
+    }
+
+    /// The wait sets by thread slot.
+    pub struct Table {
+        sets: [WaitSet; THREADS],
+    }
+
+    /// Whether two references are the same.
+    fn same(a: Reference, b: Reference) -> bool {
+        a.slot == b.slot && a.generation == b.generation
+    }
+
+    /// The positions of `thread`, all free for another one than the set
+    /// describes.
+    fn positions_of(table: &Table, thread: Reference) -> [Option<Registration>; POSITIONS] {
+        let index = thread.slot as usize;
+        if index < THREADS && same(table.sets[index].thread, thread) {
+            table.sets[index].positions
+        } else {
+            [None, None, None, None]
+        }
+    }
+
+    /// Whether a position registers the object.
+    fn registers(position: Option<Registration>, object: Reference) -> bool {
+        match position {
+            Some(registration) => same(registration.object, object),
+            None => false,
+        }
+    }
+
+    /// Whether a position registers a source.
+    fn is_taken(position: Option<Registration>) -> bool {
+        match position {
+            Some(_) => true,
+            None => false,
+        }
+    }
+
+    /// Whether another position than `taken` registers the object.
+    fn elsewhere(
+        positions: &[Option<Registration>; POSITIONS],
+        taken: usize,
+        object: Reference,
+    ) -> bool {
+        let mut position = 0;
+        while position < POSITIONS {
+            if position != taken && registers(positions[position], object) {
+                return true;
+            }
+            position += 1;
+        }
+        false
+    }
+
+    /// Writes one position of the set of `thread`, which takes its reference;
+    /// nothing beyond the threads.
+    fn set_position(
+        table: &mut Table,
+        thread: Reference,
+        position: usize,
+        registration: Option<Registration>,
+    ) {
+        let mut positions = positions_of(table, thread);
+        positions[position] = registration;
+        let index = thread.slot as usize;
+        if index < THREADS {
+            table.sets[index].thread = thread;
+            table.sets[index].positions = positions;
+        }
+    }
+
+    /// Registers a source that no other position holds at a free position.
+    pub fn add(
+        table: &mut Table,
+        thread: Reference,
+        position: u64,
+        registration: Registration,
+    ) -> Result<(), Error> {
+        if position >= POSITIONS as u64 {
+            return Err(Error::InvalidPosition);
+        }
+        let position = position as usize;
+        let positions = positions_of(table, thread);
+        if elsewhere(&positions, position, registration.object) {
+            return Err(Error::DuplicateSource);
+        }
+        if is_taken(positions[position]) {
+            return Err(Error::PositionOccupied);
+        }
+        set_position(table, thread, position, Some(registration));
+        Ok(())
+    }
+
+    /// Clears a position that holds a registration.
+    pub fn remove(table: &mut Table, thread: Reference, position: u64) -> Result<(), Error> {
+        if position >= POSITIONS as u64 {
+            return Err(Error::InvalidPosition);
+        }
+        let position = position as usize;
+        let positions = positions_of(table, thread);
+        if !is_taken(positions[position]) {
+            return Err(Error::PositionEmpty);
+        }
+        set_position(table, thread, position, None);
+        Ok(())
+    }
+}
+
+/// The links of a waiter in the waiter queue of a notification, which lie in
+/// its record or, for a wait on its wait set, in the registration of that
+/// notification, as the waits component reads and writes them: a `match` on
+/// the kind of the wait chooses between a field of the record and an element
+/// of an array of optional registrations, which a loop finds by its object and
+/// a structure update inside `Some` changes.
+pub mod links_by_wait_kind {
+    /// The positions of a wait set.
+    const POSITIONS: usize = 4;
+
+    /// The slots of the threads before and after a thread, or none.
+    #[derive(Clone, Copy)]
+    pub struct Links {
+        pub prev: Option<u32>,
+        pub next: Option<u32>,
+    }
+
+    /// The kind of a wait.
+    #[derive(Clone, Copy)]
+    pub enum Kind {
+        None,
+        Notification,
+        WaitSet,
+    }
+
+    /// A registration of the notification `object` with the links of its
+    /// waiter.
+    #[derive(Clone, Copy)]
+    pub struct Registration {
+        pub object: u32,
+        pub links: Links,
+    }
+
+    /// The record of a thread, with its links as a direct waiter, and its
+    /// registrations.
+    pub struct Thread {
+        pub kind: Kind,
+        pub queue: Links,
+        pub positions: [Option<Registration>; POSITIONS],
+    }
+
+    /// Whether a position registers the notification.
+    fn registers(position: Option<Registration>, object: u32) -> bool {
+        match position {
+            Some(registration) => registration.object == object,
+            None => false,
+        }
+    }
+
+    /// The position that registers the notification, or none.
+    fn position_of(thread: &Thread, object: u32) -> Option<usize> {
+        let mut position = 0;
+        while position < POSITIONS {
+            if registers(thread.positions[position], object) {
+                return Some(position);
+            }
+            position += 1;
+        }
+        None
+    }
+
+    /// The links of a registration, none for a free position.
+    fn links_at(position: Option<Registration>) -> Links {
+        match position {
+            Some(registration) => registration.links,
+            None => Links {
+                prev: None,
+                next: None,
+            },
+        }
+    }
+
+    /// The registration with the links, none for a free position.
+    fn with_links(position: Option<Registration>, links: Links) -> Option<Registration> {
+        match position {
+            Some(registration) => Some(Registration {
+                links,
+                ..registration
+            }),
+            None => None,
+        }
+    }
+
+    /// The links of the thread in the waiter queue of the notification.
+    pub fn waiter_links(thread: &Thread, object: u32) -> Links {
+        match thread.kind {
+            Kind::WaitSet => match position_of(thread, object) {
+                Some(position) => links_at(thread.positions[position]),
+                None => links_at(None),
+            },
+            _ => thread.queue,
+        }
+    }
+
+    /// Writes the links of the thread in the waiter queue of the notification;
+    /// nothing for a wait on a wait set that does not register it.
+    pub fn set_waiter_links(thread: &mut Thread, object: u32, links: Links) {
+        match thread.kind {
+            Kind::WaitSet => match position_of(thread, object) {
+                Some(position) => {
+                    let registration = with_links(thread.positions[position], links);
+                    thread.positions[position] = registration;
+                }
+                None => {}
+            },
+            _ => thread.queue = links,
+        }
+    }
+}

@@ -356,6 +356,38 @@ impl Ledger {
     pub(crate) fn snapshot(&self) -> impl PartialEq + use<> {
         (committed(self), view(self), self.copies.len)
     }
+
+    /// What the record of `thread` holds, which the tests of the module `ipc`
+    /// compare with their model. Only this test module defines it.
+    pub(crate) fn account(&self, thread: ObjectRef) -> Account {
+        let record = copies::record_at(self, thread.slot);
+        Account {
+            spent: (record.spent, record.stamp),
+            cpu: record.cpu,
+            source: record.source.map(|source| (source.owner, source.depth)),
+            effective: record.effective,
+        }
+    }
+
+    /// The spent of a class ledger and its stamp, as `account` gives them for
+    /// a record. Only this test module defines it.
+    pub(crate) fn class_spent(&self, class: Class) -> (u64, u64) {
+        let current = copies::class_at(self, class);
+        (current.spent, current.stamp)
+    }
+}
+
+/// What the tests of the module `ipc` read of a budget record.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) struct Account {
+    /// The spent and the period index at which it is up to date.
+    pub(crate) spent: (u64, u64),
+    /// The CPU time.
+    pub(crate) cpu: u64,
+    /// The owner of the borrowed context and the depth of the loan, or none.
+    pub(crate) source: Option<(ObjectRef, u8)>,
+    /// The effective class.
+    pub(crate) effective: Class,
 }
 
 /// Everything that the entries change, as the copies give it.

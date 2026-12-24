@@ -236,8 +236,8 @@ call chains.
   test composition `scheduling_rig`: the case `budget-schedule` of
   `cargo xtask qemu-boot`, in CI.
 - The rest of those suites, with the overrun debt and the loans along call
-  chains: they need the creation of processes and IPC, which krepi does
-  not have yet.
+  chains: they need the creation of processes and the system calls of IPC,
+  which krepi does not have yet.
 
 ## Not carried over
 

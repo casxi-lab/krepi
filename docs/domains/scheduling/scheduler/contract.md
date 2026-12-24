@@ -63,9 +63,8 @@ that these rules serve, with its evidence, is in the
   have not used.
 - **External deadline.** The earliest deadline of the waits of the CPU that
   have not settled, which the composer takes from `waits::first_deadline`
-  (planned) of the
-  [waits](../../ipc-waits/waits/contract.md#deadlines-and-sleep) component
-  and passes to `choose`; none when no such wait has a deadline.
+  of the [waits](../../ipc-waits/waits/contract.md#deadlines-and-sleep)
+  component and passes to `choose`; none when no such wait has a deadline.
 - **Reschedule flag.** A field of the scheduler record that asks the
   composer of the return to stop the current dispatch
   ([Preemption](#preemption)).

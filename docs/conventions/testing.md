@@ -765,7 +765,7 @@ the limit of one run in seconds from 1 to 600, and optionally an `image`
 that it boots in place of its suite's. No case is both smoke and slow, and
 names are unique and made of lowercase letters, digits and hyphens. A case
 of a kernel image is a case of the QEMU boot suite, with its name, image
-and runs and the window of that suite, 20 s, as its `timeout`, and a suite
+and runs and the window of that suite, 13 s, as its `timeout`, and a suite
 with such a case lists the cases of the QEMU boot suite in their order and
 no other case. The suite `test-elf` boots the test image and lists no
 paths; its case `boot` is a smoke case of one run, and `repeat`, a slow
@@ -996,7 +996,7 @@ fails unless it lists the GNU build-id note without a warning, which the
 tool gives, still with status 0, for a note section aligned to more than 4
 or 8 bytes. The cases run in order, each run in a new QEMU process with
 the command line of `cargo xtask qemu` and the host clock, with a window
-of 20 s and a limit of 4,096 bytes of serial output, the QEMU virt values
+of 13 s and a limit of 4,096 bytes of serial output, the QEMU virt values
 of the suite. No image stops by itself, so each run ends at its window.
 
 The case `cold-boot-echo` runs the default image three times; once the
@@ -1363,8 +1363,21 @@ the dispatch that it stops, and the contract charges it in full, so a
 thread may lack credit in the next period and a period may leave no idle
 CPU: the image judges a whole period when the model gives each thread
 credit at its first `choose` and the CPU is idle in it, and it ends at the
-latest 100 whole periods after the period of its first start. Its five
-self-checks:
+latest 100 whole periods after the period of its first start.
+
+After the periods and before its self-checks, the image makes one call of the
+[ipc](../domains/ipc-waits/ipc/contract.md) component at EL1, through the test
+composition `ipc_rig` of the core; no thread returns to EL0 for it.
+`ipc_rig::create` gives the control thread, the server, and the interactive
+thread, the client, a process each, which are not those of the program, and an
+endpoint. `scheduling_rig::choose` makes each of them the running thread before
+its operation, and the results stay in saved contexts of the composition. The
+server receives and waits; the client calls, and the server gets the call at
+once; the server replies, and replies again. The image reads no counter for
+these times: it takes the first start of a period after the last transition at
+which the model gives each of the three threads its whole budget, and the
+receive, the call and the two replies follow by 1, 2 and 4 hundredths of a
+period. The seven self-checks of the image:
 
 - `per-cpu`: a call of `enter_masked` within a lend of the record gives
   none, and every other lend gives the record;
@@ -1387,17 +1400,30 @@ self-checks:
   and the interactive and the background thread each run after it (bit 1);
   and the image judged at least four periods (bit 2);
 - `stack-depth`: the boot stack held at most 48 KiB. The cold entry clears
-  the whole stack, so after the periods the lowest word of the stack that
+  the whole stack, so after the call the lowest word of the stack that
   is not zero marks the deepest point that a frame wrote since the boot,
   on the path from `kernel_main` through the boot wiring or on the paths
-  from the exception vectors through the composition. The record of the
-  CPU is written on an init stack of its own, which the check does not
-  measure.
+  from the exception vectors through the compositions. The record of the
+  CPU is written on an init stack of its own, and the state of the call is
+  in statics of the image; the check measures neither;
+- `ipc-round-trip`: `choose` gives the server, the client and the server
+  (bit 0); the receive waits (bit 1); the server gets success, the handle of
+  the reply capability in its slot, the badge of the client, the two words of
+  the call and no transferred capability (bit 2); the client gets success and
+  the two words of the reply (bit 3); and the second reply is refused with
+  `NoCapability` (bit 4);
+- `ipc-loan`: after the call the server runs on the context of the client, one
+  loan deep, with the budget of the client less the time to its call (bit 0);
+  after the reply it is back on its own, whose budget has paid for the time to
+  the receive alone, while that of the client has paid for the time from the
+  receive to the reply (bit 1).
 
-A thread of a higher class that becomes ready by a call, which no spinning
-thread makes, is left to the host tests of the scheduler. The case passes
-when the run holds the start record, the five self-checks with no failure
-and `CASXI_RESUMED`, 336 bytes.
+Every bit of these two fails when an operation that is to pass is refused. The
+preemption of a running thread by one of a higher class that a call makes ready
+is left to the host tests of the scheduler: the spinning threads make no call,
+and the caller of the image's one call blocks. The case passes when the run
+holds the start record, the seven self-checks with no failure and
+`CASXI_RESUMED`, 452 bytes.
 
 The EL0 test harness is the crate `krepi-harness` in `user/harness`, whose
 binaries are the root programs of the test images. Each is built for
