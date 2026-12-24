@@ -8,8 +8,9 @@ public import Krepi.Spec.Dispatch.Syscall
 The rules 1 to 5 that the contract states for `syscall`
 (`docs/domains/runtime-sdk/dispatch/contract.md`, `Rejection`, The rules of the
 dispatch function), each a proposition that a theorem below
-`Krepi.Proofs.Dispatch` proves, for every operation type and every well-formed
-table, the premise that the ABI inventory gives for the table of every image:
+`Krepi.Proofs.Dispatch` proves, for every operation type and every table; the
+rules 4 and 5, which name one row, take a well-formed table, the premise that
+the ABI inventory gives for the table of every image:
 
 1. `ImmediateRefused`: an immediate other than 0;
 2. `VersionRefused`: with the immediate 0, a version other than `VERSION`, 1;
@@ -37,20 +38,21 @@ open Krepi.Spec.Dispatch
 /-- Rule 1: an immediate other than 0 gives `UNSUPPORTED_OPERATION`, whatever the
 registers hold. -/
 def ImmediateRefused : Prop :=
-  ∀ (α : Type) (t : Table α) (immediate : UInt16) (r : Registers), t.WellFormed →
+  ∀ (α : Type) (t : Table α) (immediate : UInt16) (r : Registers),
     immediate ≠ 0 → syscall t immediate r = .error .unsupportedOperation
 
 /-- Rule 2: with the immediate 0, an `x7` other than 1 gives
 `UNSUPPORTED_VERSION`, whatever the other registers hold. -/
 def VersionRefused : Prop :=
-  ∀ (α : Type) (t : Table α) (r : Registers), t.WellFormed →
+  ∀ (α : Type) (t : Table α) (r : Registers),
     r.x7 ≠ 1 → syscall t 0 r = .error .unsupportedVersion
 
 /-- Rule 3: with the immediate 0 and the version 1, an `x8` above `0xFFFF`, the
 number 0, and a number that no row of the version 1 has give
-`UNSUPPORTED_OPERATION`, whatever the other registers hold. -/
+`UNSUPPORTED_OPERATION`, whatever the other registers hold; the first two also in a
+table that has a row with such a number. -/
 def NumberRefused : Prop :=
-  ∀ (α : Type) (t : Table α) (r : Registers), t.WellFormed → r.x7 = 1 →
+  ∀ (α : Type) (t : Table α) (r : Registers), r.x7 = 1 →
     (0xFFFF < r.x8 ∨ r.x8 = 0 ∨ ∀ row ∈ t, row.version = 1 → row.number ≠ r.x8) →
     syscall t 0 r = .error .unsupportedOperation
 

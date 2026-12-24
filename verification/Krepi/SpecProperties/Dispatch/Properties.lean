@@ -85,7 +85,7 @@ def HoldsResults (c : Context) (status : UInt64) (rs : List UInt64) : Prop :=
 - every end keeps every field but `x0` to `x5` and `elr`, and all but execution
   again keep `elr`;
 - when `validate` passes the saved context, a success leaves `OK` in `x0`, its
-  results, at most five, from `x1` on and 0 after them, and a failure its status in
+  first five results from `x1` on and 0 after them, and a failure its status in
   `x0` and 0 in `x1` to `x5`; when `validate` refuses it, both leave it as it was;
 - a block and no return leave it as it was;
 - execution again moves `elr` back by 4 and keeps `x0` to `x5` as well, so the
@@ -94,8 +94,7 @@ def ResultsKeepOthers : Prop :=
   ∀ (ok : UInt64) (b : Bounds) (c : Context),
     (∀ e : Ending, KeepsOthers c (e.apply ok b c) ∧ (e ≠ .again → (e.apply ok b c).elr = c.elr)) ∧
       (c.validate b = .ok () →
-        (∀ rs : List UInt64, rs.length ≤ 5 →
-            HoldsResults ((Ending.success rs).apply ok b c) ok rs) ∧
+        (∀ rs : List UInt64, HoldsResults ((Ending.success rs).apply ok b c) ok rs) ∧
           ∀ status, HoldsResults ((Ending.failure status).apply ok b c) status []) ∧
       (∀ err, c.validate b = .error err →
         (∀ rs, (Ending.success rs).apply ok b c = c) ∧
