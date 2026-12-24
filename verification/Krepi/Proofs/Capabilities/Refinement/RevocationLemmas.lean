@@ -15,16 +15,13 @@ import Krepi.Proofs.Capabilities.Refinement.TeardownSpecLemmas
 /-!
 # Capabilities: the revocation and the teardown
 
-`Tables::step`, which makes the deletions of a plan, and the two operations
-that call it, with the rest of `revocation.rs`.
-
-- `settle_eq` and `step_eq` give the end of a step and the step on every path:
-  the deletions of the four places, each with the error of the one before it,
-  the stage of the key of the step and the mark of the target.
+- `settle_eq` and `step_eq` give the end of a step and `Tables::step` on every
+  path: the deletions of the four places, each with the error of the one
+  before it, the stage of the key of the step and the mark of the target.
 - `tables_step_spec`: in a run, the deletions of a plan that `Deletes` follows
   on the state all succeed, and the mark of the target changes after them.
-- `revoke_plan_spec` and `teardown_plan_spec` give the plans of the two calls.
-- `tables_revoke_spec` proves `TablesRevoke` and `tables_teardown_step_spec`
+- `revoke_plan_spec` and `teardown_plan_spec` give the plans of the two calls,
+  `tables_revoke_spec` proves `TablesRevoke`, and `tables_teardown_step_spec`
   proves `TablesTeardownStep`.
 -/
 
@@ -63,9 +60,9 @@ def settleIn (deleted : Checked Unit) (staged : core.result.Result Unit objects.
     (mapOk (fun _ => b.complete) (writeMark ws b.target b.mark).1,
       (writeMark ws b.target b.mark).2)
 
-theorem settle_eq (deleted : Checked Unit)
-    (staged : core.result.Result Unit objects.ObjectError) :
-    capabilities.revocation.settle ws plan deleted staged = ok (settleIn plan ws deleted staged) := by
+theorem settle_eq (deleted : Checked Unit) (staged : core.result.Result Unit objects.ObjectError) :
+    capabilities.revocation.settle ws plan deleted staged =
+      ok (settleIn plan ws deleted staged) := by
   unfold capabilities.revocation.settle settleIn
   rcases deleted with _ | _ <;> rcases plan with b | _ <;> rcases staged with _ | _ <;>
     simp only [branch_ok, branch_err, from_residual_err, bind_ok, carried_eq, carriedIn, remark_eq]
@@ -136,9 +133,8 @@ theorem run_deletions (hU : Usize64) (hr : RoomFor ws₀ K) (hk : keyOf k ∈ K)
     obtain ⟨ws₁, e₁, h₁⟩ := delete_none hU h hr hL hk hw (d := deletionAt b i)
       ((congrArg (·.1.isNone) hi).trans hn)
     obtain ⟨T', ws', L', e, h', hi⟩ := ih hl hw hq (List.forall_mem_cons.2 ⟨hk, hL⟩) h₁
-    refine ⟨T', ws', L', ?_, h', fun q => (hi q).trans ?_⟩
-    · rw [← e, deletionsIn, deletionIn, mapOk, e₁, bind_ok]
-    · rw [List.mem_cons]; tauto
+    exact ⟨T', ws', L', by rw [← e, deletionsIn, deletionIn, mapOk, e₁, bind_ok], h',
+      fun q => (hi q).trans (by rw [List.mem_cons]; tauto)⟩
   | @delete s s₁ u q a e ds ks hl₁ _ hR ha hs _ ih =>
     intro l T ws L hl _ hq hL h
     obtain ⟨i, l, rfl, hi, hl⟩ := List.map_eq_cons_iff.1 hl
@@ -150,9 +146,8 @@ theorem run_deletions (hU : Usize64) (hr : RoomFor ws₀ K) (hk : keyOf k ∈ K)
       (List.forall_mem_append.2 ⟨List.forall_mem_map.2 hq₁, fun _ => id⟩)
     obtain ⟨T', ws', L', e, h', hi⟩ := ih hl (remove_keeps hR hs).wf hq₂
       (List.forall_mem_append.2 ⟨List.forall_mem_map.2 fun x hx => hM _ (hq₁ x hx), hL⟩) h₁
-    refine ⟨T', ws', L', ?_, h', fun q => (hi q).trans ?_⟩
-    · rw [← e, deletionsIn, deletionIn, mapOk, e₁, bind_ok]
-    · rw [List.map_append, List.mem_append, List.mem_append]; tauto
+    exact ⟨T', ws', L', by rw [← e, deletionsIn, deletionIn, mapOk, e₁, bind_ok], h',
+      fun q => (hi q).trans (by rw [List.map_append, List.mem_append, List.mem_append]; tauto)⟩
 
 /-- **`Tables::step`** for a plan whose deletions `Deletes` follows on the
 state: they all succeed, and the mark of the target, which is live after them,
@@ -172,8 +167,7 @@ theorem tables_step_spec (hU : Usize64) (h : Run t ws₀ [] [] T ws s)
   have hM : ∀ q ∈ ks, itemKey q ∈ keys.map itemKey := fun q hq => by
     rw [hks]; split
     exacts [List.mem_map_of_mem hq, List.mem_cons_of_mem _ (List.mem_map_of_mem hq)]
-  have hs : ∀ q ∈ keys.map itemKey, q ∈ stagedKeys process.val keys :=
-    List.forall_mem_map.2 fun _ => mem_stagedKeys
+  have hs := List.forall_mem_map.2 fun q (h : q ∈ keys) => mem_stagedKeys (p := process.val) h
   have hK : ∀ q, q ∈ stagedKeys process.val keys ↔ q = keyOf k ∨ q ∈ ks.map itemKey := by
     cases hn : r.isNone <;> rw [hn] at hks vk <;>
       simp only [Bool.false_eq_true, ↓reduceIte] at hks vk <;> subst hks
@@ -195,7 +189,8 @@ theorem tables_step_spec (hU : Usize64) (h : Run t ws₀ [] [] T ws s)
     ((h4 _ b.deletions.property).trans hv.deletions) hw hM (List.forall_mem_nil _)
     (run_congr h (fun _ => Iff.rfl) (List.forall_mem_nil _))
   simp only [List.not_mem_nil, or_false, ← hK] at hL
-  obtain ⟨ws₂, e₂, h₂⟩ := run_stage hU h₁ hr (fun q hq => (hL q).1 (.inr hq)) ((hL _).1 (.inl rfl))
+  obtain ⟨ws₂, e₂, h₂⟩ := run_stage hU h₁ hr (fun q hq => (hL q).1 (.inr hq))
+    ((hL _).1 (.inl rfl))
   replace h₂ := run_congr h₂ (fun q => List.mem_cons.trans (hL q)) fun _ => id
   obtain ⟨ws₃, e₃, h₃⟩ := run_remark h₂ b.mark (hv.target ▸ hl) (by
     rw [keyOf_entryKey, hv.target]
@@ -204,23 +199,21 @@ theorem tables_step_spec (hU : Usize64) (h : Run t ws₀ [] [] T ws s)
       exact .inr ⟨hs _ hm, hm⟩
     · exact .inl rfl)
   rw [hv.target, hv.mark] at h₃
-  exact ⟨T', ws₃, by
-    simp only [step_eq t _ k T ws hk, stepIn, e₁, bind_ok, e₂, settleIn, e₃, mapOk, hv.complete], h₃⟩
+  exact ⟨T', ws₃, by simp only [step_eq t _ k T ws hk, stepIn, e₁, bind_ok, e₂, settleIn, e₃,
+    mapOk, hv.complete], h₃⟩
 
+/-- After an error each place that is left stages the key of the step alone. -/
 theorem run_deletions_err (hU : Usize64) (hr : RoomFor ws₀ K) (hk : keyOf k ∈ K)
     (hw : s.objects.WellFormed) (plan : Checked Batch) (a : capabilities.CapabilityError) :
     ∀ (l : List Nat) {ws : objects.WriteSet} {L : List Krepi.Spec.Objects.Key},
-      (∀ q ∈ L, q ∈ K) → Run t ws₀ L M T ws s →
+      (∀ q ∈ L, q = keyOf k) → Run t ws₀ L M T ws s →
       ∃ ws' L', deletionsIn t plan k l (.Err a) T ws = ok (.Err a, T, ws') ∧
-        Run t ws₀ L' M T ws' s ∧ ∀ q, q = keyOf k ∨ q ∈ L' ↔ q = keyOf k ∨ q ∈ L
-  | [], ws, L, _, h => ⟨ws, L, rfl, h, fun _ => Iff.rfl⟩
+        Run t ws₀ L' M T ws' s ∧ ∀ q ∈ L', q = keyOf k
+  | [], ws, L, hL, h => ⟨ws, L, rfl, h, hL⟩
   | i :: l, ws, L, hL, h => by
-    obtain ⟨ws₁, e₁, h₁⟩ := delete_err hU h hr hL hk hw a
-    obtain ⟨ws', L', e, h', hi⟩ := run_deletions_err hU hr hk hw plan a l
-      (List.forall_mem_cons.2 ⟨hk, hL⟩) h₁
-    refine ⟨ws', L', ?_, h', fun q => (hi q).trans ?_⟩
-    · rw [← e, deletionsIn, deletionIn, e₁, bind_ok]
-    · rw [List.mem_cons, ← or_assoc, or_self]
+    obtain ⟨ws₁, e₁, h₁⟩ := delete_err hU h hr (fun q hq => hL q hq ▸ hk) hk hw a
+    rw [deletionsIn, deletionIn, e₁, bind_ok]
+    exact run_deletions_err hU hr hk hw plan a l (List.forall_mem_cons.2 ⟨rfl, hL⟩) h₁
 
 /-- `Tables::step` for a refused call gives its error and stages the process slot alone. -/
 theorem tables_step_err (hU : Usize64) (h : Run t ws₀ [] [] T ws s) (hr : RoomFor ws₀ K)
@@ -232,9 +225,8 @@ theorem tables_step_err (hU : Usize64) (h : Run t ws₀ [] [] T ws s) (hr : Room
   rw [← show keyOf k = .slot .process process.val from vk] at hp ⊢
   obtain ⟨ws₁, L, e₁, h₁, hL⟩ := run_deletions_err hU hr hp hw (.Err a) a [0, 1, 2, 3]
     (List.forall_mem_nil _) h
-  simp only [List.not_mem_nil, or_false] at hL
-  obtain ⟨ws₂, e₂, h₂⟩ := run_stage hU h₁ hr (fun q hq => (hL q).1 (.inr hq) ▸ hp) hp
-  refine ⟨ws₂, ?_, run_congr h₂ (fun q => List.mem_cons.trans ((hL q).trans
+  obtain ⟨ws₂, e₂, h₂⟩ := run_stage hU h₁ hr (fun q hq => hL q hq ▸ hp) hp
+  refine ⟨ws₂, ?_, run_congr h₂ (fun q => List.mem_cons.trans ((or_iff_left_of_imp (hL q)).trans
     List.mem_singleton.symm)) fun _ => id⟩
   rw [step_eq t _ k T ws hk, stepIn, show deletionsIn t (.Err a) k [0, 1, 2, 3] (.Ok ()) T ws =
     deletionsIn t (.Err a) k [0, 1, 2, 3] (.Err a) T ws from rfl, e₁]
@@ -252,9 +244,8 @@ theorem run_revokeStep (hU : Usize64) (h : Run t ws₀ [] [] T ws s) (hw : s.Wel
         ∃ T' ws', capabilities.Tables.step T t ws (.Ok b) process = ok (.Ok c, T', ws') ∧
           Run t ws₀ (stagedKeys process.val keys) (keys.map itemKey) T' ws' v) := by
   obtain ⟨u, ks, hD, hrm, hc, hlu, -⟩ := revoke_step hw hh ho hl 4
-  have hk := revokeStepKeyed_of_removeLeaves hrm
   have hne := revoke_isNone_false hl
-  rw [hk]
+  rw [revokeStepKeyed_of_removeLeaves hrm]
   cases hn : (stepPlan s r).2.start.isNone <;> rw [hn] at hv <;>
     rw [show u.hasChild r = !(stepPlan s r).2.start.isNone by rw [hc, Bool.not_not], hn]
   · simp only [Bool.false_eq_true, ↓reduceIte] at hv
@@ -277,6 +268,14 @@ section Plans
 variable (hU : Usize64) {st : capabilities.reads.Stored} {ws : objects.WriteSet} {s : State}
   (h : Reads st ws s)
 
+/-- The target that a step of a teardown finds is live. -/
+theorem pending_live (hw : s.WellFormed) {o : Krepi.Spec.Objects.ObjectRef} {n i : Nat}
+    (hi : s.pendingTarget? o n = some i) :
+    s.live (refAt o i (s.view o i).generation) = true := by
+  have hu := List.find?_some hi
+  simp only [Bool.and_eq_true, beq_iff_eq] at hu
+  exact (TeardownLemmas.view_live hw (teardown_view hw (by rw [Entry.filled, hu.1])).1 hu.1).2
+
 include hU h
 
 /-- `revocation::revoke`: the error of the lookup; for a marked target the plan
@@ -297,8 +296,8 @@ theorem revoke_plan_spec (caller : objects.ObjectRef) (handle : capabilities.Han
   rw [hx, bind_ok]
   cases x with
   | Err a =>
-    rw [agrees_err_iff.mp vx]
-    simp only [branch_err, from_residual_err, bind_ok, spec_ok]; exact rfl
+    simp only [agrees_err_iff.mp vx, branch_err, from_residual_err, bind_ok]
+    exact spec_of_eq rfl rfl
   | Ok m =>
     obtain ⟨⟨i, e⟩, hz, -, hm⟩ := agrees_ok_iff.mp vx
     have ht := handleRef_of_resolve hz
@@ -336,8 +335,7 @@ theorem teardown_plan_spec (hw : s.WellFormed) (o : objects.ObjectRef) (next : U
   · exact spec_of_eq rfl rfl
   have hf : (UScalar.cast .U32 next).val = next.val := by
     rw [UScalar.cast_val_eq]
-    exact Nat.mod_eq_of_lt (Nat.lt_trans (Nat.lt_of_lt_of_le (Nat.lt_of_not_le hn) (slots_le hw))
-      (by decide))
+    exact Nat.mod_eq_of_lt (show next.val < 2 ^ 32 by have := slots_le hw; omega)
   have hf' : (UScalar.cast .U32 next).val < s.slots := hf ▸ Nat.lt_of_not_le hn
   obtain ⟨q, hq, vq⟩ := spec_iff.mp (pending_target_spec hU h hw o hf')
   rw [hf] at vq
@@ -352,12 +350,10 @@ theorem teardown_plan_spec (hw : s.WellFormed) (o : objects.ObjectRef) (next : U
   | some i =>
     rw [hp] at vq
     replace vq : entryRefOf q = refAt (refOf o) i (s.view (refOf o) i).generation := vq
-    have hu := List.find?_some hp
-    simp only [Bool.and_eq_true, beq_iff_eq] at hu
-    have hl := (TeardownLemmas.view_live hw (teardown_view hw (by rw [Entry.filled, hu.1])).1 hu.1).2
     obtain ⟨b, hb, vb⟩ := spec_iff.mp (step_spec hU h q)
     rw [vq] at vb
-    simp only [vq, revoke_isNone_false hl, hb, bind_ok, Bool.false_eq_true, ↓reduceIte]
+    simp only [vq, revoke_isNone_false (pending_live hw hp), hb, bind_ok,
+      Bool.false_eq_true, ↓reduceIte]
     exact spec_of_eq rfl ⟨vb.deletions, vb.target, vb.mark, rfl⟩
 
 end Plans
@@ -380,29 +376,23 @@ theorem tables_revoke_spec : TablesRevoke := by
   cases hz : s.resolveHandle (refOf caller) (word64 handle) .revoke with
   | error y =>
     rw [hz] at vp
-    cases plan with
-    | Ok _ => exact vp.elim
-    | Err a =>
-      obtain ⟨ws', he, h'⟩ := tables_step_err hU h hr
-        (process_mem_staged (.inl (by rw [hks, State.revokeKeys, hz]))) ho a
-      rw [show s.revoke (refOf caller) (word64 handle) = .error y by rw [State.revoke, hz]; rfl]
-      exact spec_of_eq (hE he) (wrote_err vp (fun o ho => resolveHandle_error o (ho ▸ hz)) h')
+    rcases plan with _ | a
+    · exact vp.elim
+    obtain ⟨ws', he, h'⟩ := tables_step_err hU h hr
+      (process_mem_staged (.inl (by rw [hks, State.revokeKeys, hz]))) ho a
+    rw [State.revoke, hz]
+    exact spec_of_eq (hE he) (wrote_err vp (fun o ho => resolveHandle_error o (ho ▸ hz)) h')
   | ok z =>
     obtain ⟨i, e⟩ := z
     rw [hz] at vp
-    cases plan with
-    | Err _ => exact vp.elim
-    | Ok b =>
+    rcases plan with b | _
+    swap
+    · exact vp.elim
     obtain ⟨-, hl, -⟩ := CloseLemmas.target_ok hw hz
     rw [agrees_ok_ok] at vp
-    simp only at vp
-    rw [show s.revoke (refOf caller) (word64 handle) =
-      let r := refAt (refOf caller) i e.generation
-      if e.revocation == .removing then s.revokeStep r
-      else if s.hasChild r then .ok (s.update r ({ · with revocation := .removing }), .again)
-      else .ok (s, .complete) by rw [State.revoke, hz]; rfl]
+    rw [State.revoke, hz, exc_ok_bind]
     rw [State.revokeKeys, hz] at hks
-    simp only at hks ⊢
+    simp only [exc_pure] at vp hks ⊢
     generalize refAt (refOf caller) i e.generation = r at vp hks hl ⊢
     cases hm : e.revocation == .removing <;> rw [hm] at vp hks <;>
       simp only [Bool.false_eq_true, ↓reduceIte] at vp hks ⊢
@@ -461,58 +451,39 @@ theorem tables_teardown_step_spec : TablesTeardownStep := by
     unfold capabilities.Tables.teardown_step
     simp only [entries_eq, stored_eq, hp, he, bind_ok, uncurry_apply_pair,
       progress_eq y T.slots next hy]
-  rw [State.teardownStep]
-  rw [State.teardownKeys] at hks
-  by_cases hn : s.slots ≤ next.val <;> simp only [hn, ↓reduceIte] at vp
-  · have hk : s.teardownStepKeyed (refOf process) (word64 next) = .error .invalidSlot := by
-      unfold State.teardownStepKeyed
-      rw [word64_toNat]
-      simp only [hn, ↓reduceIte]; rfl
-    rw [hk] at hks ⊢
-    cases plan with
-    | Ok _ => exact vp.elim
-    | Err a =>
-      obtain ⟨ws', he, h'⟩ := tables_step_err hU h hr (process_mem_staged (.inl hks)) ho a
-      exact spec_of_eq (hE he nofun) (wrote_err vp nofun h')
-  cases plan with
-  | Err _ => exact vp.elim
-  | Ok b =>
+  rw [State.teardownStep, State.teardownStepKeyed]
+  rw [State.teardownKeys, State.teardownStepKeyed] at hks
+  simp only [word64_toNat] at hks ⊢
+  by_cases hn : s.slots ≤ next.val <;> simp only [hn, ↓reduceIte] at vp hks ⊢
+  · rcases plan with _ | a
+    · exact vp.elim
+    obtain ⟨ws', he, h'⟩ := tables_step_err hU h hr (process_mem_staged (.inl hks)) ho a
+    exact spec_of_eq (hE he nofun) (wrote_err (y := .invalidSlot) vp nofun h')
+  rcases plan with b | _
+  swap
+  · exact vp.elim
   rw [agrees_ok_ok] at vp
   cases hi : s.pendingTarget? (refOf process) next.val with
   | some i =>
     rw [hi] at vp
-    have hu := List.find?_some hi
-    simp only [Bool.and_eq_true, beq_iff_eq] at hu
     obtain ⟨v, ks, hv, hs⟩ := run_revokeStep hU h (process := process.slot) hw hh ho
-      (TeardownLemmas.view_live hw (teardown_view hw (by rw [Entry.filled, hu.1])).1 hu.1).2 vp
-    have hk : s.teardownStepKeyed (refOf process) (word64 next) =
-        .ok (v, .next (word64 next), ks) := by
-      unfold State.teardownStepKeyed
-      rw [word64_toNat]
-      simp only [hn, ↓reduceIte, hi, hv]; rfl
-    rw [hk] at hks ⊢
-    obtain rfl : keys = ks := hks
+      (pending_live hw hi) vp
+    simp only [hi, hv, exc_ok_bind, exc_pure, Except.map] at hks ⊢
+    subst hks
     obtain ⟨T', ws', he, h'⟩ := hs hr
     exact spec_of_eq (hE he nofun) (wrote_ok (s := s) rfl h')
   | none =>
     rw [hi] at vp
     obtain ⟨u, ks, hD, hv⟩ := closeBatch_deletes ⟨hw, hh, ho, hcov, hown⟩ (refOf process) next.val
-    have hk : s.teardownStepKeyed (refOf process) (word64 next) = .ok (u,
-        if next.val + 4 < s.slots then .next (UInt64.ofNat (next.val + 4)) else .complete, ks) := by
-      unfold State.teardownStepKeyed
-      rw [word64_toNat]
-      simp only [hn, ↓reduceIte, hi, hv]; rfl
-    rw [hk] at hks ⊢
-    obtain rfl : keys = ks := hks
-    obtain ⟨T', ws', he, h'⟩ := tables_step_spec hU h hr ho vp hD (.inl rfl) rfl fun _ _ => by
-      have := record_mem_closeBatch _ hv
-      rwa [refOf_slot_toNat] at this
+    simp only [hi, hv, show REVOKE_BATCH = 4 from rfl, exc_ok_bind, exc_pure, Except.map] at hks ⊢
+    subst hks
+    obtain ⟨T', ws', he, h'⟩ := tables_step_spec hU h hr ho vp hD (.inl rfl) rfl
+      fun _ _ => refOf_slot_toNat process ▸ record_mem_closeBatch _ hv
     rw [update_of_not_live _ (not_live_none u)] at h'
     have h16 := slots_le hw
     refine spec_of_eq (hE he fun _ => by omega) (wrote_ok (s := s) ?_ h')
     rw [hT]
-    by_cases hs : next.val + 4 < s.slots <;> simp only [hs, ↓reduceIte]
-    · exact congrArg TeardownResult.next (word64_scalarOf _)
-    · rfl
+    by_cases hs : next.val + 4 < s.slots <;>
+      simp only [hs, ↓reduceIte, teardownResultOf, word64_scalarOf]
 
 end Krepi.Proofs.Capabilities.Refinement
