@@ -393,8 +393,11 @@ impl Replay {
             ("drain_step" | "drain", [e, now]) => {
                 let (endpoint, now) = (endpoint(e)?, whole(now)?);
                 let mut result = self.bench.drain_step(endpoint, now);
-                while name == "drain" && result == Ok(DrainResult::More) {
-                    result = self.bench.drain_step(endpoint, now);
+                // A thread waits once at most, so a longer drain does not end.
+                for _ in 0..PARTIES {
+                    if name == "drain" && result == Ok(DrainResult::More) {
+                        result = self.bench.drain_step(endpoint, now);
+                    }
                 }
                 match result {
                     Ok(DrainResult::More) => "more".to_string(),

@@ -8,8 +8,10 @@
 //! transfer; between two operations a wait expires, an endpoint is drained, a
 //! reply capability is closed, a notification is released, every capability to
 //! an endpoint is revoked or a process is destroyed and replaced. The ticks
-//! between them use the budgets up, so contexts run out and come back. In the
-//! runs that begin without a loan some threads are of the class background.
+//! between them use the budgets up, so contexts run out and come back. A run
+//! begins in the last 400,000 ticks of a period, so that a thread also runs
+//! across its end, on its own context or on one that it borrows. In the runs
+//! that begin without a loan some threads are of the class background.
 //!
 //! The reads of the walk of a call are not counted: they go through the
 //! functions that read the records, which hold no counter, and a counter would
@@ -31,6 +33,17 @@ const STEPS: usize = 160;
 
 /// The loans with which a run begins, by its seed.
 const LOANS: [usize; 4] = [0, 3, 7, 8];
+
+/// A step of a run by its number, which it prints when a check fails in it.
+struct Step(usize);
+
+impl Drop for Step {
+    fn drop(&mut self) {
+        if std::thread::panicking() {
+            std::println!("a check failed in the step {}", self.0);
+        }
+    }
+}
 
 /// A xorshift generator.
 struct Random(u64);
@@ -116,7 +129,7 @@ fn disturb(world: &mut World, random: &mut Random, now: u64) {
 
 #[test]
 fn random_operations_agree_with_the_model_after_every_write_back() {
-    let (mut seen, mut counts) = (BTreeSet::new(), [0; 11]);
+    let (mut seen, mut counts, mut crossed) = (BTreeSet::new(), [0; 11], [0; 2]);
     for seed in 1..=SEEDS {
         std::println!("the run of the seed {seed}");
         let loans = LOANS[seed as usize % LOANS.len()];
@@ -132,19 +145,30 @@ fn random_operations_agree_with_the_model_after_every_write_back() {
         let mut world = World::new(&threads);
         world.bind(0);
         let mut random = Random(seed.wrapping_mul(0x9e37_79b9_7f4a_7c15));
-        let mut now = 0;
+        let mut now = PERIOD - 1 - random.below(400_000);
         for at in 0..loans {
             world.lend(at, at + 1, 0, now);
         }
-        for _ in 0..STEPS {
+        if loans == 8 {
+            // A ninth loan, which the receive of the last thread refuses.
+            assert_eq!(world.call(8, 9, 0, now), BLOCKED);
+        }
+        for step in 0..STEPS {
+            let _step = Step(step);
             now += random.below(3_000);
             world.expire(now);
             if let Some(at) = world.next(now) {
+                let period = now / PERIOD;
                 now += random.below(6_000);
+                let borrows = world.context(at).1 > 0;
+                crossed[usize::from(borrows)] += now / PERIOD - period;
+                // The waits that end meanwhile end before the operation.
+                world.expire(now);
                 seen.insert(operate(&mut world, &mut random, at, now));
             } else {
                 // No thread can run before the next period.
                 now = (now / PERIOD + 1) * PERIOD;
+                world.expire(now);
             }
             disturb(&mut world, &mut random, now);
         }
@@ -174,4 +198,7 @@ fn random_operations_agree_with_the_model_after_every_write_back() {
     // The ends of calls with each number of loans from 0 to 8, and the two that
     // a receive refuses.
     assert!(counts.iter().all(|ends| *ends > 0), "{counts:?}");
+    // The operations before which a thread ran across a boundary, on its own
+    // context and on a borrowed one.
+    assert!(crossed.iter().all(|runs| *runs > 0), "{crossed:?}");
 }

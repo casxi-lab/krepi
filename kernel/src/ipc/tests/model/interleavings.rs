@@ -243,19 +243,22 @@ fn a_receive_takes_the_call_that_a_timeout_and_a_released_source_leave() {
     assert_eq!(world.source(server), Some((third, 1)));
 }
 
-/// A revocation of the capability of a delivered call: the caller is paused
-/// through that entry and gets its context back in the same write set, so the
-/// server goes on with its own budget, and its reply is refused.
+/// A pending revocation of the parent of the capability of a delivered call: the
+/// caller is paused through its own entry and gets its context back in the same
+/// write set, so the server goes on with its own budget, and its reply is
+/// refused.
 #[test]
 fn a_revocation_pauses_a_caller_that_has_its_context_back() {
     let mut world = World::of(2);
     let [caller, server] = [0, 1];
+    let (party, endpoint) = (world.threads[caller].party, world.places[server].object);
+    let all = Rights(SEND.0 | Rights::GRANT.0 | Rights::REVOKE.0);
+    let parent = (world.bench).grant(party, 14, ObjectKind::Endpoint, endpoint, all);
+    let send = (party, world.bench.derive((party, parent), 15, SEND, 0));
+    world.threads[caller].handles.push((server, SEND, send.1));
     world.lend(caller, server, 0, 5);
-    let send = (
-        world.threads[caller].party,
-        world.handle(caller, server, SEND),
-    );
     let entry = world.bench.found(send, SEND).entry;
+    world.bench.mark(party, parent);
     let revoked = world.settle(caller, SettleOutcome::Revoked(entry), 20);
     assert_eq!(revoked, SETTLED);
     assert_eq!((world.spent(caller), world.source(server)), (15, None));
@@ -294,24 +297,44 @@ fn a_server_waits_for_the_budget_of_its_caller() {
     assert_eq!(world.available(caller, 2_000_010), 50_000 - 10_010);
 }
 
-/// A caller whose budget was used up, and whose call ends in the next period,
-/// is ready with its new budget and preempts a thread of a lower class: the
-/// credit at the time of the end counts, not that of an earlier period.
+/// A thread whose budget was used up, and whose queued call, delivered call or
+/// receive ends in the next period, is ready with its new budget and preempts a
+/// thread of a lower class: the credit at the time of the end counts, not that
+/// of an earlier period. The flag shows it for these ends alone: a call blocks
+/// its caller after it has made the receiver ready, and a receive that has
+/// refused a call blocks or moves to the context of the next one, so what
+/// either leaves in the flag does not depend on the thread that it wakes.
 #[test]
-fn a_caller_that_wakes_with_a_new_budget_preempts_a_lower_class() {
+fn a_thread_that_wakes_with_a_new_budget_preempts_a_lower_class() {
     let lower = (Class::Background, 20_000);
-    let mut world = World::new(&[(Class::Interactive, 50_000), lower, lower]);
-    let [caller, server, other] = [0, 1, 2];
-    world.run(caller, 0);
-    world.lend(caller, server, 1_000_100, 50_000);
-    assert_eq!(world.available(caller, 50_000), 0);
-    // The server waits as well, so only the third thread can run.
-    assert_eq!(world.call(server, other, 0, 50_000), BLOCKED);
-    assert_eq!(world.next(1_000_000), Some(other));
-    assert!(!world.bench.reschedules(1_000_100));
-    assert_eq!(world.settle(caller, TIMEOUT, 1_000_100), SETTLED);
-    assert!(world.bench.reschedules(1_000_100));
-    assert_eq!(world.next(1_000_100), Some(caller));
+    let [waiter, server, other] = [0, 1, 2];
+    let waits = [
+        Wait::Queued(server),
+        Wait::Delivered(server),
+        Wait::Receiving(waiter),
+    ];
+    for wait in waits {
+        let mut world = World::new(&[(Class::Interactive, 50_000), lower, lower]);
+        world.run(waiter, 0);
+        let blocked = match wait {
+            Wait::Receiving(place) => world.receive(waiter, place, 1_000_100, 50_000),
+            _ => world.call(waiter, server, 1_000_100, 50_000),
+        };
+        assert_eq!(blocked, BLOCKED);
+        if wait == Wait::Delivered(server) {
+            world.receive(server, server, 0, 50_000).expect("a call");
+            // The server waits as well, so only the third thread can run.
+            assert_eq!(world.call(server, other, 0, 50_000), BLOCKED);
+        }
+        assert_eq!(world.threads[waiter].wait, wait);
+        assert_eq!(world.available(waiter, 50_000), 0);
+        let runs = world.next(1_000_000);
+        assert!(runs == Some(server) || runs == Some(other), "{runs:?}");
+        assert!(!world.bench.reschedules(1_000_100));
+        assert_eq!(world.settle(waiter, TIMEOUT, 1_000_100), SETTLED);
+        assert!(world.bench.reschedules(1_000_100));
+        assert_eq!(world.next(1_000_100), Some(waiter));
+    }
 }
 
 /// The destruction of a server that waits in a call of its own, with a served

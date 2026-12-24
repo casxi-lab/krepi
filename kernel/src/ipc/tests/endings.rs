@@ -22,7 +22,8 @@ enum Wait {
 /// Every outcome of every wait: its code with five zeros in the saved context
 /// and the thread ready, for a kill nothing and the thread not ready, and for a
 /// revocation the code and the thread paused. No thread holds the context of
-/// another afterwards, and every later event finds no wait.
+/// another afterwards, and every other event, at the same time already, finds no
+/// wait.
 #[test]
 fn a_wait_ends_once_with_the_result_of_its_outcome() {
     for wait in [Wait::Queued, Wait::Delivered, Wait::Receive] {
@@ -38,6 +39,7 @@ fn a_wait_ends_once_with_the_result_of_its_outcome() {
                 Wait::Receive => (server, RECEIVE),
                 _ => (client, SEND),
             };
+            let entry = bench.found(ended, rights).entry;
             bench.end_wait(end, ended, rights, 20);
             assert_eq!(bench.registers(ended.0), result, "{wait:?}");
             assert_eq!(bench.is_ready(ended.0), ready, "{wait:?} {result:?}");
@@ -49,16 +51,17 @@ fn a_wait_ends_once_with_the_result_of_its_outcome() {
             assert_eq!(bench.idle(server.0), Some(1), "{wait:?}");
             assert_eq!(bench.has_call(endpoint), Ok(false));
             let thread = ended.0.thread;
-            for outcome in [TIMEOUT, SettleOutcome::Cancelled] {
+            let revoked = SettleOutcome::Revoked(entry);
+            for outcome in [TIMEOUT, SettleOutcome::Cancelled, revoked] {
                 bench.keeps(Ok(SettleResult::None), |bench| {
-                    bench.stage_settle(thread, outcome, 30)
+                    bench.stage_settle(thread, outcome, 20)
                 });
             }
             bench.keeps(Ok(SettleResult::None), |bench| {
-                bench.stage_deleted(thread, 1, 30)
+                bench.stage_deleted(thread, 1, 20)
             });
             let drained = Ok(DrainResult::Drained(server.0.thread));
-            bench.keeps(drained, |bench| bench.stage_drain(endpoint, 30));
+            bench.keeps(drained, |bench| bench.stage_drain(endpoint, 20));
             // The endpoint has no receiver, so the next call joins its queue.
             let next = bench.client(endpoint, 6);
             assert_eq!(bench.call(next, [0, 0], 0, None, 40), BLOCKED);

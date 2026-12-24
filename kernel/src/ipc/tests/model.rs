@@ -1,7 +1,8 @@
 //! An independent model of the calls, the loans and the budgets beside the
 //! bench: each operation is made on both, its result is the one that the model
-//! gives, and after each write-back every field of the model is compared with
-//! what the kernel keeps.
+//! gives, and after each write-back the waits, the queues, the loans, the
+//! accounts and the results of the model are compared with what the kernel
+//! keeps. The words and the transfer of a call are compared at its delivery.
 //!
 //! Feature: krepi.kernel.ipc
 //!
@@ -15,6 +16,7 @@
 //! stops or its context changes, and so does the model.
 
 use super::*;
+use crate::waits::WaitKind;
 use std::vec;
 
 mod interleavings;
@@ -135,7 +137,7 @@ struct World {
     /// The thread that runs.
     running: Option<usize>,
     /// The ends of delivered calls by the number of the loans that each
-    /// withdrew.
+    /// withdrew in the model. The kernel counts none: its loans are compared.
     withdrawn: [usize; 9],
     /// The queued calls that a receive ended, since the source of the transfer
     /// was gone and since the loan would be too deep.
@@ -609,7 +611,8 @@ impl World {
     }
 
     /// Ends every wait whose deadline is not later than `now`, as the composer
-    /// of the expiries does before each operation.
+    /// of the expiries does before each operation, but in the order of the
+    /// threads and not of the deadlines.
     fn expire(&mut self, now: u64) {
         for at in 0..self.threads.len() {
             let Thread { wait, deadline, .. } = self.threads[at];
@@ -807,11 +810,12 @@ impl World {
         Some((owner.expect("a thread of the model"), depth))
     }
 
-    /// Compares every field of the model with what the kernel keeps after a
-    /// write-back, and checks what holds after every one: each context has one
-    /// holder that can run, each thread one call at most, the calls have no
-    /// cycle, no capability is reserved and no thread waits on an endpoint
-    /// without a capability.
+    /// Compares the model with what the kernel keeps after a write-back, but
+    /// for the handles, the words and the transfers, which the operations
+    /// compare where they use them. It also checks what holds after every one:
+    /// each context has one holder that can run, each thread one call at most,
+    /// the calls have no cycle, no capability is reserved and no thread waits
+    /// on an endpoint without a capability.
     fn check(&mut self) {
         let boundaries = self.charged / PERIOD;
         let settled = |(spent, stamp): (u64, u64), budget: u64| {
@@ -832,14 +836,23 @@ impl World {
             let spent = settled(kept.spent, thread.budget);
             assert_eq!(spent, thread.spent, "the spent of {at}");
             let record = copies::reply_of(&self.bench.ipc, &self.bench.copies, thread.party.thread);
-            let (call, receives) = match thread.wait {
-                Wait::None => (CallState::None, false),
-                Wait::Queued(_) => (CallState::Queued, false),
-                Wait::Delivered(_) => (CallState::Delivered, false),
-                Wait::Receiving(_) => (CallState::None, true),
+            let (call, kind, on) = match thread.wait {
+                Wait::None => (CallState::None, WaitKind::None, None),
+                Wait::Queued(on) => (CallState::Queued, WaitKind::Call, Some(on)),
+                Wait::Delivered(on) => (CallState::Delivered, WaitKind::Call, Some(on)),
+                Wait::Receiving(on) => (CallState::None, WaitKind::Receive, Some(on)),
             };
             assert_eq!(record.call, call, "the call of {at}");
-            assert_eq!(record.receive.is_some(), receives, "the receive of {at}");
+            let receive = (kind == WaitKind::Receive).then_some(Receiver {
+                party: thread.party,
+                reply: REPLY,
+                transfer: RECEIVED,
+            });
+            assert_eq!(record.receive, receive, "the receive of {at}");
+            let wait = (self.bench.waits).waiting(&self.bench.w_copies, thread.party.thread);
+            assert_eq!(wait.kind, kind, "the kind of the wait of {at}");
+            let on = on.map(|on| self.places[on].object);
+            assert!(on.is_none() || wait.source == on, "the endpoint of {at}");
             assert_eq!(record.generation, thread.replies, "the replies of {at}");
             assert_eq!(record.serving, self.served(at).map(slot), "served by {at}");
             edges.extend(record.serving.map(|caller| (caller, slot(at))));
@@ -852,11 +865,10 @@ impl World {
             let results = self.bench.registers(thread.party);
             assert_eq!(results, thread.results, "the results of {at}");
         }
-        for place in self
-            .places
-            .iter()
-            .filter(|place| !self.threads[place.bound].reaped)
-        {
+        for (number, place) in self.places.iter().enumerate() {
+            if self.threads[place.bound].reaped {
+                continue;
+            }
             let (bench, object) = (&self.bench, place.object);
             let record = copies::endpoint_of(&bench.ipc, &bench.copies, object);
             let queue = bench.queue(&record);
@@ -867,9 +879,14 @@ impl World {
                     .eq(place.queue.iter().map(|at| slot(*at)))
             );
             assert_eq!(record.last, queue.last().copied());
+            let receives = self.threads[place.bound].wait == Wait::Receiving(number);
+            let receiver = receives.then_some(slot(place.bound));
+            assert_eq!(record.receiver, receiver, "the receiver of {number}");
             edges.extend(queue.iter().map(|caller| (*caller, slot(place.bound))));
             if bench.table.capability_count(Pool::Endpoint, object.slot) == Some(0) {
-                assert_eq!((queue.len(), record.receiver), (0, None), "no capability");
+                let on = [Wait::Queued, Wait::Delivered, Wait::Receiving].map(|on| on(number));
+                let waits = self.threads.iter().any(|thread| on.contains(&thread.wait));
+                assert!(!waits, "a wait on {number} without a capability");
             }
         }
         let next = |at: &u32| edges.iter().find(|edge| edge.0 == *at).map(|edge| edge.1);
