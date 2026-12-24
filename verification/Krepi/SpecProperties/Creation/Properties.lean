@@ -278,8 +278,8 @@ all of this holds of the state in which it runs, whatever held when the creation
   rights of the grant whose copy is at most 16 deep;
 - the staged plan has an RX segment that holds the entry, a multiple of 4, and its private pages are
   within `image_private_pages`, within their share and free;
-- the two slots of the creator's table can be filled, and the record of the creator has each share
-  left, that of child processes with the child itself;
+- the two slots of the creator's table can be filled, and each share, that of child processes with
+  the child itself, is within the limit of the creator together with what it uses;
 - an ordinary process slot and thread slot are free, and an ASID below its last generation. -/
 def CommitRechecks : Prop :=
   ∀ (s : State) decode creator thread (a : CommitArguments) now,
@@ -288,7 +288,8 @@ def CommitRechecks : Prop :=
       let own := c.ledger.state.recordAt thread.slot.toNat
       let free (q : Pool) := ∃ i < c.table.capacity q - c.table.reserve q,
         (c.table.slot? q i).any (·.isFree) = true
-      let left (i : Item) := let q := quotaOf c creator i; q.limit.toNat - q.ordinary.toNat
+      let within (i : Item) (n : Nat) :=
+        (quotaOf c creator i).ordinary.toNat + n ≤ (quotaOf c creator i).limit.toNat
       ((s.spawnCommit decode creator thread a now false).isOk ↔
         a.classAndCeiling.toNat < 65536 ∧
         (∃ k ∈ decode (UInt64.ofNat (a.classAndCeiling.toNat % 256)),
@@ -307,11 +308,11 @@ def CommitRechecks : Prop :=
           pages ≤ s.limits.imagePrivatePages.toNat ∧ pages ≤ r.shares.loadedPages.toNat ∧
           pages ≤ c.freeFrames ∧
           Vacant c creator r.processSlot.toNat ∧ Vacant c creator r.threadSlot.toNat ∧
-          r.shares.childProcesses.toNat < left .childProcesses ∧
-          r.shares.endpoints.toNat ≤ left .endpoints ∧
-          r.shares.notifications.toNat ≤ left .notifications ∧
-          r.shares.committedPages.toNat ≤ left .committedPages ∧
-          r.shares.loadedPages.toNat ≤ left .loadedPages) ∧
+          within .childProcesses (r.shares.childProcesses.toNat + 1) ∧
+          within .endpoints r.shares.endpoints.toNat ∧
+          within .notifications r.shares.notifications.toNat ∧
+          within .committedPages r.shares.committedPages.toNat ∧
+          within .loadedPages r.shares.loadedPages.toNat) ∧
         free .process ∧ free .thread ∧
         ∃ x ∈ c.asids, x.held = false ∧ x.generation.toNat < 2 ^ 64 - 1)
 

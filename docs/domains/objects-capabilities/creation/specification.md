@@ -566,9 +566,10 @@ generation $g$ and the slot $s$.
   the rights of its grant, whose copy is at most 16 deep; a staged creation
   with an RX segment that holds the entry, a multiple of 4; its private pages
   within the limit of the loading part, within their share and free; the two
-  slots of the creator's table; the five shares; and a free process slot,
-  thread slot and ASID. So nothing that held when the creation was staged
-  decides, and after its checks a commit does not fail.
+  slots of the creator's table; the five shares, each together with what the
+  creator uses within its limit, that of child processes with the child itself;
+  and a free process slot, thread slot and ASID. So nothing that held when the
+  creation was staged decides, and after its checks a commit does not fail.
 - `RefusalChangesNothing`: on every state, without a premise, each of the eight
   entries with a fault-injection point gives, when the point is armed, the
   injected fault exactly where the same call without it succeeds, and the same
