@@ -91,7 +91,8 @@ private theorem writeResults_keeps (b : Bounds) (c : Context) (vs : Vector UInt6
     rfl
 
 /-- When `validate` passes the context, the write of the result registers of a status
-and results leaves them in `x0` to `x5`. -/
+and results leaves the status in `x0`, the first five results from `x1` on and 0 after
+them. -/
 private theorem writeResults_holds {b : Bounds} {c : Context} (h : c.validate b = .ok ())
     (status : UInt64) (rs : List UInt64) :
     HoldsResults (writeResults b c (resultRegisters status rs)) status rs := by

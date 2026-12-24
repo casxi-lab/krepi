@@ -16,7 +16,8 @@ Every theorem here is proved, by the cases of the CPU, with or without a
 dispatch, and of that dispatch, due or not, from the lemmas of
 `Krepi.Proofs.Dispatch.StopsLemmas`: what a stop and a return give in each
 case, and that on a reachable state the layer admits the step of a charge
-that the ledger accepts. No proof module imports this one; lemmas that
+that the ledger accepts; the parts about `choose` and about a refused charge
+follow from the definitions. No proof module imports this one; lemmas that
 several proof modules share go into modules of their own that hold no
 registered theorem. Mathlib is imported so that the gate counts the
 heartbeats of each theorem. No feature document covers the component, so the

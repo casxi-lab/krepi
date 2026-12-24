@@ -11,9 +11,9 @@ number of a call:
 
 - `syscall_noRow`: with the immediate 0 and the version 1, a call whose number
   has no row, or is 0 or above `0xFFFF`, is refused;
-- `syscall_row`: with a row in a well-formed table, a call is accepted when `x6`
-  and the argument registers that the row does not use are 0, and refused
-  otherwise;
+- `syscall_row`: with the immediate 0, the version 1 and a row in a well-formed
+  table, a call is accepted when `x6` and the argument registers that the row
+  does not use are 0, and refused otherwise;
 - `syscall_ok`: a call that is accepted reaches the operation of the row that the
   search finds for the version 1 and its number.
 
@@ -56,10 +56,9 @@ theorem syscall_noRow {t : Table α} {r : Registers} (h7 : r.x7 = 1)
       simpa [Table.row?, h7] using (or_assoc.2 h).resolve_left h8
     simp only [hr]
 
-/-- In a well-formed table, with the immediate 0, the version 1 and the number of a
-row of the version 1, the call reaches the operation of the row with the values of
-the registers that it uses when `x6` and the registers that it does not use are 0,
-and is refused with `INVALID_ARGUMENT` otherwise. -/
+/-- In a well-formed table, with the immediate 0 and the version 1, the number of a row
+of that version reaches its operation with the values of the registers that it uses when
+`x6` and the other argument registers are 0, and gives `INVALID_ARGUMENT` otherwise. -/
 theorem syscall_row {t : Table α} (hw : t.WellFormed) {r : Registers} (h7 : r.x7 = 1)
     {row : Row α} (hm : row ∈ t) (hv : row.version = 1) (hn : row.number = r.x8) :
     syscall t 0 r = if r.x6 = 0 ∧ ∀ i : Fin 6, i ∉ row.uses → r.args[i] = 0

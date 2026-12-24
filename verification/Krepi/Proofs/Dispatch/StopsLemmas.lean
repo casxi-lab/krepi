@@ -18,7 +18,7 @@ import Krepi.Proofs.BudgetLedger.FinishLemmas
 
 Lemmas about the model of the stops of a scheduler dispatch
 (`Krepi.Spec.Dispatch.Stops`) and the layer that it charges
-(`Krepi.Spec.BudgetLedger.Composed`), for general states:
+(`Krepi.Spec.BudgetLedger.Composed`):
 
 - after a step of the composed layer the root flag is set
   (`apply_rootAdmitted`), and after `ObjectTable::new` no thread reference

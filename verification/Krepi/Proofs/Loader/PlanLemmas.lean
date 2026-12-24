@@ -6,8 +6,9 @@ import Mathlib.Util.CountHeartbeats
 /-!
 # Loader: the invariants of a plan along the segment steps
 
-Lemmas that the proofs of the invariants and of the properties of the module
-`loader` both use, so that neither registered module imports the other:
+Lemmas for the proofs of the invariants and of the properties of the module
+`loader`. Both use `reachable_holds`, which stands here so that neither
+registered module imports the other:
 
 - `new_holds`: the plan of `Plan::new` is well-formed and keeps the
   functional invariants;
@@ -18,8 +19,9 @@ Lemmas that the proofs of the invariants and of the properties of the module
   and the last two from the checks alone;
 - `reachable_holds`: all of them on every reachable plan.
 
-Each step lemma comes from `segment_ok`: the segments that the plan held keep
-what they had, and `Fits` gives it for the new one. Mathlib is imported so that
+Each step lemma comes from `segment_ok`: in the first five the segments that
+the plan held keep what they had, and `Fits` gives it for the new one; in the
+last two `Fits` gives the bound of the whole plan. Mathlib is imported so that
 the gate counts the heartbeats of each theorem.
 -/
 

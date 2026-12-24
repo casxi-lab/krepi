@@ -6,11 +6,12 @@ import Mathlib.Util.CountHeartbeats
 /-!
 # Loader: the pages of a plan
 
-Lemmas about the pages that a segment and the initial stack hold, which the
-proofs of the invariants and of the properties of the module `loader` use:
+Lemmas about the pages that a segment and the initial stack hold. The proofs
+of the properties of the module `loader` use all three, those of the invariants
+the first:
 
-- `no_shared_page`: two segments whose addresses and sizes are multiples of a
-  page and of which one ends before the other starts share no page;
+- `no_shared_page`: two segments of the form that a step accepts, of which one
+  ends before the other starts, share no page;
 - `stack_page_not_segment`: a page of the initial stack is no page of a
   segment that ends at least a page below the stack;
 - `disjoint_forall`: any two different segments of a plan with disjoint
@@ -26,7 +27,7 @@ namespace Krepi.Proofs.Loader
 open Krepi.Spec.Loader
 
 /-- Two segments of the form that a step accepts, of which one ends before the other
-starts, hold no page both. -/
+starts, share no page. -/
 theorem no_shared_page {s t : Segment} (hs : s.Shaped) (ht : t.Shaped)
     (h : s.address.toNat + s.memoryBytes.toNat ≤ t.address.toNat ∨
       t.address.toNat + t.memoryBytes.toNat ≤ s.address.toNat) (n : Nat) :

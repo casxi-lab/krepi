@@ -7,10 +7,10 @@ import Mathlib.Util.CountHeartbeats
 # Loader: what an accepted step gives
 
 Lemmas about the three steps of `loader::validate`, in the numbers of the
-contract, that several proof modules of the component use:
+contract, for the other proof modules of the component:
 
-- `rwPages_eq`: the private pages of the specification are those of the
-  statements;
+- `rwPages_eq`: the pages of the RW segments of a list are the same in the
+  specification (`rwPages`) and in the statements (`privatePagesOf`);
 - `segment_ok`: a segment step that accepts gives the plan with the segment
   after those that it held, and the segment broke none of the checks
   (`Fits`);
@@ -130,9 +130,9 @@ theorem commit_ok {p : Plan} {entry : UInt64} {l : Limits} {n : Nat}
   rw [Plan.privatePages, rwPages_eq] at h4 ⊢
   exact ⟨rfl, by omega, by omega, h3⟩
 
-/-- The step `Limits` that accepts gives the limits as they were, compatible with each
-other, with no more tables for a child, root's private pages, and pages and entries of
-the bundle than the facts of the boot and the limits admit. -/
+/-- An accepted step `Limits` gives the limits as they were, compatible with each other,
+for a record of at least 92 bytes, a child whose tables are at most those of the facts of
+the boot, and the root's pages and the bundle's pages and entries within the limits. -/
 theorem limits_ok {plan : Option Plan} {b : Boot} {l l' : Limits}
     (h : validate plan (.limits b) l = .ok (.limits l')) :
     l' = l ∧ l.Compatible ∧ 92 ≤ b.recordBytes.toNat ∧
