@@ -1054,10 +1054,10 @@ earlier manual run of the gate in three attempts, at the one commit of a
 measuring branch that gave that part a budget of 3,300 s and let the gate
 run by hand on a branch other than `main`, from the attempt in which it
 took the most seconds, the second for `context` and the third for
-`objects`. The entries of the two parts of `capabilities` and of the lanes
-that the same runs measured are TO BE MEASURED. The two parts of each of
-the targets `fdt` and `page-tables` come from three earlier whole runs of
-the gate by hand at the one commit of a measuring branch that gave each of
+`objects`. The entries of the part of `capabilities` and of the lanes that
+the same runs measured are TO BE MEASURED. The two parts of each of the
+targets `fdt` and `page-tables` come from three earlier whole runs of the
+gate by hand at the one commit of a measuring branch that gave each of
 those parts a budget of 3,300 s, each from the run in which it took the
 most seconds. The plan of the calibration target has `qualification`,
 `lane/calibration` and its three parts `target/calibration/1` to

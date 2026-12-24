@@ -13,7 +13,7 @@ that the implementation adopts so that the tools translate it into code a
 proof can rely on, its trusted boundary, its mutants and what no theorem
 states. The target is registered in `verification/targets.json` as a
 formal target, with its roots, the functions that it proves and reaches,
-its obligations, its proof modules and its mutants in two parts
+its obligations, its proof modules and its mutants in one part
 ([proof targets](../../../formal-verification.md#proof-targets)), and the
 gate verifies it.
 
@@ -46,7 +46,7 @@ implement, so it has no root, no mutant and no refinement here.
 | Feature | `krepi.kernel.capabilities`, [capabilities](../../../features/kernel/capabilities.md), whose `theorems` are the refinement theorems of the roots |
 | Entries | The 11 rows of the [entry table](contract.md#entry-points), lines 86 to 96 of the contract: one target, not split, since the rows are at most 12; none is excluded, since the module has no `unsafe` code, assembly or MMIO, and the effects of its operations on other components are not parts of its entries; the rows of lines 97 to 101, the functions of the test composition `capabilities_rig`, are outside the target ([open obligations](contract.md#open-obligations)) |
 | Roots | The 12 functions that these 11 rows name, below |
-| Budget | Two parts, with budgets of TO BE MEASURED s and TO BE MEASURED s ([cluster and budget](#cluster-and-budget)) |
+| Budget | One part, with a budget of TO BE MEASURED s ([cluster and budget](#cluster-and-budget)) |
 
 The roots are the full paths of the functions that these 11 rows of the
 entry table name, in the crate `krepi_kernel` of the root package and its
@@ -305,10 +305,8 @@ Its proofs and its budget:
   chooses each on the state that the one before it left; the seven modules
   without generated definitions prove that the two agree under the
   premises.
-- The gate: the gate runs the 26 registered mutants of the target in two
-  parts, 13 in each, the first with those of the roots from `Tables::new` to
-  `Tables::close` in the order above and the second with those of the other
-  roots. Each part is a job with its own budget
+- The gate: the gate runs the 26 registered mutants of the target in one
+  part, in the order of the roots above, a job with its own budget
   ([shards and merge](../../../formal-verification.md#shards-and-merge)),
   which extracts the target, builds its proofs and runs its mutants. The
   budget of a part is 1.5 times the most seconds that the part took in
@@ -316,16 +314,14 @@ Its proofs and its budget:
   1,800 s and at least 1.25 times those seconds, and the parts of a target
   have at most 7,200 s in all. The number of parts is the least for which
   no part takes more than 1,440 s. Here the three runs were three runs of
-  the gate by hand at one commit, in which the first part took
-  TO BE MEASURED s, TO BE MEASURED s and TO BE MEASURED s and the second
-  TO BE MEASURED s, TO BE MEASURED s and TO BE MEASURED s, so they have
-  budgets of TO BE MEASURED s and TO BE MEASURED s. The lane `capabilities`
-  holds the modules of the statement side of the component and of its
-  proofs, those of the refinement among them, with the default budget of
-  2,400 s; in the same runs it took TO BE MEASURED s, TO BE MEASURED s and
-  TO BE MEASURED s. The replay of the 389 cases of the vector file takes a
-  few seconds on a Darwin host, a separate run of
-  `cargo xtask formal vectors`.
+  the gate by hand at one commit, in which the part took TO BE MEASURED s,
+  TO BE MEASURED s and TO BE MEASURED s, so it has a budget of
+  TO BE MEASURED s. The lane `capabilities` holds the modules of the
+  statement side of the component and of its proofs, those of the
+  refinement among them, with the default budget of 2,400 s; in the same
+  runs it took TO BE MEASURED s, TO BE MEASURED s and TO BE MEASURED s. The
+  replay of the 389 cases of the vector file takes a few seconds on a
+  Darwin host, a separate run of `cargo xtask formal vectors`.
 
 ## Trusted boundary
 
@@ -433,11 +429,7 @@ must fail: the refinement theorem of the function that it names and the
 theorem of the function whose body the edit changes
 ([obligations](#capabilities)), such as `named_eq` for an edit of the
 function `named` of `lookup.rs`, whose checks every lookup of a handle
-shares. Three edits also remove the only call of a function,
-`lookup-ignores-ancestors` that of `marked`, `revoke-pre-order` that of
-`lowest` and `install-any-bit` that of `kind_rights`; the extraction then
-no longer reaches the function, so the theorem about it fails as well and
-is named. The text that each finds occurs once in its file.
+shares. The text that each finds occurs once in its file.
 
 Each edit changes the result of the function that it names on an input that
 the premises admit, so none is equivalent to the source. No mutant makes a

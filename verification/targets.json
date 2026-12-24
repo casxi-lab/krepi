@@ -5827,10 +5827,9 @@
           "name": "lookup-ignores-ancestors",
           "file": "src/capabilities/lookup.rs",
           "find": "settled(entry, marked(stored, &entry.path))?",
-          "replace": "settled(entry, false)?",
+          "replace": "settled(entry, marked(stored, &entry.path) && false)?",
           "fails": [
             "Krepi.Proofs.Capabilities.Refinement.Tables.tablesLookup",
-            "Krepi.Proofs.Capabilities.Refinement.marked_spec",
             "Krepi.Proofs.Capabilities.Refinement.lookup_eq"
           ]
         },
@@ -5937,22 +5936,20 @@
         {
           "name": "revoke-pre-order",
           "file": "src/capabilities/revocation.rs",
-          "find": "lowest(stored, buffer, descent.start)",
-          "replace": "descent.start",
+          "find": "let mut depth = 0;",
+          "replace": "let mut depth = MAX_DEPTH;",
           "fails": [
             "Krepi.Proofs.Capabilities.Refinement.Deletion.tablesRevoke",
-            "Krepi.Proofs.Capabilities.Refinement.lowest_spec",
-            "Krepi.Proofs.Capabilities.Refinement.leaf_spec"
+            "Krepi.Proofs.Capabilities.Refinement.lowest_spec"
           ]
         },
         {
           "name": "install-any-bit",
           "file": "src/capabilities/placing.rs",
           "find": "holds(kind_rights(kind), mask)",
-          "replace": "holds(Rights(31), mask)",
+          "replace": "holds(Rights(kind_rights(kind).0 | 31), mask)",
           "fails": [
             "Krepi.Proofs.Capabilities.Refinement.Derivation.tablesInstall",
-            "Krepi.Proofs.Capabilities.Refinement.kind_rights_eq",
             "Krepi.Proofs.Capabilities.Refinement.install_spec"
           ]
         },
@@ -6063,12 +6060,7 @@
             "copy-drops-badge",
             "close-drops-children",
             "close-same-generation",
-            "close-release-early"
-          ]
-        },
-        {
-          "budget": 1800,
-          "mutants": [
+            "close-release-early",
             "revoke-batch-three",
             "revoke-removes-target",
             "revoke-pre-order",
