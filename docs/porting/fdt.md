@@ -186,7 +186,7 @@ The other test files keep their names below `kernel/src/fdt/tests/` and
 | `src/fdt/pi5/tests/boundaries.rs`, 5 tests | The same names in `kernel/src/fdt/hand_over/tests/boundaries.rs` |
 | `src/fdt/pi5/tests/selection.rs`, 3 tests | The same names in `kernel/src/fdt/hand_over/tests/selection.rs` |
 | `src/fdt/pi5/tests/platform.rs`, 2 tests | The same names in `kernel/src/fdt/hand_over/tests/platform.rs` |
-| `src/fdt/pi5/tests/firmware.rs`, 2 ignored tests | The same names in `kernel/src/fdt/hand_over/tests/firmware.rs`, ignored |
+| `src/fdt/pi5/tests/firmware.rs`, 2 ignored tests | The same names in `kernel/src/fdt/hand_over/tests/firmware.rs`, ignored, but for the first, renamed as below |
 | `src/platform/tests.rs`, the 13 tests of the memory plan | The same names in `kernel/src/fdt/plan/tests.rs` |
 
 These are the 55 vectors of the contract. Changed expected values:
@@ -195,7 +195,8 @@ These are the 55 vectors of the contract. Changed expected values:
   `rejects_active_dynamic_reservations_and_conflicting_flags`: the dynamic
   child is accepted with 1 dynamic reservation and no reserved region,
   where the prototype gave `DynamicReservation`.
-- `source_firmware_rejects_dynamic_reservations` keeps its name and expects
+- `source_firmware_rejects_dynamic_reservations` is
+  `source_firmware_is_accepted_with_one_dynamic_reservation` and expects
   the two shipped trees to be accepted with 1 dynamic reservation, the
   placeholder RAM `0x0+0x28000000` and the region `0x0+0x80000/no-map`.
 - `exact_capacity_is_supported_and_excess_input_is_rejected`: three spans
@@ -217,7 +218,8 @@ These are the 55 vectors of the contract. Changed expected values:
   `size` and no `reg`, is counted and accepted, whatever the cells of its
   `size`: `fdt::tests::discovery`, `fdt::tests::dynamic`,
   `fdt::hand_over::tests::rejects_active_dynamic_reservations_and_conflicting_flags`
-  and the ignored `source_firmware_rejects_dynamic_reservations`.
+  and the ignored
+  `source_firmware_is_accepted_with_one_dynamic_reservation`.
 - Boot storage of 4 spans is accepted and of 5 fails with `Capacity`:
   `boot_storage_of_four_spans_is_accepted` and
   `boot_storage_of_five_spans_fails_with_capacity` in
