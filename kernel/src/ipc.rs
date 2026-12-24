@@ -53,8 +53,9 @@
 //! thread, or discards all of them. `receive` ends each queued call whose
 //! delivery it refuses in a write set of its own, so it takes the state by
 //! `&mut`, and an empty buffer is its premise. Every read of a record goes
-//! through the copies. A write set within the capacity of a buffer, with at
-//! most one completion, is a premise of the composition.
+//! through the copies. A write set within the capacity of a buffer that ends
+//! at most one wait, by a completion or by a kill, is a premise of the
+//! composition.
 //!
 //! The module follows the provable Rust subset
 //! (`docs/conventions/provable-subset.md`) in the code shapes of the
@@ -415,8 +416,6 @@ const _: () = <IpcCopies as AmbiguousIfClone<_>>::CHECK;
 /// resolves `thread`, its only check. Its composer calls it in the write set
 /// that occupies the slot of the endpoint, so `endpoint` does not resolve yet.
 /// It stages the endpoint slot.
-// Called by the module creation, which is planned.
-#[allow(dead_code)]
 pub(crate) fn init_endpoint(
     copies: &mut IpcCopies,
     table: &mut ObjectTable<'_>,
@@ -450,8 +449,6 @@ pub(crate) fn init_endpoint(
 /// each changing nothing. A receiver that waits gets the call at once and is
 /// made ready; otherwise the call joins the tail of the queue. The caller
 /// blocks. It stages at most 25 items.
-// Called by the module dispatch, which is planned.
-#[allow(dead_code)]
 pub(crate) fn call(
     ipc: &Ipc,
     copies: &mut IpcCopies,
@@ -526,8 +523,6 @@ pub(crate) fn call(
 /// queue empty the receiver blocks. On the copies are then the delivery, of at
 /// most 19 items, or the block, of at most 8. The buffer and the copies are
 /// empty when the receive begins.
-// Called by the module dispatch, which is planned.
-#[allow(dead_code)]
 pub(crate) fn receive(
     ipc: &mut Ipc,
     copies: &mut IpcCopies,
@@ -603,8 +598,6 @@ pub(crate) fn receive(
 /// the reply generation of the caller, completes its wait with the two words
 /// and makes it ready. It gives success without values, the results of the
 /// replier. It stages at most 16 items.
-// Called by the module dispatch, which is planned.
-#[allow(dead_code)]
 pub(crate) fn reply(
     ipc: &Ipc,
     copies: &mut IpcCopies,
@@ -749,8 +742,6 @@ pub(crate) fn check_receiver(
 
 /// `has_call(endpoint)`: whether the queue of `endpoint` holds a call, after
 /// the resolution of the endpoint, its only check. It writes nothing.
-// Called by the module dispatch, which is planned.
-#[allow(dead_code)]
 pub(crate) fn has_call(
     ipc: &Ipc,
     copies: &IpcCopies,

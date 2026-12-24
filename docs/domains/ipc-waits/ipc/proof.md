@@ -369,22 +369,24 @@ The other functions of the module `waits` that the entries
 call are the reads of a wait and of its queue links, `Waits::waiting` and
 `Waits::queue`, the write of these links, `WaitCopies::set_queue`, and, at
 the end of a queued call that a receive refuses, the write-back of the
-copies with `WaitCopies::commit`, which drops them. In the module
-`scheduler` it is `RunQueues::commit`, the write-back of its copies at the
-same end. No function of the local abstraction stands for them: this target
-proves them itself and lists them in its `proves`, with the functions that
-they reach. The write of the results of that call, `Completion::write`, is
-for the target [`waits`](../waits/proof.md#waits) to prove, as a root that
-its registration adds; it is among the `unclosed` of this one, with the
-functions of the context component that it reaches. The specification of the
-waits component aligns its wait records with the local abstraction, and the
-refinement theorems of the target `waits` are to discharge the premise for
-its functions; the scheduler has no specification in this release, and its
-functions stay unclosed until it has one. A premise that a translated
-function does not keep would make the refinement theorems hold vacuously:
-the review of the registration of the obligations checks each such premise
-against the translated body, and the source mutants of the entries, each of
-which must fail its theorem, would survive, which the gate reports.
+copies with `WaitCopies::commit`, which drops them: those of the wait
+records, of the wait sets, of the notifications and of the deadline table.
+In the module `scheduler` it is `RunQueues::commit`, the write-back of its
+copies at the same end. No function of the local abstraction stands for them:
+this target proves them itself and lists them in its `proves`, with the
+functions that they reach. The write of the results of that call,
+`Completion::write`, is for the target [`waits`](../waits/proof.md#waits) to
+prove, as a root that its registration adds; it is among the `unclosed` of
+this one, with the functions of the context component that it reaches. The
+specification of the waits component aligns its wait records with the local
+abstraction, and the refinement theorems of the target `waits` are to
+discharge the premise for its functions; the scheduler has no specification
+in this release, and its functions stay unclosed until it has one. A premise
+that a translated function does not keep would make the refinement theorems
+hold vacuously: the review of the registration of the obligations checks each
+such premise against the translated body, and the source mutants of the
+entries, each of which must fail its theorem, would survive, which the gate
+reports.
 
 The order of the operations of different components within a transition
 is the composer's: the dispatch settles an expired wait before the
@@ -512,8 +514,8 @@ qualification cases that record the outcome of the shape in
    generation as the capabilities component splits it.
 7. **One shape for every board.** The capacities are values, not a `cfg`
    ([rule 7](../../../conventions/provable-subset.md#7-no-shape-changing-cfg),
-   `cfg-shape`); the only `cfg` is the test module of the compile-fail
-   cases, and the module has no interior mutability
+   `cfg-shape`); the only `cfg` is that of the module of the host tests, and
+   the module has no interior mutability
    ([rule 8](../../../conventions/provable-subset.md#8-no-interior-mutability)).
 8. **Visibility.** The items are `pub(crate)`, as
    [extractability](contract.md#extractability) states.

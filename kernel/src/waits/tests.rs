@@ -2,7 +2,9 @@
 //! beginning to its end, the order of the deadline table against an
 //! independent model, the results in a saved context, the errors that change
 //! nothing, the write sets, the signals and the waits of a notification in
-//! their orders, the expiries, and the slots that another object takes.
+//! their orders, the registrations of a wait set, the waits on it and their
+//! ends, the waits on an object before its release, the expiries, and the slots
+//! that another object takes.
 //!
 //! Feature: krepi.kernel.waits
 //!
@@ -22,15 +24,19 @@ use crate::objects::{
     AllocClass, Audit, AuditCounts, CapabilityEntry, Capacities, FaultPoint, Limits, ObjectOwner,
     ObjectSlot, Pool, ProcessSlot, Storage, WriteKey, validate_capacities,
 };
+use std::boxed::Box;
 use std::vec::Vec;
 
 mod deadlines;
 mod examples;
 mod expiries;
 mod registers;
+mod releases;
 mod reuse;
 mod rules;
+mod sets;
 mod signals;
+mod sources;
 mod writes;
 
 /// The thread slots of the table of the tests.
@@ -45,7 +51,8 @@ const NOTIFIED: usize = 4;
 /// The slots of the capability table of the process of the tests.
 const SLOTS: usize = 8;
 
-/// The endpoint of the waits of the tests, which no entry resolves.
+/// The endpoint of the waits of the tests: that of `Bench::endpoint`, which a
+/// test without a source of a wait set does not create.
 const ENDPOINT: ObjectRef = ObjectRef {
     pool: 3,
     slot: 0,
@@ -92,6 +99,15 @@ const fn ended(thread: ObjectRef, outcome: Outcome) -> Result<Given, WaitsError>
 const fn success(bits: u64) -> Outcome {
     Outcome::Success([bits, 0, 0, 0, 0])
 }
+
+/// The success of a wait on a wait set with its report: each set the sum of
+/// $2^i$ for its positions $i$, the ready one first.
+const fn report(ready: u64, removed: u64) -> Outcome {
+    Outcome::Success([ready, removed, 0, 0, 0])
+}
+
+/// No call queued on a source.
+const NOT_CALLED: Positions = NO_POSITION;
 
 /// The capacities of the tests: one process with 8 capability slots, 16
 /// threads, 4 notifications and one object of every other kind, with no
@@ -152,21 +168,36 @@ enum Call {
     Wait(ObjectRef, u64, u64, u64),
     /// `sleep(caller, deadline, now)`, by the thread of the caller.
     Sleep(ObjectRef, u64, u64),
+    /// `wait_set_add(caller, position, source)`, by the thread of the caller.
+    Add(ObjectRef, u64, Source),
+    /// `wait_set_remove(caller, position)`, by the thread of the caller.
+    Remove(ObjectRef, u64),
+    /// `wait_set_wait(caller, deadline, queued, now)`, by the thread of the
+    /// caller.
+    WaitOnSet(ObjectRef, u64, Positions, u64),
+    /// `drain(target)`.
+    Drain(DrainTarget),
+    /// `unpause(thread, entry)`.
+    Unpause(ObjectRef, EntryRef),
     /// `cancel(thread)`.
     Cancel(ObjectRef),
 }
+
+/// An object with a handle of the process to it.
+type Named = (ObjectRef, u64);
 
 /// The thread that a call gives, none for those that give no value, with the
 /// results that the commit of its write set gives.
 type Given = (Option<ObjectRef>, Option<Completion>);
 
 /// The state of the component with the object table of the tests, and the
-/// copies, the write-set buffer and the audit counters of the CPU.
+/// copies, the write-set buffer and the audit counters of the CPU. The state
+/// and the copies are boxed, since a test thread has a small stack.
 struct Bench<'a> {
     /// The state.
-    waits: Waits,
+    waits: Box<Waits>,
     /// The copies.
-    copies: WaitCopies,
+    copies: Box<WaitCopies>,
     /// The capability tables.
     tables: Tables,
     /// The object table.
@@ -198,8 +229,8 @@ impl<'a> Bench<'a> {
             released: 0,
         };
         let mut bench = Bench {
-            waits: Waits::new(),
-            copies: WaitCopies::new(),
+            waits: Box::new(Waits::new()),
+            copies: Box::new(WaitCopies::new()),
             tables,
             table: ObjectTable::new(capacities(), 1, storage).expect("the table of the tests"),
             buffer: WriteSet::empty(),
@@ -243,8 +274,24 @@ impl<'a> Bench<'a> {
         process.expect("an occupation")
     }
 
-    /// The handle of a capability to the object, a thread or a notification,
-    /// with `rights` in the slot of the table of the process.
+    /// `N` more notifications, each with a handle with WAIT in the slots from 3.
+    fn more<const N: usize>(&mut self) -> [Named; N] {
+        let mut slot = 2;
+        [(); N].map(|()| {
+            let object = self.occupy(Pool::Notification);
+            slot += 1;
+            (object, self.grant(slot, object, Rights::WAIT))
+        })
+    }
+
+    /// The endpoint, new, with a handle with RECEIVE in the slot 2.
+    fn endpoint(&mut self) -> Named {
+        assert_eq!(self.occupy(Pool::Endpoint), ENDPOINT);
+        (ENDPOINT, self.grant(2, ENDPOINT, Rights::RECEIVE))
+    }
+
+    /// The handle of a capability to the object with `rights` in the slot of
+    /// the table of the process.
     fn grant(&mut self, slot: u64, object: ObjectRef, rights: Rights) -> u64 {
         let (kind, rights) = (place_of(object).1, rights.0 as u64);
         let (table, buffer, process) = (&self.table, &mut self.buffer, self.process);
@@ -273,8 +320,7 @@ impl<'a> Bench<'a> {
         object.expect("an occupation")
     }
 
-    /// Releases the object, a thread or a notification, in a write set of its
-    /// own.
+    /// Releases the object in a write set of its own.
     fn release(&mut self, object: ObjectRef) {
         let (pool, kind) = place_of(object);
         self.stage_keys(&[WriteKey::Slot(pool, object.slot), WriteKey::Counts(pool)]);
@@ -332,6 +378,22 @@ impl<'a> Bench<'a> {
                 self.stage_wait(thread, handle, until, now).map(|_| None)
             }
             Call::Sleep(thread, until, now) => self.stage_sleep(thread, until, now).map(|_| None),
+            Call::Add(thread, position, source) => {
+                let process = self.process;
+                let caller = Party { thread, process };
+                wait_set_add(waits, copies, table, buffer, caller, position, source).map(|()| None)
+            }
+            Call::Remove(thread, position) => {
+                let process = self.process;
+                let caller = Party { thread, process };
+                wait_set_remove(waits, copies, table, buffer, caller, position).map(|()| None)
+            }
+            Call::WaitOnSet(thread, until, queued, now) => {
+                let given = self.stage_wait_on_set(thread, until, queued, now);
+                given.map(|_| None)
+            }
+            Call::Drain(target) => drain(waits, copies, table, buffer, target),
+            Call::Unpause(thread, entry) => unpause(waits, copies, table, buffer, thread, entry),
             Call::Cancel(thread) => cancel(waits, copies, table, buffer, thread).map(|()| None),
         }
     }
@@ -350,6 +412,22 @@ impl<'a> Bench<'a> {
         let (table, buffer) = (&mut self.table, &mut self.buffer);
         wait(
             waits, copies, tables, table, buffer, caller, handle, until, now,
+        )
+    }
+
+    /// Makes the wait of `thread` on its wait set in the write set in progress.
+    fn stage_wait_on_set(
+        &mut self,
+        thread: ObjectRef,
+        until: u64,
+        queued: Positions,
+        now: u64,
+    ) -> Result<WaitReturn, WaitsError> {
+        let caller = self.party(thread);
+        let (waits, copies, tables) = (&self.waits, &mut self.copies, &self.tables);
+        let (table, buffer) = (&mut self.table, &mut self.buffer);
+        wait_set_wait(
+            waits, copies, tables, table, buffer, caller, until, queued, now,
         )
     }
 
@@ -403,6 +481,18 @@ impl<'a> Bench<'a> {
         self.returned(given)
     }
 
+    /// The wait of `thread` on its wait set in a write set of its own.
+    fn wait_on_set(
+        &mut self,
+        thread: ObjectRef,
+        until: u64,
+        queued: Positions,
+        now: u64,
+    ) -> Result<WaitReturn, WaitsError> {
+        let given = self.stage_wait_on_set(thread, until, queued, now);
+        self.returned(given)
+    }
+
     /// The sleep of `thread` in a write set of its own.
     fn sleep(&mut self, thread: ObjectRef, until: u64, now: u64) -> Result<WaitReturn, WaitsError> {
         let given = self.stage_sleep(thread, until, now);
@@ -444,8 +534,20 @@ impl<'a> Bench<'a> {
         self.waits.notified(&self.copies, object)
     }
 
-    /// Writes back the write set in progress; the results that it gives.
+    /// Writes back the write set in progress; the results that it gives. The
+    /// buffer has an item for every slot of which the copies hold fields.
     fn commit(&mut self) -> Option<Completion> {
+        let (copies, buffer) = (&self.copies, &self.buffer);
+        let records = copies.slots[..copies.len].iter().copied();
+        let sets = &copies.sets.fields[..copies.sets.len];
+        for slot in records.chain(sets.iter().map(|set| set.thread.slot)) {
+            assert!(buffer.slot(Pool::Thread, slot).is_some(), "thread {slot}");
+        }
+        for fields in &copies.notifications.fields[..copies.notifications.len] {
+            let slot = fields.object.slot;
+            let staged = buffer.slot(Pool::Notification, slot).is_some();
+            assert!(staged, "notification {slot}");
+        }
         self.commit_table();
         self.copies.commit(&mut self.waits)
     }
@@ -507,15 +609,48 @@ impl<'a> Bench<'a> {
         view(&self.waits, &self.copies)
     }
 
-    /// The items that the write set in progress would add to 56 others in the
-    /// buffer by the calls `entries`, whose results `check` reads; the write
-    /// set is then discarded.
+    /// The source that `check_source` gives the caller `thread` for the position
+    /// and the handle. The check has no buffer and no copies.
+    fn source(
+        &mut self,
+        thread: ObjectRef,
+        position: u64,
+        handle: u64,
+    ) -> Result<Source, WaitsError> {
+        let caller = self.party(thread);
+        check_source(&self.tables, &mut self.table, caller, position, handle)
+    }
+
+    /// Registers the objects through their handles at the positions of the wait
+    /// set of `thread`, none at one that stays free, each in a write set of its
+    /// own.
+    fn register(&mut self, thread: ObjectRef, sources: [Option<Named>; WAIT_SET_SOURCES]) {
+        for (position, source) in (0..).zip(sources) {
+            if let Some((_, handle)) = source {
+                let source = self.source(thread, position, handle);
+                let added = Call::Add(thread, position, source.expect("a source"));
+                assert_eq!(self.call(added), NOTHING);
+            }
+        }
+        assert_eq!(self.registrations(thread), unlinked(sources));
+    }
+
+    /// What the positions of the wait set of `thread` hold, as the copies give
+    /// them.
+    fn registrations(&self, thread: ObjectRef) -> [Option<Registered>; WAIT_SET_SOURCES] {
+        let (waits, copies) = (&self.waits, &self.copies);
+        [0, 1, 2, 3].map(|position| registrations::held_at(waits, copies, thread, position))
+    }
+
+    /// The items that the write set in progress would add to 48 others in the
+    /// buffer by the calls `entries`, at most 16, whose results `check` reads;
+    /// the write set is then discarded.
     fn items(
         &mut self,
         entries: &[Call],
         check: impl Fn(Result<Option<ObjectRef>, WaitsError>),
     ) -> u64 {
-        for key in 0..56 {
+        for key in 0..48 {
             let staged = self.buffer.stage(&self.table, WriteKey::Other(key));
             staged.expect("room for a filler");
         }
@@ -528,7 +663,7 @@ impl<'a> Bench<'a> {
             room += 1;
         }
         self.discard();
-        8 - room
+        16 - room
     }
 }
 
@@ -571,6 +706,20 @@ impl Waits {
         (fields.word, threads)
     }
 
+    /// The objects that the positions of the wait set of `thread` register,
+    /// which the tests of the module `ipc` read. Only this test module defines
+    /// it.
+    pub(crate) fn registered(
+        &self,
+        copies: &WaitCopies,
+        thread: ObjectRef,
+    ) -> [Option<ObjectRef>; WAIT_SET_SOURCES] {
+        [0, 1, 2, 3].map(|position| {
+            let held = registrations::held_at(self, copies, thread, position);
+            held.map(|held| held.source.object)
+        })
+    }
+
     /// The deadline and the pause of the wait record of `thread`, which the
     /// tests of the module `ipc` read. Only this test module defines it.
     pub(crate) fn limits(&self, copies: &WaitCopies, thread: ObjectRef) -> (u64, Option<EntryRef>) {
@@ -579,19 +728,59 @@ impl Waits {
     }
 }
 
-/// The pool and the kind of a thread or of a notification, by its pool number.
+/// The pool and the kind of a thread, of the endpoint or of a notification, by
+/// its pool number.
 fn place_of(object: ObjectRef) -> (Pool, ObjectKind) {
     if object.pool == THREAD_POOL {
         (Pool::Thread, ObjectKind::Thread)
+    } else if object.pool == ENDPOINT.pool {
+        (Pool::Endpoint, ObjectKind::Endpoint)
     } else {
         (Pool::Notification, ObjectKind::Notification)
     }
 }
 
-/// The word with the threads, in both queues of a notification: while no thread
-/// can wait on a wait set (planned), every waiter is a direct one.
+/// The entry that a handle of the process names: the slot in its low 16 bits
+/// and the generation in the others.
+fn entry_of(handle: u64) -> EntryRef {
+    EntryRef {
+        process: 0,
+        epoch: 1,
+        slot: handle as u16,
+        generation: handle >> 16,
+    }
+}
+
+/// The registration of the object through the handle, with the links.
+fn registered((object, handle): Named, links: Links) -> Registered {
+    let kind = if object.pool == ENDPOINT.pool {
+        SourceKind::Endpoint
+    } else {
+        SourceKind::Notification
+    };
+    let entry = entry_of(handle);
+    let source = Source {
+        kind,
+        object,
+        entry,
+    };
+    Registered { source, links }
+}
+
+/// The registrations of the objects through their handles, in no queue.
+fn unlinked(sources: [Option<Named>; WAIT_SET_SOURCES]) -> [Option<Registered>; WAIT_SET_SOURCES] {
+    sources.map(|source| source.map(|named| registered(named, copies::UNLINKED)))
+}
+
+/// The slots of the threads, in their order.
+fn slots(threads: &[ObjectRef]) -> Vec<u32> {
+    threads.iter().map(|thread| thread.slot).collect()
+}
+
+/// The word with the threads, in both queues of a notification on which no
+/// thread waits with its wait set, so that every waiter is a direct one.
 fn held(word: u64, threads: &[ObjectRef]) -> (u64, [Vec<u32>; 2]) {
-    let slots: Vec<u32> = threads.iter().map(|thread| thread.slot).collect();
+    let slots = slots(threads);
     (word, [slots.clone(), slots])
 }
 
@@ -600,19 +789,29 @@ fn view(waits: &Waits, copies: &WaitCopies) -> View {
     let staged = copies.len;
     let fields = |records: &[WaitRecord]| records.iter().map(|r| (r.wait, r.queue)).collect();
     let ends = |table: &DeadlineTable| (table.first, table.last);
+    let positions = |sets: &[WaitSet]| {
+        let held = |set: &WaitSet| [0, 1, 2, 3].map(|position| set.positions[position].held);
+        sets.iter().map(|set| (set.thread, held(set))).collect()
+    };
     View {
         records: fields(&waits.records),
+        sets: positions(&waits.sets),
         notifications: waits.notifications.slots.to_vec(),
         deadlines: ends(&waits.deadlines),
         slots: copies.slots[..staged].to_vec(),
         index: copies.index.to_vec(),
         copied: fields(&copies.records[..staged]),
+        registered: positions(&copies.sets.fields[..copies.sets.len]),
+        sources: copies.sets.index.to_vec(),
         notified: copies.notifications.fields[..copies.notifications.len].to_vec(),
         places: copies.notifications.index.to_vec(),
         changed: copies.changed.then(|| ends(&copies.deadlines)),
         completion: copies.completion,
     }
 }
+
+/// The thread of a wait set with what its positions hold.
+type Held = (ObjectRef, [Option<Registered>; WAIT_SET_SOURCES]);
 
 /// The ends of a deadline table.
 type Ends = (Option<u32>, Option<u32>);
@@ -622,6 +821,8 @@ type Ends = (Option<u32>, Option<u32>);
 struct View {
     /// The table of records.
     records: Vec<(Wait, Links)>,
+    /// The table of wait sets.
+    sets: Vec<Held>,
     /// The notifications.
     notifications: Vec<Notification>,
     /// The ends of the deadline table.
@@ -632,6 +833,10 @@ struct View {
     index: Vec<u8>,
     /// The copied records.
     copied: Vec<(Wait, Links)>,
+    /// The copied wait sets.
+    registered: Vec<Held>,
+    /// The index of the copied wait sets.
+    sources: Vec<u8>,
     /// The copied notifications.
     notified: Vec<Notification>,
     /// The index of the copied notifications.

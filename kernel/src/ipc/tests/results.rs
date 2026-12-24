@@ -16,9 +16,10 @@
 //!
 //! Two steps stand for what a composer does. A reap first ends the wait of the
 //! thread as its kill does and takes the thread out of the scheduler. A
-//! revocation, once it is complete, makes the threads ready whose pause it
-//! ends, which the code of the waits component does not do yet. A step by a
-//! thread that is neither ready nor running fails the test.
+//! revocation, once it is complete, makes the threads ready whose pause names
+//! an entry that is gone, without `waits::unpause` and with the pause left in
+//! the record. A step by a thread that is neither ready nor running fails the
+//! test.
 
 use super::*;
 use crate::waits::WaitKind;
