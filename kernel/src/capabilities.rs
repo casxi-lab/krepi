@@ -513,8 +513,6 @@ impl Tables {
     /// is live, and `target`, which is not none, is among the references of
     /// its path. A path keeps the reference of an ancestor that has been
     /// removed. It writes nothing.
-    // Called by the entry of the module waits that the next change adds.
-    #[allow(dead_code)]
     pub(crate) fn in_subtree(
         &self,
         table: &ObjectTable<'_>,

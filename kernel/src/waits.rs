@@ -4,19 +4,18 @@
 //! it, the beginning of the wait of a call or of a receive, the delivery of a
 //! queued call, the completion of a wait with its results, among them the
 //! report of a wait set, the end of the waits on an object before its release,
-//! the end of a pause, the kill of a thread that waits, the first wait of the
-//! table, and the copies through which the write entries change them.
+//! the wait that a revocation ends, the end of a pause, the kill of a thread
+//! that waits, the first wait of the table, and the copies through which the
+//! write entries change them.
 //!
 //! Feature: krepi.kernel.waits
 //!
-//! The rules are those of `docs/domains/ipc-waits/waits/contract.md`. The entry
-//! `revoked`, which finds the wait that a revocation ends, is planned; the end
-//! of that wait, by `complete` with `Revoked`, exists.
+//! The rules are those of `docs/domains/ipc-waits/waits/contract.md`.
 //!
 //! The module is in layer 5 of the core: it refers to `objects`, for the
 //! references, their resolution and the write sets, to `context`, for the
-//! result registers, and to `capabilities`, for the references of entries and
-//! the lookup of a handle.
+//! result registers, and to `capabilities`, for the references of entries, the
+//! lookup of a handle and the subtree of a revocation.
 //! Every entry makes all its checks before its first write and returns the
 //! first error of its order; a refused entry changes and stages nothing.
 //!
@@ -114,6 +113,10 @@ const STAGE: usize = WRITE_SET_CAPACITY;
 /// The most entries of a wait: the capability of a call or of a receive, and
 /// the source of the capability that a queued call transfers.
 const ENTRIES: usize = 2;
+
+/// The entries through which a thread waits at most, as `revoked` scans them:
+/// those of its record, then those of its registrations by position.
+const SCANNED: usize = ENTRIES + WAIT_SET_SOURCES;
 
 /// The values of a result after its status, the registers `x1` to `x5`.
 pub(crate) const VALUES: usize = 5;
@@ -341,10 +344,8 @@ pub(crate) enum DrainTarget {
     Endpoint(ObjectRef, ObjectRef),
 }
 
-/// What `revoked` (planned) gives of a wait through the subtree of a
-/// revocation, with which the composer completes it as `Revoked`.
-// Given by the entry `revoked`, which is planned.
-#[allow(dead_code)]
+/// What `revoked` gives of a wait through the subtree of a revocation, with
+/// which the composer completes it as `Revoked`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) struct Revocation {
     /// The generation of the wait.
@@ -1270,6 +1271,63 @@ fn drained(
                 Err(error) => Err(error),
             }
         }
+    }
+}
+
+/// `revoked(thread, target)`: what a pending revocation of `target` ends of
+/// the wait of `thread`. It resolves the thread, its only check. For a pending
+/// wait through an entry in the subtree of `target` it gives the generation of
+/// the wait, the first such entry, in the order of the entries of the record
+/// and then of the positions of the registrations, and the positions of a wait
+/// set whose entries lie in the subtree; it gives none for any other wait and
+/// for a thread without one. It writes nothing. The composer calls it after the
+/// write-back of the mark of the revocation, for each thread, and completes the
+/// wait that it gives in a write set of its own.
+// Called by the module dispatch, which is planned.
+#[allow(dead_code)]
+pub(crate) fn revoked(
+    waits: &Waits,
+    copies: &WaitCopies,
+    tables: &Tables,
+    table: &mut ObjectTable<'_>,
+    thread: ObjectRef,
+    target: EntryRef,
+) -> Result<Option<Revocation>, WaitsError> {
+    records::resolution(table.resolve(thread, ObjectKind::Thread))?;
+    let wait = copies::wait_of(waits, copies, thread);
+    let entries = registrations::entries_of(waits, copies, wait);
+    let within = scan(tables, table, target, entries);
+    Ok(records::revocation(wait, entries, within))
+}
+
+/// Whether each of the entries lies in the subtree of a revocation of
+/// `target`, not for none.
+fn scan(
+    tables: &Tables,
+    table: &mut ObjectTable<'_>,
+    target: EntryRef,
+    entries: [Option<EntryRef>; SCANNED],
+) -> [bool; SCANNED] {
+    let mut within = [false; SCANNED];
+    let mut index = 0;
+    while index < SCANNED {
+        within[index] = is_within(tables, table, target, entries[index]);
+        index += 1;
+    }
+    within
+}
+
+/// Whether the entry lies in the subtree of a revocation of `target`, not for
+/// none.
+fn is_within(
+    tables: &Tables,
+    table: &mut ObjectTable<'_>,
+    target: EntryRef,
+    entry: Option<EntryRef>,
+) -> bool {
+    match entry {
+        Some(entry) => tables.in_subtree(table, target, entry),
+        None => false,
     }
 }
 

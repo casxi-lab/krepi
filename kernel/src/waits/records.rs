@@ -16,7 +16,7 @@ use super::queues::{self, join, leave};
 use super::registrations;
 use super::{
     Completion, ENTRIES, Ending, Form, IpcWait, Links, NO_POSITION, Outcome, Positions, Queue,
-    VALUES, WAIT_SET_SOURCES, Wait, WaitCopies, WaitKind, Waits, WaitsError,
+    Revocation, SCANNED, VALUES, WAIT_SET_SOURCES, Wait, WaitCopies, WaitKind, Waits, WaitsError,
 };
 use crate::capabilities::{CapabilityError, EntryRef, Found};
 use crate::context::{Bounds, Context};
@@ -378,6 +378,41 @@ pub(super) fn finish(
     set_wait(waits, copies, thread.slot, ended);
     copies.completion = completion_of(wait, ending);
     woken(thread, ending)
+}
+
+/// The first of the entries that is within a subtree, or none.
+fn first_within(entries: [Option<EntryRef>; SCANNED], within: [bool; SCANNED]) -> Option<EntryRef> {
+    let mut index = 0;
+    while index < SCANNED {
+        if within[index] {
+            return entries[index];
+        }
+        index += 1;
+    }
+    None
+}
+
+/// What a revocation ends of the wait `wait` through the entries, those of its
+/// record and then those of its registrations by position, of which those
+/// marked in `within` lie in its subtree; none when it has no such entry.
+pub(super) fn revocation(
+    wait: Wait,
+    entries: [Option<EntryRef>; SCANNED],
+    within: [bool; SCANNED],
+) -> Option<Revocation> {
+    match first_within(entries, within) {
+        Some(entry) => Some(Revocation {
+            generation: wait.generation,
+            entry,
+            positions: [
+                within[ENTRIES],
+                within[ENTRIES + 1],
+                within[ENTRIES + 2],
+                within[ENTRIES + 3],
+            ],
+        }),
+        None => None,
+    }
 }
 
 /// The write of the end of the pause of the thread of `wait`.

@@ -1,9 +1,9 @@
 //! The wait sets and their copies for the write set in progress: the read and
 //! the write of a position, the checks of the entries that change one, the
 //! source that a lookup gives, the position that registers a source, the first
-//! wait on an object, the links of a thread in its registrations, the report of
-//! a wait set with its values, the clearing of positions, and the write-back
-//! and the discard of the copies.
+//! wait on an object, the entries of a wait, the links of a thread in its
+//! registrations, the report of a wait set with its values, the clearing of
+//! positions, and the write-back and the discard of the copies.
 //!
 //! Feature: krepi.kernel.waits
 //!
@@ -21,9 +21,9 @@ use super::copies::{UNLINKED, same, wait_at, wait_of};
 use super::notifications::notification_of;
 use super::records::found;
 use super::{
-    Links, NO_POSITION, Positions, Queue, RECORDS, Registered, Registration, Report, STAGE, Source,
-    SourceKind, VALUES, WAIT_SET_SOURCES, Wait, WaitCopies, WaitKind, WaitSet, WaitSetCopies,
-    Waits, WaitsError,
+    Links, NO_POSITION, Positions, Queue, RECORDS, Registered, Registration, Report, SCANNED,
+    STAGE, Source, SourceKind, VALUES, WAIT_SET_SOURCES, Wait, WaitCopies, WaitKind, WaitSet,
+    WaitSetCopies, Waits, WaitsError,
 };
 use crate::capabilities::{CapabilityError, EntryRef, Found, Handle, Rights};
 use crate::objects::{ObjectKind, ObjectRef};
@@ -343,6 +343,36 @@ pub(super) fn bound_waiter(
         Some(position) => Some((wait, Some(position))),
         None => None,
     }
+}
+
+/// The entry of the source at the position of the wait set of the thread of
+/// `wait` when it waits on its wait set, and none otherwise.
+fn entry_at(waits: &Waits, copies: &WaitCopies, wait: Wait, position: usize) -> Option<EntryRef> {
+    match (wait.kind, held_at(waits, copies, wait.thread, position)) {
+        (WaitKind::WaitSet, Some(registered)) => Some(registered.source.entry),
+        _ => None,
+    }
+}
+
+/// The entries through which the thread of `wait` waits: those of its record,
+/// then those of its registrations by position; none without a pending wait.
+pub(super) fn entries_of(
+    waits: &Waits,
+    copies: &WaitCopies,
+    wait: Wait,
+) -> [Option<EntryRef>; SCANNED] {
+    let own = match wait.kind {
+        WaitKind::None => [None, None],
+        _ => wait.entries,
+    };
+    [
+        own[0],
+        own[1],
+        entry_at(waits, copies, wait, 0),
+        entry_at(waits, copies, wait, 1),
+        entry_at(waits, copies, wait, 2),
+        entry_at(waits, copies, wait, 3),
+    ]
 }
 
 /// The waiter queue of the source at the position of the wait set of `thread`,
