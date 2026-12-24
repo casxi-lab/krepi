@@ -957,9 +957,9 @@ fn selected<'a>(
     }
 }
 
-/// Checks the exported kernel workspace: that Cargo reads no Cargo
-/// configuration but the snapshot's, which is a file, in the export and in
-/// the checkout root when it has the same bytes there; that its path
+/// Checks the exported kernel workspace of the layout: that Cargo reads no
+/// Cargo configuration but the snapshot's, which is a file, in the export and
+/// in the checkout root when it has the same bytes there; that its path
 /// dependencies stay inside it; with Cargo resolving it offline, that its
 /// packages are its members inside it and its root manifest has its shape;
 /// and, when the run `extracts` kernel targets, that the workspace has the
@@ -993,7 +993,7 @@ fn check_kernel(
             }
         }
     }
-    let rejected = manifests::kernel_dependency_problems(source, files.keys())?;
+    let rejected = manifests::kernel_dependency_problems(source, files.keys(), gate.layout.kernel)?;
     if !found.is_empty() || !rejected.is_empty() {
         for problem in found {
             gate.fail(Status::ToolFailure, problem);
@@ -2935,6 +2935,34 @@ pub(crate) mod tests {
     }
 
     #[test]
+    fn a_dependency_outside_the_calibration_workspace_rejects_its_run() {
+        let layout = &Layout::CALIBRATION;
+        let fixture = calibration_targets("calibration-outside", &two_targets(1_800, 1));
+        let path = format!("{}/Cargo.toml", layout.kernel);
+        let manifest = fs::read_to_string(fixture.root().join(&path)).expect("the manifest");
+        let outside = "[dependencies]\nx = { path = \"../../../user/x\" }\n";
+        fixture.write(&path, &format!("{manifest}\n{outside}"));
+        fixture.write(
+            "user/x/Cargo.toml",
+            "[package]\nname = \"x\"\nedition = \"2024\"\n",
+        );
+        fixture.write("user/x/src/lib.rs", "");
+        fixture.commit_all();
+        let done = layout_shard(&fixture, layout, "target/t/1");
+        assert_eq!(done.code, ExitCode::FAILURE);
+        assert_eq!(done.receipt.status, Status::Rejected);
+        assert_eq!(
+            done.failures(),
+            [format!(
+                "{path}: [dependencies] x has path `../../../user/x`; crates of the workspace {}/ \
+                 may only depend on paths inside it",
+                layout.kernel
+            )]
+        );
+        assert!(!done.sites().contains(&Site::CargoMetadata));
+    }
+
+    #[test]
     fn a_run_of_named_targets_runs_only_their_part_within_the_shard_margin() {
         let fixture = with_targets("named-run", &two_targets(1_800, 1));
         // On a pull request as elsewhere, it has neither the guard nor the
@@ -4441,8 +4469,8 @@ pub(crate) mod tests {
         assert_eq!(
             done.failures(),
             [
-                "kernel/abi/Cargo.toml: [dependencies] x has path `../../user/x`; kernel-workspace \
-                 crates may only depend on paths inside kernel/"
+                "kernel/abi/Cargo.toml: [dependencies] x has path `../../user/x`; crates of the \
+                 workspace kernel/ may only depend on paths inside it"
             ]
         );
         assert!(!done.sites().contains(&Site::CargoMetadata));

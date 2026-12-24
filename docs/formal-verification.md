@@ -904,10 +904,12 @@ in the repository; and `verification/`, `xtask/`, the host tooling crate
    ([Cargo configuration](#cargo-configuration));
 5. fails when Cargo would read a Cargo configuration in the export that is
    not the snapshot's ([Cargo configuration](#cargo-configuration)), and
-   rejects the run when a manifest of the exported kernel workspace has a
-   path dependency outside `kernel/`, as the `manifests` step of
-   `cargo xtask check` does for the checkout, whether or not the export
-   holds the path; either way Cargo then does not run;
+   rejects the run when a manifest of the exported kernel workspace, or in
+   the layout of the [calibration target](#calibration-target) of its
+   workspace, has a path dependency outside that workspace, whether or not
+   the export holds the path; either way Cargo then does not run. The
+   `manifests` step of `cargo xtask check` applies the rule to `kernel/` in
+   the checkout;
 6. resolves the exported kernel workspace with
    `cargo metadata --format-version 1 --locked --offline --all-features --manifest-path kernel/Cargo.toml`
    and rejects the run unless the workspace root is `kernel/` and every

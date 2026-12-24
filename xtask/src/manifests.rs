@@ -84,7 +84,7 @@ pub fn check(tree: &Tree) -> Vec<String> {
         if table.contains_key("package") {
             check_license(path, table, &manifests, &mut problems);
         }
-        check_dependencies(path, table, &mut problems);
+        check_dependencies(path, table, KERNEL, &mut problems);
     }
     for workspace in [KERNEL, USER] {
         check_workspace_root(workspace, &manifests, &mut problems);
@@ -218,9 +218,12 @@ pub(crate) fn dependency_paths(table: &Table) -> Vec<(String, String)> {
     paths
 }
 
-fn check_dependencies(path: &str, table: &Table, problems: &mut Vec<String>) {
+/// Checks the path dependencies of the manifest `path`: one of the kernel
+/// workspace `kernel` depends on paths inside it alone, and one of the
+/// user-space workspace reaches [`KERNEL`] only through the ABI crate.
+fn check_dependencies(path: &str, table: &Table, kernel: &str, problems: &mut Vec<String>) {
     let dir = repo::parent(path);
-    let in_kernel = repo::is_within(dir, KERNEL);
+    let in_kernel = repo::is_within(dir, kernel);
     let in_user = repo::is_within(dir, USER);
     if !in_kernel && !in_user {
         return;
@@ -229,34 +232,36 @@ fn check_dependencies(path: &str, table: &Table, problems: &mut Vec<String>) {
         let resolved = repo::join(dir, &relative);
         let allowed = match &resolved {
             None => false,
-            Some(target) if in_kernel => repo::is_within(target, KERNEL),
+            Some(target) if in_kernel => repo::is_within(target, kernel),
             Some(target) => !repo::is_within(target, KERNEL) || target == ABI,
         };
         if !allowed {
             let rule = if in_kernel {
-                "kernel-workspace crates may only depend on paths inside kernel/"
+                format!("crates of the workspace {kernel}/ may only depend on paths inside it")
             } else {
-                "user-space crates may reach the kernel workspace only through the ABI crate (kernel/abi)"
+                "user-space crates may reach the kernel workspace only through the ABI crate (kernel/abi)".to_string()
             };
             problems.push(format!("{path}: {entry} has path `{relative}`; {rule}"));
         }
     }
 }
 
-/// The problems of the path dependencies of the kernel manifests among
-/// `paths`, read below `root`, as [`check`] finds them in the checkout.
+/// The problems of the path dependencies of the manifests of the kernel
+/// workspace `kernel` of a layout among `paths`, read below `root`, as
+/// [`check`] finds those of [`KERNEL`] in the checkout.
 pub fn kernel_dependency_problems<'a>(
     root: &Path,
     paths: impl IntoIterator<Item = &'a String>,
+    kernel: &str,
 ) -> Result<Vec<String>, String> {
     let mut problems = Vec::new();
     for path in paths {
-        if repo::is_within(path, KERNEL) && path.ends_with("/Cargo.toml") {
+        if repo::is_within(path, kernel) && path.ends_with("/Cargo.toml") {
             let text = fs::read_to_string(root.join(path))
                 .map_err(|error| format!("cannot read {path}: {error}"))?;
             let table = (text.parse::<Table>())
                 .map_err(|error| format!("{path}: not valid TOML: {error}"))?;
-            check_dependencies(path, &table, &mut problems);
+            check_dependencies(path, &table, kernel, &mut problems);
         }
     }
     Ok(problems)
@@ -1553,6 +1558,35 @@ mod tests {
         let packages = [("krepi-kernel", ""), ("member", "member")];
         let dep = ("krepi-kernel", "member", Json::Null, Json::Null);
         assert_eq!(edges.problems(&packages, &[dep]).len(), 2);
+    }
+
+    #[test]
+    fn the_path_dependencies_of_each_workspace_stay_inside_it() {
+        let calibration = "verification/qualification/calibration";
+        let scratch = Scratch::new("workspaces");
+        // In each workspace, a path to a crate of its own and one to the other.
+        let workspaces = [
+            (KERNEL, format!("../../{calibration}/c")),
+            (calibration, format!("../../../../{KERNEL}/c")),
+        ];
+        let paths = workspaces.each_ref().map(|(own, outside)| {
+            let path = format!("{own}/a/Cargo.toml");
+            let patch = format!("[patch.crates-io]\nc.path = \"{outside}\"\n");
+            scratch.write(
+                &path,
+                &format!("[dependencies]\nb.path = \"../b\"\n\n{patch}"),
+            );
+            path
+        });
+        for (own, outside) in &workspaces {
+            assert_eq!(
+                kernel_dependency_problems(&scratch.0, &paths, own),
+                Ok(vec![format!(
+                    "{own}/a/Cargo.toml: [patch.crates-io] c has path `{outside}`; crates of the \
+                     workspace {own}/ may only depend on paths inside it"
+                )])
+            );
+        }
     }
 
     #[test]
