@@ -318,22 +318,31 @@ pub fn source_problems(path: &str, text: &str, tcb: &[Item], layout: &Layout) ->
     }
     let trusted = |item: &Item| matches!(item, Item::NativeDecision { file, .. } if file == path);
     let (native, tokens) = (!tcb.iter().any(trusted), tokens(text));
-    // The option `native` of `decide`, in any of its forms, such as
-    // `+native` or `(native := true)`, is reported at the `decide` before it.
-    let (mut problems, mut decide) = (Vec::new(), None);
-    for (line, token) in &tokens {
+    let symbol = |at: usize| match tokens.get(at) {
+        Some((_, Token::Symbol(symbol))) => Some(*symbol),
+        _ => None,
+    };
+    // The option `native` of `decide` may be set far from it, as in a
+    // configuration with a name, so every `native` is reported but one after
+    // `|`, a constructor, and one after `.`, a constructor or a field that is
+    // read, unless `:=` follows, as in `{ w with cfgs[0].native := true }`.
+    let named = |at: usize| match at.checked_sub(1).and_then(symbol) {
+        Some('|') => true,
+        Some('.') => [symbol(at + 1), symbol(at + 2)] != [Some(':'), Some('=')],
+        _ => false,
+    };
+    let mut problems = Vec::new();
+    for (at, (line, token)) in tokens.iter().enumerate() {
         let word = match token {
             Token::Name(name) => name.as_str(),
             _ => "",
         };
-        let (line, found) = match (token, word) {
-            (Token::Unread, _) => (line, "a string that reads otherwise as interpolated"),
-            (_, "axiom") if !below(layout.externals) => (line, word),
-            (_, "native_decide" | "bv_decide") if native => (line, word),
-            (_, "native" | "«native»") if native => (decide.unwrap_or(line), "decide +native"),
-            (_, "decide") => {
-                decide = Some(line);
-                continue;
+        let found = match (token, word) {
+            (Token::Unread, _) => "a string that reads otherwise as interpolated",
+            (_, "axiom") if !below(layout.externals) => word,
+            (_, "native_decide" | "bv_decide") if native => word,
+            (_, "native" | "«native»") if native && !named(at) => {
+                "native, the name of an option of decide"
             }
             _ => continue,
         };
@@ -1524,6 +1533,30 @@ mod tests {
         assert_eq!(tokens("-- a \\\nb"), [name(2, "b")]);
     }
 
+    /// What the scan reports for the name `native`.
+    const NATIVE: &str = "native, the name of an option of decide";
+
+    #[test]
+    fn a_constructor_named_native_passes_the_scan() {
+        let path = "verification/Krepi/Proofs/X.lean";
+        let names = "module\n\
+            inductive Op where\n  | kernel\n  | native\n\
+            theorem a : 1 = 1 := by decide\n\
+            def f : Op → Nat\n  | .native => 1\n  | .kernel => 0\n\
+            def g := [Op.native, .native]\n\
+            def h (cs : Array Config) := cs[0].native\n";
+        assert_eq!(scanned(path, names, ""), Vec::<String>::new());
+        // What can set the option is reported at the name, wherever it is.
+        let sets = "module\n\
+            theorem a : 1 = 1 := by decide\n\
+            def c : Lean.Parser.Tactic.DecideConfig :=\n  { native := true }\n\
+            def d := fun | native => { native }\n\
+            theorem b : 1 = 1 := by decide +«native»\n\
+            def e := { w with cfgs[0].native := true }\n";
+        let reported = [4, 5, 6, 7].map(|line| format!("{path}:{line}: {NATIVE}"));
+        assert_eq!(scanned(path, sets, ""), reported);
+    }
+
     #[test]
     fn a_native_decision_in_a_handwritten_file_fails_the_scan() {
         let path = "verification/Krepi/Proofs/X.lean";
@@ -1552,13 +1585,13 @@ mod tests {
             problems(""),
             [
                 format!("{path}:3: native_decide"),
-                format!("{path}:4: decide +native"),
-                format!("{path}:5: decide +native"),
-                format!("{path}:7: decide +native"),
+                format!("{path}:4: {NATIVE}"),
+                format!("{path}:5: {NATIVE}"),
+                format!("{path}:8: {NATIVE}"),
                 format!("{path}:9: bv_decide"),
-                format!("{path}:15: decide +native"),
-                format!("{path}:16: decide +native"),
-                format!("{path}:17: decide +native"),
+                format!("{path}:15: {NATIVE}"),
+                format!("{path}:16: {NATIVE}"),
+                format!("{path}:17: {NATIVE}"),
                 format!("{path}:19: native_decide"),
             ]
         );

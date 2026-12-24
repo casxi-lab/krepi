@@ -199,9 +199,10 @@ The steps are:
    a file of its project. Each file lies below `Krepi/` of its project or
    below `verification/externals/` and is a module file;
    outside comments and strings, but for the `{}` parts of strings,
-   `native_decide`, `bv_decide` and the option `native` of `decide` appear
-   only in a file that a `native-decision` item names, and `axiom` only
-   below `verification/externals/`; no string reads otherwise as an
+   `native_decide`, `bv_decide` and the name `native`, an option of
+   `decide`, but for a constructor or a field that is read, appear only in
+   a file that a `native-decision` item names, and `axiom` only below
+   `verification/externals/`; no string reads otherwise as an
    interpolated string; and no file of the statement side imports the root
    module `Krepi` or a module below `Krepi.Proofs`;
 9. `subset`: the [mechanical checks](provable-subset.md#mechanical-checks)
