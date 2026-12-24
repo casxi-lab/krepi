@@ -1496,8 +1496,8 @@ of them or by its entry in `dispatch`; each of those modules provides only
 the checks and the writes of its own part. Every item but `fdt`,
 `objects`, `address_space`, `page_tables`, `context`, `capabilities`,
 `ledger`, `capabilities_rig`, `scheduler`, `scheduling_rig`, `waits`, `ipc`
-and `ipc_rig` is planned; of `waits`, only the wait records of calls and
-receives and the deadline table exist. The module names differ from those of
+and `ipc_rig` is planned; of `waits`, the wait sets and the settlements of
+revocation and release are planned too. The module names differ from those of
 the other kernel crates
 ([porting records](conventions/porting.md#porting-records)).
 From the lowest layer:
