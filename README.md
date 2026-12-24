@@ -159,7 +159,7 @@ Where each component stands:
 | Boot, architecture and board code | Cold entry, exception vectors, caches and TLBs, the MMU, drivers | Tested on QEMU and on the Pi 5; not proved |
 | Address spaces (`address_space`) | ASIDs, the boot bundle and the root plan, the entry from EL0 and the return to it | Tested on the host and on QEMU virt; not proved |
 | IPC (`ipc`) | Endpoints, calls, receives and one-shot replies, the transfer of a capability with a message and the loan of a budget | Specification and its properties proved; code written and tested on the host, with one call on QEMU virt, reached by no system call, its refinement not proved yet |
-| Waits (`waits`) | What a blocked thread waits for: calls and receives, notifications, deadlines and wait sets | Specification and its properties proved; of the code, only the waits of calls and receives exist, tested on the host, their refinement not proved yet |
+| Waits (`waits`) | What a blocked thread waits for: calls and receives, notifications, deadlines and wait sets | Specification and its properties proved; code written and tested on the host, but for the wait sets and the settlements of a revocation and of a release, reached by no system call, its refinement not proved yet |
 | VM, process creation and lifecycle, system-call dispatch | The rest of the kernel's mechanisms | Requirements and contracts written |
 | Loader validation and the kernel root | The kernel's validation of a program image that the EL0 loader loaded; the state that the entries of the core share | Planned |
 
