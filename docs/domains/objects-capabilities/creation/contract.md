@@ -1374,9 +1374,9 @@ the child.
 ## Open obligations
 
 The module `creation` has no `unsafe` code, no assembly and no MMIO, and
-its entries are those that the [specification](specification.md) covers and
-that the planned target `creation` of the [proof path](proof.md) is to
-prove. The effects of a creation on
+its entries are those that the [specification](specification.md) of the
+component covers and the planned target `creation` of its
+[proof path](proof.md) is to prove. The effects of a creation on
 the state of other components that the specification of this component
 does not describe are open obligations: the initialization of an endpoint
 by the IPC component and the reading of the state of a process of the
