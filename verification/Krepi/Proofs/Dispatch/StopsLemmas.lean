@@ -138,8 +138,8 @@ private theorem init_resolve_ne {caps : Krepi.Spec.Objects.Capacities} {first : 
 
 /-- On a reachable state of the composed layer where a thread reference
 resolves, the root flag is set. -/
-private theorem reachable_rootAdmitted {c : Composed} (h : Composed.Reachable c) {r : ObjectRef} {i : Nat}
-    (hr : c.state.resolve r = .ok i) : c.state.ledger.rootAdmitted = true := by
+private theorem reachable_rootAdmitted {c : Composed} (h : Composed.Reachable c) {r : ObjectRef}
+    {i : Nat} (hr : c.state.resolve r = .ok i) : c.state.ledger.rootAdmitted = true := by
   cases h with
   | init ht _ => exact absurd hr (init_resolve_ne ht _ _ _)
   | step _ hs =>
