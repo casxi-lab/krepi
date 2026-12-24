@@ -460,7 +460,10 @@ unless the run is cancelled and are skipped only on `main`, whose first
 steps, which the tests run with bash for each event and decision, fail on
 an event or a ref that they do not judge and, with a stand-in of `gh`, on a
 re-run of a run of a pull request that is not the newest of its head, with
-read access to the workflow runs, and whose verdicts judge the
+read access to the workflow runs, whose guard takes the labels of the pull
+request from a stand-in of `gh` and everything else from the event, and
+fails on another head, a failed request and labels that do not agree with
+the event, and whose verdicts judge the
 record by its schema, run, commit, trigger and conclusion or hard gate;
 to its events, the gate on the
 label `full-check` for a change that affects it and on a manual or weekly
@@ -1662,7 +1665,8 @@ and is not part of the check. On every event of a pull request to
 `main`, the job `formal fast` of `.github/workflows/formal.yml` runs it
 with the base of the pull request, whose decision starts the gate on the
 label `full-check`, and the job `formal guard` runs
-`cargo xtask formal guard` with the event of the run; both run on the
+`cargo xtask formal guard` with the event of the run and the labels that the
+pull request has at that time; both run on the
 runner without the image, write the output of their command into the
 summary of the run and are required checks of `main`
 ([CI job](../formal-verification.md#ci-job)). On a manual or scheduled run of

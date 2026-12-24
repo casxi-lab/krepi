@@ -2458,11 +2458,13 @@ statements, runs neither.
 request against the rules for changes of statements, proofs, sources and
 registries.
 `PATH` is the JSON of a `pull_request` event as GitHub writes it, the file
-of `GITHUB_EVENT_PATH`; the guard reads `pull_request.base.sha`,
-`pull_request.head.sha`, the names of `pull_request.labels`, and
-`pull_request.body`, which may be absent or `null`, and fails on an event
-without the two commits and the labels. It runs Git itself in the
-repository root, with literal pathspecs and without optional locks, in an
+of `GITHUB_EVENT_PATH`, in CI with the labels that the pull request has when
+the job reads them ([CI job](#ci-job)); the guard reads
+`pull_request.base.sha`, `pull_request.head.sha`, the names of
+`pull_request.labels`, and `pull_request.body`, which may be absent or
+`null`, and fails on an event without the two commits and the labels. It
+runs Git itself in the repository root, with literal pathspecs and without
+optional locks, in an
 environment of the caller's `PATH` alone with `GIT_CONFIG_NOSYSTEM=1` and
 `GIT_CONFIG_GLOBAL=/dev/null`, so that variables such as `GIT_DIR` and
 `GIT_INDEX_FILE` and the caller's configuration cannot change what it
@@ -2935,8 +2937,9 @@ the mode of their trigger ([receipt](#receipt)): `REQUIRED` on a pull
 request, `FORCED_FULL` on a manual run `full`, `WEEKLY` on a manual run
 `weekly` and on the schedule, and none on a push. The jobs run on a
 GitHub-hosted `ubuntu-24.04-arm` runner, may only read the repository's
-contents, the six checks and the review below also its workflow runs, use
-no stored credentials, and run actions pinned to full commit SHAs.
+contents, the six checks and the review below also its workflow runs and
+`formal guard` its pull requests, use no stored credentials, and run
+actions pinned to full commit SHAs.
 
 The gate runs when the label `full-check` is added to a pull request whose
 change affects it, by the decision of the job `formal fast` below, and on
@@ -3236,11 +3239,17 @@ cannot list them; from the list it gives the decision, `affected` or
 rule of the registry allows, as its outputs, and it uploads the list as
 `formal-impact-<commit>-<attempt>`. `formal guard` runs
 `cargo xtask formal guard` with the event of the run ([guard](#guard)), and
-its failure fails the job. Each first fails on any event but a pull
-request and on a re-run of an older run, as above, then checks out the head
-with its history, builds xtask, runs its command under
-`.github/scripts/deadline.sh --stop-commands` with 1 minute and 30 s for
-its kill, and writes what the command printed into the summary of the
+its failure fails the job. A step before it replaces the labels of the event
+by those that the API gives the pull request at that time, since the run
+that is left of those that opening a pull request with labels starts may be
+one whose event lacks them; the description, the base and the head stay
+those of the event. That step fails when the request fails, when the pull
+request has another head than the event, and when its labels lack the one
+that the event added or hold the one that it removed. Each first fails on
+any event but a pull request and on a re-run of an older run, as above,
+then checks out the head with its history, builds xtask, runs its command
+under `.github/scripts/deadline.sh --stop-commands` with 1 minute and 30 s
+for its kill, and writes what the command printed into the summary of the
 workflow run, with each carriage return escaped and indented as code; each
 has 10 minutes.
 

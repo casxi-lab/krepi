@@ -11,6 +11,7 @@ use yaml_rust2::{Yaml, YamlLoader};
 
 use super::Lane;
 use crate::repo::Tree;
+use crate::scratch::Scratch;
 
 /// The workflow files of the lines and of the record workflow.
 const LINES: [&str; 5] = [
@@ -1310,11 +1311,7 @@ fn the_source_mutants_of_a_manual_run_follow_its_qualification_job() {
     // The items of a manual run, two of one target and one of another, each
     // with its arguments and an artifact of its own; where jq is on the path,
     // as on the runners.
-    let jq = std::process::Command::new("jq")
-        .arg("--version")
-        .stdout(std::process::Stdio::null())
-        .status();
-    if !jq.is_ok_and(|status| status.success()) {
+    if !has_jq() {
         eprintln!("skipped: jq is not on the path");
         return;
     }
@@ -1836,11 +1833,7 @@ fn the_calibration_checks_that_the_comparator_rejects_its_fixed_challenges() {
     }
     // The script on receipts of the calibration, where jq is on the path as
     // on the runners; elsewhere the rest of the test has nothing to run.
-    let jq = std::process::Command::new("jq")
-        .arg("--version")
-        .stdout(std::process::Stdio::null())
-        .status();
-    if !jq.is_ok_and(|status| status.success()) {
+    if !has_jq() {
         eprintln!("skipped: jq is not on the path");
         return;
     }
@@ -2036,13 +2029,12 @@ fn the_six_checks_run_unless_cancelled_and_are_skipped_on_main_alone() {
     }
 }
 
-/// Runs `script` with the shell of the steps, in a new directory, with the
-/// variables `vars`: its exit status, its standard error and the outputs
-/// that it wrote.
-fn run_step(script: &str, vars: &[(&str, &str)]) -> (Option<i32>, String, String) {
-    let scratch = crate::scratch::Scratch::temporary("step");
+/// Runs `script` with the shell of the steps, in the directory `scratch`,
+/// with the variables `vars`. The files `output` and `summary` there take
+/// what it writes for the runner.
+fn run_step_in(scratch: &Scratch, script: &str, vars: &[(&str, &str)]) -> std::process::Output {
     scratch.write("step.sh", script);
-    let output = std::process::Command::new("bash")
+    std::process::Command::new("bash")
         .args(["--noprofile", "--norc", "-eo", "pipefail", "step.sh"])
         .current_dir(&scratch.0)
         .env_clear()
@@ -2051,10 +2043,37 @@ fn run_step(script: &str, vars: &[(&str, &str)]) -> (Option<i32>, String, String
         .env("GITHUB_STEP_SUMMARY", scratch.0.join("summary"))
         .envs(vars.iter().copied())
         .output()
-        .expect("run the script of the step");
+        .expect("run the script of the step")
+}
+
+/// Runs `script` as [`run_step_in`] does, in a new directory: its exit
+/// status, its standard error and the outputs that it wrote.
+fn run_step(script: &str, vars: &[(&str, &str)]) -> (Option<i32>, String, String) {
+    let scratch = Scratch::temporary("step");
+    let output = run_step_in(&scratch, script, vars);
     let outputs = std::fs::read_to_string(scratch.0.join("output")).unwrap_or_default();
     let stderr = String::from_utf8_lossy(&output.stderr).into_owned();
     (output.status.code(), stderr, outputs)
+}
+
+/// Writes the shell script `text` as the program `file` of `scratch`, and
+/// gives a path that finds the programs of its directory `bin` first.
+fn stand_in(scratch: &Scratch, file: &str, text: &str) -> String {
+    use std::os::unix::fs::PermissionsExt;
+    scratch.write(file, &format!("#!/bin/sh\n{text}"));
+    let executable = std::fs::Permissions::from_mode(0o755);
+    std::fs::set_permissions(scratch.0.join(file), executable).expect("chmod");
+    let path = std::env::var("PATH").unwrap_or_default();
+    format!("{}:{path}", scratch.0.join("bin").display())
+}
+
+/// Whether jq is on the path, as on the runners.
+fn has_jq() -> bool {
+    let jq = std::process::Command::new("jq")
+        .arg("--version")
+        .stdout(std::process::Stdio::null())
+        .status();
+    jq.is_ok_and(|status| status.success())
 }
 
 #[test]
@@ -2245,7 +2264,6 @@ const RE_RUN: &str = "# A re-run judges the event of its run again";
 
 #[test]
 fn a_re_run_of_an_older_run_of_a_pull_request_fails_the_six_checks() {
-    use std::os::unix::fs::PermissionsExt;
     let formal = workflow(FORMAL);
     let jobs = &formal["jobs"];
     let script = |key: &str| {
@@ -2270,24 +2288,20 @@ fn a_re_run_of_an_older_run_of_a_pull_request_fails_the_six_checks() {
         let grants = Vec::from_iter(
             (permissions.iter()).map(|(scope, level)| (scope.as_str(), level.as_str())),
         );
-        assert_eq!(
-            grants,
-            [
-                (Some("actions"), Some("read")),
-                (Some("contents"), Some("read"))
-            ],
-            "{key}"
-        );
+        // The guard also reads the labels of the pull request.
+        let mut scopes = vec!["actions", "contents"];
+        if key == "guard" {
+            scopes.push("pull-requests");
+        }
+        let expected = scopes.into_iter().map(|scope| (Some(scope), Some("read")));
+        assert_eq!(grants, Vec::from_iter(expected), "{key}");
     }
     // With bash and a stand-in of gh that records its arguments and prints
     // the newest run of the head, or fails.
     let scratch = crate::scratch::Scratch::temporary("re-run");
-    let gh = "#!/bin/sh\nprintf '%s\\n' \"$*\" > \"$GH_ARGS\"\n[ -z \"$GH_FAIL\" ] || exit 1\necho \"$NEWEST\"\n";
-    scratch.write("bin/gh", gh);
-    let stand_in = scratch.0.join("bin/gh");
-    std::fs::set_permissions(&stand_in, std::fs::Permissions::from_mode(0o755)).expect("chmod");
-    let path = std::env::var("PATH").unwrap_or_default();
-    let path = format!("{}:{path}", scratch.0.join("bin").display());
+    let gh =
+        "printf '%s\\n' \"$*\" > \"$GH_ARGS\"\n[ -z \"$GH_FAIL\" ] || exit 1\necho \"$NEWEST\"\n";
+    let path = stand_in(&scratch, "bin/gh", gh);
     let args = scratch.0.join("args");
     let args_text = args.to_str().expect("a UTF-8 path");
     for key in ["fast", "merge"] {
@@ -2329,6 +2343,97 @@ fn a_re_run_of_an_older_run_of_a_pull_request_fails_the_six_checks() {
             "{key}"
         );
         assert_eq!(run("2", "12", "1").0, Some(1), "{key}");
+    }
+}
+
+#[test]
+fn the_guard_reads_the_labels_of_the_pull_request_as_they_are() {
+    let formal = workflow(FORMAL);
+    let guard = &formal["jobs"]["guard"];
+    let (read, check) = (
+        "Read the labels of the pull request",
+        "Check the pull request with formal guard",
+    );
+    let names = step_names(guard);
+    let at = names.iter().position(|name| *name == read);
+    assert_eq!(names[at.expect("the step") + 1], check);
+    let judged = step_named(guard, check)["run"].as_str().expect("a script");
+    assert!(judged.contains("formal guard --event artifacts/formal/event.json"));
+    assert!(!judged.contains("GITHUB_EVENT_PATH"), "{judged}");
+    let step = step_named(guard, read);
+    let number = step["env"]["NUMBER"].as_str();
+    assert_eq!(number, Some("${{ github.event.pull_request.number }}"));
+    let script = step["run"].as_str().expect("a script");
+    assert!(!script.contains("${{"), "{script}");
+    if !has_jq() {
+        eprintln!("skipped: jq is not on the path");
+        return;
+    }
+    // On an event with the action `action` of the label `spec` and the
+    // labels `labels`, while the API gives the pull request the head `head`
+    // and the labels `now`: whether the step passes, and the event that it
+    // writes. An empty head stands for a request that fails.
+    let event = |action: &str, labels: &[&str]| {
+        let labels = Vec::from_iter(labels.iter().map(|name| serde_json::json!({"name": name})));
+        serde_json::json!({
+            "action": action,
+            "label": {"name": "spec"},
+            "pull_request": {
+                "body": "b",
+                "base": {"sha": "0"},
+                "head": {"sha": "abc"},
+                "labels": labels,
+            },
+        })
+    };
+    let run = |action: &str, labels: &[&str], head: &str, now: &[&str]| {
+        let scratch = Scratch::temporary("labels");
+        let gh = "[ \"$*\" = \"api repos/casxi-lab/krepi/pulls/7\" ] && cat pull.json\n";
+        let path = stand_in(&scratch, "bin/gh", gh);
+        scratch.write("event.json", &event(action, labels).to_string());
+        if !head.is_empty() {
+            let mut pull = event("", now)["pull_request"].clone();
+            pull["body"] = "other".into();
+            pull["base"]["sha"] = "1".into();
+            pull["head"]["sha"] = head.into();
+            scratch.write("pull.json", &pull.to_string());
+        }
+        let vars = [
+            ("PATH", path.as_str()),
+            ("GITHUB_REPOSITORY", "casxi-lab/krepi"),
+            ("GITHUB_EVENT_PATH", "event.json"),
+            ("NUMBER", "7"),
+        ];
+        let passed = run_step_in(&scratch, script, &vars).status.success();
+        let written = std::fs::read_to_string(scratch.0.join("artifacts/formal/event.json"));
+        let written = serde_json::from_str::<serde_json::Value>(&written.unwrap_or_default());
+        (passed, written.ok())
+    };
+    // The labels are those of the API, whether the event has fewer or more,
+    // and everything else is that of the event.
+    let hostile = "$(exit 1)`exit 1`'\"::error::x";
+    let taken: [(&str, &[&str], &[&str]); 5] = [
+        ("opened", &[], &["spec"]),
+        ("opened", &["spec"], &[]),
+        ("edited", &["spec"], &["proof", hostile]),
+        ("labeled", &["spec"], &["proof", "spec"]),
+        ("unlabeled", &["proof"], &["proof"]),
+    ];
+    for (action, labels, now) in taken {
+        let expected = (true, Some(event(action, now)));
+        assert_eq!(run(action, labels, "abc", now), expected, "{action}");
+    }
+    // Another head, a request that fails, and labels that lack the one that
+    // the event added or hold the one that it removed fail the step, which
+    // then leaves no event for the guard.
+    let refused: [(&str, &str, &[&str]); 4] = [
+        ("opened", "def", &["spec"]),
+        ("opened", "", &[]),
+        ("labeled", "abc", &["proof"]),
+        ("unlabeled", "abc", &["proof", "spec"]),
+    ];
+    for (action, head, now) in refused {
+        assert_eq!(run(action, &["spec"], head, now), (false, None), "{action}");
     }
 }
 
@@ -2589,11 +2694,7 @@ fn the_scoped_jobs_run_the_affected_planned_targets_alone() {
     // names that the registry allows, as JSON; where jq is on the path, as
     // on the runners.
     let decision = script_with_id(&jobs["fast"], "decision");
-    let jq = std::process::Command::new("jq")
-        .arg("--version")
-        .stdout(std::process::Stdio::null())
-        .status();
-    if !jq.is_ok_and(|status| status.success()) {
+    if !has_jq() {
         eprintln!("skipped: jq is not on the path");
         return;
     }
