@@ -280,9 +280,11 @@ them.
   dispatch; the path of a Linux process, which dispatches by the exception
   class whatever the immediate, belongs to Linux compatibility (planned).
 - **The inventory.** The numbers, the registers of the arguments and
-  results and the codes of the statuses belong to the ABI inventory; the
-  `match` of the core and the definitions of `krepi-abi` are each written
-  from it ([Extractability](#extractability)).
+  results and the codes of the statuses belong to the ABI inventory. It
+  lists the argument registers that an operation uses, each once, in the
+  order of the arguments; a register that packs several arguments is one
+  of them. The `match` of the core and the definitions of `krepi-abi` are
+  each written from it ([Extractability](#extractability)).
 
 ## Rejection
 
@@ -613,15 +615,20 @@ The core sets no callback for a hardware action and writes no frame, so
 | A frame plan, with a pending value: the zeroing of a frame or the copy of bytes of the boot bundle into a frame | `krepi_arch::frames::apply`, then `resume` with the pending value |
 | The halt of the system | The fatal path of the [boot](../../boot-platform/boot/contract.md#records) component ([The halt](#the-halt)) |
 
-- **The first return of the root.** The boot wiring composes the first
-  return of the root as the composer of the return does
-  ([entry and return](../../memory/address-space/contract.md#entry-and-return)),
-  after the boot of the root has given its result. It does with the return
-  plan so composed what `el0_dispatch` does with one: while no interrupt is
-  pending it calls `__el0_return`; with one pending, it acknowledges it and
-  calls `entry` with that IRQ for the root's thread, and from then on it
-  handles each result of a transition as `el0_dispatch` does, in the table
-  above.
+- **The first return of the root.** The boot wiring is the
+  [composer](../../memory/address-space/contract.md#terms) of the first
+  return of the root: after the boot of the root has given its result, it
+  composes that return itself, by the steps of
+  [entry and return](../../memory/address-space/contract.md#entry-and-return),
+  and does not call `compose_return`, which `entry` and `resume` alone call.
+  The change that adds this wiring writes the callers and the visibility of
+  the entries that it calls for these steps, the start of the root's
+  scheduler dispatch among them, into the contracts of their components
+  (planned). The boot wiring does with the return plan so composed what
+  `el0_dispatch` does with one: while no interrupt is pending it calls
+  `__el0_return`; with one pending, it acknowledges it and calls `entry`
+  with that IRQ for the root's thread, and from then on it handles each
+  result of a transition as `el0_dispatch` does, in the table above.
 - **Resume.** `resume(root, cpu, pending)` calls the acknowledgement of the
   component that the pending value names, for its process: `vm::acknowledge`
   of the caller, whose VM head holds the cursor of an operation of the VM
@@ -1104,7 +1111,7 @@ the IPC and waits contracts map, and its loader nine errors. Here:
 | `OVERFLOW` | Not a status of this page: a status of the inventory for errors of the caller's quota and of exhausted generations (planned); the prototype's overflow of its global token and transaction counters does not apply, since no identifier of the kernel is global |
 | `Truncated` | Rewritten: a range of the file beyond the entry of its image, rounded up to a page, not beyond the whole bundle; the truncations of an ELF file belong to the parser of the runtime of EL0 |
 | `Format` | Moved to the creation component: `NoImage` of `spawn_begin`, an index that names no entry of the kind Image; the format of an ELF file belongs to the parser of the runtime of EL0 |
-| `Capacity` | Kept, for a plan with no segment at a commit and for a segment beyond `image_segments` |
+| `Capacity` | Kept, for a plan with no segment at a commit and for a segment beyond `image_segments` or `MAX_SEGMENTS` |
 | `Overflow` | Kept, for an addition beyond 64 bits |
 | `Alignment` | Kept, for an address, offset or size that is not a multiple of 4096 |
 | `Bounds` | Kept, for the sizes and the range of a segment; the private pages beyond their limit, which the prototype's `Bounds` held as the size of its data segment, are `PrivatePages` |
