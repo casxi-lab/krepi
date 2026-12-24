@@ -106,7 +106,7 @@ of every value that another module holds.
 | Premise | Established by | Preserved by | Consumed by |
 | --- | --- | --- | --- |
 | A plan keeps `Plan.WellFormed`: at most `MAX_SEGMENTS` segments, each with ends below $2^{64}$ | `Plan::new` (`NewWellFormed`) | A segment step that accepts (`SegmentWellFormed`); guard 2, by which no other module builds or changes a plan | `validate`, whose index stays within the array of segments and whose sums of the start and the size of a segment of the plan do not overflow |
-| The dispatch table is well-formed, `Table.WellFormed` | The ABI inventory, which gives each number once within a version, in the range of its kind, and each argument a register of its own. It is a theorem about the concrete table and not a hypothesis of the refinement | The check of the repository that compares the `match` of the core with the inventory ([extractability](contract.md#extractability)), planned | The rules of `syscall` and `EveryRowReached`, when they are read of the code |
+| The dispatch table is well-formed, `Table.WellFormed` | The ABI inventory, which gives each number once within a version, in the range of its kind, and lists the argument registers of an operation each once. It is a theorem about the concrete table and not a hypothesis of the refinement | The check of the repository that compares the `match` of the core with the inventory ([extractability](contract.md#extractability)), planned | The rules `UnusedRefused` and `CallAccepted` and `EveryRowReached`, when they are read of the code |
 | The limits are those that the step `Limits` accepted, one value for every step | The boot wiring, which makes the step once and publishes the limits (`LimitsCompatible`, `bootPublishes`) | No transaction writes them ([state fields](contract.md#state-fields)) | The properties of a loaded image, whose plans are formed with one value of the limits. The refinement takes any limits, and so does each rule |
 | The entries of the directory of the boot bundle share no page | `Directory::parse` of the [address-space](../../memory/address-space/contract.md) component | The bundle is read-only | Check 8 of a segment, by which the bytes of an image reach the end of the last page of its own entry and no other. No theorem of the target takes it |
 
@@ -132,10 +132,11 @@ change that adds the modules writes below `kernel/`:
    targets reads it; it keeps the premise of the
    [round trip of plans](contract.md#the-round-trip-of-plans). The case builds
    one in another module and expects `E0451`.
-2. **The segments of a plan.** The segments of a `loader::Plan` and their
-   number are private to the module `loader`, so that every plan comes from
-   `Plan::new` and from segment steps, and keeps `Plan.WellFormed` and the
-   functional invariants
+2. **Private fields of `Plan`.** `loader::Plan` keeps all its fields, the
+   index of the image, the offset and the bytes of its entry, the array of the
+   segments and their number, private to the module `loader`, so that every
+   plan comes from `Plan::new` and from segment steps, and keeps
+   `Plan.WellFormed` and the functional invariants
    ([invariants](specification.md#invariants)). The case writes a struct
    literal of `Plan` in another module and expects `E0451`. The creation
    component reads the plan through functions of the module.
@@ -175,7 +176,7 @@ Estimates for the budget:
   proofs and its mutants, one part, measured against that budget when its
   obligations are registered, and split into parts if it exceeds it. One lane,
   `dispatch`, holds both components, the 20 modules of their statement side,
-  4,061 lines, and their 8 proof modules, with the budget of 2,400 s; it
+  4,083 lines, and their 8 proof modules, with the budget of 2,400 s; it
   imports the capabilities, objects, context and budget-ledger specifications.
   The replay of the 8,380 cases of the vector file is a separate run of
   `cargo xtask formal vectors`.
@@ -297,11 +298,13 @@ qualification cases that record the outcome of the shape in
 6. **Exact arithmetic.** An end is a `checked_add` taken apart with `match`
    (`checked`), whose failure is `Overflow` at check 3. The bytes of an entry
    are rounded up without an addition that can overflow, since they are any
-   64-bit value: a quotient by 4096 and one more for a remainder. The guard is
-   compared so that nothing wraps for any limits: the limits are widened from
-   32 bits, and the pages of the stack and the guard are compared with those of
-   the window before one is taken from the other. An alignment is
-   a remainder compared with 0 (`arithmetic`), and a range two comparisons, as
+   64-bit value: a quotient by 4096 and one more for a remainder. Check 8
+   compares numbers of pages, the end of the bytes of the segment rounded up in
+   the same way: the rounded number of bytes itself can be $2^{64}$. The guard
+   is compared so that nothing wraps for any limits: the limits are widened
+   from 32 bits, and the pages of the stack and the guard are compared with
+   those of the window before one is taken from the other. An alignment is a
+   remainder compared with 0 (`arithmetic`), and a range two comparisons, as
    the [forms to rewrite](contract.md#extractability) of the contract state.
 7. **Checks in order, one error type.** Each step makes its checks in the order
    of its rule and returns `Result` with the error enumeration of its module;
@@ -338,9 +341,11 @@ as formal.
   of the specification state one part of each, and no theorem relates them to
   code.
 - **The round trip of plans.** That each plan is executed after the write-back
-  that fixed it, one at a time, and that a frame is zeroed before it returns to
-  the pool ([DISP-R08](requirements.md#disp-r08)): `entry` and `resume`,
-  carried by the same proof by release 0.2.
+  that fixed it, one at a time, that a frame is zeroed before it returns to the
+  pool, and that a call that ends with `Again` is executed again at once,
+  unless an interrupt is pending, the deadline of the scheduler dispatch has
+  passed or the reschedule flag is set ([DISP-R08](requirements.md#disp-r08)):
+  `entry` and `resume`, carried by the same proof by release 0.2.
 - **The rights in the code.** `rightsOfOperations` states the rights that the
   contract lists, and `OperationFromNumber` that the number alone selects an
   operation. That the entry of each operation makes these lookups on the table
@@ -353,8 +358,9 @@ as formal.
   that a person writes from the inventory, and the check that compares the code
   with the inventory is no theorem.
 - **The mapping of an image.** That the creation component maps the pages of R
-  and RX segments from the bundle read-only and no private page executable, and
-  gives the top of the window as the initial stack pointer
+  and RX segments from the bundle read-only and no private page executable,
+  gives the top of the window as the initial stack pointer, and makes from it
+  and the entry an initial context that passes `validate`
   ([DISP-R10](requirements.md#disp-r10), [DISP-R11](requirements.md#disp-r11)):
   its open obligations, carried by the same proof by release 0.2.
   `NoWritableExecutablePage` states what the plan allows, not what the tables

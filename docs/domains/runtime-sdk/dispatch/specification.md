@@ -98,12 +98,12 @@ are total, so "for every input the entry returns" holds by construction.
 Three premises restrict the tables, the plans and the ledgers of the
 statements:
 
-- `Table.WellFormed`, of the rules of `syscall` and of `EveryRowReached`:
-  no two rows have one version and number, every number is from `0x0001` to
-  `0xFFFF`, and no row names an argument register twice. The ABI inventory
-  gives it for the table of every image
-  ([premises](proof.md#premises)); `DiagnosticRefused` and
-  `OperationFromNumber` hold without it.
+- `Table.WellFormed`, of the rules `UnusedRefused` and `CallAccepted` of
+  `syscall` and of `EveryRowReached`: no two rows have one version and
+  number, every number is from `0x0001` to `0xFFFF`, and no row names an
+  argument register twice. The ABI inventory gives it for the table of every
+  image ([premises](proof.md#premises)); the other three rules,
+  `DiagnosticRefused` and `OperationFromNumber` hold without it.
 - `Plan.Reachable l`, of `ReachableHolds` and of the three properties of an
   accepted image: the plan comes from `Plan.new` by segment steps with the
   limits `l`, one value for all of them.
@@ -304,10 +304,10 @@ result of the function on every input that the premise admits.
 
 For `syscall`
 ([`Rules.lean`](../../../../verification/Krepi/SpecProperties/Dispatch/Rules.lean)),
-five statements over every well-formed table, the first five of the [six
-rules](contract.md#rejection) of the contract; the sixth, that the function
-writes nothing, is its type. Their premises cover every call and exclude each
-other.
+five statements, the first five of the [six rules](contract.md#rejection) of
+the contract, the first three over every table and the last two over every
+well-formed one; the sixth, that the function writes nothing, is its type. On a
+well-formed table their premises cover every call and exclude each other.
 
 | Statement | Premise beside the table | Result |
 | --- | --- | --- |
@@ -388,9 +388,10 @@ and P, and the capabilities of the [fixtures](contract.md#legacy-test-vectors)
 of the ABI vectors. The numbers and the registers of the table are placeholders
 of the ABI inventory, and no expected value depends on them. `call` makes a
 system call: `syscall`, and then the entry of the operation in the capabilities
-specification, or, for an operation of another component, the lookup of its
-first handle with the checks of `Operation.lookups`, whose success is the
-answer `passed`.
+specification, or, for `kill` and `query`, the lookup of their one handle with
+the checks of `Operation.lookups`, whose success is the answer `passed`. A call
+of any other operation that `syscall` accepts has an answer of its own,
+`unserved`, which no test expects.
 
 | Requirement | Test | Input | Result |
 | --- | --- | --- | --- |
@@ -482,12 +483,12 @@ below. None changes what the contract requires.
 
 | Reading | Contract | Basis |
 | --- | --- | --- |
-| The table is an argument of `syscall`, and its operations are of any type. The version and the number of a row are 64-bit values, so a table that the inventory would never give can be written down; the rules take `Table.WellFormed` as a premise and state nothing of a table with a row for the number 0, for a number above `0xFFFF` or for one key twice | [Operation numbers and versions](contract.md#operation-numbers-and-versions) | "The numbers, the registers of the arguments and results and the codes of the statuses belong to the ABI inventory" |
+| The table is an argument of `syscall`, and its operations are of any type. The version and the number of a row are 64-bit values, so a table that the inventory would never give can be written down. The number 0 and a number above `0xFFFF` are refused also when such a table has a row for them, as check 3 names them apart from the row. The rules of a call whose number has a row take `Table.WellFormed` as a premise and state nothing of a table with one key twice or with a row that names a register twice | [Operation numbers and versions](contract.md#operation-numbers-and-versions); check 3 of [rejection](contract.md#rejection) | "bits 16 to 63 of `x8` are 0, the number is not 0, and the dispatch table of the running image has a row for the version and the number" |
 | The statements write the version as 1 and not as `VERSION` | [Operation numbers and versions](contract.md#operation-numbers-and-versions) | "`VERSION` is 1, the only version that release 0.1 accepts" |
 | `EveryRowReached` is of the rows of the version 1. A row of another version is refused by check 2 | [Operation numbers and versions](contract.md#operation-numbers-and-versions) | "once a version 2 exists, the table holds the rows of both" |
 | Checks that give one error in a row have an order that shows in no result: `x6` and the unused registers of `syscall`, checks 5 and 6 of a segment step, and checks 1 to 3 of the step `Limits`. The definitions follow the order of the contract, and no statement can tell it from another. Checks 4 and 5, and 7 and 8, of a segment step and the two parts of check 2 of a commit cannot both fail | [Rejection](contract.md#rejection), [segments](contract.md#segments), [loading configuration](contract.md#loading-configuration) | The order of the lists |
 | The rights of an operation are the checks of the resolution of its handles in the capabilities specification. That `create` names the process of the caller, that `receive` is called by the bound thread of its endpoint and that `reap` is called by the owner are rules of the components after the lookup, which their specifications state | [Rights](contract.md#rights) | "The dispatch makes no check of rights" |
-| The results of a call are a list in the order of the inventory: a register after the last result is 0, and a result after the fifth has no register. `ResultsKeepOthers` is of at most five | [Results](contract.md#results), success | "its results in `x1` to `x5`, in the order of the ABI inventory" |
+| The results of a call are a list in the order of the inventory: a register after the last result is 0, and a result after the fifth has no register. `ResultsKeepOthers` states both, for a list of any length | [Results](contract.md#results), success | "its results in `x1` to `x5`, in the order of the ABI inventory" |
 | The end of a call writes with `set_return_registers`, so a saved context that `validate` refuses stays as it was | [Results](contract.md#results), a refused context | "When `set_return_registers` finds that the saved context fails `validate`, it writes nothing" |
 | `Again` takes 4 from `elr` without a check. The `elr` of an `SVC` is the address after it, at least 4, so nothing wraps | [Execution again](contract.md#execution-again) | "from the address after the `SVC` to the `SVC`" |
 | The stops of a dispatch charge with the step `account` of the composed layer, whose premise is a reachable state; `StopProjects` states it, since a ledger that is not reachable could accept a charge while the layer admits no step | [The return](contract.md#the-return); the [stops](../../scheduling/scheduler/contract.md#selection-and-time-slices) of the scheduler contract | The composed layer of the budget-ledger specification |
@@ -507,8 +508,8 @@ The vector file holds the cases of
 [legacy test vectors](contract.md#legacy-test-vectors), one line for each step
 of a test and each value that its row asserts, numbered in the order of the
 test, which for `loader-2`, `loader-7`, `abi-validation-3` and `abi-waits-3`
-is not the order in which the row lists them. An input is fields separated by
-single spaces:
+is not the order in which the row lists them. An input is these fields, in this
+order and each once, separated by single spaces:
 
 | Field | Meaning |
 | --- | --- |
@@ -534,17 +535,19 @@ its number; a handle `<slot>@<generation>`; or two of these joined by `+` or
 | --- | --- | --- | --- |
 | `loader` | `seg(o,f,a,m,x)` | The segment step with that segment and the limits L of the contract, on the plan that the steps before it left | `ok plan=` with the segments of the plan, in the same form with decimal numbers, joined by `;` |
 | `loader` | `commit(e)` | The commit step at `e` | `ok private_pages=<n>` |
-| `abi` | `<operation>(X,<value>,...)` | The system call of the operation by the thread of X, C or O, with the values in `x0` and the registers after it; `x<i>=<value>` sets any of `x0` to `x8`. A register that the call does not name holds 0, `x7` the version 1 and `x8` the number of the operation. A `revoke` is called again until its result | `ok`, with the handle after it for a `derive` or a `copy`; `passes` for a call of another component whose handle has passed its lookup |
+| `abi` | `<operation>(X,<value>,...)` | The system call of the operation by the thread of X, C or O, with the values in `x0` and the registers after it; each `x<i>=<value>` after them sets another of `x0` to `x8`. A register that the call does not name holds 0, `x7` the version 1 and `x8` the number of the operation. A `revoke` is called again until its result | `ok`, with the handle after it for a `derive` or a `copy`; `passes` for a `kill` or a `query` whose handle has passed its lookup |
 | `abi` | `reap(P)`, `child()` | R kills and reaps P; R creates its next child | `ok` |
 
 A refusal of either fixture is `err=<error>`, by its name in the contract, and
 an input that cannot be read, or that names an unknown fixture, step, process
-or operation, gives `malformed`. The state of the fixture `abi` is `START` of
-the builder, and its table that of the default image. `x1` to `x5` after a
-refusal, which the row of `abi-notification-3` gives as 0, show in no output:
-they are the result of the failure, which `ResultsKeepOthers` and
-`ResultsAccepted` state. No case has a call that passes its lookup as its
-expected output.
+or operation, gives `malformed`; so does one with a part that is not a field of
+its fixture, with a field twice or out of its order, or with a register named
+twice, and one with a call that `syscall` accepts of an operation that the
+builder does not run. The state of the fixture `abi` is `START` of the builder,
+and its table that of the default image. `x1` to `x5` after a refusal, which
+the row of `abi-notification-3` gives as 0, show in no output: they are the
+result of the failure, which `ResultsKeepOthers` and `ResultsAccepted` state.
+No case has a call that passes its lookup as its expected output.
 
 ### Vector disposition
 
@@ -604,7 +607,7 @@ fourteen errors at least once more.
 | `WindowTables` | More tables than the table pool leaves | `LimitsRules` | `limitsTables`, `limitsTablesBeforeRoot` | `LimitsRejected` | None |
 | `RootPrivatePages` | A limit below the root's private pages | `LimitsRules` | `limitsRoot`, `limitsRootBeforeBundle` | `LimitsRejected` | None |
 | `BundleLimits` | More pages; more entries | `LimitsRules` | `limitsBundle` | `LimitsRejected` | None |
-| The four fields of a plan | `Plan::new`; a segment step that accepts | `SegmentRules`, `ReachableHolds` | `planNewOk`, `segmentOk` | `SegmentsAccepted`, `CommitsAccepted`, `WindowsAccepted` | `loader-1`, `loader-5`, `loader-7` |
+| The four fields of a plan | `Plan::new`; a segment step that accepts | `SegmentRules`, for the step; for `Plan::new` its invariants alone, `New...` and `ReachableHolds` | `planNewOk`, for every index, offset and length; `segmentOk` | `SegmentsAccepted`, `CommitsAccepted`, `WindowsAccepted` | `loader-1`, `loader-5`, `loader-7` |
 | The private pages | A commit that accepts | `CommitRules`, `CommitWithinPrivatePages` | `commitOk` | `CommitsAccepted` | `loader-4`, `loader-7`, `loader-9` |
 | The seven limits | The step `Limits` that accepts | `LimitsRules`, `LimitsKeepWindow` | `limitsOk` | `LimitsAccepted` | None |
 | The published limits | The boot | None | `bootPublishes`, `publishedOnce` | None | None |
@@ -664,9 +667,9 @@ performance of the requirements, which has no ID.
 | [DISP-R05](requirements.md#disp-r05) | `Operation.lookups` | `OperationFromNumber` | `RightsAccepted`, `RightsRejected` | `abi-authority-1`, `-2`, `-3` and `-5`, `abi-lifecycle-3` | That the entry makes these lookups on the table of the process of its caller: the composition |
 | [DISP-R06](requirements.md#disp-r06) | `Ending.apply` of the model of the results | `ResultsKeepOthers` | `ResultsAccepted`, `ResultsRejected` | `abi-validation-1` to `-3`, `abi-authority-4` | That `dispatch::entry` ends a call so, that a refused call changes no field of the kernel state, and that the settlements before it stay: the composition |
 | [DISP-R07](requirements.md#disp-r07) | `Cpu.stopOrContinue` and the stops of the model | `StopProjects`, `ContinueProjects`, `StopReachable` | `ReturnsAccepted`, `ReturnsRejected` | None with a line | The one reading of the time, the expiry before the event, the faults and the refused contexts, the interrupt pending at a return, the wait of an idle CPU and the end of the root: the composition |
-| [DISP-R08](requirements.md#disp-r08) | `Ending.again` of the model of the results | `ResultsKeepOthers` | `AgainAccepted`, `AgainRejected` | `abi-lifecycle-2` | The round trip of the plans, one in flight at a time, and the zeroing of a frame before its return to the pool: the composition |
+| [DISP-R08](requirements.md#disp-r08) | `Ending.again` of the model of the results | `ResultsKeepOthers` | `AgainAccepted`, `AgainRejected` | `abi-lifecycle-2` | The round trip of the plans, one in flight at a time, the zeroing of a frame before its return to the pool, and when the call is executed again at once: the composition |
 | [DISP-R09](requirements.md#disp-r09) | `segmentStep`, `Plan.new` | `SegmentRules`; the statements of the invariants of a plan | `SegmentsAccepted`, `SegmentsRejected` | `loader-1` to `loader-7` | - |
-| [DISP-R10](requirements.md#disp-r10) | `commitStep`, `Plan.writablePage`, `Plan.executablePage` | `CommitRules`, `CommitWithinPrivatePages`, `NoWritableExecutablePage` | `CommitsAccepted`, `CommitsRejected` | `loader-2`, `loader-3`, `loader-4`, `loader-7`, `loader-9` | That the pages of a child are mapped with the access of their segments: the composition |
+| [DISP-R10](requirements.md#disp-r10) | `commitStep`, `Plan.writablePage`, `Plan.executablePage` | `CommitRules`, `CommitWithinPrivatePages`, `NoWritableExecutablePage` | `CommitsAccepted`, `CommitsRejected` | `loader-2`, `loader-3`, `loader-4`, `loader-7`, `loader-9` | That the pages of a child are mapped with the access of their segments, and that its initial context, with the entry and the top of the window, passes `validate`: the composition |
 | [DISP-R11](requirements.md#disp-r11) | `Limits.inSegmentRange`, `Limits.top`, the constants | `SegmentsBelowGuard`, `LimitsKeepWindow` | `WindowsAccepted`, `WindowsRejected` | `loader-7`, `loader-9` | That the initial stack pointer is the top of the window: the composition; the relations of the constants with those of the address-space and VM components: a host test |
 | [DISP-R12](requirements.md#disp-r12) | `limitsStep`, `Shared.publish` | `LimitsRules`, `LimitsKeepWindow`, `LimitsCompatible`, `CheckCompatible` | `LimitsAccepted`, `LimitsRejected` | None, as the requirement states | That the boot wiring makes the step once, before it carves storage, and stops at its error: the proof of the boot; that the default record of each board passes: a host test |
 | [Liveness, time and performance](requirements.md#liveness-time-and-performance) | Every definition is total and none loops | - | - | Every case returns | The time of a call and of a step |
@@ -753,7 +756,9 @@ results are lifecycle state.
 [DISP-R08](requirements.md#disp-r08), plans and execution again, has one part
 here: `Again` writes no result and moves `elr` to the `SVC`, and the registers
 that it leaves are those of the same call. `AgainAccepted` runs a revocation in
-three steps so, and `abi-lifecycle-2` replays one. The plans, their order,
+three steps so, and `abi-lifecycle-2` replays one. That the call is executed
+again at once, unless an interrupt is pending, the deadline of the scheduler
+dispatch has passed or the reschedule flag is set, and the plans, their order,
 their round trip and the zeroing of frames are the composition, the rows
 `kernel/src/dispatch.rs#entry` and `kernel/src/dispatch.rs#resume`.
 
@@ -774,9 +779,12 @@ is a rule of the creation component.
 which `CommitRules` states exactly, and `NoWritableExecutablePage` for every
 plan that steps with one value of the limits form. That the creation component
 maps the pages of R and RX segments read-only from the bundle, and no private
-page executable, is the composition, the rows of the [open
+page executable, and that the initial context that it makes from the entry
+passes `validate` with the bounds of the EL0 window, are the composition, the
+rows of the [open
 obligations](../../objects-capabilities/creation/contract.md#open-obligations)
-of the creation contract. Random plans are a host test.
+of the creation contract; `CommitWithinPrivatePages` gives the entry in an RX
+segment. Random plans are a host test.
 
 ### DISP-R11
 
