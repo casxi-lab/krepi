@@ -5248,13 +5248,15 @@ in a checkout are not evidence; only a run of the gate produces receipts.
   the statement reaches a definition of the other target that its text does
   not name, such as an instance, a theorem of that target, a private
   constructor of a copy, a generated function whose name begins with `_` or a
-  type that only one target cuts, and where a copy uses `panic!`,
-  `unreachable!` or `assert!`, whose terms hold their line. A build without a
-  sandbox writes what the terms are read from, so a metaprogram could tamper
-  with it, as with the outputs of a lane below; no second tool checks the
-  printed lines. They do not show what Lean keeps beside a term in memory,
-  such as the hash of a name, which `unsafe` code can forge: the comparator
-  of the lane judges the proof on terms that it reads from an export.
+  type that only one target cuts, where the statement declares a helper by
+  `where`, whose name begins with that of the statement, and where a copy uses
+  `panic!`, `unreachable!` or `assert!`, whose terms hold their line. A build
+  without a sandbox writes what the terms are read from, so a metaprogram
+  could tamper with it, as with the outputs of a lane below; no second tool
+  checks the printed lines. They do not show what Lean keeps beside a term in
+  memory, such as the hash of a name, which `unsafe` code can forge: the
+  comparator of the lane judges the proof on terms that it reads from an
+  export.
 - The proof of a statement and the terms of a premise come from two builds of
   one text: the base round proves it in the stage of the lane, which
   `leanchecker` and the comparator judge, and the target prints the terms in
