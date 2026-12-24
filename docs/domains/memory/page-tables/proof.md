@@ -313,7 +313,7 @@ cuts no function.
 
 ## Mutants
 
-The target registers 29 source mutants, 1 to 3 for each row of the entry
+The target registers 29 mutants, 1 to 3 for each row of the entry
 table, among them one that maps a writable page executable and three
 off-by-one changes, of the capacity of the pool of `direct_map`, of the
 capacity of the extents of `Ownership::new` and of the width of the direct
@@ -378,8 +378,8 @@ implementation where the change lies, and that is recorded as a finding.
 
 | Change | Expected outcome |
 | --- | --- |
-| The plan of `Tables.mapPage`, `mapPlan` and the plan of `Tables.mapBlock` put a `Fence` before the `Store` of every table descriptor, also of a new level 3 table under a new level 2 table, one `Fence` for each table descriptor | The refinement theorem of `Tables::map_page` fails on a page that needs a new level 2 and a new level 3 table, whose plan has one `Fence` by the rule of [new tables](contract.md#write-plans-and-publication); so does the specification test `PlansFollowContractOrder` |
-| The frame of `Tables.unmapPage` also returns a level 3 table to the pool once its last page is unmapped, lowering the record of tables in use | The refinement theorem of `Tables::unmap_page` fails on the last page of a level 3 table, which the implementation leaves in place, as [table pool](contract.md#table-pool) requires |
+| The plan of `Tables.mapPage` and `mapPlan` put a `Fence` before the `Store` of every table descriptor, also of a new level 3 table under a new level 2 table, one `Fence` for each table descriptor | The refinement theorem of `Tables::map_page` fails on a page that needs a new level 2 and a new level 3 table, whose plan has one `Fence` by the rule of [new tables](contract.md#write-plans-and-publication); so does the specification test `PlansFollowContractOrder` |
+| The frame of the statement `TablesUnmapPage`, which leaves the set as it was, since `Tables.unmapPage` gives only the plan and the physical page, also returns a level 3 table to the pool once its last page is unmapped, lowering the record of tables in use | The refinement theorem of `Tables::unmap_page` fails on the last page of a level 3 table, which the implementation leaves in place, as [table pool](contract.md#table-pool) requires |
 
 ## Qualification
 

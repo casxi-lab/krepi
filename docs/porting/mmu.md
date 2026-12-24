@@ -98,12 +98,13 @@ of `src/mmu.rs` are in the first, in [page_tables](page_tables.md) and in
   hands over; `enable` does no cache maintenance, which its caller does
   before it passes `caches`, as the hand-over of the Raspberry Pi 5 does
   with the invalidation of its image ([handover](handover.md)).
-- **Arguments.** `enable` and `zero_frames` check nothing and do not fail,
-  as the contract has their callers vouch for their arguments: a `bits`
-  other than 32, 36, 40, 42, 44 and 48 has no encoding in `TCR_EL1.IPS`, so
-  `enable` writes no register and the MMU stays off, where the prototype's
-  `expect("PA width")` panicked; a range that leaves the window of the
-  direct map has no address there, so `zero_frames` writes nothing.
+- **Arguments.** `enable` and `zero_frames` do not validate their arguments
+  for the caller and report no failure, as the contract has their callers
+  vouch for them: a `bits` other than 32, 36, 40, 42, 44 and 48 has no
+  encoding in `TCR_EL1.IPS`, so `enable` writes no register and the MMU stays
+  off, where the prototype's `expect("PA width")` panicked; a range that
+  leaves the window of the direct map has no address there, so `zero_frames`
+  writes nothing.
 - **`TCR_EL1`.** The private `translation_control(bits, caches)` takes the
   size in bits and gives the encoding of `IPS` for it, in place of the
   encoding 0 to 5, and none for another size; the fields are those of the
