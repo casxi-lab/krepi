@@ -87,8 +87,9 @@ callers, the modules `dispatch`, `creation` and `lifecycle`, are planned:
 - `ipc::reply(replier, reply, message, now)`: the reply with two words
   through the reply capability `reply`.
 - `ipc::settle(thread, outcome, now)`: the end of the call or of the receive
-  of `thread` with a timeout, its kill or a revocation, an `Outcome` of the
-  module [`waits`](waits.md#interface).
+  of `thread` with a `SettleOutcome`: a timeout, its kill, or a revocation
+  with the entry that is revoked, as the module [`waits`](waits.md#interface)
+  gives it.
 - `ipc::reply_deleted(caller, generation, now)`: the end of a call whose
   reply capability is deleted without a reply.
 - `ipc::drain_step(endpoint, now)`: the end of one wait on an endpoint, or
@@ -324,7 +325,8 @@ free slot 4 blocks.
   answers of the [specification](../../domains/ipc-waits/ipc/specification.md)
   yet ([vectors](../../domains/ipc-waits/ipc/contract.md#legacy-test-vectors)).
   Where a vector completes a revocation, the test itself makes the paused thread
-  ready, since no code ends a pause at the removal of its capability yet.
+  ready, since no code composes the end of a pause, `waits::unpause`, with the
+  removal of the capability yet.
 - **Independent model.** `kernel/src/ipc/tests/model.rs` follows the contracts
   of `ipc`, the budget ledger and the scheduler: who waits for whom, the queues,
   the loans, and the time and the budget of each thread and each class. A test
@@ -387,8 +389,9 @@ free slot 4 blocks.
 - A reply carries two words and no capability.
 - No wait expires by itself: the module `waits` gives the first deadline, but
   no composer reads the time for it.
-- A pause ends only by a kill: the entry that ends it at the removal of the
-  capability does not exist.
+- Outside the host tests no revocation pauses a thread or ends a pause: the
+  modules that are to compose `settle` and `waits::unpause` with its steps are
+  not implemented.
 - The records are kept for a thread pool and an endpoint pool of at most 256
   slots each; a slot beyond them reads as new or as cleared.
 - One CPU: the order in which several CPUs take the tokens is not covered.
