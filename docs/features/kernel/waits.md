@@ -9,15 +9,19 @@ modules:
   - kernel/src/waits/notifications.rs
   - kernel/src/waits/queues.rs
   - kernel/src/waits/records.rs
+  - kernel/src/waits/registrations.rs
 tests:
   - kernel/src/waits/tests.rs
   - kernel/src/waits/tests/deadlines.rs
   - kernel/src/waits/tests/examples.rs
   - kernel/src/waits/tests/expiries.rs
   - kernel/src/waits/tests/registers.rs
+  - kernel/src/waits/tests/releases.rs
   - kernel/src/waits/tests/reuse.rs
   - kernel/src/waits/tests/rules.rs
+  - kernel/src/waits/tests/sets.rs
   - kernel/src/waits/tests/signals.rs
+  - kernel/src/waits/tests/sources.rs
   - kernel/src/waits/tests/writes.rs
 suites:
   - qemu-boot
@@ -34,29 +38,29 @@ related:
 
 ## Summary
 
-A thread that blocks waits for one thing, and the first event that ends its
-wait gives it a result. The module `waits` of the core holds what this needs:
-the wait record of each thread, with the generation of its waits; the
-completion of a wait, whose results go into the saved context of the thread;
+A thread that blocks has one wait, and the first event that ends its wait
+gives it a result. The module `waits` of the core holds what this needs: the
+wait record of each thread, with the generation of its waits; the completion
+of a wait, whose results go into the saved context of the thread;
 notifications, whose signals gather in a word that a wait takes whole; the
-deadline table, which keeps the waits that have a deadline in the order in
-which they expire; the sleep; and the part of a kill that takes a thread out
-of its wait.
+wait set of each thread, with which it waits for up to four notifications and
+endpoints at once; the deadline table, which keeps the waits that have a
+deadline in the order in which they expire; the sleep; the end of the waits on
+an object before its release and of those through a revoked capability; and
+the part of a kill that takes a thread out of its wait.
 
 This is kernel state in EL1, and no program can use it yet. No system call
 reaches the module: the modules that are to compose its entries into
 operations, the dispatch of a system call and the destruction of a process, do
 not exist, and neither does the creation of a notification. The module `ipc`
-composes four of the nine entries for the waits of calls and receives
-([IPC](ipc.md)). The other five, `signal`, `wait`, `sleep`, `first_deadline`
-and `cancel`, are called by host tests alone: no image calls them.
+composes four of the 17 entries for the waits of calls and receives
+([IPC](ipc.md)). The other 13 are called by host tests alone: no image calls
+them.
 
-The status is `partial`, since the other 8 functions of the
-[entries](../../domains/ipc-waits/waits/contract.md#entry-points) are planned:
-those of wait sets, with which a thread waits for several sources at once; the
-drain, which ends the waits on an object before its release; and those that
-find the waits through a revoked capability and end the pause of their
-threads. The component belongs to the
+The status is `partial`: the code of every
+[entry](../../domains/ipc-waits/waits/contract.md#entry-points) exists, with
+host tests, and the frozen vectors of the component are not replayed yet
+([Verification](#verification)). The component belongs to the
 [domain](../../domains/ipc-waits/README.md) IPC and waits.
 
 ## Interface
@@ -74,8 +78,30 @@ the modules `dispatch` and `lifecycle` (planned):
   notification through a handle with WAIT.
 - `waits::sleep(caller, deadline, now)`: the wait of the caller for the time
   `deadline` alone.
+- `waits::check_source(caller, position, handle)`: the `Source` of a handle
+  for a position of the wait set of the caller, a notification with WAIT or
+  an endpoint with RECEIVE. The composer then asks `ipc::check_receiver`
+  whether the caller is the bound thread of the endpoint.
+- `waits::wait_set_add(caller, position, source)` and
+  `waits::wait_set_remove(caller, position)`: the registration of the source
+  at the position, and its removal.
+- `waits::sources(caller)`: the live endpoints that the wait set registers, by
+  position. The composer asks `ipc::has_call` whether a call is queued on
+  each.
+- `waits::wait_set_wait(caller, deadline, queued, now)`: the wait of the
+  caller on its wait set, with these answers by position.
 - `waits::first_deadline()`: the first wait of the deadline table, an `Expiry`
   with its thread, its generation, its deadline and its kind, or none.
+- `waits::drain(target)`: the end of one wait on an object before its release.
+  The `DrainTarget` is a notification, or an endpoint with its bound thread.
+  It gives the thread to make ready, or none when no wait remains.
+- `waits::revoked(thread, target)`: whether the pending wait of `thread` goes
+  through a capability below the revoked one, a `Revocation` with the
+  generation of the wait, the entry of the capability and the positions of a
+  wait set, or none.
+- `waits::unpause(thread, entry)`: the end of the pause of `thread` at the
+  removal of the capability of `entry`. It gives the thread to make ready, or
+  none.
 - `waits::cancel(thread)`: the end of the wait or of the pause of a thread
   that is killed.
 
@@ -91,30 +117,37 @@ Those that the module `ipc` calls:
   `thread`. It gives the thread to make ready, or none. The expiry of a wait
   of this module is to use it as well.
 - `waits::source_ready(endpoint, thread)`: a call has joined the queue of an
-  endpoint whose bound thread is `thread`. It gives the thread whose wait on
-  its wait set this completes: none while no wait set exists.
+  endpoint whose bound thread is `thread`. It gives the thread when this ends
+  its wait on its wait set, or none.
 
 A `Party` is the running thread with its process, whose table holds its
-handles, and `now` the time of the transition. `wait` and `sleep` give a
-`WaitReturn`: `Results` with the outcome of a call that returns at once, or
-`Blocked`. An `Outcome` is `Success` with five values, `Timeout`,
-`PeerClosed`, `Refused` with the error of a refused delivery, `Revoked` with
-the entry that is revoked, or `Cancelled`; the word that a wait takes is the
-first of the five values. Every error is one of `WaitsError`: `InvalidBits`,
-the errors of a [lookup](capabilities.md#interface) with their names, from
-`InvalidHandle` to `TransferPending`, `GenerationExhausted` and
+handles, and `now` the time of the transition. `wait`, `sleep` and
+`wait_set_wait` give a `WaitReturn`: `Results` with the outcome of a call that
+returns at once, or `Blocked`. An `Outcome` is `Success` with five values,
+`Timeout`, `PeerClosed`, `Refused` with the error of a refused delivery,
+`Revoked` with the entry that is revoked and the positions of a wait set, or
+`Cancelled`. The word that a wait takes is the first of the five values. The
+report of a wait set takes two, the ready and the removed positions, with the
+bit $i$ for the position $i$, until the inventory of the ABI (planned) fixes
+their encoding. Every error is one of `WaitsError`: `InvalidBits`,
+`InvalidPosition`, the errors of a [lookup](capabilities.md#interface) with
+their names, from `InvalidHandle` to `TransferPending`, `DuplicateSource`,
+`PositionOccupied`, `PositionEmpty`, `EmptyWaitSet`, `GenerationExhausted` and
 `InvalidState`; its variant `Capability` carries any other error of the
 capability tables, which no lookup gives.
 
 Every write entry also takes the state of the module, `Waits`, by `&`, and by
 `&mut` its copies for the write set in progress, `WaitCopies`, the object
 table, with which it resolves a reference, and the write-set buffer of the
-executing CPU; `signal` and `wait` take the capability tables by `&` too.
-`first_deadline` takes the state and the copies alone, both by `&`. The
-functions beside the entries:
+executing CPU. `sources` and `revoked` take the state and the copies by `&`,
+and no buffer; `first_deadline` these two alone; and `check_source` neither.
+`signal`, `wait`, `check_source`, `wait_set_wait` and `revoked` take the
+capability tables by `&` too. The functions beside the entries:
 
-- `Waits::new` and `WaitCopies::new`: no wait, every notification cleared,
-  and no copy.
+- `Waits::new` and `WaitCopies::new`: no wait, no registration, every
+  notification cleared, and no copy.
+- `Source::endpoint()`: the endpoint of a source, for `ipc::check_receiver`,
+  or none for a notification.
 - `WaitCopies::commit(waits)` and `WaitCopies::discard()`: the write-back and
   the drop of the copies, which the composer calls with those of its buffer.
   The commit gives the results of the wait that the write set completed, a
@@ -131,12 +164,12 @@ functions beside the entries:
 - **One wait.** A thread has at most one pending wait. `begin` refuses, with
   `InvalidState`, a thread that waits or is paused and a deadline that has
   passed: its caller makes these checks before it blocks a thread. That the
-  caller of `wait` and of `sleep` runs, and so waits for nothing, is a premise
-  that their composer keeps.
+  caller of `wait`, `sleep` and the entries of its wait set runs, and so waits
+  for nothing, is a premise that their composer keeps.
 - **Generations.** Each wait that blocks takes the next 64-bit generation of
   its thread, from 1. At $2^{64} - 1$ no further wait blocks
-  (`GenerationExhausted`), while a `wait` or a `sleep` that returns at once
-  takes no generation and still succeeds.
+  (`GenerationExhausted`), while a call that returns at once takes no
+  generation and still succeeds.
 - **The first completion.** `complete` ends the pending wait with the
   generation that it names. For a wait that has ended, or another
   generation, it changes nothing and gives none, which is no error.
@@ -147,16 +180,38 @@ functions beside the entries:
   the five values of a success or zeros. A saved context that `validate`
   refuses gets no register, and the wait has ended all the same.
 - **Signals.** The word of a notification is the OR of the bits signalled
-  since a wait last took it. The bits 0 are refused (`InvalidBits`). When
-  threads wait on the notification, the first that began to wait gets the
-  whole word, which becomes 0, and the others keep waiting; otherwise the bits
-  stay in the word. A signal allocates nothing and never waits.
+  since a wait last took it. The bits 0 are refused (`InvalidBits`). A signal
+  ends one wait at most. When threads wait on the notification with `wait`,
+  the first that began to wait gets the whole word, which becomes 0, and the
+  others keep waiting. Otherwise the bits stay in the word, and the first
+  thread that waits on a wait set with the notification gets its report. A
+  signal allocates nothing and never waits.
 - **Waits on a notification.** `wait` looks up its handle and then takes the
   first case that holds: a deadline that has passed ends the call with
   `Timeout` and leaves the word as it is; a word that is not 0 ends it with
   that word, which becomes 0; and otherwise the thread blocks, behind every
   thread that waits on the notification. A notification belongs to no thread:
   any holder of WAIT may wait on it.
+- **Registrations.** Each of the four positions of a thread holds one source
+  or none. A position beyond them is refused (`InvalidPosition`), and so are
+  an object that another position holds (`DuplicateSource`), a position that
+  is taken (`PositionOccupied`) and the removal at a free one
+  (`PositionEmpty`). A registration stays across waits until it is removed or
+  a report gives its position as removed.
+- **Waits on a wait set.** `wait_set_wait` needs a registration
+  (`EmptyWaitSet`), and a deadline that has passed ends it with `Timeout`. It
+  then looks up the capability of each registration again. A source whose
+  lookup fails is removed; of the others, a notification is ready when its
+  word is not 0, and an endpoint when a call is queued on it. With a removed
+  or a ready source the call returns at once with the report. Otherwise the
+  thread blocks, behind every thread that waits on each of its notifications.
+- **Reports.** A report is a success, also the one that a drain or a
+  revocation causes. It takes nothing: the word stays for a `wait`, and the
+  call for a `receive`. The registrations of the removed positions are
+  cleared.
+- **Calls on a source.** A call that joins the queue of an endpoint ends the
+  wait of its bound thread when that waits on its wait set with the endpoint
+  registered, with the position as ready.
 - **Deadlines.** A deadline is a time in ticks of the virtual counter, and 0
   is none; it has passed when it is not later than `now`. The deadline table
   holds the pending waits with a deadline, of whatever kind, the earliest
@@ -168,20 +223,35 @@ functions beside the entries:
   transition the composer is to settle the first wait of the table while its
   deadline has passed: with `complete` and `Timeout`, or success for a sleep,
   and with `ipc::settle` for a call or a receive.
-- **Kills.** `cancel` takes a thread out of a wait on a notification or out of
-  a sleep, without a result, and clears a pause. It changes nothing for a call
-  or a receive, which `ipc::settle` ends, and for a thread that neither waits
-  nor is paused.
-- **A slot used again.** A record names the thread that it describes, and the
-  fields of a notification name the notification. A thread that takes the slot
-  of another has no wait, the generation 0 and no pause, and a notification
-  that takes the slot of another has the word 0 and no waiter.
+- **Drains.** Before the release of an object its composer is to call `drain`
+  until it gives none. Each call ends one wait, for a notification in the
+  order in which the waits began: a wait on the notification itself with
+  `PeerClosed`, and one on a wait set with the report of the position as
+  removed. A bound thread that is not live has no wait to end.
+- **Revocations.** `revoked` finds a pending wait through a live capability
+  below the revoked one: of a call or a receive its own capability, or the
+  source of a queued transfer; of a wait on a notification the one that it
+  went through; and of a wait set those of its registrations. The composer
+  ends the wait with what it gives, and the thread is paused. `unpause` ends
+  the pause when the entry that is removed is the one that the pause names,
+  and does nothing otherwise.
+- **Kills.** `cancel` takes a thread out of a wait on a notification or on its
+  wait set or out of a sleep, without a result, and clears a pause. It changes
+  nothing for a call or a receive, which `ipc::settle` ends, and for a thread
+  that neither waits nor is paused.
+- **A slot used again.** A record and a wait set name the thread that they
+  describe, and the fields of a notification name the notification. A thread
+  that takes the slot of another has no wait, the generation 0, no pause and
+  no registration, and a notification that takes the slot of another has the
+  word 0 and no waiter.
 - **Checks first.** Each entry makes all its checks before its first write,
   and a refused entry changes and stages nothing.
-- **Bounds of work.** `begin`, `wait` and `sleep` walk the deadline table, at
-  most 256 waits; no other entry loops over waits. `begin` and `sleep` write
-  at most 3 items, `wait` 6, `signal`, `complete` and `cancel` 7 and `deliver`
-  1; nothing is allocated.
+- **Bounds of work.** `begin`, `wait`, `sleep` and `wait_set_wait` walk the
+  deadline table, at most 256 waits; no other entry loops over waits. `begin`
+  and `sleep` write at most 3 items, `wait` 6, `source_ready` 9,
+  `wait_set_wait`, `signal`, `drain`, `complete` and `cancel` 11, and
+  `deliver`, `wait_set_add`, `wait_set_remove` and `unpause` 1; nothing is
+  allocated.
 
 ## Examples
 
@@ -273,25 +343,33 @@ rejected inputs of the feature.
   of the signals, so an interrupt or the kernel itself can signal. The word
   says that there is something to look at; the queue that it points to counts
   the messages.
-- **Tables beside the object table.** `Waits` holds 256 records by thread
-  slot, each with the reference of its thread; the word and the queues of 256
-  notifications by notification slot, each with the reference of its
-  notification; and the ends of the deadline table. The slots of the object
-  table hold none of it, so the release of a slot clears nothing here and the
-  creation of an object writes nothing.
+- **Tables beside the object table.** `Waits` holds 256 records and 256 wait
+  sets by thread slot, each with the reference of its thread; the word and the
+  queues of 256 notifications by notification slot, each with the reference of
+  its notification; and the ends of the deadline table. The slots of the
+  object table hold none of it, so the release of a slot clears nothing here
+  and the creation of an object writes nothing. A wait set has a reference of
+  its own, since a thread may register a source before its first wait writes
+  its record.
 - **Two queues for a notification.** The waiter queue holds every thread that
-  waits on it, and the direct queue those that wait with `wait`. Until wait
-  sets exist both hold the same threads. A signal takes its waiter from the
-  direct queue, so a thread that takes the bits will win against one that a
-  wait set only tells of them.
+  waits on it, with `wait` or on a wait set, and the direct queue those that
+  wait with `wait`. A signal takes its waiter from the direct queue first, so
+  a thread that takes the bits wins against one that a wait set only tells of
+  them. A drain takes them from the waiter queue, in the order of their
+  waits.
+- **Links only while a thread waits.** A registration is in the waiter queue
+  of its notification only while its thread waits on the wait set. So a
+  release and a revocation have no idle registration to find: the next wait
+  finds the removed source by its lookup.
 - **Lists by thread slot.** The two queues and the deadline table link the
   records of their waits in both directions, and one insertion and one removal
   serve the three. So the end of a wait is a fixed number of writes, wherever
   it is in its queues. The walk to the place of a new wait in the deadline
   table starts from the last one.
-- **One end for every wait.** `signal`, `complete` and `cancel` end a wait
-  through one function: the thread leaves its queues, the kind becomes none
-  and the copies take the results.
+- **One end for every wait.** `signal`, `source_ready`, `drain`, `complete`
+  and `cancel` end a wait through one function: the thread leaves its queues,
+  the registrations that the report gives as removed are cleared, the kind
+  becomes none and the copies take the results.
 - **Copies.** The write entries change copies that the composer commits or
   discards with its write-set buffer. A copy is found by its slot number
   without a loop.
@@ -315,13 +393,18 @@ rejected inputs of the feature.
 
 ## Implementation
 
-- `kernel/src/waits.rs`: the types, the guards and the nine entries, each of
+- `kernel/src/waits.rs`: the types, the guards and the 17 entries, each of
   which makes its checks, stages its keys and lets a submodule write the
-  copies; and the beginning of a wait, the append to a queue and the end of a
-  wait that the entries share.
+  copies; the check of the sources of a wait set and the scan of the entries
+  of a wait; and the beginning of a wait, the append to a queue and the end
+  of a wait that the entries share.
 - `kernel/src/waits/records.rs`: the checks of the entries and the errors of
   the other modules as those of this one, the changes of a record at the
   beginning, the delivery and the end of a wait, and `Completion::write`.
+- `kernel/src/waits/registrations.rs`: the positions of a wait set, their
+  checks and their changes, the links of a thread in them, the entries of a
+  wait and the report of a wait set, with the copies of the wait sets, the
+  write-back and the drop of these.
 - `kernel/src/waits/notifications.rs`: the word and the ends of the queues of
   a notification, with their copies, the write-back and the drop of these.
 - `kernel/src/waits/queues.rs`: the insertion into the three queues and the
@@ -346,13 +429,13 @@ rejected inputs of the feature.
   too:
   - `registers.rs`: the registers of each outcome, and three contexts that
     `validate` refuses.
-  - `writes.rs`: the errors of each write entry, which change and stage
-    nothing; the items of each write set, against the numbers of the
-    contract; entries that read what the earlier ones of their write set
-    wrote; the write-back and the discard of the copies, and a write-back
-    that fails at the fault-injection point; and the 64 records and the 64
-    notifications that the copies hold, with the slots 255 and 256 of each
-    table.
+  - `writes.rs`: the errors of the write entries but those of a wait set,
+    which change and stage nothing; the items of each write set, against the
+    numbers of the contract; entries that read what the earlier ones of their
+    write set wrote; the write-back and the discard of the copies, and a
+    write-back that fails at the fault-injection point; and the 64 records
+    and the 64 notifications that the copies hold, with the slots 255 and 256
+    of each table.
   - `examples.rs`: the examples above.
 - **Host, notifications.** Where a deadline passes, these tests settle the
   first wait of the table before the operation, as a composer is to do:
@@ -371,52 +454,63 @@ rejected inputs of the feature.
     last generation, after which no wait blocks.
   - `reuse.rs`: a notification and a thread in the slot of an earlier one, and
     the completions that come after the end of their wait.
+- **Host, wait sets, releases and revocations.** Three files cover these:
+  - `sources.rs`: the check of a position and of a handle; the errors of a
+    registration and of its removal, in their order; the endpoints that the
+    composer reads; a wait that reports at once, one that blocks, and one
+    whose deadline has passed; sources whose object has been released; an
+    empty wait set; and the last generation.
+  - `sets.rs`: each outcome of a wait on a wait set; a signal, which a direct
+    waiter takes before a wait set whose wait began earlier; a call on a
+    registered endpoint; each of four waiters, two direct and two of wait
+    sets, that leaves their queue first; the largest write sets, 11 items,
+    and 9 for `source_ready`; and the 64 wait sets that the copies hold, with
+    the slots 255 and 256 of the table.
+  - `releases.rs`: the drains of a notification with both kinds of waiters and
+    of an endpoint; the waits that a revocation finds below its target, near
+    and far, and those that it does not; and the end of a pause.
 - **Host, compositions.** The tests of the module `ipc` compose the entries
   with the scheduler and the budget ledger ([IPC](ipc.md#verification)).
-- **Not reached on the host.** Until wait sets exist, both queues of a
-  notification hold the same threads. So no test shows that a signal prefers a
-  direct waiter, and the largest write sets that the tests reach have 5 items,
-  while the [contract](../../domains/ipc-waits/waits/contract.md#check-and-execute)
-  allows 6 for `wait` and 7 for the end of a wait on a notification. No lookup
-  gives the error `WrongPool`: a test of the mapping of the errors alone covers
-  it for `signal` through a handle and for `wait`.
+- **Not reached on the host.** The largest write sets that the tests reach for
+  a wait on a notification have 5 items, while the
+  [contract](../../domains/ipc-waits/waits/contract.md#check-and-execute)
+  allows 6 for `wait` and 7 for the end of such a wait. No lookup gives the
+  error `WrongPool`: a test of the mapping of the errors alone covers it for
+  the entries that look up a handle.
 - **Vectors.** The frozen
   [vectors](../../domains/ipc-waits/waits/contract.md#legacy-test-vectors) of
-  the component are not replayed yet: some of their cases release an object or
-  revoke a capability, for which the entries do not exist.
+  the component are not replayed yet.
 - **Compile-time guards.** The `subset` step of `cargo xtask check` builds
-  six compile-fail cases below `kernel/compile-fail/`: struct literals of
-  `WaitRecord`, `Notifications` and `DeadlineTable` outside the module, which
-  their private fields refuse, and a derive of `Clone` on each, which the
-  guards of the module refuse.
-- **Proofs.** No theorem covers the code. The specification of the component
-  and its statements are proved; the refinement of the entries is not stated
-  yet. The planned target `waits` of `verification/targets.json` names 17
-  roots, 8 of which do not exist, so a run that names it fails. The planned
-  target `ipc` translates the four entries that the module `ipc` calls; no run
-  of the gate translates the other five yet. The qualification crate has a
+  nine compile-fail cases below `kernel/compile-fail/`: struct literals of
+  `WaitRecord`, `WaitSet` and its `Registration`, `Notifications`,
+  `DeadlineTable` and `Source` outside the module, which their private fields
+  refuse, and a derive of `Clone` on `WaitRecord`, `WaitSet`, `Notifications`
+  and `DeadlineTable`, which the guards of the module refuse.
+- **Proofs.** No theorem covers the code. The planned target `waits` of
+  `verification/targets.json` names the 17 entries as its roots: the pinned
+  tools translate them, and Lean accepts the definitions without a warning.
+  The specification of the component and its statements are proved; the
+  refinement of the entries is not stated yet. The qualification crate has a
   case for each code shape that the module uses
   ([code shapes](../../domains/ipc-waits/waits/proof.md#code-shapes)).
 - **QEMU.** The case `budget-schedule` of `cargo xtask qemu-boot` makes one
   call through the test composition of the module `ipc`
   ([IPC](ipc.md#verification)), which calls `begin` and `complete`, writes the
   copies back and writes the results into saved contexts at EL1. It gives no
-  evidence of the other seven entries, of a deadline or of a notification.
+  evidence of the other 15 entries, of a deadline, of a notification or of a
+  wait set.
 - **Board.** None: no run on the Raspberry Pi 5 reaches the module.
 
 ## Limitations
 
-- No program can signal, wait or sleep: no operation of the ABI reaches the
-  entries, since the modules that are to compose them are not implemented.
-- A thread waits for one source: wait sets are planned, so `source_ready`
-  completes no wait.
+- No program can signal, wait, sleep or register a source: no operation of the
+  ABI reaches the entries, since the modules that are to compose them are not
+  implemented.
 - No wait expires by itself: no composer reads the time for the first
   deadline yet.
-- A pause ends only by a kill: the entry that ends it at the removal of the
-  capability does not exist, and neither does the one that finds the waits
-  through a revoked capability.
-- The entry that ends the waits on a notification or an endpoint before its
-  release does not exist.
+- No revocation and no release ends a wait yet: host tests alone call
+  `revoked`, `unpause` and `drain`, since the modules that are to compose them
+  with the steps of a revocation and of a release are not implemented.
 - The tables are kept for a thread pool and a notification pool of at most 256
   slots each; a slot beyond them reads as new or as cleared. No boot wiring
   checks the notification pool against this bound.
