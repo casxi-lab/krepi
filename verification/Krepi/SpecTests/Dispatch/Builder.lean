@@ -24,12 +24,15 @@ of the contract (`docs/domains/runtime-sdk/dispatch/contract.md`) writes them:
   of C and every slot of the table of O are empty;
 - `call`, a system call of the thread of a process: `syscall` on the table of the
   default image, and then the entry of the operation of the capabilities component
-  (`Krepi.Spec.Capabilities`), or, for an operation of another component, the
-  lookup of its first handle with the checks of `Operation.lookups`.
+  (`Krepi.Spec.Capabilities`), or, for `kill` and `query`, the lookup of their one
+  handle with the checks of `Operation.lookups`.
 
 A refused call gives the state that it was given, so a sequence of calls goes on
-from the state before it. The operations of the other components end here at their
-lookup (`Answer.passed`): the tests that need more belong to those components.
+from the state before it. `kill` and `query` end here at their lookup
+(`Answer.passed`). A call that `syscall` accepts of any other operation of another
+component ends here before any lookup, with an answer of its own
+(`Answer.unserved`), so that no test takes it for a call whose handles have passed:
+the tests that need more belong to those components.
 -/
 
 @[expose] public section
@@ -131,8 +134,9 @@ def nextChild (s : State) : Option State := (pair s .ordinary).map (·.1)
 /-! ## Calls -/
 
 /-- What a call gives: the status with which the dispatch refuses it; an error of
-its operation; the handle of a new capability; `OK` without a result; `Again`; or
-that its handle has passed the lookup of an operation of another component. -/
+its operation; the handle of a new capability; `OK` without a result; `Again`;
+that its handle has passed the lookup of `kill` or `query`; or that `syscall`
+accepts it and its operation is not one that `serve` runs. -/
 inductive Answer where
   | refused (e : Status)
   | error (e : CapabilityError)
@@ -140,6 +144,7 @@ inductive Answer where
   | done
   | again
   | passed
+  | unserved
   deriving DecidableEq, Repr
 
 /-- The state after an entry with what it gives, or the state before it with its
@@ -151,8 +156,8 @@ def answerOf (s : State) (r : Except CapabilityError (State × α)) (f : α → 
   | .error e => (s, .error e)
 
 /-- The operation `o` with the values `as` of its arguments, called by the thread
-of `x`: an operation of the capabilities component by its entry, and any other by
-the lookup of its handle in `x0`, when that has one set of checks. -/
+of `x`: an operation of the capabilities component by its entry, `kill` and `query`
+by the lookup of their one handle, their first argument, and no other. -/
 def serve (s : State) (x : ObjectRef) (o : Operation) (as : List UInt64) : State × Answer :=
   let a (i : Nat) : UInt64 := as.getD i 0
   match o with
@@ -162,9 +167,10 @@ def serve (s : State) (x : ObjectRef) (o : Operation) (as : List UInt64) : State
   | .revoke => answerOf s (s.revoke x (a 0)) fun
     | .complete => .done
     | .again => .again
-  | o => match o.lookups 0 with
-    | ⟨_, [c]⟩ :: _ => answerOf s ((s.resolveHandle x (a 0) c).map (s, ·)) fun _ => .passed
-    | _ => (s, .passed)
+  | .kill | .query => match o.lookups 0 with
+    | [⟨_, [c]⟩] => answerOf s ((s.resolveHandle x (a 0) c).map (s, ·)) fun _ => .passed
+    | _ => (s, .unserved)
+  | _ => (s, .unserved)
 
 /-- A system call of the thread of `x` on the default image, with the immediate 0
 and the registers `r`: refused by `syscall`, or its operation with the values of
@@ -173,7 +179,7 @@ def call (s : State) (x : ObjectRef) (r : Registers) : State × Answer :=
   match syscall IMAGE 0 r with
   | .error e => (s, .refused e)
   | .ok ⟨.kernel o, as⟩ => serve s x o as
-  | .ok ⟨.probe, _⟩ => (s, .passed)
+  | .ok ⟨.probe, _⟩ => (s, .unserved)
 
 /-- The same call until it no longer ends with `Again`, at most `n` times more:
 each time the thread executes the `SVC` again with the registers that it had. -/

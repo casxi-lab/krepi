@@ -16,12 +16,12 @@ case in the notation of `Legacy test vectors` of the contract
 `cargo xtask formal vectors` compares it with the expected output as text. The
 expected outputs are the literals of the vector file; nothing here computes them.
 
-An input is fields separated by single spaces: `fixture=`, `loader` or `abi`; for
-`loader` also `bytes=`, the bytes of the entry of the image I; `do=`, the earlier
-steps of the test joined by `;`, or `-` for none, their outputs dropped; and
-`call=`, the step of the case. A step is `<name>(<arguments>)`, the arguments
-joined by `,`. A value is a decimal number, `B`, `G` or `M` of the contract, the
-name of an operation for its number, or a handle `<slot>@<generation>`; or one of
+An input is these fields in this order, each once, separated by single spaces:
+`fixture=`, `loader` or `abi`; for `loader` also `bytes=`, the bytes of the entry of the
+image I; `do=`, the earlier steps of the test joined by `;`, or `-` for none, their
+outputs dropped; and `call=`, the step of the case. A step is `<name>(<arguments>)`, the
+arguments joined by `,`. A value is a decimal number, `B`, `G` or `M` of the contract,
+the name of an operation for its number, or a handle `<slot>@<generation>`; or one of
 these, `+` or `-`, and another.
 
 **The fixture `loader`.** The steps run on a plan, at first `plan(I, bytes)`, and
@@ -37,14 +37,17 @@ the limits L of the contract:
 `Krepi.SpecTests.Dispatch.Builder`:
 
 - `<operation>(X,<value>,…)`, the system call of the operation by the thread of X,
-  one of C and O: the values are the argument registers from `x0`, and `x<i>=<value>`
-  sets any of `x0` to `x8`; the registers that a call does not name hold 0, `x7`
-  the version 1 and `x8` the number of the operation. A `revoke` is called again
-  until its result. The output is `ok`, with the handle of a `derive` after it, or
-  `passes` for a call of another component whose handle has passed its lookup;
+  one of C and O: the values are the argument registers from `x0`, and each
+  `x<i>=<value>` after them sets another of `x0` to `x8`; the registers that a call
+  does not name hold 0, `x7` the version 1 and `x8` the number of the operation. A
+  `revoke` is called again until its result. The output is `ok`, with the handle of a
+  `derive` or a `copy` after it, or `passes` for a `kill` or a `query` whose handle has
+  passed its lookup;
 - `reap(P)`, R kills and reaps P, and `child()`, R creates its next child: `ok`.
 
-A refusal of either fixture is `err=<error>`, and any other input `malformed`.
+A refusal of either fixture is `err=<error>`, and any other input `malformed`, among
+them one with a call that `syscall` accepts of an operation that the builder does not
+run.
 
 The `#guard`s below run a case or more of each replayed vector of the file, their
 inputs and outputs literals of the file, and check the names of the errors against
@@ -79,9 +82,9 @@ def keyValue (f : String) : Option (String × String) :=
   | (key, '=' :: value) => some (String.ofList key, String.ofList value)
   | _ => none
 
-/-- The value of the field `key` of an input. -/
-def field (input key : String) : Option String :=
-  (((splitOnChar ' ' input).filterMap keyValue).find? (·.1 == key)).map (·.2)
+/-- The fields of an input in their order, or none when a part of it is not a field. -/
+def fields (input : String) : Option (List (String × String)) :=
+  (splitOnChar ' ' input).mapM keyValue
 
 /-- A number written in decimal digits. -/
 def number (s : String) : Option Nat :=
@@ -132,11 +135,11 @@ def parseStep (s : String) : Option (String × List String) :=
     | _ => none
   | _ => none
 
-/-- The steps of `do=` and the step of `call=`. -/
-def steps (input : String) : Option (List (String × List String) × String × List String) := do
-  let before ← field input "do"
+/-- The steps of the value `before` of `do=` and the step of the value `call` of `call=`. -/
+def steps (before call : String) :
+    Option (List (String × List String) × String × List String) := do
   let before ← if before == "-" then some [] else (splitOnChar ';' before).mapM parseStep
-  pure (before, ← parseStep (← field input "call"))
+  pure (before, ← parseStep call)
 
 /-! ## The fixture `loader` -/
 
@@ -172,6 +175,7 @@ def showAnswer : Answer → String
   | .done => "ok"
   | .again => "again"
   | .passed => "passes"
+  | .unserved => "unserved"
 
 /-- The registers `r` with `v` in `x<i>`, for `i` at most 8. -/
 def setRegister (r : Registers) (i : Nat) (v : UInt64) : Option Registers :=
@@ -182,15 +186,16 @@ def setRegister (r : Registers) (i : Nat) (v : UInt64) : Option Registers :=
   else none
 
 /-- The registers of a call of `o` with the arguments `args`: the values from `x0` on, and
-the registers that `x<i>=<value>` names. -/
+then the registers that `x<i>=<value>` names, each once and none that has a value. -/
 def registers (o : Operation) (args : List String) : Option Registers := do
-  let (named, plain) := args.partition (·.toList.contains '=')
+  let (plain, named) := args.span fun a => !a.toList.contains '='
   let values ← plain.mapM value
-  if 6 < values.length then none
-  named.foldlM (fun r a => do
+  let named ← named.mapM fun a => do
     let (x, v) ← keyValue a
-    let i ← if x.startsWith "x" then number (String.ofList (x.toList.drop 1)) else none
-    setRegister r i (← value v)) (request o values)
+    pure (← ["x0", "x1", "x2", "x3", "x4", "x5", "x6", "x7", "x8"].idxOf? x, ← value v)
+  let places := List.range values.length ++ named.map (·.1)
+  if 6 < values.length || !decide places.Nodup then none
+  named.foldlM (fun r (i, v) => setRegister r i v) (request o values)
 
 /-- A step on the state `s`: the state after it and its output, or none for a malformed
 step. -/
@@ -204,6 +209,7 @@ def abiStep (s : State) (name : String) (args : List String) : Option (State × 
   let x ← if caller == "C" then some C else if caller == "O" then some O else none
   let r ← registers o (args.drop 1)
   let (s', a) := callAll s x r (Krepi.SpecTests.Capabilities.fuel s)
+  if a == .unserved then none
   pure (s', showAnswer a)
 
 /-! ## The cases -/
@@ -216,13 +222,14 @@ def runSteps (step : α → String → List String → Option (α × String)) (s
 
 /-- The output of a case, or none for a malformed input. -/
 def runCase (input : String) : Option String := do
-  let fixture ← field input "fixture"
-  let (before, call) ← steps input
-  if fixture == "loader" then
-    let bytes ← value (← field input "bytes")
-    runSteps loaderStep (Plan.new 0 0 bytes) before call
-  else if fixture == "abi" then runSteps abiStep START before call
-  else none
+  match ← fields input with
+  | [("fixture", "loader"), ("bytes", bytes), ("do", before), ("call", call)] =>
+    let (before, call) ← steps before call
+    runSteps loaderStep (Plan.new 0 0 (← value bytes)) before call
+  | [("fixture", "abi"), ("do", before), ("call", call)] =>
+    let (before, call) ← steps before call
+    runSteps abiStep START before call
+  | _ => none
 
 /-- The output of a line of the vector file for its input. -/
 def replay (input : String) : String := (runCase input).getD "malformed"
@@ -346,10 +353,18 @@ def replay (input : String) : String := (runCase input).getD "malformed"
   ["UNSUPPORTED_OPERATION", "UNSUPPORTED_VERSION", "INVALID_ARGUMENT"]
 
 -- An input that names no fixture, an unknown step, a wrong count of arguments, a value beyond
--- 64 bits or a register beyond `x8` is malformed.
+-- 64 bits or a register beyond `x8` is malformed; so is one with a part that is not a field, a
+-- field that its fixture does not have, one out of its order or twice, a register named twice or
+-- with a value already, or a call that the builder does not run.
 #guard ["", "fixture=loader bytes=8192 do=- call=seg(4096,4096,B,4096)",
     "fixture=loader bytes=8192 do=- call=commit(18446744073709551616)",
     "fixture=abi do=- call=kill(X,2@1)", "fixture=abi do=- call=nothing(C)",
-    "fixture=abi do=- call=kill(C,2@1,x9=0)"].all (replay · == "malformed")
+    "fixture=abi do=- call=kill(C,2@1,x9=0)", "fixture=abi do=-  call=kill(C,2@1)",
+    "fixture=abi do=- call=kill(C,2@1) kill", "fixture=abi bytes=1 do=- call=kill(C,2@1)",
+    "fixture=abi call=kill(C,2@1) do=-", "fixture=abi do=- call=kill(C,2@1) call=kill(C)",
+    "fixture=abi do=- call=kill(C,2@1,x7=0,x7=1)", "fixture=abi do=- call=kill(C,0@1,x0=2@1)",
+    "fixture=abi do=- call=kill(C,x7=1,2@1)", "fixture=abi do=- call=kill(C,2@1,x07=1)",
+    "fixture=abi do=- call=wait_set_add(C,0,99@99)",
+    "fixture=abi do=yield(C) call=kill(C,2@1)"].all (replay · == "malformed")
 
 end Krepi.SpecTests.Dispatch.Replay
