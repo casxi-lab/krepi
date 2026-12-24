@@ -4038,7 +4038,7 @@ whose generated declaration stays a declaration.
 
 `lease` is formal too, with one theorem, three mutants and one part of
 1,000 s. It takes three [premises](#premises) on functions that `calibration`
-proves, one of them cut, so a run prints and compares the terms of both
+proves, one of them cut, so a calibration prints and compares the terms of both
 sides. No check compares the build that proves a statement with the one that
 prints its terms, so a calibration that passes does not let a target of the
 kernel take a premise ([limitations](#limitations)).

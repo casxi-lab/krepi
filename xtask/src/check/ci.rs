@@ -1542,8 +1542,8 @@ fn the_calibration_shard_and_merge_run_the_steps_of_those_of_formal() {
     ];
     for ((key, copy), counts) in pairs.into_iter().zip(counts) {
         let own = emit(&formal["jobs"][key]["steps"]);
-        // The lane of the calibration also checks the challenges that its
-        // comparator is to reject.
+        // The lane job of the calibration has one step more, on the challenges
+        // that its comparator is to reject.
         let mut steps = calibration["jobs"][copy]["steps"].clone();
         if let Yaml::Array(steps) = &mut steps {
             steps.retain(|step| step["name"].as_str() != Some(CHALLENGES_STEP));
@@ -1749,7 +1749,7 @@ fn the_comparator_runs_after_the_base_run_of_a_lane_in_a_container_of_its_own() 
         body.last().map(|line| line.trim()),
         Some("exit \"$status\"")
     );
-    // The calibration runs the same steps in its lane, with the flag of its
+    // The calibration runs the same steps in its lanes, with the flag of its
     // layout.
     let own = step_named(run, COMPARATOR_STEP);
     assert_eq!(own["if"], step["if"]);
