@@ -101,8 +101,8 @@ derived.
   `creation::create_notification`, `creation::spawn_begin` and
   `creation::spawn_commit` (planned).
 - **Contract.** [Rights](contract.md#rights).
-- **Specification.** None: the component has no specification.
-- **Proof path.** None: the component has no proof path.
+- **Specification.** [CREA-R01](specification.md#crea-r01).
+- **Proof path.** The planned target [`creation`](proof.md#creation).
 - **Evidence.** The frozen vector `endpoints-admission-2` as a host test,
   and the host tests of the errors and of the initial capabilities of the
   [contract](contract.md#testing-obligations), among them the creation
@@ -131,8 +131,8 @@ reaped while the endpoint lives; and the frozen vectors of endpoints hold.
 - **Entry points.** `creation::create_endpoint` (planned).
 - **Contract.** [Endpoints](contract.md#endpoints) and
   [Capabilities of new objects](contract.md#capabilities-of-new-objects).
-- **Specification.** None: the component has no specification.
-- **Proof path.** None: the component has no proof path.
+- **Specification.** [CREA-R02](specification.md#crea-r02).
+- **Proof path.** The planned target [`creation`](proof.md#creation).
 - **Evidence.** The frozen vectors `endpoints-admission-1`,
   `endpoints-admission-2`, `endpoints-admission-6`, `endpoints-lifetime-1`
   and `endpoints-lifetime-2` as host tests, the last, until the
@@ -161,8 +161,8 @@ notifications hold.
 - **Entry points.** `creation::create_notification` (planned).
 - **Contract.** [Notifications](contract.md#notifications) and
   [Capabilities of new objects](contract.md#capabilities-of-new-objects).
-- **Specification.** None: the component has no specification.
-- **Proof path.** None: the component has no proof path.
+- **Specification.** [CREA-R03](specification.md#crea-r03).
+- **Proof path.** The planned target [`creation`](proof.md#creation).
 - **Evidence.** The frozen vectors `notifications-admission-1`,
   `notifications-admission-2`, `notifications-admission-6`,
   `notifications-lifetime-1` and `notifications-lifetime-2` as host tests,
@@ -201,8 +201,8 @@ the staging and begins again.
   `creation::spawn_abort` (planned).
 - **Contract.** [Child processes](contract.md#child-processes) and
   [Rights](contract.md#rights).
-- **Specification.** None: the component has no specification.
-- **Proof path.** None: the component has no proof path.
+- **Specification.** [CREA-R04](specification.md#crea-r04).
+- **Proof path.** The planned target [`creation`](proof.md#creation).
 - **Evidence.** The host tests of staging and of the errors of the
   [contract](contract.md#testing-obligations). No frozen vector covers the
   calls of a child: the prototype's tests of its spawn controller are not
@@ -228,8 +228,8 @@ rules, the stack reads 0, and the child runs its entry on QEMU virt.
 - **Entry points.** `creation::spawn_segment`, `creation::spawn_commit`
   and `creation::acknowledge` (planned).
 - **Contract.** [Child processes](contract.md#child-processes).
-- **Specification.** None: the component has no specification.
-- **Proof path.** None: the component has no proof path.
+- **Specification.** [CREA-R05](specification.md#crea-r05).
+- **Proof path.** The planned target [`creation`](proof.md#creation).
 - **Evidence.** The host tests of images of the
   [contract](contract.md#testing-obligations), one with an image of which
   the loading component refuses every segment, one with an image of which it
@@ -262,8 +262,8 @@ information by calls on a granted endpoint.
   `creation::spawn_commit` (planned), with the constants
   `creation::SPAWN_GRANTS`, `PROCESS_SLOT` and `THREAD_SLOT` (planned).
 - **Contract.** [Initial capabilities](contract.md#initial-capabilities).
-- **Specification.** None: the component has no specification.
-- **Proof path.** None: the component has no proof path.
+- **Specification.** [CREA-R06](specification.md#crea-r06).
+- **Proof path.** The planned target [`creation`](proof.md#creation).
 - **Evidence.** The host tests of the initial capabilities of the
   [contract](contract.md#testing-obligations), and its QEMU test of a child
   that calls a granted endpoint for its start information. No frozen vector
@@ -295,8 +295,8 @@ capacity hold.
   `creation::spawn_commit` (planned).
 - **Contract.** [Quotas and admission](contract.md#quotas-and-admission)
   and [Errors](contract.md#errors).
-- **Specification.** None: the component has no specification.
-- **Proof path.** None: the component has no proof path.
+- **Specification.** [CREA-R07](specification.md#crea-r07).
+- **Proof path.** The planned target [`creation`](proof.md#creation).
 - **Evidence.** The frozen vectors `endpoints-admission-3` and
   `notifications-admission-3` as host tests, with `as-12` of the
   [address-space contract](../../memory/address-space/contract.md#legacy-test-vectors),
@@ -329,8 +329,8 @@ from before it; and the frozen vectors of refusals hold.
   [entry table](contract.md#entry-points).
 - **Contract.** [Errors](contract.md#errors) and
   [Check and execute](contract.md#check-and-execute).
-- **Specification.** None: the component has no specification.
-- **Proof path.** None: the component has no proof path.
+- **Specification.** [CREA-R08](specification.md#crea-r08).
+- **Proof path.** The planned target [`creation`](proof.md#creation).
 - **Evidence.** The frozen vectors `endpoints-admission-2`,
   `endpoints-admission-3` and `notifications-admission-3` as host tests,
   with `as-12` and `as-16` of the
@@ -360,8 +360,8 @@ capabilities leave the counts of the pools and the usages as at the start.
   `creation::create_notification` and `creation::spawn_commit` (planned).
 - **Contract.** [Capabilities of new objects](contract.md#capabilities-of-new-objects)
   and [Determinism](contract.md#determinism).
-- **Specification.** None: the component has no specification.
-- **Proof path.** None: the component has no proof path.
+- **Specification.** [CREA-R09](specification.md#crea-r09).
+- **Proof path.** The planned target [`creation`](proof.md#creation).
 - **Evidence.** The frozen vectors `endpoints-admission-3`,
   `endpoints-admission-4`, `notifications-admission-3` and
   `notifications-admission-4` as host tests, and the host test of three
@@ -390,8 +390,8 @@ virt and on the 8 GB Pi 5.
 - **Entry points.** `creation::boot_root` and `creation::acknowledge`
   (planned).
 - **Contract.** [The boot of the root](contract.md#the-boot-of-the-root).
-- **Specification.** None: the component has no specification.
-- **Proof path.** None: the component has no proof path.
+- **Specification.** [CREA-R10](specification.md#crea-r10).
+- **Proof path.** The planned target [`creation`](proof.md#creation).
 - **Evidence.** The host tests of the boot of the root of the
   [contract](contract.md#testing-obligations), with `cx-12` of the
   [context contract](../../boot-platform/context/contract.md#legacy-test-vectors)
