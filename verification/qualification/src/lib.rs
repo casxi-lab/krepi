@@ -13265,3 +13265,148 @@ pub mod links_by_wait_kind {
         }
     }
 }
+
+/// Records of elements that are not `Copy`, with their copies, as the waits
+/// component holds the wait set of each thread: an array of records, each with
+/// an array of elements whose one field is optional. A read takes that field
+/// of an element by value through both arrays, from the copy that a sparse
+/// index finds or from the table; a write reads it from every element of the
+/// record, replaces one in an array of the fields and assigns each of them to
+/// its element of the copy; and a loop assigns them from the copies to the
+/// table, with an element of an element on both sides.
+pub mod fields_of_nested_elements {
+    /// The number of records.
+    const RECORDS: usize = 8;
+    /// The number of copies.
+    const COPIES: usize = 3;
+    /// The number of elements of a record.
+    const POSITIONS: usize = 4;
+
+    /// What an element holds.
+    #[derive(Clone, Copy)]
+    pub struct Item {
+        pub object: u64,
+        pub entry: u16,
+    }
+
+    /// An element, neither `Clone` nor `Copy`.
+    pub struct Element {
+        held: Option<Item>,
+    }
+
+    /// A record with the reference of its owner, neither `Clone` nor `Copy`.
+    pub struct Record {
+        slot: u32,
+        generation: u64,
+        elements: [Element; POSITIONS],
+    }
+
+    /// The records by the slot of their owner.
+    pub struct Table {
+        records: [Record; RECORDS],
+    }
+
+    /// The copies of the records that a write set changes, the first `len` of
+    /// `records`, found by slot in `index`, each 0 or one more than the index
+    /// of the copy.
+    pub struct Copies {
+        index: [u8; RECORDS],
+        records: [Record; COPIES],
+        len: usize,
+    }
+
+    /// What the element holds in the record when that is the one of the
+    /// generation, and none otherwise.
+    fn held_in(record: &Record, generation: u64, position: usize) -> Option<Item> {
+        if record.generation == generation {
+            record.elements[position].held
+        } else {
+            None
+        }
+    }
+
+    /// What the element of the record holds as the copies give it.
+    pub fn held_at(
+        table: &Table,
+        copies: &Copies,
+        slot: u32,
+        generation: u64,
+        position: usize,
+    ) -> Option<Item> {
+        let index = slot as usize;
+        if index >= RECORDS || position >= POSITIONS {
+            return None;
+        }
+        let copy = copies.index[index];
+        if copy == 0 {
+            held_in(&table.records[index], generation, position)
+        } else {
+            held_in(&copies.records[(copy - 1) as usize], generation, position)
+        }
+    }
+
+    /// Writes the record with the elements `held` into the copy at `copy`.
+    fn write_copy(
+        copies: &mut Copies,
+        copy: usize,
+        slot: u32,
+        generation: u64,
+        held: [Option<Item>; POSITIONS],
+    ) {
+        copies.records[copy].slot = slot;
+        copies.records[copy].generation = generation;
+        copies.records[copy].elements[0].held = held[0];
+        copies.records[copy].elements[1].held = held[1];
+        copies.records[copy].elements[2].held = held[2];
+        copies.records[copy].elements[3].held = held[3];
+    }
+
+    /// Writes one element of the record into its copy, or into a new one;
+    /// nothing beyond the records and once the copies are full.
+    pub fn set_held(
+        table: &Table,
+        copies: &mut Copies,
+        slot: u32,
+        generation: u64,
+        position: usize,
+        item: Option<Item>,
+    ) {
+        let index = slot as usize;
+        if index >= RECORDS || position >= POSITIONS {
+            return;
+        }
+        let mut held = [
+            held_at(table, copies, slot, generation, 0),
+            held_at(table, copies, slot, generation, 1),
+            held_at(table, copies, slot, generation, 2),
+            held_at(table, copies, slot, generation, 3),
+        ];
+        held[position] = item;
+        let copy = copies.index[index];
+        let len = copies.len;
+        if copy != 0 {
+            write_copy(copies, (copy - 1) as usize, slot, generation, held);
+        } else if len < COPIES {
+            write_copy(copies, len, slot, generation, held);
+            copies.index[index] = (len + 1) as u8;
+            copies.len = len + 1;
+        }
+    }
+
+    /// Writes each copy into the table, in their order.
+    pub fn write_back(copies: &Copies, table: &mut Table) {
+        let mut copy = 0;
+        while copy < copies.len && copy < COPIES {
+            let index = copies.records[copy].slot as usize;
+            if index < RECORDS {
+                table.records[index].slot = copies.records[copy].slot;
+                table.records[index].generation = copies.records[copy].generation;
+                table.records[index].elements[0].held = copies.records[copy].elements[0].held;
+                table.records[index].elements[1].held = copies.records[copy].elements[1].held;
+                table.records[index].elements[2].held = copies.records[copy].elements[2].held;
+                table.records[index].elements[3].held = copies.records[copy].elements[3].held;
+            }
+            copy += 1;
+        }
+    }
+}
