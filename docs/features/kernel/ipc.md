@@ -16,6 +16,7 @@ modules:
 tests:
   - kernel/src/ipc/tests.rs
   - kernel/src/ipc/tests/calls.rs
+  - kernel/src/ipc/tests/compositions.rs
   - kernel/src/ipc/tests/cycles.rs
   - kernel/src/ipc/tests/endings.rs
   - kernel/src/ipc/tests/errors.rs
@@ -23,10 +24,14 @@ tests:
   - kernel/src/ipc/tests/model.rs
   - kernel/src/ipc/tests/model/interleavings.rs
   - kernel/src/ipc/tests/model/properties.rs
+  - kernel/src/ipc/tests/releases.rs
   - kernel/src/ipc/tests/replies.rs
   - kernel/src/ipc/tests/results.rs
+  - kernel/src/ipc/tests/revocations.rs
+  - kernel/src/ipc/tests/sources.rs
   - kernel/src/ipc/tests/transfers.rs
   - kernel/src/ipc/tests/transitions.rs
+  - kernel/src/ipc/tests/winners.rs
   - kernel/src/ipc/tests/writes.rs
   - kernel/src/ipc_rig/tests.rs
 suites:
@@ -318,15 +323,56 @@ free slot 4 blocks.
   sleep with `block` and `charge`, against the numbers of the contract; and a
   saved context that `validate` refuses, which gets no result while its thread
   is made ready.
+- **Host, wait sets, releases and revocations.** Five files compose the entries
+  of both modules with the scheduler, the budget ledger and the capability
+  tables, for the waits that [`waits`](waits.md) adds:
+  - `sources.rs`: an endpoint in a wait set, which its bound thread alone
+    registers; a call that queues before the wait or during it; a signal, a
+    call and an expiry, of which the first alone ends the wait, in both orders;
+    and a wait on a notification, a sleep, a wait on a wait set and a call that
+    expire in one transition.
+  - `releases.rs`: the drains of a notification with direct and wait-set
+    waiters in turn, in either order; those of an endpoint whose bound thread
+    waits on its wait set, or was reaped; the death of the owner of a source; a
+    signal before a release and after it; and the release at the last
+    capability, which finds no waiter.
+  - `revocations.rs`: for each kind of wait but a sleep, a revocation that
+    becomes pending, the pause and its end at the step that removes the
+    capability of the wait, with a step that fails at the fault-injection
+    point; an expiry before a release and before a revocation; a signal and a
+    call during a pause; a kill before and after the end of a pause; and one
+    step that ends four pauses. The test itself names the thread of each
+    capability that a step removes, since no entry of the capability tables
+    gives it.
+  - `compositions.rs`: the items of the write sets that end a wait on a wait
+    set or begin one, with the parts of the scheduler and of the ledger,
+    against the numbers of the contracts. Three bounds are not reached, here
+    and in the tests of `settle` and of the pauses. A call that ends the wait
+    of the bound thread on its wait set writes 17 items of 20: the queue of its
+    endpoint is empty while that thread waits, so there is no former last
+    caller, and the sum counts the slot of the caller and the scheduler record
+    twice. The settlement of a pending revocation writes 14 of 15, for a
+    delivered call, whose own slot the sum counts twice. The ends of four
+    pauses in one step write 8 of 9, since there are three run queues and so at
+    most three last threads.
+  - `winners.rs`: a property test of the single winner. With four fixed seeds
+    of 1,000 operations each, eleven threads wait on two notifications, on wait
+    sets and in calls to an endpoint, while the notifications are signalled and
+    drained, waits expire and threads are killed. An independent model without
+    queues, a list of the waits in the order in which they began, gives the
+    winner of each event. The test compares the queues, the words, the
+    registrations, the first deadline, the results and the threads that are
+    ready after every write-back. It samples sequences and does not prove the
+    rule for all of them.
 - **Vectors.** `kernel/src/ipc/tests/results.rs` answers the 41 frozen
   [vectors](../../domains/ipc-waits/ipc/contract.md#legacy-test-vectors) that
   have a case of an entry of `ipc`, in 345 cases, checks each output and writes
   them to `ipc-waits/ipc.results`. CI does not compare that file with the
   answers of the [specification](../../domains/ipc-waits/ipc/specification.md)
   yet ([vectors](../../domains/ipc-waits/ipc/contract.md#legacy-test-vectors)).
-  Where a vector completes a revocation, the test itself makes the paused thread
-  ready, since no code composes the end of a pause, `waits::unpause`, with the
-  removal of the capability yet.
+  Where a vector completes a revocation, the test itself makes the paused
+  thread ready, without `waits::unpause`; `revocations.rs` composes that entry
+  with the steps of a revocation.
 - **Independent model.** `kernel/src/ipc/tests/model.rs` follows the contracts
   of `ipc`, the budget ledger and the scheduler: who waits for whom, the queues,
   the loans, and the time and the budget of each thread and each class. A test

@@ -486,15 +486,16 @@ the thread, once. The next wait of the thread on its wait set blocks.
   each of 2,000 steps; it samples sequences and does not prove the order for
   all of them. The others cover the waits on a notification and the sleeps
   too:
-  - `registers.rs`: the registers of each outcome, and three contexts that
-    `validate` refuses.
-  - `writes.rs`: the errors of the write entries but those of a wait set,
-    which change and stage nothing; the items of each write set, against the
-    numbers of the contract; entries that read what the earlier ones of their
-    write set wrote; the write-back and the discard of the copies, and a
-    write-back that fails at the fault-injection point; and the 64 records
-    and the 64 notifications that the copies hold, with the slots 255 and 256
-    of each table.
+  - `registers.rs`: the registers of each outcome and of the report of a wait
+    set, and three contexts that `validate` refuses.
+  - `writes.rs`: the errors of the write entries and of the lookups, which
+    change and stage nothing; the items of the write sets of the waits on a
+    notification, of the sleeps and of the waits of calls and receives, against
+    the numbers of the contract; entries that read what the earlier ones of
+    their write set wrote, registrations included; the write-back and the
+    discard of the copies, and a write-back that fails at the fault-injection
+    point; and the 64 records and the 64 notifications that the copies hold,
+    with the slots 255 and 256 of each table.
   - `examples.rs`: the examples above.
 - **Host, notifications.** Where a deadline passes, these tests settle the
   first wait of the table before the operation, as a composer is to do:
@@ -508,34 +509,50 @@ the thread, once. The next wait of the thread on its wait set blocks.
     for nothing.
   - `expiries.rs`: a wait that times out at its deadline and not before; a
     signal before the deadline and at it; waits and sleeps with a deadline
-    before, at and after the time of the call, 0 and $2^{64} - 1$; three
-    waits that expire together, two of them with the same deadline; and the
-    last generation, after which no wait blocks.
-  - `reuse.rs`: a notification and a thread in the slot of an earlier one, and
-    the completions that come after the end of their wait.
+    before, at and after the time of the call, 0 and $2^{64} - 1$; three waits
+    that expire together, two of them with the same deadline; the last
+    generation, after which no wait blocks; and the same deadlines and the last
+    generation for a wait on a wait set.
+  - `reuse.rs`: a notification and a thread in the slot of an earlier one,
+    which has none of its registrations, and the completions that come after
+    the end of their wait.
 - **Host, wait sets, releases and revocations.** Three files cover these:
   - `sources.rs`: the check of a position and of a handle; the errors of a
     registration and of its removal, in their order; the endpoints that the
-    composer reads; a wait that reports at once, one that blocks, and one
-    whose deadline has passed; sources whose object has been released; an
-    empty wait set; and the last generation.
+    composer reads; a wait that reports at once, one that blocks, and one whose
+    deadline has passed; a source whose object has been released, whose
+    capability has been closed, or whose capability a pending or a complete
+    revocation withdraws, beside a ready one; a registration that has been
+    removed, which is in no queue and no report; an empty wait set; and the
+    last generation.
   - `sets.rs`: each outcome of a wait on a wait set; a signal, which a direct
-    waiter takes before a wait set whose wait began earlier; a call on a
-    registered endpoint; each of four waiters, two direct and two of wait
-    sets, that leaves their queue first; the largest write sets, 11 items,
-    and 9 for `source_ready`; and the 64 wait sets that the copies hold, with
-    the slots 255 and 256 of the table.
+    waiter takes before a wait set whose wait began earlier; two waiters of one
+    kind, of which the first wins; a call on a registered endpoint; each of
+    four waiters, two direct and two of wait sets, that leaves their queue
+    first; the items of the write sets of the entries of a wait set, of the
+    ends of a wait on one and of a drain, against the numbers of the contract;
+    and the 64 wait sets that the copies hold, with the slots 255 and 256 of
+    the table.
   - `releases.rs`: the drains of a notification with both kinds of waiters and
     of an endpoint; the waits that a revocation finds below its target, near
     and far, and those that it does not; and the end of a pause.
 - **Host, compositions.** The tests of the module `ipc` compose the entries
-  with the scheduler and the budget ledger ([IPC](ipc.md#verification)).
-- **Not reached on the host.** The largest write sets that the tests reach for
-  a wait on a notification have 5 items, while the
+  with those of `ipc`, the scheduler, the budget ledger and the steps of a
+  revocation: a wait set with an endpoint, the releases, the revocations with
+  their pauses, the write sets, and a property test of the single winner
+  against an independent model ([IPC](ipc.md#verification)).
+- **Write sets.** For every entry the tests reach the most items that the
   [contract](../../domains/ipc-waits/waits/contract.md#check-and-execute)
-  allows 6 for `wait` and 7 for the end of such a wait. No lookup gives the
-  error `WrongPool`: a test of the mapping of the errors alone covers it for
-  the entries that look up a handle.
+  allows: 11 for `signal`, `wait_set_wait`, `drain`, `complete` and `cancel`, 9
+  for `source_ready`, 7 for the end of a wait on a notification, 6 for `wait`,
+  3 for `begin` and `sleep`, and 1 for the others that write.
+- **Not reached on the host.** Of the bounds of the composed write sets three
+  are not reached: 17 of 20 items for a call that ends the wait of the bound
+  thread on its wait set, 14 of 15 for the settlement of a pending revocation,
+  and 8 of 9 for the ends of the pauses in one step; no order of the entries
+  reaches them ([IPC](ipc.md#verification)). No lookup gives the error
+  `WrongPool`: a test of the mapping of the errors alone covers it for the
+  entries that look up a handle.
 - **Vectors.** The frozen
   [vectors](../../domains/ipc-waits/waits/contract.md#legacy-test-vectors) of
   the component are not replayed yet.
