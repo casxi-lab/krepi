@@ -368,6 +368,13 @@ impl Ledger {
             effective: record.effective,
         }
     }
+
+    /// The spent of a class ledger and its stamp, as `account` gives them for
+    /// a record. Only this test module defines it.
+    pub(crate) fn class_spent(&self, class: Class) -> (u64, u64) {
+        let current = copies::class_at(self, class);
+        (current.spent, current.stamp)
+    }
 }
 
 /// What the tests of the module `ipc` read of a budget record.
