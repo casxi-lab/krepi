@@ -23,7 +23,7 @@ shares, as the contract of the dispatch component
 
 The type of the operations is a parameter `α`: the decoding of a call does
 not depend on what its operation does, and the statements about it hold for
-every table. The numbers, the registers of the arguments and the operations
+every such type. The numbers, the registers of the arguments and the operations
 of the kernel come from the ABI inventory, which this specification does not
 fix; `Krepi.Spec.Dispatch.Operations` lists the operations of release 0.1
 with their rights.

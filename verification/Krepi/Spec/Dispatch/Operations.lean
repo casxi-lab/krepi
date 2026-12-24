@@ -9,7 +9,7 @@ The 31 operations that the dispatch table serves in release 0.1, with the
 lookups of their handles, as the table of `Rights` of the contract
 (`docs/domains/runtime-sdk/dispatch/contract.md`) lists them. They are one
 choice of the operations of a dispatch table: `syscall` and the statements
-about it hold for every table and do not name this type, so an operation that
+about it take any type of operations and do not name this one, so an operation that
 a later contract adds takes a row here and changes no statement about
 `syscall`. The numbers of the operations and the registers of their arguments
 belong to the ABI inventory and are not here.

@@ -127,7 +127,7 @@ ABI inventory. A `Row` of the dispatch table has a version, a number, the
 argument registers that its operation uses, the register of the first
 argument first, and the operation, of a type that is a parameter: the
 decoding of a call does not depend on what its operation does, so each
-statement about it holds for every table. `Table.row?` finds the row of a
+statement about it holds for every such type. `Table.row?` finds the row of a
 version and a number. `Table.WellFormed` is the premise of the inventory, and
 `Table.NoDiagnostic` says that a table has no row from `0x8000` to `0xFFFF`,
 as that of the default image. A `Call` is the operation of a row with the
@@ -701,8 +701,9 @@ the results of an independent model of the table is a host test.
 
 [DISP-R03](requirements.md#disp-r03), reserved and unused registers, is the
 last two checks of `syscall`, which `UnusedRefused` and `CallAccepted` state
-for every table: the call reaches its operation exactly when `x6` and every
-unused register is 0. Nothing of the requirement is left to another component.
+for every well-formed table: a call whose number has a row reaches its
+operation exactly when `x6` and every unused register is 0. Nothing of the
+requirement is left to another component.
 
 ### DISP-R04
 

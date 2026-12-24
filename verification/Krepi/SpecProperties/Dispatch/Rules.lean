@@ -14,8 +14,8 @@ the ABI inventory gives for the table of every image:
 
 1. `ImmediateRefused`: an immediate other than 0;
 2. `VersionRefused`: with the immediate 0, a version other than `VERSION`, 1;
-3. `NumberRefused`: with both, an `x8` without a row of the version 1, among them
-   one with a bit of bits 16 to 63 set and the number 0;
+3. `NumberRefused`: with both, an `x8` with a bit of bits 16 to 63 set, the
+   number 0, or an `x8` without a row of the version 1;
 4. `UnusedRefused`: with a row, an `x6` or an argument register that its
    operation does not use other than 0;
 5. `CallAccepted`: otherwise the operation of the row with the values of the

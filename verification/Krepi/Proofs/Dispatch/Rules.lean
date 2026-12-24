@@ -6,9 +6,9 @@ import Mathlib.Util.CountHeartbeats
 /-!
 # Dispatch: proofs of the rules
 
-One theorem for each rule of `Krepi.SpecProperties.Dispatch.Rules`, whose
-type is exactly that rule, in the order of that module: the rules 1 to 5 of
-the contract for `syscall`, over every well-formed table.
+One theorem for each rule of `Krepi.SpecProperties.Dispatch.Rules`, whose type
+is exactly that rule, in the order of that module: the rules 1 to 5 of the
+contract for `syscall`, 1 to 3 over every table, 4 and 5 over well-formed ones.
 
 Every theorem here is planned: its proof is `sorry` until a proof pull
 request proves it, and `verification/statements.json` registers it as
