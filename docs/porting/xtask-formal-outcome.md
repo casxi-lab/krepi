@@ -26,9 +26,8 @@ was killed from a tool that failed by itself:
 - `charon_killed` (`xtask/src/formal/extract.rs`, lines 248 to 271) finds a
   Charon that a signal ended or that ran out of time, a Charon that exited
   with 255 because a signal ended the Cargo it runs, and a Cargo that
-  reports a process ended by a signal, as in `(signal: 9, SIGKILL: kill)`;
-  this last part is the function `cargo_killed`, which the build of a source
-  mutant uses as well.
+  reports a process ended by a signal, as in `(signal: 9, SIGKILL: kill)`,
+  which `cargo_killed` finds, also in the build of a source mutant.
 
 They are taken because the conventions that they encode come from the
 behaviour of Lake, Lean, Charon and Cargo and were found on real failures.
