@@ -129,7 +129,7 @@ make each premise of a value true of every value that another module holds.
 | The write-set buffer has room for the items of the entry, at most 11 of this page, within $W$ = 64 | The composers ([Check and execute](contract.md#check-and-execute)) | - | `stage`, whose `WriteSetFull` the entries then never meet |
 | The thread pool has at most `RECORDS` = 256 slots, and the notification pool at most `NOTIFICATIONS` = 256 | The boot wiring, two premises of the composition ([extractability](contract.md#extractability)) | - | Every entry: at a slot at or beyond its table a read gives the record of a new thread or a cleared notification, and a write changes nothing |
 | The copies keep their shape: `len` is at most `STAGE`; the first `len` entries of `slots` are distinct slot numbers below `RECORDS`, each found by `index` at its position plus one, and every other entry of `index` is 0; the copies of the notifications keep the same shape, with the slot numbers, below `NOTIFICATIONS`, in the references of `fields`; between two write sets the copies hold no record, no notification, no change of the deadline table and no results | `WaitCopies::new`; the fields are private to the module | Each write entry, `WaitCopies::set_queue`, `commit` and `discard` | Every entry, which reads and writes the records and the notifications through the copies; the representation of the state, the two tables with the copies over them |
-| The copies have room for each record and each notification that an entry changes, and hold no results when a completion takes effect: a write set changes at most `STAGE` records and at most `STAGE` notifications and completes at most one wait | The composers, which stage the slot of every record and of every notification that the write set changes, in a buffer of the same capacity ([extractability](contract.md#extractability)) | - | Every write entry, since a write that finds the copies full changes nothing, unlike one of the [budget ledger](../../scheduling/budget-ledger/proof.md#premises); `complete`, whose results replace those that the copies hold |
+| The copies have room for each record and each notification that an entry changes, and hold no results when a wait ends: a write set changes at most `STAGE` records and at most `STAGE` notifications and ends at most one wait, by a completion or by a kill | The composers, which stage the slot of every record and of every notification that the write set changes, in a buffer of the same capacity ([extractability](contract.md#extractability)) | - | Every write entry, since a write that finds the copies full changes nothing, unlike one of the [budget ledger](../../scheduling/budget-ledger/proof.md#premises); every end of a wait, which replaces the results that the copies hold, by none for a kill |
 | The bounds of the EL0 window keep `Bounds.WellFormed`, and the completer owns the saved context that it writes, both premises of the [context proof path](../../boot-platform/context/proof.md#premises) | The premises of that proof path | - | `Completion::write`, whose `validate` reads the bounds |
 
 Three values are no premises. The answers of `ipc::has_call` that
@@ -195,9 +195,8 @@ has no `unsafe` code and no assembly
 
 The target cuts no function. It reaches the entries of three components: of
 the [objects](../../objects-capabilities/objects/proof.md) component,
-`ObjectTable::resolve`, with which it resolves a reference,
-`WriteSet::stage`, with which it stages the copies of its write set, and the
-reads and writes of a staged copy; of the
+`ObjectTable::resolve`, with which it resolves a reference, and
+`WriteSet::stage`, with which it stages the items of its write set; of the
 [capabilities](../../objects-capabilities/capabilities/proof.md) component,
 `Tables::lookup`, and the reads of an entry that `revoked` compares with the
 target of a revocation; and, from `Completion::write` alone, of the
@@ -425,10 +424,10 @@ qualification cases that record the outcome of the shape in
    They branch while they hold the object table by `&mut` and lend it by `&`
    in each call (`mut-table-lent-shared`), since a function that takes it by
    `&` may not branch. A handle, the bits, a position, a
-   deadline, the time and a generation are `u64` arguments, a caller, a
-   thread, a notification and an endpoint references of the objects
-   component, a source and an outcome values of this module, and the answers
-   of `ipc::has_call` an array of four `bool`s.
+   deadline, the time and a generation are `u64` arguments, a thread, a
+   notification and an endpoint references of the objects component, a
+   caller, the target of a signal, a source and an outcome values of this
+   module, and the answers of `ipc::has_call` an array of four `bool`s.
 2. **Checks first, one error type.** Each entry makes its checks in the
    order of its rule before its first write and returns `Result` with one
    error enumeration, `WaitsError`, of the names of the contract; an error
@@ -469,8 +468,8 @@ qualification cases that record the outcome of the shape in
    waiter queue are read and written by one pair of functions.
 7. **One shape for every board.** The capacities are values, not a `cfg`
    ([rule 7](../../../conventions/provable-subset.md#7-no-shape-changing-cfg),
-   `cfg-shape`); the only `cfg` is the test module of the compile-fail
-   cases, and the module has no interior mutability.
+   `cfg-shape`); the only `cfg` is that of the module of the host tests, and
+   the module has no interior mutability.
 8. **Visibility.** The items are `pub(crate)`, as
    [extractability](contract.md#extractability) states.
 

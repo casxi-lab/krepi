@@ -55,7 +55,8 @@
 //! composer commits the copies with the buffer and writes the results that the
 //! commit gives into the saved context of their thread, or discards both.
 //! Every read goes through the copies. A write set within the capacity of a
-//! buffer, with at most one completion, is a premise of the composition.
+//! buffer that ends at most one wait is a premise of the composition: the end
+//! of a wait replaces the results that the copies hold, by none for a kill.
 //!
 //! The module follows the provable Rust subset
 //! (`docs/conventions/provable-subset.md`) in the code shapes of the
