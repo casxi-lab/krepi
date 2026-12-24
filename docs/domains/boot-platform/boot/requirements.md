@@ -671,8 +671,8 @@ is longer than 64 KiB panics before any maintenance. The criterion: the case
 - The QEMU boot suite ends each run at its window of 13 s, a platform
   parameter of QEMU virt, and judges no time. The window is at least 1.5
   times the longest time to the end of a transcript on the runner of CI, and
-  it leaves room for the longest limit that a test image sets its own work,
-  the 10 s of `budget-schedule`. A test image either halts or ends in
+  it leaves room for the longest limit that a test image sets on its own
+  work, the 10 s of `budget-schedule`. A test image either halts or ends in
   `CASXI_RESUMED` and then waits, so its run ends at its window too.
 
 ## Scope

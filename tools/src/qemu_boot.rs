@@ -193,11 +193,11 @@ pub const RUNS: usize = 3;
 /// The window of one run in seconds, a platform parameter of QEMU virt: the
 /// least whole number of seconds that keeps two lower bounds. One is 1.5
 /// times the longest time from the start of QEMU to the last byte of a
-/// transcript on the runner of CI. The other is for an image that ends its
-/// work at a limit of its own: that limit, the longest time to its start
-/// record and 2 s. `budget-schedule`, with its limit of 10 s, decides the
-/// value. A case or an image that raises a bound above the window needs a
-/// longer one.
+/// transcript. The other is for an image that ends its work at a limit of
+/// its own: the sum of that limit, the longest time to its start record and
+/// 2 s. On the runner of CI these times are 1.1 s and 0.03 s, rounded up, so
+/// `budget-schedule`, with its limit of 10 s, decides the value. A case or
+/// an image that raises a bound above the window needs a longer one.
 pub const RUN_WINDOW: f64 = 13.0;
 /// The serial output limit of one run.
 pub const RUN_MAX_BYTES: u64 = 4096;
