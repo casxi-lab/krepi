@@ -37,6 +37,7 @@ mod endings;
 mod errors;
 mod examples;
 mod model;
+mod releases;
 mod replies;
 mod results;
 mod sources;

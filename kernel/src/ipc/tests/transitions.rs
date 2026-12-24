@@ -11,7 +11,7 @@
 //! so that a model counts them one tick after the other.
 
 use super::*;
-use crate::waits::{self, Expiry, SignalTarget, WaitKind, WaitReturn, WaitsError};
+use crate::waits::{self, DrainTarget, Expiry, SignalTarget, WaitKind, WaitReturn, WaitsError};
 
 /// The period of the small budgets.
 const SMALL: u64 = 1_000;
@@ -195,6 +195,24 @@ impl Bench {
         let given = self.stage_complete(thread, first.generation, outcome);
         assert_eq!(given, Some(thread));
         self.wake(given, now);
+    }
+
+    /// `waits::drain` with the readiness of the thread that it gives, on the
+    /// copies.
+    pub(super) fn stage_release(&mut self, target: DrainTarget, now: u64) -> Option<ObjectRef> {
+        let (waits, copies) = (&self.waits, &mut self.w_copies);
+        let (table, buffer) = (&mut self.table, &mut self.buffer);
+        let given = waits::drain(waits, copies, table, buffer, target);
+        let given = given.expect("a live notification or an endpoint");
+        self.wake(given, now);
+        given
+    }
+
+    /// The same in a write set of its own.
+    pub(super) fn drain(&mut self, target: DrainTarget, now: u64) -> Option<ObjectRef> {
+        let given = self.stage_release(target, now);
+        self.end(true);
+        given
     }
 
     /// The expiry at the entry of a transition at `now`; the threads whose waits
