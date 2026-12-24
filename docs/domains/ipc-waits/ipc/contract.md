@@ -1212,17 +1212,17 @@ kernel classify them; no lock order is stated here.
 
 ## Testing obligations
 
-- The host tests of the module `ipc` are to replay every vector of
+- The host tests of the module `ipc` replay every vector of
   [Legacy test vectors](#legacy-test-vectors) whose entry is on this page,
-  with its expected output, and the parts of the vectors of the
+  with its expected output, and write their results for the comparison with
+  the specification
+  ([host results](../../../formal-verification.md#host-results)). They are
+  to replay the parts of the vectors of the
   [waits contract](../waits/contract.md#legacy-test-vectors) whose entry is
-  on this page, and write their results for the comparison with the
-  specification
-  ([host results](../../../formal-verification.md#host-results)). The
-  forced kill, the destruction of a process and the steps of a revocation
-  that a vector names are driven through `settle`, `reply_deleted` and
-  `drain_step` in the order that its row gives, as their composers would
-  call them.
+  on this page as well. The forced kill, the destruction of a process and the
+  steps of a revocation that a vector names are driven through `settle`,
+  `reply_deleted` and `drain_step` in the order that its row gives, as their
+  composers would call them.
 - Calls and receives: a call that finds the receiver waiting, a receive
   that finds a call, and a receive that blocks, with deadlines 0, $2^{32}$
   and $2^{64} - 1$; a deadline equal to the time of the call and of the
@@ -1237,9 +1237,13 @@ kernel classify them; no lock order is stated here.
   one whose queued calls all fail the checks of their deliveries, which is
   refused with `GenerationExhausted` and ends none of them.
 - Calls to oneself and cycles: `SelfCall`; for every length from 2 to the
-  thread capacity of the fixture, a cycle closed through queued calls,
-  through delivered calls and through both, refused with `Cycle`, and the
-  same chains without the last edge accepted; an edge of a call that has
+  thread capacity of the fixture, a cycle closed through queued calls and
+  through both queued and delivered calls, and for every length from 2 to 16,
+  twice `MAX_LOAN_DEPTH`, one closed through delivered calls alone, refused
+  with `Cycle`, and the same chains without the last edge accepted (a context
+  is lent at most 8 times, so a path of more than 8 delivered calls begins
+  with the call of a thread outside the cycle, after whose end the last
+  borrower lends its own context); an edge of a call that has
   timed out or been replied to is not part of the walk; a walk of the
   greatest length makes at most two reads per step; and a property test
   that drives calls, receives, replies and settlements of several threads

@@ -1,7 +1,7 @@
 ---
 id: krepi.kernel.ipc
 title: IPC
-status: partial
+status: implemented
 modules:
   - kernel/src/ipc.rs
   - kernel/src/ipc/checks.rs
@@ -12,6 +12,7 @@ modules:
   - kernel/src/ipc/transfers.rs
   - kernel/src/ipc/waiting.rs
   - kernel/src/ipc/walk.rs
+  - kernel/src/ipc_rig.rs
   - kernel/src/waits.rs
   - kernel/src/waits/copies.rs
   - kernel/src/waits/deadlines.rs
@@ -23,16 +24,22 @@ tests:
   - kernel/src/ipc/tests/endings.rs
   - kernel/src/ipc/tests/errors.rs
   - kernel/src/ipc/tests/examples.rs
+  - kernel/src/ipc/tests/model.rs
+  - kernel/src/ipc/tests/model/interleavings.rs
+  - kernel/src/ipc/tests/model/properties.rs
   - kernel/src/ipc/tests/replies.rs
+  - kernel/src/ipc/tests/results.rs
   - kernel/src/ipc/tests/transfers.rs
   - kernel/src/ipc/tests/writes.rs
+  - kernel/src/ipc_rig/tests.rs
   - kernel/src/waits/tests.rs
   - kernel/src/waits/tests/deadlines.rs
   - kernel/src/waits/tests/examples.rs
   - kernel/src/waits/tests/registers.rs
   - kernel/src/waits/tests/rules.rs
   - kernel/src/waits/tests/writes.rs
-suites: none
+suites:
+  - qemu-boot
 theorems: none
 related:
   - krepi.kernel.capabilities
@@ -56,13 +63,19 @@ first completion alone, with its results in the saved context of the thread,
 and the deadline table, which keeps the waits that have a deadline in the
 order in which they expire.
 
-Both are kernel state in EL1. No operation of the ABI reaches them, since the
-modules that compose the entries into operations do not exist yet: the
-creation of an endpoint, the dispatch of a system call and the destruction of
-a process. So the status is `partial`. Notifications, sleeps, wait sets, the
-expiry of a deadline and the parts of a revocation, of the release of an
-object and of a kill in a wait belong to the same
-[domain](../../domains/ipc-waits/README.md) and do not exist yet either.
+Both are kernel state in EL1, and no program can use them yet. No operation of
+the ABI reaches them, since the modules that compose the entries into
+operations do not exist: the creation of an endpoint, the dispatch of a system
+call and the destruction of a process. The test composition `ipc_rig` of the
+core composes five of the nine entries of `ipc` for a test image of QEMU virt,
+which makes one call with its reply at EL1. So the status is `implemented` for
+the module `ipc` and for the four entries of `waits` that it calls; their
+composition in production belongs to the features of the modules that compose
+them. Notifications, sleeps, wait sets, the expiry of a deadline and the parts
+of a revocation, of the release of an object and of a kill in a wait belong to
+the same [domain](../../domains/ipc-waits/README.md) and do not exist yet: they
+are the other 13 functions of the
+[entries](../../domains/ipc-waits/waits/contract.md#entry-points) of `waits`.
 
 ## Interface
 
@@ -150,6 +163,17 @@ executing CPU. The functions beside the entries:
 - `Waits::waiting` and `Waits::queue`: the kind, the source and the
   generation of the wait of a thread, and its links in the queue of an
   endpoint, which `WaitCopies::set_queue` writes without a check.
+
+### The module ipc_rig
+
+A test composition for the test image `budget-schedule` of QEMU virt, which no
+production code calls: `State::empty`, the state of the modules `ipc` and
+`waits` with three saved contexts; `create`, a process for each of two threads
+and an endpoint between them, with `init_endpoint`; `receive`; `call`, with
+`has_call` after it; and `reply`. An operation has no deadline and no transfer.
+Each function that writes ends its write sets with their write-back or their
+discard. The value types are `State`, `Buffers`, `Cpu`, `Thread`, `Pair`,
+`Loan`, `Registers` and `RigError`.
 
 ## Semantics
 
@@ -340,6 +364,12 @@ free slot 4 blocks.
   `capabilities`, and gives the thread to make ready as a value. `ipc`, in
   layer 6, refers to these three, to `waits`, to `ledger` and to `scheduler`,
   which it calls to block a thread or to make it ready.
+- **A test composition.** `ipc_rig` stands in for the composers of the core
+  until they exist. Its `create` is not the creation of a process or of an
+  endpoint by an operation, and the thread of an operation is an argument, not
+  the one that entered the kernel; its module documentation lists what it
+  leaves out. The module goes once the creation and the dispatch compose the
+  entries.
 - **Several CPUs.** The state fields of
   [ipc](../../domains/ipc-waits/ipc/contract.md#state-fields) and
   [waits](../../domains/ipc-waits/waits/contract.md#state-fields) name the
@@ -380,6 +410,8 @@ free slot 4 blocks.
   the copies, their write-back and their drop.
 - `kernel/src/ipc/transaction.rs`: the write-back and the discard of a write
   set across all modules, and `IpcCopies::finish`.
+- `kernel/src/ipc_rig.rs`: the test composition, with its value types and
+  `State::empty`, `create`, `receive`, `call` and `reply`.
 - `kernel/src/waits.rs`: the types, the guards and the four entries, each of
   which resolves the thread, checks its record, stages its keys and lets a
   submodule write the copies.
@@ -408,15 +440,43 @@ free slot 4 blocks.
   of its endpoint; the largest wait and reply generations; the items of the
   largest write set that the tests reach for each entry, against the numbers
   of the contract; write sets that fail at the fault-injection point; and
-  `ex6` to `ex10`. No frozen vector is replayed
-  yet: the host tests are to replay the
-  [vectors of ipc](../../domains/ipc-waits/ipc/contract.md#legacy-test-vectors),
-  and those of `waits` also need the entries that do not exist. The property
-  tests of `ipc` against independent models, the tests of several events of
-  one transition and that of a chain that lends eight more times after the end
-  of a call upstream, which its
-  [contract](../../domains/ipc-waits/ipc/contract.md#testing-obligations) asks
-  for, do not exist yet either.
+  `ex6` to `ex10`. No test counts the reads of a walk, which the contract
+  bounds for each step: the code alone shows them.
+- **Vectors.** `kernel/src/ipc/tests/results.rs` answers the 41 frozen
+  [vectors](../../domains/ipc-waits/ipc/contract.md#legacy-test-vectors) that
+  have a case of an entry of `ipc`, in 345 cases, checks each output and writes
+  them to `ipc-waits/ipc.results`. Where a vector completes a revocation, the
+  test itself makes the paused thread ready, since no code ends a pause yet.
+  The vectors of `waits` are not replayed: they also need the entries that do
+  not exist.
+- **Independent model.** `kernel/src/ipc/tests/model.rs` follows the contracts
+  of `ipc`, the budget ledger and the scheduler: who waits for whom, the queues,
+  the loans, and the time and the budget of each thread and each class. A test
+  makes each operation on the model and on the module, and compares the result
+  and, after every write-back, the calls, the queues, the deadlines and the
+  results of the waits, the pauses, and the contexts, the classes and the
+  budgets of the threads. It then checks that each thread has at most one call,
+  that the calls have no cycle, that at most one thread that can run holds each
+  context, that no capability is reserved and that no thread waits on an
+  endpoint without a capability. Which objects are live, the model reads from
+  the object table.
+- **Orders of two events.** Tests on that model cover a reply at the time of a
+  timeout; a kill and a reply, and the deletion of the reply capability and the
+  drain, in both orders; a timeout and a released source before a receive; a
+  revocation of a delivered call; a chain that lends eight more times after the
+  end of a call upstream, and a ninth loan; a server that waits for the next
+  period of its caller, and a caller that wakes with a new budget; and the
+  budgets after the death of a server and of a caller.
+- **Property test.** With 240 fixed seeds of 160 steps each, ten threads call,
+  receive and reply at 11 endpoints, while waits expire, endpoints are drained,
+  reply capabilities are deleted, sources are released, capabilities are revoked
+  and processes are destroyed and replaced, each step compared with the model.
+  The test samples sequences and does not prove the rules for all of them, and
+  it does not compare the reschedule flag of the scheduler.
+- **Host, composition.** The tests of `ipc_rig` make the round trip with a
+  server that waits and with a queued call, and a chain of two loans, and see a
+  refused operation leave the wait records, the ledger, the run queues, the
+  results and the capability tables as they were.
 - **Host, waits.** The tests of `waits` cover the fields that a wait takes;
   deadlines before, at and after the time of the call, 0 and $2^{64} - 1$;
   the delivery; each outcome, and every later completion without an effect;
@@ -443,13 +503,24 @@ free slot 4 blocks.
   crate has a case for each code shape that they use, but for the change of
   the copies of two or three records
   ([code shapes](../../domains/ipc-waits/waits/proof.md#code-shapes)).
-- **QEMU and board.** None: no image holds the state of the modules.
+- **QEMU.** The case `budget-schedule` of `cargo xtask qemu-boot` makes one
+  call through the test composition, after its periods of scheduling: the
+  control thread waits in a receive, the call of the interactive thread reaches
+  it at once with the badge and the two words, the reply gives the caller its
+  two words, and a second reply is refused with `NoCapability`. Two self-checks
+  judge the results and the loan with the budgets of both
+  ([testing](../../conventions/testing.md#entry-points)). The case runs the
+  entries on the target at EL1, on capability tables in the storage that the
+  boot carves; no thread enters or leaves EL0 for it. Deadlines, transfers,
+  queued calls and the other ends of a call are left to the host tests.
+- **Board.** None: no run on the Raspberry Pi 5 makes a call.
 
 ## Limitations
 
 - No program can call, receive or reply: no operation of the ABI reaches the
-  entries, which only the tests call, since the modules that are to compose
-  them are not implemented. So nothing creates or drains an endpoint either.
+  entries, since the modules that are to compose them are not implemented. For
+  an image only the test composition composes them, and it creates an endpoint
+  but drains none.
 - A reply carries two words and no capability.
 - No wait expires by itself: the module `waits` gives no first deadline yet,
   and no composer reads the time for it.
