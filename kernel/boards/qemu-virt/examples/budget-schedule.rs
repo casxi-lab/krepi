@@ -4,10 +4,12 @@
 //! and the scheduler of the core with the platform parameters of the board,
 //! through the per-CPU record and the test composition `scheduling_rig`,
 //! for several periods of replenishment. It then makes one call between two
-//! of the threads at EL1, through the test composition `ipc_rig`.
+//! of the threads and three waits of them at EL1, through the test composition
+//! `ipc_rig`.
 //!
 //! Feature: krepi.kernel.scheduling
 //! Feature: krepi.kernel.ipc
+//! Feature: krepi.kernel.waits
 //!
 //! The image boots with three private allocations, as the module `el0`
 //! states, creates the three processes, publishes the code of the RX
@@ -42,7 +44,7 @@
 //! that point again, in a later period, before it chooses. At the first
 //! transition at which it has them and judged [`PERIODS`] whole periods, or
 //! [`LIMIT`] whole periods after the period of the first start, it makes the
-//! call and writes its self-checks and `CASXI_RESUMED`.
+//! call and the waits and writes its self-checks and `CASXI_RESUMED`.
 //!
 //! The call goes from the interactive thread to the control thread, which
 //! `ipc_rig::create` gives a process each, not those of the program, and an
@@ -55,6 +57,16 @@
 //! budget, and each later one adds hundredths of a period. The server receives
 //! and waits, 1 hundredth later; the client calls, 1 later, and the server
 //! gets the call at once; the server replies, 2 later, and then replies again.
+//!
+//! The waits follow in the same way, on a notification to which
+//! `ipc_rig::create_notification` gives both threads a capability, each step 1
+//! hundredth after the one before it. The server waits without a deadline; the
+//! client signals, which ends that wait; the client, which the image does not
+//! preempt for the server, waits on its wait set with the notification at
+//! [`POSITION`]; the server waits again, with a deadline 1 hundredth later, at
+//! which `ipc_rig::expire` ends that wait; and the server signals, which ends the
+//! wait on the wait set. The image does not wait for that deadline, since
+//! `expire` takes the time as an argument.
 //!
 //! An interrupt that the host delivers late extends the dispatch that it
 //! stops, which the ledger charges in full, so the checks do not rely on
@@ -110,7 +122,19 @@
 //!   (bit 0); and after the reply it was back on its own, whose credit had
 //!   paid for its time to the receive alone, while that of the client had paid
 //!   for the time from the receive to the reply (bit 1). Each bit of the two
-//!   fails when the call was not made or an operation of it was refused.
+//!   fails when the call was not made or an operation of it was refused;
+//! - `wait-signal`: the first wait of the server blocked (bit 0); `choose` gave
+//!   the client then, and the server once the client waited (bit 1); and the
+//!   signal ended the wait of the server with success and its bits (bit 2);
+//! - `wait-timeout`: the second wait of the server blocked, so the first had
+//!   taken the bits (bit 0); no wait expired 1 hundredth before the deadline
+//!   (bit 1); and at the deadline the wait of the server expired with the code
+//!   of a timeout, and no other wait did (bit 2);
+//! - `wait-set`: the wait of the client on its wait set blocked (bit 0); `choose`
+//!   gave the server after its timeout (bit 1); and the signal ended the wait of
+//!   the client with success and [`POSITION`] alone as ready (bit 2). Each bit
+//!   of the three fails when the call failed or an operation of the waits was
+//!   refused.
 //!
 //! The program makes no call. A self-check of the harness would be written
 //! as its record, which fails the case, and every other entry from EL0 is
@@ -143,7 +167,7 @@ mod image {
     use krepi_kernel::address_space::{Exception, classify};
     use krepi_kernel::capabilities::{CapabilityError, Tables};
     use krepi_kernel::context::Context;
-    use krepi_kernel::ipc_rig::{self, Cpu, Loan, RigError, SUCCESS};
+    use krepi_kernel::ipc_rig::{self, Cpu, Loan, Pair, RigError, SUCCESS, TIMEOUT};
     use krepi_kernel::ledger::Ledger;
     use krepi_kernel::objects::{CapabilityEntry, ObjectSlot, ObjectTable, ProcessSlot, Storage};
     use krepi_kernel::page_tables::{PhysRange, direct_address};
@@ -173,7 +197,7 @@ mod image {
     /// its 64 KiB.
     const STACK_LIMIT: u64 = 48 * 1024;
     /// The checks of the image before `stack-depth`, in the order of their
-    /// records; the two of the call come after it.
+    /// records; the two of the call and [`WAITS`] come after it.
     const CHECKS: [&str; 4] = ["per-cpu", "exhausted", "preemption", "control-reserve"];
     const PER_CPU: usize = 0;
     const EXHAUSTED: usize = 1;
@@ -188,6 +212,12 @@ mod image {
     /// The handle of the reply capability: slot 2, the reply slot of the
     /// composition, at its first generation, 1.
     const REPLY_HANDLE: u64 = (1 << 16) | 2;
+    /// The checks of the waits, in the order of their records.
+    const WAITS: [&str; 3] = ["wait-signal", "wait-timeout", "wait-set"];
+    /// The bits of the signals.
+    const BITS: u64 = 0xb175;
+    /// The position of the notification in the wait set of the client.
+    const POSITION: u64 = 2;
 
     /// The boot bundle that the build gives the image, that of the program
     /// `budget-schedule` of the harness.
@@ -353,12 +383,13 @@ mod image {
         judged: u64,
         /// The mask of the failed checks of each of [`CHECKS`].
         failures: [u64; 4],
-        /// The checks of the call, once it was made.
+        /// The checks of the call and of the waits, once it was made.
         call: Option<Held>,
     }
 
-    /// Whether each check of `ipc-round-trip` and of `ipc-loan` held.
-    type Held = ([bool; 5], [bool; 2]);
+    /// Whether each check of `ipc-round-trip`, of `ipc-loan` and of [`WAITS`]
+    /// held.
+    type Held = ([bool; 5], [bool; 2], [[bool; 3]; 3]);
 
     // The entry of the image, the cold entry.
     global_asm!(
@@ -439,25 +470,29 @@ mod image {
             .unwrap_or_else(|error| object_table::stop(error))
     }
 
-    /// The call of the module documentation from `client` to `server`, whose
-    /// first time is `start` and the others are later by a number of `step`,
-    /// with the budgets of the two; its checks, or none when an operation is
-    /// refused. `run` chooses the thread that runs at a time and tells whether
-    /// it is the one given.
+    /// The thread as the composition of the call names it.
+    fn party(thread: Thread) -> ipc_rig::Thread {
+        ipc_rig::Thread {
+            pool: thread.pool,
+            slot: thread.slot,
+            generation: thread.generation,
+        }
+    }
+
+    /// The call of the module documentation from `client` to `server`, the
+    /// threads of `pair`, whose first time is `start` and the others are later by
+    /// a number of `step`, with the budgets of the two; its checks, or none when
+    /// an operation is refused. `run` chooses the thread that runs at a time and
+    /// tells whether it is the one given.
     fn round_trip(
         cpu: &mut Cpu<'_, 'static>,
-        mut run: impl FnMut(&mut Cpu<'_, 'static>, Thread, u64) -> bool,
+        run: &mut impl FnMut(&mut Cpu<'_, 'static>, Thread, u64) -> bool,
+        pair: &Pair,
         [server, client]: [Thread; 2],
         [server_budget, client_budget]: [u64; 2],
         start: u64,
         step: u64,
-    ) -> Option<Held> {
-        let party = |thread: Thread| ipc_rig::Thread {
-            pool: thread.pool,
-            slot: thread.slot,
-            generation: thread.generation,
-        };
-        let pair = &ipc_rig::create(cpu, party(server), party(client), BADGE).ok()?;
+    ) -> Option<([bool; 5], [bool; 2])> {
         let mut chosen = run(cpu, server, start);
         let received = ipc_rig::receive(cpu, pair, start + step).ok()?;
         chosen &= run(cpu, client, start + step);
@@ -487,6 +522,51 @@ mod image {
             ],
             [lent == on_client, returned == on_own],
         ))
+    }
+
+    /// The waits of the module documentation of the threads of `pair` after
+    /// their [`round_trip`], from which `server` runs, with the same `run`,
+    /// `start` and `step`; the checks of each of [`WAITS`], or none when an
+    /// operation is refused.
+    fn waits(
+        cpu: &mut Cpu<'_, 'static>,
+        run: &mut impl FnMut(&mut Cpu<'_, 'static>, Thread, u64) -> bool,
+        pair: &Pair,
+        [server, client]: [Thread; 2],
+        start: u64,
+        step: u64,
+    ) -> Option<[[bool; 3]; 3]> {
+        let at = |steps: u64| start + steps * step;
+        let [on_server, on_client] = &ipc_rig::create_notification(cpu, pair).ok()?;
+        let waited = ipc_rig::wait(cpu, on_server, 0, at(5)).ok()?;
+        let client_ran = run(cpu, client, at(5));
+        let woken = ipc_rig::signal(cpu, on_client, BITS, at(6)).ok()?;
+        let on_set = ipc_rig::wait_set(cpu, on_client, POSITION, 0, at(7)).ok()?;
+        let server_ran = run(cpu, server, at(7));
+        let limited = ipc_rig::wait(cpu, on_server, at(9), at(8)).ok()?;
+        let early = ipc_rig::expire(cpu, at(8)).ok()?;
+        let expired = ipc_rig::expire(cpu, at(9)).ok()?;
+        let other = ipc_rig::expire(cpu, at(9)).ok()?;
+        let server_again = run(cpu, server, at(9));
+        let reported = ipc_rig::signal(cpu, on_server, BITS, at(10)).ok()?;
+        let ended = |thread, code, value| Some((party(thread), [code, value, 0, 0, 0, 0]));
+        Some([
+            [
+                waited.is_none(),
+                client_ran && server_ran,
+                woken == ended(server, SUCCESS, BITS),
+            ],
+            [
+                limited.is_none(),
+                early.is_none(),
+                expired == ended(server, TIMEOUT, 0) && other.is_none(),
+            ],
+            [
+                on_set.is_none(),
+                server_again,
+                reported == ended(client, SUCCESS, 1 << POSITION),
+            ],
+        ])
     }
 
     /// The Rust entry of the image, which `_start` calls once on CPU 0.
@@ -815,9 +895,9 @@ mod image {
             }
         }
 
-        /// Makes the call after the transition at `now`, without a dispatch,
-        /// and gives its checks, as the module states. Not inlined, so that its
-        /// frame is not that of every transition.
+        /// Makes the call and the waits after the transition at `now`, without
+        /// a dispatch, and gives their checks, as the module states. Not inlined,
+        /// so that its frame is not that of every transition.
         #[inline(never)]
         fn call_at(&mut self, now: u64) -> Option<Held> {
             let model = &mut self.model;
@@ -845,12 +925,16 @@ mod image {
                     table,
                     buffers: own,
                 };
-                let run = |cpu: &mut Cpu<'_, 'static>, thread, now| {
+                let run = &mut |cpu: &mut Cpu<'_, 'static>, thread, now| {
                     let (queues, ledger, table) = (&mut *cpu.queues, &*cpu.ledger, &mut *cpu.table);
                     let chosen = scheduling_rig::choose(queues, ledger, table, buffers, now, None);
                     matches!(chosen, Ok(Choice::Thread(chosen, _)) if chosen == thread)
                 };
-                round_trip(cpu, run, threads, budgets, start, step)
+                let [server, client] = threads.map(party);
+                let pair = &ipc_rig::create(cpu, server, client, BADGE).ok()?;
+                let (trip, loan) = round_trip(cpu, run, pair, threads, budgets, start, step)?;
+                let waits = waits(cpu, run, pair, threads, start, step);
+                Some((trip, loan, waits.unwrap_or_default()))
             })
         }
 
@@ -898,9 +982,12 @@ mod image {
             }
             let depth = stack_depth();
             common::check("stack-depth", &[depth != 0, depth <= STACK_LIMIT]);
-            let (trip, loan) = self.call.unwrap_or_default();
+            let (trip, loan, waits) = self.call.unwrap_or_default();
             common::check("ipc-round-trip", &trip);
             common::check("ipc-loan", &loan);
+            for (name, held) in WAITS.iter().zip(waits) {
+                common::check(name, &held);
+            }
             common::finish()
         }
 
