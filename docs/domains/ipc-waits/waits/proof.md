@@ -429,8 +429,9 @@ qualification cases that record the outcome of the shape in
    in each call (`mut-table-lent-shared`), since a function that takes it by
    `&` may not branch. A handle, the bits, a position, a
    deadline, the time and a generation are `u64` arguments, a thread, a
-   notification and an endpoint references of the objects component, a
-   caller, the target of a signal, a source and an outcome values of this
+   notification and an endpoint references of the objects component, an entry
+   one of the capabilities component, a caller, the target of a signal or of
+   a drain, a source, the kind of a wait and an outcome values of this
    module, and the answers of `ipc::has_call` an array of four `bool`s.
 2. **Checks first, one error type.** Each entry makes its checks in the
    order of its rule before its first write and returns `Result` with one

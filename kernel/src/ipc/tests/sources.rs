@@ -8,7 +8,7 @@
 use super::transitions::{On, WAITS, Waited, bits, caller_of};
 use super::writes::whole_or_nothing;
 use super::*;
-use crate::waits::{self, WaitReturn, WaitsError};
+use crate::waits::{self, DrainTarget, WaitReturn, WaitsError};
 
 /// The results of a wait on a wait set with its report: each set the sum of
 /// $2^i$ for its positions $i$, the ready one first.
@@ -109,6 +109,27 @@ fn one_event_of_either_source_ends_a_wait_on_a_wait_set() {
         assert_eq!(received, Ok(Returned::Results(Outcome::Success(values))));
         assert_eq!(bench.has_call(endpoint), Ok(true));
     }
+}
+
+/// A server waits on two endpoints that it is bound to. A call on the second and
+/// the drain of it each end the wait with the position of that endpoint alone.
+#[test]
+fn each_endpoint_of_a_wait_set_has_its_own_position() {
+    let (mut bench, _, server, first) = pair();
+    let party = server.0;
+    let second = bench.endpoint(party);
+    let receive = bench.grant(party, 1, ObjectKind::Endpoint, second, RECEIVE);
+    let client = bench.client(second, 6);
+    bench.register(party, &[server.1, receive]);
+    assert_eq!(bench.wait(party, On::Set, 0, 1), WAITS);
+    assert_eq!(bench.call(client, [7, 8], 0, None, 2), BLOCKED);
+    assert_eq!(bench.registers(party), report(0b10, 0));
+    assert_eq!(bench.drain_step(second, 3), Ok(DrainResult::More));
+    assert_eq!(bench.wait(party, On::Set, 0, 4), WAITS);
+    let target = DrainTarget::Endpoint(second, party.thread);
+    assert_eq!(bench.drain(target, 5), Some(party.thread));
+    assert_eq!(bench.registers(party), report(0, 0b10));
+    assert_eq!(bench.registered(party), [Some(first), None, None, None]);
 }
 
 /// A call at 9 ends a wait on a wait set until 10 with the position of the

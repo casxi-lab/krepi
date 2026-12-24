@@ -247,14 +247,14 @@ fn a_revocation_gives_the_first_entry_of_a_wait() {
 
     let on_a = bench.grant(6, a, Rights::WAIT);
     let endpoint = Some((ENDPOINT, below));
-    bench.register(set, [None, endpoint, None, Some((a, on_a))]);
+    bench.register(set, [None, None, endpoint, Some((a, on_a))]);
     assert_eq!(bench.wait_on_set(set, 0, NOT_CALLED, 1), BLOCKED);
     let positions = &mut bench.waits.sets[set.slot as usize].positions;
     let held = positions[3].held.as_mut().expect("a registration");
     held.source.entry = entry_of(first);
-    let within = [false, true, false, true];
+    let within = [false, false, true, true];
     assert_eq!(bench.revoked(set, root), found(below, within));
-    let within = [false, true, false, false];
+    let within = [false, false, true, false];
     assert_eq!(bench.revoked(set, second), found(below, within));
 }
 

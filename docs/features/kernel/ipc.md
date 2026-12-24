@@ -327,10 +327,10 @@ free slot 4 blocks.
   of both modules with the scheduler, the budget ledger and the capability
   tables, for the waits that [`waits`](waits.md) adds:
   - `sources.rs`: an endpoint in a wait set, which its bound thread alone
-    registers; a call that queues before the wait or during it; a signal, a
-    call and an expiry, of which the first alone ends the wait, in both orders;
-    and a wait on a notification, a sleep, a wait on a wait set and a call that
-    expire in one transition.
+    registers, and two of them; a call that queues before the wait or during
+    it; a signal, a call and an expiry, of which the first alone ends the
+    wait, in both orders; and a wait on a notification, a sleep, a wait on a
+    wait set and a call that expire in one transition.
   - `releases.rs`: the drains of a notification with direct and wait-set
     waiters in turn, in either order; those of an endpoint whose bound thread
     waits on its wait set, or was reaped; the death of the owner of a source; a

@@ -392,7 +392,8 @@ fn the_steps_remove_a_tree_in_post_order() {
 }
 
 /// The walk of a step reaches the end of a chain of [`MAX_DEPTH`]
-/// capabilities, the deepest that a target has below it.
+/// capabilities, the deepest that a target has below it, and each of them is in
+/// the subtree of the target.
 #[test]
 fn a_chain_of_the_largest_depth_goes_from_its_end() {
     let mut store = Store::new(RECORD);
@@ -402,7 +403,9 @@ fn a_chain_of_the_largest_depth_goes_from_its_end() {
     let target = bench.root(a, 0, ObjectKind::Thread, thread, ALL);
     for number in 1..=16 {
         let ((sender, source), (receiver, _)) = (link(number - 1), link(number));
-        bench.sent(sender, source, ALL, (receiver, number));
+        let last = bench.sent(sender, source, ALL, (receiver, number));
+        let [above, last] = [reference(a, target), reference(receiver, last)];
+        assert!(bench.tables.in_subtree(&bench.table, above, last));
     }
     for left in [16, 12, 8, 4, 0] {
         let result = if left == 0 { Complete } else { Again };

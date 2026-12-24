@@ -31,6 +31,7 @@ fn a_source_is_the_object_of_its_capability() {
     }
     for (position, handle, error) in [
         (4, waits, WaitsError::InvalidPosition),
+        (1 << 32, waits, WaitsError::InvalidPosition),
         (u64::MAX, typed, WaitsError::InvalidPosition),
         (3, typed, WaitsError::WrongType),
         (3, signals, WaitsError::PermissionDenied),
@@ -50,12 +51,12 @@ fn a_source_is_the_object_of_its_capability() {
 
 /// A position takes a registration when no other position has its object and
 /// then when it is free, and gives it up when it has one; a position beyond the
-/// wait set is refused first. Another handle to the object is the same object.
-/// The wait set of another thread is its own.
+/// wait set is refused first. Another handle to the object is the same object,
+/// whichever position holds it. The wait set of another thread is its own.
 #[test]
 fn a_position_holds_one_source_that_no_other_position_holds() {
     let mut store = Store::new();
-    let (mut bench, [thread, other], a, [_, on_a]) = Bench::notified(&mut store);
+    let (mut bench, [thread, other, free], a, [_, on_a]) = Bench::notified(&mut store);
     let [(b, on_b)] = bench.more();
     let again = bench.grant(4, a, Rights::WAIT);
     let [first, second, same] = [on_a, on_b, again].map(|handle| {
@@ -92,6 +93,12 @@ fn a_position_holds_one_source_that_no_other_position_holds() {
     assert_eq!(bench.call(Call::Add(thread, 0, same)), NOTHING);
     let kept = [Some((a, on_a)), None, None, None];
     assert_eq!(bench.registrations(other), unlinked(kept));
+    for held in 0..4 {
+        assert_eq!(bench.call(Call::Add(free, held, first)), NOTHING);
+        let elsewhere = Call::Add(free, (held + 1) % 4, same);
+        assert_eq!(bench.call(elsewhere), duplicate, "{held}");
+        assert_eq!(bench.call(Call::Remove(free, held)), NOTHING);
+    }
 }
 
 /// The sources that the composer reads are the live endpoints by position: none
@@ -244,8 +251,8 @@ fn a_removed_registration_is_in_no_queue_and_no_report() {
 /// removed, the one whose capability was closed and the one that a revocation
 /// withdraws, while it is pending and once it has removed the capability; it
 /// writes the slot of the thread alone, blocks nothing and takes no generation.
-/// The source that is neither stays registered; once both are ready, the report
-/// has both, and consumes neither.
+/// The source that is neither stays registered; once both are ready, one by a
+/// high bit alone, the report has both, and consumes neither.
 #[test]
 fn a_wait_on_a_wait_set_reports_ready_and_removed_sources_together() {
     for completes in [false, true] {
@@ -274,7 +281,7 @@ fn a_wait_on_a_wait_set_reports_ready_and_removed_sources_together() {
         let left = [None, sources[1], sources[2], None];
         assert_eq!(bench.registrations(thread), unlinked(left));
 
-        assert_eq!(bench.signal(c.0, 2), NOTHING);
+        assert_eq!(bench.signal(c.0, 1 << 32), NOTHING);
         let again = |bench: &mut Bench<'_>| bench.wait_on_set(thread, 0, NOT_CALLED, 5);
         for _ in 0..2 {
             assert_eq!(again(&mut bench), at_once(report(0b0110, 0)));

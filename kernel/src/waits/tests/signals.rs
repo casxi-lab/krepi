@@ -148,10 +148,11 @@ fn a_wait_and_a_sleep_take_their_fields() {
 /// which gives its results and no thread and pauses it, or by its kill, which
 /// gives neither: the others keep their places in both queues and in the
 /// deadline table, and signals then complete them in the order of their waits.
-/// The waiter of another notification stays.
+/// The waiter of another notification stays, and so does the registration of the
+/// thread that leaves, though the revocation names its position.
 #[test]
 fn a_waiter_leaves_its_queues_from_every_place() {
-    let revoked = Outcome::Revoked(CAPABILITY, NO_POSITION);
+    let revoked = Outcome::Revoked(CAPABILITY, [true; WAIT_SET_SOURCES]);
     let ends = [Some(Outcome::PeerClosed), Some(revoked), None];
     for (leaves, end) in [0, 1, 2]
         .into_iter()
@@ -162,7 +163,9 @@ fn a_waiter_leaves_its_queues_from_every_place() {
         let other = bench.occupy(Pool::Notification);
         let elsewhere = bench.grant(2, other, Rights::WAIT);
         assert_eq!(bench.wait_on(d, elsewhere, 0, 1), BLOCKED);
+        let sources = [None, Some((other, elsewhere)), None, None];
         for (thread, until) in [(a, 30), (b, 10), (c, 20)] {
+            bench.register(thread, sources);
             assert_eq!(bench.wait_on(thread, waits, until, 1), BLOCKED);
         }
         assert_eq!(bench.queues(object), held(0, &[a, b, c]));
@@ -177,6 +180,7 @@ fn a_waiter_leaves_its_queues_from_every_place() {
         let (wait, paused) = (bench.wait(gone), end == Some(revoked));
         assert_eq!(wait.kind, WaitKind::None);
         assert_eq!(wait.pause, paused.then_some(CAPABILITY));
+        assert_eq!(bench.registrations(gone), unlinked(sources));
         let left: Vec<ObjectRef> = [a, b, c].into_iter().filter(|t| *t != gone).collect();
         assert_eq!(bench.queues(object), held(0, &left));
         let mut table = [(b.slot, 10), (c.slot, 20), (a.slot, 30)].to_vec();

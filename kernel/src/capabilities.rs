@@ -26,10 +26,10 @@
 //! and the counts that the write set in progress changes. Every entry but
 //! `Tables::new` takes the object table by `&`, the table on whose entries
 //! `Tables::new` made these tables, as the last commit left it. The read
-//! entries, `lookup` and `count`, read the object table alone. The checks of
-//! a reservation made apart, `check_source`, `check_depth` and `check_slot`,
-//! take the buffer by `&` and read through its copies. A write entry
-//! also takes the write-set buffer of the executing CPU by `&mut`, reads
+//! entries, `lookup`, `count` and `in_subtree`, read the object table alone.
+//! The checks of a reservation made apart, `check_source`, `check_depth` and
+//! `check_slot`, take the buffer by `&` and read through its copies. A write
+//! entry also takes the write-set buffer of the executing CPU by `&mut`, reads
 //! every item through the copies that the buffer holds, so it sees the
 //! changes of the write set in progress, stages the items that it changes
 //! and changes their copies.

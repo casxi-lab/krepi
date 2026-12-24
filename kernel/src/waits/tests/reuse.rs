@@ -1,5 +1,5 @@
-//! The slots of threads and of notifications that another object takes, and the
-//! completions that come after the end of their wait.
+//! The slots of threads, of notifications and of capabilities that another one
+//! takes, and the completions that come after the end of their wait.
 //!
 //! Feature: krepi.kernel.waits
 
@@ -99,4 +99,49 @@ fn a_new_thread_of_a_slot_has_no_registration() {
     assert_eq!(bench.wait_on_set(new, 0, NOT_CALLED, 2), BLOCKED);
     assert_eq!(bench.queues(a), held(0, &[]));
     assert_eq!(bench.signal(b.0, 1), ended(new, report(0b0010, 0)));
+}
+
+/// The last generation of a killed thread is not that of the new thread of its
+/// slot, whose first wait blocks at the generation 1, whichever wait it is.
+#[test]
+fn a_new_thread_of_a_slot_has_its_own_generations() {
+    for first in 0..3 {
+        let mut store = Store::new();
+        let (mut bench, [thread], a, [_, on_a]) = Bench::notified(&mut store);
+        bench.waits.set_generation(thread, u64::MAX);
+        let new = bench.reuse(thread);
+        bench.register(new, [Some((a, on_a)), None, None, None]);
+        let given = match first {
+            0 => bench.wait_on(new, on_a, 0, 1),
+            1 => bench.sleep(new, 9, 1),
+            _ => bench.wait_on_set(new, 0, NOT_CALLED, 1),
+        };
+        assert_eq!((given, bench.wait(new).generation), (BLOCKED, 1), "{first}");
+    }
+}
+
+/// A registration names its object and its capability with their generations:
+/// the next notification of a slot is registered beside the released one, and
+/// the next capability of a slot, to the same object or to another, does not
+/// take the place of the closed one. A wait reports these three as removed.
+#[test]
+fn what_takes_the_slot_of_a_source_is_not_that_source() {
+    let mut store = Store::new();
+    let (mut bench, [thread], a, [_, on_a]) = Bench::notified(&mut store);
+    let [b, c] = bench.more();
+    // Another capability, so that the close does not release the object.
+    bench.grant(5, b.0, Rights::SIGNAL);
+    bench.register(thread, [Some((a, on_a)), Some(b), Some(c), None]);
+    let new = bench.reuse(c.0);
+    let on_new = bench.grant(6, new, Rights::WAIT);
+    let source = bench.source(thread, 3, on_new).expect("a source");
+    assert_eq!(bench.call(Call::Add(thread, 3, source)), NOTHING);
+    for (slot, handle) in [(1, on_a), (3, b.1)] {
+        bench.close(handle);
+        assert_eq!(bench.grant(slot, a, Rights::WAIT), handle + (1 << 16));
+    }
+    let given = bench.wait_on_set(thread, 0, NOT_CALLED, 1);
+    assert_eq!(given, at_once(report(0, 0b0111)));
+    let left = [None, None, None, Some((new, on_new))];
+    assert_eq!(bench.registrations(thread), unlinked(left));
 }

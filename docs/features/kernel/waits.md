@@ -514,8 +514,9 @@ the thread, once. The next wait of the thread on its wait set blocks.
     generation, after which no wait blocks; and the same deadlines and the last
     generation for a wait on a wait set.
   - `reuse.rs`: a notification and a thread in the slot of an earlier one,
-    which has none of its registrations, and the completions that come after
-    the end of their wait.
+    which has none of its registrations and of its generations; a wait set
+    whose sources have left their slots to another notification or another
+    capability; and the completions that come after the end of their wait.
 - **Host, wait sets, releases and revocations.** Three files cover these:
   - `sources.rs`: the check of a position and of a handle; the errors of a
     registration and of its removal, in their order; the endpoints that the
