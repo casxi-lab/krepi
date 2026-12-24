@@ -5049,7 +5049,7 @@ pub(crate) mod tests {
             .before
             .clone()
             .expect("the snapshot is taken");
-        assert_eq!(before.len(), 8);
+        assert_eq!(before.len(), 10);
         assert_eq!(before["verification/qualification"], None);
         assert_eq!(
             (

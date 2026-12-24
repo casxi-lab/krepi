@@ -89,7 +89,9 @@ impl Fixture {
         assert_ne!(local, MANIFEST, "the CI column names /opt/krepi-formal");
         fixture.write("verification/toolchain.json", &local);
         fixture.write("xtask/README", "The repository tasks.\n");
+        fixture.write("tools/README", "The host tooling.\n");
         fixture.write(".github/workflows/check.yml", "name: check\n");
+        fixture.write(".github/scripts/deadline.sh", "exec \"$@\"\n");
         fixture.write(".cargo/config.toml", "# Cargo configuration.\n");
         fixture.write("rust-toolchain.toml", "[toolchain]\nchannel = \"1.99.0\"\n");
         fixture.write("toolchains.toml", "# Tool versions.\n");

@@ -176,7 +176,7 @@ fn check_workspace_root(workspace: &str, manifests: &[(&str, Table)], problems: 
 
 /// The `path` of every dependency entry: the dependency tables at the top
 /// level, under `[target.*]` and `[workspace]`, and every `[patch.*]` table.
-fn dependency_paths(table: &Table) -> Vec<(String, String)> {
+pub(crate) fn dependency_paths(table: &Table) -> Vec<(String, String)> {
     const KINDS: [&str; 3] = ["dependencies", "dev-dependencies", "build-dependencies"];
     let mut sections: Vec<(String, &Table)> = Vec::new();
     for kind in KINDS {

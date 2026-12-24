@@ -868,7 +868,9 @@ the targets, in `run.rs`.
 The gate inputs are defined once, in `paths.rs`: the inputs of extraction,
 which are the kernel workspace `kernel/`, the qualification crate
 `verification/qualification/` and `.cargo/config.toml`, which Cargo reads
-in the repository; and `verification/`, `xtask/`, `.github/workflows/`,
+in the repository; and `verification/`, `xtask/`, the host tooling crate
+`tools/`, which is compiled into `xtask`, `.github/workflows/`,
+`.github/scripts/`, whose scripts run the commands of the workflows,
 `rust-toolchain.toml` and `toolchains.toml`. A run
 
 1. takes the snapshot: the commit checked out, its root tree, and the Git
@@ -1713,8 +1715,8 @@ which has no `checks`, is not current. A record is
    gate inputs of the checkout are clean. The commit and the tree are not
    compared, so the record of a head is current for every commit with the
    same gate inputs, such as the merge of its pull request into `main`; a
-   change outside the gate inputs, such as below `tools/` or
-   `.github/scripts/`, leaves the record current;
+   change outside the gate inputs, such as below `docs/` or `user/`, leaves
+   the record current;
 2. its `image` is the reference that the image pin of the checkout names
    ([image pin](#image-pin));
 3. each unit that the checkout registers, of the qualification, of the
