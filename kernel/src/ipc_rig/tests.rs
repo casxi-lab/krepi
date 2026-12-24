@@ -1,8 +1,11 @@
 //! The host tests of the module `ipc_rig`: the round trip of a call to a
-//! server that waits and of a queued one, a chain of two loans, and the
-//! refusals, which leave nothing in the write set and the copies of the CPU.
+//! server that waits and of a queued one, a chain of two loans, the ends of a
+//! wait on a notification and of one on a wait set by a signal and by a deadline,
+//! and the refusals, which leave nothing in the write set and the copies of the
+//! CPU.
 //!
 //! Feature: krepi.kernel.ipc
+//! Feature: krepi.kernel.waits
 //!
 //! The expected values come from the contracts of ipc and of the components
 //! below it, for the budget fixture of the scheduler contract at a counter
@@ -40,6 +43,11 @@ const IDLE: RigError = RigError::Scheduler(SchedulerError::InvalidState);
 /// The error of a slot beyond the table of a process.
 const SLOT: RigError = RigError::Capability(CapabilityError::InvalidSlot);
 
+/// The registers of the results of a wait: the code and its first two values.
+fn results(code: u64, first: u64, second: u64) -> Registers {
+    [code, first, second, 0, 0, 0]
+}
+
 /// The loan of the depth with the credits of the server and of the client.
 fn loan(depth: u64, server: u64, client: u64) -> Loan {
     Loan {
@@ -55,9 +63,9 @@ fn leaked<T>(value: T) -> &'static mut T {
 }
 
 /// The state of the CPU after boot at the epoch 0, with six processes of
-/// `slots` capability slots, six threads and three endpoints.
+/// `slots` capability slots, six threads, three endpoints and two notifications.
 fn boot(slots: u32) -> Cpu<'static, 'static> {
-    let fields: [u32; 12] = [6, 6, 3, 1, 1, slots, 1, 0, 0, 0, 0, 0];
+    let fields: [u32; 12] = [6, 6, 3, 2, 1, slots, 1, 0, 0, 0, 0, 0];
     let bytes: Vec<u8> = fields.iter().flat_map(|f| f.to_le_bytes()).collect();
     let capacities = validate_capacities(&bytes, u64::MAX, 1, 1, 0).expect("the record");
     let entries = std::vec![CapabilityEntry { words: [7; 92] }; 6 * slots as usize];
@@ -67,7 +75,7 @@ fn boot(slots: u32) -> Cpu<'static, 'static> {
         processes: leaked([ProcessSlot::UNWRITTEN; 6]),
         threads: leaked([ObjectSlot::UNWRITTEN; 6]),
         endpoints: leaked([ObjectSlot::UNWRITTEN; 3]),
-        notifications: leaked([ObjectSlot::UNWRITTEN]),
+        notifications: leaked([ObjectSlot::UNWRITTEN; 2]),
         device_grants: leaked([ObjectSlot::UNWRITTEN]),
         capability_tables: entries,
     };
@@ -153,6 +161,16 @@ fn run(cpu: &mut Cpu<'_, '_>, now: u64) -> Option<u32> {
         Selection::Thread(thread, _) => Some(thread.slot),
         Selection::Idle(_) => None,
     }
+}
+
+/// The server and the client of a pair, each with its capability to a
+/// notification; the server runs from 0.
+fn holders(cpu: &mut Cpu<'_, '_>) -> ([Thread; 2], [Holder; 2]) {
+    let [server, client, _] = threads(cpu);
+    let pair = create(cpu, server, client, BADGE).expect("a pair");
+    let holders = create_notification(cpu, &pair).expect("a notification");
+    assert_eq!(run(cpu, 0), Some(server.slot));
+    ([server, client], holders)
 }
 
 /// Everything that the functions change, with the copies that they leave, but
@@ -281,4 +299,130 @@ fn an_operation_that_breaks_a_rule_is_refused_with_its_error() {
         assert_eq!(run(cpu, 0), None);
         refused(cpu, error, |cpu| receive(cpu, pair, 0));
     }
+}
+
+/// A signal ends a wait that blocked, with its bits, and makes the thread ready.
+/// Without a waiter the bits of the signals gather, and the next wait takes them
+/// at once, but not one whose deadline has passed; the wait after it blocks.
+#[test]
+fn a_signal_ends_a_wait_with_its_bits() {
+    let cpu = &mut boot(5);
+    let ([server, client], [on_server, on_client]) = holders(cpu);
+    assert_eq!(wait(cpu, &on_server, 0, 1), Ok(None));
+    refused(cpu, IDLE, |cpu| wait(cpu, &on_client, 0, 1));
+    assert_eq!(run(cpu, 1), Some(client.slot));
+    refused(cpu, RigError::InvalidBits, |cpu| {
+        signal(cpu, &on_client, 0, 2)
+    });
+    let woken = signal(cpu, &on_client, 5, 2);
+    assert_eq!(woken, Ok(Some((server, results(SUCCESS, 5, 0)))));
+    for bits in [1, 6] {
+        assert_eq!(signal(cpu, &on_client, bits, 3), Ok(None));
+    }
+    let waited = wait(cpu, &on_client, 3, 3);
+    assert_eq!(waited, Ok(Some(results(TIMEOUT, 0, 0))));
+    let waited = wait(cpu, &on_client, 4, 3);
+    assert_eq!(waited, Ok(Some(results(SUCCESS, 7, 0))));
+    assert_eq!(wait(cpu, &on_client, 0, 3), Ok(None));
+    assert_eq!(run(cpu, 3), Some(server.slot));
+}
+
+/// Each expiry ends the first wait of the deadline table, at its deadline and not
+/// before it, whatever the wait is on, and makes the thread ready. The signal
+/// after them finds no waiter.
+#[test]
+fn an_expiry_ends_the_first_wait_at_its_deadline() {
+    let cpu = &mut boot(5);
+    let ([server, client], [on_server, on_client]) = holders(cpu);
+    assert_eq!(wait(cpu, &on_server, 6, 1), Ok(None));
+    assert_eq!(run(cpu, 1), Some(client.slot));
+    assert_eq!(wait_set(cpu, &on_client, 1, 4, 2), Ok(None));
+    let timeout = results(TIMEOUT, 0, 0);
+    for (now, thread) in [(3, None), (4, Some(client)), (5, None), (6, Some(server))] {
+        let expired = expire(cpu, now);
+        assert_eq!(expired, Ok(thread.map(|thread| (thread, timeout))));
+        let before = snapshot(cpu);
+        assert_eq!(expire(cpu, now), Ok(None));
+        assert!(snapshot(cpu) == before, "an expiry of no wait at {now}");
+    }
+    assert_eq!(run(cpu, 6), Some(server.slot));
+    assert_eq!(signal(cpu, &on_server, 3, 7), Ok(None));
+    assert_eq!(
+        wait(cpu, &on_server, 9, 7),
+        Ok(Some(results(SUCCESS, 3, 0)))
+    );
+    // The client joined the run queue of its class after the third thread, which
+    // is ready since 0.
+    let (ready, _) = cpu.queues.ready(Class::Interactive);
+    assert_eq!(ready, [2, client.slot]);
+}
+
+/// A signal ends a wait on a wait set with the position of the notification, and
+/// leaves the bits, so a wait on another set reports them at once and a wait on
+/// the notification takes them. A registration stays after the wait, and after
+/// one whose deadline has passed: its position is occupied and its notification
+/// has no second one.
+#[test]
+fn a_signal_reports_its_position_to_a_wait_set() {
+    let cpu = &mut boot(5);
+    let ([server, client], [on_server, on_client]) = holders(cpu);
+    assert_eq!(wait_set(cpu, &on_server, 3, 0, 1), Ok(None));
+    // Refused at the block, after the registration in the same write set.
+    refused(cpu, IDLE, |cpu| wait_set(cpu, &on_client, 1, 0, 1));
+    assert_eq!(run(cpu, 1), Some(client.slot));
+    let woken = signal(cpu, &on_client, 8, 2);
+    assert_eq!(woken, Ok(Some((server, results(SUCCESS, 1 << 3, 0)))));
+    let reported = wait_set(cpu, &on_client, 0, 0, 2);
+    assert_eq!(reported, Ok(Some(results(SUCCESS, 1, 0))));
+    let taken = wait(cpu, &on_client, 0, 2);
+    assert_eq!(taken, Ok(Some(results(SUCCESS, 8, 0))));
+    assert_eq!(wait(cpu, &on_client, 0, 3), Ok(None));
+    assert_eq!(run(cpu, 3), Some(server.slot));
+    let refusals = [
+        (4, RigError::InvalidPosition),
+        (0, RigError::DuplicateSource),
+        (3, RigError::PositionOccupied),
+    ];
+    for (position, error) in refusals {
+        refused(cpu, error, |cpu| wait_set(cpu, &on_server, position, 0, 4));
+    }
+    // The last generation refuses a wait that would block, and with it the
+    // registration, so the position is free afterwards.
+    let cpu = &mut boot(5);
+    let (_, [on_server, _]) = holders(cpu);
+    let thread = on_server.caller.thread;
+    cpu.state.waits.set_generation(thread, u64::MAX);
+    refused(cpu, RigError::Excluded, |cpu| {
+        wait_set(cpu, &on_server, 2, 0, 1)
+    });
+    let passed = wait_set(cpu, &on_server, 2, 1, 1);
+    assert_eq!(passed, Ok(Some(results(TIMEOUT, 0, 0))));
+    refused(cpu, RigError::PositionOccupied, |cpu| {
+        wait_set(cpu, &on_server, 2, 0, 1)
+    });
+}
+
+/// A pair gets one notification. A refusal of the write set discards the
+/// notification with the capability of the server, so the next pair finds its
+/// slot free.
+#[test]
+fn a_refused_notification_leaves_no_capability() {
+    let cpu = &mut boot(5);
+    let [first, second, _] = threads(cpu);
+    let pairs = [(first, second), (second, first), (first, first)];
+    let [one, two, three] =
+        pairs.map(|(server, client)| create(cpu, server, client, BADGE).expect("a pair"));
+    let taken = RigError::Capability(CapabilityError::SlotOccupied);
+    create_notification(cpu, &one).expect("a notification");
+    for _ in 0..2 {
+        refused(cpu, taken, |cpu| create_notification(cpu, &one));
+    }
+    create_notification(cpu, &two).expect("the other notification");
+    let full = RigError::Objects(ObjectError::PoolExhausted);
+    refused(cpu, full, |cpu| create_notification(cpu, &three));
+    // A table without the slot of the capability.
+    let cpu = &mut boot(4);
+    let [server, client, _] = threads(cpu);
+    let pair = create(cpu, server, client, BADGE).expect("a pair");
+    refused(cpu, SLOT, |cpu| create_notification(cpu, &pair));
 }
