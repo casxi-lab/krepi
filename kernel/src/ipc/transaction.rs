@@ -110,8 +110,6 @@ impl IpcCopies {
     /// context of its thread. When one failed, or the commit fails at the
     /// fault-injection point `point`, whose error it gives, it discards all of
     /// them, so the next write set begins without a change of this one.
-    // Called by the composers of the write entries, which are planned.
-    #[allow(dead_code)]
     pub(crate) fn finish(
         &mut self,
         ipc: &mut Ipc,
