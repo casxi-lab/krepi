@@ -93,7 +93,7 @@ generation change nothing, and the vectors of completion hold.
   [ex1](../../../features/kernel/waits.md#ex1-a-call-times-out-once),
   [ex4](../../../features/kernel/waits.md#ex4-a-completion-of-an-earlier-wait-changes-nothing)
 - **Entry points.** `waits::complete`, `waits::begin`, `waits::deliver`,
-  `waits::wait` and `waits::sleep`; `waits::wait_set_wait` (planned).
+  `waits::wait`, `waits::sleep` and `waits::wait_set_wait`.
 - **Contract.** [Wait records](contract.md#wait-records) and
   [Single winner](contract.md#single-winner).
 - **Specification.** [WAIT-R01](specification.md#wait-r01) of the
@@ -125,8 +125,8 @@ succeeds.
 
 - **Examples.**
   [ex4](../../../features/kernel/waits.md#ex4-a-completion-of-an-earlier-wait-changes-nothing)
-- **Entry points.** `waits::begin`, `waits::wait` and `waits::sleep`;
-  `waits::wait_set_wait` (planned).
+- **Entry points.** `waits::begin`, `waits::wait`, `waits::sleep` and
+  `waits::wait_set_wait`.
 - **Contract.** [Wait records](contract.md#wait-records).
 - **Specification.** [WAIT-R02](specification.md#wait-r02) of the
   specification.
@@ -243,7 +243,7 @@ of these refusals, and a registration of each kind at each position, hold.
   [feature document](../../../features/kernel/waits.md) has no example of this
   requirement.
 - **Entry points.** `waits::check_source`, `waits::wait_set_add` and
-  `waits::wait_set_remove` (planned).
+  `waits::wait_set_remove`.
 - **Contract.** [Wait sets](contract.md#wait-sets) and
   [Errors](contract.md#errors).
 - **Specification.** [WAIT-R06](specification.md#wait-r06) of the
@@ -272,8 +272,8 @@ after which a wait takes the word.
 - **Examples.** None: the
   [feature document](../../../features/kernel/waits.md) has no example of this
   requirement.
-- **Entry points.** `waits::source_ready`; `waits::sources`,
-  `waits::wait_set_wait` and `waits::drain` (planned).
+- **Entry points.** `waits::source_ready`, `waits::sources`,
+  `waits::wait_set_wait` and `waits::drain`.
 - **Contract.** [Wait sets](contract.md#wait-sets) and
   [Revocation and release](contract.md#revocation-and-release).
 - **Specification.** [WAIT-R07](specification.md#wait-r07) of the
@@ -355,8 +355,8 @@ revocation hold.
 
 - **Examples.**
   [ex5](../../../features/kernel/waits.md#ex5-a-revocation-pauses-the-thread)
-- **Entry points.** `waits::complete`; `waits::revoked` and
-  `waits::unpause` (planned).
+- **Entry points.** `waits::complete`, `waits::revoked` and
+  `waits::unpause`.
 - **Contract.** [Revocation and release](contract.md#revocation-and-release).
 - **Specification.** [WAIT-R10](specification.md#wait-r10) of the
   specification.
@@ -384,7 +384,7 @@ in the order of registration, and the vectors of release hold.
 - **Examples.** None: the
   [feature document](../../../features/kernel/waits.md) has no example of this
   requirement.
-- **Entry points.** `waits::drain` (planned).
+- **Entry points.** `waits::drain`.
 - **Contract.** [Revocation and release](contract.md#revocation-and-release).
 - **Specification.** [WAIT-R11](specification.md#wait-r11) of the
   specification.
@@ -410,8 +410,8 @@ same results.
 - **Examples.**
   [ex3](../../../features/kernel/waits.md#ex3-a-deadline-that-has-passed-begins-no-wait) and
   [ex9](../../../features/kernel/waits.md#ex9-a-sleep-ends-with-success)
-- **Entry points.** `waits::begin`, `waits::wait` and `waits::sleep`;
-  `waits::wait_set_wait` (planned).
+- **Entry points.** `waits::begin`, `waits::wait`, `waits::sleep` and
+  `waits::wait_set_wait`.
 - **Contract.** [Deadlines and sleep](contract.md#deadlines-and-sleep) and
   [Determinism](contract.md#determinism).
 - **Specification.** [WAIT-R12](specification.md#wait-r12) of the
