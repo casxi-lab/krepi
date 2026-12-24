@@ -451,12 +451,12 @@ the thread, which has the count 1.
 
 ## Limitations
 
-- No production module composes the entries: the creation, IPC, lifecycle
-  and dispatch components are not implemented, and only the test
-  composition composes them, for one test image. So the tables of the
-  default images stay empty, no message carries a capability, no destruction
-  of a process runs a teardown, and the parts of a revocation that belong to
-  other components do not exist: the settlement of the calls that wait
-  through a withdrawn capability and the drains of device grants.
+- No operation composes the entries: the creation, lifecycle and dispatch
+  components are not implemented, and no operation reaches the module `ipc`,
+  which composes the entries of a transfer and of a reply capability. For an
+  image only the test composition composes them. So the tables of the
+  default images stay empty, no message of a program carries a capability, no
+  destruction of a process runs a teardown, and no revocation settles the
+  calls that wait through a withdrawn capability or drains a device grant.
 - One CPU: the order in which several CPUs take the tokens of tables is not
   covered.

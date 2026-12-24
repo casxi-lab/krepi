@@ -11,9 +11,9 @@ when a revocation becomes pending and when the object that they wait on is
 released. Calls, receives and replies, the queues of endpoints, the bound
 thread of an endpoint, badges, capability transfer, budget lending and the
 settlement of a call belong to the [IPC](../ipc/contract.md) component, the
-module `ipc` of the core (planned), which composes the entries of this page
-for the waits of calls and receives; readiness and the run queues belong to
-the [scheduler](../../scheduling/scheduler/contract.md) component; death
+module `ipc` of the core, which composes the entries of this page for the
+waits of calls and receives; readiness and the run queues belong to the
+[scheduler](../../scheduling/scheduler/contract.md) component; death
 notifications, the kill of a thread and the destruction of a process belong
 to the [lifecycle](../../objects-capabilities/lifecycle/contract.md)
 component, joins to a later release, and the binding and the acknowledgement
@@ -94,8 +94,8 @@ of the code against it.
   [capacity record](../../objects-capabilities/objects/contract.md#capacity-record)
   of the objects component.
 - **Composer.** The module of the core above this one that composes an
-  entry of this page into an operation: `ipc`, `lifecycle` or `dispatch`
-  (planned).
+  entry of this page into an operation: `ipc`, and `lifecycle` or
+  `dispatch` (planned).
 - **Token.** What an access to state that is not per-CPU holds, as the
   [SMP design rules](../../../conventions/smp.md#s1-state-classes) state;
   with one CPU, the executing CPU holds every token.
@@ -118,10 +118,10 @@ other entries are called by the composers.
 | `waits::check_source` and `waits::wait_set_add` (planned) | A read entry and a write entry on the copies of a write set, host-testable | [`dispatch`](../../runtime-sdk/dispatch/contract.md#operations), for the operation `wait_set_add` (planned): `check_source`; for an endpoint, `ipc::check_receiver` of the IPC component, whether the caller is its bound thread; then `wait_set_add` | `wait_set_add` | [Wait sets](#wait-sets) |
 | `waits::wait_set_remove` (planned) | Write entry on the copies of a write set, host-testable | [`dispatch`](../../runtime-sdk/dispatch/contract.md#operations), for the operation `wait_set_remove` (planned) | `wait_set_remove` | [Wait sets](#wait-sets) |
 | `waits::sources` and `waits::wait_set_wait` (planned) | A read entry and a write entry on the copies of a write set, host-testable | [`dispatch`](../../runtime-sdk/dispatch/contract.md#operations), for the operation `wait_set_wait` (planned): `sources`; for each endpoint that it gives, `ipc::has_call` of the IPC component, whether a call is queued on it; then `wait_set_wait` with the answers, and `scheduler::block` when the wait blocks | `wait_set_wait` | [Wait sets](#wait-sets), [Single winner](#single-winner) |
-| `waits::begin` and `waits::deliver` | Write entries on the copies of a write set, host-testable | `ipc` (planned): `begin` for a `call` or a `receive` that blocks its caller; `deliver` for the delivery of a queued call, after which its wait no longer goes through the source of its transfer | None | [Wait records](#wait-records), [Deadlines and sleep](#deadlines-and-sleep) |
-| `waits::complete` | Write entry on the copies of a write set, host-testable | `ipc` (planned), for the delivery of a call to a receiver that waits, for a reply, and in `ipc::settle`, `ipc::reply_deleted` and `ipc::drain_step` for the other ends of a call or a receive; [`dispatch`](../../runtime-sdk/dispatch/contract.md#the-entry) (planned), for the expiry of the waits of this page and for their settlement when a revocation becomes pending; each composer calls `scheduler::enqueue` for the thread that it gives | None | [Wait records](#wait-records), [Deadlines and sleep](#deadlines-and-sleep), [Revocation and release](#revocation-and-release) |
+| `waits::begin` and `waits::deliver` | Write entries on the copies of a write set, host-testable | `ipc`: `begin` for a `call` or a `receive` that blocks its caller; `deliver` for the delivery of a queued call, after which its wait no longer goes through the source of its transfer | None | [Wait records](#wait-records), [Deadlines and sleep](#deadlines-and-sleep) |
+| `waits::complete` | Write entry on the copies of a write set, host-testable | `ipc`, for the delivery of a call to a receiver that waits, for a reply, and in `ipc::settle`, `ipc::reply_deleted` and `ipc::drain_step` for the other ends of a call or a receive; [`dispatch`](../../runtime-sdk/dispatch/contract.md#the-entry) (planned), for the expiry of the waits of this page and for their settlement when a revocation becomes pending; each composer calls `scheduler::enqueue` for the thread that it gives | None | [Wait records](#wait-records), [Deadlines and sleep](#deadlines-and-sleep), [Revocation and release](#revocation-and-release) |
 | `waits::first_deadline` (planned) | Read entry, host-testable | [`dispatch`](../../runtime-sdk/dispatch/contract.md#the-entry) (planned), at the entry of every transition for the expiry of waits, and for the external deadline that it passes to `scheduler::choose` | None | [Deadlines and sleep](#deadlines-and-sleep) |
-| `waits::source_ready`, and `waits::drain` (planned) | Write entries on the copies of a write set, host-testable | `source_ready`: `ipc` (planned), when a call joins the call queue of an endpoint, with the bound thread of the endpoint; `drain`: the [lifecycle](../../objects-capabilities/lifecycle/contract.md#destruction) component (planned), in the destruction of the owner of a notification or an endpoint, in the transition of its release and before it, for an endpoint after `ipc::drain_step` has given `drained` with its bound thread; each composer calls `scheduler::enqueue` for the thread that it gives | None | [Single winner](#single-winner), [Revocation and release](#revocation-and-release) |
+| `waits::source_ready`, and `waits::drain` (planned) | Write entries on the copies of a write set, host-testable | `source_ready`: `ipc`, when a call joins the call queue of an endpoint, with the bound thread of the endpoint; `drain`: the [lifecycle](../../objects-capabilities/lifecycle/contract.md#destruction) component (planned), in the destruction of the owner of a notification or an endpoint, in the transition of its release and before it, for an endpoint after `ipc::drain_step` has given `drained` with its bound thread; each composer calls `scheduler::enqueue` for the thread that it gives | None | [Single winner](#single-winner), [Revocation and release](#revocation-and-release) |
 | `waits::revoked` and `waits::unpause` (planned) | A read entry and a write entry on the copies of a write set, host-testable | `revoked`: [`dispatch`](../../runtime-sdk/dispatch/contract.md#operations) (planned), in the transition that makes a revocation pending; `unpause`: `dispatch`, in each step of a revocation, and the [lifecycle](../../objects-capabilities/lifecycle/contract.md#destruction) component (planned), in each step of a teardown that makes a step of a revocation, for each capability that the step removes, with `scheduler::enqueue` for the thread that it gives | None | [Revocation and release](#revocation-and-release) |
 | `waits::cancel` (planned) | Write entry on the copies of a write set, host-testable | The [lifecycle](../../objects-capabilities/lifecycle/contract.md#kill) component (planned), in the destruction of a process, for its thread, in the transaction of `scheduler::remove`; for a wait of the IPC component it composes `ipc::settle` with `Cancelled` instead | None | [Cancellation](#cancellation) |
 
@@ -133,7 +133,7 @@ below `kernel/src/waits`, follows the
 records and their completion and the deadline table; and, planned, the
 notifications with their queues, the registrations and reports of wait
 sets, the settlements of revocation and release, and the part of a kill.
-Of the entries it holds the four that the module `ipc` (planned) composes,
+Of the entries it holds the four that the module `ipc` composes,
 `begin`, `deliver`, `complete` and `source_ready`, for the waits of calls
 and receives. The kinds of the other waits, the `direct` links, the
 registrations and the errors that only the other entries give come with

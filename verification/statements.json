@@ -5484,997 +5484,997 @@
       "name": "Krepi.SpecProperties.Waits.BootWellFormed",
       "theorem": "Krepi.Proofs.Waits.Invariants.bootWellFormed",
       "module": "Krepi.Proofs.Waits.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Waits.BootWaiterQueuesLinked",
       "theorem": "Krepi.Proofs.Waits.Invariants.bootWaiterQueuesLinked",
       "module": "Krepi.Proofs.Waits.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Waits.BootDirectQueuesLinked",
       "theorem": "Krepi.Proofs.Waits.Invariants.bootDirectQueuesLinked",
       "module": "Krepi.Proofs.Waits.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Waits.BootDeadlinesLinked",
       "theorem": "Krepi.Proofs.Waits.Invariants.bootDeadlinesLinked",
       "module": "Krepi.Proofs.Waits.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Waits.BootRegistrationsLinked",
       "theorem": "Krepi.Proofs.Waits.Invariants.bootRegistrationsLinked",
       "module": "Krepi.Proofs.Waits.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Waits.BootKindsMatch",
       "theorem": "Krepi.Proofs.Waits.Invariants.bootKindsMatch",
       "module": "Krepi.Proofs.Waits.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Waits.BootSourcesDistinct",
       "theorem": "Krepi.Proofs.Waits.Invariants.bootSourcesDistinct",
       "module": "Krepi.Proofs.Waits.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Waits.BootDirectWaitsOnZero",
       "theorem": "Krepi.Proofs.Waits.Invariants.bootDirectWaitsOnZero",
       "module": "Krepi.Proofs.Waits.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Waits.BootPausesSettled",
       "theorem": "Krepi.Proofs.Waits.Invariants.bootPausesSettled",
       "module": "Krepi.Proofs.Waits.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Waits.SignalWellFormed",
       "theorem": "Krepi.Proofs.Waits.Invariants.signalWellFormed",
       "module": "Krepi.Proofs.Waits.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Waits.SignalWaiterQueuesLinked",
       "theorem": "Krepi.Proofs.Waits.Invariants.signalWaiterQueuesLinked",
       "module": "Krepi.Proofs.Waits.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Waits.SignalDirectQueuesLinked",
       "theorem": "Krepi.Proofs.Waits.Invariants.signalDirectQueuesLinked",
       "module": "Krepi.Proofs.Waits.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Waits.SignalDeadlinesLinked",
       "theorem": "Krepi.Proofs.Waits.Invariants.signalDeadlinesLinked",
       "module": "Krepi.Proofs.Waits.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Waits.SignalRegistrationsLinked",
       "theorem": "Krepi.Proofs.Waits.Invariants.signalRegistrationsLinked",
       "module": "Krepi.Proofs.Waits.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Waits.SignalKindsMatch",
       "theorem": "Krepi.Proofs.Waits.Invariants.signalKindsMatch",
       "module": "Krepi.Proofs.Waits.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Waits.SignalSourcesDistinct",
       "theorem": "Krepi.Proofs.Waits.Invariants.signalSourcesDistinct",
       "module": "Krepi.Proofs.Waits.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Waits.SignalDirectWaitsOnZero",
       "theorem": "Krepi.Proofs.Waits.Invariants.signalDirectWaitsOnZero",
       "module": "Krepi.Proofs.Waits.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Waits.SignalPausesSettled",
       "theorem": "Krepi.Proofs.Waits.Invariants.signalPausesSettled",
       "module": "Krepi.Proofs.Waits.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Waits.WaitWellFormed",
       "theorem": "Krepi.Proofs.Waits.Invariants.waitWellFormed",
       "module": "Krepi.Proofs.Waits.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Waits.WaitWaiterQueuesLinked",
       "theorem": "Krepi.Proofs.Waits.Invariants.waitWaiterQueuesLinked",
       "module": "Krepi.Proofs.Waits.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Waits.WaitDirectQueuesLinked",
       "theorem": "Krepi.Proofs.Waits.Invariants.waitDirectQueuesLinked",
       "module": "Krepi.Proofs.Waits.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Waits.WaitDeadlinesLinked",
       "theorem": "Krepi.Proofs.Waits.Invariants.waitDeadlinesLinked",
       "module": "Krepi.Proofs.Waits.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Waits.WaitRegistrationsLinked",
       "theorem": "Krepi.Proofs.Waits.Invariants.waitRegistrationsLinked",
       "module": "Krepi.Proofs.Waits.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Waits.WaitKindsMatch",
       "theorem": "Krepi.Proofs.Waits.Invariants.waitKindsMatch",
       "module": "Krepi.Proofs.Waits.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Waits.WaitSourcesDistinct",
       "theorem": "Krepi.Proofs.Waits.Invariants.waitSourcesDistinct",
       "module": "Krepi.Proofs.Waits.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Waits.WaitDirectWaitsOnZero",
       "theorem": "Krepi.Proofs.Waits.Invariants.waitDirectWaitsOnZero",
       "module": "Krepi.Proofs.Waits.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Waits.WaitPausesSettled",
       "theorem": "Krepi.Proofs.Waits.Invariants.waitPausesSettled",
       "module": "Krepi.Proofs.Waits.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Waits.SleepWellFormed",
       "theorem": "Krepi.Proofs.Waits.Invariants.sleepWellFormed",
       "module": "Krepi.Proofs.Waits.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Waits.SleepWaiterQueuesLinked",
       "theorem": "Krepi.Proofs.Waits.Invariants.sleepWaiterQueuesLinked",
       "module": "Krepi.Proofs.Waits.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Waits.SleepDirectQueuesLinked",
       "theorem": "Krepi.Proofs.Waits.Invariants.sleepDirectQueuesLinked",
       "module": "Krepi.Proofs.Waits.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Waits.SleepDeadlinesLinked",
       "theorem": "Krepi.Proofs.Waits.Invariants.sleepDeadlinesLinked",
       "module": "Krepi.Proofs.Waits.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Waits.SleepRegistrationsLinked",
       "theorem": "Krepi.Proofs.Waits.Invariants.sleepRegistrationsLinked",
       "module": "Krepi.Proofs.Waits.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Waits.SleepKindsMatch",
       "theorem": "Krepi.Proofs.Waits.Invariants.sleepKindsMatch",
       "module": "Krepi.Proofs.Waits.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Waits.SleepSourcesDistinct",
       "theorem": "Krepi.Proofs.Waits.Invariants.sleepSourcesDistinct",
       "module": "Krepi.Proofs.Waits.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Waits.SleepDirectWaitsOnZero",
       "theorem": "Krepi.Proofs.Waits.Invariants.sleepDirectWaitsOnZero",
       "module": "Krepi.Proofs.Waits.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Waits.SleepPausesSettled",
       "theorem": "Krepi.Proofs.Waits.Invariants.sleepPausesSettled",
       "module": "Krepi.Proofs.Waits.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Waits.WaitSetAddWellFormed",
       "theorem": "Krepi.Proofs.Waits.Invariants.waitSetAddWellFormed",
       "module": "Krepi.Proofs.Waits.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Waits.WaitSetAddWaiterQueuesLinked",
       "theorem": "Krepi.Proofs.Waits.Invariants.waitSetAddWaiterQueuesLinked",
       "module": "Krepi.Proofs.Waits.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Waits.WaitSetAddDirectQueuesLinked",
       "theorem": "Krepi.Proofs.Waits.Invariants.waitSetAddDirectQueuesLinked",
       "module": "Krepi.Proofs.Waits.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Waits.WaitSetAddDeadlinesLinked",
       "theorem": "Krepi.Proofs.Waits.Invariants.waitSetAddDeadlinesLinked",
       "module": "Krepi.Proofs.Waits.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Waits.WaitSetAddRegistrationsLinked",
       "theorem": "Krepi.Proofs.Waits.Invariants.waitSetAddRegistrationsLinked",
       "module": "Krepi.Proofs.Waits.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Waits.WaitSetAddKindsMatch",
       "theorem": "Krepi.Proofs.Waits.Invariants.waitSetAddKindsMatch",
       "module": "Krepi.Proofs.Waits.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Waits.WaitSetAddSourcesDistinct",
       "theorem": "Krepi.Proofs.Waits.Invariants.waitSetAddSourcesDistinct",
       "module": "Krepi.Proofs.Waits.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Waits.WaitSetAddDirectWaitsOnZero",
       "theorem": "Krepi.Proofs.Waits.Invariants.waitSetAddDirectWaitsOnZero",
       "module": "Krepi.Proofs.Waits.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Waits.WaitSetAddPausesSettled",
       "theorem": "Krepi.Proofs.Waits.Invariants.waitSetAddPausesSettled",
       "module": "Krepi.Proofs.Waits.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Waits.WaitSetRemoveWellFormed",
       "theorem": "Krepi.Proofs.Waits.Invariants.waitSetRemoveWellFormed",
       "module": "Krepi.Proofs.Waits.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Waits.WaitSetRemoveWaiterQueuesLinked",
       "theorem": "Krepi.Proofs.Waits.Invariants.waitSetRemoveWaiterQueuesLinked",
       "module": "Krepi.Proofs.Waits.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Waits.WaitSetRemoveDirectQueuesLinked",
       "theorem": "Krepi.Proofs.Waits.Invariants.waitSetRemoveDirectQueuesLinked",
       "module": "Krepi.Proofs.Waits.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Waits.WaitSetRemoveDeadlinesLinked",
       "theorem": "Krepi.Proofs.Waits.Invariants.waitSetRemoveDeadlinesLinked",
       "module": "Krepi.Proofs.Waits.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Waits.WaitSetRemoveRegistrationsLinked",
       "theorem": "Krepi.Proofs.Waits.Invariants.waitSetRemoveRegistrationsLinked",
       "module": "Krepi.Proofs.Waits.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Waits.WaitSetRemoveKindsMatch",
       "theorem": "Krepi.Proofs.Waits.Invariants.waitSetRemoveKindsMatch",
       "module": "Krepi.Proofs.Waits.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Waits.WaitSetRemoveSourcesDistinct",
       "theorem": "Krepi.Proofs.Waits.Invariants.waitSetRemoveSourcesDistinct",
       "module": "Krepi.Proofs.Waits.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Waits.WaitSetRemoveDirectWaitsOnZero",
       "theorem": "Krepi.Proofs.Waits.Invariants.waitSetRemoveDirectWaitsOnZero",
       "module": "Krepi.Proofs.Waits.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Waits.WaitSetRemovePausesSettled",
       "theorem": "Krepi.Proofs.Waits.Invariants.waitSetRemovePausesSettled",
       "module": "Krepi.Proofs.Waits.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Waits.WaitSetWaitWellFormed",
       "theorem": "Krepi.Proofs.Waits.Invariants.waitSetWaitWellFormed",
       "module": "Krepi.Proofs.Waits.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Waits.WaitSetWaitWaiterQueuesLinked",
       "theorem": "Krepi.Proofs.Waits.Invariants.waitSetWaitWaiterQueuesLinked",
       "module": "Krepi.Proofs.Waits.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Waits.WaitSetWaitDirectQueuesLinked",
       "theorem": "Krepi.Proofs.Waits.Invariants.waitSetWaitDirectQueuesLinked",
       "module": "Krepi.Proofs.Waits.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Waits.WaitSetWaitDeadlinesLinked",
       "theorem": "Krepi.Proofs.Waits.Invariants.waitSetWaitDeadlinesLinked",
       "module": "Krepi.Proofs.Waits.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Waits.WaitSetWaitRegistrationsLinked",
       "theorem": "Krepi.Proofs.Waits.Invariants.waitSetWaitRegistrationsLinked",
       "module": "Krepi.Proofs.Waits.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Waits.WaitSetWaitKindsMatch",
       "theorem": "Krepi.Proofs.Waits.Invariants.waitSetWaitKindsMatch",
       "module": "Krepi.Proofs.Waits.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Waits.WaitSetWaitSourcesDistinct",
       "theorem": "Krepi.Proofs.Waits.Invariants.waitSetWaitSourcesDistinct",
       "module": "Krepi.Proofs.Waits.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Waits.WaitSetWaitDirectWaitsOnZero",
       "theorem": "Krepi.Proofs.Waits.Invariants.waitSetWaitDirectWaitsOnZero",
       "module": "Krepi.Proofs.Waits.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Waits.WaitSetWaitPausesSettled",
       "theorem": "Krepi.Proofs.Waits.Invariants.waitSetWaitPausesSettled",
       "module": "Krepi.Proofs.Waits.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Waits.BeginWellFormed",
       "theorem": "Krepi.Proofs.Waits.Invariants.beginWellFormed",
       "module": "Krepi.Proofs.Waits.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Waits.BeginWaiterQueuesLinked",
       "theorem": "Krepi.Proofs.Waits.Invariants.beginWaiterQueuesLinked",
       "module": "Krepi.Proofs.Waits.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Waits.BeginDirectQueuesLinked",
       "theorem": "Krepi.Proofs.Waits.Invariants.beginDirectQueuesLinked",
       "module": "Krepi.Proofs.Waits.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Waits.BeginDeadlinesLinked",
       "theorem": "Krepi.Proofs.Waits.Invariants.beginDeadlinesLinked",
       "module": "Krepi.Proofs.Waits.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Waits.BeginRegistrationsLinked",
       "theorem": "Krepi.Proofs.Waits.Invariants.beginRegistrationsLinked",
       "module": "Krepi.Proofs.Waits.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Waits.BeginKindsMatch",
       "theorem": "Krepi.Proofs.Waits.Invariants.beginKindsMatch",
       "module": "Krepi.Proofs.Waits.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Waits.BeginSourcesDistinct",
       "theorem": "Krepi.Proofs.Waits.Invariants.beginSourcesDistinct",
       "module": "Krepi.Proofs.Waits.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Waits.BeginDirectWaitsOnZero",
       "theorem": "Krepi.Proofs.Waits.Invariants.beginDirectWaitsOnZero",
       "module": "Krepi.Proofs.Waits.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Waits.BeginPausesSettled",
       "theorem": "Krepi.Proofs.Waits.Invariants.beginPausesSettled",
       "module": "Krepi.Proofs.Waits.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Waits.DeliverWellFormed",
       "theorem": "Krepi.Proofs.Waits.Invariants.deliverWellFormed",
       "module": "Krepi.Proofs.Waits.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Waits.DeliverWaiterQueuesLinked",
       "theorem": "Krepi.Proofs.Waits.Invariants.deliverWaiterQueuesLinked",
       "module": "Krepi.Proofs.Waits.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Waits.DeliverDirectQueuesLinked",
       "theorem": "Krepi.Proofs.Waits.Invariants.deliverDirectQueuesLinked",
       "module": "Krepi.Proofs.Waits.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Waits.DeliverDeadlinesLinked",
       "theorem": "Krepi.Proofs.Waits.Invariants.deliverDeadlinesLinked",
       "module": "Krepi.Proofs.Waits.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Waits.DeliverRegistrationsLinked",
       "theorem": "Krepi.Proofs.Waits.Invariants.deliverRegistrationsLinked",
       "module": "Krepi.Proofs.Waits.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Waits.DeliverKindsMatch",
       "theorem": "Krepi.Proofs.Waits.Invariants.deliverKindsMatch",
       "module": "Krepi.Proofs.Waits.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Waits.DeliverSourcesDistinct",
       "theorem": "Krepi.Proofs.Waits.Invariants.deliverSourcesDistinct",
       "module": "Krepi.Proofs.Waits.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Waits.DeliverDirectWaitsOnZero",
       "theorem": "Krepi.Proofs.Waits.Invariants.deliverDirectWaitsOnZero",
       "module": "Krepi.Proofs.Waits.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Waits.DeliverPausesSettled",
       "theorem": "Krepi.Proofs.Waits.Invariants.deliverPausesSettled",
       "module": "Krepi.Proofs.Waits.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Waits.CompleteWellFormed",
       "theorem": "Krepi.Proofs.Waits.Invariants.completeWellFormed",
       "module": "Krepi.Proofs.Waits.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Waits.CompleteWaiterQueuesLinked",
       "theorem": "Krepi.Proofs.Waits.Invariants.completeWaiterQueuesLinked",
       "module": "Krepi.Proofs.Waits.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Waits.CompleteDirectQueuesLinked",
       "theorem": "Krepi.Proofs.Waits.Invariants.completeDirectQueuesLinked",
       "module": "Krepi.Proofs.Waits.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Waits.CompleteDeadlinesLinked",
       "theorem": "Krepi.Proofs.Waits.Invariants.completeDeadlinesLinked",
       "module": "Krepi.Proofs.Waits.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Waits.CompleteRegistrationsLinked",
       "theorem": "Krepi.Proofs.Waits.Invariants.completeRegistrationsLinked",
       "module": "Krepi.Proofs.Waits.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Waits.CompleteKindsMatch",
       "theorem": "Krepi.Proofs.Waits.Invariants.completeKindsMatch",
       "module": "Krepi.Proofs.Waits.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Waits.CompleteSourcesDistinct",
       "theorem": "Krepi.Proofs.Waits.Invariants.completeSourcesDistinct",
       "module": "Krepi.Proofs.Waits.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Waits.CompleteDirectWaitsOnZero",
       "theorem": "Krepi.Proofs.Waits.Invariants.completeDirectWaitsOnZero",
       "module": "Krepi.Proofs.Waits.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Waits.CompletePausesSettled",
       "theorem": "Krepi.Proofs.Waits.Invariants.completePausesSettled",
       "module": "Krepi.Proofs.Waits.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Waits.SourceReadyWellFormed",
       "theorem": "Krepi.Proofs.Waits.Invariants.sourceReadyWellFormed",
       "module": "Krepi.Proofs.Waits.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Waits.SourceReadyWaiterQueuesLinked",
       "theorem": "Krepi.Proofs.Waits.Invariants.sourceReadyWaiterQueuesLinked",
       "module": "Krepi.Proofs.Waits.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Waits.SourceReadyDirectQueuesLinked",
       "theorem": "Krepi.Proofs.Waits.Invariants.sourceReadyDirectQueuesLinked",
       "module": "Krepi.Proofs.Waits.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Waits.SourceReadyDeadlinesLinked",
       "theorem": "Krepi.Proofs.Waits.Invariants.sourceReadyDeadlinesLinked",
       "module": "Krepi.Proofs.Waits.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Waits.SourceReadyRegistrationsLinked",
       "theorem": "Krepi.Proofs.Waits.Invariants.sourceReadyRegistrationsLinked",
       "module": "Krepi.Proofs.Waits.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Waits.SourceReadyKindsMatch",
       "theorem": "Krepi.Proofs.Waits.Invariants.sourceReadyKindsMatch",
       "module": "Krepi.Proofs.Waits.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Waits.SourceReadySourcesDistinct",
       "theorem": "Krepi.Proofs.Waits.Invariants.sourceReadySourcesDistinct",
       "module": "Krepi.Proofs.Waits.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Waits.SourceReadyDirectWaitsOnZero",
       "theorem": "Krepi.Proofs.Waits.Invariants.sourceReadyDirectWaitsOnZero",
       "module": "Krepi.Proofs.Waits.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Waits.SourceReadyPausesSettled",
       "theorem": "Krepi.Proofs.Waits.Invariants.sourceReadyPausesSettled",
       "module": "Krepi.Proofs.Waits.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Waits.DrainWellFormed",
       "theorem": "Krepi.Proofs.Waits.Invariants.drainWellFormed",
       "module": "Krepi.Proofs.Waits.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Waits.DrainWaiterQueuesLinked",
       "theorem": "Krepi.Proofs.Waits.Invariants.drainWaiterQueuesLinked",
       "module": "Krepi.Proofs.Waits.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Waits.DrainDirectQueuesLinked",
       "theorem": "Krepi.Proofs.Waits.Invariants.drainDirectQueuesLinked",
       "module": "Krepi.Proofs.Waits.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Waits.DrainDeadlinesLinked",
       "theorem": "Krepi.Proofs.Waits.Invariants.drainDeadlinesLinked",
       "module": "Krepi.Proofs.Waits.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Waits.DrainRegistrationsLinked",
       "theorem": "Krepi.Proofs.Waits.Invariants.drainRegistrationsLinked",
       "module": "Krepi.Proofs.Waits.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Waits.DrainKindsMatch",
       "theorem": "Krepi.Proofs.Waits.Invariants.drainKindsMatch",
       "module": "Krepi.Proofs.Waits.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Waits.DrainSourcesDistinct",
       "theorem": "Krepi.Proofs.Waits.Invariants.drainSourcesDistinct",
       "module": "Krepi.Proofs.Waits.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Waits.DrainDirectWaitsOnZero",
       "theorem": "Krepi.Proofs.Waits.Invariants.drainDirectWaitsOnZero",
       "module": "Krepi.Proofs.Waits.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Waits.DrainPausesSettled",
       "theorem": "Krepi.Proofs.Waits.Invariants.drainPausesSettled",
       "module": "Krepi.Proofs.Waits.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Waits.UnpauseWellFormed",
       "theorem": "Krepi.Proofs.Waits.Invariants.unpauseWellFormed",
       "module": "Krepi.Proofs.Waits.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Waits.UnpauseWaiterQueuesLinked",
       "theorem": "Krepi.Proofs.Waits.Invariants.unpauseWaiterQueuesLinked",
       "module": "Krepi.Proofs.Waits.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Waits.UnpauseDirectQueuesLinked",
       "theorem": "Krepi.Proofs.Waits.Invariants.unpauseDirectQueuesLinked",
       "module": "Krepi.Proofs.Waits.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Waits.UnpauseDeadlinesLinked",
       "theorem": "Krepi.Proofs.Waits.Invariants.unpauseDeadlinesLinked",
       "module": "Krepi.Proofs.Waits.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Waits.UnpauseRegistrationsLinked",
       "theorem": "Krepi.Proofs.Waits.Invariants.unpauseRegistrationsLinked",
       "module": "Krepi.Proofs.Waits.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Waits.UnpauseKindsMatch",
       "theorem": "Krepi.Proofs.Waits.Invariants.unpauseKindsMatch",
       "module": "Krepi.Proofs.Waits.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Waits.UnpauseSourcesDistinct",
       "theorem": "Krepi.Proofs.Waits.Invariants.unpauseSourcesDistinct",
       "module": "Krepi.Proofs.Waits.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Waits.UnpauseDirectWaitsOnZero",
       "theorem": "Krepi.Proofs.Waits.Invariants.unpauseDirectWaitsOnZero",
       "module": "Krepi.Proofs.Waits.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Waits.UnpausePausesSettled",
       "theorem": "Krepi.Proofs.Waits.Invariants.unpausePausesSettled",
       "module": "Krepi.Proofs.Waits.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Waits.CancelWellFormed",
       "theorem": "Krepi.Proofs.Waits.Invariants.cancelWellFormed",
       "module": "Krepi.Proofs.Waits.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Waits.CancelWaiterQueuesLinked",
       "theorem": "Krepi.Proofs.Waits.Invariants.cancelWaiterQueuesLinked",
       "module": "Krepi.Proofs.Waits.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Waits.CancelDirectQueuesLinked",
       "theorem": "Krepi.Proofs.Waits.Invariants.cancelDirectQueuesLinked",
       "module": "Krepi.Proofs.Waits.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Waits.CancelDeadlinesLinked",
       "theorem": "Krepi.Proofs.Waits.Invariants.cancelDeadlinesLinked",
       "module": "Krepi.Proofs.Waits.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Waits.CancelRegistrationsLinked",
       "theorem": "Krepi.Proofs.Waits.Invariants.cancelRegistrationsLinked",
       "module": "Krepi.Proofs.Waits.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Waits.CancelKindsMatch",
       "theorem": "Krepi.Proofs.Waits.Invariants.cancelKindsMatch",
       "module": "Krepi.Proofs.Waits.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Waits.CancelSourcesDistinct",
       "theorem": "Krepi.Proofs.Waits.Invariants.cancelSourcesDistinct",
       "module": "Krepi.Proofs.Waits.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Waits.CancelDirectWaitsOnZero",
       "theorem": "Krepi.Proofs.Waits.Invariants.cancelDirectWaitsOnZero",
       "module": "Krepi.Proofs.Waits.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Waits.CancelPausesSettled",
       "theorem": "Krepi.Proofs.Waits.Invariants.cancelPausesSettled",
       "module": "Krepi.Proofs.Waits.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Waits.OneResult",
       "theorem": "Krepi.Proofs.Waits.Properties.oneResult",
       "module": "Krepi.Proofs.Waits.Properties",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Waits.SingleWinner",
       "theorem": "Krepi.Proofs.Waits.Properties.singleWinner",
       "module": "Krepi.Proofs.Waits.Properties",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Waits.ExpiryFirst",
       "theorem": "Krepi.Proofs.Waits.Properties.expiryFirst",
       "module": "Krepi.Proofs.Waits.Properties",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Waits.ExpiryOrdered",
       "theorem": "Krepi.Proofs.Waits.Properties.expiryOrdered",
       "module": "Krepi.Proofs.Waits.Properties",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Waits.BitsDeliveredOnce",
       "theorem": "Krepi.Proofs.Waits.Properties.bitsDeliveredOnce",
       "module": "Krepi.Proofs.Waits.Properties",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Waits.DrainInOrder",
       "theorem": "Krepi.Proofs.Waits.Properties.drainInOrder",
       "module": "Krepi.Proofs.Waits.Properties",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Waits.PausesNamed",
       "theorem": "Krepi.Proofs.Waits.Properties.pausesNamed",
       "module": "Krepi.Proofs.Waits.Properties",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Waits.WritesWithinKeys",
       "theorem": "Krepi.Proofs.Waits.Properties.writesWithinKeys",
       "module": "Krepi.Proofs.Waits.Properties",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Waits.BeginAligned",
       "theorem": "Krepi.Proofs.Waits.Align.beginAligned",
       "module": "Krepi.Proofs.Waits.Align",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Waits.DeliverAligned",
       "theorem": "Krepi.Proofs.Waits.Align.deliverAligned",
       "module": "Krepi.Proofs.Waits.Align",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Waits.CompleteAligned",
       "theorem": "Krepi.Proofs.Waits.Align.completeAligned",
       "module": "Krepi.Proofs.Waits.Align",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Waits.SourceReadyAligned",
       "theorem": "Krepi.Proofs.Waits.Align.sourceReadyAligned",
       "module": "Krepi.Proofs.Waits.Align",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Waits.DeadlinesAligned",
       "theorem": "Krepi.Proofs.Waits.Align.deadlinesAligned",
       "module": "Krepi.Proofs.Waits.Align",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Waits.OwnEntriesAligned",
       "theorem": "Krepi.Proofs.Waits.Align.ownEntriesAligned",
       "module": "Krepi.Proofs.Waits.Align",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecTests.Waits.CompletionsAccepted",
       "theorem": "Krepi.Proofs.Waits.Stp.completionsAccepted",
       "module": "Krepi.Proofs.Waits.Stp",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecTests.Waits.CompletionsRejected",
       "theorem": "Krepi.Proofs.Waits.Stp.completionsRejected",
       "module": "Krepi.Proofs.Waits.Stp",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecTests.Waits.GenerationsAccepted",
       "theorem": "Krepi.Proofs.Waits.Stp.generationsAccepted",
       "module": "Krepi.Proofs.Waits.Stp",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecTests.Waits.GenerationsRejected",
       "theorem": "Krepi.Proofs.Waits.Stp.generationsRejected",
       "module": "Krepi.Proofs.Waits.Stp",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecTests.Waits.SignalsAccepted",
       "theorem": "Krepi.Proofs.Waits.Stp.signalsAccepted",
       "module": "Krepi.Proofs.Waits.Stp",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecTests.Waits.SignalsRejected",
       "theorem": "Krepi.Proofs.Waits.Stp.signalsRejected",
       "module": "Krepi.Proofs.Waits.Stp",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecTests.Waits.DeadlinesAccepted",
       "theorem": "Krepi.Proofs.Waits.Stp.deadlinesAccepted",
       "module": "Krepi.Proofs.Waits.Stp",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecTests.Waits.DeadlinesRejected",
       "theorem": "Krepi.Proofs.Waits.Stp.deadlinesRejected",
       "module": "Krepi.Proofs.Waits.Stp",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecTests.Waits.SleepsAccepted",
       "theorem": "Krepi.Proofs.Waits.Stp.sleepsAccepted",
       "module": "Krepi.Proofs.Waits.Stp",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecTests.Waits.SleepsRejected",
       "theorem": "Krepi.Proofs.Waits.Stp.sleepsRejected",
       "module": "Krepi.Proofs.Waits.Stp",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecTests.Waits.RegistrationsAccepted",
       "theorem": "Krepi.Proofs.Waits.Stp.registrationsAccepted",
       "module": "Krepi.Proofs.Waits.Stp",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecTests.Waits.RegistrationsRejected",
       "theorem": "Krepi.Proofs.Waits.Stp.registrationsRejected",
       "module": "Krepi.Proofs.Waits.Stp",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecTests.Waits.ReportsAccepted",
       "theorem": "Krepi.Proofs.Waits.Stp.reportsAccepted",
       "module": "Krepi.Proofs.Waits.Stp",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecTests.Waits.ReportsRejected",
       "theorem": "Krepi.Proofs.Waits.Stp.reportsRejected",
       "module": "Krepi.Proofs.Waits.Stp",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecTests.Waits.WinnersAccepted",
       "theorem": "Krepi.Proofs.Waits.Stp.winnersAccepted",
       "module": "Krepi.Proofs.Waits.Stp",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecTests.Waits.WinnersRejected",
       "theorem": "Krepi.Proofs.Waits.Stp.winnersRejected",
       "module": "Krepi.Proofs.Waits.Stp",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecTests.Waits.CancellationsAccepted",
       "theorem": "Krepi.Proofs.Waits.Stp.cancellationsAccepted",
       "module": "Krepi.Proofs.Waits.Stp",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecTests.Waits.CancellationsRejected",
       "theorem": "Krepi.Proofs.Waits.Stp.cancellationsRejected",
       "module": "Krepi.Proofs.Waits.Stp",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecTests.Waits.RevocationsAccepted",
       "theorem": "Krepi.Proofs.Waits.Stp.revocationsAccepted",
       "module": "Krepi.Proofs.Waits.Stp",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecTests.Waits.RevocationsRejected",
       "theorem": "Krepi.Proofs.Waits.Stp.revocationsRejected",
       "module": "Krepi.Proofs.Waits.Stp",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecTests.Waits.ReleasesAccepted",
       "theorem": "Krepi.Proofs.Waits.Stp.releasesAccepted",
       "module": "Krepi.Proofs.Waits.Stp",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecTests.Waits.ReleasesRejected",
       "theorem": "Krepi.Proofs.Waits.Stp.releasesRejected",
       "module": "Krepi.Proofs.Waits.Stp",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecTests.Waits.TimesAccepted",
       "theorem": "Krepi.Proofs.Waits.Stp.timesAccepted",
       "module": "Krepi.Proofs.Waits.Stp",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecTests.Waits.TimesRejected",
       "theorem": "Krepi.Proofs.Waits.Stp.timesRejected",
       "module": "Krepi.Proofs.Waits.Stp",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecTests.Waits.NoChangeAccepted",
       "theorem": "Krepi.Proofs.Waits.Stp.noChangeAccepted",
       "module": "Krepi.Proofs.Waits.Stp",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecTests.Waits.NoChangeRejected",
       "theorem": "Krepi.Proofs.Waits.Stp.noChangeRejected",
       "module": "Krepi.Proofs.Waits.Stp",
-      "state": "planned"
+      "state": "proved"
     }
   ]
 }

@@ -167,7 +167,10 @@ must hold for every interpretation of such a function
 property that depends on the result of `any` can be proved unless a reviewed
 model of it is registered, which adds a trusted item; the alternative needs
 none. The prototype searched its activation and thread tables with it, in
-`src/objects/activation.rs` and `src/objects/lifecycle.rs`.
+`src/objects/activation.rs` and `src/objects/lifecycle.rs`. An array repeat
+expression of an `Option`, `[None; N]`, brings `Option::clone` into the
+extraction as such a declaration, though nothing calls it; its elements are
+written out, `[None, None]`.
 
 **Example.** The closure is R4.
 
@@ -192,10 +195,12 @@ pub fn has_survivor(threads: &[Thread], process: u64) -> bool {
 }
 ```
 
-**Qualification.** In krepi, the case `r2-iterator-any`. In the CAS project,
-no corresponding case. Nearest: `iterator-adapters` (ill-typed: the library
-has no model of `map` and `collect`) and its index form `index-loop`
-(translated). Code shapes: index loops instead of iterator adapters.
+**Qualification.** In krepi, the case `r2-iterator-any`; no case records the
+array repeat expression, which an extraction of the module `waits` met. In
+the CAS project, no corresponding case. Nearest: `iterator-adapters`
+(ill-typed: the library has no model of `map` and `collect`) and its index
+form `index-loop` (translated). Code shapes: index loops instead of iterator
+adapters.
 
 ### R3 `Iterator::flatten`
 

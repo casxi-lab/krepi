@@ -1,0 +1,7 @@
+# The fields of an endpoint are private to the module ipc: a struct literal of
+# `EndpointRecord` in another module does not compile, so only `init_endpoint`
+# binds a thread and only the entries of the module change a queue.
+file = "kernel/src/lib.rs"
+find = "pub mod ipc;"
+replace = "pub mod ipc;\n\n/// An endpoint that no entry of the module bound.\npub(crate) fn forged(record: ipc::EndpointRecord) -> ipc::EndpointRecord {\n    ipc::EndpointRecord { ..record }\n}"
+error = "E0451"
