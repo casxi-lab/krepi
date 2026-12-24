@@ -394,7 +394,7 @@ def ReturnsAccepted : Prop :=
     (∀ k ∈ [Stop.yieldNow, .block],
       (running 99 false).stop k 30 = .ok ⟨CHARGED, none, false⟩) ∧
     (∀ d ∈ [31, MAX], (running d false).stopOrContinue 30 = .ok (running d false)) ∧
-    (Cpu.mk s4 none true).stopOrContinue 30 = .ok ⟨s4, none, true⟩ ∧
+    (Cpu.mk s4 none false).stopOrContinue 30 = .ok ⟨s4, none, false⟩ ∧
     (Cpu.mk s4 none false).choose SERVER CLIENT 40 30 =
       .ok ⟨s4, some ⟨SERVER, CLIENT, 30, 40⟩, false⟩
 
