@@ -3663,8 +3663,10 @@ premise says what the other target proves:
   `PremiseTerms.json`, and the modules of the propositions, none of which
   imports a proof, as data, so nothing that they declare, such as a macro or
   an initializer, takes part in the printing. Terms that differ print
-  differently, whatever names they hold. A copy, a parameter and a generated
-  declaration print as what they are to both sides; a matcher and any other
+  differently: names and strings print by their bytes, and a line with two
+  universe parameters that print alike is refused. A copy, a parameter and a
+  generated declaration print as what they are to both sides; a matcher and
+  any other
   definition with an internal name, such as a private one, as its value, and
   a proof with such a name as its type, since a definition may take those of
   an earlier one of its file. The merge of the parts requires the same lines
@@ -5250,14 +5252,19 @@ in a checkout are not evidence; only a run of the gate produces receipts.
   `unreachable!` or `assert!`, whose terms hold their line. A build without a
   sandbox writes what the terms are read from, so a metaprogram could tamper
   with it, as with the outputs of a lane below; no second tool checks the
-  printed lines.
+  printed lines. They do not show what Lean keeps beside a term in memory,
+  such as the hash of a name, which `unsafe` code can forge: the comparator
+  of the lane judges the proof on terms that it reads from an export.
 - The proof of a statement and the terms of a premise come from two builds of
   one text: the base round proves it in the stage of the lane, which
   `leanchecker` and the comparator judge, and the target prints the terms in
   its own stage, where its audit checks the types of its theorems. No check
   compares the two, so a module whose terms depend on the directory of its
-  build could state one thing in each. This must be closed before a target of
-  the kernel takes a premise; no check enforces that.
+  build could state one thing in each. The audit of the target stops only
+  what is not meant: a proof module can rewrite it by a macro or an
+  elaborator that it exports, and neither `leanchecker` nor the comparator
+  reads that stage. This must be closed before a target of the kernel takes a
+  premise: no check would refuse the first one that is registered.
 - Sequential refinement does not cover concurrency, weak memory, `unsafe`
   code, assembly, the compiler or the hardware.
 - A proof says nothing about time, memory use or the compiled binary unless a
