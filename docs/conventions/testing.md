@@ -1708,9 +1708,8 @@ the calibration target, without contracts. It reads the tracked files
 and the roots of the targets that `cargo metadata` reports, runs no proof
 tool and exits with 1 when it finds a problem. The formal step of the
 check runs it in the production layout, so every job of CI that runs that
-step runs it; `--skip-formal` skips it with the rest of the step, so with
-that option it is run before proposing a change to the kernel workspace, a
-contract or the registries. The job `calibration run` of the workflow
+step runs it, on every pull request to `main`; `--skip-formal` skips it with
+the rest of the step. It is run alone to reproduce a failure. The job `calibration run` of the workflow
 `formal calibration` runs it in the layout of the calibration. Its unit
 tests run in the `test` step above, on trees of files in memory and on
 fixture contracts.
@@ -2086,7 +2085,8 @@ the group of each to be gone; those commands sleep for 240 s. The test of
 the reading of the free space reads every 10 ms and waits at most 60 s for
 its third reading, which only a failing test reaches. In the tests of
 `cargo xtask formal vectors`, a Lake stand-in that hangs gets a budget of
-1 s, which only decides that it is stopped, and sleeps for 30 s, and any
+1 s, or 5 s when it hangs in a replay after its build, which only
+decides that it is stopped, and sleeps for 30 s, and any
 other a budget of 1,800 s or 3,600 s; the ignored replay with the pinned
 Lean has 300 s. Each sleep is a small multiple of the bound of its test, so
 that it outlasts every wait that a passing test makes.

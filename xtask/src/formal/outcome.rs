@@ -100,6 +100,7 @@ pub fn classify(site: Site, ran: &Ran, own: usize, unread: Option<&str>) -> Verd
     // Each gives a reason for any command that did not exit.
     let killed = match site {
         Site::Charon => charon_killed(ran),
+        Site::CargoCheck => stopped(ran).or_else(|| cargo_killed(ran)),
         Site::QualificationBuild
         | Site::IllTypedBuild
         | Site::CaseAudit
@@ -107,12 +108,9 @@ pub fn classify(site: Site, ran: &Ran, own: usize, unread: Option<&str>) -> Verd
         | Site::TargetBuild
         | Site::AxiomAudit => killed(ran),
         Site::PremiseTerms | Site::DeclarationRanges => killed(ran),
-        Site::Aeneas
-        | Site::CargoCheck
-        | Site::Leanchecker
-        | Site::Comparator
-        | Site::Git
-        | Site::CargoMetadata => stopped(ran),
+        Site::Aeneas | Site::Leanchecker | Site::Comparator | Site::Git | Site::CargoMetadata => {
+            stopped(ran)
+        }
     };
     let signal = ran.code().filter(|code| *code > 128).map(|code| {
         format!("{name} exited with {code}, the status of a process that a signal ended")
@@ -213,30 +211,31 @@ pub fn exit_codes(output: &str) -> Vec<&str> {
 
 /// Why Charon did not finish by itself: it was ended by a signal or ran out
 /// of time; it exited with 255, which it does only when a signal ended the
-/// Cargo it runs; or Cargo reports that a process it ran, such as the Charon
-/// driver, was ended by a signal, as in `(signal: 9, SIGKILL: kill)`.
+/// Cargo it runs; or its Cargo reports a process that a signal ended
+/// ([`cargo_killed`]).
 pub fn charon_killed(charon: &Ran) -> Option<String> {
-    const MARK: &str = "(signal: ";
     if charon.code() == Some(255) {
         return Some(format!(
             "{} exited with 255: a signal ended the Cargo it runs",
             charon.name
         ));
     }
-    stopped(charon).or_else(|| {
-        charon.output.lines().find_map(|line| {
-            let rest = &line[line.find(MARK)? + MARK.len()..];
-            let digits = rest
-                .find(|c: char| !c.is_ascii_digit())
-                .unwrap_or(rest.len());
-            (digits > 0).then(|| {
-                format!(
-                    "{}: Cargo reports a process ended by signal {}",
-                    charon.name,
-                    &rest[..digits]
-                )
-            })
-        })
+    stopped(charon).or_else(|| cargo_killed(charon))
+}
+
+/// Why Cargo, which `ran` is or runs, did not finish its work: it reports
+/// that a process it ran, such as the compiler or the Charon driver, was
+/// ended by a signal, as in `(signal: 9, SIGKILL: kill)`.
+fn cargo_killed(ran: &Ran) -> Option<String> {
+    const MARK: &str = "(signal: ";
+    ran.output.lines().find_map(|line| {
+        let rest = &line[line.find(MARK)? + MARK.len()..];
+        let digits = rest
+            .find(|c: char| !c.is_ascii_digit())
+            .unwrap_or(rest.len());
+        let signal = &rest[..digits];
+        let name = &ran.name;
+        (digits > 0).then(|| format!("{name}: Cargo reports a process ended by signal {signal}"))
     })
 }
 
@@ -481,7 +480,7 @@ pub(crate) mod conventions {
                 ),
                 limit: limit(LONG, LimitBy::Cap),
                 ends: |ended| *ended == Ended::Exited(101),
-                sites: &[Site::Charon],
+                sites: &[Site::Charon, Site::CargoCheck],
                 own: 0,
                 class: Class::ToolFailure,
             },

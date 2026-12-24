@@ -35,8 +35,9 @@ state for the tooling taken from the CAS project.
 The rest of `xtask/src/formal/classify.rs` is new code: `key_of`, which
 finds the module of the reported source file in the inventory, maps the
 name with it and refuses a name that maps to no function of the inventory
-or to a key that is also that of a derived method, and the record of what
-the check found. The phase of the gate that extracts a target, in
+or to a key that is also that of a derived method, `is_cut`, which tells
+whether a cut point names a function, and the record of what the check
+found. The phase of the gate that extracts a target, in
 `xtask/src/formal/run.rs`, calls the check for each selected formal target.
 
 ## Changes

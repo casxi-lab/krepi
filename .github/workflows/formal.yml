@@ -47,7 +47,7 @@ on:
         options: [full, weekly]
         required: true
       mutants:
-        description: "The source mutants that the run generates, or none: items separated by spaces, each <target> for every operator, <target>:<operator>+<operator> for those, or <target>:<operator>@<i>/<k> for the i-th of k intervals of one, at most four of a target"
+        description: "The source mutants that the run generates, or none: items separated by spaces, each <target> for every operator, <target>:<operator>+<operator> for those, or <target>:<operator>@<i>/<k> for the i-th of k intervals of one, at most twelve of a target"
         type: string
         required: false
         default: ""
@@ -213,7 +213,7 @@ jobs:
           # operator, <target>:<operator>+<operator>, those operators, or
           # <target>:<operator>@<i>/<k>, the i-th of k intervals of the
           # mutants of one operator, 1 <= i <= k <= 4; each of a formal
-          # target, which at most four items name.
+          # target, which at most twelve items name.
           mutants='[]'
           items=()
           if [ "$GITHUB_EVENT_NAME" = workflow_dispatch ]; then
@@ -249,8 +249,8 @@ jobs:
               arguments+=(--part "$i/$k")
             fi
             n=$(jq -r --arg target "$target" '[.[] | select(.target == $target)] | length + 1' <<< "$mutants")
-            if [ "$n" -gt 4 ]; then
-              echo "more than 4 items name the target $target" >&2
+            if [ "$n" -gt 12 ]; then
+              echo "more than 12 items name the target $target" >&2
               exit 1
             fi
             mutants=$(jq -c --arg target "$target" --argjson n "$n" --arg args "${arguments[*]}" \

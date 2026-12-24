@@ -250,6 +250,28 @@ fn below(krate: &str, module: &str) -> String {
     }
 }
 
+/// Whether a pattern of `opaque` of `target` cuts the body of the function
+/// `key`: it names the function, or a file of modules that holds it, with `_`
+/// for any one segment. A pattern of an implementation, `{impl ..}`, is not
+/// read, so the function that it cuts does not count as cut.
+pub fn is_cut(target: &Target, key: &str, inventory: &Inventory) -> bool {
+    let (file, name) = key.split_once('#').unwrap_or((key, ""));
+    let name = name.split('#').next().unwrap_or_default();
+    let mut modules = inventory.modules.get(file).into_iter().flatten();
+    modules.any(|module| {
+        let module = module.split("::").filter(|segment| !segment.is_empty());
+        let mut path = Vec::from_iter(module);
+        let above = path.len();
+        path.extend(name.split("::"));
+        target.opaque.iter().any(|opaque| {
+            // The first segment is the crate.
+            let pattern = Vec::from_iter(opaque.pattern.split("::").skip(1));
+            (pattern.len() <= above || pattern.len() == path.len())
+                && (pattern.iter().zip(&path)).all(|(part, segment)| ["_", segment].contains(part))
+        })
+    })
+}
+
 /// The index of the brace that closes the first `{` of `name`.
 fn closing(name: &str) -> Option<usize> {
     let mut depth = 0usize;
@@ -511,6 +533,24 @@ mod tests {
         let before = entries.len();
         entries.retain(|entry| entry != key);
         assert_eq!(entries.len() + 1, before, "{key} is not in {list}");
+    }
+
+    #[test]
+    fn a_cut_point_names_the_functions_that_it_cuts() {
+        let cut = |pattern: &str, key: &str| {
+            let opaque = json!([{"pattern": pattern, "source": FILE, "reason": "A test."}]);
+            is_cut(&target(json!({"opaque": opaque})), key, &crate_inventory())
+        };
+        let [read, load, total] =
+            ["hardware::read", "load", "Table::total"].map(|name| format!("{FILE}#{name}"));
+        let pattern = "crate::registration::hardware::read";
+        assert!(cut(pattern, &read) && !cut(pattern, &load));
+        assert!(cut("crate::registration::_::read", &read));
+        // A pattern of the module of a file cuts what the file holds, and one
+        // of a type does not cut its methods.
+        assert!(cut("crate::registration", &load) && cut("crate::registration", &read));
+        assert!(!cut("crate::registration::Table", &total));
+        assert!(!cut("crate::names", &load));
     }
 
     #[test]
