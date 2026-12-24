@@ -17,9 +17,7 @@ number of a call:
 - `syscall_ok`: a call that is accepted reaches the operation of the row that the
   search finds for the version 1 and its number.
 
-The search of a row (`Table.row?`) and the list of unused registers
-(`Row.unused`) are unfolded here only. Mathlib is imported so that the gate
-counts the heartbeats of each theorem.
+Mathlib is imported so that the gate counts the heartbeats of each theorem.
 -/
 
 @[expose] public section
