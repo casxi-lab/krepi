@@ -348,12 +348,12 @@ generation of that slot, and a slot whose generation is exhausted is never
 taken again; its first capability goes to the slot of the caller's table
 that the caller names, and the result of a creation is only handles of the
 caller's own table. An endpoint or a notification whose last capability is
-deleted is released, its slot free at the next generation, so its pool
-returns to its counts of before. The criterion: the frozen vectors of slot
-reuse and of exhausted generations hold; a handle of a released object
-goes stale; and three rounds of creating endpoints and notifications and
-deleting their last capabilities leave the counts of the pools and the
-usages as at the start.
+deleted is released: its slot is free at the next generation, so its pool
+returns to its counts of before, or, at the last generation, its slot is
+retired. The criterion: the frozen vectors of slot reuse and of exhausted
+generations hold; a handle of a released object goes stale; and three
+rounds of creating endpoints and notifications and deleting their last
+capabilities leave the counts of the pools and the usages as at the start.
 
 - **Examples.** None: no feature document covers the component.
 - **Entry points.** `creation::create_endpoint`,

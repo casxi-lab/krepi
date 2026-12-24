@@ -1382,9 +1382,15 @@ head and the page pool of the VM component, the ASID, the address space
 and the lower tables of the address-space and page-tables components and
 the initial context of the context component, in `spawn_commit`, in
 `acknowledge` and in `boot_root`. They are carried by the proof of object
-lifetimes, waits and sequential composition, by release 0.2. The plans
-that the entries give are executed by `krepi_arch::mmu::apply` and
-`krepi_arch::frames::apply`, rows of the
+lifetimes, waits and sequential composition, by release 0.2. The directory
+that `spawn_begin` reads is an input of the specification, read-only after
+boot, and its code is covered by the obligations of the
+[address-space](../../memory/address-space/contract.md#open-obligations)
+component; `loader::validate`, which writes nothing, is covered by the
+planned target `loader` of the
+[dispatch](../../runtime-sdk/dispatch/contract.md#open-obligations)
+component. The plans that the entries give are executed by
+`krepi_arch::mmu::apply` and `krepi_arch::frames::apply`, rows of the
 [page-tables](../../memory/page-tables/contract.md#open-obligations) and
 [VM](../../memory/vm/contract.md#open-obligations) obligations, and the
 entries use the write-set buffer that the first composer of a write entry
