@@ -6,6 +6,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
+use std::iter::successors;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -371,7 +372,7 @@ enum Judged {
     Rejected,
     /// It survives: it was built and judged accepted, for the reason.
     Survived(String),
-    /// `cargo check` does not build it.
+    /// Cargo does not build it.
     Unbuildable,
     /// It was not translated, for the reason.
     Untranslated(String),
@@ -395,6 +396,10 @@ enum Ready {
 /// extraction that is not complete, unless one of its commands failed as a
 /// tool or met the budget, and generated files that cannot be installed
 /// leave the mutant untranslated.
+///
+/// The check is the `cargo build` that Charon runs itself: `cargo check`
+/// passes code that the compiler refuses only when it generates code, such
+/// as a constant index past the end of an array, and Charon then fails.
 fn prepare(
     gate: &Gate,
     target: &Target,
@@ -407,7 +412,8 @@ fn prepare(
     let (from, root) = (source.join(layout.kernel), work.join("source"));
     let package = root.join(layout.kernel);
     let rejected = |why: String| Ok(Ready::Told(Judged::Failed(Status::Rejected, why)));
-    let text = fs::read_to_string(from.join(mutation.file)).map_err(at(&from))?;
+    let original = from.join(mutation.file);
+    let text = fs::read_to_string(&original).map_err(at(&original))?;
     if text.matches(mutation.find).count() != 1 {
         return rejected(format!(
             "the pattern must occur exactly once in {}",
@@ -425,7 +431,7 @@ fn prepare(
     if check {
         let (target_dir, args) = (
             work.join("check"),
-            ["check", "--lib", "--locked", "--quiet"],
+            ["build", "--lib", "--locked", "--quiet"],
         );
         let args = Vec::from_iter(
             args.iter()
@@ -770,8 +776,10 @@ pub enum Category {
 }
 
 /// The list of survivors of a target, `<mutants>/<target>.json`, with the
-/// commit and the operators of its runs, the runs, their counts added up,
-/// their survivors and their untranslated mutants.
+/// commit and the operators of its runs, the inventory keys of the functions
+/// whose bodies they edited, the runs, their counts added up, their survivors
+/// and their untranslated mutants. A list written before the functions were
+/// recorded has none of them.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct List {
@@ -779,6 +787,8 @@ pub struct List {
     pub target: String,
     pub commit: String,
     pub operators: Vec<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub functions: Option<BTreeSet<String>>,
     pub runs: Vec<Run>,
     pub generated: usize,
     pub killed: usize,
@@ -830,6 +840,13 @@ impl Points {
             }
         }
     }
+
+    /// The points of the condition from `start` to `end`: `true` and `false`.
+    fn condition(&mut self, start: LineColumn, end: LineColumn) {
+        for to in [" true ", " false "] {
+            self.0.push((start, end, "condition", to.to_string()));
+        }
+    }
 }
 
 /// The span of the first token of a binary operator, and its text.
@@ -845,9 +862,11 @@ fn binary(op: &BinOp) -> Option<(Span, &'static str)> {
         BitXorAssign "^=" BitAndAssign "&=" BitOrAssign "|=" ShlAssign "<<=" ShrAssign ">>=")
 }
 
-/// The points of a function body: operators, integer literals, `if`
-/// conditions and integer methods, but not in patterns, types, attributes,
-/// macro calls, nested items, array lengths or generic arguments.
+/// The points of a function body: operators, integer literals, the
+/// conditions of `if` and of the guards of `match` arms, and integer methods,
+/// but not in patterns, types, attributes, macro calls, nested items, array
+/// lengths or generic arguments. The conditions of `while` stay, since a loop
+/// may then not end.
 impl<'ast> Visit<'ast> for Points {
     fn visit_expr_binary(&mut self, node: &'ast syn::ExprBinary) {
         if let Some((span, text)) = binary(&node.op) {
@@ -885,11 +904,8 @@ impl<'ast> Visit<'ast> for Points {
     }
     fn visit_expr_if(&mut self, node: &'ast syn::ExprIf) {
         if !matches!(*node.cond, Expr::Let(_)) {
-            let start = node.if_token.span.end();
             let end = node.then_branch.brace_token.span.open().start();
-            for to in [" true ", " false "] {
-                self.0.push((start, end, "condition", to.to_string()));
-            }
+            self.condition(node.if_token.span.end(), end);
         }
         visit::visit_expr_if(self, node);
     }
@@ -899,6 +915,17 @@ impl<'ast> Visit<'ast> for Points {
     }
     fn visit_expr_repeat(&mut self, node: &'ast syn::ExprRepeat) {
         self.visit_expr(&node.expr);
+    }
+    fn visit_arm(&mut self, node: &'ast syn::Arm) {
+        // syn reads the guard of an arm as the outermost part of its pattern.
+        if let syn::Pat::Guard(pat) = &node.pat {
+            if !matches!(*pat.guard, Expr::Let(_)) {
+                let end = node.fat_arrow_token.spans[0].start();
+                self.condition(pat.if_token.span.end(), end);
+            }
+            self.visit_expr(&pat.guard);
+        }
+        self.visit_expr(&node.body);
     }
     fn visit_pat(&mut self, _: &'ast syn::Pat) {}
     fn visit_type(&mut self, _: &'ast syn::Type) {}
@@ -976,9 +1003,13 @@ fn offset(text: &str, starts: &[usize], at: LineColumn) -> Option<usize> {
     Some(text.len() - line.len() + columns.into_iter().nth(at.column)?)
 }
 
-/// The shortest text of `text` that holds the bytes from `start` to `end`,
-/// lies within their lines, does not cut a word and occurs once, by its
-/// start and end.
+/// The most lines that the text of a point takes beyond its own.
+const LINES: usize = 8;
+
+/// The text of `text` that holds the bytes from `start` to `end` and occurs
+/// once, by its start and end: the shortest within their lines that does not
+/// cut a word, or else those lines with the fewest more, at most [`LINES`],
+/// rather below than above.
 fn unique(text: &str, start: usize, end: usize) -> Option<(usize, usize)> {
     let first = text[..start].rfind('\n').map_or(0, |at| at + 1);
     let last = text[end..].find('\n').map_or(text.len(), |at| end + at);
@@ -987,39 +1018,56 @@ fn unique(text: &str, start: usize, end: usize) -> Option<(usize, usize)> {
         let (before, after) = (text[..at].chars().next_back(), text[at..].chars().next());
         !(before.is_some_and(word) && after.is_some_and(word))
     };
+    let once = |window: &str| text.find(window) == text.rfind(window);
     for length in (end - start)..=(last - first) {
         for from in first.max(end.saturating_sub(length))..=start.min(last - length) {
             let (to, ok) = (
                 from + length,
                 text.is_char_boundary(from) && text.is_char_boundary(from + length),
             );
-            let once = |window: &str| text.find(window) == text.rfind(window);
             if ok && cuts(from) && cuts(to) && once(&text[from..to]) {
                 return Some((from, to));
             }
         }
     }
-    None
+    // The starts of the first line and of those above it, and the ends of the
+    // last line and of those below it.
+    let starts = successors(Some(first), |at| {
+        Some(text[..at.checked_sub(1)?].rfind('\n').map_or(0, |n| n + 1))
+    });
+    let ends = successors(Some(last), |at| {
+        let next = text.get(at + 1..)?;
+        Some(next.find('\n').map_or(text.len(), |n| at + 1 + n))
+    });
+    let (starts, ends) = (
+        Vec::from_iter(starts.take(LINES + 1)),
+        Vec::from_iter(ends.take(LINES + 1)),
+    );
+    let windows = (1..=LINES).flat_map(|more| (0..=more).map(move |up| (up, more - up)));
+    let mut windows = windows.filter_map(|(up, down)| Some((*starts.get(up)?, *ends.get(down)?)));
+    windows.find(|(from, to)| once(&text[*from..*to]))
 }
 
-/// The source mutants of `target` with `operators` in the files that `read`
-/// gives by their paths, by the path of their file and then by the line and
-/// column of their point, of class `no-theorem` in a function of `unclosed`
-/// and without a class otherwise, and the number of points without a text
-/// that occurs once in their file.
+/// The source mutants of the functions of `proves` of `target` with
+/// `operators` in the files that `read` gives by their paths, by the path of
+/// their file and then by the line and column of their point, the number of
+/// points without a text that occurs once in their file, and the inventory
+/// keys of the functions whose bodies it found. No theorem of the target is
+/// about a function of `unclosed`, so no mutant of one could be killed.
 pub fn generate(
     read: &dyn Fn(&str) -> Option<String>,
     target: &Target,
     operators: &[String],
-) -> Result<(Vec<Survivor>, usize), String> {
+) -> Result<(Vec<Survivor>, usize, BTreeSet<String>), String> {
     let mut files: BTreeMap<&str, BTreeSet<&str>> = BTreeMap::new();
-    for key in target.proves.iter().chain(&target.unclosed) {
+    for key in &target.proves {
         let (file, name) = key
             .split_once('#')
             .ok_or(format!("{key}: not an inventory key"))?;
         files.entry(file).or_default().insert(name);
     }
     let (mut mutants, mut not_unique, mut seen) = (Vec::new(), 0, BTreeSet::new());
+    let mut functions = BTreeSet::new();
     for (file, names) in files {
         let text = read(file).ok_or(format!("{file} cannot be read"))?;
         let text = text.as_str();
@@ -1035,6 +1083,8 @@ pub fn generate(
             .iter()
             .filter(|(name, _)| names.contains(name.as_str()))
         {
+            let function = format!("{file}#{name}");
+            functions.insert(function.clone());
             let mut points = Points::default();
             points.visit_block(body);
             points.0.sort_by_key(|(start, ..)| *start);
@@ -1053,24 +1103,22 @@ pub fn generate(
                     &text[left..right],
                     [&text[left..from], &to, &text[until..right]].concat(),
                 );
-                let function = format!("{file}#{name}");
-                let class = target.unclosed.contains(&function);
                 if seen.insert((file, find.to_string(), replace.clone())) {
                     mutants.push(Survivor {
                         point: format!("{file}:{}:{}", start.line, start.column + 1),
                         operator: operator.to_string(),
                         find: find.to_string(),
                         replace,
-                        function,
+                        function: function.clone(),
                         receipt_sha256: String::new(),
-                        class: class.then_some(Category::NoTheorem),
+                        class: None,
                         reason: None,
                     });
                 }
             }
         }
     }
-    Ok((mutants, not_unique))
+    Ok((mutants, not_unique, functions))
 }
 
 /// Generates the source mutants of `target` that `mutants` selects from the
@@ -1098,7 +1146,7 @@ fn generated(
     }
     let source = gate.source();
     let read = |file: &str| fs::read_to_string(source.join(file)).ok();
-    let (points, not_unique) = generate(&read, target, &mutants.operators)?;
+    let (points, not_unique, functions) = generate(&read, target, &mutants.operators)?;
     let range = interval(points.len(), mutants.part);
     let not_unique = not_unique * usize::from(mutants.part.is_none_or(|(i, _)| i == 1));
     let points = (points.into_iter().enumerate()).skip(range.start);
@@ -1109,6 +1157,7 @@ fn generated(
         schema,
         target: target_name,
         operators,
+        functions: Some(functions),
         generated,
         not_unique,
         ..List::default()
@@ -1361,6 +1410,28 @@ pub fn list_problems(
         }
     }
     (problems, uncovered)
+}
+
+/// What the lists of survivors in `tree` leave open about the `proves` of
+/// their `targets`, one line for each such target, which is no problem: the
+/// functions that a list did not try, or that it does not record them, as a
+/// list written before they were recorded.
+pub fn untried(tree: &Tree, layout: &Layout, targets: &[Target]) -> Vec<String> {
+    let left = |target: &Target| {
+        let name = &target.name;
+        let text = tree.text(&list_path(layout, name))?;
+        let list: List = serde_json::from_str(text).ok()?;
+        let Some(tried) = list.functions else {
+            return Some(format!(
+                "the list of {name} does not record which functions it tried"
+            ));
+        };
+        let keys = target.proves.iter().filter(|key| !tried.contains(*key));
+        let keys = Vec::from_iter(keys.map(String::as_str)).join(", ");
+        let left = format!("functions of proves that the list of {name} did not try: {keys}");
+        (!keys.is_empty()).then_some(left)
+    };
+    targets.iter().filter_map(left).collect()
 }
 
 /// The command line of `cargo xtask formal mutants`, with the text `about`.
@@ -1967,8 +2038,9 @@ mod tests {
         assert_eq!(write(&done, &receipt), ExitCode::FAILURE);
         assert!(!path.exists());
         // A source mutant of `f`, which the target proves, Aeneas translates
-        // and Cargo checks, whose build writes the build of the target that
-        // seeded it, makes the target a tool failure.
+        // and Cargo builds, whose build writes the build of the target that
+        // seeded it, makes the target a tool failure. It writes there only
+        // when its own stage starts with what the build of the target left.
         let mut registry: serde_json::Value = serde_json::from_str(&two_targets(1_800, 1)).unwrap();
         registry[0]["proves"] = serde_json::json!(["kernel/src/lib.rs#f"]);
         let source = "#![no_std]\npub fn f() -> u32 {\n    1\n}\n";
@@ -1987,12 +2059,13 @@ mod tests {
         }
         let cargo = "artifacts/formal/tools/cargo/bin/cargo";
         let real = fs::read_to_string(fixture.root().join(cargo)).expect("the Cargo stand-in");
-        let checks = real.replacen("\n", "\n[ \"$1\" = check ] && exit 0\n", 1);
+        let checks = real.replacen("\n", "\n[ \"$1\" = build ] && exit 0\n", 1);
         fixture.write(cargo, &checks);
         fixture.chmod(cargo, 0o755);
         let seed = "${PWD%/mutants/*}/targets/t/stage/verification/.lake/build";
-        let script =
-            format!("case $PWD in */mutants/*) : > {seed}/x ;; *) mkdir -p {BUILD} ;; esac");
+        let script = format!(
+            "case $PWD in */mutants/*) if [ -e {BUILD}/seeded ]; then : > {seed}/x; fi ;; *) mkdir -p {BUILD} && : > {BUILD}/seeded ;; esac"
+        );
         fixture::lake_script(&fixture, "+Krepi", &script);
         let run = generating_run(&fixture, &["t"], operators.clone());
         let done = gate(&fixture, &["t"], run);
@@ -2025,13 +2098,16 @@ mod tests {
     #[test]
     fn a_part_of_the_source_mutants_runs_its_interval_of_those_of_its_operator() {
         // Three mutants of `literal` in `f`, which the target proves, and which
-        // `cargo check` does not build, and two points of it without a text
-        // that occurs once.
+        // Cargo does not build, and two points of it without a text that
+        // occurs once, each in the middle of the same lines.
         let fixture = with_targets("generated-parts", &two_targets(1_800, 1));
         let mut registry: serde_json::Value = serde_json::from_str(&two_targets(1_800, 1)).unwrap();
         registry[0]["proves"] = serde_json::json!(["kernel/src/lib.rs#f"]);
-        let source = "#![no_std]\npub fn f() -> u32 {\n    let a = 6;\n    let a = 6;\n    a + 7 + 8 + 9\n}\n";
-        fixture.write("kernel/src/lib.rs", source);
+        let same = "    let b = a;\n".repeat(LINES);
+        let same = format!("{same}    let a = 6;\n{same}").repeat(2);
+        let source =
+            format!("#![no_std]\npub fn f(a: u32) -> u32 {{\n{same}    a + 7 + 8 + 9\n}}\n");
+        fixture.write("kernel/src/lib.rs", &source);
         register(&fixture, &registry.to_string());
         let shape = fixture.root().join("artifacts/shapes/t");
         fixture.write(
@@ -2050,7 +2126,7 @@ mod tests {
         let real = fs::read_to_string(fixture.root().join(cargo)).expect("the Cargo stand-in");
         fixture.write(
             cargo,
-            &real.replacen("\n", "\n[ \"$1\" = check ] && exit 1\n", 1),
+            &real.replacen("\n", "\n[ \"$1\" = build ] && exit 1\n", 1),
         );
         fixture.chmod(cargo, 0o755);
         // The whole operator, its two parts, of 1 and 2 mutants, and the first
@@ -2121,13 +2197,17 @@ mod tests {
     /// Cargo checks and Aeneas translates, with [`generated_log`] in the
     /// directory of the Lake stand-in and `build` as the script of the builds.
     fn literal_fixture(label: &str, build: &str) -> Fixture {
+        literals(label, "6 + 7", build)
+    }
+
+    /// [`literal_fixture`] whose `f` is the expression `sum`, with a mutant
+    /// for each literal of it.
+    fn literals(label: &str, sum: &str, build: &str) -> Fixture {
         let fixture = with_targets(label, &two_targets(1_800, 1));
         let mut registry: serde_json::Value = serde_json::from_str(&two_targets(1_800, 1)).unwrap();
         registry[0]["proves"] = serde_json::json!(["kernel/src/lib.rs#f"]);
-        fixture.write(
-            "kernel/src/lib.rs",
-            "#![no_std]\npub fn f() -> u32 {\n    6 + 7\n}\n",
-        );
+        let source = format!("#![no_std]\npub fn f() -> u32 {{\n    {sum}\n}}\n");
+        fixture.write("kernel/src/lib.rs", &source);
         register(&fixture, &registry.to_string());
         let shape = fixture.root().join("artifacts/shapes/t");
         let from = shape.to_str().expect("UTF-8");
@@ -2142,7 +2222,7 @@ mod tests {
         }
         let cargo = "artifacts/formal/tools/cargo/bin/cargo";
         let real = fs::read_to_string(fixture.root().join(cargo)).expect("the Cargo stand-in");
-        let checks = real.replacen("\n", "\n[ \"$1\" = check ] && exit 0\n", 1);
+        let checks = real.replacen("\n", "\n[ \"$1\" = build ] && exit 0\n", 1);
         fixture.write(cargo, &checks);
         fixture.chmod(cargo, 0o755);
         fixture.write("artifacts/lake/generated.log", &generated_log());
@@ -2198,6 +2278,8 @@ mod tests {
             list.unbuildable,
         );
         assert_eq!(counts, (2, 1, 0, 0));
+        let functions = BTreeSet::from(["kernel/src/lib.rs#f".to_string()]);
+        assert_eq!(list.functions, Some(functions));
         let receipt = Some(sha256(&fs::read(done.run.receipt()).expect("the receipt")));
         let (point, operator) = ("kernel/src/lib.rs:3:5".to_string(), "literal".to_string());
         let (find, replace, reason) = ("6".to_string(), "7".to_string(), reason.to_string());
@@ -2239,6 +2321,71 @@ mod tests {
     }
 
     #[test]
+    fn a_source_mutant_that_only_code_generation_refuses_does_not_build() {
+        // `cargo check` passes the first mutant, whose constant index is past
+        // the end of its array, and `cargo build` refuses it.
+        let fixture = literal_fixture("unbuildable", &rejecting());
+        let cargo = "artifacts/formal/tools/cargo/bin/cargo";
+        let stand_in = fs::read_to_string(fixture.root().join(cargo)).expect("the Cargo stand-in");
+        let with = |build: &str| {
+            let script = format!(
+                "\ncase \"$1 $PWD\" in check*) exit 0 ;; build*/mutants/t/0/*) {build} ;; esac\n"
+            );
+            fixture.write(cargo, &stand_in.replacen('\n', &script, 1));
+            fixture.chmod(cargo, 0o755);
+            literal_run(&fixture)
+        };
+        let done = with("echo 'error: this operation will panic at runtime' >&2; exit 101");
+        assert_eq!(done.receipt.status, Status::Scoped, "{:?}", done.failures());
+        let list = written(&fixture, &done).expect("a list");
+        assert_eq!(
+            (list.unbuildable, list.killed, list.untranslated),
+            (1, 1, vec![])
+        );
+        let commands = fixture::commands(&done, "mutants/t");
+        let first = commands.iter().filter(|c| c.cwd.contains("/mutants/t/0/"));
+        let first = Vec::from_iter(first.map(|c| (c.site, c.argv[1..].join(" "))));
+        let build = "build --lib --locked --quiet --target aarch64-unknown-none".to_string();
+        assert_eq!(first, [(Site::CargoCheck, build)]);
+        // A compiler that a signal ended tells nothing about the mutant.
+        let done = with(
+            "echo \"process didn't exit successfully: (signal: 9, SIGKILL: kill)\" >&2; exit 101",
+        );
+        assert_eq!(fixture::status(&done, "mutants/t").0, Status::ToolFailure);
+        assert!(written(&fixture, &done).is_none());
+    }
+
+    #[test]
+    fn an_aeneas_that_writes_no_translation_leaves_no_untranslated_mutant() {
+        // The Aeneas of the first mutant ends well without a file: it failed
+        // as a tool, and what it did not write says nothing about the mutant.
+        let fixture = literal_fixture("untranslated-nothing", &rejecting());
+        let bin = fixture.root().join("artifacts/formal/tools/bin");
+        fs::rename(bin.join("aeneas"), bin.join("aeneas-stand-in")).expect("rename");
+        let first = |script: &str| {
+            let stand_in = "exec \"$(dirname \"$0\")/aeneas-stand-in\" \"$@\"\n";
+            let first = format!("case $PWD in */mutants/t/0/*) {script} ;; esac\n");
+            fixture.tool("aeneas", &(first + stand_in));
+        };
+        first("exit 0");
+        let done = literal_run(&fixture);
+        assert_eq!(fixture::status(&done, "mutants/t").0, Status::ToolFailure);
+        let record = done.receipt.source_mutants.expect("a record");
+        assert_eq!(record.untranslated, []);
+        // One that writes its `translation.json` and no Lean file ran, and
+        // left the mutant untranslated.
+        first(
+            r#"for a in "$@"; do
+                 [ "$d" = -dest ] && mkdir -p "$a" &&
+                   echo '{"functions": [], "types": []}' > "$a/translation.json"
+                 d=$a
+               done
+               exit 0"#,
+        );
+        first_untranslated(&fixture, "extraction: not complete: ");
+    }
+
+    #[test]
     fn a_tool_failure_of_another_mutant_does_not_force_this_one() {
         // The Charon of the first mutant fails once that of the second was
         // killed and its work directory removed.
@@ -2260,11 +2407,11 @@ mod tests {
     #[test]
     fn an_extraction_that_meets_the_budget_is_no_untranslated_mutant() {
         let fixture = literal_fixture("untranslated-budget", &rejecting());
-        let sleeping = "case $PWD in */mutants/*) exec sleep 5 ;; esac\n";
+        let sleeping = "case $PWD in */mutants/*) exec sleep 30 ;; esac\n";
         fixture.tool("charon", &(sleeping.to_string() + fixture::CHARON));
         let operators = Some(vec!["literal".to_string()]);
         let mut phases = generating_run(&fixture, &["t"], operators);
-        let (duration, by) = (Duration::from_millis(500), LimitBy::Target);
+        let (duration, by) = (Duration::from_secs(1), LimitBy::Target);
         let limited = run::tests::phase("limited", run::tests::LONG, &[], move |run| {
             run.overrides = Some((Site::Charon, Limit { duration, by }, "charon".to_string()));
             Ok(())
@@ -2316,6 +2463,29 @@ mod tests {
         let over =
             "the run r has 2 untranslated mutants, more than the 1 that 3 generated mutants allow";
         assert_eq!(problems, [over]);
+    }
+
+    #[test]
+    fn the_untranslated_mutants_over_the_cap_are_named_before_those_that_tell_nothing() {
+        // Three mutants: the generated definitions of the first two do not
+        // build, and the Lean of the third ends with a status of its own.
+        let ends = "echo 'error: Lean exited with code 3'; exit 1";
+        let script = format!(
+            "case $PWD in */mutants/t/2/*) {ends} ;; \
+             */mutants/*) cat \"$lake/generated.log\"; exit 1 ;; esac\n"
+        );
+        let fixture = literals("untranslated-order", "6 + 7 + 8", &script);
+        let done = literal_run(&fixture);
+        let (status, reason) = fixture::status(&done, "mutants/t");
+        let at = |column| format!("kernel/src/lib.rs:3:{column}: {UNTRANSLATED}");
+        let over = "2 untranslated mutants, more than the 1 that 3 generated mutants allow";
+        let nothing = "1 mutants tell nothing: kernel/src/lib.rs:3:13: inconclusive, ";
+        let expected = format!("{over}: {}; {}; {nothing}", at(5), at(9));
+        assert_eq!(status, Status::Rejected);
+        assert!(
+            reason.is_some_and(|reason| reason.starts_with(&expected)),
+            "{reason:?}"
+        );
     }
 
     #[test]
@@ -2450,7 +2620,11 @@ mod tests { fn t() { let _ = 1 + 1; } }
             .targets
             .remove(0);
         let read = |file: &str| tree.text(file).map(str::to_string);
-        generate(&read, &target, &names(operators)).expect("mutants")
+        let (mutants, missing, functions) =
+            generate(&read, &target, &names(operators)).expect("mutants");
+        let proved = target.proves.iter().cloned();
+        assert_eq!(functions, BTreeSet::from_iter(proved));
+        (mutants, missing)
     }
 
     /// The source that `mutant` gives.
@@ -2515,18 +2689,45 @@ mod tests { fn t() { let _ = 1 + 1; } }
         );
         let (some, _) = generated_from(&["kernel/src/lib.rs#Table::charge"], &["method"]);
         assert_eq!(some.len(), 2);
-        // The mutants of a proved function have no class, and those of an
-        // unclosed one no theorem.
+        // An unclosed function, which no theorem of the target is about, has
+        // none.
         assert!(mutants.iter().all(|m| m.class.is_none()));
-        let (unclosed, _) = generated_in("unclosed", &["kernel/src/lib.rs#other"], &["equality"]);
-        assert_eq!(
-            Vec::from_iter(unclosed.iter().map(|m| m.class)),
-            [Some(Category::NoTheorem)]
-        );
+        let unclosed = generated_in("unclosed", &["kernel/src/lib.rs#other"], &["equality"]);
+        assert_eq!(unclosed, (vec![], 0));
     }
 
     #[test]
-    fn a_point_takes_the_shortest_text_that_occurs_once_or_none() {
+    fn the_guard_of_a_match_arm_is_edited_and_its_pattern_is_not() {
+        let source = "pub fn f(x: Option<u32>) -> u32 {\n    match x {\n        \
+                      Some(n) if n > 5 => n,\n        Some(3) => 1,\n        \
+                      Some(n) if let Some(m) = n.checked_sub(7) => m,\n        _ => 0,\n    }\n}\n";
+        let registry = serde_json::json!({"schema": 3, "specifications": [],
+            "targets": [{"name": "t", "proves": [format!("{FILE}#f")]}]});
+        let target = registry::parse(&registry.to_string()).expect("a registry");
+        let operators = Vec::from_iter(OPERATORS.split(' ').map(String::from));
+        let read = |_: &str| Some(source.to_string());
+        let generated = generate(&read, &target.targets[0], &operators);
+        let (mutants, missing, _) = generated.expect("mutants");
+        let applied = mutants
+            .iter()
+            .map(|m| source.replacen(&m.find, &m.replace, 1));
+        let expected = [
+            ("if n > 5 =>", "if true =>"),
+            ("if n > 5 =>", "if false =>"),
+            ("n > 5", "n >= 5"),
+            ("n > 5", "n > 6"),
+            ("=> 1", "=> 0"),
+            ("checked_sub", "checked_add"),
+            ("(7)", "(8)"),
+            ("=> 0", "=> 1"),
+        ];
+        let expected = expected.map(|(from, to)| source.replacen(from, to, 1));
+        assert_eq!(Vec::from_iter(applied), expected);
+        assert_eq!(missing, 0);
+    }
+
+    #[test]
+    fn a_point_takes_the_shortest_text_that_occurs_once_or_whole_lines_or_none() {
         let keys = [
             "kernel/src/lib.rs#plain",
             "kernel/src/lib.rs#other",
@@ -2538,18 +2739,59 @@ mod tests { fn t() { let _ = 1 + 1; } }
                 .iter()
                 .map(|m| (m.find.as_str(), m.replace.as_str())),
         );
-        // `x == 4` occurs twice, and the two lines of `twice` are the same;
-        // in the order of their places, `>>` before the `!=` that holds it.
+        // `x == 4` occurs twice, and the two lines of `twice` are the same,
+        // so that each takes the next line too; in the order of their places,
+        // `>>` before the `!=` that holds it.
+        let line = "    let y = x + 1;";
+        let (two, next) = (format!("{line}\n{line}"), format!("{line}\n    y"));
+        let minus = |text: &str| text.replacen('+', "-", 1);
+        let (first, second) = (minus(&two), minus(&next));
         let expected = [
             ("== 4 |", "!= 4 |"),
             (">>", "<<"),
             ("!=", "=="),
             ("== 4 }", "!= 4 }"),
+            (&two, &first),
+            (&next, &second),
         ];
         assert_eq!(edits, expected);
-        assert_eq!(missing, 2);
+        assert_eq!(missing, 0);
         assert_eq!(unique("ab ab abc", 6, 7), Some((6, 9)));
-        assert_eq!(unique("ab\nab", 3, 4), None);
+        assert_eq!(unique("ab\nab", 3, 4), Some((0, 5)));
+        // Below before above, and no more than `LINES` lines.
+        assert_eq!(unique("c\nab\nab\nd", 2, 3), Some((2, 7)));
+        let block = "x\n".repeat(LINES) + "ab\n" + &"x\n".repeat(LINES);
+        let at = block.find('a').expect("the point");
+        assert_eq!(unique(&block.repeat(2), at, at + 1), None);
+        let once = block.clone() + "y\n" + &block;
+        assert_eq!(unique(&once, at, at + 1), None);
+    }
+
+    #[test]
+    fn a_function_of_proves_that_a_list_did_not_try_is_named() {
+        let registry = r#"{"schema": 3, "specifications": [],
+            "targets": [{"name": "t", "proves": ["a.rs#f", "a.rs#g"], "unclosed": ["a.rs#h"]}]}"#;
+        let targets = registry::parse(registry).expect("a registry").targets;
+        let untried = |functions: Option<&[&str]>| {
+            let text = list("t", Some(Category::NoTheorem), Some("No theorem."));
+            let mut list: List = serde_json::from_str(&text).expect("a list");
+            list.survivors[0].function = "a.rs#h".into();
+            let functions = functions.map(|keys| keys.iter().map(|key| key.to_string()));
+            list.functions = functions.map(BTreeSet::from_iter);
+            let text = serde_json::to_string(&list).expect("JSON");
+            assert_eq!(text.contains("functions"), list.functions.is_some());
+            let tree = Tree::from_files(&[("verification/mutants/t.json", &text)]);
+            // Neither is a problem, nor is a survivor of an unclosed function.
+            let (problems, _) = list_problems(&tree, &Layout::PRODUCTION, &targets);
+            assert_eq!(problems, Vec::<String>::new());
+            super::untried(&tree, &Layout::PRODUCTION, &targets)
+        };
+        let named = "functions of proves that the list of t did not try: a.rs#g";
+        assert_eq!(untried(Some(&["a.rs#f"])), [named]);
+        assert_eq!(untried(Some(&["a.rs#f", "a.rs#g"])), Vec::<String>::new());
+        // A list of before the functions were recorded.
+        let silent = "the list of t does not record which functions it tried";
+        assert_eq!(untried(None), [silent]);
     }
 
     /// A run `run` of a list of survivors, of the CI run `run_id`, with
@@ -2938,7 +3180,7 @@ mod tests { fn t() { let _ = 1 + 1; } }
         let source = "pub fn f(a: u32, b: u32) -> u32 {\n    a * b + a - b\n}\n";
         let read = |_: &str| Some(source.to_string());
         let generated = generate(&read, &target.targets[0], &names(&["arithmetic"]));
-        let (mutants, _) = generated.expect("mutants");
+        let (mutants, ..) = generated.expect("mutants");
         let points = Vec::from_iter(mutants.iter().map(|m| m.point.as_str()));
         let places = ["2:7", "2:11", "2:15"].map(|at| format!("{FILE}:{at}"));
         assert_eq!(points, places);

@@ -488,7 +488,10 @@ pub fn check(tree: &Tree, roots: &[(String, bool)], layout: &Layout) -> (String,
     }
     let (files, functions) = (inventory.reached.len(), inventory.functions.len());
     let (derived, open) = (inventory.derived.len(), obligations.len());
-    let mut read = format!("{files} files, {functions} functions, {derived} derived, {open} open");
+    let mut read = unclosed(&targets, &inventory);
+    read.push_str(&format!(
+        "{files} files, {functions} functions, {derived} derived, {open} open"
+    ));
     if !uncovered.is_empty() {
         let uncovered = Vec::from_iter(uncovered).join(", ");
         read.push_str(&format!(
@@ -499,7 +502,32 @@ pub fn check(tree: &Tree, roots: &[(String, bool)], layout: &Layout) -> (String,
         let missing = missing.join(", ");
         read.push_str(&format!("; the shard plan has no entry for {missing}"));
     }
+    for left in mutants::untried(tree, layout, &targets) {
+        read.push_str(&format!("; {left}"));
+    }
     (read, problems)
+}
+
+/// A line for each formal target of `targets` with functions in `unclosed`:
+/// those whose bodies it translates and those that it cuts, about none of
+/// which it has a theorem.
+fn unclosed(targets: &[Target], inventory: &Inventory) -> String {
+    let formal = |target: &&Target| target.state == registry::State::Formal;
+    let line = |target: &Target| {
+        let cut = |key: &&String| classify::is_cut(target, key, inventory);
+        let (cut, translated): (Vec<_>, Vec<_>) = target.unclosed.iter().partition(cut);
+        let listed = [("translated", translated), ("cut", cut)].into_iter();
+        let listed = listed
+            .filter(|(_, keys)| !keys.is_empty())
+            .map(|(how, keys)| {
+                let keys = Vec::from_iter(keys.into_iter().map(String::as_str));
+                format!("{how}: {}", keys.join(", "))
+            });
+        let listed = Vec::from_iter(listed).join("; ");
+        format!("target {} has no theorem about: {listed}\n", target.name)
+    };
+    let left = targets.iter().filter(formal);
+    left.filter(|t| !t.unclosed.is_empty()).map(line).collect()
 }
 
 /// The command line of `cargo xtask formal check`, with the text `about`.
@@ -1492,6 +1520,28 @@ fn merge(a: &Set, b: &Set) -> Set { a.union(b) }
     }
 
     #[test]
+    fn the_report_names_what_the_formal_targets_leave_without_a_theorem() {
+        let lib = (LIB, "pub fn f() {}\npub fn g() {}\npub mod m;\n");
+        let m = ("kernel/demo/src/m.rs", "pub fn h() {}\n");
+        let report = |state: &str| {
+            let target = json!({"name": "a", "state": state, "proves": [format!("{LIB}#f")],
+                "unclosed": [format!("{LIB}#g"), "kernel/demo/src/m.rs#h"],
+                "opaque": [{"pattern": "crate::m::h", "source": "src/m.rs", "reason": "A test."}]});
+            let targets = json!({"schema": 3, "targets": [target]}).to_string();
+            check(
+                &tree(&[lib, m, (LAYOUT.registry, &targets)]),
+                &roots(&[]),
+                &LAYOUT,
+            )
+            .0
+        };
+        let named = "target a has no theorem about: translated: kernel/demo/src/lib.rs#g; \
+                     cut: kernel/demo/src/m.rs#h\n2 files, 3 functions";
+        assert!(report("formal").starts_with(named), "{}", report("formal"));
+        assert!(report("planned").starts_with("2 files, 3 functions"));
+    }
+
+    #[test]
     fn the_lists_of_survivors_fail_the_check_and_name_what_no_theorem_covers() {
         let lib = (LIB, "pub fn f() {}\npub fn g() {}\n");
         let targets = r#"{"schema": 3, "targets": [{"name": "a", "state": "planned",
@@ -1532,15 +1582,15 @@ fn merge(a: &Set, b: &Set) -> Set { a.union(b) }
         let (read, problems) = checked(vec![survivor("f", None)]);
         let no_class = format!("{path}: the survivor at {LIB}:1:1 has no class");
         assert_eq!(problems, [no_class]);
-        assert_eq!(read, "1 files, 2 functions, 0 derived, 0 open");
+        let untried = "the list of a does not record which functions it tried";
+        let counts = "1 files, 2 functions, 0 derived, 0 open";
+        assert_eq!(read, format!("{counts}; {untried}"));
         let no_theorem = Some(mutants::Category::NoTheorem);
         let (read, problems) = checked(vec![survivor("f", no_theorem), survivor("g", no_theorem)]);
         assert_eq!(problems, Vec::<String>::new());
         assert_eq!(
             read,
-            format!(
-                "1 files, 2 functions, 0 derived, 0 open; survivors that no theorem covers in {LIB}#f, {LIB}#g"
-            )
+            format!("{counts}; survivors that no theorem covers in {LIB}#f, {LIB}#g; {untried}")
         );
     }
 

@@ -1350,6 +1350,20 @@ fn the_source_mutants_of_a_manual_run_follow_its_qualification_job() {
         outputs.contains(r#""args":"--operator ordering --operator equality""#),
         "{outputs}"
     );
+    // As many items as may name one target.
+    let twelve = "a:condition@1/4 a:condition@2/4 a:condition@3/4 a:condition@4/4 a:literal@1/3 \
+                  a:literal@2/3 a:literal@3/3 a:ordering@1/2 a:ordering@2/2 a:arithmetic \
+                  a:logical+negation a:equality+bitwise+method";
+    let (code, stderr, outputs) = limits_step(registry, "workflow_dispatch", twelve);
+    assert_eq!(code, Some(0), "{stderr}");
+    let line = (outputs.lines()).find_map(|line| line.strip_prefix("mutants="));
+    let rows: Vec<serde_json::Value> =
+        serde_json::from_str(line.expect("the output")).expect("JSON");
+    let keys = Vec::from_iter(
+        rows.iter()
+            .map(|row| row["key"].as_str().unwrap_or_default()),
+    );
+    assert_eq!(keys, Vec::from_iter((1..=12).map(|n| format!("a-{n}"))));
     // No job of source mutants on another event, or without an item.
     for (event, input) in [
         ("workflow_dispatch", ""),
@@ -1377,7 +1391,10 @@ fn the_source_mutants_of_a_manual_run_follow_its_qualification_job() {
         ("a@1/2", "is not <target>"),
         ("A", "is not <target>"),
         ("a:literal;id", "is not <target>"),
-        ("a a a a a", "more than 4 items name the target a"),
+        (
+            "a a a a a a a a a a a a a",
+            "more than 12 items name the target a",
+        ),
     ] {
         let (code, stderr, _) = limits_step(registry, "workflow_dispatch", input);
         assert_eq!(code, Some(1), "{input}");

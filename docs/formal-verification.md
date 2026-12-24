@@ -2629,7 +2629,7 @@ statement about the code. The conventions:
 | Exited with a status above 128 | All | `TOOL_FAILURE` |
 | `lake build` prints `error: Lean exited with code N` with `N` above 128 | The four builds | `TOOL_FAILURE` |
 | Charon exits with 255 | Charon | `TOOL_FAILURE` |
-| Cargo reports a process ended by a signal, as in `(signal: 9, SIGKILL: kill)` | Charon | `TOOL_FAILURE` |
+| Cargo reports a process ended by a signal, as in `(signal: 9, SIGKILL: kill)` | Charon, the `cargo build` of a source mutant | `TOOL_FAILURE` |
 | Could not start or could not keep its output | All | `TOOL_FAILURE` |
 | Ended by itself, and an output file that the gate reads, `translation.json` or a generated Lean file, cannot be read or is not what the tool writes, or `translation.json` is missing after an exit with 0 | Aeneas | `TOOL_FAILURE` |
 | The base build fails with errors in krepi's own modules | The base build | `PROOF_FAILURE` |
@@ -2651,7 +2651,7 @@ the target builds of the [targets](#proof-targets) and their
 [mutants](#mutants), whose audits are axiom audits, the declaration ranges
 of a target, `lake env lean Ranges.lean` with a cap of 1,800 s, the terms
 of its [premises](#premises), `lake env lean --run PremiseTerms.lean` with the
-same cap, the `cargo check` of a source mutant, with a cap of 1,800 s, and the
+same cap, the `cargo build` of a source mutant, with a cap of 1,800 s, and the
 comparator of the [comparator](#comparator) part.
 
 krepi's own modules, in the rows of the base build, are every module below
@@ -3108,7 +3108,7 @@ mutants of one operator, with `1 <= i <= k <= 4`
 on an item of another form, a target that is not a formal target of the
 registry, a word that is not an operator of
 `cargo xtask formal mutants`, an interval of more than one operator or
-with `i` more than `k`, and a fifth item of one target; then the
+with `i` more than `k`, and a thirteenth item of one target; then the
 qualification job, the lanes, the parts and the jobs of `formal mutants`
 do not run, and the verdicts fail. On every other event the jobs of
 `formal mutants` do not run. The
@@ -3724,7 +3724,8 @@ For each mutant:
    its commands failed as a tool or met the budget, and generated files
    that cannot be installed leave the mutant untranslated
    ([judging the build of a mutant](#judging-the-build-of-a-mutant)), as
-   does Rust that does not compile, since no `cargo check` runs;
+   does Rust that does not compile, since Cargo does not build the copy
+   first;
 5. the build directory of the stage of the target, `.lake/build` below its
    Lake project, is copied into the new stage: Lake replays a module whose
    source and imported modules are those of the build of the target, such
@@ -3882,12 +3883,16 @@ generates its source mutants from the export instead of running its
 registered ones, and runs each in the unit `mutants/<target>`, with the
 theorems of all the obligations of the target as its `fails`.
 
-The points of the mutants are in the bodies of the functions of `proves`
-and `unclosed`, which the extraction reaches from the roots; `derived`
-methods have no source, and test code is not edited. The parser of the
-inventory finds the bodies, and the positions of their tokens give the
-points. Nothing is edited in a pattern, such as the arms of a `match` or
-an `if let`, a type, an attribute, a macro call, a nested item such as a
+The points of the mutants are in the bodies of the functions of `proves`.
+No theorem of the target is about a function of `unclosed`, so a mutant of
+one tells nothing about the proofs: none is generated, and
+`cargo xtask formal check` names those functions instead
+([legacy inventory and admission](#legacy-inventory-and-admission)), while a
+registered mutant may still edit one. `derived` methods have no source, and
+test code is not edited. The parser of the inventory finds the bodies, and
+the positions of their tokens give the points. Nothing is edited in a
+pattern, such as that of an arm of a `match` before its guard or that of an
+`if let`, a type, an attribute, a macro call, a nested item such as a
 `const`, the length of an array or a generic argument. The operators are
 all of these, or those that `--operator` names:
 
@@ -3900,19 +3905,23 @@ all of these, or those that `--operator` names:
 | `logical` | `&&` to `\|\|`, `\|\|` to `&&` |
 | `negation` | A unary `!` removed |
 | `literal` | An integer literal `0` to `1`, `1` to `0` and any other `n` to `n + 1`, with its suffix |
-| `condition` | The condition of an `if`, not of an `if let`, to `true` and to `false`, two mutants; conditions of `while` and guards of `match` stay |
+| `condition` | The condition of an `if` or of the guard of an arm of a `match`, not one with `let`, to `true` and to `false`, two mutants; conditions of `while` stay, since a loop may then not end |
 | `method` | `checked_add` and `checked_sub`, `wrapping_add` and `wrapping_sub`, `saturating_add` and `saturating_sub`, `min` and `max`, each to the other |
 
 Each keeps the types of the code. The `find` of a mutant is the shortest
 text of its file that holds its point, lies within its lines, cuts no word
-and occurs once in the file, and its `replace` is that text edited; a
-point without such a text is not generated and is counted. Each mutant is
-copied, edited and checked with
-`cargo check --lib --locked --quiet --target aarch64-unknown-none` at the
-call site `cargo-check`, in the environment of Charon, then extracted,
-staged, built and judged as a registered mutant, on two workers as those
-are, in the order of their points. With `--part I/K`, which takes exactly
-one `--operator` and `1 <= I <= K <= 4`, the run takes the mutants of that
+and occurs once in the file, or, where none does, those lines with the
+fewest more, at most 8, that occur once, and its `replace` is that text
+edited; a point without such a text is not generated and is counted. Each
+mutant is copied, edited and checked with
+`cargo build --lib --locked --quiet --target aarch64-unknown-none` at the
+call site `cargo-check`, in the environment of Charon, which runs the same
+build itself: `cargo check` would pass code that the compiler refuses only
+when it generates code, such as a constant index past the end of an array.
+The mutant is then extracted, staged, built and judged as a registered
+one, on two workers as those are, in the order of their points. With
+`--part I/K`, which takes exactly one `--operator` and `1 <= I <= K <= 4`,
+the run takes the mutants of that
 operator, numbered from 1 in the order in which they are generated, by the
 path of their file and then by the line and column of their point in it,
 however their expressions nest, and runs those from
@@ -3921,7 +3930,7 @@ parts of an operator run each of its mutants once; the points without a
 text that occurs once count in the first part alone. A command line with
 `--part` and another number of operators, or an interval of another form,
 exits with 2 before a run starts. A mutant that
-`cargo check` does not build is not run and is counted. A mutant whose
+Cargo does not build is not run and is counted. A mutant whose
 build is rejected is killed, and one whose build is accepted survives. An
 untranslated mutant is neither: it is counted and listed with its reason,
 and the unit stays `VERIFIED` while a run of `g` mutants has at most
@@ -3956,8 +3965,9 @@ checks it as below. Its fields:
 | `target` | The target |
 | `commit` | The commit of its runs |
 | `operators` | The operators of its runs |
+| `functions` | The inventory keys of the functions of `proves` whose bodies its runs took their points from, the same in every run of one commit; a list written before the field has none |
 | `runs` | Each run of the list: its `run` directory, the `run_id` of its CI run, if any, its `operators`, its `part`, `<i>/<k>`, or `null`, the number of mutants that it `generated`, and the SHA-256 of its receipt, `receipt_sha256`, and of the qualification receipt that it read, `qualification_sha256`, or `null` for a run that read none |
-| `generated`, `killed`, `unbuildable`, `not_unique` | The numbers of mutants generated, killed and not built by `cargo check`, and of points without a text that occurs once, of its runs |
+| `generated`, `killed`, `unbuildable`, `not_unique` | The numbers of mutants generated, killed and not built by Cargo, and of points without a text that occurs once, of its runs |
 | `survivors` | Each survivor: its `point`, `<file>:<line>:<column>`, its `operator`, `find` and `replace`, the inventory key of the `function` that it edits, the `receipt_sha256` of the run in which it survived, which names that run even where the run directories of two jobs have the same name, and the `class` and the `reason` that a reviewer gives it |
 | `untranslated` | Each untranslated mutant, by its run and point: its `point`, `operator`, `find` and `replace`, the `receipt_sha256` of its run and its `reason` |
 
@@ -3968,8 +3978,9 @@ are the lengths of their lists.
 A reviewer gives every survivor a class, `missing-lemma` for a property
 that the proofs lack, `no-theorem` for a function that no theorem covers,
 or `equivalent` for a mutant with the meaning of the source, and a reason
-that is not blank. A survivor in a function of `unclosed`, which no
-theorem is about, is written with the class `no-theorem` and keeps it.
+that is not blank. A survivor in a function that is now in `unclosed`,
+which no theorem is about, as a list may have that was written when such
+functions were edited too, has the class `no-theorem`.
 `cargo xtask formal check` fails on a survivor without a class or a
 reason, on one in a function of `unclosed` of another class, on one of no
 run of its list, on a list that does not parse, is not of schema 3 or is
@@ -3985,7 +3996,9 @@ of which have the same receipt, or in which an operator is neither in one
 run without a part nor alone in the `k` runs of its parts `1/k` to `k/k`,
 as when two runs take the same mutants of an operator or none takes some
 of them; it names the functions of the survivors of
-class `no-theorem` in its report
+class `no-theorem`, the functions of `proves` that a list did not try and
+the lists that do not record which they tried in its report, none of which
+fails
 ([legacy inventory and admission](#legacy-inventory-and-admission)). A
 refinement task names the operators that it uses; an operator is added to
 this command, not by the task that uses it. In CI, the jobs
@@ -5219,11 +5232,18 @@ there is any:
 
 Its last line counts the files, functions, derived methods and open
 obligations of the inventory and, after them, names the function of each
-survivor of class `no-theorem`, which no theorem covers yet. The formal
+survivor of class `no-theorem`, which no theorem covers yet, and, for each
+target with a list of survivors, the functions of `proves` that the list did
+not try or that it does not record them. The lines before it name, for each
+formal target with functions in `unclosed`, those that the target
+translates and those that a cut point of `opaque` leaves without a body,
+with the functions of a cut point that names an implementation, `{impl ..}`,
+among the translated: the target has no theorem about them, though another
+may. The formal
 step of `cargo xtask check` runs it in the production layout first, in
-every job of CI that runs that step; `--skip-formal` skips it with the
-rest of the step, so with that option run it before proposing a change to
-the kernel workspace, a contract or the registries.
+every job of CI that runs that step, and so on every pull request to
+`main`; `--skip-formal` skips it with the rest of the step. Run it alone to
+reproduce a failure.
 The job `calibration run` of the workflow `formal calibration` runs it in
 the layout of the calibration.
 The removal of a target, a theorem or a proved function, and any widening
