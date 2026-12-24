@@ -395,9 +395,16 @@ that of the state after its write-back. The layer is wider than the
 kernel: it takes the processes, slots and rights of each entry as
 arguments and admits sequences that the composers never make; the boot of
 the root, a creation and a spawn charge capability slots for the first
-capabilities of their objects without filling an entry here, which the
-specification of the creation component is to align with `install`,
-`reserve` and `commit` ([Dependencies](#dependencies)). Until then the
+capabilities of their objects without filling an entry here. The lower
+layer of the
+[creation specification](../creation/specification.md#the-two-layers)
+replaces these three by transactions that fill the entries with `install`,
+`reserve` and `commit`, and keeps every other transition of this layer. It
+states of its reachable states, with proofs that are planned, that the
+usage of capability slots is the number of the filled entries
+(`SlotsExact`), that the charge of an entry into an empty slot succeeds
+(`ReachableChargeCovered`), and that a process whose table is empty counts
+no capability slot (`ReachableEmptyCountsNone`). In this layer alone the
 usage of capability slots of a process can exceed its filled entries: the
 charge of an entry into an empty slot can fail with `QuotaExceeded`; the
 last step of a teardown can leave the process counting capability slots;
@@ -409,12 +416,13 @@ reclaims the process slot. The layer also admits the creation of an
 endpoint or a notification in the control class, which no contract makes:
 the creation component allocates them in the ordinary class
 ([endpoints](../creation/contract.md#endpoints),
-[notifications](../creation/contract.md#notifications)). A deletion
-credits the owner of such an object at its last capability in the
-ordinary class all the same, as the contract states, so the deletion fails
-with `InvalidState` of the objects component when the owner's ordinary
-usage of the item is 0, and otherwise credits the ordinary class for an
-object of the control class. Rights, the states
+[notifications](../creation/contract.md#notifications)), and its
+specification states that nothing is charged to their control usage
+(`OrdinaryOnly`). A deletion credits the owner of such an object at its last
+capability in the ordinary class all the same, as the contract states, so
+the deletion fails with `InvalidState` of the objects component when the
+owner's ordinary usage of the item is 0, and otherwise credits the ordinary
+class for an object of the control class. Rights, the states
 of the lifetime of a process, waits, IPC and the drains of device grants
 are not modelled. The transitions are not entries of the target
 `capabilities`: no code refines them here
@@ -631,14 +639,14 @@ states it; the other rows remain readings of the specification.
 | An entry is one structure of its eight fields, its five link fields and its mark; its `rights` hold the mask in 8 bits, its generation is held in 64 bits and the entries write at most $2^{48} - 1$, its path is the list of the references of its array without the unused ones, and an empty or retired entry has the first kind, which no entry reads | [Derivation links](contract.md#derivation-links) | The widths of the field table; an empty or retired entry "keeps only its `state`, `generation` and `epoch`" |
 | A slot whose entry has another epoch than the generation of the process reads as empty at generation 1 for that process, without a write, and a slot beyond the list of a table reads as retired | [Handles](contract.md#handles), Generations | "is empty at generation 1 for that process, whatever it held for an earlier one" |
 | The entries do not resolve the processes that they take: the caller is the process of the running thread, and the composing operation names a live process for the others; the composed layer checks each, with `WrongPool` or `StaleReference` | [Terms](contract.md#terms), Caller; [Errors](contract.md#errors) | The error table gives no error of a process argument |
-| The errors of an entry of the objects component that an entry meets in its write phase are returned as they are, `QuotaExceeded` and `InvalidState` in `object`; `WriteSetFull` and the fault-injection points are not modelled, and the item counts of the write sets are the bounds that the tests of the implementation reach | [Check and execute](contract.md#check-and-execute) | The write phase of the contract allows `WriteSetFull`, `QuotaExceeded` of the charge of a capability slot, `InvalidState` of a credit beyond the usage or of an item without a copy, and the fault-injection points. The contract has the charge of a capability slot never fail, since the table and the limit have the same size and the target slot is empty; the invariants bound the usage of capability slots from below only, and the composed layer charges the first capabilities without filling an entry, so `QuotaExceeded` of the charge remains, on the reachable states too ([CAPS-R10](#caps-r10)). The invariants exclude `InvalidState` of the credit of a capability slot. The states of the kernel exclude that of a release, by the [conservation](../objects/contract.md#metadata-quotas) of the objects component and the creation of endpoints and notifications in the ordinary class; the composed layer, which is wider, does not ([Composed](#composed)) |
+| The errors of an entry of the objects component that an entry meets in its write phase are returned as they are, `QuotaExceeded` and `InvalidState` in `object`; `WriteSetFull` and the fault-injection points are not modelled, and the item counts of the write sets are the bounds that the tests of the implementation reach | [Check and execute](contract.md#check-and-execute) | The write phase of the contract allows `WriteSetFull`, `QuotaExceeded` of the charge of a capability slot, `InvalidState` of a credit beyond the usage or of an item without a copy, and the fault-injection points. The contract has the charge of a capability slot never fail, since the table and the limit have the same size and the target slot is empty; the invariants bound the usage of capability slots from below only, and the composed layer charges the first capabilities without filling an entry, so `QuotaExceeded` of the charge remains, on the reachable states of that layer too, and is excluded on those of the lower layer of the [creation specification](../creation/specification.md#the-two-layers), whose proofs are planned ([CAPS-R10](#caps-r10)). The invariants exclude `InvalidState` of the credit of a capability slot. The states of the kernel exclude that of a release, by the [conservation](../objects/contract.md#metadata-quotas) of the objects component and the creation of endpoints and notifications in the ordinary class; the composed layer, which is wider, does not ([Composed](#composed)) |
 | The write set of an entry is the list of the keys of its items, and an entry changes nothing outside them (`State.SameOutside`) | [Check and execute](contract.md#check-and-execute) | The write-set table by the items of the objects contract |
 | `TransferPending` holds exactly when the `moving` of the entry is not none; `commit` checks `TransferGone` before `RevocationPending`; the deletion of a reservation of a move, by `abort`, a step of a revocation or a step of a teardown, clears the `moving` of its source only while that source is live with this reservation in it | [Transfer](contract.md#transfer); [Errors](contract.md#errors) | The places of the two errors in the order of errors; "for a move whose source is live" of Abort; the frozen vectors `caps-quota-4` and `caps-transfer-6` |
 | A deletion that leaves the count of an endpoint or a notification 0 releases it in its write set and credits its owner one item of the ordinary class; the deletion of an entry whose reference is stale, or of a reply, changes no count | Now stated in [Capability counts](contract.md#capability-counts), Release at the last capability | The creation component allocates these objects in the ordinary class; the [objects contract](../objects/contract.md#terms) keeps the control class for named paths of the kernel. The composed layer admits a creation in either class, where the credit of the ordinary class does not fit an object of the control class ([Composed](#composed)) |
 | The charge of a capability slot to the process of a table, `State.charge`, and its credit at a deletion, `State.credit`, are of the ordinary class | [Derivation and badges](contract.md#derivation-and-badges); the deletions from [Close](contract.md#close) to [Teardown of a table](contract.md#teardown-of-a-table) | The contract names `QuotaRecord::charge` and the credit without a class; the [objects contract](../objects/contract.md#terms) passes the control class only on the paths of the kernel that their contracts name, and the steps of the objects layer charge and credit capability slots in the ordinary class ([Kernel](../objects/specification.md#kernel)). `State.UsageCovers` bounds the filled entries of a table by this usage |
 | A call of `revoke` makes one transaction and reads no interrupt: the pending transition and every step that leaves a capability in the subtree end the call with `Again`; the step that removes the last capability of the subtree, or finds the subtree empty, clears the mark and reports completion; a target without a child completes at once without a mark | Now stated in [Revocation](contract.md#revocation), Continuation and progress | The [dispatch](../../runtime-sdk/dispatch/contract.md#execution-again) reads the preemption points so; the lifecycle contract's kill and the VM contract's release end their steps alike |
 | A step of a teardown whose batch holds the target of a pending revocation makes one step of the revocation of the lowest such slot and gives the same progress; otherwise it deletes the filled entries of the batch in ascending order, without the refusals of `close` | [Teardown of a table](contract.md#teardown-of-a-table) | "the step instead makes one step of the revocation of the lowest such slot and returns `next` unchanged" |
-| The composed layer charges the first capability slots of the boot of the root, a creation and a spawn without filling an entry; it admits no step of capability slots and no release with a holder from the objects layer alone, a release without a holder clears the count of its slot, and a reap takes only a process whose table holds no filled entry | [Teardown of a table](contract.md#teardown-of-a-table), End; [Capability counts](contract.md#capability-counts), Counts | The destruction of a process closes its table before the release of its process slot; a release clears the count with the other fields of the slot |
+| The composed layer charges the first capability slots of the boot of the root, a creation and a spawn without filling an entry, which the lower layer of the [creation specification](../creation/specification.md#the-two-layers) fills; it admits no step of capability slots and no release with a holder from the objects layer alone, a release without a holder clears the count of its slot, and a reap takes only a process whose table holds no filled entry | [Teardown of a table](contract.md#teardown-of-a-table), End; [Capability counts](contract.md#capability-counts), Counts | The destruction of a process closes its table before the release of its process slot; a release clears the count with the other fields of the slot |
 | The alignment of a transaction is a finite sequence of steps of the objects layer, none included, from the projection of the state before it to that of the state after its write-back; the deletion of the last capability of an endpoint or a notification is one `releaseObject` with the process of the table as the holder | [Capability counts](contract.md#capability-counts) | The steps `count` and `releaseObject` of the objects layer ([Kernel](../objects/specification.md#kernel)); a step of a revocation or of a teardown deletes up to four entries |
 | The quota record of a process, in its process slot, is written under the tokens of the process pool and of the record; `Tables::new` runs before any token exists | [State fields](contract.md#state-fields) | The objects contract's tokens of a slot and of a record |
 | The rights that the operations of other components need are the constants of `Use`, which are not entries; the entries remain the twelve functions of lines 86 to 96 of the entry table | [Rights](contract.md#rights), Rights of an operation | "a constant of the operation and never an argument" |
@@ -783,8 +791,8 @@ liveness, time and performance of the requirements, which has no ID.
 | [CAPS-R06](requirements.md#caps-r06) | `State.close`, `State.remove`, `State.unlink` | `CloseLinksMatch`, `CloseChildrenListed` and the other statements of `close`, `ClosedHandleRefused` | `CloseAccepted`, `CloseRejected` | `caps-admission-6`, `caps-lifetime-1`, `caps-endpoint-lifetime-1` | - |
 | [CAPS-R07](requirements.md#caps-r07) | `State.revoke`, `State.revokeStepKeyed`, `State.removeLeaves`, `State.markedAncestor` | The statements of `revoke`, `RevokeTerminates`, `RevokeEmptiesSubtree`, `DeletionsBounded` | `RevokeAccepted`, `RevokeRejected` | `caps-lifetime-1` and `-7`, `caps-endpoint-lifetime-1`, `caps-transfer-4` | That every call that waits through the subtree settles as revoked, and that every mapping derived from it has been removed with its TLB invalidation completed: the waits, IPC and device-authority components', carried by the proof of object lifetimes, waits and sequential composition by release 0.2, the completion of a TLB invalidation on other CPUs by the proof of the SMP primitives and of the concurrency backend |
 | [CAPS-R08](requirements.md#caps-r08) | `State.reserve`, `State.commit`, `State.abort` | The statements of the three, `State.MovesMatch` | `TransferAccepted`, `TransferRejected` | `caps-quota-1` to `-4`, `caps-transfer-1` to `-7` | That the capability and its message become visible together, the IPC component's |
-| [CAPS-R09](requirements.md#caps-r09) | `State.teardownStep` | The statements of `teardownStep`, `TeardownTerminates`, `TeardownClearsBatch`, `DeletionsBounded` | `TeardownAccepted`, `TeardownRejected` | `caps-lifetime-4` and `-6`, `caps-endpoint-lifetime-5`, `caps-transfer-6` | The order of the teardown among the steps of a destruction, the lifecycle component's; and that after the last step the table holds no capability and the process counts no capability slot, carried by the proof of object lifetimes, waits and sequential composition by release 0.2 with the alignment of the first capabilities of a process by the specification of the creation component as its premise: the steps state the former four slots at a time, resting on the composers filling no entry of a dying table, and the latter rests on that alignment ([Dependencies](#dependencies)) |
-| [CAPS-R10](requirements.md#caps-r10) | `State.addCount`, `State.dropCount`, `State.release`, `State.count`; the composed layer | `State.Counted` and its statements, `State.UsageCovers`, `CountIsHolders`, `ReachableProjects` | `CountsAccepted`, `CountsRejected` | `caps-endpoint-admission-1` and `-4`, `caps-endpoint-lifetime-3` and `-4` | That no count holds back the reclamation of a process, a thread or a device grant, which the lifecycle component and the device-authority rules reclaim, carried by the proof of object lifetimes, waits and sequential composition by release 0.2; and that the charge of a capability slot never fails, carried by the same proof by release 0.2 with the alignment of the first capabilities of a process by the specification of the creation component as its premise: the invariants bound the usage of capability slots from below only, and the composed layer charges the first capabilities of the boot of the root, a creation and a spawn without filling an entry ([Dependencies](#dependencies)) |
+| [CAPS-R09](requirements.md#caps-r09) | `State.teardownStep` | The statements of `teardownStep`, `TeardownTerminates`, `TeardownClearsBatch`, `DeletionsBounded` | `TeardownAccepted`, `TeardownRejected` | `caps-lifetime-4` and `-6`, `caps-endpoint-lifetime-5`, `caps-transfer-6` | The order of the teardown among the steps of a destruction, the lifecycle component's; and that after the last step the table holds no capability and the process counts no capability slot, carried by the proof of object lifetimes, waits and sequential composition by release 0.2: the steps state the former four slots at a time, resting on the composers filling no entry of a dying table, and the latter follows from it by `ReachableEmptyCountsNone` of the [creation specification](../creation/specification.md#invariants), whose proof is planned ([Dependencies](#dependencies)) |
+| [CAPS-R10](requirements.md#caps-r10) | `State.addCount`, `State.dropCount`, `State.release`, `State.count`; the composed layer | `State.Counted` and its statements, `State.UsageCovers`, `CountIsHolders`, `ReachableProjects` | `CountsAccepted`, `CountsRejected` | `caps-endpoint-admission-1` and `-4`, `caps-endpoint-lifetime-3` and `-4` | That no count holds back the reclamation of a process, a thread or a device grant, which the lifecycle component and the device-authority rules reclaim, carried by the proof of object lifetimes, waits and sequential composition by release 0.2; and that the charge of a capability slot never fails: the invariants bound the usage of capability slots from below only, and `ReachableChargeCovered` of the [creation specification](../creation/specification.md#invariants), whose proof is planned, states it on the layer in which a creation fills its entries ([Dependencies](#dependencies)) |
 | [CAPS-R11](requirements.md#caps-r11) | Every entry, whose failure returns its error alone | `WritesWithinKeys` | `NoChangeAccepted`, `NoChangeRejected` | `caps-admission-4` and `-5`, `caps-endpoint-admission-2`, `caps-transfer-5` | The discard of the buffer and the fault-injection points, those of the objects component's [write-set transactions](../objects/contract.md#write-set-transactions) |
 | [Liveness, time and performance](requirements.md#liveness-time-and-performance) | Every definition is total and no entry loops; a revocation and a teardown are calls and steps of bounded work | `RevokeTerminates`, `TeardownTerminates`, `DeletionsBounded` | None | Every case returns | The time of an entry and the time between two calls of a long operation |
 
@@ -865,13 +873,14 @@ pending target among its slots clears them and that the steps end, so the
 steps empty the table while no composer fills an entry of it, and the
 capabilities that the dying process gave keep their rights and their
 ancestors in other tables, since a deletion moves the children into its
-place. That the process then counts no capability slot is not stated: the
-composed layer charges the first capabilities of a process without filling
-an entry. The proof of object lifetimes, waits and sequential composition
-carries by release 0.2 that the table is then empty and that the process
-counts no capability slot, with the alignment of those capabilities by the
-specification of the creation component as its premise
-([not proved](proof.md#not-proved)).
+place. That the process then counts no capability slot is not stated here,
+where the first capabilities of a process are charged without filling an
+entry: `SlotsExact` and `ReachableEmptyCountsNone` of the [creation
+specification](../creation/specification.md#invariants) state it of a
+process whose table is empty, with proofs that are planned. The proof of
+object lifetimes, waits and sequential composition carries by release 0.2
+that the table is empty after the last step ([not
+proved](proof.md#not-proved)).
 
 ### CAPS-R10
 
@@ -882,12 +891,15 @@ each transaction with the steps `count` and `releaseObject` of the objects
 layer (`ReachableProjects`), by which the capability slots charged and
 credited here are the abstract counts of that layer. `State.UsageCovers`
 keeps the ordinary usage of capability slots at least the filled entries,
-so a credit of a deletion does not fail; that the charge never fails is
-not stated, since the usage can exceed the filled entries while the first
-capabilities of a process are charged without an entry. The proof of
-object lifetimes, waits and sequential composition carries it by release
-0.2, with the alignment of those capabilities by the specification of the
-creation component as its premise ([not proved](proof.md#not-proved)).
+so a credit of a deletion does not fail. That the charge never fails is not
+stated here, where the usage can exceed the filled entries while the first
+capabilities of a process are charged without an entry. The lower layer of
+the [creation specification](../creation/specification.md#invariants)
+states it: there every entry that a creation charges is filled, the usage
+is the number of the filled entries (`SlotsExact`) and the limit the size
+of the table (`SlotLimits`), so the charge of an entry into an empty slot
+succeeds (`ReachableChargeCovered`). Its proofs are planned ([not
+proved](proof.md#not-proved)).
 
 ### CAPS-R11
 
@@ -918,12 +930,14 @@ calls leave the later results as they are.
   leaves to the capability tables
   ([dependencies](../objects/specification.md#dependencies)). The first
   capabilities that the boot of the root, a creation and a spawn charge are
-  to be aligned by the specification of the creation component, which
-  composes those steps with `install`, `reserve` and `commit`; the reap of
-  a process by that of the lifecycle component, which tears down its table
-  first. Until then, that the abstract counts of capability slots are the
-  filled entries of the tables and the first capabilities of the kernel
-  rests on that alignment.
+  filled by the lower layer of the [creation
+  specification](../creation/specification.md#firstcaps), which composes
+  the occupation of the slots with `install`, `reserve` and `commit` in
+  place of those three steps; that specification aligns each entry that
+  creates an object with one of them. The reap of a process is to be
+  aligned by the specification of the lifecycle component, which tears down
+  its table first; until then, that the last step of a teardown leaves an
+  empty table rests on that alignment.
 - The composing operations: the dispatch, which composes `derive`, `copy`,
   `close` and `revoke` with the settlement of waits and the drains of a
   revocation; the IPC component, which composes `install` of a reply,
