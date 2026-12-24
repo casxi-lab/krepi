@@ -66,6 +66,7 @@ fn a_wait_takes_its_fields_and_the_next_generation() {
             deadline,
             form: Form::Six,
             pause: None,
+            direct: copies::UNLINKED,
             deadlines: copies::UNLINKED,
         };
         assert_eq!(bench.wait(thread), expected);

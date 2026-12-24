@@ -1,20 +1,24 @@
-//! The wait record of each thread and the deadline table: the beginning of
-//! the wait of a call or of a receive, the delivery of a queued call, the
-//! completion of a wait with its results, the place of a wait with a deadline
-//! in the table, and the copies through which the write entries change them.
+//! The wait record of each thread, the notifications and the deadline table:
+//! the signal of a notification and the wait on one, the sleep of a thread, the
+//! beginning of the wait of a call or of a receive, the delivery of a queued
+//! call, the completion of a wait with its results, the kill of a thread that
+//! waits, the first wait of the table, and the copies through which the write
+//! entries change them.
 //!
 //! Feature: krepi.kernel.ipc
 //!
-//! The rules are those of `docs/domains/ipc-waits/waits/contract.md`. The
-//! module holds the four entries that the module `ipc` composes:
-//! `begin`, `deliver`, `complete` and `source_ready`. Every wait is that of a
-//! call or of a receive. The other entries of the contract are planned, and
-//! with them the kinds of their waits, the direct links of a record, the
-//! registrations of a wait set and the errors that only they give.
+//! The rules are those of `docs/domains/ipc-waits/waits/contract.md`. Wait
+//! sets are planned: with them come the kind of their waits, the
+//! registrations, the wait-set waiters in the queue of a notification, the
+//! errors that only their entries give, and the entries `drain`, `revoked` and
+//! `unpause`. Until then `source_ready` completes no wait, and every waiter of
+//! a notification is a direct one, on which no function relies: a signal takes
+//! its waiter from the direct queue.
 //!
 //! The module is in layer 5 of the core: it refers to `objects`, for the
 //! references, their resolution and the write sets, to `context`, for the
-//! result registers, and to `capabilities`, for the references of entries.
+//! result registers, and to `capabilities`, for the references of entries and
+//! the lookup of a handle.
 //! Every entry makes all its checks before its first write and returns the
 //! first error of its order; a refused entry changes and stages nothing.
 //!
@@ -27,9 +31,12 @@
 //!   write set is their linearization point; a completion publishes them by
 //!   the release of the token of the object before the thread is ready.
 //! - The queue links of a record are shared, under the token of the endpoint
-//!   whose queue holds the call, and the deadline links and the ends of the
-//!   deadline table under the token of the table. The release of the token
-//!   after the write-back is their linearization point and publishes them.
+//!   whose queue holds the call, or of the notification whose waiter queue
+//!   holds the thread, and the direct links under that of the notification;
+//!   the deadline links and the ends of the deadline table under the token of
+//!   the table. The word and the ends of the two queues of a notification are
+//!   shared, under the token of its slot. The release of the token after the
+//!   write-back is their linearization point and publishes them.
 //! - The copies of the write set in progress are per-CPU, lent with the
 //!   write-set buffer of the CPU. They are not published.
 //!
@@ -38,7 +45,11 @@
 //! describes, so that a record of another generation reads as that of a new
 //! thread. A slot beyond the table reads as new and a write there changes
 //! nothing, so a thread pool of at most `RECORDS` slots is a premise of the
-//! composition, as it is for the record table of the budget ledger.
+//! composition, as it is for the record table of the budget ledger. The fields
+//! of the notifications are a second table in the same way, by the number of a
+//! notification slot, each with the reference of its notification: those of
+//! another one read as cleared, and a notification pool of at most
+//! `NOTIFICATIONS` slots is a premise as well.
 //!
 //! A write entry changes the copies and stages each item in the buffer. The
 //! composer commits the copies with the buffer and writes the results that the
@@ -68,19 +79,26 @@
 
 mod copies;
 mod deadlines;
+mod notifications;
+mod queues;
 mod records;
 
 #[cfg(test)]
 mod tests;
 
-use crate::capabilities::EntryRef;
+use crate::capabilities::{CapabilityError, EntryRef, Handle, Rights, Tables};
 use crate::objects::{ObjectKind, ObjectRef, ObjectTable, WRITE_SET_CAPACITY, WriteSet};
 
 /// The wait records: one for each thread slot of the thread pool, whose
 /// capacity the boot wiring keeps at most this.
 const RECORDS: usize = 256;
 
-/// The records that the copies hold: the capacity of a write-set buffer.
+/// The notifications: one for each slot of the notification pool, whose
+/// capacity the boot wiring keeps at most this.
+const NOTIFICATIONS: usize = 256;
+
+/// The records and the notifications that the copies hold: the capacity of a
+/// write-set buffer.
 const STAGE: usize = WRITE_SET_CAPACITY;
 
 /// The most entries of a wait: the capability of a call or of a receive, and
@@ -90,19 +108,41 @@ const ENTRIES: usize = 2;
 /// The values of a result after its status, the registers `x1` to `x5`.
 pub(crate) const VALUES: usize = 5;
 
-/// An error of the component, in the order of the contract's error table.
+/// An error of the component, in the order of the contract's error table. Those
+/// from `InvalidHandle` to `TransferPending` are the errors of a lookup and of
+/// a reference, with the names that their components give them. The last one
+/// carries any other error of the capabilities component, which no lookup
+/// gives.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum WaitsError {
-    /// A reference of another pool than the thread pool.
+    /// A signal with the bits 0.
+    InvalidBits,
+    /// A handle whose slot is beyond the table.
+    InvalidHandle,
+    /// A handle of a slot without a usable capability.
+    NoCapability,
+    /// A handle of another generation than that of its slot.
+    StaleHandle,
+    /// A capability of another kind than the operation needs.
+    WrongType,
+    /// A reference of another pool than its kind's.
     WrongPool,
-    /// A thread reference that is not live.
+    /// A reference that is not live.
     StaleReference,
+    /// A capability without the right that the operation needs.
+    PermissionDenied,
+    /// A capability under a pending revocation.
+    RevocationPending,
+    /// The source of a pending move.
+    TransferPending,
     /// A wait that would block at the wait generation $2^{64} - 1$.
     GenerationExhausted,
     /// A call that no composer makes: `begin` of a thread with a pending wait
     /// or a pause, or with a deadline that has passed; `deliver` of a thread
     /// without a pending call.
     InvalidState,
+    /// Another error of the capabilities component.
+    Capability(CapabilityError),
 }
 
 /// The kind of a wait.
@@ -110,10 +150,14 @@ pub(crate) enum WaitsError {
 pub(crate) enum WaitKind {
     /// No pending wait.
     None,
+    /// A wait on a notification.
+    Notification,
     /// A call, queued or delivered.
     Call,
     /// A receive.
     Receive,
+    /// A sleep.
+    Sleep,
 }
 
 /// The kind of a wait that `begin` begins.
@@ -174,6 +218,50 @@ pub(crate) struct Completion {
     form: Form,
 }
 
+/// The running thread that makes a wait or a sleep, with its process, whose
+/// table holds its handles. The composer passes both.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) struct Party {
+    /// The thread.
+    pub(crate) thread: ObjectRef,
+    /// The process.
+    pub(crate) process: ObjectRef,
+}
+
+/// The target of a signal.
+// Given by the composers of `signal`, which are planned.
+#[allow(dead_code)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum SignalTarget {
+    /// The handle of a caller.
+    Handle(Party, u64),
+    /// The reference of a notification, for the signals of the kernel.
+    Reference(ObjectRef),
+}
+
+/// What `wait` and `sleep` give: the results of a call that returns at once,
+/// or the block of its thread, whose results the end of its wait writes.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum WaitReturn {
+    /// The results.
+    Results(Outcome),
+    /// The thread waits.
+    Blocked,
+}
+
+/// What `first_deadline` gives of the first wait of the deadline table.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) struct Expiry {
+    /// The thread.
+    pub(crate) thread: ObjectRef,
+    /// The generation of its wait, with which the composer completes it.
+    pub(crate) generation: u64,
+    /// The deadline.
+    pub(crate) deadline: u64,
+    /// The kind, by which the composer settles it: a sleep ends with success.
+    pub(crate) kind: WaitKind,
+}
+
 /// The links of a thread in a queue: the slots of the threads before and
 /// after it, or none.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -184,6 +272,40 @@ pub(crate) struct Links {
     pub(crate) next: Option<u32>,
 }
 
+/// The ends of a queue: the slots of its first and of its last thread, or none.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+struct Ends {
+    /// The first thread.
+    first: Option<u32>,
+    /// The last thread.
+    last: Option<u32>,
+}
+
+/// A queue of this page.
+#[derive(Clone, Copy)]
+enum Queue {
+    /// The waiter queue of a notification: every thread that waits on it.
+    Waiters(ObjectRef),
+    /// The direct queue of a notification: the threads that wait on it with
+    /// `wait`.
+    Direct(ObjectRef),
+    /// The deadline table.
+    Deadlines,
+}
+
+/// The fields of this page in the slot of a notification.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+struct Notification {
+    /// The reference of the notification that the fields describe.
+    object: ObjectRef,
+    /// The word: the bits of the signals since the last consumption.
+    word: u64,
+    /// The ends of the waiter queue.
+    waiters: Ends,
+    /// The ends of the direct queue.
+    direct: Ends,
+}
+
 /// The fields of a wait record but its queue links.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 struct Wait {
@@ -191,7 +313,8 @@ struct Wait {
     thread: ObjectRef,
     /// The kind.
     kind: WaitKind,
-    /// The endpoint, or none before the first wait.
+    /// The notification or the endpoint, or none for a sleep and before the
+    /// first wait.
     source: Option<ObjectRef>,
     /// The entries of the wait, the capability of the operation first.
     entries: [Option<EntryRef>; ENTRIES],
@@ -203,6 +326,8 @@ struct Wait {
     form: Form,
     /// The entry whose removal ends the pause of the thread, or none.
     pause: Option<EntryRef>,
+    /// The links in the direct queue of its notification.
+    direct: Links,
     /// The links in the deadline table.
     deadlines: Links,
 }
@@ -213,9 +338,18 @@ struct Wait {
 pub(crate) struct WaitRecord {
     /// The fields of this module.
     wait: Wait,
-    /// The links of a queued call in the queue of its endpoint, open to the
-    /// core: the module `ipc` writes them.
+    /// The links in the queue of its source: those of a queued call in the
+    /// queue of its endpoint, open to the core, since the module `ipc` writes
+    /// them, or those of a wait on a notification in its waiter queue.
     pub(crate) queue: Links,
+}
+
+/// The fields of this page in every notification slot. The field is private,
+/// so only the entries of this module write a word or the ends of a queue; it
+/// is neither `Clone` nor `Copy`.
+pub(crate) struct Notifications {
+    /// The fields of each notification slot, by its slot number.
+    slots: [Notification; NOTIFICATIONS],
 }
 
 /// The deadline table: the first and the last of the pending waits with a
@@ -233,15 +367,29 @@ pub(crate) struct DeadlineTable {
 pub(crate) struct Waits {
     /// The wait record of each thread slot, by its slot number.
     records: [WaitRecord; RECORDS],
+    /// The notifications.
+    notifications: Notifications,
     /// The deadline table.
     deadlines: DeadlineTable,
+}
+
+/// The copies of the notifications that a write set changes: the first `len`
+/// of `fields`, each slot once, found by its number in `index`.
+struct NotificationCopies {
+    /// For each slot, 0 when the copies hold no notification of it, and
+    /// otherwise one more than the index of its copy.
+    index: [u8; NOTIFICATIONS],
+    /// The fields.
+    fields: [Notification; STAGE],
+    /// The number of notifications.
+    len: usize,
 }
 
 /// The copies of a [`Waits`] for the write set in progress on one CPU: the
 /// records that the write set changes, the first `len` of `records`, each slot
 /// once, with its slot number in `slots` and found by it in `index`; the
-/// deadline table, once the write set has changed it; and the results of the
-/// wait that it completes.
+/// notifications that it changes; the deadline table, once the write set has
+/// changed it; and the results of the wait that it completes.
 pub(crate) struct WaitCopies {
     /// For each slot, 0 when the copies hold no record of it, and otherwise
     /// one more than the index of its copy.
@@ -252,6 +400,8 @@ pub(crate) struct WaitCopies {
     records: [WaitRecord; STAGE],
     /// The number of records.
     len: usize,
+    /// The notifications.
+    notifications: NotificationCopies,
     /// The deadline table, which counts while `changed` is set.
     deadlines: DeadlineTable,
     /// Whether the write set has changed the deadline table.
@@ -265,7 +415,8 @@ pub(crate) struct WaitCopies {
 pub(crate) struct Waiting {
     /// The kind.
     pub(crate) kind: WaitKind,
-    /// The endpoint, or none before the first wait.
+    /// The notification or the endpoint, or none for a sleep and before the
+    /// first wait.
     pub(crate) source: Option<ObjectRef>,
     /// The generation.
     pub(crate) generation: u64,
@@ -289,11 +440,221 @@ const _: () = <WaitRecord as AmbiguousIfClone<_>>::CHECK;
 // a wait that has ended.
 const _: () = <DeadlineTable as AmbiguousIfClone<_>>::CHECK;
 
-// Both hold wait records and a deadline table: a copy of the state would let
-// two tables of records diverge, and a copy of the copies could write one
-// write set back twice.
+// A copy of the notifications would let two words of one notification diverge,
+// so that bits could be delivered twice.
+const _: () = <Notifications as AmbiguousIfClone<_>>::CHECK;
+
+// Both hold wait records, notifications and a deadline table: a copy of the
+// state would let two tables of records diverge, and a copy of the copies
+// could write one write set back twice.
 const _: () = <Waits as AmbiguousIfClone<_>>::CHECK;
 const _: () = <WaitCopies as AmbiguousIfClone<_>>::CHECK;
+
+/// `signal(target, bits)`, on the copies: the bits in the word of a
+/// notification. It checks that the bits are not 0 (`InvalidBits`) and then
+/// looks up the handle of a caller for a notification with SIGNAL, or resolves
+/// the reference that the kernel gives. The word takes the bits. When the
+/// direct queue holds a thread, the first gets the whole word with success and
+/// the word becomes 0; the signal gives that thread to make ready, and none
+/// otherwise. It stages the slot of the notification and the items of the end
+/// of the wait. A wait-set waiter, which a signal without a direct waiter
+/// completes, is planned.
+// Called by the modules dispatch and lifecycle, which are planned.
+#[allow(dead_code)]
+pub(crate) fn signal(
+    waits: &Waits,
+    copies: &mut WaitCopies,
+    tables: &Tables,
+    table: &mut ObjectTable<'_>,
+    buffer: &mut WriteSet,
+    target: SignalTarget,
+    bits: u64,
+) -> Result<Option<ObjectRef>, WaitsError> {
+    if bits == 0 {
+        return Err(WaitsError::InvalidBits);
+    }
+    let object = signalled(tables, table, target)?;
+    let notification = notifications::notification_of(waits, copies, object);
+    let word = notification.word | bits;
+    let _ = buffer.stage(table, notifications::notification_key(object.slot));
+    match notification.direct.first {
+        Some(slot) => {
+            notifications::set_word(waits, copies, object, 0);
+            let wait = copies::wait_at(waits, copies, slot);
+            let outcome = Outcome::Success([word, 0, 0, 0, 0]);
+            Ok(end_wait(waits, copies, table, buffer, wait, outcome))
+        }
+        None => {
+            notifications::set_word(waits, copies, object, word);
+            Ok(None)
+        }
+    }
+}
+
+/// The notification that a signal names: the object of the handle of a caller,
+/// or the reference, which is live.
+fn signalled(
+    tables: &Tables,
+    table: &mut ObjectTable<'_>,
+    target: SignalTarget,
+) -> Result<ObjectRef, WaitsError> {
+    let kind = ObjectKind::Notification;
+    match target {
+        SignalTarget::Handle(caller, handle) => {
+            let (process, handle) = (caller.process, Handle(handle));
+            let looked_up = tables.lookup(table, process, handle, kind, Rights::SIGNAL);
+            Ok(records::found(looked_up)?.object)
+        }
+        SignalTarget::Reference(object) => {
+            records::resolution(table.resolve(object, kind))?;
+            Ok(object)
+        }
+    }
+}
+
+/// `wait(caller, handle, deadline, now)`, on the copies: the wait of the caller
+/// on a notification. It looks up the handle for a notification with WAIT. A
+/// deadline that has passed then ends the call with `Timeout`, changing
+/// nothing; a word that is not 0 ends it with success and the whole word, which
+/// becomes 0. Otherwise the wait blocks, unless the generation of the thread is
+/// $2^{64} - 1$ (`GenerationExhausted`): the thread joins the tails of the
+/// waiter queue and of the direct queue and, with a deadline, the deadline
+/// table. It stages the slot of the notification for the word that it takes,
+/// and for a block at most 6 items: the slots of the caller and of the
+/// notification, the last thread of each queue and the neighbours in the table.
+// Called by the module dispatch, which is planned.
+#[allow(dead_code)]
+pub(crate) fn wait(
+    waits: &Waits,
+    copies: &mut WaitCopies,
+    tables: &Tables,
+    table: &mut ObjectTable<'_>,
+    buffer: &mut WriteSet,
+    caller: Party,
+    handle: u64,
+    deadline: u64,
+    now: u64,
+) -> Result<WaitReturn, WaitsError> {
+    let Party { thread, process } = caller;
+    let (handle, kind) = (Handle(handle), ObjectKind::Notification);
+    let found = records::found(tables.lookup(table, process, handle, kind, Rights::WAIT))?;
+    if records::passed(deadline, now) {
+        return Ok(WaitReturn::Results(Outcome::Timeout));
+    }
+    let object = found.object;
+    let word = notifications::notification_of(waits, copies, object).word;
+    if word != 0 {
+        let _ = buffer.stage(table, notifications::notification_key(object.slot));
+        notifications::set_word(waits, copies, object, 0);
+        return Ok(WaitReturn::Results(Outcome::Success([word, 0, 0, 0, 0])));
+    }
+    records::check_generation(copies::wait_of(waits, copies, thread))?;
+    let (kind, source, entries) = (
+        WaitKind::Notification,
+        Some(object),
+        [Some(found.entry), None],
+    );
+    start_wait(
+        waits, copies, table, buffer, thread, kind, source, entries, deadline,
+    );
+    let (waiters, direct) = (Queue::Waiters(object), Queue::Direct(object));
+    append(waits, copies, table, buffer, waiters, thread.slot);
+    append(waits, copies, table, buffer, direct, thread.slot);
+    Ok(WaitReturn::Blocked)
+}
+
+/// `sleep(caller, deadline, now)`, on the copies: the wait of the caller on no
+/// object until the time `deadline`. A time that is not later than `now`, 0
+/// among them, ends the call at once with success. Otherwise the sleep blocks,
+/// unless the generation of the thread is $2^{64} - 1$
+/// (`GenerationExhausted`), and joins the deadline table. It stages the items
+/// of `begin`.
+// Called by the module dispatch, which is planned.
+#[allow(dead_code)]
+pub(crate) fn sleep(
+    waits: &Waits,
+    copies: &mut WaitCopies,
+    table: &mut ObjectTable<'_>,
+    buffer: &mut WriteSet,
+    caller: Party,
+    deadline: u64,
+    now: u64,
+) -> Result<WaitReturn, WaitsError> {
+    if deadline <= now {
+        return Ok(WaitReturn::Results(Outcome::Success([0; VALUES])));
+    }
+    let thread = caller.thread;
+    records::check_generation(copies::wait_of(waits, copies, thread))?;
+    let (kind, source, entries) = (WaitKind::Sleep, None, [None, None]);
+    start_wait(
+        waits, copies, table, buffer, thread, kind, source, entries, deadline,
+    );
+    Ok(WaitReturn::Blocked)
+}
+
+/// The beginning of a wait of `thread` that blocks, after the checks of its
+/// entry: its record at the next generation, and the thread in the deadline
+/// table when the wait has a deadline. It stages the thread slot and, with a
+/// deadline, the neighbours of the thread in the table, each a thread slot or
+/// the table.
+fn start_wait(
+    waits: &Waits,
+    copies: &mut WaitCopies,
+    table: &ObjectTable<'_>,
+    buffer: &mut WriteSet,
+    thread: ObjectRef,
+    kind: WaitKind,
+    source: Option<ObjectRef>,
+    entries: [Option<EntryRef>; ENTRIES],
+    deadline: u64,
+) {
+    let place = deadlines::place_of(waits, copies, deadline);
+    let keys = deadlines::keys(place, thread.slot);
+    let _ = buffer.stage(table, keys[0]);
+    let _ = buffer.stage(table, keys[1]);
+    let _ = buffer.stage(table, keys[2]);
+    let wait = records::begun(waits, copies, thread, kind, source, entries, deadline);
+    records::start(waits, copies, wait, place);
+}
+
+/// Puts the thread of slot `slot`, whose wait has begun, at the tail of the
+/// queue. It stages the last thread of the queue and the item of its ends.
+fn append(
+    waits: &Waits,
+    copies: &mut WaitCopies,
+    table: &ObjectTable<'_>,
+    buffer: &mut WriteSet,
+    queue: Queue,
+    slot: u32,
+) {
+    let place = queues::tail(waits, copies, queue);
+    let keys = queues::neighbour_keys(queue, place);
+    let _ = buffer.stage(table, keys[0]);
+    let _ = buffer.stage(table, keys[1]);
+    queues::join(waits, copies, queue, place, slot);
+}
+
+/// The end of the pending wait `wait` with `outcome`, one for every entry that
+/// ends a wait. It gives the thread to make ready, or none. It stages the
+/// thread slot and the neighbours of the thread in each queue that holds it.
+fn end_wait(
+    waits: &Waits,
+    copies: &mut WaitCopies,
+    table: &ObjectTable<'_>,
+    buffer: &mut WriteSet,
+    wait: Wait,
+    outcome: Outcome,
+) -> Option<ObjectRef> {
+    let keys = records::end_keys(waits, copies, wait);
+    let _ = buffer.stage(table, keys[0]);
+    let _ = buffer.stage(table, keys[1]);
+    let _ = buffer.stage(table, keys[2]);
+    let _ = buffer.stage(table, keys[3]);
+    let _ = buffer.stage(table, keys[4]);
+    let _ = buffer.stage(table, keys[5]);
+    let _ = buffer.stage(table, keys[6]);
+    records::finish(waits, copies, wait, outcome)
+}
 
 /// `begin(thread, kind, endpoint, entry, transfer, deadline, now)`, on the
 /// copies: the wait of a call or of a receive that blocks its caller. It
@@ -320,25 +681,12 @@ pub(crate) fn begin(
     now: u64,
 ) -> Result<(), WaitsError> {
     records::resolution(table.resolve(thread, ObjectKind::Thread))?;
-    let wait = copies::wait_of(waits, copies, thread);
-    records::check_start(wait, deadline, now)?;
-    let place = deadlines::place_of(waits, copies, deadline);
-    let keys = deadlines::keys(place, thread.slot);
-    let _ = buffer.stage(table, keys[0]);
-    let _ = buffer.stage(table, keys[1]);
-    let _ = buffer.stage(table, keys[2]);
-    let begun = Wait {
-        thread,
-        kind: records::kind_of(kind),
-        source: Some(endpoint),
-        entries: [Some(entry), transfer],
-        generation: wait.generation + 1,
-        deadline,
-        form: Form::Six,
-        pause: None,
-        deadlines: copies::UNLINKED,
-    };
-    records::start(waits, copies, begun, place);
+    records::check_start(copies::wait_of(waits, copies, thread), deadline, now)?;
+    let (kind, source) = (records::kind_of(kind), Some(endpoint));
+    let entries = [Some(entry), transfer];
+    start_wait(
+        waits, copies, table, buffer, thread, kind, source, entries, deadline,
+    );
     Ok(())
 }
 
@@ -363,12 +711,14 @@ pub(crate) fn deliver(
 
 /// `complete(thread, generation, outcome)`, on the copies: the end of the wait
 /// of `thread`. It resolves the thread, its only check. For a pending wait
-/// with that generation, the thread leaves the deadline table, the copies take
-/// its results, none for `Cancelled`, and the kind becomes none; it gives the
-/// thread to make ready, but for `Cancelled` and for `Revoked`, whose entry
-/// becomes the pause. For a wait that has ended or has another generation it
-/// changes and stages nothing and gives none. The module `ipc` takes a queued
-/// call out of the queue of its endpoint. It stages the items of `begin`.
+/// with that generation, the thread leaves both queues of its notification and
+/// the deadline table, the copies take its results, none for `Cancelled`, and
+/// the kind becomes none; it gives the thread to make ready, but for
+/// `Cancelled` and for `Revoked`, whose entry becomes the pause. For a wait
+/// that has ended or has another generation it changes and stages nothing and
+/// gives none. The module `ipc` takes a queued call out of the queue of its
+/// endpoint. It stages the items of `begin` and, for a wait on a notification,
+/// at most 4 neighbours in its queues, the slot of the notification among them.
 pub(crate) fn complete(
     waits: &Waits,
     copies: &mut WaitCopies,
@@ -383,12 +733,29 @@ pub(crate) fn complete(
     if !records::is_pending(wait, generation) {
         return Ok(None);
     }
-    let place = deadlines::place_in(wait);
-    let keys = deadlines::keys(place, thread.slot);
-    let _ = buffer.stage(table, keys[0]);
-    let _ = buffer.stage(table, keys[1]);
-    let _ = buffer.stage(table, keys[2]);
-    Ok(records::finish(waits, copies, wait, place, outcome))
+    Ok(end_wait(waits, copies, table, buffer, wait, outcome))
+}
+
+/// `first_deadline()`: the first wait of the deadline table, or none for an
+/// empty table. It writes nothing. Before the operation of a transition the
+/// composer settles it while its deadline has passed; the deadline of the
+/// first one that remains is the external deadline of the scheduler.
+// Called by the module dispatch, which is planned.
+#[allow(dead_code)]
+pub(crate) fn first_deadline(waits: &Waits, copies: &WaitCopies) -> Option<Expiry> {
+    let (first, _) = copies::ends(waits, copies);
+    match first {
+        Some(slot) => {
+            let wait = copies::wait_at(waits, copies, slot);
+            Some(Expiry {
+                thread: wait.thread,
+                generation: wait.generation,
+                deadline: wait.deadline,
+                kind: wait.kind,
+            })
+        }
+        None => None,
+    }
 }
 
 /// `source_ready(endpoint, thread)`: a call has joined the queue of
@@ -406,4 +773,37 @@ pub(crate) fn source_ready(
 ) -> Result<Option<ObjectRef>, WaitsError> {
     records::resolution(table.resolve(thread, ObjectKind::Thread))?;
     Ok(None)
+}
+
+/// `cancel(thread)`, on the copies: the part of this page in the kill of a
+/// thread. It resolves the thread, its only check. A wait of this page ends
+/// without a result, and the thread leaves its queues; a pause is cleared; it
+/// changes nothing for a wait of the module `ipc`, whose `settle` ends it, and
+/// for a thread without a wait or a pause. It stages the items of `complete`,
+/// or the thread slot for a pause.
+// Called by the module lifecycle, which is planned.
+#[allow(dead_code)]
+pub(crate) fn cancel(
+    waits: &Waits,
+    copies: &mut WaitCopies,
+    table: &mut ObjectTable<'_>,
+    buffer: &mut WriteSet,
+    thread: ObjectRef,
+) -> Result<(), WaitsError> {
+    records::resolution(table.resolve(thread, ObjectKind::Thread))?;
+    let wait = copies::wait_of(waits, copies, thread);
+    match wait.kind {
+        WaitKind::Call => {}
+        WaitKind::Receive => {}
+        WaitKind::None => {
+            if records::is_paused(wait.pause) {
+                let _ = buffer.stage(table, copies::slot_key(thread.slot));
+                records::clear_pause(waits, copies, wait);
+            }
+        }
+        _ => {
+            let _ = end_wait(waits, copies, table, buffer, wait, Outcome::Cancelled);
+        }
+    }
+    Ok(())
 }

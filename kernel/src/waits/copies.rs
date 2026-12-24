@@ -1,6 +1,7 @@
 //! The state after boot, and the copies of the wait records and of the
 //! deadline table for the write set in progress: the reads through them, their
-//! writes, their write-back and their discard, and the key of a thread slot.
+//! writes, their write-back and their discard, with those of the copies of the
+//! notifications, and the key of a thread slot.
 //!
 //! Feature: krepi.kernel.ipc
 //!
@@ -12,6 +13,7 @@
 //! slot number in `index`, so no read or write loops; the write-back and the
 //! discard walk the copies.
 
+use super::notifications::{self, NO_COPIES, NO_NOTIFICATIONS};
 use super::{
     Completion, DeadlineTable, Form, Links, RECORDS, STAGE, Wait, WaitCopies, WaitKind, WaitRecord,
     Waiting, Waits,
@@ -42,6 +44,7 @@ const NEW: Wait = Wait {
     deadline: 0,
     form: Form::Two,
     pause: None,
+    direct: UNLINKED,
     deadlines: UNLINKED,
 };
 
@@ -59,13 +62,14 @@ const EMPTY: DeadlineTable = DeadlineTable {
 
 impl Waits {
     /// The state after boot: the record of every slot that of a new thread,
-    /// and no wait in the deadline table. The value takes most of a boot stack,
-    /// so an image initializes a static with it.
+    /// every notification cleared and no wait in the deadline table. The value
+    /// is larger than a boot stack, so an image initializes a static with it.
     // Called by the holder of the state of the module, which is planned.
     #[allow(dead_code)]
     pub(crate) const fn new() -> Waits {
         Waits {
             records: [FRESH; RECORDS],
+            notifications: NO_NOTIFICATIONS,
             deadlines: EMPTY,
         }
     }
@@ -81,9 +85,10 @@ impl Waits {
         }
     }
 
-    /// The links of the thread of slot `slot` in the queue of an endpoint. It
-    /// reads the record of the slot whatever thread it describes: the links
-    /// have a meaning only for a queued call.
+    /// The links of the thread of slot `slot` in the queue of its source: that
+    /// of the endpoint of a queued call or the waiter queue of a notification.
+    /// It reads the record of the slot whatever thread it describes: the links
+    /// have a meaning only for a wait in such a queue.
     pub(crate) fn queue(&self, copies: &WaitCopies, slot: u32) -> Links {
         let index = slot as usize;
         if index >= RECORDS {
@@ -109,14 +114,15 @@ impl WaitCopies {
             slots: [0; STAGE],
             records: [FRESH; STAGE],
             len: 0,
+            notifications: NO_COPIES,
             deadlines: EMPTY,
             changed: false,
             completion: None,
         }
     }
 
-    /// Writes the links of the thread of slot `slot` in the queue of an
-    /// endpoint. It has no check, and its caller stages the thread slot, and
+    /// Writes the links of the thread of slot `slot` in the queue of its
+    /// source. It has no check, and its caller stages the thread slot, and
     /// writes the links of a new wait after `begin`, which clears them.
     pub(crate) fn set_queue(&mut self, waits: &Waits, slot: u32, links: Links) {
         match copy_of(waits, self, slot) {
@@ -137,6 +143,7 @@ impl WaitCopies {
             waits.deadlines.last = self.deadlines.last;
         }
         write_back(self, waits);
+        notifications::write_back(&self.notifications, &mut waits.notifications);
         self.discard();
         completion
     }
@@ -146,6 +153,7 @@ impl WaitCopies {
     /// fails at a fault-injection point.
     pub(crate) fn discard(&mut self) {
         forget(self);
+        notifications::forget(&mut self.notifications);
         self.len = 0;
         self.changed = false;
         self.completion = None;
@@ -180,7 +188,7 @@ pub(super) fn wait_of(waits: &Waits, copies: &WaitCopies, thread: ObjectRef) -> 
 }
 
 /// Whether two references are the same, compared field by field.
-fn same(a: ObjectRef, b: ObjectRef) -> bool {
+pub(super) fn same(a: ObjectRef, b: ObjectRef) -> bool {
     a.pool == b.pool && a.slot == b.slot && a.generation == b.generation
 }
 

@@ -1,6 +1,6 @@
-//! The deadline table on the copies: the place of a wait that joins it, the
-//! place of a wait that is in it, the links of its neighbours when it joins
-//! and leaves, and the keys of the items that these changes write.
+//! The place of a wait in the deadline table, that of one that joins it and
+//! that of one that is in it, and the keys of the items that its beginning
+//! and its end write for the table.
 //!
 //! Feature: krepi.kernel.ipc
 //!
@@ -10,13 +10,10 @@
 //! deadline, which is not in the table. The walk to the place of a new wait,
 //! from the last wait, is the only loop, at most `RECORDS` waits.
 
-use super::copies::{ends, set_ends, set_wait, slot_key, wait_at};
-use super::{Links, RECORDS, Wait, WaitCopies, Waits};
+use super::copies::{ends, slot_key, wait_at};
+use super::queues::{after, neighbour_keys};
+use super::{Links, Queue, RECORDS, Wait, WaitCopies, Waits};
 use crate::objects::WriteKey;
-
-/// The number of the key of another component that this module gives the
-/// deadline table: the ASCII bytes of `WAITS` above the number of the item.
-const TABLE: u64 = 0x5741_4954_5300_0000;
 
 /// The slot of the last wait of the table whose deadline is not later than
 /// `deadline`, or none when every deadline is later.
@@ -45,11 +42,7 @@ pub(super) fn place_of(waits: &Waits, copies: &WaitCopies, deadline: u64) -> Opt
         return None;
     }
     let prev = last_not_later(waits, copies, deadline);
-    let next = match prev {
-        Some(slot) => wait_at(waits, copies, slot).deadlines.next,
-        None => ends(waits, copies).0,
-    };
-    Some(Links { prev, next })
+    Some(after(waits, copies, Queue::Deadlines, prev))
 }
 
 /// The place of the pending wait `wait` in the table, none without a deadline.
@@ -67,73 +60,10 @@ pub(super) fn place_in(wait: Wait) -> Option<Links> {
 pub(super) fn keys(place: Option<Links>, slot: u32) -> [WriteKey; 3] {
     let own = slot_key(slot);
     match place {
-        Some(links) => [own, neighbour_key(links.prev), neighbour_key(links.next)],
+        Some(links) => {
+            let neighbours = neighbour_keys(Queue::Deadlines, links);
+            [own, neighbours[0], neighbours[1]]
+        }
         None => [own, own, own],
-    }
-}
-
-/// The key of a neighbour: its slot, or the table where there is none.
-fn neighbour_key(neighbour: Option<u32>) -> WriteKey {
-    match neighbour {
-        Some(slot) => slot_key(slot),
-        None => WriteKey::Other(TABLE),
-    }
-}
-
-/// Links the neighbours of `place` to the wait of slot `slot`, which joins the
-/// table there; nothing for none.
-pub(super) fn join(waits: &Waits, copies: &mut WaitCopies, place: Option<Links>, slot: u32) {
-    match place {
-        Some(links) => {
-            set_next(waits, copies, links.prev, Some(slot));
-            set_prev(waits, copies, links.next, Some(slot));
-        }
-        None => {}
-    }
-}
-
-/// Links the neighbours of `place` to each other: the wait there leaves the
-/// table; nothing for none.
-pub(super) fn leave(waits: &Waits, copies: &mut WaitCopies, place: Option<Links>) {
-    match place {
-        Some(links) => {
-            set_next(waits, copies, links.prev, links.next);
-            set_prev(waits, copies, links.next, links.prev);
-        }
-        None => {}
-    }
-}
-
-/// Writes `next` as the wait after `prev`, or as the first of the table for
-/// none.
-fn set_next(waits: &Waits, copies: &mut WaitCopies, prev: Option<u32>, next: Option<u32>) {
-    match prev {
-        Some(slot) => {
-            let wait = wait_at(waits, copies, slot);
-            let prev = wait.deadlines.prev;
-            let deadlines = Links { prev, next };
-            set_wait(waits, copies, slot, Wait { deadlines, ..wait });
-        }
-        None => {
-            let (_, last) = ends(waits, copies);
-            set_ends(copies, next, last);
-        }
-    }
-}
-
-/// Writes `prev` as the wait before `next`, or as the last of the table for
-/// none.
-fn set_prev(waits: &Waits, copies: &mut WaitCopies, next: Option<u32>, prev: Option<u32>) {
-    match next {
-        Some(slot) => {
-            let wait = wait_at(waits, copies, slot);
-            let next = wait.deadlines.next;
-            let deadlines = Links { prev, next };
-            set_wait(waits, copies, slot, Wait { deadlines, ..wait });
-        }
-        None => {
-            let (first, _) = ends(waits, copies);
-            set_ends(copies, first, prev);
-        }
     }
 }

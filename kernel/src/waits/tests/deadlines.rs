@@ -173,6 +173,7 @@ fn run(seed: u64, steps: usize) -> [u32; EVENTS] {
                         deadline,
                         form: Form::Six,
                         pause: None,
+                        direct: copies::UNLINKED,
                         deadlines: copies::UNLINKED,
                     };
                     let after = sorted(&next);
