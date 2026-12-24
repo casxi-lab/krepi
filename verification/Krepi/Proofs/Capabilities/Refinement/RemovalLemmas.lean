@@ -9,6 +9,7 @@ import Krepi.Proofs.Capabilities.CapFrameLemmas
 import Krepi.Proofs.Capabilities.CapTableLemmas
 import Krepi.Proofs.Capabilities.CloseLemmas
 import Krepi.Proofs.Capabilities.Refinement.LookupLemmas
+import Krepi.Proofs.Capabilities.Refinement.PlanSpecLemmas
 import Krepi.Proofs.Capabilities.Refinement.TeardownSpecLemmas
 import Krepi.Proofs.Objects.TableLemmas
 
@@ -20,13 +21,11 @@ that delete share, and `Tables::close`.
 
 - `unlink_eq`, `apply_eq`, `finish_eq` and `delete_eq` give each function on
   every path as the definitions of its writes, one after the other
-  (`afterOk`): the first that fails ends the function with its error, and the
-  buffer stays as the writes before it left it.
+  (`afterOk`): the first that fails ends the function with its error.
 - `delete_spec`: in a run on a state, the deletion of a live entry is
-  `State.remove`, or it fails with the error of the owner of the object, which
-  is not known, before it changes a copy. `delete_none` and `delete_err` are
-  the calls without a deletion. All three go on from any run whose buffer has
-  room, so that one call follows another.
+  `State.remove`, or it fails, since the owner of the object is not known,
+  before it changes a copy. `delete_none` and `delete_err` are the calls
+  without a deletion. All three go on from any run whose buffer has room.
 - `tables_close_spec` proves `TablesClose`.
 -/
 
@@ -62,7 +61,9 @@ theorem removal_uncurry {α β γ : Type} (f : α → β → γ) (x : α × β) 
 /-- The operator `?` between two writes, by the two outcomes of the first. -/
 theorem removal_try {y : Written} {F : Checked Unit → objects.WriteSet → Result Written}
     {g : objects.WriteSet → Written} (h1 : ∀ u ws, F (.Ok u) ws = ok (g ws))
-    (h2 : ∀ a ws, F (.Err a) ws = ok (.Err a, ws)) : uncurry F y = ok (afterOk y g) := by
+    (h2 : ∀ a ws, F (.Err a) ws = ok (.Err a, ws) := by
+      intros; simp only [branch_err, from_residual_err, bind_ok]) :
+    uncurry F y = ok (afterOk y g) := by
   obtain ⟨_ | _, _⟩ := y
   · exact h1 _ _
   · exact h2 _ _
@@ -79,8 +80,8 @@ def removalHead : capabilities.EntryRef := if (entryRefOf n.first).isNone then n
 def removalTail : capabilities.EntryRef :=
   if (entryRefOf n.first).isNone then n.previous else n.last
 
-/-- `removal::unlink`: the four links, on the side of the previous sibling and
-on that of the next one that of the ancestor when there is no sibling. -/
+/-- `removal::unlink`: the links of the siblings, the ancestor in the place of
+one that is none, and of the first and the last child. -/
 def unlinkIn : Written :=
   afterOk (if (entryRefOf n.previous).isNone
       then writeLink ws n.ancestor .FirstChild (removalHead n)
@@ -97,18 +98,10 @@ theorem unlink_eq : capabilities.removal.unlink ws n = ok (unlinkIn ws n) := by
   simp only [is_none_eq, link_eq, bind_ok, hi]
   cases (entryRefOf n.previous).isNone <;>
   · simp only [Bool.false_eq_true, ↓reduceIte]
-    refine removal_try (fun _ _ => ?_) fun _ _ => by
-      simp only [branch_err, from_residual_err, bind_ok]
-    simp only [branch_ok, bind_ok]
-    refine removal_try (fun _ _ => ?_) fun _ _ => by
-      simp only [branch_err, from_residual_err, bind_ok]
-    simp only [branch_ok, bind_ok]
-    exact removal_try (fun _ _ => by simp only [branch_ok, bind_ok]) fun _ _ => by
-      simp only [branch_err, from_residual_err, bind_ok]
+    repeat (refine removal_try fun _ _ => ?_; simp only [branch_ok, bind_ok])
 
-/-- `removal::apply`: nothing for no deletion, the error of a refused call or
-of the first stage that failed, else the credit of the capability slot, the
-links, the end of the move and the entry emptied. -/
+/-- `removal::apply`: nothing for no deletion, the error of a refused call or of
+the first failed stage, else the credit, the links, the end of the move and the entry emptied. -/
 def applyIn (staged : List (core.result.Result Unit objects.ObjectError)) : Written :=
   match plan with
   | .Err a => (.Err a, ws)
@@ -130,14 +123,7 @@ theorem apply_eq (staged : Slice (core.result.Result Unit objects.ObjectError)) 
     | Err a => simp only [branch_err, from_residual_err, bind_ok, afterOk]
     | Ok _ =>
       simp only [branch_ok, bind_ok, afterOk_ok]
-      refine removal_try (fun _ _ => ?_) fun _ _ => by
-        simp only [branch_err, from_residual_err, bind_ok]
-      simp only [branch_ok, bind_ok]
-      refine removal_try (fun _ _ => ?_) fun _ _ => by
-        simp only [branch_err, from_residual_err, bind_ok]
-      simp only [branch_ok, bind_ok]
-      exact removal_try (fun _ _ => by simp only [branch_ok, bind_ok]) fun _ _ => by
-        simp only [branch_err, from_residual_err, bind_ok]
+      repeat (refine removal_try fun _ _ => ?_; simp only [branch_ok, bind_ok])
   · rfl
 
 /-- The count of the object after the deletion, in the changed counts. -/
@@ -149,8 +135,7 @@ def removalCount : Checked Unit × capabilities.Changes :=
       (.Ok (), withCount C (poolIn n.kind) n.object.slot c)
     else (.Err (.Object .WriteSetFull), C)
 
-/-- The credit of the released item to the owner of the object, once the
-release `released` succeeded. -/
+/-- The credit of the released item to its owner, once `released` succeeded. -/
 def removalCredit : Written :=
   match n.release with
   | none => (.Ok (), ws)
@@ -171,44 +156,18 @@ def finishIn (applied : Checked Unit) : Checked Unit × objects.WriteSet × capa
 theorem finish_eq (applied : Checked Unit) :
     capabilities.removal.finish ws C plan applied released =
       ok (finishIn ws C plan released applied) := by
-  have hc (k : objects.WriteKey) (item : objects.QuotaItem) (C : capabilities.Changes) :
-      (do
-        let r ← capabilities.placing.carried released
-        let cf ← core.result.Result.Insts.CoreOpsTry.branch r
-        match cf with
-        | .Continue _ =>
-          let (r1, ws1) ← capabilities.placing.credit ws k item
-          ok (r1, ws1, C)
-        | .Break residual =>
-          let r1 ← core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
-            Unit (core.convert.FromSame capabilities.CapabilityError) residual
-          ok (r1, ws, C) : Result (Checked Unit × objects.WriteSet × capabilities.Changes)) =
-        ok ((afterOk (carriedIn released, ws) fun ws => writeCredit ws k item).1,
-          (afterOk (carriedIn released, ws) fun ws => writeCredit ws k item).2, C) := by
-    rw [carried_eq, bind_ok]
-    cases carriedIn released with
-    | Ok _ => simp only [branch_ok, bind_ok, credit_eq, removal_uncurry, afterOk]
-    | Err _ => simp only [branch_err, from_residual_err, bind_ok, afterOk]
   unfold capabilities.removal.finish finishIn removalCount removalCredit
   cases applied with
   | Err a => simp only [branch_err, from_residual_err, bind_ok]
   | Ok _ =>
   rcases plan with (_ | ⟨_, _, _, _, _, _, _, k, o, c, item, owner⟩) | a
   · simp only [branch_ok, bind_ok]
-  · simp only [branch_ok, bind_ok]
-    cases c with
-    | none =>
-      cases item with
-      | none => rfl
-      | some item => exact hc owner item C
-    | some c =>
-      simp only [object_pool_eq, change_eq, bind_ok]
-      by_cases hp : placeFor C (poolIn k) o.slot < 64
-      · simp only [hp, ↓reduceIte, removal_uncurry, branch_ok, bind_ok]
-        cases item with
-        | none => rfl
-        | some item => exact hc owner item _
-      · simp only [hp, ↓reduceIte, removal_uncurry, branch_err, from_residual_err, bind_ok]
+  · rcases item with _ | item <;> rcases released with _ | _ <;> rcases c with _ | c <;>
+      simp only [branch_ok, branch_err, from_residual_err, bind_ok, object_pool_eq, change_eq,
+        carried_eq, carriedIn, credit_eq, removal_uncurry, afterOk]
+    all_goals
+      by_cases hp : placeFor C (poolIn k) o.slot < 64 <;>
+        simp only [hp, ↓reduceIte, branch_ok, branch_err, from_residual_err, bind_ok]
   · simp only [branch_ok, bind_ok]
 
 end Functions
@@ -295,26 +254,16 @@ theorem delete_eq (hU : Usize64) (hB : StateRepr T t ws B s) (deletion : Checked
   obtain ⟨k0, k1, k2, k3, k4, k5, k6, k7, k8, k9, hk⟩ : ∃ k0 k1 k2 k3 k4 k5 k6 k7 k8 k9,
       planKeys plan other = [k0, k1, k2, k3, k4, k5, k6, k7, k8, k9] := by
     rcases plan with (_ | _) | _ <;> exact ⟨_, _, _, _, _, _, _, _, _, _, rfl⟩
-  have hi (j : Usize) (hj : j.val < 10) : Array.index_usize a j =
+  have hi (j : Usize) (hj : j.val < 10 := by decide) : Array.index_usize a j =
       ok ([k0, k1, k2, k3, k4, k5, k6, k7, k8, k9].getD j.val other) := by
     have hl : j.val < a.val.length := by rw [a.property]; exact hj
     rw [index_usize_eq a j hl, ← hk, ← va]
     exact congrArg ok (List.getD_eq_getElem a.val other hl).symm
-  have i0 : Array.index_usize a 0#usize = ok k0 := hi _ (by decide)
-  have i1 : Array.index_usize a 1#usize = ok k1 := hi _ (by decide)
-  have i2 : Array.index_usize a 2#usize = ok k2 := hi _ (by decide)
-  have i3 : Array.index_usize a 3#usize = ok k3 := hi _ (by decide)
-  have i4 : Array.index_usize a 4#usize = ok k4 := hi _ (by decide)
-  have i5 : Array.index_usize a 5#usize = ok k5 := hi _ (by decide)
-  have i6 : Array.index_usize a 6#usize = ok k6 := hi _ (by decide)
-  have i7 : Array.index_usize a 7#usize = ok k7 := hi _ (by decide)
-  have i8 : Array.index_usize a 8#usize = ok k8 := hi _ (by decide)
-  have i9 : Array.index_usize a 9#usize = ok k9 := hi _ (by decide)
   have hs (ws : objects.WriteSet) (k : objects.WriteKey) :
       objects.write_set.WriteSet.stage ws t k = ok (removalStage t ws k) := stage_eq ws t k hU
-  simp only [ha, i0, i1, i2, i3, i4, i5, i6, i7, i8, i9, hs, lift, apply_eq, released_eq,
-    finish_eq, bind_ok, removal_uncurry, Array.val_to_slice, Array.make_val, deleteIn, hk,
-    removalStages]
+  simp only [ha, hi 0#usize, hi 1#usize, hi 2#usize, hi 3#usize, hi 4#usize, hi 5#usize,
+    hi 6#usize, hi 7#usize, hi 8#usize, hi 9#usize, hs, lift, apply_eq, released_eq, finish_eq,
+    bind_ok, removal_uncurry, Array.val_to_slice, Array.make_val, deleteIn, hk, removalStages]
   rfl
 
 /-! ## The writes in a run -/
@@ -333,6 +282,23 @@ theorem remove_error (hR : Removable s p i e) {a : CapabilityError}
   · rw [hu] at h; cases h
   · rw [h3] at h; cases h; exact resolve_error h2 o
 
+/-- The write of a link of the entry of `r` or, for none, of that of `a`. -/
+theorem run_either (h : Run t ws₀ staged changed T ws s) {r a o : capabilities.EntryRef}
+    (f g : capabilities.entry.EntryLink)
+    (hr : (entryRefOf r).isNone = true ∨ s.live (entryRefOf r) = true)
+    (ha : (entryRefOf a).isNone = true ∨ s.live (entryRefOf a) = true)
+    (kr : (entryRefOf r).isNone = true ∨
+      keyOf (entryKey r) ∈ staged ∧ keyOf (entryKey r) ∈ changed)
+    (ka : (entryRefOf a).isNone = true ∨
+      keyOf (entryKey a) ∈ staged ∧ keyOf (entryKey a) ∈ changed) :
+    ∃ ws', (if (entryRefOf r).isNone then writeLink ws a f o else writeLink ws r g o) =
+        (.Ok (), ws') ∧ Run t ws₀ staged changed T ws'
+      (if (entryRefOf r).isNone then s.update (entryRefOf a) (relinked f (entryRefOf o))
+        else s.update (entryRefOf r) (relinked g (entryRefOf o))) := by
+  cases hn : (entryRefOf r).isNone <;> simp only [Bool.false_eq_true, ↓reduceIte]
+  · exact run_link h g hr kr
+  · exact run_link h f ha ka
+
 theorem run_unlink (h : Run t ws₀ staged changed T ws s) (hn : (aroundIn n).In s)
     (hk : ∀ r ∈ [n.previous, n.next, n.first, n.last, n.ancestor], (entryRefOf r).isNone = true ∨
       keyOf (entryKey r) ∈ staged ∧ keyOf (entryKey r) ∈ changed) :
@@ -342,31 +308,18 @@ theorem run_unlink (h : Run t ws₀ staged changed T ws s) (hn : (aroundIn n).In
   obtain ⟨k1, k2, k3, k4, k5, -⟩ := hk
   have hh : entryRefOf (removalHead n) = (aroundIn n).head := apply_ite entryRefOf _ _ _
   have ht : entryRefOf (removalTail n) = (aroundIn n).tail := apply_ite entryRefOf _ _ _
-  obtain ⟨ws1, e1, h1⟩ : ∃ ws', (if (entryRefOf n.previous).isNone
-      then writeLink ws n.ancestor .FirstChild (removalHead n)
-      else writeLink ws n.previous .Next (removalHead n)) = (.Ok (), ws') ∧
-      Run t ws₀ staged changed T ws' ((aroundIn n).linkHead s) := by
-    unfold Around.linkHead
-    rw [← hh]
-    by_cases hp : (entryRefOf n.previous).isNone = true
-    · rw [ite_eq_left hp, ite_eq_left (show (aroundIn n).previous.isNone = true from hp)]
-      exact run_link h .FirstChild hn.ancestor k5
-    · rw [ite_eq_right hp, ite_eq_right (show ¬(aroundIn n).previous.isNone = true from hp)]
-      exact run_link h .Next hn.previous k1
+  obtain ⟨ws1, e1, h1⟩ := run_either (r := n.previous) (a := n.ancestor) (o := removalHead n) h
+    .FirstChild .Next hn.previous hn.ancestor k1 k5
+  rw [hh] at h1
   have i1 := hn.congr (Around.linkHead_live (aroundIn n) s)
   obtain ⟨ws2, e2, h2⟩ := run_link (r := n.first) (other := n.previous) h1 .Previous i1.first k3
   have i2 := i1.congr (Around.linkFirst_live (aroundIn n) _)
   obtain ⟨ws3, e3, h3⟩ := run_link (r := n.last) (other := n.next) h2 .Next i2.last k4
   have i3 := i2.congr (Around.linkLast_live (aroundIn n) _)
-  unfold unlinkIn
-  rw [e1, afterOk_ok, e2, afterOk_ok, e3, afterOk_ok]
-  unfold Around.unlink Around.linkTail
-  rw [← ht]
-  by_cases hp : (entryRefOf n.next).isNone = true
-  · rw [ite_eq_left hp, ite_eq_left (show (aroundIn n).next.isNone = true from hp)]
-    exact run_link h3 .LastChild i3.ancestor k5
-  · rw [ite_eq_right hp, ite_eq_right (show ¬(aroundIn n).next.isNone = true from hp)]
-    exact run_link h3 .Previous i3.next k2
+  obtain ⟨ws4, e4, h4⟩ := run_either (r := n.next) (a := n.ancestor) (o := removalTail n) h3
+    .LastChild .Previous i3.next i3.ancestor k2 k5
+  rw [ht] at h4
+  exact ⟨ws4, by rw [unlinkIn, e1, afterOk_ok, e2, afterOk_ok, e3, afterOk_ok, e4], h4⟩
 
 /-- The writes of a plan whose keys are staged: the state before the count. -/
 theorem run_apply (h : Run t ws₀ staged changed T ws s) (hR : Removable s p i e)
@@ -381,7 +334,7 @@ theorem run_apply (h : Run t ws₀ staged changed T ws s) (hR : Removable s p i 
     rw [← word32_toNat, ← entryRefOf_process, hP.reference]; exact hN.1
   have hr (r : capabilities.EntryRef)
       (hm : keyOrTable n.reference r ∈ planKeys (.Ok (some n)) other) :
-      (entryRefOf r).isNone = true ∨ keyOf (entryKey r) ∈ staged ∧ keyOf (entryKey r) ∈ changed := by
+      (entryRefOf r).isNone ∨ keyOf (entryKey r) ∈ staged ∧ keyOf (entryKey r) ∈ changed := by
     unfold keyOrTable at hm
     cases hn : (entryRefOf r).isNone with
     | true => exact Or.inl rfl
@@ -400,9 +353,8 @@ theorem run_apply (h : Run t ws₀ staged changed T ws s) (hR : Removable s p i 
       simp only [planKeys, List.mem_cons, true_or, or_true])
   have hu := Around.unlink_live (aroundIn n) s₁
   have hs : entryRefOf n.source = entryRefOf n.ancestor ∨ entryRefOf n.source = .none := by
-    have ha := hP.around
-    unfold aroundOf aroundIn at ha
-    injection ha with _ _ _ _ h5 h6
+    have h5 : s.nearest e.path = entryRefOf n.ancestor := congrArg Around.ancestor hP.around
+    have h6 : sourceOf s (e.ref p i) e = entryRefOf n.source := congrArg Around.source hP.around
     rw [← h5, ← h6]; exact sourceOf_cases _ _ _
   obtain ⟨ws3, e3, h3⟩ := run_link (r := n.source) (other := .NONE) h2 .Moving
     (hi₁.congr hu).source (by
@@ -416,12 +368,10 @@ theorem run_apply (h : Run t ws₀ staged changed T ws s) (hR : Removable s p i 
   obtain ⟨ws4, e4, h4⟩ := run_write h3 (r := n.reference) (p := p) (i := i)
     (by rw [hP.reference, EntryRef.key, hN.1, hN.2])
     (hk _ (by simp only [planKeys, List.mem_cons, true_or])) hE₀ (deletedIn_val hP.reference)
-  refine ⟨ws4, emptied s p i e s₁, ?_, ?_, credited_emptied hcr i e, hd⟩
-  · simp only [applyIn, hl, afterOk_ok, tableKey, e1, e2, e3, e4]
-  · unfold emptied; rw [hP.around]; exact h4
+  exact ⟨ws4, _, by simp only [applyIn, hl, afterOk_ok, tableKey, e1, e2, e3, e4],
+    by unfold emptied; rw [hP.around]; exact h4, credited_emptied hcr i e, hd⟩
 
-/-- The release and the end of a plan whose writes are done: the state after
-the count. -/
+/-- The release and the end of a plan whose writes are done. -/
 theorem run_finish (h : Run t ws₀ staged changed T ws v) (hR : Removable s p i e)
     (hP : PlanFor s p i e n) (hk : ∀ k ∈ planKeys (.Ok (some n)) other,
       keyOf k ∈ staged ∧ keyOf k ∈ changed) (hc : Credited s v p) {u : State}
@@ -462,20 +412,19 @@ theorem run_finish (h : Run t ws₀ staged changed T ws v) (hR : Removable s p i
     obtain ⟨⟨x, ws₁⟩, hx, -, hws⟩ := spec_iff.mp (run_release_refused h hw (r := nowhere)
       (k := n.kind) fun q _ => nowhere_pool hw q)
     obtain rfl : ws = ws₁ := hws.symm
-    have hx' : objects.table.ObjectTable.release t ws (releasedIn (.Ok (some n)) (.Ok ())).1
-        (releasedIn (.Ok (some n)) (.Ok ())).2 = ok (x, ws) := by
-      simp only [releasedIn, hn, Option.isSome_none, Bool.false_eq_true, ↓reduceIte]; exact hx
+    rw [show releasedIn (.Ok (some n)) (.Ok ()) = (nowhere, n.kind) by
+      simp only [releasedIn, hn, Option.isSome_none, Bool.false_eq_true, ↓reduceIte]]
     cases hm : countAfter s e with
     | none =>
       cases (drop_none hc hm).symm.trans hu
       have h0 := Option.map_eq_none_iff.1 (hP.count.trans hm)
-      exact ⟨x, ws, ws, T.changes, hx', by simp only [finishIn, removalCount, removalCredit, h0,
+      exact ⟨x, ws, ws, T.changes, hx, by simp only [finishIn, removalCount, removalCredit, h0,
         hn], h⟩
     | some m =>
       obtain ⟨q, hq, hd⟩ := drop_some hc hm hl.symm
       cases hd.symm.trans hu
       obtain ⟨C, e1, h1⟩ := hcount h hc.counts hm hq
-      exact ⟨x, ws, ws, C, hx', by simp only [finishIn, e1, removalCredit, hn], h1⟩
+      exact ⟨x, ws, ws, C, hx, by simp only [finishIn, e1, removalCredit, hn], h1⟩
   | some item =>
     rw [hn] at ho
     obtain ⟨q, sl, w, hr, hw₁, hlive⟩ := ho
@@ -490,10 +439,7 @@ theorem run_finish (h : Run t ws₀ staged changed T ws v) (hR : Removable s p i
     have hkC := hk (.Counts (poolIn n.kind)) (by
       simp only [planKeys, hn, Option.isSome_some, ↓reduceIte, List.mem_cons, true_or, or_true])
     have hkO := hk n.owner (by simp only [planKeys, List.mem_cons, true_or, or_true])
-    have hq' := pool_of_kind n.kind hq
-    rw [show keyOf (.Slot (poolIn n.kind) n.object.slot) = .slot q n.object.slot.val from
-      hq' ▸ rfl] at hkS
-    rw [show keyOf (.Counts (poolIn n.kind)) = .counts q from hq' ▸ rfl] at hkC
+    obtain rfl := pool_of_kind n.kind hq
     obtain ⟨⟨x, ws₁⟩, hx, rfl, h1⟩ := spec_iff.mp (run_release h hw hq hv
       (by rw [hP.object]; exact hcopy) hkS hkC)
     rw [← hs] at h1
@@ -501,8 +447,8 @@ theorem run_finish (h : Run t ws₀ staged changed T ws v) (hR : Removable s p i
     obtain ⟨u', hu', hd⟩ := drop_release hR hc hr hlive hcopy
     cases hd.symm.trans hu
     have h3 : Ends t ws₀ staged changed { T with changes := C } ws₁ (writeCredit ws₁ n.owner item)
-        (creditOwner (releasedState v q e.object.slot.toNat sl' c') (quotaItemOf item)
-          (ownerOf w)) := by
+        (creditOwner (releasedState v (poolOf (poolIn n.kind)) e.object.slot.toNat sl' c')
+          (quotaItemOf item) (ownerOf w)) := by
       rw [hw₁] at hkO ⊢
       cases w with
       | Kernel => exact run_credit_kernel h2 item hkO
@@ -512,9 +458,8 @@ theorem run_finish (h : Run t ws₀ staged changed T ws v) (hR : Removable s p i
         exact h3
     rw [hu'] at h3
     obtain ⟨ws', e3, h3⟩ := h3
-    refine ⟨.Ok (), ws₁, ws', C, ?_, ?_, h3⟩
-    · simp only [releasedIn, hn, Option.isSome_some, ↓reduceIte]; exact hx
-    · simp only [finishIn, e2, removalCredit, hn, carriedIn, afterOk_ok, e3]
+    exact ⟨.Ok (), ws₁, ws', C, by simpa only [releasedIn, hn, Option.isSome_some, ↓reduceIte],
+      by simp only [finishIn, e2, removalCredit, hn, carriedIn, afterOk_ok, e3], h3⟩
 
 /-! ## `Tables::delete` in a run -/
 
@@ -536,10 +481,9 @@ theorem run_undeleted (hU : Usize64) (h : Run t ws₀ staged changed T ws s) (hr
     simp only [deleteIn, planKeys, removalStages_of hU hst, applyIn, releasedIn, hx, bind_ok,
       finishIn, mapOk]
 
-/-- `Tables::delete` of the live entry `e` of slot `i` of table `p` in a run on
-`s` whose buffer has room for `K`: where `State.remove` succeeds, so does the
-call, with the items of the deletion staged and changed; where it fails, the
-call gives its error, with `other` staged and nothing changed. -/
+/-- `Tables::delete` of the live entry `e` of slot `i` of table `p`: where
+`State.remove` succeeds, so does the call, with the items of the deletion staged
+and changed; else it gives that error, with `other` staged and nothing changed. -/
 theorem delete_spec (hU : Usize64) (h : Run t ws₀ staged changed T ws s) (hr : RoomFor ws₀ K)
     (hs : ∀ k ∈ staged, k ∈ K) (ho : keyOf other ∈ K) (hk : ∀ k ∈ s.removeKeys p i, itemKey k ∈ K)
     (hR : Removable s p i e) (h1 : entryRefOf d.reference = e.ref p i)
@@ -614,5 +558,85 @@ theorem delete_err (hU : Usize64) (h : Run t ws₀ staged changed T ws s) (hr : 
   obtain ⟨E, x, y, c, -, -, -, -, he⟩ := delete_eq hU hB (.Err a) other
   rw [he, planIn]
   exact run_undeleted hU h hr hs ho hw (Or.inr ⟨a, rfl⟩)
+
+/-! ## `Tables::close` -/
+
+/-- An item of a write set is among the keys that the call stages. -/
+theorem mem_stagedKeys {keys : List Key} {k : Key} (h : k ∈ keys) :
+    itemKey k ∈ stagedKeys p keys := by
+  cases keys
+  exacts [absurd h List.not_mem_nil, List.mem_map_of_mem h]
+
+/-- The keys that the deletion of a filled entry stages are its items. -/
+theorem stagedKeys_removeKeys (h : At s p i e) (q : Nat) :
+    stagedKeys q (s.removeKeys p i) = (s.removeKeys p i).map itemKey := by
+  unfold State.removeKeys
+  rw [h.entry]
+  simp only [h.filled, Bool.not_true, Bool.false_eq_true, ↓reduceIte]
+  rfl
+
+/-- The deletion of a slot has no items or the record of its table among them. -/
+theorem record_mem_removeKeys (s : State) (p i : Nat) :
+    s.removeKeys p i = [] ∨ .record p ∈ s.removeKeys p i := by
+  unfold State.removeKeys
+  repeat' split
+  exacts [Or.inl rfl, Or.inr (List.mem_append_right _ List.mem_cons_self), Or.inl rfl]
+
+/-- `Tables::close` proves `TablesClose`. -/
+theorem tables_close_spec : TablesClose := by
+  intro hU T t ws B s caller handle keys hB hroom hw hl hu ho hcov
+  have hks : keys = s.removeKeys caller.slot.val (Handle.slot (word64 handle)) := by
+    rw [← refOf_slot_toNat]; rfl
+  clear_value keys
+  subst hks
+  have h := run_start hB
+  have hr := roomFor_of_room hB.buffer_eq hroom
+  have hp := process_mem_staged (record_mem_removeKeys s caller.slot.val
+    (Handle.slot (word64 handle)))
+  obtain ⟨r, hr', vr⟩ := spec_iff.mp (close_spec (caller := caller) (h := handle) hU
+    (reads_of_run h))
+  have hE : capabilities.Tables.close T t ws caller handle =
+      capabilities.Tables.delete T t ws r (.Slot .Process caller.slot) := by
+    unfold capabilities.Tables.close
+    simp only [entries_eq, stored_eq, hr', bind_ok]
+  rw [hE]
+  cases hz : s.resolveHandle (refOf caller) (word64 handle) .close with
+  | error y =>
+    have hc : s.close (refOf caller) (word64 handle) = .error y := by rw [State.close, hz]; rfl
+    rw [hz] at vr
+    cases r with
+    | Ok _ => exact vr.elim
+    | Err a =>
+      obtain ⟨ws', he, h'⟩ := delete_err (other := .Slot .Process caller.slot) hU h hr
+        (List.forall_mem_nil _) hp ho a
+      rw [hc]
+      exact spec_of_eq he (wrote_err vr (fun o ho => resolveHandle_error o (ho ▸ hz)) h')
+  | ok z =>
+    rw [hz] at vr
+    cases r with
+    | Err _ => exact vr.elim
+    | Ok d =>
+      obtain ⟨rfl, h1, h2⟩ := vr
+      have hf : (s.view (refOf caller) (Handle.slot (word64 handle))).filled = true := by
+        unfold Entry.filled; rw [(CloseLemmas.resolveHandle_ok hz).2.2.2.2.1]
+      obtain ⟨-, he, href, -⟩ := teardown_view hw hf
+      rw [refOf_slot_toNat] at he href
+      have hR : Removable s caller.slot.val (Handle.slot (word64 handle)) _ :=
+        ⟨⟨hw, he, hf⟩, hl, hu, ho, Or.inl hcov⟩
+      have hdel := delete_spec (other := .Slot .Process caller.slot) hU h hr
+        (List.forall_mem_nil _) hp (fun k hk => mem_stagedKeys hk) hR (h1.trans href.symm) h2
+      have hc : s.close (refOf caller) (word64 handle) =
+          s.remove caller.slot.val (Handle.slot (word64 handle)) := by
+        rw [State.close, hz, ← refOf_slot_toNat]; rfl
+      rw [hc]
+      cases hs : s.remove caller.slot.val (Handle.slot (word64 handle)) with
+      | ok u =>
+        obtain ⟨T', ws', he, h'⟩ := hdel.1 u hs
+        refine spec_of_eq he (wrote_ok (s := s) trivial ?_)
+        rw [stagedKeys_removeKeys hR.toAt]
+        simpa only [List.append_nil] using h'
+      | error y =>
+        obtain ⟨a, ws', he, ha, hn, h'⟩ := hdel.2 y hs
+        exact spec_of_eq he (wrote_err ha hn h')
 
 end Krepi.Proofs.Capabilities.Refinement
