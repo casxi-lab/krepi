@@ -33,8 +33,9 @@
 //! endpoint, so no quota counts them, and it grants the client its capability
 //! to send. The free slot of a process is chosen in the table and not on the
 //! copies, so each process takes a write set of its own; the endpoint with the
-//! binding of its thread and every capability is the third. A refused `create`
-//! leaves the processes that it has occupied.
+//! binding of its thread and every capability is the third. The rights and the
+//! state of a creator are not checked, since there is none, and the server gets
+//! RECEIVE alone. A refused `create` leaves the processes that it has occupied.
 //!
 //! [`receive`], [`call`] and [`reply`] are not the operations of the dispatch
 //! contract. The image passes the thread by its [`Pair`]; that it is the
@@ -44,7 +45,9 @@
 //! operation has a deadline or a transfer. The endpoint counts as served,
 //! since nothing destroys the process of its server. The results of a
 //! completed wait go to saved contexts of the module, which no thread enters,
-//! with codes of the module, since the inventory of the ABI is planned.
+//! with codes of the module, since the inventory of the ABI is planned; those of
+//! an operation that does not block, and its error, are only returned. The
+//! caller of the module, and not an operation, chooses the next thread.
 
 #[cfg(test)]
 mod tests;
@@ -186,8 +189,9 @@ pub struct Pair {
 pub struct Loan {
     /// The loans between the server and the owner of the context on which it
     /// runs, as far as that owner tells: 0 when it is the server, 1 when it is
-    /// the client and 2, for two or more, when it is another thread, whose
-    /// context the client has on loan.
+    /// the client and 2 when it is another thread. For a delivered call that is
+    /// two loans or more, since the client holds the context of that thread; a
+    /// server that serves a third thread while the call is queued also gives 2.
     pub depth: u64,
     /// The dispatch credit of the server.
     pub server: u64,

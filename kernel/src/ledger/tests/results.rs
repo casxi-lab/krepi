@@ -23,7 +23,7 @@
 //!
 //! The premises of time keep the end of a period, and the sums of the code,
 //! within 64 bits. Beyond them, where no line of the file is, the replay gives
-//! the lowest 64 bits of the numbers of the specification.
+//! the lowest 64 bits of the specification's numbers, or panics if times go back.
 //!
 //! Fourteen vectors are replayed in part, as the contract's legacy test
 //! vectors state: their deadlines and selections are the scheduler's, and

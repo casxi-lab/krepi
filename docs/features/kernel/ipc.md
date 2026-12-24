@@ -79,8 +79,9 @@ are the other 13 functions of the
 
 ## Interface
 
-No ABI operation exists yet. Every item of the two modules of the core crate
-`krepi-kernel` is `pub(crate)`.
+No ABI operation exists yet. Every item of the modules `ipc` and `waits` of the
+core crate `krepi-kernel` is `pub(crate)`; those of `ipc_rig` that are listed
+here are `pub`, for the test image.
 
 ### The module ipc
 
@@ -172,8 +173,10 @@ production code calls: `State::empty`, the state of the modules `ipc` and
 and an endpoint between them, with `init_endpoint`; `receive`; `call`, with
 `has_call` after it; and `reply`. An operation has no deadline and no transfer.
 Each function that writes ends its write sets with their write-back or their
-discard. The value types are `State`, `Buffers`, `Cpu`, `Thread`, `Pair`,
-`Loan`, `Registers` and `RigError`.
+discard. The types are `State`, `Buffers`, `Cpu`, `Thread`, `Pair`, `Loan`,
+`Registers` and `RigError`; the constant `SUCCESS` is the code of success in
+the first register of the results, and `THREADS` the number of the saved
+contexts.
 
 ## Semantics
 
@@ -455,24 +458,25 @@ free slot 4 blocks.
   of `ipc`, the budget ledger and the scheduler: who waits for whom, the queues,
   the loans, and the time and the budget of each thread and each class. A test
   makes each operation on the model and on the module, and compares the result
-  and, after every write-back, the calls, the queues, the deadlines and the
-  results of the waits, the pauses, and the contexts, the classes and the
-  budgets of the threads. It then checks that each thread has at most one call,
-  that the calls have no cycle, that at most one thread that can run holds each
-  context, that no capability is reserved and that no thread waits on an
-  endpoint without a capability. Which objects are live, the model reads from
-  the object table.
+  and, after every write-back, the calls, the receives, the queues, the
+  deadlines and the results of the waits, the pauses, and the contexts, the
+  classes and the budgets of the threads. It then checks that each thread has at
+  most one call, that the calls have no cycle, that at most one thread that can
+  run holds each context, that no capability is reserved and that no thread
+  waits on an endpoint without a capability. Which objects are live, the model
+  reads from the object table.
 - **Orders of two events.** Tests on that model cover a reply at the time of a
   timeout; a kill and a reply, and the deletion of the reply capability and the
   drain, in both orders; a timeout and a released source before a receive; a
   revocation of a delivered call; a chain that lends eight more times after the
   end of a call upstream, and a ninth loan; a server that waits for the next
-  period of its caller, and a caller that wakes with a new budget; and the
-  budgets after the death of a server and of a caller.
+  period of its caller, and a caller and a receiver that wake with a new budget;
+  and the budgets after the death of a server and of a caller.
 - **Property test.** With 240 fixed seeds of 160 steps each, ten threads call,
   receive and reply at 11 endpoints, while waits expire, endpoints are drained,
   reply capabilities are deleted, sources are released, capabilities are revoked
   and processes are destroyed and replaced, each step compared with the model.
+  Threads run across the end of a period on their own and on a borrowed budget.
   The test samples sequences and does not prove the rules for all of them, and
   it does not compare the reschedule flag of the scheduler.
 - **Host, composition.** The tests of `ipc_rig` make the round trip with a
