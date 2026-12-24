@@ -12941,13 +12941,14 @@ pub mod result_array_by_value {
 }
 
 /// The plan of a step made by a loop over its places, as a step of a
-/// revocation of the capability tables plans its deletions: the state of the
-/// loop of `step` is two structures, the plan with an array of its items and
-/// the place where the descent goes on, beside the index. While an entry is
-/// left below the target, a turn takes the next leaf and the entries above
-/// it from functions that loop, lends the array of the items so far to a
-/// function that looks them up in a loop, writes its item into the array and
-/// takes the new place from a function that reads the links; the value of
+/// revocation of the capability tables plans its deletions, with the search
+/// of the items so far that the loop of a step of a teardown makes: the state
+/// of the loop of `step` is two structures, the plan with an array of its
+/// items and the place where the descent goes on, beside the index. While an
+/// entry is left below the target, a turn takes the next leaf and the entries
+/// above it from functions that loop, lends the array of the items so far to
+/// a function that looks them up in a loop, writes its item into the array
+/// and takes the new place from a function that reads the links; the value of
 /// that `if` is the pair of the structures, which a turn without an entry
 /// left carries on as they are. After the loop, the place decides which of
 /// two other fields of the plan, a reference and a flag, is written. The
