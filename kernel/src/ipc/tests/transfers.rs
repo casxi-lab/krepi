@@ -93,6 +93,29 @@ fn a_receive_ends_a_call_whose_source_has_no_object_and_takes_the_next() {
     }
 }
 
+/// A receive that ends every call of the queue blocks on the empty queue, and
+/// the next call finds it waiting.
+#[test]
+fn a_receive_that_refuses_every_call_of_the_queue_blocks() {
+    let (mut bench, first, server, endpoint) = pair();
+    let callers = [first, bench.client(endpoint, 6)];
+    for caller in callers {
+        let (object, source) = bench.signal(caller.0, 3);
+        let copy = signal(source, TransferMode::Copy);
+        assert_eq!(bench.call(caller, [0, 0], 0, copy, 10), BLOCKED);
+        bench.release(object, ObjectKind::Notification);
+    }
+    assert_eq!(bench.receive(server, 0, [2, 3], 20), BLOCKED);
+    for (caller, _) in callers {
+        assert_eq!(bench.registers(caller), code(CODES.stale_reference));
+        assert!(bench.is_ready(caller));
+    }
+    assert_eq!(bench.has_call(endpoint), Ok(false));
+    assert_eq!(bench.call(first, [7, 8], 0, None, 30), BLOCKED);
+    let delivered = [CODES.success, handle(2, 1), 5, 7, 8, 0];
+    assert_eq!(bench.registers(server.0), delivered);
+}
+
 /// The revocation of the source of a queued call: its pending transition ends
 /// the call, and the caller is paused with the result `Revoked`.
 #[test]

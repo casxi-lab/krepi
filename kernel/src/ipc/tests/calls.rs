@@ -148,10 +148,12 @@ fn a_wait_keeps_the_deadline_and_the_capabilities_of_its_operation() {
         assert!(same(&bench, &model), "a call taken from the queue");
 
         let ((mut bench, client, server, _), (mut model, ..)) = (pair(), pair());
+        let (_, source) = bench.signal(client.0, 3);
+        let copy = signal(source, TransferMode::Copy);
         assert_eq!(bench.receive(server, deadline, [2, 3], 10), BLOCKED);
         begin(&mut model, receives, server, RECEIVE, None, deadline);
         assert!(same(&bench, &model), "a receive until {deadline}");
-        assert_eq!(bench.call(client, [7, 8], deadline, None, 10), BLOCKED);
+        assert_eq!(bench.call(client, [7, 8], deadline, copy, 10), BLOCKED);
         let (waits, copies, table) = (&model.waits, &mut model.w_copies, &mut model.table);
         let (buffer, outcome) = (&mut model.buffer, Outcome::Success([0; VALUES]));
         let ended = waits::complete(waits, copies, table, buffer, server.0.thread, 1, outcome);
@@ -264,6 +266,27 @@ fn one_receive_takes_one_call_and_leaves_the_others_waiting() {
     }
 }
 
+/// A thread that waits in a receive from one of its endpoints is no receiver of
+/// the other: a call to the other queues, and the drain of the other ends that
+/// call and leaves the receive.
+#[test]
+fn a_receive_takes_the_calls_of_its_endpoint_alone() {
+    let (mut bench, client, server, _) = pair();
+    let second = bench.endpoint(server.0);
+    let other = bench.client(second, 9);
+    assert_eq!(bench.receive(server, 0, [2, 3], 10), BLOCKED);
+    assert_eq!(bench.call(other, [1, 2], 0, None, 20), BLOCKED);
+    assert_eq!(bench.registers(server.0), NO_RESULT);
+    assert_eq!(bench.has_call(second), Ok(true));
+    assert_eq!(bench.drain_step(second, 30), Ok(DrainResult::More));
+    assert_eq!(bench.registers(other.0), code(CODES.peer_closed));
+    let drained = Ok(DrainResult::Drained(server.0.thread));
+    assert_eq!(bench.drain_step(second, 30), drained);
+    assert_eq!(bench.call(client, [7, 8], 0, None, 40), BLOCKED);
+    let delivered = [CODES.success, handle(2, 1), 5, 7, 8, 0];
+    assert_eq!(bench.registers(server.0), delivered);
+}
+
 /// A call and a receive of a thread at the largest wait generation, which
 /// would block, are refused; one below it they block for the last time.
 #[test]
@@ -306,9 +329,9 @@ fn a_wait_that_would_block_needs_a_next_generation() {
 /// passes does not block. It is refused, and ends no call, when none passes.
 #[test]
 fn a_receive_without_a_next_generation_takes_a_call_that_passes() {
-    for passing in [None, Some(0), Some(1)] {
+    for passing in [None, Some(0), Some(1), Some(2)] {
         let (mut bench, first, server, endpoint) = pair();
-        let callers = [first, bench.client(endpoint, 6)];
+        let callers = [first, bench.client(endpoint, 6), bench.client(endpoint, 7)];
         for (at, caller) in callers.into_iter().enumerate() {
             let (object, source) = bench.signal(caller.0, 3);
             let copy = signal(source, TransferMode::Copy);
@@ -326,9 +349,9 @@ fn a_receive_without_a_next_generation_takes_a_call_that_passes() {
             continue;
         };
         let taken = bench.receive(server, 0, [2, 3], 20);
-        let values = [handle(2, 1), [5, 6][at], 0, 0, handle(3, 1)];
+        let values = [handle(2, 1), [5, 6, 7][at], 0, 0, handle(3, 1)];
         assert_eq!(taken, Ok(Returned::Results(Outcome::Success(values))));
         // A call before the one that passes has ended; one after it waits on.
-        assert_eq!(bench.has_call(endpoint), Ok(at == 0));
+        assert_eq!(bench.has_call(endpoint), Ok(at < 2));
     }
 }
