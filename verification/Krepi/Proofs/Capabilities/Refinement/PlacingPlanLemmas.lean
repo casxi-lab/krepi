@@ -16,10 +16,9 @@ write set.
 - `PlanVal` relates a plan of the code to that of the specification, a
   capability and its parent: the reference and the entry that the filling
   writes, the parent, and whether it has a child already.
-- `table_slot_eq`, `minted_eq`, `child_path_spec` and `placing_keys_spec` hold
-  for any values; `free_slot_spec`, `child_spec`, `install_spec`, `derive_spec` and
-  `copy_spec` agree with the plan of the specification under the reads of a
-  state.
+- The first theorems hold for any values; `free_slot_spec`, `child_spec`,
+  `install_spec`, `derive_spec` and `copy_spec` agree with the checks of the
+  specification under the reads of a state.
 - `keysIn_plan`: the keys are the items `placeItems` of the filling.
 -/
 
@@ -36,6 +35,9 @@ open Krepi.Proofs.Capabilities.CapTableLemmas (live_iff not_live_none)
 
 namespace Krepi.Proofs.Capabilities.Refinement
 
+/-- What the checks of a filling give. -/
+abbrev Planned := core.result.Result capabilities.placing.Placement capabilities.CapabilityError
+
 /-- The plan `p` of the code stands for the filling of slot `i` of the table of `proc` in `s` with
 the capability `y.1` below the parent `y.2`. -/
 structure PlanVal (s : State) (proc : ObjectRef) (i : Nat) (p : capabilities.placing.Placement)
@@ -49,8 +51,7 @@ structure PlanVal (s : State) (proc : ObjectRef) (i : Nat) (p : capabilities.pla
 
 section Values
 
-variable (st : capabilities.reads.Stored) (plan : core.result.Result capabilities.placing.Placement
-  capabilities.CapabilityError) (p : U32)
+variable (st : capabilities.reads.Stored) (plan : Planned) (p : U32)
 
 theorem table_slot_eq (slot : U64) : capabilities.placing.table_slot st slot =
     ok (if slot.val < st.slots.val then .Ok (scalarOf .U32 slot.val) else .Err .InvalidSlot) := by
@@ -106,10 +107,9 @@ theorem child_path_spec (parent : capabilities.EntryRef) (a : capabilities.reads
       simp only [capabilities.placing.child_path_loop.body, reads_max_depth, hi, hj, hr, hu, hn,
         bind_ok, ↓reduceIte, spec_ok]
       refine ⟨⟨by omega, by omega, ?_⟩, by omega⟩
-      have h2 : n.val - 1 = j.val + 1 := by omega
-      rw [Array.set_val_eq, vn, List.take_add_one, List.take_set, List.getElem?_set_self (by omega),
-        List.set_eq_of_length_le (List.length_take_le ..), hP, ← vj, ← vn, h2,
-        List.take_succ_eq_append_getElem (by omega : j.val < a.live.val.length)]
+      rw [show n.val - 1 = j.val + 1 by omega, Array.set_val_eq, vn, List.take_add_one,
+        List.take_set, List.getElem?_set_self (by omega), List.set_eq_of_length_le
+          (List.length_take_le ..), hP, ← vj, List.take_succ_eq_append_getElem (by omega)]
       rfl
     · rw [hi, List.take_of_length_le (Nat.le_of_eq hl)] at hP
       simp only [capabilities.placing.child_path_loop.body, reads_max_depth, hi, Nat.lt_irrefl,
@@ -118,8 +118,7 @@ theorem child_path_spec (parent : capabilities.EntryRef) (a : capabilities.reads
   · exact ⟨Nat.le_refl 1, (by decide : 1 ≤ 16), rfl⟩
 
 /-- The keys that a filling stages, in their order; for a refused call its process slot alone. -/
-def keysIn : core.result.Result capabilities.placing.Placement capabilities.CapabilityError →
-    List objects.WriteKey
+def keysIn : Planned → List objects.WriteKey
   | .Ok y => [entryKey y.reference,
       if (entryRefOf y.parent).isNone then .Slot .Process p else entryKey y.parent,
       if (entryRefOf y.entry.previous).isNone then .Slot .Process p else entryKey y.entry.previous,
@@ -134,8 +133,7 @@ theorem placing_keys_spec : capabilities.placing.keys plan p ⦃ l => l.val = ke
   | Err x => exact spec_of_eq rfl (Array.repeat_val ..)
 
 /-- The slot whose count the filling reads; for a refused call the first process slot. -/
-def countedIn : core.result.Result capabilities.placing.Placement capabilities.CapabilityError →
-    objects.Pool × U32
+def countedIn : Planned → objects.Pool × U32
   | .Ok y => (poolIn y.entry.kind, y.entry.object.slot)
   | .Err _ => (.Process, 0#u32)
 
@@ -280,7 +278,9 @@ theorem install_spec (o : objects.ObjectRef) (slot : U64) (k : objects.ObjectKin
   have hb := Bool.eq_false_or_eq_true (word64 record == 0)
   have hy := Bool.eq_false_or_eq_true (kindOf k == .reply)
   rcases t with t | y
-  · obtain ⟨_, hc, vt⟩ := agrees_ok_iff.mp vt
+  on_goal 2 => have hc := agrees_err_iff.mp vt
+  on_goal 1 =>
+    obtain ⟨_, hc, vt⟩ := agrees_ok_iff.mp vt
     have hv : PlanVal s (refOf o) slot.val ⟨t, { clearedIn .Usable t.generation t.epoch with
         kind := k, rights := scalarOf .U8 rights.val, object := r, badge := record },
         capabilities.EntryRef.NONE, false⟩
@@ -292,15 +292,12 @@ theorem install_spec (o : objects.ObjectRef) (slot : U64) (k : objects.ObjectKin
       show entryRefOf capabilities.EntryRef.NONE = prevOf s .none
       rw [entryRefOf_none, prevOf]
       split <;> simp only [not_live_none, Bool.false_and, Bool.false_eq_true, ↓reduceIte]
+  all_goals
     rcases hb with hb | hb <;> rcases hy with hy | hy <;>
-      simp only [hb, hy, hc, branch_ok, cleared_eq, bind_ok, Bool.not_true, Bool.not_false,
-        Bool.true_and, Bool.false_and, Bool.false_eq_true, ↓reduceIte, spec_ok] <;>
-      first | exact hv | rfl
-  · rcases hb with hb | hb <;> rcases hy with hy | hy <;>
-      simp only [hb, hy, agrees_err_iff.mp vt, branch_err, from_residual_err, bind_ok,
+      simp only [hb, hy, hc, branch_ok, branch_err, from_residual_err, cleared_eq, bind_ok,
         Bool.not_true, Bool.not_false, Bool.true_and, Bool.false_and, Bool.false_eq_true,
         ↓reduceIte, spec_ok] <;>
-      rfl
+      first | exact hv | rfl
 
 variable (hw : s.WellFormed)
   (he : EntryVal e (s.view (refOf caller) (Handle.slot (word64 hd))))
