@@ -2074,7 +2074,8 @@ the group of each to be gone; those commands sleep for 240 s. The test of
 the reading of the free space reads every 10 ms and waits at most 60 s for
 its third reading, which only a failing test reaches. In the tests of
 `cargo xtask formal vectors`, a Lake stand-in that hangs gets a budget of
-1 s, which only decides that it is stopped, and sleeps for 30 s, and any
+1 s, or 5 s when it hangs in a replay after its build, which only
+decides that it is stopped, and sleeps for 30 s, and any
 other a budget of 1,800 s or 3,600 s; the ignored replay with the pinned
 Lean has 300 s. Each sleep is a small multiple of the bound of its test, so
 that it outlasts every wait that a passing test makes.

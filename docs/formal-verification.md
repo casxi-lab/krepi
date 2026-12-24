@@ -4309,10 +4309,12 @@ the replay module, which must be a module name below `Krepi` and outside
 file; and the host results. A problem with any of them fails the component
 before a tool runs; the comparison, after the replay, checks the form of the
 vector file's lines. It then takes the installation of the host's column of
-the tool manifest and creates a run directory, where it lays out a stage of
+the tool manifest and creates one run directory, where it lays out a stage of
 the Lake project as the gate does, with every tracked file below
-`verification/Krepi/`, writes the driver into the project of the stage as
-`Vectors.lean` and the vector file as `work/vectors`. The driver,
+`verification/Krepi/`, and for each component writes the driver into the
+project of the stage as `Vectors.lean` and the vector file as `work/vectors`;
+when it builds several components, their numbers in the order of the output
+end these names and `work/results`, as in `Vectors2.lean`. The driver,
 `xtask/src/formal/vectors/Driver.lean`, is a plain Lean file with the name
 of the replay module in place of `KrepiVectorsReplay`: for each vector it
 writes the id, a tab and the output of `replay` for the input to
@@ -4321,16 +4323,23 @@ empty line, so that the comparison names that vector. It is not a module,
 since `lean --run` of a module file fails with
 `Could not find native implementation`.
 
-Two commands run as the gate runs its commands
+One build and then a replay for each component run as the gate runs its commands
 ([deadlines and processes](#deadlines-and-processes)), each in a process
 group of its own, with the [environment](#environment-of-tool-commands) of
-`lake env lean` and its output in `logs/0001-build.*` and
-`logs/0002-replay.*`:
+`lake env lean` and its output in `logs/0001-build.*`,
+`logs/0002-replay.*` and so on:
 
-1. `lake build --no-cache --wfail +<module>`, with the cap of 7,200 s of a
-   `lake build`;
+1. `lake build --no-cache --wfail +<module>...`, which names every replay
+   module, with the cap of 7,200 s of a `lake build`;
 2. `lake env lean --run Vectors.lean <work/vectors> <work/results>`, with
    the cap of 1,800 s of a `lake env lean`.
+
+When Lake itself ends the build of several modules as failed, each is built
+alone before its replay: a component whose build fails is not compared, the
+others are. When each builds alone, the command still fails, with the line
+`FAILED the replays build one by one and not together: <reason>`. A build of
+several that could not start, was stopped or was ended by a signal, also in a
+Lean process, is not repeated and fails every component that it builds.
 
 The commands of one `cargo xtask formal vectors` share a budget of 1,800 s.
 The limit of a command is the smaller of its cap and what is left of the
@@ -4370,7 +4379,10 @@ The command prints the host and the prefix of the installation, a line
 `compared <component>` for each component that it compares, a line
 `FAILED <component>: <problem>` for each problem, a line
 `not compared <component>: it names no replay` for each component whose
-block names no replay, and `<n> components, <m> problems`. A problem before
+block names no replay, and `<n> components, <m> problems`. For several
+components it also prints the whole seconds of each command, as
+`build of the replays: <s> s`, `build of <component>: <s> s` for a build
+alone and `replay of <component>: <s> s`. A problem before
 any comparison, such as a block that cannot be read, is then the only line
 before the counts, a `FAILED` line without a component, and the host line
 is not printed. It exits with 1 when there is a problem and with 2 for a
