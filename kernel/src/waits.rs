@@ -5,7 +5,7 @@
 //! waits, the first wait of the table, and the copies through which the write
 //! entries change them.
 //!
-//! Feature: krepi.kernel.ipc
+//! Feature: krepi.kernel.waits
 //!
 //! The rules are those of `docs/domains/ipc-waits/waits/contract.md`. Wait
 //! sets are planned: with them come the kind of their waits, the

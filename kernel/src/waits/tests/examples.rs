@@ -1,7 +1,7 @@
 //! The examples of the feature document `docs/features/kernel/ipc.md`, one
 //! test for each, named after its number.
 //!
-//! Feature: krepi.kernel.ipc
+//! Feature: krepi.kernel.waits
 
 use super::*;
 

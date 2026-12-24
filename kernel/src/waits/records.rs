@@ -4,7 +4,7 @@
 //! the pause and the results of an outcome, and their write into a saved
 //! context.
 //!
-//! Feature: krepi.kernel.ipc
+//! Feature: krepi.kernel.waits
 //!
 //! The end of a wait keeps the source, the entries, the generation, the
 //! deadline and the form of its record: a record of the kind none has no

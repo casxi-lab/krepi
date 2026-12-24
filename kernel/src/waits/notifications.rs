@@ -2,7 +2,7 @@
 //! write set in progress: the reads through them, their writes, their
 //! write-back and their discard, and the key of a notification slot.
 //!
-//! Feature: krepi.kernel.ipc
+//! Feature: krepi.kernel.waits
 //!
 //! The fields of a notification name its reference, so those of a slot that
 //! was released and occupied again read as cleared: the release clears

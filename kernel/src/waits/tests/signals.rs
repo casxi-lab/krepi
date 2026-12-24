@@ -1,7 +1,7 @@
 //! The signals and the waits of a notification in each order, the queues of its
 //! waiters, and the kill of a thread that waits.
 //!
-//! Feature: krepi.kernel.ipc
+//! Feature: krepi.kernel.waits
 
 use super::*;
 

@@ -3,7 +3,7 @@
 //! pause, the limit of the generation, the reuse of a slot and the queue
 //! links.
 //!
-//! Feature: krepi.kernel.ipc
+//! Feature: krepi.kernel.waits
 
 use super::*;
 use WaitsError::{GenerationExhausted, InvalidState};

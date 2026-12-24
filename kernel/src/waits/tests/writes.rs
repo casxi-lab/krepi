@@ -1,7 +1,7 @@
 //! The write sets: the errors that change nothing, the items of each entry,
 //! the write sets that end without a write-back, and the copies.
 //!
-//! Feature: krepi.kernel.ipc
+//! Feature: krepi.kernel.waits
 
 use super::*;
 use crate::objects::{Counts, Slot};

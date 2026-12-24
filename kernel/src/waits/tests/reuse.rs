@@ -1,7 +1,7 @@
 //! The slots of threads and of notifications that another object takes, and the
 //! completions that come after the end of their wait.
 //!
-//! Feature: krepi.kernel.ipc
+//! Feature: krepi.kernel.waits
 
 use super::*;
 

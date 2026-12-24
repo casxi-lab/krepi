@@ -2,7 +2,7 @@
 //! that of one that is in it, and the keys of the items that its beginning
 //! and its end write for the table.
 //!
-//! Feature: krepi.kernel.ipc
+//! Feature: krepi.kernel.waits
 //!
 //! The table is a list of thread slots linked by the deadline links of their
 //! records, in the order of the deadline and, for equal deadlines, of the

@@ -1,6 +1,6 @@
 ---
 features:
-  - krepi.kernel.ipc
+  - krepi.kernel.waits
 ---
 
 # Waits requirements
@@ -12,8 +12,8 @@ the single winner of an event, the cancellation of a wait by the kill of its
 thread, and the settlement of waits when a revocation becomes pending and
 when their object is released. The rules that its code and tests follow are
 in the [contract](contract.md). The feature document
-[IPC](../../../features/kernel/ipc.md) describes what krepi provides of the
-component.
+[Waits](../../../features/kernel/waits.md) describes what krepi provides of
+the component.
 
 ## Sources
 
@@ -90,10 +90,10 @@ closure and a kill, a second completion and a completion of the previous
 generation change nothing, and the vectors of completion hold.
 
 - **Examples.**
-  [ex1](../../../features/kernel/ipc.md#ex1-a-call-times-out-once),
-  [ex4](../../../features/kernel/ipc.md#ex4-a-completion-of-an-earlier-wait-changes-nothing)
-- **Entry points.** `waits::complete`, `waits::begin` and `waits::deliver`;
-  `waits::wait`, `waits::sleep` and `waits::wait_set_wait` (planned).
+  [ex1](../../../features/kernel/waits.md#ex1-a-call-times-out-once),
+  [ex4](../../../features/kernel/waits.md#ex4-a-completion-of-an-earlier-wait-changes-nothing)
+- **Entry points.** `waits::complete`, `waits::begin`, `waits::deliver`,
+  `waits::wait` and `waits::sleep`; `waits::wait_set_wait` (planned).
 - **Contract.** [Wait records](contract.md#wait-records) and
   [Single winner](contract.md#single-winner).
 - **Specification.** [WAIT-R01](specification.md#wait-r01) of the
@@ -124,8 +124,8 @@ would block is refused, while one that a pending word satisfies at once
 succeeds.
 
 - **Examples.**
-  [ex4](../../../features/kernel/ipc.md#ex4-a-completion-of-an-earlier-wait-changes-nothing)
-- **Entry points.** `waits::begin`; `waits::wait`, `waits::sleep` and
+  [ex4](../../../features/kernel/waits.md#ex4-a-completion-of-an-earlier-wait-changes-nothing)
+- **Entry points.** `waits::begin`, `waits::wait` and `waits::sleep`;
   `waits::wait_set_wait` (planned).
 - **Contract.** [Wait records](contract.md#wait-records).
 - **Specification.** [WAIT-R02](specification.md#wait-r02) of the
@@ -152,9 +152,9 @@ completes it; a signal after a completed wait is taken by the next wait;
 and the vectors of signals hold.
 
 - **Examples.** None: the
-  [feature document](../../../features/kernel/ipc.md) has no example of this
+  [feature document](../../../features/kernel/waits.md) has no example of this
   requirement.
-- **Entry points.** `waits::signal` and `waits::wait` (planned).
+- **Entry points.** `waits::signal` and `waits::wait`.
 - **Contract.** [Notifications](contract.md#notifications).
 - **Specification.** [WAIT-R03](specification.md#wait-r03) of the
   specification.
@@ -184,9 +184,9 @@ deadline finds the wait timed out; and three waits whose deadlines pass
 together time out in the order of the rule.
 
 - **Examples.**
-  [ex2](../../../features/kernel/ipc.md#ex2-the-order-of-the-deadline-table)
-- **Entry points.** `waits::complete`; `waits::first_deadline` and
-  `waits::wait` (planned).
+  [ex2](../../../features/kernel/waits.md#ex2-the-order-of-the-deadline-table)
+- **Entry points.** `waits::complete`, `waits::first_deadline` and
+  `waits::wait`.
 - **Contract.** [Deadlines and sleep](contract.md#deadlines-and-sleep) and
   [Determinism](contract.md#determinism).
 - **Specification.** [WAIT-R04](specification.md#wait-r04) of the
@@ -211,9 +211,9 @@ until the time of the call and until one tick later behave as the rule
 states, and the vectors of sleeps of the scheduler hold.
 
 - **Examples.** None: the
-  [feature document](../../../features/kernel/ipc.md) has no example of this
+  [feature document](../../../features/kernel/waits.md) has no example of this
   requirement.
-- **Entry points.** `waits::sleep` and `waits::first_deadline` (planned).
+- **Entry points.** `waits::sleep` and `waits::first_deadline`.
 - **Contract.** [Deadlines and sleep](contract.md#deadlines-and-sleep).
 - **Specification.** [WAIT-R05](specification.md#wait-r05) of the
   specification.
@@ -239,7 +239,7 @@ across waits until it is removed or reported removed. The criterion: each
 of these refusals, and a registration of each kind at each position, hold.
 
 - **Examples.** None: the
-  [feature document](../../../features/kernel/ipc.md) has no example of this
+  [feature document](../../../features/kernel/waits.md) has no example of this
   requirement.
 - **Entry points.** `waits::check_source`, `waits::wait_set_add` and
   `waits::wait_set_remove` (planned).
@@ -269,7 +269,7 @@ removed while the thread does not wait and while it waits, and a report
 after which a wait takes the word.
 
 - **Examples.** None: the
-  [feature document](../../../features/kernel/ipc.md) has no example of this
+  [feature document](../../../features/kernel/waits.md) has no example of this
   requirement.
 - **Entry points.** `waits::source_ready`; `waits::sources`,
   `waits::wait_set_wait` and `waits::drain` (planned).
@@ -297,10 +297,10 @@ word is not 0. The criterion: the property test of the single winner holds
 against an independent model, and so do the vectors of orders of events.
 
 - **Examples.** None: the
-  [feature document](../../../features/kernel/ipc.md) has no example of this
+  [feature document](../../../features/kernel/waits.md) has no example of this
   requirement.
-- **Entry points.** `waits::source_ready` and `waits::complete`;
-  `waits::signal` (planned).
+- **Entry points.** `waits::source_ready`, `waits::complete` and
+  `waits::signal`.
 - **Contract.** [Single winner](contract.md#single-winner).
 - **Specification.** [WAIT-R08](specification.md#wait-r08) of the
   specification.
@@ -327,9 +327,9 @@ the kill of a thread blocked in each kind of wait leaves no queue naming it,
 and the vectors of kills hold.
 
 - **Examples.** None: the
-  [feature document](../../../features/kernel/ipc.md) has no example of this
+  [feature document](../../../features/kernel/waits.md) has no example of this
   requirement.
-- **Entry points.** `waits::cancel` (planned).
+- **Entry points.** `waits::cancel`.
 - **Contract.** [Cancellation](contract.md#cancellation).
 - **Specification.** [WAIT-R09](specification.md#wait-r09) of the
   specification.
@@ -355,7 +355,7 @@ with at most four ends of pauses in one step, and the vectors of
 revocation hold.
 
 - **Examples.**
-  [ex5](../../../features/kernel/ipc.md#ex5-a-revocation-pauses-the-thread)
+  [ex5](../../../features/kernel/waits.md#ex5-a-revocation-pauses-the-thread)
 - **Entry points.** `waits::complete`; `waits::revoked` and
   `waits::unpause` (planned).
 - **Contract.** [Revocation and release](contract.md#revocation-and-release).
@@ -383,7 +383,7 @@ notification with direct and wait-set waiters in mixed order completes them
 in the order of registration, and the vectors of release hold.
 
 - **Examples.** None: the
-  [feature document](../../../features/kernel/ipc.md) has no example of this
+  [feature document](../../../features/kernel/waits.md) has no example of this
   requirement.
 - **Entry points.** `waits::drain` (planned).
 - **Contract.** [Revocation and release](contract.md#revocation-and-release).
@@ -409,9 +409,9 @@ a fixed instruction count, and the same calls with the same times give the
 same results.
 
 - **Examples.** None: the
-  [feature document](../../../features/kernel/ipc.md) has no example of this
+  [feature document](../../../features/kernel/waits.md) has no example of this
   requirement.
-- **Entry points.** `waits::begin`; `waits::wait`, `waits::sleep` and
+- **Entry points.** `waits::begin`, `waits::wait` and `waits::sleep`;
   `waits::wait_set_wait` (planned).
 - **Contract.** [Deadlines and sleep](contract.md#deadlines-and-sleep) and
   [Determinism](contract.md#determinism).
@@ -436,7 +436,7 @@ compared before and after unchanged, and the frozen vectors of refusals
 hold.
 
 - **Examples.**
-  [ex3](../../../features/kernel/ipc.md#ex3-a-deadline-that-has-passed-begins-no-wait)
+  [ex3](../../../features/kernel/waits.md#ex3-a-deadline-that-has-passed-begins-no-wait)
 - **Entry points.** Every row of the
   [entry table](contract.md#entry-points).
 - **Contract.** [Errors](contract.md#errors) and

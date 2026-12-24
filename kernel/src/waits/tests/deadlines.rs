@@ -2,7 +2,7 @@
 //! of cases and in random runs against an independent model, which also holds
 //! every other field of the records.
 //!
-//! Feature: krepi.kernel.ipc
+//! Feature: krepi.kernel.waits
 
 use super::*;
 

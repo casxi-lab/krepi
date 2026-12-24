@@ -4,7 +4,7 @@
 //! nothing, the write sets, the signals and the waits of a notification in
 //! their orders, the expiries, and the slots that another object takes.
 //!
-//! Feature: krepi.kernel.ipc
+//! Feature: krepi.kernel.waits
 //!
 //! The expected values come from the contract and from independent models,
 //! never from an earlier run. Every test passes its times. A test holds the

@@ -1,7 +1,7 @@
 //! The deadlines of waits on a notification and of sleeps: their bounds, their
 //! expiry before the operation of the transition, and the last generation.
 //!
-//! Feature: krepi.kernel.ipc
+//! Feature: krepi.kernel.waits
 
 use super::*;
 

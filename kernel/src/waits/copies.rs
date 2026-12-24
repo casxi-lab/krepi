@@ -3,7 +3,7 @@
 //! writes, their write-back and their discard, with those of the copies of the
 //! notifications, and the key of a thread slot.
 //!
-//! Feature: krepi.kernel.ipc
+//! Feature: krepi.kernel.waits
 //!
 //! A record is read from its copy, if any, and otherwise from the table of
 //! records; the deadline table from its copy once the write set has changed

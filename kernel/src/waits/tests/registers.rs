@@ -1,6 +1,6 @@
 //! The results of a completion in the saved context of its thread.
 //!
-//! Feature: krepi.kernel.ipc
+//! Feature: krepi.kernel.waits
 
 use super::*;
 use crate::context::{Bounds, Context};

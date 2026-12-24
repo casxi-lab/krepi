@@ -3,7 +3,7 @@
 //! joins one, its insertion there, its removal, and the keys of the items that
 //! these write.
 //!
-//! Feature: krepi.kernel.ipc
+//! Feature: krepi.kernel.waits
 //!
 //! A queue is a chain through the slots of its threads: its ends name the
 //! first and the last thread, and the links of a thread the one before and the
