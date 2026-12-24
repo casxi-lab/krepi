@@ -6,10 +6,10 @@ The boot and platform domain takes a board from the hand-over of its
 firmware to a kernel that runs at EL1 with its exceptions, memory map,
 caches, interrupts and serial console in a known state, on each supported
 board. It covers the firmware handoff, the EL1 entry, the exception vectors,
-cache and TLB maintenance, the parsing of the device tree, the physical
-memory ranges, the support of QEMU virt and the Raspberry Pi 5, the
-interrupt controllers, the PCIe link to RP1, the errata of the CPU and the
-symbolization of fault addresses.
+the saved user context with its save and restore, cache and TLB maintenance,
+the parsing of the device tree, the physical memory ranges, the support of
+QEMU virt and the Raspberry Pi 5, the interrupt controllers, the PCIe link
+to RP1, the errata of the CPU and the symbolization of fault addresses.
 
 Two machines bound the domain. QEMU virt with a Cortex-A76 is a generic
 ARM64 machine with its own addresses, interrupt routing and entry
@@ -65,6 +65,7 @@ registers of EL0 at every entry from EL0 and return to it.
 | [Firmware handoff](#firmware-handoff) | What the firmware leaves for the kernel: the image, the device tree, the exception level and the resident firmware services | - | The entry of each board |
 | [EL1 entry](#el1-entry) | From the ELF entry point to Rust at EL1 on the boot CPU, with the entry state checked | [QEMU virt boot](../../features/platform/qemu-virt-boot.md) | [boot](boot/requirements.md) |
 | [Exception vectors](#exception-vectors) | The vector table of EL1, the exception frame, its save and restore, and the report of an exception | [QEMU virt boot](../../features/platform/qemu-virt-boot.md), [Saved user context](../../features/kernel/context.md) | [boot](boot/requirements.md), [context](context/requirements.md) |
+| [Saved user context](#saved-user-context) | The user state of a thread that does not execute at EL0: its layout, initial value, validation and results, and the save and restore of the FP/SIMD and TLS registers | [Saved user context](../../features/kernel/context.md) | [context](context/requirements.md) |
 | [Cache and TLB maintenance](#cache-and-tlb-maintenance) | Cleaning and invalidating caches by address, TLB invalidation with its barriers and the publication of code, by the executing CPU | [QEMU virt boot](../../features/platform/qemu-virt-boot.md) | [boot](boot/requirements.md) |
 | [Device-tree parsing](#device-tree-parsing) | Bounded parsing of the flattened device tree that the firmware hands over | [Device tree](../../features/platform/device-tree.md) | [fdt](fdt/requirements.md) |
 | [Physical memory ranges](#physical-memory-ranges) | The banks of RAM and the reserved ranges, from the device tree and the image | [Device tree](../../features/platform/device-tree.md) | [fdt](fdt/requirements.md) |
@@ -199,11 +200,11 @@ and return is a separate obligation with a test that observes it, because
 the rules are assembly that no extraction reaches.
 
 **Consumers.** Interrupt delivery, the timer and preemption of the
-scheduling domain; system calls, whose dispatch belongs to the runtime
-domain; the entry from EL0 and the return to it, with the classes of
-exceptions and user faults, which belong to the address-space component of
-the [memory](../memory/README.md) domain; and fault symbolization, which
-reads the records.
+scheduling domain; system calls, whose dispatch belongs to the
+[runtime ABI and SDK](../runtime-sdk/README.md) domain; the entry from EL0
+and the return to it, with the classes of exceptions and user faults, which
+belong to the address-space component of the [memory](../memory/README.md)
+domain; and fault symbolization, which reads the records.
 
 **Interface.** The table, the frame layout, the dispatch function of the
 image and the exception record. A fatal exception is reported and halts; an
@@ -228,6 +229,72 @@ a timer interrupt, an injected SError and an FP/SIMD access, check the
 fields of the record against the Arm encodings, and check that the
 registers, the stack pointer, `ELR_EL1`, `SPSR_EL1` and the condition flags
 survive an interrupt unchanged.
+
+## Saved user context
+
+**Description.** The saved user context of a thread holds its user state
+while the thread does not execute at EL0: `x0` to `x30`, `SP_EL0`, the
+return address and status, `TPIDR_EL0` and `TPIDRRO_EL0`, all 128 bits of
+each of `q0` to `q31`, FPCR and FPSR. A new thread starts from an initial
+context with its entry point, the top of its stack, the status of EL0 and
+the default floating-point environment, in which every other register is 0.
+Before every return to EL0 the kernel validates the context against the code
+and stack ranges of the thread: a context with an illegal return address,
+stack pointer or PSTATE is never restored. The results of a call are written
+into the context, and only when it is valid. Every entry from EL0 saves the
+FP/SIMD and TLS registers and every return restores them, so a switch
+between two threads is an entry that saves the context of one and a return
+that restores that of the other. The feature does not save the general
+registers, load the address space or choose the thread that runs.
+
+**Design background.** The save and the restore are eager, so the code that
+reads or writes the user state of a thread that does not run uses the
+context alone. The kernel is built softfloat and uses no FP/SIMD register
+itself
+([floating-point state](../../architecture.md#floating-point-state)). No
+encoding of `CPACR_EL1.FPEN` traps the FP/SIMD instructions of EL1 alone, so
+the kernel switches the field at every entry and return: EL0 has FP/SIMD
+access, and an FP/SIMD instruction in the Rust code of the kernel traps.
+
+**Consumers.** The
+[entry from EL0 and the return to it](../memory/README.md#entry-from-el0-and-return)
+of the memory domain; the operations that complete a blocked call, which
+write its results; and the runtimes, whose [TLS](../runtime-sdk/README.md#tls)
+and
+[floating-point environment](../runtime-sdk/README.md#the-floating-point-environment)
+the context keeps for each thread.
+
+**Interface.** No ABI operation. The initial context, the validation and the
+two writes of results of the module `context`, and the save and the restore
+of the architecture crate
+([entry points](context/contract.md#entry-points)). A refusal is an error
+that names the first broken rule and changes nothing; the save and the
+restore do not fail.
+
+**Prerequisites.** [Exception vectors](#exception-vectors); the
+[context](context/contract.md) component.
+
+**Engineering notes.** The context has a fixed layout of 816 bytes, whose
+offsets the assembly takes from the constants of the module. The validation
+lets a thread change only NZCV in its PSTATE, so a thread that leaves
+`PSTATE.SSBS` set at EL0 is refused at its next return; the
+[EL0 controls](../memory/README.md#el0-controls-and-kernel-stacks) keep it
+from changing its interrupt masks. The TLS registers are opaque values that
+the kernel never dereferences. The context is per-thread state, and the
+FP/SIMD and TLS registers and `CPACR_EL1.FPEN` are per-CPU state, classified
+in the [State fields](context/contract.md#state-fields) of the context
+contract.
+
+**Verification.** Invariants: a thread finds after every return the
+registers that it left, bit for bit, apart from the results that a call
+writes; no Rust code of the kernel runs with FP/SIMD access. Required
+counterexamples: a context with an illegal return address, stack pointer or
+PSTATE; an FP/SIMD instruction at EL1 after an entry from EL0; a write of
+results into a context that the validation refuses, which changes no field.
+Environments: host tests of the module; QEMU runs of two processes that
+interleave by calls and timer interrupts and compare every register; the
+Pi 5. The save and the restore are
+[open obligations](context/contract.md#open-obligations), each with its test.
 
 ## Cache and TLB maintenance
 
@@ -538,6 +605,7 @@ records with matching and mismatching build-ids.
 | --- | --- | --- |
 | EL1 entry | Firmware handoff | The entry starts from the state that the firmware leaves |
 | Exception vectors | EL1 entry | The entry installs the table and the stack |
+| Saved user context | Exception vectors | An entry from EL0, which saves the context, comes through the vectors |
 | Cache and TLB maintenance | EL1 entry | The primitives run at EL1 |
 | Physical memory ranges | Device-tree parsing | The memory nodes and reserved ranges come from the tree |
 | QEMU virt and Pi 5 board support | EL1 entry | The console and devices are set up from the Rust entry |
@@ -557,9 +625,9 @@ records with matching and mismatching build-ids.
 - Signed boot and the choice of the image a board may boot belong to the
   security and lifecycle domain.
 - The floating-point environment of user threads and the libraries that
-  use it belong to the runtime ABI and SDK domain; the kernel's save and
-  restore of their FP/SIMD state belongs to the
-  [context](context/requirements.md) component of this domain.
+  use it belong to the [runtime ABI and SDK](../runtime-sdk/README.md)
+  domain; the kernel's save and restore of their FP/SIMD state belongs to
+  the [context](context/requirements.md) component of this domain.
 
 ## References
 
