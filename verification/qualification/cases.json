@@ -2595,6 +2595,60 @@
       "external_functions": [],
       "external_types": [],
       "loop_sources": []
+    },
+    {
+      "name": "option-slice-call-in-value",
+      "module": "Qual.OptionSliceCallInValue",
+      "start_from": [
+        "crate::option_slice_call_in_value"
+      ],
+      "expect": "rejected",
+      "diagnostics": [
+        "[Error] Nested borrows are not supported yet",
+        "[Warn ] Could not translate the body of function 'formal_qualification::option_slice_call_in_value::new because of previous error"
+      ],
+      "external_functions": [],
+      "external_types": [],
+      "loop_sources": []
+    },
+    {
+      "name": "option-slice-literal-check",
+      "module": "Qual.OptionSliceLiteralCheck",
+      "start_from": [
+        "crate::option_slice_literal_check"
+      ],
+      "expect": "rejected",
+      "diagnostics": [
+        "[Error] Unimplemented: found a loan and its corresponding borrow in the same region abstraction (this can happen in some situations involving the 'static lifetime)",
+        "[Warn ] Could not translate the body of function 'formal_qualification::option_slice_literal_check::new because of previous error"
+      ],
+      "external_functions": [],
+      "external_types": [],
+      "loop_sources": []
+    },
+    {
+      "name": "option-slice-literal",
+      "module": "Qual.OptionSliceLiteral",
+      "start_from": [
+        "crate::option_slice_literal"
+      ],
+      "expect": "translated",
+      "diagnostics": [],
+      "external_functions": [],
+      "external_types": [],
+      "loop_sources": []
+    },
+    {
+      "name": "option-slice-helper",
+      "module": "Qual.OptionSliceHelper",
+      "start_from": [
+        "crate::option_slice_helper"
+      ],
+      "expect": "translated",
+      "diagnostics": [],
+      "external_functions": [],
+      "external_types": [],
+      "loop_sources": []
     }
   ]
 }

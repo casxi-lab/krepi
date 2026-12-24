@@ -146,6 +146,11 @@ New in krepi, and not taken from the CAS project:
   items [R8](../conventions/provable-subset.md#r8-variants-named-like-a-type-of-lean)
   and [R9](../conventions/provable-subset.md#r9-bindings-named-like-a-keyword-of-lean)
   of the provable subset;
+- the 4 cases after `r9-lean-keyword-binding` in `cases.json` and their
+  modules at the end of `src/lib.rs`: `option-slice-call-in-value`,
+  `option-slice-literal-check`, `option-slice-literal` and
+  `option-slice-helper`, which record how far the construct of
+  `option-slice-join` reaches and a second alternative to it;
 - the reviewed external types of `r7-private-enum`,
   `verification/externals/Qual/R7PrivateEnum/TypesExternal.lean`;
 - the definitions in `verification/Krepi/Qualification/Models/`
@@ -255,11 +260,15 @@ New in krepi, and not taken from the CAS project:
 - The 3 modules of R8 and R9 are appended after `fields_of_nested_elements`:
   `r8_variant_named_bool`, `r8_variant_named_result` and
   `r9_lean_keyword_binding`. Each defines the types it uses.
+- The 4 further modules of the join of an `Option` of borrowed bytes are
+  appended after `r9_lean_keyword_binding`: `option_slice_call_in_value`,
+  `option_slice_literal_check`, `option_slice_literal` and
+  `option_slice_helper`. Each defines the types it uses.
 
 ### The cases
 
 `cases.json` keeps schema 1 and the formatting of the CAS project. Its
-cases are the 103 kept cases in the order of the CAS project, then the 69
+cases are the 103 kept cases in the order of the CAS project, then the 73
 new ones. In the CAS project the kept cases are 67 translated, 28 rejected and
 8 ill-typed (5 with their type errors in `Funs.lean`, 3 in `Types.lean`); 4
 have `opaque`, 2 `loop_sources`, 3 `models` and 3 `proof`. After the
@@ -378,6 +387,10 @@ that is translated and of the waits and IPC cases but
 | `r8-variant-named-bool` | An enumeration with a variant `Bool` and a derived `PartialEq`, whose `eq` returns a `bool`, and a function that compares two of its values | Ill-typed: in `Funs.lean` Lean takes `Bool` for the variant (`Application type mismatch`); no diagnostics, external items or loops |
 | `r8-variant-named-result` | An enumeration with a variant `Result` and a method that returns a `bool` | Ill-typed: in `Funs.lean` Lean takes `Result` for the variant (`Application type mismatch`); no diagnostics, external items or loops |
 | `r9-lean-keyword-binding` | An arm of a `match` that binds the payload of an `Option` to `at` and reads a field of the element of an array at it | Ill-typed: in `Funs.lean` Lean reads the second statement of the arm as arguments of the first (`Function expected`); no diagnostics, external items or loops |
+| `option-slice-call-in-value` | The join of `option-slice-join` with the value built right after it, by an expression that calls a function on the joined slice | Rejected: `Nested borrows are not supported yet` in that function; no external items or loops |
+| `option-slice-literal-check` | The join with `&[]` in place of the `const`, the joined slice then checked by a call with `?` | Rejected: `Unimplemented: found a loan and its corresponding borrow in the same region abstraction` in that function; no external items or loops |
+| `option-slice-literal` | The join with `&[]`, the value built right after it without a computation between | Translated, without external items or loops |
+| `option-slice-helper` | Another alternative of `option-slice-join`: a private function holds the `match` and returns the joined slice at once, and its caller checks the slice and builds the value | Translated, without external items or loops |
 
 `r6-same-enum-name` and `enum-in-two-parts` have a form that no case of the
 CAS project has: their `start_from` is empty and their `parts` list two

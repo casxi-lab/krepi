@@ -1064,13 +1064,20 @@ sequential refinement:
   which keeps its interface; that of the second is local only where the
   function that returns the literal is a private helper:
   - A `match` on an `Option<&[u8]>` whose arms give the borrowed payload or
-    a `const` empty slice, unless the function builds the value that it
-    returns from the joined slice right after the `match`: any statement
-    before that, such as a check with `?`, another call, a branch or a
-    cast, is rejected. Aeneas reports `Nested borrows are not supported
-    yet` and leaves the function without its body. Alternative: each arm
-    checks its own slice and builds its own value. Qualification:
-    `option-slice-join` (rejected) and `option-slice-arms` (translated).
+    an empty slice, unless the function builds the value that it returns
+    from the joined slice right after the `match`: any computation before
+    the value is built, such as a check with `?`, another call, also one in
+    the expression that builds the value, a branch or a cast, is rejected.
+    Aeneas reports `Nested borrows are not supported yet` where the empty
+    slice is a `const`, and `Unimplemented: found a loan and its
+    corresponding borrow in the same region abstraction` where it is `&[]`,
+    and leaves the function without its body. Alternative: each arm checks
+    its own slice and builds its own value; or a private function holds the
+    `match` and returns the joined slice at once, and its caller makes the
+    checks and builds the value. Qualification: `option-slice-join`,
+    `option-slice-call-in-value` and `option-slice-literal-check`
+    (rejected), and `option-slice-literal`, `option-slice-arms` and
+    `option-slice-helper` (translated).
   - A byte-string literal returned as `&'static [u8]`, also from the arms
     of a `match`. Aeneas reports `There should be no bottoms in the value`
     and leaves the function without its body. Alternative: the literal is

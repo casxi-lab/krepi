@@ -5063,6 +5063,8 @@ and page-tables components: views and iterators of their own
 `iterator-in-iterator`, `iterator-driven-loop`, `plan-iterator-from-mut`),
 byte strings, slices and arrays (`byte-string-slice`, `byte-string-return`,
 `const-array-repeat`, `option-slice-join`, `option-slice-arms`,
+`option-slice-call-in-value`, `option-slice-literal-check`,
+`option-slice-literal`, `option-slice-helper`,
 `slice-is-empty`, `nested-array-index`, `nested-index-call`,
 `repr-c-array-field`, `capacity-at-new`), conditions and flags
 (`const-bool-parameter`, `or-chain-let`, `or-chain-helper`,
