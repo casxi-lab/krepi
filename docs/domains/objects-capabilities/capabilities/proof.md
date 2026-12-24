@@ -44,7 +44,7 @@ implement, so it has no root, no mutant and no refinement here.
 | Name | `capabilities`, formal |
 | Module | `Capabilities`, the namespace of the generated definitions |
 | Feature | `krepi.kernel.capabilities`, [capabilities](../../../features/kernel/capabilities.md), whose `theorems` are the refinement theorems of the roots |
-| Entries | The 11 rows of the [entry table](contract.md#entry-points), lines 86 to 96 of the contract: one target, not split, since the rows are at most 12; none is excluded, since the module has no `unsafe` code, assembly or MMIO, and the effects of its operations on other components are not parts of its entries; the rows of lines 97 to 101, the functions of the test composition `capabilities_rig`, are outside the target ([open obligations](contract.md#open-obligations)) |
+| Entries | The 11 rows of the [entry table](contract.md#entry-points), lines 86 to 96 of the contract: one target, not split, since the rows are at most 12; none is excluded, since the module has no `unsafe` code, assembly or MMIO, and the effects of its operations on other components are not parts of its entries; the rows of lines 97 to 101, the functions of the test composition `capabilities_rig`, and that of line 102, `Tables::in_subtree`, are outside the target ([open obligations](contract.md#open-obligations)) |
 | Roots | The 12 functions that these 11 rows name, below |
 | Budget | One part, with a budget of 1,500 s ([cluster and budget](#cluster-and-budget)) |
 
@@ -382,7 +382,7 @@ page, rows `kernel/src/dispatch.rs#entry` of the
 and `kernel/src/lifecycle.rs#destroy_step` of the
 [lifecycle contract](../lifecycle/contract.md#open-obligations).
 
-Nine functions of the module are rows of the contract as well, since no
+Twelve functions of the module are rows of the contract as well, since no
 root reaches them:
 
 - `Tables::write_counts`, which the composers call right after the commit
@@ -392,17 +392,21 @@ root reaches them:
   the checks of a reservation made apart, and the functions
   `check_source` of `lookup.rs` and `check_depth` and `check_slot` of
   `placing.rs`, which only they call;
+- `Tables::in_subtree`, which `waits::revoked` calls, and the functions
+  `in_subtree` and `holds` of `reads.rs`, which only it reaches;
 - `Tables::drop_counts`, which the composers call when they discard their
   buffer.
 
 The first eight are for the target
-[`ipc`](../../ipc-waits/ipc/proof.md#cluster-and-budget) to prove, whose
-entries reach them; the proof of object lifetimes, waits and sequential
-composition carries `Tables::drop_counts`, by release 0.2. The functions of
-the test composition `capabilities_rig`, rows too, go with that module. The
-`unclosed` of the target is empty: it proves every function that it
-reaches, those of the objects component among them
-([cluster and budget](#cluster-and-budget)), and it cuts no function.
+[`ipc`](../../ipc-waits/ipc/proof.md#cluster-and-budget) to prove, and the
+three of the subtree for the target
+[`waits`](../../ipc-waits/waits/proof.md#cluster-and-budget), whose entries
+reach them; the proof of object lifetimes, waits and sequential composition
+carries `Tables::drop_counts`, by release 0.2. The functions of the test
+composition `capabilities_rig`, rows too, go with that module. The `unclosed`
+of the target is empty: it proves every function that it reaches, those of
+the objects component among them ([cluster and budget](#cluster-and-budget)),
+and it cuts no function.
 
 The composed layer of the specification is refined by no target of this
 component. The sequential composition of its transitions by the composing
@@ -602,8 +606,8 @@ qualification cases that record the outcome of the shape in
 6. **One shape for every board.** The capacities and the slots of a table
    are values, not a `cfg`
    ([rule 7](../../../conventions/provable-subset.md#7-no-shape-changing-cfg),
-   `cfg-shape`); the only `cfg` is the test module of the compile-fail
-   cases, and the module has no interior mutability
+   `cfg-shape`); the only `cfg` is that of the module of the host tests, and
+   the module has no interior mutability
    ([rule 8](../../../conventions/provable-subset.md#8-no-interior-mutability)).
 7. **Visibility.** The items are `pub(crate)` except `Tables::new` with the
    value types that it takes and returns, as
