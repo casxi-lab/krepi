@@ -13,7 +13,7 @@ git diff --check
 git diff --cached --check
 ```
 
-CI runs the required host checks, `cargo xtask check`, and the QEMU suites
+CI runs the required host checks (`cargo xtask check`) and the QEMU suites
 on every pull request to `main` and on every push to `main`; there is no
 need to run them on a development machine first. When a step fails and its
 log does not show why, run that step alone to reproduce the failure: the

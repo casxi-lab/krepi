@@ -979,9 +979,9 @@ sequential refinement:
 - Two constructs came under this convention in this way when the port of the
   device-tree module met them. The pinned tools
   ([tools](../formal-verification.md#tools)) reject them. The alternative of
-  the first is local, as those of R1 to R3 and R5 are, also for an entry;
-  that of the second is local where the function that returns the literal is
-  a private helper:
+  the first is local, as those of R1 to R3 and R5 are, also for an entry,
+  which keeps its interface; that of the second is local only where the
+  function that returns the literal is a private helper:
   - A `match` on an `Option<&[u8]>` whose arms give the borrowed payload or
     a `const` empty slice, unless the function builds the value that it
     returns from the joined slice right after the `match`: any statement
