@@ -98,9 +98,10 @@ pub(super) fn scheduled(scheduled: Result<(), SchedulerError>) -> Result<(), Ipc
     }
 }
 
-/// The result of the requeue of the last thread that an end withdrew: a
-/// blocked one gives `InvalidState` and stays as it is, since only a thread
-/// that is ready or running is requeued.
+/// The result of the requeue of the last thread that an end withdrew: one that
+/// is blocked, or that a kill has removed from the scheduler, gives
+/// `InvalidState` and stays as it is, since only a thread that is ready or
+/// running is requeued.
 pub(super) fn requeued(requeued: Result<(), SchedulerError>) -> Result<(), IpcError> {
     match requeued {
         Ok(()) => Ok(()),

@@ -99,8 +99,10 @@ callers, the modules `dispatch`, `creation` and `lifecycle`, are planned:
 A `Party` is the running thread with its process, `served` whether the bound
 thread still serves the endpoint, and `now` the time of the transition. `call`,
 `receive` and `reply` give `Returned`: `Blocked`, or the results of an
-operation that ends at once. Every error is one of `IpcError`, whose variants
-are the names of the [contract](../../domains/ipc-waits/ipc/contract.md#errors).
+operation that ends at once. Every error is one of `IpcError`: a variant for
+each name of the [contract](../../domains/ipc-waits/ipc/contract.md#errors),
+two for its two errors `GenerationExhausted`, and five that carry an error that
+another module gives in the write phase, which no composition meets.
 
 The entries take the state of the module, `Ipc`, by `&`, and by `&mut` its
 copies for the write set in progress, `IpcCopies`, with the state of the other
@@ -409,7 +411,12 @@ free slot 4 blocks.
   `ex6` to `ex10`. No frozen vector is replayed
   yet: the host tests are to replay the
   [vectors of ipc](../../domains/ipc-waits/ipc/contract.md#legacy-test-vectors),
-  and those of `waits` also need the entries that do not exist.
+  and those of `waits` also need the entries that do not exist. The property
+  tests of `ipc` against independent models, the tests of several events of
+  one transition and that of a chain that lends eight more times after the end
+  of a call upstream, which its
+  [contract](../../domains/ipc-waits/ipc/contract.md#testing-obligations) asks
+  for, do not exist yet either.
 - **Host, waits.** The tests of `waits` cover the fields that a wait takes;
   deadlines before, at and after the time of the call, 0 and $2^{64} - 1$;
   the delivery; each outcome, and every later completion without an effect;

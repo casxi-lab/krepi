@@ -61,7 +61,8 @@ const NO_PLACES: Places = Places {
 
 impl Ipc {
     /// The state after boot: every endpoint record cleared and every reply
-    /// record that of a new thread. An image initializes a static with it.
+    /// record that of a new thread. The value is larger than a boot stack, so
+    /// an image initializes a static with it and never holds it in a frame.
     // Called by the holder of the state of the module, which is planned.
     #[allow(dead_code)]
     pub(crate) const fn new() -> Ipc {
@@ -73,7 +74,8 @@ impl Ipc {
 }
 
 impl IpcCopies {
-    /// Copies that hold nothing. An image initializes a static with it.
+    /// Copies that hold nothing. The value takes more than a quarter of a boot
+    /// stack, so an image initializes a static with it.
     // Called by the holder of the write-set buffer, which is planned.
     #[allow(dead_code)]
     pub(crate) const fn new() -> IpcCopies {
