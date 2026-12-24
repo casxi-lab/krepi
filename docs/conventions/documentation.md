@@ -115,7 +115,8 @@ Lookup works in both directions:
 - Every integration-test module is listed under `tests` by at least one
   feature document, and every suite under `suites`.
 - Example tests use the `exN_` prefix of the document they illustrate.
-- Lean theorems name their feature ID in their documentation comment.
+- Every theorem listed in `theorems` names the ID of the feature document in
+  its documentation comment.
 
 ## Domain documents
 
@@ -288,9 +289,13 @@ Each kind of content has one home, and the other documents link it.
   so each table starts with five columns, which further columns, such as
   `Test`, may follow, and every row has the cells of the header, none of
   which holds `|`: `Obligation` starts with a code span that holds the
-  key of a function or the path of a file or directory below `kernel/`,
-  which covers every function in it; `Kind` starts with a code span that
-  holds `code`, `unsafe`, `assembly`, `mmio` or `register-state`;
+  key of a function, the path of a file or directory below `kernel/`,
+  which covers every function in it, or the path of a file, `#` and a
+  label, such as `kernel/arch/src/el0.S#entry-mask`, which gives each
+  obligation of one file a row of its own and covers no other function:
+  the label of a save, restore or clear rule in the contract, or the name
+  of an assembly symbol or of a constant; `Kind` starts with a code span
+  that holds `code`, `unsafe`, `assembly`, `mmio` or `register-state`;
   `Verified state` starts with `Reads and writes`, `Reads`, `Writes` or
   `Neither`, followed by a space or the end of the cell, or is empty or `-`
   when the row does not say, and the row of an `unsafe` site says

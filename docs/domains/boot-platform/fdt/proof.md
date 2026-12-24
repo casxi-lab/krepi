@@ -256,7 +256,7 @@ reaches no function of another component.
 
 ## Mutants
 
-The target registers 29 source mutants, 1 to 3 for each row of the entry
+The target registers 29 mutants, 1 to 3 for each row of the entry
 table, among them off-by-one changes of three limits of the parse,
 `MAX_DEPTH`, `MAX_PROPERTY_NAME` and `MAX_BLOB_SIZE`, and of three other
 limits. Each is registered with its file, the text that it finds
