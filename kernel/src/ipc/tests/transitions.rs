@@ -500,8 +500,9 @@ fn the_largest_write_sets_of_the_compositions() {
         blocks(&mut bench, party, None, until, 10);
     }
     let count = |bench: &mut Bench, reached: usize, bound: usize| {
-        assert_eq!(bench.items(), reached);
-        assert!(reached <= bound);
+        let staged = bench.items();
+        assert_eq!(staged, reached);
+        assert!(staged <= bound);
     };
     // The thread, its notification, the next waiter and two sleepers.
     assert_eq!(bench.stage_signal(object, 1, 20), Some(first.thread));

@@ -144,15 +144,18 @@ fn a_wait_and_a_sleep_take_their_fields() {
     assert_eq!(bench.wait(thread), Wait { kind, ..sleeping });
 }
 
-/// Each of three waiters leaves first, by the end of its wait or by its kill,
-/// which gives no thread and no result: the others keep their places in both
-/// queues and in the deadline table, and signals then complete them in the
-/// order of their waits. The waiter of another notification stays.
+/// Each of three waiters leaves first, by the end of its wait, by a revocation,
+/// which gives its results and no thread and pauses it, or by its kill, which
+/// gives neither: the others keep their places in both queues and in the
+/// deadline table, and signals then complete them in the order of their waits.
+/// The waiter of another notification stays.
 #[test]
 fn a_waiter_leaves_its_queues_from_every_place() {
-    for (leaves, killed) in [0, 1, 2]
+    let revoked = Outcome::Revoked(CAPABILITY);
+    let ends = [Some(Outcome::PeerClosed), Some(revoked), None];
+    for (leaves, end) in [0, 1, 2]
         .into_iter()
-        .flat_map(|at| [(at, false), (at, true)])
+        .flat_map(|at| ends.map(|end| (at, end)))
     {
         let mut store = Store::new();
         let (mut bench, [a, b, c, d], object, [_, waits]) = Bench::notified(&mut store);
@@ -164,13 +167,16 @@ fn a_waiter_leaves_its_queues_from_every_place() {
         }
         assert_eq!(bench.queues(object), held(0, &[a, b, c]));
         let gone = [a, b, c][leaves];
-        if killed {
-            assert_eq!(bench.call(Call::Cancel(gone)), NOTHING);
+        if let Some(outcome) = end {
+            let (given, results) = bench.complete(gone, outcome);
+            assert_eq!(Ok((Some(gone), results)), ended(gone, outcome));
+            assert_eq!(given, (outcome != revoked).then_some(gone));
         } else {
-            let closed = Outcome::PeerClosed;
-            assert_eq!(Ok(bench.complete(gone, closed)), ended(gone, closed));
+            assert_eq!(bench.call(Call::Cancel(gone)), NOTHING);
         }
-        assert_eq!(bench.wait(gone).kind, WaitKind::None);
+        let (wait, paused) = (bench.wait(gone), end == Some(revoked));
+        assert_eq!(wait.kind, WaitKind::None);
+        assert_eq!(wait.pause, paused.then_some(CAPABILITY));
         let left: Vec<ObjectRef> = [a, b, c].into_iter().filter(|t| *t != gone).collect();
         assert_eq!(bench.queues(object), held(0, &left));
         let mut table = [(b.slot, 10), (c.slot, 20), (a.slot, 30)].to_vec();

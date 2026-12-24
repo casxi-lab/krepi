@@ -348,8 +348,11 @@ rejected inputs of the feature.
     `validate` refuses.
   - `writes.rs`: the errors of each write entry, which change and stage
     nothing; the items of each write set, against the numbers of the
-    contract; the write-back and the discard of the copies, and a write-back
-    that fails at the fault-injection point.
+    contract; entries that read what the earlier ones of their write set
+    wrote; the write-back and the discard of the copies, and a write-back
+    that fails at the fault-injection point; and the 64 records and the 64
+    notifications that the copies hold, with the slots 255 and 256 of each
+    table.
   - `examples.rs`: the examples above.
 - **Host, notifications.** Where a deadline passes, these tests settle the
   first wait of the table before the operation, as a composer is to do:
@@ -357,9 +360,10 @@ rejected inputs of the feature.
     end, through a handle and through the reference, with the bits 1, $2^{63}$
     and $2^{64} - 1$, and the refusal of the bits 0; signals that coalesce; a
     waiter that leaves the queues from the first place, the last and between,
-    by the end of its wait and by its kill; a signal and the kill of the first
-    waiter in both orders; and the kill of a thread that sleeps, that is
-    paused, that waits in a call or a receive, and that waits for nothing.
+    by the end of its wait, by a revocation and by its kill; a signal and the
+    kill of the first waiter in both orders; and the kill of a thread that
+    sleeps, that is paused, that waits in a call or a receive, and that waits
+    for nothing.
   - `expiries.rs`: a wait that times out at its deadline and not before; a
     signal before the deadline and at it; waits and sleeps with a deadline
     before, at and after the time of the call, 0 and $2^{64} - 1$; three

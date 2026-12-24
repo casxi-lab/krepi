@@ -287,7 +287,7 @@ fn the_largest_write_sets_of_notifications_and_sleeps() {
     ] {
         let staged = bench.items(&[entry], |given| assert!(given.is_ok(), "{given:?}"));
         assert_eq!(staged, reached, "{entry:?}");
-        assert!(reached <= bound);
+        assert!(staged <= bound, "{entry:?}");
     }
     let call = Call::Begin(idle, IpcWait::Call, None, 45, 1);
     assert_eq!(bench.call(call), NOTHING);
@@ -331,6 +331,35 @@ fn a_signal_and_a_wait_are_written_back_or_discarded_whole() {
         (view.notified, view.places),
         (Vec::new(), [0; NOTIFICATIONS].to_vec())
     );
+}
+
+/// An entry reads what the entries before it in the write set wrote. A wait
+/// takes the bits of two signals and then blocks; it is the first of the
+/// deadline table, and a kill or a signal ends it, which leaves the table with
+/// the wait from before the write set.
+#[test]
+fn an_entry_reads_the_writes_of_its_write_set() {
+    let mut store = Store::new();
+    let (mut bench, [asleep, thread], object, [_, waits]) = Bench::notified(&mut store);
+    assert_eq!(bench.sleep(asleep, 20, 1), BLOCKED);
+    let signal = |bits| Call::Signal(SignalTarget::Reference(object), bits);
+    let first = |bench: &Bench<'_>| bench.first().map(|first| (first.thread, first.generation));
+    for (generation, end, given) in [
+        (1, Call::Cancel(thread), NOTHING),
+        (2, signal(8), ended(thread, success(8))),
+    ] {
+        assert_eq!(bench.stage(signal(2)), Ok(None));
+        assert_eq!(bench.stage(signal(4)), Ok(None));
+        let taken = bench.stage_wait(thread, waits, 9, 2);
+        assert_eq!(taken, at_once(success(6)));
+        assert_eq!(bench.stage_wait(thread, waits, 9, 2), BLOCKED);
+        assert_eq!(first(&bench), Some((thread, generation)));
+        let woken = bench.stage(end).expect("a live thread");
+        assert_eq!(first(&bench), Some((asleep, 1)));
+        assert_eq!(Ok((woken, bench.commit())), given);
+        assert_eq!(bench.queues(object), held(0, &[]));
+        assert_eq!(bench.deadlines(), [(asleep.slot, 20)]);
+    }
 }
 
 /// A write set that is discarded, or whose commit fails at a fault-injection
@@ -408,4 +437,32 @@ fn the_copies_hold_the_write_set_in_progress() {
         assert_eq!(written(&waits, &copies, slot), kept(&slot), "{slot}");
     }
     assert_eq!(waits.queue(&copies, 256), copies::UNLINKED);
+}
+
+/// The same for the notifications: the table has 256, the notification pool of
+/// each board, and the copies hold those of 64 slots.
+#[test]
+fn the_copies_hold_the_notifications_of_the_write_set() {
+    let (mut waits, mut copies) = (Waits::new(), WaitCopies::new());
+    let object = |slot| ObjectRef {
+        pool: 1 + Pool::Notification as u64,
+        slot,
+        generation: 1,
+    };
+    let word = |waits: &Waits, copies: &WaitCopies, slot| waits.notified(copies, object(slot)).0;
+    let slots = [0, 255, 256].into_iter().chain(100..163);
+    let expected = |slot: u32| match slot {
+        256 | 162 => 0,
+        _ => slot as u64 + 1,
+    };
+    for slot in slots.clone() {
+        notifications::set_word(&waits, &mut copies, object(slot), slot as u64 + 1);
+    }
+    for slot in slots.clone() {
+        assert_eq!(word(&waits, &copies, slot), expected(slot), "{slot}");
+    }
+    assert_eq!(copies.commit(&mut waits), None);
+    for slot in slots {
+        assert_eq!(word(&waits, &copies, slot), expected(slot), "{slot}");
+    }
 }
