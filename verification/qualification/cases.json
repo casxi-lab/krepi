@@ -2445,6 +2445,46 @@
       "loop_sources": [
         "components_in_one_write_set.take_loop src/lib.rs"
       ]
+    },
+    {
+      "name": "queue-neighbours-in-copies",
+      "module": "Qual.QueueNeighboursInCopies",
+      "start_from": [
+        "crate::queue_neighbours_in_copies"
+      ],
+      "expect": "translated",
+      "diagnostics": [],
+      "external_functions": [],
+      "external_types": [],
+      "loop_sources": []
+    },
+    {
+      "name": "optional-registrations",
+      "module": "Qual.OptionalRegistrations",
+      "start_from": [
+        "crate::optional_registrations"
+      ],
+      "expect": "translated",
+      "diagnostics": [],
+      "external_functions": [],
+      "external_types": [],
+      "loop_sources": [
+        "optional_registrations.elsewhere_loop src/lib.rs"
+      ]
+    },
+    {
+      "name": "links-by-wait-kind",
+      "module": "Qual.LinksByWaitKind",
+      "start_from": [
+        "crate::links_by_wait_kind"
+      ],
+      "expect": "translated",
+      "diagnostics": [],
+      "external_functions": [],
+      "external_types": [],
+      "loop_sources": [
+        "links_by_wait_kind.position_of_loop src/lib.rs"
+      ]
     }
   ]
 }
