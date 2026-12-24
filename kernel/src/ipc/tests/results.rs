@@ -12,7 +12,8 @@
 //! The expected outputs are the literals of the vector file; nothing here
 //! computes them. An input that the notation does not allow gives `malformed`,
 //! which no expected output is. Each line holds the whole test up to its case,
-//! so each is run from a new fixture.
+//! so each is run from a new fixture. The replay of the vectors of the waits, in
+//! the module `waits_results`, shares the parts of this one that it can name.
 //!
 //! Two steps stand for what a composer does. A reap first ends the wait of the
 //! thread as its kill does and takes the thread out of the scheduler. A
@@ -751,6 +752,7 @@ macro_rules! vectors {
         const FILE: &[(&str, usize)] = &[$(($vector, $cases)),*];
     };
 }
+pub(super) use vectors;
 
 vectors! { VECTORS;
     ipc_admission_1: "ipc-admission-1", 7;

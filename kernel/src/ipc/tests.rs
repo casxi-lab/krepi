@@ -45,6 +45,7 @@ mod revocations;
 mod sources;
 mod transfers;
 mod transitions;
+mod waits_results;
 mod winners;
 mod writes;
 
