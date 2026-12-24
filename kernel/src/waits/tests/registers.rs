@@ -45,7 +45,7 @@ fn completed(kind: WaitKind, form: Form, outcome: Outcome) -> Completion {
     assert_eq!(bench.wait(thread).form, Form::Six);
     bench.force(thread, |wait| wait.form = form);
     let (given, completion) = bench.complete(thread, outcome);
-    let wakes = !matches!(outcome, Outcome::Revoked(_));
+    let wakes = !matches!(outcome, Outcome::Revoked(_, _));
     assert_eq!(given, wakes.then_some(thread));
     assert_eq!(bench.wait(thread).kind, WaitKind::None);
     completion.expect("the results of the wait")
@@ -65,7 +65,12 @@ fn a_completion_writes_the_registers_of_its_form() {
         (call, Form::Six, Outcome::Success(values), values),
         (call, Form::Six, Outcome::Timeout, [0; 5]),
         (call, Form::Six, Outcome::PeerClosed, [0; 5]),
-        (call, Form::Six, Outcome::Revoked(CAPABILITY), [0; 5]),
+        (
+            call,
+            Form::Six,
+            Outcome::Revoked(CAPABILITY, NO_POSITION),
+            [0; 5],
+        ),
         (call, Form::Six, refused, [0; 5]),
         (call, Form::Two, Outcome::Success(values), values),
         (call, Form::Two, Outcome::Timeout, [0; 5]),

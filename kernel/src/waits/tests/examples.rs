@@ -80,7 +80,7 @@ fn ex5_a_revocation_pauses_the_thread() {
     let mut store = Store::new();
     let (mut bench, [thread]) = Bench::new(&mut store);
     bench.begin(thread, 0);
-    let revoked = Outcome::Revoked(CAPABILITY);
+    let revoked = Outcome::Revoked(CAPABILITY, NO_POSITION);
     let (given, results) = bench.complete(thread, revoked);
     assert_eq!(given, None);
     assert_eq!(results.map(|results| results.outcome), Some(revoked));

@@ -23,7 +23,7 @@ fn code_of(codes: &Codes, outcome: Outcome) -> u64 {
     match outcome {
         Outcome::Timeout => codes.timeout,
         Outcome::PeerClosed => codes.peer_closed,
-        Outcome::Revoked(_) => codes.revoked,
+        Outcome::Revoked(_, _) => codes.revoked,
         Outcome::Refused(DeliveryError::StaleReference) => codes.stale_reference,
         Outcome::Refused(DeliveryError::LoanDepth) => codes.loan_depth,
         _ => codes.success,

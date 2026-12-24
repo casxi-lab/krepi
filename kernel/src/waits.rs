@@ -109,6 +109,16 @@ const ENTRIES: usize = 2;
 /// The values of a result after its status, the registers `x1` to `x5`.
 pub(crate) const VALUES: usize = 5;
 
+/// The positions of the wait set of a thread, from 0: the sources that it holds
+/// at most.
+pub(crate) const WAIT_SET_SOURCES: usize = 4;
+
+/// A set of positions of a wait set: whether each position is in it.
+pub(crate) type Positions = [bool; WAIT_SET_SOURCES];
+
+/// The set of no position.
+pub(crate) const NO_POSITION: Positions = [false, false, false, false];
+
 /// An error of the component, in the order of the contract's error table. Those
 /// from `InvalidHandle` to `TransferPending` are the errors of a lookup and of
 /// a reference, with the names that their components give them. The last one
@@ -200,9 +210,10 @@ pub(crate) enum Outcome {
     PeerClosed,
     /// The error of a refused delivery.
     Refused(DeliveryError),
-    /// A revocation through the entry, which becomes the pause of the thread.
-    /// The positions of a wait set that it removes come with the wait sets.
-    Revoked(EntryRef),
+    /// A revocation through the entry, which becomes the pause of the thread,
+    /// with the positions of a wait set whose entries it removes: none for
+    /// another wait, which does not read them.
+    Revoked(EntryRef, Positions),
     /// The kill of the thread, which gets no result.
     Cancelled,
 }

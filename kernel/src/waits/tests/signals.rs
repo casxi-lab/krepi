@@ -151,7 +151,7 @@ fn a_wait_and_a_sleep_take_their_fields() {
 /// The waiter of another notification stays.
 #[test]
 fn a_waiter_leaves_its_queues_from_every_place() {
-    let revoked = Outcome::Revoked(CAPABILITY);
+    let revoked = Outcome::Revoked(CAPABILITY, NO_POSITION);
     let ends = [Some(Outcome::PeerClosed), Some(revoked), None];
     for (leaves, end) in [0, 1, 2]
         .into_iter()
@@ -228,7 +228,7 @@ fn a_kill_ends_a_sleep_and_a_pause_and_leaves_the_waits_of_ipc() {
     let mut store = Store::new();
     let (mut bench, [asleep, paused, caller, receiver, idle]) = Bench::new(&mut store);
     bench.begin(paused, 5);
-    bench.complete(paused, Outcome::Revoked(CAPABILITY));
+    bench.complete(paused, Outcome::Revoked(CAPABILITY, NO_POSITION));
     bench.begin(caller, 6);
     let receive = Call::Begin(receiver, IpcWait::Receive, None, 7, 0);
     assert_eq!(bench.call(receive), NOTHING);

@@ -227,7 +227,7 @@ pub(super) fn finish(
         form: wait.form,
     });
     let (pause, completion, ready) = match outcome {
-        Outcome::Revoked(entry) => (Some(entry), results, None),
+        Outcome::Revoked(entry, _) => (Some(entry), results, None),
         Outcome::Cancelled => (None, None, None),
         _ => (None, results, Some(thread)),
     };

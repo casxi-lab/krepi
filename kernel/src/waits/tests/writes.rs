@@ -92,7 +92,7 @@ fn every_error_changes_and_stages_nothing() {
     for (thread, deadline) in [(waiting, 40), (paused, 50), (last, 60)] {
         bench.begin(thread, deadline);
     }
-    bench.complete(paused, Outcome::Revoked(SOURCE));
+    bench.complete(paused, Outcome::Revoked(SOURCE, NO_POSITION));
     bench.complete(last, Outcome::Timeout);
     bench.force(last, |wait| wait.generation = u64::MAX);
     let mut cases = Vec::new();
@@ -261,7 +261,7 @@ fn the_largest_write_sets_of_notifications_and_sleeps() {
         assert_eq!(bench.sleep(thread, until, 1), BLOCKED);
     }
     bench.begin(paused, 0);
-    bench.complete(paused, Outcome::Revoked(CAPABILITY));
+    bench.complete(paused, Outcome::Revoked(CAPABILITY, NO_POSITION));
     let signal = |object| Call::Signal(SignalTarget::Reference(object), 1);
     let ends = |thread, generation| Call::Complete(thread, generation, Outcome::Timeout);
     for (entry, reached, bound) in [
