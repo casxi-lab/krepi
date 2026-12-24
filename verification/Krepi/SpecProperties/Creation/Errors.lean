@@ -141,6 +141,23 @@ def stagedBy (s : State) (p : ObjectRef) : Option Staged :=
   | some ⟨t, none⟩ => t
   | _ => none
 
+/-- The state with the record of the process `p` replaced by one that stages `t`, or nothing, and
+holds no cursor. -/
+def staging (s : State) (p : ObjectRef) (t : Option Staged) : State :=
+  { s with records := s.records.set p.slot.toNat ⟨t, none⟩ }
+
+/-- What a call of `spawn_begin` stages (`Child processes`, Staging) for the image of index `image`,
+the entry `e` of the directory: the fields of its registers by their bits, the plan of the image
+without a segment, and no grant. -/
+def begun (slotsAndMasks pageShares objectShares image : UInt64) (e : DirectoryEntry) : Staged :=
+  let r := slotsAndMasks.toNat
+  let p := pageShares.toNat
+  let o := objectShares.toNat
+  let n := UInt64.ofNat
+  ⟨⟨n (r % 2 ^ 16), n (r / 2 ^ 16 % 2 ^ 16), n (r / 2 ^ 32 % 2 ^ 5), n (r / 2 ^ 37 % 2 ^ 5),
+      ⟨n (o % 2 ^ 21), n (o / 2 ^ 21 % 2 ^ 21), n (o / 2 ^ 42), n (p % 2 ^ 32), n (p / 2 ^ 32)⟩⟩,
+    ⟨image, e.offset, e.fileBytes, []⟩, []⟩
+
 /-- `spawn_segment` (`Child processes`, Segments): the rows of the step of a segment of the
 loading component in its order, with the errors under the names of this one. -/
 def spawnSegmentTable (s : State) (caller : ObjectRef) (segment : Loader.Segment) :

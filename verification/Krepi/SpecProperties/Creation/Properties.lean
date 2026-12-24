@@ -157,7 +157,7 @@ def amounts (q : ItemQuota) : Nat × Nat × Nat :=
 
 /-- A new object `r` of the kind `k` in the pool `q`: its slot was free and holds it for `owner`,
 and slot `slot` of the table of `p` holds its first capability, usable, with the rights `rights`,
-without a badge or an ancestor. -/
+without a badge or an ancestor, at the generation that the slot had. -/
 def FirstCapability (c c' : Core) (q : Pool) (k : Kind) (owner : Owner) (p : ObjectRef)
     (slot rights : Nat) (r : ObjectRef) : Prop :=
   (c.table.slot? q r.slot.toNat).any (·.isFree) = true ∧
@@ -165,7 +165,7 @@ def FirstCapability (c c' : Core) (q : Pool) (k : Kind) (owner : Owner) (p : Obj
     ∃ e ∈ c'.caps.state.entry? p.slot.toNat slot,
       e.state = .usable ∧ e.epoch = p.generation ∧ e.kind = k ∧ e.object = r ∧
         e.rights.toNat = rights ∧ e.badge = 0 ∧ e.path = [] ∧ e.revocation = .clear ∧
-        e.moving = .none
+        e.moving = .none ∧ e.generation = (c.caps.state.view p slot).generation
 
 /-- The charges of a new endpoint or notification, of the item `item` and the kind `k`: the object
 and one capability slot, ordinary, to the caller, whose other amounts and limits stay; the kernel
@@ -192,12 +192,12 @@ amount that is not named unchanged:
   process and two capability slots; the child has the shares as those limits, `capability_slots`
   capability slots and its table pool as the others, and uses its private pages, as many
   capability slots as its initial capabilities, and its table pool; the kernel domain is charged
-  nothing. The page pool lends the private pages, and one ASID that was free is held at its next
-  generation, for the address space of the child;
+  nothing. The page pool lends the private pages, and the lowest ASID that is free and below its
+  last generation is held at its next, for the address space of the child;
 - the boot charges the pair of the root to the control usage of child processes of the kernel
   domain, and nothing else to it; the root has the ordinary capacities, `committed` and
   `root_private_pages` as its split limits, and uses its private pages, two capability slots and
-  its table pool.
+  its table pool; it is alive, and its thread is ready.
 
 Feature: `krepi.kernel.creation`. -/
 def CreationCharged : Prop :=
@@ -239,8 +239,8 @@ def CreationCharged : Prop :=
           FirstCapability c c' .thread .thread (.process creator) creator r.threadSlot.toNat 15
             th ∧
           c'.freeFrames + pages = c.freeFrames ∧
-          ∃ i < c.asids.length, ∃ x ∈ c.asids[i]?, x.held = false ∧
-            c'.asids = c.asids.set i ⟨true, x.generation + 1⟩ ∧
+          ∃ i ∈ c.asids.findIdx? (fun x => !x.held && x.generation.toNat < 2 ^ 64 - 1),
+            ∃ x ∈ c.asids[i]?, c'.asids = c.asids.set i ⟨true, x.generation + 1⟩ ∧
             c'.spaces[new.1.slot.toNat]? = some (some ⟨i + 1, x.generation + 1⟩)) ∧
     ∀ (s s' : State) committed (plan : RootPlan) now step, FirstCaps.Holds s.core.caps → s.Holds →
       plan.privatePages ≤ s.limits.rootPrivatePages.toNat →
@@ -251,7 +251,7 @@ def CreationCharged : Prop :=
             let c' := s'.core
             let ordinary (q : Pool) := c.table.capacity q - c.table.reserve q
             let tables := c.table.caps.tablePool.toNat
-            new.1 = root ∧
+            new.1 = root ∧ c'.alive[i]? = some true ∧ c'.ready[new.2]? = some true ∧
             (∀ i ∈ Item.all, amounts (c'.table.kernel.get i) =
               let (l, o, x) := amounts (c.table.kernel.get i)
               (l, o, if i = .childProcesses then x + 1 else x)) ∧
@@ -356,13 +356,13 @@ def RefusalChangesNothing : Prop :=
 /-! ## 6. The write sets -/
 
 /-- **A call writes within its write set** (`Check and execute`, The write set of a commit and that
-of the boot of the root; CREA-R08). A call that succeeds leaves every item that its write set does
-not name as it was: 4 items for a creation of one object; the process slot of the caller alone for a
-staging operation; those of `State.commitKeys` for a commit, each once and at most 31; those of
-`State.bootKeys` for the boot, each once and 10; and for `acknowledge` the slot of its process,
-with the thread slot of the child, or of the root, when it gives the result. The ASIDs and the free
-frames are in no write set: only the commit and the boot take them, after the write-back, as
-`CreationCharged` states for a commit.
+of the boot of the root; CREA-R04, CREA-R08). A call that succeeds leaves every item that its write
+set does not name as it was: 4 items for a creation of one object; the process slot of the caller
+alone for a staging operation, whose record then stages what the call adds, or nothing; those of
+`State.commitKeys` for a commit, each once and at most 31; those of `State.bootKeys` for the boot,
+each once and 10; and for `acknowledge` the slot of its process, with the thread slot of the child,
+or of the root, when it gives the result. The ASIDs and the free frames are in no write set: the
+commit takes them as `CreationCharged` states, and the boot the ASID 1, at generation 1.
 Feature: `krepi.kernel.creation`. -/
 def WritesWithinKeys : Prop :=
   ∀ s s' : State, FirstCaps.Holds s.core.caps → s.Holds →
@@ -375,13 +375,13 @@ def WritesWithinKeys : Prop :=
       let keys := s.core.createKeys caller .notification slot
       State.SameOutside keys s s' ∧ keys.Nodup ∧ keys.length = 4 ∧ taken) ∧
     (∀ caller create r1 r2 r3 image, s.spawnBegin caller create r1 r2 r3 image false = .ok s' →
-      State.SameOutside (record caller) s s' ∧ s'.core = s.core) ∧
-    (∀ caller segment, s.spawnSegment caller segment false = .ok s' →
-      State.SameOutside (record caller) s s' ∧ s'.core = s.core) ∧
+      ∃ e ∈ s.directory[image.toNat]?, s' = staging s caller (some (begun r1 r2 r3 image e))) ∧
+    (∀ caller segment, s.spawnSegment caller segment false = .ok s' → ∃ t ∈ stagedBy s caller,
+      s' = staging s caller (some { t with plan.segments := t.plan.segments ++ [segment] })) ∧
     (∀ caller source rights slot, s.spawnGrant caller source rights slot false = .ok s' →
-      State.SameOutside (record caller) s s' ∧ s'.core = s.core) ∧
-    (∀ caller, s.spawnAbort caller false = .ok s' →
-      State.SameOutside (record caller) s s' ∧ s'.core = s.core) ∧
+      ∃ t ∈ stagedBy s caller,
+        s' = staging s caller (some { t with grants := t.grants ++ [⟨source, rights, slot⟩] })) ∧
+    (∀ caller, s.spawnAbort caller false = .ok s' → s' = staging s caller none) ∧
     (∀ decode creator thread a now step, s.core.CreatorRuns creator thread →
       s.spawnCommit decode creator thread a now false = .ok (s', step) →
         let keys := s.commitKeys decode creator thread a
@@ -393,7 +393,7 @@ def WritesWithinKeys : Prop :=
       | _, none => False) ∧
     ∀ committed plan now step, s.bootRoot committed plan now false = .ok (s', step) →
       State.SameOutside s.bootKeys s s' ∧ s.bootKeys.Nodup ∧ s.bootKeys.length = 10 ∧
-        s'.core.freeFrames = s.core.freeFrames
+        s'.core.freeFrames = s.core.freeFrames ∧ s'.core.asids = s.core.asids.set 0 ⟨true, 1⟩
 
 /-! ## 7. The plans -/
 
