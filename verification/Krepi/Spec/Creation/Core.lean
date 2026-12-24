@@ -165,8 +165,10 @@ its address space, that of a thread its process, its budget record, its
 scheduling state and its saved context, and that of an endpoint its bound
 thread; the counts of a pool; an entry of a capability table; the record of the
 kernel domain; the unallocated holdings of the ledger with its root flag; the
-class ledger of a class; the scheduler record, which holds the dispatch; and the
-VM head of the region table of a process, which is not in the state. -/
+class ledger of a class; the scheduler record, which holds the dispatch; the slot
+of the last thread of the run queue of a class, whose link the state does not
+hold; and the VM head of the region table of a process, which is not in the state
+either. -/
 inductive Key where
   | slot (q : Pool) (i : Nat)
   | counts (q : Pool)
@@ -175,6 +177,7 @@ inductive Key where
   | unallocated
   | classLedger (k : Class)
   | scheduler
+  | queueTail (k : Class)
   | vmHead (p : Nat)
   deriving DecidableEq, Repr, Inhabited
 

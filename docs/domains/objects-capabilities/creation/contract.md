@@ -88,6 +88,9 @@ the [requirements](requirements.md), the other document of the component.
   component.
 - **Step.** `creation::Step` (planned): what `spawn_commit`, `boot_root`
   and `acknowledge` give: a plan, or the result of the creation.
+  The result of a commit is the handles of the two new capabilities of the
+  creator's table; that of the boot of the root carries no value, since the
+  handles of the root's capabilities are fixed.
 - **Composer.** `dispatch` (planned), the module of the core above this one
   that composes the operations of this page into transitions and
   acknowledges their plans
@@ -114,6 +117,12 @@ and the numeric values of their errors belong to the inventory; this page
 names the arguments and the results and fixes the fields of the registers
 that pack several of them. The other entries are called by the composers.
 The first row holds constants.
+`acknowledge(process)` takes the reference of the process whose staging
+record holds the cursor: the caller of the commit, or the root at its boot;
+a reference that does not resolve names no cursor, so it is refused as one
+without a cursor is (`InvalidState`). `creation::spawn_commit` takes, beside
+the arguments of the operation, the time `now` that the dispatch read on
+entry, which no register of the call carries.
 
 | Entry point | Kind | Called by | ABI operation | Rules |
 | --- | --- | --- | --- | --- |
@@ -248,7 +257,10 @@ adds the module writes its `paths` block here.
   right or of the source of a grant that is pending refuses the commit with
   `RevocationPending`, and one that has removed the capability with the
   error of its lookup, and the staging record stays as it was. The checks
-  of `spawn_begin` and of `spawn_grant` refuse early only.
+  that `spawn_begin` and `spawn_grant` share with the commit refuse early
+  only; the others, of the form of their arguments, `NoImage`, `Staged`,
+  `SlotTaken` and `GrantsFull`, concern the staging alone: what they have
+  accepted is fixed once staged, and the commit gives none of these errors.
 - **The child.** The creator's two new capabilities hold CONTROL and
   OBSERVE on the child and its thread; the kill, the reaping by the owner,
   the queries and the subscription to the death notification that these
@@ -342,9 +354,9 @@ table. Its result is the handle of that capability.
 
 A child is created in steps, each a call: `spawn_begin` stages the
 creation, `spawn_segment` adds a segment of its image, `spawn_grant` adds a
-grant, `spawn_commit` checks everything again and creates the child, and
-`spawn_abort` discards what is staged. All their arguments are in
-registers.
+grant, `spawn_commit` checks again what can have changed since, makes its
+own checks and creates the child, and `spawn_abort` discards what is staged.
+All their arguments are in registers.
 
 **The staging record.**
 
@@ -417,8 +429,11 @@ fields, every other bit 0:
 - **Write.** 1 item: the caller's process slot, whose staging record
   becomes the slots, the masks, the shares and the plan of the image with
   no segment. The result is `ok`.
-- **Early checks.** `spawn_begin` refuses early what its commit would
-  refuse; the commit makes these checks again.
+- **Early checks.** The commit makes again those of these checks whose
+  outcome can have changed: the lookup of `create`, with the process that it
+  names, the two slots of the creator's table and the shares; for these
+  `spawn_begin` refuses early only. The form of the arguments and the image
+  are fixed once staged.
 
 **Segments.** `spawn_segment(offset, file_bytes, address, memory_bytes,
 flags)` adds one segment to the plan of the staging record: the range of
@@ -541,9 +556,10 @@ the child's first.
   ([the VM head](../../memory/vm/contract.md#vm-window-and-regions)); and
   the staging record gains the cursor of the commit.
 - **After the write-back.** These writes and plans follow, in this order.
-  The checks fixed each of them and none fails; steps 1 and 3, the
-  acknowledgement of each plan, which advances the cursor, and step 7 write
-  items of a write set, each in a write set of its own:
+  The checks fixed each of them and none fails. Step 1, step 3 and the
+  acknowledgement of each plan write items of a write set, each in a write
+  set of its own; the acknowledgement of every plan but the last advances
+  the cursor, and that of the last is step 7:
   1. `Asids::take` of the choice of the checks, which gives the token of
      the ASID of the choice at its next generation; then `Space::new` of
      that token, written as the record of the address space of the child
@@ -578,12 +594,12 @@ the child's first.
   6. for each page of the initial stack, from the lowest, the write plan of
      `map_page` of its frame with `UserReadWrite`; the guard page below the
      stack stays unmapped;
-  7. after the acknowledgement of the last plan: `Context::new(entry,
+  7. at the acknowledgement of the last plan: `Context::new(entry,
      top)` of the
      [context](../../boot-platform/context/contract.md#initial-context)
      component, `top` being the top of the image window, written as the
-     saved context of the thread of the child, and the cursor emptied, in
-     one write set of 2 items; then the result.
+     saved context of the thread of the child, and the staging record
+     emptied, with its cursor, in one write set of 2 items; then the result.
 - **The frame of a private page.** Each take links its frame at the head
   of the committed chain of the child, which is empty before the first
   take, so the frame that the last take gives is that of the first private
@@ -626,9 +642,10 @@ the child's first.
   made and no plan given, the state is the state from before the commit, and
   the staging record is kept, to be committed again or discarded. The write
   sets of steps 1 and 3, of 1 item each, those of the acknowledgement of
-  each plan, of 1 item, and that of step 7, of 2 items, follow the take of
-  the ASID, the takes of the frames and plans that have been executed, which
-  a discarded buffer would not undo, so they have no fault-injection point.
+  every plan but the last, of 1 item, and that of the last, step 7, of 2
+  items, follow the take of the ASID, the takes of the frames and plans that
+  have been executed, which a discarded buffer would not undo, so they have
+  no fault-injection point.
 - **Image authority.** The images of release 0.1 come only from the boot
   bundle, which is part of the kernel image and read only
   ([integrity policy](../../../security.md#integrity-policy)), so any
@@ -912,11 +929,14 @@ boot CPU, the page pool and the kernel root.
   plan of `clone_kernel_from`; then the write plans of `map_page` of the
   pages of the root plan, in the order and with the kinds of step 5 of the
   first process, the frame of a page of the private allocation being the
-  base of the allocation and its offset in it; after the acknowledgement of
+  base of the allocation and its offset in it; at the acknowledgement of
   the last plan, the initial context
   `Context::new(root_entry, ROOT_STACK_TOP)` of step 7, which passes
   `validate`, written as the saved context of the root's thread and the
-  cursor emptied, in one write set of 2 items; then the result.
+  staging record of the root emptied, with its cursor, in one write set of 2
+  items; then the result, after which the boot wiring composes the first
+  return of the root
+  ([first process](../../memory/address-space/contract.md#first-process-and-boot-information)).
 - **The round trip at boot.** The boot wiring executes each plan with
   `krepi_arch::mmu::apply` and calls `acknowledge` of the root for the
   next step. It makes step 4, which writes the root's private pages and the
@@ -1285,11 +1305,14 @@ the child.
   of the creator's table has been filled, and after the revocation of the
   source of a grant, fails with the error of its recheck and keeps the
   staging record, which a second commit then commits.
-- Images: an image that the checks of `validate` refuse and one that they
-  accept; after the commit of the second, every page of an RX or R segment
-  is the page of the boot bundle that holds it, with its kind; every page
-  of an RW segment holds the bytes of the file and 0 beyond them; the stack
-  pages read 0 and the guard is unmapped; the plans come in the order of
+- Images: an image of which the checks of `validate` refuse every segment,
+  whose commit is refused; one with a segment refused between two that are
+  accepted, whose commit maps the accepted segments and nothing of the
+  refused one; and one that they accept in full; after the commit of the
+  last, every page of an RX or R segment is the page of the boot bundle that
+  holds it, with its kind; every page of an RW segment holds the bytes of
+  the file and 0 beyond them; the stack pages read 0 and the guard is
+  unmapped; the plans come in the order of
   [Child processes](#child-processes); and no page of the child is mapped
   writable and executable.
 - Initial capabilities: masks of 0, of each bit and of every right for each
@@ -1320,8 +1343,8 @@ the child.
   creates an endpoint and a notification and a child from an image of the
   boot bundle with a grant of SEND on an endpoint of its own; the child
   runs its entry, calls that endpoint for its start information, reads its
-  RW data and its zero stack, and ends; a child from an image whose
-  segments are refused is not created. The 8 GB Pi 5 runs the same.
+  RW data and its zero stack, and ends; a child from an image of which every
+  segment is refused is not created. The 8 GB Pi 5 runs the same.
 - The tests take their expected values from this page, from the vectors and
   from independent models, never from an earlier run of the code under
   test ([testing](../../../conventions/testing.md#independent-evidence)).

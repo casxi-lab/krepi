@@ -165,20 +165,21 @@ notifications hold.
 
 ### CREA-R04
 
-**Staged creation of a child.** A child is created by `spawn_begin`, any
-number of `spawn_segment` and at most four `spawn_grant`, and then
-`spawn_commit`, each call with its arguments in registers; `spawn_abort`
-discards what is staged. A process stages at most one creation at a time,
-and what it stages holds no slot, page or ASID. The commit makes every
-check of the staging again, among them the creation right, the slots of
-the creator's table, the shares and the sources of the grants, and creates
-the child and its thread in one write set, admitted and alive. The
-criterion: a second `spawn_begin` with a creation staged is refused with
-`Staged`, and every other call of a child without one with `NotStaged`; a
-commit after the revocation of the creation right, after another creation
-has used the shares, after a slot has been filled and after the revocation
-of the source of a grant is refused with the error of its check and keeps
-the staging; and a commit of the same staging then succeeds.
+**Staged creation of a child.** A child is created by `spawn_begin`, at
+least one accepted `spawn_segment` and at most the `image_segments` of the
+loading part of the capacity record, at most four accepted `spawn_grant`,
+and then `spawn_commit`, each call with its arguments in registers;
+`spawn_abort` discards what is staged. A process stages at most one creation
+at a time, and what it stages holds no slot, page or ASID. The commit makes
+again the checks of the staging whose outcome can have changed: the creation
+right, the slots of the creator's table, the shares and the sources of the
+grants, and creates the child and its thread in one write set, admitted and
+alive. The criterion: a second `spawn_begin` with a creation staged is
+refused with `Staged`, and every other call of a child without one with
+`NotStaged`; a commit after the revocation of the creation right, after
+another creation has used the shares, after a slot has been filled and after
+the revocation of the source of a grant is refused with the error of its
+check and keeps the staging; and a commit of the same staging then succeeds.
 
 - **Examples.** None: no feature document covers the component.
 - **Entry points.** `creation::spawn_begin`, `creation::spawn_segment`,
@@ -204,10 +205,10 @@ hold the bytes of the file and zero beyond them, mapped writable; its
 initial stack is zero and writable below the top of the image window,
 with an unmapped guard below it; and its thread starts at the entry, in
 an RX segment, with the initial context. No page of a child is writable
-and executable. The criterion: an image whose segments are refused
-creates no child; after the commit of an image that is accepted, every
-page holds the bytes and the kind of the rules, the stack reads 0, and the
-child runs its entry on QEMU virt.
+and executable. The criterion: a refused segment is no part of the plan, and
+an image of which no segment is accepted creates no child; after the commit
+of an image that is accepted, every page holds the bytes and the kind of the
+rules, the stack reads 0, and the child runs its entry on QEMU virt.
 
 - **Examples.** None: no feature document covers the component.
 - **Entry points.** `creation::spawn_segment`, `creation::spawn_commit`
@@ -216,10 +217,11 @@ child runs its entry on QEMU virt.
 - **Specification.** None: the component has no specification.
 - **Proof path.** None: the component has no proof path.
 - **Evidence.** The host tests of images of the
-  [contract](contract.md#testing-obligations), one with an image that the
-  loading component refuses and one with an image that it accepts, and its
-  QEMU test of a child that runs its entry and reads its RW data and its
-  stack, with `as-16` of the
+  [contract](contract.md#testing-obligations), one with an image of which
+  the loading component refuses every segment, one with an image of which it
+  refuses one segment and accepts the others, and one with an image that it
+  accepts, and its QEMU test of a child that runs its entry and reads its RW
+  data and its stack, with `as-16` of the
   [address-space contract](../../memory/address-space/contract.md#legacy-test-vectors)
   for the refused layouts. The host tests show the plans and the frames;
   the QEMU test the mappings on QEMU virt.
@@ -264,12 +266,14 @@ splits to it from what it has left, and is charged its private pages
 within its own share. The thread of a child is admitted with the class,
 the ceiling and the amounts of its commit, from the creator's holdings, at
 the tail of the queue of its class. A creation beyond a limit is refused
-with `QuotaExceeded`, `ImageShare` or `AdmissionRejected`, and one beyond
-the shared capacity with `PoolExhausted`, `Exhausted` or `OutOfPages`, in
-the order of the contract. The criterion: creations at each limit succeed
-and one beyond each is refused; a creation that breaks two limits gets the
-error of the earlier; the limits and usages hold against an independent
-model over a tree of processes; and the frozen vectors of capacity hold.
+with `QuotaExceeded`, `PrivatePages` of the loading component, `ImageShare`
+or `AdmissionRejected`, and one beyond the shared capacity with
+`PoolExhausted`, `Exhausted` or `GenerationExhausted` of the ASIDs, or
+`OutOfPages`, in the order of the contract. The criterion: creations at each
+limit succeed and one beyond each is refused; a creation that breaks two
+limits gets the error of the earlier; the limits and usages hold against an
+independent model over a tree of processes; and the frozen vectors of
+capacity hold.
 
 - **Examples.** None: no feature document covers the component.
 - **Entry points.** `creation::create_endpoint`,
