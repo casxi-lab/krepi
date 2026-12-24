@@ -372,14 +372,14 @@ revocation hold.
 ### WAIT-R11
 
 **Release of a source.** When a notification or an endpoint is released by
-the destruction of its owner, every wait on it completes first, in the
-order of registration: a direct wait on a notification with peer closed,
-a wait set with the position of the source reported removed. A
-notification has no closed state: after its release a capability to it
-fails its lookup, and its word is cleared. At the deletion of the last
-capability no thread waits on the object. The criterion: the drain of a
-notification with direct and wait-set waiters in mixed order completes them
-in the order of registration, and the vectors of release hold.
+the destruction of its owner, every wait on it completes first, in the order
+of registration: a direct wait on a notification with peer closed, a wait set
+with the position of the source reported removed. A notification has no
+closed state: after its release a capability to it fails its lookup, and the
+next notification of its slot has no pending bit and no waiter. At the
+deletion of the last capability no thread waits on the object. The criterion:
+the drain of a notification with direct and wait-set waiters in mixed order
+completes them in the order of registration, and the vectors of release hold.
 
 - **Examples.** None: the
   [feature document](../../../features/kernel/waits.md) has no example of this

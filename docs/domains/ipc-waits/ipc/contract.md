@@ -199,8 +199,8 @@ and it writes the results of the wait that the write set completed into the
 saved context of its thread, with `Completion::write` of the
 [waits](../waits/contract.md#extractability) component. When one has failed,
 or the commit fails at a fault-injection point, it discards all of them. A
-write set within $W$ items and with at most one completion is a premise of
-the composition.
+write set within $W$ items that ends at most one wait, by a completion or by
+a kill, is a premise of the composition.
 
 `receive` ends each queued call whose delivery it refuses in a write set of
 its own ([Settlement of a call](#settlement-of-a-call)), which it writes

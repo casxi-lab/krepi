@@ -53,8 +53,9 @@
 //! thread, or discards all of them. `receive` ends each queued call whose
 //! delivery it refuses in a write set of its own, so it takes the state by
 //! `&mut`, and an empty buffer is its premise. Every read of a record goes
-//! through the copies. A write set within the capacity of a buffer, with at
-//! most one completion, is a premise of the composition.
+//! through the copies. A write set within the capacity of a buffer that ends
+//! at most one wait, by a completion or by a kill, is a premise of the
+//! composition.
 //!
 //! The module follows the provable Rust subset
 //! (`docs/conventions/provable-subset.md`) in the code shapes of the

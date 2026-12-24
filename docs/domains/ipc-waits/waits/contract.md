@@ -216,16 +216,16 @@ completer writes them into the saved context with `Completion::write`, in
 the same transition and before it releases the token of the object that the
 thread waited on ([State fields](#state-fields)). That function takes the
 bounds of the EL0 window and the code of the outcome for `x0`, whose number
-belongs to the ABI inventory. A write set within $W$ items and with at most
-one completion is a premise of the composition. The module `ipc` reads the
-wait of a thread, its kind, source and generation, with `Waits::waiting`, and
-the `queue` links with `Waits::queue`; it writes these with
-`WaitCopies::set_queue`, which checks nothing and stages nothing, since the
-field is open to that module: its caller stages the thread slot. The fields
-of a `Source`, what `check_source` gives, are private: `Source::endpoint`
-gives its object when it is an endpoint, and none for a notification, so that
-`dispatch` can ask `ipc::check_receiver` for it. These functions are no
-entries.
+belongs to the ABI inventory. A write set within $W$ items that ends at most
+one wait, by a completion or by a kill, is a premise of the composition. The
+module `ipc` reads the wait of a thread, its kind, source and generation,
+with `Waits::waiting`, and the `queue` links with `Waits::queue`; it writes
+these with `WaitCopies::set_queue`, which checks nothing and stages nothing,
+since the field is open to that module: its caller stages the thread slot.
+The fields of a `Source`, what `check_source` gives, are private:
+`Source::endpoint` gives its object when it is an endpoint, and none for a
+notification, so that `dispatch` can ask `ipc::check_receiver` for it. These
+functions are no entries.
 
 The notifications and the deadline table are shared state
 ([State fields](#state-fields)); the only per-CPU state of the module is the
