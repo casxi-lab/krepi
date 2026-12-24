@@ -46,7 +46,7 @@ open Krepi.SpecTests.Capabilities (fixture fuel pair procRef releaseObject send)
 /-- What a row of the tables here reaches: an operation of release 0.1, or the
 diagnostic operation of the test build. -/
 inductive Op where
-  | native (o : Operation)
+  | kernel (o : Operation)
   | probe
   deriving DecidableEq, Repr
 
@@ -68,7 +68,7 @@ def INVENTORY : List (UInt64 × Nat × Operation) :=
 /-- The dispatch table of the default image: a row of the version 1 for each
 operation of the inventory. -/
 def IMAGE : Table Op :=
-  INVENTORY.map fun (n, k, o) => ⟨1, n, (List.finRange 6).take k, .native o⟩
+  INVENTORY.map fun (n, k, o) => ⟨1, n, (List.finRange 6).take k, .kernel o⟩
 
 /-- The dispatch table of a test build: that of the default image with one
 diagnostic row, the first number of the diagnostic range, whose operation uses
@@ -172,7 +172,7 @@ the registers that it uses. -/
 def call (s : State) (x : ObjectRef) (r : Registers) : State × Answer :=
   match syscall IMAGE 0 r with
   | .error e => (s, .refused e)
-  | .ok ⟨.native o, as⟩ => serve s x o as
+  | .ok ⟨.kernel o, as⟩ => serve s x o as
   | .ok ⟨.probe, _⟩ => (s, .passed)
 
 /-- The same call until it no longer ends with `Again`, at most `n` times more:

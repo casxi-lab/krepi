@@ -77,7 +77,7 @@ def NumbersAccepted : Prop :=
           .waitSetAdd, .waitSetRemove, .waitSetWait, .yield, .createEndpoint, .createNotification,
           .spawnBegin, .spawnSegment, .spawnGrant, .spawnCommit, .spawnAbort, .reserve, .commit,
           .decommit, .mprotect, .release, .exit, .kill, .query, .reap, .watch].map
-            fun o => .ok (Op.native o)) ∧
+            fun o => .ok (Op.kernel o)) ∧
     syscall TEST_BUILD 0 ⟨argsOf [7], 0, 1, 0x8000⟩ = .ok ⟨.probe, [7]⟩
 
 /-- **DISP-R01, rejected.** Criterion: "the version 0, of the prototype, and every
@@ -114,7 +114,7 @@ the number. "The results of random registers equal those of an independent model
 the table" is a property test of the host; the rules of `syscall`
 (`Krepi.SpecProperties.Dispatch.Rules`) state the table for all registers. -/
 def RejectionsAccepted : Prop :=
-  syscall IMAGE 0 (bare 0 1 0x0003) = .ok ⟨.native .close, [0]⟩ ∧
+  syscall IMAGE 0 (bare 0 1 0x0003) = .ok ⟨.kernel .close, [0]⟩ ∧
     syscall IMAGE 0 (bare 1 1 0x0003) = .error .invalidArgument ∧
     syscall IMAGE 0 ⟨argsOf [0, 1], 0, 1, 0x0003⟩ = .error .invalidArgument ∧
     syscall TEST_BUILD 0 (bare 1 1 0x8000) = .error .invalidArgument
@@ -152,7 +152,7 @@ def RegistersAccepted : Prop :=
       .ok ⟨.probe, [16, 11, 14]⟩ ∧
   ∀ row ∈ INVENTORY, ∀ values ∈ [List.replicate 6 MAX, [11, 12, 13, 14, 15, 16]],
     syscall IMAGE 0 ⟨argsOf (values.take row.2.1), 0, 1, row.1⟩ =
-      .ok ⟨.native row.2.2, values.take row.2.1⟩
+      .ok ⟨.kernel row.2.2, values.take row.2.1⟩
 
 /-- **DISP-R03, rejected.** Criterion: "for each operation of the dispatch table,
 `x6` and each unused argument register with 1, $2^{63}$ and $2^{64} - 1$ give
@@ -453,9 +453,9 @@ frames are of `dispatch::entry` and `dispatch::resume`. -/
 def AgainAccepted : Prop :=
   again KILL = { KILL with elr := 0x1000_0100 } ∧
     again (entered (again KILL)) = { KILL with elr := 0x1000_0100 } ∧
-    syscall IMAGE 0 (.ofContext (again KILL)) = .ok ⟨.native .kill, [h 2 1]⟩ ∧
+    syscall IMAGE 0 (.ofContext (again KILL)) = .ok ⟨.kernel .kill, [h 2 1]⟩ ∧
     syscall IMAGE 0 (.ofContext (again COMMIT)) =
-      .ok ⟨.native .spawnCommit, [11, 12, 13, 14, 15, MAX]⟩ ∧
+      .ok ⟨.kernel .spawnCommit, [11, 12, 13, 14, 15, MAX]⟩ ∧
     steps FIVE REVOKE 3 = [.again, .again, .done]
 
 /-- **DISP-R08, rejected.** Criterion: only a step that "continues from its progress when
