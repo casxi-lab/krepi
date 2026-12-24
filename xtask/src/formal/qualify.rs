@@ -2141,6 +2141,80 @@ mod tests {
         );
     }
 
+    /// The case [`parts`] when the module of the case is expected to build.
+    fn translated_parts() -> Value {
+        let mut case = parts();
+        case["expect"] = json!("translated");
+        case.as_object_mut()
+            .expect("a case")
+            .remove("type_errors_in");
+        case
+    }
+
+    #[test]
+    fn the_parts_of_a_translated_case_that_build_together_are_verified() {
+        let fixture = qualification("parts-build", &json!([translated_parts()]));
+        let done = run(&fixture);
+        assert_eq!(
+            status(&done, "qualification/parts"),
+            (Status::Verified, None)
+        );
+        use Class::Passed;
+        assert_eq!(
+            sites(&done, "qualification/parts"),
+            [
+                (Site::Charon, Passed),
+                (Site::Aeneas, Passed),
+                (Site::Charon, Passed),
+                (Site::Aeneas, Passed),
+                (Site::QualificationBuild, Passed),
+            ]
+        );
+        // The build is of the module that imports both parts, not of the
+        // module of a part.
+        let build = commands(&done, "qualification/parts")[4];
+        assert_eq!(
+            build.argv.last().map(String::as_str),
+            Some("KrepiGen.Qual.Parts.Check")
+        );
+        let project = done.run.path.join("work/cases/parts/stage/verification");
+        assert_eq!(
+            fs::read_to_string(project.join("KrepiGen/Qual/Parts/Check.lean")).expect("the check"),
+            "module\npublic import KrepiGen.Qual.Parts.A.Funs\npublic import KrepiGen.Qual.Parts.B.Funs\n"
+        );
+        let record = &record(&done).cases["parts"];
+        assert_eq!(record.expect, Expect::Translated);
+        assert_eq!(record.parts, ["Qual.Parts.A", "Qual.Parts.B"]);
+        assert_eq!(record.type_errors, None);
+        assert_eq!(record.differences, Vec::<String>::new());
+        assert_eq!(done.receipt.status, Status::Verified);
+    }
+
+    #[test]
+    fn the_parts_of_a_translated_case_that_do_not_build_together_are_rejected() {
+        let fixture = qualification("parts-clash", &json!([translated_parts()]));
+        parts_fail(&fixture);
+        let done = run(&fixture);
+        // The shell of the stand-in drops the quotes of the message.
+        let difference = "the generated code does not type-check: error: \
+             KrepiGen/Qual/Parts/Check.lean:1:0: import KrepiGen.Qual.Parts.B.Types failed, \
+             environment already contains instDiscriminantErrorIsize from \
+             KrepiGen.Qual.Parts.A.Types | error: build failed";
+        assert_eq!(
+            status(&done, "qualification/parts"),
+            (Status::Rejected, Some(difference))
+        );
+        assert_eq!(
+            sites(&done, "qualification/parts")[4],
+            (Site::QualificationBuild, Class::ProofFailure)
+        );
+        let record = &record(&done).cases["parts"];
+        assert_eq!(record.type_errors, None);
+        assert_eq!(record.differences, [difference]);
+        assert_eq!(done.receipt.status, Status::Rejected);
+        assert!(done.receipt.complete);
+    }
+
     #[test]
     fn a_case_extraction_is_removed_once_its_case_is_concluded_unless_the_run_keeps_it() {
         let cases = json!([arithmetic(), nested_loop(), ill(), parts()]);
