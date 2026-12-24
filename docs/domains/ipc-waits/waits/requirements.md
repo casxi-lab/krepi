@@ -239,9 +239,9 @@ refused, each with its error and without a change. A registration stays
 across waits until it is removed or reported removed. The criterion: each
 of these refusals, and a registration of each kind at each position, hold.
 
-- **Examples.** None: the
-  [feature document](../../../features/kernel/waits.md) has no example of this
-  requirement.
+- **Examples.**
+  [ex13](../../../features/kernel/waits.md#ex13-a-refused-registration-changes-nothing) and
+  [ex15](../../../features/kernel/waits.md#ex15-a-closed-capability-is-reported-once)
 - **Entry points.** `waits::check_source`, `waits::wait_set_add` and
   `waits::wait_set_remove`.
 - **Contract.** [Wait sets](contract.md#wait-sets) and
@@ -269,9 +269,12 @@ refused. The criterion: the reports of the tests hold, among them a source
 removed while the thread does not wait and while it waits, and a report
 after which a wait takes the word.
 
-- **Examples.** None: the
-  [feature document](../../../features/kernel/waits.md) has no example of this
-  requirement.
+- **Examples.**
+  [ex12](../../../features/kernel/waits.md#ex12-a-signal-ends-a-wait-on-a-wait-set),
+  [ex13](../../../features/kernel/waits.md#ex13-a-refused-registration-changes-nothing),
+  [ex14](../../../features/kernel/waits.md#ex14-a-call-ends-the-wait-of-the-bound-thread),
+  [ex15](../../../features/kernel/waits.md#ex15-a-closed-capability-is-reported-once) and
+  [ex16](../../../features/kernel/waits.md#ex16-a-release-ends-the-waits-on-its-object)
 - **Entry points.** `waits::source_ready`, `waits::sources`,
   `waits::wait_set_wait` and `waits::drain`.
 - **Contract.** [Wait sets](contract.md#wait-sets) and
@@ -298,7 +301,8 @@ word is not 0. The criterion: the property test of the single winner holds
 against an independent model, and so do the vectors of orders of events.
 
 - **Examples.**
-  [ex7](../../../features/kernel/waits.md#ex7-a-signal-ends-the-first-of-two-waits)
+  [ex7](../../../features/kernel/waits.md#ex7-a-signal-ends-the-first-of-two-waits) and
+  [ex14](../../../features/kernel/waits.md#ex14-a-call-ends-the-wait-of-the-bound-thread)
 - **Entry points.** `waits::source_ready`, `waits::complete` and
   `waits::signal`.
 - **Contract.** [Single winner](contract.md#single-winner).
@@ -354,7 +358,8 @@ with at most four ends of pauses in one step, and the vectors of
 revocation hold.
 
 - **Examples.**
-  [ex5](../../../features/kernel/waits.md#ex5-a-revocation-pauses-the-thread)
+  [ex5](../../../features/kernel/waits.md#ex5-a-revocation-pauses-the-thread) and
+  [ex17](../../../features/kernel/waits.md#ex17-a-revocation-pauses-the-thread-until-the-removal)
 - **Entry points.** `waits::complete`, `waits::revoked` and
   `waits::unpause`.
 - **Contract.** [Revocation and release](contract.md#revocation-and-release).
@@ -381,9 +386,8 @@ deletion of the last capability no thread waits on the object. The criterion:
 the drain of a notification with direct and wait-set waiters in mixed order
 completes them in the order of registration, and the vectors of release hold.
 
-- **Examples.** None: the
-  [feature document](../../../features/kernel/waits.md) has no example of this
-  requirement.
+- **Examples.**
+  [ex16](../../../features/kernel/waits.md#ex16-a-release-ends-the-waits-on-its-object)
 - **Entry points.** `waits::drain`.
 - **Contract.** [Revocation and release](contract.md#revocation-and-release).
 - **Specification.** [WAIT-R11](specification.md#wait-r11) of the
@@ -435,8 +439,9 @@ compared before and after unchanged, and the frozen vectors of refusals
 hold.
 
 - **Examples.**
-  [ex3](../../../features/kernel/waits.md#ex3-a-deadline-that-has-passed-begins-no-wait) and
-  [ex11](../../../features/kernel/waits.md#ex11-a-signal-without-bits-or-without-the-right-is-refused)
+  [ex3](../../../features/kernel/waits.md#ex3-a-deadline-that-has-passed-begins-no-wait),
+  [ex11](../../../features/kernel/waits.md#ex11-a-signal-without-bits-or-without-the-right-is-refused) and
+  [ex13](../../../features/kernel/waits.md#ex13-a-refused-registration-changes-nothing)
 - **Entry points.** Every row of the
   [entry table](contract.md#entry-points).
 - **Contract.** [Errors](contract.md#errors) and

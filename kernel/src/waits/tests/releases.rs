@@ -4,6 +4,7 @@
 //! Feature: krepi.kernel.waits
 
 use super::*;
+use crate::capabilities::RevokeResult;
 
 /// The drains of a notification end its waits one at a time in the order of
 /// their beginnings, a wait on it with `PeerClosed` and one on a wait set with
@@ -96,6 +97,16 @@ impl Bench<'_> {
         assert_eq!(closed, Ok(()));
         self.commit_table();
         self.tables.write_counts(&mut self.table);
+    }
+
+    /// The pending transition of the revocation of the capability of the handle
+    /// by its process, or the next step of a pending one.
+    pub(super) fn revoke(&mut self, handle: u64) -> RevokeResult {
+        let (table, buffer, process) = (&self.table, &mut self.buffer, self.process);
+        let revoked = (self.tables).revoke(table, buffer, process, Handle(handle));
+        self.commit_table();
+        self.tables.write_counts(&mut self.table);
+        revoked.expect("a capability with REVOKE")
     }
 
     /// What a pending revocation of the capability of the handle ends of the

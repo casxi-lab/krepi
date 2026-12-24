@@ -332,6 +332,65 @@ SIGNAL is refused with `InvalidBits`, and one of the bits 1 through a handle
 with WAIT alone with `PermissionDenied`. The word is still 4. These are
 rejected inputs of the feature.
 
+### ex12: A signal ends a wait on a wait set
+
+A thread has the notifications A and B at the positions 0 and 2 of its wait set
+and waits on it. The kernel signals B with the bits 8: the signal gives the
+thread, whose report has the position 2 as ready, so its first value is 4 and
+its second 0, and the word of B is still 8. The next wait on the wait set
+returns at once with the same report. A wait on B then takes the 8, and after
+it a wait on the wait set blocks.
+
+### ex13: A refused registration changes nothing
+
+A thread without a registration waits on its wait set and is refused with
+`EmptyWaitSet`. It then has the notification A at the position 1. A
+notification B at the position 4 is refused with `InvalidPosition`, A at the
+position 0 with `DuplicateSource`, B at the position 1 with
+`PositionOccupied`, and the removal at the position 2 with `PositionEmpty`. A
+is still at the position 1, and the other positions are free. These are
+rejected inputs of the feature.
+
+### ex14: A call ends the wait of the bound thread
+
+A server has a notification at the position 0 of its wait set and its endpoint
+at the position 1, and waits on it until 10. A call joins the queue of the
+endpoint: `source_ready` gives the server, whose report has the position 1 as
+ready, so its first value is 2, and the deadline table is empty. For the next
+call that joins the queue it gives none. While a call is queued, the next wait
+of the server on its wait set returns at once with the same report.
+
+### ex15: A closed capability is reported once
+
+A thread has the notifications A and B at the positions 0 and 1 of its wait set
+and does not wait. B is signalled, and the capability to A is closed. The next
+wait on the wait set returns at once with the position 1 as ready and the
+position 0 as removed: its first value is 2 and its second 1. The position 0
+is free now, so the wait after it gives 2 and 0.
+
+### ex16: A release ends the waits on its object
+
+The thread S has a notification at the position 3 of its wait set and waits on
+it, and after it the thread D waits on the notification itself. Before the
+release of the notification the first drain gives S with the position 3 as
+removed, so its second value is 8, and clears that registration. The second
+drain gives D with `PeerClosed`, and the third gives none. After the release a
+wait through the old handle is refused with `StaleReference`, and the next
+notification of the slot has the word 0 and no waiter.
+
+### ex17: A revocation pauses the thread until the removal
+
+A thread has the notifications A and B at the positions 0 and 1 of its wait set
+and waits on it until 10. Its capability to B is derived from another one,
+whose revocation becomes pending. `revoked` gives the generation 1, the entry
+of the derived capability and the position 1. The completion with these gives
+no thread: the report has the position 1 as removed, so its second value is 2,
+and that registration alone is cleared. The thread is in no queue and not in
+the deadline table, and it is paused: `begin` is refused with `InvalidState`.
+The step of the revocation removes the derived capability. `unpause` with the
+entry of the capability to A gives none; with that of the removed one it gives
+the thread, once. The next wait of the thread on its wait set blocks.
+
 ## Design
 
 - **One record for each thread.** A wait allocates nothing and never fails

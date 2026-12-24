@@ -4,6 +4,7 @@
 //! Feature: krepi.kernel.waits
 
 use super::*;
+use crate::capabilities::RevokeResult;
 
 /// ex1: a call from 3 with the deadline 10 ends with `Timeout`, and a second
 /// completion of its generation has no effect.
@@ -183,4 +184,150 @@ fn ex11_a_signal_without_bits_or_without_the_right_is_refused() {
     let no_right = bench.call(signal(waits, 1));
     assert_eq!(no_right, Err(WaitsError::PermissionDenied));
     assert_eq!(bench.queues(object).0, 4);
+}
+
+/// ex12: a signal ends a wait on a wait set with the position of its
+/// notification as ready, and the word stays until a wait takes it.
+#[test]
+fn ex12_a_signal_ends_a_wait_on_a_wait_set() {
+    let mut store = Store::new();
+    let (mut bench, [thread], a, [_, on_a]) = Bench::notified(&mut store);
+    let [(b, on_b)] = bench.more();
+    bench.register(thread, [Some((a, on_a)), None, Some((b, on_b)), None]);
+    assert_eq!(bench.wait_on_set(thread, 0, NOT_CALLED, 1), BLOCKED);
+    let ready = Outcome::Success([4, 0, 0, 0, 0]);
+    assert_eq!(bench.signal(b, 8), ended(thread, ready));
+    assert_eq!(bench.queues(b).0, 8);
+    let again = bench.wait_on_set(thread, 0, NOT_CALLED, 2);
+    assert_eq!(again, at_once(ready));
+    let taken = bench.wait_on(thread, on_b, 0, 2);
+    assert_eq!(taken, at_once(Outcome::Success([8, 0, 0, 0, 0])));
+    assert_eq!(bench.wait_on_set(thread, 0, NOT_CALLED, 2), BLOCKED);
+}
+
+/// ex13: a wait on an empty wait set is refused, and so are a position beyond
+/// the four, a source that another position holds, a position that is taken and
+/// the removal at a free one, and the wait set stays.
+#[test]
+fn ex13_a_refused_registration_changes_nothing() {
+    let mut store = Store::new();
+    let (mut bench, [thread], a, [_, on_a]) = Bench::notified(&mut store);
+    let [(_, on_b)] = bench.more();
+    let empty = bench.wait_on_set(thread, 0, NOT_CALLED, 1);
+    assert_eq!(empty, Err(WaitsError::EmptyWaitSet));
+    let sources = [None, Some((a, on_a)), None, None];
+    bench.register(thread, sources);
+    let beyond = bench.source(thread, 4, on_b);
+    assert_eq!(beyond, Err(WaitsError::InvalidPosition));
+    let same = bench.source(thread, 0, on_a).expect("a source");
+    let other = bench.source(thread, 1, on_b).expect("a source");
+    for (entry, error) in [
+        (Call::Add(thread, 0, same), WaitsError::DuplicateSource),
+        (Call::Add(thread, 1, other), WaitsError::PositionOccupied),
+        (Call::Remove(thread, 2), WaitsError::PositionEmpty),
+    ] {
+        assert_eq!(bench.call(entry), Err(error));
+        assert_eq!(bench.registrations(thread), unlinked(sources));
+    }
+}
+
+/// ex14: a call that joins the queue of an endpoint ends the wait of its bound
+/// thread on its wait set, once, and the next wait finds the call queued.
+#[test]
+fn ex14_a_call_ends_the_wait_of_the_bound_thread() {
+    let mut store = Store::new();
+    let (mut bench, [server], a, [_, on_a]) = Bench::notified(&mut store);
+    let endpoint = bench.endpoint();
+    bench.register(server, [Some((a, on_a)), Some(endpoint), None, None]);
+    assert_eq!(bench.wait_on_set(server, 10, NOT_CALLED, 1), BLOCKED);
+    let ready = Outcome::Success([2, 0, 0, 0, 0]);
+    let called = Call::SourceReady(server);
+    assert_eq!(bench.call(called), ended(server, ready));
+    assert_eq!(bench.deadlines(), []);
+    assert_eq!(bench.call(called), NOTHING);
+    let queued = [false, true, false, false];
+    let again = bench.wait_on_set(server, 10, queued, 2);
+    assert_eq!(again, at_once(ready));
+}
+
+/// ex15: a capability that is closed while its thread does not wait is reported
+/// as removed by the next wait, beside the source that is ready, and not by the
+/// one after it.
+#[test]
+fn ex15_a_closed_capability_is_reported_once() {
+    let mut store = Store::new();
+    let (mut bench, [thread], a, [_, on_a]) = Bench::notified(&mut store);
+    let [(b, on_b)] = bench.more();
+    let sources = [Some((a, on_a)), Some((b, on_b)), None, None];
+    bench.register(thread, sources);
+    assert_eq!(bench.signal(b, 1), NOTHING);
+    bench.close(on_a);
+    let first = bench.wait_on_set(thread, 0, NOT_CALLED, 1);
+    assert_eq!(first, at_once(Outcome::Success([2, 1, 0, 0, 0])));
+    let left = [None, sources[1], None, None];
+    assert_eq!(bench.registrations(thread), unlinked(left));
+    let second = bench.wait_on_set(thread, 0, NOT_CALLED, 1);
+    assert_eq!(second, at_once(Outcome::Success([2, 0, 0, 0, 0])));
+}
+
+/// ex16: the drains before the release of a notification end its waits in the
+/// order in which they began, and the next notification of the slot is new.
+#[test]
+fn ex16_a_release_ends_the_waits_on_its_object() {
+    let mut store = Store::new();
+    let (mut bench, [s, d], object, [_, waits]) = Bench::notified(&mut store);
+    bench.register(s, [None, None, None, Some((object, waits))]);
+    assert_eq!(bench.wait_on_set(s, 0, NOT_CALLED, 1), BLOCKED);
+    assert_eq!(bench.wait_on(d, waits, 0, 2), BLOCKED);
+    let drain = Call::Drain(DrainTarget::Notification(object));
+    let removed = Outcome::Success([0, 8, 0, 0, 0]);
+    assert_eq!(bench.call(drain), ended(s, removed));
+    assert_eq!(bench.registrations(s), [None; WAIT_SET_SOURCES]);
+    assert_eq!(bench.call(drain), ended(d, Outcome::PeerClosed));
+    assert_eq!(bench.call(drain), NOTHING);
+    let new = bench.reuse(object);
+    let stale = bench.wait_on(d, waits, 0, 3);
+    assert_eq!(stale, Err(WaitsError::StaleReference));
+    assert_eq!(bench.queues(new), held(0, &[]));
+}
+
+/// ex17: a revocation ends a wait on a wait set through a capability below its
+/// target, and pauses the thread until the step that removes this capability.
+#[test]
+fn ex17_a_revocation_pauses_the_thread_until_the_removal() {
+    let mut store = Store::new();
+    let (mut bench, [thread], a, [_, on_a]) = Bench::notified(&mut store);
+    let b = bench.occupy(Pool::Notification);
+    let every = Rights(Rights::WAIT.0 | Rights::GRANT.0 | Rights::REVOKE.0);
+    let above = bench.grant(3, b, every);
+    let below = bench.derive(above, 4);
+    let sources = [Some((a, on_a)), Some((b, below)), None, None];
+    bench.register(thread, sources);
+    assert_eq!(bench.wait_on_set(thread, 10, NOT_CALLED, 1), BLOCKED);
+    assert_eq!(bench.revoke(above), RevokeResult::Again);
+    let found = bench.revoked(thread, above).expect("a live thread");
+    let found = found.expect("a wait through the subtree");
+    assert_eq!((found.generation, found.entry), (1, entry_of(below)));
+    assert_eq!(found.positions, [false, true, false, false]);
+    let revoked = Outcome::Revoked(found.entry, found.positions);
+    let end = Call::Complete(thread, found.generation, revoked);
+    let (given, results) = bench.call(end).expect("a live thread");
+    assert_eq!(given, None);
+    let removed = Outcome::Success([0, 2, 0, 0, 0]);
+    assert_eq!(results.map(|results| results.outcome), Some(removed));
+    let left = [sources[0], None, None, None];
+    assert_eq!(bench.registrations(thread), unlinked(left));
+    for object in [a, b] {
+        assert_eq!(bench.queues(object), held(0, &[]));
+    }
+    assert_eq!(bench.deadlines(), []);
+    let call = Call::Begin(thread, IpcWait::Call, None, 0, 2);
+    assert_eq!(bench.call(call), Err(WaitsError::InvalidState));
+    assert_eq!(bench.revoke(above), RevokeResult::Complete);
+    let other = Call::Unpause(thread, entry_of(on_a));
+    assert_eq!(bench.call(other), NOTHING);
+    let removal = Call::Unpause(thread, found.entry);
+    assert_eq!(bench.call(removal), Ok((Some(thread), None)));
+    assert_eq!(bench.call(removal), NOTHING);
+    assert_eq!(bench.wait_on_set(thread, 0, NOT_CALLED, 3), BLOCKED);
 }

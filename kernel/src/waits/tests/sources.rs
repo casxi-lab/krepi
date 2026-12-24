@@ -259,13 +259,8 @@ fn a_wait_on_a_wait_set_reports_ready_and_removed_sources_together() {
         let sources = [Some((a, on_a)), Some(b), Some(c), Some((d, on_d))];
         bench.register(thread, sources);
         assert_eq!(bench.signal(b.0, 1), NOTHING);
-        let (process, above) = (bench.process, Handle(above));
         for step in 0..=completes as usize {
-            let (table, buffer) = (&bench.table, &mut bench.buffer);
-            let revoked = bench.tables.revoke(table, buffer, process, above);
-            assert_eq!(revoked, [Ok(Again), Ok(Complete)][step]);
-            bench.commit_table();
-            bench.tables.write_counts(&mut bench.table);
+            assert_eq!(bench.revoke(above), [Again, Complete][step]);
         }
         bench.close(on_a);
         let entry = Call::WaitOnSet(thread, 6, NOT_CALLED, 5);
