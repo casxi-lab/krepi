@@ -64,8 +64,6 @@ impl Waits {
     /// The state after boot: the record of every slot that of a new thread,
     /// every notification cleared and no wait in the deadline table. The value
     /// is larger than a boot stack, so an image initializes a static with it.
-    // Called by the holder of the state of the module, which is planned.
-    #[allow(dead_code)]
     pub(crate) const fn new() -> Waits {
         Waits {
             records: [FRESH; RECORDS],
@@ -106,8 +104,6 @@ impl Waits {
 impl WaitCopies {
     /// Copies that hold nothing. An image keeps them in a static, as it does
     /// its write-set buffer.
-    // Called by the holder of the write-set buffer, which is planned.
-    #[allow(dead_code)]
     pub(crate) const fn new() -> WaitCopies {
         WaitCopies {
             index: [0; RECORDS],
