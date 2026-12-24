@@ -304,10 +304,11 @@ included, take no slot, ASID, table or frame and give no plan. A commit
 that has passed its checks cannot fail: its mappings and copies follow its
 write-back and cannot fail. The criterion: for each error of the contract,
 a call that gives it leaves every field compared before and after
-unchanged; for each pair of consecutive checks whose errors differ, a call
-that breaks both gets the error of the earlier; a creation of each kind
-that meets each fault-injection point leaves the state from before it; and
-the frozen vectors of refusals hold.
+unchanged; for each pair of consecutive checks whose errors differ and that
+one call can break together, in a state that the kernel reaches or that the
+test builds, a call that breaks both gets the error of the earlier; a
+creation of each kind that meets each fault-injection point leaves the state
+from before it; and the frozen vectors of refusals hold.
 
 - **Examples.** None: no feature document covers the component.
 - **Entry points.** Every row of the

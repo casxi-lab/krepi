@@ -1290,10 +1290,11 @@ the child.
 - Errors: each error of [Errors](#errors) through a call that gives it,
   compared field by field before and after, the staging record included,
   with no plan; for each pair of consecutive checks of an entry whose
-  errors differ, a call that breaks both and gets the error of the
-  earlier, the errors of `validate` against those of this page among them,
-  and a `spawn_begin` without CREATE and with an index that names no image,
-  which is `NoImage`.
+  errors differ and that one call can break together, in a state that the
+  kernel reaches or that the test builds, a call that breaks both and gets
+  the error of the earlier, the errors of `validate` against those of this
+  page among them, and a `spawn_begin` without CREATE and with an index that
+  names no image, which is `NoImage`.
 - For each of the three kinds of creation, endpoints, notifications and
   children: a creation that succeeds; one whose capability lacks its right;
   one whose quota is used up; and one that meets each fault-injection point
@@ -1319,10 +1320,11 @@ the child.
   [Child processes](#child-processes); and no page of the child is mapped
   writable and executable.
 - Initial capabilities: masks of 0, of each bit and of every right for each
-  fixed slot; a table with `capability_slots` 1, in which a mask of the
-  thread that is not 0 is `InvalidSlot`; four grants with fewer rights than
-  their sources and a badge, which the child holds with those rights and
-  that badge, and a fifth, `GrantsFull`; the revocation of the creator's
+  fixed slot; a table with `capability_slots` 1, in which a `spawn_begin`
+  with any masks is `InvalidSlot`, when a slot of the creator's table is not
+  below 1, or `SameSlot`, when both are 0; four grants with fewer rights
+  than their sources and a badge, which the child holds with those rights
+  and that badge, and a fifth, `GrantsFull`; the revocation of the creator's
   capability to the child, and of the source of a grant, which removes the
   child's capability; a child without CREATE, whose creation is
   `PermissionDenied`, and one with CREATE, whose objects it owns and pays
