@@ -1,0 +1,223 @@
+# The measurement of the times of the QEMU boot suite, on this branch alone:
+# the QEMU jobs of the workflow `check`, two copies of each, with the window
+# of the suite unchanged. Each run directory of the reports also holds the
+# times of the serial output, `arrivals.tsv`. Not for main.
+name: boot times
+
+on:
+  push:
+    branches: [measure/boot-times]
+
+cache-mode: read
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  qemu-boot:
+    name: qemu boot suite ${{ matrix.copy }}
+    strategy:
+      fail-fast: false
+      matrix:
+        copy: [1, 2]
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 14
+    permissions:
+      contents: read
+    steps:
+      - name: Check out the candidate commit
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+
+      - name: Restore the CI tools
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          key: tools-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('rust-toolchain.toml', 'toolchains.toml') }}
+          path: |
+            ~/.cache/krepi-ci/apt/
+            ~/.rustup/toolchains/1.99.0-aarch64-unknown-linux-gnu/
+            ~/.rustup/update-hashes/1.99.0-aarch64-unknown-linux-gnu
+
+      - name: Restore the Cargo registry and build directories
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          key: cargo-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('rust-toolchain.toml', 'kernel/Cargo.lock', 'user/Cargo.lock', 'xtask/Cargo.lock', 'tools/Cargo.lock') }}
+          path: |
+            ~/.cargo/registry/index/
+            ~/.cargo/registry/cache/
+            xtask/target/
+            tools/target/
+
+      # apt, which runs as root, leaves a lock and a partial directory that
+      # the runner user cannot read beside the packages; they are removed,
+      # so that the tools cache holds the packages alone, owned by the
+      # runner user.
+      - name: Install QEMU
+        run: |
+          mkdir -p ~/.cache/krepi-ci/apt/partial
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends -o Dir::Cache::Archives="$HOME/.cache/krepi-ci/apt" \
+            -o APT::Keep-Downloaded-Packages=true qemu-system-arm
+          sudo rm -rf ~/.cache/krepi-ci/apt/partial ~/.cache/krepi-ci/apt/lock
+          sudo chown -R "$(id -u):$(id -g)" ~/.cache/krepi-ci/apt
+
+      - name: Install the pinned Rust toolchain
+        run: rustup toolchain install
+
+      - name: Run the QEMU boot suite
+        run: exec bash .github/scripts/deadline.sh 12m 60s cargo xtask qemu-boot --output-dir artifacts/qemu-boot
+
+      - name: Upload the QEMU boot suite receipts
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: qemu-boot-${{ matrix.copy }}-${{ github.sha }}-${{ github.run_attempt }}
+          path: artifacts/qemu-boot
+          if-no-files-found: warn
+          retention-days: ${{ github.ref == 'refs/heads/main' && 90 || 30 }}
+
+  image:
+    name: image
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    outputs:
+      artifact: images-${{ github.event.pull_request.head.sha || github.sha }}-${{ github.run_attempt }}
+      digests: ${{ steps.image.outputs.digests }}
+    steps:
+      - name: Check out the candidate commit
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+
+      - name: Restore the CI tools
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          key: tools-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('rust-toolchain.toml', 'toolchains.toml') }}
+          path: |
+            ~/.cache/krepi-ci/apt/
+            ~/.rustup/toolchains/1.99.0-aarch64-unknown-linux-gnu/
+            ~/.rustup/update-hashes/1.99.0-aarch64-unknown-linux-gnu
+
+      - name: Restore the Cargo registry and build directories
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          key: cargo-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('rust-toolchain.toml', 'kernel/Cargo.lock', 'user/Cargo.lock', 'xtask/Cargo.lock', 'tools/Cargo.lock') }}
+          path: |
+            ~/.cargo/registry/index/
+            ~/.cargo/registry/cache/
+            xtask/target/
+            tools/target/
+
+      - name: Install the pinned Rust toolchain
+        run: rustup toolchain install
+
+      - name: Write the images
+        run: exec bash .github/scripts/deadline.sh 3m 60s cargo xtask image --output-dir artifacts/images
+
+      # One output, a JSON list of NAME=SHA256, one entry for each image.
+      - name: Give the digests of the images as an output
+        id: image
+        run: |
+          digests=$(jq -c '[.images[] | "\(.name)=\(.sha256)"]' artifacts/images/images.json)
+          echo "digests=$digests" >> "$GITHUB_OUTPUT"
+
+      - name: Upload the images
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: images-${{ github.event.pull_request.head.sha || github.sha }}-${{ github.run_attempt }}
+          path: artifacts/images
+          if-no-files-found: error
+          retention-days: ${{ github.ref == 'refs/heads/main' && 90 || 30 }}
+
+  suite:
+    name: suite ${{ matrix.copy }}
+    strategy:
+      fail-fast: false
+      matrix:
+        copy: [1, 2]
+    needs: image
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 14
+    permissions:
+      contents: read
+    steps:
+      # The whole history, so that the merge base with the base of a pull
+      # request is there.
+      - name: Check out the candidate commit with its history
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Restore the CI tools
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          key: tools-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('rust-toolchain.toml', 'toolchains.toml') }}
+          path: |
+            ~/.cache/krepi-ci/apt/
+            ~/.rustup/toolchains/1.99.0-aarch64-unknown-linux-gnu/
+            ~/.rustup/update-hashes/1.99.0-aarch64-unknown-linux-gnu
+
+      - name: Restore the Cargo registry and build directories
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          key: cargo-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('rust-toolchain.toml', 'kernel/Cargo.lock', 'user/Cargo.lock', 'xtask/Cargo.lock', 'tools/Cargo.lock') }}
+          path: |
+            ~/.cargo/registry/index/
+            ~/.cargo/registry/cache/
+            xtask/target/
+            tools/target/
+
+      # apt, which runs as root, leaves a lock and a partial directory that
+      # the runner user cannot read beside the packages; they are removed,
+      # so that the tools cache holds the packages alone, owned by the
+      # runner user.
+      - name: Install QEMU
+        run: |
+          mkdir -p ~/.cache/krepi-ci/apt/partial
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends -o Dir::Cache::Archives="$HOME/.cache/krepi-ci/apt" \
+            -o APT::Keep-Downloaded-Packages=true qemu-system-arm
+          sudo rm -rf ~/.cache/krepi-ci/apt/partial ~/.cache/krepi-ci/apt/lock
+          sudo chown -R "$(id -u):$(id -g)" ~/.cache/krepi-ci/apt
+
+      - name: Install the pinned Rust toolchain
+        run: rustup toolchain install
+
+      # The name of the artifact comes from the job that uploaded it, so
+      # that a rerun of this job alone still finds it.
+      - name: Download the images
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: ${{ needs.image.outputs.artifact }}
+          path: artifacts/images
+
+      # The suite checks each image against its digest before QEMU boots
+      # it. Workflow commands are off while it prints.
+      - name: Run the QEMU suites
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          DIGESTS: ${{ needs.image.outputs.digests }}
+        run: |
+          mapfile -t expect < <(jq -r '.[] | "--expect", .' <<< "$DIGESTS")
+          args=(--images artifacts/images "${expect[@]}" --output-dir artifacts/suite)
+          if [ "$GITHUB_EVENT_NAME" = pull_request ]; then
+            args+=(--base "$BASE_SHA")
+          fi
+          exec bash .github/scripts/deadline.sh --stop-commands 12m 60s cargo xtask suite "${args[@]}"
+
+      - name: Upload the suite report
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: suite-${{ matrix.copy }}-${{ github.sha }}-${{ github.run_attempt }}
+          path: artifacts/suite
+          if-no-files-found: warn
+          retention-days: ${{ github.ref == 'refs/heads/main' && 90 || 30 }}

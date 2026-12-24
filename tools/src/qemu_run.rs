@@ -480,6 +480,8 @@ fn supervise(
     interrupt: &AtomicI32,
     timing: &Timing,
     inputs: &mut Inputs,
+    started: Instant,
+    arrivals: &mut Vec<(f64, usize)>,
 ) -> (ExitReason, Value) {
     let stop = loop {
         if interrupted(interrupt) {
@@ -501,8 +503,8 @@ fn supervise(
         });
         if capture.ended() {
             std::thread::sleep(timing.reap_poll.min(left));
-        } else {
-            capture.read(timing.guest_slice.min(left));
+        } else if capture.read(timing.guest_slice.min(left)) {
+            arrivals.push((started.elapsed().as_secs_f64(), capture.received.len()));
         }
     };
     let process = qemu::stop_process(child, timing);
@@ -627,6 +629,7 @@ pub fn run_image_on<'a>(
     let started_at = utc_now();
     let started = Instant::now();
     let mut stopped = None;
+    let mut arrivals = Vec::new();
     let (reason, process) = match arm() {
         Err(Failure(error)) => {
             errors.push(error);
@@ -653,6 +656,8 @@ pub fn run_image_on<'a>(
                             interrupt,
                             timing,
                             &mut sent,
+                            started,
+                            &mut arrivals,
                         );
                         errors.append(&mut sent.errors);
                         stopped = Some(started.elapsed());
@@ -678,6 +683,14 @@ pub fn run_image_on<'a>(
         },
     };
     let elapsed = stopped.unwrap_or_else(|| started.elapsed());
+    // The times of the serial output, for the measurement of this branch: a
+    // line for each read, the seconds since the start that the window counts
+    // from and the bytes received by then.
+    let mut lines = String::new();
+    for (seconds, bytes) in &arrivals {
+        lines += &format!("{seconds:.6}\t{bytes}\n");
+    }
+    write_new(&output.join("arrivals.tsv"), lines.as_bytes())?;
     let transcript = describe(output, TRANSCRIPT_FILE, &mut errors);
     let stderr = describe(output, STDERR_FILE, &mut errors);
     let mut report = json!({

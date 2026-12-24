@@ -2735,7 +2735,8 @@ pub fn machine_tree(
         .stderr(stderr)
         .spawn()
         .map_err(|error| file_error(Path::new(&command[0]), error))?;
-    let deadline = Instant::now() + Duration::from_secs_f64(RUN_WINDOW);
+    let started = Instant::now();
+    let deadline = started + Duration::from_secs_f64(RUN_WINDOW);
     let status = loop {
         if let Some(status) = child.try_wait()? {
             break status;
@@ -2747,6 +2748,9 @@ pub fn machine_tree(
         }
         std::thread::sleep(Duration::from_millis(10));
     };
+    let seconds = format!("{:.6}\n", started.elapsed().as_secs_f64());
+    let time = directory.join(format!("{}-tree.seconds", case.name));
+    write_new(&time, seconds.as_bytes())?;
     require(status.success(), || {
         format!(
             "the dump of the tree failed with {status}; see {}",
