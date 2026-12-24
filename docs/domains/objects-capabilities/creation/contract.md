@@ -1286,8 +1286,8 @@ the child.
 
 ## Testing obligations
 
-- The host tests of the module `creation` (planned) replay every vector of
-  [Legacy test vectors](#legacy-test-vectors) whose entry is on this page,
+- The host tests of the module `creation` (planned) replay every line of the
+  vector file that [Legacy test vectors](#legacy-test-vectors) names,
   with its expected output, and write their results for the comparison with
   the specification
   ([host results](../../../formal-verification.md#host-results)).
@@ -1342,10 +1342,12 @@ the child.
   child's capability; a child without CREATE, whose creation is
   `PermissionDenied`, and one with CREATE, whose objects it owns and pays
   for within its shares.
-- Write sets: a commit with four grants, each with an entry derived earlier
-  from its own source, a former last child process of the creator and a
-  creator that runs on its own context reaches 31 items, and every entry
-  stays within the item counts of [Check and execute](#check-and-execute).
+- Write sets: a commit with four grants, whose sources name four objects
+  that no other item holds, each with an entry derived earlier from it, a
+  former last child process of the creator, a thread in the queue of the
+  class of the new thread and a creator that runs on its own context reaches
+  31 items, and every entry stays within the item counts of
+  [Check and execute](#check-and-execute).
 - Quotas: a property test with fixed seeds drives creations, splits,
   charges and the reaping of the lifecycle component over a tree of
   processes and checks after every write-back, against an independent
@@ -1400,8 +1402,12 @@ lends ([objects](../objects/contract.md#extractability)).
 The vectors are host tests of the prototype tree at
 `prototype@ec8305c618a8f4e84e0707fa56beac5673f4675e`, 21 in all. Their
 expected outputs are those that the test bodies assert, written in the
-rules of this page. The vectors are not yet in a file of the repository,
-so the section holds no `vectors` block.
+rules of this page. The vector file is the one that the block below names;
+the replay is named once the host tests write their results.
+
+```vectors
+vectors = "verification/vectors/objects-capabilities/creation.vectors"
+```
 
 | File | Vectors |
 | --- | ---: |
@@ -1420,11 +1426,20 @@ so the section holds no `vectors` block.
   between the parts and in place of each underscore, and the position of
   the test among the tests of its file, from 1.
 
-A vector of this page is one test function. The vector file is to hold one
-line for each case of a vector through an entry of this page, with the id
-`<vector>.<n>`, `n` counting those cases from 1 in the order of the test; a
-case that its row marks not applicable has no line, and a vector whose
-Entry column names no entry of this page has none.
+A vector of this page is one test function. The vector file holds one line
+for each case of a vector through an entry of this page, or through an entry
+of the capabilities or IPC component that its row names, a step of the test
+or a value that its row asserts, with the id `<vector>.<n>`, `n` counting
+the cases from 1 in the order of the test. What the test itself writes into
+the state, that P is not alive or the generations of the slots of a pool, is
+no case. Two kinds of case keep their number and have no line: one that
+needs the reaping of the lifecycle component, until the specification of
+that component states the reaping, and one that the vector file of the IPC
+component holds. A case that its row marks not applicable has neither a
+number nor a line, and a vector whose Entry column names no entry of this
+page has no line. The file holds in the same way the cases of `as-12`,
+`as-16` and `cx-12` whose rules are on this page, which the count of 21
+leaves out.
 
 **The fixture.** The prototype's fixture keeps an object pool of 4
 processes and 8 threads, with a control reserve of one of each, and 8
@@ -1438,6 +1453,11 @@ whose pair takes the reserved tails, and the commit of a child P of R,
 with its thread S, in process slot 0 and thread slot 0, whose shares of
 endpoints and notifications are 0. R's limits of endpoints and of
 notifications are then 8 each, the ordinary capacities of their pools.
+The `spawn_begin` of P names the slots 2 and 3 of R's table. The image, the
+segments and the entry of P, the class, the ceiling and the amounts of S,
+the masks and the other shares are those that the vector notation of the
+[specification](specification.md) fixes; no expected output of the 21
+vectors depends on them.
 
 **Notation.** `R[s]` is slot $s$ of the table of R, and a handle is written
 `<slot>@<generation>`. R[0] holds R's process with every right, `0@1`, and
@@ -1448,6 +1468,7 @@ result, or `err=<error>`, with the error by its name on this page or on the
 objects and capabilities contracts. "After P has left Alive" is after the
 kill of P by R through `2@1`, an operation of the
 [lifecycle](../lifecycle/contract.md#kill) component.
+In the vector file the test writes that P is not alive.
 
 **Behaviour changes.** These rules differ from the prototype:
 
@@ -1478,7 +1499,7 @@ kill of P by R through `2@1`, an operation of the
 | `endpoints-admission-1` | 4 | `creation_pins_owner_and_attenuates_observation` | `create_endpoint(0@1, 3@1, 4)`: `ok 4@1`. The endpoint E is endpoint slot 0 at generation 1, owned by R, with the bound thread S, an empty queue and no receiver; R[4] holds E with SEND, RECEIVE, GRANT and REVOKE, `count(E)=1`, and R's usage of endpoints is 1; the slot of S is unchanged. The prototype's owner record, an observation receipt of S that cannot regain CONTROL, has no case, since the binding is a reference that no output carries; its pin of S and its refusal to reap E (`Busy`) do not apply | `create_endpoint` |
 | `endpoints-admission-2` | 29 | `creation_requires_full_live_owner_and_is_atomic` | R derives from `3@1` into R[5] with OBSERVE and into R[6] with CONTROL. `create_endpoint(0@1, 5@1, 4)`: `err=PermissionDenied`; `create_endpoint(0@1, 6@1, 4)`: `ok 4@1`, where the prototype, which needed every right, refused it. After P has left Alive, `create_endpoint(0@1, 3@1, 7)`: `err=ProcessNotAlive`. Each refusal leaves the endpoint pool, R's table and R's usages as before it and writes nothing into the slot of S | `create_endpoint`, with `derive` of the capabilities component |
 | `endpoints-admission-3` | 48 | `fixed_capacity_and_slot_reuse_preserve_identity` | Eight `create_endpoint(0@1, 3@1, s)` for $s$ from 4 to 11: `ok <s>@1`, the endpoints in endpoint slots 0 to 7 at generation 1. A ninth into R[12]: `err=QuotaExceeded`, R's limit of 8 being used, where the prototype gave `PoolExhausted`; it changes nothing. The close of `4@1` deletes the last capability of the endpoint of slot 0 and releases it, the slot free at generation 2. `create_endpoint(0@1, 3@1, 4)`: `ok 4@2`, a new endpoint in endpoint slot 0 at generation 2, and the close of `4@1` is then `err=StaleHandle`. After the close of every capability, the endpoint pool has 8 free slots, R's usage of endpoints is 0 and the slot of S is unchanged; the prototype's count of references of S does not apply | `create_endpoint`, with `close` of the capabilities component |
-| `endpoints-admission-4` | 76 | `generation_exhaustion_never_consumes_owner_references` | A test sets the generation of every slot of the endpoint pool to $2^{64} - 1$. `create_endpoint(0@1, 3@1, 4)`: `ok 4@1`, an endpoint in endpoint slot 0 at generation 18446744073709551615; the close of `4@1` releases it and retires the slot, leaving the pool `free=7 allocated=0 retired=1`; `create_endpoint(0@1, 3@1, 4)`: `ok 4@2`, in endpoint slot 1. The prototype's counter for the whole pool, which refused every creation once it ran out (`GenerationExhausted`), and its counts of references do not apply | `create_endpoint`, with `ObjectTable::choose` of the objects component |
+| `endpoints-admission-4` | 76 | `generation_exhaustion_never_consumes_owner_references` | A test sets the generation of every slot of the endpoint pool to $2^{64} - 1$. `create_endpoint(0@1, 3@1, 4)`: `ok 4@1`, an endpoint in endpoint slot 0 at generation 18446744073709551615; the close of `4@1` releases it and retires the slot, leaving the pool `free=7 allocated=0 retired=1`; `create_endpoint(0@1, 3@1, 4)`: `ok 4@2`, in endpoint slot 1. The prototype's counter for the whole pool, which refused every creation once it ran out (`GenerationExhausted`), and its counts of references do not apply | `create_endpoint`, with `ObjectTable::choose` of the objects component and `close` of the capabilities component |
 | `endpoints-admission-5` | 97 | `owner_reference_overflow_does_not_publish_endpoint` | The prototype's count of references of S, set to its largest value, made the creation fail (`CounterOverflow`) without a change. No case: a creation writes no count of references into the bound thread | None |
 | `endpoints-admission-6` | 112 | `foreign_pool_and_attenuated_receipts_cannot_mutate` | A handle names a slot of R's own table, whose references are of this object table, so a thread or an endpoint of another table reaches no operation of this page; `ipc::init_endpoint` with the reference of a thread of a table whose pools have other numbers, which a host test passes, is `err=WrongPool` and changes nothing, the case of `ipc-admission-7` of the IPC contract. `create_endpoint(0@1, 3@1, 4)`: `ok 4@1`; a derivation from `4@1` into R[5] with SEND gives `5@1`, a capability to the same endpoint, `count(E)=2`; a lookup of `5@1` for an endpoint with RECEIVE is `err=PermissionDenied`. The prototype's refusals through its attenuated receipt of a retain, a release, a close and a reap, and of a query with CONTROL, do not apply: no references are counted, `close` needs no right and an endpoint has no explicit reap | `create_endpoint`; `init_endpoint` of the IPC component; `derive` and `lookup` of the capabilities component |
 
@@ -1487,7 +1508,7 @@ kill of P by R through `2@1`, an operation of the
 | Vector | Line | Test | Expected output | Entry |
 | --- | ---: | --- | --- | --- |
 | `endpoints-lifetime-1` | 4 | `closure_preserves_obligations_until_explicit_drain` | `create_endpoint(0@1, 3@1, 4)`: `ok 4@1`; a derivation from `4@1` into R[5] with SEND gives `5@1`, `count(E)=2`. The close of `4@1` leaves E allocated, `count(E)=1`; the close of `5@1` deletes its last capability, which releases E: its slot is free at generation 2 and R's usage of endpoints is 0. A later close of `4@1` or of `5@1` is `err=NoCapability`. The prototype's closure is this deletion of the last capability; its references with their underflow (`CounterUnderflow`), its retain after the closure (`InvalidState`) and its reap held back by a reference (`ReferencesOutstanding`) do not apply | `create_endpoint`, with `derive` and `close` of the capabilities component, which releases E |
-| `endpoints-lifetime-2` | 36 | `dead_service_remains_pinned_until_endpoint_is_reaped` | `create_endpoint(0@1, 3@1, 4)`: `ok 4@1`. After P has left Alive, E is not served, so a call to it ends at once with `PeerClosed`; the step of the destruction of P that drains the endpoints bound to its thread ends the calls on E and leaves E allocated and owned by R, `count(E)=1`, as the prototype kept it open. No reference of E holds back the reaping of P: once P is dead, R reaps it, and a child that R then creates takes the process slot of P and the thread slot of S at their next generations; the binding of E has gone stale, and E stays until the close of `4@1` releases it. The prototype's retains of references to E (`InvalidState`) and its pin of S, which refused the reaping of S (`ReferencesOutstanding`), do not apply | `create_endpoint`; `drain_step` of the IPC component, and the destruction and reaping of the [lifecycle](../lifecycle/contract.md#destruction) component |
+| `endpoints-lifetime-2` | 36 | `dead_service_remains_pinned_until_endpoint_is_reaped` | `create_endpoint(0@1, 3@1, 4)`: `ok 4@1`. After P has left Alive, E is not served, so a call to it ends at once with `PeerClosed`; the step of the destruction of P that drains the endpoints bound to its thread ends the calls on E and leaves E allocated and owned by R, `count(E)=1`, as the prototype kept it open. No reference of E holds back the reaping of P: once P is dead, R reaps it, and a child that R then creates takes the process slot of P and the thread slot of S at their next generations; the binding of E has gone stale, and E stays until the close of `4@1` releases it. The prototype's retains of references to E (`InvalidState`) and its pin of S, which refused the reaping of S (`ReferencesOutstanding`), do not apply | `create_endpoint`, `spawn_begin`, `spawn_segment`, `spawn_commit` and `acknowledge`; `call` and `drain_step` of the IPC component; `close` of the capabilities component; and the destruction and reaping of the [lifecycle](../lifecycle/contract.md#destruction) component |
 | `endpoints-lifetime-3` | 64 | `individual_and_aggregate_reference_overflow_are_atomic` | The prototype's counts of references of one endpoint and of all, at their largest values, refused a retain (`CounterOverflow`) without a change. No case: no count of references exists | None |
 | `endpoints-lifetime-4` | 83 | `invalid_owner_reference_cannot_partially_reap_endpoint` | With the pin of S broken by the test, the prototype's reap of a closed endpoint was `CounterUnderflow` without a change and succeeded once the pin was restored. No case: no count of references exists, and the release of an endpoint whose owner is destroyed is a step of the destruction of the owner, the [lifecycle](../lifecycle/contract.md#destruction) component's | None |
 
@@ -1498,7 +1519,7 @@ kill of P by R through `2@1`, an operation of the
 | `notifications-admission-1` | 4 | `creation_pins_owner_and_attenuates_observation` | `create_notification(0@1, 4)`: `ok 4@1`. The notification N is notification slot 0 at generation 1, owned by R, with the word 0 and an empty waiter queue and direct queue; R[4] holds N with SIGNAL, WAIT, GRANT and REVOKE, `count(N)=1`, and R's usage of notifications is 1. The prototype's recipient, an observation receipt of S, its flag of closure by the user, its pin of S and its refusal to reap N (`Busy`) do not apply: a notification has no recipient, and N is released at its last capability | `create_notification` |
 | `notifications-admission-2` | 30 | `creation_requires_full_live_owner_and_is_atomic` | `create_notification` takes no thread, so the prototype's refusals of a recipient receipt with OBSERVE or CONTROL alone (`PermissionDenied`) and of a dying recipient (`InvalidState`) do not apply. After P has left Alive, `create_notification(0@1, 4)`: `ok 4@1`, since the state of no other process is a check of the creation of a notification | `create_notification` |
 | `notifications-admission-3` | 52 | `fixed_capacity_and_slot_reuse_preserve_identity` | Eight `create_notification(0@1, s)` for $s$ from 4 to 11: `ok <s>@1`, the notifications in notification slots 0 to 7 at generation 1. A ninth into R[12]: `err=QuotaExceeded`, R's limit of 8 being used, where the prototype gave `PoolExhausted`; it changes nothing. The close of `4@1` releases the notification of slot 0, the slot free at generation 2. `create_notification(0@1, 4)`: `ok 4@2`, a new notification in notification slot 0 at generation 2, and the close of `4@1` is then `err=StaleHandle`. After the close of every capability, the notification pool has 8 free slots and R's usage of notifications is 0; the prototype's count of references of its recipient does not apply | `create_notification`, with `close` of the capabilities component |
-| `notifications-admission-4` | 89 | `generation_exhaustion_never_consumes_owner_references` | A test sets the generation of every slot of the notification pool to $2^{64} - 1$. `create_notification(0@1, 4)`: `ok 4@1`, a notification in notification slot 0 at generation 18446744073709551615; the close of `4@1` releases it and retires the slot, leaving the pool `free=7 allocated=0 retired=1`; `create_notification(0@1, 4)`: `ok 4@2`, in notification slot 1. The prototype's counter for the whole pool (`GenerationExhausted`) and its counts of references do not apply | `create_notification`, with `ObjectTable::choose` of the objects component |
+| `notifications-admission-4` | 89 | `generation_exhaustion_never_consumes_owner_references` | A test sets the generation of every slot of the notification pool to $2^{64} - 1$. `create_notification(0@1, 4)`: `ok 4@1`, a notification in notification slot 0 at generation 18446744073709551615; the close of `4@1` releases it and retires the slot, leaving the pool `free=7 allocated=0 retired=1`; `create_notification(0@1, 4)`: `ok 4@2`, in notification slot 1. The prototype's counter for the whole pool (`GenerationExhausted`) and its counts of references do not apply | `create_notification`, with `ObjectTable::choose` of the objects component and `close` of the capabilities component |
 | `notifications-admission-5` | 110 | `owner_reference_overflow_does_not_publish_notification` | The prototype's count of references of the recipient, set to its largest value, made the creation fail (`CounterOverflow`) without a change. No case: a notification has no recipient, and no count of references exists | None |
 | `notifications-admission-6` | 131 | `foreign_pool_and_attenuated_receipts_cannot_mutate` | A handle names a slot of R's own table, and `create_notification` takes no thread, so the prototype's recipient of another pool and its query and close of a notification of another pool (`WrongPool`) have no case. `create_notification(0@1, 4)`: `ok 4@1`; a derivation from `4@1` into R[5] with SIGNAL gives `5@1`, `count(N)=2`; a lookup of `5@1` for a notification with WAIT is `err=PermissionDenied`. The prototype's refusals through its attenuated receipt do not apply, as in `endpoints-admission-6` | `create_notification`, with `derive` and `lookup` of the capabilities component |
 | `notifications-admission-7` | 171 | `native_notification_pins_its_recipient_until_explicit_native_reap` | The prototype's native notification, which the user could not close, pinned its recipient until its explicit reap, which it refused before the closure (`Busy`). No case: the notification of an interrupt and its binding belong to the device-authority rules of the devices and DMA domain (planned), and no notification pins a thread | None |
@@ -1508,7 +1529,7 @@ kill of P by R through `2@1`, an operation of the
 | Vector | Line | Test | Expected output | Entry |
 | --- | ---: | --- | --- | --- |
 | `notifications-lifetime-1` | 4 | `closure_preserves_obligations_until_explicit_drain` | `create_notification(0@1, 4)`: `ok 4@1`; a derivation from `4@1` into R[5] with SIGNAL gives `5@1`, `count(N)=2`. The close of `4@1` leaves N allocated, `count(N)=1`; the close of `5@1` deletes its last capability, which releases N: its slot is free at generation 2 and R's usage of notifications is 0. A later close of `4@1` or of `5@1` is `err=NoCapability`. The prototype's references with their underflow (`CounterUnderflow`), its retain after the closure (`InvalidState`) and its reap held back by a reference (`ReferencesOutstanding`) do not apply | `create_notification`, with `derive` and `close` of the capabilities component, which releases N |
-| `notifications-lifetime-2` | 45 | `dead_service_remains_pinned_until_notification_is_reaped` | `create_notification(0@1, 4)`: `ok 4@1`. After P has left Alive, and once P is dead and R has reaped it, N, which has no recipient, stays allocated and owned by R, `count(N)=1`; a child that R then creates takes the process slot of P and the thread slot of S at their next generations; the close of `4@1` releases N. The prototype's recipient S, its retains (`InvalidState`) and its pin, which refused the reaping of S (`ReferencesOutstanding`), do not apply; the release of a notification at the destruction of its owner is a step of the [lifecycle](../lifecycle/contract.md#destruction) component | `create_notification`, with `close` of the capabilities component; the reaping of the [lifecycle](../lifecycle/contract.md#reaping) component |
+| `notifications-lifetime-2` | 45 | `dead_service_remains_pinned_until_notification_is_reaped` | `create_notification(0@1, 4)`: `ok 4@1`. After P has left Alive, and once P is dead and R has reaped it, N, which has no recipient, stays allocated and owned by R, `count(N)=1`; a child that R then creates takes the process slot of P and the thread slot of S at their next generations; the close of `4@1` releases N. The prototype's recipient S, its retains (`InvalidState`) and its pin, which refused the reaping of S (`ReferencesOutstanding`), do not apply; the release of a notification at the destruction of its owner is a step of the [lifecycle](../lifecycle/contract.md#destruction) component | `create_notification`, `spawn_begin`, `spawn_segment`, `spawn_commit` and `acknowledge`, with `close` of the capabilities component; the reaping of the [lifecycle](../lifecycle/contract.md#reaping) component |
 | `notifications-lifetime-3` | 82 | `individual_and_aggregate_reference_overflow_are_atomic` | The prototype's counts of references of one notification and of all, at their largest values, refused a retain (`CounterOverflow`) without a change. No case: no count of references exists | None |
 | `notifications-lifetime-4` | 110 | `invalid_owner_reference_cannot_partially_reap_notification` | With the pin of the recipient broken by the test, the prototype's reap of a closed notification was `CounterUnderflow` without a change and succeeded once the pin was restored. No case: no count of references exists, and the release of a notification whose owner is destroyed is a step of the destruction of the owner, the [lifecycle](../lifecycle/contract.md#destruction) component's | None |
 
@@ -1521,9 +1542,9 @@ creation to this page, and the count of 21 leaves them out.
 | --- | --- | ---: | --- | --- | --- |
 | `as-12` | The [address-space contract](../../memory/address-space/contract.md#legacy-test-vectors), `src/execution/tests/creation.rs` | 142 | `out_of_memory_and_metadata_exhaustion_restore_partial_allocations` | A creation takes no page of the page ownership table at run time: the private pages of a child come from the page pool and its tables from the segment of its process slot. A commit whose page pool holds fewer free frames than the private pages of its image is `err=OutOfPages`, before any write, and leaves every field and the staging record as before; the exhaustion of the page ownership table stops the boot only | `spawn_commit` |
 | `as-14` | The address-space contract, `src/execution/tests/creation.rs` | 199 | `owner_generation_exhaustion_never_wraps_or_touches_backing` | No case: a creation takes no page of the page ownership table at run time, so it uses no owner identity of a page allocation | None |
-| `as-16` | The address-space contract, `src/execution/tests/layouts.rs` | 64 | `bad_layout_or_insufficient_quota_has_no_allocation_or_object_side_effects` | The layouts of the prototype are the segments of a plan, whose refusals of empty, unaligned and overflowing segments are errors of `loader::validate` (planned) through `spawn_segment`; a share of private pages below the private pages of the image is `err=ImageShare` at the commit; each changes nothing, the next slots of the pools and the staging record included. Threads own no kernel stack, so its parts of the kernel stack do not apply | `spawn_segment`, `spawn_commit` |
+| `as-16` | The address-space contract, `src/execution/tests/layouts.rs` | 64 | `bad_layout_or_insufficient_quota_has_no_allocation_or_object_side_effects` | The layouts of the prototype are the segments of a plan, whose refusals of empty, unaligned and overflowing segments, the unaligned one a case of the rules of the loading component that no part of the test covers, are errors of `loader::validate` (planned) through `spawn_segment`; a share of private pages below the private pages of the image is `err=ImageShare` at the commit; each changes nothing, the next slots of the pools and the staging record included. Threads own no kernel stack, so its parts of the kernel stack do not apply | `spawn_segment`, `spawn_commit` |
 | `cx-12` | The [context contract](../../boot-platform/context/contract.md#legacy-test-vectors), `src/execution/tests/context.rs` | 26 | `configuration_is_once_only_and_cannot_observe_or_mutate_active_contexts` | A thread gets its initial context, `Context::new` of its entry and the top of its stack, in the creation that makes it, before it first runs, and no thread exists without one, so the prototype's unconfigured thread and its second configuration (`InvalidState`) have no case; its reads and writes of the context of a running thread (`Busy`) belong to the context component | `spawn_commit` and `acknowledge`; `boot_root`, for the root |
-| `ipc-admission-7` | The [IPC contract](../../ipc-waits/ipc/contract.md#legacy-test-vectors), `src/ipc/tests/admission.rs` | 188 | `foreign_pool_receipts_cannot_alias_local_endpoint_or_thread` | `create_endpoint` passes `init_endpoint` the reference that its lookup of the thread capability gives, always a reference of this object table, so the reference of another pool reaches `init_endpoint` only from a host test, as `endpoints-admission-6` states | `create_endpoint` |
+| `ipc-admission-7` | The [IPC contract](../../ipc-waits/ipc/contract.md#legacy-test-vectors), `src/ipc/tests/admission.rs` | 188 | `foreign_pool_receipts_cannot_alias_local_endpoint_or_thread` | `create_endpoint` passes `init_endpoint` the reference that its lookup of the thread capability gives, always a reference of this object table, so the reference of another pool reaches `init_endpoint` only from a host test, as `endpoints-admission-6` states; its cases are lines of the vector file of the IPC component | None |
 
 ## Current deviations
 

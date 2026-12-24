@@ -135,9 +135,12 @@ reaped while the endpoint lives; and the frozen vectors of endpoints hold.
 - **Proof path.** None: the component has no proof path.
 - **Evidence.** The frozen vectors `endpoints-admission-1`,
   `endpoints-admission-2`, `endpoints-admission-6`, `endpoints-lifetime-1`
-  and `endpoints-lifetime-2` as host tests, with `ipc-admission-7` of the
-  [IPC contract](../../ipc-waits/ipc/contract.md#legacy-test-vectors), and
-  the QEMU test of the creation of an endpoint from EL0 of the
+  and `endpoints-lifetime-2` as host tests, the last, until the
+  specification of the lifecycle component states the reaping, without its
+  cases that need the reaping of P, with the cases of `ipc-admission-7` of
+  the [IPC contract](../../ipc-waits/ipc/contract.md#legacy-test-vectors),
+  which the host tests of the IPC component replay, and the QEMU test of the
+  creation of an endpoint from EL0 of the
   [contract](contract.md#testing-obligations), which shows the creation
   from EL0 that [IPC-R01](../../ipc-waits/ipc/requirements.md#ipc-r01)
   leaves to this component.
@@ -163,7 +166,9 @@ notifications hold.
 - **Evidence.** The frozen vectors `notifications-admission-1`,
   `notifications-admission-2`, `notifications-admission-6`,
   `notifications-lifetime-1` and `notifications-lifetime-2` as host tests,
-  and the QEMU test of the creation of a notification from EL0 of the
+  the last, until the specification of the lifecycle component states the
+  reaping, without its cases that need the reaping of P, and the QEMU test
+  of the creation of a notification from EL0 of the
   [contract](contract.md#testing-obligations).
 
 ### CREA-R04

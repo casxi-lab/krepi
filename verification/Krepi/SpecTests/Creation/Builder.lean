@@ -280,9 +280,11 @@ def limitsAccepted : Bool :=
 #guard F.core.alive == [true, false, false, true] && F.records == List.replicate 4 .empty
 #guard F.core.table.counts .process == ⟨2, 2, 0⟩ && F.core.table.counts .thread == ⟨6, 2, 0⟩
 #guard F.core.table.counts .endpoint == ⟨8, 0, 0⟩ && F.core.table.counts .notification == ⟨8, 0, 0⟩
-#guard itemOf F R .childProcesses == some ⟨3, 1, 0⟩ && itemOf F R .capabilitySlots == some ⟨16, 4, 0⟩
+#guard itemOf F R .childProcesses == some ⟨3, 1, 0⟩
+#guard itemOf F R .capabilitySlots == some ⟨16, 4, 0⟩
 #guard itemOf F R .committedPages == some ⟨112, 0, 0⟩ && itemOf F R .loadedPages == some ⟨62, 19, 0⟩
-#guard itemOf F P .childProcesses == some ⟨0, 0, 0⟩ && itemOf F P .capabilitySlots == some ⟨16, 2, 0⟩
+#guard itemOf F P .childProcesses == some ⟨0, 0, 0⟩
+#guard itemOf F P .capabilitySlots == some ⟨16, 2, 0⟩
 #guard itemOf F P .committedPages == some ⟨16, 0, 0⟩ && itemOf F P .loadedPages == some ⟨2, 2, 0⟩
 #guard F.core.freeFrames == 30 && F.core.bound == List.replicate 8 none
 #guard F.core.ready == [true, false, false, false, false, false, false, true]
