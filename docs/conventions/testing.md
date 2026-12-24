@@ -725,7 +725,7 @@ its `file` in the directory, its `bytes`, the SHA-256 of the file as
 written (`sha256`) and the `commit` that `git rev-parse HEAD` names. The
 first image is the test image, named `test-elf`, in the file
 `test-elf.elf`; then come the kernel images that `cargo xtask qemu-boot`
-boots, the default image `krepi-qemu-virt` and the 20 test images of its
+boots, the default image `krepi-qemu-virt` and the 21 test images of its
 cases, each named by its Cargo target and written to `<target>.elf`. The
 command builds them once, after the boot bundles of the test images that
 boot a root, with the build command of that suite in `kernel/`, both
@@ -1377,7 +1377,22 @@ once; the server replies, and replies again. The image reads no counter for
 these times: it takes the first start of a period after the last transition at
 which the model gives each of the three threads its whole budget, and the
 receive, the call and the two replies follow by 1, 2 and 4 hundredths of a
-period. The seven self-checks of the image:
+period.
+
+Three waits of the [waits](../domains/ipc-waits/waits/contract.md) component
+follow in the same way, on a notification to which
+`ipc_rig::create_notification` gives both threads a capability; 5 to 10
+hundredths of a period after the first time, in this order:
+
+1. the server waits on the notification, without a deadline;
+2. the client signals bits, which ends that wait;
+3. the client waits on its wait set, with the notification at position 2;
+4. the server waits on the notification, with the next time as its deadline;
+5. `ipc_rig::expire`, which gave none at the time before, ends that wait;
+6. the server signals the bits, which ends the wait of the client.
+
+Such a deadline is an argument, for which the image does not wait. The ten
+self-checks of the image:
 
 - `per-cpu`: a call of `enter_masked` within a lend of the record gives
   none, and every other lend gives the record;
@@ -1416,14 +1431,26 @@ period. The seven self-checks of the image:
   loan deep, with the budget of the client less the time to its call (bit 0);
   after the reply it is back on its own, whose budget has paid for the time to
   the receive alone, while that of the client has paid for the time from the
-  receive to the reply (bit 1).
+  receive to the reply (bit 1);
+- `wait-signal`: the first wait of the server blocks (bit 0); `choose` gives
+  the client then, and the server once the client waits (bit 1); and the signal
+  ends the wait of the server with success and its bits (bit 2);
+- `wait-timeout`: the second wait of the server blocks, since the first took
+  the bits (bit 0); nothing expires one hundredth before the deadline (bit 1);
+  and at the deadline that wait ends with the code of a timeout and no other
+  wait expires (bit 2);
+- `wait-set`: the wait of the client on its wait set blocks (bit 0); `choose`
+  gives the server after its timeout (bit 1); and the signal ends the wait of
+  the client with success and position 2 alone as ready (bit 2).
 
-Every bit of these two fails when an operation that is to pass is refused. The
-preemption of a running thread by one of a higher class that a call makes ready
-is left to the host tests of the scheduler: the spinning threads make no call,
-and the caller of the image's one call blocks. The case passes when the run
-holds the start record, the seven self-checks with no failure and
-`CASXI_RESUMED`, 452 bytes.
+Every bit of the two checks of the call fails when an operation of it that is
+to pass is refused, and every bit of the last three when the call failed or an
+operation of the waits is refused. The preemption of a running thread by one of
+a higher class that a call or a signal makes ready is left to the host tests of
+the scheduler: the spinning threads make no call, the caller of the image's one
+call blocks, and the image lets the client run on after its signal. The case
+passes when the run holds the start record, the ten self-checks with no failure
+and `CASXI_RESUMED`, 624 bytes.
 
 The EL0 test harness is the crate `krepi-harness` in `user/harness`, whose
 binaries are the root programs of the test images. Each is built for
