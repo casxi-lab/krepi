@@ -2394,10 +2394,11 @@ cannot read them. It
      unit as `public theorem <theorem> : <statement> := sorry`. The
      configuration names the challenge, the solution module `Krepi`, the
      theorems and the permitted axioms. Exit 0 is `VERIFIED`, and exit 1
-     `REJECTED`, with the lines of the comparator that hold `error:`,
-     unless a line starts with `error: Child exited with `: a build or an
-     export in its sandbox did not finish, as for a name that the
-     challenge lacks, which is a `TOOL_FAILURE`, as is any other status
+     `REJECTED`, with the lines of the comparator that hold `error:` or
+     `error(<name>):`, unless a line starts with
+     `error: Child exited with `: a build or an export in its sandbox did
+     not finish, as for a name that the challenge lacks, which is a
+     `TOOL_FAILURE`, as is any other status
      ([results](#results)).
 
 The permitted axioms of a unit are the axioms that the audit of the base

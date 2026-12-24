@@ -113,9 +113,26 @@ pub fn module_file(module: &str) -> String {
     format!("{}.lean", module.replace('.', "/"))
 }
 
+/// Whether `line` of a Lean or Lake log reports an error: `error:` or, for an
+/// error that Lean names, the word `error(<name>):`, as `lake env lean`
+/// prints it; the log of a Lake build leaves the name out.
+pub fn reports_error(line: &str) -> bool {
+    let named = |word: &str| {
+        let name = word.strip_prefix("error(");
+        let name = name.and_then(|rest| rest.strip_suffix("):"));
+        name.is_some_and(|name| {
+            !name.is_empty()
+                && name
+                    .chars()
+                    .all(|c| c.is_alphanumeric() || "._".contains(c))
+        })
+    };
+    line.contains("error:") || line.split_whitespace().any(named)
+}
+
 /// The lines of a Lean or Lake log that report an error, trimmed.
 pub fn errors(output: &str) -> Vec<String> {
-    let lines = output.lines().filter(|line| line.contains("error:"));
+    let lines = output.lines().filter(|line| reports_error(line));
     lines.map(|line| line.trim().to_string()).collect()
 }
 
@@ -1474,6 +1491,32 @@ mod tests {
                 "✖ [2/2] Building X\nerror: X.lean:1:0: bad\n  warning: no\n error: build failed\n"
             ),
             ["error: X.lean:1:0: bad", "error: build failed"]
+        );
+    }
+
+    #[test]
+    fn named_errors_are_errors() {
+        // `lake env lean` prints the name of an error that has one.
+        let audit = captured(include_str!("fixtures/base/audit/counter.txt"));
+        assert_eq!(
+            errors(audit),
+            [
+                "Audit.lean:4:40: error: Type mismatch",
+                "Audit.lean:6:10: error(lean.unknownIdentifier): Unknown identifier `Krepi.Statements.Counter.Missing`",
+            ]
+        );
+        assert!(reports_error("error(lean.unknownIdentifier): x"));
+        for text in ["x_error(y): z", "  f error(x + 1): Nat", "error() : T"] {
+            assert!(!reports_error(text), "{text}");
+        }
+        // The log of a Lake build names none.
+        assert_eq!(
+            errors(captured(include_str!("fixtures/base/build.txt"))),
+            [
+                "error: Krepi/Proofs/Main.lean:6:8: Unknown identifier `no_such_lemma`",
+                "error: KrepiGen/Qual/Checked/Funs.lean:47:17: Type mismatch",
+                "error: build failed",
+            ]
         );
     }
 
@@ -2932,6 +2975,10 @@ mod tests {
             failed[1].contains("Krepi.Proofs.Absent does not exist"),
             "{failed:?}"
         );
+        // An error that Lean names is listed with its name.
+        let named = "Ranges.lean:3:0: error(lean.unknownIdentifier): Unknown identifier `x`";
+        let failed = ranges_of(&ran(1, named), &fixture).expect_err("failed");
+        assert_eq!(failed, ["Lean ended with status 1", named]);
         let table = edited(
             captured(mutants::RANGES),
             &[("krepi-ranges-missing Krepi.Proofs.Missing", "")],
