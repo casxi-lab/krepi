@@ -1047,11 +1047,12 @@ here.
 
 ## Testing obligations
 
-- The host tests of the module `waits` are to replay every vector of the
-  vector file that [Legacy test vectors](#legacy-test-vectors) names, with
-  its expected output, and write their results for the comparison with the
-  specification
-  ([host results](../../../formal-verification.md#host-results)). They drive
+- The host tests of the module `ipc` replay every vector of the vector file
+  that [Legacy test vectors](#legacy-test-vectors) names, with its expected
+  output, and write their results for the comparison with the specification
+  ([host results](../../../formal-verification.md#host-results)). They are
+  in that module since many vectors need the IPC component or the scheduler,
+  to which the module `waits` does not refer. They drive
   the entries of the IPC component, which compose those of this page, where
   a row names them, and an expiry, a kill, a release and a step of a
   revocation through the entries of both components in the order in which
@@ -1059,8 +1060,8 @@ here.
   `objects-8`, for its case of a wait, `objects-9` and `objects-12` of the
   [objects contract](../../objects-capabilities/objects/contract.md#legacy-test-vectors),
   whose rules are on this page. The parts of a row that belong to the
-  dispatch, scheduler, address-space or lifecycle components are replayed by
-  the tests of those components.
+  dispatch, scheduler, address-space or lifecycle components are for the
+  tests of those components to replay.
 - Time: every test passes its times; no test reads a counter, depends on
   the speed of the host or uses a fixed instruction count
   ([determinism and time](../../../conventions/testing.md#determinism-and-time)).

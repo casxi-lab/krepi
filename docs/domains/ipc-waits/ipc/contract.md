@@ -1217,13 +1217,13 @@ kernel classify them; no lock order is stated here.
   [Legacy test vectors](#legacy-test-vectors) whose entry is on this page,
   with its expected output, and write their results for the comparison with
   the specification
-  ([host results](../../../formal-verification.md#host-results)). They are
-  to replay the parts of the vectors of the
-  [waits contract](../waits/contract.md#legacy-test-vectors) whose entry is
-  on this page as well. The forced kill, the destruction of a process and the
-  steps of a revocation that a vector names are driven through `settle`,
-  `reply_deleted` and `drain_step` in the order that its row gives, as their
-  composers would call them.
+  ([host results](../../../formal-verification.md#host-results)). They
+  replay every vector of the vector file of the
+  [waits contract](../waits/contract.md#legacy-test-vectors) as well, with
+  the parts whose entry is on this page. The forced kill, the destruction of
+  a process and the steps of a revocation that a vector names are driven
+  through `settle`, `reply_deleted` and `drain_step` in the order that its
+  row gives, as their composers would call them.
 - Calls and receives: a call that finds the receiver waiting, a receive
   that finds a call, and a receive that blocks, with deadlines 0, $2^{32}$
   and $2^{64} - 1$; a deadline equal to the time of the call and of the
