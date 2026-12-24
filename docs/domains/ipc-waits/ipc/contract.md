@@ -1344,10 +1344,14 @@ The vectors are host tests of the prototype tree at
 `prototype@ec8305c618a8f4e84e0707fa56beac5673f4675e`, 48 in all. Their
 expected outputs are those that the test bodies assert, written in the
 rules of this page. The vector file is the one that the block below
-names; the replay is named once the host tests write their results.
+names. The replay module answers each line from the
+[specification](specification.md), and its answers are compared with the
+results that the host tests write
+([test vectors](../../../formal-verification.md#test-vectors)).
 
 ```vectors
 vectors = "verification/vectors/ipc-waits/ipc.vectors"
+replay = "Krepi.SpecTests.Ipc.Replay"
 ```
 
 | File | Vectors |

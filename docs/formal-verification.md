@@ -4132,9 +4132,9 @@ host tests wrote. The two sides are independent: the host tests run the
 code, the replay runs the specification, and both answer the vectors that
 the legacy tree froze
 ([independent evidence](conventions/testing.md#independent-evidence)). The
-contracts of the device-tree, page-tables, objects, context, budget-ledger
-and capabilities components name their vector files and their replay
-modules, and those of the address-space, ipc and waits components name their
+contracts of the device-tree, page-tables, objects, context, budget-ledger,
+capabilities and ipc components name their vector files and their replay
+modules, and those of the address-space and waits components name their
 vector files and no replay yet.
 
 ### Contract block

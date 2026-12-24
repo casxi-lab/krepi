@@ -905,9 +905,8 @@ file name the source of each vector, its number of cases and the part
 that a vector replayed in part leaves out. The replay module checks one
 case of each of the 41 replayed vectors in a guard, and the whole file is
 replayed through the same `replay` by the driver of
-`cargo xtask formal vectors`. The file has no `replay` key yet: it names
-the replay once the host tests write their results
-([host results](../../../formal-verification.md#host-results)).
+`cargo xtask formal vectors`, which compares each output with that of the
+host tests ([host results](../../../formal-verification.md#host-results)).
 
 ## Contract correspondence
 
