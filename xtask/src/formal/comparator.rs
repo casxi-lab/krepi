@@ -862,7 +862,6 @@ mod tests {
         lanes["lanes"].as_array_mut().expect("lanes").push(b);
         fixture.write(LAYOUT.lanes, &format!("{lanes:#}\n"));
         hashed(&mut fixture);
-        let runs_of = fixture.root().join(run::RUNS);
         let stopped = |done: &Done, problem: &str| {
             let message = format!("the phase comparator stopped: {problem}");
             assert_eq!(done.failures(), [message.as_str()]);
@@ -877,7 +876,7 @@ mod tests {
             assert!(runs(done).is_empty() && receipt.base_record.is_none());
         };
         let found = |count: usize| {
-            let runs = runs_of.display();
+            let runs = run::RUNS;
             format!("{runs} has {count} base records of the lane, not one")
         };
         let none = found(0);

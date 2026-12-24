@@ -1631,13 +1631,7 @@ mod tests {
         let receipt = done.written();
         assert_eq!(receipt.status, Status::ToolFailure);
         assert!(!receipt.complete);
-        let packages = fs::canonicalize(
-            fixture
-                .root()
-                .join("artifacts/formal/tools/backend/.lake/packages"),
-        )
-        .expect("the packages");
-        let changed = [packages.join("README")];
+        let changed = ["artifacts/formal/tools/backend/.lake/packages/README"];
         // The run finds the change after its last phase too.
         assert_eq!(
             done.failures(),
@@ -2319,8 +2313,9 @@ mod tests {
             panic!("{failures:?}");
         };
         let start = format!(
-            "the phase qualification stopped: cannot copy {}: ",
-            done.run.source().join(manifest).display()
+            "the phase qualification stopped: cannot copy {}/{}/work/source/{manifest}: ",
+            run::RUNS,
+            done.run.id
         );
         assert!(failure.starts_with(&start), "{failure}");
         for unit in [

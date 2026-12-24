@@ -2081,7 +2081,7 @@ pub(crate) mod tests {
         let receipt = done.written();
         assert_eq!(receipt.status, Status::ToolFailure);
         assert!(!receipt.complete);
-        let changed = [fs::canonicalize(fixture.root().join(library)).expect("the library")];
+        let changed = [library];
         // The run finds the change after its last phase too.
         assert_eq!(
             done.failures(),

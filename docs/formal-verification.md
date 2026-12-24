@@ -2791,7 +2791,7 @@ has the same fields with schema 1, and `base_record` `null`
 | `budgets` | `gate_seconds`, 7200 and the budget of each target that the run selects, 7,200 for the qualification job, 300, the registered budget of the lane and 600 for a lane, the budget of its base run, 300 and the budget of the part for a part of a target, 300 and the budgets of its targets for a run of `cargo xtask formal run --target`, or 14,400 for a run of `cargo xtask formal mutants`, whatever the budgets of its targets ([source mutants and survivors](#source-mutants-and-survivors)), and `receipt_margin_seconds`, 300 |
 | `resources` | What the run used of the host, below |
 | `phases` | For each phase, `budget_seconds`, `seconds` and `ran` |
-| `units` | For each unit, its `phase`, its `status` and the `reason` for it, or `null` |
+| `units` | For each unit, its `phase`, its `status` and the `reason` for it, with its paths written as in `failures`, or `null` |
 | `qualification` | What the qualification found, below, or `null` when it did not start |
 | `base` | What the base round found, below, or `null` when the round stopped before it recorded it |
 | `base_record` | For the receipt of a lane, the base record that its comparator run read: `sha256`, of its bytes; `run`, `started` and `seconds`, of the base run; and `comparator_started` and `comparator_seconds`, of the comparator run; or `null` |
@@ -2803,7 +2803,7 @@ has the same fields with schema 1, and `base_record` `null`
 | `proof_targets` | What the run found for each target that the phase `extraction` took, below, by its name: those that it selects and the formal ones, or in the part of a target and in a run of `cargo xtask formal run --target` those that it selects alone, in a lane the targets of the lane, also one that it did not extract since it registers more than 30 mutants or its module is not a Lean module path |
 | `guard` | What the guard found on a pull request, below, or `null` without a pull request event or when its phase did not finish |
 | `commands` | Every command, in the order of its `sequence` |
-| `failures` | Every failure that is not the conclusion of a unit, with its `status` and `message` |
+| `failures` | Every failure that is not the conclusion of a unit, with its `status` and `message`. A path in the checkout is written relative to the repository root, and a path outside it, such as that of an installation at `/opt/krepi-formal`, as it is |
 
 The `image` record has these fields:
 
@@ -2840,7 +2840,7 @@ Each command has these fields:
 | `site` | `charon`, `aeneas`, `qualification-build`, `ill-typed-build`, `case-audit`, `base-build`, `target-build`, `axiom-audit`, `premise-terms`, `declaration-ranges`, `cargo-check`, `leanchecker`, `comparator`, `git` or `cargo-metadata` |
 | `argv` | The program and its arguments |
 | `cwd` | The working directory, relative to the repository root |
-| `class`, `reason` | The class of the result, and the reason for any class but `PASSED`, or `null` |
+| `class`, `reason` | The class of the result, and the reason for any class but `PASSED`, with its paths written as in `failures`, or `null`; `argv` keeps the paths that the command was given |
 | `exit_code`, `signal`, `timed_out` | The exit status or the signal that ended the command, each `null` otherwise, and whether it ran until its limit |
 | `limit_seconds`, `limit` | The limit of the command, and what set it: `cap`, `phase`, `gate` or `target` |
 | `seconds` | How long the command ran |
