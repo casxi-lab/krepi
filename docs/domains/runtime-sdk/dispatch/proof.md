@@ -25,17 +25,18 @@ The statements of the specification itself, its rules, its invariants, its
 properties, the alignment of its stops with the budget ledger and its
 specification tests, 68 in all, are registered in
 [`verification/statements.json`](../../../../verification/statements.json) as
-planned, with their theorems, which a proof pull request is to prove below
+proved, with their theorems below
 [`verification/Krepi/Proofs/Dispatch/`](../../../../verification/Krepi/Proofs/Dispatch/)
 and
 [`verification/Krepi/Proofs/Loader/`](../../../../verification/Krepi/Proofs/Loader/)
 ([statements and
 proofs](../../../formal-verification.md#statements-and-proofs)). They are not
-obligations of the targets. The proof modules are leaves: no proof module
-imports another, so a module of planned theorems is never imported by a proved
-one. The model of the results and that of the stops, `Results` and `Stops` of
-the specification, describe parts of `dispatch::entry` and
-`dispatch::compose_return`, which are [open
+obligations of the targets. No proof module imports one of the eight that hold
+these theorems, `Rules`, `Properties` and `Stp` of each component, `Align` of
+`Dispatch` and `Invariants` of `Loader`; the lemmas that several proof modules
+share are in the `*Lemmas` modules beside them. The model of the results and
+that of the stops, `Results` and `Stops` of the specification, describe parts
+of `dispatch::entry` and `dispatch::compose_return`, which are [open
 obligations](contract.md#open-obligations): they have no root, no mutant and no
 refinement here.
 
@@ -176,9 +177,10 @@ Estimates for the budget:
   proofs and its mutants, one part, measured against that budget when its
   obligations are registered, and split into parts if it exceeds it. One lane,
   `dispatch`, holds both components, the 20 modules of their statement side,
-  4,089 lines, and their 8 proof modules, with the budget of 2,400 s; it
-  imports the capabilities, objects, context and budget-ledger specifications.
-  The replay of the 8,380 cases of the vector file is a separate run of
+  4,089 lines, and their 14 proof modules, with the budget of 2,400 s; it
+  imports the capabilities, objects, context and budget-ledger specifications
+  and lemma modules of the objects and budget-ledger proofs. The replay of the
+  8,380 cases of the vector file is a separate run of
   `cargo xtask formal vectors`.
 
 ## Trusted boundary
