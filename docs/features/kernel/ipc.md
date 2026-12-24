@@ -63,7 +63,8 @@ operation of the ABI reaches it, since the modules that compose the entries
 into operations do not exist: the creation of an endpoint, the dispatch of a
 system call and the destruction of a process. The test composition `ipc_rig`
 of the core composes five of the nine entries of `ipc` for a test image of
-QEMU virt, which makes one call with its reply at EL1. So the status is
+QEMU virt, which makes one call with its reply at EL1, and seven entries of
+`waits` for three waits after it. So the status is
 `implemented` for the module; its composition in production belongs to the
 features of the modules that compose it.
 
@@ -124,12 +125,21 @@ A test composition for the test image `budget-schedule` of QEMU virt, which no
 production code calls: `State::empty`, the state of the modules `ipc` and
 `waits` with three saved contexts; `create`, a process for each of two threads
 and an endpoint between them, with `init_endpoint`; `receive`; `call`, with
-`has_call` after it; and `reply`. An operation has no deadline and no transfer.
+`has_call` after it; and `reply`. These three have no deadline and no transfer.
+
+Five more functions compose entries of [`waits`](waits.md#interface) for the
+same two threads: `create_notification`, a notification with a capability with
+SIGNAL and WAIT for each; `wait`, with or without a deadline; `signal`, which
+gives the thread whose wait it ends with its results; `wait_set`, the
+registration of the notification at a position and the wait on the wait set, in
+one write set; and `expire`, the end of the first wait of the deadline table
+when its deadline is not later than the time given.
+
 Each function that writes ends its write sets with their write-back or their
-discard. The types are `State`, `Buffers`, `Cpu`, `Thread`, `Pair`, `Loan`,
-`Registers` and `RigError`; the constant `SUCCESS` is the code of success in
-the first register of the results, and `THREADS` the number of the saved
-contexts.
+discard. The types are `State`, `Buffers`, `Cpu`, `Thread`, `Pair`, `Holder`,
+`Loan`, `Registers`, `Woken` and `RigError`; the constants `SUCCESS` and
+`TIMEOUT` are the codes of success and of a timeout in the first register of
+the results, and `THREADS` is the number of the saved contexts.
 
 ## Semantics
 
@@ -248,9 +258,9 @@ free slot 4 blocks.
   `capabilities`, `waits`, `ledger` and `scheduler`, which it calls to block a
   thread or to make it ready.
 - **A test composition.** `ipc_rig` stands in for the composers of the core
-  until they exist. Its `create` is not the creation of a process or of an
-  endpoint by an operation, and the thread of an operation is an argument, not
-  the one that entered the kernel; its module documentation lists what it
+  until they exist. Its `create` and `create_notification` are not the creation
+  of an object by an operation, and the thread of an operation is an argument,
+  not the one that entered the kernel; its module documentation lists what it
   leaves out. The module goes once the creation and the dispatch compose the
   entries.
 - **Several CPUs.** The
@@ -288,8 +298,9 @@ free slot 4 blocks.
   the copies, their write-back and their drop.
 - `kernel/src/ipc/transaction.rs`: the write-back and the discard of a write
   set across all modules, and `IpcCopies::finish`.
-- `kernel/src/ipc_rig.rs`: the test composition, with its value types and
-  `State::empty`, `create`, `receive`, `call` and `reply`.
+- `kernel/src/ipc_rig.rs`: the test composition, with its value types,
+  `State::empty`, `create`, `receive`, `call` and `reply`, and the functions of
+  the waits.
 
 ## Verification
 
@@ -372,7 +383,9 @@ free slot 4 blocks.
   yet ([vectors](../../domains/ipc-waits/ipc/contract.md#legacy-test-vectors)).
   Where a vector completes a revocation, the test itself makes the paused
   thread ready, without `waits::unpause`; `revocations.rs` composes that entry
-  with the steps of a revocation.
+  with the steps of a revocation. The tests of this module also replay the
+  vectors of the waits contract, many of which make calls
+  ([Waits](waits.md#verification)).
 - **Independent model.** `kernel/src/ipc/tests/model.rs` follows the contracts
   of `ipc`, the budget ledger and the scheduler: who waits for whom, the queues,
   the loans, and the time and the budget of each thread and each class. A test
@@ -401,7 +414,8 @@ free slot 4 blocks.
 - **Host, composition.** The tests of `ipc_rig` make the round trip with a
   server that waits and with a queued call, and a chain of two loans, and see a
   refused operation leave the wait records, the ledger, the run queues, the
-  results and the capability tables as they were.
+  results and the capability tables as they were. Four more cover the functions
+  of the waits ([Waits](waits.md#verification)).
 - **Compile-time guards.** The `subset` step of `cargo xtask check` builds
   four compile-fail cases below `kernel/compile-fail/`: struct literals of
   `ReplyRecord` and `EndpointRecord` outside the module, which their private
@@ -422,8 +436,10 @@ free slot 4 blocks.
   judge the results and the loan with the budgets of both
   ([testing](../../conventions/testing.md#entry-points)). The case runs the
   entries on the target at EL1, on capability tables in the storage that the
-  boot carves; no thread enters or leaves EL0 for it. Deadlines, transfers,
-  queued calls and the other ends of a call are left to the host tests.
+  boot carves; no thread enters or leaves EL0 for it. The deadline of a call,
+  transfers, queued calls and the other ends of a call are left to the host
+  tests. The three waits that the case then makes are in
+  [Waits](waits.md#verification).
 - **Board.** None: no run on the Raspberry Pi 5 makes a call.
 
 ## Limitations
@@ -433,8 +449,8 @@ free slot 4 blocks.
   an image only the test composition composes them, and it creates an endpoint
   but drains none.
 - A reply carries two words and no capability.
-- No wait expires by itself: the module `waits` gives the first deadline, but
-  no composer reads the time for it.
+- No call or receive expires by itself: the module `waits` gives the first
+  deadline, but no composer reads the time for it.
 - Outside the host tests no revocation pauses a thread or ends a pause: the
   modules that are to compose `settle` and `waits::unpause` with its steps are
   not implemented.
