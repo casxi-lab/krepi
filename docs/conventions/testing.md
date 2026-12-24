@@ -1690,6 +1690,8 @@ the shard plan, its schema, that no part is listed twice and that each
 part is the qualification or a registered target, and the registered
 budget of each shard against the shard limit in both layouts
 ([shard plan and disk guard](../formal-verification.md#shard-plan-and-disk-guard)),
+refuses a module without a planned statement that imports the module of one
+([base round](../formal-verification.md#base-round)),
 and lists the formal targets without an entry;
 `--write` first writes `verification/open.json`, and `--calibration` checks
 the calibration target, without contracts. It reads the tracked files

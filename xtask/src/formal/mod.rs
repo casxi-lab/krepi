@@ -179,7 +179,7 @@ pub const COMMANDS: &[Command] = &[
     },
     Command {
         name: "check",
-        about: "Check that every production function of the kernel workspace is in a target's proves or unclosed list or in verification/open.json, that this file is what the contracts give, that the target registry, verification/axioms.json and the waiver record verification/waivers.json keep their rules, with every key of a target in the inventory, that the registries hold nothing that the gate does not support, that every survivor of the lists of survivors has a class, that the shard plan and the budget of each shard keep their rules, and that the lanes of the base round keep theirs; --write first writes the file, and --calibration checks the calibration target",
+        about: "Check that every production function of the kernel workspace is in a target's proves or unclosed list or in verification/open.json, that this file is what the contracts give, that the target registry, verification/axioms.json and the waiver record verification/waivers.json keep their rules, with every key of a target in the inventory, that the registries hold nothing that the gate does not support, that every survivor of the lists of survivors has a class, that the shard plan and the budget of each shard keep their rules, that the lanes of the base round keep theirs, and that no hand-written module without a planned statement imports one with a planned statement, directly or through others; --write first writes the file, and --calibration checks the calibration target",
         subcommands: &[],
     },
     Command {
