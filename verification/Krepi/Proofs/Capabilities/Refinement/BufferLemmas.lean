@@ -537,21 +537,28 @@ theorem writeSetRepr_counts? (h : WriteSetRepr ws B) (p : objects.Pool) :
   · rfl
   · cases c <;> rfl
 
-/-- The record of the kernel domain and that of a process slot, whose copies
-are of their kind. -/
-theorem writeSetRepr_record? (h : WriteSetRepr ws B) {k : objects.WriteKey}
-    (hk : k = .Kernel ∧ (∀ s, heldCopy ws .kernel ≠ some (.Slot s)) ∨
-      ∃ i, k = .Slot .Process i ∧
-        ∀ r, heldCopy ws (.slot .process i.val) ≠ some (.Record r)) :
+/-- In a well-formed buffer each copy is of the kind of its key. -/
+theorem writeSetRepr_fits {T : ObjectTable} (h : WriteSetRepr ws B) (hw : B.WellFormed T) {K : Key}
+    {c : objects.WriteCopy} (hc : heldCopy ws K = some c) : Copy.fits T K (copyOf c) = true := by
+  have hf := writeSetRepr_find? h K
+  rw [hc, Option.map_some, WriteSet.find?, Option.map_eq_some_iff] at hf
+  obtain ⟨e, hm, hd⟩ := hf
+  have hk : e.1 = K := by simpa using List.find?_some hm
+  rw [← hk, ← hd]
+  exact hw.2.2 e (List.mem_of_find?_eq_some hm)
+
+/-- The record of the kernel domain and that of a process slot. -/
+theorem writeSetRepr_record? {T : ObjectTable} (h : WriteSetRepr ws B) (hw : B.WellFormed T)
+    {k : objects.WriteKey} (hk : k = .Kernel ∨ ∃ i, k = .Slot .Process i) :
     B.record? (keyOf k) = (heldRecord ws k).map recordOf := by
-  rcases hk with ⟨rfl, hs⟩ | ⟨i, rfl, hr⟩
+  rcases hk with rfl | ⟨i, rfl⟩
   · unfold WriteSet.record? heldRecord
     rw [writeSetRepr_find? h]
     simp only [keyOf]
     rcases hc : heldCopy ws .kernel with _ | c
     · rfl
     · cases c
-      case Slot s => exact absurd hc (hs s)
+      case Slot s => exact absurd (writeSetRepr_fits h hw hc) (by simp [copyOf, Copy.fits])
       all_goals rfl
   · unfold WriteSet.record? heldRecord
     rw [writeSetRepr_find? h]
@@ -559,7 +566,7 @@ theorem writeSetRepr_record? (h : WriteSetRepr ws B) {k : objects.WriteKey}
     rcases hc : heldCopy ws (.slot .process i.val) with _ | c
     · rfl
     · cases c
-      case Record r => exact absurd hc (hr r)
+      case Record r => exact absurd (writeSetRepr_fits h hw hc) (by simp [copyOf, Copy.fits])
       all_goals rfl
 
 /-- A buffer whose items are those of `B`, place by place. -/
