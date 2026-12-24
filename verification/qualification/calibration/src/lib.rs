@@ -10,4 +10,5 @@
 
 pub mod arith;
 pub mod handle;
+pub mod lease;
 pub mod table;

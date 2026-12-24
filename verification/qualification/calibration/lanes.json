@@ -11,6 +11,13 @@
         "Krepi.Proofs.Calibration"
       ],
       "budget": 2400
+    },
+    {
+      "name": "lease",
+      "components": [
+        "Lease"
+      ],
+      "budget": 2400
     }
   ]
 }
