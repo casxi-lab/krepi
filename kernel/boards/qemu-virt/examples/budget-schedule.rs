@@ -3,14 +3,17 @@
 //! test harness, which spin at EL0, and schedules them by the budget ledger
 //! and the scheduler of the core with the platform parameters of the board,
 //! through the per-CPU record and the test composition `scheduling_rig`,
-//! for several periods of replenishment.
+//! for several periods of replenishment. It then makes one call between two
+//! of the threads at EL1, through the test composition `ipc_rig`.
 //!
 //! Feature: krepi.kernel.scheduling
+//! Feature: krepi.kernel.ipc
 //!
 //! The image boots with three private allocations, as the module `el0`
 //! states, creates the three processes, publishes the code of the RX
 //! segment, sets the interrupts up with the timer stopped and builds the
-//! object table on the storage that the boot carved. It writes the per-CPU
+//! capability tables and the object table on the storage that the boot
+//! carved, the capability tables in a static. It writes the per-CPU
 //! record with `percpu::install`, the platform parameters of the board and
 //! the virtual count, the epoch of the ledger. In the first lend of the
 //! record by `enter_masked` it calls `enter_masked` again, which must give
@@ -38,8 +41,20 @@
 //! interrupt or the deadline that `preemption` requires, the image waits for
 //! that point again, in a later period, before it chooses. At the first
 //! transition at which it has them and judged [`PERIODS`] whole periods, or
-//! [`LIMIT`] whole periods after the period of the first start, it writes
-//! its self-checks and `CASXI_RESUMED`.
+//! [`LIMIT`] whole periods after the period of the first start, it makes the
+//! call and writes its self-checks and `CASXI_RESUMED`.
+//!
+//! The call goes from the interactive thread to the control thread, which
+//! `ipc_rig::create` gives a process each, not those of the program, and an
+//! endpoint. No thread returns to EL0 for it: `scheduling_rig::choose` makes
+//! each thread the running one, and the composition calls the entries for it
+//! and keeps the results in saved contexts of its own. Its state is a static
+//! of the image, with a zeroed one for its buffers, and never on the stack.
+//! The call reads no counter: its first time is the first start of a period
+//! after the last transition at which the model gives each thread its whole
+//! budget, and each later one adds hundredths of a period. The server receives
+//! and waits, 1 hundredth later; the client calls, 1 later, and the server
+//! gets the call at once; the server replies, 2 later, and then replies again.
 //!
 //! An interrupt that the host delivers late extends the dispatch that it
 //! stops, which the ledger charges in full, so the checks do not rely on
@@ -83,7 +98,19 @@
 //!   after it (bit 1); and the image judged at least [`PERIODS`] periods
 //!   (bit 2);
 //! - `stack-depth`: the boot stack reached at most 48 KiB, as the module
-//!   `stack` measures it.
+//!   `stack` measures it, the call among it;
+//! - `ipc-round-trip`: `choose` gave the server, the client and the server
+//!   (bit 0); the receive waited (bit 1); the server got success, the handle
+//!   of the reply capability in its slot, the badge of the client, the two
+//!   words of the call and no transferred capability (bit 2); the client got
+//!   success and the two words of the reply (bit 3); and the second reply was
+//!   refused with `NoCapability` (bit 4);
+//! - `ipc-loan`: after the call the server ran on the context of the client,
+//!   one loan deep, with the credit of the client less the time to its call
+//!   (bit 0); and after the reply it was back on its own, whose credit had
+//!   paid for its time to the receive alone, while that of the client had paid
+//!   for the time from the call to the reply (bit 1). Each bit of the two
+//!   fails when the call was not made or an operation of it was refused.
 //!
 //! The program makes no call. A self-check of the harness would be written
 //! as its record, which fails the case, and every other entry from EL0 is
@@ -114,9 +141,11 @@ mod image {
     use krepi_arch::exception::Frame;
     use krepi_arch::{cpu, percpu, timer};
     use krepi_kernel::address_space::{Exception, classify};
+    use krepi_kernel::capabilities::{CapabilityError, Tables};
     use krepi_kernel::context::Context;
+    use krepi_kernel::ipc_rig::{self, Cpu, Loan, RigError, SUCCESS};
     use krepi_kernel::ledger::Ledger;
-    use krepi_kernel::objects::{ObjectSlot, ObjectTable, ProcessSlot, Storage};
+    use krepi_kernel::objects::{CapabilityEntry, ObjectSlot, ObjectTable, ProcessSlot, Storage};
     use krepi_kernel::page_tables::{PhysRange, direct_address};
     use krepi_kernel::scheduler::RunQueues;
     use krepi_kernel::scheduling_rig::{self, Buffers, Choice, Holdings, Priority, Thread};
@@ -144,12 +173,21 @@ mod image {
     /// its 64 KiB.
     const STACK_LIMIT: u64 = 48 * 1024;
     /// The checks of the image before `stack-depth`, in the order of their
-    /// records.
+    /// records; the two of the call come after it.
     const CHECKS: [&str; 4] = ["per-cpu", "exhausted", "preemption", "control-reserve"];
     const PER_CPU: usize = 0;
     const EXHAUSTED: usize = 1;
     const PREEMPTION: usize = 2;
     const RESERVE: usize = 3;
+    /// The badge of the client of the call.
+    const BADGE: u64 = 0x5e1f;
+    /// The words of the call.
+    const CALL: [u64; 2] = [0xca11, 0xca12];
+    /// The words of the reply.
+    const REPLY: [u64; 2] = [0x4e91, 0x4e92];
+    /// The handle of the reply capability: slot 2, the reply slot of the
+    /// composition, at its first generation, 1.
+    const REPLY_HANDLE: u64 = (1 << 16) | 2;
 
     /// The boot bundle that the build gives the image, that of the program
     /// `budget-schedule` of the harness.
@@ -173,6 +211,16 @@ mod image {
     /// The write-set buffer and the audit counters of the CPU, zeroed: an
     /// empty buffer and counters of 0, as the module `scheduling_rig` states.
     static mut BUFFERS: MaybeUninit<Buffers> = MaybeUninit::zeroed();
+
+    /// The capability tables, once [`object_table`] has built them.
+    static mut CAPABILITIES: Option<Tables> = None;
+
+    /// The state of the call.
+    static mut CALLS: ipc_rig::State = ipc_rig::State::empty();
+
+    /// The write-set buffer and the audit counters of the call, zeroed, as the
+    /// module `ipc_rig` states.
+    static mut CALL_BUFFERS: MaybeUninit<ipc_rig::Buffers> = MaybeUninit::zeroed();
 
     /// The state of the image after its boot.
     static mut WORLD: Option<World> = None;
@@ -305,7 +353,12 @@ mod image {
         judged: u64,
         /// The mask of the failed checks of each of [`CHECKS`].
         failures: [u64; 4],
+        /// The checks of the call, once it was made.
+        call: Option<Held>,
     }
+
+    /// Whether each check of `ipc-round-trip` and of `ipc-loan` held.
+    type Held = ([bool; 5], [bool; 2]);
 
     // The entry of the image, the cold entry.
     global_asm!(
@@ -338,33 +391,102 @@ mod image {
         // mapped `ReadWrite` by the direct map at `address`, which is aligned
         // to 4 KiB; the items fit them, nothing else references them and the
         // image forms this slice once. Zero bytes are a valid slot, free at
-        // generation 0, of the C layout. The pages belong to no allocation of
-        // the Rust program, so the pointer needs the provenance of none.
+        // generation 0, and a valid entry of a capability table, both of the C
+        // layout. The pages belong to no allocation of the Rust program, so
+        // the pointer needs the provenance of none.
         unsafe {
             slice::from_raw_parts_mut(ptr::with_exposed_provenance_mut(address as usize), count)
         }
     }
 
     /// The object table on the storage that the boot of `boot` carved for
-    /// the default capacity record.
+    /// the default capacity record, with the capability tables, which it
+    /// leaves in their static. Not inlined, so that they are never in the
+    /// frame of [`kernel_main`].
     ///
     /// # Panics
     ///
     /// Panics as [`slots`] and `object_table::stop` do.
+    #[inline(never)]
     fn object_table(boot: &Boot<THREADS>) -> ObjectTable<'static> {
         let record = DEFAULT_CAPACITIES;
-        let [processes, threads, endpoints, notifications, grants, ..] = boot.carved.ranges;
+        let [
+            processes,
+            threads,
+            endpoints,
+            notifications,
+            grants,
+            tables,
+            ..,
+        ] = boot.carved.ranges;
+        let entries = record.processes * record.capability_slots;
+        let entries = slots::<CapabilityEntry>(tables, entries);
+        let Ok(built) = Tables::new(boot.carved.capacities, entries) else {
+            panic!("object storage rejected")
+        };
+        // SAFETY: only the boot CPU runs, the image calls this function once
+        // and no reference to the static exists before the call.
+        unsafe { CAPABILITIES = Some(built) };
         let storage = Storage {
             processes: slots::<ProcessSlot>(processes, record.processes),
             threads: slots::<ObjectSlot>(threads, record.threads),
             endpoints: slots::<ObjectSlot>(endpoints, record.endpoints),
             notifications: slots::<ObjectSlot>(notifications, record.notifications),
             device_grants: slots::<ObjectSlot>(grants, record.device_grants),
-            // The image holds no capability, so it passes no entries.
-            capability_tables: &mut [],
+            capability_tables: entries,
         };
         ObjectTable::new(boot.carved.capacities, FIRST_POOL, storage)
             .unwrap_or_else(|error| object_table::stop(error))
+    }
+
+    /// The call of the module documentation from `client` to `server`, whose
+    /// first time is `start` and the others are later by a number of `step`,
+    /// with the budgets of the two; its checks, or none when an operation is
+    /// refused. `run` chooses the thread that runs at a time and tells whether
+    /// it is the one given.
+    fn round_trip(
+        cpu: &mut Cpu<'_, 'static>,
+        mut run: impl FnMut(&mut Cpu<'_, 'static>, Thread, u64) -> bool,
+        [server, client]: [Thread; 2],
+        [server_budget, client_budget]: [u64; 2],
+        start: u64,
+        step: u64,
+    ) -> Option<Held> {
+        let party = |thread: Thread| ipc_rig::Thread {
+            pool: thread.pool,
+            slot: thread.slot,
+            generation: thread.generation,
+        };
+        let pair = &ipc_rig::create(cpu, party(server), party(client), BADGE).ok()?;
+        let mut chosen = run(cpu, server, start);
+        let received = ipc_rig::receive(cpu, pair, start + step).ok()?;
+        chosen &= run(cpu, client, start + step);
+        let (request, lent) = ipc_rig::call(cpu, pair, CALL, start + 2 * step).ok()?;
+        chosen &= run(cpu, server, start + 2 * step);
+        let reply = request?[1];
+        let (answer, returned) = ipc_rig::reply(cpu, pair, reply, REPLY, start + 4 * step).ok()?;
+        let again = ipc_rig::reply(cpu, pair, reply, REPLY, start + 4 * step);
+        let gone = RigError::Capability(CapabilityError::NoCapability);
+        let on_client = Loan {
+            depth: 1,
+            server: client_budget - step,
+            client: client_budget - step,
+        };
+        let on_own = Loan {
+            depth: 0,
+            server: server_budget - step,
+            client: client_budget - 3 * step,
+        };
+        Some((
+            [
+                chosen,
+                received.is_none(),
+                request == Some([SUCCESS, REPLY_HANDLE, BADGE, CALL[0], CALL[1], 0]),
+                answer == [SUCCESS, REPLY[0], REPLY[1], 0, 0, 0],
+                again == Err(gone),
+            ],
+            [lent == on_client, returned == on_own],
+        ))
     }
 
     /// The Rust entry of the image, which `_start` calls once on CPU 0.
@@ -423,6 +545,7 @@ mod image {
             },
             judged: 0,
             failures: [0; 4],
+            call: None,
         };
         // SAFETY: only the boot CPU runs, and no reference to the static
         // exists before the first entry from EL0.
@@ -597,6 +720,7 @@ mod image {
             loop {
                 let met = self.boundaries > 0 && self.bounded;
                 if (met && self.judged >= PERIODS) || now >= self.end {
+                    self.call = self.call_at(now);
                     self.end()
                 }
                 if !met && !boundary && self.model.number(now) > self.first {
@@ -691,6 +815,45 @@ mod image {
             }
         }
 
+        /// Makes the call after the transition at `now`, without a dispatch,
+        /// and gives its checks, as the module states. Not inlined, so that its
+        /// frame is not that of every transition.
+        #[inline(never)]
+        fn call_at(&mut self, now: u64) -> Option<Held> {
+            let model = &mut self.model;
+            let mut start = model.period_end(now);
+            while (0..THREADS).any(|thread| model.credit(thread, start) < model.budgets[thread]) {
+                start += model.period;
+            }
+            let step = model.period / 100;
+            let budgets = [model.budgets[CONTROL], model.budgets[INTERACTIVE]];
+            let threads = [self.threads[CONTROL], self.threads[INTERACTIVE]];
+            self.lend(|queues, ledger, table, buffers| {
+                let (state, tables) = (&raw mut CALLS, &raw mut CAPABILITIES);
+                let own = (&raw mut CALL_BUFFERS).cast::<ipc_rig::Buffers>();
+                // SAFETY: the boot wrote the tables before the first entry from
+                // EL0; the zeroed static is an empty buffer and audit counters
+                // of 0, as the module `ipc_rig` states for the layout of
+                // `Buffers`; only this call, which the image makes once with
+                // every exception masked, forms these references.
+                let (state, tables, own) = unsafe { (&mut *state, (*tables).as_mut()?, &mut *own) };
+                let cpu = &mut Cpu {
+                    state,
+                    tables,
+                    queues,
+                    ledger,
+                    table,
+                    buffers: own,
+                };
+                let run = |cpu: &mut Cpu<'_, 'static>, thread, now| {
+                    let (queues, ledger, table) = (&mut *cpu.queues, &*cpu.ledger, &mut *cpu.table);
+                    let chosen = scheduling_rig::choose(queues, ledger, table, buffers, now, None);
+                    matches!(chosen, Ok(Choice::Thread(chosen, _)) if chosen == thread)
+                };
+                round_trip(cpu, run, threads, budgets, start, step)
+            })
+        }
+
         /// Sets the timer to `wake` and waits for its interrupt with every
         /// exception masked; the time of the transition.
         fn wait(&mut self, wake: u64) -> u64 {
@@ -735,6 +898,9 @@ mod image {
             }
             let depth = stack_depth();
             common::check("stack-depth", &[depth != 0, depth <= STACK_LIMIT]);
+            let (trip, loan) = self.call.unwrap_or_default();
+            common::check("ipc-round-trip", &trip);
+            common::check("ipc-loan", &loan);
             common::finish()
         }
 
