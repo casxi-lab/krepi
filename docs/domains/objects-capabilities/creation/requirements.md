@@ -84,15 +84,17 @@ processes only through a capability to its own process with CREATE, and
 every object that it creates is owned by it and charged to it. CREATE on a
 capability to another process is refused with `NotOwnProcess`, and a
 capability without CREATE with `PermissionDenied`; each refusal changes
-nothing. A child holds CREATE only when its creator gives it through the
-mask of its fixed slot, and the creator withdraws it by a revocation of the
-capability from which it was derived. The criterion: a creation through a
-capability to the caller's process with CREATE succeeds and records the
-caller as the owner; one through a capability to another process with CREATE
-and one through a capability without CREATE are refused with their errors
-and change nothing; a child without CREATE cannot create, and a child with
-it creates within its shares until its creator revokes the capability that
-it gave.
+nothing. A child starts with CREATE on its own process exactly when its
+creator sets it in the mask of its fixed slot, and a child that starts
+without it gets it through no operation of release 0.1. The creator
+withdraws it by a revocation of the capability from which it was derived.
+The criterion: a creation through a capability to the caller's process with
+CREATE succeeds and records the caller as the owner; one through a
+capability to another process with CREATE and one through a capability
+without CREATE are refused with their errors and change nothing; a child
+without CREATE cannot create, and a child with it creates within its shares
+until its creator revokes the capability from which that of the child was
+derived.
 
 - **Examples.** None: no feature document covers the component.
 - **Entry points.** `creation::create_endpoint`,
@@ -307,13 +309,13 @@ capacity hold.
 first write; a refused creation, a failure of its write phase at a
 fault-injection point of a test build and a refused call of a child leave
 every field of the kernel state as it was, the staging of a child
-included, take no slot, ASID, table or frame and give no plan. A commit
-that has passed its checks cannot fail: its mappings and copies follow its
-write-back and cannot fail. The criterion: for each error of the contract,
-a call that gives it leaves every field compared before and after
-unchanged; for each pair of consecutive checks whose errors differ and that
-one call can break together, in a state that the kernel reaches or that the
-test builds, a call that breaks both gets the error of the earlier; a
+included, take no slot, ASID, table or frame and give no plan. Outside such
+a point, a commit that has passed its checks cannot fail: its mappings and
+copies follow its write-back and cannot fail. The criterion: for each error
+of the contract, a call that gives it leaves every field compared before and
+after unchanged; for each pair of consecutive checks whose errors differ and
+that one call can break together, in a state that the kernel reaches or that
+the test builds, a call that breaks both gets the error of the earlier; a
 creation of each kind that meets each fault-injection point leaves the state
 from before it; and the frozen vectors of refusals hold.
 
