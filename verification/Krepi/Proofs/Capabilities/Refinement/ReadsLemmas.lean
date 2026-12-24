@@ -7,7 +7,6 @@ import Krepi.Proofs.Objects.WriteSetLemmas
 import Krepi.Proofs.Objects.Refinement.CommitSpecLemmas
 import Krepi.Proofs.Capabilities.CapTableLemmas
 import Krepi.Proofs.Capabilities.CapTreeLemmas
-import all Krepi.Proofs.Capabilities.Refinement.WordsLemmas
 
 /-!
 # Capabilities: the reads of the entries

@@ -39,6 +39,10 @@ namespace Krepi.Proofs.Capabilities.Refinement
 
 /-! ## An entry of the code -/
 
+/-- An entry has 92 words. Stated first and public, so that the definitions on
+words below do not name an auxiliary proof of a private lemma. -/
+theorem words_length (w : Array U64 92#usize) : w.val.length = 92 := w.property
+
 /-- An entry of the code as one of the specification, by its fields; its path
 is the 16 references that it holds. -/
 def entryOf (e : capabilities.Entry) : Entry where
