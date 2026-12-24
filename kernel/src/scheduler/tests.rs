@@ -514,6 +514,20 @@ impl RunQueues {
     pub(crate) fn snapshot(&self) -> impl PartialEq + use<> {
         view(self)
     }
+
+    /// The threads in the run queue of `class` by slot, from the first, and the
+    /// reschedule flag, which the tests of the module `ipc` read. Only this test
+    /// module defines it.
+    pub(crate) fn ready(&self, class: Class) -> (Vec<u32>, bool) {
+        let record = copies::record(self);
+        let (mut slots, mut next) = (Vec::new(), queues::queue(record.queues, class).first);
+        while let Some(slot) = next {
+            assert!(slots.len() < RECORDS, "a run queue without an end");
+            slots.push(slot);
+            next = copies::state_at(self, slot).next;
+        }
+        (slots, record.flag)
+    }
 }
 
 /// Every field of the scheduler record, as the last write-back left it and as
