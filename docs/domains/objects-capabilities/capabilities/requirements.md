@@ -79,14 +79,17 @@ generation and a process slot that a new process occupies.
 - **Contract.** [Handles](contract.md#handles).
 - **Specification.** [CAPS-R01](specification.md#caps-r01) of the
   specification.
-- **Proof path.** The target `capabilities`, registered as planned
+- **Proof path.** The formal target `capabilities`, whose obligations hold
+  the refinement theorem of each of these entry points
   ([proof path](proof.md#capabilities)).
 - **Evidence.** The frozen vectors `caps-admission-2`, `caps-admission-7`,
   `caps-lifetime-5` and `caps-endpoint-lifetime-5` as host tests, and the
   host tests of handles of the
   [contract](contract.md#testing-obligations). They show the rule on the
   host with generations set by the tests; reaching $2^{48} - 1$ by deletions
-  is not run.
+  is not run. The QEMU boot of the test image `object-table` shows at EL1,
+  for one process, that a handle of an empty slot, one beyond the table and
+  one of an earlier generation are refused.
 
 ### CAPS-R02
 
@@ -109,7 +112,8 @@ the requested rights or the stated error, and the frozen vectors hold.
 - **Contract.** [Rights](contract.md#rights).
 - **Specification.** [CAPS-R02](specification.md#caps-r02) of the
   specification.
-- **Proof path.** The target `capabilities`, registered as planned
+- **Proof path.** The formal target `capabilities`, whose obligations hold
+  the refinement theorem of each of these entry points
   ([proof path](proof.md#capabilities)); the operations that CONTROL and
   OBSERVE authorize are the lifecycle component's
   ([not proved](proof.md#not-proved)).
@@ -141,7 +145,8 @@ the frozen vectors hold.
 - **Contract.** [Lookup](contract.md#lookup) and [Errors](contract.md#errors).
 - **Specification.** [CAPS-R03](specification.md#caps-r03) of the
   specification.
-- **Proof path.** The target `capabilities`, registered as planned
+- **Proof path.** The formal target `capabilities`, whose obligations hold
+  the refinement theorem of `Tables::lookup`
   ([proof path](proof.md#capabilities)).
 - **Evidence.** The frozen vectors `caps-admission-2`,
   `caps-endpoint-admission-1`, `caps-lifetime-5` and `caps-transfer-1` as
@@ -171,7 +176,8 @@ operations.
 - **Contract.** [Derivation and badges](contract.md#derivation-and-badges).
 - **Specification.** [CAPS-R04](specification.md#caps-r04) of the
   specification.
-- **Proof path.** The target `capabilities`, registered as planned
+- **Proof path.** The formal target `capabilities`, whose obligations hold
+  the refinement theorem of each of these entry points
   ([proof path](proof.md#capabilities)).
 - **Evidence.** The frozen vectors `caps-admission-4`, `caps-admission-5`,
   `caps-endpoint-admission-2` and `caps-transfer-5` as host tests, and the
@@ -198,7 +204,8 @@ middle, and the frozen chain of twelve holds.
   [Derivation and badges](contract.md#derivation-and-badges).
 - **Specification.** [CAPS-R05](specification.md#caps-r05) of the
   specification.
-- **Proof path.** The target `capabilities`, registered as planned
+- **Proof path.** The formal target `capabilities`, whose obligations hold
+  the refinement theorem of each of these entry points
   ([proof path](proof.md#capabilities)).
 - **Evidence.** The frozen vector `caps-lifetime-6` as a host test, and the
   host tests of depth of the [contract](contract.md#testing-obligations).
@@ -219,7 +226,8 @@ free at once and its descendants still usable.
 - **Contract.** [Close](contract.md#close).
 - **Specification.** [CAPS-R06](specification.md#caps-r06) of the
   specification.
-- **Proof path.** The target `capabilities`, registered as planned
+- **Proof path.** The formal target `capabilities`, whose obligations hold
+  the refinement theorem of `Tables::close`
   ([proof path](proof.md#capabilities)).
 - **Evidence.** The frozen vectors `caps-admission-6`, `caps-lifetime-1`
   and `caps-endpoint-lifetime-1` as host tests, and the property test of the
@@ -250,17 +258,20 @@ uninterrupted one, and the frozen vectors hold.
 - **Contract.** [Revocation](contract.md#revocation).
 - **Specification.** [CAPS-R07](specification.md#caps-r07) of the
   specification.
-- **Proof path.** The target `capabilities`, registered as planned
+- **Proof path.** The formal target `capabilities`, whose obligations hold
+  the refinement theorem of `Tables::revoke`
   ([proof path](proof.md#capabilities)); the settlement of waits and the
   removal of derived mappings are those of the composing components
   ([not proved](proof.md#not-proved)).
 - **Evidence.** The frozen vectors `caps-lifetime-1`, `caps-lifetime-7`,
   `caps-endpoint-lifetime-1` and `caps-transfer-4` as host tests, and the
   host tests of revocation of the
-  [contract](contract.md#testing-obligations); QEMU runs that revoke long
-  chains from EL0 once the operations exist. The settlement of waits and the
-  drains of device grants are shown by the tests of the waits, IPC and
-  device-authority rules.
+  [contract](contract.md#testing-obligations); the QEMU boot of the test
+  image `object-table`, which revokes a chain of ten derivations in one
+  table at EL1 in four calls, of which three give `Again`; QEMU runs that
+  revoke long chains from EL0 once the operations exist. The settlement of
+  waits and the drains of device grants are shown by the tests of the
+  waits, IPC and device-authority rules.
 
 ### CAPS-R08
 
@@ -283,7 +294,8 @@ commit and abort, revocation and the teardown of each side.
 - **Contract.** [Transfer](contract.md#transfer).
 - **Specification.** [CAPS-R08](specification.md#caps-r08) of the
   specification.
-- **Proof path.** The target `capabilities`, registered as planned
+- **Proof path.** The formal target `capabilities`, whose obligations hold
+  the refinement theorem of each of these entry points
   ([proof path](proof.md#capabilities)).
 - **Evidence.** The frozen vectors `caps-quota-1` to `caps-quota-4` and
   `caps-transfer-1` to `caps-transfer-7` as host tests. The visibility of
@@ -307,7 +319,8 @@ survives the teardown of the other table.
 - **Contract.** [Teardown of a table](contract.md#teardown-of-a-table).
 - **Specification.** [CAPS-R09](specification.md#caps-r09) of the
   specification.
-- **Proof path.** The target `capabilities`, registered as planned
+- **Proof path.** The formal target `capabilities`, whose obligations hold
+  the refinement theorem of `Tables::teardown_step`
   ([proof path](proof.md#capabilities)); that the last step leaves the
   table empty and the process counting no capability slot is not proved
   here ([not proved](proof.md#not-proved)).
@@ -336,7 +349,8 @@ capability.
 - **Contract.** [Capability counts](contract.md#capability-counts).
 - **Specification.** [CAPS-R10](specification.md#caps-r10) of the
   specification, with its composed layer.
-- **Proof path.** The target `capabilities`, registered as planned
+- **Proof path.** The formal target `capabilities`, whose obligations hold
+  the refinement theorem of each of these entry points
   ([proof path](proof.md#capabilities)); the alignment of the counts is a
   statement of the composed layer, which no target refines, and that the
   charge never fails and the reclamation of other kinds are not proved
@@ -367,8 +381,11 @@ vectors hold.
   [Check and execute](contract.md#check-and-execute).
 - **Specification.** [CAPS-R11](specification.md#caps-r11) of the
   specification.
-- **Proof path.** The target `capabilities`, registered as planned
-  ([proof path](proof.md#capabilities)).
+- **Proof path.** The formal target `capabilities`, whose obligations hold
+  the refinement theorem of each of these entry points
+  ([proof path](proof.md#capabilities)); that the discard of the buffer
+  after a failure leaves the state from before the operation is not proved
+  here ([not proved](proof.md#not-proved)).
 - **Evidence.** The frozen vectors `caps-admission-4`, `caps-admission-5`,
   `caps-endpoint-admission-2` and `caps-transfer-5`, and the host tests of
   each error and each fault-injection point of the

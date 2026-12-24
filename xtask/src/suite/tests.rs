@@ -68,10 +68,11 @@ fn boot_suite(name: &str) -> String {
     for boot in &qemu_boot::CASES {
         text += &format!(
             "[[suite.case]]\nname = \"{}\"\nimage = \"{}\"\nsmoke = false\nslow = false\n\
-             runs = {}\ntimeout = 20\n",
+             runs = {}\ntimeout = {}\n",
             boot.name,
             boot.image.target(),
-            boot.runs
+            boot.runs,
+            qemu_boot::RUN_WINDOW
         );
     }
     text
@@ -180,10 +181,12 @@ fn a_manifest_against_the_rules_is_refused() {
     let last = boot.rfind("[[suite.case]]").expect("a case");
     let test_elf = good[good.find("[[suite.case]]").expect("a case")..]
         .replace("smoke", "image = \"test-elf\"\nsmoke");
+    let timeout = |seconds: f64| format!("timeout = {seconds}\n");
+    let window = qemu_boot::RUN_WINDOW;
     let renamed = boot.replace("\"el1-brk\"\nimage", "\"el1-brake\"\nimage");
     let cases = [
         (
-            boot.replacen("timeout = 20", "timeout = 21", 1),
+            boot.replacen(&timeout(window), &timeout(window + 1.0), 1),
             wrong("cold-boot-echo"),
         ),
         (

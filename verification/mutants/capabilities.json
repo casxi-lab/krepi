@@ -1,0 +1,82 @@
+{
+  "schema": 3,
+  "target": "capabilities",
+  "commit": "fdbee2d85161f3615d069bcf0253d72beddd828b",
+  "operators": [
+    "ordering",
+    "equality",
+    "arithmetic",
+    "bitwise",
+    "logical",
+    "negation",
+    "literal",
+    "condition",
+    "method"
+  ],
+  "runs": [
+    {
+      "run": "1798120773-7-0",
+      "run_id": "51594237655",
+      "operators": [
+        "condition"
+      ],
+      "part": null,
+      "generated": 174,
+      "receipt_sha256": "fd4b9f27224b1997f755b44b933bc27fb047351e8c1bd30a1c02241083f7fd38",
+      "qualification_sha256": "e133f040182c96a0ca2b2fd83711163107b419d6577a0dfd8acb2c52f47d04a9"
+    },
+    {
+      "run": "1798120772-7-0",
+      "run_id": "51594237655",
+      "operators": [
+        "literal"
+      ],
+      "part": null,
+      "generated": 125,
+      "receipt_sha256": "747e5ee11380a44ed710bfa5253db30c594874231a3f7f4377b8eb0542f44ea5",
+      "qualification_sha256": "e133f040182c96a0ca2b2fd83711163107b419d6577a0dfd8acb2c52f47d04a9"
+    },
+    {
+      "run": "1798120756-7-0",
+      "run_id": "51594237655",
+      "operators": [
+        "ordering",
+        "arithmetic",
+        "bitwise"
+      ],
+      "part": null,
+      "generated": 78,
+      "receipt_sha256": "37d5916c67ae77586924a67ed08f2e484a1c9a45bdaa6cb60b25b1b86f5c89eb",
+      "qualification_sha256": "e133f040182c96a0ca2b2fd83711163107b419d6577a0dfd8acb2c52f47d04a9"
+    },
+    {
+      "run": "1798120758-7-0",
+      "run_id": "51594237655",
+      "operators": [
+        "equality",
+        "logical",
+        "negation",
+        "method"
+      ],
+      "part": null,
+      "generated": 87,
+      "receipt_sha256": "003177a5470c8016bc3f156107e24476396bac843cc7112cb289790ac66591cc",
+      "qualification_sha256": "e133f040182c96a0ca2b2fd83711163107b419d6577a0dfd8acb2c52f47d04a9"
+    }
+  ],
+  "generated": 464,
+  "killed": 463,
+  "unbuildable": 0,
+  "not_unique": 96,
+  "survivors": [],
+  "untranslated": [
+    {
+      "point": "kernel/src/capabilities.rs:975:38",
+      "operator": "literal",
+      "find": "[9",
+      "replace": "[10",
+      "receipt_sha256": "747e5ee11380a44ed710bfa5253db30c594874231a3f7f4377b8eb0542f44ea5",
+      "reason": "extraction: not complete: error: could not compile `krepi-kernel` (lib) due to 1 previous error; error: this operation will panic at runtime"
+    }
+  ]
+}

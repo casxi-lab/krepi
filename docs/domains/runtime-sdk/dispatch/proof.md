@@ -153,9 +153,9 @@ mut`, interior mutability and `cfg` outside its allowlist ([rules 7 and
 
 ### Cluster and budget
 
-Each target forms a cluster alone: `syscall` decodes registers and reaches no
-function of another module, and the module `loader` refers to no other module
-of the core ([extractability](contract.md#extractability)). Neither cuts a
+The function `syscall` decodes registers and reaches no function of another
+module, and the module `loader` refers to no other module of the core
+([extractability](contract.md#extractability)). Neither target cuts a
 function, takes a premise of another target or gives one: the creation
 component, whose entries call `Plan::new` and `validate`, is to rely on their
 refinement when its own targets are registered.

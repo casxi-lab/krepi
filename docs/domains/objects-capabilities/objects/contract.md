@@ -872,10 +872,15 @@ The page ownership table that holds the storage is a field of the
 
 ## Open obligations
 
-The module `objects` has no `unsafe` code, no assembly and no MMIO, and
-its target lists the functions that it proves and reaches, so no row covers
-them, but for those that only the capabilities component calls, with a
-row each. An entry that a later contract adds to the object table beyond the
+The module `objects` has no `unsafe` code, no assembly and no MMIO. Its
+target and the target `capabilities` of the
+[capabilities component](../capabilities/proof.md) list the functions that
+they prove and reach, so no row covers them. The functions that neither
+target reaches have a row each: `ObjectTable::entry`, which the tests alone
+call, with `entry_in` behind it, and `ObjectTable::set_capability_count`,
+which `Tables::write_counts` of the capabilities component calls, with
+`set_process_count` and `set_object_count` behind it. An entry that a
+later contract adds to the object table beyond the
 entries of this page is an open obligation of the contract that adds it,
 carried by the proof of object lifetimes, waits and sequential composition,
 by release 0.2. The obligations of the code around this page are the adapter
@@ -894,24 +899,10 @@ row for the carving and one for the forming of the slices.
 | `kernel/boards/pi5/src/object_wiring.rs#carve` | `unsafe` | Neither (forms the byte slice of the device tree of the hand-over, which the lower kernel set maps at its physical address, forms the only reference to the static that holds the page ownership table of the kernel root, and writes zeros, through the direct map, into the pages that the table chooses for each of the eight allocations of [Storage carved at boot](#storage-carved-at-boot), before it takes them for the owner identity of the allocation) | The proof of the boot and board assembly, the kernel boot and initialization code and the unsafe sites | `0.2` |
 | `kernel/boards/pi5/src/main.rs#image::object_storage` | `unsafe` | Neither (calls the carving of the boot wiring once and forms, through the direct map, on the pages that the page ownership table holds for their owner identities, after their zeroing, the slices of the eight allocations of [Storage carved at boot](#storage-carved-at-boot): the five pools as the slots and the capability tables as the entries of the capacities of the record, the other two as the bytes of their pages, each within the pages that `Capacities::allocations` gives; it reads and writes none of their contents, and `capabilities::Tables::new` writes the entries through the slice) | The proof of the boot and board assembly, the kernel boot and initialization code and the unsafe sites | `0.2` |
 | `kernel/src/objects/table.rs#ObjectTable::entry` | `code` | - | The proof of object lifetimes, waits and sequential composition | `0.2` |
-| `kernel/src/objects/table.rs#ObjectTable::entries` | `code` | - | The proof of object lifetimes, waits and sequential composition | `0.2` |
-| `kernel/src/objects/table.rs#ObjectTable::capability_count` | `code` | - | The proof of object lifetimes, waits and sequential composition | `0.2` |
 | `kernel/src/objects/table.rs#ObjectTable::set_capability_count` | `code` | - | The proof of object lifetimes, waits and sequential composition | `0.2` |
 | `kernel/src/objects/table.rs#entry_in` | `code` | - | The proof of object lifetimes, waits and sequential composition | `0.2` |
-| `kernel/src/objects/table.rs#count_in` | `code` | - | The proof of object lifetimes, waits and sequential composition | `0.2` |
-| `kernel/src/objects/table.rs#object_count` | `code` | - | The proof of object lifetimes, waits and sequential composition | `0.2` |
 | `kernel/src/objects/table.rs#set_process_count` | `code` | - | The proof of object lifetimes, waits and sequential composition | `0.2` |
 | `kernel/src/objects/table.rs#set_object_count` | `code` | - | The proof of object lifetimes, waits and sequential composition | `0.2` |
-| `kernel/src/objects/write_set.rs#WriteSet::entry` | `code` | - | The proof of object lifetimes, waits and sequential composition | `0.2` |
-| `kernel/src/objects/write_set.rs#WriteSet::set_entry` | `code` | - | The proof of object lifetimes, waits and sequential composition | `0.2` |
-| `kernel/src/objects/write_set.rs#entry_copy` | `code` | - | The proof of object lifetimes, waits and sequential composition | `0.2` |
-| `kernel/src/objects/write_set.rs#WriteSet::slot` | `code` | - | The proof of object lifetimes, waits and sequential composition | `0.2` |
-| `kernel/src/objects/write_set.rs#WriteSet::record` | `code` | - | The proof of object lifetimes, waits and sequential composition | `0.2` |
-| `kernel/src/objects/write_set.rs#WriteSet::set_record` | `code` | - | The proof of object lifetimes, waits and sequential composition | `0.2` |
-| `kernel/src/objects/write_set.rs#record_copy` | `code` | - | The proof of object lifetimes, waits and sequential composition | `0.2` |
-| `kernel/src/objects/write_set.rs#with_record` | `code` | - | The proof of object lifetimes, waits and sequential composition | `0.2` |
-| `kernel/src/objects/capacities.rs#Capacities::processes` | `code` | - | The proof of object lifetimes, waits and sequential composition | `0.2` |
-| `kernel/src/objects/capacities.rs#Capacities::capability_slots` | `code` | - | The proof of object lifetimes, waits and sequential composition | `0.2` |
 
 ## Legacy test vectors
 

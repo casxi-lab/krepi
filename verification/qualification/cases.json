@@ -2447,6 +2447,63 @@
       ]
     },
     {
+      "name": "result-array-by-value",
+      "module": "Qual.ResultArrayByValue",
+      "start_from": [
+        "crate::result_array_by_value"
+      ],
+      "expect": "translated",
+      "diagnostics": [],
+      "external_functions": [],
+      "external_types": [],
+      "loop_sources": [
+        "result_array_by_value.found_loop src/lib.rs"
+      ]
+    },
+    {
+      "name": "plan-loop-descent",
+      "module": "Qual.PlanLoopDescent",
+      "start_from": [
+        "crate::plan_loop_descent"
+      ],
+      "expect": "translated",
+      "diagnostics": [],
+      "external_functions": [],
+      "external_types": [],
+      "loop_sources": [
+        "plan_loop_descent.step_loop src/lib.rs",
+        "plan_loop_descent.copied_loop src/lib.rs",
+        "plan_loop_descent.lowest_loop src/lib.rs",
+        "plan_loop_descent.above_loop src/lib.rs",
+        "plan_loop_descent.left_loop src/lib.rs",
+        "plan_loop_descent.removes_loop src/lib.rs"
+      ]
+    },
+    {
+      "name": "enum-in-two-parts",
+      "module": "Qual.EnumInTwoParts",
+      "start_from": [],
+      "parts": [
+        {
+          "module": "Qual.EnumInTwoParts.Objects",
+          "start_from": [
+            "crate::enum_in_two_parts::objects"
+          ]
+        },
+        {
+          "module": "Qual.EnumInTwoParts.Capabilities",
+          "start_from": [
+            "crate::enum_in_two_parts::capabilities"
+          ]
+        }
+      ],
+      "expect": "translated",
+      "diagnostics": [],
+      "external_functions": [],
+      "external_types": [],
+      "loop_sources": []
+    },
+    {
       "name": "queue-neighbours-in-copies",
       "module": "Qual.QueueNeighboursInCopies",
       "start_from": [
