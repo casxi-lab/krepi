@@ -1,5 +1,6 @@
-//! The revocation of the descendants of a capability: the pending transition,
-//! from which on the subtree is not used; its steps, in post-order and at
+//! The revocation of the descendants of a capability: the entries of its
+//! subtree; the pending transition, from which on the subtree is not used; its
+//! steps, in post-order and at
 //! most four removals each; the calls that go on after an interruption with
 //! nothing but the tables; a reservation in the subtree, without whose
 //! removal no call reports completion; a revocation that another takes over;
@@ -87,6 +88,70 @@ fn a_pending_revocation_ends_every_use_of_the_subtree() {
         assert!(bench.lookup(a, handle, kind, Rights::SEND).is_ok());
     }
     assert_eq!(bench.count(endpoint), Ok(4));
+}
+
+/// The subtree of a target holds its descendants of every depth in every
+/// table, a pending copy among them, and not the target itself, an ancestor, a
+/// sibling or another tree; a target that is none has no subtree, though the
+/// unused references of a path are none. A pending revocation leaves it as it
+/// is. The removal of the target or of an ancestor between leaves the entries
+/// below in it, and an entry that has been removed is in no subtree, nor is the
+/// next one of its slot, from another source.
+#[test]
+fn the_subtree_of_a_target_holds_its_live_descendants() {
+    let mut store = Store::new(RECORD);
+    let mut bench = Bench::new(&mut store, RECORD);
+    let ((a, _), (b, _)) = (bench.process(), bench.process());
+    let endpoint = bench.endpoint(a);
+    let kind = ObjectKind::Endpoint;
+    let above = bench.root(a, 0, kind, endpoint, ALL);
+    let target = bench.child(a, above, ALL, 1, 0);
+    let beside = bench.child(a, above, ALL, 2, 0);
+    let first = bench.child(a, target, ALL, 3, 0);
+    let second = bench.sent(a, first, ALL, (b, 0));
+    let third = bench.child(b, second, ALL, 1, 0);
+    let copied = bench.reservation(a, first, 1, TransferMode::Copy, (b, 2));
+    let other = bench.root(b, 3, kind, endpoint, ALL);
+    let [above_ref, target_ref, beside_ref, first_ref] =
+        [above, target, beside, first].map(|handle| reference(a, handle));
+    let [second_ref, third_ref, other_ref] =
+        [second, third, other].map(|handle| reference(b, handle));
+    let entries = [
+        above_ref, target_ref, beside_ref, first_ref, second_ref, third_ref, copied, other_ref,
+    ];
+    let holds = |bench: &Bench<'_>, target: EntryRef, expected: &[EntryRef]| {
+        for entry in entries {
+            let within = bench.tables.in_subtree(&bench.table, target, entry);
+            assert_eq!(within, expected.contains(&entry), "{target:?} {entry:?}");
+        }
+        let beyond = EntryRef {
+            process: u32::MAX,
+            ..entries[5]
+        };
+        for entry in [EntryRef::NONE, beyond] {
+            assert!(!bench.tables.in_subtree(&bench.table, target, entry));
+        }
+    };
+    holds(&bench, above_ref, &entries[1..7]);
+    holds(&bench, target_ref, &entries[3..7]);
+    holds(&bench, first_ref, &entries[4..7]);
+    holds(&bench, second_ref, &[third_ref]);
+    for none in [beside_ref, third_ref, copied, other_ref, EntryRef::NONE] {
+        holds(&bench, none, &[]);
+    }
+
+    bench.drop(b, second);
+    holds(&bench, second_ref, &[third_ref]);
+    holds(&bench, target_ref, &[first_ref, third_ref, copied]);
+    let again = reference(b, bench.sent(a, beside, ALL, (b, 0)));
+    assert_eq!((again.process, again.slot), (second_ref.process, 0));
+    assert!(!bench.tables.in_subtree(&bench.table, target_ref, again));
+    assert!(bench.tables.in_subtree(&bench.table, beside_ref, again));
+
+    bench.drop(a, target);
+    holds(&bench, target_ref, &[first_ref, third_ref, copied]);
+    assert_eq!(call(&mut bench, a, first), Again);
+    holds(&bench, first_ref, &[third_ref, copied]);
 }
 
 /// A transfer in progress defers completion: with a chain of eight below the
