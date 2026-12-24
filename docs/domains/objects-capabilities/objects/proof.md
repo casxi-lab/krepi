@@ -120,8 +120,8 @@ premise: it is a statement of the composed layer, which no entry reads.
 | Premise | Established by | Preserved by | Consumed by |
 | --- | --- | --- | --- |
 | The table keeps `ObjectTable.WellFormed`: capacities that passed checks 2 to 4, pool numbers that fit, each pool of exactly its capacity with counts that tally its slots, and the device directory | `ObjectTable::new` (`NewWellFormed`) | `commit` of a buffer whose copies fit (`CommitWellFormed`) | `CountsAddUp` and the properties of the table that take it; `WriteSet.Fits` states it of the table that a write-back gives. No refinement theorem takes it: `resolve` and `choose` compare a slot number with the capacity of its pool and with the length of its slice before they read the slot, `counts` reads only the counts of its pool, and `stage` copies an item as `resolve` reads a slot |
-| The buffer of the executing CPU keeps `WriteSet.WellFormed` and `WriteSet.Fits` over the table: at most $W$ distinct keys, each with a copy of its kind, whose write-back gives a well-formed table | The empty buffer, `len` 0, that the zeroed storage of the write-set buffers holds by its C layout, which the boot wiring zeroes and the adapter lends ([open obligations](contract.md#open-obligations)), and that `discard` and `commit` leave (`DiscardWellFormed`) | `stage`, `occupy` and `release` (`StageWellFormed`, `StageFits`, `OccupyWellFormed`, `OccupyFits`, `ReleaseWellFormed`, `ReleaseFits`) | `occupy` and `release`, whose changed copy is the one copy of its key and whose changed counts tally the slots of their pool, so they fit 64 bits; `commit`, which compares each slot with its slot in the table before the commit and whose write-back gives a well-formed table |
-| A buffer of the code holds at most $W$ keys: its `len` is at most $W$, and its first `len` keys and copies stand for the buffer of the specification (`WriteSetRepr`) | The empty buffer, `len` 0, that the zeroed storage of the write-set buffers holds by its C layout, which the boot wiring zeroes and the adapter lends ([open obligations](contract.md#open-obligations)) | `stage`, which adds a key only when `len` is less than $W$; `occupy` and `release`, which change only copies below `len`; `commit` and `discard`, which set `len` to 0; the private fields of `WriteSet`, which no other module writes ([guard 1](#compile-time-guards)) | `stage`, `occupy`, `release` and `commit`, which read the keys and copies below `len`, `stage` counting its room by `len` |
+| The buffer of the executing CPU keeps `WriteSet.WellFormed` and `WriteSet.Fits` over the table: at most $W$ distinct keys, each with a copy of its kind, whose write-back gives a well-formed table | The empty buffer, `len` 0, that the zeroed storage of the write-set buffers holds by its C layout, which the boot wiring zeroes ([open obligations](contract.md#open-obligations)) and the first composer of a write entry lends, and that `discard` and `commit` leave (`DiscardWellFormed`) | `stage`, `occupy` and `release` (`StageWellFormed`, `StageFits`, `OccupyWellFormed`, `OccupyFits`, `ReleaseWellFormed`, `ReleaseFits`) | `occupy` and `release`, whose changed copy is the one copy of its key and whose changed counts tally the slots of their pool, so they fit 64 bits; `commit`, which compares each slot with its slot in the table before the commit and whose write-back gives a well-formed table |
+| A buffer of the code holds at most $W$ keys: its `len` is at most $W$, and its first `len` keys and copies stand for the buffer of the specification (`WriteSetRepr`) | The empty buffer, `len` 0, that the zeroed storage of the write-set buffers holds by its C layout, which the boot wiring zeroes ([open obligations](contract.md#open-obligations)) and the first composer of a write entry lends | `stage`, which adds a key only when `len` is less than $W$; `occupy` and `release`, which change only copies below `len`; `commit` and `discard`, which set `len` to 0; the private fields of `WriteSet`, which no other module writes ([guard 1](#compile-time-guards)) | `stage`, `occupy`, `release` and `commit`, which read the keys and copies below `len`, `stage` counting its room by `len` |
 | The buffer is empty when an entry of the core starts, and the copies that it holds were staged from the table of the same transaction | `discard` and `commit`, which empty it in both outcomes; the composing entry, which stages its keys after its checks | The token of the state in the write set, held from the checks to the write-back ([write-set transactions](contract.md#write-set-transactions)) | `commit`, through `WriteSet.WellFormed` and `WriteSet.Fits` over the table that it takes, the table of the same transaction |
 | A quota record keeps `QuotaRecord.WithinLimits` | The record of 0 of `ObjectTable::new` and the starting state that `occupy` writes (`StartWithinLimits`) | `charge`, `credit`, `split`, `merge` and `start_root` (`ChargeWithinLimits` to `StartRootWithinLimits`) | `Kernel.RecordsWithinLimits` of the composed layer and the preservation statements, which take it of their records. No refinement theorem takes it: the entries compare a sum with a limit as the room that the limit leaves and check every result that could leave 64 bits |
 | A `Capacities` is one that `validate_capacities` gave | `validate_capacities` | The capacities are read-only after the checks | `allocations` (`Validated`), on whose capacities the pages of each allocation fit 64 bits. `root_limits` gives its limits for any capacities, and `ObjectTable::new` the table or the error of its specification |
@@ -146,7 +146,7 @@ each with a compile-fail case that the `subset` step runs
    functions of the premises build them: a `Capacities` only
    `validate_capacities`, a table only `ObjectTable::new`, a buffer no
    function of the module (the boot wiring zeroes its storage, which by its
-   C layout is then an empty buffer, and the adapter lends it), and a
+   C layout is then an empty buffer, and a composer lends it), and a
    record only the table and `occupy`; another module reads a record with
    `usage` and changes it only through the entries on the copies. The case
    for each type writes a struct literal of it in another module and
@@ -161,7 +161,7 @@ each with a compile-fail case that the `subset` step runs
    buffer of a CPU has a single owner that lends it by `&mut`
    ([state fields](contract.md#state-fields)), so a second buffer for a CPU
    or a copy of the table would let two write-backs diverge. With guard 1,
-   the buffer that an entry gets is the one that the adapter lends. The case
+   the buffer that an entry gets is the one that a composer lends. The case
    for each type derives `Clone` and expects `E0283`. A slot, the counts
    and a record are copied into the buffer by `stage` and may be `Copy`.
 3. **Fault injection in test builds alone.** The argument of `commit` that
@@ -176,10 +176,10 @@ each with a compile-fail case that the `subset` step runs
 The `subset` step also checks the module mechanically for `static mut`,
 interior mutability and `cfg` outside its allowlist
 ([rules 7 and 8](../../../conventions/provable-subset.md#8-no-interior-mutability)),
-so the per-CPU buffer comes in by `&mut` alone, and the contract places the
-lending of the buffer and the forming of the slices in adapters of the
-architecture and board crates, so the module has no `unsafe` code and no
-assembly ([extractability](contract.md#extractability)).
+so the per-CPU buffer comes in by `&mut` alone, and the contract leaves the
+lending of the buffer to the first composer of a write entry and the
+forming of the slices to the board crates, so the module has no `unsafe`
+code and no assembly ([extractability](contract.md#extractability)).
 
 ### Cluster and budget
 
@@ -212,9 +212,9 @@ The target relies on these rows of the
 Lean kernel and the three standard axioms; Mathlib and the Aeneas Lean
 library; Charon, the Rust nightly and Aeneas; and the compiler, which no
 proof covers. It relies on no assembly, `unsafe` code, atomics, IRQ path or
-hardware: the module has none. The zeroing of the storage, the lending of
-the buffer and the forming of the slices are adapters, open obligations,
-not trusted items ([unclosed dependencies](#unclosed-dependencies)).
+hardware: the module has none. The zeroing of the storage and the forming
+of the slices are adapters, open obligations, not trusted items
+([unclosed dependencies](#unclosed-dependencies)).
 
 The target adds no trusted item to the boundary:
 
@@ -251,12 +251,12 @@ The target adds no trusted item to the boundary:
 
 The target leaves open what the contract lists in
 [open obligations](contract.md#open-obligations): the adapter of the
-architecture crate that lends the write-set buffer of the executing CPU and
-the board's zeroing of the storage carved at boot and its forming of the
-slices of that storage. The boot wiring of the board crate, which runs
-check 1, `vm::check_config`, `validate_capacities` and check 6 in their
-order, computes the pages for other holders and carves the eight
-allocations from the page ownership table, is code of the board crate,
+architecture crate that finds the per-CPU record of the executing CPU and
+masks its interrupts, and the board's zeroing of the storage carved at boot
+and its forming of the slices of that storage. The boot wiring of the board
+crate, which runs check 1, `vm::check_config`, `validate_capacities` and
+check 6 in their order, computes the pages for other holders and carves the
+eight allocations from the page ownership table, is code of the board crate,
 with the forming of the slices; the proof of the boot and board assembly,
 the kernel boot and initialization code and the unsafe sites carries it by
 release 0.2. Its `unclosed` is empty: it proves every function that it

@@ -6,7 +6,7 @@
 //! Feature: krepi.kernel.ipc
 //!
 //! The rules are those of `docs/domains/ipc-waits/waits/contract.md`. The
-//! module holds the four entries that the module `ipc` (planned) composes:
+//! module holds the four entries that the module `ipc` composes:
 //! `begin`, `deliver`, `complete` and `source_ready`. Every wait is that of a
 //! call or of a receive. The other entries of the contract are planned, and
 //! with them the kinds of their waits, the direct links of a record, the
@@ -117,8 +117,6 @@ pub(crate) enum WaitKind {
 }
 
 /// The kind of a wait that `begin` begins.
-// The variants are given by the module ipc, which is planned.
-#[allow(dead_code)]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum IpcWait {
     /// A call.
@@ -138,8 +136,6 @@ enum Form {
 }
 
 /// The error of a refused delivery, with which a queued call ends.
-// The variants are given by the module ipc, which is planned.
-#[allow(dead_code)]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum DeliveryError {
     /// The object of the source of the transfer has been released.
@@ -149,8 +145,6 @@ pub(crate) enum DeliveryError {
 }
 
 /// The outcome with which `complete` ends a wait.
-// The variants are given by the module ipc, which is planned.
-#[allow(dead_code)]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Outcome {
     /// Success, with the values of the operation, 0 for each unused one.
@@ -312,8 +306,6 @@ const _: () = <WaitCopies as AmbiguousIfClone<_>>::CHECK;
 /// deadline table after every wait whose deadline is not later. It stages the
 /// thread slot and, with a deadline, the neighbours of the thread in the
 /// table, each a thread slot or the table.
-// Called by the module ipc, which is planned.
-#[allow(dead_code)]
 pub(crate) fn begin(
     waits: &Waits,
     copies: &mut WaitCopies,
@@ -354,8 +346,6 @@ pub(crate) fn begin(
 /// `thread`, whose wait no longer goes through the source of its transfer. It
 /// checks that the thread resolves and waits in a call (`InvalidState`), and
 /// stages the thread slot.
-// Called by the module ipc, which is planned.
-#[allow(dead_code)]
 pub(crate) fn deliver(
     waits: &Waits,
     copies: &mut WaitCopies,
@@ -379,8 +369,6 @@ pub(crate) fn deliver(
 /// becomes the pause. For a wait that has ended or has another generation it
 /// changes and stages nothing and gives none. The module `ipc` takes a queued
 /// call out of the queue of its endpoint. It stages the items of `begin`.
-// Called by the module ipc, which is planned.
-#[allow(dead_code)]
 pub(crate) fn complete(
     waits: &Waits,
     copies: &mut WaitCopies,
@@ -408,8 +396,6 @@ pub(crate) fn complete(
 /// only check, and gives the thread whose wait on its wait set the call
 /// completes: none, and it stages nothing, while no wait set exists. The
 /// arguments that it does not read are those that the contract gives it.
-// Called by the module ipc, which is planned.
-#[allow(dead_code)]
 pub(crate) fn source_ready(
     _waits: &Waits,
     _copies: &mut WaitCopies,

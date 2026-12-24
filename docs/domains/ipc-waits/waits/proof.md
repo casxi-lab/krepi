@@ -328,8 +328,8 @@ reaches. The code of the page is safe Rust without assembly or MMIO. Its
 that it reaches. The adapter that finds the per-CPU record of the executing
 CPU and masks its interrupts is a row of the open obligations of the
 [objects](../../objects-capabilities/objects/contract.md#open-obligations)
-contract; the write-set buffer in that record comes to the entries as an
-argument, which the first composer of a write entry lends.
+contract; the write-set buffer, which is not in that record, comes to the
+entries as an argument, which the first composer of a write entry lends.
 
 What the entries give to the scheduler, the thread to make ready or to
 block, is a value, so no function of the scheduler is reached. The state of

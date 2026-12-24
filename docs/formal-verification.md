@@ -25,9 +25,8 @@ The registries `verification/targets.json`, `verification/models.json` and
 device-tree, page-tables, objects, context, budget-ledger, capabilities, ipc
 and waits components, with their statements, all proved. The last three each
 have a planned target, `capabilities`, `ipc` and `waits`: the code of the
-first exists, its target extracts it and planned statements state its
-refinement, and the roots of `ipc` and 13 of the 17 roots of `waits` do not
-exist yet
+first two exists and their targets extract it, planned statements state the
+refinement of the first, and 13 of the 17 roots of `waits` do not exist yet
 ([specifications](#specifications)). The planned target
 `address-space` extracts the code of the address-space component, which
 has no specification yet. Five formal targets, `fdt`, `page-tables`,
@@ -5090,9 +5089,11 @@ packed into the words of its storage (`record-in-words`) and the calls of a
 method for the places of a plan, written out in place of a loop, with the
 result of each passed to the next (`chained-plan-steps`), and those of the
 waits and IPC components: a table that a function holds by `&mut` and
-lends by `&` in its branches and its loop (`mut-table-lent-shared`), and a
+lends by `&` in its branches and its loop (`mut-table-lent-shared`), a
 walk of links that lends such a table in each turn
-(`link-walk-with-mut-table`).
+(`link-walk-with-mut-table`), and entries of three components called in one
+write set, with a loop that ends the write set of each turn
+(`components-in-one-write-set`).
 Some constructs that the prototype used, such as `Iterator::any` and
 `flatten`, do not translate into code that a proof can rely on; the
 [provable Rust subset](conventions/provable-subset.md) lists them with the

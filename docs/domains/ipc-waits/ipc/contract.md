@@ -30,16 +30,16 @@ with its evidence, is in the [requirements](requirements.md). The
 - **Endpoint.** An object of the endpoint pool of the
   [objects](../../objects-capabilities/objects/contract.md#object-kinds-and-pools)
   component, which the creation component creates for a holder of the
-  creation right and which its creator owns. Its slot holds the fields of
-  [Endpoint queues](#endpoint-queues).
+  creation right and which its creator owns. This page keeps for its slot
+  the fields of [Endpoint queues](#endpoint-queues).
 - **Bound thread.** The receive thread of an endpoint: the thread whose
   reference the creation of the endpoint binds to it, and which alone
   receives from it ([Calls and receives](#calls-and-receives)).
 - **Caller and receiver.** The caller is the thread that makes a call. The
   receiver of a call is the bound thread of its endpoint, also called the
   server while it serves the call.
-- **Message.** `ipc::MESSAGE_WORDS` (planned) = 2 words of 64 bits, which a
-  call carries to its receiver and a reply back to the caller.
+- **Message.** `ipc::MESSAGE_WORDS` = 2 words of 64 bits, which a call
+  carries to its receiver and a reply back to the caller.
 - **Call.** The call of a caller from its `call` to its end. It is
   **queued** while it waits in the queue of its endpoint, **delivered** from
   the transition that gives it to the receiver until it ends, and **ended**
@@ -55,10 +55,10 @@ with its evidence, is in the [requirements](requirements.md). The
   of a refused delivery; a receive by a delivery, or by `Timeout`,
   `Cancelled`, `Revoked` or `PeerClosed`. An outcome is a result of an
   operation that was accepted, not an error ([Errors](#errors)).
-- **Reply record.** `ipc::ReplyRecord` (planned): the record of this page
-  in the slot of every thread, with the generation of its replies, the
-  state of its call and the parts of a queued call that its delivery needs
-  ([Replies](#replies)).
+- **Reply record.** `ipc::ReplyRecord`: the record of this page for every
+  thread, by the number of its thread slot, with the generation of its
+  replies, the state of its call and the parts of a queued call that its
+  delivery needs ([Replies](#replies)).
 - **Reply capability.** The capability of the kind reply that a delivery
   installs in the receiver's table: it holds REPLY alone, its object is the
   reference of the caller and its badge the generation of the caller's
@@ -98,44 +98,46 @@ with its evidence, is in the [requirements](requirements.md). The
 
 ## Entry points
 
-The entries of the core are in the module `ipc` of `krepi-kernel`
-(planned). Three of them are operations of the ABI inventory, in its
-production range: `call`, `receive` and `reply` (planned). Their operation
-numbers, the registers of their arguments and results, and the numeric
-values of their errors and of the statuses of their outcomes belong to the
-inventory; this page names the arguments and the results. The other entries
-are called by the composers.
+The entries of the core are in the module `ipc` of `krepi-kernel`. Three of
+them are operations of the ABI inventory, in its production range: `call`,
+`receive` and `reply` (planned). Their operation numbers, the registers of
+their arguments and results, and the numeric values of their errors and of
+the statuses of their outcomes belong to the inventory; this page names the
+arguments and the results. The other entries are called by the composers,
+all of which are planned.
 
 | Entry point | Kind | Called by | ABI operation | Rules |
 | --- | --- | --- | --- | --- |
-| `ipc::init_endpoint` (planned) | Write entry on the copies of a write set, host-testable | `creation` (planned), in the write set that occupies the slot of a new endpoint, with the reference of the thread that the creator's capability to a thread with CONTROL names | None | [Endpoint queues](#endpoint-queues), [Calls and receives](#calls-and-receives) |
-| `ipc::call` (planned) | Write entry on the copies of a write set, host-testable | [`dispatch`](../../runtime-sdk/dispatch/contract.md#operations), for the operation `call` (planned), with whether the endpoint is served | `call` | [Calls and receives](#calls-and-receives), [Badges and sender identity](#badges-and-sender-identity), [Capability transfer](#capability-transfer), [Budget lending](#budget-lending) |
-| `ipc::receive` (planned) | Write entry on the copies of a write set, host-testable | [`dispatch`](../../runtime-sdk/dispatch/contract.md#operations), for the operation `receive` (planned), with whether the endpoint is served | `receive` | [Calls and receives](#calls-and-receives), [Replies](#replies), [Capability transfer](#capability-transfer), [Budget lending](#budget-lending) |
-| `ipc::reply` (planned) | Write entry on the copies of a write set, host-testable | [`dispatch`](../../runtime-sdk/dispatch/contract.md#operations), for the operation `reply` (planned) | `reply` | [Replies](#replies), [Budget lending](#budget-lending), [Settlement of a call](#settlement-of-a-call) |
-| `ipc::settle` (planned) | Write entry on the copies of a write set, host-testable | [`dispatch`](../../runtime-sdk/dispatch/contract.md#operations) (planned): for a call or a receive whose deadline has passed, which `waits::first_deadline` gives, before the operation of the transition, and in the pending transition of a revocation, for a call or a receive that waits through its subtree, which `waits::revoked` names; `lifecycle` (planned): for the call or the receive of a thread that a forced kill ends | None | [Settlement of a call](#settlement-of-a-call) |
-| `ipc::reply_deleted` (planned) | Write entry on the copies of a write set, host-testable | [`dispatch`](../../runtime-sdk/dispatch/contract.md#operations), for the operation `close` of a reply capability (planned), with `Tables::close`; `lifecycle` (planned), for a reply capability that a step of the teardown of a table deletes, with `Tables::teardown_step` | None | [Replies](#replies), [Release and peer closure](#release-and-peer-closure) |
-| `ipc::drain_step` (planned) | Write entry, one settlement for each write set, host-testable | `lifecycle` (planned), in the steps of the destruction of the owner of an endpoint, before the release of its slot and `waits::drain`, and in the steps of the destruction of the process of its bound thread | None | [Release and peer closure](#release-and-peer-closure) |
-| `ipc::check_receiver` (planned) | Read entry, host-testable | [`dispatch`](../../runtime-sdk/dispatch/contract.md#operations), for the operation `wait_set_add` (planned) of the waits component with an endpoint as its source, after `waits::check_source` and before `waits::wait_set_add` | None | [Calls and receives](#calls-and-receives) |
-| `ipc::has_call` (planned) | Read entry, host-testable | [`dispatch`](../../runtime-sdk/dispatch/contract.md#operations), for the operation `wait_set_wait` (planned) of the waits component, once for each endpoint that `waits::sources` gives, before `waits::wait_set_wait` | None | [Endpoint queues](#endpoint-queues) |
+| `ipc::init_endpoint` | Write entry on the copies of a write set, host-testable | `creation` (planned), in the write set that occupies the slot of a new endpoint, with the reference of the thread that the creator's capability to a thread with CONTROL names | None | [Endpoint queues](#endpoint-queues), [Calls and receives](#calls-and-receives) |
+| `ipc::call` | Write entry on the copies of a write set, host-testable | [`dispatch`](../../runtime-sdk/dispatch/contract.md#operations), for the operation `call` (planned), with whether the endpoint is served | `call` | [Calls and receives](#calls-and-receives), [Badges and sender identity](#badges-and-sender-identity), [Capability transfer](#capability-transfer), [Budget lending](#budget-lending) |
+| `ipc::receive` | Write entry on the copies of a write set, host-testable | [`dispatch`](../../runtime-sdk/dispatch/contract.md#operations), for the operation `receive` (planned), with whether the endpoint is served | `receive` | [Calls and receives](#calls-and-receives), [Replies](#replies), [Capability transfer](#capability-transfer), [Budget lending](#budget-lending) |
+| `ipc::reply` | Write entry on the copies of a write set, host-testable | [`dispatch`](../../runtime-sdk/dispatch/contract.md#operations), for the operation `reply` (planned) | `reply` | [Replies](#replies), [Budget lending](#budget-lending), [Settlement of a call](#settlement-of-a-call) |
+| `ipc::settle` | Write entry on the copies of a write set, host-testable | [`dispatch`](../../runtime-sdk/dispatch/contract.md#operations) (planned): for a call or a receive whose deadline has passed, which `waits::first_deadline` gives, before the operation of the transition, and in the pending transition of a revocation, for a call or a receive that waits through its subtree, which `waits::revoked` names; `lifecycle` (planned): for the call or the receive of a thread that a forced kill ends | None | [Settlement of a call](#settlement-of-a-call) |
+| `ipc::reply_deleted` | Write entry on the copies of a write set, host-testable | [`dispatch`](../../runtime-sdk/dispatch/contract.md#operations), for the operation `close` of a reply capability (planned), with `Tables::close`; `lifecycle` (planned), for a reply capability that a step of the teardown of a table deletes, with `Tables::teardown_step` | None | [Replies](#replies), [Release and peer closure](#release-and-peer-closure) |
+| `ipc::drain_step` | Write entry, one settlement for each write set, host-testable | `lifecycle` (planned), in the steps of the destruction of the owner of an endpoint, before the release of its slot and `waits::drain`, and in the steps of the destruction of the process of its bound thread | None | [Release and peer closure](#release-and-peer-closure) |
+| `ipc::check_receiver` | Read entry, host-testable | [`dispatch`](../../runtime-sdk/dispatch/contract.md#operations), for the operation `wait_set_add` (planned) of the waits component with an endpoint as its source, after `waits::check_source` and before `waits::wait_set_add` | None | [Calls and receives](#calls-and-receives) |
+| `ipc::has_call` | Read entry, host-testable | [`dispatch`](../../runtime-sdk/dispatch/contract.md#operations), for the operation `wait_set_wait` (planned) of the waits component, once for each endpoint that `waits::sources` gives, before `waits::wait_set_wait` | None | [Endpoint queues](#endpoint-queues) |
 
 ## Extractability
 
-The module `ipc` of the core (planned), below `kernel/src/` (planned),
-follows the [provable Rust subset](../../../conventions/provable-subset.md):
-the fields of endpoints and reply records, calls, receives and replies, the
-walk of the call graph, badges, the composition of transfers, the times of
-loans, settlement and drains. Its items are `pub(crate)`: the architecture
-crate and the board crates call no entry of this page
+The module `ipc` of the core, in `kernel/src/ipc.rs` and the files below
+`kernel/src/ipc`, follows the
+[provable Rust subset](../../../conventions/provable-subset.md): the fields
+of endpoints and reply records, calls, receives and replies, the walk of
+the call graph, badges, the composition of transfers, the times of loans,
+settlement and drains. Its items are `pub(crate)`: the architecture crate
+and the board crates call no entry of this page
 ([provable core](../../../architecture.md#the-provable-core)). The module is
 in layer 6 of the
 [module order](../../../architecture.md#module-order-in-the-core): it
 refers to the modules `objects`, for references, resolution and write sets,
+`context`, for the saved contexts that take the results of a wait,
 `capabilities`, for lookups, installation, transfer and close, `ledger`,
 for loans, `waits`, for the wait records of calls and receives through
 `waits::begin`, `waits::deliver` and `waits::complete` and for
-`waits::source_ready`, `scheduler`, which its contract puts in layer 5, for
-blocking and readiness, and to the kernel root; and to no module above it,
-such as `lifecycle`, `creation` and `dispatch`. The module `waits` does not
+`waits::source_ready`, and `scheduler`, which its contract puts in layer 5,
+for blocking and readiness; and to no module above it, such as
+`lifecycle`, `creation` and `dispatch`. The module `waits` does not
 refer to it: whether an endpoint has a queued call and whether a thread is
 its bound thread reach the waits component through `dispatch`, which reads
 them with `has_call` and `check_receiver`, and the bound thread of an
@@ -144,29 +146,92 @@ lifecycle component pass it. Whether an endpoint is served is a state of
 the lifecycle component, in layer 7, which the composer passes as a
 value.
 
-Its write entries receive the one kernel root by `&mut`
-([rule 3](../../../conventions/provable-subset.md#3-flat-relations-and-one-kernel-root)),
-and the write-set buffer, the scheduler record and the budget ledger of the
-executing CPU by explicit `&mut` arguments
-([rule 8](../../../conventions/provable-subset.md#8-no-interior-mutability)).
+The core has no kernel root yet, so the entries take the state that they
+read and write as arguments of their own in place of the one kernel root by
+`&mut` of
+[rule 3](../../../conventions/provable-subset.md#3-flat-relations-and-one-kernel-root).
+A write entry takes the state of this page as the last write-back left it,
+`Ipc`, by `&` and the copies of the write set in progress, `IpcCopies`, by
+`&mut`; the wait records and their copies in the same way; the capability
+tables, the object table and the write-set buffer by `&mut`; and the
+scheduler record and the budget ledger of the executing CPU by `&mut`
+([rule 8](../../../conventions/provable-subset.md#8-no-interior-mutability));
+each entry only those that its rules need. A read entry takes `Ipc`, the
+copies and the object table by `&`. An entry changes nothing in the object
+table but by a write-back: it takes it by `&mut` because it branches while
+it lends the table, which the pinned tools reject in a function that takes
+it by `&`.
+
+`Ipc` holds the fields of the endpoints and the reply records. They are not
+fields of the slots, which belong to the objects component: they are two
+tables by slot number, each record with the reference of the endpoint or of
+the thread that it describes, so that a record of another generation of the
+slot reads as cleared, or as that of a new thread, and the release of a slot
+has nothing to clear. Each table holds `RECORDS` = 256 records: a slot at or
+beyond it reads as cleared and a write there changes nothing, so that the
+endpoint pool and the thread pool have at most `RECORDS` slots is a premise
+of the composition, as it is for the
+[wait records](../waits/contract.md#extractability). Where this page speaks
+of the slot of an endpoint or of a thread as an item with its fields, the
+fields are those of the record of that slot, and an entry stages the key of
+the slot for them, so that the buffer counts the items of
+[Check and execute](#check-and-execute).
+
+A write entry changes the copies, and every read goes through them. A
+composer ends its write set with `IpcCopies::finish`, which is no entry.
+When every entry of the write set has passed, `finish` commits the buffer
+and then writes back the counts of the capability tables and the copies of
+the ledger, of the scheduler record, of this page and of the wait records;
+and it writes the results of the wait that the write set completed into the
+saved context of its thread, with `Completion::write` of the
+[waits](../waits/contract.md#extractability) component. When one has failed,
+or the commit fails at a fault-injection point, it discards all of them. A
+write set within $W$ items and with at most one completion is a premise of
+the composition.
+
+`receive` ends each queued call whose delivery it refuses in a write set of
+its own ([Settlement of a call](#settlement-of-a-call)), which it writes
+back itself in the same way, with the results of the caller. So it takes
+`Ipc` and the wait records by `&mut`, and also the audit counters of the
+CPU, the saved contexts by the number of the thread slot, the bounds of the
+EL0 window and `Codes`, the codes of the outcomes for `x0`, whose numbers
+belong to the ABI inventory; and that the buffer and the copies are empty
+when it begins is a premise of the composition.
+
+`call`, `receive` and `reply` take the running thread with its process as
+one `Party`, which the composer passes, and give `Returned`: the results of
+an operation that ends at once, or that its thread blocks. The reply record
+of a thread that waits in a receive keeps its party with its two slots, so a
+delivery finds the table that takes the capabilities. The errors are the
+enumeration `IpcError`, whose variants are the names of [Errors](#errors),
+with `SlotGenerationExhausted` and `WaitGenerationExhausted` for the two
+errors `GenerationExhausted`, and one for each component whose entry can
+give an error in the write phase, which carries that error as it is.
+
 The module defines no callback: the destruction of a process, the expiry of
 a deadline and the steps of a revocation are composed by `lifecycle` and
 `dispatch`, and each entry of this page gives only the checks and the
-writes of its own part. The module has no adapter of its own: the adapters
-that lend the per-CPU state are rows of the open obligations of the
+writes of its own part. The only per-CPU state of the module is the copies,
+which the holder of the write-set buffer lends with it, so the module has no
+adapter of its own: the adapters that lend the other per-CPU state are rows
+of the open obligations of the
 [objects](../../objects-capabilities/objects/contract.md#open-obligations),
 [budget-ledger](../../scheduling/budget-ledger/contract.md#open-obligations)
 and [scheduler](../../scheduling/scheduler/contract.md#open-obligations)
-contracts. The contract is written before its code, so this section lists
-no source paths; the change that adds the module writes its `paths` block
-here.
+contracts. The source paths of the module:
+
+```paths
+kernel/src/ipc.rs
+kernel/src/ipc
+```
 
 ## Endpoint queues
 
-The slot of an endpoint holds these fields of this page. It keeps no
-queue of waiters of wait sets: only its bound thread can register it, and
-the [waits](../waits/contract.md#wait-sets) component completes that
-thread with `waits::source_ready`.
+Each endpoint has these fields of this page, by the number of its slot
+([Extractability](#extractability)). None is a queue of waiters of wait
+sets: only the bound thread can register the endpoint, and the
+[waits](../waits/contract.md#wait-sets) component completes that thread
+with `waits::source_ready`.
 
 | Field | Content | Written by |
 | --- | --- | --- |
@@ -344,9 +409,9 @@ Then it:
    source from its entries, and a call delivered at once begins its wait
    without it;
 5. gives R its results: when R waits in a receive, by `waits::complete` of
-   its wait record, which writes them into its saved context with
-   `Context::set_return_registers`, and `scheduler::enqueue` of R; at a
-   receive, as the results of its return.
+   its wait record, whose results the composer writes into the saved context
+   of R with the write-back ([Extractability](#extractability)), and
+   `scheduler::enqueue` of R; at a receive, as the results of its return.
 
 The checks of a delivery made by a receive can fail only for a source of a
 transfer whose object has been released since the call
@@ -489,8 +554,8 @@ The reply record of a thread has these fields:
   equals the badge of the capability (`ReplyGone`). It then ends the call
   with the reply, in one write set: it withdraws the loan of the replier
   ([Budget lending](#budget-lending)), ends the caller's wait with
-  `waits::complete`, which writes its results with the two words, raises
-  the generation by 1, deletes the reply capability with `Tables::close`,
+  `waits::complete`, whose results hold the two words, raises the
+  generation by 1, deletes the reply capability with `Tables::close`,
   and then makes the caller ready with `scheduler::enqueue`.
 - **Once.** The reply deletes its capability, so a second use of its handle
   fails in the lookup (`NoCapability`, or `StaleHandle` once the slot holds
@@ -517,10 +582,10 @@ The reply record of a thread has these fields:
   delivery would have no next generation; a thread retires its replies as
   a slot of a table retires, and the generation never wraps.
 - **Reuse of a thread slot.** The reply record belongs to the slot of the
-  thread and is cleared when the slot is released; a new thread in the
-  slot starts at generation 1. A reply capability of the earlier thread
-  names its reference, which is no longer live, so its lookup fails with
-  `StaleReference`, whatever its generation.
+  thread, and nothing of it is left after the release of the slot: a new
+  thread in the slot starts at generation 1, without a call. A reply
+  capability of the earlier thread names its reference, which is no longer
+  live, so its lookup fails with `StaleReference`, whatever its generation.
 - **One live reply capability in a table.** A thread serves at most one
   call ([Budget lending](#budget-lending)) and a process has one thread, so
   the table of a process holds at most one live reply capability; every
@@ -765,9 +830,12 @@ does not wait in a receive.
   caller's generation and clears the `serving` of the receiver; of a
   receive, it clears the receiver of the endpoint. Each ends the wait
   record with `waits::complete`, which takes the thread out of the deadline
-  table, writes the results into its saved context except for `Cancelled`,
-  and records the pause for `Revoked`; then, except for `Cancelled` and
-  `Revoked`, the settlement calls `scheduler::enqueue` for the thread.
+  table, keeps the results, none for `Cancelled`, and records the pause for
+  `Revoked`; then, except for `Cancelled` and `Revoked`, the settlement
+  calls `scheduler::enqueue` for the thread. The composer writes the results
+  into the saved context of the thread with the write-back, and for a queued
+  call whose delivery a receive refuses, the receive does
+  ([Extractability](#extractability)).
 - **One result.** Only the first completion of a wait takes effect: a later
   settlement, reply, deletion of the reply capability or drain finds no live
   call or waiting receive and changes nothing of it.
@@ -910,7 +978,7 @@ own. Here:
 | `InvalidState` | Replaced: a receive by a thread that serves a call is `ReplyPending`; a call or a receive by a thread that already waits does not arise, since only a running thread makes one; a call on an endpoint that the prototype closed, or whose bound thread is dead, ends with `PeerClosed`, since the endpoint is not served, and a released endpoint fails its lookup with `StaleReference`; a cancellation of an ended call is a kill that finds no wait |
 | `InvalidDeadline` | Not applicable: every 64-bit deadline is valid, and 0 is none |
 | `ClockReversed` | Not applicable: the time does not decrease within a boot, a premise that no entry checks |
-| `Capacity` | Not applicable: there is no registry; a call or a receive uses the records embedded in its thread and the queue of its endpoint, which have no capacity of their own |
+| `Capacity` | Not applicable: there is no registry; a call or a receive uses the records of its thread and the queue of its endpoint, which have no capacity of their own |
 | `TokenExhausted` | Replaced by `ReplyExhausted`: the generation of a thread's reply record at its limit; there is no global token |
 | `SelfCall` | Kept, for a call to an endpoint whose bound thread is the caller |
 | `Cycle` | Kept, for a call whose edge would close a cycle along queued and delivered calls |
@@ -931,16 +999,16 @@ Every write entry of this page makes all its checks, the lookups of its
 handles and the walk of the call graph among them, before its first write,
 and then changes only the copies in the write set of its caller
 ([write sets](../../objects-capabilities/objects/contract.md#write-set-transactions)).
-The items of this page are thread slots, which hold the reply records, and
-endpoint slots, each keyed by its pool and slot; the entries that it
-composes add theirs. The write phase of every entry allows only
-`WriteSetFull` of `stage`, which the write sets below never reach, and the
-fault-injection points of test builds (`InjectedFault`), each of which
-discards the buffer and leaves the state from before the entry. A
-settlement that a composer makes before the operation of a transition or
-between its parts, by `settle`, and the end of a queued call by a delivery
-that a receive refuses, takes no fault-injection point, so no part of a
-transition fails after an earlier part has committed.
+The items of this page are thread slots, for the reply records, and
+endpoint slots, for the fields of endpoints, each keyed by its pool and
+slot; the entries that it composes add theirs. The write phase of every
+entry allows only `WriteSetFull` of `stage`, which the write sets below
+never reach, and the fault-injection points of test builds
+(`InjectedFault`), each of which discards the buffer and leaves the state
+from before the entry. A settlement that a composer makes before the
+operation of a transition or between its parts, by `settle`, and the end of
+a queued call by a delivery that a receive refuses, takes no fault-injection
+point, so no part of a transition fails after an earlier part has committed.
 
 | Entry | Checks before the first write | Write set | Items |
 | --- | --- | --- | ---: |
@@ -1091,10 +1159,11 @@ The component leaves no other choice open, and its
 
 | Field | Class | Lock or owner | Linearization point | Publication |
 | --- | --- | --- | --- | --- |
-| The `bound` of each endpoint, in its slot | Shared, read-only after the creation of the endpoint | The token of the endpoint, which the creation holds in the write set that occupies its slot; with one CPU, the executing CPU | The write-back of that write set | Under the token, by the release of the lock that provides it once CPUs share it |
+| The `bound` of each endpoint, by the number of its slot | Shared, read-only after the creation of the endpoint | The token of the endpoint, which the creation holds in the write set that occupies its slot; with one CPU, the executing CPU | The write-back of that write set | Under the token, by the release of the lock that provides it once CPUs share it |
 | The queue, `first` and `last`, and the `receiver` of each endpoint | Shared | The token of the endpoint, which every call, receive, settlement and drain step on it holds | The release of the token after the write-back of the write set that changes them | Under the token |
-| The `generation`, `call`, `badge`, `words`, `transfer` and `slots` of the reply record of each thread, in its slot | Per-thread | The CPU that runs the thread; while the thread waits in a call or a receive, the token of the endpoint of its wait, which every access to the record holds | The write-back of the write set that changes them, under the token of their owner | At the handover from the running thread to its wait, by the release of the token of the endpoint after the write-back that blocks it, and back by the release of that token after the write-back that ends the wait |
+| The `generation`, `call`, `badge`, `words`, `transfer` and `slots` of the reply record of each thread, by the number of its slot | Per-thread | The CPU that runs the thread; while the thread waits in a call or a receive, the token of the endpoint of its wait, which every access to the record holds | The write-back of the write set that changes them, under the token of their owner | At the handover from the running thread to its wait, by the release of the token of the endpoint after the write-back that blocks it, and back by the release of that token after the write-back that ends the wait |
 | The `serving` of the reply record of each thread | Shared | The token of the thread slot of the server, which the delivery that sets it and the end of the call that clears it hold, with the token of the endpoint of the call | The release of the tokens after the write-back | Under the token |
+| The copies of the endpoint fields and of the reply records for the write set in progress | Per-CPU | Its CPU, which lends them by `&mut` with its write-set buffer to the entry that runs | The write of the entry, on its CPU | `none`: its single owner never changes |
 
 The wait records of the threads, with their queue links, deadlines and
 pauses, the deadline table and the registrations of wait sets are fields
@@ -1113,7 +1182,7 @@ kernel classify them; no lock order is stated here.
 
 ## Testing obligations
 
-- The host tests of the module `ipc` (planned) replay every vector of
+- The host tests of the module `ipc` are to replay every vector of
   [Legacy test vectors](#legacy-test-vectors) whose entry is on this page,
   with its expected output, and the parts of the vectors of the
   [waits contract](../waits/contract.md#legacy-test-vectors) whose entry is
@@ -1201,14 +1270,25 @@ kernel classify them; no lock order is stated here.
 The module `ipc` has no `unsafe` code, no assembly and no MMIO, and its
 entries are those that the [specification](specification.md) of the
 component covers and the planned target `ipc` of its
-[proof path](proof.md) is to prove. An entry that a later contract
-adds to this component beyond the entries of this page is an open
-obligation of the contract that adds it, carried by the proof of object
-lifetimes, waits and sequential composition, by release 0.2. The code of
-this page adds no obligation, so the table has no row.
+[proof path](proof.md) is to prove, so they have no rows of their own: the
+rows of the two paths of the module cover them and the functions that they
+reach until the refinement proof of the target proves them. The functions
+that no entry reaches have rows of their own, carried by the composition:
+`IpcCopies::finish`, with which a composer ends its write set, the function
+`discard` of `transaction.rs`, which only `finish` calls, and the two
+constructors. An entry that a later contract adds to this component beyond
+the entries of this page is an open obligation of the contract that adds
+it, carried by the proof of object lifetimes, waits and sequential
+composition, by release 0.2.
 
 | Obligation | Kind | Verified state | Carrier | Stage |
 | --- | --- | --- | --- | --- |
+| `kernel/src/ipc.rs` | `code` | - | The refinement proof of the target ipc | `0.1` |
+| `kernel/src/ipc` | `code` | - | The refinement proof of the target ipc | `0.1` |
+| `kernel/src/ipc/copies.rs#Ipc::new` | `code` | - | The proof of object lifetimes, waits and sequential composition | `0.2` |
+| `kernel/src/ipc/copies.rs#IpcCopies::new` | `code` | - | The proof of object lifetimes, waits and sequential composition | `0.2` |
+| `kernel/src/ipc/transaction.rs#IpcCopies::finish` | `code` | - | The proof of object lifetimes, waits and sequential composition | `0.2` |
+| `kernel/src/ipc/transaction.rs#discard` | `code` | - | The proof of object lifetimes, waits and sequential composition | `0.2` |
 
 ## Legacy test vectors
 
@@ -1482,7 +1562,7 @@ destruction of its owner O here.
     closure operation, its strong references and its outbox are not taken;
   - `docs/features/kernel/ipc.md`, lines 172 to 184: the composition of IPC
     with the shared waits; its aggregate registry and control admission are
-    the waits component's records embedded in threads here;
+    the waits component's record of each thread here;
   - `docs/features/kernel/capability-transfer.md`, lines 64 to 116: the
     message side of a transfer, copy and move, the source hidden until the
     commit, the capability visible with the message, and the transfer that

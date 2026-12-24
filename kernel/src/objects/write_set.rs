@@ -36,9 +36,6 @@ impl WriteSet {
     /// slot over an allocated one, and empties the buffer. At an armed
     /// fault-injection point of a test build it writes nothing, empties the
     /// buffer and gives `InjectedFault`; [`FaultPoint::NONE`] never fails.
-    // Called by the entries of the core that change more than one item,
-    // which are planned.
-    #[allow(dead_code)]
     pub(crate) fn commit(
         &mut self,
         table: &mut ObjectTable<'_>,
@@ -55,9 +52,6 @@ impl WriteSet {
     }
 
     /// `discard()`: empties the buffer without a write.
-    // Called by the entries of the core that change more than one item,
-    // which are planned.
-    #[allow(dead_code)]
     pub(crate) fn discard(&mut self) {
         self.len = 0;
     }

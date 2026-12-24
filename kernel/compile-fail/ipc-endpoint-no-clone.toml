@@ -1,0 +1,7 @@
+# The fields of an endpoint are neither `Clone` nor `Copy`: once
+# `EndpointRecord` derives `Clone`, the assertion of rule 6 on it is ambiguous
+# and the module does not compile, so no two queues of one endpoint diverge.
+file = "kernel/src/ipc.rs"
+find = "pub(crate) struct EndpointRecord {"
+replace = "#[derive(Clone)]\npub(crate) struct EndpointRecord {"
+error = "E0283"

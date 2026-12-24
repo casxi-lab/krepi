@@ -200,9 +200,11 @@ checked by a host test
   ([rule 6](../../../conventions/provable-subset.md#6-compile-time-guards)).
   The write entries receive the one kernel root by `&mut`
   ([rule 3](../../../conventions/provable-subset.md#3-flat-relations-and-one-kernel-root))
-  and the per-CPU record of the executing CPU, with its write-set buffer,
-  scheduler record and budget ledger, by an explicit `&mut` argument
-  ([rule 8](../../../conventions/provable-subset.md#8-no-interior-mutability)).
+  and the per-CPU record of the executing CPU, with its scheduler record and
+  budget ledger, by an explicit `&mut` argument
+  ([rule 8](../../../conventions/provable-subset.md#8-no-interior-mutability));
+  the write-set buffer is not in that record
+  ([objects](../../objects-capabilities/objects/contract.md#extractability)).
 - **No hardware action.** Neither module touches a register, writes a
   frame or defines a callback for a hardware action. The dispatch gives
   each plan to `el0_dispatch` as the result of `entry` or `resume`, and

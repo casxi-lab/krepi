@@ -141,8 +141,6 @@ impl Completion {
     /// form of the wait and with the bounds of the EL0 window. When `validate`
     /// refuses the context it writes no register: the refusal is no error of
     /// the completion, which has taken effect.
-    // Called by the composers of the write entries, which are planned.
-    #[allow(dead_code)]
     pub(crate) fn write(self, context: &mut Context, bounds: &Bounds, code: u64) {
         let v = match self.outcome {
             Outcome::Success(values) => values,

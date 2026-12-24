@@ -257,9 +257,9 @@ The target relies on these rows of the
 Lean kernel and the three standard axioms; Mathlib and the Aeneas Lean
 library; Charon, the Rust nightly and Aeneas; and the compiler, which no
 proof covers. It relies on no assembly, `unsafe` code, atomics, IRQ path or
-hardware: the module has none. The write-set buffer of the executing CPU
-and the storage of the tables come from the objects component and the
-board, open obligations, not trusted items
+hardware: the module has none. The storage of the tables comes from the
+board, an open obligation, and the write-set buffer from the first composer
+of a write entry, which lends it; neither is a trusted item
 ([unclosed dependencies](#unclosed-dependencies)).
 
 The target is to add no item to the boundary:
@@ -294,9 +294,8 @@ The target is to add no item to the boundary:
 ## Unclosed dependencies
 
 The target leaves open what the contract lists in
-[open obligations](contract.md#open-obligations): the write-set buffer that
-the adapter of the objects component lends and the storage of the tables
-that the board's forming of slices gives, rows of the
+[open obligations](contract.md#open-obligations): the storage of the tables
+that the board's forming of slices gives, a row of the
 [open obligations of the objects contract](../objects/contract.md#open-obligations);
 and the effects of the operations of this component on other components,
 the drains and the settlement of waits of a revocation, the parts of the

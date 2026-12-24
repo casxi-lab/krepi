@@ -1309,9 +1309,8 @@ that the entries give are executed by `krepi_arch::mmu::apply` and
 `krepi_arch::frames::apply`, rows of the
 [page-tables](../../memory/page-tables/contract.md#open-obligations) and
 [VM](../../memory/vm/contract.md#open-obligations) obligations, and the
-entries use the write-set buffer that the adapter of the objects component
-lends, a row of the
-[objects obligations](../objects/contract.md#open-obligations).
+entries use the write-set buffer that the first composer of a write entry
+lends ([objects](../objects/contract.md#extractability)).
 
 | Obligation | Kind | Verified state | Carrier | Stage |
 | --- | --- | --- | --- | --- |

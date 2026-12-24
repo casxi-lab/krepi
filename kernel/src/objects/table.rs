@@ -168,8 +168,6 @@ impl<'a> ObjectTable<'a> {
 
     /// `counts(pool)`: the free, allocated and retired slots of the pool. It
     /// writes nothing.
-    // Called by the modules creation and lifecycle, which are planned.
-    #[allow(dead_code)]
     pub(crate) fn counts(&self, pool: Pool) -> Counts {
         self.counts[pool_index(pool)]
     }
@@ -177,7 +175,8 @@ impl<'a> ObjectTable<'a> {
     /// `entry(process, slot)`: entry `slot` of the capability table of
     /// process slot `process`, or none beyond the capacities or the storage
     /// of the tables. It writes nothing.
-    // Called by the module capabilities, which is planned.
+    // Called by the tests; the module capabilities reads the slice of
+    // `entries`.
     #[allow(dead_code)]
     pub(crate) fn entry(&self, process: u32, slot: u32) -> Option<CapabilityEntry> {
         entry_in(self.view(), process, slot)
