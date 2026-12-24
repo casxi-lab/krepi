@@ -84,10 +84,10 @@ Feature: `krepi.kernel.creation`. -/
 def BootRootProjects : Prop :=
   ∀ (s s' : State) (committed : UInt64) (plan : RootPlan) (now : UInt64) (step : Step),
     FirstCaps.Holds s.core.caps → s.Holds →
-      plan.privatePages ≤ s.limits.rootPrivatePages.toNat →
+      rootPages plan ≤ s.limits.rootPrivatePages.toNat →
         s.bootRoot committed plan now false = .ok (s', step) →
           s.core.caps.kernel.apply (.bootRoot committed s.limits.rootPrivatePages.toUInt64
-            (UInt64.ofNat plan.privatePages) 2 false) = some (.ok s'.core.caps.kernel)
+            (UInt64.ofNat (rootPages plan)) 2 false) = some (.ok s'.core.caps.kernel)
 
 /-- **The other entries are no step.** The staging operations and `acknowledge` leave the state of
 the objects component as it was: a staged creation occupies no slot and charges nothing.

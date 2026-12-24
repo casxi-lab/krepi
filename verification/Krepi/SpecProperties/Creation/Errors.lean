@@ -27,6 +27,10 @@ A row holds whatever the rows before it are, so a condition that reads the entry
 the process of an earlier lookup is stated for a lookup that fails as well; no such
 value matters. The injected fault of a test build is in no table: the entries are
 taken without it here, and `RefusalChangesNothing` states where it comes.
+
+Beside the tables the module has the staging record as the contract gives it, which the
+other properties take as well: what the record of a process stages (`stagedBy`), the state
+with another record of a process (`staging`), and what `spawn_begin` stages (`begun`).
 -/
 
 @[expose] public section
@@ -227,6 +231,11 @@ def spawnCommitTable (s : State) (decode : ClassDecoding) (creator thread : Obje
       (sources.any (·.toOption.any fun (_, e) => 16 ≤ (e.path.filter c.caps.state.live).length),
         .depthExceeded)]]
 
+/-- The private pages of the root that count (`The boot of the root`, Write): those of the mappings
+of its plan that it may write. -/
+def rootPages (p : RootPlan) : Nat :=
+  ((p.mappings.filter (·.access = .readWrite)).map (·.pages.toNat)).sum
+
 /-! ## The property -/
 
 /-- **The first check that fails decides** (`Errors`). On every state that keeps the
@@ -268,7 +277,7 @@ def ErrorsAsListed : Prop :=
         (s.core.objectAt .process process.slot.toNat ≠ some process ∨
           (s.records[process.slot.toNat]?.bind (·.cursor)) = none) ∧ e = .invalidState) ∧
     (∀ (committed : UInt64) (plan : RootPlan) (now : UInt64),
-      plan.privatePages ≤ s.limits.rootPrivatePages.toNat →
+      rootPages plan ≤ s.limits.rootPrivatePages.toNat →
         (s.bootRoot committed plan now false = .error e ↔
           firstBroken [(s.core.caps.state.slots < 2, .rootSlots),
             (s.core.ledger.state.ledger.rootAdmitted, .amountRejected)] = some e))
