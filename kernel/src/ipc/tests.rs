@@ -37,6 +37,7 @@ mod endings;
 mod errors;
 mod examples;
 mod replies;
+mod results;
 mod transfers;
 mod writes;
 
@@ -169,12 +170,17 @@ impl Bench {
     /// The state after boot at the epoch 0, with a period of 1,000,000 ticks
     /// and a time slice of 100,000.
     fn new() -> Bench {
-        let (n, slots) = (PARTIES as u32, SLOTS as u32);
-        let fields: [u32; 12] = [n, n, n, n, 1, slots, 1, 0, 0, 0, 0, 0];
+        Bench::with_slots(SLOTS)
+    }
+
+    /// The same state with `slots` slots in each capability table.
+    fn with_slots(slots: usize) -> Bench {
+        let (n, m) = (PARTIES as u32, slots as u32);
+        let fields: [u32; 12] = [n, n, n, n, 1, m, 1, 0, 0, 0, 0, 0];
         let bytes: Vec<u8> = fields.iter().flat_map(|f| f.to_le_bytes()).collect();
         let capacities = validate_capacities(&bytes, u64::MAX, 1, 1, 0).expect("the record");
         let entries = CapabilityEntry { words: [0; 92] };
-        let entries = leaked(entries, PARTIES * SLOTS);
+        let entries = leaked(entries, PARTIES * slots);
         let tables = Tables::new(capacities, entries).expect("the tables");
         let storage = Storage {
             processes: leaked(ProcessSlot::UNWRITTEN, PARTIES),

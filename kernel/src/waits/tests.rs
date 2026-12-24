@@ -321,6 +321,13 @@ impl Waits {
         let wait = &mut self.records[thread.slot as usize].wait;
         (wait.thread, wait.generation) = (thread, generation);
     }
+
+    /// The deadline and the pause of the wait record of `thread`, which the
+    /// tests of the module `ipc` read. Only this test module defines it.
+    pub(crate) fn limits(&self, copies: &WaitCopies, thread: ObjectRef) -> (u64, Option<EntryRef>) {
+        let wait = copies::wait_of(self, copies, thread);
+        (wait.deadline, wait.pause)
+    }
 }
 
 /// Every field of the state and of the copies.
