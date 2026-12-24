@@ -89,7 +89,7 @@ on the statement side, and needs no label `spec`.
    first run of the gate in the new image, and its receipt is the result
    of the requalification. The same pull request also carries the label
    `formal-calibration`, so that the workflow `formal calibration` runs
-   the comparator of its lane in the new image and checks that the comparator
+   the comparator of its lanes in the new image and checks that the comparator
    rejects its two fixed challenges ([calibration
    target](formal-verification.md#calibration-target)); the canary runs
    `lake comparator` only on the units whose statements their base rounds
@@ -184,7 +184,7 @@ a `BROKEN` at `lane` that the base round of the lane shares, it exercises
 neither `lake comparator`, its messages nor its sandbox, and no canary
 runs the two challenges that must be rejected. A change of the toolchain
 pin therefore still runs `formal calibration`, which runs the comparator
-of its lane and those challenges, before it switches (step 4 of the
+of its lanes and those challenges, before it switches (step 4 of the
 [procedure](#procedure)).
 
 A finding is registered in the project's coordination records, never in

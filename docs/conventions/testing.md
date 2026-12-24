@@ -1795,7 +1795,7 @@ once a week, on a manual run and on a pull request with the label
 `cargo xtask formal run --calibration --shard qualification` in the job
 `calibration run`, the base run of each lane of the calibration with
 `--shard lane/<name> --keep`, its comparator on the stage that it kept,
-with `--shard lane/<name> --comparator`, and a check that the comparator
+with `--shard lane/<name> --comparator`, and, in the lane `calibration` alone, a check that the comparator
 rejected the two challenges that it must reject in a job
 `calibration lane <name>`, each part of each formal target of the
 calibration with `--shard target/<name>/<i>` in a job
