@@ -40,7 +40,7 @@ no refinement here.
 | Name | `objects`, formal |
 | Module | `Objects`, the namespace of the generated definitions |
 | Feature | `krepi.kernel.object-table`, the [object table](../../../features/kernel/object-table.md), whose `theorems` are the refinement theorems of the roots |
-| Entries | The 8 rows of the [entry table](contract.md#entry-points), lines 93 to 100 of the contract: one target, not split, since the rows are at most 12; none is excluded, since the module has no `unsafe` code, assembly or MMIO; the row of line 101, the accessors that only the capabilities component calls, is outside the target ([open obligations](contract.md#open-obligations)) |
+| Entries | The 8 rows of the [entry table](contract.md#entry-points), lines 93 to 100 of the contract: one target, not split, since the rows are at most 12; none is excluded, since the module has no `unsafe` code, assembly or MMIO; the row of line 101, the accessors that only the capabilities component calls, is outside the target: the target `capabilities` proves nine of them, and `ObjectTable::entry` and `ObjectTable::set_capability_count` are [open obligations](contract.md#open-obligations) |
 | Roots | The 19 functions that the rows name, below |
 | Budget | One part, with a budget of 1,020 s ([cluster and budget](#cluster-and-budget)) |
 
@@ -450,12 +450,14 @@ of its own before the code that has it merges.
   boot and the host tests of the contract show them.
 - **The capability entries.** The representation does not read the slice
   of the capability tables, and `CapsZero` and `CapsFrame` constrain only
-  the counts of capabilities. No theorem of this target states that
-  `commit` writes each copy of an entry in the buffer back to its slot and
-  to no other entry, or that `ObjectTable::new` leaves the entries as the
-  boot wiring passes them ([write sets](contract.md#write-set-transactions));
-  the proof of object lifetimes, waits and sequential composition carries
-  them by release 0.2.
+  the counts of capabilities. The theorems of the target
+  [`capabilities`](../capabilities/proof.md#capabilities) state how the
+  copies of the entries are staged in the buffer, read and replaced. No
+  theorem of either target states that `commit` writes each copy of an
+  entry in the buffer back to its slot and to no other entry, or that
+  `ObjectTable::new` leaves the entries as the boot wiring passes them
+  ([write sets](contract.md#write-set-transactions)); the proof of object
+  lifetimes, waits and sequential composition carries them by release 0.2.
 - **The fault-injection points.** The specification has one point at
   `commit` and at each transition; which points the implementation names
   in its test builds, at most ten, and that each stops the write phase
