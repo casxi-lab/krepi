@@ -109,7 +109,7 @@
 //!   one loan deep, with the credit of the client less the time to its call
 //!   (bit 0); and after the reply it was back on its own, whose credit had
 //!   paid for its time to the receive alone, while that of the client had paid
-//!   for the time from the call to the reply (bit 1). Each bit of the two
+//!   for the time from the receive to the reply (bit 1). Each bit of the two
 //!   fails when the call was not made or an operation of it was refused.
 //!
 //! The program makes no call. A self-check of the harness would be written
