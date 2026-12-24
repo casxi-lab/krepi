@@ -68,13 +68,18 @@ the [requirements](requirements.md), the other document of the component.
   process slot of each process that holds the creation of a child in
   progress: the two slots of the creator's table, the masks of the fixed
   slots, the shares, the image, its plan and the grants. It is empty when
-  no creation is staged, and from the write-back of a commit to its result
-  it holds the cursor of the commit instead.
+  no creation is staged or in progress. From the write-back of a commit to
+  its result it keeps what was staged and holds the cursor of the commit
+  beside it; from that of the boot of the root to its result, the record of
+  the root holds the cursor of the boot. The last `acknowledge` empties the
+  whole record.
 - **Cursor.** The field of the staging record that holds, from the
   write-back of a commit or of the boot of the root to its result, the
-  child, the step of the creation in progress and, for a commit, the frame
-  of the private page whose plans are in flight or come next. It is empty
-  between transitions.
+  child or the root, the entry of its thread, the step of the creation in
+  progress and, for a commit, the frame of the private page whose plans are
+  in flight or come next, or, for the boot of the root, the root plan and
+  the base of the root's private allocation. It is empty between
+  transitions.
 - **Plan.** What an entry of this page gives the architecture crate to
   execute: a write plan of the
   [page-tables](../../memory/page-tables/contract.md#write-plans-and-publication)
@@ -355,10 +360,18 @@ registers.
   table. A handle names an entry of the caller's own table with the
   generation of its slot, so a grant whose source has been deleted goes
   stale lazily and its commit fails at the lookup.
+  From the write-back of a commit on, the slots, the image and its plan are
+  what `acknowledge` reads for the plans that follow and for the result.
 - It occupies no object slot, page, table or ASID, so the destruction of a
   process that has staged a creation has nothing of it to release, and the
   lifecycle component does not read it. No transaction identifier exists:
   the staging record is named by its process.
+- While the record holds a cursor, `spawn_begin` is refused with `Staged` as
+  it is for a staged creation, and `spawn_segment`, `spawn_grant`,
+  `spawn_commit` and `spawn_abort` are answered as for an empty record, with
+  `NotStaged` at the place of that check. Only the commit or the boot that
+  wrote the cursor, and `acknowledge`, change it. No cursor exists between
+  transitions, so no call from EL0 meets these refusals.
 
 **Staging.** `spawn_begin(create, slots_and_masks, page_shares,
 object_shares, image)` stages a creation. Its packed registers hold these
@@ -382,8 +395,9 @@ fields, every other bit 0:
      (`ReservedBits`); both slots are below `capability_slots`
      (`InvalidSlot`) and differ (`SameSlot`); the mask of the thread has no
      bit 4 (`InvalidRights`); and a fixed slot whose mask is not 0 is below
-     `capability_slots` (`InvalidSlot`), so in a table of one slot only the
-     mask of the process may be set;
+     `capability_slots` (`InvalidSlot`), which no call reaches in a table of
+     one slot, where the two slots of the creator's table are not both below
+     `capability_slots` or are the same;
   2. handle resolution and rights: the lookup of `create` for a process
      with CREATE, and the image: `Directory::entry` of `image` gives an
      entry of the kind Image (`NoImage`), at the place of handle
@@ -525,7 +539,7 @@ the child's first.
   ([children](../lifecycle/contract.md#children)); `Regions::new()` into
   the VM head of the region table of the child
   ([the VM head](../../memory/vm/contract.md#vm-window-and-regions)); and
-  the staging record becomes the cursor of the commit.
+  the staging record gains the cursor of the commit.
 - **After the write-back.** These writes and plans follow, in this order.
   The checks fixed each of them and none fails; steps 1 and 3, the
   acknowledgement of each plan, which advances the cursor, and step 7 write
@@ -665,8 +679,9 @@ reservation and commit are in the same write set.
   `spawn_begin` as its rights; a mask of 0 leaves the slot empty. Both
   sources are entries that the same write set installs, with every right of
   their kinds, GRANT among them. The capacity record allows a table of one
-  slot, so `spawn_begin` refuses a fixed slot that is not below
-  `capability_slots` and whose mask is not 0 (`InvalidSlot`), and
+  slot, in which the checks of the two slots of the creator's table refuse
+  every `spawn_begin` with well-formed fields; the check of the fixed slots
+  against `capability_slots` is stated for every record, and
   `Tables::reserve` checks the slot again at the commit.
 - **Grants.** `spawn_grant(source, rights, slot)` stages a copy of the
   caller's capability `source` with the rights `rights` into slot `slot`
@@ -887,7 +902,7 @@ boot CPU, the page pool and the kernel root.
   the class control with the ceiling control, the kernel domain as its
   creator; `lifecycle::init` of the root with the kernel domain as its
   owner, which keeps no chain of children; `Regions::new()` into the root's
-  VM head; and the staging record of the root becomes the cursor of the
+  VM head; and the staging record of the root gains the cursor of the
   boot.
 - **After the write-back.** `Asids::choose` and `take`, which give the token
   of ASID 1 at generation 1; `Space::new` of that token, written as the
@@ -944,15 +959,15 @@ boot CPU, the page pool and the kernel root.
 | `InvalidRights` of the capabilities component | A mask of the fixed slot of the thread with bit 4; the rights of a grant that are 0 or have a bit above bit 4 | `spawn_begin`, `spawn_grant` | The form of the register arguments |
 | `InvalidClass` | A `class_and_ceiling` with a bit outside its fields, or a field that names no class | `spawn_commit` | The form of the register arguments, first |
 | `InvalidConfiguration` of the budget-ledger component | An amount of the class of 0, or an amount above 0 for a class above it | `spawn_commit` | The form of the register arguments, after `InvalidClass` |
-| `InvalidHandle`, `NoCapability`, `StaleHandle`, `WrongType` of the capabilities component | A handle that does not name a usable capability of the kind in the caller's table | Every operation that takes a handle | Handle resolution: the range, the empty slot, the generation, the type |
+| `InvalidHandle`, `NoCapability`, `StaleHandle`, `WrongType` of the capabilities component | A handle that does not name a usable capability of the kind in the caller's table | Every operation that takes a handle; `WrongType` for each of them but `spawn_grant`, whose source may be a capability of any kind | Handle resolution: the range, the empty slot, the generation, the type |
 | `StaleReference` of the objects component | A capability whose object has been released | Every operation that takes a handle | Handle resolution: the liveness of the object |
 | `NoImage` | An index that names no entry of the directory, or an entry of another kind than Image | `spawn_begin` | Handle resolution, after the errors of handle resolution of the lookup of `create` |
 | `PermissionDenied` of the capabilities component | A capability without CREATE, a thread capability without CONTROL, or a source without GRANT or a requested right | Every operation that takes a handle | Rights |
 | `RevocationPending`, `TransferPending` of the capabilities component | A capability of the subtree of a pending revocation or its target, or the source of a pending move | Every operation that takes a handle | Object state, first |
 | `NotOwnProcess` | A capability with CREATE to another process than the caller's | `create_endpoint`, `create_notification`, `spawn_begin`, `spawn_commit` | Object state, after the errors of the lookups |
 | `ProcessNotAlive` | A thread to bind whose process is not alive | `create_endpoint` | Object state, after `NotOwnProcess` |
-| `Staged` | A `spawn_begin` whose caller has a creation staged | `spawn_begin` | Object state, after `NotOwnProcess` |
-| `NotStaged` | A call whose caller has no creation staged | `spawn_segment`, `spawn_grant`, `spawn_commit`, `spawn_abort` | Object state: for `spawn_commit` after `NotOwnProcess`, for the others first after the errors of the lookups |
+| `Staged` | A `spawn_begin` whose caller has a creation staged or in progress | `spawn_begin` | Object state, after `NotOwnProcess` |
+| `NotStaged` | A call whose caller has no creation staged, or whose staging record holds a cursor | `spawn_segment`, `spawn_grant`, `spawn_commit`, `spawn_abort` | Object state: for `spawn_commit` after `NotOwnProcess`, for the others first after the errors of the lookups |
 | `SlotTaken` | The slot of a grant that is a fixed slot or the slot of a staged grant | `spawn_grant` | Object state, after `NotStaged` |
 | `SlotOccupied`, `GenerationExhausted` of the capabilities component | A slot of the caller's table that holds a capability or has retired | `create_endpoint`, `create_notification`, `spawn_begin`, `spawn_commit` | Object state, last: the slot of the process before that of the thread, and for each `SlotOccupied` before `GenerationExhausted` |
 | `QuotaExceeded` of the objects component | A creation or a share beyond what the caller's limit leaves | `create_endpoint`, `create_notification`, `spawn_begin`, `spawn_commit` | The caller's quota, first |
@@ -1071,7 +1086,7 @@ composed components:
 
 | Items | Item | Changed by |
 | ---: | --- | --- |
-| 1 | The process slot of the creator | The five splits and the charges of a child process and of two capability slots in its quota record; its staging record, which becomes the cursor; and its last child, with its first child when it has none, in the chain of its children |
+| 1 | The process slot of the creator | The five splits and the charges of a child process and of two capability slots in its quota record; its staging record, which gains the cursor; and its last child, with its first child when it has none, in the chain of its children |
 | 1 | The process slot of the child | Its quota record, from the starting state of `occupy` through the splits and the charges of its private pages and of its capability slots; and the state that `lifecycle::init` writes |
 | 1 | The thread slot of the child | `occupy`, with the reference of its process, the budget record of `ledger::admit` and the scheduling state of `scheduler::admit` |
 | 2 | The counts of the process pool and of the thread pool | `occupy` |
