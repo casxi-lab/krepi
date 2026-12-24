@@ -608,7 +608,8 @@ when Charon and Aeneas cannot translate a crate of one function. It also
 records Git's refusal without the `safe.directory` variables, the time of
 `git status` there with and without `core.checkStat=minimal`, and whether
 Lake finds the installed library up to date. The publish workflow publishes
-only an image that passed the check. A test keeps the check's variables
+only an image that passed the check, and tries a push that fails again up
+to three times, after 10, 20 and 40 s. A test keeps the check's variables
 equal to those of tool commands, so a change of those variables also
 changes the check: its pull request builds the image, and its merge
 publishes one. Both record the available disk before and after removing

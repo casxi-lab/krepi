@@ -202,7 +202,11 @@ jobs:
             "$IMAGE_REF" bash "$check/non-root-check.sh" "$check" 2>&1 \
             | tee artifacts/image/non-root-check.txt
 
+      # A push that fails is tried again up to three times, after 10, 20 and
+      # 40 s: the registry now and then refuses the largest layer once it is
+      # sent. A new try sends only the layers that the registry does not hold.
       - name: Publish the image and print its digest
+        timeout-minutes: 40
         env:
           TOKEN: ${{ github.token }}
           ACTOR: ${{ github.actor }}
@@ -211,7 +215,18 @@ jobs:
           echo "::stop-commands::$token"
           trap 'echo "::$token::"' EXIT
           printf '%s' "$TOKEN" | docker login ghcr.io --username "$ACTOR" --password-stdin
-          docker push "$IMAGE_REF"
+          tries=4
+          for ((try = 1; ; try++)); do
+            if docker push "$IMAGE_REF"; then
+              break
+            fi
+            if ((try == tries)); then
+              echo "cannot push $IMAGE_REF in $tries tries" >&2
+              exit 1
+            fi
+            echo "pushing again, try $((try + 1)) of $tries" >&2
+            sleep $((10 * 2 ** (try - 1)))
+          done
           reference=$(docker image inspect --format '{{index .RepoDigests 0}}' "$IMAGE_REF")
           docker buildx imagetools inspect --raw "$reference" > artifacts/image/manifest.json
           docker logout ghcr.io

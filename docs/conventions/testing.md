@@ -486,7 +486,9 @@ that script at a deadline that with its kill-after ends before that limit;
 to workflow commands that are off in every step of those three workflows
 that prints text of Aeneas, Charon, the image or the registry, which one
 test runs with a stand-in of `git` that prints a workflow command, and to
-one annotation of the verdict of the canary, whatever its detail; and to the scripts of the measurement
+one annotation of the verdict of the canary, whatever its detail; to the
+retries of a failed push of the image, with stand-ins of `docker` and
+`sleep`; and to the scripts of the measurement
 steps, which run with the flags of the runner's shell. One more holds the
 sentence of [CI job](../formal-verification.md#ci-job) that names the
 required checks of `main` to the check and the summary of the pull request
@@ -1555,7 +1557,8 @@ in place of those in force where the commit has them: `formal image build`
 build, builds the image of the proof tools without publishing it and checks
 it as a user other than root; and `formal image publish`
 (`.github/workflows/formal-image-publish.yml`) on every push to `main`,
-which does the same and publishes the image only after that check
+which does the same and publishes the image only after that check, with
+three more tries of a push that fails
 ([changing a tool](../formal-verification.md#changing-a-tool)). Both upload
 the build record, with the disk measurement and the output of the check, as
 a workflow artifact. The toolchain canary below runs it too, on each run

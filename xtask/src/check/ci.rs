@@ -3595,6 +3595,61 @@ fn the_canary_verdict_writes_one_annotation_whatever_its_detail() {
 }
 
 #[test]
+fn the_publish_workflow_tries_a_failed_push_again() {
+    let publish = workflow(IMAGE_PUBLISH);
+    let step = step_named(&publish["jobs"]["publish"], PUBLISH);
+    // Four pushes of up to seven minutes and the waits.
+    assert_eq!(step["timeout-minutes"].as_i64(), Some(40));
+    let script = step["run"].as_str().expect("a script");
+    // Stand-ins that record their arguments: a docker whose first `fails`
+    // pushes fail, and a sleep that does not wait.
+    let docker = r#"echo "docker $*" >> calls
+case "$1 $2" in
+  "login ghcr.io") cat > password ;;
+  "push "*) [ "$(grep -c "^docker push" calls)" -gt "$FAILS" ] || { echo "unknown blob"; exit 1; } ;;
+  "image inspect") echo "$IMAGE@sha256:abc" ;;
+esac
+"#;
+    let run = |fails: &str| {
+        let scratch = Scratch::temporary("push");
+        scratch.write("artifacts/image/build.log", "");
+        stand_in(&scratch, "bin/sleep", "echo \"sleep $*\" >> calls\n");
+        let path = stand_in(&scratch, "bin/docker", docker);
+        let vars = [
+            ("PATH", path.as_str()),
+            ("IMAGE", "registry/image"),
+            ("IMAGE_REF", "registry/image:tag"),
+            ("ACTOR", "actor"),
+            ("TOKEN", "secret"),
+            ("FAILS", fails),
+        ];
+        let status = run_step_in(&scratch, script, &vars).status;
+        let read = |name: &str| std::fs::read_to_string(scratch.0.join(name)).unwrap_or_default();
+        assert_eq!(read("password"), "secret");
+        (status.code(), read("calls"), read("summary"))
+    };
+    // It logs in once, with the token on the standard input alone, and
+    // pushes until a push succeeds, four times at most.
+    let login = "docker login ghcr.io --username actor --password-stdin\n";
+    let push = "docker push registry/image:tag\n";
+    let after = "docker image inspect --format {{index .RepoDigests 0}} registry/image:tag\n\
+                 docker buildx imagetools inspect --raw registry/image@sha256:abc\n\
+                 docker logout ghcr.io\n";
+    let published = "published registry/image:tag as registry/image@sha256:abc\n";
+    let waits = ["sleep 10\n", "sleep 20\n", "sleep 40\n"];
+    for (fails, retries) in [("0", 0), ("1", 1), ("3", 3)] {
+        let tried = String::from_iter(waits[..retries].iter().map(|wait| format!("{push}{wait}")));
+        let calls = format!("{login}{tried}{push}{after}");
+        assert_eq!(run(fails), (Some(0), calls, published.to_string()));
+    }
+    // A fourth push that fails ends the step, which reads no digest and
+    // writes no summary.
+    let tried = String::from_iter(waits.map(|wait| format!("{push}{wait}")));
+    let calls = format!("{login}{tried}{push}");
+    assert_eq!(run("4"), (Some(1), calls, String::new()));
+}
+
+#[test]
 fn the_measure_scripts_run_with_the_flags_of_the_runner() {
     use std::process::{Command, Stdio};
     // Each step of the measurement that runs under the script writes its
