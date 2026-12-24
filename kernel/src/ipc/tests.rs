@@ -45,6 +45,7 @@ mod revocations;
 mod sources;
 mod transfers;
 mod transitions;
+mod winners;
 mod writes;
 
 /// The capacity of the process, the thread, the endpoint and the notification
