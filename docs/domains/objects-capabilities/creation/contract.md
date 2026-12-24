@@ -896,10 +896,12 @@ boot CPU, the page pool and the kernel root.
   (planned), they add that slot to this bound, which counts every fixed slot
   of the root. The objects component allows a table of one slot, so the boot
   checks this before the first write and stops at the error, without a
-  fallback to the defaults. The other checks of its entries hold at boot:
-  the pools are empty, the first ASID is free, the root flag of the ledger
-  is clear, and the checks of the directory and of the root plan have
-  passed.
+  fallback to the defaults. Next, the root flag of the ledger is clear
+  (`AdmissionRejected` of the budget-ledger component), the check of
+  `ledger::admit` of the root, made before the choice of the slots. The
+  other checks of its entries hold at boot: the pools are empty, the first
+  ASID is free, so `Asids::choose` gives it, and the checks of the directory
+  and of the root plan have passed.
 - **Write.** In one write set: `occupy` of the root's process slot and
   thread slot in the control class, owned by the kernel domain, and the
   reference of the root written into its thread slot as the process of the
@@ -921,10 +923,10 @@ boot CPU, the page pool and the kernel root.
   owner, which keeps no chain of children; `Regions::new()` into the root's
   VM head; and the staging record of the root gains the cursor of the
   boot.
-- **After the write-back.** `Asids::choose` and `take`, which give the token
-  of ASID 1 at generation 1; `Space::new` of that token, written as the
-  record of the root's address space in its process slot, in one write set
-  of 1 item without a fault-injection point, as for a commit; and
+- **After the write-back.** `Asids::take` of that choice, which gives the
+  token of ASID 1 at generation 1; `Space::new` of that token, written as
+  the record of the root's address space in its process slot, in one write
+  set of 1 item without a fault-injection point, as for a commit; and
   `Tables::new` on the segment of the root's process slot; then the write
   plan of `clone_kernel_from`; then the write plans of `map_page` of the
   pages of the root plan, in the order and with the kinds of step 5 of the
@@ -993,7 +995,7 @@ boot CPU, the page pool and the kernel root.
 | `QuotaExceeded` of the objects component | A creation or a share beyond what the caller's limit leaves | `create_endpoint`, `create_notification`, `spawn_begin`, `spawn_commit` | The caller's quota, first |
 | `ImageShare` | Private pages of the image beyond the share of private pages | `spawn_commit` | The caller's quota, after the limit of the loading part |
 | `AdmissionRejected` of the scheduler | A class or a ceiling above the class of the creator's thread | `spawn_commit` | The caller's quota, after `ImageShare` |
-| `AdmissionRejected` of the budget-ledger component | An amount beyond the creator's holding of its class | `spawn_commit` | The caller's quota, last |
+| `AdmissionRejected` of the budget-ledger component | An amount beyond the creator's holding of its class; a boot of the root whose root has been admitted already | `spawn_commit`, `boot_root` | The caller's quota, last; for `boot_root`, at boot, after `RootSlots` |
 | `GrantsFull` | A grant beyond `SPAWN_GRANTS` | `spawn_grant` | The caller's quota |
 | `PoolExhausted` of the objects component | No free slot of the ordinary class in the endpoint, notification, process or thread pool | `create_endpoint`, `create_notification`, `spawn_commit` | Shared capacity: the process pool, then the thread pool |
 | `Exhausted`, `GenerationExhausted` of the address-space component | No ASID that can be taken | `spawn_commit` | Shared capacity, after the pools |
@@ -1040,9 +1042,10 @@ at the places that its order gives, and
   entries of other components that the checks of this page exclude before
   the first write, among them `WrongPool` of `init_endpoint`, `OutOfTables`
   and `AlreadyMapped` of `map_page` and `OutOfPages` of `Pool::take`,
-  answer calls that no composer makes, and change nothing. A second
-  `boot_root`, which the boot wiring never makes, is refused by the checks
-  of `start_root` and of `ledger::admit` of the root.
+  answer calls that no composer makes, and change nothing. A `boot_root`
+  with the same capacities after one that has written back its write set,
+  which the boot wiring never makes, is refused with `AdmissionRejected` by
+  the check of the root flag.
 - **Names.** The names are those of this contract; the numeric values of
   the errors that reach EL0 belong to the ABI inventory.
 
@@ -1098,7 +1101,7 @@ page into its cursor.
 | `spawn_abort` | The staging record | 1: the caller's process slot | None |
 | `spawn_commit` | Those of [the commit](#child-processes), with those of `validate` for a commit, the rechecks of the staging record among them | At most 31, listed below | The take of the ASID, then the record of the address space of the child in a write set of 1 item, its process slot; the table set; the take of each private frame, in the reverse of the order of their plans, and then the frame of the first private page in the cursor, in a write set of 1 item, the creator's process slot; then the first plan |
 | `acknowledge` | A cursor | 1: the process slot that holds the cursor, with, after the plan that maps a private page of a commit, the frame of the next one, `Pool::next` of the frame of that page; at the last step 2, with the thread slot of the new thread for its initial context | The next plan, with the table record that `map_page` writes, or nothing |
-| `boot_root` | `capability_slots` | 10, below, and the items of the capability to the device directory that the device-authority rules add (planned) | The take of ASID 1, then the record of the root's address space in a write set of 1 item, its process slot; the table set; then the first plan |
+| `boot_root` | `capability_slots`, the root flag of the ledger | 10, below, and the items of the capability to the device directory that the device-authority rules add (planned) | The take of ASID 1, then the record of the root's address space in a write set of 1 item, its process slot; the table set; then the first plan |
 
 **The write set of a commit.** Its items, each counted once, by the items of
 the [objects](../objects/contract.md#write-set-transactions) and of the

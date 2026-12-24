@@ -327,7 +327,8 @@ the frozen vectors of refusals hold.
 ### CREA-R09
 
 **New objects and their identities.** A new endpoint, notification,
-process or thread takes the lowest free slot of its pool, at the
+process or thread takes the lowest free slot of the ordinary range of its
+pool, and the root's pair that of the control class, at the
 generation of that slot, and a slot whose generation is exhausted is never
 taken again; its first capability goes to the slot of the caller's table
 that the caller names, and the result of a creation is only handles of the
