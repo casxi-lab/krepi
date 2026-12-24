@@ -41,6 +41,9 @@ pub(super) const NO_SET: WaitSet = WaitSet {
 };
 
 /// Copies of no wait set.
+// `WaitCopies::new` alone uses the value, which an image puts into a static of
+// its own: a static here would be a second one, copied from this one.
+#[allow(clippy::large_const_arrays)]
 pub(super) const NO_SET_COPIES: WaitSetCopies = WaitSetCopies {
     index: [0; RECORDS],
     fields: [NO_SET; STAGE],
