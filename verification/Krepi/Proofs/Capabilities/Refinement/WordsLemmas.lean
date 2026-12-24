@@ -14,10 +14,11 @@ entry of a table as 92 words, against `EntryRepr`:
   an entry up to its padding, so `EntryVal e E` states that `e` stands for `E`;
 - the words of any storage: `wordAt`, `setAt`, `referenceAt`, `putAt`,
   `pathAt` and `putPathAt`, and with them one equation `f_eq` for each
-  function, whose right side is a pure definition: `decodeIn`, `encodeIn`,
-  `clearedIn`, `standingIn`, `linkIn`, `relinkOf`, `setStateIn`,
-  `setMarkIn`. The equations hold for any words, also those that stand
-  for no entry;
+  function but `word_of` and `write_fresh`, whose triples `word_of_spec` and
+  `write_fresh_spec` fix the value. The right side is a pure definition:
+  `decodeIn`, `encodeIn`, `clearedIn`, `standingIn`, `linkIn`, `relinkOf`,
+  `setStateIn`, `setMarkIn`. The equations hold for any words, also those
+  that stand for no entry;
 - the words of an entry of the specification: every link is a block of four
   words between two others (`entryWords_link`), and so is every reference of
   the path (`entryWords_path`), so one lemma reads a block and one writes it;

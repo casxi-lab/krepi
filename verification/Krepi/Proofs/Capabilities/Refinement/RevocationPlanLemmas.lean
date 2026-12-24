@@ -10,7 +10,9 @@ import Krepi.Proofs.Capabilities.Refinement.TeardownSpecLemmas
 /-!
 # Capabilities: the plans of a revocation and of a teardown
 
-The functions of `kernel/src/capabilities/revocation.rs` that write nothing.
+The functions of `kernel/src/capabilities/revocation.rs` that write nothing,
+but for `reference_in`, which is in `ValuesLemmas`, and for `revoke` and
+`teardown`, which are in `RevocationLemmas`.
 `DeletionsVal` says that an array of deletions stands for a list of pairs,
 each an entry with its nearest live ancestor, and `BatchVal` the same for a
 whole plan. The plan of a step of a revocation is `planStep` (`step_spec`),

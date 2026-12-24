@@ -204,7 +204,7 @@ theorem source_firstOf (hw : s.WellFormed)
   obtain ⟨-, hl, he, -⟩ := DeriveLemmas.source_ok hw hs
   rw [PlaceHoldsLemmas.firstOf_live hl, he]
 
-/-- What the code reads of a live link is none exactly when the link is not live. -/
+/-- What the code reads of a link is none exactly when the link is not live. -/
 theorem liveOr_isNone (s : State) (y : EntryRef) : (s.liveOr y).isNone = !s.live y := by
   unfold State.liveOr
   cases h : s.live y

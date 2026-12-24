@@ -19,10 +19,10 @@ and drops the count of the object. The code makes the same changes in another
 order and decides all of them on the state before the first. For the premises
 `Removable` this module states:
 
-- `remove_order`: the deletion is the credit, the four links in the order of
-  `Around.unlink`, the end of the move of a reservation and the entry emptied
-  (`emptied`), each the update of one field at a reference that is none or
-  live (`aroundOf_in`), and then the drop of the count;
+- `remove_order`: the deletion is the credit; the four links in the order of
+  `Around.unlink` and the end of the move of a reservation, each the update of
+  one field at a reference that is none or live (`aroundOf_in`); the entry
+  emptied (`emptied`); and then the drop of the count;
 - the drop of the count by its cases, decided by `countAfter` and
   `releasedAfter` on the state before the deletion: `drop_none`,
   `drop_some`, `drop_release` and, for an owner that is not live,
@@ -30,7 +30,8 @@ order and decides all of them on the state before the first. For the premises
 - `mem_removeKeys`: the keys of the write set are the ten of `deletionKeys`;
 - what a deletion that succeeds leaves: the live references (`live_remove`),
   the entries (`tables_remove`) and, of the object table, that it is
-  well-formed and that credits cover and owners are known (`remove_keeps`).
+  well-formed, and that credits cover and owners are known when they did and
+  were before (`remove_keeps`).
 -/
 
 @[expose] public section
@@ -55,7 +56,8 @@ def sourceOf (s : State) (r : EntryRef) (e : Entry) : EntryRef :=
         else s.liveOr (s.entryOf (s.nearest e.path)).moving) = r
   then s.nearest e.path else .none
 
-/-- The entries that a deletion writes beside its own, each none or live. -/
+/-- The entries around a deleted one that its deletion may write, each a
+reference or none; `Around.In` says that each is none or live. -/
 structure Around where
   previous : EntryRef
   next : EntryRef
@@ -309,8 +311,8 @@ theorem remove_order (h : Removable s p i e) :
   rw [h2, h3, hs₁, h5, h4, ← (emptied_frame s p i e s).2]
   rfl
 
-/-- The entry that a live reference names is removable at its place, which is
-that of the reference. -/
+/-- A live reference to the place of a removable entry is the reference of
+that entry. -/
 theorem removable_ref {r : EntryRef} (h : Removable s r.process.toNat r.slot.toNat e)
     (hr : s.live r = true) :
     r = e.ref r.process.toNat r.slot.toNat := h.eq_of_live hr rfl rfl
@@ -464,8 +466,8 @@ theorem frame (h : Credited s t p) : t.objects.first = s.objects.first ∧
   rw [ho]
   exact ⟨setSlot_first _ _ _ _, setSlot_kernel _ _ _ _, fun q hq j => slot?_setSlot_ne _ (Or.inl hq)⟩
 
-/-- A reference resolves to the slot that it had but for the record, or with
-the same error. -/
+/-- A reference that resolves before the credit resolves after it, and one
+that does not gives the same error. -/
 theorem resolve (h : Credited s t p) (r : ObjectRef) (k : Kind) :
     (∀ x, s.objects.resolve r k = .ok x → ∃ y, t.objects.resolve r k = .ok y) ∧
       ∀ x, s.objects.resolve r k = .error x → t.objects.resolve r k = .error x := by

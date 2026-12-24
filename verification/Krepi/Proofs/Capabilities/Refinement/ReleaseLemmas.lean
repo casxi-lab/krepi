@@ -16,8 +16,8 @@ import Krepi.Proofs.Objects.Refinement.BufferSpecLemmas
 - `release_copies_spec`, every path: `ObjectTable.release` on the buffer of
   the specification, or its error with the buffer unchanged, and what the
   specification does not read: the keys stay at their places, and every copy
-  but those of the slot and of the counts of its pool stays as it was
-  (`Released`);
+  but those of the slot and of the counts of its pool stays as it was, beyond
+  the length of the buffer as well (`Released`);
 - `release_spec`, the same on a buffer whose copies fit the table, whose
   counts are then below $2^{32}$.
 -/
@@ -34,7 +34,7 @@ namespace Krepi.Proofs.Capabilities.Refinement
 /-- The result `x` and the buffer `ws'` of a release of the object `r` of kind
 `k` on the buffer `ws`, which stands for `B`: those of `ObjectTable.release`,
 with the keys of the buffer as they were, and its copies but the two of the
-object. -/
+object, also at the places beyond its length, which nothing reads. -/
 structure Released (T : ObjectTable) (B : WriteSet) (ws : objects.WriteSet)
     (r : objects.ObjectRef) (k : Kind) (x : core.result.Result Unit objects.ObjectError)
     (ws' : objects.WriteSet) : Prop where
@@ -42,6 +42,8 @@ structure Released (T : ObjectTable) (B : WriteSet) (ws : objects.WriteSet)
     ((T.release B (refOf r) k).map (·, ()))
   len : ws'.len = ws.len
   keys : keysOf ws' = keysOf ws
+  array : ws'.keys = ws.keys
+  rest : ∀ j, ws.len.val ≤ j → ws'.copies.val[j]? = ws.copies.val[j]?
   kept : ∀ q, k.pool? = some q → Kept ws ws' [.slot q r.slot.val, .counts q]
 
 theorem released_refused {T : ObjectTable} {B : WriteSet} {ws : objects.WriteSet}
@@ -50,6 +52,8 @@ theorem released_refused {T : ObjectTable} {B : WriteSet} {ws : objects.WriteSet
   writes := by rw [h]; exact ⟨rfl, rfl⟩
   len := rfl
   keys := rfl
+  array := rfl
+  rest _ _ := rfl
   kept _ _ := kept_refl ws _
 
 /-- What a release writes once its checks have passed, as the code computes
@@ -111,6 +115,13 @@ theorem released_write {T : ObjectTable} {B : WriteSet} {ws : objects.WriteSet}
     exact ⟨trivial, writeSetRepr_putCopy h1 hn' (.Counts p) (.Counts c')⟩
   len := by rw [putCopy_len, putCopy_len]
   keys := by rw [keysOf_putCopy, keysOf_putCopy]
+  array := by rw [putCopy_keys, putCopy_keys]
+  rest j hj := by
+    have h1 : placeOf (putCopy ws (.Slot p r.slot) (.Slot s')) (keyOf (.Counts p)) ≠ some j :=
+      fun h => by have := (placeOf_lt h).1; rw [putCopy_len] at this; omega
+    have h2 : placeOf ws (keyOf (.Slot p r.slot)) ≠ some j :=
+      fun h => by have := (placeOf_lt h).1; omega
+    rw [putCopy_copies, ite_eq_right h1, putCopy_copies, ite_eq_right h2]
   kept q hq := by
     obtain rfl : poolOf p = q := Option.some.inj (hk.symm.trans hq)
     exact kept_trans (kept_mono (kept_putCopy _ _ _) (by simp [keyOf]))

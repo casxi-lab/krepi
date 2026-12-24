@@ -52,8 +52,8 @@ def nowhere : objects.ObjectRef := ⟨0#u64, 0#u32, 0#u64⟩
 theorem nowhere_eq : capabilities.removal.NOWHERE = nowhere := by
   unfold capabilities.removal.NOWHERE; rfl
 
-/-- The count of an object of kind `k` after a deletion: one less, and none
-for a reply and for an object that is not live. -/
+/-- The count of an object of kind `k` after a deletion: one less, 0 for the
+count 0, and none for a reply and for an object that is not live. -/
 def countLeft : Option U64 :=
   match k, x with
   | .Reply, _ => none

@@ -19,14 +19,17 @@ import Krepi.Proofs.Capabilities.RemoveHoldsLemmas
 left. This module proves that they choose the same (`revoke_step`), for a
 live target of a state with the invariants:
 
-- a deletion of an entry whose object another entry counts for succeeds and
-  releases nothing (`revoke_remove`), and every deletion of the step is
-  one, since the target counts for the object of each entry below it
+- the deletion of an entry that is not the last capability of an endpoint or
+  a notification (`RevokeShared`) succeeds (`revoke_remove`) and releases
+  nothing (`revoke_releaseKeys`), and every deletion of the step is one, since
+  the target, which stays, has the kind and the object of each entry below it
   (`revoke_shared_of_two`, `RevokeDescends.same`);
 - `RevokeStepped` states what `s` and `u` agree on, and `RevokeBelow` where
   the plan stands: at a start on the way of `u` from the target to its next
   leaf, the first children of `s` and `u` being equal but at the ancestors of
-  the start; a round of the plan keeps both (`revoke_round`).
+  the start and, once it has lost its last child, at the start. A round of the
+  plan keeps the first, and after it the plan stands so again or the target
+  has no child (`RevokeStands`, `revoke_round`).
 
 For the callers: `revokeStepKeyed_of_removeLeaves` gives the step from its
 deletions, `hasChild_firstLive` the check for a child, and `planStep_first`
@@ -257,7 +260,8 @@ theorem revoke_lowestFrom (h : RevokeStepped s target u) (hb : RevokeBelow s tar
       refine revoke_lowestFrom h hb hc n _ (hx.trans (.step hf (.refl _))) ?_
       rw [(revoke_above_firstChild h.links h.paths hxl hf).2.1, List.length_cons]; omega
 
-/-- The next leaf of the plan is the leaf that the specification deletes next. -/
+/-- The next leaf of the plan is the entry without children at the end of the way of `u` from the
+start of the plan; `revoke_round` states that the specification deletes it next. -/
 theorem revoke_planLeaf (h : RevokeStepped s target u) (hb : RevokeBelow s target u d) :
     RevokeDescends u d.start (planLeaf s d) ∧
       u.live (u.entryOf (planLeaf s d)).firstChild = false := by
@@ -468,10 +472,10 @@ theorem hasChild_firstLive {s : State} {target : EntryRef} (h : s.live target = 
   · rw [RemoveChainLemmas.isNone_of_not_live hc]; rfl
   · rw [liveOr_of_live hc, revoke_isNone_false hc]; rfl
 
-/-- **The plan of a step.** On a state with the invariants and for a live target, the `n` deletions
-that `planStep` chooses before the first write are those of `State.removeLeaves`, each on the state
-that the ones before it left; each succeeds; and the plan stands nowhere at its end exactly when the
-target has no child then. The target stays live and the invariants hold after them. -/
+/-- **The plan of a step.** On a state with the invariants and for a live target, the deletions that
+`planStep` chooses in `n` rounds before the first write are those of `State.removeLeaves`, each on
+the state that the ones before it left; each succeeds; and the plan stands nowhere at its end exactly
+when the target has no child then. The target stays live and the invariants hold after them. -/
 theorem revoke_step {s : State} {target : EntryRef} (hw : s.WellFormed) (hh : s.Holds)
     (ht : s.objects.WellFormed) (hl : s.live target = true) (n : Nat) :
     ∃ u ks, Deletes s (planStep s target n ⟨firstLive s target, false⟩).1 u ks ∧

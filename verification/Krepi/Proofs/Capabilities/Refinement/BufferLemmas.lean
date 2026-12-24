@@ -14,11 +14,11 @@ of the buffer of the `objects` component as equations on it:
   `heldCounts` and `heldRecord`, what it holds;
 - `putCopy`, the buffer with the copy of a key replaced, and `pushItem`, the
   buffer with an item of the table added at its end: these are the only
-  changes that the code makes to a buffer;
+  changes that the functions of the target `capabilities` make to a buffer;
 - what a reader sees after each of them: `heldCopy_putCopy`,
-  `heldCopy_pushItem`, and the same of `heldEntry` and of `readEntry`, with
-  the keys (`keysOf_putCopy`, `keysOf_pushItem`) and the items that stay
-  (`kept_putCopy`, `kept_pushItem`);
+  `heldCopy_pushItem`, and the same of `readEntry`, with that of `heldEntry`
+  after the first, the keys (`keysOf_putCopy`, `keysOf_pushItem`) and the
+  items that stay (`kept_putCopy`, `kept_pushItem`);
 - the same of the buffer of the specification that a buffer stands for
   (`writeSetRepr_*`);
 - the functions: `write_set_position_spec`, `entry_eq`, `slot_eq`,

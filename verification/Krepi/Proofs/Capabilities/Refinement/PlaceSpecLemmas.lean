@@ -17,11 +17,13 @@ import Krepi.Proofs.Capabilities.PlaceChildLemmas
 alone:
 
 - `filling`, `State.place` with the reservation of a move, is the charge
-  first and then the writes `putNext`, `putLast`, `putFirst` and `putMoving`,
-  each an update of one field, and the count last (`filling_writes`); its only
-  error is that of the charge (`filling_error`);
-- on the premises of a filling (`Placing`) each update is at a reference that
-  is none or live in the state to which it is applied (`Placing.steps`);
+  first, then the new entry with the link of its previous sibling (`putNext`)
+  and the links of its parent (`putLast`, `putFirst`, `putMoving`), and the
+  count last (`filling_writes`); its only error is that of the charge
+  (`filling_error`);
+- on the premises of a filling (`Placing`) each link, an update of one field,
+  is at a reference that is none or live in the state to which it is applied
+  (`Placing.steps`);
 - its write set is the five items that the code stages, the process slot of
   the table for a parent or a sibling that is none (`Placing.mem_placeKeys`).
 

@@ -19,12 +19,14 @@ import Krepi.Proofs.Objects.TableLemmas
 The writes of a deletion (`removal.rs`), `Tables::delete`, which the entries
 that delete share, and `Tables::close`.
 
-- `unlink_eq`, `apply_eq`, `finish_eq` and `delete_eq` give each function on
-  every path as the definitions of its writes, one after the other
-  (`afterOk`): the first that fails ends the function with its error.
+- `unlink_eq`, `apply_eq` and `finish_eq` give each function on every path as
+  the definitions of its writes, one after the other (`afterOk`): the first
+  that fails ends the function with its error. `delete_eq` gives
+  `Tables::delete` as `deleteIn`, which stages every key and calls the release
+  and the end also after a failure, whose error is then the result.
 - `delete_spec`: in a run on a state, the deletion of a live entry is
-  `State.remove`, or it fails, since the owner of the object is not known,
-  before it changes a copy. `delete_none` and `delete_err` are the calls
+  `State.remove`, or it fails, since the process that owns the object is not
+  live, before it changes a copy. `delete_none` and `delete_err` are the calls
   without a deletion. All three go on from any run whose buffer has room.
 - `tables_close_spec` proves `TablesClose`.
 -/

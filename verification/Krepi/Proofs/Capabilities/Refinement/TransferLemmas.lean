@@ -19,8 +19,8 @@ The checks, the write and the results of `transfer.rs`, on every path, and the
 entries `Tables::commit` and `Tables::abort`.
 
 - `commit_source`: once the reservation of a move is usable, the deletion of
-  its source succeeds and releases nothing, since the received capability
-  still counts for the object.
+  its source succeeds without a premise on the owner of the object, which the
+  received capability still counts for.
 - `tables_commit_spec` proves `TablesCommit`, `tables_abort_spec` `TablesAbort`.
 -/
 
@@ -81,7 +81,8 @@ theorem transfer_shared (hn : s.Counted) {c d : Cell} (hc : c ∈ s.cells) (hd :
     List.forall_mem_singleton.2 (List.mem_filter.2 ⟨hd, h2⟩)⟩ x hx
 
 /-- The deletion of the source of a move on the state with its reservation
-usable: it succeeds and releases nothing, and the nearest live ancestor is the
+usable: it succeeds without a premise on the owner of the object, which the
+received capability still counts for, and the nearest live ancestor is the
 second live reference of the path of the reservation. -/
 theorem commit_source (hw : s.WellFormed) (hn : s.Counted) (hl : s.LinksMatch)
     (hp : s.PathsMatch) (hu : s.UsageCovers) (ha : s.Attenuated) (ho : s.objects.WellFormed)
@@ -294,7 +295,8 @@ variable {t : objects.ObjectTable} {T : capabilities.Tables} (ws : objects.Write
   (r : capabilities.EntryRef)
 
 /-- `transfer::receive`: the error of the checks, else that of the stage, and
-else the reservation usable on its copy and the deletion of the checks. -/
+else the write that makes the reservation usable on its copy, with its error
+or, after it, the deletion of the checks. -/
 def receiveIn (source : Checked Deletion) (staged : core.result.Result Unit objects.ObjectError) :
     Checked Deletion × objects.WriteSet :=
   match source, staged with

@@ -48,8 +48,8 @@ variable (t : objects.ObjectTable) (plan : Checked Batch) (k : objects.WriteKey)
   (T : capabilities.Tables) (ws : objects.WriteSet)
 
 /-- `revocation::settle`: the first error among those of the deletions, of the
-call and of the stage, else the mark of the target written, and then whether
-the step completes. -/
+call and of the stage, else the write of the mark of the target, with its
+error or, after it, whether the step completes. -/
 def settleIn (deleted : Checked Unit) (staged : core.result.Result Unit objects.ObjectError) :
     Checked Bool × objects.WriteSet :=
   match deleted, plan, staged with
@@ -151,8 +151,9 @@ theorem run_deletions (hU : Usize64) (hr : RoomFor ws₀ K) (hk : keyOf k ∈ K)
 
 /-- **`Tables::step`** for a plan whose deletions `Deletes` follows on the
 state: they all succeed, and the mark of the target, which is live after them,
-changes. The keys staged are those of the deletions and the target; `hf` is for
-a plan without a target and without a deletion at its first place. -/
+changes. The keys staged are those of the deletions and the target, or the
+process slot of the table when there are none; `hf` is for a plan without a
+target and without a deletion at its first place. -/
 theorem tables_step_spec (hU : Usize64) (h : Run t ws₀ [] [] T ws s)
     (hr : RoomFor ws₀ (stagedKeys process.val keys)) (hw : s.objects.WellFormed)
     (hv : BatchVal b ds r m c) (hD : Deletes s ds u ks) (hl : r.isNone = true ∨ u.live r = true)

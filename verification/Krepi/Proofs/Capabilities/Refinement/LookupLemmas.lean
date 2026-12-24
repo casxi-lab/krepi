@@ -16,8 +16,9 @@ handle, and `Tables::lookup`.
   error of the first one that fails. `resolveHandle_eq` states
   `State.resolveHandle` so, and `resolveHandle_agrees` relates it to any
   result of the code in this form.
-- `named_eq`, `live_eq`, `settled_eq` and `lookup_source_eq` hold for any words;
-  `lookup_eq` needs the ancestors of the path alone.
+- `named_eq`, `live_eq`, `settled_eq` and `lookup_source_eq` hold for any
+  storage and any entry; `lookup_eq` takes a storage that holds the entries of
+  a state (`TableReads`), of which it reads the ancestors of the path alone.
 - Under the reads of a state, `source_spec`, `lookup_spec`, `close_spec` and
   `revoke_spec` are the results in the state.
 - `tables_lookup_spec` proves `TablesLookup`.

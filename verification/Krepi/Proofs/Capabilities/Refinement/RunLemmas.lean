@@ -14,7 +14,7 @@ The definitions that the refinement proofs of the entries share:
   `AncestorsOf`, what the walk of a path finds;
 - `Run`, that the tables and the buffer which a call has reached stand for a
   state, with the keys that it has staged and the copies that it has changed;
-- `RoomFor`, that a buffer holds the keys which a call stages.
+- `RoomFor`, that a buffer has room for the keys which a call stages.
 -/
 
 @[expose] public section
@@ -68,7 +68,8 @@ structure Run (t : objects.ObjectTable) (ws₀ : objects.WriteSet)
   keys : ∀ k, k ∈ keysOf ws ↔ k ∈ keysOf ws₀ ∨ k ∈ staged
   kept : Kept ws₀ ws changed
 
-/-- The buffer `ws` holds the keys `keys` beside its own. -/
+/-- The buffer `ws` has room for the keys `keys`: its own and those of `keys`
+that it does not hold, each once, are at most 64. -/
 def RoomFor (ws : objects.WriteSet) (keys : List Krepi.Spec.Objects.Key) : Prop :=
   (keysOf ws).length + ((keys.filter (· ∉ keysOf ws)).eraseDups).length ≤ 64
 

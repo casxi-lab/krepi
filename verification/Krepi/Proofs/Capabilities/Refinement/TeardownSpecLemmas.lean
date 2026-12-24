@@ -9,8 +9,9 @@ import Krepi.Proofs.Capabilities.CapTableLemmas
 
 The specification deletes the filled entries of the slots of a step one after
 the other, each on the state that the one before it left. The code chooses
-all of them, each with its nearest live ancestor, on the state before the
-step (`planClose`). The two are the same deletions (`closeBatch_deletes`):
+all of them on the state before the step, each with the nearest live ancestor
+that the deletions before it leave (`planClose`, `leftOf_eq`). The two are the
+same deletions (`closeBatch_deletes`):
 an earlier deletion of the step changes of a later entry neither whether it
 is filled nor its generation or path, and takes from the live ancestors only
 the deleted entries. None of them fails, since the owners of the objects are
@@ -99,8 +100,10 @@ theorem teardown_keep {s u : State} {process : ObjectRef} {i j : Nat} {e : Entry
 
 /-! ## The plan -/
 
-/-- `t` is `s` after the deletion of the entries of `gone`, all of slots below
-`i` of the table of `process`. -/
+/-- What `t` keeps of `s` once the entries of `gone`, of slots below `i` of the
+table of `process`, are deleted: the number of slots, the live references but
+those of `gone`, and the entries of the table from slot `i` on but for their
+links and `moving`. -/
 structure ClosedTo (s t : State) (process : ObjectRef) (i : Nat) (gone : List EntryRef) : Prop where
   slots : t.slots = s.slots
   live : ∀ y, t.live y = (s.live y && decide (y ∉ gone))

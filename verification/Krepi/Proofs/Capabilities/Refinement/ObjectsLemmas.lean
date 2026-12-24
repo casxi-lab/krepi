@@ -16,10 +16,12 @@ generated types of its own. This module proves those that read the object
 table, a key, a copy or a quota record; the functions of the buffer are in
 `BufferLemmas`, the release of an object in `ReleaseLemmas`.
 
-A function that a caller composes has an equation: its value is that of a
-definition on the values of the code (`slotIn`, `countIn`, `entryIn`,
-`countsIn`, `copyIn`), and a lemma beside the definition relates it to
-`Krepi.Spec.Objects` (`slotIn_map`, `countIn_elim`, `copyOf_copyIn`,
+A function that gives a slot, a count or an item has an equation: its value
+is that of a definition on the values of the code (`slotIn`, `countIn`,
+`entryIn`, `countsIn`, `copyIn`). A lemma beside the definition relates it to
+`Krepi.Spec.Objects` (`slotIn_map`, `countsOf_countsIn`, `copyOf_copyIn`) or,
+for the counts of capabilities and the entries, which that specification does
+not model, to the storage of the statements (`countIn_elim`,
 `entryIn_eq_storedEntry`). The values of the code matter here: the
 representation of `Krepi.Statements.Capabilities.Objects` reads neither the
 copy of a capability entry nor the count of capabilities of a slot.

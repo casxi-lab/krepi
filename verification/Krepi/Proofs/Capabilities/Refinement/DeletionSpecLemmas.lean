@@ -43,8 +43,10 @@ def OwnersKnown (t : ObjectTable) : Prop :=
   ∀ (q : Pool) (item : Item), releasedItem? q.kind = some item → ∀ r, .process r ∈ t.ownersIn q →
     ∃ slot, t.resolve r .process = .ok slot
 
-/-- What the deletion of the filled entry `e` of slot `i` of table `p` takes:
-the credits that it makes do not fail, unless it releases nothing. -/
+/-- What the deletion of the filled entry `e` of slot `i` of table `p` takes: a
+well-formed state whose links match and whose usage of capability slots covers
+its filled entries, a well-formed object table and, unless the deletion
+releases nothing, a usage of each owner that covers what it owns. -/
 structure Removable (s : State) (p i : Nat) (e : Entry) : Prop extends At s p i e where
   links : s.LinksMatch
   usage : s.UsageCovers

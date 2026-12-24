@@ -9,7 +9,7 @@ import Mathlib.Util.CountHeartbeats
 # Capabilities: values of the code and the small functions on them
 
 The conversions of `Krepi.Statements.Capabilities.Representation` between the
-values of the code and those of `Krepi.Spec.Capabilities`, and the functions
+values of the code and those of `Krepi.Spec.Capabilities`, and small functions
 of the target that compute on values alone, each as one equation
 `f a = ok v`. The equations have no premise, so `simp only` with them, with
 `bind_ok` and with the lemmas of the operator `?` runs through a long body.
