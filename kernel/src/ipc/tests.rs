@@ -32,6 +32,7 @@ use std::string::String;
 use std::vec::Vec;
 
 mod calls;
+mod compositions;
 mod cycles;
 mod endings;
 mod errors;
