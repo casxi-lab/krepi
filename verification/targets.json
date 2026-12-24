@@ -728,47 +728,47 @@
     },
     {
       "module": "Krepi.Spec.Capabilities.Basic",
-      "feature": null,
+      "feature": "krepi.kernel.capabilities",
       "theorems": []
     },
     {
       "module": "Krepi.Spec.Capabilities.Table",
-      "feature": null,
+      "feature": "krepi.kernel.capabilities",
       "theorems": []
     },
     {
       "module": "Krepi.Spec.Capabilities.Lookup",
-      "feature": null,
+      "feature": "krepi.kernel.capabilities",
       "theorems": []
     },
     {
       "module": "Krepi.Spec.Capabilities.Derive",
-      "feature": null,
+      "feature": "krepi.kernel.capabilities",
       "theorems": []
     },
     {
       "module": "Krepi.Spec.Capabilities.Close",
-      "feature": null,
+      "feature": "krepi.kernel.capabilities",
       "theorems": []
     },
     {
       "module": "Krepi.Spec.Capabilities.Revoke",
-      "feature": null,
+      "feature": "krepi.kernel.capabilities",
       "theorems": []
     },
     {
       "module": "Krepi.Spec.Capabilities.Transfer",
-      "feature": null,
+      "feature": "krepi.kernel.capabilities",
       "theorems": []
     },
     {
       "module": "Krepi.Spec.Capabilities.Teardown",
-      "feature": null,
+      "feature": "krepi.kernel.capabilities",
       "theorems": []
     },
     {
       "module": "Krepi.Spec.Capabilities.Tokens",
-      "feature": null,
+      "feature": "krepi.kernel.capabilities",
       "theorems": [
         "Krepi.Spec.Capabilities.TokenWitnesses.executingEnables",
         "Krepi.Spec.Capabilities.TokenWitnesses.missingTokenDisables"
@@ -776,7 +776,7 @@
     },
     {
       "module": "Krepi.Spec.Capabilities.Composed",
-      "feature": null,
+      "feature": "krepi.kernel.capabilities",
       "theorems": [
         "Krepi.Spec.Capabilities.ComposedWitnesses.installOk",
         "Krepi.Spec.Capabilities.ComposedWitnesses.installRejected",
@@ -794,7 +794,7 @@
     },
     {
       "module": "Krepi.Spec.Capabilities.Witnesses",
-      "feature": null,
+      "feature": "krepi.kernel.capabilities",
       "theorems": [
         "Krepi.Spec.Capabilities.Witnesses.newOk",
         "Krepi.Spec.Capabilities.Witnesses.lookupOk",
@@ -5162,10 +5162,9 @@
     },
     {
       "name": "capabilities",
-      "state": "planned",
       "module": "Capabilities",
-      "feature": null,
-      "description": "The module capabilities of the provable core: the capability table of each process slot with its entries and their derivation links, the handles that name the slots of a table and the rights of each kind of object, the lookup of a handle, derivation, copy and installation, close, revocation in two phases, the table side of the transfer of a capability with its reservation, commit and abort, the steps of the teardown of the table of a process that is destroyed, and the count of the capabilities of each object with the release of an endpoint or a notification at its last capability. The roots are the twelve functions of the eleven rows of the entry table of the component's contract; the value types are reached through them. Each root refines its specification below Krepi.Spec.Capabilities under the premises that the proof path states: it returns the value that the specification gives, or the error that it gives in the same order, for every input of its machine widths, and a write entry that fails writes nothing. The composed layer of the specification is not refined by the target. Planned: the functions do not exist yet, and the target names the roots that the contract of the component fixes.",
+      "feature": "krepi.kernel.capabilities",
+      "description": "The module capabilities of the provable core: the capability table of each process slot with its entries and their derivation links, the handles that name the slots of a table and the rights of each kind of object, the lookup of a handle, derivation, copy and installation, close, revocation in two phases, the table side of the transfer of a capability with its reservation, commit and abort, the steps of the teardown of the table of a process that is destroyed, and the count of the capabilities of each object with the release of an endpoint or a notification at its last capability. The roots are the twelve functions of the eleven rows of the entry table of the component's contract; the value types are reached through them, and so are the functions of the module objects that resolve a reference, read a count, stage, read and replace the copies of a write set, charge and credit a quota record and release an object, which the target proves again on its own generated types. Nine functions of the module are not part of the target, since no root reaches them: Tables::write_counts, with the function write of counts.rs, and Tables::drop_counts, which the composers call with the write-back and the discard of their buffers; and Tables::check_source, Tables::check_depth and Tables::check_slot, the checks of a reservation made apart, each with the function of its name in lookup.rs or placing.rs. Each root refines its specification below Krepi.Spec.Capabilities: it returns the value that the specification gives, or the error that it gives in the same order, for every input of its machine widths. Tables::new writes every entry of the storage, or fails and leaves the storage as it was, and lookup and count write nothing. A write entry leaves in the copies of the buffer and in the changed counts the state of the specification, or, when it fails, the copies that the buffer held and the changed counts as they were. It adds to the buffer exactly the keys that it stages and that the buffer did not hold: those of its write set when it succeeds or when the charge of a capability slot fails after its checks, and the process slot of its table alone when a check refuses it or when it has nothing to change. The premises are those that the proof path states, each for the entries that need it: for every root but Tables::new, tables and an object table that stand for a state of the specification; for a write entry, a write-set buffer that stands for one of the specification and has room for the keys of the call, and a well-formed state; for install, derive, copy, reserve and commit, counts equal to the filled entries that count for their objects; for derive, copy and reserve, entries whose epochs match their processes, and for reserve a live receiver; for close, commit and abort, matching links and a usage of capability slots that covers the filled entries, and for commit matching paths and attenuated rights as well; for revoke and teardown_step, the functional invariants together; for close, revoke, commit, abort and teardown_step, which delete an entry, a well-formed object table; for close, abort and teardown_step, an ordinary usage of the kernel domain and of each live process that covers the endpoints and the notifications that it owns, and for teardown_step live owners of them; for a write entry, the rule, which the callers keep, that a shared field is written only under its token, which with one CPU the executing CPU holds; and a usize of 64 bits. The composed layer of the specification is not refined by the target. The refinement theorems are below Krepi.Proofs.Capabilities.Refinement, one for each root; beside them the obligations list a theorem of each function that the roots reach, on every path of it, whose right side is often a definition of the proof modules that follows the code.",
       "start_from": [
         "krepi_kernel::capabilities::Tables::new",
         "krepi_kernel::capabilities::Tables::lookup",
@@ -5179,6 +5178,904 @@
         "krepi_kernel::capabilities::Tables::abort",
         "krepi_kernel::capabilities::Tables::teardown_step",
         "krepi_kernel::capabilities::Tables::count"
+      ],
+      "proves": [
+        "kernel/src/capabilities.rs#Tables::abort",
+        "kernel/src/capabilities.rs#Tables::close",
+        "kernel/src/capabilities.rs#Tables::commit",
+        "kernel/src/capabilities.rs#Tables::copy",
+        "kernel/src/capabilities.rs#Tables::count",
+        "kernel/src/capabilities.rs#Tables::delete",
+        "kernel/src/capabilities.rs#Tables::derive",
+        "kernel/src/capabilities.rs#Tables::install",
+        "kernel/src/capabilities.rs#Tables::lookup",
+        "kernel/src/capabilities.rs#Tables::new",
+        "kernel/src/capabilities.rs#Tables::place",
+        "kernel/src/capabilities.rs#Tables::reserve",
+        "kernel/src/capabilities.rs#Tables::revoke",
+        "kernel/src/capabilities.rs#Tables::step",
+        "kernel/src/capabilities.rs#Tables::teardown_step",
+        "kernel/src/capabilities.rs#counted",
+        "kernel/src/capabilities.rs#entry_key",
+        "kernel/src/capabilities.rs#is_filled",
+        "kernel/src/capabilities.rs#is_move",
+        "kernel/src/capabilities.rs#is_none",
+        "kernel/src/capabilities.rs#key_or",
+        "kernel/src/capabilities.rs#kind_number",
+        "kernel/src/capabilities.rs#of_object",
+        "kernel/src/capabilities.rs#same_kind",
+        "kernel/src/capabilities.rs#same_reference",
+        "kernel/src/capabilities/counts.rs#answer",
+        "kernel/src/capabilities/counts.rs#change",
+        "kernel/src/capabilities/counts.rs#current",
+        "kernel/src/capabilities/counts.rs#found",
+        "kernel/src/capabilities/counts.rs#names",
+        "kernel/src/capabilities/counts.rs#pool_number",
+        "kernel/src/capabilities/counts.rs#position",
+        "kernel/src/capabilities/counts.rs#read",
+        "kernel/src/capabilities/counts.rs#refuses_pool",
+        "kernel/src/capabilities/entry.rs#cleared",
+        "kernel/src/capabilities/entry.rs#decode",
+        "kernel/src/capabilities/entry.rs#encode",
+        "kernel/src/capabilities/entry.rs#epoch",
+        "kernel/src/capabilities/entry.rs#kind_of",
+        "kernel/src/capabilities/entry.rs#link_of",
+        "kernel/src/capabilities/entry.rs#mark_number",
+        "kernel/src/capabilities/entry.rs#mark_of",
+        "kernel/src/capabilities/entry.rs#path",
+        "kernel/src/capabilities/entry.rs#path_of",
+        "kernel/src/capabilities/entry.rs#put",
+        "kernel/src/capabilities/entry.rs#put_path",
+        "kernel/src/capabilities/entry.rs#reference",
+        "kernel/src/capabilities/entry.rs#relink",
+        "kernel/src/capabilities/entry.rs#set_mark",
+        "kernel/src/capabilities/entry.rs#set_state",
+        "kernel/src/capabilities/entry.rs#standing",
+        "kernel/src/capabilities/entry.rs#state_number",
+        "kernel/src/capabilities/entry.rs#state_of",
+        "kernel/src/capabilities/entry.rs#word_of",
+        "kernel/src/capabilities/entry.rs#write_fresh",
+        "kernel/src/capabilities/lookup.rs#close",
+        "kernel/src/capabilities/lookup.rs#generation",
+        "kernel/src/capabilities/lookup.rs#handle_of",
+        "kernel/src/capabilities/lookup.rs#holds",
+        "kernel/src/capabilities/lookup.rs#is_usable",
+        "kernel/src/capabilities/lookup.rs#live",
+        "kernel/src/capabilities/lookup.rs#lookup",
+        "kernel/src/capabilities/lookup.rs#named",
+        "kernel/src/capabilities/lookup.rs#object_kind",
+        "kernel/src/capabilities/lookup.rs#object_pool",
+        "kernel/src/capabilities/lookup.rs#reference_of",
+        "kernel/src/capabilities/lookup.rs#revoke",
+        "kernel/src/capabilities/lookup.rs#settled",
+        "kernel/src/capabilities/lookup.rs#slot_number",
+        "kernel/src/capabilities/lookup.rs#source",
+        "kernel/src/capabilities/placing.rs#all_staged",
+        "kernel/src/capabilities/placing.rs#carried",
+        "kernel/src/capabilities/placing.rs#charge",
+        "kernel/src/capabilities/placing.rs#child",
+        "kernel/src/capabilities/placing.rs#child_path",
+        "kernel/src/capabilities/placing.rs#copy",
+        "kernel/src/capabilities/placing.rs#count_one",
+        "kernel/src/capabilities/placing.rs#counted",
+        "kernel/src/capabilities/placing.rs#credit",
+        "kernel/src/capabilities/placing.rs#derive",
+        "kernel/src/capabilities/placing.rs#fill",
+        "kernel/src/capabilities/placing.rs#free_slot",
+        "kernel/src/capabilities/placing.rs#handle",
+        "kernel/src/capabilities/placing.rs#install",
+        "kernel/src/capabilities/placing.rs#keys",
+        "kernel/src/capabilities/placing.rs#kind_rights",
+        "kernel/src/capabilities/placing.rs#link",
+        "kernel/src/capabilities/placing.rs#minted",
+        "kernel/src/capabilities/placing.rs#remark",
+        "kernel/src/capabilities/placing.rs#restate",
+        "kernel/src/capabilities/placing.rs#table_slot",
+        "kernel/src/capabilities/placing.rs#well_formed",
+        "kernel/src/capabilities/placing.rs#write",
+        "kernel/src/capabilities/reads.rs#ancestors",
+        "kernel/src/capabilities/reads.rs#as_seen",
+        "kernel/src/capabilities/reads.rs#clear",
+        "kernel/src/capabilities/reads.rs#index_of",
+        "kernel/src/capabilities/reads.rs#is_allocated",
+        "kernel/src/capabilities/reads.rs#is_live",
+        "kernel/src/capabilities/reads.rs#is_marked",
+        "kernel/src/capabilities/reads.rs#is_pool_error",
+        "kernel/src/capabilities/reads.rs#is_wrong_pool",
+        "kernel/src/capabilities/reads.rs#linked",
+        "kernel/src/capabilities/reads.rs#live_or_none",
+        "kernel/src/capabilities/reads.rs#marked",
+        "kernel/src/capabilities/reads.rs#named_copy",
+        "kernel/src/capabilities/reads.rs#named_standing",
+        "kernel/src/capabilities/reads.rs#nearest",
+        "kernel/src/capabilities/reads.rs#object",
+        "kernel/src/capabilities/reads.rs#own",
+        "kernel/src/capabilities/reads.rs#own_copy",
+        "kernel/src/capabilities/reads.rs#own_standing",
+        "kernel/src/capabilities/reads.rs#owner_of",
+        "kernel/src/capabilities/reads.rs#path",
+        "kernel/src/capabilities/reads.rs#removing",
+        "kernel/src/capabilities/reads.rs#standing_copy",
+        "kernel/src/capabilities/reads.rs#standing_of",
+        "kernel/src/capabilities/reads.rs#state_of",
+        "kernel/src/capabilities/reads.rs#stored",
+        "kernel/src/capabilities/removal.rs#apply",
+        "kernel/src/capabilities/removal.rs#count_after",
+        "kernel/src/capabilities/removal.rs#deleted",
+        "kernel/src/capabilities/removal.rs#deleting",
+        "kernel/src/capabilities/removal.rs#finish",
+        "kernel/src/capabilities/removal.rs#holder",
+        "kernel/src/capabilities/removal.rs#item_of",
+        "kernel/src/capabilities/removal.rs#keys",
+        "kernel/src/capabilities/removal.rs#owner_in",
+        "kernel/src/capabilities/removal.rs#owner_key",
+        "kernel/src/capabilities/removal.rs#plan",
+        "kernel/src/capabilities/removal.rs#released",
+        "kernel/src/capabilities/removal.rs#released_item",
+        "kernel/src/capabilities/removal.rs#source",
+        "kernel/src/capabilities/removal.rs#unlink",
+        "kernel/src/capabilities/revocation.rs#above",
+        "kernel/src/capabilities/revocation.rs#after",
+        "kernel/src/capabilities/revocation.rs#closing",
+        "kernel/src/capabilities/revocation.rs#deletes",
+        "kernel/src/capabilities/revocation.rs#deletion",
+        "kernel/src/capabilities/revocation.rs#key",
+        "kernel/src/capabilities/revocation.rs#leaf",
+        "kernel/src/capabilities/revocation.rs#left",
+        "kernel/src/capabilities/revocation.rs#lowest",
+        "kernel/src/capabilities/revocation.rs#pending_target",
+        "kernel/src/capabilities/revocation.rs#progress",
+        "kernel/src/capabilities/revocation.rs#reference_in",
+        "kernel/src/capabilities/revocation.rs#revoke",
+        "kernel/src/capabilities/revocation.rs#revoked",
+        "kernel/src/capabilities/revocation.rs#settle",
+        "kernel/src/capabilities/revocation.rs#step",
+        "kernel/src/capabilities/revocation.rs#teardown",
+        "kernel/src/capabilities/transfer.rs#abort",
+        "kernel/src/capabilities/transfer.rs#aborted",
+        "kernel/src/capabilities/transfer.rs#commit",
+        "kernel/src/capabilities/transfer.rs#is_reserved",
+        "kernel/src/capabilities/transfer.rs#key",
+        "kernel/src/capabilities/transfer.rs#moved",
+        "kernel/src/capabilities/transfer.rs#receive",
+        "kernel/src/capabilities/transfer.rs#received",
+        "kernel/src/capabilities/transfer.rs#reserved",
+        "kernel/src/capabilities/transfer.rs#table_key",
+        "kernel/src/objects.rs#is_allocated",
+        "kernel/src/objects.rs#item_index",
+        "kernel/src/objects.rs#kind_pool",
+        "kernel/src/objects.rs#pool_index",
+        "kernel/src/objects.rs#same_pool",
+        "kernel/src/objects/capacities.rs#Capacities::capability_slots",
+        "kernel/src/objects/capacities.rs#Capacities::processes",
+        "kernel/src/objects/quota.rs#QuotaRecord::charge",
+        "kernel/src/objects/quota.rs#QuotaRecord::credit",
+        "kernel/src/objects/quota.rs#within",
+        "kernel/src/objects/table.rs#ObjectTable::capability_count",
+        "kernel/src/objects/table.rs#ObjectTable::entries",
+        "kernel/src/objects/table.rs#ObjectTable::release",
+        "kernel/src/objects/table.rs#ObjectTable::resolve",
+        "kernel/src/objects/table.rs#ObjectTable::view",
+        "kernel/src/objects/table.rs#capacity",
+        "kernel/src/objects/table.rs#count_in",
+        "kernel/src/objects/table.rs#counts_copy",
+        "kernel/src/objects/table.rs#item",
+        "kernel/src/objects/table.rs#less_one",
+        "kernel/src/objects/table.rs#live_at",
+        "kernel/src/objects/table.rs#numbers",
+        "kernel/src/objects/table.rs#object_copy",
+        "kernel/src/objects/table.rs#object_count",
+        "kernel/src/objects/table.rs#object_slot",
+        "kernel/src/objects/table.rs#only_tables",
+        "kernel/src/objects/table.rs#process_slot",
+        "kernel/src/objects/table.rs#release_copies",
+        "kernel/src/objects/table.rs#resolve_in",
+        "kernel/src/objects/table.rs#slot_copy",
+        "kernel/src/objects/table.rs#slot_in",
+        "kernel/src/objects/table.rs#unused",
+        "kernel/src/objects/write_set.rs#WriteSet::entry",
+        "kernel/src/objects/write_set.rs#WriteSet::position",
+        "kernel/src/objects/write_set.rs#WriteSet::record",
+        "kernel/src/objects/write_set.rs#WriteSet::set_entry",
+        "kernel/src/objects/write_set.rs#WriteSet::set_record",
+        "kernel/src/objects/write_set.rs#WriteSet::slot",
+        "kernel/src/objects/write_set.rs#WriteSet::stage",
+        "kernel/src/objects/write_set.rs#WriteSet::stage_in",
+        "kernel/src/objects/write_set.rs#entry_copy",
+        "kernel/src/objects/write_set.rs#record_copy",
+        "kernel/src/objects/write_set.rs#same_key",
+        "kernel/src/objects/write_set.rs#with_record"
+      ],
+      "unclosed": [],
+      "derived": [
+        "kernel/src/capabilities.rs#Change::clone",
+        "kernel/src/capabilities.rs#EntryRef::clone",
+        "kernel/src/capabilities/removal.rs#Deletion::clone",
+        "kernel/src/objects.rs#ItemQuota::clone",
+        "kernel/src/objects.rs#WriteKey::clone"
+      ],
+      "unconstrained": [],
+      "proof_modules": [
+        "Krepi.Proofs.Capabilities.Refinement.BufferLemmas",
+        "Krepi.Proofs.Capabilities.Refinement.CountsLemmas",
+        "Krepi.Proofs.Capabilities.Refinement.Deletion",
+        "Krepi.Proofs.Capabilities.Refinement.Derivation",
+        "Krepi.Proofs.Capabilities.Refinement.LookupLemmas",
+        "Krepi.Proofs.Capabilities.Refinement.ObjectsLemmas",
+        "Krepi.Proofs.Capabilities.Refinement.PlacingLemmas",
+        "Krepi.Proofs.Capabilities.Refinement.PlacingPlanLemmas",
+        "Krepi.Proofs.Capabilities.Refinement.ReadsLemmas",
+        "Krepi.Proofs.Capabilities.Refinement.ReleaseLemmas",
+        "Krepi.Proofs.Capabilities.Refinement.RemovalLemmas",
+        "Krepi.Proofs.Capabilities.Refinement.RemovalPlanLemmas",
+        "Krepi.Proofs.Capabilities.Refinement.RevocationLemmas",
+        "Krepi.Proofs.Capabilities.Refinement.RevocationPlanLemmas",
+        "Krepi.Proofs.Capabilities.Refinement.RunLemmas",
+        "Krepi.Proofs.Capabilities.Refinement.StateLemmas",
+        "Krepi.Proofs.Capabilities.Refinement.Tables",
+        "Krepi.Proofs.Capabilities.Refinement.Transfer",
+        "Krepi.Proofs.Capabilities.Refinement.TransferLemmas",
+        "Krepi.Proofs.Capabilities.Refinement.ValuesLemmas",
+        "Krepi.Proofs.Capabilities.Refinement.WordsLemmas",
+        "Krepi.Proofs.Capabilities.Refinement.WritingLemmas"
+      ],
+      "obligations": [
+        {
+          "id": "capabilities::Tables::new",
+          "statement": "TablesNew: capabilities::Tables::new returns tables that, with the storage as it leaves it, stand for the tables and the starting state that its specification gives on every object table of the same capacities that holds this storage and counts of 0, or fails with the error that it gives and leaves the storage as it was, for every input of its machine widths with a usize of 64 bits",
+          "theorems": [
+            "Krepi.Proofs.Capabilities.Refinement.Tables.tablesNew",
+            "Krepi.Proofs.Capabilities.Refinement.capacities_capability_slots_eq",
+            "Krepi.Proofs.Capabilities.Refinement.capacities_processes_eq",
+            "Krepi.Proofs.Capabilities.Refinement.clearedIn_val",
+            "Krepi.Proofs.Capabilities.Refinement.cleared_eq",
+            "Krepi.Proofs.Capabilities.Refinement.deletedIn_val",
+            "Krepi.Proofs.Capabilities.Refinement.encode_eq",
+            "Krepi.Proofs.Capabilities.Refinement.entryRefOf_headD",
+            "Krepi.Proofs.Capabilities.Refinement.entryRefOf_liveRef",
+            "Krepi.Proofs.Capabilities.Refinement.entryRefOf_none",
+            "Krepi.Proofs.Capabilities.Refinement.kind_number_eq",
+            "Krepi.Proofs.Capabilities.Refinement.mark_number_eq",
+            "Krepi.Proofs.Capabilities.Refinement.new_spec",
+            "Krepi.Proofs.Capabilities.Refinement.ownIn_val",
+            "Krepi.Proofs.Capabilities.Refinement.put_eq",
+            "Krepi.Proofs.Capabilities.Refinement.put_path_eq",
+            "Krepi.Proofs.Capabilities.Refinement.reads_max_depth",
+            "Krepi.Proofs.Capabilities.Refinement.reads_none_path",
+            "Krepi.Proofs.Capabilities.Refinement.sourceIn_val",
+            "Krepi.Proofs.Capabilities.Refinement.state_number_eq",
+            "Krepi.Proofs.Capabilities.Refinement.tables_new_spec",
+            "Krepi.Proofs.Capabilities.Refinement.words_encode",
+            "Krepi.Proofs.Capabilities.Refinement.write_fresh_spec"
+          ]
+        },
+        {
+          "id": "capabilities::Tables::lookup",
+          "statement": "TablesLookup: capabilities::Tables::lookup returns what its specification gives, related by the representation of the value types, or fails with the error that it gives in the same order, and writes nothing, for every input of its machine widths under the premises of the proof path",
+          "theorems": [
+            "Krepi.Proofs.Capabilities.Refinement.Tables.tablesLookup",
+            "Krepi.Proofs.Capabilities.Refinement.as_seen_eq",
+            "Krepi.Proofs.Capabilities.Refinement.capacity_spec",
+            "Krepi.Proofs.Capabilities.Refinement.copyOf_copyIn",
+            "Krepi.Proofs.Capabilities.Refinement.decode_eq",
+            "Krepi.Proofs.Capabilities.Refinement.entries_eq",
+            "Krepi.Proofs.Capabilities.Refinement.epoch_eq",
+            "Krepi.Proofs.Capabilities.Refinement.generation_eq",
+            "Krepi.Proofs.Capabilities.Refinement.heldCopy_pushItem",
+            "Krepi.Proofs.Capabilities.Refinement.holds_eq",
+            "Krepi.Proofs.Capabilities.Refinement.index_of_cases",
+            "Krepi.Proofs.Capabilities.Refinement.is_filled_eq",
+            "Krepi.Proofs.Capabilities.Refinement.is_live_eq",
+            "Krepi.Proofs.Capabilities.Refinement.is_marked_eq",
+            "Krepi.Proofs.Capabilities.Refinement.is_none_eq",
+            "Krepi.Proofs.Capabilities.Refinement.is_usable_eq",
+            "Krepi.Proofs.Capabilities.Refinement.itemsOf_pushItem",
+            "Krepi.Proofs.Capabilities.Refinement.kept_pushItem",
+            "Krepi.Proofs.Capabilities.Refinement.keysOf_pushItem",
+            "Krepi.Proofs.Capabilities.Refinement.kind_of_eq",
+            "Krepi.Proofs.Capabilities.Refinement.kind_pool_spec",
+            "Krepi.Proofs.Capabilities.Refinement.live_at_eq",
+            "Krepi.Proofs.Capabilities.Refinement.live_eq",
+            "Krepi.Proofs.Capabilities.Refinement.lookup_eq",
+            "Krepi.Proofs.Capabilities.Refinement.lookup_spec",
+            "Krepi.Proofs.Capabilities.Refinement.mark_of_eq",
+            "Krepi.Proofs.Capabilities.Refinement.marked_spec",
+            "Krepi.Proofs.Capabilities.Refinement.named_eq",
+            "Krepi.Proofs.Capabilities.Refinement.numbers_eq",
+            "Krepi.Proofs.Capabilities.Refinement.object_copy_eq",
+            "Krepi.Proofs.Capabilities.Refinement.object_kind_eq",
+            "Krepi.Proofs.Capabilities.Refinement.object_slot_eq",
+            "Krepi.Proofs.Capabilities.Refinement.own_eq",
+            "Krepi.Proofs.Capabilities.Refinement.own_spec",
+            "Krepi.Proofs.Capabilities.Refinement.path_eq",
+            "Krepi.Proofs.Capabilities.Refinement.pool_index_spec",
+            "Krepi.Proofs.Capabilities.Refinement.process_slot_eq",
+            "Krepi.Proofs.Capabilities.Refinement.pushItem_len",
+            "Krepi.Proofs.Capabilities.Refinement.readEntry_pushItem",
+            "Krepi.Proofs.Capabilities.Refinement.reads_named",
+            "Krepi.Proofs.Capabilities.Refinement.reads_tests",
+            "Krepi.Proofs.Capabilities.Refinement.recordOf_no_usage",
+            "Krepi.Proofs.Capabilities.Refinement.reference_eq",
+            "Krepi.Proofs.Capabilities.Refinement.reference_of_eq",
+            "Krepi.Proofs.Capabilities.Refinement.removing_eq",
+            "Krepi.Proofs.Capabilities.Refinement.resolve_in_spec",
+            "Krepi.Proofs.Capabilities.Refinement.resolve_spec",
+            "Krepi.Proofs.Capabilities.Refinement.same_kind_eq",
+            "Krepi.Proofs.Capabilities.Refinement.settled_eq",
+            "Krepi.Proofs.Capabilities.Refinement.slotIn_map",
+            "Krepi.Proofs.Capabilities.Refinement.slotOf_objectCopyOf",
+            "Krepi.Proofs.Capabilities.Refinement.slot_in_eq",
+            "Krepi.Proofs.Capabilities.Refinement.slot_number_eq",
+            "Krepi.Proofs.Capabilities.Refinement.slot_state_is_allocated_eq",
+            "Krepi.Proofs.Capabilities.Refinement.standing_eq",
+            "Krepi.Proofs.Capabilities.Refinement.standing_of_eq",
+            "Krepi.Proofs.Capabilities.Refinement.state_of_eq",
+            "Krepi.Proofs.Capabilities.Refinement.stored_eq",
+            "Krepi.Proofs.Capabilities.Refinement.tables_lookup_spec",
+            "Krepi.Proofs.Capabilities.Refinement.view_spec",
+            "Krepi.Proofs.Capabilities.Refinement.writeSetRepr_push",
+            "Krepi.Proofs.Capabilities.Refinement.writeSetRepr_pushItem"
+          ]
+        },
+        {
+          "id": "capabilities::Tables::derive",
+          "statement": "TablesDerive: capabilities::Tables::derive returns what its specification gives, related by the representation of the value types, and leaves tables and a buffer that stand for the state that it gives, or fails with the error that it gives in the same order and leaves the copies that the buffer held and the changed counts as they were, with the keys that the call stages added to the buffer in both outcomes, for every input of its machine widths under the premises of the proof path",
+          "theorems": [
+            "Krepi.Proofs.Capabilities.Refinement.Derivation.tablesDerive",
+            "Krepi.Proofs.Capabilities.Refinement.all_staged_eq",
+            "Krepi.Proofs.Capabilities.Refinement.all_staged_loop_spec",
+            "Krepi.Proofs.Capabilities.Refinement.ancestors_spec",
+            "Krepi.Proofs.Capabilities.Refinement.capability_count_eq",
+            "Krepi.Proofs.Capabilities.Refinement.carried_eq",
+            "Krepi.Proofs.Capabilities.Refinement.change_eq",
+            "Krepi.Proofs.Capabilities.Refinement.charge_eq",
+            "Krepi.Proofs.Capabilities.Refinement.charge_spec",
+            "Krepi.Proofs.Capabilities.Refinement.child_path_spec",
+            "Krepi.Proofs.Capabilities.Refinement.child_spec",
+            "Krepi.Proofs.Capabilities.Refinement.clear_eq",
+            "Krepi.Proofs.Capabilities.Refinement.count_in_eq",
+            "Krepi.Proofs.Capabilities.Refinement.count_one_eq",
+            "Krepi.Proofs.Capabilities.Refinement.current_eq",
+            "Krepi.Proofs.Capabilities.Refinement.current_spec",
+            "Krepi.Proofs.Capabilities.Refinement.derive_spec",
+            "Krepi.Proofs.Capabilities.Refinement.entry_copy_eq",
+            "Krepi.Proofs.Capabilities.Refinement.entry_eq",
+            "Krepi.Proofs.Capabilities.Refinement.entry_key_eq",
+            "Krepi.Proofs.Capabilities.Refinement.fill_eq",
+            "Krepi.Proofs.Capabilities.Refinement.free_slot_spec",
+            "Krepi.Proofs.Capabilities.Refinement.handle_eq",
+            "Krepi.Proofs.Capabilities.Refinement.handle_of_eq",
+            "Krepi.Proofs.Capabilities.Refinement.is_allocated_eq",
+            "Krepi.Proofs.Capabilities.Refinement.is_move_eq",
+            "Krepi.Proofs.Capabilities.Refinement.is_pool_error_eq",
+            "Krepi.Proofs.Capabilities.Refinement.is_wrong_pool_eq",
+            "Krepi.Proofs.Capabilities.Refinement.item_eq",
+            "Krepi.Proofs.Capabilities.Refinement.item_index_spec",
+            "Krepi.Proofs.Capabilities.Refinement.key_or_eq",
+            "Krepi.Proofs.Capabilities.Refinement.link_eq",
+            "Krepi.Proofs.Capabilities.Refinement.live_or_none_eq",
+            "Krepi.Proofs.Capabilities.Refinement.lookup_source_eq",
+            "Krepi.Proofs.Capabilities.Refinement.minted_eq",
+            "Krepi.Proofs.Capabilities.Refinement.named_standing_eq",
+            "Krepi.Proofs.Capabilities.Refinement.names_eq",
+            "Krepi.Proofs.Capabilities.Refinement.object_count_eq",
+            "Krepi.Proofs.Capabilities.Refinement.object_eq",
+            "Krepi.Proofs.Capabilities.Refinement.object_pool_eq",
+            "Krepi.Proofs.Capabilities.Refinement.object_spec",
+            "Krepi.Proofs.Capabilities.Refinement.objects_position_cases",
+            "Krepi.Proofs.Capabilities.Refinement.of_object_eq",
+            "Krepi.Proofs.Capabilities.Refinement.own_copy_eq",
+            "Krepi.Proofs.Capabilities.Refinement.own_copy_spec",
+            "Krepi.Proofs.Capabilities.Refinement.own_standing_eq",
+            "Krepi.Proofs.Capabilities.Refinement.own_standing_spec",
+            "Krepi.Proofs.Capabilities.Refinement.owner_of_eq",
+            "Krepi.Proofs.Capabilities.Refinement.place_eq",
+            "Krepi.Proofs.Capabilities.Refinement.place_spec",
+            "Krepi.Proofs.Capabilities.Refinement.placing_counted_eq",
+            "Krepi.Proofs.Capabilities.Refinement.placing_keys_spec",
+            "Krepi.Proofs.Capabilities.Refinement.placing_source",
+            "Krepi.Proofs.Capabilities.Refinement.placing_stages_of",
+            "Krepi.Proofs.Capabilities.Refinement.pool_number_eq",
+            "Krepi.Proofs.Capabilities.Refinement.position_spec",
+            "Krepi.Proofs.Capabilities.Refinement.record_copy_eq",
+            "Krepi.Proofs.Capabilities.Refinement.record_eq",
+            "Krepi.Proofs.Capabilities.Refinement.relink_eq",
+            "Krepi.Proofs.Capabilities.Refinement.removalStages_of",
+            "Krepi.Proofs.Capabilities.Refinement.run_charge",
+            "Krepi.Proofs.Capabilities.Refinement.run_stage",
+            "Krepi.Proofs.Capabilities.Refinement.run_stages",
+            "Krepi.Proofs.Capabilities.Refinement.same_key_eq",
+            "Krepi.Proofs.Capabilities.Refinement.same_pool_eq",
+            "Krepi.Proofs.Capabilities.Refinement.set_entry_eq",
+            "Krepi.Proofs.Capabilities.Refinement.set_record_eq",
+            "Krepi.Proofs.Capabilities.Refinement.slot_copy_eq",
+            "Krepi.Proofs.Capabilities.Refinement.slot_eq",
+            "Krepi.Proofs.Capabilities.Refinement.source_spec",
+            "Krepi.Proofs.Capabilities.Refinement.stage_eq",
+            "Krepi.Proofs.Capabilities.Refinement.stage_in_eq",
+            "Krepi.Proofs.Capabilities.Refinement.standing_copy_eq",
+            "Krepi.Proofs.Capabilities.Refinement.table_slot_eq",
+            "Krepi.Proofs.Capabilities.Refinement.tables_derive_spec",
+            "Krepi.Proofs.Capabilities.Refinement.well_formed_eq",
+            "Krepi.Proofs.Capabilities.Refinement.with_record_eq",
+            "Krepi.Proofs.Capabilities.Refinement.within_spec",
+            "Krepi.Proofs.Capabilities.Refinement.word_of_spec",
+            "Krepi.Proofs.Capabilities.Refinement.write_eq",
+            "Krepi.Proofs.Capabilities.Refinement.write_set_capacity_eq",
+            "Krepi.Proofs.Capabilities.Refinement.write_set_position_loop_spec",
+            "Krepi.Proofs.Capabilities.Refinement.write_set_position_spec",
+            "Krepi.Proofs.Capabilities.Refinement.writing_entry_eq",
+            "Krepi.Proofs.Capabilities.Refinement.writing_set_eq"
+          ]
+        },
+        {
+          "id": "capabilities::Tables::copy",
+          "statement": "TablesCopy: capabilities::Tables::copy returns what its specification gives, related by the representation of the value types, and leaves tables and a buffer that stand for the state that it gives, or fails with the error that it gives in the same order and leaves the copies that the buffer held and the changed counts as they were, with the keys that the call stages added to the buffer in both outcomes, for every input of its machine widths under the premises of the proof path",
+          "theorems": [
+            "Krepi.Proofs.Capabilities.Refinement.Derivation.tablesCopy",
+            "Krepi.Proofs.Capabilities.Refinement.copy_spec",
+            "Krepi.Proofs.Capabilities.Refinement.tables_copy_spec"
+          ]
+        },
+        {
+          "id": "capabilities::Tables::close",
+          "statement": "TablesClose: capabilities::Tables::close returns what its specification gives, related by the representation of the value types, and leaves tables and a buffer that stand for the state that it gives, or fails with the error that it gives in the same order and leaves the copies that the buffer held and the changed counts as they were, with the keys that the call stages added to the buffer in both outcomes, for every input of its machine widths under the premises of the proof path",
+          "theorems": [
+            "Krepi.Proofs.Capabilities.Refinement.Deletion.tablesClose",
+            "Krepi.Proofs.Capabilities.Refinement.apply_eq",
+            "Krepi.Proofs.Capabilities.Refinement.close_spec",
+            "Krepi.Proofs.Capabilities.Refinement.count_after_eq",
+            "Krepi.Proofs.Capabilities.Refinement.counts_copy_eq",
+            "Krepi.Proofs.Capabilities.Refinement.credit_eq",
+            "Krepi.Proofs.Capabilities.Refinement.credit_spec",
+            "Krepi.Proofs.Capabilities.Refinement.delete_eq",
+            "Krepi.Proofs.Capabilities.Refinement.delete_err",
+            "Krepi.Proofs.Capabilities.Refinement.delete_none",
+            "Krepi.Proofs.Capabilities.Refinement.delete_spec",
+            "Krepi.Proofs.Capabilities.Refinement.deleted_eq",
+            "Krepi.Proofs.Capabilities.Refinement.deleting_spec",
+            "Krepi.Proofs.Capabilities.Refinement.finish_eq",
+            "Krepi.Proofs.Capabilities.Refinement.holder_eq",
+            "Krepi.Proofs.Capabilities.Refinement.item_of_eq",
+            "Krepi.Proofs.Capabilities.Refinement.keys_spec",
+            "Krepi.Proofs.Capabilities.Refinement.less_one_spec",
+            "Krepi.Proofs.Capabilities.Refinement.link_of_eq",
+            "Krepi.Proofs.Capabilities.Refinement.linked_spec",
+            "Krepi.Proofs.Capabilities.Refinement.named_copy_spec",
+            "Krepi.Proofs.Capabilities.Refinement.nearest_eq",
+            "Krepi.Proofs.Capabilities.Refinement.nearest_spec",
+            "Krepi.Proofs.Capabilities.Refinement.nowhere_eq",
+            "Krepi.Proofs.Capabilities.Refinement.only_tables_spec",
+            "Krepi.Proofs.Capabilities.Refinement.owner_in_eq",
+            "Krepi.Proofs.Capabilities.Refinement.owner_key_eq",
+            "Krepi.Proofs.Capabilities.Refinement.plan_eq",
+            "Krepi.Proofs.Capabilities.Refinement.plan_spec",
+            "Krepi.Proofs.Capabilities.Refinement.release_copies_spec",
+            "Krepi.Proofs.Capabilities.Refinement.release_outcome",
+            "Krepi.Proofs.Capabilities.Refinement.release_spec",
+            "Krepi.Proofs.Capabilities.Refinement.released_eq",
+            "Krepi.Proofs.Capabilities.Refinement.released_item_eq",
+            "Krepi.Proofs.Capabilities.Refinement.run_apply",
+            "Krepi.Proofs.Capabilities.Refinement.run_credit",
+            "Krepi.Proofs.Capabilities.Refinement.run_credit_kernel",
+            "Krepi.Proofs.Capabilities.Refinement.run_finish",
+            "Krepi.Proofs.Capabilities.Refinement.run_release",
+            "Krepi.Proofs.Capabilities.Refinement.run_release_refused",
+            "Krepi.Proofs.Capabilities.Refinement.run_undeleted",
+            "Krepi.Proofs.Capabilities.Refinement.same_reference_eq",
+            "Krepi.Proofs.Capabilities.Refinement.source_eq",
+            "Krepi.Proofs.Capabilities.Refinement.tables_close_spec",
+            "Krepi.Proofs.Capabilities.Refinement.unlink_eq",
+            "Krepi.Proofs.Capabilities.Refinement.unused_spec"
+          ]
+        },
+        {
+          "id": "capabilities::Tables::revoke",
+          "statement": "TablesRevoke: capabilities::Tables::revoke returns what one call of its specification gives, related by the representation of the value types, and leaves tables and a buffer that stand for the state that it gives, or fails with the error that it gives in the same order and leaves the copies that the buffer held and the changed counts as they were, with the keys that the call stages added to the buffer in both outcomes, for every input of its machine widths under the premises of the proof path",
+          "theorems": [
+            "Krepi.Proofs.Capabilities.Refinement.Deletion.tablesRevoke",
+            "Krepi.Proofs.Capabilities.Refinement.BatchVal.at",
+            "Krepi.Proofs.Capabilities.Refinement.above_spec",
+            "Krepi.Proofs.Capabilities.Refinement.after_spec",
+            "Krepi.Proofs.Capabilities.Refinement.deletionOf_none",
+            "Krepi.Proofs.Capabilities.Refinement.deletion_eq",
+            "Krepi.Proofs.Capabilities.Refinement.key_spec",
+            "Krepi.Proofs.Capabilities.Refinement.leaf_spec",
+            "Krepi.Proofs.Capabilities.Refinement.lowest_spec",
+            "Krepi.Proofs.Capabilities.Refinement.nothing_val",
+            "Krepi.Proofs.Capabilities.Refinement.path_of_eq",
+            "Krepi.Proofs.Capabilities.Refinement.path_spec",
+            "Krepi.Proofs.Capabilities.Refinement.remark_eq",
+            "Krepi.Proofs.Capabilities.Refinement.revocation_batch",
+            "Krepi.Proofs.Capabilities.Refinement.revocation_index",
+            "Krepi.Proofs.Capabilities.Refinement.revoke_plan_spec",
+            "Krepi.Proofs.Capabilities.Refinement.revoke_spec",
+            "Krepi.Proofs.Capabilities.Refinement.revoked_eq",
+            "Krepi.Proofs.Capabilities.Refinement.run_deletions",
+            "Krepi.Proofs.Capabilities.Refinement.run_deletions_err",
+            "Krepi.Proofs.Capabilities.Refinement.run_revokeStep",
+            "Krepi.Proofs.Capabilities.Refinement.set_mark_eq",
+            "Krepi.Proofs.Capabilities.Refinement.settle_eq",
+            "Krepi.Proofs.Capabilities.Refinement.step_eq",
+            "Krepi.Proofs.Capabilities.Refinement.step_spec",
+            "Krepi.Proofs.Capabilities.Refinement.tables_revoke_spec",
+            "Krepi.Proofs.Capabilities.Refinement.tables_step_err",
+            "Krepi.Proofs.Capabilities.Refinement.tables_step_spec",
+            "Krepi.Proofs.Capabilities.Refinement.transfer_none"
+          ]
+        },
+        {
+          "id": "capabilities::Tables::install",
+          "statement": "TablesInstall: capabilities::Tables::install returns what its specification gives, related by the representation of the value types, and leaves tables and a buffer that stand for the state that it gives, or fails with the error that it gives in the same order and leaves the copies that the buffer held and the changed counts as they were, with the keys that the call stages added to the buffer in both outcomes, for every input of its machine widths under the premises of the proof path",
+          "theorems": [
+            "Krepi.Proofs.Capabilities.Refinement.Derivation.tablesInstall",
+            "Krepi.Proofs.Capabilities.Refinement.install_spec",
+            "Krepi.Proofs.Capabilities.Refinement.kind_rights_eq",
+            "Krepi.Proofs.Capabilities.Refinement.tables_install_spec"
+          ]
+        },
+        {
+          "id": "capabilities::Tables::reserve",
+          "statement": "TablesReserve: capabilities::Tables::reserve returns what its specification gives, related by the representation of the value types, and leaves tables and a buffer that stand for the state that it gives, or fails with the error that it gives in the same order and leaves the copies that the buffer held and the changed counts as they were, with the keys that the call stages added to the buffer in both outcomes, for every input of its machine widths under the premises of the proof path",
+          "theorems": [
+            "Krepi.Proofs.Capabilities.Refinement.Transfer.tablesReserve",
+            "Krepi.Proofs.Capabilities.Refinement.reserved_eq",
+            "Krepi.Proofs.Capabilities.Refinement.tables_reserve_spec"
+          ]
+        },
+        {
+          "id": "capabilities::Tables::commit",
+          "statement": "TablesCommit: capabilities::Tables::commit returns what its specification gives, related by the representation of the value types, and leaves tables and a buffer that stand for the state that it gives, or fails with the error that it gives in the same order and leaves the copies that the buffer held and the changed counts as they were, with the keys that the call stages added to the buffer in both outcomes, for every input of its machine widths under the premises of the proof path",
+          "theorems": [
+            "Krepi.Proofs.Capabilities.Refinement.Transfer.tablesCommit",
+            "Krepi.Proofs.Capabilities.Refinement.commit_eq",
+            "Krepi.Proofs.Capabilities.Refinement.commit_spec",
+            "Krepi.Proofs.Capabilities.Refinement.is_reserved_eq",
+            "Krepi.Proofs.Capabilities.Refinement.key_eq",
+            "Krepi.Proofs.Capabilities.Refinement.moved_spec",
+            "Krepi.Proofs.Capabilities.Refinement.receive_eq",
+            "Krepi.Proofs.Capabilities.Refinement.received_eq",
+            "Krepi.Proofs.Capabilities.Refinement.restate_eq",
+            "Krepi.Proofs.Capabilities.Refinement.set_state_eq",
+            "Krepi.Proofs.Capabilities.Refinement.state_of_spec",
+            "Krepi.Proofs.Capabilities.Refinement.table_key_eq",
+            "Krepi.Proofs.Capabilities.Refinement.tables_commit_spec"
+          ]
+        },
+        {
+          "id": "capabilities::Tables::abort",
+          "statement": "TablesAbort: capabilities::Tables::abort returns what its specification gives, related by the representation of the value types, and leaves tables and a buffer that stand for the state that it gives, or fails with the error that it gives in the same order and leaves the copies that the buffer held and the changed counts as they were, with the keys that the call stages added to the buffer in both outcomes, for every input of its machine widths under the premises of the proof path",
+          "theorems": [
+            "Krepi.Proofs.Capabilities.Refinement.Transfer.tablesAbort",
+            "Krepi.Proofs.Capabilities.Refinement.abort_eq",
+            "Krepi.Proofs.Capabilities.Refinement.abort_spec",
+            "Krepi.Proofs.Capabilities.Refinement.aborted_eq",
+            "Krepi.Proofs.Capabilities.Refinement.tables_abort_spec"
+          ]
+        },
+        {
+          "id": "capabilities::Tables::teardown_step",
+          "statement": "TablesTeardownStep: capabilities::Tables::teardown_step returns what one step of its specification gives, related by the representation of the value types, and leaves tables and a buffer that stand for the state that it gives, or fails with the error that it gives in the same order and leaves the copies that the buffer held and the changed counts as they were, with the keys that the call stages added to the buffer in both outcomes, for every input of its machine widths under the premises of the proof path",
+          "theorems": [
+            "Krepi.Proofs.Capabilities.Refinement.Deletion.tablesTeardownStep",
+            "Krepi.Proofs.Capabilities.Refinement.closing_spec",
+            "Krepi.Proofs.Capabilities.Refinement.deletes_eq",
+            "Krepi.Proofs.Capabilities.Refinement.left_spec",
+            "Krepi.Proofs.Capabilities.Refinement.pending_target_spec",
+            "Krepi.Proofs.Capabilities.Refinement.progress_eq",
+            "Krepi.Proofs.Capabilities.Refinement.reference_in_eq",
+            "Krepi.Proofs.Capabilities.Refinement.tables_teardown_step_spec",
+            "Krepi.Proofs.Capabilities.Refinement.teardown_plan_spec"
+          ]
+        },
+        {
+          "id": "capabilities::Tables::count",
+          "statement": "TablesCount: capabilities::Tables::count returns what its specification gives, related by the representation of the value types, or fails with the error that it gives in the same order, and writes nothing, for every input of its machine widths under the premises of the proof path",
+          "theorems": [
+            "Krepi.Proofs.Capabilities.Refinement.Tables.tablesCount",
+            "Krepi.Proofs.Capabilities.Refinement.answer_eq",
+            "Krepi.Proofs.Capabilities.Refinement.counted_spec",
+            "Krepi.Proofs.Capabilities.Refinement.found_eq",
+            "Krepi.Proofs.Capabilities.Refinement.read_eq",
+            "Krepi.Proofs.Capabilities.Refinement.refuses_pool_eq",
+            "Krepi.Proofs.Capabilities.Refinement.tables_count_spec"
+          ]
+        }
+      ],
+      "mutants": [
+        {
+          "name": "new-size-unchecked",
+          "file": "src/capabilities.rs",
+          "find": "entries.len() as u64 != capacities.processes() as u64 * slots as u64",
+          "replace": "(entries.len() as u64) < capacities.processes() as u64 * slots as u64",
+          "fails": [
+            "Krepi.Proofs.Capabilities.Refinement.Tables.tablesNew",
+            "Krepi.Proofs.Capabilities.Refinement.new_spec"
+          ]
+        },
+        {
+          "name": "new-generation-zero",
+          "file": "src/capabilities/entry.rs",
+          "find": "cleared(EntryState::Empty, 1, 0)",
+          "replace": "cleared(EntryState::Empty, 0, 0)",
+          "fails": [
+            "Krepi.Proofs.Capabilities.Refinement.Tables.tablesNew",
+            "Krepi.Proofs.Capabilities.Refinement.write_fresh_spec"
+          ]
+        },
+        {
+          "name": "lookup-bound-inclusive",
+          "file": "src/capabilities/lookup.rs",
+          "find": "slot_number(handle) >= stored.slots",
+          "replace": "slot_number(handle) > stored.slots",
+          "fails": [
+            "Krepi.Proofs.Capabilities.Refinement.Tables.tablesLookup",
+            "Krepi.Proofs.Capabilities.Refinement.named_eq"
+          ]
+        },
+        {
+          "name": "lookup-ignores-generation",
+          "file": "src/capabilities/lookup.rs",
+          "find": "entry.generation != generation(handle)",
+          "replace": "false",
+          "fails": [
+            "Krepi.Proofs.Capabilities.Refinement.Tables.tablesLookup",
+            "Krepi.Proofs.Capabilities.Refinement.named_eq"
+          ]
+        },
+        {
+          "name": "lookup-ignores-ancestors",
+          "file": "src/capabilities/lookup.rs",
+          "find": "settled(entry, marked(stored, &entry.path))?",
+          "replace": "settled(entry, marked(stored, &entry.path) && false)?",
+          "fails": [
+            "Krepi.Proofs.Capabilities.Refinement.Tables.tablesLookup",
+            "Krepi.Proofs.Capabilities.Refinement.lookup_eq"
+          ]
+        },
+        {
+          "name": "derive-rights-unchecked",
+          "file": "src/capabilities/placing.rs",
+          "find": "lookup::source(stored, handle, source, object, mask, above.marked)?",
+          "replace": "lookup::source(stored, handle, source, object, Rights(0), above.marked)?",
+          "fails": [
+            "Krepi.Proofs.Capabilities.Refinement.Derivation.tablesDerive",
+            "Krepi.Proofs.Capabilities.Refinement.derive_spec"
+          ]
+        },
+        {
+          "name": "derive-badge-twice",
+          "file": "src/capabilities/placing.rs",
+          "find": "source.badge == 0",
+          "replace": "true",
+          "fails": [
+            "Krepi.Proofs.Capabilities.Refinement.Derivation.tablesDerive",
+            "Krepi.Proofs.Capabilities.Refinement.minted_eq"
+          ]
+        },
+        {
+          "name": "derive-depth-seventeen",
+          "file": "src/capabilities/placing.rs",
+          "find": "above.len >= MAX_DEPTH",
+          "replace": "above.len > MAX_DEPTH",
+          "fails": [
+            "Krepi.Proofs.Capabilities.Refinement.Derivation.tablesDerive",
+            "Krepi.Proofs.Capabilities.Refinement.child_spec"
+          ]
+        },
+        {
+          "name": "copy-without-grant",
+          "file": "src/capabilities/placing.rs",
+          "find": "lookup::source(stored, handle, source, object, Rights(0), above.marked)?",
+          "replace": "let mut granted = *source;\n    granted.rights = Rights(source.rights.0 | Rights::GRANT.0);\n    lookup::source(stored, handle, &granted, object, Rights(0), above.marked)?",
+          "fails": [
+            "Krepi.Proofs.Capabilities.Refinement.Derivation.tablesCopy",
+            "Krepi.Proofs.Capabilities.Refinement.copy_spec"
+          ]
+        },
+        {
+          "name": "copy-drops-badge",
+          "file": "src/capabilities/placing.rs",
+          "find": "        source.badge,\n",
+          "replace": "        0,\n",
+          "fails": [
+            "Krepi.Proofs.Capabilities.Refinement.Derivation.tablesCopy",
+            "Krepi.Proofs.Capabilities.Refinement.copy_spec"
+          ]
+        },
+        {
+          "name": "close-drops-children",
+          "file": "src/capabilities/removal.rs",
+          "find": "    let head = if is_none(plan.first) {\n        plan.next\n    } else {\n        plan.first\n    };\n    let tail = if is_none(plan.first) {\n        plan.previous\n    } else {\n        plan.last\n    };\n",
+          "replace": "    let head = plan.next;\n    let tail = plan.previous;\n",
+          "fails": [
+            "Krepi.Proofs.Capabilities.Refinement.Deletion.tablesClose",
+            "Krepi.Proofs.Capabilities.Refinement.unlink_eq"
+          ]
+        },
+        {
+          "name": "close-same-generation",
+          "file": "src/capabilities/removal.rs",
+          "find": "reference.generation + 1, reference.epoch",
+          "replace": "reference.generation, reference.epoch",
+          "fails": [
+            "Krepi.Proofs.Capabilities.Refinement.Deletion.tablesClose",
+            "Krepi.Proofs.Capabilities.Refinement.deleted_eq"
+          ]
+        },
+        {
+          "name": "close-release-early",
+          "file": "src/capabilities/removal.rs",
+          "find": "            if count == 0 {\n                item_of(kind)",
+          "replace": "            if count <= 1 {\n                item_of(kind)",
+          "fails": [
+            "Krepi.Proofs.Capabilities.Refinement.Deletion.tablesClose",
+            "Krepi.Proofs.Capabilities.Refinement.released_item_eq"
+          ]
+        },
+        {
+          "name": "revoke-batch-three",
+          "file": "src/capabilities/revocation.rs",
+          "find": "    while index < REVOKE_BATCH {\n        if !is_none(descent.start) {",
+          "replace": "    while index < REVOKE_BATCH - 1 {\n        if !is_none(descent.start) {",
+          "fails": [
+            "Krepi.Proofs.Capabilities.Refinement.Deletion.tablesRevoke",
+            "Krepi.Proofs.Capabilities.Refinement.step_spec"
+          ]
+        },
+        {
+          "name": "revoke-removes-target",
+          "file": "src/capabilities/revocation.rs",
+          "find": "        batch.target = target;\n    } else {",
+          "replace": "        batch.deletions[REVOKE_BATCH - 1] = Deletion {\n            reference: target,\n            ancestor: nearest(&above(stored, buffer, target)),\n        };\n    } else {",
+          "fails": [
+            "Krepi.Proofs.Capabilities.Refinement.Deletion.tablesRevoke",
+            "Krepi.Proofs.Capabilities.Refinement.step_spec"
+          ]
+        },
+        {
+          "name": "revoke-pre-order",
+          "file": "src/capabilities/revocation.rs",
+          "find": "let mut depth = 0;",
+          "replace": "let mut depth = MAX_DEPTH;",
+          "fails": [
+            "Krepi.Proofs.Capabilities.Refinement.Deletion.tablesRevoke",
+            "Krepi.Proofs.Capabilities.Refinement.lowest_spec"
+          ]
+        },
+        {
+          "name": "install-any-bit",
+          "file": "src/capabilities/placing.rs",
+          "find": "holds(kind_rights(kind), mask)",
+          "replace": "holds(Rights(kind_rights(kind).0 | 31), mask)",
+          "fails": [
+            "Krepi.Proofs.Capabilities.Refinement.Derivation.tablesInstall",
+            "Krepi.Proofs.Capabilities.Refinement.install_spec"
+          ]
+        },
+        {
+          "name": "install-uncounted",
+          "file": "src/capabilities/placing.rs",
+          "find": "    count_one(changes, plan.entry.kind, plan.entry.object.slot, stored)?;\n",
+          "replace": "    if !is_none(plan.parent) {\n        count_one(changes, plan.entry.kind, plan.entry.object.slot, stored)?;\n    }\n",
+          "fails": [
+            "Krepi.Proofs.Capabilities.Refinement.Derivation.tablesInstall",
+            "Krepi.Proofs.Capabilities.Refinement.fill_eq"
+          ]
+        },
+        {
+          "name": "reserve-visible",
+          "file": "src/capabilities/transfer.rs",
+          "find": "TransferMode::Copy => EntryState::ReservedCopy",
+          "replace": "TransferMode::Copy => EntryState::Usable",
+          "fails": [
+            "Krepi.Proofs.Capabilities.Refinement.Transfer.tablesReserve",
+            "Krepi.Proofs.Capabilities.Refinement.reserved_eq"
+          ]
+        },
+        {
+          "name": "reserve-move-unmarked",
+          "file": "src/capabilities/placing.rs",
+          "find": "if is_move(plan.entry.state) {",
+          "replace": "if false {",
+          "fails": [
+            "Krepi.Proofs.Capabilities.Refinement.Transfer.tablesReserve",
+            "Krepi.Proofs.Capabilities.Refinement.fill_eq"
+          ]
+        },
+        {
+          "name": "commit-ignores-mark",
+          "file": "src/capabilities/transfer.rs",
+          "find": "if above.marked {",
+          "replace": "if false {",
+          "fails": [
+            "Krepi.Proofs.Capabilities.Refinement.Transfer.tablesCommit",
+            "Krepi.Proofs.Capabilities.Refinement.commit_spec"
+          ]
+        },
+        {
+          "name": "commit-move-keeps-source",
+          "file": "src/capabilities/transfer.rs",
+          "find": "        moved(stored, buffer, reservation, named[0], &above)?\n",
+          "replace": "        moved(stored, buffer, reservation, named[0], &above)?;\n        Deletion::NONE\n",
+          "fails": [
+            "Krepi.Proofs.Capabilities.Refinement.Transfer.tablesCommit",
+            "Krepi.Proofs.Capabilities.Refinement.commit_spec"
+          ]
+        },
+        {
+          "name": "abort-gone-deletes",
+          "file": "src/capabilities/transfer.rs",
+          "find": "if is_reserved(state_of(stored, buffer, reservation)) {",
+          "replace": "if !is_none(reservation) {",
+          "fails": [
+            "Krepi.Proofs.Capabilities.Refinement.Transfer.tablesAbort",
+            "Krepi.Proofs.Capabilities.Refinement.abort_spec"
+          ]
+        },
+        {
+          "name": "teardown-ignores-pending",
+          "file": "src/capabilities/revocation.rs",
+          "find": "    if is_none(target) {",
+          "replace": "    if true {",
+          "fails": [
+            "Krepi.Proofs.Capabilities.Refinement.Deletion.tablesTeardownStep",
+            "Krepi.Proofs.Capabilities.Refinement.teardown_plan_spec"
+          ]
+        },
+        {
+          "name": "teardown-batch-five",
+          "file": "src/capabilities/revocation.rs",
+          "find": "next + REVOKE_BATCH as u64",
+          "replace": "next + REVOKE_BATCH as u64 + 1",
+          "fails": [
+            "Krepi.Proofs.Capabilities.Refinement.Deletion.tablesTeardownStep",
+            "Krepi.Proofs.Capabilities.Refinement.progress_eq"
+          ]
+        },
+        {
+          "name": "count-ignores-generation",
+          "file": "src/capabilities/counts.rs",
+          "find": "        Err(error) => Err(error),\n",
+          "replace": "        Err(ObjectError::StaleReference) => match stored {\n            Some(count) => Ok(count),\n            None => Err(ObjectError::StaleReference),\n        },\n        Err(error) => Err(error),\n",
+          "fails": [
+            "Krepi.Proofs.Capabilities.Refinement.Tables.tablesCount",
+            "Krepi.Proofs.Capabilities.Refinement.read_eq"
+          ]
+        }
+      ],
+      "parts": [
+        {
+          "budget": 1500,
+          "mutants": [
+            "new-size-unchecked",
+            "new-generation-zero",
+            "lookup-bound-inclusive",
+            "lookup-ignores-generation",
+            "lookup-ignores-ancestors",
+            "derive-rights-unchecked",
+            "derive-badge-twice",
+            "derive-depth-seventeen",
+            "copy-without-grant",
+            "copy-drops-badge",
+            "close-drops-children",
+            "close-same-generation",
+            "close-release-early",
+            "revoke-batch-three",
+            "revoke-removes-target",
+            "revoke-pre-order",
+            "install-any-bit",
+            "install-uncounted",
+            "reserve-visible",
+            "reserve-move-unmarked",
+            "commit-ignores-mark",
+            "commit-move-keeps-source",
+            "abort-gone-deletes",
+            "teardown-ignores-pending",
+            "teardown-batch-five",
+            "count-ignores-generation"
+          ]
+        }
       ]
     },
     {

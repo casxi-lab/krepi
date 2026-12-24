@@ -28,9 +28,8 @@ modules lie below
 [`verification/Krepi/Spec/Capabilities/`](../../../../verification/Krepi/Spec/Capabilities/)
 and import Lean core, the object table, tokens and composed layer of the
 objects specification and the earlier modules of the component alone
-([Dependencies](#dependencies)). The [proof path](proof.md) plans the proof
-of the code against this specification, as the planned target
-`capabilities`.
+([Dependencies](#dependencies)). The [proof path](proof.md) gives the proof
+of the code against this specification, the formal target `capabilities`.
 
 This page describes the modules of the state machine: the rights, the
 errors, the handles, the entry references and the bounds; the entries, the
@@ -512,10 +511,13 @@ objects layer, so the write leaves the record as it was on the reachable
 states alone. That a failure changes nothing holds in the
 specification by the type of a result: an entry that fails returns an
 error and no state, and `lookup` and `count` return values and no state,
-so the caller keeps the state that it had. In the code, that a failing
-function writes nothing is the part of the refinement theorems of the
-target `capabilities` that a failure returns nothing else and writes
-nothing ([obligations](proof.md#capabilities)).
+so the caller keeps the state that it had. In the code, the refinement
+theorems of the target `capabilities` state it for each entry
+([obligations](proof.md#capabilities)): a failure leaves the changed counts
+as they were, and the buffer keeps every key that it held with its copy and
+gains at most the keys that the call stages, whose copies are those of the
+object table; a key that names no item has no copy that the specification
+reads.
 
 ### Specification tests
 
@@ -629,7 +631,7 @@ states it; the other rows remain readings of the specification.
 | An entry is one structure of its eight fields, its five link fields and its mark; its `rights` hold the mask in 8 bits, its generation is held in 64 bits and the entries write at most $2^{48} - 1$, its path is the list of the references of its array without the unused ones, and an empty or retired entry has the first kind, which no entry reads | [Derivation links](contract.md#derivation-links) | The widths of the field table; an empty or retired entry "keeps only its `state`, `generation` and `epoch`" |
 | A slot whose entry has another epoch than the generation of the process reads as empty at generation 1 for that process, without a write, and a slot beyond the list of a table reads as retired | [Handles](contract.md#handles), Generations | "is empty at generation 1 for that process, whatever it held for an earlier one" |
 | The entries do not resolve the processes that they take: the caller is the process of the running thread, and the composing operation names a live process for the others; the composed layer checks each, with `WrongPool` or `StaleReference` | [Terms](contract.md#terms), Caller; [Errors](contract.md#errors) | The error table gives no error of a process argument |
-| The errors of an entry of the objects component that an entry meets in its write phase are returned as they are, `QuotaExceeded` and `InvalidState` in `object`; `WriteSetFull` and the fault-injection points are not modelled, and the item counts of the write sets are the bounds that the tests of the implementation reach | [Check and execute](contract.md#check-and-execute) | The write phase of the contract lists `WriteSetFull`, `QuotaExceeded` of the charge of a capability slot and the fault-injection points, not `InvalidState` of a credit or a release. The contract has the charge of a capability slot never fail, since the table and the limit have the same size and the target slot is empty; the invariants bound the usage of capability slots from below only, and the composed layer charges the first capabilities without filling an entry, so `QuotaExceeded` of the charge remains, on the reachable states too ([CAPS-R10](#caps-r10)). The invariants exclude `InvalidState` of the credit of a capability slot. The states of the kernel exclude that of a release, by the [conservation](../objects/contract.md#metadata-quotas) of the objects component and the creation of endpoints and notifications in the ordinary class; the composed layer, which is wider, does not ([Composed](#composed)) |
+| The errors of an entry of the objects component that an entry meets in its write phase are returned as they are, `QuotaExceeded` and `InvalidState` in `object`; `WriteSetFull` and the fault-injection points are not modelled, and the item counts of the write sets are the bounds that the tests of the implementation reach | [Check and execute](contract.md#check-and-execute) | The write phase of the contract allows `WriteSetFull`, `QuotaExceeded` of the charge of a capability slot, `InvalidState` of a credit beyond the usage or of an item without a copy, and the fault-injection points. The contract has the charge of a capability slot never fail, since the table and the limit have the same size and the target slot is empty; the invariants bound the usage of capability slots from below only, and the composed layer charges the first capabilities without filling an entry, so `QuotaExceeded` of the charge remains, on the reachable states too ([CAPS-R10](#caps-r10)). The invariants exclude `InvalidState` of the credit of a capability slot. The states of the kernel exclude that of a release, by the [conservation](../objects/contract.md#metadata-quotas) of the objects component and the creation of endpoints and notifications in the ordinary class; the composed layer, which is wider, does not ([Composed](#composed)) |
 | The write set of an entry is the list of the keys of its items, and an entry changes nothing outside them (`State.SameOutside`) | [Check and execute](contract.md#check-and-execute) | The write-set table by the items of the objects contract |
 | `TransferPending` holds exactly when the `moving` of the entry is not none; `commit` checks `TransferGone` before `RevocationPending`; the deletion of a reservation of a move, by `abort`, a step of a revocation or a step of a teardown, clears the `moving` of its source only while that source is live with this reservation in it | [Transfer](contract.md#transfer); [Errors](contract.md#errors) | The places of the two errors in the order of errors; "for a move whose source is live" of Abort; the frozen vectors `caps-quota-4` and `caps-transfer-6` |
 | A deletion that leaves the count of an endpoint or a notification 0 releases it in its write set and credits its owner one item of the ordinary class; the deletion of an entry whose reference is stale, or of a reply, changes no count | Now stated in [Capability counts](contract.md#capability-counts), Release at the last capability | The creation component allocates these objects in the ordinary class; the [objects contract](../objects/contract.md#terms) keeps the control class for named paths of the kernel. The composed layer admits a creation in either class, where the credit of the ordinary class does not fit an object of the control class ([Composed](#composed)) |

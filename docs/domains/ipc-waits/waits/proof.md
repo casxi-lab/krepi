@@ -206,10 +206,10 @@ target of a revocation; and, from `Completion::write` alone, of the
 reach `Context::validate`. It proves them again, on its own generated types
 and for every input under the premises of their proof paths, and lists them
 in its `proves` with the functions that they reach in turn, as the
-capabilities and IPC targets plan for the functions that they reach, so it
-depends on no theorem of those targets. Which lemmas of their proof sides
-its proof modules may import, the `*Lemmas` modules that hold no registered
-theorem, is settled when its proofs are written.
+capabilities target does and the IPC target plans for the functions that
+they reach, so it depends on no theorem of those targets. Which lemmas of
+their proof sides its proof modules may import, the `*Lemmas` modules that
+hold no registered theorem, is settled when its proofs are written.
 
 No target of the kernel may take a premise yet
 ([premises](../../../formal-verification.md#premises)), so this one is
@@ -223,7 +223,7 @@ its target over the generated types of this one:
 | `objects::WriteSet::stage` | The formal target `objects` | `Krepi.Statements.Objects.WriteSetStage` |
 | `context::Context::set_return_values` | The formal target `context` | `Krepi.Statements.Context.ContextSetReturnValues` |
 | `context::Context::set_return_registers` | The formal target `context` | `Krepi.Statements.Context.ContextSetReturnRegisters` |
-| `capabilities::Tables::lookup` | The planned target `capabilities` | `Krepi.Statements.Capabilities.TablesLookup`, registered as planned |
+| `capabilities::Tables::lookup` | The formal target `capabilities` | `Krepi.Statements.Capabilities.TablesLookup` |
 
 In the other direction this target is to provide the premises of the targets
 that call its functions. The planned target [`ipc`](../ipc/proof.md) reaches

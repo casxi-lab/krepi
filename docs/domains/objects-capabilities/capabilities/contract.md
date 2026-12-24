@@ -16,7 +16,7 @@ and `lifecycle` (planned); the messages that carry capabilities belong to
 the module `ipc`. The observable behaviour that these rules serve, with its
 evidence, is in the [requirements](requirements.md). The
 [specification](specification.md) states these rules in Lean, and the
-[proof path](proof.md) plans the proof of the code against it.
+[proof path](proof.md) gives the proof of the code against it.
 
 ## Terms
 
@@ -1057,14 +1057,13 @@ change are fields of the
 
 The module `capabilities` has no `unsafe` code, no assembly and no MMIO,
 and its entries are those that the [specification](specification.md) of
-the component covers and the planned target `capabilities` of its
-[proof path](proof.md) is to prove, so they have no rows of their own: the
-rows of the two paths of the module cover them and the functions that they
-reach until the refinement proof of the target proves them.
-`Tables::write_counts` and `Tables::drop_counts`, which the composers call
-with the commit and the discard of their buffers and which no entry
-reaches, have rows of their own, and so does the function `write` of
-`counts.rs` that only `write_counts` reaches. The three checks of a
+the component covers. The target `capabilities` of its
+[proof path](proof.md) proves them and lists the functions that it proves
+and reaches, so no row covers them. `Tables::write_counts` and
+`Tables::drop_counts`, which the composers call with the commit and the
+discard of their buffers and which no entry reaches, have rows of their
+own, and so does the function `write` of `counts.rs` that only
+`write_counts` reaches. The three checks of a
 reservation made apart ([Extractability](#extractability)), with the
 functions of `lookup.rs` and `placing.rs` that only they reach, have rows as
 well. The refinement proof of the target `ipc`, whose entries reach the
@@ -1120,8 +1119,6 @@ page:
 
 | Obligation | Kind | Verified state | Carrier | Stage |
 | --- | --- | --- | --- | --- |
-| `kernel/src/capabilities.rs` | `code` | - | The refinement proof of the target capabilities | `0.1` |
-| `kernel/src/capabilities` | `code` | - | The refinement proof of the target capabilities | `0.1` |
 | `kernel/src/capabilities.rs#Tables::write_counts` | `code` | - | The refinement proof of the target ipc | `0.1` |
 | `kernel/src/capabilities.rs#Tables::drop_counts` | `code` | - | The proof of object lifetimes, waits and sequential composition | `0.2` |
 | `kernel/src/capabilities/counts.rs#write` | `code` | - | The refinement proof of the target ipc | `0.1` |
@@ -1170,8 +1167,8 @@ replay = "Krepi.SpecTests.Capabilities.Replay"
 `src/capabilities/tests.rs` and `src/capabilities/tests/endpoints.rs` hold
 only fixtures and module declarations, and no vector.
 
-A vector of this page is one test function. The vector file is to hold one
-line for each case of it through an entry, with the id `<vector>.<n>`, `n`
+A vector of this page is one test function. The vector file holds one line
+for each case of it through an entry, with the id `<vector>.<n>`, `n`
 counting those cases from 1 in the order of the test; a case that its row
 marks not applicable has no line.
 
