@@ -3186,7 +3186,9 @@ not run.
 Each job `formal scoped <name>`, beside `formal run`, runs alone a planned
 target that the pull request affects, which a whole run does not select:
 `cargo xtask formal run --target <name>`, which runs only the part of the
-target and concludes it as `SCOPED` ([shards and merge](#shards-and-merge)),
+target and concludes it as `SCOPED`, or as `REJECTED` with a problem, one of
+its registration included when it has entries in `proves`
+([shards and merge](#shards-and-merge)),
 with the steps of the shard job and without a trigger. Its main command
 runs under `.github/scripts/deadline.sh --stop-commands` in the same way.
 The job summarizes the receipt, with workflow commands turned off, and
@@ -3422,7 +3424,7 @@ written as an object; a field that the table does not list is refused:
 | Field | Meaning |
 | --- | --- |
 | `name`, `module`, `feature` | Target name, generated Lean namespace, feature ID (`krepi.<area>.<feature>`) |
-| `state` | `formal`, the default, for a target that the gate verifies, or `planned` for one that it only extracts and type-checks; a run of the whole gate selects the formal targets, a planned one runs when `--target` names it, and a run with a base round extracts, for that round, each planned one whose generated modules a hand-written module imports |
+| `state` | `formal`, the default, for a target that the gate verifies, or `planned` for one that it only extracts and type-checks, and checks against its registration when `proves` has an entry; a run of the whole gate selects the formal targets, a planned one runs when `--target` names it, and a run with a base round extracts, for that round, each planned one whose generated modules a hand-written module imports |
 | `budget` | The seconds that the unit of the target and its mutants may take, 1,800 when the field is left out, of a target without `parts` |
 | `parts` | The parts of the target, from 1 to at most 4, each a job of the gate of its own ([shards and merge](#shards-and-merge)): each an object with its `budget`, 1,800 when the field is left out, and its `mutants`, the names of the registered mutants that it runs. Left out or empty, the target is one part with its `budget` and every mutant |
 | `description` | What the target proves, in one paragraph |
@@ -3540,8 +3542,9 @@ each target, in `work/targets/<name>/`, it
    of the target builds, with a cap of 7,200 s; the declarations of the
    templates stay declarations, also those of external functions without a
    model;
-4. for a selected formal target, checks its registration against the
-   translation and the inventory of the export.
+4. for a selected formal target, and for a selected planned one that has
+   entries in `proves` and whose extraction is complete, checks its
+   registration against the translation and the inventory of the export.
 
 A selected planned target is then concluded: `SCOPED` without a problem,
 and `REJECTED` with one, unless a command forces its conclusion. A target
