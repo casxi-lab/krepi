@@ -444,6 +444,95 @@
       ]
     },
     {
+      "name": "lease",
+      "module": "Lease",
+      "description": "The target of the calibration that takes premises: one function that renews a lease on a slot through three functions of the target calibration, one of them cut, with a theorem that assumes what that target proves of the three.",
+      "start_from": [
+        "crate::lease::renew"
+      ],
+      "opaque": [
+        {
+          "pattern": "crate::handle::next",
+          "source": "src/handle.rs",
+          "reason": "The target takes what calibration proves of the function as a premise and needs no body; the function reads its argument alone, so two calls with one argument agree."
+        }
+      ],
+      "proves": [
+        "verification/qualification/calibration/src/lease.rs#renew"
+      ],
+      "unclosed": [
+        "verification/qualification/calibration/src/handle.rs#encode",
+        "verification/qualification/calibration/src/handle.rs#next",
+        "verification/qualification/calibration/src/table.rs#Table::alloc"
+      ],
+      "premises": [
+        {
+          "definition": "Krepi.Statements.Lease.Alloc",
+          "restates": "Krepi.Proofs.Calibration.alloc_spec",
+          "function": "verification/qualification/calibration/src/table.rs#Table::alloc",
+          "copies": []
+        },
+        {
+          "definition": "Krepi.Statements.Lease.Encode",
+          "restates": "Krepi.Proofs.Calibration.encode_spec",
+          "function": "verification/qualification/calibration/src/handle.rs#encode",
+          "copies": [
+            "Krepi.Calibration.generationMax"
+          ]
+        },
+        {
+          "definition": "Krepi.Statements.Lease.Next",
+          "restates": "Krepi.Proofs.Calibration.next_spec",
+          "function": "verification/qualification/calibration/src/handle.rs#next",
+          "copies": [],
+          "parameters": [
+            "Krepi.Calibration.generationMax"
+          ]
+        }
+      ],
+      "proof_modules": [
+        "Krepi.Proofs.Lease.Renew"
+      ],
+      "obligations": [
+        {
+          "id": "renew",
+          "statement": "renew returns the handle of the same slot at its next generation and leaves the table as it is or, when the generation is the largest, the handle of the next slot at the generation 0, and nothing when every slot of the capacity is in use",
+          "theorems": [
+            "Krepi.Proofs.Lease.renew_spec"
+          ]
+        }
+      ],
+      "mutants": [
+        {
+          "name": "renew-held",
+          "file": "src/lease.rs",
+          "find": "Some(later);",
+          "replace": "Some(held);",
+          "fails": [
+            "Krepi.Proofs.Lease.renew_spec"
+          ]
+        },
+        {
+          "name": "renew-generation",
+          "file": "src/lease.rs",
+          "find": "encode(index, 0)",
+          "replace": "encode(index, 1)",
+          "fails": [
+            "Krepi.Proofs.Lease.renew_spec"
+          ]
+        }
+      ],
+      "parts": [
+        {
+          "budget": 1000,
+          "mutants": [
+            "renew-held",
+            "renew-generation"
+          ]
+        }
+      ]
+    },
+    {
       "name": "calibration-planned",
       "state": "planned",
       "module": "CalibrationPlanned",
