@@ -777,8 +777,10 @@ const DATA: &str = "PremiseTerms.json";
 /// Two terms of a side show alike only if they are the same but for the names
 /// of bound variables, annotations and what the next paragraph says. Terms and
 /// levels are trees in brackets ([`GRAMMAR`]); a segment of a name follows `.`
-/// or, if it is a number, `#`; and each character of a segment or a string but
-/// ASCII letters, digits and `_'!?` is its number between `\` and `;`.
+/// or, if it is a number, `#`; and each byte of a segment or a string, whether
+/// they are UTF-8 or not, but ASCII letters, digits and `_'!?` is its number
+/// between `\` and `;`. Lean tells names apart by more than these, so two
+/// universe parameters of a line may still show alike: [`entries`] refuses it.
 ///
 /// Lean gives a definition the matchers and proofs of an earlier one of its
 /// file where it can, so a term has the value of a matcher or another
@@ -817,9 +819,11 @@ abbrev Print := ReaderT Context (StateT (Array Name) IO)
 
 def name (segments : Array String) : Name := segments.foldl .str .anonymous
 
+/-- By its bytes, since those that are no UTF-8 have no character of their own. -/
 def escaped (s : String) : String :=
-  s.foldl (init := "") fun s c =>
-    if c.isAlphanum || "_'!?".contains c then s.push c else s ++ s!"\\{c.toNat};"
+  s.toUTF8.foldl (init := "") fun s b =>
+    let c := Char.ofNat b.toNat
+    if c.isAlphanum || "_'!?".contains c then s.push c else s ++ s!"\\{b.toNat};"
 
 def shown : Name → String
   | .anonymous => ""
@@ -1168,10 +1172,11 @@ fn whole<'a>(mut text: &'a str, form: &str) -> Option<Vec<&'a str>> {
 
 /// The printed `lines` of one side of `premise`, each term by its key, with
 /// what is wrong in them, whatever the other side has: a line without the
-/// next key or a whole term, a parameter or a statement that is missing, a
-/// module of the repository or without constants, a constant that a term names
-/// and no line describes, or the reverse, two descriptions or definitions of
-/// one, of which its module is one, and a copy without a definition.
+/// next key or a whole term, or with two universe parameters that show alike,
+/// a parameter or a statement that is missing, a module of the repository or
+/// without constants, a constant that a term names and no line describes, or
+/// the reverse, two descriptions or definitions of one, of which its module is
+/// one, and a copy without a definition.
 fn entries<'a>(
     premise: &Premise,
     lines: &'a [String],
@@ -1217,7 +1222,11 @@ fn entries<'a>(
         let library =
             |names: &Vec<&str>| !names.is_empty() && names.iter().all(|n| n.starts_with("const."));
         let names = form.and_then(|form| whole(term, form));
-        let names = names.filter(|names| !module || library(names));
+        // The list before a term holds the universe parameters alone.
+        let (levels, mut shown) = (term.split(']').next().unwrap_or_default(), BTreeSet::new());
+        let mut levels = levels.trim_start_matches('[').split(", ");
+        let alike = form == Some("L T") && !levels.all(|level| shown.insert(level));
+        let names = names.filter(|names| !alike && (!module || library(names)));
         let Some(names) = names else {
             let line = i + 1;
             problems.push(format!("printed line {line} not whole or not in its place"));
@@ -2336,7 +2345,7 @@ def abs (c : Nat) : Nat := kindOf c";
             let parts = lines[0].split("const.And[] ").skip(4).map(String::from);
             Vec::from_iter(parts.chain(lines.iter().filter(of).cloned()))
         });
-        assert_eq!((ours.len(), theirs.len()), (15, 15));
+        assert_eq!((ours.len(), theirs.len()), (16, 16));
         for (one, other) in ours.iter().zip(&theirs) {
             assert_ne!(one, other);
         }
@@ -2372,7 +2381,13 @@ module.Init.Prelude = |modules.Init = |line 2 not whole or not in its place
 [const.Eq, const.Nat]|[]|line 2 not whole or not in its place
 [const.Eq, |[copy#0, |line 2 not whole or not in its place
 const.Nat[]|const.N-t[]|line 1 not whole or not in its place";
-        for (name, edits) in [("Adds", adds_edits), ("staged", module_edits)] {
+        let level_edits =
+            "(param .b)]|(param .b), (param .a)]|line 7 not whole or not in its place";
+        for (name, edits) in [
+            ("Adds", adds_edits),
+            ("staged", module_edits),
+            ("odd", level_edits),
+        ] {
             let text = sides(name)[0].join("\n");
             for line in edits.lines() {
                 let mut parts = line.split('|');
