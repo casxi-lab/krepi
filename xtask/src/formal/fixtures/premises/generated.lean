@@ -13,6 +13,8 @@ structure charge.Record where
   kind : charge.Kind
 
 inductive charge.Never : Prop
+-- The compiler adds this name to `Init`.
+inductive _root_.Option.all._redArg : Prop
 def charge.width : Nat := 1
 def _root_.charge.width : Nat := 2
 

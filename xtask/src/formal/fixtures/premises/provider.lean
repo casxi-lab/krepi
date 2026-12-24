@@ -45,7 +45,7 @@ def Joined : Prop := ∀ n, n ≼ocounts n
 def Indexed : Prop := ∀ n, n = indices n
 
 inductive Never : Prop
-def Kept : Prop := Never → List.map._redArg → limit = 7
+def Kept : Prop := Never → List.map._redArg → Option.all._redArg → limit = 7
 
 local notation "secret" => 1
 opaque hidden : Nat := secret

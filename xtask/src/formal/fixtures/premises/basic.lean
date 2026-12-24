@@ -6,7 +6,9 @@ public meta import Lean
 
 namespace Krepi.Statements
 
-def limit : Nat := 7
+-- A name below the generated namespace of `Q`, whose stage shows its value all the same.
+def _root_.KrepiGen.Q.limit : Nat := 7
+def limit : Nat := KrepiGen.Q.limit
 def Low.bound : Nat := 1
 def High.bound : Nat := 2
 notation:50 a:51 " ≼o" b:51 => Nat.le a b

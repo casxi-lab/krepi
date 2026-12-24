@@ -1,4 +1,4 @@
-9a6e6209220039e8bbb16adebe7aaa0b5b1a7ed7fe395b9629cbc3a15665a916
+313b18ca3f7a1d9f7f3edf8bbb2f166c1715f91fb9b69ed86fb75c4299bad484
 krepi-premise 0 parameter#0 = [] (forall default generated.charge.Record[] const.Nat[])
 krepi-premise 0 statement = [] (forall default generated.charge.Record[] (forall default const.Nat[] (forall default const.Nat[] (forall default const.Nat[] (forall default (app (app (app copy#2[] (bvar 3)) (bvar 1)) (bvar 0)) (app (app (app copy#3[] (app (app generated.charge.add[] (bvar 4)) (bvar 3))) (app parameter#0[] (bvar 4))) (bvar 1)))))))
 krepi-premise 0 inductive copy#2 = 3 0 [copy#2.mk]
@@ -56,15 +56,19 @@ krepi-premise 8 module.Init.Prelude = [const.Eq, const.Nat]
 krepi-premise 8 type const.Krepi.Statements.stage = [] const.Nat[]
 krepi-premise 8 value const.Krepi.Statements.stage = (nat 2)
 krepi-premise 8 lines = 4
-krepi-premise 9 statement = [] (forall default copy#0[] (forall default const.List.map._redArg[] (app (app (app const.Eq[(succ 0)] const.Nat[]) const.Krepi.Statements.limit[]) (app (app (app const.OfNat.ofNat[0] const.Nat[]) (nat 7)) (app const.instOfNatNat[] (nat 7))))))
+krepi-premise 9 statement = [] (forall default copy#0[] (forall default const.List.map._redArg[] (forall default generated.Option.all._redArg[] (app (app (app const.Eq[(succ 0)] const.Nat[]) const.Krepi.Statements.limit[]) (app (app (app const.OfNat.ofNat[0] const.Nat[]) (nat 7)) (app const.instOfNatNat[] (nat 7)))))))
 krepi-premise 9 inductive const.List.map._redArg = 0 0 []
 krepi-premise 9 inductive copy#0 = 0 0 []
+krepi-premise 9 inductive generated.Option.all._redArg = 0 0 []
 krepi-premise 9 module.Init.Prelude = [const.Eq, const.Nat, const.OfNat.ofNat, const.instOfNatNat]
 krepi-premise 9 type const.Krepi.Statements.limit = [] const.Nat[]
+krepi-premise 9 type const.KrepiGen.Q.limit = [] const.Nat[]
 krepi-premise 9 type const.List.map._redArg = [] (sort 0)
 krepi-premise 9 type copy#0 = [] (sort 0)
-krepi-premise 9 value const.Krepi.Statements.limit = (app (app (app const.OfNat.ofNat[0] const.Nat[]) (nat 7)) (app const.instOfNatNat[] (nat 7)))
-krepi-premise 9 lines = 8
+krepi-premise 9 type generated.Option.all._redArg = [] (sort 0)
+krepi-premise 9 value const.Krepi.Statements.limit = const.KrepiGen.Q.limit[]
+krepi-premise 9 value const.KrepiGen.Q.limit = (app (app (app const.OfNat.ofNat[0] const.Nat[]) (nat 7)) (app const.instOfNatNat[] (nat 7)))
+krepi-premise 9 lines = 12
 krepi-premise 10 statement = [(param .?u), (param .?v\44;\32;?w), (param .u\92;10v)] (app (app const.And[] (app (app (app const.Eq[(succ 0)] const.Nat[]) (app (app const.Fin.val[] (app (app (app const.OfNat.ofNat[0] const.Nat[]) (nat 5)) (app const.instOfNatNat[] (nat 5)))) copy#0[])) copy#1[])) (app (app const.And[] (app (app (app const.Eq[(succ 0)] const.Nat[]) copy#1.kind[]) (app (app (app const.OfNat.ofNat[0] const.Nat[]) (nat 1)) (app const.instOfNatNat[] (nat 1))))) (app (app const.And[] (app (app (app const.Eq[(succ 0)] const.Nat[]) generated.core.width[]) (app (app (app const.OfNat.ofNat[0] const.Nat[]) (nat 1)) (app const.instOfNatNat[] (nat 1))))) (app (app const.And[] (app (app const.Krepi.Statements.Seen[(succ 0)] (sort 0)) const.\10214;[])) (app (app const.And[] (app (app const.Krepi.Statements.Seen[(succ 0)] (sort 0)) const.a.b.c[])) (app (app const.And[] (app (app const.Krepi.Statements.Seen[(succ 0)] (sort 0)) const.a.7[])) (app (app const.And[] (app (app const.Krepi.Statements.Seen[(succ 0)] (sort 0)) const.a\32;b[])) (app (app const.And[] (app (app const.Krepi.Statements.Seen[(succ 0)] (sort 0)) const.charge.Never[])) (app (app const.And[] (app (app const.Krepi.Statements.Seen[(succ 0)] (sort 0)) const.Krepi.Statements.Q.3\34;\44;\32;\34;._inaccessible[])) (app (app const.And[] (app (app const.Krepi.Statements.Seen[(succ 0)] (sort 0)) const.copy\32;of\32;Krepi.Statements.P.3\34;\44;\32;\34;._inaccessible[])) (app (app const.And[] (app (app const.Krepi.Statements.Seen[(succ 0)] const.Nat[]) const.charge.width[])) (app (app const.And[] (app (app const.Krepi.Statements.Seen[(succ (succ (succ (param .?u))))] (sort (succ (succ (param .?u))))) (sort (succ (param .?u))))) (app (app const.And[] (app (app const.Krepi.Statements.Seen[(succ (succ (param .u\92;10v)))] (sort (succ (param .u\92;10v)))) (sort (param .u\92;10v)))) (app (app const.And[] (app (app const.Krepi.Statements.Seen[(succ 0)] (sort 0)) const.Krepi.Statements.Two[(param .?u), (param .?v\44;\32;?w)])) (app (app const.And[] (app (app const.Krepi.Statements.Seen[(succ 0)] const.String[]) (string \92;10\59;))) const.True[])))))))))))))))
 krepi-premise 10 module.Init.Prelude = [const.And, const.Eq, const.Fin, const.Fin.mk, const.Fin.val, const.LT.lt, const.Nat, const.OfNat.ofNat, const.String, const.True, const.instLTNat, const.instOfNatNat]
 krepi-premise 10 opaque copy#1 = (app (app (app const.OfNat.ofNat[0] const.Nat[]) (nat 2)) (app const.instOfNatNat[] (nat 2)))

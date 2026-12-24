@@ -2272,13 +2272,14 @@ def abs (c : Nat) : Nat := kindOf c";
         assert_eq!(adds, theirs);
         assert_eq!(against("Adds", &adds, &theirs), Vec::<String>::new());
         // As are the sides of one that reaches a type without constructors, a
-        // constant of a module that both build, and one with a name that Lean's
+        // constant of a module that both build, and two with a name that Lean's
         // compiler gave a library: these have lines of their own.
         let [kept, theirs] = sides("kept");
         assert_eq!(kept, theirs);
         for line in [
             "inductive copy#0 = 0 0 []",
             "inductive const.List.map._redArg = 0 0 []",
+            "inductive generated.Option.all._redArg = 0 0 []",
             "value const.Krepi.Statements.limit = ",
         ] {
             assert!(kept.iter().any(|own| own.starts_with(line)), "{line}");

@@ -59,7 +59,7 @@ def joined : Prop := ∀ n, n ≼ocounts n
 def staged : Prop := ∀ n, n = stage
 
 inductive Never : Prop
-def kept : Prop := Never → List.map._redArg → limit = 7
+def kept : Prop := Never → List.map._redArg → Option.all._redArg → limit = 7
 
 local notation "secret" => 2
 opaque hidden : Nat := secret
