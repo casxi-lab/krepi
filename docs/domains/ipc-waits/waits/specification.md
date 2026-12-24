@@ -699,7 +699,7 @@ below.
 | An entry lies in the subtree of a revocation when it is live and its path holds the reference of the target. `Revoked` reports the registered positions among those that its outcome names, in ascending order, and leaves the registrations of a thread that waits elsewhere | [Revocation and release](contract.md#revocation-and-release), the scan and the settlement | "An entry lies in the subtree when the entry reference of the target is among the references of its path" |
 | The number of items of each write set, which the contract bounds, has no statement and no guard: the keys name the items, `WritesWithinKeys` states that nothing outside them changes, and that the largest write set of each entry stays within its count is a host test of the contract | [Check and execute](contract.md#check-and-execute); [Testing obligations](contract.md#testing-obligations) | "the largest write set of each entry [...] is reached and stays within its count" |
 | With one CPU, the check of the revocation marks of a wait before its completion always passes, and is not modelled | [Revocation and release](contract.md#revocation-and-release), several CPUs | "With one CPU the check always passes" |
-| The [feature document](../../../features/kernel/ipc.md) covers the waits of calls and receives alone and came after the statements, so they and their theorems name no feature ID | [Requirements](requirements.md) | `features: krepi.kernel.ipc` |
+| The [feature document](../../../features/kernel/waits.md) covers the component and came after the statements, so they and their theorems name no feature ID | [Requirements](requirements.md) | `features: krepi.kernel.waits` |
 
 ### Vector notation
 
@@ -903,7 +903,7 @@ time and performance of the requirements, which has no ID.
 | [WAIT-R08](requirements.md#wait-r08) | `State.signal`, `State.sourceReady`, `State.append` | `SingleWinner`; `State.WaiterQueuesLinked`, `State.DirectQueuesLinked` and `State.DirectWaitsOnZero` with their statements | `WinnersAccepted`, `WinnersRejected` | `notifications-7`, `notifications-cancellation-6`, `verification-waits-1` and `-2`, `objects-9` | That the IPC component calls `source_ready` whenever a call joins a queue: the composition |
 | [WAIT-R09](requirements.md#wait-r09) | `State.cancel` | `PausesNamed`; the statements of `cancel` | `CancellationsAccepted`, `CancellationsRejected` | `waits-lifecycle-4`, `notifications-9`, `execution-waits-4` and `-5`, `waits-budgets-3` and `-4` | The kill, which composes `cancel` or `ipc::settle` with `scheduler::remove`, that the killed thread never runs again, and that no operation cancels the wait of another thread: the composition |
 | [WAIT-R10](requirements.md#wait-r10) | `State.revoked`, `State.complete` with `Revoked`, `State.unpause` | `PausesNamed`; `State.PausesSettled` and its statements | `RevocationsAccepted`, `RevocationsRejected` | `waits-transfers-3` and `-4` | The scan of the thread pool in the pending transition, `unpause` for each capability that a step removes, at most four, and that no thread is paused once the revocation is complete: the composition |
-| [WAIT-R11](requirements.md#wait-r11) | `State.drain` | `DrainInOrder` | `ReleasesAccepted`, `ReleasesRejected` | `notifications-6`, `notifications-quotas-6`, `execution-waits-1`, `abi-waits-7` | The release after the drains in one transition, that it clears the word, and that no thread waits on an object at its last capability: the composition |
+| [WAIT-R11](requirements.md#wait-r11) | `State.drain` | `DrainInOrder` | `ReleasesAccepted`, `ReleasesRejected` | `notifications-6`, `notifications-quotas-6`, `execution-waits-1`, `abi-waits-7` | The release after the drains in one transition, that the next notification of the slot has another generation, by which its fields read as cleared, and that no thread waits on an object at its last capability: the composition |
 | [WAIT-R12](requirements.md#wait-r12) | The argument `now` of every entry that depends on time | Holds by the types | `TimesAccepted`, `TimesRejected` | Every case passes its times | The reading of the counter on entry, the architecture crate's |
 | [WAIT-R13](requirements.md#wait-r13) | Every entry, whose failure returns its error alone | `WritesWithinKeys` | `NoChangeAccepted`, `NoChangeRejected` | `waits-admission-3`, `notifications-10`, `objects-wait-contract-3`, `waits-transfers-5`, `abi-notification-1` | The discard of the buffer and the fault-injection points, those of the objects component's [write-set transactions](../../objects-capabilities/objects/contract.md#write-set-transactions) |
 | [Liveness, time and performance](requirements.md#liveness-time-and-performance) | Every definition is total and no entry loops; the expiry and the drains are bounded | `ExpiryOrdered`, `DrainInOrder` | None | Every case returns | The time of an entry, and the timer that the scheduler arms for the earliest deadline |
@@ -1086,12 +1086,13 @@ the checks.
   calls `begin`, `deliver`, `complete` and `source_ready`, writes the links
   of its queued calls and takes a call out of its queue before the
   completion. The lifecycle component calls `drain` before a release,
-  `cancel` for a kill and `unpause` in a teardown, and clears the fields of
-  a slot with its release; the creation component gives a new thread its
-  saved context. The specifications of the creation and lifecycle components
-  are to state that these keep the invariants of this one, and the
-  sequential composition is the proof of object lifetimes, waits and
-  sequential composition ([not proved](proof.md#not-proved)).
+  `cancel` for a kill and `unpause` in a teardown, and the release of a slot
+  ends its fields, which read as cleared for its next object; the creation
+  component gives a new thread its saved context. The specifications of the
+  creation and lifecycle components are to state that these keep the
+  invariants of this one, and the sequential composition is the proof of
+  object lifetimes, waits and sequential composition
+  ([not proved](proof.md#not-proved)).
 - The scheduler, which has no specification in this release: the readiness
   and the block of the threads that the entries give are its own.
 - The objects component for the object table and the write sets in which the

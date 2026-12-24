@@ -11,16 +11,16 @@ The proof path of the `waits` component: the target that is to refine the
 premises of its theorems with the guards that keep them, the code shapes
 that the implementation adopts so that the tools translate it into code a
 proof can rely on, its trusted boundary, its mutants and what no theorem
-states. The module `waits` holds four of the roots so far, `begin`,
-`deliver`, `complete` and `source_ready`, so the target is registered in
-`verification/targets.json` in the state `planned`, with its name, module,
-description and roots alone
+states. The module `waits` holds nine of the roots so far, `signal`, `wait`,
+`sleep`, `first_deadline`, `cancel`, `begin`, `deliver`, `complete` and
+`source_ready`, so the target is registered in `verification/targets.json` in
+the state `planned`, with its name, module, description and roots alone
 ([proof targets](../../../formal-verification.md#proof-targets)). Its
 obligations, its mutants and the lists of the functions that it proves and
 reaches are registered once the code of every root exists, as this page
 plans them; until then the target is extracted and type-checked only when a
-run names it, and a run that names it fails, since the other 13 roots do
-not exist.
+run names it, and a run that names it fails, since the other 8 roots do not
+exist.
 
 The statements of the specification itself, its invariants, its properties,
 the alignment of its wait records with those of the
@@ -48,7 +48,7 @@ refinement here.
 | --- | --- |
 | Name | `waits`, in the state `planned` |
 | Module | `Waits`, the namespace of the generated definitions |
-| Feature | `krepi.kernel.ipc`, the [feature document](../../../features/kernel/ipc.md) that the requirements list, for the waits of calls and receives; no feature document describes the rest of the component yet, and the registry names the feature once the obligations are registered |
+| Feature | `krepi.kernel.waits`, the [feature document](../../../features/kernel/waits.md) that the requirements list; the registry names the feature once the obligations are registered |
 | Entries | The 12 rows of the [entry table](contract.md#entry-points), lines 115 to 126 of the contract: one target, not split, since the rows are at most 12; none is excluded, since the module has no `unsafe` code, assembly or MMIO; the [open obligations](contract.md#open-obligations) of the contract that the target does not close are functions that no entry reaches |
 | Roots | The 17 functions that the rows name, below; the registration of the obligations adds `Completion::write` ([results](#waits)) |
 | Budget | The default of 1,800 s, one part ([cluster and budget](#cluster-and-budget)) |
@@ -121,15 +121,15 @@ make each premise of a value true of every value that another module holds.
 | Premise | Established by | Preserved by | Consumed by |
 | --- | --- | --- | --- |
 | The object table keeps `ObjectTable.WellFormed`, and the capability tables the invariants of the [capabilities proof path](../../objects-capabilities/capabilities/proof.md#premises) | The premises of those proof paths | Their entries, of which this target reaches those that read | The resolution of the references of threads, notifications and endpoints; the lookups of `signal`, `wait`, `check_source` and `wait_set_wait` |
-| The state keeps `State.WellFormed`: at most $2^{16}$ slots in a capability table, one notification slot for each slot of the notification pool and one thread slot for each slot of the thread pool, the links and the ends of every queue below the thread capacity, 4 positions in every thread slot, at most two entries in its record and in every registration an entry whose generation a handle holds | The boot (`BootWellFormed`); with guards 1 to 9, every value of these types that the state of the module holds is one that the boot, the release of a notification slot or the entries of the module wrote | Each write entry (`SignalWellFormed` to `CancelWellFormed`) | Every entry that reads a slot by a number that a link, an end of a queue or a registration holds, whose index then lies within its pool; `wait_set_wait`, whose handles then name the entries of the registrations |
-| The state keeps the functional invariants, `State.Holds`: the waiter queues, the direct queues and the deadline table linked, the registrations linked, the kinds matched, the sources distinct, the direct waits on zero and the pauses settled | The boot (`Boot<Invariant>`); for a slot that is released or occupied again, the creation and lifecycle components: the release clears a notification slot once the drains have emptied its queues, and that of a thread follows the kill, which has ended its wait, and its record then reads as that of a new thread | Each write entry (`<Entry><Invariant>`); of the IPC component, the writes of the `queue` links of a queued call, which no conjunct reads | `signal` and `drain`, which take the first thread of a queue and complete its wait; every end of a wait, which unlinks the thread between its neighbours; the walk to the place of a new wait in the deadline table, whichever end it starts from; `complete` of the first wait of the table |
+| The state keeps `State.WellFormed`: at most $2^{16}$ slots in a capability table, one notification slot for each slot of the notification pool and one thread slot for each slot of the thread pool, the links and the ends of every queue below the thread capacity, 4 positions in every thread slot, at most two entries in its record and in every registration an entry whose generation a handle holds | The boot (`BootWellFormed`); with guards 1 to 9, every value of these types that the state of the module holds is one that the boot or the entries of the module wrote | Each write entry (`SignalWellFormed` to `CancelWellFormed`) | Every entry that reads a slot by a number that a link, an end of a queue or a registration holds, whose index then lies within its pool; `wait_set_wait`, whose handles then name the entries of the registrations |
+| The state keeps the functional invariants, `State.Holds`: the waiter queues, the direct queues and the deadline table linked, the registrations linked, the kinds matched, the sources distinct, the direct waits on zero and the pauses settled | The boot (`Boot<Invariant>`); for a slot that is released or occupied again, the creation and lifecycle components: the release of a notification follows the drains, which have emptied its queues, and that of a thread the kill, which has ended its wait; the fields of the next notification of the slot then read as cleared, and the record of the next thread as that of a new one | Each write entry (`<Entry><Invariant>`); of the IPC component, the writes of the `queue` links of a queued call, which no conjunct reads | `signal` and `drain`, which take the first thread of a queue and complete its wait; every end of a wait, which unlinks the thread between its neighbours; the walk to the place of a new wait in the deadline table, whichever end it starts from; `complete` of the first wait of the table |
 | The party of `wait`, `sleep`, `wait_set_add`, `wait_set_remove` and `wait_set_wait` runs, `State.PartyRuns`: its thread is live, has no pending wait and no pause, and its registrations were made through the table of its process | The dispatch, which passes the running thread of the system call with its own process, the one process of the thread, for every operation; a running thread is not blocked | - | The five entries, whose thread slot is then that of the caller, in no queue; `wait_set_wait`, whose lookups are then those of the entries of the registrations. No conjunct reads the owner of a thread slot, which is the process that created the thread |
 | The source that `wait_set_add` takes is the one that `check_source` gave on the same state, and for an endpoint `ipc::check_receiver` has accepted the caller | Guard 9, by which every source comes from `check_source`; the dispatch, which composes the three in one transaction, so on one state | - | `wait_set_add`, which writes the source as it is and so keeps `State.RegistrationsLinked` |
 | Each field of the [state fields](contract.md#state-fields) is written under its token, held by one CPU at a time from the first check of a transaction to its write-back; with one CPU, the executing CPU | The caller | - | Every write entry, whose refinement is sequential; the transactions of `Krepi.Spec.Waits.Tokens` |
 | The write-set buffer has room for the items of the entry, at most 11 of this page, within $W$ = 64 | The composers ([Check and execute](contract.md#check-and-execute)) | - | `stage`, whose `WriteSetFull` the entries then never meet |
-| The thread pool has at most `RECORDS` = 256 slots | The boot wiring, a premise of the composition ([extractability](contract.md#extractability)) | - | Every entry: at a slot at or beyond the table a read gives the record of a new thread and a write changes nothing |
-| The copies keep their shape: `len` is at most `STAGE`; the first `len` entries of `slots` are distinct slot numbers below `RECORDS`, each found by `index` at its position plus one, and every other entry of `index` is 0; between two write sets they hold no record, no change of the deadline table and no results | `WaitCopies::new`; the fields are private to the module | Each write entry, `WaitCopies::set_queue`, `commit` and `discard` | Every entry, which reads and writes the records through the copies; the representation of the state, the table of records with the copies over it |
-| The copies have room for each record that an entry changes, and hold no results when a completion takes effect: a write set changes at most `STAGE` records and completes at most one wait | The composers, which stage the slot of every record that the write set changes, in a buffer of the same capacity ([extractability](contract.md#extractability)) | - | Every write entry, since a write that finds the copies full changes nothing, unlike one of the [budget ledger](../../scheduling/budget-ledger/proof.md#premises); `complete`, whose results replace those that the copies hold |
+| The thread pool has at most `RECORDS` = 256 slots, and the notification pool at most `NOTIFICATIONS` = 256 | The boot wiring, two premises of the composition ([extractability](contract.md#extractability)) | - | Every entry: at a slot at or beyond its table a read gives the record of a new thread or a cleared notification, and a write changes nothing |
+| The copies keep their shape: `len` is at most `STAGE`; the first `len` entries of `slots` are distinct slot numbers below `RECORDS`, each found by `index` at its position plus one, and every other entry of `index` is 0; the copies of the notifications keep the same shape, with the slot numbers, below `NOTIFICATIONS`, in the references of `fields`; between two write sets the copies hold no record, no notification, no change of the deadline table and no results | `WaitCopies::new`; the fields are private to the module | Each write entry, `WaitCopies::set_queue`, `commit` and `discard` | Every entry, which reads and writes the records and the notifications through the copies; the representation of the state, the two tables with the copies over them |
+| The copies have room for each record and each notification that an entry changes, and hold no results when a wait ends: a write set changes at most `STAGE` records and at most `STAGE` notifications and ends at most one wait, by a completion or by a kill | The composers, which stage the slot of every record and of every notification that the write set changes, in a buffer of the same capacity ([extractability](contract.md#extractability)) | - | Every write entry, since a write that finds the copies full changes nothing, unlike one of the [budget ledger](../../scheduling/budget-ledger/proof.md#premises); every end of a wait, which replaces the results that the copies hold, by none for a kill |
 | The bounds of the EL0 window keep `Bounds.WellFormed`, and the completer owns the saved context that it writes, both premises of the [context proof path](../../boot-platform/context/proof.md#premises) | The premises of that proof path | - | `Completion::write`, whose `validate` reads the bounds |
 
 Three values are no premises. The answers of `ipc::has_call` that
@@ -153,7 +153,7 @@ Premises that the translation does not show are fixed when the code compiles
 each with a compile-fail case that the `subset` step runs
 ([mechanical checks](../../../conventions/provable-subset.md#mechanical-checks)),
 which the change that adds the type writes below `kernel/compile-fail/`:
-those of guards 1, 2, 7 and 8 exist. For each of the four types that hold
+those of guards 1, 2 and 5 to 8 exist. For each of the four types that hold
 the state of the page, one guard keeps its fields private and one refuses a
 copy; a ninth keeps the fields of a source private:
 
@@ -161,7 +161,7 @@ copy; a ninth keeps the fields of a source private:
 | --- | --- | --- | --- |
 | 1, 2 | The wait record of a thread | Every field but the `queue` links is private to the module, so that only its entries begin and end a wait, raise a generation or write a pause; the `queue` links are open to the core, since the IPC component links its queues of calls through them, with `Waits::queue` and `WaitCopies::set_queue` ([extractability](contract.md#extractability)) | A copy would let two records of one thread diverge, one ended while the other stays pending, so that a wait could complete twice |
 | 3, 4 | The wait set of a thread, its four positions with their registrations | The positions and the fields of a registration are private to the module, so that only its entries register, clear and link a source, each at its position | A copy at a second position would register one object twice and link the thread twice into one queue; a copy of the set would put back a registration that a report has cleared |
-| 5, 6 | The fields of this page in a notification slot | The fields are private to the module, so that only its entries write the word and the ends of the two queues | A copy would let two words of one notification diverge, so that bits could be delivered twice |
+| 5, 6 | The fields of this page in the notification slots, the table `Notifications` | The table is private to the module, so that only its entries write a word and the ends of the two queues | A copy would let two words of one notification diverge, so that bits could be delivered twice |
 | 7, 8 | The deadline table | Its first and last wait are private to the module, so that only its entries link a wait | A copy would let two tables diverge, one still naming a wait that has ended |
 | 9 | A source, which `check_source` gives and `wait_set_add` takes | The fields are private to the module, so that only `check_source` makes one, whose object is that of its capability; functions of the module read its kind and its object, with which the dispatch calls `ipc::check_receiver` | None: a copy names the same capability, and `wait_set_add` refuses its object at a second position |
 
@@ -175,15 +175,15 @@ registered, which is the premise of the dispatch above.
 The case of a guard on private fields writes a struct literal of the type in
 another module and expects `E0451`. That of a guard against duplication
 derives `Clone` for the type and expects the assertion of rule 6 to fail the
-build with `E0283`. The release and the occupation of a notification slot
-use the constructor of a cleared notification that the module is to give; a
-wait record needs none, since a record that names another generation of its
-slot reads as that of a new thread. The handles, the
-references, the generations, the positions and the outcomes that the entries
-take are values that a caller passes, each checked by its entry against the
-state or an argument of its theorem, so a forged, stale or copied one gives
-an error or ends no wait; they carry no premise and are `Copy`. `WaitsError`
-and the other enumerations of the module are values whose every variant the
+build with `E0283`. The release and the occupation of a slot need no
+constructor of this module: the fields of a notification that names another
+generation of its slot read as cleared, and a record that names another
+generation as that of a new thread. The handles, the references, the
+generations, the positions and the outcomes that the entries take are values
+that a caller passes, each checked by its entry against the state or an
+argument of its theorem, so a forged, stale or copied one gives an error or
+ends no wait; they carry no premise and are `Copy`. `WaitsError` and the
+other enumerations of the module are values whose every variant the
 specification describes. The `subset` step also checks the module for
 `static mut`, interior mutability and `cfg` outside its allowlist
 ([rules 7 and 8](../../../conventions/provable-subset.md#8-no-interior-mutability)),
@@ -195,9 +195,8 @@ has no `unsafe` code and no assembly
 
 The target cuts no function. It reaches the entries of three components: of
 the [objects](../../objects-capabilities/objects/proof.md) component,
-`ObjectTable::resolve`, with which it resolves a reference,
-`WriteSet::stage`, with which it stages the copies of its write set, and the
-reads and writes of a staged copy; of the
+`ObjectTable::resolve`, with which it resolves a reference, and
+`WriteSet::stage`, with which it stages the items of its write set; of the
 [capabilities](../../objects-capabilities/capabilities/proof.md) component,
 `Tables::lookup`, and the reads of an entry that `revoked` compares with the
 target of a revocation; and, from `Completion::write` alone, of the
@@ -362,7 +361,7 @@ list follows the classes that the implementation finds applicable.
 | Name | Line | Source change | Must fail |
 | --- | ---: | --- | --- |
 | `signal-waiters-first` | 115 | `signal` completes the first thread of the waiter queue also when the direct queue holds one | Refinement of `signal` |
-| `signal-keeps-word` | 115 | A signal that completes a direct waiter leaves the word as it is | Refinement of `signal` |
+| `signal-keeps-word` | 115 | A signal that completes a direct waiter leaves in the word the bits that it has ORed into it, in place of 0 | Refinement of `signal` |
 | `signal-replaces-word` | 115 | `signal` writes the bits instead of ORing them into the word | Refinement of `signal` |
 | `wait-word-before-deadline` | 116 | `wait` takes a word that is not 0 before it reads the deadline | Refinement of `wait` |
 | `wait-one-queue` | 116 | A wait that blocks joins the waiter queue and not the direct queue | Refinement of `wait` |
@@ -417,15 +416,16 @@ qualification cases that record the outcome of the shape in
    [rule 3](../../../conventions/provable-subset.md#3-flat-relations-and-one-kernel-root),
    which the core does not have yet, with its parts: the write entries take
    the state of the module by `&`, its copies, the object table and the
-   write-set buffer by `&mut`
+   write-set buffer by `&mut`, and those that look up a handle the
+   capability tables by `&`
    ([rule 8](../../../conventions/provable-subset.md#8-no-interior-mutability)).
    They branch while they hold the object table by `&mut` and lend it by `&`
    in each call (`mut-table-lent-shared`), since a function that takes it by
    `&` may not branch. A handle, the bits, a position, a
-   deadline, the time and a generation are `u64` arguments, a caller, a
-   thread, a notification and an endpoint references of the objects
-   component, a source and an outcome values of this module, and the answers
-   of `ipc::has_call` an array of four `bool`s.
+   deadline, the time and a generation are `u64` arguments, a thread, a
+   notification and an endpoint references of the objects component, a
+   caller, the target of a signal, a source and an outcome values of this
+   module, and the answers of `ipc::has_call` an array of four `bool`s.
 2. **Checks first, one error type.** Each entry makes its checks in the
    order of its rule before its first write and returns `Result` with one
    error enumeration, `WaitsError`, of the names of the contract; an error
@@ -452,31 +452,32 @@ qualification cases that record the outcome of the shape in
    ([R4](../../../conventions/provable-subset.md#r4-closures-as-callbacks),
    `option-combinators`). A queue is the links of its threads by thread
    slot, the registrations an array of four positions by thread slot, and
-   the records are read through the state and its copies, found by the slot
-   number without a loop, with no collection
+   the records and the notifications are read through the state and its
+   copies, found by the slot number without a loop, with no collection
    ([rule 2](../../../conventions/provable-subset.md#2-no-allocation-at-run-time),
    `loop-through-mut-table`, `shared-table-read`).
 6. **One end of a wait.** `complete`, `signal`, `source_ready`, `drain` and
    `cancel` end a wait through one helper, which leaves the queues, clears
    the removed registrations, leaves the results in the copies and sets the
    kind to none, as `State.endWait` does but for the write of the results, so
-   its refinement is proved once for the five. The three queues may share one
-   helper for each of the insertion and the unlinking, or have one each: the
-   specification states them once by `Queue`, and fixes no shape of the code.
+   its refinement is proved once for the five. The three queues share one
+   function for the insertion and one for the unlinking, as the
+   specification states them once by `Queue`, and the links of a thread in a
+   waiter queue are read and written by one pair of functions.
 7. **One shape for every board.** The capacities are values, not a `cfg`
    ([rule 7](../../../conventions/provable-subset.md#7-no-shape-changing-cfg),
-   `cfg-shape`); the only `cfg` is the test module of the compile-fail
-   cases, and the module has no interior mutability.
+   `cfg-shape`); the only `cfg` is that of the module of the host tests, and
+   the module has no interior mutability.
 8. **Visibility.** The items are `pub(crate)`, as
    [extractability](contract.md#extractability) states.
 
 The qualification cases cover these shapes, the entries that hold the object
-table by `&mut` with `mut-table-lent-shared`, but the change of the copies
-of two or three records, a thread with its neighbours in a queue, which
-`loop-through-mut-table` comes nearest to, and an array of optional
-registrations of a thread, which `shared-table-read` comes nearest to; each
-shape of the implementation that no case records gets a case of its own
-before the target is registered as formal.
+table by `&mut` with `mut-table-lent-shared`, the change of the copies of
+two or three records, a thread with its neighbours in a queue, with
+`queue-neighbours-in-copies`, an array of optional registrations of a thread
+with `optional-registrations`, and the links that the kind of a wait chooses
+with `links-by-wait-kind`; each shape of the implementation that no case
+records gets a case of its own before the target is registered as formal.
 
 ## Not proved
 
@@ -505,8 +506,9 @@ before the target is registered as formal.
   `complete` and `unpause` with the steps of `Tables::revoke` by the
   dispatch, carried by the same proof by release 0.2.
 - **Release and destruction.** That the drains of an object and its release
-  are one transition, that the release clears the word and the fields of the
-  slot, and that no thread waits on an object at its last capability
+  are one transition, that the next notification of the slot has another
+  generation, by which its word and its queues read as cleared, and that no
+  thread waits on an object at its last capability
   ([WAIT-R11](requirements.md#wait-r11)): the composition by the lifecycle
   and capabilities components, carried by the same proof by release 0.2.
 - **The answers about calls.** That the dispatch passes the answers of

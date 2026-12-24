@@ -1,7 +1,7 @@
-//! The examples of the feature document `docs/features/kernel/ipc.md`, one
+//! The examples of the feature document `docs/features/kernel/waits.md`, one
 //! test for each, named after its number.
 //!
-//! Feature: krepi.kernel.ipc
+//! Feature: krepi.kernel.waits
 
 use super::*;
 
@@ -86,4 +86,101 @@ fn ex5_a_revocation_pauses_the_thread() {
     assert_eq!(results.map(|results| results.outcome), Some(revoked));
     let call = Call::Begin(thread, IpcWait::Call, None, 0, 0);
     assert_eq!(bench.call(call), Err(WaitsError::InvalidState));
+}
+
+/// ex6: the signals 1 and 4 before a wait give it 5 at once, and the next wait
+/// blocks.
+#[test]
+fn ex6_a_wait_takes_the_bits_of_earlier_signals() {
+    let mut store = Store::new();
+    let (mut bench, [signaller, thread], object, [signals, waits]) = Bench::notified(&mut store);
+    let target = SignalTarget::Handle(bench.party(signaller), signals);
+    assert_eq!(bench.call(Call::Signal(target, 1)), NOTHING);
+    assert_eq!(bench.call(Call::Signal(target, 4)), NOTHING);
+    assert_eq!(bench.queues(object).0, 5);
+    let taken = bench.wait_on(thread, waits, 0, 1);
+    assert_eq!(taken, at_once(Outcome::Success([5, 0, 0, 0, 0])));
+    assert_eq!(bench.queues(object).0, 0);
+    assert_eq!(bench.wait_on(thread, waits, 0, 1), BLOCKED);
+}
+
+/// ex7: of two threads that wait, the first gets the first signal and the
+/// second the next one.
+#[test]
+fn ex7_a_signal_ends_the_first_of_two_waits() {
+    let mut store = Store::new();
+    let (mut bench, [a, b], object, [_, waits]) = Bench::notified(&mut store);
+    assert_eq!(bench.wait_on(a, waits, 0, 1), BLOCKED);
+    assert_eq!(bench.wait_on(b, waits, 0, 2), BLOCKED);
+    let first = Outcome::Success([2, 0, 0, 0, 0]);
+    assert_eq!(bench.signal(object, 2), ended(a, first));
+    assert_eq!(bench.queues(object), held(0, &[b]));
+    let second = Outcome::Success([4, 0, 0, 0, 0]);
+    assert_eq!(bench.signal(object, 4), ended(b, second));
+}
+
+/// ex8: a wait until 10 is settled at 10 before the signal of that time, whose
+/// bits stay for the next wait.
+#[test]
+fn ex8_a_signal_at_the_deadline_comes_too_late() {
+    let mut store = Store::new();
+    let (mut bench, [thread], object, [_, waits]) = Bench::notified(&mut store);
+    assert_eq!(bench.wait_on(thread, waits, 10, 3), BLOCKED);
+    let first = bench.first().expect("a wait with a deadline");
+    assert_eq!((first.thread, first.generation), (thread, 1));
+    assert_eq!((first.deadline, first.kind), (10, WaitKind::Notification));
+    let settled = bench.call(Call::Complete(thread, 1, Outcome::Timeout));
+    assert_eq!(settled, ended(thread, Outcome::Timeout));
+    assert_eq!(bench.signal(object, 4), NOTHING);
+    let taken = bench.wait_on(thread, waits, 0, 10);
+    assert_eq!(taken, at_once(Outcome::Success([4, 0, 0, 0, 0])));
+}
+
+/// ex9: a sleep until 10 returns at once at 10, and at 3 it blocks until its
+/// completion with success.
+#[test]
+fn ex9_a_sleep_ends_with_success() {
+    let mut store = Store::new();
+    let (mut bench, [thread]) = Bench::new(&mut store);
+    let slept = Outcome::Success([0, 0, 0, 0, 0]);
+    assert_eq!(bench.sleep(thread, 10, 10), at_once(slept));
+    assert_eq!(bench.wait(thread).generation, 0);
+    assert_eq!(bench.sleep(thread, 10, 3), BLOCKED);
+    let first = bench.first().expect("a wait with a deadline");
+    assert_eq!((first.thread, first.generation), (thread, 1));
+    assert_eq!((first.deadline, first.kind), (10, WaitKind::Sleep));
+    let settled = bench.call(Call::Complete(thread, 1, slept));
+    assert_eq!(settled, ended(thread, slept));
+    assert_eq!(bench.first(), None);
+}
+
+/// ex10: the kill of the first of two waiters leaves no result, and the signal
+/// after it ends the wait of the second.
+#[test]
+fn ex10_a_kill_leaves_the_other_waiter() {
+    let mut store = Store::new();
+    let (mut bench, [a, b], object, [_, waits]) = Bench::notified(&mut store);
+    assert_eq!(bench.wait_on(a, waits, 10, 1), BLOCKED);
+    assert_eq!(bench.wait_on(b, waits, 0, 2), BLOCKED);
+    assert_eq!(bench.call(Call::Cancel(a)), NOTHING);
+    assert_eq!(bench.queues(object), held(0, &[b]));
+    assert_eq!(bench.deadlines(), []);
+    let woken = Outcome::Success([1, 0, 0, 0, 0]);
+    assert_eq!(bench.signal(object, 1), ended(b, woken));
+}
+
+/// ex11: a signal of the bits 0 and one through a handle without SIGNAL are
+/// refused, and the word stays.
+#[test]
+fn ex11_a_signal_without_bits_or_without_the_right_is_refused() {
+    let mut store = Store::new();
+    let (mut bench, [thread], object, [signals, waits]) = Bench::notified(&mut store);
+    assert_eq!(bench.signal(object, 4), NOTHING);
+    let caller = bench.party(thread);
+    let signal = |handle, bits| Call::Signal(SignalTarget::Handle(caller, handle), bits);
+    let no_bits = bench.call(signal(signals, 0));
+    assert_eq!(no_bits, Err(WaitsError::InvalidBits));
+    let no_right = bench.call(signal(waits, 1));
+    assert_eq!(no_right, Err(WaitsError::PermissionDenied));
+    assert_eq!(bench.queues(object).0, 4);
 }

@@ -25,7 +25,7 @@ The registries `verification/targets.json`, `verification/models.json` and
 device-tree, page-tables, objects, context, budget-ledger, capabilities, ipc,
 waits and dispatch components, with their statements, all proved. The ipc
 and waits components each have a planned target, `ipc` and `waits`: the
-code of the first exists and its target extracts it, and 13 of the 17
+code of the first exists and its target extracts it, and 8 of the 17
 roots of `waits` do not exist yet. The dispatch component has two planned
 targets, `dispatch` and `loader`, whose three roots do not exist yet
 ([specifications](#specifications)). The planned target
@@ -5095,11 +5095,14 @@ items so far before it writes the next one (`plan-loop-descent`), and those
 of the waits and IPC components: a table that a function holds by `&mut` and
 lends by `&` in its branches and its loop (`mut-table-lent-shared`), a
 walk of links that lends such a table in each turn
-(`link-walk-with-mut-table`), and entries of three components called in one
+(`link-walk-with-mut-table`), entries of three components called in one
 write set, with a loop that ends the write set of each turn
-(`components-in-one-write-set`). One more case records two extractions of
-one enumeration, as two targets make them, whose definitions one Lean module
-imports together (`enum-in-two-parts`).
+(`components-in-one-write-set`), a thread put into a queue and taken out of
+it on the copies of its neighbours (`queue-neighbours-in-copies`), an array
+of optional registrations (`optional-registrations`) and links that the kind
+of a wait chooses (`links-by-wait-kind`). One more case records two
+extractions of one enumeration, as two targets make them, whose definitions
+one Lean module imports together (`enum-in-two-parts`).
 Some constructs that the prototype used, such as `Iterator::any` and
 `flatten`, do not translate into code that a proof can rely on; the
 [provable Rust subset](conventions/provable-subset.md) lists them with the

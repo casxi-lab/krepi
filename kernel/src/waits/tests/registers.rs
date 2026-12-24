@@ -1,6 +1,6 @@
 //! The results of a completion in the saved context of its thread.
 //!
-//! Feature: krepi.kernel.ipc
+//! Feature: krepi.kernel.waits
 
 use super::*;
 use crate::context::{Bounds, Context};
@@ -33,11 +33,16 @@ fn fields(context: &Context) -> ([u64; 31], [u64; 3]) {
 }
 
 /// The results that the commit of a completion with `outcome` gives, for a wait
-/// of `thread` whose record has the form `form`.
-fn completed(form: Form, outcome: Outcome) -> Completion {
+/// of `thread` of the kind `kind` whose record has the form `form`.
+fn completed(kind: WaitKind, form: Form, outcome: Outcome) -> Completion {
     let mut store = Store::new();
-    let (mut bench, [thread]) = Bench::new(&mut store);
-    bench.begin(thread, 12);
+    let (mut bench, [thread], _, [_, waits]) = Bench::notified(&mut store);
+    match kind {
+        WaitKind::Notification => assert_eq!(bench.wait_on(thread, waits, 12, 0), BLOCKED),
+        WaitKind::Sleep => assert_eq!(bench.sleep(thread, 12, 0), BLOCKED),
+        _ => bench.begin(thread, 12),
+    }
+    assert_eq!(bench.wait(thread).form, Form::Six);
     bench.force(thread, |wait| wait.form = form);
     let (given, completion) = bench.complete(thread, outcome);
     let wakes = !matches!(outcome, Outcome::Revoked(_));
@@ -48,34 +53,40 @@ fn completed(form: Form, outcome: Outcome) -> Completion {
 
 /// A completion writes the code of its outcome and its values into the
 /// registers of the form of its wait, `x0` to `x5` for every wait of an
-/// operation, 0 where the outcome has no value, and no other field.
+/// operation, 0 where the outcome has no value, and no other field. A wait on a
+/// notification has its bits as the first value, and a sleep none.
 #[test]
 fn a_completion_writes_the_registers_of_its_form() {
     let bounds = Bounds::new(CODE, PAGE, STACK, PAGE).expect("the ranges of the tests");
     let values = [1, 2, u64::MAX, 4, 1 << 63];
     let refused = Outcome::Refused(DeliveryError::LoanDepth);
+    let (call, waits) = (WaitKind::Call, WaitKind::Notification);
     let cases = [
-        (Form::Six, Outcome::Success(values), values),
-        (Form::Six, Outcome::Timeout, [0; 5]),
-        (Form::Six, Outcome::PeerClosed, [0; 5]),
-        (Form::Six, Outcome::Revoked(CAPABILITY), [0; 5]),
-        (Form::Six, refused, [0; 5]),
-        (Form::Two, Outcome::Success(values), values),
-        (Form::Two, Outcome::Timeout, [0; 5]),
+        (call, Form::Six, Outcome::Success(values), values),
+        (call, Form::Six, Outcome::Timeout, [0; 5]),
+        (call, Form::Six, Outcome::PeerClosed, [0; 5]),
+        (call, Form::Six, Outcome::Revoked(CAPABILITY), [0; 5]),
+        (call, Form::Six, refused, [0; 5]),
+        (call, Form::Two, Outcome::Success(values), values),
+        (call, Form::Two, Outcome::Timeout, [0; 5]),
+        (waits, Form::Six, success(9), [9, 0, 0, 0, 0]),
+        (waits, Form::Six, Outcome::Timeout, [0; 5]),
+        (WaitKind::Sleep, Form::Six, success(0), [0; 5]),
     ];
-    for (form, outcome, values) in cases {
+    for (kind, form, outcome, values) in cases {
         let mut context = saved();
         let mut expected = fields(&context);
         let written = if form == Form::Six { 5 } else { 1 };
         expected.0[0] = 77;
         expected.0[1..=written].copy_from_slice(&values[..written]);
-        completed(form, outcome).write(&mut context, &bounds, 77);
-        assert_eq!(fields(&context), expected, "{form:?} {outcome:?}");
+        completed(kind, form, outcome).write(&mut context, &bounds, 77);
+        assert_eq!(fields(&context), expected, "{kind:?} {outcome:?}");
     }
 }
 
-/// A saved context that `validate` refuses gets no register, and the wait has
-/// ended with its thread given all the same.
+/// A saved context that `validate` refuses gets no register, and the wait, that
+/// of a call, that on a notification or a sleep, has ended with its thread
+/// given all the same.
 #[test]
 fn a_refused_context_gets_no_result_and_its_wait_ends() {
     let bounds = Bounds::new(CODE, PAGE, STACK, PAGE).expect("the ranges of the tests");
@@ -89,8 +100,14 @@ fn a_refused_context_gets_no_result_and_its_wait_ends() {
         broken(&mut context);
         assert!(context.validate(&bounds).is_err());
         let before = fields(&context);
-        for form in [Form::Six, Form::Two] {
-            let results = completed(form, Outcome::Success([9; 5]));
+        for (kind, form, outcome) in [
+            (WaitKind::Call, Form::Six, Outcome::Success([9; 5])),
+            (WaitKind::Call, Form::Two, Outcome::Success([9; 5])),
+            (WaitKind::Notification, Form::Six, success(9)),
+            (WaitKind::Notification, Form::Six, Outcome::Timeout),
+            (WaitKind::Sleep, Form::Six, success(0)),
+        ] {
+            let results = completed(kind, form, outcome);
             results.write(&mut context, &bounds, 77);
             assert_eq!(fields(&context), before);
         }

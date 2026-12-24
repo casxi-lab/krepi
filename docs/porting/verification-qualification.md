@@ -132,6 +132,11 @@ New in krepi, and not taken from the CAS project:
   imported together, as those of the targets of the objects, budget-ledger
   and capabilities components are
   ([R6](../conventions/provable-subset.md#r6-enumeration-names-across-targets));
+- the 3 cases after `enum-in-two-parts` in `cases.json` and their
+  modules at the end of `src/lib.rs`: `queue-neighbours-in-copies`,
+  `optional-registrations` and `links-by-wait-kind`, which record further
+  [code shapes](../domains/ipc-waits/waits/proof.md#code-shapes) of the waits
+  module, the last two for its wait sets (planned);
 - the reviewed external types of `r7-private-enum`,
   `verification/externals/Qual/R7PrivateEnum/TypesExternal.lean`;
 - the definitions in `verification/Krepi/Qualification/Models/`
@@ -232,11 +237,14 @@ New in krepi, and not taken from the CAS project:
 - The module `enum_in_two_parts`, with the modules `objects` and
   `capabilities`, is appended after `plan_loop_descent`. The second uses the
   enumeration and the function of the first.
+- The 3 further modules of the waits cases are appended after
+  `enum_in_two_parts`: `queue_neighbours_in_copies`, `optional_registrations`
+  and `links_by_wait_kind`. Each defines the types it uses.
 
 ### The cases
 
 `cases.json` keeps schema 1 and the formatting of the CAS project. Its
-cases are the 103 kept cases in the order of the CAS project, then the 62
+cases are the 103 kept cases in the order of the CAS project, then the 65
 new ones. In the CAS project the kept cases are 67 translated, 28 rejected and
 8 ill-typed (5 with their type errors in `Funs.lean`, 3 in `Types.lean`); 4
 have `opaque`, 2 `loop_sources`, 3 `models` and 3 `proof`. After the
@@ -288,8 +296,8 @@ a branch of its first form, and the first to build the generated code of the
 device-tree cases that are translated; that of each page-table case, of each
 object-table case that is translated, of each context case, of the
 budget-ledger case, of each capabilities case up to `chained-plan-steps`
-that is translated and of `mut-table-lent-shared` and
-`link-walk-with-mut-table` also built with `lake build --wfail` on
+that is translated and of the waits and IPC cases but
+`components-in-one-write-set` also built with `lake build --wfail` on
 `darwin-arm64`.
 
 | Case | Shape | Expectation |
@@ -347,6 +355,9 @@ that is translated and of `mut-table-lent-shared` and
 | `result-array-by-value` | The results of several calls given by value in one array, as the capability tables find the count of an object among the pools of the object table: a function without a branch takes a table that holds a `&'a mut` slice by `&` and passes an array literal of calls, one for each of three pools, that return `Result<u64, _>`, by value to a function with an index loop, which returns the first element that is not the refusal of its pool through a function that changes the error, a count or another error of that pool, and an error of its own after the loop when every pool refuses the reference | Translated, without external items; the loop over the results |
 | `plan-loop-descent` | The plan of a step made by a loop over its two places, as a step of a revocation of the capability tables plans its deletions, with the search of the items so far that the loop of a step of a teardown makes: the state of the loop is a structure with an array of items, a structure of the place where the descent goes on to the first child, the next sibling or the entry above, and the index; inside an `if`, whose value is the pair of the structures, a turn takes the next leaf and the entries above it from functions that loop, lends the array of the items so far to a function that looks them up in a loop, writes its item into the array and takes the new place from a function that reads the links through the copies of a buffer; after the loop the place decides which of two other fields of the first structure, a reference and a flag, is written | Translated, without external items; the loop of the plan and those of the search of the buffer, of the walk to a leaf, of the entries above an entry and of the two that look up the items |
 | `enum-in-two-parts` | An enumeration of one module and a function that returns it, extracted twice: by the part that starts from that module, and by the part of another module, whose function calls that function and matches on its error; in `r6-same-enum-name` each part has an enumeration of its own | Translated, without external items or loops, and the two parts can be imported together |
+| `queue-neighbours-in-copies` | A thread put at the tail of a queue and taken out of it on the copies of a write set, as the waits module links the waiters of a notification and the waits with a deadline: a `Copy` enumeration chooses the queue, and so the links in a record that a `match` gives or replaces by a structure update; one call changes the copies of two or three records, the thread and its neighbours, each found through an array of bytes by slot number, and a neighbour is an `Option` whose arms write a record or the ends of the queue | Translated, without external items or loops |
+| `optional-registrations` | An array of optional registrations by position in the record of a thread, as the waits module is to hold a wait set: the element of a checked position passed by value to a function that matches on the `Option`, a loop that compares the elements of the other positions with an object and returns at the first that holds it, and an element replaced by a registration or by none in the array, which is then written back; the free positions are written out, since a repeat expression of an `Option` brings `Option::clone`, which has no model, into the extraction | Translated, without external items; the loop of the comparison |
+| `links-by-wait-kind` | The links of a waiter in a queue, which lie in a field of its record or in one of its optional registrations, as the waits module is to read and write those of a wait-set waiter: a `match` on the kind of the wait chooses between the field and the element that a loop finds by its object, and a write changes the element by a structure update inside `Some` | Translated, without external items; the loop of the search |
 
 `r6-same-enum-name` and `enum-in-two-parts` have a form that no case of the
 CAS project has: their `start_from` is empty and their `parts` list two

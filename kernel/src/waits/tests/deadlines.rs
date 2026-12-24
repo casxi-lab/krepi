@@ -2,7 +2,7 @@
 //! of cases and in random runs against an independent model, which also holds
 //! every other field of the records.
 //!
-//! Feature: krepi.kernel.ipc
+//! Feature: krepi.kernel.waits
 
 use super::*;
 
@@ -173,6 +173,7 @@ fn run(seed: u64, steps: usize) -> [u32; EVENTS] {
                         deadline,
                         form: Form::Six,
                         pause: None,
+                        direct: copies::UNLINKED,
                         deadlines: copies::UNLINKED,
                     };
                     let after = sorted(&next);

@@ -1,0 +1,8 @@
+# The fields of this page in the notification slots are neither `Clone` nor
+# `Copy`: once `Notifications` derives `Clone`, the assertion of rule 6 on it
+# is ambiguous and the module does not compile, so no two words of one
+# notification diverge and deliver its bits twice.
+file = "kernel/src/waits.rs"
+find = "pub(crate) struct Notifications {"
+replace = "#[derive(Clone)]\npub(crate) struct Notifications {"
+error = "E0283"

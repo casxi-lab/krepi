@@ -40,6 +40,7 @@ mod model;
 mod replies;
 mod results;
 mod transfers;
+mod transitions;
 mod writes;
 
 /// The capacity of the process, the thread, the endpoint and the notification
@@ -132,6 +133,44 @@ const CODES: Codes = Codes {
     loan_depth: 105,
 };
 
+/// What a test chooses of its bench.
+struct Setup {
+    /// The slots of a capability table.
+    slots: usize,
+    /// The period and the caps of the budget ledger, in ticks.
+    budgets: ledger::Parameters,
+    /// The time slice.
+    slice: u64,
+    /// The ceiling of the threads that the root admits.
+    ceiling: Class,
+    /// The saved context of every thread at the start.
+    context: Context,
+}
+
+impl Setup {
+    /// A period of 1,000,000 ticks, a time slice of 100,000, the ceiling
+    /// interactive and a context that `validate` accepts.
+    fn standard() -> Setup {
+        let budgets = ledger::Parameters {
+            replenish_period: PERIOD,
+            control_cap: CAPS[0],
+            interactive_cap: CAPS[1],
+            background_cap: CAPS[2],
+            kernel_margin: 100_000,
+        };
+        let mut context = Context::new(CODE, STACK);
+        context.x = [UNTOUCHED; 31];
+        assert_eq!(context.spsr, USER_PSTATE);
+        Setup {
+            slots: SLOTS,
+            budgets,
+            slice: 100_000,
+            ceiling: Class::Interactive,
+            context,
+        }
+    }
+}
+
 /// The state of the kernel that the entries act on, with the copies, the
 /// write-set buffer and the audit counters of the CPU.
 struct Bench {
@@ -166,6 +205,8 @@ struct Bench {
     current: Option<ObjectRef>,
     /// Whether the composer passes the endpoints as served.
     served: bool,
+    /// The ceiling of the threads that the root admits.
+    ceiling: Class,
 }
 
 /// A leaked slice of `len` copies of `value`.
@@ -174,15 +215,22 @@ fn leaked<T: Clone>(value: T, len: usize) -> &'static mut [T] {
 }
 
 impl Bench {
-    /// The state after boot at the epoch 0, with a period of 1,000,000 ticks
-    /// and a time slice of 100,000.
+    /// The state after boot at the epoch 0 of the standard setup.
     fn new() -> Bench {
-        Bench::with_slots(SLOTS)
+        Bench::of(Setup::standard())
     }
 
     /// The same state with `slots` slots in each capability table.
     fn with_slots(slots: usize) -> Bench {
-        let (n, m) = (PARTIES as u32, slots as u32);
+        Bench::of(Setup {
+            slots,
+            ..Setup::standard()
+        })
+    }
+
+    /// The state after boot at the epoch 0 of the setup.
+    fn of(setup: Setup) -> Bench {
+        let (n, m, slots) = (PARTIES as u32, setup.slots as u32, setup.slots);
         let fields: [u32; 12] = [n, n, n, n, 1, m, 1, 0, 0, 0, 0, 0];
         let bytes: Vec<u8> = fields.iter().flat_map(|f| f.to_le_bytes()).collect();
         let capacities = validate_capacities(&bytes, u64::MAX, 1, 1, 0).expect("the record");
@@ -197,32 +245,23 @@ impl Bench {
             device_grants: leaked(ObjectSlot::UNWRITTEN, 1),
             capability_tables: entries,
         };
-        let budgets = ledger::Parameters {
-            replenish_period: PERIOD,
-            control_cap: CAPS[0],
-            interactive_cap: CAPS[1],
-            background_cap: CAPS[2],
-            kernel_margin: 100_000,
-        };
         let none = AuditCounts {
             occupied: 0,
             released: 0,
         };
-        let mut context = Context::new(CODE, STACK);
-        context.x = [UNTOUCHED; 31];
-        assert_eq!(context.spsr, USER_PSTATE);
+        let ledger = Ledger::new(setup.budgets, 1_000_000, 0).expect("the ledger");
         let mut bench = Bench {
             ipc: Box::new(Ipc::new()),
             copies: Box::new(IpcCopies::new()),
             waits: Box::new(Waits::new()),
             w_copies: Box::new(WaitCopies::new()),
             tables: Box::new(tables),
-            queues: Box::new(RunQueues::new(100_000)),
-            ledger: Box::new(Ledger::new(budgets, 1_000_000, 0).expect("the ledger")),
+            queues: Box::new(RunQueues::new(setup.slice)),
+            ledger: Box::new(ledger),
             table: ObjectTable::new(capacities, FIRST, storage).expect("the table"),
             buffer: Box::new(WriteSet::empty()),
             audit: Audit { pools: [none; 6] },
-            contexts: std::vec![context; PARTIES],
+            contexts: std::vec![setup.context; PARTIES],
             bounds: Bounds::new(CODE, 0x1000, STACK - 0x1000, 0x1000).expect("the bounds"),
             root: ObjectRef {
                 pool: 0,
@@ -231,6 +270,7 @@ impl Bench {
             },
             current: None,
             served: true,
+            ceiling: setup.ceiling,
         };
         bench.root = bench.occupy(Pool::Thread, ObjectOwner::Kernel);
         bench.end(true);
@@ -312,12 +352,12 @@ impl Bench {
     }
 
     /// A process with its thread, admitted by the root in the class with the
-    /// budget and the ceiling interactive, in the run queue.
+    /// budget and the ceiling of the bench, in the run queue.
     fn party_of(&mut self, class: Class, budget: u64) -> Party {
         let process = self.process();
         let thread = self.occupy(Pool::Thread, ObjectOwner::Kernel);
         self.end(true);
-        let (creator, ceiling) = (Admitter::Creator(self.root), Class::Interactive);
+        let (creator, ceiling) = (Admitter::Creator(self.root), self.ceiling);
         let (ledger, table, buffer) = (&mut self.ledger, &self.table, &mut self.buffer);
         let budget = amounts(class, budget);
         ledger::admit(
