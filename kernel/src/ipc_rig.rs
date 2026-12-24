@@ -46,6 +46,9 @@
 //! completed wait go to saved contexts of the module, which no thread enters,
 //! with codes of the module, since the inventory of the ABI is planned.
 
+#[cfg(test)]
+mod tests;
+
 use crate::capabilities::{CapabilityError, Rights, Tables};
 use crate::context::{Bounds, Context, DEFAULT_FPCR, DEFAULT_FPSR, USER_PSTATE};
 use crate::ipc::{self, Codes, Ipc, IpcCopies, IpcError, MESSAGE_WORDS, Party, Returned};
