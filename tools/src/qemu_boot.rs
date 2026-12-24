@@ -190,9 +190,15 @@ pub const CHALLENGE: &[u8] = b"casxi-sim-check\r";
 pub const READY: &[u8] = b"CASXI_READY\r\n";
 /// The cold boots of the case.
 pub const RUNS: usize = 3;
-/// The window of one run in seconds, a platform parameter of QEMU virt: a
-/// boot to the echo takes well under a second there.
-pub const RUN_WINDOW: f64 = 20.0;
+/// The window of one run in seconds, a platform parameter of QEMU virt: the
+/// least whole number of seconds that keeps two lower bounds. One is 1.5
+/// times the longest time from the start of QEMU to the last byte of a
+/// transcript on the runner of CI. The other is for an image that ends its
+/// work at a limit of its own: that limit, the longest time to its start
+/// record and 2 s. `budget-schedule`, with its limit of 10 s, decides the
+/// value. A case or an image that raises a bound above the window needs a
+/// longer one.
+pub const RUN_WINDOW: f64 = 13.0;
 /// The serial output limit of one run.
 pub const RUN_MAX_BYTES: u64 = 4096;
 /// The machine of the runner, which the receipt of every run of the case
