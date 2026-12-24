@@ -765,7 +765,7 @@ the limit of one run in seconds from 1 to 600, and optionally an `image`
 that it boots in place of its suite's. No case is both smoke and slow, and
 names are unique and made of lowercase letters, digits and hyphens. A case
 of a kernel image is a case of the QEMU boot suite, with its name, image
-and runs and the window of that suite, 20 s, as its `timeout`, and a suite
+and runs and the window of that suite, 13 s, as its `timeout`, and a suite
 with such a case lists the cases of the QEMU boot suite in their order and
 no other case. The suite `test-elf` boots the test image and lists no
 paths; its case `boot` is a smoke case of one run, and `repeat`, a slow
@@ -996,7 +996,7 @@ fails unless it lists the GNU build-id note without a warning, which the
 tool gives, still with status 0, for a note section aligned to more than 4
 or 8 bytes. The cases run in order, each run in a new QEMU process with
 the command line of `cargo xtask qemu` and the host clock, with a window
-of 20 s and a limit of 4,096 bytes of serial output, the QEMU virt values
+of 13 s and a limit of 4,096 bytes of serial output, the QEMU virt values
 of the suite. No image stops by itself, so each run ends at its window.
 
 The case `cold-boot-echo` runs the default image three times; once the
