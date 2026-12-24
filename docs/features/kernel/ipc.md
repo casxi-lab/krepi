@@ -445,12 +445,12 @@ free slot 4 blocks.
 - **Vectors.** `kernel/src/ipc/tests/results.rs` answers the 41 frozen
   [vectors](../../domains/ipc-waits/ipc/contract.md#legacy-test-vectors) that
   have a case of an entry of `ipc`, in 345 cases, checks each output and writes
-  them to `ipc-waits/ipc.results`, which `cargo xtask formal vectors` compares
-  line by line with the answers of the
-  [specification](../../domains/ipc-waits/ipc/specification.md). Where a vector
-  completes a revocation, the test itself makes the paused thread ready, since
-  no code ends a pause yet. The vectors of `waits` are not replayed: they also
-  need the entries that do not exist.
+  them to `ipc-waits/ipc.results`. CI does not compare that file with the
+  answers of the [specification](../../domains/ipc-waits/ipc/specification.md)
+  yet ([vectors](../../domains/ipc-waits/ipc/contract.md#legacy-test-vectors)).
+  Where a vector completes a revocation, the test itself makes the paused thread
+  ready, since no code ends a pause yet. The vectors of `waits` are not
+  replayed: they also need the entries that do not exist.
 - **Independent model.** `kernel/src/ipc/tests/model.rs` follows the contracts
   of `ipc`, the budget ledger and the scheduler: who waits for whom, the queues,
   the loans, and the time and the budget of each thread and each class. A test
