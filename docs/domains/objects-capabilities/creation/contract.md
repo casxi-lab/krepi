@@ -144,8 +144,8 @@ reservation and commit, and for the admission of budgets; to `vm` and
 admission of a thread; to `ipc` of layer 6, for the initialization of an
 endpoint; to `lifecycle` of layer 7, for the state of a new process and
 whether a process is alive; and to the kernel root. It refers to no module
-of its own layer or above it, which is `dispatch`, and not to `waits`: the
-free slot of a notification already holds its initial state
+of its own layer or above it, which is `dispatch`, and not to `waits`: a new
+notification already has its initial state
 ([Notifications](#notifications)).
 
 - **Reads across layers.** Whether the process of the thread that an
@@ -317,11 +317,11 @@ table. Its result is the handle of that capability.
   as its owner, `charge` of one notification to the caller, ordinary, and
   `install` of the first capability into `slot`, with every right of a
   notification.
-- **The initial state.** A free notification slot holds the word 0 and an
-  empty waiter queue and direct queue, the initial state of the
-  [waits](../../ipc-waits/waits/contract.md#notifications) component: the
-  boot zeroes the storage of the pools and the release of a slot clears
-  the fields of its object
+- **The initial state.** A new notification has the word 0 and an empty
+  waiter queue and direct queue, the initial state of the
+  [waits](../../ipc-waits/waits/contract.md#notifications) component: it
+  keeps them by slot number with the reference of their notification, and
+  those of an earlier occupant of the slot read as cleared
   ([identities and generations](../objects/contract.md#identities-and-generations)).
   So `occupy` gives the new notification its initial state, and no entry of
   the waits component takes part in its creation.
