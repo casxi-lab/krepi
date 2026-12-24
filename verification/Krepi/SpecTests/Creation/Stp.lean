@@ -394,16 +394,17 @@ def InitialCapabilitiesAccepted : Prop :=
     .ok (fixed ++ granted)
 
 /-- **CREA-R06, rejected.** Criterion: "a fifth is refused with `GrantsFull`":
-the mask 16 of the slot of the thread is `InvalidRights`; a grant into the fixed
-slot 1, or into slot 2, which a staged grant names, `SlotTaken`; from a source
-without GRANT, or with RECEIVE from one that has SEND and GRANT alone,
-`PermissionDenied`; and into slot 16 `InvalidSlot`. After the refusals the child
-has the one grant that was staged, and with the masks 0 and no grant its table
-holds nothing. Feature: `krepi.kernel.creation`. -/
+the mask 16 of the slot of the thread is `InvalidRights`; a grant into slot 1,
+or into slot 0 with the mask 0, both fixed, or into slot 2, which a staged grant
+names, `SlotTaken`; from a source without GRANT, or with RECEIVE from one that
+has SEND and GRANT alone, `PermissionDenied`; and into slot 16 `InvalidSlot`.
+After the refusals the child has the one grant that was staged; with the masks 0
+and no grant its table is empty. Feature: `krepi.kernel.creation`. -/
 def InitialCapabilitiesRejected : Prop :=
   let grant (h m i : UInt64) : Run := fun s => s.spawnGrant R h m i false
   let staged : List Run := [ep 7, der 0x1_0007 1 6, der 0x1_0007 5 8, st CHILD, grant 0x1_0007 1 2]
   Refused .invalidRights [] (st { CHILD with slotsAndMasks := 0x21F_0005_0004 }) ∧
+  Refused .slotTaken [st { CHILD with slotsAndMasks := 0x5_0004 }] (grant 0x1_0000 1 0) ∧
   Refused .slotTaken staged (grant 0x1_0007 1 1) ∧
   Refused .slotTaken staged (grant 0x1_0007 1 2) ∧
   Refused .permissionDenied staged (grant 0x1_0006 1 3) ∧
@@ -430,10 +431,12 @@ def budget (t : ObjectRef) (s : State) : Class × Class × PerClass UInt64 :=
   (r.cls, r.ceiling, r.holdings)
 
 /-- A child with the shares 1 child process, 2 endpoints, 2 notifications, 16
-committed pages and 8 private pages, and an image of 4 pages for writing. -/
+committed pages and 8 private pages, an image of 4 pages for writing, and a
+thread of the class interactive with the ceiling control. -/
 def SHARED : Child :=
   { CHILD with
-    objectShares := 0x800_0040_0001, segments := [RX, { RW with memoryBytes := 16384 }] }
+    objectShares := 0x800_0040_0001, segments := [RX, { RW with memoryBytes := 16384 }]
+    classAndCeiling := 0x0201 }
 
 /-- **CREA-R07, accepted.** Criterion: "creations at each limit succeed", and
 "the limits and usages hold": the shares 1, 2, 2, 16 and 8 leave the limits of
@@ -451,7 +454,7 @@ def QuotasAccepted : Prop :=
       [some ⟨1, 0, 0⟩, some ⟨2, 0, 0⟩, some ⟨2, 0, 0⟩, some ⟨16, 2, 0⟩, some ⟨16, 0, 0⟩,
         some ⟨8, 5, 0⟩]) ∧
   obs F [mk SHARED] (get fun s => (budget RT s, budget QT s)) =
-    .ok ((.control, .control, ⟨20, 20, 5⟩), (.interactive, .interactive, ⟨0, 10, 5⟩)) ∧
+    .ok ((.control, .control, ⟨20, 20, 5⟩), (.interactive, .control, ⟨0, 10, 5⟩)) ∧
   obs F [mk { CHILD with
       objectShares := 0x2000_0100_0001, pageShares := 0x2B_0000_0070, amounts := ⟨0, 30, 10⟩ }]
       (get fun s => (items R s, budget RT s)) =
