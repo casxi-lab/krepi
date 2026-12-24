@@ -26,6 +26,7 @@ tests:
   - kernel/src/ipc/tests/replies.rs
   - kernel/src/ipc/tests/results.rs
   - kernel/src/ipc/tests/transfers.rs
+  - kernel/src/ipc/tests/transitions.rs
   - kernel/src/ipc/tests/writes.rs
   - kernel/src/ipc_rig/tests.rs
 suites:
@@ -302,7 +303,20 @@ free slot 4 blocks.
   largest write set that the tests reach for each entry, against the numbers
   of the contract; write sets that fail at the fault-injection point; and
   `ex6` to `ex10`. No test counts the reads of a walk, which the contract
-  bounds for each step: the code alone shows them.
+  bounds for each step: the code alone shows them. Those of
+  `transitions.rs` compose the entries of this module and of
+  [`waits`](waits.md) with the scheduler and the budget ledger, as the dispatch
+  is to do, and settle the waits whose deadline has passed before the
+  operation. They cover a call that expires, in its period and in the next one,
+  after which the caller has its budget back, less what the server spent of it,
+  as a model gives it that counts each tick; the expiry and the kill of a
+  thread that waits on a notification, in both orders, with its removal from
+  the scheduler; a thread without budget that a signal or an expiry makes
+  ready, which reads its budget at the time of that transition; the items of
+  four compositions, a signal and an expiry with `enqueue`, and a wait and a
+  sleep with `block` and `charge`, against the numbers of the contract; and a
+  saved context that `validate` refuses, which gets no result while its thread
+  is made ready.
 - **Vectors.** `kernel/src/ipc/tests/results.rs` answers the 41 frozen
   [vectors](../../domains/ipc-waits/ipc/contract.md#legacy-test-vectors) that
   have a case of an entry of `ipc`, in 345 cases, checks each output and writes

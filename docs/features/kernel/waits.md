@@ -334,24 +334,48 @@ rejected inputs of the feature.
 ## Verification
 
 - **Host.** The tests of the module run in the `test` and `test-release`
-  steps of `cargo xtask check`. They cover the fields that a wait takes;
+  steps of `cargo xtask check`. Those of `rules.rs` and `deadlines.rs` make
+  the waits of calls and receives. They cover the fields that a wait takes;
   deadlines before, at and after the time of the call, 0 and $2^{64} - 1$;
   the delivery; each outcome, and every later completion without an effect;
   the pause; the generation $2^{64} - 1$; a slot that another thread
-  occupies; the queue links; the registers of each outcome, and three
-  contexts that `validate` refuses; each error of `begin`, `deliver`,
-  `complete` and `source_ready`, which changes and stages nothing, and the
-  items of each; write sets that are discarded or fail at the fault-injection
-  point; and the examples above. A property test with four fixed seeds
+  occupies; and the queue links. A property test with four fixed seeds
   compares the deadline table and every record with an independent model after
   each of 2,000 steps; it samples sequences and does not prove the order for
-  all of them.
-- **Host, notifications.** The tests of `entries.rs` cover a wait that takes
-  the bits of a signal by handle and of one by reference, and the refusal of
-  the bits 0; a signal that ends the first of two waits; sleeps and a wait
-  that return at once, and the first deadline until the table is empty; and
-  the kill of a waiter between two others, of a paused thread and of a thread
-  in a call.
+  all of them. The others cover the waits on a notification and the sleeps
+  too:
+  - `registers.rs`: the registers of each outcome, and three contexts that
+    `validate` refuses.
+  - `writes.rs`: the errors of each write entry, which change and stage
+    nothing; the items of each write set, against the numbers of the
+    contract; the write-back and the discard of the copies, and a write-back
+    that fails at the fault-injection point.
+  - `examples.rs`: the examples above.
+- **Host, notifications.** Where a deadline passes, these tests settle the
+  first wait of the table before the operation, as a composer is to do:
+  - `signals.rs`: signals before a wait, after it has blocked and after its
+    end, through a handle and through the reference, with the bits 1, $2^{63}$
+    and $2^{64} - 1$, and the refusal of the bits 0; signals that coalesce; a
+    waiter that leaves the queues from the first place, the last and between,
+    by the end of its wait and by its kill; a signal and the kill of the first
+    waiter in both orders; and the kill of a thread that sleeps, that is
+    paused, that waits in a call or a receive, and that waits for nothing.
+  - `expiries.rs`: a wait that times out at its deadline and not before; a
+    signal before the deadline and at it; waits and sleeps with a deadline
+    before, at and after the time of the call, 0 and $2^{64} - 1$; three
+    waits that expire together, two of them with the same deadline; and the
+    last generation, after which no wait blocks.
+  - `reuse.rs`: a notification and a thread in the slot of an earlier one, and
+    the completions that come after the end of their wait.
+- **Host, compositions.** The tests of the module `ipc` compose the entries
+  with the scheduler and the budget ledger ([IPC](ipc.md#verification)).
+- **Not reached on the host.** Until wait sets exist, both queues of a
+  notification hold the same threads. So no test shows that a signal prefers a
+  direct waiter, and the largest write sets that the tests reach have 5 items,
+  while the [contract](../../domains/ipc-waits/waits/contract.md#check-and-execute)
+  allows 6 for `wait` and 7 for the end of a wait on a notification. No lookup
+  gives the error `WrongPool`: a test of the mapping of the errors alone covers
+  it for `signal` through a handle and for `wait`.
 - **Vectors.** The frozen
   [vectors](../../domains/ipc-waits/waits/contract.md#legacy-test-vectors) of
   the component are not replayed yet: some of their cases release an object or
