@@ -151,7 +151,7 @@ never moved into the trusted boundary to close a gap.
 | `verification/Krepi/Qualification/Models/` | Definitions that the reviewed external declarations of three qualification cases use; they are not models ([qualification](#qualification)) | Present |
 | `verification/externals/<Module>/` | Reviewed external declarations of a target or a qualification case (`FunsExternal.lean`, `TypesExternal.lean`), named by its `models` field | Present for qualification cases |
 | `verification/targets.json` | The proof target registry | Present |
-| `verification/shards.json` | The shard plan: for the qualification and for each target, the disk peak, the seconds and the cgroup memory peak that a run of CI measured, with the run and its commit; the disk guard of a run reads it ([shard plan and disk guard](#shard-plan-and-disk-guard)) | Present |
+| `verification/shards.json` | The shard plan: for the qualification, for each lane and for each part of a target, the disk peak, the seconds and the cgroup memory peak that a run of CI measured, with the run and its commit; the disk guard of a run reads it ([shard plan and disk guard](#shard-plan-and-disk-guard)) | Present |
 | `verification/lanes.json` | The lanes: the components and the shared hand-written modules of each lane of the base round, with its registered budget ([lanes](#lanes)) | Present |
 | `verification/models.json` | The model registry ([models](#models)); `cargo xtask formal check` refuses a registered model | Present, empty |
 | `verification/statements.json` | The statement hash, and each statement with its theorem and state ([statements and proofs](#statements-and-proofs)) | Present |
@@ -908,10 +908,13 @@ in the repository; and `verification/`, `xtask/`, `.github/workflows/`,
    `cargo metadata --format-version 1 --locked --offline --all-features --manifest-path kernel/Cargo.toml`
    and rejects the run unless the workspace root is `kernel/` and every
    package is a member of it, with its manifest and the sources of its
-   targets inside `kernel/` once symbolic links are resolved, and the root
+   targets inside `kernel/` once symbolic links are resolved, the root
    manifest `kernel/Cargo.toml` has the shape of the
-   [source layout](architecture.md#source-layout), as the `manifests` step
-   requires of the checkout. A failure of Cargo itself is a tool failure.
+   [source layout](architecture.md#source-layout) and the crates keep to the
+   dependency edges of the
+   [kernel workspace crates](architecture.md#kernel-workspace-crates), as
+   the `manifests` step requires of the checkout. A failure of Cargo itself
+   is a tool failure.
    The run is also rejected when it is to extract kernel targets and
    `kernel/Cargo.toml` has no `[package]` named `krepi-kernel`, the root
    package that kernel targets are extracted from. The targets that a run
@@ -1027,10 +1030,12 @@ A signal from the terminal does not reach a running tool, whose group is
 its own. SIGINT and SIGTERM stop the run instead, also when they were
 ignored when it started, and so does SIGHUP unless it was ignored then, as
 `nohup` leaves it: the run kills the group of each command that is
-running, collects one of these commands, waits for its group as above,
-and ends by the same signal, without a receipt. A signal that comes
-between two commands takes effect before the next command starts or before
-the receipt is written.
+running and ends by the same signal, without a receipt. A thread of the run
+that watches a command then first collects it and waits up to 60 s until no
+process of its group is left; one that is about to start a command ends the
+run at once, so that processes of the killed groups may still be ending when
+the run has ended. A signal that comes between two commands takes effect
+before the next command starts or before the receipt is written.
 
 ### Shard plan and disk guard
 
