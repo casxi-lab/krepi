@@ -84,13 +84,6 @@ def CreationNeedsOwnRight : Prop :=
 
 /-! ## 2. The initial capabilities of a child -/
 
-/-- The child, and the slot of its thread, whose commit has its cursor in the record of the
-process `creator`. -/
-def childOf (s : State) (creator : ObjectRef) : Option (ObjectRef × Nat) := do
-  let k ← (← s.records[creator.slot.toNat]?).cursor
-  let j ← s.core.processOf.findIdx? (· == some k.process)
-  pure (k.process, j)
-
 /-- The reference of the entry of slot `slot` of the table of the process `p`. -/
 def entryRef (c : Core) (p : ObjectRef) (slot : Nat) : Option EntryRef :=
   (c.caps.state.entry? p.slot.toNat slot).map fun e =>
@@ -98,16 +91,14 @@ def entryRef (c : Core) (p : ObjectRef) (slot : Nat) : Option EntryRef :=
 
 /-- Slot `slot` of the table of `child` in `c'` holds, at generation 1, a usable copy with the
 rights `rights` of the entry of slot `i` of the table of `creator`: of the same kind and object
-and with its badge, whose path is that entry and then its live ancestors; and it is among the
-children of that entry. -/
+and with its badge, whose path is that entry and then its live ancestors. -/
 def Copied (c' : Core) (creator child : ObjectRef) (i : Nat) (rights slot : UInt64) : Prop :=
   ∃ e ∈ c'.caps.state.entry? child.slot.toNat slot.toNat,
     ∃ e0 ∈ c'.caps.state.entry? creator.slot.toNat i, ∃ r0 ∈ entryRef c' creator i,
       e.state = .usable ∧ e.generation = 1 ∧ e.epoch = child.generation ∧
         e.rights.toNat = rights.toNat ∧ e.revocation = .clear ∧ e.moving = .none ∧
         e.kind = e0.kind ∧ e.object = e0.object ∧ e.badge = e0.badge ∧
-        e.path = r0 :: e0.path.filter c'.caps.state.live ∧
-        ⟨child.slot, child.generation, UInt16.ofNat slot.toNat, 1⟩ ∈ c'.caps.state.children r0
+        e.path = r0 :: e0.path.filter c'.caps.state.live
 
 /-- **A child starts with what its creator gives it** (`Initial capabilities`; CREA-R06,
 CREA-R01). After a commit, for the slots, the masks and the grants that were staged:
@@ -116,8 +107,10 @@ CREA-R01). After a commit, for the slots, the masks and the grants that were sta
   the mask of the process, slot 1 one of its new capability to the thread of the child with the
   mask of the thread, each when its mask is not 0, and the slot of each grant a copy of its source
   with its rights; every other slot is empty, that of a mask of 0 among them;
-- each source is an entry of the creator as it was before the commit but for its children, or one
-  of the two that the commit filled, so every initial capability descends from its creator's;
+- every entry of every other table, but the two of the creator that the commit fills, is as it was
+  except the links that a copy of it or of its parent changes (`unlinked`), and each entry of the
+  creator has the children that it had and after them its copies of this commit, in the order in
+  which the commit makes them; so every initial capability descends from its creator's;
 - the child has a usable capability to its own process with CREATE exactly when the mask of the
   process has the bit 4;
 - the child is alive, without a child, and its thread is ready. -/
@@ -136,11 +129,12 @@ def ChildStartsWithGiven : Prop :=
           (∀ i < c'.caps.state.slots,
             (i = 0 ∧ r.processMask ≠ 0) ∨ (i = 1 ∧ r.threadMask ≠ 0) ∨
               i ∈ t.grants.map (·.slot.toNat) ∨ (entryAt i).all (!·.filled) = true) ∧
-          (∀ i < s.core.caps.state.slots, i = r.processSlot.toNat ∨ i = r.threadSlot.toNat ∨
-            (c'.caps.state.entry? creator.slot.toNat i).map
-                (fun e => (e.state, e.generation, e.kind, e.rights, e.object, e.badge, e.path)) =
-              (s.core.caps.state.entry? creator.slot.toNat i).map
-                fun e => (e.state, e.generation, e.kind, e.rights, e.object, e.badge, e.path)) ∧
+          (∀ p i, (p = creator.slot.toNat ∧ (i = r.processSlot.toNat ∨ i = r.threadSlot.toNat)) ∨
+            p = new.1.slot.toNat ∨ (c'.caps.state.entry? p i).map unlinked =
+              (s.core.caps.state.entry? p i).map unlinked) ∧
+          (∀ i < c'.caps.state.slots, ∀ r0 ∈ entryRef c' creator i, c'.caps.state.children r0 =
+            s.core.caps.state.children r0 ++ ((initialSlots t).filter (·.1 = i)).map fun x =>
+              ⟨new.1.slot, new.1.generation, UInt16.ofNat x.2, 1⟩) ∧
           ((∃ i < c'.caps.state.slots, ∃ e ∈ entryAt i, e.state = .usable ∧ e.kind = .process ∧
               e.object = new.1 ∧ 16 &&& e.rights.toNat = 16) ↔ 16 ≤ r.processMask.toNat) ∧
           c'.alive[new.1.slot.toNat]? = some true ∧ c'.ready[new.2]? = some true ∧
@@ -154,15 +148,16 @@ def amounts (q : ItemQuota) : Nat × Nat × Nat :=
 
 /-- A new object `r` of the kind `k` in the pool `q`: its slot was free and holds it for `owner`,
 and slot `slot` of the table of `p` holds its first capability, usable, with the rights `rights`,
-without a badge or an ancestor, at the generation that the slot had. -/
+without a badge, an ancestor or a sibling, at the generation that the slot had. -/
 def FirstCapability (c c' : Core) (q : Pool) (k : Kind) (owner : Owner) (p : ObjectRef)
     (slot rights : Nat) (r : ObjectRef) : Prop :=
   (c.table.slot? q r.slot.toNat).any (·.isFree) = true ∧
     c'.objectAt q r.slot.toNat = some r ∧ c'.ownerAt q r.slot.toNat = some owner ∧
     ∃ e ∈ c'.caps.state.entry? p.slot.toNat slot,
       e.state = .usable ∧ e.epoch = p.generation ∧ e.kind = k ∧ e.object = r ∧
-        e.rights.toNat = rights ∧ e.badge = 0 ∧ e.path = [] ∧ e.revocation = .clear ∧
-        e.moving = .none ∧ e.generation = (c.caps.state.view p slot).generation
+        e.rights.toNat = rights ∧ e.badge = 0 ∧ e.path = [] ∧ e.previous = .none ∧ e.next = .none ∧
+        e.revocation = .clear ∧ e.moving = .none ∧
+        e.generation = (c.caps.state.view p slot).generation
 
 /-- The charges of a new endpoint or notification, of the item `item` and the kind `k`: the object
 and one capability slot, ordinary, to the caller, whose other amounts and limits stay; the kernel
@@ -210,8 +205,7 @@ def CreationCharged : Prop :=
           let c := s.core
           let c' := s'.core
           let pages := Loader.privatePagesOf t.plan.segments + s.limits.imageStackPages.toNat
-          let given := (if r.processMask = 0 then 0 else 1) + (if r.threadMask = 0 then 0 else 1) +
-            t.grants.length
+          let given := (initialSlots t).length
           let tables := c.table.caps.tablePool.toNat
           let share : Item → Nat
             | .childProcesses => r.shares.childProcesses.toNat
@@ -354,18 +348,23 @@ set does not name as it was: 4 items for a creation of one object; the process s
 alone for a staging operation, whose record then stages what the call adds, or nothing; those of
 `State.commitKeys` for a commit, each once and at most 31; those of `State.bootKeys` for the boot,
 each once and 10; and for `acknowledge` the slot of its process, with the thread slot of the child,
-or of the root, when it gives the result. The ASIDs and the free frames are in no write set: the
-commit takes them as `CreationCharged` states, and the boot the ASID 1, at generation 1. -/
+or of the root, when it gives the result. An item holds more fields than a call writes: a creation
+of one object changes the capabilities layer alone, that of an endpoint also the bound threads, and
+a commit, of the fields that this component adds to its two layers, those of `committed`. The ASIDs
+and the free frames are in no write set: the commit takes them as `CreationCharged` states, and the
+boot the ASID 1, at generation 1. -/
 def WritesWithinKeys : Prop :=
   ∀ s s' : State, FirstCaps.Holds s.core.caps → s.Holds →
     let record (p : ObjectRef) := [Key.slot .process p.slot.toNat]
     let taken := s'.core.asids = s.core.asids ∧ s'.core.freeFrames = s.core.freeFrames
     (∀ caller create thread slot h, s.createEndpoint caller create thread slot false = .ok (s', h) →
       let keys := s.core.createKeys caller .endpoint slot
-      State.SameOutside keys s s' ∧ keys.Nodup ∧ keys.length = 4 ∧ taken) ∧
+      State.SameOutside keys s s' ∧ keys.Nodup ∧ keys.length = 4 ∧
+        s' = { s with core.caps := s'.core.caps, core.bound := s'.core.bound }) ∧
     (∀ caller create slot h, s.createNotification caller create slot false = .ok (s', h) →
       let keys := s.core.createKeys caller .notification slot
-      State.SameOutside keys s s' ∧ keys.Nodup ∧ keys.length = 4 ∧ taken) ∧
+      State.SameOutside keys s s' ∧ keys.Nodup ∧ keys.length = 4 ∧
+        s' = { s with core.caps := s'.core.caps }) ∧
     (∀ caller create r1 r2 r3 image, s.spawnBegin caller create r1 r2 r3 image false = .ok s' →
       ∃ e ∈ s.directory[image.toNat]?, s' = staging s caller (some (begun r1 r2 r3 image e))) ∧
     (∀ caller segment, s.spawnSegment caller segment false = .ok s' → ∃ t ∈ stagedBy s caller,
@@ -377,7 +376,8 @@ def WritesWithinKeys : Prop :=
     (∀ decode creator thread a now step, s.core.CreatorRuns creator thread →
       s.spawnCommit decode creator thread a now false = .ok (s', step) →
         let keys := s.commitKeys decode creator thread a
-        State.SameOutside keys s s' ∧ keys.Nodup ∧ keys.length ≤ 31) ∧
+        State.SameOutside keys s s' ∧ keys.Nodup ∧ keys.length ≤ 31 ∧
+          ∃ new ∈ childOf s' creator, s' = committed s s' creator new.1 new.2) ∧
     (∀ process step, s.acknowledge process = .ok (s', step) → taken ∧
       match step, childOf s process with
       | .plan _, _ => State.SameOutside (record process) s s' ∧ s'.core = s.core

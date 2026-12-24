@@ -536,13 +536,18 @@ generation $g$ and the slot $s$.
   the process, when that mask is not 0; slot 1 one of its new capability to the
   thread with the mask of the thread, when that is not 0; the slot of each
   grant a copy of its source with the rights of the grant; and every other slot
-  is empty. A copy has the kind, the object and the badge of its source, the
-  source as the first reference of its path and a place among its children
-  (`Copied`), so it is a descendant of it. Every other entry of the creator
-  keeps its state, generation, kind, rights, object, badge and path. The child
-  has a usable capability to its own process with CREATE exactly when the mask
-  of the process has bit 4. The child is alive and has no child, and its thread
-  is ready.
+  is empty. A copy has the kind, the object and the badge of its source and the
+  source as the first reference of its path (`Copied`). Every other entry of
+  every table, but the two that the commit fills for the creator, keeps every
+  field but the three links that a copy of it or of its parent changes: the
+  first and the last of its children and its next sibling (`unlinked`). Each
+  entry of the creator has the children that it had and after them its copies
+  of this commit, in the order in which the commit makes them: that to the
+  process, that to the thread, and the grants as they were staged
+  (`initialSlots`). So each copy is a descendant of its source. The child has a
+  usable capability to its own process with CREATE exactly when the mask of the
+  process has bit 4. The child is alive and has no child, and its thread is
+  ready.
 - `CreationCharged`: the owner and the first capability of each new object, and
   the quota records field by field, every amount that is not named unchanged.
   An endpoint or a notification is owned by its caller and charges it one
@@ -559,7 +564,7 @@ generation $g$ and the slot $s$.
   the root's private pages of the loading part as its limits, of which it uses
   its private pages, two capability slots and its page-table pages; the root is
   alive and its thread ready. A first capability has every right of its kind,
-  no badge and no ancestor.
+  no badge, no ancestor and no sibling.
 - `CommitRechecks`: a commit succeeds exactly when every condition of its
   checks holds of the state in which it runs: the class, the ceiling and the
   amounts against the thread; the creation right; each source with GRANT and
@@ -577,14 +582,19 @@ generation $g$ and the slot $s$.
   `acknowledge` never. That a refused call gives no state and no plan is the
   type of its result, so the caller keeps the state and no plan is executed.
 - `WritesWithinKeys`: a call that succeeds leaves every item outside its write
-  set as it was. The creation of one object has 4 items, each once, and leaves
-  the ASIDs and the free frames as they were. A staging operation is stated
-  whole: the state after it is the state before it with the record of the
-  caller that stages what the call adds, or nothing. A commit has the items of
-  `State.commitKeys`, each once and at most 31; the boot those of
+  set as it was. The creation of one object has 4 items, each once, and changes
+  no field but those of the capabilities layer and, for an endpoint, the bound
+  threads. A staging operation is stated whole: the state after it is the state
+  before it with the record of the caller that stages what the call adds, or
+  nothing. A commit has the items of `State.commitKeys`, each once and at most
+  31, and of the fields that this component adds to its two layers it writes
+  those of `committed`: the child is alive, its thread has the child as its
+  process and is ready, and the address space of the child, the record of the
+  creator, the links, the dispatch, the ASIDs and the free frames are those
+  after the commit, of which other statements speak. The boot has the items of
   `State.bootKeys`, each once and 10, and takes ASID 1 at generation 1 and no
-  frame of the pool; and `acknowledge` the slot of its process, with the thread
-  slot of the child or of the root when it gives the result.
+  frame of the pool; and `acknowledge` has the slot of its process, with the
+  thread slot of the child or of the root when it gives the result.
 - `PlansInOrder`: a commit and the boot give the copy of the lower kernel set,
   and the record then holds the cursor at step 0 beside what was staged, or
   nothing. While a live process holds a cursor at step `i`, every `acknowledge`
@@ -746,7 +756,7 @@ specification takes the reading below. None changes what the contract requires.
 | One armed fault-injection point for each entry, at the end of its write phase | [Check and execute](contract.md#check-and-execute) | A fault at any item discards the same buffer, so every point gives the same outcome; a test for each point belongs to the implementation |
 | A cursor is a state that any call can meet, and at most one cursor at a time is not stated | [Child processes](contract.md#child-processes), The staging record | The contract gives the answers of every entry for such a record, and says that no call from EL0 meets one; that the kernel ends a commit in its transition is a matter of the dispatch |
 | The reachable states of the upper layer are those of the nine entries alone. The steps of the other components on the fields that this layer adds to the lower one, the links, the states of the processes, the processes of the threads, the bound threads, the run queues, the dispatch, the ASIDs, the address spaces, the frames, the contexts and the staging records, are no transitions of it. That they preserve the eight invariants belongs to the proof of object lifetimes, waits and sequential composition, by release 0.2; the statements of preservation, which take no reachability, compose with it | [Open obligations](contract.md#open-obligations) | Those steps are the entries of components without a specification, or act on fields that their own specifications hold. The four invariants of the lower layer are stated under the steps of the objects and capabilities components as well (`Other<Invariant>`) |
-| The four staging entries and `acknowledge` give the state after them whole, and the others the items that may change | [Check and execute](contract.md#check-and-execute) | The record is the only field that a staging changes |
+| The four staging entries and `acknowledge` give the state after them whole. The creations of one object and the commit give the items that may change and, for the fields that this component adds to its two layers, the state before the call with what they write; the boot gives the items that may change | [Check and execute](contract.md#check-and-execute) | The record is the only field that a staging changes. An item holds more fields than a call writes in it: a commit names the slot of the former last child for its links, and that slot holds also what this process has staged. The boot starts from a state without a process, and the other statements give the fields of the slots that it names |
 | The charge of the dispatch in a commit is made only when the thread of the creator owns the context of the dispatch; when another thread lends its context, the commit charges nothing and the dispatch goes on | [Quotas and admission](contract.md#quotas-and-admission), Admission | The rule names the owner of the context; `spawnCommitOk` has both cases |
 
 ### Vector notation
@@ -938,7 +948,7 @@ follows from `ErrorsAsListed` as well, whose tables have none.
 | Its first capability and the handle | `CreationCharged`; `PlansInOrder`, for a commit | The same; `acknowledgeOk` | `CreationRightsAccepted`, `EndpointsAccepted`, `NotificationsAccepted`, `StagingsAccepted` | `endpoints-admission-1` and `-6`, `notifications-admission-1` and `-6`, `cx-12` |
 | The quota records of the caller, the child, the root and the kernel domain | `CreationCharged`, `SlotsExact` | `createAndBootUsageFields`, `commitUsageFields` | `QuotasAccepted`, `RootBootsAccepted` | `endpoints-admission-1` and `-3`, `notifications-admission-1` and `-3` |
 | The bound thread of an endpoint | `EndpointAligned` | `createEndpointOk` | `EndpointsAccepted`, `NoChangeAccepted` | `endpoints-admission-1`, `endpoints-lifetime-2` |
-| The table of a child | `ChildStartsWithGiven` | `masksFilled`, `spawnCommitOk` | `InitialCapabilitiesAccepted`, `InitialCapabilitiesRejected` | None |
+| The table of a child, and the other entries of every table | `ChildStartsWithGiven` | `masksFilled`, `spawnCommitOk` | `InitialCapabilitiesAccepted`, `InitialCapabilitiesRejected` | None |
 | The links of the children | The statements of `State.ChildrenLinked`; `WritesWithinKeys` | `spawnCommitOk` | `NoChangeAccepted` | None |
 | The state of a new process, and whether its thread is ready | `ChildStartsWithGiven`, `CreationCharged` for the root | `spawnCommitOk`, `bootRootOk` | `NoChangeAccepted`, `RootBootsAccepted` | None |
 | The process of a new thread | The statements of `State.ThreadsPaired`; `ChildStartsWithGiven` | `spawnCommitOk`, `bootRootOk` | `NoChangeAccepted` | None |

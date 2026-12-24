@@ -30,7 +30,9 @@ taken without it here, and `RefusalChangesNothing` states where it comes.
 
 Beside the tables the module has the staging record as the contract gives it, which the
 other properties take as well: what the record of a process stages (`stagedBy`), the state
-with another record of a process (`staging`), and what `spawn_begin` stages (`begun`).
+with another record of a process (`staging`), and what `spawn_begin` stages (`begun`); and
+what a commit makes of it: the child (`childOf`), the order of its initial capabilities
+(`initialSlots`) and the fields that the commit writes (`unlinked`, `committed`).
 -/
 
 @[expose] public section
@@ -161,6 +163,45 @@ def begun (slotsAndMasks pageShares objectShares image : UInt64) (e : DirectoryE
   ⟨⟨n (r % 2 ^ 16), n (r / 2 ^ 16 % 2 ^ 16), n (r / 2 ^ 32 % 2 ^ 5), n (r / 2 ^ 37 % 2 ^ 5),
       ⟨n (o % 2 ^ 21), n (o / 2 ^ 21 % 2 ^ 21), n (o / 2 ^ 42), n (p % 2 ^ 32), n (p / 2 ^ 32)⟩⟩,
     ⟨image, e.offset, e.fileBytes, []⟩, []⟩
+
+/-- The child, and the slot of its thread, whose commit has its cursor in the record of the
+process `creator`. -/
+def childOf (s : State) (creator : ObjectRef) : Option (ObjectRef × Nat) := do
+  let k ← (← s.records[creator.slot.toNat]?).cursor
+  let j ← s.core.processOf.findIdx? (· == some k.process)
+  pure (k.process, j)
+
+/-- The initial capabilities of a child in the order in which a commit makes them (`Determinism`,
+Order of steps): the slot of each source in the table of the creator, and its slot in that of the
+child. -/
+def initialSlots (t : Staged) : List (Nat × Nat) :=
+  let r := t.request
+  (if r.processMask = 0 then [] else [(r.processSlot.toNat, 0)]) ++
+    (if r.threadMask = 0 then [] else [(r.threadSlot.toNat, 1)]) ++
+    t.grants.map fun g => (g.source.toNat % 65536, g.slot.toNat)
+
+/-- An entry without the three of its links that a copy of another entry can change: the ends of the
+chain of its children, for the source, and its next sibling, for the former last child of that. -/
+def unlinked (e : Entry) : Entry :=
+  { e with next := .none, firstChild := .none, lastChild := .none }
+
+/-- The state after a commit of `creator` from `s` to `s'`, whose child is `p` with its thread in
+slot `j`, as `s` gives the fields that this component adds to its two layers: `p` is alive, with
+the address space that it has in `s'`; the thread has the process `p` and is ready; the record of
+`creator` is that of `s'`; and each of these fields of another slot, the bound threads and the
+contexts are as they were. The two layers, the links, the dispatch, the ASIDs and the free frames
+are those of `s'`, of which other statements speak. -/
+def committed (s s' : State) (creator p : ObjectRef) (j : Nat) : State :=
+  let i := p.slot.toNat
+  { s with
+    records := s.records.set creator.slot.toNat (s'.records.getD creator.slot.toNat .empty)
+    core := { s'.core with
+      alive := s.core.alive.set i true
+      processOf := s.core.processOf.set j (some p)
+      bound := s.core.bound
+      ready := s.core.ready.set j true
+      spaces := s.core.spaces.set i (s'.core.spaces.getD i none)
+      contexts := s.core.contexts } }
 
 /-- `spawn_segment` (`Child processes`, Segments): the rows of the step of a segment of the
 loading component in its order, with the errors under the names of this one. -/
