@@ -18,6 +18,7 @@ use super::*;
 use std::vec;
 
 mod interleavings;
+mod properties;
 
 /// The slot of the reply capability of a receiver.
 const REPLY: u64 = 0;
@@ -136,6 +137,9 @@ struct World {
     /// The ends of delivered calls by the number of the loans that each
     /// withdrew.
     withdrawn: [usize; 9],
+    /// The queued calls that a receive ended, since the source of the transfer
+    /// was gone and since the loan would be too deep.
+    refused: [usize; 2],
 }
 
 impl Bench {
@@ -178,6 +182,7 @@ impl World {
             charged: 0,
             running: None,
             withdrawn: [0; 9],
+            refused: [0; 2],
         };
         for (at, (class, budget)) in threads.iter().enumerate() {
             let thread = world.spawn(*class, *budget);
@@ -495,8 +500,10 @@ impl World {
         while let (BLOCKED, Some(&caller)) = (expected, self.places[place].queue.first()) {
             if self.threads[caller].offer.is_some_and(|offer| offer.gone) {
                 self.end(caller, Some(code(CODES.stale_reference)), now);
+                self.refused[0] += 1;
             } else if self.context(caller).1 == 8 {
                 self.end(caller, Some(code(CODES.loan_depth)), now);
+                self.refused[1] += 1;
             } else {
                 let Ok(Returned::Results(Outcome::Success(v))) = given else {
                     panic!("{at} takes no call of {place}: {given:?}");
@@ -601,6 +608,17 @@ impl World {
         given
     }
 
+    /// Ends every wait whose deadline is not later than `now`, as the composer
+    /// of the expiries does before each operation.
+    fn expire(&mut self, now: u64) {
+        for at in 0..self.threads.len() {
+            let Thread { wait, deadline, .. } = self.threads[at];
+            if wait != Wait::None && deadline != 0 && deadline <= now {
+                assert_eq!(self.settle(at, TIMEOUT, now), SETTLED);
+            }
+        }
+    }
+
     /// `drain_step` of an endpoint: its receiver, its first queued call or the
     /// call to it that its bound thread serves ends with `PeerClosed`.
     fn drain(&mut self, place: usize, now: u64) -> DrainResult {
@@ -695,6 +713,72 @@ impl World {
         self.check();
         self.bench.reap(self.threads[at].party, now);
         self.threads[at].reaped = true;
+        self.check();
+    }
+
+    /// The deletion of every capability to an endpoint, as revocations make
+    /// it: a thread that waits through one is paused first.
+    fn forget(&mut self, place: usize, now: u64) {
+        for at in 0..self.threads.len() {
+            for held in self.threads[at].handles.clone() {
+                let (to, right, capability) = held;
+                if to != place {
+                    continue;
+                }
+                let through = match self.threads[at].wait {
+                    Wait::Queued(on) | Wait::Delivered(on) => (on, SEND),
+                    Wait::Receiving(on) => (on, RECEIVE),
+                    Wait::None => (usize::MAX, SEND),
+                };
+                if through == (place, right) {
+                    let found = self
+                        .bench
+                        .found((self.threads[at].party, capability), right);
+                    let revoked = SettleOutcome::Revoked(found.entry);
+                    assert_eq!(self.settle(at, revoked, now), SETTLED);
+                }
+                self.threads[at].handles.retain(|other| *other != held);
+                self.clear(at, capability & 0xffff);
+            }
+        }
+        let slot = self.places[place].object.slot;
+        let count = self.bench.table.capability_count(Pool::Endpoint, slot);
+        assert_eq!(count, Some(0));
+        self.renew();
+    }
+
+    /// A new endpoint in the place of each that the deletion of its last
+    /// capability released, but for those of a dead thread.
+    fn renew(&mut self) {
+        for place in 0..self.places.len() {
+            let Place { object, bound, .. } = self.places[place];
+            let live = self.bench.is_live(object, ObjectKind::Endpoint);
+            if self.places[place].served && !live {
+                self.places[place] = self.place(bound);
+            }
+        }
+    }
+
+    /// The destruction of the process of a thread, and a new one with new
+    /// endpoints in its place.
+    fn replace(&mut self, at: usize, now: u64) {
+        self.kill(at, now);
+        let places: Vec<usize> = (0..self.places.len())
+            .filter(|place| self.places[*place].bound == at)
+            .collect();
+        for &place in &places {
+            while self.drain(place, now) == DrainResult::More {}
+        }
+        self.teardown(at, now);
+        for &place in &places {
+            self.forget(place, now);
+        }
+        self.reap(at, now);
+        let Thread { class, budget, .. } = self.threads[at];
+        self.threads[at] = self.spawn(class, budget);
+        for place in places {
+            self.places[place] = self.place(at);
+        }
         self.check();
     }
 
