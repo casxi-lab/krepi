@@ -121,6 +121,11 @@ New in krepi, and not taken from the CAS project:
 - the case after `link-walk-with-mut-table` in `cases.json` and its module
   at the end of `src/lib.rs`: `components-in-one-write-set`, which records a
   further code shape of the IPC module;
+- the 3 cases after `components-in-one-write-set` in `cases.json` and their
+  modules at the end of `src/lib.rs`: `queue-neighbours-in-copies`,
+  `optional-registrations` and `links-by-wait-kind`, which record further
+  [code shapes](../domains/ipc-waits/waits/proof.md#code-shapes) of the waits
+  module, the last two for its wait sets (planned);
 - the reviewed external types of `r7-private-enum`,
   `verification/externals/Qual/R7PrivateEnum/TypesExternal.lean`;
 - the definitions in `verification/Krepi/Qualification/Models/`
@@ -215,11 +220,15 @@ New in krepi, and not taken from the CAS project:
 - The further module of the IPC case is appended after
   `link_walk_with_mut_table`: `components_in_one_write_set`. It defines the
   types it uses.
+- The 3 further modules of the waits cases are appended after
+  `components_in_one_write_set`: `queue_neighbours_in_copies`,
+  `optional_registrations` and `links_by_wait_kind`. Each defines the types
+  it uses.
 
 ### The cases
 
 `cases.json` keeps schema 1 and the formatting of the CAS project. Its
-cases are the 103 kept cases in the order of the CAS project, then the 59
+cases are the 103 kept cases in the order of the CAS project, then the 62
 new ones. In the CAS project the kept cases are 67 translated, 28 rejected and
 8 ill-typed (5 with their type errors in `Funs.lean`, 3 in `Types.lean`); 4
 have `opaque`, 2 `loop_sources`, 3 `models` and 3 `proof`. After the
@@ -266,8 +275,8 @@ qualification of the gate is the first to extract
 a branch of its first form, and the first to build the generated code of the
 device-tree cases that are translated; that of each page-table case, of each
 object-table case that is translated, of each context case, of the
-budget-ledger case, of each capabilities case that is translated and of
-`mut-table-lent-shared` and `link-walk-with-mut-table` also built with
+budget-ledger case, of each capabilities case that is translated and of the
+waits and IPC cases but `components-in-one-write-set` also built with
 `lake build --wfail` on `darwin-arm64`.
 
 | Case | Shape | Expectation |
@@ -322,6 +331,9 @@ budget-ledger case, of each capabilities case that is translated and of
 | `mut-table-lent-shared` | A table that holds a `&'a mut` slice, held by `&mut` by functions that branch and loop and lend it by `&` to others, as the entries of the waits and IPC modules hold the object table: one lends it to a check whose error it returns with `?`, then in each arm of a `match` to another function, and writes a copy back into it after the arms; another lends it in each turn of a loop to a check and in both arms of its result to another function, writes back and returns or goes on, and lends it once more after the loop. In `shared-table-join` and `shared-table-loop`, which are rejected, the function that branches or loops takes the table by `&` | Translated, without external items; the loop of the second function |
 | `link-walk-with-mut-table` | A walk along the links between the entries of two tables by a function that holds a third one by `&mut`, as a call of the IPC module follows the calls of other threads: each turn of the loop lends that table by `&` to the check of a reference, reads the next reference from the two others through a function that returns an `Option`, and returns at a reference that is not live, at one without a link and at the slot that it looks for | Translated, without external items; the loop of the walk |
 | `components-in-one-write-set` | Entries of three components in one write set, as an entry of the IPC module composes them: a function that makes its check with `?` before the first write and then calls an entry of each component, which takes the component and the buffer by `&mut` and the table by `&`, one of them also in an arm of a `match`; and a loop that ends each item whose check fails in a write set of its own, which commits the buffer and the copies of the three components, and returns at the first item that passes | Translated, without external items; the loop of the second function |
+| `queue-neighbours-in-copies` | A thread put at the tail of a queue and taken out of it on the copies of a write set, as the waits module links the waiters of a notification and the waits with a deadline: a `Copy` enumeration chooses the queue, and so the links in a record that a `match` gives or replaces by a structure update; one call changes the copies of two or three records, the thread and its neighbours, each found through an array of bytes by slot number, and a neighbour is an `Option` whose arms write a record or the ends of the queue | Translated, without external items or loops |
+| `optional-registrations` | An array of optional registrations by position in the record of a thread, as the waits module is to hold a wait set: the element of a checked position passed by value to a function that matches on the `Option`, a loop that compares the elements of the other positions with an object and returns at the first that holds it, and an element replaced by a registration or by none in the array, which is then written back; the free positions are written out, since a repeat expression of an `Option` brings `Option::clone`, which has no model, into the extraction | Translated, without external items; the loop of the comparison |
+| `links-by-wait-kind` | The links of a waiter in a queue, which lie in a field of its record or in one of its optional registrations, as the waits module is to read and write those of a wait-set waiter: a `match` on the kind of the wait chooses between the field and the element that a loop finds by its object, and a write changes the element by a structure update inside `Some` | Translated, without external items; the loop of the search |
 
 `r6-same-enum-name` has a form that no case of the CAS project has: its
 `start_from` is empty and its `parts` list two modules, each with its own

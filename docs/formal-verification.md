@@ -27,9 +27,9 @@ waits and dispatch components, with their statements,
 all proved. The capabilities, ipc and
 waits components each have a planned target, `capabilities`, `ipc` and
 `waits`: the code of the first two exists and their targets extract it,
-proved statements state the refinement of the first, and 13 of the 17
-roots of `waits` do not exist yet. The dispatch component has two planned
-targets, `dispatch` and `loader`, whose three roots do not exist yet
+proved statements state the refinement of the first, and 8 of the 17 roots of
+`waits` do not exist yet. The dispatch component has two planned targets,
+`dispatch` and `loader`, whose three roots do not exist yet
 ([specifications](#specifications)). The planned target
 `address-space` extracts the code of the address-space component, which
 has no specification yet. Five formal targets, `fdt`, `page-tables`,
@@ -5011,11 +5011,14 @@ result of each passed to the next (`chained-plan-steps`), and those of the
 waits and IPC components: a table that a function holds by `&mut` and
 lends by `&` in its branches and its loop (`mut-table-lent-shared`), a
 walk of links that lends such a table in each turn
-(`link-walk-with-mut-table`), and entries of three components called in one
+(`link-walk-with-mut-table`), entries of three components called in one
 write set, with a loop that ends the write set of each turn
-(`components-in-one-write-set`).
-Some constructs that the prototype used, such as `Iterator::any` and
-`flatten`, do not translate into code that a proof can rely on; the
+(`components-in-one-write-set`), a thread put into a queue and taken out of
+it on the copies of its neighbours (`queue-neighbours-in-copies`), an array
+of optional registrations (`optional-registrations`) and links that the kind
+of a wait chooses (`links-by-wait-kind`). Some constructs that the prototype
+used, such as `Iterator::any` and `flatten`, do not translate into code that
+a proof can rely on; the
 [provable Rust subset](conventions/provable-subset.md) lists them with the
 other constructs that stop extraction or proofs, and the forms to write
 instead, for the modules that proofs are to cover.
