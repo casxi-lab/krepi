@@ -75,8 +75,7 @@ section Code
 
 include hU
 
-/-- `reads::index_of`: the place that holds the words of the entry, none beyond
-the slots of a table and beyond the storage. -/
+/-- `reads::index_of`: the place of the words of an entry, none where the storage has none. -/
 theorem index_of_cases :
     (capabilities.reads.index_of st p i = ok none ∧ tableEntry st p.val i.val = none) ∨
       ∃ a x, capabilities.reads.index_of st p i = ok (some a) ∧
@@ -164,8 +163,7 @@ section Values
 
 variable {st ws} {s : State} {x : Option objects.CapabilityEntry}
 
-/-- The storage of an object table that stands for `s` with the tables `T`
-holds the entries of `s`. -/
+/-- The storage of an object table that stands for `s` holds the entries of `s`. -/
 theorem tableReads_of_stored {T : capabilities.Tables} {t : objects.ObjectTable}
     (h : Stored T t s) : TableReads ⟨t.capability_tables, T.slots⟩ s where
   slots := by rw [State.slots, ← h.objects_eq, h.slots_eq]; exact (word32_toNat _).symm
@@ -209,8 +207,7 @@ theorem ownIn_val {i : Nat} (h : OptionRel EntryRepr x (s.entry? o.slot.val i)) 
     · simp only [hg, decide_false, Bool.false_eq_true, ↓reduceIte]
       exact clearedIn_val .Empty 1#u64 o.generation
 
-/-- The tests of `State.live` and of the mark on the words of the entry of a
-reference. -/
+/-- The tests of `State.live` and of the mark on the words of an entry. -/
 theorem reads_tests (h : OptionRel EntryRepr x (s.deref? (entryRefOf r))) :
     capabilities.reads.is_live r (x.map standingIn) = ok (s.live (entryRefOf r)) ∧
       capabilities.reads.is_marked (x.map standingIn) =
@@ -259,8 +256,7 @@ include hU h
     (have hv := ownIn_val (i := i.val) o (h.entry _ _)
     ⟨hv.state, hv.generation, hv.epoch, hv.revocation⟩)
 
-/-- What a read of the entry of a reference finds: the copy of the buffer, or
-no copy, and then no place in the storage or one that holds the entry. -/
+/-- What a read of a reference finds: a copy, no place, or a place that holds the entry. -/
 theorem reads_named :
     (∃ x, heldEntry ws r.process.val r.slot.val = some x ∧
         ∃ e, s.deref? (entryRefOf r) = some e ∧ EntryRepr x e) ∨
@@ -442,8 +438,7 @@ section Walks
 variable {st ws} {s : State}
 
 include hU in
-/-- `reads::marked`: whether a live reference of a path names a marked entry
-in the storage alone. -/
+/-- `reads::marked`: whether a live reference of a path names a marked entry of the storage. -/
 @[step] theorem marked_spec (h : TableReads st s) (path : Array capabilities.EntryRef 16#usize) :
     capabilities.reads.marked st path ⦃ b =>
       b = s.markedAncestor (path.val.map entryRefOf) ⦄ := by
