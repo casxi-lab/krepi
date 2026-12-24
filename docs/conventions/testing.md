@@ -1696,9 +1696,8 @@ the calibration target, without contracts. It reads the tracked files
 and the roots of the targets that `cargo metadata` reports, runs no proof
 tool and exits with 1 when it finds a problem. The formal step of the
 check runs it in the production layout, so every job of CI that runs that
-step runs it; `--skip-formal` skips it with the rest of the step, so with
-that option it is run before proposing a change to the kernel workspace, a
-contract or the registries. The job `calibration run` of the workflow
+step runs it, on every pull request to `main`; `--skip-formal` skips it with
+the rest of the step. It is run alone to reproduce a failure. The job `calibration run` of the workflow
 `formal calibration` runs it in the layout of the calibration. Its unit
 tests run in the `test` step above, on trees of files in memory and on
 fixture contracts.
