@@ -22,6 +22,7 @@ use crate::objects::{
     AllocClass, Audit, AuditCounts, CapabilityEntry, Capacities, FaultPoint, Limits, ObjectOwner,
     ObjectSlot, Pool, ProcessSlot, Storage, WriteKey, validate_capacities,
 };
+use std::boxed::Box;
 use std::vec::Vec;
 
 mod deadlines;
@@ -161,12 +162,13 @@ enum Call {
 type Given = (Option<ObjectRef>, Option<Completion>);
 
 /// The state of the component with the object table of the tests, and the
-/// copies, the write-set buffer and the audit counters of the CPU.
+/// copies, the write-set buffer and the audit counters of the CPU. The state
+/// and the copies are boxed, since a test thread has a small stack.
 struct Bench<'a> {
     /// The state.
-    waits: Waits,
+    waits: Box<Waits>,
     /// The copies.
-    copies: WaitCopies,
+    copies: Box<WaitCopies>,
     /// The capability tables.
     tables: Tables,
     /// The object table.
@@ -198,8 +200,8 @@ impl<'a> Bench<'a> {
             released: 0,
         };
         let mut bench = Bench {
-            waits: Waits::new(),
-            copies: WaitCopies::new(),
+            waits: Box::new(Waits::new()),
+            copies: Box::new(WaitCopies::new()),
             tables,
             table: ObjectTable::new(capacities(), 1, storage).expect("the table of the tests"),
             buffer: WriteSet::empty(),
@@ -507,15 +509,15 @@ impl<'a> Bench<'a> {
         view(&self.waits, &self.copies)
     }
 
-    /// The items that the write set in progress would add to 56 others in the
-    /// buffer by the calls `entries`, whose results `check` reads; the write
-    /// set is then discarded.
+    /// The items that the write set in progress would add to 48 others in the
+    /// buffer by the calls `entries`, at most 16, whose results `check` reads;
+    /// the write set is then discarded.
     fn items(
         &mut self,
         entries: &[Call],
         check: impl Fn(Result<Option<ObjectRef>, WaitsError>),
     ) -> u64 {
-        for key in 0..56 {
+        for key in 0..48 {
             let staged = self.buffer.stage(&self.table, WriteKey::Other(key));
             staged.expect("room for a filler");
         }
@@ -528,7 +530,7 @@ impl<'a> Bench<'a> {
             room += 1;
         }
         self.discard();
-        8 - room
+        16 - room
     }
 }
 
