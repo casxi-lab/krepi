@@ -4608,73 +4608,73 @@
       "name": "Krepi.Statements.Capabilities.TablesNew",
       "theorem": "Krepi.Proofs.Capabilities.Refinement.Tables.tablesNew",
       "module": "Krepi.Proofs.Capabilities.Refinement.Tables",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.Statements.Capabilities.TablesLookup",
       "theorem": "Krepi.Proofs.Capabilities.Refinement.Tables.tablesLookup",
       "module": "Krepi.Proofs.Capabilities.Refinement.Tables",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.Statements.Capabilities.TablesDerive",
       "theorem": "Krepi.Proofs.Capabilities.Refinement.Derivation.tablesDerive",
       "module": "Krepi.Proofs.Capabilities.Refinement.Derivation",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.Statements.Capabilities.TablesCopy",
       "theorem": "Krepi.Proofs.Capabilities.Refinement.Derivation.tablesCopy",
       "module": "Krepi.Proofs.Capabilities.Refinement.Derivation",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.Statements.Capabilities.TablesClose",
       "theorem": "Krepi.Proofs.Capabilities.Refinement.Deletion.tablesClose",
       "module": "Krepi.Proofs.Capabilities.Refinement.Deletion",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.Statements.Capabilities.TablesRevoke",
       "theorem": "Krepi.Proofs.Capabilities.Refinement.Deletion.tablesRevoke",
       "module": "Krepi.Proofs.Capabilities.Refinement.Deletion",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.Statements.Capabilities.TablesInstall",
       "theorem": "Krepi.Proofs.Capabilities.Refinement.Derivation.tablesInstall",
       "module": "Krepi.Proofs.Capabilities.Refinement.Derivation",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.Statements.Capabilities.TablesReserve",
       "theorem": "Krepi.Proofs.Capabilities.Refinement.Transfer.tablesReserve",
       "module": "Krepi.Proofs.Capabilities.Refinement.Transfer",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.Statements.Capabilities.TablesCommit",
       "theorem": "Krepi.Proofs.Capabilities.Refinement.Transfer.tablesCommit",
       "module": "Krepi.Proofs.Capabilities.Refinement.Transfer",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.Statements.Capabilities.TablesAbort",
       "theorem": "Krepi.Proofs.Capabilities.Refinement.Transfer.tablesAbort",
       "module": "Krepi.Proofs.Capabilities.Refinement.Transfer",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.Statements.Capabilities.TablesTeardownStep",
       "theorem": "Krepi.Proofs.Capabilities.Refinement.Deletion.tablesTeardownStep",
       "module": "Krepi.Proofs.Capabilities.Refinement.Deletion",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.Statements.Capabilities.TablesCount",
       "theorem": "Krepi.Proofs.Capabilities.Refinement.Tables.tablesCount",
       "module": "Krepi.Proofs.Capabilities.Refinement.Tables",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Ipc.BootWellFormed",
