@@ -26,11 +26,12 @@ use crate::waits::WaitKind;
 use std::format;
 use std::string::ToString;
 
-/// The vector file of the component, below the repository root.
-const VECTORS: &str = "verification/vectors/ipc-waits/ipc.vectors";
-
-/// The result file below the directory of `KREPI_VECTOR_RESULTS`.
-const RESULTS: &str = "ipc-waits/ipc.results";
+/// The vector file of the component.
+const VECTORS: VectorFile = VectorFile {
+    file: "verification/vectors/ipc-waits/ipc.vectors",
+    results: "ipc-waits/ipc.results",
+    case,
+};
 
 /// The slots of the capability tables of the fixtures.
 const TABLE: usize = 12;
@@ -52,7 +53,7 @@ const ABI: ([&str; 5], &str) = (
 );
 
 /// A number in decimal digits below `2^bits`.
-fn number(text: &str, bits: u32) -> Option<u64> {
+pub(super) fn number(text: &str, bits: u32) -> Option<u64> {
     if text.is_empty() || !text.bytes().all(|b| b.is_ascii_digit()) {
         return None;
     }
@@ -61,12 +62,12 @@ fn number(text: &str, bits: u32) -> Option<u64> {
 }
 
 /// A number of 64 bits.
-fn whole(text: &str) -> Option<u64> {
+pub(super) fn whole(text: &str) -> Option<u64> {
     number(text, 64)
 }
 
 /// A reference `<pool>:<slot>:<generation>`.
-fn object(text: &str) -> Option<ObjectRef> {
+pub(super) fn object(text: &str) -> Option<ObjectRef> {
     let parts: Vec<&str> = text.split(':').collect();
     let [pool, slot, generation] = parts[..] else {
         return None;
@@ -84,7 +85,7 @@ fn endpoint(text: &str) -> Option<ObjectRef> {
 }
 
 /// A handle `<slot>@<generation>`.
-fn named(text: &str) -> Option<u64> {
+pub(super) fn named(text: &str) -> Option<u64> {
     let (slot, generation) = text.split_once('@')?;
     Some(handle(number(slot, 16)?, number(generation, 48)?))
 }
@@ -109,12 +110,12 @@ fn rights(text: &str) -> Option<u64> {
 }
 
 /// A reference in the notation.
-fn show(object: ObjectRef) -> String {
+pub(super) fn show(object: ObjectRef) -> String {
     format!("{}:{}:{}", object.pool, object.slot, object.generation)
 }
 
 /// A handle in the notation, 0 as `0`.
-fn show_handle(handle: u64) -> String {
+pub(super) fn show_handle(handle: u64) -> String {
     match handle {
         0 => "0".to_string(),
         _ => format!("{}@{}", handle % 65_536, handle / 65_536),
@@ -123,13 +124,14 @@ fn show_handle(handle: u64) -> String {
 
 /// The error of an entry. The two generations that can be exhausted, of a
 /// table slot and of a wait, have one name.
-fn failed(error: IpcError) -> String {
+pub(super) fn failed(error: IpcError) -> String {
     match error {
         IpcError::SlotGenerationExhausted | IpcError::WaitGenerationExhausted => {
             "err=GenerationExhausted".to_string()
         }
         IpcError::Object(error) => format!("err={error:?}"),
         IpcError::Capability(error) => format!("err={error:?}"),
+        IpcError::Waits(error) => format!("err={error:?}"),
         error => format!("err={error:?}"),
     }
 }
@@ -160,17 +162,28 @@ fn answered(results: [u64; 6]) -> String {
 
 /// The result of a receive.
 fn received(results: [u64; 6]) -> String {
-    let [code, reply, badge, first, second, transfer] = results;
-    if code != CODES.success {
-        return status(results);
+    match results[0] {
+        code if code == CODES.success => delivered(results),
+        _ => status(results),
     }
+}
+
+/// The result of a receive that gets a call.
+pub(super) fn delivered(results: [u64; 6]) -> String {
+    let [_, reply, badge, first, second, transfer] = results;
     let (reply, transfer) = (show_handle(reply), show_handle(transfer));
     format!("ok reply={reply} badge={badge} words=[{first}, {second}] transfer={transfer}")
 }
 
+/// All result registers, with the status as it is given.
+pub(super) fn all_registers(status: String, results: [u64; 6]) -> String {
+    let [_, x1, x2, x3, x4, x5] = results;
+    format!("x0={status} x1={x1} x2={x2} x3={x3} x4={x4} x5={x5}")
+}
+
 /// The output of a call, a receive or a reply that does not block, with the
 /// form of its results.
-fn at_once(result: Operated, form: fn([u64; 6]) -> String) -> String {
+pub(super) fn at_once(result: Operated, form: impl Fn([u64; 6]) -> String) -> String {
     match result {
         Ok(Returned::Results(Outcome::Success(v))) => {
             form([CODES.success, v[0], v[1], v[2], v[3], v[4]])
@@ -192,19 +205,19 @@ fn settled(result: Settled) -> String {
 }
 
 /// The output of an entry without results.
-fn done(result: Result<(), IpcError>) -> String {
+pub(super) fn done(result: Result<(), IpcError>) -> String {
     result.map_or_else(failed, |()| "ok".to_string())
 }
 
 /// The state of a case: the bench, and the name and the party of each thread
 /// slot of the fixture, the root's first.
-struct Replay {
+pub(super) struct Replay {
     /// The bench.
-    bench: Bench,
+    pub(super) bench: Bench,
     /// The names.
-    names: &'static [&'static str],
+    pub(super) names: &'static [&'static str],
     /// The parties. One that was reaped stays until its slots are taken again.
-    parties: Vec<Party>,
+    pub(super) parties: Vec<Party>,
 }
 
 impl Replay {
@@ -234,26 +247,26 @@ impl Replay {
     }
 
     /// The thread slot of a name of the fixture or of a reference.
-    fn slot_of(&self, text: &str) -> Option<usize> {
+    pub(super) fn slot_of(&self, text: &str) -> Option<usize> {
         let slot = self.names.iter().position(|name| *name == text);
         let slot = slot.or_else(|| Some(object(text)?.slot as usize))?;
         (slot < self.parties.len()).then_some(slot)
     }
 
     /// The party of a thread.
-    fn party(&self, text: &str) -> Option<Party> {
+    pub(super) fn party(&self, text: &str) -> Option<Party> {
         Some(self.parties[self.slot_of(text)?])
     }
 
     /// The party of a thread that lives.
-    fn live(&self, text: &str) -> Option<Party> {
+    pub(super) fn live(&self, text: &str) -> Option<Party> {
         let party = self.party(text)?;
         let resolved = self.bench.table.resolve(party.thread, ObjectKind::Thread);
         resolved.ok().map(|_| party)
     }
 
     /// A thread: the reference of a name, or a reference as it is.
-    fn thread(&self, text: &str) -> Option<ObjectRef> {
+    pub(super) fn thread(&self, text: &str) -> Option<ObjectRef> {
         object(text).or_else(|| Some(self.party(text)?.thread))
     }
 
@@ -276,8 +289,20 @@ impl Replay {
         copies::reply_of(&self.bench.ipc, &self.bench.copies, party.thread)
     }
 
+    /// Whether the thread runs, is ready or is blocked.
+    pub(super) fn run_state(&mut self, party: Party) -> String {
+        let state = if self.bench.current == Some(party.thread) {
+            "running"
+        } else if self.bench.is_ready(party) {
+            "ready"
+        } else {
+            "blocked"
+        };
+        state.to_string()
+    }
+
     /// The state of the call of a thread.
-    fn call_state(&self, party: Party) -> String {
+    pub(super) fn call_state(&self, party: Party) -> String {
         let state = match self.record(party).call {
             CallState::None => "none",
             CallState::Queued => "queued",
@@ -288,7 +313,7 @@ impl Replay {
 
     /// Passes the endpoint of the operation that follows as served while its
     /// bound thread lives, and as served when the lookup fails.
-    fn serve(&mut self, holder: Holder, right: Rights) {
+    pub(super) fn serve(&mut self, holder: Holder, right: Rights) {
         let bench = &mut self.bench;
         let found = bench.lookup(holder, ObjectKind::Endpoint, right);
         bench.served = found.map_or(true, |found| {
@@ -300,7 +325,7 @@ impl Replay {
 
     /// An entry of the capabilities component in a write set of its own, none
     /// when it fails.
-    fn on_tables<T>(
+    pub(super) fn on_tables<T>(
         &mut self,
         entry: impl FnOnce(&mut Tables, &ObjectTable<'_>, &mut WriteSet) -> Result<T, CapabilityError>,
     ) -> Option<T> {
@@ -459,15 +484,9 @@ impl Replay {
             "result" => answered(results),
             "received" => received(results),
             "registers" if results == NO_RESULT => status(results),
-            "registers" => {
-                let [_, x1, x2, x3, x4, x5] = results;
-                let x0 = status(results);
-                format!("x0={x0} x1={x1} x2={x2} x3={x3} x4={x4} x5={x5}")
-            }
+            "registers" => all_registers(status(results), results),
             "state" => self.call_state(party),
-            "run" if self.bench.current == Some(party.thread) => "running".to_string(),
-            "run" if self.bench.is_ready(party) => "ready".to_string(),
-            "run" => "blocked".to_string(),
+            "run" => self.run_state(party),
             "serving" => self.record(party).serving.map_or(none(name), |slot| {
                 format!("serving={}", show(self.parties[slot as usize].thread))
             }),
@@ -502,7 +521,7 @@ impl Replay {
     }
 
     /// A step of another component.
-    fn other(&mut self, name: &str, arguments: &[&str]) -> Option<String> {
+    pub(super) fn other(&mut self, name: &str, arguments: &[&str]) -> Option<String> {
         let made = |handle: u64| format!("handle={}", show_handle(handle));
         match (name, arguments) {
             ("add", [owner, bound, callers]) => {
@@ -609,20 +628,32 @@ impl Replay {
 
     /// The output of a step `<name>(<arguments>)`, or none for a malformed one.
     fn step(&mut self, text: &str) -> Option<String> {
-        let (name, rest) = text.split_once('(')?;
-        let arguments: Vec<&str> = rest.strip_suffix(')')?.split(',').collect();
+        let (name, arguments) = parsed(text)?;
         let output = self.operation(name, &arguments);
         let output = output.or_else(|| self.read(name, &arguments));
         output.or_else(|| self.other(name, &arguments))
     }
 }
 
+/// The name and the arguments of a step `<name>(<arguments>)`.
+pub(super) fn parsed(text: &str) -> Option<(&str, Vec<&str>)> {
+    let (name, rest) = text.split_once('(')?;
+    Some((name, rest.strip_suffix(')')?.split(',').collect()))
+}
+
+/// The values of the fields of an input, which have these keys in this order.
+pub(super) fn fields<'a, const N: usize>(input: &'a str, keys: [&str; N]) -> Option<[&'a str; N]> {
+    let (mut parts, mut values) = (input.split(' '), [""; N]);
+    for (value, key) in values.iter_mut().zip(keys) {
+        *value = parts.next()?.strip_prefix(key)?.strip_prefix('=')?;
+    }
+    Some(values)
+}
+
 /// The output of a case, or none for a malformed input: the fixture, the
 /// earlier steps and the step.
 fn case(input: &str) -> Option<String> {
-    let mut parts = input.split(' ');
-    let mut field = |key: &str| parts.next()?.strip_prefix(key)?.strip_prefix('=');
-    let (fixture, before, step) = (field("fixture")?, field("do")?, field("call")?);
+    let [fixture, before, step] = fields(input, ["fixture", "do", "call"])?;
     let mut replay = Replay::new(fixture)?;
     for step in before.split(';').filter(|_| before != "-") {
         replay.step(step)?;
@@ -630,25 +661,74 @@ fn case(input: &str) -> Option<String> {
     replay.step(step)
 }
 
-/// The output of an input, `malformed` when it is so.
-fn output(input: &str) -> String {
-    case(input).unwrap_or_else(|| "malformed".to_string())
+/// A vector file with its replay.
+pub(super) struct VectorFile {
+    /// The path of the file below the repository root.
+    pub(super) file: &'static str,
+    /// The path of its result file below the directory of
+    /// `KREPI_VECTOR_RESULTS`.
+    pub(super) results: &'static str,
+    /// The output of an input, or none for a malformed one.
+    pub(super) case: fn(&str) -> Option<String>,
 }
 
-/// The lines of the vector file: the id, the input and the expected output of
-/// each.
-fn lines() -> Vec<(String, String, String)> {
-    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
-    let text = std::fs::read_to_string(root.join(VECTORS)).expect("the vector file");
-    let lines = text.lines().filter(|line| !line.starts_with('#'));
-    let lines = lines.map(|line| {
-        let parts: Vec<&str> = line.split('\t').collect();
-        let [id, input, expected] = parts[..] else {
-            panic!("a malformed vector line: {line}");
-        };
-        (id.to_string(), input.to_string(), expected.to_string())
-    });
-    lines.collect()
+impl VectorFile {
+    /// The output of an input, `malformed` when it is so.
+    pub(super) fn output(&self, input: &str) -> String {
+        (self.case)(input).unwrap_or_else(|| "malformed".to_string())
+    }
+
+    /// The lines of the vector file: the id, the input and the expected output
+    /// of each.
+    fn lines(&self) -> Vec<(String, String, String)> {
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
+        let text = std::fs::read_to_string(root.join(self.file)).expect("the vector file");
+        let lines = text.lines().filter(|line| !line.starts_with('#'));
+        let lines = lines.map(|line| {
+            let parts: Vec<&str> = line.split('\t').collect();
+            let [id, input, expected] = parts[..] else {
+                panic!("a malformed vector line: {line}");
+            };
+            (id.to_string(), input.to_string(), expected.to_string())
+        });
+        lines.collect()
+    }
+
+    /// Replays the cases of one vector and checks their number.
+    pub(super) fn replay(&self, vector: &str, cases: usize) {
+        let mut seen = 0;
+        for (id, input, expected) in self.lines() {
+            if vector_of(&id) == vector {
+                assert_eq!(self.output(&input), expected, "{id}");
+                seen += 1;
+            }
+        }
+        assert_eq!(seen, cases, "{vector}");
+    }
+
+    /// Checks that every case gives its expected output and that the file has
+    /// these vectors with their numbers of cases, in their order, and writes the
+    /// outputs to the result file when `KREPI_VECTOR_RESULTS` names a directory.
+    pub(super) fn replay_all(&self, file: &[(&str, usize)]) {
+        let mut results = String::new();
+        let mut vectors: Vec<(String, usize)> = Vec::new();
+        for (id, input, expected) in self.lines() {
+            let output = self.output(&input);
+            assert_eq!(output, expected, "{id}");
+            results.push_str(&format!("{id}\t{output}\n"));
+            match vectors.last_mut() {
+                Some((vector, cases)) if vector == vector_of(&id) => *cases += 1,
+                _ => vectors.push((vector_of(&id).to_string(), 1)),
+            }
+        }
+        let vectors: Vec<(&str, usize)> = vectors.iter().map(|(v, n)| (v.as_str(), *n)).collect();
+        assert_eq!(vectors, file);
+        if let Some(directory) = std::env::var_os("KREPI_VECTOR_RESULTS") {
+            let path = std::path::Path::new(&directory).join(self.results);
+            std::fs::create_dir_all(path.parent().expect("a directory")).expect("the directory");
+            std::fs::write(&path, results).expect("the result file");
+        }
+    }
 }
 
 /// The vector of the id of a case, `<vector>.<n>`.
@@ -656,25 +736,13 @@ fn vector_of(id: &str) -> &str {
     id.rsplit_once('.').map_or(id, |(vector, _)| vector)
 }
 
-/// Replays the cases of one vector and checks their number.
-fn replay(vector: &str, cases: usize) {
-    let mut seen = 0;
-    for (id, input, expected) in lines() {
-        if vector_of(&id) == vector {
-            assert_eq!(output(&input), expected, "{id}");
-            seen += 1;
-        }
-    }
-    assert_eq!(seen, cases, "{vector}");
-}
-
-/// A test for each vector of the file, with its number of cases.
+/// A test for each vector of a file, with its number of cases.
 macro_rules! vectors {
-    ($($test:ident: $vector:literal, $cases:literal;)*) => {
+    ($file:ident; $($test:ident: $vector:literal, $cases:literal;)*) => {
         $(
             #[test]
             fn $test() {
-                replay($vector, $cases);
+                $file.replay($vector, $cases);
             }
         )*
 
@@ -684,7 +752,7 @@ macro_rules! vectors {
     };
 }
 
-vectors! {
+vectors! { VECTORS;
     ipc_admission_1: "ipc-admission-1", 7;
     ipc_admission_2: "ipc-admission-2", 12;
     ipc_admission_3: "ipc-admission-3", 10;
@@ -733,24 +801,7 @@ vectors! {
 /// `KREPI_VECTOR_RESULTS` names a directory.
 #[test]
 fn results_of_the_frozen_vectors() {
-    let mut results = String::new();
-    let mut vectors: Vec<(String, usize)> = Vec::new();
-    for (id, input, expected) in lines() {
-        let output = output(&input);
-        assert_eq!(output, expected, "{id}");
-        results.push_str(&format!("{id}\t{output}\n"));
-        match vectors.last_mut() {
-            Some((vector, cases)) if vector == vector_of(&id) => *cases += 1,
-            _ => vectors.push((vector_of(&id).to_string(), 1)),
-        }
-    }
-    let vectors: Vec<(&str, usize)> = vectors.iter().map(|(v, n)| (v.as_str(), *n)).collect();
-    assert_eq!(vectors, FILE);
-    if let Some(directory) = std::env::var_os("KREPI_VECTOR_RESULTS") {
-        let path = std::path::Path::new(&directory).join(RESULTS);
-        std::fs::create_dir_all(path.parent().expect("a directory")).expect("the directory");
-        std::fs::write(&path, results).expect("the result file");
-    }
+    VECTORS.replay_all(FILE);
 }
 
 /// An input that the notation does not allow gives `malformed`: an unknown
@@ -795,6 +846,6 @@ fn malformed_inputs_give_no_output() {
         "fixture=ipc do=reap(A,1) call=reap(A,1)",
         "fixture=ipc do=reap(A,1) call=add(A,B,-)",
     ] {
-        assert_eq!(output(input), "malformed", "{input}");
+        assert_eq!(VECTORS.output(input), "malformed", "{input}");
     }
 }
