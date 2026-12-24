@@ -3432,7 +3432,7 @@ written as an object; a field that the table does not list is refused:
 | `unclosed` | Inventory keys of local functions the extraction reaches, translated or cut, that are not proved |
 | `derived` | Reached methods that a `#[derive(..)]` attribute defines; they have no source text and stay unverified |
 | `unconstrained` | Rust names of the external functions and types the extraction reaches |
-| `models` | Optional directory of reviewed external declarations installed in place of the generated templates |
+| `models` | Optional directory of reviewed external declarations installed in place of the generated templates; `cargo xtask formal check` refuses it in every target for now ([legacy inventory and admission](#legacy-inventory-and-admission)) |
 | `trusted_axioms` | Further axioms the theorems may use, each with a reviewed reason |
 | `premises` | Hypotheses that restate, over this target's generated types, a registered theorem of another target about a function that this target leaves in `unclosed` ([premises](#premises)); each an object with its `definition`, the theorem that it `restates`, the `function`, the `copies`, the definitions of the other target that the statement reaches and the module of the premise repeats, and the `parameters`, those that the premise binds instead |
 | `proof_modules`, `obligations` | Lean modules, and the statements, each with its `id`, `statement` and the `theorems` that establish it |
@@ -3528,10 +3528,11 @@ each target, in `work/targets/<name>/`, it
    of its cut points ([extraction](#extraction));
 2. creates its stage from the Lake project and installs what Aeneas
    generated, with the reviewed external declarations of its `models`
-   directory in place of the templates: a reviewed file may only turn
-   declarations of its template into definitions, each of a Rust item
-   that a model of `models.json` lists among its `items` with the target
-   among its users, and may not add an axiom or use `sorry`. A reviewed
+   directory in place of the templates: a reviewed file may not add an
+   axiom or use `sorry`, and each declaration of its template that it does
+   not keep as an axiom is of a Rust item that a model of `models.json`
+   lists among its `items` with the target among its users. A further
+   definition, an instance or a macro in it is not refused here. A reviewed
    file that is missing or does not fit rejects the target, and a file
    that cannot be read or written is a tool failure;
 3. type-checks the generated definitions with
@@ -5202,8 +5203,14 @@ there is any:
 - a list of survivors that does not parse, is not that of a registered
   target at its path, or has a survivor without a class or a reason
   ([source mutants and survivors](#source-mutants-and-survivors));
-- what the gate does not support yet: an `exclude` cut point and a model in
-  `verification/models.json`.
+- what the gate does not support yet: an `exclude` cut point, a model in
+  `verification/models.json` and, in either layout, a target with `models`,
+  planned or formal. The last refusal is temporary: the installation does
+  not check that a reviewed file holds only the declarations of its template
+  ([proof targets](#proof-targets)). The change that registers the first
+  such target removes the refusal and settles how the gate checks the files
+  against the templates. The `models` of a qualification case are read from
+  `cases.json` and are not refused.
 
 Its last line counts the files, functions, derived methods and open
 obligations of the inventory and, after them, names the function of each

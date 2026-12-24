@@ -39,7 +39,10 @@ the export and installs its files with the model registry of the export.
   and the target among the keys of its `used_by`. The item is found by the
   Lean name of the declaration in the functions and the types of the
   translation. The CAS project accepted any definition of a generated
-  declaration, which only review then checked against its model.
+  declaration, which only review then checked against its model. A
+  definition, an instance or a macro that a reviewed file adds to its
+  template is refused in neither; `cargo xtask formal check` refuses a
+  target with `models`.
 - The function takes the model registry and the project directory of the
   stage, and returns a nested result, the outer error for a file that
   cannot be read or written and the inner one for a reviewed file that is

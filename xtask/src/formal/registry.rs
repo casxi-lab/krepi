@@ -497,6 +497,14 @@ pub fn check(targets: &str, models: &str) -> Result<(Registry, Vec<String>), Str
         if !target.exclude.is_empty() {
             problems.push(format!("target {name}: exclude is not supported yet"));
         }
+        // For now: whoever registers the first `models` removes this, and
+        // first settles how the gate checks a reviewed file against its
+        // template, which `externals::install` does only in part.
+        if target.models.is_some() {
+            problems.push(format!(
+                "target {name}: reviewed external declarations are not supported yet"
+            ));
+        }
     }
     problems.extend(super::merge::budget_problems(&registry.targets));
     problems.extend(rules(&registry));
@@ -1234,6 +1242,27 @@ pub(crate) mod tests {
             unsupported(r#"{"name": "a", "state": "planned", "exclude": ["k::f"]}"#),
             ["target a: exclude is not supported yet"]
         );
+    }
+
+    #[test]
+    fn reviewed_external_declarations_of_a_target_are_refused_and_those_of_a_case_are_read() {
+        let refused = |name: &str| {
+            format!("target {name}: reviewed external declarations are not supported yet")
+        };
+        let planned = r#"{"name": "a", "state": "planned", "models": "verification/externals/M"}"#;
+        assert_eq!(unsupported(planned), [refused("a")]);
+        let mut registry = valid();
+        let formal = &mut registry["targets"][0];
+        formal["models"] = json!("verification/externals/M");
+        let name = formal["name"].as_str().expect("a name").to_string();
+        let (read, problems) = check(&registry.to_string(), NO_MODELS).expect("valid registries");
+        assert_eq!(read.targets[0].state, State::Formal);
+        assert_eq!(problems, [refused(&name)]);
+        // The qualification cases are no targets.
+        let cases = include_str!("../../../verification/qualification/cases.json");
+        let cases = crate::formal::qualify::load_cases(cases, &crate::formal::Layout::PRODUCTION);
+        let cases = cases.expect("the committed cases are valid");
+        assert!(cases.iter().any(|case| case.models.is_some()));
     }
 
     #[test]
