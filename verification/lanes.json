@@ -66,6 +66,15 @@
       ],
       "modules": [],
       "budget": 2400
+    },
+    {
+      "name": "dispatch",
+      "components": [
+        "Dispatch",
+        "Loader"
+      ],
+      "modules": [],
+      "budget": 2400
     }
   ]
 }
