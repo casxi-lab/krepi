@@ -36,7 +36,9 @@ With the four of the layer below they make a write that follows its checks succe
 find a plan or a result while there is a cursor. Each names the entries that
 establish it and that preserve it, the ones that read it, and whether the kernel can
 check it on its own state at the boot. Every invariant quantifies over the slots of
-the pools, the ASIDs or the records, so it is decidable in the specification.
+the pools, the ASIDs or the records, so each is decidable in the specification;
+`State.Holds` is evaluated one invariant at a time, since the instance of the whole
+conjunction is beyond the default `synthInstance.maxSize`.
 
 A statement of preservation takes the eight invariants and the four of the layer
 below as its premises, and no reachability. The transitions are the entries of this
@@ -193,7 +195,10 @@ def State.cursorSettled (s : State) (i : Nat) : Bool :=
 is settled as `cursorSettled` states; and a thread without a saved context is that of the
 process of a cursor. In the kernel no cursor exists between two transitions, so at most one
 does; the entries of this layer take any caller, so here one creator can commit while the
-plans of another are in flight, and the invariant is that of each record.
+plans of another are in flight, and the invariant is that of each record. The statements that
+follow say that the nine entries keep it. A step of another component while a cursor is held,
+such as the close of the capability to the child, need not: that none runs between two plans is
+what the dispatch and the boot wiring give.
 
 Established by the boot, whose records hold no cursor and which has no thread; preserved by
 `spawn_commit` and `boot_root`, which write a cursor at step 0 for the process that they

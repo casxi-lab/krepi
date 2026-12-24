@@ -191,7 +191,10 @@ def onCaps (s : State) (a : Spec.Capabilities.Action) : Except Error State :=
 
 /-- The reaping of the process `p` with its thread `t`, which has `pages`
 private pages, as far as this state holds it: the steps of the teardown of its
-table, the return of its pages, and the release of the two slots. -/
+table, the return of its pages, and the release of the two slots. It writes the
+layer of the capabilities component alone: the links, the pairs of threads and
+processes and the pools of the upper layer stay as they were, so the state after
+it does not keep the invariants of that layer, and no test commits from it. -/
 def reap (s : State) (p t : ObjectRef) (pages : UInt64) : Except Error State :=
   ((List.range (s.core.caps.state.slots)).map fun i =>
       Spec.Capabilities.Action.teardownStep p (UInt64.ofNat i)).foldlM onCaps s >>= fun s => do

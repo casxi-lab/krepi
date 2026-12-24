@@ -262,7 +262,7 @@ Estimates for the budget:
   of more components than any registered target, so a split may be needed, with
   `spawn_commit` and `boot_root` in a part of their own.
 - The lane `creation` holds the modules of the statement side of the component,
-  24 modules of 7,681 lines, and its 7 proof modules, with the budget of 2,400
+  24 modules of 7,784 lines, and its 7 proof modules, with the budget of 2,400
   s. Its modules import the specifications of the objects, capabilities,
   budget-ledger, loading and context components, for the alignment with the IPC
   component and the replay also those of the IPC and waits components, and the
@@ -281,7 +281,7 @@ share goes into `*Lemmas` modules beside them.
 | `FirstCaps` | 27 | Each of the four transactions is the occupation with its splits and charges and then one installation or copy after another. The preservation of `FirstCapsHold` follows from that of the composed layer of the capabilities component by each of these steps, and that of `SlotsExact` from one lemma, that an installation raises the charge and the number of the filled entries by one each. The other transitions are a case split over those of that layer. The three statements of the reachable states follow by induction |
 | `Invariants` | 81 | One lemma for each entry says which fields it writes. The five entries that write no slot of an object but the record or a context, and the two that create one object, then keep most of the eight at once, since they leave the fields that the invariant reads. What remains is the boot and the commit, invariant by invariant, on the state that their transaction gives, and `CursorSettled` of `acknowledge`. `ReachableHolds` follows by induction, with that of the lower layer |
 | `Errors` | 1 | Entry by entry: the checks in their order against the rows of the table, one check at a time, and then that the write phase gives no error on a state that keeps the invariants, which the charge of a filled entry and the empty slots of `GrantSlotsDistinct` carry |
-| `Properties` | 7 | From the same lemmas on what an entry writes: the properties of a success read the state after the transaction field by field; `CommitRechecks` follows from the table of the commit; `RefusalChangesNothing` from the place of the fault, after every check; and `PlansInOrder` from the list of the plans of a record, whose length the cursor bounds |
+| `Properties` | 7 | From the same lemmas on what an entry writes: the properties of a success read the state after the transaction field by field; `ChildStartsWithGiven` takes one lemma more, that a copy comes last among the children of its source and leaves every other entry but for its links; `CommitRechecks` follows from the table of the commit; `RefusalChangesNothing` from the place of the fault, after every check; and `PlansInOrder` from the list of the plans of a record, whose length the cursor bounds |
 | `Align` | 8 | From the transactions of the lower layer, each of which is one step of the objects component, and from the admission, which is one of the budget ledger; the other entries leave both layers as they were by definition |
 | `AlignIpc` | 1 | By unfolding `init_endpoint` of the IPC component on the state after the creation, whose thread the lookup has resolved |
 | `Stp` | 20 | Closed terms that the kernel evaluates, from the states of the fixture written as literals where a run from the boot would exceed the default `maxHeartbeats`, each literal state checked by a decision of its own, as in the [waits tests](../../ipc-waits/waits/proof.md#cluster-and-budget) |
@@ -546,7 +546,9 @@ case of its own before the target is registered as formal.
   address spaces, the frames, the contexts and the staging records, is carried
   by the proof of object lifetimes, waits and sequential composition, by
   release 0.2, with the specifications of the lifecycle and VM components. The
-  statements of preservation take no reachability, so they compose with it.
+  statements of preservation take no reachability, so they compose with it;
+  that of `State.CursorSettled` with the steps that run while no cursor is
+  held.
 - **No entry between two plans.** That a commit runs to its result in one
   transition, that each plan is executed once and before the next
   `acknowledge`, and that no other entry touches the tables or the chain of the
