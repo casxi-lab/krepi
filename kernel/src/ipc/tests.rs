@@ -40,6 +40,7 @@ mod model;
 mod releases;
 mod replies;
 mod results;
+mod revocations;
 mod sources;
 mod transfers;
 mod transitions;
