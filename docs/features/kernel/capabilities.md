@@ -29,7 +29,19 @@ tests:
   - kernel/src/capabilities_rig/tests.rs
 suites:
   - qemu-boot
-theorems: none
+theorems:
+  - Krepi.Proofs.Capabilities.Refinement.Tables.tablesNew
+  - Krepi.Proofs.Capabilities.Refinement.Tables.tablesLookup
+  - Krepi.Proofs.Capabilities.Refinement.Derivation.tablesDerive
+  - Krepi.Proofs.Capabilities.Refinement.Derivation.tablesCopy
+  - Krepi.Proofs.Capabilities.Refinement.Deletion.tablesClose
+  - Krepi.Proofs.Capabilities.Refinement.Deletion.tablesRevoke
+  - Krepi.Proofs.Capabilities.Refinement.Derivation.tablesInstall
+  - Krepi.Proofs.Capabilities.Refinement.Transfer.tablesReserve
+  - Krepi.Proofs.Capabilities.Refinement.Transfer.tablesCommit
+  - Krepi.Proofs.Capabilities.Refinement.Transfer.tablesAbort
+  - Krepi.Proofs.Capabilities.Refinement.Deletion.tablesTeardownStep
+  - Krepi.Proofs.Capabilities.Refinement.Tables.tablesCount
 related:
   - krepi.kernel.object-table
 ---
@@ -424,13 +436,25 @@ the thread, which has the count 1.
   `Tables` and one of `Entry` outside the module, which their private
   fields refuse, and a derive of `Clone` on `Tables`, which the guard of
   the module refuses.
-- **Proofs.** The planned target `capabilities` of
-  `verification/targets.json` names the twelve entries as its roots: the
-  pinned tools translate them, and Lean accepts the definitions without a
-  warning. No theorem covers the code: the specification of the component
-  and its statements are proved, and the refinement of the twelve entries is
-  stated in planned statements, whose proof is an open obligation of the
-  module.
+- **Proofs.** The proof target `capabilities` of
+  `verification/targets.json` has the twelve entries of lines 86 to 96 of
+  the contract's
+  [entry table](../../domains/objects-capabilities/capabilities/contract.md#entry-points)
+  as its roots. For each root, a theorem listed in `theorems` states that
+  the function returns what the specification gives, for a write entry the
+  state of the copies after it, or its error in the same order, and that a
+  failure changes no copy and no count, for every input of its machine
+  widths, under the premises of the
+  [proof path](../../domains/objects-capabilities/capabilities/proof.md#premises);
+  the gate builds and audits them and runs the registered mutants of the
+  target, which the proofs reject. The specification of the component and
+  its statements are proved. No theorem covers the write-back of the changed
+  counts, `Tables::write_counts` with the function `write` of `counts.rs`;
+  their discard, `Tables::drop_counts`; the checks of a reservation made
+  apart, `Tables::check_source`, `Tables::check_depth` and
+  `Tables::check_slot`, with the functions of the same names in `lookup.rs`
+  and `placing.rs`; the functions of `capabilities_rig`; or the composition
+  of the entries by their callers, which are open obligations.
 - **QEMU.** The default image of `cargo xtask qemu-boot` builds the tables
   at each of its boots. The case `object-table` boots its test image three
   times. The image builds them on the default record, 64 processes with 256

@@ -165,7 +165,7 @@ mod image {
     /// The whole periods that the image judges, at the least.
     const PERIODS: u64 = 4;
     /// The whole periods after that of the first start in which it judges
-    /// them: 10 s, within the window of 20 s of a run of the suite.
+    /// them: 10 s, within the window of 13 s of a run of the suite.
     const LIMIT: u64 = 100;
     /// The number of the thread pool, after that of the process pool.
     const THREAD_POOL: u64 = FIRST_POOL + 1;

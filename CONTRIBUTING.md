@@ -210,8 +210,9 @@ they pass on its head, and a change that affects the gate needs the label
 over a failure of a target only while a waiver committed in
 `verification/waivers.json` holds for it
 ([waivers](docs/formal-verification.md#waivers)); no waiver covers the
-guard, the qualification, the unit `base` with its replay by
-`leanchecker`, or the unit `comparator`. A red gate is never merged over.
+guard, the qualification, the units `base` and `base/lane/<name>` with
+their replays by `leanchecker`, the unit `premises`, or a unit
+`comparator/lane/<name>`. A red gate is never merged over.
 
 ## Porting from the prototype tree
 

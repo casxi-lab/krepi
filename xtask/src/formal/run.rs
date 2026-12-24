@@ -26,7 +26,9 @@ use super::receipt::{self, Budgets, Failure, Mode, Receipt, Trigger};
 use super::registry::{self, State, Target};
 use super::toolchain::environment::{self, Installation, RunDirs, Tool};
 use super::toolchain::{self, Manifest};
-use super::{base, classify, externals, extract, guard, merge, mutants, qualify, storage, waiver};
+use super::{
+    base, classify, externals, extract, guard, merge, mutants, premises, qualify, storage, waiver,
+};
 use crate::manifests;
 use crate::repo::{self, Entry, Tree};
 
@@ -701,7 +703,7 @@ pub(crate) fn execute(
 pub(super) fn conclude(receipt: &mut Receipt, scoped: bool) {
     let failures = receipt.failures.iter().map(|failure| failure.status);
     let units = receipt.units.values().map(|unit| unit.status);
-    // Every failure but STALE stops the run or makes it a tool failure.
+    // Every failure but STALE leaves the run incomplete.
     let complete = !scoped
         && failures.clone().all(|status| status == Status::Stale)
         && (units.clone()).all(|status| !matches!(status, Status::NotRun | Status::Budget));
@@ -1096,6 +1098,8 @@ pub(super) fn target_phases<'a>(
             .flat_map(|(targets, _)| targets.iter().map(in_part)),
     );
     let states = BTreeMap::from_iter(all.iter().map(|t| (t.name.clone(), (t.state, t.budget()))));
+    let registered = read.iter().flat_map(|(targets, _)| targets.iter().cloned());
+    let (registered, whole) = (Vec::from_iter(registered), shard.is_none());
     let named = Vec::from_iter(named.iter().cloned());
     let chosen = selected(&states, &named, shard.is_some()).into_iter();
     let chosen = BTreeSet::from_iter(chosen.map(String::from));
@@ -1170,7 +1174,14 @@ pub(super) fn target_phases<'a>(
                 gate.handwritten = merge::handwritten(gate)?.0;
             }
             let generate = generate.as_ref();
-            (formal.iter()).try_for_each(|t| finish_target(gate, t, generate))
+            (formal.iter()).try_for_each(|t| finish_target(gate, t, generate))?;
+            // A run without a part compares what its targets printed of the
+            // premises, which the merge compares otherwise; one of source
+            // mutants prints none.
+            if whole && generate.is_none() {
+                compare_premises(gate, &registered);
+            }
+            Ok(())
         }),
     ];
     let mut phases = (phases.into_iter().zip(bodies)).map(|((name, budget, units), body)| {
@@ -1347,12 +1358,33 @@ fn extract_target(
     Ok(())
 }
 
+/// Compares the terms that the verified targets of the run printed of the
+/// premises of `targets`: each problem rejects the run, whatever its units
+/// conclude, and a premise with another target is left out.
+fn compare_premises(gate: &mut Gate, targets: &[Target]) {
+    let concluded = BTreeMap::from_iter(gate.records().conclusions.iter().cloned());
+    let verified = |name: &str| {
+        let conclusion = concluded.get(&target_unit(name));
+        conclusion.is_some_and(|(status, _)| *status == Status::Verified)
+    };
+    let printed = gate.receipt.printed();
+    let (problems, _) = premises::compared(targets, &BTreeSet::new(), &verified, &printed);
+    let failures = problems.into_iter().map(|message| {
+        let status = Status::Rejected;
+        Failure { status, message }
+    });
+    let failures = Vec::from_iter(failures);
+    gate.receipt.failures.extend(failures);
+}
+
 /// Builds the proof modules of the selected formal target `target` in its
 /// stage, with the hand-written Lean of the export and warnings as errors,
 /// audits the theorems of its obligations with the allowlist of a target,
-/// its trusted axioms and the declarations that its templates keep, runs
-/// its mutants, or the source mutants of `generate`, once it is verified,
-/// and concludes its unit, unless its extraction concluded it.
+/// its trusted axioms and the declarations that its templates keep, each
+/// theorem with a proved statement for that type, prints
+/// its sides of premises unless it generates source mutants, runs its
+/// mutants, or the source mutants of `generate`, once it is verified, and
+/// concludes its unit, unless its extraction concluded it.
 fn finish_target(
     gate: &mut Gate,
     target: &Target,
@@ -1396,8 +1428,13 @@ fn finish_target(
     if judges == Some(false) {
         return seeded(gate, target, built.then_some(project.as_path()));
     }
+    // The statements that these prove, which must be their types in this stage
+    // too, from which the target prints its sides of premises.
+    let registered = base::read(&source.join(layout.statements))?;
+    let mut stated = guard::load_statements(&registered, &layout)?.statements;
+    stated.retain(|s| s.state == guard::State::Proved && theorems.contains(&&s.theorem));
     if built {
-        let text = lean::audit_source(layout.namespace, &[], modules);
+        let text = lean::audit_source(layout.namespace, &stated, modules);
         let written = fs::write(project.join(lean::AUDIT), text);
         written.map_err(|error| format!("{}: {error}", lean::AUDIT))?;
         let (ran, verdict, _) = gate.run(&unit, &audit, |_| Ok(()));
@@ -1418,10 +1455,23 @@ fn finish_target(
         let trusted = target.trusted_axioms.iter().map(|axiom| &axiom.name);
         (sources.registry).extend(record.declarations.iter().chain(trusted).cloned());
         problems.extend(lean::target_problems(audit, &theorems, modules, &sources));
+        let exact = |name: &String| audit.statements.get(name).is_some_and(|(_, exact)| *exact);
+        problems.extend(stated.iter().filter(|s| !exact(&s.name)).map(|s| {
+            let (theorem, name) = (&s.theorem, &s.name);
+            format!("{theorem}: its type is not the statement {name}")
+        }));
     } else if built {
         problems.push("the audit did not pass".to_string());
     }
-    let verified = (audited.is_some() && problems.is_empty() && tool.is_none()).then_some(&project);
+    let mut verified = audited.is_some() && problems.is_empty() && tool.is_none();
+    if verified && generate.is_none() {
+        match premises::print(gate, target, &unit, &project)? {
+            Ok(printed) => record.premises = printed,
+            Err(problem) => problems.push(problem),
+        }
+        verified = problems.is_empty();
+    }
+    let verified = verified.then_some(&project);
     tool = tool.or(mutants::after(
         gate,
         target,
@@ -2154,6 +2204,8 @@ pub(crate) mod tests {
             let text = format!("{{\"schema\": 1, \"{list}\": []}}\n");
             fixture.write(&format!("verification/{file}.json"), &text);
         }
+        let none = serde_json::json!({"schema": 1, "hash": "0".repeat(40), "statements": []});
+        fixture.write("verification/statements.json", &none.to_string());
         let proof = "module\n\npublic theorem f_spec : True := trivial\n";
         fixture.write("verification/Krepi/Proofs/T.lean", proof);
         let failed = "error: Krepi/Proofs/T.lean:3:0: unsolved goals";
@@ -3496,6 +3548,146 @@ pub(crate) mod tests {
         assert!(fixture::commands(&done, "base").is_empty());
         assert_eq!(done.receipt.budgets.gate_seconds, 300 + 1_800);
         assert_eq!(done.receipt.phases["extraction"].budget_seconds, 1_800);
+    }
+
+    #[test]
+    fn the_gate_checks_the_premises_of_the_targets_it_runs() {
+        use receipt::PremiseSide::{Consumer, Provider};
+        let (mut targets, statements) = premises::tests::linked(&["Adds"]);
+        // What Aeneas wrote for the fixture has no function.
+        let none = serde_json::json!([]);
+        (targets[0]["proves"], targets[1]["unclosed"]) = (none.clone(), none);
+        let fixture = with_targets("premises", &targets.to_string());
+        let files = premises::tests::LEAN.map(|(module, text)| {
+            let file = lean::module_file(module);
+            fixture.write(&format!("verification/{file}"), text);
+            file
+        });
+        fixture.write("verification/statements.json", &statements.to_string());
+        fixture.commit_all();
+        // Lean prints the file of its target, or fails without it, and keeps
+        // the program and what it reads.
+        let script = "case \"$PWD $4\" in */targets/*' PremiseTerms.lean')\n\
+             target=${PWD%/stage/*}; target=\"$lake/${target##*/}\"\n\
+             cp PremiseTerms.lean \"$target.lean\"; cp PremiseTerms.json \"$target.json\"\n\
+             cat \"$target.txt\" 2>/dev/null || exit 3\n\
+             grep -q krepi-premise \"$target.txt\"; exit ;; esac\n\
+             [ ! -e \"$lake/unsaid\" ] || sed -i.bak '/for (statement, thm)/d' Audit.lean\n";
+        fixture::lake_script(&fixture, "audit", script);
+        let [p, q] = [Provider, Consumer].map(|side| premises::tests::printed(side, "Adds"));
+        let print = |target: &str, side: &receipt::Printed, count: usize| {
+            let tag = "krepi-premise 0 ";
+            let lines = String::from_iter(side.lines.iter().map(|line| format!("{tag}{line}\n")));
+            let text = format!("{lines}{tag}lines = {count}\n");
+            fixture.write(&format!("artifacts/lake/{target}.txt"), &text);
+        };
+        print("p", &p, p.count);
+        print("q", &q, q.count);
+        // A whole run around a base round that finds these files.
+        let whole = || {
+            let mut phases = target_run(&fixture, &[]);
+            let files = files.clone();
+            phases[1].body = Box::new(move |run| {
+                run.handwritten = files.into();
+                run.conclude("base", (Status::Verified, None));
+                Ok(())
+            });
+            gate(&fixture, &[], phases)
+        };
+        let ended = |done: &Done| (done.receipt.status, done.failures().join("; "));
+        let unit = |done: &Done, target| {
+            let unit = &done.receipt.units[&target_unit(target)];
+            (unit.status, unit.reason.clone().unwrap_or_default())
+        };
+        let verified = (Status::Verified, String::new());
+        // It prints both sides after the audits and compares them.
+        let done = whole();
+        assert_eq!(
+            (ended(&done), done.receipt.complete),
+            (verified.clone(), true)
+        );
+        for (target, side) in [("p", p), ("q", q.clone())] {
+            assert_eq!(done.written().proof_targets[target].premises, [side]);
+            let commands = fixture::commands(&done, &target_unit(target));
+            let sites = Vec::from_iter(commands.iter().map(|command| command.site));
+            assert!(
+                sites
+                    .windows(2)
+                    .any(|two| two == [Site::AxiomAudit, Site::PremiseTerms])
+            );
+            assert_eq!(sites.last(), Some(&Site::DeclarationRanges));
+        }
+        // One program for both, whatever they are named, and the names as data.
+        let kept = |file: &str| {
+            let path = fixture.root().join("artifacts/lake").join(file);
+            fs::read_to_string(path).expect(file)
+        };
+        assert_eq!(kept("p.lean"), kept("q.lean"));
+        assert!(kept("q.json").contains(r#"["Krepi","Statements","Q","3\", \""]"#));
+        // The statement that a target prints is the type of its theorem in this
+        // build too, or the target is rejected, also where the audit says
+        // nothing of it; that of another target or a planned one is not.
+        let exact = "artifacts/lake/statements/Krepi.Statements.P.Adds";
+        let why = "Krepi.Proofs.P.Adds: its type is not the statement Krepi.Statements.P.Adds";
+        for (file, text) in [
+            ("artifacts/lake/unsaid", ""),
+            (exact, "Krepi.Statements.P.Main false"),
+        ] {
+            fixture.write(file, text);
+            let done = whole();
+            assert_eq!(unit(&done, "p"), (Status::Rejected, why.to_string()));
+            assert_eq!(unit(&done, "q"), verified);
+            fs::remove_file(fixture.root().join("artifacts/lake/unsaid")).unwrap_or_default();
+        }
+        let registry = "verification/statements.json";
+        fixture.write(
+            registry,
+            &statements.to_string().replace("proved", "planned"),
+        );
+        fixture.commit_all();
+        assert_eq!(ended(&whole()), verified);
+        fixture.write(registry, &statements.to_string());
+        fixture.commit_all();
+        fs::remove_file(fixture.root().join(exact)).expect("the file");
+        // Terms that differ reject a run of both, also by name, and change no
+        // unit; a run of one, and its part, print its side alone.
+        let mut other = q.clone();
+        other.lines[1] = other.lines[1].replace("(bvar 1)", "(bvar 2)");
+        print("q", &other, other.count);
+        for done in [whole(), named_run(&fixture, &["p", "q"])] {
+            let differs = "target q: premise Krepi.Statements.Q.Adds: statement differs: …";
+            assert!(done.has_failure(Status::Rejected, differs) && done.failures().len() == 1);
+            assert_eq!(done.receipt.status, Status::Rejected);
+            assert_eq!(
+                [unit(&done, "p"), unit(&done, "q")],
+                [verified.clone(), verified.clone()]
+            );
+        }
+        let done = named_run(&fixture, &["q"]);
+        assert_eq!(ended(&done), (Status::Scoped, String::new()));
+        assert_eq!(done.receipt.proof_targets["q"].premises, [other]);
+        assert_eq!(ended(&part_run(&fixture, "target/q/1")), verified);
+        // A side that is not whole, and one that Lean does not print, with a
+        // word on it and without.
+        let failed = |why: &str| (Status::ToolFailure, format!("premise-terms: {why}"));
+        print("q", &q, 7);
+        let short = "the terms of Krepi.Statements.Q.Adds are not whole";
+        assert_eq!(unit(&named_run(&fixture, &["q"]), "q"), failed(short));
+        fixture.write("artifacts/lake/q.txt", "\nerror: no terms\n");
+        let why = "Lean exited with 1: error: no terms";
+        assert_eq!(unit(&named_run(&fixture, &["q"]), "q"), failed(why));
+        fs::remove_file(fixture.root().join("artifacts/lake/q.txt")).expect("the file");
+        let (done, why) = (whole(), "Lean exited with 3: it says no more");
+        assert_eq!(unit(&done, "q"), failed(why));
+        assert_eq!(ended(&done), (Status::ToolFailure, String::new()));
+        let last = fixture::commands(&done, "target/q").last().map(|c| c.site);
+        assert_eq!(last, Some(Site::PremiseTerms));
+        // A run of source mutants prints and compares none.
+        let phases = generating_run(&fixture, &["p", "q"], Some(vec!["literal".to_string()]));
+        let done = gate(&fixture, &["p", "q"], phases);
+        let sites = done.sites();
+        assert!(sites.contains(&Site::AxiomAudit) && !sites.contains(&Site::PremiseTerms));
+        assert_eq!(done.failures(), Vec::<String>::new());
     }
 
     #[test]

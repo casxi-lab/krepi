@@ -32,7 +32,7 @@ timeout = 30
 # The QEMU boot suite of the kernel, as cargo xtask qemu-boot runs it: the
 # default image, then one test image for each other case. Its cases, their
 # machines and their judgments are those of krepi_tools::qemu_boot, in its
-# order; each run ends at the window of that suite, 20 seconds.
+# order; each run ends at the window of that suite, 13 seconds.
 [[suite]]
 name = "qemu-boot"
 image = "krepi-qemu-virt"
@@ -43,7 +43,7 @@ name = "cold-boot-echo"
 smoke = false
 slow = false
 runs = 3
-timeout = 20
+timeout = 13
 
 [[suite.case]]
 name = "el1-brk"
@@ -51,7 +51,7 @@ image = "el1-brk"
 smoke = false
 slow = false
 runs = 1
-timeout = 20
+timeout = 13
 
 [[suite.case]]
 name = "injected-serror"
@@ -59,7 +59,7 @@ image = "injected-serror"
 smoke = false
 slow = false
 runs = 1
-timeout = 20
+timeout = 13
 
 [[suite.case]]
 name = "el1-fp-trap"
@@ -67,7 +67,7 @@ image = "el1-fp-trap"
 smoke = false
 slow = false
 runs = 1
-timeout = 20
+timeout = 13
 
 [[suite.case]]
 name = "timer-irq"
@@ -75,7 +75,7 @@ image = "timer-irq"
 smoke = false
 slow = false
 runs = 1
-timeout = 20
+timeout = 13
 
 [[suite.case]]
 name = "irq-preserves-registers"
@@ -83,7 +83,7 @@ image = "irq-registers"
 smoke = false
 slow = false
 runs = 1
-timeout = 20
+timeout = 13
 
 [[suite.case]]
 name = "sp-el0-brk"
@@ -91,7 +91,7 @@ image = "sp-el0-brk"
 smoke = false
 slow = false
 runs = 1
-timeout = 20
+timeout = 13
 
 [[suite.case]]
 name = "unexpected-irq"
@@ -99,7 +99,7 @@ image = "unexpected-irq"
 smoke = false
 slow = false
 runs = 1
-timeout = 20
+timeout = 13
 
 [[suite.case]]
 name = "clean-code-to-pou"
@@ -107,7 +107,7 @@ image = "clean-code-to-pou"
 smoke = false
 slow = false
 runs = 1
-timeout = 20
+timeout = 13
 
 [[suite.case]]
 name = "invalidate-to-poc"
@@ -115,7 +115,7 @@ image = "invalidate-to-poc"
 smoke = false
 slow = false
 runs = 1
-timeout = 20
+timeout = 13
 
 [[suite.case]]
 name = "invalidate-tlb-page"
@@ -123,7 +123,7 @@ image = "invalidate-tlb-page"
 smoke = false
 slow = false
 runs = 1
-timeout = 20
+timeout = 13
 
 [[suite.case]]
 name = "code-publication"
@@ -131,7 +131,7 @@ image = "code-publication"
 smoke = false
 slow = false
 runs = 1
-timeout = 20
+timeout = 13
 
 [[suite.case]]
 name = "boot-memory"
@@ -139,7 +139,7 @@ image = "boot-memory"
 smoke = false
 slow = false
 runs = 3
-timeout = 20
+timeout = 13
 
 [[suite.case]]
 name = "kernel-memory"
@@ -147,7 +147,7 @@ image = "kernel-memory"
 smoke = false
 slow = false
 runs = 1
-timeout = 20
+timeout = 13
 
 [[suite.case]]
 name = "object-table"
@@ -155,7 +155,7 @@ image = "object-table"
 smoke = false
 slow = false
 runs = 3
-timeout = 20
+timeout = 13
 
 [[suite.case]]
 name = "object-table-too-large"
@@ -163,7 +163,7 @@ image = "object-table-too-large"
 smoke = false
 slow = false
 runs = 1
-timeout = 20
+timeout = 13
 
 [[suite.case]]
 name = "root-boot"
@@ -171,7 +171,7 @@ image = "root-boot"
 smoke = false
 slow = false
 runs = 3
-timeout = 20
+timeout = 13
 
 [[suite.case]]
 name = "el0-processes"
@@ -179,7 +179,7 @@ image = "el0-processes"
 smoke = false
 slow = false
 runs = 1
-timeout = 20
+timeout = 13
 
 [[suite.case]]
 name = "asid-reuse"
@@ -187,7 +187,7 @@ image = "asid-reuse"
 smoke = false
 slow = false
 runs = 1
-timeout = 20
+timeout = 13
 
 [[suite.case]]
 name = "context-switch"
@@ -195,7 +195,7 @@ image = "context-switch"
 smoke = false
 slow = false
 runs = 1
-timeout = 20
+timeout = 13
 
 [[suite.case]]
 name = "context-validate"
@@ -203,7 +203,7 @@ image = "context-validate"
 smoke = false
 slow = false
 runs = 1
-timeout = 20
+timeout = 13
 
 [[suite.case]]
 name = "budget-schedule"
@@ -211,4 +211,4 @@ image = "budget-schedule"
 smoke = false
 slow = false
 runs = 1
-timeout = 20
+timeout = 13

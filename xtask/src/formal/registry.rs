@@ -253,6 +253,9 @@ pub fn provider<'a>(
 /// The static rules of the premises of `targets`: each is registered once, by
 /// a formal target that lists its function in `unclosed`, and restates a
 /// theorem of another formal target, which lists the function in `proves`.
+/// Neither has a directory `models`: its generated functions import the files
+/// of that, where an instance or a macro may change what they mean, and the
+/// comparison of the premises sees their types alone.
 pub fn premise_rules(targets: &[Target]) -> Vec<String> {
     let (mut problems, mut definitions) = (Vec::new(), BTreeSet::new());
     for (target, premise) in targets
@@ -270,7 +273,13 @@ pub fn premise_rules(targets: &[Target]) -> Vec<String> {
         if !target.unclosed.contains(function) {
             found.push(format!("the target does not list {function} in unclosed"));
         }
-        match provider(targets, target, premise) {
+        let provider = provider(targets, target, premise);
+        let reviewed = [Some(target), provider].into_iter().flatten();
+        found.extend(reviewed.filter(|t| t.models.is_some()).map(|t| {
+            let name = &t.name;
+            format!("the target {name} has reviewed external declarations, which its generated functions import")
+        }));
+        match provider {
             None => found.push(format!(
                 "no other formal target registers the theorem {}",
                 premise.restates
@@ -485,9 +494,6 @@ pub fn check(targets: &str, models: &str) -> Result<(Registry, Vec<String>), Str
     let registry = parse(targets)?;
     for target in &registry.targets {
         let name = &target.name;
-        if !target.premises.is_empty() {
-            problems.push(format!("target {name}: premises are not supported yet"));
-        }
         if !target.exclude.is_empty() {
             problems.push(format!("target {name}: exclude is not supported yet"));
         }
@@ -1149,7 +1155,15 @@ pub(crate) mod tests {
             format!("the target {target}does not list {function} in {list}")
         };
         type Edit = fn(&mut Value);
-        let cases: [(Edit, String); 7] = [
+        let reviewed = |target: &str| {
+            format!(
+                "the target {target} has reviewed external declarations, which its generated functions import"
+            )
+        };
+        let cases: [(Edit, String); 9] = [
+            // Those of either side may change what its functions mean.
+            (|t| t[2]["models"] = json!("m"), reviewed("reader")),
+            (|t| t[0]["models"] = json!("m"), reviewed("table")),
             (
                 |t| t[2]["state"] = json!("planned"),
                 "a planned target takes no premise".to_string(),
@@ -1199,10 +1213,9 @@ pub(crate) mod tests {
     }
 
     #[test]
-    fn non_empty_premises_are_refused() {
-        // They keep the rules; the gate does not compare what they mean yet.
+    fn premises_that_keep_the_rules_are_accepted() {
         let (_, problems) = check(&premised().to_string(), NO_MODELS).expect("valid registries");
-        assert_eq!(problems, ["target reader: premises are not supported yet"]);
+        assert_eq!(problems, Vec::<String>::new());
     }
 
     #[test]
