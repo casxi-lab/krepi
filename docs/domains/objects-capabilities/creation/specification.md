@@ -116,9 +116,10 @@ reference, handle, kind or right gives `malformed`.
 The state of the specification holds the bound thread of an endpoint and no
 other field of an endpoint or of a notification. The replay builds the state
 of the IPC component from it by `init_endpoint`, for `endpoint`, `call` and
-`drain`, and reads the word and the queues of a notification from the
-cleared slot of the waits component, since no step of the file signals or
-waits.
+`drain`, and takes the word and the queues of a notification from the value
+`cleared` of the [waits specification](../../ipc-waits/waits/specification.md),
+the fields of a new notification whatever its slot held before, since no step
+of the file signals or waits.
 
 Three readings of the rows. The kill of P is a write of the test, with no
 case. A refused step gives no state, so an `unchanged()` after it compares

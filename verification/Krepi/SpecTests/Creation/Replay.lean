@@ -43,10 +43,11 @@ and the step of the case. A step is `<name>(<arguments>)`:
 The state of this component holds the bound thread of an endpoint and no
 other field of an endpoint or of a notification. The state of the IPC
 component that `call`, `drain` and `endpoint` read is built from it by
-`init_endpoint` for each endpoint that has a bound thread, and the fields of a
-notification that no step has signalled or waited on are those of the cleared
-slot of the waits component; no vector of the file makes a step after which
-they would hold anything else.
+`init_endpoint` for each endpoint that has a bound thread. The word and the
+queues that `notification` reads are those of a new notification, the value
+`cleared` of the specification of the waits component, whatever the slot held
+before; no vector of the file makes a step after which they would hold
+anything else.
 
 `unchanged()` compares the state with that before the last of the earlier
 steps, and `unchanged(<thread>)` the slot of a thread with that of the

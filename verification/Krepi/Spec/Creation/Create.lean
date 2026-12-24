@@ -12,9 +12,10 @@ first write, and then one transaction: the occupation of the slot of the object
 with the caller as its owner, the charge of the object to its item, and the
 entry of the first capability with the charge of its capability slot
 (`Krepi.Spec.Creation.FirstCaps`). `create_endpoint` writes the bound thread of
-the endpoint in the same write set; a free slot of a notification holds the
-initial state of a notification, so `create_notification` writes no field of
-the waits component. The result is the handle of the new capability alone.
+the endpoint in the same write set. A new notification has the word 0 and empty
+queues without a write, since the waits component reads what an earlier occupant
+of the slot left as cleared, so `create_notification` writes no field of that
+component. The result is the handle of the new capability alone.
 
 The caller is the process of the calling thread, whose reference the dispatch
 gives. The entries make no check of it: a lookup of `create` that names the
