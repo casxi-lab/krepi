@@ -13861,3 +13861,74 @@ pub mod fields_of_nested_elements {
         }
     }
 }
+
+/// Item R8 of the provable subset: an enumeration with a variant `Bool`
+/// whose derived `eq` returns a `bool`. Charon and Aeneas translate it, and
+/// in the namespace of the enumeration, where the generated `eq` is, Lean
+/// takes `Bool` for the constructor of the variant and not for its own type.
+pub mod r8_variant_named_bool {
+    /// The key of an entry: a truth value or a number.
+    #[derive(PartialEq)]
+    pub enum Key {
+        Bool(bool),
+        Number(u64),
+    }
+
+    /// Whether two keys are the same.
+    pub fn same(one: &Key, other: &Key) -> bool {
+        one == other
+    }
+}
+
+/// Item R8 with a variant `Result` and a method: the type that Aeneas gives
+/// the method is `Result Bool`, in which Lean takes `Result` for the
+/// constructor of the variant.
+pub mod r8_variant_named_result {
+    /// What a wait ends with: the result of a call, or its timeout.
+    pub enum Event {
+        Result(u64),
+        Timeout,
+    }
+
+    impl Event {
+        /// Whether the wait timed out.
+        pub fn timed_out(&self) -> bool {
+            match self {
+                Event::Result(_) => false,
+                Event::Timeout => true,
+            }
+        }
+    }
+}
+
+/// Item R9 of the provable subset: an arm of a `match` that binds the
+/// payload of an `Option` to `at`, a keyword of Lean, and reads a field of
+/// an element, as the counts of the capabilities module first did. Charon
+/// and Aeneas translate it. Aeneas writes the name as `«at»` and indents the
+/// second statement of the arm, whose first one starts on the line of the
+/// pattern, too far, so Lean reads it as further arguments of the first.
+pub mod r9_lean_keyword_binding {
+    /// The places of the changes.
+    pub const PLACES: usize = 4;
+
+    /// The changed count of a slot.
+    #[derive(Clone, Copy)]
+    pub struct Change {
+        pub slot: u32,
+        pub count: u64,
+    }
+
+    /// The changes of a write set.
+    pub struct Changes {
+        pub items: [Change; PLACES],
+        pub len: usize,
+    }
+
+    /// The count at the place, or 0 without one.
+    pub fn current(changes: &Changes, place: Option<usize>) -> u64 {
+        match place {
+            Some(at) => changes.items[at].count,
+            None => 0,
+        }
+    }
+}

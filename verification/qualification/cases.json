@@ -2556,6 +2556,45 @@
       "loop_sources": [
         "fields_of_nested_elements.write_back_loop src/lib.rs"
       ]
+    },
+    {
+      "name": "r8-variant-named-bool",
+      "module": "Qual.R8VariantNamedBool",
+      "start_from": [
+        "crate::r8_variant_named_bool"
+      ],
+      "expect": "ill-typed",
+      "type_errors_in": "Funs.lean",
+      "diagnostics": [],
+      "external_functions": [],
+      "external_types": [],
+      "loop_sources": []
+    },
+    {
+      "name": "r8-variant-named-result",
+      "module": "Qual.R8VariantNamedResult",
+      "start_from": [
+        "crate::r8_variant_named_result"
+      ],
+      "expect": "ill-typed",
+      "type_errors_in": "Funs.lean",
+      "diagnostics": [],
+      "external_functions": [],
+      "external_types": [],
+      "loop_sources": []
+    },
+    {
+      "name": "r9-lean-keyword-binding",
+      "module": "Qual.R9LeanKeywordBinding",
+      "start_from": [
+        "crate::r9_lean_keyword_binding"
+      ],
+      "expect": "ill-typed",
+      "type_errors_in": "Funs.lean",
+      "diagnostics": [],
+      "external_functions": [],
+      "external_types": [],
+      "loop_sources": []
     }
   ]
 }

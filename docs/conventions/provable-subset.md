@@ -79,9 +79,9 @@ record.
 **Qualification references.** Each item names the case of krepi's
 `verification/qualification/cases.json` that records it with the pinned
 tools ([tools](../formal-verification.md#tools)), from
-`r1-function-item-value` to `r7-private-enum`. The case `cfg-shape` records
-the violation of [rule 7](#7-no-shape-changing-cfg), and `const-generic` a
-const generic parameter.
+`r1-function-item-value` to `r9-lean-keyword-binding`. The case `cfg-shape`
+records the violation of [rule 7](#7-no-shape-changing-cfg), and
+`const-generic` a const generic parameter.
 [Code shapes](../formal-verification.md#code-shapes-and-the-provable-subset)
 of the formal verification page lists these and the other cases that krepi
 adds to those of the CAS project, among them the cases that the last three
@@ -91,7 +91,7 @@ name. A case expects what the pinned tools give; an item whose outcome comes
 from other tools says so. Each item also names the nearest cases, where there
 are any, of `verification/qualification/cases.json` and the rules of the
 section "Code shapes" of `docs/formal-verification.md` in the CAS project.
-None of the seven items has a corresponding case there, and each item says so.
+None of the nine items has a corresponding case there, and each item says so.
 
 **Loop shapes.** The alternatives replace adapters and callbacks with loops,
 and the tools accept only some loop shapes. Following the Code shapes
@@ -512,6 +512,83 @@ end Model
 no corresponding case and no near one: no case and no Lean file of the CAS
 project declares an enumeration `private`, and the Code shapes section has
 no rule for it.
+
+### R8 Variants named like a type of Lean
+
+**Outcome.** Lean-side failure. Charon and Aeneas translate the code, and
+the generated Lean does not type-check. Aeneas puts the methods of an
+enumeration and its implementations of traits, derived ones included, in the
+namespace of the enumeration, and writes `Bool` for the Rust type `bool` and
+`Result` around the type that every function returns. In that namespace Lean
+takes a name that is also the name of a variant for its constructor, and
+reports an `Application type mismatch`. With a variant `Bool`, a derived
+`PartialEq` is enough, since its `eq` returns a `bool`; with a variant
+`Result`, any method is. The failure appears only in a target that reaches
+such a function: the enumeration itself translates, and so do functions
+outside its namespace.
+
+**Example.**
+
+```rust
+#[derive(PartialEq)]
+pub enum Key {
+    Bool(bool),
+    Number(u64),
+}
+
+pub fn same(one: &Key, other: &Key) -> bool {
+    one == other
+}
+```
+
+**Alternative.** In new code the variant has another name, such as `Truth`
+or `Outcome`. In merged code that keeps the name, the roots of the target do
+not reach such a function; or the target cuts it, lists it as `unclosed` and
+states its theorems in terms of it
+([proof targets](../formal-verification.md#proof-targets)).
+
+**Qualification.** In krepi, the cases `r8-variant-named-bool` and
+`r8-variant-named-result` (ill-typed). In the CAS project, no corresponding
+case and no near one.
+
+### R9 Bindings named like a keyword of Lean
+
+**Outcome.** Lean-side failure in some places. Aeneas writes a parameter, a
+local or a name bound by a pattern that is a keyword of Lean between
+quotation marks, such as `«at»`, and indents too far a block that starts
+after it on the same line. Where an arm of a `match` binds such a name and
+its body, of two or more statements in Lean, is short enough to start on the
+line of the pattern, Lean reads the second statement as further arguments of
+the first and reports `Function expected`. Whether a body starts on that line
+depends on its length, so an edit that changes no name can bring the failure
+about. Elsewhere such names translate, as the registered targets show, and a
+name after a `.`, such as that of a field that is read, is not quoted.
+
+**Example.** `items` is an array of structures with a field `count`.
+
+```rust
+pub fn current(changes: &Changes, place: Option<usize>) -> u64 {
+    match place {
+        Some(at) => changes.items[at].count,
+        None => 0,
+    }
+}
+```
+
+**Alternative.** A new binding takes another name, such as `index`, `place`,
+`stop` or `first`. The names to avoid are those of the list
+`src/extract/LeanKeywords.ml` of the pinned Aeneas; those that Rust code is
+likely to use are `at`, `attribute`, `by`, `calc`, `catch`, `class`, `end`,
+`exists`, `export`, `extends`, `from`, `have`, `include`, `initialize`,
+`instance`, `lemma`, `local`, `matches`, `meta`, `name`, `notation`, `only`,
+`opaque`, `open`, `partial`, `prefix`, `private`, `public`, `repeat`,
+`section`, `show`, `structure`, `syntax`, `then`, `to`, `until`, `using`,
+`variable` and `with`. The rule binds new code alone: merged code that
+translates keeps its names. No mechanical check looks for them; the gate
+rejects a target whose generated Lean does not type-check.
+
+**Qualification.** In krepi, the case `r9-lean-keyword-binding` (ill-typed).
+In the CAS project, no corresponding case.
 
 ## Provable design rules
 
@@ -938,9 +1015,11 @@ sequential refinement:
   but every signature and proof statement that names the type changes with
   it, so it is a design change. R7 concerns hand-written Lean only, and a
   change under it is a change of the statements or proofs that contain the
-  enumeration. A change that needs another data representation, object
-  relation or interface is a design change, not a rewrite under this
-  convention.
+  enumeration. A rename under R8 in merged code is a design change, as one
+  under R6 is. The alternative of R9 is local: it changes only the names of
+  parameters and of bindings in function bodies. A change that needs another
+  data representation, object relation or interface is a design change, not
+  a rewrite under this convention.
 - A rewrite of merged code preserves behaviour. It brings code to a local
   form that this convention covers, such as a local alternative of the list
   or a loop shape above, or makes a local change that a named proof

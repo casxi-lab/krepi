@@ -5055,9 +5055,9 @@ qualification job when it runs in parts ([qualification](#qualification)),
 so a tool change that alters a translation fails before it reaches a
 target. Besides the shapes taken from
 the CAS project, cases record a body chosen by `cfg` (`cfg-shape`), a const
-generic parameter (`const-generic`) and each construct R1 to R7 of the
-provable subset (`r1-function-item-value` to `r7-private-enum`), with what
-the pinned tools give them, and the shapes of the code of the device-tree
+generic parameter (`const-generic`) and each construct R1 to R9 of the
+provable subset (`r1-function-item-value` to `r9-lean-keyword-binding`), with
+what the pinned tools give them, and the shapes of the code of the device-tree
 and page-tables components: views and iterators of their own
 (`borrowed-view-by-value`, `own-iterator-next`, `slice-range-generic`,
 `iterator-in-iterator`, `iterator-driven-loop`, `plan-iterator-from-mut`),

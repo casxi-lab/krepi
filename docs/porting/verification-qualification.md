@@ -140,6 +140,12 @@ New in krepi, and not taken from the CAS project:
 - the case after `links-by-wait-kind` in `cases.json` and its module at the
   end of `src/lib.rs`: `fields-of-nested-elements`, which records a further
   code shape of the wait sets of the waits module;
+- the 3 cases after `fields-of-nested-elements` in `cases.json` and their
+  modules at the end of `src/lib.rs`: `r8-variant-named-bool`,
+  `r8-variant-named-result` and `r9-lean-keyword-binding`, which record the
+  items [R8](../conventions/provable-subset.md#r8-variants-named-like-a-type-of-lean)
+  and [R9](../conventions/provable-subset.md#r9-bindings-named-like-a-keyword-of-lean)
+  of the provable subset;
 - the reviewed external types of `r7-private-enum`,
   `verification/externals/Qual/R7PrivateEnum/TypesExternal.lean`;
 - the definitions in `verification/Krepi/Qualification/Models/`
@@ -243,11 +249,17 @@ New in krepi, and not taken from the CAS project:
 - The 3 further modules of the waits cases are appended after
   `enum_in_two_parts`: `queue_neighbours_in_copies`, `optional_registrations`
   and `links_by_wait_kind`. Each defines the types it uses.
+- The further module of the waits cases is appended after
+  `links_by_wait_kind`: `fields_of_nested_elements`. It defines the types it
+  uses.
+- The 3 modules of R8 and R9 are appended after `fields_of_nested_elements`:
+  `r8_variant_named_bool`, `r8_variant_named_result` and
+  `r9_lean_keyword_binding`. Each defines the types it uses.
 
 ### The cases
 
 `cases.json` keeps schema 1 and the formatting of the CAS project. Its
-cases are the 103 kept cases in the order of the CAS project, then the 65
+cases are the 103 kept cases in the order of the CAS project, then the 69
 new ones. In the CAS project the kept cases are 67 translated, 28 rejected and
 8 ill-typed (5 with their type errors in `Funs.lean`, 3 in `Types.lean`); 4
 have `opaque`, 2 `loop_sources`, 3 `models` and 3 `proof`. After the
@@ -287,7 +299,8 @@ of its own:
 The other new cases record shapes of the device-tree, page-table,
 object-table, context, budget-ledger, capabilities, waits and IPC modules
 and constructs that the tools reject in them, and `enum-in-two-parts` two
-extractions of one enumeration. But for `result-array-by-value`,
+extractions of one enumeration; the 3 from `r8-variant-named-bool` on record
+items of the provable subset. But for `result-array-by-value`,
 `plan-loop-descent` and `enum-in-two-parts`, their expectations are what the
 same tools gave on `darwin-arm64` for the extraction with the arguments of
 the gate: the diagnostics, the external items and the loops. Those three
@@ -362,6 +375,9 @@ that is translated and of the waits and IPC cases but
 | `optional-registrations` | An array of optional registrations by position in the record of a thread, as the waits module reads and replaces those of a wait set: the element of a checked position passed by value to a function that matches on the `Option`, a loop that compares the elements of the other positions with an object and returns at the first that holds it, and an element replaced by a registration or by none in the array, which is then written back; the free positions are written out, since a repeat expression of an `Option` brings `Option::clone`, which has no model, into the extraction | Translated, without external items; the loop of the comparison |
 | `links-by-wait-kind` | The links of a waiter in a queue, which lie in a field of its record or in one of its optional registrations, as the waits module reads and writes those of a wait-set waiter: a `match` on the kind of the wait chooses between the field and the element that a loop finds by its object, and a write changes the element by a structure update inside `Some` | Translated, without external items; the loop of the search |
 | `fields-of-nested-elements` | Records of elements that are not `Copy`, with their copies, as the waits module holds the wait set of each thread: an array of records, each with an array of elements whose one field is optional; a read takes that field of an element by value through both arrays, from the copy that a sparse index finds or from the table; a write reads it from every element of the record, replaces one in an array of the fields and assigns each of them to its element of the copy; and a loop assigns them from the copies to the table, with an element of an element on both sides | Translated, without external items; the loop of the write-back |
+| `r8-variant-named-bool` | An enumeration with a variant `Bool` and a derived `PartialEq`, whose `eq` returns a `bool`, and a function that compares two of its values | Ill-typed: in `Funs.lean` Lean takes `Bool` for the variant (`Application type mismatch`); no diagnostics, external items or loops |
+| `r8-variant-named-result` | An enumeration with a variant `Result` and a method that returns a `bool` | Ill-typed: in `Funs.lean` Lean takes `Result` for the variant (`Application type mismatch`); no diagnostics, external items or loops |
+| `r9-lean-keyword-binding` | An arm of a `match` that binds the payload of an `Option` to `at` and reads a field of the element of an array at it | Ill-typed: in `Funs.lean` Lean reads the second statement of the arm as arguments of the first (`Function expected`); no diagnostics, external items or loops |
 
 `r6-same-enum-name` and `enum-in-two-parts` have a form that no case of the
 CAS project has: their `start_from` is empty and their `parts` list two
