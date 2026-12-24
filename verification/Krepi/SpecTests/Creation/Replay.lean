@@ -307,8 +307,8 @@ def readStep (first last s : State) : String × List String → Option String
       | .retired => s!"state=retired generation={x.generation}"
   | ("endpoint", [n]) => do
     let e := (← ipcOf s).endpointAt (← numberBelow 32 n)
-    pure s!"bound={refText e.bound} queue={queueText e.first} receiver={
-      (e.receiver.map toString).getD "none"}"
+    let receiver := (e.receiver.map toString).getD "none"
+    pure s!"bound={refText e.bound} queue={queueText e.first} receiver={receiver}"
   | ("notification", [n]) => do
     let i ← numberBelow 32 n
     let _ ← (← s.core.table.slot? .notification i).owner?
