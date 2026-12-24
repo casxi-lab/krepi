@@ -63,8 +63,6 @@ impl Ipc {
     /// The state after boot: every endpoint record cleared and every reply
     /// record that of a new thread. The value is larger than a boot stack, so
     /// an image initializes a static with it and never holds it in a frame.
-    // Called by the holder of the state of the module, which is planned.
-    #[allow(dead_code)]
     pub(crate) const fn new() -> Ipc {
         Ipc {
             endpoints: [CLEARED_RECORD; RECORDS],
@@ -76,8 +74,6 @@ impl Ipc {
 impl IpcCopies {
     /// Copies that hold nothing. The value takes more than a quarter of a boot
     /// stack, so an image initializes a static with it.
-    // Called by the holder of the write-set buffer, which is planned.
-    #[allow(dead_code)]
     pub(crate) const fn new() -> IpcCopies {
         IpcCopies {
             endpoint_places: NO_PLACES,

@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "hash": "63638dc34e194193c770d15ba393bf2e4faa47ed",
+  "hash": "2b358542f8445cb9088ad8aabaeae29f23151fc8",
   "statements": [
     {
       "name": "Krepi.Calibration.Encode",
@@ -72,6 +72,12 @@
       "name": "Krepi.Calibration.Retired",
       "theorem": "Krepi.Proofs.Calibration.retired_spec",
       "module": "Krepi.Proofs.Calibration",
+      "state": "proved"
+    },
+    {
+      "name": "Krepi.Statements.Lease.Renew",
+      "theorem": "Krepi.Proofs.Lease.renew_spec",
+      "module": "Krepi.Proofs.Lease.Renew",
       "state": "proved"
     }
   ]

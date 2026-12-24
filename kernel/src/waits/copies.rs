@@ -1,7 +1,7 @@
 //! The state after boot, and the copies of the wait records and of the
 //! deadline table for the write set in progress: the reads through them, their
 //! writes, their write-back and their discard, with those of the copies of the
-//! notifications, and the key of a thread slot.
+//! wait sets and of the notifications, and the key of a thread slot.
 //!
 //! Feature: krepi.kernel.waits
 //!
@@ -14,6 +14,7 @@
 //! discard walk the copies.
 
 use super::notifications::{self, NO_COPIES, NO_NOTIFICATIONS};
+use super::registrations::{self, NO_SET, NO_SET_COPIES};
 use super::{
     Completion, DeadlineTable, Form, Links, RECORDS, STAGE, Wait, WaitCopies, WaitKind, WaitRecord,
     Waiting, Waits,
@@ -62,11 +63,13 @@ const EMPTY: DeadlineTable = DeadlineTable {
 
 impl Waits {
     /// The state after boot: the record of every slot that of a new thread,
-    /// every notification cleared and no wait in the deadline table. The value
-    /// is larger than a boot stack, so an image initializes a static with it.
+    /// every wait set without a registration, every notification cleared and no
+    /// wait in the deadline table. The value is larger than a boot stack, so an
+    /// image initializes a static with it.
     pub(crate) const fn new() -> Waits {
         Waits {
             records: [FRESH; RECORDS],
+            sets: [NO_SET; RECORDS],
             notifications: NO_NOTIFICATIONS,
             deadlines: EMPTY,
         }
@@ -84,7 +87,8 @@ impl Waits {
     }
 
     /// The links of the thread of slot `slot` in the queue of its source: that
-    /// of the endpoint of a queued call or the waiter queue of a notification.
+    /// of the endpoint of a queued call or the waiter queue of a notification,
+    /// but for a wait on a wait set, whose links are in its registrations.
     /// It reads the record of the slot whatever thread it describes: the links
     /// have a meaning only for a wait in such a queue.
     pub(crate) fn queue(&self, copies: &WaitCopies, slot: u32) -> Links {
@@ -110,6 +114,7 @@ impl WaitCopies {
             slots: [0; STAGE],
             records: [FRESH; STAGE],
             len: 0,
+            sets: NO_SET_COPIES,
             notifications: NO_COPIES,
             deadlines: EMPTY,
             changed: false,
@@ -139,6 +144,7 @@ impl WaitCopies {
             waits.deadlines.last = self.deadlines.last;
         }
         write_back(self, waits);
+        registrations::write_back(&self.sets, &mut waits.sets);
         notifications::write_back(&self.notifications, &mut waits.notifications);
         self.discard();
         completion
@@ -149,6 +155,7 @@ impl WaitCopies {
     /// fails at a fault-injection point.
     pub(crate) fn discard(&mut self) {
         forget(self);
+        registrations::forget(&mut self.sets);
         notifications::forget(&mut self.notifications);
         self.len = 0;
         self.changed = false;
