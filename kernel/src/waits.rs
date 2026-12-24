@@ -3,14 +3,15 @@
 //! of a thread, the registration of the sources of a wait set and the wait on
 //! it, the beginning of the wait of a call or of a receive, the delivery of a
 //! queued call, the completion of a wait with its results, among them the
-//! report of a wait set, the kill of a thread that waits, the first wait of the
+//! report of a wait set, the end of the waits on an object before its release,
+//! the end of a pause, the kill of a thread that waits, the first wait of the
 //! table, and the copies through which the write entries change them.
 //!
 //! Feature: krepi.kernel.waits
 //!
-//! The rules are those of `docs/domains/ipc-waits/waits/contract.md`. The
-//! entries `drain`, `revoked` and `unpause` are planned; the end of a wait by a
-//! revocation, by `complete` with `Revoked`, exists.
+//! The rules are those of `docs/domains/ipc-waits/waits/contract.md`. The entry
+//! `revoked`, which finds the wait that a revocation ends, is planned; the end
+//! of that wait, by `complete` with `Revoked`, exists.
 //!
 //! The module is in layer 5 of the core: it refers to `objects`, for the
 //! references, their resolution and the write sets, to `context`, for the
@@ -329,7 +330,7 @@ struct Report {
     removed: Positions,
 }
 
-/// The object that `drain` (planned) drains before its release.
+/// The object that `drain` drains before its release.
 // Given by the module lifecycle, which is planned.
 #[allow(dead_code)]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -1214,6 +1215,87 @@ pub(crate) fn source_ready(
         }
         None => Ok(None),
     }
+}
+
+/// `drain(target)`, on the copies: the end of one wait on an object that its
+/// composer is about to release, with the thread to make ready, or none, without
+/// a write, when no wait on it remains. For a notification it resolves the
+/// reference, its only check, and takes the first thread of the waiter queue:
+/// one that waits on the notification itself ends with `PeerClosed`, and one
+/// that waits on its wait set with the report of that position as removed,
+/// whose registration is cleared. For an endpoint it resolves the bound thread,
+/// and one that is not live has no wait on it; the bound thread ends its wait in
+/// the same way when it waits on its wait set with the endpoint registered. It
+/// stages the items of `complete`.
+///
+/// The composer calls it until it gives none, in the transition of the release
+/// and before it. A wait that it left would name a notification that is not
+/// live, and the end of that wait would write the fields of that notification
+/// over the word and the queues of the next one in its slot.
+// Called by the module lifecycle, which is planned.
+#[allow(dead_code)]
+pub(crate) fn drain(
+    waits: &Waits,
+    copies: &mut WaitCopies,
+    table: &mut ObjectTable<'_>,
+    buffer: &mut WriteSet,
+    target: DrainTarget,
+) -> Result<Option<ObjectRef>, WaitsError> {
+    match drained(waits, copies, table, target)? {
+        Some((wait, position)) => {
+            let ending = records::released(waits, copies, wait, position);
+            Ok(end_wait(waits, copies, table, buffer, wait, ending))
+        }
+        None => Ok(None),
+    }
+}
+
+/// The wait that `drain` ends, with the position of a wait set that registers
+/// the object, none for a wait on the notification itself; or none.
+fn drained(
+    waits: &Waits,
+    copies: &WaitCopies,
+    table: &mut ObjectTable<'_>,
+    target: DrainTarget,
+) -> Result<Option<(Wait, Option<usize>)>, WaitsError> {
+    match target {
+        DrainTarget::Notification(object) => {
+            records::resolution(table.resolve(object, ObjectKind::Notification))?;
+            Ok(registrations::first_waiter(waits, copies, object))
+        }
+        DrainTarget::Endpoint(endpoint, thread) => {
+            match records::resolution(table.resolve(thread, ObjectKind::Thread)) {
+                Ok(()) => Ok(registrations::bound_waiter(waits, copies, thread, endpoint)),
+                Err(WaitsError::StaleReference) => Ok(None),
+                Err(error) => Err(error),
+            }
+        }
+    }
+}
+
+/// `unpause(thread, entry)`, on the copies: the end of the pause of `thread`
+/// when the step of a revocation removes `entry`. It resolves the thread, its
+/// only check. When the pause names the entry it is cleared, and the entry
+/// gives the thread to make ready; otherwise it changes and stages nothing and
+/// gives none. It stages the slot of the thread.
+// Called by the module lifecycle, which is planned.
+#[allow(dead_code)]
+pub(crate) fn unpause(
+    waits: &Waits,
+    copies: &mut WaitCopies,
+    table: &mut ObjectTable<'_>,
+    buffer: &mut WriteSet,
+    thread: ObjectRef,
+    entry: EntryRef,
+) -> Result<Option<ObjectRef>, WaitsError> {
+    records::resolution(table.resolve(thread, ObjectKind::Thread))?;
+    let wait = copies::wait_of(waits, copies, thread);
+    if !records::is_paused_by(wait.pause, entry) {
+        return Ok(None);
+    }
+    let _ = buffer.stage(table, copies::slot_key(thread.slot));
+    records::clear_pause(waits, copies, wait);
+    Ok(Some(thread))
 }
 
 /// `cancel(thread)`, on the copies: the part of this page in the kill of a

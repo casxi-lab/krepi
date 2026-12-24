@@ -3,7 +3,8 @@
 //! independent model, the results in a saved context, the errors that change
 //! nothing, the write sets, the signals and the waits of a notification in
 //! their orders, the registrations of a wait set, the waits on it and their
-//! ends, the expiries, and the slots that another object takes.
+//! ends, the waits on an object before its release, the expiries, and the slots
+//! that another object takes.
 //!
 //! Feature: krepi.kernel.waits
 //!
@@ -30,6 +31,7 @@ mod deadlines;
 mod examples;
 mod expiries;
 mod registers;
+mod releases;
 mod reuse;
 mod rules;
 mod sets;
@@ -173,6 +175,10 @@ enum Call {
     /// `wait_set_wait(caller, deadline, queued, now)`, by the thread of the
     /// caller.
     WaitOnSet(ObjectRef, u64, Positions, u64),
+    /// `drain(target)`.
+    Drain(DrainTarget),
+    /// `unpause(thread, entry)`.
+    Unpause(ObjectRef, EntryRef),
     /// `cancel(thread)`.
     Cancel(ObjectRef),
 }
@@ -386,6 +392,8 @@ impl<'a> Bench<'a> {
                 let given = self.stage_wait_on_set(thread, until, queued, now);
                 given.map(|_| None)
             }
+            Call::Drain(target) => drain(waits, copies, table, buffer, target),
+            Call::Unpause(thread, entry) => unpause(waits, copies, table, buffer, thread, entry),
             Call::Cancel(thread) => cancel(waits, copies, table, buffer, thread).map(|()| None),
         }
     }

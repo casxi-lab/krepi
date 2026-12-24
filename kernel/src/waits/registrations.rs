@@ -1,8 +1,9 @@
 //! The wait sets and their copies for the write set in progress: the read and
 //! the write of a position, the checks of the entries that change one, the
-//! source that a lookup gives, the position that registers a source, the links
-//! of a thread in its registrations, the report of a wait set with its values,
-//! the clearing of positions, and the write-back and the discard of the copies.
+//! source that a lookup gives, the position that registers a source, the first
+//! wait on an object, the links of a thread in its registrations, the report of
+//! a wait set with its values, the clearing of positions, and the write-back
+//! and the discard of the copies.
 //!
 //! Feature: krepi.kernel.waits
 //!
@@ -16,7 +17,7 @@
 //! below `WAIT_SET_SOURCES`. No function here takes the object table: the
 //! caller of a write stages the thread slot.
 
-use super::copies::{UNLINKED, same};
+use super::copies::{UNLINKED, same, wait_at, wait_of};
 use super::notifications::notification_of;
 use super::records::found;
 use super::{
@@ -310,6 +311,38 @@ pub(super) fn endpoint_at(
         held_at(waits, copies, thread, position),
         SourceKind::Endpoint,
     )
+}
+
+/// The wait of the first thread of the waiter queue of the notification, with
+/// the position of a wait set that registers it; none for an empty queue.
+pub(super) fn first_waiter(
+    waits: &Waits,
+    copies: &WaitCopies,
+    object: ObjectRef,
+) -> Option<(Wait, Option<usize>)> {
+    match notification_of(waits, copies, object).waiters.first {
+        Some(slot) => {
+            let wait = wait_at(waits, copies, slot);
+            let position = waits_on(waits, copies, wait, SourceKind::Notification, object);
+            Some((wait, position))
+        }
+        None => None,
+    }
+}
+
+/// The wait of `thread` on its wait set with the position that registers the
+/// endpoint, or none.
+pub(super) fn bound_waiter(
+    waits: &Waits,
+    copies: &WaitCopies,
+    thread: ObjectRef,
+    endpoint: ObjectRef,
+) -> Option<(Wait, Option<usize>)> {
+    let wait = wait_of(waits, copies, thread);
+    match waits_on(waits, copies, wait, SourceKind::Endpoint, endpoint) {
+        Some(position) => Some((wait, Some(position))),
+        None => None,
+    }
 }
 
 /// The waiter queue of the source at the position of the wait set of `thread`,

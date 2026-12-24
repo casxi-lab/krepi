@@ -88,6 +88,19 @@ pub(super) fn is_paused(pause: Option<EntryRef>) -> bool {
     }
 }
 
+/// Whether two references name the same entry.
+fn same_entry(a: EntryRef, b: EntryRef) -> bool {
+    a.process == b.process && a.epoch == b.epoch && a.slot == b.slot && a.generation == b.generation
+}
+
+/// Whether the pause of a thread ends with the removal of the entry.
+pub(super) fn is_paused_by(pause: Option<EntryRef>, entry: EntryRef) -> bool {
+    match pause {
+        Some(pause) => same_entry(pause, entry),
+        None => false,
+    }
+}
+
 /// The checks of `begin` after the resolution, in their order, on the record
 /// of the thread.
 pub(super) fn check_start(wait: Wait, deadline: u64, now: u64) -> Result<(), WaitsError> {
@@ -301,6 +314,24 @@ pub(super) fn reported(
         outcome: Some(Outcome::Success(registrations::values_of(report))),
         pause: None,
         removed,
+    }
+}
+
+/// How the pending wait `wait` ends before the release of its object: with
+/// `PeerClosed`, or for a wait on a wait set, whose position registers the
+/// object, with its report of that position as removed.
+pub(super) fn released(
+    waits: &Waits,
+    copies: &WaitCopies,
+    wait: Wait,
+    position: Option<usize>,
+) -> Ending {
+    match position {
+        Some(position) => {
+            let removed = registrations::single(position);
+            reported(waits, copies, wait.thread, NO_POSITION, removed)
+        }
+        None => ending(waits, copies, wait, Outcome::PeerClosed),
     }
 }
 

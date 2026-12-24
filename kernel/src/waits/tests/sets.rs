@@ -218,7 +218,8 @@ fn a_signal_reports_to_the_first_wait_set_without_a_direct_waiter() {
 /// of each of four notifications and two in the deadline table, ten other
 /// threads in all. That by `source_ready`, with three notifications beside the
 /// endpoint, reaches 9; it writes nothing for a thread that does not register
-/// the endpoint.
+/// the endpoint. A drain has the items of the end of the wait: 9 for the
+/// endpoint, and for the first waiter of a notification, a direct one here, 4.
 #[test]
 fn the_largest_write_sets_of_a_wait_set() {
     let mut store = Store::new();
@@ -254,31 +255,35 @@ fn the_largest_write_sets_of_a_wait_set() {
         (Call::Cancel(set), 11),
         (Call::SourceReady(bound), 9),
         (Call::SourceReady(set), 0),
+        (Call::Drain(DrainTarget::Endpoint(ENDPOINT, bound)), 9),
+        (Call::Drain(DrainTarget::Endpoint(ENDPOINT, set)), 0),
+        (Call::Drain(DrainTarget::Notification(a)), 4),
     ] {
         assert_eq!(bench.items(&[entry], passes), items, "{entry:?}");
     }
 }
 
-/// A signal that ends the wait of the first waiter of a notification on its
-/// wait set, and a wait on a wait set that blocks, reach the 11 items of the
-/// contract: the slot of the thread, two neighbours in the queue of each of
+/// A signal and a drain that end the wait of the first waiter of a notification
+/// on its wait set, and a wait on a wait set that blocks, reach the 11 items of
+/// the contract: the slot of the thread, two neighbours in the queue of each of
 /// four notifications, or their slots and last waiters, and two in the deadline
-/// table. A registration and its removal write the slot of the thread alone, and so does a wait that finds a source removed; a report
+/// table. A registration, its removal and the end of a pause write the slot of
+/// the thread alone, and so does a wait that finds a source removed; a report
 /// of ready sources alone and an entry without an effect write nothing.
 #[test]
 fn the_write_sets_of_the_entries_of_a_wait_set() {
     let mut store = Store::new();
-    let (mut bench, threads, a, [_, on_a]) = Bench::notified::<12>(&mut store);
-    let [first, next, idle, ..] = threads;
+    let (mut bench, threads, a, [_, on_a]) = Bench::notified::<13>(&mut store);
+    let [first, next, idle, paused, ..] = threads;
     let [(b, on_b), (c, on_c), (d, on_d)] = bench.more();
     let sources = [(a, on_a), (b, on_b), (c, on_c), (d, on_d)];
-    for thread in [first, idle] {
+    for thread in [first, idle, paused] {
         bench.register(thread, sources.map(Some));
     }
     bench.register(next, [Some(sources[0]), None, None, None]);
     // Every waiter beside the first one of a queue has no deadline, so that a
     // neighbour in the table is another thread.
-    let (before, others) = threads[3..].split_at(3);
+    let (before, others) = threads[4..].split_at(3);
     let (after, asleep) = others.split_at(3);
     let direct = |bench: &mut Bench<'_>, threads: &[ObjectRef]| {
         for (&thread, handle) in threads.iter().zip([on_b, on_c, on_d]) {
@@ -292,16 +297,21 @@ fn the_write_sets_of_the_entries_of_a_wait_set() {
     for (&thread, until) in asleep.iter().zip([10, 30, 40]) {
         assert_eq!(bench.sleep(thread, until, 1), BLOCKED);
     }
+    bench.begin(paused, 0);
+    bench.complete(paused, Outcome::Revoked(CAPABILITY, NO_POSITION));
     let source = bench.source(idle, 3, on_d).expect("a source");
     let wait = |thread, until, queued| Call::WaitOnSet(thread, until, queued, 1);
     let passes = |given: Result<_, _>| assert!(given.is_ok(), "{given:?}");
     for (entries, items) in [
         (&[Call::Signal(SignalTarget::Reference(a), 1)][..], 11),
+        (&[Call::Drain(DrainTarget::Notification(a))], 11),
         (&[wait(idle, 25, NOT_CALLED)], 11),
         (&[wait(idle, 0, NOT_CALLED)], 9),
         (&[wait(idle, 1, NOT_CALLED)], 0),
         (&[Call::Remove(idle, 3)], 1),
         (&[Call::Remove(idle, 3), Call::Add(idle, 3, source)], 1),
+        (&[Call::Unpause(paused, CAPABILITY)], 1),
+        (&[Call::Unpause(paused, SOURCE)], 0),
     ] {
         assert_eq!(bench.items(entries, passes), items, "{entries:?}");
     }
