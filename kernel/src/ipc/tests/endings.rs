@@ -6,6 +6,7 @@
 //! Feature: krepi.kernel.ipc
 
 use super::*;
+use crate::waits;
 
 /// The three waits of the component.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -142,6 +143,17 @@ fn a_context_changes_hands_before_its_thread_wakes() {
     }
 }
 
+/// A server that waits in the run queue goes to the tail of the queue of its
+/// own class before its caller becomes ready, so it runs first of the two.
+#[test]
+fn a_server_is_requeued_before_its_caller_wakes() {
+    let (mut bench, client, server, _) = pair();
+    bench.deliver(false, client, server, [7, 8], None, [2, 3], 10);
+    assert_eq!(bench.settle(client.0.thread, TIMEOUT, 20), SETTLED);
+    assert_eq!(bench.next(30), Some(server.0.thread));
+    assert_eq!(bench.next(30), Some(client.0.thread));
+}
+
 /// The end of a call in the middle of a chain: the context of the first caller
 /// returns to the thread that made that call, and every thread after it runs on
 /// its own again. The calls after it go on.
@@ -168,6 +180,64 @@ fn a_timeout_withdraws_the_loans_after_its_call() {
     assert_eq!(late, Err(IpcError::ReplyGone));
     assert!(bench.reply(chain[1], reply, [1, 2], 40).is_ok());
     assert_eq!(bench.registers(chain[0]), [CODES.success, 1, 2, 0, 0, 0]);
+}
+
+/// The chain from A to E of the contract: the end of the call of B returns C
+/// and D to their own contexts, and D then lends its own to E. The end of the
+/// call of C to D, which holds no loan any more, leaves that of D to E.
+#[test]
+fn a_loan_made_after_the_end_upstream_stays() {
+    let mut bench = Bench::new();
+    let chain = bench.chain(3, 0, 10);
+    let (b, c, d) = (chain[1], chain[2], chain[3]);
+    assert_eq!(bench.settle(b.thread, TIMEOUT, 20), SETTLED);
+    let ((e, receive), _) = bench.server();
+    bench.lend_to(d, (e, receive), 0, 30);
+    for (party, owner) in [(b, chain[0]), (c, c), (d, d), (e, d)] {
+        assert_eq!(bench.context_owner(party), owner.thread);
+    }
+    assert_eq!(bench.settle(c.thread, TIMEOUT, 40), SETTLED);
+    assert!(bench.is_ready(c) && !bench.is_ready(d));
+    assert_eq!(bench.context_owner(e), d.thread);
+    assert!(bench.reply(e, handle(2, 1), [1, 2], 50).is_ok());
+    assert_eq!(bench.context_owner(e), e.thread);
+    assert!(bench.is_ready(d));
+}
+
+/// A server whose own call is in the queue of a thread that serves another
+/// caller: the end of the call that it serves withdraws its loan alone, and the
+/// loan of the other caller stays.
+#[test]
+fn a_queued_call_of_a_server_is_no_part_of_its_chain() {
+    let (mut bench, client, server, _) = pair();
+    let (busy, endpoint) = bench.server();
+    let other = bench.client(endpoint, 7);
+    bench.deliver(false, other, busy, [0, 0], None, [2, 3], 10);
+    bench.deliver(false, client, server, [0, 0], None, [2, 3], 10);
+    let send = bench.grant(server.0, 1, ObjectKind::Endpoint, endpoint, SEND);
+    assert_eq!(bench.call((server.0, send), [0, 0], 0, None, 10), BLOCKED);
+    assert_eq!(bench.settle(client.0.thread, TIMEOUT, 20), SETTLED);
+    assert_eq!(bench.context_owner(server.0), server.0.thread);
+    assert_eq!(bench.context_owner(busy.0), other.0.thread);
+}
+
+/// The wait records are those of a second bench, on which the waits component
+/// alone ends the wait with the same entry: the pause of the thread names it.
+#[test]
+fn a_revocation_pauses_the_thread_through_its_entry() {
+    let ((mut bench, client, ..), (mut model, ..)) = (pair(), pair());
+    let entry = bench.found(client, SEND).entry;
+    let (thread, revoked) = (client.0.thread, SettleOutcome::Revoked(entry));
+    for bench in [&mut bench, &mut model] {
+        assert_eq!(bench.call(client, [7, 8], 0, None, 10), BLOCKED);
+    }
+    assert_eq!(bench.settle(thread, revoked, 20), SETTLED);
+    let (waits, copies, table) = (&model.waits, &mut model.w_copies, &mut model.table);
+    let (buffer, outcome) = (&mut model.buffer, Outcome::Revoked(entry));
+    let ended = waits::complete(waits, copies, table, buffer, thread, 1, outcome);
+    assert_eq!(ended, Ok(None));
+    model.end(true);
+    assert!(bench.waits.snapshot(&bench.w_copies) == model.waits.snapshot(&model.w_copies));
 }
 
 /// The steps of the drain of an endpoint: the queued calls in their order, then
