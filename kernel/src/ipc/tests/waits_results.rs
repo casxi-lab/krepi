@@ -10,7 +10,7 @@
 //! Feature: krepi.kernel.waits
 //!
 //! The module `ipc` replays every vector of the file here, and the module
-//! `waits` none: that module is in a layer below this one and the scheduler,
+//! `waits` none: that module refers neither to this one nor to the scheduler,
 //! and most of the vectors drive calls, receives, loans or the run queue beside
 //! the waits. So the file has one replay, also for the vectors that need the
 //! waits alone. What it reads and writes as the vectors of this module do is in
