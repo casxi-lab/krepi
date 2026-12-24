@@ -176,10 +176,16 @@ right, the slots of the creator's table, the shares and the sources of the
 grants, and creates the child and its thread in one write set, admitted and
 alive. The criterion: a second `spawn_begin` with a creation staged is
 refused with `Staged`, and every other call of a child without one with
-`NotStaged`; a commit after the revocation of the creation right, after
-another creation has used the shares, after a slot has been filled and after
-the revocation of the source of a grant is refused with the error of its
-check and keeps the staging; and a commit of the same staging then succeeds.
+`NotStaged`; a commit is refused with the error of its check and keeps the
+staging while a revocation of the creation right that it names, of the
+source of a grant or of an ancestor of either is pending, after such a
+revocation has deleted either, after another creation has used the shares
+and after one of the two staged slots of the creator's table has been
+filled; and a commit of the same staging succeeds once the cause is gone,
+through another capability with CREATE on the creator's own process when the
+creation right has been deleted, except for a grant whose source has been
+deleted or whose object has been released, for which the creator discards
+the staging and begins again.
 
 - **Examples.** None: no feature document covers the component.
 - **Entry points.** `creation::spawn_begin`, `creation::spawn_segment`,

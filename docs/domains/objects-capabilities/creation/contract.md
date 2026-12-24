@@ -1304,11 +1304,20 @@ the child.
   pools and the usages return to those of the start after each round.
 - Staging: a `spawn_begin` with a creation staged is `Staged`, and every
   other call of a child without one is `NotStaged`; a `spawn_abort` empties
-  the record; a commit after the revocation of its creation right, pending
-  and completed, after another creation has used the shares, after a slot
-  of the creator's table has been filled, and after the revocation of the
-  source of a grant, fails with the error of its recheck and keeps the
-  staging record, which a second commit then commits.
+  the record. A commit fails with the error of its recheck and keeps the
+  staging record while a revocation of the creation right that it names, of
+  the source of a grant or of an ancestor of either is pending, after such a
+  revocation has deleted either, after another creation has used the shares,
+  and after one of the two slots of the creator's table that the record
+  names has been filled. Once the cause is gone, a second commit of the same
+  record succeeds: with another handle of the caller that holds CREATE on
+  its own process, after the shares have come back, after the slot has been
+  emptied, and, when the creation right or the source is itself the target
+  of the revocation, once that revocation is complete, since its target
+  stays usable. A grant whose source has been deleted, by the revocation of
+  an ancestor, by a close or by a transfer that moves it, or whose object
+  has been released, never commits again: every commit fails at its lookup
+  until the creator discards the record with `spawn_abort` and stages again.
 - Images: an image of which the checks of `validate` refuse every segment,
   whose commit is refused; one with a segment refused between two that are
   accepted, whose commit maps the accepted segments and nothing of the
