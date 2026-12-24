@@ -850,8 +850,10 @@ with `owner=<owner>` for an allocated slot;
 `word=<n> waiters=empty direct=empty`; `object=<reference> rights=<rights>`;
 `count=<n>`; `usage=<n>`; `free=<n> allocated=<n> retired=<n>`;
 `Context::new(<entry>,<sp>)`, for a context that is that of these arguments;
-and `unchanged` or `changed`. An input that names an unknown fixture, step,
-reference, handle, kind or right gives `malformed`.
+and `unchanged` or `changed`. An input of another form, one that names an
+unknown fixture, step, reference, handle, kind or right, and a read of a slot
+beyond its pool or table or, for `endpoint`, `notification` and `context`, of
+one that holds none give `malformed`.
 
 The state of the specification holds the bound thread of an endpoint and no
 other field of an endpoint or of a notification. The replay builds the state
@@ -882,12 +884,12 @@ pages, in 16 cases, which the count of 21 leaves out: 155 cases in all.
 
 The comments of the vector file name the source of each vector and its number
 of cases. The replay module checks one case of each of the 17 vectors in a
-guard, and in one more that a commit reaches the 31 items of its largest
-[write set](contract.md#check-and-execute); the whole file is replayed
-through the same `replay` by the driver of `cargo xtask formal vectors`. The
-file has no `replay` key yet: it names the replay once the host tests write
-their results
-([host results](../../../formal-verification.md#host-results)).
+guard, in one more that a commit reaches the 31 items of its largest [write
+set](contract.md#check-and-execute), and in a last one that inputs of another
+form are refused; the whole file is replayed through the same `replay` by the
+driver of `cargo xtask formal vectors`. The file has no `replay` key yet: it
+names the replay once the host tests write their results ([host
+results](../../../formal-verification.md#host-results)).
 
 ### Coverage
 

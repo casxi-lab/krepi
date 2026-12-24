@@ -51,12 +51,15 @@ anything else.
 
 `unchanged()` compares the state with that before the last of the earlier
 steps, and `unchanged(<thread>)` the slot of a thread with that of the
-fixture. An input that names an unknown fixture, step, reference, handle,
-kind or right gives `malformed`; a refused step leaves the state before it.
+fixture. An input of another form, one that names an unknown fixture, step,
+reference, handle, kind or right, and a read of a slot that is beyond its pool or
+table or, for `endpoint`, `notification` and `context`, that holds none give
+`malformed`; a refused step leaves the state before it.
 
 The `#guard`s below run one case of each vector of the file, its input and
-output literals of the file, and check the largest write set of a commit. The
-whole file is replayed by the driver of the vectors.
+output literals of the file, check the largest write set of a commit, and that
+inputs of another form are `malformed`. The whole file is replayed by the driver
+of the vectors.
 -/
 
 @[expose] public section
@@ -84,9 +87,12 @@ def keyValue (f : String) : Option (String × String) :=
   | (key, '=' :: value) => some (String.ofList key, String.ofList value)
   | _ => none
 
-/-- The value of the field `key` of an input. -/
-def field (input : String) (key : String) : Option String :=
-  (((splitOnChar ' ' input).filterMap keyValue).find? (·.1 == key)).map (·.2)
+/-- The values of the fields `fixture`, `do` and `call` of an input, which has these three
+alone, in this order. -/
+def fields (input : String) : Option (String × String × String) :=
+  match (splitOnChar ' ' input).map keyValue with
+  | [some ("fixture", f), some ("do", d), some ("call", c)] => some (f, d, c)
+  | _ => none
 
 /-- The value of a digit, decimal or lowercase hexadecimal. -/
 def digit (c : Char) : Option Nat :=
@@ -130,6 +136,9 @@ def reference (s : String) : Option ObjectRef :=
   | none, [p, i, g] => do pure ⟨← u64 p, UInt32.ofNat (← numberBelow 32 i), ← u64 g⟩
   | none, _ => none
 
+/-- A reference to an object of the pool with the number `p`. -/
+def referenceIn (p : UInt64) (s : String) : Option ObjectRef := (reference s).filter (·.pool == p)
+
 /-- A pool, with its kind, by the name of the kind. -/
 def pool : String → Option (Pool × Kind)
   | "process" => some (.process, .process)
@@ -146,10 +155,12 @@ def rightNames : Kind → List String
   | .notification => ["signal", "wait", "grant", "revoke"]
   | _ => []
 
-/-- A mask of rights of the kind `k`, the names of the rights joined by `+`. -/
+/-- A mask of rights of the kind `k`, the names of the rights joined by `+`, from the
+lowest bit on and each once. -/
 def rights (k : Kind) (s : String) : Option Nat :=
-  (splitOnChar '+' s).foldlM (fun m n =>
-    ((rightNames k).findIdx? (· == n)).map fun i => m + 2 ^ i) 0
+  (splitOnChar '+' s).foldlM (fun m n => do
+    let i ← (rightNames k).findIdx? (· == n)
+    if m < 2 ^ i then some (m + 2 ^ i) else none) 0
 
 /-- A step `<name>(<arguments>)`. -/
 def call (s : String) : Option (String × List String) :=
@@ -251,20 +262,20 @@ def ipcOf (s : State) : Option Ipc.State :=
 of `drain_step` until `drained`, one for each thread and one more. Neither
 writes the state of this component. -/
 def ipcStep (s : State) : String × List String → Option (State × String)
-  | ("call", [p, h]) => do
+  | ("call", ["R", h]) => do
     let i ← ipcOf s
     let h ← handle h
     let served := match s.core.caps.state.lookupFor R h .call with
       | .ok f => s.core.threadAlive (i.endpointAt f.object.slot.toNat).bound
       | .error _ => false
-    match i.call ⟨RT, ← reference p⟩ h ⟨0, 0⟩ 0 none served 1000 with
+    match i.call ⟨RT, R⟩ h ⟨0, 0⟩ 0 none served 1000 with
     | .ok (_, .ended (.status .peerClosed)) => pure (s, "PeerClosed")
     | .ok (_, .ended _) => pure (s, "ended")
     | .ok (_, .blocked) => pure (s, "blocked")
     | .error e => pure (s, s!"err={e.name}")
   | ("drain", [r]) => do
     let i ← ipcOf s
-    let r ← reference r
+    let r ← referenceIn 3 r
     let rec go : Nat → Ipc.State → String
       | 0, _ => "more"
       | n + 1, i =>
@@ -277,7 +288,7 @@ def ipcStep (s : State) : String × List String → Option (State × String)
 
 /-- What a test writes into the state. -/
 def writeStep (s : State) : String × List String → Option (State × String)
-  | ("leave_alive", [p]) => do pure (leaveAlive s (← reference p).slot.toNat, "ok")
+  | ("leave_alive", [p]) => do pure (leaveAlive s (← referenceIn 1 p).slot.toNat, "ok")
   | ("set_generations", [q, g]) => do pure (setGenerations s (← pool q).1 (← u64 g), "ok")
   | ("set_free", [n]) => do pure (setFree s (← numberBelow 32 n), "ok")
   | _ => none
@@ -306,7 +317,9 @@ def readStep (first last s : State) : String × List String → Option String
         s!"state=allocated generation={x.generation} owner={refText p}"
       | .retired => s!"state=retired generation={x.generation}"
   | ("endpoint", [n]) => do
-    let e := (← ipcOf s).endpointAt (← numberBelow 32 n)
+    let i ← numberBelow 32 n
+    let _ ← (← s.core.table.slot? .endpoint i).owner?
+    let e := (← ipcOf s).endpointAt i
     let receiver := (e.receiver.map toString).getD "none"
     pure s!"bound={refText e.bound} queue={queueText e.first} receiver={receiver}"
   | ("notification", [n]) => do
@@ -314,30 +327,32 @@ def readStep (first last s : State) : String × List String → Option String
     let _ ← (← s.core.table.slot? .notification i).owner?
     let x := Waits.Notification.cleared
     pure s!"word={x.word} waiters={queueText x.waiters.first} direct={queueText x.direct.first}"
-  | ("slot", [p, i]) => do
-    let e := s.core.caps.state.view (← reference p) (← numberBelow 16 i)
+  | ("slot", ["R", i]) => do
+    let i ← numberBelow 16 i
+    let _ ← s.core.caps.state.entry? R.slot.toNat i
+    let e := s.core.caps.state.view R i
     pure (if e.filled then s!"object={refText e.object} rights={rightsText e.kind e.rights}"
       else "empty")
   | ("count", [r]) => do
     match s.core.caps.state.count (← reference r) with
     | .ok n => pure s!"count={n}"
     | .error e => pure s!"err={e.name}"
-  | ("usage", [p, i]) => do
+  | ("usage", ["R", i]) => do
     let i ← match i with
       | "endpoints" => some Item.endpoints
       | "notifications" => some Item.notifications
       | _ => none
-    pure s!"usage={(← itemOf s (← reference p) i).used}"
+    pure s!"usage={(← itemOf s R i).used}"
   | ("counts", [q]) => do
     let c := s.core.table.counts (← pool q).1
     pure s!"free={c.free} allocated={c.allocated} retired={c.retired}"
   | ("context", [t]) => do
-    let c ← (s.core.contexts.getD (← reference t).slot.toNat none)
+    let c ← (s.core.contexts.getD (← referenceIn 2 t).slot.toNat none)
     pure (if c == Context.Context.new c.elr c.sp then s!"Context::new({hex c.elr},{hex c.sp})"
       else "other")
   | ("unchanged", []) => some (unchangedText (s == last))
   | ("unchanged", [t]) => do
-    let t ← reference t
+    let t ← referenceIn 2 t
     pure (unchangedText (threadSlot s t == threadSlot first t))
   | _ => none
 
@@ -366,10 +381,10 @@ def fixtureOf : String → Option State
 be read. -/
 def replay (input : String) : String :=
   (do
-    let first ← fixtureOf (← field input "fixture")
-    let earlier ← field input "do"
+    let (name, earlier, call) ← fields input
+    let first ← fixtureOf name
     let (last, s) ← run first (if earlier == "-" then [] else splitOnChar ';' earlier)
-    let (_, o) ← step first last s (← field input "call")
+    let (_, o) ← step first last s call
     pure o).getD "malformed"
 
 /-! ## Representative cases -/
@@ -490,5 +505,19 @@ def wideItems : Option (Nat × Bool) :=
       (commit s R RT wideChild).toOption.isSome)
 
 #guard wideItems == some (31, true)
+
+/-- Inputs that `replay` refuses: a piece that is no field, an unknown field, a field twice, a
+space too many, the fields and two rights in another order, a right twice, a slot that holds no
+endpoint, slots beyond the pool and the table, and a process for a thread. -/
+def malformed : List String :=
+  ["fixture=child garbage do=- call=counts(endpoint)",
+    "fixture=child key=value do=- call=counts(endpoint)",
+    "fixture=child do=- do=- call=counts(endpoint)", "fixture=child  do=- call=counts(endpoint)",
+    "do=- fixture=child call=counts(endpoint)",
+    "fixture=child do=create_endpoint(0@1,3@1,4) call=derive(4@1,grant+send,5)",
+    "fixture=child do=create_endpoint(0@1,3@1,4) call=derive(4@1,send+send,5)",
+    "fixture=child do=- call=endpoint(0)", "fixture=child do=- call=endpoint(8)",
+    "fixture=child do=- call=slot(R,16)", "fixture=child do=- call=context(P)"]
+#guard malformed.all (replay · == "malformed")
 
 end Krepi.SpecTests.Creation.Replay
