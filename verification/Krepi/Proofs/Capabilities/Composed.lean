@@ -25,87 +25,86 @@ Every theorem here restates lemmas of the modules
 `Krepi.Proofs.Capabilities.*Lemmas`, which hold the proofs. No proof module
 imports this one; lemmas that several proof modules share go into
 modules of their own that hold no registered theorem. Mathlib is imported so
-that the gate counts the heartbeats of each theorem. No feature document
-covers the component, so the theorems name no feature ID.
+that the gate counts the heartbeats of each theorem.
 -/
 
 namespace Krepi.Proofs.Capabilities.Composed
 
 open Krepi.SpecProperties.Capabilities
 
-/-- Proves `ComposedInitHolds`. -/
+/-- Proves `ComposedInitHolds`. Feature: `krepi.kernel.capabilities`. -/
 public theorem composedInitHolds : ComposedInitHolds := fun _ _ _ _ _ _ ht h =>
   ⟨ComposedKernelLemmas.composedInit_wellFormed ht h, ComposedKernelLemmas.composedInit_holds ht h⟩
 
-/-- Proves `ComposedInstallKeeps`. -/
+/-- Proves `ComposedInstallKeeps`. Feature: `krepi.kernel.capabilities`. -/
 public theorem composedInstallKeeps : ComposedInstallKeeps := fun _ _ hw hh h =>
   ComposedEntryLemmas.stepBy_keeps hw hh h
 
-/-- Proves `ComposedDeriveKeeps`. -/
+/-- Proves `ComposedDeriveKeeps`. Feature: `krepi.kernel.capabilities`. -/
 public theorem composedDeriveKeeps : ComposedDeriveKeeps := fun _ _ hw hh h =>
   ComposedEntryLemmas.stepBy_keeps hw hh h
 
-/-- Proves `ComposedCopyKeeps`. -/
+/-- Proves `ComposedCopyKeeps`. Feature: `krepi.kernel.capabilities`. -/
 public theorem composedCopyKeeps : ComposedCopyKeeps := fun _ _ hw hh h =>
   ComposedEntryLemmas.stepBy_keeps hw hh h
 
-/-- Proves `ComposedCloseKeeps`. -/
+/-- Proves `ComposedCloseKeeps`. Feature: `krepi.kernel.capabilities`. -/
 public theorem composedCloseKeeps : ComposedCloseKeeps := fun _ _ hw hh h =>
   ComposedEntryLemmas.stepBy_keeps hw hh h
 
-/-- Proves `ComposedRevokeKeeps`. -/
+/-- Proves `ComposedRevokeKeeps`. Feature: `krepi.kernel.capabilities`. -/
 public theorem composedRevokeKeeps : ComposedRevokeKeeps := fun _ _ hw hh h =>
   ComposedEntryLemmas.stepBy_keeps hw hh h
 
-/-- Proves `ComposedReserveKeeps`. -/
+/-- Proves `ComposedReserveKeeps`. Feature: `krepi.kernel.capabilities`. -/
 public theorem composedReserveKeeps : ComposedReserveKeeps := fun _ _ hw hh h =>
   ComposedEntryLemmas.stepBy_keeps hw hh h
 
-/-- Proves `ComposedCommitKeeps`. -/
+/-- Proves `ComposedCommitKeeps`. Feature: `krepi.kernel.capabilities`. -/
 public theorem composedCommitKeeps : ComposedCommitKeeps := fun _ _ hw hh h =>
   ComposedEntryLemmas.stepBy_keeps hw hh h
 
-/-- Proves `ComposedAbortKeeps`. -/
+/-- Proves `ComposedAbortKeeps`. Feature: `krepi.kernel.capabilities`. -/
 public theorem composedAbortKeeps : ComposedAbortKeeps := fun _ _ hw hh h =>
   ComposedEntryLemmas.stepBy_keeps hw hh h
 
-/-- Proves `ComposedTeardownStepKeeps`. -/
+/-- Proves `ComposedTeardownStepKeeps`. Feature: `krepi.kernel.capabilities`. -/
 public theorem composedTeardownStepKeeps : ComposedTeardownStepKeeps := fun _ _ hw hh h =>
   ComposedEntryLemmas.stepBy_keeps hw hh h
 
-/-- Proves `ComposedBootRootKeeps`. -/
+/-- Proves `ComposedBootRootKeeps`. Feature: `krepi.kernel.capabilities`. -/
 public theorem composedBootRootKeeps : ComposedBootRootKeeps := fun _ _ hw hh h =>
   ComposedKernelLemmas.composedBootRoot_keeps hw hh h
 
-/-- Proves `ComposedCreateKeeps`. -/
+/-- Proves `ComposedCreateKeeps`. Feature: `krepi.kernel.capabilities`. -/
 public theorem composedCreateKeeps : ComposedCreateKeeps := fun _ _ hw hh h =>
   ComposedKernelLemmas.composedCreate_keeps hw hh h
 
-/-- Proves `ComposedSpawnKeeps`. -/
+/-- Proves `ComposedSpawnKeeps`. Feature: `krepi.kernel.capabilities`. -/
 public theorem composedSpawnKeeps : ComposedSpawnKeeps := fun _ _ hw hh h =>
   ComposedKernelLemmas.composedSpawn_keeps hw hh h
 
-/-- Proves `ComposedReleaseObjectKeeps`. -/
+/-- Proves `ComposedReleaseObjectKeeps`. Feature: `krepi.kernel.capabilities`. -/
 public theorem composedReleaseObjectKeeps : ComposedReleaseObjectKeeps := fun _ _ hw hh h =>
   ComposedKernelLemmas.composedReleaseObject_keeps hw hh h
 
-/-- Proves `ComposedReapKeeps`. -/
+/-- Proves `ComposedReapKeeps`. Feature: `krepi.kernel.capabilities`. -/
 public theorem composedReapKeeps : ComposedReapKeeps := fun _ _ hw hh h =>
   ComposedKernelLemmas.composedReap_keeps hw hh h
 
-/-- Proves `ComposedCountKeeps`. -/
+/-- Proves `ComposedCountKeeps`. Feature: `krepi.kernel.capabilities`. -/
 public theorem composedCountKeeps : ComposedCountKeeps := fun _ _ hw hh h =>
   ComposedKernelLemmas.composedCount_keeps hw hh h
 
-/-- Proves `ReachableWellFormed`. -/
+/-- Proves `ReachableWellFormed`. Feature: `krepi.kernel.capabilities`. -/
 public theorem reachableWellFormed : ReachableWellFormed := fun _ h =>
   (CapReachableLemmas.reachable_inv h).1
 
-/-- Proves `ReachableHolds`. -/
+/-- Proves `ReachableHolds`. Feature: `krepi.kernel.capabilities`. -/
 public theorem reachableHolds : ReachableHolds := fun _ h =>
   (CapReachableLemmas.reachable_inv h).2.1
 
-/-- Proves `ReachableProjects`. -/
+/-- Proves `ReachableProjects`. Feature: `krepi.kernel.capabilities`. -/
 public theorem reachableProjects : ReachableProjects := fun _ _ _ h ha hs =>
   CapReachableLemmas.reachable_projects h ha hs
 
