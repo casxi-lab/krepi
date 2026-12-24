@@ -36,7 +36,9 @@ mod cycles;
 mod endings;
 mod errors;
 mod examples;
+mod model;
 mod replies;
+mod results;
 mod transfers;
 mod writes;
 
@@ -46,6 +48,12 @@ const PARTIES: usize = 17;
 
 /// The slots of a capability table.
 const SLOTS: usize = 16;
+
+/// The period of the budgets.
+const PERIOD: u64 = 1_000_000;
+
+/// The caps of the classes control, interactive and background.
+const CAPS: [u64; 3] = [10_000, 850_000, 40_000];
 
 /// The number of the process pool; the thread, the endpoint and the
 /// notification pool take the numbers after it.
@@ -169,12 +177,17 @@ impl Bench {
     /// The state after boot at the epoch 0, with a period of 1,000,000 ticks
     /// and a time slice of 100,000.
     fn new() -> Bench {
-        let (n, slots) = (PARTIES as u32, SLOTS as u32);
-        let fields: [u32; 12] = [n, n, n, n, 1, slots, 1, 0, 0, 0, 0, 0];
+        Bench::with_slots(SLOTS)
+    }
+
+    /// The same state with `slots` slots in each capability table.
+    fn with_slots(slots: usize) -> Bench {
+        let (n, m) = (PARTIES as u32, slots as u32);
+        let fields: [u32; 12] = [n, n, n, n, 1, m, 1, 0, 0, 0, 0, 0];
         let bytes: Vec<u8> = fields.iter().flat_map(|f| f.to_le_bytes()).collect();
         let capacities = validate_capacities(&bytes, u64::MAX, 1, 1, 0).expect("the record");
         let entries = CapabilityEntry { words: [0; 92] };
-        let entries = leaked(entries, PARTIES * SLOTS);
+        let entries = leaked(entries, PARTIES * slots);
         let tables = Tables::new(capacities, entries).expect("the tables");
         let storage = Storage {
             processes: leaked(ProcessSlot::UNWRITTEN, PARTIES),
@@ -185,10 +198,10 @@ impl Bench {
             capability_tables: entries,
         };
         let budgets = ledger::Parameters {
-            replenish_period: 1_000_000,
-            control_cap: 10_000,
-            interactive_cap: 850_000,
-            background_cap: 40_000,
+            replenish_period: PERIOD,
+            control_cap: CAPS[0],
+            interactive_cap: CAPS[1],
+            background_cap: CAPS[2],
             kernel_margin: 100_000,
         };
         let none = AuditCounts {
@@ -498,25 +511,40 @@ impl Bench {
     /// The teardown of the table of `party`, each step with `reply_deleted` for
     /// each reply capability that it deletes. It gives what those gave.
     fn teardown(&mut self, party: Party, now: u64) -> Vec<SettleResult> {
-        let (mut ends, mut next) = (Vec::new(), 0);
-        loop {
-            let deleted = (next..next + REVOKE_BATCH as u64).filter_map(|slot| {
-                let entry = self.table.entry(party.process.slot, slot as u32)?;
-                let reply = (party, handle(slot, entry.words[1]));
-                self.lookup(reply, ObjectKind::Reply, Rights::REPLY).ok()
-            });
-            let deleted: Vec<Found> = deleted.collect();
-            let (table, buffer, process) = (&self.table, &mut self.buffer, party.process);
-            let step = (self.tables).teardown_step(table, buffer, process, next);
-            for reply in deleted {
-                let ended = self.stage_deleted(reply.object, reply.badge, now);
-                ends.push(ended.expect("a wait"));
-            }
-            self.end(true);
-            match step.expect("a step") {
-                TeardownResult::Next(slot) => next = slot,
-                TeardownResult::Complete => return ends,
-            }
+        let (mut ends, mut next) = (Vec::new(), Some(0));
+        while let Some(slot) = next {
+            let (given, after) = self.teardown_step(party, slot, now);
+            ends.extend(given);
+            next = after;
+        }
+        ends
+    }
+
+    /// One step of that teardown from the slot on, with what each
+    /// `reply_deleted` gave and the slot of the next step, or none.
+    fn teardown_step(
+        &mut self,
+        party: Party,
+        next: u64,
+        now: u64,
+    ) -> (Vec<SettleResult>, Option<u64>) {
+        let deleted = (next..next + REVOKE_BATCH as u64).filter_map(|slot| {
+            let entry = self.table.entry(party.process.slot, slot as u32)?;
+            let reply = (party, handle(slot, entry.words[1]));
+            self.lookup(reply, ObjectKind::Reply, Rights::REPLY).ok()
+        });
+        let deleted: Vec<Found> = deleted.collect();
+        let (table, buffer, process) = (&self.table, &mut self.buffer, party.process);
+        let step = (self.tables).teardown_step(table, buffer, process, next);
+        let ends = deleted.iter().map(|reply| {
+            let ended = self.stage_deleted(reply.object, reply.badge, now);
+            ended.expect("a wait")
+        });
+        let ends = ends.collect();
+        self.end(true);
+        match step.expect("a step") {
+            TeardownResult::Next(slot) => (ends, Some(slot)),
+            TeardownResult::Complete => (ends, None),
         }
     }
 

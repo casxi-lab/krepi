@@ -130,6 +130,10 @@ pub fn stack_top() -> u64 {
 ///
 /// Panics when the bundle is not at its link symbols, when the bundle holds
 /// a capacity record, and as the steps of the boot do.
+// Always inlined into the entry of the image, its one caller: `Boot` takes
+// about 5 KiB, and without that the frame of the entry and that of this
+// function each hold one at the deepest point of the boot stack.
+#[inline(always)]
 pub fn boot<const N: usize>(image: &str, bundle: &'static [u8]) -> Boot<N> {
     common::start(image);
     let tree = memory::device_tree();

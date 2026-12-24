@@ -47,7 +47,7 @@ make, so it has no root, no mutant and no refinement here.
 | Name | `ipc`, in the state `planned` |
 | Module | `Ipc`, the namespace of the generated definitions |
 | Feature | `krepi.kernel.ipc`, the [feature document](../../../features/kernel/ipc.md) that the requirements list; the registry names the feature once the obligations are registered |
-| Entries | The 9 rows of the [entry table](contract.md#entry-points), lines 111 to 119 of the contract: one target, not split, since the rows are at most 12; none is excluded, since the module has no `unsafe` code, assembly or MMIO, and the effects of its operations on other components are not parts of its entries ([open obligations](contract.md#open-obligations)) |
+| Entries | The 9 rows of the [entry table](contract.md#entry-points), lines 111 to 119 of the contract: one target, not split, since the rows are at most 12; none is excluded, since the module has no `unsafe` code, assembly or MMIO, and the effects of its operations on other components are not parts of its entries; the rows of lines 120 to 124, the functions of the test composition `ipc_rig`, are outside the target ([open obligations](contract.md#open-obligations)) |
 | Roots | The 9 functions that the rows name, below |
 | Budget | The default of 1,800 s, one part ([cluster and budget](#cluster-and-budget)) |
 

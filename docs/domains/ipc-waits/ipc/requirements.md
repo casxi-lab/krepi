@@ -71,7 +71,7 @@ component.
 - **Host.** The host tests of the module `ipc` of the core run on the
   development host and in CI, with the tests that the
   [contract](contract.md#testing-obligations) adds, each with the times that
-  it passes, and the frozen vectors (planned).
+  it passes, and the frozen vectors.
 - One CPU. The queues of endpoints are shared state and the reply records
   per-thread state, classified as for several CPUs also while one CPU runs;
   no requirement here covers calls between CPUs or the locks that provide
