@@ -80,10 +80,6 @@ theorem nothing_val : BatchVal NOTHING (List.replicate 4 (.none, .none)) .none .
 def PlannedTo (b : Batch) (ds : List (EntryRef × EntryRef)) (i : Nat) : Prop :=
   ds.length = i ∧ BatchVal b (ds ++ List.replicate (4 - i) (.none, .none)) .none .clear true
 
-theorem PlannedTo.all (h : PlannedTo b ds 4) : BatchVal b ds .none .clear true := by
-  have h2 := h.2
-  rwa [Nat.sub_self, List.replicate_zero, List.append_nil] at h2
-
 theorem PlannedTo.skip {i : Nat} (h : PlannedTo b ds i) (hi : i < 4) :
     PlannedTo b (ds ++ [(.none, .none)]) (i + 1) := by
   have h2 := h.2
@@ -215,16 +211,13 @@ theorem deletes_eq (h : DeletionsVal a l) (r : capabilities.EntryRef) :
       same_reference_eq, hj, bind_ok, ↓reduceIte]
     exact (apply_ite ok _ _ _).symm
   · simp only [deletes_loop.body, revocation_batch, hi, hl, Nat.lt_irrefl, ↓reduceIte]
-  · rw [← show _ = l from h, List.map_map]
+  · rw [← show _ = l from h, List.map_map, Bool.eq_iff_iff, decide_eq_true_eq, List.mem_map]
     cases hf : a.val.find? _ with
-    | none =>
-      refine (decide_eq_false fun hm => ?_).symm
-      obtain ⟨d, hd, he⟩ := List.mem_map.1 hm
-      exact List.find?_eq_none.1 hf d hd (beq_iff_eq.2 he)
+    | none => exact ⟨fun hm => Bool.noConfusion hm, fun ⟨d, hd, he⟩ =>
+        (List.find?_eq_none.1 hf d hd (beq_iff_eq.2 he)).elim⟩
     | some d =>
       have hp := List.find?_some hf
-      exact (decide_eq_true (List.mem_map.2
-        ⟨d, List.mem_of_find?_eq_some hf, beq_iff_eq.1 hp⟩)).symm
+      exact ⟨fun _ => ⟨d, List.mem_of_find?_eq_some hf, beq_iff_eq.1 hp⟩, fun _ => rfl⟩
 
 /-- `revocation::left` after a walk: the nearest live ancestor that is not in
 `gone`, when the deletions name the live references of `gone`, or none. -/
@@ -257,10 +250,8 @@ theorem left_spec {s : State} {P gone : List EntryRef} {w : capabilities.reads.A
   cases (P.filter s.live).find? (· ∉ gone) with
   | some q => rfl
   | none =>
-    rw [Option.none_or]
-    cases hr : (List.replicate _ EntryRef.none).find? _ with
-    | none => rfl
-    | some q => exact List.eq_of_mem_replicate (List.mem_of_find?_eq_some hr)
+    rw [Option.none_or, List.find?_replicate]
+    split <;> first | rfl | (split <;> rfl)
 
 /-! ## The way to the next leaf -/
 
@@ -391,8 +382,7 @@ its mark once no child of it is left. -/
           rfl
       · rw [hi] at hP hD
         simp only [step_loop.body, revocation_batch, hi, Nat.lt_irrefl, ↓reduceIte, spec_ok]
-        rw [hD]
-        exact ⟨(List.append_nil ds).symm ▸ hP.all, rfl⟩
+        rw [hD]; exact ⟨hP.2, rfl⟩
     · exact ⟨Nat.zero_le _, [], ⟨rfl, nothing_val⟩, rfl⟩
   obtain ⟨⟨b, d⟩, hb, hv, hd⟩ := spec_iff.mp hl
   simp only at hv hd
@@ -464,9 +454,8 @@ include hw hf
         rw [hb] at hx
         obtain ⟨-, he, -, hn⟩ := teardown_view hw hx
         simp only [hb, ↓reduceIte] at hD
-        have hr : entryRefOf (refIn o n v.generation) =
-            refAt (refOf o) n.val (s.view (refOf o) n.val).generation := by
-          rw [entryRefOf_refIn, sv.generation]
+        have hr := entryRefOf_refIn o n v.generation
+        rw [sv.generation] at hr
         have hp : s.entryOf (entryRefOf (refIn o n v.generation)) = s.view (refOf o) n.val := by
           rw [hr]
           show (s.entry? (refOf o).slot.toNat (UInt16.ofNat n.val).toNat).getD default = _
@@ -485,9 +474,7 @@ include hw hf
         · rw [hD, List.append_assoc, deletionOf, vm, hr, vs]; rfl
     · simp only [closing_loop.body, revocation_batch, hi, Nat.lt_irrefl, ↓reduceIte]
   obtain ⟨b, hb, ds, gone, hP, -, hD⟩ := spec_iff.mp hl
-  refine spec_of_eq hb ?_
-  rw [show planClose s (refOf o) first.val 4 [] = ds from hD.trans (List.append_nil ds)]
-  exact hP.all
+  exact spec_of_eq hb (by rw [hD]; exact hP.2)
 
 /-- `revocation::pending_target`: the reference of the lowest slot of the step
 that is the target of a pending revocation, or none. -/
@@ -498,22 +485,6 @@ that is the target of a pending revocation, or none. -/
   obtain ⟨l, c⟩ := st
   have hx (n : Nat) := ownIn_val (i := n) o (h.entry o.slot.val n)
   have hl := slots_le hw
-  have hs : capabilities.revocation.pending_target_loop l c ws o first 0#usize =
-      ok ((((List.range' first.val 4).find? fun n =>
-        (s.view (refOf o) n).state == .usable && (s.view (refOf o) n).revocation == .removing).map
-          fun n => refIn o (scalarOf .U32 n) (ownIn (seenEntry ⟨l, c⟩ ws o.slot.val n) o).generation
-        ).getD capabilities.EntryRef.NONE) := by
-    unfold capabilities.revocation.pending_target_loop
-    refine revocation_search (by rw [List.length_range']; decide) (fun i j hi hj => ?_)
-      fun i hi => ?_ <;> rw [List.length_range'] at hi
-    · obtain ⟨n, hs, vs⟩ := revocation_slot (Nat.lt_of_lt_of_le hf hl) hi
-      simp only [pending_target_loop.body, revocation_batch, hi, lift, hs, own_standing_eq hU,
-        standingOf, is_usable_eq, removing_eq, reference_in_eq, hj, bind_ok, ↓reduceIte,
-        List.getElem_range', Nat.one_mul, ← vs, ← eq_scalarOf (Eq.refl n.val), (hx _).state,
-        (hx _).revocation]
-      cases (s.view (refOf o) n.val).state == .usable <;>
-        cases (s.view (refOf o) n.val).revocation == .removing <;> rfl
-    · simp only [pending_target_loop.body, revocation_batch, hi, Nat.lt_irrefl, ↓reduceIte]
   have hb : ((List.range' first.val 4).find? fun n => (s.view (refOf o) n).state == .usable &&
       (s.view (refOf o) n).revocation == .removing) = s.pendingTarget? (refOf o) first.val := by
     unfold State.pendingTarget? State.batch REVOKE_BATCH
@@ -526,7 +497,22 @@ that is the target of a pending revocation, or none. -/
     simp only [Bool.and_eq_true, beq_iff_eq] at hu
     have := (teardown_view hw (i := n) (process := refOf o) (by rw [Entry.filled, hu.1])).1
     omega
-  refine spec_of_eq hs ?_
+  unfold capabilities.revocation.pending_target capabilities.revocation.pending_target_loop
+  refine spec_of_eq (revocation_search (l := List.range' first.val 4) (p := fun n =>
+      (s.view (refOf o) n).state == .usable && (s.view (refOf o) n).revocation == .removing)
+    (f := fun n => refIn o (scalarOf .U32 n)
+      (ownIn (seenEntry ⟨l, c⟩ ws o.slot.val n) o).generation) (d := capabilities.EntryRef.NONE)
+    (by rw [List.length_range']; decide) (fun i j hi hj => ?_) fun i hi => ?_) ?_
+  · rw [List.length_range'] at hi
+    obtain ⟨n, hs, vs⟩ := revocation_slot (Nat.lt_of_lt_of_le hf hl) hi
+    simp only [pending_target_loop.body, revocation_batch, hi, lift, hs, own_standing_eq hU,
+      standingOf, is_usable_eq, removing_eq, reference_in_eq, hj, bind_ok, ↓reduceIte,
+      List.getElem_range', Nat.one_mul, ← vs, ← eq_scalarOf (Eq.refl n.val), (hx _).state,
+      (hx _).revocation]
+    cases (s.view (refOf o) n.val).state == .usable <;>
+      cases (s.view (refOf o) n.val).revocation == .removing <;> rfl
+  · rw [List.length_range'] at hi
+    simp only [pending_target_loop.body, revocation_batch, hi, Nat.lt_irrefl, ↓reduceIte]
   rw [hb]
   cases hn : s.pendingTarget? (refOf o) first.val with
   | none => exact entryRefOf_none
