@@ -152,7 +152,7 @@ mut`, interior mutability and `cfg` outside its allowlist ([rules 7 and
 
 ### Cluster and budget
 
-The module `syscall` decodes registers and reaches no function of another
+The function `syscall` decodes registers and reaches no function of another
 module, and the module `loader` refers to no other module of the core
 ([extractability](contract.md#extractability)). Neither target cuts a
 function, takes a premise of another target or gives one: the creation
