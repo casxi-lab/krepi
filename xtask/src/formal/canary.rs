@@ -2720,8 +2720,9 @@ mod tests {
         let theirs = step(gate, summary, &["GATE_OUTCOME: ${{ steps.gate.outcome }}"]);
         assert_eq!(step(parts, summary, &[outcome]), theirs);
         let check = "Check the sources and the patch against the manifest";
-        let tee = ["2>&1 | tee artifacts/canary/toolchain-check.txt"];
-        assert_eq!(step(parts, check, &tee), step(BUILD, check, &[]));
+        let tee = " \\\n            2>&1 | tee artifacts/canary/toolchain-check.txt";
+        let theirs = step(BUILD, check, &[]).join("\n") + tee;
+        assert_eq!(step(parts, check, &[]).join("\n"), theirs);
         // The gate, the base run and the comparator of a lane and the part of
         // a target are those of the jobs `formal run`, `formal lane` and
         // `formal shard`, with their limits, but for two lines: the canary

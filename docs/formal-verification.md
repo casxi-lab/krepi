@@ -589,11 +589,16 @@ The two image workflows run only for changes to
 `verification/image/`, a candidate included, or the two workflows.
 The publish workflow runs only on pushes to `main`, and its job alone may
 write packages; a pull request never publishes an image. Both run every
-step with `bash -eo pipefail`. Before the image build, both run the tool
-checks and a check that `check_notices` of the recipe fails when any
-component that `notices.txt` lists has a missing or empty notice. After the
-build, both run `verification/image/non-root-check.sh` in the image as the
-runner's user, without network and capabilities, with the variables that
+step with `bash -eo pipefail`, and the steps that print text of Aeneas,
+Charon, the image or the registry turn workflow commands off while they
+run, so that no line of that text acts as one. Both build the image under
+`.github/scripts/deadline.sh`, which ends the build at 52 minutes, within
+the 55 of its step, and passes a cancellation on to it. Before the image
+build, both run the tool checks and a check that `check_notices` of the
+recipe fails when any component that `notices.txt` lists has a missing or
+empty notice. After the build, both run
+`verification/image/non-root-check.sh` in the image as the runner's user,
+without network and capabilities, with the variables that
 tool commands get. It fails when an entry below `/opt/krepi-formal` cannot
 be read or can be written, or is a directory that cannot be searched, when a
 Mathlib build output cannot be read, when `lake env lean` cannot check a
@@ -604,7 +609,8 @@ when Charon and Aeneas cannot translate a crate of one function. It also
 records Git's refusal without the `safe.directory` variables, the time of
 `git status` there with and without `core.checkStat=minimal`, and whether
 Lake finds the installed library up to date. The publish workflow publishes
-only an image that passed the check. A test keeps the check's variables
+only an image that passed the check, and tries a push that fails again up
+to three times, after 10, 20 and 40 s. A test keeps the check's variables
 equal to those of tool commands, so a change of those variables also
 changes the check: its pull request builds the image, and its merge
 publishes one. Both record the available disk before and after removing
@@ -653,7 +659,10 @@ push nothing:
 - `toolchain canary verdict` concludes the run from those artifacts after
   the rows, also when one of them failed.
 
-The steps of a row end its job at the first that fails, each by its id:
+The steps of a row end its job at the first that fails, each by its id;
+those that print text of Aeneas, Charon or the image turn workflow commands
+off while they run, as does the step of `canary limits` that resolves the
+head:
 
 1. `runner`, `disk`, `sampler`, `xtask` and `copy`: record the runner and
    refuse a root user or a checkout of another owner, record the disk,
@@ -772,10 +781,11 @@ one of a failure. Of the build log, the error line and the output lines of
 the failure block are read; only the script that the error line of a failed
 process quotes, which the first line of the block also names, is left out,
 since it holds the recipe's own texts. The summary of the workflow run and
-one annotation give the finding, and the artifact
-`formal-canary-<run>-<attempt>` holds `verdict.json`. The artifact of each
-part holds, from `artifacts/canary/`, the records, the outputs of
-`resolve`, `derive` and `toolchain-check`, the manifest of the build and
+one annotation, which holds the first line of the detail, escaped, give the
+finding, and the artifact `formal-canary-<run>-<attempt>` holds
+`verdict.json`. The artifact of each part holds, from `artifacts/canary/`,
+the records, the outputs of `resolve`, `derive` and `toolchain-check`, the
+manifest of the build and
 that of the gate, the diff of the derived files, the two commits and the
 exit statuses of the build and of its parts; from `artifacts/image/`, the
 build log, `versions.json`, the switch export, the layers and the disk
@@ -2469,11 +2479,13 @@ statements, runs neither.
 request against the rules for changes of statements, proofs, sources,
 registries and tool pins.
 `PATH` is the JSON of a `pull_request` event as GitHub writes it, the file
-of `GITHUB_EVENT_PATH`; the guard reads `pull_request.base.sha`,
-`pull_request.head.sha`, the names of `pull_request.labels`, and
-`pull_request.body`, which may be absent or `null`, and fails on an event
-without the two commits and the labels. It runs Git itself in the
-repository root, with literal pathspecs and without optional locks, in an
+of `GITHUB_EVENT_PATH`, in CI with the labels that the pull request has when
+the job reads them ([CI job](#ci-job)); the guard reads
+`pull_request.base.sha`, `pull_request.head.sha`, the names of
+`pull_request.labels`, and `pull_request.body`, which may be absent or
+`null`, and fails on an event without the two commits and the labels. It
+runs Git itself in the repository root, with literal pathspecs and without
+optional locks, in an
 environment of the caller's `PATH` alone with `GIT_CONFIG_NOSYSTEM=1` and
 `GIT_CONFIG_GLOBAL=/dev/null`, so that variables such as `GIT_DIR` and
 `GIT_INDEX_FILE` and the caller's configuration cannot change what it
@@ -2950,8 +2962,9 @@ the mode of their trigger ([receipt](#receipt)): `REQUIRED` on a pull
 request, `FORCED_FULL` on a manual run `full`, `WEEKLY` on a manual run
 `weekly` and on the schedule, and none on a push. The jobs run on a
 GitHub-hosted `ubuntu-24.04-arm` runner, may only read the repository's
-contents, the six checks and the review below also its workflow runs, use
-no stored credentials, and run actions pinned to full commit SHAs.
+contents, the six checks and the review below also its workflow runs and
+`formal guard` its pull requests, use no stored credentials, and run
+actions pinned to full commit SHAs.
 
 The gate runs when the label `full-check` is added to a pull request whose
 change affects it, by the decision of the job `formal fast` below, and on
@@ -3251,11 +3264,17 @@ cannot list them; from the list it gives the decision, `affected` or
 rule of the registry allows, as its outputs, and it uploads the list as
 `formal-impact-<commit>-<attempt>`. `formal guard` runs
 `cargo xtask formal guard` with the event of the run ([guard](#guard)), and
-its failure fails the job. Each first fails on any event but a pull
-request and on a re-run of an older run, as above, then checks out the head
-with its history, builds xtask, runs its command under
-`.github/scripts/deadline.sh --stop-commands` with 1 minute and 30 s for
-its kill, and writes what the command printed into the summary of the
+its failure fails the job. A step before it replaces the labels of the event
+by those that the API gives the pull request at that time, since the run
+that is left of those that opening a pull request with labels starts may be
+one whose event lacks them; the description, the base and the head stay
+those of the event. That step fails when the request fails, when the pull
+request has another head than the event, and when its labels lack the one
+that the event added or hold the one that it removed. Each first fails on
+any event but a pull request and on a re-run of an older run, as above,
+then checks out the head with its history, builds xtask, runs its command
+under `.github/scripts/deadline.sh --stop-commands` with 1 minute and 30 s
+for its kill, and writes what the command printed into the summary of the
 workflow run, with each carriage return escaped and indented as code; each
 has 10 minutes.
 
