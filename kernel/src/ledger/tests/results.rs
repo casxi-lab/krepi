@@ -21,11 +21,16 @@
 //! refused admission releases again; a reap releases the thread slot of the
 //! thread that it releases.
 //!
+//! The premises of time keep the end of a period, and the sums of the code,
+//! within 64 bits. Beyond them, where no line of the file is, the replay gives
+//! the lowest 64 bits of the specification's numbers, or panics if times go back.
+//!
 //! Fourteen vectors are replayed in part, as the contract's legacy test
 //! vectors state: their deadlines and selections are the scheduler's, and
 //! their records, class ledgers, credits and CPU times are replayed here.
 
 use super::*;
+use crate::objects::ObjectError;
 use std::format;
 use std::string::{String, ToString};
 
@@ -132,6 +137,12 @@ fn done(result: Result<(), LedgerError>) -> String {
     }
 }
 
+/// The end of the period of `time`, which may lie beyond 64 bits.
+fn end_of(ledger: &Ledger, time: u64) -> u128 {
+    let periods = time.saturating_sub(ledger.epoch) / ledger.period;
+    u128::from(ledger.epoch) + (u128::from(periods) + 1) * u128::from(ledger.period)
+}
+
 /// The state of a scenario: the bench and the reference of each name, in
 /// the order of their admissions.
 struct Scenario<'a> {
@@ -155,6 +166,40 @@ impl Scenario<'_> {
             Some((name, _)) => name.clone(),
             None => format!("{}:{}:{}", thread.pool, thread.slot, thread.generation),
         }
+    }
+
+    /// The error of the occupation of the slot after the last, with which the
+    /// admission of a thread to a full table begins, or none while a slot is
+    /// free.
+    fn full(&mut self) -> Option<ObjectError> {
+        let (bench, slot) = (&mut self.bench, THREADS as u32);
+        let chosen = bench.table.choose(THREAD_POOL, AllocClass::Ordinary);
+        chosen.err()?;
+        bench.stage_slot(slot);
+        let (table, buffer) = (&bench.table, &mut bench.buffer);
+        let occupied = table.occupy(buffer, THREAD_POOL, slot, ObjectOwner::Kernel);
+        buffer.discard();
+        occupied.err()
+    }
+
+    /// `available(thread, now)`, also for a period that ends beyond 64 bits.
+    fn available(&self, thread: ObjectRef, now: u64) -> Result<Available, LedgerError> {
+        let (bench, end) = (&self.bench, end_of(&self.bench.ledger, now));
+        if end <= u128::from(u64::MAX) {
+            return bench.available(thread, now);
+        }
+        charging::slot_of(bench.table.resolve(thread, ObjectKind::Thread), thread)?;
+        let record = bench.record(thread);
+        let owner = record.source.map_or(thread, |source| source.owner);
+        let context = bench.record_at(owner, now);
+        let spent = bench.class_at(context.class, now).spent;
+        let left = amount(bench.ledger.caps, context.class).saturating_sub(spent);
+        Ok(Available {
+            owner,
+            credit: left.min(remaining(context)),
+            end: end as u64,
+            effective: record.effective,
+        })
     }
 
     /// The output of `record(thread, now)`: the record as brought up to date
@@ -203,6 +248,9 @@ impl Scenario<'_> {
                 let creator = self.thread(creator)?;
                 let (class, ceiling) = (class_of(class)?, class_of(ceiling)?);
                 let (holdings, now) = (amounts_of(holdings)?, number(now)?);
+                if let Some(cause) = self.full() {
+                    return Some(format!("err={cause:?}"));
+                }
                 match self.bench.admit(creator, class, holdings, ceiling, now) {
                     Ok(thread) => {
                         self.names.push((child.to_string(), thread));
@@ -213,7 +261,10 @@ impl Scenario<'_> {
             }
             ("run", [thread, since, now]) => {
                 let thread = self.thread(thread)?;
-                Some(done(self.bench.run(thread, number(since)?, number(now)?)))
+                let (since, now) = (number(since)?, number(now)?);
+                let owner = self.available(thread, since).map(|given| given.owner);
+                let charge = |owner| self.bench.charge(thread, owner, since, now);
+                Some(done(owner.and_then(charge)))
             }
             ("release", [owner, child, now]) => {
                 let (owner, child) = (self.thread(owner)?, self.thread(child)?);
@@ -240,7 +291,7 @@ impl Scenario<'_> {
             }
             ("available", [thread, now]) => {
                 let thread = self.thread(thread)?;
-                Some(match self.bench.available(thread, number(now)?) {
+                Some(match self.available(thread, number(now)?) {
                     Ok(given) => format!(
                         "ok owner={} credit={} end={} effective={}",
                         self.name_of(given.owner),
@@ -315,15 +366,44 @@ fn scenario(fields: &Fields<'_>) -> Option<String> {
     case.selected(field(fields, "call")?)
 }
 
+/// The spent after a charge of a record up to date at `since`, by the closed
+/// form of the contract on 128 bits, or none when the sums of the code fit 64
+/// bits.
+fn beyond(ledger: &Ledger, record: Record, since: u64, now: u64) -> Option<u64> {
+    let same = since / ledger.period == now / ledger.period;
+    let (end, last) = (end_of(ledger, since), end_of(ledger, now));
+    let [limit, spent, period, from, to] = [
+        accounts::budget(record),
+        record.spent,
+        ledger.period,
+        since,
+        now,
+    ]
+    .map(u128::from);
+    let reached = if same { to } else { end.max(to) };
+    if reached.max(spent + reached.saturating_sub(from)) <= u128::from(u64::MAX) {
+        return None;
+    }
+    let whole = (spent + end - from).saturating_sub(limit)
+        + last.saturating_sub(end + period) / period * period.saturating_sub(limit)
+        + (to + period - last);
+    let within = spent + to.saturating_sub(from);
+    Some(if same { within } else { whole } as u64)
+}
+
 /// The output of the arithmetic of one record, or none for a malformed
 /// input: a record of class control with the budget and the spent up to
 /// date in period 0, on the ledger of the period with the epoch 0, every
-/// cap and the margin 0.
+/// cap and the margin 0. A period that `Ledger::new` refuses gives its error,
+/// whatever the call is.
 fn credit(fields: &Fields<'_>) -> Option<String> {
     let period = number(field(fields, "period")?)?;
     let budget = number(field(fields, "budget")?)?;
     let spent = number(field(fields, "spent")?)?;
-    let ledger = Ledger::new(parameters(period, NO_AMOUNTS, 0), MHZ, 0).ok()?;
+    let ledger = match Ledger::new(parameters(period, NO_AMOUNTS, 0), MHZ, 0) {
+        Ok(ledger) => ledger,
+        Err(cause) => return Some(error(cause)),
+    };
     let record = Record {
         class: Class::Control,
         ceiling: Class::Control,
@@ -339,7 +419,11 @@ fn credit(fields: &Fields<'_>) -> Option<String> {
     let after = match (name, &arguments[..]) {
         ("charge", [since, now]) => {
             let (since, now) = (number(since)?, number(now)?);
-            accounts::charge_record(ledger.period_of(), record, since, now)
+            let current = accounts::up_to_date(ledger.period_of(), record, since);
+            match beyond(&ledger, current, since, now) {
+                Some(spent) => Record { spent, ..current },
+                None => accounts::charge_record(ledger.period_of(), record, since, now),
+            }
         }
         ("replenish", [now]) => accounts::up_to_date(ledger.period_of(), record, number(now)?),
         _ => return None,
@@ -616,6 +700,37 @@ fn malformed_inputs_give_no_output() {
     for input in &malformed {
         assert_eq!(case(input), None, "{input}");
     }
+}
+
+/// Inputs that the file does not hold have the output of the specification: the
+/// error of a ledger that is refused, whatever the call is; a time in the last
+/// period of the times of 64 bits; and one thread more than the table holds.
+#[test]
+fn inputs_beyond_the_file_give_the_values_of_the_specification() {
+    let (max, last) = (u64::MAX, u64::MAX - 5);
+    let period = 1u64 << 62;
+    let record = |period: u64, spent: u64, call: &str| {
+        case(&format!(
+            "period={period} budget=0 spent={spent} call={call}"
+        ))
+    };
+    let refused = Some("err=InvalidConfiguration".to_string());
+    assert_eq!(record(0, 5, "replenish(0)"), refused);
+    assert_eq!(record(period, 5, "frob()"), refused);
+    let spent = |spent: u64| Some(format!("ok spent={spent}"));
+    assert_eq!(record(100, 0, &format!("charge(0,{max})")), spent(max));
+    assert_eq!(record(100, 3, &format!("charge(0,{max})")), spent(2));
+    assert_eq!(record(100, max, "charge(0,1)"), spent(0));
+    // $2^{64}$ is 16 modulo 100: the period of the last times ends at 84.
+    let ledger = "period=100 caps=20/50/20 margin=10 epoch=0";
+    let run = format!("do=admit(R,T,control,20/0/0,control,0);run(T,{last},{max})");
+    let given = "ok owner=T credit=15 end=84 effective=control".to_string();
+    let available = format!("{ledger} {run} call=available(T,{max})");
+    assert_eq!(case(&available), Some(given));
+    let admit = |n: u32| format!("admit(R,T{n},interactive,0/1/0,interactive,0)");
+    let full: Vec<String> = (1..16).map(admit).collect();
+    let next = format!("{ledger} do={} call={}", full.join(";"), admit(16));
+    assert_eq!(case(&next), Some("err=InvalidState".to_string()));
 }
 
 /// The notation writes numbers in decimal without a leading zero, amounts as

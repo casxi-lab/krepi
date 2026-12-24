@@ -454,9 +454,10 @@ the thread, which has the count 1.
 - No operation composes the entries: the creation, lifecycle and dispatch
   components are not implemented, and no operation reaches the module `ipc`,
   which composes the entries of a transfer and of a reply capability. For an
-  image only the test composition composes them. So the tables of the
-  default images stay empty, no message of a program carries a capability, no
-  destruction of a process runs a teardown, and no revocation settles the
-  calls that wait through a withdrawn capability or drains a device grant.
+  image only the test compositions `capabilities_rig` and `ipc_rig` compose
+  them. So the tables of the default images stay empty, no message of a
+  program carries a capability, no destruction of a process runs a teardown,
+  and no revocation settles the calls that wait through a withdrawn
+  capability or drains a device grant.
 - One CPU: the order in which several CPUs take the tokens of tables is not
   covered.

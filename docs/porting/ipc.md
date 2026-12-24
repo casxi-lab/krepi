@@ -54,13 +54,13 @@ freezes as its
 | `src/ipc/budget.rs`: the caller of a delivered call, for the owner of the budgets | `kernel/src/ipc/delivery.rs` and `ending.rs`, which lend and withdraw the budget themselves, from the contract |
 | `src/abi/ipc.rs`: the operation numbers, the registers and the statuses | None: they belong to the [dispatch](../domains/runtime-sdk/dispatch/contract.md) component and the ABI inventory |
 | `src/ipc/tests.rs` and `src/abi/ipc/tests.rs`: fixtures and module declarations | The fixtures of the contract, on the bench of `kernel/src/ipc/tests.rs` |
-| `src/ipc/tests/admission.rs`: 7 tests | The host tests that are to replay the vectors |
-| `src/ipc/tests/closure.rs`: 4 tests | The host tests that are to replay the vectors |
-| `src/ipc/tests/lifetime.rs`: 6 tests | The host tests that are to replay the vectors, but the vector without a case, below |
-| `src/ipc/tests/ordering.rs`: 7 tests | The host tests that are to replay the vectors, but the vector without a case, below |
-| `src/abi/ipc/tests/authority.rs`: 7 tests | The host tests that are to replay the vectors |
-| `src/abi/ipc/tests/lifecycle.rs`: 9 tests | The host tests that are to replay the vectors, but the vector without a case, below |
-| `src/abi/ipc/tests/validation.rs`: 8 tests | The host tests that are to replay the vectors, but the vectors without a case, below |
+| `src/ipc/tests/admission.rs`: 7 tests | `kernel/src/ipc/tests/results.rs` |
+| `src/ipc/tests/closure.rs`: 4 tests | `kernel/src/ipc/tests/results.rs` |
+| `src/ipc/tests/lifetime.rs`: 6 tests | `kernel/src/ipc/tests/results.rs`, but the vector without a case, below |
+| `src/ipc/tests/ordering.rs`: 7 tests | `kernel/src/ipc/tests/results.rs`, but the vector without a case, below |
+| `src/abi/ipc/tests/authority.rs`: 7 tests | `kernel/src/ipc/tests/results.rs` |
+| `src/abi/ipc/tests/lifecycle.rs`: 9 tests | `kernel/src/ipc/tests/results.rs`, but the vector without a case, below |
+| `src/abi/ipc/tests/validation.rs`: 8 tests | `kernel/src/ipc/tests/results.rs`, but the vectors without a case, below |
 
 ## Changes
 
@@ -96,10 +96,11 @@ freezes as its
 ## Tests carried over
 
 The vector file `verification/vectors/ipc-waits/ipc.vectors` holds the 41 of
-the 48 vectors that have a case of an entry of this component. The host tests
-of the module are to replay them, with the expected outputs of the contract's
-rows, which differ from the prototype's assertions where its behaviour changes
-say so. The contract names each vector with its legacy test.
+the 48 vectors that have a case of an entry of this component, in 345 cases;
+each has a test in `kernel/src/ipc/tests/results.rs`, which replays them with
+the expected outputs of the contract's rows. These differ from the prototype's
+assertions where the contract's behaviour changes say so. The contract names
+each vector with its legacy test.
 
 Without a case, as the contract's rows state:
 
@@ -123,8 +124,8 @@ Without a case, as the contract's rows state:
 ## Behaviour changes
 
 Each behaviour change of the contract that concerns an entry of the module is
-listed with the tests of `kernel/src/ipc/tests` that fix it now; the replay of
-the vectors is to fix it as well:
+listed with the tests of `kernel/src/ipc/tests` that fix it beside the replay
+of the vectors:
 
 - **A reply capability.** The right to answer is an entry of the server's own
   table with the generation of the caller's reply record as its badge, where
@@ -179,10 +180,12 @@ the vectors is to fix it as well:
 The prototype ran the QEMU suite of `tools/src/suites/kernel/ipc.rs`,
 messages, replies, deadlines, cancellation, closure and isolation from EL0,
 and that of `tools/src/suites/kernel/transfers.rs`, the copy and the move of
-capabilities in messages. krepi has none of it yet: it needs the operations of
-the ABI and the creation of processes, and the QEMU tests that the contract's
+capabilities in messages. krepi has none of it from EL0 yet: it needs the
+operations of the ABI and the creation of processes, and the QEMU tests that
+the contract's
 [testing obligations](../domains/ipc-waits/ipc/contract.md#testing-obligations)
-name.
+name. The case `budget-schedule` of `cargo xtask qemu-boot` makes one call with
+its reply at EL1, through the test composition `ipc_rig`.
 
 ## Not carried over
 

@@ -41,9 +41,9 @@ an endpoint; the shared fields of the [state fields](contract.md#state-fields)
 as transactions that hold a token; and the composed layer, the alignment of
 each transaction with the steps of the composed layer of the
 [budget-ledger specification](../../scheduling/budget-ledger/specification.md#composed).
-The 9 functions of the 9 rows of the [entry table](contract.md#entry-points)
-are stated in the four modules from `Call` to `Settle`. The invariants and
-the properties are stated in
+The 9 functions of the 9 rows of lines 111 to 119 of the
+[entry table](contract.md#entry-points) are stated in the four modules from
+`Call` to `Settle`. The invariants and the properties are stated in
 [`verification/Krepi/SpecProperties/Ipc/`](../../../../verification/Krepi/SpecProperties/Ipc/),
 `Invariants` and `Properties`, and the specification tests in `Stp` below
 [`verification/Krepi/SpecTests/Ipc/`](../../../../verification/Krepi/SpecTests/Ipc/),
@@ -712,16 +712,16 @@ pause that the settlement records and the removal of the capability.
 [`Witnesses.lean`](../../../../verification/Krepi/Spec/Ipc/Witnesses.lean):
 the 79 theorems that witness that the specification is not vacuous
 ([specifications](../../../formal-verification.md#specifications)). For
-each of the 9 functions of the entry table, one input on which it succeeds,
-with the values that it gives (`<function>Ok`); and for each of the 51
-errors that the contract gives a function, one input on which it fails with
-that error (`<function><Error>`), 16 of `call`, 15 of `receive`, 9 of
-`reply`, 3 of `check_receiver` and 2 of each of `init_endpoint`, `settle`,
-`drain_step` and `has_call`; `reply_deleted` has none. Seventeen witnesses
-give the order of the errors: for each pair of consecutive checks of `call`
-and `receive` whose errors differ, and within a check where the contract
-orders two errors, an input that breaks both, with the error of the
-earlier, such as `callCycleBeforeWaitGeneration` and
+each of the 9 functions of lines 111 to 119 of the entry table, one input
+on which it succeeds, with the values that it gives (`<function>Ok`); and
+for each of the 51 errors that the contract gives a function, one input on
+which it fails with that error (`<function><Error>`), 16 of `call`, 15 of
+`receive`, 9 of `reply`, 3 of `check_receiver` and 2 of each of
+`init_endpoint`, `settle`, `drain_step` and `has_call`; `reply_deleted` has
+none. Seventeen witnesses give the order of the errors: for each pair of
+consecutive checks of `call` and `receive` whose errors differ, and within a
+check where the contract orders two errors, an input that breaks both, with
+the error of the earlier, such as `callCycleBeforeWaitGeneration` and
 `receiveNotReceiverBeforeReplyPending`; so do `reply`, whose lookup comes
 before its check of the generation, and `check_receiver`, whose resolution
 comes before its check of the binding. `callEndpointBeforeSource` gives
@@ -905,14 +905,15 @@ file name the source of each vector, its number of cases and the part
 that a vector replayed in part leaves out. The replay module checks one
 case of each of the 41 replayed vectors in a guard, and the whole file is
 replayed through the same `replay` by the driver of
-`cargo xtask formal vectors`. The file has no `replay` key yet: it names
-the replay once the host tests write their results
-([host results](../../../formal-verification.md#host-results)).
+`cargo xtask formal vectors`. The contract names no `replay` yet, so CI does
+not compare the answers with the results that the host tests write
+([host results](../../../formal-verification.md#host-results)): the
+comparison would leave its job too close to the time limit.
 
 ## Contract correspondence
 
-Each row of the [entry table](contract.md#entry-points) and the Lean
-definitions that state its function, below `Krepi.Spec.Ipc`:
+Each row of lines 111 to 119 of the [entry table](contract.md#entry-points)
+and the Lean definitions that state its function, below `Krepi.Spec.Ipc`:
 
 | Line | Entry | Lean |
 | ---: | --- | --- |
