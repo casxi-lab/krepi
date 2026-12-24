@@ -153,8 +153,8 @@ def Plan.Holds (p : Plan) (l : Limits) : Prop :=
 least 1, and each but the root's limit at most its hard limit; the stack and its
 guard leave a page of the window; and the stack is within the private pages of an
 image. The step `Limits` establishes it once, and no transaction writes the limits
-afterwards; the segment and commit steps have a result without it, but an image can
-be loaded only with it. -/
+afterwards; the segment and commit steps have a result without it, and in the kernel
+they take only limits that the step has accepted. -/
 def Limits.Compatible (l : Limits) : Prop :=
   (1 ≤ l.imageWindowPages.toNat ∧ l.imageWindowPages.toNat ≤ 131072) ∧
     (1 ≤ l.imageSegments.toNat ∧ l.imageSegments.toNat ≤ 8) ∧

@@ -29,8 +29,8 @@ specification.
   the saved context.
 
 The numbers and the registers of the tables are placeholders and not those of
-the ABI inventory. Each witness is proved here by `decide +kernel` or by
-`rfl`. Lean core decides no equality of `Except`, so the module does it with a
+the ABI inventory. Each witness is proved here, most by `decide +kernel` or
+by `rfl`. Lean core decides no equality of `Except`, so the module does it with a
 local instance, which appears in no statement.
 -/
 

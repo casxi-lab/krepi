@@ -21,12 +21,12 @@ the ABI inventory gives for the table of every image:
 5. `CallAccepted`: otherwise the operation of the row with the values of the
    argument registers that it uses.
 
-The premises of the five cover every call and exclude each other, so together
-they fix the result of `syscall` on every well-formed table. They name the rows of
-the table by membership and the registers one by one, and use neither the
-search of a row nor the list of unused registers of the specification. Rule 6,
-`syscall` writes nothing, is the type of the function: its result is a call or a
-status and holds no state.
+On a well-formed table the premises of the five cover every call and exclude each
+other, so together they fix the result of `syscall`. They name the rows of the
+table by membership and the registers one by one, and use neither the search of a
+row nor the list of unused registers of the specification. Rule 6, `syscall`
+writes nothing, is the type of the function: its result is a call or a status and
+holds no state.
 -/
 
 @[expose] public section
@@ -56,19 +56,19 @@ def NumberRefused : Prop :=
     (0xFFFF < r.x8 ∨ r.x8 = 0 ∨ ∀ row ∈ t, row.version = 1 → row.number ≠ r.x8) →
     syscall t 0 r = .error .unsupportedOperation
 
-/-- Rule 4: with the immediate 0, the version 1 and the number of a row of the
-version 1, an `x6` other than 0, or another value than 0 in an argument register
-that the row does not use, gives `INVALID_ARGUMENT`. -/
+/-- Rule 4: in a well-formed table, with the immediate 0, the version 1 and the
+number of a row of the version 1, an `x6` other than 0, or another value than 0 in
+an argument register that the row does not use, gives `INVALID_ARGUMENT`. -/
 def UnusedRefused : Prop :=
   ∀ (α : Type) (t : Table α) (r : Registers), t.WellFormed → r.x7 = 1 →
     ∀ row ∈ t, row.version = 1 → row.number = r.x8 →
       (r.x6 ≠ 0 ∨ ∃ i : Fin 6, i ∉ row.uses ∧ r.args[i] ≠ 0) →
       syscall t 0 r = .error .invalidArgument
 
-/-- Rule 5: with the immediate 0, the version 1, the number of a row of the version
-1, and 0 in `x6` and in each argument register that the row does not use, the
-result is the operation of the row with the values of the registers that it uses,
-in the order of its arguments. -/
+/-- Rule 5: in a well-formed table, with the immediate 0, the version 1, the number
+of a row of the version 1, and 0 in `x6` and in each argument register that the row
+does not use, the result is the operation of the row with the values of the
+registers that it uses, in the order of its arguments. -/
 def CallAccepted : Prop :=
   ∀ (α : Type) (t : Table α) (r : Registers), t.WellFormed → r.x7 = 1 → r.x6 = 0 →
     ∀ row ∈ t, row.version = 1 → row.number = r.x8 →

@@ -10,18 +10,20 @@ The specification tests of the requirements DISP-R09 to DISP-R12 of
 specification must accept, with the result that it must give, and one that it must
 reject, with the errors that it must give. Each test is a proposition on concrete
 values, and a theorem below `Krepi.Proofs.Loader.Stp` proves it. Each instantiates
-the criterion of its requirement, the sentence that begins "The criterion:", and
-its docstring quotes the words that it instantiates. The tests of DISP-R01 to
-DISP-R08 are in `Krepi.SpecTests.Dispatch.Stp`.
+the criterion of its requirement, the sentence that begins "The criterion:", or
+words of the requirement itself, and its docstring quotes what it instantiates.
+The tests of DISP-R01 to DISP-R08 are in `Krepi.SpecTests.Dispatch.Stp`.
 
 The expected results are literals written from the requirements and the contract:
 errors, private pages, and plans whose segments are those that the image holds
 with the accepted one after them. None is computed by the specification. Each
-input that a test rejects breaks one check, or checks that give one error, but
-for a range of addresses that overflows, which also lies outside the window; and
-most have their accepted neighbour, one byte, one page or one unit away, in the
-test before it. The inputs that break two checks with two errors for the sake of
-their order are in the test of DISP-R04.
+input that a test rejects breaks one check, or checks that give one error, with
+three exceptions: a range of addresses that overflows also lies outside the
+window, and a size near $2^{64}$ is beyond the private pages too; a range of the
+image that overflows also lies beyond the entry; and a plan without a segment has
+no RX segment for a commit either. Most have their accepted neighbour, one byte,
+one page or one unit away, in the test before it. The inputs that break two checks
+with two errors for the sake of their order are in the test of DISP-R04.
 
 The tests on random plans and on the records of the boards belong to the host tests,
 and a creation that uses this component to the creation component; the docstrings
@@ -95,18 +97,19 @@ def SegmentsAccepted : Prop :=
     validate (some ⟨2, 0x8000, 4097, []⟩) (.segment ⟨0, 8192, 0x40_2000_0000, 8192, 4⟩) L =
       .ok (.segment ⟨2, 0x8000, 4097, [⟨0, 8192, 0x40_2000_0000, 8192, 4⟩]⟩)
 
-/-- **DISP-R09, rejected.** Criterion: "each refusal of the contract through a segment
-that breaks only its rule", in the order of the checks: the sizes; an address, an
-offset and a size that are not multiples of 4,096; additions of which one gives
-$2^{64}$; the flags other than 4, 5 and 6, also with a bit above bit 31; an R and an RX
-segment with a byte less of the file; "and one page beyond refused", below and above
-the segment range; a plan of none; one byte and one page beyond the entry; a page
-shared with another segment, its first or its last page, all of its pages and one
-within it; the ninth segment of 8, also when the limit is 9, and the third of 2; and
-the 65th private page. They hold the cases of `as-16` of the address-space contract: a segment
-without a page, one that is not aligned and those whose additions overflow. "With the
-plan unchanged after it": the plan after some of these segments and one that is
-accepted holds the latter alone after those that it held. -/
+/-- **DISP-R09, rejected.** Criterion: "each refusal of the contract through a segment that
+breaks only its rule", in the order of the checks: the sizes; an address, an offset and a
+size that are not multiples of 4,096; an address and an offset whose sum with the size is
+$2^{64}$, and an address whose sum is beyond it; the flags other than 4, 5 and 6, also with
+a bit above bit 31; an R and an RX segment with a byte less of the file; "and one page
+beyond refused", below and above the segment range; a plan of none; one byte and one page
+beyond the entry; a page shared with another segment, its first or its last page, all of
+its pages and one within it; the ninth segment of 8, also when the limit is 9, and the
+third of 2; and the 65th private page. They hold the refusals that the creation contract
+gives for `as-16` of the address-space contract: a segment without a page, one that is not
+aligned and those whose additions overflow. "With the plan unchanged after it": the plan
+after some of these segments and one that is accepted holds the latter alone after those
+that it held. -/
 def SegmentsRejected : Prop :=
   (∀ r ∈ ([([], bss 0x40_2000_0000 0, L, .bounds),
         ([], ⟨0, 4097, 0x40_2000_0000, 4096, 6⟩, L, .bounds),
@@ -152,8 +155,8 @@ alone, and 17 with a stack of one page. Criterion: no accepted plan "holds a pag
 would be mapped writable and executable": of the plan of three segments and the pages 0 to
 513 around the window, the page 0 being the one below it, the writable are those of the RW
 segment, 3 to 18, and of the stack, 509 to 512, and the executable the page 1 of the RX
-segment. The property `NoWritableExecutablePage` states it of all plans, and a property
-test of the host of random ones. -/
+segment. The property `NoWritableExecutablePage` states it of every reachable plan, and a
+property test of the host of random ones. -/
 def CommitsAccepted : Prop :=
   (∀ entry ∈ [0x40_2000_0000, 0x40_2000_0004, 0x40_2000_0FFC, 0x40_2010_0000],
       validate (image [RODATA, TEXT, DATA, MORE]) (.commit entry)

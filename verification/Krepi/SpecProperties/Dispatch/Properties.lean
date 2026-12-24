@@ -55,9 +55,9 @@ def DiagnosticRefused : Prop :=
 /-- **The number alone selects the operation.** A call that a table accepts reaches
 the operation of a row of the version 1 with the number of its `x8`, and any other
 call that the table accepts with the same `x8` reaches the same operation, whatever
-its argument registers hold. The rights that the lookups of an operation check are
-constants of the operation (`Krepi.Spec.Dispatch.Operations`), so no register
-selects them either. -/
+its argument registers hold. The rights that an operation needs are constants of the
+operation (`Krepi.Spec.Dispatch.Operations`), so no register selects them either; the
+mask of a new capability only adds rights that its source must hold. -/
 def OperationFromNumber : Prop :=
   ∀ (α : Type) (t : Table α) (immediate : UInt16) (r : Registers) (c : Call α),
     syscall t immediate r = .ok c →

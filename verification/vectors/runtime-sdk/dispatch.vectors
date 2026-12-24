@@ -8348,7 +8348,7 @@ abi-lifecycle-3.1	fixture=abi do=- call=derive(C,2@1,2,4)	ok 4@1
 abi-lifecycle-3.2	fixture=abi do=derive(C,2@1,2,4) call=query(C,4@1,0)	err=PermissionDenied
 abi-lifecycle-3.5	fixture=abi do=derive(C,2@1,2,4);query(C,4@1,0);kill(C,4@1);query(C,2@1,0) call=close(C,4@1)	ok
 abi-lifecycle-3.6	fixture=abi do=derive(C,2@1,2,4);query(C,4@1,0);kill(C,4@1);query(C,2@1,0);close(C,4@1) call=close(C,2@1)	ok
-# Vectors of other pages, which leave their cases of the dispatch to this contract. No handle of these calls is looked up, so each names a slot with no capability.
+# Vectors of other pages, which leave their cases of the dispatch to this contract. No handle of these calls is looked up; the first of each names a slot with no capability.
 # abi-ipc-validation-1: src/abi/ipc/tests/validation.rs:4, 6 cases.
 abi-ipc-validation-1.1	fixture=abi do=- call=call(C,0@1,x7=0)	err=UNSUPPORTED_VERSION
 abi-ipc-validation-1.2	fixture=abi do=call(C,0@1,x7=0) call=call(C,0@1,x7=4294967296)	err=UNSUPPORTED_VERSION

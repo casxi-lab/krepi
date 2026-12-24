@@ -24,8 +24,8 @@ among them shows in no result; the definition follows the order of the
 contract. The function takes the table of the running image as an argument
 and gives a value, so it writes nothing, a refused call included. The check
 of the rights of an operation is none of these: the lookups of the handles of
-the operation make it, with rights that no register selects
-(`Krepi.Spec.Dispatch.Operations`).
+the operation make it, with the rights of the operation, which no register
+selects (`Krepi.Spec.Dispatch.Operations`).
 -/
 
 @[expose] public section

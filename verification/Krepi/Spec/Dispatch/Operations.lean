@@ -32,7 +32,8 @@ and they only add rights that the source must hold.
 Three conditions of the table are rules of the components after the lookup,
 not rights: the capability `create` names the caller's process, `receive` is
 called by the bound thread of its endpoint, and `reap` by the owner of the
-process. The specifications of those components state them.
+process. The specification of the IPC component states the second; the creation
+and lifecycle components, whose rules the others are, have no specification yet.
 -/
 
 @[expose] public section

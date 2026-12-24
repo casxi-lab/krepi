@@ -15,7 +15,8 @@ of the contract (`docs/domains/runtime-sdk/dispatch/contract.md`) writes them:
   operations of release 0.1, with the table of the default image and that of a
   test build, which adds one diagnostic row. The numbers are placeholders, and so
   is the use of the registers from `x0` on: both belong to the ABI inventory,
-  which is not here, and no expected value of a test depends on them;
+  which is not here, so an expected value that names a number or counts the
+  registers of an operation is one of this table;
 - `START`, the state of the capabilities component that the fixtures of the ABI
   tests describe: the root R with its children C, O and P, whose thread is T, and
   tables of eight slots. Slot 2 of the table of C holds a capability to P with

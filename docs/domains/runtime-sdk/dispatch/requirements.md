@@ -168,7 +168,9 @@ and the same call with these registers 0 reaches its operation.
 - **Specification.** [DISP-R03](specification.md#disp-r03) of the
   specification.
 - **Proof path.** The target `dispatch`, registered as planned
-  ([proof path](proof.md#dispatch)).
+  ([proof path](proof.md#dispatch)); that a refused call reaches no check of
+  its operation and changes no kernel state is the composition of
+  `dispatch::entry` ([not proved](proof.md#not-proved)).
 - **Evidence.** The frozen vector `abi-validation-2` as a host test, with
   `abi-ipc-validation-2` of the
   [IPC contract](../../ipc-waits/ipc/contract.md#legacy-test-vectors) and
@@ -455,8 +457,8 @@ values of a record changes neither the checks nor the bounds of the code.
   specification.
 - **Proof path.** The target `loader`, registered as planned
   ([proof path](proof.md#loader)); that the boot wiring calls the step
-  once and stops at its error, and that the default records pass, are the
-  boot's ([not proved](proof.md#not-proved)).
+  once and stops at its error is the boot's, and that the default records
+  pass is a host test ([not proved](proof.md#not-proved)).
 - **Evidence.** The host tests of the loading configuration of the
   [contract](contract.md#testing-obligations), and the boots of the default
   record of each board on QEMU virt and on the 8 GB Pi 5. No frozen vector

@@ -310,7 +310,7 @@ def replay (input : String) : String := (runCase input).getD "malformed"
 #guard replay "fixture=abi do=reap(P);query(C,2@1,0);child() call=query(C,2@1,0)" ==
   "err=StaleReference"
 
--- `abi-lifecycle-2.9`: the next generation of a slot that a `revoke` has emptied.
+-- `abi-lifecycle-2.9`: the next generation of a slot that a `close` has emptied.
 #guard replay "fixture=abi do=derive(C,2@1,31,4);derive(C,4@1,1,5);close(C,4@1);query(C,4@1,0);\
   query(C,5@1,0);revoke(C,2@1);query(C,5@1,0);query(C,2@1,0) call=derive(C,2@1,1,4)" == "ok 4@2"
 

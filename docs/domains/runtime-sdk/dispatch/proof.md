@@ -176,7 +176,7 @@ Estimates for the budget:
   proofs and its mutants, one part, measured against that budget when its
   obligations are registered, and split into parts if it exceeds it. One lane,
   `dispatch`, holds both components, the 20 modules of their statement side,
-  4,083 lines, and their 8 proof modules, with the budget of 2,400 s; it
+  4,089 lines, and their 8 proof modules, with the budget of 2,400 s; it
   imports the capabilities, objects, context and budget-ledger specifications.
   The replay of the 8,380 cases of the vector file is a separate run of
   `cargo xtask formal vectors`.
@@ -334,8 +334,9 @@ as formal.
   immediate other than 0 ends or does not end its process as the contract
   states; that a pending interrupt is handled before a return, that an idle CPU
   waits, and that the end of the root halts
-  ([DISP-R02](requirements.md#disp-r02), [DISP-R04](requirements.md#disp-r04),
-  [DISP-R06](requirements.md#disp-r06), [DISP-R07](requirements.md#disp-r07)).
+  ([DISP-R02](requirements.md#disp-r02), [DISP-R03](requirements.md#disp-r03),
+  [DISP-R04](requirements.md#disp-r04), [DISP-R06](requirements.md#disp-r06),
+  [DISP-R07](requirements.md#disp-r07)).
   The three composing entries are open obligations, carried by the proof of
   object lifetimes, waits and sequential composition by release 0.2; the models
   of the specification state one part of each, and no theorem relates them to

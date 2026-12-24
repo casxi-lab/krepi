@@ -25,7 +25,7 @@ specification.
 The inputs are those of one image: the fixture limits `L`, whose window has 512
 pages, its stack the four highest and its guard the page below them, at
 `0x40_201F_B000`; and the plan of an entry of `0x3800` bytes, which ends within
-its fourth page. Each witness is proved here by `decide +kernel` or by `rfl`.
+its fourth page. Each witness is proved here, most by `decide +kernel` or by `rfl`.
 Lean core decides no equality of `Except`, so the module does it with a local
 instance, which appears in no statement.
 -/
@@ -100,7 +100,7 @@ theorem planNewOk :
   ⟨rfl, fun _ _ _ => rfl⟩
 
 /-- A segment step: an RX, an R and an RW segment, each after those that the plan
-holds, the last with the third of three segments and 3 private pages of 3; an R
+holds, the last with the third of three segments and 3 private pages of 3; an RX
 segment at the last page below the guard; and one whose bytes of the file end
 with the last page of the entry. -/
 theorem segmentOk :
@@ -355,8 +355,8 @@ theorem commitAlignmentBeforeNotStaged :
     validate none (.commit 0x40_2000_0002) L = .error .entry := by
   decide +kernel
 
-/-- A commit step: an entry in an RW segment whose pages exceed the limit, check 3
-before 4. -/
+/-- A commit step: an entry in an RW segment whose pages, with those of the stack,
+exceed the limit, check 3 before 4. -/
 theorem commitEntryBeforePrivatePages :
     commit [TEXT, DATA] 0x40_2000_2000 { L with imagePrivatePages := 6 } = .error .entry := by
   decide +kernel

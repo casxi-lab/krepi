@@ -13,10 +13,11 @@ The specification tests of the requirements DISP-R01 to DISP-R08 of
 that the specification must accept, with the result that it must give, and some
 that it must reject, with the error or the outcome that it must give. Each test is
 a proposition on concrete values, and a theorem below
-`Krepi.Proofs.Dispatch.Stp` proves it. Each instantiates the criterion of its
-requirement, the sentence that begins "The criterion:", and its docstring quotes
-the words that it instantiates. The tests of DISP-R09 to DISP-R12 are in
-`Krepi.SpecTests.Loader.Stp`.
+`Krepi.Proofs.Dispatch.Stp` proves it. Each but the two of DISP-R07 instantiates
+the criterion of its requirement, the sentence that begins "The criterion:", and
+its docstring quotes the words that it instantiates; the two of DISP-R07 are of the
+first step of the return, on the model of the stops. The tests of DISP-R09 to
+DISP-R12 are in `Krepi.SpecTests.Loader.Stp`.
 
 The expected results are literals written from the requirements and the contract:
 operations, values of registers, statuses, errors, handles, ledgers and saved
@@ -262,7 +263,7 @@ def ErrorOrderRejected : Prop :=
 queries a process" and "one with CONTROL alone kills a process": C derives both from
 `2@1`, and each passes the lookup of its operation. So do a query with a capability
 without CONTROL and a kill with one without OBSERVE, whatever else they hold; REVOKE
-alone revokes, and a capability with no right that an operation needs is closed. The
+alone revokes, and `close`, which needs no right, closes the one with OBSERVE alone. The
 rights of all 31 operations are the witness `rightsOfOperations`
 (`Krepi.Spec.Dispatch.Witnesses`). -/
 def RightsAccepted : Prop :=
@@ -321,7 +322,7 @@ def DERIVE : Context := saved (h 3 1) 1 5 0 0 0 0x0002 0x1000_0104
 failure, the result registers hold what the contract states and every other field of
 the saved context … is unchanged": the `derive` ends with `OK`, the handle `5@1` and 0
 in `x2` to `x5`, a success without a result with 0 in `x1` to `x5`, and one with five
-results with each in its register; and a refusal, with the code of any status, leaves
+results with each in its register; and a refusal, with each of five codes, leaves
 that code in `x0` and 0 in `x1` to `x5`. "A call whose capability table is full is
 refused by the slot that it names and keeps every capability that it held": with every
 slot of C's table full, a `derive` into slot 4 and one into slot 8 are refused, and
