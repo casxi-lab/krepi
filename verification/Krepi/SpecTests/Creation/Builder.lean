@@ -247,10 +247,16 @@ usage. -/
 def itemOf (s : State) (p : ObjectRef) (i : Item) : Option ItemQuota :=
   (s.core.caps.state.record? p.slot.toNat).map (·.get i)
 
-/-- Slot `i` of the pool `q`: its generation and its owner, none when it is not
-allocated. -/
-def slotOf (s : State) (q : Pool) (i : Nat) : Option (UInt64 × Option Objects.Owner) :=
-  (s.core.table.slot? q i).map fun x => (x.generation, x.owner?)
+/-- A slot of the object table: its generation and its owner, none when it is
+not allocated. -/
+structure Owned where
+  generation : UInt64
+  owner : Option Objects.Owner
+  deriving DecidableEq, Repr
+
+/-- Slot `i` of the pool `q`. -/
+def slotOf (s : State) (q : Pool) (i : Nat) : Option Owned :=
+  (s.core.table.slot? q i).map fun x => ⟨x.generation, x.owner?⟩
 
 /-! ## The fields of the contract
 
@@ -273,9 +279,9 @@ def limitsAccepted : Bool :=
 #guard tableOf F P == [(0, ⟨1, .process, P, 31, 0⟩), (1, ⟨1, .thread, S, 15, 0⟩)]
 #guard itemOf F R .endpoints == some ⟨8, 0, 0⟩ && itemOf F R .notifications == some ⟨8, 0, 0⟩
 #guard itemOf F P .endpoints == some ⟨0, 0, 0⟩ && itemOf F P .notifications == some ⟨0, 0, 0⟩
-#guard slotOf F .process 3 == some (1, some .kernel) && slotOf F .thread 7 == some (1, some .kernel)
-#guard slotOf F .process 0 == some (1, some (.process R)) &&
-  slotOf F .thread 0 == some (1, some (.process R))
+#guard slotOf F .process 3 == some ⟨1, some .kernel⟩ && slotOf F .thread 7 == some ⟨1, some .kernel⟩
+#guard slotOf F .process 0 == some ⟨1, some (.process R)⟩ &&
+  slotOf F .thread 0 == some ⟨1, some (.process R)⟩
 #guard F.core.processOf == [some P, none, none, none, none, none, none, some R]
 #guard F.core.alive == [true, false, false, true] && F.records == List.replicate 4 .empty
 #guard F.core.table.counts .process == ⟨2, 2, 0⟩ && F.core.table.counts .thread == ⟨6, 2, 0⟩

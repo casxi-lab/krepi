@@ -1339,9 +1339,9 @@ the child.
   than their sources and a badge, which the child holds with those rights
   and that badge, and a fifth, `GrantsFull`; the revocation of the creator's
   capability to the child, and of the source of a grant, which removes the
-  child's capability; a child without CREATE, whose creation is
-  `PermissionDenied`, and one with CREATE, whose objects it owns and pays
-  for within its shares.
+  child's capability; a child whose mask of `PROCESS_SLOT` is not 0 and
+  lacks CREATE, whose creation is `PermissionDenied`, and one with CREATE,
+  whose objects it owns and pays for within its shares.
 - Write sets: a commit with four grants, whose sources name four objects
   that no other item holds, each with an entry derived earlier from it, a
   former last child process of the creator, a thread in the queue of the
