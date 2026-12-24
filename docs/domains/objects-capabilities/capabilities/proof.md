@@ -436,7 +436,11 @@ step remove five capabilities: a plan holds `REVOKE_BATCH` deletions, which
 the step carries out one by one, so no edit of one place adds a fifth;
 `revoke-batch-three` makes the plan stop at three, and
 `teardown-batch-five` moves the progress of a teardown by five slots. The
-table describes the edits.
+build of `close-drops-children` fails only because the proof of `unlink_eq`
+uses up its heartbeats, which shows that the proof does not finish, not that
+the theorem is false; the edit changes the result of the close of an entry
+that has a child and a live ancestor or a sibling, which then does not lead
+to that child. The table describes the edits.
 
 | Name | Line | Source change | Must fail |
 | --- | ---: | --- | --- |
@@ -467,12 +471,44 @@ table describes the edits.
 | `teardown-batch-five` | 95 | A step still takes `REVOKE_BATCH` = 4 slots, and its progress moves on by 5, so the next step leaves one slot out | Refinement of `Tables::teardown_step` |
 | `count-ignores-generation` | 96 | `count` gives the count of the slot of a stale reference, such as one of an earlier generation | Refinement of `Tables::count` |
 
-`cargo xtask formal mutants` generates 464 source mutants from the
+Of the source mutants that `cargo xtask formal mutants` generates from the
 functions of the target with all nine operators
-([source mutants and survivors](../../../formal-verification.md#source-mutants-and-survivors)).
-TO BE MEASURED of them are killed, TO BE MEASURED are untranslated and
-TO BE MEASURED survive; `verification/mutants/capabilities.json` lists the
-survivors, each with its class and its reason (TO BE MEASURED).
+([source mutants and survivors](../../../formal-verification.md#source-mutants-and-survivors)),
+464 in all, 463 are killed, one is untranslated and none survives
+([`verification/mutants/capabilities.json`](../../../../verification/mutants/capabilities.json)).
+The untranslated one makes `Tables::delete` read an eleventh of the ten keys
+of a deletion, which the compiler refuses.
+
+A mutant is killed when an error of its build falls in a theorem of the
+obligations, whatever the error
+([judging the build of a mutant](../../../formal-verification.md#judging-the-build-of-a-mutant)).
+For 437 of the 463 a proof fails with an error of its own, such as a goal
+that it leaves open. The other 26 do not show that a theorem excludes the
+change:
+
+- 18 fail only because a function is gone. They replace a condition by
+  `true` or by `false`, nine conditions in all, each with the only call of a
+  function, so the extraction no longer gives that function or those that it
+  alone calls, and a proof that names one of them fails.
+- Eight fail only because a proof uses up its heartbeats, which shows that
+  the proof does not finish, not that its theorem is false. Five of them
+  change what a deletion writes or stages on a state that keeps the
+  invariants. The other three do not:
+  - One is equivalent to the source: `encode` of `entry.rs` starts from an
+    array of ones instead of zeros, and then writes each of its 92 words.
+  - One starts the depth of `lowest` of `revocation.rs` at 1 instead of 0,
+    so the search for the next leaf follows at most 15 first children
+    instead of 16. It starts below the target of the revocation, and an
+    entry has at most 16 live ancestors, so the entry that 15 first children
+    lead to has no child, and no root gives another result under its
+    premises.
+  - One makes `Tables::delete` stage the key of the counts in the place of
+    that of the process slot of the table. The two sides differ only for an
+    entry that has both siblings, children and a live ancestor and whose
+    deletion releases its object. A child counts for the same object, so the
+    invariants exclude that state; the premises of `Tables::close` and
+    `Tables::abort` do not, since the match of the counts is not one of
+    them.
 
 ### Specification mutations
 
