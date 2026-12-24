@@ -153,8 +153,9 @@ from which that of the child was derived": for each of the four operations,
 `2@1` to P is `NotOwnProcess`, and a derivation with OBSERVE alone from `0@1`,
 or from `2@1`, `PermissionDenied`; after the refusals of the staging and of the
 commit the commit through `0@1` succeeds. A child whose mask is 15, without
-CREATE, gets `PermissionDenied`, one whose mask is 0 `NoCapability`, and Q
-`NoCapability` once R has revoked `4@1`. -/
+CREATE, gets `PermissionDenied`, also after R has granted `4@1`, its capability
+to that child, to a third child; one whose mask is 0 gets `NoCapability`, and so
+does Q once R has revoked `4@1`. -/
 def CreationRightsRejected : Prop :=
   let weak : List Run := [der 0x1_0000 1 6, der 0x1_0002 1 7]
   let creates (s : State) := s.createEndpoint Q 0x1_0000 0x1_0001 2 false
@@ -167,7 +168,11 @@ def CreationRightsRejected : Prop :=
   obs F (weak ++ [tried (st { CHILD with create := 0x1_0002 }), st CHILD,
       tried (cm { CHILD with create := 0x1_0006 })]) (result CHILD) =
     .ok (.child 0x1_0004 0x1_0005) ∧
-  Refused .permissionDenied [mk { CHILD with slotsAndMasks := 0x1EF_0005_0004 }] creates ∧
+  (let first := { CHILD with slotsAndMasks := 0x1EF_0005_0004, objectShares := 0 }
+   let second := { CHILD with
+     slotsAndMasks := 0x1FF_0007_0006, objectShares := 0, grants := [⟨0x1_0004, 1, 2⟩] }
+   Refused .permissionDenied [mk first] creates ∧
+   Refused .permissionDenied [mk first, mk second] creates) ∧
   Refused .noCapability [mk { CHILD with slotsAndMasks := 0x1E0_0005_0004 }] creates ∧
   Refused .noCapability [mk CHILD, rvk 0x1_0004] creates
 
@@ -253,7 +258,8 @@ def FOUR : Child :=
 once the cause is gone, through another capability with CREATE on the creator's
 own process when the creation right has been deleted": the staging of one
 segment and four grants commits to `4@1` and `5@1` and leaves no staging. A
-discarded staging gives way to another. The commit is `SlotOccupied` while the
+discarded staging gives way to another, which the creation of a notification
+into slot 6 leaves as it is. The commit is `SlotOccupied` while the
 slot of the child holds an endpoint that R has created since the staging, and
 succeeds, at `4@2`, once it is closed; it is `RevocationPending` while a
 revocation of the source of its grant is pending, and succeeds once that is
@@ -262,7 +268,7 @@ committed through `0@1`. -/
 def StagingsAccepted : Prop :=
   obs F [st FOUR] (result FOUR) = .ok (.child 0x1_0004 0x1_0005) ∧
   obs F [mk FOUR] (get (·.records)) = .ok (List.replicate 4 .empty) ∧
-  obs F [st FOUR, ab, st CHILD] (result CHILD) = .ok (.child 0x1_0004 0x1_0005) ∧
+  obs F [st FOUR, ab, st CHILD, nt 6] (result CHILD) = .ok (.child 0x1_0004 0x1_0005) ∧
   Refused .slotOccupied [st CHILD, ep 4] (cm CHILD) ∧
   obs F [st CHILD, ep 4, tried (cm CHILD), cl 0x1_0004] (result CHILD) =
     .ok (.child 0x2_0004 0x1_0005) ∧
@@ -368,7 +374,8 @@ from `1@1` with OBSERVE, from `2@1` with every right and from the endpoint `6@1`
 of the badge 7 with SEND, the table of Q holds these six entries and no other;
 for each of the 32 masks of the slot of the process, with the 16 masks of that
 of the thread twice, it holds the masks themselves and nothing for 0. One source
-granted twice arrives twice, and the revocation of `6@1` leaves the others. -/
+granted twice arrives twice, the copy of the first grant as its first child and
+that of the second as its last; and the revocation of `6@1` leaves the others. -/
 def InitialCapabilitiesAccepted : Prop :=
   let x := { CHILD with grants := [⟨0x1_0000, 3, 2⟩, ⟨0x1_0001, 1, 3⟩, ⟨0x1_0002, 31, 4⟩,
     ⟨0x1_0006, 1, 5⟩] }
@@ -382,8 +389,11 @@ def InitialCapabilitiesAccepted : Prop :=
     obs F [st y] (fun s => (commitOnly s R RT y).map (tableOf ·.1 Q)) =
       .ok ((if m = 0 then [] else [(0, held .process Q (UInt8.ofNat m))]) ++
         if m % 16 = 0 then [] else [(1, held .thread QT (UInt8.ofNat (m % 16)))])) ∧
-  obs F [mk { CHILD with grants := [⟨0x1_0000, 1, 2⟩, ⟨0x1_0000, 5, 3⟩] }] (get (tableOf · Q)) =
-    .ok (fixed ++ [(2, held .process R 1), (3, held .process R 5)]) ∧
+  obs F [mk { CHILD with grants := [⟨0x1_0000, 1, 2⟩, ⟨0x1_0000, 5, 3⟩] }]
+      (get fun s => (tableOf s Q,
+        (s.core.caps.state.entry? 3 0).map fun e => (e.firstChild, e.lastChild))) =
+    .ok (fixed ++ [(2, held .process R 1), (3, held .process R 5)],
+      some (⟨1, 1, 2, 1⟩, ⟨1, 1, 3, 1⟩)) ∧
   obs F (badged ++ [mk x, rvk 0x1_0006]) (get (tableOf · Q)) =
     .ok (fixed ++ granted)
 
@@ -623,8 +633,9 @@ from before it": a creation of each kind with an armed point is `InjectedFault`,
 the caller keeps the state and the staging, and the same calls then succeed
 without the point; and one call for each error of the error table but the two
 that the tests of CREA-R07 and CREA-R10 give, and for each error of a segment
-and of an entry, gives that error and leaves the state of before. The states
-that no step gives here are written by the test. -/
+and of an entry, gives that error, a result without a state, so the caller goes
+on from the state of before. The states that no step gives here are written by
+the test. -/
 def NoChangeRejected : Prop :=
   Refused .injectedFault [] (·.createEndpoint R 0x1_0000 0x1_0003 4 true) ∧
   Refused .injectedFault [] (·.createNotification R 0x1_0000 4 true) ∧
@@ -633,8 +644,7 @@ def NoChangeRejected : Prop :=
       tried fun s => (s.createNotification R 0x1_0000 4 true).map (·.1), st CHILD,
       tried fun s => (commitOnly s R RT CHILD true).map (·.1)] (result CHILD) =
     .ok (.child 0x1_0004 0x1_0005) ∧
-  (∀ x ∈ refusedCalls,
-    Refused x.2.2 x.1 x.2.1 ∧ obs F (x.1 ++ [tried x.2.1]) .ok = obs F x.1 .ok)
+  ∀ x ∈ refusedCalls, Refused x.2.2 x.1 x.2.1
 
 /-! ## CREA-R09: new objects and their identities -/
 

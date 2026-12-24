@@ -220,11 +220,23 @@ theorem bootPlansInOrder :
         fun (s, step) => step :: acknowledged s R 40) = some (some BOOT_STEPS) := by
   decide +kernel
 
-/-- **A staging lasts until the last `acknowledge`.** Each call before the last advances the cursor
+/-- The state before the commit of `spawnCommitOk`, in which P has staged a creation as well. -/
+def bothStaged : State :=
+  { prepared { parent with dispatch := some ⟨RT, RT, 1210⟩ } [⟨65536, 5, 7⟩, ⟨65538, 3, 2⟩] with
+    records := [⟨some (held [SEGMENT_RX] []), none⟩, .empty, .empty,
+      ⟨some (held [SEGMENT_RX, SEGMENT_RW] [⟨65536, 5, 7⟩, ⟨65538, 3, 2⟩]), none⟩] }
+
+/-- **A staging lasts until the last `acknowledge`.** The commit of R writes the record of R alone:
+what P, the former last child of R, has staged stays. Each call before the last advances the cursor
 and changes nothing else, so the record keeps what was staged and P its own record; in each of
 these states `spawn_begin` finds a staged creation, and the other operations of a child none; and
 the last call empties the record of R alone, after which `spawn_begin` succeeds again. -/
 theorem cursorInFlight :
+    (bothStaged.spawnCommit DECODE R RT ⟨65536, 0x4020000010, 0x0202, ⟨5, 12, 3⟩⟩ 1325 false).map
+        (·.1) =
+      .ok { world twoChildren default with
+        records := bothStaged.records.set 3 ⟨some (held [SEGMENT_RX, SEGMENT_RW]
+          [⟨65536, 5, 7⟩, ⟨65538, 3, 2⟩]), some ⟨Q, 0x4020000010, 0, none⟩⟩ } ∧
     (∀ k ∈ [0, 1, 2, 3, 4], ((flying k).acknowledge R).map (·.1) = .ok (flying (k + 1))) ∧
       (∀ k ∈ [0, 1, 2, 3, 4, 5], BeginRefused .staged (flying k) ∧
         SegmentRefused .notStaged (flying k) 4096 4096 0x4020001000 4096 4 ∧
