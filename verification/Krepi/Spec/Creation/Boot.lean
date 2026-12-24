@@ -43,10 +43,13 @@ def State.bootRootChecks (s : State) : Except Error Unit := do
 
 /-- The transaction of the boot, with the root's limits of committed VM pages and
 of private pages of loaded images and with its private pages: the state and the
-reference of the root. -/
+reference of the root. More private pages than the limit are refused before their
+number becomes a machine word, with the error that a charge beyond the limit has;
+the step `Limits` of `loader::validate` excludes them before the boot. -/
 def Core.makeRoot (c : Core) (committed loaded : UInt64) (pages : Nat) (now : UInt64) :
     Except Error (Core × ObjectRef) := do
   let asid ← c.chooseAsid
+  if loaded.toNat < pages then throw (.capability (.object .quotaExceeded))
   let (caps, root, thread) ←
     (FirstCaps.bootRoot c.caps committed loaded (UInt64.ofNat pages)).mapError .capability
   let ledger ← (c.ledger.bootRoot thread.slot now).mapError .ofLedger

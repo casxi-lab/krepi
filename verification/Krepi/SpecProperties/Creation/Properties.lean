@@ -232,7 +232,6 @@ def CreationCharged : Prop :=
             ∃ x ∈ c.asids[i]?, c'.asids = c.asids.set i ⟨true, x.generation + 1⟩ ∧
             c'.spaces[new.1.slot.toNat]? = some (some ⟨i + 1, x.generation + 1⟩)) ∧
     ∀ (s s' : State) committed (plan : RootPlan) now step, FirstCaps.Holds s.core.caps → s.Holds →
-      rootPages plan ≤ s.limits.rootPrivatePages.toNat →
       s.bootRoot committed plan now false = .ok (s', step) →
         ∃ i < s'.records.length, ∃ root ∈ s'.core.objectAt .process i,
           ∃ new ∈ childOf s' root, ∃ th ∈ s'.core.objectAt .thread new.2,

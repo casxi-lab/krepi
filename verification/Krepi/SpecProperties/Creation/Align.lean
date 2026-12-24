@@ -76,12 +76,12 @@ def SpawnCommitProjects : Prop :=
 
 /-- **The boot of the root is one step.** `boot_root` projects to the step `bootRoot` with the
 limit of committed pages of the call, that of private pages of the loading part, the private pages
-of the plan of the root, within that limit, and two capabilities. -/
+of the plan of the root, which are within that limit, and two capabilities. -/
 def BootRootProjects : Prop :=
   ∀ (s s' : State) (committed : UInt64) (plan : RootPlan) (now : UInt64) (step : Step),
     FirstCaps.Holds s.core.caps → s.Holds →
-      rootPages plan ≤ s.limits.rootPrivatePages.toNat →
-        s.bootRoot committed plan now false = .ok (s', step) →
+      s.bootRoot committed plan now false = .ok (s', step) →
+        rootPages plan ≤ s.limits.rootPrivatePages.toNat ∧
           s.core.caps.kernel.apply (.bootRoot committed s.limits.rootPrivatePages.toUInt64
             (UInt64.ofNat (rootPages plan)) 2 false) = some (.ok s'.core.caps.kernel)
 

@@ -101,19 +101,20 @@ state:
 | The caller, the creator, the thread of the creator, the process of an `acknowledge` | `ObjectRef` | Every value, also a stale or foreign one; the dispatch gives the caller, and the entries make no check of it |
 | A segment | `Loader.Segment` | Five registers, $[0, 2^{64})$ each |
 | The encoding of the classes | `ClassDecoding` | Every function from a field of 8 bits to a class or none: the numeric values belong to the ABI inventory |
-| The plan of the root, its limit of committed pages | `RootPlan`, `UInt64` | Every value; three statements take the premise that the private pages of the plan (`rootPages`) are within the limit of the loading part |
+| The plan of the root, its limit of committed pages | `RootPlan`, `UInt64` | Every value; `ErrorsAsListed` takes the premise that the private pages of the plan (`rootPages`) are within the limit of the loading part, and beyond that limit the boot gives an error and no state |
 | Whether a fault-injection point is armed | `Bool` | Both |
 | The number of an ASID, the free frames, the private pages, a step of a cursor, the address and the bytes of a plan | `Nat` | Exact |
 | The capacities, the number of free frames, the directory and the limits of the state before the boot | The arguments of `Initial` | Every value that `ObjectTable::new`, `Tables::new`, `Ledger::new` and the step `Limits` of `loader::validate` accept |
 
 Inside a definition arithmetic is on `Nat`, which does not wrap, and every rule
-that compares with a power of two compares the exact value. The generation of
-an ASID is raised by one on `UInt64`, only for an ASID whose generation is
-below $2^{64} - 1$. The functions are total, so "for every input the entry
-returns" holds of the specification by construction. The results that the
-contract fixes are those on states that the invariants describe
-([Invariants](#invariants)); each statement below names the premises that it
-takes, and a statement that names none holds on every state.
+that compares with a power of two compares the exact value; a number that a
+step of a lower layer takes as a machine word becomes one only after the check
+that bounds it. The generation of an ASID is raised by one on `UInt64`, only
+for an ASID whose generation is below $2^{64} - 1$. The functions are total, so
+"for every input the entry returns" holds of the specification by construction.
+The results that the contract fixes are those on states that the invariants
+describe ([Invariants](#invariants)); each statement below names the premises
+that it takes, and a statement that names none holds on every state.
 
 ## Model
 
@@ -157,11 +158,13 @@ shared values. `SPAWN_GRANTS` = 4, `PROCESS_SLOT` = 0 and `THREAD_SLOT` = 1.
 those of `loader::validate` for a segment and for a commit, which the entries
 return as they are; `injectedFault`, of a fault-injection point; and two
 carriers, `capability` and `ledger`, for an error that an entry of another
-component gives in the write phase, after every check. `ErrorsAsListed` states
-that no entry gives a carrier on a state that keeps the invariants. Four names
-of the contract stand for two constructors each, because the two stand for
-different rules or at different places ([Readings of the
-contract](#readings-of-the-contract)); `Error.name` gives the name of the
+component gives in the write phase, after every check; the boot gives such an
+error itself for private pages beyond the limit of the root ([boot](#boot)).
+`ErrorsAsListed` states that no entry gives a carrier under its premises: the
+invariants, the running thread of a commit and, for the boot, private pages
+within that limit. Four names of the contract stand for two constructors each,
+because the two stand for different rules or at different places ([Readings of
+the contract](#readings-of-the-contract)); `Error.name` gives the name of the
 contract.
 
 `Error.place` is the place of an error in the order of the security model, as
@@ -389,11 +392,13 @@ root.
 `boot_root`, and the entries as transitions. `State.bootRootChecks` makes its
 two checks, that the table has the 2 fixed slots of this component
 (`RootSlots`) and that no root has been admitted (`AdmissionRejected`).
-`Core.makeRoot` makes the transaction of the lower layer, the admission of the
-root and the state of the new process, which has no creator and is in no chain
-of children; the record of the root holds the cursor with its plan and stages
-nothing. Four parts of the entry are left open here, each in a way that a later
-statement can fill without a change of the others:
+`Core.makeRoot` refuses private pages beyond the limit of the root, which no
+plan that the step `Limits` accepted has, and makes the transaction of the
+lower layer, the admission of the root and the state of the new process, which
+has no creator and is in no chain of children; the record of the root holds the
+cursor with its plan and stages nothing. Four parts of the entry are left open
+here, each in a way that a later statement can fill without a change of the
+others:
 
 | Part of the boot | How it is here | Who closes it |
 | --- | --- | --- |
@@ -504,12 +509,13 @@ that keeps the invariants of both layers. For a commit, `ErrorsAsListed`,
 `ChildStartsWithGiven`, `CreationCharged`, `CommitRechecks` and
 `WritesWithinKeys` also take the thread to be the one that the dispatch gives,
 `Core.CreatorRuns`: the live thread of the creator, and the current thread when
-there is a dispatch. For the boot, `ErrorsAsListed` and `CreationCharged` take
-the private pages of the plan of the root to be within the limit of the loading
-part, which the step `Limits` of `loader::validate` checks. The expected values
-are written from the contract and not by the functions of the specification: a
-right, an address and a size as a number, and a handle as $65536 g + s$ for the
-generation $g$ and the slot $s$.
+there is a dispatch. For the boot, `ErrorsAsListed` takes the private pages of
+the plan of the root to be within the limit of the loading part, which the step
+`Limits` of `loader::validate` checks; that a boot which succeeds is within it
+is a conclusion of `BootRootProjects`. The expected values are written from the
+contract and not by the functions of the specification: a right, an address and
+a size as a number, and a handle as $65536 g + s$ for the generation $g$ and
+the slot $s$.
 
 - `ErrorsAsListed`: an entry called without an injected fault gives an error
   exactly when it is that of the first row of its table whose condition holds,
@@ -629,7 +635,7 @@ otherwise.
   initial capabilities, one for each mask that is not 0 and one for each grant.
 - `BootRootProjects`: the boot is one step `bootRoot` with the limits of
   committed pages and of private pages, the private pages of the plan of the
-  root, which the statement takes to be within that limit, and 2 capabilities.
+  root, which are within that limit, and 2 capabilities.
 - `OthersProject`: the four staging operations and `acknowledge` leave the
   state of the objects component as it was, on every state: a staged creation
   holds no slot and charges nothing.
