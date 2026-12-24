@@ -248,7 +248,7 @@ theorem putCopy_copies (ws : objects.WriteSet) (k : objects.WriteKey) (c : objec
     · subst hij; simp only [↓reduceIte, List.getElem?_set_self hi]
     · simp only [hij, ↓reduceIte, List.getElem?_set_ne hij]
 
-@[simp] theorem keysOf_putCopy (ws : objects.WriteSet) (k : objects.WriteKey)
+theorem keysOf_putCopy (ws : objects.WriteSet) (k : objects.WriteKey)
     (c : objects.WriteCopy) : keysOf (putCopy ws k c) = keysOf ws := by
   rw [keysOf_eq, keysOf_eq, putCopy_len, putCopy_keys]
 

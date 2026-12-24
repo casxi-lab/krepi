@@ -68,13 +68,13 @@ theorem write_set_capacity_eq : objects.WRITE_SET_CAPACITY = 64#usize := by
 theorem poolOf_inj {a b : objects.Pool} : poolOf a = poolOf b ↔ a = b := by
   cases a <;> cases b <;> simp [poolOf]
 
-@[simp] theorem refOf_pool_toNat (r : objects.ObjectRef) : (refOf r).pool.toNat = r.pool.val :=
+theorem refOf_pool_toNat (r : objects.ObjectRef) : (refOf r).pool.toNat = r.pool.val :=
   word64_toNat _
 
-@[simp] theorem refOf_slot_toNat (r : objects.ObjectRef) : (refOf r).slot.toNat = r.slot.val :=
+theorem refOf_slot_toNat (r : objects.ObjectRef) : (refOf r).slot.toNat = r.slot.val :=
   word32_toNat _
 
-@[simp] theorem refOf_generation (r : objects.ObjectRef) :
+theorem refOf_generation (r : objects.ObjectRef) :
     (refOf r).generation = word64 r.generation := rfl
 
 theorem capacities_processes_eq (c : objects.Capacities) :

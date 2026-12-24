@@ -189,7 +189,9 @@ theorem release_copies_spec {T : ObjectTable} (c : objects.Capacities) (first : 
   swap
   · simp only [hl, Bool.false_eq_true, ↓reduceIte]
     refine spec_of_eq rfl (released_refused ?_)
-    rw [hrel, buffer_releaseCopy_stale (by simpa using hl)]; rfl
+    rw [hrel,
+      buffer_releaseCopy_stale (by simpa only [refOf_generation, Bool.not_eq_true] using hl)]
+    rfl
   simp only [hl, ↓reduceIte, same_pool_eq, bind_ok]
   by_cases hd : poolOf p = poolOf .DeviceDirectory
   · simp only [hd, decide_true, ↓reduceIte]

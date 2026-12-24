@@ -1,7 +1,6 @@
 module
 
-public import Krepi.Statements.Capabilities.Representation
-public import Krepi.Proofs.Objects.Refinement.BasicLemmas
+public import Krepi.Proofs.Capabilities.Refinement.ValuesLemmas
 import Mathlib.Util.CountHeartbeats
 
 /-!
@@ -40,29 +39,15 @@ namespace Krepi.Proofs.Capabilities.Refinement
 
 /-! ## An entry of the code -/
 
-/-- A state of the code as the state of the specification of the same name. -/
-def words_stateOf : capabilities.EntryState → EntryState
-  | .Empty => .empty
-  | .Usable => .usable
-  | .ReservedCopy => .reservedCopy
-  | .ReservedMove => .reservedMove
-  | .Retired => .retired
-
-/-- A revocation mark of the code as that of the specification of the same
-name. -/
-def words_markOf : capabilities.RevocationMark → RevocationMark
-  | .Clear => .clear
-  | .Removing => .removing
-
 /-- An entry of the code as one of the specification, by its fields; its path
 is the 16 references that it holds. -/
 def entryOf (e : capabilities.Entry) : Entry where
-  state := words_stateOf e.state
+  state := entryStateOf e.state
   generation := word64 e.generation
   epoch := word64 e.epoch
   kind := kindOf e.kind
   rights := byte e.rights
-  revocation := words_markOf e.revocation
+  revocation := markOf e.revocation
   object := refOf e.object
   badge := word64 e.badge
   moving := entryRefOf e.moving
@@ -112,12 +97,12 @@ namespace EntryVal
 variable (h : EntryVal e E)
 include h
 
-theorem state : words_stateOf e.state = E.state := congrArg Entry.state h.1
+theorem state : entryStateOf e.state = E.state := congrArg Entry.state h.1
 theorem generation : word64 e.generation = E.generation := congrArg Entry.generation h.1
 theorem epoch : word64 e.epoch = E.epoch := congrArg Entry.epoch h.1
 theorem kind : kindOf e.kind = E.kind := congrArg Entry.kind h.1
 theorem rights : byte e.rights = E.rights := congrArg Entry.rights h.1
-theorem revocation : words_markOf e.revocation = E.revocation := congrArg Entry.revocation h.1
+theorem revocation : markOf e.revocation = E.revocation := congrArg Entry.revocation h.1
 theorem object : refOf e.object = E.object := congrArg Entry.object h.1
 theorem badge : word64 e.badge = E.badge := congrArg Entry.badge h.1
 theorem moving : entryRefOf e.moving = E.moving := congrArg Entry.moving h.1
@@ -130,10 +115,10 @@ theorem last_child : entryRefOf e.last_child = E.lastChild := congrArg Entry.las
 end EntryVal
 
 /-- An entry stands for `E` when each of its fields does. -/
-theorem entryVal_of_fields (hs : words_stateOf e.state = E.state)
+theorem entryVal_of_fields (hs : entryStateOf e.state = E.state)
     (hg : word64 e.generation = E.generation) (he : word64 e.epoch = E.epoch)
     (hk : kindOf e.kind = E.kind) (hr : byte e.rights = E.rights)
-    (hm : words_markOf e.revocation = E.revocation) (ho : refOf e.object = E.object)
+    (hm : markOf e.revocation = E.revocation) (ho : refOf e.object = E.object)
     (hb : word64 e.badge = E.badge) (hv : entryRefOf e.moving = E.moving)
     (hp : e.path.val.map entryRefOf = pad16 E.path) (hl : E.path.length ≤ 16)
     (hpr : entryRefOf e.previous = E.previous) (hn : entryRefOf e.next = E.next)
@@ -282,11 +267,11 @@ theorem kind_of_eq (n : U8) : capabilities.entry.kind_of n = ok (numberKind n.va
   rcases n with _ | _ | _ | _ | _ | _ | _ | _ | n <;> rfl
 
 theorem state_number_eq (s : capabilities.EntryState) :
-    capabilities.entry.state_number s = ok (numberByte (stateNumber (words_stateOf s))) := by
+    capabilities.entry.state_number s = ok (numberByte (stateNumber (entryStateOf s))) := by
   cases s <;> rfl
 
 theorem mark_number_eq (m : capabilities.RevocationMark) :
-    capabilities.entry.mark_number m = ok (numberByte (markNumber (words_markOf m))) := by
+    capabilities.entry.mark_number m = ok (numberByte (markNumber (markOf m))) := by
   cases m <;> rfl
 
 theorem kind_number_eq (k : objects.ObjectKind) :
@@ -303,7 +288,7 @@ private theorem words_kindNumber_lt (k : Kind) : kindNumber k < 8 := by
   cases k <;> decide
 
 private theorem words_mark_back (m : RevocationMark) :
-    words_markOf (numberMark (markNumber m)) = m := by cases m <;> rfl
+    markOf (numberMark (markNumber m)) = m := by cases m <;> rfl
 
 private theorem words_kind_back (k : Kind) : kindOf (numberKind (kindNumber k)) = k := by
   cases k <;> rfl
@@ -576,13 +561,13 @@ def relinkOf (r : capabilities.EntryRef) : objects.CapabilityEntry :=
 
 /-- The words `x` with the number of `s` as the word 0. -/
 def setStateIn (s : capabilities.EntryState) : objects.CapabilityEntry :=
-  ⟨setAt x.words 0 (wordOf (stateNumber (words_stateOf s)))⟩
+  ⟨setAt x.words 0 (wordOf (stateNumber (entryStateOf s)))⟩
 
 /-- The words `x` with the number of `m` above the low 16 bits of the word 3,
 which stay as they are. -/
 def setMarkIn (m : capabilities.RevocationMark) : objects.CapabilityEntry :=
   ⟨setAt x.words 3
-    (wordOf ((wordAt x.words 3).val % 2 ^ 16 + 2 ^ 16 * markNumber (words_markOf m)))⟩
+    (wordOf ((wordAt x.words 3).val % 2 ^ 16 + 2 ^ 16 * markNumber (markOf m)))⟩
 
 /-- What `standing` reads of the words `x`. -/
 def standingIn : capabilities.entry.Standing where
@@ -627,14 +612,14 @@ theorem epoch_eq : capabilities.entry.epoch x = ok (wordAt x.words 2) := by
 
 theorem set_state_eq (s : capabilities.EntryState) :
     capabilities.entry.set_state x s = ok (setStateIn x s) := by
-  have h : UScalar.cast .U64 (numberByte (stateNumber (words_stateOf s))) =
-      wordOf (stateNumber (words_stateOf s)) := by cases s <;> rfl
+  have h : UScalar.cast .U64 (numberByte (stateNumber (entryStateOf s))) =
+      wordOf (stateNumber (entryStateOf s)) := by cases s <;> rfl
   simp only [capabilities.entry.set_state, state_number_eq, lift, bind_ok, words_update,
     words_places, Nat.reduceLT, ↓reduceIte, h, setStateIn]
 
 theorem set_mark_eq (m : capabilities.RevocationMark) :
     capabilities.entry.set_mark x m = ok (setMarkIn x m) := by
-  have h : markNumber (words_markOf m) % 2 ^ 8 = markNumber (words_markOf m) := by
+  have h : markNumber (markOf m) % 2 ^ 8 = markNumber (markOf m) := by
     cases m <;> rfl
   simp only [capabilities.entry.set_mark, words_index, words_places, mark_number_eq, lift,
     bind_ok, words_shifts, words_marked, numberByte_val, h, words_update, Nat.reduceLT,
@@ -913,13 +898,13 @@ theorem epoch_repr (h : EntryRepr x E) : word64 (wordAt x.words 2) = E.epoch :=
 
 /-- What `standing` gives is the state, the generations and the mark of `E`. -/
 structure StandingVal (s : capabilities.entry.Standing) (E : Entry) : Prop where
-  state : words_stateOf s.state = E.state
+  state : entryStateOf s.state = E.state
   generation : word64 s.generation = E.generation
   epoch : word64 s.epoch = E.epoch
-  revocation : words_markOf s.revocation = E.revocation
+  revocation : markOf s.revocation = E.revocation
 
 private theorem words_state_repr (h : EntryRepr x E) :
-    words_stateOf (numberState ((wordAt x.words 0).val % 2 ^ 8)) = E.state := by
+    entryStateOf (numberState ((wordAt x.words 0).val % 2 ^ 8)) = E.state := by
   rw [(words_read h).1]; cases E.state <;> rfl
 
 theorem standingIn_repr (h : EntryRepr x E) : StandingVal (standingIn x) E where
@@ -976,16 +961,16 @@ theorem relinkOf_repr (h : EntryRepr x E) (f : capabilities.entry.EntryLink)
   ⟨words_relink h.1 f r, by rw [relinked_path]; exact h.2⟩
 
 theorem setStateIn_repr (h : EntryRepr x E) (s : capabilities.EntryState) :
-    EntryRepr (setStateIn x s) { E with state := words_stateOf s } := by
-  have := words_stateNumber_lt (words_stateOf s)
+    EntryRepr (setStateIn x s) { E with state := entryStateOf s } := by
+  have := words_stateNumber_lt (entryStateOf s)
   refine ⟨?_, h.2⟩
   rw [setStateIn, setAt_val, List.map_set, h.1, wordOf_val (by omega)]; rfl
 
 theorem setMarkIn_repr (h : EntryRepr x E) (m : capabilities.RevocationMark) :
-    EntryRepr (setMarkIn x m) { E with revocation := words_markOf m } := by
+    EntryRepr (setMarkIn x m) { E with revocation := markOf m } := by
   have hk := words_kindNumber_lt E.kind
   have hr : E.rights.toNat < 2 ^ 8 := E.rights.toNat_lt
-  have hm := words_markNumber_lt (words_markOf m)
+  have hm := words_markNumber_lt (markOf m)
   refine ⟨?_, h.2⟩
   rw [setMarkIn, setAt_val, List.map_set, h.1, (words_traits h).2.2.2, wordOf_val (by omega)]
   rfl
@@ -1046,9 +1031,9 @@ private theorem words_put_head {w : Array U64 92#usize} {E' : Entry} (h : words_
 
 private theorem words_encode (e : capabilities.Entry) :
     capabilities.entry.encode e ⦃ x => words_are x.words (entryOf e) ⦄ := by
-  have hs := words_stateNumber_lt (words_stateOf e.state)
+  have hs := words_stateNumber_lt (entryStateOf e.state)
   have hk := words_kindNumber_lt (kindOf e.kind)
-  have hm := words_markNumber_lt (words_markOf e.revocation)
+  have hm := words_markNumber_lt (markOf e.revocation)
   have hr := words_u8_lt e.rights
   simp only [capabilities.entry.encode, words_update, words_places, words_object, Nat.reduceLT,
     Nat.reduceAdd, ↓reduceIte, bind_ok, lift, state_number_eq, kind_number_eq, mark_number_eq,
@@ -1086,7 +1071,7 @@ theorem encodeIn_repr (h : EntryVal e E) : EntryRepr (encodeIn e) E := by
 /-! ## The cleared and the fresh entry -/
 
 theorem clearedIn_val (s : capabilities.EntryState) (g ep : U64) :
-    EntryVal (clearedIn s g ep) (.cleared (words_stateOf s) (word64 g) (word64 ep)) := by
+    EntryVal (clearedIn s g ep) (.cleared (entryStateOf s) (word64 g) (word64 ep)) := by
   have hn : entryRefOf capabilities.EntryRef.NONE = .none := by
     unfold capabilities.EntryRef.NONE; rfl
   refine entryVal_of_fields rfl rfl rfl rfl rfl rfl rfl rfl hn ?_ (Nat.zero_le _) hn hn hn hn
