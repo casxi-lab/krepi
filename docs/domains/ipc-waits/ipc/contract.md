@@ -122,14 +122,20 @@ all of which are planned.
 | `ipc_rig::receive`, with the type `ipc_rig::Registers` and the constant `ipc_rig::SUCCESS`, the code of success in `x0` | Test composition of a write set, host-testable | The test image `budget-schedule`, once: `receive` by the server, without a deadline | None | [Calls and receives](#calls-and-receives) |
 | `ipc_rig::call`, with the value type `ipc_rig::Loan` | Test composition of a write set, host-testable | The test image `budget-schedule`, once: `call` by the client, without a deadline or a transfer; after the write-back, `has_call`, and `ledger::available` for both threads | None | [Calls and receives](#calls-and-receives), [Budget lending](#budget-lending) |
 | `ipc_rig::reply` | Test composition of a write set, host-testable | The test image `budget-schedule`, twice: `reply` by the server, and after the write-back `ledger::available` for both threads; the second reply is refused | None | [Replies](#replies), [Budget lending](#budget-lending) |
+| `ipc_rig::create_notification`, with the value type `ipc_rig::Holder` | Test composition of a write set, host-testable | The test image `budget-schedule`, once, for its waits: the occupation of a notification slot by `ObjectTable::choose` and `ObjectTable::occupy`, and for each of the two threads a capability with SIGNAL and WAIT by `Tables::install` | None | [Notifications](../waits/contract.md#notifications), [Extractability](#extractability) |
+| `ipc_rig::wait`, with the constant `ipc_rig::TIMEOUT`, the code of a timeout in `x0` | Test composition of a write set, host-testable | The test image `budget-schedule`, twice, by the server, without a deadline and then with one: `waits::wait`, and `scheduler::block` when the thread waits | None | [Notifications](../waits/contract.md#notifications), [Deadlines and sleep](../waits/contract.md#deadlines-and-sleep) |
+| `ipc_rig::signal`, with the type `ipc_rig::Woken` | Test composition of a write set, host-testable | The test image `budget-schedule`, twice, by the client and then by the server: `waits::signal`, and `scheduler::enqueue` of the thread whose wait it ends | None | [Notifications](../waits/contract.md#notifications), [Single winner](../waits/contract.md#single-winner) |
+| `ipc_rig::wait_set` | Test composition of a write set, host-testable | The test image `budget-schedule`, once, by the client, without a deadline: `waits::check_source`, `waits::wait_set_add` and `waits::wait_set_wait` with the notification, and `scheduler::block` when the thread waits | None | [Wait sets](../waits/contract.md#wait-sets) |
+| `ipc_rig::expire` | Test composition of a write set, host-testable | The test image `budget-schedule`, three times, before the deadline of a wait, at it and once more: `waits::first_deadline`, and when that deadline has passed `waits::complete` with a timeout and `scheduler::enqueue` | None | [Deadlines and sleep](../waits/contract.md#deadlines-and-sleep), [Single winner](../waits/contract.md#single-winner) |
 
-The last five rows, lines 120 to 124 of this page, are no entries of the
+The last ten rows, lines 120 to 129 of this page, are no entries of the
 component. They are the functions of the module `ipc_rig` of `krepi-kernel`,
 a test composition: while `creation` and `dispatch` do not exist, they compose
-entries of the [objects](../../objects-capabilities/objects/contract.md#entry-points)
-and [capabilities](../../objects-capabilities/capabilities/contract.md#entry-points)
-components and of this page for a test image of QEMU virt, and they go with
-the module once these two compose the entries.
+entries of the [objects](../../objects-capabilities/objects/contract.md#entry-points),
+[capabilities](../../objects-capabilities/capabilities/contract.md#entry-points)
+and [waits](../waits/contract.md#entry-points) components and of this page for
+a test image of QEMU virt, and they go with the module once these two compose
+the entries.
 
 ## Extractability
 
@@ -239,9 +245,11 @@ scope and keeps the mechanical checks of the subset. It takes layer 7, refers
 to the module `ipc` and to modules below it, and no module refers to it. Its
 functions are `pub` for the test image, with value types of its own, so that
 no `pub(crate)` type of another module becomes `pub`. They end each write set
-as this page asks of a composer. `create` is not a composition of the
+as this page asks of a composer. `create` and `create_notification` are not
+compositions of the
 [creation](../../objects-capabilities/creation/contract.md) contract, and
-`receive`, `call` and `reply` are not operations of the
+`receive`, `call`, `reply`, `wait`, `signal`, `wait_set` and `expire` are not
+operations of the
 [dispatch](../../runtime-sdk/dispatch/contract.md#operations) contract; the
 module documentation states what they leave out. The source paths of the two
 modules:
@@ -1338,6 +1346,14 @@ composition, by release 0.2.
 | `kernel/src/ipc_rig.rs#registers` | `code` | - | The proof of object lifetimes, waits and sequential composition | `0.2` |
 | `kernel/src/ipc_rig.rs#loan` | `code` | - | The proof of object lifetimes, waits and sequential composition | `0.2` |
 | `kernel/src/ipc_rig.rs#refusal` | `code` | - | The proof of object lifetimes, waits and sequential composition | `0.2` |
+| `kernel/src/ipc_rig.rs#create_notification` | `code` | - | The proof of object lifetimes, waits and sequential composition | `0.2` |
+| `kernel/src/ipc_rig.rs#wait` | `code` | - | The proof of object lifetimes, waits and sequential composition | `0.2` |
+| `kernel/src/ipc_rig.rs#signal` | `code` | - | The proof of object lifetimes, waits and sequential composition | `0.2` |
+| `kernel/src/ipc_rig.rs#wait_set` | `code` | - | The proof of object lifetimes, waits and sequential composition | `0.2` |
+| `kernel/src/ipc_rig.rs#expire` | `code` | - | The proof of object lifetimes, waits and sequential composition | `0.2` |
+| `kernel/src/ipc_rig.rs#grant` | `code` | - | The proof of object lifetimes, waits and sequential composition | `0.2` |
+| `kernel/src/ipc_rig.rs#block` | `code` | - | The proof of object lifetimes, waits and sequential composition | `0.2` |
+| `kernel/src/ipc_rig.rs#wake` | `code` | - | The proof of object lifetimes, waits and sequential composition | `0.2` |
 
 ## Legacy test vectors
 
