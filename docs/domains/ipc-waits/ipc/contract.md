@@ -117,6 +117,19 @@ all of which are planned.
 | `ipc::drain_step` | Write entry, one settlement for each write set, host-testable | `lifecycle` (planned), in the steps of the destruction of the owner of an endpoint, before the release of its slot and `waits::drain`, and in the steps of the destruction of the process of its bound thread | None | [Release and peer closure](#release-and-peer-closure) |
 | `ipc::check_receiver` | Read entry, host-testable | [`dispatch`](../../runtime-sdk/dispatch/contract.md#operations), for the operation `wait_set_add` (planned) of the waits component with an endpoint as its source, after `waits::check_source` and before `waits::wait_set_add` | None | [Calls and receives](#calls-and-receives) |
 | `ipc::has_call` | Read entry, host-testable | [`dispatch`](../../runtime-sdk/dispatch/contract.md#operations), for the operation `wait_set_wait` (planned) of the waits component, once for each endpoint that `waits::sources` gives, before `waits::wait_set_wait` | None | [Endpoint queues](#endpoint-queues) |
+| `ipc_rig::State::empty`, with the value type `ipc_rig::State` | Constant function that writes nothing, host-testable | The test image `budget-schedule` of QEMU virt, once, for the static that holds the state of this component and of the waits component with three saved contexts | None | [Extractability](#extractability) |
+| `ipc_rig::create`, with the value types `ipc_rig::Cpu`, `Buffers`, `Thread`, `Pair` and `RigError` | Test composition of three write sets, host-testable | The test image `budget-schedule`, once, for the two threads of its call: the occupation of a process slot for each by `ObjectTable::choose` and `ObjectTable::occupy`, each in a write set of its own; and then that of an endpoint slot with `init_endpoint`, the capability of the server with RECEIVE and that of the client with SEND and GRANT by `Tables::install`, and by `Tables::derive` its child with SEND and the badge, through which the client calls | None | [Endpoint queues](#endpoint-queues), [Extractability](#extractability) |
+| `ipc_rig::receive`, with the type `ipc_rig::Registers` | Test composition of a write set, host-testable | The test image `budget-schedule`, once: `receive` by the server, without a deadline | None | [Calls and receives](#calls-and-receives) |
+| `ipc_rig::call`, with the value type `ipc_rig::Loan` | Test composition of a write set, host-testable | The test image `budget-schedule`, once: `call` by the client, without a deadline or a transfer; after the write-back, `has_call`, and `ledger::available` for both threads | None | [Calls and receives](#calls-and-receives), [Budget lending](#budget-lending) |
+| `ipc_rig::reply` | Test composition of a write set, host-testable | The test image `budget-schedule`, twice: `reply` by the server, and after the write-back `ledger::available` for both threads; the second reply is refused | None | [Replies](#replies), [Budget lending](#budget-lending) |
+
+The last five rows, lines 120 to 124 of this page, are no entries of the
+component. They are the functions of the module `ipc_rig` of `krepi-kernel`,
+a test composition: while `creation` and `dispatch` do not exist, they compose
+entries of the [objects](../../objects-capabilities/objects/contract.md#entry-points)
+and [capabilities](../../objects-capabilities/capabilities/contract.md#entry-points)
+components and of this page for a test image of QEMU virt, and they go with
+the module once these two compose the entries.
 
 ## Extractability
 
@@ -218,11 +231,26 @@ of the open obligations of the
 [objects](../../objects-capabilities/objects/contract.md#open-obligations),
 [budget-ledger](../../scheduling/budget-ledger/contract.md#open-obligations)
 and [scheduler](../../scheduling/scheduler/contract.md#open-obligations)
-contracts. The source paths of the module:
+contracts.
+
+The module `ipc_rig` of the test composition, in `kernel/src/ipc_rig.rs` and
+the files below `kernel/src/ipc_rig`, is outside the roles of the subset's
+scope and keeps the mechanical checks of the subset. It takes layer 7, refers
+to the module `ipc` and to modules below it, and no module refers to it. Its
+functions are `pub` for the test image, with value types of its own, so that
+no `pub(crate)` type of another module becomes `pub`. They end each write set
+as this page asks of a composer. `create` is not a composition of the
+[creation](../../objects-capabilities/creation/contract.md) contract, and
+`receive`, `call` and `reply` are not operations of the
+[dispatch](../../runtime-sdk/dispatch/contract.md#operations) contract; the
+module documentation states what they leave out. The source paths of the two
+modules:
 
 ```paths
 kernel/src/ipc.rs
 kernel/src/ipc
+kernel/src/ipc_rig.rs
+kernel/src/ipc_rig
 ```
 
 ## Endpoint queues
@@ -1026,6 +1054,8 @@ point, so no part of a transition fails after an earlier part has committed.
 | `drain_step` | The reference of the endpoint and the wait that it settles | The write set of one settlement | 17 |
 | `check_receiver`, `has_call` | The reference | None: they write nothing | 0 |
 
+- **Upper bounds.** The items of a row are an upper bound, which a write set
+  may stay below.
 - **Settlements.** A settlement writes at most 17 items: for `Cancelled` and
   `Revoked` at most 15, without `enqueue`. That is within the 27 items that
   the [capabilities](../../objects-capabilities/capabilities/contract.md#check-and-execute)
@@ -1276,7 +1306,9 @@ reach until the refinement proof of the target proves them. The functions
 that no entry reaches have rows of their own, carried by the composition:
 `IpcCopies::finish`, with which a composer ends its write set, the function
 `discard` of `transaction.rs`, which only `finish` calls, and the two
-constructors. An entry that a later contract adds to this component beyond
+constructors. The rows of the test composition, the functions of `ipc_rig`,
+are removed with that module; it has no `unsafe` code, no assembly and no MMIO
+either. An entry that a later contract adds to this component beyond
 the entries of this page is an open obligation of the contract that adds
 it, carried by the proof of object lifetimes, waits and sequential
 composition, by release 0.2.
@@ -1289,6 +1321,18 @@ composition, by release 0.2.
 | `kernel/src/ipc/copies.rs#IpcCopies::new` | `code` | - | The proof of object lifetimes, waits and sequential composition | `0.2` |
 | `kernel/src/ipc/transaction.rs#IpcCopies::finish` | `code` | - | The proof of object lifetimes, waits and sequential composition | `0.2` |
 | `kernel/src/ipc/transaction.rs#discard` | `code` | - | The proof of object lifetimes, waits and sequential composition | `0.2` |
+| `kernel/src/ipc_rig.rs#State::empty` | `code` | - | The proof of object lifetimes, waits and sequential composition | `0.2` |
+| `kernel/src/ipc_rig.rs#create` | `code` | - | The proof of object lifetimes, waits and sequential composition | `0.2` |
+| `kernel/src/ipc_rig.rs#receive` | `code` | - | The proof of object lifetimes, waits and sequential composition | `0.2` |
+| `kernel/src/ipc_rig.rs#call` | `code` | - | The proof of object lifetimes, waits and sequential composition | `0.2` |
+| `kernel/src/ipc_rig.rs#reply` | `code` | - | The proof of object lifetimes, waits and sequential composition | `0.2` |
+| `kernel/src/ipc_rig.rs#bounds` | `code` | - | The proof of object lifetimes, waits and sequential composition | `0.2` |
+| `kernel/src/ipc_rig.rs#occupy` | `code` | - | The proof of object lifetimes, waits and sequential composition | `0.2` |
+| `kernel/src/ipc_rig.rs#connect` | `code` | - | The proof of object lifetimes, waits and sequential composition | `0.2` |
+| `kernel/src/ipc_rig.rs#finish` | `code` | - | The proof of object lifetimes, waits and sequential composition | `0.2` |
+| `kernel/src/ipc_rig.rs#registers` | `code` | - | The proof of object lifetimes, waits and sequential composition | `0.2` |
+| `kernel/src/ipc_rig.rs#loan` | `code` | - | The proof of object lifetimes, waits and sequential composition | `0.2` |
+| `kernel/src/ipc_rig.rs#refusal` | `code` | - | The proof of object lifetimes, waits and sequential composition | `0.2` |
 
 ## Legacy test vectors
 

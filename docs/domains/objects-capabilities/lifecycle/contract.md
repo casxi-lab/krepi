@@ -160,7 +160,8 @@ frames of a process, the cancellation of a wait, the drains and signals of
 notifications and the removal and requeue of a thread; and to `ipc` of
 layer 6, for the settlement of a call and the drains of endpoints. It
 refers to no module above it, `creation` and `dispatch`, and layer 7 holds
-no other module. Three reads cross layers, each downwards or as a value:
+no other module but the test composition `ipc_rig`, which this module does
+not refer to. Three reads cross layers, each downwards or as a value:
 
 - `creation`, in layer 8, calls `is_alive` for the process of the thread
   that a new endpoint binds.
