@@ -2,8 +2,9 @@
 
 This convention states how the code of the modules that proofs are to cover
 is written: which constructs to avoid because the pinned extraction tools
-reject them, leave them unproved or fail on them in Lean, what to write
-instead, and the design rules that keep the code provable.
+reject them, leave them unproved or fail on them in Lean, which names and
+shapes near them translate, what to write instead, and the design rules that
+keep the code provable.
 [Formal verification](../formal-verification.md) describes the tools, the
 qualification of code shapes and the proof gate. The
 [SMP design rules](smp.md) bind these modules as they bind all code.
@@ -53,23 +54,27 @@ that of a module whose source is outside `kernel/src/`
 
 ## Constructs and alternatives
 
-The constructs below stop extraction, leave unproved declarations or fail in
-Lean with the pinned tools. Each item states what the tools do with it, a
-minimal example, the alternative to write instead and its qualification
-reference. Paths in the prototype tree are at
-`prototype@ec8305c618a8f4e84e0707fa56beac5673f4675e`, and paths in the CAS
-project at `cas-project@bc5e9dea08b4b8ae5e7a4f72c56ca20b311544e6`.
+With the pinned tools, the constructs below stop extraction, leave unproved
+declarations or fail in Lean, but for two: the reduced shape of R5
+translates, and R6 states which names two targets may share. Each item
+states what the tools do with it, a minimal example, the alternative to
+write instead and its qualification reference. Paths in the prototype tree
+are at `prototype@ec8305c618a8f4e84e0707fa56beac5673f4675e`, and paths in
+the CAS project at `cas-project@bc5e9dea08b4b8ae5e7a4f72c56ca20b311544e6`.
 
-**Tool versions.** The outcomes were observed in the prototype tree, or are
-recorded by the qualification cases and the Code shapes section of the CAS
-project, with Lean 4.31.0, Charon `798016509139eb51f0d764645f76d068d34ba5f6`
-and Aeneas `d119a474f852781f8ae88a85424f2f8ba8407b82` with reviewed patches.
-The prototype pins them in `verification/object-waits/toolchain.json` and
+**Tool versions.** The outcomes are those of the tools that krepi pins
+([tools](../formal-verification.md#tools)), as its qualification cases record
+them, unless an item says otherwise. Two sources with earlier tools are named
+where they are used: the prototype tree, and the qualification cases and the
+Code shapes section of the CAS project. Both ran Lean 4.31.0, Charon
+`798016509139eb51f0d764645f76d068d34ba5f6` and Aeneas
+`d119a474f852781f8ae88a85424f2f8ba8407b82` with reviewed patches; the
+prototype pins them in `verification/object-waits/toolchain.json` and
 `verification/object-waits/lean-toolchain`, the CAS project in
-`verification/toolchain.json`. R3 alone has no observed outcome of its own.
-Other pins can change an outcome, and qualification
-([tools](../formal-verification.md#tools)) checks again only the shapes that
-its cases record.
+`verification/toolchain.json`. The rejection of the stop path of the
+prototype (R5) was observed with those tools alone. Other pins can change an
+outcome, and qualification checks again only the shapes that its cases
+record.
 
 **Qualification references.** Each item names the case of krepi's
 `verification/qualification/cases.json` that records it with the pinned
@@ -82,11 +87,11 @@ of the formal verification page lists these and the other cases that krepi
 adds to those of the CAS project, among them the cases that the last three
 points of
 [constructs the tools do not support](#constructs-the-tools-do-not-support)
-name. A case expects what the pinned tools give, which can differ from the
-outcome stated here. Each item also names the nearest cases, where there are
-any, of `verification/qualification/cases.json` and the rules of the section
-"Code shapes" of `docs/formal-verification.md` in the CAS project. None of
-the seven items has a corresponding case there, and each item says so.
+name. A case expects what the pinned tools give; an item whose outcome comes
+from other tools says so. Each item also names the nearest cases, where there
+are any, of `verification/qualification/cases.json` and the rules of the
+section "Code shapes" of `docs/formal-verification.md` in the CAS project.
+None of the seven items has a corresponding case there, and each item says so.
 
 **Loop shapes.** The alternatives replace adapters and callbacks with loops,
 and the tools accept only some loop shapes. Following the Code shapes
@@ -215,16 +220,13 @@ adapters.
 
 ### R3 `Iterator::flatten`
 
-**Outcome.** Not observed on its own: the prototype extractions whose roots
-call it stopped earlier, at R1 and R5. `flatten` is, like `map` and
-`collect`, a provided method of `Iterator` that the library of the tools
-does not model, and for those two the case `iterator-adapters` records
-generated Lean that does not type-check. A call of `flatten` therefore
-leaves the generated Lean ill-typed or becomes a call of an external
-function without a model, as for `any`; either way no property that depends
-on it can be proved. The prototype skipped the empty slots of its activation
-table with it, in `src/objects/activation.rs` and
-`src/objects/lifecycle.rs`.
+**Outcome.** Lean-side failure. The library of the tools has no `flatten` in
+its model of `Iterator`, as it has no `map` and no `collect`: Aeneas
+translates the loop with `flatten` and the `next` of the iterators that it
+builds as external functions, and the generated Lean does not type-check.
+The prototype skipped the empty slots of its activation table with it, in
+`src/objects/activation.rs` and `src/objects/lifecycle.rs`; its extractions
+whose roots call it stopped earlier, at R1 and R5.
 
 **Example.**
 
@@ -259,8 +261,8 @@ pub fn holds_legacy(active: &[Option<Activation>]) -> bool {
 }
 ```
 
-**Qualification.** In krepi, the case `r3-iterator-flatten`. In the CAS
-project, no corresponding case. Nearest: `iterator-adapters` and
+**Qualification.** In krepi, the case `r3-iterator-flatten` (ill-typed). In
+the CAS project, no corresponding case. Nearest: `iterator-adapters` and
 `index-loop`; `iterator-arena` (translated) writes nested iteration as
 stages over an explicit stack, without closures. Code shapes: index loops
 instead of iterator adapters, and nested iterators as stages in one vector.
@@ -400,16 +402,14 @@ goes into a helper whose arms both return.
 
 ### R6 Enumeration names across targets
 
-**Outcome.** Translated by the tools that krepi pins; this item states their
-outcome, not that of the versions above. Two targets may each define an
-enumeration of the same name, and two targets may extract the same
-enumeration: a Lean module can import the generated definitions of both.
-Every enumeration has a `Discriminant` instance, which the reviewed patch of
-the pinned Aeneas names `<enumeration>.instDiscriminant`, inside the
-generated namespace of its target. The tools of the CAS project name it at
-the root after the last component of the path, such as
-`instDiscriminantErrorIsize` for two enumerations `Error`, and the import
-fails.
+**Outcome.** Translated. Two targets may each define an enumeration of the
+same name, and two targets may extract the same enumeration: a Lean module
+can import the generated definitions of both. Every enumeration has a
+`Discriminant` instance, which the reviewed patch of the pinned Aeneas names
+`<enumeration>.instDiscriminant`, inside the generated namespace of its
+target. The tools of the CAS project name it at the root after the last
+component of the path, such as `instDiscriminantErrorIsize` for two
+enumerations `Error`, and the import fails.
 
 Two targets may still not both reach one external item, which the generated
 Lean declares without a definition
@@ -448,12 +448,14 @@ that call it; or one of the two cuts the function that calls it, lists that
 function as `unclosed` and states its theorems in terms of it
 ([proof targets](../formal-verification.md#proof-targets)).
 
-**Qualification.** In krepi, the case `r6-same-enum-name`, which imports the
-definitions of two such modules together. In the CAS project, no
-corresponding case. Nearest: `series-summer` and `series-summer-owned`
-(translated, with proofs), whose enumerations `Halt` and `SeriesStop` have
-distinct names. The paragraph of the Code shapes section on `Discriminant`
-instances and external declarations describes the tools of that project.
+**Qualification.** In krepi, the cases `r6-same-enum-name`, which imports
+the definitions of two such modules together, and `enum-in-two-parts`, in
+which two parts each extract the one enumeration of a module and a Lean
+module imports the definitions of both. In the CAS project, no corresponding
+case. Nearest: `series-summer` and `series-summer-owned` (translated, with
+proofs), whose enumerations `Halt` and `SeriesStop` have distinct names. The
+paragraph of the Code shapes section on `Discriminant` instances and
+external declarations describes the tools of that project.
 
 ### R7 Private enumerations in Lean
 
@@ -1034,18 +1036,20 @@ sequential refinement:
     without its body. Alternative: the enumeration is passed by value to a
     function that matches on it. Qualification: `element-enum-match`
     (rejected) and `element-enum-by-value` (translated).
-- Three constructs came under it in this way when the object-table
-  module was written. Each is a branch in a function that holds a shared
-  reference, through `&self` or a parameter, to a structure with a field
-  that is a mutable borrow, such as a table that holds a `&'a mut [T]`
-  slice for each pool. The pinned tools
-  ([tools](../formal-verification.md#tools)) reject every branch whose
-  arms meet again in such a function, a chain of `&&` and an `if` that
-  returns before the end of the body included, whether or not the branch
-  reads the structure: Aeneas leaves the function without its body. Reads
-  without a branch translate, and so do branches in a function that takes
-  copies of the fields and the slices reborrowed shared in place of the
-  structure. Their alternatives are local, as those of R1 to R3 and R5 are:
+- Four constructs came under it in this way when the object-table and
+  capabilities modules were written. Each is a branch or a loop in a
+  function that holds a shared reference, through `&self` or a parameter, to
+  a structure with a field that is a mutable borrow, such as a table that
+  holds a `&'a mut [T]` slice for each pool. The pinned tools
+  ([tools](../formal-verification.md#tools)) reject every branch whose arms
+  meet again in such a function, a chain of `&&` and an `if` that returns
+  before the end of the body included, whether or not the branch reads the
+  structure: Aeneas leaves the function without its body. Reads without a
+  branch translate, and so do branches in a function that takes copies of
+  the fields and the slices reborrowed shared in place of the structure, and
+  branches and loops in a function that holds the structure by `&mut` and
+  lends it by `&` (`mut-table-lent-shared`). Their alternatives are local,
+  as those of R1 to R3 and R5 are:
   - An entry that reads an element of such a slice through `&self` or a
     parameter after a check of the index or of the element, such as a
     lookup that returns a copy of a slot. Aeneas reports `Unreachable`.
@@ -1079,6 +1083,13 @@ sequential refinement:
     by value, reads the lengths into an array, and a function that takes
     the array compares them. Qualification: `shared-storage-lengths`
     (rejected) and `table-of-mut-slices` (translated).
+  - A loop in a function that takes the structure by `&`, also one whose
+    turns read it only through a method without a branch. Aeneas reports
+    `Joining region abstractions containing shared loans whose shared value
+    contains borrows is not supported yet`. Alternative: a private function
+    that takes the slice, reborrowed shared, in place of the structure holds
+    the loop. Qualification: `shared-table-loop` (rejected) and
+    `link-walk-through-tables` (translated).
 
 ## Mechanical checks
 
