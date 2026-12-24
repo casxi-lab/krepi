@@ -1317,6 +1317,202 @@
         "Krepi.Spec.Loader.TokenWitnesses.bootPublishes",
         "Krepi.Spec.Loader.TokenWitnesses.publishedOnce"
       ]
+    },
+    {
+      "module": "Krepi.Spec.Creation.Basic",
+      "feature": null,
+      "theorems": []
+    },
+    {
+      "module": "Krepi.Spec.Creation.FirstCaps",
+      "feature": null,
+      "theorems": [
+        "Krepi.Spec.Creation.FirstCapsWitnesses.slotsExact",
+        "Krepi.Spec.Creation.FirstCapsWitnesses.createsProject",
+        "Krepi.Spec.Creation.FirstCapsWitnesses.maskZeroEmpty",
+        "Krepi.Spec.Creation.FirstCapsWitnesses.creationsRefused",
+        "Krepi.Spec.Creation.FirstCapsWitnesses.reachableRevoked"
+      ]
+    },
+    {
+      "module": "Krepi.Spec.Creation.Core",
+      "feature": null,
+      "theorems": []
+    },
+    {
+      "module": "Krepi.Spec.Creation.Checks",
+      "feature": null,
+      "theorems": []
+    },
+    {
+      "module": "Krepi.Spec.Creation.Create",
+      "feature": null,
+      "theorems": []
+    },
+    {
+      "module": "Krepi.Spec.Creation.Staging",
+      "feature": null,
+      "theorems": []
+    },
+    {
+      "module": "Krepi.Spec.Creation.Plans",
+      "feature": null,
+      "theorems": []
+    },
+    {
+      "module": "Krepi.Spec.Creation.Commit",
+      "feature": null,
+      "theorems": []
+    },
+    {
+      "module": "Krepi.Spec.Creation.Boot",
+      "feature": null,
+      "theorems": []
+    },
+    {
+      "module": "Krepi.Spec.Creation.Tokens",
+      "feature": null,
+      "theorems": [
+        "Krepi.Spec.Creation.TokenWitnesses.executingEnables",
+        "Krepi.Spec.Creation.TokenWitnesses.missingTokenDisables"
+      ]
+    },
+    {
+      "module": "Krepi.Spec.Creation.Witnesses.Fixture",
+      "feature": null,
+      "theorems": []
+    },
+    {
+      "module": "Krepi.Spec.Creation.Witnesses.Create",
+      "feature": null,
+      "theorems": [
+        "Krepi.Spec.Creation.Witnesses.createEndpointOk",
+        "Krepi.Spec.Creation.Witnesses.createNotificationOk",
+        "Krepi.Spec.Creation.Witnesses.createEndpointInvalidSlot",
+        "Krepi.Spec.Creation.Witnesses.createEndpointHandles",
+        "Krepi.Spec.Creation.Witnesses.createEndpointStaleReference",
+        "Krepi.Spec.Creation.Witnesses.createEndpointPermissionDenied",
+        "Krepi.Spec.Creation.Witnesses.createEndpointPending",
+        "Krepi.Spec.Creation.Witnesses.createEndpointNotOwnProcess",
+        "Krepi.Spec.Creation.Witnesses.createEndpointProcessNotAlive",
+        "Krepi.Spec.Creation.Witnesses.createEndpointTargetSlot",
+        "Krepi.Spec.Creation.Witnesses.createEndpointQuotaExceeded",
+        "Krepi.Spec.Creation.Witnesses.createEndpointPoolExhausted",
+        "Krepi.Spec.Creation.Witnesses.createNotificationInvalidSlot",
+        "Krepi.Spec.Creation.Witnesses.createNotificationHandles",
+        "Krepi.Spec.Creation.Witnesses.createNotificationStaleReference",
+        "Krepi.Spec.Creation.Witnesses.createNotificationPermissionDenied",
+        "Krepi.Spec.Creation.Witnesses.createNotificationPending",
+        "Krepi.Spec.Creation.Witnesses.createNotificationNotOwnProcess",
+        "Krepi.Spec.Creation.Witnesses.createNotificationTargetSlot",
+        "Krepi.Spec.Creation.Witnesses.createNotificationQuotaExceeded",
+        "Krepi.Spec.Creation.Witnesses.createNotificationPoolExhausted",
+        "Krepi.Spec.Creation.Witnesses.createEndpointOrder",
+        "Krepi.Spec.Creation.Witnesses.createNotificationOrder"
+      ]
+    },
+    {
+      "module": "Krepi.Spec.Creation.Witnesses.Staging",
+      "feature": null,
+      "theorems": [
+        "Krepi.Spec.Creation.Witnesses.spawnBeginOk",
+        "Krepi.Spec.Creation.Witnesses.spawnSegmentOk",
+        "Krepi.Spec.Creation.Witnesses.spawnGrantOk",
+        "Krepi.Spec.Creation.Witnesses.spawnAbortOk",
+        "Krepi.Spec.Creation.Witnesses.spawnBeginReservedBits",
+        "Krepi.Spec.Creation.Witnesses.spawnBeginInvalidSlot",
+        "Krepi.Spec.Creation.Witnesses.spawnBeginSameSlot",
+        "Krepi.Spec.Creation.Witnesses.spawnBeginInvalidRights",
+        "Krepi.Spec.Creation.Witnesses.spawnBeginHandles",
+        "Krepi.Spec.Creation.Witnesses.spawnBeginStaleReference",
+        "Krepi.Spec.Creation.Witnesses.spawnBeginNoImage",
+        "Krepi.Spec.Creation.Witnesses.spawnBeginPermissionDenied",
+        "Krepi.Spec.Creation.Witnesses.spawnBeginPending",
+        "Krepi.Spec.Creation.Witnesses.spawnBeginNotOwnProcess",
+        "Krepi.Spec.Creation.Witnesses.spawnBeginStaged",
+        "Krepi.Spec.Creation.Witnesses.spawnBeginTargetSlots",
+        "Krepi.Spec.Creation.Witnesses.spawnBeginQuotaExceeded",
+        "Krepi.Spec.Creation.Witnesses.spawnSegmentBounds",
+        "Krepi.Spec.Creation.Witnesses.spawnSegmentAlignment",
+        "Krepi.Spec.Creation.Witnesses.spawnSegmentOverflow",
+        "Krepi.Spec.Creation.Witnesses.spawnSegmentPermissions",
+        "Krepi.Spec.Creation.Witnesses.spawnSegmentNotStaged",
+        "Krepi.Spec.Creation.Witnesses.spawnSegmentTruncated",
+        "Krepi.Spec.Creation.Witnesses.spawnSegmentOverlap",
+        "Krepi.Spec.Creation.Witnesses.spawnSegmentCapacity",
+        "Krepi.Spec.Creation.Witnesses.spawnSegmentPrivatePages",
+        "Krepi.Spec.Creation.Witnesses.spawnGrantInvalidRights",
+        "Krepi.Spec.Creation.Witnesses.spawnGrantInvalidSlot",
+        "Krepi.Spec.Creation.Witnesses.spawnGrantHandles",
+        "Krepi.Spec.Creation.Witnesses.spawnGrantStaleReference",
+        "Krepi.Spec.Creation.Witnesses.spawnGrantPermissionDenied",
+        "Krepi.Spec.Creation.Witnesses.spawnGrantPending",
+        "Krepi.Spec.Creation.Witnesses.spawnGrantNotStaged",
+        "Krepi.Spec.Creation.Witnesses.spawnGrantSlotTaken",
+        "Krepi.Spec.Creation.Witnesses.spawnGrantGrantsFull",
+        "Krepi.Spec.Creation.Witnesses.spawnGrantDepthExceeded",
+        "Krepi.Spec.Creation.Witnesses.spawnAbortNotStaged",
+        "Krepi.Spec.Creation.Witnesses.spawnBeginOrder",
+        "Krepi.Spec.Creation.Witnesses.spawnSegmentOrder",
+        "Krepi.Spec.Creation.Witnesses.spawnGrantOrder",
+        "Krepi.Spec.Creation.Witnesses.masksInShortTables"
+      ]
+    },
+    {
+      "module": "Krepi.Spec.Creation.Witnesses.Commit",
+      "feature": null,
+      "theorems": [
+        "Krepi.Spec.Creation.Witnesses.spawnCommitOk",
+        "Krepi.Spec.Creation.Witnesses.spawnCommitInvalidClass",
+        "Krepi.Spec.Creation.Witnesses.spawnCommitInvalidConfiguration",
+        "Krepi.Spec.Creation.Witnesses.spawnCommitEntryForm",
+        "Krepi.Spec.Creation.Witnesses.spawnCommitHandles",
+        "Krepi.Spec.Creation.Witnesses.spawnCommitStaleReference",
+        "Krepi.Spec.Creation.Witnesses.spawnCommitPermissionDenied",
+        "Krepi.Spec.Creation.Witnesses.spawnCommitPending",
+        "Krepi.Spec.Creation.Witnesses.spawnCommitNotOwnProcess",
+        "Krepi.Spec.Creation.Witnesses.spawnCommitNotStaged",
+        "Krepi.Spec.Creation.Witnesses.spawnCommitCapacity",
+        "Krepi.Spec.Creation.Witnesses.spawnCommitEntryState",
+        "Krepi.Spec.Creation.Witnesses.spawnCommitTargetSlots",
+        "Krepi.Spec.Creation.Witnesses.spawnCommitQuotaExceeded",
+        "Krepi.Spec.Creation.Witnesses.spawnCommitPrivatePages",
+        "Krepi.Spec.Creation.Witnesses.spawnCommitImageShare",
+        "Krepi.Spec.Creation.Witnesses.spawnCommitClassAboveCreator",
+        "Krepi.Spec.Creation.Witnesses.spawnCommitAmountBeyondHolding",
+        "Krepi.Spec.Creation.Witnesses.spawnCommitPoolExhausted",
+        "Krepi.Spec.Creation.Witnesses.spawnCommitAsids",
+        "Krepi.Spec.Creation.Witnesses.spawnCommitOutOfPages",
+        "Krepi.Spec.Creation.Witnesses.spawnCommitDepthExceeded",
+        "Krepi.Spec.Creation.Witnesses.spawnCommitOrderToRights",
+        "Krepi.Spec.Creation.Witnesses.spawnCommitOrderFromState",
+        "Krepi.Spec.Creation.Witnesses.commitRecheckCreate",
+        "Krepi.Spec.Creation.Witnesses.commitRecheckSlots",
+        "Krepi.Spec.Creation.Witnesses.commitRecheckShares",
+        "Krepi.Spec.Creation.Witnesses.commitRecheckGrantSource",
+        "Krepi.Spec.Creation.Witnesses.masksFilled",
+        "Krepi.Spec.Creation.Witnesses.commitUsageFields",
+        "Krepi.Spec.Creation.Witnesses.commitPlansInOrder"
+      ]
+    },
+    {
+      "module": "Krepi.Spec.Creation.Witnesses.Boot",
+      "feature": null,
+      "theorems": [
+        "Krepi.Spec.Creation.Witnesses.acknowledgeOk",
+        "Krepi.Spec.Creation.Witnesses.bootRootOk",
+        "Krepi.Spec.Creation.Witnesses.acknowledgeInvalidState",
+        "Krepi.Spec.Creation.Witnesses.bootRootRootSlots",
+        "Krepi.Spec.Creation.Witnesses.bootRootAdmissionRejected",
+        "Krepi.Spec.Creation.Witnesses.bootRootOrder",
+        "Krepi.Spec.Creation.Witnesses.notAlwaysRejecting",
+        "Krepi.Spec.Creation.Witnesses.notAlwaysSucceeding",
+        "Krepi.Spec.Creation.Witnesses.createAndBootUsageFields",
+        "Krepi.Spec.Creation.Witnesses.faultInjection",
+        "Krepi.Spec.Creation.Witnesses.bootPlansInOrder",
+        "Krepi.Spec.Creation.Witnesses.cursorInFlight",
+        "Krepi.Spec.Creation.Witnesses.fixtureReached"
+      ]
     }
   ],
   "targets": [
@@ -6141,6 +6337,24 @@
       "start_from": [
         "krepi_kernel::loader::validate",
         "krepi_kernel::loader::Plan::new"
+      ]
+    },
+    {
+      "name": "creation",
+      "state": "planned",
+      "module": "Creation",
+      "feature": null,
+      "description": "The module creation of the provable core: the creation of an endpoint, bound to the thread that receives its calls, and of a notification, each with its first capability; the staging of a child process with its slots, its masks, its shares, the segments of its image and its grants; the commit that checks what was staged again and creates the child with its thread, its limits, its initial capabilities, its admission, its address space and its private pages; the plans that map the image and the stack of a child or of the root, given one at a time, with their acknowledgement and the initial context after the last; and the boot of the root. The roots are the nine functions of the nine rows of functions in the entry table of the component's contract; the value types and the constants are reached through them. Each root refines its specification below Krepi.Spec.Creation under the premises that the proof path states: it returns the value that the specification gives, or the error that it gives in the same order, for every input of its machine widths, and an entry that fails writes nothing and gives no plan. The functions of the scheduler, address-space, lifecycle and VM components that the entries call, which the specification writes on a local abstraction of the states of those components, the execution of the plans, and the layer of the specification in which each creation fills its first capabilities are not refined by the target. Planned: the functions do not exist yet, and the target names the roots that the contract of the component fixes.",
+      "start_from": [
+        "krepi_kernel::creation::create_endpoint",
+        "krepi_kernel::creation::create_notification",
+        "krepi_kernel::creation::spawn_begin",
+        "krepi_kernel::creation::spawn_segment",
+        "krepi_kernel::creation::spawn_grant",
+        "krepi_kernel::creation::spawn_commit",
+        "krepi_kernel::creation::spawn_abort",
+        "krepi_kernel::creation::acknowledge",
+        "krepi_kernel::creation::boot_root"
       ]
     }
   ]

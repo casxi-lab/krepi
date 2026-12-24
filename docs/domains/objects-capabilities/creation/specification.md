@@ -34,7 +34,8 @@ and compose the specifications of the [objects](../objects/specification.md),
 [budget-ledger](../../scheduling/budget-ledger/specification.md),
 [loading](../../runtime-sdk/dispatch/specification.md) and
 [context](../../boot-platform/context/specification.md) components
-([Dependencies](#dependencies)). No code refines the specification yet: the
+([Dependencies](#dependencies)). The [proof path](proof.md) plans the proof of
+the code against this specification, as the planned target `creation`; the
 module `creation` of the core is planned.
 
 This page describes the modules of the state machine: the errors, their places
@@ -54,8 +55,10 @@ The invariants, the properties and the alignment are stated in
 the specification tests in `Stp` below
 [`verification/Krepi/SpecTests/Creation/`](../../../../verification/Krepi/SpecTests/Creation/),
 all on the statement side. Each proposition that a theorem is to prove is a
-definition there, 145 in all: 108 of the invariants, 8 properties, 9 of the
-alignment and 20 specification tests. Its theorem below
+definition there, registered in
+[`verification/statements.json`](../../../../verification/statements.json), 145
+in all: 108 of the invariants, 8 properties, 9 of the alignment and 20
+specification tests. Its theorem below
 [`verification/Krepi/Proofs/Creation/`](../../../../verification/Krepi/Proofs/Creation/)
 has the name of the statement with a small first letter, and its proof is
 planned ([statements and
