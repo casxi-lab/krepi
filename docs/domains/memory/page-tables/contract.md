@@ -13,7 +13,7 @@ cache and TLB maintenance of the
 component. The observable behaviour that these rules serve, with its
 evidence, is in the [requirements](requirements.md). The
 [specification](specification.md) states these rules in Lean, and the
-[proof path](proof.md) plans the proof of the code against it.
+[proof path](proof.md) gives the proof of the code against it.
 
 ## Terms
 
@@ -885,8 +885,8 @@ boot contract.
   writes pages at the edges of the direct map's ranges and of its excluded ranges through the
   direct map, and takes the fault of a write to a `ReadOnly` page, of an execution from an
   execute-never page, of an access to a guard and of an access to an excluded page; a `Device`
-  page of the console is written. In the case `boot-memory`, three cold boots give the same
-  counts of the direct map and of the kernel tables, which the suite computes from this page.
+  page of the console is written. Three cold boots of `boot-memory` give the direct-map and
+  kernel-table counts that the suite computes from this page, the RAM, link symbols and tree size.
 - On the Pi 5 with 8 GB, the board runs build the direct map of the whole
   RAM and check its counts against [Table pool](#table-pool).
 

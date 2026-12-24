@@ -200,9 +200,10 @@ never changes the direct map after boot.
   TLB entries of the executing CPU, writes `MAIR_EL1`, `TCR_EL1` and the
   TTBRs, and sets `SCTLR_EL1.M` and `WXN`; with the caches off, as on QEMU
   virt, Normal memory is Non-cacheable and `C` and `I` stay clear.
-  `enable` and `zero_frames` check nothing and do not fail: a size without
-  an encoding in `TCR_EL1` writes no register, and a range outside the
-  window of the direct map is not written.
+  `enable` and `zero_frames` do not validate their arguments for the caller
+  and report no failure: for a size without an encoding in `TCR_EL1`,
+  `enable` writes no register, and for a range outside the window of the
+  direct map, `zero_frames` writes nothing.
 - **Boot.** The boot wiring of QEMU virt gives the boot memory map two
   spans of boot storage, the image and then the tree, builds the page
   ownership table of the kernel root, maps the text `ReadExecute`, the

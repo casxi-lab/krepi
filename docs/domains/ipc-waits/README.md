@@ -654,8 +654,8 @@ share an object.
   notification an interrupt signals, belong to the devices and DMA domain.
 - The operation numbers, the registers of the arguments and results, and
   the numeric values of errors and statuses belong to the operation
-  inventory of the runtime ABI and SDK domain, and so do the locks and
-  event loops of its libraries.
+  inventory of the [runtime ABI and SDK](../runtime-sdk/README.md) domain,
+  and so do the locks and event loops of its libraries.
 - The POSIX and Linux interfaces built on calls, waits, wait sets and
   futexes belong to the compatibility personalities.
 
