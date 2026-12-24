@@ -201,7 +201,7 @@ type Stage<'a> = dyn Fn(&mut Bench) + 'a;
 /// Checks that the write set of `stage` changes the components `changed` when
 /// it is written back, and nothing when it fails at an armed point or when an
 /// entry of it has failed; the next write set carries nothing of it either.
-fn whole_or_nothing(bench: &mut Bench, changed: &str, stage: &Stage<'_>) {
+pub(super) fn whole_or_nothing(bench: &mut Bench, changed: &str, stage: &Stage<'_>) {
     let before = bench.state();
     let failures = [
         (true, FaultPoint::armed(), FAULT),

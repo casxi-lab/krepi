@@ -706,6 +706,20 @@ impl Waits {
         (fields.word, threads)
     }
 
+    /// The objects that the positions of the wait set of `thread` register,
+    /// which the tests of the module `ipc` read. Only this test module defines
+    /// it.
+    pub(crate) fn registered(
+        &self,
+        copies: &WaitCopies,
+        thread: ObjectRef,
+    ) -> [Option<ObjectRef>; WAIT_SET_SOURCES] {
+        [0, 1, 2, 3].map(|position| {
+            let held = registrations::held_at(self, copies, thread, position);
+            held.map(|held| held.source.object)
+        })
+    }
+
     /// The deadline and the pause of the wait record of `thread`, which the
     /// tests of the module `ipc` read. Only this test module defines it.
     pub(crate) fn limits(&self, copies: &WaitCopies, thread: ObjectRef) -> (u64, Option<EntryRef>) {

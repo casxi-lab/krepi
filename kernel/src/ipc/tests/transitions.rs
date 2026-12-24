@@ -1,7 +1,7 @@
 //! The transitions that compose the entries of the waits with those of this
 //! module, of the scheduler and of the budget ledger: the settlement of the
 //! deadlines that have passed before the operation, a wait or a sleep that
-//! blocks, a signal, and the kill of a thread that waits.
+//! blocks, a signal, a drain, and the kill of a thread that waits.
 //!
 //! Feature: krepi.kernel.ipc
 //!
@@ -11,7 +11,7 @@
 //! so that a model counts them one tick after the other.
 
 use super::*;
-use crate::waits::{self, Expiry, SignalTarget, WaitKind, WaitReturn};
+use crate::waits::{self, Expiry, SignalTarget, WaitKind, WaitReturn, WaitsError};
 
 /// The period of the small budgets.
 const SMALL: u64 = 1_000;
@@ -33,22 +33,48 @@ fn small(ceiling: Class) -> Setup {
     }
 }
 
+/// The kind of a capability to a notification.
+pub(super) const NOTIFICATION: ObjectKind = ObjectKind::Notification;
+
+/// What a wait gives.
+pub(super) type Waited = Result<WaitReturn, WaitsError>;
+
+/// What a wait gives that blocks its thread.
+pub(super) const WAITS: Waited = Ok(WaitReturn::Blocked);
+
+/// What a thread waits on.
+#[derive(Clone, Copy, Debug)]
+pub(super) enum On {
+    /// The notification of a handle.
+    Handle(u64),
+    /// Its wait set.
+    Set,
+    /// Nothing: it sleeps.
+    Nothing,
+}
+
 /// The results of a wait that ends with the bits.
-const fn bits(word: u64) -> [u64; 6] {
+pub(super) const fn bits(word: u64) -> [u64; 6] {
     [CODES.success, word, 0, 0, 0, 0]
+}
+
+/// The caller of an operation of the waits.
+pub(super) fn caller_of(party: Party) -> waits::Party {
+    let Party { thread, process } = party;
+    waits::Party { thread, process }
 }
 
 impl Bench {
     /// A notification of `party`, and its handle with WAIT in the slot of its
     /// table.
-    fn waited(&mut self, party: Party, slot: u64) -> (ObjectRef, u64) {
+    pub(super) fn waited(&mut self, party: Party, slot: u64) -> (ObjectRef, u64) {
         let object = self.notification(party);
-        let kind = ObjectKind::Notification;
-        (object, self.grant(party, slot, kind, object, Rights::WAIT))
+        let handle = self.grant(party, slot, NOTIFICATION, object, Rights::WAIT);
+        (object, handle)
     }
 
     /// Makes the thread that a completion gives ready, on the copies.
-    fn wake(&mut self, thread: Option<ObjectRef>, now: u64) {
+    pub(super) fn wake(&mut self, thread: Option<ObjectRef>, now: u64) {
         let (queues, ledger) = (&mut self.queues, &self.ledger);
         let (table, buffer) = (&self.table, &mut self.buffer);
         if let Some(thread) = thread {
@@ -59,7 +85,12 @@ impl Bench {
 
     /// A signal of the kernel with the readiness of the thread that it gives, on
     /// the copies.
-    fn stage_signal(&mut self, object: ObjectRef, bits: u64, now: u64) -> Option<ObjectRef> {
+    pub(super) fn stage_signal(
+        &mut self,
+        object: ObjectRef,
+        bits: u64,
+        now: u64,
+    ) -> Option<ObjectRef> {
         let (waits, copies, tables) = (&self.waits, &mut self.w_copies, &self.tables);
         let (table, buffer) = (&mut self.table, &mut self.buffer);
         let target = SignalTarget::Reference(object);
@@ -70,29 +101,56 @@ impl Bench {
     }
 
     /// The same in a write set of its own.
-    fn notify(&mut self, object: ObjectRef, bits: u64, now: u64) -> Option<ObjectRef> {
+    pub(super) fn notify(&mut self, object: ObjectRef, bits: u64, now: u64) -> Option<ObjectRef> {
         let given = self.stage_signal(object, bits, now);
         self.end(true);
+        given
+    }
+
+    /// The wait of the running thread of `party`, on the copies, with its block
+    /// when it blocks. For a wait set, whether a call is queued on each endpoint
+    /// that it registers comes from `has_call`.
+    pub(super) fn stage_wait(&mut self, party: Party, on: On, until: u64, now: u64) -> Waited {
+        assert_eq!(self.current, Some(party.thread));
+        let caller = caller_of(party);
+        let sources = waits::sources(&self.waits, &self.w_copies, &mut self.table, caller);
+        let has_call = |endpoint| self.has_call(endpoint).expect("a live endpoint");
+        let queued = sources.map(|source| source.is_some_and(has_call));
+        let (waits, copies, tables) = (&self.waits, &mut self.w_copies, &self.tables);
+        let (table, buffer) = (&mut self.table, &mut self.buffer);
+        let given = match on {
+            On::Handle(handle) => waits::wait(
+                waits, copies, tables, table, buffer, caller, handle, until, now,
+            ),
+            On::Set => waits::wait_set_wait(
+                waits, copies, tables, table, buffer, caller, until, queued, now,
+            ),
+            On::Nothing => waits::sleep(waits, copies, table, buffer, caller, until, now),
+        };
+        if given == WAITS {
+            let (queues, ledger) = (&mut self.queues, &mut self.ledger);
+            assert_eq!(scheduler::block(queues, ledger, table, buffer, now), Ok(()));
+        }
+        given
+    }
+
+    /// The wait of the thread of `party`, which runs first, in a write set of
+    /// its own.
+    pub(super) fn wait(&mut self, party: Party, on: On, until: u64, now: u64) -> Waited {
+        self.run(party, now);
+        let given = self.stage_wait(party, on, until, now);
+        self.end(given.is_ok());
+        if given == WAITS {
+            self.current = None;
+        }
         given
     }
 
     /// A wait of the running thread of `party` through the handle, or its sleep
     /// without one, that blocks it, on the copies.
     fn stage_block(&mut self, party: Party, handle: Option<u64>, until: u64, now: u64) {
-        assert_eq!(self.current, Some(party.thread));
-        let Party { thread, process } = party;
-        let caller = waits::Party { thread, process };
-        let (waits, copies, tables) = (&self.waits, &mut self.w_copies, &self.tables);
-        let (table, buffer) = (&mut self.table, &mut self.buffer);
-        let given = match handle {
-            Some(handle) => waits::wait(
-                waits, copies, tables, table, buffer, caller, handle, until, now,
-            ),
-            None => waits::sleep(waits, copies, table, buffer, caller, until, now),
-        };
-        assert_eq!(given, Ok(WaitReturn::Blocked));
-        let (queues, ledger) = (&mut self.queues, &mut self.ledger);
-        assert_eq!(scheduler::block(queues, ledger, table, buffer, now), Ok(()));
+        let on = handle.map_or(On::Nothing, On::Handle);
+        assert_eq!(self.stage_wait(party, on, until, now), WAITS);
     }
 
     /// The same in a write set of its own.
@@ -103,14 +161,28 @@ impl Bench {
     }
 
     /// The first wait of the deadline table.
-    fn first(&self) -> Option<Expiry> {
+    pub(super) fn first(&self) -> Option<Expiry> {
         waits::first_deadline(&self.waits, &self.w_copies)
+    }
+
+    /// The completion of the wait of `thread` at its generation, on the copies;
+    /// the thread that it gives.
+    pub(super) fn stage_complete(
+        &mut self,
+        thread: ObjectRef,
+        generation: u64,
+        outcome: Outcome,
+    ) -> Option<ObjectRef> {
+        let (waits, copies) = (&self.waits, &mut self.w_copies);
+        let (table, buffer) = (&mut self.table, &mut self.buffer);
+        let given = waits::complete(waits, copies, table, buffer, thread, generation, outcome);
+        given.expect("a live thread")
     }
 
     /// The settlement of the first wait of the table, on the copies: `settle`
     /// for a call and a receive, and for the others the completion, with success
     /// for a sleep, and the readiness of the thread.
-    fn stage_expiry(&mut self, first: Expiry, now: u64) {
+    pub(super) fn stage_expiry(&mut self, first: Expiry, now: u64) {
         let thread = first.thread;
         let outcome = match first.kind {
             WaitKind::Call | WaitKind::Receive => {
@@ -120,17 +192,14 @@ impl Bench {
             WaitKind::Sleep => Outcome::Success([0; 5]),
             _ => Outcome::Timeout,
         };
-        let (waits, copies) = (&self.waits, &mut self.w_copies);
-        let (table, buffer) = (&mut self.table, &mut self.buffer);
-        let generation = first.generation;
-        let given = waits::complete(waits, copies, table, buffer, thread, generation, outcome);
-        assert_eq!(given, Ok(Some(thread)));
-        self.wake(Some(thread), now);
+        let given = self.stage_complete(thread, first.generation, outcome);
+        assert_eq!(given, Some(thread));
+        self.wake(given, now);
     }
 
     /// The expiry at the entry of a transition at `now`; the threads whose waits
     /// it ended, in their order.
-    fn expire(&mut self, now: u64) -> Vec<ObjectRef> {
+    pub(super) fn expire(&mut self, now: u64) -> Vec<ObjectRef> {
         let mut settled = Vec::new();
         while let Some(first) = self.first().filter(|first| first.deadline <= now) {
             assert!(settled.len() < PARTIES, "an expiry without an end");
@@ -166,7 +235,7 @@ impl Bench {
 
     /// The kill of a thread that waits on this page, on the copies: the end of
     /// its wait with its removal from the scheduler.
-    fn stage_kill(&mut self, party: Party, now: u64) {
+    pub(super) fn stage_kill(&mut self, party: Party, now: u64) {
         self.stage_cancel(party);
         let (queues, ledger) = (&mut self.queues, &mut self.ledger);
         let (table, buffer) = (&self.table, &mut self.buffer);
@@ -175,7 +244,7 @@ impl Bench {
     }
 
     /// `waits::cancel`, on the copies.
-    fn stage_cancel(&mut self, party: Party) {
+    pub(super) fn stage_cancel(&mut self, party: Party) {
         let (waits, copies) = (&self.waits, &mut self.w_copies);
         let (table, buffer) = (&mut self.table, &mut self.buffer);
         let ended = waits::cancel(waits, copies, table, buffer, party.thread);
@@ -184,7 +253,7 @@ impl Bench {
 
     /// The word of the notification and the slots of the threads in its waiter
     /// queue and in its direct queue.
-    fn queues_of(&self, object: ObjectRef) -> (u64, [Vec<u32>; 2]) {
+    pub(super) fn queues_of(&self, object: ObjectRef) -> (u64, [Vec<u32>; 2]) {
         self.waits.notified(&self.w_copies, object)
     }
 
@@ -474,13 +543,13 @@ fn a_wake_reads_the_budget_at_the_time_of_its_transition() {
 }
 
 /// The largest write set that each composition reaches while no thread waits on
-/// a wait set (planned), with the bound of the contract. A signal and an expiry
+/// a wait set, with the bound of the contract. A signal and an expiry
 /// that end a wait on a notification: the thread, its neighbours in the queues
 /// and in the deadline table, the last thread of the run queue and the scheduler
 /// record. A wait and a sleep that block a thread on the context of another: the
 /// items of the entry, the scheduler record, the owner of the context and its
-/// class. The other compositions of the contract need a wait set, a drain or a
-/// step of a revocation.
+/// class. The compositions with a wait set, a drain or a revocation are in the
+/// module `compositions`.
 #[test]
 fn the_largest_write_sets_of_the_compositions() {
     let mut bench = Bench::new();
