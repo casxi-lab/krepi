@@ -144,23 +144,27 @@ def State.init (caps : Capabilities.Composed) (ledger : BudgetLedger.Composed) (
   directory := directory
   limits := limits
 
-/-- The reachable states: the state before the boot of the root, for an object table,
+/-- The states before the boot of the root: that of `State.init`, for an object table,
 capability tables and a ledger as their entries of the boot build them, any number
-of free frames, any directory and any limits that the step `Limits` of
-`loader::validate` accepts; and every state that a successful call of an entry
-reaches from a reachable one. The transitions are the entries of this component
-alone: the steps of the other components on the fields that they share with it are
-not among them. -/
-inductive Reachable : State → Prop
-  | init {caps : Objects.Capacities} {first : UInt64} {st : Objects.Storage}
+of free frames, any directory, and any limits that the step `Limits` of
+`loader::validate` accepts for the number of the entries of that directory. -/
+inductive Initial : State → Prop
+  | new {caps : Objects.Capacities} {first : UInt64} {st : Objects.Storage}
       {t : Objects.ObjectTable} {n : Nat} {tables : List (List Capabilities.Entry)}
       {p : BudgetLedger.Parameters} {f now : UInt64} {l : BudgetLedger.Ledger} {frames : Nat}
       {directory : List DirectoryEntry} {b : Loader.Boot} {limits : Loader.Limits} :
       Objects.ObjectTable.new caps first st = .ok t →
       Capabilities.Tables.new caps n = .ok tables → BudgetLedger.Ledger.new p f now = .ok l →
-      Loader.limitsStep b limits = .ok limits →
-      Reachable (State.init (Capabilities.Composed.init t tables)
+      b.bundleEntries.toNat = directory.length → Loader.limitsStep b limits = .ok limits →
+      Initial (State.init (Capabilities.Composed.init t tables)
         (BudgetLedger.Composed.init t l) frames directory limits)
+
+/-- The reachable states: the states before the boot of the root, and every state that a
+successful call of an entry reaches from a reachable one. The transitions are the
+entries of this component alone: the steps of the other components on the fields
+that they share with it are not among them. -/
+inductive Reachable : State → Prop
+  | init {s : State} : Initial s → Reachable s
   | step {s s' : State} {e : EntryPoint} : Reachable s → StepBy e s s' → Reachable s'
 
 end Krepi.Spec.Creation
