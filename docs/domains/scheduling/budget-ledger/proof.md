@@ -225,10 +225,9 @@ component: that representation of the buffer, which the entries of that
 component keep, and the bound of the thread pool, which the boot wiring
 checks. Neither restates a theorem of the `objects` target, so no premise
 of the registry connects the two targets
-([premises](../../../formal-verification.md#premises)). The
-targets of the components that compose its entries, first that of the IPC
-component, whose calls lend, withdraw and settle loans, are to rely on its
-theorems. A Lean module can import
+([premises](../../../formal-verification.md#premises)). The target of the IPC
+component, whose calls lend, withdraw and settle loans, is to prove again the
+entries that it reaches. A Lean module can import
 the generated definitions of both targets, but not two declarations of one
 external item
 ([R6](../../../conventions/provable-subset.md#r6-enumeration-names-across-targets)).

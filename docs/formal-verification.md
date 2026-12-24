@@ -3633,15 +3633,13 @@ execution semantics or an edited generated file is rejected.
 
 ### Premises
 
-A premise of a target is a proposition of the statement side that restates,
-over the generated types of the target, the statement of a theorem that
-another formal target proves about a function that this one leaves in
-`unclosed`. The theorems of the target may assume it. Only such a
-restatement is a premise of the registry: an invariant that two targets rely
-on is part of the specification that both import, or a hypothesis of their
-own statements, and is not registered. The two targets need not be in one
-lane or job. The gate checks that a premise says what the other target
-proves, twice:
+A premise of a target restates, over the generated types of the target, the
+statement of a theorem that another formal target proves about a function
+that this one leaves in `unclosed`, and the theorems of the target may assume
+it. An invariant on which two targets rely is no such premise: it is part of
+the specification that both import, or a hypothesis of their own statements.
+The two targets need not be in one lane or job. The gate checks twice that a
+premise says what the other target proves:
 
 - **The text**, in `cargo xtask formal check` and in the unit `premises` of
   the qualification job: the body of the premise is that of the statement,
@@ -3649,41 +3647,36 @@ proves, twice:
   copy with the text of its original or a parameter of the premise
   (`premises.rs`).
 - **The terms.** Where each of the two targets is judged, once its audit
-  passed and before its mutants, `PremiseTerms.lean` in its stage prints
-  what Lean made of its side: the body of the premise or of the statement,
-  the definitions of the copies or of the originals with what is declared
-  below their names, the type of each declaration of a generated module that
-  these reach, with the definition of each generated type and reviewed
-  external declaration, the type and the definition of each constant of
-  another hand-written module, which each stage builds itself, and the module
-  of every other constant, for which it is enough: both stages read one
-  installation, which no command may write, and the merge requires one image
-  of both. The file is one program for every target, which imports Lean alone
-  and reads the names in `PremiseTerms.json` and the modules of the
-  propositions, none of which imports a proof, as data: nothing that these
-  modules or their imports declare, such as a macro or an initializer, takes
-  part in the printing. Terms that differ print differently, whatever names
-  they hold; a copy, a parameter and a generated declaration print as what
-  they are to both sides. In a term, a matcher and any other definition with
-  an internal name, such as a private one, stand by their values and a proof
-  with such a name by its type, since a definition may take those of an
-  earlier one of its file. The lines and their count go into the receipt
-  ([receipt](#receipt)). The merge of the parts requires the same lines of
-  both sides ([shards and merge](#shards-and-merge)); a run without `--shard`
-  that judges both targets compares them itself, and a difference is a
-  failure that makes the run `REJECTED` whatever its units conclude. A run
-  with `--target` that judges one of them compares nothing.
+  passed and before its mutants, `PremiseTerms.lean` in its stage prints what
+  Lean made of its side: the body of the premise or of the statement; the
+  definitions of the copies or of the originals, with what is declared below
+  their names; the type of each generated declaration that these reach, with
+  the definition of each generated type and reviewed external declaration;
+  the type and the definition of each constant of another hand-written
+  module, which each stage builds itself; and of any other constant the
+  module, which is enough, since both stages read one installation, which no
+  command may write, and the merge requires one image of both. The program is
+  one for every target. It imports Lean alone and reads the names, from
+  `PremiseTerms.json`, and the modules of the propositions, none of which
+  imports a proof, as data, so nothing that they declare, such as a macro or
+  an initializer, takes part in the printing. Terms that differ print
+  differently, whatever names they hold. A copy, a parameter and a generated
+  declaration print as what they are to both sides; a matcher and any other
+  definition with an internal name, such as a private one, as its value, and
+  a proof with such a name as its type, since a definition may take those of
+  an earlier one of its file. The merge of the parts requires the same lines
+  of both sides, or its status is `TOOL_FAILURE` ([shards and
+  merge](#shards-and-merge)); a run without `--shard` that judges both
+  targets compares them itself and is `REJECTED` where they differ, whatever
+  its units conclude; a run that judges one of them compares nothing.
 
-A difference of the terms alone shows only in such a run or in the merge,
-whose status is then `TOOL_FAILURE`.
 Generated functions are compared by their types alone: both targets are
 extracted from one commit with the same tools, which the merge requires.
-Neither may have a directory `models`: the generated functions import its
-files, where an instance or a macro could change what a function means and
-not its type.
-[Limitations](#limitations) says what neither check shows. No premise is
-registered yet, and none may be before the gap between the two builds that
-is named there, that of the proofs and that of the terms, is closed.
+Neither may have a directory `models`, whose files the generated functions
+import: an instance or a macro in one could change what a function means and
+not its type. [Limitations](#limitations) says what neither check shows. No
+target of the kernel takes a premise, and none may while the proofs and the
+terms come from two builds that no check compares.
 
 ## Mutants
 
@@ -5233,34 +5226,33 @@ in a checkout are not evidence; only a run of the gate produces receipts.
   ported from the legacy tree, is unverified until a target proves it.
 - The check of the [premises](#premises) says that a registered premise and
   the statement of the other target are the same proposition, and no more.
-  It does not see a hypothesis that a theorem of the target assumes and
-  that should be a registered premise, a premise that is registered while
-  the theorem assumes another proposition, or a premise with a parameter
-  that a theorem assumes for another value than the definition of the other
-  target. Nor does it check that `function` is the function that the
-  statement is about. The review of the statements must settle these. The
-  comparison of the terms does not show whether a parameter is explicit, nor
-  attributes such as `@[reducible]`, none of which changes the proposition,
-  nor compiled code, on which only a native decision would rest. It takes
-  generated declarations of one name and type for one Rust item: a kernel
-  item, of which there is none, whose Lean name begins with a top-level name
-  of the libraries, such as `core` or `Array`, could pass for one of theirs,
-  or be what that name means in the body of another function. It refuses a
-  faithful premise where the statement reaches a definition of the other
-  target that its text does not name, such as an instance, a theorem of that
-  target, a private constructor of a copy or a generated function whose name
-  begins with `_`, or a type that only one target cuts, and where a copy uses
-  `panic!`, `unreachable!` or `assert!`, whose terms hold their line. A build
-  without a sandbox writes what the terms are read from, so a metaprogram
-  could tamper with it, as with the outputs of a lane below; no second tool
-  checks the printed lines.
-- The proof of a statement and the terms of a premise come from two builds
-  of one text. The base round builds the stage of the lane, whose theorems
-  `leanchecker` and the comparator judge; the target builds its own stage,
-  where its audit checks the types of its theorems and the terms are
-  printed. No check compares the two, so a module whose terms depend on the
-  directory of its build could state one thing in each. This must be closed
-  before the first premise is registered.
+  The review of the statements must settle whether a theorem of the target
+  assumes what should be a registered premise and is none, another
+  proposition than the registered one, or a parameter of it for another value
+  than the definition of the other target, and whether `function` is the
+  function that the statement is about. The comparison of the terms does not
+  show whether a parameter is explicit, nor attributes such as
+  `@[reducible]`, none of which changes the proposition, nor compiled code,
+  on which only a native decision would rest. It takes generated declarations
+  of one name and type for one Rust item: a kernel item, of which there is
+  none, whose Lean name begins with a top-level name of the libraries, such
+  as `core` or `Array`, could pass for one of theirs, or be what that name
+  means in the body of another function. It refuses a faithful premise where
+  the statement reaches a definition of the other target that its text does
+  not name, such as an instance, a theorem of that target, a private
+  constructor of a copy, a generated function whose name begins with `_` or a
+  type that only one target cuts, and where a copy uses `panic!`,
+  `unreachable!` or `assert!`, whose terms hold their line. A build without a
+  sandbox writes what the terms are read from, so a metaprogram could tamper
+  with it, as with the outputs of a lane below; no second tool checks the
+  printed lines.
+- The proof of a statement and the terms of a premise come from two builds of
+  one text: the base round proves it in the stage of the lane, which
+  `leanchecker` and the comparator judge, and the target prints the terms in
+  its own stage, where its audit checks the types of its theorems. No check
+  compares the two, so a module whose terms depend on the directory of its
+  build could state one thing in each. This must be closed before a target of
+  the kernel takes a premise; no check enforces that.
 - Sequential refinement does not cover concurrency, weak memory, `unsafe`
   code, assembly, the compiler or the hardware.
 - A proof says nothing about time, memory use or the compiled binary unless a
