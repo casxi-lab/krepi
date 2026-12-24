@@ -776,7 +776,7 @@ theorem entryWords_path (E : Entry) {k : Nat} (hk : k < 16) :
 /-! ## Words that stand for an entry -/
 
 /-- The words `w` are those of `E`. -/
-private def words_are (w : Array U64 92#usize) (E : Entry) : Prop :=
+def words_are (w : Array U64 92#usize) (E : Entry) : Prop :=
   w.val.map (·.val) = entryWords E
 
 private theorem words_wordAt_val (i : Nat) :
@@ -1000,7 +1000,8 @@ private theorem words_put_head {w : Array U64 92#usize} {E' : Entry} (h : words_
   rw [show w.val.map (·.val) = entryWords E from h]
   rfl
 
-private theorem words_encode (e : capabilities.Entry) :
+/-- The words that `encode` gives are those of `entryOf e`. -/
+theorem words_encode (e : capabilities.Entry) :
     capabilities.entry.encode e ⦃ x => words_are x.words (entryOf e) ⦄ := by
   have hs := words_stateNumber_lt (entryStateOf e.state)
   have hk := words_kindNumber_lt (kindOf e.kind)
