@@ -1621,6 +1621,11 @@ fn merge(a: &Set, b: &Set) -> Set { a.union(b) }
         let statement = json!({"name": "Krepi.Statements.P.Law", "theorem": theorem,
             "module": "Krepi.Proofs.P.Law", "state": "proved"});
         let statements = json!({"schema": 1, "hash": "0".repeat(40), "statements": [statement]});
+        // The theorem of a planned target, and of the target `q` itself.
+        let (mut planned, mut own) = (targets.clone(), targets.clone());
+        planned["targets"][0]["state"] = json!("planned");
+        own["targets"][1]["obligations"] = own["targets"][0]["obligations"].take();
+        own["targets"][0]["obligations"] = json!([]);
         let (targets, statements) = (targets.to_string(), statements.to_string());
         // The problems of the premise when the law of `Q` is `law`.
         let found = |law: &str, statements: &[(&str, &str)]| {
@@ -1644,13 +1649,18 @@ fn merge(a: &Set, b: &Set) -> Set { a.union(b) }
                     .filter(of),
             )
         };
-        let refused = "target q: premises are not supported yet";
         let registry = [(LAYOUT.statements, statements.as_str())];
-        assert_eq!(found("x", &registry), [refused]);
+        assert_eq!(found("x", &registry), Vec::<String>::new());
         let differs = "target q: premise Krepi.Statements.Q.Law: its body is not that of the statement Krepi.Statements.P.Law";
-        assert_eq!(found("0", &registry), [differs, refused]);
+        assert_eq!(found("0", &registry), [differs]);
         let untracked = "verification/statements.json is not tracked";
-        assert_eq!(found("x", &[]), [refused, untracked]);
+        assert_eq!(found("x", &[]), [untracked]);
+        for targets in [planned, own].map(|targets| targets.to_string()) {
+            let none = "no other formal target registers the theorem Krepi.Proofs.P.law";
+            let none = format!("target q: premise Krepi.Statements.Q.Law: {none}");
+            let files = [registry[0], (LAYOUT.registry, targets.as_str())];
+            assert_eq!(found("x", &files), [none]);
+        }
     }
 
     #[test]

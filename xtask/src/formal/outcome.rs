@@ -21,6 +21,7 @@ pub enum Site {
     BaseBuild,
     TargetBuild,
     AxiomAudit,
+    PremiseTerms,
     DeclarationRanges,
     CargoCheck,
     Leanchecker,
@@ -34,7 +35,7 @@ impl Site {
     pub fn cap(self) -> Option<Duration> {
         let seconds = match self {
             Site::Charon | Site::CaseAudit | Site::AxiomAudit => 1_800,
-            Site::DeclarationRanges | Site::CargoCheck => 1_800,
+            Site::PremiseTerms | Site::DeclarationRanges | Site::CargoCheck => 1_800,
             Site::Aeneas => 3_600,
             Site::QualificationBuild | Site::IllTypedBuild | Site::BaseBuild => 7_200,
             Site::TargetBuild => 7_200,
@@ -105,7 +106,7 @@ pub fn classify(site: Site, ran: &Ran, own: usize, unread: Option<&str>) -> Verd
         | Site::BaseBuild
         | Site::TargetBuild
         | Site::AxiomAudit => killed(ran),
-        Site::DeclarationRanges => killed(ran),
+        Site::PremiseTerms | Site::DeclarationRanges => killed(ran),
         Site::Aeneas
         | Site::CargoCheck
         | Site::Leanchecker
@@ -141,7 +142,8 @@ pub fn classify(site: Site, ran: &Ran, own: usize, unread: Option<&str>) -> Verd
             format!("{exited}: what it compares was not built"),
         ),
         Site::Comparator if code == 1 => (Class::ProofFailure, exited),
-        Site::DeclarationRanges | Site::Comparator => (Class::ToolFailure, exited),
+        Site::PremiseTerms | Site::DeclarationRanges => (Class::ToolFailure, exited),
+        Site::Comparator => (Class::ToolFailure, exited),
         Site::Git | Site::CargoMetadata => (Class::ToolFailure, exited),
         Site::Charon
         | Site::Aeneas
@@ -326,7 +328,7 @@ pub(crate) mod conventions {
     use crate::formal::process::{Ended, Limit, LimitBy};
 
     /// Every site.
-    pub const SITES: [Site; 14] = [
+    pub const SITES: [Site; 15] = [
         Site::Charon,
         Site::Aeneas,
         Site::QualificationBuild,
@@ -335,6 +337,7 @@ pub(crate) mod conventions {
         Site::BaseBuild,
         Site::TargetBuild,
         Site::AxiomAudit,
+        Site::PremiseTerms,
         Site::DeclarationRanges,
         Site::CargoCheck,
         Site::Leanchecker,
@@ -344,7 +347,7 @@ pub(crate) mod conventions {
     ];
 
     /// The sites that run tools on the code: Charon, Aeneas, the four
-    /// builds, the two audits and `leanchecker`.
+    /// builds, the two audits, the terms of premises and `leanchecker`.
     pub const TOOLS: &[Site] = &[
         Site::Charon,
         Site::Aeneas,
@@ -354,6 +357,7 @@ pub(crate) mod conventions {
         Site::BaseBuild,
         Site::TargetBuild,
         Site::AxiomAudit,
+        Site::PremiseTerms,
         Site::Leanchecker,
     ];
 
@@ -869,10 +873,15 @@ mod tests {
         {
             let name = word(&site);
             let verdict = classify(site, &ran(&name, Ended::Exited(2), "error: x\n"), 0, None);
+            // The printer of the terms judges no proof.
+            let class = match site {
+                Site::PremiseTerms => Class::ToolFailure,
+                _ => Class::ProofFailure,
+            };
             assert_eq!(
                 verdict,
                 Verdict {
-                    class: Class::ProofFailure,
+                    class,
                     reason: Some(format!("{name} exited with 2")),
                 }
             );
@@ -1034,6 +1043,7 @@ mod tests {
             ("base-build", Some(7_200)),
             ("target-build", Some(7_200)),
             ("axiom-audit", Some(1_800)),
+            ("premise-terms", Some(1_800)),
             ("declaration-ranges", Some(1_800)),
             ("cargo-check", Some(1_800)),
             ("leanchecker", None),

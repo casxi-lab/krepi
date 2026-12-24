@@ -165,13 +165,11 @@ assembly ([extractability](contract.md#extractability)).
 The target reaches no function of another component and cuts none, so it
 has no premise of another target. The page-tables component reads the boot
 memory map as values and relies on `MemoryPlan.WellFormed` and on the
-usable ranges of `UsableRangesExact`: its target and this one form a
-cluster connected by premises, in which the theorems of this target about
-`MemoryPlan::all_ram`, `new`, `from_boot_memory` and `available_ranges` are
-restated over the generated types of the other target. The gate does not
-check premises yet, so `cargo xtask formal check` refuses them
-([proof targets](../../../formal-verification.md#proof-targets)), and the
-two targets are registered without them until it does. A Lean module can
+usable ranges of `UsableRangesExact`, which the theorems of this target
+about `MemoryPlan::all_ram`, `new`, `from_boot_memory` and
+`available_ranges` establish. Its target proves every function of this
+component that it reaches, so it takes no premise of this one in the
+registry ([premises](../../../formal-verification.md#premises)). A Lean module can
 import the generated definitions of both targets, but not two declarations
 of one external item
 ([R6](../../../conventions/provable-subset.md#r6-enumeration-names-across-targets)).

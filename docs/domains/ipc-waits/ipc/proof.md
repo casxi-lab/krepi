@@ -231,20 +231,21 @@ and write back the copies, and `RunQueues::commit`, which writes the copies
 of the scheduler back ([unclosed dependencies](#unclosed-dependencies)).
 
 It reads and writes the object table, the capability tables and the ledger
-with its records, whose invariants are premises of the `objects`,
-`capabilities` and `budget-ledger` targets, so the four targets form a
-cluster connected by premises. The tie with the target `budget-ledger`
-runs both ways and is listed apart: the two rules of the IPC component on
-which `lend` and `release` rely
+with its records, whose invariants the `objects`, `capabilities` and
+`budget-ledger` targets rely on too: they are part of the specifications
+that these targets import, and no premises of the registry
+([premises](../../../formal-verification.md#premises)). What the entries
+assume of the functions of the waits and scheduler components, which the
+target leaves unproved, is to be a premise of the registry once a formal
+target proves its statement and a target of the kernel may take one. The tie
+with the target `budget-ledger` runs both ways and is listed apart: the two
+rules of the IPC component on which `lend` and `release` rely
 ([premises of the composition](../../scheduling/budget-ledger/contract.md#lending)),
 that a lender has lent its context to no other thread and that the loans
 downstream of a thread are withdrawn before the reap of its process, are
 kept by this component, `State.LoansFollowCalls` and `State.WaitsBlock`
 with the withdrawal at the end of every delivered call, while the theorems
-of this target rest on the premises of that one. The gate does not check
-premises yet, so `cargo xtask formal check` refuses them
-([proof targets](../../../formal-verification.md#proof-targets)), and the
-targets are registered without them until it does. A Lean module can import
+of this target rest on the premises of that one. A Lean module can import
 the generated definitions of several of these targets, but not two
 declarations of one external item
 ([R6](../../../conventions/provable-subset.md#r6-enumeration-names-across-targets)).
