@@ -232,20 +232,21 @@ survive an interrupt unchanged.
 
 ## Saved user context
 
-**Description.** The saved user context of a thread holds its user state
-while the thread does not execute at EL0: `x0` to `x30`, `SP_EL0`, the
-return address and status, `TPIDR_EL0` and `TPIDRRO_EL0`, all 128 bits of
-each of `q0` to `q31`, FPCR and FPSR. A new thread starts from an initial
-context with its entry point, the top of its stack, the status of EL0 and
-the default floating-point environment, in which every other register is 0.
-Before every return to EL0 the kernel validates the context against the code
-and stack ranges of the thread: a context with an illegal return address,
-stack pointer or PSTATE is never restored. The results of a call are written
-into the context, and only when it is valid. Every entry from EL0 saves the
-FP/SIMD and TLS registers and every return restores them, so a switch
-between two threads is an entry that saves the context of one and a return
-that restores that of the other. The feature does not save the general
-registers, load the address space or choose the thread that runs.
+**Description.** The saved user context of a thread holds its user state while
+the thread does not execute at EL0: `x0` to `x30`, `SP_EL0`, the return address
+and status, `TPIDR_EL0` and `TPIDRRO_EL0`, all 128 bits of each of `q0` to
+`q31`, FPCR and FPSR. A new thread starts from an initial context with its
+entry point, the top of its stack, the status of EL0 and the default
+floating-point environment; every other register of the context is 0. Before
+every return to EL0 the kernel validates the context against the code and stack
+ranges of the thread: a context with an illegal return address, stack pointer
+or PSTATE is never restored. The results of a call are written into the
+context, and only when it is valid. Every entry from EL0 saves the FP/SIMD
+registers and `TPIDR_EL0`, and every return restores them together with
+`TPIDRRO_EL0`, which only the kernel writes, so a switch between two threads is
+an entry that saves the context of one and a return that restores that of the
+other. The feature does not save the general registers, load the address space
+or choose the thread that runs.
 
 **Design background.** The save and the restore are eager, so the code that
 reads or writes the user state of a thread that does not run uses the

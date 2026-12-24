@@ -380,26 +380,28 @@ its own mappings; then the Pi 5.
 
 ## EL0 controls and kernel stacks
 
-**Description.** The controls fix, on each CPU before it first enters EL0,
-what EL0 reaches directly. EL0 reads the virtual counter and its frequency;
-an access to the other timers, to the performance monitors or to the debug
-communications channel is a user fault, except a read of `PMUSERENR_EL0`,
-which gives 0. EL0 cannot mask an interrupt. Each CPU has one kernel stack
-with a guard below it, on which every entry from EL0 runs, and one emergency
-stack; no thread owns a kernel stack. A call that blocks therefore leaves no
-kernel frame: it writes the wait record of its thread, and it completes, as
-its contract states, by the results that its completer writes into the saved
-context or by being executed again. A long operation that stops at a
-preemption point stores its progress in its object and is executed again as
-well.
+**Description.** The controls fix, on each CPU before it first enters EL0, what
+EL0 reaches directly. EL0 reads the virtual counter and its frequency; an
+access to the other timers, to the performance monitors or to the debug
+communications channel is a user fault, except a read of `PMUSERENR_EL0`, which
+gives 0. Cache maintenance by address, `DC ZVA` and `WFE` do not trap, and a
+`WFI` that would wait is a user fault. EL0 cannot mask an interrupt. Each CPU
+has one kernel stack with a guard below it, on which every entry from EL0 runs,
+and one emergency stack; no thread owns a kernel stack. A call that blocks
+therefore leaves no kernel frame: it writes the wait record of its thread, and
+it completes, as its contract states, by the results that its completer writes
+into the saved context or by being executed again. A long operation that stops
+at a preemption point stores its progress in its object and is executed again
+as well.
 
 **Design background.** The controls follow the
 [observable outputs](../../security.md#observable-outputs) of the security
-model. The kernel uses the virtual timer for preemption, and a write at EL0
-would stop it. An entry that runs to completion leaves nothing on the stack
-at a switch, so one stack for each CPU is enough. The emergency stack lets
-fatal diagnostics run when the kernel stack is damaged or has overflowed
-into its guard
+model. The kernel preempts with the virtual timer on QEMU virt and with the
+physical timer on the Pi 5 ([preemption](../scheduling/README.md#preemption)),
+and a write at EL0 would stop either. An entry that runs to completion leaves
+nothing on the stack at a switch, so one stack for each CPU is enough. The
+emergency stack lets fatal diagnostics run when the kernel stack is damaged or
+has overflowed into its guard
 ([diagnostics and stacks](../../architecture.md#diagnostics-and-stacks)).
 
 **Consumers.** The clocks of the runtimes, which read the virtual counter;

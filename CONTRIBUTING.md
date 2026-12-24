@@ -13,12 +13,13 @@ git diff --check
 git diff --cached --check
 ```
 
-CI runs the required checks, `cargo xtask check` among them, on every pull
-request to `main` and on every push to `main`; there is no need to run them
-on a development machine first. When a step fails and its log does not show
-why, run that step alone to reproduce the failure: the command of the step,
-such as `cargo fmt --check`, or its lane, with
-`cargo xtask check --lanes <list>`.
+CI runs the required host checks, `cargo xtask check`, and the QEMU suites
+on every pull request to `main` and on every push to `main`; there is no
+need to run them on a development machine first. When a step fails and its
+log does not show why, run that step alone to reproduce the failure: the
+command of the step, such as
+`cargo fmt --all --check --manifest-path kernel/Cargo.toml`, or its lane,
+with `cargo xtask check --lanes <list>`.
 [Testing](docs/conventions/testing.md#entry-points) describes the steps and
 the lanes. The formal step runs `cargo xtask formal check` and then the test
 vectors in the pinned proof-tool image, which runs executables built on the

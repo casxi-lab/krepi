@@ -885,8 +885,8 @@ boot contract.
   writes pages at the edges of the direct map's ranges and of its excluded ranges through the
   direct map, and takes the fault of a write to a `ReadOnly` page, of an execution from an
   execute-never page, of an access to a guard and of an access to an excluded page; a `Device`
-  page of the console is written. Three cold boots of `boot-memory` give the same direct-map and
-  kernel-table counts, computed from this page, the RAM, the link symbols and the tree size.
+  page of the console is written. Three cold boots of `boot-memory` give the direct-map and
+  kernel-table counts that the suite computes from this page, the RAM, link symbols and tree size.
 - On the Pi 5 with 8 GB, the board runs build the direct map of the whole
   RAM and check its counts against [Table pool](#table-pool).
 
