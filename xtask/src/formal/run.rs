@@ -1272,10 +1272,11 @@ pub(super) fn waive(
 /// Extracts `target`, installs what the tools generated in its stage and
 /// type-checks the generated definitions with warnings as errors, as
 /// commands of its unit when the run selects it, `chosen`, and of `base`
-/// otherwise; checks the registration of a selected formal target,
-/// concludes a selected planned one and records it. A target that registers
-/// more mutants than a target may, `registered` in all its parts, is not run
-/// and is `BUDGET`.
+/// otherwise; checks the registration of a selected formal target, and of a
+/// selected planned one that has entries in `proves` and is extracted
+/// completely, concludes a selected planned one and records it. A target
+/// that registers more mutants than a target may, `registered` in all its
+/// parts, is not run and is `BUDGET`.
 fn extract_target(
     gate: &mut Gate,
     target: &Target,
@@ -1335,7 +1336,10 @@ fn extract_target(
                 record.problems.push(why);
             }
         }
-        if chosen && target.state == State::Formal {
+        // Against an incomplete translation, each entry of a planned target
+        // would be a problem of its own beside the one that says so.
+        let filled = extraction.complete && !target.proves.is_empty();
+        if chosen && (target.state == State::Formal || filled) {
             let none = (Inventory::default(), BTreeSet::new());
             let (inventory, unread) = gate.inventory.as_ref().unwrap_or(&none);
             let found = classify::classify(target, &extraction, layout.kernel, inventory).0;
@@ -3577,6 +3581,35 @@ pub(crate) mod tests {
         assert!(fixture::commands(&done, "base").is_empty());
         assert_eq!(done.receipt.budgets.gate_seconds, 300 + 1_800);
         assert_eq!(done.receipt.phases["extraction"].budget_seconds, 1_800);
+    }
+
+    #[test]
+    fn a_planned_target_with_a_wrong_registration_is_rejected() {
+        // The planned target `p` proves a function that the translation of
+        // the fixture, which has none, does not hold.
+        let key = "kernel/src/lib.rs#f";
+        let mut targets: serde_json::Value =
+            serde_json::from_str(&two_targets(1_800, 1)).expect("JSON");
+        targets[1]["proves"] = serde_json::json!([key]);
+        let fixture = with_targets("planned-registration", &targets.to_string());
+        let run = || {
+            let done = named_run(&fixture, &["p"]);
+            let status = done.receipt.units["target/p"].status;
+            (status, done.receipt.proof_targets["p"].problems.clone())
+        };
+        let problem = format!("p: proved function {key} is not translated by this extraction");
+        assert_eq!(run(), (Status::Rejected, vec![problem]));
+        // An incomplete extraction is the only problem.
+        let status = "artifacts/shapes/KrepiGen.P.status";
+        fixture.write(status, "1\n");
+        let incomplete = "the extraction is not complete".to_string();
+        assert_eq!(run(), (Status::Rejected, vec![incomplete]));
+        fs::remove_file(fixture.root().join(status)).expect("remove");
+        // Without an entry in `proves`, the registration is not checked.
+        targets[1]["unclosed"] = targets[1]["proves"].take();
+        targets[1]["proves"] = serde_json::json!([]);
+        register(&fixture, &targets.to_string());
+        assert_eq!(run(), (Status::Scoped, Vec::new()));
     }
 
     #[test]

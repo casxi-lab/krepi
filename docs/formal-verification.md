@@ -824,7 +824,7 @@ others are planned.
 | `cargo xtask formal toolchain-check --aeneas DIR --charon DIR` | Checks Aeneas and Charon checkouts and the Aeneas patch against the tool manifest ([tool checks](#tool-checks)) |
 | `cargo xtask formal run [--target NAME]... [--shard NAME [--comparator]] [--calibration] [--keep]` | The proof gate on a snapshot of the gate inputs, with its receipt ([gate run](#gate-run)); `--target` runs only the part of the named targets, their extraction and the phase `targets`, `--shard` only the qualification job, the base run of a lane, whose [comparator](#comparator) `--comparator` runs after it, or the part of a formal target ([shards and merge](#shards-and-merge)), `--calibration` runs in the layout of the [calibration target](#calibration-target), and `--keep` keeps the work directory of the run ([layout](#layout)). Its phases are, on a pull request, the [guard](#guard), which records its rules; then the [qualification](#qualification), the extraction of the selected and the formal targets, the [base round](#base-round) and the selected [targets](#proof-targets) with their [mutants](#mutants), which every run of the whole gate has |
 | `cargo xtask formal guard --event PATH` | Checks a pull request, given by the JSON of its `pull_request` event, against the rules for changes of statements, proofs, sources, registries and tool pins ([guard](#guard)) |
-| `cargo xtask formal check [--write] [--calibration]` | The inventory of the production functions against the `proves` and `unclosed` lists of the targets and against `open.json`, which it compares with what the contracts give, the rules of the registry ([proof targets](#proof-targets)) and of the waiver record ([waivers](#waivers)), the lists of survivors ([source mutants and survivors](#source-mutants-and-survivors)), the shard plan and the budget of each shard ([shard plan and disk guard](#shard-plan-and-disk-guard)), the lanes ([lanes](#lanes)) and the refusal of what the gate does not support yet ([legacy inventory and admission](#legacy-inventory-and-admission)); `--write` first writes `open.json`, and `--calibration` checks the calibration target, which no contract describes. It runs no tool and proves nothing |
+| `cargo xtask formal check [--write] [--calibration]` | The inventory of the production functions against the `proves` and `unclosed` lists of the targets and against `open.json`, which it compares with what the contracts give, the rules of the registry ([proof targets](#proof-targets)) and of the waiver record ([waivers](#waivers)), the lists of survivors ([source mutants and survivors](#source-mutants-and-survivors)), the shard plan and the budget of each shard ([shard plan and disk guard](#shard-plan-and-disk-guard)), the lanes ([lanes](#lanes)), the imports of the modules of planned statements ([base round](#base-round)) and the refusal of what the gate does not support yet ([legacy inventory and admission](#legacy-inventory-and-admission)); `--write` first writes `open.json`, and `--calibration` checks the calibration target, which no contract describes. It runs no tool and proves nothing |
 | `cargo xtask formal vectors [DOMAIN/COMPONENT]` | Replays the test vectors of a component's contract, or of each component whose contract names a replay, through its specification with the pinned Lean and compares the results line by line with those that its Rust host tests wrote ([test vectors](#test-vectors)). It writes no receipt and proves nothing |
 | `cargo xtask formal drt [--seed S] [--sequences N] [--replay FILE] [--repeat] [--receipt FILE] [--build-corpus FILE] [--image] [--kernel EXE --mutant EXE]` | Runs the [differential random tests](#differential-random-tests) of `objects`: `N` sequences from the seed `S`, 200 from 0 by default, made with the driver of the specification, or with `--replay` the entries of the corpus `FILE`, answered by the host side and compared step by step, with the two negatives; `--repeat` judges only whether a sequence differs ([reproducing a difference](#reproducing-a-difference)), `--receipt` writes the counts, the conclusion and the seconds to a JSON file, and `--build-corpus`, here only, then writes a [corpus](#corpus) of the sequences; `--image` runs them in a container of the pinned image on the test executables built on the host, as CI does, and `--kernel` and `--mutant` take the two test executables built. It proves nothing |
 | `cargo xtask formal canary STEP [--outcomes TEXT]` | Runs one step of the toolchain canary on what its jobs fetched and built: give the rows of the run and their `limits` from the registry, `resolve` and `derive` the tool manifest of Aeneas main, check that the `patch` applies, `fill` the switch export and the statement hash, or conclude the run with its `verdict` from what its parts left and, with `--outcomes`, the result of the job `canary limits` ([toolchain canary](#toolchain-canary)). It fetches nothing and proves nothing |
@@ -2101,6 +2101,19 @@ qualification cases, `KrepiGen.<module>.FunsExternal` and
 error or a warning whose line names the file of an own module, and a tool
 failure otherwise ([results](#results)).
 
+`cargo xtask formal check` refuses the import of a planned file before any
+build: it reports each hand-written module that is not the module of a
+planned statement and reaches one through the imports of the file headers,
+with the path. It reads the registry, not the proofs, so it differs from the
+builds in two cases:
+
+- a module whose proof is finished while its statement is still registered
+  as `planned` may not be imported either; with the statement registered as
+  `proved` it may;
+- a planned module that imports a planned module of another lane is not
+  reported, and the round of its lane rejects it, since the second build
+  accepts the warnings of the planned modules of the part alone.
+
 **Audit.** `Audit.lean` is not a module. It imports `Lean`, whose
 elaborator its programs use also when the root imports no module, and the
 root, sets `pp.privateNames`, states `example : S := t` for the theorem
@@ -3214,7 +3227,9 @@ not run.
 Each job `formal scoped <name>`, beside `formal run`, runs alone a planned
 target that the pull request affects, which a whole run does not select:
 `cargo xtask formal run --target <name>`, which runs only the part of the
-target and concludes it as `SCOPED` ([shards and merge](#shards-and-merge)),
+target and concludes it as `SCOPED`, or as `REJECTED` with a problem, one of
+its registration included when it has entries in `proves`
+([shards and merge](#shards-and-merge)),
 with the steps of the shard job and without a trigger. Its main command
 runs under `.github/scripts/deadline.sh --stop-commands` in the same way.
 The job summarizes the receipt, with workflow commands turned off, and
@@ -3456,7 +3471,7 @@ written as an object; a field that the table does not list is refused:
 | Field | Meaning |
 | --- | --- |
 | `name`, `module`, `feature` | Target name, generated Lean namespace, feature ID (`krepi.<area>.<feature>`) |
-| `state` | `formal`, the default, for a target that the gate verifies, or `planned` for one that it only extracts and type-checks; a run of the whole gate selects the formal targets, a planned one runs when `--target` names it, and a run with a base round extracts, for that round, each planned one whose generated modules a hand-written module imports |
+| `state` | `formal`, the default, for a target that the gate verifies, or `planned` for one that it only extracts and type-checks, and checks against its registration when `proves` has an entry; a run of the whole gate selects the formal targets, a planned one runs when `--target` names it, and a run with a base round extracts, for that round, each planned one whose generated modules a hand-written module imports |
 | `budget` | The seconds that the unit of the target and its mutants may take, 1,800 when the field is left out, of a target without `parts` |
 | `parts` | The parts of the target, from 1 to at most 4, each a job of the gate of its own ([shards and merge](#shards-and-merge)): each an object with its `budget`, 1,800 when the field is left out, and its `mutants`, the names of the registered mutants that it runs. Left out or empty, the target is one part with its `budget` and every mutant |
 | `description` | What the target proves, in one paragraph |
@@ -3466,7 +3481,7 @@ written as an object; a field that the table does not list is refused:
 | `unclosed` | Inventory keys of local functions the extraction reaches, translated or cut, that are not proved |
 | `derived` | Reached methods that a `#[derive(..)]` attribute defines; they have no source text and stay unverified |
 | `unconstrained` | Rust names of the external functions and types the extraction reaches |
-| `models` | Optional directory of reviewed external declarations installed in place of the generated templates |
+| `models` | Optional directory of reviewed external declarations installed in place of the generated templates; `cargo xtask formal check` refuses it in every target for now ([legacy inventory and admission](#legacy-inventory-and-admission)) |
 | `trusted_axioms` | Further axioms the theorems may use, each with a reviewed reason |
 | `premises` | Hypotheses that restate, over this target's generated types, a registered theorem of another target about a function that this target leaves in `unclosed` ([premises](#premises)); each an object with its `definition`, the theorem that it `restates`, the `function`, the `copies`, the definitions of the other target that the statement reaches and the module of the premise repeats, and the `parameters`, those that the premise binds instead |
 | `proof_modules`, `obligations` | Lean modules, and the statements, each with its `id`, `statement` and the `theorems` that establish it |
@@ -3562,10 +3577,11 @@ each target, in `work/targets/<name>/`, it
    of its cut points ([extraction](#extraction));
 2. creates its stage from the Lake project and installs what Aeneas
    generated, with the reviewed external declarations of its `models`
-   directory in place of the templates: a reviewed file may only turn
-   declarations of its template into definitions, each of a Rust item
-   that a model of `models.json` lists among its `items` with the target
-   among its users, and may not add an axiom or use `sorry`. A reviewed
+   directory in place of the templates: a reviewed file may not add an
+   axiom or use `sorry`, and each declaration of its template that it does
+   not keep as an axiom is of a Rust item that a model of `models.json`
+   lists among its `items` with the target among its users. A further
+   definition, an instance or a macro in it is not refused here. A reviewed
    file that is missing or does not fit rejects the target, and a file
    that cannot be read or written is a tool failure;
 3. type-checks the generated definitions with
@@ -3573,8 +3589,9 @@ each target, in `work/targets/<name>/`, it
    of the target builds, with a cap of 7,200 s; the declarations of the
    templates stay declarations, also those of external functions without a
    model;
-4. for a selected formal target, checks its registration against the
-   translation and the inventory of the export.
+4. for a selected formal target, and for a selected planned one that has
+   entries in `proves` and whose extraction is complete, checks its
+   registration against the translation and the inventory of the export.
 
 A selected planned target is then concluded: `SCOPED` without a problem,
 and `REJECTED` with one, unless a command forces its conclusion. A target
@@ -5262,8 +5279,16 @@ there is any:
 - a list of survivors that does not parse, is not that of a registered
   target at its path, or has a survivor without a class or a reason
   ([source mutants and survivors](#source-mutants-and-survivors));
-- what the gate does not support yet: an `exclude` cut point and a model in
-  `verification/models.json`.
+- a hand-written module without a planned statement that reaches the module
+  of one through its imports ([base round](#base-round));
+- what the gate does not support yet: an `exclude` cut point, a model in
+  `verification/models.json` and, in either layout, a target with `models`,
+  planned or formal. The last refusal is temporary: the installation does
+  not check that a reviewed file holds only the declarations of its template
+  ([proof targets](#proof-targets)). The change that registers the first
+  such target removes the refusal and settles how the gate checks the files
+  against the templates. The `models` of a qualification case are read from
+  `cases.json` and are not refused.
 
 Its last line counts the files, functions, derived methods and open
 obligations of the inventory and, after them, names the function of each
