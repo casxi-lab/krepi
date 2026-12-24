@@ -342,10 +342,11 @@ pub fn source_problems(path: &str, text: &str, tcb: &[Item], layout: &Layout) ->
     // The option `native` of `decide` may be set far from it, as in a
     // configuration with a name, so every `native` is reported but one after
     // `|`, a constructor, and one after `.`, a constructor or a field that is
-    // read, unless `:=` follows, as in `{ w with cfgs[0].native := true }`.
+    // read, unless `:` follows, as in `{ w with cfgs[0].native := true }`
+    // and with a type before the `:=`.
     let named = |at: usize| match at.checked_sub(1).and_then(symbol) {
         Some('|') => true,
-        Some('.') => [symbol(at + 1), symbol(at + 2)] != [Some(':'), Some('=')],
+        Some('.') => symbol(at + 1) != Some(':'),
         _ => false,
     };
     let mut problems = Vec::new();
@@ -1599,8 +1600,9 @@ mod tests {
             def c : Lean.Parser.Tactic.DecideConfig :=\n  { native := true }\n\
             def d := fun | native => { native }\n\
             theorem b : 1 = 1 := by decide +«native»\n\
-            def e := { w with cfgs[0].native := true }\n";
-        let reported = [4, 5, 6, 7].map(|line| format!("{path}:{line}: {NATIVE}"));
+            def e := { w with cfgs[0].native := true }\n\
+            def f := { w with cfgs[0].native : Bool := true }\n";
+        let reported = [4, 5, 6, 7, 8].map(|line| format!("{path}:{line}: {NATIVE}"));
         assert_eq!(scanned(path, sets, ""), reported);
     }
 

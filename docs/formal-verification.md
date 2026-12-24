@@ -2292,8 +2292,8 @@ breaks a rule:
   takes as an option, such as in `decide +native` or in a configuration
   `{ native := true }` defined elsewhere, appear only in a file that a
   `native-decision` item of the `tcb.json` of its project names. The name
-  is allowed after `|`, where it is a constructor, and after `.` unless
-  `:=` follows, where it is a constructor or a field that is read;
+  is allowed after `|`, where it is a constructor, and after `.` unless `:`
+  or `:=` follows, where it is a constructor or a field that is read;
 - `axiom` appears only below `verification/externals/`;
 - a file of the statement side imports neither the root module `Krepi` nor
   a module below `Krepi.Proofs`
