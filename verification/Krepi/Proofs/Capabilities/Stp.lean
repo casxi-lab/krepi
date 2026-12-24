@@ -16,8 +16,7 @@ kernel decision evaluates, one decision for each theorem; a local instance
 decides the equality of two `Except` values, which the tests compare. No
 proof module imports this one; lemmas that several proof modules share go
 into modules of their own that hold no registered theorem. Mathlib is
-imported so that the gate counts the heartbeats of each theorem. No feature
-document covers the component, so the theorems name no feature ID.
+imported so that the gate counts the heartbeats of each theorem.
 -/
 
 namespace Krepi.Proofs.Capabilities.Stp
@@ -35,91 +34,91 @@ local instance instDecidableEqExcept {ε α : Type} [DecidableEq ε] [DecidableE
   | .ok _, .error _ => isFalse nofun
   | .error _, .ok _ => isFalse nofun
 
-/-- Proves `HandlesAccepted`. -/
+/-- Proves `HandlesAccepted`. Feature: `krepi.kernel.capabilities`. -/
 public theorem handlesAccepted : HandlesAccepted := by
   unfold HandlesAccepted; decide +kernel
 
-/-- Proves `HandlesRejected`. -/
+/-- Proves `HandlesRejected`. Feature: `krepi.kernel.capabilities`. -/
 public theorem handlesRejected : HandlesRejected := by
   unfold HandlesRejected; decide +kernel
 
-/-- Proves `RightsAccepted`. -/
+/-- Proves `RightsAccepted`. Feature: `krepi.kernel.capabilities`. -/
 public theorem rightsAccepted : RightsAccepted := by
   unfold RightsAccepted; decide +kernel
 
-/-- Proves `RightsRejected`. -/
+/-- Proves `RightsRejected`. Feature: `krepi.kernel.capabilities`. -/
 public theorem rightsRejected : RightsRejected := by
   unfold RightsRejected; decide +kernel
 
-/-- Proves `LookupAccepted`. -/
+/-- Proves `LookupAccepted`. Feature: `krepi.kernel.capabilities`. -/
 public theorem lookupAccepted : LookupAccepted := by
   unfold LookupAccepted; decide +kernel
 
-/-- Proves `LookupRejected`. -/
+/-- Proves `LookupRejected`. Feature: `krepi.kernel.capabilities`. -/
 public theorem lookupRejected : LookupRejected := by
   unfold LookupRejected; decide +kernel
 
-/-- Proves `AttenuationAccepted`. -/
+/-- Proves `AttenuationAccepted`. Feature: `krepi.kernel.capabilities`. -/
 public theorem attenuationAccepted : AttenuationAccepted := by
   unfold AttenuationAccepted; decide +kernel
 
-/-- Proves `AttenuationRejected`. -/
+/-- Proves `AttenuationRejected`. Feature: `krepi.kernel.capabilities`. -/
 public theorem attenuationRejected : AttenuationRejected := by
   unfold AttenuationRejected; decide +kernel
 
-/-- Proves `DepthAccepted`. -/
+/-- Proves `DepthAccepted`. Feature: `krepi.kernel.capabilities`. -/
 public theorem depthAccepted : DepthAccepted := by
   unfold DepthAccepted; decide +kernel
 
-/-- Proves `DepthRejected`. -/
+/-- Proves `DepthRejected`. Feature: `krepi.kernel.capabilities`. -/
 public theorem depthRejected : DepthRejected := by
   unfold DepthRejected; decide +kernel
 
-/-- Proves `CloseAccepted`. -/
+/-- Proves `CloseAccepted`. Feature: `krepi.kernel.capabilities`. -/
 public theorem closeAccepted : CloseAccepted := by
   unfold CloseAccepted; decide +kernel
 
-/-- Proves `CloseRejected`. -/
+/-- Proves `CloseRejected`. Feature: `krepi.kernel.capabilities`. -/
 public theorem closeRejected : CloseRejected := by
   unfold CloseRejected; decide +kernel
 
-/-- Proves `RevokeAccepted`. -/
+/-- Proves `RevokeAccepted`. Feature: `krepi.kernel.capabilities`. -/
 public theorem revokeAccepted : RevokeAccepted := by
   unfold RevokeAccepted; decide +kernel
 
-/-- Proves `RevokeRejected`. -/
+/-- Proves `RevokeRejected`. Feature: `krepi.kernel.capabilities`. -/
 public theorem revokeRejected : RevokeRejected := by
   unfold RevokeRejected; decide +kernel
 
-/-- Proves `TransferAccepted`. -/
+/-- Proves `TransferAccepted`. Feature: `krepi.kernel.capabilities`. -/
 public theorem transferAccepted : TransferAccepted := by
   unfold TransferAccepted; decide +kernel
 
-/-- Proves `TransferRejected`. -/
+/-- Proves `TransferRejected`. Feature: `krepi.kernel.capabilities`. -/
 public theorem transferRejected : TransferRejected := by
   unfold TransferRejected; decide +kernel
 
-/-- Proves `TeardownAccepted`. -/
+/-- Proves `TeardownAccepted`. Feature: `krepi.kernel.capabilities`. -/
 public theorem teardownAccepted : TeardownAccepted := by
   unfold TeardownAccepted; decide +kernel
 
-/-- Proves `TeardownRejected`. -/
+/-- Proves `TeardownRejected`. Feature: `krepi.kernel.capabilities`. -/
 public theorem teardownRejected : TeardownRejected := by
   unfold TeardownRejected; decide +kernel
 
-/-- Proves `CountsAccepted`. -/
+/-- Proves `CountsAccepted`. Feature: `krepi.kernel.capabilities`. -/
 public theorem countsAccepted : CountsAccepted := by
   unfold CountsAccepted; decide +kernel
 
-/-- Proves `CountsRejected`. -/
+/-- Proves `CountsRejected`. Feature: `krepi.kernel.capabilities`. -/
 public theorem countsRejected : CountsRejected := by
   unfold CountsRejected; decide +kernel
 
-/-- Proves `NoChangeAccepted`. -/
+/-- Proves `NoChangeAccepted`. Feature: `krepi.kernel.capabilities`. -/
 public theorem noChangeAccepted : NoChangeAccepted := by
   unfold NoChangeAccepted; decide +kernel
 
-/-- Proves `NoChangeRejected`. -/
+/-- Proves `NoChangeRejected`. Feature: `krepi.kernel.capabilities`. -/
 public theorem noChangeRejected : NoChangeRejected := by
   unfold NoChangeRejected; decide +kernel
 
