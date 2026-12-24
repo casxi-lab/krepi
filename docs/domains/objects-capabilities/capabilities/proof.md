@@ -264,9 +264,9 @@ too, as `WriteSet.Fits`, and none takes a premise on the owners of
 objects. None of these premises restates a theorem of that target about a
 function that this one leaves unproved: the target cuts no function, so it
 has no premise of another target to register
-([proof targets](../../../formal-verification.md#proof-targets)) and forms
-a cluster alone. The target of the IPC component is to prove again the
-functions of this module that its entries reach
+([premises](../../../formal-verification.md#premises)). The target of the
+IPC component is to prove again the functions of this module that its
+entries reach
 ([cluster and budget](../../ipc-waits/ipc/proof.md#cluster-and-budget)). A
 Lean module can import the generated definitions of this target and of the
 `objects` target, but not two declarations of one external item
