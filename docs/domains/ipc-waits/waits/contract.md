@@ -65,9 +65,9 @@ of the code against it.
   revocation has settled: blocked and in no run queue, until the step of the
   revocation that removes the entry recorded with the pause
   ([Revocation and release](#revocation-and-release)).
-- **Notification.** An object of the notification pool, with its word and
-  its two queues ([Notifications](#notifications)). Its **word** is the
-  64-bit word of its pending bits.
+- **Notification.** An object of the notification pool, for which this page
+  keeps its word and its two queues ([Notifications](#notifications)). Its
+  **word** is the 64-bit word of its pending bits.
 - **Waiter queue.** The FIFO of the threads that wait on a notification, in
   the order in which their waits began: its **direct waiters**, which wait
   on it with `wait`, and its **wait-set waiters**, which wait on it through
@@ -112,42 +112,43 @@ other entries are called by the composers.
 
 | Entry point | Kind | Called by | ABI operation | Rules |
 | --- | --- | --- | --- | --- |
-| `waits::signal` (planned) | Write entry on the copies of a write set, host-testable | [`dispatch`](../../runtime-sdk/dispatch/contract.md#operations), for the operation `signal` (planned), with a handle of the caller; the [lifecycle](../../objects-capabilities/lifecycle/contract.md#death-notifications) component (planned), for the death notification of a process, and the composer of an interrupt that the device-authority rules bind to a notification (planned), each with the reference of the notification; each composer calls `scheduler::enqueue` for the thread that it gives | `signal` | [Notifications](#notifications), [Single winner](#single-winner) |
-| `waits::wait` (planned) | Write entry on the copies of a write set, host-testable | [`dispatch`](../../runtime-sdk/dispatch/contract.md#operations), for the operation `wait` (planned), which composes `scheduler::block` when the wait blocks | `wait` | [Notifications](#notifications), [Deadlines and sleep](#deadlines-and-sleep), [Wait records](#wait-records) |
-| `waits::sleep` (planned) | Write entry on the copies of a write set, host-testable | [`dispatch`](../../runtime-sdk/dispatch/contract.md#operations), for the operation `sleep` (planned), which composes `scheduler::block` when the sleep blocks | `sleep` | [Deadlines and sleep](#deadlines-and-sleep) |
+| `waits::signal` | Write entry on the copies of a write set, host-testable | [`dispatch`](../../runtime-sdk/dispatch/contract.md#operations), for the operation `signal` (planned), with a handle of the caller; the [lifecycle](../../objects-capabilities/lifecycle/contract.md#death-notifications) component (planned), for the death notification of a process, and the composer of an interrupt that the device-authority rules bind to a notification (planned), each with the reference of the notification; each composer calls `scheduler::enqueue` for the thread that it gives | `signal` | [Notifications](#notifications), [Single winner](#single-winner) |
+| `waits::wait` | Write entry on the copies of a write set, host-testable | [`dispatch`](../../runtime-sdk/dispatch/contract.md#operations), for the operation `wait` (planned), which composes `scheduler::block` when the wait blocks | `wait` | [Notifications](#notifications), [Deadlines and sleep](#deadlines-and-sleep), [Wait records](#wait-records) |
+| `waits::sleep` | Write entry on the copies of a write set, host-testable | [`dispatch`](../../runtime-sdk/dispatch/contract.md#operations), for the operation `sleep` (planned), which composes `scheduler::block` when the sleep blocks | `sleep` | [Deadlines and sleep](#deadlines-and-sleep) |
 | `waits::check_source` and `waits::wait_set_add` (planned) | A read entry and a write entry on the copies of a write set, host-testable | [`dispatch`](../../runtime-sdk/dispatch/contract.md#operations), for the operation `wait_set_add` (planned): `check_source`; for an endpoint, `ipc::check_receiver` of the IPC component, whether the caller is its bound thread; then `wait_set_add` | `wait_set_add` | [Wait sets](#wait-sets) |
 | `waits::wait_set_remove` (planned) | Write entry on the copies of a write set, host-testable | [`dispatch`](../../runtime-sdk/dispatch/contract.md#operations), for the operation `wait_set_remove` (planned) | `wait_set_remove` | [Wait sets](#wait-sets) |
 | `waits::sources` and `waits::wait_set_wait` (planned) | A read entry and a write entry on the copies of a write set, host-testable | [`dispatch`](../../runtime-sdk/dispatch/contract.md#operations), for the operation `wait_set_wait` (planned): `sources`; for each endpoint that it gives, `ipc::has_call` of the IPC component, whether a call is queued on it; then `wait_set_wait` with the answers, and `scheduler::block` when the wait blocks | `wait_set_wait` | [Wait sets](#wait-sets), [Single winner](#single-winner) |
 | `waits::begin` and `waits::deliver` | Write entries on the copies of a write set, host-testable | `ipc`: `begin` for a `call` or a `receive` that blocks its caller; `deliver` for the delivery of a queued call, after which its wait no longer goes through the source of its transfer | None | [Wait records](#wait-records), [Deadlines and sleep](#deadlines-and-sleep) |
 | `waits::complete` | Write entry on the copies of a write set, host-testable | `ipc`, for the delivery of a call to a receiver that waits, for a reply, and in `ipc::settle`, `ipc::reply_deleted` and `ipc::drain_step` for the other ends of a call or a receive; [`dispatch`](../../runtime-sdk/dispatch/contract.md#the-entry) (planned), for the expiry of the waits of this page and for their settlement when a revocation becomes pending; each composer calls `scheduler::enqueue` for the thread that it gives | None | [Wait records](#wait-records), [Deadlines and sleep](#deadlines-and-sleep), [Revocation and release](#revocation-and-release) |
-| `waits::first_deadline` (planned) | Read entry, host-testable | [`dispatch`](../../runtime-sdk/dispatch/contract.md#the-entry) (planned), at the entry of every transition for the expiry of waits, and for the external deadline that it passes to `scheduler::choose` | None | [Deadlines and sleep](#deadlines-and-sleep) |
+| `waits::first_deadline` | Read entry, host-testable | [`dispatch`](../../runtime-sdk/dispatch/contract.md#the-entry) (planned), at the entry of every transition for the expiry of waits, and for the external deadline that it passes to `scheduler::choose` | None | [Deadlines and sleep](#deadlines-and-sleep) |
 | `waits::source_ready`, and `waits::drain` (planned) | Write entries on the copies of a write set, host-testable | `source_ready`: `ipc`, when a call joins the call queue of an endpoint, with the bound thread of the endpoint; `drain`: the [lifecycle](../../objects-capabilities/lifecycle/contract.md#destruction) component (planned), in the destruction of the owner of a notification or an endpoint, in the transition of its release and before it, for an endpoint after `ipc::drain_step` has given `drained` with its bound thread; each composer calls `scheduler::enqueue` for the thread that it gives | None | [Single winner](#single-winner), [Revocation and release](#revocation-and-release) |
 | `waits::revoked` and `waits::unpause` (planned) | A read entry and a write entry on the copies of a write set, host-testable | `revoked`: [`dispatch`](../../runtime-sdk/dispatch/contract.md#operations) (planned), in the transition that makes a revocation pending; `unpause`: `dispatch`, in each step of a revocation, and the [lifecycle](../../objects-capabilities/lifecycle/contract.md#destruction) component (planned), in each step of a teardown that makes a step of a revocation, for each capability that the step removes, with `scheduler::enqueue` for the thread that it gives | None | [Revocation and release](#revocation-and-release) |
-| `waits::cancel` (planned) | Write entry on the copies of a write set, host-testable | The [lifecycle](../../objects-capabilities/lifecycle/contract.md#kill) component (planned), in the destruction of a process, for its thread, in the transaction of `scheduler::remove`; for a wait of the IPC component it composes `ipc::settle` with `Cancelled` instead | None | [Cancellation](#cancellation) |
+| `waits::cancel` | Write entry on the copies of a write set, host-testable | The [lifecycle](../../objects-capabilities/lifecycle/contract.md#kill) component (planned), in the destruction of a process, for its thread, in the transaction of `scheduler::remove`; for a wait of the IPC component it composes `ipc::settle` with `Cancelled` instead | None | [Cancellation](#cancellation) |
 
 ## Extractability
 
 The module `waits` of the core, in `kernel/src/waits.rs` and the files
 below `kernel/src/waits`, follows the
 [provable Rust subset](../../../conventions/provable-subset.md): the wait
-records and their completion and the deadline table; and, planned, the
-notifications with their queues, the registrations and reports of wait
-sets, the settlements of revocation and release, and the part of a kill.
-Of the entries it holds the four that the module `ipc` composes,
-`begin`, `deliver`, `complete` and `source_ready`, for the waits of calls
-and receives. The kinds of the other waits, the `direct` links, the
-registrations and the errors that only the other entries give come with
-those entries; until a wait set exists, `source_ready` resolves the thread
-and gives none. Its items are `pub(crate)`: no entry of this page is called
-by the architecture crate or a board crate
-([provable core](../../../architecture.md#the-provable-core)).
+records and their completion, the notifications with their queues, the
+deadline table and the part of a kill; and, planned, the registrations and
+reports of wait sets and the settlements of revocation and release. Of the
+entries it holds nine: `signal`, `wait`, `sleep`, `first_deadline` and
+`cancel`, and the four that the module `ipc` composes for the waits of calls
+and receives, `begin`, `deliver`, `complete` and `source_ready`. The kind of
+a wait on a wait set, the registrations and the errors that only the other
+entries give come with those entries; until a wait set exists, every waiter
+is a direct one, so `signal` completes only the first thread of the direct
+queue, and `source_ready` resolves the thread and gives none. Its items are
+`pub(crate)`: no entry of this page is called by the architecture crate or a
+board crate ([provable core](../../../architecture.md#the-provable-core)).
 
 The module is in layer 5 of the
 [module order](../../../architecture.md#module-order-in-the-core). It refers
 to the modules `objects`, for references, resolution and write sets, and
 `context`, for the result registers and the bounds of the EL0 window, both
 of layer 1; and to `capabilities` of layer 4, for the references of entries
-and, planned, lookups. It refers to no module of its own layer, `vm` and
+and the lookup of a handle. It refers to no module of its own layer, `vm` and
 `scheduler`, or above it: `ipc`, `lifecycle`, `creation` and `dispatch`. So
 the operations that make a thread blocked or ready are composed above both
 this module and the scheduler: an entry of this page gives the thread that a
@@ -170,49 +171,58 @@ read and write as arguments of their own in place of the one kernel root by
 [rule 3](../../../conventions/provable-subset.md#3-flat-relations-and-one-kernel-root):
 the state of this page as the last write-back left it, `Waits`, by `&`; the
 copies of the write set in progress, `WaitCopies`, by `&mut`; the object
-table by `&mut`, as its composer holds it; and the write-set buffer of the
-executing CPU by `&mut`
+table by `&mut`, as its composer holds it; the write-set buffer of the
+executing CPU by `&mut`; and, for `signal` and `wait`, which look up a
+handle, the capability tables by `&`
 ([rule 8](../../../conventions/provable-subset.md#8-no-interior-mutability)).
 An entry changes nothing in the object table: it returns early from its
 checks, which the pinned tools reject in a function that takes the table by
-`&`, and lends the table by `&` in each call.
+`&`, and lends the table by `&` in each call. `first_deadline` writes
+nothing: it takes the state and its copies alone, both by `&`.
 
-`Waits` holds the wait records and the deadline table. The records are not
-fields of the thread slots, which belong to the objects component: they are
-a table by slot number, each with the reference of the thread that it
-describes, so that a record of another generation of the slot reads as that
-of a new thread and the release of a slot has nothing to clear. The table
-holds `RECORDS` = 256 records: a thread slot at or beyond it reads as new
-and a write there changes nothing, so that the thread pool has at most
-`RECORDS` slots is a premise of the composition, as it is for the
-[budget ledger](../../scheduling/budget-ledger/contract.md#budget-records).
-Where this page speaks of a thread slot as an item with its wait record, the
-record is the one of that slot in this table, and an entry stages the key of
-the slot for it, and a key of another component that the module numbers for
-the deadline table, so that the buffer counts the items of
-[Check and execute](#check-and-execute).
+`Waits` holds the wait records, the notifications and the deadline table.
+The records and the fields of a notification, its word and the ends of its
+two queues, are not in the slots of the objects component: they are two
+tables by slot number, one of the thread slots and one of the notification
+slots, each item with the reference of the thread or the notification that
+it describes. An item that names another generation of its slot reads as the
+record of a new thread or as a cleared notification, with the word 0 and
+empty queues, so the release of a slot has nothing to clear and the creation
+of its next object nothing to write. The tables hold `RECORDS` = 256 records
+and `NOTIFICATIONS` = 256 notifications: a thread slot at or beyond the first
+reads as new, a notification slot at or beyond the second as cleared, and a
+write there changes nothing. So two premises of the composition are that the
+thread pool has at most `RECORDS` slots, as for the
+[budget ledger](../../scheduling/budget-ledger/contract.md#budget-records),
+and that the notification pool has at most `NOTIFICATIONS`. Where this page
+speaks of a thread slot as an item with its wait record, or of a notification
+slot with its word and its queues, these are those of that slot in the
+tables, and an entry stages the key of the slot for them, and a key of
+another component that the module numbers for the deadline table, so that the
+buffer counts the items of [Check and execute](#check-and-execute).
 
 A write entry changes the copies, and every read goes through them.
 `WaitCopies::commit` writes them back and `WaitCopies::discard` drops them,
 called by the composer with the commit and the discard of its buffer; the
-buffer holds no copy of the wait records. A completion leaves its results in
-the copies: the commit gives them, with the thread and the outcome, to the
-composer, which as the completer writes them into the saved context with
-`Completion::write`, in the same transition and before it releases the token
-of the object that the thread waited on ([State fields](#state-fields)).
-That function takes the bounds of the EL0 window and the code of the
-outcome for `x0`, whose number belongs to the ABI inventory. A write set
-within $W$ items and with at most one completion is a premise of the
-composition. The module `ipc` reads the wait of a thread, its kind, source
-and generation, with `Waits::waiting`, and the `queue` links with
-`Waits::queue`; it writes these with `WaitCopies::set_queue`, which checks
-nothing and stages nothing, since the field is open to that module: its
-caller stages the thread slot. These functions are no entries.
+buffer holds no copy of the wait records or of the notifications. A
+completion leaves its results in the copies: the commit gives them, with the
+thread and the outcome, to the composer, which as the completer writes them
+into the saved context with `Completion::write`, in the same transition and
+before it releases the token of the object that the thread waited on
+([State fields](#state-fields)). That function takes the bounds of the EL0
+window and the code of the outcome for `x0`, whose number belongs to the ABI
+inventory. A write set within $W$ items and with at most one completion is a
+premise of the composition. The module `ipc` reads the wait of a thread, its
+kind, source and generation, with `Waits::waiting`, and the `queue` links
+with `Waits::queue`; it writes these with `WaitCopies::set_queue`, which
+checks nothing and stages nothing, since the field is open to that module:
+its caller stages the thread slot. These functions are no entries.
 
-The deadline table is shared state ([State fields](#state-fields)); the only
-per-CPU state of the module is the copies, which the holder of the write-set
-buffer lends with it, so the module has no adapter. The buffer is lent by
-the first composer of a write entry, as the
+The notifications and the deadline table are shared state
+([State fields](#state-fields)); the only per-CPU state of the module is the
+copies, which the holder of the write-set buffer lends with it, so the module
+has no adapter. The buffer is lent by the first composer of a write entry, as
+the
 [objects contract](../../objects-capabilities/objects/contract.md#open-obligations)
 states. The module touches no register and defines no callback, and it takes
 the time as an argument. The source paths of the module:
@@ -240,7 +250,7 @@ kernel/src/waits
   | `direct` | The links of the thread in the direct queue of its notification, for a wait of the kind notification |
   | `deadlines` | The links of the thread in the deadline table, for a wait with a deadline |
 
-  The registrations of the wait set of the thread are of the same slot
+  The registrations of the wait set of the thread go by the same slot number
   ([Wait sets](#wait-sets)). A call waits in two states, queued and then
   delivered and waiting for its reply, which the reply record of the IPC
   component tells apart, with the receiver that serves it
@@ -316,9 +326,10 @@ kernel/src/waits
 
 ## Notifications
 
-- **The object.** A notification slot holds the word, initially 0, and the
-  first and last threads of the waiter queue and of the direct queue,
-  initially empty. The
+- **The object.** A notification has a word, initially 0, and the first and
+  last threads of the waiter queue and of the direct queue, initially empty.
+  They are in the table of the notifications, by the number of its slot
+  ([Extractability](#extractability)). The
   [creation](../../objects-capabilities/creation/contract.md#notifications)
   component creates notifications; their release is in
   [Revocation and release](#revocation-and-release). A notification has no
@@ -700,9 +711,11 @@ kernel/src/waits
   one object are at most the thread capacity; how many objects one step of
   the destruction releases is the
   [lifecycle contract](../../objects-capabilities/lifecycle/contract.md#destruction)'s.
-- **The word.** The release clears the word of a notification with its
-  slot; a later lookup of a capability to it fails (`StaleReference`), so a
-  released notification has no closed state.
+- **The word.** The word of a notification ends with its release, which
+  clears nothing: its fields name the released notification, and those of
+  the next one in the slot read as cleared
+  ([Extractability](#extractability)). A later lookup of a capability to a
+  released notification fails (`StaleReference`), so it has no closed state.
 - **The destruction of a process.** The part of this page in the
   destruction of a process is the kill of its thread, with `cancel`, and
   the drains of the notifications and endpoints that it owns; the death
@@ -765,8 +778,10 @@ kernel/src/waits
   `complete`, `source_ready`, `drain`, `revoked`, `unpause` and `cancel`
   have no error beyond the resolution of their references: a wait that is
   not pending or none of whose entries lies in the subtree, a bound thread
-  that is not live or does not wait on its wait set, a queue that is empty
-  and a pause that names another entry are their result none. `sources` and
+  that does not wait on its wait set, a queue that is empty and a pause that
+  names another entry are their result none. A bound thread that is not live
+  is the result none of `drain` and the error `StaleReference` of
+  `source_ready`, which resolves its reference. `sources` and
   `first_deadline` take no reference but the caller's and have no error: a
   position without a live endpoint and an empty table are their result none.
 - **Names.** The names are those of this contract; the numeric values of
@@ -816,17 +831,19 @@ to this page. Here:
 Every write entry of this page makes all its checks before its first write,
 then changes only the copies in the write set of its caller
 ([write-set transactions](../../objects-capabilities/objects/contract.md#write-set-transactions)).
-The items of this page are thread slots, with their wait records,
-registrations and saved contexts; notification slots, with their words and
-queues; and the deadline table, one item with a key of its own. That kind
-of key is this component's, as the objects component leaves the items of
-the composing components to their contracts, like the queue links of
-other components. A composer completes the checks of every entry that it
-composes before its first write; afterwards only `WriteSetFull` of
-`stage`, which a write set within $W$ = 64 items never meets, and the
-fault-injection points of test builds can stop it, and either discards the
-buffer and leaves the state from before the transaction. The settlements of
-expiry, revocation and release have no fault-injection point.
+The items of this page are thread slots, for the wait records, the
+registrations and the saved contexts of their threads; notification slots,
+for the words and the queues of their notifications, which like the records
+are in tables by slot number ([Extractability](#extractability)); and the
+deadline table, one item with a key of its own. That kind of key is this
+component's, as the objects component leaves the items of the composing
+components to their contracts, like the queue links of other components. A
+composer completes the checks of every entry that it composes before its
+first write; afterwards only `WriteSetFull` of `stage`, which a write set
+within $W$ = 64 items never meets, and the fault-injection points of test
+builds can stop it, and either discards the buffer and leaves the state from
+before the transaction. The settlements of expiry, revocation and release
+have no fault-injection point.
 
 | Entry | Checks before the first write | Write set of this page |
 | --- | --- | --- |
@@ -997,16 +1014,16 @@ The component leaves no other choice open, and its
 | The registrations of each thread, in its thread slot, without their links | Per-thread | The CPU that runs the thread, which adds, removes and checks them; while the thread waits on its wait set, the sources of its registrations, whose completer clears a removed one | The write-back of the write set that changes them | As the wait record |
 | The `queue` and `direct` links of each wait record and the links of each registration in the waiter queue of its source | Shared | The token of the notification of the queue, or of the endpoint of a call queue, whose links the IPC component writes; with one CPU, the executing CPU | The release of the token after the write-back of the write set that changes them | Under the token, by the release of the lock that provides it once CPUs share it |
 | The `deadlines` links of each wait record, and the first and last waits of the deadline table | Shared | The token of the deadline table; with one CPU, the executing CPU | The release of the token after the write-back | Under the token |
-| The word, the waiter queue and the direct queue of each notification, in its slot | Shared | The token of the notification slot | The release of the token after the write-back | Under the token |
-| The copies of the wait records and of the deadline table for the write set in progress, with the results of its completion | Per-CPU | Its CPU, which lends them by `&mut` with its write-set buffer to the entry that runs | The write of the entry, on its CPU | `none`: its single owner never changes |
+| The word, the waiter queue and the direct queue of each notification, in the table of notifications by its slot number | Shared | The token of the notification slot | The release of the token after the write-back | Under the token |
+| The copies of the wait records, of the notifications and of the deadline table for the write set in progress, with the results of its completion | Per-CPU | Its CPU, which lends them by `&mut` with its write-set buffer to the entry that runs | The write of the entry, on its CPU | `none`: its single owner never changes |
 
-The table of wait records and the deadline table are one value of a fixed
-size, so this page adds no allocation to the storage carved at boot. With
-one CPU the deadline table holds the waits of that CPU; how the waits of
-several CPUs divide among their timers, and the tokens and locks of the
-shared fields, belong to the multicore components (planned). The slots of
-the thread and notification pools, their states and generations are fields
-of the
+The table of wait records, that of the notifications and the deadline table
+are one value of a fixed size, so this page adds no allocation to the storage
+carved at boot. With one CPU the deadline table holds the waits of that CPU;
+how the waits of several CPUs divide among their timers, and the tokens and
+locks of the shared fields, belong to the multicore components (planned). The
+slots of the thread and notification pools, their states and generations are
+fields of the
 [objects](../../objects-capabilities/objects/contract.md#state-fields)
 component; the saved context of a thread is the
 [context](../../boot-platform/context/contract.md#state-fields)
@@ -1103,16 +1120,17 @@ target `waits` is to carry `Completion::write`, the part of a completion
 that writes the results into the saved context, with a root that its
 registration adds ([proof path](proof.md#waits)). That of the target `ipc`
 is to carry those that the entries of the module `ipc` alone reach, and to
-[prove them itself](../ipc/proof.md#unclosed-dependencies): the reads of a
-wait and of its queue links, and the write-back and the drop of the copies,
-since a receive writes back the end of each queued call whose delivery is
-refused. The two constructors are the composition's.
-`WaitCopies::set_queue` has no row, since `begin` reaches it. An entry that
-a later contract adds to this component beyond the entries of this page is
-an open obligation of the contract that adds it, carried by the proof of
-object lifetimes, waits and sequential composition, by release 0.2. The
-write-set buffer that the entries use is lent by the first composer of a
-write entry ([extractability](#extractability)).
+[prove them itself](../ipc/proof.md#unclosed-dependencies): the read of a
+wait, and the write-back and the drop of the copies, those of the
+notifications among them, since a receive writes back the end of each queued
+call whose delivery is refused. The two constructors are the composition's.
+`Waits::queue` and `WaitCopies::set_queue` have no rows, since `complete` and
+`begin` reach them. An entry that a later contract adds to this component
+beyond the entries of this page is an open obligation of the contract that
+adds it, carried by the proof of object lifetimes, waits and sequential
+composition, by release 0.2. The write-set buffer that the entries use is
+lent by the first composer of a write entry
+([extractability](#extractability)).
 
 | Obligation | Kind | Verified state | Carrier | Stage |
 | --- | --- | --- | --- | --- |
@@ -1121,11 +1139,12 @@ write entry ([extractability](#extractability)).
 | `kernel/src/waits/copies.rs#Waits::new` | `code` | - | The proof of object lifetimes, waits and sequential composition | `0.2` |
 | `kernel/src/waits/copies.rs#WaitCopies::new` | `code` | - | The proof of object lifetimes, waits and sequential composition | `0.2` |
 | `kernel/src/waits/copies.rs#Waits::waiting` | `code` | - | The refinement proof of the target ipc | `0.1` |
-| `kernel/src/waits/copies.rs#Waits::queue` | `code` | - | The refinement proof of the target ipc | `0.1` |
 | `kernel/src/waits/copies.rs#WaitCopies::commit` | `code` | - | The refinement proof of the target ipc | `0.1` |
 | `kernel/src/waits/copies.rs#WaitCopies::discard` | `code` | - | The refinement proof of the target ipc | `0.1` |
 | `kernel/src/waits/copies.rs#write_back` | `code` | - | The refinement proof of the target ipc | `0.1` |
 | `kernel/src/waits/copies.rs#forget` | `code` | - | The refinement proof of the target ipc | `0.1` |
+| `kernel/src/waits/notifications.rs#write_back` | `code` | - | The refinement proof of the target ipc | `0.1` |
+| `kernel/src/waits/notifications.rs#forget` | `code` | - | The refinement proof of the target ipc | `0.1` |
 | `kernel/src/waits/records.rs#Completion::write` | `code` | - | The refinement proof of the target waits | `0.1` |
 
 ## Legacy test vectors
