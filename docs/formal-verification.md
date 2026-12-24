@@ -22,12 +22,12 @@ The registries `verification/targets.json`, `verification/models.json` and
 `verification/axioms.json`, the registry of the trusted base
 `verification/tcb.json` and the waiver record `verification/waivers.json`
 ([waivers](#waivers)). Nine specifications are registered: those of the
-device-tree, page-tables, objects, context, budget-ledger, capabilities, ipc
-and waits components, with their statements, all proved, and that of the
-dispatch component, with its planned statements. The capabilities, ipc and
+device-tree, page-tables, objects, context, budget-ledger, capabilities, ipc,
+waits and dispatch components, with their statements,
+all proved. The capabilities, ipc and
 waits components each have a planned target, `capabilities`, `ipc` and
 `waits`: the code of the first two exists and their targets extract it,
-planned statements state the refinement of the first, and 13 of the 17
+proved statements state the refinement of the first, and 13 of the 17
 roots of `waits` do not exist yet. The dispatch component has two planned
 targets, `dispatch` and `loader`, whose three roots do not exist yet
 ([specifications](#specifications)). The planned target
@@ -54,12 +54,11 @@ the definitions that they use, the specifications of the device tree,
 of the page tables, of the object table, of the context and of the budget
 ledger with their properties, their tests, the theorems that witness them
 and the refinement proofs of the five targets, the specifications of the
-capability tables, of the IPC component and of the waits component with
-their properties, their tests, their witnesses and the proofs of their
-statements, and the refinement statements of the capability tables and the
-specification of the dispatch component with its properties, its tests and
-its witnesses, whose planned theorems are built but not audited; and the
-targets, which build and audit the proofs of each target in a stage of its
+capability tables, of the IPC component, of the waits component and of the
+dispatch component with their properties, their tests, their witnesses and
+the proofs of their statements, and the refinement statements of the
+capability tables with their proofs; and the targets, which build and
+audit the proofs of each target in a stage of its
 own and then build each of its registered
 [mutants](#mutants) in a stage of its own, which its proofs must reject.
 On a pull request, a first phase
