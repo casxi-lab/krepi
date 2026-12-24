@@ -353,6 +353,7 @@ fn round(
     let mut sources = Sources {
         registry: lean::load_axioms(&axioms).map_err(|e| format!("{}: {e}", layout.axioms))?,
         tcb: lean::load_tcb(&tcb).map_err(|error| format!("{}: {error}", layout.tcb))?,
+        layout: Some(layout),
         ..Sources::default()
     };
     let installation = gate.installation()?;

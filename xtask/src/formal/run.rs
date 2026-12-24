@@ -1450,6 +1450,7 @@ fn finish_target(
             tcb: lean::load_tcb(&input(layout.tcb)?)?,
             declared: BTreeSet::from_iter(record.declarations.iter().cloned()),
             native: audit.native.clone(),
+            layout: Some(layout),
             ..lean::Sources::default()
         };
         let trusted = target.trusted_axioms.iter().map(|axiom| &axiom.name);

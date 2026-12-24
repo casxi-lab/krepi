@@ -483,8 +483,9 @@ pub const KINDS: [(Kind, [bool; 4]); 3] = [
     (Kind::Target, [false, true, true, true]),
 ];
 
-/// The axioms of the case, the registries, the stage's declarations, and
-/// the module that declares each native-decision axiom that the audit saw.
+/// The axioms of the case, the registries, the stage's declarations, the
+/// module that declares each native-decision axiom that the audit saw, and
+/// the layout whose project the files of `native-decision` items lie in.
 #[derive(Debug, Clone, Default)]
 pub struct Sources {
     pub case: Vec<String>,
@@ -492,13 +493,14 @@ pub struct Sources {
     pub tcb: Vec<Item>,
     pub declared: BTreeSet<String>,
     pub native: BTreeMap<String, String>,
+    pub layout: Option<Layout>,
 }
 
 /// Whether a theorem of `kind` may depend on `axiom` with `sources`. Only a
 /// `native-decision` item admits the axiom of a native decision, of its
-/// declaration and declared in the module of its file, and a
-/// `library-native-decision` item one of its lemma, private to its source
-/// and declared there.
+/// declaration and declared in the hand-written module of its file in the
+/// project of the layout, and a `library-native-decision` item one of its
+/// lemma, private to its source and declared there.
 pub fn allows(kind: Kind, axiom: &str, sources: &Sources) -> bool {
     let below = |name: &str, prefix: &str| {
         let rest = name.strip_prefix(prefix);
@@ -508,8 +510,10 @@ pub fn allows(kind: Kind, axiom: &str, sources: &Sources) -> bool {
     let private = axiom.strip_prefix("_private.").unwrap_or_default();
     let public = private.split_once(".0.").map_or(axiom, |(_, name)| name);
     let native = is_native(axiom);
-    let module = (sources.native.get(axiom)).map(|module| format!("/{}", module_file(module)));
-    let declared_in = |file: &str| module.as_ref().is_some_and(|module| file.ends_with(module));
+    let own = sources.layout.zip(sources.native.get(axiom));
+    let own = own.filter(|(layout, module)| module.starts_with(&format!("{}.", layout.namespace)));
+    let own = own.map(|(layout, module)| format!("{}/{}", layout.project, module_file(module)));
+    let declared_in = |file: &str| own.as_deref() == Some(file);
     // `<tactic>.ax_<i>_<j>`, the rest of the name of a native decision.
     let number = |n: &str| !n.is_empty() && n.bytes().all(|b| b.is_ascii_digit());
     let decided = |rest: &str| {
@@ -1769,6 +1773,7 @@ mod tests {
                 "_private.Krepi.Proofs.Native.0.Krepi.Proofs.Native.n_bv_decide2._native.bv_decide.ax_1_5",
                 "_private.Krepi.Proofs.Native.0.Krepi.Proofs.Native.n_native_decide._native.native_decide.ax_1_1",
             ].map(|axiom| (axiom.to_string(), "Krepi.Proofs.Native".to_string()))),
+            layout: Some(Layout::PRODUCTION),
             ..Sources::default()
         };
         let allowed = |axiom: &str, sources: &Sources| allows(Kind::Target, axiom, sources);
@@ -1805,6 +1810,7 @@ mod tests {
         let sources = Sources {
             tcb,
             native: audit.native.clone(),
+            layout: Some(Layout::PRODUCTION),
             ..Sources::default()
         };
         let judged = |theorem: &str| {
@@ -1818,6 +1824,50 @@ mod tests {
             "Krepi.Proofs.Forged"
         );
         assert!(!allowed("Krepi.Proofs.Native.n_bv_decide.helper", &sources));
+    }
+
+    #[test]
+    fn a_native_decision_item_admits_only_the_module_of_its_own_file() {
+        // Whether an item of `file` admits, in `layout`, the native decision
+        // of `P.d` that `module` declares.
+        let admits = |module: &str, file: &str, layout: Option<Layout>| {
+            let axiom = format!("_private.{module}.0.P.d._native.bv_decide.ax_1_5");
+            let sources = Sources {
+                tcb: vec![Item::NativeDecision {
+                    file: file.to_string(),
+                    declaration: "P.d".to_string(),
+                    reason: "r".to_string(),
+                }],
+                native: BTreeMap::from([(axiom.clone(), module.to_string())]),
+                layout,
+                ..Sources::default()
+            };
+            allows(Kind::Target, &axiom, &sources)
+        };
+        let production = Some(Layout::PRODUCTION);
+        // A module of the library and a generated one are not hand-written,
+        // whatever file the item names.
+        for (module, file) in [
+            ("Aeneas.B", "verification/Krepi/Aeneas/B.lean"),
+            ("Aeneas.B", "verification/Aeneas/B.lean"),
+            ("KrepiGen.B", "verification/KrepiGen/B.lean"),
+        ] {
+            assert!(!admits(module, file, production), "{file}");
+        }
+        // A hand-written module is that of its path in the project of the
+        // layout, and without a layout there is none.
+        let own = "verification/Krepi/Proofs/N.lean";
+        let other = "verification/qualification/calibration/Krepi/Proofs/N.lean";
+        let calibration = Some(Layout::CALIBRATION);
+        for (file, layout, admitted) in [
+            (own, production, true),
+            (other, production, false),
+            (other, calibration, true),
+            (own, calibration, false),
+            (own, None, false),
+        ] {
+            assert_eq!(admits("Krepi.Proofs.N", file, layout), admitted, "{file}");
+        }
     }
 
     #[test]
@@ -1954,6 +2004,7 @@ mod tests {
             .into_iter()
             .map(|(axiom, module)| (axiom.to_string(), module.to_string()))
             .collect(),
+            layout: Some(Layout::PRODUCTION),
         };
         // Each source, and what each kind admits from it.
         let rows = [

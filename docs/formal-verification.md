@@ -2145,7 +2145,7 @@ it allows:
 | --- | --- | --- |
 | Specification | Own modules below `Krepi` outside `Krepi.Proofs` that are not the proof module of a qualification case | Nothing |
 | Qualification | The proof module of a qualification case, and the reviewed external declarations installed for the case | The axioms that the case's generated files declare |
-| Target | Modules below `Krepi.Proofs` | The names in `axioms.json`; the axioms of the native decisions of a declaration that a `native-decision` item of `tcb.json` names, declared in the module of the item's `file`; the axioms of the native decisions of a lemma of the Aeneas Lean library that a `library-native-decision` item names, `_private.<source>.0.<declaration>._native.<tactic>.ax_<i>_<j>` declared in the item's `source`; and an axiom that a generated or reviewed external file of the stage declares and whose name starts with the `prefix` of an `axiom-pattern` item, in whole components |
+| Target | Modules below `Krepi.Proofs` | The names in `axioms.json`; the axioms of the native decisions of a declaration that a `native-decision` item of `tcb.json` names, declared in the hand-written module of the item's `file`; the axioms of the native decisions of a lemma of the Aeneas Lean library that a `library-native-decision` item names, `_private.<source>.0.<declaration>._native.<tactic>.ax_<i>_<j>` declared in the item's `source`; and an axiom that a generated or reviewed external file of the stage declares and whose name starts with the `prefix` of an `axiom-pattern` item, in whole components |
 
 `sorryAx` is in no row. The case audits of the qualification use the same
 table with the qualification kind. A theorem of a proof module of a target
@@ -2313,11 +2313,11 @@ library itself declares the native-decision axioms of some of its lemmas,
 among them the `bv_mod_size` lemmas that `bv_tac` uses; a target theorem
 that depends on one of them fails the audit unless an item of `tcb.json`
 admits the axiom, which for such a lemma is its `library-native-decision`
-item, and the comparator then permits it. The audit takes the `file` of
-a `native-decision` item for the module that declares the axiom when its
-path ends with the file of that module, and the gate does not check that
-the file is hand-written: the review that the label `spec` requires
-checks that each item names what its kind is for.
+item, and the comparator then permits it. A `native-decision` item admits
+the axiom only when the module that declares it is a hand-written one,
+below `Krepi`, and the `file` of the item is the path of that module in
+the Lake project of the layout; the review that the label `spec` requires
+checks that the item belongs in the trusted base.
 
 ### Comparator
 
