@@ -90,7 +90,7 @@ settlement of waits under revocation and at the release of their objects.
 | [Shared buffers](#shared-buffers) | Memory that two processes map for data larger than a message, and the private snapshot of its shared indices and descriptors | - | The VM of the core, for the shared objects and their mappings |
 | [Notifications](#notifications) | The word of pending bits, `signal` and `wait`, coalescing and consumption, and the signals of the kernel | [Waits](../../features/kernel/waits.md) | [waits](waits/requirements.md) |
 | [Timeouts](#timeouts) | Deadlines, expiry first, deadlines that pass together, `sleep`, and the deadline table | [Waits](../../features/kernel/waits.md) | [waits](waits/requirements.md) |
-| [Wait sets](#wait-sets) | The registrations of a thread, `wait_set_add`, `wait_set_remove` and `wait_set_wait`, readiness, reports and removed sources | - | [waits](waits/requirements.md) |
+| [Wait sets](#wait-sets) | The registrations of a thread, `wait_set_add`, `wait_set_remove` and `wait_set_wait`, readiness, reports and removed sources | [Waits](../../features/kernel/waits.md) | [waits](waits/requirements.md) |
 | [Futex-style waits](#futex-style-waits) | Waits and wakes on a word of memory, keys from the memory that holds the word, and the end of waits when the memory goes | - | The futex waits of the core, which extend the wait records of [waits](waits/requirements.md) |
 
 ## Calls

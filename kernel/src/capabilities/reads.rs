@@ -1,7 +1,8 @@
 //! The reads of the entries and of the object slots: the entry of a slot as
 //! its process sees it, the entry that a reference names, with its links and
-//! its live ancestors, and the slot of an object, from the table or, for a
-//! write entry, through the copies of its write set.
+//! its live ancestors, whether it lies in the subtree of a target, and the
+//! slot of an object, from the table or, for a write entry, through the copies
+//! of its write set.
 //!
 //! Feature: krepi.kernel.capabilities
 //!
@@ -12,7 +13,9 @@
 
 use super::entry::{EntryLink, Standing, cleared, decode, epoch, link_of, path_of, standing};
 use super::lookup::object_pool;
-use super::{Entry, EntryRef, EntryState, MAX_DEPTH, RevocationMark, is_filled, is_none};
+use super::{
+    Entry, EntryRef, EntryState, MAX_DEPTH, RevocationMark, is_filled, is_none, same_reference,
+};
 use crate::objects::{
     CapabilityEntry, ObjectError, ObjectKind, ObjectOwner, ObjectRef, Slot, SlotState, WriteSet,
 };
@@ -264,6 +267,31 @@ pub(super) fn marked(stored: Stored<'_>, path: &[EntryRef; MAX_DEPTH]) -> bool {
     while index < MAX_DEPTH {
         let entry = standing_of(stored, path[index].process, path[index].slot as u32);
         if is_live(path[index], entry) && is_marked(entry) {
+            return true;
+        }
+        index += 1;
+    }
+    false
+}
+
+/// Whether the reference `entry` is live in the table and `target`, which is
+/// not none, is among the references of its path.
+pub(super) fn in_subtree(stored: Stored<'_>, target: EntryRef, entry: EntryRef) -> bool {
+    match index_of(stored, entry.process, entry.slot as u32) {
+        Some(index) => {
+            !is_none(target)
+                && is_live(entry, Some(standing(&stored.entries[index])))
+                && holds(&path_of(&stored.entries[index]), target)
+        }
+        None => false,
+    }
+}
+
+/// Whether the path holds the reference.
+fn holds(path: &[EntryRef; MAX_DEPTH], reference: EntryRef) -> bool {
+    let mut index = 0;
+    while index < MAX_DEPTH {
+        if same_reference(path[index], reference) {
             return true;
         }
         index += 1;

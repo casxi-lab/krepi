@@ -113,6 +113,10 @@ operation yet. Its entries are rows of the component's
   or `Complete`.
 - `Tables::count(table, reference)`: the count of the capabilities of a live
   object.
+- `Tables::in_subtree(table, target, entry)`: whether the capability of an
+  entry reference is live and descends from that of `target`. With it the
+  module [`waits`](waits.md#semantics) finds the waits that a revocation of
+  `target` ends.
 
 The composer of a write set also calls `Tables::write_counts(table)` right
 after the commit of its buffer, which writes the changed counts in place,
@@ -372,7 +376,7 @@ the thread, which has the count 1.
   written as its fields.
 - `kernel/src/capabilities/reads.rs`: the entry of a slot as its process
   sees it, the live ancestors and the object slots, from the table or
-  through the copies.
+  through the copies; and whether an entry is in the subtree of a target.
 - `kernel/src/capabilities/lookup.rs`: the format of a handle and the checks
   of a lookup, of the source of a derivation, of a close and of a
   revocation.
@@ -406,7 +410,8 @@ the thread, which has the count 1.
   combination of siblings, children and ancestor over three tables, and the
   release at the last capability; the steps of a revocation in post-order
   over two tables, which goes on after refused calls, a fault or a restart
-  between two steps, and one revocation inside another; copies and moves,
+  between two steps, and one revocation inside another; the entries in the
+  subtree of a target, also after one between them is gone; copies and moves,
   committed and aborted, after the close, the revocation or the teardown of
   either side; the teardown of a table with descendants in another and with
   targets of pending revocations; each error, a charge beyond the limit and
@@ -453,8 +458,10 @@ the thread, which has the count 1.
   their discard, `Tables::drop_counts`; the checks of a reservation made
   apart, `Tables::check_source`, `Tables::check_depth` and
   `Tables::check_slot`, with the functions of the same names in `lookup.rs`
-  and `placing.rs`; the functions of `capabilities_rig`; or the composition
-  of the entries by their callers, which are open obligations.
+  and `placing.rs`; the test of a subtree, `Tables::in_subtree`, with the
+  functions `in_subtree` and `holds` of `reads.rs`; the functions of
+  `capabilities_rig`; or the composition of the entries by their callers,
+  which are open obligations.
 - **QEMU.** The default image of `cargo xtask qemu-boot` builds the tables
   at each of its boots. The case `object-table` boots its test image three
   times. The image builds them on the default record, 64 processes with 256
