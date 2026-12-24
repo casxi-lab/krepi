@@ -52,7 +52,7 @@ command.
   phases that bytes on the serial port triggered; krepi runs one test image
   for each exception case, and no byte triggers anything.
 - Each run is a run of the QEMU runner with its command line, on the host
-  clock, with a window of 20 s and a limit of 4,096 bytes, and writes the
+  clock, with a window of 13 s and a limit of 4,096 bytes, and writes the
   runner's directory and receipt. The legacy suite started QEMU itself on a
   fixed instruction count, read its output through a plain capture and gave
   each phase the timeout.
