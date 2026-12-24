@@ -1201,6 +1201,122 @@
         "Krepi.Spec.Waits.Witnesses.reportNamesOtherReady",
         "Krepi.Spec.Waits.Witnesses.drainThreadStaleGivesNone"
       ]
+    },
+    {
+      "module": "Krepi.Spec.Dispatch.Basic",
+      "feature": null,
+      "theorems": []
+    },
+    {
+      "module": "Krepi.Spec.Dispatch.Syscall",
+      "feature": null,
+      "theorems": []
+    },
+    {
+      "module": "Krepi.Spec.Dispatch.Operations",
+      "feature": null,
+      "theorems": []
+    },
+    {
+      "module": "Krepi.Spec.Dispatch.Results",
+      "feature": null,
+      "theorems": []
+    },
+    {
+      "module": "Krepi.Spec.Dispatch.Stops",
+      "feature": null,
+      "theorems": []
+    },
+    {
+      "module": "Krepi.Spec.Dispatch.Witnesses",
+      "feature": null,
+      "theorems": [
+        "Krepi.Spec.Dispatch.Witnesses.tablesWellFormed",
+        "Krepi.Spec.Dispatch.Witnesses.syscallOk",
+        "Krepi.Spec.Dispatch.Witnesses.syscallImmediate",
+        "Krepi.Spec.Dispatch.Witnesses.syscallVersion",
+        "Krepi.Spec.Dispatch.Witnesses.syscallNumber",
+        "Krepi.Spec.Dispatch.Witnesses.syscallReserved",
+        "Krepi.Spec.Dispatch.Witnesses.syscallUnused",
+        "Krepi.Spec.Dispatch.Witnesses.immediateBeforeVersion",
+        "Krepi.Spec.Dispatch.Witnesses.versionBeforeNumber",
+        "Krepi.Spec.Dispatch.Witnesses.numberBeforeReserved",
+        "Krepi.Spec.Dispatch.Witnesses.syscallNotAlwaysRejecting",
+        "Krepi.Spec.Dispatch.Witnesses.syscallNotAlwaysSucceeding",
+        "Krepi.Spec.Dispatch.Witnesses.rightsOfOperations",
+        "Krepi.Spec.Dispatch.StopWitnesses.preemptCharges",
+        "Krepi.Spec.Dispatch.StopWitnesses.yieldCharges",
+        "Krepi.Spec.Dispatch.StopWitnesses.blockCharges",
+        "Krepi.Spec.Dispatch.StopWitnesses.continueChargesNothing",
+        "Krepi.Spec.Dispatch.StopWitnesses.stopsRefused",
+        "Krepi.Spec.Dispatch.ResultWitnesses.resultForms",
+        "Krepi.Spec.Dispatch.ResultWitnesses.refusedContextKept"
+      ]
+    },
+    {
+      "module": "Krepi.Spec.Loader.Basic",
+      "feature": null,
+      "theorems": []
+    },
+    {
+      "module": "Krepi.Spec.Loader.Validate",
+      "feature": null,
+      "theorems": []
+    },
+    {
+      "module": "Krepi.Spec.Loader.Tokens",
+      "feature": null,
+      "theorems": []
+    },
+    {
+      "module": "Krepi.Spec.Loader.Witnesses",
+      "feature": null,
+      "theorems": [
+        "Krepi.Spec.Loader.Witnesses.planNewOk",
+        "Krepi.Spec.Loader.Witnesses.segmentOk",
+        "Krepi.Spec.Loader.Witnesses.commitOk",
+        "Krepi.Spec.Loader.Witnesses.limitsOk",
+        "Krepi.Spec.Loader.Witnesses.segmentSizes",
+        "Krepi.Spec.Loader.Witnesses.segmentAlignment",
+        "Krepi.Spec.Loader.Witnesses.segmentOverflow",
+        "Krepi.Spec.Loader.Witnesses.segmentPermissions",
+        "Krepi.Spec.Loader.Witnesses.segmentImmutableTail",
+        "Krepi.Spec.Loader.Witnesses.segmentRange",
+        "Krepi.Spec.Loader.Witnesses.segmentNotStaged",
+        "Krepi.Spec.Loader.Witnesses.segmentTruncated",
+        "Krepi.Spec.Loader.Witnesses.segmentOverlap",
+        "Krepi.Spec.Loader.Witnesses.segmentCapacity",
+        "Krepi.Spec.Loader.Witnesses.segmentPrivatePages",
+        "Krepi.Spec.Loader.Witnesses.commitAlignment",
+        "Krepi.Spec.Loader.Witnesses.commitNotStaged",
+        "Krepi.Spec.Loader.Witnesses.commitEmpty",
+        "Krepi.Spec.Loader.Witnesses.commitEntry",
+        "Krepi.Spec.Loader.Witnesses.commitPrivatePages",
+        "Krepi.Spec.Loader.Witnesses.limitsLength",
+        "Krepi.Spec.Loader.Witnesses.limitsRange",
+        "Krepi.Spec.Loader.Witnesses.limitsStack",
+        "Krepi.Spec.Loader.Witnesses.limitsTables",
+        "Krepi.Spec.Loader.Witnesses.limitsRoot",
+        "Krepi.Spec.Loader.Witnesses.limitsBundle",
+        "Krepi.Spec.Loader.Witnesses.sizesBeforeAlignment",
+        "Krepi.Spec.Loader.Witnesses.alignmentBeforeOverflow",
+        "Krepi.Spec.Loader.Witnesses.overflowBeforePermissions",
+        "Krepi.Spec.Loader.Witnesses.permissionsBeforeRange",
+        "Krepi.Spec.Loader.Witnesses.rangeBeforeNotStaged",
+        "Krepi.Spec.Loader.Witnesses.truncatedBeforeOverlap",
+        "Krepi.Spec.Loader.Witnesses.overlapBeforeCapacity",
+        "Krepi.Spec.Loader.Witnesses.capacityBeforePrivatePages",
+        "Krepi.Spec.Loader.Witnesses.commitAlignmentBeforeNotStaged",
+        "Krepi.Spec.Loader.Witnesses.commitEntryBeforePrivatePages",
+        "Krepi.Spec.Loader.Witnesses.limitsStackBeforeTables",
+        "Krepi.Spec.Loader.Witnesses.limitsTablesBeforeRoot",
+        "Krepi.Spec.Loader.Witnesses.limitsRootBeforeBundle",
+        "Krepi.Spec.Loader.Witnesses.validateNotAlwaysRejecting",
+        "Krepi.Spec.Loader.Witnesses.validateNotAlwaysSucceeding",
+        "Krepi.Spec.Loader.Witnesses.pagesOfImage",
+        "Krepi.Spec.Loader.TokenWitnesses.bootPublishes",
+        "Krepi.Spec.Loader.TokenWitnesses.publishedOnce"
+      ]
     }
   ],
   "targets": [
@@ -5107,6 +5223,27 @@
         "krepi_kernel::waits::revoked",
         "krepi_kernel::waits::unpause",
         "krepi_kernel::waits::cancel"
+      ]
+    },
+    {
+      "name": "dispatch",
+      "state": "planned",
+      "module": "Dispatch",
+      "feature": null,
+      "description": "The module dispatch of the provable core: the decoding of a system call, which checks the immediate, the version of the ABI, the operation number, the reserved register and the argument registers that the operation does not use, in this order, and gives the operation of the dispatch table with the values of its argument registers, or refuses the call with one of three statuses. The root is the function of the row of syscall in the entry table of the component's contract; the value types and the constant VERSION are reached through it. The root refines its specification below Krepi.Spec.Dispatch under the premises that the proof path states: it returns the call that the specification gives, or the status that it gives in the same order, for every immediate and every value of the registers. The entries entry, resume and compose_return, which compose the entries of other components, are open obligations of the contract; they, the models of the results of a call and of the stops of a scheduler dispatch, and the alignment of these stops with the budget ledger are not refined by the target. Planned: the function does not exist yet, and the target names the root that the contract of the component fixes.",
+      "start_from": [
+        "krepi_kernel::dispatch::syscall"
+      ]
+    },
+    {
+      "name": "loader",
+      "state": "planned",
+      "module": "Loader",
+      "feature": null,
+      "description": "The module loader of the provable core, which the contract of the dispatch component describes: the plan of the image of a child with its segments, and the checks of a segment before it is added to the plan, of a commit with its entry and the private pages of the image, and of the limits of loading that the boot reads from the capacity record. The roots are the two functions of the row of validate in the entry table of that contract; the value types and the constants are reached through them. Each root refines its specification below Krepi.Spec.Loader under the premises that the proof path states: it returns the value that the specification gives, or the error that it gives in the same order, for every input of its machine widths. The publication of the limits, which the boot wiring makes once, is not refined by the target. Planned: the functions do not exist yet, and the target names the roots that the contract fixes.",
+      "start_from": [
+        "krepi_kernel::loader::validate",
+        "krepi_kernel::loader::Plan::new"
       ]
     }
   ]

@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "hash": "e41897aaf999000f3aaf98f6dc431f742b4f5e90",
+  "hash": "4bd0e2475e958294f9d9a4861d1220228a705bff",
   "statements": [
     {
       "name": "Krepi.SpecProperties.Fdt.CheckFdtWellFormed",
@@ -6475,6 +6475,414 @@
       "theorem": "Krepi.Proofs.Waits.Stp.noChangeRejected",
       "module": "Krepi.Proofs.Waits.Stp",
       "state": "proved"
+    },
+    {
+      "name": "Krepi.SpecProperties.Dispatch.ImmediateRefused",
+      "theorem": "Krepi.Proofs.Dispatch.Rules.immediateRefused",
+      "module": "Krepi.Proofs.Dispatch.Rules",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.SpecProperties.Dispatch.VersionRefused",
+      "theorem": "Krepi.Proofs.Dispatch.Rules.versionRefused",
+      "module": "Krepi.Proofs.Dispatch.Rules",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.SpecProperties.Dispatch.NumberRefused",
+      "theorem": "Krepi.Proofs.Dispatch.Rules.numberRefused",
+      "module": "Krepi.Proofs.Dispatch.Rules",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.SpecProperties.Dispatch.UnusedRefused",
+      "theorem": "Krepi.Proofs.Dispatch.Rules.unusedRefused",
+      "module": "Krepi.Proofs.Dispatch.Rules",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.SpecProperties.Dispatch.CallAccepted",
+      "theorem": "Krepi.Proofs.Dispatch.Rules.callAccepted",
+      "module": "Krepi.Proofs.Dispatch.Rules",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.SpecProperties.Dispatch.EveryRowReached",
+      "theorem": "Krepi.Proofs.Dispatch.Properties.everyRowReached",
+      "module": "Krepi.Proofs.Dispatch.Properties",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.SpecProperties.Dispatch.DiagnosticRefused",
+      "theorem": "Krepi.Proofs.Dispatch.Properties.diagnosticRefused",
+      "module": "Krepi.Proofs.Dispatch.Properties",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.SpecProperties.Dispatch.OperationFromNumber",
+      "theorem": "Krepi.Proofs.Dispatch.Properties.operationFromNumber",
+      "module": "Krepi.Proofs.Dispatch.Properties",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.SpecProperties.Dispatch.ResultsKeepOthers",
+      "theorem": "Krepi.Proofs.Dispatch.Properties.resultsKeepOthers",
+      "module": "Krepi.Proofs.Dispatch.Properties",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.SpecProperties.Dispatch.StopProjects",
+      "theorem": "Krepi.Proofs.Dispatch.Align.stopProjects",
+      "module": "Krepi.Proofs.Dispatch.Align",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.SpecProperties.Dispatch.ContinueProjects",
+      "theorem": "Krepi.Proofs.Dispatch.Align.continueProjects",
+      "module": "Krepi.Proofs.Dispatch.Align",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.SpecProperties.Dispatch.StopReachable",
+      "theorem": "Krepi.Proofs.Dispatch.Align.stopReachable",
+      "module": "Krepi.Proofs.Dispatch.Align",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.SpecTests.Dispatch.NumbersAccepted",
+      "theorem": "Krepi.Proofs.Dispatch.Stp.numbersAccepted",
+      "module": "Krepi.Proofs.Dispatch.Stp",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.SpecTests.Dispatch.NumbersRejected",
+      "theorem": "Krepi.Proofs.Dispatch.Stp.numbersRejected",
+      "module": "Krepi.Proofs.Dispatch.Stp",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.SpecTests.Dispatch.RejectionsAccepted",
+      "theorem": "Krepi.Proofs.Dispatch.Stp.rejectionsAccepted",
+      "module": "Krepi.Proofs.Dispatch.Stp",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.SpecTests.Dispatch.RejectionsRejected",
+      "theorem": "Krepi.Proofs.Dispatch.Stp.rejectionsRejected",
+      "module": "Krepi.Proofs.Dispatch.Stp",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.SpecTests.Dispatch.RegistersAccepted",
+      "theorem": "Krepi.Proofs.Dispatch.Stp.registersAccepted",
+      "module": "Krepi.Proofs.Dispatch.Stp",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.SpecTests.Dispatch.RegistersRejected",
+      "theorem": "Krepi.Proofs.Dispatch.Stp.registersRejected",
+      "module": "Krepi.Proofs.Dispatch.Stp",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.SpecTests.Dispatch.ErrorOrderAccepted",
+      "theorem": "Krepi.Proofs.Dispatch.Stp.errorOrderAccepted",
+      "module": "Krepi.Proofs.Dispatch.Stp",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.SpecTests.Dispatch.ErrorOrderRejected",
+      "theorem": "Krepi.Proofs.Dispatch.Stp.errorOrderRejected",
+      "module": "Krepi.Proofs.Dispatch.Stp",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.SpecTests.Dispatch.RightsAccepted",
+      "theorem": "Krepi.Proofs.Dispatch.Stp.rightsAccepted",
+      "module": "Krepi.Proofs.Dispatch.Stp",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.SpecTests.Dispatch.RightsRejected",
+      "theorem": "Krepi.Proofs.Dispatch.Stp.rightsRejected",
+      "module": "Krepi.Proofs.Dispatch.Stp",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.SpecTests.Dispatch.ResultsAccepted",
+      "theorem": "Krepi.Proofs.Dispatch.Stp.resultsAccepted",
+      "module": "Krepi.Proofs.Dispatch.Stp",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.SpecTests.Dispatch.ResultsRejected",
+      "theorem": "Krepi.Proofs.Dispatch.Stp.resultsRejected",
+      "module": "Krepi.Proofs.Dispatch.Stp",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.SpecTests.Dispatch.ReturnsAccepted",
+      "theorem": "Krepi.Proofs.Dispatch.Stp.returnsAccepted",
+      "module": "Krepi.Proofs.Dispatch.Stp",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.SpecTests.Dispatch.ReturnsRejected",
+      "theorem": "Krepi.Proofs.Dispatch.Stp.returnsRejected",
+      "module": "Krepi.Proofs.Dispatch.Stp",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.SpecTests.Dispatch.AgainAccepted",
+      "theorem": "Krepi.Proofs.Dispatch.Stp.againAccepted",
+      "module": "Krepi.Proofs.Dispatch.Stp",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.SpecTests.Dispatch.AgainRejected",
+      "theorem": "Krepi.Proofs.Dispatch.Stp.againRejected",
+      "module": "Krepi.Proofs.Dispatch.Stp",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.SpecProperties.Loader.SegmentRules",
+      "theorem": "Krepi.Proofs.Loader.Rules.segmentRules",
+      "module": "Krepi.Proofs.Loader.Rules",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.SpecProperties.Loader.CommitRules",
+      "theorem": "Krepi.Proofs.Loader.Rules.commitRules",
+      "module": "Krepi.Proofs.Loader.Rules",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.SpecProperties.Loader.LimitsRules",
+      "theorem": "Krepi.Proofs.Loader.Rules.limitsRules",
+      "module": "Krepi.Proofs.Loader.Rules",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.SpecProperties.Loader.CheckWellFormed",
+      "theorem": "Krepi.Proofs.Loader.Invariants.checkWellFormed",
+      "module": "Krepi.Proofs.Loader.Invariants",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.SpecProperties.Loader.CheckDisjoint",
+      "theorem": "Krepi.Proofs.Loader.Invariants.checkDisjoint",
+      "module": "Krepi.Proofs.Loader.Invariants",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.SpecProperties.Loader.CheckInWindow",
+      "theorem": "Krepi.Proofs.Loader.Invariants.checkInWindow",
+      "module": "Krepi.Proofs.Loader.Invariants",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.SpecProperties.Loader.CheckInImage",
+      "theorem": "Krepi.Proofs.Loader.Invariants.checkInImage",
+      "module": "Krepi.Proofs.Loader.Invariants",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.SpecProperties.Loader.CheckSizesFit",
+      "theorem": "Krepi.Proofs.Loader.Invariants.checkSizesFit",
+      "module": "Krepi.Proofs.Loader.Invariants",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.SpecProperties.Loader.CheckSegmentsWithin",
+      "theorem": "Krepi.Proofs.Loader.Invariants.checkSegmentsWithin",
+      "module": "Krepi.Proofs.Loader.Invariants",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.SpecProperties.Loader.CheckPrivateWithin",
+      "theorem": "Krepi.Proofs.Loader.Invariants.checkPrivateWithin",
+      "module": "Krepi.Proofs.Loader.Invariants",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.SpecProperties.Loader.CheckCompatible",
+      "theorem": "Krepi.Proofs.Loader.Invariants.checkCompatible",
+      "module": "Krepi.Proofs.Loader.Invariants",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.SpecProperties.Loader.NewWellFormed",
+      "theorem": "Krepi.Proofs.Loader.Invariants.newWellFormed",
+      "module": "Krepi.Proofs.Loader.Invariants",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.SpecProperties.Loader.NewDisjoint",
+      "theorem": "Krepi.Proofs.Loader.Invariants.newDisjoint",
+      "module": "Krepi.Proofs.Loader.Invariants",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.SpecProperties.Loader.NewInWindow",
+      "theorem": "Krepi.Proofs.Loader.Invariants.newInWindow",
+      "module": "Krepi.Proofs.Loader.Invariants",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.SpecProperties.Loader.NewInImage",
+      "theorem": "Krepi.Proofs.Loader.Invariants.newInImage",
+      "module": "Krepi.Proofs.Loader.Invariants",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.SpecProperties.Loader.NewSizesFit",
+      "theorem": "Krepi.Proofs.Loader.Invariants.newSizesFit",
+      "module": "Krepi.Proofs.Loader.Invariants",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.SpecProperties.Loader.NewSegmentsWithin",
+      "theorem": "Krepi.Proofs.Loader.Invariants.newSegmentsWithin",
+      "module": "Krepi.Proofs.Loader.Invariants",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.SpecProperties.Loader.NewPrivateWithin",
+      "theorem": "Krepi.Proofs.Loader.Invariants.newPrivateWithin",
+      "module": "Krepi.Proofs.Loader.Invariants",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.SpecProperties.Loader.LimitsCompatible",
+      "theorem": "Krepi.Proofs.Loader.Invariants.limitsCompatible",
+      "module": "Krepi.Proofs.Loader.Invariants",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.SpecProperties.Loader.SegmentWellFormed",
+      "theorem": "Krepi.Proofs.Loader.Invariants.segmentWellFormed",
+      "module": "Krepi.Proofs.Loader.Invariants",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.SpecProperties.Loader.SegmentDisjoint",
+      "theorem": "Krepi.Proofs.Loader.Invariants.segmentDisjoint",
+      "module": "Krepi.Proofs.Loader.Invariants",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.SpecProperties.Loader.SegmentInWindow",
+      "theorem": "Krepi.Proofs.Loader.Invariants.segmentInWindow",
+      "module": "Krepi.Proofs.Loader.Invariants",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.SpecProperties.Loader.SegmentInImage",
+      "theorem": "Krepi.Proofs.Loader.Invariants.segmentInImage",
+      "module": "Krepi.Proofs.Loader.Invariants",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.SpecProperties.Loader.SegmentSizesFit",
+      "theorem": "Krepi.Proofs.Loader.Invariants.segmentSizesFit",
+      "module": "Krepi.Proofs.Loader.Invariants",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.SpecProperties.Loader.SegmentSegmentsWithin",
+      "theorem": "Krepi.Proofs.Loader.Invariants.segmentSegmentsWithin",
+      "module": "Krepi.Proofs.Loader.Invariants",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.SpecProperties.Loader.SegmentPrivateWithin",
+      "theorem": "Krepi.Proofs.Loader.Invariants.segmentPrivateWithin",
+      "module": "Krepi.Proofs.Loader.Invariants",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.SpecProperties.Loader.SegmentsShareNoPage",
+      "theorem": "Krepi.Proofs.Loader.Invariants.segmentsShareNoPage",
+      "module": "Krepi.Proofs.Loader.Invariants",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.SpecProperties.Loader.ReachableHolds",
+      "theorem": "Krepi.Proofs.Loader.Invariants.reachableHolds",
+      "module": "Krepi.Proofs.Loader.Invariants",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.SpecProperties.Loader.NoWritableExecutablePage",
+      "theorem": "Krepi.Proofs.Loader.Properties.noWritableExecutablePage",
+      "module": "Krepi.Proofs.Loader.Properties",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.SpecProperties.Loader.SegmentsBelowGuard",
+      "theorem": "Krepi.Proofs.Loader.Properties.segmentsBelowGuard",
+      "module": "Krepi.Proofs.Loader.Properties",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.SpecProperties.Loader.CommitWithinPrivatePages",
+      "theorem": "Krepi.Proofs.Loader.Properties.commitWithinPrivatePages",
+      "module": "Krepi.Proofs.Loader.Properties",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.SpecProperties.Loader.LimitsKeepWindow",
+      "theorem": "Krepi.Proofs.Loader.Properties.limitsKeepWindow",
+      "module": "Krepi.Proofs.Loader.Properties",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.SpecTests.Loader.SegmentsAccepted",
+      "theorem": "Krepi.Proofs.Loader.Stp.segmentsAccepted",
+      "module": "Krepi.Proofs.Loader.Stp",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.SpecTests.Loader.SegmentsRejected",
+      "theorem": "Krepi.Proofs.Loader.Stp.segmentsRejected",
+      "module": "Krepi.Proofs.Loader.Stp",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.SpecTests.Loader.CommitsAccepted",
+      "theorem": "Krepi.Proofs.Loader.Stp.commitsAccepted",
+      "module": "Krepi.Proofs.Loader.Stp",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.SpecTests.Loader.CommitsRejected",
+      "theorem": "Krepi.Proofs.Loader.Stp.commitsRejected",
+      "module": "Krepi.Proofs.Loader.Stp",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.SpecTests.Loader.WindowsAccepted",
+      "theorem": "Krepi.Proofs.Loader.Stp.windowsAccepted",
+      "module": "Krepi.Proofs.Loader.Stp",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.SpecTests.Loader.WindowsRejected",
+      "theorem": "Krepi.Proofs.Loader.Stp.windowsRejected",
+      "module": "Krepi.Proofs.Loader.Stp",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.SpecTests.Loader.LimitsAccepted",
+      "theorem": "Krepi.Proofs.Loader.Stp.limitsAccepted",
+      "module": "Krepi.Proofs.Loader.Stp",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.SpecTests.Loader.LimitsRejected",
+      "theorem": "Krepi.Proofs.Loader.Stp.limitsRejected",
+      "module": "Krepi.Proofs.Loader.Stp",
+      "state": "planned"
     }
   ]
 }
