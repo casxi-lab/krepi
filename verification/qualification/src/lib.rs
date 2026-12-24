@@ -13256,3 +13256,463 @@ pub mod enum_in_two_parts {
         }
     }
 }
+
+/// A thread put into a queue and taken out of it on the copies of a write set,
+/// as the waits component links the waiters of a notification and the waits
+/// with a deadline: one write set changes the copies of two or three records,
+/// the thread and its neighbours, and the ends of the queue where it has no
+/// neighbour. An enumeration chooses the queue, and so the links in a record
+/// that a `match` gives or replaces by a structure update; and a neighbour is
+/// an `Option` whose arms each write another item. In `sparse-copy-table` a
+/// write changes one item.
+pub mod queue_neighbours_in_copies {
+    /// The number of threads.
+    const THREADS: usize = 8;
+    /// The number of copies.
+    const COPIES: usize = 3;
+
+    /// The slots of the threads before and after a thread, or none.
+    #[derive(Clone, Copy)]
+    pub struct Links {
+        pub prev: Option<u32>,
+        pub next: Option<u32>,
+    }
+
+    /// The slots of the first and of the last thread of a queue, or none.
+    #[derive(Clone, Copy)]
+    pub struct Ends {
+        pub first: Option<u32>,
+        pub last: Option<u32>,
+    }
+
+    /// A queue.
+    #[derive(Clone, Copy)]
+    pub enum Queue {
+        Waiters,
+        Deadlines,
+    }
+
+    /// The record of a thread: its links in each queue.
+    #[derive(Clone, Copy)]
+    pub struct Record {
+        pub waiters: Links,
+        pub deadlines: Links,
+    }
+
+    /// The records by slot number.
+    pub struct State {
+        pub records: [Record; THREADS],
+    }
+
+    /// The copies of the records that a write set changes, found by slot
+    /// number in `index`, and those of the ends of the queues.
+    pub struct Copies {
+        pub index: [u8; THREADS],
+        pub records: [Record; COPIES],
+        pub len: usize,
+        pub waiters: Ends,
+        pub deadlines: Ends,
+    }
+
+    /// The links of a thread in no queue.
+    const UNLINKED: Links = Links {
+        prev: None,
+        next: None,
+    };
+
+    /// The record of a slot beyond the threads.
+    const FRESH: Record = Record {
+        waiters: UNLINKED,
+        deadlines: UNLINKED,
+    };
+
+    /// The record of `slot`: its copy, that of the state, or `FRESH`.
+    fn record_at(state: &State, copies: &Copies, slot: u32) -> Record {
+        let index = slot as usize;
+        if index >= THREADS {
+            return FRESH;
+        }
+        let position = copies.index[index];
+        if position == 0 {
+            state.records[index]
+        } else {
+            copies.records[(position - 1) as usize]
+        }
+    }
+
+    /// Writes the record of `slot` into its copy or into a new one; nothing
+    /// beyond the threads or once the copies are full.
+    fn set_record(copies: &mut Copies, slot: u32, record: Record) {
+        let index = slot as usize;
+        if index >= THREADS {
+            return;
+        }
+        let position = copies.index[index];
+        let len = copies.len;
+        if position != 0 {
+            copies.records[(position - 1) as usize] = record;
+        } else if len < COPIES {
+            copies.records[len] = record;
+            copies.index[index] = (len + 1) as u8;
+            copies.len = len + 1;
+        }
+    }
+
+    /// The links of the thread of `slot` in the queue.
+    fn links_in(state: &State, copies: &Copies, queue: Queue, slot: u32) -> Links {
+        let record = record_at(state, copies, slot);
+        match queue {
+            Queue::Waiters => record.waiters,
+            Queue::Deadlines => record.deadlines,
+        }
+    }
+
+    /// Writes the links of the thread of `slot` in the queue.
+    fn set_links(state: &State, copies: &mut Copies, queue: Queue, slot: u32, links: Links) {
+        let record = record_at(state, copies, slot);
+        let changed = match queue {
+            Queue::Waiters => Record {
+                waiters: links,
+                ..record
+            },
+            Queue::Deadlines => Record {
+                deadlines: links,
+                ..record
+            },
+        };
+        set_record(copies, slot, changed);
+    }
+
+    /// Writes the ends of the queue.
+    fn set_ends(copies: &mut Copies, queue: Queue, ends: Ends) {
+        match queue {
+            Queue::Waiters => copies.waiters = ends,
+            Queue::Deadlines => copies.deadlines = ends,
+        }
+    }
+
+    /// The ends of the queue as the copies hold them.
+    fn ends_of(copies: &Copies, queue: Queue) -> Ends {
+        match queue {
+            Queue::Waiters => copies.waiters,
+            Queue::Deadlines => copies.deadlines,
+        }
+    }
+
+    /// Writes `next` as the thread after `prev`, or as the first for none.
+    fn set_next(
+        state: &State,
+        copies: &mut Copies,
+        queue: Queue,
+        prev: Option<u32>,
+        next: Option<u32>,
+    ) {
+        match prev {
+            Some(slot) => {
+                let links = links_in(state, copies, queue, slot);
+                set_links(state, copies, queue, slot, Links { next, ..links });
+            }
+            None => {
+                let last = ends_of(copies, queue).last;
+                set_ends(copies, queue, Ends { first: next, last });
+            }
+        }
+    }
+
+    /// Writes `prev` as the thread before `next`, or as the last for none.
+    fn set_prev(
+        state: &State,
+        copies: &mut Copies,
+        queue: Queue,
+        next: Option<u32>,
+        prev: Option<u32>,
+    ) {
+        match next {
+            Some(slot) => {
+                let links = links_in(state, copies, queue, slot);
+                set_links(state, copies, queue, slot, Links { prev, ..links });
+            }
+            None => {
+                let first = ends_of(copies, queue).first;
+                set_ends(copies, queue, Ends { first, last: prev });
+            }
+        }
+    }
+
+    /// Puts the thread of `slot` at the tail of the queue.
+    pub fn append(state: &State, copies: &mut Copies, queue: Queue, slot: u32) {
+        let prev = ends_of(copies, queue).last;
+        set_next(state, copies, queue, prev, Some(slot));
+        set_prev(state, copies, queue, None, Some(slot));
+        set_links(state, copies, queue, slot, Links { prev, next: None });
+    }
+
+    /// Takes the thread of `slot` out of the queue, wherever it is.
+    pub fn unlink(state: &State, copies: &mut Copies, queue: Queue, slot: u32) {
+        let links = links_in(state, copies, queue, slot);
+        set_next(state, copies, queue, links.prev, links.next);
+        set_prev(state, copies, queue, links.next, links.prev);
+        set_links(state, copies, queue, slot, UNLINKED);
+    }
+}
+
+/// The wait set of a thread as an array of optional registrations by position,
+/// as the waits component adds, removes and compares its sources: a function
+/// takes the element of a checked position by value and passes the `Option` to
+/// one that matches on it, a loop compares the elements of the other positions
+/// with an object, and an entry then writes one element, a registration or
+/// none, into the array in the record of the thread. The free positions are
+/// written out, since a repeat expression of an `Option` brings
+/// `Option::clone`, which has no model, into the extraction.
+pub mod optional_registrations {
+    /// The number of threads.
+    const THREADS: usize = 4;
+    /// The positions of a wait set.
+    const POSITIONS: usize = 4;
+
+    /// The reference of an object.
+    #[derive(Clone, Copy)]
+    pub struct Reference {
+        pub slot: u32,
+        pub generation: u64,
+    }
+
+    /// A registration: the object of its source and the slot of the entry
+    /// through which it was made.
+    #[derive(Clone, Copy)]
+    pub struct Registration {
+        pub object: Reference,
+        pub entry: u16,
+    }
+
+    /// The errors of the entries.
+    #[derive(Clone, Copy)]
+    pub enum Error {
+        InvalidPosition,
+        DuplicateSource,
+        PositionOccupied,
+        PositionEmpty,
+    }
+
+    /// The wait set of a thread, with the reference of the thread.
+    pub struct WaitSet {
+        thread: Reference,
+        positions: [Option<Registration>; POSITIONS],
+    }
+
+    /// The wait sets by thread slot.
+    pub struct Table {
+        sets: [WaitSet; THREADS],
+    }
+
+    /// Whether two references are the same.
+    fn same(a: Reference, b: Reference) -> bool {
+        a.slot == b.slot && a.generation == b.generation
+    }
+
+    /// The positions of `thread`, all free for another one than the set
+    /// describes.
+    fn positions_of(table: &Table, thread: Reference) -> [Option<Registration>; POSITIONS] {
+        let index = thread.slot as usize;
+        if index < THREADS && same(table.sets[index].thread, thread) {
+            table.sets[index].positions
+        } else {
+            [None, None, None, None]
+        }
+    }
+
+    /// Whether a position registers the object.
+    fn registers(position: Option<Registration>, object: Reference) -> bool {
+        match position {
+            Some(registration) => same(registration.object, object),
+            None => false,
+        }
+    }
+
+    /// Whether a position registers a source.
+    fn is_taken(position: Option<Registration>) -> bool {
+        match position {
+            Some(_) => true,
+            None => false,
+        }
+    }
+
+    /// Whether another position than `taken` registers the object.
+    fn elsewhere(
+        positions: &[Option<Registration>; POSITIONS],
+        taken: usize,
+        object: Reference,
+    ) -> bool {
+        let mut position = 0;
+        while position < POSITIONS {
+            if position != taken && registers(positions[position], object) {
+                return true;
+            }
+            position += 1;
+        }
+        false
+    }
+
+    /// Writes one position of the set of `thread`, which takes its reference;
+    /// nothing beyond the threads.
+    fn set_position(
+        table: &mut Table,
+        thread: Reference,
+        position: usize,
+        registration: Option<Registration>,
+    ) {
+        let mut positions = positions_of(table, thread);
+        positions[position] = registration;
+        let index = thread.slot as usize;
+        if index < THREADS {
+            table.sets[index].thread = thread;
+            table.sets[index].positions = positions;
+        }
+    }
+
+    /// Registers a source that no other position holds at a free position.
+    pub fn add(
+        table: &mut Table,
+        thread: Reference,
+        position: u64,
+        registration: Registration,
+    ) -> Result<(), Error> {
+        if position >= POSITIONS as u64 {
+            return Err(Error::InvalidPosition);
+        }
+        let position = position as usize;
+        let positions = positions_of(table, thread);
+        if elsewhere(&positions, position, registration.object) {
+            return Err(Error::DuplicateSource);
+        }
+        if is_taken(positions[position]) {
+            return Err(Error::PositionOccupied);
+        }
+        set_position(table, thread, position, Some(registration));
+        Ok(())
+    }
+
+    /// Clears a position that holds a registration.
+    pub fn remove(table: &mut Table, thread: Reference, position: u64) -> Result<(), Error> {
+        if position >= POSITIONS as u64 {
+            return Err(Error::InvalidPosition);
+        }
+        let position = position as usize;
+        let positions = positions_of(table, thread);
+        if !is_taken(positions[position]) {
+            return Err(Error::PositionEmpty);
+        }
+        set_position(table, thread, position, None);
+        Ok(())
+    }
+}
+
+/// The links of a waiter in the waiter queue of a notification, which lie in
+/// its record or, for a wait on its wait set, in the registration of that
+/// notification, as the waits component reads and writes them: a `match` on
+/// the kind of the wait chooses between a field of the record and an element
+/// of an array of optional registrations, which a loop finds by its object and
+/// a structure update inside `Some` changes.
+pub mod links_by_wait_kind {
+    /// The positions of a wait set.
+    const POSITIONS: usize = 4;
+
+    /// The slots of the threads before and after a thread, or none.
+    #[derive(Clone, Copy)]
+    pub struct Links {
+        pub prev: Option<u32>,
+        pub next: Option<u32>,
+    }
+
+    /// The kind of a wait.
+    #[derive(Clone, Copy)]
+    pub enum Kind {
+        None,
+        Notification,
+        WaitSet,
+    }
+
+    /// A registration of the notification `object` with the links of its
+    /// waiter.
+    #[derive(Clone, Copy)]
+    pub struct Registration {
+        pub object: u32,
+        pub links: Links,
+    }
+
+    /// The record of a thread, with its links as a direct waiter, and its
+    /// registrations.
+    pub struct Thread {
+        pub kind: Kind,
+        pub queue: Links,
+        pub positions: [Option<Registration>; POSITIONS],
+    }
+
+    /// Whether a position registers the notification.
+    fn registers(position: Option<Registration>, object: u32) -> bool {
+        match position {
+            Some(registration) => registration.object == object,
+            None => false,
+        }
+    }
+
+    /// The position that registers the notification, or none.
+    fn position_of(thread: &Thread, object: u32) -> Option<usize> {
+        let mut position = 0;
+        while position < POSITIONS {
+            if registers(thread.positions[position], object) {
+                return Some(position);
+            }
+            position += 1;
+        }
+        None
+    }
+
+    /// The links of a registration, none for a free position.
+    fn links_at(position: Option<Registration>) -> Links {
+        match position {
+            Some(registration) => registration.links,
+            None => Links {
+                prev: None,
+                next: None,
+            },
+        }
+    }
+
+    /// The registration with the links, none for a free position.
+    fn with_links(position: Option<Registration>, links: Links) -> Option<Registration> {
+        match position {
+            Some(registration) => Some(Registration {
+                links,
+                ..registration
+            }),
+            None => None,
+        }
+    }
+
+    /// The links of the thread in the waiter queue of the notification.
+    pub fn waiter_links(thread: &Thread, object: u32) -> Links {
+        match thread.kind {
+            Kind::WaitSet => match position_of(thread, object) {
+                Some(position) => links_at(thread.positions[position]),
+                None => links_at(None),
+            },
+            _ => thread.queue,
+        }
+    }
+
+    /// Writes the links of the thread in the waiter queue of the notification;
+    /// nothing for a wait on a wait set that does not register it.
+    pub fn set_waiter_links(thread: &mut Thread, object: u32, links: Links) {
+        match thread.kind {
+            Kind::WaitSet => match position_of(thread, object) {
+                Some(position) => {
+                    let registration = with_links(thread.positions[position], links);
+                    thread.positions[position] = registration;
+                }
+                None => {}
+            },
+            _ => thread.queue = links,
+        }
+    }
+}
