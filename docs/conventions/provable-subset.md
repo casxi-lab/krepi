@@ -134,11 +134,10 @@ the signature `for<'a> fn(&'a Option<T>) -> bool`, given to `Iterator::any`.
 
 **Outcome.** Rejected by Aeneas. It stops with an error at an unsupported
 constraint between the higher-ranked lifetime and a free lifetime, and the
-function that contains the call has no translated body: the Lean files that
-Aeneas still writes hold `sorry` in its place. This stopped the extraction of
-the activation entries in the prototype's `src/objects/activation.rs`. A
-closure in the place of the function item translates, but `any` remains (R2)
-and the closure is R4.
+function that contains the call is left without its body. This stopped the
+extraction of the activation entries in the prototype's
+`src/objects/activation.rs`. A closure in the place of the function item
+translates, but `any` remains (R2) and the closure is R4.
 
 **Example.**
 
@@ -273,14 +272,13 @@ A closure given to a combinator such as `Option::filter`,
 parameter of an `Fn`, `FnMut` or `FnOnce` type.
 
 **Outcome.** Translated. A combinator that the library of the tools does not
-model, such as `Option::filter` or `Option::and_then`, is an unproved
-external declaration; one that it models, such as `Result::map_err`, is not.
-Either way each closure becomes a function of its own without an inventory
-key, so a target can neither prove it nor list it as unclosed. A parameter
-of type `impl FnOnce(&mut Self) -> T` is a Lean-side failure: the generated
-Lean does not type-check. The prototype used such closures in the table
-searches of R2 and R3 and in combinators such as `map_err`, in
-`src/objects/activation.rs`.
+model, such as `Option::filter`, is an unproved external declaration; one that
+it models, such as `Result::map_err`, is not. Either way each closure becomes a
+function of its own without an inventory key, so a target can neither prove it
+nor list it as unclosed. A parameter of type `impl FnOnce(&mut Self) -> T` is a
+Lean-side failure: the generated Lean does not type-check. The prototype used
+such closures in the table searches of R2 and R3 and in combinators such as
+`map_err`, in `src/objects/activation.rs`.
 
 **Example.**
 
@@ -984,13 +982,13 @@ sequential refinement:
   the first is local, as those of R1 to R3 and R5 are, also for an entry;
   that of the second is local where the function that returns the literal is
   a private helper:
-  - A `match` on an `Option<&[u8]>` whose arms give the borrowed payload or a
-    `const` empty slice, unless the function builds the value that it returns
-    from the joined slice right after the `match`: any computation before the
-    value is built, such as a check with `?`, another call, a branch or a
-    cast, is rejected. Aeneas reports `Nested borrows are not supported yet`
-    and leaves the function without its body. Alternative: each arm checks
-    its own slice and builds its own value. Qualification:
+  - A `match` on an `Option<&[u8]>` whose arms give the borrowed payload or
+    a `const` empty slice, unless the function builds the value that it
+    returns from the joined slice right after the `match`: any statement
+    before that, such as a check with `?`, another call, a branch or a
+    cast, is rejected. Aeneas reports `Nested borrows are not supported
+    yet` and leaves the function without its body. Alternative: each arm
+    checks its own slice and builds its own value. Qualification:
     `option-slice-join` (rejected) and `option-slice-arms` (translated).
   - A byte-string literal returned as `&'static [u8]`, also from the arms
     of a `match`. Aeneas reports `There should be no bottoms in the value`
