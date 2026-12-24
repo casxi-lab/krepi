@@ -302,7 +302,7 @@ pub(crate) struct Expiry {
 
 /// The kind of a source of a wait set.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum SourceKind {
+enum SourceKind {
     /// A notification, registered through a capability with WAIT.
     Notification,
     /// An endpoint, registered through a capability with RECEIVE.
