@@ -146,8 +146,9 @@
 //! and `CASXI_RESUMED`.
 //! The case `budget-schedule` boots the test image that schedules three
 //! spinning threads of the three classes by their budgets for several
-//! periods once; its transcript must hold the start record, the five
-//! self-checks of the image with no failure and `CASXI_RESUMED`.
+//! periods and then makes a call between two of them once; its transcript
+//! must hold the start record, the seven self-checks of the image with no
+//! failure and `CASXI_RESUMED`.
 //!
 //! The suite exits with 0 for `PASS`, 1 for `FAIL`, 2 for `ERROR`, such as
 //! a failed build or a run that could not start, and for a usage error, 130
@@ -946,7 +947,7 @@ pub const CASES: [Case; 22] = [
     },
     Case {
         name: "budget-schedule",
-        criterion: "The test image that runs three threads at EL0, of the classes control, interactive and background, each with the cap of its class as its budget, all spinning, schedules them by the budget ledger and the scheduler of the per-CPU record until it has judged four whole periods: a thread whose budget is exhausted is not chosen and does not run before the boundary that replenishes it and runs after it; the control thread, replenished at the end of a period, runs at the timer interrupt that then stops a thread of a lower class; under that full load the control thread runs first in each judged period, on its whole credit; the nested lend of the record is refused, and the boot stack stays within 48 KiB",
+        criterion: "The test image that runs three threads at EL0, of the classes control, interactive and background, each with the cap of its class as its budget, all spinning, schedules them by the budget ledger and the scheduler of the per-CPU record until it has judged four whole periods: a thread whose budget is exhausted is not chosen and does not run before the boundary that replenishes it and runs after it; the control thread, replenished at the end of a period, runs at the timer interrupt that then stops a thread of a lower class; under that full load the control thread runs first in each judged period, on its whole credit; the nested lend of the record is refused, and the boot stack stays within 48 KiB; a call at EL1 from the interactive to the control thread, which waits in a receive, reaches it at once with its badge and its two words, the reply gives the caller its two words, and a second reply is refused; the server runs on the budget of the caller from the call to the reply, one loan deep, and on its own after it",
         image: Image::Test("budget-schedule"),
         machine: Machine::Virt,
         runs: 1,
@@ -958,6 +959,8 @@ pub const CASES: [Case; 22] = [
                 "preemption",
                 "control-reserve",
                 "stack-depth",
+                "ipc-round-trip",
+                "ipc-loan",
             ]),
         ),
     },

@@ -599,8 +599,10 @@ runs H with the deadline 17.
   period runs at the timer interrupt that then stops a lower class, that
   under that load the control thread runs first in each judged period on its
   whole credit, and that a nested lend of the record is refused
-  ([testing](../../conventions/testing.md#entry-points)). A thread made
-  ready by a call is covered by the host tests alone.
+  ([testing](../../conventions/testing.md#entry-points)). The one call that the
+  case then makes ([IPC](ipc.md#verification)) blocks its caller, so the
+  preemption of a running thread by one that a call makes ready is covered by
+  the host tests alone.
 - **Board.** None: no run on the Raspberry Pi 5 exercises its parameters,
   the record or the physical timer.
 
@@ -609,8 +611,9 @@ runs H with the deadline 17.
 - No operation composes the entries of the ledger and the scheduler:
   dispatch, the creation and the reap of a process are not implemented, and
   no operation reaches the module `ipc`, which blocks threads, makes them
-  ready and lends budgets. For an image only the test composition composes
-  the entries, with a spawn that differs from the creation contract.
+  ready and lends budgets. For an image only the test compositions
+  `scheduling_rig`, with a spawn that differs from the creation contract, and
+  `ipc_rig` compose the entries.
 - The default images install the per-CPU record but run no thread at EL0
   and do not arm the timer by the scheduler.
 - The record table holds 256 records, one for each thread slot of a thread
