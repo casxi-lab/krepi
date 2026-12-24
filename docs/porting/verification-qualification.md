@@ -121,6 +121,17 @@ New in krepi, and not taken from the CAS project:
 - the case after `link-walk-with-mut-table` in `cases.json` and its module
   at the end of `src/lib.rs`: `components-in-one-write-set`, which records a
   further code shape of the IPC module;
+- the 2 cases after `components-in-one-write-set` in `cases.json` and their
+  modules at the end of `src/lib.rs`: `result-array-by-value` and
+  `plan-loop-descent`, which record further
+  [code shapes](../domains/objects-capabilities/capabilities/proof.md#code-shapes)
+  of the capabilities module;
+- the case after `plan-loop-descent` in `cases.json` and its module at the end
+  of `src/lib.rs`: `enum-in-two-parts`, which records no shape of a kernel
+  module but two extractions of one enumeration whose definitions are
+  imported together, as those of the targets of the objects, budget-ledger
+  and capabilities components are
+  ([R6](../conventions/provable-subset.md#r6-enumeration-names-across-targets));
 - the reviewed external types of `r7-private-enum`,
   `verification/externals/Qual/R7PrivateEnum/TypesExternal.lean`;
 - the definitions in `verification/Krepi/Qualification/Models/`
@@ -215,11 +226,17 @@ New in krepi, and not taken from the CAS project:
 - The further module of the IPC case is appended after
   `link_walk_with_mut_table`: `components_in_one_write_set`. It defines the
   types it uses.
+- The 2 further modules of the capabilities cases are appended after
+  `components_in_one_write_set`: `result_array_by_value` and
+  `plan_loop_descent`. Each defines the types it uses.
+- The module `enum_in_two_parts`, with the modules `objects` and
+  `capabilities`, is appended after `plan_loop_descent`. The second uses the
+  enumeration and the function of the first.
 
 ### The cases
 
 `cases.json` keeps schema 1 and the formatting of the CAS project. Its
-cases are the 103 kept cases in the order of the CAS project, then the 59
+cases are the 103 kept cases in the order of the CAS project, then the 62
 new ones. In the CAS project the kept cases are 67 translated, 28 rejected and
 8 ill-typed (5 with their type errors in `Funs.lean`, 3 in `Types.lean`); 4
 have `opaque`, 2 `loop_sources`, 3 `models` and 3 `proof`. After the
@@ -258,17 +275,22 @@ of its own:
 
 The other new cases record shapes of the device-tree, page-table,
 object-table, context, budget-ledger, capabilities, waits and IPC modules
-and constructs that the tools reject in them. Their expectations are what the
+and constructs that the tools reject in them, and `enum-in-two-parts` two
+extractions of one enumeration. But for `result-array-by-value`,
+`plan-loop-descent` and `enum-in-two-parts`, their expectations are what the
 same tools gave on `darwin-arm64` for the extraction with the arguments of
-the gate: the diagnostics, the external items and the loops. The
-qualification of the gate is the first to extract
+the gate: the diagnostics, the external items and the loops. Those three
+were not extracted there: their expectations are what the qualification of
+the gate gives, which is the first to extract them and to build their
+generated code. It is also the first to extract
 `components-in-one-write-set` in its present form, since the tools rejected
 a branch of its first form, and the first to build the generated code of the
 device-tree cases that are translated; that of each page-table case, of each
 object-table case that is translated, of each context case, of the
-budget-ledger case, of each capabilities case that is translated and of
-`mut-table-lent-shared` and `link-walk-with-mut-table` also built with
-`lake build --wfail` on `darwin-arm64`.
+budget-ledger case, of each capabilities case up to `chained-plan-steps`
+that is translated and of `mut-table-lent-shared` and
+`link-walk-with-mut-table` also built with `lake build --wfail` on
+`darwin-arm64`.
 
 | Case | Shape | Expectation |
 | --- | --- | --- |
@@ -322,14 +344,17 @@ budget-ledger case, of each capabilities case that is translated and of
 | `mut-table-lent-shared` | A table that holds a `&'a mut` slice, held by `&mut` by functions that branch and loop and lend it by `&` to others, as the entries of the waits and IPC modules hold the object table: one lends it to a check whose error it returns with `?`, then in each arm of a `match` to another function, and writes a copy back into it after the arms; another lends it in each turn of a loop to a check and in both arms of its result to another function, writes back and returns or goes on, and lends it once more after the loop. In `shared-table-join` and `shared-table-loop`, which are rejected, the function that branches or loops takes the table by `&` | Translated, without external items; the loop of the second function |
 | `link-walk-with-mut-table` | A walk along the links between the entries of two tables by a function that holds a third one by `&mut`, as a call of the IPC module follows the calls of other threads: each turn of the loop lends that table by `&` to the check of a reference, reads the next reference from the two others through a function that returns an `Option`, and returns at a reference that is not live, at one without a link and at the slot that it looks for | Translated, without external items; the loop of the walk |
 | `components-in-one-write-set` | Entries of three components in one write set, as an entry of the IPC module composes them: a function that makes its check with `?` before the first write and then calls an entry of each component, which takes the component and the buffer by `&mut` and the table by `&`, one of them also in an arm of a `match`; and a loop that ends each item whose check fails in a write set of its own, which commits the buffer and the copies of the three components, and returns at the first item that passes | Translated, without external items; the loop of the second function |
+| `result-array-by-value` | The results of several calls given by value in one array, as the capability tables find the count of an object among the pools of the object table: a function without a branch takes a table that holds a `&'a mut` slice by `&` and passes an array literal of calls, one for each of three pools, that return `Result<u64, _>`, by value to a function with an index loop, which returns the first element that is not the refusal of its pool through a function that changes the error, a count or another error of that pool, and an error of its own after the loop when every pool refuses the reference | Translated, without external items; the loop over the results |
+| `plan-loop-descent` | The plan of a step made by a loop over its two places, as a step of a revocation of the capability tables plans its deletions: the state of the loop is a structure with an array of items, a structure of the place where the descent goes on to the first child, the next sibling or the entry above, and the index; inside an `if`, whose value is the pair of the structures, a turn takes the next leaf and the entries above it from functions that loop, lends the array of the items so far to a function that looks them up in a loop, writes its item into the array and takes the new place from a function that reads the links through the copies of a buffer; after the loop the place decides which of two other fields of the first structure, a reference and a flag, is written | Translated, without external items; the loop of the plan and those of the search of the buffer, of the walk to a leaf, of the entries above an entry and of the two that look up the items |
+| `enum-in-two-parts` | An enumeration of one module and a function that returns it, extracted twice: by the part that starts from that module, and by the part of another module, whose function calls that function and matches on its error; in `r6-same-enum-name` each part has an enumeration of its own | Translated, without external items or loops, and the two parts can be imported together |
 
-`r6-same-enum-name` has a form that no case of the CAS project has: its
-`start_from` is empty and its `parts` list two modules, each with its own
-`module` and `start_from`, which are extracted separately; the gate writes a
-module `Check.lean` in the directory of the case that imports the `Funs`
-module of each part. `r7-private-enum` extracts `Phase` with `opaque`, so
-that it is an external type, and names the directory of its reviewed
-external types in `models`.
+`r6-same-enum-name` and `enum-in-two-parts` have a form that no case of the
+CAS project has: their `start_from` is empty and their `parts` list two
+modules, each with its own `module` and `start_from`, which are extracted
+separately; the gate writes a module `Check.lean` in the directory of the
+case that imports the `Funs` module of each part. `r7-private-enum` extracts
+`Phase` with `opaque`, so that it is an external type, and names the
+directory of its reviewed external types in `models`.
 
 ### The proofs
 
