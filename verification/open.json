@@ -1955,14 +1955,6 @@
       "contract": "docs/domains/ipc-waits/waits/contract.md"
     },
     {
-      "item": "kernel/src/waits/copies.rs#Waits::queue",
-      "kind": "code",
-      "verified_state": null,
-      "carrier": "The refinement proof of the target ipc",
-      "stage": "0.1",
-      "contract": "docs/domains/ipc-waits/waits/contract.md"
-    },
-    {
       "item": "kernel/src/waits/copies.rs#Waits::waiting",
       "kind": "code",
       "verified_state": null,
@@ -1980,6 +1972,22 @@
     },
     {
       "item": "kernel/src/waits/copies.rs#write_back",
+      "kind": "code",
+      "verified_state": null,
+      "carrier": "The refinement proof of the target ipc",
+      "stage": "0.1",
+      "contract": "docs/domains/ipc-waits/waits/contract.md"
+    },
+    {
+      "item": "kernel/src/waits/notifications.rs#forget",
+      "kind": "code",
+      "verified_state": null,
+      "carrier": "The refinement proof of the target ipc",
+      "stage": "0.1",
+      "contract": "docs/domains/ipc-waits/waits/contract.md"
+    },
+    {
+      "item": "kernel/src/waits/notifications.rs#write_back",
       "kind": "code",
       "verified_state": null,
       "carrier": "The refinement proof of the target ipc",
