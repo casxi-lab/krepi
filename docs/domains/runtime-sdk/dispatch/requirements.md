@@ -103,8 +103,12 @@ reaches its operation there.
 - **Entry points.** `dispatch::syscall` (planned), with the constant
   `dispatch::VERSION` (planned).
 - **Contract.** [Operation numbers and versions](contract.md#operation-numbers-and-versions).
-- **Specification.** None: the component has no specification.
-- **Proof path.** None: the component has no proof path.
+- **Specification.** [DISP-R01](specification.md#disp-r01) of the
+  specification.
+- **Proof path.** The target `dispatch`, registered as planned
+  ([proof path](proof.md#dispatch)); that the table of an image is that of
+  the ABI inventory, and that a number is never reused, are the inventory's
+  ([not proved](proof.md#not-proved)).
 - **Evidence.** The frozen vector `abi-validation-1` as a host test, the
   host tests of rejection of the [contract](contract.md#testing-obligations),
   among them a diagnostic number in the default image and in a test build,
@@ -131,8 +135,12 @@ an independent model of the table.
 - **Entry points.** `dispatch::syscall` (planned).
 - **Contract.** [Rejection](contract.md#rejection) and
   [Errors](contract.md#errors).
-- **Specification.** None: the component has no specification.
-- **Proof path.** None: the component has no proof path.
+- **Specification.** [DISP-R02](specification.md#disp-r02) of the
+  specification.
+- **Proof path.** The target `dispatch`, registered as planned
+  ([proof path](proof.md#dispatch)); that a refused call does not end its
+  caller and changes no kernel state is the composition of `dispatch::entry`
+  ([not proved](proof.md#not-proved)).
 - **Evidence.** The frozen vector `abi-validation-1` as a host test, with
   `abi-ipc-validation-1` of the
   [IPC contract](../../ipc-waits/ipc/contract.md#legacy-test-vectors) and
@@ -157,8 +165,10 @@ and the same call with these registers 0 reaches its operation.
 - **Entry points.** `dispatch::syscall` (planned).
 - **Contract.** [Rejection](contract.md#rejection) and
   [Order of errors](contract.md#order-of-errors).
-- **Specification.** None: the component has no specification.
-- **Proof path.** None: the component has no proof path.
+- **Specification.** [DISP-R03](specification.md#disp-r03) of the
+  specification.
+- **Proof path.** The target `dispatch`, registered as planned
+  ([proof path](proof.md#dispatch)).
 - **Evidence.** The frozen vector `abi-validation-2` as a host test, with
   `abi-ipc-validation-2` of the
   [IPC contract](../../ipc-waits/ipc/contract.md#legacy-test-vectors) and
@@ -188,8 +198,12 @@ no capability gets the error of the mask.
 - **Examples.** None: no feature document covers the component.
 - **Entry points.** `dispatch::syscall` and `loader::validate` (planned).
 - **Contract.** [Order of errors](contract.md#order-of-errors).
-- **Specification.** None: the component has no specification.
-- **Proof path.** None: the component has no proof path.
+- **Specification.** [DISP-R04](specification.md#disp-r04) of the
+  specification.
+- **Proof path.** The targets `dispatch` and `loader`, registered as planned
+  ([proof path](proof.md)); that the checks of the dispatch come before those
+  of an operation is the composition of `dispatch::entry`
+  ([not proved](proof.md#not-proved)).
 - **Evidence.** The frozen vectors `abi-validation-3` and `loader-6` as
   host tests, with `waits-transfers-5` of the
   [waits contract](../../ipc-waits/waits/contract.md#legacy-test-vectors),
@@ -213,8 +227,13 @@ handle in another process names a slot of that process's table.
 - **Examples.** None: no feature document covers the component.
 - **Entry points.** `dispatch::syscall` and `dispatch::entry` (planned).
 - **Contract.** [Rights](contract.md#rights).
-- **Specification.** None: the component has no specification.
-- **Proof path.** None: the component has no proof path.
+- **Specification.** [DISP-R05](specification.md#disp-r05) of the
+  specification.
+- **Proof path.** The target `dispatch`, registered as planned
+  ([proof path](proof.md#dispatch)), for the operation that a number selects;
+  the lookups are those of the capabilities component and of each operation,
+  and that the entry composes them with these rights is not proved
+  ([not proved](proof.md#not-proved)).
 - **Evidence.** The frozen vectors `abi-authority-1`, `abi-authority-2`,
   `abi-authority-3`, `abi-authority-5` and `abi-lifecycle-3` as host
   tests, which reach the lookups of the capabilities component and the
@@ -241,8 +260,11 @@ that it held.
 - **Contract.** [Results](contract.md#results),
   [Rejection](contract.md#rejection) and
   [Check and execute](contract.md#check-and-execute).
-- **Specification.** None: the component has no specification.
-- **Proof path.** None: the component has no proof path.
+- **Specification.** [DISP-R06](specification.md#disp-r06) of the
+  specification.
+- **Proof path.** None: `dispatch::entry` is an
+  [open obligation](contract.md#open-obligations), and no target refines the
+  model of the specification ([not proved](proof.md#not-proved)).
 - **Evidence.** The frozen vectors `abi-validation-1`, `abi-validation-2`,
   `abi-validation-3` and `abi-authority-4` as host tests, and the host tests
   of results of the [contract](contract.md#testing-obligations).
@@ -269,8 +291,11 @@ fatal path with `CASXI_HALTED`.
 - **Entry points.** `dispatch::entry` and `dispatch::compose_return`
   (planned).
 - **Contract.** [Composition of a transition](contract.md#composition-of-a-transition).
-- **Specification.** None: the component has no specification.
-- **Proof path.** None: the component has no proof path.
+- **Specification.** [DISP-R07](specification.md#disp-r07) of the
+  specification.
+- **Proof path.** None: `dispatch::entry` and `dispatch::compose_return` are
+  [open obligations](contract.md#open-obligations), and no target refines the
+  model of the specification ([not proved](proof.md#not-proved)).
 - **Evidence.** The frozen vector `abi-lifecycle-1` as a host test, the host
   tests of composition of the [contract](contract.md#testing-obligations),
   and the QEMU tests of user faults and of the end of the root of the
@@ -298,8 +323,11 @@ frame of the pool is reused before its zero plan has been executed.
 - **Entry points.** `dispatch::entry` and `dispatch::resume` (planned).
 - **Contract.** [The round trip of plans](contract.md#the-round-trip-of-plans)
   and [Execution again](contract.md#execution-again).
-- **Specification.** None: the component has no specification.
-- **Proof path.** None: the component has no proof path.
+- **Specification.** [DISP-R08](specification.md#disp-r08) of the
+  specification.
+- **Proof path.** None: `dispatch::entry` and `dispatch::resume` are
+  [open obligations](contract.md#open-obligations), and no target refines the
+  model of the specification ([not proved](proof.md#not-proved)).
 - **Evidence.** The frozen vector `abi-lifecycle-2` as a host test, whose
   revocation runs in steps through the dispatch, and the host tests of
   composition and of results of the
@@ -327,8 +355,10 @@ prototype's loader hold.
   its row.
 - **Contract.** [Load validation](contract.md#load-validation) and
   [Segments](contract.md#segments).
-- **Specification.** None: the component has no specification.
-- **Proof path.** None: the component has no proof path.
+- **Specification.** [DISP-R09](specification.md#disp-r09) of the
+  specification.
+- **Proof path.** The target `loader`, registered as planned
+  ([proof path](proof.md#loader)).
 - **Evidence.** The frozen vectors `loader-1`, `loader-2`, `loader-3`,
   `loader-4`, `loader-5`, `loader-6` and `loader-7` as host tests, with
   `as-16` of the
@@ -357,8 +387,12 @@ writable and executable.
 - **Entry points.** `loader::validate` (planned).
 - **Contract.** [Commit](contract.md#commit) and
   [Load validation](contract.md#load-validation).
-- **Specification.** None: the component has no specification.
-- **Proof path.** None: the component has no proof path.
+- **Specification.** [DISP-R10](specification.md#disp-r10) of the
+  specification.
+- **Proof path.** The target `loader`, registered as planned
+  ([proof path](proof.md#loader)); that the pages of a loaded image are
+  mapped with the access of their segments is the creation component's
+  ([not proved](proof.md#not-proved)).
 - **Evidence.** The frozen vectors `loader-2`, `loader-3`, `loader-4`,
   `loader-7` and `loader-9` as host tests, and the host tests of load
   validation of the [contract](contract.md#testing-obligations), among them
@@ -382,8 +416,12 @@ and the VM window.
 - **Entry points.** `loader::validate` (planned), with the constants
   `loader::IMAGE_BASE`, `IMAGE_END` and `MAX_WINDOW_PAGES` (planned).
 - **Contract.** [The image window](contract.md#the-image-window).
-- **Specification.** None: the component has no specification.
-- **Proof path.** None: the component has no proof path.
+- **Specification.** [DISP-R11](specification.md#disp-r11) of the
+  specification.
+- **Proof path.** The target `loader`, registered as planned
+  ([proof path](proof.md#loader)); the initial stack pointer is the
+  creation component's, and the relations of the constants with the other
+  ranges of the EL0 window are host tests ([not proved](proof.md#not-proved)).
 - **Evidence.** The frozen vectors `loader-7` and `loader-9` as host tests,
   the host tests of load validation and of the image window of the
   [contract](contract.md#testing-obligations), and the QEMU test of a child
@@ -413,8 +451,12 @@ values of a record changes neither the checks nor the bounds of the code.
   the constants `loader::MAX_SEGMENTS`, `MAX_WINDOW_PAGES` and
   `MAX_BUNDLE_PAGES` (planned).
 - **Contract.** [Loading configuration](contract.md#loading-configuration).
-- **Specification.** None: the component has no specification.
-- **Proof path.** None: the component has no proof path.
+- **Specification.** [DISP-R12](specification.md#disp-r12) of the
+  specification.
+- **Proof path.** The target `loader`, registered as planned
+  ([proof path](proof.md#loader)); that the boot wiring calls the step
+  once and stops at its error, and that the default records pass, are the
+  boot's ([not proved](proof.md#not-proved)).
 - **Evidence.** The host tests of the loading configuration of the
   [contract](contract.md#testing-obligations), and the boots of the default
   record of each board on QEMU virt and on the 8 GB Pi 5. No frozen vector
