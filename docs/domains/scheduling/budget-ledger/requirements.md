@@ -84,7 +84,8 @@ checks hold at their limits, and replenishment of a ledger whose epoch is
   [Replenishment](contract.md#replenishment).
 - **Specification.** [LEDG-R01](specification.md#ledg-r01) of the
   specification.
-- **Proof path.** The target `budget-ledger`, registered as planned
+- **Proof path.** The formal target `budget-ledger`, whose obligations hold
+  the refinement theorem of each of these entry points
   ([proof path](proof.md#budget-ledger)).
 - **Evidence.** The frozen vector `scheduler-budget-8` as a host test, and
   the host tests of the boot checks of the
@@ -111,7 +112,8 @@ class of the context.
   [Charging and debt](contract.md#charging-and-debt).
 - **Specification.** [LEDG-R02](specification.md#ledg-r02) of the
   specification.
-- **Proof path.** The target `budget-ledger`, registered as planned
+- **Proof path.** The formal target `budget-ledger`, whose obligations hold
+  the refinement theorem of each of these entry points
   ([proof path](proof.md#budget-ledger)).
 - **Evidence.** The frozen vectors `scheduler-budget-4`,
   `scheduler-budget-accounting-8` and `scheduler-budget-loans-10` as host
@@ -135,7 +137,8 @@ boundaries and a stop after $10^{12}$ periods.
 - **Contract.** [Charging and debt](contract.md#charging-and-debt).
 - **Specification.** [LEDG-R03](specification.md#ledg-r03) of the
   specification.
-- **Proof path.** The target `budget-ledger`, registered as planned
+- **Proof path.** The formal target `budget-ledger`, whose obligations hold
+  the refinement theorem of each of these entry points
   ([proof path](proof.md#budget-ledger)).
 - **Evidence.** The frozen vectors `scheduler-budget-credit-1`,
   `scheduler-budget-scopes-accounting-1`,
@@ -168,7 +171,8 @@ across one boundary leaves at 5.
 - **Contract.** [Replenishment](contract.md#replenishment).
 - **Specification.** [LEDG-R04](specification.md#ledg-r04) of the
   specification.
-- **Proof path.** The target `budget-ledger`, registered as planned
+- **Proof path.** The formal target `budget-ledger`, whose obligations hold
+  the refinement theorem of each of these entry points
   ([proof path](proof.md#budget-ledger)).
 - **Evidence.** The frozen vectors `scheduler-budget-credit-2`,
   `scheduler-budget-6`, `scheduler-budget-accounting-5`,
@@ -203,10 +207,11 @@ test of the carving by class holds.
   and [Budget records](contract.md#budget-records).
 - **Specification.** [LEDG-R05](specification.md#ledg-r05) of the
   specification, with its composed layer.
-- **Proof path.** The target `budget-ledger`, registered as planned
-  ([proof path](proof.md#budget-ledger)), for `admit` and `release`;
-  Conservation and the holdings by class are statements of the composed
-  layer, which no target refines ([not proved](proof.md#not-proved)).
+- **Proof path.** The formal target `budget-ledger`, whose obligations hold
+  the refinement theorems of `admit` and `release`
+  ([proof path](proof.md#budget-ledger)); Conservation and the holdings by
+  class are statements of the composed layer, which no target refines
+  ([not proved](proof.md#not-proved)).
 - **Evidence.** The frozen vectors `scheduler-budget-scopes-accounting-2`,
   `scheduler-budget-scopes-accounting-4`,
   `scheduler-budget-scopes-accounting-5`,
@@ -241,10 +246,11 @@ nine pairs of classes in which only the class of the caller is charged.
 - **Contract.** [Lending](contract.md#lending).
 - **Specification.** [LEDG-R06](specification.md#ledg-r06) of the
   specification, with its composed layer.
-- **Proof path.** The target `budget-ledger`, registered as planned
-  ([proof path](proof.md#budget-ledger)), for `lend`, `withdraw` and
-  `charge`; the chains of loans are statements of the composed layer,
-  which no target refines ([not proved](proof.md#not-proved)).
+- **Proof path.** The formal target `budget-ledger`, whose obligations hold
+  the refinement theorems of `lend`, `withdraw` and `charge`
+  ([proof path](proof.md#budget-ledger)); the chains of loans are statements
+  of the composed layer, which no target refines
+  ([not proved](proof.md#not-proved)).
 - **Evidence.** The frozen vectors `scheduler-budget-loans-1` to
   `scheduler-budget-loans-5`, `scheduler-budget-loans-7` to
   `scheduler-budget-loans-11` and `scheduler-budget-loan-scopes-1` as host
@@ -267,7 +273,8 @@ context, whose CPU time grows by 7 while its caller's grows by nothing.
 - **Contract.** [CPU time](contract.md#cpu-time).
 - **Specification.** [LEDG-R07](specification.md#ledg-r07) of the
   specification.
-- **Proof path.** The target `budget-ledger`, registered as planned
+- **Proof path.** The formal target `budget-ledger`, whose obligations hold
+  the refinement theorem of each of these entry points
   ([proof path](proof.md#budget-ledger)).
 - **Evidence.** The frozen vectors `scheduler-budget-scopes-accounting-1`,
   `scheduler-budget-accounting-2`, `scheduler-budget-accounting-3`,
@@ -294,7 +301,8 @@ count, and the same calls with the same times give the same results.
   [Determinism](contract.md#determinism).
 - **Specification.** [LEDG-R08](specification.md#ledg-r08) of the
   specification.
-- **Proof path.** The target `budget-ledger`, registered as planned
+- **Proof path.** The formal target `budget-ledger`, whose obligations hold
+  the refinement theorem of each of these entry points
   ([proof path](proof.md#budget-ledger)); the reading of the counter on
   entry is an open obligation of the boot component
   ([unclosed dependencies](proof.md#unclosed-dependencies)).
@@ -320,7 +328,8 @@ unchanged, and the frozen vectors of refused loans hold.
   [Check and execute](contract.md#check-and-execute).
 - **Specification.** [LEDG-R09](specification.md#ledg-r09) of the
   specification.
-- **Proof path.** The target `budget-ledger`, registered as planned
+- **Proof path.** The formal target `budget-ledger`, whose obligations hold
+  the refinement theorem of each of these entry points
   ([proof path](proof.md#budget-ledger)).
 - **Evidence.** The frozen vectors `scheduler-budget-loans-7` to
   `scheduler-budget-loans-9` and `scheduler-budget-loans-11` as host tests,

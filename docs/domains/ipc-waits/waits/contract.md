@@ -13,18 +13,20 @@ thread of an endpoint, badges, capability transfer, budget lending and the
 settlement of a call belong to the [IPC](../ipc/contract.md) component, the
 module `ipc` of the core (planned), which composes the entries of this page
 for the waits of calls and receives; readiness and the run queues belong to
-the [scheduler](../../scheduling/scheduler/contract.md) component; joins,
-death notifications, the kill of a thread and the destruction of a process
-belong to the lifecycle component (planned); the binding and the
-acknowledgement of interrupts belong to the device-authority rules of the
-devices and DMA domain. The observable behaviour that these rules serve,
-with its evidence, is in the [requirements](requirements.md), the other
-document of the component.
+the [scheduler](../../scheduling/scheduler/contract.md) component; death
+notifications, the kill of a thread and the destruction of a process belong
+to the [lifecycle](../../objects-capabilities/lifecycle/contract.md)
+component, joins to a later release, and the binding and the acknowledgement
+of interrupts to the device-authority rules of the devices and DMA domain.
+The observable behaviour that these rules serve, with its evidence, is in
+the [requirements](requirements.md). The [specification](specification.md)
+states these rules in Lean, and the [proof path](proof.md) plans the proof
+of the code against it.
 
 ## Terms
 
-- **Wait record.** The record of one thread, in its thread slot, that holds
-  its wait while the thread is blocked
+- **Wait record.** The record of one thread, by the number of its thread
+  slot, that holds its wait while the thread is blocked
   ([Wait records](#wait-records)). It is a kernel record, not an object
   ([objects](../../objects-capabilities/objects/contract.md#object-kinds-and-pools)).
 - **Kind.** The kind of a wait: none, notification, call, receive, wait set
@@ -51,7 +53,9 @@ document of the component.
   deadline. A deadline **has passed** at `now` when it is not 0 and not
   later than `now`.
 - **Outcome.** The result state of a wait that has ended: success, with the
-  results of its operation; `Timeout`; `PeerClosed`; `Revoked`; or
+  results of its operation; `Timeout`; `PeerClosed`; `Revoked`; the error of
+  a refused delivery, `StaleReference` or `LoanDepth`, with which the IPC
+  component ends a queued call ([results](../ipc/contract.md#results)); or
   `Cancelled`, the outcome of a kill, which no thread observes. An outcome
   is not an error ([Errors](#errors)).
 - **Completion.** The transaction that ends a pending wait and writes its
@@ -84,7 +88,8 @@ document of the component.
   creation, the only thread for which RECEIVE on it is valid, as the
   [IPC](../ipc/contract.md#bound-thread) component defines it.
 - **Kill.** The forced kill of a process and its thread by the lifecycle
-  component (planned), in the steps of the destruction of the process.
+  component ([kill](../../objects-capabilities/lifecycle/contract.md#kill)),
+  in the steps of the destruction of the process.
 - **Thread capacity.** The capacity of the thread pool in the
   [capacity record](../../objects-capabilities/objects/contract.md#capacity-record)
   of the objects component.
@@ -97,47 +102,52 @@ document of the component.
 
 ## Entry points
 
-The entries of the core are in the module `waits` of `krepi-kernel`
-(planned). Six of them are operations of the ABI inventory, in its
-production range: `signal`, `wait`, `sleep`, `wait_set_add`,
-`wait_set_remove` and `wait_set_wait` (planned). Their operation numbers,
-the registers of their arguments and results and the numeric values of
-their errors and outcomes belong to the inventory; this page names the
-arguments and the results. The other entries are called by the composers.
+The entries of the core are in the module `waits` of `krepi-kernel`. Six
+of them are operations of the ABI inventory, in its production range:
+`signal`, `wait`, `sleep`, `wait_set_add`, `wait_set_remove` and
+`wait_set_wait` (planned). Their operation numbers, the registers of their
+arguments and results and the numeric values of their errors and outcomes
+belong to the inventory; this page names the arguments and the results. The
+other entries are called by the composers.
 
 | Entry point | Kind | Called by | ABI operation | Rules |
 | --- | --- | --- | --- | --- |
-| `waits::signal` (planned) | Write entry on the copies of a write set, host-testable | `dispatch` (planned), for the operation `signal`, with a handle of the caller; the lifecycle component (planned), for the death notification of a process, and the composer of an interrupt that the device-authority rules bind to a notification (planned), each with the reference of the notification; each composer calls `scheduler::enqueue` for the thread that it gives | `signal` | [Notifications](#notifications), [Single winner](#single-winner) |
-| `waits::wait` (planned) | Write entry on the copies of a write set, host-testable | `dispatch` (planned), for the operation `wait`, which composes `scheduler::block` when the wait blocks | `wait` | [Notifications](#notifications), [Deadlines and sleep](#deadlines-and-sleep), [Wait records](#wait-records) |
-| `waits::sleep` (planned) | Write entry on the copies of a write set, host-testable | `dispatch` (planned), for the operation `sleep`, which composes `scheduler::block` when the sleep blocks | `sleep` | [Deadlines and sleep](#deadlines-and-sleep) |
-| `waits::check_source` and `waits::wait_set_add` (planned) | A read entry and a write entry on the copies of a write set, host-testable | `dispatch` (planned), for the operation `wait_set_add`: `check_source`; for an endpoint, `ipc::check_receiver` of the IPC component, whether the caller is its bound thread; then `wait_set_add` | `wait_set_add` | [Wait sets](#wait-sets) |
-| `waits::wait_set_remove` (planned) | Write entry on the copies of a write set, host-testable | `dispatch` (planned), for the operation `wait_set_remove` | `wait_set_remove` | [Wait sets](#wait-sets) |
-| `waits::sources` and `waits::wait_set_wait` (planned) | A read entry and a write entry on the copies of a write set, host-testable | `dispatch` (planned), for the operation `wait_set_wait`: `sources`; for each endpoint that it gives, `ipc::has_call` of the IPC component, whether a call is queued on it; then `wait_set_wait` with the answers, and `scheduler::block` when the wait blocks | `wait_set_wait` | [Wait sets](#wait-sets), [Single winner](#single-winner) |
-| `waits::begin` and `waits::deliver` (planned) | Write entries on the copies of a write set, host-testable | `ipc` (planned): `begin` for a `call` or a `receive` that blocks its caller; `deliver` for the delivery of a queued call, after which its wait no longer goes through the source of its transfer | None | [Wait records](#wait-records), [Deadlines and sleep](#deadlines-and-sleep) |
-| `waits::complete` (planned) | Write entry on the copies of a write set, host-testable | `ipc` (planned), for the delivery of a call to a receiver that waits, for a reply, and in `ipc::settle`, `ipc::reply_deleted` and `ipc::drain_step` for the other ends of a call or a receive; `dispatch` (planned), for the expiry of the waits of this page and for their settlement when a revocation becomes pending; each composer calls `scheduler::enqueue` for the thread that it gives | None | [Wait records](#wait-records), [Deadlines and sleep](#deadlines-and-sleep), [Revocation and release](#revocation-and-release) |
-| `waits::first_deadline` (planned) | Read entry, host-testable | `dispatch` (planned), at the entry of every transition for the expiry of waits, and for the external deadline that it passes to `scheduler::choose` | None | [Deadlines and sleep](#deadlines-and-sleep) |
-| `waits::source_ready` and `waits::drain` (planned) | Write entries on the copies of a write set, host-testable | `source_ready`: `ipc` (planned), when a call joins the call queue of an endpoint, with the bound thread of the endpoint; `drain`: the lifecycle component (planned), in the destruction of the owner of a notification or an endpoint, in the transition of its release and before it, for an endpoint after `ipc::drain_step` has given `drained` with its bound thread; each composer calls `scheduler::enqueue` for the thread that it gives | None | [Single winner](#single-winner), [Revocation and release](#revocation-and-release) |
-| `waits::revoked` and `waits::unpause` (planned) | A read entry and a write entry on the copies of a write set, host-testable | `revoked`: `dispatch` (planned), in the transition that makes a revocation pending; `unpause`: `dispatch`, in each step of a revocation, and the lifecycle component (planned), in each step of a teardown that makes a step of a revocation, for each capability that the step removes, with `scheduler::enqueue` for the thread that it gives | None | [Revocation and release](#revocation-and-release) |
-| `waits::cancel` (planned) | Write entry on the copies of a write set, host-testable | The lifecycle component (planned), in the destruction of a process, for its thread, in the transaction of `scheduler::remove`; for a wait of the IPC component it composes `ipc::settle` with `Cancelled` instead | None | [Cancellation](#cancellation) |
+| `waits::signal` (planned) | Write entry on the copies of a write set, host-testable | [`dispatch`](../../runtime-sdk/dispatch/contract.md#operations), for the operation `signal` (planned), with a handle of the caller; the [lifecycle](../../objects-capabilities/lifecycle/contract.md#death-notifications) component (planned), for the death notification of a process, and the composer of an interrupt that the device-authority rules bind to a notification (planned), each with the reference of the notification; each composer calls `scheduler::enqueue` for the thread that it gives | `signal` | [Notifications](#notifications), [Single winner](#single-winner) |
+| `waits::wait` (planned) | Write entry on the copies of a write set, host-testable | [`dispatch`](../../runtime-sdk/dispatch/contract.md#operations), for the operation `wait` (planned), which composes `scheduler::block` when the wait blocks | `wait` | [Notifications](#notifications), [Deadlines and sleep](#deadlines-and-sleep), [Wait records](#wait-records) |
+| `waits::sleep` (planned) | Write entry on the copies of a write set, host-testable | [`dispatch`](../../runtime-sdk/dispatch/contract.md#operations), for the operation `sleep` (planned), which composes `scheduler::block` when the sleep blocks | `sleep` | [Deadlines and sleep](#deadlines-and-sleep) |
+| `waits::check_source` and `waits::wait_set_add` (planned) | A read entry and a write entry on the copies of a write set, host-testable | [`dispatch`](../../runtime-sdk/dispatch/contract.md#operations), for the operation `wait_set_add` (planned): `check_source`; for an endpoint, `ipc::check_receiver` of the IPC component, whether the caller is its bound thread; then `wait_set_add` | `wait_set_add` | [Wait sets](#wait-sets) |
+| `waits::wait_set_remove` (planned) | Write entry on the copies of a write set, host-testable | [`dispatch`](../../runtime-sdk/dispatch/contract.md#operations), for the operation `wait_set_remove` (planned) | `wait_set_remove` | [Wait sets](#wait-sets) |
+| `waits::sources` and `waits::wait_set_wait` (planned) | A read entry and a write entry on the copies of a write set, host-testable | [`dispatch`](../../runtime-sdk/dispatch/contract.md#operations), for the operation `wait_set_wait` (planned): `sources`; for each endpoint that it gives, `ipc::has_call` of the IPC component, whether a call is queued on it; then `wait_set_wait` with the answers, and `scheduler::block` when the wait blocks | `wait_set_wait` | [Wait sets](#wait-sets), [Single winner](#single-winner) |
+| `waits::begin` and `waits::deliver` | Write entries on the copies of a write set, host-testable | `ipc` (planned): `begin` for a `call` or a `receive` that blocks its caller; `deliver` for the delivery of a queued call, after which its wait no longer goes through the source of its transfer | None | [Wait records](#wait-records), [Deadlines and sleep](#deadlines-and-sleep) |
+| `waits::complete` | Write entry on the copies of a write set, host-testable | `ipc` (planned), for the delivery of a call to a receiver that waits, for a reply, and in `ipc::settle`, `ipc::reply_deleted` and `ipc::drain_step` for the other ends of a call or a receive; [`dispatch`](../../runtime-sdk/dispatch/contract.md#the-entry) (planned), for the expiry of the waits of this page and for their settlement when a revocation becomes pending; each composer calls `scheduler::enqueue` for the thread that it gives | None | [Wait records](#wait-records), [Deadlines and sleep](#deadlines-and-sleep), [Revocation and release](#revocation-and-release) |
+| `waits::first_deadline` (planned) | Read entry, host-testable | [`dispatch`](../../runtime-sdk/dispatch/contract.md#the-entry) (planned), at the entry of every transition for the expiry of waits, and for the external deadline that it passes to `scheduler::choose` | None | [Deadlines and sleep](#deadlines-and-sleep) |
+| `waits::source_ready`, and `waits::drain` (planned) | Write entries on the copies of a write set, host-testable | `source_ready`: `ipc` (planned), when a call joins the call queue of an endpoint, with the bound thread of the endpoint; `drain`: the [lifecycle](../../objects-capabilities/lifecycle/contract.md#destruction) component (planned), in the destruction of the owner of a notification or an endpoint, in the transition of its release and before it, for an endpoint after `ipc::drain_step` has given `drained` with its bound thread; each composer calls `scheduler::enqueue` for the thread that it gives | None | [Single winner](#single-winner), [Revocation and release](#revocation-and-release) |
+| `waits::revoked` and `waits::unpause` (planned) | A read entry and a write entry on the copies of a write set, host-testable | `revoked`: [`dispatch`](../../runtime-sdk/dispatch/contract.md#operations) (planned), in the transition that makes a revocation pending; `unpause`: `dispatch`, in each step of a revocation, and the [lifecycle](../../objects-capabilities/lifecycle/contract.md#destruction) component (planned), in each step of a teardown that makes a step of a revocation, for each capability that the step removes, with `scheduler::enqueue` for the thread that it gives | None | [Revocation and release](#revocation-and-release) |
+| `waits::cancel` (planned) | Write entry on the copies of a write set, host-testable | The [lifecycle](../../objects-capabilities/lifecycle/contract.md#kill) component (planned), in the destruction of a process, for its thread, in the transaction of `scheduler::remove`; for a wait of the IPC component it composes `ipc::settle` with `Cancelled` instead | None | [Cancellation](#cancellation) |
 
 ## Extractability
 
-The module `waits` of the core (planned), below `kernel/src/` (planned),
-follows the [provable Rust subset](../../../conventions/provable-subset.md):
-the wait records and their completion, the notifications with their
-queues, the deadline table, the registrations and reports of wait sets,
-the settlements of revocation and release, and the part of a kill. Its
-items are `pub(crate)`: no entry of this page is called by the architecture
-crate or a board crate
+The module `waits` of the core, in `kernel/src/waits.rs` and the files
+below `kernel/src/waits`, follows the
+[provable Rust subset](../../../conventions/provable-subset.md): the wait
+records and their completion and the deadline table; and, planned, the
+notifications with their queues, the registrations and reports of wait
+sets, the settlements of revocation and release, and the part of a kill.
+Of the entries it holds the four that the module `ipc` (planned) composes,
+`begin`, `deliver`, `complete` and `source_ready`, for the waits of calls
+and receives. The kinds of the other waits, the `direct` links, the
+registrations and the errors that only the other entries give come with
+those entries; until a wait set exists, `source_ready` resolves the thread
+and gives none. Its items are `pub(crate)`: no entry of this page is called
+by the architecture crate or a board crate
 ([provable core](../../../architecture.md#the-provable-core)).
 
 The module is in layer 5 of the
 [module order](../../../architecture.md#module-order-in-the-core). It refers
-to the modules `objects`, for references, resolution and write sets,
-`context`, for the result registers, and `address_space`, for the bounds of
-the EL0 window, all of layer 1; to `capabilities` of layer 4, for lookups
-and the entries of tables; and to the kernel root, which holds the deadline
-table and the slots. It refers to no module of its own layer, `vm` and
+to the modules `objects`, for references, resolution and write sets, and
+`context`, for the result registers and the bounds of the EL0 window, both
+of layer 1; and to `capabilities` of layer 4, for the references of entries
+and, planned, lookups. It refers to no module of its own layer, `vm` and
 `scheduler`, or above it: `ipc`, `lifecycle`, `creation` and `dispatch`. So
 the operations that make a thread blocked or ready are composed above both
 this module and the scheduler: an entry of this page gives the thread that a
@@ -154,25 +164,68 @@ this module, uses the wait records of its calls and receives through
 `begin`, `deliver` and `complete`, and links its call queues through their
 `queue` fields.
 
-The write entries receive the one kernel root by `&mut`
-([rule 3](../../../conventions/provable-subset.md#3-flat-relations-and-one-kernel-root))
-and the write-set buffer of the executing CPU by an explicit `&mut`
-argument
+The core has no kernel root yet, so the entries take the state that they
+read and write as arguments of their own in place of the one kernel root by
+`&mut` of
+[rule 3](../../../conventions/provable-subset.md#3-flat-relations-and-one-kernel-root):
+the state of this page as the last write-back left it, `Waits`, by `&`; the
+copies of the write set in progress, `WaitCopies`, by `&mut`; the object
+table by `&mut`, as its composer holds it; and the write-set buffer of the
+executing CPU by `&mut`
 ([rule 8](../../../conventions/provable-subset.md#8-no-interior-mutability)).
-The deadline table is shared state in the kernel root
-([State fields](#state-fields)), so the module has no per-CPU state of its
-own and no adapter; the write-set buffer is lent by the adapter that the
-objects contract lists among its
-[open obligations](../../objects-capabilities/objects/contract.md#open-obligations).
-The module touches no register and defines no callback, and it takes the
-time as an argument. The contract is written before its code, so this
-section lists no source paths; the change that adds the module writes its
-`paths` block here.
+An entry changes nothing in the object table: it returns early from its
+checks, which the pinned tools reject in a function that takes the table by
+`&`, and lends the table by `&` in each call.
+
+`Waits` holds the wait records and the deadline table. The records are not
+fields of the thread slots, which belong to the objects component: they are
+a table by slot number, each with the reference of the thread that it
+describes, so that a record of another generation of the slot reads as that
+of a new thread and the release of a slot has nothing to clear. The table
+holds `RECORDS` = 256 records: a thread slot at or beyond it reads as new
+and a write there changes nothing, so that the thread pool has at most
+`RECORDS` slots is a premise of the composition, as it is for the
+[budget ledger](../../scheduling/budget-ledger/contract.md#budget-records).
+Where this page speaks of a thread slot as an item with its wait record, the
+record is the one of that slot in this table, and an entry stages the key of
+the slot for it, and a key of another component that the module numbers for
+the deadline table, so that the buffer counts the items of
+[Check and execute](#check-and-execute).
+
+A write entry changes the copies, and every read goes through them.
+`WaitCopies::commit` writes them back and `WaitCopies::discard` drops them,
+called by the composer with the commit and the discard of its buffer; the
+buffer holds no copy of the wait records. A completion leaves its results in
+the copies: the commit gives them, with the thread and the outcome, to the
+composer, which as the completer writes them into the saved context with
+`Completion::write`, in the same transition and before it releases the token
+of the object that the thread waited on ([State fields](#state-fields)).
+That function takes the bounds of the EL0 window and the code of the
+outcome for `x0`, whose number belongs to the ABI inventory. A write set
+within $W$ items and with at most one completion is a premise of the
+composition. The module `ipc` reads the wait of a thread, its kind, source
+and generation, with `Waits::waiting`, and the `queue` links with
+`Waits::queue`; it writes these with `WaitCopies::set_queue`, which checks
+nothing and stages nothing, since the field is open to that module: its
+caller stages the thread slot. These functions are no entries.
+
+The deadline table is shared state ([State fields](#state-fields)); the only
+per-CPU state of the module is the copies, which the holder of the write-set
+buffer lends with it, so the module has no adapter. The buffer is lent by
+the first composer of a write entry, as the
+[objects contract](../../objects-capabilities/objects/contract.md#open-obligations)
+states. The module touches no register and defines no callback, and it takes
+the time as an argument. The source paths of the module:
+
+```paths
+kernel/src/waits.rs
+kernel/src/waits
+```
 
 ## Wait records
 
-- **One record.** Each thread has one wait record, in its thread slot,
-  with these fields:
+- **One record.** Each thread has one wait record, by the number of its
+  thread slot ([Extractability](#extractability)), with these fields:
 
   | Field | Content |
   | --- | --- |
@@ -187,7 +240,7 @@ section lists no source paths; the change that adds the module writes its
   | `direct` | The links of the thread in the direct queue of its notification, for a wait of the kind notification |
   | `deadlines` | The links of the thread in the deadline table, for a wait with a deadline |
 
-  The registrations of the wait set of the thread are in the same slot
+  The registrations of the wait set of the thread are of the same slot
   ([Wait sets](#wait-sets)). A call waits in two states, queued and then
   delivered and waiting for its reply, which the reply record of the IPC
   component tells apart, with the receiver that serves it
@@ -200,8 +253,8 @@ section lists no source paths; the change that adds the module writes its
   ([delivery](../ipc/contract.md#delivery)).
 - **A new thread.** The record of a new thread has the kind none, the
   generation 0, the deadline 0 and no pause, and the thread has no
-  registration; the release of its slot clears them with the other fields
-  of the slot
+  registration: nothing of the thread that held the slot before is left
+  after the release of the slot
   ([release](../../objects-capabilities/objects/contract.md#identities-and-generations)).
 - **Beginning.** A wait begins only by a call of the thread itself, while
   it runs: `wait`, `sleep` and `wait_set_wait` of this page, and the `call`
@@ -221,15 +274,18 @@ section lists no source paths; the change that adds the module writes its
 - **Completion.** `complete(thread, generation, outcome)` resolves the
   thread and finds its wait pending with that generation. In one transaction
   it takes the thread out of the queues of this page and out of the deadline
-  table, writes the outcome into the saved context, sets the kind to none
+  table, writes the outcome into the saved context, through the copies and
+  the composer ([Extractability](#extractability)), sets the kind to none
   and gives the thread to the composer to make ready. For `Revoked`, with
   the entry and the positions that `revoked` gives, it reports those
   positions of a wait set removed, records that entry as the pause instead
   and gives no thread; for `Cancelled`, which `ipc::settle` gives for the
   kill of a thread that waits in a call or a receive, it writes no result
-  and gives no thread, since the thread never runs again. The IPC component,
-  for a wait of the IPC component, takes the thread out of its own queues in
-  the same transaction.
+  and gives no thread, since the thread never runs again. The error of a
+  refused delivery is an outcome like the others: the thread of the queued
+  call gets it as its result and is made ready. The IPC component, for a
+  wait of the IPC component, takes the thread out of its own queues in the
+  same transaction.
 - **The first only.** Only the first completion of a wait takes effect. A
   completion of a thread whose wait has ended, or whose pending wait has
   another generation, has no effect and no error: `complete` gives none. The
@@ -240,10 +296,13 @@ section lists no source paths; the change that adds the module writes its
   the bounds of the EL0 window
   ([the bounds of a thread](../../memory/address-space/contract.md#el0-address-layout),
   [results of a call](../../boot-platform/context/contract.md#results-of-a-call));
-  the result registers that the outcome does not use are 0. While the thread
-  is blocked, only its completer writes its saved context. Its `validate`
-  refuses only a context that was refused already when the thread entered
-  the kernel, such as one whose `PSTATE.SSBS` EL0 left set
+  the result registers that the outcome does not use are 0. In release 0.1
+  the form of every wait is six, so a completion writes `x0` to `x5` as the
+  dispatch writes them for a call that returns at once
+  ([results](../../runtime-sdk/dispatch/contract.md#results)). While the
+  thread is blocked, only its completer writes its saved context. Its
+  `validate` refuses only a context that was refused already when the thread
+  entered the kernel, such as one whose `PSTATE.SSBS` EL0 left set
   ([validation](../../boot-platform/context/contract.md#validation)): then
   the completer writes no register, and the completion still takes effect
   and makes the thread ready; the composer of its return refuses the
@@ -259,11 +318,13 @@ section lists no source paths; the change that adds the module writes its
 
 - **The object.** A notification slot holds the word, initially 0, and the
   first and last threads of the waiter queue and of the direct queue,
-  initially empty. The creation component creates notifications (planned);
-  their release is in [Revocation and release](#revocation-and-release). A
-  notification has no recipient and no closure: any thread that holds WAIT
-  on it may wait on it, and any holder of SIGNAL may signal it. A
-  notification capability carries no badge
+  initially empty. The
+  [creation](../../objects-capabilities/creation/contract.md#notifications)
+  component creates notifications; their release is in
+  [Revocation and release](#revocation-and-release). A notification has no
+  recipient and no closure: any thread that holds WAIT on it may wait on it,
+  and any holder of SIGNAL may signal it. A notification capability carries
+  no badge
   ([rights](../../objects-capabilities/capabilities/contract.md#rights)).
 - **Signal.** `signal(target, bits)` takes a handle of the caller, which it
   looks up for a notification with SIGNAL, or, for the signals of the
@@ -341,15 +402,16 @@ section lists no source paths; the change that adds the module writes its
   passed returns `Timeout` at once: it consumes no pending state, reserves
   nothing and begins no wait. For a call and a receive the IPC component
   states the same ([calls and receives](../ipc/contract.md#calls-and-receives)).
-- **The deadline table.** The deadline table holds every pending wait with
-  a deadline, linked through the `deadlines` field of the records, in the
+- **The deadline table.** The deadline table holds every pending wait with a
+  deadline, linked through the `deadlines` field of the records, in the
   order of the deadline and then of the joining. A wait that blocks with a
   deadline joins it after every wait whose deadline is not later, by a walk
-  from its first wait of at most its length; a completion or a kill takes
-  the wait out of it. `first_deadline` gives the first wait of the table,
-  with its thread, its deadline and its kind, or none. After the expiry,
-  its deadline is the external deadline that `dispatch` passes to
-  `scheduler::choose`
+  of at most its length; that place is one, whichever end of the table the
+  walk starts from, and this page fixes no direction. A completion or a kill
+  takes the wait out of it. `first_deadline` gives the first wait of the
+  table, with its thread, its generation, with which the composer completes
+  it, its deadline and its kind, or none. After the expiry, its deadline is
+  the external deadline that `dispatch` passes to `scheduler::choose`
   ([selection](../../scheduling/scheduler/contract.md#selection-and-time-slices)).
 - **Sleep.** `sleep(deadline, now)` is a wait on no object, and its
   deadline is the time to wake. When that time is not later than `now`, 0
@@ -386,16 +448,21 @@ section lists no source paths; the change that adds the module writes its
   `NotReceiver` ([bound thread](../ipc/contract.md#bound-thread)); no other
   position registers the same object (`DuplicateSource`); and the position
   holds no registration (`PositionOccupied`). `wait_set_add` then writes the
-  registration. A registration is kept in the thread alone: it is not linked
-  to its source while the thread does not wait on its wait set, and it stays
-  across waits until it is removed or reported removed.
+  registration; it also refuses a position beyond the limit itself
+  (`InvalidPosition`), which no composer passes after `check_source`. A
+  registration is kept in the thread alone: it is not linked to its source
+  while the thread does not wait on its wait set, and it stays across waits
+  until it is removed or reported removed.
 - **Remove.** The operation `wait_set_remove(position)` checks the position
   (`InvalidPosition`) and that it holds a registration (`PositionEmpty`),
   and clears it.
 - **Wait.** The operation `wait_set_wait(deadline)` takes, from `dispatch`,
   for each endpoint that `sources` gives, whether a call is queued on it,
-  which `ipc::has_call` gives, and checks that the wait set holds a
-  registration (`EmptyWaitSet`). Then:
+  which `ipc::has_call` gives. `sources` gives the registered endpoints that
+  are live; it gives none at a position whose endpoint has been released,
+  and the entry reads no answer there, since its own lookup finds that
+  position removed. The entry checks that the wait set holds a registration
+  (`EmptyWaitSet`). Then:
   1. when the deadline has passed, the result is `Timeout` at once, and the
      registrations stay as they are;
   2. otherwise, for each position that holds a registration, in the order
@@ -517,7 +584,8 @@ section lists no source paths; the change that adds the module writes its
   after the write-back of the revocation mark and without a preemption
   point, walks the slots of the thread pool in their order and, for each
   thread with a pending wait, calls `revoked(thread, target)`, which gives
-  the first entry of the wait, in the order of its entries and then of the
+  the generation of the wait, with which the composer completes it, the
+  first entry of the wait, in the order of its entries and then of the
   positions of its registrations, that lies in the subtree of the
   revocation, and for a wait set the set of the positions whose entries lie
   in it, or none. An entry lies in the subtree when the entry reference of
@@ -622,12 +690,16 @@ section lists no source paths; the change that adds the module writes its
   ([release and peer closure](../ipc/contract.md#release-and-peer-closure));
   `drain` then completes the bound thread that `ipc::drain_step` gives with
   `drained` when it waits on its wait set with that endpoint registered, in
-  the same way. Every call on the endpoint began before that wait, since a
-  call queued during it would have completed it and one queued before it
-  would have made it return at once, so this is the order of registration.
-  The calls of `drain` for one object are at most the thread capacity; how
-  many objects one step of the destruction releases is the lifecycle
-  contract's (planned).
+  the same way. The process of the bound thread may have been reaped before,
+  which leaves the binding stale
+  ([endpoint queues](../ipc/contract.md#endpoint-queues)): a thread that is
+  not live has no wait on the endpoint, so `drain` gives none for it. Every
+  call on the endpoint began before that wait, since a call queued during it
+  would have completed it and one queued before it would have made it return
+  at once, so this is the order of registration. The calls of `drain` for
+  one object are at most the thread capacity; how many objects one step of
+  the destruction releases is the
+  [lifecycle contract](../../objects-capabilities/lifecycle/contract.md#destruction)'s.
 - **The word.** The release clears the word of a notification with its
   slot; a later lookup of a capability to it fails (`StaleReference`), so a
   released notification has no closed state.
@@ -641,10 +713,10 @@ section lists no source paths; the change that adds the module writes its
 | Error | Rule broken | Entries | Place in the order of errors |
 | --- | --- | --- | --- |
 | `InvalidBits` | Bits of 0 | `signal` | The form of the register arguments |
-| `InvalidPosition` | A position not below `WAIT_SET_SOURCES` | `check_source`, `wait_set_remove` | The form of the register arguments |
+| `InvalidPosition` | A position not below `WAIT_SET_SOURCES` | `check_source`, `wait_set_add`, `wait_set_remove` | The form of the register arguments |
 | The errors of `lookup` of the capabilities component, from `InvalidHandle` to `TransferPending` | The checks of a [lookup](../../objects-capabilities/capabilities/contract.md#lookup) of a notification with SIGNAL or WAIT, or of an endpoint with RECEIVE | `signal` with a handle, `wait`, `check_source` | The places that that contract gives: handle resolution, rights and the state of the entry |
-| `WrongPool` of the objects component | A reference of another pool than its kind's | Every entry that takes a reference | Handle resolution: the type |
-| `StaleReference` of the objects component | A reference that is not live | Every entry that takes a reference | Handle resolution: the liveness of the object |
+| `WrongPool` of the objects component | A reference of another pool than its kind's | Every entry that resolves a reference that its composer passes | Handle resolution: the type |
+| `StaleReference` of the objects component | A reference that is not live | Every entry that resolves a reference that its composer passes, but not `drain` for the bound thread of an endpoint, for which it gives none | Handle resolution: the liveness of the object |
 | `NotReceiver` of the IPC component | A registration of an endpoint by a thread other than its bound thread, which `ipc::check_receiver` refuses | The operation `wait_set_add`, which `dispatch` composes | Object state, before `DuplicateSource` |
 | `DuplicateSource` | Another position registers the same object | `wait_set_add` | Object state |
 | `PositionOccupied` | The position holds a registration | `wait_set_add` | Object state |
@@ -653,16 +725,20 @@ section lists no source paths; the change that adds the module writes its
 | `GenerationExhausted` | A wait that would block while the generation of the thread is $2^{64} - 1$ | `wait`, `sleep`, `wait_set_wait`, `begin` | Object state, after the other errors of the operation |
 | `InvalidState` | A call that no composer makes: `begin` of a thread with a pending wait or a pause, or with a deadline that has passed; `deliver` of a thread without a pending call | `begin`, `deliver` | Object state |
 
-- **Order.** Each entry checks in the order that its rule section states
-  and returns the first error. The places of the last column are those of
-  the order of errors of the
+- **Order.** Each entry checks in the order that its rule section states and
+  returns the first error. The places of the last column are those of the
+  order of errors of the
   [security model](../../../security.md#internal-choices): the operation
   number and version, which the dispatch of the ABI checks; the form of the
   register arguments; handle resolution; rights; object state; the caller's
-  quota; shared capacity. For `wait_set_add` the order is the position, the
-  lookup with its rights and the state of the entry, `NotReceiver` for an
-  endpoint, `DuplicateSource` and `PositionOccupied`. No error of this
-  page is one of the caller's quota or of shared capacity.
+  quota; shared capacity. Every argument of the operations of this page is
+  in a register, so the bits and the position are checked for their form
+  before handle resolution, by the rule of the place of an argument of the
+  [dispatch contract](../../runtime-sdk/dispatch/contract.md#order-of-errors).
+  For `wait_set_add` the order is the position, the lookup with its rights
+  and the state of the entry, `NotReceiver` for an endpoint,
+  `DuplicateSource` and `PositionOccupied`. No error of this page is one of
+  the caller's quota or of shared capacity.
 - **No change on failure.** No error changes state: an entry of this page
   that returns an error leaves every field of the kernel state as it was,
   the copies in the write set included, and writes no counter; a composing
@@ -675,18 +751,24 @@ section lists no source paths; the change that adds the module writes its
   [observable outputs](../../../security.md#observable-outputs) of the
   security model.
 - **Outcomes are not errors.** `Timeout`, `PeerClosed`, `Revoked` and
-  `Cancelled` are outcomes of a wait, and a removed source is a fixed
-  reason of a report: an operation that gives one has succeeded in the sense
-  of this rule and writes its outcome into the result registers, also when
-  it returns at once, except `Cancelled`, whose thread never runs again and
-  gets no result ([shared conventions](../../README.md#shared-conventions)).
-- **Totality.** `InvalidState` and the errors of references answer calls
-  that no composer makes: the composers pass live references and call
-  `begin` and `deliver` only after their own checks. `complete`,
-  `source_ready`, `drain`, `unpause` and `cancel` have no error beyond the
-  resolution of their references: a wait that is not pending, a bound thread
-  that does not wait on its wait set, a queue that is empty and a pause that
-  names another entry are their result none.
+  `Cancelled` are outcomes of a wait, so is the error of a refused delivery
+  for the queued call that it ends, and a removed source is a fixed reason
+  of a report: an operation that gives one has succeeded in the sense of
+  this rule, and its outcome is written into the result registers, by the
+  completer of the wait or, when the operation returns at once, by the
+  dispatch, except `Cancelled`, whose thread never runs again and gets no
+  result ([shared conventions](../../README.md#shared-conventions)).
+- **Totality.** `InvalidState`, `InvalidPosition` of `wait_set_add` and the
+  errors of references answer calls that no composer makes: the composers
+  pass live references, but for the bound thread of an endpoint that they
+  drain, and call `begin` and `deliver` only after their own checks.
+  `complete`, `source_ready`, `drain`, `revoked`, `unpause` and `cancel`
+  have no error beyond the resolution of their references: a wait that is
+  not pending or none of whose entries lies in the subtree, a bound thread
+  that is not live or does not wait on its wait set, a queue that is empty
+  and a pause that names another entry are their result none. `sources` and
+  `first_deadline` take no reference but the caller's and have no error: a
+  position without a live endpoint and an empty table are their result none.
 - **Names.** The names are those of this contract; the numeric values of
   the errors and outcomes that reach EL0 belong to the ABI inventory.
 
@@ -713,7 +795,7 @@ to this page. Here:
 | `waits::Capability(_)` | Not kept as a wrapper: the errors of `lookup` are returned as they are |
 | `waits::Notification(_)` | Not kept as a wrapper: the notifications are this page's |
 | `waits::Ipc(_)` | Not kept as a wrapper: the errors of calls, receives and replies are the IPC component's |
-| `waits::Join(_)` | Moved to the lifecycle component: joins |
+| `waits::Join(_)` | Not applicable in release 0.1: joins belong to a later release |
 | `waits::Execution(_)` | Moved: the block of a thread is `scheduler::block`, its completion is this page's, and its saved context and its return are the context and address-space components' |
 | `waits::Scheduler(_)` | Moved to the scheduler: the composers return the errors of its entries as they are |
 | `waits::ParallelBudget(_)` | Not applicable in release 0.1: budgets across CPUs belong to the multicore components |
@@ -724,7 +806,7 @@ to this page. Here:
 | `waits::QuotaExceeded` | As `notifications::QuotaExceeded` |
 | `waits::TokenExhausted` | As `notifications::TokenExhausted`: `GenerationExhausted` |
 | `waits::ClockReversed` | As `notifications::ClockReversed` |
-| `waits::Deadlock` | Moved to the IPC component for its part between calls: a call to oneself and a call that closes a cycle of calls are refused there ([calls to oneself and cycles](../ipc/contract.md#calls-to-oneself-and-cycles)); a join forms no edge of that check, and joins are the lifecycle component's |
+| `waits::Deadlock` | Moved to the IPC component for its part between calls: a call to oneself and a call that closes a cycle of calls are refused there ([calls to oneself and cycles](../ipc/contract.md#calls-to-oneself-and-cycles)); a join forms no edge of that check, and joins belong to a later release |
 | `WaitInProgress`, moved from the objects contract | Not applicable: a thread begins a wait only by its own call while it runs, so a blocked thread begins none, and there is no take of a result |
 | `StaleWait`, moved from the objects contract | Rewritten as a rule, not an error: a completion whose generation is not that of the pending wait has no effect |
 | `AlreadyCompleted`, moved from the objects contract | Rewritten as a rule, not an error: a completion of a wait that has ended has no effect; only the first completion takes effect |
@@ -749,38 +831,44 @@ expiry, revocation and release have no fault-injection point.
 | Entry | Checks before the first write | Write set of this page |
 | --- | --- | --- |
 | `signal` | The bits; the lookup of the handle, or the resolution of the reference | At most 11: the notification slot; with a completion, the slot of the completed thread, its neighbours in the queues of the notification, which are the notification slot and at most 3 thread slots for a direct waiter and its successor for a wait-set waiter, at most 2 neighbours in the queue of each other notification source of a wait-set waiter, and at most 2 in the deadline table |
-| `wait` | The lookup; the deadline, the word and, for a wait that blocks, the generation | 2 when it returns at once with the bits: the notification slot and the caller's slot with its result; 1 for a `Timeout` at once; at most 6 when it blocks: the caller's slot, the notification slot, the last threads of the waiter queue and of the direct queue, and the neighbours of the caller in the deadline table |
-| `sleep` | The deadline and, for a sleep that blocks, the generation | 1 when it returns at once; at most 3 when it blocks: the caller's slot and its neighbours in the deadline table |
+| `wait` | The lookup; the deadline, the word and, for a wait that blocks, the generation | 1 when it returns at once with the bits: the notification slot; nothing for a `Timeout` at once; at most 6 when it blocks: the caller's slot, the notification slot, the last threads of the waiter queue and of the direct queue, and the neighbours of the caller in the deadline table |
+| `sleep` | The deadline and, for a sleep that blocks, the generation | Nothing when it returns at once; at most 3 when it blocks: the caller's slot and its neighbours in the deadline table |
 | `check_source` | The position; the lookup | Nothing: a read entry |
-| `wait_set_add` | No other position with the same object; the position free | 1: the caller's slot, with its result |
-| `wait_set_remove` | The position; a registration at it | 1: the caller's slot, with its result |
+| `wait_set_add` | The position; no other position with the same object; the position free | 1: the caller's slot |
+| `wait_set_remove` | The position; a registration at it | 1: the caller's slot |
 | `sources` | None | Nothing: a read entry |
-| `wait_set_wait` | A registration; the deadline; the lookup of each registration and the readiness of its source; for a wait that blocks, the generation | 1 when it returns at once: the caller's slot, with its result and the cleared registrations; at most 11 when it blocks: the caller's slot, for each notification source its slot and the last thread of its waiter queue, and the neighbours of the caller in the deadline table |
+| `wait_set_wait` | A registration; the deadline; the lookup of each registration and the readiness of its source; for a wait that blocks, the generation | 1 when it returns at once with a removed source: the caller's slot, with the cleared registrations; nothing when it returns at once without one; at most 11 when it blocks: the caller's slot, for each notification source its slot and the last thread of its waiter queue, and the neighbours of the caller in the deadline table |
 | `begin` | The reference; no pending wait and no pause; the deadline not passed; the generation | At most 3: the slot of the thread and its neighbours in the deadline table |
 | `deliver` | The reference; a pending call | 1: the slot of the caller |
 | `complete` | The reference; the wait pending with the generation; for a wait set, the words of its notification sources | At most 11 for a wait set: the slot of the thread, at most 2 neighbours for each notification source and 2 in the deadline table; at most 7 for a wait on a notification: the slot, at most 4 neighbours in its two queues, the notification slot among them, and 2 in the deadline table; at most 3 for a sleep and for a wait of the IPC component |
 | `first_deadline` | None | Nothing: a read entry |
 | `source_ready` | The reference of the bound thread; its wait set with the endpoint registered | At most 9: the slot of the bound thread, at most 2 neighbours for each of its at most 3 notification sources and 2 in the deadline table |
-| `drain` | The reference of the object, or of the bound thread; the first thread of the waiter queue, or the wait of the bound thread | At most 11, as `complete` |
+| `drain` | The reference of the notification, or of the bound thread, none for one that is not live; the first thread of the waiter queue, or the wait of the bound thread | At most 11, as `complete` |
 | `revoked` | The reference of the thread | Nothing: a read entry |
 | `unpause` | The reference; the pause naming the entry | 1: the slot of the thread |
 | `cancel` | The reference | At most 11, as `complete`; 1 for a paused thread; nothing for a wait of the IPC component |
 
 - `check_source`, `sources`, `first_deadline` and `revoked` write nothing;
   the other entries cannot fail after their checks.
+- The results of a call that returns at once are in no write set of this
+  page: the entry gives them, and the dispatch writes them into the saved
+  context of the caller after the write-back
+  ([results](../../runtime-sdk/dispatch/contract.md#results)). Those of a
+  wait that blocked are the completer's, in the thread slot of its write
+  set ([Wait records](#wait-records)).
 - Reads that decide the effect of an entry, not whether it fails, cannot
   fail: the deadline and the word of a `wait`; the lookups of the
   registrations of `wait_set_wait`, whose failure removes a position; the
   words that a report reads; and the walk of the deadline table to the
   place of a wait.
-- The composed write sets stay within $W$: a signal with its completion,
-  `scheduler::enqueue`, 2 more items, and the caller's slot, at most 14; a
-  wait, a sleep or a wait set that blocks with `scheduler::block` and
-  `ledger::charge`, 3 more items, at most 9, 6 and 14; `source_ready` and
-  `drain` with `scheduler::enqueue`, at most 11 and 13; an expiry of a wait
-  of this page with `scheduler::enqueue`, at most 13. The IPC component
-  counts its composed write sets with the items of `begin`, `deliver`,
-  `complete` and `source_ready`.
+- The composed write sets stay within $W$: a signal with its completion and
+  `scheduler::enqueue`, 2 more items, at most 13; a wait, a sleep or a wait
+  set that blocks with `scheduler::block` and `ledger::charge`, 3 more
+  items, at most 9, 6 and 14; `source_ready` and `drain` with
+  `scheduler::enqueue`, at most 11 and 13; an expiry of a wait of this page
+  with `scheduler::enqueue`, at most 13. The IPC component counts its
+  composed write sets with the items of `begin`, `deliver`, `complete` and
+  `source_ready`.
 - The settlements of a pending revocation keep within $k$ = 15 items, and
   the end of the pauses within 9 items of a step of the revocation
   ([Revocation and release](#revocation-and-release)).
@@ -800,7 +888,7 @@ expiry, revocation and release have no fault-injection point.
 - `check_source` makes one lookup; `wait_set_add` compares the object with
   at most `WAIT_SET_SOURCES` - 1 registrations and writes 1 item;
   `wait_set_remove` writes 1 item; `sources` reads `WAIT_SET_SOURCES`
-  registrations.
+  registrations and resolves the reference of each endpoint among them.
 - `wait_set_wait` makes at most `WAIT_SET_SOURCES` lookups and reads at
   most `WAIT_SET_SOURCES` words, and, when it blocks, joins at most
   `WAIT_SET_SOURCES` queues and walks the deadline table, at most the
@@ -898,24 +986,27 @@ expiry, revocation and release have no fault-injection point.
   the multicore interleaving of [ND-03](../../../security.md#nd-03); for
   each such order, the rules of this page fix the result.
 
-The component leaves no other choice open.
+The component leaves no other choice open, and its
+[specification](specification.md) leaves none either.
 
 ## State fields
 
 | Field | Class | Lock or owner | Linearization point | Publication |
 | --- | --- | --- | --- | --- |
-| The `kind`, `source`, `entries`, `generation`, `deadline`, `form` and `pause` of the wait record of each thread, in its thread slot | Per-thread | The CPU that runs the thread, which begins its wait; while it is blocked, the object that it waits on, whose completer writes the record, and for a wait set the sources of its registrations, for a sleep the deadline table; while it is paused, the token of the table of its process, which the steps of the revocation hold | The write-back of the write set that changes it, under the token of its owner; the write of a completion is the linearization point of the single result of the wait | At a handover: by the release of the token of the object whose completion or the end of whose pause makes the thread ready, before the thread goes to the run queue of its CPU or, on another CPU, through the pending queue of that CPU |
+| The `kind`, `source`, `entries`, `generation`, `deadline`, `form` and `pause` of the wait record of each thread, in the table of records by its slot number | Per-thread | The CPU that runs the thread, which begins its wait; while it is blocked, the object that it waits on, whose completer writes the record, and for a wait set the sources of its registrations, for a sleep the deadline table; while it is paused, the token of the table of its process, which the steps of the revocation hold | The write-back of the write set that changes it, under the token of its owner; the write of a completion is the linearization point of the single result of the wait | At a handover: by the release of the token of the object whose completion or the end of whose pause makes the thread ready, before the thread goes to the run queue of its CPU or, on another CPU, through the pending queue of that CPU |
 | The registrations of each thread, in its thread slot, without their links | Per-thread | The CPU that runs the thread, which adds, removes and checks them; while the thread waits on its wait set, the sources of its registrations, whose completer clears a removed one | The write-back of the write set that changes them | As the wait record |
 | The `queue` and `direct` links of each wait record and the links of each registration in the waiter queue of its source | Shared | The token of the notification of the queue, or of the endpoint of a call queue, whose links the IPC component writes; with one CPU, the executing CPU | The release of the token after the write-back of the write set that changes them | Under the token, by the release of the lock that provides it once CPUs share it |
 | The `deadlines` links of each wait record, and the first and last waits of the deadline table | Shared | The token of the deadline table; with one CPU, the executing CPU | The release of the token after the write-back | Under the token |
 | The word, the waiter queue and the direct queue of each notification, in its slot | Shared | The token of the notification slot | The release of the token after the write-back | Under the token |
+| The copies of the wait records and of the deadline table for the write set in progress, with the results of its completion | Per-CPU | Its CPU, which lends them by `&mut` with its write-set buffer to the entry that runs | The write of the entry, on its CPU | `none`: its single owner never changes |
 
-The deadline table is a field of the kernel root, so this page adds no
-allocation to the storage carved at boot. With one CPU it holds the waits
-of that CPU; how the waits of several CPUs divide among their timers, and
-the tokens and locks of the shared fields, belong to the multicore
-components (planned). The slots of the thread and notification pools, their
-states and generations are fields of the
+The table of wait records and the deadline table are one value of a fixed
+size, so this page adds no allocation to the storage carved at boot. With
+one CPU the deadline table holds the waits of that CPU; how the waits of
+several CPUs divide among their timers, and the tokens and locks of the
+shared fields, belong to the multicore components (planned). The slots of
+the thread and notification pools, their states and generations are fields
+of the
 [objects](../../objects-capabilities/objects/contract.md#state-fields)
 component; the saved context of a thread is the
 [context](../../boot-platform/context/contract.md#state-fields)
@@ -928,17 +1019,20 @@ here.
 
 ## Testing obligations
 
-- The host tests of the module `waits` (planned) replay every vector of
-  [Legacy test vectors](#legacy-test-vectors) whose entry is on this page,
-  with its expected output, and the vectors `objects-8`, for its case of a
-  wait, `objects-9` and `objects-12` of the
+- The host tests of the module `waits` are to replay every vector of the
+  vector file that [Legacy test vectors](#legacy-test-vectors) names, with
+  its expected output, and write their results for the comparison with the
+  specification
+  ([host results](../../../formal-verification.md#host-results)). They drive
+  the entries of the IPC component, which compose those of this page, where
+  a row names them, and an expiry, a kill, a release and a step of a
+  revocation through the entries of both components in the order in which
+  their composers would call them. The file also holds the vectors
+  `objects-8`, for its case of a wait, `objects-9` and `objects-12` of the
   [objects contract](../../objects-capabilities/objects/contract.md#legacy-test-vectors),
-  whose rules are on this page, and write their results for the comparison
-  with the specification
-  ([host results](../../../formal-verification.md#host-results)); the
-  cases whose entries belong to the IPC, budget-ledger, scheduler or
-  lifecycle components are replayed by the tests of those components with
-  the entries of this page.
+  whose rules are on this page. The parts of a row that belong to the
+  dispatch, scheduler, address-space or lifecycle components are replayed by
+  the tests of those components.
 - Time: every test passes its times; no test reads a counter, depends on
   the speed of the host or uses a fixed instruction count
   ([determinism and time](../../../conventions/testing.md#determinism-and-time)).
@@ -973,8 +1067,10 @@ here.
   a kill during a pause; and an operation that fails after the settlements
   of its transition keeps them.
 - Release: the drain of a notification with direct and wait-set waiters in
-  mixed order completes them in the order of the waiter queue; a release at
-  the last capability finds no waiter.
+  mixed order completes them in the order of the waiter queue; the release of
+  an endpoint whose bound thread waits on its wait set with it registered
+  completes that wait and reports its position removed; a release at the last
+  capability finds no waiter.
 - Generations: a wait that blocks with the generation $2^{64} - 1$, and the
   next wait that would block refused while one that returns at once
   succeeds.
@@ -997,26 +1093,52 @@ here.
 ## Open obligations
 
 The module `waits` has no `unsafe` code, no assembly and no MMIO, and its
-entries are to be covered by its targets. An entry that a later contract
-adds to this component beyond the entries of this page is an open
-obligation of the contract that adds it, carried by the proof of object
-lifetimes, waits and sequential composition, by release 0.2. The entries
-use the write-set buffer that the adapter of the objects component lends,
-a row of the
-[open obligations of the objects contract](../../objects-capabilities/objects/contract.md#open-obligations),
-and the deadline table is in the kernel root; the code of this page adds no
-obligation, so the table has no row.
+entries are those that the [specification](specification.md) of the
+component covers and the planned target `waits` of its
+[proof path](proof.md) is to prove, so they have no rows of their own: the
+rows of the two paths of the module cover them and the functions that they
+reach until the refinement proof of the target proves them. The functions
+that no entry reaches have rows of their own. The refinement proof of the
+target `waits` is to carry `Completion::write`, the part of a completion
+that writes the results into the saved context, with a root that its
+registration adds ([proof path](proof.md#waits)). That of the target `ipc`
+is to carry those that the entries of the module `ipc` alone reach, and to
+[prove them itself](../ipc/proof.md#unclosed-dependencies): the reads of a
+wait and of its queue links, and the write-back and the drop of the copies,
+since a receive writes back the end of each queued call whose delivery is
+refused. The two constructors are the composition's.
+`WaitCopies::set_queue` has no row, since `begin` reaches it. An entry that
+a later contract adds to this component beyond the entries of this page is
+an open obligation of the contract that adds it, carried by the proof of
+object lifetimes, waits and sequential composition, by release 0.2. The
+write-set buffer that the entries use is lent by the first composer of a
+write entry ([extractability](#extractability)).
 
 | Obligation | Kind | Verified state | Carrier | Stage |
 | --- | --- | --- | --- | --- |
+| `kernel/src/waits.rs` | `code` | - | The refinement proof of the target waits | `0.1` |
+| `kernel/src/waits` | `code` | - | The refinement proof of the target waits | `0.1` |
+| `kernel/src/waits/copies.rs#Waits::new` | `code` | - | The proof of object lifetimes, waits and sequential composition | `0.2` |
+| `kernel/src/waits/copies.rs#WaitCopies::new` | `code` | - | The proof of object lifetimes, waits and sequential composition | `0.2` |
+| `kernel/src/waits/copies.rs#Waits::waiting` | `code` | - | The refinement proof of the target ipc | `0.1` |
+| `kernel/src/waits/copies.rs#Waits::queue` | `code` | - | The refinement proof of the target ipc | `0.1` |
+| `kernel/src/waits/copies.rs#WaitCopies::commit` | `code` | - | The refinement proof of the target ipc | `0.1` |
+| `kernel/src/waits/copies.rs#WaitCopies::discard` | `code` | - | The refinement proof of the target ipc | `0.1` |
+| `kernel/src/waits/copies.rs#write_back` | `code` | - | The refinement proof of the target ipc | `0.1` |
+| `kernel/src/waits/copies.rs#forget` | `code` | - | The refinement proof of the target ipc | `0.1` |
+| `kernel/src/waits/records.rs#Completion::write` | `code` | - | The refinement proof of the target waits | `0.1` |
 
 ## Legacy test vectors
 
 The vectors are host tests of the prototype tree at
 `prototype@ec8305c618a8f4e84e0707fa56beac5673f4675e`, 93 in all. Their
 expected outputs are those that the test bodies assert, written in the
-rules of this page. The vectors are not yet in a file of the repository,
-so the section holds no `vectors` block.
+rules of this page. The vector file is the one that the block below names;
+the replay is named once the host tests write their results.
+
+```vectors
+vectors = "verification/vectors/ipc-waits/waits.vectors"
+```
 
 | File | Vectors |
 | --- | ---: |
@@ -1042,8 +1164,9 @@ so the section holds no `vectors` block.
 - The 25 tests of `src/waits` and the 27 of `src/notifications` are frozen
   here, among them the tests whose assertions are mostly about calls,
   transfers, loans or joins: their rows name the entries of the IPC,
-  capabilities, budget-ledger and lifecycle components that replay them.
-  The other files of these directories hold no test.
+  capabilities, budget-ledger and lifecycle components that take part in
+  them, and joins belong to a later release. The other files of these
+  directories hold no test.
 - The 41 tests of the other files are the tests of the prototype's wait
   records in its object pool, of the waits of its execution manager, of its
   ABI of notifications and waits and of its bounded model of waits. The
@@ -1054,11 +1177,14 @@ so the section holds no `vectors` block.
   between the parts and in place of each underscore, and the position of the
   test among the tests of its file, from 1.
 
-A vector of this page is one test function. The vector file is to hold one
-line for each case of a vector through an entry of this page, with the id
+A vector of this page is one test function. The vector file holds one line
+for each case of a vector through an entry of this page or of the IPC
+component, a step of the test or a value that its row asserts, with the id
 `<vector>.<n>`, `n` counting those cases from 1 in the order of the test; a
 case that its row marks not applicable has no line, and a vector whose
-Entry column names no entry of this page has none.
+Entry column names no entry of either component has none. The file holds in
+the same way the cases of `objects-8`, `objects-9` and `objects-12` whose
+rules are on this page ([vectors of other pages](#vectors-of-other-pages)).
 
 **Notation.** Times, bits and generations are decimal, or hexadecimal with
 `0x`. Threads are named by letters, notifications N and endpoints E, with
@@ -1086,15 +1212,15 @@ wait completes with" gives the outcome that the completion writes.
 - **Waits fixture**, for `src/waits/tests/` (`src/waits/tests.rs`, lines 8
   to 57): four processes, each with its thread T0 to T3; for each $i$, a
   notification N$i$ with a capability with SIGNAL and WAIT in the table of
-  the process of T$i$, and an endpoint E$i$ that binds T$i$ as its
-  bound thread, with a capability with RECEIVE in that table, both owned by
-  that process. T$i$ holds a capability with SEND to E$(i+1 \bmod 4)$, with
-  the badge 9, so that "T$i$ calls" is a call to E$(i+1 \bmod 4)$ with the
-  words 13 and 17; "T$i$ joins" is a join of T$(i+1 \bmod 4)$ of the
-  lifecycle component. The prototype's registry of waits, with its
-  records, its principals, its wait ceiling of 1 for each process, its
-  control class of the process of T3, its control reserve and its exit
-  records, does not apply.
+  the process of T$i$, and an endpoint E$i$ that binds T$i$ as its bound
+  thread, with a capability with RECEIVE in that table, both owned by that
+  process. T$i$ holds a capability with SEND to E$(i+1 \bmod 4)$, with the
+  badge 9, so that "T$i$ calls" is a call to E$(i+1 \bmod 4)$ with the words
+  13 and 17; "T$i$ joins" is a join of T$(i+1 \bmod 4)$, an operation of a
+  later release. The prototype's registry of waits, with its records, its
+  principals, its wait ceiling of 1 for each process, its control class of
+  the process of T3, its control reserve and its exit records, does not
+  apply.
 - **Budget fixture**, for `budgets.rs`: the budget fixture of the
   [budget-ledger contract](../../scheduling/budget-ledger/contract.md#legacy-test-vectors),
   `period=100 caps=20/50/20 margin=10 epoch=0` with the time slice 10; T0
@@ -1139,8 +1265,8 @@ generation rule.
 
 **Behaviour changes.** These rules differ from the prototype:
 
-- Every thread has its wait record in its thread slot, with a generation of
-  its own: the prototype's common registry of waits, its global sequence of
+- Every thread has a wait record of its own, with a generation of its
+  own: the prototype's common registry of waits, its global sequence of
   identities, its records, principals, ceilings, control reserve, admission
   of processes and exit records do not apply, and neither do its
   `Registry` configurations and their counts.
@@ -1170,9 +1296,9 @@ generation rule.
   before that commit, do not apply as written.
 - A pending revocation settles the waits through its subtree as revoked and
   pauses their threads, where the prototype cancelled them.
-- A process has one thread, so the prototype's sibling threads do not
-  exist; joins and exits belong to the lifecycle component, and only calls
-  form the cycles that the IPC component refuses.
+- A process has one thread, so the prototype's sibling threads do not exist;
+  exits belong to the lifecycle component and joins to a later release, and
+  only calls form the cycles that the IPC component refuses.
 - No counter of completions, wake-ups or references is kept.
 - The bound thread of an endpoint and the refusal of a call to oneself
   and of a cycle of calls are rules of the IPC component that keep the
@@ -1184,10 +1310,10 @@ generation rule.
 
 | Vector | Line | Test | Expected output | Entry |
 | --- | ---: | --- | --- | --- |
-| `waits-admission-1` | 3 | `sibling_quota_covers_all_wait_families_and_retained_completions` | Not applicable: the test asserts the prototype's wait ceiling, which the threads of one process shared and which completed waits held until their results were taken (`QuotaExceeded`), and its refused release of the admission of a process (`InvalidState`); a process has one thread, every thread has its wait record, no ceiling or admission exists and a result is written at the completion. Its joins, closures and reaps are the lifecycle component's | None |
-| `waits-admission-2` | 54 | `mixed_ordinary_saturation_preserves_every_control_wait_family` | T0 waits on N0 at 1 and T1 calls at 2, and both block. T2 then waits on N2 at 3 and blocks, where the prototype's two ordinary records were taken (`Capacity`); so do T2's call and its receive on E2 in their own cases, and every wait of T3. No class of waits exists: the prototype's control record of the process of T3 and its counts of records do not apply | `wait`; the IPC component's `call` and `receive` |
+| `waits-admission-1` | 3 | `sibling_quota_covers_all_wait_families_and_retained_completions` | Not applicable: the test asserts the prototype's wait ceiling, which the threads of one process shared and which completed waits held until their results were taken (`QuotaExceeded`), and its refused release of the admission of a process (`InvalidState`); a process has one thread, every thread has its wait record, no ceiling or admission exists and a result is written at the completion. Its joins belong to a later release, and its closures and reaps are the lifecycle component's | None |
+| `waits-admission-2` | 54 | `mixed_ordinary_saturation_preserves_every_control_wait_family` | T0 waits on N0 at 1 and T1 calls at 2, and both block. T2 then waits on N2 at 3 and blocks, where the prototype's two ordinary records were taken (`Capacity`); so do T2's call in its own case and every wait of T3. T2's receive on E2 at 3, in its own case, takes T1's queued call and returns at once with `ok`, a reply handle, the badge 9 and the words 13 and 17 ([calls and receives](../ipc/contract.md#calls-and-receives)). No class of waits exists: the prototype's control record of the process of T3 and its counts of records do not apply | `wait`; the IPC component's `call` and `receive` |
 | `waits-admission-3` | 87 | `native_rejection_rolls_back_the_extra_reference_and_identity` | N1 is signalled with 4 at 1: `ok`, and its word is 4. A wait of T0 at 2 through a handle of T0's table that holds no capability is `err=NoCapability`, and through a capability of T0 to N1 without WAIT `err=PermissionDenied`; each changes nothing: the word of N1 stays 4, and T0's record keeps the kind none and its generation. The prototype's refusal of a thread that was not the recipient of N1 is the lookup of the handle here | `signal`, `wait` |
-| `waits-admission-4` | 126 | `cross_family_dependencies_reject_cycles_but_ignore_completed_edges` | Its call: T0 joins T1, and T1 calls E0, whose bound thread is T0, through a capability with SEND to E0: the call blocks, queued, both while T0 waits in its join and after the join has ended. A join is no edge of the check of cycles of the IPC component, which only calls form ([calls to oneself and cycles](../ipc/contract.md#calls-to-oneself-and-cycles)), so the prototype's `Deadlock` across a join and a call does not apply; the join is the lifecycle component's | The IPC component's `call`; the lifecycle component, for the join |
+| `waits-admission-4` | 126 | `cross_family_dependencies_reject_cycles_but_ignore_completed_edges` | Its call: T0 joins T1, and T1 calls E0, whose bound thread is T0, through a capability with SEND to E0: the call blocks, queued, both while T0 waits in its join and after the join has ended. A join is no edge of the check of cycles of the IPC component, which only calls form ([calls to oneself and cycles](../ipc/contract.md#calls-to-oneself-and-cycles)), so the prototype's `Deadlock` across a join and a call does not apply; the join belongs to a later release | The IPC component's `call` |
 | `waits-admission-5` | 145 | `registry_identity_exhaustion_and_foreign_cancellation_are_atomic` | T0, whose next wait generation is $2^{64} - 1$, waits on N0 at 1 and blocks with that generation; N0 is signalled with 1 at 2, and the wait completes with `ok bits=1`. T0's next wait on N0 at 3, with the word 0, would block and is `err=GenerationExhausted`, and changes nothing. The prototype's cancellation through the identity of another registry (`NotFound`) does not apply: a wait has no identity | `wait`, `signal` |
 
 ### `src/waits/tests/budgets.rs`
@@ -1217,11 +1343,11 @@ generation rule.
 
 | Vector | Line | Test | Expected output | Entry |
 | --- | ---: | --- | --- | --- |
-| `waits-lifecycle-1` | 3 | `late_identity_cannot_cancel_any_replacement_family` | For a wait on N0 and a sleep of T0, as its first and its second wait in each of the four orders: the first wait, with the generation $g$, blocks at 1 and completes at 2, a wait on N0 by a signal of 1 and a sleep until 2 by its expiry; T0's second wait blocks at 3 with the generation $g + 1$; `complete` of T0 with the generation $g$ at 4 has no effect and gives none, and the second wait stays pending with no result. The prototype's cancellation through an old identity (`NotFound`) does not exist; its calls, receives and joins are the IPC and lifecycle components' | `complete`, `wait`, `sleep`, `signal` |
+| `waits-lifecycle-1` | 3 | `late_identity_cannot_cancel_any_replacement_family` | For a wait on N0 and a sleep of T0, as its first and its second wait in each of the four orders: the first wait, with the generation $g$, blocks at 1 and completes at 2, a wait on N0 by a signal of 1 and a sleep until 2 by its expiry; T0's second wait blocks at 3 with the generation $g + 1$; `complete` of T0 with the generation $g$ at 4 has no effect and gives none, and the second wait stays pending with no result. The prototype's cancellation through an old identity (`NotFound`) does not exist; its calls and receives are the IPC component's, and its joins belong to a later release | `complete`, `wait`, `sleep`, `signal` |
 | `waits-lifecycle-2` | 28 | `deadline_wins_simultaneous_cancel_and_results_remain_immutable` | T0 waits on N0 at 1 with the deadline 10. At 10 T0 is killed: the expiry at the start of that transition settles the wait as `timeout`, written into T0's saved context, before the kill, whose `cancel` finds no pending wait and writes nothing; a second completion has no effect, and the outcome stays. A call and a receive with the deadline 10 settle in the same order in their own cases. The prototype's second cancellation (`InvalidState`) and its take of the result do not apply | `first_deadline`, `complete`, `cancel` |
 | `waits-lifecycle-3` | 53 | `signal_before_block_is_retained_and_later_bits_belong_to_the_next_wait` | T0 waits on N0 at 1 and blocks. N0 is signalled with 1 at 2: the wait completes with `ok bits=1`, and the word is 0. N0 is signalled with 8 at 3: the word is 8, and the result of the first wait stays `ok bits=1`. T0's next wait on N0 at 4 returns at once with `ok bits=8`. The prototype's refused cancellation of the completed wait (`InvalidState`) does not apply: there is no cancellation but the kill | `wait`, `signal` |
-| `waits-lifecycle-4` | 82 | `dead_observers_retain_capacity_until_explicit_abandon` | T0 waits on N0 at 1 and blocks; the destruction of T0's process at 2 kills T0, whose `cancel` takes it out of the queues of N0, writes no result and leaves no pending wait, in the transaction of `scheduler::remove`. No wait record outlives its thread: the prototype's record that kept its capacity after the death of its thread, its refused release of the admission (`InvalidState`) and its abandon do not apply; its calls, receives and joins are the IPC and lifecycle components' | `cancel` |
-| `waits-lifecycle-5` | 118 | `expired_join_observes_published_exit_and_closure_preserves_completion` | Not applicable here: a join, its exception to expiry first for an exit that is already published, its exit records and their release belong to the lifecycle component | The lifecycle component |
+| `waits-lifecycle-4` | 82 | `dead_observers_retain_capacity_until_explicit_abandon` | T0 waits on N0 at 1 and blocks; the destruction of T0's process at 2 kills T0, whose `cancel` takes it out of the queues of N0, writes no result and leaves no pending wait, in the transaction of `scheduler::remove`. No wait record outlives its thread: the prototype's record that kept its capacity after the death of its thread, its refused release of the admission (`InvalidState`) and its abandon do not apply; its calls and receives are the IPC component's, and its joins belong to a later release | `cancel` |
+| `waits-lifecycle-5` | 118 | `expired_join_observes_published_exit_and_closure_preserves_completion` | Not applicable here: a join, its exception to expiry first for an exit that is already published, its exit records and their release belong to the lifecycle component of a later release | None |
 | `waits-lifecycle-6` | 158 | `reply_timeout_preserves_outer_clock_and_rejects_older_events` | T0 calls at 1 with the deadline 10 and T1 receives on E1 at 2. At 10 the expiry settles T0's call as `timeout` before T1's reply in that transition, which then fails with `err=ReplyGone` of the IPC component and changes nothing ([replies](../ipc/contract.md#replies)). The second case, a closure of E1 while T1 lives, does not apply: E1 is released only with its last capability or with its owner, the process of T1, whose destruction kills T1. The prototype's refusals of times before 10 (`ClockReversed`) do not apply | `first_deadline`; the IPC component's `call`, `receive`, `reply` and `ipc::settle`, with `complete` |
 | `waits-lifecycle-7` | 233 | `rejected_reply_authority_does_not_advance_outer_time` | T0 calls at 1 with the deadline 10, and T1 receives on E1 at 2, which puts a reply capability into T1's table; N2 is signalled with 1 at 3, which changes nothing of the call. A reply of T1 with the handle 0 fails its lookup, and a reply of T2 with the handle of T1's reply capability names a slot of T2's own table and fails its lookup; both change nothing, and T0 has no result. T1 replies with 3 and 4 at 4: T0's call completes with the words 3 and 4. T1's second reply, with 5 and 6, is `err=NoCapability`, since the first reply deleted the reply capability, and T0's result stays 3 and 4 | The IPC component's `reply`; `lookup` of the capabilities component; `signal` |
 
@@ -1243,7 +1369,7 @@ generation rule.
 | `waits-transfers-2` | 134 | `full_ordinary_wait_pool_rolls_back_move_while_control_wait_still_admits` | Not applicable: the test refuses a call that moves a capability because the prototype's pool of ordinary wait records was full (`Capacity`), and then admits a wait of its control class; every thread has its wait record and no class of waits exists. That a refused call leaves the source of its transfer as it was is the rule of no change on failure of the IPC component ([errors](../ipc/contract.md#errors)) | None |
 | `waits-transfers-3` | 165 | `every_precommit_terminal_path_drains_hidden_rights` | T0's capability S to T2, derived with every right from a root capability in the table of T2's process, is moved by T0's call to E1 at 0 with the deadline 20. Before the delivery, for each event in turn: the expiry at 20 gives T0 `timeout`; the kill of T0, which stands for the prototype's cancellation, the death of T0 and the teardown of the table of T0's process, ends the call; the destruction of T1's process, which owns E1 and kills T1, ends it with `peer-closed`, for both the death of the receiver and the closure of E1; and the revocation of the root by T2 settles it as `revoked`, with T0 paused until the step that removes S. No reservation exists before the delivery, so nothing is drained and T1's table stays as it was; S still resolves after the expiry and the destruction of T1's process, and not after the kill or the revocation, which remove it. After the delivery the transfer is committed, and no end of the call undoes the commit: after the expiry and the kill of T0, T1 holds the capability; the destruction of T1's process removes it with T1's table and does not return it to T0; and the revocation of the root removes it from T1's table in its steps and leaves T0's call pending, since T0 no longer waits through a capability of the subtree. The prototype's settlement of these events before a commit that followed the delivery, with T1's `PeerClosed`, does not apply | The IPC component's `call`, `receive`, `ipc::settle` and `ipc::drain_step`, with `deliver` and `complete`; `revoked`, `unpause`; `revoke` and `teardown_step` of the capabilities component |
 | `waits-transfers-4` | 242 | `revocable_scalar_wait_cancels_after_endpoint_grant_revocation` | T0 calls E1 at 0 through a capability with SEND and the badge 99, which descends from a capability G to E1 in the table of T2's process, and queues. At 1 T2 revokes the descendants of G: the transition that makes the revocation pending settles T0's call as `revoked`, written into T0's saved context, and pauses T0; the step of the revocation that removes T0's capability ends the pause and makes T0 ready, and T0 returns with `revoked`. The prototype's `Cancelled` for this settlement is `revoked` here, and its root capability with the badge in the table of T2's process is G, since a capability that enters a table without a source carries no badge and the first capability of E1 is in the table of the process of T1, which owns it | `revoked`, `complete`, `unpause`; `ipc::settle`; `revoke` of the capabilities component |
-| `waits-transfers-5` | 275 | `transfer_abi_rejects_malformed_and_forged_authority_without_reservation` | A call of T0 to E1 that transfers its capability to T2, with the version 1, a reserved word 1, a mode argument of $2^{40}$ or of 0, an endpoint handle of $2^{64} - 1$ or a source handle of $2^{64} - 1$: each fails before any write, the version at the dispatch of the ABI, then the form of the arguments, then the lookups of the handles, in the order of errors; no wait begins, nothing is reserved and every table stays as it was. The encoding of the arguments belongs to the ABI inventory | The dispatch of the ABI; the IPC component's `call`; `lookup` of the capabilities component |
+| `waits-transfers-5` | 275 | `transfer_abi_rejects_malformed_and_forged_authority_without_reservation` | A call of T0 to E1 that transfers its capability to T2, with the version 0, in place of the prototype's 1 by the conversion of the dispatch contract, a reserved word 1, a mode argument of $2^{40}$ or of 0, an endpoint handle of $2^{64} - 1$ or a source handle of $2^{64} - 1$: each fails before any write, the version and the reserved word at the dispatch of the ABI, then the form of the arguments, then the lookups of the handles, in the order of errors; no wait begins, nothing is reserved and every table stays as it was. The encoding of the arguments belongs to the ABI inventory | The [dispatch component](../../runtime-sdk/dispatch/contract.md#vectors-of-other-pages); the IPC component's `call`; `lookup` of the capabilities component |
 
 ### `src/notifications/tests.rs`
 
@@ -1317,7 +1443,7 @@ generation rule.
 
 | Vector | Line | Test | Expected output | Entry |
 | --- | ---: | --- | --- | --- |
-| `execution-waits-1` | 32 | `repeated_owned_waits_preserve_registers_backing_and_accounting` | T, whose saved context holds the fixture's values, waits on N, blocks and is in no run queue; its wait completes in turn with `ok bits=1` by a signal, with `timeout` by the expiry of its deadline and with `peer-closed` by the release of N. Each completion writes the result registers of the wait into T's saved context, leaves its other registers, its process, its address space and its CPU time as they were and makes T ready, and a second completion of the same generation has no effect. The prototype's outcomes `Cancelled` and `Terminated` are the kill here, after which T does not run again; its resumption by the domain manager, its refusals while T was blocked (`InvalidState`), its take of the result (`StaleWait`) and its count of completions do not apply | `wait`, `complete`, `drain`; `Context::set_return_values` of the context component; `scheduler::block`, `scheduler::enqueue` |
+| `execution-waits-1` | 32 | `repeated_owned_waits_preserve_registers_backing_and_accounting` | T, whose saved context holds the fixture's values, waits on N, blocks and is in no run queue; its wait completes in turn with `ok bits=1` by a signal, with `timeout` by the expiry of its deadline and with `peer-closed` by the release of N. Each completion writes the result registers of the wait into T's saved context, leaves its other registers, its process, its address space and its CPU time as they were and makes T ready, and a second completion of the same generation has no effect. The prototype's outcomes `Cancelled` and `Terminated` are the kill here, after which T does not run again; its resumption by the domain manager, its refusals while T was blocked (`InvalidState`), its take of the result (`StaleWait`) and its count of completions do not apply | `wait`, `complete`, `drain`; `Context::set_return_registers` of the context component; `scheduler::block`, `scheduler::enqueue` |
 | `execution-waits-2` | 111 | `unconfigured_waits_and_foreign_pool_handles_fail_without_mutation` | Not applicable: a wait begins only by a call of the running thread, whose saved context exists, so a thread without one never waits; a reference of another pool is `err=WrongPool` of `ObjectTable::resolve`, which the vectors of the objects contract test, and the termination of a thread is the lifecycle component's | None |
 | `execution-waits-3` | 146 | `any_active_domain_blocks_wait_mutation_and_inactive_termination` | Not applicable: every entry runs within the dispatch of the current thread, so a completion, a kill or a destruction of another thread does not wait for that dispatch to stop, and the prototype's `Busy` does not apply. That a blocked thread is made ready while another runs is `scheduler-waits-3` of the [scheduler contract](../../scheduling/scheduler/contract.md#legacy-test-vectors) | None |
 | `execution-waits-4` | 189 | `terminating_ready_or_blocked_domains_drains_waits_and_prevents_resurrection` | For T ready and for T blocked in a wait on N: the destruction of T's process kills T. For the blocked T, `cancel` takes its wait out of the queues of N and of the deadline table and writes no result; `scheduler::remove` takes T out of scheduling. No wait of T is then pending, `complete` of it has no effect, and T neither runs nor begins a wait again. The prototype's terminal states, exit reasons, counts and the operations that it refused on a dead domain are the lifecycle component's | `cancel`, `complete`; `scheduler::remove` |
@@ -1341,7 +1467,7 @@ generation rule.
 | --- | ---: | --- | --- | --- |
 | `abi-notification-1` | 101 | `namespace_type_rights_and_exact_recipient_are_required` | At 10, each changing nothing: R's signal with the handle of P's capability, which names a slot of R's own table, fails its lookup; R's signal through its capability with WAIT alone is `err=PermissionDenied`; R's wait through its thread capability is `err=WrongType`. P's wait through its capability with every right blocks, since any holder of WAIT may wait: the prototype's exact recipient (`PERMISSION_DENIED`) does not exist, nor do its sibling thread and its closure | `signal`, `wait`; `lookup` of the capabilities component |
 | `abi-notification-2` | 157 | `pending_and_immediate_delivery_return_only_the_authorized_mask` | R waits at 10 and blocks; P signals N with `0x81`: `ok`, and R's wait completes with `ok bits=0x81`, its other result registers 0. P signals N with `0x81` again, and R's next wait returns at once with `ok bits=0x81`. The prototype's mask in the badge of P's capability is the bits argument of `signal` here | `wait`, `signal` |
-| `abi-notification-3` | 180 | `reserved_registers_version_and_unknown_operations_cannot_publish_events` | P's signal with the version 1, with a reserved word 1, with the operation number $2^{64} - 1$, or with an argument that `signal` does not use set to 1: each is refused by the dispatch of the ABI before the lookup, with the error of the first check that fails in the order of errors and its other result registers 0, and N's word stays 0. Which arguments `signal` uses belongs to the ABI inventory | The dispatch of the ABI; `signal` |
+| `abi-notification-3` | 180 | `reserved_registers_version_and_unknown_operations_cannot_publish_events` | P's signal with the version 0, in place of the prototype's 1 by the conversion of the dispatch contract, with a reserved word 1, with the operation number $2^{64} - 1$, or with an argument that `signal` does not use set to 1: each is refused by the dispatch of the ABI before the lookup, with the error of the first check that fails in the order of errors and its other result registers 0, and N's word stays 0. Which arguments `signal` uses belongs to the ABI inventory | None of this page: the [dispatch component](../../runtime-sdk/dispatch/contract.md#vectors-of-other-pages) |
 | `abi-notification-4` | 231 | `derived_signal_retains_badge_and_revocation_preserves_admitted_events` | P derives a capability with SIGNAL from its own and signals N through it with `0x81`: `ok`. P revokes its own capability; once the revocation is complete, a signal through the derived one fails its lookup, and the bits already set stay: R's wait returns at once with `ok bits=0x81`. A revocation withdraws authority, not the signals made with it | `signal`, `wait`; `derive` and `revoke` of the capabilities component |
 | `abi-notification-5` | 256 | `closed_capability_does_not_cancel_admitted_wait_and_teardown_drains_refs` | Not applicable as written: R cannot close the capability through which it waits while it is blocked, since a process has one thread. That P's signal completes R's wait is `abi-notification-2`; references go stale lazily, so the prototype's count of external references after the teardown does not apply | None |
 | `abi-notification-6` | 276 | `metadata_close_is_owner_authorized_and_stale_receipts_stay_rejected` | Not applicable: a notification has no closure and no closed state; it is released with its last capability or its owner, after which a capability to it fails its lookup (`StaleReference`), as `notifications-6` states | None |
@@ -1376,10 +1502,10 @@ generation rule.
 
 | Vector | Line | Test | Expected output | Entry |
 | --- | ---: | --- | --- | --- |
-| `abi-waits-1` | 110 | `cross_family_query_and_cancel_compare_identity_after_fresh_authority` | Not applicable: there is no query and no cancellation of a wait through its identity; that a completion of an earlier wait has no effect on a later one is `waits-lifecycle-1`, and joins are the lifecycle component's | None |
+| `abi-waits-1` | 110 | `cross_family_query_and_cancel_compare_identity_after_fresh_authority` | Not applicable: there is no query and no cancellation of a wait through its identity; that a completion of an earlier wait has no effect on a later one is `waits-lifecycle-1`, and joins belong to a later release | None |
 | `abi-waits-2` | 169 | `cancellation_rechecks_namespace_type_rights_and_revocation` | Not applicable, as `abi-waits-1`; the lookups that it repeats are those of the capabilities component | None |
-| `abi-waits-3` | 228 | `malformed_operations_leave_all_waits_untouched` | For `signal` and `wait`, and for the call, receive and reply of the IPC component in their own cases: an argument that the operation does not use, set to 1, the version 1 and a reserved word 1 are each refused by the dispatch of the ABI before any lookup, and change nothing. Which arguments each operation uses belongs to the ABI inventory; the prototype's query, cancellation, join and closures do not exist here | The dispatch of the ABI |
-| `abi-waits-4` | 271 | `timeout_precedes_authorized_cancel_and_join_returns_typed_exit` | T0's wait on N, and in its own case its receive on E0, with the deadline 10 at 1: at 10 the expiry settles it as `timeout` before a kill of T0 in that transition. The join with its typed exit, and its refusal through a capability of another kind, are the lifecycle component's | `first_deadline`, `complete`, `cancel`; the IPC component's `receive` |
+| `abi-waits-3` | 228 | `malformed_operations_leave_all_waits_untouched` | For `signal` and `wait`, and for the call, receive and reply of the IPC component in their own cases: an argument that the operation does not use, set to 1, the version 0, in place of the prototype's 1 by the conversion of the dispatch contract, and a reserved word 1 are each refused by the dispatch of the ABI before any lookup, and change nothing. Which arguments each operation uses belongs to the ABI inventory; the prototype's query, cancellation, join and closures do not exist here | None of this page: the [dispatch component](../../runtime-sdk/dispatch/contract.md#vectors-of-other-pages) |
+| `abi-waits-4` | 271 | `timeout_precedes_authorized_cancel_and_join_returns_typed_exit` | T0's wait on N, and in its own case its receive on E0, with the deadline 10 at 1: at 10 the expiry settles it as `timeout` before a kill of T0 in that transition. The join with its typed exit, and its refusal through a capability of another kind, belong to a later release | `first_deadline`, `complete`, `cancel`; the IPC component's `receive` |
 | `abi-waits-5` | 311 | `notification_and_ipc_results_preserve_native_words_and_badges` | T2 signals N with 8 at 1: `ok`; T0's wait at 1 returns at once with `ok bits=8`. T0 calls E1 at 2 through its capability with SEND and the badge 77, with the words 11 and 12, and queues; T1, the bound thread of E1, receives on it through a capability with RECEIVE: its results are ok, a reply handle other than 0, the badge 77 and the words 11 and 12, with the last result register 0. T1 replies with 21 and 22: `ok`, and T0's call completes with ok and the words 21 and 22 | `signal`, `wait`; the IPC component's `call`, `receive` and `reply` |
 | `abi-waits-6` | 362 | `closure_compares_exact_owner_identity_without_amplifying_authority` | Not applicable: there is no closure of a notification or an endpoint; each is released with its last capability or its owner, after which a capability to it fails its lookup | None |
 | `abi-waits-7` | 393 | `native_irq_notifications_bind_waits_without_delegating_closure` | A notification N2 that the kernel signals for an interrupt, with a capability with WAIT in T0's table and one in T1's table, and one with every right in T0's table: a signal through T0's capability with WAIT is `err=PermissionDenied`; the kernel's signal of N2 with 8 at 1 sets the word 8, and T1's wait through its capability returns at once with `ok bits=8`, where the prototype bound N2 to T0, refused T1 (`PERMISSION_DENIED`) and gave the 8 to T0: a notification has no recipient. T0 waits at 3 with the deadline 10 and blocks, and the release of N2 at 4 completes the wait with `peer-closed`. The binding of N2 to an interrupt belongs to the device-authority rules, and the prototype's closure by EL0 does not exist | `signal`, `wait`, `drain` |
@@ -1390,12 +1516,12 @@ generation rule.
 
 | Vector | Line | Test | Expected output | Entry |
 | --- | ---: | --- | --- | --- |
-| `verification-waits-1` | 152 | `bounded_serial_completion_traces_match_native_mechanisms` | Property. For one wait on a notification and for one call, the join's family being the lifecycle component's: for each of the 40,320 orders of the eight actions charge, the stop of the waiter's dispatch; block, the call that begins the wait; publish, a signal, or the delivery and the reply of the call; cancel, the kill of the waiter; close, the release of the object; advance, a time past the deadline; poll, the expiry at that time; and deliver, the waiter made ready: the entries of this page and of the IPC component, driven in that order wherever the independent model of one wait accepts the action, give after each action the observations of the model: at most one outcome, which never changes once written; no thread made ready before its wait has completed and its loan has been withdrawn; and the four outcomes success, `Timeout`, `Cancelled` and `PeerClosed` all occur among the accepted orders. Here a wait blocks in the call that stops its dispatch, so charge and block are one step of the entries | `wait`, `signal`, `complete`, `cancel`, `drain`, `first_deadline`; the IPC component |
+| `verification-waits-1` | 152 | `bounded_serial_completion_traces_match_native_mechanisms` | Property. For one wait on a notification and for one call, the join's family belonging to a later release: for each of the 40,320 orders of the eight actions charge, the stop of the waiter's dispatch; block, the call that begins the wait; publish, a signal, or the delivery and the reply of the call; cancel, the kill of the waiter; close, the release of the object; advance, a time past the deadline; poll, the expiry at that time; and deliver, the waiter made ready: the entries of this page and of the IPC component, driven in that order wherever the independent model of one wait accepts the action, give after each action the observations of the model: at most one outcome, which never changes once written; no thread made ready before its wait has completed and its loan has been withdrawn; and the four outcomes success, `Timeout`, `Cancelled` and `PeerClosed` all occur among the accepted orders. Here a wait blocks in the call that stops its dispatch, so charge and block are one step of the entries | `wait`, `signal`, `complete`, `cancel`, `drain`, `first_deadline`; the IPC component |
 | `verification-waits-2` | 171 | `bounded_serial_death_traces_match_native_mechanisms` | Property. The property of `verification-waits-1`, without the count of outcomes, for each of the 5,040 orders of the seven actions charge, block, cancel, close, advance, poll and die, with cancel and die both the kill of the waiter; the prototype's abandon of the result of a dead waiter does not exist, since no result is taken | `wait`, `cancel`, `drain`, `first_deadline`, `complete`; the IPC component |
 | `verification-waits-3` | 190 | `observer_rejects_lost_results_double_wakes_and_accounting_drift` | The observer of the property tests compares each state with the model and rejects a lost wait record, a lost or changed outcome, a thread made ready before its completion, a charge one tick off and a second wake-up: after a signal, a wait that blocks and its completion, the thread is made ready once, a second `scheduler::enqueue` of it is `err=InvalidState` of the scheduler, and a completion of its old generation has no effect. The prototype's refusal of a wake-up while a dispatch runs (`Busy`) does not apply | `complete`; `scheduler::enqueue` |
 | `verification-waits-4` | 238 | `model_rejects_delivery_before_settlement_and_double_delivery` | The model of the property tests refuses a block that does not follow the stop of the dispatch, a wake-up before the completion, and, after a signal, a wait that blocks, its completion and the readiness of its thread, a second readiness and a second block of that wait. Here a wait blocks in the call that stops the dispatch, and only the completion of a wait makes its thread ready, once | None: the model of the tests |
-| `verification-waits-5` | 256 | `immediate_deadline_rules_remain_family_specific` | N with the word 1: a wait at 10 with the deadline 10 is `timeout` at once and the word stays 1; a call at 10 with the deadline 10 is `timeout` at once, as the IPC component states. The join of a thread that exited with 17, which sees the exit despite the deadline 10 at 10, is the lifecycle component's exception to expiry first | `wait`; the IPC component's `call`; the lifecycle component |
-| `verification-waits-6` | 289 | `released_native_receipts_cannot_affect_a_replacement_wait` | For a wait on N and a call as the first and the second wait of one thread, in each of the four orders, the joins being the lifecycle component's: the first wait ends by the expiry of its deadline, and the second begins with the next generation; a completion of the first generation has no effect, a reply through the reply capability of a first call fails with `err=ReplyGone` of the IPC component, and the second wait stays pending with no result. The prototype's notification ticket (`NotFound`), join ticket and execution ticket (`StaleWait`) do not exist | `complete`, `wait`, `first_deadline`; the IPC component's `call` and `reply` |
+| `verification-waits-5` | 256 | `immediate_deadline_rules_remain_family_specific` | N with the word 1: a wait at 10 with the deadline 10 is `timeout` at once and the word stays 1; a call at 10 with the deadline 10 is `timeout` at once, as the IPC component states. The join of a thread that exited with 17, which sees the exit despite the deadline 10 at 10, an exception to expiry first, belongs to a later release | `wait`; the IPC component's `call` |
+| `verification-waits-6` | 289 | `released_native_receipts_cannot_affect_a_replacement_wait` | For a wait on N and a call as the first and the second wait of one thread, in each of the four orders, the joins belonging to a later release: the first wait ends by the expiry of its deadline, and the second begins with the next generation; a completion of the first generation has no effect, a reply through the reply capability of a first call fails with `err=ReplyGone` of the IPC component, and the second wait stays pending with no result. The prototype's notification ticket (`NotFound`), join ticket and execution ticket (`StaleWait`) do not exist | `complete`, `wait`, `first_deadline`; the IPC component's `call` and `reply` |
 
 ### Vectors of other pages
 

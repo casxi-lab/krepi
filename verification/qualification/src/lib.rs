@@ -12176,3 +12176,441 @@ pub mod chained_plan_steps {
         Ok(())
     }
 }
+
+/// A table whose changed items lie in copies that a sparse index finds, as
+/// the budget ledger holds the records of a write set in progress: an array
+/// of bytes by slot number, each 0 or one more than the index of the copy of
+/// that slot, so that a read takes an element of one array, less one and
+/// widened to `usize`, as the index into another; and copies in a structure
+/// inside that of the table, so that a write assigns elements of arrays of
+/// a nested field. A read gives the copy of its slot, the item of the table
+/// or, beyond the table, a constant; a write replaces the copy of its slot,
+/// adds one, with its index plus one narrowed to `u8` in the sparse index,
+/// or, once the copies are full, writes the item of the table.
+pub mod sparse_copy_table {
+    /// The number of items of the table.
+    const ITEMS: usize = 8;
+    /// The number of copies.
+    const COPIES: usize = 3;
+
+    /// An item: an amount and a mark.
+    #[derive(Clone, Copy)]
+    pub struct Item {
+        pub amount: u64,
+        pub mark: u32,
+    }
+
+    /// The item of a slot beyond the table.
+    const EMPTY: Item = Item { amount: 0, mark: 0 };
+
+    /// The copies of the items that a write set changes, the first `len` of
+    /// `items` with the slot numbers in `slots`, found by slot number in
+    /// `at`.
+    pub struct Copies {
+        pub at: [u8; ITEMS],
+        pub slots: [u32; COPIES],
+        pub items: [Item; COPIES],
+        pub len: usize,
+    }
+
+    /// The items by slot number, with the copies over them.
+    pub struct Table {
+        pub items: [Item; ITEMS],
+        pub copies: Copies,
+    }
+
+    /// The item of `slot`: its copy, that of the table, or `EMPTY`.
+    pub fn item_at(table: &Table, slot: u32) -> Item {
+        let index = slot as usize;
+        if index >= ITEMS {
+            return EMPTY;
+        }
+        let at = table.copies.at[index];
+        if at == 0 {
+            table.items[index]
+        } else {
+            table.copies.items[(at - 1) as usize]
+        }
+    }
+
+    /// Writes `item` as the item of `slot`: into its copy, into a new copy,
+    /// or into the table when the copies are full; nothing beyond the table.
+    pub fn set_item(table: &mut Table, slot: u32, item: Item) {
+        let index = slot as usize;
+        if index >= ITEMS {
+            return;
+        }
+        let at = table.copies.at[index];
+        if at != 0 {
+            table.copies.items[(at - 1) as usize] = item;
+            return;
+        }
+        let len = table.copies.len;
+        if len < COPIES {
+            table.copies.slots[len] = slot;
+            table.copies.items[len] = item;
+            table.copies.at[index] = (len + 1) as u8;
+            table.copies.len = len + 1;
+        } else {
+            table.items[index] = item;
+        }
+    }
+}
+
+/// A write of the innermost field of three nested structures, chosen by an
+/// enumeration, as the budget ledger writes the class ledger of a class in
+/// its copies: a function by `&mut` whose `match` assigns a whole structure
+/// to another field in each arm, a read of the same field by the same
+/// enumeration, which takes the inner structure by value, and two writes of
+/// fields one level less deep, one after the other.
+pub mod nested_class_field {
+    /// The enumeration that chooses the field.
+    #[derive(Clone, Copy)]
+    pub enum Level {
+        High,
+        Middle,
+        Low,
+    }
+
+    /// The account of one level.
+    #[derive(Clone, Copy)]
+    pub struct Account {
+        pub spent: u64,
+        pub stamp: u64,
+    }
+
+    /// The account of each level.
+    #[derive(Clone, Copy)]
+    pub struct Accounts {
+        pub high: Account,
+        pub middle: Account,
+        pub low: Account,
+    }
+
+    /// The accounts in progress, with an amount and a flag beside them.
+    pub struct Copies {
+        pub accounts: Accounts,
+        pub left: u64,
+        pub closed: bool,
+    }
+
+    /// The copies in the structure that the callers hold.
+    pub struct Book {
+        pub epoch: u64,
+        pub copies: Copies,
+    }
+
+    /// Writes `account` as the account of `level`.
+    pub fn set_account(book: &mut Book, level: Level, account: Account) {
+        match level {
+            Level::High => book.copies.accounts.high = account,
+            Level::Middle => book.copies.accounts.middle = account,
+            Level::Low => book.copies.accounts.low = account,
+        }
+    }
+
+    /// The account of `level`.
+    pub fn account_at(book: &Book, level: Level) -> Account {
+        account_in(book.copies.accounts, level)
+    }
+
+    /// The account of `level` among the accounts.
+    fn account_in(accounts: Accounts, level: Level) -> Account {
+        match level {
+            Level::High => accounts.high,
+            Level::Middle => accounts.middle,
+            Level::Low => accounts.low,
+        }
+    }
+
+    /// Takes the amount and sets the flag.
+    pub fn close(book: &mut Book) {
+        book.copies.left = 0;
+        book.copies.closed = true;
+    }
+}
+
+/// An `Option` of a structure written inside a structure update, as the
+/// budget ledger lends a context and takes it back: a `Copy` record of an
+/// enumeration, a word and an `Option` of a reference with a depth, updated
+/// with `..record` to `Some` of a structure that holds a reference and a
+/// sum, beside an enumeration that a function gives from two fields of the
+/// same record, and updated again to `None` beside a field of the same
+/// record.
+pub mod source_in_record_update {
+    /// The levels of a record.
+    #[derive(Clone, Copy)]
+    pub enum Level {
+        High,
+        Low,
+    }
+
+    /// The reference of a thread.
+    #[derive(Clone, Copy)]
+    pub struct Reference {
+        pub slot: u32,
+        pub generation: u64,
+    }
+
+    /// The owner of a borrowed context and the number of loans from it.
+    #[derive(Clone, Copy)]
+    pub struct Source {
+        pub owner: Reference,
+        pub depth: u8,
+    }
+
+    /// The record of a thread.
+    #[derive(Clone, Copy)]
+    pub struct Record {
+        pub level: Level,
+        pub ceiling: Level,
+        pub spent: u64,
+        pub source: Option<Source>,
+        pub effective: Level,
+    }
+
+    /// The record of a borrower on the context of `owner`, one loan deeper
+    /// than `before`, for a lender that runs at `lender`.
+    pub fn lend(record: Record, owner: Reference, before: u8, lender: Level) -> Record {
+        Record {
+            source: Some(Source {
+                owner,
+                depth: before + 1,
+            }),
+            effective: raised(record.level, record.ceiling, lender),
+            ..record
+        }
+    }
+
+    /// The record without a source, at its own level.
+    pub fn withdraw(record: Record) -> Record {
+        Record {
+            source: None,
+            effective: record.level,
+            ..record
+        }
+    }
+
+    /// `High` for a record of that level, or for one with that ceiling and a
+    /// lender that runs at it; `Low` otherwise.
+    fn raised(level: Level, ceiling: Level, lender: Level) -> Level {
+        match level {
+            Level::High => Level::High,
+            Level::Low => match ceiling {
+                Level::High => lender,
+                Level::Low => Level::Low,
+            },
+        }
+    }
+}
+
+/// A table that a function holds by `&mut` and lends by `&` to others, as an
+/// entry of the IPC module holds the object table while each of its branches
+/// calls another entry that takes the table by `&`: `raise_or_clear` lends it
+/// to a check whose error it returns with `?`, then in each arm of a `match`
+/// to another function, and writes a copy back into it after the arms;
+/// `raise_first` lends it in each turn of a loop to a check and in both arms
+/// of its result to another function, writes back and returns or goes on,
+/// and lends it once more after the loop. The functions that take the table
+/// by `&` have no branch and pass its slice, reborrowed shared, to one that
+/// has them. In `shared-table-join` and `shared-table-loop`, which the tools
+/// reject, the function that branches or loops takes the table by `&`.
+pub mod mut_table_lent_shared {
+    /// The slots that the loop takes.
+    pub const COUNT: usize = 4;
+
+    /// The error of a slot beyond the table or without a value.
+    #[derive(Clone, Copy)]
+    pub enum Error {
+        Beyond,
+        Empty,
+    }
+
+    /// The values of the slots, 0 for none, on storage that the caller gives.
+    pub struct Table<'a> {
+        pub values: &'a mut [u64],
+    }
+
+    /// The changed copy of a slot.
+    pub struct Buffer {
+        pub slot: usize,
+        pub copy: u64,
+    }
+
+    impl<'a> Table<'a> {
+        /// Checks that the slot has a value.
+        fn check(&self, slot: usize) -> Result<(), Error> {
+            check(self.values, slot)
+        }
+
+        /// Writes the copy back into its slot, nothing beyond the table.
+        fn commit(&mut self, buffer: &Buffer) {
+            if buffer.slot < self.values.len() {
+                self.values[buffer.slot] = buffer.copy;
+            }
+        }
+    }
+
+    /// The body of [`Table::check`].
+    fn check(values: &[u64], slot: usize) -> Result<(), Error> {
+        if slot >= values.len() {
+            return Err(Error::Beyond);
+        }
+        if values[slot] == 0 {
+            return Err(Error::Empty);
+        }
+        Ok(())
+    }
+
+    /// Copies the slot with its value raised by one.
+    fn raise(table: &Table<'_>, buffer: &mut Buffer, slot: usize) -> Result<(), Error> {
+        copy(table.values, buffer, slot, true)
+    }
+
+    /// Copies the slot without a value.
+    fn clear(table: &Table<'_>, buffer: &mut Buffer, slot: usize) -> Result<(), Error> {
+        copy(table.values, buffer, slot, false)
+    }
+
+    /// The body of [`raise`] and of [`clear`].
+    fn copy(values: &[u64], buffer: &mut Buffer, slot: usize, raised: bool) -> Result<(), Error> {
+        if slot >= values.len() {
+            return Err(Error::Beyond);
+        }
+        buffer.slot = slot;
+        buffer.copy = if raised {
+            values[slot].wrapping_add(1)
+        } else {
+            0
+        };
+        Ok(())
+    }
+
+    /// Raises the value of `other` or, without one, clears that of `slot`,
+    /// which has a value.
+    pub fn raise_or_clear(
+        table: &mut Table<'_>,
+        buffer: &mut Buffer,
+        slot: usize,
+        other: Option<usize>,
+    ) -> Result<(), Error> {
+        table.check(slot)?;
+        match other {
+            Some(other) => raise(table, buffer, other)?,
+            None => clear(table, buffer, slot)?,
+        }
+        table.commit(buffer);
+        Ok(())
+    }
+
+    /// Raises the value of the first of the slots that has one, and clears
+    /// slot 0 when none has; whether one has.
+    pub fn raise_first(
+        table: &mut Table<'_>,
+        buffer: &mut Buffer,
+        slots: &[usize; COUNT],
+    ) -> Result<bool, Error> {
+        let mut index = 0;
+        while index < COUNT {
+            match table.check(slots[index]) {
+                Ok(()) => {
+                    raise(table, buffer, slots[index])?;
+                    table.commit(buffer);
+                    return Ok(true);
+                }
+                Err(_) => {
+                    clear(table, buffer, slots[index])?;
+                    table.commit(buffer);
+                }
+            }
+            index += 1;
+        }
+        clear(table, buffer, 0)?;
+        table.commit(buffer);
+        Ok(false)
+    }
+}
+
+/// A walk along the links between the entries of two tables by a function
+/// that holds a third one by `&mut`, as a call of the IPC module follows the
+/// calls of other threads: each turn of the loop lends the table by `&` to
+/// the check of a reference and reads the next reference from the two others,
+/// and the walk returns at a reference that is not live or has no link and at
+/// the slot that it looks for. In `link-walk-through-tables` the function
+/// that walks takes the slice of the table, reborrowed shared.
+pub mod link_walk_with_mut_table {
+    /// The slots of the table, which bound the walk.
+    pub const SLOTS: usize = 4;
+
+    /// A reference to a slot at a generation.
+    #[derive(Clone, Copy)]
+    pub struct Reference {
+        pub slot: u32,
+        pub generation: u64,
+    }
+
+    /// The generations of the slots, on storage that the caller gives.
+    pub struct Table<'a> {
+        pub generations: &'a mut [u64],
+    }
+
+    /// The node that each slot waits on, or none, and the reference that
+    /// each node is bound to.
+    pub struct Links {
+        pub nodes: [Option<u32>; SLOTS],
+        pub bound: [Reference; SLOTS],
+    }
+
+    impl<'a> Table<'a> {
+        /// Whether the reference is live.
+        fn is_live(&self, reference: Reference) -> bool {
+            is_live(self.generations, reference)
+        }
+    }
+
+    /// The body of [`Table::is_live`].
+    fn is_live(generations: &[u64], reference: Reference) -> bool {
+        let slot = reference.slot as usize;
+        slot < generations.len() && generations[slot] == reference.generation
+    }
+
+    /// The reference that the node on which the slot waits is bound to.
+    fn next(links: &Links, slot: u32) -> Option<Reference> {
+        if slot as usize >= SLOTS {
+            return None;
+        }
+        let node = links.nodes[slot as usize];
+        match node {
+            Some(node) => {
+                if (node as usize) < SLOTS {
+                    Some(links.bound[node as usize])
+                } else {
+                    None
+                }
+            }
+            None => None,
+        }
+    }
+
+    /// Whether the walk from the reference `first` reaches the slot `sought`.
+    pub fn reaches(table: &mut Table<'_>, links: &Links, first: Reference, sought: u32) -> bool {
+        let mut current = first;
+        let mut index = 0;
+        while index < SLOTS {
+            if !table.is_live(current) {
+                return false;
+            }
+            match next(links, current.slot) {
+                Some(reference) => {
+                    if reference.slot == sought {
+                        return true;
+                    }
+                    current = reference;
+                }
+                None => return false,
+            }
+            index += 1;
+        }
+        false
+    }
+}

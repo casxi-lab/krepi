@@ -87,6 +87,9 @@ operation yet. Its entries are rows of the component's
   slot)`: a reserved child of the source in a slot of the table of the
   receiver, for a transfer of the `TransferMode` `Copy` or `Move`. It gives
   the entry reference of the reservation, never a handle.
+- `Tables::check_source`, `Tables::check_depth` and `Tables::check_slot`:
+  the checks of `reserve` on its source, on the length of the new path and
+  on the target slot, each without a write.
 - `Tables::commit(table, buffer, reservation)`: makes the reservation usable
   and gives the receiver's handle of it; for a move it deletes the source.
 - `Tables::abort(table, buffer, reservation)`: deletes the reservation. It
@@ -424,8 +427,10 @@ the thread, which has the count 1.
 - **Proofs.** The planned target `capabilities` of
   `verification/targets.json` names the twelve entries as its roots: the
   pinned tools translate them, and Lean accepts the definitions without a
-  warning. No theorem covers the code: the refinement proof of the target is
-  an open obligation of the module.
+  warning. No theorem covers the code: the specification of the component
+  and its statements are proved, and the refinement of the twelve entries is
+  stated in planned statements, whose proof is an open obligation of the
+  module.
 - **QEMU.** The default image of `cargo xtask qemu-boot` builds the tables
   at each of its boots. The case `object-table` boots its test image three
   times. The image builds them on the default record, 64 processes with 256

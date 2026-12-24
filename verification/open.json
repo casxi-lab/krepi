@@ -1035,6 +1035,30 @@
       "contract": "docs/domains/objects-capabilities/capabilities/contract.md"
     },
     {
+      "item": "kernel/src/capabilities.rs#Tables::check_depth",
+      "kind": "code",
+      "verified_state": null,
+      "carrier": "The refinement proof of the target ipc",
+      "stage": "0.1",
+      "contract": "docs/domains/objects-capabilities/capabilities/contract.md"
+    },
+    {
+      "item": "kernel/src/capabilities.rs#Tables::check_slot",
+      "kind": "code",
+      "verified_state": null,
+      "carrier": "The refinement proof of the target ipc",
+      "stage": "0.1",
+      "contract": "docs/domains/objects-capabilities/capabilities/contract.md"
+    },
+    {
+      "item": "kernel/src/capabilities.rs#Tables::check_source",
+      "kind": "code",
+      "verified_state": null,
+      "carrier": "The refinement proof of the target ipc",
+      "stage": "0.1",
+      "contract": "docs/domains/objects-capabilities/capabilities/contract.md"
+    },
+    {
       "item": "kernel/src/capabilities.rs#Tables::drop_counts",
       "kind": "code",
       "verified_state": null,
@@ -1056,6 +1080,30 @@
       "verified_state": null,
       "carrier": "The proof of object lifetimes, waits and sequential composition",
       "stage": "0.2",
+      "contract": "docs/domains/objects-capabilities/capabilities/contract.md"
+    },
+    {
+      "item": "kernel/src/capabilities/lookup.rs#check_source",
+      "kind": "code",
+      "verified_state": null,
+      "carrier": "The refinement proof of the target ipc",
+      "stage": "0.1",
+      "contract": "docs/domains/objects-capabilities/capabilities/contract.md"
+    },
+    {
+      "item": "kernel/src/capabilities/placing.rs#check_depth",
+      "kind": "code",
+      "verified_state": null,
+      "carrier": "The refinement proof of the target ipc",
+      "stage": "0.1",
+      "contract": "docs/domains/objects-capabilities/capabilities/contract.md"
+    },
+    {
+      "item": "kernel/src/capabilities/placing.rs#check_slot",
+      "kind": "code",
+      "verified_state": null,
+      "carrier": "The refinement proof of the target ipc",
+      "stage": "0.1",
       "contract": "docs/domains/objects-capabilities/capabilities/contract.md"
     },
     {
@@ -1179,22 +1227,6 @@
       "contract": "docs/domains/runtime-sdk/dispatch/contract.md"
     },
     {
-      "item": "kernel/src/ledger",
-      "kind": "code",
-      "verified_state": null,
-      "carrier": "The refinement proof of the target budget-ledger",
-      "stage": "0.1",
-      "contract": "docs/domains/scheduling/budget-ledger/contract.md"
-    },
-    {
-      "item": "kernel/src/ledger.rs",
-      "kind": "code",
-      "verified_state": null,
-      "carrier": "The refinement proof of the target budget-ledger",
-      "stage": "0.1",
-      "contract": "docs/domains/scheduling/budget-ledger/contract.md"
-    },
-    {
       "item": "kernel/src/ledger.rs#Ledger::commit",
       "kind": "code",
       "verified_state": null,
@@ -1208,6 +1240,46 @@
       "verified_state": null,
       "carrier": "The proof of object lifetimes, waits and sequential composition",
       "stage": "0.2",
+      "contract": "docs/domains/scheduling/budget-ledger/contract.md"
+    },
+    {
+      "item": "kernel/src/ledger.rs#charge_if",
+      "kind": "code",
+      "verified_state": null,
+      "carrier": "The refinement proof of the target ipc",
+      "stage": "0.1",
+      "contract": "docs/domains/scheduling/budget-ledger/contract.md"
+    },
+    {
+      "item": "kernel/src/ledger.rs#check_loan_depth",
+      "kind": "code",
+      "verified_state": null,
+      "carrier": "The refinement proof of the target ipc",
+      "stage": "0.1",
+      "contract": "docs/domains/scheduling/budget-ledger/contract.md"
+    },
+    {
+      "item": "kernel/src/ledger/charging.rs#charge_if",
+      "kind": "code",
+      "verified_state": null,
+      "carrier": "The refinement proof of the target ipc",
+      "stage": "0.1",
+      "contract": "docs/domains/scheduling/budget-ledger/contract.md"
+    },
+    {
+      "item": "kernel/src/ledger/charging.rs#keys",
+      "kind": "code",
+      "verified_state": null,
+      "carrier": "The refinement proof of the target ipc",
+      "stage": "0.1",
+      "contract": "docs/domains/scheduling/budget-ledger/contract.md"
+    },
+    {
+      "item": "kernel/src/ledger/charging.rs#references",
+      "kind": "code",
+      "verified_state": null,
+      "carrier": "The refinement proof of the target ipc",
+      "stage": "0.1",
       "contract": "docs/domains/scheduling/budget-ledger/contract.md"
     },
     {
@@ -1240,6 +1312,14 @@
       "verified_state": null,
       "carrier": "The proof of object lifetimes, waits and sequential composition",
       "stage": "0.2",
+      "contract": "docs/domains/scheduling/budget-ledger/contract.md"
+    },
+    {
+      "item": "kernel/src/ledger/lending.rs#check_loan_depth",
+      "kind": "code",
+      "verified_state": null,
+      "carrier": "The refinement proof of the target ipc",
+      "stage": "0.1",
       "contract": "docs/domains/scheduling/budget-ledger/contract.md"
     },
     {
@@ -1665,6 +1745,94 @@
       "carrier": "The proof of object lifetimes, waits and sequential composition",
       "stage": "0.2",
       "contract": "docs/domains/scheduling/scheduler/contract.md"
+    },
+    {
+      "item": "kernel/src/waits",
+      "kind": "code",
+      "verified_state": null,
+      "carrier": "The refinement proof of the target waits",
+      "stage": "0.1",
+      "contract": "docs/domains/ipc-waits/waits/contract.md"
+    },
+    {
+      "item": "kernel/src/waits.rs",
+      "kind": "code",
+      "verified_state": null,
+      "carrier": "The refinement proof of the target waits",
+      "stage": "0.1",
+      "contract": "docs/domains/ipc-waits/waits/contract.md"
+    },
+    {
+      "item": "kernel/src/waits/copies.rs#WaitCopies::commit",
+      "kind": "code",
+      "verified_state": null,
+      "carrier": "The refinement proof of the target ipc",
+      "stage": "0.1",
+      "contract": "docs/domains/ipc-waits/waits/contract.md"
+    },
+    {
+      "item": "kernel/src/waits/copies.rs#WaitCopies::discard",
+      "kind": "code",
+      "verified_state": null,
+      "carrier": "The refinement proof of the target ipc",
+      "stage": "0.1",
+      "contract": "docs/domains/ipc-waits/waits/contract.md"
+    },
+    {
+      "item": "kernel/src/waits/copies.rs#WaitCopies::new",
+      "kind": "code",
+      "verified_state": null,
+      "carrier": "The proof of object lifetimes, waits and sequential composition",
+      "stage": "0.2",
+      "contract": "docs/domains/ipc-waits/waits/contract.md"
+    },
+    {
+      "item": "kernel/src/waits/copies.rs#Waits::new",
+      "kind": "code",
+      "verified_state": null,
+      "carrier": "The proof of object lifetimes, waits and sequential composition",
+      "stage": "0.2",
+      "contract": "docs/domains/ipc-waits/waits/contract.md"
+    },
+    {
+      "item": "kernel/src/waits/copies.rs#Waits::queue",
+      "kind": "code",
+      "verified_state": null,
+      "carrier": "The refinement proof of the target ipc",
+      "stage": "0.1",
+      "contract": "docs/domains/ipc-waits/waits/contract.md"
+    },
+    {
+      "item": "kernel/src/waits/copies.rs#Waits::waiting",
+      "kind": "code",
+      "verified_state": null,
+      "carrier": "The refinement proof of the target ipc",
+      "stage": "0.1",
+      "contract": "docs/domains/ipc-waits/waits/contract.md"
+    },
+    {
+      "item": "kernel/src/waits/copies.rs#forget",
+      "kind": "code",
+      "verified_state": null,
+      "carrier": "The refinement proof of the target ipc",
+      "stage": "0.1",
+      "contract": "docs/domains/ipc-waits/waits/contract.md"
+    },
+    {
+      "item": "kernel/src/waits/copies.rs#write_back",
+      "kind": "code",
+      "verified_state": null,
+      "carrier": "The refinement proof of the target ipc",
+      "stage": "0.1",
+      "contract": "docs/domains/ipc-waits/waits/contract.md"
+    },
+    {
+      "item": "kernel/src/waits/records.rs#Completion::write",
+      "kind": "code",
+      "verified_state": null,
+      "carrier": "The refinement proof of the target waits",
+      "stage": "0.1",
+      "contract": "docs/domains/ipc-waits/waits/contract.md"
     }
   ]
 }

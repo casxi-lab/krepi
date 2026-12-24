@@ -118,6 +118,22 @@ pub(super) fn source(
     settled(entry, marked)
 }
 
+/// The body of `check_source`: the checks of `source` on the copies, and the
+/// reference of the entry.
+pub(super) fn check_source(
+    stored: Stored<'_>,
+    buffer: &WriteSet,
+    sender: ObjectRef,
+    handle: Handle,
+    entry: &Entry,
+    object: Result<Slot, ObjectError>,
+    requested: Rights,
+) -> Result<EntryRef, CapabilityError> {
+    let above = ancestors(stored, buffer, &entry.path);
+    source(stored, handle, entry, object, requested, above.marked)?;
+    Ok(reference_of(sender, handle))
+}
+
 /// The checks of `close`: the checks of the handle and of the state of the
 /// entry. It gives the deletion of the entry.
 pub(super) fn close(

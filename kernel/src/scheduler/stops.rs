@@ -6,30 +6,20 @@
 //!
 //! A stop charges the interval from the start of the dispatch, or from its
 //! last charge by `requeue`, to `now` to the owner of its context with
-//! `ledger::charge`, and takes it from the time slice left, down to 0. The
-//! plan that the checks give decides the charge, which [`settle`] makes or
-//! not: it holds the object table under a branch, the other exception to the
-//! subset. Every stop clears the reschedule flag and the timer deadline.
+//! `ledger::charge_if`, and takes it from the time slice left, down to 0. The
+//! plan that the checks give decides the charge or none, which [`settle`]
+//! passes on without a branch. Every stop clears the reschedule flag and the
+//! timer deadline.
 
 use super::copies::{NOWHERE, record, record_key, set_record, set_state, slot_key, state_at};
 use super::queues::{join_head, join_tail, tail_key as queue_tail};
 use super::{CpuRecord, Dispatch, RunQueues, RunState, SchedulerError, ThreadState};
+pub(super) use crate::ledger::Charge;
 use crate::ledger::{self, Available, Class, Ledger, LedgerError};
 use crate::objects::{ObjectRef, ObjectTable, WriteKey, WriteSet};
 
-/// The charge of a stop: the thread that ran, the owner of the context of
-/// its dispatch and the time from which the dispatch has not been charged.
-#[derive(Clone, Copy)]
-pub(super) struct Charge {
-    /// The thread that ran.
-    thread: ObjectRef,
-    /// The owner of the context of the dispatch.
-    owner: ObjectRef,
-    /// The start of the interval.
-    since: u64,
-}
-
-/// The charge of the dispatch `dispatch`.
+/// The charge of the dispatch `dispatch` from the time up to which it has
+/// been charged.
 pub(super) fn charge(dispatch: Dispatch) -> Charge {
     Charge {
         thread: dispatch.thread,
@@ -38,27 +28,17 @@ pub(super) fn charge(dispatch: Dispatch) -> Charge {
     }
 }
 
-/// The charge `charge` to `now` with `ledger::charge`, or none. It is the
-/// only function of the stops that holds the object table under a branch.
+/// The charge `charge` to `now` with `ledger::charge_if`, or none, which
+/// stages `key` alone, the key that the entry stages first after it.
 pub(super) fn settle(
     ledger: &mut Ledger,
     table: &ObjectTable<'_>,
     buffer: &mut WriteSet,
     charge: Option<Charge>,
+    key: WriteKey,
     now: u64,
 ) -> Result<(), LedgerError> {
-    match charge {
-        Some(charge) => ledger::charge(
-            ledger,
-            table,
-            buffer,
-            charge.thread,
-            charge.owner,
-            charge.since,
-            now,
-        ),
-        None => Ok(()),
-    }
+    ledger::charge_if(ledger, table, buffer, charge, key, now)
 }
 
 /// The error of a charge or of `available`: `WrongPool` as it is and every

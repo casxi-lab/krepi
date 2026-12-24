@@ -198,19 +198,27 @@ three components whose specifications this one imports: of the
 `ObjectTable::resolve` and `WriteSet::stage`; of the
 [capabilities](../../objects-capabilities/capabilities/proof.md)
 component, `Tables::lookup`, `Tables::install`, `Tables::reserve`,
-`Tables::commit` and `Tables::close`; and of the
+`Tables::commit` and `Tables::close`, and the checks of a reservation made
+apart, `Tables::check_source`, `Tables::check_depth` and
+`Tables::check_slot`; and of the
 [budget-ledger](../../scheduling/budget-ledger/proof.md) component,
-`ledger::lend`, `ledger::withdraw` and `ledger::charge`, through the
-scheduler's charges. It proves them again, on its own generated types and
-for every input under the premises of their proof paths, and lists them in
-its `proves`, with the functions that they reach in turn, as the
-capabilities and budget-ledger targets plan for the functions of the
-objects component that they reach, so it depends on no theorem of those
-targets. Which lemmas of their proof sides its proof modules may import,
+`ledger::lend`, `ledger::withdraw`, `ledger::check_loan_depth` and, through
+the scheduler, `ledger::available` and `ledger::charge_if`. It proves them
+on its own generated types and for every input under the premises of their
+proof paths, and lists them in its `proves`, with the functions that they
+reach in turn, as the capabilities target plans and the budget-ledger target
+does for the functions of the objects component that they reach, so it
+depends on no theorem of those targets. It proves them again but for the
+four checks and `charge_if`, which no root of those targets reaches and
+which the contracts of the two components list for this one
+([capabilities](../../objects-capabilities/capabilities/contract.md#open-obligations),
+[budget ledger](../../scheduling/budget-ledger/contract.md#open-obligations)).
+Which lemmas of their proof sides its proof modules may import,
 the `*Lemmas` modules that hold no registered theorem, is settled when its
 proofs are written. It reaches as well the functions of the waits and
-scheduler components that the entries call, which it does not prove
-([unclosed dependencies](#unclosed-dependencies)).
+scheduler components that the entries call, of which it proves only those of
+the module `waits` that read a wait and its queue links, write these links
+and write back the copies ([unclosed dependencies](#unclosed-dependencies)).
 
 It reads and writes the object table, the capability tables and the ledger
 with its records, whose invariants the `objects`, `capabilities` and
@@ -290,8 +298,8 @@ The target is to add no item to the boundary:
 - **Cut points.** None planned, and no `opaque` entry of its own module: no
   function of the module reads hardware or global state, and the time and
   whether an endpoint is served are arguments. The functions of the waits
-  and scheduler components that it reaches are unclosed, not trusted: a
-  function without a proof is never trusted by a proof
+  and scheduler components that it reaches and does not prove are unclosed,
+  not trusted: a function without a proof is never trusted by a proof
   ([unclosed dependencies](#unclosed-dependencies)).
 - **Models and trusted axioms.** None: no item of `models.json` or
   `tcb.json`, and no `trusted_axioms`. The witnesses use `decide +kernel`
@@ -333,26 +341,37 @@ call, `waits::begin`, `waits::deliver`, `waits::complete`,
 `waits::source_ready`, `scheduler::block`, `scheduler::enqueue` and
 `scheduler::requeue`, are reached by the extraction and not proved by this
 target: the specification writes them on a local abstraction of the states
-of those components ([local abstraction](specification.md#local-abstraction)),
-which no specification of theirs states yet. They are functions of the
-crate, not external items, so they are never `unconstrained`: they are
-listed in the `unclosed` of the target, translated, and the refinement
-theorems of the roots take as a premise that each acts on the projection
-of those states as its function on the local abstraction does
-([premises](#premises)). Where the translation of one of them reaches what
-the extraction cannot translate, such as the deadline table or the run
-queues, the registration of the obligations cuts it instead, with its
-source and its reason, still in `unclosed`; such a cut is a cut point of
-the boundary, which the guard reviews (`registry-opaque-added`) and this
-page then lists. The specification of the waits component, when it is
-written, is to align its wait records with the local abstraction and
-discharge the premise for its functions; the scheduler has no
-specification in this release, and its functions stay unclosed until it
-has one. A premise that a translated function does not keep would make the
-refinement theorems hold vacuously: the review of the registration of the
-obligations checks each such premise against the translated body, and the
-source mutants of the entries, each of which must fail its theorem, would
-survive, which the gate reports.
+of those components ([local abstraction](specification.md#local-abstraction)).
+They are functions of the crate, not external items, so they are never
+`unconstrained`: they are listed in the `unclosed` of the target,
+translated, and the refinement theorems of the roots take as a premise that
+each acts on the projection of those states as its function on the local
+abstraction does ([premises](#premises)). Where the translation of one of
+them reaches what the extraction cannot translate, such as the deadline
+table or the run queues, the registration of the obligations cuts it
+instead, with its source and its reason, still in `unclosed`; such a cut is
+a cut point of the boundary, which the guard reviews
+(`registry-opaque-added`) and this page then lists.
+The other functions of the module `waits` that the entries
+call are the reads of a wait and of its queue links, `Waits::waiting` and
+`Waits::queue`, the write of these links, `WaitCopies::set_queue`, and, at
+the end of a queued call that a receive refuses, the write-back of the
+copies with `WaitCopies::commit`, which drops them. No function of the local
+abstraction stands for them: this target proves them itself and lists them
+in its `proves`, with the functions that they reach. The write of the
+results of that call, `Completion::write`, is for the target
+[`waits`](../waits/proof.md#waits) to prove, as a root that its registration
+adds; it is among the `unclosed` of this one, with the functions of the
+context component that it reaches. The specification of the waits component
+aligns its wait records with the local abstraction, and the refinement
+theorems of the target `waits` are to discharge the premise for its
+functions; the scheduler has no specification in this release, and its
+functions stay unclosed until it has one. A premise that a translated
+function does not keep would make the refinement theorems hold
+vacuously: the review of the registration of the obligations checks each
+such premise against the translated body, and the source mutants of the
+entries, each of which must fail its theorem, would survive, which the gate
+reports.
 
 The order of the operations of different components within a transition
 is the composer's: the dispatch settles an expired wait before the
@@ -479,13 +498,13 @@ qualification cases that record the outcome of the shape in
 8. **Visibility.** The items are `pub(crate)`, as
    [extractability](contract.md#extractability) states.
 
-The qualification cases cover these shapes but the walk of the call graph
-across the thread and endpoint slots of the object table held through the
-kernel root by `&mut`, which `loop-through-mut-table` comes nearest to,
-and a write set that calls entries of three other components after its
-checks, which `try-then-indexed-writes` comes nearest to; each shape of
-the implementation that no case records gets a case of its own before the
-target is registered as formal.
+The qualification cases cover these shapes, the walk of the call graph
+while the object table is held by `&mut` with `link-walk-with-mut-table`
+and an entry that lends that table by `&` in its branches and its loop with
+`mut-table-lent-shared`, but a write set that calls entries of three other
+components after its checks, which `try-then-indexed-writes` comes nearest
+to; each shape of the implementation that no case records gets a case of
+its own before the target is registered as formal.
 
 ## Not proved
 

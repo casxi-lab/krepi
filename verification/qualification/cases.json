@@ -2367,6 +2367,70 @@
       "external_functions": [],
       "external_types": [],
       "loop_sources": []
+    },
+    {
+      "name": "sparse-copy-table",
+      "module": "Qual.SparseCopyTable",
+      "start_from": [
+        "crate::sparse_copy_table"
+      ],
+      "expect": "translated",
+      "diagnostics": [],
+      "external_functions": [],
+      "external_types": [],
+      "loop_sources": []
+    },
+    {
+      "name": "nested-class-field",
+      "module": "Qual.NestedClassField",
+      "start_from": [
+        "crate::nested_class_field"
+      ],
+      "expect": "translated",
+      "diagnostics": [],
+      "external_functions": [],
+      "external_types": [],
+      "loop_sources": []
+    },
+    {
+      "name": "source-in-record-update",
+      "module": "Qual.SourceInRecordUpdate",
+      "start_from": [
+        "crate::source_in_record_update"
+      ],
+      "expect": "translated",
+      "diagnostics": [],
+      "external_functions": [],
+      "external_types": [],
+      "loop_sources": []
+    },
+    {
+      "name": "mut-table-lent-shared",
+      "module": "Qual.MutTableLentShared",
+      "start_from": [
+        "crate::mut_table_lent_shared"
+      ],
+      "expect": "translated",
+      "diagnostics": [],
+      "external_functions": [],
+      "external_types": [],
+      "loop_sources": [
+        "mut_table_lent_shared.raise_first_loop src/lib.rs"
+      ]
+    },
+    {
+      "name": "link-walk-with-mut-table",
+      "module": "Qual.LinkWalkWithMutTable",
+      "start_from": [
+        "crate::link_walk_with_mut_table"
+      ],
+      "expect": "translated",
+      "diagnostics": [],
+      "external_functions": [],
+      "external_types": [],
+      "loop_sources": [
+        "link_walk_with_mut_table.reaches_loop src/lib.rs"
+      ]
     }
   ]
 }

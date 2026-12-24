@@ -20,7 +20,7 @@ the creation and the reap of the thread of a process belong to the modules
 release of this page. The observable behaviour that these rules serve,
 with its evidence, is in the [requirements](requirements.md). The
 [specification](specification.md) states these rules in Lean, and the
-[proof path](proof.md) plans the proof of the code against it.
+[proof path](proof.md) gives the proof of the code against it.
 
 ## Terms
 
@@ -94,7 +94,7 @@ of the lifecycle component.
 | `Ledger::new`, with the value types `ledger::Parameters` and `ledger::LedgerError` | Function that writes nothing but the ledger it returns, host-testable | The boot wiring of each board crate, once for each CPU that it starts, with the platform parameters of the board and the value of `CNTFRQ_EL0`, before any entry from EL0 | None | [Classes](#classes), [Replenishment](#replenishment) |
 | `ledger::admit` | Write entry on the copies of a write set, host-testable | The module `creation` (planned), in the write set that occupies the thread slot of a new process, with the [admission](../scheduler/contract.md#admission) of the scheduler, whose checks it makes with those of this entry in the order of errors; the boot of the root, [`creation::boot_root`](../../objects-capabilities/creation/contract.md#the-boot-of-the-root), once, for the root's thread | None | [Admission and release](#admission-and-release), [Budget records](#budget-records) |
 | `ledger::release` | Write entry on the copies of a write set, host-testable | The module `lifecycle` (planned), in the write set that reaps a process and releases its thread slot | None | [Admission and release](#admission-and-release) |
-| `ledger::charge` | Write entry on the copies of a write set, host-testable | The [scheduler](../scheduler/contract.md#entry-points), when the dispatch of the current thread stops, by its preemption, yield, block or removal, and when `requeue` charges the current dispatch up to a change of its context or of the record of the owner of its context, with the start of the dispatch or its last charge and the owner of its context | None | [Charging and debt](#charging-and-debt), [CPU time](#cpu-time) |
+| `ledger::charge` | Write entry on the copies of a write set, host-testable | The tests. The [scheduler](../scheduler/contract.md#entry-points) makes this charge through `ledger::charge_if` ([Extractability](#extractability)), when the dispatch of the current thread stops, by its preemption, yield, block or removal, and when `requeue` charges the current dispatch up to a change of its context or of the record of the owner of its context, with the start of the dispatch or its last charge and the owner of its context | None | [Charging and debt](#charging-and-debt), [CPU time](#cpu-time) |
 | `ledger::replenish` | Write entry on the copies of a write set, host-testable | The write entries of this page, for each record and class ledger that they change, before they change it; and the tests. The scheduler needs no call of its own, since `available` gives the credit as brought up to date | None | [Replenishment](#replenishment) |
 | `ledger::lend` | Write entry on the copies of a write set, host-testable | The module `ipc` (planned), when a call is delivered to its receiver, in `ipc::call` and `ipc::receive` | None | [Lending](#lending) |
 | `ledger::withdraw` | Write entry on the copies of a write set, host-testable | The module `ipc` (planned), when a call ends for any reason, in `ipc::reply`, `ipc::settle`, `ipc::reply_deleted` and `ipc::drain_step`, for its receiver and each thread downstream of it, at most `MAX_LOAN_DEPTH` in one transition | None | [Lending](#lending) |
@@ -151,6 +151,18 @@ module defines no callback: the stop of a dispatch, the delivery and end of
 a call, the creation and the reap of a process are composed by the
 scheduler and by `ipc`, `creation` and `lifecycle`, and each entry of this
 page gives only the checks and the writes of its own part.
+
+Two functions of `ledger.rs` that other modules call are no entries, and no
+roots of the target. `ledger::charge_if` takes a `ledger::Charge`, the
+thread that ran, the owner of the context of its dispatch and the start of
+the interval, or none: for a charge it has the checks, the writes and the
+items of `charge`, and for none it stages one key, which its caller gives
+and stages in any case, and writes nothing. The scheduler charges only the
+outcomes whose checks pass, so this function lets it hold no branch while it
+holds the object table. `ledger::check_loan_depth` resolves a lender and
+makes the check of `lend` on the depth of a new loan (`LoanDepth`), without
+a borrower and without a write: the module `ipc` (planned) is to make it
+among the checks of a delivery.
 
 The ledger of each CPU is in the per-CPU record of the architecture crate.
 Finding the record of the executing CPU and masking its
@@ -324,10 +336,12 @@ composers of admission and release ensure
   `since` and $n = \pi(\mathit{now}) - \pi(\mathit{since})$ the number of
   boundaries that the interval crosses; the new `stamp` is
   $\pi(\mathit{now})$. The class ledger of the class of $O$ is charged by
-  the same rule with its cap in place of $b$. The value equals that of a
-  model that charges one tick at a time and, at each boundary, sets the
-  credit to the smaller of the credit plus $b$ and $b$; a stop exactly at a
-  boundary charges the old period and then replenishes.
+  the same rule with its cap in place of $b$. For a budget or cap of at
+  most the period, as every one is ([Budget records](#budget-records),
+  Bounds), the value equals that of a model that charges one tick at a time
+  and, at each boundary, sets the credit to the smaller of the credit plus
+  $b$ and $b$; a stop exactly at a boundary charges the old period and then
+  replenishes.
 - **CPU time.** The charge adds $\mathit{now} - \mathit{since}$ to the
   `cpu` of `thread` ([CPU time](#cpu-time)).
 - **Dispatch credit.** `available(thread, now)` writes nothing and gives
@@ -581,8 +595,9 @@ ceiling of `borrower`.
 - **No change on failure.** No error changes state: an entry of this page
   that returns an error leaves every record, class ledger and holding as it
   was, the copies in the write set included; the keys that it staged before
-  its checks stay in the buffer, with copies of the items of the table as
-  they were, until the composer discards it. It writes no counter. A
+  its checks stay in the buffer until the composer discards it, a key that
+  the buffer held before with its copy, and a new key of a thread slot with
+  a copy of the slot as the object table holds it. It writes no counter. A
   composing operation that meets an error discards its buffer and the
   copies, so the kernel state after any failed operation whose write set
   stays within the capacity of a buffer, the premise of
@@ -632,10 +647,12 @@ of the root. Here:
   their checks, the resolution of their threads, of the `owner` of
   `charge` and of the owner of a source among them, before their first
   write, and then change only the copies in the write set of their caller.
-  Before their checks they stage their keys, which changes no item:
-  `stage` copies the item of the table as it is into the buffer. The
-  composing entry has made the same checks before its first write, so its
-  write phase meets none of them.
+  Before their checks they stage their keys, which changes no item: for a
+  key that the buffer does not hold, `stage` copies a thread slot as the
+  object table holds it into the buffer, and stores the key of a class
+  ledger or of the unallocated holdings alone, whose value the copies of
+  the ledger hold. The composing entry has made the same checks before its
+  first write, so its write phase meets none of them.
 - The class ledgers and the unallocated holdings with the root flag are
   per-CPU state that the write entries stage in the write set with the
   thread slots, each class ledger keyed by its CPU and its class and the
@@ -875,19 +892,21 @@ threads of a chain of loans. No lock order is stated here.
 
 The module `ledger` has no `unsafe` code, no assembly and no MMIO, and its
 entries are those that the [specification](specification.md) of the
-component covers and the planned target `budget-ledger` of its
-[proof path](proof.md) is to prove, so they have no rows of their own: the
-rows of the two paths of the module cover them and the functions that they
-reach until the refinement proof of the target proves them, as the rows of
-the paths of the objects and context modules did. `Ledger::commit` and
-`Ledger::discard`, which the composers call with the commit and the discard
-of their buffers and which no entry reaches, have rows of their own, and so
-do the four functions of `copies.rs` that only they reach, `commit`,
-`write_back`, `discard` and `forget`. An entry that a later contract adds
-to the ledger beyond the entries of this page is an open obligation of the
-contract that adds it, carried by the proof of object lifetimes, waits and
-sequential composition, by release 0.2. The entries receive the ledger of
-the executing CPU from an adapter of the architecture crate
+component covers. The target `budget-ledger` of its [proof path](proof.md)
+proves them and lists the functions that it proves and reaches, so no row
+covers them. `Ledger::commit` and `Ledger::discard`, which the composers
+call with the commit and the discard of their buffers and which no entry
+reaches, have rows of their own, and so do the four functions of
+`copies.rs` that only they reach, `commit`, `write_back`, `discard` and
+`forget`. `charge_if` and `check_loan_depth`, with the functions of
+`charging.rs` and `lending.rs` that only they reach, have rows as well: no
+root of the target reaches them, and the refinement proof of the target
+`ipc`, whose entries are to reach both, carries them. An entry that a later
+contract adds to the ledger beyond the entries of this page is an open
+obligation of the contract that adds it, carried by the proof of object
+lifetimes, waits and sequential composition, by release 0.2. The entries
+receive the ledger of the executing CPU from an adapter of the architecture
+crate
 ([rule 8](../../../conventions/provable-subset.md#8-no-interior-mutability));
 finding the per-CPU record and masking interrupts is the row of the
 [objects contract](../../objects-capabilities/objects/contract.md#open-obligations)
@@ -895,14 +914,18 @@ for that record, and the lending of the ledger is the row below.
 
 | Obligation | Kind | Verified state | Carrier | Stage |
 | --- | --- | --- | --- | --- |
-| `kernel/src/ledger.rs` | `code` | - | The refinement proof of the target budget-ledger | `0.1` |
-| `kernel/src/ledger` | `code` | - | The refinement proof of the target budget-ledger | `0.1` |
 | `kernel/src/ledger.rs#Ledger::commit` | `code` | - | The proof of object lifetimes, waits and sequential composition | `0.2` |
 | `kernel/src/ledger.rs#Ledger::discard` | `code` | - | The proof of object lifetimes, waits and sequential composition | `0.2` |
 | `kernel/src/ledger/copies.rs#commit` | `code` | - | The proof of object lifetimes, waits and sequential composition | `0.2` |
 | `kernel/src/ledger/copies.rs#write_back` | `code` | - | The proof of object lifetimes, waits and sequential composition | `0.2` |
 | `kernel/src/ledger/copies.rs#discard` | `code` | - | The proof of object lifetimes, waits and sequential composition | `0.2` |
 | `kernel/src/ledger/copies.rs#forget` | `code` | - | The proof of object lifetimes, waits and sequential composition | `0.2` |
+| `kernel/src/ledger.rs#charge_if` | `code` | - | The refinement proof of the target ipc | `0.1` |
+| `kernel/src/ledger/charging.rs#references` | `code` | - | The refinement proof of the target ipc | `0.1` |
+| `kernel/src/ledger/charging.rs#keys` | `code` | - | The refinement proof of the target ipc | `0.1` |
+| `kernel/src/ledger/charging.rs#charge_if` | `code` | - | The refinement proof of the target ipc | `0.1` |
+| `kernel/src/ledger.rs#check_loan_depth` | `code` | - | The refinement proof of the target ipc | `0.1` |
+| `kernel/src/ledger/lending.rs#check_loan_depth` | `code` | - | The refinement proof of the target ipc | `0.1` |
 | `kernel/arch/src/percpu.rs#Cpu::ledger_mut` | `code` | - | The proof of the SMP primitives and of the concurrency backend | `0.2` |
 
 ## Legacy test vectors
@@ -946,7 +969,7 @@ replay = "Krepi.SpecTests.BudgetLedger.Replay"
   file, counted from 1. The positions that this page skips are the vectors
   of the scheduler contract.
 
-A vector of this page is one test function. The vector file is to hold one
+A vector of this page is one test function. The vector file holds one
 line for each case of it through an entry of this page, with the id
 `<vector>.<n>`, `n` counting those cases from 1 in the order of the test; a
 case that its row marks not applicable has no line, and a vector whose
