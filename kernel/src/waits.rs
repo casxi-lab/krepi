@@ -1332,11 +1332,13 @@ fn is_within(
 }
 
 /// `unpause(thread, entry)`, on the copies: the end of the pause of `thread`
-/// when the step of a revocation removes `entry`. It resolves the thread, its
-/// only check. When the pause names the entry it is cleared, and the entry
-/// gives the thread to make ready; otherwise it changes and stages nothing and
-/// gives none. It stages the slot of the thread.
-// Called by the module lifecycle, which is planned.
+/// when a step of a revocation removes `entry`. The composer of the step calls
+/// it for each capability that the step removes: the module dispatch in every
+/// step of a revocation, and the module lifecycle in a teardown that makes one.
+/// It resolves the thread, its only check. When the pause names the entry it is
+/// cleared, and the entry gives the thread to make ready; otherwise it changes
+/// and stages nothing and gives none. It stages the slot of the thread.
+// Called by the modules dispatch and lifecycle, which are planned.
 #[allow(dead_code)]
 pub(crate) fn unpause(
     waits: &Waits,
