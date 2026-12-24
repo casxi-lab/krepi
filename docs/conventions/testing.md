@@ -480,9 +480,13 @@ the calibration, whose check of the two challenges that the comparator
 must reject they run with jq on receipts and logs of their own; to a
 notice of its limit in every job whose limit is an expression; to main
 commands that run under `deadline.sh` at a deadline at least two minutes
-before the limit of their step, and to every command of their steps under
+before the limit of their step, the builds of the image in the canary and
+the two image workflows included, and to every command of their steps under
 that script at a deadline that with its kill-after ends before that limit;
-and to the scripts of the measurement
+to workflow commands that are off in every step of those three workflows
+that prints text of Aeneas, Charon, the image or the registry, which one
+test runs with a stand-in of `git` that prints a workflow command, and to
+one annotation of the verdict of the canary, whatever its detail; and to the scripts of the measurement
 steps, which run with the flags of the runner's shell. One more holds the
 sentence of [CI job](../formal-verification.md#ci-job) that names the
 required checks of `main` to the check and the summary of the pull request

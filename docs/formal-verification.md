@@ -588,11 +588,16 @@ The two image workflows run only for changes to
 `verification/image/`, a candidate included, or the two workflows.
 The publish workflow runs only on pushes to `main`, and its job alone may
 write packages; a pull request never publishes an image. Both run every
-step with `bash -eo pipefail`. Before the image build, both run the tool
-checks and a check that `check_notices` of the recipe fails when any
-component that `notices.txt` lists has a missing or empty notice. After the
-build, both run `verification/image/non-root-check.sh` in the image as the
-runner's user, without network and capabilities, with the variables that
+step with `bash -eo pipefail`, and the steps that print text of Aeneas,
+Charon, the image or the registry turn workflow commands off while they
+run, so that no line of that text acts as one. Both build the image under
+`.github/scripts/deadline.sh`, which ends the build at 52 minutes, within
+the 55 of its step, and passes a cancellation on to it. Before the image
+build, both run the tool checks and a check that `check_notices` of the
+recipe fails when any component that `notices.txt` lists has a missing or
+empty notice. After the build, both run
+`verification/image/non-root-check.sh` in the image as the runner's user,
+without network and capabilities, with the variables that
 tool commands get. It fails when an entry below `/opt/krepi-formal` cannot
 be read or can be written, or is a directory that cannot be searched, when a
 Mathlib build output cannot be read, when `lake env lean` cannot check a
@@ -652,7 +657,10 @@ push nothing:
 - `toolchain canary verdict` concludes the run from those artifacts after
   the rows, also when one of them failed.
 
-The steps of a row end its job at the first that fails, each by its id:
+The steps of a row end its job at the first that fails, each by its id;
+those that print text of Aeneas, Charon or the image turn workflow commands
+off while they run, as does the step of `canary limits` that resolves the
+head:
 
 1. `runner`, `disk`, `sampler`, `xtask` and `copy`: record the runner and
    refuse a root user or a checkout of another owner, record the disk,
@@ -771,10 +779,11 @@ one of a failure. Of the build log, the error line and the output lines of
 the failure block are read; only the script that the error line of a failed
 process quotes, which the first line of the block also names, is left out,
 since it holds the recipe's own texts. The summary of the workflow run and
-one annotation give the finding, and the artifact
-`formal-canary-<run>-<attempt>` holds `verdict.json`. The artifact of each
-part holds, from `artifacts/canary/`, the records, the outputs of
-`resolve`, `derive` and `toolchain-check`, the manifest of the build and
+one annotation, which holds the first line of the detail, escaped, give the
+finding, and the artifact `formal-canary-<run>-<attempt>` holds
+`verdict.json`. The artifact of each part holds, from `artifacts/canary/`,
+the records, the outputs of `resolve`, `derive` and `toolchain-check`, the
+manifest of the build and
 that of the gate, the diff of the derived files, the two commits and the
 exit statuses of the build and of its parts; from `artifacts/image/`, the
 build log, `versions.json`, the switch export, the layers and the disk

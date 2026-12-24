@@ -3197,12 +3197,12 @@ fn the_deadline_script_writes_the_status_of_the_command_when_asked() {
     }
 }
 
-/// The steps of the workflows of the gate, the calibration, the canary and
-/// the measurements that run the main command of a container of the image,
-/// or build the image, under [`DEADLINE`]: the file, the job, the step, and
-/// the minutes of its deadline, or `None` where the matrix of the job gives
-/// them.
-const CONTAINER_STEPS: [(&str, &str, &str, Option<i64>); 20] = [
+/// The steps of the workflows of the gate, the calibration, the canary, the
+/// measurements and the image that run the main command of a container of
+/// the image, or build the image, under [`DEADLINE`]: the file, the job, the
+/// step, and the minutes of its deadline, or `None` where the matrix of the
+/// job gives them.
+const CONTAINER_STEPS: [(&str, &str, &str, Option<i64>); 22] = [
     (FORMAL, "gate", "Run the gate in the image", Some(125)),
     (FORMAL, "lane", "Run the lane in the image", None),
     (FORMAL, "lane", COMPARATOR_STEP, Some(35)),
@@ -3258,16 +3258,26 @@ const CONTAINER_STEPS: [(&str, &str, &str, Option<i64>); 20] = [
         Some(3),
     ),
     (MEASURE, "comparator", MEASURED_COMPARATOR, Some(23)),
+    (IMAGE_BUILD, "build", "Build the image", Some(52)),
+    (IMAGE_PUBLISH, "publish", "Build the image", Some(52)),
 ];
 /// The workflow of the toolchain canary.
 const CANARY: &str = ".github/workflows/formal-canary.yml";
+/// The workflows that build the image, on a pull request and from main.
+const IMAGE_BUILD: &str = ".github/workflows/formal-image-build.yml";
+const IMAGE_PUBLISH: &str = ".github/workflows/formal-image-publish.yml";
 /// The step of the measurement of the comparator.
 const MEASURED_COMPARATOR: &str = "Run lake comparator in each mode and container setting";
 /// The other steps of those workflows that start a container of the image,
 /// each briefly and within a limit of a few minutes: the probes, and these,
-/// which pull the image or record it.
-const SHORT_CONTAINER_STEPS: [&str; 2] =
-    ["Record the runner and pull the image", "Record the image"];
+/// which pull the image, record it or check it.
+const SHORT_CONTAINER_STEPS: [&str; 3] = [
+    "Record the runner and pull the image",
+    "Record the image",
+    IMAGE_CHECK,
+];
+/// The step that checks a built image.
+const IMAGE_CHECK: &str = "Check the image as a user other than root";
 
 /// The options, the deadline and the kill-after with which the line `line`
 /// runs its command under [`DEADLINE`], if it does: whether it turns
@@ -3304,8 +3314,16 @@ fn duration_seconds(text: &str) -> Option<i64> {
 fn the_main_commands_of_the_formal_workflows_run_under_their_deadlines() {
     let mut checked = Vec::new();
     let (mut calls, mut written) = (0, 0);
+    let files = [
+        FORMAL,
+        CALIBRATION,
+        CANARY,
+        MEASURE,
+        IMAGE_BUILD,
+        IMAGE_PUBLISH,
+    ];
     for (path, document) in workflows() {
-        if ![FORMAL, CALIBRATION, CANARY, MEASURE].contains(&path.as_str()) {
+        if !files.contains(&path.as_str()) {
             continue;
         }
         for (key, job) in jobs(&document) {
@@ -3409,6 +3427,171 @@ fn the_main_commands_of_the_formal_workflows_run_under_their_deadlines() {
         let status = exec.and_then(|line| deadline_options(line)?.1);
         assert_eq!(status, Some(file), "{name}");
     }
+}
+
+/// The lines that turn workflow commands off at the start of a script, and
+/// on again when it ends.
+const STOP_COMMANDS: &str = "token=$(openssl rand -hex 16)\n\
+                             echo \"::stop-commands::$token\"\n\
+                             trap 'echo \"::$token::\"' EXIT\n";
+const FETCH: &str = "Fetch the pinned Aeneas and Charon sources";
+const SOURCES_CHECK: &str = "Check the sources and the patch against the manifest";
+const PUBLISH: &str = "Publish the image and print its digest";
+const CONCLUDE: &str = "Conclude the canary run";
+/// The steps of the canary and of the image workflows that print text of
+/// Aeneas, Charon, the image or the registry, by their file and job.
+const UPSTREAM_STEPS: [(&str, &str, &[&str]); 5] = [
+    (
+        IMAGE_BUILD,
+        "build",
+        &[
+            FETCH,
+            SOURCES_CHECK,
+            "Build the image",
+            "Record the image",
+            IMAGE_CHECK,
+        ],
+    ),
+    (
+        IMAGE_PUBLISH,
+        "publish",
+        &[
+            FETCH,
+            SOURCES_CHECK,
+            "Build the image",
+            "Record the image",
+            IMAGE_CHECK,
+            PUBLISH,
+        ],
+    ),
+    (CANARY, "limits", &["Resolve the head of Aeneas main"]),
+    (
+        CANARY,
+        "canary",
+        &[
+            "Resolve the tools of Aeneas main",
+            "Derive the tool manifest",
+            FETCH,
+            SOURCES_CHECK,
+            "Check that the patch applies",
+            "Build the image",
+            "Record the image",
+            "Fill the build fact and commit the derived files",
+            "Run the gate in the image",
+            "Run the lane in the image",
+            COMPARATOR_STEP,
+            "Run the shard in the image",
+        ],
+    ),
+    (CANARY, "verdict", &[CONCLUDE]),
+];
+/// The commands whose output may hold such text, and the steps that run one
+/// of them and print none: the parts come from the registry of krepi, and
+/// the probe prints its own words and what the kernel reports.
+const UPSTREAM_COMMANDS: [&str; 7] = [
+    "git ",
+    "curl ",
+    "docker run ",
+    "docker build ",
+    "docker push ",
+    "formal toolchain-check",
+    "xtask formal canary ",
+];
+const OWN_TEXT_STEPS: [&str; 2] = [
+    "Compute the parts and their limits from the registry",
+    "Probe the container of the gate",
+];
+
+#[test]
+fn the_steps_that_print_upstream_text_turn_workflow_commands_off() {
+    for path in [IMAGE_BUILD, IMAGE_PUBLISH, CANARY] {
+        let document = workflow(path);
+        for (key, job) in jobs(&document) {
+            let mut found = Vec::new();
+            for step in job["steps"].as_vec().into_iter().flatten() {
+                let name = step["name"].as_str().unwrap_or_default();
+                let script = step["run"].as_str().unwrap_or_default();
+                let prints = UPSTREAM_COMMANDS.iter().any(|text| script.contains(text));
+                if !prints || OWN_TEXT_STEPS.contains(&name) {
+                    continue;
+                }
+                found.push(name);
+                // The verdict ends with an annotation of its own; another
+                // test runs it.
+                let off = script.starts_with(STOP_COMMANDS)
+                    || (logical_lines(script).iter())
+                        .any(|line| deadline_options(line).is_some_and(|options| options.0))
+                    || name == CONCLUDE;
+                assert!(off, "{path}: {key}: {name}");
+            }
+            let listed = (UPSTREAM_STEPS.iter()).find(|(f, j, _)| (*f, *j) == (path, key));
+            assert_eq!(found, listed.expect("the job").2, "{path}: {key}");
+        }
+    }
+}
+
+#[test]
+fn a_workflow_command_that_git_prints_is_printed_with_the_commands_off() {
+    // The fetch of the sources with stand-ins of jq and of a git that prints
+    // a workflow command: the commands are on again at the end, also when
+    // git fails.
+    let build = workflow(IMAGE_BUILD);
+    let script = step_named(&build["jobs"]["build"], FETCH)["run"].as_str();
+    for (status, code) in [("0", 0), ("3", 3)] {
+        let scratch = Scratch::temporary("fetch");
+        stand_in(&scratch, "bin/jq", "echo value\n");
+        let git = "echo ::warning::forged\nexit \"$STATUS\"\n";
+        let path = stand_in(&scratch, "bin/git", git);
+        let vars = [("PATH", path.as_str()), ("STATUS", status)];
+        let output = run_step_in(&scratch, script.expect("a script"), &vars);
+        assert_eq!(output.status.code(), Some(code));
+        let text = String::from_utf8_lossy(&output.stdout);
+        let forged = printed_with_commands_off(&text);
+        assert!(!forged.is_empty(), "git ran");
+        assert!(forged.iter().all(|line| *line == "::warning::forged"));
+    }
+}
+
+/// The lines of the output `text` of a step between the one that turns
+/// workflow commands off, its first, and the one that turns them on, its
+/// last.
+fn printed_with_commands_off(text: &str) -> Vec<&str> {
+    let mut lines = text.lines();
+    let first = lines.next().unwrap_or_default();
+    let token = first.strip_prefix("::stop-commands::");
+    let token = token.unwrap_or_else(|| panic!("commands are on: {text}"));
+    assert_eq!(token.len(), 32, "{text}");
+    let end = format!("::{token}::");
+    assert_eq!(lines.next_back(), Some(end.as_str()), "{text}");
+    lines.collect()
+}
+
+#[test]
+fn the_canary_verdict_writes_one_annotation_whatever_its_detail() {
+    if !has_jq() {
+        eprintln!("skipped: jq is not on the path");
+        return;
+    }
+    let canary = workflow(CANARY);
+    let script = step_named(&canary["jobs"]["verdict"], CONCLUDE)["run"].as_str();
+    let scratch = Scratch::temporary("verdict");
+    let record = serde_json::json!({
+        "verdict": "BROKEN",
+        "detail": "a 5%\r::error::x\n::error::y",
+        "data": null,
+    });
+    scratch.write("artifacts/canary/verdict.json", &record.to_string());
+    // The program prints the detail, as the command does, and fails.
+    let xtask = "jq -r .detail artifacts/canary/verdict.json\nexit 1\n";
+    stand_in(&scratch, "xtask/target/debug/xtask", xtask);
+    let vars = [("OUTCOMES", "limits=success")];
+    let output = run_step_in(&scratch, script.expect("a script"), &vars);
+    assert_eq!(output.status.code(), Some(1));
+    let text = String::from_utf8_lossy(&output.stdout);
+    let annotation = "::warning title=formal canary BROKEN::a 5%25%0D::error::x\n";
+    let before = text.strip_suffix(annotation);
+    let printed = printed_with_commands_off(before.unwrap_or_else(|| panic!("{text}")));
+    assert_eq!(printed, ["a 5%\r::error::x", "::error::y"]);
 }
 
 #[test]
@@ -4144,15 +4327,7 @@ fn the_usage_workflow_runs_monthly_and_by_hand_with_read_permissions() {
         .find(|step| step["name"].as_str() == Some("Read the usage"))
         .and_then(|step| step["run"].as_str())
         .expect("the step that reads the data");
-    let lines: Vec<&str> = read.lines().collect();
-    assert_eq!(
-        lines[..3],
-        [
-            "token=$(openssl rand -hex 16)",
-            "echo \"::stop-commands::$token\"",
-            "trap 'echo \"::$token::\"' EXIT",
-        ]
-    );
+    assert!(read.starts_with(STOP_COMMANDS), "{read}");
     assert!(read.contains("/actions/runs?created="));
     assert!(read.contains("jobs?filter=all"));
     assert!(read.contains("https://ghcr.io/token?scope=repository:$package:pull"));
