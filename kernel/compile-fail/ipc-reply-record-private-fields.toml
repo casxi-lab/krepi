@@ -1,0 +1,7 @@
+# The fields of a reply record are private to the module ipc: a struct literal
+# of `ReplyRecord` in another module does not compile, so only the entries of
+# the module raise a reply generation or write the state of a call.
+file = "kernel/src/lib.rs"
+find = "pub mod ipc;"
+replace = "pub mod ipc;\n\n/// A record that the entries of the module did not write.\npub(crate) fn forged(record: ipc::ReplyRecord) -> ipc::ReplyRecord {\n    ipc::ReplyRecord { ..record }\n}"
+error = "E0451"

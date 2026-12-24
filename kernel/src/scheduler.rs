@@ -59,13 +59,12 @@
 //! (`docs/conventions/provable-subset.md`) with one exception that its
 //! contract states. The entries hold no branch: they resolve, read the
 //! ledger, stage their keys and pass the results as values to a function of
-//! a submodule that checks and writes. Two functions call an entry of the
-//! ledger, which takes the object table, under a branch or in a loop: the
-//! walk of a run queue, which reads the credit of each thread that it
-//! passes, and the charge of a stop, which only some outcomes make; the
-//! pinned tools reject such a function, and the module has no proof target
-//! yet. The three classes are written out one by one; classes are compared
-//! by level, references field by field, never with a derived method.
+//! a submodule that checks and writes. One function calls an entry of the
+//! ledger, which takes the object table, in a loop: the walk of a run queue,
+//! which reads the credit of each thread that it passes; the pinned tools
+//! reject such a function, and the module has no proof target yet. The three
+//! classes are written out one by one; classes are compared by level,
+//! references field by field, never with a derived method.
 
 // The subset writes a `match` or a comparison where Clippy suggests a
 // library function without a model or a shape that the pinned tools reject;
@@ -280,8 +279,6 @@ impl RunQueues {
 
     /// `commit()`: writes the copies of the write set in progress back into
     /// the record and empties them, with the commit of the composer's buffer.
-    // Called by the composers of the write entries, which are planned.
-    #[allow(dead_code)]
     pub(crate) fn commit(&mut self) {
         copies::commit(self)
     }
@@ -289,8 +286,6 @@ impl RunQueues {
     /// `discard()`: drops the copies, so that the record is as the last
     /// write-back left it, with the discard of the composer's buffer or a
     /// commit of it that fails at a fault-injection point.
-    // Called by the composers of the write entries, which are planned.
-    #[allow(dead_code)]
     pub(crate) fn discard(&mut self) {
         copies::discard(self)
     }
@@ -349,8 +344,6 @@ pub(crate) fn admit(
 /// (`InvalidState`); the thread joins the tail of the run queue of its
 /// effective class with a whole time slice, with credit or without, and sets
 /// the reschedule flag as `admit` does. It stages the items of `admit`.
-// Called by the modules ipc, lifecycle and dispatch, which are planned.
-#[allow(dead_code)]
 pub(crate) fn enqueue(
     queues: &mut RunQueues,
     ledger: &Ledger,
@@ -415,9 +408,10 @@ pub(crate) fn preempt(
     now: u64,
 ) -> Result<(), SchedulerError> {
     let plan = stops::preempt_plan(queues, now);
-    let charged = stops::settle(ledger, table, buffer, stops::charge_of(plan), now);
+    let key = stops::stopped_key(plan);
+    let charged = stops::settle(ledger, table, buffer, stops::charge_of(plan), key, now);
     let credit = ledger::available(ledger, table, stops::thread_of(plan), now);
-    let _ = buffer.stage(table, stops::stopped_key(plan));
+    let _ = buffer.stage(table, key);
     let _ = buffer.stage(table, stops::placed_key(queues, plan, credit, now));
     let _ = buffer.stage(table, copies::record_key());
     stops::preempt(queues, plan, charged, credit, now)
@@ -437,9 +431,10 @@ pub(crate) fn yield_now(
     now: u64,
 ) -> Result<(), SchedulerError> {
     let plan = stops::current_plan(queues);
-    let charged = stops::settle(ledger, table, buffer, stops::charge_of(plan), now);
+    let key = stops::stopped_key(plan);
+    let charged = stops::settle(ledger, table, buffer, stops::charge_of(plan), key, now);
     let credit = ledger::available(ledger, table, stops::thread_of(plan), now);
-    let _ = buffer.stage(table, stops::stopped_key(plan));
+    let _ = buffer.stage(table, key);
     let _ = buffer.stage(table, stops::tail_key(queues, plan, credit));
     let _ = buffer.stage(table, copies::record_key());
     stops::yield_now(queues, plan, charged, credit)
@@ -450,8 +445,6 @@ pub(crate) fn yield_now(
 /// interval taken from the slice left, the thread blocked and the flag
 /// cleared. It stages the thread slot and the record, with the items of
 /// `ledger::charge`.
-// Called by the modules ipc and dispatch, which are planned.
-#[allow(dead_code)]
 pub(crate) fn block(
     queues: &mut RunQueues,
     ledger: &mut Ledger,
@@ -460,8 +453,9 @@ pub(crate) fn block(
     now: u64,
 ) -> Result<(), SchedulerError> {
     let plan = stops::current_plan(queues);
-    let charged = stops::settle(ledger, table, buffer, stops::charge_of(plan), now);
-    let _ = buffer.stage(table, stops::stopped_key(plan));
+    let key = stops::stopped_key(plan);
+    let charged = stops::settle(ledger, table, buffer, stops::charge_of(plan), key, now);
+    let _ = buffer.stage(table, key);
     let _ = buffer.stage(table, copies::record_key());
     stops::block(queues, plan, charged, now)
 }
@@ -485,12 +479,11 @@ pub(crate) fn remove(
 ) -> Result<(), SchedulerError> {
     let thread_slot = table.resolve(thread, ObjectKind::Thread);
     let plan = readiness::removal(queues, thread, thread_slot);
-    let charged = stops::settle(ledger, table, buffer, readiness::change_charge(plan), now);
-    let _ = buffer.stage(table, copies::slot_key(thread.slot));
-    let _ = buffer.stage(
-        table,
-        readiness::before_key(plan, copies::slot_key(thread.slot)),
-    );
+    let key = copies::slot_key(thread.slot);
+    let charge = readiness::change_charge(plan);
+    let charged = stops::settle(ledger, table, buffer, charge, key, now);
+    let _ = buffer.stage(table, key);
+    let _ = buffer.stage(table, readiness::before_key(plan, key));
     let _ = buffer.stage(table, readiness::removal_record_key(plan, thread));
     readiness::remove(queues, plan, charged)
 }
@@ -506,8 +499,6 @@ pub(crate) fn remove(
 /// set. It stages the thread slot and the record, for a ready thread the
 /// slot before it and the slot of the last thread of its new queue, and for
 /// the current thread the items of `ledger::charge`.
-// Called by the modules ipc, creation and lifecycle, which are planned.
-#[allow(dead_code)]
 pub(crate) fn requeue(
     queues: &mut RunQueues,
     ledger: &mut Ledger,
@@ -519,8 +510,10 @@ pub(crate) fn requeue(
     let thread_slot = table.resolve(thread, ObjectKind::Thread);
     let credit = ledger::available(ledger, table, thread, now);
     let plan = readiness::requeueing(queues, thread, thread_slot);
-    let charged = stops::settle(ledger, table, buffer, readiness::change_charge(plan), now);
-    let _ = buffer.stage(table, copies::slot_key(thread.slot));
+    let key = copies::slot_key(thread.slot);
+    let charge = readiness::change_charge(plan);
+    let charged = stops::settle(ledger, table, buffer, charge, key, now);
+    let _ = buffer.stage(table, key);
     let _ = buffer.stage(table, readiness::before_key(plan, copies::record_key()));
     let _ = buffer.stage(table, readiness::requeue_tail_key(queues, plan, credit));
     let _ = buffer.stage(table, copies::record_key());

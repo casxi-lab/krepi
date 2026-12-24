@@ -71,7 +71,9 @@
 //! (`docs/conventions/provable-subset.md`) in the code shapes of the
 //! component's proof path (`docs/domains/scheduling/budget-ledger/proof.md`).
 //! The nine entries are defined in this file at the paths of the roots of
-//! the target; the submodules hold their bodies. The entries that take the
+//! the target, with `charge_if` and `check_loan_depth`, which the scheduler
+//! and the module `ipc` call and which are no roots of it; the
+//! submodules hold their bodies. The entries that take the
 //! object table by `&` hold no branch themselves, as those of the objects
 //! module do: they resolve their references, stage their keys and pass the
 //! results, as values, with the ledger to a function of a submodule that
@@ -108,7 +110,7 @@ mod lending;
 #[cfg(test)]
 mod tests;
 
-use crate::objects::{ObjectKind, ObjectRef, ObjectTable, WRITE_SET_CAPACITY, WriteSet};
+use crate::objects::{ObjectKind, ObjectRef, ObjectTable, WRITE_SET_CAPACITY, WriteKey, WriteSet};
 
 /// `MAX_LOAN_DEPTH` = 8: the most loans from the owner of a context to the
 /// thread that runs on it.
@@ -339,6 +341,18 @@ pub(crate) enum ReplenishTarget {
     Class(Class),
 }
 
+/// The interval of a dispatch that [`charge_if`] charges, up to the time of
+/// the call.
+#[derive(Clone, Copy)]
+pub(crate) struct Charge {
+    /// The thread that ran.
+    pub(crate) thread: ObjectRef,
+    /// The owner of the context of the dispatch.
+    pub(crate) owner: ObjectRef,
+    /// The start of the interval.
+    pub(crate) since: u64,
+}
+
 /// The result of `withdraw`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Withdrawal {
@@ -426,8 +440,6 @@ impl Ledger {
     /// the ledger, the class ledgers, the unallocated holdings, the root flag
     /// and each record that the copies hold, and empties the copies. The
     /// composer calls it when it commits its write-set buffer.
-    // Called by the composers of the write entries, which are planned.
-    #[allow(dead_code)]
     pub(crate) fn commit(&mut self) {
         copies::commit(self)
     }
@@ -437,8 +449,6 @@ impl Ledger {
     /// the capacity of a write-set buffer. The composer calls it when it
     /// discards its write-set buffer, and when a commit of the buffer fails
     /// at a fault-injection point.
-    // Called by the composers of the write entries, which are planned.
-    #[allow(dead_code)]
     pub(crate) fn discard(&mut self) {
         copies::discard(self)
     }
@@ -525,7 +535,8 @@ pub(crate) fn release(
 /// and adds `now - since` to the `cpu` of `thread`. It stages the thread
 /// slot of the owner, the class ledger of its class and the thread slot of
 /// `thread`.
-// Called by the module scheduler, which is planned.
+// Called by the tests; the scheduler, which charges only some of its
+// outcomes, calls `charge_if`.
 #[allow(dead_code)]
 pub(crate) fn charge(
     ledger: &mut Ledger,
@@ -543,6 +554,29 @@ pub(crate) fn charge(
     let _ = buffer.stage(table, copies::class_key(class));
     let _ = buffer.stage(table, copies::slot_key(thread));
     charging::charge(ledger, thread, thread_slot, owner, owner_slot, since, now)
+}
+
+/// `charge_if(charge, key, now)`, on the copies of `ledger`: `charge` of the
+/// interval of `charge` up to `now`, with the same checks, writes and items,
+/// or, for none, nothing but the stage of `key`, an item that its caller
+/// stages in any case. A caller that charges only some of its outcomes so
+/// holds no branch while it holds the object table.
+pub(crate) fn charge_if(
+    ledger: &mut Ledger,
+    table: &ObjectTable<'_>,
+    buffer: &mut WriteSet,
+    charge: Option<Charge>,
+    key: WriteKey,
+    now: u64,
+) -> Result<(), LedgerError> {
+    let (thread, owner) = charging::references(charge);
+    let thread_slot = table.resolve(thread, ObjectKind::Thread);
+    let owner_slot = table.resolve(owner, ObjectKind::Thread);
+    let keys = charging::keys(ledger, charge, key);
+    let _ = buffer.stage(table, keys[0]);
+    let _ = buffer.stage(table, keys[1]);
+    let _ = buffer.stage(table, keys[2]);
+    charging::charge_if(ledger, charge, thread_slot, owner_slot, now)
 }
 
 /// `replenish(target, now)`, on the copies of `ledger`: for a thread, it
@@ -577,8 +611,6 @@ pub(crate) fn replenish(
 /// borrower alone: its source and its effective class, the higher of its
 /// own class and the lower of the lender's effective class and its ceiling.
 /// It stages the thread slot of the borrower.
-// Called by the module ipc, which is planned.
-#[allow(dead_code)]
 pub(crate) fn lend(
     ledger: &mut Ledger,
     table: &ObjectTable<'_>,
@@ -601,13 +633,24 @@ pub(crate) fn lend(
     )
 }
 
+/// `check_loan_depth(lender)`: the check that `lend` makes of the depth of a
+/// new loan, for a caller that makes it before its own first write: it
+/// resolves the lender, and the loan of the lender's context would be at most
+/// [`MAX_LOAN_DEPTH`] deep (`LoanDepth`). It writes nothing.
+pub(crate) fn check_loan_depth(
+    ledger: &Ledger,
+    table: &ObjectTable<'_>,
+    lender: ObjectRef,
+) -> Result<(), LedgerError> {
+    let lender_slot = table.resolve(lender, ObjectKind::Thread);
+    lending::check_loan_depth(ledger, lender, lender_slot)
+}
+
 /// `withdraw(borrower)`, on the copies of `ledger`: it resolves the
 /// borrower, its only check; for a record with a source it clears the
 /// source, sets the effective class to the thread's own class and gives
 /// `Withdrawn`, and for a record without one it writes nothing and gives
 /// `None`. It stages the thread slot of the borrower.
-// Called by the module ipc, which is planned.
-#[allow(dead_code)]
 pub(crate) fn withdraw(
     ledger: &mut Ledger,
     table: &ObjectTable<'_>,
@@ -626,8 +669,6 @@ pub(crate) fn withdraw(
 /// and of the class ledger of its class, both brought up to date at `now`;
 /// the end of the current period at `now`; and the effective class of the
 /// thread.
-// Called by the module scheduler, which is planned.
-#[allow(dead_code)]
 pub(crate) fn available(
     ledger: &Ledger,
     table: &ObjectTable<'_>,

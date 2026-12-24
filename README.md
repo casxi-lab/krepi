@@ -21,7 +21,7 @@ space, with only the capabilities that the system grants them.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset=".github/assets/architecture-dark.svg">
-  <img alt="The layers of krepi. At EL0, planned: the root, the system services, the device drivers and the applications, which reach the kernel through system calls, IPC, notifications and shared pages, all authorized. At EL1, the kernel: the provable core, whose items are each to refine a Lean specification (the refinement of fdt, page_tables, objects, context and ledger proved under the premises of their proof paths; capabilities with a proved specification and code whose refinement is not proved yet; scheduler with code tested on the host and no specification yet; the others planned), returns write plans to the architecture crate, which carries them out on the hardware; the board crates pass board values to the core. The architecture and board code, with its assembly, unsafe and MMIO, is tested and listed as open obligations. Below: the Raspberry Pi 5 and QEMU virt." src=".github/assets/architecture.svg" width="840">
+  <img alt="The layers of krepi. At EL0, planned: the root, the system services, the device drivers and the applications, which reach the kernel through system calls, IPC, notifications and shared pages, all authorized. At EL1, the kernel: the provable core, whose items are each to refine a Lean specification (the refinement of fdt, page_tables, objects, context and ledger proved under the premises of their proof paths; capabilities, ipc and waits with a proved specification and code, of waits a part, whose refinement is not proved yet; scheduler with code tested on the host and no specification yet; the others planned), returns write plans to the architecture crate, which carries them out on the hardware; the board crates pass board values to the core. The architecture and board code, with its assembly, unsafe and MMIO, is tested and listed as open obligations. Below: the Raspberry Pi 5 and QEMU virt." src=".github/assets/architecture.svg" width="840">
 </picture>
 
 krepi is at an early stage, and it is not a verified kernel. It boots on
@@ -142,8 +142,8 @@ What boots today:
 - **EL0 on QEMU virt.** Test images run processes of a test harness at
   EL0, each in an address space of its own, through the kernel's entry
   from EL0 and return to it.
-- **Not yet.** There are no system calls, IPC, resident root or services,
-  so no user program runs.
+- **Not yet.** There are no system calls, so no program reaches the code of
+  IPC, and there is no resident root and no service, so no user program runs.
 
 Where each component stands:
 
@@ -153,12 +153,14 @@ Where each component stands:
 | Page tables (`page_tables`) | The translation tables, the kernel mappings, the direct map and the page ownership table | The code refines its specification under the premises of its [proof path](docs/domains/memory/page-tables/proof.md), among them a boot memory map that the `fdt` entries built; a few functions are open obligations |
 | Object table (`objects`) | Kernel objects, generations, quotas and write-set transactions | The code refines its specification under the premises of its [proof path](docs/domains/objects-capabilities/objects/proof.md) |
 | Saved user context (`context`) | A thread's saved user context and its validation before each return to EL0 | The code refines its specification under the premises of its [proof path](docs/domains/boot-platform/context/proof.md) |
-| Budget ledger (`ledger`) | The accounting of scheduling budgets | The code refines its specification under the premises of its [proof path](docs/domains/scheduling/budget-ledger/proof.md); the write-back and the discard of a write set are open obligations |
+| Budget ledger (`ledger`) | The accounting of scheduling budgets | The code refines its specification under the premises of its [proof path](docs/domains/scheduling/budget-ledger/proof.md); the function through which the scheduler charges, a check of a loan made apart, and the write-back and the discard of a write set are open obligations |
 | Scheduler (`scheduler`) | The run queues of a CPU, the choice of the next thread and the end of its dispatch | Requirements and contract written; code written and tested on the host, no specification yet |
 | Capabilities (`capabilities`) | The capability table of each process: lookup, derivation, revocation and transfer | Specification and its properties proved; code written and tested on the host and on QEMU virt, its refinement not proved yet |
 | Boot, architecture and board code | Cold entry, exception vectors, caches and TLBs, the MMU, drivers | Tested on QEMU and on the Pi 5; not proved |
 | Address spaces (`address_space`) | ASIDs, the boot bundle and the root plan, the entry from EL0 and the return to it | Tested on the host and on QEMU virt; not proved |
-| IPC, waits, VM, process creation and lifecycle, system-call dispatch | The rest of the kernel's mechanisms | Requirements and contracts written; no code yet |
+| IPC (`ipc`) | Endpoints, calls, receives and one-shot replies, the transfer of a capability with a message and the loan of a budget | Specification and its properties proved; code written and tested on the host, reached by no system call, its refinement not proved yet |
+| Waits (`waits`) | What a blocked thread waits for: calls and receives, notifications, deadlines and wait sets | Specification and its properties proved; of the code, only the waits of calls and receives exist, tested on the host, their refinement not proved yet |
+| VM, process creation and lifecycle, system-call dispatch | The rest of the kernel's mechanisms | Requirements and contracts written |
 | Loader validation and the kernel root | The kernel's validation of a program image that the EL0 loader loaded; the state that the entries of the core share | Planned |
 
 All code outside the five proved targets is unverified. Each privileged

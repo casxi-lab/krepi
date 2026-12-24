@@ -26,7 +26,9 @@
 //! and the counts that the write set in progress changes. Every entry but
 //! `Tables::new` takes the object table by `&`, the table on whose entries
 //! `Tables::new` made these tables, as the last commit left it. The read
-//! entries, `lookup` and `count`, read the object table alone. A write entry
+//! entries, `lookup` and `count`, read the object table alone. The checks of
+//! a reservation made apart, `check_source`, `check_depth` and `check_slot`,
+//! take the buffer by `&` and read through its copies. A write entry
 //! also takes the write-set buffer of the executing CPU by `&mut`, reads
 //! every item through the copies that the buffer holds, so it sees the
 //! changes of the write set in progress, stages the items that it changes
@@ -240,8 +242,8 @@ pub(crate) struct Rights(pub(crate) u8);
 /// The rights by their names: bit 0 is OBSERVE, SEND, REPLY, SIGNAL or MAP,
 /// bit 1 CONTROL, RECEIVE, WAIT, ISSUE or INTERRUPT, and bits 2, 3 and 4 are
 /// GRANT, REVOKE and CREATE.
-// The rights are the constants of the operations that look up a handle,
-// which are planned.
+// The rights are the constants of the operations that look up a handle, of
+// which only those of the module ipc exist.
 #[allow(dead_code)]
 impl Rights {
     /// Query a process, a thread or the device directory, and subscribe to
@@ -395,7 +397,8 @@ pub(crate) struct Found {
 }
 
 /// How a transfer passes its capability on.
-// The variants are given by the modules ipc and creation, which are planned.
+// The variants are given by the composers of `ipc::call` and by the module
+// creation, which are planned.
 #[allow(dead_code)]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum TransferMode {
@@ -491,9 +494,6 @@ impl Tables {
     /// (`PermissionDenied`); neither it nor a live ancestor is marked for
     /// revocation (`RevocationPending`); it is not the source of a pending
     /// move (`TransferPending`). It writes nothing.
-    // Called by the modules of the core that take a handle, which are
-    // planned.
-    #[allow(dead_code)]
     pub(crate) fn lookup(
         &self,
         table: &ObjectTable<'_>,
@@ -524,9 +524,6 @@ impl Tables {
     /// slot to the process and, but for a reply, adds one to the count of
     /// the object. Its write set is the entry, the object slot and the
     /// process slot of the table.
-    // Called by the modules creation and ipc and the boot of the root, which
-    // are planned.
-    #[allow(dead_code)]
     pub(crate) fn install(
         &mut self,
         table: &ObjectTable<'_>,
@@ -635,8 +632,6 @@ impl Tables {
     /// siblings; its first and last children; its nearest live ancestor; the
     /// object slot; the process slot of the caller; and, for a release, the
     /// counts of the pool and the record of the owner: at most 10 items.
-    // Called by the modules dispatch and ipc, which are planned.
-    #[allow(dead_code)]
     pub(crate) fn close(
         &mut self,
         table: &ObjectTable<'_>,
@@ -700,8 +695,6 @@ impl Tables {
     /// one capability slot to the receiver and adds one to the count of the
     /// object. Its write set is that of `derive`, with the process slot of
     /// the receiver.
-    // Called by the modules ipc and creation, which are planned.
-    #[allow(dead_code)]
     pub(crate) fn reserve(
         &mut self,
         table: &ObjectTable<'_>,
@@ -733,6 +726,56 @@ impl Tables {
         self.place(table, buffer, receiver, plan)
     }
 
+    /// `check_source(table, buffer, sender, source, rights)`: the checks that
+    /// `reserve` makes of its source, for a caller that makes them before a
+    /// reservation or without one: those of `lookup` for any kind, with GRANT
+    /// and the rights `rights`, in the same order. It gives the reference of
+    /// the source and writes nothing.
+    pub(crate) fn check_source(
+        &self,
+        table: &ObjectTable<'_>,
+        buffer: &WriteSet,
+        sender: ObjectRef,
+        source: Handle,
+        rights: Rights,
+    ) -> Result<EntryRef, CapabilityError> {
+        let stored = reads::stored(table.entries(), self.slots);
+        let entry = reads::own_copy(stored, buffer, sender, lookup::slot_number(source));
+        let resolved = table.resolve(entry.object, lookup::object_kind(entry.kind));
+        let object = reads::object(resolved, buffer, entry.object, entry.kind);
+        lookup::check_source(stored, buffer, sender, source, &entry, object, rights)
+    }
+
+    /// `check_depth(table, buffer, source)`: the check that `reserve` makes
+    /// of the depth of its new path, for the source that `check_source` gave:
+    /// the source and its live ancestors are at most [`MAX_DEPTH`] references
+    /// (`DepthExceeded`). It writes nothing.
+    pub(crate) fn check_depth(
+        &self,
+        table: &ObjectTable<'_>,
+        buffer: &WriteSet,
+        source: EntryRef,
+    ) -> Result<(), CapabilityError> {
+        let stored = reads::stored(table.entries(), self.slots);
+        placing::check_depth(stored, buffer, source)
+    }
+
+    /// `check_slot(table, buffer, receiver, slot)`: the checks that `install`
+    /// and `reserve` make of their target, in the same order: the slot is
+    /// below `capability_slots` (`InvalidSlot`), holds no capability
+    /// (`SlotOccupied`) and has not retired (`GenerationExhausted`). It writes
+    /// nothing.
+    pub(crate) fn check_slot(
+        &self,
+        table: &ObjectTable<'_>,
+        buffer: &WriteSet,
+        receiver: ObjectRef,
+        slot: u64,
+    ) -> Result<(), CapabilityError> {
+        let stored = reads::stored(table.entries(), self.slots);
+        placing::check_slot(stored, buffer, receiver, slot)
+    }
+
     /// `commit(table, buffer, reservation)`, on the copies of `buffer`: makes
     /// the reserved entry usable and gives the receiver's handle of it. For a
     /// move it then deletes the source as `close` does, so the received
@@ -743,8 +786,6 @@ impl Tables {
     /// (`RevocationPending`). A copy whose source has been closed commits all
     /// the same. The write set is the reservation and, for a move, that of the
     /// deletion of the source: at most 9 items.
-    // Called by the modules ipc and creation, which are planned.
-    #[allow(dead_code)]
     pub(crate) fn commit(
         &mut self,
         table: &ObjectTable<'_>,
@@ -768,7 +809,8 @@ impl Tables {
     /// capability that has taken the slot since. It refuses no reservation.
     /// The write set is that of the deletion of the reservation: at most 8
     /// items.
-    // Called by the module ipc, which is planned.
+    // No composer of release 0.1 calls it: the module ipc commits a
+    // reservation in the write set that makes it.
     #[allow(dead_code)]
     pub(crate) fn abort(
         &mut self,
@@ -837,8 +879,6 @@ impl Tables {
     /// `write_counts(table)`: writes the counts that the write set changed
     /// in place and leaves none. The composer calls it right after the
     /// commit of its buffer. It cannot fail.
-    // Called by the composers of the write entries, which are planned.
-    #[allow(dead_code)]
     pub(crate) fn write_counts(&mut self, table: &mut ObjectTable<'_>) {
         counts::write(&self.changes, table);
         self.changes.len = 0;
@@ -847,8 +887,6 @@ impl Tables {
     /// `drop_counts()`: drops the counts that the write set changed. The
     /// composer calls it when it discards its buffer, and when a commit of
     /// the buffer fails at a fault-injection point.
-    // Called by the composers of the write entries, which are planned.
-    #[allow(dead_code)]
     pub(crate) fn drop_counts(&mut self) {
         self.changes.len = 0;
     }

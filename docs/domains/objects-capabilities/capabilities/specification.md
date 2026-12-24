@@ -640,7 +640,7 @@ states it; the other rows remain readings of the specification.
 | The alignment of a transaction is a finite sequence of steps of the objects layer, none included, from the projection of the state before it to that of the state after its write-back; the deletion of the last capability of an endpoint or a notification is one `releaseObject` with the process of the table as the holder | [Capability counts](contract.md#capability-counts) | The steps `count` and `releaseObject` of the objects layer ([Kernel](../objects/specification.md#kernel)); a step of a revocation or of a teardown deletes up to four entries |
 | The quota record of a process, in its process slot, is written under the tokens of the process pool and of the record; `Tables::new` runs before any token exists | [State fields](contract.md#state-fields) | The objects contract's tokens of a slot and of a record |
 | The rights that the operations of other components need are the constants of `Use`, which are not entries; the entries remain the twelve functions of lines 86 to 96 of the entry table | [Rights](contract.md#rights), Rights of an operation | "a constant of the operation and never an argument" |
-| No feature document covers the component, so its statements and theorems name no feature ID | [Requirements](requirements.md) | `features: none` |
+| The feature document `krepi.kernel.capabilities` covers the component, and the statements name it | [Requirements](requirements.md) | The key `features` of the page |
 
 ### Vector notation
 

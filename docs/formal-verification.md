@@ -22,11 +22,11 @@ The registries `verification/targets.json`, `verification/models.json` and
 `verification/axioms.json`, the registry of the trusted base
 `verification/tcb.json` and the waiver record `verification/waivers.json`
 ([waivers](#waivers)). Eight specifications are registered: those of the
-device-tree, page-tables, objects, context, budget-ledger, capabilities and
-ipc components, with their statements, all proved, and that of the waits
-component, with its planned statements. The last three each have a planned
-target, `capabilities`, `ipc` and `waits`: the code of the first exists and
-its target extracts it, and the roots of the other two do not exist yet
+device-tree, page-tables, objects, context, budget-ledger, capabilities, ipc
+and waits components, with their statements, all proved. The last three each
+have a planned target, `capabilities`, `ipc` and `waits`: the code of the
+first two exists and their targets extract it, planned statements state the
+refinement of the first, and 13 of the 17 roots of `waits` do not exist yet
 ([specifications](#specifications)). The planned target
 `address-space` extracts the code of the address-space component, which
 has no specification yet. Five formal targets, `fdt`, `page-tables`,
@@ -51,12 +51,12 @@ the definitions that they use, the specifications of the device tree,
 of the page tables, of the object table, of the context and of the budget
 ledger with their properties, their tests, the theorems that witness them
 and the refinement proofs of the five targets, the specifications of the
-capability tables and of the IPC component with their properties, their
-tests, their witnesses and the proofs of their statements, and the
-specification of the waits component with its properties, its tests and its
-witnesses, whose planned theorems are built but not audited; and the
-targets, which build and audit the proofs of each target in a stage of its
-own and then build each of its registered
+capability tables, of the IPC component and of the waits component with
+their properties, their tests, their witnesses and the proofs of their
+statements, and the refinement statements of the capability tables, whose
+planned theorems are built but not audited; and the targets, which build and
+audit the proofs of each target in a stage of its own and then build each of
+its registered
 [mutants](#mutants) in a stage of its own, which its proofs must reject.
 On a pull request, a first phase
 records the [guard](#guard), which `cargo xtask formal guard` runs on its
@@ -5004,9 +5004,15 @@ that holds the table itself by `&`, which the tools reject
 staged keys in the place of branches (`staged-plan-results`), a record
 packed into the words of its storage (`record-in-words`) and the calls of a
 method for the places of a plan, written out in place of a loop, with the
-result of each passed to the next (`chained-plan-steps`). Some constructs that
-the prototype used, such as `Iterator::any` and `flatten`, do not translate
-into code that a proof can rely on; the
+result of each passed to the next (`chained-plan-steps`), and those of the
+waits and IPC components: a table that a function holds by `&mut` and
+lends by `&` in its branches and its loop (`mut-table-lent-shared`), a
+walk of links that lends such a table in each turn
+(`link-walk-with-mut-table`), and entries of three components called in one
+write set, with a loop that ends the write set of each turn
+(`components-in-one-write-set`).
+Some constructs that the prototype used, such as `Iterator::any` and
+`flatten`, do not translate into code that a proof can rely on; the
 [provable Rust subset](conventions/provable-subset.md) lists them with the
 other constructs that stop extraction or proofs, and the forms to write
 instead, for the modules that proofs are to cover.

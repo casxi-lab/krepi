@@ -77,7 +77,7 @@ of the budget-ledger contract in the second.
 - **Scheduler and ledger.** The prototype held the budgets with its run
   queues. Here the budget ledger holds the budgets alone, and the
   scheduler reads the dispatch credit of a thread with `ledger::available`
-  and charges each stop with `ledger::charge`.
+  and charges each stop with `ledger::charge_if`.
 - **Scheduling state.** The prototype kept the state of a thread with its
   object and its activation. Here the scheduler record keeps a table of
   the scheduling states by slot number, each with the reference of the

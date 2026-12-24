@@ -12403,3 +12403,405 @@ pub mod source_in_record_update {
         }
     }
 }
+
+/// A table that a function holds by `&mut` and lends by `&` to others, as an
+/// entry of the IPC module holds the object table while each of its branches
+/// calls another entry that takes the table by `&`: `raise_or_clear` lends it
+/// to a check whose error it returns with `?`, then in each arm of a `match`
+/// to another function, and writes a copy back into it after the arms;
+/// `raise_first` lends it in each turn of a loop to a check and in both arms
+/// of its result to another function, writes back and returns or goes on,
+/// and lends it once more after the loop. The functions that take the table
+/// by `&` have no branch and pass its slice, reborrowed shared, to one that
+/// has them. In `shared-table-join` and `shared-table-loop`, which the tools
+/// reject, the function that branches or loops takes the table by `&`.
+pub mod mut_table_lent_shared {
+    /// The slots that the loop takes.
+    pub const COUNT: usize = 4;
+
+    /// The error of a slot beyond the table or without a value.
+    #[derive(Clone, Copy)]
+    pub enum Error {
+        Beyond,
+        Empty,
+    }
+
+    /// The values of the slots, 0 for none, on storage that the caller gives.
+    pub struct Table<'a> {
+        pub values: &'a mut [u64],
+    }
+
+    /// The changed copy of a slot.
+    pub struct Buffer {
+        pub slot: usize,
+        pub copy: u64,
+    }
+
+    impl<'a> Table<'a> {
+        /// Checks that the slot has a value.
+        fn check(&self, slot: usize) -> Result<(), Error> {
+            check(self.values, slot)
+        }
+
+        /// Writes the copy back into its slot, nothing beyond the table.
+        fn commit(&mut self, buffer: &Buffer) {
+            if buffer.slot < self.values.len() {
+                self.values[buffer.slot] = buffer.copy;
+            }
+        }
+    }
+
+    /// The body of [`Table::check`].
+    fn check(values: &[u64], slot: usize) -> Result<(), Error> {
+        if slot >= values.len() {
+            return Err(Error::Beyond);
+        }
+        if values[slot] == 0 {
+            return Err(Error::Empty);
+        }
+        Ok(())
+    }
+
+    /// Copies the slot with its value raised by one.
+    fn raise(table: &Table<'_>, buffer: &mut Buffer, slot: usize) -> Result<(), Error> {
+        copy(table.values, buffer, slot, true)
+    }
+
+    /// Copies the slot without a value.
+    fn clear(table: &Table<'_>, buffer: &mut Buffer, slot: usize) -> Result<(), Error> {
+        copy(table.values, buffer, slot, false)
+    }
+
+    /// The body of [`raise`] and of [`clear`].
+    fn copy(values: &[u64], buffer: &mut Buffer, slot: usize, raised: bool) -> Result<(), Error> {
+        if slot >= values.len() {
+            return Err(Error::Beyond);
+        }
+        buffer.slot = slot;
+        buffer.copy = if raised {
+            values[slot].wrapping_add(1)
+        } else {
+            0
+        };
+        Ok(())
+    }
+
+    /// Raises the value of `other` or, without one, clears that of `slot`,
+    /// which has a value.
+    pub fn raise_or_clear(
+        table: &mut Table<'_>,
+        buffer: &mut Buffer,
+        slot: usize,
+        other: Option<usize>,
+    ) -> Result<(), Error> {
+        table.check(slot)?;
+        match other {
+            Some(other) => raise(table, buffer, other)?,
+            None => clear(table, buffer, slot)?,
+        }
+        table.commit(buffer);
+        Ok(())
+    }
+
+    /// Raises the value of the first of the slots that has one, and clears
+    /// slot 0 when none has; whether one has.
+    pub fn raise_first(
+        table: &mut Table<'_>,
+        buffer: &mut Buffer,
+        slots: &[usize; COUNT],
+    ) -> Result<bool, Error> {
+        let mut index = 0;
+        while index < COUNT {
+            match table.check(slots[index]) {
+                Ok(()) => {
+                    raise(table, buffer, slots[index])?;
+                    table.commit(buffer);
+                    return Ok(true);
+                }
+                Err(_) => {
+                    clear(table, buffer, slots[index])?;
+                    table.commit(buffer);
+                }
+            }
+            index += 1;
+        }
+        clear(table, buffer, 0)?;
+        table.commit(buffer);
+        Ok(false)
+    }
+}
+
+/// A walk along the links between the entries of two tables by a function
+/// that holds a third one by `&mut`, as a call of the IPC module follows the
+/// calls of other threads: each turn of the loop lends the table by `&` to
+/// the check of a reference and reads the next reference from the two others,
+/// and the walk returns at a reference that is not live or has no link and at
+/// the slot that it looks for. In `link-walk-through-tables` the function
+/// that walks takes the slice of the table, reborrowed shared.
+pub mod link_walk_with_mut_table {
+    /// The slots of the table, which bound the walk.
+    pub const SLOTS: usize = 4;
+
+    /// A reference to a slot at a generation.
+    #[derive(Clone, Copy)]
+    pub struct Reference {
+        pub slot: u32,
+        pub generation: u64,
+    }
+
+    /// The generations of the slots, on storage that the caller gives.
+    pub struct Table<'a> {
+        pub generations: &'a mut [u64],
+    }
+
+    /// The node that each slot waits on, or none, and the reference that
+    /// each node is bound to.
+    pub struct Links {
+        pub nodes: [Option<u32>; SLOTS],
+        pub bound: [Reference; SLOTS],
+    }
+
+    impl<'a> Table<'a> {
+        /// Whether the reference is live.
+        fn is_live(&self, reference: Reference) -> bool {
+            is_live(self.generations, reference)
+        }
+    }
+
+    /// The body of [`Table::is_live`].
+    fn is_live(generations: &[u64], reference: Reference) -> bool {
+        let slot = reference.slot as usize;
+        slot < generations.len() && generations[slot] == reference.generation
+    }
+
+    /// The reference that the node on which the slot waits is bound to.
+    fn next(links: &Links, slot: u32) -> Option<Reference> {
+        if slot as usize >= SLOTS {
+            return None;
+        }
+        let node = links.nodes[slot as usize];
+        match node {
+            Some(node) => {
+                if (node as usize) < SLOTS {
+                    Some(links.bound[node as usize])
+                } else {
+                    None
+                }
+            }
+            None => None,
+        }
+    }
+
+    /// Whether the walk from the reference `first` reaches the slot `sought`.
+    pub fn reaches(table: &mut Table<'_>, links: &Links, first: Reference, sought: u32) -> bool {
+        let mut current = first;
+        let mut index = 0;
+        while index < SLOTS {
+            if !table.is_live(current) {
+                return false;
+            }
+            match next(links, current.slot) {
+                Some(reference) => {
+                    if reference.slot == sought {
+                        return true;
+                    }
+                    current = reference;
+                }
+                None => return false,
+            }
+            index += 1;
+        }
+        false
+    }
+}
+
+/// Entries of three components in one write set, as an entry of the IPC
+/// module composes them: `deliver` makes its check with `?` before the first
+/// write and then calls an entry of each component, which takes the component
+/// and the buffer by `&mut` and the table by `&`, one of them also in an arm
+/// of a `match`; `take` ends, in each turn of its loop, an item whose check
+/// fails in a write set of its own, which `write_back` commits with the copies
+/// of the three components, and returns at the first item that passes, whose
+/// write set stays open. In `mut-table-lent-shared` a buffer alone is written
+/// back.
+pub mod components_in_one_write_set {
+    /// The items of the table and of each component.
+    pub const ITEMS: usize = 4;
+
+    /// The error of a check, or of a commit at an armed point.
+    #[derive(Clone, Copy)]
+    pub enum Error {
+        Gone,
+        Fault,
+    }
+
+    /// The values of the items, 0 for none, on storage that the caller gives.
+    pub struct Table<'a> {
+        pub values: &'a mut [u64],
+    }
+
+    /// The item that the write set in progress takes out of the table.
+    pub struct Buffer {
+        pub item: Option<usize>,
+    }
+
+    /// The record of an item in a component, which is not `Copy`.
+    pub struct Record {
+        count: u64,
+    }
+
+    /// A component: its records, and the changed copy of one of them.
+    pub struct Component {
+        records: [Record; ITEMS],
+        copy: Record,
+        changed: Option<usize>,
+    }
+
+    impl<'a> Table<'a> {
+        /// Whether the item has a value.
+        fn is_live(&self, item: usize) -> bool {
+            is_live(self.values, item)
+        }
+    }
+
+    /// The body of [`Table::is_live`].
+    fn is_live(values: &[u64], item: usize) -> bool {
+        item < values.len() && values[item] != 0
+    }
+
+    impl Buffer {
+        /// Stages the item when it is live, and none otherwise.
+        fn stage(&mut self, live: bool, item: usize) {
+            self.item = if live { Some(item) } else { None };
+        }
+
+        /// Clears the value of the staged item and empties the buffer, or
+        /// fails at an armed point.
+        fn commit(&mut self, table: &mut Table<'_>, armed: bool) -> Result<(), Error> {
+            if armed {
+                return Err(Error::Fault);
+            }
+            match self.item {
+                Some(item) => {
+                    if item < table.values.len() {
+                        table.values[item] = 0;
+                    }
+                }
+                None => {}
+            }
+            self.item = None;
+            Ok(())
+        }
+    }
+
+    impl Component {
+        /// The body of [`raise`].
+        fn raise(&mut self, item: usize, amount: u64) -> Result<(), Error> {
+            if item >= ITEMS {
+                return Err(Error::Gone);
+            }
+            self.copy.count = self.records[item].count.wrapping_add(amount);
+            self.changed = Some(item);
+            Ok(())
+        }
+
+        /// Writes the copy back into its record.
+        fn commit(&mut self) {
+            match self.changed {
+                Some(item) => {
+                    if item < ITEMS {
+                        self.records[item].count = self.copy.count;
+                    }
+                }
+                None => {}
+            }
+            self.changed = None;
+        }
+    }
+
+    /// The result of the check of an item.
+    fn check(live: bool) -> Result<(), Error> {
+        if live { Ok(()) } else { Err(Error::Gone) }
+    }
+
+    /// An entry of a component: the count of the item, live or not, raised in
+    /// the copy, and a live item staged.
+    fn raise(
+        component: &mut Component,
+        table: &Table<'_>,
+        buffer: &mut Buffer,
+        item: usize,
+        amount: u64,
+    ) -> Result<(), Error> {
+        let live = table.is_live(item);
+        buffer.stage(live, item);
+        component.raise(item, amount)
+    }
+
+    /// Writes the buffer and the copies of the three components back.
+    fn write_back(
+        calls: &mut Component,
+        loans: &mut Component,
+        queues: &mut Component,
+        table: &mut Table<'_>,
+        buffer: &mut Buffer,
+        armed: bool,
+    ) -> Result<(), Error> {
+        buffer.commit(table, armed)?;
+        calls.commit();
+        loans.commit();
+        queues.commit();
+        Ok(())
+    }
+
+    /// Changes the three components for the item, and the second one for
+    /// `other` before it when there is one; the new count of the first.
+    pub fn deliver(
+        calls: &mut Component,
+        loans: &mut Component,
+        queues: &mut Component,
+        table: &mut Table<'_>,
+        buffer: &mut Buffer,
+        item: usize,
+        other: Option<usize>,
+    ) -> Result<u64, Error> {
+        check(table.is_live(item))?;
+        raise(calls, table, buffer, item, 1)?;
+        match other {
+            Some(other) => raise(loans, table, buffer, other, 1)?,
+            None => {}
+        }
+        raise(loans, table, buffer, item, 2)?;
+        raise(queues, table, buffer, item, 1)?;
+        Ok(calls.copy.count)
+    }
+
+    /// Delivers the first of the items that is live, and ends each one before
+    /// it; none when none is live.
+    pub fn take(
+        calls: &mut Component,
+        loans: &mut Component,
+        queues: &mut Component,
+        table: &mut Table<'_>,
+        buffer: &mut Buffer,
+        items: &[usize; ITEMS],
+        armed: bool,
+    ) -> Result<Option<u64>, Error> {
+        let mut index = 0;
+        while index < ITEMS {
+            let item = items[index];
+            match check(table.is_live(item)) {
+                Ok(()) => {
+                    let count = deliver(calls, loans, queues, table, buffer, item, None)?;
+                    return Ok(Some(count));
+                }
+                Err(_) => {
+                    raise(queues, table, buffer, item, 1)?;
+                    write_back(calls, loans, queues, table, buffer, armed)?;
+                }
+            }
+            index += 1;
+        }
+        Ok(None)
+    }
+}

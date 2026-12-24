@@ -13,8 +13,10 @@
 use super::accounts::{
     budget, cap, charge_class, charge_record, class_up_to_date, period_end, remaining, up_to_date,
 };
-use super::copies::{class_at, class_key, record_at, set_class, set_record, slot_key};
-use super::{Available, Class, Ledger, LedgerError, Record, ReplenishTarget, Source, minus};
+use super::copies::{class_at, class_key, class_of, record_at, set_class, set_record, slot_key};
+use super::{
+    Available, Charge, Class, Ledger, LedgerError, Record, ReplenishTarget, Source, minus,
+};
 use crate::objects::{ObjectError, ObjectRef, Slot, WriteKey};
 
 /// The slot number of a thread reference whose resolution gave `resolved`:
@@ -60,6 +62,56 @@ pub(super) fn charge(
     };
     set_record(ledger, thread_at, timed);
     Ok(())
+}
+
+/// The thread and the owner that `charge_if` resolves: those of the charge,
+/// or, for none, the reference of the pool number 0, which no pool has and
+/// whose resolution it does not read.
+pub(super) fn references(run: Option<Charge>) -> (ObjectRef, ObjectRef) {
+    let nowhere = ObjectRef {
+        pool: 0,
+        slot: 0,
+        generation: 0,
+    };
+    match run {
+        Some(run) => (run.thread, run.owner),
+        None => (nowhere, nowhere),
+    }
+}
+
+/// The keys of `charge_if`: those of the items of `charge` in their order,
+/// or, for none, `key` in the place of each.
+pub(super) fn keys(ledger: &Ledger, run: Option<Charge>, key: WriteKey) -> [WriteKey; 3] {
+    match run {
+        Some(run) => [
+            slot_key(run.owner),
+            class_key(class_of(ledger, run.owner)),
+            slot_key(run.thread),
+        ],
+        None => [key; 3],
+    }
+}
+
+/// The body of `charge_if`: that of `charge`, or nothing for none.
+pub(super) fn charge_if(
+    ledger: &mut Ledger,
+    run: Option<Charge>,
+    thread_slot: Result<Slot, ObjectError>,
+    owner_slot: Result<Slot, ObjectError>,
+    now: u64,
+) -> Result<(), LedgerError> {
+    match run {
+        Some(run) => charge(
+            ledger,
+            run.thread,
+            thread_slot,
+            run.owner,
+            owner_slot,
+            run.since,
+            now,
+        ),
+        None => Ok(()),
+    }
 }
 
 /// The reference that `replenish` resolves: the thread of its target, or,

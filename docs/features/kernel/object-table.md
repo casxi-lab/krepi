@@ -341,12 +341,11 @@ a second gives `QuotaExceeded` before any write.
   `CPU nodes rejected`. That of the Raspberry Pi 5 requires PSCI over SMC
   with four CPUs, and stops the boot with `CPU nodes rejected` otherwise,
   and carves a write-set buffer for each, while only CPU 0 runs.
-- No production module composes the entries of an operation: the creation,
-  lifecycle and dispatch components are not implemented, and neither is the
-  adapter that lends the buffer that the boot carves for each CPU. Only the
-  test compositions `scheduling_rig` and `capabilities_rig` of the core
-  occupy slots and commit write sets, for test images of QEMU virt that hold
-  a buffer of their own.
+- No operation composes these entries yet: the creation, lifecycle and
+  dispatch components are not implemented, so nothing lends the buffer that
+  the boot carves for each CPU. Only the test compositions `scheduling_rig`
+  and `capabilities_rig` of the core occupy slots and commit write sets, for
+  test images of QEMU virt that hold a buffer of their own.
 - The size of a VM region row is that of the specification's tests until
   its component gives its type; a capability entry takes the 736 bytes of
   the fields of the capabilities contract.

@@ -87,6 +87,9 @@ operation yet. Its entries are rows of the component's
   slot)`: a reserved child of the source in a slot of the table of the
   receiver, for a transfer of the `TransferMode` `Copy` or `Move`. It gives
   the entry reference of the reservation, never a handle.
+- `Tables::check_source`, `Tables::check_depth` and `Tables::check_slot`:
+  the checks of `reserve` on its source, on the length of the new path and
+  on the target slot, each without a write.
 - `Tables::commit(table, buffer, reservation)`: makes the reservation usable
   and gives the receiver's handle of it; for a move it deletes the source.
 - `Tables::abort(table, buffer, reservation)`: deletes the reservation. It
@@ -424,8 +427,10 @@ the thread, which has the count 1.
 - **Proofs.** The planned target `capabilities` of
   `verification/targets.json` names the twelve entries as its roots: the
   pinned tools translate them, and Lean accepts the definitions without a
-  warning. No theorem covers the code: the refinement proof of the target is
-  an open obligation of the module.
+  warning. No theorem covers the code: the specification of the component
+  and its statements are proved, and the refinement of the twelve entries is
+  stated in planned statements, whose proof is an open obligation of the
+  module.
 - **QEMU.** The default image of `cargo xtask qemu-boot` builds the tables
   at each of its boots. The case `object-table` boots its test image three
   times. The image builds them on the default record, 64 processes with 256
@@ -446,12 +451,12 @@ the thread, which has the count 1.
 
 ## Limitations
 
-- No production module composes the entries: the creation, IPC, lifecycle
-  and dispatch components are not implemented, and only the test
-  composition composes them, for one test image. So the tables of the
-  default images stay empty, no message carries a capability, no destruction
-  of a process runs a teardown, and the parts of a revocation that belong to
-  other components do not exist: the settlement of the calls that wait
-  through a withdrawn capability and the drains of device grants.
+- No operation composes the entries: the creation, lifecycle and dispatch
+  components are not implemented, and no operation reaches the module `ipc`,
+  which composes the entries of a transfer and of a reply capability. For an
+  image only the test composition composes them. So the tables of the
+  default images stay empty, no message of a program carries a capability, no
+  destruction of a process runs a teardown, and no revocation settles the
+  calls that wait through a withdrawn capability or drains a device grant.
 - One CPU: the order in which several CPUs take the tokens of tables is not
   covered.

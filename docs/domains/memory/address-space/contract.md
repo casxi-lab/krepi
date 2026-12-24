@@ -931,8 +931,9 @@ this section states how this component represents them.
   `Context::set_return_values`, or `x0` to `x5`, which it writes with
   `Context::set_return_registers`
   ([results of a call](../../boot-platform/context/contract.md#results-of-a-call)).
-  The record itself belongs to the waits component (planned). The thread
-  blocks and the entry returns to another thread or waits.
+  The record itself belongs to the
+  [waits](../../ipc-waits/waits/contract.md#wait-records) component. The
+  thread blocks and the entry returns to another thread or waits.
 - **Execution again.** A long operation stores its progress in its object
   at each preemption point and ends the call with `Again`, whether an
   interrupt is pending or not, and writes no result

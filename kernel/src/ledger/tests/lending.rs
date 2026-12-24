@@ -63,6 +63,29 @@ fn a_chain_holds_eight_loans_and_withdraws_in_the_middle() {
     assert_eq!(bench.withdraw(threads[4]), Ok(Withdrawal::None));
 }
 
+/// The depth check of a loan made apart passes for the owner of a context
+/// and for its borrowers up to the depth 7, and gives `LoanDepth` at the
+/// depth 8 and the errors of the resolution of the lender.
+#[test]
+fn the_depth_of_a_loan_is_checked_apart() {
+    let mut store = Store::new();
+    let mut bench = Bench::new(&mut store, FIXTURE, 0);
+    let threads = chain(&mut bench);
+    for pair in threads[..9].windows(2) {
+        bench.lend(pair[0], pair[1]).expect("a loan");
+    }
+    let check = |lender| check_loan_depth(&bench.ledger, &bench.table, lender);
+    for (index, lender) in threads.iter().enumerate() {
+        let expected = (index == 8).then_some(LedgerError::LoanDepth);
+        assert_eq!(check(*lender).err(), expected, "{index}");
+    }
+    let [mut stale, mut other] = [threads[0]; 2];
+    stale.generation += 1;
+    other.pool = FIRST;
+    assert_eq!(check(stale), Err(LedgerError::StaleReference));
+    assert_eq!(check(other), Err(LedgerError::WrongPool));
+}
+
 /// The rank of a class in the order of the contract, the highest first.
 fn rank(class: Class) -> usize {
     [Class::Control, Class::Interactive, Class::Background]
