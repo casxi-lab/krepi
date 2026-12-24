@@ -354,5 +354,5 @@ vectors hold without the prototype's counts of failures.
   [Liveness, time and performance](#liveness-time-and-performance) relies
   on.
 - [Open obligations](contract.md#open-obligations) lists the adapter that
-  lends the write-set buffer and the board's forming of the slices of the
-  carved storage, which no requirement observes.
+  finds the per-CPU record and masks interrupts, and the board's forming of
+  the slices of the carved storage, which no requirement observes.

@@ -1118,9 +1118,8 @@ composition, by release 0.2. The write plans that the entries
 give are executed by `krepi_arch::mmu::apply` and the zeroing of a frame
 by `krepi_arch::mmu::zero_frames`, rows of the
 [page-tables obligations](../page-tables/contract.md#open-obligations); the
-entries use the write-set buffer that the adapter of the objects component
-lends, a row of the
-[objects obligations](../../objects-capabilities/objects/contract.md#open-obligations).
+entries use the write-set buffer that the first composer of a write entry
+lends ([objects](../../objects-capabilities/objects/contract.md#extractability)).
 The rows below are the adapter that executes the frame plans of this page
 and the board's forming of the slice of the frame metadata; each board
 forms that slice in its board crate, and the row of the Pi 5 board is added

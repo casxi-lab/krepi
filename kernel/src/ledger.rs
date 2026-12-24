@@ -72,7 +72,7 @@
 //! component's proof path (`docs/domains/scheduling/budget-ledger/proof.md`).
 //! The nine entries are defined in this file at the paths of the roots of
 //! the target, with `charge_if` and `check_loan_depth`, which the scheduler
-//! and the module `ipc` (planned) call and which are no roots of it; the
+//! and the module `ipc` call and which are no roots of it; the
 //! submodules hold their bodies. The entries that take the
 //! object table by `&` hold no branch themselves, as those of the objects
 //! module do: they resolve their references, stage their keys and pass the
@@ -440,8 +440,6 @@ impl Ledger {
     /// the ledger, the class ledgers, the unallocated holdings, the root flag
     /// and each record that the copies hold, and empties the copies. The
     /// composer calls it when it commits its write-set buffer.
-    // Called by the composers of the write entries, which are planned.
-    #[allow(dead_code)]
     pub(crate) fn commit(&mut self) {
         copies::commit(self)
     }
@@ -451,8 +449,6 @@ impl Ledger {
     /// the capacity of a write-set buffer. The composer calls it when it
     /// discards its write-set buffer, and when a commit of the buffer fails
     /// at a fault-injection point.
-    // Called by the composers of the write entries, which are planned.
-    #[allow(dead_code)]
     pub(crate) fn discard(&mut self) {
         copies::discard(self)
     }
@@ -615,8 +611,6 @@ pub(crate) fn replenish(
 /// borrower alone: its source and its effective class, the higher of its
 /// own class and the lower of the lender's effective class and its ceiling.
 /// It stages the thread slot of the borrower.
-// Called by the module ipc, which is planned.
-#[allow(dead_code)]
 pub(crate) fn lend(
     ledger: &mut Ledger,
     table: &ObjectTable<'_>,
@@ -643,8 +637,6 @@ pub(crate) fn lend(
 /// new loan, for a caller that makes it before its own first write: it
 /// resolves the lender, and the loan of the lender's context would be at most
 /// [`MAX_LOAN_DEPTH`] deep (`LoanDepth`). It writes nothing.
-// Called by the module ipc, which is planned.
-#[allow(dead_code)]
 pub(crate) fn check_loan_depth(
     ledger: &Ledger,
     table: &ObjectTable<'_>,
@@ -659,8 +651,6 @@ pub(crate) fn check_loan_depth(
 /// source, sets the effective class to the thread's own class and gives
 /// `Withdrawn`, and for a record without one it writes nothing and gives
 /// `None`. It stages the thread slot of the borrower.
-// Called by the module ipc, which is planned.
-#[allow(dead_code)]
 pub(crate) fn withdraw(
     ledger: &mut Ledger,
     table: &ObjectTable<'_>,

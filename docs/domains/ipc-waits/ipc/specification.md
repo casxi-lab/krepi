@@ -229,22 +229,23 @@ charge, and the owner of the context at that start, the parameters of the
 charge of its stop.
 
 These fields are the projection of the states of the waits and scheduler
-components on this component, to be aligned with the specification of the
-waits component when it is written; the order of the operations of
-different components within a transition and the quiescence of the kernel
-are not in it. The functions of those components that the entries call
-are written on this projection: `State.begin`, `State.deliverWait` and
-`State.complete`, `waits::begin`, `waits::deliver` and `waits::complete`;
-`State.sourceReady`, `waits::source_ready`, which completes the bound
-thread when it waits on its wait set with the endpoint registered;
-`State.enqueue`, `scheduler::enqueue`; and `State.block` and
+components on this component. The
+[specification of the waits component](../waits/specification.md#alignment-statements)
+aligns its wait records with them, but not the results; the order of the
+operations of different components within a transition and the quiescence of
+the kernel are not in the projection. The functions of those components that
+the entries call are written on this projection: `State.begin`,
+`State.deliverWait` and `State.complete`, `waits::begin`, `waits::deliver`
+and `waits::complete`; `State.sourceReady`, `waits::source_ready`, which
+completes the bound thread when it waits on its wait set with the endpoint
+registered; `State.enqueue`, `scheduler::enqueue`; and `State.block` and
 `State.requeue`, `scheduler::block` and `scheduler::requeue`, which charge
-the dispatch of the current thread by a step `account` of the composed
-layer of the budget ledger (`State.charge`), the keys of which
-`State.chargeKeys` gives. The deadline table, the run queues and their
-order, the wait sets beyond whether the bound thread waits on its wait set
-with the endpoint registered, and the reports of the completions of wait
-sets are not modelled. The scheduler has no specification in this release.
+the dispatch of the current thread by a step `account` of the composed layer
+of the budget ledger (`State.charge`), the keys of which `State.chargeKeys`
+gives. The deadline table, the run queues and their order, the wait sets
+beyond whether the bound thread waits on its wait set with the endpoint
+registered, and the reports of the completions of wait sets are not
+modelled. The scheduler has no specification in this release.
 
 ### Walk
 
@@ -790,7 +791,7 @@ below.
 | The read entries give no state, so that they change nothing holds by their types and needs no statement | [Entry points](contract.md#entry-points) | "Read entry" |
 | A process has one thread, and the threads are told apart by the process slot of their owners (`State.OwnersDistinct`), since a lookup reads the table of a process slot. The owner of a thread slot is read as the process of the thread itself, which departs from the objects and creation contracts, whose owner of a thread is the creator of its process; the alignment is left to the creation and lifecycle specifications ([invariants](#invariants)) | [Replies](contract.md#replies) | The requirements' [scope](requirements.md#scope): "A process has one thread" |
 | The per-thread fields of a reply record are covered, while the thread waits, by the token of the endpoint of its wait, and `serving` by the token of the thread slot of the server | [State fields](contract.md#state-fields) | The rows of the reply record and of the endpoint fields |
-| No feature document covers the component, so its statements and theorems name no feature ID | [Requirements](requirements.md) | `features: none` |
+| The [feature document](../../../features/kernel/ipc.md) covers the component and came after the statements, so they and their theorems name no feature ID | [Requirements](requirements.md) | `features: krepi.kernel.ipc` |
 
 ### Vector notation
 
@@ -1159,12 +1160,14 @@ show that refused calls leave the later results as they are.
   on that composition.
 - The waits and scheduler components, whose states the local abstraction
   projects ([Local abstraction](#local-abstraction)). The specification of
-  the waits component, when it is written, is to align its wait records
-  with these fields, by a projection or a reading; the scheduler has no
-  specification in this release, and its blocking, readiness and charges
-  rest here on the functions written on the projection. The order of the
-  operations of different components within a transition and the
-  quiescence of the kernel are not in it.
+  the waits component aligns its wait records with these fields by a
+  projection, in its
+  [alignment statements](../waits/specification.md#alignment-statements),
+  which leave out the results, the readiness and the queue of an endpoint;
+  the scheduler has no specification in this release, and its blocking,
+  readiness and charges rest here on the functions written on the
+  projection. The order of the operations of different components within a
+  transition and the quiescence of the kernel are not in it.
 - The composing operations: the dispatch, which calls `call`, `receive`,
   `reply`, `check_receiver` and `has_call` with the premise
   `State.PartyRuns`, `settle` before the operation of a transition and in

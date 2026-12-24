@@ -14,7 +14,7 @@ of the class and the ceiling belong to the
 [scheduler](../scheduler/contract.md) component, the module `scheduler` of
 the core, which reads the dispatch credit that this page gives;
 when a loan is made and withdrawn belongs to the
-[IPC](../../ipc-waits/ipc/contract.md) component, the module `ipc` (planned);
+[IPC](../../ipc-waits/ipc/contract.md) component, the module `ipc`;
 the creation and the reap of the thread of a process belong to the modules
 `creation` and `lifecycle` (planned), which compose the admission and the
 release of this page. The observable behaviour that these rules serve,
@@ -96,8 +96,8 @@ of the lifecycle component.
 | `ledger::release` | Write entry on the copies of a write set, host-testable | The module `lifecycle` (planned), in the write set that reaps a process and releases its thread slot | None | [Admission and release](#admission-and-release) |
 | `ledger::charge` | Write entry on the copies of a write set, host-testable | The tests. The [scheduler](../scheduler/contract.md#entry-points) makes this charge through `ledger::charge_if` ([Extractability](#extractability)), when the dispatch of the current thread stops, by its preemption, yield, block or removal, and when `requeue` charges the current dispatch up to a change of its context or of the record of the owner of its context, with the start of the dispatch or its last charge and the owner of its context | None | [Charging and debt](#charging-and-debt), [CPU time](#cpu-time) |
 | `ledger::replenish` | Write entry on the copies of a write set, host-testable | The write entries of this page, for each record and class ledger that they change, before they change it; and the tests. The scheduler needs no call of its own, since `available` gives the credit as brought up to date | None | [Replenishment](#replenishment) |
-| `ledger::lend` | Write entry on the copies of a write set, host-testable | The module `ipc` (planned), when a call is delivered to its receiver, in `ipc::call` and `ipc::receive` | None | [Lending](#lending) |
-| `ledger::withdraw` | Write entry on the copies of a write set, host-testable | The module `ipc` (planned), when a call ends for any reason, in `ipc::reply`, `ipc::settle`, `ipc::reply_deleted` and `ipc::drain_step`, for its receiver and each thread downstream of it, at most `MAX_LOAN_DEPTH` in one transition | None | [Lending](#lending) |
+| `ledger::lend` | Write entry on the copies of a write set, host-testable | The module `ipc`, when a call is delivered to its receiver, in `ipc::call` and `ipc::receive` | None | [Lending](#lending) |
+| `ledger::withdraw` | Write entry on the copies of a write set, host-testable | The module `ipc`, when a call ends for any reason, in `ipc::reply`, `ipc::settle`, `ipc::reply_deleted` and `ipc::drain_step`, for its receiver and each thread downstream of it, at most `MAX_LOAN_DEPTH` in one transition | None | [Lending](#lending) |
 | `ledger::available` | Read entry, host-testable | The [scheduler](../scheduler/contract.md#selection-and-time-slices), in its selection, for the deadline of a dispatch, and for the place and the reschedule flag of a thread that it makes ready or moves | None | [Charging and debt](#charging-and-debt), [Replenishment](#replenishment), [Lending](#lending) |
 | `ledger::cpu_time` | Read entry, host-testable | The module `lifecycle` (planned), for the query of the CPU time of a process, and the tests | None | [CPU time](#cpu-time) |
 
@@ -161,8 +161,8 @@ and stages in any case, and writes nothing. The scheduler charges only the
 outcomes whose checks pass, so this function lets it hold no branch while it
 holds the object table. `ledger::check_loan_depth` resolves a lender and
 makes the check of `lend` on the depth of a new loan (`LoanDepth`), without
-a borrower and without a write: the module `ipc` (planned) is to make it
-among the checks of a delivery.
+a borrower and without a write: the module `ipc` makes it among the checks
+of a delivery.
 
 The ledger of each CPU is in the per-CPU record of the architecture crate.
 Finding the record of the executing CPU and masking its
@@ -899,14 +899,16 @@ call with the commit and the discard of their buffers and which no entry
 reaches, have rows of their own, and so do the four functions of
 `copies.rs` that only they reach, `commit`, `write_back`, `discard` and
 `forget`. `charge_if` and `check_loan_depth`, with the functions of
-`charging.rs` and `lending.rs` that only they reach, have rows as well: no
-root of the target reaches them, and the refinement proof of the target
-`ipc`, whose entries are to reach both, carries them. An entry that a later
-contract adds to the ledger beyond the entries of this page is an open
-obligation of the contract that adds it, carried by the proof of object
-lifetimes, waits and sequential composition, by release 0.2. The entries
-receive the ledger of the executing CPU from an adapter of the architecture
-crate
+`charging.rs` and `lending.rs` that only they reach, have rows as well. No
+root of the target reaches any of them. The refinement proof of the target
+`ipc` carries those that its entries reach: `charge_if` and
+`check_loan_depth`, and `Ledger::commit`, with the write-back that
+`ipc::receive` makes itself. The composition carries `Ledger::discard`. An
+entry that a later contract adds to the ledger beyond the entries of this
+page is an open obligation of the contract that adds it, carried by the
+proof of object lifetimes, waits and sequential composition, by release 0.2.
+The entries receive the ledger of the executing CPU from an adapter of the
+architecture crate
 ([rule 8](../../../conventions/provable-subset.md#8-no-interior-mutability));
 finding the per-CPU record and masking interrupts is the row of the
 [objects contract](../../objects-capabilities/objects/contract.md#open-obligations)
@@ -914,10 +916,10 @@ for that record, and the lending of the ledger is the row below.
 
 | Obligation | Kind | Verified state | Carrier | Stage |
 | --- | --- | --- | --- | --- |
-| `kernel/src/ledger.rs#Ledger::commit` | `code` | - | The proof of object lifetimes, waits and sequential composition | `0.2` |
+| `kernel/src/ledger.rs#Ledger::commit` | `code` | - | The refinement proof of the target ipc | `0.1` |
 | `kernel/src/ledger.rs#Ledger::discard` | `code` | - | The proof of object lifetimes, waits and sequential composition | `0.2` |
-| `kernel/src/ledger/copies.rs#commit` | `code` | - | The proof of object lifetimes, waits and sequential composition | `0.2` |
-| `kernel/src/ledger/copies.rs#write_back` | `code` | - | The proof of object lifetimes, waits and sequential composition | `0.2` |
+| `kernel/src/ledger/copies.rs#commit` | `code` | - | The refinement proof of the target ipc | `0.1` |
+| `kernel/src/ledger/copies.rs#write_back` | `code` | - | The refinement proof of the target ipc | `0.1` |
 | `kernel/src/ledger/copies.rs#discard` | `code` | - | The proof of object lifetimes, waits and sequential composition | `0.2` |
 | `kernel/src/ledger/copies.rs#forget` | `code` | - | The proof of object lifetimes, waits and sequential composition | `0.2` |
 | `kernel/src/ledger.rs#charge_if` | `code` | - | The refinement proof of the target ipc | `0.1` |

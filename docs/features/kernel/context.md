@@ -271,8 +271,8 @@ with `0x1` and `0x2` is refused with `ProgramCounter` and changes nothing.
 
 ## Limitations
 
-- No production module composes the entries: the creation and dispatch
-  components are not implemented, the module `waits` writes results with
-  them only for a composer that does not exist yet, and only the returns
-  that the test images compose run `validate`.
+- No operation composes the entries: the creation and dispatch components
+  are not implemented, the modules `waits` and `ipc` write results with them
+  only for composers that do not exist yet, and only the returns that the
+  test images compose run `validate`.
 - One CPU: the handover of a saved context between CPUs is not covered.

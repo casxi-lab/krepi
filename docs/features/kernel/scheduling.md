@@ -85,15 +85,15 @@ for each CPU, which the per-CPU record of the architecture crate holds; no
 entry is an operation of the ABI. When a thread blocks and when its wait
 completes belongs to the waits component and IPC, when a loan is made and
 withdrawn to IPC, and the creation and the reap of a process to the
-modules that compose the admission and the release, none of which
-composes the entries yet. Each board gives the platform parameters of the
-ledger and the scheduler and installs the per-CPU record at boot, before
-any entry from EL0, and the test composition `scheduling_rig` of the core
-composes the entries for a test image of QEMU virt, which schedules threads
-at EL0 by their budgets under the timer of the board. So the status is
-`implemented` for the ledger, the scheduler and the per-CPU record; their
-composition in production belongs to the features of the modules that
-compose them.
+modules that compose the admission and the release. Of these the module
+`ipc` alone exists, and no operation reaches it. Each board gives the
+platform parameters of the ledger and the scheduler and installs the per-CPU
+record at boot, before any entry from EL0, and the test composition
+`scheduling_rig` of the core composes the entries for a test image of QEMU
+virt, which schedules threads at EL0 by their budgets under the timer of the
+board. So the status is `implemented` for the ledger, the scheduler and the
+per-CPU record; their composition in production belongs to the features of
+the modules that compose them.
 
 ## Interface
 
@@ -606,10 +606,11 @@ runs H with the deadline 17.
 
 ## Limitations
 
-- No production module composes the entries of the ledger and the
-  scheduler: dispatch, IPC, the creation and the reap of a process are not
-  implemented, and only the test composition composes them, for one test
-  image, with a spawn that differs from the creation contract.
+- No operation composes the entries of the ledger and the scheduler:
+  dispatch, the creation and the reap of a process are not implemented, and
+  no operation reaches the module `ipc`, which blocks threads, makes them
+  ready and lends budgets. For an image only the test composition composes
+  the entries, with a spawn that differs from the creation contract.
 - The default images install the per-CPU record but run no thread at EL0
   and do not arm the timer by the scheduler.
 - The record table holds 256 records, one for each thread slot of a thread

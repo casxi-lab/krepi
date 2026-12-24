@@ -12614,3 +12614,194 @@ pub mod link_walk_with_mut_table {
         false
     }
 }
+
+/// Entries of three components in one write set, as an entry of the IPC
+/// module composes them: `deliver` makes its check with `?` before the first
+/// write and then calls an entry of each component, which takes the component
+/// and the buffer by `&mut` and the table by `&`, one of them also in an arm
+/// of a `match`; `take` ends, in each turn of its loop, an item whose check
+/// fails in a write set of its own, which `write_back` commits with the copies
+/// of the three components, and returns at the first item that passes, whose
+/// write set stays open. In `mut-table-lent-shared` a buffer alone is written
+/// back.
+pub mod components_in_one_write_set {
+    /// The items of the table and of each component.
+    pub const ITEMS: usize = 4;
+
+    /// The error of a check, or of a commit at an armed point.
+    #[derive(Clone, Copy)]
+    pub enum Error {
+        Gone,
+        Fault,
+    }
+
+    /// The values of the items, 0 for none, on storage that the caller gives.
+    pub struct Table<'a> {
+        pub values: &'a mut [u64],
+    }
+
+    /// The item that the write set in progress takes out of the table.
+    pub struct Buffer {
+        pub item: Option<usize>,
+    }
+
+    /// The record of an item in a component, which is not `Copy`.
+    pub struct Record {
+        count: u64,
+    }
+
+    /// A component: its records, and the changed copy of one of them.
+    pub struct Component {
+        records: [Record; ITEMS],
+        copy: Record,
+        changed: Option<usize>,
+    }
+
+    impl<'a> Table<'a> {
+        /// Whether the item has a value.
+        fn is_live(&self, item: usize) -> bool {
+            is_live(self.values, item)
+        }
+    }
+
+    /// The body of [`Table::is_live`].
+    fn is_live(values: &[u64], item: usize) -> bool {
+        item < values.len() && values[item] != 0
+    }
+
+    impl Buffer {
+        /// Stages the item when it is live, and none otherwise.
+        fn stage(&mut self, live: bool, item: usize) {
+            self.item = if live { Some(item) } else { None };
+        }
+
+        /// Clears the value of the staged item and empties the buffer, or
+        /// fails at an armed point.
+        fn commit(&mut self, table: &mut Table<'_>, armed: bool) -> Result<(), Error> {
+            if armed {
+                return Err(Error::Fault);
+            }
+            match self.item {
+                Some(item) => {
+                    if item < table.values.len() {
+                        table.values[item] = 0;
+                    }
+                }
+                None => {}
+            }
+            self.item = None;
+            Ok(())
+        }
+    }
+
+    impl Component {
+        /// The body of [`raise`].
+        fn raise(&mut self, item: usize, amount: u64) -> Result<(), Error> {
+            if item >= ITEMS {
+                return Err(Error::Gone);
+            }
+            self.copy.count = self.records[item].count.wrapping_add(amount);
+            self.changed = Some(item);
+            Ok(())
+        }
+
+        /// Writes the copy back into its record.
+        fn commit(&mut self) {
+            match self.changed {
+                Some(item) => {
+                    if item < ITEMS {
+                        self.records[item].count = self.copy.count;
+                    }
+                }
+                None => {}
+            }
+            self.changed = None;
+        }
+    }
+
+    /// The result of the check of an item.
+    fn check(live: bool) -> Result<(), Error> {
+        if live { Ok(()) } else { Err(Error::Gone) }
+    }
+
+    /// An entry of a component: the count of the item, live or not, raised in
+    /// the copy, and a live item staged.
+    fn raise(
+        component: &mut Component,
+        table: &Table<'_>,
+        buffer: &mut Buffer,
+        item: usize,
+        amount: u64,
+    ) -> Result<(), Error> {
+        let live = table.is_live(item);
+        buffer.stage(live, item);
+        component.raise(item, amount)
+    }
+
+    /// Writes the buffer and the copies of the three components back.
+    fn write_back(
+        calls: &mut Component,
+        loans: &mut Component,
+        queues: &mut Component,
+        table: &mut Table<'_>,
+        buffer: &mut Buffer,
+        armed: bool,
+    ) -> Result<(), Error> {
+        buffer.commit(table, armed)?;
+        calls.commit();
+        loans.commit();
+        queues.commit();
+        Ok(())
+    }
+
+    /// Changes the three components for the item, and the second one for
+    /// `other` before it when there is one; the new count of the first.
+    pub fn deliver(
+        calls: &mut Component,
+        loans: &mut Component,
+        queues: &mut Component,
+        table: &mut Table<'_>,
+        buffer: &mut Buffer,
+        item: usize,
+        other: Option<usize>,
+    ) -> Result<u64, Error> {
+        check(table.is_live(item))?;
+        raise(calls, table, buffer, item, 1)?;
+        match other {
+            Some(other) => raise(loans, table, buffer, other, 1)?,
+            None => {}
+        }
+        raise(loans, table, buffer, item, 2)?;
+        raise(queues, table, buffer, item, 1)?;
+        Ok(calls.copy.count)
+    }
+
+    /// Delivers the first of the items that is live, and ends each one before
+    /// it; none when none is live.
+    pub fn take(
+        calls: &mut Component,
+        loans: &mut Component,
+        queues: &mut Component,
+        table: &mut Table<'_>,
+        buffer: &mut Buffer,
+        items: &[usize; ITEMS],
+        armed: bool,
+    ) -> Result<Option<u64>, Error> {
+        let mut index = 0;
+        while index < ITEMS {
+            let item = items[index];
+            match check(table.is_live(item)) {
+                Ok(()) => {
+                    let count = deliver(calls, loans, queues, table, buffer, item, None)?;
+                    return Ok(Some(count));
+                }
+                Err(_) => {
+                    raise(queues, table, buffer, item, 1)?;
+                    write_back(calls, loans, queues, table, buffer, armed)?;
+                }
+            }
+            index += 1;
+        }
+        Ok(None)
+    }
+}

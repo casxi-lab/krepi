@@ -2431,6 +2431,20 @@
       "loop_sources": [
         "link_walk_with_mut_table.reaches_loop src/lib.rs"
       ]
+    },
+    {
+      "name": "components-in-one-write-set",
+      "module": "Qual.ComponentsInOneWriteSet",
+      "start_from": [
+        "crate::components_in_one_write_set"
+      ],
+      "expect": "translated",
+      "diagnostics": [],
+      "external_functions": [],
+      "external_types": [],
+      "loop_sources": [
+        "components_in_one_write_set.take_loop src/lib.rs"
+      ]
     }
   ]
 }

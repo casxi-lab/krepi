@@ -280,18 +280,7 @@ impl<'a> Bench<'a> {
 
     /// Every field of the state and of the copies.
     fn view(&self) -> View {
-        let staged = self.copies.len;
-        let fields = |records: &[WaitRecord]| records.iter().map(|r| (r.wait, r.queue)).collect();
-        let ends = |table: &DeadlineTable| (table.first, table.last);
-        View {
-            records: fields(&self.waits.records),
-            deadlines: ends(&self.waits.deadlines),
-            slots: self.copies.slots[..staged].to_vec(),
-            index: self.copies.index.to_vec(),
-            copied: fields(&self.copies.records[..staged]),
-            changed: self.copies.changed.then(|| ends(&self.copies.deadlines)),
-            completion: self.copies.completion,
-        }
+        view(&self.waits, &self.copies)
     }
 
     /// The items that the write set in progress would add to 56 others in the
@@ -316,6 +305,37 @@ impl<'a> Bench<'a> {
         }
         self.discard();
         8 - room
+    }
+}
+
+impl Waits {
+    /// Every field of the state and of `copies`, which the tests of the module
+    /// `ipc` compare. Only this test module defines it.
+    pub(crate) fn snapshot(&self, copies: &WaitCopies) -> impl PartialEq + use<> {
+        view(self, copies)
+    }
+
+    /// Gives the wait record of `thread` the generation, as no entry does.
+    /// Only this test module defines it.
+    pub(crate) fn set_generation(&mut self, thread: ObjectRef, generation: u64) {
+        let wait = &mut self.records[thread.slot as usize].wait;
+        (wait.thread, wait.generation) = (thread, generation);
+    }
+}
+
+/// Every field of the state and of the copies.
+fn view(waits: &Waits, copies: &WaitCopies) -> View {
+    let staged = copies.len;
+    let fields = |records: &[WaitRecord]| records.iter().map(|r| (r.wait, r.queue)).collect();
+    let ends = |table: &DeadlineTable| (table.first, table.last);
+    View {
+        records: fields(&waits.records),
+        deadlines: ends(&waits.deadlines),
+        slots: copies.slots[..staged].to_vec(),
+        index: copies.index.to_vec(),
+        copied: fields(&copies.records[..staged]),
+        changed: copies.changed.then(|| ends(&copies.deadlines)),
+        completion: copies.completion,
     }
 }
 

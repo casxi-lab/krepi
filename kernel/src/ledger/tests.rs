@@ -340,24 +340,43 @@ impl<'a> Bench<'a> {
 
     /// Everything that the entries change, as the copies give it.
     fn view(&self) -> View {
-        View {
-            records: (0..RECORDS as u32)
-                .map(|slot| copies::record_at(&self.ledger, slot))
-                .collect(),
-            classes: self.ledger.copies.classes,
-            unallocated: self.ledger.copies.unallocated,
-            root: self.ledger.copies.root,
-        }
+        view(&self.ledger)
     }
 
     /// Everything that the entries change, as the last write-back left it.
     fn committed(&self) -> View {
-        View {
-            records: self.ledger.records.to_vec(),
-            classes: self.ledger.classes,
-            unallocated: self.ledger.unallocated,
-            root: self.ledger.root,
-        }
+        committed(&self.ledger)
+    }
+}
+
+impl Ledger {
+    /// Everything that the entries change, stored and as the copies give it,
+    /// which the tests of the module `ipc` compare. Only this test module
+    /// defines it.
+    pub(crate) fn snapshot(&self) -> impl PartialEq + use<> {
+        (committed(self), view(self), self.copies.len)
+    }
+}
+
+/// Everything that the entries change, as the copies give it.
+fn view(ledger: &Ledger) -> View {
+    View {
+        records: (0..RECORDS as u32)
+            .map(|slot| copies::record_at(ledger, slot))
+            .collect(),
+        classes: ledger.copies.classes,
+        unallocated: ledger.copies.unallocated,
+        root: ledger.copies.root,
+    }
+}
+
+/// Everything that the entries change, as the last write-back left it.
+fn committed(ledger: &Ledger) -> View {
+    View {
+        records: ledger.records.to_vec(),
+        classes: ledger.classes,
+        unallocated: ledger.unallocated,
+        root: ledger.root,
     }
 }
 

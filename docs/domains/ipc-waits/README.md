@@ -84,9 +84,9 @@ settlement of waits under revocation and at the release of their objects.
 
 | Feature | Scope | Feature documents | Components |
 | --- | --- | --- | --- |
-| [Calls](#calls) | Endpoints and their bound receive threads, `call`, `receive` and `reply`, the queue of calls, the outcomes of a call, the refusal of calls to oneself and of cycles of calls, badges, and the release of an endpoint | - | [ipc](ipc/requirements.md) |
-| [One-shot replies](#one-shot-replies) | The reply capability of each delivered call, its generation, the fixed error of a late reply, and the close of a reply capability | - | [ipc](ipc/requirements.md) |
-| [Capability transfer](#capability-transfer) | The copy and the move of one capability with a message, the receive slot, and the commit at the delivery | - | [ipc](ipc/requirements.md); [capabilities](../objects-capabilities/capabilities/requirements.md), for the table side |
+| [Calls](#calls) | Endpoints and their bound receive threads, `call`, `receive` and `reply`, the queue of calls, the outcomes of a call, the refusal of calls to oneself and of cycles of calls, badges, and the release of an endpoint | [IPC](../../features/kernel/ipc.md) | [ipc](ipc/requirements.md) |
+| [One-shot replies](#one-shot-replies) | The reply capability of each delivered call, its generation, the fixed error of a late reply, and the close of a reply capability | [IPC](../../features/kernel/ipc.md) | [ipc](ipc/requirements.md) |
+| [Capability transfer](#capability-transfer) | The copy and the move of one capability with a message, the receive slot, and the commit at the delivery | [IPC](../../features/kernel/ipc.md) | [ipc](ipc/requirements.md); [capabilities](../objects-capabilities/capabilities/requirements.md), for the table side |
 | [Shared buffers](#shared-buffers) | Memory that two processes map for data larger than a message, and the private snapshot of its shared indices and descriptors | - | The VM of the core, for the shared objects and their mappings |
 | [Notifications](#notifications) | The word of pending bits, `signal` and `wait`, coalescing and consumption, and the signals of the kernel | - | [waits](waits/requirements.md) |
 | [Timeouts](#timeouts) | Deadlines, expiry first, deadlines that pass together, `sleep`, and the deadline table | [IPC](../../features/kernel/ipc.md), for the deadline table | [waits](waits/requirements.md) |
@@ -409,7 +409,7 @@ of the boot and platform domain.
 **Engineering notes.** A notification keeps two queues, one of all its
 waiters and one of its direct waiters, so a signal takes the first thread
 of one queue in a fixed number of steps; a signal with its completion and
-the readiness of the woken thread writes at most 14 items. The word and the
+the readiness of the woken thread writes at most 13 items. The word and the
 queues are shared state, classified in the
 [State fields](waits/contract.md#state-fields) of the waits contract.
 
