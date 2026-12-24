@@ -115,14 +115,15 @@ it gave.
 that the caller names through a capability with CONTROL, also a thread of
 another process, and puts its first capability, with SEND, RECEIVE, GRANT
 and REVOKE, into the slot of the caller's table that the caller names. A
-thread whose process is not alive is refused with `ProcessNotAlive`. The
-creation writes nothing into the bound thread: the endpoint holds back the
-reclamation of neither the thread nor its process, and it is released when
-its last capability is deleted or its owner destroyed. The criterion: a
-creation with a thread capability with CONTROL alone succeeds; one with
-OBSERVE alone and one after the process of the thread has left Alive are
-refused and change nothing; the bound thread and its process are reaped
-while the endpoint lives; and the frozen vectors of endpoints hold.
+thread whose process is not alive is refused with `ProcessNotAlive`, and a
+thread that has been reaped with `StaleReference`, at the lookup of its
+capability. The creation writes nothing into the bound thread: the endpoint
+holds back the reclamation of neither the thread nor its process, and it is
+released when its last capability is deleted or its owner destroyed. The
+criterion: a creation with a thread capability with CONTROL alone succeeds;
+one with OBSERVE alone and one after the process of the thread has left
+Alive are refused and change nothing; the bound thread and its process are
+reaped while the endpoint lives; and the frozen vectors of endpoints hold.
 
 - **Examples.** None: no feature document covers the component.
 - **Entry points.** `creation::create_endpoint` (planned).

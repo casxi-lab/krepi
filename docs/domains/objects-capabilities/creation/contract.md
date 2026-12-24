@@ -1014,19 +1014,23 @@ at the places that its order gives, and
   same place the order of the rule section. The places of the last column
   are those of the order of errors of the
   [security model](../../../security.md#internal-choices): the operation
-  number and version, which the dispatch of the ABI checks with the
-  reserved and unused registers; the form of the register arguments;
-  handle resolution; rights; the range of user buffers and the form of
-  argument structures, which no operation of this page has; object state;
-  the caller's quota; shared capacity. A place is one of these eight places.
-  The finer order that the last column gives within a place orders the
-  checks of one lookup and the checks that are no lookup; it does not order
-  the errors of two lookups against each other. So when two lookups fail at
-  the same place, the error of `create` decides, and then those of the
-  sources of the grants, in the order in which they were staged. `NoImage`
-  takes a place in handle resolution, since the index names an object of the
-  boot bundle, so a `spawn_begin` whose `create` lacks CREATE and whose
-  index names no image is `NoImage`.
+  number and version, which the dispatch of the ABI checks; the form of the
+  register arguments, among which the dispatch checks the reserved and the
+  unused registers first; handle resolution; rights; the range of user
+  buffers and the form of argument structures, which no operation of this
+  page has; object state; the caller's quota; shared capacity. Every
+  argument of the operations of this page is in a register, so its form is
+  checked in place 2, before handle resolution, by the rule of the place of
+  an argument of the
+  [dispatch contract](../../runtime-sdk/dispatch/contract.md#order-of-errors).
+  A place is one of these eight places. The finer order that the last column
+  gives within a place orders the checks of one lookup and the checks that
+  are no lookup; it does not order the errors of two lookups against each
+  other. So when two lookups fail at the same place, the error of `create`
+  decides, and then those of the sources of the grants, in the order in
+  which they were staged. `NoImage` takes a place in handle resolution,
+  since the index names an object of the boot bundle, so a `spawn_begin`
+  whose `create` lacks CREATE and whose index names no image is `NoImage`.
 - **No change on failure.** No error changes state: an entry that returns
   an error leaves every field of the kernel state as it was, the copies in
   its write set and the staging record included, gives no plan and writes
