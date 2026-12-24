@@ -1065,8 +1065,10 @@ each of the targets `fdt` and `page-tables` come from three earlier whole
 runs of the gate by hand at the one commit of a measuring branch that gave
 each of those parts a budget of 3,300 s, each from the run in which it took
 the most seconds. The plan of the calibration target has `qualification`,
-`lane/calibration` and its three parts `target/calibration/1` to
-`target/calibration/3`, all of one run. Each entry has these fields:
+the lanes `lane/calibration` and `lane/lease`, the three parts of
+`calibration`, `target/calibration/1` to `target/calibration/3`, and the
+part of `lease`, `target/lease/1`, all of one run; a unit test holds it to
+these parts and to one run. Each entry has these fields:
 
 | Field | Content |
 | --- | --- |
@@ -1115,9 +1117,10 @@ and that budget from its start. Two workers build the mutants of a part
 side by side, each in a stage of its own that starts from the build of its
 target ([registered mutants](#registered-mutants)). On a standard
 `ubuntu-24.04-arm` runner each of the three parts of the `calibration`
-target, with ten of its 30 mutants, took about 90 s, against its
-registered budget of 1,000 s, and the parts of the gate stayed well within
-the wall-clock limit, the memory and the disk of the runner.
+target, with ten of its 30 mutants, took 89 to 100 s and the part of
+`lease`, with its three mutants, 61 s, each against its registered budget
+of 1,000 s, and the parts of the gate stayed well within the wall-clock
+limit, the memory and the disk of the runner.
 
 The disk guard of a run, after the steps of the gate inputs and before the
 first phase, reads the plan of the export. A run of a part counts that
@@ -4028,8 +4031,9 @@ no image holds:
   and a change of the tools changes the files of `verification/` alone;
 - its registries: `targets.json`, `statements.json`, and `models.json`,
   `axioms.json` and `tcb.json`, which are empty; its shard plan
-  `shards.json`, with the entries `qualification`, `lane/calibration` and
-  `target/calibration/1` to `target/calibration/3`
+  `shards.json`, with the entries `qualification`, `lane/calibration`,
+  `lane/lease`, `target/calibration/1` to `target/calibration/3` and
+  `target/lease/1`
   ([shard plan and disk guard](#shard-plan-and-disk-guard)); and its lanes
   `lanes.json`, with the lanes `calibration` and `lease` ([lanes](#lanes)).
 
