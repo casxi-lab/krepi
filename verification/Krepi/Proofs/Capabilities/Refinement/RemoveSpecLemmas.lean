@@ -809,7 +809,7 @@ theorem ownedIn_release {o : ObjectTable} {j : Nat} {x x' : Slot} {c : Counts}
   · unfold ObjectTable.ownedIn
     simp only [hq, false_and, ite_false, ownersIn_setSlot_ne _ _ _ hq, Nat.add_zero]
 
-/-- A release keeps the object table; the owner owns one object less. -/
+/-- A release keeps the object table, and every process resolves as before. -/
 theorem release_table_kept {o : ObjectTable} {r : ObjectRef} {sl sl' : Slot} {c' : Counts}
     (ho : o.WellFormed) (hq : Pool.process ≠ q) (hs : o.slot? q r.slot.toNat = some sl)
     (hr : ObjectTable.releaseCopy q r sl (o.counts q) = .ok (sl', c')) :
