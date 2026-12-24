@@ -34,8 +34,7 @@ On every state of the IPC component with the object table, the capability tables
 and the counts of the state after the creation, and a slot for each endpoint,
 `init_endpoint(endpoint, found.object)` succeeds: the endpoint is bound to that
 thread, its queue is empty and it has no receiver. The creation records the same
-thread as the bound thread of the endpoint, and changes that of no other.
-Feature: `krepi.kernel.creation`. -/
+thread as the bound thread of the endpoint, and changes that of no other. -/
 def EndpointAligned : Prop :=
   ∀ (c c' : Core) (i : Ipc.State) (caller : ObjectRef) (create thread slot h : UInt64),
     c.createEndpoint caller create thread slot false = .ok (c', h) → i.caps = c'.caps.state →

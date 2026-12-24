@@ -122,32 +122,28 @@ The state after `ObjectTable::new` and `Tables::new`: no process, every entry
 empty and every record of a process zero. -/
 
 /-- The state after `ObjectTable::new` and `Tables::new` establishes the invariants of the
-composed layer of the capabilities component.
-Feature: `krepi.kernel.creation`. -/
+composed layer of the capabilities component. -/
 def InitFirstCapsHold : Prop :=
   ∀ (caps : Capacities) (first : UInt64) (st : Storage) (t : ObjectTable) (n : Nat)
     (tables : List (List Entry)), ObjectTable.new caps first st = .ok t →
       Capabilities.Tables.new caps n = .ok tables → FirstCapsHold (Composed.init t tables)
 
 /-- The state after `ObjectTable::new` and `Tables::new` has the usage of capability slots of each
-process equal to the filled entries of its table.
-Feature: `krepi.kernel.creation`. -/
+process equal to the filled entries of its table. -/
 def InitSlotsExact : Prop :=
   ∀ (caps : Capacities) (first : UInt64) (st : Storage) (t : ObjectTable) (n : Nat)
     (tables : List (List Entry)), ObjectTable.new caps first st = .ok t →
       Capabilities.Tables.new caps n = .ok tables → SlotsExact (Composed.init t tables)
 
 /-- The state after `ObjectTable::new` and `Tables::new` has the limit of capability slots of each
-process equal to the size of its table.
-Feature: `krepi.kernel.creation`. -/
+process equal to the size of its table. -/
 def InitSlotLimits : Prop :=
   ∀ (caps : Capacities) (first : UInt64) (st : Storage) (t : ObjectTable) (n : Nat)
     (tables : List (List Entry)), ObjectTable.new caps first st = .ok t →
       Capabilities.Tables.new caps n = .ok tables → SlotLimits (Composed.init t tables)
 
 /-- The state after `ObjectTable::new` and `Tables::new` has the control usage of endpoints,
-notifications and capability slots 0.
-Feature: `krepi.kernel.creation`. -/
+notifications and capability slots 0. -/
 def InitOrdinaryOnly : Prop :=
   ∀ (caps : Capacities) (first : UInt64) (st : Storage) (t : ObjectTable) (n : Nat)
     (tables : List (List Entry)), ObjectTable.new caps first st = .ok t →
@@ -159,98 +155,82 @@ Each transaction, on a state where every invariant of the layer holds, keeps
 each of them. -/
 
 /-- The transaction of the boot of the root keeps the invariants of the composed layer of the
-capabilities component.
-Feature: `krepi.kernel.creation`. -/
+capabilities component. -/
 def BootRootFirstCapsHold : Prop :=
   ∀ c c' : Composed, Holds c → StepBy .bootRoot c c' → FirstCapsHold c'
 
 /-- The transaction of the boot of the root keeps the usage of capability slots of each process
-equal to the filled entries of its table.
-Feature: `krepi.kernel.creation`. -/
+equal to the filled entries of its table. -/
 def BootRootSlotsExact : Prop :=
   ∀ c c' : Composed, Holds c → StepBy .bootRoot c c' → SlotsExact c'
 
 /-- The transaction of the boot of the root keeps the limit of capability slots of each process
-equal to the size of its table.
-Feature: `krepi.kernel.creation`. -/
+equal to the size of its table. -/
 def BootRootSlotLimits : Prop :=
   ∀ c c' : Composed, Holds c → StepBy .bootRoot c c' → SlotLimits c'
 
 /-- The transaction of the boot of the root keeps the control usage of endpoints, notifications
-and capability slots 0.
-Feature: `krepi.kernel.creation`. -/
+and capability slots 0. -/
 def BootRootOrdinaryOnly : Prop :=
   ∀ c c' : Composed, Holds c → StepBy .bootRoot c c' → OrdinaryOnly c'
 
 /-- The transaction of `create_endpoint` keeps the invariants of the composed layer of the
-capabilities component.
-Feature: `krepi.kernel.creation`. -/
+capabilities component. -/
 def CreateEndpointFirstCapsHold : Prop :=
   ∀ c c' : Composed, Holds c → StepBy .createEndpoint c c' → FirstCapsHold c'
 
 /-- The transaction of `create_endpoint` keeps the usage of capability slots of each process equal
-to the filled entries of its table.
-Feature: `krepi.kernel.creation`. -/
+to the filled entries of its table. -/
 def CreateEndpointSlotsExact : Prop :=
   ∀ c c' : Composed, Holds c → StepBy .createEndpoint c c' → SlotsExact c'
 
 /-- The transaction of `create_endpoint` keeps the limit of capability slots of each process equal
-to the size of its table.
-Feature: `krepi.kernel.creation`. -/
+to the size of its table. -/
 def CreateEndpointSlotLimits : Prop :=
   ∀ c c' : Composed, Holds c → StepBy .createEndpoint c c' → SlotLimits c'
 
 /-- The transaction of `create_endpoint` keeps the control usage of endpoints, notifications and
-capability slots 0.
-Feature: `krepi.kernel.creation`. -/
+capability slots 0. -/
 def CreateEndpointOrdinaryOnly : Prop :=
   ∀ c c' : Composed, Holds c → StepBy .createEndpoint c c' → OrdinaryOnly c'
 
 /-- The transaction of `create_notification` keeps the invariants of the composed layer of the
-capabilities component.
-Feature: `krepi.kernel.creation`. -/
+capabilities component. -/
 def CreateNotificationFirstCapsHold : Prop :=
   ∀ c c' : Composed, Holds c → StepBy .createNotification c c' → FirstCapsHold c'
 
 /-- The transaction of `create_notification` keeps the usage of capability slots of each process
-equal to the filled entries of its table.
-Feature: `krepi.kernel.creation`. -/
+equal to the filled entries of its table. -/
 def CreateNotificationSlotsExact : Prop :=
   ∀ c c' : Composed, Holds c → StepBy .createNotification c c' → SlotsExact c'
 
 /-- The transaction of `create_notification` keeps the limit of capability slots of each process
-equal to the size of its table.
-Feature: `krepi.kernel.creation`. -/
+equal to the size of its table. -/
 def CreateNotificationSlotLimits : Prop :=
   ∀ c c' : Composed, Holds c → StepBy .createNotification c c' → SlotLimits c'
 
 /-- The transaction of `create_notification` keeps the control usage of endpoints, notifications
-and capability slots 0.
-Feature: `krepi.kernel.creation`. -/
+and capability slots 0. -/
 def CreateNotificationOrdinaryOnly : Prop :=
   ∀ c c' : Composed, Holds c → StepBy .createNotification c c' → OrdinaryOnly c'
 
 /-- The transaction of `spawn_commit` keeps the invariants of the composed layer of the
-capabilities component.
-Feature: `krepi.kernel.creation`. -/
+capabilities component. -/
 def SpawnCommitFirstCapsHold : Prop :=
   ∀ c c' : Composed, Holds c → StepBy .spawnCommit c c' → FirstCapsHold c'
 
 /-- The transaction of `spawn_commit` keeps the usage of capability slots of each process equal to
-the filled entries of its table.
-Feature: `krepi.kernel.creation`. -/
+the filled entries of its table. -/
 def SpawnCommitSlotsExact : Prop :=
   ∀ c c' : Composed, Holds c → StepBy .spawnCommit c c' → SlotsExact c'
 
 /-- The transaction of `spawn_commit` keeps the limit of capability slots of each process equal to
-the size of its table.
-Feature: `krepi.kernel.creation`. -/
+the size of its table. -/
 def SpawnCommitSlotLimits : Prop :=
   ∀ c c' : Composed, Holds c → StepBy .spawnCommit c c' → SlotLimits c'
 
 /-- The transaction of `spawn_commit` keeps the control usage of endpoints, notifications and
-capability slots 0.
-Feature: `krepi.kernel.creation`. -/
+capability slots 0. -/
 def SpawnCommitOrdinaryOnly : Prop :=
   ∀ c c' : Composed, Holds c → StepBy .spawnCommit c c' → OrdinaryOnly c'
 
@@ -262,26 +242,22 @@ no filled entry, and the steps of the counted items other than the capability
 slots. -/
 
 /-- Every other transition of the composed layer of the capabilities component keeps the
-invariants of the composed layer of the capabilities component.
-Feature: `krepi.kernel.creation`. -/
+invariants of the composed layer of the capabilities component. -/
 def OtherFirstCapsHold : Prop :=
   ∀ c c' : Composed, Holds c → StepBy .other c c' → FirstCapsHold c'
 
 /-- Every other transition of the composed layer of the capabilities component keeps the usage of
-capability slots of each process equal to the filled entries of its table.
-Feature: `krepi.kernel.creation`. -/
+capability slots of each process equal to the filled entries of its table. -/
 def OtherSlotsExact : Prop :=
   ∀ c c' : Composed, Holds c → StepBy .other c c' → SlotsExact c'
 
 /-- Every other transition of the composed layer of the capabilities component keeps the limit of
-capability slots of each process equal to the size of its table.
-Feature: `krepi.kernel.creation`. -/
+capability slots of each process equal to the size of its table. -/
 def OtherSlotLimits : Prop :=
   ∀ c c' : Composed, Holds c → StepBy .other c c' → SlotLimits c'
 
 /-- Every other transition of the composed layer of the capabilities component keeps the control
-usage of endpoints, notifications and capability slots 0.
-Feature: `krepi.kernel.creation`. -/
+usage of endpoints, notifications and capability slots 0. -/
 def OtherOrdinaryOnly : Prop :=
   ∀ c c' : Composed, Holds c → StepBy .other c c' → OrdinaryOnly c'
 
@@ -291,16 +267,14 @@ The invariants on every state that the layer reaches, with no premise but
 reachability, and the two facts about the usage of capability slots that the
 layer above and the reap of a process use. -/
 
-/-- **The invariants on every reachable state.**
-Feature: `krepi.kernel.creation`. -/
+/-- **The invariants on every reachable state.** -/
 def ReachableHolds : Prop := ∀ c : Composed, Reachable c → Holds c
 
 /-- **The charge of an installation succeeds.** On every reachable state, for a
 live process and a slot of its table that holds no capability and has not
 retired, the ordinary charge of one capability slot to the record of the process
 does not fail: a table has as many entries as its process has capability slots
-to use.
-Feature: `krepi.kernel.creation`. -/
+to use. -/
 def ReachableChargeCovered : Prop :=
   ∀ (c : Composed) (p : ObjectRef) (sl : Slot) (i : Nat), Reachable c →
     c.kernel.table.resolve p .process = .ok sl → i < c.state.slots →
@@ -309,8 +283,7 @@ def ReachableChargeCovered : Prop :=
 
 /-- **An empty table counts nothing.** On every reachable state, a process whose
 table holds no filled entry uses no capability slot, in either class, so its
-reap returns none that is still in use.
-Feature: `krepi.kernel.creation`. -/
+reap returns none that is still in use. -/
 def ReachableEmptyCountsNone : Prop :=
   ∀ (c : Composed) (p : ObjectRef) (sl : Slot), Reachable c →
     c.kernel.table.resolve p .process = .ok sl → c.state.filledIn p.slot.toNat = 0 →

@@ -347,37 +347,29 @@ open Krepi.Spec.Creation
 The states before the boot of the root, for any capacities, storage, parameters of the
 ledger, free frames, directory and limits that the entries of the boot accept. -/
 
-/-- The states before the boot of the root are well-formed.
-Feature: `krepi.kernel.creation`. -/
+/-- The states before the boot of the root are well-formed. -/
 def InitWellFormed : Prop := ∀ s : State, Initial s → s.WellFormed
 
-/-- The states before the boot of the root have the empty record in every process slot.
-Feature: `krepi.kernel.creation`. -/
+/-- The states before the boot of the root have the empty record in every process slot. -/
 def InitStagingOfLive : Prop := ∀ s : State, Initial s → s.StagingOfLive
 
-/-- The states before the boot of the root have no staged creation whose slots are equal.
-Feature: `krepi.kernel.creation`. -/
+/-- The states before the boot of the root have no staged creation whose slots are equal. -/
 def InitGrantSlotsDistinct : Prop := ∀ s : State, Initial s → s.GrantSlotsDistinct
 
-/-- The states before the boot of the root have no staged plan beyond its image or its limits.
-Feature: `krepi.kernel.creation`. -/
+/-- The states before the boot of the root have no staged plan beyond its image or its limits. -/
 def InitPlanWithin : Prop := ∀ s : State, Initial s → s.PlanWithin
 
-/-- The states before the boot of the root have no cursor, and no thread without a context.
-Feature: `krepi.kernel.creation`. -/
+/-- The states before the boot of the root have no cursor, and no thread without a context. -/
 def InitCursorSettled : Prop := ∀ s : State, Initial s → s.CursorSettled
 
-/-- The states before the boot of the root have no process, and no links in any slot.
-Feature: `krepi.kernel.creation`. -/
+/-- The states before the boot of the root have no process, and no links in any slot. -/
 def InitChildrenLinked : Prop := ∀ s : State, Initial s → s.ChildrenLinked
 
-/-- The states before the boot of the root have no thread, and nothing in any thread slot.
-Feature: `krepi.kernel.creation`. -/
+/-- The states before the boot of the root have no thread, and nothing in any thread slot. -/
 def InitThreadsPaired : Prop := ∀ s : State, Initial s → s.ThreadsPaired
 
 /-- The states before the boot of the root have the same thread pool in both layers, and nothing
-allocated for a process.
-Feature: `krepi.kernel.creation`. -/
+allocated for a process. -/
 def InitPoolsAgree : Prop := ∀ s : State, Initial s → s.PoolsAgree
 
 /-! ## Preservation
@@ -391,98 +383,82 @@ the eight. -/
 The two entries write the slot of a new object, the charges and a first capability, and
 no staging record, link, thread or ASID. -/
 
-/-- `create_endpoint` keeps the state well-formed.
-Feature: `krepi.kernel.creation`. -/
+/-- `create_endpoint` keeps the state well-formed. -/
 def CreateEndpointWellFormed : Prop :=
   ∀ s s' : State, FirstCaps.Holds s.core.caps → s.Holds → StepBy .createEndpoint s s' →
     s'.WellFormed
 
-/-- `create_endpoint` keeps the record of every process slot without a process empty.
-Feature: `krepi.kernel.creation`. -/
+/-- `create_endpoint` keeps the record of every process slot without a process empty. -/
 def CreateEndpointStagingOfLive : Prop :=
   ∀ s s' : State, FirstCaps.Holds s.core.caps → s.Holds → StepBy .createEndpoint s s' →
     s'.StagingOfLive
 
-/-- `create_endpoint` keeps the slots that each staged creation names different.
-Feature: `krepi.kernel.creation`. -/
+/-- `create_endpoint` keeps the slots that each staged creation names different. -/
 def CreateEndpointGrantSlotsDistinct : Prop :=
   ∀ s s' : State, FirstCaps.Holds s.core.caps → s.Holds → StepBy .createEndpoint s s' →
     s'.GrantSlotsDistinct
 
-/-- `create_endpoint` keeps each staged plan within its image and its limits.
-Feature: `krepi.kernel.creation`. -/
+/-- `create_endpoint` keeps each staged plan within its image and its limits. -/
 def CreateEndpointPlanWithin : Prop :=
   ∀ s s' : State, FirstCaps.Holds s.core.caps → s.Holds → StepBy .createEndpoint s s' →
     s'.PlanWithin
 
-/-- `create_endpoint` keeps the cursors settled.
-Feature: `krepi.kernel.creation`. -/
+/-- `create_endpoint` keeps the cursors settled. -/
 def CreateEndpointCursorSettled : Prop :=
   ∀ s s' : State, FirstCaps.Holds s.core.caps → s.Holds → StepBy .createEndpoint s s' →
     s'.CursorSettled
 
-/-- `create_endpoint` keeps the children of each process linked.
-Feature: `krepi.kernel.creation`. -/
+/-- `create_endpoint` keeps the children of each process linked. -/
 def CreateEndpointChildrenLinked : Prop :=
   ∀ s s' : State, FirstCaps.Holds s.core.caps → s.Holds → StepBy .createEndpoint s s' →
     s'.ChildrenLinked
 
-/-- `create_endpoint` keeps the threads paired with the processes.
-Feature: `krepi.kernel.creation`. -/
+/-- `create_endpoint` keeps the threads paired with the processes. -/
 def CreateEndpointThreadsPaired : Prop :=
   ∀ s s' : State, FirstCaps.Holds s.core.caps → s.Holds → StepBy .createEndpoint s s' →
     s'.ThreadsPaired
 
-/-- `create_endpoint` keeps the pools in agreement.
-Feature: `krepi.kernel.creation`. -/
+/-- `create_endpoint` keeps the pools in agreement. -/
 def CreateEndpointPoolsAgree : Prop :=
   ∀ s s' : State, FirstCaps.Holds s.core.caps → s.Holds → StepBy .createEndpoint s s' →
     s'.PoolsAgree
 
-/-- `create_notification` keeps the state well-formed.
-Feature: `krepi.kernel.creation`. -/
+/-- `create_notification` keeps the state well-formed. -/
 def CreateNotificationWellFormed : Prop :=
   ∀ s s' : State, FirstCaps.Holds s.core.caps → s.Holds → StepBy .createNotification s s' →
     s'.WellFormed
 
-/-- `create_notification` keeps the record of every process slot without a process empty.
-Feature: `krepi.kernel.creation`. -/
+/-- `create_notification` keeps the record of every process slot without a process empty. -/
 def CreateNotificationStagingOfLive : Prop :=
   ∀ s s' : State, FirstCaps.Holds s.core.caps → s.Holds → StepBy .createNotification s s' →
     s'.StagingOfLive
 
-/-- `create_notification` keeps the slots that each staged creation names different.
-Feature: `krepi.kernel.creation`. -/
+/-- `create_notification` keeps the slots that each staged creation names different. -/
 def CreateNotificationGrantSlotsDistinct : Prop :=
   ∀ s s' : State, FirstCaps.Holds s.core.caps → s.Holds → StepBy .createNotification s s' →
     s'.GrantSlotsDistinct
 
-/-- `create_notification` keeps each staged plan within its image and its limits.
-Feature: `krepi.kernel.creation`. -/
+/-- `create_notification` keeps each staged plan within its image and its limits. -/
 def CreateNotificationPlanWithin : Prop :=
   ∀ s s' : State, FirstCaps.Holds s.core.caps → s.Holds → StepBy .createNotification s s' →
     s'.PlanWithin
 
-/-- `create_notification` keeps the cursors settled.
-Feature: `krepi.kernel.creation`. -/
+/-- `create_notification` keeps the cursors settled. -/
 def CreateNotificationCursorSettled : Prop :=
   ∀ s s' : State, FirstCaps.Holds s.core.caps → s.Holds → StepBy .createNotification s s' →
     s'.CursorSettled
 
-/-- `create_notification` keeps the children of each process linked.
-Feature: `krepi.kernel.creation`. -/
+/-- `create_notification` keeps the children of each process linked. -/
 def CreateNotificationChildrenLinked : Prop :=
   ∀ s s' : State, FirstCaps.Holds s.core.caps → s.Holds → StepBy .createNotification s s' →
     s'.ChildrenLinked
 
-/-- `create_notification` keeps the threads paired with the processes.
-Feature: `krepi.kernel.creation`. -/
+/-- `create_notification` keeps the threads paired with the processes. -/
 def CreateNotificationThreadsPaired : Prop :=
   ∀ s s' : State, FirstCaps.Holds s.core.caps → s.Holds → StepBy .createNotification s s' →
     s'.ThreadsPaired
 
-/-- `create_notification` keeps the pools in agreement.
-Feature: `krepi.kernel.creation`. -/
+/-- `create_notification` keeps the pools in agreement. -/
 def CreateNotificationPoolsAgree : Prop :=
   ∀ s s' : State, FirstCaps.Holds s.core.caps → s.Holds → StepBy .createNotification s s' →
     s'.PoolsAgree
@@ -491,132 +467,108 @@ def CreateNotificationPoolsAgree : Prop :=
 
 These three and `spawn_abort` below write the record of their caller alone. -/
 
-/-- `spawn_begin` keeps the state well-formed.
-Feature: `krepi.kernel.creation`. -/
+/-- `spawn_begin` keeps the state well-formed. -/
 def SpawnBeginWellFormed : Prop :=
   ∀ s s' : State, FirstCaps.Holds s.core.caps → s.Holds → StepBy .spawnBegin s s' → s'.WellFormed
 
-/-- `spawn_begin` keeps the record of every process slot without a process empty.
-Feature: `krepi.kernel.creation`. -/
+/-- `spawn_begin` keeps the record of every process slot without a process empty. -/
 def SpawnBeginStagingOfLive : Prop :=
   ∀ s s' : State, FirstCaps.Holds s.core.caps → s.Holds → StepBy .spawnBegin s s' → s'.StagingOfLive
 
-/-- `spawn_begin` keeps the slots that each staged creation names different.
-Feature: `krepi.kernel.creation`. -/
+/-- `spawn_begin` keeps the slots that each staged creation names different. -/
 def SpawnBeginGrantSlotsDistinct : Prop :=
   ∀ s s' : State, FirstCaps.Holds s.core.caps → s.Holds → StepBy .spawnBegin s s' →
     s'.GrantSlotsDistinct
 
-/-- `spawn_begin` keeps each staged plan within its image and its limits.
-Feature: `krepi.kernel.creation`. -/
+/-- `spawn_begin` keeps each staged plan within its image and its limits. -/
 def SpawnBeginPlanWithin : Prop :=
   ∀ s s' : State, FirstCaps.Holds s.core.caps → s.Holds → StepBy .spawnBegin s s' → s'.PlanWithin
 
-/-- `spawn_begin` keeps the cursors settled.
-Feature: `krepi.kernel.creation`. -/
+/-- `spawn_begin` keeps the cursors settled. -/
 def SpawnBeginCursorSettled : Prop :=
   ∀ s s' : State, FirstCaps.Holds s.core.caps → s.Holds → StepBy .spawnBegin s s' → s'.CursorSettled
 
-/-- `spawn_begin` keeps the children of each process linked.
-Feature: `krepi.kernel.creation`. -/
+/-- `spawn_begin` keeps the children of each process linked. -/
 def SpawnBeginChildrenLinked : Prop :=
   ∀ s s' : State, FirstCaps.Holds s.core.caps → s.Holds → StepBy .spawnBegin s s' →
     s'.ChildrenLinked
 
-/-- `spawn_begin` keeps the threads paired with the processes.
-Feature: `krepi.kernel.creation`. -/
+/-- `spawn_begin` keeps the threads paired with the processes. -/
 def SpawnBeginThreadsPaired : Prop :=
   ∀ s s' : State, FirstCaps.Holds s.core.caps → s.Holds → StepBy .spawnBegin s s' → s'.ThreadsPaired
 
-/-- `spawn_begin` keeps the pools in agreement.
-Feature: `krepi.kernel.creation`. -/
+/-- `spawn_begin` keeps the pools in agreement. -/
 def SpawnBeginPoolsAgree : Prop :=
   ∀ s s' : State, FirstCaps.Holds s.core.caps → s.Holds → StepBy .spawnBegin s s' → s'.PoolsAgree
 
-/-- `spawn_segment` keeps the state well-formed.
-Feature: `krepi.kernel.creation`. -/
+/-- `spawn_segment` keeps the state well-formed. -/
 def SpawnSegmentWellFormed : Prop :=
   ∀ s s' : State, FirstCaps.Holds s.core.caps → s.Holds → StepBy .spawnSegment s s' → s'.WellFormed
 
-/-- `spawn_segment` keeps the record of every process slot without a process empty.
-Feature: `krepi.kernel.creation`. -/
+/-- `spawn_segment` keeps the record of every process slot without a process empty. -/
 def SpawnSegmentStagingOfLive : Prop :=
   ∀ s s' : State, FirstCaps.Holds s.core.caps → s.Holds → StepBy .spawnSegment s s' →
     s'.StagingOfLive
 
-/-- `spawn_segment` keeps the slots that each staged creation names different.
-Feature: `krepi.kernel.creation`. -/
+/-- `spawn_segment` keeps the slots that each staged creation names different. -/
 def SpawnSegmentGrantSlotsDistinct : Prop :=
   ∀ s s' : State, FirstCaps.Holds s.core.caps → s.Holds → StepBy .spawnSegment s s' →
     s'.GrantSlotsDistinct
 
-/-- `spawn_segment` keeps each staged plan within its image and its limits.
-Feature: `krepi.kernel.creation`. -/
+/-- `spawn_segment` keeps each staged plan within its image and its limits. -/
 def SpawnSegmentPlanWithin : Prop :=
   ∀ s s' : State, FirstCaps.Holds s.core.caps → s.Holds → StepBy .spawnSegment s s' → s'.PlanWithin
 
-/-- `spawn_segment` keeps the cursors settled.
-Feature: `krepi.kernel.creation`. -/
+/-- `spawn_segment` keeps the cursors settled. -/
 def SpawnSegmentCursorSettled : Prop :=
   ∀ s s' : State, FirstCaps.Holds s.core.caps → s.Holds → StepBy .spawnSegment s s' →
     s'.CursorSettled
 
-/-- `spawn_segment` keeps the children of each process linked.
-Feature: `krepi.kernel.creation`. -/
+/-- `spawn_segment` keeps the children of each process linked. -/
 def SpawnSegmentChildrenLinked : Prop :=
   ∀ s s' : State, FirstCaps.Holds s.core.caps → s.Holds → StepBy .spawnSegment s s' →
     s'.ChildrenLinked
 
-/-- `spawn_segment` keeps the threads paired with the processes.
-Feature: `krepi.kernel.creation`. -/
+/-- `spawn_segment` keeps the threads paired with the processes. -/
 def SpawnSegmentThreadsPaired : Prop :=
   ∀ s s' : State, FirstCaps.Holds s.core.caps → s.Holds → StepBy .spawnSegment s s' →
     s'.ThreadsPaired
 
-/-- `spawn_segment` keeps the pools in agreement.
-Feature: `krepi.kernel.creation`. -/
+/-- `spawn_segment` keeps the pools in agreement. -/
 def SpawnSegmentPoolsAgree : Prop :=
   ∀ s s' : State, FirstCaps.Holds s.core.caps → s.Holds → StepBy .spawnSegment s s' → s'.PoolsAgree
 
-/-- `spawn_grant` keeps the state well-formed.
-Feature: `krepi.kernel.creation`. -/
+/-- `spawn_grant` keeps the state well-formed. -/
 def SpawnGrantWellFormed : Prop :=
   ∀ s s' : State, FirstCaps.Holds s.core.caps → s.Holds → StepBy .spawnGrant s s' → s'.WellFormed
 
-/-- `spawn_grant` keeps the record of every process slot without a process empty.
-Feature: `krepi.kernel.creation`. -/
+/-- `spawn_grant` keeps the record of every process slot without a process empty. -/
 def SpawnGrantStagingOfLive : Prop :=
   ∀ s s' : State, FirstCaps.Holds s.core.caps → s.Holds → StepBy .spawnGrant s s' → s'.StagingOfLive
 
-/-- `spawn_grant` keeps the slots that each staged creation names different.
-Feature: `krepi.kernel.creation`. -/
+/-- `spawn_grant` keeps the slots that each staged creation names different. -/
 def SpawnGrantGrantSlotsDistinct : Prop :=
   ∀ s s' : State, FirstCaps.Holds s.core.caps → s.Holds → StepBy .spawnGrant s s' →
     s'.GrantSlotsDistinct
 
-/-- `spawn_grant` keeps each staged plan within its image and its limits.
-Feature: `krepi.kernel.creation`. -/
+/-- `spawn_grant` keeps each staged plan within its image and its limits. -/
 def SpawnGrantPlanWithin : Prop :=
   ∀ s s' : State, FirstCaps.Holds s.core.caps → s.Holds → StepBy .spawnGrant s s' → s'.PlanWithin
 
-/-- `spawn_grant` keeps the cursors settled.
-Feature: `krepi.kernel.creation`. -/
+/-- `spawn_grant` keeps the cursors settled. -/
 def SpawnGrantCursorSettled : Prop :=
   ∀ s s' : State, FirstCaps.Holds s.core.caps → s.Holds → StepBy .spawnGrant s s' → s'.CursorSettled
 
-/-- `spawn_grant` keeps the children of each process linked.
-Feature: `krepi.kernel.creation`. -/
+/-- `spawn_grant` keeps the children of each process linked. -/
 def SpawnGrantChildrenLinked : Prop :=
   ∀ s s' : State, FirstCaps.Holds s.core.caps → s.Holds → StepBy .spawnGrant s s' →
     s'.ChildrenLinked
 
-/-- `spawn_grant` keeps the threads paired with the processes.
-Feature: `krepi.kernel.creation`. -/
+/-- `spawn_grant` keeps the threads paired with the processes. -/
 def SpawnGrantThreadsPaired : Prop :=
   ∀ s s' : State, FirstCaps.Holds s.core.caps → s.Holds → StepBy .spawnGrant s s' → s'.ThreadsPaired
 
-/-- `spawn_grant` keeps the pools in agreement.
-Feature: `krepi.kernel.creation`. -/
+/-- `spawn_grant` keeps the pools in agreement. -/
 def SpawnGrantPoolsAgree : Prop :=
   ∀ s s' : State, FirstCaps.Holds s.core.caps → s.Holds → StepBy .spawnGrant s s' → s'.PoolsAgree
 
@@ -625,180 +577,148 @@ def SpawnGrantPoolsAgree : Prop :=
 The commit writes the slots of the child and of its thread, the links, the ASID and the
 budget records, and gives the record of the creator its cursor. -/
 
-/-- `spawn_commit` keeps the state well-formed.
-Feature: `krepi.kernel.creation`. -/
+/-- `spawn_commit` keeps the state well-formed. -/
 def SpawnCommitWellFormed : Prop :=
   ∀ s s' : State, FirstCaps.Holds s.core.caps → s.Holds → StepBy .spawnCommit s s' → s'.WellFormed
 
-/-- `spawn_commit` keeps the record of every process slot without a process empty.
-Feature: `krepi.kernel.creation`. -/
+/-- `spawn_commit` keeps the record of every process slot without a process empty. -/
 def SpawnCommitStagingOfLive : Prop :=
   ∀ s s' : State, FirstCaps.Holds s.core.caps → s.Holds → StepBy .spawnCommit s s' →
     s'.StagingOfLive
 
-/-- `spawn_commit` keeps the slots that each staged creation names different.
-Feature: `krepi.kernel.creation`. -/
+/-- `spawn_commit` keeps the slots that each staged creation names different. -/
 def SpawnCommitGrantSlotsDistinct : Prop :=
   ∀ s s' : State, FirstCaps.Holds s.core.caps → s.Holds → StepBy .spawnCommit s s' →
     s'.GrantSlotsDistinct
 
-/-- `spawn_commit` keeps each staged plan within its image and its limits.
-Feature: `krepi.kernel.creation`. -/
+/-- `spawn_commit` keeps each staged plan within its image and its limits. -/
 def SpawnCommitPlanWithin : Prop :=
   ∀ s s' : State, FirstCaps.Holds s.core.caps → s.Holds → StepBy .spawnCommit s s' → s'.PlanWithin
 
-/-- `spawn_commit` keeps the cursors settled.
-Feature: `krepi.kernel.creation`. -/
+/-- `spawn_commit` keeps the cursors settled. -/
 def SpawnCommitCursorSettled : Prop :=
   ∀ s s' : State, FirstCaps.Holds s.core.caps → s.Holds → StepBy .spawnCommit s s' →
     s'.CursorSettled
 
-/-- `spawn_commit` keeps the children of each process linked.
-Feature: `krepi.kernel.creation`. -/
+/-- `spawn_commit` keeps the children of each process linked. -/
 def SpawnCommitChildrenLinked : Prop :=
   ∀ s s' : State, FirstCaps.Holds s.core.caps → s.Holds → StepBy .spawnCommit s s' →
     s'.ChildrenLinked
 
-/-- `spawn_commit` keeps the threads paired with the processes.
-Feature: `krepi.kernel.creation`. -/
+/-- `spawn_commit` keeps the threads paired with the processes. -/
 def SpawnCommitThreadsPaired : Prop :=
   ∀ s s' : State, FirstCaps.Holds s.core.caps → s.Holds → StepBy .spawnCommit s s' →
     s'.ThreadsPaired
 
-/-- `spawn_commit` keeps the pools in agreement.
-Feature: `krepi.kernel.creation`. -/
+/-- `spawn_commit` keeps the pools in agreement. -/
 def SpawnCommitPoolsAgree : Prop :=
   ∀ s s' : State, FirstCaps.Holds s.core.caps → s.Holds → StepBy .spawnCommit s s' → s'.PoolsAgree
 
 /-! ### The abort and the acknowledgement -/
 
-/-- `spawn_abort` keeps the state well-formed.
-Feature: `krepi.kernel.creation`. -/
+/-- `spawn_abort` keeps the state well-formed. -/
 def SpawnAbortWellFormed : Prop :=
   ∀ s s' : State, FirstCaps.Holds s.core.caps → s.Holds → StepBy .spawnAbort s s' → s'.WellFormed
 
-/-- `spawn_abort` keeps the record of every process slot without a process empty.
-Feature: `krepi.kernel.creation`. -/
+/-- `spawn_abort` keeps the record of every process slot without a process empty. -/
 def SpawnAbortStagingOfLive : Prop :=
   ∀ s s' : State, FirstCaps.Holds s.core.caps → s.Holds → StepBy .spawnAbort s s' → s'.StagingOfLive
 
-/-- `spawn_abort` keeps the slots that each staged creation names different.
-Feature: `krepi.kernel.creation`. -/
+/-- `spawn_abort` keeps the slots that each staged creation names different. -/
 def SpawnAbortGrantSlotsDistinct : Prop :=
   ∀ s s' : State, FirstCaps.Holds s.core.caps → s.Holds → StepBy .spawnAbort s s' →
     s'.GrantSlotsDistinct
 
-/-- `spawn_abort` keeps each staged plan within its image and its limits.
-Feature: `krepi.kernel.creation`. -/
+/-- `spawn_abort` keeps each staged plan within its image and its limits. -/
 def SpawnAbortPlanWithin : Prop :=
   ∀ s s' : State, FirstCaps.Holds s.core.caps → s.Holds → StepBy .spawnAbort s s' → s'.PlanWithin
 
-/-- `spawn_abort` keeps the cursors settled.
-Feature: `krepi.kernel.creation`. -/
+/-- `spawn_abort` keeps the cursors settled. -/
 def SpawnAbortCursorSettled : Prop :=
   ∀ s s' : State, FirstCaps.Holds s.core.caps → s.Holds → StepBy .spawnAbort s s' → s'.CursorSettled
 
-/-- `spawn_abort` keeps the children of each process linked.
-Feature: `krepi.kernel.creation`. -/
+/-- `spawn_abort` keeps the children of each process linked. -/
 def SpawnAbortChildrenLinked : Prop :=
   ∀ s s' : State, FirstCaps.Holds s.core.caps → s.Holds → StepBy .spawnAbort s s' →
     s'.ChildrenLinked
 
-/-- `spawn_abort` keeps the threads paired with the processes.
-Feature: `krepi.kernel.creation`. -/
+/-- `spawn_abort` keeps the threads paired with the processes. -/
 def SpawnAbortThreadsPaired : Prop :=
   ∀ s s' : State, FirstCaps.Holds s.core.caps → s.Holds → StepBy .spawnAbort s s' → s'.ThreadsPaired
 
-/-- `spawn_abort` keeps the pools in agreement.
-Feature: `krepi.kernel.creation`. -/
+/-- `spawn_abort` keeps the pools in agreement. -/
 def SpawnAbortPoolsAgree : Prop :=
   ∀ s s' : State, FirstCaps.Holds s.core.caps → s.Holds → StepBy .spawnAbort s s' → s'.PoolsAgree
 
-/-- `acknowledge` keeps the state well-formed.
-Feature: `krepi.kernel.creation`. -/
+/-- `acknowledge` keeps the state well-formed. -/
 def AcknowledgeWellFormed : Prop :=
   ∀ s s' : State, FirstCaps.Holds s.core.caps → s.Holds → StepBy .acknowledge s s' → s'.WellFormed
 
-/-- `acknowledge` keeps the record of every process slot without a process empty.
-Feature: `krepi.kernel.creation`. -/
+/-- `acknowledge` keeps the record of every process slot without a process empty. -/
 def AcknowledgeStagingOfLive : Prop :=
   ∀ s s' : State, FirstCaps.Holds s.core.caps → s.Holds → StepBy .acknowledge s s' →
     s'.StagingOfLive
 
-/-- `acknowledge` keeps the slots that each staged creation names different.
-Feature: `krepi.kernel.creation`. -/
+/-- `acknowledge` keeps the slots that each staged creation names different. -/
 def AcknowledgeGrantSlotsDistinct : Prop :=
   ∀ s s' : State, FirstCaps.Holds s.core.caps → s.Holds → StepBy .acknowledge s s' →
     s'.GrantSlotsDistinct
 
-/-- `acknowledge` keeps each staged plan within its image and its limits.
-Feature: `krepi.kernel.creation`. -/
+/-- `acknowledge` keeps each staged plan within its image and its limits. -/
 def AcknowledgePlanWithin : Prop :=
   ∀ s s' : State, FirstCaps.Holds s.core.caps → s.Holds → StepBy .acknowledge s s' → s'.PlanWithin
 
-/-- `acknowledge` keeps the cursors settled.
-Feature: `krepi.kernel.creation`. -/
+/-- `acknowledge` keeps the cursors settled. -/
 def AcknowledgeCursorSettled : Prop :=
   ∀ s s' : State, FirstCaps.Holds s.core.caps → s.Holds → StepBy .acknowledge s s' →
     s'.CursorSettled
 
-/-- `acknowledge` keeps the children of each process linked.
-Feature: `krepi.kernel.creation`. -/
+/-- `acknowledge` keeps the children of each process linked. -/
 def AcknowledgeChildrenLinked : Prop :=
   ∀ s s' : State, FirstCaps.Holds s.core.caps → s.Holds → StepBy .acknowledge s s' →
     s'.ChildrenLinked
 
-/-- `acknowledge` keeps the threads paired with the processes.
-Feature: `krepi.kernel.creation`. -/
+/-- `acknowledge` keeps the threads paired with the processes. -/
 def AcknowledgeThreadsPaired : Prop :=
   ∀ s s' : State, FirstCaps.Holds s.core.caps → s.Holds → StepBy .acknowledge s s' →
     s'.ThreadsPaired
 
-/-- `acknowledge` keeps the pools in agreement.
-Feature: `krepi.kernel.creation`. -/
+/-- `acknowledge` keeps the pools in agreement. -/
 def AcknowledgePoolsAgree : Prop :=
   ∀ s s' : State, FirstCaps.Holds s.core.caps → s.Holds → StepBy .acknowledge s s' → s'.PoolsAgree
 
 /-! ### The boot of the root -/
 
-/-- `boot_root` keeps the state well-formed.
-Feature: `krepi.kernel.creation`. -/
+/-- `boot_root` keeps the state well-formed. -/
 def BootRootWellFormed : Prop :=
   ∀ s s' : State, FirstCaps.Holds s.core.caps → s.Holds → StepBy .bootRoot s s' → s'.WellFormed
 
-/-- `boot_root` keeps the record of every process slot without a process empty.
-Feature: `krepi.kernel.creation`. -/
+/-- `boot_root` keeps the record of every process slot without a process empty. -/
 def BootRootStagingOfLive : Prop :=
   ∀ s s' : State, FirstCaps.Holds s.core.caps → s.Holds → StepBy .bootRoot s s' → s'.StagingOfLive
 
-/-- `boot_root` keeps the slots that each staged creation names different.
-Feature: `krepi.kernel.creation`. -/
+/-- `boot_root` keeps the slots that each staged creation names different. -/
 def BootRootGrantSlotsDistinct : Prop :=
   ∀ s s' : State, FirstCaps.Holds s.core.caps → s.Holds → StepBy .bootRoot s s' →
     s'.GrantSlotsDistinct
 
-/-- `boot_root` keeps each staged plan within its image and its limits.
-Feature: `krepi.kernel.creation`. -/
+/-- `boot_root` keeps each staged plan within its image and its limits. -/
 def BootRootPlanWithin : Prop :=
   ∀ s s' : State, FirstCaps.Holds s.core.caps → s.Holds → StepBy .bootRoot s s' → s'.PlanWithin
 
-/-- `boot_root` keeps the cursors settled.
-Feature: `krepi.kernel.creation`. -/
+/-- `boot_root` keeps the cursors settled. -/
 def BootRootCursorSettled : Prop :=
   ∀ s s' : State, FirstCaps.Holds s.core.caps → s.Holds → StepBy .bootRoot s s' → s'.CursorSettled
 
-/-- `boot_root` keeps the children of each process linked.
-Feature: `krepi.kernel.creation`. -/
+/-- `boot_root` keeps the children of each process linked. -/
 def BootRootChildrenLinked : Prop :=
   ∀ s s' : State, FirstCaps.Holds s.core.caps → s.Holds → StepBy .bootRoot s s' → s'.ChildrenLinked
 
-/-- `boot_root` keeps the threads paired with the processes.
-Feature: `krepi.kernel.creation`. -/
+/-- `boot_root` keeps the threads paired with the processes. -/
 def BootRootThreadsPaired : Prop :=
   ∀ s s' : State, FirstCaps.Holds s.core.caps → s.Holds → StepBy .bootRoot s s' → s'.ThreadsPaired
 
-/-- `boot_root` keeps the pools in agreement.
-Feature: `krepi.kernel.creation`. -/
+/-- `boot_root` keeps the pools in agreement. -/
 def BootRootPoolsAgree : Prop :=
   ∀ s s' : State, FirstCaps.Holds s.core.caps → s.Holds → StepBy .bootRoot s s' → s'.PoolsAgree
 
@@ -806,8 +726,7 @@ def BootRootPoolsAgree : Prop :=
 
 /-- **The invariants on every reachable state.** Its first part is reachable in the layer of the
 first capabilities, so the statements of that layer about its reachable states hold of it, the
-four invariants among them; and the eight invariants of this module hold.
-Feature: `krepi.kernel.creation`. -/
+four invariants among them; and the eight invariants of this module hold. -/
 def ReachableHolds : Prop := ∀ s : State, Reachable s → FirstCaps.Reachable s.core.caps ∧ s.Holds
 
 end Krepi.SpecProperties.Creation

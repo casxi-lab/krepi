@@ -246,8 +246,7 @@ nothing (`NotStaged`), `acknowledge` a process that is not live or whose record 
 whose root is admitted (`AdmissionRejected`). The caller of an operation is any reference; for
 `spawn_commit` the thread is that which the dispatch gives (`Core.CreatorRuns`), and for
 `boot_root` the private pages of the plan of the root are within its limit, which the step
-`Limits` of `loader::validate` has checked.
-Feature: `krepi.kernel.creation`. -/
+`Limits` of `loader::validate` has checked. -/
 def ErrorsAsListed : Prop :=
   ∀ s : State, FirstCaps.Holds s.core.caps → s.Holds → ∀ e : Error,
     (∀ (caller : ObjectRef) (create thread slot : UInt64),

@@ -64,8 +64,7 @@ def OwnRight (c : Core) (p : ObjectRef) (h : UInt64) : Prop :=
 that take `create` succeeds only with a usable capability of the caller, or of the creator, to its
 own live process with CREATE; `create_endpoint` only with one of CONTROL, the bit 1, on the thread
 that it binds; and `spawn_grant`, and `spawn_commit` for each grant of its staging, only with one
-that has GRANT, the bit 2, and the rights that the grant gives.
-Feature: `krepi.kernel.creation`. -/
+that has GRANT, the bit 2, and the rights that the grant gives. -/
 def CreationNeedsOwnRight : Prop :=
   ∀ s : State, FirstCaps.Holds s.core.caps → s.Holds →
     (∀ caller create thread slot armed r,
@@ -121,9 +120,7 @@ CREA-R01). After a commit, for the slots, the masks and the grants that were sta
   of the two that the commit filled, so every initial capability descends from its creator's;
 - the child has a usable capability to its own process with CREATE exactly when the mask of the
   process has the bit 4;
-- the child is alive, without a child, and its thread is ready.
-
-Feature: `krepi.kernel.creation`. -/
+- the child is alive, without a child, and its thread is ready. -/
 def ChildStartsWithGiven : Prop :=
   ∀ (s s' : State) decode creator thread a now step,
     FirstCaps.Holds s.core.caps → s.Holds → s.core.CreatorRuns creator thread →
@@ -197,9 +194,7 @@ amount that is not named unchanged:
 - the boot charges the pair of the root to the control usage of child processes of the kernel
   domain, and nothing else to it; the root has the ordinary capacities, `committed` and
   `root_private_pages` as its split limits, and uses its private pages, two capability slots and
-  its table pool; it is alive, and its thread is ready.
-
-Feature: `krepi.kernel.creation`. -/
+  its table pool; it is alive, and its thread is ready. -/
 def CreationCharged : Prop :=
   (∀ (s s' : State) caller create thread slot h, FirstCaps.Holds s.core.caps → s.Holds →
       s.createEndpoint caller create thread slot false = .ok (s', h) →
@@ -285,9 +280,7 @@ all of this holds of the state in which it runs, whatever held when the creation
   within `image_private_pages`, within their share and free;
 - the two slots of the creator's table can be filled, and the record of the creator has each share
   left, that of child processes with the child itself;
-- an ordinary process slot and thread slot are free, and an ASID below its last generation.
-
-Feature: `krepi.kernel.creation`. -/
+- an ordinary process slot and thread slot are free, and an ASID below its last generation. -/
 def CommitRechecks : Prop :=
   ∀ (s : State) decode creator thread (a : CommitArguments) now,
     FirstCaps.Holds s.core.caps → s.Holds → s.core.CreatorRuns creator thread →
@@ -339,8 +332,7 @@ states what the types do not, on every state and for all arguments: each of the 
 write phase has a fault-injection point fails with the injected fault, when the point is armed,
 exactly where the same call without it succeeds, and with the same error everywhere else. So a fault
 takes the place of the whole write phase, after every check, and the same call then succeeds on the
-state that stays. `acknowledge` has no such point.
-Feature: `krepi.kernel.creation`. -/
+state that stays. `acknowledge` has no such point. -/
 def RefusalChangesNothing : Prop :=
   ∀ s : State,
     (∀ caller create thread slot, FaultsLast (s.createEndpoint caller create thread slot)) ∧
@@ -362,8 +354,7 @@ alone for a staging operation, whose record then stages what the call adds, or n
 `State.commitKeys` for a commit, each once and at most 31; those of `State.bootKeys` for the boot,
 each once and 10; and for `acknowledge` the slot of its process, with the thread slot of the child,
 or of the root, when it gives the result. The ASIDs and the free frames are in no write set: the
-commit takes them as `CreationCharged` states, and the boot the ASID 1, at generation 1.
-Feature: `krepi.kernel.creation`. -/
+commit takes them as `CreationCharged` states, and the boot the ASID 1, at generation 1. -/
 def WritesWithinKeys : Prop :=
   ∀ s s' : State, FirstCaps.Holds s.core.caps → s.Holds →
     let record (p : ObjectRef) := [Key.slot .process p.slot.toNat]
@@ -446,9 +437,7 @@ the cursor at step 0 beside what was staged, or nothing. While a record holds a 
   a commit is the handles of the creator's capabilities to the child and to its thread; and the
   next `acknowledge` is refused with `InvalidState`;
 - the plans of a commit map no address twice, map the private pages each once in their order, as
-  many as its charge, and never the guard, the page below the initial stack.
-
-Feature: `krepi.kernel.creation`. -/
+  many as its charge, and never the guard, the page below the initial stack. -/
 def PlansInOrder : Prop :=
   ∀ s : State, FirstCaps.Holds s.core.caps → s.Holds →
     (∀ decode creator thread a now s' step,

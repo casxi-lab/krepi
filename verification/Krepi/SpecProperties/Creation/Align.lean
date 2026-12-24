@@ -39,8 +39,7 @@ open Krepi.Spec.Objects (ObjectRef)
 /-! ## The layer of the objects component -/
 
 /-- **A new endpoint is one creation.** `create_endpoint` projects to the step `create` of an
-endpoint by its caller, in the ordinary class.
-Feature: `krepi.kernel.creation`. -/
+endpoint by its caller, in the ordinary class. -/
 def CreateEndpointProjects : Prop :=
   ∀ (s s' : State) (caller : ObjectRef) (create thread slot h : UInt64),
     FirstCaps.Holds s.core.caps → s.Holds →
@@ -49,8 +48,7 @@ def CreateEndpointProjects : Prop :=
           some (.ok s'.core.caps.kernel)
 
 /-- **A new notification is one creation.** `create_notification` projects to the step `create` of
-a notification by its caller, in the ordinary class.
-Feature: `krepi.kernel.creation`. -/
+a notification by its caller, in the ordinary class. -/
 def CreateNotificationProjects : Prop :=
   ∀ (s s' : State) (caller : ObjectRef) (create slot h : UInt64),
     FirstCaps.Holds s.core.caps → s.Holds →
@@ -64,8 +62,7 @@ def privatePages (s : State) (t : Staged) : Nat :=
 
 /-- **A commit is one spawn.** `spawn_commit` projects to the step `spawn` by the creator, with the
 staged shares, the private pages of the image and the number of the initial capabilities of the
-child: one for each mask that is not 0, and one for each grant.
-Feature: `krepi.kernel.creation`. -/
+child: one for each mask that is not 0, and one for each grant. -/
 def SpawnCommitProjects : Prop :=
   ∀ (s s' : State) (decode : ClassDecoding) (creator thread : ObjectRef) (a : CommitArguments)
     (now : UInt64) (step : Step), FirstCaps.Holds s.core.caps → s.Holds →
@@ -79,8 +76,7 @@ def SpawnCommitProjects : Prop :=
 
 /-- **The boot of the root is one step.** `boot_root` projects to the step `bootRoot` with the
 limit of committed pages of the call, that of private pages of the loading part, the private pages
-of the plan of the root, within that limit, and two capabilities.
-Feature: `krepi.kernel.creation`. -/
+of the plan of the root, within that limit, and two capabilities. -/
 def BootRootProjects : Prop :=
   ∀ (s s' : State) (committed : UInt64) (plan : RootPlan) (now : UInt64) (step : Step),
     FirstCaps.Holds s.core.caps → s.Holds →
@@ -90,8 +86,7 @@ def BootRootProjects : Prop :=
             (UInt64.ofNat (rootPages plan)) 2 false) = some (.ok s'.core.caps.kernel)
 
 /-- **The other entries are no step.** The staging operations and `acknowledge` leave the state of
-the objects component as it was: a staged creation occupies no slot and charges nothing.
-Feature: `krepi.kernel.creation`. -/
+the objects component as it was: a staged creation occupies no slot and charges nothing. -/
 def OthersProject : Prop :=
   ∀ e ∈ [EntryPoint.spawnBegin, .spawnSegment, .spawnGrant, .spawnAbort, .acknowledge],
     ∀ s s' : State, StepBy e s s' → s'.core.caps.kernel = s.core.caps.kernel
@@ -110,8 +105,7 @@ def ledgerAfter (l : BudgetLedger.Composed) :
 context of the dispatch, the first step is the charge of the current thread to that owner from the
 start of the dispatch to `now`, and the dispatch continues from `now`; the last step is the spawn by
 the thread of the creator of a thread in the lowest free slot of the ordinary range, owned by the
-creator, with the class, the amounts and the ceiling of the call.
-Feature: `krepi.kernel.creation`. -/
+creator, with the class, the amounts and the ceiling of the call. -/
 def SpawnCommitProjectsLedger : Prop :=
   ∀ (s s' : State) (decode : ClassDecoding) (creator thread : ObjectRef) (a : CommitArguments)
     (now : UInt64) (step : Step), FirstCaps.Holds s.core.caps → s.Holds →
@@ -130,8 +124,7 @@ def SpawnCommitProjectsLedger : Prop :=
             else s.core.dispatch
 
 /-- **The boot of the root is one step of the ledger.** `boot_root` projects to the step `bootRoot`
-of the thread slot that an allocation in the control class takes, at `now`.
-Feature: `krepi.kernel.creation`. -/
+of the thread slot that an allocation in the control class takes, at `now`. -/
 def BootRootProjectsLedger : Prop :=
   ∀ (s s' : State) (committed : UInt64) (plan : RootPlan) (now : UInt64) (step : Step),
     FirstCaps.Holds s.core.caps → s.Holds →
@@ -142,8 +135,7 @@ def BootRootProjectsLedger : Prop :=
 
 /-- **The other entries are no step of the ledger.** The creation of an endpoint or a notification,
 the staging operations and `acknowledge` leave the ledger, the budget records and the dispatch as
-they were.
-Feature: `krepi.kernel.creation`. -/
+they were. -/
 def OthersProjectLedger : Prop :=
   ∀ e ∈ [EntryPoint.createEndpoint, .createNotification, .spawnBegin, .spawnSegment, .spawnGrant,
       .spawnAbort, .acknowledge],

@@ -130,8 +130,7 @@ endpoint and a notification into slot 4, `4@1`, each in slot 0 of its pool,
 owned by R and charged to it, 1 of 8; and a child, in the slots 1 of the pools
 of processes and threads, both owned by R, its second of 3. Q, whose mask holds
 CREATE, creates an endpoint through its own `0@1` for its own thread into its
-slot 2, `2@1`, owned by Q and charged to Q, 1 of 1, and not to R. Feature:
-`krepi.kernel.creation`. -/
+slot 2, `2@1`, owned by Q and charged to Q, 1 of 1, and not to R. -/
 def CreationRightsAccepted : Prop :=
   (endpoint 0x1_0000 0x1_0003 4 F).map
       (fun (s, h) => (h, slotOf s .endpoint 0, itemOf s R .endpoints)) =
@@ -155,7 +154,7 @@ from which that of the child was derived": for each of the four operations,
 or from `2@1`, `PermissionDenied`; after the refusals of the staging and of the
 commit the commit through `0@1` succeeds. A child whose mask is 15, without
 CREATE, gets `PermissionDenied`, one whose mask is 0 `NoCapability`, and Q
-`NoCapability` once R has revoked `4@1`. Feature: `krepi.kernel.creation`. -/
+`NoCapability` once R has revoked `4@1`. -/
 def CreationRightsRejected : Prop :=
   let weak : List Run := [der 0x1_0000 1 6, der 0x1_0002 1 7]
   let creates (s : State) := s.createEndpoint Q 0x1_0000 0x1_0001 2 false
@@ -180,8 +179,7 @@ the endpoint lives": the endpoint that R creates through `3@1` is bound to S,
 the thread of another process; `4@1` holds it with SEND, RECEIVE, GRANT and
 REVOKE alone; and no thread slot and nothing of the slot of P has changed. A
 derivation of `3@1` with CONTROL alone does as well. P is then reaped with S,
-their slots free at generation 2, and the endpoint stays. Feature:
-`krepi.kernel.creation`. -/
+their slots free at generation 2, and the endpoint stays. -/
 def EndpointsAccepted : Prop :=
   obs F [ep 4] (get fun s =>
       (heldAt s R 4, s.core.bound, s.core.table.pools.thread, s.core.table.slot? .process 0)) =
@@ -201,7 +199,7 @@ derivation of `3@1` with OBSERVE alone is `PermissionDenied`; slot 16,
 the thread of P, no longer alive, `ProcessNotAlive`, and once P has been reaped
 `StaleReference`; and of a `create` of an empty slot and a `thread` beyond the
 table the first decides, `NoCapability`. After the refusals the creation
-succeeds. Feature: `krepi.kernel.creation`. -/
+succeeds. -/
 def EndpointsRejected : Prop :=
   Refused .permissionDenied [der 0x1_0003 1 6] (endpoint 0x1_0000 0x1_0006 4) ∧
   Refused .invalidSlot [] (endpoint 0x1_0000 0x1_0003 16) ∧
@@ -219,8 +217,7 @@ left Alive succeeds, and the frozen vectors of notifications hold": the
 notification that R creates is in slot 0 of its pool at generation 1, owned by
 R; `4@1` holds it with SIGNAL, WAIT, GRANT and REVOKE and nothing else, its only
 capability; and 1 of the 8 notifications of R is used; and all the same when P
-is no longer alive. Its word and its queues are not of this component. Feature:
-`krepi.kernel.creation`. -/
+is no longer alive. Its word and its queues are not of this component. -/
 def NotificationsAccepted : Prop :=
   ∀ s ∈ [F, leaveAlive F 0],
     (notification 0x1_0000 4 s).map (fun (s, h) =>
@@ -234,7 +231,7 @@ def NotificationsAccepted : Prop :=
 hold": the ninth notification of R, whose limit is 8, is `QuotaExceeded`, and
 succeeds once one of the eight has been released; a capability without CREATE is
 `PermissionDenied`; slot 16 is `InvalidSlot` and slot 3, which holds `3@1`,
-`SlotOccupied`. Feature: `krepi.kernel.creation`. -/
+`SlotOccupied`. -/
 def NotificationsRejected : Prop :=
   let eight : List Run := [nt 4, nt 5, nt 6, nt 7, nt 8, nt 9, nt 10, nt 11]
   Refused .quotaExceeded eight (notification 0x1_0000 12) ∧
@@ -261,7 +258,7 @@ slot of the child holds an endpoint that R has created since the staging, and
 succeeds, at `4@2`, once it is closed; it is `RevocationPending` while a
 revocation of the source of its grant is pending, and succeeds once that is
 complete; and a creation begun through `6@1`, which R has closed since, is
-committed through `0@1`. Feature: `krepi.kernel.creation`. -/
+committed through `0@1`. -/
 def StagingsAccepted : Prop :=
   obs F [st FOUR] (result FOUR) = .ok (.child 0x1_0004 0x1_0005) ∧
   obs F [mk FOUR] (get (·.records)) = .ok (List.replicate 4 .empty) ∧
@@ -286,8 +283,7 @@ which the creator discards the staging and begins again": without a segment the
 commit is `Capacity`; the fifth grant is `GrantsFull`; and when the revocation
 of `2@1` has deleted `6@1`, derived from it and the source of a staged grant,
 every commit is `NoCapability`, until R discards the staging and grants from
-`2@1` itself. The refusals leave what is staged as it was. Feature:
-`krepi.kernel.creation`. -/
+`2@1` itself. The refusals leave what is staged as it was. -/
 def StagingsRejected : Prop :=
   Refused .staged [st CHILD] (st CHILD) ∧
   Refused .notStaged [] (·.spawnSegment R RX false) ∧
@@ -320,7 +316,7 @@ and the mapping of the page of the stack, the third private page, the last of
 the window, with none for the guard below it. The thread starts at the entry
 with the top of the window as its stack pointer. A segment with the flags 7
 between a page of instructions and a page for reading alone is refused, and the
-child is created with the two others. Feature: `krepi.kernel.creation`. -/
+child is created with the two others. -/
 def ImagesAccepted : Prop :=
   let x := { CHILD with segments := [RX, ⟨4096, 5000, 0x4020001000, 8192, 6⟩] }
   (spawn F R RT x).map (·.2.1) =
@@ -347,8 +343,7 @@ in the page for writing, one past the page of instructions and one that is no
 multiple of 4 are `Entry`; the flags 7 are `Permissions`, a page for writing on
 that of the instructions `Overlap`, and after the refusal of the only segment
 the commit is `Capacity`; and a commit that finds 1 free frame for its page for
-writing and its stack is `OutOfPages`, and succeeds with 2. Feature:
-`krepi.kernel.creation`. -/
+writing and its stack is `OutOfPages`, and succeeds with 2. -/
 def ImagesRejected : Prop :=
   let empty := { CHILD with segments := [] }
   let seg (t : Segment) : Run := fun s => s.spawnSegment R t false
@@ -373,8 +368,7 @@ from `1@1` with OBSERVE, from `2@1` with every right and from the endpoint `6@1`
 of the badge 7 with SEND, the table of Q holds these six entries and no other;
 for each of the 32 masks of the slot of the process, with the 16 masks of that
 of the thread twice, it holds the masks themselves and nothing for 0. One source
-granted twice arrives twice, and the revocation of `6@1` leaves the others.
-Feature: `krepi.kernel.creation`. -/
+granted twice arrives twice, and the revocation of `6@1` leaves the others. -/
 def InitialCapabilitiesAccepted : Prop :=
   let x := { CHILD with grants := [⟨0x1_0000, 3, 2⟩, ⟨0x1_0001, 1, 3⟩, ⟨0x1_0002, 31, 4⟩,
     ⟨0x1_0006, 1, 5⟩] }
@@ -399,7 +393,7 @@ or into slot 0 with the mask 0, both fixed, or into slot 2, which a staged grant
 names, `SlotTaken`; from a source without GRANT, or with RECEIVE from one that
 has SEND and GRANT alone, `PermissionDenied`; and into slot 16 `InvalidSlot`.
 After the refusals the child has the one grant that was staged; with the masks 0
-and no grant its table is empty. Feature: `krepi.kernel.creation`. -/
+and no grant its table is empty. -/
 def InitialCapabilitiesRejected : Prop :=
   let grant (h m i : UInt64) : Run := fun s => s.spawnGrant R h m i false
   let staged : List Run := [ep 7, der 0x1_0007 1 6, der 0x1_0007 5 8, st CHILD, grant 0x1_0007 1 2]
@@ -445,8 +439,7 @@ and that of its capability slots two; the child has the shares as its limits and
 uses 5 private pages, 4 for writing and 1 of stack; and its thread has the class
 and the ceiling of the commit and the amounts 0, 10 and 5, out of the 20, 30 and
 10 of the thread of R. At their limits succeed the shares 1, one less than R has
-left, 8, 8, 112 and 43 with the amounts 30 and 10; and the eighth endpoint.
-Feature: `krepi.kernel.creation`. -/
+left, 8, 8, 112 and 43 with the amounts 30 and 10; and the eighth endpoint. -/
 def QuotasAccepted : Prop :=
   obs F [mk SHARED] (get fun s => (items R s, items Q s)) =
     .ok ([some ⟨2, 2, 0⟩, some ⟨6, 0, 0⟩, some ⟨6, 0, 0⟩, some ⟨16, 6, 0⟩, some ⟨96, 0, 0⟩,
@@ -475,7 +468,7 @@ thread has interactive, `AdmissionRejected` of the scheduler; and the amount 31
 of interactive, of the 30 of R, `AdmissionRejected` of the ledger. A commit that
 breaks the share of endpoints, of which R has used one since the staging, and
 that of private pages is `QuotaExceeded`; and one that finds every ASID held, as
-the test writes, `Exhausted`. Feature: `krepi.kernel.creation`. -/
+the test writes, `Exhausted`. -/
 def QuotasRejected : Prop :=
   let small := { SHARED with pageShares := 0x4_0000_0010 }
   let all := { small with objectShares := 0x100_0001 }
@@ -507,8 +500,7 @@ changes the record of R, slot 0 of the endpoints with the counts of their pool,
 `R[4]`, the bound thread and the counters of what exists; a notification the
 same but the bound thread; and a child, beside the slots of Q and its thread, an
 ASID, 2 frames and `R[4]` and `R[5]`, of P only the link to its next sibling and
-nothing of the pools of endpoints and notifications. Feature:
-`krepi.kernel.creation`. -/
+nothing of the pools of endpoints and notifications. -/
 def NoChangeAccepted : Prop :=
   let entry (k : Objects.Kind) (r : ObjectRef) : Capabilities.Entry :=
     ⟨.usable, 1, 1, k, 15, .clear, r, 0, .none, [], .none, .none, .none, .none⟩
@@ -632,8 +624,7 @@ the caller keeps the state and the staging, and the same calls then succeed
 without the point; and one call for each error of the error table but the two
 that the tests of CREA-R07 and CREA-R10 give, and for each error of a segment
 and of an entry, gives that error and leaves the state of before. The states
-that no step gives here are written by the test. Feature:
-`krepi.kernel.creation`. -/
+that no step gives here are written by the test. -/
 def NoChangeRejected : Prop :=
   Refused .injectedFault [] (·.createEndpoint R 0x1_0000 0x1_0003 4 true) ∧
   Refused .injectedFault [] (·.createNotification R 0x1_0000 4 true) ∧
@@ -662,8 +653,7 @@ and the usages as at the start": when the endpoints of the slots 0 and 2 of the
 pool have been released, the next takes slot 0, the lowest, at generation 2, by
 the handle `4@2`; an endpoint at the last generation, $2^{64} - 1$, retires its
 slot, and the next takes slot 1; and after three rounds of 8 endpoints and 8
-notifications both pools have 8 free slots and R uses none. Feature:
-`krepi.kernel.creation`. -/
+notifications both pools have 8 free slots and R uses none. -/
 def IdentitiesAccepted : Prop :=
   obs F [ep 4, ep 5, ep 6, cl 0x1_0006, cl 0x1_0004] (fun s =>
       (endpoint 0x1_0000 0x1_0003 4 s).map fun (s, h) =>
@@ -682,8 +672,7 @@ def IdentitiesAccepted : Prop :=
 stale": after the close of `4@1` it is `NoCapability`, and once slot 4 holds
 another endpoint `StaleHandle`; when every slot of the pool of endpoints has
 retired, while R uses none of its 8, a creation is `PoolExhausted`; and after a
-round whose endpoints are not closed the ninth is `QuotaExceeded`. Feature:
-`krepi.kernel.creation`. -/
+round whose endpoints are not closed the ninth is `QuotaExceeded`. -/
 def IdentitiesRejected : Prop :=
   Refused .noCapability [ep 4, cl 0x1_0004] (cl 0x1_0004) ∧
   Refused .staleHandle [ep 4, cl 0x1_0004, ep 4] (cl 0x1_0004) ∧
@@ -709,7 +698,7 @@ it uses the 3 of its segment for writing and the 16 of its stack; `0@1` holds it
 and `1@1` its thread, with every right; and its thread has the class control and
 every holding. The plans map its 30 pages after the copy of the lower kernel
 set, and its context is that of its entry and of the end of its stack. With
-`capability_slots` 2 it boots too. Feature: `krepi.kernel.creation`. -/
+`capability_slots` 2 it boots too. -/
 def RootBootsAccepted : Prop :=
   let first := [(0, held .process R 31), (1, held .thread RT 15)]
   (∃ s ∈ booted,
@@ -735,7 +724,7 @@ def RootBootsAccepted : Prop :=
 with `RootSlots`": with `capability_slots` 1 the boot is `RootSlots`; a second
 boot is `AdmissionRejected` of the ledger and leaves the root as it is; and
 after the boot a creation through `1@1`, the capability to its thread, is
-`WrongType`, and through `0@1` it succeeds. Feature: `krepi.kernel.creation`. -/
+`WrongType`, and through `0@1` it succeeds. -/
 def RootBootsRejected : Prop :=
   (start 1).map (refusal <| boot ·) = some (some .rootSlots) ∧
   booted.map (refusal <| boot ·) = some (some .amountRejected) ∧
