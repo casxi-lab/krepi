@@ -6046,7 +6046,7 @@
       ],
       "parts": [
         {
-          "budget": 1800,
+          "budget": 1500,
           "mutants": [
             "new-size-unchecked",
             "new-generation-zero",

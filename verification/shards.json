@@ -3,67 +3,83 @@
   "parts": [
     {
       "part": "qualification",
-      "disk_peak": 659279872,
-      "seconds": 1694.675,
-      "cgroup_memory_peak": 3977990144,
-      "run_id": "51265184517",
-      "commit": "9db4a23717a06e926e29f8fb6d5a3392b12b39b4"
+      "disk_peak": 698384384,
+      "seconds": 1735.737,
+      "cgroup_memory_peak": 4271890432,
+      "run_id": "51594237655",
+      "commit": "fdbee2d85161f3615d069bcf0253d72beddd828b"
     },
     {
       "part": "lane/budget-ledger",
-      "disk_peak": 249876480,
-      "seconds": 481.883,
-      "cgroup_memory_peak": 2894229504,
-      "run_id": "51265184517",
-      "commit": "9db4a23717a06e926e29f8fb6d5a3392b12b39b4"
+      "disk_peak": 264298496,
+      "seconds": 567.278,
+      "cgroup_memory_peak": 3059253248,
+      "run_id": "51588688708",
+      "commit": "fdbee2d85161f3615d069bcf0253d72beddd828b"
     },
     {
       "part": "lane/capabilities",
-      "disk_peak": 267018240,
-      "seconds": 329.083,
-      "cgroup_memory_peak": 2895327232,
-      "run_id": "51265184517",
-      "commit": "9db4a23717a06e926e29f8fb6d5a3392b12b39b4"
+      "disk_peak": 419233792,
+      "seconds": 724.438,
+      "cgroup_memory_peak": 3282817024,
+      "run_id": "51594237655",
+      "commit": "fdbee2d85161f3615d069bcf0253d72beddd828b"
     },
     {
       "part": "lane/context",
-      "disk_peak": 167268352,
-      "seconds": 347.911,
-      "cgroup_memory_peak": 2833620992,
-      "run_id": "51265184517",
-      "commit": "9db4a23717a06e926e29f8fb6d5a3392b12b39b4"
+      "disk_peak": 181727232,
+      "seconds": 353.224,
+      "cgroup_memory_peak": 2823192576,
+      "run_id": "51588688708",
+      "commit": "fdbee2d85161f3615d069bcf0253d72beddd828b"
+    },
+    {
+      "part": "lane/dispatch",
+      "disk_peak": 209260544,
+      "seconds": 223.622,
+      "cgroup_memory_peak": 2665172992,
+      "run_id": "51599776093",
+      "commit": "fdbee2d85161f3615d069bcf0253d72beddd828b"
     },
     {
       "part": "lane/fdt",
-      "disk_peak": 437972992,
-      "seconds": 1479.319,
-      "cgroup_memory_peak": 7513571328,
-      "run_id": "51265184517",
-      "commit": "9db4a23717a06e926e29f8fb6d5a3392b12b39b4"
+      "disk_peak": 454459392,
+      "seconds": 1409.84,
+      "cgroup_memory_peak": 7575592960,
+      "run_id": "51588688708",
+      "commit": "fdbee2d85161f3615d069bcf0253d72beddd828b"
     },
     {
       "part": "lane/ipc",
-      "disk_peak": 347250688,
-      "seconds": 350.512,
-      "cgroup_memory_peak": 2907111424,
-      "run_id": "51265184517",
-      "commit": "9db4a23717a06e926e29f8fb6d5a3392b12b39b4"
+      "disk_peak": 363995136,
+      "seconds": 326.683,
+      "cgroup_memory_peak": 2669490176,
+      "run_id": "51588688708",
+      "commit": "fdbee2d85161f3615d069bcf0253d72beddd828b"
     },
     {
       "part": "lane/objects",
-      "disk_peak": 283389952,
-      "seconds": 623.506,
-      "cgroup_memory_peak": 3251838976,
-      "run_id": "51265184517",
-      "commit": "9db4a23717a06e926e29f8fb6d5a3392b12b39b4"
+      "disk_peak": 299986944,
+      "seconds": 605.688,
+      "cgroup_memory_peak": 3362340864,
+      "run_id": "51599776093",
+      "commit": "fdbee2d85161f3615d069bcf0253d72beddd828b"
     },
     {
       "part": "lane/page-tables",
-      "disk_peak": 459722752,
-      "seconds": 950.323,
-      "cgroup_memory_peak": 3648708608,
-      "run_id": "51265184517",
-      "commit": "9db4a23717a06e926e29f8fb6d5a3392b12b39b4"
+      "disk_peak": 476151808,
+      "seconds": 928.809,
+      "cgroup_memory_peak": 3764424704,
+      "run_id": "51594237655",
+      "commit": "fdbee2d85161f3615d069bcf0253d72beddd828b"
+    },
+    {
+      "part": "lane/waits",
+      "disk_peak": 283631616,
+      "seconds": 372.795,
+      "cgroup_memory_peak": 2715160576,
+      "run_id": "51599776093",
+      "commit": "fdbee2d85161f3615d069bcf0253d72beddd828b"
     },
     {
       "part": "target/budget-ledger/1",
@@ -72,6 +88,14 @@
       "cgroup_memory_peak": 5273538560,
       "run_id": "51265184517",
       "commit": "9db4a23717a06e926e29f8fb6d5a3392b12b39b4"
+    },
+    {
+      "part": "target/capabilities/1",
+      "disk_peak": 4420546560,
+      "seconds": 963.811,
+      "cgroup_memory_peak": 7391678464,
+      "run_id": "51594237655",
+      "commit": "fdbee2d85161f3615d069bcf0253d72beddd828b"
     },
     {
       "part": "target/context/1",
