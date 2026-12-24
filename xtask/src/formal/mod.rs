@@ -169,7 +169,7 @@ pub const COMMANDS: &[Command] = &[
     },
     Command {
         name: "guard",
-        about: "With --event PATH, the JSON of a pull_request event, check the pull request against the rules for changes of statements, proofs, sources and registries",
+        about: "With --event PATH, the JSON of a pull_request event, check the pull request against the rules for changes of statements, proofs, sources, registries and tool pins",
         subcommands: &[],
     },
     Command {

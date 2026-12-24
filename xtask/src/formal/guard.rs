@@ -2,7 +2,8 @@
 //! as "Statements and proofs" and "Guard" in `docs/formal-verification.md`
 //! describe them: the statement registry, the statement hash and the import
 //! rule of the statement side, and the rules for pull requests that change
-//! the statement side, the proofs, the sources or the registries.
+//! the statement side, the proofs, the sources, the registries or the pins
+//! of the tools.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
@@ -56,8 +57,9 @@ pub enum State {
 /// changed since the merge base, the statements proved there and not at the
 /// head, the statements registered at only one of the merge base and the
 /// head, that is, added, removed or renamed, the files with a new raised
-/// heartbeat limit, what each registry rule found, which the receipt does not
-/// hold, and why each rule fails, or `None`.
+/// heartbeat limit, the changed paths of the tool pins and what each registry
+/// rule found, which the receipt does not hold, and why each rule fails, or
+/// `None`.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Record {
     pub base: String,
@@ -73,6 +75,8 @@ pub struct Record {
     pub restated: Vec<String>,
     pub raised: Vec<String>,
     #[serde(skip)]
+    pub pins: Vec<String>,
+    #[serde(skip)]
     pub registry: BTreeMap<String, Vec<String>>,
     pub rules: BTreeMap<String, Option<String>>,
 }
@@ -85,7 +89,7 @@ const PHASES: [&str; 3] = ["statement", "proof", "rewrite"];
 
 /// The rules of the guard, by name; later checks add rows. The last rows are
 /// the classes of registry changes, in the order of [`CLASSES`].
-const RULES: [(&str, Rule); 25] = [
+const RULES: [(&str, Rule); 26] = [
     ("statement-change-needs-spec", |record, _| {
         let side = named("it changes", &record.statement_side);
         let changes = [side, named("it no longer proves", &record.demoted)];
@@ -135,6 +139,11 @@ const RULES: [(&str, Rule); 25] = [
         );
         let restated = restated.filter(|_| !record.labels.contains("spec"));
         restated.map(|it| format!("{it} without the label spec"))
+    }),
+    ("tool-pins-need-spec", |record, _| {
+        let pins = named("it changes the tool pins", &record.pins);
+        let pins = pins.filter(|_| !record.labels.contains("spec"));
+        pins.map(|pins| format!("{pins} without the label spec"))
     }),
     ("registry-target-removed", class::<0>),
     ("registry-theorem-removed", class::<1>),
@@ -597,6 +606,8 @@ fn check(git: &mut dyn Git, text: &str, layout: &Layout, work: &Path) -> Result<
         record.statement_side.extend(side.then(|| path.to_string()));
         record.proofs.extend(proof.then(|| path.to_string()));
         record.sources.extend(source.then(|| path.to_string()));
+        let pin = path == layout.toolchain || crate::repo::is_within(path, layout.tooling);
+        record.pins.extend(pin.then(|| path.to_string()));
         let registry = registries.contains(&path);
         if !(side || proof || statements || registry) {
             continue;
@@ -1716,6 +1727,50 @@ mod tests {
                 "{after}"
             );
         }
+    }
+
+    #[test]
+    fn a_change_of_the_tool_pins_without_the_spec_label_fails() {
+        let mut fixture = project("tool-pins");
+        let (manifest, patch) = (LAYOUT.toolchain, "verification/tooling/aeneas-x.patch");
+        commit(&fixture, &[(patch, "a patch\n")]);
+        let before = hash(&mut fixture, &LAYOUT);
+        // The manifest and the patch changed, and the patch removed.
+        for (path, text) in [
+            (manifest, Some("{}\n")),
+            (patch, Some("another patch\n")),
+            (patch, None),
+        ] {
+            let base = head_of(&fixture);
+            match text {
+                Some(text) => fixture.write(path, text),
+                None => fs::remove_file(fixture.root().join(path)).expect("remove the patch"),
+            }
+            fixture.commit_all();
+            let record = guard(&mut fixture, &base, &[], None);
+            let why = format!("it changes the tool pins {path} without the label spec");
+            assert_eq!(failed(&record), [("tool-pins-need-spec", why.as_str())]);
+            assert_eq!(record.statement_side, Vec::<String>::new());
+            assert_eq!(record.statement_hash, before);
+            let approved = approval(&before);
+            let record = guard(&mut fixture, &base, &["spec"], Some(&approved));
+            assert_eq!(failed(&record), []);
+        }
+    }
+
+    #[test]
+    fn a_change_of_a_candidate_or_of_the_image_needs_no_spec() {
+        let mut fixture = project("candidate");
+        let base = head_of(&fixture);
+        let paths = [
+            "verification/image/candidate/toolchain.json",
+            "verification/image/candidate/tooling/x.patch",
+            "verification/image/Dockerfile",
+            "verification/image-pin.json",
+            "verification/toolingx/a",
+        ];
+        commit(&fixture, &paths.map(|path| (path, "changed\n")));
+        assert_eq!(failed(&guard(&mut fixture, &base, &[], None)), []);
     }
 
     #[test]

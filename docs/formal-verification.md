@@ -544,7 +544,8 @@ pull requests. Where it keeps the Rust nightly, Lean and the Lake lock:
    refuses to run while `switch_export_sha256` of `linux-aarch64` is `null`.
 2. The second moves the files of the candidate to
    `verification/toolchain.json` and `verification/tooling/`, which leaves
-   no candidate, and pins the image: it sets `digest` and `revision` of
+   no candidate and needs the label `spec` with the fields of the
+   [guard](#guard), and pins the image: it sets `digest` and `revision` of
    `verification/image-pin.json` and the reference in `IMAGE` of
    `formal.yml`, `formal-measure.yml` and `formal-calibration.yml`, as the
    `workflows` step requires ([image pin](#image-pin)), and replaces
@@ -812,7 +813,7 @@ others are planned.
 | --- | --- |
 | `cargo xtask formal toolchain-check --aeneas DIR --charon DIR` | Checks Aeneas and Charon checkouts and the Aeneas patch against the tool manifest ([tool checks](#tool-checks)) |
 | `cargo xtask formal run [--target NAME]... [--shard NAME [--comparator]] [--calibration] [--keep]` | The proof gate on a snapshot of the gate inputs, with its receipt ([gate run](#gate-run)); `--target` runs only the part of the named targets, their extraction and the phase `targets`, `--shard` only the qualification job, the base run of a lane, whose [comparator](#comparator) `--comparator` runs after it, or the part of a formal target ([shards and merge](#shards-and-merge)), `--calibration` runs in the layout of the [calibration target](#calibration-target), and `--keep` keeps the work directory of the run ([layout](#layout)). Its phases are, on a pull request, the [guard](#guard), which records its rules; then the [qualification](#qualification), the extraction of the selected and the formal targets, the [base round](#base-round) and the selected [targets](#proof-targets) with their [mutants](#mutants), which every run of the whole gate has |
-| `cargo xtask formal guard --event PATH` | Checks a pull request, given by the JSON of its `pull_request` event, against the rules for changes of statements, proofs, sources and registries ([guard](#guard)) |
+| `cargo xtask formal guard --event PATH` | Checks a pull request, given by the JSON of its `pull_request` event, against the rules for changes of statements, proofs, sources, registries and tool pins ([guard](#guard)) |
 | `cargo xtask formal check [--write] [--calibration]` | The inventory of the production functions against the `proves` and `unclosed` lists of the targets and against `open.json`, which it compares with what the contracts give, the rules of the registry ([proof targets](#proof-targets)) and of the waiver record ([waivers](#waivers)), the lists of survivors ([source mutants and survivors](#source-mutants-and-survivors)), the shard plan and the budget of each shard ([shard plan and disk guard](#shard-plan-and-disk-guard)), the lanes ([lanes](#lanes)) and the refusal of what the gate does not support yet ([legacy inventory and admission](#legacy-inventory-and-admission)); `--write` first writes `open.json`, and `--calibration` checks the calibration target, which no contract describes. It runs no tool and proves nothing |
 | `cargo xtask formal vectors [DOMAIN/COMPONENT]` | Replays the test vectors of a component's contract, or of each component whose contract names a replay, through its specification with the pinned Lean and compares the results line by line with those that its Rust host tests wrote ([test vectors](#test-vectors)). It writes no receipt and proves nothing |
 | `cargo xtask formal drt [--seed S] [--sequences N] [--replay FILE] [--repeat] [--receipt FILE] [--build-corpus FILE] [--image] [--kernel EXE --mutant EXE]` | Runs the [differential random tests](#differential-random-tests) of `objects`: `N` sequences from the seed `S`, 200 from 0 by default, made with the driver of the specification, or with `--replay` the entries of the corpus `FILE`, answered by the host side and compared step by step, with the two negatives; `--repeat` judges only whether a sequence differs ([reproducing a difference](#reproducing-a-difference)), `--receipt` writes the counts, the conclusion and the seconds to a JSON file, and `--build-corpus`, here only, then writes a [corpus](#corpus) of the sequences; `--image` runs them in a container of the pinned image on the test executables built on the host, as CI does, and `--kernel` and `--mutant` take the two test executables built. It proves nothing |
@@ -2457,8 +2458,8 @@ statements, runs neither.
 ### Guard
 
 `cargo xtask formal guard --event PATH`, in `guard.rs`, checks a pull
-request against the rules for changes of statements, proofs, sources and
-registries.
+request against the rules for changes of statements, proofs, sources,
+registries and tool pins.
 `PATH` is the JSON of a `pull_request` event as GitHub writes it, the file
 of `GITHUB_EVENT_PATH`; the guard reads `pull_request.base.sha`,
 `pull_request.head.sha`, the names of `pull_request.labels`, and
@@ -2485,6 +2486,8 @@ From Git alone, the guard finds
 - among those paths, the statement side, the proof files, which are the
   `.lean` files below `verification/Krepi/Proofs/`, and the sources, which
   are the `.rs` files below `kernel/` and `user/`, `build.rs` included;
+- among them also the tool pins, `verification/toolchain.json` and every
+  path below `verification/tooling/`;
 - the statements no longer proved: each `name` that `statements.json`
   registers as proved at the merge base and not at the head, because the
   statement became planned, was removed or was renamed;
@@ -2536,13 +2539,13 @@ comment, where no line starts with the name of a field.
 | `Phase` | The phase of the proof work that the pull request belongs to: `statement`, `proof` or `rewrite` |
 | `Author` | The opaque id of the author of the pull request, in the same form as `Review` |
 
-The labels are `spec` for a change of statements and for the registry
-changes below, `proof` for a change of proofs, and `ai-proof` for a pull
-request with proofs that an AI system wrote, which the guard records and
-never judges. Other labels are recorded and ignored. The rules are rows of
-one table, to which later checks add theirs; each rule from
-`registry-target-removed` on fails when it finds something and the label
-`spec` is missing:
+The labels are `spec` for a change of statements, for one of the tool pins
+and for the registry changes below, `proof` for a change of proofs, and
+`ai-proof` for a pull request with proofs that an AI system wrote, which
+the guard records and never judges. Other labels are recorded and ignored.
+The rules are rows of one table, to which later checks add theirs; each
+rule from `registry-target-removed` on fails when it finds something and
+the label `spec` is missing:
 
 | Rule | Fails when |
 | --- | --- |
@@ -2552,6 +2555,7 @@ one table, to which later checks add theirs; each rule from
 | `heartbeats-need-review` | A heartbeat limit is newly raised and `Heartbeats-Review` is missing |
 | `phase-and-author` | The label `spec` or `proof` is present and `Phase` or `Author` is missing, or `Phase` is not `statement`, `proof` or `rewrite` |
 | `proof-of-registered-statements` | A statement is restated and the label `spec` is missing: a proof may only prove a statement that the merge base registers |
+| `tool-pins-need-spec` | `verification/toolchain.json` or a path below `verification/tooling/` changed and the label `spec` is missing; a candidate, the image pin and the image recipe are no tool pins |
 | `registry-target-removed` | A target of the merge base is not registered at the head |
 | `registry-theorem-removed` | A theorem of an obligation of a target of the merge base is not one of that target at the head |
 | `registry-mutant-removed` | A mutant of a target of the merge base is not one of that target at the head |
@@ -2595,9 +2599,10 @@ reason of a registry rule starts with what it found, such as
 `<model> for <target> in models.json`, and ends with
 `without the label spec`; with the label, `spec-approval` requires the
 review and the approval as for a statement change. The approved hash is the
-statement hash, which does not cover `targets.json`, `models.json` or
-`tcb.json`: a registry changed after the approval leaves the approval valid,
-so the reviewer checks the registries of the head that carries the label.
+statement hash, which does not cover `targets.json`, `models.json`,
+`tcb.json` or the tool pins: one of them changed after the approval leaves
+the approval valid, so the reviewer checks those of the head that carries
+the label.
 Each item of a reason, a path or a value of a registry, is printed escaped,
 as `cargo xtask formal impact` prints paths, so that none splits a line.
 `cargo xtask formal guard` compares the registries of the production layout,
@@ -4913,9 +4918,9 @@ Generated modules and the root module exist only in the stages of a run.
 of the [guard](#guard) review its changes.
 Nor are the pins of the tools: `verification/toolchain.json` and the patch
 of the Aeneas Lean library in `verification/tooling/` also decide what the
-definitions of that library mean, but a change of them changes no
-statement hash and needs no label `spec`; such a change is checked by
-`cargo xtask formal toolchain-check` and the image build ([tool
+definitions of that library mean. A change of them changes no statement
+hash, but the guard requires the label `spec` for it, and
+`cargo xtask formal toolchain-check` and the image build check it ([tool
 checks](#tool-checks)).
 
 Statements, and the definitions that they use, are exposed and public:

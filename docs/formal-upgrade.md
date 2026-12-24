@@ -23,14 +23,17 @@ the work of the next upgrade.
 
 `verification/toolchain.json` and the patch in `verification/tooling/` are
 not on the statement side ([statements and
-proofs](formal-verification.md#statements-and-proofs)), and the guard has
-no rule for them. A pull request that changes only these, and not
-`verification/lean-toolchain`, `verification/lake-manifest.json` or
-`verification/lakefile.*`, therefore changes no statement hash and needs
-no label `spec`, although it can change the generated definitions, the
-qualification and the results of the audits. Such a pull request belongs
+proofs](formal-verification.md#statements-and-proofs)), so a pull request
+that changes only these, and not `verification/lean-toolchain`,
+`verification/lake-manifest.json` or `verification/lakefile.*`, changes no
+statement hash. It can change the generated definitions, the qualification
+and the results of the audits, so the guard requires the label `spec` for
+it, with a review, an approval of the unchanged statement hash,
+`Phase: statement` and the author
+([guard](formal-verification.md#guard)). Such a pull request belongs
 to an upgrade and goes as the two-step change of [changing a
-tool](formal-verification.md#changing-a-tool); its review checks the
+tool](formal-verification.md#changing-a-tool), of which a first pull
+request that only adds a candidate needs no label; its review checks the
 results of the requalification and the records of the proof repairs below.
 
 A new Lean, or a new Lake lock of the Aeneas Lean library, also changes
@@ -79,7 +82,7 @@ on the statement side, and needs no label `spec`.
    the build uploads. After the merge, `formal image publish` publishes the
    image from `main`.
 4. **The pin.** The second pull request puts the candidate, where there is
-   one, into force and pins the published digest in
+   one, into force, with the label `spec`, and pins the published digest in
    `verification/image-pin.json` and in `IMAGE` of `formal.yml`,
    `formal-measure.yml` and `formal-calibration.yml` below
    `.github/workflows/`, with the fixture and the further run of the image
