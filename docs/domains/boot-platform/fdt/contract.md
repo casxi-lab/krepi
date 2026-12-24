@@ -20,7 +20,7 @@ components that use them read the tree through its node access and
 translation. The observable behaviour that these rules serve, with its
 evidence, is in the [requirements](requirements.md). The
 [specification](specification.md) states these rules in Lean, and the
-[proof path](proof.md) plans the proof of the code against it.
+[proof path](proof.md) gives the proof of the code against it.
 
 ## Terms
 
@@ -196,9 +196,9 @@ supported boards with a margin. The Pi 5 column gives the tree that the
 firmware of commit `016253866bbd6c77fcb2a744a97d81e79ad4884f` ships,
 `bcm2712-rpi-5-b.dtb`, and the 8 GB hand-over tree as the prototype measured
 it with its firmware; the QEMU virt column gives the tree that QEMU 11.1.2
-builds for the machine options of `cargo xtask qemu`, read with
-`dumpdtb`. QEMU 8.2.2, which CI runs, builds the same machine type; that
-its values are equal is an inference.
+builds for the machine options of `cargo xtask qemu`, read with `dumpdtb`.
+The tree of QEMU 8.2.2 in CI, in run 51645892476 of `check`, has the same
+values but two: its blocks end at byte 7,510, and it holds 332 tokens.
 
 | Limit | Value | Pi 5 | QEMU virt | Margin | Vectors and tests |
 | --- | --- | --- | --- | --- | --- |
