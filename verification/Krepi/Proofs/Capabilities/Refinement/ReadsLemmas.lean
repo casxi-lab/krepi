@@ -298,15 +298,6 @@ the retired one for a reference none and beyond the tables. -/
     · simp only [hh, hi, ha, he, bind_ok, decode_eq, spec_ok]; exact decodeIn_repr hr
   · simp only [↓reduceIte, cleared_eq, spec_ok]; exact hc
 
-/-- `reads::named_copy` for a live reference. -/
-theorem named_copy_live (hl : s.live (entryRefOf r) = true) :
-    capabilities.reads.named_copy st ws r ⦃ v => EntryVal v (s.entryOf (entryRefOf r)) ⦄ := by
-  obtain ⟨e, he, -, -, -, hv⟩ := live_cell hl
-  have hn := named_copy_spec hU r h
-  rw [(live_iff.mp hl).1, he] at hn
-  rw [hv]
-  exact hn
-
 /-- `reads::path`: the path of the entry that a reference names, whatever its
 generations; all none beyond the tables. -/
 @[step] theorem path_spec :
@@ -324,10 +315,6 @@ theorem live_or_none_eq : capabilities.reads.live_or_none st ws r = ok (liveRef 
   unfold capabilities.reads.live_or_none liveRef
   rw [named_standing_eq hU, bind_ok, (reads_tests r (h.named r)).1, bind_ok]
   exact (apply_ite ok _ _ _).symm
-
-@[step] theorem live_or_none_spec : capabilities.reads.live_or_none st ws r ⦃ q =>
-    entryRefOf q = s.liveOr (entryRefOf r) ⦄ :=
-  spec_of_eq (live_or_none_eq hU r h) (entryRefOf_liveRef s r)
 
 /-- `reads::linked`: the live reference in one link of the entry that a
 reference names, none for a reference none and beyond the tables. -/

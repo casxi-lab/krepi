@@ -284,13 +284,6 @@ theorem capability_count_eq (t : objects.ObjectTable) (p : objects.Pool) (i : U3
   unfold objects.table.ObjectTable.capability_count
   rw [hv, bind_ok, count_in_eq]
 
-/-- `ObjectTable::capability_count`: the count of the slot, none where the
-pool has no slot, which reads as 0. -/
-@[step] theorem capability_count_spec (t : objects.ObjectTable) (p : objects.Pool) (i : U32) :
-    objects.table.ObjectTable.capability_count t p i ⦃ o =>
-      o = countIn t p i.val ∧ o.elim 0 (·.val) = storedCount t (poolOf p) i.val ⦄ :=
-  spec_of_eq (capability_count_eq t p i) ⟨rfl, countIn_elim t p i.val⟩
-
 /-! ## Resolution -/
 
 /-- `resolve_in` is `ObjectTable.resolve` of the table of the view. -/
@@ -382,18 +375,6 @@ theorem record_copy_eq (c : objects.WriteCopy) :
 theorem with_record_eq (c : objects.WriteCopy) (r : objects.QuotaRecord) :
     objects.write_set.with_record c r = ok (copyWithRecord r c) := by
   cases c <;> rfl
-
-theorem slotOfCopy_eq_some {c : objects.WriteCopy} {s : objects.Slot} :
-    slotOfCopy c = some s ↔ c = .Slot s := by
-  cases c <;> simp [slotOfCopy]
-
-theorem countsOfCopy_eq_some {c : objects.WriteCopy} {n : objects.Counts} :
-    countsOfCopy c = some n ↔ c = .Counts n := by
-  cases c <;> simp [countsOfCopy]
-
-theorem entryOfCopy_eq_some {c : objects.WriteCopy} {x : objects.CapabilityEntry} :
-    entryOfCopy c = some x ↔ c = .Entry x := by
-  cases c <;> simp [entryOfCopy]
 
 /-! ## The item of a key -/
 
@@ -492,31 +473,6 @@ theorem item_eq (v : objects.table.TableView) (k : objects.WriteKey) (hU : Usize
       simp only [hp, ↓reduceIte, copyIn, entryIn, viewTable, hc, Option.elim_none]
 
 /-! ## Keys -/
-
-theorem keyOf_entry_inj {p i q j : U32} (h : 2 ^ 64 + p.val * 2 ^ 32 + i.val =
-    2 ^ 64 + q.val * 2 ^ 32 + j.val) : p = q ∧ i = j := by
-  have := u32_lt i
-  have := u32_lt j
-  exact ⟨UScalar.eq_of_val_eq (by omega), UScalar.eq_of_val_eq (by omega)⟩
-
-/-- Two keys of the code are equal when they are the same item. -/
-theorem keyOf_inj {a b : objects.WriteKey} : keyOf a = keyOf b ↔ a = b := by
-  refine ⟨fun h => ?_, fun h => h ▸ rfl⟩
-  cases a <;> cases b <;>
-    simp only [keyOf, Key.slot.injEq, Key.counts.injEq, Key.other.injEq, reduceCtorEq,
-      poolOf_inj] at h
-  · rw [h.1, UScalar.eq_of_val_eq h.2]
-  · rw [h]
-  · rfl
-  · rw [UScalar.eq_of_val_eq h]
-  · rename_i n p i
-    have := u64_lt n
-    omega
-  · rename_i p i n
-    have := u64_lt n
-    omega
-  · obtain ⟨h1, h2⟩ := keyOf_entry_inj h
-    rw [h1, h2]
 
 theorem same_key_eq (a b : objects.WriteKey) :
     objects.write_set.same_key a b = ok (keyOf a == keyOf b) := by

@@ -24,8 +24,7 @@ of the buffer of the `objects` component as equations on it:
 - the functions: `write_set_position_spec`, `entry_eq`, `slot_eq`,
   `record_eq`, `set_entry_eq`, `set_record_eq`, `stage_in_eq`, `stage_eq`.
 
-Every key of the code is one key of the specification (`keyOf_inj`), so the
-lemmas name an item by `keyOf`.
+The lemmas name an item by `keyOf`, its key in the specification.
 -/
 
 @[expose] public section
@@ -216,10 +215,6 @@ def putCopy (ws : objects.WriteSet) (k : objects.WriteKey) (c : objects.WriteCop
   | some j => { ws with copies := .from (ws.copies.val.set j c) (by simp) }
   | none => ws
 
-theorem putCopy_of_not_mem {ws : objects.WriteSet} {k : objects.WriteKey}
-    (h : keyOf k ∉ keysOf ws) (c : objects.WriteCopy) : putCopy ws k c = ws := by
-  rw [putCopy, placeOf_eq_none.2 h]
-
 /-- The buffer that the code writes at the place of a key. -/
 theorem putCopy_eq_set {ws : objects.WriteSet} {k : objects.WriteKey} {a : Usize}
     (h : placeOf ws (keyOf k) = some a.val) (c : objects.WriteCopy) :
@@ -289,11 +284,6 @@ theorem heldCopy_putCopy (ws : objects.WriteSet) (k : objects.WriteKey) (c : obj
         rw [keysOf_placeOf e] at h1
         exact (Option.some.inj h1).symm
       simp only [hK, hne, ↓reduceIte]
-
-theorem heldCopy_putCopy_self {ws : objects.WriteSet} {k : objects.WriteKey}
-    (h : keyOf k ∈ keysOf ws) (c : objects.WriteCopy) :
-    heldCopy (putCopy ws k c) (keyOf k) = some c := by
-  rw [heldCopy_putCopy, ite_eq_left ⟨rfl, h⟩]
 
 theorem heldCopy_putCopy_ne (ws : objects.WriteSet) {k : objects.WriteKey} {K : Key}
     (h : K ≠ keyOf k) (c : objects.WriteCopy) :
@@ -512,10 +502,6 @@ theorem writeSetRepr_len (h : WriteSetRepr ws B) : B.entries.length = ws.len.val
 theorem writeSetRepr_keysOf (h : WriteSetRepr ws B) : B.keys = keysOf ws := by
   rw [WriteSet.keys, writeSetRepr_entries h, List.map_map]; rfl
 
-theorem writeSetRepr_unique {B' : WriteSet} (h : WriteSetRepr ws B) (h' : WriteSetRepr ws B') :
-    B = B' := by
-  cases B; cases B'; congr; exact h.2.trans h'.2.symm
-
 /-- The copy that the specification finds under a key. -/
 theorem writeSetRepr_find? (h : WriteSetRepr ws B) (K : Key) :
     B.find? K = (heldCopy ws K).map copyOf := by
@@ -536,38 +522,6 @@ theorem writeSetRepr_counts? (h : WriteSetRepr ws B) (p : objects.Pool) :
   rcases heldCopy ws (.counts (poolOf p)) with _ | c
   · rfl
   · cases c <;> rfl
-
-/-- In a well-formed buffer each copy is of the kind of its key. -/
-theorem writeSetRepr_fits {T : ObjectTable} (h : WriteSetRepr ws B) (hw : B.WellFormed T) {K : Key}
-    {c : objects.WriteCopy} (hc : heldCopy ws K = some c) : Copy.fits T K (copyOf c) = true := by
-  have hf := writeSetRepr_find? h K
-  rw [hc, Option.map_some, WriteSet.find?, Option.map_eq_some_iff] at hf
-  obtain ⟨e, hm, hd⟩ := hf
-  have hk : e.1 = K := by simpa using List.find?_some hm
-  rw [← hk, ← hd]
-  exact hw.2.2 e (List.mem_of_find?_eq_some hm)
-
-/-- The record of the kernel domain and that of a process slot. -/
-theorem writeSetRepr_record? {T : ObjectTable} (h : WriteSetRepr ws B) (hw : B.WellFormed T)
-    {k : objects.WriteKey} (hk : k = .Kernel ∨ ∃ i, k = .Slot .Process i) :
-    B.record? (keyOf k) = (heldRecord ws k).map recordOf := by
-  rcases hk with rfl | ⟨i, rfl⟩
-  · unfold WriteSet.record? heldRecord
-    rw [writeSetRepr_find? h]
-    simp only [keyOf]
-    rcases hc : heldCopy ws .kernel with _ | c
-    · rfl
-    · cases c
-      case Slot s => exact absurd (writeSetRepr_fits h hw hc) (by simp [copyOf, Copy.fits])
-      all_goals rfl
-  · unfold WriteSet.record? heldRecord
-    rw [writeSetRepr_find? h]
-    simp only [keyOf, poolOf]
-    rcases hc : heldCopy ws (.slot .process i.val) with _ | c
-    · rfl
-    · cases c
-      case Record r => exact absurd (writeSetRepr_fits h hw hc) (by simp [copyOf, Copy.fits])
-      all_goals rfl
 
 /-- A buffer whose items are those of `B`, place by place. -/
 theorem writeSetRepr_of_getElem? (hw : ws.len.val ≤ 64)
@@ -605,32 +559,6 @@ theorem writeSetRepr_putCopy (h : WriteSetRepr ws B) (hn : B.keys.Nodup) (k : ob
           exact hp (hq.trans (congrArg some
             ((List.Nodup.getElem?_inj hl hn).1 (hi.trans hjk.symm))))
       simp only [hp, he, Bool.false_eq_true, ↓reduceIte, Option.map_some]
-
-/-- A copy that stands for the same copy leaves the buffer of the
-specification as it is. -/
-theorem writeSetRepr_putCopy_same (h : WriteSetRepr ws B) {k : objects.WriteKey}
-    {c c' : objects.WriteCopy} (hc : heldCopy ws (keyOf k) = some c') (he : copyOf c = copyOf c') :
-    WriteSetRepr (putCopy ws k c) B := by
-  refine writeSetRepr_of_getElem? (by rw [putCopy_len]; exact h.1) fun j => ?_
-  simp only [writeSetRepr_entries h, List.getElem?_map, itemsOf_putCopy]
-  by_cases hp : placeOf ws (keyOf k) = some j
-  · obtain ⟨h1, h2⟩ := placeOf_lt hp
-    have hk : j < ws.keys.val.length := by simpa using h2
-    obtain ⟨hj, hv⟩ := heldCopy_of_placeOf hp
-    rw [hc, Option.some.injEq] at hv
-    simp only [hp, ↓reduceIte, itemsOf_getElem?, h1, List.getElem?_eq_getElem hk,
-      List.getElem?_eq_getElem hj, Option.bind_some, Option.map_some, ← hv, he]
-  · simp only [hp, ↓reduceIte]
-
-/-- The write of an entry, whose copy the representation does not read. -/
-theorem writeSetRepr_putEntry (h : WriteSetRepr ws B) {p i : U32}
-    (hs : (heldEntry ws p.val i.val).isSome) (x : objects.CapabilityEntry) :
-    WriteSetRepr (putCopy ws (.Entry p i) (.Entry x)) B := by
-  rw [heldEntry_val] at hs
-  obtain ⟨y, hy⟩ := Option.isSome_iff_exists.1 hs
-  obtain ⟨c, hc, he⟩ := Option.bind_eq_some_iff.1 hy
-  rw [entryOfCopy_eq_some] at he
-  exact writeSetRepr_putCopy_same h hc (by rw [he]; rfl)
 
 /-- An item added is the item that `WriteSet.stage` adds. -/
 theorem writeSetRepr_pushItem (h : WriteSetRepr ws B) (t : objects.ObjectTable)
@@ -824,25 +752,5 @@ theorem stage_eq (ws : objects.WriteSet) (t : objects.ObjectTable) (k : objects.
   obtain ⟨v, hv, rfl⟩ := spec_iff.1 (view_spec t)
   unfold objects.write_set.WriteSet.stage
   rw [hv, bind_ok, stage_in_eq ws v k hU]
-
-/-- `WriteSet::stage` is `WriteSet.stage`. -/
-theorem stage_spec (ws : objects.WriteSet) {B : WriteSet} (t : objects.ObjectTable)
-    (k : objects.WriteKey) (hB : WriteSetRepr ws B) (hU : Usize64) :
-    objects.write_set.WriteSet.stage ws t k ⦃ r ws' =>
-      Writes WriteSetRepr (fun _ _ => True) (errorOf · = ·) ws r ws'
-        ((B.stage (tableOf t) (keyOf k)).map (·, ())) ⦄ := by
-  refine spec_of_eq (stage_eq ws t k hU) ?_
-  have hc : B.keys.contains (keyOf k) = decide (keyOf k ∈ keysOf ws) := by
-    rw [writeSetRepr_keysOf hB, List.contains_eq_mem]
-  by_cases hm : keyOf k ∈ keysOf ws
-  · simp only [WriteSet.stage, hc, hm, decide_true, ↓reduceIte, Except.map, uncurry'_pair,
-      writes_ok_ok, true_and]
-    exact hB
-  · by_cases hl : 64 ≤ ws.len.val
-    · simp only [WriteSet.stage, hc, hm, decide_false, Bool.false_eq_true, ↓reduceIte, W,
-        writeSetRepr_len hB, hl, Except.map, uncurry'_pair, writes_err_error, errorOf, and_self]
-    · obtain ⟨B', hB', he⟩ := writeSetRepr_push hB t (by omega) hm
-      simp only [he, hm, hl, ↓reduceIte, Except.map, uncurry'_pair, writes_ok_ok, true_and]
-      exact hB'
 
 end Krepi.Proofs.Capabilities.Refinement

@@ -289,9 +289,6 @@ theorem derivePlan_placing (hw : s.WellFormed) (he : s.EpochsMatch)
   obtain ⟨h1, h2⟩ := childPlan_placing hw he hs ho hst h
   exact ⟨h1, (reserveKeys_of_source hs).trans h2.symm⟩
 
-theorem deriveKeys_eq : s.deriveKeys caller source slot = s.reserveKeys caller source caller slot :=
-  rfl
-
 theorem copyPlan_placing (hw : s.WellFormed) (he : s.EpochsMatch)
     (h : copyPlan s caller source slot = .ok (c, P)) :
     Placing s caller slot.toNat c P ∧

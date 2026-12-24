@@ -21,8 +21,8 @@ entry of a table as 92 words, against `EntryRepr`:
 - the words of an entry of the specification: every link is a block of four
   words between two others (`entryWords_link`), and so is every reference of
   the path (`entryWords_path`), so one lemma reads a block and one writes it;
-- for words that stand for an entry, the lemmas `.._repr` and the triples
-  `.._spec`, which say what the functions read and write of it.
+- for words that stand for an entry, the lemmas `.._repr`, which say what the
+  functions read and write of it.
 -/
 
 @[expose] public section
@@ -928,35 +928,6 @@ theorem decodeIn_repr (h : EntryRepr x E) : EntryVal (decodeIn x) E := by
   · rw [decodeIn, hm, words_mark_back]
   · simp only [decodeIn, refOf, word64_eq_iff.mpr h4, words_cast32 h5, word64_eq_iff.mpr h6]
 
-@[step] theorem link_of_spec (h : EntryRepr x E) (f : capabilities.entry.EntryLink) :
-    capabilities.entry.link_of x f ⦃ r => entryRefOf r = linkField f E ⦄ :=
-  spec_of_eq (link_of_eq x f) (linkIn_repr h f)
-
-@[step] theorem path_of_spec (h : EntryRepr x E) :
-    capabilities.entry.path_of x ⦃ p => p.val.map entryRefOf = pad16 E.path ⦄ :=
-  spec_of_eq (path_of_eq x) (pathAt_repr h)
-
-@[step] theorem epoch_spec (h : EntryRepr x E) :
-    capabilities.entry.epoch x ⦃ n => word64 n = E.epoch ⦄ :=
-  spec_of_eq (epoch_eq x) (epoch_repr h)
-
-@[step] theorem standing_spec (h : EntryRepr x E) :
-    capabilities.entry.standing x ⦃ s => StandingVal s E ⦄ :=
-  spec_of_eq (standing_eq x) (standingIn_repr h)
-
-@[step] theorem decode_spec (h : EntryRepr x E) :
-    capabilities.entry.decode x ⦃ e => EntryVal e E ⦄ :=
-  spec_of_eq (decode_eq x) (decodeIn_repr h)
-
-/-- Two entries of the same words differ in the padding of their paths alone. -/
-theorem entryRepr_congr {E' : Entry} (h : EntryRepr x E) (h' : EntryRepr x E') :
-    padded E = padded E' := (decodeIn_repr h).1.symm.trans (decodeIn_repr h').1
-
-/-- Words that stand for an entry stand for each entry of the same padding. -/
-theorem entryRepr_of_padded {E' : Entry} (h : EntryRepr x E) (hp : padded E = padded E')
-    (hl : E'.path.length ≤ 16) : EntryRepr x E' :=
-  ⟨h.1.trans (by rw [← entryWords_padded, hp, entryWords_padded]), hl⟩
-
 /-! ## Writing an entry -/
 
 theorem relinkOf_repr (h : EntryRepr x E) (f : capabilities.entry.EntryLink)
@@ -993,11 +964,6 @@ private theorem words_unique {w : Array U64 92#usize} (h : words_are w E) :
   exact ((List.map_congr_left fun v _ => wordOf_of_val v).trans (List.map_id _)).symm
 
 theorem entryRepr_wordsFor (h : EntryRepr x E) : x = wordsFor E := words_unique h.1
-
-/-- An entry has one list of words. -/
-theorem entryRepr_unique {y : objects.CapabilityEntry} (h : EntryRepr x E)
-    (h' : EntryRepr y E) : x = y :=
-  (entryRepr_wordsFor h).trans (entryRepr_wordsFor h').symm
 
 /-- Zeroed words are those of the empty entry of generation 0 and epoch 0. -/
 private theorem words_zero :
@@ -1067,10 +1033,6 @@ theorem encodeIn_repr (h : EntryVal e E) : EntryRepr (encodeIn e) E := by
   obtain ⟨x, -, hx⟩ := spec_iff.mp (words_encode e)
   rw [encodeIn, ← words_unique hx]
   exact ⟨hx.trans (by rw [h.1, entryWords_padded]), h.2⟩
-
-@[step] theorem encode_spec (h : EntryVal e E) :
-    capabilities.entry.encode e ⦃ x => EntryRepr x E ⦄ :=
-  spec_of_eq (encode_eq e) (encodeIn_repr h)
 
 /-! ## The cleared and the fresh entry -/
 

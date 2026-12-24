@@ -25,9 +25,9 @@ What each step of a call does to `Run`, on the values of the code:
 A write takes its key among the staged and the changed ones and keeps both
 lists, so a call fixes them once, with `run_congr`, before its first write.
 
-What a reader finds: `reads_of_run`, `heldEntry_of_run`, `heldSlot_of_run`,
-`heldRecord_of_run`, `heldKernel_of_run`, and `Run.tables` for the counts. The
-end of a call: `wrote_ok`, `wrote_err` and `wrote_err_object` give `Wrote`.
+What a reader finds: `reads_of_run`, `heldEntry_of_run`, and `Run.tables` for
+the counts. The end of a call: `wrote_ok`, `wrote_err` and `wrote_err_object`
+give `Wrote`.
 -/
 
 @[expose] public section
@@ -176,37 +176,6 @@ theorem heldEntry_of_run (h : Run t ws₀ staged changed T ws s) {p i : U32} {E 
   cases hx : heldEntry ws p.val i.val with
   | none => rw [hx] at hr; exact False.elim hr
   | some x => rw [hx] at hr; exact ⟨x, rfl, hr⟩
-
-theorem heldSlot_of_run (h : Run t ws₀ staged changed T ws s) {q : objects.Pool} {i : Nat}
-    (hk : .slot (poolOf q) i ∈ keysOf ws) :
-    (heldSlot ws q i).map slotOf = s.objects.slot? (poolOf q) i := by
-  obtain ⟨c, hc⟩ := Option.isSome_iff_exists.1 (heldCopy_isSome.2 hk)
-  rw [heldSlot, hc]
-  refine Option.ext fun x => ?_
-  rw [← item_slot_iff, run_item h hc]
-  cases c <;> simp [slotOfCopy, copyOf]
-
-theorem heldRecord_of_run (h : Run t ws₀ staged changed T ws s) {p : U32}
-    (hk : keyOf (.Slot .Process p) ∈ keysOf ws) :
-    (heldRecord ws (.Slot .Process p)).map recordOf = s.record? p.val := by
-  obtain ⟨c, hc⟩ := Option.isSome_iff_exists.1 (heldCopy_isSome.2 hk)
-  have hi := run_item h hc
-  simp only [keyOf, poolOf, ObjectTable.item] at hi
-  rw [heldRecord, hc, State.record?]
-  cases hs : s.objects.slot? .process p.val <;> rw [hs] at hi <;> cases c <;>
-    simp only [copyOf, reduceCtorEq, Copy.slot.injEq] at hi
-  · rfl
-  · rfl
-  · rw [hi]; rfl
-
-theorem heldKernel_of_run (h : Run t ws₀ staged changed T ws s) (hk : .kernel ∈ keysOf ws) :
-    (heldRecord ws .Kernel).map recordOf = some s.objects.kernel := by
-  obtain ⟨c, hc⟩ := Option.isSome_iff_exists.1 (heldCopy_isSome.2 hk)
-  have hi : Copy.record s.objects.kernel = copyOf c := run_item h hc
-  have hc' : heldCopy ws (keyOf .Kernel) = some c := hc
-  rw [heldRecord, hc']
-  cases c <;> simp only [copyOf, reduceCtorEq, Copy.record.injEq] at hi
-  rw [hi]; rfl
 
 /-- The storage with the copies over it holds the entries of the state. -/
 theorem reads_of_run (h : Run t ws₀ staged changed T ws s) :

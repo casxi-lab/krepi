@@ -288,12 +288,6 @@ theorem fill (h : Placing s proc i c P) (hP : s.live P = true) (prev : EntryRef)
       simp [Kind.pool?, ObjectTable.numberNat, Pool.offset, hsl, hlv]
     exact PlaceLemmas.placeFill h.wf he ha h.lt h.target h.state prev
 
-/-- The place of the new entry is that of no live reference. -/
-theorem apart (h : Placing s proc i c P) (hP : s.live P = true) {y : EntryRef}
-    (hy : s.live y = true) : ¬ (y.process.toNat = proc.slot.toNat ∧ y.slot.toNat = i) := by
-  intro hn
-  rw [(h.fill hP .none).not_live_X hn] at hy; cases hy
-
 theorem live_put (h : Placing s proc i c P) (hu : u.tables = s.tables) (hP : s.live P = true)
     (prev : EntryRef) {y : EntryRef} (hy : s.live y = true) :
     (u.setEntry proc.slot.toNat i (placed s proc i c prev)).live y = true := by

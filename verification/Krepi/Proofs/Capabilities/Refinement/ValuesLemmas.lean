@@ -17,8 +17,7 @@ of the target that compute on values alone, each as one equation
 - Computations: `eq_ok_of_spec` and `eq_ok_valueOf`, the equation that a
   triple gives; `ite_ok_false` and `ite_false_ok`, tests in a row.
 - The operator `?`: `branch_ok`, `branch_err`, `from_residual_err`; and on
-  the side of the specification `exc_ok_bind`, `exc_error_bind`, `exc_pure`,
-  `exc_throw`.
+  the side of the specification `exc_ok_bind` and `exc_pure`.
 - Words: `scalarOf`, the word of the code for a number, with `eq_scalarOf`,
   and the lemmas of `word16` and `byte` beside those of `word32`, `word64`.
 - States, marks, kinds, pools and errors: `entryStateOf`, `markOf`,
@@ -119,11 +118,7 @@ variable {ε α β : Type}
 
 theorem exc_ok_bind (a : α) (f : α → Except ε β) : (Except.ok a >>= f) = f a := rfl
 
-theorem exc_error_bind (e : ε) (f : α → Except ε β) : (Except.error e >>= f) = .error e := rfl
-
 theorem exc_pure (a : α) : (pure a : Except ε α) = .ok a := rfl
-
-theorem exc_throw (e : ε) : (throw e : Except ε α) = .error e := rfl
 
 end Try
 
@@ -147,11 +142,6 @@ theorem eq_scalarOf {ty : UScalarTy} {x : UScalar ty} {n : Nat} (h : x.val = n) 
   subst h
   exact UScalar.eq_of_val_eq (scalarOf_val x.hmax).symm
 
-/-- The comparison of a word with that of a number. -/
-theorem eq_scalarOf_iff {ty : UScalarTy} {x : UScalar ty} {n : Nat} (h : n < 2 ^ ty.numBits) :
-    x = scalarOf ty n ↔ x.val = n :=
-  ⟨fun e => by rw [e, scalarOf_val h], eq_scalarOf⟩
-
 theorem cast_eq_scalarOf {src : UScalarTy} (ty : UScalarTy) (x : UScalar src) :
     UScalar.cast ty x = scalarOf ty x.val :=
   UScalar.eq_of_val_eq (by rw [UScalar.cast_val_eq, scalarOf_mod])
@@ -166,10 +156,6 @@ theorem byte_toNat (x : U8) : (byte x).toNat = x.val := by
 
 theorem word16_inj {x y : U16} : word16 x = word16 y ↔ x = y := by
   rw [← UInt16.toNat_inj, word16_toNat, word16_toNat]
-  exact ⟨UScalar.eq_of_val_eq, fun h => h ▸ rfl⟩
-
-theorem byte_inj {x y : U8} : byte x = byte y ↔ x = y := by
-  rw [← UInt8.toNat_inj, byte_toNat, byte_toNat]
   exact ⟨UScalar.eq_of_val_eq, fun h => h ▸ rfl⟩
 
 theorem word64_scalarOf (n : Nat) : word64 (scalarOf .U64 n) = UInt64.ofNat n :=
@@ -253,11 +239,6 @@ def reservedIn : capabilities.TransferMode → capabilities.EntryState
 theorem reserved_eq (m : capabilities.TransferMode) :
     capabilities.transfer.reserved m = ok (reservedIn m) := by cases m <;> rfl
 
-theorem entryStateOf_reservedIn (m : capabilities.TransferMode) :
-    entryStateOf (reservedIn m) = match modeOf m with
-      | .copy => .reservedCopy
-      | .move => .reservedMove := by cases m <;> rfl
-
 /-! ## Kinds and pools -/
 
 theorem kindNumber_inj {a b : Kind} : kindNumber a = kindNumber b ↔ a = b := by
@@ -305,10 +286,6 @@ theorem pool?_objectKind {k : objects.ObjectKind} (h : kindOf k ≠ .vmRegion) :
     (objectKind (kindOf k)).pool? = some (poolOf (poolIn k)) := by
   cases k <;> first | rfl | exact absurd rfl h
 
-theorem pool?_kindOf {k : objects.ObjectKind} (h : kindOf k ≠ .vmRegion)
-    (h' : kindOf k ≠ .reply) : (kindOf k).pool? = some (poolOf (poolIn k)) := by
-  cases k <;> first | rfl | exact absurd rfl h | exact absurd rfl h'
-
 theorem pool_number_eq (p : objects.Pool) :
     capabilities.counts.pool_number p = ok (scalarOf .U8 (poolOf p).offset) := by
   cases p <;> exact congrArg ok (eq_scalarOf rfl)
@@ -326,14 +303,6 @@ def itemIn : objects.ObjectKind → Option objects.QuotaItem
 
 theorem item_of_eq (k : objects.ObjectKind) :
     capabilities.removal.item_of k = ok (itemIn k) := by cases k <;> rfl
-
-/-- The item is that of the specification, by the names of the two that are
-released. -/
-theorem releasedItem?_kindOf (k : objects.ObjectKind) :
-    releasedItem? (kindOf k) = match itemIn k with
-      | some .Endpoints => some .endpoints
-      | some .Notifications => some .notifications
-      | _ => none := by cases k <;> rfl
 
 /-! ## Rights -/
 
@@ -393,11 +362,6 @@ theorem entryRefOf_inj {a b : capabilities.EntryRef} : entryRefOf a = entryRefOf
   obtain ⟨p, e, s, g⟩ := a; obtain ⟨p', e', s', g'⟩ := b
   simp only [entryRefOf, EntryRef.mk.injEq, capabilities.EntryRef.mk.injEq, word32_inj,
     word64_inj, word16_inj]
-
-theorem refOf_inj {a b : objects.ObjectRef} : refOf a = refOf b ↔ a = b := by
-  obtain ⟨p, s, g⟩ := a; obtain ⟨p', s', g'⟩ := b
-  simp only [refOf, Krepi.Spec.Objects.ObjectRef.mk.injEq, objects.ObjectRef.mk.injEq, word32_inj,
-    word64_inj]
 
 theorem entryRefOf_isNone : (entryRefOf r).isNone = decide (r.generation = 0#u64) :=
   word64_beq_zero r.generation
