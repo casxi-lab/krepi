@@ -220,6 +220,48 @@ A thread waits in a call through a capability. Its completion with `Revoked`
 and the entry of that capability gives no thread, though it gives the results,
 and the paused thread begins no wait: `begin` is refused with `InvalidState`.
 
+### ex6: A wait takes the bits of earlier signals
+
+A thread signals a notification through a handle with SIGNAL, first the bits 1
+and then the bits 4. No thread waits, so the word is 5. The wait of another
+thread, through a handle with WAIT, returns at once with 5, and the word is 0.
+Its next wait blocks.
+
+### ex7: A signal ends the first of two waits
+
+The threads A and B wait on a notification, A first, and both block. The
+kernel signals it, through its reference, with the bits 2: the signal gives A,
+with 2 as the first value of its success, the word is 0 and B waits on. A
+signal with the bits 4 gives B with 4.
+
+### ex8: A signal at the deadline comes too late
+
+A thread waits at 3 on a notification until 10. The first wait of the deadline
+table is this one, with the generation 1 and the deadline 10. At 10 its
+completion with `Timeout`, which comes before the operation of that time,
+gives the thread. A signal with the bits 4 then finds no waiter, and the next
+wait of the thread takes the 4 at once.
+
+### ex9: A sleep ends with success
+
+A sleep until 10 at 10 returns at once with success and takes no generation.
+At 3 the same sleep blocks, and it is the first wait of the deadline table,
+with the generation 1 and the deadline 10. Its completion with success gives
+the thread, and the table is empty.
+
+### ex10: A kill leaves the other waiter
+
+The threads A, until 10, and B, without a deadline, wait on a notification.
+The kill of A leaves no result: B alone is in the queues of the notification,
+and the deadline table is empty. A signal with the bits 1 then gives B.
+
+### ex11: A signal without bits or without the right is refused
+
+The word of a notification is 4. A signal of the bits 0 through a handle with
+SIGNAL is refused with `InvalidBits`, and one of the bits 1 through a handle
+with WAIT alone with `PermissionDenied`. The word is still 4. These are
+rejected inputs of the feature.
+
 ## Design
 
 - **One record for each thread.** A wait allocates nothing and never fails

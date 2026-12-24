@@ -151,9 +151,10 @@ before a wait give it $2^{63} + 5$; a signal after a wait that blocked
 completes it; a signal after a completed wait is taken by the next wait;
 and the vectors of signals hold.
 
-- **Examples.** None: the
-  [feature document](../../../features/kernel/waits.md) has no example of this
-  requirement.
+- **Examples.**
+  [ex6](../../../features/kernel/waits.md#ex6-a-wait-takes-the-bits-of-earlier-signals),
+  [ex7](../../../features/kernel/waits.md#ex7-a-signal-ends-the-first-of-two-waits) and
+  [ex8](../../../features/kernel/waits.md#ex8-a-signal-at-the-deadline-comes-too-late)
 - **Entry points.** `waits::signal` and `waits::wait`.
 - **Contract.** [Notifications](contract.md#notifications).
 - **Specification.** [WAIT-R03](specification.md#wait-r03) of the
@@ -184,7 +185,8 @@ deadline finds the wait timed out; and three waits whose deadlines pass
 together time out in the order of the rule.
 
 - **Examples.**
-  [ex2](../../../features/kernel/waits.md#ex2-the-order-of-the-deadline-table)
+  [ex2](../../../features/kernel/waits.md#ex2-the-order-of-the-deadline-table) and
+  [ex8](../../../features/kernel/waits.md#ex8-a-signal-at-the-deadline-comes-too-late)
 - **Entry points.** `waits::complete`, `waits::first_deadline` and
   `waits::wait`.
 - **Contract.** [Deadlines and sleep](contract.md#deadlines-and-sleep) and
@@ -210,9 +212,8 @@ until that time and then returns success. The criterion: sleeps until 0,
 until the time of the call and until one tick later behave as the rule
 states, and the vectors of sleeps of the scheduler hold.
 
-- **Examples.** None: the
-  [feature document](../../../features/kernel/waits.md) has no example of this
-  requirement.
+- **Examples.**
+  [ex9](../../../features/kernel/waits.md#ex9-a-sleep-ends-with-success)
 - **Entry points.** `waits::sleep` and `waits::first_deadline`.
 - **Contract.** [Deadlines and sleep](contract.md#deadlines-and-sleep).
 - **Specification.** [WAIT-R05](specification.md#wait-r05) of the
@@ -296,9 +297,8 @@ The other waiters keep waiting, and a direct waiter never blocks while the
 word is not 0. The criterion: the property test of the single winner holds
 against an independent model, and so do the vectors of orders of events.
 
-- **Examples.** None: the
-  [feature document](../../../features/kernel/waits.md) has no example of this
-  requirement.
+- **Examples.**
+  [ex7](../../../features/kernel/waits.md#ex7-a-signal-ends-the-first-of-two-waits)
 - **Entry points.** `waits::source_ready`, `waits::complete` and
   `waits::signal`.
 - **Contract.** [Single winner](contract.md#single-winner).
@@ -326,9 +326,8 @@ operation cancels or interrupts the wait of another thread. The criterion:
 the kill of a thread blocked in each kind of wait leaves no queue naming it,
 and the vectors of kills hold.
 
-- **Examples.** None: the
-  [feature document](../../../features/kernel/waits.md) has no example of this
-  requirement.
+- **Examples.**
+  [ex10](../../../features/kernel/waits.md#ex10-a-kill-leaves-the-other-waiter)
 - **Entry points.** `waits::cancel`.
 - **Contract.** [Cancellation](contract.md#cancellation).
 - **Specification.** [WAIT-R09](specification.md#wait-r09) of the
@@ -408,9 +407,9 @@ passes its times, the results do not depend on the speed of the host or on
 a fixed instruction count, and the same calls with the same times give the
 same results.
 
-- **Examples.** None: the
-  [feature document](../../../features/kernel/waits.md) has no example of this
-  requirement.
+- **Examples.**
+  [ex3](../../../features/kernel/waits.md#ex3-a-deadline-that-has-passed-begins-no-wait) and
+  [ex9](../../../features/kernel/waits.md#ex9-a-sleep-ends-with-success)
 - **Entry points.** `waits::begin`, `waits::wait` and `waits::sleep`;
   `waits::wait_set_wait` (planned).
 - **Contract.** [Deadlines and sleep](contract.md#deadlines-and-sleep) and
@@ -436,7 +435,8 @@ compared before and after unchanged, and the frozen vectors of refusals
 hold.
 
 - **Examples.**
-  [ex3](../../../features/kernel/waits.md#ex3-a-deadline-that-has-passed-begins-no-wait)
+  [ex3](../../../features/kernel/waits.md#ex3-a-deadline-that-has-passed-begins-no-wait) and
+  [ex11](../../../features/kernel/waits.md#ex11-a-signal-without-bits-or-without-the-right-is-refused)
 - **Entry points.** Every row of the
   [entry table](contract.md#entry-points).
 - **Contract.** [Errors](contract.md#errors) and
