@@ -59,6 +59,14 @@ fn refused(error: CapabilityError) -> WaitsError {
     }
 }
 
+/// Whether a lookup found a capability of another kind than it needs.
+pub(super) fn is_wrong_type(looked_up: Result<Found, CapabilityError>) -> bool {
+    match looked_up {
+        Err(CapabilityError::WrongType) => true,
+        _ => false,
+    }
+}
+
 /// Whether a deadline has passed at `now`: it is not 0 and not later.
 pub(super) fn passed(deadline: u64, now: u64) -> bool {
     deadline != 0 && deadline <= now

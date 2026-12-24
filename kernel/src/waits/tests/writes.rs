@@ -236,8 +236,7 @@ fn each_write_set_stays_within_its_items() {
 }
 
 /// Each entry of this page reaches the most items that it can write while no
-/// thread waits on a wait set (planned), and stays within the bound of the
-/// contract: the slot of the thread, the neighbours in the deadline table, and
+/// thread waits on a wait set, and stays within the bound of the contract: the slot of the thread, the neighbours in the deadline table, and
 /// for a wait on a notification its slot and the neighbours in its queues. A
 /// neighbour in the waiter queue is then the same thread in the direct queue,
 /// so the end of such a wait writes 5 of its 7 items, its beginning 5 of its 6,

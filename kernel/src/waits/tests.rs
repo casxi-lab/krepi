@@ -2,8 +2,8 @@
 //! beginning to its end, the order of the deadline table against an
 //! independent model, the results in a saved context, the errors that change
 //! nothing, the write sets, the signals and the waits of a notification in
-//! their orders, the ends of a wait on a wait set, the expiries, and the slots
-//! that another object takes.
+//! their orders, the registrations of a wait set, the waits on it and their
+//! ends, the expiries, and the slots that another object takes.
 //!
 //! Feature: krepi.kernel.waits
 //!
@@ -34,6 +34,7 @@ mod reuse;
 mod rules;
 mod sets;
 mod signals;
+mod sources;
 mod writes;
 
 /// The thread slots of the table of the tests.
@@ -48,7 +49,8 @@ const NOTIFIED: usize = 4;
 /// The slots of the capability table of the process of the tests.
 const SLOTS: usize = 8;
 
-/// The endpoint of the waits of the tests, which no entry resolves.
+/// The endpoint of the waits of the tests: that of `Bench::endpoint`, which a
+/// test without a source of a wait set does not create.
 const ENDPOINT: ObjectRef = ObjectRef {
     pool: 3,
     slot: 0,
@@ -95,6 +97,15 @@ const fn ended(thread: ObjectRef, outcome: Outcome) -> Result<Given, WaitsError>
 const fn success(bits: u64) -> Outcome {
     Outcome::Success([bits, 0, 0, 0, 0])
 }
+
+/// The success of a wait on a wait set with its report: each set the sum of
+/// $2^i$ for its positions $i$, the ready one first.
+const fn report(ready: u64, removed: u64) -> Outcome {
+    Outcome::Success([ready, removed, 0, 0, 0])
+}
+
+/// No call queued on a source.
+const NOT_CALLED: Positions = NO_POSITION;
 
 /// The capacities of the tests: one process with 8 capability slots, 16
 /// threads, 4 notifications and one object of every other kind, with no
@@ -155,9 +166,19 @@ enum Call {
     Wait(ObjectRef, u64, u64, u64),
     /// `sleep(caller, deadline, now)`, by the thread of the caller.
     Sleep(ObjectRef, u64, u64),
+    /// `wait_set_add(caller, position, source)`, by the thread of the caller.
+    Add(ObjectRef, u64, Source),
+    /// `wait_set_remove(caller, position)`, by the thread of the caller.
+    Remove(ObjectRef, u64),
+    /// `wait_set_wait(caller, deadline, queued, now)`, by the thread of the
+    /// caller.
+    WaitOnSet(ObjectRef, u64, Positions, u64),
     /// `cancel(thread)`.
     Cancel(ObjectRef),
 }
+
+/// An object with a handle of the process to it.
+type Named = (ObjectRef, u64);
 
 /// The thread that a call gives, none for those that give no value, with the
 /// results that the commit of its write set gives.
@@ -247,8 +268,24 @@ impl<'a> Bench<'a> {
         process.expect("an occupation")
     }
 
-    /// The handle of a capability to the object, a thread or a notification,
-    /// with `rights` in the slot of the table of the process.
+    /// `N` more notifications, each with a handle with WAIT in the slots from 3.
+    fn more<const N: usize>(&mut self) -> [Named; N] {
+        let mut slot = 2;
+        [(); N].map(|()| {
+            let object = self.occupy(Pool::Notification);
+            slot += 1;
+            (object, self.grant(slot, object, Rights::WAIT))
+        })
+    }
+
+    /// The endpoint, new, with a handle with RECEIVE in the slot 2.
+    fn endpoint(&mut self) -> Named {
+        assert_eq!(self.occupy(Pool::Endpoint), ENDPOINT);
+        (ENDPOINT, self.grant(2, ENDPOINT, Rights::RECEIVE))
+    }
+
+    /// The handle of a capability to the object with `rights` in the slot of
+    /// the table of the process.
     fn grant(&mut self, slot: u64, object: ObjectRef, rights: Rights) -> u64 {
         let (kind, rights) = (place_of(object).1, rights.0 as u64);
         let (table, buffer, process) = (&self.table, &mut self.buffer, self.process);
@@ -277,8 +314,7 @@ impl<'a> Bench<'a> {
         object.expect("an occupation")
     }
 
-    /// Releases the object, a thread or a notification, in a write set of its
-    /// own.
+    /// Releases the object in a write set of its own.
     fn release(&mut self, object: ObjectRef) {
         let (pool, kind) = place_of(object);
         self.stage_keys(&[WriteKey::Slot(pool, object.slot), WriteKey::Counts(pool)]);
@@ -336,6 +372,20 @@ impl<'a> Bench<'a> {
                 self.stage_wait(thread, handle, until, now).map(|_| None)
             }
             Call::Sleep(thread, until, now) => self.stage_sleep(thread, until, now).map(|_| None),
+            Call::Add(thread, position, source) => {
+                let process = self.process;
+                let caller = Party { thread, process };
+                wait_set_add(waits, copies, table, buffer, caller, position, source).map(|()| None)
+            }
+            Call::Remove(thread, position) => {
+                let process = self.process;
+                let caller = Party { thread, process };
+                wait_set_remove(waits, copies, table, buffer, caller, position).map(|()| None)
+            }
+            Call::WaitOnSet(thread, until, queued, now) => {
+                let given = self.stage_wait_on_set(thread, until, queued, now);
+                given.map(|_| None)
+            }
             Call::Cancel(thread) => cancel(waits, copies, table, buffer, thread).map(|()| None),
         }
     }
@@ -354,6 +404,22 @@ impl<'a> Bench<'a> {
         let (table, buffer) = (&mut self.table, &mut self.buffer);
         wait(
             waits, copies, tables, table, buffer, caller, handle, until, now,
+        )
+    }
+
+    /// Makes the wait of `thread` on its wait set in the write set in progress.
+    fn stage_wait_on_set(
+        &mut self,
+        thread: ObjectRef,
+        until: u64,
+        queued: Positions,
+        now: u64,
+    ) -> Result<WaitReturn, WaitsError> {
+        let caller = self.party(thread);
+        let (waits, copies, tables) = (&self.waits, &mut self.copies, &self.tables);
+        let (table, buffer) = (&mut self.table, &mut self.buffer);
+        wait_set_wait(
+            waits, copies, tables, table, buffer, caller, until, queued, now,
         )
     }
 
@@ -404,6 +470,18 @@ impl<'a> Bench<'a> {
         now: u64,
     ) -> Result<WaitReturn, WaitsError> {
         let given = self.stage_wait(thread, handle, until, now);
+        self.returned(given)
+    }
+
+    /// The wait of `thread` on its wait set in a write set of its own.
+    fn wait_on_set(
+        &mut self,
+        thread: ObjectRef,
+        until: u64,
+        queued: Positions,
+        now: u64,
+    ) -> Result<WaitReturn, WaitsError> {
+        let given = self.stage_wait_on_set(thread, until, queued, now);
         self.returned(given)
     }
 
@@ -511,35 +589,30 @@ impl<'a> Bench<'a> {
         view(&self.waits, &self.copies)
     }
 
-    /// Registers the objects at the positions of the wait set of `thread`, none
-    /// at a free one, straight in the state and in no queue, each through the
-    /// entry that `registered` gives. The entries that register a source are
-    /// planned.
-    fn register(&mut self, thread: ObjectRef, objects: [Option<ObjectRef>; WAIT_SET_SOURCES]) {
-        let wait_set = &mut self.waits.sets[thread.slot as usize];
-        wait_set.thread = thread;
-        for (position, object) in objects.into_iter().enumerate() {
-            wait_set.positions[position].held =
-                object.map(|object| registered(position, object, copies::UNLINKED));
-        }
+    /// The source that `check_source` gives the caller `thread` for the position
+    /// and the handle. The check has no buffer and no copies.
+    fn source(
+        &mut self,
+        thread: ObjectRef,
+        position: u64,
+        handle: u64,
+    ) -> Result<Source, WaitsError> {
+        let caller = self.party(thread);
+        check_source(&self.tables, &mut self.table, caller, position, handle)
     }
 
-    /// The wait of `thread` on its wait set in a write set of its own: its
-    /// record, and the thread at the tail of the waiter queue of each
-    /// notification that it registers. The entry that begins it is planned.
-    fn wait_on_set(&mut self, thread: ObjectRef, until: u64) {
-        let (waits, copies) = (&self.waits, &mut self.copies);
-        let (table, buffer) = (&self.table, &mut self.buffer);
-        let (kind, entries) = (WaitKind::WaitSet, [None, None]);
-        start_wait(
-            waits, copies, table, buffer, thread, kind, None, entries, until,
-        );
-        for position in 0..WAIT_SET_SOURCES {
-            if let Some(queue) = registrations::queue_at(waits, copies, thread, position) {
-                append(waits, copies, table, buffer, queue, thread.slot);
+    /// Registers the objects through their handles at the positions of the wait
+    /// set of `thread`, none at one that stays free, each in a write set of its
+    /// own.
+    fn register(&mut self, thread: ObjectRef, sources: [Option<Named>; WAIT_SET_SOURCES]) {
+        for (position, source) in (0..).zip(sources) {
+            if let Some((_, handle)) = source {
+                let source = self.source(thread, position, handle);
+                let added = Call::Add(thread, position, source.expect("a source"));
+                assert_eq!(self.call(added), NOTHING);
             }
         }
-        assert_eq!(self.commit(), None);
+        assert_eq!(self.registrations(thread), unlinked(sources));
     }
 
     /// What the positions of the wait set of `thread` hold, as the copies give
@@ -621,27 +694,37 @@ impl Waits {
     }
 }
 
-/// The pool and the kind of a thread or of a notification, by its pool number.
+/// The pool and the kind of a thread, of the endpoint or of a notification, by
+/// its pool number.
 fn place_of(object: ObjectRef) -> (Pool, ObjectKind) {
     if object.pool == THREAD_POOL {
         (Pool::Thread, ObjectKind::Thread)
+    } else if object.pool == ENDPOINT.pool {
+        (Pool::Endpoint, ObjectKind::Endpoint)
     } else {
         (Pool::Notification, ObjectKind::Notification)
     }
 }
 
-/// The registration of the object at the position, through an entry of its own
-/// for each position, with the links.
-fn registered(position: usize, object: ObjectRef, links: Links) -> Registered {
+/// The entry that a handle of the process names: the slot in its low 16 bits
+/// and the generation in the others.
+fn entry_of(handle: u64) -> EntryRef {
+    EntryRef {
+        process: 0,
+        epoch: 1,
+        slot: handle as u16,
+        generation: handle >> 16,
+    }
+}
+
+/// The registration of the object through the handle, with the links.
+fn registered((object, handle): Named, links: Links) -> Registered {
     let kind = if object.pool == ENDPOINT.pool {
         SourceKind::Endpoint
     } else {
         SourceKind::Notification
     };
-    let entry = EntryRef {
-        slot: 20 + position as u16,
-        ..CAPABILITY
-    };
+    let entry = entry_of(handle);
     let source = Source {
         kind,
         object,
@@ -650,10 +733,20 @@ fn registered(position: usize, object: ObjectRef, links: Links) -> Registered {
     Registered { source, links }
 }
 
+/// The registrations of the objects through their handles, in no queue.
+fn unlinked(sources: [Option<Named>; WAIT_SET_SOURCES]) -> [Option<Registered>; WAIT_SET_SOURCES] {
+    sources.map(|source| source.map(|named| registered(named, copies::UNLINKED)))
+}
+
+/// The slots of the threads, in their order.
+fn slots(threads: &[ObjectRef]) -> Vec<u32> {
+    threads.iter().map(|thread| thread.slot).collect()
+}
+
 /// The word with the threads, in both queues of a notification on which no
 /// thread waits with its wait set, so that every waiter is a direct one.
 fn held(word: u64, threads: &[ObjectRef]) -> (u64, [Vec<u32>; 2]) {
-    let slots: Vec<u32> = threads.iter().map(|thread| thread.slot).collect();
+    let slots = slots(threads);
     (word, [slots.clone(), slots])
 }
 

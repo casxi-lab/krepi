@@ -1,7 +1,8 @@
 //! The wait sets and their copies for the write set in progress: the read and
-//! the write of a position, the position that registers a source, the links of
-//! a thread in its registrations, the report of a wait set with its values, the
-//! clearing of positions, and the write-back and the discard of the copies.
+//! the write of a position, the checks of the entries that change one, the
+//! source that a lookup gives, the position that registers a source, the links
+//! of a thread in its registrations, the report of a wait set with its values,
+//! the clearing of positions, and the write-back and the discard of the copies.
 //!
 //! Feature: krepi.kernel.waits
 //!
@@ -17,12 +18,14 @@
 
 use super::copies::{UNLINKED, same};
 use super::notifications::notification_of;
+use super::records::found;
 use super::{
-    Links, NO_POSITION, Positions, Queue, RECORDS, Registered, Registration, Report, STAGE,
+    Links, NO_POSITION, Positions, Queue, RECORDS, Registered, Registration, Report, STAGE, Source,
     SourceKind, VALUES, WAIT_SET_SOURCES, Wait, WaitCopies, WaitKind, WaitSet, WaitSetCopies,
-    Waits,
+    Waits, WaitsError,
 };
-use crate::objects::ObjectRef;
+use crate::capabilities::{CapabilityError, EntryRef, Found, Handle, Rights};
+use crate::objects::{ObjectKind, ObjectRef};
 
 /// A free position.
 const FREE: Registration = Registration { held: None };
@@ -126,6 +129,120 @@ pub(super) fn set_held(
     }
 }
 
+/// The index of a position that a caller names, below `WAIT_SET_SOURCES`.
+pub(super) fn index_of(position: u64) -> Result<usize, WaitsError> {
+    if position < WAIT_SET_SOURCES as u64 {
+        Ok(position as usize)
+    } else {
+        Err(WaitsError::InvalidPosition)
+    }
+}
+
+/// The kind of the capability of a source and the right that the source needs.
+pub(super) fn use_of(kind: SourceKind) -> (ObjectKind, Rights) {
+    match kind {
+        SourceKind::Notification => (ObjectKind::Notification, Rights::WAIT),
+        SourceKind::Endpoint => (ObjectKind::Endpoint, Rights::RECEIVE),
+    }
+}
+
+/// The source of the kind that a lookup gives, or its error.
+pub(super) fn source_of(
+    kind: SourceKind,
+    looked_up: Result<Found, CapabilityError>,
+) -> Result<Source, WaitsError> {
+    let found = found(looked_up)?;
+    Ok(Source {
+        kind,
+        object: found.object,
+        entry: found.entry,
+    })
+}
+
+/// The handle of an entry in the table of its process: the slot in the low 16
+/// bits and the generation in the high 48.
+pub(super) fn handle_of(entry: EntryRef) -> Handle {
+    Handle((entry.generation << 16) | entry.slot as u64)
+}
+
+/// Whether a position holds a registration.
+fn is_taken(held: Option<Registered>) -> bool {
+    match held {
+        Some(_) => true,
+        None => false,
+    }
+}
+
+/// Whether a position registers the object as a source of either kind.
+fn holds(held: Option<Registered>, object: ObjectRef) -> bool {
+    match held {
+        Some(registered) => same(registered.source.object, object),
+        None => false,
+    }
+}
+
+/// Whether a position of the wait set of `thread` other than `own` registers
+/// the object.
+fn is_elsewhere(
+    waits: &Waits,
+    copies: &WaitCopies,
+    thread: ObjectRef,
+    own: usize,
+    object: ObjectRef,
+) -> bool {
+    let mut position = 0;
+    while position < WAIT_SET_SOURCES {
+        if position != own && holds(held_at(waits, copies, thread, position), object) {
+            return true;
+        }
+        position += 1;
+    }
+    false
+}
+
+/// The checks of `wait_set_add` after that of the position, in their order.
+pub(super) fn check_add(
+    waits: &Waits,
+    copies: &WaitCopies,
+    thread: ObjectRef,
+    position: usize,
+    object: ObjectRef,
+) -> Result<(), WaitsError> {
+    if is_elsewhere(waits, copies, thread, position, object) {
+        return Err(WaitsError::DuplicateSource);
+    }
+    if is_taken(held_at(waits, copies, thread, position)) {
+        Err(WaitsError::PositionOccupied)
+    } else {
+        Ok(())
+    }
+}
+
+/// The check of `wait_set_remove` after that of the position.
+pub(super) fn check_taken(held: Option<Registered>) -> Result<(), WaitsError> {
+    if is_taken(held) {
+        Ok(())
+    } else {
+        Err(WaitsError::PositionEmpty)
+    }
+}
+
+/// The check of `wait_set_wait`: the wait set of `thread` holds a registration.
+pub(super) fn check_any(
+    waits: &Waits,
+    copies: &WaitCopies,
+    thread: ObjectRef,
+) -> Result<(), WaitsError> {
+    let mut position = 0;
+    while position < WAIT_SET_SOURCES {
+        if is_taken(held_at(waits, copies, thread, position)) {
+            return Ok(());
+        }
+        position += 1;
+    }
+    Err(WaitsError::EmptyWaitSet)
+}
+
 /// The object of the source that a position holds when it is of the kind, and
 /// none otherwise.
 fn source_in(held: Option<Registered>, kind: SourceKind) -> Option<ObjectRef> {
@@ -179,6 +296,20 @@ pub(super) fn waits_on(
         WaitKind::WaitSet => position_of(waits, copies, wait.thread, kind, object),
         _ => None,
     }
+}
+
+/// The endpoint that the position of the wait set of `thread` registers, none
+/// for a free position and for a notification.
+pub(super) fn endpoint_at(
+    waits: &Waits,
+    copies: &WaitCopies,
+    thread: ObjectRef,
+    position: usize,
+) -> Option<ObjectRef> {
+    source_in(
+        held_at(waits, copies, thread, position),
+        SourceKind::Endpoint,
+    )
 }
 
 /// The waiter queue of the source at the position of the wait set of `thread`,
@@ -279,6 +410,15 @@ fn is_removed(held: Option<Registered>, removed: bool) -> bool {
     }
 }
 
+/// Whether a position holds an endpoint on which a call is queued, as `queued`
+/// gives it, which is not read at another position.
+pub(super) fn is_called(held: Option<Registered>, queued: bool) -> bool {
+    match source_in(held, SourceKind::Endpoint) {
+        Some(_) => queued,
+        None => false,
+    }
+}
+
 /// Whether a position holds a notification whose word is not 0.
 fn is_signalled(waits: &Waits, copies: &WaitCopies, held: Option<Registered>) -> bool {
     match source_in(held, SourceKind::Notification) {
@@ -290,7 +430,7 @@ fn is_signalled(waits: &Waits, copies: &WaitCopies, held: Option<Registered>) ->
 /// Whether a report has a position that holds `held` as ready: a registration
 /// that it does not have as removed, and either one of the ready positions that
 /// the event gives or a notification whose word is not 0.
-fn is_ready(
+pub(super) fn is_ready(
     waits: &Waits,
     copies: &WaitCopies,
     held: Option<Registered>,
@@ -335,6 +475,16 @@ pub(super) fn report_of(
         position += 1;
     }
     report
+}
+
+/// Whether the set holds a position.
+pub(super) fn holds_any(positions: Positions) -> bool {
+    positions[0] || positions[1] || positions[2] || positions[3]
+}
+
+/// Whether a report names no position.
+pub(super) fn is_empty(report: Report) -> bool {
+    !holds_any(report.ready) && !holds_any(report.removed)
 }
 
 /// The bit `value` of a position that is in a set, and 0 otherwise.
