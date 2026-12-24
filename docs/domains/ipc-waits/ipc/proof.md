@@ -214,9 +214,9 @@ write-backs of the three as well: `WriteSet::commit`,
 `Tables::write_counts` and `Ledger::commit`. It proves them on its own
 generated types and for every input under the premises of their proof paths,
 and lists them in its `proves`, with the functions that they reach in turn,
-as the capabilities target plans and the budget-ledger target does for the
-functions of the objects component that they reach, so it depends on no
-theorem of those targets. It proves them again but for the four checks,
+as the capabilities and budget-ledger targets do for the functions of the
+objects component that they reach, so it depends on no theorem of those
+targets. It proves them again but for the four checks,
 `charge_if`, `write_counts` and `Ledger::commit`, which no root of those
 targets reaches and which the contracts of the two components list for this
 one
