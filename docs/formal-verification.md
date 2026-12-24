@@ -3681,7 +3681,9 @@ extracted from one commit with the same tools, which the merge requires.
 Neither may have a directory `models`: the generated functions import its
 files, where an instance or a macro could change what a function means and
 not its type.
-[Limitations](#limitations) says what neither check shows.
+[Limitations](#limitations) says what neither check shows. No premise is
+registered yet, and none may be before the gap between the two builds that
+is named there, that of the proofs and that of the terms, is closed.
 
 ## Mutants
 
@@ -5248,13 +5250,17 @@ in a checkout are not evidence; only a run of the gate produces receipts.
   target that its text does not name, such as an instance, a theorem of that
   target, a private constructor of a copy or a generated function whose name
   begins with `_`, or a type that only one target cuts, and where a copy uses
-  `panic!`, `unreachable!` or `assert!`, whose terms hold their line. The
-  terms are those of the stage of the target, but `leanchecker` and the
-  comparator judge that of the lane, another build of the same text: a module
-  whose terms depend on the directory of its build could state one thing in
-  each. A build without a sandbox writes what the terms are read from, so a
-  metaprogram could tamper with it, as with the outputs of a lane below; no
-  second tool checks the printed lines.
+  `panic!`, `unreachable!` or `assert!`, whose terms hold their line. A build
+  without a sandbox writes what the terms are read from, so a metaprogram
+  could tamper with it, as with the outputs of a lane below; no second tool
+  checks the printed lines.
+- The proof of a statement and the terms of a premise come from two builds
+  of one text. The base round builds the stage of the lane, whose theorems
+  `leanchecker` and the comparator judge; the target builds its own stage,
+  where its audit checks the types of its theorems and the terms are
+  printed. No check compares the two, so a module whose terms depend on the
+  directory of its build could state one thing in each. This must be closed
+  before the first premise is registered.
 - Sequential refinement does not cover concurrency, weak memory, `unsafe`
   code, assembly, the compiler or the hardware.
 - A proof says nothing about time, memory use or the compiled binary unless a

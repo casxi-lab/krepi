@@ -226,8 +226,9 @@ with its records, whose invariants the `objects`, `capabilities` and
 that these targets import, and no premises of the registry
 ([premises](../../../formal-verification.md#premises)). What the entries
 assume of the functions of the waits and scheduler components, which the
-target leaves unproved, is a premise of that kind once a formal target
-proves its statement. The tie with the target `budget-ledger`
+target leaves unproved, is to be a premise of that kind once a formal target
+proves its statement and the gap that this section names is closed. The tie
+with the target `budget-ledger`
 runs both ways and is listed apart: the two rules of the IPC component on
 which `lend` and `release` rely
 ([premises of the composition](../../scheduling/budget-ledger/contract.md#lending)),

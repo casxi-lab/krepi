@@ -185,7 +185,8 @@ assembly ([extractability](contract.md#extractability)).
 
 The target reaches no function of another component and cuts none, so it
 takes no premise of another target. The composing components call its
-entries and are to take its theorems as premises of their own targets
+entries and are to take its theorems as premises of their own targets, once
+the first premise may be registered
 ([premises](../../../formal-verification.md#premises)).
 
 Budget and parts: the gate runs the 22 registered mutants of the target in

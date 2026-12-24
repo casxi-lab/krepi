@@ -211,11 +211,11 @@ depends on no theorem of those targets. Which lemmas of their proof sides
 its proof modules may import, the `*Lemmas` modules that hold no registered
 theorem, is settled when its proofs are written.
 
-The targets are connected by premises all the same. The gate compares the
-text of premises and not their elaborated terms yet, so
-`cargo xtask formal check` refuses them
-([proof targets](../../../formal-verification.md#proof-targets)), and the
-target is registered without them. Once it does, the functions below may be
+Premises may take the place of these proofs later. The gate compares their
+text and their elaborated terms, but none may be registered before the gap
+between the build of the proofs and that of the terms is closed
+([premises](../../../formal-verification.md#premises)), so the
+target is registered without them. Once it is, the functions below may be
 cut instead of proved again, each with a premise that restates the
 registered theorem of its target over the generated types of this one:
 
