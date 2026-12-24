@@ -2,7 +2,8 @@
 //! beginning to its end, the order of the deadline table against an
 //! independent model, the results in a saved context, the errors that change
 //! nothing, the write sets, the signals and the waits of a notification in
-//! their orders, the expiries, and the slots that another object takes.
+//! their orders, the ends of a wait on a wait set, the expiries, and the slots
+//! that another object takes.
 //!
 //! Feature: krepi.kernel.waits
 //!
@@ -31,6 +32,7 @@ mod expiries;
 mod registers;
 mod reuse;
 mod rules;
+mod sets;
 mod signals;
 mod writes;
 
@@ -509,6 +511,44 @@ impl<'a> Bench<'a> {
         view(&self.waits, &self.copies)
     }
 
+    /// Registers the objects at the positions of the wait set of `thread`, none
+    /// at a free one, straight in the state and in no queue, each through the
+    /// entry that `registered` gives. The entries that register a source are
+    /// planned.
+    fn register(&mut self, thread: ObjectRef, objects: [Option<ObjectRef>; WAIT_SET_SOURCES]) {
+        let wait_set = &mut self.waits.sets[thread.slot as usize];
+        wait_set.thread = thread;
+        for (position, object) in objects.into_iter().enumerate() {
+            wait_set.positions[position].held =
+                object.map(|object| registered(position, object, copies::UNLINKED));
+        }
+    }
+
+    /// The wait of `thread` on its wait set in a write set of its own: its
+    /// record, and the thread at the tail of the waiter queue of each
+    /// notification that it registers. The entry that begins it is planned.
+    fn wait_on_set(&mut self, thread: ObjectRef, until: u64) {
+        let (waits, copies) = (&self.waits, &mut self.copies);
+        let (table, buffer) = (&self.table, &mut self.buffer);
+        let (kind, entries) = (WaitKind::WaitSet, [None, None]);
+        start_wait(
+            waits, copies, table, buffer, thread, kind, None, entries, until,
+        );
+        for position in 0..WAIT_SET_SOURCES {
+            if let Some(queue) = registrations::queue_at(waits, copies, thread, position) {
+                append(waits, copies, table, buffer, queue, thread.slot);
+            }
+        }
+        assert_eq!(self.commit(), None);
+    }
+
+    /// What the positions of the wait set of `thread` hold, as the copies give
+    /// them.
+    fn registrations(&self, thread: ObjectRef) -> [Option<Registered>; WAIT_SET_SOURCES] {
+        let (waits, copies) = (&self.waits, &self.copies);
+        [0, 1, 2, 3].map(|position| registrations::held_at(waits, copies, thread, position))
+    }
+
     /// The items that the write set in progress would add to 48 others in the
     /// buffer by the calls `entries`, at most 16, whose results `check` reads;
     /// the write set is then discarded.
@@ -590,8 +630,28 @@ fn place_of(object: ObjectRef) -> (Pool, ObjectKind) {
     }
 }
 
-/// The word with the threads, in both queues of a notification: while no thread
-/// can wait on a wait set (planned), every waiter is a direct one.
+/// The registration of the object at the position, through an entry of its own
+/// for each position, with the links.
+fn registered(position: usize, object: ObjectRef, links: Links) -> Registered {
+    let kind = if object.pool == ENDPOINT.pool {
+        SourceKind::Endpoint
+    } else {
+        SourceKind::Notification
+    };
+    let entry = EntryRef {
+        slot: 20 + position as u16,
+        ..CAPABILITY
+    };
+    let source = Source {
+        kind,
+        object,
+        entry,
+    };
+    Registered { source, links }
+}
+
+/// The word with the threads, in both queues of a notification on which no
+/// thread waits with its wait set, so that every waiter is a direct one.
 fn held(word: u64, threads: &[ObjectRef]) -> (u64, [Vec<u32>; 2]) {
     let slots: Vec<u32> = threads.iter().map(|thread| thread.slot).collect();
     (word, [slots.clone(), slots])
@@ -602,19 +662,29 @@ fn view(waits: &Waits, copies: &WaitCopies) -> View {
     let staged = copies.len;
     let fields = |records: &[WaitRecord]| records.iter().map(|r| (r.wait, r.queue)).collect();
     let ends = |table: &DeadlineTable| (table.first, table.last);
+    let positions = |sets: &[WaitSet]| {
+        let held = |set: &WaitSet| [0, 1, 2, 3].map(|position| set.positions[position].held);
+        sets.iter().map(|set| (set.thread, held(set))).collect()
+    };
     View {
         records: fields(&waits.records),
+        sets: positions(&waits.sets),
         notifications: waits.notifications.slots.to_vec(),
         deadlines: ends(&waits.deadlines),
         slots: copies.slots[..staged].to_vec(),
         index: copies.index.to_vec(),
         copied: fields(&copies.records[..staged]),
+        registered: positions(&copies.sets.fields[..copies.sets.len]),
+        sources: copies.sets.index.to_vec(),
         notified: copies.notifications.fields[..copies.notifications.len].to_vec(),
         places: copies.notifications.index.to_vec(),
         changed: copies.changed.then(|| ends(&copies.deadlines)),
         completion: copies.completion,
     }
 }
+
+/// The thread of a wait set with what its positions hold.
+type Held = (ObjectRef, [Option<Registered>; WAIT_SET_SOURCES]);
 
 /// The ends of a deadline table.
 type Ends = (Option<u32>, Option<u32>);
@@ -624,6 +694,8 @@ type Ends = (Option<u32>, Option<u32>);
 struct View {
     /// The table of records.
     records: Vec<(Wait, Links)>,
+    /// The table of wait sets.
+    sets: Vec<Held>,
     /// The notifications.
     notifications: Vec<Notification>,
     /// The ends of the deadline table.
@@ -634,6 +706,10 @@ struct View {
     index: Vec<u8>,
     /// The copied records.
     copied: Vec<(Wait, Links)>,
+    /// The copied wait sets.
+    registered: Vec<Held>,
+    /// The index of the copied wait sets.
+    sources: Vec<u8>,
     /// The copied notifications.
     notified: Vec<Notification>,
     /// The index of the copied notifications.
