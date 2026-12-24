@@ -24,10 +24,9 @@ The registries `verification/targets.json`, `verification/models.json` and
 ([waivers](#waivers)). Nine specifications are registered: those of the
 device-tree, page-tables, objects, context, budget-ledger, capabilities, ipc,
 waits and dispatch components, with their statements, all proved. The ipc
-and waits components each have a planned target, `ipc` and `waits`: the
-code of the first exists and its target extracts it, and 8 of the 17
-roots of `waits` do not exist yet. The dispatch component has two planned
-targets, `dispatch` and `loader`, whose three roots do not exist yet
+and waits components each have a planned target, `ipc` and `waits`, which
+extracts its code. The dispatch component has two planned targets,
+`dispatch` and `loader`, whose three roots do not exist yet
 ([specifications](#specifications)). The planned target
 `address-space` extracts the code of the address-space component, which
 has no specification yet. Six formal targets, `fdt`, `page-tables`,
@@ -5099,12 +5098,13 @@ walk of links that lends such a table in each turn
 write set, with a loop that ends the write set of each turn
 (`components-in-one-write-set`), a thread put into a queue and taken out of
 it on the copies of its neighbours (`queue-neighbours-in-copies`), an array
-of optional registrations (`optional-registrations`) and links that the kind
-of a wait chooses (`links-by-wait-kind`). One more case records two
-extractions of one enumeration, as two targets make them, whose definitions
-one Lean module imports together (`enum-in-two-parts`).
-Some constructs that the prototype used, such as `Iterator::any` and
-`flatten`, do not translate into code that a proof can rely on; the
+of optional registrations (`optional-registrations`), links that the kind of
+a wait chooses (`links-by-wait-kind`) and the fields of elements in an array
+of records and in their copies (`fields-of-nested-elements`). One more case
+records two extractions of one enumeration, as two targets make them, whose
+definitions one Lean module imports together (`enum-in-two-parts`). Some
+constructs that the prototype used, such as `Iterator::any` and `flatten`, do
+not translate into code that a proof can rely on; the
 [provable Rust subset](conventions/provable-subset.md) lists them with the
 other constructs that stop extraction or proofs, and the forms to write
 instead, for the modules that proofs are to cover.
