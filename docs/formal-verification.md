@@ -1177,10 +1177,11 @@ the component `PageTables`, the lane `objects`, with the component
 `capabilities`, with the component `Capabilities`, the lane `ipc`,
 with the component `Ipc`, the lane `waits`, with the component `Waits`, and
 the lane `dispatch`, with the components `Dispatch` and `Loader`. The Lake
-project of the calibration target has the lane `calibration`, with
-the component `Calibration` of one formal target and the shared modules
+project of the calibration target has
+the lane `calibration`, with
+the component `Calibration` of its formal target and the shared modules
 `Krepi.Calibration.Statements` and `Krepi.Proofs.Calibration`, and the lane
-`lease`, with the component `Lease` of the other. Each lane has
+`lease`, with the component `Lease`. Each lane has
 the budget 2,400 s.
 
 `cargo xtask formal check` refuses, in either layout, lanes that do not
@@ -4011,7 +4012,7 @@ no image holds:
   shapes of the first kernel targets, a handle in bit fields, checked
   arithmetic, a table of slots whose capacity is fixed when it is made,
   with a generation for each slot, writes after a check and a bounded
-  loop, and whose module `lease` calls two of them; and one member, `formal-calibration-member`, which the root
+  loop, and whose module `lease` calls functions of two of them; and one member, `formal-calibration-member`, which the root
   package does not depend on;
 - its Lake project, with the libraries of that of `verification/`: its
   `lakefile.toml`, the statements in `Krepi/Calibration/Statements.lean`
@@ -4040,14 +4041,12 @@ since each mutant is built again in a stage of its own.
 `core::num::{u32}::count_ones`, which the pinned Aeneas does not model, and
 whose generated declaration stays a declaration.
 
-`lease` is formal too, with one theorem, two mutants and one part of
-1,000 s. It takes three [premises](#premises), which are what `calibration`
-proves of functions that it calls, one of them cut, so a run of the
-calibration prints and compares the terms of both sides. That they are equal
-does not show that the build in which a statement is proved and the one that
-prints its terms make one proposition of it: no check compares the two, and
-no target of the kernel may take a premise before one does
-([limitations](#limitations)).
+`lease` is formal too, with one theorem, three mutants and one part of
+1,000 s. It takes three [premises](#premises) on functions that `calibration`
+proves, one of them cut, so a run prints and compares the terms of both
+sides. No check compares the build that proves a statement with the one that
+prints its terms, so a calibration that passes does not let a target of the
+kernel take a premise ([limitations](#limitations)).
 
 `cargo xtask formal run --calibration` runs the gate in the layout of the
 calibration target: the gate inputs and the qualification of the tools,
@@ -4060,7 +4059,7 @@ alone, without the qualification and the base round. With
 `--comparator`, and `--shard target/<name>/<i>`
 it runs the parts of the calibration, and
 `cargo xtask formal merge --calibration` merges
-their receipts ([shards and merge](#shards-and-merge)). Neither
+their receipts ([shards and merge](#shards-and-merge)). No such
 target is in `verification/targets.json` or among the declared targets: a
 run in the production layout cannot name them and records none, and
 `cargo xtask formal check` reads the registry of production alone. Its
@@ -4152,7 +4151,7 @@ part of a target 300 s and its 1,000 s, and that of the mutants the
 14,400 s of `formal mutants`; with the 300 s of the receipt, 125, 60, 35,
 40, 27 and 245 minutes. Each step has two minutes more than its deadline.
 The jobs of the qualification and of the planned example have 23 minutes
-more than their step, 150 and 65; that of the lane has 15 minutes before
+more than their step, 150 and 65; that of a lane has 15 minutes before
 its base step, the 37 of its comparator's step and 3 after them, 117; that
 of a part has 15 minutes before its step and 3 after it, 47, and that of
 the mutants 20 more than its step, 267; the merge has 15. The limits of

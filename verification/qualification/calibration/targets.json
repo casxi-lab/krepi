@@ -454,7 +454,7 @@
         {
           "pattern": "crate::handle::next",
           "source": "src/handle.rs",
-          "reason": "The target takes what calibration proves of the function as a premise and needs no body; the function reads its argument alone, so two calls with one argument agree."
+          "reason": "The target takes what calibration proves of the function as a premise and needs no body; the function reads its argument alone, so two calls with one argument agree, and no statement depends on that."
         }
       ],
       "proves": [
@@ -520,6 +520,15 @@
           "fails": [
             "Krepi.Proofs.Lease.renew_spec"
           ]
+        },
+        {
+          "name": "renew-full",
+          "file": "src/lease.rs",
+          "find": "None => None",
+          "replace": "None => Some(held)",
+          "fails": [
+            "Krepi.Proofs.Lease.renew_spec"
+          ]
         }
       ],
       "parts": [
@@ -527,7 +536,8 @@
           "budget": 1000,
           "mutants": [
             "renew-held",
-            "renew-generation"
+            "renew-generation",
+            "renew-full"
           ]
         }
       ]

@@ -1812,6 +1812,10 @@ fn the_calibration_checks_that_the_comparator_rejects_its_fixed_challenges() {
     let step = step_named(run, CHALLENGES_STEP);
     let condition = "${{ !cancelled() && matrix.name == 'calibration' }}";
     assert_eq!(step["if"].as_str(), Some(condition));
+    // Without this lane every lane would skip the step.
+    let lanes = &run["strategy"]["matrix"]["include"];
+    let mut lanes = lanes.as_vec().expect("the lanes").iter();
+    assert!(lanes.any(|lane| lane["name"].as_str() == Some("calibration")));
     assert_eq!(step["timeout-minutes"].as_i64(), Some(1));
     let script = step["run"].as_str().expect("a script");
     let units = [

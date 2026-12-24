@@ -458,7 +458,7 @@ jobs:
             echo "no container of the comparator is left"
           fi
 
-      # The two challenges that the comparator of the lane of the calibration
+      # The two challenges that the comparator of the lane `calibration`
       # judges beside its units and never concludes: the first statement's
       # theorem with the second statement, and the first theorem with the
       # permitted axioms of its unit but propext, which it uses. The step

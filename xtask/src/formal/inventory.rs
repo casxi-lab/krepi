@@ -1851,4 +1851,14 @@ fn merge(a: &Set, b: &Set) -> Set { a.union(b) }
         assert_eq!(obligations.len(), 2);
         assert_eq!(problems, ["\"kernel/demo/src\": listed twice"]);
     }
+
+    #[test]
+    fn the_committed_calibration_passes_the_check() {
+        let (root, layout) = (crate::repo::root(), Layout::CALIBRATION);
+        let tree = Tree::load(&root).expect("the repository");
+        let read = crate::manifests::kernel_metadata(&root, layout.kernel).expect("the workspace");
+        let roots = super::roots(&read, layout.kernel).expect("the roots");
+        let (_, problems) = super::check(&tree, &roots, &layout);
+        assert!(problems.is_empty(), "{problems:#?}");
+    }
 }
