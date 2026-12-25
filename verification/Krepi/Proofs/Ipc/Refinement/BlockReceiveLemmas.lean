@@ -118,11 +118,12 @@ theorem block_receive_spec (hU : Usize64) (hW : WaitsBegin) (hS : SchedulerBlock
     fun L x => by simp only [blockKeys, List.mem_append, List.mem_cons, or_assoc]
   obtain ⟨ws₁, B₁, a1, g1⟩ := stage_step hU h.buffered (.Slot .Thread rc.party.thread.slot)
     (T rc.party.thread.slot.val) rfl
-    (Room.mono hR (fun x hx => .inr ((hm _ x).2 (by simp at hx; tauto))) (Nat.zero_le _))
+    (Room.mono hR (fun x hx => .inr ((hm _ x).2 (.inl (List.mem_singleton.1 hx)))) (Nat.zero_le _))
   obtain ⟨ws₂, B₂, a2, g2⟩ := stage_step hU g1.buffered (.Slot .Endpoint found.object.slot)
     (E found.object.slot.val) rfl (g1.room (M := []) hR
-      (fun x hx => .inr (.inl ((hm _ x).2 (by simp at hx; tauto))))
-      (fun x hx => .inr (.inl ((hm _ x).2 (by simp at hx; tauto)))) (Nat.zero_le _))
+      (fun x hx => .inr (.inl ((hm _ x).2 (.inl (List.mem_singleton.1 hx)))))
+      (fun x hx => .inr (.inl ((hm _ x).2 (.inr (.inl (List.mem_singleton.1 hx))))))
+      (Nat.zero_le _))
   have g := g1.trans g2
   -- the two records, and the wait
   have hq := block_receive_eq (I := I) (w := w) (wc := wc) (q := q) (l := l) (t := t) (ws := ws)
@@ -143,8 +144,10 @@ theorem block_receive_spec (hU : Usize64) (hW : WaitsBegin) (hS : SchedulerBlock
       f10, f11, f12, f13, f14⟩ := spec_iff.1 (suspend_spec hU hW hS g.buffered
     (h.waitsHeld.mono g.sub) (h.runHeld.mono g.sub) h.dispatch h.ledger hT hO hN hl hd
     (ThreadsStand.idle h.threads hl rfl hw hp hg) .Receive found.object found.entry none hdl
-    (g.room (M := []) hR (fun y hy => .inr (.inl ((hm _ y).2 (by simp at hy; tauto))))
-      (fun y hy => .inr (.inl ((hm _ y).2 (by simp at hy; tauto)))) (by simp)))
+    (g.room (M := []) hR (fun y hy => .inr (.inl ((hm _ y).2 ((List.mem_append.1 hy).imp
+        List.mem_singleton.1 fun h => .inl (List.mem_singleton.1 h)))))
+      (fun y hy => .inr (.inl ((hm _ y).2 ((List.mem_cons.1 hy).imp_right fun h => .inr (.inl h)))))
+      (by simp)))
   obtain rfl : t = t' := f2.1.symm
   simp only [a1, a2, b1, d1, f1, bind_ok, uncurry_apply_pair, mapResult] at hq
   have g4 := g.trans g3
@@ -171,7 +174,8 @@ theorem block_receive_spec (hU : Usize64) (hW : WaitsBegin) (hS : SchedulerBlock
       f3, f4, j2, ?_, h.threads.of_slots hp i3 fun j _ => ?_, by rw [f11]; exact ⟨v2, nofun⟩,
       j1.congr i1 hp⟩,
     .of_slots h.threads hp i3 fun j _ => ?_, v1, f9, f8, j3.frame f10, fun j => ?_⟩
-  · rw [g4.keys, hm]; simp only [List.mem_append, List.mem_cons, List.not_mem_nil, or_false]; tauto
+  · rw [g4.keys, hm]; clear * -
+    simp only [List.mem_append, List.mem_cons, List.not_mem_nil, or_false]; tauto
   · rw [hF]
     exact h.endpoints.write hp i2 e1 e2 fun j => by rw [v3 j, ← hev]; rfl
   · simp only [viewOf, hY, f6, f7, endpointsOf_kept f8, v4 j]
