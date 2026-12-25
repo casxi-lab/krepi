@@ -7,30 +7,16 @@ import Mathlib.Util.CountHeartbeats
 import Krepi.Proofs.Ipc.Refinement.TryLemmas
 
 /-!
-# Budget ledger: values of the code and the small functions on them
+# IPC: values of the ledger and the small functions on them
 
-The conversions of `Krepi.Statements.Ipc.Ledger.Representation` between the
-values of the code and those of `Krepi.Spec.BudgetLedger`, read field by
-field, and the triples of the functions of the target that compute on values
-alone, each as the refinement of its counterpart in the specification:
+The conversions of `Krepi.Statements.Ipc.LedgerRepresentation` read field by
+field (`recordOf_*`, `classLedgerOf_*`, `amountsOf_*`), the constants of the
+code, and the triples of the functions that compute on values alone, each as
+the refinement of its counterpart in `Krepi.Spec.BudgetLedger`.
 
-- words: `word64_of_val`, `word64_wrapping_add`;
-- constants: `no_amounts_eq`, `cleared_eq`, `fresh_class_eq`,
-  `max_loan_depth_val`;
-- fields and updates of records: `recordOf_cls` to `recordOf_pending`,
-  `recordOf_budget`, `recordOf_remaining`,
-  `classRemaining_classLedgerOf`, and `recordOf_with_spent`,
-  `recordOf_with_holdings`, `recordOf_with_cpu`, `recordOf_with_loan`;
-- arithmetic and classes: `minus_spec`, `smaller_spec`, `amount_spec`,
-  `level_spec`, `borrowed_effective_spec`;
-- amounts: `interactive_valid_spec`, `background_valid_spec`,
-  `amounts_valid_spec`, `amounts_held_spec`, `carve_spec`, `restore_spec`;
-- sources: `has_source_spec`, `owner_of_spec`, `context_owner_spec`,
-  `depth_of_spec`.
-
-A triple about the holdings or the source of a record speaks of every record
-of the specification with those holdings or that source, so it applies to a
-record that the ledger reads and to the same record brought up to date.
+A triple about the source of a record speaks of every record of the
+specification with that source, so it applies to a record that the ledger
+reads and to the same record brought up to date.
 -/
 
 @[expose] public section

@@ -5,7 +5,7 @@ public import Krepi.Proofs.Ipc.Refinement.ReleaseLemmas
 import Mathlib.Util.CountHeartbeats
 
 /-!
-# Capabilities: the state while a call of an entry runs
+# IPC: a run of a call on the capability tables
 
 The definitions that the refinement proofs of the entries share:
 

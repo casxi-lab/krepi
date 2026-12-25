@@ -2,26 +2,21 @@ module
 
 public import Krepi.Statements.Ipc.CapabilitiesRepresentation
 public import Krepi.Proofs.Ipc.Refinement.CapsReadsLemmas
+public import Krepi.Proofs.Ipc.Refinement.CapsStateLemmas
 import Mathlib.Util.CountHeartbeats
 import Krepi.Proofs.Capabilities.CloseLemmas
 
 /-!
-# Capabilities: the checks of a handle
+# IPC: the checks of a handle
 
 The functions of `kernel/src/capabilities/lookup.rs` that check the entry of a
-handle, and `Tables::lookup`.
+handle, `Tables::lookup` and `Tables::check_source`.
 
-- `checksOf` lists the eight checks of a lookup, in their order and each with
-  its error, from the facts that the code decides, and `checked` gives the
-  error of the first one that fails. `resolveHandle_eq` states
-  `State.resolveHandle` so, and `resolveHandle_agrees` relates it to any
-  result of the code in this form.
-- `named_eq`, `live_eq`, `settled_eq` and `lookup_source_eq` hold for any
-  storage and any entry; `lookup_eq` takes a storage that holds the entries of
-  a state (`TableReads`), of which it reads the ancestors of the path alone.
-- Under the reads of a state, `source_spec`, `lookup_spec`, `close_spec` and
-  `revoke_spec` are the results in the state.
-- `tables_lookup_spec` proves `TablesLookup`.
+- `checksOf` lists the eight checks of a lookup in their order, each with its
+  error; `resolveHandle_eq` states `State.resolveHandle` so, and
+  `resolveHandle_agrees` relates it to a result of the code in this form.
+- The equations `.._eq` hold for any storage and any entry; the triples
+  `.._spec` are the results under the reads of a state.
 -/
 
 @[expose] public section
@@ -368,7 +363,66 @@ theorem close_spec : capabilities.lookup.close st ws caller h ⦃ r => Agrees (f
   · rw [va.marked, ve.path, markedAncestor_pad]
   · rw [vq, ve.path, nearest_pad]
 
+/-- `check_source`: the checks of a source for the rights `n` and GRANT, and its reference. -/
+theorem check_source_spec {n : capabilities.Rights}
+    (he : EntryVal e (s.view (refOf caller) (Handle.slot (word64 h))))
+    (hx : Agrees (slotOf · = ·) Objects.errorOf x (s.objects.resolve (refOf e.object)
+      (objectKind (kindOf e.kind)))) :
+    capabilities.lookup.check_source st ws caller h e x n ⦃ r => Agrees (fun q y =>
+        entryRefOf q = refAt (refOf caller) y.1 y.2.generation) errorOf r
+      (s.resolveHandle (refOf caller) (word64 h) (.source n.val)) ⦄ := by
+  obtain ⟨a, ha, va⟩ := spec_iff.mp (ancestors_spec hU hr e.path)
+  obtain ⟨y, hy, vy⟩ := spec_iff.mp
+    (source_spec (n := n) hr.slots he hx (va.of_pad he.path).marked)
+  unfold capabilities.lookup.check_source
+  simp only [ha, hy, reference_of_eq, bind_ok]
+  rcases y with y | y
+  · obtain ⟨⟨i, E⟩, hs, -⟩ := agrees_ok_iff.mp vy
+    simp only [branch_ok, bind_ok, spec_ok, hs]
+    exact handleRef_of_resolve hs
+  · rw [agrees_err_iff.mp vy]
+    simp only [branch_err, from_residual_err, bind_ok, spec_ok]
+    rfl
+
 end State
+
+/-! ## The entries -/
+
+section Entries
+
+variable {T : capabilities.Tables} {t : objects.ObjectTable} {ws : objects.WriteSet}
+  {B : Krepi.Spec.Objects.WriteSet} {s : State}
+
+/-- The source of a check, a derivation or a reservation, and the slot of its object. -/
+theorem placing_source (hU : Usize64) (hB : StateRepr T t ws B s) (caller : objects.ObjectRef)
+    (h : capabilities.Handle) :
+    ∃ e x y, capabilities.reads.own_copy ⟨t.capability_tables, T.slots⟩ ws caller
+        (scalarOf .U32 (Handle.slot (word64 h))) = ok e ∧
+      objects.table.ObjectTable.resolve t e.object (objectKindIn e.kind) = ok x ∧
+      capabilities.reads.object x ws e.object e.kind = ok y ∧
+      EntryVal e (s.view (refOf caller) (Handle.slot (word64 h))) ∧
+      Agrees (slotOf · = ·) Objects.errorOf y
+        (s.objects.resolve (refOf e.object) (objectKind (kindOf e.kind))) := by
+  obtain ⟨e, he, ve⟩ := spec_iff.mp (own_copy_spec hU caller
+    (scalarOf .U32 (Handle.slot (word64 h))) (reads_of_run (run_start hB)))
+  obtain ⟨x, hx, vx⟩ := spec_iff.mp (resolve_spec t e.object (objectKindIn e.kind))
+  rw [kindOf_objectKindIn] at vx
+  obtain ⟨y, hy, vy⟩ := spec_iff.mp (object_spec ws e.object ⟨B, hB⟩ vx)
+  rw [slot_number_val] at ve
+  exact ⟨e, x, y, he, hx, hy, ve, vy⟩
+
+/-- `Tables::check_source`: the source as a transfer takes it, or the error of its checks. -/
+theorem tables_check_source_spec (hU : Usize64) (hB : StateRepr T t ws B s)
+    (sender : objects.ObjectRef) (h : capabilities.Handle) (n : capabilities.Rights) :
+    capabilities.Tables.check_source T t ws sender h n ⦃ r => Agrees (fun q y =>
+        entryRefOf q = refAt (refOf sender) y.1 y.2.generation) errorOf r
+      (s.resolveHandle (refOf sender) (word64 h) (.source n.val)) ⦄ := by
+  obtain ⟨e, x, y, h1, h2, h3, ve, vy⟩ := placing_source hU hB sender h
+  unfold capabilities.Tables.check_source
+  simp only [entries_eq, stored_eq, slot_number_eq, object_kind_eq, h1, h2, h3, bind_ok]
+  exact check_source_spec hU (reads_of_run (run_start hB)) ve vy
+
+end Entries
 
 /-- `Tables::lookup` is `State.lookup` on the state that the last write-back
 left. -/

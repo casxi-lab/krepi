@@ -9,20 +9,17 @@ import Krepi.Proofs.Objects.TableLemmas
 import Krepi.Proofs.Objects.WriteSetLemmas
 
 /-!
-# Capabilities: the reads of the entries
+# IPC: the reads of the entries
 
 The functions of `kernel/src/capabilities/reads.rs` that read the storage of
 the object table, alone or behind the copies of a buffer.
 
-- `index_of_cases` says where the storage holds an entry and what a read of it
-  finds, `reads_named` the same for the entry of a reference with the copies
-  of a buffer over it.
 - Each function of a slot of a table has an equation for any storage and any
   buffer, on the words that the read finds (`tableEntry`, `seenEntry`).
 - Under `Reads` or `TableReads` the triples `.._spec` give the values in the
   state: the view of a process, the entry of a reference, its live links.
-- The two walks along a path are `marked_spec` and `ancestors_spec`; a path
-  and its padding with none read alike (`.._pad`).
+- The walks along a path are `marked_spec` and `ancestors_spec`; a path and
+  its padding with none read alike (`.._pad`).
 - `object_spec`: the slot of an object as the buffer leaves it.
 -/
 

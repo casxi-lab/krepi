@@ -5,29 +5,22 @@ import Mathlib.Util.CountHeartbeats
 import Krepi.Proofs.Capabilities.CapFrameLemmas
 import Krepi.Proofs.Capabilities.CapTableLemmas
 import Krepi.Proofs.Objects.PropertiesLemmas
-import Krepi.Proofs.Objects.Refinement.BufferSpecLemmas
 import Krepi.Proofs.Objects.TableLemmas
 import Krepi.Proofs.Objects.WriteSetLemmas
+import Krepi.Proofs.Ipc.Refinement.StagedLemmas
 
 /-!
-# Capabilities: the state while a call runs, step by step
+# IPC: the state while a call on the capability tables runs
 
-What each step of a call does to `Run`, on the values of the code:
-
-- the staging of a key, and of the keys of a list one after the other, which
-  a buffer with room for them never refuses (`run_stage`, `run_stages`);
-- the write of a copy: `run_putCopy` for any copy of the kind of its key,
-  with `run_putEntry`, `run_putSlot` and `run_putKernel`;
-- a changed count (`run_setCount`), for which there is always a place, since
-  the changed counts are of distinct slots of the buffer (`run_changes`);
-- the release of an object (`run_release`, `run_release_refused`).
-
-A write takes its key among the staged and the changed ones and keeps both
-lists, so a call fixes them once, with `run_congr`, before its first write.
-
-What a reader finds: `reads_of_run`, `heldEntry_of_run`, and `Run.tables` for
-the counts. The end of a call: `wrote_ok`, `wrote_err` and `wrote_err_object`
-give `Wrote`.
+- What each step of a call does to `Run`: a key staged (`run_stage`,
+  `run_stages`), a copy written (`run_putCopy` for any copy of the kind of its
+  key), a count changed (`run_setCount`). A write takes its key among the
+  staged and the changed ones and keeps both lists, so a call fixes them once,
+  with `run_congr`, before its first write.
+- The room: `roomFor_sub` takes that of several calls to each of them.
+- What a reader finds: `reads_of_run`, `heldEntry_of_run`, and `Run.tables`
+  for the counts.
+- The end of a call: `wrote_ok`, `wrote_err` and `wrote_err_object`.
 -/
 
 @[expose] public section
@@ -35,10 +28,9 @@ give `Wrote`.
 open Aeneas Aeneas.Std Aeneas.Std.WP Result
 open KrepiGen.Ipc
 open Krepi.Spec.Capabilities
-open Krepi.Spec.Objects (Pool Slot Counts Copy ObjectTable WriteSet W)
+open Krepi.Spec.Objects (Pool Copy WriteSet W)
 open Krepi.Statements Krepi.Statements.Ipc Krepi.Statements.Ipc.Caps
-open Krepi.Statements.Ipc.Objects (keyOf copyOf poolOf kindOf refOf slotOf recordOf tableOf
-  WriteSetRepr)
+open Krepi.Statements.Ipc.Objects (keyOf copyOf poolOf slotOf tableOf WriteSetRepr)
 open Krepi.Proofs.Objects Krepi.Proofs.Objects.Refinement
 open Krepi.Proofs.Capabilities.CapTableLemmas
 open Krepi.Proofs.Capabilities
@@ -47,7 +39,7 @@ open Krepi.Proofs.Ipc.Refinement.ObjectsLemmas
 namespace Krepi.Proofs.Ipc.Refinement.CapsLemmas
 
 variable {t : objects.ObjectTable} {ws₀ ws ws' : objects.WriteSet} {B B' : WriteSet}
-  {staged staged' changed changed' K : List Krepi.Spec.Objects.Key} {T T' : capabilities.Tables}
+  {staged staged' changed changed' K K' : List Krepi.Spec.Objects.Key} {T T' : capabilities.Tables}
   {s s' : State} {entry entry' : Nat → Nat → Option objects.CapabilityEntry}
   {count count' : Pool → Nat → Nat}
 
@@ -210,7 +202,7 @@ theorem reads_of_run (h : Run t ws₀ staged changed T ws s) :
         · rfl
       rw [hn, Option.none_or]; exact hr
 
-/-! ## Staging -/
+/-! ## Room -/
 
 /-- The room of the statements of the entries, with that of `n` more keys, gives the room of
 `RoomFor` for the same keys. -/
@@ -223,34 +215,92 @@ theorem roomFor_of_room (hB : WriteSetRepr ws B) {K : List Krepi.Spec.Objects.Ke
   rw [hl]
   exact Nat.le_trans (Nat.le_add_right ..) h
 
+/-- The keys of the buffer of a state are distinct. -/
+theorem keysOf_nodup (h : StateRepr T t ws B s) : (keysOf ws).Nodup := by
+  rw [← writeSetRepr_keysOf h.buffer_eq]; exact h.buffer_shaped.2.1
+
+/-- Distinct keys among those of a buffer with room for `K` and those of `K` are at most 64. -/
+theorem roomFor_length (h : RoomFor ws K) {l : List Krepi.Spec.Objects.Key} (hl : l.Nodup)
+    (hs : ∀ k ∈ l, k ∈ keysOf ws ∨ k ∈ K) : l.length ≤ 64 := by
+  have hsub : l ⊆ keysOf ws ++ (K.filter (· ∉ keysOf ws)).eraseDups := by
+    intro x hx
+    by_cases hw : x ∈ keysOf ws
+    · exact List.mem_append_left _ hw
+    · exact List.mem_append_right _ (List.mem_eraseDups.2 (List.mem_filter.2
+        ⟨(hs x hx).resolve_left hw, decide_eq_true hw⟩))
+  exact Nat.le_trans (hl.length_le_of_subset hsub) (by rw [List.length_append]; exact h)
+
+/-- The room for the keys `K` of several calls is room for those of each, on the buffer that the
+calls before it leave. -/
+theorem roomFor_sub (h : RoomFor ws K) (hn : (keysOf ws').Nodup)
+    (hk : ∀ k ∈ keysOf ws', k ∈ keysOf ws ∨ k ∈ K) (hK : ∀ k ∈ K', k ∈ K) : RoomFor ws' K' := by
+  unfold RoomFor
+  rw [← List.length_append]
+  refine roomFor_length h (List.nodup_append.2 ⟨hn, nodup_eraseDups _, ?_⟩) fun k hm => ?_
+  · intro a ha b hb he
+    have hb' := (List.mem_filter.1 (List.mem_eraseDups.1 hb)).2
+    exact of_decide_eq_true hb' (he ▸ ha)
+  · rcases List.mem_append.1 hm with hm | hm
+    · exact hk k hm
+    · exact .inr (hK k (List.mem_filter.1 (List.mem_eraseDups.1 hm)).1)
+
+theorem roomFor_of_length (h : ws.len.val + K.length ≤ 64) : RoomFor ws K := by
+  have hl := eraseDups_length_le (l := K.filter (· ∉ keysOf ws)) fun x hx =>
+    (List.mem_filter.1 hx).1
+  unfold RoomFor
+  rw [keysOf_length]
+  omega
+
+/-! ## The keys that a call stages -/
+
+/-- A call with an item stages the keys of its items alone. The lemmas after this one name an item
+of each entry. -/
+theorem stagedKeys_of_mem {p : Nat} {k : Key} {keys : List Key} (h : k ∈ keys) :
+    stagedKeys p keys = keys.map itemKey := by
+  cases keys
+  exacts [absurd h List.not_mem_nil, rfl]
+
+theorem record_mem_installKeys {o r : Krepi.Spec.Objects.ObjectRef} {slot : UInt64}
+    {k : Krepi.Spec.Objects.Kind} : .record o.slot.toNat ∈ State.installKeys o slot k r :=
+  List.mem_append_right _ (List.mem_singleton.2 rfl)
+
+theorem record_mem_reserveKeys {sender receiver : Krepi.Spec.Objects.ObjectRef}
+    {source slot : UInt64} {x : EntryRef × Entry} (h : s.childOf sender source = some x) :
+    .record receiver.slot.toNat ∈ s.reserveKeys sender source receiver slot := by
+  unfold State.reserveKeys
+  rw [h]
+  exact List.mem_append_right _ (List.mem_singleton.2 rfl)
+
+theorem record_mem_closeKeys {caller : Krepi.Spec.Objects.ObjectRef} {h : UInt64} {e : Entry}
+    (he : s.entry? caller.slot.toNat (Handle.slot h) = some e) (hf : e.filled = true) :
+    .record caller.slot.toNat ∈ s.closeKeys caller h := by
+  simp only [State.closeKeys, State.removeKeys, he, hf, Bool.not_true, Bool.false_eq_true,
+    ↓reduceIte]
+  exact List.mem_append_right _ List.mem_cons_self
+
+theorem key_mem_commitKeys {r : EntryRef} {e : Entry} (h : s.checkCommit r = .ok e) :
+    r.key ∈ s.commitKeys r := by
+  simp only [State.commitKeys, h]
+  split <;> exact List.mem_cons_self
+
 /-- Every call stages the process slot of its table. -/
 theorem process_mem_staged {p : Nat} {keys : List Key} (h : keys = [] ∨ .record p ∈ keys) :
     .slot .process p ∈ stagedKeys p keys := by
   rcases h with rfl | h
   · exact List.mem_singleton.2 rfl
-  · cases keys with
-    | nil => exact absurd h List.not_mem_nil
-    | cons a l => exact List.mem_map.2 ⟨_, h, rfl⟩
+  · rw [stagedKeys_of_mem h]
+    exact List.mem_map.2 ⟨_, h, rfl⟩
+
+/-! ## Staging -/
 
 /-- A buffer with room for the keys of a call is not full while one of them is missing. -/
 theorem run_room (h : Run t ws₀ staged changed T ws s) (hr : RoomFor ws₀ K)
     (hs : ∀ k ∈ staged, k ∈ K) {k : Krepi.Spec.Objects.Key} (hk : k ∈ K) (hn : k ∉ keysOf ws) :
     ws.len.val < 64 := by
   obtain ⟨B, hB⟩ := h.repr
-  have hd : (keysOf ws).Nodup := by
-    rw [← writeSetRepr_keysOf hB.buffer_eq]; exact hB.buffer_shaped.2.1
-  have hsub : k :: keysOf ws ⊆ keysOf ws₀ ++ (K.filter (· ∉ keysOf ws₀)).eraseDups := by
-    intro x hx
-    by_cases hx₀ : x ∈ keysOf ws₀
-    · exact List.mem_append_left _ hx₀
-    · refine List.mem_append_right _ (List.mem_eraseDups.2 (List.mem_filter.2 ⟨?_, by
-        simpa using hx₀⟩))
-      rcases List.mem_cons.1 hx with rfl | hx
-      · exact hk
-      · exact hs x (((h.keys x).1 hx).resolve_left hx₀)
-  have hl := (List.nodup_cons.2 ⟨hn, hd⟩).length_le_of_subset hsub
-  rw [List.length_cons, List.length_append, keysOf_length ws] at hl
-  unfold RoomFor at hr
+  have hl := roomFor_length hr (List.nodup_cons.2 ⟨hn, keysOf_nodup hB⟩) fun x hx =>
+    (List.mem_cons.1 hx).elim (fun e => .inr (e ▸ hk)) fun hx => ((h.keys x).1 hx).imp_right (hs x)
+  rw [List.length_cons, keysOf_length] at hl
   omega
 
 /-- A key that the call stages: held already or added at the end. -/
@@ -345,14 +395,6 @@ theorem run_putSlot (h : Run t ws₀ staged changed T ws s) {q : objects.Pool} {
   run_putCopy h hk hs rfl (tablesRepr_congr h.tables rfl rfl
     (readEntry_putCopy_of_ne t ws (fun _ _ h' => by cases h') _))
 
-/-- The write of the record of the kernel domain. -/
-theorem run_putKernel (h : Run t ws₀ staged changed T ws s)
-    (hk : .kernel ∈ staged ∧ .kernel ∈ changed) (r : objects.QuotaRecord) :
-    Run t ws₀ staged changed T (putCopy ws .Kernel (.Record r))
-      { s with objects := { s.objects with kernel := recordOf r } } :=
-  run_putCopy h hk rfl rfl (tablesRepr_congr h.tables rfl rfl
-    (readEntry_putCopy_of_ne t ws (fun _ _ h' => by cases h') _))
-
 /-! ## A changed count -/
 
 /-- What bounds the changed counts of a run: they are of distinct slots whose keys the buffer
@@ -377,96 +419,6 @@ theorem run_setCount (h : Run t ws₀ staged changed T ws s) {q : Pool} {i n : N
     objects_eq := hB.objects_eq
     changes_shaped := state_changes hc fun k hk => by
       rw [writeSetRepr_keysOf hB.buffer_eq, ← hb]; exact hk }⟩, h.keys, h.kept⟩
-
-/-! ## The release of an object -/
-
-/-- The release of a live object whose slot and counts are staged: what `ObjectTable.releaseCopy`
-gives on the state. -/
-theorem run_release (h : Run t ws₀ staged changed T ws s) (hw : s.objects.WellFormed)
-    {r : objects.ObjectRef} {k : objects.ObjectKind} {q : Pool} {sl sl' : Slot} {c' : Counts}
-    (hq : (kindOf k).pool? = some q) (hr : s.objects.resolve (refOf r) (kindOf k) = .ok sl)
-    (hc : ObjectTable.releaseCopy q (refOf r) sl (s.objects.counts q) = .ok (sl', c'))
-    (hks : .slot q r.slot.val ∈ staged ∧ .slot q r.slot.val ∈ changed)
-    (hkc : .counts q ∈ staged ∧ .counts q ∈ changed) :
-    objects.table.ObjectTable.release t ws r k ⦃ x ws' => x = .Ok () ∧
-      Run t ws₀ staged changed T ws'
-        { s with objects := (s.objects.setSlot q r.slot.val sl').setCounts q c' } ⦄ := by
-  obtain ⟨B, hB⟩ := h.repr
-  have hwB := hB.buffer_shaped
-  obtain ⟨q', hq', hN, hsl, -⟩ := resolve_ok hr
-  obtain rfl : q = q' := Option.some.inj (hq.symm.trans hq')
-  rw [refOf_slot_toNat] at hsl
-  obtain ⟨hcaps, hfirst⟩ := state_frame hB
-  have hrel : (tableOf t).release B (refOf r) (kindOf k) = .ok ((B.update (.slot q r.slot.val)
-      (.slot sl')).update (.counts q) (.counts c')) := by
-    have hn : (tableOf t).numberNat q = (refOf r).pool.toNat := by
-      rw [← hN, ObjectTable.numberNat, ObjectTable.numberNat, hfirst]
-    have hcap : (refOf r).slot.toNat < (tableOf t).capacity q := by
-      rw [refOf_slot_toNat, ObjectTable.capacity, ← hcaps]; exact (slot?_eq_some_iff.1 hsl).1
-    have hslot : B.slot? q (refOf r).slot.toNat = some sl := by
-      rw [refOf_slot_toNat, ws_slot?_eq_some, state_find hB (h.held hks.1), item_slot_iff.2 hsl]
-    have hcounts : B.counts? q = some (s.objects.counts q) :=
-      ws_counts?_eq_some.2 (state_find hB (h.held hkc.1))
-    rw [buffer_release_copy hq hn hcap hslot hcounts, hc, refOf_slot_toNat]
-    rfl
-  obtain ⟨⟨x, ws'⟩, hx, hR⟩ := spec_iff.1 (release_spec t ws r k hB.buffer_eq hwB
-    (by rw [WriteSet.Fits, hB.objects_eq]; exact hw))
-  have hW := hR.writes
-  rw [hrel] at hW
-  refine spec_of_eq hx ?_
-  cases x with
-  | Err _ => exact False.elim hW
-  | Ok _ =>
-  have hW' : True ∧ WriteSetRepr ws' _ := hW
-  have hf : Copy.fits (tableOf t) (.slot q r.slot.val) (.slot sl') = true := by
-    rw [← fits_result B, hB.objects_eq]; exact congrArg Option.isSome hsl
-  have hw₁ := wellFormed_update hwB hf
-  have hm {x : Krepi.Spec.Objects.Key} (hx : x ∈ staged) : x ∈ B.keys := by
-    rw [writeSetRepr_keysOf hB.buffer_eq]; exact h.held hx
-  have hr₁ := result_update hwB (hm hks.1) hf
-  have hr₂ := result_update hw₁ (k := .counts q) (c := .counts c')
-    (by rw [keys_update]; exact hm hkc.1) rfl
-  have he : ∀ p i, readEntry t ws' p i = readEntry t ws p i := by
-    intro p i
-    have hcopy : heldCopy ws' (itemKey (.entry p i)) = heldCopy ws (itemKey (.entry p i)) := by
-      cases hc : heldCopy ws (itemKey (.entry p i)) with
-      | some c => exact heldCopy_of_kept (hR.kept q hq) hc (by simp [itemKey])
-      | none => exact heldCopy_eq_none.2 (by rw [hR.keys]; exact heldCopy_eq_none.1 hc)
-    rw [readEntry_eq, readEntry_eq, hR.keys, heldEntry_eq, heldEntry_eq, hcopy]
-  refine ⟨rfl, ⟨_, { tablesRepr_congr hB.toTablesRepr rfl rfl he with
-    buffer_eq := hW'.2
-    buffer_shaped := wellFormed_update hw₁ rfl
-    objects_eq := by rw [hr₂, hr₁, hB.objects_eq]; rfl
-    changes_shaped := state_changes hB.changes_shaped fun x hx => by
-      rw [keys_update, keys_update]; exact hx }⟩, by rw [hR.keys]; exact h.keys,
-    kept_trans h.kept (kept_mono (hR.kept q hq) fun x hx => ?_)⟩
-  rcases List.mem_cons.1 hx with rfl | hx
-  · exact hks.2
-  · rw [List.mem_singleton.1 hx]; exact hkc.2
-
-/-- The release that the code asks of a reference of no pool of the kind is refused. -/
-theorem run_release_refused (h : Run t ws₀ staged changed T ws s) (hw : s.objects.WellFormed)
-    {r : objects.ObjectRef} {k : objects.ObjectKind}
-    (hr : ∀ q, (kindOf k).pool? = some q → s.objects.numberNat q ≠ r.pool.val) :
-    objects.table.ObjectTable.release t ws r k ⦃ x ws' => x = .Err .WrongPool ∧ ws' = ws ⦄ := by
-  obtain ⟨B, hB⟩ := h.repr
-  have hrel : (tableOf t).release B (refOf r) (kindOf k) = .error .wrongPool := by
-    cases hq : (kindOf k).pool? with
-    | none => exact buffer_release_noPool hq
-    | some q =>
-      refine buffer_release_wrongNumber hq ?_
-      rw [refOf_pool_toNat, ObjectTable.numberNat, ← (state_frame hB).2]
-      exact hr q hq
-  obtain ⟨⟨x, ws'⟩, hx, hR⟩ := spec_iff.1 (release_spec t ws r k hB.buffer_eq hB.buffer_shaped
-    (by rw [WriteSet.Fits, hB.objects_eq]; exact hw))
-  have hW := hR.writes
-  rw [hrel] at hW
-  refine spec_of_eq hx ?_
-  cases x with
-  | Ok _ => exact False.elim hW
-  | Err e =>
-    have he : Objects.errorOf e = .wrongPool ∧ ws' = ws := hW
-    exact ⟨by have := he.1; cases e <;> first | rfl | exact absurd this (by decide), he.2⟩
 
 /-! ## The end of a call -/
 

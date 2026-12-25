@@ -3,36 +3,29 @@ module
 public import Krepi.Proofs.Capabilities.Refinement.RemoveSpecLemmas
 public import Krepi.Proofs.Ipc.Refinement.CapsReadsLemmas
 import Mathlib.Util.CountHeartbeats
+import Krepi.Proofs.Capabilities.CapFrameLemmas
 import Krepi.Proofs.Capabilities.CapTableLemmas
+import Krepi.Proofs.Capabilities.CapTreeLemmas
 
 /-!
-# Capabilities: the plan of a deletion
+# IPC: the plan of the deletion of a capability
 
-The functions of `kernel/src/capabilities/removal.rs` that decide a deletion
-before its first write, each with an equation or a triple for every path;
-`deleting`, `source` and `plan` where the reads find the entries of a state.
-
-- `PlanFor` says that a plan stands for the deletion of an entry (`aroundOf`,
-  `countAfter`, `releasedAfter`), with the record of the owner (`OwnerFor`).
-- `plan_spec`: the plan of the deletion of a live entry stands for it, or it
-  is an error, the one with which `State.remove` then fails.
-- `plan_keys`: the keys of such a plan are those of `deletionKeys`.
+The functions of `removal.rs` that decide a deletion before its first write,
+on every path. The deletions that the component reaches release no object
+(`Quiet`): `quiet_order` gives their writes in the order of the code, and
+`plan_for` and `mem_plan_keys` their plan (`PlanFor`) and its keys.
 -/
 
 @[expose] public section
 
-open Aeneas Aeneas.Std Aeneas.Std.WP Result
-open KrepiGen.Ipc
+open Aeneas Aeneas.Std Aeneas.Std.WP Result KrepiGen.Ipc Krepi.Spec.Capabilities
 open capabilities.removal (Deletion Removal)
-open Krepi.Spec.Capabilities
 open Krepi.Statements Krepi.Statements.Ipc Krepi.Statements.Ipc.Caps
-open Krepi.Statements.Ipc.Objects (refOf poolOf kindOf ownerOf slotOf keyOf)
-open Krepi.Proofs.Objects.Refinement
+open Krepi.Statements.Ipc.Objects (refOf poolOf kindOf slotOf keyOf)
 open Krepi.Proofs.Capabilities.CapTableLemmas (live_iff)
 open Krepi.Proofs.Capabilities.RemoveLemmas (At)
-open Krepi.Proofs.Capabilities.Refinement
-open Krepi.Proofs.Capabilities
-open Krepi.Proofs.Ipc.Refinement.ObjectsLemmas
+open Krepi.Proofs.Objects.Refinement Krepi.Proofs.Capabilities.Refinement
+open Krepi.Proofs.Capabilities Krepi.Proofs.Ipc.Refinement.ObjectsLemmas
 
 namespace Krepi.Proofs.Ipc.Refinement.CapsLemmas
 
@@ -47,6 +40,45 @@ variable {st : capabilities.reads.Stored} {ws : objects.WriteSet} {s : State} {p
   (deletion : Checked Deletion) (plan : Checked (Option Removal)) (k : objects.ObjectKind)
   (x y : SlotRead) (c : U64) (other : objects.WriteKey) (r : capabilities.EntryRef)
 
+/-! ## A deletion that releases nothing -/
+
+/-- What the deletion of the filled entry `e` of slot `i` of table `p` takes when it releases no
+object; `refused` keeps the pool number of `nowhere` from that of a pool. -/
+structure Quiet (s : State) (p i : Nat) (e : Entry) : Prop extends At s p i e where
+  links : s.LinksMatch
+  usage : s.UsageCovers
+  quiet : releasedAfter s e = none
+  refused : ∀ q, e.kind.pool? = some q → s.objects.numberNat q ≠ 0
+
+/-- `remove_order` for such a deletion: the credit, which succeeds, the links, the end of the
+move and the entry emptied, and the count. -/
+theorem quiet_order (h : Quiet s p i e) :
+    ∃ s₁, s.credit p = .ok s₁ ∧ s₁.tables = s.tables ∧ Credited s s₁ p ∧
+      s.remove p i = (emptied s p i e s₁).dropCount e := by
+  obtain ⟨s₁, h1⟩ := credit_succeeds h.toAt h.usage
+  obtain ⟨sl, r, hsl, hr, hs₁⟩ := CapFrameLemmas.credit_ok h1
+  have hl : s.live e.lastChild = s.live e.firstChild := by
+    have hf := CapTreeLemmas.linkOk_iff.1 (h.links _ h.mem h.filled)
+    have hn (q : EntryRef) (hq : q.isNone = true ∨ s.live q = true) : s.live q = !q.isNone := by
+      rcases hq with hq | hq
+      · simp only [State.live, hq, Bool.not_true, Bool.false_and]
+      · rw [hq, (live_iff.1 hq).1, Bool.not_false]
+    rw [hn _ hf.lastLive, hn _ hf.firstLive, hf.ends]
+  refine ⟨s₁, h1, by rw [hs₁], ⟨⟨sl, r, hsl, hr, by rw [hs₁]⟩, by rw [hs₁]⟩, ?_⟩
+  have h2 : s.remove p i = (RemoveLemmas.delState s p i e).credit p >>= (·.dropCount e) := by
+    unfold State.remove
+    rw [h.entry]
+    simp only [h.filled, Bool.not_true, Bool.false_eq_true, ↓reduceIte]
+    rfl
+  have h4 : RemoveLemmas.delState s p i e = emptied s p i e s := by
+    unfold RemoveLemmas.delState emptied; rw [remove_rmState h.toAt hl]
+  have h5 := emptied_with s p i e s (s.objects.setSlot .process p { sl with record := r }) s.counts
+  obtain ⟨h6, h7⟩ := emptied_frame s p i e s
+  rw [h2, h4, State.credit, State.withRecord, h6, hsl, hs₁, h5]
+  simp only [hr]
+  rw [← h7]
+  rfl
+
 /-! ## The object of the entry and its owner -/
 
 /-- `removal::NOWHERE`: a reference of no pool. -/
@@ -55,8 +87,7 @@ def nowhere : objects.ObjectRef := ⟨0#u64, 0#u32, 0#u64⟩
 theorem nowhere_eq : capabilities.removal.NOWHERE = nowhere := by
   unfold capabilities.removal.NOWHERE; rfl
 
-/-- The count of an object of kind `k` after a deletion: one less, 0 for the
-count 0, and none for a reply and for an object that is not live. -/
+/-- The count of a live object of kind `k` after a deletion; a reply has none. -/
 def countLeft : Option U64 :=
   match k, x with
   | .Reply, _ => none
@@ -73,8 +104,7 @@ theorem count_after_eq : capabilities.removal.count_after k x c = ok (countLeft 
       rw [ite_eq_right h, hi, bind_ok, eq_scalarOf (show i.val = c.val - 1 by scalar_tac)]
   cases k <;> cases x <;> first | rfl | exact hc
 
-/-- The item of the release of an object of kind `k` whose count is then
-`n`: that of an endpoint or a notification at the count 0. -/
+/-- What the release of an object of kind `k` whose count is then `n` credits. -/
 def itemLeft (n : Option U64) : Option objects.QuotaItem :=
   if n = some 0#u64 then itemIn k else none
 
@@ -111,8 +141,7 @@ def recordKey : objects.ObjectOwner → objects.WriteKey
   | .Kernel => .Kernel
   | .Process r => .Slot .Process r.slot
 
-/-- The key of the record of the owner of a live object, for a process with
-the error of `y`, the result of its reference. -/
+/-- The key of the record of the owner of a live object; `y` is the read of an owning process. -/
 def ownerKeyIn : Checked objects.WriteKey :=
   match ownerSeen x, y with
   | none, _ => .Err .StaleReference
@@ -142,8 +171,7 @@ def sourceIn (s : State) (d : Deletion) (E : capabilities.Entry) : capabilities.
         else s.liveOr (s.entryOf (entryRefOf d.ancestor)).moving) = entryRefOf d.reference
   then d.ancestor else capabilities.EntryRef.NONE
 
-/-- The plan of the deletion `d` of the entry `E` with the key `o` of the
-record that a release credits. -/
+/-- The plan of the deletion `d` of the entry `E`; a release credits the record of `o`. -/
 def removalIn (s : State) (d : Deletion) (E : capabilities.Entry) (x : SlotRead) (c : U64)
     (o : objects.WriteKey) : Removal :=
   { reference := d.reference, previous := liveRef s E.previous, next := liveRef s E.next,
@@ -209,24 +237,16 @@ def aroundIn (n : Removal) : Around :=
   ⟨entryRefOf n.previous, entryRefOf n.next, entryRefOf n.first, entryRefOf n.last,
     entryRefOf n.ancestor, entryRefOf n.source⟩
 
-/-- `o` is the key of the record of the owner of the object that a deletion
-releases, a live process or the kernel domain, or, without a release, that of
-the process of the table of `t`. -/
-def OwnerFor (s : State) (e : Entry) (t : capabilities.EntryRef) (o : objects.WriteKey) :
-    Option objects.QuotaItem → Prop
-  | none => o = tableKey t
-  | some item => ∃ q sl w, Releases s e (quotaItemOf item) q sl (ownerOf w) ∧ o = recordKey w ∧
-      ∀ r, ownerOf w = .process r → ∃ v, s.objects.resolve r .process = .ok v
-
-/-- The plan `n` stands for the deletion of the entry `e` of slot `i` of table `p` in `s`. -/
+/-- The plan `n` stands for the deletion of the entry `e` of slot `i` of table `p` in `s`, which
+releases nothing. -/
 structure PlanFor (s : State) (p i : Nat) (e : Entry) (n : Removal) : Prop where
   reference : entryRefOf n.reference = e.ref p i
   around : aroundOf s (e.ref p i) e = aroundIn n
   kind : kindOf n.kind = e.kind
   object : refOf n.object = e.object
   count : n.count.map (·.val) = countAfter s e
-  release : n.release.map quotaItemOf = releasedAfter s e
-  owner : OwnerFor s e n.reference n.owner n.release
+  release : n.release = none
+  owner : n.owner = tableKey n.reference
 
 variable {x y c}
 
@@ -255,89 +275,32 @@ theorem countLeft_val (hv : EntryVal E e)
        cases R <;> first
          | exact hx.elim | rfl | exact congrArg some (h1.trans (congrArg (· - 1) hc)))
 
-theorem itemLeft_val (hv : EntryVal E e) {n : Option U64} (hn : n.map (·.val) = countAfter s e) :
-    (itemLeft E.kind n).map quotaItemOf = releasedAfter s e := by
-  unfold itemLeft releasedAfter
-  rw [← hn, ← hv.kind]
-  cases n with
-  | none => simp only [reduceCtorEq, ↓reduceIte, Option.map_none]
-  | some n =>
-    have h0 : n = 0#u64 ↔ n.val = 0 := ⟨fun h => h ▸ rfl, fun h => UScalar.eq_of_val_eq h⟩
-    simp only [Option.map_some, Option.some.injEq, h0]
-    by_cases h : n.val = 0 <;> simp only [h, ↓reduceIte, Option.map_none]
-    cases E.kind <;> rfl
+theorem itemLeft_none (hv : EntryVal E e) {n : Option U64} (hn : n.map (·.val) = countAfter s e)
+    (hq : releasedAfter s e = none) : itemLeft E.kind n = none := by
+  refine ite_eq_right_iff.2 fun h => ?_
+  subst h
+  rw [releasedAfter, show countAfter s e = some 0 from hn.symm, ite_eq_left rfl, ← hv.kind] at hq
+  cases hk : E.kind <;> rw [hk] at hq <;> first | rfl | cases hq
 
-/-- The plan of the deletion `d` of the live entry `e` of slot `i` of table
-`p`, given what the call has read of its object, `x`, of the process that owns
-the object, `y`, and of the count of the object, `c`. -/
-theorem plan_spec (hU : Usize64) (h : Reads st ws s) (hR : Removable s p i e) (hv : EntryVal E e)
+/-- The plan of a deletion that releases nothing, given what the call has read of the object of
+the entry, `x`, and of its count, `c`. -/
+theorem plan_for (hQ : Quiet s p i e) (hv : EntryVal E e)
     (hr : entryRefOf d.reference = e.ref p i) (ha : entryRefOf d.ancestor = s.nearest e.path)
     (hx : Agrees (slotOf · = ·) Objects.errorOf x
       (s.objects.resolve (refOf E.object) (objectKind (kindOf E.kind))))
-    (hy : Agrees (slotOf · = ·) Objects.errorOf y
-      (s.objects.resolve (refOf (holderIn x)) .process))
     (hc : c.val = s.countAt (poolOf (poolIn E.kind)) E.object.slot.val) :
-    capabilities.removal.plan st ws (.Ok d) E x y c ⦃ r =>
-      Agrees (fun o _ => ∃ n, o = some n ∧ PlanFor s p i e n) errorOf r (s.remove p i) ⦄ := by
+    ∃ n, planIn s (.Ok d) E x y c = .Ok (some n) ∧ PlanFor s p i e n := by
   have hn := countLeft_val hv hx hc
-  have hi := itemLeft_val hv hn
-  have hP (o : objects.WriteKey)
-      (ho : OwnerFor s e d.reference o (itemLeft E.kind (countLeft E.kind x c))) :
-      ∃ n, some (removalIn s d E x c o) = some n ∧ PlanFor s p i e n :=
-    ⟨_, rfl, hr, by
-      simp only [aroundOf, aroundIn, removalIn, entryRefOf_liveRef, sourceIn_val hv ha, hr, ha,
-        hv.previous, hv.next, hv.first_child, hv.last_child], hv.kind, hv.object, hn, hi, ho⟩
-  refine spec_of_eq (plan_eq _ _ _ _ hU h) ?_
-  rw [planIn, hr, (live_iff.mp hR.toAt.live).1]
-  simp only [Bool.false_eq_true, ↓reduceIte]
-  generalize itemLeft E.kind (countLeft E.kind x c) = l at hP hi ⊢
-  cases l with
-  | none =>
-    rcases remove_result hR with ⟨u, hu, -⟩ | ⟨item, q, sl, r, b, h', -⟩
-    · rw [hu]; exact hP _ rfl
-    · cases hi.trans h'.after.2
-  | some item =>
-    obtain ⟨q, sl, w, hw⟩ := releases_of hi.symm
-    have hk : objectKind e.kind = e.kind := by rw [hw.kind]; cases q <;> rfl
-    rw [hv.object, hv.kind, hk, hw.object] at hx
-    cases x with
-    | Err a => exact hx.elim
-    | Ok a =>
-      have ho := hw.owner
-      rw [← show slotOf a = sl from hx, owner?_slotOf, Option.map_eq_some_iff] at ho
-      obtain ⟨o, ho, rfl⟩ := ho
-      have hs : ownerSeen (.Ok a) = some o := ho
-      have hk (h' : ∀ r, ownerOf o = .process r → ∃ v, s.objects.resolve r .process = .ok v) :
-          Agrees (fun o _ => ∃ n, o = some n ∧ PlanFor s p i e n) errorOf
-            (.Ok (some (removalIn s d E (.Ok a) c (recordKey o)))) (s.remove p i) := by
-        rcases remove_result hR with ⟨u, hu, -⟩ | ⟨item', q', sl', r, b, h1, h2, -⟩
-        · rw [hu]; exact hP _ ⟨q, sl, o, hw, rfl, h'⟩
-        · cases h1.object.symm.trans hw.object
-          obtain ⟨v, hv⟩ := h' r (Option.some.inj (hw.owner.symm.trans h1.owner))
-          cases hv.symm.trans h2
-      simp only [Option.isSome_some, ↓reduceIte, ownerKeyIn, hs]
-      simp only [holderIn, hs] at hy
-      cases o with
-      | Kernel => exact hk nofun
-      | Process r =>
-        cases hz : s.objects.resolve (refOf r) .process with
-        | ok v =>
-          rw [hz] at hy
-          cases y with
-          | Err b => exact hy.elim
-          | Ok b => exact hk fun r' h' => ⟨v, by cases h'; exact hz⟩
-        | error b =>
-          rw [hz] at hy
-          obtain ⟨s₁, -, -, hs₁, hd⟩ := remove_order hR
-          rw [hd, drop_dead (credited_emptied hs₁ i e) hw hz]
-          cases y with
-          | Ok b => exact hy.elim
-          | Err b => exact (errorOf_ofObject b).trans (congrArg _ hy)
+  have hl := itemLeft_none hv hn hQ.quiet
+  refine ⟨removalIn s d E x c (tableKey d.reference), ?_, hr, ?_, hv.kind, hv.object, hn, hl, rfl⟩
+  · simp only [planIn, hr, (live_iff.mp hQ.live).1, hl, Option.isSome_none, Bool.false_eq_true,
+      ↓reduceIte, mapOk]
+  · simp only [aroundOf, aroundIn, removalIn, entryRefOf_liveRef, sourceIn_val hv ha, hr, ha,
+      hv.previous, hv.next, hv.first_child, hv.last_child]
 
 /-! ## The keys -/
 
-/-- The key of the entry that `r` names, that of the process slot of the table
-of `t` for none. -/
+/-- The key of the entry that `r` names; for none, that of the process slot of the table of `t`. -/
 def keyOrTable (t r : capabilities.EntryRef) : objects.WriteKey :=
   if (entryRefOf r).isNone then tableKey t else entryKey r
 
@@ -360,49 +323,27 @@ def planKeys : List objects.WriteKey :=
     cases n.release <;> simp only [bind_ok, spec_ok] <;> rfl
   · rw [spec_ok, Array.repeat_val]; rfl
 
-theorem pool_of_kind {q : Krepi.Spec.Objects.Pool} (h : (kindOf k).pool? = some q) :
-    poolOf (poolIn k) = q := by
-  cases k <;> cases h <;> rfl
-
-/-- The keys of a plan, in their order, are those of the deletion. -/
-theorem plan_keys (h : PlanFor s p i e n) (hA : At s p i e) :
-    (planKeys (.Ok (some n)) other).map keyOf = (deletionKeys s p i e).map itemKey := by
+/-- The keys of a plan are those of the write set of the deletion. -/
+theorem mem_plan_keys (h : PlanFor s p i e n) (hQ : Quiet s p i e) (k : Krepi.Spec.Objects.Key) :
+    k ∈ (planKeys (.Ok (some n)) other).map keyOf ↔ k ∈ (s.removeKeys p i).map itemKey := by
   have hT : keyOf (tableKey n.reference) = itemKey (.record p) := by
-    rw [keyOf_tableKey, h.reference, hA.names.1]
+    rw [keyOf_tableKey, h.reference, hQ.names.1]
   have hE : keyOf (entryKey n.reference) = itemKey (.entry p i) := by
-    rw [keyOf_entryKey, h.reference, EntryRef.key, hA.names.1, hA.names.2]
+    rw [keyOf_entryKey, h.reference, EntryRef.key, hQ.names.1, hQ.names.2]
   have hO (r : capabilities.EntryRef) :
       keyOf (keyOrTable n.reference r) = itemKey (keyOr p (entryRefOf r)) := by
     rw [keyOrTable, keyOr, apply_ite keyOf, apply_ite itemKey, hT, keyOf_entryKey]
   have hS : keyOf (.Slot (poolIn n.kind) n.object.slot) =
       itemKey (.object ((objectKind e.kind).pool?.getD .process) e.object.slot.toNat) := by
     rw [← h.kind, ← h.object, refOf_slot_toNat]; cases n.kind <;> rfl
-  have hR : [keyOf (if n.release.isSome then .Counts (poolIn n.kind) else tableKey n.reference),
-      keyOf n.owner] = (if s.releaseKeys e = [] then [Key.record p, .record p]
-        else s.releaseKeys e).map itemKey := by
-    obtain ⟨hr, ho⟩ := And.intro h.release h.owner
-    generalize n.release = l at hr ho ⊢
-    cases l with
-    | none =>
-      rw [releaseKeys_nil hr.symm, ite_eq_left rfl, show n.owner = _ from ho]
-      simp only [Option.isSome_none, Bool.false_eq_true, ↓reduceIte, hT, List.map]
-    | some item =>
-      obtain ⟨q, sl, w, hw, ho, -⟩ := ho
-      have hk : keyOf (recordKey w) = itemKey (ownerKey (ownerOf w)) := by
-        cases w <;>
-          first | rfl | exact congrArg (Krepi.Spec.Objects.Key.slot _) (refOf_slot_toNat _).symm
-      rw [hw.keys, ite_eq_right (List.cons_ne_nil _ _), ho,
-        ← pool_of_kind n.kind (q := q) (by rw [h.kind]; exact hw.pool)]
-      simp only [Option.isSome_some, ↓reduceIte, hk, List.map_cons, List.map_nil]; rfl
-  unfold planKeys deletionKeys
-  rw [h.around, List.map_append, ← hR]
-  simp only [List.map, hT, hE, hO, hS, aroundIn, List.cons_append, List.nil_append]
-
-/-- The keys of a plan are those of the write set of the deletion. -/
-theorem mem_plan_keys (h : PlanFor s p i e n) (hA : At s p i e) (k : Krepi.Spec.Objects.Key) :
-    k ∈ (planKeys (.Ok (some n)) other).map keyOf ↔ k ∈ (s.removeKeys p i).map itemKey := by
-  rw [plan_keys _ h hA]
-  simp only [List.mem_map, mem_removeKeys hA]
+  have hK : (planKeys (.Ok (some n)) other).map keyOf = (deletionKeys s p i e).map itemKey := by
+    unfold planKeys deletionKeys
+    rw [h.around]
+    simp only [h.release, h.owner, releaseKeys_nil hQ.quiet, Option.isSome_none,
+      Bool.false_eq_true, ↓reduceIte, List.map, hT, hE, hO, hS, aroundIn, List.cons_append,
+      List.nil_append]
+  rw [hK]
+  simp only [List.mem_map, mem_removeKeys hQ.toAt]
 
 /-! ## What the writes of a deletion take -/
 

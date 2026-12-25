@@ -5,25 +5,18 @@ import Mathlib.Util.CountHeartbeats
 import Krepi.Proofs.Capabilities.CapTableLemmas
 
 /-!
-# Capabilities: the writes on the copies
+# IPC: the writes on the copies of the capabilities
 
 The functions of `placing.rs` that each make one write on a copy of the
-buffer. Each has an equation on every path, `link_eq`, `write_eq`,
-`restate_eq`, `remark_eq`, `charge_eq` and `credit_eq`, whose value is that of
-a definition over two:
-
-- `onEntry`, the copy of an entry changed, and `onLive`, the same with
-  nothing to do for a reference that is none;
-- `onRecord`, a quota entry on the record that a copy holds: the record
-  replaced, or its error with the buffer as it was.
-
-Without the copy, both give `InvalidState` and leave the buffer.
-
-`run_link`, `run_write`, `run_restate`, `run_remark` give the state after the
-write of a run, and `run_charge`, `run_credit` and `run_credit_kernel` relate
-the end of a quota entry to that of the specification (`Ends`).
-
-`all_staged_eq` gives the first error of the stages of a call.
+buffer. Their equations (`link_eq`, `write_eq`, `restate_eq`, `charge_eq`,
+`credit_eq`) hold on every path; the value is that of a definition over
+`onEntry`, the copy of an entry changed, `onLive`, the same with nothing to do
+for a reference that is none, or `onRecord`, a quota entry on the record that
+a copy holds. Without the copy, each gives `InvalidState` and leaves the
+buffer. `run_link`, `run_write` and `run_restate` give the state after the
+write of a run; `run_charge` and `run_credit` relate the end of a quota entry
+to that of the specification (`Ends`). `all_staged_eq` gives the first error of
+the stages of a call.
 -/
 
 @[expose] public section
@@ -295,22 +288,6 @@ theorem run_slotRecord (h : Run t ws₀ staged changed T ws s) {p : U32}
     exact ends_recorded (hq _) fun r' =>
       run_putSlot (q := .Process) h hk (congrArg Option.isSome hs) ⟨_, _, r'⟩
 
-/-- A quota entry on the staged record of the kernel domain. -/
-theorem run_kernelRecord (h : Run t ws₀ staged changed T ws s)
-    (hk : .kernel ∈ staged ∧ .kernel ∈ changed)
-    (hq : ∀ r, Writes (recordOf · = ·) (fun _ _ => True) (Objects.errorOf · = ·) r (q r).1 (q r).2
-      ((g (recordOf r)).map (·, ()))) :
-    Ends t ws₀ staged changed T ws (onRecord ws .Kernel q) (match g s.objects.kernel with
-      | .ok R => .ok { s with objects := { s.objects with kernel := R } }
-      | .error x => .error (.ofObject x)) := by
-  obtain ⟨c, hc⟩ := Option.isSome_iff_exists.1 (heldCopy_isSome.2 (h.held hk.1))
-  have hc' : heldCopy ws (keyOf .Kernel) = some c := hc
-  have hi : Copy.record s.objects.kernel = copyOf c := run_item h hc
-  rw [onRecord, hc']
-  cases c <;> simp only [copyOf, reduceCtorEq, Copy.record.injEq] at hi
-  rw [hi]
-  exact ends_recorded (hq _) fun r' => run_putKernel h hk r'
-
 end Quota
 
 theorem run_charge (h : Run t ws₀ staged changed T ws s) {p : U32}
@@ -324,15 +301,6 @@ theorem run_credit (h : Run t ws₀ staged changed T ws s) {p : U32} (item : obj
     Ends t ws₀ staged changed T ws (writeCredit ws (.Slot .Process p) item)
       (s.withRecord p.val (·.credit (quotaItemOf item) 1 .ordinary)) :=
   run_slotRecord h hk fun r => (eq_ok_valueOf (credit_spec r item 1#u64 .Ordinary)).2
-
-theorem run_credit_kernel (h : Run t ws₀ staged changed T ws s) (item : objects.QuotaItem)
-    (hk : .kernel ∈ staged ∧ .kernel ∈ changed) :
-    Ends t ws₀ staged changed T ws (writeCredit ws .Kernel item)
-      (match s.objects.kernel.credit (quotaItemOf item) 1 .ordinary with
-      | .ok R => .ok { s with objects := { s.objects with kernel := R } }
-      | .error x => .error (.ofObject x)) :=
-  run_kernelRecord (g := (·.credit (quotaItemOf item) 1 .ordinary)) h hk fun r =>
-    (eq_ok_valueOf (credit_spec r item 1#u64 .Ordinary)).2
 
 /-! ## The stages of a call -/
 

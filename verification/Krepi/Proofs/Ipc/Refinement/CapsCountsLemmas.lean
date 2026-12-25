@@ -4,18 +4,22 @@ public import Krepi.Statements.Ipc.CapabilitiesRepresentation
 public import Krepi.Proofs.Ipc.Refinement.CapsWordsLemmas
 public import Krepi.Proofs.Ipc.Refinement.ObjectsLemmas
 import Mathlib.Util.CountHeartbeats
+import Krepi.Proofs.Ipc.Refinement.ObjectsStoreLemmas
 import Krepi.Proofs.Objects.TableLemmas
 import Krepi.Proofs.Objects.WriteSetLemmas
 
 /-!
-# Capabilities: the counts of capabilities and the building of the tables
+# IPC: the counts of capabilities
 
-- The changed counts: `current_eq` and `change_eq`, and what a change leaves
-  (`changesIn_withCount`, `readCount_withCount`, `changesShaped_withCount`).
-- The query of a count: `counted_spec`, `found_eq` and `tables_count_spec`,
-  which proves `TablesCount`.
-- The building: `new_spec`, the relations of the starting state, and
-  `tables_new_spec`, which proves `TablesNew`.
+- The changed counts of a write set: `current_eq` and `change_eq`, and what a
+  change leaves (`changesIn_withCount`, `readCount_withCount`,
+  `changesShaped_withCount`).
+- Their write into the table: `counts_write_spec` and
+  `tables_write_counts_spec` for any changed counts, by `CountsWritten`;
+  `write_counts_reads`, that the table then holds the counts that the write
+  entries read before; and `write_counts_none`, without a changed count.
+- At rest, the two relations of the tables are one (`stateRepr_of_stored`,
+  `stored_of_empty`).
 -/
 
 @[expose] public section
@@ -24,7 +28,7 @@ open Aeneas Aeneas.Std Aeneas.Std.WP Result
 open KrepiGen.Ipc Krepi.Spec.Capabilities
 open Krepi.Spec.Objects (Pool ObjectTable)
 open Krepi.Statements Krepi.Statements.Ipc Krepi.Statements.Ipc.Caps
-open Krepi.Statements.Ipc.Objects (refOf kindOf poolOf capsOf tableOf)
+open Krepi.Statements.Ipc.Objects (refOf kindOf poolOf capsOf tableOf InPlace)
 open Krepi.Proofs.Objects.Refinement
 open Krepi.Proofs.Ipc.Refinement.ObjectsLemmas
 
@@ -334,7 +338,175 @@ theorem changesShaped_withCount {T : capabilities.Tables} {B : Krepi.Spec.Object
 
 end Change
 
-/-! ## The building of the tables -/
+/-! ## The counts written to the table -/
+
+/-- The slots of pool `q` that a table holds. -/
+abbrev poolLength (t : objects.ObjectTable) (q : Pool) : Nat :=
+  ((tableOf t).pools.get q).slots.length
+
+theorem countIn_isSome (t : objects.ObjectTable) (p : objects.Pool) (i : Nat) :
+    (countIn t p i).isSome = decide (i < poolLength t (poolOf p)) := by
+  have hs {α : Type} (l : List α) : l[i]?.isSome = decide (i < l.length) := by
+    by_cases h : i < l.length
+    · rw [List.getElem?_eq_getElem h, decide_eq_true h]; rfl
+    · rw [List.getElem?_eq_none (Nat.le_of_not_lt h), decide_eq_false h]; rfl
+  cases p
+  case DeviceDirectory =>
+    by_cases h : i = 0 <;>
+      simp [countIn, poolLength, tableOf, poolOf, Krepi.Spec.Objects.PerPool.get, h]
+  all_goals
+    simp only [countIn, poolLength, tableOf, poolOf, Krepi.Spec.Objects.PerPool.get,
+      Option.isSome_map, List.length_map, hs]
+
+theorem storedCount_beyond (t : objects.ObjectTable) {q : Pool} {i : Nat}
+    (h : ¬ i < poolLength t q) : storedCount t q i = 0 := by
+  obtain ⟨p, rfl⟩ : ∃ p, poolOf p = q := by
+    cases q
+    exacts [⟨.Process, rfl⟩, ⟨.Thread, rfl⟩, ⟨.Endpoint, rfl⟩, ⟨.Notification, rfl⟩,
+      ⟨.DeviceDirectory, rfl⟩, ⟨.DeviceGrant, rfl⟩]
+  have hn : countIn t p i = none := by
+    rw [← Option.not_isSome_iff_eq_none, countIn_isSome, decide_eq_true_iff]; exact h
+  rw [← countIn_elim, hn]; rfl
+
+/-- The table `t'` is `t` with the changed counts `l` written, each to its slot, in their order; a
+change of a slot that `t` does not hold writes nothing. -/
+structure CountsWritten (t : objects.ObjectTable) (l : List capabilities.Change)
+    (t' : objects.ObjectTable) : Prop where
+  table : tableOf t' = tableOf t
+  capacities : t'.capacities = t.capacities
+  entries : t'.capability_tables = t.capability_tables
+  count : ∀ q i, storedCount t' q i = if i < poolLength t q then
+    (l.reverse.find? (isChange q i)).elim (storedCount t q i) (·.count.val) else 0
+  same : l = [] → t' = t
+
+theorem countsWritten_nil (t : objects.ObjectTable) : CountsWritten t [] t where
+  table := rfl
+  capacities := rfl
+  entries := rfl
+  count q i := by
+    split
+    · rfl
+    · exact storedCount_beyond t ‹_›
+  same _ := rfl
+
+/-- One more count written, as `ObjectTable::set_capability_count` does. -/
+theorem countsWritten_snoc {t t₁ t₂ : objects.ObjectTable} {l : List capabilities.Change}
+    {c : capabilities.Change} (h : CountsWritten t l t₁) (h1 : tableOf t₂ = tableOf t₁)
+    (h2 : t₂.capacities = t₁.capacities) (h3 : t₂.capability_tables = t₁.capability_tables)
+    (h4 : ∀ q i, storedCount t₂ q i =
+      if q = poolOf c.pool ∧ i = c.slot.val ∧ (countIn t₁ c.pool c.slot.val).isSome then c.count.val
+      else storedCount t₁ q i) : CountsWritten t (l ++ [c]) t₂ where
+  table := h1.trans h.table
+  capacities := h2.trans h.capacities
+  entries := h3.trans h.entries
+  same hn := absurd hn (by simp)
+  count q i := by
+    have hl : poolLength t₁ (poolOf c.pool) = poolLength t (poolOf c.pool) := by
+      rw [poolLength, h.table]
+    rw [h4, countIn_isSome, hl, h.count, List.reverse_append, List.reverse_singleton,
+      List.singleton_append, List.find?_cons]
+    by_cases hc : isChange q i c = true
+    · obtain ⟨rfl, rfl⟩ : poolOf c.pool = q ∧ c.slot.val = i := by
+        simpa only [isChange, Bool.and_eq_true, beq_iff_eq] using hc
+      simp only [hc, true_and, decide_eq_true_iff, Option.elim_some]
+      split <;> rfl
+    · have hn : ¬ (q = poolOf c.pool ∧ i = c.slot.val ∧
+          decide (c.slot.val < poolLength t (poolOf c.pool)) = true) := fun h' => hc (by
+        rw [isChange, h'.1, h'.2.1, beq_self_eq_true, beq_self_eq_true]; rfl)
+      simp only [hn, hc, ↓reduceIte]
+
+/-- `write`: every changed count to its slot of the table, in their order. The loop takes the
+fields of the table one by one and gives them back as a table of their own. -/
+theorem counts_write_spec (C : capabilities.Changes) (t : objects.ObjectTable) :
+    capabilities.counts.write C t ⦃ t' back =>
+      CountsWritten t (changesIn C) t' ∧ InPlace t back ⦄ := by
+  have hl := changesIn_length C
+  suffices h : capabilities.counts.write_loop (fun a b c d e f => (a, b, c, d, e, f)) C
+      t.capacities t.first t.processes t.threads t.endpoints t.notifications t.device_grants
+      t.capability_tables t.directory t.counts t.kernel 0#usize ⦃ r =>
+        ∃ t', CountsWritten t (changesIn C) t' ∧ r = (t'.capacities, t'.first, t'.processes,
+          t'.threads, t'.endpoints, t'.notifications, t'.device_grants, t'.capability_tables,
+          t'.directory, t'.counts, t'.kernel, fun a b c d e f => (a, b, c, d, e, f)) ⦄ by
+    obtain ⟨_, hr, t', hw, rfl⟩ := spec_iff.1 h
+    unfold capabilities.counts.write
+    rw [hr, bind_ok]
+    exact spec_of_eq rfl ⟨hw, fun _ => rfl⟩
+  unfold capabilities.counts.write_loop
+  apply loop.spec_decr_nat (measure := fun x => 64 - x.2.2.2.2.2.2.2.2.2.2.2.2.val)
+    (inv := fun x => ∃ (t₁ : objects.ObjectTable) (n : Usize), n.val ≤ (changesIn C).length ∧
+      CountsWritten t ((changesIn C).take n.val) t₁ ∧ x = (fun a b c d e f => (a, b, c, d, e, f),
+        t₁.capacities, t₁.first, t₁.processes, t₁.threads, t₁.endpoints, t₁.notifications,
+        t₁.device_grants, t₁.capability_tables, t₁.directory, t₁.counts, t₁.kernel, n))
+  · rintro _ ⟨t₁, n, hn, h, rfl⟩
+    dsimp only
+    unfold capabilities.counts.write_loop.body
+    rw [write_set_capacity_eq]
+    by_cases hi : n.val < (changesIn C).length
+    · obtain ⟨h1, h2, hx⟩ := counts_index (List.getElem?_eq_getElem hi)
+      obtain ⟨⟨t₂, b⟩, ht, hb, h3, h4, h5, h6⟩ := spec_iff.1 (set_capability_count_spec t₁
+        (changesIn C)[n.val].pool (changesIn C)[n.val].slot (changesIn C)[n.val].count)
+      replace hb : ∀ t', b t' = _ := hb
+      have hv := (counts_next (x := n) h2).2
+      rw [ite_eq_left (show n < C.len from h1), ite_eq_left (show n < 64#usize from h2), hx,
+        bind_ok, ht, bind_ok]
+      simp only [uncurry_apply_pair, (counts_next (x := n) h2).1, bind_ok, spec_ok, hb]
+      refine ⟨⟨t₂, _, by rw [hv]; exact hi, ?_, rfl⟩, by rw [hv]; omega⟩
+      rw [hv, List.take_succ_eq_append_getElem hi]
+      exact countsWritten_snoc h h3 h4 h5 h6
+    · rw [List.take_of_length_le (Nat.le_of_not_lt hi)] at h
+      by_cases h1 : n < C.len
+      · rw [ite_eq_left h1, ite_eq_right (show ¬ n < 64#usize by scalar_tac)]
+        exact (spec_ok _).2 ⟨t₁, h, rfl⟩
+      · rw [ite_eq_right h1]
+        exact (spec_ok _).2 ⟨t₁, h, rfl⟩
+  · exact ⟨t, 0#usize, Nat.zero_le _, countsWritten_nil t, rfl⟩
+
+/-- `Tables::write_counts`: the changed counts written, and none left. -/
+theorem tables_write_counts_spec (T : capabilities.Tables) (t : objects.ObjectTable) :
+    capabilities.Tables.write_counts T t ⦃ T' t' back =>
+      T' = { T with changes := { T.changes with len := 0#usize } } ∧
+        CountsWritten t (changesOf T) t' ∧ InPlace t back ⦄ := by
+  obtain ⟨⟨t₁, b⟩, h, hw, hb⟩ := spec_iff.1 (counts_write_spec T.changes t)
+  replace hb : ∀ t', b t' = _ := hb
+  unfold capabilities.Tables.write_counts
+  rw [h, bind_ok]
+  refine spec_of_eq rfl ⟨rfl, hw, fun t' => ?_⟩
+  simp only [hb]
+
+/-- Without a changed count, `write_counts` leaves the tables as they are. -/
+theorem write_counts_none {T : capabilities.Tables} (t : objects.ObjectTable)
+    (h : T.changes.len.val = 0) : capabilities.Tables.write_counts T t ⦃ T' t' back =>
+      T' = T ∧ t' = t ∧ InPlace t back ⦄ := by
+  obtain ⟨⟨T', t', b⟩, he, rfl, hw, hb⟩ := spec_iff.1 (tables_write_counts_spec T t)
+  refine spec_of_eq he ⟨?_, hw.same (by rw [changesOf, h]; rfl), hb⟩
+  rw [← show T.changes.len = 0#usize from UScalar.eq_of_val_eq h]
+
+/-- The counts of the table after `write_counts` are those that a write entry read before. -/
+theorem write_counts_reads {T : capabilities.Tables} {t t' : objects.ObjectTable}
+    {B : Krepi.Spec.Objects.WriteSet} (h : CountsWritten t (changesOf T) t')
+    (hs : ChangesShaped T B) (q : Pool) (i : Nat) :
+    storedCount t' q i = if i < poolLength t q then readCount T t q i else 0 := by
+  have hu : ∀ c ∈ changesIn T.changes, ∀ d ∈ changesIn T.changes, isChange q i c = true →
+      isChange q i d = true → c = d := fun c hc d hd h1 h2 => by
+    simp only [isChange, Bool.and_eq_true, beq_iff_eq] at h1 h2
+    exact List.inj_on_of_nodup_map hs.2.1 hc hd (by rw [h1.1, h1.2, h2.1, h2.2])
+  have hf : (changesIn T.changes).reverse.find? (isChange q i) =
+      (changesIn T.changes).find? (isChange q i) := by
+    cases hf : (changesIn T.changes).find? (isChange q i) with
+    | none =>
+      rw [List.find?_eq_none] at hf ⊢
+      exact fun x hx => hf x (List.mem_reverse.1 hx)
+    | some c =>
+      have hc := List.mem_of_find?_eq_some hf
+      cases hg : (changesIn T.changes).reverse.find? (isChange q i) with
+      | none =>
+        exact absurd (List.find?_some hf) (List.find?_eq_none.1 hg c (List.mem_reverse.2 hc))
+      | some d => exact congrArg some (hu d (List.mem_reverse.1 (List.mem_of_find?_eq_some hg)) c hc
+          (List.find?_some hg) (List.find?_some hf))
+  rw [h.count, readCount_eq, ← hf]
+  rfl
+
+/-! ## The relations at rest -/
 
 /-- With an empty buffer and no changed count, tables that stand for a state as
 the last write-back left it stand for it as the write entries read it. -/
@@ -350,5 +522,24 @@ theorem stateRepr_of_stored {T : capabilities.Tables} {t : objects.ObjectTable} 
     changes_shaped := by
       rw [ChangesShaped, changesOf, hc]
       exact ⟨Nat.zero_le _, List.nodup_nil, fun _ hk => absurd hk List.not_mem_nil⟩ }
+
+/-- Beside an empty buffer there is no changed count. -/
+theorem changes_of_empty {T : capabilities.Tables} (h : ChangesShaped T .empty) :
+    T.changes.len.val = 0 := by
+  have hl := changesIn_length T.changes
+  have hn : changesIn T.changes = [] := List.eq_nil_iff_forall_not_mem.2 fun c hc =>
+    List.not_mem_nil (h.2.2 _ (List.mem_map_of_mem hc))
+  rw [hn, List.length_nil] at hl
+  omega
+
+/-- The converse: what stands for a state beside an empty buffer stands for it alone. -/
+theorem stored_of_empty {T : capabilities.Tables} {t : objects.ObjectTable} {s : State}
+    {ws : objects.WriteSet} (h : StateRepr T t ws .empty s) : Stored T t s := by
+  have hi : itemsOf ws = [] := List.map_eq_nil_iff.1 h.buffer_eq.2.symm
+  have hc := changes_of_empty h.changes_shaped
+  exact { h with
+    entry_eq := fun p i => by have := h.entry_eq p i; rwa [readEntry, hi] at this
+    count_eq := fun q i => by have := h.count_eq q i; rwa [readCount, changesOf, hc] at this
+    objects_eq := (Krepi.Proofs.Objects.result_empty _).symm.trans h.objects_eq }
 
 end Krepi.Proofs.Ipc.Refinement.CapsLemmas

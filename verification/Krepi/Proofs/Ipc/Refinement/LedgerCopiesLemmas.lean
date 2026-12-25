@@ -8,25 +8,18 @@ import Krepi.Proofs.Ipc.Refinement.LedgerValuesLemmas
 import Krepi.Proofs.Ipc.Refinement.TryLemmas
 
 /-!
-# Budget ledger: refinement of the copies of a ledger
+# IPC: refinement of the copies of a ledger
 
 The write entries read and write a ledger through its copies. This module
 proves the functions of the code that do so on every path, and what a write
 means for the state of the specification and for `Frame`:
 
-- reads: `record_at_spec`, `class_in_spec`, `class_at_spec`, `class_of_spec`;
-- writes: `set_record_spec` (`RecordWritten`: the record that the code reads
-  at each slot, the shape of the copies and `Frame`, in the three cases that
-  the copies hold the slot, have room and are full) and `set_class_spec`
-  (`LedgerWritten`: a write that reaches no record);
-- the state after a write: `stateRepr_setRecord`, `stateRepr_setClass` and
-  `stateRepr_rootAdmitted`, the last update of the admission of the root;
-- `Frame` of the writes of an entry: `frame_one` of the write itself,
-  `frame_two` by `frame_append`, by which the frames of two parts of an entry
-  give that of the whole, and `frame_skip` past a write without a record;
-- for the proofs of the entries, the same triples on a ledger that stands
-  for a state: `record_at_repr_spec`, `class_at_repr_spec`,
-  `class_of_repr_spec`, `set_record_repr_spec`, `set_class_repr_spec`.
+- `record_at_spec`, `class_at_spec`, `class_of_spec`; `set_record_spec`
+  (`RecordWritten`, in the three cases that the copies hold the slot, have
+  room and are full) and `set_class_spec` (`LedgerWritten`);
+- the state after a write (`stateRepr_setRecord`, `stateRepr_setClass`), and
+  `Frame` of the writes of an entry (`frame_one`, `frame_two`, `frame_skip`);
+- the same triples on a ledger that stands for a state: `*_repr_spec`.
 -/
 
 @[expose] public section
@@ -40,13 +33,6 @@ open Krepi.Proofs.Ipc.Refinement.ObjectsLemmas
 open Krepi.Proofs.BudgetLedger
 
 namespace Krepi.Proofs.Ipc.Refinement.LedgerLemmas
-
-/-! ## The equations that `simp` uses here -/
-
-attribute [local simp] no_amounts_eq cleared_eq amountsOf_control amountsOf_interactive
-  amountsOf_background classLedgerOf_spent classLedgerOf_stamp recordOf_cls recordOf_ceiling
-  recordOf_holdings recordOf_spent recordOf_stamp recordOf_cpu recordOf_source recordOf_effective
-  recordOf_pending
 
 /-! ## Constants of the code -/
 
@@ -404,6 +390,15 @@ theorem class_at_spec (l : ledger.Ledger) (k : ledger.Class) :
   unfold ledger.copies.class_at
   exact class_in_spec _ _
 
+/-- `class_of`: the class of the record that the code reads at the slot of the
+reference. -/
+theorem class_of_spec (l : ledger.Ledger) (thread : objects.ObjectRef) (h : Shaped l.copies) :
+    ledger.copies.class_of l thread ⦃ k =>
+      classOf k = (readRecord l thread.slot.val).cls ⦄ := by
+  unfold ledger.copies.class_of
+  step with record_at_spec l thread.slot h as ⟨r, hr⟩
+  rw [← hr]; rfl
+
 /-- A write that reaches no record: the ledger `l'` stands for `L`, and the
 records that the code reads, the shape of the copies and `Frame` are as if
 nothing was written. -/
@@ -484,6 +479,13 @@ theorem frame_two {i j : Nat} {l'' : ledger.Ledger} (h : Frame [i] l l') (h' : F
     ledger.copies.class_at l k ⦃ x =>
       classLedgerOf x = s.ledger.classes.get (classOf k) ⦄ :=
   hs.ledger_eq ▸ class_at_spec l k
+
+/-- `class_of` on a ledger that stands for `s`: the class of the record at the
+slot of the reference. -/
+@[step] theorem class_of_repr_spec (thread : objects.ObjectRef) (hs : StateRepr l t s) :
+    ledger.copies.class_of l thread ⦃ k =>
+      classOf k = (s.recordAt thread.slot.val).cls ⦄ :=
+  hs.record_eq thread.slot.val ▸ class_of_spec l thread hs.shaped
 
 /-- `set_record` on a ledger that stands for `s`, at a slot below the
 capacity: `State.setRecord`, with `Frame` of the slot. The capacity is that of
