@@ -124,7 +124,7 @@ def Reply : Prop :=
 with its results, or none where the results of every thread stay; the tables
 under the copies, the scheduling states of the threads that do not change, the
 wait sets, the notifications and the items of the buffer as they were, and the
-reply and wait records but of live threads; and added to the buffer the keys
+endpoint, reply and wait records but of live objects; and added to the buffer the keys
 `keys.1` and at most `keys.2` of run queues. -/
 def Ended (I : ipc.Ipc) (c c' : ipc.IpcCopies) (w : waits.Waits) (wc wc' : waits.WaitCopies)
     (q q' : scheduler.RunQueues) (l l' : ledger.Ledger) (t : objects.ObjectTable)

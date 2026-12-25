@@ -51,8 +51,8 @@ invariants of the specification:
 - `QuotaRoom` of the process of the receiver for each call in the queue, only
   when the checks of the receive have passed: a process whose table is full has
   no such room, and the receive refuses its slots (`SlotOccupied`). It is asked
-  for every call of the queue, though the receive takes only the first that it
-  does not refuse: which one that is depends on the state after each refusal;
+  for every call of the queue, though the receive takes only the first whose
+  checks pass: the statement does not single that call out;
 - `BoundsWellFormed`, without which the write of a context can fail.
 
 It takes nothing of the receiver of the endpoint, nor that the endpoint of a
