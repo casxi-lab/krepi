@@ -10,12 +10,10 @@ import Krepi.Proofs.Capabilities.CapTreeLemmas
 /-!
 # IPC: the plan of the deletion of a capability
 
-The functions of `kernel/src/capabilities/removal.rs` that decide a deletion
-before its first write, each with an equation or a triple for every path. The
-deletions that the component reaches release no object (`Quiet`), and their
-state differs from that of the specification only in the order of the writes
-(`quiet_order`). Their plan stands for them (`PlanFor`, `plan_for`), and its
-keys are those of the write set (`mem_plan_keys`).
+The functions of `removal.rs` that decide a deletion before its first write,
+on every path. The deletions that the component reaches release no object
+(`Quiet`): `quiet_order` gives their writes in the order of the code, and
+`plan_for` and `mem_plan_keys` their plan (`PlanFor`) and its keys.
 -/
 
 @[expose] public section

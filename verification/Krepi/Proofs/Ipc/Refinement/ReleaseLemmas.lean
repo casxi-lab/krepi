@@ -30,7 +30,6 @@ structure Released (T : ObjectTable) (B : WriteSet) (ws : objects.WriteSet)
     (ws' : objects.WriteSet) : Prop where
   writes : Writes WriteSetRepr (fun _ _ => True) (errorOf · = ·) ws x ws'
     ((T.release B (refOf r) k).map (·, ()))
-  len : ws'.len = ws.len
   keys : keysOf ws' = keysOf ws
   array : ws'.keys = ws.keys
   rest : ∀ j, ws.len.val ≤ j → ws'.copies.val[j]? = ws.copies.val[j]?
@@ -40,7 +39,6 @@ theorem released_refused {T : ObjectTable} {B : WriteSet} {ws : objects.WriteSet
     {r : objects.ObjectRef} {k : Kind} {e : objects.ObjectError}
     (h : T.release B (refOf r) k = .error (errorOf e)) : Released T B ws r k (.Err e) ws where
   writes := by rw [h]; exact ⟨rfl, rfl⟩
-  len := rfl
   keys := rfl
   array := rfl
   rest _ _ := rfl
@@ -101,7 +99,6 @@ theorem released_write {T : ObjectTable} {B : WriteSet} {ws : objects.WriteSet}
       ← writeSetRepr_keysOf h1] at hn'
     rw [h]
     exact ⟨trivial, writeSetRepr_putCopy h1 hn' (.Counts p) (.Counts c')⟩
-  len := by rw [putCopy_len, putCopy_len]
   keys := by rw [keysOf_putCopy, keysOf_putCopy]
   array := by rw [putCopy_keys, putCopy_keys]
   rest j hj := by

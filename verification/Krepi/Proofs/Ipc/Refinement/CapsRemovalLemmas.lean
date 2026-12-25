@@ -283,15 +283,17 @@ theorem run_apply (h : Run t ws₀ staged changed T ws s) (hR : Quiet s p i e)
     refine ⟨hr _ ?_, hr _ ?_, hr _ ?_, hr _ ?_, ka⟩ <;>
       simp only [planKeys, List.mem_cons, true_or, or_true])
   have hu := Around.unlink_live (aroundIn n) s₁
-  have hs : entryRefOf n.source = entryRefOf n.ancestor ∨ entryRefOf n.source = .none := by
-    have h5 : s.nearest e.path = entryRefOf n.ancestor := congrArg Around.ancestor hP.around
+  have ks : (entryRefOf n.source).isNone ∨
+      keyOf (entryKey n.source) ∈ staged ∧ keyOf (entryKey n.source) ∈ changed := by
     have h6 : sourceOf s (e.ref p i) e = entryRefOf n.source := congrArg Around.source hP.around
-    rw [← h5, ← h6]; exact sourceOf_cases _ _ _
+    rw [keyOf_entryKey, ← h6]
+    rcases sourceOf_cases s (e.ref p i) e with h7 | h7 <;> rw [h7]
+    · rw [show s.nearest e.path = entryRefOf n.ancestor from congrArg Around.ancestor hP.around,
+        ← keyOf_entryKey]
+      exact ka
+    · exact Or.inl rfl
   obtain ⟨ws3, e3, h3⟩ := run_link (r := n.source) (other := .NONE) h2 .Moving
-    (hi₁.congr hu).source (by
-      rcases hs with hs | hs
-      · rw [keyOf_entryKey, hs, ← keyOf_entryKey]; exact ka
-      · rw [hs]; exact Or.inl rfl)
+    (hi₁.congr hu).source ks
   rw [entryRefOf_none] at h3
   obtain ⟨-, E₀, hE₀, -⟩ := live_iff.mp ((congrFun ((Around.endMove_live (aroundIn n) _).trans
     (hu.trans (CapFrameLemmas.live_of_tables ht))) (e.ref p i)).trans hR.live)
@@ -370,16 +372,13 @@ theorem delete_spec (hU : Usize64) (h : Run t ws₀ staged changed T ws s) (hr :
     (changed' := (s.removeKeys p i).map itemKey ++ changed) h'
     (fun k => by rw [List.mem_append, List.mem_append, mem_plan_keys other hP hR])
     fun k => List.mem_append_right _
-  have hk' : ∀ k ∈ planKeys (.Ok (some n)) other,
-      keyOf k ∈ (s.removeKeys p i).map itemKey ++ staged ∧
-        keyOf k ∈ (s.removeKeys p i).map itemKey ++ changed :=
-    fun k hk => ⟨List.mem_append_left _ (hm k hk), List.mem_append_left _ (hm k hk)⟩
   obtain ⟨hl, hw⟩ := placing_stages_of hU _ hst
-  obtain ⟨ws₂, v, e1, h3, hc, hv⟩ := run_apply h' hR hP hk' hl
+  obtain ⟨ws₂, v, e1, h3, hc, hv⟩ := run_apply h' hR hP
+    (fun k hk => ⟨List.mem_append_left _ (hm k hk), List.mem_append_left _ (hm k hk)⟩) hl
   have hx := run_nowhere h3 n.kind fun q hq => by
     rw [Krepi.Spec.Objects.ObjectTable.numberNat, hc.frame.1]; exact hR.refused q (hP.kind ▸ hq)
-  obtain ⟨u, C, hu, e2, h4⟩ := run_finish h3 hR hP
-    (hk' _ (by simp only [planKeys, List.mem_cons, true_or, or_true])).1 hc (.Err .WrongPool)
+  obtain ⟨u, C, hu, e2, h4⟩ := run_finish h3 hR hP (List.mem_append_left _
+    (hm _ (by simp only [planKeys, List.mem_cons, true_or, or_true]))) hc (.Err .WrongPool)
   exact ⟨u, _, ws₂, hv.trans hu, by
     rw [hd, hp]
     simp only [deleteIn, hw, e1, releasedIn, hP.release, Option.isSome_none, Bool.false_eq_true,
@@ -464,10 +463,7 @@ theorem tables_close_reply_spec (hU : Usize64) (hB : StateRepr T t ws B s)
       refused := fun q hq => by rw [hk] at hq; cases hq }
   have href : entryRefOf d.reference = e.ref caller.slot.val (Handle.slot (word64 handle)) := by
     rw [h1, Entry.ref, refAt, hep, ← refOf_slot_toNat, UInt32.ofNat_toNat]
-  have hkeys : s.closeKeys (refOf caller) (word64 handle) =
-      s.removeKeys caller.slot.val (Handle.slot (word64 handle)) := by
-    rw [State.closeKeys, refOf_slot_toNat]
-  rw [hkeys] at hroom ⊢
+  rw [State.closeKeys, refOf_slot_toNat] at hroom ⊢
   obtain ⟨u, T', ws', hu, hd, h'⟩ := delete_spec (other := .Slot .Process caller.slot) hU h hroom
     (List.forall_mem_nil _) (fun k hk => List.mem_map_of_mem hk) hQ href h2
   simp only [List.append_nil] at h'

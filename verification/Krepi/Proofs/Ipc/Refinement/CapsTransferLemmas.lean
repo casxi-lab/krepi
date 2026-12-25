@@ -7,7 +7,6 @@ import Krepi.Proofs.Capabilities.CapLinkLemmas
 import Krepi.Proofs.Capabilities.CapTableLemmas
 import Krepi.Proofs.Capabilities.CapTreeLemmas
 import Krepi.Proofs.Capabilities.CapWritesLemmas
-import Krepi.Proofs.Capabilities.RemoveLinkLemmas
 import Krepi.Proofs.Objects.TableLemmas
 
 /-!
@@ -28,7 +27,6 @@ open Krepi.Statements Krepi.Statements.Ipc Krepi.Statements.Ipc.Caps
 open Krepi.Statements.Ipc.Objects (keyOf)
 open Krepi.Proofs.Capabilities.CapTableLemmas Krepi.Proofs.Capabilities.CapLinkLemmas
 open Krepi.Proofs.Capabilities.CommitLemmas Krepi.Proofs.Capabilities.Refinement
-open Krepi.Proofs.Capabilities.RemoveLinkLemmas (ne_none_of_live)
 open Krepi.Proofs.Objects.Refinement Krepi.Proofs.Capabilities
 open Krepi.Proofs.Ipc.Refinement.ObjectsLemmas
 
@@ -94,14 +92,13 @@ theorem commit_source (hw : s.WellFormed) (hn : s.Counted) (hl : s.LinksMatch)
   have hnq : s.nearest e.path = q :=
     (CapWritesLemmas.nearest_head (by rw [hq]; exact hql)).trans hq
   obtain ⟨x, hdx, hxf, hxc, hxr, hxe⟩ := live_cell hql
-  have hpath := CapTreeLemmas.path_nearest (hp _ hcr hfl) (hnq ▸ ne_none_of_live hql)
+  have hpath := CapTreeLemmas.path_nearest (hp _ hcr hfl) fun h => by
+    rw [← hnq, h, not_live_none] at hql; cases hql
   simp only [hnq, hxe] at hpath
-  have hne : q ≠ r := by
-    rintro rfl
+  have hpi : ¬(q.process.toNat = r.process.toNat ∧ q.slot.toNat = r.slot.toNat) := fun h => by
+    obtain rfl := live_inj hql hrl h.1 h.2
     cases hdx.symm.trans hd
     exact absurd (congrArg List.length hpath) (by rw [List.length_cons]; omega)
-  have hpi : ¬(q.process.toNat = r.process.toNat ∧ q.slot.toNat = r.slot.toNat) :=
-    fun h => hne (live_inj hql hrl h.1 h.2)
   have hat := ha _ hcr hfl
   simp only [State.attenuated, hnq, hxe, (live_iff.1 hql).1, Bool.false_or, Bool.and_eq_true,
     beq_iff_eq] at hat
@@ -140,50 +137,43 @@ section Checks
 variable {st : capabilities.reads.Stored} {ws : objects.WriteSet} {s : State} {P : List EntryRef}
   {above : capabilities.reads.Ancestors} (r source : capabilities.EntryRef)
 
-/-- `transfer::moved` on the first reference of the path of a live reservation: its deletion with
-the next live ancestor, while it is live with the reservation in its `moving`. -/
-@[step] theorem moved_spec (hU : Usize64) (h : Reads st ws s) (ha : AncestorsOf s P above)
-    (hr : s.live (entryRefOf r) = true) (hs : P.headD .none = entryRefOf source) :
-    capabilities.transfer.moved st ws r source above ⦃ d =>
-      if s.live (entryRefOf source) &&
-          (s.deref? (entryRefOf source)).any (·.moving == entryRefOf r)
-      then ∃ a, d = .Ok ⟨source, a⟩ ∧ entryRefOf a = (P.filter s.live).getD 1 .none
-      else d = .Err .TransferGone ⦄ := by
+/-- `transfer::moved`: the deletion of `source` with the second live reference of the path, while it
+is the first and its `moving` names the reservation. -/
+theorem moved_eq (hU : Usize64) (h : Reads st ws s) (ha : AncestorsOf s P above) :
+    capabilities.transfer.moved st ws r source above = ok (if s.nearest P = entryRefOf source ∧
+        (if (entryRefOf source).isNone then .none
+          else s.liveOr (s.entryOf (entryRefOf source)).moving) = entryRefOf r
+      then .Ok ⟨source, above.live.val.getD 1 .NONE⟩ else .Err .TransferGone) := by
   obtain ⟨m, hm, vm⟩ := spec_iff.mp (linked_spec hU source h .Moving)
   obtain ⟨q, hq, vq⟩ := spec_iff.mp (nearest_spec ha)
   have hl : 1 < above.live.val.length := by rw [above.live.property]; decide
-  have hne {y : EntryRef} (hy : s.live y = false) : (y == entryRefOf r) = false :=
-    beq_eq_false_iff_ne.2 fun h => by rw [h, hr] at hy; cases hy
-  unfold capabilities.transfer.moved
-  simp only [hq, hm, same_reference_eq, bind_ok, index_usize_eq above.live 1#usize hl]
-  cases hv : s.live (entryRefOf source) with
-  | false =>
-    by_cases h1 : entryRefOf q = entryRefOf source
-    · have hi := nearest_isNone_or_live s P
-      rw [← vq, h1, hv] at hi
-      rw [ite_eq_left (hi.resolve_right Bool.false_ne_true)] at vm
-      simp only [vm, hne (not_live_none s), ite_self, Bool.false_eq_true, ↓reduceIte]
-      exact spec_of_eq rfl rfl
-    · simp only [beq_eq_false_iff_ne.2 h1, Bool.false_eq_true, ↓reduceIte]
-      exact spec_of_eq rfl rfl
-  | true =>
-    obtain ⟨hi, x, hx, -⟩ := live_iff.1 hv
-    have h1 : entryRefOf q = entryRefOf source :=
-      vq.trans ((CapWritesLemmas.nearest_head (hs ▸ hv)).trans hs)
-    have h2 : (entryRefOf m == entryRefOf r) = (x.moving == entryRefOf r) := by
-      rw [vm, hi, ite_eq_right Bool.false_ne_true, State.entryOf, hx]
-      show (s.liveOr x.moving == _) = _
-      unfold State.liveOr
-      cases hd : s.live x.moving
-      · exact (hne (not_live_none s)).trans (hne hd).symm
-      · rfl
-    simp only [h1, h2, hx, Option.any_some, BEq.rfl, Bool.true_and, ↓reduceIte]
-    cases x.moving == entryRefOf r
-    · exact spec_of_eq rfl rfl
-    · refine spec_of_eq rfl ⟨_, rfl, ?_⟩
-      rw [← pad16_getD, ← ha.live, List.getD_eq_getElem?_getD, List.getElem?_map,
-        List.getElem?_eq_getElem hl]
-      rfl
+  simp only [linkField] at vm
+  rw [capabilities.transfer.moved, ← vq, ← vm, List.getD_eq_getElem _ _ hl]
+  simp only [hq, hm, same_reference_eq, bind_ok, index_usize_eq above.live 1#usize hl, beq_iff_eq]
+  by_cases h1 : entryRefOf q = entryRefOf source <;> by_cases h2 : entryRefOf m = entryRefOf r <;>
+    simp only [h1, h2, and_self, and_false, false_and, ↓reduceIte]; rfl
+
+/-- The condition of `moved` for a live reservation is that of `State.checkCommit`. -/
+theorem moved_iff {q r : EntryRef} (hr : s.live r = true) (hq : P.headD .none = q) :
+    (s.nearest P = q ∧ (if q.isNone then .none else s.liveOr (s.entryOf q).moving) = r) ↔
+      (s.live q && (s.deref? q).any (·.moving == r)) = true := by
+  rw [Bool.and_eq_true]
+  constructor
+  · rintro ⟨h1, h2⟩
+    have hs : q.isNone = false := Bool.eq_false_iff.2 fun hi => by
+      rw [ite_eq_left hi] at h2; rw [← h2, not_live_none] at hr; cases hr
+    have hl : s.live q = true := h1 ▸ (nearest_isNone_or_live s P).resolve_left (by simp [h1, hs])
+    obtain ⟨-, x, hx, -⟩ := live_iff.1 hl
+    rw [hs, ite_eq_right Bool.false_ne_true, State.entryOf, hx, Option.getD_some] at h2
+    rw [RemoveLemmas.liveOr_of_live (r := x.moving)
+      (by rw [← RemoveLemmas.live_liveOr, h2, hr])] at h2
+    exact ⟨hl, by rw [hx, Option.any_some, h2, BEq.rfl]⟩
+  · rintro ⟨hl, h⟩
+    obtain ⟨hi, x, hx, -⟩ := live_iff.1 hl
+    rw [hx, Option.any_some, beq_iff_eq] at h
+    refine ⟨(CapWritesLemmas.nearest_head (hq ▸ hl)).trans hq, ?_⟩
+    rw [hi, ite_eq_right Bool.false_ne_true, State.entryOf, hx, Option.getD_some, h,
+      RemoveLemmas.liveOr_of_live hr]
 
 /-- The checks read a reserved state exactly when the reference names a reservation. -/
 theorem transfer_reserved (s : State) (q : EntryRef) :
@@ -228,20 +218,20 @@ def SourceOf (s : State) (e : Entry) (d : Deletion) : Prop :=
     simp only [he, hlive, ↓reduceIte, State.checkCommit, hd, hr, va.marked, Bool.not_true,
       Bool.false_eq_true]
     by_cases hm : e.state = .reservedMove
-    · obtain ⟨d, hd', vd⟩ := spec_iff.mp (moved_spec r (l.val.headD .NONE) hU h va
-        hlive hhead.symm)
-      rw [hhead] at vd
-      simp only [hm, hd', bind_ok, BEq.rfl, ↓reduceIte, Bool.true_and]
-      cases hc : s.live (e.path.headD .none) &&
+    · have hl : 1 < a.live.val.length := by rw [a.live.property]; decide
+      have vb : entryRefOf (a.live.val.getD 1 .NONE) = (e.path.filter s.live).getD 1 .none := by
+        rw [← pad16_getD, ← va.live, List.getD_eq_getElem?_getD, List.getD_eq_getElem?_getD,
+          List.getElem?_map, List.getElem?_eq_getElem hl]
+        rfl
+      simp only [hm, moved_eq r _ hU h va, hhead, moved_iff hlive rfl, bind_ok, BEq.rfl,
+        ↓reduceIte, Bool.true_and]
+      cases s.live (e.path.headD .none) &&
           (s.deref? (e.path.headD .none)).any (·.moving == entryRefOf r) with
       | false =>
-        rw [hc, ite_eq_right Bool.false_ne_true] at vd
-        subst vd
-        simp only [branch_err, from_residual_err, bind_ok, Bool.not_false, ↓reduceIte]
+        simp only [branch_err, from_residual_err, bind_ok, Bool.not_false, Bool.false_eq_true,
+          ↓reduceIte]
         exact spec_of_eq rfl rfl
       | true =>
-        rw [hc, ite_eq_left rfl] at vd
-        obtain ⟨b, rfl, vb⟩ := vd
         cases s.markedAncestor e.path <;>
           simp only [branch_ok, bind_ok, Bool.not_true, Bool.false_eq_true, ↓reduceIte]
         · exact spec_of_eq rfl ((ite_eq_left hm).mpr ⟨hhead, vb⟩ : SourceOf s e _)
