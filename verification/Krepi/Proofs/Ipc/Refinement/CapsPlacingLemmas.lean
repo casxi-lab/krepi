@@ -20,9 +20,10 @@ fill an entry.
   that of the single writes one after the other (`placeThen`).
 - `place_spec` relates `Tables::place` on a plan to the filling of the plan of
   the specification.
-- `tables_install_spec` and `tables_reserve_spec` relate the two entries to
-  `State.install` and `State.reserve`. The receiver of a reservation is
-  `Occupied`: its pool number is not read.
+- `tables_install_eq` and `tables_reserve_eq` give the two entries on every
+  path; `tables_install_spec` and `tables_reserve_spec` relate them to
+  `State.install` and `State.reserve` where the buffer has room. The receiver
+  of a reservation is `Occupied`: its pool number is not read.
 -/
 
 @[expose] public section
@@ -295,6 +296,13 @@ theorem placing_stages_of (hU : Usize64) (ks : List objects.WriteKey) :
 
 /-! ## `Tables::place` -/
 
+/-- `Tables::place` in a state on every path, also without room: no count is at its bound. -/
+theorem place_eq_of_repr (hU : Usize64) {B : WriteSet} (hB : StateRepr T t ws B s)
+    (hw : s.WellFormed) (hc : s.Counted) (o : objects.ObjectRef) (plan : Planned) :
+    capabilities.Tables.place T t ws o plan = ok (placeIn T t ws o.slot plan) :=
+  place_eq hU T t ws o fun p _ => by
+    rw [(run_start hB).tables.count_eq]; exact Nat.lt_of_le_of_lt (count_le hw hc _ _) (by decide)
+
 /-- `Tables::place` on a plan that agrees with a plan of the specification: its error with the
 process slot staged alone; the filling; or the error of the charge, with every key staged. The
 plan has no error that `object` carries, and `keys` holds the write set of the filling. -/
@@ -309,8 +317,7 @@ theorem place_spec (hU : Usize64) {B : WriteSet} (hB : StateRepr T t ws B s) {ke
       Wrote (fun a b => entryRefOf a = b ∧ b.slot.toNat = i) T t ws s o.slot.val keys
         (e.bind fun y => filling s (refOf o) i y.1 y.2) r T' ws' ⦄ := by
   have hr := run_start hB
-  have hE := place_eq (plan := plan) hU T t ws o fun p _ => by
-    rw [hr.tables.count_eq]; exact Nat.lt_of_le_of_lt (count_le hw hc _ _) (by decide)
+  have hE := place_eq_of_repr hU hB hw hc o plan
   have hst := run_stages hU hroom (keysIn o.slot plan) hr nofun
   rw [refOf_slot_toNat] at hn
   rcases plan with p | x
@@ -432,6 +439,27 @@ theorem placing_keys_record {caller holder : Krepi.Spec.Objects.ObjectRef} {sour
   · exact .inr (List.mem_append_right _ (List.mem_singleton.2 rfl))
   · exact .inl rfl
 
+/-- `Tables::install` on every path, also without room: the filling of the plan of its checks. -/
+theorem tables_install_eq (hU : Usize64) (hB : StateRepr T t ws B s) (hw : s.WellFormed)
+    (hc : s.Counted) (process : objects.ObjectRef) (slot : U64) (k : objects.ObjectKind)
+    (reference : objects.ObjectRef) (rights record : U64) :
+    ∃ plan, Agrees (PlanVal s (refOf process) (word64 slot).toNat) errorOf plan
+        (installPlan s (refOf process) (word64 slot) (kindOf k) (refOf reference) (word64 rights)
+          (word64 record)) ∧
+      capabilities.Tables.install T t ws process slot k reference rights record =
+        ok (mapOk handleIn (placeIn T t ws process.slot plan).1,
+          (placeIn T t ws process.slot plan).2) := by
+  obtain ⟨x, hx, vx⟩ := spec_iff.mp (resolve_spec t reference (objectKindIn k))
+  rw [kindOf_objectKindIn] at vx
+  obtain ⟨y, hy, vy⟩ := spec_iff.mp (object_spec ws reference ⟨B, hB⟩ vx)
+  obtain ⟨p, hp, vp⟩ := spec_iff.mp (install_spec hU (reads_of_run (run_start hB)) process slot k
+    reference rights record vy)
+  refine ⟨p, vp, ?_⟩
+  unfold capabilities.Tables.install
+  simp only [entries_eq, stored_eq, object_kind_eq, hx, hy, hp, place_eq_of_repr hU hB hw hc,
+    handle_eq, bind_ok]
+  rfl
+
 /-- `Tables::install` is `State.install`. -/
 theorem tables_install_spec :
     Usize64 →
@@ -446,18 +474,32 @@ theorem tables_install_spec :
           (s.install (refOf process) (word64 slot) (kindOf k) (refOf reference) (word64 rights)
             (word64 record)) r T' ws' ⦄ := by
   intro hU T t ws B s process slot k reference rights record keys hB hroom hw hc
-  obtain ⟨x, hx, vx⟩ := spec_iff.mp (resolve_spec t reference (objectKindIn k))
-  rw [kindOf_objectKindIn] at vx
-  obtain ⟨y, hy, vy⟩ := spec_iff.mp (object_spec ws reference ⟨B, hB⟩ vx)
-  obtain ⟨p, hp, vp⟩ := spec_iff.mp (install_spec hU (reads_of_run (run_start hB)) process slot k
-    reference rights record vy)
+  obtain ⟨p, vp, hp⟩ := tables_install_eq hU hB hw hc process slot k reference rights record
   obtain ⟨⟨r, T', ws'⟩, hz, vz⟩ := spec_iff.mp (place_spec hU hB hroom hw hc vp installPlan_error
     (.inr (List.mem_append_right _ (List.mem_singleton.2 rfl)))
     fun c P h => ⟨(installPlan_placing hw h).1, (installPlan_placing hw h).2.2⟩)
-  unfold capabilities.Tables.install
-  simp only [entries_eq, stored_eq, object_kind_eq, hx, hy, hp, hz, handle_eq, uncurry_apply_pair,
-    bind_ok, spec_ok]
+  rw [place_eq_of_repr hU hB hw hc, ok.injEq] at hz
+  simp only [hp, hz, spec_ok]
   exact placing_wrote_handle vz state_install_eq
+
+/-- `Tables::reserve` on every path, also without room and for a receiver that is gone. -/
+theorem tables_reserve_eq (hU : Usize64) (hB : StateRepr T t ws B s) (hw : s.WellFormed)
+    (hc : s.Counted) (sender : objects.ObjectRef) (source : capabilities.Handle) (rights : U64)
+    (mode : capabilities.TransferMode) (receiver : objects.ObjectRef) (slot : U64) :
+    ∃ plan, Agrees (PlanVal s (refOf receiver) (word64 slot).toNat) errorOf plan
+        (derivePlan s (refOf sender) (word64 source) (word64 rights) (refOf receiver) (word64 slot)
+          0 (reservedState (modeOf mode))) ∧
+      capabilities.Tables.reserve T t ws sender source rights mode receiver slot =
+        ok (placeIn T t ws receiver.slot plan) := by
+  obtain ⟨e, x, y, h1, h2, h3, ve, vy⟩ := placing_source hU hB sender source
+  have hm : entryStateOf (reservedIn mode) = reservedState (modeOf mode) := by cases mode <;> rfl
+  obtain ⟨p, hp, vp⟩ := spec_iff.mp (derive_spec hU (reads_of_run (run_start hB)) hw ve vy rights
+    receiver slot 0#u64 (reservedIn mode))
+  rw [hm] at vp
+  refine ⟨p, vp, ?_⟩
+  unfold capabilities.Tables.reserve
+  simp only [entries_eq, stored_eq, slot_number_eq, object_kind_eq, reserved_eq, h1, h2, h3, hp,
+    place_eq_of_repr hU hB hw hc, bind_ok]
 
 /-- `Tables::reserve` is `State.reserve`. -/
 theorem tables_reserve_spec :
@@ -473,16 +515,11 @@ theorem tables_reserve_spec :
           (s.reserve (refOf sender) (word64 source) (word64 rights) (modeOf mode) (refOf receiver)
             (word64 slot)) r T' ws' ⦄ := by
   intro hU T t ws B s sender source rights mode receiver slot keys hB hroom hw hc hep hl
-  obtain ⟨e, x, y, h1, h2, h3, ve, vy⟩ := placing_source hU hB sender source
-  have hm : entryStateOf (reservedIn mode) = reservedState (modeOf mode) := by cases mode <;> rfl
-  obtain ⟨p, hp, vp⟩ := spec_iff.mp (derive_spec hU (reads_of_run (run_start hB)) hw ve vy rights
-    receiver slot 0#u64 (reservedIn mode))
-  rw [hm] at vp
+  obtain ⟨p, vp, hp⟩ := tables_reserve_eq hU hB hw hc sender source rights mode receiver slot
   obtain ⟨⟨r, T', ws'⟩, hz, vz⟩ := spec_iff.mp (place_spec hU hB hroom hw hc vp derivePlan_error
     placing_keys_record fun c P h => derivePlan_occupied hw hep hl (reservedState_filled _) h)
-  unfold capabilities.Tables.reserve
-  simp only [entries_eq, stored_eq, slot_number_eq, object_kind_eq, reserved_eq, h1, h2, h3, hp, hz,
-    bind_ok, spec_ok]
+  rw [place_eq_of_repr hU hB hw hc, ok.injEq] at hz
+  simp only [hp, hz, spec_ok]
   exact placing_wrote_map (f := id) (g := id) vz (fun _ _ h => h.1)
     (state_reserve_eq.trans (congrFun Except.map_id _).symm) (by cases r <;> rfl)
 
