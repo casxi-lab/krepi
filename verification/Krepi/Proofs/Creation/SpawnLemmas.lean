@@ -213,6 +213,8 @@ structure Steps (c c' : Composed) (creator : ObjectRef) (a : Spawn) (r : Spawned
     (firstCap .process r.child)
   second : Installed s1 s2 creator a.threadSlot.toNat (firstCap .thread r.thread)
   slots : a.processSlot ≠ a.threadSlot
+  processVacant : c.state.checkTarget creator a.processSlot.toNat = .ok ()
+  threadVacant : c.state.checkTarget creator a.threadSlot.toNat = .ok ()
   process : r.process = Handle.make a.processSlot.toNat
     (c.state.view creator a.processSlot.toNat).generation.toNat
   threadHandle : r.threadHandle = Handle.make a.threadSlot.toNat
@@ -238,16 +240,19 @@ private theorem steps_of (hO : Occupied c creator a k child thread) {hp ht : UIn
       s1 s2 s3 := by
   obtain ⟨i1, e1⟩ := install_installed hO.wellFormed.1 hO.holds.1 hO.creatorLive h1
   obtain ⟨i2, e2⟩ := install_installed i1.wellFormed i1.holds (i1.grown.alive hO.creatorLive) h2
+  have t2 := (install_ok h2).2.2.2.2.2.1
   have hne : a.processSlot ≠ a.threadSlot := fun e => by
-    have := (checkTarget_ok (install_ok h2).2.2.2.2.2.1).1
+    have := (checkTarget_ok t2).1
     rw [← e, i1.view_new] at this
     cases this
+  have hv := i1.view_other (q := creator) fun h => hne (UInt64.toNat_inj.1 h.2.symm)
   obtain ⟨k1, k2, k3, k4, k5⟩ := gives_keeps i2.wellFormed i2.holds
     (i2.grown.alive (i1.grown.alive hO.childLive))
     (fits_charged i2.charged hO.other (fits_charged i1.charged hO.other hO.fits)) h3
-  exact ⟨hO, i1, i2, hne, e1,
-    by rw [e2, i1.view_other fun h => hne (UInt64.toNat_inj.1 h.2.symm)]; rfl,
-    h3, k1, k2, k3, k4, k5, rfl⟩
+  refine ⟨hO, i1, i2, hne, (install_ok h1).2.2.2.2.2.1, ?_, e1, by rw [e2, hv]; rfl, h3, k1, k2, k3,
+    k4, k5, rfl⟩
+  unfold State.checkTarget at t2 ⊢
+  rw [hv] at t2; exact t2
 
 private theorem mapError_ok {ε ε' α : Type} {x : Except ε α} {f : ε → ε'} {b : α} :
     x.mapError f = .ok b ↔ x = .ok b := by
