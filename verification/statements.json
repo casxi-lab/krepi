@@ -5484,13 +5484,13 @@
       "name": "Krepi.Statements.Ipc.LedgerChargeIf",
       "theorem": "Krepi.Proofs.Ipc.Refinement.Ledger.ledgerChargeIf",
       "module": "Krepi.Proofs.Ipc.Refinement.Ledger",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.Statements.Ipc.LedgerAvailable",
       "theorem": "Krepi.Proofs.Ipc.Refinement.Ledger.ledgerAvailable",
       "module": "Krepi.Proofs.Ipc.Refinement.Ledger",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.Statements.Ipc.InitEndpoint",
