@@ -9,6 +9,7 @@ import Krepi.Proofs.Creation.CommitWriteLemmas
 import Krepi.Proofs.Creation.CreateLemmas
 import Krepi.Proofs.Creation.PlanLemmas
 import Krepi.Proofs.Creation.RefusalLemmas
+import Krepi.Proofs.Creation.RightLemmas
 import Krepi.Proofs.Creation.StagingLemmas
 
 /-!
@@ -36,11 +37,12 @@ open Krepi.Proofs.Creation.CommitWriteLemmas
 open Krepi.Proofs.Creation.CreateLemmas
 open Krepi.Proofs.Creation.PlanLemmas
 open Krepi.Proofs.Creation.RefusalLemmas
+open Krepi.Proofs.Creation.RightLemmas
 open Krepi.Proofs.Creation.StagingLemmas
 
 /-- Proves `CreationNeedsOwnRight`. -/
-public theorem creationNeedsOwnRight : CreationNeedsOwnRight := by
-  sorry
+public theorem creationNeedsOwnRight : CreationNeedsOwnRight :=
+  creation_needs_ownRight
 
 /-- Proves `ChildStartsWithGiven`. -/
 public theorem childStartsWithGiven : ChildStartsWithGiven :=
@@ -51,8 +53,8 @@ public theorem creationCharged : CreationCharged :=
   CommitWriteLemmas.creationCharged
 
 /-- Proves `CommitRechecks`. -/
-public theorem commitRechecks : CommitRechecks := by
-  sorry
+public theorem commitRechecks : CommitRechecks :=
+  commit_rechecks
 
 /-- Proves `RefusalChangesNothing`. -/
 public theorem refusalChangesNothing : RefusalChangesNothing :=
