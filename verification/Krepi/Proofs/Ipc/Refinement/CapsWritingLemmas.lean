@@ -5,25 +5,18 @@ import Mathlib.Util.CountHeartbeats
 import Krepi.Proofs.Capabilities.CapTableLemmas
 
 /-!
-# Capabilities: the writes on the copies
+# IPC: the writes on the copies of the capabilities
 
 The functions of `placing.rs` that each make one write on a copy of the
-buffer. Each has an equation on every path, `link_eq`, `write_eq`,
-`restate_eq`, `remark_eq`, `charge_eq` and `credit_eq`, whose value is that of
-a definition over two:
-
-- `onEntry`, the copy of an entry changed, and `onLive`, the same with
-  nothing to do for a reference that is none;
-- `onRecord`, a quota entry on the record that a copy holds: the record
-  replaced, or its error with the buffer as it was.
-
-Without the copy, both give `InvalidState` and leave the buffer.
-
-`run_link`, `run_write`, `run_restate`, `run_remark` give the state after the
-write of a run, and `run_charge`, `run_credit` and `run_credit_kernel` relate
-the end of a quota entry to that of the specification (`Ends`).
-
-`all_staged_eq` gives the first error of the stages of a call.
+buffer. Their equations (`link_eq`, `write_eq`, `restate_eq`, `charge_eq`,
+`credit_eq`) hold on every path; the value is that of a definition over
+`onEntry`, the copy of an entry changed, `onLive`, the same with nothing to do
+for a reference that is none, or `onRecord`, a quota entry on the record that
+a copy holds. Without the copy, each gives `InvalidState` and leaves the
+buffer. `run_link`, `run_write` and `run_restate` give the state after the
+write of a run; `run_charge`, `run_credit` and `run_credit_kernel` relate the
+end of a quota entry to that of the specification (`Ends`). `all_staged_eq`
+gives the first error of the stages of a call.
 -/
 
 @[expose] public section
