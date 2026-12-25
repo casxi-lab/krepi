@@ -14,10 +14,11 @@ import Krepi.Proofs.Ipc.Refinement.WalkLemmas
 /-!
 # IPC: the checks of a call
 
-`ipc.call` on every path (`call_checked`): its checks are those of the specification in their
-order (`callChecks`), and an error writes nothing; after them the call ends at once, or writes its
-record and joins the queue or delivers (`called`), whose errors it carries. `checked_of` is what
-the checks of a call that blocks leave to know.
+`call_code_eq` gives `ipc.call` on every path: its checks in their order, whose errors write
+nothing (`checkedThen`), and then `called`: the call ends at once, or writes its record and joins
+the queue or delivers, whose errors it carries. For a live caller the checks are those of the
+specification (`call_checked`, `callChecks`). `checked_of` is what the checks of a call that
+blocks leave to know.
 -/
 
 @[expose] public section
@@ -78,6 +79,84 @@ def called
         (endpointFor I c f.object) f.entry dl now
       ok (mapResult (fun _ => .Blocked) id r, c₂, wc, C, q, l, t₁, W (reborrow t b), ws)
 
+/-- The borrow `b` of the table `t` within the borrow `V`. -/
+def within (V : (objects.ObjectTable → objects.ObjectTable) → objects.ObjectTable →
+    objects.ObjectTable) (t : objects.ObjectTable) (b : objects.ObjectTable → objects.ObjectTable) :
+    (objects.ObjectTable → objects.ObjectTable) → objects.ObjectTable → objects.ObjectTable :=
+  fun g => V (reborrow t fun x => b (g x))
+
+variable (c wc C q l ws) in
+/-- After the check `r` of a call, with the table `t` within the borrow `V`: its error, with nothing
+written, or the rest `k`. -/
+def checkedThen {α : Type} (t : objects.ObjectTable)
+    (V : (objects.ObjectTable → objects.ObjectTable) → objects.ObjectTable → objects.ObjectTable)
+    (r : core.result.Result α ipc.IpcError) (k : α → Result CallOut) : Result CallOut :=
+  match r with
+  | .Err e => ok (.Err e, c, wc, C, q, l, t, V id, ws)
+  | .Ok a => k a
+
+/-- `call` on every path, by the results of its checks. -/
+theorem call_code_eq (he : ShapedPlaces c.endpoint_places) (hr : ShapedPlaces c.reply_places)
+    (hw : PlacesShaped wc.index wc.slots.val wc.len.val) (v : ipc.Party) (ep dl now : U64)
+    (m : Std.Array U64 2#usize) (x : Option ipc.Transfer) (sv : Bool) :
+    ipc.call I c w wc C q l t ws v ep m dl x sv now = (do
+      let r ← ipc.checks.transfer_form ep x
+      checkedThen c wc C q l ws t (reborrow t) r fun _ => do
+      let z ← capabilities.Tables.lookup C t v.process ep .Endpoint capabilities.Rights.SEND
+      let (y, t₁, b₁) ← ipc.transfers.source C t ws v.process x
+      let V₁ := within (reborrow t) t b₁
+      let r ← ipc.checks.call_lookups z y
+      checkedThen c wc C q l ws t₁ V₁ r fun (f, o) => do
+      let r := if (word64 (replyFor I c v.thread).generation).toNat == GENERATION_LIMIT then
+        .Err .ReplyExhausted else .Ok ()
+      checkedThen c wc C q l ws t₁ V₁ r fun _ => do
+      let (r, t₂, b₂) ← ipc.walk.check I c w wc t₁ v.thread (endpointFor I c f.object).bound
+      let V₂ := within V₁ t₁ b₂
+      checkedThen c wc C q l ws t₂ V₂ r fun _ => do
+      let r := if (endedAt dl now sv).isNone &&
+        (word64 (waitFor w wc v.thread).generation).toNat == GENERATION_LIMIT then
+        .Err .WaitGenerationExhausted else .Ok ()
+      checkedThen c wc C q l ws t₂ V₂ r fun _ => do
+      let (r, t₃, b₃) ← ipc.transfers.depth C t₂ ws o
+      let V₃ := within V₂ t₂ b₃
+      checkedThen c wc C q l ws t₃ V₃ r fun _ => do
+      let (r, t₄, b₄) ← ipc.delivery.loan_depth l t₃ v.thread
+        (receiverFor I c (endpointFor I c f.object) (endedAt dl now sv))
+      let V₄ := within V₃ t₃ b₄
+      checkedThen c wc C q l ws t₄ V₄ r fun _ =>
+        called I c w wc C q l t₄ ws V₄ v.thread f o m dl (endedAt dl now sv) now) := by
+  unfold ipc.call
+  simp only [reply_of_eq hr, endpoint_of_eq he, receiver_of_eq hr, waiting_eq hw,
+    reply_generation_eq, ended_at_once_eq, wait_generation_eq, bind_ok]
+  congr 1; funext r
+  cases r <;> simp only [checkedThen, branch_ok, branch_err, from_residual_err, bind_ok] <;>
+    [skip; rfl]
+  congr 1; funext z; congr 1; funext ⟨y, t₁, b₁⟩
+  simp only [uncurry_apply_pair]
+  congr 1; refine funext ?_; rintro (⟨f, o⟩ | _) <;> simp only [uncurry_apply_pair, branch_ok,
+    branch_err, from_residual_err, bind_ok] <;> [skip; rfl]
+  cases (word64 (replyFor I c v.thread).generation).toNat == GENERATION_LIMIT <;>
+    simp only [Bool.false_eq_true, ↓reduceIte, branch_ok, branch_err, from_residual_err, bind_ok]
+    <;> [skip; rfl]
+  congr 1; refine funext ?_; rintro ⟨_ | _, t₂, b₂⟩ <;> simp only [uncurry_apply_pair, branch_ok,
+    branch_err, from_residual_err, bind_ok] <;> [skip; rfl]
+  cases (endedAt dl now sv).isNone &&
+      (word64 (waitFor w wc v.thread).generation).toNat == GENERATION_LIMIT <;>
+    simp only [Bool.false_eq_true, ↓reduceIte, branch_ok, branch_err, from_residual_err, bind_ok]
+    <;> [skip; rfl]
+  congr 1; refine funext ?_; rintro ⟨_ | _, t₃, b₃⟩ <;> simp only [uncurry_apply_pair, branch_ok,
+    branch_err, from_residual_err, bind_ok] <;> [skip; rfl]
+  congr 1; refine funext ?_; rintro ⟨_ | _, t₄, b₄⟩ <;> simp only [uncurry_apply_pair, branch_ok,
+    branch_err, from_residual_err, bind_ok] <;> [skip; rfl]
+  cases endedAt dl now sv <;> [skip; rfl]
+  simp only [called]
+  congr 1; funext c₁
+  cases receiverFor I c (endpointFor I c f.object) none <;> dsimp only <;> congr 1 <;>
+    refine funext ?_ <;> rintro ⟨_ | _, _⟩ <;>
+    simp only [uncurry_apply_pair, branch_ok, branch_err, from_residual_err, bind_ok] <;> rfl
+
+/-! ## The checks of a live caller -/
+
 /-- The endpoint that the lookups of a call find is live. -/
 private theorem call_endpoint {h : UInt64} {x : Option TransferArg} {f : Found}
     {y : Option (Nat × Entry)} (hl : s.lookupCall p h x = .ok (f, y)) :
@@ -92,10 +171,10 @@ private theorem borrow_nest
     {V : (objects.ObjectTable → objects.ObjectTable) → objects.ObjectTable → objects.ObjectTable}
     {b : objects.ObjectTable → objects.ObjectTable}
     (hV : ∀ g, InPlace t (reborrow t g) → InPlace t (V g)) (hb : TableKept t t b) :
-    ∀ g, InPlace t (reborrow t g) → InPlace t (V (reborrow t fun x => b (g x))) := fun g hg =>
+    ∀ g, InPlace t (reborrow t g) → InPlace t (within V t b g) := fun g hg =>
   hV _ fun x => by simp only [reborrow, hb.2 (g x)]; exact hg x
 
-/-- `call` on every path: its checks are `callChecks`, with nothing written, then `called`. -/
+/-- `call` of a live thread: its checks are `callChecks`, with nothing written, then `called`. -/
 theorem call_checked (hU : Usize64) (h : Parts I c w wc q l t ws B s)
     (hC : Caps.StateRepr C t ws B s.caps) (hS : Caps.Stored C t s.caps) (hf : s.caps.WellFormed)
     (ho : s.caps.objects.WellFormed) (hW : s.CallsWait) (hE : SourcesCurrent s)
@@ -116,10 +195,11 @@ theorem call_checked (hU : Usize64) (h : Parts I c w wc q l t ws B s)
   replace m1 : Agrees (foundOf · = ·) Caps.errorOf z
       (s.caps.lookupFor (partyOf v).process (word64 ep) .call) := by
     unfold capabilities.Rights.SEND at m1; exact m1
-  unfold ipc.call callChecks
+  rw [call_code_eq h.ipcHeld.endpoints h.ipcHeld.replies h.waitsHeld.shaped.1]
+  unfold callChecks
   simp only [e0, bind_ok, hv]
   rcases meets_cases m0 with ⟨_, _, rfl, hx, -⟩ | ⟨e, y, rfl, hx, he⟩ <;>
-    simp only [hx, exc_ok_bind, exc_error_bind, branch_ok, branch_err, from_residual_err, bind_ok]
+    simp only [hx, exc_ok_bind, exc_error_bind, checkedThen]
   swap; · exact ⟨.Err e, _, k0, he, rfl⟩
   -- the two lookups
   obtain ⟨⟨y, t₁, b₁⟩, e2, k1, m2⟩ := spec_iff.1 (transfer_source_spec hU hC v.process x
@@ -129,7 +209,7 @@ theorem call_checked (hU : Usize64) (h : Parts I c w wc q l t ws B s)
   simp only [e1, e2, e3, bind_ok, uncurry_apply_pair]
   have w1 := borrow_nest k0 k1
   rcases meets_cases m3 with ⟨⟨f, o⟩, ⟨f', src⟩, rfl, hy, hf', hq⟩ | ⟨e, y, rfl, hy, he⟩ <;>
-    simp only [hy, exc_ok_bind, exc_error_bind, branch_ok, branch_err, from_residual_err, bind_ok]
+    simp only [hy, exc_ok_bind, exc_error_bind]
   swap; · exact ⟨.Err e, _, w1, he, rfl⟩
   dsimp only at hf' hq
   subst hf'
@@ -144,10 +224,9 @@ theorem call_checked (hU : Usize64) (h : Parts I c w wc q l t ws B s)
     (replyVal_iff.1 (h.threads.at_ref hl).replyFor.2).1
   have g2 : word64 (waitFor w wc v.thread).generation = (s.waitAt v.thread.slot.val).generation :=
     (h.threads.at_ref hl).waitFor.2.2.2.1
-  simp only [reply_of_eq h.ipcHeld.replies, endpoint_of_eq h.ipcHeld.endpoints,
-    reply_generation_eq, g1, hn, bind_ok]
+  simp only [g1, hn]
   cases hg : ((s.replyAt v.thread.slot.val).generation.toNat == GENERATION_LIMIT) <;>
-    simp only [Bool.false_eq_true, ↓reduceIte, branch_ok, branch_err, from_residual_err, bind_ok]
+    simp only [Bool.false_eq_true, ↓reduceIte]
   swap; · exact ⟨.Err .ReplyExhausted, _, w1, rfl, rfl⟩
   -- the walk
   obtain ⟨⟨r, t₁, b₂⟩, e4, k2, m4⟩ := spec_iff.1 (check_checkCycle h.threads h.endpoints hW hE
@@ -157,14 +236,13 @@ theorem call_checked (hU : Usize64) (h : Parts I c w wc q l t ws B s)
   simp only [e4, hb, show (partyOf v).thread = refOf v.thread from rfl, bind_ok,
     uncurry_apply_pair]
   rcases meets_cases m4 with ⟨_, _, rfl, hy', -⟩ | ⟨e, y, rfl, hy', he⟩ <;>
-    simp only [hy', exc_ok_bind, exc_error_bind, branch_ok, branch_err, from_residual_err, bind_ok]
+    simp only [hy', exc_ok_bind, exc_error_bind]
   swap; · exact ⟨.Err e, _, w2, he, rfl⟩
   -- the generation of the wait
-  simp only [ended_at_once_eq, waiting_eq h.waitsHeld.shaped.1, wait_generation_eq, endedAt_isNone,
-    g2, bind_ok]
+  simp only [endedAt_isNone, g2]
   cases hg' : ((!passed (word64 dl) (word64 now) && sv) &&
       (s.waitAt v.thread.slot.val).generation.toNat == GENERATION_LIMIT) <;>
-    simp only [Bool.false_eq_true, ↓reduceIte, branch_ok, branch_err, from_residual_err, bind_ok]
+    simp only [Bool.false_eq_true, ↓reduceIte]
   swap; · exact ⟨.Err .WaitGenerationExhausted, _, w2, rfl, rfl⟩
   -- the depths of the transfer and of the loan
   obtain ⟨⟨r, t₁, b₃⟩, e5, k3, m5⟩ := spec_iff.1 (transfer_depth_spec (p := partyOf v) hU hC hf hy
@@ -173,7 +251,7 @@ theorem call_checked (hU : Usize64) (h : Parts I c w wc q l t ws B s)
   have w3 := borrow_nest w2 k3
   simp only [e5, bind_ok, uncurry_apply_pair]
   rcases meets_cases m5 with ⟨_, y, rfl, hy', rfl⟩ | ⟨e, y, rfl, hy', he⟩ <;>
-    simp only [hy', exc_ok_bind, exc_error_bind, branch_ok, branch_err, from_residual_err, bind_ok]
+    simp only [hy', exc_ok_bind, exc_error_bind]
   swap; · exact ⟨.Err e, _, w3, he, rfl⟩
   have hrv : (receiverFor I c (endpointFor I c f.object) (endedAt dl now sv)).isSome =
       ((!passed (word64 dl) (word64 now) && sv) &&
@@ -191,37 +269,17 @@ theorem call_checked (hU : Usize64) (h : Parts I c w wc q l t ws B s)
   obtain rfl : t = t₁ := k4.1.symm
   replace m6 : r = _ := m6
   have w4 := borrow_nest w3 k4
-  simp only [receiver_of_eq h.ipcHeld.replies, e6, bind_ok, uncurry_apply_pair]
+  simp only [e6, bind_ok, uncurry_apply_pair]
   by_cases hd : (receiverFor I c (endpointFor I c f.object) (endedAt dl now sv)).isSome = true ∧
       MAX_LOAN_DEPTH < s.loanDepth v.thread.slot.val (refOf v.thread)
-  · rw [ite_eq_left hd] at m6
-    subst m6
+  · obtain rfl := m6.trans (ite_eq_left hd)
     rw [hrv] at hd
-    simp only [hd.1, hd.2, decide_true, Bool.and_self, ↓reduceIte, branch_err, from_residual_err,
-      bind_ok]
+    simp only [hd.1, hd.2, decide_true, Bool.and_self, ↓reduceIte]
     exact ⟨.Err .LoanDepth, _, w4, rfl, rfl⟩
-  · rw [ite_eq_right hd] at m6
-    subst m6
+  · obtain rfl := m6.trans (ite_eq_right hd)
     rw [ite_eq_right fun h' => hd ⟨hrv.trans (Bool.and_eq_true_iff.1 h').1,
       of_decide_eq_true (Bool.and_eq_true_iff.1 h').2⟩]
-    simp only [branch_ok, bind_ok]
-    refine ⟨.Ok (f, o), _, w4, rfl, ?_⟩
-    cases endedAt dl now sv with
-    | some _ => rfl
-    | none =>
-      simp only [called]
-      congr 1; funext c₁
-      cases receiverFor I c (endpointFor I c f.object) none with
-      | none =>
-        dsimp only
-        congr 1; funext ⟨r, _, _, _, _, _, _, _⟩
-        cases r <;> simp only [uncurry_apply_pair, branch_ok, branch_err, from_residual_err,
-          bind_ok] <;> rfl
-      | some _ =>
-        dsimp only
-        congr 1; funext ⟨r, _, _, _, _, _, _, _, _⟩
-        cases r <;> simp only [uncurry_apply_pair, branch_ok, branch_err, from_residual_err,
-          bind_ok] <;> rfl
+    exact ⟨.Ok (f, o), _, w4, rfl, rfl⟩
 
 /-! ## What the checks say -/
 
