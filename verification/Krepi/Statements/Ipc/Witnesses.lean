@@ -24,6 +24,8 @@ the root, as the creation leaves it, and not that of each. The entries of `ipc` 
 lead to each state, with `ComposedWitnesses.run` for the choice of the thread that
 runs. Two steps are no entry: `wSet` begins a wait on a wait set, and `wRefused`
 releases an endpoint and clears its record, as `StateRepr` reads that of a free slot.
+And `wLeft` changes two records of `wIdle` into what no entry leaves, but the premises
+admit: they do not ask that a state is one that the entries reach.
 
 **The owner of a thread.** The statements take no conjunct of `State.Holds` of `ipc`
 that reads it, and `ownersFail` shows each to fail. `State.OwnersDistinct` does so on
@@ -128,10 +130,15 @@ def wBuilt : State := built?.getD default
 @[inherit_doc wBuilt] def wRefused : State := refused?.getD default
 @[inherit_doc wBuilt] def wSet : State := set?.getD default
 
+/-- `wIdle`, where B runs, with the slots of a receive in the reply record of B and an
+entry of the process of C in its wait record, each as of a wait that has ended. -/
+def wLeft : State := wIdle.modifyThread 2 fun x =>
+  { x with reply.slots := some (2, 3), wait.entries := [⟨3, 1, 0, 1⟩] }
+
 /-- The states with initialized endpoints, the party that runs and the time of its entry. -/
 def cases : List (State × Party × UInt64) :=
   [(wIdle, pB, 2), (wWaits, pA, 4), (wServes, pB, 6), (wChain, pC, 8), (wQueued, pB, 6),
-    (wRefused, pB, 6), (wSet, pA, 4)]
+    (wRefused, pB, 6), (wSet, pA, 4), (wLeft, pB, 2)]
 
 /-- What an entry returns and the results of thread slot `i` after it. -/
 def gives (r : Except IpcError (State × α)) (i : Nat) : Option (α × Option Results) :=
@@ -236,6 +243,16 @@ theorem call :
         (fun x => (x.2, x.1.queue 0, (x.1.waitAt 2).kind)) = some (.blocked, [1], .none) := by
   unfold ReceiverReady QuotaRoom Capabilities.State.alive
   refine ⟨⟨?_, ?_, ?_⟩, ?_, ?_⟩ <;> decide +kernel
+
+/-- `call` by B of E1 on `wLeft`: the wait of the call has the entry of the process of
+B, and the slots of the receive are still there. They are of different waits, so
+`StateRepr.party` compares the two only while the thread waits in a receive. -/
+theorem callLeft : (wLeft.replyAt 2).slots = some (2, 3) ∧
+    (wLeft.waitAt 2).entries.map (·.process) = [3] ∧
+    (wLeft.call pB H1 W 0 none true 2).toOption.map (fun x => (x.2, (x.1.waitAt 2).kind,
+      (x.1.waitAt 2).entries.map (·.process), (x.1.replyAt 2).slots)) =
+        some (.blocked, .call, [2], some (2, 3)) := by
+  decide +kernel
 
 /-- `receive` by B on E0 on `wIdle`, `wQueued` and `wRefused`: the checks pass, and
 the quota of B's process, which is there, has room for a call with a transfer. The
