@@ -35,7 +35,7 @@ open Krepi.Proofs.Ipc.Refinement.ObjectsLemmas
 namespace Krepi.Proofs.Ipc.Refinement.CapsLemmas
 
 /-- What a write gives: its result and the buffer. -/
-abbrev Written := core.result.Result Unit capabilities.CapabilityError × objects.WriteSet
+abbrev WriteResult := core.result.Result Unit capabilities.CapabilityError × objects.WriteSet
 
 /-- What a quota entry on a record gives. -/
 abbrev Charged := core.result.Result Unit objects.ObjectError × objects.QuotaRecord
@@ -48,25 +48,25 @@ variable (ws : objects.WriteSet) (r : capabilities.EntryRef)
   (f : objects.CapabilityEntry → objects.CapabilityEntry)
 
 /-- The words of the copy of the entry of `r` changed by `f`; `InvalidState` without that copy. -/
-def onEntry : Written :=
+def onEntry : WriteResult :=
   match heldEntry ws r.process.val r.slot.val with
   | some x => (.Ok (), putCopy ws (entryKey r) (.Entry (f x)))
   | none => (.Err (.Object .InvalidState), ws)
 
 /-- The same, with nothing changed for a reference that is none. -/
-def onLive : Written :=
+def onLive : WriteResult :=
   if (entryRefOf r).isNone then (.Ok (), ws) else onEntry ws r f
 
 /-- `link`: `other` the link `field` of the entry of `r`. -/
 def writeLink (field : capabilities.entry.EntryLink) (other : capabilities.EntryRef) :
-    Written :=
+    WriteResult :=
   onLive ws r (relinkOf · field other)
 
 /-- `restate`: `state` the state of the entry of `r`. -/
-def writeState (state : capabilities.EntryState) : Written := onEntry ws r (setStateIn · state)
+def writeState (state : capabilities.EntryState) : WriteResult := onEntry ws r (setStateIn · state)
 
 /-- `write`: `e` in the place of the entry of `r`. -/
-def writeEntry (e : capabilities.Entry) : Written := onEntry ws r fun _ => encodeIn e
+def writeEntry (e : capabilities.Entry) : WriteResult := onEntry ws r fun _ => encodeIn e
 
 theorem writing_entry_eq :
     objects.write_set.WriteSet.entry ws r.process (UScalar.cast .U32 r.slot) =
@@ -175,7 +175,7 @@ theorem run_write (h : Run t ws₀ staged changed T ws s) {p i : Nat}
 /-- The end of a quota entry on the record of `k`: its record in the copy, which `c` gives, or its
 error with nothing changed. -/
 def recorded (ws : objects.WriteSet) (k : objects.WriteKey) (y : Charged)
-    (c : objects.QuotaRecord → objects.WriteCopy) : Written :=
+    (c : objects.QuotaRecord → objects.WriteCopy) : WriteResult :=
   match y with
   | (.Ok _, r) => (.Ok (), putCopy ws k (c r))
   | (.Err e, _) => (.Err (ofObject e), ws)
@@ -183,7 +183,7 @@ def recorded (ws : objects.WriteSet) (k : objects.WriteKey) (y : Charged)
 /-- The quota entry `f` on the record that the copy under `k` holds: that of a slot, which keeps its
 state and generation, or that of the kernel domain; `InvalidState` without one. -/
 def onRecord (ws : objects.WriteSet) (k : objects.WriteKey) (f : objects.QuotaRecord → Charged) :
-    Written :=
+    WriteResult :=
   match heldCopy ws (keyOf k) with
   | some (.Slot sl) => recorded ws k (f sl.record) fun r => .Slot ⟨sl.state, sl.generation, r⟩
   | some (.Record r) => recorded ws k (f r) .Record
@@ -192,13 +192,13 @@ def onRecord (ws : objects.WriteSet) (k : objects.WriteKey) (f : objects.QuotaRe
 instance writing_inhabited : Inhabited Charged := ⟨(.Ok (), objects.NO_USAGE)⟩
 
 /-- `charge`: one capability slot, ordinary, to the process of slot `p`. -/
-def writeCharge (ws : objects.WriteSet) (p : U32) : Written :=
+def writeCharge (ws : objects.WriteSet) (p : U32) : WriteResult :=
   onRecord ws (.Slot .Process p) fun r =>
     valueOf (objects.quota.QuotaRecord.charge r .CapabilitySlots 1#u64 .Ordinary)
 
 /-- `credit`: one of `item`, ordinary, to the record of `k`. -/
 def writeCredit (ws : objects.WriteSet) (k : objects.WriteKey) (item : objects.QuotaItem) :
-    Written :=
+    WriteResult :=
   onRecord ws k fun r => valueOf (objects.quota.QuotaRecord.credit r item 1#u64 .Ordinary)
 
 theorem charge_eq (ws : objects.WriteSet) (p : U32) :
@@ -239,7 +239,7 @@ theorem credit_eq (ws : objects.WriteSet) (k : objects.WriteKey) (item : objects
 run goes on with the state after it, or both fail alike, and the buffer is as it was. -/
 def Ends (t : objects.ObjectTable) (ws₀ : objects.WriteSet)
     (staged changed : List Krepi.Spec.Objects.Key) (T : capabilities.Tables)
-    (ws : objects.WriteSet) (y : Written) : Except CapabilityError State → Prop
+    (ws : objects.WriteSet) (y : WriteResult) : Except CapabilityError State → Prop
   | .ok u => ∃ ws', y = (.Ok (), ws') ∧ Run t ws₀ staged changed T ws' u
   | .error x => ∃ e, y = (.Err e, ws) ∧ errorOf e = x
 

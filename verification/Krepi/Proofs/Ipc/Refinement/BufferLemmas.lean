@@ -457,23 +457,6 @@ theorem kept_pushItem (t : objects.ObjectTable) {ws : objects.WriteSet} (hlen : 
   have hl := (List.getElem?_eq_some_iff.1 hi).1
   rw [itemsOf_pushItem t hlen, List.getElem?_append_left hl, hi]
 
-/-- The copy under a key that a call does not change stays. -/
-theorem heldCopy_of_kept {ws ws' : objects.WriteSet} {ks : List Key} (h : Kept ws ws' ks) {K : Key}
-    {c : objects.WriteCopy} (hc : heldCopy ws K = some c) (hK : K ∉ ks) :
-    heldCopy ws' K = some c := by
-  simp only [heldCopy, Option.map_eq_some_iff] at hc ⊢
-  obtain ⟨⟨k, c⟩, hf, rfl⟩ := hc
-  obtain ⟨hk, i, hi, he, hb⟩ := List.find?_eq_some_iff_getElem.1 hf
-  have hk' : keyOf k = K := by simpa using hk
-  obtain ⟨c', hc', hs⟩ := h i k c (by rw [List.getElem?_eq_getElem hi, he])
-  obtain ⟨hi', he'⟩ := List.getElem?_eq_some_iff.1 hc'
-  refine ⟨(k, c), List.find?_eq_some_iff_getElem.2 ⟨hk, i, hi', ?_, fun j hj => ?_⟩, rfl⟩
-  · rw [he', hs (hk' ▸ hK)]
-  · obtain ⟨d, hd, -⟩ := h j _ _ (List.getElem?_eq_getElem (Nat.lt_trans hj hi))
-    have := hb j hj
-    rw [(List.getElem?_eq_some_iff.1 hd).2]
-    exact this
-
 /-! ## The buffer of the specification -/
 
 section Repr
