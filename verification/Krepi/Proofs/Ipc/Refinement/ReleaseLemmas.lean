@@ -246,13 +246,6 @@ theorem release_refused (t : objects.ObjectTable) (ws : objects.WriteSet)
     rw [tableOf_numberNat] at hn
     simp only [numbers_eq, bind_ok, hn, decide_false, Bool.false_eq_true, ↓reduceIte]
 
-/-- The counts of a buffer whose copies fit the table. -/
-theorem release_counts_lt {T : ObjectTable} {B : WriteSet} (hw : B.WellFormed T) (hf : B.Fits T) :
-    ∀ p n, B.counts? p = some n → n.free + 1 < 2 ^ 64 ∧ n.retired + 1 < 2 ^ 64 := by
-  intro p n h
-  have := buffer_counts_lt hw hf h
-  omega
-
 /-- `ObjectTable::release` on a buffer whose copies fit the table. -/
 theorem release_spec (t : objects.ObjectTable) (ws : objects.WriteSet) {B : WriteSet}
     (r : objects.ObjectRef) (k : objects.ObjectKind) (hB : WriteSetRepr ws B)
@@ -260,7 +253,8 @@ theorem release_spec (t : objects.ObjectTable) (ws : objects.WriteSet) {B : Writ
     objects.table.ObjectTable.release t ws r k ⦃ x ws' =>
       Released (tableOf t) B ws r (kindOf k) x ws' ⦄ := by
   unfold objects.table.ObjectTable.release
-  exact release_copies_spec t.capacities t.first ws r k rfl rfl hB hw.2.1
-    (release_counts_lt hw hfit)
+  exact release_copies_spec t.capacities t.first ws r k rfl rfl hB hw.2.1 fun p n h => by
+    have := buffer_counts_lt hw hfit h
+    omega
 
 end Krepi.Proofs.Ipc.Refinement.ObjectsLemmas
