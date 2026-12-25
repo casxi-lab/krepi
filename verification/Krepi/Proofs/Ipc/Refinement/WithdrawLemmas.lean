@@ -159,11 +159,9 @@ private theorem withdrawFor_spec (hU : Usize64) (hT : SameLive t s .thread) (hC 
     have hP : probed s r.slot.val (n + 1) = r.slot.val ::
       if hasSource s r.slot.val && (s.replyAt r.slot.val).call == .delivered then
         probed s (s.serverOf r.slot.val) n else [] := rfl
-    have hm : r.slot.val ∈ probed s r.slot.val (n + 1) := by rw [hP]; exact List.mem_cons_self
-    have hn' := hn
-    rw [hP] at hn'
+    have hm : r.slot.val ∈ probed s r.slot.val (n + 1) := List.mem_cons_self
     obtain ⟨l₁, ws₁, B₁, he, hg, h₁, hH₁, hr₁⟩ := h.ledger.withdraw hU h.ledgerHeld h.buffered hT
-      hl hn' (Room.mono hR (fun k hk => .inr (List.mem_singleton.1 hk ▸
+      hl hn (Room.mono hR (fun k hk => .inr (List.mem_singleton.1 hk ▸
         List.mem_map_of_mem hm)) (Nat.le_refl 0))
     have h₁ := parts_ledger (s' := withdrawing s (L ++ [r.slot.val])) h hg ⟨rfl, rfl, rfl⟩ h₁ hH₁
       (h.runHeld.mono hg.sub) rfl (h.dispatch.congr rfl rfl)
@@ -234,9 +232,9 @@ theorem withdraw_spec (hU : Usize64) (h : Parts I c w wc q l t ws B s)
   obtain ⟨o, l', ws', B', he, ho, hg, h₁, hr⟩ := withdrawFor_spec hU hT hC 8 [] l ws B r none h hl
     (hc ▸ hw.nodup) (fun j hj hd => ⟨(hw.probe j hj).2 hd, hS j hj hd⟩) rfl hR
   rw [← hc] at ho
-  have hq := withdraw_eq (I := I) (c := c) (w := w) (wc := wc) (l := l) (t := t) (ws := ws) r
-  simp only [he, bind_ok, uncurry_apply_pair] at hq
-  exact spec_of_eq hq ⟨tableKept_refl t, o, B', rfl, ho, hg, parts_ledger h hg ⟨rfl, rfl, rfl⟩
+  rw [withdraw_eq, he]
+  simp only [bind_ok, uncurry_apply_pair]
+  exact spec_of_eq rfl ⟨tableKept_refl t, o, B', rfl, ho, hg, parts_ledger h hg ⟨rfl, rfl, rfl⟩
     (LedgerStands.withdrawn (v := r.slot.val) h₁.ledger hw) h₁.ledgerHeld h₁.runHeld rfl
     (h.dispatch.congr rfl rfl), hr⟩
 
@@ -266,6 +264,21 @@ private theorem run_cases (h : Parts I c w wc q l t ws B s) (hl : s.liveThread (
     cases (rawState q r.slot.val).state <;> simp [ht, runOf]
   · rw [ite_eq_right fun h => ht (refOf_inj.1 h.1)]; exact .inr (.inr ⟨.inl ht, rfl⟩)
 
+/-- The keys of a charge and of the requeue after it are those of the statement. -/
+private theorem keys_charge {a b d e k : Krepi.Spec.Objects.Key} :
+    k ∈ [b, d, a] ++ [a, e] ↔ k ∈ [e, a, e, a, b, d] := by
+  simp only [List.mem_append, List.mem_cons, List.not_mem_nil, or_false]; tauto
+
+/-- The neighbours of thread slot `i` in its queue, each the head or a slot. -/
+private theorem keys_near {i : Nat} {b e : Krepi.Spec.Objects.Key} (hb : b = REC ∨ ∃ j, b = T j)
+    (he : e = REC ∨ ∃ j, e = T j) : ∃ near : List Nat, near.length ≤ 2 ∧
+      ∀ k, k ∈ [T i, b, e, REC] ↔ k ∈ [REC, T i] ++ near.map T := by
+  rcases hb with rfl | ⟨m, rfl⟩ <;> rcases he with rfl | ⟨n, rfl⟩
+  · exact ⟨[], Nat.zero_le _, fun k => by simp; tauto⟩
+  · exact ⟨[n], Nat.le_succ _, fun k => by simp; tauto⟩
+  · exact ⟨[m], Nat.le_succ _, fun k => by simp; tauto⟩
+  · exact ⟨[m, n], Nat.le_refl _, fun k => by simp; tauto⟩
+
 /-- `scheduler.requeue` of the live thread `r`, which is that of the dispatch when it runs. The
 dispatch goes on with the owner of the present context, after a loan or a withdrawal. A thread
 that is neither running nor ready stays, which `checks.requeued` accepts. -/
@@ -289,26 +302,22 @@ theorem requeue_spec (hU : Usize64) (hA : SchedulerRequeue) (h : Parts I c w wc 
   obtain ⟨a, ha, ho⟩ := h.ledger.available hU hT hN ⟨rfl, rfl⟩ hl
   obtain ⟨h1, h2, h3⟩ := hA hU q l t ws r now a h.runHeld.shaped hi ha
   have stays : (s.threadAt r.slot.val).run ≠ .running → requeued s r.slot.val (word64 now) = s :=
-    fun hn => by
-      unfold requeued; split
-      · exact ite_eq_right fun h => hn h.2
-      · rfl
+    fun hn => by unfold requeued; split <;> first | exact ite_eq_right fun h => hn h.2 | rfl
   rcases run_cases h hl with ⟨ht, hx, hz⟩ | ⟨ht, hx, hz⟩ | ⟨hd, hz⟩ <;>
     simp only [hz, reduceCtorEq, ↓reduceIte, ne_eq, not_true_eq_false, not_false_eq_true,
       forall_const] at hR hc stays ⊢
-  · clear h2 h3
-    obtain ⟨d, hcur, rfl, hsd⟩ := h.dispatch.current hc (liveThread_reads hl).1
+  · obtain ⟨d, hcur, rfl, hsd⟩ := h.dispatch.current hc (liveThread_reads hl).1
     have hK : chargeItems s = [REC, T d.thread.slot.val, T (refOf d.owner).slot.toNat,
       CLS (s.ledger.state.recordAt (refOf d.owner).slot.toNat).cls] := by
         simp only [chargeItems, hsd]
     rw [hK] at hR ⊢
     obtain ⟨l₁, ws₁, B₁, he, hg, hL, hH, hr⟩ := h.ledger.charge (d := d) hU h.ledgerHeld h.buffered
       hT hN hO (hcur ▸ h.dispatch) hsd hl (.Slot .Thread d.thread.slot)
-      (Room.mono hR (fun k hk => .inr (by
-        simp only [List.mem_cons, List.not_mem_nil, or_false] at hk ⊢; tauto)) (Nat.le_refl 0))
+      (Room.mono hR (fun k hk => .inr (keys_charge.1 (List.mem_append_left _ hk)))
+        (Nat.le_refl 0))
     have hR₁ : Room B₁ [T d.thread.slot.val, REC] 0 := hg.room (M := []) hR
-      (fun k hk => .inr (.inl (by simp at hk ⊢; tauto)))
-      (fun k hk => .inr (.inl (by simp at hk ⊢; tauto))) (Nat.le_refl 0)
+      (fun k hk => .inr (.inl (keys_charge.1 (List.mem_append_left _ hk))))
+      (fun k hk => .inr (.inl (keys_charge.1 (List.mem_append_right _ hk)))) (Nat.le_refl 0)
     obtain ⟨⟨x, q', l', ws'⟩, hq, rfl, rfl, hrr, hsame, hrec, hS, h4, h5⟩ := spec_iff.1
       (h1 d l₁ ws₁ B₁ ht hx hcur rfl (h.runHeld.mono hg.sub).staged hg.buffered.repr hR₁ he)
     have hg' := staged_of hg.buffered hS hR₁
@@ -317,43 +326,33 @@ theorem requeue_spec (hU : Usize64) (hA : SchedulerRequeue) (h : Parts I c w wc 
           dispatch := some ⟨d.thread.slot.val, word64 now, s.contextOwner d.thread.slot.val⟩ } := by
       unfold requeued; rw [hsd]; simp only [hz, and_self, ↓reduceIte]
     have hv : runView q' = runView q := funext fun j => Prod.ext (hsame j).1 (hsame j).2
-    have hk := staging_keys (L' := [REC, T d.thread.slot.val, REC, T d.thread.slot.val,
-      T (refOf d.owner).slot.toNat, CLS (s.ledger.state.recordAt (refOf d.owner).slot.toNat).cls])
-      (hg.trans hg') fun k => by simp; tauto
+    have hk := staging_keys (hg.trans hg') fun _ => keys_charge
     refine ⟨_, _, _, _, _, [], hq, rfl, rfl, rfl, Nat.le_refl 0, hk, ?_, hv, hrr, hr⟩
     rw [hs']
     refine parts_ledger h hk ⟨rfl, rfl, rfl⟩ (hL.congr rfl (poolsKept_refl _)) (hH.mono hg'.sub)
       ⟨h4, h5⟩ hv ?_
     rw [hrec, ← ho]
     exact ⟨rfl, by rintro _ ⟨⟩; exact h.dispatch.ref d hcur⟩
-  · clear h1 h3
-    rw [stays]
+  · rw [stays]
     obtain ⟨⟨x, q', l', ws'⟩, hq, rfl, rfl, hrr, hsame, hcur, b, e, hb, he, hS, h4, h5⟩ :=
       spec_iff.1 (h2 B ht hx h.runHeld.staged h.buffered.repr
-        (Room.mono hR (fun k hk => .inr (by simp at hk ⊢; tauto)) (Nat.le_refl 2)))
-    obtain ⟨near, hn, hL⟩ : ∃ near : List Nat, near.length ≤ 2 ∧
-        ∀ k, k ∈ [T r.slot.val, b, e, REC] ↔ k ∈ [REC, T r.slot.val] ++ near.map T := by
-      rcases hb with rfl | ⟨i, rfl⟩ <;> rcases he with rfl | ⟨j, rfl⟩
-      · exact ⟨[], Nat.zero_le _, fun k => by simp; tauto⟩
-      · exact ⟨[j], Nat.le_succ _, fun k => by simp; tauto⟩
-      · exact ⟨[i], Nat.le_succ _, fun k => by simp; tauto⟩
-      · exact ⟨[i, j], Nat.le_refl _, fun k => by simp; tauto⟩
+        (Room.mono hR (fun _ hk => .inr ((List.Perm.swap ..).mem_iff.1 hk)) (Nat.le_refl 2)))
+    obtain ⟨near, hn, hL⟩ := keys_near (i := r.slot.val) hb he
     have hg := staged_of h.buffered hS (ObjectsLemmas.room_subset (xs := near.map T) hR
       (fun k hk => List.mem_append.1 ((hL k).1 hk)) (by simpa using hn))
     have hv : runView q' = runView q := funext fun j => Prod.ext (hsame j).1 (hsame j).2
     exact ⟨_, _, _, _, _, near, hq, rfl, rfl, rfl, hn, staging_keys hg hL,
       parts_ledger h hg ⟨rfl, rfl, rfl⟩ h.ledger (h.ledgerHeld.mono hg.sub) ⟨h4, h5⟩ hv
         (hcur ▸ h.dispatch), hv, hrr, rfl⟩
-  · clear h1 h2
-    rw [stays]
+  · rw [stays]
     have hR : Room B [T r.slot.val, REC] 0 :=
-      Room.mono hR (fun k hk => .inr (by simp at hk ⊢; tauto)) (Nat.le_refl 0)
+      Room.mono hR (fun _ hk => .inr ((List.Perm.swap ..).mem_iff.1 hk)) (Nat.le_refl 0)
     obtain ⟨⟨x, q', l', ws'⟩, hq, rfl, rfl, rfl, hS⟩ := spec_iff.1 (h3 B hd h.buffered.repr hR)
     have hg := staged_of h.buffered hS hR
     exact ⟨_, _, _, _, _, [], hq, rfl, rfl, by simp, Nat.le_refl 0,
-      staging_keys hg fun k => by simp; tauto, parts_ledger h hg ⟨rfl, rfl, rfl⟩ h.ledger
-        (h.ledgerHeld.mono hg.sub) (h.runHeld.mono hg.sub) rfl h.dispatch, rfl, ⟨rfl, rfl, rfl⟩,
-      rfl⟩
+      staging_keys hg fun _ => (List.Perm.swap ..).mem_iff,
+      parts_ledger h hg ⟨rfl, rfl, rfl⟩ h.ledger (h.ledgerHeld.mono hg.sub)
+        (h.runHeld.mono hg.sub) rfl h.dispatch, rfl, ⟨rfl, rfl, rfl⟩, rfl⟩
 
 /-! ## The withdrawal with its requeue -/
 
