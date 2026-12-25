@@ -483,7 +483,8 @@ notice of its limit in every job whose limit is an expression; to main
 commands that run under `deadline.sh` at a deadline at least two minutes
 before the limit of their step, the builds of the image in the canary and
 the two image workflows included, and to every command of their steps under
-that script at a deadline that with its kill-after ends before that limit;
+that script at a deadline that with its kill-after ends before that limit,
+whose failure no pipe to `tee` hides;
 to workflow commands that are off in every step of those three workflows
 that prints text of Aeneas, Charon, the image or the registry, which one
 test runs with a stand-in of `git` that prints a workflow command, and to

@@ -3352,6 +3352,14 @@ fn the_main_commands_of_the_formal_workflows_run_under_their_deadlines() {
                 let name = step["name"].as_str().unwrap_or_default();
                 let limit = step["timeout-minutes"].as_i64();
                 written += script.matches(&format!("exec bash {DEADLINE} ")).count();
+                // A pipe under the script does not hide a failure before it:
+                // the shell fails with it or reads its status.
+                let under = script.split_once(&format!("exec bash {DEADLINE} "));
+                let hides = |(_, command): (&str, &str)| {
+                    let kept = [" bash -o pipefail -c ", "${PIPESTATUS[0]}"];
+                    command.contains("| tee ") && !kept.iter().any(|it| command.contains(it))
+                };
+                assert!(!under.is_some_and(hides), "{path}: {key}: {name}");
                 for line in logical_lines(script) {
                     let Some((_, _, deadline, kill)) = deadline_options(&line) else {
                         continue;
@@ -3533,8 +3541,10 @@ fn the_steps_that_print_upstream_text_turn_workflow_commands_off() {
                     continue;
                 }
                 found.push(name);
-                // The verdict ends with an annotation of its own; another
-                // test runs it.
+                // The comparator step of the canary first runs a probe, as
+                // the step that probes the gate, whose text is its own. The
+                // verdict ends with an annotation of its own; another test
+                // runs it.
                 let off = script.starts_with(STOP_COMMANDS)
                     || (logical_lines(script).iter())
                         .any(|line| deadline_options(line).is_some_and(|options| options.0))

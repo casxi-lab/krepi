@@ -606,7 +606,8 @@ fn check(git: &mut dyn Git, text: &str, layout: &Layout, work: &Path) -> Result<
         record.statement_side.extend(side.then(|| path.to_string()));
         record.proofs.extend(proof.then(|| path.to_string()));
         record.sources.extend(source.then(|| path.to_string()));
-        let pin = path == layout.toolchain || crate::repo::is_within(path, layout.tooling);
+        let pin = [layout.toolchain, layout.extraction].contains(&path)
+            || crate::repo::is_within(path, layout.tooling);
         record.pins.extend(pin.then(|| path.to_string()));
         let registry = registries.contains(&path);
         if !(side || proof || statements || registry) {
@@ -1733,10 +1734,13 @@ mod tests {
     fn a_change_of_the_tool_pins_without_the_spec_label_fails() {
         let mut fixture = project("tool-pins");
         let (manifest, patch) = (LAYOUT.toolchain, "verification/tooling/aeneas-x.patch");
-        commit(&fixture, &[(patch, "a patch\n")]);
+        let configuration = LAYOUT.extraction;
+        commit(&fixture, &[(patch, "a patch\n"), (configuration, "# a\n")]);
         let before = hash(&mut fixture, &LAYOUT);
-        // The manifest and the patch changed, and the patch removed.
+        // The manifest and the patch changed, the patch removed, and a
+        // comment of the configuration changed.
         for (path, text) in [
+            (configuration, Some("# b\n")),
             (manifest, Some("{}\n")),
             (patch, Some("another patch\n")),
             (patch, None),
@@ -1750,6 +1754,8 @@ mod tests {
             let record = guard(&mut fixture, &base, &[], None);
             let why = format!("it changes the tool pins {path} without the label spec");
             assert_eq!(failed(&record), [("tool-pins-need-spec", why.as_str())]);
+            let proof = guard(&mut fixture, &base, &["proof"], PROVING);
+            assert_eq!(failed(&proof), failed(&record));
             assert_eq!(record.statement_side, Vec::<String>::new());
             assert_eq!(record.statement_hash, before);
             let approved = approval(&before);

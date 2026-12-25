@@ -227,7 +227,7 @@ fn record(path: &Path) -> Option<(String, Receipt)> {
 /// Runs `lake comparator` in `stage` as a command of `unit` on the challenge
 /// `module`, which declares each theorem of `pairs` with its statement after
 /// `imports`, with the `allowed` axioms. Its problems are none when it passed,
-/// else its `error:` lines or its reason.
+/// else the lines that report an error or its reason.
 fn judge(
     gate: &mut Gate,
     stage: &Path,

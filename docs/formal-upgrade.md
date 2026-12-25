@@ -81,10 +81,11 @@ on the statement side, and needs no label `spec`.
    and then takes `opam.switch_export_sha256` from the `versions.json` that
    the build uploads. After the merge, `formal image publish` publishes the
    image from `main`.
-4. **The pin.** The second pull request puts the candidate, where there is
-   one, into force, with the label `spec`, and pins the published digest in
-   `verification/image-pin.json` and in `IMAGE` of `formal.yml`,
-   `formal-measure.yml` and `formal-calibration.yml` below
+4. **The pin.** Of the two pull requests, the one that changes the manifest
+   or the patch in force needs the label `spec`: the second where there is
+   a candidate, which it puts into force, and else the first. The second
+   pins the published digest in `verification/image-pin.json` and in `IMAGE`
+   of `formal.yml`, `formal-measure.yml` and `formal-calibration.yml` below
    `.github/workflows/`, with the fixture and the further run of the image
    workflows that [changing a tool](formal-verification.md#changing-a-tool)
    describes. The job `formal run` of the gate's CI on

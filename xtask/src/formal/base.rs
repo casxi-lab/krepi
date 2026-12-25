@@ -350,12 +350,7 @@ fn round(
         return Err(format!("{path} differs from the one read at the start"));
     }
     let (axioms, tcb) = (input(layout.axioms)?, input(layout.tcb)?);
-    let mut sources = Sources {
-        registry: lean::load_axioms(&axioms).map_err(|e| format!("{}: {e}", layout.axioms))?,
-        tcb: lean::load_tcb(&tcb).map_err(|error| format!("{}: {error}", layout.tcb))?,
-        layout: Some(layout),
-        ..Sources::default()
-    };
+    let mut sources = Sources::of(layout, &axioms, &tcb)?;
     let installation = gate.installation()?;
     // No command may write the library, with its packages, or Lean.
     let read_only = [installation.backend(), installation.lean_bin().join("..")];
@@ -1615,6 +1610,25 @@ pub(crate) mod tests {
             fs::read_to_string(installed).expect("the template"),
             template
         );
+    }
+
+    #[test]
+    fn a_native_decision_item_admits_the_axiom_of_a_proof_in_its_file() {
+        let (module, theorem) = ("Krepi.Proofs.Main", "Krepi.Proofs.Main.m");
+        let axiom = format!("_private.{module}.0.{theorem}._native.native_decide.ax_1_1");
+        let depends = format!("{theorem} depends on {axiom}");
+        for (file, problems) in [("Main", vec![]), ("Counter", vec![depends])] {
+            let mut fixture = base("handwritten-native");
+            axioms(&fixture, theorem, &axiom);
+            let script = format!("echo 'krepi-audit native {axiom} {module}'\n");
+            lake_script(&fixture, "audit", &script);
+            let item = json!({"kind": "native-decision", "reason": "Reviewed.",
+                "file": format!("verification/Krepi/Proofs/{file}.lean"), "declaration": theorem});
+            let tcb = json!({"schema": 1, "items": [item]});
+            fixture.write(LAYOUT.tcb, &tcb.to_string());
+            let done = run(&mut fixture);
+            assert_eq!(record(&done).theorems[theorem].problems, problems, "{file}");
+        }
     }
 
     #[test]

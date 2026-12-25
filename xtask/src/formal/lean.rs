@@ -117,16 +117,7 @@ pub fn module_file(module: &str) -> String {
 /// error that Lean names, the word `error(<name>):`, as `lake env lean`
 /// prints it; the log of a Lake build leaves the name out.
 pub fn reports_error(line: &str) -> bool {
-    let named = |word: &str| {
-        let name = word.strip_prefix("error(");
-        let name = name.and_then(|rest| rest.strip_suffix("):"));
-        name.is_some_and(|name| {
-            !name.is_empty()
-                && name
-                    .chars()
-                    .all(|c| c.is_alphanumeric() || "._".contains(c))
-        })
-    };
+    let named = |word: &str| word.starts_with("error(") && word.ends_with("):");
     line.contains("error:") || line.split_whitespace().any(named)
 }
 
@@ -232,7 +223,7 @@ pub enum Token {
 }
 
 /// The tokens of the Lean `text` with their lines. White space, comments,
-/// and string, raw string and character literals are skipped, but the `{}`
+/// `}` and string, raw string and character literals are skipped, but the `{}`
 /// parts of a string, which an interpolated string reads as code, are not.
 pub fn tokens(text: &str) -> Vec<(usize, Token)> {
     let (chars, mut tokens) = (Vec::from_iter(text.chars()), Vec::new());
@@ -301,7 +292,10 @@ fn scan(chars: &[char], mut at: usize, braced: bool, tokens: &mut Vec<(usize, To
                 at = to.map_or(chars.len(), |to| to + close.len());
             }
             ('\'', Some(n)) if n == '\\' || chars.get(at + 1) == Some(&'\'') => ends(&mut at, '\''),
-            ('{', _) => depth += 1,
+            ('{', _) => {
+                depth += 1;
+                tokens.push((start, Token::Symbol(c)));
+            }
             ('}', _) if braced && depth == 0 => return at,
             ('}', _) => depth -= usize::from(depth > 0),
             _ if c == '«' || c == '_' || c.is_alphanumeric() => {
@@ -340,14 +334,20 @@ pub fn source_problems(path: &str, text: &str, tcb: &[Item], layout: &Layout) ->
         _ => None,
     };
     // The option `native` of `decide` may be set far from it, as in a
-    // configuration with a name, so every `native` is reported but one after
-    // `|`, a constructor, and one after `.`, a constructor or a field that is
-    // read, unless `:` follows, as in `{ w with cfgs[0].native := true }`
-    // and with a type before the `:=`.
-    let named = |at: usize| match at.checked_sub(1).and_then(symbol) {
-        Some('|') => true,
-        Some('.') => symbol(at + 1) != Some(':'),
-        _ => false,
+    // configuration with a name, so every `native` is reported but one right
+    // after `|` on its line, a constructor, and one right after `.` on its
+    // line, a constructor or a field that is read, unless `:` follows, as in
+    // `{ w with cfgs[0].native := true }` and with a type before the `:=`.
+    // On another line, either may end the value of the field before, as in
+    // `{ n := |x|` and `{ n := f ..`, since a line break separates fields as
+    // a comma does.
+    let named = |at: usize| {
+        let before = at.checked_sub(1).filter(|i| tokens[*i].0 == tokens[at].0);
+        match before.and_then(symbol) {
+            Some('|') => true,
+            Some('.') => symbol(at + 1) != Some(':'),
+            _ => false,
+        }
     };
     let mut problems = Vec::new();
     for (at, (line, token)) in tokens.iter().enumerate() {
@@ -495,6 +495,19 @@ pub struct Sources {
     pub declared: BTreeSet<String>,
     pub native: BTreeMap<String, String>,
     pub layout: Option<Layout>,
+}
+
+impl Sources {
+    /// The sources of the project of `layout`, with the texts `axioms` and
+    /// `tcb` of its registries.
+    pub fn of(layout: Layout, axioms: &str, tcb: &str) -> Result<Self, String> {
+        Ok(Self {
+            registry: load_axioms(axioms).map_err(|e| format!("{}: {e}", layout.axioms))?,
+            tcb: load_tcb(tcb).map_err(|error| format!("{}: {error}", layout.tcb))?,
+            layout: Some(layout),
+            ..Self::default()
+        })
+    }
 }
 
 /// Whether a theorem of `kind` may depend on `axiom` with `sources`. Only a
@@ -1601,8 +1614,11 @@ mod tests {
             def d := fun | native => { native }\n\
             theorem b : 1 = 1 := by decide +«native»\n\
             def e := { w with cfgs[0].native := true }\n\
-            def f := { w with cfgs[0].native : Bool := true }\n";
-        let reported = [4, 5, 6, 7, 8].map(|line| format!("{path}:{line}: {NATIVE}"));
+            def f := { w with cfgs[0].native : Bool := true }\n\
+            def g : Cfg :=\n  { n := |x|\n    native := true }\n\
+            def h : Cfg := id <| { native := true }\n\
+            def i := fun | native => {\n    n := f ..\n    native }\n";
+        let reported = [4, 5, 6, 7, 8, 11, 12, 15].map(|line| format!("{path}:{line}: {NATIVE}"));
         assert_eq!(scanned(path, sets, ""), reported);
     }
 
