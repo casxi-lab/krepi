@@ -83,47 +83,6 @@ theorem slot_of_spec (x : core.result.Result objects.Slot objects.ObjectError)
   | Ok a => exact (spec_ok _).2 rfl
   | Err e => cases e <;> exact (spec_ok _).2 rfl
 
-/-- `slot_of` on the result of `resolve` for the kind thread: `State.resolve`,
-with the slot of the reference. -/
-theorem slot_of_resolved_spec (x : core.result.Result objects.Slot objects.ObjectError)
-    (r : objects.ObjectRef) (h : Resolved s r x) :
-    ledger.charging.slot_of x r ⦃ o =>
-      Agrees (fun i n => i = r.slot ∧ i.val = n) errorOf o (s.resolve (refOf r)) ⦄ := by
-  refine spec_mono (slot_of_spec x r) fun o ho => ?_
-  cases x with
-  | Ok a =>
-    obtain ⟨A, hA, -⟩ := agrees_ok_iff.1 h
-    cases o with
-    | Ok i =>
-      cases ho
-      simp only [State.resolve, hA, agrees_ok_ok, refOf_slot_toNat, and_self]
-    | Err d => exact ho.elim
-  | Err e =>
-    have he := agrees_err_iff.1 h
-    cases o with
-    | Ok i => exact ho.elim
-    | Err d =>
-      simp only [State.resolve, he, agrees_err_error]
-      exact ho
-
-/-- `resolve` followed by `slot_of`: `State.resolve`; a slot that resolves is
-that of the reference, below the capacity and one of the 256 slots. -/
-theorem resolve_slot_spec (x : core.result.Result objects.Slot objects.ObjectError)
-    (r : objects.ObjectRef) (hs : StateRepr l t s) (h : Resolved s r x) :
-    ledger.charging.slot_of x r ⦃ o =>
-      Agrees (fun i n => i.val = n) errorOf o (s.resolve (refOf r)) ∧
-        ∀ i, o = .Ok i → i = r.slot ∧ i.val < (tableOf t).capacity .thread ∧ i.val < 256 ⦄ := by
-  refine spec_mono (slot_of_resolved_spec x r h) fun o ho => ?_
-  cases o with
-  | Ok i =>
-    obtain ⟨n, hn, hi, rfl⟩ := agrees_ok_iff.1 ho
-    refine ⟨agrees_ok_iff.2 ⟨_, hn, rfl⟩, fun j hj => ?_⟩
-    cases hj
-    have hc := (resolve_ok hn).2.1
-    rw [← hs.table_eq] at hc
-    exact ⟨hi, hc, stateRepr_slot_lt hs hc⟩
-  | Err e => exact ⟨agrees_err_iff.2 (agrees_err_iff.1 ho), fun _ hj => nomatch hj⟩
-
 /-- The two cases of a check of a reference in a body: `slot_of` returns the
 slot of the reference, below the capacity, and `State.resolve` its number, or
 both give one error. -/
@@ -133,13 +92,20 @@ theorem resolve_slot_cases {x : core.result.Result objects.Slot objects.ObjectEr
         s.resolve (refOf r) = .ok r.slot.val ∧ r.slot.val < (tableOf t).capacity .thread) ∨
       ∃ e, ledger.charging.slot_of x r = ok (.Err e) ∧
         s.resolve (refOf r) = .error (errorOf e) := by
-  obtain ⟨o, ho, ha, hb⟩ := spec_iff.1 (resolve_slot_spec x r hs h)
-  cases o with
-  | Ok i =>
-    obtain ⟨rfl, hc, -⟩ := hb i rfl
-    obtain ⟨n, hn, rfl⟩ := agrees_ok_iff.1 ha
-    exact .inl ⟨ho, hn, hc⟩
-  | Err e => exact .inr ⟨e, ho, agrees_err_iff.1 ha⟩
+  obtain ⟨o, ho, hd⟩ := spec_iff.1 (slot_of_spec x r)
+  cases x with
+  | Ok a =>
+    obtain ⟨A, hA, -⟩ := agrees_ok_iff.1 h
+    have hr : s.resolve (refOf r) = .ok r.slot.val := by
+      simp only [State.resolve, hA, refOf_slot_toNat]
+    cases o with
+    | Ok i => cases hd; exact .inl ⟨ho, hr, hs.table_eq ▸ (resolve_ok hr).2.1⟩
+    | Err d => exact hd.elim
+  | Err e =>
+    have he := agrees_err_iff.1 h
+    cases o with
+    | Ok i => exact hd.elim
+    | Err d => exact .inr ⟨d, ho, by simp only [State.resolve, he]; exact congrArg _ hd.symm⟩
 
 /-! ## The keys of the items -/
 
@@ -189,7 +155,7 @@ theorem lent_owner_spec (lender : objects.ObjectRef) (hs : StateRepr l t s) :
 or the error of its resolution, and without one the slot of the lender. -/
 theorem owner_slot_of_spec (source : Option ledger.Source)
     (x : core.result.Result objects.Slot objects.ObjectError) (owner : objects.ObjectRef)
-    (lender : U32) (h : Resolved s owner x) :
+    (lender : U32) (hs : StateRepr l t s) (h : Resolved s owner x) :
     ledger.lending.owner_slot_of source x owner lender ⦃ o =>
       Agrees (fun i n => i.val = n) errorOf o
         (if (source.map sourceOf).isSome then s.resolve (refOf owner) else .ok lender.val) ⦄ := by
@@ -197,12 +163,9 @@ theorem owner_slot_of_spec (source : Option ledger.Source)
   cases source with
   | none => exact (spec_ok _).2 rfl
   | some src =>
-    refine spec_mono (slot_of_resolved_spec x owner h) fun o ho => ?_
-    cases o with
-    | Ok i =>
-      obtain ⟨n, hn, -, hi⟩ := agrees_ok_iff.1 ho
-      exact agrees_ok_iff.2 ⟨n, hn, hi⟩
-    | Err e => exact agrees_err_iff.2 (agrees_err_iff.1 ho)
+    obtain ⟨h1, h2, -⟩ | ⟨e, h1, h2⟩ := resolve_slot_cases hs h
+    · exact h1 ▸ (spec_ok _).2 (agrees_ok_iff.2 ⟨_, h2, rfl⟩)
+    · exact h1 ▸ (spec_ok _).2 (agrees_err_iff.2 h2)
 
 /-- `State.lend` past the resolutions of the lender and the borrower. -/
 theorem lend_eq {a b : Krepi.Spec.Objects.ObjectRef} {li bi : Nat} (ha : s.resolve a = .ok li)
@@ -246,7 +209,7 @@ theorem lend_body_spec (lender borrower owner : objects.ObjectRef)
       step as ⟨owner', ho'⟩
       replace ho' := ho' _ hsrc.symm
       replace hz : Resolved s owner' z := by unfold Resolved at hz ⊢; rw [ho', ← ho]; exact hz
-      step with owner_slot_of_spec lent.source z owner' lender.slot hz as ⟨o, hO⟩
+      step with owner_slot_of_spec lent.source z owner' lender.slot hs hz as ⟨o, hO⟩
       rw [hsrc, ho'] at hO
       cases o with
       | Err e =>
@@ -618,24 +581,22 @@ theorem resolve_error_eq {a b : ObjectTable} {r : Krepi.Spec.Objects.ObjectRef}
     {k : Krepi.Spec.Objects.Kind} {e e' : Krepi.Spec.Objects.ObjectError}
     (hf : a.first = b.first) (h : a.resolve r k = .error e) (h' : b.resolve r k = .error e') :
     e = e' := by
-  unfold ObjectTable.resolve ObjectTable.numberNat at h h'
-  rw [hf] at h
-  cases hk : k.pool? with
-  | none => rw [hk] at h h'; cases h; cases h'; rfl
-  | some p =>
-    simp only [hk] at h h'
-    by_cases hp : b.first.toNat + p.offset ≠ r.pool.toNat
-    · rw [ite_eq_left hp] at h h'
-      cases h; cases h'; rfl
-    · rw [ite_eq_right hp] at h h'
-      have : e = .staleReference := by
-        split at h
-        · split at h <;> cases h; rfl
-        · cases h; rfl
-      subst this
-      split at h'
-      · split at h' <;> cases h'; rfl
-      · cases h'; rfl
+  have key : ∀ (c : ObjectTable) x, c.first = b.first → c.resolve r k = .error x →
+      x = if k.pool?.any fun p => b.first.toNat + p.offset = r.pool.toNat then .staleReference
+        else .wrongPool := by
+    intro c x hc h
+    unfold ObjectTable.resolve ObjectTable.numberNat at h
+    rw [hc] at h
+    split at h
+    · next hk => cases h; rw [hk]; rfl
+    next p hk =>
+    rw [hk, Option.any_some]
+    split at h
+    · next hp => cases h; simp only [hp, decide_false, Bool.false_eq_true, ↓reduceIte]
+    next hp =>
+    rw [ite_eq_left (by simpa using hp)]
+    split at h <;> (try split at h) <;> cases h <;> rfl
+  rw [key a e hf h, key b e' rfl h']
 
 section Table
 
