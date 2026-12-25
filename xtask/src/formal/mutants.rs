@@ -777,7 +777,7 @@ pub enum Category {
 
 /// The list of survivors of a target, `<mutants>/<target>.json`, with the
 /// commit and the operators of its runs, the inventory keys of the functions
-/// whose bodies they edited, the runs, their counts added up, their survivors
+/// whose bodies they searched, the runs, their counts added up, their survivors
 /// and their untranslated mutants. A list written before the functions were
 /// recorded has none of them.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -1053,7 +1053,7 @@ fn unique(text: &str, start: usize, end: usize) -> Option<(usize, usize)> {
 /// their file and then by the line and column of their point, the number of
 /// points without a text that occurs once in their file, and the inventory
 /// keys of the functions whose bodies it found. No theorem of the target is
-/// about a function of `unclosed`, so no mutant of one could be killed.
+/// about a function of `unclosed`, so a survivor in one tells nothing.
 pub fn generate(
     read: &dyn Fn(&str) -> Option<String>,
     target: &Target,
@@ -1299,14 +1299,15 @@ pub fn write_list(
 /// `generated build`, of no run of the list or of an operator that its run
 /// did not take, a run with more untranslated mutants than it allows, a
 /// survivor of no run of the list, without a class or a reason, and one in a
-/// function of `unclosed` of another class than `no-theorem`; and the
-/// inventory keys of the functions of the survivors that no theorem covers.
+/// function of `unclosed` of another class than `no-theorem`; the inventory
+/// keys of the functions of the survivors that no theorem covers; and what
+/// [`untried`] tells of each list, which is no problem.
 pub fn list_problems(
     tree: &Tree,
     layout: &Layout,
     targets: &[Target],
-) -> (Vec<String>, BTreeSet<String>) {
-    let (mut problems, mut uncovered) = (Vec::new(), BTreeSet::new());
+) -> (Vec<String>, BTreeSet<String>, Vec<String>) {
+    let (mut problems, mut uncovered, mut left) = (Vec::new(), BTreeSet::new(), Vec::new());
     let below = |path: &&str| {
         path.strip_prefix(layout.mutants)
             .is_some_and(|r| r.starts_with('/'))
@@ -1330,6 +1331,7 @@ pub fn list_problems(
         if registered.is_none() || path != list_path(layout, &list.target) {
             problems.push(format!("{path}: not the list of a registered target"));
         }
+        left.extend(registered.and_then(|target| untried(&list, target)));
         let runs = inventory::runs_problems(&list).into_iter();
         problems.extend(runs.map(|problem| format!("{path}: {problem}")));
         let receipts = BTreeSet::from_iter(list.runs.iter().map(|run| &run.receipt_sha256));
@@ -1409,29 +1411,22 @@ pub fn list_problems(
             }
         }
     }
-    (problems, uncovered)
+    (problems, uncovered, left)
 }
 
-/// What the lists of survivors in `tree` leave open about the `proves` of
-/// their `targets`, one line for each such target, which is no problem: the
-/// functions that a list did not try, or that it does not record them, as a
-/// list written before they were recorded.
-pub fn untried(tree: &Tree, layout: &Layout, targets: &[Target]) -> Vec<String> {
-    let left = |target: &Target| {
-        let name = &target.name;
-        let text = tree.text(&list_path(layout, name))?;
-        let list: List = serde_json::from_str(text).ok()?;
-        let Some(tried) = list.functions else {
-            return Some(format!(
-                "the list of {name} does not record which functions it tried"
-            ));
-        };
-        let keys = target.proves.iter().filter(|key| !tried.contains(*key));
-        let keys = Vec::from_iter(keys.map(String::as_str)).join(", ");
-        let left = format!("functions of proves that the list of {name} did not try: {keys}");
-        (!keys.is_empty()).then_some(left)
+/// The functions of `proves` of `target` that its `list` did not try, or that
+/// the list does not record them, as one written before they were recorded.
+fn untried(list: &List, target: &Target) -> Option<String> {
+    let name = &target.name;
+    let Some(tried) = &list.functions else {
+        return Some(format!(
+            "the list of {name} does not record which functions it tried"
+        ));
     };
-    targets.iter().filter_map(left).collect()
+    let keys = target.proves.iter().filter(|key| !tried.contains(*key));
+    let keys = Vec::from_iter(keys.map(String::as_str)).join(", ");
+    let left = format!("functions of proves that the list of {name} did not try: {keys}");
+    (!keys.is_empty()).then_some(left)
 }
 
 /// The command line of `cargo xtask formal mutants`, with the text `about`.
@@ -2126,7 +2121,11 @@ mod tests {
         let real = fs::read_to_string(fixture.root().join(cargo)).expect("the Cargo stand-in");
         fixture.write(
             cargo,
-            &real.replacen("\n", "\n[ \"$1\" = build ] && exit 1\n", 1),
+            &real.replacen(
+                "\n",
+                "\n[ \"$1\" = build ] && { echo 'error: x\n --> a.rs:1:1' >&2; exit 1; }\n",
+                1,
+            ),
         );
         fixture.chmod(cargo, 0o755);
         // The whole operator, its two parts, of 1 and 2 mutants, and the first
@@ -2194,7 +2193,7 @@ mod tests {
 
     /// The fixture `label` of [`with_targets`] whose target `t` proves `f`,
     /// with two mutants of `literal`, `6` to `7` and then `7` to `8`, which
-    /// Cargo checks and Aeneas translates, with [`generated_log`] in the
+    /// Cargo builds and Aeneas translates, with [`generated_log`] in the
     /// directory of the Lake stand-in and `build` as the script of the builds.
     fn literal_fixture(label: &str, build: &str) -> Fixture {
         literals(label, "6 + 7", build)
@@ -2335,7 +2334,9 @@ mod tests {
             fixture.chmod(cargo, 0o755);
             literal_run(&fixture)
         };
-        let done = with("echo 'error: this operation will panic at runtime' >&2; exit 101");
+        let refused =
+            r"printf 'error: this operation will panic at runtime\n --> src/lib.rs:3:5\n' >&2";
+        let done = with(&format!("{refused}; exit 101"));
         assert_eq!(done.receipt.status, Status::Scoped, "{:?}", done.failures());
         let list = written(&fixture, &done).expect("a list");
         assert_eq!(
@@ -2697,6 +2698,35 @@ mod tests { fn t() { let _ = 1 + 1; } }
     }
 
     #[test]
+    fn a_function_without_a_body_in_its_file_does_not_count_as_tried() {
+        let registry = serde_json::json!({"schema": 3, "specifications": [], "targets": [
+            {"name": "t", "proves": [format!("{FILE}#other"), format!("{FILE}#gone")]}]});
+        let target = registry::parse(&registry.to_string()).expect("a registry");
+        let read = |_: &str| Some(SOURCE.to_string());
+        let generated = generate(&read, &target.targets[0], &names(&["equality"]));
+        let (mutants, _, functions) = generated.expect("mutants");
+        assert_eq!(mutants.len(), 1);
+        assert_eq!(functions, BTreeSet::from([format!("{FILE}#other")]));
+    }
+
+    #[test]
+    fn a_registered_mutant_of_an_unclosed_function_is_run() {
+        let fixture = literal_fixture("registered-unclosed", &rejecting());
+        let mut registry: serde_json::Value = serde_json::from_str(&two_targets(1_800, 1)).unwrap();
+        registry[0]["unclosed"] = serde_json::json!(["kernel/src/lib.rs#f"]);
+        let mutant = &mut registry[0]["mutants"][0];
+        (mutant["find"], mutant["replace"]) = ("6".into(), "7".into());
+        register(&fixture, &registry.to_string());
+        let done = gate(&fixture, &[], target_run(&fixture, &[]));
+        for unit in ["target/t", "target/t/mutant/m0"] {
+            assert_eq!(fixture::status(&done, unit), (Status::Verified, None));
+        }
+        let commands = fixture::commands(&done, "target/t/mutant/m0");
+        let sites = Vec::from_iter(commands.iter().map(|command| command.site));
+        assert_eq!(sites, [Site::Charon, Site::Aeneas, Site::TargetBuild]);
+    }
+
+    #[test]
     fn the_guard_of_a_match_arm_is_edited_and_its_pattern_is_not() {
         let source = "pub fn f(x: Option<u32>) -> u32 {\n    match x {\n        \
                       Some(n) if n > 5 => n,\n        Some(3) => 1,\n        \
@@ -2765,6 +2795,10 @@ mod tests { fn t() { let _ = 1 + 1; } }
         assert_eq!(unique(&block.repeat(2), at, at + 1), None);
         let once = block.clone() + "y\n" + &block;
         assert_eq!(unique(&once, at, at + 1), None);
+        // Exactly `LINES` more.
+        let last = block.clone() + "ab\n" + &"x\n".repeat(LINES - 1) + "y\n";
+        let at = last.rfind('a').expect("the point");
+        assert_eq!(unique(&last, at, at + 1), Some((at, last.len() - 1)));
     }
 
     #[test]
@@ -2782,9 +2816,9 @@ mod tests { fn t() { let _ = 1 + 1; } }
             assert_eq!(text.contains("functions"), list.functions.is_some());
             let tree = Tree::from_files(&[("verification/mutants/t.json", &text)]);
             // Neither is a problem, nor is a survivor of an unclosed function.
-            let (problems, _) = list_problems(&tree, &Layout::PRODUCTION, &targets);
+            let (problems, _, left) = list_problems(&tree, &Layout::PRODUCTION, &targets);
             assert_eq!(problems, Vec::<String>::new());
-            super::untried(&tree, &Layout::PRODUCTION, &targets)
+            left
         };
         let named = "functions of proves that the list of t did not try: a.rs#g";
         assert_eq!(untried(Some(&["a.rs#f"])), [named]);
@@ -2916,21 +2950,21 @@ mod tests { fn t() { let _ = 1 + 1; } }
                 &targets,
             )
         };
-        let (problems, _) = check(&list("t", None, None));
+        let (problems, ..) = check(&list("t", None, None));
         assert_eq!(
             problems,
             [format!(
                 "{path}: the survivor at kernel/src/lib.rs:5:22 has no class"
             )]
         );
-        let (problems, _) = check(&list("t", Some(Category::MissingLemma), Some(" ")));
+        let (problems, ..) = check(&list("t", Some(Category::MissingLemma), Some(" ")));
         assert_eq!(
             problems,
             [format!(
                 "{path}: the survivor at kernel/src/lib.rs:5:22 has no reason"
             )]
         );
-        let (problems, uncovered) = check(&list(
+        let (problems, uncovered, _) = check(&list(
             "t",
             Some(Category::NoTheorem),
             Some("No theorem covers it."),
@@ -2945,7 +2979,8 @@ mod tests { fn t() { let _ = 1 + 1; } }
             Some(Category::MissingLemma),
             Some("No lemma bounds it."),
         );
-        assert_eq!(check(&lemma), (Vec::new(), BTreeSet::new()));
+        let (problems, uncovered, _) = check(&lemma);
+        assert_eq!((problems, uncovered), (Vec::new(), BTreeSet::new()));
         // A survivor in an unclosed function has no theorem.
         let registry = r#"{"schema": 3, "specifications": [],
             "targets": [{"name": "t", "unclosed": ["kernel/src/lib.rs#Table::charge"]}]}"#;
@@ -2957,7 +2992,7 @@ mod tests { fn t() { let _ = 1 + 1; } }
                 "{path}: the survivor at kernel/src/lib.rs:5:22 is in an unclosed function, not no-theorem"
             )]
         );
-        let (problems, _) = check(&list(
+        let (problems, ..) = check(&list(
             "u",
             Some(Category::Equivalent),
             Some("Same meaning."),
@@ -2966,7 +3001,7 @@ mod tests { fn t() { let _ = 1 + 1; } }
             problems,
             [format!("{path}: not the list of a registered target")]
         );
-        let (problems, _) = check("{}");
+        let (problems, ..) = check("{}");
         assert!(
             problems[0].starts_with(&format!("{path}: not a list of survivors: ")),
             "{problems:?}"
