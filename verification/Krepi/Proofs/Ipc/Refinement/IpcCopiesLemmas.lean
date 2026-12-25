@@ -67,35 +67,35 @@ def takePlace (p : ipc.Places) (i : U32) : ipc.Places :=
 def freePlaces (p : ipc.Places) : ipc.Places :=
   ⟨zeroed p.index (p.slots.val.take p.len.val), p.slots, 0#usize⟩
 
+/-- The test of the code on a slot number. -/
+theorem beyond_slots (i : U32) : UScalar.cast .Usize i ≥ 256#usize ↔ ¬i.val < 256 := by
+  rw [← ix_val i]; exact Nat.not_lt.symm
+
 /-- The place of the copy of a slot, if it has one. -/
 theorem place_of_eq (p : ipc.Places) (i : U32) : ipc.copies.place_of p i =
     ok (if placeOf p.index i.val = 0 then none
       else some (scalarOf .Usize (placeOf p.index i.val - 1))) := by
   unfold ipc.copies.place_of
-  simp only [ipc_records_eq, lift, bind_ok]
+  simp only [ipc_records_eq, lift, bind_ok, beyond_slots]
   by_cases hi : i.val < 256
-  · have hg : ¬UScalar.cast .Usize i ≥ 256#usize := Nat.not_le.2 (ix_lt hi)
-    simp only [hg, ↓reduceIte, index_place p.index hi, bind_ok, place_zero]
+  · simp only [hi, not_true_eq_false, ↓reduceIte, index_place p.index hi, bind_ok, place_zero]
     by_cases h0 : placeOf p.index i.val = 0
     · simp only [h0, ↓reduceIte]
     · obtain ⟨x, hx, hc⟩ := place_sub h0
       simp only [h0, ↓reduceIte, hx, bind_ok, hc]
-  · have hg : UScalar.cast .Usize i ≥ 256#usize :=
-      show 256 ≤ (ix i).val from ix_val i ▸ Nat.not_lt.1 hi
-    have h0 : placeOf p.index i.val = 0 := Decidable.byContradiction fun h => hi (placeOf_lt h)
-    simp only [hg, h0, ↓reduceIte]
+  · have h0 : placeOf p.index i.val = 0 := Decidable.byContradiction fun h => hi (placeOf_lt h)
+    simp only [hi, not_false_eq_true, h0, ↓reduceIte]
 
 /-- The place of the copy of a slot, or a new one; and nothing changed where there
 is no such slot and where the 64 copies are full. -/
 theorem place_for_eq (p : ipc.Places) (i : U32) : ipc.copies.place_for p i =
     ok (if FindsPlace p i then (some (newPlace p i), takePlace p i) else (none, p)) := by
   unfold ipc.copies.place_for
-  simp only [ipc_records_eq, ipc_stage_eq, lift, bind_ok]
+  simp only [ipc_records_eq, ipc_stage_eq, lift, bind_ok, beyond_slots]
   by_cases hi : i.val < 256
-  · have hg : ¬UScalar.cast .Usize i ≥ 256#usize := Nat.not_le.2 (ix_lt hi)
-    simp only [hg, ↓reduceIte, index_place p.index hi, bind_ok, bne_iff_ne, ne_eq, place_zero,
-      hi, true_and, FindsPlace, HasPlace, newPlace, takePlace, takeIndex, takeSlots, takeLen,
-      placeTo]
+  · simp only [hi, not_true_eq_false, ↓reduceIte, index_place p.index hi, bind_ok, bne_iff_ne,
+      ne_eq, place_zero, true_and, FindsPlace, HasPlace, newPlace, takePlace, takeIndex,
+      takeSlots, takeLen, placeTo]
     by_cases h0 : placeOf p.index i.val = 0
     · by_cases hl : p.len ≥ 64#usize
       · have hl' : ¬p.len.val < 64 := Nat.not_lt.2 hl
@@ -109,9 +109,7 @@ theorem place_for_eq (p : ipc.Places) (i : U32) : ipc.copies.place_for p i =
           next_eq hl', hv, update_eq _ (ix_lt hi), hr]
     · obtain ⟨x, hx, hc⟩ := place_sub h0
       simp only [h0, not_false_eq_true, ↓reduceIte, hx, bind_ok, hc, true_or]
-  · have hg : UScalar.cast .Usize i ≥ 256#usize :=
-      show 256 ≤ (ix i).val from ix_val i ▸ Nat.not_lt.1 hi
-    simp only [hg, ↓reduceIte, hi, FindsPlace, HasPlace, false_and]
+  · simp only [hi, not_false_eq_true, ↓reduceIte, FindsPlace, HasPlace, false_and]
 
 theorem newPlace_lt {p : ipc.Places} {i : U32} (h : ShapedPlaces p) (hp : FindsPlace p i) :
     newPlace p i < 64#usize := by
@@ -136,13 +134,11 @@ def replyFor (I : ipc.Ipc) (c : ipc.IpcCopies) (r : objects.ObjectRef) : ipc.Rep
 
 theorem endpointFor_endpoint (r : objects.ObjectRef) : (endpointFor I c r).endpoint = r := by
   unfold endpointFor; split
-  · next h => exact refOf_inj.1 h
-  · rfl
+  exacts [refOf_inj.1 ‹_›, rfl]
 
 theorem replyFor_thread (r : objects.ObjectRef) : (replyFor I c r).thread = r := by
   unfold replyFor; split
-  · next h => exact refOf_inj.1 h
-  · rfl
+  exacts [refOf_inj.1 ‹_›, rfl]
 
 /-- The read of slot `i` as `endpoint_at` and `reply_at` do it. -/
 theorem read_place {α β : Type} {p : ipc.Places} (h : ShapedPlaces p) (t : Std.Array α 256#usize)
@@ -159,16 +155,14 @@ theorem read_place {α β : Type} {p : ipc.Places} (h : ShapedPlaces p) (t : Std
           let x ← Array.index_usize c place
           ok (f x)) = ok (f (rawAt (placeOf p.index i.val) t.val c.val i.val d)) := by
   rw [← read_eq h t c i d f, place_of_eq]
-  simp only [lift, bind_ok]
-  split
-  · rfl
-  · next hg =>
-    have hi : i.val < 256 := ix_val i ▸ Nat.not_le.1 hg
-    simp only [index_place p.index hi, bind_ok, place_zero]
+  simp only [lift, bind_ok, beyond_slots]
+  by_cases hi : i.val < 256
+  · simp only [hi, not_true_eq_false, ↓reduceIte, index_place p.index hi, bind_ok, place_zero]
     by_cases h0 : placeOf p.index i.val = 0
     · simp only [h0, ↓reduceIte]
     · obtain ⟨x, hx, hc⟩ := place_sub h0
       simp only [h0, ↓reduceIte, hx, bind_ok, hc]
+  · simp only [hi, not_false_eq_true, ↓reduceIte]
 
 theorem rawEndpoint_eq (i : Nat) : rawEndpoint I c i = ipc.EndpointRecord.fields
     (rawAt (placeOf c.endpoint_places.index i) I.endpoints.val c.endpoints.val i ⟨CLEARED⟩) :=
@@ -242,21 +236,15 @@ theorem set_reply_eq (h : ShapedPlaces c.reply_places) (x : ipc.Reply) :
       withReply]
   · simp only [ite_eq_right hp, bind_ok, uncurry_apply_pair]
 
-theorem rawEndpoint_with (h : ShapedPlaces c.endpoint_places) {e : ipc.Endpoint}
-    (hp : FindsPlace c.endpoint_places e.endpoint.slot) (I : ipc.Ipc) :
-    rawEndpoint I (withEndpoint c e) = put (rawEndpoint I c) e.endpoint.slot.val e := by
+/-- What the code reads after a write at the place of slot `i`. -/
+theorem put_taken {α β : Type} {p : ipc.Places} {i : U32} (h : ShapedPlaces p)
+    (hp : FindsPlace p i) (t : List α) (a : Std.Array α 64#usize) (f : α → β) (x d : α) :
+    (fun j => rawAt (placeOf (takePlace p i).index j) (t.map f)
+      ((a.set (newPlace p i) x).val.map f) j (f d)) =
+      put (fun j => rawAt (placeOf p.index j) (t.map f) (a.val.map f) j (f d)) i.val (f x) := by
   funext j
-  simp only [put, hp.1, and_true, rawEndpoint_eq]
-  refine (congrArg ipc.EndpointRecord.fields
-    (rawAt_taken h hp (taken h hp) _ _ ⟨e⟩ j _)).trans ?_
-  split <;> rfl
-
-theorem rawReply_with (h : ShapedPlaces c.reply_places) {x : ipc.Reply}
-    (hp : FindsPlace c.reply_places x.thread.slot) (I : ipc.Ipc) :
-    rawReply I (withReply c x) = put (rawReply I c) x.thread.slot.val x := by
-  funext j
-  simp only [put, hp.1, and_true, rawReply_eq]
-  refine (congrArg ipc.ReplyRecord.fields (rawAt_taken h hp (taken h hp) _ _ ⟨x⟩ j _)).trans ?_
+  simp only [put, hp.1, and_true, rawAt_map]
+  refine (congrArg f (rawAt_taken h hp (taken h hp) t a x j d)).trans ?_
   split <;> rfl
 
 end Writes
@@ -318,7 +306,8 @@ theorem set_endpoint_kept (hF : Few K) (h : PlacesHeld c.endpoint_places E K) (e
   obtain ⟨hp, ht⟩ := h.take (fun _ _ he => (Key.slot.inj he).2) hF hi hk
   refine spec_of_eq (set_endpoint_eq h.shaped e) ?_
   rw [ite_eq_left hp]
-  exact ⟨rfl, rfl, rawEndpoint_with h.shaped hp, ht⟩
+  exact ⟨rfl, rfl, fun I => put_taken h.shaped hp I.endpoints.val c.endpoints
+    ipc.EndpointRecord.fields ⟨e⟩ ⟨CLEARED⟩, ht⟩
 
 /-- `set_endpoint` beside a buffer with the key of the endpoint: one record is
 replaced. -/
@@ -344,7 +333,8 @@ theorem set_reply_put (hF : Few K) (h : IpcHeld c K) (x : ipc.Reply)
     (fun _ _ he => (Key.slot.inj he).2) hF hi hk
   refine spec_of_eq (set_reply_eq h.replies x) ?_
   rw [ite_eq_left hp]
-  exact ⟨rawReply_with h.replies hp, fun _ => rfl, h.endpoints, ht.shaped, h.endpoint_key, ht.key⟩
+  exact ⟨fun I => put_taken h.replies hp I.replies.val c.replies ipc.ReplyRecord.fields ⟨x⟩ ⟨FRESH⟩,
+    fun _ => rfl, h.endpoints, ht.shaped, h.endpoint_key, ht.key⟩
 
 end Held
 
