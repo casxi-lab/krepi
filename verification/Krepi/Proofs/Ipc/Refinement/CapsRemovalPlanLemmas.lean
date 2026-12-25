@@ -20,18 +20,14 @@ keys are those of the write set (`mem_plan_keys`).
 
 @[expose] public section
 
-open Aeneas Aeneas.Std Aeneas.Std.WP Result
-open KrepiGen.Ipc
+open Aeneas Aeneas.Std Aeneas.Std.WP Result KrepiGen.Ipc Krepi.Spec.Capabilities
 open capabilities.removal (Deletion Removal)
-open Krepi.Spec.Capabilities
 open Krepi.Statements Krepi.Statements.Ipc Krepi.Statements.Ipc.Caps
 open Krepi.Statements.Ipc.Objects (refOf poolOf kindOf slotOf keyOf)
-open Krepi.Proofs.Objects.Refinement
 open Krepi.Proofs.Capabilities.CapTableLemmas (live_iff)
 open Krepi.Proofs.Capabilities.RemoveLemmas (At)
-open Krepi.Proofs.Capabilities.Refinement
-open Krepi.Proofs.Capabilities
-open Krepi.Proofs.Ipc.Refinement.ObjectsLemmas
+open Krepi.Proofs.Objects.Refinement Krepi.Proofs.Capabilities.Refinement
+open Krepi.Proofs.Capabilities Krepi.Proofs.Ipc.Refinement.ObjectsLemmas
 
 namespace Krepi.Proofs.Ipc.Refinement.CapsLemmas
 
@@ -49,8 +45,7 @@ variable {st : capabilities.reads.Stored} {ws : objects.WriteSet} {s : State} {p
 /-! ## A deletion that releases nothing -/
 
 /-- What the deletion of the filled entry `e` of slot `i` of table `p` takes when it releases no
-object: links that match, a usage that covers the entries of the table, and no pool with the
-number 0, that of `nowhere`. -/
+object; `refused` keeps the pool number of `nowhere` from that of a pool. -/
 structure Quiet (s : State) (p i : Nat) (e : Entry) : Prop extends At s p i e where
   links : s.LinksMatch
   usage : s.UsageCovers
@@ -94,8 +89,7 @@ def nowhere : objects.ObjectRef := ⟨0#u64, 0#u32, 0#u64⟩
 theorem nowhere_eq : capabilities.removal.NOWHERE = nowhere := by
   unfold capabilities.removal.NOWHERE; rfl
 
-/-- The count of an object of kind `k` after a deletion: one less, 0 for the
-count 0, and none for a reply and for an object that is not live. -/
+/-- The count of a live object of kind `k` after a deletion; a reply has none. -/
 def countLeft : Option U64 :=
   match k, x with
   | .Reply, _ => none
@@ -112,8 +106,7 @@ theorem count_after_eq : capabilities.removal.count_after k x c = ok (countLeft 
       rw [ite_eq_right h, hi, bind_ok, eq_scalarOf (show i.val = c.val - 1 by scalar_tac)]
   cases k <;> cases x <;> first | rfl | exact hc
 
-/-- The item of the release of an object of kind `k` whose count is then
-`n`: that of an endpoint or a notification at the count 0. -/
+/-- What the release of an object of kind `k` whose count is then `n` credits. -/
 def itemLeft (n : Option U64) : Option objects.QuotaItem :=
   if n = some 0#u64 then itemIn k else none
 
@@ -150,8 +143,7 @@ def recordKey : objects.ObjectOwner → objects.WriteKey
   | .Kernel => .Kernel
   | .Process r => .Slot .Process r.slot
 
-/-- The key of the record of the owner of a live object, for a process with
-the error of `y`, the result of its reference. -/
+/-- The key of the record of the owner of a live object; `y` is the read of an owning process. -/
 def ownerKeyIn : Checked objects.WriteKey :=
   match ownerSeen x, y with
   | none, _ => .Err .StaleReference
@@ -181,8 +173,7 @@ def sourceIn (s : State) (d : Deletion) (E : capabilities.Entry) : capabilities.
         else s.liveOr (s.entryOf (entryRefOf d.ancestor)).moving) = entryRefOf d.reference
   then d.ancestor else capabilities.EntryRef.NONE
 
-/-- The plan of the deletion `d` of the entry `E` with the key `o` of the
-record that a release credits. -/
+/-- The plan of the deletion `d` of the entry `E`; a release credits the record of `o`. -/
 def removalIn (s : State) (d : Deletion) (E : capabilities.Entry) (x : SlotRead) (c : U64)
     (o : objects.WriteKey) : Removal :=
   { reference := d.reference, previous := liveRef s E.previous, next := liveRef s E.next,
@@ -311,8 +302,7 @@ theorem plan_for (hQ : Quiet s p i e) (hv : EntryVal E e)
 
 /-! ## The keys -/
 
-/-- The key of the entry that `r` names, that of the process slot of the table
-of `t` for none. -/
+/-- The key of the entry that `r` names; for none, that of the process slot of the table of `t`. -/
 def keyOrTable (t r : capabilities.EntryRef) : objects.WriteKey :=
   if (entryRefOf r).isNone then tableKey t else entryKey r
 

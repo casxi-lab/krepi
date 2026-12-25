@@ -8,14 +8,10 @@ import Krepi.Proofs.Objects.Refinement.BufferSpecLemmas
 /-!
 # IPC: the release of an object on the copies of a buffer
 
-- `release_copies_spec`, every path of `ObjectTable::release`: the release of
-  the specification, or its error with the buffer unchanged, and what the
-  specification does not read: the keys stay at their places, and every copy
-  but those of the slot and of the counts of its pool stays as it was, beyond
-  the length of the buffer as well (`Released`);
-- `release_spec`, the same on a buffer whose copies fit the table;
-- `release_refused`, the refusal of a reference whose pool number is not that
-  of the pool of the kind, without a premise on the table or the buffer.
+`release_copies_spec` gives every path of `ObjectTable::release` by `Released`,
+and `release_spec` the same on a buffer whose copies fit the table.
+`release_refused` is the refusal of a reference whose pool number is not that
+of the pool of the kind, without a premise on the table or the buffer.
 -/
 
 @[expose] public section
@@ -27,10 +23,8 @@ open Krepi.Statements.Ipc.Objects Krepi.Proofs.Objects.Refinement
 
 namespace Krepi.Proofs.Ipc.Refinement.ObjectsLemmas
 
-/-- The result `x` and the buffer `ws'` of a release of the object `r` of kind
-`k` on the buffer `ws`, which stands for `B`: those of `ObjectTable.release`,
-with the keys of the buffer as they were, and its copies but the two of the
-object, also at the places beyond its length, which nothing reads. -/
+/-- The result `x` and the buffer `ws'` of a release of the object `r` of kind `k` are those of
+`ObjectTable.release` on `B`, and no other copy changes, also beyond the length of the buffer. -/
 structure Released (T : ObjectTable) (B : WriteSet) (ws : objects.WriteSet)
     (r : objects.ObjectRef) (k : Kind) (x : core.result.Result Unit objects.ObjectError)
     (ws' : objects.WriteSet) : Prop where
@@ -52,10 +46,8 @@ theorem released_refused {T : ObjectTable} {B : WriteSet} {ws : objects.WriteSet
   rest _ _ := rfl
   kept _ _ := kept_refl ws _
 
-/-- What a release writes once its checks have passed, as the code computes
-it: the slot free at the next generation, or retired at the last, with the
-record of 0, and one slot of the counts moved from allocated to free or to
-retired. -/
+/-- What a release writes once its checks have passed: the slot free at the next generation or
+retired at the last, without a usage, and one slot of the counts moved from allocated. -/
 theorem release_outcome {P : Pool} {r : ObjectRef} {copy : objects.Slot} {counts : objects.Counts}
     (hl : (slotOf copy).liveAt r.generation = true) (hd : P ≠ .deviceDirectory)
     (ho : P = .process → (slotOf copy).record.onlyTables = true)
@@ -123,9 +115,8 @@ theorem released_write {T : ObjectTable} {B : WriteSet} {ws : objects.WriteSet}
     exact kept_trans (kept_mono (kept_putCopy _ _ _) (by simp [keyOf]))
       (kept_mono (kept_putCopy _ _ _) (by simp [keyOf]))
 
-/-- `release_copies` on every path, for a table `T` of the capacities and the
-first pool number: the errors in the order of `ObjectTable.release`, a buffer
-without one of the two copies among them. -/
+/-- `release_copies` on every path, for a table `T` of the capacities and the first pool number:
+the errors in the order of `ObjectTable.release`, a buffer without a copy among them. -/
 theorem release_copies_spec {T : ObjectTable} (c : objects.Capacities) (first : U64)
     (ws : objects.WriteSet) {B : WriteSet} (r : objects.ObjectRef) (k : objects.ObjectKind)
     (hcaps : T.caps = capsOf c) (hf : T.first = word64 first) (hB : WriteSetRepr ws B)

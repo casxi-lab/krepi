@@ -11,32 +11,24 @@ import Krepi.Proofs.Objects.TableLemmas
 /-!
 # IPC: the deletion of a capability
 
-- `unlink_eq`, `apply_eq` and `finish_eq` give each function on every path as
-  the definitions of its writes, one after the other (`placeThen`). `delete_eq`
-  gives `Tables::delete` as `deleteIn`, which stages every key and calls the
-  release and the end also after a failure, whose error is then the result;
-  `close_eq` gives `Tables::close` as such a deletion.
-- `delete_spec`: in a run on a state, a deletion that releases nothing is
-  `State.remove`, which succeeds; `delete_none` is a call without a deletion.
-  Both go on from any run whose buffer has room.
-- `tables_close_reply_spec`: the close of a reply capability.
+`unlink_eq`, `apply_eq`, `finish_eq`, `delete_eq` and `close_eq` give each
+function on every path. `deleteIn`, the value of `Tables::delete`, stages every
+key and calls the release and the end also after a failure, whose error is then
+the result. In a run on a state, `delete_spec` relates a deletion that releases
+nothing to `State.remove`, which succeeds; `delete_none` is a call without a
+deletion. `tables_close_reply_spec` is the close of a reply capability.
 -/
 
 @[expose] public section
 
-open Aeneas Aeneas.Std Aeneas.Std.WP Result
-open KrepiGen.Ipc
+open Aeneas Aeneas.Std Aeneas.Std.WP Result KrepiGen.Ipc Krepi.Spec.Capabilities
 open capabilities.removal (Deletion Removal)
-open Krepi.Spec.Capabilities
 open Krepi.Statements Krepi.Statements.Ipc Krepi.Statements.Ipc.Caps
-open Krepi.Statements.Ipc.Objects (refOf poolOf kindOf ownerOf slotOf keyOf)
+open Krepi.Statements.Ipc.Objects (refOf poolOf kindOf slotOf keyOf)
 open Krepi.Proofs.Objects (resolve_ok slot?_eq_some_iff)
-open Krepi.Proofs.Objects.Refinement
 open Krepi.Proofs.Capabilities.CapTableLemmas (live_iff cap_bind_ok)
-open Krepi.Proofs.Capabilities.RemoveLemmas (At)
-open Krepi.Proofs.Capabilities.Refinement
-open Krepi.Proofs.Capabilities
-open Krepi.Proofs.Ipc.Refinement.ObjectsLemmas
+open Krepi.Proofs.Objects.Refinement Krepi.Proofs.Capabilities.Refinement
+open Krepi.Proofs.Capabilities Krepi.Proofs.Ipc.Refinement.ObjectsLemmas
 
 namespace Krepi.Proofs.Ipc.Refinement.CapsLemmas
 
@@ -409,19 +401,18 @@ theorem delete_none (hU : Usize64) (h : Run t ws₀ staged changed T ws s) (hr :
   refine ⟨ws', ?_, run_congr h' (fun k => by
     simp only [List.map_replicate, List.mem_append, List.mem_replicate, List.mem_cons]
     exact or_congr_left (and_iff_right (by decide))) fun _ => id⟩
-  rw [he]
-  cases a with
-  | Err a => simp only [planIn, deleteIn, planKeys, hw, applyIn, releasedIn,
-      hx, bind_ok, finishIn, mapOk]
-  | Ok d => simp only [planIn, ha d rfl, ↓reduceIte, deleteIn, planKeys, hw,
-      applyIn, releasedIn, hx, bind_ok, finishIn, mapOk]
+  have hp : planIn s a E x y c = mapOk (fun _ => none) a := by
+    cases a
+    exacts [ite_eq_left (ha _ rfl), rfl]
+  rw [he, hp]
+  cases a <;> simp only [mapOk, deleteIn, planKeys, hw, applyIn, releasedIn, hx, bind_ok, finishIn]
 
 /-! ## `Tables::close` -/
 
 /-- The checks of a close are among those of a lookup. -/
 theorem resolve_close_of_lookup {caller : Krepi.Spec.Objects.ObjectRef} {hd : UInt64}
-    {k : Krepi.Spec.Objects.Kind} {rights : UInt8}
-    {f : Found} (h : s.lookup caller hd k rights = .ok f) :
+    {k : Krepi.Spec.Objects.Kind} {rights : UInt8} {f : Found}
+    (h : s.lookup caller hd k rights = .ok f) :
     ∃ i e, s.resolveHandle caller hd .close = .ok (i, e) ∧ e.kind = k := by
   unfold State.lookup at h
   obtain ⟨⟨i, e⟩, hz, -⟩ := cap_bind_ok.1 h
@@ -479,14 +470,13 @@ theorem tables_close_reply_spec (hU : Usize64) (hB : StateRepr T t ws B s)
   rw [hkeys] at hroom ⊢
   obtain ⟨u, T', ws', hu, hd, h'⟩ := delete_spec (other := .Slot .Process caller.slot) hU h hroom
     (List.forall_mem_nil _) (fun k hk => List.mem_map_of_mem hk) hQ href h2
+  simp only [List.append_nil] at h'
   have hc : Credited s u caller.slot.val := by
     obtain ⟨s₁, -, -, hc, ho⟩ := quiet_order hQ
     replace hc := credited_emptied hc (Handle.slot (word64 handle)) e
     cases hu.symm.trans (ho.trans (drop_none hc hn))
     exact hc
   refine ⟨u, by rw [State.close, hz, ← hu, ← refOf_slot_toNat]; rfl, hc,
-    spec_of_eq (by rw [close_eq, hr, bind_ok, hd]) ⟨rfl, h'.repr, ?_, ?_⟩⟩
-  · simpa only [List.append_nil] using h'.kept
-  · simpa only [List.append_nil] using h'.keys
+    spec_of_eq (by rw [close_eq, hr, bind_ok, hd]) ⟨rfl, h'.repr, h'.kept, h'.keys⟩⟩
 
 end Krepi.Proofs.Ipc.Refinement.CapsLemmas

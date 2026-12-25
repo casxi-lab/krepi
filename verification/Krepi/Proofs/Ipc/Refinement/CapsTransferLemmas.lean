@@ -13,32 +13,23 @@ import Krepi.Proofs.Objects.TableLemmas
 /-!
 # IPC: the commit of a transfer
 
-The checks, the write and the results of `transfer.rs`, on every path, and
-`Tables::commit`.
-
-- `commit_source`: once the reservation of a move is usable, the deletion of
-  its source releases nothing, since the received capability still counts for
-  the object. So a commit releases no object, of a move or of a copy.
-- `commit_eq` gives `Tables::commit` for any buffer, `tables_commit_spec` as
-  `State.commit` on a state. Of the object table it takes that the first pool
-  number is not 0, the number in the reference of no object.
+The functions of `transfer.rs` on every path, and `Tables::commit` for any
+buffer (`commit_eq`) and as `State.commit` on a state (`tables_commit_spec`).
+A commit releases no object: the received capability still counts for the
+object of a moved source (`commit_source`). So it takes of the object table
+only that its first pool number is not 0, the number in `nowhere`.
 -/
 
 @[expose] public section
 
-open Aeneas Aeneas.Std Aeneas.Std.WP Result
-open KrepiGen.Ipc
+open Aeneas Aeneas.Std Aeneas.Std.WP Result KrepiGen.Ipc Krepi.Spec.Capabilities
 open capabilities.removal (Deletion)
-open Krepi.Spec.Capabilities
 open Krepi.Statements Krepi.Statements.Ipc Krepi.Statements.Ipc.Caps
 open Krepi.Statements.Ipc.Objects (keyOf)
-open Krepi.Proofs.Objects.Refinement
 open Krepi.Proofs.Capabilities.CapTableLemmas Krepi.Proofs.Capabilities.CapLinkLemmas
-open Krepi.Proofs.Capabilities.CommitLemmas
-open Krepi.Proofs.Capabilities.RemoveLemmas (At)
+open Krepi.Proofs.Capabilities.CommitLemmas Krepi.Proofs.Capabilities.Refinement
 open Krepi.Proofs.Capabilities.RemoveLinkLemmas (ne_none_of_live)
-open Krepi.Proofs.Capabilities.Refinement
-open Krepi.Proofs.Capabilities
+open Krepi.Proofs.Objects.Refinement Krepi.Proofs.Capabilities
 open Krepi.Proofs.Ipc.Refinement.ObjectsLemmas
 
 namespace Krepi.Proofs.Ipc.Refinement.CapsLemmas
@@ -85,9 +76,8 @@ theorem transfer_shared (hn : s.Counted) {c d : Cell} (hc : c ∈ s.cells) (hd :
       List.forall_mem_singleton.2 (List.mem_filter.2 ⟨hd, h2⟩)⟩ x hx
   omega
 
-/-- The deletion of the source of a move on the state with its reservation usable: it releases
-nothing, since the received capability still counts for the object, and the nearest live ancestor
-is the second live reference of the path of the reservation. -/
+/-- The deletion of the source of a move once its reservation is usable: it releases nothing, and
+the nearest live ancestor is the second live reference of the path of the reservation. -/
 theorem commit_source (hw : s.WellFormed) (hn : s.Counted) (hl : s.LinksMatch)
     (hp : s.PathsMatch) (hu : s.UsageCovers) (ha : s.Attenuated)
     (h1 : 1 ≤ s.objects.first.toNat) (hc : s.checkCommit r = .ok e)
@@ -121,7 +111,7 @@ theorem commit_source (hw : s.WellFormed) (hn : s.Counted) (hl : s.LinksMatch)
   have hU : usable (commitSet s r e) = usable s := usable_commit hd hfl
   obtain ⟨hl', hu'⟩ := transfer_usable.1 (hU ▸ transfer_usable.2 ⟨hl, hu⟩)
   have hv : (commitSet s r e).live = s.live := by rw [← usable_live, hU, usable_live]
-  have hA : At (commitSet s r e) q.process.toNat q.slot.toNat x := by
+  have hA : RemoveLemmas.At (commitSet s r e) q.process.toNat q.slot.toNat x := by
     refine ⟨commitSet_wellFormed hw hd hfl, ?_, hxf⟩
     rw [commitSet, entry?_setEntry_ne _ _ (by omega), ← deref?_eq, hdx]
   refine ⟨x, ⟨hA, hl', hu', hsh, fun q _ => Nat.ne_of_gt (Nat.le_trans h1 (Nat.le_add_right _ _))⟩,
@@ -150,9 +140,8 @@ section Checks
 variable {st : capabilities.reads.Stored} {ws : objects.WriteSet} {s : State} {P : List EntryRef}
   {above : capabilities.reads.Ancestors} (r source : capabilities.EntryRef)
 
-/-- `transfer::moved`, with the first reference of the path of a live
-reservation as the source: the deletion of the source, while it is live with
-the reservation in its `moving`, with the next live ancestor. -/
+/-- `transfer::moved` on the first reference of the path of a live reservation: its deletion with
+the next live ancestor, while it is live with the reservation in its `moving`. -/
 @[step] theorem moved_spec (hU : Usize64) (h : Reads st ws s) (ha : AncestorsOf s P above)
     (hr : s.live (entryRefOf r) = true) (hs : P.headD .none = entryRefOf source) :
     capabilities.transfer.moved st ws r source above ⦃ d =>
@@ -196,8 +185,7 @@ the reservation in its `moving`, with the next live ancestor. -/
         List.getElem?_eq_getElem hl]
       rfl
 
-/-- The state that the checks read is reserved exactly when the reference names
-a reservation. -/
+/-- The checks read a reserved state exactly when the reference names a reservation. -/
 theorem transfer_reserved (s : State) (q : EntryRef) :
     stateReserved (if s.live q then (s.entryOf q).state else .empty) = s.reservedAt q := by
   cases h : s.live q
@@ -256,16 +244,12 @@ def SourceOf (s : State) (e : Entry) (d : Deletion) : Prop :=
         obtain ⟨b, rfl, vb⟩ := vd
         cases s.markedAncestor e.path <;>
           simp only [branch_ok, bind_ok, Bool.not_true, Bool.false_eq_true, ↓reduceIte]
-        · refine spec_of_eq rfl ?_
-          show SourceOf s e _
-          rw [SourceOf, ite_eq_left hm]; exact ⟨hhead, vb⟩
+        · exact spec_of_eq rfl ((ite_eq_left hm).mpr ⟨hhead, vb⟩ : SourceOf s e _)
         · exact spec_of_eq rfl rfl
     · have hb : (e.state == .reservedMove) = false := beq_eq_false_iff_ne.2 hm
       simp only [hb, Bool.false_eq_true, ↓reduceIte, Bool.false_and]
       cases s.markedAncestor e.path <;> simp only [Bool.false_eq_true, ↓reduceIte]
-      · refine spec_of_eq rfl ?_
-        show SourceOf s e _
-        rw [SourceOf, ite_eq_right hm]
+      · exact spec_of_eq rfl ((ite_eq_right hm).mpr rfl : SourceOf s e _)
       · exact spec_of_eq rfl rfl
 
 end Checks
@@ -277,9 +261,8 @@ section Entries
 variable {t : objects.ObjectTable} {T : capabilities.Tables} (ws : objects.WriteSet)
   (r : capabilities.EntryRef)
 
-/-- `transfer::receive`: the error of the checks, else that of the stage, and
-else the write that makes the reservation usable on its copy, with its error
-or, after it, the deletion of the checks. -/
+/-- `transfer::receive`: the error of the checks, else that of the stage, else that of the write
+which makes the reservation usable, else the deletion of the checks. -/
 def receiveIn (source : Checked Deletion) (staged : core.result.Result Unit objects.ObjectError) :
     Checked Deletion × objects.WriteSet :=
   match source, staged with
