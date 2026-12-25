@@ -312,7 +312,8 @@ private theorem count_vacant : ∀ (l : List Nat) (t : List Entry), l.Nodup →
     obtain ⟨e, he, hf⟩ := hv i List.mem_cons_self
     obtain ⟨hlt, rfl⟩ := List.getElem?_eq_some_iff.1 he
     have := count_vacant l (t.set i { t[i] with state := .usable }) hl fun j hj => by
-      rw [List.getElem?_set_ne (ne_of_mem_of_not_mem hj hi).symm]; exact hv j (List.mem_cons_of_mem _ hj)
+      rw [List.getElem?_set_ne (ne_of_mem_of_not_mem hj hi).symm]
+      exact hv j (List.mem_cons_of_mem _ hj)
     rw [List.countP_set hlt, List.length_set, hf] at this
     simp only [Entry.filled] at this ⊢
     simp only [List.length_cons]
