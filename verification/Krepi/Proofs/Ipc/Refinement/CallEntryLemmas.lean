@@ -4,8 +4,6 @@ public import Krepi.Statements.Ipc.Call
 public import Krepi.Proofs.Ipc.Refinement.CallCheckLemmas
 public import Krepi.Proofs.Ipc.Refinement.PartsLemmas
 import Mathlib.Util.CountHeartbeats
-import Krepi.Proofs.Ipc.CallFrameLemmas
-import Krepi.Proofs.Ipc.CallQueueLemmas
 import Krepi.Proofs.Ipc.Refinement.AtOnceLemmas
 import Krepi.Proofs.Ipc.Refinement.CapsPartLemmas
 import Krepi.Proofs.Ipc.Refinement.ConclusionLemmas
@@ -21,9 +19,9 @@ import Krepi.Proofs.Objects.TableLemmas
 
 `called_queued` and `called_direct` are the two paths of a call that blocks, by `queue_call` and
 by `at_once`. On both the specification succeeds before the room in the buffer is known
-(`queue_ok`, `at_once_ok`), since the statement gives the room for a success alone. `call_spec` is
-the statement `Call` with the relation in parts: of the receivers that the reply records name it
-says nothing at the caller, whose wait is that of a call (`BlockedCall`).
+(`queueCall_fwd`, `at_once_ok`), since the statement gives the room for a success alone.
+`call_spec` is the statement `Call` with the relation in parts: of the receivers that the reply
+records name it says nothing at the caller, whose wait is that of a call (`BlockedCall`).
 -/
 
 @[expose] public section
@@ -52,34 +50,6 @@ variable {I : ipc.Ipc} {c : ipc.IpcCopies} {w : waits.Waits} {wc : waits.WaitCop
   {h : UInt64} {x : Option TransferArg}
 
 /-! ## The specification of a call that blocks -/
-
-/-- The stop of the thread of the dispatch succeeds, whatever the threads and the endpoints. -/
-private theorem block_ok {S u : State} {k : Nat} (h1 : u.caps = S.caps) (h2 : u.ledger = S.ledger)
-    (h3 : u.dispatch = S.dispatch) (hp : ThreadPoolsAgree S.ledger.state.table S.caps.objects)
-    (hd : S.dispatch.map (·.thread) = some k) (ht : LiveAt S k) (ho : DispatchOwnerLive S)
-    (now : UInt64) : ∃ s', u.block k now = .ok s' ∧ s'.caps = S.caps := by
-  obtain ⟨d, hd', rfl⟩ := Option.map_eq_some_iff.1 hd
-  obtain ⟨a, b, e, f, g⟩ := u
-  dsimp only at h1 h2 h3
-  subst h1 h2 h3
-  exact ⟨_, block_fwd (s := ⟨S.caps, S.ledger, e, f, S.dispatch⟩) hp hd' ht ho now, rfl⟩
-
-private theorem queue_ok {k : Nat} (hk : p.thread.slot.toNat = k)
-    (hp : ThreadPoolsAgree s.ledger.state.table s.caps.objects)
-    (hd : s.dispatch.map (·.thread) = some k) (ht : LiveAt s k) (ho : DispatchOwnerLive s)
-    (f : Found) (m : Words) (y : Option QueuedTransfer) (dl now : UInt64) :
-    ∃ s', s.queueCall p f m y dl now = .ok (s', .blocked) := by
-  have h1 := Krepi.Proofs.Ipc.CallFrameLemmas.sourceReady_frame
-  have h2 := Krepi.Proofs.Ipc.CallQueueLemmas.pushQueue_frame
-  unfold State.queueCall
-  dsimp only
-  rw [hk]
-  generalize hu : State.sourceReady _ _ _ = u
-  obtain ⟨s', h, -⟩ := block_ok (S := s) (u := u) (by subst hu; exact (h1 ..).1.trans (h2 ..).1)
-    (by subst hu; exact (h1 ..).2.1.trans (h2 ..).2.1)
-    (by subst hu; exact (h1 ..).2.2.2.1.trans (h2 ..).2.2.1) hp hd ht ho now
-  rw [h]
-  exact ⟨s', rfl⟩
 
 private theorem at_once_ok {k j : Nat} {rp : ObjectRef} {sl : UInt64 × UInt64}
     {o : Option QueuedTransfer} (hF : LoanFacts s) (hD : DeliverReady s k j rp sl o)
@@ -113,19 +83,13 @@ private theorem at_once_ok {k j : Nat} {rp : ObjectRef} {sl : UInt64 × UInt64}
     unfold State.table; rw [s1]
     exact deliverCaps_pools hD.formed hD.holds hD.objects hD.process hc
   obtain ⟨p1, p2, p3⟩ := hF.pools
-  obtain ⟨s', hb, hc'⟩ := block_ok (S := S) (u := (((S.modifyEndpoint f.object.slot.toNat fun e =>
-      { e with receiver := none }).complete j (some res) none).enqueue j).begin k .call f.object
-        [f.entry] dl) rfl rfl rfl
+  obtain ⟨d, hd, hdk⟩ := Option.map_eq_some_iff.1 hd
+  obtain ⟨s', h, -, hc', -⟩ := deliverAtOnce_fwd (f := f) hk (by rw [hrp, hsl]; exact hs)
     (by rw [s2]; exact ⟨p1.trans hP.1, p2.trans (hP.2 _ (.inl rfl)).1,
-      fun i => (p3 i).trans ((hP.2 _ (.inl rfl)).2 i)⟩)
-    (by rw [s3]; exact hd)
+      fun i => (p3 i).trans ((hP.2 _ (.inl rfl)).2 i)⟩) (s3.trans hd) hdk
     ⟨by rw [hP.reads.2.2.2.2.1]; exact ht.1, by rw [hP.reads.1, hP.live]; exact ht.2⟩
-    (fun d h => hP.live ▸ hO d (s3 ▸ h)) now
-  refine ⟨s', ?_, by unfold State.table at hP ⊢; rw [hc']; exact hP⟩
-  unfold State.deliverAtOnce
-  dsimp only
-  rw [hk, hrp, hsl, Option.getD_some, hs]
-  exact congrArg (· >>= fun s4 => pure (s4, CallReturn.blocked)) hb
+    (fun d h => hP.live ▸ hO d (s3 ▸ h)) dl now
+  exact ⟨s', h, by unfold State.table at hP ⊢; rw [hc']; exact hP⟩
 
 /-! ## The call that blocks -/
 
@@ -267,8 +231,9 @@ theorem called_queued (hU : Usize64) (hB : WaitsBegin) (hR : WaitsSourceReady)
           TableKept t t' back ∧ r = .Ok .Blocked ∧
             BlockedCall I c c' w wc wc' C C' q q' l l' t ws ws' s s' p h x ⦄) := by
   obtain ⟨hl, hk, ht, hd, -, hg⟩ := hC.caller
-  obtain ⟨s', hs⟩ := queue_ok hk hC.parts.ledger.pools hd ht hC.owner (foundOf f) (wordsOf m)
-    (o.map queuedTransferOf) (word64 dl) (word64 now)
+  obtain ⟨d, hd', hdk⟩ := Option.map_eq_some_iff.1 hd
+  obtain ⟨s', hs, -⟩ := queueCall_fwd hC.parts.ledger.pools hd' (hk.trans hdk.symm) (hdk ▸ ht)
+    hC.owner (foundOf f) (wordsOf m) (o.map queuedTransferOf) (word64 dl) (word64 now)
   refine ⟨s', hs, fun hRm => ?_⟩
   have hi := (endpoint_reads hC.live).2.2.1
   have hfi : (foundOf f).object.slot.toNat = f.object.slot.val := refOf_slot_toNat _
@@ -417,7 +382,7 @@ theorem called_direct (hU : Usize64) (hB : WaitsBegin) (hE : WaitsComplete) (hS 
   · rw [hk] at hn
     by_cases hnv : n = v.party.thread.slot.val
     · exact .none (by rw [hnv]; exact congrArg (·.slots) hA.receiver)
-    · rw [congrFun hPk.reads.1 n, hrep, put_ne hnv, put_ne hn, r1, put_ne hn, hA.other n hn hnv]
+    · rw [congrFun hPk.reads.1 n, hrep n hn hnv, hA.other n hn hnv]
       exact hC.party n
   · rw [e4] at G
     simp only [hfi, hk, hj, hh]

@@ -372,6 +372,8 @@ theorem deliver_spec (hU : Usize64) (h : Parts I c₀ w wc q l t ws B s)
         (PartiesStand (rawReply I c) s → PartiesStand (rawReply I c') s') ∧
         (∀ i, Moved (rawEndpoint I c₀) (rawEndpoint I c') (viewOf I c₀ w wc q)
           (viewOf I c' w wc q) s s' i) ∧
+        (∀ i, i ≠ th.slot.val → i ≠ v.party.thread.slot.val →
+          rawReply I c' i = rawReply I c₀ i) ∧
         LedgerRest l l' ∧ PoolsKept s.table s'.table ∧
         s'.ledger = lentLedger s th.slot.val v.party.thread.slot.val ⦄ := by
   subst ht
@@ -456,7 +458,8 @@ theorem deliver_spec (hU : Usize64) (h : Parts I c₀ w wc q l t ws B s)
       h.waitsHeld.mono g.sub, h.runHeld.mono g.sub, hH.mono (g₄.trans g₅).sub, ?_, a1,
       h.dispatch.congr s4 hP.reads.1, hL.congr s2 hP⟩,
     by rw [s1]; exact gs.caps hC₂ (by simp [Plain]), ⟨g.buffered, fun z => ?_, ?_⟩, a2,
-    fun i => ⟨.inl (congrFun hE i), a3 i, .inl rfl, fun _ => rfl, fun _ => rfl⟩, hLR, hP, s2⟩
+    fun i => ⟨.inl (congrFun hE i), a3 i, .inl rfl, fun _ => rfl, fun _ => rfl⟩,
+    fun i h1 h2 => by rw [r2, put_ne (yt.symm ▸ h2), r1, put_ne h1, hx, put_ne h1], hLR, hP, s2⟩
   · rw [hE]
     exact h.endpoints.congr hP (by rw [s3]) fun _ => by unfold State.endpointAt; rw [s3]
   · rw [g.keys]

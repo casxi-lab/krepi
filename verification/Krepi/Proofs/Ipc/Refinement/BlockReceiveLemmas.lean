@@ -141,8 +141,9 @@ theorem block_receive_spec (hU : Usize64) (hW : WaitsBegin) (hS : SchedulerBlock
     { x with receive := some rc } (by simp only [hx, t4])
     (by simp only [hx]; exact (g.keys _).2 (.inr (by simp))))
   obtain ⟨⟨r, wc', q', l', t', b, ws'⟩, f1, rfl, f2, B', n, d, -, g3, f3, f4, f5, f6, f7, f8, f9,
-      f10, f11, f12, f13, f14⟩ := spec_iff.1 (suspend_spec hU hW hS g.buffered
-    (h.waitsHeld.mono g.sub) (h.runHeld.mono g.sub) h.dispatch h.ledger hT hO hN hl hd
+      f10, f11, f12, j1, j2, j3⟩ := spec_iff.1 (suspend_spec hU hW hS g.buffered
+    (h.waitsHeld.mono g.sub) (h.runHeld.mono g.sub) (h.ledgerHeld.mono g.sub) h.dispatch h.ledger
+    hT hO hN hl hd
     (ThreadsStand.idle h.threads hl rfl hw hp hg) .Receive found.object found.entry none hdl
     (g.room (M := []) hR (fun y hy => .inr (.inl ((hm _ y).2 ((List.mem_append.1 hy).imp
         List.mem_singleton.1 fun h => .inl (List.mem_singleton.1 h)))))
@@ -164,8 +165,6 @@ theorem block_receive_spec (hU : Usize64) (hW : WaitsBegin) (hS : SchedulerBlock
   obtain ⟨v1, v2, v3, v4⟩ := blockReceive_view hs hk (word32_toNat _)
     (by rw [h.threads.len]; exact t3) (by rw [h.endpoints.len]; exact e3) hd
   have hp := poolsKept_of_caps v1
-  obtain ⟨j1, j2, j3⟩ := h.ledger.step (c := (chargedState s d (word64 now)).ledger) h.ledgerHeld
-    g4.toGrown f13 f14 (by simp [chargeItems, f12]) ⟨rfl, rfl, _, rfl⟩
   obtain ⟨y1, y2, -, y4, y5⟩ := replyVal_iff.1 hxv
   refine spec_of_eq hq ⟨rfl, tableKept_wrap f2, s', B', hs,
     ⟨⟨g4.buffered, fun y => ?_, g4.kept⟩, g4.result⟩,

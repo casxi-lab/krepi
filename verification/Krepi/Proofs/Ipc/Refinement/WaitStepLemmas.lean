@@ -2,13 +2,12 @@ module
 
 public import Krepi.Proofs.Ipc.Refinement.ChecksLemmas
 public import Krepi.Proofs.Ipc.Refinement.GrowthLemmas
-public import Krepi.Proofs.Ipc.Refinement.LoanSpecLemmas
+public import Krepi.Proofs.Ipc.Refinement.LedgerPartLemmas
 public import Krepi.Proofs.Ipc.Refinement.PartyLemmas
 public import Krepi.Proofs.Ipc.EndQueuedLemmas
 import Mathlib.Util.CountHeartbeats
 import Krepi.Proofs.Ipc.IpcLedgerLemmas
 import Krepi.Proofs.Ipc.Refinement.ConclusionLemmas
-import Krepi.Proofs.Ipc.Refinement.LedgerEntryLemmas
 import Krepi.Proofs.Ipc.Refinement.StagedLemmas
 import Krepi.Proofs.Ipc.Refinement.WaitCopiesLemmas
 
@@ -33,12 +32,12 @@ open KrepiGen.Ipc
 open Krepi.Spec.Ipc
 open Krepi.Spec.Objects (WriteSet)
 open Krepi.Statements Krepi.Statements.Ipc
-open Krepi.Statements.Ipc.Objects (refOf tableOf)
+open Krepi.Statements.Ipc.Objects (refOf)
 open Krepi.Statements.Ipc.Caps (entryRefOf)
 open Krepi.Proofs.Ipc.EndQueuedLemmas (wakeTail)
-open Krepi.Proofs.Objects.Refinement (spec_iff spec_of_eq word32_toNat word64_toNat)
+open Krepi.Proofs.Objects.Refinement (spec_iff spec_of_eq word64_toNat)
 open Krepi.Proofs.Ipc.Refinement.RelationLemmas
-open Krepi.Proofs.Ipc.Refinement.SpecLemmas (LiveAt chargedState ledgerCharge_fwd)
+open Krepi.Proofs.Ipc.Refinement.SpecLemmas (chargedState)
 
 namespace Krepi.Proofs.Ipc.Refinement.EntryLemmas
 
@@ -297,39 +296,6 @@ theorem ThreadsStand.idle (h : ThreadsStand V s) (hr : s.liveThread (refOf th) =
   unfold kindVal at w1
   split at w1 <;> first | assumption | cases w1
 
-/-- The keys of a charge of the dispatch `d`. -/
-private abbrev chargeKeys (s : State) (d : scheduler.Dispatch) : List Krepi.Spec.Objects.Key :=
-  [T d.owner.slot.val, CLS (s.ledger.state.recordAt d.owner.slot.val).cls, T d.thread.slot.val]
-
-/-- The charge of the present dispatch `d`, whose thread is live, succeeds: the ledger
-after it is that of `chargedState`. -/
-private theorem charge_step (hU : Usize64) (hb : Buffered t ws B) (hL : LedgerStands l t s)
-    (hT : SameLive t s .thread) (hO : DispatchOwnerLive s) (hN : Times s now.val)
-    {d : scheduler.Dispatch} {d' : Dispatch}
-    (hd : d' = ⟨d.thread.slot.val, word64 d.start, refOf d.owner⟩) (hsd : s.dispatch = some d')
-    (hl : s.liveThread (refOf d.thread) = true) (hR : Room B (chargeKeys s d) 0) :
-    ∃ l' ws' B', ledger.charge_if l t ws (some ⟨d.thread, d.owner, d.start⟩)
-        (.Slot .Thread d.thread.slot) now = ok (.Ok (), l', ws') ∧
-      Staging t ws ws' B B' (chargeKeys s d) ∧
-      Ledger.StateRepr l' t
-        { (chargedState s d' (word64 now)).ledger.state with table := tableOf t } ∧
-      Ledger.Frame [d.owner.slot.val, d.thread.slot.val] l l' := by
-  obtain ⟨hth, -, hcap, -⟩ := liveThread_reads hl
-  obtain ⟨⟨r, l', ws'⟩, hc, hW, hS, hF⟩ := spec_iff.1 (LedgerLemmas.charge_if_spec hU l t
-    { s.ledger.state with table := tableOf t } ws B (some ⟨d.thread, d.owner, d.start⟩)
-    (.Slot .Thread d.thread.slot) now hL.repr hb.repr fun c hc => by
-      cases hc
-      have := hN.2.2.2.2 _ hsd
-      simp only [hd, refOf, word32_toNat, word64_toNat] at this
-      exact ⟨hN.1, this⟩)
-  have hq := ledgerCharge_fwd hT (d := d') (by rw [hd]; exact ⟨hcap, hth ▸ hl⟩) (hO _ hsd)
-    (word64 now)
-  rw [hd] at hq
-  rw [hth, hq] at hW
-  cases r with
-  | Err e => exact hW.elim
-  | Ok _ => exact ⟨l', ws', _, hc, staged_of hb hS hR, hd ▸ hW.2, hF rfl⟩
-
 private theorem suspend_keys {a r o c : Krepi.Spec.Objects.Key}
     {dk : List Krepi.Spec.Objects.Key} (k : Krepi.Spec.Objects.Key) :
     (k ∈ a :: dk ++ [o, c, a] → k ∈ a :: [r, a, o, c] ∨ k ∈ dk) ∧
@@ -340,7 +306,7 @@ private theorem suspend_keys {a r o c : Krepi.Spec.Objects.Key}
 /-- `suspend` of the running thread `th`: its wait begun, the thread blocked, and the
 dispatch `d` of the state charged up to `now`. -/
 theorem suspend_spec (hU : Usize64) (hW : WaitsBegin) (hS : SchedulerBlock)
-    (hb : Buffered t ws B) (hw : WaitsHeld wc B) (hr : RunHeld q B)
+    (hb : Buffered t ws B) (hw : WaitsHeld wc B) (hr : RunHeld q B) (hH : LedgerHeld l B)
     (hD : DispatchStands q.copies.record.current s) (hL : LedgerStands l t s)
     (hT : SameLive t s .thread) (hO : DispatchOwnerLive s) (hN : Times s now.val)
     (hl : s.liveThread (refOf th) = true) (hd : s.dispatch.map (·.thread) = some th.slot.val)
@@ -358,13 +324,12 @@ theorem suspend_spec (hU : Usize64) (hW : WaitsBegin) (hS : SchedulerBlock)
         runView q' = put (runView q) th.slot.val ((runView q th.slot.val).1, .Blocked) ∧
         SourcesKept wc wc' ∧ wc'.completion = wc.completion ∧ RunRest q q' ∧
         q'.copies.record.current = none ∧ s.dispatch = some d ∧
-        Ledger.StateRepr l' t
-          { (chargedState s d (word64 now)).ledger.state with table := tableOf t } ∧
-        Ledger.Frame [d.owner.slot.toNat, th.slot.val] l l' ⦄ := by
+        LedgerStands l' t (chargedState s d (word64 now)) ∧ LedgerHeld l' B' ∧
+        LedgerRest l l' ⦄ := by
   obtain ⟨d, hcur, rfl, hsd⟩ := hD.current hd (liveThread_reads hl).1
-  have hci : chargeItems s = [REC, T d.thread.slot.val, T d.owner.slot.val,
-      CLS (s.ledger.state.recordAt d.owner.slot.val).cls] := by
-    simp only [chargeItems, hsd, refOf, word32_toNat]
+  have hci : chargeItems s = [REC, T d.thread.slot.val, T (refOf d.owner).slot.toNat,
+      CLS (s.ledger.state.recordAt (refOf d.owner).slot.toNat).cls] := by
+    simp only [chargeItems, hsd]
   have hgen : (waitFor w wc d.thread).generation.val < 2 ^ 64 - 1 := by
     have := hi.next; rwa [← hi.generation, word64_toNat] at this
   obtain ⟨⟨r, wc', t', b, ws₁⟩, he, rfl, hk, hlinks, hcp, hs1, hs2, ⟨g, links, hg, -, hrec⟩, hS1,
@@ -379,12 +344,14 @@ theorem suspend_spec (hU : Usize64) (hW : WaitsBegin) (hS : SchedulerBlock)
     (show _ = begunWait d.thread kind ep entry tr g dl by rw [hrec]; rfl)
   clear hrec hlinks
   generalize hdk : deadlineKeys (rawWait w wc' d.thread.slot.val).wait = dk at hn hS1 h2
-  have hkeys := suspend_keys (a := T d.thread.slot.val) (r := REC) (o := T d.owner.slot.val)
-    (c := CLS (s.ledger.state.recordAt d.owner.slot.val).cls) (dk := dk)
+  have hkeys := suspend_keys (a := T d.thread.slot.val) (r := REC)
+    (o := T (refOf d.owner).slot.toNat)
+    (c := CLS (s.ledger.state.recordAt (refOf d.owner).slot.toNat).cls) (dk := dk)
   rw [← hci] at hkeys
   have g1 := staged_of hb hS1 (Room.beside (L := dk) hR
     (fun k hk => (hkeys k).1 (List.mem_append_left _ hk)) hn)
-  obtain ⟨l₁, ws₂, B₂, hc, g2, hl₁, hF⟩ := charge_step hU g1.buffered hL hT hO hN rfl hsd hl
+  obtain ⟨l₁, ws₂, B₂, hc, g2, hL₁, hH₁, hr₁⟩ := hL.charge (d := d) hU (hH.mono g1.sub) g1.buffered
+    hT hN hO (hcur ▸ hD) hsd hl (.Slot .Thread d.thread.slot)
     (g1.room hR (M := dk) (fun k hk => .inr ((hkeys k).1 (List.mem_append_left _ hk)))
       (fun k hk => .inr (.inl ((hkeys k).2.1 (List.mem_append_left _ hk)))) hn)
   have hR₂ := (g1.trans g2).room (ks := [T d.thread.slot.val, REC]) (m := 0) hR
@@ -402,12 +369,11 @@ theorem suspend_spec (hU : Usize64) (hW : WaitsBegin) (hS : SchedulerBlock)
       rw [hdk]; exact (hkeys k).2.2,
     WaitsHeld.mono ⟨h1, h2⟩ (g2.trans g3).sub,
     ⟨h3, h4⟩, by rw [word64_succ hg, hi.generation], hv, ?_, ⟨hs1, hs2⟩, hcp, hq, by rw [hrd], hsd,
-    hl₁, ?_⟩
-  · funext j
-    by_cases hj : j = d.thread.slot.val
-    · subst hj; rw [put_self hi.lt, runView, hri]; rfl
-    · rw [put_ne hj, runView, runView, hoth j hj]
-  · simpa only [refOf, word32_toNat] using hF
+    hL₁, hH₁.mono g3.sub, hr₁⟩
+  funext j
+  by_cases hj : j = d.thread.slot.val
+  · subst hj; rw [put_self hi.lt, runView, hri]; rfl
+  · rw [put_ne hj, runView, runView, hoth j hj]
 
 /-- Thread slot `u` after the beginning of a wait that stops its thread. -/
 private def begunSlot (u : ThreadSlot) (k : WaitKind) (ep : objects.ObjectRef)

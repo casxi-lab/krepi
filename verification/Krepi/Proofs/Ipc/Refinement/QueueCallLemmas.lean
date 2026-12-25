@@ -248,7 +248,7 @@ theorem wake_bound (hU : Usize64) (hR : WaitsSourceReady) (hE : SchedulerEnqueue
 
 /-- The call of the current thread that joins a queue succeeds: only the stop of the caller
 could fail. -/
-private theorem queueCall_fwd {d : Dispatch} {p : Party}
+theorem queueCall_fwd {d : Dispatch} {p : Party}
     (hp : ThreadPoolsAgree s.ledger.state.table s.caps.objects) (hd : s.dispatch = some d)
     (hk : p.thread.slot.toNat = d.thread) (ht : LiveAt s d.thread) (ho : DispatchOwnerLive s)
     (f : Found) (m : Words) (y : Option QueuedTransfer) (dl now : UInt64) :
@@ -494,13 +494,6 @@ private theorem queued_keys {i j : Nat} {o : Option U32}
     or_false]
   tauto
 
-/-- The thread slots of a charge are among them. -/
-private theorem charged_keys {d : Dispatch} (hd : s.dispatch = some d) {i j : Nat}
-    {D : List Krepi.Spec.Objects.Key} (a : Nat) (ha : a ∈ [d.owner.slot.toNat, i]) :
-    T a ∈ queuedKeys s i j D := by
-  simp only [List.mem_cons, List.not_mem_nil, or_false] at ha
-  rcases ha with rfl | rfl <;> simp [queuedKeys, chargeItems, hd]
-
 /-- `queue_call` of the running thread, whose deadline has not passed, at a live endpoint
 without a receiver: `State.queueCall`, which succeeds. The reply record `x` of the caller is
 written in the copies `c₁`, and its key not yet staged. -/
@@ -572,8 +565,8 @@ theorem queue_call_spec (hU : Usize64) (hB : WaitsBegin) (hR : WaitsSourceReady)
     rw [refOf_slot_toNat, ← hj] at hk
     cases hkn.symm.trans hk
   obtain ⟨⟨r, wc₂, q₂, l₂, t₃, b₃, ws₃⟩, x3, rfl, y3, B₃, g, d, hdk, g2, w2, z2, hgn, hv, hz, sk,
-    cp, rr2, cu2, hsd, hL, hF⟩ := spec_iff.1 (suspend_spec hU hB hS g1.buffered w1 z1
-      (by rw [cu]; exact h.dispatch) h.ledger hT hO hN hl hd
+    cp, rr2, cu2, hsd, j1, j2, j3⟩ := spec_iff.1 (suspend_spec hU hB hS g1.buffered w1 z1
+      (h.ledgerHeld.mono g1.sub) (by rw [cu]; exact h.dispatch) h.ledger hT hO hN hl hd
       ((ThreadsStand.idle h.threads hl rfl hkn hnp hg).congr (hWr.other _ hkb).1) .Call e.endpoint
       entry (x.transfer.map (·.source)) hdl (g1.room (M := near.map T) hRm
         (fun y hy => .inr ((List.mem_append.1 hy).imp_left (List.mem_append_right _)))
@@ -613,14 +606,11 @@ theorem queue_call_spec (hU : Usize64) (hB : WaitsBegin) (hR : WaitsSourceReady)
       (deadlineKeys (rawWait w wc₃ x.thread.slot.val).wait) ++ W ++ near.map T) :=
     ⟨⟨G.buffered, fun y => by rw [G.keys, hw3]; exact or_congr_right (hK _ _ y).2.2.2, G.kept⟩,
       G.result⟩
-  obtain ⟨j1, j2, j3⟩ := h.ledger.step (c := (chargedState s d (word64 now)).ledger) h.ledgerHeld
-    G.toGrown hL hF (fun j hj => List.mem_append_left _ (List.mem_append_left _
-      (charged_keys hsd j hj))) ⟨rfl, rfl, _, rfl⟩
   subst hWk
   refine spec_of_eq hq' ⟨rfl, tableKept_wrap (tableKept_comp y1 (tableKept_wrap (tableKept_comp y2
       (tableKept_wrap (tableKept_comp y3 (tableKept_refl t)))))), s', B₄, near, hs, hn, G,
     ⟨G.buffered, G.result.trans (h.objects.trans (congrArg (·.objects) i1.symm)), hq.ipc, hq.waits,
-      z2.mono hq.staging.sub, j2, m1, m2, by rw [cu2]; exact ⟨i3, nofun⟩,
+      z2.mono hq.staging.sub, j2.mono hq.staging.sub, m1, m2, by rw [cu2]; exact ⟨i3, nofun⟩,
       j1.congr i2 (poolsKept_of_caps i1)⟩, i1,
     j3.frame ⟨rr2.1.trans rr.1, rr2.2.1.trans rr.2.1, rr2.2.2.trans rr.2.2⟩,
     (hq.reply I).trans hc₁, m3, m4, m5, ?_⟩

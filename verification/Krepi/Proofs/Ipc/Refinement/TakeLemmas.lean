@@ -297,7 +297,7 @@ theorem take_first_spec (hU : Usize64) (hD : WaitsDeliver) (hA : SchedulerRequeu
     simp only [deliverItems, State.deliverKeys, u1, r1, show s₁.processOf = s.processOf by
       funext; simp only [State.processOf, a1]]
   obtain ⟨⟨_, c₂, C₂, l₂, t₂, b₂, ws₂⟩, f2, k2, a, S, res, B₂, rfl, hres, hdel, Q2, C2, g2, party₂,
-    M2, hLR, hPk, hled⟩ := spec_iff.1 (deliver_spec (v := v) (x := z)
+    M2, -, hLR, hPk, hled⟩ := spec_iff.1 (deliver_spec (v := v) (x := z)
       (b := (s.replyAt z.thread.slot.val).badge) (m := (s.replyAt z.thread.slot.val).words)
       hU Q1 C1 (hp₁.sameLive hT rfl (.inl rfl)) (by rw [hp₁.live]; exact hlc)
       (by rw [hp₁.live]; exact hl) (hs.ipc.mono fun _ => List.mem_cons_of_mem _) rfl
