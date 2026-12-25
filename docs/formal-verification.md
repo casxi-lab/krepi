@@ -2664,7 +2664,7 @@ statement about the code. The conventions:
 | Ended by a signal | All | `TOOL_FAILURE` |
 | Exited with a status above 128 | All | `TOOL_FAILURE` |
 | `lake build` prints `error: Lean exited with code N` with `N` above 128 | The four builds | `TOOL_FAILURE` |
-| Charon exits with 255 | Charon | `TOOL_FAILURE` |
+| Exited with 255 | Charon, the `cargo build` of a source mutant | `TOOL_FAILURE` |
 | Cargo reports a process ended by a signal, as in `(signal: 9, SIGKILL: kill)` | Charon, the `cargo build` of a source mutant | `TOOL_FAILURE` |
 | Exits with an error, and no error names a place in the code | The `cargo build` of a source mutant | `TOOL_FAILURE` |
 | Could not start or could not keep its output | All | `TOOL_FAILURE` |

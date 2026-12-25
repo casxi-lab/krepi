@@ -254,7 +254,8 @@ fn below(krate: &str, module: &str) -> String {
 /// `key`, as Charon matches it: the pattern starts with `crate`, and each of
 /// its segments is `_` or that of the function, which may have more. One that
 /// names a type, a trait or an implementation is not read, since a key does
-/// not tell these apart: what it cuts does not count as cut.
+/// not tell these apart, and neither is one that starts with `_` or with the
+/// name of the crate: what it cuts does not count as cut.
 pub fn is_cut(target: &Target, key: &str, inventory: &Inventory) -> bool {
     let (file, name) = key.split_once('#').unwrap_or((key, ""));
     let name = name.split('#').next().unwrap_or_default();
