@@ -286,7 +286,7 @@ theorem called_queued (hU : Usize64) (hB : WaitsBegin) (hR : WaitsSourceReady)
     Option.map_eq_none_iff.1 ((congrArg Endpoint.receiver e3).trans hn)
   have hbd : (s.endpointAt f.object.slot.val).bound = refOf e.bound := by rw [← e3]; rfl
   obtain ⟨⟨_, c₂, wc₂, q₂, l₂, t₂, b₂, ws₂⟩, e5, rfl, hk₂, s'', B', near, hs', hnr, G, hP', hcp, hF,
-    hrep, hM, hJ, hend⟩ := spec_iff.1 (queue_call_spec (p := p) (f := foundOf f) (e := e)
+    hrep, hM, hkc, hrs, hend⟩ := spec_iff.1 (queue_call_spec (p := p) (f := foundOf f) (e := e)
       (entry := f.entry) hU hB hR hS hE hC.parts h1 r1 n1 hC.same hC.owner hC.times hQ hC.calls
       hC.thread hC.runs hC.pause ⟨congrArg refOf e2.symm, rfl⟩ zv (by rw [e2]; exact hC.live)
       (by rw [e2]; exact e3) e4 hb hg hC.deadline hRm)
@@ -300,7 +300,7 @@ theorem called_queued (hU : Usize64) (hB : WaitsBegin) (hR : WaitsSourceReady)
   obtain ⟨src, hlk, -⟩ := hC.looked
   refine spec_of_eq hq ⟨⟨hk₂.1, hW _ (tableKept_wrap hk₂).2⟩, rfl,
     ⟨B', hP', by rw [hcp]; exact G.caps hC.caps (plain_queued _ _ _ _ _ _ _ _ _)⟩,
-    ⟨by rw [hk]; exact hJ.kind, fun j hj => ?_⟩, ⟨rfl, hF⟩, m2, m1, _, src, hlk, ?_⟩
+    ⟨by rw [hk]; exact hkc, fun j hj => ?_⟩, ⟨rfl, hF⟩, m2, m1, _, src, hlk, ?_⟩
   · rw [hk] at hj
     have hqo := queueOk_of_linked (hQ.1 _ hi)
     obtain ⟨-, -, -, v⟩ := queueCall_view hs hk hfi (by rw [hC.parts.threads.len]; exact ht.1)
@@ -313,7 +313,7 @@ theorem called_queued (hU : Usize64) (hB : WaitsBegin) (hR : WaitsSourceReady)
     · split <;> exact hC.party j
   · rw [e2] at hend G hnr
     simp only [hfi, hk, hn, hbd, refOf_slot_toNat]
-    refine ⟨hJ.results, G.kept, ?_⟩
+    refine ⟨hrs, G.kept, ?_⟩
     replace hnr : near.length ≤ if wokenBySet s (foundOf f).object (refOf e.bound) then 1 else 0 :=
       hnr
     have G' := G.toGrown

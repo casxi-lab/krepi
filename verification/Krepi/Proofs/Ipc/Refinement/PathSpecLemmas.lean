@@ -10,11 +10,10 @@ import Krepi.Proofs.Ipc.Refinement.TryLemmas
 # IPC: the entries of the specification path by path
 
 The entries as equations that hold on every path, with the checks in the order
-in which the code makes them: `call_eq` with `callChecks` and one turn of its
-walk (`reaches_sub`); `receive_eq` with `receiveChecks_eq`; `reply_eq`, which
-closes the capability before the end of the call, as the code does; and
-`settle_eq` and `drainStep_eq` by `endLive`, the end of a wait that they share
-with `reply_deleted`.
+in which the code makes them: `call_eq` with `callChecks`; `receive_eq` with
+`receiveChecks_eq`; `reply_eq`, which closes the capability before the end of the
+call, as the code does; and `settle_eq` and `drainStep_eq` by `endLive`, the end of
+a wait that they share with `reply_deleted`.
 -/
 
 @[expose] public section
@@ -30,18 +29,6 @@ open Krepi.Proofs.Ipc.Refinement.ObjectsLemmas (exc_ok_bind)
 namespace Krepi.Proofs.Ipc.Refinement.SpecLemmas
 
 /-! ## `call` -/
-
-/-- The walk with `m` of at most `n` steps made, one turn of the loop of the
-code. -/
-theorem reaches_sub (s : State) (caller t : ObjectRef) (n m : Nat) :
-    s.reaches caller (n - m) t = if m < n then
-        match s.walkStep t with
-        | none => false
-        | some t' => t' == caller || s.reaches caller (n - (m + 1)) t'
-      else false := by
-  split
-  · rw [show n - m = n - (m + 1) + 1 by omega]; rfl
-  · rw [show n - m = 0 by omega]; rfl
 
 /-- The checks of `call` in their order: what the lookup of the endpoint gives
 and the transfer that the call keeps, or the first error. -/

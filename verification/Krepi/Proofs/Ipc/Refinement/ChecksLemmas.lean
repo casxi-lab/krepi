@@ -7,13 +7,13 @@ import Mathlib.Util.CountHeartbeats
 /-!
 # IPC: the checks and the functions on values
 
-The functions of the target that read no table and no copy, each as one equation
-`f a = ok v` for every argument, and what `v` is to the specification. The
-functions that carry an error of another component map a result (`mapResult`);
-`Meets` relates a result of the code to one of the specification, and
-`meets_mapResult` takes the relation of the callee through the map. The two
-lookups of a call have the error of `State.lookupCall`, since a lookup gives only
-errors that both orders of errors place alike (`call_lookups_spec`).
+The functions of the target that read no table and no copy, nearly all as one
+equation `f a = ok v` for every argument (the exceptions are `transfer_form_eq`,
+`is_live_eq` and `capacity_spec`), and what `v` is to the specification. The
+functions that carry an error of another component map a result (`mapResult`), and
+`Meets` relates a result of the code to one of the specification. The two lookups of
+a call have the error of `State.lookupCall`, since a lookup gives only errors that
+both orders of errors place alike (`call_lookups_spec`).
 -/
 
 @[expose] public section
@@ -54,16 +54,6 @@ theorem meets_cases {α β : Type} {rel : α → β → Prop} {r : core.result.R
     (∃ a b, r = .Ok a ∧ x = .ok b ∧ rel a b) ∨ ∃ e y, r = .Err e ∧ x = .error y ∧ ErrRel e y := by
   cases r <;> cases x <;> first
     | exact False.elim h | exact .inl ⟨_, _, rfl, rfl, h⟩ | exact .inr ⟨_, _, rfl, rfl, h⟩
-
-/-- A result of another component that agrees with that of its specification,
-with the errors of both as an entry returns them. -/
-theorem meets_mapResult {α β γ ε ε' : Type} {rel : α → β → Prop} {err : ε → ε'}
-    {rel' : γ → β → Prop} {f : α → γ} {g : ε → ipc.IpcError} {g' : ε' → IpcError}
-    {x : core.result.Result α ε} {X : Except ε' β} (h : Agrees rel err x X)
-    (hf : ∀ a b, rel a b → rel' (f a) b) (hg : ∀ e, ErrRel (g e) (g' (err e))) :
-    Meets rel' (mapResult f g x) (X.mapError g') := by
-  cases x <;> cases X <;> first
-    | exact False.elim h | exact hf _ _ h | (cases h; exact hg _)
 
 /-- An error of a resolution as the entries return it. -/
 def objError : objects.ObjectError → ipc.IpcError

@@ -1,24 +1,21 @@
 module
 
 public import Krepi.Statements.Ipc.WriteSets
-public import Krepi.Proofs.Ipc.EndQueuedLemmas
+public import Krepi.Proofs.Ipc.IpcStateLemmas
 import Mathlib.Util.CountHeartbeats
 import Krepi.Proofs.Ipc.CallFrameLemmas
 import Krepi.Proofs.Ipc.CallQueueLemmas
-import Krepi.Proofs.Ipc.EndReceiveLemmas
 import Krepi.Proofs.Ipc.IpcDeliverLemmas
 import Krepi.Proofs.Ipc.IpcEntryLemmas
 import Krepi.Proofs.Ipc.IpcLedgerLemmas
 
 /-!
-# IPC: the state after each operation, slot by slot
+# IPC: the state after a stop of the current thread, slot by slot
 
-What an operation leaves: every thread slot whole, with its results, every
-endpoint and the dispatch. The end of a queued call is in `QueueSpecLemmas`; the
-two other ends of a wait are terms (`endReceive_view`, `tail_threadAt`), and the
-operations of `call` and `receive` that charge the dispatch are taken by their
-success (`queueCall_view` and so on). The premises are bounds and that the
-thread is the current one.
+What the operations of `call` and `receive` that stop the current thread leave,
+taken by their success (`blockReceive_view`, `deliverAtOnce_view`,
+`queueCall_view`): every thread slot whole, with its results, every endpoint and
+the dispatch. The premises are bounds and that the thread is the current one.
 -/
 
 @[expose] public section
@@ -27,54 +24,11 @@ open Krepi.Spec.Ipc
 open Krepi.Spec.Capabilities (Found)
 open Krepi.Statements.Ipc (wokenBySet)
 open Krepi.Proofs.Ipc.IpcStateLemmas
-open Krepi.Proofs.Ipc.EndQueuedLemmas (wakeTail wakeTail_threadAt unlink_frame)
 
 namespace Krepi.Proofs.Ipc.Refinement.SpecLemmas
 
 attribute [local simp] State.begin State.complete State.enqueue State.modifyEndpoint
   State.modifyReply State.modifyWait State.replyAt State.waitAt threadAt_modifyThread
-
-/-! ## The ends of a wait -/
-
-/-- The end of the receive of `r`, the receiver of its endpoint: the endpoint
-without a receiver, and `r` without its two slots and without a wait. -/
-theorem endReceive_view {s : State} {r i : Nat} (hi : (s.waitAt r).source.slot.toNat = i)
-    (hv : (s.endpointAt i).receiver = some r) (hr : r < s.threads.length) (res p wake) :
-    (∀ j, (s.endReceive r res p wake).endpointAt j =
-      if j = i then { s.endpointAt i with receiver := none } else s.endpointAt j) ∧
-    ∀ x, (s.endReceive r res p wake).threadAt x = if x = r then
-        ⟨{ s.replyAt r with slots := none },
-          { s.waitAt r with kind := .none, pause := p, prev := none, next := none },
-          if wake then .ready else (s.threadAt r).run, res.orElse fun _ => (s.threadAt r).results⟩
-      else s.threadAt x := by
-  have hl : i < s.endpoints.length := Nat.lt_of_not_le fun h => by
-    simp [endpointAt_of_le h, Endpoint.cleared] at hv
-  refine ⟨fun j => ?_, fun x => ?_⟩
-  · cases wake <;> exact (endpointAt_setEndpoint s _ _ j).trans (by simp only [hi]; simp [hl, hv])
-  · rw [EndReceiveLemmas.endReceive_eq, wakeTail_threadAt (by simpa using hr)]
-    by_cases hx : x = r <;> simp [hx, hr]
-
-/-- The end of the delivered call of `c` after the withdrawal, for each write `g`
-on the reply record of its server `v`, with the test of `serving` (`endTail`) or
-without it: `c` at the next generation, without a call and without a wait. -/
-theorem tail_threadAt {s : State} {c : Nat} (hc : c < s.threads.length) (v : Nat)
-    (g : ReplyRecord → ReplyRecord) (r p wake) (x : Nat) :
-    (wakeTail ((s.modifyReply c fun x => { x with generation := x.generation + 1, call := .none })
-      |>.modifyReply v g) c r p wake).threadAt x = if x = c then
-        ⟨(if v = c then g else id)
-            { s.replyAt c with generation := (s.replyAt c).generation + 1, call := .none },
-          { s.waitAt c with kind := .none, pause := p, prev := none, next := none },
-          if wake then .ready else (s.threadAt c).run, r.orElse fun _ => (s.threadAt c).results⟩
-      else if x = v ∧ v < s.threads.length then
-        { s.threadAt v with reply := g (s.replyAt v) } else s.threadAt x := by
-  rw [wakeTail_threadAt (by simpa using hc)]
-  by_cases hx : x = c
-  · by_cases hv : v = c
-    · simp [hx, hv, hc]
-    · simp [hx, hv, hc, Ne.symm hv]
-  · by_cases hv : x = v
-    · subst hv; simp [hx]
-    · simp [hx, hv]
 
 /-! ## The block of the current thread -/
 
@@ -112,44 +66,6 @@ theorem blockReceive_view {s s' : State} {p : Party} {f : Found} {d now : UInt64
     exact (endpointAt_setEndpoint s _ _ j).trans (by simp only [hi, and_true])
   · rw [h4]
     by_cases hx : x = p.thread.slot.toNat <;> simp [hx, hr]
-
-/-- The delivery of the queued call of `c` to the running receiver `r`, from the
-state `u` after the unlink of `c`: the delivery, the wait of `c` without the
-source of the transfer, and a dispatch of `r` from `now` on its new context. -/
-theorem deliverQueued_view {s s' u : State} {p : Party} {f : Found} {c r : Nat}
-    {sl : UInt64 × UInt64} {now : UInt64} {ret : ReceiveReturn}
-    (h : s.deliverQueued p f c sl now = .ok (s', ret)) (hp : p.thread.slot.toNat = r)
-    (hu : s.unlinkQueue f.object.slot.toNat c = u) (hc : c < s.threads.length)
-    (hr : r < s.threads.length) (hrc : r ≠ c) (hd : s.dispatch.map (·.thread) = some r)
-    (hrun : (s.threadAt r).run = .running) :
-    ∃ s1 res, u.deliver c (s.threadRef c) r p.process sl (s.replyAt c).badge (s.replyAt c).words
-        (s.replyAt c).transfer = .ok (s1, res) ∧ ret = .results res ∧ s'.caps = s1.caps ∧
-      s'.dispatch = some ⟨r, now, s'.contextOwner r⟩ ∧ s'.endpoints = u.endpoints ∧
-      ∀ x, s'.threadAt x = if x = c then { u.threadAt c with
-            reply := { u.replyAt c with
-              call := .delivered, badge := 0, words := ⟨0, 0⟩, transfer := none }
-            wait := { u.waitAt c with entries := (u.waitAt c).entries.take 1 } }
-        else if x = r then
-          { u.threadAt r with reply := { u.replyAt r with serving := some c, slots := none } }
-        else u.threadAt x := by
-  obtain ⟨s1, res, h1, h2, rfl⟩ := IpcEntryLemmas.deliverQueued_ok h
-  obtain ⟨-, -, u3, u4, -, u6⟩ := unlink_frame s f.object.slot.toNat c
-  subst hp
-  rw [hu] at h1 u3 u4 u6
-  have hT := IpcDeliverLemmas.deliver_threadAt h1 (u4 ▸ hc) (u4 ▸ hr) hrc
-  obtain ⟨hE, hD, hL, -⟩ := IpcDeliverLemmas.deliver_frame h1
-  obtain ⟨q1, q2, q3, -⟩ := IpcLedgerLemmas.requeue_frame h2
-  refine ⟨s1, res, h1, rfl, q1, ?_, q2.trans hE, fun x => ?_⟩
-  · obtain ⟨d, hd, hdr⟩ := Option.map_eq_some_iff.1 hd
-    have hs : (s1.deliverWait c).dispatch = some d := hD.trans (u3.trans hd)
-    have hq : ((s1.deliverWait c).threadAt p.thread.slot.toNat).run = .running := by
-      simp [State.deliverWait, hT, hrc, u6, hrun]
-    rw [State.requeue, hs] at h2
-    simp only [hdr, hq, beq_self_eq_true, Bool.and_self, ↓reduceIte] at h2
-    obtain ⟨s2, -, rfl⟩ := ipc_map_ok.1 h2
-    rfl
-  · rw [State.threadAt, q3, ← State.threadAt]
-    by_cases hx : x = c <;> simp [State.deliverWait, hT, hx, hL, u4, hc]
 
 /-! ## `call` -/
 

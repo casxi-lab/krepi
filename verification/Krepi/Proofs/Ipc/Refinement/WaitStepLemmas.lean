@@ -414,7 +414,7 @@ theorem suspend_spec (hU : Usize64) (hW : WaitsBegin) (hS : SchedulerBlock)
   · simpa only [refOf, word32_toNat] using hF
 
 /-- Thread slot `u` after the beginning of a wait that stops its thread. -/
-def begunSlot (u : ThreadSlot) (k : WaitKind) (ep : objects.ObjectRef)
+private def begunSlot (u : ThreadSlot) (k : WaitKind) (ep : objects.ObjectRef)
     (entry : capabilities.EntryRef) (tr : Option capabilities.EntryRef) (dl : U64) : ThreadSlot :=
   { u with
     wait := ⟨k, refOf ep, entryRefOf entry :: (tr.map entryRefOf).toList, u.wait.generation + 1,
@@ -422,8 +422,7 @@ def begunSlot (u : ThreadSlot) (k : WaitKind) (ep : objects.ObjectRef)
     run := .blocked }
 
 /-- `suspend` against `State.begin` and `State.block`: the views of `suspend_spec`
-stand for the state after. The clause on the receiver that the reply record names is
-a premise, since the entries of the wait change. -/
+stand for the state after. -/
 theorem suspend_stands (h : ThreadsStand V s) (hr : s.liveThread (refOf th) = true)
     (hd : s.dispatch.map (·.thread) = some th.slot.val) (hx : (V.reply th.slot.val).thread = th)
     (hz : refOf (V.run th.slot.val).1 = refOf th) {kind : waits.IpcWait} {k : WaitKind}
@@ -434,10 +433,7 @@ theorem suspend_stands (h : ThreadsStand V s) (hr : s.liveThread (refOf th) = tr
       (word64 dl)).block th.slot.val u = .ok s') :
     ThreadsStand { V with
         wait := put V.wait th.slot.val (begunWait th kind ep entry tr g dl)
-        run := put V.run th.slot.val ((V.run th.slot.val).1, .Blocked) } s' ∧
-      (∀ R, PartiesStand R s → PartyRepr (refOf th) (R th.slot.val)
-          (begunSlot (s.threadAt th.slot.val) k ep entry tr dl) → PartiesStand R s') ∧
-      DispatchStands none s' := by
+        run := put V.run th.slot.val ((V.run th.slot.val).1, .Blocked) } s' := by
   obtain ⟨r1, r2, -⟩ := liveThread_reads hr
   obtain ⟨s1, ⟨hn, -⟩ | ⟨d, c, -, -, -, rfl⟩, rfl⟩ := IpcLedgerLemmas.block_ok hs
   · obtain ⟨d, hd, hc⟩ := Option.map_eq_some_iff.1 hd
@@ -449,17 +445,13 @@ theorem suspend_stands (h : ThreadsStand V s) (hr : s.liveThread (refOf th) = tr
       kind := k, source := refOf ep, entries := entryRefOf entry :: (tr.map entryRefOf).toList,
       generation := t.wait.generation + 1, deadline := word64 dl, pause := none, prev := none,
       next := none } }) fun t => { t with run := .blocked }
-  refine ⟨?_, fun R hR hp => ?_, rfl, nofun⟩
-  · have hy := (h.slot th.slot.val).reply
-    simp only [readReply, hx, r1, r2, and_self, ↓reduceIte] at hy
-    have ht := h.thread (u := begunSlot (s.threadAt th.slot.val) k ep entry tr dl) th.slot.val
-      fun _ => SlotRepr.begun (ep := ep) (entry := entry) (tr := tr) (dl := dl) UNLINKED _ r2
-        ((congrArg refOf hx).trans r1) hy r1 (hz.trans r1) hk hg
-    rw [put_eta] at ht
-    exact ht.congr (poolsKept_refl _) (congrArg (·.threads.length) hs')
-      fun j => congrArg (·.threadAt j) hs'
-  · have ht := hR.thread h th.slot.val fun _ => r1 ▸ hp
-    rw [put_eta, ← hs'] at ht
-    exact ht
+  have hy := (h.slot th.slot.val).reply
+  simp only [readReply, hx, r1, r2, and_self, ↓reduceIte] at hy
+  have ht := h.thread (u := begunSlot (s.threadAt th.slot.val) k ep entry tr dl) th.slot.val
+    fun _ => SlotRepr.begun (ep := ep) (entry := entry) (tr := tr) (dl := dl) UNLINKED _ r2
+      ((congrArg refOf hx).trans r1) hy r1 (hz.trans r1) hk hg
+  rw [put_eta] at ht
+  exact ht.congr (poolsKept_refl _) (congrArg (·.threads.length) hs')
+    fun j => congrArg (·.threadAt j) hs'
 
 end Krepi.Proofs.Ipc.Refinement.EntryLemmas

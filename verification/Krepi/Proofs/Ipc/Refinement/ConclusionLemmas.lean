@@ -11,7 +11,7 @@ import Mathlib.Util.CountHeartbeats
 The conclusions of the entries on what the relation does not read:
 
 - `RecordsKept` and `RunKept` are `Moved` at every slot (`moved_iff`), which the
-  views at the end of an entry give, with `Moved.same` where a slot kept its records;
+  views at the end of an entry give;
 - `TableKept` of the backward functions that the translation gives an entry:
   `tableKept_refl` where no function called took the table, `tableKept_wrap` for
   the borrow that the entry adds, `tableKept_comp` for two calls.
@@ -49,12 +49,6 @@ theorem moved_iff : (∀ i, Moved (rawEndpoint I c) (rawEndpoint I' c') (viewOf 
     obtain ⟨he, hp, hw, hk⟩ := h i
     exact ⟨he, hp, hw.imp_left bare_wait_iff.2, hk,
       fun hi => Prod.ext (hr i hi).1 (hr i hi).2⟩
-
-/-- A slot that keeps its records but for the links of its wait in a queue. -/
-theorem Moved.same {F F' : Nat → ipc.Endpoint} {V V' : View} {i : Nat} (he : F' i = F i)
-    (hr : V'.reply i = V.reply i) (hw : (V'.wait i).wait = (V.wait i).wait)
-    (hz : V'.run i = V.run i) : Moved F F' V V' s s' i :=
-  ⟨.inl he, .inl hr, .inl hw, fun _ => by rw [hw], fun _ => hz⟩
 
 /-! ## The object table -/
 

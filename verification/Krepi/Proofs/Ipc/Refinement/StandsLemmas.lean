@@ -49,12 +49,6 @@ theorem put_put : put (put f i x) i y = put f i y := by
 theorem put_eta : put f i (f i) = f := by
   funext j; by_cases h : j = i ∧ i < 256 <;> simp only [put, h, and_self, ↓reduceIte]
 
-theorem put_comm (h : i ≠ j) : put (put f i x) j y = put (put f j y) i x := by
-  funext k
-  by_cases h1 : k = i
-  · subst h1; simp only [put, h, false_and, ↓reduceIte]
-  · simp only [put, h1, false_and, ↓reduceIte]
-
 /-- The links in a queue are no part of the wait. -/
 theorem linkNext_wait (f : Nat → waits.WaitRecord) (o n : Option U32) (i : Nat) :
     (linkNext f o n i).wait = (f i).wait := by
@@ -330,8 +324,8 @@ theorem ThreadsStand.links (h : ThreadsStand V s ∧ QueuedWait s) (i : Nat) (a 
     · exact h.2 i
     · exact h.2 j
 
-/-- `set_next` against the first step of `unlinkQueue` and of `pushQueue`, which
-without a neighbour go on from `s₀`: with an endpoint written, or from `s`. -/
+/-- `set_next` against the first step of `unlinkQueue`, which without a neighbour
+goes on from `s₀`, with an endpoint written. -/
 theorem ThreadsStand.linkNext (h : ThreadsStand V s ∧ QueuedWait s)
     (h₀ : ThreadsStand V s₀ ∧ QueuedWait s₀) (o n : Option U32) :
     let s' := match o.map (·.val) with

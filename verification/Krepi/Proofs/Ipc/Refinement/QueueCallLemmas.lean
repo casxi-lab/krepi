@@ -20,9 +20,9 @@ import Krepi.Proofs.Ipc.Refinement.ViewSpecLemmas
 `queue_call_spec` is the path that a call takes, against `State.queueCall`, whether
 it wakes the bound thread by its wait set or not: the relation after, the exact
 keys and what stays. `wake_bound` is the step on the bound thread. The step shows
-nothing of the receiver that the reply record of the caller names; it says what
-the reply record and the entries of the wait of the caller are. `bound_linked` gives
-its premise on the bound thread from those of the entry.
+nothing of the receivers that the reply records name; it gives the kind of the wait
+of the caller and that the results stay. `bound_linked` gives its premise on the
+bound thread from those of the entry.
 -/
 
 @[expose] public section
@@ -319,18 +319,6 @@ private theorem pushed_at {f : Nat → waits.WaitRecord} {y : waits.WaitRecord} 
         rw [linkNext, put_self (ho a rfl).2, put_ne hj]; simp
       · rw [linkNext, put_ne (Ne.symm ha), put_ne hj]; simp [ha]
 
-/-- What `State.queueCall` of thread slot `i` leaves of the threads that `Parts` does not say:
-the reply record `x` of the caller and the entry `a` of its wait, the results, and of every
-other thread what the clause on the receivers reads. -/
-structure JoinedQueue (s s' : State) (i : Nat) (x : ipc.Reply)
-    (a : Krepi.Spec.Capabilities.EntryRef) : Prop where
-  reply : s'.replyAt i = replyVal x
-  kind : (s'.waitAt i).kind = .call
-  entry : (s'.waitAt i).entries.head? = some a
-  results : ∀ j, (s'.threadAt j).results = (s.threadAt j).results
-  other : ∀ j ≠ i, s'.replyAt j = s.replyAt j ∧ (s'.waitAt j).entries = (s.waitAt j).entries ∧
-    ((s'.waitAt j).kind = .receive → (s.waitAt j).kind = .receive)
-
 /-- The records after the call against `State.queueCall`, and what stays: `f₁` and `z₁` are
 those after `source_ready` and `wake`. -/
 private theorem queued_stands (hE : EndpointsStand F s) (hT : ThreadsStand V s)
@@ -361,7 +349,8 @@ private theorem queued_stands (hE : EndpointsStand F s) (hT : ThreadsStand V s)
     (hn : s'.endpoints.length = s.endpoints.length)
     (hm : s'.threads.length = s.threads.length) :
     EndpointsStand F' s' ∧ ThreadsStand V' s' ∧ (∀ j, Moved F F' V V' s s' j) ∧
-      JoinedQueue s s' x.thread.slot.val x f.entry := by
+      (s'.waitAt x.thread.slot.val).kind = .call ∧
+      ∀ j, (s'.threadAt j).results = (s.threadAt j).results := by
   subst hF
   obtain ⟨t1, t2, t3, -⟩ := liveThread_reads hl
   obtain ⟨e1, e2, e3, -⟩ := endpoint_reads hep
@@ -396,15 +385,12 @@ private theorem queued_stands (hE : EndpointsStand F s) (hT : ThreadsStand V s)
     · exact put_ne fun h => hj ⟨h, rfl⟩
   have key : ∀ j, SlotRepr V.sets (s.threadRef j) (threadLive s j) (V'.reply j) (V'.wait j)
         (V'.run j) (s'.threadAt j) ∧
-      Moved F F V V' s s' j ∧ (s'.threadAt j).results = (s.threadAt j).results ∧
-      (j ≠ x.thread.slot.val →
-        s'.replyAt j = s.replyAt j ∧ (s'.waitAt j).entries = (s.waitAt j).entries ∧
-          ((s'.waitAt j).kind = .receive → (s.waitAt j).kind = .receive)) := fun j => by
+      Moved F F V V' s s' j ∧ (s'.threadAt j).results = (s.threadAt j).results := fun j => by
     by_cases hj : j = x.thread.slot.val
     · subst hj
       have r3 := (hY _).trans (ite_eq_left rfl)
       refine ⟨?_, ⟨.inl rfl, .inr ?_, .inr ?_, fun h => ?_, fun h => ?_⟩,
-        congrArg (·.results) hA, fun h => absurd rfl h⟩
+        congrArg (·.results) hA⟩
       · rw [r3, hA, hV.2, hz, put_self hi, put_self hi, ← t1, t2]
         exact SlotRepr.begun ⟨e.last, none⟩ _ rfl rfl (by rw [hx]; rfl) rfl
           (by rw [o3 _ hkb]; exact hzk) (.inl ⟨rfl, rfl⟩) hg
@@ -435,8 +421,7 @@ private theorem queued_stands (hE : EndpointsStand F s) (hT : ThreadsStand V s)
           exact put_self (Nat.lt_of_lt_of_le (liveThread_reads (hb rfl)).2.2.1 hT.le))
         have hwt := ((hT.slot _).waiting hn).2.1
         refine ⟨?_, ⟨.inl rfl, .inl r1, .inr ?_, fun h => ?_, fun h => absurd
-          ((hT.slot _).running fun h' => ?_).2.2.2 hn⟩, congrArg (·.results) hB, fun _ =>
-          ⟨congrArg (·.reply) hB, congrArg (·.wait.entries) hB, fun h => ?_⟩⟩
+          ((hT.slot _).running fun h' => ?_).2.2.2 hn⟩, congrArg (·.results) hB⟩
         · have hs := (hT.slot e.bound.slot.val).ended hn hcq none true
             (s.threadAt e.bound.slot.val).results
           simp only [↓reduceIte, show (V.run e.bound.slot.val).1 = e.bound from
@@ -448,7 +433,6 @@ private theorem queued_stands (hE : EndpointsStand F s) (hT : ThreadsStand V s)
         · cases ((congrArg (·.wait.kind) hB).symm.trans (h.trans hk) : WaitKind.none = .waitSet eps)
         · cases ((congrArg (·.run) hB).symm.trans (h.trans h') :
             Krepi.Spec.Ipc.RunState.ready = .blocked)
-        · cases ((congrArg (·.wait.kind) hB).symm.trans h : WaitKind.none = .receive)
       · have hB := hB.trans (ite_eq_right hjb)
         obtain ⟨o1, o2⟩ := hW.other j hjb
         have r2 := r2.trans (o3 j hjb)
@@ -464,20 +448,16 @@ private theorem queued_stands (hE : EndpointsStand F s) (hT : ThreadsStand V s)
           · rw [r3.trans (ite_eq_right ha), hB.trans (ite_eq_right ha)]
             exact ⟨rfl, ⟨(s.waitAt j).next, rfl⟩, hs⟩
         exact ⟨by rw [r1, r2]; exact n3, ⟨.inl rfl, .inl r1, .inl (n1.trans o1),
-          fun _ => congrArg (·.kind) (n1.trans o1), fun _ => r2⟩, congrArg (·.results) n2,
-          fun _ => ⟨congrArg (·.reply) n2, congrArg (·.wait.entries) n2,
-            fun h => (congrArg (·.wait.kind) n2).symm.trans h⟩⟩
+          fun _ => congrArg (·.kind) (n1.trans o1), fun _ => r2⟩, congrArg (·.results) n2⟩
   have hu := CallQueueLemmas.pushQueue_frame s e.endpoint.slot.val x.thread.slot.val
   have ho : ∀ {a : State}, a.caps = s.caps → PoolsKept a.table s'.table := fun {a} ha => by
     rw [State.table, State.table, ha, v1]; exact poolsKept_refl _
-  refine ⟨(push_stands (i := x.thread.slot) hE hT (fun j hj => by rw [hcall j hj]; nofun) hep he
-    (SpecLemmas.queue_last hq).1).1.congr (ho hu.1) (hn.trans hu.2.2.2.2.1.symm) fun j => by
+  refine ⟨(push_stands (i := x.thread.slot) hE hep he (SpecLemmas.queue_last hq).1).congr (ho hu.1)
+      (hn.trans hu.2.2.2.2.1.symm) fun j => by
       rw [v3, CallQueueLemmas.pushQueue_endpointAt (Nat.lt_of_lt_of_eq e3 hE.len.symm)],
     hT.of_slots (ho rfl) hm fun j _ => by rw [hV.1]; exact (key j).1,
     fun j => ⟨?_, (key j).2.1.reply, (key j).2.1.wait, (key j).2.1.kind, (key j).2.1.run⟩,
-    ⟨congrArg (·.reply) hA, congrArg (·.wait.kind) hA,
-      (congrArg (·.wait.entries.head?) hA).trans (congrArg some hf.2.symm),
-      fun j => (key j).2.2.1, fun j => (key j).2.2.2⟩⟩
+    congrArg (·.wait.kind) hA, fun j => (key j).2.2⟩
   by_cases hj : j = e.endpoint.slot.val
   · subst hj
     rw [put_self (Nat.lt_of_lt_of_le e3 hE.le)]
@@ -557,7 +537,7 @@ theorem queue_call_spec (hU : Usize64) (hB : WaitsBegin) (hR : WaitsSourceReady)
         rawReply I c' = put (rawReply I c) i x ∧
         (∀ j, Moved (rawEndpoint I c) (rawEndpoint I c') (viewOf I c w wc q)
           (viewOf I c' w wc' q') s s' j) ∧
-        JoinedQueue s s' i x f.entry ∧
+        (s'.waitAt i).kind = .call ∧ (∀ j, (s'.threadAt j).results = (s.threadAt j).results) ∧
         if woken then SetsKept w wc wc' ∧ ∃ (n : Nat) (report : U64),
           registeredAt w wc e.bound e.endpoint = some n ∧ report.val.testBit n ∧
             wc'.completion = some ⟨e.bound, .Success
@@ -622,7 +602,7 @@ theorem queue_call_spec (hU : Usize64) (hB : WaitsBegin) (hR : WaitsSourceReady)
     cases k
     · obtain rfl : wc₁ = wc := hcp; rfl
     · exact endpointsOf_sets (And.left hcp))
-  obtain ⟨m1, m2, m3, m4⟩ := queued_stands (V' := viewOf I c₂ w wc₃ q₂) h.endpoints h.threads
+  obtain ⟨m1, m2, m3, m4, m5⟩ := queued_stands (V' := viewOf I c₂ w wc₃ q₂) h.endpoints h.threads
     hQ hC hl hd hrun hep he hp hf hx hW (fun hk => (hb hk).1) hkb hgn hWr
     ((hq.endpoint I).trans (by rw [hc₂])) ⟨hsets, (hq.reply I).trans hc₁⟩
     ((congrArg View.wait (hq.view (I := I) (q := q₂))).trans (by rw [hv])) hz hs i4 i5
@@ -642,7 +622,7 @@ theorem queue_call_spec (hU : Usize64) (hB : WaitsBegin) (hR : WaitsSourceReady)
     ⟨G.buffered, G.result.trans (h.objects.trans (congrArg (·.objects) i1.symm)), hq.ipc, hq.waits,
       z2.mono hq.staging.sub, j2, m1, m2, by rw [cu2]; exact ⟨i3, nofun⟩, j1.congr i2 ?_⟩, i1,
     j3.frame ⟨rr2.1.trans rr.1, rr2.2.1.trans rr.2.1, rr2.2.2.trans rr.2.2⟩,
-    (hq.reply I).trans hc₁, m3, m4, ?_⟩
+    (hq.reply I).trans hc₁, m3, m4, m5, ?_⟩
   · rw [show s'.table = s.table from congrArg (·.objects) i1]; exact poolsKept_refl _
   · have hcc := hq.same.2.2.2.2.trans cp
     cases k

@@ -217,26 +217,8 @@ theorem LedgerStands.withdrawn {v : Nat}
 
 /-! ## The reads -/
 
-/-- `Times` without what it says of the dispatch, which a requeue does not keep. -/
-def Clock (s : State) (now : Nat) : Prop :=
-  let L := s.ledger.state.ledger
-  1 ≤ L.P ∧ L.P < 2 ^ 62 ∧ L.E ≤ now ∧ now < 2 ^ 63
-
-/-- `available` of a live thread succeeds, with the owner of its context. -/
-theorem LedgerStands.available_clock (h : LedgerStands l t s) (hU : Usize64)
-    (hT : SameLive t s .thread) (hc : Clock s now.val) (hl : s.liveThread (refOf r) = true) :
-    ∃ a, ledger.available l t r now = ok (.Ok a) ∧ refOf a.owner = s.contextOwner r.slot.val := by
-  obtain ⟨x, he, hx⟩ := spec_iff.1
-    (LedgerLemmas.available_spec hU l t _ r now h.repr hc.1 hc.2.1 hc.2.2.1 hc.2.2.2)
-  obtain ⟨a, ha, ho⟩ := available_fwd (T := tableOf t) hT (liveAt_ref hl).1 (word64 now)
-  rw [(liveAt_ref hl).2] at ha
-  rw [ha] at hx
-  cases x with
-  | Err e => exact hx.elim
-  | Ok b => exact ⟨b, he, (congrArg (·.owner) hx).trans ho⟩
-
-/-- The same from `Times` of a state with the same period and epoch, such as that before a requeue
-(`requeued_clock`). -/
+/-- `available` of a live thread succeeds, with the owner of its context. `Times` may be of a state
+with the same period and epoch, such as that before a requeue (`requeued_clock`). -/
 theorem LedgerStands.available (h : LedgerStands l t s) (hU : Usize64) (hT : SameLive t s .thread)
     {s₀ : State} (hN : Times s₀ now.val)
     (hP : s.ledger.state.ledger.P = s₀.ledger.state.ledger.P ∧
@@ -245,7 +227,13 @@ theorem LedgerStands.available (h : LedgerStands l t s) (hU : Usize64) (hT : Sam
   obtain ⟨n1, n2, n3, n4, -⟩ := hN
   rw [← hP.1] at n1 n2
   rw [← hP.2] at n3
-  exact h.available_clock hU hT ⟨n1, n2, n3, n4⟩ hl
+  obtain ⟨x, he, hx⟩ := spec_iff.1 (LedgerLemmas.available_spec hU l t _ r now h.repr n1 n2 n3 n4)
+  obtain ⟨a, ha, ho⟩ := available_fwd (T := tableOf t) hT (liveAt_ref hl).1 (word64 now)
+  rw [(liveAt_ref hl).2] at ha
+  rw [ha] at hx
+  cases x with
+  | Err e => exact hx.elim
+  | Ok b => exact ⟨b, he, (congrArg (·.owner) hx).trans ho⟩
 
 /-- `check_loan_depth` of a live thread. -/
 theorem LedgerStands.loan_depth (h : LedgerStands l t s) (hT : SameLive t s .thread)

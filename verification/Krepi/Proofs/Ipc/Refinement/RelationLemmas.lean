@@ -95,7 +95,8 @@ structure Staging (t : objects.ObjectTable) (ws ws' : objects.WriteSet) (B B' : 
 
 /-! ## The copies, each held under a key -/
 
-/-- The copies of this module keep their shape and have their keys in `K`. -/
+/-- The copies of the endpoints and of the reply records keep their shape and have their keys in
+`K`. -/
 structure IpcHeld (c : ipc.IpcCopies) (K : List Krepi.Spec.Objects.Key) : Prop where
   endpoints : PlacesShaped c.endpoint_places.index c.endpoint_places.slots.val
     c.endpoint_places.len.val
@@ -270,10 +271,6 @@ structure Moved (F F' : Nat → ipc.Endpoint) (V V' : View) (s s' : State) (i : 
 
 variable {I : ipc.Ipc} {c : ipc.IpcCopies} {w : waits.Waits} {wc : waits.WaitCopies}
   {q : scheduler.RunQueues} {s : State}
-
-theorem readEndpoint_eq (i : Nat) :
-    readEndpoint I c s i = readSlot (endpointRef s i) (endpointLive s i) (rawEndpoint I c i) :=
-  rfl
 
 theorem readThread_reply (i : Nat) :
     (readThread I c w wc q s i).reply =

@@ -13,12 +13,13 @@ import Krepi.Proofs.Ipc.Refinement.QueueSpecLemmas
 # IPC: the steps on the queue of an endpoint
 
 `unlink` takes a queued call out of the queue of its endpoint and `push` puts one
-at the tail. `unlink_spec` and `push_spec` give what the code reads afterwards and
-the keys that it stages (`QueueStep`, with `unlinked`, `pushed`, `withoutLinks` and
-`withLast` for the records and `linkKeys`). `unlink_stands` and `push_stands` move
-the relation by the same records against `State.unlinkQueue` and
-`State.pushQueue`. Nothing is asked of the neighbours of the slot, which may be
-any slots, live or not.
+at the tail. `set_next_eq`, `set_prev_eq`, `unlink_eq` and `push_eq` give the
+functions on every path. `unlink_spec` and `push_spec` give what the code reads
+afterwards and the keys that it stages (`QueueStep`, with `unlinked`, `pushed`,
+`withoutLinks` and `withLast` for the records and `linkKeys`). `unlink_stands` moves
+the relation by the same records against `State.unlinkQueue`, `push_stands` the
+endpoints against `State.pushQueue`. Nothing is asked of the neighbours of the slot,
+which may be any slots, live or not.
 -/
 
 @[expose] public section
@@ -30,7 +31,6 @@ open Krepi.Spec.Objects (Key WriteSet)
 open Krepi.Statements Krepi.Statements.Ipc
 open Krepi.Statements.Ipc.Objects (keyOf refOf)
 open Krepi.Proofs.Ipc
-open Krepi.Proofs.Ipc.IpcStateLemmas (setEndpoint_threadAt)
 open Krepi.Proofs.Objects.Refinement (spec_iff spec_of_eq)
 open Krepi.Proofs.Ipc.Refinement.RelationLemmas
 open Krepi.Proofs.Ipc.Refinement.CopiesLemmas (SameElse queue_eq set_queue_eq set_queue_staged
@@ -346,43 +346,20 @@ theorem unlink_stands (hE : EndpointsStand F s) (hT : ThreadsStand V s) (hq : Qu
   rw [EndQueuedLemmas.unlink_endpointAt (hE.len ▸ h3), withoutLinks, endpointVal_without, he]
   simp only [← p1, ← p2, Option.map_eq_none_iff]
 
-/-- Every thread slot after `State.pushQueue`, whatever the last thread is. -/
-theorem pushQueue_threadAt (s : State) (j c x : Nat) : (s.pushQueue j c).threadAt x =
-    { s.threadAt x with wait := { s.waitAt x with
-        prev := if x = c ∧ x < s.threads.length then (s.endpointAt j).last else (s.waitAt x).prev
-        next := if x = c ∧ x < s.threads.length then none
-          else if (s.endpointAt j).last = some x ∧ x < s.threads.length then some c
-          else (s.waitAt x).next } } := by
-  rw [CallQueueLemmas.pushQueue_eq, setEndpoint_threadAt, SpecLemmas.modifyWait_at]
-  cases (s.endpointAt j).last <;>
-    simp only [SpecLemmas.modifyWait_at, EndQueuedLemmas.modifyWait_frame, State.waitAt,
-      Option.some.injEq, reduceCtorEq, false_and, ↓reduceIte] <;>
-    (repeat' split) <;> first | rfl | (exfalso; omega)
-
-/-- `push` of slot `i` against `State.pushQueue`. The other fields of the state are
-those of `pushQueue_frame`. -/
-theorem push_stands {i : U32} (hE : EndpointsStand F s) (hT : ThreadsStand V s)
-    (hq : QueuedWait s) (hr : isOk (s.table.resolve (refOf e.endpoint) .endpoint) = true)
+/-- `push` of slot `i` against `State.pushQueue`: the endpoints. The other fields of
+the state are those of `pushQueue_frame`. -/
+theorem push_stands {i : U32} (hE : EndpointsStand F s)
+    (hr : isOk (s.table.resolve (refOf e.endpoint) .endpoint) = true)
     (he : endpointVal e = s.endpointAt e.endpoint.slot.val)
     (hn : (s.endpointAt e.endpoint.slot.val).first = none ↔
       (s.endpointAt e.endpoint.slot.val).last = none) :
-    let s' := s.pushQueue e.endpoint.slot.val i.val
-    EndpointsStand (put F e.endpoint.slot.val (withLast e i)) s' ∧
-      ThreadsStand { V with wait := pushed V.wait e.last i } s' ∧ QueuedWait s' ∧
-      ∀ R, PartiesStand R s → PartiesStand R s' := by
+    EndpointsStand (put F e.endpoint.slot.val (withLast e i))
+      (s.pushQueue e.endpoint.slot.val i.val) := by
   obtain ⟨h1, h2, h3, -⟩ := endpoint_reads hr
   obtain ⟨u1, -, -, -, u5, -⟩ := CallQueueLemmas.pushQueue_frame s e.endpoint.slot.val i.val
   have hp : PoolsKept s.table (s.pushQueue e.endpoint.slot.val i.val).table := by
     rw [State.table, State.table, u1]; exact poolsKept_refl _
-  have ht : ThreadsStand { V with wait := pushed V.wait e.last i }
-      (s.pushQueue e.endpoint.slot.val i.val) ∧
-      QueuedWait (s.pushQueue e.endpoint.slot.val i.val) := by
-    rw [CallQueueLemmas.pushQueue_eq, ← he]
-    have h := ThreadsStand.links (ThreadsStand.linkNext ⟨hT, hq⟩ ⟨hT, hq⟩ e.last (some i)) i.val
-      ⟨e.last, none⟩ (fun _ => e.last.map (·.val)) (fun _ => none) fun _ _ _ => ⟨rfl, rfl⟩
-    exact ⟨⟨h.1.le, h.1.len, h.1.slot⟩, h.2⟩
-  refine ⟨hE.write hp u5 h1 h2 fun j => ?_, ht.1, ht.2,
-    fun R hR => hR.links hp fun x => ⟨_, _, pushQueue_threadAt s _ _ x⟩⟩
+  refine hE.write hp u5 h1 h2 fun j => ?_
   rw [CallQueueLemmas.pushQueue_endpointAt (hE.len ▸ h3), withLast, endpointVal_joined, he]
   by_cases hf : (s.endpointAt e.endpoint.slot.val).first = none
   · simp only [hf, hn.1 hf, Option.isNone_none, ↓reduceIte]

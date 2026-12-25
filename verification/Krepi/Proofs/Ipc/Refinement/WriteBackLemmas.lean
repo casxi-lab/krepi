@@ -371,11 +371,6 @@ theorem restsAt_after (h : x.Stands B s) (hm : Committed x B t' a')
   · rw [hR.view]; exact hr.threads
   · rw [hR.replies]; exact hp
 
-/-- The code at rest is what a write-back left. -/
-theorem CodeState.RestsAt.written (h : x.RestsAt s) : Written x.I x.w x.T x.q x.l x.t s :=
-  ⟨x.c, x.wc, x.T, x.q.copies, x.l.copies, x.ws, rfl, h.rest,
-    stateRepr_parts.2 ⟨h.parts, h.party⟩, h.caps⟩
-
 end After
 
 /-- Writes to the copies alone leave what the last write-back left. -/

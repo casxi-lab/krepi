@@ -246,9 +246,9 @@ private theorem at_once_stands {F F₁ F' : Nat → ipc.Endpoint} {V V' : View}
   rw [hg'] at hg
   rw [hf.1, hf.2] at hb
   rw [hf.1] at hg s2
-  have s3 := (suspend_stands (tr := none) s2 (live_kept hP hl) (by rw [← hd, ← f2]; rfl)
+  have s3 := suspend_stands (tr := none) s2 (live_kept hP hl) (by rw [← hd, ← f2]; rfl)
     (refOf_inj.1 hx) ((congrArg (fun z => refOf (Prod.fst z)) (put_ne hvk.symm)).trans z1)
-    (.inl ⟨rfl, rfl⟩) hg hb).1
+    (.inl ⟨rfl, rfl⟩) hg hb
   refine ⟨hE.write hP' hn (by rw [g1]; exact e1) (by rw [g2]; exact e2) fun j => ?_, s3,
     fun j => ?_, fun j => ?_, hA⟩
   · rw [v3 j, show S.endpointAt j = s.endpointAt j by unfold State.endpointAt; rw [f1], ← hev]; rfl
