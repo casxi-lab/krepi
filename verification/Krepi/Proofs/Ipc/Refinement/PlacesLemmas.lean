@@ -7,19 +7,15 @@ import Mathlib.Util.CountHeartbeats
 /-!
 # IPC: tables of copies
 
-Every table of records of the code has copies beside it: 64 copies, the slot
-number of each, their number, and an index with the place of the copy of each
-of the 256 slots. This module holds what the functions on them share, over
-`(index, slots, len)` and not over one structure of the code:
-
-- loops: `loop_upto`, a loop by its states; `loop_places`, a loop over the
-  places below the number of copies, and `zeroed` and `stored`, what these
-  loops make of an index and of a table;
-- a read through the copies: `read_eq`, on every path of the code;
-- a write: `HasPlace`, `Taken` and `taken`, the place of a slot, and
-  `rawAt_taken`, what the code reads after it; `places_room`, beside a buffer
-  with the key of each copy there is always one;
-- the write-back: `raw_written`, `zeroed_rest` and `rest_shaped`.
+Beside each table of 256 records the code has 64 copies, the slot number of
+each, their number and an index with the place of the copy of each slot. This
+module holds what the functions on them share, over `(index, slots, len)` and
+not over one structure of the code: the loops over the places (`loop_places`,
+with `zeroed` and `stored`, what they make of an index and of a table), a read
+through the copies (`read_eq`), the place that a write takes (`HasPlace`,
+`taken`, `rawAt_taken`), which there always is beside a buffer with the key of
+each copy (`places_room`), and what a write-back leaves (`raw_written`,
+`zeroed_rest`).
 -/
 
 @[expose] public section
@@ -72,15 +68,13 @@ theorem set_set (v : Std.Array α m) (i : Usize) (x y : α) : (v.set i x).set i 
 theorem set_getD (v : Std.Array α m) (i : Usize) (x : α) (j : Nat) (d : α) :
     (v.set i x).val.getD j d = if j = i.val ∧ i < m then x else v.val.getD j d := by
   have hl : v.val.length = m.val := v.property
-  rw [Array.set_val_eq, List.getD_eq_getElem?_getD, List.getD_eq_getElem?_getD, List.getElem?_set,
-    hl]
+  simp only [Array.set_val_eq, List.getD_eq_getElem?_getD, List.getElem?_set, hl, UScalar.lt_equiv]
   by_cases hj : i.val = j
   · subst hj
-    by_cases hi : i < m
-    · rw [ite_eq_left rfl, ite_eq_left (show i.val < m.val from hi), ite_eq_left ⟨rfl, hi⟩]; rfl
-    · rw [ite_eq_left rfl, ite_eq_right (show ¬i.val < m.val from hi),
-        ite_eq_right fun h => hi h.2, List.getElem?_eq_none (hl ▸ Nat.not_lt.1 hi)]
-  · rw [ite_eq_right hj, ite_eq_right fun h => hj h.1.symm]
+    by_cases hi : i.val < m.val
+    · simp only [hi, ↓reduceIte, and_self, Option.getD_some]
+    · simp only [hi, ↓reduceIte, and_false, List.getElem?_eq_none (hl ▸ Nat.not_lt.1 hi)]
+  · simp only [hj, Ne.symm hj, ↓reduceIte, false_and]
 
 /-- A value written back over itself. -/
 theorem set_self (v : Std.Array α m) (i : Usize) (d : α) : v.set i (v.val.getD i.val d) = v := by
@@ -179,29 +173,34 @@ theorem take_steps {α : Type} {l : List α} (h : l.length = 64) (n : Nat) :
     l.take (min n 64) = l.take n := by
   rw [← h]; exact List.take_eq_take_min.symm
 
-/-- The index with 0 at each slot of the list. -/
-def zeroed (a : Std.Array U8 256#usize) (l : List U32) : Std.Array U8 256#usize :=
-  l.foldl (fun a i => a.set (ix i) 0#u8) a
-
 /-- The table with the item of each slot of the list. -/
 def stored {α : Type} (t : Std.Array α 256#usize) (l : List (U32 × α)) :
     Std.Array α 256#usize :=
   l.foldl (fun t e => t.set (ix e.1) e.2) t
 
+/-- The index with 0 at each slot of the list. -/
+def zeroed (a : Std.Array U8 256#usize) (l : List U32) : Std.Array U8 256#usize :=
+  stored a (l.map (·, 0#u8))
+
+theorem stored_take {α : Type} (t : Std.Array α 256#usize) {l : List (U32 × α)} {k : Nat}
+    (h : k < l.length) (e : U32 × α) : stored t (l.take (k + 1)) =
+      (stored t (l.take k)).set (ix (l.getD k e).1) (l.getD k e).2 := by
+  rw [stored, List.take_succ_eq_append_getElem h, List.foldl_append, List.getD_eq_getElem _ _ h]
+  rfl
+
 theorem zeroed_succ (a : Std.Array U8 256#usize) {l : List U32} {k : Nat} (h : k < l.length)
     (d : U32) :
     zeroed a (l.take (k + 1)) = (zeroed a (l.take k)).set (ix (l.getD k d)) 0#u8 := by
-  rw [zeroed, List.take_succ_eq_append_getElem h, List.foldl_append, List.getD_eq_getElem _ _ h]
-  rfl
+  rw [zeroed, zeroed, List.map_take, List.map_take,
+    stored_take a (by rwa [List.length_map]) (d, 0#u8), List.getD_map (f := (·, 0#u8))]
 
 theorem stored_succ {α : Type} (t : Std.Array α 256#usize) {s : List U32} {c : List α} {k : Nat}
     (hs : k < s.length) (hc : k < c.length) (d : U32) (e : α) :
     stored t ((s.zip c).take (k + 1)) =
       (stored t ((s.zip c).take k)).set (ix (s.getD k d)) (c.getD k e) := by
   have h : k < (s.zip c).length := by rw [List.length_zip]; omega
-  rw [stored, List.take_succ_eq_append_getElem h, List.foldl_append, List.getD_eq_getElem _ _ hs,
-    List.getD_eq_getElem _ _ hc, List.getElem_zip]
-  rfl
+  rw [stored_take t h (d, e), List.getD_eq_getElem _ _ h, List.getElem_zip,
+    List.getD_eq_getElem _ _ hs, List.getD_eq_getElem _ _ hc]
 
 end Loops
 
@@ -353,22 +352,19 @@ theorem taken {s : Std.Array U32 64#usize} {n : Usize} {i : U32} (h : PlacesShap
     have hs : ∀ j, (s.set n i).val.getD j 0#u32 = if j = n.val then i else s.val.getD j 0#u32 :=
       fun j => by rw [set_getD]; simp only [show n < 64#usize from hn, and_true]
     obtain ⟨h1, h2, h3⟩ := h
-    refine ⟨⟨by omega, fun j hj => ?_, fun j hj => ?_⟩, fun j => ?_⟩
+    refine ⟨⟨by omega, fun j hj => ?_, fun j hj => ?_⟩, fun j => by
+      rw [ha, placeTo, ite_eq_left h0]⟩
     · rw [hs, ha]
       by_cases hj' : j = n.val
       · simp only [hj', ↓reduceIte]
       · have h2j := h2 j (by omega)
-        have hne : (s.val.getD j 0#u32).val ≠ i.val := fun he => by rw [he, h0] at h2j; omega
-        simp only [hj', hne, ↓reduceIte, h2j]
+        rw [ite_eq_right hj', ite_eq_right fun he => by rw [he, h0] at h2j; omega, h2j]
     · rw [ha] at hj ⊢
       by_cases hj' : j = i.val
       · simp only [hj', ↓reduceIte, hl, Nat.add_sub_cancel, hs, Nat.le_refl, and_self]
-      · simp only [hj', ↓reduceIte] at hj ⊢
+      · rw [ite_eq_right hj'] at hj ⊢
         have h3j := h3 j hj
-        refine ⟨by omega, ?_⟩
-        rw [hs, ite_eq_right (by omega)]
-        exact h3j.2
-    · rw [ha, placeTo, ite_eq_left h0]
+        exact ⟨by omega, by rw [hs, ite_eq_right (by omega)]; exact h3j.2⟩
   · simp only [h0, ↓reduceIte]
     refine ⟨h, fun j => ?_⟩
     rw [placeTo, ite_eq_right h0]
@@ -434,65 +430,26 @@ section WriteBack
 
 variable {a : Std.Array U8 256#usize} {s : List U32} {n : Nat}
 
-theorem placeOf_zeroed (a : Std.Array U8 256#usize) (l : List U32) (i : Nat) :
-    placeOf (zeroed a l) i = if ∃ x ∈ l, x.val = i then 0 else placeOf a i := by
-  induction l generalizing a with
-  | nil => simp only [List.not_mem_nil, false_and, exists_false, ↓reduceIte]; rfl
-  | cons y l ih =>
-    rw [zeroed, List.foldl_cons, ← zeroed, ih]
-    simp only [List.mem_cons, exists_eq_or_imp]
-    by_cases hl : ∃ x ∈ l, x.val = i
-    · simp only [hl, or_true, ↓reduceIte]
-    · simp only [hl, or_false, ↓reduceIte]
-      by_cases hy : y.val < 256
-      · rw [placeOf_set y _ hy]
-        simp only [eq_comm]
-        rfl
-      · rw [set_beyond a (fun h => hy (ix_val y ▸ h))]
-        split
-        · next he => exact Decidable.byContradiction fun hn => hy (he ▸ placeOf_lt hn)
-        · rfl
-
-/-- No slot has a copy after the index is cleared at the slots of the copies. -/
-theorem zeroed_rest (h : PlacesShaped a s n) (hs : s.length = 64) (i : Nat) :
-    placeOf (zeroed a (s.take n)) i = 0 := by
-  rw [placeOf_zeroed]
-  split
-  · rfl
-  · next hn =>
-    refine Decidable.byContradiction fun hi => hn ?_
-    obtain ⟨h1, h2⟩ := place_lt h hi
-    have hl : placeOf a i - 1 < (s.take n).length := by rw [List.length_take]; omega
-    refine ⟨(s.take n)[placeOf a i - 1], List.getElem_mem hl, ?_⟩
-    rw [List.getElem_take, ← List.getD_eq_getElem s 0#u32]
-    exact (h.2.2 i hi).2
-
-theorem rest_shaped (h : ∀ i, placeOf a i = 0) (s : List U32) : PlacesShaped a s 0 :=
-  ⟨Nat.zero_le _, fun _ hj => absurd hj (Nat.not_lt_zero _), fun i hi => absurd (h i) hi⟩
-
-theorem rest_place (h : PlacesShaped a s 0) (i : Nat) : placeOf a i = 0 :=
-  Decidable.byContradiction fun hi => Nat.not_lt_zero _ (place_lt h hi).1
-
-/-- The table with the copies written back holds what the code read. -/
-theorem stored_raw {α : Type} (h : PlacesShaped a s n) (hs : s.length = 64)
-    (t : Std.Array α 256#usize) (c : Std.Array α 64#usize) (i : Nat) (d : α) :
-    (stored t ((s.zip c.val).take n)).val.getD i d = rawAt (placeOf a i) t.val c.val i d := by
-  have key : ∀ k ≤ n, (stored t ((s.zip c.val).take k)).val.getD i d =
-      if placeOf a i ≠ 0 ∧ placeOf a i ≤ k then c.val.getD (placeOf a i - 1) d
+/-- The table with the copies of `l` written back holds what the code read. -/
+theorem stored_raw {α : Type} {l : List (U32 × α)} (h : PlacesShaped a (l.map (·.1)) n)
+    (hl : l.length = 64) (t : Std.Array α 256#usize) (i : Nat) (d : α) :
+    (stored t (l.take n)).val.getD i d = rawAt (placeOf a i) t.val (l.map (·.2)) i d := by
+  have key : ∀ k ≤ n, (stored t (l.take k)).val.getD i d =
+      if placeOf a i ≠ 0 ∧ placeOf a i ≤ k then (l.map (·.2)).getD (placeOf a i - 1) d
       else t.val.getD i d := by
     intro k
     induction k with
     | zero => intro _; rw [ite_eq_right (by omega)]; rfl
     | succ k ih =>
       intro hk
-      have hk' : k < 64 := by have := h.1; omega
       have hp := h.2.1 k (by omega)
-      have hlt : ix (s.getD k 0#u32) < 256#usize := ix_lt (placeOf_lt (by rw [hp]; omega))
-      rw [stored_succ t (hs ▸ hk') (by rw [c.property]; exact hk') 0#u32 d, set_getD, ix_val,
-        ih (by omega)]
+      rw [List.getD_map (f := (·.1)) (d := (0#u32, d))] at hp
+      have hlt : ix (l.getD k (0#u32, d)).1 < 256#usize := ix_lt (placeOf_lt (by rw [hp]; omega))
+      rw [stored_take t (by have := h.1; omega) (0#u32, d), set_getD, ix_val, ih (by omega)]
       simp only [hlt, and_true]
-      by_cases hi : i = (s.getD k 0#u32).val
-      · rw [ite_eq_left hi, hi, hp, ite_eq_left ⟨by omega, Nat.le_refl _⟩, Nat.add_sub_cancel]
+      by_cases hi : i = (l.getD k (0#u32, d)).1.val
+      · rw [ite_eq_left hi, hi, hp, ite_eq_left ⟨by omega, Nat.le_refl _⟩, Nat.add_sub_cancel,
+          List.getD_map (f := (·.2)) (d := (0#u32, d))]
       · have hne : placeOf a i ≠ k + 1 := fun he =>
           hi (place_inj h (by omega) (he.trans hp.symm))
         rw [ite_eq_right hi]
@@ -502,13 +459,32 @@ theorem stored_raw {α : Type} (h : PlacesShaped a s n) (hs : s.length = 64)
   · rw [ite_eq_left hi, ite_eq_right fun h => h.1 hi]
   · rw [ite_eq_right hi, ite_eq_left ⟨hi, (h.2.2 i hi).1⟩]
 
+/-- No slot has a copy after the index is cleared at the slots of the copies. -/
+theorem zeroed_rest (h : PlacesShaped a s n) (hs : s.length = 64) (i : Nat) :
+    placeOf (zeroed a (s.take n)) i = 0 := by
+  have hm : (s.map (·, 0#u8)).map (·.1) = s := by rw [List.map_map]; exact List.map_id s
+  rw [placeOf, zeroed, List.map_take,
+    stored_raw (a := a) (hm.symm ▸ h) (by rw [List.length_map, hs]), rawAt]
+  split
+  · next h0 => exact h0
+  · rw [List.map_map]
+    exact (congrArg UScalar.val (List.getD_map (f := fun _ => 0#u8) (d := 0#u32) (l := s)
+      (n := placeOf a i - 1))).trans rfl
+
+theorem rest_shaped (h : ∀ i, placeOf a i = 0) (s : List U32) : PlacesShaped a s 0 :=
+  ⟨Nat.zero_le _, fun _ hj => absurd hj (Nat.not_lt_zero _), fun i hi => absurd (h i) hi⟩
+
 /-- The write-back changes no read: the table takes the copies, and the index
 forgets them. -/
 theorem raw_written {α : Type} (h : PlacesShaped a s n) (hs : s.length = 64)
     (t : Std.Array α 256#usize) (c : Std.Array α 64#usize) (c' : List α) (i : Nat) (d : α) :
     rawAt (placeOf (zeroed a (s.take n)) i) (stored t ((s.zip c.val).take n)).val c' i d =
       rawAt (placeOf a i) t.val c.val i d := by
-  rw [zeroed_rest h hs, rawAt, ite_eq_left rfl, stored_raw h hs]
+  have hc : c.val.length = 64 := c.property
+  have h1 : (s.zip c.val).map (·.1) = s := List.map_fst_zip (by omega)
+  have h2 : (s.zip c.val).map (·.2) = c.val := List.map_snd_zip (by omega)
+  rw [zeroed_rest h hs, rawAt, ite_eq_left rfl, stored_raw (h1.symm ▸ h)
+    (by rw [List.length_zip]; omega), h2]
 
 end WriteBack
 
