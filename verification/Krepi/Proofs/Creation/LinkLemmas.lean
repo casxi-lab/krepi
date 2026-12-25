@@ -105,14 +105,11 @@ pool of the kind hold. -/
 theorem resolve_isOk_iff {c : Core} {r : ObjectRef} {k : Kind} {q : Pool}
     (hw : c.table.WellFormed) (hq : k.pool? = some q) :
     (c.table.resolve r k).isOk = true ↔ c.objectAt q r.slot.toNat = some r := by
-  constructor
-  · intro h
-    rcases hr : c.table.resolve r k with e | s
-    · rw [hr] at h; cases h
+  refine ⟨fun h => ?_, fun h => ?_⟩
+  · rcases hr : c.table.resolve r k with e | s
+    · simp [hr, Except.isOk, Except.toBool] at h
     · exact (objectAt_of_resolve hr hq).1
-  · intro h
-    obtain ⟨s, hs, _⟩ := resolve_of_objectAt hw hq h
-    rw [hs]; rfl
+  · rw [(resolve_of_objectAt hw hq h).choose_spec.1]; rfl
 
 /-- The object and the owner of a slot depend on the first pool number and on the owner and
 the generation of the slot alone, not on its quota record. -/
@@ -232,10 +229,7 @@ private def Chain (next : Nat → Option Nat) : Option Nat → List Nat → Prop
 private theorem Chain.congr {f g : Nat → Option Nat} : ∀ {xs : List Nat} {s : Option Nat},
     Chain f s xs → (∀ x ∈ xs, g x = f x) → Chain g s xs
   | [], _, h, _ => h
-  | x :: xs, _, h, hg => by
-    refine ⟨h.1, ?_⟩
-    rw [hg x (by simp)]
-    exact Chain.congr h.2 fun y hy => hg y (by simp [hy])
+  | x :: xs, _, h, hg => ⟨h.1, hg x (by simp) ▸ h.2.congr fun y hy => hg y (by simp [hy])⟩
 
 /-- A chain after `b` has been put behind its last element. -/
 private theorem Chain.concat {f g : Nat → Option Nat} {b : Nat} (hb : g b = none) :
@@ -245,29 +239,15 @@ private theorem Chain.concat {f g : Nat → Option Nat} {b : Nat} (hb : g b = no
   | [], _, h, _, _, _ => by
     obtain rfl : _ = none := h
     exact ⟨rfl, hb⟩
-  | [x], _, h, _, _, hl => by
-    obtain ⟨rfl, _⟩ := h
-    exact ⟨rfl, hl x rfl, hb⟩
-  | x :: y :: ys, _, h, hn, hg, hl => by
-    obtain ⟨rfl, hc⟩ := h
-    have hx : x ∉ y :: ys := (List.nodup_cons.1 hn).1
-    have hxf : g x = f x := hg x (by simp) fun he => by
-      rw [List.getLast?_cons_cons] at he
-      exact hx (List.mem_of_getLast? he)
-    have ih := Chain.concat hb hc (List.nodup_cons.1 hn).2
-      (fun z hz hzl => hg z (List.mem_cons_of_mem _ hz) (by rwa [List.getLast?_cons_cons]))
-      (fun z hz => hl z (by rwa [List.getLast?_cons_cons]))
-    refine ⟨rfl, ?_⟩
-    rw [hxf]
-    have hy : f x = some y := hc.1
-    rw [hy] at ih ⊢
-    exact ih
+  | [x], _, h, _, _, hl => ⟨by rw [h.1]; rfl, hl x rfl, hb⟩
+  | x :: y :: ys, _, ⟨hs, hc⟩, hn, hg, hl => by
+    have ih := Chain.concat hb hc (List.nodup_cons.1 hn).2 (by grind) (by grind)
+    have hx : g x = f x := hg x (by simp) (by grind [List.mem_of_getLast?])
+    rw [show f x = some y from hc.1] at ih hx
+    exact ⟨by rw [hs]; rfl, hx ▸ ih⟩
 
 private theorem siblingsFrom_none (c : Core) (n : Nat) : c.siblingsFrom none n = [] := by
   cases n <;> rfl
-
-private theorem siblingsFrom_zero (c : Core) (s : Option Nat) : c.siblingsFrom s 0 = [] := by
-  cases s <;> rfl
 
 private theorem siblingsFrom_of_chain {c : Core} : ∀ {xs : List Nat} {s : Option Nat} {n : Nat},
     Chain (fun j => (c.linksAt j).next) s xs → xs.length ≤ n → c.siblingsFrom s n = xs
@@ -283,17 +263,13 @@ private theorem chain_of_siblingsFrom {c : Core} : ∀ {n : Nat} {s : Option Nat
     (n = 0 → s = none) →
       (∀ l, (c.siblingsFrom s n).getLast? = some l → (c.linksAt l).next = none) →
       Chain (fun j => (c.linksAt j).next) s (c.siblingsFrom s n)
-  | 0, _, h0, _ => by
-    obtain rfl := h0 rfl
-    exact (rfl : (none : Option Nat) = none)
-  | n + 1, none, _, _ => (rfl : (none : Option Nat) = none)
+  | 0, none, _, _ | _ + 1, none, _, _ => (rfl : (none : Option Nat) = none)
+  | 0, some _, h0, _ => nomatch h0 rfl
   | n + 1, some i, _, hl => by
     rw [Core.siblingsFrom] at hl ⊢
-    refine ⟨rfl, chain_of_siblingsFrom ?_ ?_⟩
-    · rintro rfl
-      exact hl i (by rw [siblingsFrom_zero]; rfl)
-    · intro l h
-      exact hl l (by simp [List.getLast?_cons, h])
+    refine ⟨rfl, chain_of_siblingsFrom ?_ fun l h => hl l (by simp [List.getLast?_cons, h])⟩
+    rintro rfl
+    exact hl i (by cases (c.linksAt i).next <;> rfl)
 
 private theorem dropLast_concat_last (xs : List Nat) :
     (none :: xs.map some).dropLast ++ [xs.getLast?] = none :: xs.map some := by
@@ -322,25 +298,16 @@ private structure LinkedAt (c : Core) (i : Nat) (p : ObjectRef) : Prop where
 
 private theorem linked_iff_of_live {c : Core} {i : Nat} {p : ObjectRef}
     (hp : c.objectAt .process i = some p) : c.linked i = true ↔ LinkedAt c i p := by
-  unfold Core.linked
-  simp only [hp, Bool.and_eq_true, decide_eq_true_eq, List.all_eq_true, beq_iff_eq]
+  simp only [Core.linked, hp, Bool.and_eq_true, decide_eq_true_eq, List.all_eq_true, beq_iff_eq]
   constructor
   · rintro ⟨⟨⟨⟨⟨h1, h2⟩, h3⟩, h4⟩, h5⟩, h6⟩
-    refine ⟨h1, h2, h3, h4, fun j hj => by simpa [hj] using h5,
-      fun o ho => by simpa [ho, and_assoc] using h6, fun hn => ?_⟩
-    rcases ho : c.ownerAt .process i with _ | _ | o
-    · simpa [ho] using h6
-    · simpa [ho] using h6
-    · exact absurd ho (hn o)
+    exact ⟨h1, h2, h3, h4, fun j hj => by simpa [hj] using h5, by grind,
+      by grind [Option.isNone_iff_eq_none]⟩
   · rintro ⟨h1, h2, h3, h4, h5, h6, h7⟩
-    refine ⟨⟨⟨⟨⟨h1, h2⟩, h3⟩, h4⟩, ?_⟩, ?_⟩
-    · rcases hl : (c.linksAt i).last with _ | j
-      · rfl
-      · simpa using h5 j hl
-    · rcases ho : c.ownerAt .process i with _ | _ | o
-      · simpa using h7 (by simp [ho])
-      · simpa using h7 (by simp [ho])
-      · simpa [and_assoc] using h6 o ho
+    refine ⟨⟨⟨⟨⟨h1, h2⟩, h3⟩, h4⟩, ?_⟩, by grind⟩
+    rcases hl : (c.linksAt i).last with _ | j
+    · rfl
+    · simpa using h5 j hl
 
 /-- The links of a slot without a process match when it has none, is not alive and has no
 address space. -/
@@ -610,10 +577,8 @@ theorem linked_child {r : ObjectRef} (h : Entered c c' p t (.process r)) (hc : L
       rw [(hends i hi hib).1]
       exact (hc.chain i).congr fun x hm => hnext x (hmem hm).1 fun he =>
         hi (hc.disjoint hm (hc.last_mem he))
-  have hk : ∀ i, c'.childrenAt i = c.childrenAt i ++ if i = a then [b] else [] := fun i => by
-    by_cases hi : i = a
-    · simpa [hi] using hka
-    · simpa [hi] using hko i hi
+  have hk : ∀ i, c'.childrenAt i = c.childrenAt i ++ if i = a then [b] else [] := by
+    grind
   refine ⟨⟨hlen.trans hcap.symm, fun i hi => ?_⟩, hk⟩
   rw [hlen] at hi
   by_cases hib : i = b
