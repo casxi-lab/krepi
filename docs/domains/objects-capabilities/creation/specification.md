@@ -145,11 +145,11 @@ The two are connected in both directions. Each of the four entries that create
 objects changes `Core.caps` by exactly one transaction of the lower layer,
 `createObject` for an endpoint or a notification, `spawnCommit` or `bootRoot`
 ([Alignment statements](#alignment-statements)), and no other entry changes it;
-so the state in `Core.caps` of every reachable
-state of the upper layer is reachable in the lower one (`ReachableHolds`), and
-whatever is stated of the reachable states of the lower layer holds of it. And
-the statements about the entries take the invariants of the lower layer as
-premises, with which the charge of an entry that is installed never fails.
+so the state in `Core.caps` of every reachable state of the upper layer is
+reachable in the lower one (`ReachableHolds`), and whatever is stated of the
+reachable states of the lower layer holds of it. And the statements about the
+entries take the invariants of the lower layer as premises, with which the
+charge of an entry that is installed never fails.
 
 ### Basic
 
