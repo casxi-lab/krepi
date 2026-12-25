@@ -262,7 +262,7 @@ Estimates for the budget:
   of more components than any registered target, so a split may be needed, with
   `spawn_commit` and `boot_root` in a part of their own.
 - The lane `creation` holds the modules of the statement side of the component,
-  24 modules of 7,821 lines, and its 7 proof modules, with the budget of 2,400
+  24 modules of 7,833 lines, and its 7 proof modules, with the budget of 2,400
   s. Its modules import the specifications of the objects, capabilities,
   budget-ledger, loading and context components, for the alignment with the IPC
   component and the replay also those of the IPC and waits components, and the
