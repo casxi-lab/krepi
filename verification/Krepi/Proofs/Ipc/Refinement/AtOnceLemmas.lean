@@ -14,14 +14,14 @@ import Krepi.Proofs.Ipc.Refinement.ViewSpecLemmas
 `at_once_spec` is the path that a call takes, against `State.deliverAtOnce`, which
 succeeds: the relation after, the completion of the receiver, the exact keys and what
 stays. The step shows nothing of the receivers that the reply records name; for that
-it gives which reply records stay, and `AtOnce` what they and the entries are.
+it gives which reply records stay, and `AtOnce` what the state says of them and of the waits.
 -/
 
 @[expose] public section
 
 open Aeneas Aeneas.Std Aeneas.Std.WP Result
 open KrepiGen.Ipc Krepi.Spec.Ipc Krepi.Statements Krepi.Statements.Ipc
-open Krepi.Spec.Capabilities (EntryRef Found)
+open Krepi.Spec.Capabilities (Found)
 open Krepi.Spec.Objects (ObjectRef WriteSet)
 open Krepi.Statements.Ipc.Objects (refOf)
 open Krepi.Statements.Ipc.Caps (entryRefOf)
@@ -101,14 +101,12 @@ theorem deliverAtOnce_fwd {d : Dispatch} {i j : Nat} (hi : p.thread.slot.toNat =
   rw [hi, h]
   exact congrArg (· >>= fun s4 => pure (s4, CallReturn.blocked)) hb
 
-/-- What `State.deliverAtOnce` of the call of thread slot `i`, made through the entry `a`, to the
-receiver in slot `j` leaves of the reply records, of the kinds and of the entries. -/
-structure AtOnce (s s' : State) (i j : Nat) (a : EntryRef) : Prop where
-  caller : s'.replyAt i = { s.replyAt i with
-    call := .delivered, badge := 0, words := ⟨0, 0⟩, transfer := none }
-  wait : (s'.waitAt i).kind = .call ∧ (s'.waitAt i).entries = [a]
+/-- What `State.deliverAtOnce` of the call of thread slot `i` to the receiver in slot `j` leaves of
+the two waits, of the reply record of the receiver and of the other slots. -/
+structure AtOnce (s s' : State) (i j : Nat) : Prop where
+  wait : (s'.waitAt i).kind = .call
   receiver : s'.replyAt j = { s.replyAt j with serving := some i, slots := none }
-  ended : (s'.waitAt j).kind = .none ∧ (s'.waitAt j).entries = (s.waitAt j).entries
+  ended : (s'.waitAt j).kind = .none
   other : ∀ n, n ≠ i → n ≠ j → s'.threadAt n = s.threadAt n
 
 /-- The records after the call against `State.deliverAtOnce`, and what stays of those before it.
@@ -144,7 +142,7 @@ private theorem at_once_stands {F F₁ F' : Nat → ipc.Endpoint} {V V' : View}
     EndpointsStand F' s' ∧ ThreadsStand V' s' ∧ (∀ j, Moved F F' V V' s s' j) ∧
       (∀ j, (s'.threadAt j).results =
         if j = vt.slot.val then some res else (s.threadAt j).results) ∧
-      AtOnce s s' th.slot.val vt.slot.val f.entry := by
+      AtOnce s s' th.slot.val vt.slot.val := by
   subst hF hV'
   obtain ⟨t1, -, t3, -⟩ := liveThread_reads hl
   obtain ⟨r1, -, r3, -⟩ := liveThread_reads hv
@@ -167,9 +165,8 @@ private theorem at_once_stands {F F₁ F' : Nat → ipc.Endpoint} {V V' : View}
   have hP' := poolsKept_of_caps i1
   have ak := (v4 th.slot.val).trans (ite_eq_left rfl)
   have av := (v4 vt.slot.val).trans ((ite_eq_right hvk).trans (ite_eq_left rfl))
-  have hA : AtOnce s s' th.slot.val vt.slot.val f.entry :=
-    ⟨congrArg (·.reply) ak, ⟨congrArg (·.wait.kind) ak, congrArg (·.wait.entries) ak⟩,
-      congrArg (·.reply) av, ⟨congrArg (·.wait.kind) av, congrArg (·.wait.entries) av⟩,
+  have hA : AtOnce s s' th.slot.val vt.slot.val :=
+    ⟨congrArg (·.wait.kind) ak, congrArg (·.reply) av, congrArg (·.wait.kind) av,
       fun j h1 h2 => (v4 j).trans ((ite_eq_right h1).trans (ite_eq_right h2))⟩
   obtain ⟨-, z1, -, hw⟩ := (hV.at_ref hl).running (by rw [hrun]; nofun)
   have hkn : (s.threadAt vt.slot.val).wait.kind ≠ .none := fun h => nomatch hk.symm.trans h
@@ -209,12 +206,12 @@ private theorem at_once_stands {F F₁ F' : Nat → ipc.Endpoint} {V V' : View}
     have hr := (hM j).reply
     by_cases h1 : j = th.slot.val
     · subst h1
-      refine ⟨hf, hr, .inr ?_, fun h => (nomatch hA.wait.1.symm.trans (h.trans hw)), fun h =>
+      refine ⟨hf, hr, .inr ?_, fun h => (nomatch hA.wait.symm.trans (h.trans hw)), fun h =>
         nomatch (show _ = RunState.blocked from congrArg (·.run) ak).symm.trans (h.trans hrun)⟩
       simp only [put_self t4]; exact ⟨t1, hl⟩
     by_cases h2 : j = vt.slot.val
     · subst h2
-      refine ⟨hf, hr, .inr ?_, fun h => (nomatch hA.ended.1.symm.trans (h.trans hk)), fun h =>
+      refine ⟨hf, hr, .inr ?_, fun h => (nomatch hA.ended.symm.trans (h.trans hk)), fun h =>
         nomatch (show _ = RunState.ready from congrArg (·.run) av).symm.trans (h.trans hbr)⟩
       simp only [put_ne hvk, put_self r4]
       show Own s _ (V.wait vt.slot.val).wait.thread
@@ -275,7 +272,7 @@ theorem at_once_spec (hU : Usize64) (hB : WaitsBegin) (hC : WaitsComplete) (hS :
         Completed s s' wc'.completion ∧ SourcesKept wc wc' ∧ Frame C C' q q' l l' ∧
         (∀ n, Moved (rawEndpoint I c₀) (rawEndpoint I c') (viewOf I c₀ w wc q)
           (viewOf I c' w wc' q') s s' n) ∧
-        AtOnce s s' i j f.entry ⦄ := by
+        AtOnce s s' i j ⦄ := by
   subst ht
   have hl : s.liveThread (refOf x.thread) = true := hp ▸ hr.1
   have hpk : p.thread.slot.toNat = x.thread.slot.val := by rw [hp]; exact word32_toNat _

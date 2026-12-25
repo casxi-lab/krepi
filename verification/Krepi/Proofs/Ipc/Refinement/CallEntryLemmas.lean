@@ -378,7 +378,7 @@ theorem called_direct (hU : Usize64) (hB : WaitsBegin) (hE : WaitsComplete) (hS 
   obtain ⟨m1, m2⟩ := moved_iff.1 hM
   obtain ⟨src, hlk, hh⟩ := hC.looked
   refine spec_of_eq hq ⟨⟨hk₂.1, hW _ (tableKept_wrap hk₂).2⟩, rfl, ⟨B', hP', hA'⟩,
-    ⟨by rw [hk]; exact hA.wait.1, fun n hn => ?_⟩, hFr, m2, m1, _, src, hlk, ?_⟩
+    ⟨by rw [hk]; exact hA.wait, fun n hn => ?_⟩, hFr, m2, m1, _, src, hlk, ?_⟩
   · rw [hk] at hn
     by_cases hnv : n = v.party.thread.slot.val
     · exact .none (by rw [hnv]; exact congrArg (·.slots) hA.receiver)
