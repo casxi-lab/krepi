@@ -31,7 +31,8 @@ open Krepi.Statements.Ipc.Caps (entryRefOf)
 open Krepi.Proofs.Ipc.EndQueuedLemmas (replyAt_modifyReply)
 open Krepi.Proofs.Ipc.IpcStateLemmas (liveThread_of_table threadAt_modifyThread threadRef_of_table)
 open Krepi.Proofs.Objects.Refinement (spec_iff spec_of_eq word64_toNat)
-open Krepi.Proofs.Ipc.Refinement.ObjectsLemmas (branch_ok refOf_slot_toNat)
+open Krepi.Proofs.Ipc.Refinement.ObjectsLemmas (branch_ok branch_err from_residual_err
+  refOf_slot_toNat)
 open Krepi.Proofs.Ipc.Refinement.RelationLemmas
 open Krepi.Proofs.Ipc.Refinement.SpecLemmas
 
@@ -113,6 +114,53 @@ theorem running_ready (h : Parts I c w wc q l t ws B s) (hM : s.ledger.LoansMatc
   unfold requeueNear lastOf
   rw [hw.chain, show probed s _ Krepi.Spec.BudgetLedger.MAX_LOAN_DEPTH = _ from hp 7]
   cases hs : hasSource s r.slot.val <;> simp [hs, hr]
+
+/-- The end of a delivered call after the withdrawal and the requeue: the two keys, the two reply
+records and the end of the wait, with its error. `t₁` and `b₁` are the table and the borrow of the
+withdrawal from the table `t`. -/
+def deliveredTail (I : ipc.Ipc) (c : ipc.IpcCopies) (w : waits.Waits) (wc : waits.WaitCopies)
+    (q : scheduler.RunQueues) (l : ledger.Ledger) (t t₁ : objects.ObjectTable)
+    (b₁ : objects.ObjectTable → objects.ObjectTable) (ws : objects.WriteSet)
+    (a v : objects.ObjectRef) (o : waits.Outcome) (now : U64) :
+    Result (core.result.Result Unit ipc.IpcError × ipc.IpcCopies × waits.WaitCopies ×
+      scheduler.RunQueues × ledger.Ledger × objects.ObjectTable ×
+      (objects.ObjectTable → objects.ObjectTable) × objects.WriteSet) := do
+  let (_, ws₁) ← objects.write_set.WriteSet.stage ws t₁ (.Slot .Thread a.slot)
+  let (_, ws₂) ← objects.write_set.WriteSet.stage ws₁ t₁ (.Slot .Thread v.slot)
+  let n ← (replyFor I c a).generation + 1#u64
+  let c₁ ← ipc.copies.set_reply c { withoutCall (replyFor I c a) .None with generation := n }
+  let x ← ipc.copies.reply_of I c₁ v
+  let c₂ ← ipc.copies.set_reply c₁ { x with serving := none }
+  let (r, wc', q', t', b, ws') ← ipc.waiting.complete w wc q l t₁ ws₂ a o now
+  ok (r, c₂, wc', q', l, t', reborrow t fun x => b₁ (reborrow t₁ b x), ws')
+
+/-- `delivered` on every path: the withdrawal, the requeue of the last source, each with its error,
+and `deliveredTail`. -/
+theorem delivered_eq (h : ShapedPlaces c.reply_places) (a v : objects.ObjectRef)
+    (o : waits.Outcome) (now : U64) :
+    ipc.ending.delivered I c w wc q l t ws a v o now = (do
+      let (r, l₁, t₁, b₁, ws₁) ← ipc.ending.withdraw I c w wc l t ws v
+      match r with
+      | .Err y => ok (.Err y, c, wc, q, l₁, t₁, reborrow t b₁, ws₁)
+      | .Ok none => deliveredTail I c w wc q l₁ t t₁ b₁ ws₁ a v o now
+      | .Ok (some j) =>
+        let (y, q₁, l₂, ws₂) ← scheduler.requeue q l₁ t₁ ws₁ j now
+        let z ← ipc.checks.requeued y
+        match z with
+        | .Err y => ok (.Err y, c, wc, q₁, l₂, t₁,
+            reborrow t fun x => b₁ (reborrow t₁ id x), ws₂)
+        | .Ok _ => deliveredTail I c w wc q₁ l₂ t t₁ b₁ ws₂ a v o now) := by
+  unfold ipc.ending.delivered deliveredTail
+  simp only [reply_of_eq h, thread_key_eq, without_call_eq, bind_ok]
+  congr 1; funext ⟨r, l₁, t₁, b₁, ws₁⟩
+  rcases r with (_ | j) | y
+  · simp only [uncurry_apply_pair, branch_ok, bind_ok]; rfl
+  · simp only [uncurry_apply_pair, branch_ok, bind_ok]
+    congr 1; funext ⟨y, q₁, l₂, ws₂⟩
+    simp only [uncurry_apply_pair]
+    congr 1; funext z
+    cases z <;> simp only [branch_ok, branch_err, from_residual_err, bind_ok] <;> rfl
+  · simp only [uncurry_apply_pair, branch_err, from_residual_err, bind_ok]; rfl
 
 /-- `delivered` for the live caller `a` of a delivered call and the live server `v`, whose
 withdrawal is ready and leads to `s₁`; `hS` and `hr` are for the slots that it probes. It leaves
@@ -266,6 +314,31 @@ structure Settling (t : objects.ObjectTable) (s : State) (now : Nat) : Prop wher
   loans : s.ledger.LoansMatch
   sources : SourcesCurrent s
   servers : ServersLive s
+
+/-- `settle` of `ending` on every path: nothing without a wait, else the end of that wait with its
+error. -/
+theorem ending_settle_eq (th : objects.ObjectRef) (live : Option ipc.ending.Live)
+    (o : waits.Outcome) (now : U64) :
+    ipc.ending.settle I c w wc q l t ws th live o now = match live with
+      | none => ok (.Ok .None, c, wc, q, l, t, reborrow t id, ws)
+      | some (.Queued e) => (do
+        let (r, c', wc', q', t', b, ws') ← ipc.ending.queued I c w wc q l t ws th.slot e o now
+        ok (mapResult (fun _ => .Settled) id r, c', wc', q', l, t', reborrow t b, ws'))
+      | some (.Delivered v) => (do
+        let (r, c', wc', q', l', t', b, ws') ← ipc.ending.delivered I c w wc q l t ws th v o now
+        ok (mapResult (fun _ => .Settled) id r, c', wc', q', l', t', reborrow t b, ws'))
+      | some (.Receive e) => (do
+        let (r, c', wc', q', t', b, ws') ← ipc.ending.received I c w wc q l t ws th e o now
+        ok (mapResult (fun _ => .Settled) id r, c', wc', q', l, t', reborrow t b, ws')) := by
+  unfold ipc.ending.settle
+  rcases live with _ | (e | v | e)
+  · rfl
+  all_goals
+    dsimp only
+    congr 1; funext x
+    obtain ⟨r, x⟩ := x
+    cases r <;> simp only [uncurry_apply_pair, branch_ok, branch_err, from_residual_err, bind_ok] <;>
+      rfl
 
 /-- `settle` of `ending` for the live thread `th` and the wait `live` that was found of it, which
 is that of the receiver of its endpoint when it is a receive. The end of the specification

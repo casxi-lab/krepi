@@ -312,6 +312,19 @@ theorem reply_ends (hU : Usize64) (hC : WaitsComplete) (hE : SchedulerEnqueue)
 
 /-! ## The two ends -/
 
+/-- `queued` on every path: the call out of its queue, its reply record without the call, and what
+`complete` gives, with its error. -/
+theorem queued_eq (h : ShapedPlaces c.reply_places) (i : U32) (e : ipc.Endpoint)
+    (o : waits.Outcome) (now : U64) :
+    ipc.ending.queued I c w wc q l t ws i e o now = (do
+      let (c₁, wc₁, ws₁) ← ipc.waiting.unlink c w wc t ws e i
+      let c₂ ← ipc.copies.set_reply c₁ (withoutCall (rawReply I c i.val) .None)
+      let (r, wc₂, q', t', b, ws₂) ← ipc.waiting.complete w wc₁ q l t ws₁
+        (rawReply I c i.val).thread o now
+      ok (r, c₂, wc₂, q', t', reborrow t b, ws₂)) := by
+  simp only [ipc.ending.queued, reply_at_eq h, without_call_eq, bind_ok]
+  rfl
+
 /-- `queued` for the queued call of thread slot `i`, with the endpoint `e` of its wait. -/
 theorem queued_spec (hU : Usize64) (hC : WaitsComplete) (hE : SchedulerEnqueue)
     (h : Parts I c w wc q l t ws B s) (hP : PartiesStand (rawReply I c) s)
@@ -373,6 +386,20 @@ theorem queued_spec (hU : Usize64) (hC : WaitsComplete) (hE : SchedulerEnqueue)
     ⟨rfl, tableKept_wrap hb, hend⟩
   simp only [ipc.ending.queued, reply_at_eq h.ipcHeld.replies, hx₀, f1, without_call_eq, f2, f3,
     bind_ok, uncurry_apply_pair]
+  rfl
+
+/-- `received` on every path: the two keys staged, whether the buffer takes them or not, the two
+records written, and what `complete` gives, with its error. -/
+theorem received_eq (th : objects.ObjectRef) (e : ipc.Endpoint) (o : waits.Outcome) (now : U64) :
+    ipc.ending.received I c w wc q l t ws th e o now = (do
+      let (_, ws₁) ← objects.write_set.WriteSet.stage ws t (.Slot .Thread th.slot)
+      let (_, ws₂) ← objects.write_set.WriteSet.stage ws₁ t (.Slot .Endpoint e.endpoint.slot)
+      let c₁ ← ipc.copies.set_endpoint c { e with receiver := none }
+      let x ← ipc.copies.reply_of I c₁ th
+      let c₂ ← ipc.copies.set_reply c₁ { x with receive := none }
+      let (r, wc', q', t', b, ws') ← ipc.waiting.complete w wc q l t ws₂ th o now
+      ok (r, c₂, wc', q', t', reborrow t b, ws')) := by
+  simp only [ipc.ending.received, thread_key_eq, endpoint_key_eq, bind_ok]
   rfl
 
 /-- `received` for the thread `th`, the receiver of the endpoint `e` of its wait. -/

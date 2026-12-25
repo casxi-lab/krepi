@@ -270,6 +270,20 @@ theorem receiverFor_receiver (ht : ThreadsStand (viewOf I c w wc q) s) (hR : Rec
       | some r => rw [ho] at hx; exact ⟨r, ho, ho, hx.symm⟩
     · rw [← hx] at hs; exact (Bool.false_ne_true hs).elim
 
+/-- `loan_depth` on every path: nothing without a receiver, else the check of the ledger with its
+error. -/
+theorem loan_depth_eq (r : objects.ObjectRef) (x : Option ipc.Receiver) :
+    ipc.delivery.loan_depth l t r x = (do
+      let y ← match x with
+        | none => ok (core.result.Result.Ok ())
+        | some _ => ledger.check_loan_depth l t r
+      ok (mapResult id lentError y, t, fun z => { z with
+        capacities := t.capacities, first := t.first, directory := t.directory,
+        counts := t.counts, kernel := t.kernel })) := by
+  cases x with
+  | none => simp only [ipc.delivery.loan_depth, bind_ok]; rfl
+  | some _ => simp only [ipc.delivery.loan_depth, lent_eq, bind_ok]
+
 /-- `loan_depth` for a live caller: without a receiver there is no loan. -/
 theorem loan_depth_spec (h : LedgerStands l t s) (hT : SameLive t s .thread)
     {r : objects.ObjectRef} (hr : s.liveThread (refOf r) = true) (x : Option ipc.Receiver) :

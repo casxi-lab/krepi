@@ -33,7 +33,8 @@ open Krepi.Proofs.Ipc
 open Krepi.Proofs.Ipc.IpcStateLemmas (setEndpoint_threadAt)
 open Krepi.Proofs.Objects.Refinement (spec_iff spec_of_eq)
 open Krepi.Proofs.Ipc.Refinement.RelationLemmas
-open Krepi.Proofs.Ipc.Refinement.CopiesLemmas (SameElse queue_eq set_queue_eq set_queue_staged)
+open Krepi.Proofs.Ipc.Refinement.CopiesLemmas (SameElse queue_eq set_queue_eq set_queue_staged
+  HasPlace withWait)
 
 namespace Krepi.Proofs.Ipc.Refinement.EntryLemmas
 
@@ -126,6 +127,19 @@ theorem set_queue_put {i : U32} (hw : WaitsHeld wc B) (hB : B.entries.length ≤
       ⟨funext fun j => ?_, hw, rfl, rfl, rfl, rfl, rfl⟩
     simp only [put, hi, and_false, ↓reduceIte]
 
+/-- `set_next` on every path: nothing without a slot, and a write that finds no place is lost. -/
+theorem set_next_eq (h : WaitsShaped wc) (o n : Option U32) :
+    ipc.waiting.set_next w wc o n = ok (match o with
+      | none => wc
+      | some i =>
+        if HasPlace wc.index wc.len.val i.val then
+          withWait wc i { rawWait w wc i.val with
+            queue := { (rawWait w wc i.val).queue with next := n } }
+        else wc) := by
+  cases o with
+  | none => rfl
+  | some i => simp only [ipc.waiting.set_next, queue_eq h.1, set_queue_eq h.1, bind_ok]
+
 theorem set_next_spec (hw : WaitsHeld wc B) (hB : B.entries.length ≤ 64) (o n : Option U32)
     (hk : ∀ i, o = some i → T i.val ∈ B.keys) :
     ipc.waiting.set_next w wc o n ⦃ wc' =>
@@ -135,6 +149,19 @@ theorem set_next_spec (hw : WaitsHeld wc B) (hB : B.entries.length ≤ 64) (o n 
   | some i =>
     simp only [ipc.waiting.set_next, queue_eq hw.shaped.1, bind_ok]
     exact set_queue_put hw hB (hk i rfl) _
+
+/-- `set_prev` on every path. -/
+theorem set_prev_eq (h : WaitsShaped wc) (o p : Option U32) :
+    ipc.waiting.set_prev w wc o p = ok (match o with
+      | none => wc
+      | some i =>
+        if HasPlace wc.index wc.len.val i.val then
+          withWait wc i { rawWait w wc i.val with
+            queue := { (rawWait w wc i.val).queue with prev := p } }
+        else wc) := by
+  cases o with
+  | none => rfl
+  | some i => simp only [ipc.waiting.set_prev, queue_eq h.1, set_queue_eq h.1, bind_ok]
 
 theorem set_prev_spec (hw : WaitsHeld wc B) (hB : B.entries.length ≤ 64) (o n : Option U32)
     (hk : ∀ i, o = some i → T i.val ∈ B.keys) :
@@ -216,6 +243,26 @@ private theorem write_links {i : U32} (hi : IpcHeld c B.keys) (hw : WaitsHeld wc
   exact ⟨wc₁, wc₂, wc₃, c₁, f1, f2, f3, f4, h, i4, g3,
     by unfold SameElse at *; simp only [s1, s2, s3, and_self], v, r, by rw [r3, r2, r1]; rfl⟩
 
+/-- `unlink` on every path: the four keys staged, whether the buffer takes them or not, then the
+links and the endpoint. -/
+theorem unlink_eq (h : WaitsShaped wc) (e : ipc.Endpoint) (i : U32)
+    (hl : (rawWait w wc i.val).queue = l) :
+    ipc.waiting.unlink c w wc t ws e i = (do
+      let (_, ws₁) ← objects.write_set.WriteSet.stage ws t (.Slot .Thread i)
+      let (_, ws₂) ← objects.write_set.WriteSet.stage ws₁ t (.Slot .Endpoint e.endpoint.slot)
+      let (_, ws₃) ← objects.write_set.WriteSet.stage ws₂ t
+        (l.prev.elim (.Slot .Thread i) (.Slot .Thread))
+      let (_, ws₄) ← objects.write_set.WriteSet.stage ws₃ t
+        (l.next.elim (.Slot .Thread i) (.Slot .Thread))
+      let wc₁ ← ipc.waiting.set_next w wc l.prev l.next
+      let wc₂ ← ipc.waiting.set_prev w wc₁ l.next l.prev
+      let wc₃ ← waits.copies.WaitCopies.set_queue wc₂ w i UNLINKED
+      let c₁ ← ipc.copies.set_endpoint c (withoutLinks e l)
+      ok (c₁, wc₃, ws₄)) := by
+  simp only [ipc.waiting.unlink, thread_key_eq, endpoint_key_eq, neighbour_key_eq, without_eq,
+    queue_eq h.1, hl, bind_ok]
+  rfl
+
 /-- `unlink` of slot `i`, whose links are `l`, from the queue of `e`. -/
 theorem unlink_spec (hU : Usize64) (hb : Buffered t ws B) (hi : IpcHeld c B.keys)
     (hw : WaitsHeld wc B) (e : ipc.Endpoint) (i : U32) (he : e.endpoint.slot.val < 256)
@@ -235,6 +282,20 @@ theorem unlink_spec (hU : Usize64) (hb : Buffered t ws B) (hi : IpcHeld c B.keys
   refine spec_of_eq (a := (c₁, wc₃, ws₄)) ?_ ⟨B₄, hs⟩
   simp only [ipc.waiting.unlink, thread_key_eq, endpoint_key_eq, neighbour_key_eq, without_eq,
     queue_eq hw.shaped.1, hl, bind_ok, uncurry_apply_pair, e1, e2, e3, e4, f1, f2, f3, f4]
+
+/-- `push` on every path. -/
+theorem push_eq (e : ipc.Endpoint) (i : U32) :
+    ipc.waiting.push c w wc t ws e i = (do
+      let (_, ws₁) ← objects.write_set.WriteSet.stage ws t (.Slot .Thread i)
+      let (_, ws₂) ← objects.write_set.WriteSet.stage ws₁ t (.Slot .Endpoint e.endpoint.slot)
+      let (_, ws₃) ← objects.write_set.WriteSet.stage ws₂ t
+        (e.last.elim (.Slot .Thread i) (.Slot .Thread))
+      let wc₁ ← ipc.waiting.set_next w wc e.last (some i)
+      let wc₂ ← waits.copies.WaitCopies.set_queue wc₁ w i ⟨e.last, none⟩
+      let c₁ ← ipc.copies.set_endpoint c (withLast e i)
+      ok (c₁, wc₂, ws₃)) := by
+  simp only [ipc.waiting.push, thread_key_eq, endpoint_key_eq, neighbour_key_eq, joined_eq, bind_ok]
+  rfl
 
 /-- `push` of slot `i` at the tail of the queue of `e`. -/
 theorem push_spec (hU : Usize64) (hb : Buffered t ws B) (hi : IpcHeld c B.keys)
