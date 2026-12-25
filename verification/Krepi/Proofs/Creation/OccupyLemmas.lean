@@ -17,11 +17,10 @@ state (`occupyObject_eq`, `occupyPair_eq`), and a call that succeeds gives those
 facts and that state (`occupyObject_ok`, `occupyPair_ok`). For these states:
 
 - the slots, the counts and the record of the kernel domain (`object_slot?`,
-  `object_frame`, `pair_slot?`, `pair_frame`), the capacities and pool numbers
-  (`object_occupies`, `pair_occupies`), the well-formedness of the state, and the
-  live references (`object_live`, `pair_live`);
+  `pair_slot?`, `pair_frame`), the capacities and pool numbers (`object_occupies`,
+  `pair_occupies`), and the live references (`object_live`, `pair_live`);
 - the composed layer of the capabilities component keeps its structure and its
-  invariants with them (`occupyObject_keeps`, `occupyPair_keeps`);
+  invariants with a pair (`occupyPair_keeps`);
 - the steps `create` and `spawn` of the objects component give the same state with
   the capability slots charged (`create_of_occupy`, `spawn_of_occupy`).
 
@@ -147,24 +146,6 @@ theorem object_occupies (h : ObjectFacts k caller kind cs x i) :
   (occupies_setRecord (resolve_slot? h.live).1 (resolve_slot? h.live).2
     (by cases kind <;> rfl)).trans (occupies_take (object_vacant h _) h.free _ _)
 
-/-- The record of the kernel domain and the counts of the table after `occupyObject`. -/
-theorem object_frame (k : Kernel) (caller : ObjectRef) (kind : SimpleKind) (cs x : Slot)
-    (i : Nat) : (objectState k caller kind cs x i).table.kernel = k.table.kernel ∧
-      ∀ q, (objectState k caller kind cs x i).table.counts q =
-        if q = kind.pool then takenCounts (k.table.counts q) else k.table.counts q := by
-  refine ⟨by simp [objectState, objectTable], fun q => ?_⟩
-  simp only [objectState, objectTable, take, counts_setCounts, counts_setSlot]
-  split
-  · rename_i h; rw [h]
-  · rfl
-
-/-- The state after `occupyObject` is well-formed. -/
-theorem object_wellFormed (hk : k.WellFormed) (h : ObjectFacts k caller kind cs x i) :
-    (objectState k caller kind cs x i.toNat).WellFormed :=
-  ⟨take_wellFormed (setRecord_wellFormed hk.1 (resolve_slot? h.live).1 (resolve_slot? h.live).2 _)
-    (by cases kind <;> decide) (object_vacant h _) h.free _ fun _ => rfl,
-    hk.2.1.trans ((object_occupies h).capacity .process).symm, hk.2.2⟩
-
 /-- After `occupyObject` the caller and the new object are live. -/
 theorem object_live (h : ObjectFacts k caller kind cs x i) :
     (objectState k caller kind cs x i.toNat).table.resolve caller .process =
@@ -214,16 +195,6 @@ theorem create_of_occupy (h : occupyObject k caller kind = .ok (k', r))
   · simp only [fill_rest]; exact ⟨rfl, rfl, rfl⟩
 
 end Object
-
-/-- The composed layer of the capabilities component stays well-formed and keeps its invariants
-after `occupyObject`. -/
-theorem occupyObject_keeps {c : Composed} {caller r : ObjectRef} {kind : SimpleKind} {k' : Kernel}
-    (hw : c.WellFormed) (hh : c.Holds)
-    (h : occupyObject c.kernel caller kind = .ok (k', r)) :
-    ({ c with kernel := k' } : Composed).WellFormed ∧
-      ({ c with kernel := k' } : Composed).Holds := by
-  obtain ⟨cs, x, i, hF, rfl, -⟩ := occupyObject_ok h
-  exact occupies_keeps hw hh (object_occupies hF) rfl fun _ => rfl
 
 /-! ## The records of a commit -/
 
@@ -574,15 +545,6 @@ theorem pair_frame (k : Kernel) (creator : ObjectRef) (shares : Limits) (pages :
     { cs with record := creatorRecord cs.record shares }) (.process creator) p q x y
       (startRecord k.table shares pages)
   exact ⟨h₁.trans (by simp), fun u => (h₂ u).trans (by rw [counts_setSlot])⟩
-
-/-- The state after `occupyPair` is well-formed. -/
-theorem pair_wellFormed (hk : k.WellFormed) (h : PairFacts k creator shares pages cs x y p q) :
-    (pairState k creator shares pages cs x y p.toNat q.toNat).WellFormed := by
-  obtain ⟨hs, ho⟩ := resolve_slot? h.live
-  refine ⟨takeTwo_wellFormed (setRecord_wellFormed hk.1 hs ho _) (pair_vacant h _).1 h.processFree
-    (pair_vacant h _).2 h.threadFree _ _, ?_, hk.2.2⟩
-  rw [pairState, changeHeld_held_length]
-  exact hk.2.1.trans ((pair_occupies h).capacity .process).symm
 
 /-- After `occupyPair` the creator, the child and its thread are live. -/
 theorem pair_live (h : PairFacts k creator shares pages cs x y p q) :

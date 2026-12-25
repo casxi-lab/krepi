@@ -23,7 +23,7 @@ What the lemmas about `occupyObject`, `occupyPair` and `occupyRoot` have in comm
 - the steps of a write set as equations: `stage_eq`, `occupy_eq`, `commitWith_eq`;
 - `fill`, the charge of capability slots to a process, which is what the filling of an
   entry of its table adds to the kernel state (`after_fill`); fillings of one table
-  add up (`fill_add`), and those of two commute (`fill_comm`);
+  add up (`fill_add`);
 - an occupation keeps the composed layer of the capabilities component well-formed
   and its invariants (`occupies_keeps`), and the table of a process slot that was
   free holds no filled entry (`filledIn_of_free`).
@@ -216,13 +216,6 @@ theorem takeTwo_frame (t : ObjectTable) (o : Owner) (p q : Nat) (x y : Slot) (r 
       if u = .process ∨ u = .thread then takenCounts (t.counts u) else t.counts u := by
   refine ⟨by simp [takeTwo, take], fun u => ?_⟩
   cases u <;> simp [takeTwo, take, counts_setCounts]
-
-/-- Two free slots taken keep the table well-formed. -/
-theorem takeTwo_wellFormed (ht : t.WellFormed) (hx : t.slot? .process p = some x)
-    (hxf : x.isFree = true) (hy : t.slot? .thread q = some y) (hyf : y.isFree = true) (o : Owner)
-    (r : QuotaRecord) : (takeTwo t o p q x y r).WellFormed :=
-  take_wellFormed (take_wellFormed ht (by simp) hx hxf o (fun h => absurd rfl h)) (by simp)
-    (two_vacant hx hy _) hyf o fun _ => rfl
 
 end Two
 
@@ -460,25 +453,6 @@ theorem fill_add {k : Kernel} {p : Nat} {m n : UInt64} (hm : HasRoom k p m)
       simp only [Held.add, Nat.add_assoc]
     · rw [h] at hs; cases hs
       rw [check_iff, e]; omega
-
-/-- Fillings of two tables commute. -/
-theorem fill_comm (k : Kernel) {p q : Nat} (m n : UInt64) (h : p ≠ q) :
-    fill (fill k p m) q n = fill (fill k q n) p m := by
-  have hq := fill_slot? k p m .process q
-  rw [ite_eq_right (fun e => h e.2.symm)] at hq
-  have hp := fill_slot? k q n .process p
-  rw [ite_eq_right (fun e => h e.2)] at hp
-  cases h₁ : k.table.slot? .process p with
-  | none => rw [fill_of_none h₁, fill_of_none (hp.trans h₁)]
-  | some x =>
-    cases h₂ : k.table.slot? .process q with
-    | none => rw [fill_of_none (hq.trans h₂), fill_of_none h₂]
-    | some y =>
-      refine kernel_ext ?_ ?_ (by simp only [fill_rest, and_self])
-      · rw [fill_table (hq.trans h₂), fill_table (hp.trans h₁), fill_table h₁, fill_table h₂,
-          setSlot_comm _ _ _ (Or.inr h)]
-      · rw [fill_held (hq.trans h₂), fill_held (hp.trans h₁), fill_held h₁, fill_held h₂,
-          heldSet_comm _ _ _ h]
 
 /-- A filling of another table leaves the room of a process as it is. -/
 theorem hasRoom_fill_ne {k : Kernel} {p q : Nat} {m n : UInt64} (h : q ≠ p) :

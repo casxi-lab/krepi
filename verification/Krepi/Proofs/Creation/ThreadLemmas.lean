@@ -12,7 +12,7 @@ thread of that process, which is live (`Paired.of_processOf`, `Paired.threadOf_i
 process and its thread are paired, and `threadOf` of every other process stays
 (`Paired.entered`, `Paired.threadOf_new`, `Paired.threadOf_ne`); and the whole invariant
 after such a step (`threadsPaired_of_entered`) and after a step that enters no process and
-no thread (`threadsPaired_of_same`), with the write of a context (`Paired.setContext_free`).
+no thread (`threadsPaired_of_same`).
 
 Mathlib is imported so that the gate counts the heartbeats of each theorem.
 -/
@@ -85,18 +85,6 @@ theorem free (h : Paired c) (hi : i < c.processOf.length) (hu : c.objectAt .thre
     c.processOf.getD i none = none ∧ c.ready.getD i false = false ∧
       c.contexts.getD i none = none :=
   (threadPaired_iff_of_free hu).1 (h.2 i hi)
-
-/-- `setContext` writes the context of a live thread alone. -/
-theorem setContext_free (h : Paired c) (x : Context)
-    (hu : c.objectAt .thread i = none) :
-    (c.setContext p x).contexts.getD i none = c.contexts.getD i none := by
-  unfold Core.setContext
-  rcases ht : c.threadOf p with _ | j
-  · rfl
-  · refine getD_set_ne ?_
-    rintro rfl
-    obtain ⟨u, hu'⟩ := (h.of_processOf (h.threadOf_iff.1 ht)).1
-    simp [hu'] at hu
 
 end Paired
 

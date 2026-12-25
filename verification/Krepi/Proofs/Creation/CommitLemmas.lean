@@ -12,8 +12,7 @@ import Krepi.Proofs.Objects.SpawnLemmas
 # Creation: the invariants after `spawn_commit`
 
 A commit that succeeds, whoever makes the call, keeps the eight invariants of the state
-(`spawnCommit_holds`) and the four of the layer of the first capabilities (`spawnCommit_caps`).
-They are read off the state after it (`CommitStateLemmas.after`): the capabilities that the cursors
+(`spawnCommit_holds`). They are read off the state after it (`CommitStateLemmas.after`): the capabilities that the cursors
 name (`names_kept`, `names_new`), the children (`children`), the cursors (`after_cursors`), the
 address spaces (`after_spaces`) and the thread pool that the ledger sees (`sameThreads`).
 
@@ -337,11 +336,5 @@ theorem spawnCommit_holds (hf : FirstCaps.Holds s.core.caps) (hs : s.Holds)
     (e : StepBy .spawnCommit s s') : s'.Holds := by
   obtain ⟨_, _, _, _, _, _, _, _, _, h, rfl⟩ := stepBy_ok hf hs e
   exact after_holds h hf hs
-
-/-- `spawn_commit` keeps the four invariants of the layer of the first capabilities. -/
-theorem spawnCommit_caps (hf : FirstCaps.Holds s.core.caps) (hs : s.Holds)
-    (e : StepBy .spawnCommit s s') : FirstCaps.Holds s'.core.caps := by
-  obtain ⟨_, _, _, _, _, _, _, _, _, h, rfl⟩ := stepBy_ok hf hs e
-  exact SpawnLemmas.spawnCommit_keeps hf h.run
 
 end Krepi.Proofs.Creation.CommitLemmas

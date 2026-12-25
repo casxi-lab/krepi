@@ -16,8 +16,7 @@ import Mathlib.Util.CountHeartbeats
 
 The states that the entries of the boot build hold the four invariants of the layer of the
 first capabilities (`init_firstCapsHold`, `init_slotsExact`, `init_slotLimits`,
-`init_ordinaryOnly`, together `initial_caps`) and the eight of the component
-(`initial_holds`): every slot of a process or of a thread is free, and every record,
+`init_ordinaryOnly`) and the eight of the component (`initial_holds`): every slot of a process or of a thread is free, and every record,
 link, ASID and context is as `State.init` writes it.
 
 Mathlib is imported so that the gate counts the heartbeats of each theorem.
@@ -96,12 +95,6 @@ private theorem getD_replicate {α : Type} (n i : Nat) (a : α) :
     (List.replicate n a).getD i a = a := by
   rw [List.getD_eq_getElem?_getD, List.getElem?_replicate]
   split <;> rfl
-
-/-- The states before the boot of the root hold the invariants of the layer below. -/
-theorem initial_caps {s : State} (h : Initial s) : FirstCaps.Holds s.core.caps := by
-  obtain ⟨ht, hs, -, -, -⟩ := h
-  exact ⟨init_firstCapsHold ht hs, init_slotsExact ht hs, init_slotLimits ht hs,
-    init_ordinaryOnly ht _⟩
 
 attribute [local simp] State.init Core.init Core.table Composed.init Objects.Kernel.init
 

@@ -22,11 +22,10 @@ import Krepi.Proofs.Objects.TableLemmas
 `boot_root` on the state of the component. Before it nothing is allocated for a process
 (`unbooted_of`). A success is the explicit state `after` (`bootRoot_ok`), and the call succeeds
 from what its checks give (`bootRoot_run`). Everything else is read off that state: the eight
-invariants (`bootRoot_holds`) and those of the layer of the first capabilities
-(`bootRoot_caps`), the projections (`bootRoot_projects`, `bootRoot_projectsLedger`), and the
-parts on `boot_root` of the order of the errors (`bootRoot_errors`), of the charges
-(`bootRoot_charged`), of the write sets (`bootRoot_writes`) and of the plans
-(`bootRoot_plans`).
+invariants (`bootRoot_holds`), the projections (`bootRoot_projects`,
+`bootRoot_projectsLedger`), and the parts on `boot_root` of the order of the errors
+(`bootRoot_errors`), of the charges (`bootRoot_charged`), of the write sets
+(`bootRoot_writes`) and of the plans (`bootRoot_plans`).
 
 Mathlib is imported so that the gate counts the heartbeats of each theorem.
 -/
@@ -364,12 +363,6 @@ theorem bootRoot_holds (hl : FirstCaps.Holds s.core.caps) (h : s.Holds)
     (e : StepBy .bootRoot s s') : s'.Holds := by
   obtain ⟨_, _, _, _, _, _, _, _, hB, rfl⟩ := stepBy_ok hl h e
   exact after_holds h hB
-
-/-- `boot_root` keeps the four invariants of the layer of the first capabilities. -/
-theorem bootRoot_caps (hl : FirstCaps.Holds s.core.caps) (h : s.Holds)
-    (e : StepBy .bootRoot s s') : FirstCaps.Holds s'.core.caps := by
-  obtain ⟨_, _, _, _, _, _, _, _, hB, rfl⟩ := stepBy_ok hl h e
-  exact hB.caps.keeps
 
 /-! ## The projections -/
 

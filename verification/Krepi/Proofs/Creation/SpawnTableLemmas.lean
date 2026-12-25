@@ -25,8 +25,7 @@ before the commit:
   other slots of the child, which hold no capability (`Steps.child_unfilled`);
 - the live references (`Steps.live`);
 - the children of each entry of the creator, those of before and then its copies in the order of
-  the grants (`Steps.children_at`), and of each live entry (`Steps.children`), which are those of
-  before in every other table (`Steps.children_elsewhere`).
+  the grants (`Steps.children_at`), and of each live entry (`Steps.children`).
 
 Mathlib is imported so that the gate counts the heartbeats of each theorem.
 -/
@@ -296,13 +295,6 @@ theorem children {y : EntryRef} (hy : s2.live y = true) : c'.state.children y =
       sourceRef s2 creator g == y).map fun g => refAt r.child g.slot.toNat 1 := by
   rw [final h, hG.children y hy, children_two h hy]
   exact congrArg _ (List.map_congr_left fun g hg => copyRef_eq h (hR g (List.mem_filter.1 hg).1))
-
-/-- The children of a live entry of another table are those before the commit. -/
-theorem children_elsewhere {y : EntryRef} (hy : c.state.live y = true)
-    (hp : y.process ≠ creator.slot) : c'.state.children y = c.state.children y := by
-  rw [children h hR hG ((live_two h y).2 (.inl hy)), List.filter_eq_nil_iff.2 ?_]
-  · exact List.append_nil _
-  · exact fun g _ e => hp (congrArg (·.process) (beq_iff_eq.1 e)).symm
 
 /-- The children of the entry of each slot of the creator: those before the commit, and then the
 copies of the initial capabilities whose source is that slot, in their order. -/

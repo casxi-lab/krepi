@@ -18,8 +18,7 @@ The two entries that create one object, on the state of the component. A call th
 gives the state `made s caps b`, with another layer of the first capabilities and other bound
 threads (`Made`, `createEndpoint_ok`, `createNotification_ok`). From this result:
 
-- the eight invariants of the state (`createEndpoint_holds`, `createNotification_holds`) and
-  the four of the layer (`createEndpoint_caps`, `createNotification_caps`);
+- the eight invariants of the state (`createEndpoint_holds`, `createNotification_holds`);
 - the steps of the layers below (`createEndpoint_projects`, `createNotification_projects`);
 - the charges and the first capability (`createEndpoint_charged`,
   `createNotification_charged`);
@@ -244,18 +243,6 @@ theorem createNotification_holds (hf : FirstCaps.Holds s.core.caps) (hs : s.Hold
     (e : StepBy .createNotification s s') : s'.Holds := by
   obtain ⟨caps, b, caller, slot, h, r, hm, rfl⟩ := step_notification e
   exact made_holds hf hs hm
-
-/-- `create_endpoint` keeps the four invariants of the layer of the first capabilities. -/
-theorem createEndpoint_caps (hf : FirstCaps.Holds s.core.caps)
-    (e : StepBy .createEndpoint s s') : FirstCaps.Holds s'.core.caps := by
-  obtain ⟨caps, b, caller, slot, h, r, hm, rfl⟩ := step_endpoint e
-  exact createObject_holds hf hm.layer
-
-/-- `create_notification` keeps the four invariants of the layer of the first capabilities. -/
-theorem createNotification_caps (hf : FirstCaps.Holds s.core.caps)
-    (e : StepBy .createNotification s s') : FirstCaps.Holds s'.core.caps := by
-  obtain ⟨caps, b, caller, slot, h, r, hm, rfl⟩ := step_notification e
-  exact createObject_holds hf hm.layer
 
 /-! ## The steps of the layers below -/
 

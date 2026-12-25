@@ -14,8 +14,7 @@ The occupation of the process slot and the thread slot of the root (`occupyRoot`
 equations: from the facts that a kernel in which nothing is allocated gives
 (`RootFacts`, `rootFacts_of`) the call gives an explicit state (`occupyRoot_eq`), and
 a call that succeeds gives those facts and that state (`occupyRoot_ok`). For this
-state: the slots and the other fields of the table (`root_slot?`, `root_occupies`,
-`root_frame`), its well-formedness (`root_wellFormed`) and the live references
+state: the slots of the table (`root_slot?`, `root_occupies`) and the live references
 (`root_live`); the invariants of the composed layer of the capabilities component
 (`occupyRoot_keeps`); and the step `bootRoot` of the objects component, which gives
 the same state with the capability slots charged (`bootRoot_of_occupy`).
@@ -241,27 +240,6 @@ theorem root_occupies (h : RootFacts k loaded pages x y p q) (b : QuotaRecord) :
   obtain ⟨h₁, h₂, h₃⟩ := occupies_takeTwo h.processVacant h.processFree h.threadVacant h.threadFree
     .kernel b
   exact ⟨h₁, h₂, h₃⟩
-
-/-- The other fields of the state after `occupyRoot`. -/
-theorem root_frame (k : Kernel) (committed loaded pages : UInt64) (x y : Slot) (p q : Nat)
-    (b : QuotaRecord) :
-    (rootState k committed loaded pages x y p q b).table.kernel = kernelRecord k.table.kernel ∧
-      (rootState k committed loaded pages x y p q b).booted = true ∧
-      (rootState k committed loaded pages x y p q b).rootStart =
-        k.table.caps.rootLimits committed loaded ∧
-      ∀ u, (rootState k committed loaded pages x y p q b).table.counts u =
-        if u = .process ∨ u = .thread then takenCounts (k.table.counts u)
-        else k.table.counts u :=
-  ⟨rfl, rfl, rfl, (takeTwo_frame k.table .kernel p q x y b).2⟩
-
-/-- The state after `occupyRoot` is well-formed. -/
-theorem root_wellFormed (hk : k.WellFormed) (h : RootFacts k loaded pages x y p q)
-    (b : QuotaRecord) :
-    (rootState k committed loaded pages x y p.toNat q.toNat b).WellFormed := by
-  refine ⟨wellFormed_setKernel (takeTwo_wellFormed hk.1 h.processVacant h.processFree h.threadVacant
-    h.threadFree _ _) _, ?_, fun e => by cases e⟩
-  rw [rootState, changeHeld_held_length]
-  exact hk.2.1.trans ((root_occupies h b).capacity .process).symm
 
 /-- After `occupyRoot` the root and its thread are live. -/
 theorem root_live (h : RootFacts k loaded pages x y p q) (b : QuotaRecord) :

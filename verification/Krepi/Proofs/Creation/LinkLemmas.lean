@@ -17,8 +17,7 @@ reads, for any state of the component:
 - the steps that enter no process and no thread (`SameObjects`), and those that enter one
   of each, in slots that were free (`Entered`);
 - the chains of children (`Linked`): the children of a process by its links are the
-  processes that it owns, each once, those of two processes are disjoint, and the walk
-  ends by itself (`Linked.siblingsFrom_first`);
+  processes that it owns, each once, and those of two processes are disjoint;
 - the links after a commit, which links the child last among the children of its creator
   (`Entered.linked_child`), after the boot, whose process has no creator
   (`Entered.linked_root`), and after a step that enters no process (`SameObjects.linked`).
@@ -414,12 +413,6 @@ private theorem chain (h : Linked c) (i : Nat) :
   · have hi := (slot_of_objectAt hp).2
     exact chain_of_siblingsFrom (fun h0 => by omega) fun l hl =>
       (h.live hp).ends l ((h.live hp).last.symm.trans hl)
-
-/-- The walk of the children of a process ends by itself: every bound that is at least
-their number gives the same list. -/
-theorem siblingsFrom_first {n : Nat} (h : Linked c) (hn : (c.childrenAt i).length ≤ n) :
-    c.siblingsFrom (c.linksAt i).first n = c.childrenAt i :=
-  siblingsFrom_of_chain (h.chain i) hn
 
 end Linked
 
