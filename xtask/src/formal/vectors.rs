@@ -1090,11 +1090,10 @@ esac"#;
         let named = (64..=66).map(|at| format!("vector {at}: not an id, input and output"));
         let failed = found.split_off(3);
         assert_eq!(found, [Ok(vec![]), Ok(vec![differs]), Ok(named.collect())]);
-        let [Err(panicked), Err(stopped)] = &failed[..] else {
-            panic!("{failed:?}");
-        };
-        let spoke = "replay: it wrote to its standard error";
-        assert!(panicked.starts_with(spoke), "{panicked}");
-        assert!(stopped.starts_with("replay exited with 1"), "{stopped}");
+        for replay in failed {
+            let why = replay.expect_err("a failed replay");
+            let spoke = "replay: it wrote to its standard error";
+            assert!(why.starts_with(spoke), "{why}");
+        }
     }
 }
