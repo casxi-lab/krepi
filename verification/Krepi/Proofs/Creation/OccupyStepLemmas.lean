@@ -20,7 +20,7 @@ What the lemmas about `occupyObject`, `occupyPair` and `occupyRoot` have in comm
 - the table, the audit counters and the records after an occupation (`take`, `taken`,
   `occupied`, `addUse`, `startRecord`), with the slots, the well-formedness and the
   live references of such a table;
-- the steps of a write set as equations: `stage_eq`, `occupy_eq`, `withRecord_slot`;
+- the steps of a write set as equations: `stage_eq`, `occupy_eq`, `commitWith_eq`;
 - `fill`, the charge of capability slots to a process, which is what the filling of an
   entry of its table adds to the kernel state (`after_fill`); fillings of one table
   add up (`fill_add`), and those of two commute (`fill_comm`);
@@ -76,21 +76,25 @@ def startOf (t : ObjectTable) : QuotaRecord :=
 
 /-! ## Facts about `take` -/
 
+/-- The slots of the table after `take`. -/
 theorem take_slot? {t : ObjectTable} {p : Pool} {i : Nat} {x : Slot} (hx : t.slot? p i = some x)
     (y : Slot) (q : Pool) (j : Nat) :
     (take t p i y).slot? q j = if q = p ∧ j = i then some y else t.slot? q j := by
   simp [take, slot?_setSlot, hx]
 
+/-- The slots of the table after `setSlot` on a slot that it has. -/
 theorem setSlot_slot? {t : ObjectTable} {p : Pool} {i : Nat} {x : Slot}
     (hx : t.slot? p i = some x) (y : Slot) (q : Pool) (j : Nat) :
     (t.setSlot p i y).slot? q j = if q = p ∧ j = i then some y else t.slot? q j := by
   simp [slot?_setSlot, hx]
 
+/-- `take` commutes with `setSlot` on another slot. -/
 theorem take_setSlot_ne (t : ObjectTable) {p q : Pool} {i j : Nat} (y z : Slot)
     (h : p ≠ q ∨ i ≠ j) : (take t p i y).setSlot q j z = take (t.setSlot q j z) p i y := by
   unfold take
   rw [← setSlot_setCounts_comm, setSlot_comm _ _ _ h, counts_setSlot]
 
+/-- `setSlot` on the slot taken replaces what `take` wrote. -/
 theorem take_setSlot_self (t : ObjectTable) (p : Pool) (i : Nat) (y z : Slot) :
     (take t p i y).setSlot p i z = take t p i z := by
   unfold take
@@ -144,6 +148,7 @@ theorem resolve_slot? {t : ObjectTable} {r : ObjectRef} {cs : Slot}
   subst hp
   exact ⟨hs, ((liveAt_iff _ _).1 hl).1⟩
 
+/-- A slot that has an owner is not free. -/
 theorem not_free_of_owner {s : Slot} (h : s.owner?.isSome = true) : s.isFree = false := by
   cases hf : s.isFree
   · rfl
@@ -170,6 +175,7 @@ section Two
 
 variable {t : ObjectTable} {p q : Nat} {x y : Slot}
 
+/-- `take` on a process slot keeps the thread slots. -/
 theorem two_vacant (hx : t.slot? .process p = some x) (hy : t.slot? .thread q = some y)
     (z : Slot) : (take t .process p z).slot? .thread q = some y := by
   rw [take_slot? hx, ite_eq_right (by simp)]; exact hy
@@ -185,15 +191,14 @@ theorem takeTwo_slot? (hx : t.slot? .process p = some x) (hy : t.slot? .thread q
   · subst h; simp
   · simp [h]
 
-/-- The other fields of that table. -/
+/-- The record of the kernel domain and the counts of that table. -/
 theorem takeTwo_frame (t : ObjectTable) (o : Owner) (p q : Nat) (x y : Slot) (r : QuotaRecord) :
-    (takeTwo t o p q x y r).caps = t.caps ∧ (takeTwo t o p q x y r).first = t.first ∧
-      (takeTwo t o p q x y r).kernel = t.kernel ∧
-      ∀ u, (takeTwo t o p q x y r).counts u =
-        if u = .process ∨ u = .thread then takenCounts (t.counts u) else t.counts u := by
-  refine ⟨by simp [takeTwo, take], by simp [takeTwo, take], by simp [takeTwo, take], fun u => ?_⟩
+    (takeTwo t o p q x y r).kernel = t.kernel ∧ ∀ u, (takeTwo t o p q x y r).counts u =
+      if u = .process ∨ u = .thread then takenCounts (t.counts u) else t.counts u := by
+  refine ⟨by simp [takeTwo, take], fun u => ?_⟩
   cases u <;> simp [takeTwo, take, counts_setCounts]
 
+/-- Two free slots taken keep the table well-formed. -/
 theorem takeTwo_wellFormed (ht : t.WellFormed) (hx : t.slot? .process p = some x)
     (hxf : x.isFree = true) (hy : t.slot? .thread q = some y) (hyf : y.isFree = true) (o : Owner)
     (r : QuotaRecord) : (takeTwo t o p q x y r).WellFormed :=
@@ -204,6 +209,7 @@ end Two
 
 /-! ## The steps of a write set as equations -/
 
+/-- The rest of a call after a step that succeeds. -/
 theorem ok_bind {ε α β : Type} (a : α) (f : α → Except ε β) : (Except.ok a >>= f) = f a := rfl
 
 private theorem stageAll_append {t : ObjectTable} : ∀ (ks : List Key) (ws : WriteSet),
@@ -242,28 +248,38 @@ theorem occupy_eq {t : ObjectTable} (ht : t.WellFormed) {ws : WriteSet} {p : Poo
     ws_counts?_eq_some.2 hc]
   simp [ObjectTable.occupyCopy, hi, hf, taken, takenCounts, startOf, ok_bind, pure, Except.pure]
 
-/-- A quota entry on the copy of a process slot. -/
-theorem withRecord_slot {ws : WriteSet} {i : Nat} {x : Slot}
-    (f : QuotaRecord → Except ObjectError QuotaRecord)
-    (h : ws.find? (.slot .process i) = some (.slot x)) :
-    ws.withRecord (.slot .process i) f = (f x.record).map fun r =>
-      ws.update (.slot .process i) (.slot { x with record := r }) := by
-  simp only [WriteSet.withRecord, WriteSet.record?, WriteSet.setRecord, h]
-  cases f x.record <;> rfl
+/-- `commit` of an explicit list of copies. -/
+theorem commitWith_eq (k : Kernel) (ws : WriteSet) : k.commitWith ws false =
+    .ok { k with
+      table := ws.entries.foldl (fun t e => t.writeBack e.1 e.2) k.table
+      audit := ws.entries.foldl (fun a e => a.count k.table e.1 e.2) k.audit } := rfl
 
-theorem count_taken {a : Audit} {t : ObjectTable} {p : Pool} {i : Nat} {x y : Slot}
-    (hx : t.slot? p i = some x) (hf : x.isFree = true) (hy : y.owner?.isSome = true) :
-    a.count t (.slot p i) (.slot y) = occupied a p := by
-  simp [Audit.count, hx, hf, hy, occupied]
+/-- The commit of a free slot taken counts one occupation. -/
+theorem count_taken {a : Audit} {t : ObjectTable} {p : Pool} {i : Nat} {x : Slot}
+    (hx : t.slot? p i = some x) (hf : x.isFree = true) (o : Owner) (r : QuotaRecord) :
+    a.count t (.slot p i) (.slot (taken o x r)) = occupied a p := by
+  have : (taken o x r).owner?.isSome = true := rfl
+  simp [Audit.count, hx, hf, this, occupied]
 
-theorem count_kept {a : Audit} {t : ObjectTable} {p : Pool} {i : Nat} {x y : Slot}
-    (hx : t.slot? p i = some x) (hf : x.isFree = false) (hy : y.owner?.isSome = true) :
-    a.count t (.slot p i) (.slot y) = a := by
-  have : y.owner?.isNone = false := by simpa using hy
-  simp [Audit.count, hx, hf, this]
+/-- The commit of a slot that keeps its owner counts nothing. -/
+theorem count_kept {a : Audit} {t : ObjectTable} {p : Pool} {i : Nat} {x : Slot}
+    (hx : t.slot? p i = some x) (ho : x.owner?.isSome = true) (r : QuotaRecord) :
+    a.count t (.slot p i) (.slot { x with record := r }) = a := by
+  have : ({ x with record := r } : Slot).owner?.isNone = false := by
+    show x.owner?.isNone = false
+    simpa using ho
+  simp [Audit.count, hx, not_free_of_owner ho, this]
+
+/-- The record of `taken`. -/
+theorem taken_record (o : Owner) (x : Slot) (r : QuotaRecord) : (taken o x r).record = r := rfl
+
+/-- `taken` with another record. -/
+theorem taken_setRecord (o : Owner) (x : Slot) (r r' : QuotaRecord) :
+    { taken o x r with record := r' } = taken o x r' := rfl
 
 /-! ## Quota records -/
 
+/-- `check` succeeds when the ordinary usage and `n` are within the limit. -/
 theorem check_iff {r : QuotaRecord} {i : Item} {n : UInt64} :
     r.check i n = .ok () ↔
       (r.get i).ordinary.toNat + n.toNat ≤ (r.get i).limit.toNat := by
@@ -279,6 +295,7 @@ theorem charge_iff {r r' : QuotaRecord} {i : Item} {n : UInt64} :
 def raiseTo (s : Limits) (r : QuotaRecord) (i : SplitItem) : QuotaRecord :=
   r.set i.item { r.get i.item with limit := s.get i }
 
+/-- A record at its start has limit 0 for each split item. -/
 theorem startOf_limit (t : ObjectTable) (i : SplitItem) : ((startOf t).get i.item).limit = 0 := by
   cases i <;> rfl
 
@@ -289,8 +306,17 @@ theorem startRecord_eq (t : ObjectTable) (l : Limits) (pages : UInt64) :
   show startRecord t l (0 + pages) = _
   rw [UInt64.zero_add]
 
+/-- The private pages fit such a record when they are within its limit. -/
+theorem pages_iff {t : ObjectTable} {l : Limits} {pages : UInt64} :
+    (SplitItem.all.foldl (raiseTo l) (startOf t)).check .loadedPages pages = .ok () ↔
+      pages.toNat ≤ l.loadedPages.toNat := by
+  rw [check_iff]
+  show (0 : UInt64).toNat + pages.toNat ≤ l.loadedPages.toNat ↔ _
+  rw [UInt64.toNat_zero, Nat.zero_add]
+
 /-! ## The charges of capability slots -/
 
+/-- Two additions to the usage of one item add up. -/
 theorem addUse_addUse (r : QuotaRecord) (i : Item) (m n : UInt64) :
     addUse r i (m + n) = addUse (addUse r i m) i n := by
   cases i <;> exact congrArg (fun a => r.set _ ⟨_, a, _⟩) (UInt64.add_assoc _ _ _).symm
@@ -315,9 +341,11 @@ them. -/
 def heldSet (l : List Held) (i : Nat) (f : Held → Held) : List Held :=
   l.set i (f (l.getD i Held.zero))
 
+/-- The abstract counts after `changeHeld`. -/
 theorem held_changeHeld (k : Kernel) (i : Nat) (f : Held → Held) :
     (k.changeHeld i f).held = heldSet k.held i f := rfl
 
+/-- Two changes of the counts of one slot are one change. -/
 theorem heldSet_same (l : List Held) (i : Nat) (f g : Held → Held) :
     heldSet (heldSet l i f) i g = heldSet l i fun h => g (f h) := by
   unfold heldSet
@@ -325,21 +353,25 @@ theorem heldSet_same (l : List Held) (i : Nat) (f g : Held → Held) :
   · simp [List.getD_eq_getElem?_getD, hi]
   · simp only [List.set_eq_of_length_le (Nat.le_of_not_lt hi)]
 
+/-- Changes of the counts of two slots commute. -/
 theorem heldSet_comm (l : List Held) {i j : Nat} (f g : Held → Held) (h : i ≠ j) :
     heldSet (heldSet l i f) j g = heldSet (heldSet l j g) i f := by
   simp only [heldSet, List.getD_eq_getElem?_getD, List.getElem?_set_ne h,
     List.getElem?_set_ne (Ne.symm h)]
   exact List.set_comm _ _ h
 
+/-- `fill` on a slot that the pool does not have changes nothing. -/
 theorem fill_of_none {k : Kernel} {p : Nat} (h : k.table.slot? .process p = none) (n : UInt64) :
     fill k p n = k := by
   simp only [fill, h]
 
+/-- The table after `fill`. -/
 theorem fill_table {k : Kernel} {p : Nat} {sl : Slot} (h : k.table.slot? .process p = some sl)
     (n : UInt64) : (fill k p n).table = k.table.setSlot .process p
       { sl with record := addUse sl.record .capabilitySlots n } := by
   simp only [fill, h, changeHeld_table]
 
+/-- The abstract counts after `fill`. -/
 theorem fill_held {k : Kernel} {p : Nat} {sl : Slot} (h : k.table.slot? .process p = some sl)
     (n : UInt64) : (fill k p n).held = heldSet k.held p (·.add .capabilitySlots n.toNat) := by
   simp only [fill, h, held_changeHeld]
@@ -351,6 +383,7 @@ theorem fill_rest (k : Kernel) (p : Nat) (n : UInt64) :
   unfold fill
   split <;> exact ⟨rfl, rfl, rfl⟩
 
+/-- Two kernel states with equal fields are equal. -/
 theorem kernel_ext {k k' : Kernel} (ht : k.table = k'.table) (hh : k.held = k'.held)
     (hr : k.audit = k'.audit ∧ k.booted = k'.booted ∧ k.rootStart = k'.rootStart) : k = k' := by
   cases k; cases k'; simp_all
@@ -479,6 +512,17 @@ def Occupies (t t' : ObjectTable) : Prop :=
       y.generation = x.generation ∧ (x.isFree = true ∨
         y.state = x.state ∧ y.record.get .capabilitySlots = x.record.get .capabilitySlots)
 
+/-- An occupation keeps the capacities. -/
+theorem Occupies.capacity {t t' : ObjectTable} (h : Occupies t t') (q : Pool) :
+    t'.capacity q = t.capacity q := by
+  unfold ObjectTable.capacity; rw [h.1]
+
+/-- An occupation keeps the pool numbers. -/
+theorem Occupies.number {t t' : ObjectTable} (h : Occupies t t') (q : Pool) :
+    t'.number q = t.number q := by
+  unfold ObjectTable.number ObjectTable.numberNat; rw [h.2.1]
+
+/-- Two occupations one after the other are one. -/
 theorem Occupies.trans {t t' t'' : ObjectTable} (h : Occupies t t') (h' : Occupies t' t'') :
     Occupies t t'' := by
   refine ⟨h'.1.trans h.1, h'.2.1.trans h.2.1, fun q i => ?_⟩
@@ -493,6 +537,7 @@ theorem Occupies.trans {t t' t'' : ObjectTable} (h : Occupies t t') (h' : Occupi
     · exact Or.inr ⟨x, z, hx, hz, hoz, hgz.trans hgy,
         hsy.imp id fun h => ⟨hs.trans h.1, hr.trans h.2⟩⟩
 
+/-- `take` on a free slot is an occupation. -/
 theorem occupies_take {t : ObjectTable} {p : Pool} {i : Nat} {x : Slot}
     (hx : t.slot? p i = some x) (hf : x.isFree = true) (o : Owner) (r : QuotaRecord) :
     Occupies t (take t p i (taken o x r)) := by
@@ -503,6 +548,8 @@ theorem occupies_take {t : ObjectTable} {p : Pool} {i : Nat} {x : Slot}
     exact Or.inr ⟨x, _, hx, rfl, rfl, rfl, Or.inl hf⟩
   · exact Or.inl rfl
 
+/-- A new record of an allocated process slot is an occupation when it keeps the capability slots.
+-/
 theorem occupies_setRecord {t : ObjectTable} {c : Nat} {cs : Slot} {r : QuotaRecord}
     (hs : t.slot? .process c = some cs) (ho : cs.owner?.isSome = true)
     (hr : r.get .capabilitySlots = cs.record.get .capabilitySlots) :
@@ -514,6 +561,7 @@ theorem occupies_setRecord {t : ObjectTable} {c : Nat} {cs : Slot} {r : QuotaRec
     exact Or.inr ⟨cs, _, hs, rfl, ho, rfl, Or.inr ⟨rfl, hr⟩⟩
   · exact Or.inl rfl
 
+/-- `takeTwo` on two free slots is an occupation. -/
 theorem occupies_takeTwo {t : ObjectTable} {p q : Nat} {x y : Slot}
     (hx : t.slot? .process p = some x) (hxf : x.isFree = true) (hy : t.slot? .thread q = some y)
     (hyf : y.isFree = true) (o : Owner) (r : QuotaRecord) : Occupies t (takeTwo t o p q x y r) :=
