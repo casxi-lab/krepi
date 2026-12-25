@@ -34,13 +34,6 @@ open Krepi.Proofs.BudgetLedger
 
 namespace Krepi.Proofs.Ipc.Refinement.LedgerLemmas
 
-/-! ## The equations that `simp` uses here -/
-
-attribute [local simp] no_amounts_eq cleared_eq amountsOf_control amountsOf_interactive
-  amountsOf_background classLedgerOf_spent classLedgerOf_stamp recordOf_cls recordOf_ceiling
-  recordOf_holdings recordOf_spent recordOf_stamp recordOf_cpu recordOf_source recordOf_effective
-  recordOf_pending
-
 /-! ## The period of a ledger -/
 
 /-- The period `p` of the code holds the epoch, the period and the caps of the

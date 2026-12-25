@@ -40,14 +40,6 @@ open Krepi.Proofs.BudgetLedger
 
 namespace Krepi.Proofs.Ipc.Refinement.LedgerLemmas
 
-/-! ## The equations that `simp` uses here -/
-
-attribute [local simp] no_amounts_eq cleared_eq amountsOf_control amountsOf_interactive
-  amountsOf_background classLedgerOf_spent classLedgerOf_stamp recordOf_cls recordOf_ceiling
-  recordOf_holdings recordOf_spent recordOf_stamp recordOf_cpu recordOf_source recordOf_effective
-  recordOf_pending branch_ok branch_err from_residual_err exc_ok_bind exc_error_bind exc_pure
-  exc_throw refOf_pool_toNat refOf_slot_toNat refOf_generation
-
 variable {l : ledger.Ledger} {t : objects.ObjectTable} {s : State}
 
 /-! ## The resolution of a thread -/
@@ -112,8 +104,7 @@ theorem resolve_slot_cases {x : core.result.Result objects.Slot objects.ObjectEr
 /-- `slot_key`: the key of the slot of the reference. -/
 @[step] theorem slot_key_spec (thread : objects.ObjectRef) :
     ledger.copies.slot_key thread ⦃ wk => keyOf wk = itemKey (.slot thread.slot.val) ⦄ := by
-  unfold ledger.copies.slot_key
-  exact (spec_ok _).2 rfl
+  unfold ledger.copies.slot_key; exact (spec_ok _).2 rfl
 
 /-- `class_key`: the key of the class ledger of the class. -/
 @[step] theorem class_key_spec (k : ledger.Class) :
@@ -223,8 +214,7 @@ theorem lend_body_spec (lender borrower owner : objects.ObjectRef)
         step as ⟨b, hb⟩
         have hbs : record.source.map sourceOf = (s.recordAt borrower.slot.val).source := by
           rw [← hrec]; rfl
-        rw [hbs] at hb
-        rw [← hb]
+        rw [hbs] at hb; rw [← hb]
         cases b
         case true =>
           simp only [ite_true]
@@ -250,8 +240,7 @@ theorem lend_body_spec (lender borrower owner : objects.ObjectRef)
           step as ⟨c, hcls⟩
           step as ⟨l1, hw, hf⟩
           replace hcls := hcls (recordOf record) rfl rfl
-          rw [← recordOf_effective, hlent] at hcls
-          rw [← hdepth] at hi
+          rw [← recordOf_effective, hlent] at hcls; rw [← hdepth] at hi
           rw [recordOf_with_loan, hcls, hrec, Option.map_some, sourceOf, ho', hi] at hw
           simp only [Except.map, writes_ok_ok]
           exact ⟨⟨trivial, hw⟩, fun _ => hf⟩
@@ -302,14 +291,12 @@ theorem withdraw_body_spec (borrower : objects.ObjectRef)
     rw [hsrc] at hb
     cases hS : (s.recordAt borrower.slot.val).source with
     | none =>
-      rw [hS] at hb
-      subst hb
+      rw [hS] at hb; subst hb
       simp only [Option.isSome_none, Bool.false_eq_true, ite_false, spec_ok, uncurry'_eq,
         Except.map, Prod.swap, writes_ok_ok]
       exact ⟨⟨rfl, hs⟩, nofun, fun _ => trivial⟩
     | some src =>
-      rw [hS] at hb
-      subst hb
+      rw [hS] at hb; subst hb
       simp only [Option.isSome_some, ite_true]
       step as ⟨l', hl', hf⟩
       simp only [Except.map, Prod.swap, writes_ok_ok]
@@ -350,14 +337,11 @@ theorem check_loan_depth_body_spec (lender : objects.ObjectRef)
   · simp only [h1, h2, bind_ok, branch_ok, Except.bind]
     step as ⟨record, hrec⟩
     step as ⟨n, hn⟩
-    have hd := hn (refOf lender) (s.recordAt lender.slot.val) (by rw [← hrec]; rfl)
     have hM := max_loan_depth_val
-    rw [hd]
+    rw [hn (refOf lender) (s.recordAt lender.slot.val) (by rw [← hrec]; rfl)]
     split
-    · rw [ite_eq_right (by scalar_tac)]
-      exact (spec_ok _).2 trivial
-    · rw [ite_eq_left (by scalar_tac)]
-      exact (spec_ok _).2 rfl
+    · rw [ite_eq_right (by scalar_tac)]; exact (spec_ok _).2 trivial
+    · rw [ite_eq_left (by scalar_tac)]; exact (spec_ok _).2 rfl
   · simp only [h1, h2, bind_ok, branch_err, from_residual_err, Except.bind, spec_ok,
       agrees_err_error]
 
@@ -448,14 +432,12 @@ theorem keys_spec (run : Option ledger.Charge) (key : objects.WriteKey) (hs : St
   cases run with
   | none => exact (spec_ok _).2 rfl
   | some c =>
-    simp only
     step as ⟨wk, hwk⟩
     step with class_of_repr_spec c.owner hs as ⟨k, hk⟩
     step as ⟨wk1, hwk1⟩
     step as ⟨wk2, hwk2⟩
     change [keyOf wk, keyOf wk1, keyOf wk2] = _
-    rw [hwk, hwk1, hwk2, hk]
-    rfl
+    rw [hwk, hwk1, hwk2, hk]; rfl
 
 /-- The body of `charge_if`: without a charge it does nothing. -/
 theorem charge_if_body_spec (run : Option ledger.Charge)
@@ -610,10 +592,8 @@ theorem resolve_table (hf : a.first = S.table.first) (r : Krepi.Spec.Objects.Obj
   unfold State.resolve
   change (match a.resolve r .thread with | .ok _ => _ | .error e => _) = _
   cases h1 : a.resolve r .thread <;> cases h2 : S.table.resolve r .thread
-  · rw [resolve_error_eq hf h1 h2]
-  · rw [h1, h2] at h; cases h
-  · rw [h1, h2] at h; cases h
-  · rfl
+  case error.error => rw [resolve_error_eq hf h1 h2]
+  all_goals first | rfl | (rw [h1, h2] at h; cases h)
 
 variable (h : ∀ r, ({ S with table := a } : State).resolve r = S.resolve r)
 include h
@@ -634,12 +614,9 @@ theorem lend_table : ({ S with table := a } : State).lend x y =
       | error e => rfl
       | ok o =>
         simp only [exc_ok_bind]
-        by_cases hb : ((S.recordAt j).source.isSome || j == i || j == o) = true
-        · rw [ite_eq_left hb, ite_eq_left hb]; rfl
-        rw [ite_eq_right hb, ite_eq_right hb]
-        by_cases hd : MAX_LOAN_DEPTH < (lentContext x (S.recordAt i)).2
-        · rw [ite_eq_left hd, ite_eq_left hd]; rfl
-        · rw [ite_eq_right hd, ite_eq_right hd]; rfl
+        split
+        · rfl
+        · split <;> rfl
 
 theorem withdraw_table : ({ S with table := a } : State).withdraw x =
     (S.withdraw x).map fun p => (p.1, { p.2 with table := a }) := by
