@@ -2,6 +2,9 @@ module
 
 public import Krepi.SpecProperties.Creation.Align
 import Mathlib.Util.CountHeartbeats
+import Krepi.Proofs.Creation.BootLemmas
+import Krepi.Proofs.Creation.CommitStateLemmas
+import Krepi.Proofs.Creation.CreateLemmas
 import Krepi.Proofs.Creation.StagingLemmas
 
 /-!
@@ -24,35 +27,38 @@ covers the component, so the theorems name no feature ID.
 namespace Krepi.Proofs.Creation.Align
 
 open Krepi.SpecProperties.Creation
+open Krepi.Proofs.Creation.BootLemmas
+open Krepi.Proofs.Creation.CommitStateLemmas
+open Krepi.Proofs.Creation.CreateLemmas
 open Krepi.Proofs.Creation.StagingLemmas
 
 /-- Proves `CreateEndpointProjects`. -/
-public theorem createEndpointProjects : CreateEndpointProjects := by
-  sorry
+public theorem createEndpointProjects : CreateEndpointProjects :=
+  createEndpoint_projects
 
 /-- Proves `CreateNotificationProjects`. -/
-public theorem createNotificationProjects : CreateNotificationProjects := by
-  sorry
+public theorem createNotificationProjects : CreateNotificationProjects :=
+  createNotification_projects
 
 /-- Proves `SpawnCommitProjects`. -/
-public theorem spawnCommitProjects : SpawnCommitProjects := by
-  sorry
+public theorem spawnCommitProjects : SpawnCommitProjects :=
+  spawnCommit_projects
 
 /-- Proves `BootRootProjects`. -/
-public theorem bootRootProjects : BootRootProjects := by
-  sorry
+public theorem bootRootProjects : BootRootProjects :=
+  bootRoot_projects
 
 /-- Proves `OthersProject`. -/
 public theorem othersProject : OthersProject :=
   others_project
 
 /-- Proves `SpawnCommitProjectsLedger`. -/
-public theorem spawnCommitProjectsLedger : SpawnCommitProjectsLedger := by
-  sorry
+public theorem spawnCommitProjectsLedger : SpawnCommitProjectsLedger :=
+  spawnCommit_projectsLedger
 
 /-- Proves `BootRootProjectsLedger`. -/
-public theorem bootRootProjectsLedger : BootRootProjectsLedger := by
-  sorry
+public theorem bootRootProjectsLedger : BootRootProjectsLedger :=
+  bootRoot_projectsLedger
 
 /-- Proves `OthersProjectLedger`. -/
 public theorem othersProjectLedger : OthersProjectLedger :=

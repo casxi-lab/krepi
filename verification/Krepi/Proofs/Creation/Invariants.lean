@@ -2,7 +2,11 @@ module
 
 public import Krepi.SpecProperties.Creation.Invariants
 import Mathlib.Util.CountHeartbeats
+import Krepi.Proofs.Creation.BootLemmas
+import Krepi.Proofs.Creation.CommitLemmas
+import Krepi.Proofs.Creation.CreateLemmas
 import Krepi.Proofs.Creation.InitLemmas
+import Krepi.Proofs.Creation.ReachableLemmas
 import Krepi.Proofs.Creation.StagingLemmas
 
 /-!
@@ -27,7 +31,11 @@ covers the component, so the theorems name no feature ID.
 namespace Krepi.Proofs.Creation.Invariants
 
 open Krepi.SpecProperties.Creation
+open Krepi.Proofs.Creation.BootLemmas
+open Krepi.Proofs.Creation.CommitLemmas
+open Krepi.Proofs.Creation.CreateLemmas
 open Krepi.Proofs.Creation.InitLemmas
+open Krepi.Proofs.Creation.ReachableLemmas
 open Krepi.Proofs.Creation.StagingLemmas
 
 /-- Proves `InitWellFormed`. -/
@@ -63,68 +71,68 @@ public theorem initPoolsAgree : InitPoolsAgree :=
   fun _ h => (initial_holds h).2.2.2.2.2.2.2
 
 /-- Proves `CreateEndpointWellFormed`. -/
-public theorem createEndpointWellFormed : CreateEndpointWellFormed := by
-  sorry
+public theorem createEndpointWellFormed : CreateEndpointWellFormed :=
+  fun _ _ hc h e => (createEndpoint_holds hc h e).1
 
 /-- Proves `CreateEndpointStagingOfLive`. -/
-public theorem createEndpointStagingOfLive : CreateEndpointStagingOfLive := by
-  sorry
+public theorem createEndpointStagingOfLive : CreateEndpointStagingOfLive :=
+  fun _ _ hc h e => (createEndpoint_holds hc h e).2.1
 
 /-- Proves `CreateEndpointGrantSlotsDistinct`. -/
-public theorem createEndpointGrantSlotsDistinct : CreateEndpointGrantSlotsDistinct := by
-  sorry
+public theorem createEndpointGrantSlotsDistinct : CreateEndpointGrantSlotsDistinct :=
+  fun _ _ hc h e => (createEndpoint_holds hc h e).2.2.1
 
 /-- Proves `CreateEndpointPlanWithin`. -/
-public theorem createEndpointPlanWithin : CreateEndpointPlanWithin := by
-  sorry
+public theorem createEndpointPlanWithin : CreateEndpointPlanWithin :=
+  fun _ _ hc h e => (createEndpoint_holds hc h e).2.2.2.1
 
 /-- Proves `CreateEndpointCursorSettled`. -/
-public theorem createEndpointCursorSettled : CreateEndpointCursorSettled := by
-  sorry
+public theorem createEndpointCursorSettled : CreateEndpointCursorSettled :=
+  fun _ _ hc h e => (createEndpoint_holds hc h e).2.2.2.2.1
 
 /-- Proves `CreateEndpointChildrenLinked`. -/
-public theorem createEndpointChildrenLinked : CreateEndpointChildrenLinked := by
-  sorry
+public theorem createEndpointChildrenLinked : CreateEndpointChildrenLinked :=
+  fun _ _ hc h e => (createEndpoint_holds hc h e).2.2.2.2.2.1
 
 /-- Proves `CreateEndpointThreadsPaired`. -/
-public theorem createEndpointThreadsPaired : CreateEndpointThreadsPaired := by
-  sorry
+public theorem createEndpointThreadsPaired : CreateEndpointThreadsPaired :=
+  fun _ _ hc h e => (createEndpoint_holds hc h e).2.2.2.2.2.2.1
 
 /-- Proves `CreateEndpointPoolsAgree`. -/
-public theorem createEndpointPoolsAgree : CreateEndpointPoolsAgree := by
-  sorry
+public theorem createEndpointPoolsAgree : CreateEndpointPoolsAgree :=
+  fun _ _ hc h e => (createEndpoint_holds hc h e).2.2.2.2.2.2.2
 
 /-- Proves `CreateNotificationWellFormed`. -/
-public theorem createNotificationWellFormed : CreateNotificationWellFormed := by
-  sorry
+public theorem createNotificationWellFormed : CreateNotificationWellFormed :=
+  fun _ _ hc h e => (createNotification_holds hc h e).1
 
 /-- Proves `CreateNotificationStagingOfLive`. -/
-public theorem createNotificationStagingOfLive : CreateNotificationStagingOfLive := by
-  sorry
+public theorem createNotificationStagingOfLive : CreateNotificationStagingOfLive :=
+  fun _ _ hc h e => (createNotification_holds hc h e).2.1
 
 /-- Proves `CreateNotificationGrantSlotsDistinct`. -/
-public theorem createNotificationGrantSlotsDistinct : CreateNotificationGrantSlotsDistinct := by
-  sorry
+public theorem createNotificationGrantSlotsDistinct : CreateNotificationGrantSlotsDistinct :=
+  fun _ _ hc h e => (createNotification_holds hc h e).2.2.1
 
 /-- Proves `CreateNotificationPlanWithin`. -/
-public theorem createNotificationPlanWithin : CreateNotificationPlanWithin := by
-  sorry
+public theorem createNotificationPlanWithin : CreateNotificationPlanWithin :=
+  fun _ _ hc h e => (createNotification_holds hc h e).2.2.2.1
 
 /-- Proves `CreateNotificationCursorSettled`. -/
-public theorem createNotificationCursorSettled : CreateNotificationCursorSettled := by
-  sorry
+public theorem createNotificationCursorSettled : CreateNotificationCursorSettled :=
+  fun _ _ hc h e => (createNotification_holds hc h e).2.2.2.2.1
 
 /-- Proves `CreateNotificationChildrenLinked`. -/
-public theorem createNotificationChildrenLinked : CreateNotificationChildrenLinked := by
-  sorry
+public theorem createNotificationChildrenLinked : CreateNotificationChildrenLinked :=
+  fun _ _ hc h e => (createNotification_holds hc h e).2.2.2.2.2.1
 
 /-- Proves `CreateNotificationThreadsPaired`. -/
-public theorem createNotificationThreadsPaired : CreateNotificationThreadsPaired := by
-  sorry
+public theorem createNotificationThreadsPaired : CreateNotificationThreadsPaired :=
+  fun _ _ hc h e => (createNotification_holds hc h e).2.2.2.2.2.2.1
 
 /-- Proves `CreateNotificationPoolsAgree`. -/
-public theorem createNotificationPoolsAgree : CreateNotificationPoolsAgree := by
-  sorry
+public theorem createNotificationPoolsAgree : CreateNotificationPoolsAgree :=
+  fun _ _ hc h e => (createNotification_holds hc h e).2.2.2.2.2.2.2
 
 /-- Proves `SpawnBeginWellFormed`. -/
 public theorem spawnBeginWellFormed : SpawnBeginWellFormed :=
@@ -223,36 +231,36 @@ public theorem spawnGrantPoolsAgree : SpawnGrantPoolsAgree :=
   fun _ _ _ h e => (spawnGrant_holds h e).2.2.2.2.2.2.2
 
 /-- Proves `SpawnCommitWellFormed`. -/
-public theorem spawnCommitWellFormed : SpawnCommitWellFormed := by
-  sorry
+public theorem spawnCommitWellFormed : SpawnCommitWellFormed :=
+  fun _ _ hc h e => (spawnCommit_holds hc h e).1
 
 /-- Proves `SpawnCommitStagingOfLive`. -/
-public theorem spawnCommitStagingOfLive : SpawnCommitStagingOfLive := by
-  sorry
+public theorem spawnCommitStagingOfLive : SpawnCommitStagingOfLive :=
+  fun _ _ hc h e => (spawnCommit_holds hc h e).2.1
 
 /-- Proves `SpawnCommitGrantSlotsDistinct`. -/
-public theorem spawnCommitGrantSlotsDistinct : SpawnCommitGrantSlotsDistinct := by
-  sorry
+public theorem spawnCommitGrantSlotsDistinct : SpawnCommitGrantSlotsDistinct :=
+  fun _ _ hc h e => (spawnCommit_holds hc h e).2.2.1
 
 /-- Proves `SpawnCommitPlanWithin`. -/
-public theorem spawnCommitPlanWithin : SpawnCommitPlanWithin := by
-  sorry
+public theorem spawnCommitPlanWithin : SpawnCommitPlanWithin :=
+  fun _ _ hc h e => (spawnCommit_holds hc h e).2.2.2.1
 
 /-- Proves `SpawnCommitCursorSettled`. -/
-public theorem spawnCommitCursorSettled : SpawnCommitCursorSettled := by
-  sorry
+public theorem spawnCommitCursorSettled : SpawnCommitCursorSettled :=
+  fun _ _ hc h e => (spawnCommit_holds hc h e).2.2.2.2.1
 
 /-- Proves `SpawnCommitChildrenLinked`. -/
-public theorem spawnCommitChildrenLinked : SpawnCommitChildrenLinked := by
-  sorry
+public theorem spawnCommitChildrenLinked : SpawnCommitChildrenLinked :=
+  fun _ _ hc h e => (spawnCommit_holds hc h e).2.2.2.2.2.1
 
 /-- Proves `SpawnCommitThreadsPaired`. -/
-public theorem spawnCommitThreadsPaired : SpawnCommitThreadsPaired := by
-  sorry
+public theorem spawnCommitThreadsPaired : SpawnCommitThreadsPaired :=
+  fun _ _ hc h e => (spawnCommit_holds hc h e).2.2.2.2.2.2.1
 
 /-- Proves `SpawnCommitPoolsAgree`. -/
-public theorem spawnCommitPoolsAgree : SpawnCommitPoolsAgree := by
-  sorry
+public theorem spawnCommitPoolsAgree : SpawnCommitPoolsAgree :=
+  fun _ _ hc h e => (spawnCommit_holds hc h e).2.2.2.2.2.2.2
 
 /-- Proves `SpawnAbortWellFormed`. -/
 public theorem spawnAbortWellFormed : SpawnAbortWellFormed :=
@@ -319,39 +327,39 @@ public theorem acknowledgePoolsAgree : AcknowledgePoolsAgree :=
   fun _ _ _ h e => (acknowledge_holds h e).2.2.2.2.2.2.2
 
 /-- Proves `BootRootWellFormed`. -/
-public theorem bootRootWellFormed : BootRootWellFormed := by
-  sorry
+public theorem bootRootWellFormed : BootRootWellFormed :=
+  fun _ _ hc h e => (bootRoot_holds hc h e).1
 
 /-- Proves `BootRootStagingOfLive`. -/
-public theorem bootRootStagingOfLive : BootRootStagingOfLive := by
-  sorry
+public theorem bootRootStagingOfLive : BootRootStagingOfLive :=
+  fun _ _ hc h e => (bootRoot_holds hc h e).2.1
 
 /-- Proves `BootRootGrantSlotsDistinct`. -/
-public theorem bootRootGrantSlotsDistinct : BootRootGrantSlotsDistinct := by
-  sorry
+public theorem bootRootGrantSlotsDistinct : BootRootGrantSlotsDistinct :=
+  fun _ _ hc h e => (bootRoot_holds hc h e).2.2.1
 
 /-- Proves `BootRootPlanWithin`. -/
-public theorem bootRootPlanWithin : BootRootPlanWithin := by
-  sorry
+public theorem bootRootPlanWithin : BootRootPlanWithin :=
+  fun _ _ hc h e => (bootRoot_holds hc h e).2.2.2.1
 
 /-- Proves `BootRootCursorSettled`. -/
-public theorem bootRootCursorSettled : BootRootCursorSettled := by
-  sorry
+public theorem bootRootCursorSettled : BootRootCursorSettled :=
+  fun _ _ hc h e => (bootRoot_holds hc h e).2.2.2.2.1
 
 /-- Proves `BootRootChildrenLinked`. -/
-public theorem bootRootChildrenLinked : BootRootChildrenLinked := by
-  sorry
+public theorem bootRootChildrenLinked : BootRootChildrenLinked :=
+  fun _ _ hc h e => (bootRoot_holds hc h e).2.2.2.2.2.1
 
 /-- Proves `BootRootThreadsPaired`. -/
-public theorem bootRootThreadsPaired : BootRootThreadsPaired := by
-  sorry
+public theorem bootRootThreadsPaired : BootRootThreadsPaired :=
+  fun _ _ hc h e => (bootRoot_holds hc h e).2.2.2.2.2.2.1
 
 /-- Proves `BootRootPoolsAgree`. -/
-public theorem bootRootPoolsAgree : BootRootPoolsAgree := by
-  sorry
+public theorem bootRootPoolsAgree : BootRootPoolsAgree :=
+  fun _ _ hc h e => (bootRoot_holds hc h e).2.2.2.2.2.2.2
 
 /-- Proves `ReachableHolds`. -/
-public theorem reachableHolds : ReachableHolds := by
-  sorry
+public theorem reachableHolds : ReachableHolds :=
+  fun _ h => reachable_holds h
 
 end Krepi.Proofs.Creation.Invariants

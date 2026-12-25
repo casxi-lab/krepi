@@ -2,7 +2,12 @@ module
 
 public import Krepi.SpecProperties.Creation.FirstCaps
 import Mathlib.Util.CountHeartbeats
+import Krepi.Proofs.Creation.BootLayerLemmas
+import Krepi.Proofs.Creation.CreateLayerLemmas
 import Krepi.Proofs.Creation.InitLemmas
+import Krepi.Proofs.Creation.OtherLemmas
+import Krepi.Proofs.Creation.ReachableLemmas
+import Krepi.Proofs.Creation.SpawnLemmas
 
 /-!
 # Creation: proofs of the invariants of the first capabilities
@@ -27,7 +32,12 @@ covers the component, so the theorems name no feature ID.
 namespace Krepi.Proofs.Creation.FirstCaps
 
 open Krepi.SpecProperties.Creation.FirstCaps
+open Krepi.Proofs.Creation.BootLayerLemmas
+open Krepi.Proofs.Creation.CreateLayerLemmas
 open Krepi.Proofs.Creation.InitLemmas
+open Krepi.Proofs.Creation.OtherLemmas
+open Krepi.Proofs.Creation.ReachableLemmas
+open Krepi.Proofs.Creation.SpawnLemmas
 
 /-- Proves `InitFirstCapsHold`. -/
 public theorem initFirstCapsHold : InitFirstCapsHold :=
@@ -46,95 +56,95 @@ public theorem initOrdinaryOnly : InitOrdinaryOnly :=
   fun _ _ _ _ _ tables ht _ => init_ordinaryOnly ht tables
 
 /-- Proves `BootRootFirstCapsHold`. -/
-public theorem bootRootFirstCapsHold : BootRootFirstCapsHold := by
-  sorry
+public theorem bootRootFirstCapsHold : BootRootFirstCapsHold :=
+  fun _ _ h e => (bootRoot_keeps h e).1
 
 /-- Proves `BootRootSlotsExact`. -/
-public theorem bootRootSlotsExact : BootRootSlotsExact := by
-  sorry
+public theorem bootRootSlotsExact : BootRootSlotsExact :=
+  fun _ _ h e => (bootRoot_keeps h e).2.1
 
 /-- Proves `BootRootSlotLimits`. -/
-public theorem bootRootSlotLimits : BootRootSlotLimits := by
-  sorry
+public theorem bootRootSlotLimits : BootRootSlotLimits :=
+  fun _ _ h e => (bootRoot_keeps h e).2.2.1
 
 /-- Proves `BootRootOrdinaryOnly`. -/
-public theorem bootRootOrdinaryOnly : BootRootOrdinaryOnly := by
-  sorry
+public theorem bootRootOrdinaryOnly : BootRootOrdinaryOnly :=
+  fun _ _ h e => (bootRoot_keeps h e).2.2.2
 
 /-- Proves `CreateEndpointFirstCapsHold`. -/
-public theorem createEndpointFirstCapsHold : CreateEndpointFirstCapsHold := by
-  sorry
+public theorem createEndpointFirstCapsHold : CreateEndpointFirstCapsHold :=
+  fun _ _ h e => (createEndpoint_step h e).1
 
 /-- Proves `CreateEndpointSlotsExact`. -/
-public theorem createEndpointSlotsExact : CreateEndpointSlotsExact := by
-  sorry
+public theorem createEndpointSlotsExact : CreateEndpointSlotsExact :=
+  fun _ _ h e => (createEndpoint_step h e).2.1
 
 /-- Proves `CreateEndpointSlotLimits`. -/
-public theorem createEndpointSlotLimits : CreateEndpointSlotLimits := by
-  sorry
+public theorem createEndpointSlotLimits : CreateEndpointSlotLimits :=
+  fun _ _ h e => (createEndpoint_step h e).2.2.1
 
 /-- Proves `CreateEndpointOrdinaryOnly`. -/
-public theorem createEndpointOrdinaryOnly : CreateEndpointOrdinaryOnly := by
-  sorry
+public theorem createEndpointOrdinaryOnly : CreateEndpointOrdinaryOnly :=
+  fun _ _ h e => (createEndpoint_step h e).2.2.2
 
 /-- Proves `CreateNotificationFirstCapsHold`. -/
-public theorem createNotificationFirstCapsHold : CreateNotificationFirstCapsHold := by
-  sorry
+public theorem createNotificationFirstCapsHold : CreateNotificationFirstCapsHold :=
+  fun _ _ h e => (createNotification_step h e).1
 
 /-- Proves `CreateNotificationSlotsExact`. -/
-public theorem createNotificationSlotsExact : CreateNotificationSlotsExact := by
-  sorry
+public theorem createNotificationSlotsExact : CreateNotificationSlotsExact :=
+  fun _ _ h e => (createNotification_step h e).2.1
 
 /-- Proves `CreateNotificationSlotLimits`. -/
-public theorem createNotificationSlotLimits : CreateNotificationSlotLimits := by
-  sorry
+public theorem createNotificationSlotLimits : CreateNotificationSlotLimits :=
+  fun _ _ h e => (createNotification_step h e).2.2.1
 
 /-- Proves `CreateNotificationOrdinaryOnly`. -/
-public theorem createNotificationOrdinaryOnly : CreateNotificationOrdinaryOnly := by
-  sorry
+public theorem createNotificationOrdinaryOnly : CreateNotificationOrdinaryOnly :=
+  fun _ _ h e => (createNotification_step h e).2.2.2
 
 /-- Proves `SpawnCommitFirstCapsHold`. -/
-public theorem spawnCommitFirstCapsHold : SpawnCommitFirstCapsHold := by
-  sorry
+public theorem spawnCommitFirstCapsHold : SpawnCommitFirstCapsHold :=
+  fun _ _ h e => (spawnCommit_step h e).1
 
 /-- Proves `SpawnCommitSlotsExact`. -/
-public theorem spawnCommitSlotsExact : SpawnCommitSlotsExact := by
-  sorry
+public theorem spawnCommitSlotsExact : SpawnCommitSlotsExact :=
+  fun _ _ h e => (spawnCommit_step h e).2.1
 
 /-- Proves `SpawnCommitSlotLimits`. -/
-public theorem spawnCommitSlotLimits : SpawnCommitSlotLimits := by
-  sorry
+public theorem spawnCommitSlotLimits : SpawnCommitSlotLimits :=
+  fun _ _ h e => (spawnCommit_step h e).2.2.1
 
 /-- Proves `SpawnCommitOrdinaryOnly`. -/
-public theorem spawnCommitOrdinaryOnly : SpawnCommitOrdinaryOnly := by
-  sorry
+public theorem spawnCommitOrdinaryOnly : SpawnCommitOrdinaryOnly :=
+  fun _ _ h e => (spawnCommit_step h e).2.2.2
 
 /-- Proves `OtherFirstCapsHold`. -/
-public theorem otherFirstCapsHold : OtherFirstCapsHold := by
-  sorry
+public theorem otherFirstCapsHold : OtherFirstCapsHold :=
+  fun _ _ h e => (other_holds h e).1
 
 /-- Proves `OtherSlotsExact`. -/
-public theorem otherSlotsExact : OtherSlotsExact := by
-  sorry
+public theorem otherSlotsExact : OtherSlotsExact :=
+  fun _ _ h e => (other_holds h e).2.1
 
 /-- Proves `OtherSlotLimits`. -/
-public theorem otherSlotLimits : OtherSlotLimits := by
-  sorry
+public theorem otherSlotLimits : OtherSlotLimits :=
+  fun _ _ h e => (other_holds h e).2.2.1
 
 /-- Proves `OtherOrdinaryOnly`. -/
-public theorem otherOrdinaryOnly : OtherOrdinaryOnly := by
-  sorry
+public theorem otherOrdinaryOnly : OtherOrdinaryOnly :=
+  fun _ _ h e => (other_holds h e).2.2.2
 
 /-- Proves `ReachableHolds`. -/
-public theorem reachableHolds : ReachableHolds := by
-  sorry
+public theorem reachableHolds : ReachableHolds :=
+  fun _ h => firstCaps_holds h
 
 /-- Proves `ReachableChargeCovered`. -/
-public theorem reachableChargeCovered : ReachableChargeCovered := by
-  sorry
+public theorem reachableChargeCovered : ReachableChargeCovered :=
+  fun _ _ _ _ h hr _ ht => charge_covered (firstCaps_holds h) hr ht
 
 /-- Proves `ReachableEmptyCountsNone`. -/
-public theorem reachableEmptyCountsNone : ReachableEmptyCountsNone := by
-  sorry
+public theorem reachableEmptyCountsNone : ReachableEmptyCountsNone :=
+  fun _ _ _ h hr hf => empty_counts (firstCaps_holds h) hr hf
 
 end Krepi.Proofs.Creation.FirstCaps

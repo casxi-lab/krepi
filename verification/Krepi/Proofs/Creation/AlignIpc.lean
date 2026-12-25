@@ -2,6 +2,7 @@ module
 
 public import Krepi.SpecProperties.Creation.AlignIpc
 import Mathlib.Util.CountHeartbeats
+import Krepi.Proofs.Creation.EndpointLemmas
 
 /-!
 # Creation: proof of the alignment of a new endpoint
@@ -22,9 +23,10 @@ covers the component, so the theorems name no feature ID.
 namespace Krepi.Proofs.Creation.AlignIpc
 
 open Krepi.SpecProperties.Creation
+open Krepi.Proofs.Creation.EndpointLemmas
 
 /-- Proves `EndpointAligned`. -/
-public theorem endpointAligned : EndpointAligned := by
-  sorry
+public theorem endpointAligned : EndpointAligned :=
+  endpoint_aligned
 
 end Krepi.Proofs.Creation.AlignIpc

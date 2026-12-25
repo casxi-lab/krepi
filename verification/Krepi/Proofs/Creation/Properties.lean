@@ -2,7 +2,14 @@ module
 
 public import Krepi.SpecProperties.Creation.Properties
 import Mathlib.Util.CountHeartbeats
+import Krepi.Proofs.Creation.BootLemmas
+import Krepi.Proofs.Creation.ChildLemmas
+import Krepi.Proofs.Creation.CommitStateLemmas
+import Krepi.Proofs.Creation.CommitWriteLemmas
+import Krepi.Proofs.Creation.CreateLemmas
+import Krepi.Proofs.Creation.PlanLemmas
 import Krepi.Proofs.Creation.RefusalLemmas
+import Krepi.Proofs.Creation.StagingLemmas
 
 /-!
 # Creation: proofs of the properties
@@ -24,19 +31,26 @@ covers the component, so the theorems name no feature ID.
 namespace Krepi.Proofs.Creation.Properties
 
 open Krepi.SpecProperties.Creation
+open Krepi.Proofs.Creation.BootLemmas
+open Krepi.Proofs.Creation.ChildLemmas
+open Krepi.Proofs.Creation.CommitStateLemmas
+open Krepi.Proofs.Creation.CommitWriteLemmas
+open Krepi.Proofs.Creation.CreateLemmas
+open Krepi.Proofs.Creation.PlanLemmas
 open Krepi.Proofs.Creation.RefusalLemmas
+open Krepi.Proofs.Creation.StagingLemmas
 
 /-- Proves `CreationNeedsOwnRight`. -/
 public theorem creationNeedsOwnRight : CreationNeedsOwnRight := by
   sorry
 
 /-- Proves `ChildStartsWithGiven`. -/
-public theorem childStartsWithGiven : ChildStartsWithGiven := by
-  sorry
+public theorem childStartsWithGiven : ChildStartsWithGiven :=
+  child_starts_with_given
 
 /-- Proves `CreationCharged`. -/
-public theorem creationCharged : CreationCharged := by
-  sorry
+public theorem creationCharged : CreationCharged :=
+  CommitWriteLemmas.creationCharged
 
 /-- Proves `CommitRechecks`. -/
 public theorem commitRechecks : CommitRechecks := by
@@ -47,11 +61,18 @@ public theorem refusalChangesNothing : RefusalChangesNothing :=
   refusals_change_nothing
 
 /-- Proves `WritesWithinKeys`. -/
-public theorem writesWithinKeys : WritesWithinKeys := by
-  sorry
+public theorem writesWithinKeys : WritesWithinKeys :=
+  fun s s' hf hs =>
+  ⟨createEndpoint_writes s s', createNotification_writes s s',
+    fun _ _ _ _ _ _ e => (spawnBegin_ok e).imp fun _ h => ⟨h.1, h.2.1⟩,
+    fun _ _ e => (spawnSegment_ok e).imp fun _ h => ⟨h.1, h.2.1⟩,
+    fun _ _ _ _ e => (spawnGrant_ok e).imp fun _ h => ⟨h.1, h.2.1⟩,
+    fun _ e => (spawnAbort_ok e).1, spawnCommit_writes s s' hf hs,
+    fun _ _ e => acknowledge_writes hs e, fun _ _ _ _ e => bootRoot_writes hf hs e⟩
 
 /-- Proves `PlansInOrder`. -/
-public theorem plansInOrder : PlansInOrder := by
-  sorry
+public theorem plansInOrder : PlansInOrder :=
+  plansInOrder_of (fun _ hf hs => spawnCommit_plans hf hs)
+    fun _ hf hs _ _ _ _ _ e => bootRoot_plans hf hs e
 
 end Krepi.Proofs.Creation.Properties
