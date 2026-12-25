@@ -841,9 +841,10 @@ source of each vector and its number of cases. The replay module checks one
 case of each of the 61 vectors that are no properties and every case of the
 three that are, in guards, which add about 30 s to its build on a Darwin
 host; the whole file is replayed through the same `replay` by the driver of
-`cargo xtask formal vectors`. The file has no `replay` key yet: it names the
-replay once the host tests write their results ([host
-results](../../../formal-verification.md#host-results)).
+`cargo xtask formal vectors`. The contract names no `replay` yet: the host
+tests write their results
+([host results](../../../formal-verification.md#host-results)), and CI does
+not compare them with the answers.
 
 ## Contract correspondence
 

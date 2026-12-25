@@ -1517,7 +1517,7 @@ From the lowest layer:
 | 5 | `waits` | Waits and notifications |
 | 6 | `ipc` | IPC |
 | 6 | `scheduling_rig` | Test composition of scheduling for a test image, outside the roles of the subset; no module refers to it |
-| 7 | `ipc_rig` | Test composition of a call between two processes for a test image, outside the roles of the subset; no module refers to it |
+| 7 | `ipc_rig` | Test composition of a call between two processes and of waits on a notification for a test image, outside the roles of the subset; no module refers to it |
 | 7 | `lifecycle` | Lifecycle state machine |
 | 8 | `creation` | Creation |
 | 9 | `dispatch` | ABI dispatch |

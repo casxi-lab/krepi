@@ -363,6 +363,7 @@ impl Ledger {
         let record = copies::record_at(self, thread.slot);
         Account {
             spent: (record.spent, record.stamp),
+            remaining: remaining(record),
             cpu: record.cpu,
             source: record.source.map(|source| (source.owner, source.depth)),
             effective: record.effective,
@@ -382,6 +383,8 @@ impl Ledger {
 pub(crate) struct Account {
     /// The spent and the period index at which it is up to date.
     pub(crate) spent: (u64, u64),
+    /// The remaining credit at that period.
+    pub(crate) remaining: u64,
     /// The CPU time.
     pub(crate) cpu: u64,
     /// The owner of the borrowed context and the depth of the loan, or none.

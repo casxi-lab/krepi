@@ -1,8 +1,9 @@
 ---
 id: krepi.kernel.waits
 title: Waits
-status: partial
+status: implemented
 modules:
+  - kernel/src/ipc_rig.rs
   - kernel/src/waits.rs
   - kernel/src/waits/copies.rs
   - kernel/src/waits/deadlines.rs
@@ -11,6 +12,9 @@ modules:
   - kernel/src/waits/records.rs
   - kernel/src/waits/registrations.rs
 tests:
+  - kernel/src/ipc/tests/waits_results.rs
+  - kernel/src/ipc/tests/waits_results/orders.rs
+  - kernel/src/ipc_rig/tests.rs
   - kernel/src/waits/tests.rs
   - kernel/src/waits/tests/deadlines.rs
   - kernel/src/waits/tests/examples.rs
@@ -54,14 +58,17 @@ reaches the module: the modules that are to compose its entries into
 operations, the dispatch of a system call and the destruction of a process, do
 not exist, and neither does the creation of a notification. The module `ipc`
 composes four of the 17 entries for the waits of calls and receives
-([IPC](ipc.md)). The other 13 are called by host tests alone: no image calls
-them.
+([IPC](ipc.md)). The test composition `ipc_rig` of the core composes seven, one
+of the four among them, for a test image of QEMU virt, which makes three waits
+at EL1. Host tests alone call the other seven: `sleep`, `wait_set_remove`,
+`sources`, `drain`, `revoked`, `unpause` and `cancel`.
 
-The status is `partial`: the code of every
-[entry](../../domains/ipc-waits/waits/contract.md#entry-points) exists, with
-host tests, and the frozen vectors of the component are not replayed yet
-([Verification](#verification)). The component belongs to the
-[domain](../../domains/ipc-waits/README.md) IPC and waits.
+So the status is `implemented` for the module, whose
+[entries](../../domains/ipc-waits/waits/contract.md#entry-points) all exist and
+answer the frozen vectors of the component. Its composition in production
+belongs to the features of the modules that compose it, and the refinement of
+its code is not proved yet ([Verification](#verification)). The component
+belongs to the [domain](../../domains/ipc-waits/README.md) IPC and waits.
 
 ## Interface
 
@@ -158,6 +165,9 @@ capability tables by `&` too. The functions beside the entries:
   generation of the wait of a thread, and its links in the queue of its
   source, which `WaitCopies::set_queue` writes without a check. The module
   `ipc` links the queues of its calls through them.
+
+For the test image the module `ipc_rig` has five `pub` functions on these
+entries ([IPC](ipc.md#the-module-ipc_rig)).
 
 ## Semantics
 
@@ -449,6 +459,7 @@ the thread, once. The next wait of the thread on its wait set blocks.
 - The [requirements](../../domains/ipc-waits/waits/requirements.md) and the
   [contract](../../domains/ipc-waits/waits/contract.md) of the component, with
   the prototype rules that they take.
+- The [porting record](../../porting/waits.md) of the module `waits`.
 
 ## Implementation
 
@@ -472,6 +483,9 @@ the thread, once. The next wait of the thread on its wait set blocks.
   and the keys of the items that its beginning and its end write for it.
 - `kernel/src/waits/copies.rs`: the state after boot, the reads and writes of
   the copies, their write-back and their drop.
+- `kernel/src/ipc_rig.rs`: the test composition, with
+  `create_notification`, `wait`, `signal`, `wait_set` and `expire` beside the
+  functions of a call.
 
 ## Verification
 
@@ -554,9 +568,24 @@ the thread, once. The next wait of the thread on its wait set blocks.
   reaches them ([IPC](ipc.md#verification)). No lookup gives the error
   `WrongPool`: a test of the mapping of the errors alone covers it for the
   entries that look up a handle.
-- **Vectors.** The frozen
-  [vectors](../../domains/ipc-waits/waits/contract.md#legacy-test-vectors) of
-  the component are not replayed yet.
+- **Vectors.** `kernel/src/ipc/tests/waits_results.rs` answers the 61 frozen
+  [vectors](../../domains/ipc-waits/waits/contract.md#legacy-test-vectors) that
+  have a case and three of the objects contract, in 799 cases, checks each
+  output and writes them to `ipc-waits/waits.results`. It is a file of the
+  module `ipc`, to which this one does not refer, since many vectors need calls
+  or the scheduler. Two vectors run every order of eight and of seven actions
+  against a model of one wait, 90,720 orders in all; its file `orders.rs` makes
+  one order of each of the 984 different sequences of calls of the entries, and
+  400 orders of a fixed seed whole. CI does not compare the results with the
+  answers of the [specification](../../domains/ipc-waits/waits/specification.md)
+  yet. No vector has a wait on a wait set that blocks, and none revokes the
+  source of a copied capability after its delivery: the tests above cover both.
+  The [porting record](../../porting/waits.md#tests-carried-over) gives the 32
+  vectors without a case and what is left out of the 10 that are replayed in
+  part.
+- **Host, test composition.** The tests of `ipc_rig` make a wait that a signal
+  ends, one that expires and one on a wait set, and see a refused operation
+  leave the state and the copies as they were.
 - **Compile-time guards.** The `subset` step of `cargo xtask check` builds
   nine compile-fail cases below `kernel/compile-fail/`: struct literals of
   `WaitRecord`, `WaitSet` and its `Registration`, `Notifications`,
@@ -570,12 +599,18 @@ the thread, once. The next wait of the thread on its wait set blocks.
   refinement of the entries is not stated yet. The qualification crate has a
   case for each code shape that the module uses
   ([code shapes](../../domains/ipc-waits/waits/proof.md#code-shapes)).
-- **QEMU.** The case `budget-schedule` of `cargo xtask qemu-boot` makes one
-  call through the test composition of the module `ipc`
-  ([IPC](ipc.md#verification)), which calls `begin` and `complete`, writes the
-  copies back and writes the results into saved contexts at EL1. It gives no
-  evidence of the other 15 entries, of a deadline, of a notification or of a
-  wait set.
+- **QEMU.** After its call ([IPC](ipc.md#verification)) the case
+  `budget-schedule` of `cargo xtask qemu-boot` makes three waits of the same two
+  threads on one notification at EL1, through the test composition: a signal
+  ends the first with its bits; the second ends at its deadline and not before;
+  and a signal ends the third, on a wait set, with the position of the
+  notification. Three self-checks judge them
+  ([testing](../../conventions/testing.md#entry-points)). The case reaches
+  eight entries: `begin`, `complete`, `signal`, `wait`, `check_source`,
+  `wait_set_add`, `wait_set_wait` and `first_deadline`. It gives no evidence of
+  the other nine, of an endpoint in a wait set or of the timer: no thread enters
+  or leaves EL0 for a wait, and the image passes the time of the deadline as a
+  value.
 - **Board.** None: no run on the Raspberry Pi 5 reaches the module.
 
 ## Limitations
@@ -584,7 +619,8 @@ the thread, once. The next wait of the thread on its wait set blocks.
   ABI reaches the entries, since the modules that are to compose them are not
   implemented.
 - No wait expires by itself: no composer reads the time for the first
-  deadline yet.
+  deadline yet, and the test composition ends a wait at the time that its image
+  passes.
 - No revocation and no release ends a wait yet: host tests alone call
   `revoked`, `unpause` and `drain`, since the modules that are to compose them
   with the steps of a revocation and of a release are not implemented.

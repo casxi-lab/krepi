@@ -70,10 +70,12 @@ Not replayed here:
 
 - `objects-7`, the rights of references: the capabilities component holds
   the rights and replays it.
-- `objects-9` and `objects-12`, waits: the waits component replays them.
+- `objects-9` and `objects-12`, waits: replayed with the vectors of the
+  [waits](waits.md#tests-carried-over), in
+  `kernel/src/ipc/tests/waits_results.rs`.
 - `objects-13`, activation: the scheduler replays it.
-- The wait ticket of `objects-8`: a case of the waits component; its two
-  resolutions are replayed here.
+- The wait ticket of `objects-8`: replayed with those two; its two resolutions
+  are replayed here.
 - `activation-legacy-7` and `activation-parallel-7`: a slot keeps no copy
   of its slot number, so the damaged field does not exist.
 - `smp-1`, `smp-2` and `smp-3`: no entry of this component takes a CPU
