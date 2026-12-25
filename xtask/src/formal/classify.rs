@@ -251,23 +251,25 @@ fn below(krate: &str, module: &str) -> String {
 }
 
 /// Whether a pattern of `opaque` of `target` cuts the body of the function
-/// `key`: it names the function, or a file of modules that holds it, with `_`
-/// for any one segment. A pattern of an implementation, `{impl ..}`, is not
-/// read, so the function that it cuts does not count as cut.
+/// `key`, as Charon matches it: the pattern starts with `crate`, and each of
+/// its segments is `_` or that of the function, which may have more. One that
+/// names a type, a trait or an implementation is not read, since a key does
+/// not tell these apart, and neither is one that starts with `_` or with the
+/// name of the crate: what it cuts does not count as cut.
 pub fn is_cut(target: &Target, key: &str, inventory: &Inventory) -> bool {
     let (file, name) = key.split_once('#').unwrap_or((key, ""));
     let name = name.split('#').next().unwrap_or_default();
     let mut modules = inventory.modules.get(file).into_iter().flatten();
     modules.any(|module| {
-        let module = module.split("::").filter(|segment| !segment.is_empty());
-        let mut path = Vec::from_iter(module);
-        let above = path.len();
-        path.extend(name.split("::"));
+        let path = ["crate", module.as_str(), name].map(|part| part.split("::"));
+        let path = Vec::from_iter(path.into_iter().flatten().filter(|part| !part.is_empty()));
+        let module = |segment: &str| !segment.starts_with(char::is_uppercase);
         target.opaque.iter().any(|opaque| {
-            // The first segment is the crate.
-            let pattern = Vec::from_iter(opaque.pattern.split("::").skip(1));
-            (pattern.len() <= above || pattern.len() == path.len())
-                && (pattern.iter().zip(&path)).all(|(part, segment)| ["_", segment].contains(part))
+            let pattern = Vec::from_iter(opaque.pattern.split("::"));
+            let mut pairs = pattern.iter().zip(&path);
+            pattern[0] == "crate"
+                && pattern.len() <= path.len()
+                && pairs.all(|(part, segment)| *part == "_" || part == segment && module(segment))
         })
     })
 }
@@ -546,11 +548,20 @@ mod tests {
         let pattern = "crate::registration::hardware::read";
         assert!(cut(pattern, &read) && !cut(pattern, &load));
         assert!(cut("crate::registration::_::read", &read));
-        // A pattern of the module of a file cuts what the file holds, and one
-        // of a type does not cut its methods.
+        // A pattern of a module, also an inline one, cuts all below it.
         assert!(cut("crate::registration", &load) && cut("crate::registration", &read));
+        assert!(cut("crate::registration::hardware", &read) && cut("crate", &load));
+        assert!(cut("crate::registration::_", &total) && cut("crate::registration::_", &load));
+        // Not one of a method, whose implementation has a segment of its own,
+        // and one of the trait `Table`, which cuts `total`, is not read.
+        let bump = format!("{FILE}#Slots::bump#2");
+        assert!(cut("crate::registration::_::bump", &bump));
+        assert!(!cut("crate::registration::Slots::bump", &bump));
         assert!(!cut("crate::registration::Table", &total));
-        assert!(!cut("crate::names", &load));
+        // Nor one of another module or crate, or of none.
+        for other in ["crate::names", "", "_", "core", "core::registration::load"] {
+            assert!(!cut(other, &load), "{other}");
+        }
     }
 
     #[test]

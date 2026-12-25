@@ -507,7 +507,7 @@ pub fn check(tree: &Tree, roots: &[(String, bool)], layout: &Layout) -> (String,
         }
         problems.extend(classify::derived_problems(target, &inventory));
     }
-    let (lists, uncovered) = mutants::list_problems(tree, layout, &targets);
+    let (lists, uncovered, untried) = mutants::list_problems(tree, layout, &targets);
     problems.extend(lists);
     // A layout without open obligations reads no contract.
     let (obligations, tables) = match layout.open {
@@ -550,7 +550,7 @@ pub fn check(tree: &Tree, roots: &[(String, bool)], layout: &Layout) -> (String,
         let missing = missing.join(", ");
         read.push_str(&format!("; the shard plan has no entry for {missing}"));
     }
-    for left in mutants::untried(tree, layout, &targets) {
+    for left in untried {
         read.push_str(&format!("; {left}"));
     }
     (read, problems)
@@ -1575,16 +1575,17 @@ fn merge(a: &Set, b: &Set) -> Set { a.union(b) }
         let lib = (LIB, "pub fn f() {}\npub fn g() {}\npub mod m;\n");
         let m = ("kernel/demo/src/m.rs", "pub fn h() {}\n");
         let report = |state: &str| {
-            let target = json!({"name": "a", "state": state, "proves": [format!("{LIB}#f")],
+            let target = json!({"name": "a", "state": state, "module": "A", "start_from": ["f"],
+                "proves": [format!("{LIB}#f")],
                 "unclosed": [format!("{LIB}#g"), "kernel/demo/src/m.rs#h"],
-                "opaque": [{"pattern": "crate::m::h", "source": "src/m.rs", "reason": "A test."}]});
+                "opaque": [{"pattern": "crate::m::h", "source": "src/m.rs", "reason": "A test."}],
+                "obligations": [{"id": "o", "theorems": ["T.t"]}],
+                "mutants": [{"name": "m", "file": LIB, "find": "f", "replace": "f", "fails": ["T.t"]}]});
             let targets = json!({"schema": 3, "targets": [target]}).to_string();
-            check(
-                &tree(&[lib, m, (LAYOUT.registry, &targets)]),
-                &roots(&[]),
-                &LAYOUT,
-            )
-            .0
+            let files = tree(&[lib, m, (LAYOUT.registry, &targets)]);
+            let (read, problems) = check(&files, &roots(&[]), &LAYOUT);
+            assert_eq!(problems, Problems::new());
+            read
         };
         let named = "target a has no theorem about: translated: kernel/demo/src/lib.rs#g; \
                      cut: kernel/demo/src/m.rs#h\n2 files, 3 functions";

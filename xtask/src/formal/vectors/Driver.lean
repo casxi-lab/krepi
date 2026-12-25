@@ -1,7 +1,7 @@
 /-
 The driver of `cargo xtask formal vectors` for the replay module
 `KrepiVectorsReplay`, whose name xtask writes in each place of this file:
-a plain file that the stage of a comparison holds as `Vectors.lean`. For
+a plain file, `Vectors.lean` or a numbered one, in the stage. For
 each vector of the vector file, its first argument, it writes the id and
 the output of `replay` for the input to the result file, its second; for
 a line that is not an id, an input and an output, it writes an empty line,

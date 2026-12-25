@@ -211,8 +211,8 @@ directory.
 
 A comparison of `cargo xtask formal vectors` has a run directory too,
 without a receipt, and keeps all of it: `logs/`, and in `work/` the
-home and temporary directories, its stage, the vector file `vectors` and
-the result file `results` of the replay; the host tests write their result
+home and temporary directories, its stage, and the vector file and the
+result file of each replay; the host tests write their result
 files below `artifacts/formal/vectors/` ([test vectors](#test-vectors)).
 A run of `cargo xtask formal drt` has one as well and keeps all of it:
 `logs/`, and in `work/` the copy `kernel/` of the kernel workspace with
@@ -2677,8 +2677,9 @@ statement about the code. The conventions:
 | Ended by a signal | All | `TOOL_FAILURE` |
 | Exited with a status above 128 | All | `TOOL_FAILURE` |
 | `lake build` prints `error: Lean exited with code N` with `N` above 128 | The four builds | `TOOL_FAILURE` |
-| Charon exits with 255 | Charon | `TOOL_FAILURE` |
+| Exited with 255 | Charon, the `cargo build` of a source mutant | `TOOL_FAILURE` |
 | Cargo reports a process ended by a signal, as in `(signal: 9, SIGKILL: kill)` | Charon, the `cargo build` of a source mutant | `TOOL_FAILURE` |
+| Exits with an error, and no error names a place in the code | The `cargo build` of a source mutant | `TOOL_FAILURE` |
 | Could not start or could not keep its output | All | `TOOL_FAILURE` |
 | Ended by itself, and an output file that the gate reads, `translation.json` or a generated Lean file, cannot be read or is not what the tool writes, or `translation.json` is missing after an exit with 0 | Aeneas | `TOOL_FAILURE` |
 | The base build fails with errors in krepi's own modules | The base build | `PROOF_FAILURE` |
@@ -3944,7 +3945,7 @@ registered ones, and runs each in the unit `mutants/<target>`, with the
 theorems of all the obligations of the target as its `fails`.
 
 The points of the mutants are in the bodies of the functions of `proves`.
-No theorem of the target is about a function of `unclosed`, so a mutant of
+No theorem of the target is about a function of `unclosed`, so a survivor in
 one tells nothing about the proofs: none is generated, and
 `cargo xtask formal check` names those functions instead
 ([legacy inventory and admission](#legacy-inventory-and-admission)), while a
@@ -3965,7 +3966,7 @@ all of these, or those that `--operator` names:
 | `logical` | `&&` to `\|\|`, `\|\|` to `&&` |
 | `negation` | A unary `!` removed |
 | `literal` | An integer literal `0` to `1`, `1` to `0` and any other `n` to `n + 1`, with its suffix |
-| `condition` | The condition of an `if` or of the guard of an arm of a `match`, not one with `let`, to `true` and to `false`, two mutants; conditions of `while` stay, since a loop may then not end |
+| `condition` | The condition of an `if` or of the guard of an arm of a `match`, not one that is a single `let`, to `true` and to `false`, two mutants; conditions of `while` stay, since a loop may then not end |
 | `method` | `checked_add` and `checked_sub`, `wrapping_add` and `wrapping_sub`, `saturating_add` and `saturating_sub`, `min` and `max`, each to the other |
 
 Each keeps the types of the code. The `find` of a mutant is the shortest
@@ -3990,7 +3991,7 @@ parts of an operator run each of its mutants once; the points without a
 text that occurs once count in the first part alone. A command line with
 `--part` and another number of operators, or an interval of another form,
 exits with 2 before a run starts. A mutant that
-Cargo does not build is not run and is counted. A mutant whose
+Cargo refuses with an error in the code is not run and is counted. A mutant whose
 build is rejected is killed, and one whose build is accepted survives. An
 untranslated mutant is neither: it is counted and listed with its reason,
 and the unit stays `VERIFIED` while a run of `g` mutants has at most
@@ -4039,8 +4040,8 @@ A reviewer gives every survivor a class, `missing-lemma` for a property
 that the proofs lack, `no-theorem` for a function that no theorem covers,
 or `equivalent` for a mutant with the meaning of the source, and a reason
 that is not blank. A survivor in a function that is now in `unclosed`,
-which no theorem is about, as a list may have that was written when such
-functions were edited too, has the class `no-theorem`.
+which no theorem of the target is about, as a list may have that was
+written when such functions were edited too, has the class `no-theorem`.
 `cargo xtask formal check` fails on a survivor without a class or a
 reason, on one in a function of `unclosed` of another class, on one of no
 run of its list, on a list that does not parse, is not of schema 3 or is
@@ -5313,9 +5314,9 @@ target with a list of survivors, the functions of `proves` that the list did
 not try or that it does not record them. The lines before it name, for each
 formal target with functions in `unclosed`, those that the target
 translates and those that a cut point of `opaque` leaves without a body,
-with the functions of a cut point that names an implementation, `{impl ..}`,
-among the translated: the target has no theorem about them, though another
-may. The formal
+with the functions of a cut point that names a trait or an implementation,
+`{impl ..}`, among the translated: the target has no theorem about them,
+though another may. The formal
 step of `cargo xtask check` runs it in the production layout first, in
 every job of CI that runs that step; `--skip-formal` skips it with the rest of
 the step. Run it alone to reproduce a failure.

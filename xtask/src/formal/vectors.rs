@@ -174,11 +174,7 @@ pub fn vectors(
             };
             apart &= built.is_ok();
             built.as_ref().map_err(|(_, why)| why.clone())?;
-            let tag = if several {
-                at.to_string()
-            } else {
-                String::new()
-            };
+            let tag = if several { at.to_string() } else { "".into() };
             let [input, output] =
                 ["vectors", "results"].map(|file| run.path.join(format!("work/{file}{tag}")));
             let file = format!("Vectors{tag}.lean");
