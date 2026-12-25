@@ -34,7 +34,7 @@ the copies of the initial capabilities share with it:
   form, when their checks passed;
 - `Installed`: what an installation changes, and that it changes nothing else
   (`install_installed`, `install_run`), with the resolution of the new handle
-  (`Installed.source`) and of every other one (`Installed.resolve_other`).
+  (`Installed.source`).
 
 Mathlib is imported so that the gate counts the heartbeats of each theorem.
 -/
@@ -72,6 +72,10 @@ def Fits (s : State) (p n : Nat) : Prop :=
 
 private theorem toNat_ofNat64 (n : Nat) : (UInt64.ofNat n).toNat = n % 2 ^ 64 :=
   UInt64.toNat_ofNat'
+
+/-- What fits also fits for fewer capability slots. -/
+theorem Fits.mono {s : State} {p n m : Nat} (h : Fits s p n) (hm : m ≤ n) : Fits s p m :=
+  h.imp fun _ h => ⟨h.1, Nat.le_trans (Nat.add_le_add_left hm _) h.2⟩
 
 /-- Charges within the limit succeed. -/
 theorem Fits.charge {s : State} {p n : Nat} (h : Fits s p n) :
@@ -155,6 +159,7 @@ theorem unlinked_eq {e e' : Entry} (h : unlinked e' = unlinked e) :
   simp only [unlinked, Entry.mk.injEq, and_true] at h
   exact h
 
+/-- The links say nothing on whether an entry is filled. -/
 theorem unlinked_filled {e e' : Entry} (h : unlinked e' = unlinked e) : e'.filled = e.filled := by
   unfold Entry.filled; rw [(unlinked_eq h).1]
 
@@ -201,70 +206,51 @@ theorem target_new {s : State} {proc : ObjectRef} {i : Nat} {e : Entry}
 
 /-! ## The resolution of a handle -/
 
+/-- A resolution whose other checks pass fails exactly when the kind is another
+one or an ancestor is marked. -/
+private theorem resolve_run {s : State} {caller : ObjectRef} {hd : UInt64} {c : Checks} {e : Entry}
+    (he : s.view caller (Handle.slot hd) = e) (h1 : Handle.slot hd < s.slots)
+    (h2 : e.state = .usable) (h3 : e.generation.toNat = Handle.generation hd)
+    (h4 : c.object = true → ∃ x, s.objects.resolve e.object (objectKind e.kind) = .ok x)
+    (h5 : Rights.holds e.rights.toNat c.rights = true)
+    (h6 : c.continuing = false → e.revocation = .clear) (h7 : e.moving.isNone = true) :
+    s.resolveHandle caller hd c = if c.kind.any (· != e.kind) then .error .wrongType
+      else if s.markedAncestor e.path then .error .revocationPending
+      else .ok (Handle.slot hd, e) := by
+  have h6' : (e.revocation == .removing && !c.continuing) = false := by
+    cases hc : c.continuing <;> simp [h6, hc]
+  unfold State.resolveHandle
+  simp only [he, Nat.not_le.2 h1, h2, h3, h5, h6', h7, ite_false, bne_self_eq_false,
+    Bool.false_eq_true, Bool.not_true, Bool.false_or]
+  split
+  · rfl
+  · cases ho : c.object
+    · simp only [Bool.false_eq_true, ite_false]
+      split <;> rfl
+    · obtain ⟨x, hx⟩ := h4 ho
+      simp only [hx]
+      split <;> rfl
+
 /-- The checks of a resolution, each as a condition on the entry that the
 caller sees in the slot of the handle. -/
 theorem resolve_iff {s : State} {caller : ObjectRef} {hd : UInt64} {c : Checks} {i : Nat}
     {e : Entry} : s.resolveHandle caller hd c = .ok (i, e) ↔
-      i = Handle.slot hd ∧ e = s.view caller i ∧ i < s.slots ∧ e.state = .usable ∧
-        e.generation.toNat = Handle.generation hd ∧ c.kind.any (· != e.kind) = false ∧
-        (c.object = true → resolves s.objects e.object (objectKind e.kind) = true) ∧
+      i = Handle.slot hd ∧ s.view caller (Handle.slot hd) = e ∧ Handle.slot hd < s.slots ∧
+        e.state = .usable ∧ e.generation.toNat = Handle.generation hd ∧
+        (c.object = true → ∃ x, s.objects.resolve e.object (objectKind e.kind) = .ok x) ∧
         Rights.holds e.rights.toNat c.rights = true ∧
-        (e.revocation = .removing → c.continuing = true) ∧ s.markedAncestor e.path = false ∧
-        e.moving.isNone = true := by
+        (c.continuing = false → e.revocation = .clear) ∧ e.moving.isNone = true ∧
+        c.kind.any (· != e.kind) = false ∧ s.markedAncestor e.path = false := by
   constructor
   · intro h
-    obtain ⟨h1, h2, h3, -, h4, h5, h6, h7, h8, -⟩ := resolveHandle_ok h
-    unfold State.resolveHandle at h
-    extract_lets i' e' j7 j6 j5 j4 j3 j2 j1 j0 at h
-    split at h
-    · exact absurd h (cap_throw_bind_ne _ _ _)
-    simp only [j0] at h
-    split at h
-    · exact absurd h (cap_throw_bind_ne _ _ _)
-    simp only [j1] at h
-    split at h
-    · exact absurd h (cap_throw_bind_ne _ _ _)
-    simp only [j2] at h
-    split at h
-    · exact absurd h (cap_throw_bind_ne _ _ _)
-    rename_i hk
-    have h9 : j4 () = .ok (i, e) := by
-      simp only [j3] at h
-      split at h
-      · split at h
-        · exact h
-        · exact absurd h (cap_throw_bind_ne _ _ _)
-      · exact h
-    simp only [j4] at h9
-    split at h9
-    · exact absurd h9 (cap_throw_bind_ne _ _ _)
-    simp only [j5] at h9
-    split at h9
-    · exact absurd h9 (cap_throw_bind_ne _ _ _)
-    rename_i hm
-    simp only [j6] at h9
-    split at h9
-    · exact absurd h9 (cap_throw_bind_ne _ _ _)
-    simp only [j7, cap_pure_ok, Prod.mk.injEq] at h9
-    obtain ⟨rfl, rfl⟩ := h9
-    simp only [Bool.or_eq_true, Bool.and_eq_true, beq_iff_eq, Bool.not_eq_true', not_or,
-      not_and, Bool.not_eq_false, Bool.not_eq_true] at hm
-    exact ⟨rfl, rfl, h2, h4, h5, by simpa using hk, fun ho => resolves_iff.2 (h8 ho), h6, hm.1,
-      hm.2, h7⟩
-  · rintro ⟨rfl, rfl, h3, h4, h5, h6, h7, h8, h9, h10, h11⟩
-    have h9' : ((s.view caller (Handle.slot hd)).revocation == .removing && !c.continuing) =
-        false := by
-      cases hv : (s.view caller (Handle.slot hd)).revocation
-      · rfl
-      · simp [h9 hv]
-    unfold State.resolveHandle
-    simp only [Nat.not_le.2 h3, h4, h5, h6, h8, h9', h10, h11, ite_false, bne_self_eq_false,
-      Bool.false_eq_true, Bool.not_true, Bool.or_self]
-    cases ho : c.object
-    · rfl
-    · obtain ⟨x, hx⟩ := resolves_iff.1 (h7 ho)
-      simp only [hx]
-      rfl
+    obtain ⟨rfl, h1, h2, h3, h4, h5, h6, h7, h8, h9⟩ := resolveHandle_ok h
+    have hv : s.view caller (Handle.slot hd) = e := by rw [view_eq h2, ite_eq_left h3]
+    rw [resolve_run hv h1 h4 h5 h8 h6 h9 h7] at h
+    refine ⟨rfl, hv, h1, h4, h5, h8, h6, h9, h7, ?_⟩
+    cases hk : c.kind.any (· != e.kind) <;> cases hm : s.markedAncestor e.path <;>
+      simp [hk, hm] at h ⊢
+  · rintro ⟨rfl, hv, h1, h2, h3, h4, h5, h6, h7, h8, h9⟩
+    rw [resolve_run hv h1 h2 h3 h4 h5 h6 h7, h8, h9]; rfl
 
 /-! ## States with more entries -/
 
@@ -281,9 +267,11 @@ namespace Grown
 
 variable {s t u : State}
 
+/-- A state is grown from itself. -/
 theorem refl (s : State) : Grown s s :=
   ⟨sameSlots_refl _, fun _ h => ⟨h, rfl⟩, fun _ _ e h _ => ⟨e, h, rfl⟩⟩
 
+/-- What is grown from a grown state is grown. -/
 theorem trans (h : Grown s t) (h' : Grown t u) : Grown s u := by
   refine ⟨⟨h'.objects.1.trans h.objects.1, h'.objects.2.1.trans h.objects.2.1,
     fun q j => (h'.objects.2.2 q j).trans (h.objects.2.2 q j)⟩, fun y hy => ?_,
@@ -295,29 +283,21 @@ theorem trans (h : Grown s t) (h' : Grown t u) : Grown s u := by
     obtain ⟨e2, h3, h4⟩ := h'.entry q j e1 h1 (by rw [unlinked_filled h2]; exact hf)
     exact ⟨e2, h3, h4.trans h2⟩
 
+/-- The tables have as many slots as before. -/
 theorem slots (h : Grown s t) : t.slots = s.slots := by
   unfold State.slots; rw [h.objects.1]
-
-theorem resolves_eq (h : Grown s t) (r : ObjectRef) (k : Kind) :
-    resolves t.objects r k = resolves s.objects r k :=
-  resolves_sameSlots h.objects r k
 
 /-- An object that resolves still does. -/
 theorem resolve_ok (h : Grown s t) {r : ObjectRef} {k : Kind}
     (hr : ∃ x, s.objects.resolve r k = .ok x) : ∃ x, t.objects.resolve r k = .ok x :=
-  resolves_iff.1 ((h.resolves_eq r k).trans (resolves_iff.2 hr))
+  resolves_iff.1 ((resolves_sameSlots h.objects r k).trans (resolves_iff.2 hr))
 
 /-- A live process is still live. -/
 theorem alive (h : Grown s t) {p : ObjectRef} (ha : s.alive p) : t.alive p := h.resolve_ok ha
 
+/-- A live reference is still live. -/
 theorem live (h : Grown s t) {y : EntryRef} (hy : s.live y = true) : t.live y = true := by
   rw [(h.fresh y (fresh_of_live hy)).2]; exact hy
-
-theorem entryOf (h : Grown s t) {y : EntryRef} (hy : s.live y = true) :
-    unlinked (t.entryOf y) = unlinked (s.entryOf y) := by
-  obtain ⟨e, hd, hf, -, -, he⟩ := live_cell hy
-  obtain ⟨e', h1, h2⟩ := h.entry _ _ e hd hf
-  rw [he, entryOf_eq, deref?_eq, h1]; exact h2
 
 /-- The live references of a list of fresh ones are the same. -/
 theorem filter (h : Grown s t) {l : List EntryRef} (hl : ∀ x ∈ l, s.fresh x = true) :
@@ -354,20 +334,15 @@ theorem resolve (h : Grown s t) (hr : s.RefsFresh) {caller : ObjectRef} {hd : UI
   obtain ⟨h1, -, h3, h4, h5, h6, h7, h8, h9, h10, h11⟩ := resolve_iff.1 hs
   have hf : e.filled = true := by unfold Entry.filled; rw [h4]
   obtain ⟨e', h12, h13⟩ := h.entry _ _ e hent hf
-  obtain ⟨g1, g2, g3, g4, g5, g6, g7, g8, g9, g10, -⟩ := unlinked_eq h13
+  obtain ⟨g1, g2, g3, g4, g5, g6, g7, -, g9, g10, -⟩ := unlinked_eq h13
   have hp : ∀ x ∈ e.path, s.fresh x = true := fun x hx =>
     hr _ (mk_mem_cells.2 hent) hf x (by simp [Entry.refs, hx])
-  refine ⟨e', resolve_iff.2 ⟨h1, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩, h13⟩
-  · rw [view_eq h12, g3, hep]; simp
-  · rw [h.slots]; exact h3
-  · rw [g1]; exact h4
-  · rw [g2]; exact h5
-  · rw [g4]; exact h6
-  · rw [g4, g7, h.resolves_eq]; exact h7
-  · rw [g5]; exact h8
-  · rw [g6]; exact h9
-  · rw [g10, h.marked hp]; exact h10
-  · rw [g9]; exact h11
+  subst h1
+  rw [← g4, ← g7] at h6
+  rw [← g1] at h4; rw [← g2] at h5; rw [← g5] at h7; rw [← g6] at h8; rw [← g9] at h9
+  rw [← g4] at h10; rw [← h.marked hp, ← g10] at h11
+  exact ⟨e', resolve_iff.2 ⟨rfl, by rw [view_eq h12, ite_eq_left (g3.trans hep)],
+    by rw [h.slots]; exact h3, h4, h5, fun ho => h.resolve_ok (h6 ho), h7, h8, h9, h10, h11⟩, h13⟩
 
 end Grown
 
@@ -427,7 +402,7 @@ end Place
 /-- The state `s'` after the root entry of the capability `c` was put into the
 vacant slot `i` of the table of `proc`: one capability slot charged and one
 object counted, the new entry with no children, and every other entry, live
-reference, handle and list of children as before. -/
+reference and list of children as before. -/
 structure Installed (s s' : State) (proc : ObjectRef) (i : Nat) (c : Capability) : Prop where
   wellFormed : s'.WellFormed
   holds : s'.Holds
@@ -437,33 +412,34 @@ structure Installed (s s' : State) (proc : ObjectRef) (i : Nat) (c : Capability)
   entry : s'.entry? proc.slot.toNat i = some (placed s proc i c .none)
   other : ∀ q j, ¬ (q = proc.slot.toNat ∧ j = i) → s'.entry? q j = s.entry? q j
   live : ∀ y, s'.live y = true ↔ s.live y = true ∨ y = refAt proc i (s.view proc i).generation
-  new : s.live (refAt proc i (s.view proc i).generation) = false
   grown : Grown s s'
   children : ∀ y, s.live y = true → s'.children y = s.children y
   leaf : s'.children (refAt proc i (s.view proc i).generation) = []
 
 section Install
 
-variable {s s' : State} {proc : ObjectRef} {i : Nat} {c : Capability} {R : EntryRef}
+variable {s s' : State} {proc : ObjectRef} {slot : UInt64} {k : Kind} {r : ObjectRef}
+  {rights : UInt64}
 
-/-- `place` of a usable root entry on a live process is an installation. -/
-theorem installed_of_place (hw : s.WellFormed) (hh : s.Holds) (ha : s.alive proc)
-    (ht : s.checkTarget proc i = .ok ()) (hc : c.state = .usable) (hw' : s'.WellFormed)
-    (hh' : s'.Holds) (h : s.place proc i c .none = .ok (s', R)) : Installed s s' proc i c := by
-  have hi := target_lt hw ht
-  have hf := placeFill hw hh.1 ha hi ht (c := c) (Or.inl hc) .none
-  have hfi := placeRoot_filledIn hw hh.1 ha hi ht (Or.inl hc) h
-  obtain ⟨-, hT, hcn, sl, r, hsl, hr, ho⟩ := placeRoot_after h
-  have hent : ∀ q j, s'.entry? q j = if q = proc.slot.toNat ∧ j = i
-      then some (placed s proc i c .none) else s.entry? q j := by
-    intro q j; rw [entry?_of_tables hT]; exact hf.entry? q j
-  have hoth : ∀ q j, ¬ (q = proc.slot.toNat ∧ j = i) → s'.entry? q j = s.entry? q j := by
-    intro q j hn; rw [hent, ite_eq_right_iff.2 fun h => absurd h hn]
-  refine ⟨hw', hh', ⟨sl, r, hsl, hr, ho⟩, hcn, hfi, ?_, hoth, ?_, hf.not_live_R, ⟨?_, ?_, ?_⟩,
-    ?_, ?_⟩
-  · rw [hent]; simp
+/-- A successful call of `install` on a live process is an installation, and
+gives the handle of the new entry. -/
+theorem install_installed {record h : UInt64} (hw : s.WellFormed) (hh : s.Holds)
+    (ha : s.alive proc) (hi : s.install proc slot k r rights record = .ok (s', h)) :
+    Installed s s' proc slot.toNat (installCap k r rights record) ∧
+      h = Handle.make slot.toNat (s.view proc slot.toNat).generation.toNat := by
+  obtain ⟨-, -, hlt, -, -, ht, R, hp, hR⟩ := install_ok hi
+  have hf := placeFill hw hh.1 ha hlt ht (c := installCap k r rights record) (Or.inl rfl) .none
+  obtain ⟨hR', hT, hcn, sl, q, hsl, hq, ho⟩ := placeRoot_after hp
+  have hent : ∀ q j, s'.entry? q j = if q = proc.slot.toNat ∧ j = slot.toNat
+      then some (placed s proc slot.toNat (installCap k r rights record) .none)
+      else s.entry? q j := fun q j => by rw [entry?_of_tables hT]; exact hf.entry? q j
+  have hoth : ∀ q j, ¬ (q = proc.slot.toNat ∧ j = slot.toNat) → s'.entry? q j = s.entry? q j :=
+    fun q j hn => by rw [hent, ite_eq_right hn]
+  refine ⟨⟨installCall_wellFormed hw ha hi, installCall_holds hw hh ha hi, ⟨sl, q, hsl, hq, ho⟩,
+    hcn, installCall_filledIn hw hh ha hi, by rw [hent]; simp, hoth, ?_, ⟨?_, ?_, ?_⟩, ?_, ?_⟩,
+    by rw [hR, hR']; rfl⟩
   · intro y; rw [live_of_tables hT]; exact hf.live_iff y
-  · rw [ho]; exact sameSlots_setRecord hsl r
+  · rw [ho]; exact sameSlots_setRecord hsl q
   · intro y hy
     rw [fresh_of_tables hT, live_of_tables hT]
     exact ⟨hf.fresh hy, hf.live_ne (hf.fresh_ne hy)⟩
@@ -484,22 +460,10 @@ theorem installed_of_place (hw : s.WellFormed) (hh : s.Holds) (ha : s.alive proc
     rw [hf.entryOf_R]
     exact chainFrom_of_not_live (not_live_none _) _
 
-/-- A successful call of `install` on a live process is an installation, and
-gives the handle of the new entry. -/
-theorem install_installed {slot : UInt64} {k : Kind} {r : ObjectRef} {rights record h : UInt64}
-    (hw : s.WellFormed) (hh : s.Holds) (ha : s.alive proc)
-    (hi : s.install proc slot k r rights record = .ok (s', h)) :
-    Installed s s' proc slot.toNat (installCap k r rights record) ∧
-      h = Handle.make slot.toNat (s.view proc slot.toNat).generation.toNat := by
-  obtain ⟨-, -, -, -, -, ht, R, hp, hR⟩ := install_ok hi
-  refine ⟨installed_of_place hw hh ha ht rfl (installCall_wellFormed hw ha hi)
-    (installCall_holds hw hh ha hi) hp, ?_⟩
-  rw [hR, (placeRoot_after hp).1]; rfl
-
 /-- `install` with the record 0, when its checks pass: the state `placedState`
 and the handle of the new entry. -/
-theorem install_eq {slot : UInt64} {k : Kind} {r : ObjectRef} {rights : UInt64} {sl : Slot}
-    {q : QuotaRecord} (hw : s.WellFormed) (ht : s.checkTarget proc slot.toNat = .ok ())
+theorem install_eq {sl : Slot} {q : QuotaRecord} (hw : s.WellFormed)
+    (ht : s.checkTarget proc slot.toNat = .ok ())
     (hr : ∃ x, s.objects.resolve r (objectKind k) = .ok x) (h0 : rights ≠ 0)
     (hrt : Rights.holds (kindRights k) rights.toNat = true)
     (hsl : s.objects.slot? .process proc.slot.toNat = some sl)
@@ -521,8 +485,7 @@ theorem install_eq {slot : UInt64} {k : Kind} {r : ObjectRef} {rights : UInt64} 
 /-- `install` with the record 0 into a vacant slot of a live process succeeds
 when its object resolves, its rights are those of the kind and one capability
 slot fits the limit of the process. -/
-theorem install_run {slot : UInt64} {k : Kind} {r : ObjectRef} {rights : UInt64}
-    (hw : s.WellFormed) (hh : s.Holds) (ha : s.alive proc)
+theorem install_run (hw : s.WellFormed) (hh : s.Holds) (ha : s.alive proc)
     (ht : s.checkTarget proc slot.toNat = .ok ())
     (hr : ∃ x, s.objects.resolve r (objectKind k) = .ok x) (h0 : rights ≠ 0)
     (hrt : Rights.holds (kindRights k) rights.toNat = true) (hf : Fits s proc.slot.toNat 1) :
@@ -538,8 +501,7 @@ end Install
 /-! ## Handles after an installation -/
 
 /-- The slot of a handle, for a slot of a table. -/
-theorem slot_make {i g : Nat} (hi : i < 2 ^ 16) :
-    Handle.slot (Handle.make i g) = i := by
+theorem slot_make {i g : Nat} (hi : i < 2 ^ 16) : Handle.slot (Handle.make i g) = i := by
   unfold Handle.slot Handle.make HANDLE_SLOTS
   rw [toNat_ofNat64]; omega
 
@@ -562,34 +524,6 @@ theorem view_other (h : Installed s s' proc i c) {q : ObjectRef} {j : Nat}
 theorem view_new (h : Installed s s' proc i c) : s'.view proc i = placed s proc i c .none := by
   rw [view_eq h.entry]; simp [placed]
 
-/-- Every handle of another slot resolves exactly as before. -/
-theorem resolve_other (h : Installed s s' proc i c) (hr : s.RefsFresh) {caller : ObjectRef}
-    {hd : UInt64} {ck : Checks}
-    (hn : ¬ (caller.slot.toNat = proc.slot.toNat ∧ Handle.slot hd = i)) {x : Nat × Entry} :
-    s'.resolveHandle caller hd ck = .ok x ↔ s.resolveHandle caller hd ck = .ok x := by
-  obtain ⟨j, e⟩ := x
-  constructor
-  · intro hs
-    obtain ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11⟩ := resolve_iff.1 hs
-    subst h1
-    rw [h.view_other hn] at h2
-    obtain ⟨hv, -⟩ := view_usable (s := s) (caller := caller) (i := Handle.slot hd)
-      (by rw [← h2]; exact h4)
-    rw [← h2] at hv
-    have hf : e.filled = true := by unfold Entry.filled; rw [h4]
-    have hp : ∀ x ∈ e.path, s.fresh x = true := fun x hx =>
-      hr _ (mk_mem_cells.2 hv) hf x (by simp [Entry.refs, hx])
-    rw [h.grown.slots] at h3
-    rw [h.grown.resolves_eq] at h7
-    rw [h.grown.marked hp] at h10
-    exact resolve_iff.2 ⟨rfl, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11⟩
-  · intro hs
-    obtain ⟨e', h1, -⟩ := h.grown.resolve hr hs
-    have h2 := (resolve_iff.1 h1).2.1
-    have h3 := (resolve_iff.1 hs)
-    rw [h3.1, h.view_other hn, ← h3.1, ← h3.2.1] at h2
-    rw [h1, h2]
-
 /-- The handle of a new capability with GRANT and the rights `req` resolves as
 a source to the new entry, whose copies have a path of one reference. -/
 theorem source (h : Installed s s' proc i c) (hw : s.WellFormed) (hc : c.state = .usable)
@@ -610,10 +544,8 @@ theorem source (h : Installed s s' proc i c) (hw : s.WellFormed) (hc : c.state =
     unfold TABLE_GENERATION_MAX at hgen; omega
   constructor
   · rw [resolve_iff, slot_make hi16, generation_make hi16 hg48]
-    refine ⟨rfl, h.view_new.symm, hi, hc, rfl, rfl, fun _ => ?_, hg, ?_, ?_, rfl⟩
-    · rw [h.grown.resolves_eq]; exact resolves_iff.2 hr
-    · intro h'; cases h'
-    · simp [placed, hp, State.markedAncestor]
+    exact ⟨rfl, h.view_new, hi, hc, rfl, fun _ => h.grown.resolve_ok hr, hg, fun _ => rfl, rfl, rfl,
+      by simp [placed, hp, State.markedAncestor]⟩
   · simp [State.newPath, State.childPath, placed, hp, MAX_DEPTH]
 
 end Installed
