@@ -1052,15 +1052,14 @@ esac"#;
             (path.as_str(), text.as_str())
         }));
         let long = Tree::from_files(&long);
-        // Replays that panic and that run out of stack, both in a task.
+        // Replays that panic and that Lean stops at an exponent, both in a task.
         let replay = |body: &str| {
             let name = "Krepi.SpecTests.Fixture.Sum";
             format!("module\n\nnamespace {name}\n\n{body}\n\nend {name}\n")
         };
         let panics = replay("public def replay (input : String) : String := panic! input");
-        let overflows = replay(
-            "partial def deep (n : Nat) : Nat := deep (n + 1) + 1\n\n\
-             public def replay (input : String) : String := toString (deep input.length)",
+        let stops = replay(
+            "public def replay (input : String) : String := toString (2 ^ (2 ^ 64 + input.length))",
         );
         let end = Instant::now() + Duration::from_secs(300);
         let mut found = Vec::new();
@@ -1069,7 +1068,7 @@ esac"#;
             (SUM_REPLAY, differing(), &tree),
             (SUM_REPLAY, lines(|n| format!("n{n}\t{}\n", n + 1)), &long),
             (panics.as_str(), SUM_RESULTS.to_string(), &tree),
-            (overflows.as_str(), SUM_RESULTS.to_string(), &tree),
+            (stops.as_str(), SUM_RESULTS.to_string(), &tree),
         ] {
             scratch.write(REPLAY, module);
             scratch.write(RESULTS, &results);
@@ -1091,11 +1090,11 @@ esac"#;
         let named = (64..=66).map(|at| format!("vector {at}: not an id, input and output"));
         let failed = found.split_off(3);
         assert_eq!(found, [Ok(vec![]), Ok(vec![differs]), Ok(named.collect())]);
-        let [Err(panicked), Err(overflowed)] = &failed[..] else {
+        let [Err(panicked), Err(stopped)] = &failed[..] else {
             panic!("{failed:?}");
         };
         let spoke = "replay: it wrote to its standard error";
         assert!(panicked.starts_with(spoke), "{panicked}");
-        assert!(overflowed.starts_with("replay"), "{overflowed}");
+        assert!(stopped.starts_with("replay exited with 1"), "{stopped}");
     }
 }

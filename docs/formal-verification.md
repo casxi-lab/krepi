@@ -4455,7 +4455,7 @@ it with the pinned Lean in a stage of the Lake project of the repository,
 which links the Aeneas library and Mathlib but builds neither, and checks
 that equal results pass, that results with one item that differs or a line
 that is no vector give exactly that problem, and that a replay that panics or
-runs out of stack fails, within 300 s. The formal step of `cargo xtask check`
+that Lean stops fails, within 300 s. The formal step of `cargo xtask check`
 runs it in the image ([vectors in CI](#vectors-in-ci)), and a local run
 needs the `darwin-arm64` installation at
 `artifacts/formal/tools`:
