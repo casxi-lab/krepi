@@ -3,43 +3,59 @@
   "parts": [
     {
       "part": "qualification",
-      "disk_peak": 529674240,
-      "seconds": 1281.382,
-      "cgroup_memory_peak": 3429965824,
-      "run_id": "45961875425",
-      "commit": "f196c2547d7b4136006b843d6333e4da71adc09b"
+      "disk_peak": 683040768,
+      "seconds": 1461.436,
+      "cgroup_memory_peak": 3727011840,
+      "run_id": "51646693704",
+      "commit": "1681cf75a1798e49e44cd2a6f26cc92c49168e38"
     },
     {
       "part": "lane/calibration",
-      "disk_peak": 95051776,
-      "seconds": 313.753,
-      "cgroup_memory_peak": 2912763904,
-      "run_id": "45961875425",
-      "commit": "f196c2547d7b4136006b843d6333e4da71adc09b"
+      "disk_peak": 146644992,
+      "seconds": 302.815,
+      "cgroup_memory_peak": 2870116352,
+      "run_id": "51646693704",
+      "commit": "1681cf75a1798e49e44cd2a6f26cc92c49168e38"
+    },
+    {
+      "part": "lane/lease",
+      "disk_peak": 129155072,
+      "seconds": 201.823,
+      "cgroup_memory_peak": 2692034560,
+      "run_id": "51646693704",
+      "commit": "1681cf75a1798e49e44cd2a6f26cc92c49168e38"
     },
     {
       "part": "target/calibration/1",
-      "disk_peak": 102191104,
-      "seconds": 91.191,
-      "cgroup_memory_peak": 3143114752,
-      "run_id": "45961875425",
-      "commit": "f196c2547d7b4136006b843d6333e4da71adc09b"
+      "disk_peak": 128704512,
+      "seconds": 100.166,
+      "cgroup_memory_peak": 4915027968,
+      "run_id": "51646693704",
+      "commit": "1681cf75a1798e49e44cd2a6f26cc92c49168e38"
     },
     {
       "part": "target/calibration/2",
-      "disk_peak": 102178816,
-      "seconds": 90.901,
-      "cgroup_memory_peak": 3218411520,
-      "run_id": "45961875425",
-      "commit": "f196c2547d7b4136006b843d6333e4da71adc09b"
+      "disk_peak": 128643072,
+      "seconds": 97.226,
+      "cgroup_memory_peak": 3239436288,
+      "run_id": "51646693704",
+      "commit": "1681cf75a1798e49e44cd2a6f26cc92c49168e38"
     },
     {
       "part": "target/calibration/3",
-      "disk_peak": 102322176,
-      "seconds": 94.775,
-      "cgroup_memory_peak": 3001307136,
-      "run_id": "45961875425",
-      "commit": "f196c2547d7b4136006b843d6333e4da71adc09b"
+      "disk_peak": 128831488,
+      "seconds": 89.308,
+      "cgroup_memory_peak": 3180834816,
+      "run_id": "51646693704",
+      "commit": "1681cf75a1798e49e44cd2a6f26cc92c49168e38"
+    },
+    {
+      "part": "target/lease/1",
+      "disk_peak": 84897792,
+      "seconds": 61.004,
+      "cgroup_memory_peak": 4633796608,
+      "run_id": "51646693704",
+      "commit": "1681cf75a1798e49e44cd2a6f26cc92c49168e38"
     }
   ]
 }
