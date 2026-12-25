@@ -229,10 +229,12 @@ cargo xtask formal check          # kernel functions against proof targets and o
 cargo xtask qemu-boot             # build the kernel images and boot them on QEMU virt
 ```
 
-Without `--skip-formal`, `cargo xtask check` also runs the formal step,
-which needs a `linux-aarch64` host with Docker and the pinned proof-tool
-image and fails elsewhere; CI runs it on every pull request
-([testing](docs/conventions/testing.md#entry-points)).
+CI runs the host checks, with the formal step, and the QEMU suites on every
+pull request to `main`; on a development machine they serve to reproduce a
+failure ([contributing](CONTRIBUTING.md#tooling)). Without `--skip-formal`,
+`cargo xtask check` also runs the formal step, which needs a
+`linux-aarch64` host with Docker and the pinned proof-tool image and fails
+elsewhere ([testing](docs/conventions/testing.md#entry-points)).
 
 To build the QEMU virt default image and boot it once, recording its
 serial output below `artifacts/`:

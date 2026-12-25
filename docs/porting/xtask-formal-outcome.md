@@ -27,6 +27,7 @@ was killed from a tool that failed by itself:
   Charon that a signal ended or that ran out of time, a Charon that exited
   with 255 because a signal ended the Cargo it runs, and a Cargo that
   reports a process ended by a signal, as in `(signal: 9, SIGKILL: kill)`.
+  It judges the `cargo build` of a source mutant too.
 
 They are taken because the conventions that they encode come from the
 behaviour of Lake, Lean, Charon and Cargo and were found on real failures.

@@ -4058,7 +4058,8 @@ pub(crate) mod tests {
             .into_iter()
             .find(|f| f.starts_with("the phase targets stopped"));
         let stopped = stopped.expect("the phase stopped");
-        assert!(stopped.contains("No such file or directory"), "{stopped}");
+        let missing = "kernel/src/missing.rs: No such file or directory";
+        assert!(stopped.contains(missing), "{stopped}");
         // The mutant before it is concluded; the failed one ran nothing.
         assert_eq!(
             fixture::status(&done, "target/t/mutant/m0"),

@@ -43,7 +43,7 @@ and its checks.
 - `prepare_edited` becomes `prepare`: the pattern is
   counted in the file of the export before anything is copied; the package
   is copied from the export with the Cargo configuration of the export into
-  the work directory of the mutant; for a source mutant, `cargo check`
+  the work directory of the mutant; for a source mutant, `cargo build`
   builds the edited copy first, and a mutant that it does not build is
   counted and not run. The same function installs the generated files in a
   new stage and copies the build directory of the target's stage there,
@@ -93,12 +93,14 @@ The other tests of the module are new.
   untranslated, not inconclusive: a registered one is rejected with the
   reason `untranslated, …`; a source mutant is counted and listed in the
   list of survivors, of schema 3, and in the receipt, while a run has at
-  most one in twenty of them. Tests:
+  most one in twenty of them, or one when that is less. Tests:
   `tests::a_mutant_whose_extraction_fails_or_that_survives_fails_the_run`,
   `tests::a_source_mutant_whose_extraction_is_not_complete_is_untranslated`,
   `tests::a_registered_mutant_whose_generated_files_cannot_be_installed_is_untranslated`,
-  `tests::a_source_mutant_whose_generated_definitions_do_not_build_is_untranslated`
-  and `tests::more_untranslated_mutants_than_a_run_allows_reject_its_unit`.
+  `tests::a_source_mutant_whose_generated_definitions_do_not_build_is_untranslated`,
+  `tests::an_aeneas_that_writes_no_translation_leaves_no_untranslated_mutant`,
+  `tests::more_untranslated_mutants_than_a_run_allows_reject_its_unit` and
+  `tests::the_untranslated_mutants_over_the_cap_are_named_before_those_that_tell_nothing`.
 
 ## Hardware evidence to re-obtain
 
