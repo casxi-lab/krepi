@@ -6,20 +6,16 @@ import Mathlib.Util.CountHeartbeats
 import Krepi.Proofs.Objects.Refinement.BufferSpecLemmas
 
 /-!
-# Capabilities: refinement of the release of an object
+# IPC: the release of an object on the copies of a buffer
 
-`ObjectTable::release` on the copies of a write-set buffer:
-
-- `release_outcome`, what it computes once its checks have passed, that of
-  `ObjectTable.releaseCopy`, and `released_write`, the two copies that it
-  writes;
-- `release_copies_spec`, every path: `ObjectTable.release` on the buffer of
+- `release_copies_spec`, every path of `ObjectTable::release`: the release of
   the specification, or its error with the buffer unchanged, and what the
   specification does not read: the keys stay at their places, and every copy
   but those of the slot and of the counts of its pool stays as it was, beyond
   the length of the buffer as well (`Released`);
-- `release_spec`, the same on a buffer whose copies fit the table, whose
-  counts are then below $2^{32}$.
+- `release_spec`, the same on a buffer whose copies fit the table;
+- `release_refused`, the refusal of a reference whose pool number is not that
+  of the pool of the kind, without a premise on the table or the buffer.
 -/
 
 @[expose] public section
@@ -234,6 +230,21 @@ theorem release_copies_spec {T : ObjectTable} (c : objects.Capacities) (first : 
     simp only [hpr, hbt, decide_true, decide_false, Bool.false_eq_true, ↓reduceIte, hb, bind_ok,
       lift, h3, h4, h5, hu1, hu2, hput] <;>
     exact spec_of_eq rfl (released_write hB hn hk' hrel)
+
+/-- `ObjectTable::release` of a reference of no pool of the kind is refused at once. -/
+theorem release_refused (t : objects.ObjectTable) (ws : objects.WriteSet)
+    (r : objects.ObjectRef) (k : objects.ObjectKind)
+    (h : ∀ p, (kindOf k).pool? = some p → (tableOf t).numberNat p ≠ r.pool.val) :
+    objects.table.ObjectTable.release t ws r k = ok (.Err .WrongPool, ws) := by
+  obtain ⟨o, ho, hk⟩ := spec_iff.1 (kind_pool_spec k)
+  unfold objects.table.ObjectTable.release objects.table.release_copies
+  rw [ho, bind_ok]
+  cases o with
+  | none => rfl
+  | some p =>
+    have hn := h _ hk.symm
+    rw [tableOf_numberNat] at hn
+    simp only [numbers_eq, bind_ok, hn, decide_false, Bool.false_eq_true, ↓reduceIte]
 
 /-- The counts of a buffer whose copies fit the table. -/
 theorem release_counts_lt {T : ObjectTable} {B : WriteSet} (hw : B.WellFormed T) (hf : B.Fits T) :
