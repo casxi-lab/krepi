@@ -270,9 +270,8 @@ theorem requeued_clock (s : State) (j : Nat) (now : UInt64) :
     (requeued s j now).ledger.state.ledger.P = s.ledger.state.ledger.P ∧
       (requeued s j now).ledger.state.ledger.E = s.ledger.state.ledger.E := by
   unfold requeued
-  split
-  · split <;> exact ⟨rfl, rfl⟩
-  · exact ⟨rfl, rfl⟩
+  repeat' split
+  all_goals exact ⟨rfl, rfl⟩
 
 /-- `available` succeeds of a live thread and gives the owner of its context. -/
 theorem available_fwd {s : State} {T : ObjectTable} {j : Nat} (hT : SameThreads T s)
@@ -303,11 +302,7 @@ theorem times_lent {s : State} {now : Nat} (h : Times s now) (c k : Nat) :
     Times { s with ledger := lentLedger s c k } now := by
   refine times_congr h rfl rfl fun i => ?_
   simp only [lentLedger, recordAt_setRecord]
-  split
-  · rename_i hi
-    rw [hi.1]
-    exact ⟨rfl, rfl, rfl⟩
-  · exact ⟨rfl, rfl, rfl⟩
+  split <;> simp_all
 
 /-! ## The chain of the loans and the walk along the calls -/
 
@@ -448,18 +443,14 @@ theorem withdrawnAt_reads (L : List Nat) (σ : BState) :
   | cons j L ih =>
     obtain ⟨h1, h2, h3, h4⟩ := ih (σ.setRecord j (withdrawnRecord (σ.recordAt j)))
     refine ⟨h1, h2, h3.trans (length_setRecord _ _ _), fun x => (h4 x).trans ?_⟩
-    have hx : (σ.setRecord j (withdrawnRecord (σ.recordAt j))).recordAt x =
-        if x = j then withdrawnRecord (σ.recordAt x) else σ.recordAt x := by
-      rw [recordAt_setRecord]
-      by_cases hx : x = j
-      · subst hx
-        by_cases hl : x < σ.records.length
-        · simp [hl]
-        · rw [recordAt_of_le (Nat.le_of_not_lt hl)]
-          simp [hl, BudgetLedger.Record.cleared]
-      · simp [hx]
-    rw [hx]
-    by_cases hj : x = j <;> by_cases hL : x ∈ L <;> simp [hj, hL]
+    rw [recordAt_setRecord]
+    by_cases hx : x = j
+    · subst hx
+      by_cases hl : x < σ.records.length
+      · simp [hl]
+      · rw [recordAt_of_le (Nat.le_of_not_lt hl)]
+        simp [hl, BudgetLedger.Record.cleared]
+    · simp [hx]
 
 /-- The ledger after the withdrawal from thread slot `v`. -/
 def withdrawnLedger (s : State) (v : Nat) : Composed :=
