@@ -1165,7 +1165,7 @@ mod tests {
             "unwrap-in-helper",
             "division-walk",
         ];
-        const NEW: [&str; 66] = [
+        const NEW: [&str; 73] = [
             "cfg-shape",
             "const-generic",
             "r1-function-item-value",
@@ -1232,16 +1232,23 @@ mod tests {
             "optional-registrations",
             "links-by-wait-kind",
             "fields-of-nested-elements",
+            "r8-variant-named-bool",
+            "r8-variant-named-result",
+            "r9-lean-keyword-binding",
+            "option-slice-call-in-value",
+            "option-slice-literal-check",
+            "option-slice-literal",
+            "option-slice-helper",
         ];
         let text = include_str!("../../../verification/qualification/cases.json");
         let cases = load_cases(text, &Layout::PRODUCTION).expect("the committed cases are valid");
         let names: Vec<&str> = cases.iter().map(|case| case.name.as_str()).collect();
         let frozen: Vec<&str> = KEPT.iter().chain(&NEW).copied().collect();
         assert_eq!(names, frozen);
-        assert_eq!(names.len(), 169);
+        assert_eq!(names.len(), 176);
         let unique: BTreeSet<&str> = frozen.iter().copied().collect();
-        assert_eq!(unique.len(), 169);
-        assert_eq!(units(&cases).len(), 172);
+        assert_eq!(unique.len(), 176);
+        assert_eq!(units(&cases).len(), 179);
     }
 
     /// The extraction of the captured `shape`, of the case `module`, with
@@ -1632,13 +1639,7 @@ mod tests {
         let receipt = done.written();
         assert_eq!(receipt.status, Status::ToolFailure);
         assert!(!receipt.complete);
-        let packages = fs::canonicalize(
-            fixture
-                .root()
-                .join("artifacts/formal/tools/backend/.lake/packages"),
-        )
-        .expect("the packages");
-        let changed = [packages.join("README")];
+        let changed = ["artifacts/formal/tools/backend/.lake/packages/README"];
         // The run finds the change after its last phase too.
         assert_eq!(
             done.failures(),
@@ -2320,8 +2321,9 @@ mod tests {
             panic!("{failures:?}");
         };
         let start = format!(
-            "the phase qualification stopped: cannot copy {}: ",
-            done.run.source().join(manifest).display()
+            "the phase qualification stopped: cannot copy {}/{}/work/source/{manifest}: ",
+            run::RUNS,
+            done.run.id
         );
         assert!(failure.starts_with(&start), "{failure}");
         for unit in [
