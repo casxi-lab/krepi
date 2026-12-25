@@ -9,8 +9,10 @@ import Krepi.Proofs.Capabilities.CloseLemmas
 import Krepi.Proofs.Ipc.Refinement.CapsDeliverySpecLemmas
 import Krepi.Proofs.Ipc.Refinement.CapsPlacingPlanLemmas
 import Krepi.Proofs.Ipc.Refinement.ConclusionLemmas
+import Krepi.Proofs.Ipc.Refinement.LedgerPartLemmas
 import Krepi.Proofs.Ipc.Refinement.QueueSpecLemmas
 import Krepi.Proofs.Ipc.Refinement.WaitCopiesLemmas
+import Krepi.Proofs.Ipc.Refinement.WalkLemmas
 import Krepi.Proofs.Objects.TableLemmas
 
 /-!
@@ -268,13 +270,9 @@ theorem receiverFor_receiver (ht : ThreadsStand (viewOf I c w wc q) s) (hR : Rec
       | some r => rw [ho] at hx; exact ⟨r, ho, ho, hx.symm⟩
     · rw [← hx] at hs; exact (Bool.false_ne_true hs).elim
 
-/-- `loan_depth` for a live caller: without a receiver there is no loan. The premise `hD` is the
-check of the ledger for a live thread. -/
+/-- `loan_depth` for a live caller: without a receiver there is no loan. -/
 theorem loan_depth_spec (h : LedgerStands l t s) (hT : SameLive t s .thread)
-    {r : objects.ObjectRef} (hr : s.liveThread (refOf r) = true) (x : Option ipc.Receiver)
-    (hD : LedgerStands l t s → SameLive t s .thread → s.liveThread (refOf r) = true →
-      ledger.check_loan_depth l t r = ok (if MAX_LOAN_DEPTH < s.loanDepth r.slot.val (refOf r) then
-        .Err .LoanDepth else .Ok ())) :
+    {r : objects.ObjectRef} (hr : s.liveThread (refOf r) = true) (x : Option ipc.Receiver) :
     ipc.delivery.loan_depth l t r x ⦃ y t' back => TableKept t t' back ∧
       y = if x.isSome = true ∧ MAX_LOAN_DEPTH < s.loanDepth r.slot.val (refOf r) then
           .Err .LoanDepth
@@ -283,7 +281,7 @@ theorem loan_depth_spec (h : LedgerStands l t s) (hT : SameLive t s .thread)
   cases x with
   | none => exact spec_of_eq rfl ⟨tableKept_refl t, by simp⟩
   | some v =>
-    simp only [hD h hT hr, lent_eq, bind_ok]
+    simp only [h.loan_depth hT hr, lent_eq, bind_ok]
     refine spec_of_eq rfl ⟨tableKept_refl t, ?_⟩
     by_cases hd : MAX_LOAN_DEPTH < s.loanDepth r.slot.val (refOf r) <;>
       simp [hd, mapResult, lentError]
@@ -294,10 +292,7 @@ section Queued
 
 variable (hU : Usize64) (hP : Parts I c w wc q l t ws B s) (hT : tableOf t = s.table)
   (hC : Caps.StateRepr T t ws B s.caps) (ho : s.table.WellFormed) (hK : TransfersKept s)
-  (hD : ∀ r : objects.ObjectRef, LedgerStands l t s → SameLive t s .thread →
-    s.liveThread (refOf r) = true → ledger.check_loan_depth l t r =
-      ok (if MAX_LOAN_DEPTH < s.loanDepth r.slot.val (refOf r) then .Err .LoanDepth else .Ok ()))
-include hU hP hT hC ho hK hD
+include hU hP hT hC ho hK
 
 /-- `check` is `State.deliveryChecks`, with the two errors that `AfterRefusals.next` takes. -/
 theorem delivery_check_spec {j : U32} (hq : (s.replyAt j.val).call = .queued)
@@ -321,7 +316,7 @@ theorem delivery_check_spec {j : U32} (hq : (s.replyAt j.val).call = .queued)
   obtain ⟨⟨ht, hb⟩, h⟩ : TableKept t t' back ∧ r = _ := hk
   rw [hx] at h
   subst ht h
-  have hd := hD (rawReply I c j.val).thread hP.ledger (fun r => by rw [hT])
+  have hd := hP.ledger.loan_depth (r := (rawReply I c j.val).thread) (fun r => by rw [hT])
     (by rw [hr]; exact liveThread_threadRef (wf_numberNat_lt ho _) hl)
   rw [hn, hr] at hd
   have he := deliveryChecks_eq hK hj hq
@@ -375,7 +370,7 @@ private theorem any_passes_loop_spec (process : objects.ObjectRef) (threads : U6
       rw [hl] at hm ⊢
       obtain ⟨hq, hw⟩ := hm _ List.mem_cons_self
       obtain ⟨⟨r, t', back⟩, hr, hk⟩ :=
-        spec_iff.1 (delivery_check_spec hU hP hT hC ho hK hD hq process)
+        spec_iff.1 (delivery_check_spec hU hP hT hC ho hK hq process)
       obtain ⟨⟨ht, hb⟩, h⟩ : TableKept t t' back ∧ _ := hk
       simp only [ipc.delivery.any_passes_loop.body, hlt, ↓reduceIte, hr, bind_ok,
         uncurry_apply_pair, List.any_cons]
@@ -394,15 +389,12 @@ private theorem any_passes_loop_spec (process : objects.ObjectRef) (threads : U6
         exact ih _ _ m (fun x => by simp only [hb x]) (by omega)
           fun j hj => hm j (List.mem_cons_of_mem _ hj)
 
-/-- `any_passes` on a live endpoint: whether a receive would not block. The premise `hN` is the
-capacity of the thread pool as `capacity` adds it up. -/
+/-- `any_passes` on a live endpoint: whether a receive would not block. -/
 theorem any_passes_spec (hQ : s.QueuesLinked) {r : objects.ObjectRef}
-    (hr : isOk (s.table.resolve (refOf r) .endpoint) = true) (process : objects.ObjectRef)
-    (hN : (tableOf t).WellFormed → ipc.walk.capacity (countsIn t .Thread) ⦃ n =>
-      n.val = (tableOf t).capacity .thread ⦄) :
+    (hr : isOk (s.table.resolve (refOf r) .endpoint) = true) (process : objects.ObjectRef) :
     ipc.delivery.any_passes I c w wc T l t ws r process ⦃ b t' back => TableKept t t' back ∧
       b = !s.receiveBlocks r.slot.val ⦄ := by
-  obtain ⟨n, hn, hv⟩ := spec_iff.1 (hN (by rw [hT]; exact ho))
+  obtain ⟨n, hn, hv⟩ := spec_iff.1 (thread_capacity_spec (t := t) (by rw [hT]; exact ho))
   have hv : n.val = s.threadCapacity := by rw [hv, hT]; rfl
   have he : (endpointFor I c r).first.map (·.val) = (s.endpointAt r.slot.val).first :=
     congrArg Endpoint.first (hP.endpoints.endpointFor hr).2
@@ -411,7 +403,7 @@ theorem any_passes_spec (hQ : s.QueuesLinked) {r : objects.ObjectRef}
     rw [hv, he]; rfl
   unfold ipc.delivery.any_passes ipc.delivery.any_passes_loop
   simp only [counts_eq, hn, endpoint_of_eq hP.ipcHeld.endpoints, bind_ok]
-  refine spec_mono (any_passes_loop_spec hU hP hT hC ho hK hD process n ?_ n.val _ _ 0#u64 ?_
+  refine spec_mono (any_passes_loop_spec hU hP hT hC ho hK process n ?_ n.val _ _ 0#u64 ?_
     (by simp) ?_) ?_
   · exact fun _ _ _ _ => rfl
   · exact fun _ => rfl
