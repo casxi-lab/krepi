@@ -10,6 +10,7 @@ import Krepi.Proofs.Ipc.Refinement.CapsDeliverySpecLemmas
 import Krepi.Proofs.Ipc.Refinement.ConclusionLemmas
 import Krepi.Proofs.Ipc.Refinement.DeliveryChecksLemmas
 import Krepi.Proofs.Ipc.Refinement.EndStepsLemmas
+import Krepi.Proofs.Ipc.Refinement.StagedLemmas
 import Krepi.Proofs.Ipc.Refinement.WalkLemmas
 import Krepi.Proofs.Ipc.Refinement.WithdrawLemmas
 
@@ -62,8 +63,8 @@ structure LastStep (x y : CodeState) (s s' : State) (K : List Krepi.Spec.Objects
 
 theorem room_empty {K : List Krepi.Spec.Objects.Key} {n : Nat} (h : K.length + n ≤ 64) :
     Room .empty K n := by
-  have h1 := (nodup_eraseDups (K.filter (· ∉ WriteSet.empty.keys))).length_le_of_subset (l₂ := K)
-    fun x hx => (List.mem_filter.1 (List.mem_eraseDups.1 hx)).1
+  have h1 := ObjectsLemmas.eraseDups_length_le (l := K.filter (· ∉ WriteSet.empty.keys)) (m := K)
+    fun x hx => (List.mem_filter.1 hx).1
   show 0 + ((K.filter (· ∉ WriteSet.empty.keys)).eraseDups).length + n ≤ 64
   omega
 

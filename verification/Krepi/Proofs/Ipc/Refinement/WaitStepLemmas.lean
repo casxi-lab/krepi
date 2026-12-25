@@ -190,7 +190,7 @@ theorem wake_spec (hU : Usize64) (hE : SchedulerEnqueue) (hb : Buffered t ws B) 
     simp only [he, bind_ok, uncurry_apply_pair] at hw
     refine spec_of_eq hw ⟨rfl, tableKept_refl t, _, near, hn,
       staging_congr (staged_of hb hS ?_) hL, ⟨h4, h5⟩, ?_, hq, hcur⟩
-    · exact ObjectsLemmas.room_subset (xs := near.map T) (hR rfl)
+    · exact Room.beside (L := near.map T) (hR rfl)
         (fun k hk => List.mem_append.1 ((hL k).1 hk)) (by simpa using hn)
     · funext j
       by_cases hj : j = th.slot.val
@@ -386,7 +386,7 @@ theorem suspend_spec (hU : Usize64) (hW : WaitsBegin) (hS : SchedulerBlock)
   have hkeys := suspend_keys (a := T d.thread.slot.val) (r := REC) (o := T d.owner.slot.val)
     (c := CLS (s.ledger.state.recordAt d.owner.slot.val).cls) (dk := dk)
   rw [← hci] at hkeys
-  have g1 := staged_of hb hS1 (ObjectsLemmas.room_subset (xs := dk) hR
+  have g1 := staged_of hb hS1 (Room.beside (L := dk) hR
     (fun k hk => (hkeys k).1 (List.mem_append_left _ hk)) hn)
   obtain ⟨l₁, ws₂, B₂, hc, g2, hl₁, hF⟩ := charge_step hU g1.buffered hL hT hO hN rfl hsd hl
     (g1.room hR (M := dk) (fun k hk => .inr ((hkeys k).1 (List.mem_append_left _ hk)))

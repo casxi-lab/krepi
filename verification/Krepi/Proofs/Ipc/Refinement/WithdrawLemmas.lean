@@ -338,7 +338,7 @@ theorem requeue_spec (hU : Usize64) (hA : SchedulerRequeue) (h : Parts I c w wc 
       spec_iff.1 (h2 B ht hx h.runHeld.staged h.buffered.repr
         (Room.mono hR (fun _ hk => .inr ((List.Perm.swap ..).mem_iff.1 hk)) (Nat.le_refl 2)))
     obtain ⟨near, hn, hL⟩ := keys_near (i := r.slot.val) hb he
-    have hg := staged_of h.buffered hS (ObjectsLemmas.room_subset (xs := near.map T) hR
+    have hg := staged_of h.buffered hS (Room.beside (L := near.map T) hR
       (fun k hk => List.mem_append.1 ((hL k).1 hk)) (by simpa using hn))
     have hv : runView q' = runView q := funext fun j => Prod.ext (hsame j).1 (hsame j).2
     exact ⟨_, _, _, _, _, near, hq, rfl, rfl, rfl, hn, staging_keys hg hL,

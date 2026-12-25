@@ -2,6 +2,7 @@ module
 
 public import Krepi.Proofs.Ipc.Refinement.RelationLemmas
 public import Krepi.Proofs.Ipc.Refinement.BufferLemmas
+import Krepi.Proofs.Ipc.Refinement.StagedLemmas
 import Krepi.Proofs.Objects.WriteSetLemmas
 import Mathlib.Util.CountHeartbeats
 
@@ -34,14 +35,6 @@ variable {t : objects.ObjectTable} {ws ws' ws₁ ws₂ : objects.WriteSet} {A : 
 
 /-! ## Room -/
 
-theorem nodup_eraseDups {α : Type} [BEq α] [LawfulBEq α] : ∀ l : List α, l.eraseDups.Nodup
-  | [] => List.nodup_nil
-  | a :: l => by
-    rw [List.eraseDups_cons, List.nodup_cons]
-    exact ⟨by simp [List.mem_eraseDups], nodup_eraseDups _⟩
-termination_by l => l.length
-decreasing_by exact Nat.lt_succ_of_le (List.length_filter_le _ _)
-
 /-- Room for keys that the buffer does not hold is room for a part of them. -/
 theorem Room.mono (h : Room B K n) (hs : ∀ k ∈ K', k ∈ B.keys ∨ k ∈ K) (hn : m ≤ n) :
     Room B K' m := by
@@ -49,6 +42,19 @@ theorem Room.mono (h : Room B K n) (hs : ∀ k ∈ K', k ∈ B.keys ∨ k ∈ K)
     simp only [List.mem_eraseDups, List.mem_filter, decide_eq_true_eq] at hk ⊢
     exact ⟨(hs k hk.1).resolve_left hk.2, hk.2⟩
   unfold Room at h ⊢
+  omega
+
+/-- Room for `K` and `n` more is room for `K'` and `m` more, when `K'` has besides keys of `K`
+those of `L`, which with `m` are at most `n`. -/
+theorem Room.beside (h : Room B K n) (hs : ∀ k ∈ K', k ∈ K ∨ k ∈ L) (hm : L.length + m ≤ n) :
+    Room B K' m := by
+  have hl : newKeys B K' ≤ _ := eraseDups_length_le (l := K'.filter (· ∉ B.keys))
+    (m := (K.filter (· ∉ B.keys)).eraseDups ++ L) fun k hk => by
+      obtain ⟨h1, h2⟩ := List.mem_filter.1 hk
+      exact (hs k h1).elim (fun h' => List.mem_append_left _
+        (List.mem_eraseDups.2 (List.mem_filter.2 ⟨h', h2⟩))) (List.mem_append_right _)
+  rw [List.length_append] at hl
+  unfold Room newKeys at *
   omega
 
 /-- The room that is left in the buffer `B₁`, which is `B` with the keys `L`: for
