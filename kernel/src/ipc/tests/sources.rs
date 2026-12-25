@@ -115,7 +115,7 @@ fn one_event_of_either_source_ends_a_wait_on_a_wait_set() {
 /// the drain of it each end the wait with the position of that endpoint alone.
 #[test]
 fn each_endpoint_of_a_wait_set_has_its_own_position() {
-    let (mut bench, _, server, first) = pair();
+    let (mut bench, other, server, first) = pair();
     let party = server.0;
     let second = bench.endpoint(party);
     let receive = bench.grant(party, 1, ObjectKind::Endpoint, second, RECEIVE);
@@ -125,6 +125,10 @@ fn each_endpoint_of_a_wait_set_has_its_own_position() {
     assert_eq!(bench.call(client, [7, 8], 0, None, 2), BLOCKED);
     assert_eq!(bench.registers(party), report(0b10, 0));
     assert_eq!(bench.drain_step(second, 3), Ok(DrainResult::More));
+    assert_eq!(bench.wait(party, On::Set, 0, 3), WAITS);
+    assert_eq!(bench.call(other, [7, 8], 0, None, 3), BLOCKED);
+    assert_eq!(bench.registers(party), report(0b01, 0));
+    assert_eq!(bench.drain_step(first, 3), Ok(DrainResult::More));
     assert_eq!(bench.wait(party, On::Set, 0, 4), WAITS);
     let target = DrainTarget::Endpoint(second, party.thread);
     assert_eq!(bench.drain(target, 5), Some(party.thread));

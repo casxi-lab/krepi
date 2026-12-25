@@ -600,9 +600,10 @@ runs H with the deadline 17.
   under that load the control thread runs first in each judged period on its
   whole credit, and that a nested lend of the record is refused
   ([testing](../../conventions/testing.md#entry-points)). The one call that the
-  case then makes ([IPC](ipc.md#verification)) blocks its caller, so the
-  preemption of a running thread by one that a call makes ready is covered by
-  the host tests alone.
+  case then makes ([IPC](ipc.md#verification)) blocks its caller, and the image
+  does not preempt the thread whose signal makes another ready
+  ([Waits](waits.md#verification)), so the preemption of a running thread by one
+  that a call or a signal makes ready is covered by the host tests alone.
 - **Board.** None: no run on the Raspberry Pi 5 exercises its parameters,
   the record or the physical timer.
 

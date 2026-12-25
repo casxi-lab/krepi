@@ -161,8 +161,8 @@ Without a case, as the contract's rows state:
 - `cx-20` and `cx-24`: the reclamation belongs to the lifecycle and
   address-space components, and the invalidation of an address space
   identifier cannot fail.
-- `cx-27`: the consumption of a completed wait belongs to the waits
-  component.
+- `cx-27`: a completed wait that its thread has not consumed does not exist,
+  as the waits contract states.
 - `cx-29`: the state of a thread and the reclamation belong to the
   lifecycle and address-space components.
 
