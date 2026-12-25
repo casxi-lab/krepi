@@ -13,7 +13,8 @@ each as one equation `f l = ok v` on every path: `write_back_eq`,
 `copies_commit_eq` and `ledger_commit_eq`, the value of a commit being
 `written l`. For shaped copies the committed ledger reads as before
 (`readRecord_written`), holds no copy (`atOf_written`) and stands for the same
-state (`stateRepr_written`); a ledger at rest stays as it is (`written_rest`).
+state (`stateRepr_written`). The relation goes over to another object table
+with as many threads (`stateRepr_table`).
 -/
 
 @[expose] public section
@@ -111,18 +112,6 @@ theorem stateRepr_written (hs : StateRepr l t s) : StateRepr (written l) t s whe
   capacity_le := hs.capacity_le
   record_eq i := (readRecord_written hs.shaped i).trans (hs.record_eq i)
   shaped := rest_shaped (atOf_written hs.shaped) _
-
-/-- A ledger without copies, whose totals are those of the last write-back,
-is as its write-back leaves it. -/
-theorem written_rest (h : l.copies.len.val = 0) (hc : l.copies.classes = l.classes)
-    (hu : l.copies.unallocated = l.unallocated) (hr : l.copies.root = l.root) :
-    written l = l := by
-  unfold written
-  rw [h, List.take_zero, List.take_zero]
-  obtain ⟨e, p, c, m, cl, un, ro, re, ⟨cl', un', ro', a, sl, re', len⟩⟩ := l
-  obtain rfl : len = 0#usize := UScalar.eq_of_val_eq h
-  cases hc; cases hu; cases hr
-  rfl
 
 /-- The relation of the ledger on another object table with as many threads. -/
 theorem stateRepr_table {t' : objects.ObjectTable} (hs : StateRepr l t s)

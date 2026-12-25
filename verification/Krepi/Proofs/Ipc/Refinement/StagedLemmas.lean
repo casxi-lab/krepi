@@ -10,12 +10,10 @@ import Krepi.Proofs.Objects.WriteSetLemmas
 
 The functions of the ledger, the waits, the scheduler and `ipc` stage their
 keys one after the other and pass over the results. For `stageEach` of the
-statements: what it adds (`stageEach_entries`, `stageEach_items`), what it
-keeps (`stageEach_wellFormed`, `stageEach_result`), and, in a buffer with room
-for the keys, the keys of the buffer and the room that is left
-(`stageEach_keys`, `room_subset`). For `Staged`: one more staging
-(`stage_next_spec`), the composition (`staged_trans`), and what it means for
-the readers of the capabilities (`kept_of_staged`, `staged_readEntry`,
+statements: what it adds (`stageEach_entries`, `stageEach_items`) and what it
+keeps (`stageEach_wellFormed`, `stageEach_result`). For `Staged`: one more
+staging (`stage_next_spec`), the composition (`staged_trans`), and what it
+means for the readers of the capabilities (`staged_readEntry`,
 `capsRepr_staged`).
 -/
 
@@ -121,78 +119,12 @@ theorem stageEach_again (B : WriteSet) (T : ObjectTable) (k : Key) :
   change stageEach (stageEach (stageEach B T [k]) T [k]) T [k] = _
   rw [h, h]
 
-/-! ## Room
-
-A buffer has room for the keys of `K` and for `n` more when its items, the
-keys of `K` that it lacks, each once, and `n` are at most $W$. -/
-
-section Room
-
-variable {T : ObjectTable} {K : List Key} {n : Nat}
-
-/-- Room for `K` and `n` more is room for `K'` and `m` more, when `K'` has
-besides keys of `K` those of `xs`, which with `m` are at most `n`. -/
-theorem room_subset {B : WriteSet} {K' xs : List Key} {m : Nat}
-    (h : B.entries.length + (K.filter (· ∉ B.keys)).eraseDups.length + n ≤ W)
-    (hs : ∀ k ∈ K', k ∈ K ∨ k ∈ xs) (hm : xs.length + m ≤ n) :
-    B.entries.length + (K'.filter (· ∉ B.keys)).eraseDups.length + m ≤ W := by
-  have hl := eraseDups_length_le (l := K'.filter (· ∉ B.keys))
-    (m := (K.filter (· ∉ B.keys)).eraseDups ++ xs) fun k hk => by
-      obtain ⟨h1, h2⟩ := List.mem_filter.1 hk
-      exact (hs k h1).elim (fun h' => List.mem_append_left _
-        (List.mem_eraseDups.2 (List.mem_filter.2 ⟨h', h2⟩))) (List.mem_append_right _)
-  rw [List.length_append] at hl
-  omega
-
-/-- In a buffer with room for `K`, the stagings of keys of `K` all succeed, and
-leave the room for the rest. -/
-theorem stageEach_keys {ks : List Key} (hs : ∀ k ∈ ks, k ∈ K) : ∀ {B : WriteSet},
-    B.entries.length + (K.filter (· ∉ B.keys)).eraseDups.length + n ≤ W →
-      (∀ k, k ∈ (stageEach B T ks).keys ↔ k ∈ B.keys ∨ k ∈ ks) ∧
-        (stageEach B T ks).entries.length +
-          (K.filter (· ∉ (stageEach B T ks).keys)).eraseDups.length + n ≤ W := by
-  induction ks with
-  | nil => exact fun h => ⟨fun k => ⟨.inl, fun h => h.elim id nofun⟩, h⟩
-  | cons k ks ih =>
-    intro B h
-    replace ih := @ih fun x hx => hs x (List.mem_cons_of_mem _ hx)
-    rw [show k :: ks = [k] ++ ks from rfl, stageEach_append, stageEach_one]
-    by_cases hk : k ∈ B.keys
-    · rw [ite_eq_left (.inl hk)]
-      refine ⟨fun x => ?_, (ih h).2⟩
-      rw [(ih h).1, List.mem_append, List.mem_singleton]
-      exact ⟨Or.imp_right .inr, fun h => h.elim .inl fun h => h.elim (fun e => .inl (e ▸ hk)) .inr⟩
-    · have hl : (⟨B.entries ++ [(k, T.item k)]⟩ : WriteSet).entries.length =
-        B.entries.length + 1 := List.length_append
-      have hm : ∀ x, x ∈ (⟨B.entries ++ [(k, T.item k)]⟩ : WriteSet).keys ↔
-        x ∈ B.keys ∨ x = k := by simp [WriteSet.keys]
-      generalize (⟨B.entries ++ [(k, T.item k)]⟩ : WriteSet) = B' at hl hm ⊢
-      have hc := (List.nodup_cons.2 ⟨fun h' : k ∈ (K.filter (· ∉ B'.keys)).eraseDups => by
-          simpa [hm] using (List.mem_filter.1 (List.mem_eraseDups.1 h')).2,
-        nodup_eraseDups _⟩).length_le_of_subset (l₂ := (K.filter (· ∉ B.keys)).eraseDups)
-          fun x hx => List.mem_eraseDups.2 (List.mem_filter.2 (by
-            rcases List.mem_cons.1 hx with rfl | hx
-            · exact ⟨hs _ List.mem_cons_self, by simpa using hk⟩
-            · obtain ⟨h1, h2⟩ := List.mem_filter.1 (List.mem_eraseDups.1 hx)
-              simp only [hm, decide_eq_true_eq, not_or] at h2
-              exact ⟨h1, by simpa using h2.1⟩))
-      rw [List.length_cons] at hc
-      rw [ite_eq_right (by rintro (h' | h'); exacts [hk h', by omega])]
-      obtain ⟨h1, h2⟩ := ih (B := B') (by omega)
-      refine ⟨fun x => ?_, h2⟩
-      rw [h1, hm, List.mem_append, List.mem_singleton, or_assoc]
-
-end Room
-
 /-! ## The buffer of the code -/
 
 section Staged
 
 variable {t : objects.ObjectTable} {T : ObjectTable} {ws ws₁ ws' : objects.WriteSet}
   {B : WriteSet} {ks ks' : List Key} {key : objects.WriteKey} {k : Key}
-
-/-- No staging. -/
-theorem staged_nil (hB : WriteSetRepr ws B) : Staged ws ws B T [] := ⟨hB, rfl⟩
 
 theorem staged_len_le (hB : WriteSetRepr ws B) (h : Staged ws ws' B T ks) :
     ws.len.val ≤ ws'.len.val := by
@@ -254,13 +186,6 @@ theorem staged_items (hB : WriteSetRepr ws B) (h : Staged ws ws' B T ks) :
   rw [List.map_drop, ← writeSetRepr_entries h.1, he, ← writeSetRepr_len hB,
     List.drop_left] at hx'
   exact (hs _ hx').1
-
-theorem kept_of_staged (hB : WriteSetRepr ws B) (h : Staged ws ws' B T ks) : Kept ws ws' [] := by
-  obtain ⟨xs, hx, -⟩ := staged_items hB h
-  intro i k c hi
-  refine ⟨c, ?_, fun _ => rfl⟩
-  rw [hx, List.getElem?_append_left (List.getElem?_eq_some_iff.1 hi).1]
-  exact hi
 
 /-- Stagings of other keys than those of entries change no entry that a write
 entry reads. -/

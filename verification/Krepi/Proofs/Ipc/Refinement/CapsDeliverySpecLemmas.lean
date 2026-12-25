@@ -103,20 +103,6 @@ theorem reserveKeys (h : SamePlace p q) (h' : SamePlace p' q') :
   (h.eq (fun x => s.reserveKeys x hd p') fun _ _ => rfl).trans
     (h'.eq (s.reserveKeys q hd) fun _ _ => rfl)
 
-theorem close (h : SamePlace p q) : s.close p = s.close q := h.eq s.close fun _ _ => rfl
-
-theorem closeKeys (h : SamePlace p q) : s.closeKeys p = s.closeKeys q :=
-  h.eq s.closeKeys fun _ _ => rfl
-
-theorem deliverCaps {f f' : EntryRef → ObjectRef} (hf : ∀ y, SamePlace (f y) (f' y))
-    (h : SamePlace p q) {slots : UInt64 × UInt64} {t : Option QueuedTransfer} :
-    deliverCaps s f p cr slots g t = deliverCaps s f' q cr slots g t := by
-  unfold Krepi.Spec.Ipc.deliverCaps
-  rw [h.install, h.installKeys]
-  cases t with
-  | none => rfl
-  | some x => simp only [(hf x.source).reserve h, (hf x.source).reserveKeys h]
-
 end SamePlace
 
 /-- An occupied place is that of a live process. -/
