@@ -109,10 +109,11 @@ the registration gives each theorem its Lean name.
 Beside these, the target is to prove the five propositions that the
 statements of the target `ipc` assume of `begin`, `deliver`, `complete`,
 `source_ready` and `Completion::write`, about its own generated definitions
-([unclosed dependencies](#unclosed-dependencies)). They take weaker premises
-than the refinement theorems: neither `State.WellFormed` nor `State.Holds`,
-nor that the copies hold no results. So the refinement theorems do not give
-them all.
+([unclosed dependencies](#unclosed-dependencies)). The first four take
+weaker premises than the refinement theorems: neither `State.WellFormed` nor
+`State.Holds`, nor that the copies hold no results. So the refinement
+theorems do not give them all; the last, that `Completion::write` returns,
+follows from its own.
 
 ### Premises
 
@@ -250,14 +251,15 @@ well-formed, not what it writes. No theorem proves any of the five: this
 target is to prove the same propositions about its own generated
 definitions. The representation of its state is to give three premises of
 those statements as well, of the records of the code: that a thread which
-waits on a notification or on its wait set has no pause; that a wait set
-with an endpoint registered belongs to the live thread that the endpoint is
-bound to (`SetWaiterBound`); and that the wait set of that thread is linked
-in the waiter queues (`WaitSetsLinked`). The statements `BeginAligned`,
-`DeliverAligned`, `CompleteAligned` and `SourceReadyAligned` relate the two
-specifications and not the code, so they give none of them. The entries of
-the dispatch and lifecycle components that compose this page are to rely on
-the refinement of all these functions.
+waits on a notification or on its wait set, or sleeps, has no pause; that
+the bound thread of an endpoint is live while the thread in its slot waits
+on its wait set with that endpoint registered (`SetWaiterBound`); and that
+the wait set of the bound thread of every endpoint is linked in the waiter
+queues (`WaitSetsLinked`). The statements `BeginAligned`, `DeliverAligned`,
+`CompleteAligned` and `SourceReadyAligned` relate the two specifications and
+not the code, so they give none of them. The entries of the dispatch and
+lifecycle components that compose this page are to rely on the refinement of
+all these functions.
 
 **External items.** With the code shapes below the target reaches no
 external item without a model, so its `unconstrained` is to be empty. Of the
