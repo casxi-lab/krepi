@@ -192,7 +192,11 @@ entry reference; `check_depth` makes that of the length of the new path for
 such a reference (`DepthExceeded`); and `check_slot` makes those of the
 target slot, which `install` makes as well (`InvalidSlot`, `SlotOccupied`
 and `GenerationExhausted`). The module `ipc` makes them among the checks of
-a call and of a receive, before its first write.
+a call and of a receive, before its first write. The module `creation`
+(planned) makes that of the target slot at each creation of an object
+([endpoints](../creation/contract.md#endpoints)) and the other two for the
+capabilities that a creator gives to a child
+([initial capabilities](../creation/contract.md#initial-capabilities)).
 
 `in_subtree` takes the entry references of a target and of an entry, and
 gives whether the entry lies in the subtree of a revocation of the target:

@@ -84,23 +84,25 @@ processes only through a capability to its own process with CREATE, and
 every object that it creates is owned by it and charged to it. CREATE on a
 capability to another process is refused with `NotOwnProcess`, and a
 capability without CREATE with `PermissionDenied`; each refusal changes
-nothing. A child holds CREATE only when its creator gives it through the
-mask of its fixed slot, and the creator withdraws it by a revocation of the
-capability from which it was derived. The criterion: a creation through a
-capability to the caller's process with CREATE succeeds and records the
-caller as the owner; one through a capability to another process with CREATE
-and one through a capability without CREATE are refused with their errors
-and change nothing; a child without CREATE cannot create, and a child with
-it creates within its shares until its creator revokes the capability that
-it gave.
+nothing. A child starts with CREATE on its own process exactly when its
+creator sets it in the mask of its fixed slot, and a child that starts
+without it gets it through no operation of release 0.1. The creator
+withdraws it by a revocation of the capability from which it was derived.
+The criterion: a creation through a capability to the caller's process with
+CREATE succeeds and records the caller as the owner; one through a
+capability to another process with CREATE and one through a capability
+without CREATE are refused with their errors and change nothing; a child
+without CREATE cannot create, and a child with it creates within its shares
+until its creator revokes the capability from which that of the child was
+derived.
 
 - **Examples.** None: no feature document covers the component.
 - **Entry points.** `creation::create_endpoint`,
   `creation::create_notification`, `creation::spawn_begin` and
   `creation::spawn_commit` (planned).
 - **Contract.** [Rights](contract.md#rights).
-- **Specification.** None: the component has no specification.
-- **Proof path.** None: the component has no proof path.
+- **Specification.** [CREA-R01](specification.md#crea-r01).
+- **Proof path.** The planned target [`creation`](proof.md#creation).
 - **Evidence.** The frozen vector `endpoints-admission-2` as a host test,
   and the host tests of the errors and of the initial capabilities of the
   [contract](contract.md#testing-obligations), among them the creation
@@ -115,26 +117,30 @@ it gave.
 that the caller names through a capability with CONTROL, also a thread of
 another process, and puts its first capability, with SEND, RECEIVE, GRANT
 and REVOKE, into the slot of the caller's table that the caller names. A
-thread whose process is not alive is refused with `ProcessNotAlive`. The
-creation writes nothing into the bound thread: the endpoint holds back the
-reclamation of neither the thread nor its process, and it is released when
-its last capability is deleted or its owner destroyed. The criterion: a
-creation with a thread capability with CONTROL alone succeeds; one with
-OBSERVE alone and one after the process of the thread has left Alive are
-refused and change nothing; the bound thread and its process are reaped
-while the endpoint lives; and the frozen vectors of endpoints hold.
+thread whose process is not alive is refused with `ProcessNotAlive`, and a
+thread that has been reaped with `StaleReference`, at the lookup of its
+capability. The creation writes nothing into the bound thread: the endpoint
+holds back the reclamation of neither the thread nor its process, and it is
+released when its last capability is deleted or its owner destroyed. The
+criterion: a creation with a thread capability with CONTROL alone succeeds;
+one with OBSERVE alone and one after the process of the thread has left
+Alive are refused and change nothing; the bound thread and its process are
+reaped while the endpoint lives; and the frozen vectors of endpoints hold.
 
 - **Examples.** None: no feature document covers the component.
 - **Entry points.** `creation::create_endpoint` (planned).
 - **Contract.** [Endpoints](contract.md#endpoints) and
   [Capabilities of new objects](contract.md#capabilities-of-new-objects).
-- **Specification.** None: the component has no specification.
-- **Proof path.** None: the component has no proof path.
+- **Specification.** [CREA-R02](specification.md#crea-r02).
+- **Proof path.** The planned target [`creation`](proof.md#creation).
 - **Evidence.** The frozen vectors `endpoints-admission-1`,
   `endpoints-admission-2`, `endpoints-admission-6`, `endpoints-lifetime-1`
-  and `endpoints-lifetime-2` as host tests, with `ipc-admission-7` of the
-  [IPC contract](../../ipc-waits/ipc/contract.md#legacy-test-vectors), and
-  the QEMU test of the creation of an endpoint from EL0 of the
+  and `endpoints-lifetime-2` as host tests, the last, until the
+  specification of the lifecycle component states the reaping, without its
+  cases that need the reaping of P, with the cases of `ipc-admission-7` of
+  the [IPC contract](../../ipc-waits/ipc/contract.md#legacy-test-vectors),
+  which the host tests of the IPC component replay, and the QEMU test of the
+  creation of an endpoint from EL0 of the
   [contract](contract.md#testing-obligations), which shows the creation
   from EL0 that [IPC-R01](../../ipc-waits/ipc/requirements.md#ipc-r01)
   leaves to this component.
@@ -155,30 +161,39 @@ notifications hold.
 - **Entry points.** `creation::create_notification` (planned).
 - **Contract.** [Notifications](contract.md#notifications) and
   [Capabilities of new objects](contract.md#capabilities-of-new-objects).
-- **Specification.** None: the component has no specification.
-- **Proof path.** None: the component has no proof path.
+- **Specification.** [CREA-R03](specification.md#crea-r03).
+- **Proof path.** The planned target [`creation`](proof.md#creation).
 - **Evidence.** The frozen vectors `notifications-admission-1`,
   `notifications-admission-2`, `notifications-admission-6`,
   `notifications-lifetime-1` and `notifications-lifetime-2` as host tests,
-  and the QEMU test of the creation of a notification from EL0 of the
+  the last, until the specification of the lifecycle component states the
+  reaping, without its cases that need the reaping of P, and the QEMU test
+  of the creation of a notification from EL0 of the
   [contract](contract.md#testing-obligations).
 
 ### CREA-R04
 
-**Staged creation of a child.** A child is created by `spawn_begin`, any
-number of `spawn_segment` and at most four `spawn_grant`, and then
-`spawn_commit`, each call with its arguments in registers; `spawn_abort`
-discards what is staged. A process stages at most one creation at a time,
-and what it stages holds no slot, page or ASID. The commit makes every
-check of the staging again, among them the creation right, the slots of
-the creator's table, the shares and the sources of the grants, and creates
-the child and its thread in one write set, admitted and alive. The
-criterion: a second `spawn_begin` with a creation staged is refused with
-`Staged`, and every other call of a child without one with `NotStaged`; a
-commit after the revocation of the creation right, after another creation
-has used the shares, after a slot has been filled and after the revocation
-of the source of a grant is refused with the error of its check and keeps
-the staging; and a commit of the same staging then succeeds.
+**Staged creation of a child.** A child is created by `spawn_begin`, at
+least one accepted `spawn_segment` and at most the `image_segments` of the
+loading part of the capacity record, at most four accepted `spawn_grant`,
+and then `spawn_commit`, each call with its arguments in registers;
+`spawn_abort` discards what is staged. A process stages at most one creation
+at a time, and what it stages holds no slot, page or ASID. The commit makes
+again the checks of the staging whose outcome can have changed: the creation
+right, the slots of the creator's table, the shares and the sources of the
+grants, and creates the child and its thread in one write set, admitted and
+alive. The criterion: a second `spawn_begin` with a creation staged is
+refused with `Staged`, and every other call of a child without one with
+`NotStaged`; a commit is refused with the error of its check and keeps the
+staging while a revocation of the creation right that it names, of the
+source of a grant or of an ancestor of either is pending, after such a
+revocation has deleted either, after another creation has used the shares
+and after one of the two staged slots of the creator's table has been
+filled; and a commit of the same staging succeeds once the cause is gone,
+through another capability with CREATE on the creator's own process when the
+creation right has been deleted, except for a grant whose source has been
+deleted or whose object has been released, for which the creator discards
+the staging and begins again.
 
 - **Examples.** None: no feature document covers the component.
 - **Entry points.** `creation::spawn_begin`, `creation::spawn_segment`,
@@ -186,8 +201,8 @@ the staging; and a commit of the same staging then succeeds.
   `creation::spawn_abort` (planned).
 - **Contract.** [Child processes](contract.md#child-processes) and
   [Rights](contract.md#rights).
-- **Specification.** None: the component has no specification.
-- **Proof path.** None: the component has no proof path.
+- **Specification.** [CREA-R04](specification.md#crea-r04).
+- **Proof path.** The planned target [`creation`](proof.md#creation).
 - **Evidence.** The host tests of staging and of the errors of the
   [contract](contract.md#testing-obligations). No frozen vector covers the
   calls of a child: the prototype's tests of its spawn controller are not
@@ -204,22 +219,23 @@ hold the bytes of the file and zero beyond them, mapped writable; its
 initial stack is zero and writable below the top of the image window,
 with an unmapped guard below it; and its thread starts at the entry, in
 an RX segment, with the initial context. No page of a child is writable
-and executable. The criterion: an image whose segments are refused
-creates no child; after the commit of an image that is accepted, every
-page holds the bytes and the kind of the rules, the stack reads 0, and the
-child runs its entry on QEMU virt.
+and executable. The criterion: a refused segment is no part of the plan, and
+an image of which no segment is accepted creates no child; after the commit
+of an image that is accepted, every page holds the bytes and the kind of the
+rules, the stack reads 0, and the child runs its entry on QEMU virt.
 
 - **Examples.** None: no feature document covers the component.
 - **Entry points.** `creation::spawn_segment`, `creation::spawn_commit`
   and `creation::acknowledge` (planned).
 - **Contract.** [Child processes](contract.md#child-processes).
-- **Specification.** None: the component has no specification.
-- **Proof path.** None: the component has no proof path.
+- **Specification.** [CREA-R05](specification.md#crea-r05).
+- **Proof path.** The planned target [`creation`](proof.md#creation).
 - **Evidence.** The host tests of images of the
-  [contract](contract.md#testing-obligations), one with an image that the
-  loading component refuses and one with an image that it accepts, and its
-  QEMU test of a child that runs its entry and reads its RW data and its
-  stack, with `as-16` of the
+  [contract](contract.md#testing-obligations), one with an image of which
+  the loading component refuses every segment, one with an image of which it
+  refuses one segment and accepts the others, and one with an image that it
+  accepts, and its QEMU test of a child that runs its entry and reads its RW
+  data and its stack, with `as-16` of the
   [address-space contract](../../memory/address-space/contract.md#legacy-test-vectors)
   for the refused layouts. The host tests show the plans and the frames;
   the QEMU test the mappings on QEMU virt.
@@ -246,8 +262,8 @@ information by calls on a granted endpoint.
   `creation::spawn_commit` (planned), with the constants
   `creation::SPAWN_GRANTS`, `PROCESS_SLOT` and `THREAD_SLOT` (planned).
 - **Contract.** [Initial capabilities](contract.md#initial-capabilities).
-- **Specification.** None: the component has no specification.
-- **Proof path.** None: the component has no proof path.
+- **Specification.** [CREA-R06](specification.md#crea-r06).
+- **Proof path.** The planned target [`creation`](proof.md#creation).
 - **Evidence.** The host tests of the initial capabilities of the
   [contract](contract.md#testing-obligations), and its QEMU test of a child
   that calls a granted endpoint for its start information. No frozen vector
@@ -264,12 +280,14 @@ splits to it from what it has left, and is charged its private pages
 within its own share. The thread of a child is admitted with the class,
 the ceiling and the amounts of its commit, from the creator's holdings, at
 the tail of the queue of its class. A creation beyond a limit is refused
-with `QuotaExceeded`, `ImageShare` or `AdmissionRejected`, and one beyond
-the shared capacity with `PoolExhausted`, `Exhausted` or `OutOfPages`, in
-the order of the contract. The criterion: creations at each limit succeed
-and one beyond each is refused; a creation that breaks two limits gets the
-error of the earlier; the limits and usages hold against an independent
-model over a tree of processes; and the frozen vectors of capacity hold.
+with `QuotaExceeded`, `PrivatePages` of the loading component, `ImageShare`
+or `AdmissionRejected`, and one beyond the shared capacity with
+`PoolExhausted`, `Exhausted` or `GenerationExhausted` of the ASIDs, or
+`OutOfPages`, in the order of the contract. The criterion: creations at each
+limit succeed and one beyond each is refused; a creation that breaks two
+limits gets the error of the earlier; the limits and usages hold against an
+independent model over a tree of processes; and the frozen vectors of
+capacity hold.
 
 - **Examples.** None: no feature document covers the component.
 - **Entry points.** `creation::create_endpoint`,
@@ -277,8 +295,8 @@ model over a tree of processes; and the frozen vectors of capacity hold.
   `creation::spawn_commit` (planned).
 - **Contract.** [Quotas and admission](contract.md#quotas-and-admission)
   and [Errors](contract.md#errors).
-- **Specification.** None: the component has no specification.
-- **Proof path.** None: the component has no proof path.
+- **Specification.** [CREA-R07](specification.md#crea-r07).
+- **Proof path.** The planned target [`creation`](proof.md#creation).
 - **Evidence.** The frozen vectors `endpoints-admission-3` and
   `notifications-admission-3` as host tests, with `as-12` of the
   [address-space contract](../../memory/address-space/contract.md#legacy-test-vectors),
@@ -296,22 +314,23 @@ model over a tree of processes; and the frozen vectors of capacity hold.
 first write; a refused creation, a failure of its write phase at a
 fault-injection point of a test build and a refused call of a child leave
 every field of the kernel state as it was, the staging of a child
-included, take no slot, ASID, table or frame and give no plan. A commit
-that has passed its checks cannot fail: its mappings and copies follow its
-write-back and cannot fail. The criterion: for each error of the contract,
-a call that gives it leaves every field compared before and after
-unchanged; for each pair of consecutive checks whose errors differ, a call
-that breaks both gets the error of the earlier; a creation of each kind
-that meets each fault-injection point leaves the state from before it; and
-the frozen vectors of refusals hold.
+included, take no slot, ASID, table or frame and give no plan. Outside such
+a point, a commit that has passed its checks cannot fail: its mappings and
+copies follow its write-back and cannot fail. The criterion: for each error
+of the contract, a call that gives it leaves every field compared before and
+after unchanged; for each pair of consecutive checks whose errors differ and
+that one call can break together, in a state that the kernel reaches or that
+the test builds, a call that breaks both gets the error of the earlier; a
+creation of each kind that meets each fault-injection point leaves the state
+from before it; and the frozen vectors of refusals hold.
 
 - **Examples.** None: no feature document covers the component.
 - **Entry points.** Every row of the
   [entry table](contract.md#entry-points).
 - **Contract.** [Errors](contract.md#errors) and
   [Check and execute](contract.md#check-and-execute).
-- **Specification.** None: the component has no specification.
-- **Proof path.** None: the component has no proof path.
+- **Specification.** [CREA-R08](specification.md#crea-r08).
+- **Proof path.** The planned target [`creation`](proof.md#creation).
 - **Evidence.** The frozen vectors `endpoints-admission-2`,
   `endpoints-admission-3` and `notifications-admission-3` as host tests,
   with `as-12` and `as-16` of the
@@ -323,25 +342,26 @@ the frozen vectors of refusals hold.
 ### CREA-R09
 
 **New objects and their identities.** A new endpoint, notification,
-process or thread takes the lowest free slot of its pool, at the
+process or thread takes the lowest free slot of the ordinary range of its
+pool, and the root's pair that of the control class, at the
 generation of that slot, and a slot whose generation is exhausted is never
 taken again; its first capability goes to the slot of the caller's table
 that the caller names, and the result of a creation is only handles of the
 caller's own table. An endpoint or a notification whose last capability is
-deleted is released, its slot free at the next generation, so its pool
-returns to its counts of before. The criterion: the frozen vectors of slot
-reuse and of exhausted generations hold; a handle of a released object
-goes stale; and three rounds of creating endpoints and notifications and
-deleting their last capabilities leave the counts of the pools and the
-usages as at the start.
+deleted is released: its slot is free at the next generation, so its pool
+returns to its counts of before, or, at the last generation, its slot is
+retired. The criterion: the frozen vectors of slot reuse and of exhausted
+generations hold; a handle of a released object goes stale; and three
+rounds of creating endpoints and notifications and deleting their last
+capabilities leave the counts of the pools and the usages as at the start.
 
 - **Examples.** None: no feature document covers the component.
 - **Entry points.** `creation::create_endpoint`,
   `creation::create_notification` and `creation::spawn_commit` (planned).
 - **Contract.** [Capabilities of new objects](contract.md#capabilities-of-new-objects)
   and [Determinism](contract.md#determinism).
-- **Specification.** None: the component has no specification.
-- **Proof path.** None: the component has no proof path.
+- **Specification.** [CREA-R09](specification.md#crea-r09).
+- **Proof path.** The planned target [`creation`](proof.md#creation).
 - **Evidence.** The frozen vectors `endpoints-admission-3`,
   `endpoints-admission-4`, `notifications-admission-3` and
   `notifications-admission-4` as host tests, and the host test of three
@@ -370,8 +390,8 @@ virt and on the 8 GB Pi 5.
 - **Entry points.** `creation::boot_root` and `creation::acknowledge`
   (planned).
 - **Contract.** [The boot of the root](contract.md#the-boot-of-the-root).
-- **Specification.** None: the component has no specification.
-- **Proof path.** None: the component has no proof path.
+- **Specification.** [CREA-R10](specification.md#crea-r10).
+- **Proof path.** The planned target [`creation`](proof.md#creation).
 - **Evidence.** The host tests of the boot of the root of the
   [contract](contract.md#testing-obligations), with `cx-12` of the
   [context contract](../../boot-platform/context/contract.md#legacy-test-vectors)
