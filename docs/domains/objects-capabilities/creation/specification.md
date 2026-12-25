@@ -143,8 +143,9 @@ state of the upper:
 
 The two are connected in both directions. Each of the four entries that create
 objects changes `Core.caps` by exactly one transaction of the lower layer,
-`createObject` for an endpoint or a notification, `spawnCommit` or `bootRoot`,
-and no other entry changes it; so the state in `Core.caps` of every reachable
+`createObject` for an endpoint or a notification, `spawnCommit` or `bootRoot`
+([Alignment statements](#alignment-statements)), and no other entry changes it;
+so the state in `Core.caps` of every reachable
 state of the upper layer is reachable in the lower one (`ReachableHolds`), and
 whatever is stated of the reachable states of the lower layer holds of it. And
 the statements about the entries take the invariants of the lower layer as
@@ -624,8 +625,8 @@ the slot $s$.
 and
 [`AlignIpc.lean`](../../../../verification/Krepi/SpecProperties/Creation/AlignIpc.lean):
 the transactions projected to the composed layer of the [objects
-specification](../objects/specification.md#kernel) and to that of the
-[budget-ledger
+specification](../objects/specification.md#kernel), to the [layer of the first
+capabilities](#firstcaps) and to the composed layer of the [budget-ledger
 specification](../../scheduling/budget-ledger/specification.md#composed), which
 are fields of the state, and one local abstraction aligned with the [IPC
 specification](../../ipc-waits/ipc/specification.md). Each statement is about a
@@ -633,13 +634,20 @@ call that succeeds, on a state that keeps the invariants unless it says
 otherwise.
 
 - `CreateEndpointProjects` and `CreateNotificationProjects`: the creation is
-  one step `create` of the kind by its caller, in the ordinary class.
+  one step `create` of the kind by its caller, in the ordinary class. With the
+  tables and the counts it is the step of the layer of the first capabilities
+  that fills the slot of the call.
 - `SpawnCommitProjects`: the commit is one step `spawn` by the creator, with
   the staged shares, the private pages of the image and the number of the
   initial capabilities, one for each mask that is not 0 and one for each grant.
+  With the tables and the counts it is the commit of the layer of the first
+  capabilities, with the slots, the masks, the shares, the private pages and
+  the grants that are staged.
 - `BootRootProjects`: the boot is one step `bootRoot` with the limits of
   committed pages and of private pages, the private pages of the plan of the
-  root, which are within that limit, and 2 capabilities.
+  root, which are within that limit, and 2 capabilities. With the tables and
+  the counts it is the boot of the layer of the first capabilities, with the
+  same three amounts.
 - `OthersProject`: the four staging operations and `acknowledge` leave the
   state of the objects component as it was, on every state: a staged creation
   holds no slot and charges nothing.
@@ -666,7 +674,12 @@ otherwise.
 
 So what the two composed layers state of their reachable states, the
 conservation of limits, usages and holdings among it, holds of the states that
-this component reaches.
+this component reaches. The four steps of the layer of the first capabilities
+give its whole state after a call, with the capability counts of the objects
+and the links between the entries, on every state that keeps the invariants. So
+what its statements of preservation say of such a step holds of the call, also
+on a state that no sequence of the nine entries reaches, such as one after a
+derivation.
 
 ### Specification tests
 
@@ -961,6 +974,7 @@ follows from `ErrorsAsListed` as well, whose tables have none.
 | The quota records of the caller, the child, the root and the kernel domain | `CreationCharged`, `SlotsExact` | `createAndBootUsageFields`, `commitUsageFields` | `QuotasAccepted`, `RootBootsAccepted` | `endpoints-admission-1` and `-3`, `notifications-admission-1` and `-3` |
 | The bound thread of an endpoint | `EndpointAligned`; `WritesWithinKeys` for every other endpoint | `createEndpointOk` | `EndpointsAccepted`, `NoChangeAccepted` | `endpoints-admission-1`, `endpoints-lifetime-2` |
 | The table of a child, and the other entries of every table | `ChildStartsWithGiven` | `masksFilled`, `spawnCommitOk` | `InitialCapabilitiesAccepted`, `InitialCapabilitiesRejected` | None |
+| The capability counts of the objects, and the links between the entries of the tables | `CreateEndpointProjects`, `CreateNotificationProjects`, `SpawnCommitProjects`, `BootRootProjects`; `ChildStartsWithGiven` for the order of the copies of a source | `createEndpointOk`, `createNotificationOk`, `spawnCommitOk`, `bootRootOk` | `NoChangeAccepted`, `InitialCapabilitiesAccepted` | `endpoints-admission-1`, `notifications-admission-1`, for the counts |
 | The links of the children | `ChildStartsWithGiven`, with their order; the statements of `State.ChildrenLinked`; `WritesWithinKeys` for the other entries | `spawnCommitOk` | `NoChangeAccepted` | None |
 | The state of a new process, and whether its thread is ready | `ChildStartsWithGiven`, `CreationCharged` for the root; `WritesWithinKeys` for every other process and thread | `spawnCommitOk`, `bootRootOk` | `NoChangeAccepted`, `RootBootsAccepted` | None |
 | The process of a new thread | The statements of `State.ThreadsPaired`; `ChildStartsWithGiven`; `WritesWithinKeys` for every other thread | `spawnCommitOk`, `bootRootOk` | `NoChangeAccepted` | None |
@@ -1006,7 +1020,7 @@ The sections of the contract:
 | Image authority, W^X, Code, The child at its result | `imagePlan`; the accesses that `pagePlans` gives, with `PlansInOrder`; `ChildStartsWithGiven`. The maintenance of the caches is not in the specification |
 | [Initial capabilities](contract.md#initial-capabilities) | `State.spawnGrantChecks`, `Spawn.initial`, `give`; `ChildStartsWithGiven`. The start information is a convention of EL0 |
 | [Quotas and admission](contract.md#quotas-and-admission) | `Core.checkItem`, `Core.checkShares`, `Core.checkClasses`, `Core.checkAmounts`; `occupyObject`, `occupyPair`, `occupyRoot`; `CreationCharged`, `SlotsExact`, `SlotLimits`, `ReachableChargeCovered` and the statements of the alignment |
-| [Capabilities of new objects](contract.md#capabilities-of-new-objects) | `FirstCaps.createObject`, `FirstCaps.spawnCommit`; `Core.handleAt`; `CreationCharged` with `FirstCapability`, `PlansInOrder` with `HandleTo`; `WritesWithinKeys` for the absence of a count or a pin in the bound thread |
+| [Capabilities of new objects](contract.md#capabilities-of-new-objects) | `FirstCaps.createObject`, `FirstCaps.spawnCommit`; `Core.handleAt`; `CreationCharged` with `FirstCapability`, `PlansInOrder` with `HandleTo`; the four projections to the layer of the first capabilities for the counts; `WritesWithinKeys` for the absence of a count or a pin in the bound thread |
 | [The boot of the root](contract.md#the-boot-of-the-root) | `State.bootRootChecks`, `Core.makeRoot`, `State.bootRoot`, `RootPlan`, `RootMapping`, `RootPlan.plans`, `ROOT_STACK_TOP`; `BootRootProjects`, `BootRootProjectsLedger`, `CreationCharged`, `PlansInOrder`. What the boot wiring does between two plans, steps 4 and 6, is not in the specification |
 | [Errors](contract.md#errors) | `Error`, `Error.name`, `Error.place`, `Error.first`, `both`; `ErrorsAsListed`, `RefusalChangesNothing`; the table below. The prototype's names have no definition |
 | [Check and execute](contract.md#check-and-execute) | `Key`, `Core.createKeys`, `State.commitKeys` with `Core.grantKeys`, `State.bootKeys`, `Core.SameOutside`, `State.SameOutside`; `WritesWithinKeys`, `RefusalChangesNothing` |
