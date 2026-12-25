@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "hash": "bf7f561946db3ec8888abcd02bb4651300df207f",
+  "hash": "b5071bd565b80a7b848cc387fbb3c443123f80ab",
   "statements": [
     {
       "name": "Krepi.SpecProperties.Fdt.CheckFdtWellFormed",
@@ -5479,6 +5479,72 @@
       "theorem": "Krepi.Proofs.Ipc.Stp.noChangeRejected",
       "module": "Krepi.Proofs.Ipc.Stp",
       "state": "proved"
+    },
+    {
+      "name": "Krepi.Statements.Ipc.LedgerChargeIf",
+      "theorem": "Krepi.Proofs.Ipc.Refinement.Ledger.ledgerChargeIf",
+      "module": "Krepi.Proofs.Ipc.Refinement.Ledger",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.Statements.Ipc.LedgerAvailable",
+      "theorem": "Krepi.Proofs.Ipc.Refinement.Ledger.ledgerAvailable",
+      "module": "Krepi.Proofs.Ipc.Refinement.Ledger",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.Statements.Ipc.InitEndpoint",
+      "theorem": "Krepi.Proofs.Ipc.Refinement.Endpoints.initEndpoint",
+      "module": "Krepi.Proofs.Ipc.Refinement.Endpoints",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.Statements.Ipc.CheckReceiver",
+      "theorem": "Krepi.Proofs.Ipc.Refinement.Endpoints.checkReceiver",
+      "module": "Krepi.Proofs.Ipc.Refinement.Endpoints",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.Statements.Ipc.HasCall",
+      "theorem": "Krepi.Proofs.Ipc.Refinement.Endpoints.hasCall",
+      "module": "Krepi.Proofs.Ipc.Refinement.Endpoints",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.Statements.Ipc.Call",
+      "theorem": "Krepi.Proofs.Ipc.Refinement.Call.call",
+      "module": "Krepi.Proofs.Ipc.Refinement.Call",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.Statements.Ipc.Receive",
+      "theorem": "Krepi.Proofs.Ipc.Refinement.Receive.receive",
+      "module": "Krepi.Proofs.Ipc.Refinement.Receive",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.Statements.Ipc.Reply",
+      "theorem": "Krepi.Proofs.Ipc.Refinement.Ends.reply",
+      "module": "Krepi.Proofs.Ipc.Refinement.Ends",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.Statements.Ipc.Settle",
+      "theorem": "Krepi.Proofs.Ipc.Refinement.Ends.settle",
+      "module": "Krepi.Proofs.Ipc.Refinement.Ends",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.Statements.Ipc.ReplyDeleted",
+      "theorem": "Krepi.Proofs.Ipc.Refinement.Ends.replyDeleted",
+      "module": "Krepi.Proofs.Ipc.Refinement.Ends",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.Statements.Ipc.DrainStep",
+      "theorem": "Krepi.Proofs.Ipc.Refinement.Ends.drainStep",
+      "module": "Krepi.Proofs.Ipc.Refinement.Ends",
+      "state": "planned"
     },
     {
       "name": "Krepi.SpecProperties.Waits.BootWellFormed",

@@ -791,7 +791,7 @@ below.
 | The read entries give no state, so that they change nothing holds by their types and needs no statement | [Entry points](contract.md#entry-points) | "Read entry" |
 | A process has one thread, and the threads are told apart by the process slot of their owners (`State.OwnersDistinct`), since a lookup reads the table of a process slot. The owner of a thread slot is read as the process of the thread itself, which departs from the objects and creation contracts, whose owner of a thread is the creator of its process; the alignment is left to the creation and lifecycle specifications ([invariants](#invariants)) | [Replies](contract.md#replies) | The requirements' [scope](requirements.md#scope): "A process has one thread" |
 | The per-thread fields of a reply record are covered, while the thread waits, by the token of the endpoint of its wait, and `serving` by the token of the thread slot of the server | [State fields](contract.md#state-fields) | The rows of the reply record and of the endpoint fields |
-| The [feature document](../../../features/kernel/ipc.md) covers the component and came after the statements, so they and their theorems name no feature ID | [Requirements](requirements.md) | `features: krepi.kernel.ipc` |
+| The feature document `krepi.kernel.ipc` covers the component, and the statements name it | [Requirements](requirements.md) | The key `features` of the page |
 
 ### Vector notation
 
