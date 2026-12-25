@@ -38,7 +38,9 @@ name with it and refuses a name that maps to no function of the inventory
 or to a key that is also that of a derived method, `is_cut`, which tells
 whether a cut point cuts a function, and the record of what the check
 found. The phase of the gate that extracts a target, in
-`xtask/src/formal/run.rs`, calls the check for each selected formal target.
+`xtask/src/formal/run.rs`, calls the check for each selected formal target
+and for each selected planned one that has entries in `proves` and is
+extracted completely.
 
 ## Changes
 

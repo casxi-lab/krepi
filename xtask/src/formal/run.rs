@@ -121,6 +121,31 @@ fn relative(base: &Path, path: &Path) -> String {
     }
 }
 
+/// `text` with each path in the checkout, which each of `roots` names,
+/// relative to it; any other path, such as one in a directory whose name only
+/// starts with that of the checkout, stays as it is.
+fn relative_paths(roots: &[String], text: &str) -> String {
+    // Whether a character next to a root belongs to the same path.
+    let part = |c: char| !c.is_whitespace() && !"\"'`()[]{}<>,;:=".contains(c);
+    roots.iter().fold(text.to_string(), |text, root| {
+        let mut pieces = text.split(root.as_str());
+        let mut written = pieces.next().unwrap_or_default().to_string();
+        for piece in pieces {
+            let below = piece.trim_start_matches('/');
+            let longer = below == piece && piece.starts_with(part);
+            let parts = if written.ends_with(part) || longer {
+                [root.as_str(), piece]
+            } else if below.starts_with(part) {
+                ["", below]
+            } else {
+                [".", below]
+            };
+            written.extend(parts);
+        }
+        written
+    })
+}
+
 /// What a run takes from its caller: `host` as [`host`] finds it, `uid`,
 /// the effective user, and `var` for the variables of the process environment.
 pub(crate) struct Context<'a> {
@@ -694,6 +719,15 @@ pub(crate) fn execute(
     mutants::seconds(&mut receipt);
     receipt.resources.largest_process_max_rss = process::largest_child_rss();
     receipt.resources.cgroup_memory_peak = process::cgroup_memory_peak();
+    // Some messages name a path by the resolved root.
+    let resolved = fs::canonicalize(context.root).unwrap_or(context.root.to_path_buf());
+    let roots = [context.root, resolved.as_path()].map(|root| root.display().to_string());
+    let failures = receipt.failures.iter_mut().map(|f| &mut f.message);
+    let units = (receipt.units.values_mut()).filter_map(|unit| unit.reason.as_mut());
+    let commands = (receipt.commands.iter_mut()).filter_map(|c| c.reason.as_mut());
+    for text in failures.chain(units).chain(commands) {
+        *text = relative_paths(&roots, text);
+    }
     conclude(&mut receipt, !targets.is_empty() && context.shard.is_none());
     receipt.seconds = receipt::seconds(start.elapsed());
     (receipt, draft)
@@ -1272,10 +1306,11 @@ pub(super) fn waive(
 /// Extracts `target`, installs what the tools generated in its stage and
 /// type-checks the generated definitions with warnings as errors, as
 /// commands of its unit when the run selects it, `chosen`, and of `base`
-/// otherwise; checks the registration of a selected formal target,
-/// concludes a selected planned one and records it. A target that registers
-/// more mutants than a target may, `registered` in all its parts, is not run
-/// and is `BUDGET`.
+/// otherwise; checks the registration of a selected formal target, and of a
+/// selected planned one that has entries in `proves` and is extracted
+/// completely, concludes a selected planned one and records it. A target
+/// that registers more mutants than a target may, `registered` in all its
+/// parts, is not run and is `BUDGET`.
 fn extract_target(
     gate: &mut Gate,
     target: &Target,
@@ -1335,7 +1370,10 @@ fn extract_target(
                 record.problems.push(why);
             }
         }
-        if chosen && target.state == State::Formal {
+        // Against an incomplete translation, each entry of a planned target
+        // would be a problem of its own beside the one that says so.
+        let filled = extraction.complete && !target.proves.is_empty();
+        if chosen && (target.state == State::Formal || filled) {
             let none = (Inventory::default(), BTreeSet::new());
             let (inventory, unread) = gate.inventory.as_ref().unwrap_or(&none);
             let found = classify::classify(target, &extraction, layout.kernel, inventory).0;
@@ -2022,6 +2060,67 @@ pub(crate) mod tests {
     }
 
     #[test]
+    fn a_file_that_cannot_be_read_is_named_by_its_path_in_the_checkout() {
+        let fixture = Fixture::new("absent-file");
+        let script = format!("test -d '{}'", fixture.root().display());
+        let phases = vec![phase("base", LONG, &["u1", "u2"], |run| {
+            let absent = run.source().join("absent");
+            shell_reading(run, "u1", &script, |_| base::read(&absent).map(drop));
+            run.conclude("u1", (Status::Verified, None));
+            // The phase stops at the same file, named by the resolved root.
+            let source = fs::canonicalize(run.source()).map_err(|error| error.to_string())?;
+            base::read(&source.join("absent")).map(drop)
+        })];
+        let done = gate(&fixture, &[], phases);
+        let absent = relative(fixture.root(), &done.run.source().join("absent"));
+        let problem = format!("{absent}: No such file or directory (os error 2)");
+        let unread = format!("base-build: {problem}");
+        let stopped = format!("the phase base stopped: {problem}");
+        assert_eq!(done.failures(), [stopped.as_str()]);
+        assert_eq!(done.stderr, format!("TOOL_FAILURE: {stopped}\n"));
+        let failed = (Status::ToolFailure, Some(unread.as_str()));
+        assert_eq!(fixture::status(&done, "u1"), failed);
+        let not_run = (Status::NotRun, Some(stopped.as_str()));
+        assert_eq!(fixture::status(&done, "u2"), not_run);
+        let command = fixture::commands(&done, "u1")[0];
+        assert_eq!(command.reason, Some(unread));
+        // The command line stays as it ran, and so does the conclusion.
+        assert_eq!(command.argv, ["/bin/sh", "-c", script.as_str()]);
+        let receipt = done.written();
+        assert_eq!(receipt, done.receipt);
+        assert_eq!(receipt.status, Status::ToolFailure);
+        assert!(!receipt.complete);
+        assert_eq!(done.code, ExitCode::FAILURE);
+    }
+
+    #[test]
+    fn only_a_path_in_the_checkout_is_written_relative_to_it() {
+        let roots = ["/r/krepi", "/private/r/krepi"].map(String::from);
+        for (text, written) in [
+            ("/r/krepi/a/b: absent", "a/b: absent"),
+            ("cannot list /r/krepi: denied", "cannot list .: denied"),
+            ("in /r/krepi/, in /r/krepi//a", "in ., in a"),
+            ("--dir=/r/krepi/a '/r/krepi'", "--dir=a '.'"),
+            ("[/r/krepi] (/r/krepi/a)", "[.] (a)"),
+            (
+                r#"(2): ["/private/r/krepi/a", "/r/krepi-2/a"]"#,
+                r#"(2): ["a", "/r/krepi-2/a"]"#,
+            ),
+        ] {
+            assert_eq!(relative_paths(&roots, text), written);
+        }
+        for text in [
+            "/r/krepi-2/a: absent",
+            "cannot list /r/krepi.old",
+            "/mnt/r/krepi/a: absent",
+            "user 0 can write /opt/krepi-formal",
+            "a/r/krepi is not in the snapshot",
+        ] {
+            assert_eq!(relative_paths(&roots, text), text);
+        }
+    }
+
+    #[test]
     fn a_unit_without_a_conclusion_fails_the_run() {
         let fixture = Fixture::new("missing");
         let phases = vec![phase("checks", LONG, &["u1", "u2"], |run| {
@@ -2101,6 +2200,28 @@ pub(crate) mod tests {
             &format!("{{\"schema\": 3, \"specifications\": [], \"targets\": {targets}}}\n"),
         );
         fixture.commit_all();
+    }
+
+    /// Writes the function `f` in the kernel crate of `fixture` and makes the
+    /// tools translate it for the target `name`, whose module has the name of
+    /// the target in upper case. The caller commits the crate.
+    pub(crate) fn translate_f(fixture: &Fixture, name: &str) {
+        let source = "#![no_std]\npub fn f() -> u32 {\n    1\n}\n";
+        fixture.write("kernel/src/lib.rs", source);
+        let (shape, module) = (format!("artifacts/shapes/{name}"), name.to_uppercase());
+        let from = fixture.root().join(&shape).display().to_string();
+        fixture.write(&format!("artifacts/shapes/KrepiGen.{module}.from"), &from);
+        let translation = serde_json::json!({"types": [], "functions": [
+            {"rust_name": "krepi_kernel::f", "lean_name": format!("KrepiGen.{module}.f"),
+             "lean_file": format!("KrepiGen/{module}/Funs.lean"), "is_local": true,
+             "is_opaque": false, "source": {"file": "src/lib.rs"}}]});
+        fixture.write(
+            &format!("{shape}/translation.json"),
+            &translation.to_string(),
+        );
+        for file in ["Types", "Funs"] {
+            fixture.write(&format!("{shape}/KrepiGen/{module}/{file}.lean"), "");
+        }
     }
 
     /// A phase that concludes its unit `base` as verified.
@@ -3186,10 +3307,7 @@ pub(crate) mod tests {
             part: None,
         };
         let done = mutants_run(&fixture, &source);
-        let none = format!(
-            "{} has 0 qualification receipts",
-            fixture.root().join(QUALIFIED).display()
-        );
+        let none = format!("{QUALIFIED} has 0 qualification receipts");
         assert!(ran_no_mutant(&done, &none), "{:?}", done.failures());
         assert!(fixture::commands(&done, "mutants/t").is_empty());
         let record = mutants::Record::default();
@@ -3572,6 +3690,41 @@ pub(crate) mod tests {
         assert!(fixture::commands(&done, "base").is_empty());
         assert_eq!(done.receipt.budgets.gate_seconds, 300 + 1_800);
         assert_eq!(done.receipt.phases["extraction"].budget_seconds, 1_800);
+    }
+
+    #[test]
+    fn a_planned_target_with_a_wrong_registration_is_rejected() {
+        // The planned target `p` proves a function that the translation of
+        // the fixture, which has none, does not hold.
+        let key = "kernel/src/lib.rs#f";
+        let mut targets: serde_json::Value =
+            serde_json::from_str(&two_targets(1_800, 1)).expect("JSON");
+        targets[1]["proves"] = serde_json::json!([key]);
+        let fixture = with_targets("planned-registration", &targets.to_string());
+        let run = || {
+            let done = named_run(&fixture, &["p"]);
+            let status = done.receipt.units["target/p"].status;
+            (status, done.receipt.proof_targets["p"].problems.clone())
+        };
+        let problem = format!("p: proved function {key} is not translated by this extraction");
+        assert_eq!(run(), (Status::Rejected, vec![problem]));
+        // An incomplete extraction is the only problem.
+        let status = "artifacts/shapes/KrepiGen.P.status";
+        fixture.write(status, "1\n");
+        let incomplete = "the extraction is not complete".to_string();
+        assert_eq!(run(), (Status::Rejected, vec![incomplete]));
+        fs::remove_file(fixture.root().join(status)).expect("remove");
+        // Without an entry in `proves`, the registration is not checked.
+        targets[1]["unclosed"] = targets[1]["proves"].take();
+        targets[1]["proves"] = serde_json::json!([]);
+        register(&fixture, &targets.to_string());
+        assert_eq!(run(), (Status::Scoped, Vec::new()));
+        // A right registration passes once the function is translated.
+        translate_f(&fixture, "p");
+        targets[1]["proves"] = targets[1]["unclosed"].take();
+        targets[1]["unclosed"] = serde_json::json!([]);
+        register(&fixture, &targets.to_string());
+        assert_eq!(run(), (Status::Scoped, Vec::new()));
     }
 
     #[test]
@@ -4507,7 +4660,6 @@ pub(crate) mod tests {
     #[test]
     fn cargo_configuration_outside_the_snapshot_fails_the_run() {
         let fixture = Fixture::new("cargo-config");
-        let root = fs::canonicalize(fixture.root()).expect("resolve the fixture");
         let expect_found = |path: &str| {
             let done = gate(&fixture, &[], Vec::new());
             assert_eq!(done.code, ExitCode::FAILURE);
@@ -4516,8 +4668,7 @@ pub(crate) mod tests {
             assert_eq!(
                 done.failures(),
                 [format!(
-                    "Cargo would read {} in the export, which is not in the snapshot",
-                    root.join(path).display()
+                    "Cargo would read {path} in the export, which is not in the snapshot"
                 )]
             );
             assert!(!done.sites().contains(&Site::CargoMetadata));
@@ -4545,14 +4696,13 @@ pub(crate) mod tests {
         fixture.commit_all();
         let done = gate(&fixture, &[], Vec::new());
         assert_eq!(done.receipt.status, Status::ToolFailure);
-        let source = fs::canonicalize(done.run.source()).expect("resolve the export");
-        let found = |directory: &Path| {
-            format!(
-                "Cargo would read {} in the export, which is not in the snapshot",
-                directory.join(".cargo/config.toml").display()
-            )
+        let source = relative(fixture.root(), &done.run.source());
+        let found = |path: &str| {
+            format!("Cargo would read {path} in the export, which is not in the snapshot")
         };
-        assert_eq!(done.failures(), [found(&source), found(&root)]);
+        let config = ".cargo/config.toml";
+        let exported = found(&format!("{source}/{config}"));
+        assert_eq!(done.failures(), [exported, found(config)]);
         assert!(!done.sites().contains(&Site::CargoMetadata));
     }
 
@@ -5377,7 +5527,7 @@ pub(crate) mod tests {
         assert_eq!(receipt.status, Status::ToolFailure);
         assert!(!receipt.complete);
         assert_eq!(done.failures().len(), 1, "{:?}", done.failures());
-        let start = format!("cannot remove {}: ", work.display());
+        let start = format!("cannot remove {}: ", relative(fixture.root(), &work));
         assert!(
             done.has_failure(Status::ToolFailure, &start),
             "{:?}",
@@ -5415,12 +5565,7 @@ pub(crate) mod tests {
         let done = gate(&fixture, &[], target_run(&fixture, &[]));
         assert_eq!(done.written().status, Status::ToolFailure);
         assert!(!done.receipt.complete);
-        let packages = fixture
-            .root()
-            .join("artifacts/formal/tools/backend/.lake/packages");
-        let changed = [fs::canonicalize(packages)
-            .expect("the packages")
-            .join("README")];
+        let changed = ["artifacts/formal/tools/backend/.lake/packages/README"];
         assert_eq!(
             done.failures(),
             [format!(
@@ -5598,10 +5743,10 @@ pub(crate) mod tests {
     #[test]
     fn a_run_as_root_or_as_the_owner_of_the_installation_fails_the_run() {
         let fixture = Fixture::new("owner");
-        let prefix = fixture.root().join("artifacts/formal/tools");
+        let prefix = "artifacts/formal/tools";
         for uid in [0, process::effective_uid()] {
             let done = on_the_ci_host(&fixture, uid, &[]);
-            let failure = format!("image: user {uid} can write {}", prefix.display());
+            let failure = format!("image: user {uid} can write {prefix}");
             stopped_by_the_image(&done, &failure);
             let image = done.receipt.image.as_ref().expect("the image is recorded");
             assert_eq!((image.uid, image.writable), (uid, Some(true)));
@@ -5620,7 +5765,7 @@ pub(crate) mod tests {
         for mode in [0o775, 0o757] {
             fixture.chmod("artifacts/formal/tools", mode);
             let done = on_the_ci_host(&fixture, other_uid(), &[]);
-            let failure = format!("image: user {} can write {}", other_uid(), prefix.display());
+            let failure = format!("image: user {} can write {prefix}", other_uid());
             stopped_by_the_image(&done, &failure);
         }
     }

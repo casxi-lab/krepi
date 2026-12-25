@@ -395,23 +395,44 @@ pub fn homes(tree: &Tree, layout: &Layout) -> Homes {
     files.map(|file| (module(&file), home(&file))).collect()
 }
 
-/// The problems of the premises of `targets` in the hand-written modules of
-/// `homes` ([`premises::problems`]), which read the statement registry only
-/// when a target has a premise.
-fn premises(tree: &Tree, layout: &Layout, homes: &Homes, targets: &[Target]) -> Vec<String> {
-    if targets.iter().all(|target| target.premises.is_empty()) {
+/// The hand-written `modules` that hold no planned statement of `statements`
+/// and reach the module of one through their imports, each with a shortest
+/// path: the base round builds them with `--wfail`, and so refuses the
+/// `sorry` of the planned module.
+fn planned_imports(modules: &premises::Modules, statements: &[guard::Statement]) -> Vec<String> {
+    let planned = (statements.iter()).filter(|s| s.state == guard::State::Planned);
+    let planned = BTreeSet::from_iter(planned.map(|s| s.module.as_str()));
+    if planned.is_empty() {
         return Vec::new();
     }
-    let path = layout.statements;
-    let text = tree.text(path).ok_or(format!("{path} is not tracked"));
-    let statements = text.and_then(|text| guard::load_statements(text, layout));
-    let file = |module: &String| format!("{}/{}", layout.project, lean::module_file(module));
-    let text = |module: &String| Some((module.clone(), tree.text(&file(module))?.to_string()));
-    let modules = homes.keys().filter_map(text).collect();
-    match statements {
-        Ok(file) => premises::problems(layout, &modules, targets, &file.statements),
-        Err(problem) => vec![problem],
+    let others = modules
+        .iter()
+        .filter(|(m, _)| !planned.contains(m.as_str()));
+    let imports = |text: &str| guard::header_imports(&lean::tokens(text)).1;
+    let others = Vec::from_iter(others.map(|(m, text)| (m.as_str(), imports(text))));
+    // The import by which each module reaches a planned one. Each pass adds
+    // the modules that are one import further away, until none is added.
+    let mut next: BTreeMap<&str, &str> = BTreeMap::new();
+    loop {
+        let reaches = |m: &&str| planned.contains(m) || next.contains_key(m);
+        let new = others
+            .iter()
+            .filter(|(module, _)| !next.contains_key(module));
+        let new = new.filter_map(|(module, imports)| {
+            Some((*module, imports.iter().map(String::as_str).find(reaches)?))
+        });
+        let new = Vec::from_iter(new);
+        if new.is_empty() {
+            break;
+        }
+        next.extend(new);
     }
+    let path = |module: &&str| {
+        let path = std::iter::successors(Some(*module), |module| next.get(module).copied());
+        let path = Vec::from_iter(path).join(" imports ");
+        format!("{path}, the module of a planned statement")
+    };
+    next.keys().map(path).collect()
 }
 
 /// Checks the tracked files of `tree` with the `roots` of the kernel targets,
@@ -432,7 +453,22 @@ pub fn check(tree: &Tree, roots: &[(String, bool)], layout: &Layout) -> (String,
     let homes = homes(tree, layout);
     let lanes = text(layout.lanes).map(|t| lanes::check(layout.lanes, t, &homes, &targets));
     problems.extend(lanes.unwrap_or_else(|problem| vec![problem]));
-    problems.extend(premises(tree, layout, &homes, &targets));
+    let mut modules = premises::Modules::new();
+    for module in homes.keys() {
+        let path = format!("{}/{}", layout.project, lean::module_file(module));
+        match tree.text(&path) {
+            Some(text) => modules.extend([(module.clone(), text.to_string())]),
+            None => problems.extend([format!("{path}: not a UTF-8 regular file")]),
+        }
+    }
+    match text(layout.statements).and_then(|t| guard::load_statements(t, layout)) {
+        Ok(file) => {
+            let statements = &file.statements;
+            problems.extend(premises::problems(layout, &modules, &targets, statements));
+            problems.extend(planned_imports(&modules, statements));
+        }
+        Err(problem) => problems.extend([problem]),
+    }
     let axioms = text(layout.axioms).and_then(registry::axiom_rules);
     let axioms = axioms.unwrap_or_else(|problem| vec![problem]);
     problems.extend(
@@ -617,6 +653,8 @@ mod tests {
 
     const NO_PARTS: &str = "{\"schema\": 1, \"parts\": []}\n";
 
+    const NO_STATEMENTS: &str = "{\"schema\": 1, \"hash\": \"0000000000000000000000000000000000000000\", \"statements\": []}\n";
+
     /// The lanes of the fixture: the lane `a` of the component `A`, the
     /// module of its formal targets.
     const LANES: &str =
@@ -706,6 +744,7 @@ let s = "#[derive(Clone)] struct InString;";
             (LAYOUT.models, NO_MODELS),
             (LAYOUT.shards, NO_PARTS),
             (LAYOUT.lanes, LANES),
+            (LAYOUT.statements, NO_STATEMENTS),
         ]);
         tree.insert(
             LAYOUT.axioms,
@@ -1704,13 +1743,78 @@ fn merge(a: &Set, b: &Set) -> Set { a.union(b) }
         assert_eq!(found("x", &registry), Vec::<String>::new());
         let differs = "target q: premise Krepi.Statements.Q.Law: its body is not that of the statement Krepi.Statements.P.Law";
         assert_eq!(found("0", &registry), [differs]);
-        let untracked = "verification/statements.json is not tracked";
-        assert_eq!(found("x", &[]), [untracked]);
         for targets in [planned, own].map(|targets| targets.to_string()) {
             let none = "no other formal target registers the theorem Krepi.Proofs.P.law";
             let none = format!("target q: premise Krepi.Statements.Q.Law: {none}");
             let files = [registry[0], (LAYOUT.registry, targets.as_str())];
             assert_eq!(found("x", &files), [none]);
+        }
+    }
+
+    #[test]
+    fn a_module_that_reaches_the_module_of_a_planned_statement_fails_the_check() {
+        // The problems of the imports in `layout`, with the statements of the
+        // modules `P` and `S` in the states `p` and `s`.
+        let found = |layout: &Layout, p: &str, s: &str| {
+            let statement = |name: &str, state: &str| {
+                let module = format!("Krepi.Proofs.A.{name}");
+                json!({"name": format!("Krepi.Statements.A.{name}"),
+                    "theorem": format!("{module}.t"), "module": module, "state": state})
+            };
+            let statements = json!({"schema": 1, "hash": "0".repeat(40),
+                "statements": [statement("P", p), statement("Q", "proved"), statement("S", s)]});
+            let mut tree = tree(&[(LIB, ""), (layout.statements, &statements.to_string())]);
+            for (name, header) in [
+                ("P", "public import Krepi.Proofs.A.S"),
+                ("Q", "import Krepi.Proofs.A.P"),
+                (
+                    "R",
+                    "public import Krepi.Proofs.A.T\nimport Krepi.Proofs.A.Q",
+                ),
+                ("S", "import Krepi.Proofs.A.P"),
+                (
+                    "T",
+                    "-- import Krepi.Proofs.A.S\n/- import Krepi.Proofs.A.P -/",
+                ),
+            ] {
+                let file = format!("{}/Krepi/Proofs/A/{name}.lean", layout.project);
+                let text = format!("module\n\n{header}\n");
+                tree.insert(&file, repo::Entry::File(text.into_bytes()));
+            }
+            let problems = check(&tree, &roots(&[]), layout).1.into_iter();
+            let short = |problem: String| problem.replace("Krepi.Proofs.A.", "");
+            let found = problems.filter(|problem| problem.contains("planned statement"));
+            Vec::from_iter(found.map(short))
+        };
+        for layout in [Layout::PRODUCTION, Layout::CALIBRATION] {
+            // The planned `P` and `S` may import each other, and `T` has the
+            // imports in comments alone.
+            let planned = [
+                "Q imports P, the module of a planned statement",
+                "R imports Q imports P, the module of a planned statement",
+            ];
+            assert_eq!(found(&layout, "planned", "planned"), planned);
+            let proved = [
+                "P imports S, the module of a planned statement",
+                "Q imports P imports S, the module of a planned statement",
+                "R imports Q imports P imports S, the module of a planned statement",
+            ];
+            assert_eq!(found(&layout, "proved", "planned"), proved);
+            let none = found(&layout, "proved", "proved");
+            assert_eq!(none, Vec::<String>::new());
+        }
+        let untracked = check(&Tree::default(), &roots(&[]), &LAYOUT).1;
+        assert!(untracked.contains("verification/statements.json is not tracked"));
+        // The imports of a module that cannot be read are not known.
+        let path = "verification/Krepi/Proofs/A/P.lean";
+        for entry in [
+            repo::Entry::Symlink("Q.lean".into()),
+            repo::Entry::File(vec![0xff]),
+        ] {
+            let mut tree = tree(&[]);
+            tree.insert(path, entry);
+            let unread = check(&tree, &roots(&[]), &LAYOUT).1;
+            assert!(unread.contains(&format!("{path}: not a UTF-8 regular file")));
         }
     }
 
