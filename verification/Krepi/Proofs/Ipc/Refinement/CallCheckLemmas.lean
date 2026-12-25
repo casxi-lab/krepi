@@ -6,9 +6,6 @@ public import Krepi.Proofs.Ipc.Refinement.PathSpecLemmas
 public import Krepi.Proofs.Ipc.Refinement.WaitStepLemmas
 import Mathlib.Util.CountHeartbeats
 import Krepi.Proofs.BudgetLedger.StateLemmas
-import Krepi.Proofs.Capabilities.CapTableLemmas
-import Krepi.Proofs.Capabilities.CloseLemmas
-import Krepi.Proofs.Ipc.CallFrameLemmas
 import Krepi.Proofs.Ipc.Refinement.CapsDeliverySpecLemmas
 import Krepi.Proofs.Ipc.Refinement.ConclusionLemmas
 import Krepi.Proofs.Ipc.Refinement.WaitCopiesLemmas
@@ -33,8 +30,6 @@ open Krepi.Spec.Objects (WriteSet)
 open Krepi.Statements.Ipc.Caps (foundOf)
 open Krepi.Statements.Ipc.Objects (InPlace refOf tableOf)
 open Krepi.Proofs.BudgetLedger (exc_bind_ok)
-open Krepi.Proofs.Capabilities.CapTableLemmas (cap_bind_ok cap_pure_ok)
-open Krepi.Proofs.Capabilities.CloseLemmas (resolveHandle_ok)
 open Krepi.Proofs.Objects.Refinement (spec_iff)
 open Krepi.Proofs.Ipc.Refinement.CapsLemmas (SamePlace resolve_handleOf tables_lookup_spec)
 open Krepi.Proofs.Ipc.Refinement.CopiesLemmas (waiting_eq)
@@ -90,13 +85,7 @@ private theorem call_endpoint {h : UInt64} {x : Option TransferArg} {f : Found}
   have hf : s.caps.lookupFor p.process h .call = .ok f := by
     unfold State.lookupCall at hl
     cases x <;> dsimp only at hl <;> split at hl <;> cases hl <;> assumption
-  unfold Krepi.Spec.Capabilities.State.lookupFor Krepi.Spec.Capabilities.State.lookup at hf
-  obtain ⟨⟨j, e⟩, h1, h2⟩ := cap_bind_ok.1 hf
-  obtain rfl := cap_pure_ok.1 h2
-  obtain ⟨z, hz⟩ := (resolveHandle_ok h1).2.2.2.2.2.2.2.2.1 rfl
-  rw [Krepi.Proofs.Ipc.CallFrameLemmas.resolveHandle_kind h1 (k := .endpoint) rfl] at hz
-  show isOk (s.caps.objects.resolve e.object .endpoint) = true
-  rw [show s.caps.objects.resolve e.object .endpoint = .ok z from hz]; rfl
+  exact congrArg isOk (lookupFor_resolves hf).1.choose_spec
 
 /-- One more borrow within `V`. -/
 private theorem borrow_nest

@@ -2,9 +2,7 @@ module
 
 public import Krepi.Statements.Ipc.Ends
 import Mathlib.Util.CountHeartbeats
-import Krepi.Proofs.Capabilities.CapTableLemmas
 import Krepi.Proofs.Capabilities.CloseLemmas
-import Krepi.Proofs.Ipc.CallFrameLemmas
 import Krepi.Proofs.Ipc.Refinement.CapsLookupLemmas
 import Krepi.Proofs.Ipc.Refinement.CapsPartLemmas
 import Krepi.Proofs.Ipc.Refinement.CapsRemovalLemmas
@@ -31,7 +29,6 @@ open Krepi.Spec.Objects (ObjectRef)
 open Krepi.Statements Krepi.Statements.Ipc
 open Krepi.Statements.Ipc.Objects (refOf)
 open Krepi.Statements.Ipc.Caps (foundOf)
-open Krepi.Proofs.Capabilities.CapTableLemmas (cap_bind_ok cap_pure_ok)
 open Krepi.Proofs.Capabilities.CloseLemmas (resolveHandle_ok)
 open Krepi.Proofs.Capabilities.Refinement (Credited countAfter releasedAfter credited_emptied
   drop_none)
@@ -189,19 +186,8 @@ theorem drain_step_spec : DrainStep := by
 
 /-! ## `reply` -/
 
-/-- The object of a reply capability that the lookup finds is a live thread. -/
-private theorem reply_live {p : ObjectRef} {hd : UInt64} {f : Found}
-    (hf : s.caps.lookupFor p hd .reply = .ok f) : s.liveThread f.object = true := by
-  unfold Krepi.Spec.Capabilities.State.lookupFor Krepi.Spec.Capabilities.State.lookup at hf
-  obtain ⟨⟨i, e⟩, hz, h⟩ := cap_bind_ok.1 hf
-  obtain rfl := cap_pure_ok.1 h
-  obtain ⟨sl, hs⟩ := (resolveHandle_ok hz).2.2.2.2.2.2.2.2.1 rfl
-  rw [CallFrameLemmas.resolveHandle_kind hz rfl] at hs
-  unfold State.liveThread
-  rw [show s.table.resolve e.object .thread = .ok sl from hs]
-
-/-- The close of such a capability succeeds, and changes of the object table the record of a
-process alone. -/
+/-- The close of a reply capability that the lookup finds succeeds, and changes of the object table
+the record of a process alone. -/
 private theorem close_reply_fwd {a : Krepi.Spec.Capabilities.State} {p : ObjectRef} {hd : UInt64}
     {f : Found} (hw : a.WellFormed) (hl : a.LinksMatch) (hu : a.UsageCovers)
     (hf : a.lookupFor p hd .reply = .ok f) :
@@ -216,12 +202,6 @@ private theorem close_reply_fwd {a : Krepi.Spec.Capabilities.State} {p : ObjectR
       refused := fun q hq => by rw [hk] at hq; cases hq }
   replace hc := credited_emptied hc i e
   exact ⟨_, by rw [Krepi.Spec.Capabilities.State.close, hz]; exact ho.trans (drop_none hc hn), hc⟩
-
-private theorem live_pools (h : PoolsKept s.table s'.table) (r : ObjectRef) :
-    s'.liveThread r = s.liveThread r := by
-  unfold State.liveThread Krepi.Spec.Objects.ObjectTable.resolve
-    Krepi.Spec.Objects.ObjectTable.numberNat
-  simp only [Krepi.Spec.Objects.Kind.pool?, h.1, (h.2 _ (.inl rfl)).2]
 
 theorem reply_spec : Reply := by
   intro hU hC hE hA I c w wc C q l t ws B s replier reply message now p h looked result hs hc hSt
@@ -245,11 +225,14 @@ theorem reply_spec : Reply := by
       ⟨tableKept_refl t, errRel_ofCapability e, rfl, rfl, rfl, rfl, rfl, rfl⟩
   cases hv
   replace hl₀ := hl₀.symm
-  have ha : s.liveThread (refOf g.object) = true := reply_live hl₀
+  have ha : s.liveThread (refOf g.object) = true := by
+    obtain ⟨z, hz⟩ := (lookupFor_resolves hl₀).1
+    unfold State.liveThread; rw [show s.table.resolve (refOf g.object) .thread = .ok z from hz]
   -- the state without the capability has the threads and the endpoints of the state before
   obtain ⟨u, hu, hcr⟩ := close_reply_fwd h1 h2 h3 hl₀
   have hk : PoolsKept s.table ({ s with caps := u } : State).table := PoolsKept.of_credited hcr
   obtain ⟨k1, -, k3, k4, k5, -⟩ := hk.reads
+  have kl := congrFun hk.live
   have he := reply_eq hl₀ hu k1 (wordsOf message) (word64 now)
   obtain ⟨n1, n2⟩ : (foundOf g).object.slot.toNat = g.object.slot.val ∧
     p.thread.slot.toNat = replier.thread.slot.val := ⟨refOf_slot_toNat _, refOf_slot_toNat _⟩
@@ -296,7 +279,7 @@ theorem reply_spec : Reply := by
     (capsKeys (s.caps.closeKeys p.process h)) := .of_caps hp.buffered hc₁ hkp hks
   have p₀ := hp.caps g₁ hc₁.objects_eq hk
   have hW₀ : ({ s with caps := u } : State).CallsWait := fun i hi => hW i (by rw [← k5]; exact hi)
-  have hv₀ := (live_pools hk _).trans hv
+  have hv₀ := (kl _).trans hv
   obtain ⟨hw₀, hn, pr₀, hz₀⟩ := running_ready p₀ hL (fun i hi => hF i (by rw [← k5]; exact hi)) hW₀
     hv₀ hr'
   have hkeys : replyKeys w wc s p h (foundOf g) = deliveredKeys w wc { s with caps := u }
@@ -306,7 +289,7 @@ theorem reply_spec : Reply := by
   obtain ⟨⟨_, c', wc', q', l', t', b, ws'⟩, e2, rfl, hb', hend⟩ := spec_iff.1 (delivered_spec
     (a := g.object) hU hC hE hA p₀ (hP.links hk fun _ => ⟨_, _, rfl⟩)
     (hk.sameLive (fun r => by rw [hSt.objects_eq]; rfl) rfl (.inl rfl)) hN hW₀
-    (fun d hd => (live_pools hk _).trans (hO d hd)) ((live_pools hk _).trans ha) hd hv₀ hw₀ hs₀
+    (fun d hd => (kl _).trans (hO d hd)) ((kl _).trans ha) hd hv₀ hw₀ hs₀
     (fun j hj hc => by
       rw [pr₀, List.mem_singleton] at hj; subst hj; cases hn.symm.trans hc)
     (fun j hj _ => by rw [pr₀, List.mem_singleton] at hj; subst hj; exact hd')
@@ -319,7 +302,7 @@ theorem reply_spec : Reply := by
   obtain ⟨B₂, near, p₂, g₂, hn₂⟩ := hend.parts
   obtain ⟨th, x, -, hth, -, hcp⟩ := hend.completion
   have own : ∀ {j r}, Own { s with caps := u } j r → Own s j r := fun h =>
-    ⟨h.1.trans (congrFun k1 _), (live_pools hk _).symm.trans h.2⟩
+    ⟨h.1.trans (congrFun k1 _), (kl _).symm.trans h.2⟩
   obtain ⟨hrec, hz⟩ := (moved_iff (s := s)).1 fun j =>
     ⟨(hend.moved j).endpoint.imp_right fun h => ⟨h.1.trans (congrFun k3 _),
       (congrFun k4 _).symm.trans h.2⟩, (hend.moved j).reply.imp_right own,

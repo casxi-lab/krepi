@@ -338,8 +338,7 @@ theorem unlink_stands (hE : EndpointsStand F s) (hT : ThreadsStand V s) (hq : Qu
   obtain ⟨h1, h2, h3, -⟩ := endpoint_reads hr
   obtain ⟨p1, p2⟩ := queued_links hT hq hc
   obtain ⟨u1, -, -, -, u5, -⟩ := EndQueuedLemmas.unlink_frame s e.endpoint.slot.val i
-  have hp : PoolsKept s.table (s.unlinkQueue e.endpoint.slot.val i).table := by
-    rw [State.table, State.table, u1]; exact poolsKept_refl _
+  have hp := poolsKept_of_caps u1
   obtain ⟨t1, t2⟩ := hT.unlink hq e.endpoint.slot.val hc
   refine ⟨hE.write hp u5 h1 h2 fun j => ?_, t1, t2,
     fun R hR => hR.links hp fun x => ⟨_, _, SpecLemmas.unlinkQueue_threadAt s _ i x⟩⟩
@@ -357,9 +356,7 @@ theorem push_stands {i : U32} (hE : EndpointsStand F s)
       (s.pushQueue e.endpoint.slot.val i.val) := by
   obtain ⟨h1, h2, h3, -⟩ := endpoint_reads hr
   obtain ⟨u1, -, -, -, u5, -⟩ := CallQueueLemmas.pushQueue_frame s e.endpoint.slot.val i.val
-  have hp : PoolsKept s.table (s.pushQueue e.endpoint.slot.val i.val).table := by
-    rw [State.table, State.table, u1]; exact poolsKept_refl _
-  refine hE.write hp u5 h1 h2 fun j => ?_
+  refine hE.write (poolsKept_of_caps u1) u5 h1 h2 fun j => ?_
   rw [CallQueueLemmas.pushQueue_endpointAt (hE.len ▸ h3), withLast, endpointVal_joined, he]
   by_cases hf : (s.endpointAt e.endpoint.slot.val).first = none
   · simp only [hf, hn.1 hf, Option.isNone_none, ↓reduceIte]

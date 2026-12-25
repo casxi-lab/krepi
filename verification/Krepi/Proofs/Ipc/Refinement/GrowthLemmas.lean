@@ -110,6 +110,10 @@ theorem Staging.held (h : Buffered t ws B) (hL : ∀ k ∈ L, k ∈ B.keys) : St
 theorem Staging.refl (h : Buffered t ws B) : Staging t ws ws B B [] :=
   .held h fun _ hk => absurd hk List.not_mem_nil
 
+theorem Staging.congr (h : Staging t ws ws' B B' L) (hL : ∀ k, k ∈ L ↔ k ∈ L') :
+    Staging t ws ws' B B' L' :=
+  ⟨⟨h.buffered, fun k => by rw [h.keys, hL], h.kept⟩, h.result⟩
+
 /-! ## The staging of one key -/
 
 /-- With room for it, a key is staged. -/

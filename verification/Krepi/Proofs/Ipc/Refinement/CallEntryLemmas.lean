@@ -32,7 +32,7 @@ open Aeneas Aeneas.Std Aeneas.Std.WP Result
 open KrepiGen.Ipc Krepi.Spec.Ipc Krepi.Statements Krepi.Statements.Ipc
 open Krepi.Spec.BudgetLedger (MAX_LOAN_DEPTH)
 open Krepi.Spec.Capabilities (Found)
-open Krepi.Spec.Objects (Kind ObjectRef ObjectTable WriteSet)
+open Krepi.Spec.Objects (ObjectRef WriteSet)
 open Krepi.Statements.Ipc.Caps (Kept foundOf)
 open Krepi.Statements.Ipc.Objects (InPlace refOf)
 open Krepi.Proofs.Ipc.IpcStateLemmas (threadRef_slot)
@@ -112,9 +112,6 @@ private theorem at_once_ok {k j : Nat} {rp : ObjectRef} {sl : UInt64 × UInt64}
   have hP : PoolsKept s.table S.table := by
     unfold State.table; rw [s1]
     exact deliverCaps_pools hD.formed hD.holds hD.objects hD.process hc
-  have hlv : ∀ r, s.liveThread r = true → S.liveThread r = true := fun r h => by
-    unfold State.liveThread ObjectTable.resolve ObjectTable.numberNat at h ⊢
-    simpa only [Kind.pool?, hP.1, (hP.2 _ (.inl rfl)).2] using h
   obtain ⟨p1, p2, p3⟩ := hF.pools
   obtain ⟨s', hb, hc'⟩ := block_ok (S := S) (u := (((S.modifyEndpoint f.object.slot.toNat fun e =>
       { e with receiver := none }).complete j (some res) none).enqueue j).begin k .call f.object
@@ -122,8 +119,8 @@ private theorem at_once_ok {k j : Nat} {rp : ObjectRef} {sl : UInt64 × UInt64}
     (by rw [s2]; exact ⟨p1.trans hP.1, p2.trans (hP.2 _ (.inl rfl)).1,
       fun i => (p3 i).trans ((hP.2 _ (.inl rfl)).2 i)⟩)
     (by rw [s3]; exact hd)
-    ⟨by rw [hP.reads.2.2.2.2.1]; exact ht.1, by rw [hP.reads.1]; exact hlv _ ht.2⟩
-    (fun d h => hlv _ (hO d (s3 ▸ h))) now
+    ⟨by rw [hP.reads.2.2.2.2.1]; exact ht.1, by rw [hP.reads.1, hP.live]; exact ht.2⟩
+    (fun d h => hP.live ▸ hO d (s3 ▸ h)) now
   refine ⟨s', ?_, by unfold State.table at hP ⊢; rw [hc']; exact hP⟩
   unfold State.deliverAtOnce
   dsimp only
@@ -397,8 +394,8 @@ theorem called_direct (hU : Usize64) (hB : WaitsBegin) (hE : WaitsComplete) (hS 
   have hrp := congrArg (fun y => (y.map s.processOf).getD default) hen
   have hvl := (liveAt_of_ref hv).1
   rw [refOf_slot_toNat] at hvl
-  obtain ⟨s', hs, hPk⟩ := at_once_ok ⟨sized_of_parts hC.parts, hC.parts.ledger.pools, hL, hF⟩ hD hk
-    hC.runs hvl hC.owner hrp e3 (foundOf f) (wordsOf m) (word64 dl) (word64 now)
+  obtain ⟨s', hs, hPk⟩ := at_once_ok (loanFacts_of_parts hC.parts hL hF) hD hk hC.runs hvl
+    hC.owner hrp e3 (foundOf f) (wordsOf m) (word64 dl) (word64 now)
   refine ⟨s', hs, fun hRm => ?_⟩
   obtain ⟨c₁, z, ez, rfl, rfl, rfl, e1, r1, n1, n2, zv⟩ := queued_record hC (room_caller hRm) m
   simp only [CallRoom, hk, hfi, hj] at hRm

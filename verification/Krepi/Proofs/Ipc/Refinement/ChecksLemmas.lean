@@ -3,6 +3,9 @@ module
 public import Krepi.Proofs.Ipc.Refinement.CapsLookupLemmas
 public import Krepi.Proofs.Ipc.Refinement.SlotLemmas
 import Mathlib.Util.CountHeartbeats
+import Krepi.Proofs.Capabilities.CapTableLemmas
+import Krepi.Proofs.Capabilities.CloseLemmas
+import Krepi.Proofs.Ipc.CallFrameLemmas
 
 /-!
 # IPC: the checks and the functions on values
@@ -266,6 +269,18 @@ theorem lookupFor_error {s : Capabilities.State} {p : ObjectRef} {h : UInt64}
   cases hh : s.resolveHandle p h (.lookup u.kind (UInt8.ofNat u.right).toNat) with
   | error x => rw [hh, exc_error_bind] at hr; cases hr; exact resolveHandle_error hh
   | ok v => rw [hh, exc_ok_bind] at hr; cases hr
+
+/-- The object that a lookup finds resolves as the kind that the use asks for, and the handle
+resolves. -/
+theorem lookupFor_resolves {s : Capabilities.State} {p : ObjectRef} {h : UInt64}
+    {u : Capabilities.Use} {f : Capabilities.Found} (hf : s.lookupFor p h u = .ok f) :
+    (∃ z, s.objects.resolve f.object (Capabilities.objectKind u.kind) = .ok z) ∧
+      ∃ i e, s.resolveHandle p h (.lookup u.kind (UInt8.ofNat u.right).toNat) = .ok (i, e) := by
+  obtain ⟨⟨i, e⟩, h1, h2⟩ := Krepi.Proofs.Capabilities.CapTableLemmas.cap_bind_ok.1 hf
+  obtain rfl := Krepi.Proofs.Capabilities.CapTableLemmas.cap_pure_ok.1 h2
+  have hz := (Krepi.Proofs.Capabilities.CloseLemmas.resolveHandle_ok h1).2.2.2.2.2.2.2.2.1 rfl
+  rw [Krepi.Proofs.Ipc.CallFrameLemmas.resolveHandle_kind h1 rfl] at hz
+  exact ⟨hz, i, e, h1⟩
 
 /-- On errors of lookups the places of the code order as those of the specification. -/
 private theorem lookups_first {a b : capabilities.CapabilityError}

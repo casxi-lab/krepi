@@ -99,9 +99,6 @@ theorem plain_end (w : waits.Waits) (wc : waits.WaitCopies) (s : State) (i : Nat
 
 /-! ## The steps before the end -/
 
-private theorem pools_of_caps (h : s'.caps = s.caps) : PoolsKept s.table s'.table := by
-  rw [State.table, State.table, h]; exact poolsKept_refl _
-
 /-- A step that writes no ledger. -/
 theorem parts_step (h : Parts I c w wc q l t ws B s) (hs : Staging t ws ws' B B' L)
     (hc : s'.caps = s.caps) (hl : s'.ledger = s.ledger) (hi : IpcHeld c' B'.keys)
@@ -109,7 +106,7 @@ theorem parts_step (h : Parts I c w wc q l t ws B s) (hs : Staging t ws ws' B B'
     (hE : EndpointsStand (rawEndpoint I c') s') (hT : ThreadsStand (viewOf I c' w wc' q') s') :
     Parts I c' w wc' q' l t ws' B' s' :=
   ⟨hs.buffered, by rw [hs.result, h.objects, hc], hi, hw, hr, h.ledgerHeld.mono hs.sub, hE, hT, hd,
-    h.ledger.congr hl (pools_of_caps hc)⟩
+    h.ledger.congr hl (poolsKept_of_caps hc)⟩
 
 /-- The write of the reply record of a live thread, which queues no call. -/
 theorem reply_stands {r : ReplyRecord} (h : ThreadsStand V s)
@@ -201,7 +198,7 @@ theorem complete_ends (hU : Usize64) (hC : WaitsComplete) (hE : SchedulerEnqueue
   refine
     { parts := ⟨B', near ++ near', parts_step h hs' w1 w2 (h.ipcHeld.mono hs'.sub) hw' hr'
         (by rw [hcur]; exact S3 _ h.dispatch)
-        (h.endpoints.congr (pools_of_caps w1) (congrArg List.length w4) fun j => by
+        (h.endpoints.congr (poolsKept_of_caps w1) (congrArg List.length w4) fun j => by
           rw [State.endpointAt, w4]; rfl) (by rw [hV]; exact S1),
         ⟨⟨hs'.buffered, fun k => ?_, (hs.trans hs').kept⟩, (hs.trans hs').result⟩, ?_⟩
       party := S2 _ hP
@@ -298,7 +295,7 @@ theorem reply_ends (hU : Usize64) (hC : WaitsComplete) (hE : SchedulerEnqueue)
     (parts_step (s' := s'.modifyReply x.thread.slot.val fun _ => r) h hs.staging u1 u2 i2 hs.waits
       (h.runHeld.mono hs.staging.sub) (h.dispatch.congr u3 (threadRef_of_table ht))
       (by rw [hF']; exact ⟨hF.le, hF.len, hF.slot⟩) (by unfold viewOf; rw [r1 I]; exact T2))
-    (by rw [hX]; exact P2 _ (hP.links (pools_of_caps u1) hv) hp) hT hN
+    (by rw [hX]; exact P2 _ (hP.links (poolsKept_of_caps u1) hv) hp) hT hN
     (show _ = _ ∧ _ = _ from u2 ▸ ⟨rfl, rfl⟩) hl hk
     (by rw [ha]; exact hq) u1
     (fun j => by

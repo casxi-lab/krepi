@@ -2,11 +2,12 @@ module
 
 public import Krepi.Proofs.Ipc.Refinement.GrowthLemmas
 public import Krepi.Proofs.Ipc.Refinement.LoanSpecLemmas
-public import Krepi.Proofs.Ipc.Refinement.StandsLemmas
+public import Krepi.Proofs.Ipc.Refinement.PartsLemmas
 public import Krepi.Statements.Ipc.Assumptions
 import Mathlib.Util.CountHeartbeats
 import Krepi.Proofs.BudgetLedger.SameTableLemmas
 import Krepi.Proofs.Ipc.Refinement.LedgerEntryLemmas
+import Krepi.Proofs.Objects.PropertiesLemmas
 import Krepi.Proofs.Objects.Refinement.BasicLemmas
 
 /-!
@@ -17,6 +18,7 @@ budget state and `Frame`: the part of the relation, the keys of the copies, and 
 ledger outside its copies (`LedgerStands.step`, `LedgerRest`). `charge`, `lend` and
 `withdraw` are the calls of the code themselves, on the premises of the entries,
 with the states of `LoanSpecLemmas`; `available` and `loan_depth` are its two reads.
+`loanFacts_of_parts` gives the premises of `LoanSpecLemmas` from the relation.
 -/
 
 @[expose] public section
@@ -28,7 +30,7 @@ open Krepi.Spec.BudgetLedger (Composed MAX_LOAN_DEPTH)
 open Krepi.Spec.Objects (Key WriteSet)
 open Krepi.Statements Krepi.Statements.Ipc
 open Krepi.Statements.Ipc.Objects (refOf tableOf)
-open Krepi.Proofs.BudgetLedger (sameTable_length_foldl_set withdrawnRecord)
+open Krepi.Proofs.BudgetLedger (recordAt_setRecord sameTable_length_foldl_set withdrawnRecord)
 open Krepi.Proofs.Objects.Refinement (spec_iff word32_toNat word64_toNat word64_inj)
 open Krepi.Proofs.Ipc.Refinement.SpecLemmas
 
@@ -37,7 +39,9 @@ namespace Krepi.Proofs.Ipc.Refinement.RelationLemmas
 local notation "BState" => Krepi.Spec.BudgetLedger.State
 
 variable {l l' l'' : ledger.Ledger} {t : objects.ObjectTable} {ws ws' : objects.WriteSet}
-  {B B' : WriteSet} {L changed : List Key} {s : State} {now : U64} {r : objects.ObjectRef}
+  {B B' : WriteSet} {L changed : List Key} {s s' : State} {now : U64} {r : objects.ObjectRef}
+  {I : ipc.Ipc} {c : ipc.IpcCopies} {w : waits.Waits} {wc : waits.WaitCopies}
+  {q : scheduler.RunQueues}
 
 /-! ## The ledger outside its copies -/
 
@@ -54,6 +58,36 @@ theorem LedgerRest.frame {q q' : scheduler.RunQueues} (h : LedgerRest l l') (hq 
   unfold LedgerRest at h
   rw [h]
   exact ⟨hq.1, hq.2.1, hq.2.2, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩
+
+/-! ## What the steps read -/
+
+/-- The lengths of the lists of a state, from the relation. -/
+theorem sized_of_parts (h : Parts I c w wc q l t ws B s) : Sized s :=
+  ⟨h.threads.len, h.endpoints.len, h.ledger.loans, h.ledger.repr.length_eq.trans (by
+    show (tableOf t).capacity .thread = s.caps.objects.capacity .thread
+    rw [← h.objects]
+    simp only [Krepi.Spec.Objects.ObjectTable.capacity,
+      (Krepi.Proofs.Objects.props_result_caps B (tableOf t)).1]),
+    (ledger_reads h.ledger.pools).2.2⟩
+
+/-- What the steps on the ledger read, from the relation. -/
+theorem loanFacts_of_parts (h : Parts I c w wc q l t ws B s) (hM : s.ledger.LoansMatch)
+    (hF : s.LoansFollowCalls) : LoanFacts s := ⟨sized_of_parts h, h.ledger.pools, hM, hF⟩
+
+/-- The keys of a charge read the dispatch and the classes of the records, which a loan and a
+withdrawal keep. -/
+theorem chargeItems_congr (hd : s'.dispatch = s.dispatch) (hc : ∀ i,
+    (s'.ledger.state.recordAt i).cls = (s.ledger.state.recordAt i).cls) :
+    chargeItems s' = chargeItems s := by
+  unfold chargeItems; rw [hd]; simp only [hc]
+
+theorem chargeItems_lent {i j : Nat} (hd : s'.dispatch = s.dispatch)
+    (hl : s'.ledger = lentLedger s i j) : chargeItems s' = chargeItems s :=
+  chargeItems_congr hd fun n => by
+    simp only [hl, lentLedger, recordAt_setRecord]
+    split
+    · next h => obtain ⟨rfl, -⟩ := h; rfl
+    · rfl
 
 /-! ## A step on the ledger -/
 

@@ -8,7 +8,6 @@ import Mathlib.Util.CountHeartbeats
 import Krepi.Proofs.Ipc.IpcLedgerLemmas
 import Krepi.Proofs.Ipc.Refinement.ConclusionLemmas
 import Krepi.Proofs.Ipc.Refinement.WithdrawLemmas
-import Krepi.Proofs.Objects.PropertiesLemmas
 
 /-!
 # IPC: the end of a delivered call, and the end of any wait
@@ -26,7 +25,7 @@ open KrepiGen.Ipc
 open Krepi.Spec.Ipc
 open Krepi.Spec.Objects (WriteSet)
 open Krepi.Statements Krepi.Statements.Ipc
-open Krepi.Statements.Ipc.Objects (refOf tableOf)
+open Krepi.Statements.Ipc.Objects (refOf)
 open Krepi.Statements.Ipc.Caps (entryRefOf)
 open Krepi.Proofs.Ipc.EndQueuedLemmas (replyAt_modifyReply)
 open Krepi.Proofs.Ipc.IpcStateLemmas (liveThread_of_table threadAt_modifyThread threadRef_of_table)
@@ -86,16 +85,6 @@ theorem reply_write {K : List Krepi.Spec.Objects.Key} (hF : Few K) (hi : IpcHeld
     split
     · next h => rw [h.1]; exact ⟨rfl, rfl, rfl⟩
     · exact ⟨rfl, rfl, rfl⟩
-
-/-- What the steps on the ledger read, from the relation. -/
-theorem loanFacts_of_parts (h : Parts I c w wc q l t ws B s) (hM : s.ledger.LoansMatch)
-    (hF : s.LoansFollowCalls) : LoanFacts s := by
-  refine ⟨⟨h.threads.len, h.endpoints.len, h.ledger.loans, h.ledger.repr.length_eq.trans ?_,
-    (ledger_reads h.ledger.pools).2.2⟩, h.ledger.pools, hM, hF⟩
-  show (tableOf t).capacity .thread = s.caps.objects.capacity .thread
-  rw [← h.objects]
-  simp only [Krepi.Spec.Objects.ObjectTable.capacity,
-    (Krepi.Proofs.Objects.props_result_caps B (tableOf t)).1]
 
 /-- A thread that runs has no call: its withdrawal is ready, looks for a loan at that thread alone
 and makes no thread ready. -/

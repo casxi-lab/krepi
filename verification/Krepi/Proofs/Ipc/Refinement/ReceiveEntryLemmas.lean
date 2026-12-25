@@ -3,8 +3,6 @@ module
 public import Krepi.Statements.Ipc.Receive
 public import Krepi.Proofs.Ipc.Refinement.TakeLemmas
 import Mathlib.Util.CountHeartbeats
-import Krepi.Proofs.Capabilities.CloseLemmas
-import Krepi.Proofs.Ipc.CallFrameLemmas
 import Krepi.Proofs.Ipc.ReceiveFrameLemmas
 import Krepi.Proofs.Ipc.Refinement.BlockReceiveLemmas
 import Krepi.Proofs.Ipc.Refinement.CapsCountsLemmas
@@ -33,7 +31,7 @@ open KrepiGen.Ipc Krepi.Spec.Ipc Krepi.Statements Krepi.Statements.Ipc
 open Krepi.Spec.Capabilities (Found)
 open Krepi.Statements.Ipc.Caps (foundOf errorOf)
 open Krepi.Statements.Ipc.Objects (InPlace refOf tableOf)
-open Krepi.Proofs.Capabilities.Refinement (Occupied occupied_of_resolve)
+open Krepi.Proofs.Capabilities.Refinement (occupied_of_resolve)
 open Krepi.Proofs.Ipc.ReceiveFrameLemmas (receiveChecks_ok lookup_facts)
 open Krepi.Proofs.Objects.Refinement (spec_iff spec_of_eq word32_toNat word64_toNat)
 open Krepi.Proofs.Ipc.Refinement.CapsLemmas (tables_check_slot_spec tables_lookup_spec
@@ -163,21 +161,6 @@ theorem receive_code_eq {x : CodeState} (he : ShapedPlaces x.c.endpoint_places)
 
 /-! ## The checks -/
 
-/-- The endpoint that a lookup finds is live, and so is the process of the caller. -/
-private theorem lookup_live {p : Party} {h : UInt64} {f : Found} (hE : s.caps.EpochsMatch)
-    (hf : s.caps.lookupFor p.process h .receive = .ok f) :
-    isOk (s.table.resolve f.object .endpoint) = true ∧ Occupied s.caps p.process := by
-  unfold Krepi.Spec.Capabilities.State.lookupFor Krepi.Spec.Capabilities.State.lookup at hf
-  obtain ⟨⟨j, e⟩, h1, h2⟩ := Krepi.Proofs.Capabilities.CapTableLemmas.cap_bind_ok.1 hf
-  rw [Krepi.Proofs.Capabilities.CapTableLemmas.cap_pure_ok] at h2
-  subst h2
-  obtain ⟨sl, hsl⟩ :=
-    (Krepi.Proofs.Capabilities.CloseLemmas.resolveHandle_ok h1).2.2.2.2.2.2.2.2.1 rfl
-  rw [Krepi.Proofs.Ipc.CallFrameLemmas.resolveHandle_kind h1 (k := .endpoint) rfl] at hsl
-  refine ⟨?_, occupied_of_resolve hE h1⟩
-  show isOk (s.caps.objects.resolve e.object .endpoint) = true
-  rw [show s.caps.objects.resolve e.object .endpoint = .ok sl from hsl]; rfl
-
 /-- The two slots of a receive whose checks pass. -/
 private theorem checks_slots {p : Party} {h rs ts : UInt64} {f : Found}
     (hc : s.receiveChecks p h rs ts = .ok f) : rs ≠ ts ∧ ∀ x, x = rs ∨ x = ts →
@@ -204,7 +187,7 @@ private theorem checks_slots {p : Party} {h rs ts : UInt64} {f : Found}
 theorem entryChecks_meets {I : ipc.Ipc} {c : ipc.IpcCopies} {w : waits.Waits}
     {wc : waits.WaitCopies} {q : scheduler.RunQueues} {l : ledger.Ledger}
     {t : objects.ObjectTable} {ws : objects.WriteSet} {B : Krepi.Spec.Objects.WriteSet}
-    (h : Parts I c w wc q l t ws B s) (hE : s.caps.EpochsMatch) {v : ipc.Party}
+    (h : Parts I c w wc q l t ws B s) {v : ipc.Party}
     (hl : s.liveThread (refOf v.thread) = true) {ep rs ts : U64}
     {x y : core.result.Result Unit capabilities.CapabilityError}
     {z : core.result.Result capabilities.Found capabilities.CapabilityError}
@@ -235,7 +218,8 @@ theorem entryChecks_meets {I : ipc.Ipc} {c : ipc.IpcCopies} {w : waits.Waits}
     exact errRel_ofCapability e
   · obtain rfl : foundOf f = f' := hz
     simp only [Except.mapError, exc_ok_bind]
-    obtain ⟨-, he⟩ := h.endpoints.endpointFor (r := f.object) (lookup_live hE hf).1
+    obtain ⟨-, he⟩ := h.endpoints.endpointFor (r := f.object)
+      (congrArg isOk (lookupFor_resolves hf).1.choose_spec)
     have hb : (s.endpointAt (foundOf f).object.slot.toNat).bound =
         refOf (endpointFor I c f.object).bound := by
       rw [show (foundOf f).object.slot.toNat = f.object.slot.val from word32_toNat _, ← he]; rfl
@@ -356,7 +340,7 @@ theorem receive_spec : Receive := by
   obtain ⟨x₂, e2, m2⟩ := spec_iff.1 (tables_check_slot_spec hU hK v.process ts)
   obtain ⟨z, e3, m3⟩ := spec_iff.1 (tables_lookup_spec hU T t s.caps v.process ep .Endpoint
     capabilities.Rights.RECEIVE (stored_of_empty hK))
-  have hM := entryChecks_meets (ep := ep) hP hH.1 hr.1 m1 m2 (by
+  have hM := entryChecks_meets (ep := ep) hP hr.1 m1 m2 (by
     unfold capabilities.Rights.RECEIVE at m3; exact m3)
   have hcode := receive_code_eq (x := ⟨I, c, w, wc, T, q, l, t, ws, a, y⟩) (bounds := bounds)
     (codes := codes) (dl := dl) (sv := sv) (now := now) hP.ipcHeld.endpoints hP.ipcHeld.replies
@@ -369,7 +353,9 @@ theorem receive_spec : Receive := by
       rfl, rfl, rfl⟩
   obtain ⟨hl, -, hs⟩ := receiveChecks_ok hf'
   obtain ⟨hs1, hs2⟩ := checks_slots hf'
-  obtain ⟨hep, hoc⟩ := lookup_live hH.1 hl
+  obtain ⟨⟨_, hep⟩, _, _, hoc⟩ := lookupFor_resolves hl
+  replace hep : isOk (s.table.resolve (refOf f.object) .endpoint) = true := congrArg isOk hep
+  replace hoc := occupied_of_resolve hH.1 hoc
   obtain ⟨-, g1, g2⟩ := lookup_facts hl
   have hv : (partyOf v).thread.slot.toNat = v.thread.slot.val := word32_toNat _
   have ho : (foundOf f).object.slot.toNat = f.object.slot.val := word32_toNat _

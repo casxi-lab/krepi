@@ -13,7 +13,6 @@ import Krepi.Proofs.Ipc.IpcDeliverLemmas
 import Krepi.Proofs.Ipc.Refinement.CapsPlacingLemmas
 import Krepi.Proofs.Ipc.Refinement.CapsTransferLemmas
 import Krepi.Proofs.Ipc.Refinement.ConclusionLemmas
-import Krepi.Proofs.Objects.PropertiesLemmas
 
 /-!
 # IPC: the delivery of a call
@@ -33,14 +32,14 @@ open KrepiGen.Ipc Krepi.Spec.Ipc Krepi.Statements Krepi.Statements.Ipc
 open Krepi.Spec.BudgetLedger (MAX_LOAN_DEPTH)
 open Krepi.Spec.Capabilities.State (installKeys)
 open Krepi.Spec.Objects (ObjectRef WriteSet)
-open Krepi.Statements.Ipc.Objects (kindOf refOf tableOf)
+open Krepi.Statements.Ipc.Objects (kindOf refOf)
 open Krepi.Statements.Ipc.Caps (entryRefOf modeOf)
 open Krepi.Proofs.Capabilities.Refinement (Occupied)
 open Krepi.Proofs.Objects.Refinement (spec_iff spec_of_eq)
 open Krepi.Proofs.Ipc.Refinement.CapsLemmas (SamePlace handleIn)
 open Krepi.Proofs.Ipc.Refinement.ObjectsLemmas (branch_ok branch_err from_residual_err exc_ok_bind)
 open Krepi.Proofs.Ipc.Refinement.RelationLemmas
-open Krepi.Proofs.Ipc.Refinement.SpecLemmas (Sized deliver_ready ledger_reads lentLedger)
+open Krepi.Proofs.Ipc.Refinement.SpecLemmas (deliver_ready lentLedger)
 
 namespace Krepi.Proofs.Ipc.Refinement.EntryLemmas
 
@@ -171,15 +170,6 @@ theorem deliverItems_eq {k r : Nat} {cr rp : ObjectRef} {slots : UInt64 × UInt6
   simp only [deliverItems, State.deliverKeys, h, Key.capsKeys, List.filterMap_cons,
     List.filterMap_map]
   exact congrArg capsKeys List.filterMap_some
-
-/-- The lengths of the lists of a state, from the relation. -/
-theorem sized_of_parts (h : Parts I c w wc q l t ws B s) : Sized s :=
-  ⟨h.threads.len, h.endpoints.len, h.ledger.loans, h.ledger.repr.length_eq.trans (by
-    show (tableOf t).capacity .thread = s.caps.objects.capacity .thread
-    rw [← h.objects]
-    simp only [Krepi.Spec.Objects.ObjectTable.capacity,
-      (Krepi.Proofs.Objects.props_result_caps B (tableOf t)).1]),
-    (ledger_reads h.ledger.pools).2.2⟩
 
 private theorem capsKeys_append (a b : List Krepi.Spec.Capabilities.Key) :
     capsKeys (a ++ b) = capsKeys a ++ capsKeys b := List.map_append
@@ -399,7 +389,7 @@ theorem deliver_spec (hU : Usize64) (h : Parts I c₀ w wc q l t ws B s)
   have hPA := deliverCaps_pools hr.formed hr.holds hr.objects hr.process hd
   rw [deliverItems_eq hd] at hR ⊢
   generalize capsKeys ks = K at hR g₂ ⊢
-  obtain ⟨hlend, hdel⟩ := deliver_ready ⟨sized_of_parts h, h.ledger.pools, hr.loans, hr.calls⟩
+  obtain ⟨hlend, hdel⟩ := deliver_ready (loanFacts_of_parts h hr.loans hr.calls)
     hr.serving ⟨ck, rk ▸ hk⟩ ⟨cv, rv ▸ hv⟩ hr.apart hr.caller hr.idle.1 hr.idle.2 hr.depth
   obtain ⟨l', ws₃, B₃, e3, g₃, hL, hH, hLR⟩ := h.ledger.lend hU (h.ledgerHeld.mono g₂.sub)
     g₂.buffered hT hk hv hlend (g₂.room (M := []) hR (by grind) (by grind) (Nat.le_refl 0))

@@ -22,18 +22,17 @@ records name; for that `AtOnce` says what the reply records and the entries are.
 open Aeneas Aeneas.Std Aeneas.Std.WP Result
 open KrepiGen.Ipc Krepi.Spec.Ipc Krepi.Statements Krepi.Statements.Ipc
 open Krepi.Spec.Capabilities (EntryRef Found)
-open Krepi.Spec.Objects (Kind ObjectRef ObjectTable WriteSet)
+open Krepi.Spec.Objects (ObjectRef WriteSet)
 open Krepi.Statements.Ipc.Objects (refOf)
 open Krepi.Statements.Ipc.Caps (entryRefOf)
-open Krepi.Proofs.BudgetLedger (recordAt_setRecord)
 open Krepi.Proofs.Ipc.EndQueuedLemmas (wakeTail wakeTail_reads)
 open Krepi.Proofs.Ipc.IpcDeliverLemmas (deliver_frame deliver_threadAt)
 open Krepi.Proofs.Objects.Refinement (spec_iff spec_of_eq word32_toNat)
 open Krepi.Proofs.Ipc.Refinement.CapsLemmas (SamePlace)
 open Krepi.Proofs.Ipc.Refinement.ObjectsLemmas (branch_ok branch_err from_residual_err)
 open Krepi.Proofs.Ipc.Refinement.RelationLemmas
-open Krepi.Proofs.Ipc.Refinement.SpecLemmas (LiveAt chargedState lentLedger block_fwd times_congr
-  times_lent deliverAtOnce_view)
+open Krepi.Proofs.Ipc.Refinement.SpecLemmas (LiveAt chargedState block_fwd times_congr times_lent
+  deliverAtOnce_view)
 
 namespace Krepi.Proofs.Ipc.Refinement.EntryLemmas
 
@@ -141,21 +140,6 @@ private theorem deliverAtOnce_fwd {d : Dispatch} {i j : Nat} (hi : p.thread.slot
   rw [hi, h]
   exact congrArg (· >>= fun s4 => pure (s4, CallReturn.blocked)) hb
 
-/-- A loan keeps the keys of a charge. -/
-private theorem chargeItems_lent {i j : Nat} (hd : S.dispatch = s.dispatch)
-    (hl : S.ledger = lentLedger s i j) : chargeItems S = chargeItems s := by
-  have hc : ∀ n, (S.ledger.state.recordAt n).cls = (s.ledger.state.recordAt n).cls := fun n => by
-    simp only [hl, lentLedger, recordAt_setRecord]
-    split
-    · next h => obtain ⟨rfl, -⟩ := h; rfl
-    · rfl
-  unfold chargeItems; rw [hd]; simp only [hc]
-
-private theorem live_kept (hP : PoolsKept s.table S.table) {r : ObjectRef}
-    (h : s.liveThread r = true) : S.liveThread r = true := by
-  unfold State.liveThread ObjectTable.resolve ObjectTable.numberNat at h ⊢
-  simpa only [Kind.pool?, hP.1, (hP.2 _ (.inl rfl)).2] using h
-
 /-- What `State.deliverAtOnce` of the call of thread slot `i`, made through the entry `a`, to the
 receiver in slot `j` leaves of the reply records, of the kinds and of the entries. -/
 structure AtOnce (s s' : State) (i j : Nat) (a : EntryRef) : Prop where
@@ -213,12 +197,13 @@ private theorem at_once_stands {F F₁ F' : Nat → ipc.Endpoint} {V V' : View}
   have hk1 := (deliver_threadAt hdel t3 r3 hvk th.slot.val).trans (ite_eq_left rfl)
   have hv1 := (deliver_threadAt hdel t3 r3 hvk vt.slot.val).trans
     ((ite_eq_right hvk).trans (ite_eq_left rfl))
+  have hl₁ : S.liveThread (refOf th) = true := hP.live ▸ hl
+  have hv₁ : S.liveThread (refOf vt) = true := hP.live ▸ hv
   obtain ⟨S', res', h1, i1, -, v3, v4⟩ := deliverAtOnce_view hs hpk
     (by rw [hf.1]; exact word32_toNat _) t3 r3 hvk (i := e.endpoint.slot.val)
     (by rw [← f1, hE.len, g3]; exact e3) hd
   obtain ⟨rfl, rfl⟩ : S = S' ∧ res = res' := Prod.mk.inj (Except.ok.inj (hdel.symm.trans h1))
-  have hP' : PoolsKept S.table s'.table := by
-    rw [show s'.table = S.table from congrArg (·.objects) i1]; exact poolsKept_refl _
+  have hP' := poolsKept_of_caps i1
   have ak := (v4 th.slot.val).trans (ite_eq_left rfl)
   have av := (v4 vt.slot.val).trans ((ite_eq_right hvk).trans (ite_eq_left rfl))
   have hA : AtOnce s s' th.slot.val vt.slot.val f.entry :=
@@ -232,11 +217,11 @@ private theorem at_once_stands {F F₁ F' : Nat → ipc.Endpoint} {V V' : View}
   -- the threads, by the steps of the specification
   obtain ⟨s2, -, -⟩ := complete_stands (th := vt)
     (hR.congr (s' := S.modifyEndpoint f.object.slot.toNat fun e => { e with receiver := none })
-      (poolsKept_refl _) rfl fun _ => rfl) (live_kept hP hv)
+      (poolsKept_refl _) rfl fun _ => rfl) hv₁
     (fun h => hkn ((congrArg (·.wait.kind) hv1).symm.trans h))
     (fun h => nomatch hc.symm.trans ((congrArg (·.reply.call) hv1).symm.trans h)) none true
     (some res)
-  have hx := ((hR.at_ref (live_kept hP hl)).calling (by
+  have hx := ((hR.at_ref hl₁).calling (by
     rw [hk1]; show CallState.delivered ≠ .none; nofun)).2.1
   have hg' : (s.waitAt th.slot.val).generation = ((wakeTail (S.modifyEndpoint
       f.object.slot.toNat fun e => { e with receiver := none }) vt.slot.val (some res) none
@@ -246,7 +231,7 @@ private theorem at_once_stands {F F₁ F' : Nat → ipc.Endpoint} {V V' : View}
   rw [hg'] at hg
   rw [hf.1, hf.2] at hb
   rw [hf.1] at hg s2
-  have s3 := suspend_stands (tr := none) s2 (live_kept hP hl) (by rw [← hd, ← f2]; rfl)
+  have s3 := suspend_stands (tr := none) s2 hl₁ (by rw [← hd, ← f2]; rfl)
     (refOf_inj.1 hx) ((congrArg (fun z => refOf (Prod.fst z)) (put_ne hvk.symm)).trans z1)
     (.inl ⟨rfl, rfl⟩) hg hb
   refine ⟨hE.write hP' hn (by rw [g1]; exact e1) (by rw [g2]; exact e2) fun j => ?_, s3,
@@ -358,9 +343,9 @@ theorem at_once_spec (hU : Usize64) (hB : WaitsBegin) (hC : WaitsComplete) (hS :
   have hN₁ : Times S now.val := times_congr
     (times_lent hN x.thread.slot.val v.party.thread.slot.val) f2 (by rw [hSl])
     fun i => by rw [hSl]; exact ⟨rfl, rfl, rfl⟩
-  have hO₁ : DispatchOwnerLive S := fun d hd => live_kept hP (hO d (f2 ▸ hd))
+  have hO₁ : DispatchOwnerLive S := fun d hd => hP.live ▸ hO d (f2 ▸ hd)
   have hcs := chargeItems_lent f2 hSl
-  have hl₁ := live_kept hP hl
+  have hl₁ : S.liveThread (refOf x.thread) = true := hP.live ▸ hl
   have hrep := deliver_replies (I := I) (x := x) (few_keys h₁.buffered) (hc.mono fun z hz =>
       (gD.keys z).2 ((List.mem_cons.1 hz).elim (fun hz => .inr (hz ▸ List.mem_cons_self)) .inl))
     (by unfold replyFor; rw [hx, put_self (Nat.lt_of_lt_of_le (liveThread_reads hl).2.2.1
@@ -381,7 +366,7 @@ theorem at_once_spec (hU : Usize64) (hB : WaitsBegin) (hC : WaitsComplete) (hS :
   obtain ⟨⟨r, wc₁, q₁, t₂, b₂, ws₃⟩, x4, rfl, y4, B₃, near, hn, g3, w1, z1, v1, v2, sk, cp, rr,
     cu⟩ := spec_iff.1 (complete_spec hU hC hE g2.buffered (h₁.waitsHeld.mono g2.sub)
       (h₁.runHeld.mono g2.sub) hpd (live_of hT hv) (.Success y)
-      (fun _ => (h₁.ledger.available hU hT₁ hN₁ ⟨rfl, rfl⟩ (live_kept hP hv)).imp fun _ => And.left)
+      (fun _ => (h₁.ledger.available hU hT₁ hN₁ ⟨rfl, rfl⟩ (hP.live ▸ hv)).imp fun _ => And.left)
       (g12.room (M := []) hR (by clear * -; grind [directKeys])
         (by clear * - hrec; simp only [wakes, ↓reduceIte]; grind [directKeys])
         (by simp only [wakes, ↓reduceIte, List.length_nil]; exact Nat.le_add_left ..)))
@@ -424,11 +409,10 @@ theorem at_once_spec (hU : Usize64) (hB : WaitsBegin) (hC : WaitsComplete) (hS :
   refine spec_of_eq hq ⟨rfl, tableKept_wrap (tableKept_comp y1 (tableKept_wrap (tableKept_comp y4
       (tableKept_wrap y5)))), s', B₄, near, hs,
     ⟨G.buffered, (G.result.trans h₁.objects).trans (congrArg (·.objects) i1.symm), b4.mono g34.sub,
-      w2, z2, j2, m1, m2, by rw [cu2]; exact ⟨i3, nofun⟩, j1.congr i2 ?_⟩,
+      w2, z2, j2, m1, m2, by rw [cu2]; exact ⟨i3, nofun⟩, j1.congr i2 (poolsKept_of_caps i1)⟩,
     by rw [i1]; exact hA₂, hn, ⟨Gd.buffered, fun z => ?_, ?_⟩, (b3 I).trans hrep, ⟨y, ?_⟩,
     ?_, ⟨sk2.1.trans sk.1, sk2.2.trans sk.2⟩, ⟨hA₁.slots_eq.trans hA.slots_eq.symm,
       (hLR.trans j3).frame ⟨rr2.1.trans rr.1, rr2.2.1.trans rr.2.1, rr2.2.2.trans rr.2.2⟩⟩, m3, m5⟩
-  · rw [show s'.table = S.table from congrArg (·.objects) i1]; exact poolsKept_refl _
   · rw [Gd.keys, hcs]
     simp only [directKeys, List.mem_append, List.mem_cons, List.not_mem_nil, or_false]
     clear * - hrec; grind only

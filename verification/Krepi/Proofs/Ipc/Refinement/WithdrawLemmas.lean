@@ -41,7 +41,7 @@ namespace Krepi.Proofs.Ipc.Refinement.EntryLemmas
 
 variable {I : ipc.Ipc} {c : ipc.IpcCopies} {w : waits.Waits} {wc : waits.WaitCopies}
   {q q' : scheduler.RunQueues} {l l' : ledger.Ledger} {t : objects.ObjectTable}
-  {ws ws' : objects.WriteSet} {B B' : WriteSet} {s s' : State} {L L' : List Krepi.Spec.Objects.Key}
+  {ws ws' : objects.WriteSet} {B B' : WriteSet} {s s' : State} {L : List Krepi.Spec.Objects.Key}
   {r : objects.ObjectRef} {now : U64}
 
 /-! ## A step on the ledger and the scheduling states -/
@@ -53,17 +53,13 @@ theorem parts_ledger (h : Parts I c w wc q l t ws B s) (hg : Staging t ws ws' B 
     (hv : runView q' = runView q) (hd : DispatchStands q'.copies.record.current s') :
     Parts I c w wc q' l' t ws' B' s' := by
   obtain ⟨h1, h2, h3⟩ := hf
-  have hp : PoolsKept s.table s'.table := by unfold State.table; rw [h1]; exact poolsKept_refl _
+  have hp := poolsKept_of_caps h1
   have hV : viewOf I c w wc q' = viewOf I c w wc q := by unfold viewOf; rw [hv]
   refine ⟨hg.buffered, hg.result.trans (h.objects.trans (by rw [h1])), h.ipcHeld.mono hg.sub,
     h.waitsHeld.mono hg.sub, hQ, hH, h.endpoints.congr hp (by rw [h2]) fun i => ?_, ?_, hd, hL⟩
   · simp only [State.endpointAt, h2]
   · rw [hV]
     exact h.threads.congr hp (by rw [h3]) fun i => by simp only [State.threadAt, h3]
-
-private theorem staging_keys (h : Staging t ws ws' B B' L) (hL : ∀ k, k ∈ L ↔ k ∈ L') :
-    Staging t ws ws' B B' L' :=
-  ⟨⟨h.buffered, fun k => by rw [h.keys, hL], h.kept⟩, h.result⟩
 
 /-! ## The withdrawal on every path -/
 
@@ -240,13 +236,6 @@ theorem withdraw_spec (hU : Usize64) (h : Parts I c w wc q l t ws B s)
 
 /-! ## The requeue -/
 
-/-- The keys of a charge read the dispatch and the classes of the records, which a loan and a
-withdrawal keep. -/
-theorem chargeItems_congr (hd : s'.dispatch = s.dispatch) (hc : ∀ i,
-    (s'.ledger.state.recordAt i).cls = (s.ledger.state.recordAt i).cls) :
-    chargeItems s' = chargeItems s := by
-  unfold chargeItems; rw [hd]; simp only [hc]
-
 /-- What the scheduler holds of a live thread, by its scheduling state in the state. -/
 private theorem run_cases (h : Parts I c w wc q l t ws B s) (hl : s.liveThread (refOf r) = true) :
     let x := rawState q r.slot.val
@@ -326,7 +315,7 @@ theorem requeue_spec (hU : Usize64) (hA : SchedulerRequeue) (h : Parts I c w wc 
           dispatch := some ⟨d.thread.slot.val, word64 now, s.contextOwner d.thread.slot.val⟩ } := by
       unfold requeued; rw [hsd]; simp only [hz, and_self, ↓reduceIte]
     have hv : runView q' = runView q := funext fun j => Prod.ext (hsame j).1 (hsame j).2
-    have hk := staging_keys (hg.trans hg') fun _ => keys_charge
+    have hk := (hg.trans hg').congr fun _ => keys_charge
     refine ⟨_, _, _, _, _, [], hq, rfl, rfl, rfl, Nat.le_refl 0, hk, ?_, hv, hrr, hr⟩
     rw [hs']
     refine parts_ledger h hk ⟨rfl, rfl, rfl⟩ (hL.congr rfl (poolsKept_refl _)) (hH.mono hg'.sub)
@@ -341,7 +330,7 @@ theorem requeue_spec (hU : Usize64) (hA : SchedulerRequeue) (h : Parts I c w wc 
     have hg := staged_of h.buffered hS (Room.beside (L := near.map T) hR
       (fun k hk => List.mem_append.1 ((hL k).1 hk)) (by simpa using hn))
     have hv : runView q' = runView q := funext fun j => Prod.ext (hsame j).1 (hsame j).2
-    exact ⟨_, _, _, _, _, near, hq, rfl, rfl, rfl, hn, staging_keys hg hL,
+    exact ⟨_, _, _, _, _, near, hq, rfl, rfl, rfl, hn, hg.congr hL,
       parts_ledger h hg ⟨rfl, rfl, rfl⟩ h.ledger (h.ledgerHeld.mono hg.sub) ⟨h4, h5⟩ hv
         (hcur ▸ h.dispatch), hv, hrr, rfl⟩
   · rw [stays]
@@ -350,7 +339,7 @@ theorem requeue_spec (hU : Usize64) (hA : SchedulerRequeue) (h : Parts I c w wc 
     obtain ⟨⟨x, q', l', ws'⟩, hq, rfl, rfl, rfl, hS⟩ := spec_iff.1 (h3 B hd h.buffered.repr hR)
     have hg := staged_of h.buffered hS hR
     exact ⟨_, _, _, _, _, [], hq, rfl, rfl, by simp, Nat.le_refl 0,
-      staging_keys hg fun _ => (List.Perm.swap ..).mem_iff,
+      hg.congr fun _ => (List.Perm.swap ..).mem_iff,
       parts_ledger h hg ⟨rfl, rfl, rfl⟩ h.ledger (h.ledgerHeld.mono hg.sub)
         (h.runHeld.mono hg.sub) rfl h.dispatch, rfl, ⟨rfl, rfl, rfl⟩, rfl⟩
 

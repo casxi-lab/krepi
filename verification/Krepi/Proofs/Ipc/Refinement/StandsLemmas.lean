@@ -177,6 +177,9 @@ theorem liveThread_threadRef (hN : s.table.numberNat .thread < 2 ^ 64) {i : Nat}
 
 theorem poolsKept_refl (a : ObjectTable) : PoolsKept a a := ⟨rfl, fun _ _ => ⟨rfl, fun _ => rfl⟩⟩
 
+theorem poolsKept_of_caps (h : s'.caps = s.caps) : PoolsKept s.table s'.table := by
+  rw [State.table, State.table, h]; exact poolsKept_refl _
+
 /-- What the relation reads of the object table is in the two pools. -/
 theorem PoolsKept.reads (h : PoolsKept s.table s'.table) :
     s'.threadRef = s.threadRef ∧ threadLive s' = threadLive s ∧ endpointRef s' = endpointRef s ∧
@@ -192,6 +195,11 @@ theorem PoolsKept.reads (h : PoolsKept s.table s'.table) :
   have h2 : endpointRef s' = endpointRef s := by funext i; simp only [endpointRef, hn, hes]
   exact ⟨h1, by funext i; simp only [threadLive, h1, hts], h2,
     by funext i; simp only [endpointLive, h2, hes], ht.symm, he.symm⟩
+
+theorem PoolsKept.live (h : PoolsKept s.table s'.table) : s'.liveThread = s.liveThread := by
+  funext r
+  unfold State.liveThread ObjectTable.resolve ObjectTable.numberNat
+  simp only [Kind.pool?, h.1, (h.2 _ (.inl rfl)).2]
 
 /-! ## The endpoints -/
 

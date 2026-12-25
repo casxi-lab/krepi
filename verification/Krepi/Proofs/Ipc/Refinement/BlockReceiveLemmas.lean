@@ -163,8 +163,7 @@ theorem block_receive_spec (hU : Usize64) (hW : WaitsBegin) (hS : SchedulerBlock
     (word64 now) (word64 rc.reply, word64 rc.transfer)
   obtain ⟨v1, v2, v3, v4⟩ := blockReceive_view hs hk (word32_toNat _)
     (by rw [h.threads.len]; exact t3) (by rw [h.endpoints.len]; exact e3) hd
-  have hp : PoolsKept s.table s'.table := by
-    rw [show s'.table = s.table from congrArg (·.objects) v1]; exact poolsKept_refl _
+  have hp := poolsKept_of_caps v1
   obtain ⟨j1, j2, j3⟩ := h.ledger.step (c := (chargedState s d (word64 now)).ledger) h.ledgerHeld
     g4.toGrown f13 f14 (by simp [chargeItems, f12]) ⟨rfl, rfl, _, rfl⟩
   obtain ⟨y1, y2, -, y4, y5⟩ := replyVal_iff.1 hxv

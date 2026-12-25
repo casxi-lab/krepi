@@ -33,7 +33,6 @@ open Krepi.Spec.BudgetLedger (MAX_LOAN_DEPTH)
 open Krepi.Spec.Capabilities (Found)
 open Krepi.Spec.Objects (ObjectRef WriteSet)
 open Krepi.Statements.Ipc.Objects (InPlace refOf tableOf)
-open Krepi.Proofs.BudgetLedger (recordAt_setRecord)
 open Krepi.Proofs.Capabilities.Refinement (Occupied)
 open Krepi.Proofs.Ipc.EndQueuedLemmas (serverOf_eq unlink_endpointAt unlink_frame)
 open Krepi.Proofs.Ipc.IpcDeliverLemmas (deliver_frame deliver_threadAt)
@@ -88,20 +87,13 @@ private theorem takeKeys_length (s : State) (p : Party) (c i : Nat) (sl : UInt64
   simp only [takeKeys, List.length_append, List.length_cons, List.length_map]
   omega
 
-private theorem live_eq {s s' : State} (h : PoolsKept s.table s'.table) :
-    s'.liveThread = s.liveThread := by
-  funext r
-  unfold State.liveThread Krepi.Spec.Objects.ObjectTable.resolve
-    Krepi.Spec.Objects.ObjectTable.numberNat
-  simp only [Krepi.Spec.Objects.Kind.pool?, h.1, (h.2 _ (.inl rfl)).2]
-
 /-- What stays over two steps, of which the first keeps the kind of the wait and the run. -/
 private theorem moved_trans {F F₁ F' : Nat → ipc.Endpoint} {V V₁ V' : View} {s s₁ s' : State}
     {i : Nat} (h : Moved F F₁ V V₁ s s₁ i) (h' : Moved F₁ F' V₁ V' s₁ s' i)
     (hp : PoolsKept s.table s₁.table) (hk : (s₁.waitAt i).kind = (s.waitAt i).kind ∧
       (s₁.threadAt i).run = (s.threadAt i).run) : Moved F F' V V' s s' i := by
   obtain ⟨p1, -, p3, -⟩ := hp.reads
-  have hO : ∀ {r}, Own s₁ i r → Own s i r := fun ⟨h1, h2⟩ => ⟨by rw [h1, p1], by rwa [← live_eq hp]⟩
+  have hO : ∀ {r}, Own s₁ i r → Own s i r := fun ⟨h1, h2⟩ => ⟨by rw [h1, p1], by rwa [← hp.live]⟩
   refine ⟨h'.endpoint.elim (fun e => by rw [e]; exact h.endpoint) fun e => .inr ?_,
     h'.reply.elim (fun e => by rw [e]; exact h.reply) fun e => .inr (hO e),
     h'.wait.elim (fun e => by rw [e]; exact h.wait) fun e => .inr (hO e),
@@ -307,8 +299,8 @@ theorem take_first_spec (hU : Usize64) (hD : WaitsDeliver) (hA : SchedulerRequeu
   obtain ⟨⟨_, c₂, C₂, l₂, t₂, b₂, ws₂⟩, f2, k2, a, S, res, B₂, rfl, hres, hdel, Q2, C2, g2, party₂,
     M2, hLR, hPk, hled⟩ := spec_iff.1 (deliver_spec (v := v) (x := z)
       (b := (s.replyAt z.thread.slot.val).badge) (m := (s.replyAt z.thread.slot.val).words)
-      hU Q1 C1 (hp₁.sameLive hT rfl (.inl rfl)) (by rw [live_eq hp₁]; exact hlc)
-      (by rw [live_eq hp₁]; exact hl) (hs.ipc.mono fun _ => List.mem_cons_of_mem _) rfl
+      hU Q1 C1 (hp₁.sameLive hT rfl (.inl rfl)) (by rw [hp₁.live]; exact hlc)
+      (by rw [hp₁.live]; exact hl) (hs.ipc.mono fun _ => List.mem_cons_of_mem _) rfl
       (by rw [hs.reply]; exact (put_eta ..).symm.trans (by rw [hz₀])) rfl
       (hxv.trans (by rw [r1, ← hc]; rfl)) (SamePlace.refl _)
       (deliverReady_congr hR u1 u2 r1 hsv) (by
@@ -332,7 +324,7 @@ theorem take_first_spec (hU : Usize64) (hD : WaitsDeliver) (hA : SchedulerRequeu
     all_goals first | exact ⟨rfl, rfl⟩ | (subst n; exact ⟨rfl, rfl⟩)
   obtain ⟨-, d2, -⟩ := deliver_frame hdel
   have hps := hp₁.trans hPk
-  have hlS : S.liveThread = s.liveThread := live_eq hps
+  have hlS : S.liveThread = s.liveThread := hps.live
   have hTS := hps.sameLive hT rfl (.inl rfl)
   -- the entries of the wait
   have kS : (S.waitAt z.thread.slot.val).kind = .call :=
@@ -389,17 +381,13 @@ theorem take_first_spec (hU : Usize64) (hD : WaitsDeliver) (hA : SchedulerRequeu
     (Q2.dispatch.congr q3 hp₃.reads.1)
     (Q2.endpoints.congr hp₃ (by rw [q4]) fun _ => by simp only [State.endpointAt, q4]) T3
   -- the charge
-  have hl₃ : S₂.liveThread = s.liveThread := (live_eq hp₃).trans hlS
+  have hl₃ : S₂.liveThread = s.liveThread := hp₃.live.trans hlS
   have hrun₃ : (S₂.threadAt v.party.thread.slot.val).run = .running :=
     ((K3 _).2.trans ((K2 _).2.trans (K1 _).2)).trans hrun
   have hd₃ : S₂.dispatch = s.dispatch := q3.trans (d2.trans u3)
   have hled₃ : S₂.ledger = lentLedger s z.thread.slot.val v.party.thread.slot.val := by
     rw [q2, hled]; simp only [lentLedger, u2, threadRef_of_table a1]
-  have hcls : chargeItems S₂ = chargeItems s := chargeItems_congr hd₃ fun n => by
-    simp only [hled₃, lentLedger, recordAt_setRecord]
-    split
-    · next h => obtain ⟨rfl, -⟩ := h; rfl
-    · rfl
+  have hcls := chargeItems_lent hd₃ hled₃
   have hO₃ : DispatchOwnerLive S₂ := fun d hd' => by rw [hl₃]; exact hO d (hd₃ ▸ hd')
   have g123 := g12.trans g3.toGrown
   have hrec : ∀ a, a = REC → a ∈ chargeItems s := by
@@ -503,8 +491,7 @@ theorem TakeReady.rest (h : TakeReady s p i sl now) (hR : Rest s i L u) :
   have hk : p.thread.slot.toNat ∉ s.queue i := fun hm => by
     cases ((queueOk_of_linked (h.calls.queues.1 i hR.here)).queued _ hm).2.1.symm.trans h.idle
   have e := hR.others _ hk
-  have ht : u.table = s.table := congrArg (·.objects) hR.caps
-  have hl : u.liveThread = s.liveThread := live_eq (by rw [ht]; exact poolsKept_refl _)
+  have hl := (poolsKept_of_caps hR.caps).live
   exact ⟨
     { calls := hR.holds
       runs := ⟨by rw [hl]; exact h.runs.1, by rw [hR.dispatch]; exact h.runs.2.1,

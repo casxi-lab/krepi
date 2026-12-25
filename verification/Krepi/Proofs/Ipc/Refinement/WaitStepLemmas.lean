@@ -98,10 +98,6 @@ theorem suspend_eq (th : objects.ObjectRef) (kind : waits.IpcWait) (ep : objects
 
 /-! ## What the triples share -/
 
-private theorem staging_congr (h : Staging t ws ws' B B' L) (hL : ∀ k, k ∈ L ↔ k ∈ L') :
-    Staging t ws ws' B B' L' :=
-  ⟨⟨h.buffered, fun k => by rw [h.keys, hL], h.kept⟩, h.result⟩
-
 private theorem linksOnly_view {i : Nat} (h : LinksOnly w wc wc' i) (hi : i < 256)
     {y : waits.WaitRecord} (hy : bare (rawWait w wc' i) = y) :
     waitView w wc' = put (waitView w wc) i y := by
@@ -189,7 +185,7 @@ theorem wake_spec (hU : Usize64) (hE : SchedulerEnqueue) (hb : Buffered t ws B) 
     have hw := wake_eq (l := l) (q := q) (t := t) (ws := ws) (some th) now
     simp only [he, bind_ok, uncurry_apply_pair] at hw
     refine spec_of_eq hw ⟨rfl, tableKept_refl t, _, near, hn,
-      staging_congr (staged_of hb hS ?_) hL, ⟨h4, h5⟩, ?_, hq, hcur⟩
+      (staged_of hb hS ?_).congr hL, ⟨h4, h5⟩, ?_, hq, hcur⟩
     · exact Room.beside (L := near.map T) (hR rfl)
         (fun k hk => List.mem_append.1 ((hL k).1 hk)) (by simpa using hn)
     · funext j
@@ -234,7 +230,7 @@ theorem complete_spec (hU : Usize64) (hC : WaitsComplete) (hE : SchedulerEnqueue
   have hcq := complete_eq (l := l) (q := q) (t := t) (ws := ws) (w := w) hw.shaped th o now
   simp only [he, bind_ok, uncurry_apply_pair, he'] at hcq
   refine spec_of_eq hcq ⟨rfl, tableKept_wrap (tableKept_comp hk (tableKept_wrap hk')),
-    B', near, hn, staging_congr (hg.trans hg') fun k => ?_, WaitsHeld.mono ⟨h1, h2⟩ hg'.sub, hr',
+    B', near, hn, (hg.trans hg').congr fun k => ?_, WaitsHeld.mono ⟨h1, h2⟩ hg'.sub, hr',
     linksOnly_view hlinks hp.lt (by rw [hrec]; rfl), hz', ⟨hs1, hs2⟩, hcp, hq, hcur⟩
   cases wakes o <;> simp only [Bool.false_eq_true, ↓reduceIte, List.mem_append, List.mem_cons,
     List.not_mem_nil, or_false] <;> tauto
@@ -402,7 +398,7 @@ theorem suspend_spec (hU : Usize64) (hW : WaitsBegin) (hS : SchedulerBlock)
     entry tr dl now
   simp only [he, bind_ok, uncurry_apply_pair, hbl] at hsq
   refine spec_of_eq hsq ⟨rfl, tableKept_wrap (tableKept_comp hk (tableKept_refl t)), _, g, _,
-    by rw [hdk]; exact hn, staging_congr ((g1.trans g2).trans g3) fun k => by
+    by rw [hdk]; exact hn, ((g1.trans g2).trans g3).congr fun k => by
       rw [hdk]; exact (hkeys k).2.2,
     WaitsHeld.mono ⟨h1, h2⟩ (g2.trans g3).sub,
     ⟨h3, h4⟩, by rw [word64_succ hg, hi.generation], hv, ?_, ⟨hs1, hs2⟩, hcp, hq, by rw [hrd], hsd,

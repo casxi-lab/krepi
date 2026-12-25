@@ -450,8 +450,8 @@ private theorem queued_stands (hE : EndpointsStand F s) (hT : ThreadsStand V s)
         exact ⟨by rw [r1, r2]; exact n3, ⟨.inl rfl, .inl r1, .inl (n1.trans o1),
           fun _ => congrArg (·.kind) (n1.trans o1), fun _ => r2⟩, congrArg (·.results) n2⟩
   have hu := CallQueueLemmas.pushQueue_frame s e.endpoint.slot.val x.thread.slot.val
-  have ho : ∀ {a : State}, a.caps = s.caps → PoolsKept a.table s'.table := fun {a} ha => by
-    rw [State.table, State.table, ha, v1]; exact poolsKept_refl _
+  have ho : ∀ {a : State}, a.caps = s.caps → PoolsKept a.table s'.table := fun ha =>
+    poolsKept_of_caps (v1.trans ha.symm)
   refine ⟨(push_stands (i := x.thread.slot) hE hep he (SpecLemmas.queue_last hq).1).congr (ho hu.1)
       (hn.trans hu.2.2.2.2.1.symm) fun j => by
       rw [v3, CallQueueLemmas.pushQueue_endpointAt (Nat.lt_of_lt_of_eq e3 hE.len.symm)],
@@ -620,18 +620,18 @@ theorem queue_call_spec (hU : Usize64) (hB : WaitsBegin) (hR : WaitsSourceReady)
   refine spec_of_eq hq' ⟨rfl, tableKept_wrap (tableKept_comp y1 (tableKept_wrap (tableKept_comp y2
       (tableKept_wrap (tableKept_comp y3 (tableKept_refl t)))))), s', B₄, near, hs, hn, G,
     ⟨G.buffered, G.result.trans (h.objects.trans (congrArg (·.objects) i1.symm)), hq.ipc, hq.waits,
-      z2.mono hq.staging.sub, j2, m1, m2, by rw [cu2]; exact ⟨i3, nofun⟩, j1.congr i2 ?_⟩, i1,
+      z2.mono hq.staging.sub, j2, m1, m2, by rw [cu2]; exact ⟨i3, nofun⟩,
+      j1.congr i2 (poolsKept_of_caps i1)⟩, i1,
     j3.frame ⟨rr2.1.trans rr.1, rr2.2.1.trans rr.2.1, rr2.2.2.trans rr.2.2⟩,
     (hq.reply I).trans hc₁, m3, m4, m5, ?_⟩
-  · rw [show s'.table = s.table from congrArg (·.objects) i1]; exact poolsKept_refl _
-  · have hcc := hq.same.2.2.2.2.trans cp
-    cases k
-    · obtain rfl : wc₁ = wc := hcp
-      exact ⟨sk', hcc⟩
-    · obtain ⟨n1, n, rp, n2, n3, n4⟩ := hcp
-      refine ⟨?_, n, rp, n2, n3, hcc.trans n4⟩
-      simp only [SetsKept, rawSet, sk'.1] at n1 ⊢
-      exact n1
+  have hcc := hq.same.2.2.2.2.trans cp
+  cases k
+  · obtain rfl : wc₁ = wc := hcp
+    exact ⟨sk', hcc⟩
+  · obtain ⟨n1, n, rp, n2, n3, n4⟩ := hcp
+    refine ⟨?_, n, rp, n2, n3, hcc.trans n4⟩
+    simp only [SetsKept, rawSet, sk'.1] at n1 ⊢
+    exact n1
 
 /-- The premise `hb` of `queue_call_spec` for the record that the code reads of a live endpoint: of
 an endpoint with another record in its slot the bound thread has no pool, and is not live. -/
