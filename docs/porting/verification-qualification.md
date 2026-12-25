@@ -323,7 +323,9 @@ object-table case that is translated, of each context case, of the
 budget-ledger case, of each capabilities case up to `chained-plan-steps`
 that is translated and of the waits and IPC cases but
 `components-in-one-write-set` also built with `lake build --wfail` on
-`darwin-arm64`.
+`darwin-arm64`, and so did that of `option-slice-literal` and
+`option-slice-helper`. The same build gave the type errors of the 3 cases from
+`r8-variant-named-bool` on.
 
 | Case | Shape | Expectation |
 | --- | --- | --- |
