@@ -1,13 +1,10 @@
 module
 
-public import Krepi.SpecProperties.Creation.Align
-public import Krepi.SpecProperties.Creation.Properties
 public import Krepi.Proofs.Creation.SpawnLemmas
 public import Krepi.Proofs.Creation.StagingRowLemmas
 public import Krepi.Proofs.Creation.StagingLemmas
 import Mathlib.Util.CountHeartbeats
 public import Krepi.Proofs.Creation.LedgerLemmas
-public import Krepi.Proofs.Creation.LinkLemmas
 import Krepi.Proofs.BudgetLedger.ComposedSpawnLemmas
 import Krepi.Proofs.BudgetLedger.StateLemmas
 import Krepi.Proofs.BudgetLedger.ThreadSlotLemmas
@@ -15,7 +12,6 @@ import Krepi.Proofs.Capabilities.CapFrameLemmas
 import Krepi.Proofs.Creation.CreateLemmas
 import Krepi.Proofs.Creation.PlanLemmas
 import Krepi.Proofs.Creation.SpawnTableLemmas
-import Krepi.Proofs.Creation.ThreadLemmas
 import Krepi.Proofs.Objects.TableLemmas
 
 /-!
@@ -25,13 +21,8 @@ import Krepi.Proofs.Objects.TableLemmas
 field, and `Commit` what the call has found and what the layers below have made. A call whose
 checks pass gives that state when the thread that makes it is live (`spawnCommit_run`), and a call
 that succeeds had a live thread and gave it, whoever made the call (`spawnCommit_ok`). From this
-result:
-
-- the child and its thread are the only new process and thread (`Commit.entered`), and those of
-  the cursor of the creator (`Commit.childOf_after`);
-- the steps of the layers below (`spawnCommit_projects`, `spawnCommit_projectsLedger`);
-- the order of the errors (`spawnCommit_errors`, `spawnCommit_succeeds`);
-- the first plan with its cursor (`spawnCommit_plans`).
+result: the child and its thread are the only new process and thread (`Commit.entered`); the
+steps of the layers below; the order of the errors; and the first plan with its cursor.
 
 Mathlib is imported so that the gate counts the heartbeats of each theorem.
 -/
@@ -92,7 +83,7 @@ def after (s : State) (creator thread : ObjectRef) (a : CommitArguments) (now : 
 /-- What a commit has found and made. The checks gave `k`; the thread of the call is live, and the
 root is booted; the layer of the first capabilities made `caps` and `new` by its steps, with every
 initial capability ready and given, from the facts of a pair of free slots; and the ledger can
-charge the dispatch and admit the new thread, whose slot was the free slot `y`. -/
+charge the dispatch and create the new thread, whose slot was the free `y`. -/
 structure Commit (s : State) (decode : ClassDecoding) (creator thread : ObjectRef)
     (a : CommitArguments) (k : Checked) (caps : Composed) (new : FirstCaps.Spawned)
     (y : Slot) : Prop where
@@ -115,10 +106,6 @@ structure Commit (s : State) (decode : ClassDecoding) (creator thread : ObjectRe
 
 /-! ## The call -/
 
-/-- The private pages of a staged image are a machine word. -/
-private theorem pages_lt (h : CommitChecked s decode creator thread a k) : k.pages < 2 ^ 64 :=
-  Nat.lt_of_le_of_lt h.within (Nat.lt_trans (UInt32.toNat_lt _) (by decide))
-
 /-- A commit whose checks pass succeeds when the thread that makes it is live. -/
 theorem spawnCommit_run (hf : FirstCaps.Holds s.core.caps) (hs : s.Holds)
     (hk : s.spawnCommitChecks decode creator thread a = .ok k)
@@ -132,9 +119,11 @@ theorem spawnCommit_run (hf : FirstCaps.Holds s.core.caps) (hs : s.Holds)
   have h2 := hft.2.1
   simp only [Staged.shaped, Bool.and_eq_true, decide_eq_true_eq, List.all_eq_true] at h1
   simp only [Staged.slotsDistinct, Bool.and_eq_true, decide_eq_true_eq, bne_iff_ne] at h2
+  have h3 : k.pages < 2 ^ 64 :=
+    Nat.lt_of_le_of_lt hc.within (Nat.lt_trans (UInt32.toNat_lt _) (by decide))
   obtain ⟨caps, new, kn, s1, s2, s3, hrun, hS, hR, hG⟩ :=
     SpawnLemmas.spawnCommit_run (a := layerArgs k) hf ⟨hc.creator,
-      by rw [layerArgs, UInt64.toNat_ofNat_of_lt' (pages_lt hc)]; exact hc.share,
+      by rw [layerArgs, UInt64.toNat_ofNat_of_lt' h3]; exact hc.share,
       hc.process, hc.thread, hc.processSlot, hc.threadSlot, h2.1, h1.1.1.1.1.2, h1.1.1.1.2,
       h1.1.2, h2.2, hc.sources⟩
   obtain ⟨cs, x, y, p, q, hF, hkn, hp, hq⟩ := hS.occupied.facts
@@ -144,12 +133,8 @@ theorem spawnCommit_run (hf : FirstCaps.Holds s.core.caps) (hs : s.Holds)
     hF.threadFree hc.amounts hc.held hc.below.1 hc.below.2
   refine ⟨caps, new, y, ⟨hk, hc, hft, ht, hs.2.2.2.2.2.2.2.2.2.2.2.1.symm.trans hL.root, hrun,
     ⟨kn, s1, s2, s3, cs, x, hS, hR, hG, hF, hkn, hp, hq⟩, hL⟩, ?_⟩
-  have hrun' : FirstCaps.spawnCommit s.core.caps creator
-    { processSlot := k.staged.request.processSlot, threadSlot := k.staged.request.threadSlot
-      processMask := k.staged.request.processMask, threadMask := k.staged.request.threadMask
-      shares := k.staged.request.shares, pages := UInt64.ofNat k.pages
-      grants := k.staged.grants } = .ok (caps, new) := hrun
-  simp only [State.spawnCommit, hk, ok_bind, Core.makeChild, hrun', Except.mapError,
+  simp only [layerArgs] at hrun
+  simp only [State.spawnCommit, hk, ok_bind, Core.makeChild, hrun, Except.mapError,
     LedgerLemmas.requeue_eq hL now, LedgerLemmas.requeued_spawn_eq hL now]
   rfl
 
@@ -188,8 +173,8 @@ private theorem live_of_ok (hs : s.Holds)
     (BudgetLedger.threadSlot_allocatedAt_of_free hsl hfree)).1
   obtain ⟨h3, h4, -⟩ := BudgetLedger.spawn_admit_records
     (s := { s.core.ledger.state with table := t })
-    ⟨hs.1.2.1.1.1, hs.1.2.1.1.2.trans (hcap _).symm⟩ (d := ⟨s.core.ledger.state.table.number .thread,
-      new.thread.slot, sl'.generation⟩) hcl h2
+    (d := ⟨s.core.ledger.state.table.number .thread, new.thread.slot, sl'.generation⟩)
+    ⟨hs.1.2.1.1.1, hs.1.2.1.1.2.trans (hcap _).symm⟩ hcl h2
   have h5 := (BudgetLedger.threadSlot_resolve_congr (s := s.core.ledger.state)
     (s' := { s.core.ledger.state with table := t }) (hn _)
     (hkept _ fun e => h4 (UInt32.toNat_inj.1 e))).symm.trans h3
@@ -223,15 +208,18 @@ theorem stepBy_ok (hf : FirstCaps.Holds s.core.caps) (hs : s.Holds)
   obtain ⟨c, hc, e⟩ := e
   cases c <;> cases hc
   rename_i decode creator thread a now
-  change (s.spawnCommit decode creator thread a now false).map (·.1) = .ok s' at e
-  cases hb : s.spawnCommit decode creator thread a now false with
-  | error => rw [hb] at e; cases e
-  | ok b =>
-    rw [hb] at e; cases e
-    obtain ⟨-, k, caps, new, y, h⟩ := spawnCommit_ok hf hs hb
-    exact ⟨_, _, _, _, _, k, caps, new, y, h⟩
+  rcases hb : s.spawnCommit decode creator thread a now false with _ | b <;>
+    simp only [State.apply, hb] at e <;> cases e
+  obtain ⟨-, k, caps, new, y, h⟩ := spawnCommit_ok hf hs hb
+  exact ⟨_, _, _, _, _, k, caps, new, y, h⟩
 
 /-! ## The child and its thread -/
+
+/-- The threads of a state that keeps its invariants are paired, and its links match. -/
+theorem paired (hs : s.Holds) : ThreadLemmas.Paired s.core :=
+  ⟨hs.1.2.2.2.1 _ (by simp), hs.2.2.2.2.2.2.1.1⟩
+@[inherit_doc paired] theorem linked (hs : s.Holds) : Linked s.core :=
+  ⟨hs.1.2.2.1 _ (by simp), hs.2.2.2.2.2.1⟩
 
 namespace Commit
 
@@ -262,12 +250,10 @@ theorem table : caps.kernel.table.caps = s.core.table.caps ∧
   refine ⟨hX.1.trans hO.1, hX.2.1.trans hO.2.1, fun u j => ?_⟩
   have h1 : (caps.kernel.table.slot? u j).map (fun x => (x.owner?, x.generation)) =
       (kn.table.slot? u j).map fun x => (x.owner?, x.generation) := by
-    cases hz : kn.table.slot? u j with
-    | none => rw [show caps.kernel.table.slot? u j = none from hX.slot?_none hz]
-    | some z =>
-      obtain ⟨z', h1, h2, h3⟩ := hX.slot? hz
-      rw [show caps.kernel.table.slot? u j = some z' from h1]
-      simp [Slot.owner?, h2, h3]
+    have := congrArg (Option.map fun z => ((⟨z.1, z.2, y.record⟩ : Slot).owner?, z.2))
+      (hX.2.2 u j)
+    simp only [Option.map_map] at this
+    exact this
   rw [h1, hkn, pair_slot? hF]
   split
   · exact congrArg (fun g => some (some _, g)) (congrArg ObjectRef.generation hp).symm
@@ -287,26 +273,22 @@ theorem entered : Entered s.core (after s creator thread a now k caps new y).cor
   obtain ⟨kn, s1, s2, s3, cs, x, hS, -, -, hF, hkn, hp, hq⟩ := h.layer
   have place : ∀ (u : Pool) (r : ObjectRef) (z : Slot), s.core.table.slot? u r.slot.toNat = some z →
       z.isFree = true → r.pool = s.core.table.number u →
-      (caps.kernel.table.slot? u r.slot.toNat).map (fun x => (x.owner?, x.generation)) =
-        some (some (.process creator), r.generation) →
-      (∀ j, j ≠ r.slot.toNat →
-        (caps.kernel.table.slot? u j).map (fun x => (x.owner?, x.generation)) =
-          (s.core.table.slot? u j).map fun x => (x.owner?, x.generation)) →
+      (∀ j, (caps.kernel.table.slot? u j).map (fun x => (x.owner?, x.generation)) =
+        if j = r.slot.toNat then some (some (.process creator), r.generation)
+        else (s.core.table.slot? u j).map fun x => (x.owner?, x.generation)) →
       Placed s.core (after s creator thread a now k caps new y).core u r (.process creator) := by
-    intro u r z h1 h2 h3 h4 h5
-    obtain ⟨z', h6, h7⟩ := Option.map_eq_some_iff.1 h4
+    intro u r z h1 h2 h3 h4
+    obtain ⟨z', h6, h7⟩ := Option.map_eq_some_iff.1 ((h4 _).trans (ite_eq_left rfl))
     obtain ⟨h7, h8⟩ := Prod.mk.inj h7
     have := Placed.of_slots (c := s.core) (c' := (after s creator thread a now k caps new y).core)
-      hf h1 h6 (owner?_none_of_isFree h2) h7 h5
+      hf h1 h6 (owner?_none_of_isFree h2) h7 fun j hj => (h4 j).trans (ite_eq_right hj)
     have hn : (after s creator thread a now k caps new y).core.table.number u = r.pool := by
       rw [h3]; unfold ObjectTable.number ObjectTable.numberNat
       rw [show (after s creator thread a now k caps new y).core.table.first = _ from hf]
     rwa [UInt32.ofNat_toNat, h8, hn] at this
   exact ⟨fun u => congrArg (·.capacity u) hc,
-    place _ _ x hF.processVacant hF.processFree (congrArg ObjectRef.pool hp) (by simp [hs])
-      fun j hj => by simp [hs, hj],
-    place _ _ y hF.threadVacant hF.threadFree (congrArg ObjectRef.pool hq) (by simp [hs])
-      fun j hj => by simp [hs, hj],
+    place _ _ x hF.processVacant hF.processFree (congrArg (·.pool) hp) fun j => by simp [hs],
+    place _ _ y hF.threadVacant hF.threadFree (congrArg (·.pool) hq) fun j => by simp [hs],
     rfl, ⟨_, rfl⟩, rfl, rfl, rfl⟩
 
 /-- The slot of the creator has a record, which held what was staged and no cursor. -/
@@ -317,35 +299,46 @@ theorem record (hs : s.Holds) : creator.slot.toNat < s.records.length ∧
   have h2 := h.checked.staged
   unfold stagedBy at h2
   rw [List.getElem?_eq_getElem h1] at h2 ⊢
-  split at h2
-  · rename_i t e
-    rw [e, h2]
-  · cases h2
+  split at h2 <;> simp_all
+
+/-- The record of the creator after a commit holds what was staged with the cursor at step 0. -/
+theorem record_after (hs : s.Holds) :
+    (after s creator thread a now k caps new y).records[creator.slot.toNat]? =
+      some ⟨some k.staged, some ⟨new.child, a.entry, 0, none⟩⟩ :=
+  List.getElem?_set_self (h.record hs).1
+
+/-- The ASID of a commit is the lowest one that is free and below its last generation. -/
+theorem asid : s.core.asids.findIdx? (fun x => !x.held && x.generation.toNat < 2 ^ 64 - 1) =
+    some k.asid ∧ ∃ z, s.core.asids[k.asid]? = some z ∧ z.held = false := by
+  have h1 := h.checked.asid
+  unfold Core.chooseAsid at h1
+  split at h1
+  · rename_i n hn
+    cases h1
+    obtain ⟨hi, hx, -⟩ := List.findIdx?_eq_some_iff_getElem.1 hn
+    simp only [Bool.and_eq_true, Bool.not_eq_true'] at hx
+    exact ⟨hn, _, List.getElem?_eq_getElem hi, hx.1⟩
+  · split at h1 <;> cases h1
 
 /-- The child that the cursor of the creator names is the new one, and its thread the new one. -/
 theorem childOf_after (hs : s.Holds) : childOf (after s creator thread a now k caps new y) creator =
     some (new.child, new.thread.slot.toNat) := by
-  have hP : ThreadLemmas.Paired s.core := ⟨hs.1.2.2.2.1 _ (by simp), hs.2.2.2.2.2.2.1.1⟩
-  have h1 : (after s creator thread a now k caps new y).records[creator.slot.toNat]? = some _ :=
-    List.getElem?_set_self (h.record hs).1
   unfold childOf
-  rw [h1]
-  exact congrArg (·.bind fun j => some (new.child, j)) (hP.threadOf_new (h.entered (now := now)))
+  rw [h.record_after hs]
+  exact congrArg (·.bind fun j => some (new.child, j))
+    ((paired hs).threadOf_new (h.entered (now := now)))
 
 end Commit
 
 /-! ## The steps of the layers below -/
-
-/-- The private pages of a commit are those of its staged image. -/
-theorem Commit.pages (h : Commit s decode creator thread a k caps new y) :
-    k.pages = privatePages s k.staged := h.checked.pages
 
 /-- `SpawnCommitProjects` holds. -/
 theorem spawnCommit_projects : SpawnCommitProjects := by
   intro s s' decode creator thread a now step hf hs e
   obtain ⟨-, k, caps, new, y, h, rfl⟩ := spawnCommit_ok hf hs e
   have h1 := SpawnLemmas.spawnCommit_projects hf.1 h.booted h.run
-  simp only [h.checked.staged, Option.bind_some, ← h.pages]
+  have h2 : k.pages = privatePages s k.staged := h.checked.pages
+  simp only [h.checked.staged, Option.bind_some, ← h2]
   exact h1
 
 /-- `SpawnCommitProjectsLedger` holds. -/
@@ -404,7 +397,6 @@ theorem spawnCommit_plans (hf : FirstCaps.Holds s.core.caps) (hs : s.Holds) (dec
     step = .plan .cloneKernel ∧ ∃ r ∈ s'.records[creator.slot.toNat]?, ∃ k ∈ r.cursor,
       r.staged = stagedBy s creator ∧ k.entry = a.entry ∧ k.step = 0 ∧ k.root = none := by
   obtain ⟨rfl, k, caps, new, y, h, rfl⟩ := spawnCommit_ok hf hs e
-  exact ⟨rfl, _, List.getElem?_set_self (h.record hs).1, _, rfl, h.checked.staged.symm, rfl, rfl,
-    rfl⟩
+  exact ⟨rfl, _, h.record_after hs, _, rfl, h.checked.staged.symm, rfl, rfl, rfl⟩
 
 end Krepi.Proofs.Creation.CommitStateLemmas
