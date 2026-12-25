@@ -158,6 +158,37 @@ fn extents_fill_to_capacity_and_refuse_one_more() {
     assert_eq!(t.stats().extents, 1);
 }
 
+/// A choice made before another allocation took an extent: of the `E`
+/// extents, `E - 3` are free when it is assigned, and it needs 2.
+fn assign_late<const E: usize>() -> (
+    Ownership<E, EXCLUSION_RECORDS>,
+    Result<Allocation, OwnershipError>,
+) {
+    let mut t = table::<E>(1, &[(0, 10 * PAGE_SIZE)], &[]).unwrap();
+    allocate(&mut t, 1, 1, 1, LOW).unwrap();
+    let late = t.choose(1, 1, 2, LOW).unwrap();
+    assert_eq!(late.range, range(2 * PAGE_SIZE, PAGE_SIZE));
+    allocate(&mut t, 1, 1, 1, HIGH).unwrap();
+    assert_eq!(t.stats().extents, 3);
+    let assigned = t.assign(late, true);
+    (t, assigned)
+}
+
+#[test]
+fn a_choice_that_needs_one_extent_more_than_are_free_is_refused() {
+    let (mut t, assigned) = assign_late::<4>();
+    assert_eq!(assigned, Err(MetadataExhausted));
+    // The refusal changes nothing and consumes no generation.
+    assert_eq!(t.stats().extents, 3);
+    assert_eq!(t.owner(2 * PAGE_SIZE), Some(Owner::Free));
+    let next = allocate(&mut t, 1, 1, 1, LOW).unwrap();
+    assert_eq!(next, receipt(1, 1, 3, PAGE_SIZE, PAGE_SIZE));
+    // With as many free as it needs, it is taken.
+    let (t, assigned) = assign_late::<5>();
+    assert_eq!(assigned, Ok(receipt(1, 1, 3, 2 * PAGE_SIZE, PAGE_SIZE)));
+    assert_eq!(t.stats().extents, 5);
+}
+
 /// One bank of 300 pages and `count` firmware reservations of one byte, one
 /// on each odd page.
 fn every_other_page(count: u64) -> Result<Ownership<EXTENTS, EXCLUSION_RECORDS>, OwnershipError> {

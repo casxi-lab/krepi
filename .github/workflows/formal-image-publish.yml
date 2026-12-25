@@ -2,8 +2,9 @@
 # as a user other than root, publishes it to the GitHub Container Registry
 # tagged with the commit, prints its digest and measures the disk the build
 # needs. Pull requests build and check the same recipe without publishing it
-# (formal-image-build.yml). Actions are pinned to full commit SHAs; the
-# comment names the release.
+# (formal-image-build.yml). The steps that print text of Aeneas, Charon,
+# the image or the registry turn workflow commands off while they run.
+# Actions are pinned to full commit SHAs; the comment names the release.
 name: formal image publish
 
 on:
@@ -101,6 +102,9 @@ jobs:
 
       - name: Fetch the pinned Aeneas and Charon sources
         run: |
+          token=$(openssl rand -hex 16)
+          echo "::stop-commands::$token"
+          trap 'echo "::$token::"' EXIT
           fetch() {
             git init --quiet "$1"
             git -C "$1" fetch --quiet --depth 1 "$2" "$3"
@@ -115,9 +119,12 @@ jobs:
           git -C artifacts/image/charon submodule status --recursive
 
       - name: Check the sources and the patch against the manifest
-        run: >-
-          cargo xtask formal toolchain-check
-          --aeneas artifacts/image/aeneas --charon artifacts/image/charon
+        run: |
+          token=$(openssl rand -hex 16)
+          echo "::stop-commands::$token"
+          trap 'echo "::$token::"' EXIT
+          cargo xtask formal toolchain-check \
+            --aeneas artifacts/image/aeneas --charon artifacts/image/charon
 
       - name: Check that a missing notice fails the image build
         run: |
@@ -150,16 +157,25 @@ jobs:
             done
           } 2>&1 | tee artifacts/image/notices-check.txt
 
+      # The build runs under `deadline.sh`, which passes a cancellation on to
+      # it and ends it at 52 minutes, within the limit of the step, as in the
+      # canary.
       - name: Build the image
+        timeout-minutes: 55
         run: |
+          exec bash .github/scripts/deadline.sh --stop-commands 52m 1m bash -o pipefail -c '
           docker build --progress=plain --file verification/image/Dockerfile \
             --build-context aeneas-src=artifacts/image/aeneas \
             --build-context charon-src=artifacts/image/charon \
             --build-arg REVISION="$REVISION" --tag "$IMAGE_REF" verification 2>&1 \
-            | tee artifacts/image/build.log
+            | tee artifacts/image/build.log'
 
       - name: Record the image
+        timeout-minutes: 2
         run: |
+          token=$(openssl rand -hex 16)
+          echo "::stop-commands::$token"
+          trap 'echo "::$token::"' EXIT
           docker image inspect "$IMAGE_REF" > artifacts/image/inspect.json
           docker history --no-trunc --human=false --format '{{.Size}}\t{{.CreatedBy}}' \
             "$IMAGE_REF" > artifacts/image/layers.tsv
@@ -171,7 +187,11 @@ jobs:
             | tee -a artifacts/image/disk.txt
 
       - name: Check the image as a user other than root
+        timeout-minutes: 8
         run: |
+          token=$(openssl rand -hex 16)
+          echo "::stop-commands::$token"
+          trap 'echo "::$token::"' EXIT
           check="$RUNNER_TEMP/formal-image-check"
           mkdir -p "$check/verification"
           cp verification/lakefile.toml verification/lean-toolchain \
@@ -182,13 +202,31 @@ jobs:
             "$IMAGE_REF" bash "$check/non-root-check.sh" "$check" 2>&1 \
             | tee artifacts/image/non-root-check.txt
 
+      # A push that fails is tried again up to three times, after 10, 20 and
+      # 40 s: the registry now and then refuses the largest layer once it is
+      # sent. A new try sends only the layers that the registry does not hold.
       - name: Publish the image and print its digest
+        timeout-minutes: 40
         env:
           TOKEN: ${{ github.token }}
           ACTOR: ${{ github.actor }}
         run: |
+          token=$(openssl rand -hex 16)
+          echo "::stop-commands::$token"
+          trap 'echo "::$token::"' EXIT
           printf '%s' "$TOKEN" | docker login ghcr.io --username "$ACTOR" --password-stdin
-          docker push "$IMAGE_REF"
+          tries=4
+          for ((try = 1; ; try++)); do
+            if docker push "$IMAGE_REF"; then
+              break
+            fi
+            if ((try == tries)); then
+              echo "cannot push $IMAGE_REF in $tries tries" >&2
+              exit 1
+            fi
+            echo "pushing again, try $((try + 1)) of $tries" >&2
+            sleep $((10 * 2 ** (try - 1)))
+          done
           reference=$(docker image inspect --format '{{index .RepoDigests 0}}' "$IMAGE_REF")
           docker buildx imagetools inspect --raw "$reference" > artifacts/image/manifest.json
           docker logout ghcr.io

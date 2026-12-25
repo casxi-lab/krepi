@@ -549,7 +549,8 @@ pull requests. Where it keeps the Rust nightly, Lean and the Lake lock:
    refuses to run while `switch_export_sha256` of `linux-aarch64` is `null`.
 2. The second moves the files of the candidate to
    `verification/toolchain.json` and `verification/tooling/`, which leaves
-   no candidate, and pins the image: it sets `digest` and `revision` of
+   no candidate and needs the label `spec` with the fields of the
+   [guard](#guard), and pins the image: it sets `digest` and `revision` of
    `verification/image-pin.json` and the reference in `IMAGE` of
    `formal.yml`, `formal-measure.yml` and `formal-calibration.yml`, as the
    `workflows` step requires ([image pin](#image-pin)), and replaces
@@ -575,7 +576,9 @@ the image workflows check the built image with
 manifest in force, and with the Lake project files of `verification/`, which
 name the Lean and the packages in force. Its first pull request changes
 `verification/toolchain.json` and, where needed, `verification/tooling/`,
-that check and the Lake project files themselves. The CI job of the gate
+that check and the Lake project files themselves, so it needs the label
+`spec` with the fields of the [guard](#guard), and the second, which only
+pins the image, does not. The CI job of the gate
 still runs the image of the old pin and compares it with the new manifest
 ([image pin](#image-pin)), so the gate stops as a tool failure on that pull
 request and on every run of `main` until the second is merged.
@@ -593,11 +596,16 @@ The two image workflows run only for changes to
 `verification/image/`, a candidate included, or the two workflows.
 The publish workflow runs only on pushes to `main`, and its job alone may
 write packages; a pull request never publishes an image. Both run every
-step with `bash -eo pipefail`. Before the image build, both run the tool
-checks and a check that `check_notices` of the recipe fails when any
-component that `notices.txt` lists has a missing or empty notice. After the
-build, both run `verification/image/non-root-check.sh` in the image as the
-runner's user, without network and capabilities, with the variables that
+step with `bash -eo pipefail`, and their steps that print text of Aeneas,
+Charon, the image or the registry turn workflow commands off while they
+run, so that no line of that text acts as one. Both build the image under
+`.github/scripts/deadline.sh`, which ends the build at 52 minutes, within
+the 55 of its step, and passes a cancellation on to it. Before the image
+build, both run the tool checks and a check that `check_notices` of the
+recipe fails when any component that `notices.txt` lists has a missing or
+empty notice. After the build, both run
+`verification/image/non-root-check.sh` in the image as the runner's user,
+without network and capabilities, with the variables that
 tool commands get. It fails when an entry below `/opt/krepi-formal` cannot
 be read or can be written, or is a directory that cannot be searched, when a
 Mathlib build output cannot be read, when `lake env lean` cannot check a
@@ -608,7 +616,8 @@ when Charon and Aeneas cannot translate a crate of one function. It also
 records Git's refusal without the `safe.directory` variables, the time of
 `git status` there with and without `core.checkStat=minimal`, and whether
 Lake finds the installed library up to date. The publish workflow publishes
-only an image that passed the check. A test keeps the check's variables
+only an image that passed the check, and tries a push that fails again up
+to three times, after 10, 20 and 40 s. A test keeps the check's variables
 equal to those of tool commands, so a change of those variables also
 changes the check: its pull request builds the image, and its merge
 publishes one. Both record the available disk before and after removing
@@ -657,7 +666,10 @@ push nothing:
 - `toolchain canary verdict` concludes the run from those artifacts after
   the rows, also when one of them failed.
 
-The steps of a row end its job at the first that fails, each by its id:
+The steps of a row end its job at the first that fails, each by its id;
+those that print text of Aeneas, Charon or the image turn workflow commands
+off while they run, as does the step of `canary limits` that resolves the
+head:
 
 1. `runner`, `disk`, `sampler`, `xtask` and `copy`: record the runner and
    refuse a root user or a checkout of another owner, record the disk,
@@ -776,10 +788,11 @@ one of a failure. Of the build log, the error line and the output lines of
 the failure block are read; only the script that the error line of a failed
 process quotes, which the first line of the block also names, is left out,
 since it holds the recipe's own texts. The summary of the workflow run and
-one annotation give the finding, and the artifact
-`formal-canary-<run>-<attempt>` holds `verdict.json`. The artifact of each
-part holds, from `artifacts/canary/`, the records, the outputs of
-`resolve`, `derive` and `toolchain-check`, the manifest of the build and
+one annotation, which holds the first line of the detail, escaped, give the
+finding, and the artifact `formal-canary-<run>-<attempt>` holds
+`verdict.json`. The artifact of each part holds, from `artifacts/canary/`,
+the records, the outputs of `resolve`, `derive` and `toolchain-check`, the
+manifest of the build and
 that of the gate, the diff of the derived files, the two commits and the
 exit statuses of the build and of its parts; from `artifacts/image/`, the
 build log, `versions.json`, the switch export, the layers and the disk
@@ -817,7 +830,7 @@ others are planned.
 | --- | --- |
 | `cargo xtask formal toolchain-check --aeneas DIR --charon DIR` | Checks Aeneas and Charon checkouts and the Aeneas patch against the tool manifest ([tool checks](#tool-checks)) |
 | `cargo xtask formal run [--target NAME]... [--shard NAME [--comparator]] [--calibration] [--keep]` | The proof gate on a snapshot of the gate inputs, with its receipt ([gate run](#gate-run)); `--target` runs only the part of the named targets, their extraction and the phase `targets`, `--shard` only the qualification job, the base run of a lane, whose [comparator](#comparator) `--comparator` runs after it, or the part of a formal target ([shards and merge](#shards-and-merge)), `--calibration` runs in the layout of the [calibration target](#calibration-target), and `--keep` keeps the work directory of the run ([layout](#layout)). Its phases are, on a pull request, the [guard](#guard), which records its rules; then the [qualification](#qualification), the extraction of the selected and the formal targets, the [base round](#base-round) and the selected [targets](#proof-targets) with their [mutants](#mutants), which every run of the whole gate has |
-| `cargo xtask formal guard --event PATH` | Checks a pull request, given by the JSON of its `pull_request` event, against the rules for changes of statements, proofs, sources and registries ([guard](#guard)) |
+| `cargo xtask formal guard --event PATH` | Checks a pull request, given by the JSON of its `pull_request` event, against the rules for changes of statements, proofs, sources, registries and tool pins ([guard](#guard)) |
 | `cargo xtask formal check [--write] [--calibration]` | The inventory of the production functions against the `proves` and `unclosed` lists of the targets and against `open.json`, which it compares with what the contracts give, the rules of the registry ([proof targets](#proof-targets)) and of the waiver record ([waivers](#waivers)), the lists of survivors ([source mutants and survivors](#source-mutants-and-survivors)), the shard plan and the budget of each shard ([shard plan and disk guard](#shard-plan-and-disk-guard)), the lanes ([lanes](#lanes)) and the refusal of what the gate does not support yet ([legacy inventory and admission](#legacy-inventory-and-admission)); `--write` first writes `open.json`, and `--calibration` checks the calibration target, which no contract describes. It runs no tool and proves nothing |
 | `cargo xtask formal vectors [DOMAIN/COMPONENT]` | Replays the test vectors of a component's contract, or of each component whose contract names a replay, through its specification with the pinned Lean and compares the results line by line with those that its Rust host tests wrote ([test vectors](#test-vectors)). It writes no receipt and proves nothing |
 | `cargo xtask formal drt [--seed S] [--sequences N] [--replay FILE] [--repeat] [--receipt FILE] [--build-corpus FILE] [--image] [--kernel EXE --mutant EXE]` | Runs the [differential random tests](#differential-random-tests) of `objects`: `N` sequences from the seed `S`, 200 from 0 by default, made with the driver of the specification, or with `--replay` the entries of the corpus `FILE`, answered by the host side and compared step by step, with the two negatives; `--repeat` judges only whether a sequence differs ([reproducing a difference](#reproducing-a-difference)), `--receipt` writes the counts, the conclusion and the seconds to a JSON file, and `--build-corpus`, here only, then writes a [corpus](#corpus) of the sequences; `--image` runs them in a container of the pinned image on the test executables built on the host, as CI does, and `--kernel` and `--mutant` take the two test executables built. It proves nothing |
@@ -873,7 +886,9 @@ the targets, in `run.rs`.
 The gate inputs are defined once, in `paths.rs`: the inputs of extraction,
 which are the kernel workspace `kernel/`, the qualification crate
 `verification/qualification/` and `.cargo/config.toml`, which Cargo reads
-in the repository; and `verification/`, `xtask/`, `.github/workflows/`,
+in the repository; and `verification/`, `xtask/`, the host tooling crate
+`tools/`, which is compiled into `xtask`, `.github/workflows/`,
+`.github/scripts/`, whose scripts run the commands of the workflows,
 `rust-toolchain.toml` and `toolchains.toml`. A run
 
 1. takes the snapshot: the commit checked out, its root tree, and the Git
@@ -906,10 +921,12 @@ in the repository; and `verification/`, `xtask/`, `.github/workflows/`,
    ([Cargo configuration](#cargo-configuration));
 5. fails when Cargo would read a Cargo configuration in the export that is
    not the snapshot's ([Cargo configuration](#cargo-configuration)), and
-   rejects the run when a manifest of the exported kernel workspace has a
-   path dependency outside `kernel/`, as the `manifests` step of
-   `cargo xtask check` does for the checkout, whether or not the export
-   holds the path; either way Cargo then does not run;
+   rejects the run when a manifest of the exported kernel workspace, or in
+   the layout of the [calibration target](#calibration-target) of its
+   workspace, has a path dependency outside that workspace, whether or not
+   the export holds the path; either way Cargo then does not run. The
+   `manifests` step of `cargo xtask check` applies the rule to `kernel/` in
+   the checkout;
 6. resolves the exported kernel workspace with
    `cargo metadata --format-version 1 --locked --offline --all-features --manifest-path kernel/Cargo.toml`
    and rejects the run unless the workspace root is `kernel/` and every
@@ -1070,8 +1087,10 @@ each of the targets `fdt` and `page-tables` come from three earlier whole
 runs of the gate by hand at the one commit of a measuring branch that gave
 each of those parts a budget of 3,300 s, each from the run in which it took
 the most seconds. The plan of the calibration target has `qualification`,
-`lane/calibration` and its three parts `target/calibration/1` to
-`target/calibration/3`, all of one run. Each entry has these fields:
+the lanes `lane/calibration` and `lane/lease`, the three parts of
+`calibration`, `target/calibration/1` to `target/calibration/3`, and the
+part of `lease`, `target/lease/1`, all of one run; a unit test holds it to
+these parts and to one run. Each entry has these fields:
 
 | Field | Content |
 | --- | --- |
@@ -1120,9 +1139,10 @@ and that budget from its start. Two workers build the mutants of a part
 side by side, each in a stage of its own that starts from the build of its
 target ([registered mutants](#registered-mutants)). On a standard
 `ubuntu-24.04-arm` runner each of the three parts of the `calibration`
-target, with ten of its 30 mutants, took about 90 s, against its
-registered budget of 1,000 s, and the parts of the gate stayed well within
-the wall-clock limit, the memory and the disk of the runner.
+target, with ten of its 30 mutants, took 89 to 100 s and the part of
+`lease`, with its three mutants, 61 s, each against its registered budget
+of 1,000 s, and the parts of the gate stayed well within the wall-clock
+limit, the memory and the disk of the runner.
 
 The disk guard of a run, after the steps of the gate inputs and before the
 first phase, reads the plan of the export. A run of a part counts that
@@ -1724,8 +1744,8 @@ which has no `checks`, is not current. A record is
    gate inputs of the checkout are clean. The commit and the tree are not
    compared, so the record of a head is current for every commit with the
    same gate inputs, such as the merge of its pull request into `main`; a
-   change outside the gate inputs, such as below `tools/` or
-   `.github/scripts/`, leaves the record current;
+   change outside the gate inputs, such as below `docs/` or `user/`, leaves
+   the record current;
 2. its `image` is the reference that the image pin of the checkout names
    ([image pin](#image-pin));
 3. each unit that the checkout registers, of the qualification, of the
@@ -2148,7 +2168,7 @@ it allows:
 | --- | --- | --- |
 | Specification | Own modules below `Krepi` outside `Krepi.Proofs` that are not the proof module of a qualification case | Nothing |
 | Qualification | The proof module of a qualification case, and the reviewed external declarations installed for the case | The axioms that the case's generated files declare |
-| Target | Modules below `Krepi.Proofs` | The names in `axioms.json`; the axioms of the native decisions of a declaration that a `native-decision` item of `tcb.json` names, declared in the module of the item's `file`; the axioms of the native decisions of a lemma of the Aeneas Lean library that a `library-native-decision` item names, `_private.<source>.0.<declaration>._native.<tactic>.ax_<i>_<j>` declared in the item's `source`; and an axiom that a generated or reviewed external file of the stage declares and whose name starts with the `prefix` of an `axiom-pattern` item, in whole components |
+| Target | Modules below `Krepi.Proofs` | The names in `axioms.json`; the axioms of the native decisions of a declaration that a `native-decision` item of `tcb.json` names, declared in the hand-written module of the item's `file`; the axioms of the native decisions of a lemma of the Aeneas Lean library that a `library-native-decision` item names, `_private.<source>.0.<declaration>._native.<tactic>.ax_<i>_<j>` declared in the item's `source`; and an axiom that a generated or reviewed external file of the stage declares and whose name starts with the `prefix` of an `axiom-pattern` item, in whole components |
 
 `sorryAx` is in no row. The case audits of the qualification use the same
 table with the qualification kind. A theorem of a proof module of a target
@@ -2292,9 +2312,14 @@ breaks a rule:
   or that of the calibration target, or below `verification/externals/`,
   and is a module file: its header starts with `module`;
 - `native_decide`, `bv_decide`, and the name `native`, which `decide`
-  takes as an option, such as in `decide +native` or
-  `decide (native := true)`, appear only in a file that a
-  `native-decision` item of the `tcb.json` of its project names;
+  takes as an option, such as in `decide +native` or in a configuration
+  `{ native := true }` defined elsewhere, appear only in a file that a
+  `native-decision` item of the `tcb.json` of its project names. The name
+  is allowed right after `|` on its line, where it is a constructor, and
+  right after `.` on its line unless `:` follows, where it is a constructor
+  or a field that is read. A dotted name is one name, so
+  `{ w with cfg.native := true }` passes, and only the audit and the
+  comparator reject an axiom that it leads to;
 - `axiom` appears only below `verification/externals/`;
 - a file of the statement side imports neither the root module `Krepi` nor
   a module below `Krepi.Proofs`
@@ -2314,11 +2339,11 @@ library itself declares the native-decision axioms of some of its lemmas,
 among them the `bv_mod_size` lemmas that `bv_tac` uses; a target theorem
 that depends on one of them fails the audit unless an item of `tcb.json`
 admits the axiom, which for such a lemma is its `library-native-decision`
-item, and the comparator then permits it. The audit takes the `file` of
-a `native-decision` item for the module that declares the axiom when its
-path ends with the file of that module, and the gate does not check that
-the file is hand-written: the review that the label `spec` requires
-checks that each item names what its kind is for.
+item, and the comparator then permits it. A `native-decision` item admits
+the axiom only when the module that declares it is a hand-written one,
+below `Krepi`, and the `file` of the item is the path of that module in
+the Lake project of the layout; the review that the label `spec` requires
+checks that the item belongs in the trusted base.
 
 ### Comparator
 
@@ -2395,10 +2420,11 @@ cannot read them. It
      unit as `public theorem <theorem> : <statement> := sorry`. The
      configuration names the challenge, the solution module `Krepi`, the
      theorems and the permitted axioms. Exit 0 is `VERIFIED`, and exit 1
-     `REJECTED`, with the lines of the comparator that hold `error:`,
-     unless a line starts with `error: Child exited with `: a build or an
-     export in its sandbox did not finish, as for a name that the
-     challenge lacks, which is a `TOOL_FAILURE`, as is any other status
+     `REJECTED`, with the lines of the comparator that hold `error:` or
+     `error(<name>):`, unless a line starts with
+     `error: Child exited with `: a build or an export in its sandbox did
+     not finish, as for a name that the challenge lacks, which is a
+     `TOOL_FAILURE`, as is any other status
      ([results](#results)).
 
 The permitted axioms of a unit are the axioms that the audit of the base
@@ -2466,14 +2492,16 @@ statements, runs neither.
 ### Guard
 
 `cargo xtask formal guard --event PATH`, in `guard.rs`, checks a pull
-request against the rules for changes of statements, proofs, sources and
-registries.
+request against the rules for changes of statements, proofs, sources,
+registries and tool pins.
 `PATH` is the JSON of a `pull_request` event as GitHub writes it, the file
-of `GITHUB_EVENT_PATH`; the guard reads `pull_request.base.sha`,
-`pull_request.head.sha`, the names of `pull_request.labels`, and
-`pull_request.body`, which may be absent or `null`, and fails on an event
-without the two commits and the labels. It runs Git itself in the
-repository root, with literal pathspecs and without optional locks, in an
+of `GITHUB_EVENT_PATH`, in CI with the labels that the pull request has when
+the job reads them ([CI job](#ci-job)); the guard reads
+`pull_request.base.sha`, `pull_request.head.sha`, the names of
+`pull_request.labels`, and `pull_request.body`, which may be absent or
+`null`, and fails on an event without the two commits and the labels. It
+runs Git itself in the repository root, with literal pathspecs and without
+optional locks, in an
 environment of the caller's `PATH` alone with `GIT_CONFIG_NOSYSTEM=1` and
 `GIT_CONFIG_GLOBAL=/dev/null`, so that variables such as `GIT_DIR` and
 `GIT_INDEX_FILE` and the caller's configuration cannot change what it
@@ -2494,6 +2522,10 @@ From Git alone, the guard finds
 - among those paths, the statement side, the proof files, which are the
   `.lean` files below `verification/Krepi/Proofs/`, and the sources, which
   are the `.rs` files below `kernel/` and `user/`, `build.rs` included;
+- among them also the tool pins, `verification/toolchain.json`,
+  `verification/extraction.toml` and every path below
+  `verification/tooling/`, by their paths alone, so that a change of a
+  comment counts too;
 - the statements no longer proved: each `name` that `statements.json`
   registers as proved at the merge base and not at the head, because the
   statement became planned, was removed or was renamed;
@@ -2545,13 +2577,13 @@ comment, where no line starts with the name of a field.
 | `Phase` | The phase of the proof work that the pull request belongs to: `statement`, `proof` or `rewrite` |
 | `Author` | The opaque id of the author of the pull request, in the same form as `Review` |
 
-The labels are `spec` for a change of statements and for the registry
-changes below, `proof` for a change of proofs, and `ai-proof` for a pull
-request with proofs that an AI system wrote, which the guard records and
-never judges. Other labels are recorded and ignored. The rules are rows of
-one table, to which later checks add theirs; each rule from
-`registry-target-removed` on fails when it finds something and the label
-`spec` is missing:
+The labels are `spec` for a change of statements, for one of the tool pins
+and for the registry changes below, `proof` for a change of proofs, and
+`ai-proof` for a pull request with proofs that an AI system wrote, which
+the guard records and never judges. Other labels are recorded and ignored.
+The rules are rows of one table, to which later checks add theirs; each
+rule from `registry-target-removed` on fails when it finds something and
+the label `spec` is missing:
 
 | Rule | Fails when |
 | --- | --- |
@@ -2561,6 +2593,7 @@ one table, to which later checks add theirs; each rule from
 | `heartbeats-need-review` | A heartbeat limit is newly raised and `Heartbeats-Review` is missing |
 | `phase-and-author` | The label `spec` or `proof` is present and `Phase` or `Author` is missing, or `Phase` is not `statement`, `proof` or `rewrite` |
 | `proof-of-registered-statements` | A statement is restated and the label `spec` is missing: a proof may only prove a statement that the merge base registers |
+| `tool-pins-need-spec` | `verification/toolchain.json`, `verification/extraction.toml` or a path below `verification/tooling/` changed and the label `spec` is missing; a candidate, the image pin and the image recipe are no tool pins |
 | `registry-target-removed` | A target of the merge base is not registered at the head |
 | `registry-theorem-removed` | A theorem of an obligation of a target of the merge base is not one of that target at the head |
 | `registry-mutant-removed` | A mutant of a target of the merge base is not one of that target at the head |
@@ -2604,9 +2637,10 @@ reason of a registry rule starts with what it found, such as
 `<model> for <target> in models.json`, and ends with
 `without the label spec`; with the label, `spec-approval` requires the
 review and the approval as for a statement change. The approved hash is the
-statement hash, which does not cover `targets.json`, `models.json` or
-`tcb.json`: a registry changed after the approval leaves the approval valid,
-so the reviewer checks the registries of the head that carries the label.
+statement hash, which does not cover `targets.json`, `models.json`,
+`tcb.json` or the tool pins: one of them changed after the approval leaves
+the approval valid, so the reviewer checks those of the head that carries
+the label.
 Each item of a reason, a path or a value of a registry, is printed escaped,
 as `cargo xtask formal impact` prints paths, so that none splits a line.
 `cargo xtask formal guard` compares the registries of the production layout,
@@ -2639,7 +2673,7 @@ statement about the code. The conventions:
 | Ended by a signal | All | `TOOL_FAILURE` |
 | Exited with a status above 128 | All | `TOOL_FAILURE` |
 | `lake build` prints `error: Lean exited with code N` with `N` above 128 | The four builds | `TOOL_FAILURE` |
-| Charon exits with 255 | Charon | `TOOL_FAILURE` |
+| Exited with 255 | Charon, the `cargo build` of a source mutant | `TOOL_FAILURE` |
 | Cargo reports a process ended by a signal, as in `(signal: 9, SIGKILL: kill)` | Charon, the `cargo build` of a source mutant | `TOOL_FAILURE` |
 | Exits with an error, and no error names a place in the code | The `cargo build` of a source mutant | `TOOL_FAILURE` |
 | Could not start or could not keep its output | All | `TOOL_FAILURE` |
@@ -2897,7 +2931,7 @@ The `guard` record has these fields:
 | --- | --- |
 | `base`, `head` | The base and head commits of the pull request |
 | `merge_base` | Their merge base |
-| `labels` | The labels of the pull request, sorted |
+| `labels` | The labels of the event of the run, sorted; the job `formal guard` judges those that the pull request has instead |
 | `ai_proof` | Whether it has the label `ai-proof` |
 | `statement_hash` | The statement hash of the head |
 | `statement_side`, `proofs`, `sources` | The paths of the statement side, the proof files and the sources that changed since the merge base |
@@ -2947,8 +2981,9 @@ the mode of their trigger ([receipt](#receipt)): `REQUIRED` on a pull
 request, `FORCED_FULL` on a manual run `full`, `WEEKLY` on a manual run
 `weekly` and on the schedule, and none on a push. The jobs run on a
 GitHub-hosted `ubuntu-24.04-arm` runner, may only read the repository's
-contents, the six checks and the review below also its workflow runs, use
-no stored credentials, and run actions pinned to full commit SHAs.
+contents, the six checks and the review below also its workflow runs and
+`formal guard` its pull requests, use no stored credentials, and run
+actions pinned to full commit SHAs.
 
 The gate runs when the label `full-check` is added to a pull request whose
 change affects it, by the decision of the job `formal fast` below, and on
@@ -3248,11 +3283,17 @@ cannot list them; from the list it gives the decision, `affected` or
 rule of the registry allows, as its outputs, and it uploads the list as
 `formal-impact-<commit>-<attempt>`. `formal guard` runs
 `cargo xtask formal guard` with the event of the run ([guard](#guard)), and
-its failure fails the job. Each first fails on any event but a pull
-request and on a re-run of an older run, as above, then checks out the head
-with its history, builds xtask, runs its command under
-`.github/scripts/deadline.sh --stop-commands` with 1 minute and 30 s for
-its kill, and writes what the command printed into the summary of the
+its failure fails the job. A step before it replaces the labels of the event
+by those that the API gives the pull request at that time, since the run
+that is left of those that opening a pull request with labels starts may be
+one whose event lacks them; the description, the base and the head stay
+those of the event. That step fails when the request fails, when the pull
+request has another head than the event, and when its labels lack the one
+that the event added or hold the one that it removed. Each first fails on
+any event but a pull request and on a re-run of an older run, as above,
+then checks out the head with its history, builds xtask, runs its command
+under `.github/scripts/deadline.sh --stop-commands` with 1 minute and 30 s
+for its kill, and writes what the command printed into the summary of the
 workflow run, with each carriage return escaped and indented as code; each
 has 10 minutes.
 
@@ -4044,8 +4085,9 @@ no image holds:
   and a change of the tools changes the files of `verification/` alone;
 - its registries: `targets.json`, `statements.json`, and `models.json`,
   `axioms.json` and `tcb.json`, which are empty; its shard plan
-  `shards.json`, with the entries `qualification`, `lane/calibration` and
-  `target/calibration/1` to `target/calibration/3`
+  `shards.json`, with the entries `qualification`, `lane/calibration`,
+  `lane/lease`, `target/calibration/1` to `target/calibration/3` and
+  `target/lease/1`
   ([shard plan and disk guard](#shard-plan-and-disk-guard)); and its lanes
   `lanes.json`, with the lanes `calibration` and `lease` ([lanes](#lanes)).
 
@@ -4950,10 +4992,12 @@ Generated modules and the root module exist only in the stages of a run.
 of the [guard](#guard) review its changes.
 Nor are the pins of the tools: `verification/toolchain.json` and the patch
 of the Aeneas Lean library in `verification/tooling/` also decide what the
-definitions of that library mean, but a change of them changes no
-statement hash and needs no label `spec`; such a change is checked by
-`cargo xtask formal toolchain-check` and the image build ([tool
-checks](#tool-checks)).
+definitions of that library mean. A change of them changes no statement
+hash, but the guard requires the label `spec` for it, and
+`cargo xtask formal toolchain-check` and the image build check it ([tool
+checks](#tool-checks)). The same holds in the guard for
+`verification/extraction.toml`, which every change of the target triple of
+the extraction must also change.
 
 Statements, and the definitions that they use, are exposed and public:
 their module opens `@[expose] public section` after its imports, and a

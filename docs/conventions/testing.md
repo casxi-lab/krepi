@@ -199,9 +199,10 @@ The steps are:
    a file of its project. Each file lies below `Krepi/` of its project or
    below `verification/externals/` and is a module file;
    outside comments and strings, but for the `{}` parts of strings,
-   `native_decide`, `bv_decide` and the option `native` of `decide` appear
-   only in a file that a `native-decision` item names, and `axiom` only
-   below `verification/externals/`; no string reads otherwise as an
+   `native_decide`, `bv_decide` and the name `native`, an option of
+   `decide`, but for a constructor or a field that is read, appear only in
+   a file that a `native-decision` item names, and `axiom` only below
+   `verification/externals/`; no string reads otherwise as an
    interpolated string; and no file of the statement side imports the root
    module `Krepi` or a module below `Krepi.Proofs`;
 9. `subset`: the [mechanical checks](provable-subset.md#mechanical-checks)
@@ -460,7 +461,10 @@ unless the run is cancelled and are skipped only on `main`, whose first
 steps, which the tests run with bash for each event and decision, fail on
 an event or a ref that they do not judge and, with a stand-in of `gh`, on a
 re-run of a run of a pull request that is not the newest of its head, with
-read access to the workflow runs, and whose verdicts judge the
+read access to the workflow runs, whose guard takes the labels of the pull
+request from a stand-in of `gh` and everything else from the event, and
+fails on another head, a failed request and labels that do not agree with
+the event, and whose verdicts judge the
 record by its schema, run, commit, trigger and conclusion or hard gate;
 to its events, the gate on the
 label `full-check` for a change that affects it and on a manual or weekly
@@ -477,9 +481,16 @@ the calibration, whose check of the two challenges that the comparator
 must reject they run with jq on receipts and logs of their own; to a
 notice of its limit in every job whose limit is an expression; to main
 commands that run under `deadline.sh` at a deadline at least two minutes
-before the limit of their step, and to every command of their steps under
-that script at a deadline that with its kill-after ends before that limit;
-and to the scripts of the measurement
+before the limit of their step, the builds of the image in the canary and
+the two image workflows included, and to every command of their steps under
+that script at a deadline that with its kill-after ends before that limit,
+whose failure no pipe to `tee` hides;
+to workflow commands that are off in every step of those three workflows
+that prints text of Aeneas, Charon, the image or the registry, which one
+test runs with a stand-in of `git` that prints a workflow command, and to
+one annotation of the verdict of the canary, whatever its detail; to the
+retries of a failed push of the image, with stand-ins of `docker` and
+`sleep`; and to the scripts of the measurement
 steps, which run with the flags of the runner's shell. One more holds the
 sentence of [CI job](../formal-verification.md#ci-job) that names the
 required checks of `main` to the check and the summary of the pull request
@@ -1575,7 +1586,8 @@ in place of those in force where the commit has them: `formal image build`
 build, builds the image of the proof tools without publishing it and checks
 it as a user other than root; and `formal image publish`
 (`.github/workflows/formal-image-publish.yml`) on every push to `main`,
-which does the same and publishes the image only after that check
+which does the same and publishes the image only after that check, with
+three more tries of a push that fails
 ([changing a tool](../formal-verification.md#changing-a-tool)). Both upload
 the build record, with the disk measurement and the output of the check, as
 a workflow artifact. The toolchain canary below runs it too, on each run
@@ -1674,7 +1686,7 @@ run under `nohup`; the test of an ignored SIGHUP starts the test
 executable again in the same way, once with SIGHUP ignored.
 
 `cargo xtask formal guard --event PATH` checks a pull request against the
-rules for changes of statements, proofs, sources and registries
+rules for changes of statements, proofs, sources, registries and tool pins
 ([guard](../formal-verification.md#guard)). Its unit tests run in the
 `test` step above, on Git repositories with a commit for each change and
 with `pull_request` events in the form that GitHub writes; the test of its
@@ -1689,7 +1701,8 @@ and is not part of the check. On every event of a pull request to
 `main`, the job `formal fast` of `.github/workflows/formal.yml` runs it
 with the base of the pull request, whose decision starts the gate on the
 label `full-check`, and the job `formal guard` runs
-`cargo xtask formal guard` with the event of the run; both run on the
+`cargo xtask formal guard` with the event of the run and the labels that the
+pull request has at that time; both run on the
 runner without the image, write the output of their command into the
 summary of the run and are required checks of `main`
 ([CI job](../formal-verification.md#ci-job)). On a manual or scheduled run of

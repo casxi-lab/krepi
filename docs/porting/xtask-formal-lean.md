@@ -35,10 +35,10 @@ state for the tooling taken from the CAS project.
 
 Taken unchanged from outside the copy list, so not counted among its
 items: the value of `STANDARD_AXIOMS` (line 42), with a new comment, and
-the bodies of `errors` (lines 381 to 387) and `module_file` (lines 389 to
-392). Written in krepi after the CAS project: `PROJECT_FILES` (line 37),
-and the stage of a unit, `create_stage`, after `Stage::create` (lines 141
-to 172) and `link_backend` (lines 107 to 130).
+the body of `module_file` (lines 389 to 392); that of `errors` (lines 381
+to 387) has the change below. Written in krepi after the CAS project:
+`PROJECT_FILES` (line 37), and the stage of a unit, `create_stage`, after
+`Stage::create` (lines 141 to 172) and `link_backend` (lines 107 to 130).
 The arguments of the Lake commands, `build_args` and `check_args`, follow
 `build` (lines 237 to 257) and `check_file` (lines 262 to 284), whose
 commands run through the gate of `cargo xtask formal run`; `build_args`
@@ -53,6 +53,8 @@ heartbeat counts and the listing of the installation are new.
 ## Changes
 
 - `parse_axioms`, `diagnostic` and `proof_messages`: none.
+- `errors` also takes a line with `error(<name>):`, which `lake env lean`
+  prints for an error that has a name.
 - `confined_errors`: a line `error: Lean exited with code` is a problem
   whatever its code, since Lean 4.35.0 prints it only when Lean ends
   otherwise than with 1 after an error; the CAS project allowed the code 1.

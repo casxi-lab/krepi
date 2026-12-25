@@ -2285,6 +2285,18 @@ mod tests {
         let why = "parts (main abc): the receipts of the parts are not of one commit, tree, run and attempt: lane/l, qualification, target/b/1 at commit c, tree t, run 1, attempt 1; target/a/1 at commit d, tree t, run 1, attempt 1";
         assert_eq!(defect.detail, why);
         fs::write(&receipts, text).expect("the receipt");
+        // A part with a second record fails the run.
+        let second = root.join(PARTS).join("again");
+        left(
+            &second,
+            "target/a/1",
+            &row_at("target/a/1", "shard", "success"),
+        );
+        let failed = judged();
+        assert_eq!(failed.verdict, Finding::Failed, "{failed:?}");
+        let why = "target/a/1 (main abc): the part left 2 records, not one";
+        assert_eq!(failed.detail, why);
+        fs::remove_dir_all(&second).expect("remove the second record");
         // A part without its record fails the run.
         let file = within(&dirs["target/a/1"], DIR).join(PART);
         fs::remove_file(&file).expect("remove the record");
@@ -2708,8 +2720,9 @@ mod tests {
         let theirs = step(gate, summary, &["GATE_OUTCOME: ${{ steps.gate.outcome }}"]);
         assert_eq!(step(parts, summary, &[outcome]), theirs);
         let check = "Check the sources and the patch against the manifest";
-        let tee = ["2>&1 | tee artifacts/canary/toolchain-check.txt"];
-        assert_eq!(step(parts, check, &tee), step(BUILD, check, &[]));
+        let tee = " \\\n            2>&1 | tee artifacts/canary/toolchain-check.txt";
+        let theirs = step(BUILD, check, &[]).join("\n") + tee;
+        assert_eq!(step(parts, check, &[]).join("\n"), theirs);
         // The gate, the base run and the comparator of a lane and the part of
         // a target are those of the jobs `formal run`, `formal lane` and
         // `formal shard`, with their limits, but for two lines: the canary
