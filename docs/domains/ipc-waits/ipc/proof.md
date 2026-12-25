@@ -118,8 +118,9 @@ modules, `Endpoints`, `Call`, `Receive`, `Ends` and `Ledger`, that restate
 theorems about the generated functions that other modules there prove, so
 that the build of a mutant fails in those modules, and the modules that
 import a module that fails are not built. The obligations hold the public
-theorems of these modules that name a definition that Aeneas generated for a
-function or a constant, directly or through a definition of the statements
+theorems of these modules, those declared as theorems and not the
+projections of a structure, that name a definition that Aeneas generated for
+a function or a constant, directly or through a definition of the statements
 or of the proof modules, 517 in all, each in the first obligation, in the
 order of the roots, whose root reaches every generated definition that the
 theorem names. Each of the 351 functions that the target lists in `proves`,
@@ -168,8 +169,8 @@ values of the code.
 | --- | --- | --- | --- |
 | A `usize` has 64 bits (`Usize64`, `System.Platform.numBits = 64`), the first premise of every refinement statement | The extraction triple, `aarch64-unknown-none`, and the 64-bit platforms that the contract describes | - | The 9 roots, `charge_if` and `available`: it does not restrict the inputs, it names the platform of the contract and of the extraction; the code indexes the records and the copies by slot numbers in `usize` |
 | The endpoint records with their copies, the object table and the write-set buffer stand for the endpoints and the object table that the write set would leave (`EndpointsRepr`): the buffer is well-formed over the table (`WriteSet.WellFormed`); the endpoint pool has at most `RECORDS` = 256 slots; each slot reads as the state has it, as cleared when its record is not that of the present endpoint (`endpoint_eq`); and the copies keep their shape, with the key of each in the buffer (`shaped`, `staged`) | No theorem: the boot, with empty records, copies and buffer, and for the capacity its wiring ([extractability](contract.md#extractability)) | Each write entry, for the copies and the buffer that it leaves. No theorem gives it after the write-back of a composer, nor after a slot is released and occupied again | The 9 roots |
-| The reply records, the wait records, the scheduler record and the ledger with their copies stand for the rest of the state, but for its results and the capability tables (`StateRepr`): the thread pool has at most `RECORDS` slots, and the loans of the budget-ledger layer one entry for each (`loans_len`); each thread slot reads as the state has it, but that the badge, the words, the transfer and the links in the queue of an endpoint are compared for a queued call alone (`thread_eq`); a thread whose call is not queued has no badge, no words and no transfer in the record of the code (`call_cleared`); a thread that waits is `Blocked` for the scheduler, takes six result registers and has no pause (`wait_code`); the wait of a call or of a receive has its endpoint and its entry (`wait_record`); while a thread waits in a receive, the receiver that its reply record names is that thread, in the process of that entry (`party`), and of a thread that does not, the slots of a receive and the entry of a wait may be left of different waits; the dispatch is that of the state, its thread the present one of its slot (`dispatch_eq`, `dispatch_ref`); the ledger stands for that of the state (`ledger_repr`), whose object table agrees with that of the capabilities state on the thread pool (`pools_agree`); and the copies keep their shape, with the key of each in the buffer (`copies_shaped`, `copies_staged`) | No theorem: the boot, as for the endpoints, with new reply records, which have none of the three | Each entry of the last column, for the copies and the buffer that it leaves. No theorem gives it after the write-back of a composer, after a thread slot is released and occupied again, for the dispatch that the scheduler chooses, for a wait on a notification or on a wait set, or for the copies that an entry of another component has written before in the same write set. That a thread in a wait on a notification or on a wait set, or in a sleep, has no pause is for the representation of the target [`waits`](../waits/proof.md#waits) to give | `call`, `receive`, `reply`, `settle`, `reply_deleted` and `drain_step`; `charge_if` and `available` take the relation of the ledger alone (`Ledger.StateRepr`) |
-| The capability tables with their changed counts, the object table and the buffer stand for the capabilities state (`Caps.StateRepr`) | The premises of the [capabilities proof path](../../objects-capabilities/capabilities/proof.md#premises), of which it is the relation on the generated types of this target | Its entries, proved in the target `capabilities` on the generated types of that one and here, for those that this target reaches, on its own | `call`, `receive` and `reply`; the other entries do not take the tables |
+| The reply records, the wait records, the scheduler record and the ledger with their copies stand for the rest of the state, but for its results and the capability tables (`StateRepr`): the thread pool has at most `RECORDS` slots, and the loans of the budget-ledger layer one entry for each (`loans_len`); each thread slot reads as the state has it, but that the badge, the words, the transfer and the links in the queue of an endpoint are compared for a queued call alone (`thread_eq`); a thread whose call is not queued has no badge, no words and no transfer in the record of the code (`call_cleared`); a thread that waits is `Blocked` for the scheduler, takes six result registers and has no pause (`wait_code`); the wait of a call or of a receive has its endpoint and its entry (`wait_record`); while a thread waits in a receive, the receiver that its reply record names is that thread, in the process of that entry (`party`), and of a thread that does not, the slots of a receive and the entry of a wait may be left of different waits; the dispatch is that of the state, its thread the present one of its slot (`dispatch_eq`, `dispatch_ref`); the ledger stands for that of the state (`ledger_repr`), whose object table agrees with that of the capabilities state on the thread pool (`pools_agree`); and the copies keep their shape, with the key of each in the buffer (`copies_shaped`, `copies_staged`) | No theorem: the boot, as for the endpoints, with new reply records, which have none of the three | Each of the six entries of the last column, for the copies and the buffer that it leaves, and `charge_if` the relation of the ledger. No theorem gives it after the write-back of a composer, after a thread slot is released and occupied again, for the dispatch that the scheduler chooses, for a wait on a notification or on a wait set or for a sleep, or for the copies that an entry of another component has written before in the same write set. That a thread in a wait on a notification or on a wait set, or in a sleep, has no pause is for the representation of the target [`waits`](../waits/proof.md#waits) to give | `call`, `receive`, `reply`, `settle`, `reply_deleted` and `drain_step`; `available` takes the relation of the ledger alone (`Ledger.StateRepr`), and `charge_if` that and the one of the buffer with its keys (`WriteSetRepr`), which asks neither that it is well-formed over the table nor that it has room |
+| The capability tables with their changed counts, the object table and the buffer stand for the capabilities state (`Caps.StateRepr`) | The premises of the [capabilities proof path](../../objects-capabilities/capabilities/proof.md#premises), of which it is the relation on the generated types of this target | Its entries, proved in the target `capabilities` on the generated types of that one and here, for those that this target reaches, on its own; `call`, `receive` and `reply`, for the copies and the buffer that they leave. No theorem gives it after the write-back or the discard of a composer | `call`, `receive` and `reply`; the other entries do not take the tables |
 | The capability tables and the object table stand for the same capabilities state without the buffer (`Caps.Stored`) | No theorem: the composer, whose write set has changed nothing in them before the call | - | `call` and `reply`, whose lookups read the tables and not the buffer; `receive` has it from `AtRest` |
 | A reference to a thread, or to an endpoint, resolves on the object table of the code exactly when it resolves on that of the state (`SameLive`) | No theorem: the composer, whose write set has neither occupied nor released a slot of the pool before the call | - | For threads `init_endpoint`, `settle`, `reply_deleted` and `drain_step`, for endpoints `drain_step`, `check_receiver` and `has_call`, since the code reads the table and not the buffer; `call`, `receive` and `reply` have it from the row above |
 | The buffer and every table of copies are empty, no wait has completed, and the scheduler record and the ledger are as the last write-back left them (`AtRest`) | No theorem: the composer, which begins `receive` in a new write set ([extractability](contract.md#extractability)) | - | `receive`, which writes the end of each queued call that it refuses back, and with it whatever the buffer and the copies hold |
@@ -182,9 +183,9 @@ values of the code.
 | A thread that runs is that of the dispatch (`RunningIsCurrent`) | No theorem: the scheduler | As established | `settle`, `reply_deleted` and `drain_step`, whose withdrawal may end at a running thread: `scheduler::requeue` then charges the present dispatch, whatever its thread |
 | The period is from 1 tick to below $2^{62}$ and `now` from the epoch to below $2^{63}$; and the dispatch began at a time not later than `now`, and the `spent` of the record of its owner, the `spent` of the class ledger of its class and the `cpu` of its thread are at most that time less the epoch (`Times`) | For the period `Ledger::new` (`NewWellFormed` of the budget ledger). For the rest no theorem: the clock and the scheduler; none bounds the spent ticks by the start of a dispatch | - | Every write entry but `init_endpoint`; `charge_if` and `available` take the parts that they need. The code divides by the period, and its sums and products then stay within 64 bits |
 | `State.QueuesLinked`; `State.CallsWait`, `State.LoansFollowCalls` and `State.ServingMatches`, of the [invariants](specification.md#invariants) of the specification | The boot (`Boot<Invariant>`) | Each write entry (`<Entry><Invariant>`), under the whole of `State.Holds`, which fails on states of the kernel (below), and under the premise of its step: `State.PartyRuns` for `call`, `receive` and `reply`, whose conjunct on the owner fails there too, and `State.EndpointUnused` for `init_endpoint` | The first `call`, `receive` and `drain_step`, which take the ends of a queue; the others every write entry but `init_endpoint`, but the last not `reply`: a withdrawal follows the calls in the code and the loans in the specification |
-| `Composed.LoansMatch` of the composed layer of the budget ledger | Its reachable states (`ReachableLoansMatch`) | Each write entry, whose transaction projects to steps of that layer (`<Entry>Projects`), under the same premises | Every write entry but `init_endpoint`: `lend` and `withdraw` read the source of the borrower, the specification the loan of the lender |
-| The capabilities state keeps its `State.WellFormed` and `State.Holds`, and its object table `ObjectTable.WellFormed` | The premises of the [capabilities proof path](../../objects-capabilities/capabilities/proof.md#premises) | Its entries | `call` and `receive`, whose delivery installs, reserves and commits in one write set. `receive` also needs `State.Counted`, of `State.Holds`, for its write-back of a refused call: the commit clears the count of each slot in the buffer that holds no object, which that of a neighbour in the deadline table may be, since no premise says that the neighbour is live, and the specification leaves the counts as they were, which are 0 there by `State.Counted`. `reply` takes `State.WellFormed`, `State.LinksMatch` and `State.UsageCovers` of them alone |
-| The receiver of every endpoint slot waits in a receive on that slot and has named its two slots (`ReceiverWaits`), a part of `State.ReceiversWait` that does not read the owner | The boot (`BootReceiversWait`); `receive`, as it blocks | No theorem: that of `State.ReceiversWait` is under the whole of `State.Holds` | `call`, which delivers to the receiver, and `drain_step`, which ends its receive |
+| `Composed.LoansMatch` of the composed layer of the budget ledger | Its reachable states (`ReachableLoansMatch`), of which the one after the boot is one (`BootLedgerReachable`) | Each write entry, whose transaction projects to steps of that layer (`<Entry>Projects`), which keep its state reachable (`ProjectsReachable`), under the same premises | Every write entry but `init_endpoint`: `lend` and `withdraw` read the source of the borrower, the specification the loan of the lender |
+| The capabilities state keeps its `State.WellFormed` and `State.Holds`, and its object table `ObjectTable.WellFormed` | The premises of the [capabilities proof path](../../objects-capabilities/capabilities/proof.md#premises) | `State.WellFormed` and `State.Holds`, its entries; `ObjectTable.WellFormed`, those of the [objects](../../objects-capabilities/objects/proof.md#premises) component. Of the object table in the middle of a delivery, after the installation and the reservation, no registered statement gives it: the proofs of `call` and `receive` derive it there, since both charge one quota record alone | `call` and `receive`, whose delivery installs, reserves and commits in one write set. `receive` also needs `State.Counted`, of `State.Holds`, for its write-back of a refused call: the commit clears the count of each slot in the buffer that holds no object, which that of a neighbour in the deadline table may be, since no premise says that the neighbour is live, and the specification leaves the counts as they were, which are 0 there by `State.Counted`. `reply` takes `State.WellFormed`, `State.LinksMatch` and `State.UsageCovers` of them alone |
+| The receiver of every endpoint slot waits in a receive on that slot and has named its two slots (`ReceiverWaits`), a part of `State.ReceiversWait` that does not read the owner | The boot (`BootReceiversWait`), without a receiver. As `receive` blocks, no theorem: that of `State.ReceiversWait` is under the whole of `State.Holds`, which fails on states of the kernel | No theorem, for the same reason | `call`, which delivers to the receiver, and `drain_step`, which ends its receive |
 | A thread that waits in a receive is the receiver of the endpoint slot of its wait (`ReceiveHeld`), another such part | As above | As above | `settle`, which clears the receiver of that endpoint |
 | The endpoint of a thread that waits in a call or in a receive is live and the present one of its slot (`SourcesCurrent`) | No theorem: the lookup of `call` and of `receive` | No theorem: the lifecycle component, which drains an endpoint before it releases it | `call`, `settle`, `reply_deleted` and `drain_step`: the code reads the endpoint by its reference, the specification by its slot |
 | The server of every delivered call is live (`ServersLive`) | No theorem: the delivery | No theorem: the lifecycle component, which drains the endpoints of a thread before it releases the thread | `settle`, `reply_deleted` and `drain_step`, whose withdrawal resolves the server |
@@ -286,16 +287,18 @@ its conditions:
 | `SchedulerRequeue` | `scheduler::requeue` | `ledger::available` gives the credit of the thread; if the thread runs, the dispatch is its own and its charge succeeds | A thread that runs goes on from `now` with the owner of its credit, with the ledger of the charge; one that is ready changes its queue without a charge; for any other the function gives `InvalidState` and changes nothing but the keys of the buffer | `receive`, `reply`, `settle`, `reply_deleted`, `drain_step` |
 | `CompletionWriteReturns` | `Completion::write` | The bounds are well-formed (`BoundsWellFormed`) | It returns; what it writes is not stated | `receive` |
 
-The first seven take conditions on the copies and on the buffer as well,
-their shape, a key for each copy and room for the keys that the function
-stages, and a slot number below 256 for the thread whose record they change,
-and state these keys, in the order of the code, and what stays of the other
-threads. No theorem proves any of the eight: the target
-[`waits`](../waits/proof.md#waits) is to prove the four of the waits and
-`CompletionWriteReturns` as theorems about its own generated types, and the
-scheduler has no specification in this release, so that its three stay
-assumed. Until then a refinement theorem says that its entry refines the
-specification if the assumptions that it takes hold.
+All eight take `Usize64`. The first seven take conditions on the copies and
+on the buffer as well, their shape, a key for each copy and room for the
+keys that the function stages, and a slot number below 256 for the thread
+whose record they change, and state these keys, in the order of the code,
+and what stays of the other threads; where `SchedulerRequeue` gives
+`InvalidState` and changes no record, it takes the bound on the slot number
+and the room all the same, but not a key for each copy. No theorem proves any
+of the eight: the target [`waits`](../waits/proof.md#waits) is to prove the
+four of the waits and `CompletionWriteReturns` as theorems about its own
+generated types, and the scheduler has no specification in this release, so
+that its three stay assumed. Until then a refinement theorem says that its
+entry refines the specification if the assumptions that it takes hold.
 
 An assumption that is false of the code would make every theorem that takes
 it hold vacuously, and the gate does not show it: a proof can use the
@@ -389,8 +392,8 @@ hold a registered theorem. It reaches as well the functions of the waits and
 scheduler components that the entries call, of which it proves only those of
 the module `waits` that read a wait and its queue links, write these links
 and write back the copies, and of the scheduler `RunQueues::commit`, which
-writes its copies back, and `record` of `copies.rs`, which reads one
-([unclosed dependencies](#unclosed-dependencies)).
+writes its copies back, and `record` of `copies.rs`, which reads the copy of
+the record of the CPU ([unclosed dependencies](#unclosed-dependencies)).
 
 It reads and writes the object table, the capability tables and the ledger
 with its records, whose invariants the `objects`, `capabilities` and
@@ -512,7 +515,8 @@ The target adds no trusted item to the boundary:
 The target leaves open the rows of the contract's
 [open obligations](contract.md#open-obligations) that the composition
 carries: the end of a composer's write set, `IpcCopies::finish` with the
-discard that it reaches, and the two constructors, which no root reaches.
+`discard` of `transaction.rs` that it reaches, and the two constructors,
+`Ipc::new` and `IpcCopies::new`, which no root reaches.
 The adapters that lend the scheduler record and the ledger of the
 executing CPU are rows of the open obligations of the
 [scheduler](../../scheduling/scheduler/contract.md#open-obligations) and
@@ -547,13 +551,13 @@ In the module `scheduler` it is `RunQueues::commit`, the write-back of its
 copies at the same end. No function of the local abstraction stands for them:
 this target proves them itself and lists them in its `proves`, with the
 functions that they reach. It lists `record` of `scheduler/copies.rs` there
-as well, the read of a thread slot through the copies, which the entries
-reach only through the functions of the scheduler that this target assumes:
-it has a theorem of its own, `run_record_eq`. The write of the results of that call,
-`Completion::write`, is for the target [`waits`](../waits/proof.md#waits) to
-prove, as a root that its registration adds; it is among the `unclosed` of
-this one, with the functions of the context component that it reaches, and
-`receive` assumes that it returns.
+as well, the read of the copy of the record of the CPU, which the
+entries reach only through the functions of the scheduler that this target
+assumes: it has a theorem of its own, `run_record_eq`. The write of the
+results of that call, `Completion::write`, is for the target
+[`waits`](../waits/proof.md#waits) to prove, as a root that its registration
+adds; it is among the `unclosed` of this one, with the functions of the
+context component that it reaches, and `receive` assumes that it returns.
 
 The `unclosed` of the target has 129 functions: 77 of the waits component,
 which the target [`waits`](../waits/proof.md#cluster-and-budget) is to prove,
@@ -663,13 +667,14 @@ an item as it was that the implementation writes, and must make the
 refinement theorem of its function fail; if that theorem still held, the
 specification would be weaker than the implementation where the change lies.
 Each also changes the one witness of the module `Composed` that states the
-old value. Each was made in a copy of the sources, with the lemmas of the
-specification side that the refinement rests on proved again of the changed
-specification. The lemma of the refinement that a row names then failed,
-and Lean modules outside the repository prove false of the changed
-specification the statement of that lemma, the registered statement that
-the row names, on the assumptions that this statement takes, and the
-specification test.
+old value; the first makes five more false, three of the module `Witnesses`
+of the specification and two of that of the statements. Each was made in a
+copy of the sources, with the lemmas of the specification side that the
+refinement rests on proved again of the changed specification. The lemma of
+the refinement that a row names then failed, and Lean modules outside the
+repository prove false of the changed specification the statement of that
+lemma, the registered statement that the row names, on the assumptions that
+this statement takes, and the specification test.
 
 | Change | Outcome |
 | --- | --- |
@@ -798,29 +803,42 @@ gets a case of its own before the code that has it merges.
   context of its thread is the scheduler's to keep; no invariant here states
   it, and the refinement takes as a premise that this owner is live
   (`DispatchOwnerLive`).
-- **The composition.** The refinement theorems relate each entry to its
-  specification under the [premises](#premises) of its statement, and no
-  theorem shows that the calls of the kernel give them. The projection of
-  each transaction to the steps of the budget-ledger layer is a statement of
-  the specification, and that the composing components make those
-  transactions, with the premises that they give, `State.PartyRuns`,
-  `State.EndpointUnused` and `State.OwnersDistinct`, that the object tables
-  of the capabilities state and of the budget-ledger layer agree on the
-  thread pool, and that the capabilities of every state that the kernel
-  reaches are those of a reachable state of the composed layer of the
-  capabilities component, the premise of two parts of `WritesWithinKeys`, is
-  the proof of sequential composition
-  ([unclosed dependencies](#unclosed-dependencies)).
+- **The constructors, the write-back, the discard and a slot occupied
+  again.** No root reaches `Ipc::new`, `IpcCopies::new`,
+  `IpcCopies::finish` and the `discard` of `transaction.rs`, so the target
+  proves none of the four. The theorem of an entry ends at the copies and
+  the buffer that it leaves. That the `IpcCopies::finish` of a composer
+  writes them into the tables, which then stand for the state that the last
+  entry left, and that its `discard` leaves the state from before the write
+  set, no theorem states; the write-backs that `receive` makes itself, one
+  for each queued call that it refuses, are in its own theorem. Nor does a
+  theorem state that the relations of the [premises](#premises) hold once
+  the slot of an endpoint or of a thread has been released and occupied
+  again. Carried by the proof of object lifetimes, waits and sequential
+  composition by release 0.2.
+- **The composition.** The composed layer of the specification,
+  `Krepi.Spec.Ipc.Composed`, is no target, and no theorem relates the code to
+  it. The refinement theorems relate each entry to its specification under
+  the [premises](#premises) of its statement, and no theorem shows that the
+  calls of the kernel give them. The projection of each transaction to the
+  steps of the budget-ledger layer is a statement of the specification, and
+  that the composing components make those transactions, with the premises
+  that they give, `State.PartyRuns`, `State.EndpointUnused` and
+  `State.OwnersDistinct`, that the object tables of the capabilities state
+  and of the budget-ledger layer agree on the thread pool, and that the
+  capabilities of every state that the kernel reaches are those of a
+  reachable state of the composed layer of the capabilities component, the
+  premise of two parts of `WritesWithinKeys`, is the proof of sequential
+  composition ([unclosed dependencies](#unclosed-dependencies)).
   `State.PartyRuns`, `State.OwnersDistinct` and the conjuncts of
-  `State.ReceiversWait` and `State.RepliesHeld` that read the owner, that
-  a receiver waits through an entry of the table of its owner and that
-  the current reply capability of a delivered call lies in the table of
-  the owner of its server, hold only under the reading of the owner of a
-  thread slot as the process of the thread itself, which departs from the
-  objects and creation contracts
-  ([invariants](specification.md#invariants)): the specifications of the
-  creation and lifecycle components are to align it, and the statements
-  of the specification that read it change with it.
+  `State.ReceiversWait` and `State.RepliesHeld` that read the owner, that a
+  receiver waits through an entry of the table of its owner and that the
+  current reply capability of a delivered call lies in the table of the owner
+  of its server, hold only under the reading of the owner of a thread slot as
+  the process of the thread itself, which departs from the objects and
+  creation contracts ([invariants](specification.md#invariants)): the
+  specifications of the creation and lifecycle components are to align it,
+  and the statements of the specification that read it change with it.
 - **Capabilities in replies.** A reply carries two words and no
   capability in this release ([Replies](contract.md#replies)); a later
   release that lets a reply carry a capability changes the write set of
@@ -837,7 +855,17 @@ gets a case of its own before the code that has it merges.
   same endpoint or reply record, nor the check of a settlement that no
   revocation through its wait has become pending, which one CPU always
   passes.
+- **The vectors.** The replay of the frozen vectors compares, for their 345
+  cases alone, the answers of the specification with those that the host
+  tests record of the code. It says nothing of another input, and the
+  composition of the entries in these tests is that of `ipc_rig`, whose
+  functions are [open obligations](contract.md#open-obligations), not that
+  of the composers of the kernel.
 - **Write sets and faults.** The number of items of each write set, within
   $W$, and the fault-injection points of test builds are the host tests of
-  the contract; the specification states the keys of each write set and
-  that nothing outside them changes.
+  the contract. The specification states the items that each of its
+  functions changes and that nothing outside them changes; the code stages
+  more, and each refinement statement names the keys that its entry stages,
+  exactly but for the neighbours of a thread in a run queue, of which it
+  gives the kind and the largest number. That the buffer of a composer has
+  room for them (`Room`) no theorem shows.

@@ -588,11 +588,11 @@ runs H with the deadline 17.
   which are open obligations.
 - **Proofs, scheduler.** The scheduler has no specification and no target
   yet. The target `ipc` proves the write-back of its copies,
-  `RunQueues::commit`, and the read of one, `record` of `copies.rs`, and
-  assumes what it needs of `block`, `enqueue` and `requeue`; no theorem
-  covers the rest. The statics, the masking and the init
-  stack of `percpu`, the functions of `scheduling_rig`, the conversion of
-  `timer` and the calls of `percpu::install` by the boards are open
+  `RunQueues::commit`, and the read of the copy of the record of the CPU,
+  `record` of `copies.rs`, and assumes what it needs of `block`, `enqueue`
+  and `requeue`; no theorem covers the rest. The statics, the masking and the
+  init stack of `percpu`, the functions of `scheduling_rig`, the conversion
+  of `timer` and the calls of `percpu::install` by the boards are open
   obligations of [`verification/open.json`](../../../verification/open.json).
 - **QEMU.** The default image of `cargo xtask qemu-boot` installs the
   per-CPU record at each of its boots. Its case `budget-schedule` runs

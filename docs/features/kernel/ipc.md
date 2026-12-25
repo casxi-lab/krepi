@@ -440,9 +440,11 @@ free slot 4 blocks.
   of the copies after it and the keys that it stages, or its error in the
   same order, and that a failure writes nothing, for every input of its
   machine widths, under the premises of the
-  [proof path](../../domains/ipc-waits/ipc/proof.md#premises); two more state
-  the same of `ledger::charge_if` and `ledger::available`, which the
-  scheduler calls. The theorems of `call`, `receive`, `reply`, `settle`,
+  [proof path](../../domains/ipc-waits/ipc/proof.md#premises). Two more state
+  of `ledger::charge_if` and `ledger::available`, which the scheduler calls,
+  that they return the value or the error of the specification; an error of
+  `charge_if` leaves the ledger as it was, with its keys staged as after a
+  success. The theorems of `call`, `receive`, `reply`, `settle`,
   `reply_deleted` and `drain_step` also take
   [assumptions](../../domains/ipc-waits/ipc/proof.md#assumptions) on the
   functions of the waits and of the scheduler that the entry calls, among

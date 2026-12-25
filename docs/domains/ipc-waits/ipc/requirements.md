@@ -15,6 +15,13 @@ follow are in the [contract](contract.md). The feature document
 [IPC](../../../features/kernel/ipc.md) describes what krepi provides of the
 component.
 
+The proof paths that the requirements name are those of the formal target
+`ipc`. Each of its refinement theorems holds under the
+[premises](proof.md#premises) of its statement; those of `call`, `receive`,
+`reply`, `settle`, `reply_deleted` and `drain_step` also take
+[assumptions](proof.md#assumptions) on functions of the waits and of the
+scheduler, which no theorem proves yet.
+
 ## Sources
 
 - The messages of two words, the endpoint bound to one service thread that
@@ -400,7 +407,7 @@ every field compared before and after unchanged.
 
 - **Examples.**
   [ex8](../../../features/kernel/ipc.md#ex8-a-call-that-closes-a-cycle-is-refused)
-- **Entry points.** Every row of the
+- **Entry points.** Every row of lines 111 to 119 of the
   [entry table](contract.md#entry-points).
 - **Contract.** [Errors](contract.md#errors) and
   [Check and execute](contract.md#check-and-execute).

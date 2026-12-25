@@ -269,8 +269,8 @@ Lean module could not import together
 ([R6](../../../conventions/provable-subset.md#r6-enumeration-names-across-targets)).
 A target that cuts a function of this module declares it at the root under
 its Rust path; this target translates each of its functions, in its own
-namespace, so such a cut of the `ipc` target clashes with nothing here,
-while two targets that both cut one of them would clash with each other.
+namespace, so such a cut of another target clashes with nothing here, while
+two targets that both cut one of them would clash with each other.
 
 Estimates for the budget:
 
