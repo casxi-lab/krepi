@@ -462,11 +462,12 @@ structure StateRepr (I : ipc.Ipc) (c : ipc.IpcCopies) (w : waits.Waits) (wc : wa
   capability. -/
   wait_record : ∀ i, (s.waitAt i).kind = .call ∨ (s.waitAt i).kind = .receive →
     (rawWait w wc i).wait.source.isSome ∧ ((rawWait w wc i).wait.entries.val.getD 0 none).isSome
-  /-- The receiver that a reply record names is the thread of the record, and
-  its process is that of the first entry of the wait, by its slot number and
-  its generation. -/
-  party : ∀ i v, (s.replyAt i).slots.isSome → (rawReply I c i).receive = some v →
-    refOf v.party.thread = s.threadRef i ∧
+  /-- While a thread waits in a receive, the receiver that its reply record
+  names is that thread, and its process is that of the first entry of the wait,
+  by its slot number and its generation. Of a thread that does not, the slots
+  of a receive and the entry of a wait may be left of different waits. -/
+  party : ∀ i v, (s.waitAt i).kind = .receive → (s.replyAt i).slots.isSome →
+    (rawReply I c i).receive = some v → refOf v.party.thread = s.threadRef i ∧
       ∃ e, (s.waitAt i).entries.head? = some e ∧ word32 v.party.process.slot = e.process ∧
         word64 v.party.process.generation = e.epoch
   /-- The dispatch of the scheduler is that of the state, by its thread slot, its
