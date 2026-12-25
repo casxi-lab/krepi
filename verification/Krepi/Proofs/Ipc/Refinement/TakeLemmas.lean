@@ -17,12 +17,12 @@ import Krepi.Proofs.Ipc.Refinement.WithdrawLemmas
 /-!
 # IPC: the calls that a receive takes
 
-`ipc.delivery.take_first` and `ipc.delivery.take`. `take_first_eq` and
-`take_body_eq` give the first and one turn of the loop of the second on every path,
-with the errors of what they call. `take_first_spec` is the delivery of the first
-call against `State.deliverQueued`; what it leaves is a `LastStep`, as the block of a
-receive does. `take_spec` is the loop: the calls refused are those of `refusals`,
-each written back (`AfterRefusals`), and the first that passes is delivered.
+`ipc.delivery.take_first` and `ipc.delivery.take`. `take_first_eq` and `take_eq`
+give both on every path, with the errors of what they call. `take_first_spec` is the
+delivery of the first call against `State.deliverQueued`; what it leaves is a
+`LastStep`, as the block of a receive does. `take_spec` is the loop: the calls refused
+are those of `refusals`, each written back (`AfterRefusals`), and the first that
+passes is delivered.
 -/
 
 @[expose] public section
@@ -40,7 +40,8 @@ open Krepi.Proofs.Ipc.IpcStateLemmas (threadAt_modifyThread threadRef_of_table t
 open Krepi.Proofs.Ipc.QueueLemmas (queueOk_of_linked)
 open Krepi.Proofs.Objects.Refinement (spec_iff spec_of_eq word32_toNat)
 open Krepi.Proofs.Ipc.Refinement.CapsLemmas (SamePlace deliverCaps_length)
-open Krepi.Proofs.Ipc.Refinement.ObjectsLemmas (branch_ok branch_err from_residual_err)
+open Krepi.Proofs.Ipc.Refinement.ObjectsLemmas (branch_ok branch_err from_residual_err
+  inPlace_comp)
 open Krepi.Proofs.Ipc.Refinement.RelationLemmas Krepi.Proofs.Ipc.Refinement.SpecLemmas
 
 namespace Krepi.Proofs.Ipc.Refinement.EntryLemmas
@@ -546,98 +547,123 @@ theorem TakeReady.deliver (h : TakeReady s p i sl now) (hi : i < s.table.capacit
 
 end Ready
 
-/-! ## One turn of the loop -/
+/-! ## The loop on every path -/
 
 /-- The slices of an object table, which a borrow of it gives back. -/
-abbrev Slices : Type := Slice objects.ProcessSlot × Slice objects.ObjectSlot ×
-  Slice objects.ObjectSlot × Slice objects.ObjectSlot × Slice objects.ObjectSlot ×
-  Slice objects.CapabilityEntry
-
-def slices (x : objects.ObjectTable) : Slices :=
+def slices (x : objects.ObjectTable) :=
   (x.processes, x.threads, x.endpoints, x.notifications, x.device_grants, x.capability_tables)
 
-/-- The table `t` with the slices that `b` gives after `g`: what the loop hands back. -/
-def closing (t : objects.ObjectTable) (b : objects.ObjectTable → Slices)
-    (g : objects.ObjectTable → objects.ObjectTable) : objects.ObjectTable → objects.ObjectTable :=
-  fun x =>
-    let (s, s1, s2, s3, s4, s5) := b (g x)
-    { t with
-      processes := s, threads := s1, endpoints := s2, notifications := s3, device_grants := s4
-      capability_tables := s5 }
+/-- The table `t` with the slices that the borrow `g` gives back: what the loop hands back. -/
+def handedBack (t : objects.ObjectTable) (g : objects.ObjectTable → objects.ObjectTable) :
+    objects.ObjectTable → objects.ObjectTable := fun x =>
+  { t with
+    processes := (g x).processes, threads := (g x).threads, endpoints := (g x).endpoints
+    notifications := (g x).notifications, device_grants := (g x).device_grants
+    capability_tables := (g x).capability_tables }
 
 section Loop
 
-variable {bounds : context.Bounds} {codes : ipc.Codes} {t₀ : objects.ObjectTable}
+variable {bounds : context.Bounds} {codes : ipc.Codes}
 
-/-- One turn of the loop of `take` on every path: it ends with nothing after `n` calls or at the
+/-- The loop of `take` from the code `x` with `n` calls left, on every path: what it returns, the
+code after it and its borrow of the table of `x`. It ends with nothing after `n` calls or at the
 end of the queue, with the first call delivered or with an error of what it calls, and goes on
 after a refusal that it has written back. -/
-theorem take_body_eq {I : ipc.Ipc} {c : ipc.IpcCopies} {w : waits.Waits} {wc : waits.WaitCopies}
-    {C : capabilities.Tables} {q : scheduler.RunQueues} {l : ledger.Ledger}
-    {t : objects.ObjectTable} {ws : objects.WriteSet} {a : objects.Audit}
-    {y : Slice context.Context} (h : ShapedPlaces c.endpoint_places)
-    (b : objects.ObjectTable → Slices) (v : ipc.Receiver) (ep : objects.ObjectRef)
-    (now n k : U64) :
-    ipc.delivery.take_loop.body t₀ bounds codes v.party.thread v.party.process v.reply v.transfer
-        ep now n v.party.process b I c w wc C q l t ws a y k =
-      if k < n then
-        match (endpointFor I c ep).first with
-        | none => ok (ControlFlow.done (core.result.Result.Ok none, I, c, w, wc, C, q, l, t, ws, a,
-            y, closing t₀ b (reborrow t id)))
-        | some j => (do
-          let (r, t₁, b₁) ← ipc.delivery.check I c C l t ws j v.party.process
-          match r with
-          | .Ok _ => do
-            let (r, c₁, wc₁, C₁, q₁, l₁, t₂, b₂, ws₁) ← ipc.delivery.take_first I c w wc C q l t₁
-              ws j v (endpointFor I c ep) now
-            ok (ControlFlow.done (mapResult some id r, I, c₁, w, wc₁, C₁, q₁, l₁, t₂, ws₁, a, y,
-              closing t₀ b (reborrow t fun x => b₁ (reborrow t₁
-                (fun x => b₂ (reborrow t₂ id x)) x))))
-          | .Err e => do
-            let (r, c₁, wc₁, q₁, t₂, b₂, ws₁) ← ipc.ending.queued I c w wc q l t₁ ws j
-              (endpointFor I c ep) (.Refused e) now
-            match r with
-            | .Err e => ok (ControlFlow.done (.Err e, I, c₁, w, wc₁, C, q₁, l, t₂, ws₁, a, y,
-                closing t₀ b (reborrow t fun x => b₁ (reborrow t₁
-                  (fun x => b₂ (reborrow t₂ id x)) x))))
-            | .Ok _ => do
-              let (r, I₁, c₂, w₁, wc₂, C₁, q₂, l₁, t₃, b₃, ws₂, a₁, y₁) ←
-                ipc.transaction.write_back I c₁ w wc₁ C q₁ l t₂ ws₁ a y bounds codes
-                  objects.FaultPoint.NONE
-              match r with
-              | .Err e => ok (ControlFlow.done (.Err e, I₁, c₂, w₁, wc₂, C₁, q₂, l₁, t₃, ws₂, a₁,
-                  y₁, closing t₀ b (reborrow t fun x => b₁ (reborrow t₁ (fun x => b₂ (reborrow t₂
-                    (fun x => b₃ (reborrow t₃ id x)) x)) x))))
-              | .Ok _ => do
-                let k' ← k + 1#u64
-                ok (ControlFlow.cont (fun x => b (reborrow t (fun x => b₁ (reborrow t₁
-                  (fun x => b₂ (reborrow t₂ b₃ x)) x)) x), I₁, c₂, w₁, wc₂, C₁, q₂, l₁, t₃, ws₂,
-                  a₁, y₁, k')))
-      else ok (ControlFlow.done (core.result.Result.Ok none, I, c, w, wc, C, q, l, t, ws, a, y,
-        closing t₀ b (reborrow t id))) := by
+def takeFor (bounds : context.Bounds) (codes : ipc.Codes) (v : ipc.Receiver)
+    (ep : objects.ObjectRef) (now : U64) : Nat → CodeState →
+      Result (core.result.Result (Option (Std.Array U64 5#usize)) ipc.IpcError × CodeState ×
+        (objects.ObjectTable → objects.ObjectTable))
+  | 0, x => ok (.Ok none, x, reborrow x.t id)
+  | n + 1, x => do
+    let e ← ipc.copies.endpoint_of x.I x.c ep
+    match e.first with
+    | none => ok (.Ok none, x, reborrow x.t id)
+    | some j => do
+      let (r, t₁, b₁) ← ipc.delivery.check x.I x.c x.T x.l x.t x.ws j v.party.process
+      match r with
+      | .Ok _ => do
+        let (r, c, wc, C, q, l, t₂, b₂, ws) ← ipc.delivery.take_first x.I x.c x.w x.wc x.T x.q x.l
+          t₁ x.ws j v e now
+        ok (mapResult some id r, ⟨x.I, c, x.w, wc, C, q, l, t₂, ws, x.a, x.y⟩,
+          reborrow x.t (b₁ ∘ reborrow t₁ (b₂ ∘ reborrow t₂ id)))
+      | .Err d => do
+        let (r, c, wc, q, t₂, b₂, ws) ← ipc.ending.queued x.I x.c x.w x.wc x.q x.l t₁ x.ws j e
+          (.Refused d) now
+        match r with
+        | .Err y => ok (.Err y, ⟨x.I, c, x.w, wc, x.T, q, x.l, t₂, ws, x.a, x.y⟩,
+            reborrow x.t (b₁ ∘ reborrow t₁ (b₂ ∘ reborrow t₂ id)))
+        | .Ok _ => do
+          let (r, I, c, w, wc, C, q, l, t₃, b₃, ws, a, y) ← ipc.transaction.write_back x.I c x.w wc
+            x.T q x.l t₂ ws x.a x.y bounds codes .NONE
+          let (r, z, g) ← match r with
+            | .Ok _ => takeFor bounds codes v ep now n ⟨I, c, w, wc, C, q, l, t₃, ws, a, y⟩
+            | .Err e => ok (.Err e, ⟨I, c, w, wc, C, q, l, t₃, ws, a, y⟩, reborrow t₃ id)
+          ok (r, z, reborrow x.t (b₁ ∘ reborrow t₁ (b₂ ∘ reborrow t₂ (b₃ ∘ g))))
+
+/-- The loop at the call `k` of `n`, `m` before its end, with the slices of the borrow `h`. -/
+theorem take_loop_eq (t₀ : objects.ObjectTable) (v : ipc.Receiver) (ep : objects.ObjectRef)
+    (now n : U64) (m : Nat) : ∀ (h : objects.ObjectTable → objects.ObjectTable) (x : CodeState)
+      (k : U64), n.val - k.val = m →
+    ipc.delivery.take_loop t₀ (fun a => slices (h a)) x.I x.c x.w x.wc x.T x.q x.l x.t x.ws x.a x.y
+      bounds codes v.party.thread v.party.process v.reply v.transfer ep now n v.party.process k =
+      (do
+        let (r, z, g) ← takeFor bounds codes v ep now m x
+        ok (r, z.I, z.c, z.w, z.wc, z.T, z.q, z.l, z.t, z.ws, z.a, z.y,
+          handedBack t₀ (h ∘ g))) := by
   obtain ⟨⟨_, _⟩, _, _⟩ := v
-  unfold ipc.delivery.take_loop.body
-  split
-  · simp only [endpoint_of_eq h, bind_ok]
-    cases (endpointFor I c ep).first with
-    | none => rfl
+  unfold ipc.delivery.take_loop
+  induction m with
+  | zero =>
+    intro h x k hk
+    have hlt : ¬k < n := Nat.not_lt.2 (Nat.le_of_sub_eq_zero hk)
+    rw [loop]
+    simp only [ipc.delivery.take_loop.body, hlt, ↓reduceIte, bind_ok, takeFor]
+    rfl
+  | succ m ih =>
+    intro h x k hk
+    have hlt : k < n := show k.val < n.val by omega
+    obtain ⟨k', hk', hv⟩ := spec_iff.1 (U64.add_spec (x := k) (y := 1#u64) (by scalar_tac))
+    replace hv : k'.val = k.val + 1 := hv
+    rw [loop]
+    conv_lhs => arg 1; simp only [ipc.delivery.take_loop.body, hlt, ↓reduceIte, hk']
+    simp only [takeFor, Std.bind_assoc]
+    refine congrArg (Std.bind _) (funext fun e => ?_)
+    cases e.first with
+    | none => simp only [bind_ok]; rfl
     | some j =>
-      dsimp only
-      congr 1; refine funext ?_; rintro ⟨_ | _, _, _⟩ <;> simp only [uncurry_apply_pair]
-      · congr 1; refine funext ?_; rintro ⟨_ | _, _, _, _, _, _, _, _, _⟩ <;>
+      simp only [Std.bind_assoc]
+      refine congrArg (Std.bind _) (funext ?_)
+      rintro ⟨_ | _, _, _⟩ <;> simp only [uncurry_apply_pair, Std.bind_assoc] <;>
+        refine congrArg (Std.bind _) (funext ?_)
+      · rintro ⟨_ | _, _, _, _, _, _, _, _, _⟩ <;>
           simp only [uncurry_apply_pair, branch_ok, branch_err, from_residual_err, mapResult,
             bind_ok] <;> rfl
-      congr 1; refine funext ?_; rintro ⟨_ | _, _, _, _, _, _, _⟩ <;>
-        simp only [uncurry_apply_pair, branch_ok, branch_err, from_residual_err, bind_ok]
+      rintro ⟨_ | _, _, _, _, _, _, _⟩ <;>
+        simp only [uncurry_apply_pair, branch_ok, branch_err, from_residual_err, bind_ok,
+          Std.bind_assoc]
       swap; · rfl
-      congr 1; refine funext ?_; rintro ⟨_ | _, _, _, _, _, _, _, _, _, _, _, _, _⟩ <;>
-        simp only [uncurry_apply_pair, branch_ok, branch_err, from_residual_err, bind_ok] <;> rfl
-  · rfl
+      refine congrArg (Std.bind _) (funext ?_)
+      rintro ⟨_ | _, I, c, w, wc, C, q, l, t, _, ws, a, y⟩ <;>
+        simp only [uncurry_apply_pair, branch_ok, branch_err, from_residual_err, bind_ok,
+          Std.bind_assoc]
+      swap; · rfl
+      refine (ih _ ⟨I, c, w, wc, C, q, l, t, ws, a, y⟩ k' (by omega)).trans
+        (congrArg (Std.bind _) (funext fun (_, _, _) => ?_))
+      simp only [uncurry_apply_pair, bind_ok]
+      rfl
 
-private theorem closing_inPlace {t : objects.ObjectTable} {b : objects.ObjectTable → Slices}
-    {g : objects.ObjectTable → objects.ObjectTable} (hb : ∀ x, b x = slices x) (hg : InPlace t g) :
-    InPlace t₀ (closing t₀ b g) := fun x => by
-  unfold closing; rw [hb, hg x]; rfl
+/-- `take` on every path: the loop with one call for each slot of the thread pool. -/
+theorem take_eq (x : CodeState) (v : ipc.Receiver) (ep : objects.ObjectRef) (now : U64) :
+    ipc.delivery.take x.I x.c x.w x.wc x.T x.q x.l x.t x.ws x.a x.y bounds codes v ep now = (do
+      let n ← ipc.walk.capacity (ObjectsLemmas.countsIn x.t .Thread)
+      let (r, z, g) ← takeFor bounds codes v ep now n.val x
+      ok (r, z.I, z.c, z.w, z.wc, z.T, z.q, z.l, z.t, handedBack x.t g, z.ws, z.a, z.y)) := by
+  unfold ipc.delivery.take
+  simp only [ObjectsLemmas.counts_eq, bind_ok]
+  refine congrArg (Std.bind _) (funext fun n => ?_)
+  refine (congrArg (Std.bind · _) (take_loop_eq x.t v ep now n n.val id x 0#u64 rfl)).trans ?_
+  rw [Std.bind_assoc]
+  exact congrArg (Std.bind _) (funext fun (_, _, _) => bind_ok ..)
 
 /-- What a receive makes of the queue, from the code `x₀` at the state `s`: `X` has the calls
 refused and the state after them. The code `z` is at rest there when no call is left; else the
@@ -668,39 +694,33 @@ private theorem endKeys_length {w : waits.Waits} {wc : waits.WaitCopies} {u : St
   cases b <;> simp only [List.length_append, List.length_cons, List.length_map, List.length_nil,
     Bool.false_eq_true, ↓reduceIte] <;> omega
 
-/-- The loop with `m` calls left, for its body `F`, after the refusals `L`. -/
-private theorem take_loop_spec (hU : Usize64) (hC : WaitsComplete) (hE : SchedulerEnqueue)
+/-- The loop with `m` calls left, after the refusals `L`. -/
+private theorem takeFor_spec (hU : Usize64) (hC : WaitsComplete) (hE : SchedulerEnqueue)
     (hD : WaitsDeliver) (hA : SchedulerRequeue) (hW : CompletionWriteReturns)
     (hd : BoundsWellFormed bounds) (hr : TakeReady s (partyOf v.party) ep.slot.val
       (word64 v.reply, word64 v.transfer) now.val)
     (hep : isOk (s.table.resolve (refOf ep) .endpoint) = true)
-    (ho : f.object.slot.toNat = ep.slot.val) (n : U64) {F : _ → _}
-    (hF : ∀ b I c w wc C q l t ws a y k, F (b, I, c, w, wc, C, q, l, t, ws, a, y, k) =
-      ipc.delivery.take_loop.body t₀ bounds codes v.party.thread v.party.process v.reply
-        v.transfer ep now n v.party.process b I c w wc C q l t ws a y k) (m : Nat) :
-    ∀ (L : List (Nat × IpcError)) (x : CodeState) (u : State) b (k : U64),
-      (∀ z, b z = slices z) → n.val - k.val = m → (u.queue ep.slot.val).length ≤ m →
-      AfterRefusals bounds codes s ep.slot.val x₀ L x u →
-      loop F (b, x.I, x.c, x.w, x.wc, x.T, x.q, x.l, x.t, x.ws, x.a, x.y, k)
-        ⦃ r I' c' w' wc' T' q' l' t' ws' a' y' back => InPlace t₀ back ∧
-          Taken bounds codes s (partyOf v.party) f ep.slot.val (word64 v.reply, word64 v.transfer)
-            (word64 now) x₀ ⟨I', c', w', wc', T', q', l', t', ws', a', y'⟩ r
-            (L ++ (refusals u ep.slot.val m).1, (refusals u ep.slot.val m).2) ⦄ := by
+    (ho : f.object.slot.toNat = ep.slot.val) (m : Nat) :
+    ∀ (L : List (Nat × IpcError)) (x : CodeState) (u : State),
+      (u.queue ep.slot.val).length ≤ m → AfterRefusals bounds codes s ep.slot.val x₀ L x u →
+      takeFor bounds codes v ep now m x ⦃ r z g => InPlace x.t g ∧
+        Taken bounds codes s (partyOf v.party) f ep.slot.val (word64 v.reply, word64 v.transfer)
+          (word64 now) x₀ z r
+          (L ++ (refusals u ep.slot.val m).1, (refusals u ep.slot.val m).2) ⦄ := by
+  have hB : ∀ {t : objects.ObjectTable} {b₁ b₂ g}, InPlace t b₁ → InPlace t b₂ → InPlace t g →
+      InPlace t (reborrow t (b₁ ∘ reborrow t (b₂ ∘ g))) := fun h₁ h₂ h₃ =>
+    (tableKept_wrap (tableKept_comp ⟨rfl, h₁⟩ (tableKept_wrap (tableKept_comp ⟨rfl, h₂⟩
+      ⟨rfl, h₃⟩)))).2
   induction m with
   | zero =>
-    intro L x u b k hb hn hlen h
-    have hlt : ¬k < n := Nat.not_lt.2 (Nat.le_of_sub_eq_zero hn)
+    intro L x u hlen h
     have hf : (u.endpointAt ep.slot.val).first = none := by
       rw [h.calls.ok.first, List.eq_nil_of_length_eq_zero (Nat.le_zero.1 hlen)]; rfl
-    rw [loop, hF, take_body_eq h.parts.ipcHeld.endpoints, ite_eq_right hlt]
-    simp only [bind_ok]
-    refine spec_of_eq rfl ?_
-    refine ⟨closing_inPlace hb (tableKept_refl x.t).2, x, ?_, ?_⟩
+    refine spec_of_eq rfl ⟨(tableKept_refl x.t).2, x, ?_, ?_⟩
     · simpa only [refusals, List.append_nil] using h
     · simp only [refusals, hf, and_self]
   | succ m ih =>
-    intro L x u b k hb hn hlen h
-    have hlt : k < n := show k.val < n.val by omega
+    intro L x u hlen h
     obtain ⟨hR, -⟩ := hr.rest h.calls
     have a1 : u.table = s.table := congrArg (·.objects) h.calls.caps
     have hepu : isOk (u.table.resolve (refOf ep) .endpoint) = true := by rw [a1]; exact hep
@@ -710,13 +730,12 @@ private theorem take_loop_spec (hU : Usize64) (hC : WaitsComplete) (hE : Schedul
         h.parts.endpoints.endpointFor hepu
     have hfv : (endpointFor x.I x.c ep).first.map (·.val) = (u.endpointAt ep.slot.val).first :=
       congrArg Endpoint.first he2
-    rw [loop, hF, take_body_eq h.parts.ipcHeld.endpoints, ite_eq_left hlt]
+    rw [takeFor, endpoint_of_eq h.parts.ipcHeld.endpoints]
     generalize endpointFor x.I x.c ep = e at *
     subst he1
     rcases hj : e.first with _ | j <;> rw [hj] at hfv <;> have hf := hfv.symm
-    · simp only [bind_ok]
-      refine spec_of_eq rfl ?_
-      refine ⟨closing_inPlace hb (tableKept_refl x.t).2, x, ?_, ?_⟩
+    · simp only [bind_ok, hj]
+      refine spec_of_eq rfl ⟨(tableKept_refl x.t).2, x, ?_, ?_⟩
       · simpa only [refusals, hf, Option.map_none, List.append_nil] using h
       · simp only [refusals, hf, Option.map_none, and_self]
     replace hf : (u.endpointAt e.endpoint.slot.val).first = some j.val := hf
@@ -733,10 +752,8 @@ private theorem take_loop_spec (hU : Usize64) (hC : WaitsComplete) (hE : Schedul
       obtain ⟨⟨_, c₁, wc₁, C₁, q₁, l₁, t₂, b₂, ws₁⟩, f2, ⟨rfl, k2⟩, a, s', res, rfl, hres, hdq, hL,
         hK⟩ := spec_iff.1 (take_first_spec hU hD hA h.toRestsAt hR.calls hR.runs hR.owner hR.times
           hepu he2 hf ho (hv ▸ hR.deliver hi hf hck))
-      simp only [f1, f2, bind_ok, uncurry_apply_pair, mapResult]
-      refine spec_of_eq rfl ?_
-      refine ⟨closing_inPlace hb (tableKept_wrap (tableKept_comp ⟨rfl, k1⟩
-        (tableKept_wrap (tableKept_comp ⟨rfl, k2⟩ (tableKept_refl x.t))))).2, x, ?_, ?_⟩
+      simp only [hj, f1, f2, bind_ok, uncurry_apply_pair, mapResult]
+      refine spec_of_eq rfl ⟨hB k1 k2 (tableKept_refl x.t).2, x, ?_, ?_⟩
       · simpa only [refusals, hf, hck, List.append_nil] using h
       · simp only [refusals, hf, hck]
         exact ⟨a, s', res, rfl, hres, hdq, hL, fun n => .inr (hK n)⟩
@@ -757,18 +774,11 @@ private theorem take_loop_spec (hU : Usize64) (hC : WaitsComplete) (hE : Schedul
           (hg.caps h.caps (plain_end _ _ _ _ _ _)) (moved_iff.1 hend.moved) hend.sources
           hend.frame.1
           (c4.trans (by simp only [completionOf, c3])) c1 c2)
-      obtain ⟨k', f4, hk'⟩ := spec_iff.1 (U64.add_spec (x := k) (y := 1#u64) (by scalar_tac))
-      replace hk' : k'.val = k.val + 1 := hk'
-      simp only [f1, f2, f3, f4, bind_ok, uncurry_apply_pair]
       have hlen' := (rest_step h.calls hf (some (.status (.refused e')))).2
-      refine spec_mono (ih _ ⟨I₁, c₂, w₁, wc₂, C₁, q₂, l₁, t₃, ws₂, a₁, y₁⟩ _ _ k' (fun z => ?_)
-        (by omega) (by omega) hnext) ?_
-      · rw [hb]
-        exact Eq.trans (congrArg slices ((tableKept_wrap (tableKept_comp ⟨rfl, k1⟩ (tableKept_wrap
-          (tableKept_comp ⟨rfl, k2⟩ (tableKept_wrap (t₁ := x.t) ⟨rfl, k3⟩))))).2 z)) rfl
-      · rintro ⟨r, I', c', w', wc', T', q', l', t', ws', a', y', back⟩ ⟨hi, hT⟩
-        refine ⟨hi, ?_⟩
-        simpa only [refusals, hf, hck, List.append_assoc, List.singleton_append] using hT
+      obtain ⟨⟨r, z, g⟩, f4, k4, hT⟩ := spec_iff.1 (ih _ _ _ (by omega) hnext)
+      simp only [hj, f1, f2, f3, f4, bind_ok, uncurry_apply_pair]
+      refine spec_of_eq rfl ⟨hB k1 k2 (tableKept_wrap ⟨rfl, inPlace_comp k3 k4⟩).2, ?_⟩
+      simpa only [refusals, hf, hck, List.append_assoc, List.singleton_append] using hT
 
 /-- `take` of a receive that will not end at once, on the live endpoint `ep`. -/
 theorem take_spec (hU : Usize64) (hC : WaitsComplete) (hE : SchedulerEnqueue)
@@ -785,18 +795,11 @@ theorem take_spec (hU : Usize64) (hC : WaitsComplete) (hE : SchedulerEnqueue)
   have ht : tableOf x₀.t = s.table := h₀.parts.objects
   obtain ⟨n, hn, hv⟩ := spec_iff.1 (thread_capacity_spec (t := x₀.t) (by rw [ht]; exact hr.objects))
   replace hv : n.val = s.threadCapacity := by rw [hv, ht]; rfl
-  unfold ipc.delivery.take ipc.delivery.take_loop
-  simp only [ObjectsLemmas.counts_eq, hn, bind_ok]
-  obtain ⟨⟨r, I', c', w', wc', T', q', l', t', ws', a', y', back⟩, e, hb, hT⟩ := spec_iff.1
-    (take_loop_spec (t₀ := x₀.t) (f := f) hU hC hE hD hA hW hd hr hep ho n
-      (F := fun (b, I, c, w, wc, C, q, l, t, ws, a, y, k) => ipc.delivery.take_loop.body x₀.t
-        bounds codes v.party.thread v.party.process v.reply v.transfer ep now n v.party.process b I
-        c w wc C q l t ws a y k) (fun _ _ _ _ _ _ _ _ _ _ _ _ _ => rfl) n.val [] x₀ s
-      slices 0#u64 (fun _ => rfl) (by simp) (by rw [hv]; exact queue_length s _)
-      (afterRefusals_nil h₀ (rest_refl hr.calls (endpoint_reads hep).2.2.1)))
-  rw [hv] at hT
-  exact spec_of_eq (a := (r, I', c', w', wc', T', q', l', t', back, ws', a', y'))
-    ((congrArg (fun z => Aeneas.Std.bind z _) e).trans (bind_ok ..)) ⟨hb, hT⟩
+  obtain ⟨⟨r, z, g⟩, e, hg, hT⟩ := spec_iff.1 (takeFor_spec (codes := codes) (f := f) hU hC hE hD
+    hA hW hd hr hep ho s.threadCapacity [] x₀ s (queue_length s _)
+    (afterRefusals_nil h₀ (rest_refl hr.calls (endpoint_reads hep).2.2.1)))
+  simp only [take_eq, hn, hv, e, bind_ok, uncurry_apply_pair]
+  exact spec_of_eq rfl ⟨fun y => by unfold handedBack; rw [hg y], hT⟩
 
 end Loop
 
