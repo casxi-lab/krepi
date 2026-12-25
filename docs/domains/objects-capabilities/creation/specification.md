@@ -539,9 +539,12 @@ the slot $s$.
   commit for each staged grant, only with a usable source that has GRANT and
   the rights of the grant. A usable capability is one at the generation of the
   handle, to a live object, that is not marked, below no marked ancestor and
-  not the source of a move (`Usable`). The last is that its `moving` is none
-  as the lookup reads it, by the generation 0 alone (`EntryRef.isNone`), since
-  the invariants bind no other field of such a reference.
+  not the source of a move (`Usable`). The last is that its `moving` is none as
+  the [contract](../capabilities/contract.md#terms) of the capabilities defines
+  it and the lookup reads it, by the generation 0 alone (`EntryRef.isNone`).
+  No step writes a reference of generation 0 other than `EntryRef.none`, but
+  the invariants, which are the premises of the statement, bind no other field
+  of a `moving` that is none.
 - `ChildStartsWithGiven`: after a commit, slot 0 of the table of the child
   holds a copy of the creator's new capability to the child with the mask of
   the process, when that mask is not 0; slot 1 one of its new capability to the
@@ -741,7 +744,7 @@ error.
 | Group | Theorems | States |
 | --- | --- | --- |
 | Successes | `createEndpointOk`, `createNotificationOk`, `spawnBeginOk`, `spawnSegmentOk`, `spawnGrantOk`, `spawnAbortOk`, `spawnCommitOk`, `acknowledgeOk`, `bootRootOk` | The result of each of the nine entries and the whole state after it, so that nothing else has changed; for the two creations of one object the state of the `Core`, which holds no staging record |
-| Errors | The theorems of `Create`, `Staging`, `Commit` and `Boot` that name an entry and an error | Each error of the row of the entry, in every way in which the entry gives it |
+| Errors | The theorems of `Create`, `Staging`, `Commit` and `Boot` that name an entry and an error | Each error of the row of the entry, in every way in which the entry gives it; `createEndpointPending` and `spawnCommitPending` also that the call succeeds beside a `moving` that is none by its generation alone |
 | Orders | `createEndpointOrder`, `createNotificationOrder`, `spawnBeginOrder`, `spawnSegmentOrder`, `spawnGrantOrder`, `spawnCommitOrderToRights`, `spawnCommitOrderFromState`, `bootRootOrder` | For each pair, that both are broken and which decides |
 | Rechecks | `commitRecheckCreate`, `commitRecheckSlots`, `commitRecheckShares`, `commitRecheckGrantSource` | A commit that is refused after its cause has come and succeeds, on the same staging, after it has gone; for a deleted source of a grant only after the staging is discarded |
 | Masks | `masksFilled`, `masksInShortTables` | The table and the counts of a child for its masks; and that no mask decides in a table of 1 or 2 slots |
