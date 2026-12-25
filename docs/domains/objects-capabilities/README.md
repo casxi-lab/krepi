@@ -359,10 +359,12 @@ every holder of a process capability that observes it.
 
 **Interface.** The operations that create processes, endpoints and
 notifications with the creation right; the exit of a process by its own
-thread; the forced kill and reaping with the control right; the queries of
-state, exit reason, exit code, CPU time and fault record with the
-observation right. The state of a process is a result, not an error;
-acting on a process in the wrong state is an error.
+thread; the forced kill and reaping with the control right; with the
+observation right, the queries of state, exit reason, exit code, CPU time
+and fault record and the subscription to the death notification of a
+process, which also needs the signal right on the notification that the
+kernel signals. The state of a process is a result, not an error; acting on
+a process in the wrong state is an error.
 
 **Prerequisites.** [Object table](#object-table),
 [Metadata quotas](#metadata-quotas),
@@ -374,7 +376,12 @@ waits domain.
 a limit of the implementation and not of the identities. The capability
 table of a dying process is closed in steps of at most as many entries as a
 step of revocation removes
-([teardown](capabilities/contract.md#teardown-of-a-table)).
+([teardown](capabilities/contract.md#teardown-of-a-table)). The state of a
+process, its exit reason, code and fault record, its registrations for
+death notifications and the progress of its destruction are classified in
+the [State fields](lifecycle/contract.md#state-fields) of the lifecycle
+contract; the chain of its children and the creation that it stages, in the
+[State fields](creation/contract.md#state-fields) of the creation contract.
 
 **Verification.** Invariants: a process is reaped only after its children;
 its exit reason never changes once set. Required counterexamples: a reap

@@ -75,10 +75,13 @@ directory, the EL0 controls, and the kernel stacks and blocking calls.
 | [Physical page ownership](#physical-page-ownership) | The owner of every managed page, allocation, staged reservation and release with receipts | [Kernel memory](../../features/kernel/kernel-memory.md) | [page-tables](page-tables/requirements.md) |
 | [Page tables and the kernel direct map](#page-tables-and-the-kernel-direct-map) | Descriptors and kinds, table sets and their writes, the kernel's mappings of its image and devices, the direct map | [Kernel memory](../../features/kernel/kernel-memory.md) | [page-tables](page-tables/requirements.md) |
 | [ASIDs](#asids) | The tags of the translations of an address space, their allocation and reuse | [User execution](../../features/kernel/user-execution.md) | [address-space](address-space/requirements.md) |
+| [Entry from EL0 and return](#entry-from-el0-and-return) | The entry from EL0 and the return to it, the classes of the exceptions taken from EL0, and user faults with their causes | [User execution](../../features/kernel/user-execution.md) | [address-space](address-space/requirements.md) |
+| [Boot information and the boot-bundle directory](#boot-information-and-the-boot-bundle-directory) | The directory of the boot bundle and its checks, the first process that the kernel creates from it, and the boot information that this process reads | [User execution](../../features/kernel/user-execution.md) | [address-space](address-space/requirements.md) |
+| [EL0 controls and kernel stacks](#el0-controls-and-kernel-stacks) | What EL0 reaches of the timers, the performance monitors, the debug communications channel and the system instructions; the kernel stacks, and calls that block without a kernel frame | [User execution](../../features/kernel/user-execution.md) | [address-space](address-space/requirements.md) |
 | [VM objects and their kinds](#vm-objects-and-their-kinds) | Regions and VM objects, their kinds, commit and release, the mappings that are not VM objects | - | [vm](vm/requirements.md) |
 | [User-buffer access](#user-buffer-access) | How the kernel reads and writes memory that a process can write | - | The user copies of the kernel; [address-space](address-space/requirements.md), for the range of a buffer |
 | [W^X and code publication](#wx-and-code-publication) | The rule against writable executable frames and the publication of code | [Kernel memory](../../features/kernel/kernel-memory.md) | [page-tables](page-tables/requirements.md) |
-| [Reclamation barriers](#reclamation-barriers) | The acknowledgements that precede the reuse of pages, tables and ASIDs | - | The reclamation of address spaces and VM objects; [address-space](address-space/requirements.md), for the release of ASIDs |
+| [Reclamation barriers](#reclamation-barriers) | The acknowledgements that precede the reuse of pages, tables and ASIDs | - | The reclamation of address spaces and VM objects; [address-space](address-space/requirements.md), for the release of ASIDs; [vm](vm/requirements.md), for the release of regions and the pages of a destroyed process |
 
 ## Physical page ownership
 
@@ -219,8 +222,10 @@ address spaces needs no invalidation of the others' entries. ASIDs come
 from a fixed set whose size bounds the number of processes. An ASID returns
 to the set only after its address space is no longer loaded on any CPU and
 its TLB entries are invalidated on every CPU that may hold them. Kernel
-mappings are global and carry no ASID, except kernel pages that are private
-to one address space.
+mappings are global and carry no ASID: no kernel page is private to one
+address space. The page tables have a kind for such pages, which no mapping
+of the kernel uses
+([descriptors and attributes](page-tables/contract.md#descriptors-and-attributes)).
 
 **Design background.** The architecture provides 8- or 16-bit ASIDs in
 `TTBR0_EL1`, selected by `TCR_EL1`, and TLB invalidation by ASID; the CPU
@@ -246,6 +251,197 @@ other CPU runs.
 returned ASID has no TLB entry on any CPU. Environments: QEMU runs with
 several processes on one and on several vCPUs, and Pi 5 runs.
 
+## Entry from EL0 and return
+
+**Description.** The user state of a thread is in the registers of its CPU
+while the thread executes at EL0, and complete in its saved context while it
+does not. An entry from EL0, by a system call, another synchronous exception
+or an IRQ, saves that state and hands the exception to the dispatch. Each
+entry has exactly one of ten classes: a system call, eight classes of
+synchronous exceptions that are user faults, and an IRQ. A saved context
+that its validation refuses at a return is a user fault as well. Every user
+fault has exactly one of nine causes; one that no fault handler of the
+thread takes ends the process of the thread as faulted, and never another
+process. The return to EL0 goes one way, to the thread that is to run: it
+loads the address space of that thread, restores its saved context and
+executes `ERET`. No thread returns while an interrupt is pending. The entry
+and the return do not decode a system call and do not choose the thread that
+runs.
+
+**Design background.** An entry runs to completion with every exception
+masked ([execution model](../../architecture.md#system-calls-and-the-abi)),
+so no kernel frame survives a switch to another thread. The class of an entry
+follows from its vector and from the exception class of `ESR_EL1`, as the
+Arm Architecture Reference Manual encodes it. The kernel handles a pending
+interrupt before a return, since the architecture leaves open whether a
+pending IRQ or the synchronous exception of the first instruction at EL0 is
+taken first. A switch of address spaces invalidates no TLB entry: the
+translations of a process carry its ASID.
+
+**Consumers.** The [system-call dispatch](../runtime-sdk/README.md#system-call-dispatch),
+which composes every entry with its return; the
+[preemption](../scheduling/README.md#preemption) of threads, which the timer
+interrupt starts; and the
+[process and thread lifetimes](../objects-capabilities/README.md#process-and-thread-lifetimes),
+which end a faulted process and keep its fault record.
+
+**Interface.** No ABI operation. The entry and the return of the architecture
+crate, which do not fail, and the classification of an entry and of the
+cause of a user fault
+([entry points](address-space/contract.md#entry-points)). A user fault is a
+state of the process, which its fault record describes, not an error that a
+call returns.
+
+**Prerequisites.** [ASIDs](#asids),
+[EL0 controls and kernel stacks](#el0-controls-and-kernel-stacks);
+[Exception vectors](../boot-platform/README.md#exception-vectors) and
+[Saved user context](../boot-platform/README.md#saved-user-context) of the
+boot and platform domain.
+
+**Engineering notes.** The entry and the return are fixed sequences of
+instructions without a loop. A CPU joins the CPU record of an address space
+before it loads its root. A fault record holds the user virtual address only
+for the causes that the [user faults](address-space/contract.md#user-faults)
+of the contract name. `TTBR0_EL1` and the current thread of each CPU are
+per-CPU state, classified in the
+[State fields](address-space/contract.md#state-fields) of the address-space
+contract.
+
+**Verification.** Invariants: every entry has exactly one class, and every
+user fault exactly one cause; after a return, no register that EL0 can read
+holds a value of the kernel or of another process. Required counterexamples:
+a saved context that its validation refuses, which is not restored; a write
+at EL0 to a page that only EL1 may write, which leaves the page unchanged.
+Environments: host tests of the classes and causes; QEMU runs that take them
+from EL0 and compare the registers of processes that alternate; the Pi 5,
+also for the alignment of the stack pointer, which QEMU does not check under
+TCG. The rules of the entry and the return are
+[open obligations](address-space/contract.md#open-obligations), each with
+its test.
+
+## Boot information and the boot-bundle directory
+
+**Description.** The boot bundle is a read-only segment of the kernel image
+that starts with its directory. The directory names the entries of the
+bundle: the segments of the root, the capacity record, the manifest of the
+services and the images that the root asks the kernel to load. The kernel
+checks the directory at boot, as untrusted input and before it carves any
+storage, and the boot stops at the first check that fails, without a
+fallback. From the segments of the root the kernel creates the root, the
+first process: its code and its read-only data are pages of the bundle, and
+its writable data and its stack are private pages. The kernel also maps for
+the root, read-only, the bundle and one page of boot information, which
+gives the address and the size of the bundle, the number of its entries and
+the initial capability table. The manifest belongs to the root; the kernel
+does not read it.
+
+**Design background.** The build fixes the description of the root in the
+image, so its creation takes only bounded checks and mappings, and the
+digest of the image covers the bundle
+([boot and the resident root](../../architecture.md#boot-and-the-resident-root)).
+The boot information and the bundle lie at fixed addresses of the EL0
+window, so the initial registers of the root hold no address.
+
+**Consumers.** The root, which reads the manifest, the images and its initial
+capabilities; the boot, which takes the capacity record for the
+[boot-time capacities](../objects-capabilities/README.md#boot-time-capacities);
+and the creation of child processes, which takes from the directory the
+image that a request names.
+
+**Interface.** The checks of the directory, its capacity record, the plan of
+the root and the content of the boot information, of the module
+`address_space` ([entry points](address-space/contract.md#entry-points)); at
+EL0, the formats of the
+[boot information](address-space/contract.md#first-process-and-boot-information)
+and of the [directory](address-space/contract.md#boot-bundle-directory). A
+refusal is an error that stops the boot.
+
+**Prerequisites.** [Physical page ownership](#physical-page-ownership),
+[Page tables and the kernel direct map](#page-tables-and-the-kernel-direct-map),
+[ASIDs](#asids), [Entry from EL0 and return](#entry-from-el0-and-return) and
+[W^X and code publication](#wx-and-code-publication).
+
+**Engineering notes.** The entries of the bundle start on page boundaries and
+share no page. A directory holds at most eight segments of the root and one
+capacity record, without which the boot takes the default record of the
+board; the boot information holds at most 16 capabilities. The directory,
+the capacity record and the boot information are shared state that is
+read-only after boot, classified in the
+[State fields](address-space/contract.md#state-fields) of the address-space
+contract.
+
+**Verification.** Invariants: no page of the root is writable and
+executable; cold boots of one image give the same root. Required
+counterexamples: for each check of the directory, a directory that fails it
+by one beyond its limit; a bundle whose root needs one table more than it
+has. Environments: host tests of the checks and of the plan of the root;
+QEMU runs whose root reads its boot information and the directory through
+its own mappings; then the Pi 5.
+
+## EL0 controls and kernel stacks
+
+**Description.** The controls fix, on each CPU before it first enters EL0, what
+EL0 reaches directly. EL0 reads the virtual counter and its frequency; an
+access to the other timers, to the performance monitors or to the debug
+communications channel is a user fault, except a read of `PMUSERENR_EL0`, which
+gives 0. Cache maintenance by address, `DC ZVA` and `WFE` do not trap, and a
+`WFI` that would wait is a user fault. EL0 cannot mask an interrupt. Each CPU
+has one kernel stack with a guard below it, on which every entry from EL0 runs,
+and one emergency stack; no thread owns a kernel stack. A call that blocks
+therefore leaves no kernel frame: it writes the wait record of its thread, and
+it completes, as its contract states, by the results that its completer writes
+into the saved context or by being executed again. A long operation that stops
+at a preemption point stores its progress in its object and is executed again
+as well.
+
+**Design background.** The controls follow the
+[observable outputs](../../security.md#observable-outputs) of the security
+model. The kernel preempts with the virtual timer on QEMU virt and with the
+physical timer on the Pi 5 ([preemption](../scheduling/README.md#preemption)),
+and a write at EL0 would stop either. An entry that runs to completion leaves
+nothing on the stack at a switch, so one stack for each CPU is enough. The
+emergency stack lets fatal diagnostics run when the kernel stack is damaged or
+has overflowed into its guard
+([diagnostics and stacks](../../architecture.md#diagnostics-and-stacks)).
+
+**Consumers.** The clocks of the runtimes, which read the virtual counter;
+the [preemption](../scheduling/README.md#preemption) of the scheduling
+domain, whose timer EL0 cannot stop; the calls of the
+[IPC and waits](../ipc-waits/README.md) domain that block; and the long
+operations, such as the
+[revocation](../objects-capabilities/README.md#delegation-and-revocation) of
+capabilities.
+
+**Interface.** No ABI operation. The write of the controls does not fail. An
+access that the controls refuse is a user fault, not an error that a call
+returns; a blocked thread is a state.
+
+**Prerequisites.** [Entry from EL0 and return](#entry-from-el0-and-return);
+[EL1 entry](../boot-platform/README.md#el1-entry) and
+[Saved user context](../boot-platform/README.md#saved-user-context) of the
+boot and platform domain; the values of the
+[EL0 controls](address-space/contract.md#el0-controls) and the rules of
+[kernel stacks and blocking](address-space/contract.md#kernel-stacks-and-blocking)
+in the address-space contract.
+
+**Engineering notes.** The registers whose fields reset to unknown values are
+written whole; of `SCTLR_EL1` only the bits that govern EL0 change. The
+stacks are part of the image, and EL0 has no access to them. To execute a
+call again, the dispatch moves the saved return address back to the `SVC`,
+and the call repeats its checks. The controls and the stacks are per-CPU
+state, classified in the
+[State fields](address-space/contract.md#state-fields) of the address-space
+contract.
+
+**Verification.** Invariant: while EL0 runs, the stack pointer of EL1 is at
+the top of the kernel stack of the CPU. Required counterexamples: an access
+at EL0 to the physical timer, to the performance monitors and to the debug
+communications channel, each a user fault. Environments: QEMU runs that read
+the virtual counter and its frequency at EL0, take these faults and check
+the stack at the entries from EL0; the Pi 5, whose drop from EL2 leaves
+other bits in `SCTLR_EL1`. The write of the controls and the rules of the
+stack are [open obligations](address-space/contract.md#open-obligations).
+
 ## VM objects and their kinds
 
 **Description.** A region is a range that `reserve` establishes in the
@@ -270,8 +466,10 @@ the commit limit of each process comes from the capacity record.
 language runtimes for their heaps and stacks, and services that share
 buffers.
 
-**Interface.** `reserve`, `commit`, `decommit`, `mprotect` and `release`
-on capabilities to the caller's address space and to VM objects. A fault on
+**Interface.** `reserve`, `commit`, `decommit`, `mprotect` and `release`,
+which act on the caller's own address space and take no handle; an object
+that several address spaces map reaches each of them through a capability
+([shared buffers](../ipc-waits/README.md#shared-buffers)). A fault on
 a page that a failed pager cannot supply goes to the fault handler of the
 thread, or terminates its process.
 
@@ -279,14 +477,19 @@ thread, or terminates its process.
 [Page tables and the kernel direct map](#page-tables-and-the-kernel-direct-map),
 [Reclamation barriers](#reclamation-barriers).
 
-**Engineering notes.** The writable and executable mappings of each object
-are counted to keep W^X. The pages of an object return to the allocator,
-and its quota to the owner, only after its release has completed.
+**Engineering notes.** The numbers of writable and of executable mappings of
+each object, on which W^X rests, follow from its mappings and are no field
+of its state ([protection and W^X](vm/contract.md#protection-and-wx)). The
+pages of an object return to the allocator, and its quota to the owner, only
+after its release has completed. The regions of an address space are
+per-process state and the pool of pages is shared state, classified in the
+[State fields](vm/contract.md#state-fields) of the vm contract.
 
 **Verification.** Invariants: regions of one address space are disjoint;
 the committed pages of a process stay within its limit; a released object
 has no mapping. Environments: host tests and QEMU runs of commit, decommit,
-`mprotect` and release with concurrent accesses.
+`mprotect` and release, with concurrent accesses where several threads
+reach the object.
 
 ## User-buffer access
 
@@ -327,8 +530,8 @@ time, counting every alias. No kind of descriptor is both; the direct map
 maps only pages of RAM that are free or held, read-write and
 execute-never; the image's text has one kind, read-only and executable, in
 every table set that maps it, the kernel's lower tables and their copies;
-and executable pages come only from the image and the boot bundle until VM
-objects carry the execute right. Code that the kernel writes at run time is
+and executable pages come only from the image, the boot bundle and VM objects
+that carry the execute right. Code that the kernel writes at run time is
 published by cleaning its data cache lines to the point of unification,
 removing its writable mapping with a completed TLB invalidation, installing
 the executable mapping and invalidating its instruction cache lines, before
@@ -341,7 +544,7 @@ instructions; the instruction cache is invalidated also for Non-cacheable
 memory and with the caches off.
 
 **Consumers.** The loader, which maps the code of the boot bundle; language
-runtimes that generate code, once the execute right of VM objects exists.
+runtimes that generate code in VM objects that carry the execute right.
 
 **Interface.** None of its own: the rule binds every mapping that the
 writes of the page tables and the VM objects create.
@@ -406,6 +609,9 @@ Pi 5.
 | Physical page ownership | Page tables and the kernel direct map | A page is zeroed through the direct map before it is handed out |
 | Page tables and the kernel direct map | Physical memory ranges, Cache and TLB maintenance | The direct map covers the usable ranges; an unmap invalidates the TLB with the primitives of the boot component |
 | ASIDs | Page tables and the kernel direct map | An ASID tags the translations of the lower tables of an address space |
+| Entry from EL0 and return | ASIDs, Exception vectors, Saved user context | The return loads an address space with its ASID and restores a validated context; the vectors branch to the entry |
+| Boot information and the boot-bundle directory | Physical page ownership, Page tables and the kernel direct map, Entry from EL0 and return | The first process takes private pages and mappings, and starts with a return to EL0 |
+| EL0 controls and kernel stacks | EL1 entry, Entry from EL0 and return | The entry of the boot CPU gives its kernel stack; an access that the controls refuse is an exception taken from EL0 |
 | VM objects and their kinds | Physical page ownership, Page tables and the kernel direct map | Commit takes zeroed pages and maps them |
 | User-buffer access | VM objects and their kinds | A copy reads and writes the pages that a process has mapped |
 | W^X and code publication | Page tables and the kernel direct map, Cache and TLB maintenance | The rule binds every mapping; publication cleans and invalidates caches |

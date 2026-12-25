@@ -11,11 +11,13 @@ qualification of code shapes and the proof gate. The
 ## Scope
 
 The convention binds the code of the following modules. They are modules
-of the provable core, the root package of the kernel workspace, so their
-sources are below `kernel/src/`; the
+of the provable core, the root package of the kernel workspace, whose
+library is in `kernel/src/`; the
 [module order](../architecture.md#module-order-in-the-core) of the core
 names the module of each role. Each is named here by its role, and the
-`paths` block of its component's `contract.md` fixes its source paths.
+`paths` block of its component's `contract.md` fixes its source paths, also
+that of a module whose source is outside `kernel/src/`
+([mechanical checks](#mechanical-checks)).
 
 | Module | Role |
 | --- | --- |
@@ -74,12 +76,17 @@ its cases record.
 tools ([tools](../formal-verification.md#tools)), from
 `r1-function-item-value` to `r7-private-enum`. The case `cfg-shape` records
 the violation of [rule 7](#7-no-shape-changing-cfg), and `const-generic` a
-const generic parameter. A case expects what the pinned tools give, which
-can differ from the outcome stated here. Each item also names the nearest
-cases, where there are any, of `verification/qualification/cases.json` and
-the rules of the section "Code shapes" of `docs/formal-verification.md` in
-the CAS project. None of the seven items has a corresponding case there, and
-each item says so.
+const generic parameter.
+[Code shapes](../formal-verification.md#code-shapes-and-the-provable-subset)
+of the formal verification page lists these and the other cases that krepi
+adds to those of the CAS project, among them the cases that the last three
+points of
+[constructs the tools do not support](#constructs-the-tools-do-not-support)
+name. A case expects what the pinned tools give, which can differ from the
+outcome stated here. Each item also names the nearest cases, where there are
+any, of `verification/qualification/cases.json` and the rules of the section
+"Code shapes" of `docs/formal-verification.md` in the CAS project. None of
+the seven items has a corresponding case there, and each item says so.
 
 **Loop shapes.** The alternatives replace adapters and callbacks with loops,
 and the tools accept only some loop shapes. Following the Code shapes
@@ -95,7 +102,11 @@ section, every alternative below keeps to these:
   (`return-before-loop`, `flag-before-loop` and `loop-in-branch` are
   rejected; `returns-then-helper` translates).
 - Slices are walked by index loops (`index-loop`), and a loop condition
-  calls a function rather than a macro such as `matches!`.
+  calls a function rather than a macro such as `matches!`. The tools of the
+  CAS project place the loop of a `matches!` condition in the file of the
+  macro, where it has no inventory key; the pinned tools place it in the
+  file of its function in the extraction that the tests of
+  `xtask/src/formal/classify.rs` read, and no qualification case records it.
 - `match` takes the place of combinators with closures.
 
 R1 to R3 use the types below. Their integer keys, like the slot indices of
@@ -123,7 +134,7 @@ the signature `for<'a> fn(&'a Option<T>) -> bool`, given to `Iterator::any`.
 
 **Outcome.** Rejected by Aeneas. It stops with an error at an unsupported
 constraint between the higher-ranked lifetime and a free lifetime, and the
-extraction that contains the call generates no Lean. This stopped the
+function that contains the call is left without its body. This stopped the
 extraction of the activation entries in the prototype's
 `src/objects/activation.rs`. A closure in the place of the function item
 translates, but `any` remains (R2) and the closure is R4.
@@ -260,30 +271,30 @@ A closure given to a combinator such as `Option::filter`,
 `Option::is_some_and` or `Result::map_err`, to an iterator adapter, or to a
 parameter of an `Fn`, `FnMut` or `FnOnce` type.
 
-**Outcome.** Translated with unproved external declarations: combinators
-such as `Option::filter` and `Option::and_then` are external declarations,
-and each closure becomes a function of its own without an inventory key, so
-a target can neither prove it nor list it as unclosed. A parameter of type
-`impl FnOnce(&mut Self) -> T` is a Lean-side failure: the generated Lean
-does not type-check. The prototype used such closures in the table searches
-of R2 and R3 and in combinators such as `map_err`, in
-`src/objects/activation.rs`.
+**Outcome.** Translated. A combinator that the library of the tools does not
+model, such as `Option::filter`, is an unproved external declaration; one that
+it models, such as `Result::map_err`, is not. Either way each closure becomes a
+function of its own without an inventory key, so a target can neither prove it
+nor list it as unclosed. A parameter of type `impl FnOnce(&mut Self) -> T` is a
+Lean-side failure: the generated Lean does not type-check. The prototype used
+such closures in the table searches of R2 and R3 and in combinators such as
+`map_err`, in `src/objects/activation.rs`.
 
 **Example.**
 
 ```rust
-pub fn owner(pool: &Pool, process: u64) -> Result<usize, Error> {
-    pool.process_index(process).map_err(|_| Error::InvalidState)
+pub fn slot_below(slot: Option<usize>, capacity: usize) -> Option<usize> {
+    slot.filter(|&index| index < capacity)
 }
 ```
 
 **Alternative.**
 
 ```rust
-pub fn owner(pool: &Pool, process: u64) -> Result<usize, Error> {
-    match pool.process_index(process) {
-        Ok(index) => Ok(index),
-        Err(_) => Err(Error::InvalidState),
+pub fn slot_below(slot: Option<usize>, capacity: usize) -> Option<usize> {
+    match slot {
+        Some(index) if index < capacity => Some(index),
+        _ => None,
     }
 }
 ```
@@ -292,7 +303,8 @@ A callback becomes a generic parameter bounded by a crate-private trait
 whose `&mut self` methods the function calls, or the caller drives the loop
 and the callee returns what it needs next.
 
-**Qualification.** In krepi, the case `r4-closure-callback`. In the CAS
+**Qualification.** In krepi, the case `r4-closure-callback`, a closure given
+to `Result::map_err` (translated, without external declarations). In the CAS
 project, no corresponding case. Nearest: `option-combinators` (translated;
 `Option::filter` is an external declaration), `closure-parameter`
 (ill-typed), and for callbacks `series-summer` and `iterator-arena`
@@ -308,14 +320,15 @@ across an early return and a write to another field of `self`, and then
 updates an entry of another table through a mutable borrow inside a branch
 whose arms meet again before further code.
 
-**Outcome.** Rejected by Aeneas. In `stop_thread` in the prototype's
+**Outcome.** Rejected by Aeneas in the prototype. In `stop_thread` in its
 `src/objects/lifecycle.rs`, Aeneas cannot match the borrow contexts at the
 conditional update of the process state, as the prototype's
 `verification/group-stop/README.md` records; this stopped the extraction of
-the entries that reach it, such as those that terminate a process. The
-record locates the failure only in that function, which reached the entries
-through `as_mut().unwrap()`; the reduced shape below is not known to fail on
-its own.
+the entries that reach it, such as those that terminate a process. The record
+locates the failure only in that function, which reached the entries through
+`as_mut().unwrap()`. The reduced shape below does not fail on its own: the
+pinned tools translate it, and its generated Lean type-checks, so no
+qualification case reproduces the rejection.
 
 **Example.** The shape of that function, reduced:
 
@@ -376,13 +389,14 @@ neither that nor the join. Because the failing shape is not isolated, the
 alternative is the conservative form: it keeps to the accepted shapes, but
 no case confirms it.
 
-**Qualification.** In krepi, the case `r5-stop-path-borrow-join`. In the CAS
-project, no corresponding case. Nearest: `moving-if-join` (rejected: after
-an earlier branch of the same kind, a branch whose arms meet again, one arm
-moving an owned value and the other borrowing it for a call with `?`) and
-`moving-if-helper` (translated: that later branch in a helper whose arms
-both return). Code shapes: the later of two such branches goes into a helper
-whose arms both return.
+**Qualification.** In krepi, the case `r5-stop-path-borrow-join`, the
+reduced shape (translated). In the CAS project, no corresponding case.
+Nearest: `moving-if-join` (rejected by the tools of that project, translated
+by the pinned tools: after an earlier branch of the same kind, a branch whose
+arms meet again, one arm moving an owned value and the other borrowing it for
+a call with `?`) and `moving-if-helper` (translated: that later branch in a
+helper whose arms both return). Code shapes: the later of two such branches
+goes into a helper whose arms both return.
 
 ### R6 Enumeration names across targets
 
@@ -962,11 +976,12 @@ sequential refinement:
   the construct joins this list with its alternative and a qualification
   case; or, where a proof of merged code meets it and no local alternative
   exists, a design change removes it.
-- Two constructs joined the list in this way when the port of the
+- Two constructs came under this convention in this way when the port of the
   device-tree module met them. The pinned tools
-  ([tools](../formal-verification.md#tools)) reject them, and their
-  alternatives are local, as those of R1 to R3 and R5 are, where the
-  function concerned is a private helper; an entry keeps its interface:
+  ([tools](../formal-verification.md#tools)) reject them. The alternative of
+  the first is local, as those of R1 to R3 and R5 are, also for an entry,
+  which keeps its interface; that of the second is local only where the
+  function that returns the literal is a private helper:
   - A `match` on an `Option<&[u8]>` whose arms give the borrowed payload or
     a `const` empty slice, unless the function builds the value that it
     returns from the joined slice right after the `match`: any statement
@@ -983,7 +998,7 @@ sequential refinement:
     returns a literal, the alternative changes its interface and is a
     design change. Qualification: `byte-string-return` (rejected) and
     `byte-string-slice` (translated).
-- Three constructs joined the list in this way when the port of the
+- Three constructs came under it in this way when the port of the
   page-table module met them. The pinned tools translate the first two, but
   their generated code does not type-check in Lean, so their qualification
   cases expect type errors; Aeneas rejects the third. Their alternatives
@@ -1019,7 +1034,7 @@ sequential refinement:
     without its body. Alternative: the enumeration is passed by value to a
     function that matches on it. Qualification: `element-enum-match`
     (rejected) and `element-enum-by-value` (translated).
-- Three constructs joined the list in this way when the object-table
+- Three constructs came under it in this way when the object-table
   module was written. Each is a branch in a function that holds a shared
   reference, through `&self` or a parameter, to a structure with a field
   that is a mutable borrow, such as a table that holds a `&'a mut [T]`

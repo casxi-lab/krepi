@@ -186,14 +186,16 @@ legacy area `src/boot_memory` is classified in
   through the direct map, zeroes the page with `krepi_arch::mmu::zero_frames`,
   reads it back as zero and then writes and reads the pattern, where the
   legacy probe took its pages from the page allocator with high and low
-  placement. Its probes keep the instructions of the legacy probes: a load
-  `ldr x1, [x0]`, a store `str x1, [x0]` and a call `blr x0` with its frame
-  record saved, each followed by its resume label. Its dispatch counts a
-  synchronous exception at the armed site, disarms it, reports it with the
-  exception record and resumes at the label; any other exception is fatal.
-  The absolute symbol `krepi_test_execute_never` names the direct-map page
-  of the execute-never probe, which a word of its read-only data holds, so
-  that the suite reads the return address of that fault from the ELF file.
+  placement. It also checks with `AT S1E1W` that the direct-map address of
+  each edge page translates to its physical address as Normal memory. Its
+  probes keep the instructions of the legacy probes: a load `ldr x1, [x0]`,
+  a store `str x1, [x0]` and a call `blr x0` with its frame record saved,
+  each followed by its resume label. Its dispatch counts a synchronous
+  exception at the armed site, disarms it, reports it with the exception
+  record and resumes at the label; any other exception is fatal. The
+  absolute symbol `krepi_test_execute_never` names the direct-map page of
+  the execute-never probe, which a word of its read-only data holds, so that
+  the suite reads the return address of that fault from the ELF file.
 - `boot-memory` writes two count records, `CASXI_MEMORY` with the size of
   the tree and the numbers of RAM banks, firmware reservations, spans of
   boot storage, managed banks and usable ranges of the boot memory map, and
@@ -214,7 +216,7 @@ None: the legacy files held no host tests.
 | The boot writes `CASXI_CPU`, `CASXI_BOOT kernel=krepi board=qemu-virt el=1` and `CASXI_READY`, each with CR LF, in place of the legacy `CASXI_CPU`, `CASXI_KERNEL_ENTRY`, `CASXI_BUILD`, banner lines and `CASXI_READY` | The case `cold-boot-echo` of `cargo xtask qemu-boot` |
 | After `CASXI_READY` the image echoes each received byte, with a line feed after a carriage return, and no byte triggers a command | The same case; `console::tests::examples::ex3_the_echo_adds_lf_after_cr_only` |
 | Between `CASXI_BOOT` and `CASXI_READY` the image reads the device tree, builds the boot memory map and the kernel tables and turns the MMU on with the caches off, and reports none of it: no `CASXI_FDT`, `CASXI_MMU`, `CASXI_DIRECT`, `CASXI_MEMORY` or cache mode record | The same case, whose transcript holds nothing else and is the transcript of the image without the wiring |
-| The edge pages of the usable ranges are written and read back through the direct map after a zeroing, the excluded pages, the read-only data, an execute-never page and the guard fault as the layout says, and the console is a `Device` page | The case `kernel-memory` of `cargo xtask qemu-boot` |
+| The edge pages of the usable ranges are written and read back through the direct map after a zeroing and translate there to their physical addresses as Normal memory, the excluded pages, the read-only data, an execute-never page and the guard fault as the layout says, and the console is a `Device` page | The case `kernel-memory` of `cargo xtask qemu-boot` |
 | The counts of the boot memory map and of the kernel tables are written, and are the same at three cold boots | The case `boot-memory` of `cargo xtask qemu-boot` |
 | A panic, such as a check that fails, writes its static message in `CASXI_PANIC`, its location and `CASXI_HALTED`, without `truncated=` and without a frame trace | `console::tests::panic_record::a_static_message_is_written_with_its_location`, `console::tests::panic_record::a_dynamic_message_is_replaced_by_the_fixed_text`, `console::tests::panic_record::a_panic_without_a_location_has_no_location_record` |
 | An exception writes the exception record and `CASXI_HALTED` and halts, without the user, IRQ and MMU recovery steps of the legacy dispatch | `fault::tests::examples::ex5_a_fatal_exception_ends_in_the_halt_record`; the cases `el1-fp-trap` and `injected-serror` of `cargo xtask qemu-boot`, whose test images dispatch as the default image does |

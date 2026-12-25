@@ -198,13 +198,15 @@ of the mapped and the excluded ranges behave as the map says.
   the pool at capacity of the [contract](contract.md#testing-obligations);
   the case `kernel-memory` of `cargo xtask qemu-boot`, in CI, which writes,
   zeroes and reads back the edge pages of the usable ranges through the
-  direct map and takes the translation fault of a read of two excluded
-  pages, and the case `boot-memory`, three cold boots with the same counts
-  of the boot memory map and of the tables, blocks and pages of the direct
-  map. On the Pi 5, the board runs of the 8 GB model build the map of the
-  whole RAM. The host tests do not show a CPU translating, and the QEMU
-  cases show one CPU of QEMU virt, not a board; the other four models are
-  shown on the host only, from inferred bank shapes.
+  direct map, checks with `AT S1E1W` that the direct-map address of each
+  translates to its physical address as Normal memory, and takes the
+  translation fault of a read of two excluded pages, and the case
+  `boot-memory`, three cold boots with the same counts of the boot memory
+  map and of the tables, blocks and pages of the direct map. On the Pi 5,
+  the board runs of the 8 GB model build the map of the whole RAM. The host
+  tests do not show a CPU translating, and the QEMU cases show one CPU of
+  QEMU virt, not a board; the other four models are shown on the host only,
+  from inferred bank shapes.
 
 ### PGT-R06
 
@@ -326,7 +328,8 @@ criterion: the frozen vectors hold.
 - **Evidence.** The frozen vectors `own-01`, `own-06` to `own-11`, `own-16`,
   `own-18`, `own-20`, `own-21` and `own-22` as host tests. They model the
   zeroing by the test; the QEMU and board runs that allocate, write, release
-  and allocate again read the zeroes back through the direct map.
+  and allocate again and read the zeroes back through the direct map are
+  planned.
 
 ### PGT-R10
 
