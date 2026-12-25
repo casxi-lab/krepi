@@ -2,6 +2,7 @@ module
 
 public import Krepi.SpecProperties.Creation.FirstCaps
 import Mathlib.Util.CountHeartbeats
+import Krepi.Proofs.Creation.InitLemmas
 
 /-!
 # Creation: proofs of the invariants of the first capabilities
@@ -26,22 +27,23 @@ covers the component, so the theorems name no feature ID.
 namespace Krepi.Proofs.Creation.FirstCaps
 
 open Krepi.SpecProperties.Creation.FirstCaps
+open Krepi.Proofs.Creation.InitLemmas
 
 /-- Proves `InitFirstCapsHold`. -/
-public theorem initFirstCapsHold : InitFirstCapsHold := by
-  sorry
+public theorem initFirstCapsHold : InitFirstCapsHold :=
+  fun _ _ _ _ _ _ ht hs => init_firstCapsHold ht hs
 
 /-- Proves `InitSlotsExact`. -/
-public theorem initSlotsExact : InitSlotsExact := by
-  sorry
+public theorem initSlotsExact : InitSlotsExact :=
+  fun _ _ _ _ _ _ ht hs => init_slotsExact ht hs
 
 /-- Proves `InitSlotLimits`. -/
-public theorem initSlotLimits : InitSlotLimits := by
-  sorry
+public theorem initSlotLimits : InitSlotLimits :=
+  fun _ _ _ _ _ _ ht hs => init_slotLimits ht hs
 
 /-- Proves `InitOrdinaryOnly`. -/
-public theorem initOrdinaryOnly : InitOrdinaryOnly := by
-  sorry
+public theorem initOrdinaryOnly : InitOrdinaryOnly :=
+  fun _ _ _ _ _ tables ht _ => init_ordinaryOnly ht tables
 
 /-- Proves `BootRootFirstCapsHold`. -/
 public theorem bootRootFirstCapsHold : BootRootFirstCapsHold := by

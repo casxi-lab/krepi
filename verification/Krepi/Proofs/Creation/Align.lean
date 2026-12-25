@@ -2,6 +2,7 @@ module
 
 public import Krepi.SpecProperties.Creation.Align
 import Mathlib.Util.CountHeartbeats
+import Krepi.Proofs.Creation.StagingLemmas
 
 /-!
 # Creation: proofs of the alignment with two composed layers
@@ -23,6 +24,7 @@ covers the component, so the theorems name no feature ID.
 namespace Krepi.Proofs.Creation.Align
 
 open Krepi.SpecProperties.Creation
+open Krepi.Proofs.Creation.StagingLemmas
 
 /-- Proves `CreateEndpointProjects`. -/
 public theorem createEndpointProjects : CreateEndpointProjects := by
@@ -41,8 +43,8 @@ public theorem bootRootProjects : BootRootProjects := by
   sorry
 
 /-- Proves `OthersProject`. -/
-public theorem othersProject : OthersProject := by
-  sorry
+public theorem othersProject : OthersProject :=
+  others_project
 
 /-- Proves `SpawnCommitProjectsLedger`. -/
 public theorem spawnCommitProjectsLedger : SpawnCommitProjectsLedger := by
@@ -53,7 +55,7 @@ public theorem bootRootProjectsLedger : BootRootProjectsLedger := by
   sorry
 
 /-- Proves `OthersProjectLedger`. -/
-public theorem othersProjectLedger : OthersProjectLedger := by
-  sorry
+public theorem othersProjectLedger : OthersProjectLedger :=
+  others_projectLedger
 
 end Krepi.Proofs.Creation.Align

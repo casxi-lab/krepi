@@ -2,6 +2,7 @@ module
 
 public import Krepi.SpecProperties.Creation.Properties
 import Mathlib.Util.CountHeartbeats
+import Krepi.Proofs.Creation.RefusalLemmas
 
 /-!
 # Creation: proofs of the properties
@@ -23,6 +24,7 @@ covers the component, so the theorems name no feature ID.
 namespace Krepi.Proofs.Creation.Properties
 
 open Krepi.SpecProperties.Creation
+open Krepi.Proofs.Creation.RefusalLemmas
 
 /-- Proves `CreationNeedsOwnRight`. -/
 public theorem creationNeedsOwnRight : CreationNeedsOwnRight := by
@@ -41,8 +43,8 @@ public theorem commitRechecks : CommitRechecks := by
   sorry
 
 /-- Proves `RefusalChangesNothing`. -/
-public theorem refusalChangesNothing : RefusalChangesNothing := by
-  sorry
+public theorem refusalChangesNothing : RefusalChangesNothing :=
+  refusals_change_nothing
 
 /-- Proves `WritesWithinKeys`. -/
 public theorem writesWithinKeys : WritesWithinKeys := by

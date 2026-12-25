@@ -2,6 +2,8 @@ module
 
 public import Krepi.SpecProperties.Creation.Invariants
 import Mathlib.Util.CountHeartbeats
+import Krepi.Proofs.Creation.InitLemmas
+import Krepi.Proofs.Creation.StagingLemmas
 
 /-!
 # Creation: proofs of the invariants
@@ -25,38 +27,40 @@ covers the component, so the theorems name no feature ID.
 namespace Krepi.Proofs.Creation.Invariants
 
 open Krepi.SpecProperties.Creation
+open Krepi.Proofs.Creation.InitLemmas
+open Krepi.Proofs.Creation.StagingLemmas
 
 /-- Proves `InitWellFormed`. -/
-public theorem initWellFormed : InitWellFormed := by
-  sorry
+public theorem initWellFormed : InitWellFormed :=
+  fun _ h => (initial_holds h).1
 
 /-- Proves `InitStagingOfLive`. -/
-public theorem initStagingOfLive : InitStagingOfLive := by
-  sorry
+public theorem initStagingOfLive : InitStagingOfLive :=
+  fun _ h => (initial_holds h).2.1
 
 /-- Proves `InitGrantSlotsDistinct`. -/
-public theorem initGrantSlotsDistinct : InitGrantSlotsDistinct := by
-  sorry
+public theorem initGrantSlotsDistinct : InitGrantSlotsDistinct :=
+  fun _ h => (initial_holds h).2.2.1
 
 /-- Proves `InitPlanWithin`. -/
-public theorem initPlanWithin : InitPlanWithin := by
-  sorry
+public theorem initPlanWithin : InitPlanWithin :=
+  fun _ h => (initial_holds h).2.2.2.1
 
 /-- Proves `InitCursorSettled`. -/
-public theorem initCursorSettled : InitCursorSettled := by
-  sorry
+public theorem initCursorSettled : InitCursorSettled :=
+  fun _ h => (initial_holds h).2.2.2.2.1
 
 /-- Proves `InitChildrenLinked`. -/
-public theorem initChildrenLinked : InitChildrenLinked := by
-  sorry
+public theorem initChildrenLinked : InitChildrenLinked :=
+  fun _ h => (initial_holds h).2.2.2.2.2.1
 
 /-- Proves `InitThreadsPaired`. -/
-public theorem initThreadsPaired : InitThreadsPaired := by
-  sorry
+public theorem initThreadsPaired : InitThreadsPaired :=
+  fun _ h => (initial_holds h).2.2.2.2.2.2.1
 
 /-- Proves `InitPoolsAgree`. -/
-public theorem initPoolsAgree : InitPoolsAgree := by
-  sorry
+public theorem initPoolsAgree : InitPoolsAgree :=
+  fun _ h => (initial_holds h).2.2.2.2.2.2.2
 
 /-- Proves `CreateEndpointWellFormed`. -/
 public theorem createEndpointWellFormed : CreateEndpointWellFormed := by
@@ -123,100 +127,100 @@ public theorem createNotificationPoolsAgree : CreateNotificationPoolsAgree := by
   sorry
 
 /-- Proves `SpawnBeginWellFormed`. -/
-public theorem spawnBeginWellFormed : SpawnBeginWellFormed := by
-  sorry
+public theorem spawnBeginWellFormed : SpawnBeginWellFormed :=
+  fun _ _ _ h e => (spawnBegin_holds h e).1
 
 /-- Proves `SpawnBeginStagingOfLive`. -/
-public theorem spawnBeginStagingOfLive : SpawnBeginStagingOfLive := by
-  sorry
+public theorem spawnBeginStagingOfLive : SpawnBeginStagingOfLive :=
+  fun _ _ _ h e => (spawnBegin_holds h e).2.1
 
 /-- Proves `SpawnBeginGrantSlotsDistinct`. -/
-public theorem spawnBeginGrantSlotsDistinct : SpawnBeginGrantSlotsDistinct := by
-  sorry
+public theorem spawnBeginGrantSlotsDistinct : SpawnBeginGrantSlotsDistinct :=
+  fun _ _ _ h e => (spawnBegin_holds h e).2.2.1
 
 /-- Proves `SpawnBeginPlanWithin`. -/
-public theorem spawnBeginPlanWithin : SpawnBeginPlanWithin := by
-  sorry
+public theorem spawnBeginPlanWithin : SpawnBeginPlanWithin :=
+  fun _ _ _ h e => (spawnBegin_holds h e).2.2.2.1
 
 /-- Proves `SpawnBeginCursorSettled`. -/
-public theorem spawnBeginCursorSettled : SpawnBeginCursorSettled := by
-  sorry
+public theorem spawnBeginCursorSettled : SpawnBeginCursorSettled :=
+  fun _ _ _ h e => (spawnBegin_holds h e).2.2.2.2.1
 
 /-- Proves `SpawnBeginChildrenLinked`. -/
-public theorem spawnBeginChildrenLinked : SpawnBeginChildrenLinked := by
-  sorry
+public theorem spawnBeginChildrenLinked : SpawnBeginChildrenLinked :=
+  fun _ _ _ h e => (spawnBegin_holds h e).2.2.2.2.2.1
 
 /-- Proves `SpawnBeginThreadsPaired`. -/
-public theorem spawnBeginThreadsPaired : SpawnBeginThreadsPaired := by
-  sorry
+public theorem spawnBeginThreadsPaired : SpawnBeginThreadsPaired :=
+  fun _ _ _ h e => (spawnBegin_holds h e).2.2.2.2.2.2.1
 
 /-- Proves `SpawnBeginPoolsAgree`. -/
-public theorem spawnBeginPoolsAgree : SpawnBeginPoolsAgree := by
-  sorry
+public theorem spawnBeginPoolsAgree : SpawnBeginPoolsAgree :=
+  fun _ _ _ h e => (spawnBegin_holds h e).2.2.2.2.2.2.2
 
 /-- Proves `SpawnSegmentWellFormed`. -/
-public theorem spawnSegmentWellFormed : SpawnSegmentWellFormed := by
-  sorry
+public theorem spawnSegmentWellFormed : SpawnSegmentWellFormed :=
+  fun _ _ _ h e => (spawnSegment_holds h e).1
 
 /-- Proves `SpawnSegmentStagingOfLive`. -/
-public theorem spawnSegmentStagingOfLive : SpawnSegmentStagingOfLive := by
-  sorry
+public theorem spawnSegmentStagingOfLive : SpawnSegmentStagingOfLive :=
+  fun _ _ _ h e => (spawnSegment_holds h e).2.1
 
 /-- Proves `SpawnSegmentGrantSlotsDistinct`. -/
-public theorem spawnSegmentGrantSlotsDistinct : SpawnSegmentGrantSlotsDistinct := by
-  sorry
+public theorem spawnSegmentGrantSlotsDistinct : SpawnSegmentGrantSlotsDistinct :=
+  fun _ _ _ h e => (spawnSegment_holds h e).2.2.1
 
 /-- Proves `SpawnSegmentPlanWithin`. -/
-public theorem spawnSegmentPlanWithin : SpawnSegmentPlanWithin := by
-  sorry
+public theorem spawnSegmentPlanWithin : SpawnSegmentPlanWithin :=
+  fun _ _ _ h e => (spawnSegment_holds h e).2.2.2.1
 
 /-- Proves `SpawnSegmentCursorSettled`. -/
-public theorem spawnSegmentCursorSettled : SpawnSegmentCursorSettled := by
-  sorry
+public theorem spawnSegmentCursorSettled : SpawnSegmentCursorSettled :=
+  fun _ _ _ h e => (spawnSegment_holds h e).2.2.2.2.1
 
 /-- Proves `SpawnSegmentChildrenLinked`. -/
-public theorem spawnSegmentChildrenLinked : SpawnSegmentChildrenLinked := by
-  sorry
+public theorem spawnSegmentChildrenLinked : SpawnSegmentChildrenLinked :=
+  fun _ _ _ h e => (spawnSegment_holds h e).2.2.2.2.2.1
 
 /-- Proves `SpawnSegmentThreadsPaired`. -/
-public theorem spawnSegmentThreadsPaired : SpawnSegmentThreadsPaired := by
-  sorry
+public theorem spawnSegmentThreadsPaired : SpawnSegmentThreadsPaired :=
+  fun _ _ _ h e => (spawnSegment_holds h e).2.2.2.2.2.2.1
 
 /-- Proves `SpawnSegmentPoolsAgree`. -/
-public theorem spawnSegmentPoolsAgree : SpawnSegmentPoolsAgree := by
-  sorry
+public theorem spawnSegmentPoolsAgree : SpawnSegmentPoolsAgree :=
+  fun _ _ _ h e => (spawnSegment_holds h e).2.2.2.2.2.2.2
 
 /-- Proves `SpawnGrantWellFormed`. -/
-public theorem spawnGrantWellFormed : SpawnGrantWellFormed := by
-  sorry
+public theorem spawnGrantWellFormed : SpawnGrantWellFormed :=
+  fun _ _ _ h e => (spawnGrant_holds h e).1
 
 /-- Proves `SpawnGrantStagingOfLive`. -/
-public theorem spawnGrantStagingOfLive : SpawnGrantStagingOfLive := by
-  sorry
+public theorem spawnGrantStagingOfLive : SpawnGrantStagingOfLive :=
+  fun _ _ _ h e => (spawnGrant_holds h e).2.1
 
 /-- Proves `SpawnGrantGrantSlotsDistinct`. -/
-public theorem spawnGrantGrantSlotsDistinct : SpawnGrantGrantSlotsDistinct := by
-  sorry
+public theorem spawnGrantGrantSlotsDistinct : SpawnGrantGrantSlotsDistinct :=
+  fun _ _ _ h e => (spawnGrant_holds h e).2.2.1
 
 /-- Proves `SpawnGrantPlanWithin`. -/
-public theorem spawnGrantPlanWithin : SpawnGrantPlanWithin := by
-  sorry
+public theorem spawnGrantPlanWithin : SpawnGrantPlanWithin :=
+  fun _ _ _ h e => (spawnGrant_holds h e).2.2.2.1
 
 /-- Proves `SpawnGrantCursorSettled`. -/
-public theorem spawnGrantCursorSettled : SpawnGrantCursorSettled := by
-  sorry
+public theorem spawnGrantCursorSettled : SpawnGrantCursorSettled :=
+  fun _ _ _ h e => (spawnGrant_holds h e).2.2.2.2.1
 
 /-- Proves `SpawnGrantChildrenLinked`. -/
-public theorem spawnGrantChildrenLinked : SpawnGrantChildrenLinked := by
-  sorry
+public theorem spawnGrantChildrenLinked : SpawnGrantChildrenLinked :=
+  fun _ _ _ h e => (spawnGrant_holds h e).2.2.2.2.2.1
 
 /-- Proves `SpawnGrantThreadsPaired`. -/
-public theorem spawnGrantThreadsPaired : SpawnGrantThreadsPaired := by
-  sorry
+public theorem spawnGrantThreadsPaired : SpawnGrantThreadsPaired :=
+  fun _ _ _ h e => (spawnGrant_holds h e).2.2.2.2.2.2.1
 
 /-- Proves `SpawnGrantPoolsAgree`. -/
-public theorem spawnGrantPoolsAgree : SpawnGrantPoolsAgree := by
-  sorry
+public theorem spawnGrantPoolsAgree : SpawnGrantPoolsAgree :=
+  fun _ _ _ h e => (spawnGrant_holds h e).2.2.2.2.2.2.2
 
 /-- Proves `SpawnCommitWellFormed`. -/
 public theorem spawnCommitWellFormed : SpawnCommitWellFormed := by
@@ -251,68 +255,68 @@ public theorem spawnCommitPoolsAgree : SpawnCommitPoolsAgree := by
   sorry
 
 /-- Proves `SpawnAbortWellFormed`. -/
-public theorem spawnAbortWellFormed : SpawnAbortWellFormed := by
-  sorry
+public theorem spawnAbortWellFormed : SpawnAbortWellFormed :=
+  fun _ _ _ h e => (spawnAbort_holds h e).1
 
 /-- Proves `SpawnAbortStagingOfLive`. -/
-public theorem spawnAbortStagingOfLive : SpawnAbortStagingOfLive := by
-  sorry
+public theorem spawnAbortStagingOfLive : SpawnAbortStagingOfLive :=
+  fun _ _ _ h e => (spawnAbort_holds h e).2.1
 
 /-- Proves `SpawnAbortGrantSlotsDistinct`. -/
-public theorem spawnAbortGrantSlotsDistinct : SpawnAbortGrantSlotsDistinct := by
-  sorry
+public theorem spawnAbortGrantSlotsDistinct : SpawnAbortGrantSlotsDistinct :=
+  fun _ _ _ h e => (spawnAbort_holds h e).2.2.1
 
 /-- Proves `SpawnAbortPlanWithin`. -/
-public theorem spawnAbortPlanWithin : SpawnAbortPlanWithin := by
-  sorry
+public theorem spawnAbortPlanWithin : SpawnAbortPlanWithin :=
+  fun _ _ _ h e => (spawnAbort_holds h e).2.2.2.1
 
 /-- Proves `SpawnAbortCursorSettled`. -/
-public theorem spawnAbortCursorSettled : SpawnAbortCursorSettled := by
-  sorry
+public theorem spawnAbortCursorSettled : SpawnAbortCursorSettled :=
+  fun _ _ _ h e => (spawnAbort_holds h e).2.2.2.2.1
 
 /-- Proves `SpawnAbortChildrenLinked`. -/
-public theorem spawnAbortChildrenLinked : SpawnAbortChildrenLinked := by
-  sorry
+public theorem spawnAbortChildrenLinked : SpawnAbortChildrenLinked :=
+  fun _ _ _ h e => (spawnAbort_holds h e).2.2.2.2.2.1
 
 /-- Proves `SpawnAbortThreadsPaired`. -/
-public theorem spawnAbortThreadsPaired : SpawnAbortThreadsPaired := by
-  sorry
+public theorem spawnAbortThreadsPaired : SpawnAbortThreadsPaired :=
+  fun _ _ _ h e => (spawnAbort_holds h e).2.2.2.2.2.2.1
 
 /-- Proves `SpawnAbortPoolsAgree`. -/
-public theorem spawnAbortPoolsAgree : SpawnAbortPoolsAgree := by
-  sorry
+public theorem spawnAbortPoolsAgree : SpawnAbortPoolsAgree :=
+  fun _ _ _ h e => (spawnAbort_holds h e).2.2.2.2.2.2.2
 
 /-- Proves `AcknowledgeWellFormed`. -/
-public theorem acknowledgeWellFormed : AcknowledgeWellFormed := by
-  sorry
+public theorem acknowledgeWellFormed : AcknowledgeWellFormed :=
+  fun _ _ _ h e => (acknowledge_holds h e).1
 
 /-- Proves `AcknowledgeStagingOfLive`. -/
-public theorem acknowledgeStagingOfLive : AcknowledgeStagingOfLive := by
-  sorry
+public theorem acknowledgeStagingOfLive : AcknowledgeStagingOfLive :=
+  fun _ _ _ h e => (acknowledge_holds h e).2.1
 
 /-- Proves `AcknowledgeGrantSlotsDistinct`. -/
-public theorem acknowledgeGrantSlotsDistinct : AcknowledgeGrantSlotsDistinct := by
-  sorry
+public theorem acknowledgeGrantSlotsDistinct : AcknowledgeGrantSlotsDistinct :=
+  fun _ _ _ h e => (acknowledge_holds h e).2.2.1
 
 /-- Proves `AcknowledgePlanWithin`. -/
-public theorem acknowledgePlanWithin : AcknowledgePlanWithin := by
-  sorry
+public theorem acknowledgePlanWithin : AcknowledgePlanWithin :=
+  fun _ _ _ h e => (acknowledge_holds h e).2.2.2.1
 
 /-- Proves `AcknowledgeCursorSettled`. -/
-public theorem acknowledgeCursorSettled : AcknowledgeCursorSettled := by
-  sorry
+public theorem acknowledgeCursorSettled : AcknowledgeCursorSettled :=
+  fun _ _ _ h e => (acknowledge_holds h e).2.2.2.2.1
 
 /-- Proves `AcknowledgeChildrenLinked`. -/
-public theorem acknowledgeChildrenLinked : AcknowledgeChildrenLinked := by
-  sorry
+public theorem acknowledgeChildrenLinked : AcknowledgeChildrenLinked :=
+  fun _ _ _ h e => (acknowledge_holds h e).2.2.2.2.2.1
 
 /-- Proves `AcknowledgeThreadsPaired`. -/
-public theorem acknowledgeThreadsPaired : AcknowledgeThreadsPaired := by
-  sorry
+public theorem acknowledgeThreadsPaired : AcknowledgeThreadsPaired :=
+  fun _ _ _ h e => (acknowledge_holds h e).2.2.2.2.2.2.1
 
 /-- Proves `AcknowledgePoolsAgree`. -/
-public theorem acknowledgePoolsAgree : AcknowledgePoolsAgree := by
-  sorry
+public theorem acknowledgePoolsAgree : AcknowledgePoolsAgree :=
+  fun _ _ _ h e => (acknowledge_holds h e).2.2.2.2.2.2.2
 
 /-- Proves `BootRootWellFormed`. -/
 public theorem bootRootWellFormed : BootRootWellFormed := by
