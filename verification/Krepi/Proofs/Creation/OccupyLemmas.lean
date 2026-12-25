@@ -80,8 +80,7 @@ private theorem object_keys :
     [Key.slot .process caller.slot.toNat, .slot kind.pool i.toNat, .counts kind.pool].Nodup := by
   simp [Ne.symm (pool_ne_process kind)]
 
-private theorem occupyObject_run (ht : k.table.WellFormed)
-    (hl : k.table.resolve caller .process = .ok cs)
+private theorem occupyObject_run (hl : k.table.resolve caller .process = .ok cs)
     (hi : k.table.choose (k.table.number kind.pool) .ordinary = .ok i)
     (hx : k.table.slot? kind.pool i.toNat = some x) (hf : x.isFree = true) :
     occupyObject k caller kind = (cs.record.charge kind.item 1 .ordinary).map fun r =>
@@ -92,7 +91,8 @@ private theorem occupyObject_run (ht : k.table.WellFormed)
   have hP := pool_ne_process kind
   obtain ⟨hs, ho⟩ := resolve_slot? hl
   simp only [occupyObject, hl, hi, ok_bind, stage_eq k.table object_keys (by simp [W])]
-  rw [occupy_eq ht (n := k.table.counts kind.pool) _ hx hf (by simp [hx, Ne.symm hP]) (by simp)]
+  rw [occupy_eq (choose_poolOf? hi) (n := k.table.counts kind.pool) _ hx hf
+    (by simp [hx, Ne.symm hP]) (by simp)]
   cases h : cs.record.charge kind.item 1 .ordinary with
   | error e => simp [h, hs, hx, hP, Ne.symm hP]; rfl
   | ok r =>
@@ -100,22 +100,22 @@ private theorem occupyObject_run (ht : k.table.WellFormed)
     rfl
 
 /-- `occupyObject` after the checks gives `objectState` and the reference of the slot. -/
-theorem occupyObject_eq (ht : k.table.WellFormed) (h : ObjectFacts k caller kind cs x i) :
+theorem occupyObject_eq (h : ObjectFacts k caller kind cs x i) :
     occupyObject k caller kind = .ok (objectState k caller kind cs x i.toNat,
       ⟨k.table.number kind.pool, i, x.generation⟩) := by
-  rw [occupyObject_run ht h.live h.choice h.vacant h.free, charge_iff.2 ⟨h.quota, rfl⟩]
+  rw [occupyObject_run h.live h.choice h.vacant h.free, charge_iff.2 ⟨h.quota, rfl⟩]
   rfl
 
 /-- A successful `occupyObject` had the facts of its checks and gives `objectState`. -/
-theorem occupyObject_ok (ht : k.table.WellFormed) (h : occupyObject k caller kind = .ok (k', r)) :
+theorem occupyObject_ok (h : occupyObject k caller kind = .ok (k', r)) :
     ∃ cs x i, ObjectFacts k caller kind cs x i ∧ k' = objectState k caller kind cs x i.toNat ∧
       r = ⟨k.table.number kind.pool, i, x.generation⟩ := by
   have h₀ := h
   simp only [occupyObject] at h₀
   rw [except_bind_ok] at h₀; obtain ⟨cs, hl, h₀⟩ := h₀
   rw [except_bind_ok] at h₀; obtain ⟨i, hi, -⟩ := h₀
-  obtain ⟨x, hx, hf⟩ := choose_slot ht hi
-  rw [occupyObject_run ht hl hi hx hf] at h
+  obtain ⟨x, hx, hf⟩ := choose_slot hi
+  rw [occupyObject_run hl hi hx hf] at h
   cases hc : cs.record.charge kind.item 1 .ordinary with
   | error e => rw [hc] at h; cases h
   | ok r' =>
@@ -166,7 +166,7 @@ theorem object_wellFormed (hk : k.WellFormed) (h : ObjectFacts k caller kind cs 
     hk.2.1.trans ((object_occupies h).capacity .process).symm, hk.2.2⟩
 
 /-- After `occupyObject` the caller and the new object are live. -/
-theorem object_live (hk : k.WellFormed) (h : ObjectFacts k caller kind cs x i) :
+theorem object_live (h : ObjectFacts k caller kind cs x i) :
     (objectState k caller kind cs x i.toNat).table.resolve caller .process =
         .ok { cs with record := addUse cs.record kind.item 1 } ∧
       (objectState k caller kind cs x i.toNat).table.resolve
@@ -177,15 +177,16 @@ theorem object_live (hk : k.WellFormed) (h : ObjectFacts k caller kind cs x i) :
     rw [object_slot? h, ite_eq_right (fun e => pool_ne_process kind e.1.symm),
       ite_eq_left ⟨rfl, rfl⟩]
   · rw [← (object_occupies h).number]
-    exact resolve_slot (y := taken (.process caller) x x.record) (object_wellFormed hk h).1
+    exact resolve_slot (y := taken (.process caller) x x.record)
+      ((object_occupies h).poolOf? (choose_poolOf? h.choice))
       (by cases kind <;> rfl) (by rw [object_slot? h, ite_eq_left ⟨rfl, rfl⟩]) rfl
 
 /-- `create` in the ordinary class gives the state of `occupyObject` with one capability slot of
 the caller charged. -/
-theorem create_of_occupy (ht : k.table.WellFormed) (h : occupyObject k caller kind = .ok (k', r))
+theorem create_of_occupy (h : occupyObject k caller kind = .ok (k', r))
     (hr : HasRoom k' caller.slot.toNat 1) :
     k.create caller kind .ordinary false = .ok (fill k' caller.slot.toNat 1) := by
-  obtain ⟨cs, x, i, hF, rfl, -⟩ := occupyObject_ok ht h
+  obtain ⟨cs, x, i, hF, rfl, -⟩ := occupyObject_ok h
   have hP := pool_ne_process kind
   obtain ⟨hs, ho⟩ := resolve_slot? hF.live
   have hs' := object_slot? hF .process caller.slot.toNat
@@ -199,7 +200,7 @@ theorem create_of_occupy (ht : k.table.WellFormed) (h : occupyObject k caller ki
       audit := occupied k.audit kind.pool } caller.slot.toNat (·.add .capabilitySlots 1)) := by
     simp only [Kernel.create, hF.live, hF.choice, ok_bind, ite_true, hF.quota, h₂,
       stage_eq k.table object_keys (by simp [W])]
-    rw [occupy_eq ht (n := k.table.counts kind.pool) _ hF.vacant hF.free
+    rw [occupy_eq (choose_poolOf? hF.choice) (n := k.table.counts kind.pool) _ hF.vacant hF.free
       (by simp [hF.vacant, Ne.symm hP]) (by simp)]
     simp [charge_iff.2 ⟨hF.quota, rfl⟩, charge_iff.2 ⟨check_iff.2 h₁, rfl⟩, hs, hF.vacant, hP,
       Ne.symm hP, objectTable, count_kept hs ho, count_taken hF.vacant hF.free]
@@ -217,11 +218,11 @@ end Object
 /-- The composed layer of the capabilities component stays well-formed and keeps its invariants
 after `occupyObject`. -/
 theorem occupyObject_keeps {c : Composed} {caller r : ObjectRef} {kind : SimpleKind} {k' : Kernel}
-    (hk : c.kernel.table.WellFormed) (hw : c.WellFormed) (hh : c.Holds)
+    (hw : c.WellFormed) (hh : c.Holds)
     (h : occupyObject c.kernel caller kind = .ok (k', r)) :
     ({ c with kernel := k' } : Composed).WellFormed ∧
       ({ c with kernel := k' } : Composed).Holds := by
-  obtain ⟨cs, x, i, hF, rfl, -⟩ := occupyObject_ok hk h
+  obtain ⟨cs, x, i, hF, rfl, -⟩ := occupyObject_ok h
   exact occupies_keeps hw hh (object_occupies hF) rfl fun _ => rfl
 
 /-! ## The records of a commit -/
@@ -415,7 +416,9 @@ private def pairSet (t : ObjectTable) (creator : ObjectRef) (p q : Nat) (cs x y 
     (.counts .thread, .counts (takenCounts (t.counts .thread)))]⟩
 
 /-- The keys staged, and the two occupations on their copies. -/
-private theorem pair_open (ht : k.table.WellFormed)
+private theorem pair_open
+    (hp : k.table.poolOf? (k.table.number .process) = some .process)
+    (hq : k.table.poolOf? (k.table.number .thread) = some .thread)
     (hs : k.table.slot? .process creator.slot.toNat = some cs) (hcp : creator.slot.toNat ≠ p.toNat)
     (hx : k.table.slot? .process p.toNat = some x) (hxf : x.isFree = true)
     (hy : k.table.slot? .thread q.toNat = some y) (hyf : y.isFree = true) :
@@ -428,8 +431,8 @@ private theorem pair_open (ht : k.table.WellFormed)
         .ok (pairSet k.table creator p.toNat q.toNat cs x y cs.record (startOf k.table),
           ⟨k.table.number .thread, q, y.generation⟩) := by
   refine ⟨_, _, stage_eq k.table (by simp [hcp]) (by simp [W]),
-    occupy_eq ht (n := k.table.counts .process) _ hx hxf (by simp [hx, hcp]) (by simp),
-    (occupy_eq ht (n := k.table.counts .thread) _ hy hyf (by simp [hy, hcp])
+    occupy_eq hp (n := k.table.counts .process) _ hx hxf (by simp [hx, hcp]) (by simp),
+    (occupy_eq hq (n := k.table.counts .thread) _ hy hyf (by simp [hy, hcp])
       (by simp [hcp])).trans ?_⟩
   simp [pairSet, hs, hcp]
 
@@ -458,7 +461,7 @@ private theorem creator_ne (hl : k.table.resolve creator .process = .ok cs)
   rw [← e, (resolve_slot? hl).1, Option.some.injEq] at hx
   rw [← hx, not_free_of_owner (resolve_slot? hl).2] at hf; cases hf
 
-private theorem occupyPair_run (ht : k.table.WellFormed)
+private theorem occupyPair_run
     (hl : k.table.resolve creator .process = .ok cs)
     (hp : k.table.choose (k.table.number .process) .ordinary = .ok p)
     (hx : k.table.slot? .process p.toNat = some x) (hxf : x.isFree = true)
@@ -476,7 +479,8 @@ private theorem occupyPair_run (ht : k.table.WellFormed)
         ⟨k.table.number .thread, q, y.generation⟩)) := by
   obtain ⟨hs, ho⟩ := resolve_slot? hl
   have hcp := creator_ne hl hx hxf
-  obtain ⟨ws, ws', e₀, e₁, e₂⟩ := pair_open ht hs hcp hx hxf hy hyf
+  obtain ⟨ws, ws', e₀, e₁, e₂⟩ :=
+    pair_open (choose_poolOf? hp) (choose_poolOf? hq) hs hcp hx hxf hy hyf
   simp only [occupyPair, hl, hp, hq, ok_bind, e₀, e₁, e₂, pair_splits hcp]
   cases splits shares SplitItem.all (cs.record, startOf k.table) with
   | error e => rfl
@@ -493,19 +497,17 @@ private theorem occupyPair_run (ht : k.table.WellFormed)
         rfl
 
 /-- `occupyPair` after the checks gives `pairState` and the references of the two slots. -/
-theorem occupyPair_eq (ht : k.table.WellFormed)
-    (h : PairFacts k creator shares pages cs x y p q) :
+theorem occupyPair_eq (h : PairFacts k creator shares pages cs x y p q) :
     occupyPair k creator shares pages =
       .ok (pairState k creator shares pages cs x y p.toNat q.toNat,
         ⟨k.table.number .process, p, x.generation⟩, ⟨k.table.number .thread, q, y.generation⟩) := by
   obtain ⟨ab, h₁, h₂, h₃⟩ := (pairRecords_iff (t := k.table)).2 ⟨h.share, h.image, rfl, rfl⟩
-  rw [occupyPair_run ht h.live h.process h.processVacant h.processFree h.thread h.threadVacant
+  rw [occupyPair_run h.live h.process h.processVacant h.processFree h.thread h.threadVacant
     h.threadFree, h₁, ok_bind, h₂, ok_bind, h₃, ok_bind]
   rfl
 
 /-- A successful `occupyPair` had the facts of its checks and gives `pairState`. -/
-theorem occupyPair_ok (ht : k.table.WellFormed)
-    (h : occupyPair k creator shares pages = .ok (k', r, th)) :
+theorem occupyPair_ok (h : occupyPair k creator shares pages = .ok (k', r, th)) :
     ∃ cs x y p q, PairFacts k creator shares pages cs x y p q ∧
       k' = pairState k creator shares pages cs x y p.toNat q.toNat ∧
       r = ⟨k.table.number .process, p, x.generation⟩ ∧
@@ -515,9 +517,9 @@ theorem occupyPair_ok (ht : k.table.WellFormed)
   rw [except_bind_ok] at h₀; obtain ⟨cs, hl, h₀⟩ := h₀
   rw [except_bind_ok] at h₀; obtain ⟨p, hp, h₀⟩ := h₀
   rw [except_bind_ok] at h₀; obtain ⟨q, hq, -⟩ := h₀
-  obtain ⟨x, hx, hxf⟩ := choose_slot ht hp
-  obtain ⟨y, hy, hyf⟩ := choose_slot ht hq
-  rw [occupyPair_run ht hl hp hx hxf hq hy hyf, except_bind_ok] at h
+  obtain ⟨x, hx, hxf⟩ := choose_slot hp
+  obtain ⟨y, hy, hyf⟩ := choose_slot hq
+  rw [occupyPair_run hl hp hx hxf hq hy hyf, except_bind_ok] at h
   obtain ⟨ab, h₁, h⟩ := h
   rw [except_bind_ok] at h; obtain ⟨a, h₂, h⟩ := h
   rw [except_bind_ok] at h; obtain ⟨b, h₃, h⟩ := h
@@ -583,7 +585,7 @@ theorem pair_wellFormed (hk : k.WellFormed) (h : PairFacts k creator shares page
   exact hk.2.1.trans ((pair_occupies h).capacity .process).symm
 
 /-- After `occupyPair` the creator, the child and its thread are live. -/
-theorem pair_live (hk : k.WellFormed) (h : PairFacts k creator shares pages cs x y p q) :
+theorem pair_live (h : PairFacts k creator shares pages cs x y p q) :
     (pairState k creator shares pages cs x y p.toNat q.toNat).table.resolve creator .process =
         .ok { cs with record := creatorRecord cs.record shares } ∧
       (pairState k creator shares pages cs x y p.toNat q.toNat).table.resolve
@@ -592,14 +594,15 @@ theorem pair_live (hk : k.WellFormed) (h : PairFacts k creator shares pages cs x
       (pairState k creator shares pages cs x y p.toNat q.toNat).table.resolve
           ⟨k.table.number .thread, q, y.generation⟩ .thread =
         .ok (taken (.process creator) y y.record) := by
-  have hw := (pair_wellFormed hk h).1
+  have hp := (pair_occupies h).poolOf? (choose_poolOf? h.process)
+  have hq := (pair_occupies h).poolOf? (choose_poolOf? h.thread)
   rw [← (pair_occupies h).number, ← (pair_occupies h).number]
   refine ⟨resolve_kept h.live (pair_occupies h).2.1 ?_ rfl rfl, ?_, ?_⟩
   · rw [pair_slot? h, ite_eq_right (fun e => pair_ne h e.2), ite_eq_right (by simp),
       ite_eq_left ⟨rfl, rfl⟩]
-  · exact resolve_slot (y := taken (.process creator) x (startRecord k.table shares pages)) hw rfl
+  · exact resolve_slot (y := taken (.process creator) x (startRecord k.table shares pages)) hp rfl
       (by rw [pair_slot? h, ite_eq_left ⟨rfl, rfl⟩]) rfl
-  · exact resolve_slot (y := taken (.process creator) y y.record) hw rfl
+  · exact resolve_slot (y := taken (.process creator) y y.record) hq rfl
       (by rw [pair_slot? h, ite_eq_right (by simp), ite_eq_left ⟨rfl, rfl⟩]) rfl
 
 /-- The state that the write set of `spawn` gives, with its charges on the two records and on the
@@ -614,8 +617,7 @@ private def spawnState (k : Kernel) (creator : ObjectRef) (shares : Limits) (pag
     creator.slot.toNat (·.add .capabilitySlots 2)).changeHeld p
       (·.add .capabilitySlots caps.toNat)).changeHeld p (·.add .loadedPages pages.toNat)
 
-private theorem spawn_run (ht : k.table.WellFormed)
-    (h : PairFacts k creator shares pages cs x y p q)
+private theorem spawn_run (h : PairFacts k creator shares pages cs x y p q)
     (hc : cs.record.check .capabilitySlots 2 = .ok ())
     (hg : (startRecord k.table shares pages).check .capabilitySlots caps = .ok ()) :
     k.spawn creator shares pages caps false =
@@ -632,7 +634,8 @@ private theorem spawn_run (ht : k.table.WellFormed)
   obtain ⟨h₁, h₂⟩ := spawnRecords (t := k.table) h.share
   have h₃ : (addUse cs.record .childProcesses 1).check .capabilitySlots 2 = .ok () := hc
   obtain ⟨ws, ws', e₀, e₁, e₂⟩ :=
-    pair_open ht hs hcp h.processVacant h.processFree h.threadVacant h.threadFree
+    pair_open (choose_poolOf? h.process) (choose_poolOf? h.thread) hs hcp h.processVacant
+      h.processFree h.threadVacant h.threadFree
   simp only [Kernel.spawn, h.live, h.process, h.thread, ok_bind, hshare, hc, e₀, e₁, e₂, hw,
     charge_iff.2 ⟨h₁, rfl⟩, charge_iff.2 ⟨h₃, rfl⟩, Except.map, ok_bind,
     pair_splits hcp, h₂]
@@ -659,12 +662,11 @@ private theorem spawn_held (l : List Held) {c p : Nat} (hcp : c ≠ p) (m n : Na
 
 /-- `spawn` gives the state of `occupyPair` with two capability slots of the creator and `caps`
 of the child charged. -/
-theorem spawn_of_occupy (ht : k.table.WellFormed)
-    (h : occupyPair k creator shares pages = .ok (k', r, th))
+theorem spawn_of_occupy (h : occupyPair k creator shares pages = .ok (k', r, th))
     (hc : HasRoom k' creator.slot.toNat 2) (hg : HasRoom k' r.slot.toNat caps) :
     k.spawn creator shares pages caps false =
       .ok (fill (fill k' creator.slot.toNat 2) r.slot.toNat caps) := by
-  obtain ⟨cs, x, y, p, q, hF, rfl, rfl, -⟩ := occupyPair_ok ht h
+  obtain ⟨cs, x, y, p, q, hF, rfl, rfl, -⟩ := occupyPair_ok h
   have hcp := pair_ne hF
   have hsc := pair_slot? hF .process creator.slot.toNat
   rw [ite_eq_right (fun e => hcp e.2), ite_eq_right (by simp), ite_eq_left ⟨rfl, rfl⟩] at hsc
@@ -674,7 +676,7 @@ theorem spawn_of_occupy (ht : k.table.WellFormed)
     creator.slot.toNat 2 .process p.toNat
   rw [ite_eq_right (fun e => hcp e.2.symm), hsp] at hsp'
   have hc₂ := check_iff.1 (hc _ hsc)
-  rw [spawn_run ht hF (check_iff.2 hc₂) (hg _ hsp)]
+  rw [spawn_run hF (check_iff.2 hc₂) (hg _ hsp)]
   refine congrArg Except.ok (kernel_ext ?_ ?_ ?_)
   · rw [fill_table hsp', fill_table hsc]
     exact spawn_table hcp _ _ _ _
@@ -689,12 +691,12 @@ end Pair
 /-- The composed layer of the capabilities component stays well-formed and keeps its invariants
 after `occupyPair`, and the table of the child holds no filled entry. -/
 theorem occupyPair_keeps {c : Composed} {creator r th : ObjectRef} {shares : Limits}
-    {pages : UInt64} {k' : Kernel} (hk : c.kernel.table.WellFormed) (hw : c.WellFormed)
-    (hh : c.Holds) (h : occupyPair c.kernel creator shares pages = .ok (k', r, th)) :
+    {pages : UInt64} {k' : Kernel} (hw : c.WellFormed) (hh : c.Holds)
+    (h : occupyPair c.kernel creator shares pages = .ok (k', r, th)) :
     ({ c with kernel := k' } : Composed).WellFormed ∧
       ({ c with kernel := k' } : Composed).Holds ∧
       ({ c with kernel := k' } : Composed).state.filledIn r.slot.toNat = 0 := by
-  obtain ⟨cs, x, y, p, q, hF, rfl, rfl, -⟩ := occupyPair_ok hk h
+  obtain ⟨cs, x, y, p, q, hF, rfl, rfl, -⟩ := occupyPair_ok h
   have := occupies_keeps hw hh (pair_occupies hF) (changeHeld_held_length _ _ _)
     fun j => changeHeld_slots _ _ _ j
   exact ⟨this.1, this.2, filledIn_of_free hh hF.processVacant hF.processFree⟩

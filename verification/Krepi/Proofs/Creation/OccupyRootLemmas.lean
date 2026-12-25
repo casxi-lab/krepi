@@ -90,8 +90,8 @@ theorem rootFacts_of {k : Kernel} (ht : k.table.WellFormed) {loaded pages : UInt
   simp only [Capacities.valid, Record.check2, Bool.and_eq_true, decide_eq_true_eq] at hv
   obtain ⟨p, hp⟩ := choose_control ht (p := .process) hv.1.1.1.1.1.1.1.1.1.1 hp
   obtain ⟨q, hq⟩ := choose_control ht (p := .thread) hv.1.1.1.1.1.1.1.1.1.2 hq
-  obtain ⟨x, hx, hxf⟩ := choose_slot ht hp
-  obtain ⟨y, hy, hyf⟩ := choose_slot ht hq
+  obtain ⟨x, hx, hxf⟩ := choose_slot hp
+  obtain ⟨y, hy, hyf⟩ := choose_slot hq
   exact ⟨x, y, p, q, hp, hx, hxf, hq, hy, hyf, by rw [hc]; decide, hi⟩
 
 /-- The record of the kernel domain with one child process more in its control usage. -/
@@ -130,7 +130,9 @@ private theorem startRoot_eq (t : ObjectTable) (l : Limits) :
   rfl
 
 /-- The keys staged, and the two occupations on their copies. -/
-private theorem root_open (ht : k.table.WellFormed)
+private theorem root_open
+    (hp : k.table.poolOf? (k.table.number .process) = some .process)
+    (hq : k.table.poolOf? (k.table.number .thread) = some .thread)
     (hx : k.table.slot? .process p.toNat = some x) (hxf : x.isFree = true)
     (hy : k.table.slot? .thread q.toNat = some y) (hyf : y.isFree = true) :
     ∃ ws ws', WriteSet.empty.stageAll k.table [.slot .process p.toNat, .counts .process,
@@ -144,11 +146,11 @@ private theorem root_open (ht : k.table.WellFormed)
           (.counts .thread, .counts (takenCounts (k.table.counts .thread))),
           (.kernel, .record k.table.kernel)]⟩, ⟨k.table.number .thread, q, y.generation⟩) := by
   refine ⟨_, _, stage_eq k.table (by simp) (by simp [W]),
-    occupy_eq ht (n := k.table.counts .process) _ hx hxf (by simp [hx]) (by simp),
-    (occupy_eq ht (n := k.table.counts .thread) _ hy hyf (by simp [hy]) (by simp)).trans ?_⟩
+    occupy_eq hp (n := k.table.counts .process) _ hx hxf (by simp [hx]) (by simp),
+    (occupy_eq hq (n := k.table.counts .thread) _ hy hyf (by simp [hy]) (by simp)).trans ?_⟩
   simp
 
-private theorem occupyRoot_run (ht : k.table.WellFormed)
+private theorem occupyRoot_run
     (hp : k.table.choose (k.table.number .process) .control = .ok p)
     (hx : k.table.slot? .process p.toNat = some x) (hxf : x.isFree = true)
     (hq : k.table.choose (k.table.number .thread) .control = .ok q)
@@ -165,7 +167,8 @@ private theorem occupyRoot_run (ht : k.table.WellFormed)
             (·.add .loadedPages pages.toNat),
         ⟨k.table.number .process, p, x.generation⟩,
         ⟨k.table.number .thread, q, y.generation⟩)) := by
-  obtain ⟨ws, ws', e₀, e₁, e₂⟩ := root_open ht hx hxf hy hyf
+  obtain ⟨ws, ws', e₀, e₁, e₂⟩ :=
+    root_open (choose_poolOf? hp) (choose_poolOf? hq) hx hxf hy hyf
   simp only [occupyRoot, hp, hq, ok_bind, e₀, e₁, e₂]
   cases ha : k.table.kernel.charge .childProcesses 1 .control with
   | error e => simp [ha]; rfl
@@ -190,18 +193,17 @@ private theorem root_charge (h : pages.toNat ≤ loaded.toNat) :
 
 /-- `occupyRoot` on a kernel with the facts gives `rootState` and the references of the two
 slots. -/
-theorem occupyRoot_eq (ht : k.table.WellFormed) (h : RootFacts k loaded pages x y p q) :
+theorem occupyRoot_eq (h : RootFacts k loaded pages x y p q) :
     occupyRoot k committed loaded pages =
       .ok (rootState k committed loaded pages x y p.toNat q.toNat
           (rootRecord k.table committed loaded pages),
         ⟨k.table.number .process, p, x.generation⟩, ⟨k.table.number .thread, q, y.generation⟩) := by
-  rw [occupyRoot_run ht h.process h.processVacant h.processFree h.thread h.threadVacant
+  rw [occupyRoot_run h.process h.processVacant h.processFree h.thread h.threadVacant
     h.threadFree, kernel_charge h.control, ok_bind, root_charge h.image]
   rfl
 
 /-- A successful `occupyRoot` had the facts and gives `rootState`. -/
-theorem occupyRoot_ok (ht : k.table.WellFormed)
-    (h : occupyRoot k committed loaded pages = .ok (k', r, th)) :
+theorem occupyRoot_ok (h : occupyRoot k committed loaded pages = .ok (k', r, th)) :
     ∃ x y p q, RootFacts k loaded pages x y p q ∧
       k' = rootState k committed loaded pages x y p.toNat q.toNat
         (rootRecord k.table committed loaded pages) ∧
@@ -211,9 +213,9 @@ theorem occupyRoot_ok (ht : k.table.WellFormed)
   simp only [occupyRoot] at h₀
   rw [except_bind_ok] at h₀; obtain ⟨p, hp, h₀⟩ := h₀
   rw [except_bind_ok] at h₀; obtain ⟨q, hq, -⟩ := h₀
-  obtain ⟨x, hx, hxf⟩ := choose_slot ht hp
-  obtain ⟨y, hy, hyf⟩ := choose_slot ht hq
-  rw [occupyRoot_run ht hp hx hxf hq hy hyf, except_bind_ok] at h
+  obtain ⟨x, hx, hxf⟩ := choose_slot hp
+  obtain ⟨y, hy, hyf⟩ := choose_slot hq
+  rw [occupyRoot_run hp hx hxf hq hy hyf, except_bind_ok] at h
   obtain ⟨a, ha, h⟩ := h
   rw [except_bind_ok] at h; obtain ⟨b, hb, h⟩ := h
   have hc := (charge_control_ok.1 ha).1
@@ -262,17 +264,18 @@ theorem root_wellFormed (hk : k.WellFormed) (h : RootFacts k loaded pages x y p 
   exact hk.2.1.trans ((root_occupies h b).capacity .process).symm
 
 /-- After `occupyRoot` the root and its thread are live. -/
-theorem root_live (hk : k.WellFormed) (h : RootFacts k loaded pages x y p q) (b : QuotaRecord) :
+theorem root_live (h : RootFacts k loaded pages x y p q) (b : QuotaRecord) :
     (rootState k committed loaded pages x y p.toNat q.toNat b).table.resolve
           ⟨k.table.number .process, p, x.generation⟩ .process = .ok (taken .kernel x b) ∧
       (rootState k committed loaded pages x y p.toNat q.toNat b).table.resolve
           ⟨k.table.number .thread, q, y.generation⟩ .thread = .ok (taken .kernel y y.record) := by
-  have hw := (root_wellFormed (committed := committed) hk h b).1
+  have hp := (root_occupies (committed := committed) h b).poolOf? (choose_poolOf? h.process)
+  have hq := (root_occupies (committed := committed) h b).poolOf? (choose_poolOf? h.thread)
   rw [← (root_occupies (committed := committed) h b).number,
     ← (root_occupies (committed := committed) h b).number]
-  exact ⟨resolve_slot (y := taken .kernel x b) hw rfl
+  exact ⟨resolve_slot (y := taken .kernel x b) hp rfl
       (by rw [root_slot? h, ite_eq_left ⟨rfl, rfl⟩]) rfl,
-    resolve_slot (y := taken .kernel y y.record) hw rfl
+    resolve_slot (y := taken .kernel y y.record) hq rfl
       (by rw [root_slot? h, ite_eq_right (by simp), ite_eq_left ⟨rfl, rfl⟩]) rfl⟩
 
 /-- The state that `bootRoot` gives, with the record `b` of the root before the charge of its
@@ -287,13 +290,14 @@ private def bootState (k : Kernel) (committed loaded pages caps : UInt64) (x y :
       rootStart := k.table.caps.rootLimits committed loaded } : Kernel).changeHeld p
     (·.add .capabilitySlots caps.toNat)).changeHeld p (·.add .loadedPages pages.toNat)
 
-private theorem bootRoot_run (ht : k.table.WellFormed) (h : RootFacts k loaded pages x y p q)
+private theorem bootRoot_run (h : RootFacts k loaded pages x y p q)
     (hc : (rootRecord k.table committed loaded pages).check .capabilitySlots caps = .ok ()) :
     k.bootRoot committed loaded pages caps false =
       .ok (bootState k committed loaded pages caps x y p.toNat q.toNat
         (rootRecord k.table committed loaded pages)) := by
   obtain ⟨ws, ws', e₀, e₁, e₂⟩ :=
-    root_open ht h.processVacant h.processFree h.threadVacant h.threadFree
+    root_open (choose_poolOf? h.process) (choose_poolOf? h.thread) h.processVacant h.processFree
+      h.threadVacant h.threadFree
   simp only [Kernel.bootRoot, h.process, h.thread, ok_bind, e₀, e₁, e₂]
   simp [kernel_charge h.control, startRoot_eq, root_charge h.image, charge_iff.2 ⟨hc, rfl⟩,
     count_taken h.processVacant h.processFree, count_taken h.threadVacant h.threadFree,
@@ -328,29 +332,28 @@ private theorem boot_fill (h : RootFacts k loaded pages x y p q) (b : QuotaRecor
     exact ⟨rfl, rfl, rfl⟩
 
 /-- `bootRoot` gives the state of `occupyRoot` with `caps` capability slots of the root charged. -/
-theorem bootRoot_of_occupy (ht : k.table.WellFormed)
-    (h : occupyRoot k committed loaded pages = .ok (k', r, th))
+theorem bootRoot_of_occupy (h : occupyRoot k committed loaded pages = .ok (k', r, th))
     (hr : HasRoom k' r.slot.toNat caps) :
     k.bootRoot committed loaded pages caps false = .ok (fill k' r.slot.toNat caps) := by
-  obtain ⟨x, y, p, q, hF, rfl, rfl, -⟩ := occupyRoot_ok ht h
+  obtain ⟨x, y, p, q, hF, rfl, rfl, -⟩ := occupyRoot_ok h
   have hs := root_slot? (committed := committed) hF (rootRecord k.table committed loaded pages)
     .process p.toNat
   rw [ite_eq_left ⟨rfl, rfl⟩] at hs
   have hc := hr _ hs
   rw [taken_record] at hc
-  rw [bootRoot_run ht hF hc, boot_fill hF]
+  rw [bootRoot_run hF hc, boot_fill hF]
 
 end Root
 
 /-- The composed layer of the capabilities component stays well-formed and keeps its invariants
 after `occupyRoot`, and the table of the root holds no filled entry. -/
 theorem occupyRoot_keeps {c : Composed} {committed loaded pages : UInt64} {k' : Kernel}
-    {r th : ObjectRef} (hk : c.kernel.table.WellFormed) (hw : c.WellFormed) (hh : c.Holds)
+    {r th : ObjectRef} (hw : c.WellFormed) (hh : c.Holds)
     (h : occupyRoot c.kernel committed loaded pages = .ok (k', r, th)) :
     ({ c with kernel := k' } : Composed).WellFormed ∧
       ({ c with kernel := k' } : Composed).Holds ∧
       ({ c with kernel := k' } : Composed).state.filledIn r.slot.toNat = 0 := by
-  obtain ⟨x, y, p, q, hF, rfl, rfl, -⟩ := occupyRoot_ok hk h
+  obtain ⟨x, y, p, q, hF, rfl, rfl, -⟩ := occupyRoot_ok h
   have := occupies_keeps hw hh (root_occupies (committed := committed) hF
     (rootRecord c.kernel.table committed loaded pages)) (changeHeld_held_length _ _ _)
     fun j => changeHeld_slots _ _ _ j

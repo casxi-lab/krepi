@@ -118,12 +118,31 @@ theorem setRecord_wellFormed {t : ObjectTable} (ht : t.WellFormed) {c : Nat} {cs
   exact wellFormed_setSlot (s' := { cs with record := r }) ht (by simp) hs
     ⟨hg, hret, Or.inl ⟨rfl, ho⟩⟩ rfl rfl rfl
 
+/-- A successful choice names its pool, in every table: a pool number that wraps at 2 ^ 64 is below
+that of every pool. -/
+theorem choose_poolOf? {t : ObjectTable} {p : Pool} {cls : AllocClass} {i : UInt32}
+    (h : t.choose (t.number p) cls = .ok i) : t.poolOf? (t.number p) = some p := by
+  obtain ⟨q, -, -, hq, -⟩ := choose_ok h
+  have hn := List.find?_some hq
+  have ho : ∀ a b : Pool, a.offset = b.offset → a = b := by
+    intro a b h; cases a <;> cases b <;> first | rfl | cases h
+  have hl : ∀ a : Pool, a.offset < 6 := by intro a; cases a <;> decide
+  have hf := UInt64.toNat_lt t.first
+  simp only [ObjectTable.number, ObjectTable.numberNat, UInt64.toNat_ofNat', beq_iff_eq] at hn
+  have := hl p
+  rw [hq, ho q p (by omega)]
+
+/-- The number of a pool that `poolOf?` finds is exact. -/
+theorem number_toNat {t : ObjectTable} {p : Pool} (h : t.poolOf? (t.number p) = some p) :
+    t.numberNat p = (t.number p).toNat := by
+  simpa using List.find?_some h
+
 /-- The reference to an allocated slot at its generation resolves. -/
-theorem resolve_slot {t : ObjectTable} (ht : t.WellFormed) {kd : Kind} {p : Pool} {i : UInt32}
-    {y : Slot} (hp : kd.pool? = some p) (hy : t.slot? p i.toNat = some y)
+theorem resolve_slot {t : ObjectTable} {kd : Kind} {p : Pool} (ht : t.poolOf? (t.number p) = some p)
+    {i : UInt32} {y : Slot} (hp : kd.pool? = some p) (hy : t.slot? p i.toNat = some y)
     (ho : y.owner?.isSome = true) : t.resolve ⟨t.number p, i, y.generation⟩ kd = .ok y := by
   have hl : y.liveAt y.generation = true := (liveAt_iff _ _).2 ⟨ho, rfl⟩
-  simp [ObjectTable.resolve, hp, wf_number_toNat ht, hy, hl]
+  simp [ObjectTable.resolve, hp, number_toNat ht, hy, hl]
 
 /-- A live process stays live in a table that keeps the state and the generation of its slot. -/
 theorem resolve_kept {t t' : ObjectTable} {r : ObjectRef} {cs y : Slot}
@@ -155,11 +174,11 @@ theorem not_free_of_owner {s : Slot} (h : s.owner?.isSome = true) : s.isFree = f
   · rw [owner?_none_of_isFree hf] at h; cases h
 
 /-- What `choose` gives: a slot of the pool that is free. -/
-theorem choose_slot {t : ObjectTable} (ht : t.WellFormed) {p : Pool} {cls : AllocClass}
-    {i : UInt32} (h : t.choose (t.number p) cls = .ok i) :
+theorem choose_slot {t : ObjectTable} {p : Pool} {cls : AllocClass} {i : UInt32}
+    (h : t.choose (t.number p) cls = .ok i) :
     ∃ x, t.slot? p i.toNat = some x ∧ x.isFree = true := by
   obtain ⟨q, j, x, hq, hx, hf, -, -, rfl⟩ := choose_ok h
-  rw [wf_poolOf?_number ht, Option.some.injEq] at hq
+  rw [choose_poolOf? h, Option.some.injEq] at hq
   subst hq
   exact ⟨x, hx, hf⟩
 
@@ -235,8 +254,9 @@ theorem stage_eq (t : ObjectTable) {ks : List Key} (hn : ks.Nodup) (hl : ks.leng
   rfl
 
 /-- `occupy` of a free slot whose copies the buffer holds. -/
-theorem occupy_eq {t : ObjectTable} (ht : t.WellFormed) {ws : WriteSet} {p : Pool} {i : UInt32}
-    {x : Slot} {n : Counts} (o : Owner) (hx : t.slot? p i.toNat = some x) (hf : x.isFree = true)
+theorem occupy_eq {t : ObjectTable} {ws : WriteSet} {p : Pool}
+    (ht : t.poolOf? (t.number p) = some p) {i : UInt32} {x : Slot} {n : Counts} (o : Owner)
+    (hx : t.slot? p i.toNat = some x) (hf : x.isFree = true)
     (hs : ws.find? (.slot p i.toNat) = some (.slot x))
     (hc : ws.find? (.counts p) = some (.counts n)) :
     t.occupy ws (t.number p) i o =
@@ -244,7 +264,7 @@ theorem occupy_eq {t : ObjectTable} (ht : t.WellFormed) {ws : WriteSet} {p : Poo
           (.slot (taken o x (if p = .process then startOf t else x.record)))).update (.counts p)
             (.counts (takenCounts n)), ⟨t.number p, i, x.generation⟩) := by
   have hi := (slot?_eq_some_iff.1 hx).1
-  simp only [ObjectTable.occupy, wf_poolOf?_number ht, ws_slot?_eq_some.2 hs,
+  simp only [ObjectTable.occupy, ht, ws_slot?_eq_some.2 hs,
     ws_counts?_eq_some.2 hc]
   simp [ObjectTable.occupyCopy, hi, hf, taken, takenCounts, startOf, ok_bind, pure, Except.pure]
 
@@ -521,6 +541,12 @@ theorem Occupies.capacity {t t' : ObjectTable} (h : Occupies t t') (q : Pool) :
 theorem Occupies.number {t t' : ObjectTable} (h : Occupies t t') (q : Pool) :
     t'.number q = t.number q := by
   unfold ObjectTable.number ObjectTable.numberNat; rw [h.2.1]
+
+/-- An occupation keeps the pool that a number names. -/
+theorem Occupies.poolOf? {t t' : ObjectTable} (h : Occupies t t') {p : Pool}
+    (hp : t.poolOf? (t.number p) = some p) : t'.poolOf? (t'.number p) = some p := by
+  rw [h.number]
+  simpa only [ObjectTable.poolOf?, ObjectTable.numberNat, h.2.1] using hp
 
 /-- Two occupations one after the other are one. -/
 theorem Occupies.trans {t t' t'' : ObjectTable} (h : Occupies t t') (h' : Occupies t' t'') :
