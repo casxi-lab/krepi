@@ -2115,8 +2115,8 @@ failure otherwise ([results](#results)).
 `cargo xtask formal check` refuses the import of a planned file before any
 build: it reports each hand-written module that is not the module of a
 planned statement and reaches one through the imports of the file headers,
-with the path. It reads neither the proofs nor the waivers, so it differs
-from the builds in three cases:
+with the path. For this it takes neither the proofs nor the waivers into
+account, so it differs from the builds in three cases:
 
 - a module whose proof is finished while its statement is still registered
   as `planned` may not be imported either; with the statement registered as
