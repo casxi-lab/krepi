@@ -7,9 +7,9 @@ public import Krepi.Proofs.Objects.Refinement.BasicLemmas
 import Mathlib.Util.CountHeartbeats
 
 /-!
-# Capabilities: values of the code and the small functions on them
+# IPC: values of the capabilities and the small functions on them
 
-The conversions of `Krepi.Statements.Ipc.Caps.Representation` between the
+The conversions of `Krepi.Statements.Ipc.CapabilitiesRepresentation` between the
 values of the code and those of `Krepi.Spec.Capabilities`, and small functions
 of the target that compute on values alone, each as one equation
 `f a = ok v`. The equations have no premise, so `simp only` with them, with
@@ -17,8 +17,6 @@ of the target that compute on values alone, each as one equation
 
 - Computations: `eq_ok_of_spec` and `eq_ok_valueOf`, the equation that a
   triple gives; `ite_ok_false` and `ite_false_ok`, tests in a row.
-- The operator `?`: `branch_ok`, `branch_err`, `from_residual_err`; and on
-  the side of the specification `exc_ok_bind` and `exc_pure`.
 - Words: `scalarOf`, the word of the code for a number, with `eq_scalarOf`,
   and the lemmas of `word16` and `byte` beside those of `word32`, `word64`.
 - States, marks, kinds, pools and errors: `entryStateOf`, `markOf`,
@@ -552,9 +550,6 @@ def ownerIn : objects.SlotState → Option objects.ObjectOwner
 
 theorem owner_of_eq (s : objects.SlotState) :
     capabilities.reads.owner_of s = ok (ownerIn s) := by cases s <;> rfl
-
-theorem owner?_slotOf (s : objects.Slot) : (slotOf s).owner? = (ownerIn s.state).map ownerOf := by
-  obtain ⟨st, g, r⟩ := s; cases st <;> rfl
 
 theorem is_allocated_eq (s : objects.SlotState) :
     capabilities.reads.is_allocated s = ok (allocatedState (stateOf s)) := by

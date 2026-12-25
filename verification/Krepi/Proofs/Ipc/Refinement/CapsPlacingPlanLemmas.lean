@@ -18,6 +18,7 @@ the checks of a delivery, `check_slot` and `check_depth`.
   capability and its parent.
 - The first theorems hold for any values; the triples `.._spec` agree with the
   checks of the specification under the reads of a state.
+- `derivePlan_occupied`: the plan for a receiver whose pool number is not known.
 - `keysIn_plan`: the keys are the items `placeItems` of the filling.
 -/
 

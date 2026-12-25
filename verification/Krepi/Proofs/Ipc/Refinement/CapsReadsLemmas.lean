@@ -396,10 +396,6 @@ end Pads
 
 /-! ## The walks along a path -/
 
-theorem reads_max_depth (i : Usize) : i < capabilities.MAX_DEPTH ↔ i.val < 16 := by
-  unfold capabilities.MAX_DEPTH
-  exact UScalar.lt_equiv i 16#usize
-
 theorem reads_succ {i : Usize} (h : i.val < 16) :
     ∃ j : Usize, i + 1#usize = ok j ∧ j.val = i.val + 1 :=
   spec_iff.mp (Usize.add_spec (x := i) (y := 1#usize) (by scalar_tac))

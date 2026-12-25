@@ -15,8 +15,7 @@ beside its own functions:
   `exc_pure`, `exc_throw`, by which `simp` takes its function past the same
   check;
 - the backward functions of the entries that take the object table by `&mut`:
-  the identity writes in place, and so does the composition of two functions
-  that do (`inPlace_id`, `inPlace_comp`).
+  the composition of two that write in place does so (`inPlace_comp`).
 -/
 
 @[expose] public section
@@ -70,17 +69,6 @@ end Except
 section Borrow
 
 variable {t t₁ : objects.ObjectTable} {f g : objects.ObjectTable → objects.ObjectTable}
-
-/-- A borrow that ends where it began gives the table that it is given, in the
-fields that a write in place leaves. -/
-theorem inPlace_id (t : objects.ObjectTable) : InPlace t fun t' =>
-    { t with
-      processes := t'.processes, threads := t'.threads, endpoints := t'.endpoints,
-      notifications := t'.notifications, device_grants := t'.device_grants,
-      capability_tables := t'.capability_tables } := fun _ => rfl
-
-/-- A write in place gives back the table that it began with. -/
-theorem inPlace_self (h : InPlace t f) : f t = t := h t
 
 /-- A borrow of the table within a borrow of it: the table `t₁` that the inner
 one begins with differs from `t` in its slices alone. -/

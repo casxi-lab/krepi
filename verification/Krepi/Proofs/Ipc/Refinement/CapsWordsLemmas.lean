@@ -4,7 +4,7 @@ public import Krepi.Proofs.Ipc.Refinement.CapsValuesLemmas
 import Mathlib.Util.CountHeartbeats
 
 /-!
-# Capabilities: an entry of the code and its 92 words
+# IPC: an entry of a capability table and its 92 words
 
 The functions of `kernel/src/capabilities/entry.rs`, which read and write an
 entry of a table as 92 words, against `EntryRepr`:
@@ -14,10 +14,10 @@ entry of a table as 92 words, against `EntryRepr`:
   an entry up to its padding, so `EntryVal e E` states that `e` stands for `E`;
 - the words of any storage: `wordAt`, `setAt`, `referenceAt`, `putAt`,
   `pathAt` and `putPathAt`, and with them one equation `f_eq` for each
-  function but `word_of` and `write_fresh`, whose triples `word_of_spec` and
-  `write_fresh_spec` fix the value. The right side is a pure definition:
+  function but `word_of`, whose triple `word_of_spec` fixes the value. The
+  right side is a pure definition:
   `decodeIn`, `encodeIn`, `clearedIn`, `standingIn`, `linkIn`, `relinkOf`,
-  `setStateIn`, `setMarkIn`. The equations hold for any words, also those
+  `setStateIn`. The equations hold for any words, also those
   that stand for no entry;
 - the words of an entry of the specification: every link is a block of four
   words between two others (`entryWords_link`), and so is every reference of
@@ -150,14 +150,6 @@ theorem wordOf_of_val (x : U64) : wordOf x.val = x :=
 theorem numberByte_val (n : Nat) : (numberByte n).val = n % 2 ^ 8 := BitVec.toNat_ofNat n 8
 
 private theorem words_u8_lt (x : U8) : x.val < 2 ^ 8 := x.hmax
-
-private theorem words_u16_lt (x : U16) : x.val < 2 ^ 16 := x.hmax
-
-private theorem words_byte_toNat (x : U8) : (byte x).toNat = x.val :=
-  (UInt8.toNat_ofNat' ..).trans (Nat.mod_eq_of_lt (words_u8_lt x))
-
-private theorem words_word16_toNat (x : U16) : (word16 x).toNat = x.val :=
-  (UInt16.toNat_ofNat' ..).trans (Nat.mod_eq_of_lt (words_u16_lt x))
 
 /-- The word `x` without its low `n` bits, shifted down. -/
 private def words_down (x : U64) (n : Nat) : U64 := wordOf (x.val / 2 ^ n)
@@ -439,8 +431,9 @@ private theorem words_path_place {i : Usize} (h : i.val < 16) :
   obtain ⟨c, hc, vc⟩ := words_add (a := i) (b := 1#usize) (show i.val + 1 < 2 ^ 16 by omega)
   exact ⟨a, b, c, ha, hb, hc, by rw [vb, hp, va], vc⟩
 
-private theorem words_max_depth (i : Usize) : i < capabilities.MAX_DEPTH ↔ i.val < 16 := by
-  rw [UScalar.lt_equiv]; simp only [words_places]
+theorem reads_max_depth (i : Usize) : i < capabilities.MAX_DEPTH ↔ i.val < 16 := by
+  unfold capabilities.MAX_DEPTH
+  exact UScalar.lt_equiv i 16#usize
 
 /-- A loop that counts its index from 0 up to `n` and returns its state keeps
 what each round keeps. -/
@@ -476,12 +469,12 @@ theorem path_eq : capabilities.entry.path w = ok (pathAt w) := by
         (Array.update_spec p i (referenceAt w b.val) (show i.val < p.val.length by omega))
       refine ⟨p.set i (referenceAt w b.val), c,
         (?_ : capabilities.entry.path_loop.body w p i = _), vc, ?_⟩
-      · simp only [capabilities.entry.path_loop.body, words_max_depth, h, ha, hb, hc,
+      · simp only [capabilities.entry.path_loop.body, reads_max_depth, h, ha, hb, hc,
           reference_eq w b (by omega), hu, bind_ok, ↓reduceIte]
       · rw [Array.set_val_eq, words_take_set (by omega), hp, vb, List.range_succ, List.map_append]
         rfl
     · show capabilities.entry.path_loop.body w p i = _
-      simp only [capabilities.entry.path_loop.body, words_max_depth, h, Nat.lt_irrefl, ↓reduceIte]
+      simp only [capabilities.entry.path_loop.body, reads_max_depth, h, Nat.lt_irrefl, ↓reduceIte]
   obtain ⟨p, hp, hr⟩ := spec_iff.mp h
   have hl : p.val.length = 16 := p.property
   rw [List.take_of_length_le (Nat.le_of_eq hl)] at hr
@@ -504,7 +497,7 @@ theorem put_path_eq (p : Array capabilities.EntryRef 16#usize) :
         (Array.index_usize_spec p i (show i.val < p.val.length by omega))
       refine ⟨putAt v b.val r, c,
         (?_ : capabilities.entry.put_path_loop.body p v i = _), vc, ?_⟩
-      · simp only [capabilities.entry.put_path_loop.body, words_max_depth, h, ha, hb, hc, hr,
+      · simp only [capabilities.entry.put_path_loop.body, reads_max_depth, h, ha, hb, hc, hr,
           put_eq v b r (by omega), bind_ok, ↓reduceIte]
       · have hd := (List.take_append_drop 4 (w.val.drop (12 + 4 * i.val))).symm
         rw [List.drop_drop] at hd
@@ -518,7 +511,7 @@ theorem put_path_eq (p : Array capabilities.EntryRef 16#usize) :
           omega
         · rw [List.length_take, List.length_drop]; omega
     · show capabilities.entry.put_path_loop.body p v i = _
-      simp only [capabilities.entry.put_path_loop.body, words_max_depth, h, Nat.lt_irrefl,
+      simp only [capabilities.entry.put_path_loop.body, reads_max_depth, h, Nat.lt_irrefl,
         ↓reduceIte]
   obtain ⟨r, hp, hr⟩ := spec_iff.mp h
   rw [List.take_of_length_le (l := p.val) (Nat.le_of_eq hl)] at hr
@@ -783,7 +776,7 @@ private theorem words_reference_block {w : Array U64 92#usize} {a c : List Nat} 
   have h3 : (wordAt w (i + 3)).val = r.generation.toNat :=
     words_wordAt_block h ha (hr' (by decide))
   have h2' : word16 (UScalar.cast .U16 (wordAt w (i + 2))) = r.slot := by
-    rw [← UInt16.toNat_inj, words_word16_toNat]
+    rw [← UInt16.toNat_inj, word16_toNat]
     exact (UScalar.cast_val_eq .U16 _).trans
       ((Nat.mod_eq_of_lt (h2 ▸ r.slot.toNat_lt)).trans h2)
   simp only [entryRefOf, referenceAt, words_cast32 h0, word64_eq_iff.mpr h1, h2',
@@ -792,7 +785,7 @@ private theorem words_reference_block {w : Array U64 92#usize} {a c : List Nat} 
 private theorem words_wordsOf (r : capabilities.EntryRef) :
     (wordsOf r).map (·.val) = referenceWords (entryRefOf r) := by
   simp only [wordsOf, List.map_cons, List.map_nil, referenceWords, entryRefOf, word32_toNat,
-    word64_toNat, words_word16_toNat, U32.cast_U64_val_eq, U16.cast_U64_val_eq]
+    word64_toNat, word16_toNat, U32.cast_U64_val_eq, U16.cast_U64_val_eq]
 
 /-- A reference written into a block. -/
 private theorem words_put_block {w : Array U64 92#usize} {a c : List Nat} {r : EntryRef}
@@ -899,7 +892,7 @@ theorem decodeIn_repr (h : EntryRepr x E) : EntryVal (decodeIn x) E := by
     ?_ ?_ ?_ ?_ (word64_eq_iff.mpr h7) (linkIn_repr h _) (pathAt_repr h) h.2 (linkIn_repr h _)
     (linkIn_repr h _) (linkIn_repr h _) (linkIn_repr h _)
   · rw [decodeIn, hk, words_kind_back]
-  · rw [← UInt8.toNat_inj, words_byte_toNat, decodeIn, numberByte_val, hr]
+  · rw [← UInt8.toNat_inj, byte_toNat, decodeIn, numberByte_val, hr]
   · rw [decodeIn, hm, words_mark_back]
   · simp only [decodeIn, refOf, word64_eq_iff.mpr h4, words_cast32 h5, word64_eq_iff.mpr h6]
 
@@ -981,7 +974,7 @@ theorem words_encode (e : capabilities.Entry) :
   · exact (word64_toNat _).symm
   · rw [numberByte_val, numberByte_val, Nat.mod_eq_of_lt (by omega), Nat.mod_eq_of_lt (by omega),
       wordOf_val (by omega)]
-    simp only [entryOf, words_byte_toNat]
+    simp only [entryOf, byte_toNat]
   · exact (word64_toNat _).symm
   · rw [U32.cast_U64_val_eq]; exact (word32_toNat _).symm
   · exact (word64_toNat _).symm
@@ -999,7 +992,7 @@ theorem encodeIn_repr (h : EntryVal e E) : EntryRepr (encodeIn e) E := by
   rw [encodeIn, ← words_unique hx]
   exact ⟨hx.trans (by rw [h.1, entryWords_padded]), h.2⟩
 
-/-! ## The cleared and the fresh entry -/
+/-! ## The cleared entry -/
 
 theorem clearedIn_val (s : capabilities.EntryState) (g ep : U64) :
     EntryVal (clearedIn s g ep) (.cleared (entryStateOf s) (word64 g) (word64 ep)) := by

@@ -7,7 +7,6 @@ import Krepi.Proofs.Capabilities.CapTableLemmas
 import Krepi.Proofs.Objects.PropertiesLemmas
 import Krepi.Proofs.Objects.TableLemmas
 import Krepi.Proofs.Objects.WriteSetLemmas
-import Krepi.Proofs.Ipc.Refinement.StagedLemmas
 
 /-!
 # IPC: the state while a call on the capability tables runs
@@ -17,7 +16,7 @@ import Krepi.Proofs.Ipc.Refinement.StagedLemmas
   key), a count changed (`run_setCount`). A write takes its key among the
   staged and the changed ones and keeps both lists, so a call fixes them once,
   with `run_congr`, before its first write.
-- The room: `roomFor_sub` takes that of several calls to each of them.
+- The room: `roomFor_of_room` takes it from that of the statements.
 - What a reader finds: `reads_of_run`, `heldEntry_of_run`, and `Run.tables`
   for the counts.
 - The end of a call: `wrote_ok`, `wrote_err` and `wrote_err_object`.
@@ -230,31 +229,10 @@ theorem roomFor_length (h : RoomFor ws K) {l : List Krepi.Spec.Objects.Key} (hl 
         ⟨(hs x hx).resolve_left hw, decide_eq_true hw⟩))
   exact Nat.le_trans (hl.length_le_of_subset hsub) (by rw [List.length_append]; exact h)
 
-/-- The room for the keys `K` of several calls is room for those of each, on the buffer that the
-calls before it leave. -/
-theorem roomFor_sub (h : RoomFor ws K) (hn : (keysOf ws').Nodup)
-    (hk : ∀ k ∈ keysOf ws', k ∈ keysOf ws ∨ k ∈ K) (hK : ∀ k ∈ K', k ∈ K) : RoomFor ws' K' := by
-  unfold RoomFor
-  rw [← List.length_append]
-  refine roomFor_length h (List.nodup_append.2 ⟨hn, nodup_eraseDups _, ?_⟩) fun k hm => ?_
-  · intro a ha b hb he
-    have hb' := (List.mem_filter.1 (List.mem_eraseDups.1 hb)).2
-    exact of_decide_eq_true hb' (he ▸ ha)
-  · rcases List.mem_append.1 hm with hm | hm
-    · exact hk k hm
-    · exact .inr (hK k (List.mem_filter.1 (List.mem_eraseDups.1 hm)).1)
-
-theorem roomFor_of_length (h : ws.len.val + K.length ≤ 64) : RoomFor ws K := by
-  have hl := eraseDups_length_le (l := K.filter (· ∉ keysOf ws)) fun x hx =>
-    (List.mem_filter.1 hx).1
-  unfold RoomFor
-  rw [keysOf_length]
-  omega
-
 /-! ## The keys that a call stages -/
 
 /-- A call with an item stages the keys of its items alone. The lemmas after this one name an item
-of each entry. -/
+of an installation, of a reservation and of a commit. -/
 theorem stagedKeys_of_mem {p : Nat} {k : Key} {keys : List Key} (h : k ∈ keys) :
     stagedKeys p keys = keys.map itemKey := by
   cases keys
@@ -270,13 +248,6 @@ theorem record_mem_reserveKeys {sender receiver : Krepi.Spec.Objects.ObjectRef}
   unfold State.reserveKeys
   rw [h]
   exact List.mem_append_right _ (List.mem_singleton.2 rfl)
-
-theorem record_mem_closeKeys {caller : Krepi.Spec.Objects.ObjectRef} {h : UInt64} {e : Entry}
-    (he : s.entry? caller.slot.toNat (Handle.slot h) = some e) (hf : e.filled = true) :
-    .record caller.slot.toNat ∈ s.closeKeys caller h := by
-  simp only [State.closeKeys, State.removeKeys, he, hf, Bool.not_true, Bool.false_eq_true,
-    ↓reduceIte]
-  exact List.mem_append_right _ List.mem_cons_self
 
 theorem key_mem_commitKeys {r : EntryRef} {e : Entry} (h : s.checkCommit r = .ok e) :
     r.key ∈ s.commitKeys r := by

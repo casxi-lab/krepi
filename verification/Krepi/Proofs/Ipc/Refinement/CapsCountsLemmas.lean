@@ -15,9 +15,9 @@ import Krepi.Proofs.Objects.WriteSetLemmas
   change leaves (`changesIn_withCount`, `readCount_withCount`,
   `changesShaped_withCount`).
 - Their write into the table: `counts_write_spec` and
-  `tables_write_counts_spec` for any changed counts, by `CountsWritten`;
+  `tables_write_counts_spec` for any changed counts, by `CountsWritten`, and
   `write_counts_reads`, that the table then holds the counts that the write
-  entries read before; and `write_counts_none`, without a changed count.
+  entries read before.
 - At rest, the two relations of the tables are one (`stateRepr_of_stored`,
   `stored_of_empty`).
 -/
@@ -472,14 +472,6 @@ theorem tables_write_counts_spec (T : capabilities.Tables) (t : objects.ObjectTa
   rw [h, bind_ok]
   refine spec_of_eq rfl ⟨rfl, hw, fun t' => ?_⟩
   simp only [hb]
-
-/-- Without a changed count, `write_counts` leaves the tables as they are. -/
-theorem write_counts_none {T : capabilities.Tables} (t : objects.ObjectTable)
-    (h : T.changes.len.val = 0) : capabilities.Tables.write_counts T t ⦃ T' t' back =>
-      T' = T ∧ t' = t ∧ InPlace t back ⦄ := by
-  obtain ⟨⟨T', t', b⟩, he, rfl, hw, hb⟩ := spec_iff.1 (tables_write_counts_spec T t)
-  refine spec_of_eq he ⟨?_, hw.same (by rw [changesOf, h]; rfl), hb⟩
-  rw [← show T.changes.len = 0#usize from UScalar.eq_of_val_eq h]
 
 /-- The counts of the table after `write_counts` are those that a write entry read before. -/
 theorem write_counts_reads {T : capabilities.Tables} {t t' : objects.ObjectTable}

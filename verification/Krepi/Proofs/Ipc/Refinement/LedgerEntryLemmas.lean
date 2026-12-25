@@ -22,9 +22,9 @@ results of the resolutions, which `Resolved` relates to the state:
 - the entries, each after its body: `lend_spec`, `withdraw_spec`,
   `check_loan_depth_spec`, `charge_if_spec` and `available_spec`, the last two
   the statements `LedgerChargeIf` and `LedgerAvailable`;
-- for the callers: the entries of the specification on another object table
-  that resolves the same threads (`resolve_table`, `*_table`), and the
-  room of the copies that `Frame` asks for (`frame_room`).
+- for the callers: the error of a resolution on two tables with one first
+  pool number (`resolve_error_eq`), and the room of the copies that `Frame`
+  asks for (`frame_room`).
 -/
 
 @[expose] public section
@@ -552,10 +552,7 @@ theorem available_spec : Krepi.Statements.Ipc.LedgerAvailable := by
   step with resolve_thread_spec thread hs as ⟨x, hx⟩
   exact available_body_spec thread x now hs hx hP hP' hE hn
 
-/-! ## Another object table
-
-The code resolves on its object table, which the write set in progress has not
-changed, and the specification of `ipc` on the table that the write set leaves. -/
+/-! ## The error of a resolution -/
 
 /-- The error of a resolution depends on the table by the first pool number
 alone. -/
@@ -579,70 +576,6 @@ theorem resolve_error_eq {a b : ObjectTable} {r : Krepi.Spec.Objects.ObjectRef}
     rw [ite_eq_left (by simpa using hp)]
     split at h <;> (try split at h) <;> cases h <;> rfl
   rw [key a e hf h, key b e' rfl h']
-
-section Table
-
-variable {S : State} {a : ObjectTable} (x y : Krepi.Spec.Objects.ObjectRef) (since now : UInt64)
-
-/-- Two tables with one first pool number on which the same threads resolve. -/
-theorem resolve_table (hf : a.first = S.table.first) (r : Krepi.Spec.Objects.ObjectRef)
-    (h : Krepi.Spec.Ipc.isOk (a.resolve r .thread) =
-      Krepi.Spec.Ipc.isOk (S.table.resolve r .thread)) :
-    ({ S with table := a } : State).resolve r = S.resolve r := by
-  unfold State.resolve
-  change (match a.resolve r .thread with | .ok _ => _ | .error e => _) = _
-  cases h1 : a.resolve r .thread <;> cases h2 : S.table.resolve r .thread
-  case error.error => rw [resolve_error_eq hf h1 h2]
-  all_goals first | rfl | (rw [h1, h2] at h; cases h)
-
-variable (h : ∀ r, ({ S with table := a } : State).resolve r = S.resolve r)
-include h
-
-theorem lend_table : ({ S with table := a } : State).lend x y =
-    (S.lend x y).map ({ · with table := a }) := by
-  cases h1 : S.resolve x with
-  | error e => simp only [State.lend, h, h1, exc_error_bind, Except.map]
-  | ok i =>
-    cases h2 : S.resolve y with
-    | error e => simp only [State.lend, h, h1, h2, exc_ok_bind, exc_error_bind, Except.map]
-    | ok j =>
-      rw [lend_eq ((h x).trans h1) ((h y).trans h2), lend_eq h1 h2, h]
-      simp only [show ∀ n, ({ S with table := a } : State).recordAt n = S.recordAt n from
-        fun _ => rfl]
-      cases (if (S.recordAt i).source.isSome then S.resolve (lentContext x (S.recordAt i)).1
-        else .ok i) with
-      | error e => rfl
-      | ok o =>
-        simp only [exc_ok_bind]
-        split
-        · rfl
-        · split <;> rfl
-
-theorem withdraw_table : ({ S with table := a } : State).withdraw x =
-    (S.withdraw x).map fun p => (p.1, { p.2 with table := a }) := by
-  unfold State.withdraw
-  rw [h]
-  cases S.resolve x with
-  | error e => rfl
-  | ok i =>
-    simp only [exc_ok_bind]
-    change (match (S.recordAt i).source with | none => _ | some _ => _) = _
-    cases (S.recordAt i).source <;> rfl
-
-theorem charge_table : ({ S with table := a } : State).charge x y since now =
-    (S.charge x y since now).map ({ · with table := a }) := by
-  unfold State.charge
-  rw [h, h]
-  cases S.resolve x with
-  | error e => rfl
-  | ok i => cases S.resolve y <;> rfl
-
-theorem available_table : ({ S with table := a } : State).available x now = S.available x now := by
-  unfold State.available
-  rw [h]
-  cases S.resolve x <;> rfl
-
-end Table
 
 /-! ## The room of the copies -/
 
