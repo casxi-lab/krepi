@@ -52,9 +52,12 @@ anything else.
 `unchanged()` compares the state with that before the last of the earlier
 steps, and `unchanged(<thread>)` the slot of a thread with that of the
 fixture. An input of another form, one that names an unknown fixture, step,
-reference, handle, kind or right, and a read of a slot that is beyond its pool or
-table or, for `endpoint`, `notification` and `context`, that holds none give
-`malformed`; a refused step leaves the state before it.
+reference, handle, kind or right, a read of a slot that is beyond its pool or
+table or, for `endpoint`, `notification` and `context`, that holds none, and
+`leave_alive`, `context` or `unchanged` of a reference that is not that of a live
+object of its kind, at its generation, give `malformed`; `count` takes every
+reference, and `drain` every one of the pool of the endpoints, and each gives the
+error of its function; a refused step leaves the state before it.
 
 The `#guard`s below run one case of each vector of the file, its input and
 output literals of the file, check the largest write set of a commit, and that
@@ -138,6 +141,10 @@ def reference (s : String) : Option ObjectRef :=
 
 /-- A reference to an object of the pool with the number `p`. -/
 def referenceIn (p : UInt64) (s : String) : Option ObjectRef := (reference s).filter (·.pool == p)
+
+/-- A reference to a live object of the kind `k` in the state `s`, at its generation. -/
+def live (s : State) (k : Kind) (t : String) : Option ObjectRef :=
+  (reference t).filter fun r => (s.core.table.resolve r k).isOk
 
 /-- A pool, with its kind, by the name of the kind. -/
 def pool : String → Option (Pool × Kind)
@@ -288,7 +295,7 @@ def ipcStep (s : State) : String × List String → Option (State × String)
 
 /-- What a test writes into the state. -/
 def writeStep (s : State) : String × List String → Option (State × String)
-  | ("leave_alive", [p]) => do pure (leaveAlive s (← referenceIn 1 p).slot.toNat, "ok")
+  | ("leave_alive", [p]) => do pure (leaveAlive s (← live s .process p).slot.toNat, "ok")
   | ("set_generations", [q, g]) => do pure (setGenerations s (← pool q).1 (← u64 g), "ok")
   | ("set_free", [n]) => do pure (setFree s (← numberBelow 32 n), "ok")
   | _ => none
@@ -347,12 +354,12 @@ def readStep (first last s : State) : String × List String → Option String
     let c := s.core.table.counts (← pool q).1
     pure s!"free={c.free} allocated={c.allocated} retired={c.retired}"
   | ("context", [t]) => do
-    let c ← (s.core.contexts.getD (← referenceIn 2 t).slot.toNat none)
+    let c ← (s.core.contexts.getD (← live s .thread t).slot.toNat none)
     pure (if c == Context.Context.new c.elr c.sp then s!"Context::new({hex c.elr},{hex c.sp})"
       else "other")
   | ("unchanged", []) => some (unchangedText (s == last))
   | ("unchanged", [t]) => do
-    let t ← referenceIn 2 t
+    let t ← live s .thread t
     pure (unchangedText (threadSlot s t == threadSlot first t))
   | _ => none
 
@@ -508,7 +515,8 @@ def wideItems : Option (Nat × Bool) :=
 
 /-- Inputs that `replay` refuses: a piece that is no field, an unknown field, a field twice, a
 space too many, the fields and two rights in another order, a right twice, a slot that holds no
-endpoint, slots beyond the pool and the table, and a process for a thread. -/
+endpoint, slots beyond the pool and the table, a process for a thread and for an endpoint, and
+references to a slot beyond the pool, to a free slot and at another generation. -/
 def malformed : List String :=
   ["fixture=child garbage do=- call=counts(endpoint)",
     "fixture=child key=value do=- call=counts(endpoint)",
@@ -517,7 +525,12 @@ def malformed : List String :=
     "fixture=child do=create_endpoint(0@1,3@1,4) call=derive(4@1,grant+send,5)",
     "fixture=child do=create_endpoint(0@1,3@1,4) call=derive(4@1,send+send,5)",
     "fixture=child do=- call=endpoint(0)", "fixture=child do=- call=endpoint(8)",
-    "fixture=child do=- call=slot(R,16)", "fixture=child do=- call=context(P)"]
+    "fixture=child do=- call=slot(R,16)", "fixture=child do=- call=context(P)",
+    "fixture=child do=- call=drain(P)",
+    "fixture=child do=- call=unchanged(2:99:1)", "fixture=child do=- call=unchanged(2:1:1)",
+    "fixture=child do=- call=unchanged(2:0:2)", "fixture=child do=- call=context(2:0:2)",
+    "fixture=child do=leave_alive(1:99:1) call=counts(process)",
+    "fixture=child do=leave_alive(1:0:2) call=counts(process)"]
 #guard malformed.all (replay · == "malformed")
 
 end Krepi.SpecTests.Creation.Replay

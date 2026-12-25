@@ -868,9 +868,12 @@ with `owner=<owner>` for an allocated slot;
 `count=<n>`; `usage=<n>`; `free=<n> allocated=<n> retired=<n>`;
 `Context::new(<entry>,<sp>)`, for a context that is that of these arguments;
 and `unchanged` or `changed`. An input of another form, one that names an
-unknown fixture, step, reference, handle, kind or right, and a read of a slot
+unknown fixture, step, reference, handle, kind or right, a read of a slot
 beyond its pool or table or, for `endpoint`, `notification` and `context`, of
-one that holds none give `malformed`.
+one that holds none, and `leave_alive`, `context` or `unchanged` of a reference
+that is not that of a live object of its kind, at its generation, give
+`malformed`. `count` takes every reference, and `drain` every one of the pool of
+the endpoints, and each gives the error of its function.
 
 The state of the specification holds the bound thread of an endpoint and no
 other field of an endpoint or of a notification. The replay builds the state
