@@ -131,9 +131,10 @@ theorem copyAs_of_fits {B : WriteSet} {T : ObjectTable} (hw : B.WellFormed T) (h
       simp only at hr
       rw [hr]
 
-/-- The loop of `write_back` from place `index`: the rest of the items. -/
+/-- The loop of `write_back` from place `index`: the rest of the items, none
+beyond the arrays whatever the length says. -/
 theorem write_back_loop_spec (ws : objects.WriteSet) (t : objects.ObjectTable)
-    (audit : objects.Audit) (hl : ws.len.val ≤ 64)
+    (audit : objects.Audit)
     (hw : (⟨itemsAs (itemsOf ws)⟩ : WriteSet).WellFormed (tableOf t))
     (hf : (⟨itemsAs (itemsOf ws)⟩ : WriteSet).Fits (tableOf t)) (hU : Usize64) (back : SlicesBack)
     (c : objects.Capacities) (i : U64) (s : Slice objects.ProcessSlot)
@@ -156,9 +157,10 @@ theorem write_back_loop_spec (ws : objects.WriteSet) (t : objects.ObjectTable)
     dsimp only at hinv ⊢
     unfold objects.write_set.WriteSet.write_back_loop.body
     simp only [write_set_capacity_eq]
-    by_cases h1 : index < ws.len
-    · have hk : index.val < ws.len.val := by scalar_tac
-      have h64 : index < 64#usize := by scalar_tac
+    by_cases h1 : index < ws.len ∧ index < 64#usize
+    · obtain ⟨h1, h64⟩ := h1
+      have hk : index.val < ws.len.val := by scalar_tac
+      have hk' : index.val < 64 := by scalar_tac
       have hkl : index.val < ws.keys.val.length := by simp; omega
       have hcl : index.val < ws.copies.val.length := by simp; omega
       have hr := objects_eq_of_spec (Array.index_usize_spec ws.keys index hkl)
@@ -187,23 +189,26 @@ theorem write_back_loop_spec (ws : objects.WriteSet) (t : objects.ObjectTable)
       · simp only [hb _, hinv.back]
     · have hT : (itemsOf ws).take index.val = itemsOf ws :=
         List.take_of_length_le (by simp [itemsOf]; scalar_tac)
-      simp only [h1, ↓reduceIte]
       rw [hT] at hinv
-      exact spec_of_eq rfl hinv
+      split
+      · next h2 =>
+        simp only [show ¬ index < 64#usize from fun h => h1 ⟨h2, h⟩, ↓reduceIte]
+        exact spec_of_eq rfl hinv
+      · exact spec_of_eq rfl hinv
   · exact h
 
 /-! ## The write-back and the commit -/
 
-/-- `WriteSet::write_back`: every item of a well-formed buffer whose copies fit
-the table written back in its order. -/
+/-- `WriteSet::write_back`: the items of a buffer of any length, whose copies are
+well-formed and fit the table, written back in their order. -/
 theorem write_back_spec {ws : objects.WriteSet} {B : WriteSet} {t : objects.ObjectTable}
-    (audit : objects.Audit) (hr : WriteSetRepr ws B) (hw : B.WellFormed (tableOf t))
-    (hf : B.Fits (tableOf t)) (hU : Usize64) :
+    (audit : objects.Audit) (hr : B.entries = itemsAs (itemsOf ws))
+    (hw : B.WellFormed (tableOf t)) (hf : B.Fits (tableOf t)) (hU : Usize64) :
     objects.write_set.WriteSet.write_back ws t audit ⦃ t' back audit' =>
       InPlace t back ∧ tableOf t' = B.result (tableOf t) ∧
         auditOf audit' = B.entries.foldl (fun a e => a.count (tableOf t) e.1 e.2) (auditOf audit) ∧
         EntriesFrame t (itemsOf ws) t' ∧ CountsFrame t B t' ⦄ := by
-  obtain rfl : B = ⟨itemsAs (itemsOf ws)⟩ := congrArg WriteSet.mk (writeSetRepr_entries hr)
+  obtain rfl : B = ⟨itemsAs (itemsOf ws)⟩ := congrArg WriteSet.mk hr
   have h0 : CommitInv t audit ((itemsOf ws).take (0#usize : Usize).val)
       (fun s s1 s2 s3 s4 s5 => (s, s1, s2, s3, s4, s5))
       ⟨t.capacities, t.first, t.processes, t.threads, t.endpoints, t.notifications,
@@ -212,7 +217,7 @@ theorem write_back_spec {ws : objects.WriteSet} {B : WriteSet} {t : objects.Obje
       fun q i => ?_⟩
     rw [ite_eq_right fun h => Bool.false_ne_true h.2.2]
   obtain ⟨⟨c, i, s, s1, s2, s3, s4, s5, os, a, qr, au, back⟩, hx, h⟩ := spec_iff.1
-    (write_back_loop_spec ws t audit hr.1 hw hf hU _ _ _ _ _ _ _ _ _ _ _ _ _ _ h0)
+    (write_back_loop_spec ws t audit hw hf hU _ _ _ _ _ _ _ _ _ _ _ _ _ _ h0)
   unfold objects.write_set.WriteSet.write_back
   simp only [hx, bind_ok, uncurry_apply_pair, spec_ok, uncurry'_pair]
   exact ⟨fun t1 => by simp only [h.back], h.table, h.audit, h.entries, h.counts⟩
@@ -235,7 +240,7 @@ theorem commit_spec {ws : objects.WriteSet} {B : WriteSet} {t : objects.ObjectTa
     exact ⟨by trivial, fun _ => rfl, fun _ => ⟨by trivial, by trivial, by trivial⟩, nofun⟩
   · have ha' : point.armed = false := by simpa using ha
     obtain ⟨⟨t', back, au⟩, hx, hb, h1, h2, h3, h4⟩ := spec_iff.1
-      (write_back_spec audit hr hw hf hU)
+      (write_back_spec audit (writeSetRepr_entries hr) hw hf hU)
     simp only [ha', Bool.false_eq_true, ↓reduceIte, hx, bind_ok, uncurry_apply_pair, spec_ok,
       uncurry'_pair]
     exact ⟨by trivial, fun t2 => by simp only [hb _], nofun,

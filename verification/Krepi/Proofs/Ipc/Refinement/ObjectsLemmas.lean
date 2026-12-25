@@ -9,23 +9,17 @@ import Krepi.Proofs.Objects.QuotaLemmas
 import Krepi.Proofs.Objects.Refinement.BufferSpecLemmas
 
 /-!
-# Capabilities: refinement of the reads of the object table
+# IPC: the reads of the object table
 
-The target `capabilities` reaches 44 functions of the `objects` component on
-generated types of its own. This module proves those that read the object
-table, a key, a copy or a quota record; the functions of the buffer are in
-`BufferLemmas`, the release of an object in `ReleaseLemmas`.
+The functions of the `objects` component that read the object table, a key, a
+copy or a quota record. The functions of the buffer are in `BufferLemmas`, the
+release of an object in `ReleaseLemmas`, the writes in `ObjectsStoreLemmas`.
 
-A function that gives a slot, a count or an item has an equation: its value
-is that of a definition on the values of the code (`slotIn`, `countIn`,
-`entryIn`, `countsIn`, `copyIn`). A lemma beside the definition relates it to
-`Krepi.Spec.Objects` (`slotIn_map`, `countsOf_countsIn`, `copyOf_copyIn`) or,
-for the counts of capabilities and the entries, which that specification does
-not model, to the storage of the statements (`countIn_elim`,
-`entryIn_eq_storedEntry`). The values of the code matter here: the
-representation of `Krepi.Statements.Ipc.Objects` reads neither the
-copy of a capability entry nor the count of capabilities of a slot.
-
+A function that gives a slot, a count or an item has an equation: its value is
+that of a definition on the values of the code (`slotIn`, `countIn`, `entryIn`,
+`countsIn`, `copyIn`). A lemma beside the definition relates it to
+`Krepi.Spec.Objects` or, for the counts of capabilities and the entries, which
+that specification does not model, to the storage of the statements.
 `resolve_spec`, `charge_spec` and `credit_spec` relate an entry of the
 component to its specification.
 -/

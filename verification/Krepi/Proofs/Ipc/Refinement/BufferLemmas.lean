@@ -5,26 +5,15 @@ public import Krepi.Proofs.Ipc.Refinement.ObjectsLemmas
 import Mathlib.Util.CountHeartbeats
 
 /-!
-# Capabilities: the write-set buffer
+# IPC: the write-set buffer
 
-What a write-set buffer holds, on the values of the code, and the functions
-of the buffer of the `objects` component as equations on it:
-
-- `heldCopy`, the copy under a key, with `heldEntry`, `heldSlot`,
-  `heldCounts` and `heldRecord`, what it holds;
-- `putCopy`, the buffer with the copy of a key replaced, and `pushItem`, the
-  buffer with an item of the table added at its end: these are the only
-  changes that the functions of the target `capabilities` make to a buffer;
-- what a reader sees after each of them: `heldCopy_putCopy`,
-  `heldCopy_pushItem`, and the same of `readEntry`, with that of `heldEntry`
-  after the first, the keys (`keysOf_putCopy`, `keysOf_pushItem`) and the
-  items that stay (`kept_putCopy`, `kept_pushItem`);
-- the same of the buffer of the specification that a buffer stands for
-  (`writeSetRepr_*`);
-- the functions: `write_set_position_spec`, `entry_eq`, `slot_eq`,
-  `record_eq`, `set_entry_eq`, `set_record_eq`, `stage_in_eq`, `stage_eq`.
-
-The lemmas name an item by `keyOf`, its key in the specification.
+What a buffer holds, on the values of the code, and the functions of the buffer
+as equations on it: `heldCopy` is the copy under a key, with `heldEntry`,
+`heldSlot`, `heldCounts` and `heldRecord`, what it holds; `putCopy` replaces the
+copy of a key and `pushItem` adds an item of the table. The lemmas `*_putCopy`
+and `*_pushItem` say what a reader sees after each, which items stay (`Kept`) and
+which buffer of the specification the result stands for (`writeSetRepr_*`). They
+name an item by `keyOf`, its key in the specification.
 -/
 
 @[expose] public section
