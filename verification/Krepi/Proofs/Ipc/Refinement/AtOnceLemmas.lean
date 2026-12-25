@@ -22,15 +22,15 @@ records name; for that `AtOnce` says what the reply records and the entries are.
 open Aeneas Aeneas.Std Aeneas.Std.WP Result
 open KrepiGen.Ipc Krepi.Spec.Ipc Krepi.Statements Krepi.Statements.Ipc
 open Krepi.Spec.Capabilities (EntryRef Found)
-open Krepi.Spec.Objects (ObjectRef WriteSet)
-open Krepi.Statements.Ipc.Objects (refOf tableOf)
+open Krepi.Spec.Objects (Kind ObjectRef ObjectTable WriteSet)
+open Krepi.Statements.Ipc.Objects (refOf)
 open Krepi.Statements.Ipc.Caps (entryRefOf)
 open Krepi.Proofs.BudgetLedger (recordAt_setRecord)
 open Krepi.Proofs.Ipc.EndQueuedLemmas (wakeTail wakeTail_reads)
 open Krepi.Proofs.Ipc.IpcDeliverLemmas (deliver_frame deliver_threadAt)
 open Krepi.Proofs.Objects.Refinement (spec_iff spec_of_eq word32_toNat)
 open Krepi.Proofs.Ipc.Refinement.CapsLemmas (SamePlace)
-open Krepi.Proofs.Ipc.Refinement.ObjectsLemmas (branch_ok branch_err from_residual_err exc_ok_bind)
+open Krepi.Proofs.Ipc.Refinement.ObjectsLemmas (branch_ok branch_err from_residual_err)
 open Krepi.Proofs.Ipc.Refinement.RelationLemmas
 open Krepi.Proofs.Ipc.Refinement.SpecLemmas (LiveAt chargedState lentLedger block_fwd times_congr
   times_lent deliverAtOnce_view)
@@ -110,15 +110,11 @@ theorem deliver_replies {K : List Krepi.Spec.Objects.Key} (hF : Few K) (hc : Ipc
     (by rw [← ht] at hv; exact hv))
   rw [deliver_eq hc.replies hx] at h
   simp only [e1, reply_of_eq d1.replies, hy, e2, bind_ok] at h
-  obtain ⟨⟨_ | _, _, _⟩, -, h⟩ := bind_inv h <;>
-    simp only [uncurry_apply_pair, ok.injEq, Prod.mk.injEq, reduceCtorEq, false_and] at h
-  obtain ⟨⟨_ | _, _, _, _, _⟩, -, h⟩ := bind_inv h <;>
-    simp only [uncurry_apply_pair, ok.injEq, Prod.mk.injEq, reduceCtorEq, false_and] at h
-  obtain ⟨⟨_ | _, _, _⟩, -, h⟩ := bind_inv h <;>
-    simp only [uncurry_apply_pair, ok.injEq, Prod.mk.injEq, reduceCtorEq, false_and] at h
-  iterate 2
-    obtain ⟨⟨_, _⟩, -, h⟩ := bind_inv h
-    simp only [uncurry_apply_pair, ok.injEq, Prod.mk.injEq] at h
+  iterate 3
+    obtain ⟨⟨_ | _, _⟩, -, h⟩ := bind_inv h <;>
+      simp only [uncurry, ok.injEq, Prod.mk.injEq, reduceCtorEq, false_and] at h
+  iterate 2 obtain ⟨_, -, h⟩ := bind_inv h
+  simp only [uncurry, ok.injEq, Prod.mk.injEq] at h
   obtain ⟨-, rfl, -⟩ := h
   rw [r2, r1, ← ht]
 
@@ -157,10 +153,8 @@ private theorem chargeItems_lent {i j : Nat} (hd : S.dispatch = s.dispatch)
 
 private theorem live_kept (hP : PoolsKept s.table S.table) {r : ObjectRef}
     (h : s.liveThread r = true) : S.liveThread r = true := by
-  rw [← h]
-  unfold State.liveThread Krepi.Spec.Objects.ObjectTable.resolve
-    Krepi.Spec.Objects.ObjectTable.numberNat
-  simp only [Krepi.Spec.Objects.Kind.pool?, hP.1, (hP.2 _ (.inl rfl)).2]
+  unfold State.liveThread ObjectTable.resolve ObjectTable.numberNat at h ⊢
+  simpa only [Kind.pool?, hP.1, (hP.2 _ (.inl rfl)).2] using h
 
 /-- What `State.deliverAtOnce` of the call of thread slot `i`, made through the entry `a`, to the
 receiver in slot `j` leaves of the reply records, of the kinds and of the entries. -/
@@ -346,13 +340,7 @@ theorem at_once_spec (hU : Usize64) (hB : WaitsBegin) (hC : WaitsComplete) (hS :
   have hwk := ((h.threads.at_ref hl).running (by rw [hrun]; nofun)).2.2.2
   have hcn : (s.replyAt v.party.thread.slot.val).call = .none := Decidable.byContradiction fun hn =>
     nomatch hk.symm.trans ((hW _ (liveThread_reads hv).2.2.1).1.1 hn)
-  have hrec : ∀ y, y = REC → y ∈ chargeItems s := by
-    rintro y rfl; unfold chargeItems; split <;> simp
-  have hm : ∀ K L y, y ∈ directKeys w wc s x.thread.slot.val v.party.thread.slot.val
-      e.endpoint.slot.val K L ↔ y = T x.thread.slot.val ∨ y = T v.party.thread.slot.val ∨
-        y = E e.endpoint.slot.val ∨ y ∈ K ∨
-        y ∈ deadlineKeys (rawWait w wc v.party.thread.slot.val).wait ∨ y ∈ chargeItems s ∨ y ∈ L :=
-    fun K L y => by simp only [directKeys, List.mem_append, List.mem_cons, or_assoc]
+  have hrec : REC ∈ chargeItems s := by unfold chargeItems; split <;> simp
   obtain ⟨K, hK⟩ : ∃ K, capsKeys (deliverKeysOf s p v.party.thread.slot.val o) = K := ⟨_, rfl⟩
   have hK' : deliverItems s x.thread.slot.val (refOf x.thread) v.party.thread.slot.val rp
       (word64 v.reply, word64 v.transfer) o = K := by
@@ -360,10 +348,8 @@ theorem at_once_spec (hU : Usize64) (hB : WaitsBegin) (hC : WaitsComplete) (hS :
   rw [hK] at hR
   -- the delivery
   obtain ⟨⟨r, c₁, C₁, l₁, t₁, b₁, ws₁⟩, x1, y1, y, S, res, B₁, rfl, hres, hdel, h₁, hA₁, gD, -, hM,
-    hLR, hP, hSl⟩ := spec_iff.1 (deliver_spec hU h hA hT hl hv hc he hx rfl hy hpl hD (by
-      rw [hK']
-      exact Room.mono hR (fun z hz => .inr ((hm _ _ z).2 (by
-        simp only [List.mem_cons] at hz; clear * - hz; tauto))) (Nat.zero_le _)))
+    hLR, hP, hSl⟩ := spec_iff.1 (deliver_spec hU h hA hT hl hv hc he hx rfl hy hpl hD
+      (hK' ▸ Room.mono hR (by clear * -; grind [directKeys]) (Nat.zero_le _)))
   obtain rfl : t = t₁ := y1.1.symm
   replace gD : Grown t ws ws₁ B B₁
     (T x.thread.slot.val :: T v.party.thread.slot.val :: K) K := by rw [← hK']; exact gD
@@ -384,11 +370,8 @@ theorem at_once_spec (hU : Usize64) (hB : WaitsBegin) (hC : WaitsComplete) (hS :
     (Nat.lt_of_lt_of_le (liveThread_reads hv).2.2.1 h.threads.le) hvk x1
   -- the endpoint and the end of the wait of the receiver
   obtain ⟨ws₂, B₂, x2, g2⟩ := stage_step hU h₁.buffered (.Slot .Endpoint e.endpoint.slot)
-    (E e.endpoint.slot.val) rfl (gD.room (M := []) hR
-      (fun z hz => .inr (.inl ((hm _ _ z).2 (by
-        simp only [List.mem_cons] at hz; clear * - hz; tauto))))
-      (fun z hz => .inr (.inl ((hm _ _ z).2 (.inr (.inr (.inl (List.mem_singleton.1 hz)))))))
-      (Nat.zero_le _))
+    (E e.endpoint.slot.val) rfl (gD.room (M := []) hR (by clear * -; grind [directKeys])
+      (by clear * -; grind [directKeys]) (Nat.zero_le _))
   obtain ⟨c₂, x3, b2, b3, b4⟩ := spec_iff.1 (set_endpoint_put g2.buffered
     (h₁.ipcHeld.mono g2.sub) { e with receiver := none }
     (Nat.lt_of_lt_of_le (endpoint_reads hep).2.2.1 h.endpoints.le)
@@ -399,15 +382,8 @@ theorem at_once_spec (hU : Usize64) (hB : WaitsBegin) (hC : WaitsComplete) (hS :
     cu⟩ := spec_iff.1 (complete_spec hU hC hE g2.buffered (h₁.waitsHeld.mono g2.sub)
       (h₁.runHeld.mono g2.sub) hpd (live_of hT hv) (.Success y)
       (fun _ => (h₁.ledger.available hU hT₁ hN₁ ⟨rfl, rfl⟩ (live_kept hP hv)).imp fun _ => And.left)
-      (g12.room (M := []) hR
-        (fun z hz => .inr (.inl ((hm _ _ z).2 (by
-          simp only [List.mem_append, List.mem_cons, List.not_mem_nil, or_false] at hz
-          clear * - hz; tauto))))
-        (fun z hz => .inr (.inl ((hm _ _ z).2 (by
-          have := hrec z
-          simp only [wakes, ↓reduceIte, List.mem_append, List.mem_cons, List.not_mem_nil,
-            or_false] at hz
-          clear * - this hz; tauto))))
+      (g12.room (M := []) hR (by clear * -; grind [directKeys])
+        (by clear * - hrec; simp only [wakes, ↓reduceIte]; grind [directKeys])
         (by simp only [wakes, ↓reduceIte, List.length_nil]; exact Nat.le_add_left ..)))
   obtain rfl : t = t₂ := y4.1.symm
   simp only [wakes, pauseOf, completionOf, ↓reduceIte] at hn g3 v1 v2 cp
@@ -418,12 +394,7 @@ theorem at_once_spec (hU : Usize64) (hB : WaitsBegin) (hC : WaitsComplete) (hS :
       (by rw [cu]; exact h₁.dispatch) h₁.ledger hT₁ hO₁ hN₁ hl₁ (by rw [f2]; exact hd)
       (ThreadsStand.idle h.threads hl (by rw [v1]; exact (put_ne hvk.symm).symm) hwk hnp hg) .Call
       e.endpoint a none hdl (g123.room (M := near.map T) hR
-        (fun z hz => by
-          have := hrec z
-          simp only [hm, List.mem_append, List.mem_cons, List.not_mem_nil, or_false] at hz ⊢
-          clear * - this hz; tauto)
-        (fun z hz => .inr (.inl ((hm _ _ z).2 (by
-          simp only [List.mem_cons, hcs] at hz; clear * - hz; tauto))))
+        (by clear * - hrec; grind [directKeys]) (by rw [hcs]; clear * -; grind [directKeys])
         (by rw [List.length_map, Nat.add_comm]; exact Nat.add_le_add_left hn _)))
   obtain rfl : t = t₃ := y5.1.symm
   have hq := at_once_eq I c w wc q l C t ws x.thread v e a dl now
@@ -445,17 +416,10 @@ theorem at_once_spec (hU : Usize64) (hB : WaitsBegin) (hC : WaitsComplete) (hS :
   obtain ⟨j1, j2, j3⟩ := h₁.ledger.step (c := (chargedState S d (word64 now)).ledger) h₁.ledgerHeld
     G.toGrown hL hF (by simp [chargeItems, hsd]) ⟨rfl, rfl, _, rfl⟩
   have Gd := gD.trans G.toGrown
-  have hA₂ : Caps.StateRepr C₁ t ws₄ B₄ S.caps := G.caps hA₁ fun z hz => by
-    simp only [List.mem_append, List.mem_cons, List.mem_map, List.not_mem_nil, or_false] at hz
-    rcases hz with rfl | ((((rfl | hz) | rfl) | ⟨_, -, rfl⟩) | ((rfl | hz) | hz))
-    · exact True.intro
-    · exact True.intro
-    · exact plain_deadline _ _ hz
-    · simp [Plain]
-    · exact True.intro
-    · exact True.intro
-    · exact plain_deadline _ _ hz
-    · exact plain_charge _ _ hz
+  have hA₂ : Caps.StateRepr C₁ t ws₄ B₄ S.caps := G.caps hA₁ <| by
+    simp only [List.forall_mem_append, List.forall_mem_cons, List.forall_mem_map]
+    exact ⟨⟨True.intro, nofun⟩, ⟨⟨⟨True.intro, plain_deadline _⟩, by simp [Plain], nofun⟩,
+      fun _ _ => True.intro⟩, ⟨True.intro, plain_deadline _⟩, plain_charge S⟩
   subst hK
   refine spec_of_eq hq ⟨rfl, tableKept_wrap (tableKept_comp y1 (tableKept_wrap (tableKept_comp y4
       (tableKept_wrap y5)))), s', B₄, near, hs,
@@ -465,10 +429,9 @@ theorem at_once_spec (hU : Usize64) (hB : WaitsBegin) (hC : WaitsComplete) (hS :
     ?_, ⟨sk2.1.trans sk.1, sk2.2.trans sk.2⟩, ⟨hA₁.slots_eq.trans hA.slots_eq.symm,
       (hLR.trans j3).frame ⟨rr2.1.trans rr.1, rr2.2.1.trans rr.2.1, rr2.2.2.trans rr.2.2⟩⟩, m3, m5⟩
   · rw [show s'.table = S.table from congrArg (·.objects) i1]; exact poolsKept_refl _
-  · have := hrec z
-    rw [Gd.keys]
-    simp only [hm, hcs, List.mem_append, List.mem_cons, List.not_mem_nil, or_false]
-    clear * - this; tauto
+  · rw [Gd.keys, hcs]
+    simp only [directKeys, List.mem_append, List.mem_cons, List.not_mem_nil, or_false]
+    clear * - hrec; grind only
   · simpa only [List.append_nil] using Gd.kept
   · rw [cp2, cp, hpd.form]
   · rw [cp2, cp, hpd.form]
