@@ -4393,7 +4393,8 @@ end these names and `work/results`, as in `Vectors2.lean`. The driver,
 of the replay module in place of `KrepiVectorsReplay`: for each vector it
 writes the id, a tab and the output of `replay` for the input to
 `work/results`, and for a line that is not an id, an input and an output an
-empty line, so that the comparison names that vector. It is not a module,
+empty line, so that the comparison names that vector. Parts of 64 lines run
+at once, since no vector depends on another. It is not a module,
 since `lean --run` of a module file fails with
 `Could not find native implementation`.
 
@@ -4504,8 +4505,9 @@ stand-in in place of the pinned Lean. The ignored test
 `formal::vectors::tests::the_fixture_replays_with_the_pinned_lean` replays
 it with the pinned Lean in a stage of the Lake project of the repository,
 which links the Aeneas library and Mathlib but builds neither, and checks
-that equal results pass and that results with one item that differs give
-exactly that problem, within 300 s. The formal step of `cargo xtask check`
+that equal results pass, that results with one item that differs or a line
+that is no vector give exactly that problem, and that a replay that panics or
+that Lean stops fails, within 300 s. The formal step of `cargo xtask check`
 runs it in the image ([vectors in CI](#vectors-in-ci)), and a local run
 needs the `darwin-arm64` installation at
 `artifacts/formal/tools`:
@@ -5311,9 +5313,8 @@ with the functions of a cut point that names an implementation, `{impl ..}`,
 among the translated: the target has no theorem about them, though another
 may. The formal
 step of `cargo xtask check` runs it in the production layout first, in
-every job of CI that runs that step, and so on every pull request to
-`main`; `--skip-formal` skips it with the rest of the step. Run it alone to
-reproduce a failure.
+every job of CI that runs that step; `--skip-formal` skips it with the rest of
+the step. Run it alone to reproduce a failure.
 The job `calibration run` of the workflow `formal calibration` runs it in
 the layout of the calibration.
 The removal of a target, a theorem or a proved function, and any widening

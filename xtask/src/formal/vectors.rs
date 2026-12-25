@@ -1037,21 +1037,40 @@ esac"#;
                 .iter()
                 .map(|(path, text)| (path.as_str(), text.as_str())),
         ));
-        // The vector file with a blank line and lines of two and four fields
-        // after its vectors.
-        let malformed = format!("{SUM_VECTORS}\nv5\ta=1 b=2\nv6\ta=1 b=2\t3\tx\n");
-        let malformed = Vec::from_iter(files.iter().map(|(path, text)| {
-            let text = if path == VECTORS { &malformed } else { text };
+        // Vectors for several parts of the driver, with a blank line and lines
+        // of two and four fields where its first part of 64 lines ends.
+        let lines = |line: fn(u32) -> String| String::from_iter((1..=200).map(line));
+        let long = lines(|n| match n {
+            64 => "\n".to_string(),
+            65 => "n65\ta=1 b=2\n".to_string(),
+            66 => "n66\ta=1 b=2\t3\tx\n".to_string(),
+            _ => format!("n{n}\ta={n} b=1\t{}\n", n + 1),
+        });
+        let long = format!("# Construction: sums.\n{long}");
+        let long = Vec::from_iter(files.iter().map(|(path, text)| {
+            let text = if path == VECTORS { &long } else { text };
             (path.as_str(), text.as_str())
         }));
-        let malformed = Tree::from_files(&malformed);
+        let long = Tree::from_files(&long);
+        // Replays that panic and that Lean stops at an exponent, both in a task.
+        let replay = |body: &str| {
+            let name = "Krepi.SpecTests.Fixture.Sum";
+            format!("module\n\nnamespace {name}\n\n{body}\n\nend {name}\n")
+        };
+        let panics = replay("public def replay (input : String) : String := panic! input");
+        let stops = replay(
+            "public def replay (input : String) : String := toString (2 ^ (2 ^ 64 + input.length))",
+        );
         let end = Instant::now() + Duration::from_secs(300);
         let mut found = Vec::new();
-        for (results, tree) in [
-            (SUM_RESULTS.to_string(), &tree),
-            (differing(), &tree),
-            (SUM_RESULTS.to_string(), &malformed),
+        for (module, results, tree) in [
+            (SUM_REPLAY, SUM_RESULTS.to_string(), &tree),
+            (SUM_REPLAY, differing(), &tree),
+            (SUM_REPLAY, lines(|n| format!("n{n}\t{}\n", n + 1)), &long),
+            (panics.as_str(), SUM_RESULTS.to_string(), &tree),
+            (stops.as_str(), SUM_RESULTS.to_string(), &tree),
         ] {
+            scratch.write(REPLAY, module);
             scratch.write(RESULTS, &results);
             found.push(one(&scratch.0, tree, end));
         }
@@ -1068,7 +1087,14 @@ esac"#;
             println!("== {}\n{results}", run.join("work/results").display());
         }
         let differs = "v2: the replay gives \"v2\\t0\", the host tests \"v2\\t1\"".to_string();
-        let named = (4..=6).map(|at| format!("vector {at}: not an id, input and output"));
+        let named = (64..=66).map(|at| format!("vector {at}: not an id, input and output"));
+        let failed = found.split_off(3);
         assert_eq!(found, [Ok(vec![]), Ok(vec![differs]), Ok(named.collect())]);
+        let [Err(panicked), Err(stopped)] = &failed[..] else {
+            panic!("{failed:?}");
+        };
+        let spoke = "replay: it wrote to its standard error";
+        assert!(panicked.starts_with(spoke), "{panicked}");
+        assert!(stopped.starts_with("replay exited with 1"), "{stopped}");
     }
 }
