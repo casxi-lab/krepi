@@ -429,9 +429,10 @@ free slot 4 blocks.
   is an open obligation of the module. They take what the entries need of the
   waits and of the scheduler as
   [assumptions](../../domains/ipc-waits/ipc/proof.md#assumptions), which no
-  theorem proves. The qualification crate has a case for each code shape that
-  the module uses
-  ([code shapes](../../domains/ipc-waits/ipc/proof.md#code-shapes)).
+  theorem proves. The qualification crate has a case for each of the listed
+  [code shapes](../../domains/ipc-waits/ipc/proof.md#code-shapes); a shape of
+  the implementation that no case records gets one before the target is
+  registered as formal.
 - **QEMU.** The case `budget-schedule` of `cargo xtask qemu-boot` makes one
   call through the test composition, after its periods of scheduling: the
   control thread waits in a receive, the call of the interactive thread reaches

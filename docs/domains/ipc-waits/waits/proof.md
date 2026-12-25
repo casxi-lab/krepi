@@ -106,6 +106,14 @@ refinement theorem shows that the function returns. The mutants below name
 the theorem that each must fail as the refinement theorem of a function;
 the registration gives each theorem its Lean name.
 
+Beside these, the target is to prove the five propositions that the
+statements of the target `ipc` assume of `begin`, `deliver`, `complete`,
+`source_ready` and `Completion::write`, about its own generated definitions
+([unclosed dependencies](#unclosed-dependencies)). They take weaker premises
+than the refinement theorems: neither `State.WellFormed` nor `State.Holds`,
+nor that the copies hold no results. So the refinement theorems do not give
+them all.
+
 ### Premises
 
 The refinement theorems take these hypotheses where a function needs them.
@@ -127,7 +135,7 @@ make each premise of a value true of every value that another module holds.
 | The write-set buffer has room for the items of the entry, at most 11 of this page, within $W$ = 64 | The composers ([Check and execute](contract.md#check-and-execute)) | - | `stage`, whose `WriteSetFull` the entries then never meet |
 | The thread pool has at most `RECORDS` = 256 slots, and the notification pool at most `NOTIFICATIONS` = 256 | The boot wiring, two premises of the composition ([extractability](contract.md#extractability)) | - | Every entry: at a slot at or beyond its table a read gives the record of a new thread, a wait set without a registration or a cleared notification, and a write changes nothing |
 | The copies keep their shape: `len` is at most `STAGE`; the first `len` entries of `slots` are distinct slot numbers below `RECORDS`, each found by `index` at its position plus one, and every other entry of `index` is 0; the copies of the wait sets keep the same shape, with the slot numbers, below `RECORDS`, in the thread references of `fields`, and those of the notifications, with the slot numbers, below `NOTIFICATIONS`, in the references of `fields`; between two write sets the copies hold no record, no wait set, no notification, no change of the deadline table and no results | `WaitCopies::new`; the fields are private to the module | Each write entry, `WaitCopies::set_queue`, `commit` and `discard` | Every entry, which reads and writes the records, the wait sets and the notifications through the copies; the representation of the state, the three tables with the copies over them |
-| The copies have room for each record, each wait set and each notification that an entry changes, and hold no results when a wait ends: a write set changes at most `STAGE` records, at most `STAGE` wait sets and at most `STAGE` notifications and ends at most one wait, by a completion or by a kill | The composers, which stage the slot of every record, of every wait set and of every notification that the write set changes, in a buffer of the same capacity ([extractability](contract.md#extractability)) | - | Every write entry, since a write that finds the copies full changes nothing, unlike one of the [budget ledger](../../scheduling/budget-ledger/proof.md#premises); every end of a wait, which replaces the results that the copies hold, by none for a kill |
+| The copies have room for each record, each wait set and each notification that an entry changes, and hold no results when a wait ends: a write set changes at most `STAGE` records, at most `STAGE` wait sets and at most `STAGE` notifications and ends at most one wait, by a completion or by a kill | The composers, which stage the slot of every record, of every wait set and of every notification that the write set changes, in a buffer of the same capacity ([extractability](contract.md#extractability)) | - | Every write entry, since a write that finds the copies full changes nothing, unlike one of the [budget ledger](../../scheduling/budget-ledger/proof.md#premises); every end of a wait replaces the results that the copies hold, by none for a kill: that they hold none before is a rule of the composer, by which no result is lost, and the five propositions for the target `ipc` do not take it |
 | The bounds of the EL0 window keep `Bounds.WellFormed`, and the completer owns the saved context that it writes, both premises of the [context proof path](../../boot-platform/context/proof.md#premises) | The premises of that proof path | - | `Completion::write`, whose `validate` reads the bounds |
 
 Three values are no premises. The answers of `ipc::has_call` that
@@ -240,11 +248,16 @@ function does to the wait records, to the copies and to the buffer, and the
 last only that the function returns when the bounds of the EL0 window are
 well-formed, not what it writes. No theorem proves any of the five: this
 target is to prove the same propositions about its own generated
-definitions. The statements `BeginAligned`, `DeliverAligned`,
-`CompleteAligned` and `SourceReadyAligned` relate the two specifications and
-not the code, so they give none of them. The entries of the dispatch and
-lifecycle components that compose this page are to rely on the refinement of
-all these functions.
+definitions. The representation of its state is to give three premises of
+those statements as well, of the records of the code: that a thread which
+waits on a notification or on its wait set has no pause; that a wait set
+with an endpoint registered belongs to the live thread that the endpoint is
+bound to (`SetWaiterBound`); and that the wait set of that thread is linked
+in the waiter queues (`WaitSetsLinked`). The statements `BeginAligned`,
+`DeliverAligned`, `CompleteAligned` and `SourceReadyAligned` relate the two
+specifications and not the code, so they give none of them. The entries of
+the dispatch and lifecycle components that compose this page are to rely on
+the refinement of all these functions.
 
 **External items.** With the code shapes below the target reaches no
 external item without a model, so its `unconstrained` is to be empty. Of the
@@ -278,6 +291,8 @@ Estimates for the budget:
   [IPC tests](../ipc/proof.md#cluster-and-budget), and two conjuncts of
   `RevocationsAccepted` are decided apart. The witnesses are proved in the
   specification.
+- The refinement: one theorem for each root, and the five propositions that
+  the statements of `ipc` assume.
 - The gate: the target keeps the default budget of 1,800 s for its
   extraction, the type check of its generated definitions, the build of its
   proofs and its mutants, one part, measured against that budget when its
