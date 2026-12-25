@@ -14064,3 +14064,440 @@ pub mod option_slice_helper {
         Ok(Map { bytes, present })
     }
 }
+
+/// A record made from a constant by a structure update, as the IPC module
+/// gives the fields of a reply record and of an endpoint whose slot describes
+/// another object: each read returns the record of the slot when it names the
+/// reference, and otherwise the constant with the reference in the place of
+/// its own, which no object has. The constants hold a nested constant, an
+/// enumeration without data, an array and an `Option` in each of three
+/// fields, one of them of a structure that holds another one, and a read
+/// beyond the table returns the constant as it is. In
+/// `source_in_record_update` the base of an update is a parameter, and the
+/// constant of `const_array_repeat` is not the base of one.
+pub mod record_from_constant {
+    /// The slots of a table.
+    pub const SLOTS: usize = 4;
+
+    /// The words of a message.
+    pub const WORDS: usize = 2;
+
+    /// A reference to an object: its pool, its slot and its generation.
+    #[derive(Clone, Copy)]
+    pub struct Reference {
+        pub pool: u32,
+        pub slot: u32,
+        pub generation: u64,
+    }
+
+    /// The state of the call of a thread.
+    #[derive(Clone, Copy)]
+    pub enum Call {
+        None,
+        Queued,
+        Delivered,
+    }
+
+    /// The transfer of a call: its source and its rights.
+    #[derive(Clone, Copy)]
+    pub struct Transfer {
+        pub source: Reference,
+        pub rights: u64,
+    }
+
+    /// The reply record of a thread.
+    #[derive(Clone, Copy)]
+    pub struct Reply {
+        pub thread: Reference,
+        pub generation: u64,
+        pub call: Call,
+        pub message: [u64; WORDS],
+        pub transfer: Option<Transfer>,
+        pub receive: Option<Reference>,
+        pub serving: Option<u32>,
+    }
+
+    /// The record of an endpoint.
+    #[derive(Clone, Copy)]
+    pub struct Endpoint {
+        pub endpoint: Reference,
+        pub bound: Reference,
+        pub first: Option<u32>,
+        pub last: Option<u32>,
+        pub receiver: Option<u32>,
+    }
+
+    /// The records of both tables by slot.
+    pub struct Tables {
+        pub endpoints: [Endpoint; SLOTS],
+        pub replies: [Reply; SLOTS],
+    }
+
+    /// The reference that no object has.
+    const NOWHERE: Reference = Reference {
+        pool: 0,
+        slot: 0,
+        generation: 0,
+    };
+
+    /// The record of an endpoint without a thread or a queue.
+    const CLEARED: Endpoint = Endpoint {
+        endpoint: NOWHERE,
+        bound: NOWHERE,
+        first: None,
+        last: None,
+        receiver: None,
+    };
+
+    /// The record of a thread without a call.
+    const FRESH: Reply = Reply {
+        thread: NOWHERE,
+        generation: 1,
+        call: Call::None,
+        message: [0; WORDS],
+        transfer: None,
+        receive: None,
+        serving: None,
+    };
+
+    /// Whether two references name the same object.
+    fn same(one: Reference, other: Reference) -> bool {
+        one.pool == other.pool && one.slot == other.slot && one.generation == other.generation
+    }
+
+    /// The reply record of the slot, or `FRESH` beyond the table.
+    fn reply_at(tables: &Tables, slot: u32) -> Reply {
+        let index = slot as usize;
+        if index >= SLOTS {
+            return FRESH;
+        }
+        tables.replies[index]
+    }
+
+    /// The reply record of the thread, a fresh one when that of its slot is of
+    /// another thread.
+    pub fn reply_of(tables: &Tables, thread: Reference) -> Reply {
+        let reply = reply_at(tables, thread.slot);
+        if same(reply.thread, thread) {
+            reply
+        } else {
+            Reply { thread, ..FRESH }
+        }
+    }
+
+    /// The endpoint record of the slot, or `CLEARED` beyond the table.
+    fn endpoint_at(tables: &Tables, slot: u32) -> Endpoint {
+        let index = slot as usize;
+        if index >= SLOTS {
+            return CLEARED;
+        }
+        tables.endpoints[index]
+    }
+
+    /// The record of the endpoint, a cleared one when that of its slot is of
+    /// another endpoint.
+    pub fn endpoint_of(tables: &Tables, endpoint: Reference) -> Endpoint {
+        let fields = endpoint_at(tables, endpoint.slot);
+        if same(fields.endpoint, endpoint) {
+            fields
+        } else {
+            Endpoint {
+                endpoint,
+                ..CLEARED
+            }
+        }
+    }
+}
+
+/// An element of a mutable slice lent by `&mut` as an argument, as the end of
+/// a write set of the IPC module writes the results of a completed wait into
+/// the saved context of its thread: a function matches on an `Option` of a
+/// `Copy` record, checks the index that the record gives against the length
+/// of the slice and passes `&mut contexts[slot]` to a method that takes the
+/// record by value, writes fields of the element and returns nothing; without
+/// a record and beyond the slice nothing changes. In `nested_enum_payload` a
+/// function writes a field of an element in place and lends no element.
+pub mod slice_element_by_mut {
+    /// The registers of a context.
+    pub const REGISTERS: usize = 3;
+
+    /// The values of a success.
+    pub const VALUES: usize = 2;
+
+    /// The saved context of a thread: its registers and the address at which
+    /// it goes on.
+    #[derive(Clone, Copy)]
+    pub struct Context {
+        pub registers: [u64; REGISTERS],
+        pub address: u64,
+    }
+
+    /// The limit of the addresses of a thread.
+    pub struct Bounds {
+        pub limit: u64,
+    }
+
+    /// The code of each outcome.
+    pub struct Codes {
+        pub success: u64,
+        pub timeout: u64,
+        pub revoked: u64,
+    }
+
+    /// The outcome of a wait.
+    #[derive(Clone, Copy)]
+    pub enum Outcome {
+        Success([u64; VALUES]),
+        Timeout,
+        Revoked(u32),
+    }
+
+    /// The results of a completed wait, with the slot of its thread.
+    #[derive(Clone, Copy)]
+    pub struct Completion {
+        pub slot: u32,
+        pub outcome: Outcome,
+    }
+
+    impl Completion {
+        /// Writes the code and the values, 0 without a success, into the
+        /// registers of a context whose address is within the bounds.
+        pub fn write(self, context: &mut Context, bounds: &Bounds, code: u64) {
+            let values = match self.outcome {
+                Outcome::Success(values) => values,
+                _ => [0; VALUES],
+            };
+            if context.address < bounds.limit {
+                context.registers[0] = code;
+                context.registers[1] = values[0];
+                context.registers[2] = values[1];
+            }
+        }
+    }
+
+    /// The code of the outcome.
+    fn code_of(codes: &Codes, outcome: Outcome) -> u64 {
+        match outcome {
+            Outcome::Success(_) => codes.success,
+            Outcome::Timeout => codes.timeout,
+            Outcome::Revoked(_) => codes.revoked,
+        }
+    }
+
+    /// Writes the results into the context of their thread; nothing for none
+    /// and beyond the contexts.
+    pub fn write_results(
+        completion: Option<Completion>,
+        contexts: &mut [Context],
+        bounds: &Bounds,
+        codes: &Codes,
+    ) {
+        match completion {
+            Some(results) => {
+                let slot = results.slot as usize;
+                if slot < contexts.len() {
+                    let code = code_of(codes, results.outcome);
+                    results.write(&mut contexts[slot], bounds, code);
+                }
+            }
+            None => {}
+        }
+    }
+}
+
+/// A `match` on a pair with a `Result` in it, as the IPC module decides what
+/// a reply and a call find: `answered` matches on a `Result` and an `Option`
+/// of an enumeration with data, one variant of which it takes through all
+/// three levels, and `lookups` on two `Result`s, with an arm for each of
+/// their four combinations. The enumeration, which is not `Copy`, is also
+/// returned beside a reference in an `Option` of a pair, by `first_of` from a
+/// `match` on two `Option`s and by `served` from one on an enumeration and an
+/// `Option`; `drain_step` takes that pair apart, returns early without one
+/// and wraps the enumeration in an `Option` again. In `nested_enum_payload` a
+/// `match` takes one value, and in `staged_plan_results` the `Result`s stand
+/// in an array and are looked at one by one.
+pub mod match_on_pairs {
+    /// A reference to an object: its slot and its generation.
+    #[derive(Clone, Copy)]
+    pub struct Reference {
+        pub slot: u32,
+        pub generation: u64,
+    }
+
+    /// The error of a lookup.
+    #[derive(Clone, Copy)]
+    pub enum LookupError {
+        Stale,
+        Denied,
+        Pending,
+    }
+
+    /// The error of a call, which carries one of the errors of a lookup.
+    #[derive(Clone, Copy)]
+    pub enum CallError {
+        Stale,
+        Lookup(LookupError),
+    }
+
+    /// The object that a lookup finds, with its rights.
+    #[derive(Clone, Copy)]
+    pub struct Found {
+        pub object: Reference,
+        pub rights: u64,
+    }
+
+    /// The bound thread of an endpoint, its receiver and the first caller of
+    /// its queue.
+    #[derive(Clone, Copy)]
+    pub struct Endpoint {
+        pub endpoint: Reference,
+        pub bound: Reference,
+        pub receiver: Option<Reference>,
+        pub first: Option<Reference>,
+    }
+
+    /// The state of a call.
+    #[derive(Clone, Copy)]
+    pub enum State {
+        None,
+        Queued,
+        Delivered,
+    }
+
+    /// A call: its caller, its state and the endpoint that it waits on.
+    #[derive(Clone, Copy)]
+    pub struct Call {
+        pub caller: Reference,
+        pub state: State,
+        pub source: Option<Reference>,
+    }
+
+    /// The live wait of a thread, neither `Clone` nor `Copy`.
+    pub enum Live {
+        Queued(Endpoint),
+        Delivered(Reference),
+        Receive(Endpoint),
+    }
+
+    /// What a step of a drain gives: a thread whose wait it ends with the
+    /// thread or the endpoint of that wait, or the bound thread when no wait
+    /// remains.
+    pub enum Step {
+        Ended(Reference, Reference),
+        Drained(Reference),
+        Nothing,
+    }
+
+    /// The live wait when the caller has resolved, the wait is a delivered
+    /// call and its generation `current` is `generation`; none otherwise.
+    pub fn answered(
+        resolved: Result<Found, LookupError>,
+        current: u64,
+        live: Option<Live>,
+        generation: u64,
+    ) -> Option<Live> {
+        match (resolved, live) {
+            (Ok(_), Some(Live::Delivered(server))) => {
+                if current == generation {
+                    Some(Live::Delivered(server))
+                } else {
+                    None
+                }
+            }
+            _ => None,
+        }
+    }
+
+    /// The place of an error in the order of errors.
+    fn place(error: LookupError) -> u8 {
+        match error {
+            LookupError::Denied => 1,
+            LookupError::Pending => 2,
+            _ => 0,
+        }
+    }
+
+    /// The error of a lookup as a call returns it.
+    fn refused(error: LookupError) -> CallError {
+        match error {
+            LookupError::Stale => CallError::Stale,
+            other => CallError::Lookup(other),
+        }
+    }
+
+    /// Both lookups of a call. Of two errors the one of the earlier place
+    /// decides, and at the same place that of the endpoint.
+    pub fn lookups(
+        endpoint: Result<Found, LookupError>,
+        source: Result<Option<Found>, LookupError>,
+    ) -> Result<(Found, Option<Found>), CallError> {
+        match (endpoint, source) {
+            (Ok(found), Ok(source)) => Ok((found, source)),
+            (Err(error), Ok(_)) => Err(refused(error)),
+            (Ok(_), Err(error)) => Err(refused(error)),
+            (Err(first), Err(second)) => {
+                if place(second) < place(first) {
+                    Err(refused(second))
+                } else {
+                    Err(refused(first))
+                }
+            }
+        }
+    }
+
+    /// The first wait on the endpoint, with its thread: the receiver, else the
+    /// first queued call, else the call that the bound thread serves.
+    fn first_of(
+        endpoint: Endpoint,
+        bound: Result<Found, LookupError>,
+        call: Call,
+    ) -> Option<(Reference, Live)> {
+        match (endpoint.receiver, endpoint.first) {
+            (Some(receiver), _) => Some((receiver, Live::Receive(endpoint))),
+            (None, Some(caller)) => Some((caller, Live::Queued(endpoint))),
+            (None, None) => match bound {
+                Ok(_) => served(endpoint, call),
+                Err(_) => None,
+            },
+        }
+    }
+
+    /// The call with its caller when it is a delivered one to the endpoint.
+    fn served(endpoint: Endpoint, call: Call) -> Option<(Reference, Live)> {
+        match (call.state, call.source) {
+            (State::Delivered, Some(source)) => {
+                if same(source, endpoint.endpoint) {
+                    Some((call.caller, Live::Delivered(endpoint.bound)))
+                } else {
+                    None
+                }
+            }
+            _ => None,
+        }
+    }
+
+    /// Whether two references name the same object.
+    fn same(one: Reference, other: Reference) -> bool {
+        one.slot == other.slot && one.generation == other.generation
+    }
+
+    /// The end of the wait of the thread; nothing for none.
+    fn settle(thread: Reference, live: Option<Live>) -> Step {
+        match live {
+            Some(Live::Queued(endpoint)) => Step::Ended(thread, endpoint.endpoint),
+            Some(Live::Delivered(server)) => Step::Ended(thread, server),
+            Some(Live::Receive(endpoint)) => Step::Ended(thread, endpoint.endpoint),
+            None => Step::Nothing,
+        }
+    }
+
+    /// One step of a drain: the end of the first wait on the endpoint, whose
+    /// bound thread resolved to `bound` and serves `call`.
+    pub fn drain_step(endpoint: Endpoint, bound: Result<Found, LookupError>, call: Call) -> Step {
+        let (thread, live) = match first_of(endpoint, bound, call) {
+            Some((thread, live)) => (thread, Some(live)),
+            None => return Step::Drained(endpoint.bound),
+        };
+        settle(thread, live)
+    }
+}

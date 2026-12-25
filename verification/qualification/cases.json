@@ -2649,6 +2649,42 @@
       "external_functions": [],
       "external_types": [],
       "loop_sources": []
+    },
+    {
+      "name": "record-from-constant",
+      "module": "Qual.RecordFromConstant",
+      "start_from": [
+        "crate::record_from_constant"
+      ],
+      "expect": "translated",
+      "diagnostics": [],
+      "external_functions": [],
+      "external_types": [],
+      "loop_sources": []
+    },
+    {
+      "name": "slice-element-by-mut",
+      "module": "Qual.SliceElementByMut",
+      "start_from": [
+        "crate::slice_element_by_mut"
+      ],
+      "expect": "translated",
+      "diagnostics": [],
+      "external_functions": [],
+      "external_types": [],
+      "loop_sources": []
+    },
+    {
+      "name": "match-on-pairs",
+      "module": "Qual.MatchOnPairs",
+      "start_from": [
+        "crate::match_on_pairs"
+      ],
+      "expect": "translated",
+      "diagnostics": [],
+      "external_functions": [],
+      "external_types": [],
+      "loop_sources": []
     }
   ]
 }
