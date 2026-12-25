@@ -40,9 +40,11 @@ which exclude:
 **What they conclude.** The value returned, the records that the code reads
 afterwards, and the keys staged, as a list in the order of the code
 (`Ledger.Staged`), since the buffer of the specification keeps the order of its
-items; the entries compare them as sets (`Stages`). Afterwards the copies keep
-their shape and the buffer holds the key of each (`WaitsAfter`, `RunAfter`), so
-that the next function finds the premises of the first.
+items; the entries compare them as sets (`Stages`). The contracts of the two
+components give the kinds of the keys and their largest number, not their order: a
+change of the order in the code changes an assumption with it. Afterwards the
+copies keep their shape and the buffer holds the key of each (`WaitsAfter`,
+`RunAfter`), so that the next function finds the premises of the first.
 
 **The ledger.** `block` and `requeue` charge the dispatch, and `enqueue` and
 `requeue` read a credit. Their assumptions take as a premise that the function

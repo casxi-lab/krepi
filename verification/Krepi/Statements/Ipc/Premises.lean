@@ -233,11 +233,12 @@ def ReceiverReady (s : State) (i : Nat) (transfer : Bool) : Prop :=
 /-! ## Bound threads that wait on their wait set -/
 
 /-- When the thread slot of the bound thread of an endpoint holds a thread that
-waits on its wait set with that endpoint registered, the bound thread is live.
-The premise of `call`, which wakes it: the code resolves the reference of the
-bound thread and wakes nobody when it is not live, and the specification reads
-the thread by its slot. `wait_set_add` of the waits checks that the thread is
-the bound one; no theorem relates the two components yet. -/
+waits on its wait set with that endpoint registered, the bound thread is live. The
+premise of `call`, which wakes it: the code resolves the reference of the bound
+thread and wakes nobody when it is not live, and the specification reads the
+thread by its slot. The dispatch has `check_receiver` accept the thread before it
+calls `wait_set_add` of the waits, which does not check it; no theorem relates the
+two components yet. -/
 def SetWaiterBound (s : State) : Prop :=
   ∀ i < s.table.capacity .endpoint,
     let bound := (s.endpointAt i).bound

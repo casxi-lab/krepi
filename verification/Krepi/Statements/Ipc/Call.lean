@@ -20,22 +20,24 @@ table as it was. The statement relates it to `State.call` in its four results:
 
 A call that blocks leaves copies and a buffer that stand for the state of the
 specification. What the relation does not show of it is stated beside it: the
-tables under the copies stay (`Frame`); the scheduling state of a thread that
-does not change in the specification stays (`RunKept`); the reply records and the
-wait records are those of before or of live threads (`RecordsKept`); the wait sets
-and the notifications stay (`SourcesKept`); and the keys added to the buffer are
-those of `directKeys` or of `queuedKeys`. A call that wakes the bound thread takes
-it out of the queues of its notifications: then the wait sets keep what they have
-registered (`SetsKept`), and nothing is stated of the notifications, their words
-among them.
+tables under the copies stay (`Frame`); the scheduling state of a thread that does
+not change in the specification stays (`RunKept`); the endpoint records, the reply
+records and the wait records are those of before or of live objects
+(`RecordsKept`); the wait sets and the notifications stay (`SourcesKept`); and the
+keys added to the buffer are those of `directKeys` or of `queuedKeys`. A call that
+wakes the bound thread takes it out of the queues of its notifications: then the
+wait sets keep what they have registered (`SetsKept`), and nothing is stated of
+the notifications, their words among them.
 
 **Results.** A delivery at once completes the wait of the receiver, and the
 completion in the copies hands over the results that the specification writes
 (`Completed`). A call that joins the queue completes no wait of this component,
 and the results of the specification stay. The one completion that it can leave
-is that of the bound thread on its wait set, whose report belongs to the waits:
-the specification does not write it as results, and the statement gives its
-thread and its form alone.
+is that of the bound thread on its wait set, which the specification does not
+write as results. The statement gives it as `WaitsSourceReady` does: a success in
+the form of six registers, whose report has the bit of the first position at
+which the thread has registered the endpoint. The other bits of the report belong
+to the waits.
 
 **Errors after a write.** Once the checks have passed, the code writes the reply
 record of the caller and then calls entries of other components, each of which
@@ -51,7 +53,9 @@ statement takes, beside the relations and the invariants of the specification:
 - of the caller, `Runs` and `NoPause`; and of the dispatch, `DispatchOwnerLive`
   and `Times`, for the charge of its stop;
 - of the endpoint, once its lookup has succeeded, `ReceiverReady`, for the
-  delivery; and `CallRoom`, once the specification lets the call block.
+  delivery, though a call that ends at once makes none: it is a condition on the
+  thread that waits, whatever the deadline of the call; and `CallRoom`, once the
+  specification lets the call block.
 
 `ReceiverWaits` and `SourcesCurrent` make the records that the code reads those
 of the specification: the first that of the receiver, the second those of the
@@ -92,12 +96,12 @@ of the source of the transfer, there are two:
   but for the copies of those of the delivery in the capabilities component;
   and the keys added are those of `directKeys` and at most one of a run queue.
 - It has none: the results of every thread stay, and the buffer keeps its items.
-  When the call wakes the bound thread, the completion is that of this thread,
-  in the form of six registers, the wait sets keep what they have registered, and
-  the keys added are those of `queuedKeys` and `wokenKeys` and at most one of a run
-  queue. Otherwise the wait sets and the
-  notifications stay, there is no completion, and the keys added are those of
-  `queuedKeys`.
+  When the call wakes the bound thread, the completion is that of this thread, a
+  success in the form of six registers with the position of the endpoint in its
+  report, the wait sets keep what they have registered, and the keys added are
+  those of `queuedKeys` and `wokenKeys` and at most one of a run queue. Otherwise
+  the wait sets and the notifications stay, there is no completion, and the keys
+  added are those of `queuedKeys`.
 Feature: `krepi.kernel.ipc`. -/
 def Call : Prop :=
   Usize64 → WaitsBegin → WaitsComplete → WaitsSourceReady → SchedulerBlock → SchedulerEnqueue →
@@ -145,7 +149,11 @@ def Call : Prop :=
                 (∀ j, (s'.threadAt j).results = (s.threadAt j).results) ∧ Kept ws ws' [] ∧
                   if wokenBySet s f.object bound then
                     SetsKept w wc wc' ∧
-                      (∃ d, wc'.completion = some d ∧ refOf d.thread = bound ∧ d.form = .Six) ∧
+                      (∃ (thread registered : objects.ObjectRef) (p : Nat) (report : U64),
+                        refOf thread = bound ∧ refOf registered = f.object ∧
+                          registeredAt w wc thread registered = some p ∧ report.val.testBit p ∧
+                          wc'.completion = some ⟨thread, .Success
+                            (Std.Array.make 5#usize [report, 0#u64, 0#u64, 0#u64, 0#u64]), .Six⟩) ∧
                       Stages ws ws'
                         (queuedKeys s k i begun ++ wokenKeys w wc bound.slot.toNat) 1
                   else

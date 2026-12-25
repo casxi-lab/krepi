@@ -45,11 +45,11 @@ premise of room, which counts them as two keys more.
 
 `RunKept`, `RecordsKept`, `SourcesKept` and `Frame` state what the relation does
 not show of a success: that the scheduling states of the threads whose state does
-not change stay; that an entry writes no reply record and no wait record but of a
-live thread; that the wait sets and the notifications stay; and that the tables
-stay as the last write-back left them, so that a discard of the copies restores
-them. The records `Ipc` and `Waits` are borrowed by `&`, but for `receive`, and
-the translation does not return them.
+not change stay; that an entry writes no endpoint record but of a live endpoint,
+and no reply record and no wait record but of a live thread; that the wait sets
+and the notifications stay; and that the tables stay as the last write-back left
+them, so that a discard of the copies restores them. The records `Ipc` and `Waits`
+are borrowed by `&`, but for `receive`, and the translation does not return them.
 -/
 
 @[expose] public section
@@ -328,19 +328,23 @@ each stays, among it what the threads have registered. -/
 def SourcesKept (wc wc' : waits.WaitCopies) : Prop :=
   wc'.sets = wc.sets ∧ wc'.notifications = wc.notifications
 
-/-- What the relation does not show of the reply records and of the wait records.
-At each thread slot the reply record is as it was, or it is one of the thread of
-the slot in `s`, which is live; the wait record likewise, but for its links; and
-where the kind of the wait does not change in the specification, it does not
+/-- What the relation does not show of the endpoint records, of the reply records
+and of the wait records. At each endpoint slot the record is as it was, or it is
+one of the endpoint of the slot in `s`, which is live; at each thread slot the
+reply record likewise of its thread, and the wait record too, but for its links;
+and where the kind of the wait does not change in the specification, it does not
 change in the code, which tells a wait on a notification from a sleep. The
-relation reads the record of any other thread as that of a new one: without this,
-an entry could leave one that a later thread of the slot would take for its own.
-`WaitSetsLinked`, a premise of `call`, reads the kind. -/
+relation reads the record of any other endpoint as cleared and that of any other
+thread as that of a new one: without this, an entry could leave one that a later
+object of the slot would take for its own. `WaitSetsLinked`, a premise of `call`,
+reads the kind. -/
 def RecordsKept (I I' : ipc.Ipc) (c c' : ipc.IpcCopies) (w w' : waits.Waits)
     (wc wc' : waits.WaitCopies) (s s' : State) : Prop :=
   let own := fun (i : Nat) (r : objects.ObjectRef) =>
     refOf r = s.threadRef i ∧ s.liveThread (refOf r) = true
-  ∀ i, (rawReply I' c' i = rawReply I c i ∨ own i (rawReply I' c' i).thread) ∧
+  ∀ i, (rawEndpoint I' c' i = rawEndpoint I c i ∨
+      Current s .endpoint i (refOf (rawEndpoint I' c' i).endpoint) (endpointRef s i)) ∧
+    (rawReply I' c' i = rawReply I c i ∨ own i (rawReply I' c' i).thread) ∧
     ((∃ links, (rawWait w' wc' i).wait = { (rawWait w wc i).wait with deadlines := links }) ∨
       own i (rawWait w' wc' i).wait.thread) ∧
     ((s'.waitAt i).kind = (s.waitAt i).kind →

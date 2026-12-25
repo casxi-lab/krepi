@@ -19,7 +19,9 @@ the state between them, which the specification does not name:
 - `refusals` gives the calls refused, each with its error, and the state after
   the last of them, in the order and with the bound of `State.takeCall`;
 - the tables that the entry returns stand for that state (`Written`), and are
-  those that it took when it has refused none;
+  those that it took when it has refused none. What the relation does not show of
+  them, `RecordsKept` and `RunKept` give with the copies of the call, which are
+  empty: it holds also when the copies that the entry returns are discarded;
 - with the copies and the buffer they stand for the state of the specification;
 - the buffer holds the keys of the delivery or of the block alone, exactly: it
   was empty before, and each write-back empties it. Those of a refused call are
@@ -48,7 +50,9 @@ invariants of the specification:
   the specification;
 - `QuotaRoom` of the process of the receiver for each call in the queue, only
   when the checks of the receive have passed: a process whose table is full has
-  no such room, and the receive refuses its slots (`SlotOccupied`);
+  no such room, and the receive refuses its slots (`SlotOccupied`). It is asked
+  for every call of the queue, though the receive takes only the first that it
+  does not refuse: which one that is depends on the state after each refusal;
 - `BoundsWellFormed`, without which the write of a context can fail.
 
 It takes nothing of the receiver of the endpoint, nor that the endpoint of a
@@ -131,11 +135,12 @@ In the last case, with `f` what the lookup of the endpoint gives and `rest` the
 state after the calls refused: the tables stand for `rest`, and are those of the
 call when none is refused; the saved contexts of the threads refused hold their
 errors; with the copies and the buffer the tables stand for the state of the
-specification; the reply records and the wait records are those of the call or of
-live threads (`RecordsKept`), and the wait sets and the notifications stay, in the
-tables and in the copies; there is no completion; and the keys of the buffer are exactly
-those of the block on `rest` when its queue is empty, and otherwise those of the
-delivery of its first call.
+specification; the endpoint records, the reply records and the wait records are
+those of the call or of live objects (`RecordsKept`), in the tables alone and with
+the copies; the wait sets and the notifications stay, in the tables and in the
+copies; there is no completion; and the keys of the buffer are exactly those of the
+block on `rest` when its queue is empty, and otherwise those of the delivery of its
+first call.
 
 In every case the audit counts and the slice of the scheduler stay, and the
 object table is written in place.
@@ -180,6 +185,8 @@ def Receive : Prop :=
                 let refused := (refusals s i s.threadCapacity).1
                 let rest := (refusals s i s.threadCapacity).2
                 Written I' w' T' q' l' t' rest ∧
+                  RecordsKept I I' c c w w' wc wc s rest ∧
+                  RunKept q { q' with copies := q.copies } s rest ∧
                   (refused = [] → I' = I ∧ w' = w ∧ t' = t ∧ Frame T T' q q' l l') ∧
                   ContextsAfter bounds codes s refused contexts contexts' ∧
                   (∃ B', StateRepr I' c' w' wc' q' l' t' ws' B' s' ∧

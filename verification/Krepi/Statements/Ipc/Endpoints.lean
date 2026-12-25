@@ -49,8 +49,9 @@ open Krepi.Statements.Ipc.Caps (Kept)
 namespace Krepi.Statements.Ipc
 
 /-- `init_endpoint(endpoint, thread)`: the state of `State.initEndpoint`, the
-buffer with the key of the endpoint slot and the copies of the reply records as
-they were; or its error, with the copies and the buffer unchanged.
+buffer with the key of the endpoint slot, and the record of every other endpoint
+slot and the copies of the reply records as they were; or its error, with the
+copies and the buffer unchanged.
 Feature: `krepi.kernel.ipc`. -/
 def InitEndpoint : Prop :=
   Usize64 →
@@ -63,8 +64,9 @@ def InitEndpoint : Prop :=
       TableKept t t' back ∧ c'.reply_places = c.reply_places ∧ c'.replies = c.replies ∧
         match r, result with
         | .Ok (), .ok s' =>
-          (∃ B', EndpointsRepr I c' t ws' B' s') ∧ Kept ws ws' [] ∧
-            Stages ws ws' [E endpoint.slot.val] 0
+          (∃ B', EndpointsRepr I c' t ws' B' s') ∧
+            (∀ i ≠ endpoint.slot.val, rawEndpoint I c' i = rawEndpoint I c i) ∧
+            Kept ws ws' [] ∧ Stages ws ws' [E endpoint.slot.val] 0
         | .Err e, .error y => ErrRel e y ∧ c' = c ∧ ws' = ws
         | _, _ => False ⦄
 

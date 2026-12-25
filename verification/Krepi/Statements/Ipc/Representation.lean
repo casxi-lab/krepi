@@ -42,10 +42,12 @@ and `call`, `receive` and `reply`, which take the capability tables, take
 The relation differs from those of the other components in these points:
 
 - `thread_eq` compares the badge, the words, the transfer and the links in the
-  queue of an endpoint of a queued call alone (`norm`). The code clears the
-  first three when a call is delivered or ends, where the specification leaves
-  those of a delivered call; and the specification clears the links at the end
-  of a wait, where the code keeps them.
+  queue of an endpoint of a queued call alone (`norm`). Both sides clear the
+  first three when a call is delivered and when a queued call ends, but at the
+  end of a delivered call the code alone clears them again, and the
+  specification leaves what its state holds there. So the relation states of the
+  code that a call which is not queued has none of them (`call_cleared`). The
+  specification clears the links at the end of a wait, where the code keeps them.
 - `wait_code`, `wait_record` and `party` state what the code reads and the
   specification does not show, of a thread that waits: the code makes a thread
   ready only from the state `Blocked`, while the specification reads a new and
@@ -75,8 +77,8 @@ the class and the queue of a thread, the time slices left, the reschedule flag,
 the timer, and the deadline and the class of the dispatch. Of the notifications
 and of the wait sets it reads the endpoints that a thread which waits on its wait
 set has registered; that an entry leaves the others alone is a conclusion of its
-own (`SourcesKept`), and so is that it writes no record but of a live thread
-(`RecordsKept`).
+own (`SourcesKept`), and so is that it writes no record but of a live endpoint or
+thread (`RecordsKept`).
 -/
 
 @[expose] public section
@@ -447,6 +449,10 @@ structure StateRepr (I : ipc.Ipc) (c : ipc.IpcCopies) (w : waits.Waits) (wc : wa
   /-- The code reads at every slot number the thread slot of the state there,
   as far as `norm` compares it. -/
   thread_eq : ∀ i, norm (readThread I c w wc q s i) = norm (s.threadAt i)
+  /-- The reply record of a thread whose call is not queued has no badge, no
+  words and no transfer: the delivery and the end of the call clear them. -/
+  call_cleared : ∀ i, let x := (readThread I c w wc q s i).reply
+    x.call ≠ .queued → x.badge = 0 ∧ x.words = ⟨0, 0⟩ ∧ x.transfer = none
   /-- A thread that waits, in whatever kind of wait, is `Blocked` for the
   scheduler, takes six result registers and is not paused. -/
   wait_code : ∀ i, (s.waitAt i).kind ≠ .none →

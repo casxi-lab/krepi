@@ -17,8 +17,9 @@ specification. The completion hands over the results of the thread whose wait
 ended, and is none where the specification writes no results, for a kill
 (`Completed`). The tables under the copies stay (`Frame'`), as do the
 scheduling state of a thread that does not change in the specification
-(`RunKept`), the wait sets and the notifications (`SourcesKept`), and the reply
-records and the wait records but of live threads (`RecordsKept`). The keys
+(`RunKept`), the wait sets and the notifications (`SourcesKept`), and the endpoint
+records, the reply records and the wait records but of live objects
+(`RecordsKept`). The keys
 added to the buffer are those of `endKeys`, or of `replyKeys`. `Ended` states
 this of the three entries that do not take the capability tables.
 
