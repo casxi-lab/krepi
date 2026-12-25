@@ -1291,6 +1291,14 @@
       "contract": "docs/domains/ipc-waits/ipc/contract.md"
     },
     {
+      "item": "kernel/src/ipc_rig.rs#block",
+      "kind": "code",
+      "verified_state": null,
+      "carrier": "The proof of object lifetimes, waits and sequential composition",
+      "stage": "0.2",
+      "contract": "docs/domains/ipc-waits/ipc/contract.md"
+    },
+    {
       "item": "kernel/src/ipc_rig.rs#bounds",
       "kind": "code",
       "verified_state": null,
@@ -1323,7 +1331,31 @@
       "contract": "docs/domains/ipc-waits/ipc/contract.md"
     },
     {
+      "item": "kernel/src/ipc_rig.rs#create_notification",
+      "kind": "code",
+      "verified_state": null,
+      "carrier": "The proof of object lifetimes, waits and sequential composition",
+      "stage": "0.2",
+      "contract": "docs/domains/ipc-waits/ipc/contract.md"
+    },
+    {
+      "item": "kernel/src/ipc_rig.rs#expire",
+      "kind": "code",
+      "verified_state": null,
+      "carrier": "The proof of object lifetimes, waits and sequential composition",
+      "stage": "0.2",
+      "contract": "docs/domains/ipc-waits/ipc/contract.md"
+    },
+    {
       "item": "kernel/src/ipc_rig.rs#finish",
+      "kind": "code",
+      "verified_state": null,
+      "carrier": "The proof of object lifetimes, waits and sequential composition",
+      "stage": "0.2",
+      "contract": "docs/domains/ipc-waits/ipc/contract.md"
+    },
+    {
+      "item": "kernel/src/ipc_rig.rs#grant",
       "kind": "code",
       "verified_state": null,
       "carrier": "The proof of object lifetimes, waits and sequential composition",
@@ -1372,6 +1404,38 @@
     },
     {
       "item": "kernel/src/ipc_rig.rs#reply",
+      "kind": "code",
+      "verified_state": null,
+      "carrier": "The proof of object lifetimes, waits and sequential composition",
+      "stage": "0.2",
+      "contract": "docs/domains/ipc-waits/ipc/contract.md"
+    },
+    {
+      "item": "kernel/src/ipc_rig.rs#signal",
+      "kind": "code",
+      "verified_state": null,
+      "carrier": "The proof of object lifetimes, waits and sequential composition",
+      "stage": "0.2",
+      "contract": "docs/domains/ipc-waits/ipc/contract.md"
+    },
+    {
+      "item": "kernel/src/ipc_rig.rs#wait",
+      "kind": "code",
+      "verified_state": null,
+      "carrier": "The proof of object lifetimes, waits and sequential composition",
+      "stage": "0.2",
+      "contract": "docs/domains/ipc-waits/ipc/contract.md"
+    },
+    {
+      "item": "kernel/src/ipc_rig.rs#wait_set",
+      "kind": "code",
+      "verified_state": null,
+      "carrier": "The proof of object lifetimes, waits and sequential composition",
+      "stage": "0.2",
+      "contract": "docs/domains/ipc-waits/ipc/contract.md"
+    },
+    {
+      "item": "kernel/src/ipc_rig.rs#wake",
       "kind": "code",
       "verified_state": null,
       "carrier": "The proof of object lifetimes, waits and sequential composition",

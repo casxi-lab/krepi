@@ -266,7 +266,8 @@ pub(crate) struct Party {
 }
 
 /// The target of a signal.
-// Given by the composers of `signal`, which are planned.
+// Only tests give a `Reference`: the composers of the signals of the kernel
+// are planned.
 #[allow(dead_code)]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum SignalTarget {
@@ -615,8 +616,6 @@ const _: () = <WaitCopies as AmbiguousIfClone<_>>::CHECK;
 /// waiter. It stages the slot of the notification and the items of the end of
 /// the wait, at most 11: for a wait set the slot is a neighbour of its first
 /// waiter.
-// Called by the modules dispatch and lifecycle, which are planned.
-#[allow(dead_code)]
 pub(crate) fn signal(
     waits: &Waits,
     copies: &mut WaitCopies,
@@ -687,8 +686,6 @@ fn signalled(
 /// table. It stages the slot of the notification for the word that it takes,
 /// and for a block at most 6 items: the slots of the caller and of the
 /// notification, the last thread of each queue and the neighbours in the table.
-// Called by the module dispatch, which is planned.
-#[allow(dead_code)]
 pub(crate) fn wait(
     waits: &Waits,
     copies: &mut WaitCopies,
@@ -777,8 +774,6 @@ impl Source {
 /// kind, for an endpoint with RECEIVE. So a capability of any other kind fails
 /// with `WrongType`, and the first lookup gives every other error of its slot.
 /// It writes nothing.
-// Called by the module dispatch, which is planned.
-#[allow(dead_code)]
 pub(crate) fn check_source(
     tables: &Tables,
     table: &mut ObjectTable<'_>,
@@ -805,8 +800,6 @@ pub(crate) fn check_source(
 /// the object (`DuplicateSource`); the position is free (`PositionOccupied`).
 /// The registration is in no queue until the thread waits. It stages the slot
 /// of the caller.
-// Called by the module dispatch, which is planned.
-#[allow(dead_code)]
 pub(crate) fn wait_set_add(
     waits: &Waits,
     copies: &mut WaitCopies,
@@ -896,8 +889,6 @@ fn live_endpoint(table: &mut ObjectTable<'_>, endpoint: Option<ObjectRef>) -> Op
 /// the deadline table. It stages the slot of the caller for a removed position,
 /// and for a block at most 11 items: that slot, the slot and the last waiter of
 /// each notification, and the neighbours in the table.
-// Called by the module dispatch, which is planned.
-#[allow(dead_code)]
 pub(crate) fn wait_set_wait(
     waits: &Waits,
     copies: &mut WaitCopies,
@@ -1173,8 +1164,6 @@ pub(crate) fn complete(
 /// empty table. It writes nothing. Before the operation of a transition the
 /// composer settles it while its deadline has passed; the deadline of the
 /// first one that remains is the external deadline of the scheduler.
-// Called by the module dispatch, which is planned.
-#[allow(dead_code)]
 pub(crate) fn first_deadline(waits: &Waits, copies: &WaitCopies) -> Option<Expiry> {
     let (first, _) = copies::ends(waits, copies);
     match first {

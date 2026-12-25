@@ -195,8 +195,8 @@ its reply at EL1, through the test composition `ipc_rig`.
 - The register form of the operations in `src/abi/ipc.rs` and the prototype's
   operation numbers and statuses: the ABI inventory is to give those of krepi.
 - The composition of the prototype's IPC with its waits, transfers and budgets
-  outside the paths above: its tests are vectors of the
-  [waits](../domains/ipc-waits/waits/contract.md#legacy-test-vectors) and
+  outside the paths above: its tests are vectors of the waits contract, which
+  the host tests of the module replay ([waits](waits.md#tests-carried-over)),
+  and of the
   [budget-ledger](../domains/scheduling/budget-ledger/contract.md#legacy-test-vectors)
-  contracts, whose parts on this component the host tests of the module are to
-  replay as well.
+  contract, whose parts on this component they are to replay as well.

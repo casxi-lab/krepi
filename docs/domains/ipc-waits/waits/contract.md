@@ -1047,11 +1047,12 @@ here.
 
 ## Testing obligations
 
-- The host tests of the module `waits` are to replay every vector of the
-  vector file that [Legacy test vectors](#legacy-test-vectors) names, with
-  its expected output, and write their results for the comparison with the
-  specification
-  ([host results](../../../formal-verification.md#host-results)). They drive
+- The host tests of the module `ipc` replay every vector of the vector file
+  that [Legacy test vectors](#legacy-test-vectors) names, with its expected
+  output, and write their results for the comparison with the specification
+  ([host results](../../../formal-verification.md#host-results)). They are
+  in that module since many vectors need the IPC component or the scheduler,
+  to which the module `waits` does not refer. They drive
   the entries of the IPC component, which compose those of this page, where
   a row names them, and an expiry, a kill, a release and a step of a
   revocation through the entries of both components in the order in which
@@ -1059,8 +1060,8 @@ here.
   `objects-8`, for its case of a wait, `objects-9` and `objects-12` of the
   [objects contract](../../objects-capabilities/objects/contract.md#legacy-test-vectors),
   whose rules are on this page. The parts of a row that belong to the
-  dispatch, scheduler, address-space or lifecycle components are replayed by
-  the tests of those components.
+  dispatch, scheduler, address-space or lifecycle components are for the
+  tests of those components to replay.
 - Time: every test passes its times; no test reads a counter, depends on
   the speed of the host or uses a fixed instruction count
   ([determinism and time](../../../conventions/testing.md#determinism-and-time)).
@@ -1167,8 +1168,11 @@ lent by the first composer of a write entry
 The vectors are host tests of the prototype tree at
 `prototype@ec8305c618a8f4e84e0707fa56beac5673f4675e`, 93 in all. Their
 expected outputs are those that the test bodies assert, written in the
-rules of this page. The vector file is the one that the block below names;
-the replay is named once the host tests write their results.
+rules of this page. The vector file is the one that the block below
+names. It names no replay yet: the host tests write their results, and CI
+does not compare them with the answers of the
+[specification](specification.md)
+([test vectors](../../../formal-verification.md#test-vectors)).
 
 ```vectors
 vectors = "verification/vectors/ipc-waits/waits.vectors"
@@ -1567,7 +1571,7 @@ These vectors are frozen on other pages and replayed here, and the count of
 | `objects-8` | The [objects contract](../../objects-capabilities/objects/contract.md#legacy-test-vectors), `src/objects/tests.rs` | 159 | `a_receipt_from_another_pool_cannot_name_a_matching_slot` | Its case of a wait only: `complete` with the reference of a thread of another table, whose pool numbers differ, is `err=WrongPool` of `ObjectTable::resolve`, and no wait becomes pending or ends | `complete` |
 | `objects-9` | The objects contract, `src/objects/tests.rs` | 257 | `all_wait_completion_orders_have_exactly_one_winner` | For each of a signal, the expiry, the kill and the release of N as the first completion of T's wait: the first ends the wait and writes its outcome; each later completion of that generation has no effect and no error, where the prototype answered `AlreadyCompleted`; a completion of an earlier generation has none either, its `StaleWait`; the blocked T begins no second wait, its `WaitInProgress`; there is no take of the result | `complete`, `cancel`, `drain`, `signal` |
 | `objects-12` | The objects contract, `src/objects/tests.rs` | 396 | `wait_generation_exhaustion_does_not_reset_to_an_old_ticket` | A thread whose next wait generation is $2^{64} - 1$: its wait blocks with that generation and completes; a further wait that would block is `err=GenerationExhausted`, and the thread stays as it was, with no pending wait | `wait`, `sleep`, `wait_set_wait`, `begin` |
-| `cx-27` | The [context contract](../../boot-platform/context/contract.md#legacy-test-vectors), `src/execution/tests/returns.rs` | 204 | `ready_metadata_does_not_bypass_an_unconsumed_owned_wait` | No case: a completed wait that its thread has not consumed does not exist, since the completion writes the result into the saved context and makes the thread ready in one transaction, so a ready thread has no pending result, and only the completer writes the saved context of a blocked thread | None |
+| `cx-27` | The [context contract](../../boot-platform/context/contract.md#legacy-test-vectors), `src/execution/tests/returns.rs` | 204 | `ready_metadata_does_not_bypass_an_unconsumed_owned_wait` | No case: a completed wait that its thread has not consumed does not exist, since the completion writes the result into the saved context and makes the thread ready, or pauses it, in one transaction, so a ready thread has no pending result, and only the completer writes the saved context of a blocked thread | None |
 
 ## References
 

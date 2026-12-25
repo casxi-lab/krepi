@@ -281,7 +281,7 @@ fn a_wait_on_a_wait_set_reports_ready_and_removed_sources_together() {
         let left = [None, sources[1], sources[2], None];
         assert_eq!(bench.registrations(thread), unlinked(left));
 
-        assert_eq!(bench.signal(c.0, 1 << 32), NOTHING);
+        assert_eq!(bench.signal(c.0, 1 << 63), NOTHING);
         let again = |bench: &mut Bench<'_>| bench.wait_on_set(thread, 0, NOT_CALLED, 5);
         for _ in 0..2 {
             assert_eq!(again(&mut bench), at_once(report(0b0110, 0)));
