@@ -101,7 +101,8 @@ destroyed queues nothing.
   [Calls and receives](contract.md#calls-and-receives).
 - **Specification.** [IPC-R01](specification.md#ipc-r01) of the
   specification.
-- **Proof path.** The target `ipc`, registered as planned
+- **Proof path.** The formal target `ipc`, whose obligations hold the
+  refinement theorem of each of these entry points
   ([proof path](proof.md#ipc)); that the binding holds back no reclamation
   and that the endpoint is not served once the process of its bound thread
   has ended are those of the objects and lifecycle components
@@ -135,7 +136,8 @@ the same results.
   [Endpoint queues](contract.md#endpoint-queues).
 - **Specification.** [IPC-R02](specification.md#ipc-r02) of the
   specification.
-- **Proof path.** The target `ipc`, registered as planned
+- **Proof path.** The formal target `ipc`, whose obligations hold the
+  refinement theorem of each of these entry points
   ([proof path](proof.md#ipc)).
 - **Evidence.** The frozen vectors `ipc-admission-1`, `ipc-admission-2`,
   `ipc-admission-3`, `ipc-lifetime-4`, `abi-ipc-lifecycle-1`,
@@ -165,9 +167,10 @@ form no cycle.
   and [Determinism](contract.md#determinism).
 - **Specification.** [IPC-R03](specification.md#ipc-r03) of the
   specification.
-- **Proof path.** The target `ipc`, registered as planned
-  ([proof path](proof.md#ipc)); that an expired wait is settled before the
-  walk is the order of the composer ([not proved](proof.md#not-proved)).
+- **Proof path.** The formal target `ipc`, whose obligations hold the
+  refinement theorem of `ipc::call` ([proof path](proof.md#ipc)); that an
+  expired wait is settled before the walk is the order of the composer
+  ([not proved](proof.md#not-proved)).
 - **Evidence.** The frozen vectors `ipc-admission-4`, `ipc-admission-5`,
   `ipc-ordering-7` and `abi-ipc-authority-6` as host tests, and the host
   tests of calls to oneself and cycles of the
@@ -195,7 +198,8 @@ an old reply capability never completes a later call of the same caller.
 - **Contract.** [Replies](contract.md#replies).
 - **Specification.** [IPC-R04](specification.md#ipc-r04) of the
   specification.
-- **Proof path.** The target `ipc`, registered as planned
+- **Proof path.** The formal target `ipc`, whose obligations hold the
+  refinement theorem of each of these entry points
   ([proof path](proof.md#ipc)).
 - **Evidence.** The frozen vectors `ipc-admission-6`, `ipc-ordering-2`,
   `ipc-ordering-3`, `ipc-ordering-5`, `abi-ipc-lifecycle-2`,
@@ -219,7 +223,8 @@ capability and its words unchanged.
 - **Contract.** [Badges and sender identity](contract.md#badges-and-sender-identity).
 - **Specification.** [IPC-R05](specification.md#ipc-r05) of the
   specification.
-- **Proof path.** The target `ipc`, registered as planned
+- **Proof path.** The formal target `ipc`, whose obligations hold the
+  refinement theorem of each of these entry points
   ([proof path](proof.md#ipc)).
 - **Evidence.** The frozen vectors `ipc-admission-1`, `ipc-admission-2` and
   `abi-ipc-lifecycle-1` as host tests, and the host tests of badges of the
@@ -247,7 +252,8 @@ receive.
 - **Contract.** [Capability transfer](contract.md#capability-transfer).
 - **Specification.** [IPC-R06](specification.md#ipc-r06) of the
   specification.
-- **Proof path.** The target `ipc`, registered as planned
+- **Proof path.** The formal target `ipc`, whose obligations hold the
+  refinement theorem of each of these entry points
   ([proof path](proof.md#ipc)).
 - **Evidence.** The host tests of transfer of the
   [contract](contract.md#testing-obligations), and the frozen vectors of
@@ -280,7 +286,8 @@ a ninth nested delivery is refused with `LoanDepth`.
   [Settlement of a call](contract.md#settlement-of-a-call).
 - **Specification.** [IPC-R07](specification.md#ipc-r07) of the
   specification.
-- **Proof path.** The target `ipc`, registered as planned
+- **Proof path.** The formal target `ipc`, whose obligations hold the
+  refinement theorem of each of these entry points
   ([proof path](proof.md#ipc)).
 - **Evidence.** The frozen vectors `ipc-admission-3`, `ipc-lifetime-2` and
   `abi-ipc-lifecycle-3` as host tests, the host tests of lending of the
@@ -311,7 +318,8 @@ a kill and a drain at the time of the deadline of the call each leave
   [Determinism](contract.md#determinism).
 - **Specification.** [IPC-R08](specification.md#ipc-r08) of the
   specification.
-- **Proof path.** The target `ipc`, registered as planned
+- **Proof path.** The formal target `ipc`, whose obligations hold the
+  refinement theorem of each of these entry points
   ([proof path](proof.md#ipc)); the settlement of an expiry first and the
   order of the events of one transition are the composer's
   ([not proved](proof.md#not-proved)).
@@ -342,7 +350,8 @@ the steps of the destruction, also with calls made between the steps.
 - **Contract.** [Release and peer closure](contract.md#release-and-peer-closure).
 - **Specification.** [IPC-R09](specification.md#ipc-r09) of the
   specification.
-- **Proof path.** The target `ipc`, registered as planned
+- **Proof path.** The formal target `ipc`, whose obligations hold the
+  refinement theorem of each of these entry points
   ([proof path](proof.md#ipc)); the release of an endpoint and the steps
   of the destruction of a process are those of the composing components
   ([not proved](proof.md#not-proved)).
@@ -370,9 +379,10 @@ the capability.
 - **Contract.** [Settlement of a call](contract.md#settlement-of-a-call).
 - **Specification.** [IPC-R10](specification.md#ipc-r10) of the
   specification.
-- **Proof path.** The target `ipc`, registered as planned
-  ([proof path](proof.md#ipc)); the end of the pause at the removal of the
-  capability is the composition of the waits and capabilities components
+- **Proof path.** The formal target `ipc`, whose obligations hold the
+  refinement theorem of `ipc::settle` ([proof path](proof.md#ipc)); the end
+  of the pause at the removal of the capability is the composition of the
+  waits and capabilities components
   ([not proved](proof.md#not-proved)).
 - **Evidence.** The frozen vector `abi-ipc-authority-7` as a host test, and
   the host tests of transfer and of outcomes of the
@@ -396,8 +406,11 @@ every field compared before and after unchanged.
   [Check and execute](contract.md#check-and-execute).
 - **Specification.** [IPC-R11](specification.md#ipc-r11) of the
   specification.
-- **Proof path.** The target `ipc`, registered as planned
-  ([proof path](proof.md#ipc)).
+- **Proof path.** The formal target `ipc`, whose obligations hold the
+  refinement theorem of each of these entry points
+  ([proof path](proof.md#ipc)); that no entry fails after a write rests on
+  the premises of the theorems
+  ([errors after a write](proof.md#errors-after-a-write)).
 - **Evidence.** The frozen vectors `ipc-admission-4` to `ipc-admission-7`,
   `ipc-closure-3`, `abi-ipc-authority-1` to `abi-ipc-authority-3`,
   `abi-ipc-authority-6` and `abi-ipc-validation-5` as host tests, and the

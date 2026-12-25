@@ -23,7 +23,7 @@ threads to the modules `creation` and `lifecycle` (planned), which compose
 the entries of this page. The observable behaviour that these rules serve,
 with its evidence, is in the [requirements](requirements.md). The
 [specification](specification.md) states these rules in Lean, and the
-[proof path](proof.md) plans the proof of the code against it.
+[proof path](proof.md) gives the proof of the code against it.
 
 ## Terms
 
@@ -1312,11 +1312,10 @@ kernel classify them; no lock order is stated here.
 
 The module `ipc` has no `unsafe` code, no assembly and no MMIO, and its
 entries are those that the [specification](specification.md) of the
-component covers and the planned target `ipc` of its
-[proof path](proof.md) is to prove, so they have no rows of their own: the
-rows of the two paths of the module cover them and the functions that they
-reach until the refinement proof of the target proves them. The functions
-that no entry reaches have rows of their own, carried by the composition:
+component covers. The target `ipc` of its [proof path](proof.md) proves
+them and lists the functions that it proves and reaches, so no row covers
+them. The functions that no entry reaches have rows, carried by the
+composition:
 `IpcCopies::finish`, with which a composer ends its write set, the function
 `discard` of `transaction.rs`, which only `finish` calls, and the two
 constructors. The rows of the test composition, the functions of `ipc_rig`,
@@ -1328,8 +1327,6 @@ composition, by release 0.2.
 
 | Obligation | Kind | Verified state | Carrier | Stage |
 | --- | --- | --- | --- | --- |
-| `kernel/src/ipc.rs` | `code` | - | The refinement proof of the target ipc | `0.1` |
-| `kernel/src/ipc` | `code` | - | The refinement proof of the target ipc | `0.1` |
 | `kernel/src/ipc/copies.rs#Ipc::new` | `code` | - | The proof of object lifetimes, waits and sequential composition | `0.2` |
 | `kernel/src/ipc/copies.rs#IpcCopies::new` | `code` | - | The proof of object lifetimes, waits and sequential composition | `0.2` |
 | `kernel/src/ipc/transaction.rs#IpcCopies::finish` | `code` | - | The proof of object lifetimes, waits and sequential composition | `0.2` |
@@ -1361,13 +1358,14 @@ The vectors are host tests of the prototype tree at
 `prototype@ec8305c618a8f4e84e0707fa56beac5673f4675e`, 48 in all. Their
 expected outputs are those that the test bodies assert, written in the
 rules of this page. The vector file is the one that the block below
-names. It names no replay yet: the host tests write their results, but the
-comparison with the answers of the [specification](specification.md) would
-leave its job in CI too close to the time limit
+names. The replay module answers each line from the
+[specification](specification.md), and its answers are compared with the
+results that the host tests write
 ([test vectors](../../../formal-verification.md#test-vectors)).
 
 ```vectors
 vectors = "verification/vectors/ipc-waits/ipc.vectors"
+replay = "Krepi.SpecTests.Ipc.Replay"
 ```
 
 | File | Vectors |

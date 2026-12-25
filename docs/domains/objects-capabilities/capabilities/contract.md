@@ -1077,16 +1077,15 @@ functions that it proves and reaches, so no row covers them.
 row, and so have the two functions of `reads.rs` that only it reaches: the
 [specification of the waits component](../../ipc-waits/waits/specification.md#release)
 states its rule, and the refinement proof of the target `waits` carries the
-three. `Tables::write_counts` and `Tables::drop_counts`, which the composers
-call with the commit and the discard of their buffers and which no entry
-reaches, have rows of their own, and so does the function `write` of
-`counts.rs` that only `write_counts` reaches. The three checks of a
-reservation made apart ([Extractability](#extractability)), with the
-functions of `lookup.rs` and `placing.rs` that only they reach, have rows as
-well. The refinement proof of the target `ipc`, whose entries reach the
-three checks and, with the write-back that `ipc::receive` makes itself,
-`write_counts`, carries these rows but that of `drop_counts`. The rows of
-the test composition, the functions of `capabilities_rig`, are removed with that
+three. The target [`ipc`](../../ipc-waits/ipc/proof.md#cluster-and-budget)
+proves and lists those that its entries reach and no root of this one does,
+so no row covers these either: the three checks of a reservation made apart
+([Extractability](#extractability)), with the functions of `lookup.rs` and
+`placing.rs` that only they reach, and `Tables::write_counts`, with the
+function `write` of `counts.rs`, by the write-back that `ipc::receive` makes
+itself. `Tables::drop_counts`, which the composers call with the discard of
+their buffers and which no entry reaches, has a row. The rows of the test
+composition, the functions of `capabilities_rig`, are removed with that
 module; it has no `unsafe` code, no assembly and no MMIO either. An entry
 that a later contract adds to the capability tables beyond the entries of
 this page is an open obligation of the contract that adds it, carried by
@@ -1136,15 +1135,7 @@ page:
 
 | Obligation | Kind | Verified state | Carrier | Stage |
 | --- | --- | --- | --- | --- |
-| `kernel/src/capabilities.rs#Tables::write_counts` | `code` | - | The refinement proof of the target ipc | `0.1` |
 | `kernel/src/capabilities.rs#Tables::drop_counts` | `code` | - | The proof of object lifetimes, waits and sequential composition | `0.2` |
-| `kernel/src/capabilities/counts.rs#write` | `code` | - | The refinement proof of the target ipc | `0.1` |
-| `kernel/src/capabilities.rs#Tables::check_source` | `code` | - | The refinement proof of the target ipc | `0.1` |
-| `kernel/src/capabilities.rs#Tables::check_depth` | `code` | - | The refinement proof of the target ipc | `0.1` |
-| `kernel/src/capabilities.rs#Tables::check_slot` | `code` | - | The refinement proof of the target ipc | `0.1` |
-| `kernel/src/capabilities/lookup.rs#check_source` | `code` | - | The refinement proof of the target ipc | `0.1` |
-| `kernel/src/capabilities/placing.rs#check_depth` | `code` | - | The refinement proof of the target ipc | `0.1` |
-| `kernel/src/capabilities/placing.rs#check_slot` | `code` | - | The refinement proof of the target ipc | `0.1` |
 | `kernel/src/capabilities_rig.rs#root` | `code` | - | The proof of object lifetimes, waits and sequential composition | `0.2` |
 | `kernel/src/capabilities_rig.rs#lookup` | `code` | - | The proof of object lifetimes, waits and sequential composition | `0.2` |
 | `kernel/src/capabilities_rig.rs#derive` | `code` | - | The proof of object lifetimes, waits and sequential composition | `0.2` |

@@ -28,8 +28,8 @@ and import Lean core, the capabilities specification up to its `Transfer`
 module, the composed layer of the budget-ledger specification, the object
 table of the objects specification below both, and the earlier modules of
 the component alone ([Dependencies](#dependencies)). The
-[proof path](proof.md) plans the proof of the code against this
-specification, as the planned target `ipc`.
+[proof path](proof.md) gives the proof of the code against this
+specification, the formal target `ipc`.
 
 This page describes the modules of the state machine: the errors, the
 outcomes, the message and the results; the endpoint fields, the reply
@@ -654,10 +654,11 @@ thread capacity plus one steps, follow from these with `State.Acyclic` and
 the preservation statements; a call made between the
 steps of a drain adds no wait, since the composer passes the endpoint of an
 owner in its destruction as not served and the call ends at once with
-`PeerClosed`. In the code, that a failing function writes
-nothing is the part of the refinement theorems of the target `ipc` that a
-failure returns nothing else and writes nothing
-([obligations](proof.md#ipc)).
+`PeerClosed`. In the code, the refinement theorems of the target `ipc`
+state that a write entry which fails returns nothing else and writes
+nothing ([obligations](proof.md#ipc)), under premises that exclude the
+errors of its write phase
+([errors after a write](proof.md#errors-after-a-write)).
 
 ### Specification tests
 
@@ -905,10 +906,8 @@ file name the source of each vector, its number of cases and the part
 that a vector replayed in part leaves out. The replay module checks one
 case of each of the 41 replayed vectors in a guard, and the whole file is
 replayed through the same `replay` by the driver of
-`cargo xtask formal vectors`. The contract names no `replay` yet, so CI does
-not compare the answers with the results that the host tests write
-([host results](../../../formal-verification.md#host-results)): the
-comparison would leave its job too close to the time limit.
+`cargo xtask formal vectors`, which compares each output with that of the
+host tests ([host results](../../../formal-verification.md#host-results)).
 
 ## Contract correspondence
 

@@ -143,8 +143,8 @@ platform alone.
 | The 92 words of each entry stand for an entry of the specification (`EntryRepr`): each word holds the numbers of its fields in their places, the bits that a field leaves unused are 0, and the unused references of the path, none, come last | `Tables::new`, which writes every entry of the storage that `ObjectTable::new` then takes, which is [not proved](#not-proved) to leave it as it is; with guards 1 to 3 and the [test of the sources](#compile-time-guards), every entry of the object table is one that `Tables::new` or the entries of the module wrote | Each write entry, whose theorem gives the relation for the copies that it leaves in the buffer; the write-back of the copies to the object table and their discard are [not proved](#not-proved) | Every entry but `Tables::new`. A write entry reads the copy that the buffer holds under the key of the entry, and the words of the object table where it holds none (`StateRepr`); `lookup` and `count` take the object table alone, as the last write-back left it (`Stored`) |
 | The object slots, the quota records and the counts of capabilities stand for those of the state | `ObjectTable::new`, whose counts of capabilities are 0, and `Tables::new`, without a changed count, on the starting state | Each write entry, as above; the write-back and the discard of a write set are [not proved](#not-proved) | Every entry but `Tables::new`. A write entry reads a slot and a record through the copies of the buffer, and a count from the changed counts of `Tables` where they hold one (`StateRepr`); `lookup` and `count` read the object table alone (`Stored`) |
 | The buffer that a write entry receives stands for one of the objects specification (`WriteSetRepr`) and is well-formed over the object table (`WriteSet.WellFormed`): at most $W$ = `WRITE_SET_CAPACITY` = 64 keys, no two the same, each with a copy of its kind | The empty buffer of the [objects](../objects/proof.md#premises) component | `stage`, `occupy`, `release`, `commit` and `discard` of that component; each write entry of this one, whose theorem gives it for the buffer that it leaves | The nine write entries, through `StateRepr`: they read and replace the first copy of a key, while the write-back writes every copy in its order |
-| The changed counts in `Tables` keep their shape (`ChangesShaped`): at most `WRITE_SET_CAPACITY` of them, each of another object slot, whose key the buffer holds | `Tables::new`, with none; guard 1, so no other module changes them | Each write entry; `Tables::write_counts` and `Tables::drop_counts`, which the composers call with the commit and the discard of their buffers and which leave none, neither with a theorem yet ([unclosed dependencies](#unclosed-dependencies)); the composers also release a slot whose count changed in the same write set only when the changed count is 0 ([capability counts](contract.md#capability-counts)) | The nine write entries, through `StateRepr`: the count of a slot whose key the buffer holds then always finds a place among them. That there are none between two write sets is no premise: each theorem holds for a write set in progress |
-| The write-set buffer has room for the call (`Room`): the keys that it holds, and those of the write set of the call that it does not hold, each once, are at most $W$. A process slot and its quota record have one key, and a call with nothing to change needs that of the process slot of its table | The composers, which keep the parts of other components within the 27 items that remain of $W$ beside the largest write set of 37 ([Check and execute](contract.md#check-and-execute)). No registered statement gives this premise yet: the host tests of the contract bound the write sets. For the calls that the entries of `ipc` make, the target `ipc` is to give it from the [premise on its own buffer](../../ipc-waits/ipc/proof.md#premises); for the other composers, whose own rows the proof of object lifetimes, waits and sequential composition carries by release 0.2, that proof is to give it | - | The nine write entries, whose `stage` then never gives `WriteSetFull`. A call that a check refuses stages one key, that of the process slot of its table. The premise asks no more of it where the specification gives a refused call no write set, as for `commit`, `revoke` and `teardown_step`, and for `derive`, `copy` and `reserve` when the checks of the source with GRANT alone refuse it; for the other refused calls, as one whose source lacks another requested right and every one of `install`, it asks for the room of the write set that the specification names |
+| The changed counts in `Tables` keep their shape (`ChangesShaped`): at most `WRITE_SET_CAPACITY` of them, each of another object slot, whose key the buffer holds | `Tables::new`, with none; guard 1, so no other module changes them | Each write entry; `Tables::write_counts` and `Tables::drop_counts`, which the composers call with the commit and the discard of their buffers and which leave none: that `write_counts` does is a theorem of the target [`ipc`](../../ipc-waits/ipc/proof.md#cluster-and-budget), and `drop_counts` has none ([unclosed dependencies](#unclosed-dependencies)); the composers also release a slot whose count changed in the same write set only when the changed count is 0 ([capability counts](contract.md#capability-counts)) | The nine write entries, through `StateRepr`: the count of a slot whose key the buffer holds then always finds a place among them. That there are none between two write sets is no premise: each theorem holds for a write set in progress |
+| The write-set buffer has room for the call (`Room`): the keys that it holds, and those of the write set of the call that it does not hold, each once, are at most $W$. A process slot and its quota record have one key, and a call with nothing to change needs that of the process slot of its table | The composers, which keep the parts of other components within the 27 items that remain of $W$ beside the largest write set of 37 ([Check and execute](contract.md#check-and-execute)). No registered statement gives this premise yet: the host tests of the contract bound the write sets. For the calls that the entries of `ipc` make, the proofs of the target `ipc` give it from the [premise on its own buffer](../../ipc-waits/ipc/proof.md#premises); for the other composers, whose own rows the proof of object lifetimes, waits and sequential composition carries by release 0.2, that proof is to give it | - | The nine write entries, whose `stage` then never gives `WriteSetFull`. A call that a check refuses stages one key, that of the process slot of its table. The premise asks no more of it where the specification gives a refused call no write set, as for `commit`, `revoke` and `teardown_step`, and for `derive`, `copy` and `reserve` when the checks of the source with GRANT alone refuse it; for the other refused calls, as one whose source lacks another requested right and every one of `install`, it asks for the room of the write set that the specification names |
 | The object table of the state, with the copies of the buffer in it, keeps `ObjectTable.WellFormed` of the objects specification | `ObjectTable::new` (`NewWellFormed` of that component); on every state between two operations, the reachable states of its composed layer (`ReachableWellFormed`), to whose steps the transactions of this component project (`ReachableProjects`) | `stage`, `occupy` and `release` on the copies, and `commit` of copies that fit (`StageFits`, `OccupyFits`, `ReleaseFits`, `CommitWellFormed`). An operation that calls several entries in one write set, as `ipc` calls `commit` after `reserve`, calls `commit` on a state in the middle of the operation, of which no registered statement gives it yet; the proof of object lifetimes, waits and sequential composition carries that, by release 0.2 | The five entries that delete: `close`, `abort`, `commit`, `revoke` and `teardown_step`. Every deletion calls `ObjectTable::release`, and one that releases no object passes a reference of the pool number 0, which names no object because the first pool number is not 0. `close`, `abort` and `teardown_step` also release an object, and the counts of its pool, which tally its slots, then leave room for one more free slot. In the `objects` target the theorems of `ObjectTable::occupy`, `ObjectTable::release` and `WriteSet::commit` take the same premise, as `WriteSet.Fits`; none there takes a well-formed table without the copies of a buffer |
 | The tables keep `State.WellFormed`: at most $2^{16}$ slots in a table, one table of `capability_slots` entries for each process slot, one count for each slot of each pool, and every entry shaped | The state after `ObjectTable::new`, which checks the capacities, and `Tables::new` (`NewWellFormed`, `InitWellFormed`); on every reachable state of the composed layer (`ReachableWellFormed`); with guards 1 to 3 and the [test of the sources](#compile-time-guards), every entry of the object table is one that `Tables::new` or the entries of the module wrote | Each write entry (`InstallWellFormed` to `TeardownStepWellFormed`) | The nine write entries: a slot number then fits the 16 bits of an entry reference, a filled entry has a generation other than 0, by which the code tells a reference from none, and the next generation of a deletion fits 48 bits. `lookup` and `count` do not take it |
 | The tables keep the functional invariants, together `State.Holds`: the epochs, the references to objects, the references to entries, the links, the children, the paths, attenuation, the counts, the usage of capability slots, the marks and the moves | The state after `ObjectTable::new` and `Tables::new` (`Init<Invariant>`); on every reachable state of the composed layer (`ReachableHolds`) | Each write entry (`<Entry><Invariant>`) | `revoke` and `teardown_step`, all of them together: they choose every entry that the call deletes, with its nearest live ancestor, on the state before the call, while the specification chooses each on the state that the deletion before it left, and the two agree when every state between two deletions keeps the invariants. The other write entries take these alone: `install`, `derive`, `copy` and `reserve` the counts (`State.Counted`), so that a count is at most the entries of all tables and one more fits 64 bits; `derive`, `copy` and `reserve` the epochs (`State.EpochsMatch`), so that no entry of an earlier process in the target slot is one that the source names; `close`, `commit` and `abort` the links (`State.LinksMatch`), so that the first and the last child of the deleted entry are both none or both live, and the usage of capability slots (`State.UsageCovers`), so that the credit of the slot does not fail; and `commit` also the paths (`State.PathsMatch`), since it takes the nearest live ancestor of the source from the path of the reservation, and the counts and attenuation (`State.Attenuated`), by which the received capability still counts for the object and the deletion of the source releases nothing. `commit` checks the `moving` of the source itself and takes no invariant of the moves (`State.MovesMatch`). `lookup` and `count` take none |
@@ -265,8 +265,8 @@ objects. None of these premises restates a theorem of that target about a
 function that this one leaves unproved: the target cuts no function, so it
 has no premise of another target to register
 ([premises](../../../formal-verification.md#premises)). The target of the
-IPC component is to prove again the functions of this module that its
-entries reach
+IPC component proves again the functions of this module that its entries
+reach
 ([cluster and budget](../../ipc-waits/ipc/proof.md#cluster-and-budget)). A
 Lean module can import the generated definitions of this target and of the
 `objects` target, but not two declarations of one external item
@@ -382,8 +382,9 @@ page, rows `kernel/src/dispatch.rs#entry` of the
 and `kernel/src/lifecycle.rs#destroy_step` of the
 [lifecycle contract](../lifecycle/contract.md#open-obligations).
 
-Twelve functions of the module are rows of the contract as well, since no
-root reaches them:
+No root reaches twelve functions of the module. Eight of them the target
+[`ipc`](../../ipc-waits/ipc/proof.md#cluster-and-budget) proves, whose
+entries reach them, so no row of the contract covers them:
 
 - `Tables::write_counts`, which the composers call right after the commit
   of their buffer, and the function `write` of `counts.rs`, which only it
@@ -391,18 +392,19 @@ root reaches them:
 - `Tables::check_source`, `Tables::check_depth` and `Tables::check_slot`,
   the checks of a reservation made apart, and the functions
   `check_source` of `lookup.rs` and `check_depth` and `check_slot` of
-  `placing.rs`, which only they call;
-- `Tables::in_subtree`, which `waits::revoked` calls, and the functions
-  `in_subtree` and `holds` of `reads.rs`, which only it reaches;
-- `Tables::drop_counts`, which the composers call when they discard their
-  buffer.
+  `placing.rs`, which only they call.
 
-The first eight are for the target
-[`ipc`](../../ipc-waits/ipc/proof.md#cluster-and-budget) to prove, and the
-three of the subtree for the target
-[`waits`](../../ipc-waits/waits/proof.md#cluster-and-budget), whose entries
-reach them; the proof of object lifetimes, waits and sequential composition
-carries `Tables::drop_counts`, by release 0.2. The functions of the test
+The other four are rows of the contract as well:
+
+- `Tables::in_subtree`, which `waits::revoked` calls, and the functions
+  `in_subtree` and `holds` of `reads.rs`, which only it reaches, for the
+  target [`waits`](../../ipc-waits/waits/proof.md#cluster-and-budget) to
+  prove, whose entries reach them;
+- `Tables::drop_counts`, which the composers call when they discard their
+  buffer, carried by the proof of object lifetimes, waits and sequential
+  composition, by release 0.2.
+
+The functions of the test
 composition `capabilities_rig`, rows too, go with that module. The `unclosed`
 of the target is empty: it proves every function that it reaches, those of
 the objects component among them ([cluster and budget](#cluster-and-budget)),
@@ -653,9 +655,10 @@ a case of its own before the code that has it merges.
   `Tables::write_counts` the changed counts into the object table, so that
   it then stands for the state that the last entry left, and that
   `WriteSet::discard` with `Tables::drop_counts` leaves the state from
-  before the operation, no theorem states either
+  before the operation, no theorem of this target states
   ([not proved](../objects/proof.md#not-proved) of the objects component).
-  The target `ipc` is to prove `Tables::write_counts`, and the proof of
+  The target `ipc` states the first for the write-backs that `ipc::receive`
+  makes itself, one for each queued call that it refuses, and the proof of
   object lifetimes, waits and sequential composition carries the rest by
   release 0.2 ([unclosed dependencies](#unclosed-dependencies)).
 - **Calls that the premises exclude.** No refinement theorem of a root

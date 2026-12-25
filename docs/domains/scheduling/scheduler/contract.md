@@ -895,14 +895,15 @@ assembly and no MMIO. No specification of it is planned in release 0.1, so
 each of its entries has a row here, carried by the proof of object
 lifetimes, waits and sequential composition, by release 0.2; a function of
 the module that is not an entry of this page is covered by a row that the
-change that adds it writes: the rows of the commit and the discard of the
-copies, which the composers call, and a row for each file of the
-submodules. `RunQueues::commit` and the two functions of `copies.rs` that
-it reaches, `commit` and `empty_copies`, are carried by the refinement
-proof of the target [`ipc`](../../ipc-waits/ipc/proof.md#cluster-and-budget)
-instead, which reaches them with the write-back that `ipc::receive` makes
-itself. The adapter that lends the scheduler record of the executing
-CPU has a row as well
+change that adds it writes: the row of the discard of the copies, which the
+composers call, and a row for each file of the submodules. The commit of the
+copies, `RunQueues::commit`, has none: the target
+[`ipc`](../../ipc-waits/ipc/proof.md#unclosed-dependencies), which reaches it
+with the write-back that `ipc::receive` makes itself, proves it with the two
+functions of `copies.rs` that it reaches, `commit` and `empty_copies`, and
+also `record` of that file, whose row is for its other functions. The
+adapter that lends the scheduler record of the executing CPU has a row as
+well
 ([rule 8](../../../conventions/provable-subset.md#8-no-interior-mutability));
 finding the per-CPU record and masking interrupts is the row of the
 [objects contract](../../objects-capabilities/objects/contract.md#open-obligations)
@@ -927,11 +928,8 @@ rows, follow the table.
 | `kernel/src/scheduler.rs#block` | `code` | - | The proof of object lifetimes, waits and sequential composition | `0.2` |
 | `kernel/src/scheduler.rs#remove` | `code` | - | The proof of object lifetimes, waits and sequential composition | `0.2` |
 | `kernel/src/scheduler.rs#requeue` | `code` | - | The proof of object lifetimes, waits and sequential composition | `0.2` |
-| `kernel/src/scheduler.rs#RunQueues::commit` | `code` | - | The refinement proof of the target ipc | `0.1` |
 | `kernel/src/scheduler.rs#RunQueues::discard` | `code` | - | The proof of object lifetimes, waits and sequential composition | `0.2` |
 | `kernel/src/scheduler/copies.rs` | `code` | - | The proof of object lifetimes, waits and sequential composition | `0.2` |
-| `kernel/src/scheduler/copies.rs#commit` | `code` | - | The refinement proof of the target ipc | `0.1` |
-| `kernel/src/scheduler/copies.rs#empty_copies` | `code` | - | The refinement proof of the target ipc | `0.1` |
 | `kernel/src/scheduler/parameters.rs` | `code` | - | The proof of object lifetimes, waits and sequential composition | `0.2` |
 | `kernel/src/scheduler/queues.rs` | `code` | - | The proof of object lifetimes, waits and sequential composition | `0.2` |
 | `kernel/src/scheduler/readiness.rs` | `code` | - | The proof of object lifetimes, waits and sequential composition | `0.2` |

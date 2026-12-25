@@ -894,16 +894,16 @@ The module `ledger` has no `unsafe` code, no assembly and no MMIO, and its
 entries are those that the [specification](specification.md) of the
 component covers. The target `budget-ledger` of its [proof path](proof.md)
 proves them and lists the functions that it proves and reaches, so no row
-covers them. `Ledger::commit` and `Ledger::discard`, which the composers
-call with the commit and the discard of their buffers and which no entry
-reaches, have rows of their own, and so do the four functions of
-`copies.rs` that only they reach, `commit`, `write_back`, `discard` and
-`forget`. `charge_if` and `check_loan_depth`, with the functions of
-`charging.rs` and `lending.rs` that only they reach, have rows as well. No
-root of the target reaches any of them. The refinement proof of the target
-`ipc` carries those that its entries reach: `charge_if` and
-`check_loan_depth`, and `Ledger::commit`, with the write-back that
-`ipc::receive` makes itself. The composition carries `Ledger::discard`. An
+covers them. The target
+[`ipc`](../../ipc-waits/ipc/proof.md#cluster-and-budget) proves and lists
+those that its entries reach and no root of this one does, so no row covers
+these either: `charge_if` and `check_loan_depth`, with the functions of
+`charging.rs` and `lending.rs` that only they reach, and `Ledger::commit`,
+with the functions `commit` and `write_back` of `copies.rs`, by the
+write-back that `ipc::receive` makes itself. `Ledger::discard`, which the
+composers call with the discard of their buffers and which no entry reaches,
+has a row, and so do the functions `discard` and `forget` of `copies.rs`
+that only it reaches; the composition carries the three. An
 entry that a later contract adds to the ledger beyond the entries of this
 page is an open obligation of the contract that adds it, carried by the
 proof of object lifetimes, waits and sequential composition, by release 0.2.
@@ -916,18 +916,9 @@ for that record, and the lending of the ledger is the row below.
 
 | Obligation | Kind | Verified state | Carrier | Stage |
 | --- | --- | --- | --- | --- |
-| `kernel/src/ledger.rs#Ledger::commit` | `code` | - | The refinement proof of the target ipc | `0.1` |
 | `kernel/src/ledger.rs#Ledger::discard` | `code` | - | The proof of object lifetimes, waits and sequential composition | `0.2` |
-| `kernel/src/ledger/copies.rs#commit` | `code` | - | The refinement proof of the target ipc | `0.1` |
-| `kernel/src/ledger/copies.rs#write_back` | `code` | - | The refinement proof of the target ipc | `0.1` |
 | `kernel/src/ledger/copies.rs#discard` | `code` | - | The proof of object lifetimes, waits and sequential composition | `0.2` |
 | `kernel/src/ledger/copies.rs#forget` | `code` | - | The proof of object lifetimes, waits and sequential composition | `0.2` |
-| `kernel/src/ledger.rs#charge_if` | `code` | - | The refinement proof of the target ipc | `0.1` |
-| `kernel/src/ledger/charging.rs#references` | `code` | - | The refinement proof of the target ipc | `0.1` |
-| `kernel/src/ledger/charging.rs#keys` | `code` | - | The refinement proof of the target ipc | `0.1` |
-| `kernel/src/ledger/charging.rs#charge_if` | `code` | - | The refinement proof of the target ipc | `0.1` |
-| `kernel/src/ledger.rs#check_loan_depth` | `code` | - | The refinement proof of the target ipc | `0.1` |
-| `kernel/src/ledger/lending.rs#check_loan_depth` | `code` | - | The refinement proof of the target ipc | `0.1` |
 | `kernel/arch/src/percpu.rs#Cpu::ledger_mut` | `code` | - | The proof of the SMP primitives and of the concurrency backend | `0.2` |
 
 ## Legacy test vectors
