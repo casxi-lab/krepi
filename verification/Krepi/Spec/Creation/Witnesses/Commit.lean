@@ -197,13 +197,15 @@ theorem spawnCommitPermissionDenied :
         (commit (prepared (after [derive 65538 15 5]) [⟨65541, 16, 2⟩])) := by decide +kernel
 
 /-- `create`, and the source of the second grant, is a capability of the subtree of a pending
-revocation; and each is the source of a pending move. -/
+revocation; and each is the source of a pending move. With `unmoved` no move is pending, and the
+commit succeeds. -/
 theorem spawnCommitPending :
     CommitRefused .revocationPending (commit (prepared (revoking 65536 31)) (create := 65541)) ∧
       CommitRefused .revocationPending
         (commit (prepared (revoking 65538 31) [⟨65536, 1, 2⟩, ⟨65541, 1, 3⟩])) ∧
       CommitRefused .transferPending (commit (prepared (moving 65536)) (create := 65541)) ∧
-      CommitRefused .transferPending (commit (prepared (moving 65538) [⟨65541, 1, 2⟩])) := by
+      CommitRefused .transferPending (commit (prepared (moving 65538) [⟨65541, 1, 2⟩])) ∧
+      (commit (prepared (unmoved [0, 2]) [⟨65538, 1, 2⟩])).toOption.isSome = true := by
   decide +kernel
 
 /-! ## The errors of the object state -/

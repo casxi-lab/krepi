@@ -51,6 +51,12 @@ def shut (h : UInt64) : Core := after [copy h 5, close 65541]
 @[inherit_doc shut] def revoking (h rights : UInt64) : Core := after [derive h rights 5, revoke h]
 @[inherit_doc shut] def moving (h : UInt64) : Core := after [copy h 5, MOVE]
 
+/-- `parent` whose entries in `slots` of the table of R have a `moving` of generation 0
+and other fields that are not 0: a reference that is none (`EntryRef.isNone`), so that
+none of them is the source of a move. No entry writes it, only `EntryRef.none`. -/
+def unmoved (slots : List Nat) : Core :=
+  slots.foldl (fun c i => editEntry c 3 i ({ · with moving := ⟨1, 1, 1, 0⟩ })) parent
+
 /-- The state after the creation by R, on `c`, of an endpoint, or of a
 notification, into each of the slots; a state without a slot of any table when
 one fails. -/
@@ -173,14 +179,16 @@ theorem createEndpointPermissionDenied :
   decide +kernel
 
 /-- For `create` and for `thread`: the target of a pending revocation and a
-capability of its subtree; and the source of a pending move. -/
+capability of its subtree; and the source of a pending move. With `unmoved` no
+move is pending, and the call succeeds. -/
 theorem createEndpointPending :
     EndpointRefused (revoking 65536 31) 65536 65539 4 .revocationPending ∧
       EndpointRefused (revoking 65536 31) 65541 65539 4 .revocationPending ∧
       EndpointRefused (revoking 65539 15) 65536 65539 4 .revocationPending ∧
       EndpointRefused (revoking 65539 15) 65536 65541 4 .revocationPending ∧
       EndpointRefused (moving 65536) 65541 65539 4 .transferPending ∧
-      EndpointRefused (moving 65539) 65536 65541 4 .transferPending := by
+      EndpointRefused (moving 65539) 65536 65541 4 .transferPending ∧
+      ((unmoved [0, 3]).createEndpoint R 65536 65539 4 false).toOption.isSome = true := by
   decide +kernel
 
 /-- `create` has CREATE and names the child P. -/

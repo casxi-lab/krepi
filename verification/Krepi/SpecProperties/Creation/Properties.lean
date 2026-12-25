@@ -47,13 +47,15 @@ open Krepi.Spec.Objects (Item ItemQuota Kind ObjectRef Owner Pool)
 /-- The handle `h` names a usable capability in the table of the live process `p`: its entry, at
 the generation of the handle, holds every right of `rights` and names a live object, neither it
 nor a live ancestor of it is marked for revocation, it is not the source of a move, and `q`
-holds of it. -/
+holds of it. An entry is not the source of a move when its `moving` is none as the lookup reads it,
+by the generation 0 alone (`EntryRef.isNone`); the invariants bind no other field of such a
+reference. -/
 def Usable (c : Core) (p : ObjectRef) (h : UInt64) (rights : Nat) (q : Entry → Bool) : Prop :=
   ∃ e ∈ c.caps.state.entry? p.slot.toNat (h.toNat % 65536),
     e.state = .usable ∧ e.epoch = p.generation ∧ e.generation.toNat = h.toNat / 65536 ∧
       rights &&& e.rights.toNat = rights ∧ (c.table.resolve e.object (objectKind e.kind)).isOk ∧
-      e.revocation = .clear ∧ c.caps.state.markedAncestor e.path = false ∧ e.moving = .none ∧
-      q e = true
+      e.revocation = .clear ∧ c.caps.state.markedAncestor e.path = false ∧
+      e.moving.isNone = true ∧ q e = true
 
 /-- `h` is the creation right of the process `p` on itself: a capability to `p` with CREATE, the
 bit 4. -/
