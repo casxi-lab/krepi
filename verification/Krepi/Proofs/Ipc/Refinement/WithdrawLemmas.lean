@@ -177,7 +177,7 @@ private theorem withdrawFor_spec (hU : Usize64) (hT : SameLive t s .thread) (hC 
         rw [List.filter_append, List.filter_cons_of_pos hs, List.filter_nil, List.getLast?_concat]
         exact congrArg some (liveThread_reads hl).1
       obtain ⟨o, ho, hd⟩ : ∃ o, ipc.ending.live_of I c w wc r = ok o ∧ LiveAs s r.slot.val o :=
-        ⟨_, live_of_eq h.ipcHeld h.waitsHeld.shaped r,
+        ⟨_, live_of_eq h.ipcHeld.endpoints h.ipcHeld.replies h.waitsHeld.shaped.1 r,
           liveFor_spec (s := withdrawing s L) h.threads h.endpoints hC hl⟩
       cases hc : (s.replyAt r.slot.val).call == .delivered with
       | false =>

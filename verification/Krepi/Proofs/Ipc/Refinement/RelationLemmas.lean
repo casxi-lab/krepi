@@ -221,8 +221,8 @@ structure ThreadsStand (V : View) (s : State) : Prop where
     (s.threadAt i)
 
 /-- While the thread of a slot waits in a receive: the receiver that its reply record
-names, against that thread and the first entry of its wait. It is the one clause of the
-relation that no other reads. -/
+names, against that thread and the first entry of its wait. The other clauses of the
+relation do not read the party of the receiver. -/
 def PartyRepr (own : ObjectRef) (x : ipc.Reply) (u : ThreadSlot) : Prop :=
   ∀ v, u.wait.kind = .receive → u.reply.slots.isSome → x.receive = some v →
     refOf v.party.thread = own ∧

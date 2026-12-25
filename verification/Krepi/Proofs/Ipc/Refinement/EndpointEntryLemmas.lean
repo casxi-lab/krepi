@@ -2,6 +2,7 @@ module
 
 public import Krepi.Statements.Ipc.Endpoints
 public import Krepi.Proofs.Ipc.Refinement.IpcCopiesLemmas
+public import Krepi.Proofs.Ipc.Refinement.WaitStepLemmas
 import Mathlib.Util.CountHeartbeats
 import Krepi.Proofs.Objects.PropertiesLemmas
 import Krepi.Proofs.Ipc.Refinement.ConclusionLemmas
@@ -17,6 +18,8 @@ statement. The code resolves on its object table and the specification on the
 table that the write set would leave; under `SameLive` the two resolutions give
 the same answer, and the same error, since a write-back keeps the pool numbers
 (`resolve_agrees`). `endpoint_resolved` adds the record that the code reads.
+`init_endpoint_code_eq` gives the first entry on every path, also with a buffer that
+has no place for the key, which the premises of its statement exclude.
 -/
 
 @[expose] public section
@@ -79,6 +82,22 @@ theorem endpoint_resolved (h : EndpointsRepr I c t ws B s) (hS : SameLive t s .e
   · exact ⟨congrArg Except.ok (word32_toNat _), (hs.endpointFor (by rw [hr]; rfl)).2⟩
 
 /-! ## The entries -/
+
+/-- `init_endpoint` on every path: the error of the resolution with nothing written, or the new
+record of the endpoint, written into the copies whether the buffer took its key or not. -/
+theorem init_endpoint_code_eq (ep th : objects.ObjectRef) :
+    ipc.init_endpoint c t ws ep th = (do
+      let r ← objects.table.ObjectTable.resolve t th .Thread
+      match r with
+      | .Err e => ok (.Err (objError e), c, t, reborrow t id, ws)
+      | .Ok _ => do
+        let (_, ws') ← objects.write_set.WriteSet.stage ws t (.Slot .Endpoint ep.slot)
+        let c' ← ipc.copies.set_endpoint c ⟨ep, th, none, none, none⟩
+        ok (.Ok (), c', t, reborrow t id, ws')) := by
+  unfold ipc.init_endpoint
+  congr 1; funext r
+  cases r <;> simp only [resolution_eq, mapResult, branch_ok, branch_err, from_residual_err,
+    bind_ok, endpoint_key_eq] <;> rfl
 
 theorem init_endpoint_spec : InitEndpoint := by
   intro hU I c t ws B s endpoint thread result h hS hE hR

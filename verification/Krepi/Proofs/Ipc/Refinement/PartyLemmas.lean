@@ -8,7 +8,8 @@ import Krepi.Proofs.Ipc.IpcStateLemmas
 # IPC: the receiver that a reply record names
 
 The moves of `PartyRepr` and `PartiesStand`, beside those of the rest of the
-relation. Only this module and `stateRepr_iff` read the clause.
+relation. `stateRepr_iff` ties the clause to the statements. The entry of a call and
+the end of a delivered call read it themselves; the other proofs move it as a whole.
 -/
 
 @[expose] public section

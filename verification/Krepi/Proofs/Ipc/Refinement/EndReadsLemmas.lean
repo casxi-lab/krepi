@@ -69,28 +69,34 @@ def firstFor (e : ipc.Endpoint) (x : core.result.Result objects.Slot objects.Obj
   | none, none, .Ok _ => servedFor I c w wc e
   | none, none, .Err _ => none
 
-variable {I c w wc} {K : List Krepi.Spec.Objects.Key} (hi : IpcHeld c K) (hw : WaitsShaped wc)
-include hi hw
+variable {I c w wc} (he : ShapedPlaces c.endpoint_places) (hr : ShapedPlaces c.reply_places)
+  (hw : PlacesShaped wc.index wc.slots.val wc.len.val)
+
+section
+include he hr hw
 
 /-- `live_of`, also for a thread that is not live. -/
 theorem live_of_eq (r : objects.ObjectRef) :
     ipc.ending.live_of I c w wc r = ok (liveFor I c w wc r) := by
   unfold ipc.ending.live_of liveFor
-  simp only [waiting_eq hw.1, bind_ok]
+  simp only [waiting_eq hw, bind_ok]
   cases (waitFor w wc r).source with
   | none => rfl
   | some e =>
-    simp only [endpoint_of_eq hi.endpoints, reply_of_eq hi.replies, bind_ok, Option.bind_some]
+    simp only [endpoint_of_eq he, reply_of_eq hr, bind_ok, Option.bind_some]
     cases (replyFor I c r).call <;> cases (waitFor w wc r).kind <;> rfl
 
+end
+
+include hr hw
 theorem served_eq (e : ipc.Endpoint) :
     ipc.ending.served I c w wc e = ok (servedFor I c w wc e) := by
   unfold ipc.ending.served servedFor
-  simp only [reply_of_eq hi.replies, bind_ok]
+  simp only [reply_of_eq hr, bind_ok]
   cases (replyFor I c e.bound).serving with
   | none => rfl
   | some i =>
-    simp only [reply_at_eq hi.replies, waiting_eq hw.1, bind_ok, Option.bind_some, same_eq]
+    simp only [reply_at_eq hr, waiting_eq hw, bind_ok, Option.bind_some, same_eq]
     cases (rawReply I c i.val).call <;>
       cases (waitFor w wc (rawReply I c i.val).thread).source <;> try rfl
     rename_i r
@@ -103,7 +109,7 @@ theorem first_of_eq (e : ipc.Endpoint)
     ipc.ending.first_of I c w wc e x = ok (firstFor I c w wc e x) := by
   unfold ipc.ending.first_of firstFor
   cases e.receiver <;> cases e.first <;> cases x <;>
-    simp only [reply_at_eq hi.replies, served_eq hi hw, bind_ok]
+    simp only [reply_at_eq hr, served_eq hr hw, bind_ok]
 
 end Records
 

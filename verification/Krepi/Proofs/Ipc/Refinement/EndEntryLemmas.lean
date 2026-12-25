@@ -1,6 +1,8 @@
 module
 
 public import Krepi.Statements.Ipc.Ends
+public import Krepi.Proofs.Ipc.Refinement.EndReadsLemmas
+public import Krepi.Proofs.Ipc.Refinement.WaitStepLemmas
 import Mathlib.Util.CountHeartbeats
 import Krepi.Proofs.Capabilities.CloseLemmas
 import Krepi.Proofs.Ipc.Refinement.CapsLookupLemmas
@@ -13,7 +15,9 @@ import Krepi.Proofs.Ipc.Refinement.EndpointEntryLemmas
 /-!
 # IPC: the entries that end a wait
 
-`settle`, `reply_deleted`, `drain_step` and `reply`, each in the form of its statement. The first
+`settle`, `reply_deleted`, `drain_step` and `reply`. The equations `settle_code_eq` and so on give
+each on every path, by the results of what it calls. The triples have the form of the statements,
+whose premises exclude the errors of the end of a wait and of the close of a capability. The first
 three find the live wait of a thread and end it by `ending_settle_spec`. `reply` closes the reply
 capability first and ends the call on the state without it, which has the threads, the endpoints
 and the withdrawal of the state before.
@@ -44,6 +48,122 @@ namespace Krepi.Proofs.Ipc.Refinement.EntryLemmas
 
 variable {s s' : State}
 
+/-! ## The code on every path -/
+
+section Code
+
+variable {I : ipc.Ipc} {c : ipc.IpcCopies} {w : waits.Waits} {wc : waits.WaitCopies}
+  {C : capabilities.Tables} {q : scheduler.RunQueues} {l : ledger.Ledger} {t : objects.ObjectTable}
+  {ws : objects.WriteSet} (he : ShapedPlaces c.endpoint_places) (hr : ShapedPlaces c.reply_places)
+  (hw : PlacesShaped wc.index wc.slots.val wc.len.val)
+
+section
+include he hr hw
+
+/-- `settle` on every path: the error of the resolution with nothing written, or the end of the
+live wait, whose errors it returns with what was written before them. -/
+theorem settle_code_eq (th : objects.ObjectRef) (o : ipc.SettleOutcome) (now : U64) :
+    ipc.settle I c w wc q l t ws th o now = (do
+      let r ← objects.table.ObjectTable.resolve t th .Thread
+      match r with
+      | .Err e => ok (.Err (objError e), c, wc, q, l, t, reborrow t id, ws)
+      | .Ok _ => do
+        let (r, c', wc', q', l', t', b, ws') ← ipc.ending.settle I c w wc q l t ws th
+          (liveFor I c w wc th) (outcomeIn o) now
+        ok (r, c', wc', q', l', t', reborrow t b, ws')) := by
+  unfold ipc.settle
+  congr 1; funext r
+  cases r <;> simp only [resolution_eq, mapResult, branch_ok, branch_err, from_residual_err,
+    bind_ok, live_of_eq he hr hw, outcome_of_eq] <;> rfl
+
+/-- `reply_deleted` on every path: the end of a call that is delivered at the generation `g`, whose
+errors it returns, and of no wait for any other thread. -/
+theorem reply_deleted_code_eq (th : objects.ObjectRef) (g now : U64) :
+    ipc.reply_deleted I c w wc q l t ws th g now = (do
+      let r ← objects.table.ObjectTable.resolve t th .Thread
+      let live := match r, liveFor I c w wc th with
+        | .Ok _, some (.Delivered v) =>
+          if word64 (replyFor I c th).generation == word64 g then some (.Delivered v) else none
+        | _, _ => none
+      let (r, c', wc', q', l', t', b, ws') ← ipc.ending.settle I c w wc q l t ws th live .PeerClosed
+        now
+      ok (r, c', wc', q', l', t', reborrow t b, ws')) := by
+  unfold ipc.reply_deleted
+  simp only [reply_of_eq hr, live_of_eq he hr hw, answered_eq, bind_ok]
+  rfl
+
+/-- `drain_step` on every path: the error of the resolution, the bound thread of an endpoint on
+which nothing waits, or the end of the first wait, whose errors it returns with what was written
+before them. -/
+theorem drain_step_code_eq (ep : objects.ObjectRef) (now : U64) :
+    ipc.drain_step I c w wc q l t ws ep now = (do
+      let r ← objects.table.ObjectTable.resolve t ep .Endpoint
+      match r with
+      | .Err e => ok (.Err (objError e), c, wc, q, l, t, reborrow t id, ws)
+      | .Ok _ => do
+        let e := endpointFor I c ep
+        let x ← objects.table.ObjectTable.resolve t e.bound .Thread
+        match firstFor I c w wc e x with
+        | none => ok (.Ok (.Drained e.bound), c, wc, q, l, t, reborrow t id, ws)
+        | some (th, live) => do
+          let (r, c', wc', q', l', t', b, ws') ← ipc.ending.settle I c w wc q l t ws th (some live)
+            .PeerClosed now
+          ok (mapResult (fun _ => .More) id r, c', wc', q', l', t', reborrow t b, ws')) := by
+  unfold ipc.drain_step
+  congr 1; funext r
+  cases r <;> simp only [resolution_eq, mapResult, branch_ok, branch_err, from_residual_err,
+    bind_ok, endpoint_of_eq he, first_of_eq hr hw]
+  swap; · rfl
+  congr 1; funext x
+  rcases firstFor I c w wc (endpointFor I c ep) x with _ | ⟨th, live⟩
+  · rfl
+  simp only [uncurry_apply_pair]
+  congr 1; refine funext ?_; rintro ⟨_ | _, _⟩ <;>
+    simp only [uncurry_apply_pair, branch_ok, branch_err, from_residual_err, bind_ok] <;> rfl
+
+end
+
+include hr in
+/-- `reply` on every path: the error of the lookup or `ReplyGone` with nothing written, the error of
+the close of the capability with the tables and the buffer that it leaves, or the end of the call
+after the close, whose errors it returns with what was written before them. -/
+theorem reply_code_eq (v : ipc.Party) (h : U64) (m : Std.Array U64 2#usize) (now : U64) :
+    ipc.reply I c w wc C q l t ws v h m now = (do
+      let z ← capabilities.Tables.lookup C t v.process h .Reply capabilities.Rights.REPLY
+      match z with
+      | .Err e => ok (.Err (capError e), c, wc, C, q, l, t, reborrow t id, ws)
+      | .Ok g =>
+        if callOf (replyFor I c g.object).call == .delivered &&
+            word64 (replyFor I c g.object).generation == word64 g.badge then do
+          let (r, C', ws₁) ← capabilities.Tables.close C t ws v.process h
+          match r with
+          | .Err e => ok (.Err (capError e), c, wc, C', q, l, t, reborrow t id, ws₁)
+          | .Ok _ => do
+            let (r, c', wc', q', l', t', b, ws₂) ← ipc.ending.delivered I c w wc q l t ws₁ g.object
+              v.thread (.Success (Array.make 5#usize [m.val.getD 0 0#u64, m.val.getD 1 0#u64, 0#u64,
+                0#u64, 0#u64])) now
+            ok (mapResult (fun _ => .Results (.Success (Array.repeat 5#usize 0#u64))) id r, c', wc',
+              C', q', l', t', reborrow t b, ws₂)
+        else ok (.Err .ReplyGone, c, wc, C, q, l, t, reborrow t id, ws)) := by
+  have m0 : Array.index_usize m 0#usize = ok (m.val.getD 0 0#u64) :=
+    CopiesLemmas.read_getD m (by scalar_tac) 0#u64
+  have m1 : Array.index_usize m 1#usize = ok (m.val.getD 1 0#u64) :=
+    CopiesLemmas.read_getD m (by scalar_tac) 0#u64
+  unfold ipc.reply
+  congr 1; funext z
+  rcases z with g | e <;> simp only [found_eq, mapResult, id_eq, branch_ok, branch_err,
+    from_residual_err, bind_ok, reply_of_eq hr, answers_eq]
+  swap; · rfl
+  split <;> simp only [branch_ok, branch_err, from_residual_err, bind_ok]
+  swap; · rfl
+  congr 1; refine funext ?_; rintro ⟨_ | _, C', ws₁⟩ <;> simp only [uncurry_apply_pair, slot_eq,
+    mapResult, branch_ok, branch_err, from_residual_err, bind_ok, m0, m1]
+  swap; · rfl
+  congr 1; refine funext ?_; rintro ⟨_ | _, _⟩ <;>
+    simp only [uncurry_apply_pair, branch_ok, branch_err, from_residual_err, bind_ok] <;> rfl
+
+end Code
+
 /-! ## The entries without the capability tables -/
 
 theorem settle_spec : Settle := by
@@ -60,7 +180,8 @@ theorem settle_spec : Settle := by
   · have hl := (resolveThread_ok hi).2.2.2
     rw [exc_ok_bind, refOf_slot_toNat] at hr₀
     have hlv := liveFor_spec (w := w) (wc := wc) (q := q) hp.threads hp.endpoints hW hl
-    have hcode := live_of_eq (I := I) (w := w) hp.ipcHeld hp.waitsHeld.shaped thread
+    have hcode := live_of_eq (I := I) (w := w) hp.ipcHeld.endpoints hp.ipcHeld.replies
+      hp.waitsHeld.shaped.1 thread
     generalize liveFor I c w wc thread = live at hlv hcode
     rcases live with _ | live
     · rw [ite_eq_left (show _ = CallState.none ∧ _ ≠ WaitKind.receive from hlv)] at hr₀
@@ -122,7 +243,8 @@ theorem reply_deleted_spec : ReplyDeleted := by
   rcases key with ⟨rfl, rfl⟩ | ⟨hl, ⟨v, rfl⟩, hlv, hr₁⟩
   · exact spec_of_eq (a := (.Ok .None, c, wc, q, l, t, reborrow t (reborrow t id), ws)) (by
       simp only [ipc.reply_deleted, hx, bind_ok, reply_of_eq hp.ipcHeld.replies,
-        live_of_eq hp.ipcHeld hp.waitsHeld.shaped, hlive, ipc.ending.settle, uncurry_apply_pair]
+        live_of_eq hp.ipcHeld.endpoints hp.ipcHeld.replies hp.waitsHeld.shaped.1,
+        hlive, ipc.ending.settle, uncurry_apply_pair]
       rfl) ⟨tableKept_wrap (tableKept_refl t), rfl, rfl, rfl, rfl, rfl, rfl⟩
   · obtain ⟨s', e1, hs⟩ := ending_settle_spec (now := now) hU hC hE hA hp hP
       ⟨hS, hO, hM, hN, hW, hV, hF, hL, hQ, hD⟩ hl hlv (fun hk => by
@@ -133,7 +255,8 @@ theorem reply_deleted_spec : ReplyDeleted := by
     obtain ⟨c', wc', q', l', t', b, ws', e2, hk, hend, hc⟩ := hs (hR s' rfl)
     exact spec_of_eq (a := (.Ok .Settled, c', wc', q', l', t', reborrow t b, ws')) (by
       simp only [ipc.reply_deleted, hx, bind_ok, reply_of_eq hp.ipcHeld.replies,
-        live_of_eq hp.ipcHeld hp.waitsHeld.shaped, hlive, e2, uncurry_apply_pair]
+        live_of_eq hp.ipcHeld.endpoints hp.ipcHeld.replies hp.waitsHeld.shaped.1,
+        hlive, e2, uncurry_apply_pair]
       rfl) ⟨tableKept_wrap hk, hend, hc⟩
 
 theorem drain_step_spec : DrainStep := by
@@ -165,7 +288,7 @@ theorem drain_step_spec : DrainStep := by
       subst hr₀
       exact spec_of_eq (a := (.Ok (.Drained e.bound), c, wc, q, l, t, _, ws)) (by
         simp only [ipc.drain_step, hx, bind_ok, resolution_eq, hr, branch_ok, hcode, hz,
-          first_of_eq hp.ipcHeld hp.waitsHeld.shaped, hg])
+          first_of_eq hp.ipcHeld.replies hp.waitsHeld.shaped.1, hg])
         ⟨tableKept_refl t, congrArg Endpoint.bound hle.2, rfl, rfl, rfl, rfl, rfl, rfl⟩
     · obtain ⟨hd, hl, hlv, hv⟩ := hf
       rw [hd] at hr₀
@@ -176,7 +299,7 @@ theorem drain_step_spec : DrainStep := by
       obtain ⟨c', wc', q', l', t', b, ws', e2, hk, hend, hc⟩ := hs (hR s' _ rfl hd)
       exact spec_of_eq (a := (.Ok .More, c', wc', q', l', t', reborrow t b, ws')) (by
         simp only [ipc.drain_step, hx, bind_ok, resolution_eq, hr, branch_ok, hcode, hz,
-          first_of_eq hp.ipcHeld hp.waitsHeld.shaped, hg, e2, uncurry_apply_pair]
+          first_of_eq hp.ipcHeld.replies hp.waitsHeld.shaped.1, hg, e2, uncurry_apply_pair]
         rfl) ⟨tableKept_wrap hk, _, hd, hend, hc⟩
   · replace hr₀ : result = .error y := by rw [hr₀, State.drainStep, hi]; rfl
     subst hr₀
