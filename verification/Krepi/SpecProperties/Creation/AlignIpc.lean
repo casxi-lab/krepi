@@ -1,6 +1,6 @@
 module
 
-public import Krepi.Spec.Creation.Create
+public import Krepi.Spec.Creation.Staging
 public import Krepi.Spec.Ipc.Receive
 
 /-!
@@ -34,16 +34,17 @@ On every state of the IPC component with the object table, the capability tables
 and the counts of the state after the creation, and a slot for each endpoint,
 `init_endpoint(endpoint, found.object)` succeeds: the endpoint is bound to that
 thread, its queue is empty and it has no receiver. The creation records the same
-thread as the bound thread of the endpoint, and changes that of no other. -/
+thread as the bound thread of the endpoint, and changes that of no other. The
+call is that of the entry, on the whole state of this component. -/
 def EndpointAligned : Prop :=
-  ∀ (c c' : Core) (i : Ipc.State) (caller : ObjectRef) (create thread slot h : UInt64),
-    c.createEndpoint caller create thread slot false = .ok (c', h) → i.caps = c'.caps.state →
-      i.endpoints.length = c.table.capacity .endpoint →
+  ∀ (s s' : State) (i : Ipc.State) (caller : ObjectRef) (create thread slot h : UInt64),
+    s.createEndpoint caller create thread slot false = .ok (s', h) →
+      i.caps = s'.core.caps.state → i.endpoints.length = s.core.table.capacity .endpoint →
         ∃ (endpoint : ObjectRef) (found : Found) (i' : Ipc.State),
-          (c'.caps.state.entry? caller.slot.toNat slot.toNat).map (·.object) = some endpoint ∧
-            c.caps.state.lookupFor caller thread .bindReceiver = .ok found ∧
+          (s'.core.caps.state.entry? caller.slot.toNat slot.toNat).map (·.object) = some endpoint ∧
+            s.core.caps.state.lookupFor caller thread .bindReceiver = .ok found ∧
             i.initEndpoint endpoint found.object = .ok i' ∧
             i'.endpointAt endpoint.slot.toNat = ⟨found.object, none, none, none⟩ ∧
-            c'.bound = c.bound.set endpoint.slot.toNat (some found.object)
+            s'.core.bound = s.core.bound.set endpoint.slot.toNat (some found.object)
 
 end Krepi.SpecProperties.Creation
