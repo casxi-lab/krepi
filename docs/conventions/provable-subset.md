@@ -525,7 +525,9 @@ reports an `Application type mismatch`. With a variant `Bool`, a derived
 `PartialEq` is enough, since its `eq` returns a `bool`; with a variant
 `Result`, any method is. The failure appears only in a target that reaches
 such a function: the enumeration itself translates, and so do functions
-outside its namespace.
+outside its namespace. A variant `Option` or `String` fails in the same way
+where a method has that type in its signature, and a variant `Nat`
+translated; no case records these three.
 
 **Example.**
 
