@@ -659,18 +659,22 @@ have not run yet.
 Two changes of the specification check that the refinement theorems bind
 it, by hand, until a tool makes such changes. Each strengthens the frame of
 an entry where the contract fixes a write, so that the specification leaves
-an item as it was that the implementation writes, and is expected to make
-the refinement theorem of its function fail; when that theorem still holds,
-the specification is weaker than the implementation where the change lies,
-and that is recorded as a finding. Each also changes the one witness of the
-module `Composed` that states the old value. The lemma that a row names is
-one of the refinement that fails once the proofs of the specification side
-follow the change.
+an item as it was that the implementation writes, and must make the
+refinement theorem of its function fail; if that theorem still held, the
+specification would be weaker than the implementation where the change lies.
+Each also changes the one witness of the module `Composed` that states the
+old value. Each was made in a copy of the sources, with the lemmas of the
+specification side that the refinement rests on proved again of the changed
+specification. The lemma of the refinement that a row names then failed,
+and Lean modules outside the repository prove false of the changed
+specification the statement of that lemma, the registered statement that
+the row names, on the assumptions that this statement takes, and the
+specification test.
 
-| Change | Expected outcome |
+| Change | Outcome |
 | --- | --- |
-| The delivery of `State.deliver`: the receiver's `serving` is not written | The refinement theorems of `call` and `receive` fail, by way of the lemma `deliver_spec`, on a delivery, after which the implementation records the call that the receiver serves ([Delivery](contract.md#delivery), step 4); so does the specification test `LendingRejected`, whose second receive of the server is then not refused with `ReplyPending` |
-| The end of `State.endDelivered`: an end with `Timeout` keeps the caller's reply generation | The refinement theorem of `settle` fails, by way of the lemma `endDelivered_fwd`, on the timeout of a delivered call, after which the implementation refuses the reply with `ReplyGone` ([Replies](contract.md#replies)); so does the specification test `RepliesRejected` |
+| The delivery of `State.deliver`: the receiver's `serving` is not written | `deliver_spec` fails, on which the refinement theorems of `call` and `receive` rest, and the statement of `call` is false: after a delivery the implementation records the call that the receiver serves ([Delivery](contract.md#delivery), step 4). That the statement of `receive` is false as well follows by reading alone. The specification test `LendingRejected` is false, since a second receive of the server is not refused with `ReplyPending` |
+| The end of `State.endDelivered`: an end with `Timeout` keeps the caller's reply generation | `endDelivered_fwd` fails, and the statement of `settle` is false on the timeout of a delivered call, after which the implementation refuses the reply with `ReplyGone` ([Replies](contract.md#replies)); so is the specification test `RepliesRejected` |
 
 ## Qualification
 
