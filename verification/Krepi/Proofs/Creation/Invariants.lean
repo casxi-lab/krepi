@@ -20,10 +20,12 @@ them, where they and the four of the layer of the first capabilities hold; and
 that all of them hold of every reachable state.
 
 Every theorem here is proved, from one lemma for the start and for each entry,
-which gives the eight invariants together. No proof module imports this one;
-the lemmas are in modules of their own that hold no registered theorem. Mathlib
-is imported so that the gate counts the heartbeats of each theorem. No feature
-document covers the component, so the theorems name no feature ID.
+which gives the eight invariants together; `reachableHolds` follows from these
+lemmas by induction on the steps to a reachable state. No proof module imports
+this one; the lemmas are in modules of their own that hold no registered
+theorem. Mathlib is imported so that the gate counts the heartbeats of each
+theorem. No feature document covers the component, so the theorems name no
+feature ID.
 -/
 
 namespace Krepi.Proofs.Creation.Invariants

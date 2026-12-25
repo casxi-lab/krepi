@@ -22,11 +22,13 @@ follow there.
 
 Every theorem here is proved: the establishment from one lemma for each
 invariant, and the preservation from one lemma for each transaction and one for
-every other transition, which gives the four invariants together. No proof
-module imports this one; the lemmas are in modules of their own that hold no
-registered theorem. Mathlib is imported so that the gate counts the heartbeats
-of each theorem. No feature document covers the component, so the theorems name
-no feature ID.
+every other transition, which gives the four invariants together;
+`reachableHolds` follows from these lemmas by induction on the steps to a
+reachable state, and `reachableChargeCovered` and `reachableEmptyCountsNone`
+from the invariants of that state. No proof module imports this one; the lemmas
+are in modules of their own that hold no registered theorem. Mathlib is imported
+so that the gate counts the heartbeats of each theorem. No feature document
+covers the component, so the theorems name no feature ID.
 -/
 
 namespace Krepi.Proofs.Creation.FirstCaps
