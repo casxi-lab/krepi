@@ -265,30 +265,24 @@ theorem delivery_caps (hU : Usize64) (hC : Caps.StateRepr C t ws B s.caps)
       installKeys rp (word64 v.reply) .reply (refOf th) := by rw [← hp.installKeys]; rfl
   have hm := CapsLemmas.record_mem_installKeys (o := rp) (r := refOf th) (slot := word64 v.reply)
     (k := .reply)
-  have step (hR : Room B (capsKeys (installKeys rp (word64 v.reply) .reply (refOf th))) 0) :
-      ∃ a C₁ ws₁ B₁, capabilities.Tables.install C t ws v.party.process v.reply .Reply th 1#u64
-        g = ok (.Ok a, C₁, ws₁) ∧ word64 a = rh ∧ Caps.StateRepr C₁ t ws₁ B₁ c1 ∧
-      let K := capsKeys (installKeys rp (word64 v.reply) .reply (refOf th))
-      Grown t ws ws₁ B B₁ K K := by
-    obtain ⟨⟨r, C₁, ws₁⟩, he, hW⟩ := spec_iff.1 (CapsLemmas.tables_install_spec hU C t ws B s.caps
-      v.party.process v.reply .Reply th 1#u64 g hC (by rw [hk]; exact hb.roomFor hR hm _) hr.formed
-      hr.holds.2.2.2.2.2.2.2.1)
-    rw [hk, hi'] at hW
-    obtain ⟨a, B₁, rfl, ha, hC₁, g₁⟩ := Grown.of_wrote (a := s.caps) hb hW hm
-    exact ⟨a, C₁, ws₁, B₁, he, ha, hC₁, g₁⟩
+  have hR₁ : Room B (capsKeys (installKeys rp (word64 v.reply) .reply (refOf th))) 0 := by
+    refine Room.mono hR (fun z hz => .inr ?_) (Nat.le_refl 0)
+    cases x with
+    | none => rw [deliverItems_eq ht]; exact hz
+    | some y =>
+      obtain ⟨c2, res, c3, td, -, -, -, -, -, hd⟩ := ht
+      rw [deliverItems_eq hd, List.append_assoc, capsKeys_append]
+      exact List.mem_append_left _ hz
+  obtain ⟨⟨r, C₁, ws₁⟩, he, hW⟩ := spec_iff.1 (CapsLemmas.tables_install_spec hU C t ws B s.caps
+    v.party.process v.reply .Reply th 1#u64 g hC (by rw [hk]; exact hb.roomFor hR₁ hm _) hr.formed
+    hr.holds.2.2.2.2.2.2.2.1)
+  rw [hk, hi'] at hW
+  obtain ⟨a, B₁, rfl, rfl, hC₁, g₁⟩ := Grown.of_wrote (a := s.caps) hb hW hm
   cases x with
-  | none =>
-    have hd : deliverCaps s.caps s.processOf rp (refOf th) (word64 v.reply, word64 v.transfer)
-      (s.replyAt k).generation none = .ok (c1, rh, 0, _) := ht
-    obtain ⟨a, C₁, ws₁, B₁, he, rfl, hC₁, g₁⟩ := step
-      (Eq.mp (congrArg (Room B · 0) (deliverItems_eq (r := j) hd)) hR)
-    exact ⟨a, C₁, ws₁, 0#u64, C₁, ws₁, B₁, c1, _, he, transfers_commit_eq none, hd, hC₁, g₁⟩
+  | none => exact ⟨a, C₁, ws₁, 0#u64, C₁, ws₁, B₁, c1, _, he, transfers_commit_eq none, ht, hC₁, g₁⟩
   | some y =>
     obtain ⟨c2, res, c3, td, h2, w2, h2', S2, h3, hd⟩ := ht
-    replace hR := Eq.mp (congrArg (Room B · 0) (deliverItems_eq (r := j) hd)) hR
-    rw [List.append_assoc, capsKeys_append] at hR
-    obtain ⟨a, C₁, ws₁, B₁, he, rfl, hC₁, g₁⟩ := step (Room.mono hR
-      (fun _ hk => .inr (List.mem_append_left _ hk)) (Nat.le_refl 0))
+    rw [deliverItems_eq hd, List.append_assoc, capsKeys_append] at hR
     obtain ⟨b, C₂, ws₂, B₂, he', rfl, hC₂, g₂⟩ := transfers_commit_spec (y := y) hU hC₁ w1 h1
       (CapsLemmas.occupied_sameSlots S1 hr.process) hp ⟨rfl, rfl⟩ h2 w2 h2'
       (S2.2.1 ▸ hr.objects.2.1) h3 rfl rfl (g₁.room (M := []) hR
@@ -451,17 +445,9 @@ theorem deliver_spec (hU : Usize64) (h : Parts I c₀ w wc q l t ws B s)
       S.endpoints = s.endpoints ∧ S.dispatch = s.dispatch ∧
       S.threads.length = s.threads.length := by
     rw [← rk] at hdel
-    refine ⟨(({ s with
-        caps := A
-        ledger := lentLedger s x.thread.slot.val v.party.thread.slot.val } : State).modifyReply
-      x.thread.slot.val fun x => { x with call := .delivered, badge := 0, words := ⟨0, 0⟩, transfer := none })
-        |>.modifyReply v.party.thread.slot.val fun y =>
-          { y with serving := some x.thread.slot.val, slots := none },
-      ?_, rfl, rfl, rfl, rfl, ?_⟩
-    · unfold State.deliver
-      simp only [hd, Except.mapError, exc_ok_bind, State.withLedger, hdel]
-      rfl
-    · exact (List.length_set ..).trans (List.length_set ..)
+    unfold State.deliver
+    simp only [hd, Except.mapError, exc_ok_bind, State.withLedger, hdel]
+    exact ⟨_, rfl, rfl, rfl, rfl, rfl, (List.length_set ..).trans (List.length_set ..)⟩
   have hS := Krepi.Proofs.Ipc.IpcDeliverLemmas.deliver_threadAt hs
     (by rw [h.threads.len]; exact ck) (by rw [h.threads.len]; exact cv) hr.apart
   have hP : PoolsKept s.table S.table := by unfold State.table; rw [s1]; exact hPA
