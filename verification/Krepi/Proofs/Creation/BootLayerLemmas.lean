@@ -68,6 +68,7 @@ in slot `i` of its table. -/
 abbrev firstEntry (s : State) (root : ObjectRef) (i : Nat) (k : Kind) (r : ObjectRef) : Entry :=
   placed s root i (installCap k r (UInt64.ofNat (kindRights k)) 0) .none
 
+/-- The value of a call whose errors are renamed. -/
 theorem mapError_ok {ε ε' α : Type} {r : Except ε α} {f : ε → ε'} {a : α} :
     r.mapError f = .ok a ↔ r = .ok a := by
   cases r <;> simp [Except.mapError]
@@ -102,8 +103,9 @@ private theorem occupied_exact (hh : Holds c) (hF : RootFacts c.kernel loaded pa
   refine exact_occupied hh.1.1 hh.2 <|
     ((((TableStep.setProcess
       (y := taken .kernel x (rootRecord c.kernel.table committed loaded pages)) hF.processVacant
-      (.inr ⟨owner?_none_of_isFree hF.processFree, rfl, rfl, slots_toNat c, rfl⟩)).trans (.setCounts _ _)).trans
-        (.setOther (by decide) _ _)).trans (.setCounts _ _)).trans (.setKernel ?_)
+      (.inr ⟨owner?_none_of_isFree hF.processFree, rfl, rfl, slots_toNat c, rfl⟩)).trans
+        (.setCounts _ _)).trans (.setOther (by decide) _ _)).trans (.setCounts _ _)).trans
+          (.setKernel ?_)
   rw [setCounts_kernel, setSlot_kernel, setCounts_kernel, setSlot_kernel]
   rfl
 
@@ -178,19 +180,6 @@ private theorem installs {root th : ObjectRef} (h : Holds c) (ha : c.state.alive
   · simp [State.installKeys, objectKey, objectKind, Kind.pool?, bootKeys, PROCESS_SLOT]
   · simp [State.installKeys, objectKey, objectKind, Kind.pool?, bootKeys, THREAD_SLOT]
 
-/-- The two installations after the occupation give `Booted`. -/
-private theorem booted_of (hh : Holds c) (hF : RootFacts c.kernel loaded pages x y p q)
-    {s₁ s₂ : State} {h₁ h₂ : UInt64}
-    (e₁ : (laid c committed loaded pages x y p q).state.install (rootRef c.kernel x p)
-      PROCESS_SLOT .process (rootRef c.kernel x p) (UInt64.ofNat (kindRights .process)) 0 =
-        .ok (s₁, h₁))
-    (e₂ : s₁.install (rootRef c.kernel x p) THREAD_SLOT .thread (threadRef c.kernel y q)
-        (UInt64.ofNat (kindRights .thread)) 0 = .ok (s₂, h₂)) :
-    Booted c ((laid c committed loaded pages x y p q).after s₂) committed loaded pages x y p q := by
-  obtain ⟨h, ha, -⟩ := occupied_layer (committed := committed) hh hF
-  obtain ⟨g₁, g₂, g₃, g₄, g₅, g₆⟩ := installs h ha e₁ e₂
-  exact ⟨hF, g₁, g₂, g₃, g₄, g₅, so_trans (occupied_outside hF) g₆⟩
-
 /-- A success of `FirstCaps.bootRoot`: the state is `Booted`, with the references of the root and
 of its thread. -/
 theorem bootRoot_ok (hh : Holds c) {r th : ObjectRef}
@@ -204,7 +193,9 @@ theorem bootRoot_ok (hh : Holds c) {r th : ObjectRef}
   rw [except_bind_ok] at e; obtain ⟨⟨s₁, h₁⟩, e₁, e⟩ := e
   rw [except_bind_ok] at e; obtain ⟨⟨s₂, h₂⟩, e₂, e⟩ := e
   cases e
-  exact ⟨x, y, p, q, booted_of hh hF e₁ e₂, rfl, rfl⟩
+  obtain ⟨h, ha, -⟩ := occupied_layer (committed := committed) hh hF
+  obtain ⟨g₁, g₂, g₃, g₄, g₅, g₆⟩ := installs h ha e₁ e₂
+  exact ⟨x, y, p, q, ⟨hF, g₁, g₂, g₃, g₄, g₅, so_trans (occupied_outside hF) g₆⟩, rfl, rfl⟩
 
 /-- `FirstCaps.bootRoot` succeeds from the facts of the occupation, for tables of two slots. -/
 theorem bootRoot_run (hh : Holds c) (hs : 2 ≤ c.state.slots)
@@ -275,20 +266,23 @@ theorem slot? (h : Booted c c' committed loaded pages x y p q) (u : Pool) (j : N
       else if u = .thread ∧ j = q.toNat then some (taken .kernel y y.record)
       else c.kernel.table.slot? u j := by
   rw [h.kernel, fill_slot?, root_slot? h.facts]
-  split
-  · rfl
-  · rfl
+  split <;> rfl
+
+/-- The object table after the boot is that of the occupation with another record of the root. -/
+theorem table (h : Booted c c' committed loaded pages x y p q) : ∃ z, c'.kernel.table =
+    (rooted c.kernel committed loaded pages x y p q).table.setSlot .process p.toNat z :=
+  ⟨_, by rw [h.kernel, fill_table ((root_slot? (committed := committed) h.facts
+    (rootRecord c.kernel.table committed loaded pages) .process p.toNat).trans
+      (ite_eq_left ⟨rfl, rfl⟩))]⟩
 
 /-- The other fields of the kernel state after the boot. -/
 theorem frame (h : Booted c c' committed loaded pages x y p q) :
     c'.kernel.table.caps = c.kernel.table.caps ∧ c'.kernel.table.first = c.kernel.table.first ∧
       c'.kernel.table.kernel = kernelRecord c.kernel.table.kernel ∧ c'.kernel.booted = true := by
-  have hs := (root_slot? (committed := committed) h.facts
-    (rootRecord c.kernel.table committed loaded pages) .process p.toNat).trans
-      (ite_eq_left ⟨rfl, rfl⟩)
+  obtain ⟨z, hz⟩ := h.table
   have ho := root_occupies (committed := committed) h.facts
     (rootRecord c.kernel.table committed loaded pages)
-  rw [h.kernel, (fill_rest _ _ _).2.1, fill_table hs, setSlot_caps, setSlot_first, setSlot_kernel]
+  rw [hz, setSlot_caps, setSlot_first, setSlot_kernel, h.kernel, (fill_rest _ _ _).2.1]
   exact ⟨ho.1, ho.2.1, rfl, rfl⟩
 
 end Booted
