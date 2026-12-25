@@ -6954,871 +6954,871 @@
       "name": "Krepi.SpecProperties.Creation.FirstCaps.InitFirstCapsHold",
       "theorem": "Krepi.Proofs.Creation.FirstCaps.initFirstCapsHold",
       "module": "Krepi.Proofs.Creation.FirstCaps",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Creation.FirstCaps.InitSlotsExact",
       "theorem": "Krepi.Proofs.Creation.FirstCaps.initSlotsExact",
       "module": "Krepi.Proofs.Creation.FirstCaps",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Creation.FirstCaps.InitSlotLimits",
       "theorem": "Krepi.Proofs.Creation.FirstCaps.initSlotLimits",
       "module": "Krepi.Proofs.Creation.FirstCaps",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Creation.FirstCaps.InitOrdinaryOnly",
       "theorem": "Krepi.Proofs.Creation.FirstCaps.initOrdinaryOnly",
       "module": "Krepi.Proofs.Creation.FirstCaps",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Creation.FirstCaps.BootRootFirstCapsHold",
       "theorem": "Krepi.Proofs.Creation.FirstCaps.bootRootFirstCapsHold",
       "module": "Krepi.Proofs.Creation.FirstCaps",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Creation.FirstCaps.BootRootSlotsExact",
       "theorem": "Krepi.Proofs.Creation.FirstCaps.bootRootSlotsExact",
       "module": "Krepi.Proofs.Creation.FirstCaps",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Creation.FirstCaps.BootRootSlotLimits",
       "theorem": "Krepi.Proofs.Creation.FirstCaps.bootRootSlotLimits",
       "module": "Krepi.Proofs.Creation.FirstCaps",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Creation.FirstCaps.BootRootOrdinaryOnly",
       "theorem": "Krepi.Proofs.Creation.FirstCaps.bootRootOrdinaryOnly",
       "module": "Krepi.Proofs.Creation.FirstCaps",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Creation.FirstCaps.CreateEndpointFirstCapsHold",
       "theorem": "Krepi.Proofs.Creation.FirstCaps.createEndpointFirstCapsHold",
       "module": "Krepi.Proofs.Creation.FirstCaps",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Creation.FirstCaps.CreateEndpointSlotsExact",
       "theorem": "Krepi.Proofs.Creation.FirstCaps.createEndpointSlotsExact",
       "module": "Krepi.Proofs.Creation.FirstCaps",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Creation.FirstCaps.CreateEndpointSlotLimits",
       "theorem": "Krepi.Proofs.Creation.FirstCaps.createEndpointSlotLimits",
       "module": "Krepi.Proofs.Creation.FirstCaps",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Creation.FirstCaps.CreateEndpointOrdinaryOnly",
       "theorem": "Krepi.Proofs.Creation.FirstCaps.createEndpointOrdinaryOnly",
       "module": "Krepi.Proofs.Creation.FirstCaps",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Creation.FirstCaps.CreateNotificationFirstCapsHold",
       "theorem": "Krepi.Proofs.Creation.FirstCaps.createNotificationFirstCapsHold",
       "module": "Krepi.Proofs.Creation.FirstCaps",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Creation.FirstCaps.CreateNotificationSlotsExact",
       "theorem": "Krepi.Proofs.Creation.FirstCaps.createNotificationSlotsExact",
       "module": "Krepi.Proofs.Creation.FirstCaps",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Creation.FirstCaps.CreateNotificationSlotLimits",
       "theorem": "Krepi.Proofs.Creation.FirstCaps.createNotificationSlotLimits",
       "module": "Krepi.Proofs.Creation.FirstCaps",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Creation.FirstCaps.CreateNotificationOrdinaryOnly",
       "theorem": "Krepi.Proofs.Creation.FirstCaps.createNotificationOrdinaryOnly",
       "module": "Krepi.Proofs.Creation.FirstCaps",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Creation.FirstCaps.SpawnCommitFirstCapsHold",
       "theorem": "Krepi.Proofs.Creation.FirstCaps.spawnCommitFirstCapsHold",
       "module": "Krepi.Proofs.Creation.FirstCaps",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Creation.FirstCaps.SpawnCommitSlotsExact",
       "theorem": "Krepi.Proofs.Creation.FirstCaps.spawnCommitSlotsExact",
       "module": "Krepi.Proofs.Creation.FirstCaps",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Creation.FirstCaps.SpawnCommitSlotLimits",
       "theorem": "Krepi.Proofs.Creation.FirstCaps.spawnCommitSlotLimits",
       "module": "Krepi.Proofs.Creation.FirstCaps",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Creation.FirstCaps.SpawnCommitOrdinaryOnly",
       "theorem": "Krepi.Proofs.Creation.FirstCaps.spawnCommitOrdinaryOnly",
       "module": "Krepi.Proofs.Creation.FirstCaps",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Creation.FirstCaps.OtherFirstCapsHold",
       "theorem": "Krepi.Proofs.Creation.FirstCaps.otherFirstCapsHold",
       "module": "Krepi.Proofs.Creation.FirstCaps",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Creation.FirstCaps.OtherSlotsExact",
       "theorem": "Krepi.Proofs.Creation.FirstCaps.otherSlotsExact",
       "module": "Krepi.Proofs.Creation.FirstCaps",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Creation.FirstCaps.OtherSlotLimits",
       "theorem": "Krepi.Proofs.Creation.FirstCaps.otherSlotLimits",
       "module": "Krepi.Proofs.Creation.FirstCaps",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Creation.FirstCaps.OtherOrdinaryOnly",
       "theorem": "Krepi.Proofs.Creation.FirstCaps.otherOrdinaryOnly",
       "module": "Krepi.Proofs.Creation.FirstCaps",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Creation.FirstCaps.ReachableHolds",
       "theorem": "Krepi.Proofs.Creation.FirstCaps.reachableHolds",
       "module": "Krepi.Proofs.Creation.FirstCaps",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Creation.FirstCaps.ReachableChargeCovered",
       "theorem": "Krepi.Proofs.Creation.FirstCaps.reachableChargeCovered",
       "module": "Krepi.Proofs.Creation.FirstCaps",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Creation.FirstCaps.ReachableEmptyCountsNone",
       "theorem": "Krepi.Proofs.Creation.FirstCaps.reachableEmptyCountsNone",
       "module": "Krepi.Proofs.Creation.FirstCaps",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Creation.InitWellFormed",
       "theorem": "Krepi.Proofs.Creation.Invariants.initWellFormed",
       "module": "Krepi.Proofs.Creation.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Creation.InitStagingOfLive",
       "theorem": "Krepi.Proofs.Creation.Invariants.initStagingOfLive",
       "module": "Krepi.Proofs.Creation.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Creation.InitGrantSlotsDistinct",
       "theorem": "Krepi.Proofs.Creation.Invariants.initGrantSlotsDistinct",
       "module": "Krepi.Proofs.Creation.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Creation.InitPlanWithin",
       "theorem": "Krepi.Proofs.Creation.Invariants.initPlanWithin",
       "module": "Krepi.Proofs.Creation.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Creation.InitCursorSettled",
       "theorem": "Krepi.Proofs.Creation.Invariants.initCursorSettled",
       "module": "Krepi.Proofs.Creation.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Creation.InitChildrenLinked",
       "theorem": "Krepi.Proofs.Creation.Invariants.initChildrenLinked",
       "module": "Krepi.Proofs.Creation.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Creation.InitThreadsPaired",
       "theorem": "Krepi.Proofs.Creation.Invariants.initThreadsPaired",
       "module": "Krepi.Proofs.Creation.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Creation.InitPoolsAgree",
       "theorem": "Krepi.Proofs.Creation.Invariants.initPoolsAgree",
       "module": "Krepi.Proofs.Creation.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Creation.CreateEndpointWellFormed",
       "theorem": "Krepi.Proofs.Creation.Invariants.createEndpointWellFormed",
       "module": "Krepi.Proofs.Creation.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Creation.CreateEndpointStagingOfLive",
       "theorem": "Krepi.Proofs.Creation.Invariants.createEndpointStagingOfLive",
       "module": "Krepi.Proofs.Creation.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Creation.CreateEndpointGrantSlotsDistinct",
       "theorem": "Krepi.Proofs.Creation.Invariants.createEndpointGrantSlotsDistinct",
       "module": "Krepi.Proofs.Creation.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Creation.CreateEndpointPlanWithin",
       "theorem": "Krepi.Proofs.Creation.Invariants.createEndpointPlanWithin",
       "module": "Krepi.Proofs.Creation.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Creation.CreateEndpointCursorSettled",
       "theorem": "Krepi.Proofs.Creation.Invariants.createEndpointCursorSettled",
       "module": "Krepi.Proofs.Creation.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Creation.CreateEndpointChildrenLinked",
       "theorem": "Krepi.Proofs.Creation.Invariants.createEndpointChildrenLinked",
       "module": "Krepi.Proofs.Creation.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Creation.CreateEndpointThreadsPaired",
       "theorem": "Krepi.Proofs.Creation.Invariants.createEndpointThreadsPaired",
       "module": "Krepi.Proofs.Creation.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Creation.CreateEndpointPoolsAgree",
       "theorem": "Krepi.Proofs.Creation.Invariants.createEndpointPoolsAgree",
       "module": "Krepi.Proofs.Creation.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Creation.CreateNotificationWellFormed",
       "theorem": "Krepi.Proofs.Creation.Invariants.createNotificationWellFormed",
       "module": "Krepi.Proofs.Creation.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Creation.CreateNotificationStagingOfLive",
       "theorem": "Krepi.Proofs.Creation.Invariants.createNotificationStagingOfLive",
       "module": "Krepi.Proofs.Creation.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Creation.CreateNotificationGrantSlotsDistinct",
       "theorem": "Krepi.Proofs.Creation.Invariants.createNotificationGrantSlotsDistinct",
       "module": "Krepi.Proofs.Creation.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Creation.CreateNotificationPlanWithin",
       "theorem": "Krepi.Proofs.Creation.Invariants.createNotificationPlanWithin",
       "module": "Krepi.Proofs.Creation.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Creation.CreateNotificationCursorSettled",
       "theorem": "Krepi.Proofs.Creation.Invariants.createNotificationCursorSettled",
       "module": "Krepi.Proofs.Creation.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Creation.CreateNotificationChildrenLinked",
       "theorem": "Krepi.Proofs.Creation.Invariants.createNotificationChildrenLinked",
       "module": "Krepi.Proofs.Creation.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Creation.CreateNotificationThreadsPaired",
       "theorem": "Krepi.Proofs.Creation.Invariants.createNotificationThreadsPaired",
       "module": "Krepi.Proofs.Creation.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Creation.CreateNotificationPoolsAgree",
       "theorem": "Krepi.Proofs.Creation.Invariants.createNotificationPoolsAgree",
       "module": "Krepi.Proofs.Creation.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Creation.SpawnBeginWellFormed",
       "theorem": "Krepi.Proofs.Creation.Invariants.spawnBeginWellFormed",
       "module": "Krepi.Proofs.Creation.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Creation.SpawnBeginStagingOfLive",
       "theorem": "Krepi.Proofs.Creation.Invariants.spawnBeginStagingOfLive",
       "module": "Krepi.Proofs.Creation.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Creation.SpawnBeginGrantSlotsDistinct",
       "theorem": "Krepi.Proofs.Creation.Invariants.spawnBeginGrantSlotsDistinct",
       "module": "Krepi.Proofs.Creation.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Creation.SpawnBeginPlanWithin",
       "theorem": "Krepi.Proofs.Creation.Invariants.spawnBeginPlanWithin",
       "module": "Krepi.Proofs.Creation.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Creation.SpawnBeginCursorSettled",
       "theorem": "Krepi.Proofs.Creation.Invariants.spawnBeginCursorSettled",
       "module": "Krepi.Proofs.Creation.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Creation.SpawnBeginChildrenLinked",
       "theorem": "Krepi.Proofs.Creation.Invariants.spawnBeginChildrenLinked",
       "module": "Krepi.Proofs.Creation.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Creation.SpawnBeginThreadsPaired",
       "theorem": "Krepi.Proofs.Creation.Invariants.spawnBeginThreadsPaired",
       "module": "Krepi.Proofs.Creation.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Creation.SpawnBeginPoolsAgree",
       "theorem": "Krepi.Proofs.Creation.Invariants.spawnBeginPoolsAgree",
       "module": "Krepi.Proofs.Creation.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Creation.SpawnSegmentWellFormed",
       "theorem": "Krepi.Proofs.Creation.Invariants.spawnSegmentWellFormed",
       "module": "Krepi.Proofs.Creation.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Creation.SpawnSegmentStagingOfLive",
       "theorem": "Krepi.Proofs.Creation.Invariants.spawnSegmentStagingOfLive",
       "module": "Krepi.Proofs.Creation.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Creation.SpawnSegmentGrantSlotsDistinct",
       "theorem": "Krepi.Proofs.Creation.Invariants.spawnSegmentGrantSlotsDistinct",
       "module": "Krepi.Proofs.Creation.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Creation.SpawnSegmentPlanWithin",
       "theorem": "Krepi.Proofs.Creation.Invariants.spawnSegmentPlanWithin",
       "module": "Krepi.Proofs.Creation.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Creation.SpawnSegmentCursorSettled",
       "theorem": "Krepi.Proofs.Creation.Invariants.spawnSegmentCursorSettled",
       "module": "Krepi.Proofs.Creation.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Creation.SpawnSegmentChildrenLinked",
       "theorem": "Krepi.Proofs.Creation.Invariants.spawnSegmentChildrenLinked",
       "module": "Krepi.Proofs.Creation.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Creation.SpawnSegmentThreadsPaired",
       "theorem": "Krepi.Proofs.Creation.Invariants.spawnSegmentThreadsPaired",
       "module": "Krepi.Proofs.Creation.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Creation.SpawnSegmentPoolsAgree",
       "theorem": "Krepi.Proofs.Creation.Invariants.spawnSegmentPoolsAgree",
       "module": "Krepi.Proofs.Creation.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Creation.SpawnGrantWellFormed",
       "theorem": "Krepi.Proofs.Creation.Invariants.spawnGrantWellFormed",
       "module": "Krepi.Proofs.Creation.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Creation.SpawnGrantStagingOfLive",
       "theorem": "Krepi.Proofs.Creation.Invariants.spawnGrantStagingOfLive",
       "module": "Krepi.Proofs.Creation.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Creation.SpawnGrantGrantSlotsDistinct",
       "theorem": "Krepi.Proofs.Creation.Invariants.spawnGrantGrantSlotsDistinct",
       "module": "Krepi.Proofs.Creation.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Creation.SpawnGrantPlanWithin",
       "theorem": "Krepi.Proofs.Creation.Invariants.spawnGrantPlanWithin",
       "module": "Krepi.Proofs.Creation.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Creation.SpawnGrantCursorSettled",
       "theorem": "Krepi.Proofs.Creation.Invariants.spawnGrantCursorSettled",
       "module": "Krepi.Proofs.Creation.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Creation.SpawnGrantChildrenLinked",
       "theorem": "Krepi.Proofs.Creation.Invariants.spawnGrantChildrenLinked",
       "module": "Krepi.Proofs.Creation.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Creation.SpawnGrantThreadsPaired",
       "theorem": "Krepi.Proofs.Creation.Invariants.spawnGrantThreadsPaired",
       "module": "Krepi.Proofs.Creation.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Creation.SpawnGrantPoolsAgree",
       "theorem": "Krepi.Proofs.Creation.Invariants.spawnGrantPoolsAgree",
       "module": "Krepi.Proofs.Creation.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Creation.SpawnCommitWellFormed",
       "theorem": "Krepi.Proofs.Creation.Invariants.spawnCommitWellFormed",
       "module": "Krepi.Proofs.Creation.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Creation.SpawnCommitStagingOfLive",
       "theorem": "Krepi.Proofs.Creation.Invariants.spawnCommitStagingOfLive",
       "module": "Krepi.Proofs.Creation.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Creation.SpawnCommitGrantSlotsDistinct",
       "theorem": "Krepi.Proofs.Creation.Invariants.spawnCommitGrantSlotsDistinct",
       "module": "Krepi.Proofs.Creation.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Creation.SpawnCommitPlanWithin",
       "theorem": "Krepi.Proofs.Creation.Invariants.spawnCommitPlanWithin",
       "module": "Krepi.Proofs.Creation.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Creation.SpawnCommitCursorSettled",
       "theorem": "Krepi.Proofs.Creation.Invariants.spawnCommitCursorSettled",
       "module": "Krepi.Proofs.Creation.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Creation.SpawnCommitChildrenLinked",
       "theorem": "Krepi.Proofs.Creation.Invariants.spawnCommitChildrenLinked",
       "module": "Krepi.Proofs.Creation.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Creation.SpawnCommitThreadsPaired",
       "theorem": "Krepi.Proofs.Creation.Invariants.spawnCommitThreadsPaired",
       "module": "Krepi.Proofs.Creation.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Creation.SpawnCommitPoolsAgree",
       "theorem": "Krepi.Proofs.Creation.Invariants.spawnCommitPoolsAgree",
       "module": "Krepi.Proofs.Creation.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Creation.SpawnAbortWellFormed",
       "theorem": "Krepi.Proofs.Creation.Invariants.spawnAbortWellFormed",
       "module": "Krepi.Proofs.Creation.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Creation.SpawnAbortStagingOfLive",
       "theorem": "Krepi.Proofs.Creation.Invariants.spawnAbortStagingOfLive",
       "module": "Krepi.Proofs.Creation.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Creation.SpawnAbortGrantSlotsDistinct",
       "theorem": "Krepi.Proofs.Creation.Invariants.spawnAbortGrantSlotsDistinct",
       "module": "Krepi.Proofs.Creation.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Creation.SpawnAbortPlanWithin",
       "theorem": "Krepi.Proofs.Creation.Invariants.spawnAbortPlanWithin",
       "module": "Krepi.Proofs.Creation.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Creation.SpawnAbortCursorSettled",
       "theorem": "Krepi.Proofs.Creation.Invariants.spawnAbortCursorSettled",
       "module": "Krepi.Proofs.Creation.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Creation.SpawnAbortChildrenLinked",
       "theorem": "Krepi.Proofs.Creation.Invariants.spawnAbortChildrenLinked",
       "module": "Krepi.Proofs.Creation.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Creation.SpawnAbortThreadsPaired",
       "theorem": "Krepi.Proofs.Creation.Invariants.spawnAbortThreadsPaired",
       "module": "Krepi.Proofs.Creation.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Creation.SpawnAbortPoolsAgree",
       "theorem": "Krepi.Proofs.Creation.Invariants.spawnAbortPoolsAgree",
       "module": "Krepi.Proofs.Creation.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Creation.AcknowledgeWellFormed",
       "theorem": "Krepi.Proofs.Creation.Invariants.acknowledgeWellFormed",
       "module": "Krepi.Proofs.Creation.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Creation.AcknowledgeStagingOfLive",
       "theorem": "Krepi.Proofs.Creation.Invariants.acknowledgeStagingOfLive",
       "module": "Krepi.Proofs.Creation.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Creation.AcknowledgeGrantSlotsDistinct",
       "theorem": "Krepi.Proofs.Creation.Invariants.acknowledgeGrantSlotsDistinct",
       "module": "Krepi.Proofs.Creation.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Creation.AcknowledgePlanWithin",
       "theorem": "Krepi.Proofs.Creation.Invariants.acknowledgePlanWithin",
       "module": "Krepi.Proofs.Creation.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Creation.AcknowledgeCursorSettled",
       "theorem": "Krepi.Proofs.Creation.Invariants.acknowledgeCursorSettled",
       "module": "Krepi.Proofs.Creation.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Creation.AcknowledgeChildrenLinked",
       "theorem": "Krepi.Proofs.Creation.Invariants.acknowledgeChildrenLinked",
       "module": "Krepi.Proofs.Creation.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Creation.AcknowledgeThreadsPaired",
       "theorem": "Krepi.Proofs.Creation.Invariants.acknowledgeThreadsPaired",
       "module": "Krepi.Proofs.Creation.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Creation.AcknowledgePoolsAgree",
       "theorem": "Krepi.Proofs.Creation.Invariants.acknowledgePoolsAgree",
       "module": "Krepi.Proofs.Creation.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Creation.BootRootWellFormed",
       "theorem": "Krepi.Proofs.Creation.Invariants.bootRootWellFormed",
       "module": "Krepi.Proofs.Creation.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Creation.BootRootStagingOfLive",
       "theorem": "Krepi.Proofs.Creation.Invariants.bootRootStagingOfLive",
       "module": "Krepi.Proofs.Creation.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Creation.BootRootGrantSlotsDistinct",
       "theorem": "Krepi.Proofs.Creation.Invariants.bootRootGrantSlotsDistinct",
       "module": "Krepi.Proofs.Creation.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Creation.BootRootPlanWithin",
       "theorem": "Krepi.Proofs.Creation.Invariants.bootRootPlanWithin",
       "module": "Krepi.Proofs.Creation.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Creation.BootRootCursorSettled",
       "theorem": "Krepi.Proofs.Creation.Invariants.bootRootCursorSettled",
       "module": "Krepi.Proofs.Creation.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Creation.BootRootChildrenLinked",
       "theorem": "Krepi.Proofs.Creation.Invariants.bootRootChildrenLinked",
       "module": "Krepi.Proofs.Creation.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Creation.BootRootThreadsPaired",
       "theorem": "Krepi.Proofs.Creation.Invariants.bootRootThreadsPaired",
       "module": "Krepi.Proofs.Creation.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Creation.BootRootPoolsAgree",
       "theorem": "Krepi.Proofs.Creation.Invariants.bootRootPoolsAgree",
       "module": "Krepi.Proofs.Creation.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Creation.ReachableHolds",
       "theorem": "Krepi.Proofs.Creation.Invariants.reachableHolds",
       "module": "Krepi.Proofs.Creation.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Creation.ErrorsAsListed",
       "theorem": "Krepi.Proofs.Creation.Errors.errorsAsListed",
       "module": "Krepi.Proofs.Creation.Errors",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Creation.CreationNeedsOwnRight",
       "theorem": "Krepi.Proofs.Creation.Properties.creationNeedsOwnRight",
       "module": "Krepi.Proofs.Creation.Properties",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Creation.ChildStartsWithGiven",
       "theorem": "Krepi.Proofs.Creation.Properties.childStartsWithGiven",
       "module": "Krepi.Proofs.Creation.Properties",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Creation.CreationCharged",
       "theorem": "Krepi.Proofs.Creation.Properties.creationCharged",
       "module": "Krepi.Proofs.Creation.Properties",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Creation.CommitRechecks",
       "theorem": "Krepi.Proofs.Creation.Properties.commitRechecks",
       "module": "Krepi.Proofs.Creation.Properties",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Creation.RefusalChangesNothing",
       "theorem": "Krepi.Proofs.Creation.Properties.refusalChangesNothing",
       "module": "Krepi.Proofs.Creation.Properties",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Creation.WritesWithinKeys",
       "theorem": "Krepi.Proofs.Creation.Properties.writesWithinKeys",
       "module": "Krepi.Proofs.Creation.Properties",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Creation.PlansInOrder",
       "theorem": "Krepi.Proofs.Creation.Properties.plansInOrder",
       "module": "Krepi.Proofs.Creation.Properties",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Creation.CreateEndpointProjects",
       "theorem": "Krepi.Proofs.Creation.Align.createEndpointProjects",
       "module": "Krepi.Proofs.Creation.Align",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Creation.CreateNotificationProjects",
       "theorem": "Krepi.Proofs.Creation.Align.createNotificationProjects",
       "module": "Krepi.Proofs.Creation.Align",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Creation.SpawnCommitProjects",
       "theorem": "Krepi.Proofs.Creation.Align.spawnCommitProjects",
       "module": "Krepi.Proofs.Creation.Align",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Creation.BootRootProjects",
       "theorem": "Krepi.Proofs.Creation.Align.bootRootProjects",
       "module": "Krepi.Proofs.Creation.Align",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Creation.OthersProject",
       "theorem": "Krepi.Proofs.Creation.Align.othersProject",
       "module": "Krepi.Proofs.Creation.Align",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Creation.SpawnCommitProjectsLedger",
       "theorem": "Krepi.Proofs.Creation.Align.spawnCommitProjectsLedger",
       "module": "Krepi.Proofs.Creation.Align",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Creation.BootRootProjectsLedger",
       "theorem": "Krepi.Proofs.Creation.Align.bootRootProjectsLedger",
       "module": "Krepi.Proofs.Creation.Align",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Creation.OthersProjectLedger",
       "theorem": "Krepi.Proofs.Creation.Align.othersProjectLedger",
       "module": "Krepi.Proofs.Creation.Align",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Creation.EndpointAligned",
       "theorem": "Krepi.Proofs.Creation.AlignIpc.endpointAligned",
       "module": "Krepi.Proofs.Creation.AlignIpc",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecTests.Creation.CreationRightsAccepted",
       "theorem": "Krepi.Proofs.Creation.Stp.creationRightsAccepted",
       "module": "Krepi.Proofs.Creation.Stp",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecTests.Creation.CreationRightsRejected",
       "theorem": "Krepi.Proofs.Creation.Stp.creationRightsRejected",
       "module": "Krepi.Proofs.Creation.Stp",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecTests.Creation.EndpointsAccepted",
       "theorem": "Krepi.Proofs.Creation.Stp.endpointsAccepted",
       "module": "Krepi.Proofs.Creation.Stp",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecTests.Creation.EndpointsRejected",
       "theorem": "Krepi.Proofs.Creation.Stp.endpointsRejected",
       "module": "Krepi.Proofs.Creation.Stp",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecTests.Creation.NotificationsAccepted",
       "theorem": "Krepi.Proofs.Creation.Stp.notificationsAccepted",
       "module": "Krepi.Proofs.Creation.Stp",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecTests.Creation.NotificationsRejected",
       "theorem": "Krepi.Proofs.Creation.Stp.notificationsRejected",
       "module": "Krepi.Proofs.Creation.Stp",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecTests.Creation.StagingsAccepted",
       "theorem": "Krepi.Proofs.Creation.Stp.stagingsAccepted",
       "module": "Krepi.Proofs.Creation.Stp",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecTests.Creation.StagingsRejected",
       "theorem": "Krepi.Proofs.Creation.Stp.stagingsRejected",
       "module": "Krepi.Proofs.Creation.Stp",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecTests.Creation.ImagesAccepted",
       "theorem": "Krepi.Proofs.Creation.Stp.imagesAccepted",
       "module": "Krepi.Proofs.Creation.Stp",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecTests.Creation.ImagesRejected",
       "theorem": "Krepi.Proofs.Creation.Stp.imagesRejected",
       "module": "Krepi.Proofs.Creation.Stp",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecTests.Creation.InitialCapabilitiesAccepted",
       "theorem": "Krepi.Proofs.Creation.Stp.initialCapabilitiesAccepted",
       "module": "Krepi.Proofs.Creation.Stp",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecTests.Creation.InitialCapabilitiesRejected",
       "theorem": "Krepi.Proofs.Creation.Stp.initialCapabilitiesRejected",
       "module": "Krepi.Proofs.Creation.Stp",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecTests.Creation.QuotasAccepted",
       "theorem": "Krepi.Proofs.Creation.Stp.quotasAccepted",
       "module": "Krepi.Proofs.Creation.Stp",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecTests.Creation.QuotasRejected",
       "theorem": "Krepi.Proofs.Creation.Stp.quotasRejected",
       "module": "Krepi.Proofs.Creation.Stp",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecTests.Creation.NoChangeAccepted",
       "theorem": "Krepi.Proofs.Creation.Stp.noChangeAccepted",
       "module": "Krepi.Proofs.Creation.Stp",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecTests.Creation.NoChangeRejected",
       "theorem": "Krepi.Proofs.Creation.Stp.noChangeRejected",
       "module": "Krepi.Proofs.Creation.Stp",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecTests.Creation.IdentitiesAccepted",
       "theorem": "Krepi.Proofs.Creation.Stp.identitiesAccepted",
       "module": "Krepi.Proofs.Creation.Stp",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecTests.Creation.IdentitiesRejected",
       "theorem": "Krepi.Proofs.Creation.Stp.identitiesRejected",
       "module": "Krepi.Proofs.Creation.Stp",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecTests.Creation.RootBootsAccepted",
       "theorem": "Krepi.Proofs.Creation.Stp.rootBootsAccepted",
       "module": "Krepi.Proofs.Creation.Stp",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecTests.Creation.RootBootsRejected",
       "theorem": "Krepi.Proofs.Creation.Stp.rootBootsRejected",
       "module": "Krepi.Proofs.Creation.Stp",
-      "state": "planned"
+      "state": "proved"
     }
   ]
 }

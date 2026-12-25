@@ -24,13 +24,12 @@ The statements of the specification itself, its invariants, its properties, its
 alignment with the components that it composes and its specification tests, 145
 in all, are registered in
 [`verification/statements.json`](../../../../verification/statements.json) as
-planned: each is stated and its proof is not written. Their theorems are to be
-in the seven modules below
+proved, with their theorems in seven modules below
 [`verification/Krepi/Proofs/Creation/`](../../../../verification/Krepi/Proofs/Creation/)
 ([statements and
 proofs](../../../formal-verification.md#statements-and-proofs)), and
-[Statements of the specification](#statements-of-the-specification) plans them
-module by module. They are not obligations of the target: its refinement
+[Statements of the specification](#statements-of-the-specification) describes
+them module by module. They are not obligations of the target: its refinement
 theorems take the invariants that they need as hypotheses
 ([premises](#premises)).
 
@@ -262,13 +261,14 @@ Estimates for the budget:
   of more components than any registered target, so a split may be needed, with
   `spawn_commit` and `boot_root` in a part of their own.
 - The lane `creation` holds the modules of the statement side of the component,
-  24 modules of 7,833 lines, and its 7 proof modules, with the budget of 2,400
-  s. Its modules import the specifications of the objects, capabilities,
-  budget-ledger, loading and context components, for the alignment with the IPC
-  component and the replay also those of the IPC and waits components, and the
-  builders of the tests of the first two. The replay of the 155 cases of the
-  vector file is a separate run of `cargo xtask formal vectors`, once the
-  contract names it beside the file.
+  24 modules of 7,833 lines, and its 36 proof modules, with the budget of
+  2,400 s. Its proof modules import lemma modules of the objects, capabilities,
+  budget-ledger and loading proofs. Its modules import the specifications of
+  the objects, capabilities, budget-ledger, loading and context components, for
+  the alignment with the IPC component and the replay also those of the IPC and
+  waits components, and the builders of the tests of the first two. The replay
+  of the 155 cases of the vector file is a separate run of
+  `cargo xtask formal vectors`, once the contract names it beside the file.
 
 ### Statements of the specification
 
@@ -284,7 +284,7 @@ share goes into `*Lemmas` modules beside them.
 | `Properties` | 7 | From the same lemmas on what an entry writes: the properties of a success read the state after the transaction field by field; `ChildStartsWithGiven` takes two lemmas more, that a copy comes last among the children of its source and leaves every other entry but for its links, and that the walk of the children of the creator after the commit is the walk before it and then the child, while no other walk changes; `CommitRechecks` follows from the table of the commit; `RefusalChangesNothing` from the place of the fault, after every check; and `PlansInOrder` from the list of the plans of a record, whose length the cursor bounds |
 | `Align` | 8 | From the transactions of the lower layer, each of which is one step of that layer by the definition of the entry and one of the objects component, and from the admission, which is one of the budget ledger; the other entries leave the layers as they were by definition |
 | `AlignIpc` | 1 | By unfolding `init_endpoint` of the IPC component on the state after the creation, whose thread the lookup has resolved |
-| `Stp` | 20 | Closed terms that the kernel evaluates, from the states of the fixture written as literals where a run from the boot would exceed the default `maxHeartbeats`, each literal state checked by a decision of its own, as in the [waits tests](../../ipc-waits/waits/proof.md#cluster-and-budget) |
+| `Stp` | 20 | Closed terms: one decision of the kernel (`decide +kernel`) evaluates each test, without a raised heartbeat limit |
 
 The 115 witnesses of the specification are proved already, in the specification
 ([witnesses](specification.md#witnesses)).

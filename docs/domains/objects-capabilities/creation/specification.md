@@ -60,8 +60,7 @@ definition there, registered in
 in all: 108 of the invariants, 8 properties, 9 of the alignment and 20
 specification tests. Its theorem below
 [`verification/Krepi/Proofs/Creation/`](../../../../verification/Krepi/Proofs/Creation/)
-has the name of the statement with a small first letter, and its proof is
-planned ([statements and
+has the name of the statement with a small first letter ([statements and
 proofs](../../../formal-verification.md#statements-and-proofs)). The 115
 witnesses that the specification is not vacuous are proved in the four modules
 below `Witnesses` and, for the layer of the first capabilities and the tokens,
@@ -693,7 +692,7 @@ derivation.
 states, for each of the ten requirements CREA-R01 to CREA-R10, one input that
 the specification must accept, with its result, and one that it must reject,
 with the errors: twenty propositions, each of which a theorem of
-`Krepi.Proofs.Creation.Stp` is to prove. Each instantiates sentences of the
+`Krepi.Proofs.Creation.Stp` proves. Each instantiates sentences of the
 criterion of its requirement, which its docstring quotes. The state `F` of
 [`Builder.lean`](../../../../verification/Krepi/SpecTests/Creation/Builder.lean)
 is the fixture of the [contract](contract.md#legacy-test-vectors), made by the
