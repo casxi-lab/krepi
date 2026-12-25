@@ -337,8 +337,8 @@ theorem ending_settle_eq (th : objects.ObjectRef) (live : Option ipc.ending.Live
     dsimp only
     congr 1; funext x
     obtain ⟨r, x⟩ := x
-    cases r <;> simp only [uncurry_apply_pair, branch_ok, branch_err, from_residual_err, bind_ok] <;>
-      rfl
+    cases r <;> simp only [uncurry_apply_pair, branch_ok, branch_err, from_residual_err,
+      bind_ok] <;> rfl
 
 /-- `settle` of `ending` for the live thread `th` and the wait `live` that was found of it, which
 is that of the receiver of its endpoint when it is a receive. The end of the specification
