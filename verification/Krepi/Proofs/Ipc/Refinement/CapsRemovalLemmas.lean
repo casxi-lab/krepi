@@ -38,8 +38,8 @@ theorem removal_uncurry {α β γ : Type} (f : α → β → γ) (x : α × β) 
     uncurry f x = f x.1 x.2 := rfl
 
 /-- The operator `?` between two writes, by the two outcomes of the first. -/
-theorem removal_try {y : Written} {F : Checked Unit → objects.WriteSet → Result Written}
-    {g : objects.WriteSet → Written} (h1 : ∀ u ws, F (.Ok u) ws = ok (g ws))
+theorem removal_try {y : WriteResult} {F : Checked Unit → objects.WriteSet → Result WriteResult}
+    {g : objects.WriteSet → WriteResult} (h1 : ∀ u ws, F (.Ok u) ws = ok (g ws))
     (h2 : ∀ a ws, F (.Err a) ws = ok (.Err a, ws) := by
       intros; simp only [branch_err, from_residual_err, bind_ok]) :
     uncurry F y = ok (placeThen y g) := by
@@ -60,7 +60,7 @@ def removalTail : capabilities.EntryRef :=
 
 /-- `removal::unlink`: the links of the siblings, the ancestor in the place of
 one that is none, and of the first and the last child. -/
-def unlinkIn : Written :=
+def unlinkIn : WriteResult :=
   placeThen (if (entryRefOf n.previous).isNone
       then writeLink ws n.ancestor .FirstChild (removalHead n)
       else writeLink ws n.previous .Next (removalHead n)) fun ws =>
@@ -80,7 +80,7 @@ theorem unlink_eq : capabilities.removal.unlink ws n = ok (unlinkIn ws n) := by
 
 /-- `removal::apply`: nothing for no deletion, the error of a refused call or of
 the first failed stage, else the credit, the links, the end of the move and the entry emptied. -/
-def applyIn (staged : List (core.result.Result Unit objects.ObjectError)) : Written :=
+def applyIn (staged : List (core.result.Result Unit objects.ObjectError)) : WriteResult :=
   match plan with
   | .Err a => (.Err a, ws)
   | .Ok none => (.Ok (), ws)
@@ -114,7 +114,7 @@ def removalCount : Checked Unit × capabilities.Changes :=
     else (.Err (.Object .WriteSetFull), C)
 
 /-- The credit of the released item to its owner, once `released` succeeded. -/
-def removalCredit : Written :=
+def removalCredit : WriteResult :=
   match n.release with
   | none => (.Ok (), ws)
   | some item => placeThen (carriedIn released, ws) fun ws => writeCredit ws n.owner item

@@ -304,16 +304,16 @@ theorem run_stage (hU : Usize64) (h : Run t ws₀ staged changed T ws s) (hr : R
         or_assoc, or_comm (a := x ∈ staged)]
 
 /-- The keys staged one after the other from `ws`, none refused, lead to `ws'`. -/
-def Stages (t : objects.ObjectTable) :
+def StageRun (t : objects.ObjectTable) :
     objects.WriteSet → List objects.WriteKey → objects.WriteSet → Prop
   | ws, [], ws' => ws' = ws
   | ws, k :: ks, ws' =>
-    ∃ u, objects.write_set.WriteSet.stage ws t k = ok (.Ok (), u) ∧ Stages t u ks ws'
+    ∃ u, objects.write_set.WriteSet.stage ws t k = ok (.Ok (), u) ∧ StageRun t u ks ws'
 
 theorem run_stages (hU : Usize64) (hr : RoomFor ws₀ K) (ks : List objects.WriteKey) :
     ∀ {ws : objects.WriteSet} {staged : List Krepi.Spec.Objects.Key},
       Run t ws₀ staged changed T ws s → (∀ k ∈ staged, k ∈ K) → (∀ k ∈ ks, keyOf k ∈ K) →
-      ∃ ws', Stages t ws ks ws' ∧ Run t ws₀ (ks.map keyOf ++ staged) changed T ws' s := by
+      ∃ ws', StageRun t ws ks ws' ∧ Run t ws₀ (ks.map keyOf ++ staged) changed T ws' s := by
   induction ks with
   | nil => exact fun h _ _ => ⟨_, rfl, h⟩
   | cons k ks ih =>

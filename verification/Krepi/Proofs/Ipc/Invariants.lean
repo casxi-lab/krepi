@@ -31,391 +31,390 @@ each write entry: `Krepi.Proofs.Ipc.InitEndpointLemmas`,
 `reply`, `settle`, `reply_deleted` and `drain_step`. No proof module imports
 this one; lemmas that several proof modules share go into modules of their
 own that hold no registered theorem. Mathlib is imported so that the gate
-counts the heartbeats of each theorem. No feature document covers the
-component, so the theorems name no feature ID.
+counts the heartbeats of each theorem.
 -/
 
 namespace Krepi.Proofs.Ipc.Invariants
 
 open Krepi.SpecProperties.Ipc
 
-/-- Proves `BootWellFormed`. -/
+/-- Proves `BootWellFormed`. Feature: `krepi.kernel.ipc`. -/
 public theorem bootWellFormed : BootWellFormed := fun _ h => IpcBootLemmas.boot_wellFormed h
 
-/-- Proves `BootRootBooted`. -/
+/-- Proves `BootRootBooted`. Feature: `krepi.kernel.ipc`. -/
 public theorem bootRootBooted : BootRootBooted := fun _ h => (IpcBootLemmas.boot_holds h).1
 
-/-- Proves `BootOwnersDistinct`. -/
+/-- Proves `BootOwnersDistinct`. Feature: `krepi.kernel.ipc`. -/
 public theorem bootOwnersDistinct : BootOwnersDistinct :=
   fun _ h => (IpcBootLemmas.boot_holds h).2.1
 
-/-- Proves `BootQueuesLinked`. -/
+/-- Proves `BootQueuesLinked`. Feature: `krepi.kernel.ipc`. -/
 public theorem bootQueuesLinked : BootQueuesLinked := fun _ h => (IpcBootLemmas.boot_holds h).2.2.1
 
-/-- Proves `BootReceiversWait`. -/
+/-- Proves `BootReceiversWait`. Feature: `krepi.kernel.ipc`. -/
 public theorem bootReceiversWait : BootReceiversWait :=
   fun _ h => (IpcBootLemmas.boot_holds h).2.2.2.1
 
-/-- Proves `BootCallsWait`. -/
+/-- Proves `BootCallsWait`. Feature: `krepi.kernel.ipc`. -/
 public theorem bootCallsWait : BootCallsWait := fun _ h => (IpcBootLemmas.boot_holds h).2.2.2.2.1
 
-/-- Proves `BootWaitsBlock`. -/
+/-- Proves `BootWaitsBlock`. Feature: `krepi.kernel.ipc`. -/
 public theorem bootWaitsBlock : BootWaitsBlock :=
   fun _ h => (IpcBootLemmas.boot_holds h).2.2.2.2.2.1
 
-/-- Proves `BootServingMatches`. -/
+/-- Proves `BootServingMatches`. Feature: `krepi.kernel.ipc`. -/
 public theorem bootServingMatches : BootServingMatches :=
   fun _ h => (IpcBootLemmas.boot_holds h).2.2.2.2.2.2.1
 
-/-- Proves `BootLoansFollowCalls`. -/
+/-- Proves `BootLoansFollowCalls`. Feature: `krepi.kernel.ipc`. -/
 public theorem bootLoansFollowCalls : BootLoansFollowCalls :=
   fun _ h => (IpcBootLemmas.boot_holds h).2.2.2.2.2.2.2.1
 
-/-- Proves `BootAcyclic`. -/
+/-- Proves `BootAcyclic`. Feature: `krepi.kernel.ipc`. -/
 public theorem bootAcyclic : BootAcyclic :=
   fun _ h => (IpcBootLemmas.boot_holds h).2.2.2.2.2.2.2.2.1
 
-/-- Proves `BootRepliesHeld`. -/
+/-- Proves `BootRepliesHeld`. Feature: `krepi.kernel.ipc`. -/
 public theorem bootRepliesHeld : BootRepliesHeld :=
   fun _ h => (IpcBootLemmas.boot_holds h).2.2.2.2.2.2.2.2.2
 
-/-- Proves `BootTransfersCommitted`. -/
+/-- Proves `BootTransfersCommitted`. Feature: `krepi.kernel.ipc`. -/
 public theorem bootTransfersCommitted : BootTransfersCommitted :=
   fun _ h => IpcBootLemmas.boot_transfersCommitted h
 
-/-- Proves `InitEndpointWellFormed`. -/
+/-- Proves `InitEndpointWellFormed`. Feature: `krepi.kernel.ipc`. -/
 public theorem initEndpointWellFormed : InitEndpointWellFormed :=
   fun _ _ hw _ h => InitEndpointLemmas.initEndpoint_wellFormed hw h
 
-/-- Proves `InitEndpointRootBooted`. -/
+/-- Proves `InitEndpointRootBooted`. Feature: `krepi.kernel.ipc`. -/
 public theorem initEndpointRootBooted : InitEndpointRootBooted :=
   fun _ _ hw hh h => (InitEndpointLemmas.initEndpoint_holds hw hh h).1
 
-/-- Proves `InitEndpointOwnersDistinct`. -/
+/-- Proves `InitEndpointOwnersDistinct`. Feature: `krepi.kernel.ipc`. -/
 public theorem initEndpointOwnersDistinct : InitEndpointOwnersDistinct :=
   fun _ _ hw hh h => (InitEndpointLemmas.initEndpoint_holds hw hh h).2.1
 
-/-- Proves `InitEndpointQueuesLinked`. -/
+/-- Proves `InitEndpointQueuesLinked`. Feature: `krepi.kernel.ipc`. -/
 public theorem initEndpointQueuesLinked : InitEndpointQueuesLinked :=
   fun _ _ hw hh h => (InitEndpointLemmas.initEndpoint_holds hw hh h).2.2.1
 
-/-- Proves `InitEndpointReceiversWait`. -/
+/-- Proves `InitEndpointReceiversWait`. Feature: `krepi.kernel.ipc`. -/
 public theorem initEndpointReceiversWait : InitEndpointReceiversWait :=
   fun _ _ hw hh h => (InitEndpointLemmas.initEndpoint_holds hw hh h).2.2.2.1
 
-/-- Proves `InitEndpointCallsWait`. -/
+/-- Proves `InitEndpointCallsWait`. Feature: `krepi.kernel.ipc`. -/
 public theorem initEndpointCallsWait : InitEndpointCallsWait :=
   fun _ _ hw hh h => (InitEndpointLemmas.initEndpoint_holds hw hh h).2.2.2.2.1
 
-/-- Proves `InitEndpointWaitsBlock`. -/
+/-- Proves `InitEndpointWaitsBlock`. Feature: `krepi.kernel.ipc`. -/
 public theorem initEndpointWaitsBlock : InitEndpointWaitsBlock :=
   fun _ _ hw hh h => (InitEndpointLemmas.initEndpoint_holds hw hh h).2.2.2.2.2.1
 
-/-- Proves `InitEndpointServingMatches`. -/
+/-- Proves `InitEndpointServingMatches`. Feature: `krepi.kernel.ipc`. -/
 public theorem initEndpointServingMatches : InitEndpointServingMatches :=
   fun _ _ hw hh h => (InitEndpointLemmas.initEndpoint_holds hw hh h).2.2.2.2.2.2.1
 
-/-- Proves `InitEndpointLoansFollowCalls`. -/
+/-- Proves `InitEndpointLoansFollowCalls`. Feature: `krepi.kernel.ipc`. -/
 public theorem initEndpointLoansFollowCalls : InitEndpointLoansFollowCalls :=
   fun _ _ hw hh h => (InitEndpointLemmas.initEndpoint_holds hw hh h).2.2.2.2.2.2.2.1
 
-/-- Proves `InitEndpointAcyclic`. -/
+/-- Proves `InitEndpointAcyclic`. Feature: `krepi.kernel.ipc`. -/
 public theorem initEndpointAcyclic : InitEndpointAcyclic :=
   fun _ _ hw hh h => (InitEndpointLemmas.initEndpoint_holds hw hh h).2.2.2.2.2.2.2.2.1
 
-/-- Proves `InitEndpointRepliesHeld`. -/
+/-- Proves `InitEndpointRepliesHeld`. Feature: `krepi.kernel.ipc`. -/
 public theorem initEndpointRepliesHeld : InitEndpointRepliesHeld :=
   fun _ _ hw hh h => (InitEndpointLemmas.initEndpoint_holds hw hh h).2.2.2.2.2.2.2.2.2
 
-/-- Proves `InitEndpointTransfersCommitted`. -/
+/-- Proves `InitEndpointTransfersCommitted`. Feature: `krepi.kernel.ipc`. -/
 public theorem initEndpointTransfersCommitted : InitEndpointTransfersCommitted :=
   fun _ _ _ _ ht h => InitEndpointLemmas.initEndpoint_transfersCommitted ht h
 
-/-- Proves `CallWellFormed`. -/
+/-- Proves `CallWellFormed`. Feature: `krepi.kernel.ipc`. -/
 public theorem callWellFormed : CallWellFormed :=
   fun _ _ hw hh h => (CallLemmas.call_all hw hh h).1
 
-/-- Proves `CallRootBooted`. -/
+/-- Proves `CallRootBooted`. Feature: `krepi.kernel.ipc`. -/
 public theorem callRootBooted : CallRootBooted :=
   fun _ _ hw hh h => (CallLemmas.call_all hw hh h).2.1.1
 
-/-- Proves `CallOwnersDistinct`. -/
+/-- Proves `CallOwnersDistinct`. Feature: `krepi.kernel.ipc`. -/
 public theorem callOwnersDistinct : CallOwnersDistinct :=
   fun _ _ hw hh h => (CallLemmas.call_all hw hh h).2.1.2.1
 
-/-- Proves `CallQueuesLinked`. -/
+/-- Proves `CallQueuesLinked`. Feature: `krepi.kernel.ipc`. -/
 public theorem callQueuesLinked : CallQueuesLinked :=
   fun _ _ hw hh h => (CallLemmas.call_all hw hh h).2.1.2.2.1
 
-/-- Proves `CallReceiversWait`. -/
+/-- Proves `CallReceiversWait`. Feature: `krepi.kernel.ipc`. -/
 public theorem callReceiversWait : CallReceiversWait :=
   fun _ _ hw hh h => (CallLemmas.call_all hw hh h).2.1.2.2.2.1
 
-/-- Proves `CallCallsWait`. -/
+/-- Proves `CallCallsWait`. Feature: `krepi.kernel.ipc`. -/
 public theorem callCallsWait : CallCallsWait :=
   fun _ _ hw hh h => (CallLemmas.call_all hw hh h).2.1.2.2.2.2.1
 
-/-- Proves `CallWaitsBlock`. -/
+/-- Proves `CallWaitsBlock`. Feature: `krepi.kernel.ipc`. -/
 public theorem callWaitsBlock : CallWaitsBlock :=
   fun _ _ hw hh h => (CallLemmas.call_all hw hh h).2.1.2.2.2.2.2.1
 
-/-- Proves `CallServingMatches`. -/
+/-- Proves `CallServingMatches`. Feature: `krepi.kernel.ipc`. -/
 public theorem callServingMatches : CallServingMatches :=
   fun _ _ hw hh h => (CallLemmas.call_all hw hh h).2.1.2.2.2.2.2.2.1
 
-/-- Proves `CallLoansFollowCalls`. -/
+/-- Proves `CallLoansFollowCalls`. Feature: `krepi.kernel.ipc`. -/
 public theorem callLoansFollowCalls : CallLoansFollowCalls :=
   fun _ _ hw hh h => (CallLemmas.call_all hw hh h).2.1.2.2.2.2.2.2.2.1
 
-/-- Proves `CallAcyclic`. -/
+/-- Proves `CallAcyclic`. Feature: `krepi.kernel.ipc`. -/
 public theorem callAcyclic : CallAcyclic :=
   fun _ _ hw hh h => (CallLemmas.call_all hw hh h).2.1.2.2.2.2.2.2.2.2.1
 
-/-- Proves `CallRepliesHeld`. -/
+/-- Proves `CallRepliesHeld`. Feature: `krepi.kernel.ipc`. -/
 public theorem callRepliesHeld : CallRepliesHeld :=
   fun _ _ hw hh h => (CallLemmas.call_all hw hh h).2.1.2.2.2.2.2.2.2.2.2
 
-/-- Proves `CallTransfersCommitted`. -/
+/-- Proves `CallTransfersCommitted`. Feature: `krepi.kernel.ipc`. -/
 public theorem callTransfersCommitted : CallTransfersCommitted :=
   fun _ _ hw hh ht h => (CallLemmas.call_all hw hh h).2.2 ht
 
-/-- Proves `ReceiveWellFormed`. -/
+/-- Proves `ReceiveWellFormed`. Feature: `krepi.kernel.ipc`. -/
 public theorem receiveWellFormed : ReceiveWellFormed :=
   fun _ _ hw hh h => (ReceiveLemmas.receive_all hw hh h).1
 
-/-- Proves `ReceiveRootBooted`. -/
+/-- Proves `ReceiveRootBooted`. Feature: `krepi.kernel.ipc`. -/
 public theorem receiveRootBooted : ReceiveRootBooted :=
   fun _ _ _ hh h => ((ComposedLemmas.step_moves h).projects hh.1).2
 
-/-- Proves `ReceiveOwnersDistinct`. -/
+/-- Proves `ReceiveOwnersDistinct`. Feature: `krepi.kernel.ipc`. -/
 public theorem receiveOwnersDistinct : ReceiveOwnersDistinct :=
   fun _ _ hw hh h => (ReceiveLemmas.receive_all hw hh h).2.1.2.1
 
-/-- Proves `ReceiveQueuesLinked`. -/
+/-- Proves `ReceiveQueuesLinked`. Feature: `krepi.kernel.ipc`. -/
 public theorem receiveQueuesLinked : ReceiveQueuesLinked :=
   fun _ _ hw hh h => (ReceiveLemmas.receive_all hw hh h).2.1.2.2.1
 
-/-- Proves `ReceiveReceiversWait`. -/
+/-- Proves `ReceiveReceiversWait`. Feature: `krepi.kernel.ipc`. -/
 public theorem receiveReceiversWait : ReceiveReceiversWait :=
   fun _ _ hw hh h => (ReceiveLemmas.receive_all hw hh h).2.1.2.2.2.1
 
-/-- Proves `ReceiveCallsWait`. -/
+/-- Proves `ReceiveCallsWait`. Feature: `krepi.kernel.ipc`. -/
 public theorem receiveCallsWait : ReceiveCallsWait :=
   fun _ _ hw hh h => (ReceiveLemmas.receive_all hw hh h).2.1.2.2.2.2.1
 
-/-- Proves `ReceiveWaitsBlock`. -/
+/-- Proves `ReceiveWaitsBlock`. Feature: `krepi.kernel.ipc`. -/
 public theorem receiveWaitsBlock : ReceiveWaitsBlock :=
   fun _ _ hw hh h => (ReceiveLemmas.receive_all hw hh h).2.1.2.2.2.2.2.1
 
-/-- Proves `ReceiveServingMatches`. -/
+/-- Proves `ReceiveServingMatches`. Feature: `krepi.kernel.ipc`. -/
 public theorem receiveServingMatches : ReceiveServingMatches :=
   fun _ _ hw hh h => (ReceiveLemmas.receive_all hw hh h).2.1.2.2.2.2.2.2.1
 
-/-- Proves `ReceiveLoansFollowCalls`. -/
+/-- Proves `ReceiveLoansFollowCalls`. Feature: `krepi.kernel.ipc`. -/
 public theorem receiveLoansFollowCalls : ReceiveLoansFollowCalls :=
   fun _ _ hw hh h => (ReceiveLemmas.receive_all hw hh h).2.1.2.2.2.2.2.2.2.1
 
-/-- Proves `ReceiveAcyclic`. -/
+/-- Proves `ReceiveAcyclic`. Feature: `krepi.kernel.ipc`. -/
 public theorem receiveAcyclic : ReceiveAcyclic :=
   fun _ _ hw hh h => (ReceiveLemmas.receive_all hw hh h).2.1.2.2.2.2.2.2.2.2.1
 
-/-- Proves `ReceiveRepliesHeld`. -/
+/-- Proves `ReceiveRepliesHeld`. Feature: `krepi.kernel.ipc`. -/
 public theorem receiveRepliesHeld : ReceiveRepliesHeld :=
   fun _ _ hw hh h => (ReceiveLemmas.receive_all hw hh h).2.1.2.2.2.2.2.2.2.2.2
 
-/-- Proves `ReceiveTransfersCommitted`. -/
+/-- Proves `ReceiveTransfersCommitted`. Feature: `krepi.kernel.ipc`. -/
 public theorem receiveTransfersCommitted : ReceiveTransfersCommitted :=
   fun _ _ hw hh ht h => (ReceiveLemmas.receive_all hw hh h).2.2 ht
 
-/-- Proves `ReplyWellFormed`. -/
+/-- Proves `ReplyWellFormed`. Feature: `krepi.kernel.ipc`. -/
 public theorem replyWellFormed : ReplyWellFormed :=
   fun _ _ hw hh h => ReplyEntryLemmas.reply_wellFormed hw hh h
 
-/-- Proves `ReplyRootBooted`. -/
+/-- Proves `ReplyRootBooted`. Feature: `krepi.kernel.ipc`. -/
 public theorem replyRootBooted : ReplyRootBooted :=
   fun _ _ _ hh h => ((ComposedLemmas.step_moves h).projects hh.1).2
 
-/-- Proves `ReplyOwnersDistinct`. -/
+/-- Proves `ReplyOwnersDistinct`. Feature: `krepi.kernel.ipc`. -/
 public theorem replyOwnersDistinct : ReplyOwnersDistinct :=
   fun _ _ hw hh h => (ReplyEntryLemmas.reply_holds hw hh h).2.1
 
-/-- Proves `ReplyQueuesLinked`. -/
+/-- Proves `ReplyQueuesLinked`. Feature: `krepi.kernel.ipc`. -/
 public theorem replyQueuesLinked : ReplyQueuesLinked :=
   fun _ _ hw hh h => (ReplyEntryLemmas.reply_holds hw hh h).2.2.1
 
-/-- Proves `ReplyReceiversWait`. -/
+/-- Proves `ReplyReceiversWait`. Feature: `krepi.kernel.ipc`. -/
 public theorem replyReceiversWait : ReplyReceiversWait :=
   fun _ _ hw hh h => (ReplyEntryLemmas.reply_holds hw hh h).2.2.2.1
 
-/-- Proves `ReplyCallsWait`. -/
+/-- Proves `ReplyCallsWait`. Feature: `krepi.kernel.ipc`. -/
 public theorem replyCallsWait : ReplyCallsWait :=
   fun _ _ hw hh h => (ReplyEntryLemmas.reply_holds hw hh h).2.2.2.2.1
 
-/-- Proves `ReplyWaitsBlock`. -/
+/-- Proves `ReplyWaitsBlock`. Feature: `krepi.kernel.ipc`. -/
 public theorem replyWaitsBlock : ReplyWaitsBlock :=
   fun _ _ hw hh h => (ReplyEntryLemmas.reply_holds hw hh h).2.2.2.2.2.1
 
-/-- Proves `ReplyServingMatches`. -/
+/-- Proves `ReplyServingMatches`. Feature: `krepi.kernel.ipc`. -/
 public theorem replyServingMatches : ReplyServingMatches :=
   fun _ _ hw hh h => (ReplyEntryLemmas.reply_holds hw hh h).2.2.2.2.2.2.1
 
-/-- Proves `ReplyLoansFollowCalls`. -/
+/-- Proves `ReplyLoansFollowCalls`. Feature: `krepi.kernel.ipc`. -/
 public theorem replyLoansFollowCalls : ReplyLoansFollowCalls :=
   fun _ _ hw hh h => (ReplyEntryLemmas.reply_holds hw hh h).2.2.2.2.2.2.2.1
 
-/-- Proves `ReplyAcyclic`. -/
+/-- Proves `ReplyAcyclic`. Feature: `krepi.kernel.ipc`. -/
 public theorem replyAcyclic : ReplyAcyclic :=
   fun _ _ hw hh h => (ReplyEntryLemmas.reply_holds hw hh h).2.2.2.2.2.2.2.2.1
 
-/-- Proves `ReplyRepliesHeld`. -/
+/-- Proves `ReplyRepliesHeld`. Feature: `krepi.kernel.ipc`. -/
 public theorem replyRepliesHeld : ReplyRepliesHeld :=
   fun _ _ hw hh h => (ReplyEntryLemmas.reply_holds hw hh h).2.2.2.2.2.2.2.2.2
 
-/-- Proves `ReplyTransfersCommitted`. -/
+/-- Proves `ReplyTransfersCommitted`. Feature: `krepi.kernel.ipc`. -/
 public theorem replyTransfersCommitted : ReplyTransfersCommitted :=
   fun _ _ hw hh ht h => ReplyEntryLemmas.reply_transfersCommitted hw hh ht h
 
-/-- Proves `SettleWellFormed`. -/
+/-- Proves `SettleWellFormed`. Feature: `krepi.kernel.ipc`. -/
 public theorem settleWellFormed : SettleWellFormed :=
   fun _ _ hw hh h => SettleLemmas.settle_wellFormed hw hh h
 
-/-- Proves `SettleRootBooted`. -/
+/-- Proves `SettleRootBooted`. Feature: `krepi.kernel.ipc`. -/
 public theorem settleRootBooted : SettleRootBooted :=
   fun _ _ _ hh h => ((ComposedLemmas.step_moves h).projects hh.1).2
 
-/-- Proves `SettleOwnersDistinct`. -/
+/-- Proves `SettleOwnersDistinct`. Feature: `krepi.kernel.ipc`. -/
 public theorem settleOwnersDistinct : SettleOwnersDistinct :=
   fun _ _ hw hh h => (SettleLemmas.settle_holds hw hh h).2.1
 
-/-- Proves `SettleQueuesLinked`. -/
+/-- Proves `SettleQueuesLinked`. Feature: `krepi.kernel.ipc`. -/
 public theorem settleQueuesLinked : SettleQueuesLinked :=
   fun _ _ hw hh h => (SettleLemmas.settle_holds hw hh h).2.2.1
 
-/-- Proves `SettleReceiversWait`. -/
+/-- Proves `SettleReceiversWait`. Feature: `krepi.kernel.ipc`. -/
 public theorem settleReceiversWait : SettleReceiversWait :=
   fun _ _ hw hh h => (SettleLemmas.settle_holds hw hh h).2.2.2.1
 
-/-- Proves `SettleCallsWait`. -/
+/-- Proves `SettleCallsWait`. Feature: `krepi.kernel.ipc`. -/
 public theorem settleCallsWait : SettleCallsWait :=
   fun _ _ hw hh h => (SettleLemmas.settle_holds hw hh h).2.2.2.2.1
 
-/-- Proves `SettleWaitsBlock`. -/
+/-- Proves `SettleWaitsBlock`. Feature: `krepi.kernel.ipc`. -/
 public theorem settleWaitsBlock : SettleWaitsBlock :=
   fun _ _ hw hh h => (SettleLemmas.settle_holds hw hh h).2.2.2.2.2.1
 
-/-- Proves `SettleServingMatches`. -/
+/-- Proves `SettleServingMatches`. Feature: `krepi.kernel.ipc`. -/
 public theorem settleServingMatches : SettleServingMatches :=
   fun _ _ hw hh h => (SettleLemmas.settle_holds hw hh h).2.2.2.2.2.2.1
 
-/-- Proves `SettleLoansFollowCalls`. -/
+/-- Proves `SettleLoansFollowCalls`. Feature: `krepi.kernel.ipc`. -/
 public theorem settleLoansFollowCalls : SettleLoansFollowCalls :=
   fun _ _ hw hh h => (SettleLemmas.settle_holds hw hh h).2.2.2.2.2.2.2.1
 
-/-- Proves `SettleAcyclic`. -/
+/-- Proves `SettleAcyclic`. Feature: `krepi.kernel.ipc`. -/
 public theorem settleAcyclic : SettleAcyclic :=
   fun _ _ hw hh h => (SettleLemmas.settle_holds hw hh h).2.2.2.2.2.2.2.2.1
 
-/-- Proves `SettleRepliesHeld`. -/
+/-- Proves `SettleRepliesHeld`. Feature: `krepi.kernel.ipc`. -/
 public theorem settleRepliesHeld : SettleRepliesHeld :=
   fun _ _ hw hh h => (SettleLemmas.settle_holds hw hh h).2.2.2.2.2.2.2.2.2
 
-/-- Proves `SettleTransfersCommitted`. -/
+/-- Proves `SettleTransfersCommitted`. Feature: `krepi.kernel.ipc`. -/
 public theorem settleTransfersCommitted : SettleTransfersCommitted :=
   fun _ _ hw hh ht h => SettleLemmas.settle_transfersCommitted hw hh ht h
 
-/-- Proves `ReplyDeletedWellFormed`. -/
+/-- Proves `ReplyDeletedWellFormed`. Feature: `krepi.kernel.ipc`. -/
 public theorem replyDeletedWellFormed : ReplyDeletedWellFormed :=
   fun _ _ hw hh h => SettleLemmas.replyDeleted_wellFormed hw hh h
 
-/-- Proves `ReplyDeletedRootBooted`. -/
+/-- Proves `ReplyDeletedRootBooted`. Feature: `krepi.kernel.ipc`. -/
 public theorem replyDeletedRootBooted : ReplyDeletedRootBooted :=
   fun _ _ _ hh h => ((ComposedLemmas.step_moves h).projects hh.1).2
 
-/-- Proves `ReplyDeletedOwnersDistinct`. -/
+/-- Proves `ReplyDeletedOwnersDistinct`. Feature: `krepi.kernel.ipc`. -/
 public theorem replyDeletedOwnersDistinct : ReplyDeletedOwnersDistinct :=
   fun _ _ hw hh h => (SettleLemmas.replyDeleted_holds hw hh h).2.1
 
-/-- Proves `ReplyDeletedQueuesLinked`. -/
+/-- Proves `ReplyDeletedQueuesLinked`. Feature: `krepi.kernel.ipc`. -/
 public theorem replyDeletedQueuesLinked : ReplyDeletedQueuesLinked :=
   fun _ _ hw hh h => (SettleLemmas.replyDeleted_holds hw hh h).2.2.1
 
-/-- Proves `ReplyDeletedReceiversWait`. -/
+/-- Proves `ReplyDeletedReceiversWait`. Feature: `krepi.kernel.ipc`. -/
 public theorem replyDeletedReceiversWait : ReplyDeletedReceiversWait :=
   fun _ _ hw hh h => (SettleLemmas.replyDeleted_holds hw hh h).2.2.2.1
 
-/-- Proves `ReplyDeletedCallsWait`. -/
+/-- Proves `ReplyDeletedCallsWait`. Feature: `krepi.kernel.ipc`. -/
 public theorem replyDeletedCallsWait : ReplyDeletedCallsWait :=
   fun _ _ hw hh h => (SettleLemmas.replyDeleted_holds hw hh h).2.2.2.2.1
 
-/-- Proves `ReplyDeletedWaitsBlock`. -/
+/-- Proves `ReplyDeletedWaitsBlock`. Feature: `krepi.kernel.ipc`. -/
 public theorem replyDeletedWaitsBlock : ReplyDeletedWaitsBlock :=
   fun _ _ hw hh h => (SettleLemmas.replyDeleted_holds hw hh h).2.2.2.2.2.1
 
-/-- Proves `ReplyDeletedServingMatches`. -/
+/-- Proves `ReplyDeletedServingMatches`. Feature: `krepi.kernel.ipc`. -/
 public theorem replyDeletedServingMatches : ReplyDeletedServingMatches :=
   fun _ _ hw hh h => (SettleLemmas.replyDeleted_holds hw hh h).2.2.2.2.2.2.1
 
-/-- Proves `ReplyDeletedLoansFollowCalls`. -/
+/-- Proves `ReplyDeletedLoansFollowCalls`. Feature: `krepi.kernel.ipc`. -/
 public theorem replyDeletedLoansFollowCalls : ReplyDeletedLoansFollowCalls :=
   fun _ _ hw hh h => (SettleLemmas.replyDeleted_holds hw hh h).2.2.2.2.2.2.2.1
 
-/-- Proves `ReplyDeletedAcyclic`. -/
+/-- Proves `ReplyDeletedAcyclic`. Feature: `krepi.kernel.ipc`. -/
 public theorem replyDeletedAcyclic : ReplyDeletedAcyclic :=
   fun _ _ hw hh h => (SettleLemmas.replyDeleted_holds hw hh h).2.2.2.2.2.2.2.2.1
 
-/-- Proves `ReplyDeletedRepliesHeld`. -/
+/-- Proves `ReplyDeletedRepliesHeld`. Feature: `krepi.kernel.ipc`. -/
 public theorem replyDeletedRepliesHeld : ReplyDeletedRepliesHeld :=
   fun _ _ hw hh h => (SettleLemmas.replyDeleted_holds hw hh h).2.2.2.2.2.2.2.2.2
 
-/-- Proves `ReplyDeletedTransfersCommitted`. -/
+/-- Proves `ReplyDeletedTransfersCommitted`. Feature: `krepi.kernel.ipc`. -/
 public theorem replyDeletedTransfersCommitted : ReplyDeletedTransfersCommitted :=
   fun _ _ hw hh ht h => SettleLemmas.replyDeleted_transfersCommitted hw hh ht h
 
-/-- Proves `DrainStepWellFormed`. -/
+/-- Proves `DrainStepWellFormed`. Feature: `krepi.kernel.ipc`. -/
 public theorem drainStepWellFormed : DrainStepWellFormed :=
   fun _ _ hw hh h => SettleLemmas.drainStep_wellFormed hw hh h
 
-/-- Proves `DrainStepRootBooted`. -/
+/-- Proves `DrainStepRootBooted`. Feature: `krepi.kernel.ipc`. -/
 public theorem drainStepRootBooted : DrainStepRootBooted :=
   fun _ _ _ hh h => ((ComposedLemmas.step_moves h).projects hh.1).2
 
-/-- Proves `DrainStepOwnersDistinct`. -/
+/-- Proves `DrainStepOwnersDistinct`. Feature: `krepi.kernel.ipc`. -/
 public theorem drainStepOwnersDistinct : DrainStepOwnersDistinct :=
   fun _ _ hw hh h => (SettleLemmas.drainStep_holds hw hh h).2.1
 
-/-- Proves `DrainStepQueuesLinked`. -/
+/-- Proves `DrainStepQueuesLinked`. Feature: `krepi.kernel.ipc`. -/
 public theorem drainStepQueuesLinked : DrainStepQueuesLinked :=
   fun _ _ hw hh h => (SettleLemmas.drainStep_holds hw hh h).2.2.1
 
-/-- Proves `DrainStepReceiversWait`. -/
+/-- Proves `DrainStepReceiversWait`. Feature: `krepi.kernel.ipc`. -/
 public theorem drainStepReceiversWait : DrainStepReceiversWait :=
   fun _ _ hw hh h => (SettleLemmas.drainStep_holds hw hh h).2.2.2.1
 
-/-- Proves `DrainStepCallsWait`. -/
+/-- Proves `DrainStepCallsWait`. Feature: `krepi.kernel.ipc`. -/
 public theorem drainStepCallsWait : DrainStepCallsWait :=
   fun _ _ hw hh h => (SettleLemmas.drainStep_holds hw hh h).2.2.2.2.1
 
-/-- Proves `DrainStepWaitsBlock`. -/
+/-- Proves `DrainStepWaitsBlock`. Feature: `krepi.kernel.ipc`. -/
 public theorem drainStepWaitsBlock : DrainStepWaitsBlock :=
   fun _ _ hw hh h => (SettleLemmas.drainStep_holds hw hh h).2.2.2.2.2.1
 
-/-- Proves `DrainStepServingMatches`. -/
+/-- Proves `DrainStepServingMatches`. Feature: `krepi.kernel.ipc`. -/
 public theorem drainStepServingMatches : DrainStepServingMatches :=
   fun _ _ hw hh h => (SettleLemmas.drainStep_holds hw hh h).2.2.2.2.2.2.1
 
-/-- Proves `DrainStepLoansFollowCalls`. -/
+/-- Proves `DrainStepLoansFollowCalls`. Feature: `krepi.kernel.ipc`. -/
 public theorem drainStepLoansFollowCalls : DrainStepLoansFollowCalls :=
   fun _ _ hw hh h => (SettleLemmas.drainStep_holds hw hh h).2.2.2.2.2.2.2.1
 
-/-- Proves `DrainStepAcyclic`. -/
+/-- Proves `DrainStepAcyclic`. Feature: `krepi.kernel.ipc`. -/
 public theorem drainStepAcyclic : DrainStepAcyclic :=
   fun _ _ hw hh h => (SettleLemmas.drainStep_holds hw hh h).2.2.2.2.2.2.2.2.1
 
-/-- Proves `DrainStepRepliesHeld`. -/
+/-- Proves `DrainStepRepliesHeld`. Feature: `krepi.kernel.ipc`. -/
 public theorem drainStepRepliesHeld : DrainStepRepliesHeld :=
   fun _ _ hw hh h => (SettleLemmas.drainStep_holds hw hh h).2.2.2.2.2.2.2.2.2
 
-/-- Proves `DrainStepTransfersCommitted`. -/
+/-- Proves `DrainStepTransfersCommitted`. Feature: `krepi.kernel.ipc`. -/
 public theorem drainStepTransfersCommitted : DrainStepTransfersCommitted :=
   fun _ _ hw hh ht h => SettleLemmas.drainStep_transfersCommitted hw hh ht h
 

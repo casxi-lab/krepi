@@ -21,47 +21,46 @@ Every theorem here is proved, from the lemmas of
 sequence of its moves, which from a booted root is a projection. No proof
 module imports this one; lemmas that several proof modules share go into
 modules of their own that hold no registered theorem. Mathlib is imported so
-that the gate counts the heartbeats of each theorem. No feature document
-covers the component, so the theorems name no feature ID.
+that the gate counts the heartbeats of each theorem.
 -/
 
 namespace Krepi.Proofs.Ipc.Composed
 
 open Krepi.SpecProperties.Ipc Krepi.Proofs.Ipc.ComposedLemmas
 
-/-- Proves `InitEndpointProjects`. -/
+/-- Proves `InitEndpointProjects`. Feature: `krepi.kernel.ipc`. -/
 public theorem initEndpointProjects : InitEndpointProjects :=
   fun _ _ _ hh h => ((step_moves h).projects hh.1).1
 
-/-- Proves `CallProjects`. -/
+/-- Proves `CallProjects`. Feature: `krepi.kernel.ipc`. -/
 public theorem callProjects : CallProjects :=
   fun _ _ _ hh h => ((step_moves h).projects hh.1).1
 
-/-- Proves `ReceiveProjects`. -/
+/-- Proves `ReceiveProjects`. Feature: `krepi.kernel.ipc`. -/
 public theorem receiveProjects : ReceiveProjects :=
   fun _ _ _ hh h => ((step_moves h).projects hh.1).1
 
-/-- Proves `ReplyProjects`. -/
+/-- Proves `ReplyProjects`. Feature: `krepi.kernel.ipc`. -/
 public theorem replyProjects : ReplyProjects :=
   fun _ _ _ hh h => ((step_moves h).projects hh.1).1
 
-/-- Proves `SettleProjects`. -/
+/-- Proves `SettleProjects`. Feature: `krepi.kernel.ipc`. -/
 public theorem settleProjects : SettleProjects :=
   fun _ _ _ hh h => ((step_moves h).projects hh.1).1
 
-/-- Proves `ReplyDeletedProjects`. -/
+/-- Proves `ReplyDeletedProjects`. Feature: `krepi.kernel.ipc`. -/
 public theorem replyDeletedProjects : ReplyDeletedProjects :=
   fun _ _ _ hh h => ((step_moves h).projects hh.1).1
 
-/-- Proves `DrainStepProjects`. -/
+/-- Proves `DrainStepProjects`. Feature: `krepi.kernel.ipc`. -/
 public theorem drainStepProjects : DrainStepProjects :=
   fun _ _ _ hh h => ((step_moves h).projects hh.1).1
 
-/-- Proves `ProjectsReachable`. -/
+/-- Proves `ProjectsReachable`. Feature: `krepi.kernel.ipc`. -/
 public theorem projectsReachable : ProjectsReachable :=
   fun _ _ h hr => loanSteps_reachable h hr
 
-/-- Proves `BootLedgerReachable`. -/
+/-- Proves `BootLedgerReachable`. Feature: `krepi.kernel.ipc`. -/
 public theorem bootLedgerReachable : BootLedgerReachable :=
   fun _ h => boot_reachable h
 

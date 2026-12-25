@@ -22,8 +22,7 @@ after each link of the chain of nested calls, each checked there by a
 decision of its own. No proof module imports this one; lemmas that several
 proof modules share go into modules of their own that hold no registered
 theorem. Mathlib is imported so that the gate counts the heartbeats of each
-theorem. No feature document covers the component, so the theorems name no
-feature ID.
+theorem.
 -/
 
 namespace Krepi.Proofs.Ipc.Stp
@@ -41,93 +40,93 @@ local instance instDecidableEqExcept {ε α : Type} [DecidableEq ε] [DecidableE
   | .ok _, .error _ => isFalse nofun
   | .error _, .ok _ => isFalse nofun
 
-/-- Proves `EndpointsAccepted`. -/
+/-- Proves `EndpointsAccepted`. Feature: `krepi.kernel.ipc`. -/
 public theorem endpointsAccepted : EndpointsAccepted := by
   unfold EndpointsAccepted; rw [F_eq]; decide +kernel
 
-/-- Proves `EndpointsRejected`. -/
+/-- Proves `EndpointsRejected`. Feature: `krepi.kernel.ipc`. -/
 public theorem endpointsRejected : EndpointsRejected := by
   unfold EndpointsRejected; rw [F_eq]; decide +kernel
 
-/-- Proves `CallsAccepted`. -/
+/-- Proves `CallsAccepted`. Feature: `krepi.kernel.ipc`. -/
 public theorem callsAccepted : CallsAccepted := by
   unfold CallsAccepted; rw [F_eq]; decide +kernel
 
-/-- Proves `CallsRejected`. -/
+/-- Proves `CallsRejected`. Feature: `krepi.kernel.ipc`. -/
 public theorem callsRejected : CallsRejected := by
   unfold CallsRejected; rw [F_eq]; decide +kernel
 
-/-- Proves `CyclesAccepted`. -/
+/-- Proves `CyclesAccepted`. Feature: `krepi.kernel.ipc`. -/
 public theorem cyclesAccepted : CyclesAccepted := by
   unfold CyclesAccepted CYCLE; rw [F_eq]
   simp only [List.cons_append, List.nil_append, obs_run2 cycle_ok]; decide +kernel
 
-/-- Proves `CyclesRejected`. -/
+/-- Proves `CyclesRejected`. Feature: `krepi.kernel.ipc`. -/
 public theorem cyclesRejected : CyclesRejected := by
   unfold CyclesRejected CYCLE; rw [F_eq, obs_run2 cycle_ok]; decide +kernel
 
-/-- Proves `RepliesAccepted`. -/
+/-- Proves `RepliesAccepted`. Feature: `krepi.kernel.ipc`. -/
 public theorem repliesAccepted : RepliesAccepted := by
   unfold RepliesAccepted; rw [F_eq]; decide +kernel
 
-/-- Proves `RepliesRejected`. -/
+/-- Proves `RepliesRejected`. Feature: `krepi.kernel.ipc`. -/
 public theorem repliesRejected : RepliesRejected := by
   unfold RepliesRejected; rw [F_eq]; decide +kernel
 
-/-- Proves `BadgesAccepted`. -/
+/-- Proves `BadgesAccepted`. Feature: `krepi.kernel.ipc`. -/
 public theorem badgesAccepted : BadgesAccepted := by
   unfold BadgesAccepted; rw [F_eq]; decide +kernel
 
-/-- Proves `BadgesRejected`. -/
+/-- Proves `BadgesRejected`. Feature: `krepi.kernel.ipc`. -/
 public theorem badgesRejected : BadgesRejected := by
   unfold BadgesRejected; rw [F_eq]; decide +kernel
 
-/-- Proves `TransferAccepted`. -/
+/-- Proves `TransferAccepted`. Feature: `krepi.kernel.ipc`. -/
 public theorem transferAccepted : TransferAccepted := by
   unfold TransferAccepted; rw [F_eq]; decide +kernel
 
-/-- Proves `TransferRejected`. -/
+/-- Proves `TransferRejected`. Feature: `krepi.kernel.ipc`. -/
 public theorem transferRejected : TransferRejected := by
   unfold TransferRejected; rw [F_eq]; decide +kernel
 
-/-- Proves `LendingAccepted`. -/
+/-- Proves `LendingAccepted`. Feature: `krepi.kernel.ipc`. -/
 public theorem lendingAccepted : LendingAccepted := by
   unfold LendingAccepted NESTED; rw [F_eq]
   simp only [List.cons_append, List.nil_append, obs_run2 nested_ok]; decide +kernel
 
-/-- Proves `LendingRejected`. -/
+/-- Proves `LendingRejected`. Feature: `krepi.kernel.ipc`. -/
 public theorem lendingRejected : LendingRejected := by
   unfold LendingRejected; rw [F_eq]; exact ⟨lendingChain, by decide +kernel⟩
 
-/-- Proves `DeadlinesAccepted`. -/
+/-- Proves `DeadlinesAccepted`. Feature: `krepi.kernel.ipc`. -/
 public theorem deadlinesAccepted : DeadlinesAccepted := by
   unfold DeadlinesAccepted; rw [F_eq]; decide +kernel
 
-/-- Proves `DeadlinesRejected`. -/
+/-- Proves `DeadlinesRejected`. Feature: `krepi.kernel.ipc`. -/
 public theorem deadlinesRejected : DeadlinesRejected := by
   unfold DeadlinesRejected; rw [F_eq]; decide +kernel
 
-/-- Proves `ClosureAccepted`. -/
+/-- Proves `ClosureAccepted`. Feature: `krepi.kernel.ipc`. -/
 public theorem closureAccepted : ClosureAccepted := by
   unfold ClosureAccepted; rw [F_eq]; decide +kernel
 
-/-- Proves `ClosureRejected`. -/
+/-- Proves `ClosureRejected`. Feature: `krepi.kernel.ipc`. -/
 public theorem closureRejected : ClosureRejected := by
   unfold ClosureRejected; rw [F_eq]; decide +kernel
 
-/-- Proves `RevocationAccepted`. -/
+/-- Proves `RevocationAccepted`. Feature: `krepi.kernel.ipc`. -/
 public theorem revocationAccepted : RevocationAccepted := by
   unfold RevocationAccepted; rw [F_eq]; decide +kernel
 
-/-- Proves `RevocationRejected`. -/
+/-- Proves `RevocationRejected`. Feature: `krepi.kernel.ipc`. -/
 public theorem revocationRejected : RevocationRejected := by
   unfold RevocationRejected; rw [F_eq]; decide +kernel
 
-/-- Proves `NoChangeAccepted`. -/
+/-- Proves `NoChangeAccepted`. Feature: `krepi.kernel.ipc`. -/
 public theorem noChangeAccepted : NoChangeAccepted := by
   unfold NoChangeAccepted; rw [F_eq]; decide +kernel
 
-/-- Proves `NoChangeRejected`. -/
+/-- Proves `NoChangeRejected`. Feature: `krepi.kernel.ipc`. -/
 public theorem noChangeRejected : NoChangeRejected := by
   unfold NoChangeRejected; rw [F_eq]; decide +kernel
 

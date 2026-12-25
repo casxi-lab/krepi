@@ -5496,55 +5496,55 @@
       "name": "Krepi.Statements.Ipc.InitEndpoint",
       "theorem": "Krepi.Proofs.Ipc.Refinement.Endpoints.initEndpoint",
       "module": "Krepi.Proofs.Ipc.Refinement.Endpoints",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.Statements.Ipc.CheckReceiver",
       "theorem": "Krepi.Proofs.Ipc.Refinement.Endpoints.checkReceiver",
       "module": "Krepi.Proofs.Ipc.Refinement.Endpoints",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.Statements.Ipc.HasCall",
       "theorem": "Krepi.Proofs.Ipc.Refinement.Endpoints.hasCall",
       "module": "Krepi.Proofs.Ipc.Refinement.Endpoints",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.Statements.Ipc.Call",
       "theorem": "Krepi.Proofs.Ipc.Refinement.Call.call",
       "module": "Krepi.Proofs.Ipc.Refinement.Call",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.Statements.Ipc.Receive",
       "theorem": "Krepi.Proofs.Ipc.Refinement.Receive.receive",
       "module": "Krepi.Proofs.Ipc.Refinement.Receive",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.Statements.Ipc.Reply",
       "theorem": "Krepi.Proofs.Ipc.Refinement.Ends.reply",
       "module": "Krepi.Proofs.Ipc.Refinement.Ends",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.Statements.Ipc.Settle",
       "theorem": "Krepi.Proofs.Ipc.Refinement.Ends.settle",
       "module": "Krepi.Proofs.Ipc.Refinement.Ends",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.Statements.Ipc.ReplyDeleted",
       "theorem": "Krepi.Proofs.Ipc.Refinement.Ends.replyDeleted",
       "module": "Krepi.Proofs.Ipc.Refinement.Ends",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.Statements.Ipc.DrainStep",
       "theorem": "Krepi.Proofs.Ipc.Refinement.Ends.drainStep",
       "module": "Krepi.Proofs.Ipc.Refinement.Ends",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Waits.BootWellFormed",

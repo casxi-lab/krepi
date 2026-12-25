@@ -49,7 +49,7 @@ namespace Krepi.Proofs.Ipc.Refinement.CapsLemmas
 section Functions
 
 /-- The write `f` after the write `y`, unless that failed. -/
-def placeThen (y : Written) (f : objects.WriteSet → Written) : Written :=
+def placeThen (y : WriteResult) (f : objects.WriteSet → WriteResult) : WriteResult :=
   match y with
   | (.Ok _, ws) => f ws
   | (.Err e, ws) => (.Err e, ws)
@@ -83,7 +83,7 @@ theorem count_one_eq (h : (countNow C k i stored).val < 2 ^ 64 - 1) :
   · rfl
 
 /-- The writes of a filling on the entries: the new one, its previous sibling and the parent. -/
-def graftIn (ws : objects.WriteSet) (p : capabilities.placing.Placement) : Written :=
+def graftIn (ws : objects.WriteSet) (p : capabilities.placing.Placement) : WriteResult :=
   placeThen (writeEntry ws p.reference p.entry) fun ws =>
   placeThen (writeLink ws p.entry.previous .Next p.reference) fun ws =>
   placeThen (writeLink ws p.parent .LastChild p.reference) fun ws =>
@@ -281,9 +281,9 @@ theorem run_graft (h : Run t ws₀ staged changed T ws s) {q : Nat} {E : Entry} 
   · exact ⟨w4, rfl, h4⟩
   · exact run_link h4 .Moving hs.moving hp
 
-/-- Stages that none refuses. -/
+/-- Stagings that none refuses. -/
 theorem placing_stages_of (hU : Usize64) (ks : List objects.WriteKey) :
-    ∀ {ws : objects.WriteSet}, Stages t ws ks ws' →
+    ∀ {ws : objects.WriteSet}, StageRun t ws ks ws' →
       allStaged (placing_stages t ws ks).1 = .Ok () ∧ (placing_stages t ws ks).2 = ws' := by
   induction ks with
   | nil => exact fun h => ⟨rfl, Eq.symm h⟩
@@ -476,7 +476,7 @@ theorem tables_install_spec :
   intro hU T t ws B s process slot k reference rights record keys hB hroom hw hc
   obtain ⟨p, vp, hp⟩ := tables_install_eq hU hB hw hc process slot k reference rights record
   obtain ⟨⟨r, T', ws'⟩, hz, vz⟩ := spec_iff.mp (place_spec hU hB hroom hw hc vp installPlan_error
-    (.inr (List.mem_append_right _ (List.mem_singleton.2 rfl)))
+    (.inr record_mem_installKeys)
     fun c P h => ⟨(installPlan_placing hw h).1, (installPlan_placing hw h).2.2⟩)
   rw [place_eq_of_repr hU hB hw hc, ok.injEq] at hz
   simp only [hp, hz, spec_ok]
