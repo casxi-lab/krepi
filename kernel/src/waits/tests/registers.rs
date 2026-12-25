@@ -40,12 +40,17 @@ fn completed(kind: WaitKind, form: Form, outcome: Outcome) -> Completion {
     match kind {
         WaitKind::Notification => assert_eq!(bench.wait_on(thread, waits, 12, 0), BLOCKED),
         WaitKind::Sleep => assert_eq!(bench.sleep(thread, 12, 0), BLOCKED),
+        WaitKind::WaitSet => {
+            let [a, b] = bench.more().map(Some);
+            bench.register(thread, [a, b, None, None]);
+            assert_eq!(bench.wait_on_set(thread, 12, NOT_CALLED, 0), BLOCKED);
+        }
         _ => bench.begin(thread, 12),
     }
     assert_eq!(bench.wait(thread).form, Form::Six);
     bench.force(thread, |wait| wait.form = form);
     let (given, completion) = bench.complete(thread, outcome);
-    let wakes = !matches!(outcome, Outcome::Revoked(_));
+    let wakes = !matches!(outcome, Outcome::Revoked(_, _));
     assert_eq!(given, wakes.then_some(thread));
     assert_eq!(bench.wait(thread).kind, WaitKind::None);
     completion.expect("the results of the wait")
@@ -54,7 +59,8 @@ fn completed(kind: WaitKind, form: Form, outcome: Outcome) -> Completion {
 /// A completion writes the code of its outcome and its values into the
 /// registers of the form of its wait, `x0` to `x5` for every wait of an
 /// operation, 0 where the outcome has no value, and no other field. A wait on a
-/// notification has its bits as the first value, and a sleep none.
+/// notification has its bits as the first value, and a sleep none; one on a wait
+/// set has its ready set and its removed set, also when a revocation ends it.
 #[test]
 fn a_completion_writes_the_registers_of_its_form() {
     let bounds = Bounds::new(CODE, PAGE, STACK, PAGE).expect("the ranges of the tests");
@@ -65,13 +71,26 @@ fn a_completion_writes_the_registers_of_its_form() {
         (call, Form::Six, Outcome::Success(values), values),
         (call, Form::Six, Outcome::Timeout, [0; 5]),
         (call, Form::Six, Outcome::PeerClosed, [0; 5]),
-        (call, Form::Six, Outcome::Revoked(CAPABILITY), [0; 5]),
+        (
+            call,
+            Form::Six,
+            Outcome::Revoked(CAPABILITY, NO_POSITION),
+            [0; 5],
+        ),
         (call, Form::Six, refused, [0; 5]),
         (call, Form::Two, Outcome::Success(values), values),
         (call, Form::Two, Outcome::Timeout, [0; 5]),
         (waits, Form::Six, success(9), [9, 0, 0, 0, 0]),
         (waits, Form::Six, Outcome::Timeout, [0; 5]),
         (WaitKind::Sleep, Form::Six, success(0), [0; 5]),
+        (WaitKind::WaitSet, Form::Six, report(5, 2), [5, 2, 0, 0, 0]),
+        (WaitKind::WaitSet, Form::Six, Outcome::Timeout, [0; 5]),
+        (
+            WaitKind::WaitSet,
+            Form::Six,
+            Outcome::Revoked(CAPABILITY, [false, true, false, false]),
+            [0, 2, 0, 0, 0],
+        ),
     ];
     for (kind, form, outcome, values) in cases {
         let mut context = saved();
@@ -85,8 +104,8 @@ fn a_completion_writes_the_registers_of_its_form() {
 }
 
 /// A saved context that `validate` refuses gets no register, and the wait, that
-/// of a call, that on a notification or a sleep, has ended with its thread
-/// given all the same.
+/// of a call, that on a notification or on a wait set or a sleep, has ended with
+/// its thread given all the same.
 #[test]
 fn a_refused_context_gets_no_result_and_its_wait_ends() {
     let bounds = Bounds::new(CODE, PAGE, STACK, PAGE).expect("the ranges of the tests");
@@ -106,6 +125,8 @@ fn a_refused_context_gets_no_result_and_its_wait_ends() {
             (WaitKind::Notification, Form::Six, success(9)),
             (WaitKind::Notification, Form::Six, Outcome::Timeout),
             (WaitKind::Sleep, Form::Six, success(0)),
+            (WaitKind::WaitSet, Form::Six, report(3, 0)),
+            (WaitKind::WaitSet, Form::Six, Outcome::Timeout),
         ] {
             let results = completed(kind, form, outcome);
             results.write(&mut context, &bounds, 77);

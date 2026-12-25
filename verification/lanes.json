@@ -75,6 +75,14 @@
       ],
       "modules": [],
       "budget": 2400
+    },
+    {
+      "name": "creation",
+      "components": [
+        "Creation"
+      ],
+      "modules": [],
+      "budget": 2400
     }
   ]
 }

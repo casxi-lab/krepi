@@ -32,15 +32,20 @@ use std::string::String;
 use std::vec::Vec;
 
 mod calls;
+mod compositions;
 mod cycles;
 mod endings;
 mod errors;
 mod examples;
 mod model;
+mod releases;
 mod replies;
 mod results;
+mod revocations;
+mod sources;
 mod transfers;
 mod transitions;
+mod winners;
 mod writes;
 
 /// The capacity of the process, the thread, the endpoint and the notification

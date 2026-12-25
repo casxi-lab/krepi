@@ -448,9 +448,10 @@ thread under full load runs on its credit in every period.
 
 ## Admission
 
-**Description.** A new thread is admitted once, in the creation of its
-process, with the class, the amounts and the ceiling that its creator
-gives. Neither the class nor the ceiling may be above the class of the
+**Description.** A new thread is admitted once, when it is created, with
+the class, the amounts and the ceiling that its creator gives; a process
+has one thread, created with it, so the creation of the process admits
+it. Neither the class nor the ceiling may be above the class of the
 creator. The creation gives one amount for each class, 0 for each class
 above the thread's, and carves each from the creator's holding of that
 class: the amount of its class, of at least 1 tick, is its budget, and
@@ -558,7 +559,8 @@ processes with budgets from EL0.
   [memory and address spaces](../memory/README.md) domain.
 - The operation numbers and the encoding of `yield` and of the class, the
   amount of each class and the ceiling of a creation belong to the
-  operation inventory of the runtime ABI and SDK domain.
+  operation inventory of the [runtime ABI and SDK](../runtime-sdk/README.md)
+  domain.
 - The POSIX interfaces of scheduling built on the classes belong to the
   compatibility personalities.
 

@@ -26,10 +26,10 @@
 //! and the counts that the write set in progress changes. Every entry but
 //! `Tables::new` takes the object table by `&`, the table on whose entries
 //! `Tables::new` made these tables, as the last commit left it. The read
-//! entries, `lookup` and `count`, read the object table alone. The checks of
-//! a reservation made apart, `check_source`, `check_depth` and `check_slot`,
-//! take the buffer by `&` and read through its copies. A write entry
-//! also takes the write-set buffer of the executing CPU by `&mut`, reads
+//! entries, `lookup`, `count` and `in_subtree`, read the object table alone.
+//! The checks of a reservation made apart, `check_source`, `check_depth` and
+//! `check_slot`, take the buffer by `&` and read through its copies. A write
+//! entry also takes the write-set buffer of the executing CPU by `&mut`, reads
 //! every item through the copies that the buffer holds, so it sees the
 //! changes of the write set in progress, stages the items that it changes
 //! and changes their copies.
@@ -243,7 +243,7 @@ pub(crate) struct Rights(pub(crate) u8);
 /// bit 1 CONTROL, RECEIVE, WAIT, ISSUE or INTERRUPT, and bits 2, 3 and 4 are
 /// GRANT, REVOKE and CREATE.
 // The rights are the constants of the operations that look up a handle, of
-// which only those of the module ipc exist.
+// which only those of the modules ipc and waits exist.
 #[allow(dead_code)]
 impl Rights {
     /// Query a process, a thread or the device directory, and subscribe to
@@ -506,6 +506,20 @@ impl Tables {
         let entry = reads::own(stored, caller, lookup::slot_number(handle));
         let object = table.resolve(entry.object, lookup::object_kind(entry.kind));
         lookup::lookup(stored, caller, handle, &entry, object, kind, rights)
+    }
+
+    /// `in_subtree(table, target, entry)`: whether the capability of the entry
+    /// reference `entry` lies in the subtree of a revocation of `target`: it
+    /// is live, and `target`, which is not none, is among the references of
+    /// its path. A path keeps the reference of an ancestor that has been
+    /// removed. It writes nothing.
+    pub(crate) fn in_subtree(
+        &self,
+        table: &ObjectTable<'_>,
+        target: EntryRef,
+        entry: EntryRef,
+    ) -> bool {
+        reads::in_subtree(reads::stored(table.entries(), self.slots), target, entry)
     }
 
     /// `install(table, buffer, process, slot, kind, reference, rights,

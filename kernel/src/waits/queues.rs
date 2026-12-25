@@ -11,34 +11,43 @@
 //! queues; they differ in where the ends and the links lie. No function walks
 //! a queue. The links of a thread in a waiter queue are read and written by
 //! `waiter_links` and `set_waiter_links` alone: a waiter queue also holds the
-//! threads that wait on their wait set (planned), whose links are not those of
-//! the wait record.
+//! threads that wait on their wait set, whose links are not those of the wait
+//! record.
 
 use super::copies::{UNLINKED, ends, set_ends, set_wait, slot_key, wait_at};
 use super::notifications::{notification_key, notification_of, set_notification};
-use super::{Ends, Links, Notification, Queue, Wait, WaitCopies, Waits};
+use super::registrations;
+use super::{Ends, Links, Notification, Queue, Wait, WaitCopies, WaitKind, Waits};
 use crate::objects::{ObjectRef, WriteKey};
 
 /// The number of the key of another component that this module gives the
 /// deadline table: the ASCII bytes of `WAITS` above the number of the item.
 const TABLE: u64 = 0x5741_4954_5300_0000;
 
-/// The links of the thread of slot `slot` in the waiter queue of a
-/// notification: those of the wait record of a direct waiter. Those of a
-/// wait-set waiter (planned) are in its registration of the notification.
-fn waiter_links(waits: &Waits, copies: &WaitCopies, _object: ObjectRef, slot: u32) -> Links {
-    waits.queue(copies, slot)
+/// The links of the thread of slot `slot` in the waiter queue of the
+/// notification `object`: for a wait on its wait set those of its registration
+/// of the notification, and for a direct waiter those of its wait record.
+fn waiter_links(waits: &Waits, copies: &WaitCopies, object: ObjectRef, slot: u32) -> Links {
+    let wait = wait_at(waits, copies, slot);
+    match wait.kind {
+        WaitKind::WaitSet => registrations::links_of(waits, copies, wait.thread, object),
+        _ => waits.queue(copies, slot),
+    }
 }
 
 /// Writes the links that `waiter_links` gives.
 fn set_waiter_links(
     waits: &Waits,
     copies: &mut WaitCopies,
-    _object: ObjectRef,
+    object: ObjectRef,
     slot: u32,
     links: Links,
 ) {
-    copies.set_queue(waits, slot, links);
+    let wait = wait_at(waits, copies, slot);
+    match wait.kind {
+        WaitKind::WaitSet => registrations::set_links(waits, copies, wait.thread, object, links),
+        _ => copies.set_queue(waits, slot, links),
+    }
 }
 
 /// The links of the thread of slot `slot` in the queue.
@@ -199,4 +208,15 @@ pub(super) fn neighbour_keys(queue: Queue, place: Links) -> [WriteKey; 2] {
         neighbour_key(queue, place.prev),
         neighbour_key(queue, place.next),
     ]
+}
+
+/// The keys of the two items that link to the thread of slot `slot`, which is
+/// in the queue: those that its removal writes beside its slot.
+pub(super) fn leave_keys(
+    waits: &Waits,
+    copies: &WaitCopies,
+    queue: Queue,
+    slot: u32,
+) -> [WriteKey; 2] {
+    neighbour_keys(queue, links_in(waits, copies, queue, slot))
 }

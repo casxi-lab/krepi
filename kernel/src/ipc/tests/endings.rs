@@ -236,7 +236,10 @@ fn a_revocation_pauses_the_thread_through_its_entry() {
     }
     assert_eq!(bench.settle(thread, revoked, 20), SETTLED);
     let (waits, copies, table) = (&model.waits, &mut model.w_copies, &mut model.table);
-    let (buffer, outcome) = (&mut model.buffer, Outcome::Revoked(entry));
+    let (buffer, outcome) = (
+        &mut model.buffer,
+        Outcome::Revoked(entry, waits::NO_POSITION),
+    );
     let ended = waits::complete(waits, copies, table, buffer, thread, 1, outcome);
     assert_eq!(ended, Ok(None));
     model.end(true);

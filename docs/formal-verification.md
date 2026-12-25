@@ -21,13 +21,14 @@ The registries `verification/targets.json`, `verification/models.json` and
 `verification/statements.json`, the registry of library axioms
 `verification/axioms.json`, the registry of the trusted base
 `verification/tcb.json` and the waiver record `verification/waivers.json`
-([waivers](#waivers)). Nine specifications are registered: those of the
+([waivers](#waivers)). Ten specifications are registered: those of the
 device-tree, page-tables, objects, context, budget-ledger, capabilities, ipc,
-waits and dispatch components, with their statements, all proved. The ipc
-and waits components each have a planned target, `ipc` and `waits`: the
-code of the first exists and its target extracts it, and 8 of the 17
-roots of `waits` do not exist yet. The dispatch component has two planned
-targets, `dispatch` and `loader`, whose three roots do not exist yet
+waits and dispatch components, with their statements, all proved, and that
+of the creation component, with its planned statements. The ipc
+and waits components each have a planned target, `ipc` and `waits`, which
+extracts its code. The dispatch component has two planned targets,
+`dispatch` and `loader`, whose three roots do not exist yet, and
+the creation component one, `creation`, whose nine roots do not exist yet
 ([specifications](#specifications)). The planned target
 `address-space` extracts the code of the address-space component, which
 has no specification yet. Six formal targets, `fdt`, `page-tables`,
@@ -51,11 +52,13 @@ qualification job and the [lanes](#lanes): the qualification proofs and
 the definitions that they use, the specifications of the device tree,
 of the page tables, of the object table, of the context, of the budget
 ledger and of the capability tables with their properties, their tests, the
-theorems that witness them and the refinement proofs of the six targets, and
+theorems that witness them and the refinement proofs of the six targets,
 the specifications of the IPC component, of the waits component and of the
 dispatch component with their properties, their tests, their witnesses and
-the proofs of their statements; and the targets, which build and audit the
-proofs of each target in a stage of its own and then build each of its
+the proofs of their statements, and the specification of the creation
+component with its properties, its tests and its witnesses, whose planned
+theorems are built but not audited; and the targets, which build and audit
+the proofs of each target in a stage of its own and then build each of its
 registered [mutants](#mutants) in a stage of its own, which its proofs must
 reject. On a pull request, a first phase records the [guard](#guard), which
 `cargo xtask formal guard` runs on its
@@ -152,7 +155,7 @@ never moved into the trusted boundary to close a gap.
 | `verification/Krepi/Qualification/Models/` | Definitions that the reviewed external declarations of three qualification cases use; they are not models ([qualification](#qualification)) | Present |
 | `verification/externals/<Module>/` | Reviewed external declarations of a target or a qualification case (`FunsExternal.lean`, `TypesExternal.lean`), named by its `models` field | Present for qualification cases |
 | `verification/targets.json` | The proof target registry | Present |
-| `verification/shards.json` | The shard plan: for the qualification and for each target, the disk peak, the seconds and the cgroup memory peak that a run of CI measured, with the run and its commit; the disk guard of a run reads it ([shard plan and disk guard](#shard-plan-and-disk-guard)) | Present |
+| `verification/shards.json` | The shard plan: for the qualification, for each lane and for each part of a target, the disk peak, the seconds and the cgroup memory peak that a run of CI measured, with the run and its commit; the disk guard of a run reads it ([shard plan and disk guard](#shard-plan-and-disk-guard)) | Present |
 | `verification/lanes.json` | The lanes: the components and the shared hand-written modules of each lane of the base round, with its registered budget ([lanes](#lanes)) | Present |
 | `verification/models.json` | The model registry ([models](#models)); `cargo xtask formal check` refuses a registered model | Present, empty |
 | `verification/statements.json` | The statement hash, and each statement with its theorem and state ([statements and proofs](#statements-and-proofs)) | Present |
@@ -909,10 +912,13 @@ in the repository; and `verification/`, `xtask/`, `.github/workflows/`,
    `cargo metadata --format-version 1 --locked --offline --all-features --manifest-path kernel/Cargo.toml`
    and rejects the run unless the workspace root is `kernel/` and every
    package is a member of it, with its manifest and the sources of its
-   targets inside `kernel/` once symbolic links are resolved, and the root
+   targets inside `kernel/` once symbolic links are resolved, the root
    manifest `kernel/Cargo.toml` has the shape of the
-   [source layout](architecture.md#source-layout), as the `manifests` step
-   requires of the checkout. A failure of Cargo itself is a tool failure.
+   [source layout](architecture.md#source-layout) and the crates keep to the
+   dependency edges of the
+   [kernel workspace crates](architecture.md#kernel-workspace-crates), as
+   the `manifests` step requires of the checkout. A failure of Cargo itself
+   is a tool failure.
    The run is also rejected when it is to extract kernel targets and
    `kernel/Cargo.toml` has no `[package]` named `krepi-kernel`, the root
    package that kernel targets are extracted from. The targets that a run
@@ -1028,10 +1034,12 @@ A signal from the terminal does not reach a running tool, whose group is
 its own. SIGINT and SIGTERM stop the run instead, also when they were
 ignored when it started, and so does SIGHUP unless it was ignored then, as
 `nohup` leaves it: the run kills the group of each command that is
-running, collects one of these commands, waits for its group as above,
-and ends by the same signal, without a receipt. A signal that comes
-between two commands takes effect before the next command starts or before
-the receipt is written.
+running and ends by the same signal, without a receipt. A thread of the run
+that watches a command then first collects it and waits up to 60 s until no
+process of its group is left; one that is about to start a command ends the
+run at once, so that processes of the killed groups may still be ending when
+the run has ended. A signal that comes between two commands takes effect
+before the next command starts or before the receipt is written.
 
 ### Shard plan and disk guard
 
@@ -1044,7 +1052,7 @@ measured: `qualification`, `lane/<name>` for a lane of the
 each named as its receipt names its part. It is written by hand from the
 receipts of runs on a standard `ubuntu-24.04-arm` runner, never by a run.
 The entries are those of the runs that measured the parts. Those of
-`verification/shards.json` for `qualification`, the nine lanes and the
+`verification/shards.json` for `qualification`, its nine lanes and the
 part of `capabilities` come from three manual runs of the gate, at the one
 commit of a measuring branch that gave the part of `capabilities` a budget
 of 3,300 s, the shard limit, and let the gate run by hand on a branch other
@@ -1170,8 +1178,9 @@ the component `PageTables`, the lane `objects`, with the component
 `Objects`, the lane `context`, with the component `Context`, the lane
 `budget-ledger`, with the component `BudgetLedger`, the lane
 `capabilities`, with the component `Capabilities`, the lane `ipc`,
-with the component `Ipc`, the lane `waits`, with the component `Waits`, and
-the lane `dispatch`, with the components `Dispatch` and `Loader`. The Lake
+with the component `Ipc`, the lane `waits`, with the component `Waits`,
+the lane `dispatch`, with the components `Dispatch` and `Loader`, and the
+lane `creation`, with the component `Creation`. The Lake
 project of the calibration target has
 the lane `calibration`, with
 the component `Calibration` of its formal target and the shared modules
@@ -4236,8 +4245,8 @@ the legacy tree froze
 ([independent evidence](conventions/testing.md#independent-evidence)). The
 contracts of the device-tree, page-tables, objects, context, budget-ledger
 and capabilities components name their vector files and their replay
-modules, and those of the address-space, ipc, waits and dispatch components
-name their vector files and no replay yet.
+modules, and those of the address-space, ipc, waits, dispatch and creation
+components name their vector files and no replay yet.
 
 ### Contract block
 
@@ -5135,12 +5144,13 @@ walk of links that lends such a table in each turn
 write set, with a loop that ends the write set of each turn
 (`components-in-one-write-set`), a thread put into a queue and taken out of
 it on the copies of its neighbours (`queue-neighbours-in-copies`), an array
-of optional registrations (`optional-registrations`) and links that the kind
-of a wait chooses (`links-by-wait-kind`). One more case records two
-extractions of one enumeration, as two targets make them, whose definitions
-one Lean module imports together (`enum-in-two-parts`).
-Some constructs that the prototype used, such as `Iterator::any` and
-`flatten`, do not translate into code that a proof can rely on; the
+of optional registrations (`optional-registrations`), links that the kind of
+a wait chooses (`links-by-wait-kind`) and the fields of elements in an array
+of records and in their copies (`fields-of-nested-elements`). One more case
+records two extractions of one enumeration, as two targets make them, whose
+definitions one Lean module imports together (`enum-in-two-parts`). Some
+constructs that the prototype used, such as `Iterator::any` and `flatten`, do
+not translate into code that a proof can rely on; the
 [provable Rust subset](conventions/provable-subset.md) lists them with the
 other constructs that stop extraction or proofs, and the forms to write
 instead, for the modules that proofs are to cover.
