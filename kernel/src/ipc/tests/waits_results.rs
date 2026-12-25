@@ -25,10 +25,11 @@
 //! The steps that are no entry stand for what a composer does: an expiry, a
 //! kill, the drains before a release and the release, a call of `revoke` with
 //! the settlements of its pending transition or the ends of the pauses of its
-//! step, and the reap of a thread and its process. A step names the thread that
-//! makes it, also one that the scheduler would not choose: the threads that the
-//! scheduler prefers block until that thread runs, and are then ready again. A
-//! step by a thread that is neither ready nor running fails the test.
+//! step, and the reap of a thread and its process, whose steps end pauses in the
+//! same way. A step names the thread that makes it, also one that the scheduler
+//! would not choose: the threads that the scheduler prefers block until that
+//! thread runs, and are then ready again. A step by a thread that is neither
+//! ready nor running fails the test.
 
 use super::results::{
     self, VectorFile, all_registers, at_once, delivered, done, failed, fields, named, number,
@@ -85,6 +86,8 @@ struct Fixture {
     budgets: Vec<(Class, u64)>,
     /// The caps of the classes.
     caps: [u64; 3],
+    /// The time slice.
+    slice: u64,
     /// The ceiling of the threads.
     ceiling: Class,
     /// The steps that install the capabilities.
@@ -115,6 +118,7 @@ impl Fixture {
                 endpoints: &ENDPOINTS,
                 budgets: std::vec![four; 4],
                 caps: SHARES,
+                slice: 10,
                 ceiling: Interactive,
                 steps: ring(4),
             },
@@ -127,20 +131,19 @@ impl Fixture {
                 notifications: &NOTIFICATIONS[..3],
                 endpoints: &ENDPOINTS[..3],
                 budgets: std::vec![(Control, 20), (Background, 10), (Background, 10)],
-                caps: SHARES,
                 ceiling: Control,
                 steps: ring(3),
+                ..Fixture::of("waits")?
             },
             "notification" | "object" | "execution" | "model" => Fixture {
                 threads: &["root", "T", "U"],
                 notifications: &[("N", 2), ("N2", 2)],
                 endpoints: &[("E", 2)],
                 budgets: std::vec![(Interactive, 20); 2],
-                caps: SHARES,
-                ceiling: Interactive,
                 steps: "install(T,0,N,3);install(T,1,E,1);install(U,0,N2,3);\
                         install(U,1,E,2);install(U,2,N,15)"
                     .to_string(),
+                ..Fixture::of("waits")?
             },
             "dispatch" => Fixture {
                 threads: &["root", "H", "Q"],
@@ -148,6 +151,7 @@ impl Fixture {
                 endpoints: &[],
                 budgets: std::vec![(Interactive, 40); 2],
                 caps: [5, 80, 5],
+                slice: 20,
                 ceiling: Interactive,
                 steps: "install(H,0,N,2)".to_string(),
             },
@@ -156,27 +160,25 @@ impl Fixture {
                 notifications: &[("N", 2)],
                 endpoints: &[],
                 budgets: std::vec![four; 2],
-                caps: SHARES,
-                ceiling: Interactive,
                 steps: "install(R,0,N,2);install(R,1,R,15);install(P,2,N,15)".to_string(),
+                ..Fixture::of("waits")?
             },
             "abi-waits" => Fixture {
                 threads: &THREADS[..4],
                 notifications: &[("N", 3)],
                 endpoints: &ENDPOINTS[..3],
                 budgets: std::vec![four; 3],
-                caps: SHARES,
-                ceiling: Interactive,
                 steps: "install(T0,0,N,2);install(T0,1,E0,2);install(T0,3,E1,5);\
                         derive(T0,3@1,1,2,77);install(T1,1,E1,2);install(T2,0,N,15)"
                     .to_string(),
+                ..Fixture::of("waits")?
             },
             _ => return None,
         })
     }
 
     /// The bench of the fixture before its objects and its threads: the period
-    /// 100, the margin 10 and the time slice 10.
+    /// 100 and the margin 10.
     fn bench(&self) -> Bench {
         let [control_cap, interactive_cap, background_cap] = self.caps;
         let mut context = Context::new(CODE, STACK);
@@ -190,7 +192,7 @@ impl Fixture {
                 background_cap,
                 kernel_margin: 10,
             },
-            slice: 10,
+            slice: self.slice,
             ceiling: self.ceiling,
             context,
         })
@@ -546,6 +548,39 @@ impl Replay {
         Some(format!("settled={}", self.threads(&ended)))
     }
 
+    /// The ends of the pauses that name a capability that the write set in
+    /// progress removes, on the copies, with the readiness of their threads: the
+    /// number of these capabilities and the slots of the threads. The order is
+    /// that of the tables, as in the replay of the specification; the contract
+    /// has that of the removal, which is the same in every test here.
+    fn unpause(&mut self, now: u64) -> (usize, Vec<u32>) {
+        let (bench, parties) = (&mut self.ipc.bench, &self.ipc.parties);
+        let (mut removed, mut threads) = (0, Vec::new());
+        for (process, slot) in (0..parties.len() * TABLE).map(|at| (at / TABLE, at % TABLE)) {
+            let (thread, process, slot) = (parties[process].thread, process as u32, slot as u32);
+            let before = bench.table.entry(process, slot).expect("a slot").words;
+            let after = bench.buffer.entry(process, slot);
+            // The deletion of a capability raises the generation of its slot.
+            if after.is_none_or(|after| after.words[1] == before[1]) {
+                continue;
+            }
+            let entry = EntryRef {
+                process,
+                epoch: before[2],
+                slot: slot as u16,
+                generation: before[1],
+            };
+            let (waits, copies) = (&bench.waits, &mut bench.w_copies);
+            let (table, buffer) = (&mut bench.table, &mut bench.buffer);
+            let given = waits::unpause(waits, copies, table, buffer, thread, entry);
+            let given = given.expect("a live thread");
+            bench.wake(given, now);
+            removed += 1;
+            threads.extend(given.map(|thread| thread.slot));
+        }
+        (removed, threads)
+    }
+
     /// One call of `revoke` by a thread, which runs first, with the threads that
     /// its composer settles or makes ready: a call that marks the capability and
     /// removes none is the pending transition, after which each thread whose wait
@@ -553,41 +588,17 @@ impl Replay {
     /// pauses that name a capability that it removes.
     fn revoke(&mut self, x: Party, handle: u64, now: u64) -> String {
         self.run(x, now);
-        let (bench, parties) = (&mut self.ipc.bench, &self.ipc.parties);
+        let bench = &mut self.ipc.bench;
         let (table, buffer) = (&bench.table, &mut bench.buffer);
         let revoked = (bench.tables).revoke(table, buffer, x.process, Handle(handle));
-        let mut removed = Vec::new();
-        for (process, slot) in (0..parties.len() * TABLE).map(|at| (at / TABLE, at % TABLE)) {
-            let (process, slot) = (process as u32, slot as u32);
-            let before = bench.table.entry(process, slot).expect("a slot").words;
-            let after = bench.buffer.entry(process, slot);
-            // The deletion of a capability raises the generation of its slot.
-            if after.is_some_and(|after| after.words[1] > before[1]) {
-                removed.push(EntryRef {
-                    process,
-                    epoch: before[2],
-                    slot: slot as u16,
-                    generation: before[1],
-                });
-            }
-        }
-        let mut threads = Vec::new();
-        for entry in &removed {
-            let thread = parties[entry.process as usize].thread;
-            let (waits, copies) = (&bench.waits, &mut bench.w_copies);
-            let (table, buffer) = (&mut bench.table, &mut bench.buffer);
-            let given = waits::unpause(waits, copies, table, buffer, thread, *entry);
-            let given = given.ok().flatten();
-            bench.wake(given, now);
-            threads.extend(given.map(|thread| thread.slot));
-        }
-        bench.end(revoked.is_ok());
+        let (removed, mut threads) = self.unpause(now);
+        self.ipc.bench.end(revoked.is_ok());
         let word = match revoked {
             Ok(RevokeResult::Again) => "again",
             Ok(RevokeResult::Complete) => "complete",
             Err(error) => return failed(IpcError::Capability(error)),
         };
-        if word == "again" && removed.is_empty() {
+        if word == "again" && removed == 0 {
             let target = EntryRef {
                 process: x.process.slot,
                 epoch: x.process.generation,
@@ -607,8 +618,11 @@ impl Replay {
         for thread in self.ipc.parties.iter().map(|party| party.thread) {
             let (waits, copies, tables) = (&bench.waits, &bench.w_copies, &bench.tables);
             let found = waits::revoked(waits, copies, tables, &mut bench.table, thread, target);
-            let Some(found) = found.ok().flatten() else {
-                continue;
+            let found = match found {
+                Ok(Some(found)) => found,
+                // No wait through the subtree, or a thread that was reaped.
+                Ok(None) | Err(WaitsError::StaleReference) => continue,
+                Err(error) => panic!("{error:?}"),
             };
             match waits.waiting(copies, thread).kind {
                 WaitKind::Call | WaitKind::Receive => {
@@ -693,23 +707,30 @@ impl Replay {
         })
     }
 
-    /// A step of another component.
+    /// A step of another component. `derive` and `send` are those of the vectors
+    /// of this module, whose rights can have names too.
     fn other(&mut self, name: &str, arguments: &[&str]) -> Option<String> {
         let made = |object| format!("object={}", show(object));
         match (name, arguments) {
             ("run", [x, now]) => self.run(self.ipc.party(x)?, whole(now)?),
             ("stop", [now]) => {
                 let (now, bench) = (whole(now)?, &mut self.ipc.bench);
-                bench.current.take()?;
                 let (queues, ledger) = (&mut bench.queues, &mut bench.ledger);
                 let (table, buffer) = (&bench.table, &mut bench.buffer);
-                let stopped = scheduler::yield_now(queues, ledger, table, buffer, now);
-                assert_eq!(stopped, Ok(()));
-                bench.end(true);
+                if bench.current.take().is_some() {
+                    let stopped = scheduler::yield_now(queues, ledger, table, buffer, now);
+                    assert_eq!(stopped, Ok(()));
+                    bench.end(true);
+                }
             }
             ("reap", [x, now]) if self.killed[self.ipc.slot_of(x)?] => {
                 let (x, now) = (self.ipc.live(x)?, whole(now)?);
-                self.ipc.bench.teardown(x, now);
+                let mut next = Some(0);
+                while let Some(slot) = next {
+                    (_, next) = self.ipc.bench.stage_teardown(x, slot, now);
+                    self.unpause(now);
+                    self.ipc.bench.end(true);
+                }
                 self.ipc.bench.reap(x, now);
             }
             ("respawn", [x]) if self.ipc.live(x).is_none() => {
@@ -843,7 +864,7 @@ impl Replay {
 /// The output of a case, or none for a malformed input: of the last step of a
 /// sequence, of an order of events or of every order of some actions.
 fn case(input: &str) -> Option<String> {
-    let mut replay = Replay::new(fields(input, ["fixture"])?[0])?;
+    let mut replay = Replay::new(fields(input.split(' ').next()?, ["fixture"])?[0])?;
     if let Some([_, until, events]) = fields(input, ["fixture", "deadline", "events"]) {
         return orders::end_of(&mut replay, until, events);
     }
@@ -937,14 +958,16 @@ fn results_of_the_frozen_vectors() {
 
 /// An input that the notation does not allow gives `malformed`: an unknown
 /// fixture, step, thread, object, outcome, mode, event, action or family, a
-/// number or a handle out of its range, wrong arguments, a missing field, a read
-/// of a register beyond the last, and a step of another component that fails.
+/// number or a handle out of its range, wrong arguments, a missing field or one
+/// more, a read of a register beyond the last, and a step of another component
+/// that fails.
 #[test]
 fn malformed_inputs_give_no_output() {
     for input in [
         "fixture=ipc do=- call=word(N)",
         "do=- call=word(N)",
         "fixture=model call=word(N)",
+        "fixture=model do=- call=word(N) then=word(N)",
         "fixture=model do=- call=word",
         "fixture=model do=- call=word(N",
         "fixture=model do=- call=word(N0)",
@@ -968,7 +991,6 @@ fn malformed_inputs_give_no_output() {
         "fixture=model do=- call=install(T,0,N,1)",
         "fixture=model do=- call=install(T,3,N,256)",
         "fixture=model do=- call=derive(T,0@1,1,12,0)",
-        "fixture=model do=- call=stop(1)",
         "fixture=model do=- call=reap(T,1)",
         "fixture=model do=- call=respawn(T)",
         "fixture=model do=kill(U,1);release(E,1);release(N,1);release(N2,1);reap(U,1) call=cpu(U)",
@@ -981,5 +1003,61 @@ fn malformed_inputs_give_no_output() {
         "fixture=waits family=call actions=charge,block check=property",
     ] {
         assert_eq!(VECTORS.output(input), "malformed", "{input}");
+    }
+}
+
+/// Steps and outputs of the notation that no case of the file has: a wait on a
+/// wait set that returns at once, and the ends of one that blocks by a signal, by
+/// the release of a source and by a revocation; the queues of a notification with
+/// both kinds of waiters; two waits that one expiry, one release and one
+/// revocation end, in their order; two pauses that one step of a revocation ends,
+/// or the reap of the thread that revoked; the registers before a result, and
+/// those of a new thread; a result after the kill in a later wait; the thread of
+/// a signal, which runs; and a stop without a dispatch.
+#[test]
+fn steps_that_no_case_makes_give_the_outputs_of_the_notation() {
+    let one = "fixture=model do=add_source(T,2,0@1)";
+    let set = "fixture=model do=add_source(T,2,0@1);wait_set_wait(T,10,1)";
+    let bound = "fixture=waits do=add_source(T1,3,1@1);wait_set_wait(T1,0,1)";
+    let sent = "fixture=abi-waits do=send(T2,0@1,2,T0,8);send(T2,0@1,2,T1,8)";
+    let waits = "add_source(T0,1,8@1);wait(T1,8@1,0,1);wait_set_wait(T0,0,1)";
+    let revoked = &format!("{waits};revoke(T2,0@1,2)");
+    let reaped = &format!("{revoked};kill(T2,3);release(N,3);release(E2,3);reap(T2,3)");
+    let others = "sleep(T0,4,1);wait(T2,0@1,3,1)";
+    let bits = "fixture=model do=wait(T,0@1,10,1);signal(kernel,N,8,2)";
+    let killed = "add_source(T,2,0@1);wait_set_wait(T,10,3);kill(T,4)";
+    let new = &format!("{killed};reap(T,4);respawn(T)");
+    for [first, then, step, expected] in [
+        [
+            one,
+            "signal(U,2@1,1,1)",
+            "wait_set_wait(T,10,1)",
+            "ok ready=2 removed=-",
+        ],
+        [
+            set,
+            "signal(U,2@1,1,2)",
+            "result(T)",
+            "ok ready=2 removed=-",
+        ],
+        [set, "release(N,2)", "result(T)", "ok ready=- removed=2"],
+        [bound, "record(T1)", "registers(T1)", "none"],
+        [bound, "record(T1)", "stop(1)", "ok"],
+        [bound, others, "expire(4)", "settled=T2,T0"],
+        [bound, "record(T1)", "release(E1,2)", "settled=T1"],
+        [bound, "release(E1,2)", "result(T1)", "ok ready=- removed=3"],
+        [sent, waits, "queues(N)", "waiters=T1,T0 direct=T1"],
+        [sent, waits, "release(N,2)", "settled=T1,T0"],
+        [sent, waits, "revoke(T2,0@1,2)", "again threads=T0,T1"],
+        [sent, revoked, "result(T0)", "ok ready=- removed=1"],
+        [sent, revoked, "revoke(T2,0@1,2)", "complete threads=T0,T1"],
+        [sent, reaped, "pause(T0)", "pause=none"],
+        [sent, reaped, "scheduled(T1)", "ready"],
+        [bits, killed, "result(T)", "ok bits=8"],
+        [bits, new, "registers(T)", "none"],
+        [one, "signal(T,0@1,1,1)", "scheduled(T)", "running"],
+    ] {
+        let input = format!("{first};{then} call={step}");
+        assert_eq!(VECTORS.output(&input), expected, "{input}");
     }
 }

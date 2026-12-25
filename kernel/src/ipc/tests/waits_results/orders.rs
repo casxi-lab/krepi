@@ -22,7 +22,8 @@
 //! Two checks go with this. The model has the same state after each call in
 //! every order of a sequence. And for orders that a fixed seed draws the entries
 //! show the model after every action, also one that calls no entry and one that
-//! the model refuses, whose call fails when its object is released.
+//! the model refuses, whose call fails when its object is released. These orders
+//! have 229 of the 984 sequences.
 
 use super::*;
 use std::collections::BTreeMap;

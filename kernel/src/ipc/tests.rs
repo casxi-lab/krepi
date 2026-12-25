@@ -527,10 +527,10 @@ impl Bench {
         (fields.thread, fields.generation) = (thread, generation);
     }
 
-    /// The first part of the destruction of `party`: its wait ends with the
-    /// kill, and its thread leaves the scheduler.
+    /// The first part of the destruction of `party`: in one write set, its wait
+    /// ends with the kill, and its thread leaves the scheduler.
     fn kill(&mut self, party: Party, now: u64) -> Settled {
-        let settled = self.settle(party.thread, SettleOutcome::Cancelled, now);
+        let settled = self.stage_settle(party.thread, SettleOutcome::Cancelled, now);
         let (queues, ledger) = (&mut self.queues, &mut self.ledger);
         let (table, buffer) = (&self.table, &mut self.buffer);
         let removed = scheduler::remove(queues, ledger, table, buffer, party.thread, now);
@@ -574,6 +574,18 @@ impl Bench {
         next: u64,
         now: u64,
     ) -> (Vec<SettleResult>, Option<u64>) {
+        let step = self.stage_teardown(party, next, now);
+        self.end(true);
+        step
+    }
+
+    /// The same, on the copies.
+    fn stage_teardown(
+        &mut self,
+        party: Party,
+        next: u64,
+        now: u64,
+    ) -> (Vec<SettleResult>, Option<u64>) {
         let deleted = (next..next + REVOKE_BATCH as u64).filter_map(|slot| {
             let entry = self.table.entry(party.process.slot, slot as u32)?;
             let reply = (party, handle(slot, entry.words[1]));
@@ -587,7 +599,6 @@ impl Bench {
             ended.expect("a wait")
         });
         let ends = ends.collect();
-        self.end(true);
         match step.expect("a step") {
             TeardownResult::Next(slot) => (ends, Some(slot)),
             TeardownResult::Complete => (ends, None),

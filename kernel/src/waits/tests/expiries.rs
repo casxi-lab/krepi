@@ -162,12 +162,12 @@ fn the_last_generation_ends_and_then_no_wait_blocks() {
         let mut store = Store::new();
         let (mut bench, [thread], object, [_, waits]) = Bench::notified(&mut store);
         // A generation whose low half alone is all ones is not the last.
-        for (from, until) in [(u64::from(u32::MAX), 9), (u64::MAX - 1, 10)] {
+        for (from, now, until) in [(u64::from(u32::MAX), 1, 9), (u64::MAX - 1, 9, 10)] {
             bench.waits.set_generation(thread, from);
             let (begun, outcome) = if sleeps {
-                (bench.sleep(thread, until, 1), success(0))
+                (bench.sleep(thread, until, now), success(0))
             } else {
-                (bench.wait_on(thread, waits, until, 1), Outcome::Timeout)
+                (bench.wait_on(thread, waits, until, now), Outcome::Timeout)
             };
             assert_eq!(begun, BLOCKED);
             assert_eq!(bench.wait(thread).generation, from + 1);
@@ -238,7 +238,7 @@ fn the_last_generation_ends_a_wait_on_a_wait_set() {
         assert_eq!(bench.wait(thread).generation, u64::MAX);
         given
     };
-    assert_eq!(wait(&mut bench, 10, 1), BLOCKED);
+    assert_eq!(wait(&mut bench, 10, 9), BLOCKED);
     assert_eq!(bench.expire(10), [(thread, Outcome::Timeout)]);
     let before = bench.view();
     for until in [0, 11] {

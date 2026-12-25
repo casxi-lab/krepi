@@ -642,13 +642,14 @@ pub(super) fn parsed(text: &str) -> Option<(&str, Vec<&str>)> {
     Some((name, rest.strip_suffix(')')?.split(',').collect()))
 }
 
-/// The values of the fields of an input, which have these keys in this order.
+/// The values of the fields of an input, which has these keys alone, in this
+/// order.
 pub(super) fn fields<'a, const N: usize>(input: &'a str, keys: [&str; N]) -> Option<[&'a str; N]> {
     let (mut parts, mut values) = (input.split(' '), [""; N]);
     for (value, key) in values.iter_mut().zip(keys) {
         *value = parts.next()?.strip_prefix(key)?.strip_prefix('=')?;
     }
-    Some(values)
+    parts.next().is_none().then_some(values)
 }
 
 /// The output of a case, or none for a malformed input: the fixture, the
@@ -808,14 +809,15 @@ fn results_of_the_frozen_vectors() {
 
 /// An input that the notation does not allow gives `malformed`: an unknown
 /// fixture, step, thread, endpoint, kind or right, a number or a handle out of
-/// its range, wrong arguments, a missing field, and a step of another
-/// component that fails.
+/// its range, wrong arguments, a missing field or one more, and a step of
+/// another component that fails.
 #[test]
 fn malformed_inputs_give_no_output() {
     for input in [
         "fixture=fs do=- call=idle(E)",
         "do=- call=idle(E)",
         "fixture=ipc call=idle(E)",
+        "fixture=ipc do=- call=idle(E) then=idle(E)",
         "fixture=ipc do=- call=idle",
         "fixture=ipc do=- call=idle(E",
         "fixture=ipc do=- call=idle(F)",
