@@ -55,15 +55,16 @@
 //! The same holds for [`wait`], [`signal`] and [`wait_set`], whose thread the
 //! image passes by its [`Holder`], but that a wait may have a deadline.
 //! [`create_notification`] is no more the composition of the creation contract
-//! than [`create`]: the kernel domain owns the notification, and each of the two
-//! threads gets both rights. [`wait_set`] joins two operations of the dispatch
-//! contract, the registration of a source and the wait, in one write set, so a
-//! refused wait leaves no registration; it registers no endpoint, so it asks for
-//! no bound thread and no queued call. [`expire`] is one step of the expiry with
-//! which each transition starts in the dispatch contract: the image calls it, and
-//! again until it gives none, where that contract has it before each operation.
-//! It ends no sleep, call or receive with a deadline, since no function begins
-//! one.
+//! than [`create`]: it checks no creator, the kernel domain owns the
+//! notification, so no quota counts it, and each of the two threads gets SIGNAL
+//! and WAIT alone, in a slot that the module fixes. [`wait_set`] joins two
+//! operations of the dispatch contract, the registration of a source and the
+//! wait, in one write set, so a refused wait leaves no registration; it registers
+//! no endpoint, so it asks for no bound thread and no queued call. [`expire`] is
+//! one step of the expiry with which each transition starts in the dispatch
+//! contract: the image calls it, and again until it gives none, where that
+//! contract has it before each operation. It ends no sleep, call or receive with
+//! a deadline, since no function begins one.
 
 #[cfg(test)]
 mod tests;
@@ -237,8 +238,8 @@ pub struct Loan {
 }
 
 /// The error of a function of this module: that of the component whose rule
-/// refused, as that component names it, or a rule of the ipc component by its
-/// name in the error table of the contract.
+/// refused, as that component names it, or a rule of the ipc or of the waits
+/// component by its name in the error table of its contract.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum RigError {
     /// An error of the object table.

@@ -110,7 +110,7 @@
 //!   after it (bit 1); and the image judged at least [`PERIODS`] periods
 //!   (bit 2);
 //! - `stack-depth`: the boot stack reached at most 48 KiB, as the module
-//!   `stack` measures it, the call among it;
+//!   `stack` measures it, the call and the waits among it;
 //! - `ipc-round-trip`: `choose` gave the server, the client and the server
 //!   (bit 0); the receive waited (bit 1); the server got success, the handle
 //!   of the reply capability in its slot, the badge of the client, the two
@@ -133,8 +133,8 @@
 //! - `wait-set`: the wait of the client on its wait set blocked (bit 0); `choose`
 //!   gave the server after its timeout (bit 1); and the signal ended the wait of
 //!   the client with success and [`POSITION`] alone as ready (bit 2). Each bit
-//!   of the three fails when the call failed or an operation of the waits was
-//!   refused.
+//!   of the three fails when the call was not made or an operation of it or of
+//!   the waits was refused.
 //!
 //! The program makes no call. A self-check of the harness would be written
 //! as its record, which fails the case, and every other entry from EL0 is

@@ -1415,12 +1415,12 @@ self-checks of the image:
   and the interactive and the background thread each run after it (bit 1);
   and the image judged at least four periods (bit 2);
 - `stack-depth`: the boot stack held at most 48 KiB. The cold entry clears
-  the whole stack, so after the call the lowest word of the stack that
+  the whole stack, so after the call and the waits the lowest word of it that
   is not zero marks the deepest point that a frame wrote since the boot,
   on the path from `kernel_main` through the boot wiring or on the paths
   from the exception vectors through the compositions. The record of the
-  CPU is written on an init stack of its own, and the state of the call is
-  in statics of the image; the check measures neither;
+  CPU is written on an init stack of its own, and the state of the call and
+  of the waits is in statics of the image; the check measures neither;
 - `ipc-round-trip`: `choose` gives the server, the client and the server
   (bit 0); the receive waits (bit 1); the server gets success, the handle of
   the reply capability in its slot, the badge of the client, the two words of
@@ -1443,9 +1443,9 @@ self-checks of the image:
   gives the server after its timeout (bit 1); and the signal ends the wait of
   the client with success and position 2 alone as ready (bit 2).
 
-Every bit of the two checks of the call fails when an operation of it that is
-to pass is refused, and every bit of the last three when the call failed or an
-operation of the waits is refused. The preemption of a running thread by one of
+Every bit of the last five checks fails when an operation of the call that is
+to pass is refused, and every bit of the last three also when an operation of
+the waits is refused. The preemption of a running thread by one of
 a higher class that a call or a signal makes ready is left to the host tests of
 the scheduler: the spinning threads make no call, the caller of the image's one
 call blocks, and the image lets the client run on after its signal. The case

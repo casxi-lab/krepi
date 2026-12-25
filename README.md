@@ -143,7 +143,8 @@ What boots today:
   EL0, each in an address space of its own, through the kernel's entry
   from EL0 and return to it.
 - **Not yet.** There are no system calls, so no program reaches the code of
-  IPC, and there is no resident root and no service, so no user program runs.
+  IPC or of the waits, and there is no resident root and no service, so no user
+  program runs.
 
 Where each component stands:
 
