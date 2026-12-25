@@ -335,15 +335,19 @@ pub fn source_problems(path: &str, text: &str, tcb: &[Item], layout: &Layout) ->
     };
     // The option `native` of `decide` may be set far from it, as in a
     // configuration with a name, so every `native` is reported but one right
-    // after `|` on its line, a constructor, and one after `.`, a constructor
-    // or a field that is read, unless `:` follows, as in
+    // after `|` on its line, a constructor, and one right after `.` on its
+    // line, a constructor or a field that is read, unless `:` follows, as in
     // `{ w with cfgs[0].native := true }` and with a type before the `:=`.
-    // On another line, `|` may end the value of the field before, as in
-    // `{ n := |x|`, since a line break separates fields as a comma does.
-    let named = |at: usize| match at.checked_sub(1).and_then(symbol) {
-        Some('|') => tokens[at - 1].0 == tokens[at].0,
-        Some('.') => symbol(at + 1) != Some(':'),
-        _ => false,
+    // On another line, either may end the value of the field before, as in
+    // `{ n := |x|` and `{ n := f ..`, since a line break separates fields as
+    // a comma does.
+    let named = |at: usize| {
+        let before = at.checked_sub(1).filter(|i| tokens[*i].0 == tokens[at].0);
+        match before.and_then(symbol) {
+            Some('|') => true,
+            Some('.') => symbol(at + 1) != Some(':'),
+            _ => false,
+        }
     };
     let mut problems = Vec::new();
     for (at, (line, token)) in tokens.iter().enumerate() {
@@ -1612,8 +1616,9 @@ mod tests {
             def e := { w with cfgs[0].native := true }\n\
             def f := { w with cfgs[0].native : Bool := true }\n\
             def g : Cfg :=\n  { n := |x|\n    native := true }\n\
-            def h : Cfg := id <| { native := true }\n";
-        let reported = [4, 5, 6, 7, 8, 11, 12].map(|line| format!("{path}:{line}: {NATIVE}"));
+            def h : Cfg := id <| { native := true }\n\
+            def i := fun | native => {\n    n := f ..\n    native }\n";
+        let reported = [4, 5, 6, 7, 8, 11, 12, 15].map(|line| format!("{path}:{line}: {NATIVE}"));
         assert_eq!(scanned(path, sets, ""), reported);
     }
 

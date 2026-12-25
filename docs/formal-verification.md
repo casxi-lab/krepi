@@ -2314,10 +2314,10 @@ breaks a rule:
   `{ native := true }` defined elsewhere, appear only in a file that a
   `native-decision` item of the `tcb.json` of its project names. The name
   is allowed right after `|` on its line, where it is a constructor, and
-  after `.` unless `:` follows, where it is a constructor or a field that
-  is read. A dotted name is one name, so
-  `{ w with cfg.native := true }` passes, and the audit alone rejects an
-  axiom that it leads to;
+  right after `.` on its line unless `:` follows, where it is a constructor
+  or a field that is read. A dotted name is one name, so
+  `{ w with cfg.native := true }` passes, and only the audit and the
+  comparator reject an axiom that it leads to;
 - `axiom` appears only below `verification/externals/`;
 - a file of the statement side imports neither the root module `Krepi` nor
   a module below `Krepi.Proofs`
