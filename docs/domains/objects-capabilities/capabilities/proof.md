@@ -44,7 +44,7 @@ implement, so it has no root, no mutant and no refinement here.
 | Name | `capabilities`, formal |
 | Module | `Capabilities`, the namespace of the generated definitions |
 | Feature | `krepi.kernel.capabilities`, [capabilities](../../../features/kernel/capabilities.md), whose `theorems` are the refinement theorems of the roots |
-| Entries | The 11 rows of the [entry table](contract.md#entry-points), lines 86 to 96 of the contract: one target, not split, since the rows are at most 12; none is excluded, since the module has no `unsafe` code, assembly or MMIO, and the effects of its operations on other components are not parts of its entries; the rows of lines 97 to 101, the functions of the test composition `capabilities_rig`, are outside the target ([open obligations](contract.md#open-obligations)) |
+| Entries | The 11 rows of the [entry table](contract.md#entry-points), lines 86 to 96 of the contract: one target, not split, since the rows are at most 12; none is excluded, since the module has no `unsafe` code, assembly or MMIO, and the effects of its operations on other components are not parts of its entries; the rows of lines 97 to 101, the functions of the test composition `capabilities_rig`, and that of line 102, `Tables::in_subtree`, are outside the target ([open obligations](contract.md#open-obligations)) |
 | Roots | The 12 functions that these 11 rows name, below |
 | Budget | One part, with a budget of 1,500 s ([cluster and budget](#cluster-and-budget)) |
 
@@ -148,7 +148,7 @@ platform alone.
 | The object table of the state, with the copies of the buffer in it, keeps `ObjectTable.WellFormed` of the objects specification | `ObjectTable::new` (`NewWellFormed` of that component); on every state between two operations, the reachable states of its composed layer (`ReachableWellFormed`), to whose steps the transactions of this component project (`ReachableProjects`) | `stage`, `occupy` and `release` on the copies, and `commit` of copies that fit (`StageFits`, `OccupyFits`, `ReleaseFits`, `CommitWellFormed`). An operation that calls several entries in one write set, as `ipc` calls `commit` after `reserve`, calls `commit` on a state in the middle of the operation, of which no registered statement gives it yet; the proof of object lifetimes, waits and sequential composition carries that, by release 0.2 | The five entries that delete: `close`, `abort`, `commit`, `revoke` and `teardown_step`. Every deletion calls `ObjectTable::release`, and one that releases no object passes a reference of the pool number 0, which names no object because the first pool number is not 0. `close`, `abort` and `teardown_step` also release an object, and the counts of its pool, which tally its slots, then leave room for one more free slot. In the `objects` target the theorems of `ObjectTable::occupy`, `ObjectTable::release` and `WriteSet::commit` take the same premise, as `WriteSet.Fits`; none there takes a well-formed table without the copies of a buffer |
 | The tables keep `State.WellFormed`: at most $2^{16}$ slots in a table, one table of `capability_slots` entries for each process slot, one count for each slot of each pool, and every entry shaped | The state after `ObjectTable::new`, which checks the capacities, and `Tables::new` (`NewWellFormed`, `InitWellFormed`); on every reachable state of the composed layer (`ReachableWellFormed`); with guards 1 to 3 and the [test of the sources](#compile-time-guards), every entry of the object table is one that `Tables::new` or the entries of the module wrote | Each write entry (`InstallWellFormed` to `TeardownStepWellFormed`) | The nine write entries: a slot number then fits the 16 bits of an entry reference, a filled entry has a generation other than 0, by which the code tells a reference from none, and the next generation of a deletion fits 48 bits. `lookup` and `count` do not take it |
 | The tables keep the functional invariants, together `State.Holds`: the epochs, the references to objects, the references to entries, the links, the children, the paths, attenuation, the counts, the usage of capability slots, the marks and the moves | The state after `ObjectTable::new` and `Tables::new` (`Init<Invariant>`); on every reachable state of the composed layer (`ReachableHolds`) | Each write entry (`<Entry><Invariant>`) | `revoke` and `teardown_step`, all of them together: they choose every entry that the call deletes, with its nearest live ancestor, on the state before the call, while the specification chooses each on the state that the deletion before it left, and the two agree when every state between two deletions keeps the invariants. The other write entries take these alone: `install`, `derive`, `copy` and `reserve` the counts (`State.Counted`), so that a count is at most the entries of all tables and one more fits 64 bits; `derive`, `copy` and `reserve` the epochs (`State.EpochsMatch`), so that no entry of an earlier process in the target slot is one that the source names; `close`, `commit` and `abort` the links (`State.LinksMatch`), so that the first and the last child of the deleted entry are both none or both live, and the usage of capability slots (`State.UsageCovers`), so that the credit of the slot does not fail; and `commit` also the paths (`State.PathsMatch`), since it takes the nearest live ancestor of the source from the path of the reservation, and the counts and attenuation (`State.Attenuated`), by which the received capability still counts for the object and the deletion of the source releases nothing. `commit` checks the `moving` of the source itself and takes no invariant of the moves (`State.MovesMatch`). `lookup` and `count` take none |
-| The ordinary usage of the kernel domain and of each live process for endpoints and for notifications is at least the number of them that it owns (`ReleaseCovers`) | The [creation](../creation/contract.md#endpoints) component, which is to create endpoints and notifications in the ordinary class alone, with the conservation of the objects component, which counts the ordinary and the control usage together (`ReachableUsagesOwned`). No registered statement gives this premise yet: the specification of the creation component and the proof of object lifetimes, waits and sequential composition carry it, by release 0.2 | A release, which credits the owner one object of the ordinary class | `close`, `abort` and `teardown_step`, which credit the owner of a released object after their first write: without the premise that credit could fail and leave changed copies |
+| The ordinary usage of the kernel domain and of each live process for endpoints and for notifications is at least the number of them that it owns (`ReleaseCovers`) | The [creation](../creation/contract.md#endpoints) component, which is to create endpoints and notifications in the ordinary class alone, with the conservation of the objects component, which counts the ordinary and the control usage together (`ReachableUsagesOwned`). That the control usage of both items is 0 is `OrdinaryOnly` of the [creation specification](../creation/specification.md#invariants), a statement whose proof is planned; no registered statement puts the two together yet, and the proof of object lifetimes, waits and sequential composition carries that, by release 0.2 | A release, which credits the owner one object of the ordinary class | `close`, `abort` and `teardown_step`, which credit the owner of a released object after their first write: without the premise that credit could fail and leave changed copies |
 | The owner of each allocated endpoint and notification is the kernel domain or a live process (`OwnersLive`) | On every reachable state of the composed layer of the objects component (`ReachableUsagesOwned`, which states `Kernel.OwnersLive` of every object, on the well-formed tables of `ReachableWellFormed` there), to whose steps the transactions of this component project (`ReachableProjects`) | Each step of that layer (`BootRootOwnersLive` to `CountOwnersLive`) | `teardown_step` alone: a deletion of a step whose release would credit a process that is not live fails, that of the first slot of the step with the key of its entry staged where the statement names that of the process slot, and a later one, when another deletion precedes it, after the writes of the deletions before it. `close` and `abort` make one deletion and fail then before their first write, which their theorems state |
 | The receiver of `reserve` is a live process (`State.alive`) | The composers, which check the processes that they name: the contract gives an entry a live process, the caller being the process of the running thread ([Terms](contract.md#terms), Caller) | - | `reserve` alone: to a process that occupied the slot earlier the entries of the present one read as empty, so its reservation could take the slot of its own source. No other theorem takes that a process of its call is live: a source that the checks find gives it of the caller of `derive` and `copy` and of the sender of `reserve`, by the epochs; `install` writes no link; and for a process that is not live `close`, `revoke` and `teardown_step` give what their specifications give |
 | Each field of the [state fields](contract.md#state-fields) is written under its token, held by one CPU at a time from the first check of a transaction to its write-back; with one CPU, the executing CPU | The caller | - | Every write entry, whose refinement is sequential; no theorem has it as a hypothesis. The transactions of `Krepi.Spec.Capabilities.Tokens` state it |
@@ -382,7 +382,7 @@ page, rows `kernel/src/dispatch.rs#entry` of the
 and `kernel/src/lifecycle.rs#destroy_step` of the
 [lifecycle contract](../lifecycle/contract.md#open-obligations).
 
-Nine functions of the module are rows of the contract as well, since no
+Twelve functions of the module are rows of the contract as well, since no
 root reaches them:
 
 - `Tables::write_counts`, which the composers call right after the commit
@@ -392,17 +392,21 @@ root reaches them:
   the checks of a reservation made apart, and the functions
   `check_source` of `lookup.rs` and `check_depth` and `check_slot` of
   `placing.rs`, which only they call;
+- `Tables::in_subtree`, which `waits::revoked` calls, and the functions
+  `in_subtree` and `holds` of `reads.rs`, which only it reaches;
 - `Tables::drop_counts`, which the composers call when they discard their
   buffer.
 
 The first eight are for the target
-[`ipc`](../../ipc-waits/ipc/proof.md#cluster-and-budget) to prove, whose
-entries reach them; the proof of object lifetimes, waits and sequential
-composition carries `Tables::drop_counts`, by release 0.2. The functions of
-the test composition `capabilities_rig`, rows too, go with that module. The
-`unclosed` of the target is empty: it proves every function that it
-reaches, those of the objects component among them
-([cluster and budget](#cluster-and-budget)), and it cuts no function.
+[`ipc`](../../ipc-waits/ipc/proof.md#cluster-and-budget) to prove, and the
+three of the subtree for the target
+[`waits`](../../ipc-waits/waits/proof.md#cluster-and-budget), whose entries
+reach them; the proof of object lifetimes, waits and sequential composition
+carries `Tables::drop_counts`, by release 0.2. The functions of the test
+composition `capabilities_rig`, rows too, go with that module. The `unclosed`
+of the target is empty: it proves every function that it reaches, those of
+the objects component among them ([cluster and budget](#cluster-and-budget)),
+and it cuts no function.
 
 The composed layer of the specification is refined by no target of this
 component. The sequential composition of its transitions by the composing
@@ -602,8 +606,8 @@ qualification cases that record the outcome of the shape in
 6. **One shape for every board.** The capacities and the slots of a table
    are values, not a `cfg`
    ([rule 7](../../../conventions/provable-subset.md#7-no-shape-changing-cfg),
-   `cfg-shape`); the only `cfg` is the test module of the compile-fail
-   cases, and the module has no interior mutability
+   `cfg-shape`); the only `cfg` is that of the module of the host tests, and
+   the module has no interior mutability
    ([rule 8](../../../conventions/provable-subset.md#8-no-interior-mutability)).
 7. **Visibility.** The items are `pub(crate)` except `Tables::new` with the
    value types that it takes and returns, as
@@ -683,11 +687,16 @@ a case of its own before the code that has it merges.
   composed layer charges the first capabilities of the boot of the root, a
   creation and a spawn without filling an entry, and the steps of a
   teardown clear the table four slots at a time while no composer fills an
-  entry of it. All three are carried by the proof of object lifetimes,
-  waits and sequential composition by release 0.2, which composes the
-  steps by the destruction of a process and takes as its premise the
-  alignment of the first capabilities by the specification of the creation
-  component ([dependencies](specification.md#dependencies)).
+  entry of it. The lower layer of the [creation
+  specification](../creation/specification.md#the-two-layers) fills those
+  entries and states the first (`ReachableChargeCovered`), and that a
+  process whose table is empty counts no capability slot
+  (`ReachableEmptyCountsNone`), with proofs that are planned. That the
+  table is empty after the last step, and that the entries run on the
+  states of that layer, is carried by the proof of object lifetimes, waits
+  and sequential composition by release 0.2, which composes the steps by
+  the destruction of a process
+  ([dependencies](specification.md#dependencies)).
 - **The reclamation of other kinds.** That no count holds back the
   reclamation of a process, a thread or a device grant
   ([CAPS-R10](requirements.md#caps-r10)): the lifecycle component and the
@@ -699,9 +708,12 @@ a case of its own before the code that has it merges.
   statements of the composed layer, and that the composing components make
   the transactions of its transitions, checking the processes that they
   name, the boot of the root, creations and spawns installing and
-  reserving the first capabilities that they charge, and the destruction of
-  a process tearing down its table before its reap, is the proof of
-  sequential composition ([unclosed dependencies](#unclosed-dependencies)).
+  reserving the first capabilities that they charge, as the transitions of
+  the lower layer of the [creation
+  specification](../creation/specification.md#the-two-layers) do, and the
+  destruction of a process tearing down its table before its reap, is the
+  proof of sequential composition
+  ([unclosed dependencies](#unclosed-dependencies)).
 - **Steps.** The [work bounds](contract.md#work-bounds) bound the steps of
   each entry; the refinement theorems show that each function returns, and
   no theorem states the number of its steps or its time, nor the time

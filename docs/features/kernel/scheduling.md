@@ -85,8 +85,8 @@ for each CPU, which the per-CPU record of the architecture crate holds; no
 entry is an operation of the ABI. When a thread blocks and when its wait
 completes belongs to the waits component and IPC, when a loan is made and
 withdrawn to IPC, and the creation and the reap of a process to the
-modules that compose the admission and the release. Of these the module
-`ipc` alone exists, and no operation reaches it. Each board gives the
+modules that compose the admission and the release. Of these the modules
+`waits` and `ipc` exist, and no operation reaches them. Each board gives the
 platform parameters of the ledger and the scheduler and installs the per-CPU
 record at boot, before any entry from EL0, and the test composition
 `scheduling_rig` of the core composes the entries for a test image of QEMU

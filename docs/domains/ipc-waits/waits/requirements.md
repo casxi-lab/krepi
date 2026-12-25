@@ -93,7 +93,7 @@ generation change nothing, and the vectors of completion hold.
   [ex1](../../../features/kernel/waits.md#ex1-a-call-times-out-once),
   [ex4](../../../features/kernel/waits.md#ex4-a-completion-of-an-earlier-wait-changes-nothing)
 - **Entry points.** `waits::complete`, `waits::begin`, `waits::deliver`,
-  `waits::wait` and `waits::sleep`; `waits::wait_set_wait` (planned).
+  `waits::wait`, `waits::sleep` and `waits::wait_set_wait`.
 - **Contract.** [Wait records](contract.md#wait-records) and
   [Single winner](contract.md#single-winner).
 - **Specification.** [WAIT-R01](specification.md#wait-r01) of the
@@ -125,8 +125,8 @@ succeeds.
 
 - **Examples.**
   [ex4](../../../features/kernel/waits.md#ex4-a-completion-of-an-earlier-wait-changes-nothing)
-- **Entry points.** `waits::begin`, `waits::wait` and `waits::sleep`;
-  `waits::wait_set_wait` (planned).
+- **Entry points.** `waits::begin`, `waits::wait`, `waits::sleep` and
+  `waits::wait_set_wait`.
 - **Contract.** [Wait records](contract.md#wait-records).
 - **Specification.** [WAIT-R02](specification.md#wait-r02) of the
   specification.
@@ -239,11 +239,11 @@ refused, each with its error and without a change. A registration stays
 across waits until it is removed or reported removed. The criterion: each
 of these refusals, and a registration of each kind at each position, hold.
 
-- **Examples.** None: the
-  [feature document](../../../features/kernel/waits.md) has no example of this
-  requirement.
+- **Examples.**
+  [ex13](../../../features/kernel/waits.md#ex13-a-refused-registration-changes-nothing) and
+  [ex15](../../../features/kernel/waits.md#ex15-a-closed-capability-is-reported-once)
 - **Entry points.** `waits::check_source`, `waits::wait_set_add` and
-  `waits::wait_set_remove` (planned).
+  `waits::wait_set_remove`.
 - **Contract.** [Wait sets](contract.md#wait-sets) and
   [Errors](contract.md#errors).
 - **Specification.** [WAIT-R06](specification.md#wait-r06) of the
@@ -269,11 +269,14 @@ refused. The criterion: the reports of the tests hold, among them a source
 removed while the thread does not wait and while it waits, and a report
 after which a wait takes the word.
 
-- **Examples.** None: the
-  [feature document](../../../features/kernel/waits.md) has no example of this
-  requirement.
-- **Entry points.** `waits::source_ready`; `waits::sources`,
-  `waits::wait_set_wait` and `waits::drain` (planned).
+- **Examples.**
+  [ex12](../../../features/kernel/waits.md#ex12-a-signal-ends-a-wait-on-a-wait-set),
+  [ex13](../../../features/kernel/waits.md#ex13-a-refused-registration-changes-nothing),
+  [ex14](../../../features/kernel/waits.md#ex14-a-call-ends-the-wait-of-the-bound-thread),
+  [ex15](../../../features/kernel/waits.md#ex15-a-closed-capability-is-reported-once) and
+  [ex16](../../../features/kernel/waits.md#ex16-a-release-ends-the-waits-on-its-object)
+- **Entry points.** `waits::source_ready`, `waits::sources`,
+  `waits::wait_set_wait` and `waits::drain`.
 - **Contract.** [Wait sets](contract.md#wait-sets) and
   [Revocation and release](contract.md#revocation-and-release).
 - **Specification.** [WAIT-R07](specification.md#wait-r07) of the
@@ -298,7 +301,8 @@ word is not 0. The criterion: the property test of the single winner holds
 against an independent model, and so do the vectors of orders of events.
 
 - **Examples.**
-  [ex7](../../../features/kernel/waits.md#ex7-a-signal-ends-the-first-of-two-waits)
+  [ex7](../../../features/kernel/waits.md#ex7-a-signal-ends-the-first-of-two-waits) and
+  [ex14](../../../features/kernel/waits.md#ex14-a-call-ends-the-wait-of-the-bound-thread)
 - **Entry points.** `waits::source_ready`, `waits::complete` and
   `waits::signal`.
 - **Contract.** [Single winner](contract.md#single-winner).
@@ -354,9 +358,10 @@ with at most four ends of pauses in one step, and the vectors of
 revocation hold.
 
 - **Examples.**
-  [ex5](../../../features/kernel/waits.md#ex5-a-revocation-pauses-the-thread)
-- **Entry points.** `waits::complete`; `waits::revoked` and
-  `waits::unpause` (planned).
+  [ex5](../../../features/kernel/waits.md#ex5-a-revocation-pauses-the-thread) and
+  [ex17](../../../features/kernel/waits.md#ex17-a-revocation-pauses-the-thread-until-the-removal)
+- **Entry points.** `waits::complete`, `waits::revoked` and
+  `waits::unpause`.
 - **Contract.** [Revocation and release](contract.md#revocation-and-release).
 - **Specification.** [WAIT-R10](specification.md#wait-r10) of the
   specification.
@@ -372,19 +377,18 @@ revocation hold.
 ### WAIT-R11
 
 **Release of a source.** When a notification or an endpoint is released by
-the destruction of its owner, every wait on it completes first, in the
-order of registration: a direct wait on a notification with peer closed,
-a wait set with the position of the source reported removed. A
-notification has no closed state: after its release a capability to it
-fails its lookup, and its word is cleared. At the deletion of the last
-capability no thread waits on the object. The criterion: the drain of a
-notification with direct and wait-set waiters in mixed order completes them
-in the order of registration, and the vectors of release hold.
+the destruction of its owner, every wait on it completes first, in the order
+of registration: a direct wait on a notification with peer closed, a wait set
+with the position of the source reported removed. A notification has no
+closed state: after its release a capability to it fails its lookup, and the
+next notification of its slot has no pending bit and no waiter. At the
+deletion of the last capability no thread waits on the object. The criterion:
+the drain of a notification with direct and wait-set waiters in mixed order
+completes them in the order of registration, and the vectors of release hold.
 
-- **Examples.** None: the
-  [feature document](../../../features/kernel/waits.md) has no example of this
-  requirement.
-- **Entry points.** `waits::drain` (planned).
+- **Examples.**
+  [ex16](../../../features/kernel/waits.md#ex16-a-release-ends-the-waits-on-its-object)
+- **Entry points.** `waits::drain`.
 - **Contract.** [Revocation and release](contract.md#revocation-and-release).
 - **Specification.** [WAIT-R11](specification.md#wait-r11) of the
   specification.
@@ -410,8 +414,8 @@ same results.
 - **Examples.**
   [ex3](../../../features/kernel/waits.md#ex3-a-deadline-that-has-passed-begins-no-wait) and
   [ex9](../../../features/kernel/waits.md#ex9-a-sleep-ends-with-success)
-- **Entry points.** `waits::begin`, `waits::wait` and `waits::sleep`;
-  `waits::wait_set_wait` (planned).
+- **Entry points.** `waits::begin`, `waits::wait`, `waits::sleep` and
+  `waits::wait_set_wait`.
 - **Contract.** [Deadlines and sleep](contract.md#deadlines-and-sleep) and
   [Determinism](contract.md#determinism).
 - **Specification.** [WAIT-R12](specification.md#wait-r12) of the
@@ -435,8 +439,9 @@ compared before and after unchanged, and the frozen vectors of refusals
 hold.
 
 - **Examples.**
-  [ex3](../../../features/kernel/waits.md#ex3-a-deadline-that-has-passed-begins-no-wait) and
-  [ex11](../../../features/kernel/waits.md#ex11-a-signal-without-bits-or-without-the-right-is-refused)
+  [ex3](../../../features/kernel/waits.md#ex3-a-deadline-that-has-passed-begins-no-wait),
+  [ex11](../../../features/kernel/waits.md#ex11-a-signal-without-bits-or-without-the-right-is-refused) and
+  [ex13](../../../features/kernel/waits.md#ex13-a-refused-registration-changes-nothing)
 - **Entry points.** Every row of the
   [entry table](contract.md#entry-points).
 - **Contract.** [Errors](contract.md#errors) and

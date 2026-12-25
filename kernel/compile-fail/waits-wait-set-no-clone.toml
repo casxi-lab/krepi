@@ -1,0 +1,8 @@
+# The wait set of a thread is neither `Clone` nor `Copy`: once `WaitSet`
+# derives `Clone`, the assertion of rule 6 on it is ambiguous and the module
+# does not compile, so no copy of a set puts back a registration that a report
+# has cleared.
+file = "kernel/src/waits.rs"
+find = "pub(crate) struct WaitSet {"
+replace = "#[derive(Clone)]\npub(crate) struct WaitSet {"
+error = "E0283"

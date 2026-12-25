@@ -21,7 +21,9 @@ component, which the address-space and
 objects contracts call the loading component; and the page pool and the VM
 head of each process to the [VM](../../memory/vm/contract.md) component.
 The observable behaviour that these rules serve, with its evidence, is in
-the [requirements](requirements.md), the other document of the component.
+the [requirements](requirements.md). The [specification](specification.md)
+states these rules in Lean, and the [proof path](proof.md) plans the proof
+of the code against it.
 
 ## Terms
 
@@ -68,13 +70,18 @@ the [requirements](requirements.md), the other document of the component.
   process slot of each process that holds the creation of a child in
   progress: the two slots of the creator's table, the masks of the fixed
   slots, the shares, the image, its plan and the grants. It is empty when
-  no creation is staged, and from the write-back of a commit to its result
-  it holds the cursor of the commit instead.
+  no creation is staged or in progress. From the write-back of a commit to
+  its result it keeps what was staged and holds the cursor of the commit
+  beside it; from that of the boot of the root to its result, the record of
+  the root holds the cursor of the boot. The last `acknowledge` empties the
+  whole record.
 - **Cursor.** The field of the staging record that holds, from the
   write-back of a commit or of the boot of the root to its result, the
-  child, the step of the creation in progress and, for a commit, the frame
-  of the private page whose plans are in flight or come next. It is empty
-  between transitions.
+  child or the root, the entry of its thread, the step of the creation in
+  progress and, for a commit, the frame of the private page whose plans are
+  in flight or come next, or, for the boot of the root, the root plan and
+  the base of the root's private allocation. It is empty between
+  transitions.
 - **Plan.** What an entry of this page gives the architecture crate to
   execute: a write plan of the
   [page-tables](../../memory/page-tables/contract.md#write-plans-and-publication)
@@ -83,6 +90,9 @@ the [requirements](requirements.md), the other document of the component.
   component.
 - **Step.** `creation::Step` (planned): what `spawn_commit`, `boot_root`
   and `acknowledge` give: a plan, or the result of the creation.
+  The result of a commit is the handles of the two new capabilities of the
+  creator's table; that of the boot of the root carries no value, since the
+  handles of the root's capabilities are fixed.
 - **Composer.** `dispatch` (planned), the module of the core above this one
   that composes the operations of this page into transitions and
   acknowledges their plans
@@ -109,6 +119,12 @@ and the numeric values of their errors belong to the inventory; this page
 names the arguments and the results and fixes the fields of the registers
 that pack several of them. The other entries are called by the composers.
 The first row holds constants.
+`acknowledge(process)` takes the reference of the process whose staging
+record holds the cursor: the caller of the commit, or the root at its boot;
+a reference that does not resolve names no cursor, so it is refused as one
+without a cursor is (`InvalidState`). `creation::spawn_commit` takes, beside
+the arguments of the operation, the time `now` that the dispatch read on
+entry, which no register of the call carries.
 
 | Entry point | Kind | Called by | ABI operation | Rules |
 | --- | --- | --- | --- | --- |
@@ -243,7 +259,10 @@ adds the module writes its `paths` block here.
   right or of the source of a grant that is pending refuses the commit with
   `RevocationPending`, and one that has removed the capability with the
   error of its lookup, and the staging record stays as it was. The checks
-  of `spawn_begin` and of `spawn_grant` refuse early only.
+  that `spawn_begin` and `spawn_grant` share with the commit refuse early
+  only; the others, of the form of their arguments, `NoImage`, `Staged`,
+  `SlotTaken` and `GrantsFull`, concern the staging alone: what they have
+  accepted is fixed once staged, and the commit gives none of these errors.
 - **The child.** The creator's two new capabilities hold CONTROL and
   OBSERVE on the child and its thread; the kill, the reaping by the owner,
   the queries and the subscription to the death notification that these
@@ -267,10 +286,11 @@ result is the handle of that capability.
      [Errors](#errors) decides, and at the same place that of `create`;
   3. object state, after the errors of object state of the lookups: the
      process of `create` is the caller's (`NotOwnProcess`); the process of
-     the bound thread, which the thread slot records, is alive by
-     `lifecycle::is_alive` (`ProcessNotAlive`); `slot` holds no capability
-     (`SlotOccupied`) and has not retired (`GenerationExhausted` of the
-     capabilities component), the checks of `Tables::install`;
+     the bound thread, which the creation of the thread wrote into its
+     thread slot, is alive by `lifecycle::is_alive` (`ProcessNotAlive`);
+     `slot` holds no capability (`SlotOccupied`) and has not retired
+     (`GenerationExhausted` of the capabilities component), the checks of
+     `Tables::check_slot`;
   4. the caller's quota: `QuotaRecord::check` of its item of endpoints with
      1 (`QuotaExceeded` of the objects component);
   5. shared capacity: `ObjectTable::choose` of the endpoint pool in the
@@ -284,11 +304,12 @@ result is the handle of that capability.
   right of an endpoint
   ([Capabilities of new objects](#capabilities-of-new-objects)).
 - **The bound thread.** It may belong to another process than the caller.
-  The creation writes nothing into its thread slot or its process: no
-  count of references and no pin, so the endpoint holds back the
-  reclamation of neither. The binding is a reference that goes stale when
-  the thread is reaped; while the process of the bound thread is not alive,
-  the endpoint is not served and a call to it ends with `PeerClosed`
+  The creation writes nothing into its thread slot, and nothing into its
+  process on account of the binding: no count of references and no pin, so
+  the endpoint holds back the reclamation of neither. The binding is a
+  reference that goes stale when the thread is reaped; while the process of
+  the bound thread is not alive, the endpoint is not served and a call to it
+  ends with `PeerClosed`
   ([bound thread](../../ipc-waits/ipc/contract.md#bound-thread)), and the
   destruction of that process ends the calls queued on it
   ([destruction](../lifecycle/contract.md#destruction)).
@@ -309,10 +330,10 @@ table. Its result is the handle of that capability.
   for a process with CREATE; object state, after the errors of object state
   of the lookup: the process of `create` is the caller's (`NotOwnProcess`),
   and `slot` holds no capability (`SlotOccupied`) and has not retired
-  (`GenerationExhausted`); the caller's quota, `QuotaRecord::check` of its
-  item of notifications with 1 (`QuotaExceeded`); shared capacity,
-  `ObjectTable::choose` of the notification pool in the ordinary class
-  (`PoolExhausted`).
+  (`GenerationExhausted`), the checks of `Tables::check_slot`; the caller's
+  quota, `QuotaRecord::check` of its item of notifications with 1
+  (`QuotaExceeded`); shared capacity, `ObjectTable::choose` of the
+  notification pool in the ordinary class (`PoolExhausted`).
 - **Write.** In one write set: `occupy` of the chosen slot with the caller
   as its owner, `charge` of one notification to the caller, ordinary, and
   `install` of the first capability into `slot`, with every right of a
@@ -335,9 +356,9 @@ table. Its result is the handle of that capability.
 
 A child is created in steps, each a call: `spawn_begin` stages the
 creation, `spawn_segment` adds a segment of its image, `spawn_grant` adds a
-grant, `spawn_commit` checks everything again and creates the child, and
-`spawn_abort` discards what is staged. All their arguments are in
-registers.
+grant, `spawn_commit` checks again what can have changed since, makes its
+own checks and creates the child, and `spawn_abort` discards what is staged.
+All their arguments are in registers.
 
 **The staging record.**
 
@@ -353,10 +374,18 @@ registers.
   table. A handle names an entry of the caller's own table with the
   generation of its slot, so a grant whose source has been deleted goes
   stale lazily and its commit fails at the lookup.
+  From the write-back of a commit on, the slots, the image and its plan are
+  what `acknowledge` reads for the plans that follow and for the result.
 - It occupies no object slot, page, table or ASID, so the destruction of a
   process that has staged a creation has nothing of it to release, and the
   lifecycle component does not read it. No transaction identifier exists:
   the staging record is named by its process.
+- While the record holds a cursor, `spawn_begin` is refused with `Staged` as
+  it is for a staged creation, and `spawn_segment`, `spawn_grant`,
+  `spawn_commit` and `spawn_abort` are answered as for an empty record, with
+  `NotStaged` at the place of that check. Only the commit or the boot that
+  wrote the cursor, and `acknowledge`, change it. No cursor exists between
+  transitions, so no call from EL0 meets these refusals.
 
 **Staging.** `spawn_begin(create, slots_and_masks, page_shares,
 object_shares, image)` stages a creation. Its packed registers hold these
@@ -380,8 +409,9 @@ fields, every other bit 0:
      (`ReservedBits`); both slots are below `capability_slots`
      (`InvalidSlot`) and differ (`SameSlot`); the mask of the thread has no
      bit 4 (`InvalidRights`); and a fixed slot whose mask is not 0 is below
-     `capability_slots` (`InvalidSlot`), so in a table of one slot only the
-     mask of the process may be set;
+     `capability_slots` (`InvalidSlot`), which no call reaches in a table of
+     one slot, where the two slots of the creator's table are not both below
+     `capability_slots` or are the same;
   2. handle resolution and rights: the lookup of `create` for a process
      with CREATE, and the image: `Directory::entry` of `image` gives an
      entry of the kind Image (`NoImage`), at the place of handle
@@ -389,9 +419,10 @@ fields, every other bit 0:
      before its `PermissionDenied` and its errors of object state;
   3. object state, after the errors of object state of the lookup: the
      process of `create` is the caller's (`NotOwnProcess`); the caller's
-     staging record is empty (`Staged`); each of the two slots, the slot of
-     the process first, holds no capability (`SlotOccupied`) and has not
-     retired (`GenerationExhausted`);
+     staging record is empty (`Staged`); each of the two slots, both checks
+     of the slot of the process before those of the slot of the thread,
+     holds no capability (`SlotOccupied`) and has not retired
+     (`GenerationExhausted`), by `Tables::check_slot`;
   4. the caller's quota: for the items child processes, endpoints,
      notifications, committed VM pages and private pages of loaded images,
      in this order, `QuotaRecord::check` of the share, with the share and 1
@@ -400,8 +431,11 @@ fields, every other bit 0:
 - **Write.** 1 item: the caller's process slot, whose staging record
   becomes the slots, the masks, the shares and the plan of the image with
   no segment. The result is `ok`.
-- **Early checks.** `spawn_begin` refuses early what its commit would
-  refuse; the commit makes these checks again.
+- **Early checks.** The commit makes again those of these checks whose
+  outcome can have changed: the lookup of `create`, with the process that it
+  names, the two slots of the creator's table and the shares; for these
+  `spawn_begin` refuses early only. The form of the arguments and the image
+  are fixed once staged.
 
 **Segments.** `spawn_segment(offset, file_bytes, address, memory_bytes,
 flags)` adds one segment to the plan of the staging record: the range of
@@ -455,15 +489,16 @@ the child's first.
   2. handle resolution and rights: the lookup of `create` for a process
      with CREATE; then the lookup of the source of each grant, in the order
      in which they were staged, for any kind with GRANT and the rights of
-     the grant, as `Tables::reserve` makes it; at the same place, that of
+     the grant, by `Tables::check_source`; at the same place, that of
      `create` first;
   3. object state, after the errors of object state of these lookups: the
      process of `create` is the caller's (`NotOwnProcess`); the staging
      record holds a creation (`NotStaged`); the plan holds at least one
      segment and `entry` lies in an RX segment (errors of the commit step of
      `loader::validate`, planned); each of the two slots of the creator's
-     table, the slot of the process first, holds no capability
-     (`SlotOccupied`) and has not retired (`GenerationExhausted`);
+     table, both checks of the slot of the process before those of the slot
+     of the thread, holds no capability (`SlotOccupied`) and has not retired
+     (`GenerationExhausted`), by `Tables::check_slot`;
   4. the caller's quota: the checks of the shares of `spawn_begin` against
      the quota record of the caller at the time of the commit
      (`QuotaExceeded`); the private pages of the image, the pages of the
@@ -480,7 +515,8 @@ the child's first.
      [address-space](../../memory/address-space/contract.md#address-spaces-and-asids)
      component); `Pool::free` at least the private pages of the image
      (`OutOfPages` of the VM component); and the new path of each grant at
-     most `MAX_DEPTH` long (`DepthExceeded` of the capabilities component).
+     most `MAX_DEPTH` long, by `Tables::check_depth` (`DepthExceeded` of the
+     capabilities component).
 - **Fixed by the checks.** The checks also fix every plan and every value of
   the steps that follow the write-back. The initial context of the thread
   passes `Context::validate` with the bounds of the EL0 window, since
@@ -502,10 +538,11 @@ the child's first.
 - **Write.** In one write set, whose items
   [Check and execute](#check-and-execute) lists: `occupy` of the process
   slot and of the thread slot of the child, one pair, with the creator as
-  their owner; `split` of each of the five shares from the creator to the
-  child; `charge` of one child process to the creator and of the private
-  pages of the image to the child, ordinary; `install` of the first
-  capability of the child and of its thread into the two slots of the
+  their owner, and the reference of the child written into its thread slot
+  as the process of the thread; `split` of each of the five shares from the
+  creator to the child; `charge` of one child process to the creator and of
+  the private pages of the image to the child, ordinary; `install` of the
+  first capability of the child and of its thread into the two slots of the
   creator's table; `reserve` and `commit` of the fixed slots and then of
   the grants, in the order in which they were staged
   ([Initial capabilities](#initial-capabilities)); `ledger::admit` and
@@ -519,11 +556,12 @@ the child's first.
   ([children](../lifecycle/contract.md#children)); `Regions::new()` into
   the VM head of the region table of the child
   ([the VM head](../../memory/vm/contract.md#vm-window-and-regions)); and
-  the staging record becomes the cursor of the commit.
+  the staging record gains the cursor of the commit.
 - **After the write-back.** These writes and plans follow, in this order.
-  The checks fixed each of them and none fails; steps 1 and 3, the
-  acknowledgement of each plan, which advances the cursor, and step 7 write
-  items of a write set, each in a write set of its own:
+  The checks fixed each of them and none fails. Step 1, step 3 and the
+  acknowledgement of each plan write items of a write set, each in a write
+  set of its own; the acknowledgement of every plan but the last advances
+  the cursor, and that of the last is step 7:
   1. `Asids::take` of the choice of the checks, which gives the token of
      the ASID of the choice at its next generation; then `Space::new` of
      that token, written as the record of the address space of the child
@@ -558,12 +596,12 @@ the child's first.
   6. for each page of the initial stack, from the lowest, the write plan of
      `map_page` of its frame with `UserReadWrite`; the guard page below the
      stack stays unmapped;
-  7. after the acknowledgement of the last plan: `Context::new(entry,
+  7. at the acknowledgement of the last plan: `Context::new(entry,
      top)` of the
      [context](../../boot-platform/context/contract.md#initial-context)
      component, `top` being the top of the image window, written as the
-     saved context of the thread of the child, and the cursor emptied, in
-     one write set of 2 items; then the result.
+     saved context of the thread of the child, and the staging record
+     emptied, with its cursor, in one write set of 2 items; then the result.
 - **The frame of a private page.** Each take links its frame at the head
   of the committed chain of the child, which is empty before the first
   take, so the frame that the last take gives is that of the first private
@@ -606,9 +644,10 @@ the child's first.
   made and no plan given, the state is the state from before the commit, and
   the staging record is kept, to be committed again or discarded. The write
   sets of steps 1 and 3, of 1 item each, those of the acknowledgement of
-  each plan, of 1 item, and that of step 7, of 2 items, follow the take of
-  the ASID, the takes of the frames and plans that have been executed, which
-  a discarded buffer would not undo, so they have no fault-injection point.
+  every plan but the last, of 1 item, and that of the last, step 7, of 2
+  items, follow the take of the ASID, the takes of the frames and plans that
+  have been executed, which a discarded buffer would not undo, so they have
+  no fault-injection point.
 - **Image authority.** The images of release 0.1 come only from the boot
   bundle, which is part of the kernel image and read only
   ([integrity policy](../../../security.md#integrity-policy)), so any
@@ -659,8 +698,9 @@ reservation and commit are in the same write set.
   `spawn_begin` as its rights; a mask of 0 leaves the slot empty. Both
   sources are entries that the same write set installs, with every right of
   their kinds, GRANT among them. The capacity record allows a table of one
-  slot, so `spawn_begin` refuses a fixed slot that is not below
-  `capability_slots` and whose mask is not 0 (`InvalidSlot`), and
+  slot, in which the checks of the two slots of the creator's table refuse
+  every `spawn_begin` with well-formed fields; the check of the fixed slots
+  against `capability_slots` is stated for every record, and
   `Tables::reserve` checks the slot again at the commit.
 - **Grants.** `spawn_grant(source, rights, slot)` stages a copy of the
   caller's capability `source` with the rights `rights` into slot `slot`
@@ -670,15 +710,16 @@ reservation and commit are in the same write set.
      (`InvalidRights`), and `slot` is below `capability_slots`
      (`InvalidSlot`);
   2. handle resolution and rights: the lookup of `source`, for any kind,
-     with GRANT and every right of `rights`, as a derivation makes it
+     with GRANT and every right of `rights`, by `Tables::check_source`, as a
+     derivation makes it
      ([derivation](../capabilities/contract.md#derivation-and-badges));
   3. object state, after the errors of object state of the lookup: the
      staging record holds a creation (`NotStaged`), and `slot` is neither a
      fixed slot nor the slot of a staged grant (`SlotTaken`);
   4. the caller's quota: fewer than `SPAWN_GRANTS` grants are staged
      (`GrantsFull`);
-  5. shared capacity: the new path of the copy is at most `MAX_DEPTH` long
-     (`DepthExceeded`).
+  5. shared capacity: the new path of the copy is at most `MAX_DEPTH` long,
+     by `Tables::check_depth` (`DepthExceeded`).
 
   Its write is 1 item, the caller's process slot, whose staging record
   gains the grant, and its result is `ok`. The commit makes the checks of
@@ -742,6 +783,11 @@ reservation and commit are in the same write set.
   charge of its private pages then lies within its limit. Every charge and
   split of this page is of the ordinary class, except the charge of the
   root's pair to the kernel domain.
+- **Capability slots.** No creation checks the item of capability slots. Its
+  limit is the size of the table, its ordinary usage is the number of the
+  filled entries of the table, and every entry that a creation fills is
+  empty, so the charge never fails
+  ([installation](../capabilities/contract.md#derivation-and-badges)).
 - **The child and its thread.** A child counts 1 in the child processes of
   its creator, together with its thread
   ([object kinds](../objects/contract.md#object-kinds-and-pools)).
@@ -812,8 +858,8 @@ reservation and commit are in the same write set.
   are not observable outputs
   ([observable outputs](../../../security.md#observable-outputs)).
 - **Counts.** A new object starts with one capability, its count of
-  capabilities 1, or, for a child and its thread, one more for each fixed
-  slot whose mask is not 0
+  capabilities 1; a child has one more when the mask of `PROCESS_SLOT` is
+  not 0, and its thread one more when that of `THREAD_SLOT` is not 0
   ([capability counts](../capabilities/contract.md#capability-counts)).
 - **No reference.** A creation writes no count of references, no pin and no
   strong reference into any object: not into the bound thread of an
@@ -852,15 +898,19 @@ boot CPU, the page pool and the kernel root.
   (planned), they add that slot to this bound, which counts every fixed slot
   of the root. The objects component allows a table of one slot, so the boot
   checks this before the first write and stops at the error, without a
-  fallback to the defaults. The other checks of its entries hold at boot:
-  the pools are empty, the first ASID is free, the root flag of the ledger
-  is clear, and the checks of the directory and of the root plan have
-  passed.
+  fallback to the defaults. Next, the root flag of the ledger is clear
+  (`AdmissionRejected` of the budget-ledger component), the check of
+  `ledger::admit` of the root, made before the choice of the slots. The
+  other checks of its entries hold at boot: the pools are empty, the first
+  ASID is free, so `Asids::choose` gives it, and the checks of the directory
+  and of the root plan have passed.
 - **Write.** In one write set: `occupy` of the root's process slot and
-  thread slot in the control class, owned by the kernel domain; `charge` of
-  the pair to the control usage of the kernel domain's child processes;
-  `start_root` of the root's starting limits that `root_limits` gives, with
-  `root_vm_pages` and the root's limit of private pages of the loading part
+  thread slot in the control class, owned by the kernel domain, and the
+  reference of the root written into its thread slot as the process of the
+  thread; `charge` of the pair to the control usage of the kernel domain's
+  child processes; `start_root` of the root's starting limits that
+  `root_limits` gives, with `root_vm_pages` and the root's limit of private
+  pages of the loading part
   ([the root](../objects/contract.md#metadata-quotas)); `charge` of the
   root's private pages, the pages of the memory of its RW segments and its
   16 pages of stack, to its item of private pages of loaded images,
@@ -873,21 +923,24 @@ boot CPU, the page pool and the kernel root.
   the class control with the ceiling control, the kernel domain as its
   creator; `lifecycle::init` of the root with the kernel domain as its
   owner, which keeps no chain of children; `Regions::new()` into the root's
-  VM head; and the staging record of the root becomes the cursor of the
+  VM head; and the staging record of the root gains the cursor of the
   boot.
-- **After the write-back.** `Asids::choose` and `take`, which give the token
-  of ASID 1 at generation 1; `Space::new` of that token, written as the
-  record of the root's address space in its process slot, in one write set
-  of 1 item without a fault-injection point, as for a commit; and
+- **After the write-back.** `Asids::take` of that choice, which gives the
+  token of ASID 1 at generation 1; `Space::new` of that token, written as
+  the record of the root's address space in its process slot, in one write
+  set of 1 item without a fault-injection point, as for a commit; and
   `Tables::new` on the segment of the root's process slot; then the write
   plan of `clone_kernel_from`; then the write plans of `map_page` of the
   pages of the root plan, in the order and with the kinds of step 5 of the
   first process, the frame of a page of the private allocation being the
-  base of the allocation and its offset in it; after the acknowledgement of
+  base of the allocation and its offset in it; at the acknowledgement of
   the last plan, the initial context
   `Context::new(root_entry, ROOT_STACK_TOP)` of step 7, which passes
   `validate`, written as the saved context of the root's thread and the
-  cursor emptied, in one write set of 2 items; then the result.
+  staging record of the root emptied, with its cursor, in one write set of 2
+  items; then the result, after which the boot wiring composes the first
+  return of the root
+  ([first process](../../memory/address-space/contract.md#first-process-and-boot-information)).
 - **The round trip at boot.** The boot wiring executes each plan with
   `krepi_arch::mmu::apply` and calls `acknowledge` of the root for the
   next step. It makes step 4, which writes the root's private pages and the
@@ -930,21 +983,21 @@ boot CPU, the page pool and the kernel root.
 | `InvalidRights` of the capabilities component | A mask of the fixed slot of the thread with bit 4; the rights of a grant that are 0 or have a bit above bit 4 | `spawn_begin`, `spawn_grant` | The form of the register arguments |
 | `InvalidClass` | A `class_and_ceiling` with a bit outside its fields, or a field that names no class | `spawn_commit` | The form of the register arguments, first |
 | `InvalidConfiguration` of the budget-ledger component | An amount of the class of 0, or an amount above 0 for a class above it | `spawn_commit` | The form of the register arguments, after `InvalidClass` |
-| `InvalidHandle`, `NoCapability`, `StaleHandle`, `WrongType` of the capabilities component | A handle that does not name a usable capability of the kind in the caller's table | Every operation that takes a handle | Handle resolution: the range, the empty slot, the generation, the type |
+| `InvalidHandle`, `NoCapability`, `StaleHandle`, `WrongType` of the capabilities component | A handle that does not name a usable capability of the kind in the caller's table | Every operation that takes a handle; `WrongType` for each of them but `spawn_grant`, whose source may be a capability of any kind | Handle resolution: the range, the empty slot, the generation, the type |
 | `StaleReference` of the objects component | A capability whose object has been released | Every operation that takes a handle | Handle resolution: the liveness of the object |
 | `NoImage` | An index that names no entry of the directory, or an entry of another kind than Image | `spawn_begin` | Handle resolution, after the errors of handle resolution of the lookup of `create` |
 | `PermissionDenied` of the capabilities component | A capability without CREATE, a thread capability without CONTROL, or a source without GRANT or a requested right | Every operation that takes a handle | Rights |
 | `RevocationPending`, `TransferPending` of the capabilities component | A capability of the subtree of a pending revocation or its target, or the source of a pending move | Every operation that takes a handle | Object state, first |
 | `NotOwnProcess` | A capability with CREATE to another process than the caller's | `create_endpoint`, `create_notification`, `spawn_begin`, `spawn_commit` | Object state, after the errors of the lookups |
 | `ProcessNotAlive` | A thread to bind whose process is not alive | `create_endpoint` | Object state, after `NotOwnProcess` |
-| `Staged` | A `spawn_begin` whose caller has a creation staged | `spawn_begin` | Object state, after `NotOwnProcess` |
-| `NotStaged` | A call whose caller has no creation staged | `spawn_segment`, `spawn_grant`, `spawn_commit`, `spawn_abort` | Object state: for `spawn_commit` after `NotOwnProcess`, for the others first after the errors of the lookups |
+| `Staged` | A `spawn_begin` whose caller has a creation staged or in progress | `spawn_begin` | Object state, after `NotOwnProcess` |
+| `NotStaged` | A call whose caller has no creation staged, or whose staging record holds a cursor | `spawn_segment`, `spawn_grant`, `spawn_commit`, `spawn_abort` | Object state: for `spawn_commit` after `NotOwnProcess`, for the others first after the errors of the lookups |
 | `SlotTaken` | The slot of a grant that is a fixed slot or the slot of a staged grant | `spawn_grant` | Object state, after `NotStaged` |
-| `SlotOccupied`, `GenerationExhausted` of the capabilities component | A slot of the caller's table that holds a capability or has retired | `create_endpoint`, `create_notification`, `spawn_begin`, `spawn_commit` | Object state, last |
+| `SlotOccupied`, `GenerationExhausted` of the capabilities component | A slot of the caller's table that holds a capability or has retired | `create_endpoint`, `create_notification`, `spawn_begin`, `spawn_commit` | Object state, last: the slot of the process before that of the thread, and for each `SlotOccupied` before `GenerationExhausted` |
 | `QuotaExceeded` of the objects component | A creation or a share beyond what the caller's limit leaves | `create_endpoint`, `create_notification`, `spawn_begin`, `spawn_commit` | The caller's quota, first |
 | `ImageShare` | Private pages of the image beyond the share of private pages | `spawn_commit` | The caller's quota, after the limit of the loading part |
 | `AdmissionRejected` of the scheduler | A class or a ceiling above the class of the creator's thread | `spawn_commit` | The caller's quota, after `ImageShare` |
-| `AdmissionRejected` of the budget-ledger component | An amount beyond the creator's holding of its class | `spawn_commit` | The caller's quota, last |
+| `AdmissionRejected` of the budget-ledger component | An amount beyond the creator's holding of its class; a boot of the root whose root has been admitted already | `spawn_commit`, `boot_root` | The caller's quota, last; for `boot_root`, at boot, after `RootSlots` |
 | `GrantsFull` | A grant beyond `SPAWN_GRANTS` | `spawn_grant` | The caller's quota |
 | `PoolExhausted` of the objects component | No free slot of the ordinary class in the endpoint, notification, process or thread pool | `create_endpoint`, `create_notification`, `spawn_commit` | Shared capacity: the process pool, then the thread pool |
 | `Exhausted`, `GenerationExhausted` of the address-space component | No ASID that can be taken | `spawn_commit` | Shared capacity, after the pools |
@@ -963,14 +1016,23 @@ at the places that its order gives, and
   same place the order of the rule section. The places of the last column
   are those of the order of errors of the
   [security model](../../../security.md#internal-choices): the operation
-  number and version, which the dispatch of the ABI checks with the
-  reserved and unused registers; the form of the register arguments;
-  handle resolution; rights; the range of user buffers and the form of
-  argument structures, which no operation of this page has; object state;
-  the caller's quota; shared capacity. `NoImage` takes a place in handle
-  resolution, since the index names an object of the boot bundle, so a
-  `spawn_begin` whose `create` lacks CREATE and whose index names no image
-  is `NoImage`.
+  number and version, which the dispatch of the ABI checks; the form of the
+  register arguments, among which the dispatch checks the reserved and the
+  unused registers first; handle resolution; rights; the range of user
+  buffers and the form of argument structures, which no operation of this
+  page has; object state; the caller's quota; shared capacity. Every
+  argument of the operations of this page is in a register, so its form is
+  checked in place 2, before handle resolution, by the rule of the place of
+  an argument of the
+  [dispatch contract](../../runtime-sdk/dispatch/contract.md#order-of-errors).
+  A place is one of these eight places. The finer order that the last column
+  gives within a place orders the checks of one lookup and the checks that
+  are no lookup; it does not order the errors of two lookups against each
+  other. So when two lookups fail at the same place, the error of `create`
+  decides, and then those of the sources of the grants, in the order in
+  which they were staged. `NoImage` takes a place in handle resolution,
+  since the index names an object of the boot bundle, so a `spawn_begin`
+  whose `create` lacks CREATE and whose index names no image is `NoImage`.
 - **No change on failure.** No error changes state: an entry that returns
   an error leaves every field of the kernel state as it was, the copies in
   its write set and the staging record included, gives no plan and writes
@@ -986,9 +1048,10 @@ at the places that its order gives, and
   entries of other components that the checks of this page exclude before
   the first write, among them `WrongPool` of `init_endpoint`, `OutOfTables`
   and `AlreadyMapped` of `map_page` and `OutOfPages` of `Pool::take`,
-  answer calls that no composer makes, and change nothing. A second
-  `boot_root`, which the boot wiring never makes, is refused by the checks
-  of `start_root` and of `ledger::admit` of the root.
+  answer calls that no composer makes, and change nothing. A `boot_root`
+  with the same capacities after one that has written back its write set,
+  which the boot wiring never makes, is refused with `AdmissionRejected` by
+  the check of the root flag.
 - **Names.** The names are those of this contract; the numeric values of
   the errors that reach EL0 belong to the ABI inventory.
 
@@ -1044,7 +1107,7 @@ page into its cursor.
 | `spawn_abort` | The staging record | 1: the caller's process slot | None |
 | `spawn_commit` | Those of [the commit](#child-processes), with those of `validate` for a commit, the rechecks of the staging record among them | At most 31, listed below | The take of the ASID, then the record of the address space of the child in a write set of 1 item, its process slot; the table set; the take of each private frame, in the reverse of the order of their plans, and then the frame of the first private page in the cursor, in a write set of 1 item, the creator's process slot; then the first plan |
 | `acknowledge` | A cursor | 1: the process slot that holds the cursor, with, after the plan that maps a private page of a commit, the frame of the next one, `Pool::next` of the frame of that page; at the last step 2, with the thread slot of the new thread for its initial context | The next plan, with the table record that `map_page` writes, or nothing |
-| `boot_root` | `capability_slots` | 10, below, and the items of the capability to the device directory that the device-authority rules add (planned) | The take of ASID 1, then the record of the root's address space in a write set of 1 item, its process slot; the table set; then the first plan |
+| `boot_root` | `capability_slots`, the root flag of the ledger | 10, below, and the items of the capability to the device directory that the device-authority rules add (planned) | The take of ASID 1, then the record of the root's address space in a write set of 1 item, its process slot; the table set; then the first plan |
 
 **The write set of a commit.** Its items, each counted once, by the items of
 the [objects](../objects/contract.md#write-set-transactions) and of the
@@ -1052,9 +1115,9 @@ composed components:
 
 | Items | Item | Changed by |
 | ---: | --- | --- |
-| 1 | The process slot of the creator | The five splits and the charges of a child process and of two capability slots in its quota record; its staging record, which becomes the cursor; and its last child, with its first child when it has none, in the chain of its children |
+| 1 | The process slot of the creator | The five splits and the charges of a child process and of two capability slots in its quota record; its staging record, which gains the cursor; and its last child, with its first child when it has none, in the chain of its children |
 | 1 | The process slot of the child | Its quota record, from the starting state of `occupy` through the splits and the charges of its private pages and of its capability slots; and the state that `lifecycle::init` writes |
-| 1 | The thread slot of the child | `occupy`, with the budget record of `ledger::admit` and the scheduling state of `scheduler::admit` |
+| 1 | The thread slot of the child | `occupy`, with the reference of its process, the budget record of `ledger::admit` and the scheduling state of `scheduler::admit` |
 | 2 | The counts of the process pool and of the thread pool | `occupy` |
 | 2 | The entries of the creator's table that receive the capabilities to the child and to its thread | `install`, whose object slots and process slot are the three slots above |
 | 2 | The entries `PROCESS_SLOT` and `THREAD_SLOT` of the child's table | `reserve` and `commit`, whose sources, the two entries above, have no earlier derived entry to relink, whose object slots are the slots of the child and of its thread, and whose receiving process slot is that of the child |
@@ -1201,6 +1264,7 @@ The component leaves no other choice open.
 | --- | --- | --- | --- | --- |
 | The staging record of each process: the two slots of the creator's table, the masks, the shares, the image, its plan and the grants, and, from the write-back of a commit or of the boot of the root to its result, the cursor | Per-process | The token of the process of the slot; with one CPU, the executing CPU | The write-back of the write set that changes it | Under the token of the process |
 | The chain of the children of each process: the first and the last child of each process, and the previous and the next sibling of each child, in their process slots | Shared | The tokens of the process slots that a change of a link joins: a creation holds those of the creator, the child and the former last child, and a reap those of the owner, the child and its siblings | The write-back of the creation that links a child, and of the reap that unlinks it | Under the tokens, by the release of the locks that provide them once CPUs share them |
+| The process of each thread: the reference of the process, in its thread slot | Shared, read-only after the creation of the thread | The token of the thread pool, which the creation holds in the write set that occupies the slot; with one CPU, the executing CPU | The write-back of that write set | Under the token, by the release of the lock that provides it once CPUs share it |
 
 `lifecycle::init` links a child into the chain in the write set of its
 creation, and the reap of the lifecycle component unlinks it; the other
@@ -1224,18 +1288,19 @@ the child.
 
 ## Testing obligations
 
-- The host tests of the module `creation` (planned) replay every vector of
-  [Legacy test vectors](#legacy-test-vectors) whose entry is on this page,
+- The host tests of the module `creation` (planned) replay every line of the
+  vector file that [Legacy test vectors](#legacy-test-vectors) names,
   with its expected output, and write their results for the comparison with
   the specification
   ([host results](../../../formal-verification.md#host-results)).
 - Errors: each error of [Errors](#errors) through a call that gives it,
   compared field by field before and after, the staging record included,
   with no plan; for each pair of consecutive checks of an entry whose
-  errors differ, a call that breaks both and gets the error of the
-  earlier, the errors of `validate` against those of this page among them,
-  and a `spawn_begin` without CREATE and with an index that names no image,
-  which is `NoImage`.
+  errors differ and that one call can break together, in a state that the
+  kernel reaches or that the test builds, a call that breaks both and gets
+  the error of the earlier, the errors of `validate` against those of this
+  page among them, and a `spawn_begin` without CREATE and with an index that
+  names no image, which is `NoImage`.
 - For each of the three kinds of creation, endpoints, notifications and
   children: a creation that succeeds; one whose capability lacks its right;
   one whose quota is used up; and one that meets each fault-injection point
@@ -1245,31 +1310,46 @@ the child.
   pools and the usages return to those of the start after each round.
 - Staging: a `spawn_begin` with a creation staged is `Staged`, and every
   other call of a child without one is `NotStaged`; a `spawn_abort` empties
-  the record; a commit after the revocation of its creation right, pending
-  and completed, after another creation has used the shares, after a slot
-  of the creator's table has been filled, and after the revocation of the
-  source of a grant, fails with the error of its recheck and keeps the
-  staging record, which a second commit then commits.
-- Images: an image that the checks of `validate` refuse and one that they
-  accept; after the commit of the second, every page of an RX or R segment
-  is the page of the boot bundle that holds it, with its kind; every page
-  of an RW segment holds the bytes of the file and 0 beyond them; the stack
-  pages read 0 and the guard is unmapped; the plans come in the order of
+  the record. A commit fails with the error of its recheck and keeps the
+  staging record while a revocation of the creation right that it names, of
+  the source of a grant or of an ancestor of either is pending, after such a
+  revocation has deleted either, after another creation has used the shares,
+  and after one of the two slots of the creator's table that the record
+  names has been filled. Once the cause is gone, a second commit of the same
+  record succeeds: with another handle of the caller that holds CREATE on
+  its own process, after the shares have come back, after the slot has been
+  emptied, and, when the creation right or the source is itself the target
+  of the revocation, once that revocation is complete, since its target
+  stays usable. A grant whose source has been deleted, by the revocation of
+  an ancestor, by a close or by a transfer that moves it, or whose object
+  has been released, never commits again: every commit fails at its lookup
+  until the creator discards the record with `spawn_abort` and stages again.
+- Images: an image of which the checks of `validate` refuse every segment,
+  whose commit is refused; one with a segment refused between two that are
+  accepted, whose commit maps the accepted segments and nothing of the
+  refused one; and one that they accept in full; after the commit of the
+  last, every page of an RX or R segment is the page of the boot bundle that
+  holds it, with its kind; every page of an RW segment holds the bytes of
+  the file and 0 beyond them; the stack pages read 0 and the guard is
+  unmapped; the plans come in the order of
   [Child processes](#child-processes); and no page of the child is mapped
   writable and executable.
 - Initial capabilities: masks of 0, of each bit and of every right for each
-  fixed slot; a table with `capability_slots` 1, in which a mask of the
-  thread that is not 0 is `InvalidSlot`; four grants with fewer rights than
-  their sources and a badge, which the child holds with those rights and
-  that badge, and a fifth, `GrantsFull`; the revocation of the creator's
+  fixed slot; a table with `capability_slots` 1, in which a `spawn_begin`
+  with any masks is `InvalidSlot`, when a slot of the creator's table is not
+  below 1, or `SameSlot`, when both are 0; four grants with fewer rights
+  than their sources and a badge, which the child holds with those rights
+  and that badge, and a fifth, `GrantsFull`; the revocation of the creator's
   capability to the child, and of the source of a grant, which removes the
-  child's capability; a child without CREATE, whose creation is
-  `PermissionDenied`, and one with CREATE, whose objects it owns and pays
-  for within its shares.
-- Write sets: a commit with four grants, each with an entry derived earlier
-  from its own source, a former last child process of the creator and a
-  creator that runs on its own context reaches 31 items, and every entry
-  stays within the item counts of [Check and execute](#check-and-execute).
+  child's capability; a child whose mask of `PROCESS_SLOT` is not 0 and
+  lacks CREATE, whose creation is `PermissionDenied`, and one with CREATE,
+  whose objects it owns and pays for within its shares.
+- Write sets: a commit with four grants, whose sources name four objects
+  that no other item holds, each with an entry derived earlier from it, a
+  former last child process of the creator, a thread in the queue of the
+  class of the new thread and a creator that runs on its own context reaches
+  31 items, and every entry stays within the item counts of
+  [Check and execute](#check-and-execute).
 - Quotas: a property test with fixed seeds drives creations, splits,
   charges and the reaping of the lifecycle component over a tree of
   processes and checks after every write-back, against an independent
@@ -1285,8 +1365,8 @@ the child.
   creates an endpoint and a notification and a child from an image of the
   boot bundle with a grant of SEND on an endpoint of its own; the child
   runs its entry, calls that endpoint for its start information, reads its
-  RW data and its zero stack, and ends; a child from an image whose
-  segments are refused is not created. The 8 GB Pi 5 runs the same.
+  RW data and its zero stack, and ends; a child from an image of which every
+  segment is refused is not created. The 8 GB Pi 5 runs the same.
 - The tests take their expected values from this page, from the vectors and
   from independent models, never from an earlier run of the code under
   test ([testing](../../../conventions/testing.md#independent-evidence)).
@@ -1294,7 +1374,9 @@ the child.
 ## Open obligations
 
 The module `creation` has no `unsafe` code, no assembly and no MMIO, and
-its entries are to be covered by its targets. The effects of a creation on
+its entries are those that the [specification](specification.md) of the
+component covers and the planned target `creation` of its
+[proof path](proof.md) is to prove. The effects of a creation on
 the state of other components that the specification of this component
 does not describe are open obligations: the initialization of an endpoint
 by the IPC component and the reading of the state of a process of the
@@ -1304,9 +1386,15 @@ head and the page pool of the VM component, the ASID, the address space
 and the lower tables of the address-space and page-tables components and
 the initial context of the context component, in `spawn_commit`, in
 `acknowledge` and in `boot_root`. They are carried by the proof of object
-lifetimes, waits and sequential composition, by release 0.2. The plans
-that the entries give are executed by `krepi_arch::mmu::apply` and
-`krepi_arch::frames::apply`, rows of the
+lifetimes, waits and sequential composition, by release 0.2. The directory
+that `spawn_begin` reads is an input of the specification, read-only after
+boot, and its code is covered by the obligations of the
+[address-space](../../memory/address-space/contract.md#open-obligations)
+component; `loader::validate`, which writes nothing, is covered by the
+planned target `loader` of the
+[dispatch](../../runtime-sdk/dispatch/contract.md#open-obligations)
+component. The plans that the entries give are executed by
+`krepi_arch::mmu::apply` and `krepi_arch::frames::apply`, rows of the
 [page-tables](../../memory/page-tables/contract.md#open-obligations) and
 [VM](../../memory/vm/contract.md#open-obligations) obligations, and the
 entries use the write-set buffer that the first composer of a write entry
@@ -1324,8 +1412,12 @@ lends ([objects](../objects/contract.md#extractability)).
 The vectors are host tests of the prototype tree at
 `prototype@ec8305c618a8f4e84e0707fa56beac5673f4675e`, 21 in all. Their
 expected outputs are those that the test bodies assert, written in the
-rules of this page. The vectors are not yet in a file of the repository,
-so the section holds no `vectors` block.
+rules of this page. The vector file is the one that the block below names;
+the replay is named once the host tests write their results.
+
+```vectors
+vectors = "verification/vectors/objects-capabilities/creation.vectors"
+```
 
 | File | Vectors |
 | --- | ---: |
@@ -1344,11 +1436,20 @@ so the section holds no `vectors` block.
   between the parts and in place of each underscore, and the position of
   the test among the tests of its file, from 1.
 
-A vector of this page is one test function. The vector file is to hold one
-line for each case of a vector through an entry of this page, with the id
-`<vector>.<n>`, `n` counting those cases from 1 in the order of the test; a
-case that its row marks not applicable has no line, and a vector whose
-Entry column names no entry of this page has none.
+A vector of this page is one test function. The vector file holds one line
+for each case of a vector through an entry of this page, or through an entry
+of the capabilities or IPC component that its row names, a step of the test
+or a value that its row asserts, with the id `<vector>.<n>`, `n` counting
+the cases from 1 in the order of the test. What the test itself writes into
+the state, that P is not alive or the generations of the slots of a pool, is
+no case. Two kinds of case keep their number and have no line: one that
+needs the reaping of the lifecycle component, until the specification of
+that component states the reaping, and one that the vector file of the IPC
+component holds. A case that its row marks not applicable has neither a
+number nor a line, and a vector whose Entry column names no entry of this
+page has no line. The file holds in the same way the cases of `as-12`,
+`as-16` and `cx-12` whose rules are on this page, which the count of 21
+leaves out.
 
 **The fixture.** The prototype's fixture keeps an object pool of 4
 processes and 8 threads, with a control reserve of one of each, and 8
@@ -1362,6 +1463,11 @@ whose pair takes the reserved tails, and the commit of a child P of R,
 with its thread S, in process slot 0 and thread slot 0, whose shares of
 endpoints and notifications are 0. R's limits of endpoints and of
 notifications are then 8 each, the ordinary capacities of their pools.
+The `spawn_begin` of P names the slots 2 and 3 of R's table. The image, the
+segments and the entry of P, the class, the ceiling and the amounts of S,
+the masks and the other shares are those that the vector notation of the
+[specification](specification.md) fixes; no expected output of the 21
+vectors depends on them.
 
 **Notation.** `R[s]` is slot $s$ of the table of R, and a handle is written
 `<slot>@<generation>`. R[0] holds R's process with every right, `0@1`, and
@@ -1372,6 +1478,7 @@ result, or `err=<error>`, with the error by its name on this page or on the
 objects and capabilities contracts. "After P has left Alive" is after the
 kill of P by R through `2@1`, an operation of the
 [lifecycle](../lifecycle/contract.md#kill) component.
+In the vector file the test writes that P is not alive.
 
 **Behaviour changes.** These rules differ from the prototype:
 
@@ -1402,7 +1509,7 @@ kill of P by R through `2@1`, an operation of the
 | `endpoints-admission-1` | 4 | `creation_pins_owner_and_attenuates_observation` | `create_endpoint(0@1, 3@1, 4)`: `ok 4@1`. The endpoint E is endpoint slot 0 at generation 1, owned by R, with the bound thread S, an empty queue and no receiver; R[4] holds E with SEND, RECEIVE, GRANT and REVOKE, `count(E)=1`, and R's usage of endpoints is 1; the slot of S is unchanged. The prototype's owner record, an observation receipt of S that cannot regain CONTROL, has no case, since the binding is a reference that no output carries; its pin of S and its refusal to reap E (`Busy`) do not apply | `create_endpoint` |
 | `endpoints-admission-2` | 29 | `creation_requires_full_live_owner_and_is_atomic` | R derives from `3@1` into R[5] with OBSERVE and into R[6] with CONTROL. `create_endpoint(0@1, 5@1, 4)`: `err=PermissionDenied`; `create_endpoint(0@1, 6@1, 4)`: `ok 4@1`, where the prototype, which needed every right, refused it. After P has left Alive, `create_endpoint(0@1, 3@1, 7)`: `err=ProcessNotAlive`. Each refusal leaves the endpoint pool, R's table and R's usages as before it and writes nothing into the slot of S | `create_endpoint`, with `derive` of the capabilities component |
 | `endpoints-admission-3` | 48 | `fixed_capacity_and_slot_reuse_preserve_identity` | Eight `create_endpoint(0@1, 3@1, s)` for $s$ from 4 to 11: `ok <s>@1`, the endpoints in endpoint slots 0 to 7 at generation 1. A ninth into R[12]: `err=QuotaExceeded`, R's limit of 8 being used, where the prototype gave `PoolExhausted`; it changes nothing. The close of `4@1` deletes the last capability of the endpoint of slot 0 and releases it, the slot free at generation 2. `create_endpoint(0@1, 3@1, 4)`: `ok 4@2`, a new endpoint in endpoint slot 0 at generation 2, and the close of `4@1` is then `err=StaleHandle`. After the close of every capability, the endpoint pool has 8 free slots, R's usage of endpoints is 0 and the slot of S is unchanged; the prototype's count of references of S does not apply | `create_endpoint`, with `close` of the capabilities component |
-| `endpoints-admission-4` | 76 | `generation_exhaustion_never_consumes_owner_references` | A test sets the generation of every slot of the endpoint pool to $2^{64} - 1$. `create_endpoint(0@1, 3@1, 4)`: `ok 4@1`, an endpoint in endpoint slot 0 at generation 18446744073709551615; the close of `4@1` releases it and retires the slot, leaving the pool `free=7 allocated=0 retired=1`; `create_endpoint(0@1, 3@1, 4)`: `ok 4@2`, in endpoint slot 1. The prototype's counter for the whole pool, which refused every creation once it ran out (`GenerationExhausted`), and its counts of references do not apply | `create_endpoint`, with `ObjectTable::choose` of the objects component |
+| `endpoints-admission-4` | 76 | `generation_exhaustion_never_consumes_owner_references` | A test sets the generation of every slot of the endpoint pool to $2^{64} - 1$. `create_endpoint(0@1, 3@1, 4)`: `ok 4@1`, an endpoint in endpoint slot 0 at generation 18446744073709551615; the close of `4@1` releases it and retires the slot, leaving the pool `free=7 allocated=0 retired=1`; `create_endpoint(0@1, 3@1, 4)`: `ok 4@2`, in endpoint slot 1. The prototype's counter for the whole pool, which refused every creation once it ran out (`GenerationExhausted`), and its counts of references do not apply | `create_endpoint`, with `ObjectTable::choose` of the objects component and `close` of the capabilities component |
 | `endpoints-admission-5` | 97 | `owner_reference_overflow_does_not_publish_endpoint` | The prototype's count of references of S, set to its largest value, made the creation fail (`CounterOverflow`) without a change. No case: a creation writes no count of references into the bound thread | None |
 | `endpoints-admission-6` | 112 | `foreign_pool_and_attenuated_receipts_cannot_mutate` | A handle names a slot of R's own table, whose references are of this object table, so a thread or an endpoint of another table reaches no operation of this page; `ipc::init_endpoint` with the reference of a thread of a table whose pools have other numbers, which a host test passes, is `err=WrongPool` and changes nothing, the case of `ipc-admission-7` of the IPC contract. `create_endpoint(0@1, 3@1, 4)`: `ok 4@1`; a derivation from `4@1` into R[5] with SEND gives `5@1`, a capability to the same endpoint, `count(E)=2`; a lookup of `5@1` for an endpoint with RECEIVE is `err=PermissionDenied`. The prototype's refusals through its attenuated receipt of a retain, a release, a close and a reap, and of a query with CONTROL, do not apply: no references are counted, `close` needs no right and an endpoint has no explicit reap | `create_endpoint`; `init_endpoint` of the IPC component; `derive` and `lookup` of the capabilities component |
 
@@ -1411,7 +1518,7 @@ kill of P by R through `2@1`, an operation of the
 | Vector | Line | Test | Expected output | Entry |
 | --- | ---: | --- | --- | --- |
 | `endpoints-lifetime-1` | 4 | `closure_preserves_obligations_until_explicit_drain` | `create_endpoint(0@1, 3@1, 4)`: `ok 4@1`; a derivation from `4@1` into R[5] with SEND gives `5@1`, `count(E)=2`. The close of `4@1` leaves E allocated, `count(E)=1`; the close of `5@1` deletes its last capability, which releases E: its slot is free at generation 2 and R's usage of endpoints is 0. A later close of `4@1` or of `5@1` is `err=NoCapability`. The prototype's closure is this deletion of the last capability; its references with their underflow (`CounterUnderflow`), its retain after the closure (`InvalidState`) and its reap held back by a reference (`ReferencesOutstanding`) do not apply | `create_endpoint`, with `derive` and `close` of the capabilities component, which releases E |
-| `endpoints-lifetime-2` | 36 | `dead_service_remains_pinned_until_endpoint_is_reaped` | `create_endpoint(0@1, 3@1, 4)`: `ok 4@1`. After P has left Alive, E is not served, so a call to it ends at once with `PeerClosed`; the step of the destruction of P that drains the endpoints bound to its thread ends the calls on E and leaves E allocated and owned by R, `count(E)=1`, as the prototype kept it open. No reference of E holds back the reaping of P: once P is dead, R reaps it, and a child that R then creates takes the process slot of P and the thread slot of S at their next generations; the binding of E has gone stale, and E stays until the close of `4@1` releases it. The prototype's retains of references to E (`InvalidState`) and its pin of S, which refused the reaping of S (`ReferencesOutstanding`), do not apply | `create_endpoint`; `drain_step` of the IPC component, and the destruction and reaping of the [lifecycle](../lifecycle/contract.md#destruction) component |
+| `endpoints-lifetime-2` | 36 | `dead_service_remains_pinned_until_endpoint_is_reaped` | `create_endpoint(0@1, 3@1, 4)`: `ok 4@1`. After P has left Alive, E is not served, so a call to it ends at once with `PeerClosed`; the step of the destruction of P that drains the endpoints bound to its thread ends the calls on E and leaves E allocated and owned by R, `count(E)=1`, as the prototype kept it open. No reference of E holds back the reaping of P: once P is dead, R reaps it, and a child that R then creates takes the process slot of P and the thread slot of S at their next generations; the binding of E has gone stale, and E stays until the close of `4@1` releases it. The prototype's retains of references to E (`InvalidState`) and its pin of S, which refused the reaping of S (`ReferencesOutstanding`), do not apply | `create_endpoint`, `spawn_begin`, `spawn_segment`, `spawn_commit` and `acknowledge`; `call` and `drain_step` of the IPC component; `close` of the capabilities component; and the destruction and reaping of the [lifecycle](../lifecycle/contract.md#destruction) component |
 | `endpoints-lifetime-3` | 64 | `individual_and_aggregate_reference_overflow_are_atomic` | The prototype's counts of references of one endpoint and of all, at their largest values, refused a retain (`CounterOverflow`) without a change. No case: no count of references exists | None |
 | `endpoints-lifetime-4` | 83 | `invalid_owner_reference_cannot_partially_reap_endpoint` | With the pin of S broken by the test, the prototype's reap of a closed endpoint was `CounterUnderflow` without a change and succeeded once the pin was restored. No case: no count of references exists, and the release of an endpoint whose owner is destroyed is a step of the destruction of the owner, the [lifecycle](../lifecycle/contract.md#destruction) component's | None |
 
@@ -1422,7 +1529,7 @@ kill of P by R through `2@1`, an operation of the
 | `notifications-admission-1` | 4 | `creation_pins_owner_and_attenuates_observation` | `create_notification(0@1, 4)`: `ok 4@1`. The notification N is notification slot 0 at generation 1, owned by R, with the word 0 and an empty waiter queue and direct queue; R[4] holds N with SIGNAL, WAIT, GRANT and REVOKE, `count(N)=1`, and R's usage of notifications is 1. The prototype's recipient, an observation receipt of S, its flag of closure by the user, its pin of S and its refusal to reap N (`Busy`) do not apply: a notification has no recipient, and N is released at its last capability | `create_notification` |
 | `notifications-admission-2` | 30 | `creation_requires_full_live_owner_and_is_atomic` | `create_notification` takes no thread, so the prototype's refusals of a recipient receipt with OBSERVE or CONTROL alone (`PermissionDenied`) and of a dying recipient (`InvalidState`) do not apply. After P has left Alive, `create_notification(0@1, 4)`: `ok 4@1`, since the state of no other process is a check of the creation of a notification | `create_notification` |
 | `notifications-admission-3` | 52 | `fixed_capacity_and_slot_reuse_preserve_identity` | Eight `create_notification(0@1, s)` for $s$ from 4 to 11: `ok <s>@1`, the notifications in notification slots 0 to 7 at generation 1. A ninth into R[12]: `err=QuotaExceeded`, R's limit of 8 being used, where the prototype gave `PoolExhausted`; it changes nothing. The close of `4@1` releases the notification of slot 0, the slot free at generation 2. `create_notification(0@1, 4)`: `ok 4@2`, a new notification in notification slot 0 at generation 2, and the close of `4@1` is then `err=StaleHandle`. After the close of every capability, the notification pool has 8 free slots and R's usage of notifications is 0; the prototype's count of references of its recipient does not apply | `create_notification`, with `close` of the capabilities component |
-| `notifications-admission-4` | 89 | `generation_exhaustion_never_consumes_owner_references` | A test sets the generation of every slot of the notification pool to $2^{64} - 1$. `create_notification(0@1, 4)`: `ok 4@1`, a notification in notification slot 0 at generation 18446744073709551615; the close of `4@1` releases it and retires the slot, leaving the pool `free=7 allocated=0 retired=1`; `create_notification(0@1, 4)`: `ok 4@2`, in notification slot 1. The prototype's counter for the whole pool (`GenerationExhausted`) and its counts of references do not apply | `create_notification`, with `ObjectTable::choose` of the objects component |
+| `notifications-admission-4` | 89 | `generation_exhaustion_never_consumes_owner_references` | A test sets the generation of every slot of the notification pool to $2^{64} - 1$. `create_notification(0@1, 4)`: `ok 4@1`, a notification in notification slot 0 at generation 18446744073709551615; the close of `4@1` releases it and retires the slot, leaving the pool `free=7 allocated=0 retired=1`; `create_notification(0@1, 4)`: `ok 4@2`, in notification slot 1. The prototype's counter for the whole pool (`GenerationExhausted`) and its counts of references do not apply | `create_notification`, with `ObjectTable::choose` of the objects component and `close` of the capabilities component |
 | `notifications-admission-5` | 110 | `owner_reference_overflow_does_not_publish_notification` | The prototype's count of references of the recipient, set to its largest value, made the creation fail (`CounterOverflow`) without a change. No case: a notification has no recipient, and no count of references exists | None |
 | `notifications-admission-6` | 131 | `foreign_pool_and_attenuated_receipts_cannot_mutate` | A handle names a slot of R's own table, and `create_notification` takes no thread, so the prototype's recipient of another pool and its query and close of a notification of another pool (`WrongPool`) have no case. `create_notification(0@1, 4)`: `ok 4@1`; a derivation from `4@1` into R[5] with SIGNAL gives `5@1`, `count(N)=2`; a lookup of `5@1` for a notification with WAIT is `err=PermissionDenied`. The prototype's refusals through its attenuated receipt do not apply, as in `endpoints-admission-6` | `create_notification`, with `derive` and `lookup` of the capabilities component |
 | `notifications-admission-7` | 171 | `native_notification_pins_its_recipient_until_explicit_native_reap` | The prototype's native notification, which the user could not close, pinned its recipient until its explicit reap, which it refused before the closure (`Busy`). No case: the notification of an interrupt and its binding belong to the device-authority rules of the devices and DMA domain (planned), and no notification pins a thread | None |
@@ -1432,7 +1539,7 @@ kill of P by R through `2@1`, an operation of the
 | Vector | Line | Test | Expected output | Entry |
 | --- | ---: | --- | --- | --- |
 | `notifications-lifetime-1` | 4 | `closure_preserves_obligations_until_explicit_drain` | `create_notification(0@1, 4)`: `ok 4@1`; a derivation from `4@1` into R[5] with SIGNAL gives `5@1`, `count(N)=2`. The close of `4@1` leaves N allocated, `count(N)=1`; the close of `5@1` deletes its last capability, which releases N: its slot is free at generation 2 and R's usage of notifications is 0. A later close of `4@1` or of `5@1` is `err=NoCapability`. The prototype's references with their underflow (`CounterUnderflow`), its retain after the closure (`InvalidState`) and its reap held back by a reference (`ReferencesOutstanding`) do not apply | `create_notification`, with `derive` and `close` of the capabilities component, which releases N |
-| `notifications-lifetime-2` | 45 | `dead_service_remains_pinned_until_notification_is_reaped` | `create_notification(0@1, 4)`: `ok 4@1`. After P has left Alive, and once P is dead and R has reaped it, N, which has no recipient, stays allocated and owned by R, `count(N)=1`; a child that R then creates takes the process slot of P and the thread slot of S at their next generations; the close of `4@1` releases N. The prototype's recipient S, its retains (`InvalidState`) and its pin, which refused the reaping of S (`ReferencesOutstanding`), do not apply; the release of a notification at the destruction of its owner is a step of the [lifecycle](../lifecycle/contract.md#destruction) component | `create_notification`, with `close` of the capabilities component; the reaping of the [lifecycle](../lifecycle/contract.md#reaping) component |
+| `notifications-lifetime-2` | 45 | `dead_service_remains_pinned_until_notification_is_reaped` | `create_notification(0@1, 4)`: `ok 4@1`. After P has left Alive, and once P is dead and R has reaped it, N, which has no recipient, stays allocated and owned by R, `count(N)=1`; a child that R then creates takes the process slot of P and the thread slot of S at their next generations; the close of `4@1` releases N. The prototype's recipient S, its retains (`InvalidState`) and its pin, which refused the reaping of S (`ReferencesOutstanding`), do not apply; the release of a notification at the destruction of its owner is a step of the [lifecycle](../lifecycle/contract.md#destruction) component | `create_notification`, `spawn_begin`, `spawn_segment`, `spawn_commit` and `acknowledge`, with `close` of the capabilities component; the reaping of the [lifecycle](../lifecycle/contract.md#reaping) component |
 | `notifications-lifetime-3` | 82 | `individual_and_aggregate_reference_overflow_are_atomic` | The prototype's counts of references of one notification and of all, at their largest values, refused a retain (`CounterOverflow`) without a change. No case: no count of references exists | None |
 | `notifications-lifetime-4` | 110 | `invalid_owner_reference_cannot_partially_reap_notification` | With the pin of the recipient broken by the test, the prototype's reap of a closed notification was `CounterUnderflow` without a change and succeeded once the pin was restored. No case: no count of references exists, and the release of a notification whose owner is destroyed is a step of the destruction of the owner, the [lifecycle](../lifecycle/contract.md#destruction) component's | None |
 
@@ -1445,9 +1552,9 @@ creation to this page, and the count of 21 leaves them out.
 | --- | --- | ---: | --- | --- | --- |
 | `as-12` | The [address-space contract](../../memory/address-space/contract.md#legacy-test-vectors), `src/execution/tests/creation.rs` | 142 | `out_of_memory_and_metadata_exhaustion_restore_partial_allocations` | A creation takes no page of the page ownership table at run time: the private pages of a child come from the page pool and its tables from the segment of its process slot. A commit whose page pool holds fewer free frames than the private pages of its image is `err=OutOfPages`, before any write, and leaves every field and the staging record as before; the exhaustion of the page ownership table stops the boot only | `spawn_commit` |
 | `as-14` | The address-space contract, `src/execution/tests/creation.rs` | 199 | `owner_generation_exhaustion_never_wraps_or_touches_backing` | No case: a creation takes no page of the page ownership table at run time, so it uses no owner identity of a page allocation | None |
-| `as-16` | The address-space contract, `src/execution/tests/layouts.rs` | 64 | `bad_layout_or_insufficient_quota_has_no_allocation_or_object_side_effects` | The layouts of the prototype are the segments of a plan, whose refusals of empty, unaligned and overflowing segments are errors of `loader::validate` (planned) through `spawn_segment`; a share of private pages below the private pages of the image is `err=ImageShare` at the commit; each changes nothing, the next slots of the pools and the staging record included. Threads own no kernel stack, so its parts of the kernel stack do not apply | `spawn_segment`, `spawn_commit` |
+| `as-16` | The address-space contract, `src/execution/tests/layouts.rs` | 64 | `bad_layout_or_insufficient_quota_has_no_allocation_or_object_side_effects` | The layouts of the prototype are the segments of a plan, whose refusals of empty, unaligned and overflowing segments, the unaligned one a case of the rules of the loading component that no part of the test covers, are errors of `loader::validate` (planned) through `spawn_segment`; a share of private pages below the private pages of the image is `err=ImageShare` at the commit; each changes nothing, the next slots of the pools and the staging record included. Threads own no kernel stack, so its parts of the kernel stack do not apply | `spawn_segment`, `spawn_commit` |
 | `cx-12` | The [context contract](../../boot-platform/context/contract.md#legacy-test-vectors), `src/execution/tests/context.rs` | 26 | `configuration_is_once_only_and_cannot_observe_or_mutate_active_contexts` | A thread gets its initial context, `Context::new` of its entry and the top of its stack, in the creation that makes it, before it first runs, and no thread exists without one, so the prototype's unconfigured thread and its second configuration (`InvalidState`) have no case; its reads and writes of the context of a running thread (`Busy`) belong to the context component | `spawn_commit` and `acknowledge`; `boot_root`, for the root |
-| `ipc-admission-7` | The [IPC contract](../../ipc-waits/ipc/contract.md#legacy-test-vectors), `src/ipc/tests/admission.rs` | 188 | `foreign_pool_receipts_cannot_alias_local_endpoint_or_thread` | `create_endpoint` passes `init_endpoint` the reference that its lookup of the thread capability gives, always a reference of this object table, so the reference of another pool reaches `init_endpoint` only from a host test, as `endpoints-admission-6` states | `create_endpoint` |
+| `ipc-admission-7` | The [IPC contract](../../ipc-waits/ipc/contract.md#legacy-test-vectors), `src/ipc/tests/admission.rs` | 188 | `foreign_pool_receipts_cannot_alias_local_endpoint_or_thread` | `create_endpoint` passes `init_endpoint` the reference that its lookup of the thread capability gives, always a reference of this object table, so the reference of another pool reaches `init_endpoint` only from a host test, as `endpoints-admission-6` states; its cases are lines of the vector file of the IPC component | None |
 
 ## Current deviations
 

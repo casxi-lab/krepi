@@ -18,7 +18,7 @@ const OUTCOMES: [Outcome; 7] = [
     Outcome::PeerClosed,
     Outcome::Refused(DeliveryError::StaleReference),
     Outcome::Refused(DeliveryError::LoanDepth),
-    Outcome::Revoked(SOURCE),
+    Outcome::Revoked(SOURCE, NO_POSITION),
     Outcome::Cancelled,
 ];
 
@@ -154,7 +154,7 @@ fn only_the_first_completion_of_a_wait_takes_effect() {
         let before = bench.wait(thread);
         let (given, completion) = bench.complete(thread, outcome);
         let (wakes, pause) = match outcome {
-            Outcome::Revoked(entry) => (false, Some(entry)),
+            Outcome::Revoked(entry, _) => (false, Some(entry)),
             Outcome::Cancelled => (false, None),
             _ => (true, None),
         };
@@ -188,7 +188,7 @@ fn a_waiting_or_paused_thread_begins_no_wait() {
     let call = Call::Begin(thread, IpcWait::Call, None, 0, 0);
     bench.begin(thread, 0);
     assert_eq!(bench.call(call), Err(InvalidState));
-    let (given, _) = bench.complete(thread, Outcome::Revoked(CAPABILITY));
+    let (given, _) = bench.complete(thread, Outcome::Revoked(CAPABILITY, NO_POSITION));
     assert_eq!((given, bench.wait(thread).pause), (None, Some(CAPABILITY)));
     assert_eq!(bench.call(call), Err(InvalidState));
     bench.force(thread, |wait| wait.generation = u64::MAX);
@@ -229,7 +229,7 @@ fn the_new_thread_of_a_slot_has_a_new_record() {
         bench.complete(old, Outcome::Timeout);
     }
     bench.begin(old, 7);
-    bench.complete(old, Outcome::Revoked(CAPABILITY));
+    bench.complete(old, Outcome::Revoked(CAPABILITY, NO_POSITION));
     let new = bench.reuse(old);
     assert_eq!((new.slot, new.generation), (old.slot, old.generation + 1));
     let wait = bench.wait(new);
@@ -274,7 +274,7 @@ fn the_queue_links_are_left_to_their_writer() {
     assert_eq!(queue(&bench), copies::UNLINKED);
     let before = bench.wait(thread);
     bench.copies.set_queue(&bench.waits, thread.slot, links);
-    bench.commit();
+    bench.copies.commit(&mut bench.waits);
     assert_eq!((queue(&bench), bench.wait(thread)), (links, before));
     bench.call(Call::Deliver(thread)).expect("the delivery");
     bench.complete(thread, Outcome::Timeout);

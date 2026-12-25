@@ -460,10 +460,10 @@ all, so none of them needs a statement: the caller keeps the state that it
 had. The expiry composes completions, so the statements of `complete` cover
 each of its transactions. The invariants are those of this component. The
 transitions of the other components on the same state, the occupation and
-the release of object slots with the clearing of the fields of this
-component, the entries of the capabilities component and the links that the
-IPC component writes into the `queue` field of a queued call, are their
-composers' to state ([dependencies](#dependencies)).
+the release of object slots, after which the fields of this component read as
+cleared for the next object, the entries of the capabilities component and
+the links that the IPC component writes into the `queue` field of a queued
+call, are their composers' to state ([dependencies](#dependencies)).
 
 ### Properties
 
@@ -694,7 +694,7 @@ below.
 | `sources` gives no endpoint that has been released, so the dispatch makes no `has_call` for it, and `wait_set_wait` reports the position as removed by its own lookup without reading an answer | [Wait sets](contract.md#wait-sets), wait | "it gives none at a position whose endpoint has been released, and the entry reads no answer there" |
 | `drain` of an endpoint gives none for a bound thread that is not live; a reference of another pool is `WrongPool` | [Revocation and release](contract.md#revocation-and-release), release by the destruction of the owner | "a thread that is not live has no wait on the endpoint, so `drain` gives none for it" |
 | A registration names the reference of its object, so an idle thread may hold one of a released notification beside one of a later notification of the same slot; `DuplicateSource` compares references, and the next `wait_set_wait` reports the released one as removed. So a thread that blocks on its wait set has its sources in different slots (`State.SourcesDistinct`) | [Wait sets](contract.md#wait-sets), add | "no other position registers the same object" |
-| `check_source` asks for a notification when the slot that the handle names, as the caller sees it, is filled with a notification capability, whatever the generation of the handle, and for an endpoint otherwise | [Wait sets](contract.md#wait-sets), add | "for a notification with WAIT when the slot that the handle names holds a notification capability and otherwise for an endpoint with RECEIVE" |
+| `check_source` asks for a notification when the slot that the handle names, as the caller sees it, is filled with a notification capability, whatever the generation of the handle, and for an endpoint otherwise. It is one lookup here, where an implementation may make two, whose result is the same | [Wait sets](contract.md#wait-sets), add | "for a notification with WAIT when the slot that the handle names holds a notification capability and otherwise for an endpoint with RECEIVE"; "`check_source` makes at most two lookups" |
 | `deliver` checks that the thread waits in a call; whether the call is queued or delivered is in the reply record of the IPC component, which calls it for a queued one | [Wait records](contract.md#wait-records) | "which the reply record of the IPC component tells apart" |
 | An entry lies in the subtree of a revocation when it is live and its path holds the reference of the target. `Revoked` reports the registered positions among those that its outcome names, in ascending order, and leaves the registrations of a thread that waits elsewhere | [Revocation and release](contract.md#revocation-and-release), the scan and the settlement | "An entry lies in the subtree when the entry reference of the target is among the references of its path" |
 | The number of items of each write set, which the contract bounds, has no statement and no guard: the keys name the items, `WritesWithinKeys` states that nothing outside them changes, and that the largest write set of each entry stays within its count is a host test of the contract | [Check and execute](contract.md#check-and-execute); [Testing obligations](contract.md#testing-obligations) | "the largest write set of each entry [...] is reached and stays within its count" |

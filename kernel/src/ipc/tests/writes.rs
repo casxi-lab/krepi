@@ -11,14 +11,14 @@
 use super::*;
 
 /// Checks the items of the write set in progress, which it discards.
-fn items(bench: &mut Bench, reached: usize, bound: usize) {
+pub(super) fn items(bench: &mut Bench, reached: usize, bound: usize) {
     assert_eq!(bench.items(), reached);
     assert!(reached <= bound);
 }
 
 /// Two servers that wait until the deadlines, so a wait until a time between
 /// them has a neighbour on each side in the deadline table.
-fn around(bench: &mut Bench, before: u64, after: u64) {
+pub(super) fn around(bench: &mut Bench, before: u64, after: u64) {
     for deadline in [before, after] {
         let (server, _) = bench.server();
         assert_eq!(bench.receive(server, deadline, [2, 3], 10), BLOCKED);
@@ -38,7 +38,7 @@ fn surrounded(bench: &mut Bench, party: Party) -> u64 {
 
 /// A caller that runs on the context of another thread, with a handle of the
 /// endpoint in the slot 10 of its table.
-fn borrower(bench: &mut Bench, endpoint: ObjectRef) -> Holder {
+pub(super) fn borrower(bench: &mut Bench, endpoint: ObjectRef) -> Holder {
     let caller = bench.chain(1, 0, 10)[1];
     let send = bench.grant(caller, 10, ObjectKind::Endpoint, endpoint, SEND);
     (caller, send)
@@ -166,7 +166,8 @@ fn the_largest_write_set_of_the_end_of_a_receive() {
 /// them, which is ready and falls back to its own class, the thread before it
 /// in its queue, the last thread of the queue of that class and the scheduler
 /// record; the neighbours of the deadline; and the last thread of the queue that
-/// the caller joins.
+/// the caller joins. A kill and a revocation make no thread ready, and the bound
+/// of a settlement of a pending revocation, 15, is that of such an end.
 #[test]
 fn the_largest_write_set_of_the_end_of_a_delivered_call() {
     let mut bench = Bench::new();
@@ -184,9 +185,14 @@ fn the_largest_write_set_of_the_end_of_a_delivered_call() {
     bench.party();
     let caller = chain[0].thread;
     assert_eq!(bench.context_owner(last), caller);
-    for (outcome, reached) in [(TIMEOUT, 15), (SettleOutcome::Cancelled, 14)] {
+    let entry = bench.found((chain[0], handle(1, 1)), SEND).entry;
+    for (outcome, reached, bound) in [
+        (TIMEOUT, 15, 17),
+        (SettleOutcome::Cancelled, 14, 15),
+        (SettleOutcome::Revoked(entry), 14, 15),
+    ] {
         assert_eq!(bench.stage_settle(caller, outcome, 20), SETTLED);
-        items(&mut bench, reached, 17);
+        items(&mut bench, reached, bound);
     }
     assert_eq!(bench.stage_deleted(caller, 1, 20), SETTLED);
     items(&mut bench, 15, 17);
@@ -201,7 +207,7 @@ type Stage<'a> = dyn Fn(&mut Bench) + 'a;
 /// Checks that the write set of `stage` changes the components `changed` when
 /// it is written back, and nothing when it fails at an armed point or when an
 /// entry of it has failed; the next write set carries nothing of it either.
-fn whole_or_nothing(bench: &mut Bench, changed: &str, stage: &Stage<'_>) {
+pub(super) fn whole_or_nothing(bench: &mut Bench, changed: &str, stage: &Stage<'_>) {
     let before = bench.state();
     let failures = [
         (true, FaultPoint::armed(), FAULT),

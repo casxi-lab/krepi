@@ -50,7 +50,7 @@ const ATF: ReservedRegion = ReservedRegion {
 /// shipped tree is the placeholder that the bootloader replaces, 640 MiB.
 #[test]
 #[ignore = "reads the device-tree files of the firmware from KREPI_PI5_SOURCE_DTB_DIR"]
-fn source_firmware_rejects_dynamic_reservations() {
+fn source_firmware_is_accepted_with_one_dynamic_reservation() {
     for name in ["bcm2712-rpi-5-b.dtb", "bcm2712d0-rpi-5-b.dtb"] {
         let bytes = fixture("KREPI_PI5_SOURCE_DTB_DIR", name);
         let tree = Fdt::parse(&bytes).unwrap_or_else(|error| panic!("{name}: {error:?}"));
