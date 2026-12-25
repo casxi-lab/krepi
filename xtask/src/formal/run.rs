@@ -1445,14 +1445,9 @@ fn finish_target(
     }
     if let Some(audit) = &audited {
         let input = |path: &str| base::read(&source.join(path));
-        let mut sources = lean::Sources {
-            registry: lean::load_axioms(&input(layout.axioms)?)?,
-            tcb: lean::load_tcb(&input(layout.tcb)?)?,
-            declared: BTreeSet::from_iter(record.declarations.iter().cloned()),
-            native: audit.native.clone(),
-            layout: Some(layout),
-            ..lean::Sources::default()
-        };
+        let mut sources = lean::Sources::of(layout, &input(layout.axioms)?, &input(layout.tcb)?)?;
+        sources.declared.extend(record.declarations.iter().cloned());
+        sources.native.clone_from(&audit.native);
         let trusted = target.trusted_axioms.iter().map(|axiom| &axiom.name);
         (sources.registry).extend(record.declarations.iter().chain(trusted).cloned());
         problems.extend(lean::target_problems(audit, &theorems, modules, &sources));

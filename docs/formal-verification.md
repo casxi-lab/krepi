@@ -574,7 +574,9 @@ the image workflows check the built image with
 manifest in force, and with the Lake project files of `verification/`, which
 name the Lean and the packages in force. Its first pull request changes
 `verification/toolchain.json` and, where needed, `verification/tooling/`,
-that check and the Lake project files themselves. The CI job of the gate
+that check and the Lake project files themselves, so it needs the label
+`spec` with the fields of the [guard](#guard), and the second, which only
+pins the image, does not. The CI job of the gate
 still runs the image of the old pin and compares it with the new manifest
 ([image pin](#image-pin)), so the gate stops as a tool failure on that pull
 request and on every run of `main` until the second is merged.
@@ -592,7 +594,7 @@ The two image workflows run only for changes to
 `verification/image/`, a candidate included, or the two workflows.
 The publish workflow runs only on pushes to `main`, and its job alone may
 write packages; a pull request never publishes an image. Both run every
-step with `bash -eo pipefail`, and the steps that print text of Aeneas,
+step with `bash -eo pipefail`, and their steps that print text of Aeneas,
 Charon, the image or the registry turn workflow commands off while they
 run, so that no line of that text acts as one. Both build the image under
 `.github/scripts/deadline.sh`, which ends the build at 52 minutes, within
@@ -2311,8 +2313,11 @@ breaks a rule:
   takes as an option, such as in `decide +native` or in a configuration
   `{ native := true }` defined elsewhere, appear only in a file that a
   `native-decision` item of the `tcb.json` of its project names. The name
-  is allowed after `|`, where it is a constructor, and after `.` unless `:`
-  or `:=` follows, where it is a constructor or a field that is read;
+  is allowed right after `|` on its line, where it is a constructor, and
+  after `.` unless `:` follows, where it is a constructor or a field that
+  is read. A dotted name is one name, so
+  `{ w with cfg.native := true }` passes, and the audit alone rejects an
+  axiom that it leads to;
 - `axiom` appears only below `verification/externals/`;
 - a file of the statement side imports neither the root module `Krepi` nor
   a module below `Krepi.Proofs`
@@ -2515,8 +2520,10 @@ From Git alone, the guard finds
 - among those paths, the statement side, the proof files, which are the
   `.lean` files below `verification/Krepi/Proofs/`, and the sources, which
   are the `.rs` files below `kernel/` and `user/`, `build.rs` included;
-- among them also the tool pins, `verification/toolchain.json` and every
-  path below `verification/tooling/`;
+- among them also the tool pins, `verification/toolchain.json`,
+  `verification/extraction.toml` and every path below
+  `verification/tooling/`, by their paths alone, so that a change of a
+  comment counts too;
 - the statements no longer proved: each `name` that `statements.json`
   registers as proved at the merge base and not at the head, because the
   statement became planned, was removed or was renamed;
@@ -2584,7 +2591,7 @@ the label `spec` is missing:
 | `heartbeats-need-review` | A heartbeat limit is newly raised and `Heartbeats-Review` is missing |
 | `phase-and-author` | The label `spec` or `proof` is present and `Phase` or `Author` is missing, or `Phase` is not `statement`, `proof` or `rewrite` |
 | `proof-of-registered-statements` | A statement is restated and the label `spec` is missing: a proof may only prove a statement that the merge base registers |
-| `tool-pins-need-spec` | `verification/toolchain.json` or a path below `verification/tooling/` changed and the label `spec` is missing; a candidate, the image pin and the image recipe are no tool pins |
+| `tool-pins-need-spec` | `verification/toolchain.json`, `verification/extraction.toml` or a path below `verification/tooling/` changed and the label `spec` is missing; a candidate, the image pin and the image recipe are no tool pins |
 | `registry-target-removed` | A target of the merge base is not registered at the head |
 | `registry-theorem-removed` | A theorem of an obligation of a target of the merge base is not one of that target at the head |
 | `registry-mutant-removed` | A mutant of a target of the merge base is not one of that target at the head |
@@ -2922,7 +2929,7 @@ The `guard` record has these fields:
 | --- | --- |
 | `base`, `head` | The base and head commits of the pull request |
 | `merge_base` | Their merge base |
-| `labels` | The labels of the pull request, sorted |
+| `labels` | The labels of the event of the run, sorted; the job `formal guard` judges those that the pull request has instead |
 | `ai_proof` | Whether it has the label `ai-proof` |
 | `statement_hash` | The statement hash of the head |
 | `statement_side`, `proofs`, `sources` | The paths of the statement side, the proof files and the sources that changed since the merge base |
@@ -4986,7 +4993,9 @@ of the Aeneas Lean library in `verification/tooling/` also decide what the
 definitions of that library mean. A change of them changes no statement
 hash, but the guard requires the label `spec` for it, and
 `cargo xtask formal toolchain-check` and the image build check it ([tool
-checks](#tool-checks)).
+checks](#tool-checks)). The same holds in the guard for
+`verification/extraction.toml`, which every change of the target triple of
+the extraction must also change.
 
 Statements, and the definitions that they use, are exposed and public:
 their module opens `@[expose] public section` after its imports, and a
