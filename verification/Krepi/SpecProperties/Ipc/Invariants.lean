@@ -407,41 +407,53 @@ open Krepi.Spec.Ipc
 The state after the boot establishes the invariants: the structural one,
 and each functional invariant in a statement of its own. -/
 
-/-- After the boot the state is well-formed. -/
+/-- After the boot the state is well-formed.
+Feature: `krepi.kernel.ipc`. -/
 def BootWellFormed : Prop := ∀ s : State, s.Boot → s.WellFormed
 
-/-- After the boot the root of the ledger is booted. -/
+/-- After the boot the root of the ledger is booted.
+Feature: `krepi.kernel.ipc`. -/
 def BootRootBooted : Prop := ∀ s : State, s.Boot → s.RootBooted
 
 /-- After the boot no thread slot holds a thread of a process, the root's
-thread being of the kernel domain, so the owners are distinct. -/
+thread being of the kernel domain, so the owners are distinct.
+Feature: `krepi.kernel.ipc`. -/
 def BootOwnersDistinct : Prop := ∀ s : State, s.Boot → s.OwnersDistinct
 
-/-- After the boot every queue is empty and no thread has a call. -/
+/-- After the boot every queue is empty and no thread has a call.
+Feature: `krepi.kernel.ipc`. -/
 def BootQueuesLinked : Prop := ∀ s : State, s.Boot → s.QueuesLinked
 
-/-- After the boot no endpoint has a receiver and no thread waits. -/
+/-- After the boot no endpoint has a receiver and no thread waits.
+Feature: `krepi.kernel.ipc`. -/
 def BootReceiversWait : Prop := ∀ s : State, s.Boot → s.ReceiversWait
 
-/-- After the boot no thread has a call or a wait. -/
+/-- After the boot no thread has a call or a wait.
+Feature: `krepi.kernel.ipc`. -/
 def BootCallsWait : Prop := ∀ s : State, s.Boot → s.CallsWait
 
-/-- After the boot no thread waits. -/
+/-- After the boot no thread waits.
+Feature: `krepi.kernel.ipc`. -/
 def BootWaitsBlock : Prop := ∀ s : State, s.Boot → s.WaitsBlock
 
-/-- After the boot no thread serves a call or has one. -/
+/-- After the boot no thread serves a call or has one.
+Feature: `krepi.kernel.ipc`. -/
 def BootServingMatches : Prop := ∀ s : State, s.Boot → s.ServingMatches
 
-/-- After the boot no thread has lent its context. -/
+/-- After the boot no thread has lent its context.
+Feature: `krepi.kernel.ipc`. -/
 def BootLoansFollowCalls : Prop := ∀ s : State, s.Boot → s.LoansFollowCalls
 
-/-- After the boot no thread has a call, so every walk ends at once. -/
+/-- After the boot no thread has a call, so every walk ends at once.
+Feature: `krepi.kernel.ipc`. -/
 def BootAcyclic : Prop := ∀ s : State, s.Boot → s.Acyclic
 
-/-- After the boot no entry is filled. -/
+/-- After the boot no entry is filled.
+Feature: `krepi.kernel.ipc`. -/
 def BootRepliesHeld : Prop := ∀ s : State, s.Boot → s.RepliesHeld
 
-/-- After the boot no entry is reserved. -/
+/-- After the boot no entry is reserved.
+Feature: `krepi.kernel.ipc`. -/
 def BootTransfersCommitted : Prop := ∀ s : State, s.Boot → s.TransfersCommitted
 
 /-! ## The write entries
@@ -454,345 +466,429 @@ functional invariants too: the end of a delivered call raises the reply
 generation, which stays at least 1 only below $2^{64} - 1$ (`CallsWait`).
 The statement of `State.TransfersCommitted` takes it beside `State.Holds`. -/
 
-/-- `init_endpoint` keeps the state well-formed. -/
+/-- `init_endpoint` keeps the state well-formed.
+Feature: `krepi.kernel.ipc`. -/
 def InitEndpointWellFormed : Prop :=
   ∀ s s' : State, s.WellFormed → s.Holds → State.Step .initEndpoint s s' → s'.WellFormed
 
-/-- `init_endpoint` keeps the root of the ledger booted. -/
+/-- `init_endpoint` keeps the root of the ledger booted.
+Feature: `krepi.kernel.ipc`. -/
 def InitEndpointRootBooted : Prop :=
   ∀ s s' : State, s.WellFormed → s.Holds → State.Step .initEndpoint s s' → s'.RootBooted
 
-/-- `init_endpoint` keeps the owners of the threads distinct. -/
+/-- `init_endpoint` keeps the owners of the threads distinct.
+Feature: `krepi.kernel.ipc`. -/
 def InitEndpointOwnersDistinct : Prop :=
   ∀ s s' : State, s.WellFormed → s.Holds → State.Step .initEndpoint s s' → s'.OwnersDistinct
 
-/-- `init_endpoint` keeps the queues linked. -/
+/-- `init_endpoint` keeps the queues linked.
+Feature: `krepi.kernel.ipc`. -/
 def InitEndpointQueuesLinked : Prop :=
   ∀ s s' : State, s.WellFormed → s.Holds → State.Step .initEndpoint s s' → s'.QueuesLinked
 
-/-- `init_endpoint` keeps every receiver waiting in its receive. -/
+/-- `init_endpoint` keeps every receiver waiting in its receive.
+Feature: `krepi.kernel.ipc`. -/
 def InitEndpointReceiversWait : Prop :=
   ∀ s s' : State, s.WellFormed → s.Holds → State.Step .initEndpoint s s' → s'.ReceiversWait
 
-/-- `init_endpoint` keeps every live call with its wait. -/
+/-- `init_endpoint` keeps every live call with its wait.
+Feature: `krepi.kernel.ipc`. -/
 def InitEndpointCallsWait : Prop :=
   ∀ s s' : State, s.WellFormed → s.Holds → State.Step .initEndpoint s s' → s'.CallsWait
 
-/-- `init_endpoint` keeps every waiting thread blocked. -/
+/-- `init_endpoint` keeps every waiting thread blocked.
+Feature: `krepi.kernel.ipc`. -/
 def InitEndpointWaitsBlock : Prop :=
   ∀ s s' : State, s.WellFormed → s.Holds → State.Step .initEndpoint s s' → s'.WaitsBlock
 
-/-- `init_endpoint` keeps the served calls matching their servers. -/
+/-- `init_endpoint` keeps the served calls matching their servers.
+Feature: `krepi.kernel.ipc`. -/
 def InitEndpointServingMatches : Prop :=
   ∀ s s' : State, s.WellFormed → s.Holds → State.Step .initEndpoint s s' → s'.ServingMatches
 
-/-- `init_endpoint` keeps every loan along a delivered call. -/
+/-- `init_endpoint` keeps every loan along a delivered call.
+Feature: `krepi.kernel.ipc`. -/
 def InitEndpointLoansFollowCalls : Prop :=
   ∀ s s' : State, s.WellFormed → s.Holds → State.Step .initEndpoint s s' → s'.LoansFollowCalls
 
-/-- `init_endpoint` keeps the calls without a cycle. -/
+/-- `init_endpoint` keeps the calls without a cycle.
+Feature: `krepi.kernel.ipc`. -/
 def InitEndpointAcyclic : Prop :=
   ∀ s s' : State, s.WellFormed → s.Holds → State.Step .initEndpoint s s' → s'.Acyclic
 
-/-- `init_endpoint` keeps the reply capabilities matching their calls. -/
+/-- `init_endpoint` keeps the reply capabilities matching their calls.
+Feature: `krepi.kernel.ipc`. -/
 def InitEndpointRepliesHeld : Prop :=
   ∀ s s' : State, s.WellFormed → s.Holds → State.Step .initEndpoint s s' → s'.RepliesHeld
 
-/-- `init_endpoint` keeps every transfer committed. -/
+/-- `init_endpoint` keeps every transfer committed.
+Feature: `krepi.kernel.ipc`. -/
 def InitEndpointTransfersCommitted : Prop :=
   ∀ s s' : State, s.WellFormed → s.Holds → s.TransfersCommitted →
     State.Step .initEndpoint s s' → s'.TransfersCommitted
 
-/-- `call` keeps the state well-formed. -/
+/-- `call` keeps the state well-formed.
+Feature: `krepi.kernel.ipc`. -/
 def CallWellFormed : Prop :=
   ∀ s s' : State, s.WellFormed → s.Holds → State.Step .call s s' → s'.WellFormed
 
-/-- `call` keeps the root of the ledger booted. -/
+/-- `call` keeps the root of the ledger booted.
+Feature: `krepi.kernel.ipc`. -/
 def CallRootBooted : Prop :=
   ∀ s s' : State, s.WellFormed → s.Holds → State.Step .call s s' → s'.RootBooted
 
-/-- `call` keeps the owners of the threads distinct. -/
+/-- `call` keeps the owners of the threads distinct.
+Feature: `krepi.kernel.ipc`. -/
 def CallOwnersDistinct : Prop :=
   ∀ s s' : State, s.WellFormed → s.Holds → State.Step .call s s' → s'.OwnersDistinct
 
-/-- `call` keeps the queues linked. -/
+/-- `call` keeps the queues linked.
+Feature: `krepi.kernel.ipc`. -/
 def CallQueuesLinked : Prop :=
   ∀ s s' : State, s.WellFormed → s.Holds → State.Step .call s s' → s'.QueuesLinked
 
-/-- `call` keeps every receiver waiting in its receive. -/
+/-- `call` keeps every receiver waiting in its receive.
+Feature: `krepi.kernel.ipc`. -/
 def CallReceiversWait : Prop :=
   ∀ s s' : State, s.WellFormed → s.Holds → State.Step .call s s' → s'.ReceiversWait
 
-/-- `call` keeps every live call with its wait. -/
+/-- `call` keeps every live call with its wait.
+Feature: `krepi.kernel.ipc`. -/
 def CallCallsWait : Prop :=
   ∀ s s' : State, s.WellFormed → s.Holds → State.Step .call s s' → s'.CallsWait
 
-/-- `call` keeps every waiting thread blocked. -/
+/-- `call` keeps every waiting thread blocked.
+Feature: `krepi.kernel.ipc`. -/
 def CallWaitsBlock : Prop :=
   ∀ s s' : State, s.WellFormed → s.Holds → State.Step .call s s' → s'.WaitsBlock
 
-/-- `call` keeps the served calls matching their servers. -/
+/-- `call` keeps the served calls matching their servers.
+Feature: `krepi.kernel.ipc`. -/
 def CallServingMatches : Prop :=
   ∀ s s' : State, s.WellFormed → s.Holds → State.Step .call s s' → s'.ServingMatches
 
-/-- `call` keeps every loan along a delivered call. -/
+/-- `call` keeps every loan along a delivered call.
+Feature: `krepi.kernel.ipc`. -/
 def CallLoansFollowCalls : Prop :=
   ∀ s s' : State, s.WellFormed → s.Holds → State.Step .call s s' → s'.LoansFollowCalls
 
-/-- `call` keeps the calls without a cycle. -/
+/-- `call` keeps the calls without a cycle.
+Feature: `krepi.kernel.ipc`. -/
 def CallAcyclic : Prop :=
   ∀ s s' : State, s.WellFormed → s.Holds → State.Step .call s s' → s'.Acyclic
 
-/-- `call` keeps the reply capabilities matching their calls. -/
+/-- `call` keeps the reply capabilities matching their calls.
+Feature: `krepi.kernel.ipc`. -/
 def CallRepliesHeld : Prop :=
   ∀ s s' : State, s.WellFormed → s.Holds → State.Step .call s s' → s'.RepliesHeld
 
-/-- `call` keeps every transfer committed. -/
+/-- `call` keeps every transfer committed.
+Feature: `krepi.kernel.ipc`. -/
 def CallTransfersCommitted : Prop :=
   ∀ s s' : State, s.WellFormed → s.Holds → s.TransfersCommitted →
     State.Step .call s s' → s'.TransfersCommitted
 
-/-- `receive` keeps the state well-formed. -/
+/-- `receive` keeps the state well-formed.
+Feature: `krepi.kernel.ipc`. -/
 def ReceiveWellFormed : Prop :=
   ∀ s s' : State, s.WellFormed → s.Holds → State.Step .receive s s' → s'.WellFormed
 
-/-- `receive` keeps the root of the ledger booted. -/
+/-- `receive` keeps the root of the ledger booted.
+Feature: `krepi.kernel.ipc`. -/
 def ReceiveRootBooted : Prop :=
   ∀ s s' : State, s.WellFormed → s.Holds → State.Step .receive s s' → s'.RootBooted
 
-/-- `receive` keeps the owners of the threads distinct. -/
+/-- `receive` keeps the owners of the threads distinct.
+Feature: `krepi.kernel.ipc`. -/
 def ReceiveOwnersDistinct : Prop :=
   ∀ s s' : State, s.WellFormed → s.Holds → State.Step .receive s s' → s'.OwnersDistinct
 
-/-- `receive` keeps the queues linked. -/
+/-- `receive` keeps the queues linked.
+Feature: `krepi.kernel.ipc`. -/
 def ReceiveQueuesLinked : Prop :=
   ∀ s s' : State, s.WellFormed → s.Holds → State.Step .receive s s' → s'.QueuesLinked
 
-/-- `receive` keeps every receiver waiting in its receive. -/
+/-- `receive` keeps every receiver waiting in its receive.
+Feature: `krepi.kernel.ipc`. -/
 def ReceiveReceiversWait : Prop :=
   ∀ s s' : State, s.WellFormed → s.Holds → State.Step .receive s s' → s'.ReceiversWait
 
-/-- `receive` keeps every live call with its wait. -/
+/-- `receive` keeps every live call with its wait.
+Feature: `krepi.kernel.ipc`. -/
 def ReceiveCallsWait : Prop :=
   ∀ s s' : State, s.WellFormed → s.Holds → State.Step .receive s s' → s'.CallsWait
 
-/-- `receive` keeps every waiting thread blocked. -/
+/-- `receive` keeps every waiting thread blocked.
+Feature: `krepi.kernel.ipc`. -/
 def ReceiveWaitsBlock : Prop :=
   ∀ s s' : State, s.WellFormed → s.Holds → State.Step .receive s s' → s'.WaitsBlock
 
-/-- `receive` keeps the served calls matching their servers. -/
+/-- `receive` keeps the served calls matching their servers.
+Feature: `krepi.kernel.ipc`. -/
 def ReceiveServingMatches : Prop :=
   ∀ s s' : State, s.WellFormed → s.Holds → State.Step .receive s s' → s'.ServingMatches
 
-/-- `receive` keeps every loan along a delivered call. -/
+/-- `receive` keeps every loan along a delivered call.
+Feature: `krepi.kernel.ipc`. -/
 def ReceiveLoansFollowCalls : Prop :=
   ∀ s s' : State, s.WellFormed → s.Holds → State.Step .receive s s' → s'.LoansFollowCalls
 
-/-- `receive` keeps the calls without a cycle. -/
+/-- `receive` keeps the calls without a cycle.
+Feature: `krepi.kernel.ipc`. -/
 def ReceiveAcyclic : Prop :=
   ∀ s s' : State, s.WellFormed → s.Holds → State.Step .receive s s' → s'.Acyclic
 
-/-- `receive` keeps the reply capabilities matching their calls. -/
+/-- `receive` keeps the reply capabilities matching their calls.
+Feature: `krepi.kernel.ipc`. -/
 def ReceiveRepliesHeld : Prop :=
   ∀ s s' : State, s.WellFormed → s.Holds → State.Step .receive s s' → s'.RepliesHeld
 
-/-- `receive` keeps every transfer committed. -/
+/-- `receive` keeps every transfer committed.
+Feature: `krepi.kernel.ipc`. -/
 def ReceiveTransfersCommitted : Prop :=
   ∀ s s' : State, s.WellFormed → s.Holds → s.TransfersCommitted →
     State.Step .receive s s' → s'.TransfersCommitted
 
-/-- `reply` keeps the state well-formed. -/
+/-- `reply` keeps the state well-formed.
+Feature: `krepi.kernel.ipc`. -/
 def ReplyWellFormed : Prop :=
   ∀ s s' : State, s.WellFormed → s.Holds → State.Step .reply s s' → s'.WellFormed
 
-/-- `reply` keeps the root of the ledger booted. -/
+/-- `reply` keeps the root of the ledger booted.
+Feature: `krepi.kernel.ipc`. -/
 def ReplyRootBooted : Prop :=
   ∀ s s' : State, s.WellFormed → s.Holds → State.Step .reply s s' → s'.RootBooted
 
-/-- `reply` keeps the owners of the threads distinct. -/
+/-- `reply` keeps the owners of the threads distinct.
+Feature: `krepi.kernel.ipc`. -/
 def ReplyOwnersDistinct : Prop :=
   ∀ s s' : State, s.WellFormed → s.Holds → State.Step .reply s s' → s'.OwnersDistinct
 
-/-- `reply` keeps the queues linked. -/
+/-- `reply` keeps the queues linked.
+Feature: `krepi.kernel.ipc`. -/
 def ReplyQueuesLinked : Prop :=
   ∀ s s' : State, s.WellFormed → s.Holds → State.Step .reply s s' → s'.QueuesLinked
 
-/-- `reply` keeps every receiver waiting in its receive. -/
+/-- `reply` keeps every receiver waiting in its receive.
+Feature: `krepi.kernel.ipc`. -/
 def ReplyReceiversWait : Prop :=
   ∀ s s' : State, s.WellFormed → s.Holds → State.Step .reply s s' → s'.ReceiversWait
 
-/-- `reply` keeps every live call with its wait. -/
+/-- `reply` keeps every live call with its wait.
+Feature: `krepi.kernel.ipc`. -/
 def ReplyCallsWait : Prop :=
   ∀ s s' : State, s.WellFormed → s.Holds → State.Step .reply s s' → s'.CallsWait
 
-/-- `reply` keeps every waiting thread blocked. -/
+/-- `reply` keeps every waiting thread blocked.
+Feature: `krepi.kernel.ipc`. -/
 def ReplyWaitsBlock : Prop :=
   ∀ s s' : State, s.WellFormed → s.Holds → State.Step .reply s s' → s'.WaitsBlock
 
-/-- `reply` keeps the served calls matching their servers. -/
+/-- `reply` keeps the served calls matching their servers.
+Feature: `krepi.kernel.ipc`. -/
 def ReplyServingMatches : Prop :=
   ∀ s s' : State, s.WellFormed → s.Holds → State.Step .reply s s' → s'.ServingMatches
 
-/-- `reply` keeps every loan along a delivered call. -/
+/-- `reply` keeps every loan along a delivered call.
+Feature: `krepi.kernel.ipc`. -/
 def ReplyLoansFollowCalls : Prop :=
   ∀ s s' : State, s.WellFormed → s.Holds → State.Step .reply s s' → s'.LoansFollowCalls
 
-/-- `reply` keeps the calls without a cycle. -/
+/-- `reply` keeps the calls without a cycle.
+Feature: `krepi.kernel.ipc`. -/
 def ReplyAcyclic : Prop :=
   ∀ s s' : State, s.WellFormed → s.Holds → State.Step .reply s s' → s'.Acyclic
 
-/-- `reply` keeps the reply capabilities matching their calls. -/
+/-- `reply` keeps the reply capabilities matching their calls.
+Feature: `krepi.kernel.ipc`. -/
 def ReplyRepliesHeld : Prop :=
   ∀ s s' : State, s.WellFormed → s.Holds → State.Step .reply s s' → s'.RepliesHeld
 
-/-- `reply` keeps every transfer committed. -/
+/-- `reply` keeps every transfer committed.
+Feature: `krepi.kernel.ipc`. -/
 def ReplyTransfersCommitted : Prop :=
   ∀ s s' : State, s.WellFormed → s.Holds → s.TransfersCommitted →
     State.Step .reply s s' → s'.TransfersCommitted
 
-/-- `settle` keeps the state well-formed. -/
+/-- `settle` keeps the state well-formed.
+Feature: `krepi.kernel.ipc`. -/
 def SettleWellFormed : Prop :=
   ∀ s s' : State, s.WellFormed → s.Holds → State.Step .settle s s' → s'.WellFormed
 
-/-- `settle` keeps the root of the ledger booted. -/
+/-- `settle` keeps the root of the ledger booted.
+Feature: `krepi.kernel.ipc`. -/
 def SettleRootBooted : Prop :=
   ∀ s s' : State, s.WellFormed → s.Holds → State.Step .settle s s' → s'.RootBooted
 
-/-- `settle` keeps the owners of the threads distinct. -/
+/-- `settle` keeps the owners of the threads distinct.
+Feature: `krepi.kernel.ipc`. -/
 def SettleOwnersDistinct : Prop :=
   ∀ s s' : State, s.WellFormed → s.Holds → State.Step .settle s s' → s'.OwnersDistinct
 
-/-- `settle` keeps the queues linked. -/
+/-- `settle` keeps the queues linked.
+Feature: `krepi.kernel.ipc`. -/
 def SettleQueuesLinked : Prop :=
   ∀ s s' : State, s.WellFormed → s.Holds → State.Step .settle s s' → s'.QueuesLinked
 
-/-- `settle` keeps every receiver waiting in its receive. -/
+/-- `settle` keeps every receiver waiting in its receive.
+Feature: `krepi.kernel.ipc`. -/
 def SettleReceiversWait : Prop :=
   ∀ s s' : State, s.WellFormed → s.Holds → State.Step .settle s s' → s'.ReceiversWait
 
-/-- `settle` keeps every live call with its wait. -/
+/-- `settle` keeps every live call with its wait.
+Feature: `krepi.kernel.ipc`. -/
 def SettleCallsWait : Prop :=
   ∀ s s' : State, s.WellFormed → s.Holds → State.Step .settle s s' → s'.CallsWait
 
-/-- `settle` keeps every waiting thread blocked. -/
+/-- `settle` keeps every waiting thread blocked.
+Feature: `krepi.kernel.ipc`. -/
 def SettleWaitsBlock : Prop :=
   ∀ s s' : State, s.WellFormed → s.Holds → State.Step .settle s s' → s'.WaitsBlock
 
-/-- `settle` keeps the served calls matching their servers. -/
+/-- `settle` keeps the served calls matching their servers.
+Feature: `krepi.kernel.ipc`. -/
 def SettleServingMatches : Prop :=
   ∀ s s' : State, s.WellFormed → s.Holds → State.Step .settle s s' → s'.ServingMatches
 
-/-- `settle` keeps every loan along a delivered call. -/
+/-- `settle` keeps every loan along a delivered call.
+Feature: `krepi.kernel.ipc`. -/
 def SettleLoansFollowCalls : Prop :=
   ∀ s s' : State, s.WellFormed → s.Holds → State.Step .settle s s' → s'.LoansFollowCalls
 
-/-- `settle` keeps the calls without a cycle. -/
+/-- `settle` keeps the calls without a cycle.
+Feature: `krepi.kernel.ipc`. -/
 def SettleAcyclic : Prop :=
   ∀ s s' : State, s.WellFormed → s.Holds → State.Step .settle s s' → s'.Acyclic
 
-/-- `settle` keeps the reply capabilities matching their calls. -/
+/-- `settle` keeps the reply capabilities matching their calls.
+Feature: `krepi.kernel.ipc`. -/
 def SettleRepliesHeld : Prop :=
   ∀ s s' : State, s.WellFormed → s.Holds → State.Step .settle s s' → s'.RepliesHeld
 
-/-- `settle` keeps every transfer committed. -/
+/-- `settle` keeps every transfer committed.
+Feature: `krepi.kernel.ipc`. -/
 def SettleTransfersCommitted : Prop :=
   ∀ s s' : State, s.WellFormed → s.Holds → s.TransfersCommitted →
     State.Step .settle s s' → s'.TransfersCommitted
 
-/-- `reply_deleted` keeps the state well-formed. -/
+/-- `reply_deleted` keeps the state well-formed.
+Feature: `krepi.kernel.ipc`. -/
 def ReplyDeletedWellFormed : Prop :=
   ∀ s s' : State, s.WellFormed → s.Holds → State.Step .replyDeleted s s' → s'.WellFormed
 
-/-- `reply_deleted` keeps the root of the ledger booted. -/
+/-- `reply_deleted` keeps the root of the ledger booted.
+Feature: `krepi.kernel.ipc`. -/
 def ReplyDeletedRootBooted : Prop :=
   ∀ s s' : State, s.WellFormed → s.Holds → State.Step .replyDeleted s s' → s'.RootBooted
 
-/-- `reply_deleted` keeps the owners of the threads distinct. -/
+/-- `reply_deleted` keeps the owners of the threads distinct.
+Feature: `krepi.kernel.ipc`. -/
 def ReplyDeletedOwnersDistinct : Prop :=
   ∀ s s' : State, s.WellFormed → s.Holds → State.Step .replyDeleted s s' → s'.OwnersDistinct
 
-/-- `reply_deleted` keeps the queues linked. -/
+/-- `reply_deleted` keeps the queues linked.
+Feature: `krepi.kernel.ipc`. -/
 def ReplyDeletedQueuesLinked : Prop :=
   ∀ s s' : State, s.WellFormed → s.Holds → State.Step .replyDeleted s s' → s'.QueuesLinked
 
-/-- `reply_deleted` keeps every receiver waiting in its receive. -/
+/-- `reply_deleted` keeps every receiver waiting in its receive.
+Feature: `krepi.kernel.ipc`. -/
 def ReplyDeletedReceiversWait : Prop :=
   ∀ s s' : State, s.WellFormed → s.Holds → State.Step .replyDeleted s s' → s'.ReceiversWait
 
-/-- `reply_deleted` keeps every live call with its wait. -/
+/-- `reply_deleted` keeps every live call with its wait.
+Feature: `krepi.kernel.ipc`. -/
 def ReplyDeletedCallsWait : Prop :=
   ∀ s s' : State, s.WellFormed → s.Holds → State.Step .replyDeleted s s' → s'.CallsWait
 
-/-- `reply_deleted` keeps every waiting thread blocked. -/
+/-- `reply_deleted` keeps every waiting thread blocked.
+Feature: `krepi.kernel.ipc`. -/
 def ReplyDeletedWaitsBlock : Prop :=
   ∀ s s' : State, s.WellFormed → s.Holds → State.Step .replyDeleted s s' → s'.WaitsBlock
 
-/-- `reply_deleted` keeps the served calls matching their servers. -/
+/-- `reply_deleted` keeps the served calls matching their servers.
+Feature: `krepi.kernel.ipc`. -/
 def ReplyDeletedServingMatches : Prop :=
   ∀ s s' : State, s.WellFormed → s.Holds → State.Step .replyDeleted s s' → s'.ServingMatches
 
-/-- `reply_deleted` keeps every loan along a delivered call. -/
+/-- `reply_deleted` keeps every loan along a delivered call.
+Feature: `krepi.kernel.ipc`. -/
 def ReplyDeletedLoansFollowCalls : Prop :=
   ∀ s s' : State, s.WellFormed → s.Holds → State.Step .replyDeleted s s' → s'.LoansFollowCalls
 
-/-- `reply_deleted` keeps the calls without a cycle. -/
+/-- `reply_deleted` keeps the calls without a cycle.
+Feature: `krepi.kernel.ipc`. -/
 def ReplyDeletedAcyclic : Prop :=
   ∀ s s' : State, s.WellFormed → s.Holds → State.Step .replyDeleted s s' → s'.Acyclic
 
-/-- `reply_deleted` keeps the reply capabilities matching their calls. -/
+/-- `reply_deleted` keeps the reply capabilities matching their calls.
+Feature: `krepi.kernel.ipc`. -/
 def ReplyDeletedRepliesHeld : Prop :=
   ∀ s s' : State, s.WellFormed → s.Holds → State.Step .replyDeleted s s' → s'.RepliesHeld
 
-/-- `reply_deleted` keeps every transfer committed. -/
+/-- `reply_deleted` keeps every transfer committed.
+Feature: `krepi.kernel.ipc`. -/
 def ReplyDeletedTransfersCommitted : Prop :=
   ∀ s s' : State, s.WellFormed → s.Holds → s.TransfersCommitted →
     State.Step .replyDeleted s s' → s'.TransfersCommitted
 
-/-- `drain_step` keeps the state well-formed. -/
+/-- `drain_step` keeps the state well-formed.
+Feature: `krepi.kernel.ipc`. -/
 def DrainStepWellFormed : Prop :=
   ∀ s s' : State, s.WellFormed → s.Holds → State.Step .drainStep s s' → s'.WellFormed
 
-/-- `drain_step` keeps the root of the ledger booted. -/
+/-- `drain_step` keeps the root of the ledger booted.
+Feature: `krepi.kernel.ipc`. -/
 def DrainStepRootBooted : Prop :=
   ∀ s s' : State, s.WellFormed → s.Holds → State.Step .drainStep s s' → s'.RootBooted
 
-/-- `drain_step` keeps the owners of the threads distinct. -/
+/-- `drain_step` keeps the owners of the threads distinct.
+Feature: `krepi.kernel.ipc`. -/
 def DrainStepOwnersDistinct : Prop :=
   ∀ s s' : State, s.WellFormed → s.Holds → State.Step .drainStep s s' → s'.OwnersDistinct
 
-/-- `drain_step` keeps the queues linked. -/
+/-- `drain_step` keeps the queues linked.
+Feature: `krepi.kernel.ipc`. -/
 def DrainStepQueuesLinked : Prop :=
   ∀ s s' : State, s.WellFormed → s.Holds → State.Step .drainStep s s' → s'.QueuesLinked
 
-/-- `drain_step` keeps every receiver waiting in its receive. -/
+/-- `drain_step` keeps every receiver waiting in its receive.
+Feature: `krepi.kernel.ipc`. -/
 def DrainStepReceiversWait : Prop :=
   ∀ s s' : State, s.WellFormed → s.Holds → State.Step .drainStep s s' → s'.ReceiversWait
 
-/-- `drain_step` keeps every live call with its wait. -/
+/-- `drain_step` keeps every live call with its wait.
+Feature: `krepi.kernel.ipc`. -/
 def DrainStepCallsWait : Prop :=
   ∀ s s' : State, s.WellFormed → s.Holds → State.Step .drainStep s s' → s'.CallsWait
 
-/-- `drain_step` keeps every waiting thread blocked. -/
+/-- `drain_step` keeps every waiting thread blocked.
+Feature: `krepi.kernel.ipc`. -/
 def DrainStepWaitsBlock : Prop :=
   ∀ s s' : State, s.WellFormed → s.Holds → State.Step .drainStep s s' → s'.WaitsBlock
 
-/-- `drain_step` keeps the served calls matching their servers. -/
+/-- `drain_step` keeps the served calls matching their servers.
+Feature: `krepi.kernel.ipc`. -/
 def DrainStepServingMatches : Prop :=
   ∀ s s' : State, s.WellFormed → s.Holds → State.Step .drainStep s s' → s'.ServingMatches
 
-/-- `drain_step` keeps every loan along a delivered call. -/
+/-- `drain_step` keeps every loan along a delivered call.
+Feature: `krepi.kernel.ipc`. -/
 def DrainStepLoansFollowCalls : Prop :=
   ∀ s s' : State, s.WellFormed → s.Holds → State.Step .drainStep s s' → s'.LoansFollowCalls
 
-/-- `drain_step` keeps the calls without a cycle. -/
+/-- `drain_step` keeps the calls without a cycle.
+Feature: `krepi.kernel.ipc`. -/
 def DrainStepAcyclic : Prop :=
   ∀ s s' : State, s.WellFormed → s.Holds → State.Step .drainStep s s' → s'.Acyclic
 
-/-- `drain_step` keeps the reply capabilities matching their calls. -/
+/-- `drain_step` keeps the reply capabilities matching their calls.
+Feature: `krepi.kernel.ipc`. -/
 def DrainStepRepliesHeld : Prop :=
   ∀ s s' : State, s.WellFormed → s.Holds → State.Step .drainStep s s' → s'.RepliesHeld
 
-/-- `drain_step` keeps every transfer committed. -/
+/-- `drain_step` keeps every transfer committed.
+Feature: `krepi.kernel.ipc`. -/
 def DrainStepTransfersCommitted : Prop :=
   ∀ s s' : State, s.WellFormed → s.Holds → s.TransfersCommitted →
     State.Step .drainStep s s' → s'.TransfersCommitted
@@ -808,43 +904,52 @@ layer reachable; and one that the state after the boot projects to a
 reachable state of that layer, so that the two give a reachable state of
 that layer for every state that the write entries reach from the boot. -/
 
-/-- `init_endpoint` projects to steps of the composed layer of the budget ledger. -/
+/-- `init_endpoint` projects to steps of the composed layer of the budget ledger.
+Feature: `krepi.kernel.ipc`. -/
 def InitEndpointProjects : Prop :=
   ∀ s s' : State, s.WellFormed → s.Holds → State.Step .initEndpoint s s' → Projects s s'
 
-/-- `call` projects to steps of the composed layer of the budget ledger. -/
+/-- `call` projects to steps of the composed layer of the budget ledger.
+Feature: `krepi.kernel.ipc`. -/
 def CallProjects : Prop :=
   ∀ s s' : State, s.WellFormed → s.Holds → State.Step .call s s' → Projects s s'
 
-/-- `receive` projects to steps of the composed layer of the budget ledger. -/
+/-- `receive` projects to steps of the composed layer of the budget ledger.
+Feature: `krepi.kernel.ipc`. -/
 def ReceiveProjects : Prop :=
   ∀ s s' : State, s.WellFormed → s.Holds → State.Step .receive s s' → Projects s s'
 
-/-- `reply` projects to steps of the composed layer of the budget ledger. -/
+/-- `reply` projects to steps of the composed layer of the budget ledger.
+Feature: `krepi.kernel.ipc`. -/
 def ReplyProjects : Prop :=
   ∀ s s' : State, s.WellFormed → s.Holds → State.Step .reply s s' → Projects s s'
 
-/-- `settle` projects to steps of the composed layer of the budget ledger. -/
+/-- `settle` projects to steps of the composed layer of the budget ledger.
+Feature: `krepi.kernel.ipc`. -/
 def SettleProjects : Prop :=
   ∀ s s' : State, s.WellFormed → s.Holds → State.Step .settle s s' → Projects s s'
 
-/-- `reply_deleted` projects to steps of the composed layer of the budget ledger. -/
+/-- `reply_deleted` projects to steps of the composed layer of the budget ledger.
+Feature: `krepi.kernel.ipc`. -/
 def ReplyDeletedProjects : Prop :=
   ∀ s s' : State, s.WellFormed → s.Holds → State.Step .replyDeleted s s' → Projects s s'
 
-/-- `drain_step` projects to steps of the composed layer of the budget ledger. -/
+/-- `drain_step` projects to steps of the composed layer of the budget ledger.
+Feature: `krepi.kernel.ipc`. -/
 def DrainStepProjects : Prop :=
   ∀ s s' : State, s.WellFormed → s.Holds → State.Step .drainStep s s' → Projects s s'
 
 /-- A projection keeps the state of the composed layer of the budget ledger
-reachable: each of its steps is a transition of that layer. -/
+reachable: each of its steps is a transition of that layer.
+Feature: `krepi.kernel.ipc`. -/
 def ProjectsReachable : Prop :=
   ∀ s s' : State, Projects s s' → BudgetLedger.Composed.Reachable s.ledger →
     BudgetLedger.Composed.Reachable s'.ledger
 
 /-- After the boot the state of the composed layer of the budget ledger is
 reachable: the layer after `ObjectTable::new` and `Ledger::new` and its step
-that boots the root. -/
+that boots the root.
+Feature: `krepi.kernel.ipc`. -/
 def BootLedgerReachable : Prop :=
   ∀ s : State, s.Boot → BudgetLedger.Composed.Reachable s.ledger
 

@@ -155,7 +155,8 @@ def DELIVERED : List Step := [cs A (h 0 1) 1 2 10 1, rs S (h 0 1) 0 2]
 /-- **IPC-R01, accepted.** Criterion: "a receive by a thread of another
 process with RECEIVE is refused": the receive of the bound thread S, which
 `check_receiver` accepts, blocks, and A's call is delivered to it at once
-with the reply capability 1@1, the badge 0 and A's words. -/
+with the reply capability 1@1, the badge 0 and A's words.
+Feature: `krepi.kernel.ipc`. -/
 def EndpointsAccepted : Prop :=
   F.checkReceiver E TS = .ok () ∧
     obs F [rs S (h 0 1) 0 1] (fun s => (callBy s A (h 0 1) ⟨1, 2⟩ 0 2).map fun (s', r) =>
@@ -167,7 +168,8 @@ process with RECEIVE is refused, and a call to an endpoint whose bound
 thread has been destroyed queues nothing": A's receive through a capability
 with RECEIVE gives `NotReceiver`, and so does `check_receiver` of A; after
 the reap of S, A's call ends at once with `PeerClosed`, the queue empty and
-A without a call. -/
+A without a call.
+Feature: `krepi.kernel.ipc`. -/
 def EndpointsRejected : Prop :=
   obs F [ins A 3 E 2] (fun s => (receiveBy s A (h 3 1) 0 1 2 1).map (·.2)) =
       .error .notReceiver ∧
@@ -190,7 +192,8 @@ received in the order of the calls with their badges and words, also after
 earlier calls have ended, and a receive before the call and one after it
 give the same results": after A's first call has ended with its reply, S
 takes B's call and then A's second, each with its badge and words; and a
-receive before A's call and one after it give S the same results. -/
+receive before A's call and one after it give S the same results.
+Feature: `krepi.kernel.ipc`. -/
 def CallsAccepted : Prop :=
   obs F ORDER (get (res A)) = .ok (some (.replied ⟨5, 6⟩)) ∧
     obs F ORDER (fun s => (receiveBy s S (h 0 1) 0 1 2 6).map (·.2)) =
@@ -206,7 +209,8 @@ def CallsAccepted : Prop :=
 /-- **IPC-R02, rejected.** Criterion: "three calls of two callers are
 received": a call through S's capability, which lacks SEND, and a receive
 through A's, which lacks RECEIVE, give `PermissionDenied`; a call through a
-capability to a thread gives `WrongType`. -/
+capability to a thread gives `WrongType`.
+Feature: `krepi.kernel.ipc`. -/
 def CallsRejected : Prop :=
   (callBy F S (h 0 1) ⟨1, 2⟩ 0 1).map (·.2) = .error .permissionDenied ∧
     (receiveBy F A (h 0 1) 0 1 2 1).map (·.2) = .error .permissionDenied ∧
@@ -225,7 +229,8 @@ def CYCLE : List Step :=
 of them has timed out, and after every write-back no thread has more than
 one outgoing call and the calls form no cycle": after A's call has ended
 with `Timeout` at its deadline, S's call to E2 queues, and the walk from
-every thread ends within the thread capacity steps. -/
+every thread ends within the thread capacity steps.
+Feature: `krepi.kernel.ipc`. -/
 def CyclesAccepted : Prop :=
   obs F (CYCLE ++ [ss TA .timeout 5]) (fun s => (callBy s S (h 4 1) ⟨0, 0⟩ 0 5).map fun (s', r) =>
       (r, (s'.replyAt S).call,
@@ -234,7 +239,8 @@ def CyclesAccepted : Prop :=
 
 /-- **IPC-R03, rejected.** Criterion: "a cycle of three threads through
 queued calls is refused": S's call to E2 closes the cycle S, A, B and gives
-`Cycle`; and S's call to E, whose bound thread it is, `SelfCall`. -/
+`Cycle`; and S's call to E, whose bound thread it is, `SelfCall`.
+Feature: `krepi.kernel.ipc`. -/
 def CyclesRejected : Prop :=
   obs F CYCLE (fun s => (callBy s S (h 4 1) ⟨0, 0⟩ 0 3).map (·.2)) = .error .cycle ∧
     obs F [ins S 3 E 1] (fun s => (callBy s S (h 3 1) ⟨0, 0⟩ 0 1).map (·.2)) = .error .selfCall
@@ -243,7 +249,8 @@ def CyclesRejected : Prop :=
 
 /-- **IPC-R04, accepted.** Criterion: "a second reply finds no capability":
 S's reply ends A's call with its words, deletes the reply capability, whose
-slot is empty, and raises A's reply generation to 2. -/
+slot is empty, and raises A's reply generation to 2.
+Feature: `krepi.kernel.ipc`. -/
 def RepliesAccepted : Prop :=
   obs F DELIVERED (fun s => (replyBy s S (h 1 1) ⟨3, 4⟩ 3).map fun (s', r) =>
       (r, res A s', slotOf S 1 s', (s'.replyAt A).generation)) =
@@ -254,7 +261,8 @@ revocation or a peer closure is `ReplyGone`, a second reply finds no
 capability, and an old reply capability never completes a later call of the
 same caller": the reply after each of the four gives `ReplyGone`; a second
 reply `NoCapability`; and the old 1@1 after A's next call, delivered with
-the reply capability 3@1, `ReplyGone`. -/
+the reply capability 3@1, `ReplyGone`.
+Feature: `krepi.kernel.ipc`. -/
 def RepliesRejected : Prop :=
   obs F (DELIVERED ++ [ss TA .timeout 10]) (fun s => (replyBy s S (h 1 1) ⟨5, 6⟩ 10).map (·.2)) =
       .error .replyGone ∧
@@ -277,7 +285,8 @@ def RepliesRejected : Prop :=
 another client's capability is delivered with the badge of the caller's own
 capability and its words unchanged": B's call through its capability with
 the badge 20, whose words hold A's badge 10, reaches S with the badge 20 and
-the words 10 and 10. -/
+the words 10 and 10.
+Feature: `krepi.kernel.ipc`. -/
 def BadgesAccepted : Prop :=
   obs F [mn A 5 10, mn B 5 20, cs B (h 5 1) 10 10 0 1]
       (fun s => (receiveBy s S (h 0 1) 0 1 2 2).map (·.2)) =
@@ -289,7 +298,8 @@ the caller's: B's call through its capability without a badge reaches S
 with the badge 0; and, the counterexample of the contract, B's call through
 its capability with the badge 5 in its slot 5, whose words are A's badge 9
 and the value of A's handle 6@1, reaches S with the badge 5 and those words
-unchanged. -/
+unchanged.
+Feature: `krepi.kernel.ipc`. -/
 def BadgesRejected : Prop :=
   obs F [mn A 5 10, cs B (h 0 1) 10 10 0 1]
       (fun s => (receiveBy s S (h 0 1) 0 1 2 2).map (·.2)) =
@@ -309,7 +319,8 @@ for a copy and a move, delivered at once and by a receive": before the
 receive, S has no results and its slot 2 is empty; the receive gives the
 words and the copy in slot 2, and A keeps its source; a move of A's 1@1,
 delivered at once to S's waiting receive, fills S's slot 2 and empties A's
-slot 1. -/
+slot 1.
+Feature: `krepi.kernel.ipc`. -/
 def TransferAccepted : Prop :=
   obs F COPY (get fun s => (res S s, slotOf S 2 s)) = .ok (none, .empty) ∧
     obs F COPY (fun s => (receiveBy s S (h 0 1) 0 1 2 2).map fun (s', r) =>
@@ -322,7 +333,8 @@ def TransferAccepted : Prop :=
 
 /-- **IPC-R06, rejected.** Criterion: "for a copy and a move": a move of the
 capability of the call gives `SelfTransfer`, a source without GRANT
-`PermissionDenied`, and the rights 0 `InvalidRights`. -/
+`PermissionDenied`, and the rights 0 `InvalidRights`.
+Feature: `krepi.kernel.ipc`. -/
 def TransferRejected : Prop :=
   (callBy F A (h 0 1) ⟨1, 2⟩ 0 1 (some ⟨h 0 1, 1, .move⟩)).map (·.2) = .error .selfTransfer ∧
     obs F [der A (h 0 1) 1 1] (fun s =>
@@ -347,7 +359,8 @@ context that such a thread lent later stays with its borrower": S runs on
 A's context at the depth 1 while it serves A's call; after its reply, A's
 `Timeout` or the drain of E, S runs on its own and A is ready; and after
 A's `Timeout` in the nested calls, D keeps S's context, which S lent after
-it lost B's. -/
+it lost B's.
+Feature: `krepi.kernel.ipc`. -/
 def LendingAccepted : Prop :=
   obs F DELIVERED (get (src S)) = .ok (some ⟨TA, 1⟩) ∧
     obs F (DELIVERED ++ [ps S (h 1 1) 3 4 3]) (get fun s => (src S s, (s.threadAt A).run)) =
@@ -364,7 +377,8 @@ def LendingAccepted : Prop :=
 /-- **IPC-R07, rejected.** Criterion: "a ninth nested delivery is refused
 with `LoanDepth`": after eight nested deliveries from the thread of slot 1,
 the ninth gives `LoanDepth`; and S, which serves A's call, does not receive
-again (`ReplyPending`). -/
+again (`ReplyPending`).
+Feature: `krepi.kernel.ipc`. -/
 def LendingRejected : Prop :=
   obs F10 [(lendChain · 8), (link · 9), rs 10 (h 0 1) 0 18]
       (fun s => (callBy s 9 (h 1 1) ⟨0, 0⟩ 0 19).map (·.2)) = .error .loanDepth ∧
@@ -380,7 +394,8 @@ def EXPIRED : List Step := DELIVERED ++ [ss TA .timeout 10]
 time of the deadline of the call each leave `Timeout`, and a later event
 leaves an earlier outcome as it was": after the expiry first, the reply at
 10 gives `ReplyGone`, the kill and the drain at 10 leave A's `Timeout`, and
-the later reply leaves it too. -/
+the later reply leaves it too.
+Feature: `krepi.kernel.ipc`. -/
 def DeadlinesAccepted : Prop :=
   obs F EXPIRED (fun s => (replyBy s S (h 1 1) ⟨3, 4⟩ 10).map (·.2)) = .error .replyGone ∧
     obs F (EXPIRED ++ [tryStep (ps S (h 1 1) 3 4 10)]) (get (res A)) =
@@ -393,7 +408,8 @@ def DeadlinesAccepted : Prop :=
 /-- **IPC-R08, rejected.** Criterion: "at the time of the deadline": a call
 and a receive whose deadline 10 has passed at 10 end at once with `Timeout`,
 the call changing no state but the dispatch of A; and a settlement of A
-after its `Timeout` gives `none`. -/
+after its `Timeout` gives `none`.
+Feature: `krepi.kernel.ipc`. -/
 def DeadlinesRejected : Prop :=
   callBy F A (h 0 1) ⟨1, 2⟩ 10 10 = .ok (runAt F A 10, .ended (.status .timeout)) ∧
     (receiveBy F S (h 0 1) 10 1 2 10).map (·.2) = .ok (.results (.status .timeout)) ∧
@@ -411,7 +427,8 @@ call made after the first step, through E, which the composer passes as not
 served, ends at once with `PeerClosed`, joins no queue and adds no wait; the
 steps end B's queued call and A's served call with `PeerClosed`, and then
 give `drained` with S; and the step ends S's waiting receive with
-`PeerClosed`. -/
+`PeerClosed`.
+Feature: `krepi.kernel.ipc`. -/
 def ClosureAccepted : Prop :=
   obs F (SERVED ++ [ds E 4]) (fun s =>
       (callBy s D (h 0 1) ⟨5, 6⟩ 0 5 none (some false)).map fun (s', r) =>
@@ -425,7 +442,8 @@ def ClosureAccepted : Prop :=
 /-- **IPC-R09, rejected.** Criterion: "in the steps of the destruction":
 after the drain of E and the reap of S, D's call ends at once with
 `PeerClosed`; a step of the drain of a reference of another pool gives
-`WrongPool`, and of a stale endpoint `StaleReference`. -/
+`WrongPool`, and of a stale endpoint `StaleReference`.
+Feature: `krepi.kernel.ipc`. -/
 def ClosureRejected : Prop :=
   obs F [dd E 1, rap S 1] (fun s => (callBy s D (h 0 1) ⟨1, 2⟩ 0 2).map (·.2)) =
       .ok (.ended (.status .peerClosed)) ∧
@@ -443,7 +461,8 @@ def REVOKED : List Step :=
 /-- **IPC-R10, accepted.** Criterion: "a call through a derived send
 capability whose ancestor is revoked ends with `Revoked` and its caller runs
 only after the removal of the capability": A's call ends with `Revoked`, A
-stays blocked with the pause on 1@1, and has no call. -/
+stays blocked with the pause on 1@1, and has no call.
+Feature: `krepi.kernel.ipc`. -/
 def RevocationAccepted : Prop :=
   obs F REVOKED (get fun s => (res A s, (s.threadAt A).run, (s.waitAt A).pause,
       (s.replyAt A).call)) =
@@ -452,7 +471,8 @@ def RevocationAccepted : Prop :=
 /-- **IPC-R10, rejected.** Criterion: "after the removal of the capability":
 once the revocation has removed 1@1, A's call through it gives
 `NoCapability`; and a settlement with `Revoked` of a thread that has no
-call and no receive gives `none`. -/
+call and no receive gives `none`.
+Feature: `krepi.kernel.ipc`. -/
 def RevocationRejected : Prop :=
   obs F (REVOKED ++ [rvk A (h 3 1)]) (fun s => (callBy s A (h 1 1) ⟨1, 2⟩ 0 3).map (·.2)) =
       .error .noCapability ∧
@@ -463,7 +483,8 @@ def RevocationRejected : Prop :=
 /-- **IPC-R11, accepted.** Criterion: "a call that gives it leaves every
 field compared before and after unchanged": a refused call, receive and
 reply leave the state of the fixture as it was, and S then takes A's call
-as without them. -/
+as without them.
+Feature: `krepi.kernel.ipc`. -/
 def NoChangeAccepted : Prop :=
   obs F [tryStep (cs A (h 9 1) 1 2 0 1), tryStep (rs A (h 0 1) 0 1),
       tryStep (ps S (h 1 1) 0 0 1)] (get fun s => decide (s = F)) = .ok true ∧
@@ -476,7 +497,8 @@ def NoChangeAccepted : Prop :=
 call that gives it": each refused entry gives its error and no state:
 `InvalidHandle`, `StaleHandle` and `NoCapability` of a call; `InvalidSlot`,
 `SameSlot` and `SlotOccupied` of a receive; `WrongPool` and
-`StaleReference` of a settlement and `WrongPool` of `init_endpoint`. -/
+`StaleReference` of a settlement and `WrongPool` of `init_endpoint`.
+Feature: `krepi.kernel.ipc`. -/
 def NoChangeRejected : Prop :=
   (callBy F A (h 65535 281474976710655) ⟨1, 2⟩ 0 1).map (·.2) = .error .invalidHandle ∧
     (callBy F A (h 0 0) ⟨1, 2⟩ 0 1).map (·.2) = .error .staleHandle ∧

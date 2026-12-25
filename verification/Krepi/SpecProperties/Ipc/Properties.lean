@@ -101,14 +101,16 @@ and no credit is copied"; `Budget lending`). Each write entry that succeeds
 keeps the unallocated holding of each class and the holding of each class of
 every budget record: a loan, its withdrawal and the charges of the scheduler
 move no credit, so the total of the budgets is the same while contexts are
-lent. -/
+lent.
+Feature: `krepi.kernel.ipc`. -/
 def LoansKeepBudgets : Prop := ∀ s s' : State, Writes s s' → holdings s' = holdings s
 
 /-- **The walk is bounded** (IPC-R03: "The check takes at most the thread
 capacity less one steps, each of two reads"; `Work bounds`). The walk from
 any thread within `n` steps visits at most `n + 1` threads and reads at most
 two items for each, the thread slot and the endpoint slot of its call; the
-check of a cycle walks `walkBound` steps, the thread capacity less one. -/
+check of a cycle walks `walkBound` steps, the thread capacity less one.
+Feature: `krepi.kernel.ipc`. -/
 def WalkBounded : Prop :=
   ∀ (s : State) (n : Nat) (t : ObjectRef),
     (s.walkPath n t).length ≤ n + 1 ∧ (s.walkReads n t).length ≤ 2 * (n + 1)
@@ -143,7 +145,8 @@ it after each step, so the drain gives `drained` within the thread capacity
 plus one steps. A call made between the steps adds no wait: the owner of the
 endpoint is not alive from the start of its destruction, so the composer
 passes the endpoint as not served and the call ends at once with
-`PeerClosed`. -/
+`PeerClosed`.
+Feature: `krepi.kernel.ipc`. -/
 def DrainTerminates : Prop :=
   ∀ (s s' : State) (ep : ObjectRef) (now : UInt64), drainReady s ep = true →
     s.drainStep ep now = .ok (s', .more) →
@@ -161,7 +164,8 @@ parts of `call` and `receive` take as well that the capabilities are those
 of a reachable state of the composed layer of the capabilities component:
 a move that they deliver may release an endpoint or a notification at its
 last capability, whose release clears the quota record of its slot, and
-that record is clear already on those states alone. -/
+that record is clear already on those states alone.
+Feature: `krepi.kernel.ipc`. -/
 def WritesWithinKeys : Prop :=
   (∀ (s s' : State) ep t, s.WellFormed → s.Holds → s.initEndpoint ep t = .ok s' →
       State.SameOutside (initEndpointKeys ep) s s') ∧
@@ -187,7 +191,8 @@ def WritesWithinKeys : Prop :=
 `Settlement of a call`). A settlement of a live thread with no call and no
 receive gives `none`, and the deletion of a reply capability whose call is
 not delivered at that generation gives `none`, each writing nothing; and a
-step of a drain that gives `drained` writes nothing. -/
+step of a drain that gives `drained` writes nothing.
+Feature: `krepi.kernel.ipc`. -/
 def OutcomesFinal : Prop :=
   (∀ (s : State) t o now i, s.resolveThread t = .ok i → (s.replyAt i).call = .none →
       (s.waitAt i).kind ≠ .receive → s.settle t o now = .ok (s, .none)) ∧
@@ -203,7 +208,8 @@ fails in its lookup. Every other end of the call raises the generation";
 call at the caller's generation, raises that generation and leaves the
 caller without a call, and no later lookup of its handle finds a capability;
 a settlement and a deletion of the reply capability that end a delivered
-call raise the generation too. -/
+call raise the generation too.
+Feature: `krepi.kernel.ipc`. -/
 def RepliesOneShot : Prop :=
   (∀ (s s' : State) p hd w now r, s.reply p hd w now = .ok (s', r) →
       (s'.caps.lookupFor p.process hd .reply).toOption = none ∧
@@ -233,7 +239,8 @@ and the time, so no argument of the request is taken into the badge. The
 receive takes the premise that its composer gives, `State.PartyRuns`, as
 the call does: it serves the call in the slot of the receiver's thread, and
 that premise puts the slot within the thread pool, which the well-formed
-state does not give of the thread that an endpoint is bound to. -/
+state does not give of the thread that an endpoint is bound to.
+Feature: `krepi.kernel.ipc`. -/
 def BadgesFromCapability : Prop :=
   (∀ (s s' : State) p hd w d x sv now f src r, s.WellFormed → s.Holds → s.PartyRuns p →
       s.lookupCall p hd x = .ok (f, src) →
