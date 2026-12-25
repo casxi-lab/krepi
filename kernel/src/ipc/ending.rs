@@ -38,7 +38,7 @@ pub(super) fn outcome_of(outcome: SettleOutcome) -> Outcome {
     match outcome {
         SettleOutcome::Timeout => Outcome::Timeout,
         SettleOutcome::Cancelled => Outcome::Cancelled,
-        SettleOutcome::Revoked(entry) => Outcome::Revoked(entry),
+        SettleOutcome::Revoked(entry) => Outcome::Revoked(entry, crate::waits::NO_POSITION),
     }
 }
 

@@ -194,13 +194,13 @@ A write entry changes the copies, and every read goes through them. A
 composer ends its write set with `IpcCopies::finish`, which is no entry.
 When every entry of the write set has passed, `finish` commits the buffer
 and then writes back the counts of the capability tables and the copies of
-the ledger, of the scheduler record, of this page and of the wait records;
+the ledger, of the scheduler record, of this page and of the waits component;
 and it writes the results of the wait that the write set completed into the
 saved context of its thread, with `Completion::write` of the
 [waits](../waits/contract.md#extractability) component. When one has failed,
 or the commit fails at a fault-injection point, it discards all of them. A
-write set within $W$ items and with at most one completion is a premise of
-the composition.
+write set within $W$ items that ends at most one wait, by a completion or by
+a kill, is a premise of the composition.
 
 `receive` ends each queued call whose delivery it refuses in a write set of
 its own ([Settlement of a call](#settlement-of-a-call)), which it writes
@@ -816,7 +816,8 @@ than a delivery or a reply. Each settlement is one transaction, whose
 write set holds the withdrawal of the chain of a delivered call, the end of
 its wait and the caller's results. `settle(thread, outcome, now)` settles
 the call or the receive of `thread` with `Timeout`, `Cancelled` or
-`Revoked`, the last with the entry that `waits::revoked` names; it gives
+`Revoked`, the last with the entry that `waits::revoked` names and without
+the positions of a wait set, since a wait of this page has none; it gives
 `settled`, or `none` without a write when the thread has no live call and
 does not wait in a receive.
 

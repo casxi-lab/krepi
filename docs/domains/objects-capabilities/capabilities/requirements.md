@@ -323,7 +323,10 @@ survives the teardown of the other table.
   the refinement theorem of `Tables::teardown_step`
   ([proof path](proof.md#capabilities)); that the last step leaves the
   table empty and the process counting no capability slot is not proved
-  here ([not proved](proof.md#not-proved)).
+  here ([not proved](proof.md#not-proved)); that a process whose table is
+  empty counts none is a statement of the
+  [creation specification](../creation/specification.md#invariants), whose
+  proof is planned.
 - **Evidence.** The frozen vectors `caps-lifetime-4`, `caps-lifetime-6`,
   `caps-endpoint-lifetime-5` and `caps-transfer-6` as host tests, and the
   host tests of teardown of the [contract](contract.md#testing-obligations).
@@ -354,7 +357,9 @@ capability.
   ([proof path](proof.md#capabilities)); the alignment of the counts is a
   statement of the composed layer, which no target refines, and that the
   charge never fails and the reclamation of other kinds are not proved
-  here ([not proved](proof.md#not-proved)).
+  here ([not proved](proof.md#not-proved)); the former is a statement of the
+  [creation specification](../creation/specification.md#invariants), whose
+  proof is planned.
 - **Evidence.** The frozen vectors `caps-endpoint-admission-1`,
   `caps-endpoint-admission-4`, `caps-endpoint-lifetime-3` and
   `caps-endpoint-lifetime-4` as host tests, and the property test of the

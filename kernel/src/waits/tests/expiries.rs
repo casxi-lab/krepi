@@ -54,21 +54,23 @@ fn an_expiry_and_a_signal_give_a_wait_one_result() {
     }
 }
 
-/// The deadlines before `now`, at it and after it, 0 and 2^64 - 1. One that has
-/// passed ends the wait at once and leaves the word and the generation; with
-/// another one the wait takes the word, or blocks without one.
+/// The deadlines before `now`, at it and after it, 0 and 2^64 - 1, each with
+/// `now` and whether it has passed.
+const DEADLINES: [(u64, u64, bool); 7] = [
+    (99, 100, true),
+    (100, 100, true),
+    (101, 100, false),
+    (0, 100, false),
+    (u64::MAX, 100, false),
+    (u64::MAX, u64::MAX, true),
+    (0, u64::MAX, false),
+];
+
+/// A deadline that has passed ends the wait at once and leaves the word and the
+/// generation; with another one the wait takes the word, or blocks without one.
 #[test]
 fn a_wait_ends_at_once_when_its_deadline_has_passed() {
-    let max = u64::MAX;
-    for (until, now, passed) in [
-        (99, 100, true),
-        (100, 100, true),
-        (101, 100, false),
-        (0, 100, false),
-        (max, 100, false),
-        (max, max, true),
-        (0, max, false),
-    ] {
+    for (until, now, passed) in DEADLINES {
         let mut store = Store::new();
         let (mut bench, [thread], object, [_, waits]) = Bench::notified(&mut store);
         for word in [0, 6] {
@@ -182,4 +184,62 @@ fn the_last_generation_ends_and_then_no_wait_blocks() {
         assert_eq!(taken, at_once(success(4)));
         assert_eq!(bench.wait(thread).generation, u64::MAX);
     }
+}
+
+/// The same for a wait on a wait set with a ready source and a removed one: a
+/// deadline that has passed ends it at once without a report, and leaves the
+/// word, the registrations and the generation; with another one it reports both,
+/// and blocks once no source is ready.
+#[test]
+fn a_wait_on_a_wait_set_reads_its_deadline_first() {
+    for (until, now, passed) in DEADLINES {
+        let mut store = Store::new();
+        let (mut bench, [thread], a, [_, on_a]) = Bench::notified(&mut store);
+        let [b] = bench.more();
+        bench.register(thread, [Some((a, on_a)), Some(b), None, None]);
+        assert_eq!(bench.signal(a, 6), NOTHING);
+        bench.release(b.0);
+        let before = bench.view();
+        let given = bench.wait_on_set(thread, until, NOT_CALLED, now);
+        if passed {
+            assert_eq!(given, at_once(Outcome::Timeout), "{until} at {now}");
+            assert_eq!(bench.view(), before);
+            continue;
+        }
+        assert_eq!(given, at_once(report(0b01, 0b10)), "{until} at {now}");
+        assert_eq!(bench.wait_on(thread, on_a, 0, now), at_once(success(6)));
+        assert_eq!(bench.wait(thread).generation, 0);
+        let given = bench.wait_on_set(thread, until, NOT_CALLED, now);
+        assert_eq!(given, BLOCKED, "{until} at {now}");
+        let table = [(thread.slot, until)];
+        assert_eq!(bench.deadlines(), table[..(until != 0) as usize]);
+        assert_eq!(bench.wait(thread).generation, 1);
+    }
+}
+
+/// A wait on a wait set that blocks with the generation 2^64 - 1 ends as any
+/// other. After it one that would block is refused and changes nothing, and one
+/// that returns at once succeeds.
+#[test]
+fn the_last_generation_ends_a_wait_on_a_wait_set() {
+    let mut store = Store::new();
+    let (mut bench, [thread], a, [_, on_a]) = Bench::notified(&mut store);
+    bench.register(thread, [Some((a, on_a)), None, None, None]);
+    bench.waits.set_generation(thread, u64::MAX - 1);
+    let wait = |bench: &mut Bench<'_>, until, now| {
+        let given = bench.wait_on_set(thread, until, NOT_CALLED, now);
+        assert_eq!(bench.wait(thread).generation, u64::MAX);
+        given
+    };
+    assert_eq!(wait(&mut bench, 10, 1), BLOCKED);
+    assert_eq!(bench.expire(10), [(thread, Outcome::Timeout)]);
+    let before = bench.view();
+    for until in [0, 11] {
+        let refused = Err(WaitsError::GenerationExhausted);
+        assert_eq!(wait(&mut bench, until, 10), refused);
+    }
+    assert_eq!(wait(&mut bench, 10, 10), at_once(Outcome::Timeout));
+    assert_eq!(bench.view(), before);
+    assert_eq!(bench.signal(a, 4), NOTHING);
+    assert_eq!(wait(&mut bench, 0, 10), at_once(report(0b0001, 0)));
 }

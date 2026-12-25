@@ -2542,6 +2542,20 @@
       "loop_sources": [
         "links_by_wait_kind.position_of_loop src/lib.rs"
       ]
+    },
+    {
+      "name": "fields-of-nested-elements",
+      "module": "Qual.FieldsOfNestedElements",
+      "start_from": [
+        "crate::fields_of_nested_elements"
+      ],
+      "expect": "translated",
+      "diagnostics": [],
+      "external_functions": [],
+      "external_types": [],
+      "loop_sources": [
+        "fields_of_nested_elements.write_back_loop src/lib.rs"
+      ]
     }
   ]
 }
