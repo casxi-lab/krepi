@@ -1496,8 +1496,8 @@ mod tests {
     use crate::formal::fixture::{self, Fixture};
     use crate::formal::process::{Ended, Limit, LimitBy};
     use crate::formal::run::tests::{
-        Done, gate, gate_as, generating_run, plenty, register, source_run, target_run, two_targets,
-        with_targets,
+        Done, gate, gate_as, generating_run, plenty, register, source_run, target_run, translate_f,
+        two_targets, with_targets,
     };
 
     const FAILED: &str = include_str!("fixtures/mutants/failed.txt");
@@ -2038,20 +2038,8 @@ mod tests {
         // when its own stage starts with what the build of the target left.
         let mut registry: serde_json::Value = serde_json::from_str(&two_targets(1_800, 1)).unwrap();
         registry[0]["proves"] = serde_json::json!(["kernel/src/lib.rs#f"]);
-        let source = "#![no_std]\npub fn f() -> u32 {\n    1\n}\n";
-        fixture.write("kernel/src/lib.rs", source);
+        translate_f(&fixture, "t");
         register(&fixture, &registry.to_string());
-        let shape = fixture.root().join("artifacts/shapes/t");
-        let from = shape.to_str().expect("UTF-8");
-        fixture.write("artifacts/shapes/KrepiGen.T.from", from);
-        let function = r#"{"rust_name": "krepi_kernel::f", "lean_name": "KrepiGen.T.f",
-            "lean_file": "KrepiGen/T/Funs.lean", "is_local": true, "is_opaque": false,
-            "source": {"file": "src/lib.rs"}}"#;
-        let translation = format!("{{\"functions\": [{function}], \"types\": []}}");
-        fixture.write("artifacts/shapes/t/translation.json", &translation);
-        for file in ["Types", "Funs"] {
-            fixture.write(&format!("artifacts/shapes/t/KrepiGen/T/{file}.lean"), "");
-        }
         let cargo = "artifacts/formal/tools/cargo/bin/cargo";
         let real = fs::read_to_string(fixture.root().join(cargo)).expect("the Cargo stand-in");
         let checks = real.replacen("\n", "\n[ \"$1\" = build ] && exit 0\n", 1);
