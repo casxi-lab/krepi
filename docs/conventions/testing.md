@@ -199,9 +199,10 @@ The steps are:
    a file of its project. Each file lies below `Krepi/` of its project or
    below `verification/externals/` and is a module file;
    outside comments and strings, but for the `{}` parts of strings,
-   `native_decide`, `bv_decide` and the option `native` of `decide` appear
-   only in a file that a `native-decision` item names, and `axiom` only
-   below `verification/externals/`; no string reads otherwise as an
+   `native_decide`, `bv_decide` and the name `native`, an option of
+   `decide`, but for a constructor or a field that is read, appear only in
+   a file that a `native-decision` item names, and `axiom` only below
+   `verification/externals/`; no string reads otherwise as an
    interpolated string; and no file of the statement side imports the root
    module `Krepi` or a module below `Krepi.Proofs`;
 9. `subset`: the [mechanical checks](provable-subset.md#mechanical-checks)
@@ -460,7 +461,10 @@ unless the run is cancelled and are skipped only on `main`, whose first
 steps, which the tests run with bash for each event and decision, fail on
 an event or a ref that they do not judge and, with a stand-in of `gh`, on a
 re-run of a run of a pull request that is not the newest of its head, with
-read access to the workflow runs, and whose verdicts judge the
+read access to the workflow runs, whose guard takes the labels of the pull
+request from a stand-in of `gh` and everything else from the event, and
+fails on another head, a failed request and labels that do not agree with
+the event, and whose verdicts judge the
 record by its schema, run, commit, trigger and conclusion or hard gate;
 to its events, the gate on the
 label `full-check` for a change that affects it and on a manual or weekly
@@ -477,9 +481,16 @@ the calibration, whose check of the two challenges that the comparator
 must reject they run with jq on receipts and logs of their own; to a
 notice of its limit in every job whose limit is an expression; to main
 commands that run under `deadline.sh` at a deadline at least two minutes
-before the limit of their step, and to every command of their steps under
-that script at a deadline that with its kill-after ends before that limit;
-and to the scripts of the measurement
+before the limit of their step, the builds of the image in the canary and
+the two image workflows included, and to every command of their steps under
+that script at a deadline that with its kill-after ends before that limit,
+whose failure no pipe to `tee` hides;
+to workflow commands that are off in every step of those three workflows
+that prints text of Aeneas, Charon, the image or the registry, which one
+test runs with a stand-in of `git` that prints a workflow command, and to
+one annotation of the verdict of the canary, whatever its detail; to the
+retries of a failed push of the image, with stand-ins of `docker` and
+`sleep`; and to the scripts of the measurement
 steps, which run with the flags of the runner's shell. One more holds the
 sentence of [CI job](../formal-verification.md#ci-job) that names the
 required checks of `main` to the check and the summary of the pull request
@@ -725,7 +736,7 @@ its `file` in the directory, its `bytes`, the SHA-256 of the file as
 written (`sha256`) and the `commit` that `git rev-parse HEAD` names. The
 first image is the test image, named `test-elf`, in the file
 `test-elf.elf`; then come the kernel images that `cargo xtask qemu-boot`
-boots, the default image `krepi-qemu-virt` and the 20 test images of its
+boots, the default image `krepi-qemu-virt` and the 21 test images of its
 cases, each named by its Cargo target and written to `<target>.elf`. The
 command builds them once, after the boot bundles of the test images that
 boot a root, with the build command of that suite in `kernel/`, both
@@ -1377,7 +1388,22 @@ once; the server replies, and replies again. The image reads no counter for
 these times: it takes the first start of a period after the last transition at
 which the model gives each of the three threads its whole budget, and the
 receive, the call and the two replies follow by 1, 2 and 4 hundredths of a
-period. The seven self-checks of the image:
+period.
+
+Three waits of the [waits](../domains/ipc-waits/waits/contract.md) component
+follow in the same way, on a notification to which
+`ipc_rig::create_notification` gives both threads a capability; 5 to 10
+hundredths of a period after the first time, in this order:
+
+1. the server waits on the notification, without a deadline;
+2. the client signals bits, which ends that wait;
+3. the client waits on its wait set, with the notification at position 2;
+4. the server waits on the notification, with the next time as its deadline;
+5. `ipc_rig::expire`, which gave none at the time before, ends that wait;
+6. the server signals the bits, which ends the wait of the client.
+
+Such a deadline is an argument, for which the image does not wait. The ten
+self-checks of the image:
 
 - `per-cpu`: a call of `enter_masked` within a lend of the record gives
   none, and every other lend gives the record;
@@ -1400,12 +1426,12 @@ period. The seven self-checks of the image:
   and the interactive and the background thread each run after it (bit 1);
   and the image judged at least four periods (bit 2);
 - `stack-depth`: the boot stack held at most 48 KiB. The cold entry clears
-  the whole stack, so after the call the lowest word of the stack that
+  the whole stack, so after the call and the waits the lowest word of it that
   is not zero marks the deepest point that a frame wrote since the boot,
   on the path from `kernel_main` through the boot wiring or on the paths
   from the exception vectors through the compositions. The record of the
-  CPU is written on an init stack of its own, and the state of the call is
-  in statics of the image; the check measures neither;
+  CPU is written on an init stack of its own, and the state of the call and
+  of the waits is in statics of the image; the check measures neither;
 - `ipc-round-trip`: `choose` gives the server, the client and the server
   (bit 0); the receive waits (bit 1); the server gets success, the handle of
   the reply capability in its slot, the badge of the client, the two words of
@@ -1416,14 +1442,26 @@ period. The seven self-checks of the image:
   loan deep, with the budget of the client less the time to its call (bit 0);
   after the reply it is back on its own, whose budget has paid for the time to
   the receive alone, while that of the client has paid for the time from the
-  receive to the reply (bit 1).
+  receive to the reply (bit 1);
+- `wait-signal`: the first wait of the server blocks (bit 0); `choose` gives
+  the client then, and the server once the client waits (bit 1); and the signal
+  ends the wait of the server with success and its bits (bit 2);
+- `wait-timeout`: the second wait of the server blocks, since the first took
+  the bits (bit 0); nothing expires one hundredth before the deadline (bit 1);
+  and at the deadline that wait ends with the code of a timeout and no other
+  wait expires (bit 2);
+- `wait-set`: the wait of the client on its wait set blocks (bit 0); `choose`
+  gives the server after its timeout (bit 1); and the signal ends the wait of
+  the client with success and position 2 alone as ready (bit 2).
 
-Every bit of these two fails when an operation that is to pass is refused. The
-preemption of a running thread by one of a higher class that a call makes ready
-is left to the host tests of the scheduler: the spinning threads make no call,
-and the caller of the image's one call blocks. The case passes when the run
-holds the start record, the seven self-checks with no failure and
-`CASXI_RESUMED`, 452 bytes.
+Every bit of the last five checks fails when an operation of the call that is
+to pass is refused, and every bit of the last three also when an operation of
+the waits is refused. The preemption of a running thread by one of
+a higher class that a call or a signal makes ready is left to the host tests of
+the scheduler: the spinning threads make no call, the caller of the image's one
+call blocks, and the image lets the client run on after its signal. The case
+passes when the run holds the start record, the ten self-checks with no failure
+and `CASXI_RESUMED`, 624 bytes.
 
 The EL0 test harness is the crate `krepi-harness` in `user/harness`, whose
 binaries are the root programs of the test images. Each is built for
@@ -1548,7 +1586,8 @@ in place of those in force where the commit has them: `formal image build`
 build, builds the image of the proof tools without publishing it and checks
 it as a user other than root; and `formal image publish`
 (`.github/workflows/formal-image-publish.yml`) on every push to `main`,
-which does the same and publishes the image only after that check
+which does the same and publishes the image only after that check, with
+three more tries of a push that fails
 ([changing a tool](../formal-verification.md#changing-a-tool)). Both upload
 the build record, with the disk measurement and the output of the check, as
 a workflow artifact. The toolchain canary below runs it too, on each run
@@ -1647,7 +1686,7 @@ run under `nohup`; the test of an ignored SIGHUP starts the test
 executable again in the same way, once with SIGHUP ignored.
 
 `cargo xtask formal guard --event PATH` checks a pull request against the
-rules for changes of statements, proofs, sources and registries
+rules for changes of statements, proofs, sources, registries and tool pins
 ([guard](../formal-verification.md#guard)). Its unit tests run in the
 `test` step above, on Git repositories with a commit for each change and
 with `pull_request` events in the form that GitHub writes; the test of its
@@ -1662,7 +1701,8 @@ and is not part of the check. On every event of a pull request to
 `main`, the job `formal fast` of `.github/workflows/formal.yml` runs it
 with the base of the pull request, whose decision starts the gate on the
 label `full-check`, and the job `formal guard` runs
-`cargo xtask formal guard` with the event of the run; both run on the
+`cargo xtask formal guard` with the event of the run and the labels that the
+pull request has at that time; both run on the
 runner without the image, write the output of their command into the
 summary of the run and are required checks of `main`
 ([CI job](../formal-verification.md#ci-job)). On a manual or scheduled run of

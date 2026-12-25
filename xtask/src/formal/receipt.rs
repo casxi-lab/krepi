@@ -1007,6 +1007,7 @@ mod tests {
             demoted: paths(&["Krepi.Statements.C.S"]),
             restated: paths(&["Krepi.Statements.C.S", "Krepi.Statements.C.T"]),
             raised: paths(&["verification/Krepi/Proofs/C.lean"]),
+            pins: Vec::new(),
             registry: BTreeMap::new(),
             rules: [
                 "statement-change-needs-spec",
@@ -1606,17 +1607,21 @@ mod tests {
         let record = merged(&fixture, Mode::Manual, None);
         assert_eq!(judged(&fixture, &record, false), verdict("CURRENT", 0, &[]));
         // Paths outside the gate inputs do not count.
-        fixture.write("tools/notes.txt", "a tool\n");
-        fixture.write(".github/scripts/notes.txt", "a script\n");
+        fixture.write("docs/notes.txt", "a note\n");
         fixture.commit_all();
         assert_eq!(judged(&fixture, &record, false), verdict("CURRENT", 0, &[]));
-        fixture.write("verification/notes.txt", "a change\n");
-        fixture.commit_all();
-        let other = "the gate inputs verification of the record are not those of the checkout";
-        assert_eq!(
-            judged(&fixture, &record, false),
-            verdict("not CURRENT", 1, &[other])
-        );
+        let head = fixture.git(&["rev-parse", "HEAD"]);
+        for input in ["verification", "tools", ".github/scripts"] {
+            fixture.write(&format!("{input}/notes.txt"), "a change\n");
+            fixture.commit_all();
+            let other =
+                format!("the gate inputs {input} of the record are not those of the checkout");
+            assert_eq!(
+                judged(&fixture, &record, false),
+                verdict("not CURRENT", 1, &[&other])
+            );
+            fixture.git(&["reset", "--quiet", "--hard", head.trim()]);
+        }
     }
 
     #[test]

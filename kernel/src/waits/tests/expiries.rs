@@ -161,15 +161,18 @@ fn the_last_generation_ends_and_then_no_wait_blocks() {
     for sleeps in [false, true] {
         let mut store = Store::new();
         let (mut bench, [thread], object, [_, waits]) = Bench::notified(&mut store);
-        bench.waits.set_generation(thread, u64::MAX - 1);
-        let (begun, outcome) = if sleeps {
-            (bench.sleep(thread, 10, 1), success(0))
-        } else {
-            (bench.wait_on(thread, waits, 10, 1), Outcome::Timeout)
-        };
-        assert_eq!(begun, BLOCKED);
-        assert_eq!(bench.wait(thread).generation, u64::MAX);
-        assert_eq!(bench.expire(10), [(thread, outcome)]);
+        // A generation whose low half alone is all ones is not the last.
+        for (from, now, until) in [(u64::from(u32::MAX), 1, 9), (u64::MAX - 1, 9, 10)] {
+            bench.waits.set_generation(thread, from);
+            let (begun, outcome) = if sleeps {
+                (bench.sleep(thread, until, now), success(0))
+            } else {
+                (bench.wait_on(thread, waits, until, now), Outcome::Timeout)
+            };
+            assert_eq!(begun, BLOCKED);
+            assert_eq!(bench.wait(thread).generation, from + 1);
+            assert_eq!(bench.expire(until), [(thread, outcome)]);
+        }
         let before = bench.view();
         let refused = Err(WaitsError::GenerationExhausted);
         assert_eq!(bench.wait_on(thread, waits, 0, 10), refused);
@@ -225,13 +228,17 @@ fn the_last_generation_ends_a_wait_on_a_wait_set() {
     let mut store = Store::new();
     let (mut bench, [thread], a, [_, on_a]) = Bench::notified(&mut store);
     bench.register(thread, [Some((a, on_a)), None, None, None]);
+    // A generation whose low half alone is all ones is not the last.
+    bench.waits.set_generation(thread, u64::from(u32::MAX));
+    assert_eq!(bench.wait_on_set(thread, 9, NOT_CALLED, 1), BLOCKED);
+    assert_eq!(bench.expire(9), [(thread, Outcome::Timeout)]);
     bench.waits.set_generation(thread, u64::MAX - 1);
     let wait = |bench: &mut Bench<'_>, until, now| {
         let given = bench.wait_on_set(thread, until, NOT_CALLED, now);
         assert_eq!(bench.wait(thread).generation, u64::MAX);
         given
     };
-    assert_eq!(wait(&mut bench, 10, 1), BLOCKED);
+    assert_eq!(wait(&mut bench, 10, 9), BLOCKED);
     assert_eq!(bench.expire(10), [(thread, Outcome::Timeout)]);
     let before = bench.view();
     for until in [0, 11] {

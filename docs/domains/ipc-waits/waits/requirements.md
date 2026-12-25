@@ -64,10 +64,10 @@ the component.
   the host, with its virtual timer.
 - **Raspberry Pi 5.** Only the 8 GB model is run on a board in release 0.1,
   with one of its four Cortex-A76 cores running and its physical timer.
-- **Host.** The host tests of the module `waits` of the core run on the
-  development host and in CI, with the tests that the
+- **Host.** The host tests of the modules `waits` and `ipc` of the core run on
+  the development host and in CI, with the tests that the
   [contract](contract.md#testing-obligations) adds, each with the times that
-  it passes, and the frozen vectors (planned).
+  it passes, and the frozen vectors.
 - One CPU. The wait records are per-thread, and the notifications and the
   deadline table are shared state under their tokens, also while one CPU
   runs; no requirement here covers waits across CPUs, the division of the

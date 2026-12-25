@@ -169,7 +169,7 @@ pub const COMMANDS: &[Command] = &[
     },
     Command {
         name: "guard",
-        about: "With --event PATH, the JSON of a pull_request event, check the pull request against the rules for changes of statements, proofs, sources and registries",
+        about: "With --event PATH, the JSON of a pull_request event, check the pull request against the rules for changes of statements, proofs, sources, registries and tool pins",
         subcommands: &[],
     },
     Command {
@@ -632,8 +632,8 @@ mod tests {
 
     #[test]
     fn the_proof_tooling_does_not_use_the_host_tooling_crate() {
-        // The host tooling crate is not a gate input, so the code that runs
-        // the gate must not depend on it.
+        // The gate needs nothing of the host tooling crate, which is a gate
+        // input only because it is compiled into the same program.
         let crate_name = concat!("krepi", "_tools");
         let tree = Tree::load(&repo::root()).expect("the repository is readable");
         let sources: Vec<(&str, &str)> = tree

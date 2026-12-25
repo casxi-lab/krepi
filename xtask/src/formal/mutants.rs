@@ -326,7 +326,7 @@ pub fn build_failure(modules: &[String], build: &Ran) -> Result<String, String> 
 /// one line: a Lake build fails on a warning as well.
 fn messages(output: &str) -> String {
     let lines = output.lines().map(str::trim);
-    let kept = lines.filter(|line| line.contains("error:") || line.starts_with("warning:"));
+    let kept = lines.filter(|line| lean::reports_error(line) || line.starts_with("warning:"));
     kept.collect::<Vec<_>>().join(" | ")
 }
 

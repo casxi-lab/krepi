@@ -143,7 +143,8 @@ What boots today:
   EL0, each in an address space of its own, through the kernel's entry
   from EL0 and return to it.
 - **Not yet.** There are no system calls, so no program reaches the code of
-  IPC, and there is no resident root and no service, so no user program runs.
+  IPC or of the waits, and there is no resident root and no service, so no user
+  program runs.
 
 Where each component stands:
 
@@ -159,7 +160,7 @@ Where each component stands:
 | Boot, architecture and board code | Cold entry, exception vectors, caches and TLBs, the MMU, drivers | Tested on QEMU and on the Pi 5; not proved |
 | Address spaces (`address_space`) | ASIDs, the boot bundle and the root plan, the entry from EL0 and the return to it | Tested on the host and on QEMU virt; not proved |
 | IPC (`ipc`) | Endpoints, calls, receives and one-shot replies, the transfer of a capability with a message and the loan of a budget | Specification and its properties proved; code written and tested on the host, with one call on QEMU virt, reached by no system call, its refinement not proved yet |
-| Waits (`waits`) | What a blocked thread waits for: calls and receives, notifications, deadlines and wait sets | Specification and its properties proved; code written and tested on the host, reached by no system call, its refinement not proved yet |
+| Waits (`waits`) | What a blocked thread waits for: calls and receives, notifications, deadlines and wait sets | Specification and its properties proved; code written and tested on the host, with three waits on QEMU virt, reached by no system call, its refinement not proved yet |
 | System-call dispatch (`dispatch`) | The decoding of a system call with the checks of its version, number and registers, and the composition of each entry from EL0 | Specification and its properties proved; no code yet |
 | Loader validation (`loader`) | The kernel's validation of a program image that the EL0 loader loaded | Specification and its properties proved; no code yet |
 | VM, process creation and lifecycle | The rest of the kernel's mechanisms | Requirements and contracts written |
