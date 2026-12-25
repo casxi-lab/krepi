@@ -539,7 +539,9 @@ the slot $s$.
   commit for each staged grant, only with a usable source that has GRANT and
   the rights of the grant. A usable capability is one at the generation of the
   handle, to a live object, that is not marked, below no marked ancestor and
-  not the source of a move (`Usable`).
+  not the source of a move (`Usable`). The last is that its `moving` is none
+  as the lookup reads it, by the generation 0 alone (`EntryRef.isNone`), since
+  the invariants bind no other field of such a reference.
 - `ChildStartsWithGiven`: after a commit, slot 0 of the table of the child
   holds a copy of the creator's new capability to the child with the mask of
   the process, when that mask is not 0; slot 1 one of its new capability to the
