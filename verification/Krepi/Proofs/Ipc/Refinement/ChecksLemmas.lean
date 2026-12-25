@@ -1,8 +1,7 @@
 module
 
 public import Krepi.Proofs.Ipc.Refinement.CapsLookupLemmas
-public import Krepi.Proofs.Ipc.Refinement.RelationLemmas
-public import Krepi.Statements.Ipc.Assumptions
+public import Krepi.Proofs.Ipc.Refinement.SlotLemmas
 import Mathlib.Util.CountHeartbeats
 
 /-!
@@ -31,7 +30,7 @@ open Krepi.Proofs.Objects.Refinement
 open Krepi.Proofs.Ipc.Refinement.ObjectsLemmas
 open Krepi.Proofs.Ipc.Refinement.CapsLemmas (checked checksOf handleIn ite_ok_false namedChecks
   resolveHandle_eq settledChecks word64_beq word64_handleIn)
-open Krepi.Proofs.Ipc.Refinement.RelationLemmas (endpointVal replyVal)
+open Krepi.Proofs.Ipc.Refinement.RelationLemmas (endpointVal refOf_inj replyVal)
 
 namespace Krepi.Proofs.Ipc.Refinement.EntryLemmas
 
@@ -192,10 +191,6 @@ theorem resolveEndpoint_meets (h : Agrees R Objects.errorOf o (s.table.resolve r
 theorem is_live_eq {X : Except Objects.ObjectError Objects.Slot}
     (h : Agrees R Objects.errorOf o X) : ipc.walk.is_live o = ok (isOk X) := by
   cases o <;> cases X <;> first | rfl | exact False.elim h
-
-theorem refOf_inj {a b : objects.ObjectRef} : refOf a = refOf b ↔ a = b := by
-  obtain ⟨p, i, g⟩ := a; obtain ⟨p', i', g'⟩ := b
-  simp only [refOf, ObjectRef.mk.injEq, objects.ObjectRef.mk.injEq, word32_inj, word64_inj]
 
 theorem same_eq (a b : objects.ObjectRef) :
     ipc.copies.same a b = ok (decide (refOf a = refOf b)) := by
