@@ -28,8 +28,7 @@ within its keys), with the decompositions of the entries in
 the ledger layer in `Krepi.Proofs.Ipc.ComposedLemmas`. No proof module
 imports this one; lemmas that several proof modules share go into modules
 of their own that hold no registered theorem. Mathlib is imported so that
-the gate counts the heartbeats of each theorem. No feature document covers
-the component, so the theorems name no feature ID.
+the gate counts the heartbeats of each theorem.
 -/
 
 namespace Krepi.Proofs.Ipc.Properties
@@ -39,18 +38,18 @@ open Krepi.Spec.Ipc
 open Krepi.Proofs.Ipc.IpcStateLemmas
 open Krepi.Proofs.Ipc.PropStepLemmas
 
-/-- Proves `LoansKeepBudgets`. -/
+/-- Proves `LoansKeepBudgets`. Feature: `krepi.kernel.ipc`. -/
 public theorem loansKeepBudgets : LoansKeepBudgets :=
   fun _ _ h => (ComposedLemmas.writes_moves h).holdings_eq
 
-/-- Proves `WalkBounded`. -/
+/-- Proves `WalkBounded`. Feature: `krepi.kernel.ipc`. -/
 public theorem walkBounded : WalkBounded := fun s n t => by
   have := walkPath_length s n t
   refine ⟨this, ?_⟩
   unfold State.walkReads
   exact Nat.le_trans (flatMap_length _ (fun u => by split <;> simp) _) (by omega)
 
-/-- Proves `DrainTerminates`. -/
+/-- Proves `DrainTerminates`. Feature: `krepi.kernel.ipc`. -/
 public theorem drainTerminates : DrainTerminates := by
   intro s s' ep now hr h
   refine ⟨?_, measure_le s _⟩
@@ -73,7 +72,7 @@ public theorem drainTerminates : DrainTerminates := by
     exact measure_lt a hsc.1 b hsc.2 (Or.inl (by rw [hdl]; simp)) ⟨c', d'⟩
   · cases hb
 
-/-- Proves `WritesWithinKeys`. -/
+/-- Proves `WritesWithinKeys`. Feature: `krepi.kernel.ipc`. -/
 public theorem writesWithinKeys : WritesWithinKeys :=
   ⟨fun _ _ _ _ _ _ h => PropKeysLemmas.initEndpoint_so h,
     fun _ _ _ _ _ _ _ _ _ _ hw _ hc h =>
@@ -85,7 +84,7 @@ public theorem writesWithinKeys : WritesWithinKeys :=
     fun _ _ _ _ _ _ hw hh h => PropKeysLemmas.replyDeleted_so hw hh h,
     fun _ _ _ _ _ hw hh h => PropKeysLemmas.drainStep_so hw hh h⟩
 
-/-- Proves `OutcomesFinal`. -/
+/-- Proves `OutcomesFinal`. Feature: `krepi.kernel.ipc`. -/
 public theorem outcomesFinal : OutcomesFinal := by
   refine ⟨fun s t o now i hi hc hk => ?_, fun s c g now i hi hc => ?_, fun s s' ep now b h => ?_⟩
   · unfold State.settle; rw [hi]
@@ -98,7 +97,7 @@ public theorem outcomesFinal : OutcomesFinal := by
     rcases hc with ⟨_, _, _, h⟩ | ⟨_, _, _, _, h⟩ | ⟨_, _, _, _, _, h⟩ | ⟨-, -, -, h, -⟩ <;>
       first | exact h | cases h
 
-/-- Proves `RepliesOneShot`. -/
+/-- Proves `RepliesOneShot`. Feature: `krepi.kernel.ipc`. -/
 public theorem repliesOneShot : RepliesOneShot := by
   refine ⟨fun s s' p hd w now r h => ?_, fun s s' t o now i hi hd h => ?_, fun s s' c g now h => ?_⟩
   · obtain ⟨f, s1, caps', hf, hc, -, h1, h2, rfl, -⟩ := IpcEntryLemmas.reply_ok h
@@ -126,7 +125,7 @@ public theorem repliesOneShot : RepliesOneShot := by
     · obtain ⟨rfl, -⟩ := resolveThread_ok hi
       rw [(endDelivered_facts he (by rw [hd]; simp)).2.2.2.2, hg]
 
-/-- Proves `BadgesFromCapability`. -/
+/-- Proves `BadgesFromCapability`. Feature: `krepi.kernel.ipc`. -/
 public theorem badgesFromCapability : BadgesFromCapability := by
   refine ⟨fun s s' p hd w d x sv now f src r hw hh hp hl hr h => ?_,
     fun s s' p hd w d x sv now f src hw hh hp hl hr h => ?_,
