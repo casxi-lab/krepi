@@ -17,11 +17,14 @@ about `acknowledge`, which gives them one at a time:
   statements;
 - `imagePlans_once` and `imagePlans_pages`: the plans of a staged image map no
   address twice and never the guard, and map the private pages in their order;
+- `plans_root`, `plans_image`, `plans_pos` and `next_eq`: the plans of a cursor,
+  of which there is at least one, and the next of them;
+- `stagedBy_eq`: what the operations find staged is what the statements call staged;
 - `settled` and `handleTo_of_names`: what a settled cursor gives;
 - `acknowledge_plan`, `acknowledge_root`, `acknowledge_child` and
   `finished_refused`: the states and the results of `acknowledge`;
 - `plansInOrder_of`: the property of the plans from what the two entries that
-  write a cursor give.
+  write a cursor at step 0 give.
 
 Mathlib is imported so that the gate counts the heartbeats of each theorem.
 -/
@@ -160,8 +163,8 @@ private theorem segmentPlans_pages (base : Nat) : ∀ (ts : List Segment) (first
       List.map_map]
     simp [Function.comp_def, Nat.add_assoc]
 
-/-- The addresses that the plans of an image map: the pages of the segments in their order, and
-then those of the initial stack. -/
+/-- The addresses that the plans of an image map, for compatible limits: the pages of the segments
+in their order, and then those of the initial stack. -/
 theorem imagePlans_addresses (p : Loader.Plan) {l : Loader.Limits}
     (h : l.checkCompatible = true) :
     (imagePlans p l).filterMap addressOf =
@@ -176,7 +179,8 @@ theorem imagePlans_addresses (p : Loader.Plan) {l : Loader.Limits}
   simp only [Loader.Limits.top, Loader.Limits.stackBytes, Loader.IMAGE_BASE, PAGE]
   omega
 
-/-- The private pages that the plans of an image map: each once, in their order. -/
+/-- The private pages that the plans of an image map, for compatible limits: each once, in their
+order. -/
 theorem imagePlans_pages (p : Loader.Plan) {l : Loader.Limits} (h : l.checkCompatible = true) :
     (imagePlans p l).filterMap privatePageOf =
       List.range (privatePagesOf p.segments + l.imageStackPages.toNat) := by
@@ -187,8 +191,8 @@ theorem imagePlans_pages (p : Loader.Plan) {l : Loader.Limits} (h : l.checkCompa
       (fun _ => by rfl) _)
   simp [Loader.rwPages_eq]
 
-/-- The plans of a plan within the limits `l` map no address twice, and never the page below the
-initial stack. -/
+/-- For compatible limits `l`, the plans of a plan within them map no address twice, and never the
+page below the initial stack. -/
 theorem imagePlans_once {d : List DirectoryEntry} {l : Loader.Limits} {p : Loader.Plan}
     (hp : planWithin d l p = true) (hl : l.checkCompatible = true) :
     ((imagePlans p l).filterMap addressOf).Nodup ∧
@@ -264,7 +268,8 @@ theorem next_eq {r : Record} {k : Cursor} (hk : r.cursor = some k) (l : Loader.L
   rw [Record.next, hk]
   rfl
 
-/-- While the step of a cursor is that of a plan, no plan follows exactly at the last one. -/
+/-- While the step of a cursor is that of a plan, there is no next plan exactly when that plan
+is the last. -/
 theorem next_eq_none_iff {r : Record} {k : Cursor} (hk : r.cursor = some k) {l : Loader.Limits}
     (h : k.step < (r.plans l).length) : r.next l = none ↔ (r.plans l).length = k.step + 1 := by
   rw [next_eq hk, List.getElem?_eq_none_iff]
@@ -342,9 +347,15 @@ theorem finished_refused (hr : s.records[p.slot.toNat]? = some r) (j : Nat) (top
   by_cases ho : ((finished s p k j top).core.table.resolve p .process).isOk = true <;>
     simp [ho] <;> rfl
 
+/-- What the staging operations find in a record is what it stages in the statements. -/
+theorem stagedBy_eq (s : State) (p : ObjectRef) : (s.recordAt p).staging = stagedBy s p := by
+  unfold State.recordAt stagedBy Record.staging
+  rw [List.getD_eq_getElem?_getD]
+  rcases s.records[p.slot.toNat]? with _ | ⟨t, _ | k⟩ <;> rfl
+
 /-- What a settled cursor in the record of the live process `p` gives: a step within the plans,
-the thread of its process, and either the boot of `p` with nothing staged, or a staged creation
-whose two slots hold the capabilities to the child and to its thread. -/
+the thread of its process, and either a plan of the root with nothing staged, or a staged
+creation whose two slots hold the capabilities to the child and to its thread. -/
 theorem settled (h : s.cursorSettled p.slot.toNat = true)
     (hp : s.core.objectAt .process p.slot.toNat = some p)
     (hr : s.records[p.slot.toNat]? = some r) (hk : r.cursor = some k) :

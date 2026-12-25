@@ -27,8 +27,8 @@ import Krepi.Proofs.Capabilities.ComposedKernelLemmas
 - `SpawnReady`: what the checks of a commit give of its arguments. The call then succeeds, with
   every grant `Ready` before the first of them and `Given` after the last (`spawnCommit_run`);
 - a call that succeeds keeps the four invariants of the layer, with any arguments
-  (`spawnCommit_keeps`, `spawnCommit_step`), and is the step `spawn` of the objects component with
-  the number of the initial capabilities (`spawnCommit_projects`).
+  (`spawnCommit_keeps`, `spawnCommit_step`), and after the boot of the root it is the step `spawn`
+  of the objects component with the number of the initial capabilities (`spawnCommit_projects`).
 
 No lemma asks that the object table is well-formed. Mathlib is imported so that the gate counts the
 heartbeats of each theorem.
@@ -60,9 +60,10 @@ variable {c c' : Composed} {creator child thread : ObjectRef} {a : Spawn} {r : S
 /-! ## The occupation -/
 
 /-- What the occupation of the slots of `child` and of its `thread` for `creator` leaves, with the
-kernel state `k`: the facts of the checks and the explicit state; the invariants; the three objects
-live, and every object that was; the table of the child, in another slot than that of the creator,
-without a filled entry, each entry vacant at generation 1. -/
+kernel state `k`: the facts of the checks and the explicit state; the invariants and the capacities;
+the three objects live, and every object that was; the table of the child, in another slot than that
+of the creator, without a filled entry, each entry vacant at generation 1, and the usage of its
+capability slots within the limit. -/
 structure Occupied (c : Composed) (creator : ObjectRef) (a : Spawn) (k : Kernel)
     (child thread : ObjectRef) : Prop where
   facts : ∃ cs x y p q, PairFacts c.kernel creator a.shares a.pages cs x y p q ∧
@@ -510,8 +511,8 @@ theorem spawnCommit_step (hc : Holds c) (h : StepBy .spawnCommit c c') : Holds c
 
 /-! ## The projections -/
 
-/-- A commit that succeeds is the step `spawn` of the objects component with the number of the
-initial capabilities, and the step of its own kind of the layer. -/
+/-- After the boot of the root, a commit that succeeds is the step `spawn` of the objects component
+with the number of the initial capabilities, and the step of its own kind of the layer. -/
 theorem spawnCommit_projects (hc : FirstCapsHold c) (hb : c.kernel.booted = true)
     (h : spawnCommit c creator a = .ok (c', r)) :
     c.kernel.apply (.spawn creator a.shares a.pages (UInt64.ofNat

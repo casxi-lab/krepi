@@ -9,21 +9,22 @@ import Krepi.Proofs.Creation.StagingRowLemmas
 import Krepi.Proofs.Creation.ThreadLemmas
 import Krepi.Proofs.Objects.TableLemmas
 import Krepi.Proofs.Capabilities.CapTableLemmas
-import Krepi.Proofs.Capabilities.ComposedEntryLemmas
 
 /-!
 # Creation: `create_endpoint` and `create_notification`
 
 The two entries that create one object, on the state of the component. A call that succeeds
-gives the state `made s caps b`, with another layer of the first capabilities and other bound
-threads (`Made`, `createEndpoint_ok`, `createNotification_ok`). From this result:
+gives the state `made s caps b`, with a new state of the layer of the first capabilities and,
+for an endpoint, its thread among the bound threads (`Made`, `createEndpoint_ok`,
+`createNotification_ok`). The results on the two entries:
 
 - the eight invariants of the state (`createEndpoint_holds`, `createNotification_holds`);
 - the steps of the layers below (`createEndpoint_projects`, `createNotification_projects`);
 - the charges and the first capability (`createEndpoint_charged`,
   `createNotification_charged`);
 - the write set (`createEndpoint_writes`, `createNotification_writes`);
-- the order of the errors (`createEndpoint_errors`, `createNotification_errors`).
+- the order of the errors, from the rows of the checks and a write phase that succeeds after them
+  (`createEndpoint_errors`, `createNotification_errors`).
 
 Mathlib is imported so that the gate counts the heartbeats of each theorem.
 -/
@@ -49,8 +50,8 @@ def made (s : State) (caps : Composed) (b : List (Option ObjectRef)) : State :=
   { s with core := { s.core with caps := caps, bound := b } }
 
 /-- `caps` and `b` are what a creation of the object `r` of the kind `kind` by `caller` with its
-first capability in slot `slot` gives in `s`, with the handle `h`: only the slot of an endpoint has
-another bound thread. -/
+first capability in slot `slot` gives in `s`, with the handle `h`: every bound thread is as it was,
+but that of `r` when it is an endpoint. -/
 structure Made (s : State) (caps : Composed) (b : List (Option ObjectRef)) (caller : ObjectRef)
     (kind : SimpleKind) (slot h : UInt64) (r : ObjectRef) : Prop where
   layer : createObject s.core.caps caller kind slot = .ok (caps, r, h)

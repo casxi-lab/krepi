@@ -231,7 +231,7 @@ theorem creator_live : s.core.objectAt .process creator.slot.toNat = some creato
   obtain ⟨sl, hl, -⟩ := h.checked.creator
   exact (objectAt_of_resolve hl rfl).1
 
-/-- The object table after a commit has the capacities, the pool numbers, and the states and the
+/-- The object table after a commit has the capacities, the pool numbers, and the owners and the
 generations of the slots after the occupation: that of the child and that of its thread, both
 allocated for the creator, and every other slot as before. -/
 theorem table : caps.kernel.table.caps = s.core.table.caps ∧
@@ -380,7 +380,8 @@ theorem spawnCommit_errors (hf : FirstCaps.Holds s.core.caps) (hs : s.Holds) (e 
       firstBroken (spawnCommitTable s decode creator thread a) = some e :=
   (spawnCommit_follows hf hs hr).error_iff
 
-/-- `spawn_commit` succeeds exactly when no row of its table holds. -/
+/-- `spawn_commit` of the thread that the dispatch gives succeeds exactly when no row of its table
+holds. -/
 theorem spawnCommit_succeeds (hf : FirstCaps.Holds s.core.caps) (hs : s.Holds)
     (hr : s.core.CreatorRuns creator thread) :
     (∃ x, s.spawnCommit decode creator thread a now false = .ok x) ↔

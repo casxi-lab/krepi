@@ -20,10 +20,12 @@ What the steps of a commit (`SpawnLemmas.Steps`), with every initial capability 
 grants (`Ready`) and given by them (`Given`), make of the capability tables, read from the state
 before the commit:
 
+- the state between the installations and the grants: its entries (`Steps.entry_two`,
+  `Steps.vacant_two`), its live references (`Steps.live_two`) and the slots of the two new
+  handles (`Steps.handles`);
 - the two first capabilities in the table of the creator, without a sibling (`Steps.new_entries`);
 - every entry of another slot, but for the links that a copy changes (`Steps.other`), and the
   other slots of the child, which hold no capability (`Steps.child_unfilled`);
-- the live references (`Steps.live`);
 - the children of each entry of the creator, those of before and then its copies in the order of
   the grants (`Steps.children_at`), and of each live entry (`Steps.children`).
 
@@ -145,7 +147,7 @@ section One
 variable (h : Steps c c' creator a r k s1 s2 s3)
 include h
 
-/-- The tables after a commit are those after the grants. -/
+/-- The state of the capabilities component after a commit is that after the grants. -/
 theorem final : c'.state = s3 := by
   rw [h.state]; rfl
 
@@ -277,16 +279,6 @@ theorem new_entries : NewEntry c c' creator a.processSlot .process r.child ∧
   · rw [h.second.entry]; unfold placed; rw [second_view h]
 
 include hR
-
-/-- The live references after a commit: those before it, the two new ones of the creator and those
-of the copies of the child, at generation 1. -/
-theorem live (y : EntryRef) : c'.state.live y = true ↔ c.state.live y = true ∨
-    y = slotRef c creator a.processSlot ∨ y = slotRef c creator a.threadSlot ∨
-      ∃ g ∈ a.initial r.process r.threadHandle, y = refAt r.child g.slot.toNat 1 := by
-  rw [final h, hG.live, live_two h, List.mem_map, or_assoc, or_assoc]
-  refine or_congr_right (or_congr_right (or_congr_right (exists_congr fun g =>
-    and_congr_right fun hg => ?_)))
-  rw [copyRef_eq h (hR g hg), eq_comm]
 
 /-- The children of an entry that is live after the installations: those before the commit, and
 then its copies in the order of the grants. -/

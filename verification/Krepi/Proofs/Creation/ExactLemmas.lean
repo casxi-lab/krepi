@@ -41,8 +41,9 @@ open Krepi.Proofs.Creation.InstallEffectLemmas
 abbrev Exact (c : Composed) : Prop := SlotsExact c ∧ SlotLimits c ∧ OrdinaryOnly c
 
 /-- What a write of an occupation does to a process slot `x`, for tables of `m` entries: it keeps
-the owner, the capability slots and the control usages, or takes a slot without an owner for a
-process that uses no capability slot of its `m`. -/
+whether the slot has an owner, its capability slots and whether its record is `ordinaryOnly`; or
+it takes a slot without an owner for a process with an `ordinaryOnly` record and the limit of `m`
+capability slots, none of them used. -/
 def SlotStep (m : Nat) (x y : Slot) : Prop :=
   y.owner?.isSome = x.owner?.isSome ∧
       y.record.get .capabilitySlots = x.record.get .capabilitySlots ∧

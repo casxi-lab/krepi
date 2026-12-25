@@ -21,7 +21,8 @@ for a notification:
 - `Created`: what a success changes, field by field, on every state (`created`);
 - `createObject_run`: it succeeds from what the checks of its entry give;
 - `createObject_holds`: it keeps the four invariants of the layer, which do not say that the
-  object table is well-formed;
+  object table is well-formed, and so does each of the two steps of the layer
+  (`createEndpoint_step`, `createNotification_step`);
 - `createObject_projects`: it is one step `create` of the objects component.
 
 Mathlib is imported so that the gate counts the heartbeats of each theorem.
@@ -78,7 +79,8 @@ structure Created (c c' : Composed) (caller r : ObjectRef) (kind : SimpleKind) (
 variable {c c' : Composed} {caller r : ObjectRef} {kind : SimpleKind} {slot hd : UInt64}
   {cs x : Slot}
 
-/-- The fields of each item of the record of the caller. -/
+/-- The fields of each item of the record of the caller after a creation, when the object and the
+capability slot fit: one more in the ordinary usage of these two items, and nothing else. -/
 theorem charged_get {r : QuotaRecord} (h : r.check kind.item 1 = .ok ())
     (h' : (r.get .capabilitySlots).ordinary.toNat + 1 ≤ (r.get .capabilitySlots).limit.toNat)
     (i : Item) : ((charged r kind.item).get i).limit = (r.get i).limit ∧
@@ -260,8 +262,9 @@ theorem createObject_projects (hh : Holds c)
   rw [h2]
   exact create_of_occupy ho h1
 
-/-- **A creation succeeds from what its checks give**: the facts of the object, and a vacant slot
-of the table of the caller. The charge of the capability slot has no check of its own. -/
+/-- **A creation succeeds from what its checks give**, on a state that keeps the invariants: the
+facts of the object, and a vacant slot of the table of the caller. The charge of the capability
+slot has no check of its own, since the invariants give room for it. -/
 theorem createObject_run {i : UInt32} (hh : Holds c) (hF : ObjectFacts c.kernel caller kind cs x i)
     (ht : c.state.checkTarget caller slot.toNat = .ok ()) :
     ∃ c' hd, createObject c caller kind slot =

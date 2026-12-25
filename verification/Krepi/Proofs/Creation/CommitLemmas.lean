@@ -12,9 +12,10 @@ import Krepi.Proofs.Objects.SpawnLemmas
 # Creation: the invariants after `spawn_commit`
 
 A commit that succeeds, whoever makes the call, keeps the eight invariants of the state
-(`spawnCommit_holds`). They are read off the state after it (`CommitStateLemmas.after`): the capabilities that the cursors
-name (`names_kept`, `names_new`), the children (`children`), the cursors (`after_cursors`), the
-address spaces (`after_spaces`) and the thread pool that the ledger sees (`sameThreads`).
+(`spawnCommit_holds`). They are read off the state after it (`CommitStateLemmas.after`): the
+capabilities that the cursors name (`names_kept`, `names_new`), the children (`children`), the
+cursors (`after_cursors`), the address spaces (`after_spaces`) and the thread pool that the ledger
+sees (`sameThreads`).
 
 Mathlib is imported so that the gate counts the heartbeats of each theorem.
 -/
@@ -184,7 +185,8 @@ private theorem cursor_kept (hs : s.Holds) {i : Nat} (hi : i ≠ creator.slot.to
   simp only [Bool.and_eq_true] at old ⊢
   exact ⟨old.1, ⟨old.2.1.1, names_kept (kept h) old.2.1.2⟩, names_kept (kept h) old.2.2⟩
 
-/-- **The cursors after a commit are settled**, and the new thread is that of the new cursor. -/
+/-- **The cursors after a commit are settled**, and a thread without a context is
+that of a cursor. -/
 theorem after_cursors (hs : s.Holds) :
     (after s creator thread a now k caps new y).CursorSettled := by
   have hE := h.entered (now := now)

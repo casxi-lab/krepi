@@ -43,7 +43,7 @@ private theorem lowestFree_some {t : ObjectTable} {p : Pool} {lo hi : Nat} {s : 
   rw [← Option.isSome_iff_exists, ObjectTable.lowestFree, List.find?_isSome]
   exact ⟨lo, by simp [List.mem_range'_1]; omega, by simp [hs, hf]⟩
 
-/-- A control allocation of a pool whose slots are all free finds a slot. -/
+/-- A control allocation of a pool that has a slot and whose slots are all free finds a slot. -/
 theorem choose_control {t : ObjectTable} (ht : t.WellFormed) {p : Pool} (hc : 0 < t.capacity p)
     (hf : (t.pools.get p).slots.all (·.isFree) = true) :
     ∃ i, t.choose (t.number p) .control = .ok i := by
@@ -79,7 +79,8 @@ structure RootFacts (k : Kernel) (loaded pages : UInt64) (x y : Slot) (p q : UIn
   image : pages.toNat ≤ loaded.toNat
 
 /-- A kernel whose process slots and thread slots are all free and which has charged no child
-process to the kernel domain gives the facts of `occupyRoot`. -/
+process to the kernel domain gives the facts of `occupyRoot`, when the private pages are within the
+limit of loaded pages. -/
 theorem rootFacts_of {k : Kernel} (ht : k.table.WellFormed) {loaded pages : UInt64}
     (hp : k.table.pools.process.slots.all (·.isFree) = true)
     (hq : k.table.pools.thread.slots.all (·.isFree) = true)
@@ -309,7 +310,8 @@ private theorem boot_fill (h : RootFacts k loaded pages x y p q) (b : QuotaRecor
   · simp only [fill_rest]
     exact ⟨rfl, rfl, rfl⟩
 
-/-- `bootRoot` gives the state of `occupyRoot` with `caps` capability slots of the root charged. -/
+/-- `bootRoot` gives the state of `occupyRoot` with `caps` capability slots of the root charged,
+when its record has room for them. -/
 theorem bootRoot_of_occupy (h : occupyRoot k committed loaded pages = .ok (k', r, th))
     (hr : HasRoom k' r.slot.toNat caps) :
     k.bootRoot committed loaded pages caps false = .ok (fill k' r.slot.toNat caps) := by

@@ -11,7 +11,7 @@ import Krepi.Proofs.Creation.PlanLemmas
 The tables of `Krepi.SpecProperties.Creation.Errors`, matched row by row with the checks of
 the entries by the lemmas of `Krepi.Proofs.Creation.RowLemmas`.
 
-- For the entries without a write set, `spawn_begin`, `spawn_segment`, `spawn_grant`,
+- For the entries that change no layer below, `spawn_begin`, `spawn_segment`, `spawn_grant`,
   `spawn_abort` and `acknowledge`, the part of `ErrorsAsListed` of each
   (`spawnBegin_errors` to `acknowledge_errors`).
 - For the others the same of their checks alone, with what a success fixes for the write
@@ -32,14 +32,9 @@ open Krepi.Spec.BudgetLedger (amountsHeld amountsValid)
 open Krepi.Spec.Objects (ObjectRef SimpleKind)
 open Krepi.SpecProperties.Creation
 open Krepi.Proofs.Creation.RowLemmas
+open Krepi.Proofs.Creation.PlanLemmas (stagedBy_eq)
 
 variable {s : State} {c : Core} {caller : ObjectRef}
-
-/-- What the entries find staged is what the statements call staged. -/
-theorem stagedBy_eq (s : State) (p : ObjectRef) : (s.recordAt p).staging = stagedBy s p := by
-  unfold State.recordAt stagedBy Record.staging
-  rw [List.getD_eq_getElem?_getD]
-  rcases s.records[p.slot.toNat]? with _ | ⟨t, _ | k⟩ <;> rfl
 
 /-! ## The objects of a creation -/
 
@@ -54,7 +49,8 @@ structure ObjectChecked (c : Core) (caller : ObjectRef) (kind : SimpleKind) (slo
   quota : sl.record.check kind.item 1 = .ok ()
   choice : c.table.choose (c.table.number kind.pool) .ordinary = .ok i
 
-/-- The rows of a creation after the object state of its handles, for a live caller. -/
+/-- The rows of a creation after the object state of its handles, for a live caller and a slot
+number of its table. -/
 theorem checkObject_follows (hw : c.table.WellFormed) {sl : Objects.Slot}
     (hl : c.table.resolve caller .process = .ok sl) (kind : SimpleKind) {slot : UInt64}
     (hs : slot.toNat < c.caps.state.slots) :
@@ -253,8 +249,9 @@ theorem acknowledge_errors (hw : s.core.caps.kernel.WellFormed)
 /-! ## `spawn_commit` -/
 
 /-- What the checks of a commit give with the value `k`: the staged record, the class and the
-ceiling, the amounts, the lookups, the vacant slots, the live creator with room for the shares,
-the private pages, the choices of the two pools, the index of the ASID and the frames. -/
+ceiling, the amounts, the entry address, the lookups with the depth of each copy, the vacant slots,
+the live creator with room for the shares, the private pages, the choices of the two pools, the
+index of the ASID and the frames. -/
 structure CommitChecked (s : State) (decode : ClassDecoding) (creator thread : ObjectRef)
     (a : CommitArguments) (k : Checked) : Prop where
   staged : stagedBy s creator = some k.staged

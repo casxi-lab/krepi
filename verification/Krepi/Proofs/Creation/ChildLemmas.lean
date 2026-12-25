@@ -15,6 +15,8 @@ What a commit gives a new child, read from its result (`CommitStateLemmas.Commit
 - the initial capabilities are those that the staged record lists, in the same order
   (`initial_slots`), each a usable copy of an entry of the creator (`copied`), and no other slot of
   the child holds a capability (`slot_empty`);
+- every entry of another table, but the two new ones of the creator, is as before, except the links
+  that a copy changes (`entry_other`);
 - the children of an entry of the creator are those of before and then its copies
   (`children_copies`);
 - no older capability names the child, so that its right to create comes from the mask of its
@@ -132,8 +134,8 @@ theorem children_copies {r : EntryRef}
 
 /-! ## The right to create -/
 
-/-- No capability from before a commit names the child: the slot of the child was free, and a
-reference to an object of a free slot is older than the generation of the slot. -/
+/-- No capability to a process from before a commit names the child: the slot of the child was free,
+and a reference to an object of a free slot is older than the generation of the slot. -/
 theorem object_ne (hf : FirstCaps.Holds s.core.caps) {q j : Nat} {e : Entry}
     (he : s.core.caps.state.entry? q j = some e) (hfl : e.filled = true) (hk : e.kind = .process) :
     e.object ≠ new.child := by

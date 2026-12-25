@@ -21,7 +21,8 @@ import Krepi.Proofs.Objects.TableLemmas
 
 `boot_root` on the state of the component. Before it nothing is allocated for a process
 (`unbooted_of`). A success is the explicit state `after` (`bootRoot_ok`), and the call succeeds
-from what its checks give (`bootRoot_run`). Everything else is read off that state: the eight
+from what its checks give, when the private pages of the root are within their limit
+(`bootRoot_run`). Everything else is read off that state: the eight
 invariants (`bootRoot_holds`), the projections (`bootRoot_projects`,
 `bootRoot_projectsLedger`), and the parts on `boot_root` of the order of the errors
 (`bootRoot_errors`), of the charges (`bootRoot_charged`), of the write sets
@@ -49,8 +50,8 @@ variable {s s' : State} {caps : Composed} {committed now : UInt64} {plan : RootP
 
 /-! ## The state before the boot -/
 
-/-- A state whose root has not booted: nothing is allocated for a process, and every record, link,
-address space and dispatch is empty. -/
+/-- A state whose root has not booted: nothing is allocated for a process, every record is empty,
+and there is no process, no thread, no address space and no dispatch. -/
 structure Unbooted (s : State) : Prop where
   booted : s.core.caps.kernel.booted = false
   unused : s.core.unused = true
@@ -240,7 +241,8 @@ private theorem take_sameThreads {t t' : Objects.ObjectTable}
   rw [h.reads.2.2]
   exact h.write i z _
 
-/-- After the boot the object table has the thread pool of the ledger. -/
+/-- After the boot the object table has the thread pool of before with the slot of the thread of the
+root occupied, as the ledger has it. -/
 private theorem sameThreads (hB : Boot s caps committed plan x y p q) :
     LedgerLemmas.SameThreads caps.kernel.table
       (LedgerLemmas.occupied s.core.table q.toNat .kernel y) := by

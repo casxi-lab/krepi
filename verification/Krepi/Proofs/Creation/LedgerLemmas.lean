@@ -22,7 +22,8 @@ and the invariants give, the step succeeds with an explicit state. `charged` is 
 charge of a dispatch, which moves no holding (`Accounted`); `spawned` and `rooted`
 are the creation of a thread and the boot of the root, which occupy a free thread
 slot (`Occupies`) as the object table does (`SameThreads`); and the lemmas on
-`Ready` compose `Core.requeue` with the creation, for any dispatch.
+`Ready` compose `Core.requeue` with the creation, for any dispatch. `ready_of_holds`
+and `boots_of_holds` give the premises of both from the invariants of the component.
 
 Mathlib is imported so that the gate counts the heartbeats of each theorem.
 -/
@@ -32,7 +33,7 @@ Mathlib is imported so that the gate counts the heartbeats of each theorem.
 namespace Krepi.Proofs.Creation.LedgerLemmas
 
 open Krepi.Spec.BudgetLedger
-open Krepi.Spec.Objects (AllocClass Counts Kind ObjectRef ObjectTable Owner PerPool Pool Slot)
+open Krepi.Spec.Objects (Counts Kind ObjectRef ObjectTable Owner PerPool Pool Slot)
 open Krepi.Spec.Creation (Core Dispatch)
 open Krepi.SpecProperties.Creation (ledgerAfter)
 open Krepi.Proofs.BudgetLedger
@@ -45,7 +46,7 @@ structure SameThreads (t u : ObjectTable) : Prop where
   first : t.first = u.first
   pool : t.pools.thread = u.pools.thread
 
-/-- `SameThreads` is an equivalence. -/
+/-- `SameThreads` is symmetric and transitive. -/
 theorem SameThreads.symm {t u : ObjectTable} (h : SameThreads t u) : SameThreads u t :=
   ⟨h.1.symm, h.2.symm, h.3.symm⟩
 
@@ -97,15 +98,6 @@ abbrev occupied (t : ObjectTable) (i : Nat) (o : Owner) (sl : Slot) : ObjectTabl
     { t.counts .thread with
       free := (t.counts .thread).free - 1, allocated := (t.counts .thread).allocated + 1 }
 
-/-- The slot that `choose` gives in a pool of a well-formed table is a free slot of it. -/
-theorem choose_slot {t : ObjectTable} (ht : t.WellFormed) {q : Pool} {cls : AllocClass}
-    {i : UInt32} (h : t.choose (t.number q) cls = .ok i) :
-    ∃ sl, t.slot? q i.toNat = some sl ∧ sl.isFree = true := by
-  obtain ⟨p, j, s, hp, hs, hf, -, -, rfl⟩ := Objects.choose_ok h
-  rw [Objects.wf_poolOf?_number ht] at hp
-  cases hp
-  exact ⟨s, hs, hf⟩
-
 private theorem occupyThread_eq {t : ObjectTable} {i : UInt32} {sl : Slot} (o : Owner)
     (hsl : t.slot? .thread i.toNat = some sl) (hf : sl.isFree = true) :
     occupyThread t i o = .ok (occupied t i.toNat o sl, ⟨t.number .thread, i, sl.generation⟩) := by
@@ -117,7 +109,7 @@ private theorem occupyThread_eq {t : ObjectTable} {i : UInt32} {sl : Slot} (o : 
 /-- `r` is a live reference to a thread in the table of the ledger. -/
 abbrev Live (l : Composed) (r : ObjectRef) : Prop := l.state.resolve r = .ok r.slot.toNat
 
-/-- A thread of the object table is live for a ledger that has its thread pool. -/
+/-- A thread of a well-formed object table is live for a ledger that has its thread pool. -/
 theorem live_of_objectAt {c : Core} (ht : c.table.WellFormed)
     (hs : SameThreads c.ledger.state.table c.table) {r : ObjectRef}
     (h : c.objectAt .thread r.slot.toNat = some r) : Live c.ledger r := by
@@ -326,7 +318,7 @@ theorem spawned_occupies (hw : l.WellFormed) (hh : l.Holds)
   refine ⟨hk.1, hk.2, rfl, hr, fun _ => rfl, fun j hj => ?_⟩
   simp only [Composed.creatorAt, spawned, sameTable_getD_set, hj, false_and, ↓reduceIte]
 
-/-- The creation of a thread changes the records of the two threads. -/
+/-- The creation of a thread changes, beside the table, the records of the two threads alone. -/
 theorem spawned_sameOutside (o : Owner) (now : UInt64) :
     State.SameOutside [.slot thread.slot.toNat, .slot slot.toNat]
       { l.state with table := occupied l.state.table slot.toNat o sl }
@@ -383,8 +375,8 @@ theorem rooted_occupies (hw : l.WellFormed) (hh : l.Holds) :
   have hk := bootRoot_step_keeps hw hh (bootRoot_apply h now)
   exact ⟨hk.1, hk.2, rfl, rfl, fun _ => rfl, fun _ _ => rfl⟩
 
-/-- The boot of the root changes the record of its thread and the unallocated holdings with the
-root flag. -/
+/-- The boot of the root changes, beside the table, the record of its thread and the unallocated
+holdings with the root flag alone. -/
 theorem rooted_sameOutside : State.SameOutside [.slot slot.toNat, .unallocated]
     { l.state with table := occupied l.state.table slot.toNat .kernel sl }
     (rooted l slot sl now).state :=

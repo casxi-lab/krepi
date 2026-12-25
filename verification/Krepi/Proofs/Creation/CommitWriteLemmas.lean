@@ -114,7 +114,7 @@ theorem objects (h : Commit s decode creator thread a k caps new y) : ∃ cs x,
   · rw [hK, (fill_frame _ _ _).1, (fill_frame _ _ _).1, f1]; rfl
   · rw [hK, (fill_frame _ _ _).2, (fill_frame _ _ _).2, f2, ite_eq_right (by simp [h1, h2])]; rfl
 
-/-- The slot of the child has an address space. -/
+/-- The slot of the child is within the list of the address spaces. -/
 private theorem child_lt (h : Commit s decode creator thread a k caps new y) (hs : s.Holds) :
     new.child.slot.toNat < s.core.spaces.length := by
   have hE := h.entered (now := 0)
@@ -276,7 +276,7 @@ private theorem commitKeys_eq (h : Commit s decode creator thread a k caps new y
   rfl
 
 /-- The items `K` hold those of a commit for the child in process slot `p` and its thread in slot
-`t`. -/
+`t`, but for the tail of a queue and the VM head, which the state does not have. -/
 private structure Covers (s : State) (creator thread : ObjectRef) (k : Checked) (p t : Nat)
     (K : List Key) : Prop where
   own : .slot .process creator.slot.toNat ∈ K

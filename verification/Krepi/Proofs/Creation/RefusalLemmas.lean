@@ -7,8 +7,8 @@ import Mathlib.Util.CountHeartbeats
 # Creation: the injected fault
 
 No check and no step of the write phase of an entry gives the injected fault, on any state,
-and each entry reads its fault-injection point after all of them, so an armed point takes the
-place of a success alone (`refusals_change_nothing`).
+and each of the eight entries with a fault-injection point reads it after all of them, so an
+armed point takes the place of a success alone (`refusals_change_nothing`).
 
 Mathlib is imported so that the gate counts the heartbeats of each theorem.
 -/

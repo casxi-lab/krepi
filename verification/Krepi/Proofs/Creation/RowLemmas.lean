@@ -19,6 +19,9 @@ Lemmas that match the checks of an entry with the rows of its table
   Two lookups together (`Looks.both`) have the rows of each place one after the other.
 - One lemma for each check that the entries share, with what its success gives. A lookup of
   `create` whose process is the caller's shows that the caller is live (`live_of_create`).
+- The steps `Segment` and `Commit` of the loading component with their tables (`follows_result`,
+  `commitStep_follows`), and the checks of a commit that take their error from the second
+  (`raise_follows`).
 
 Mathlib is imported so that the gate counts the heartbeats of each theorem.
 -/
@@ -244,8 +247,8 @@ def lookupErrors : List CapabilityError :=
   [.invalidHandle, .noCapability, .staleHandle, .wrongType, .staleReference, .permissionDenied,
     .revocationPending, .transferPending]
 
-/-- What the resolution of a handle gives: one of these errors, or an entry of the kind of the
-checks, whose object is live. -/
+/-- What the resolution of a handle gives: one of `lookupErrors`, or an entry of the kind of the
+checks, if they name one, whose object is live when they ask for it (`Checks.object`). -/
 def Resolves (s : Capabilities.State) (ch : Checks) :
     Except CapabilityError (Nat × Capabilities.Entry) → Prop
   | .error y => y ∈ lookupErrors
@@ -278,7 +281,7 @@ theorem resolveHandle_resolves (s : Capabilities.State) (p : ObjectRef) (h : UIn
     exact resolves_guard (by decide) fun _ => resolves_guard (by decide) fun _ =>
       resolves_guard (by decide) fun _ => ⟨hk, fun h => absurd h ho⟩
 
-/-- What the lookup for an operation gives: one of these errors, or a live object of the kind of
+/-- What the lookup for an operation gives: one of `lookupErrors`, or a live object of the kind of
 the operation. -/
 theorem lookupFor_cases (s : Capabilities.State) (p : ObjectRef) (h : UInt64) (u : Use) :
     match s.lookupFor p h u with
@@ -368,7 +371,8 @@ theorem live_of_create {h : UInt64} {a : Found}
   rw [ha] at h
   subst ho; exact h
 
-/-- The slot of a live process is that of its record. -/
+/-- The slot number of a live process is below the capacity of the pool, and its slot is the one
+that its reference resolves to. -/
 theorem slot_of_live {sl : Objects.Slot} (h : c.table.resolve p .process = .ok sl) :
     p.slot.toNat < c.table.capacity .process ∧ c.table.slot? .process p.slot.toNat = some sl :=
   have h := LinkLemmas.objectAt_of_resolve h rfl
@@ -592,8 +596,9 @@ theorem commitStep_follows (plan : Option Loader.Plan) (n : UInt64) (l : Loader.
     rfl
   · simp [SpecProperties.Loader.commitTable, Error.ofCommit, hn, firstBroken_cons]
 
-/-- The check of the step whose row is the first of those left: `raise` gives its error exactly
-when the row holds, and otherwise the step follows the rows after it. -/
+/-- The check of the step whose row is the first of those left, when no row after it has its error:
+`raise` gives this error exactly when the row holds, and otherwise the step follows the rows after
+it. -/
 theorem raise_follows (h : Follows r ((b, e) :: rows) P) (he : ∀ x ∈ rows, x.2 ≠ e) :
     Follows (raise r e) [(b, e)] fun _ => b = false ∧ Follows r rows P := by
   cases b with

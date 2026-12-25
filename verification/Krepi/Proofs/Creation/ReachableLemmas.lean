@@ -12,9 +12,9 @@ import Krepi.Proofs.Creation.StagingLemmas
 /-!
 # Creation: the invariants of the reachable states
 
-`firstCaps_holds` is that of the layer of the first capabilities: its four transactions and every
-other transition keep the invariants of the layer. `reachable_holds` is that of the component. Each
-of the nine entries keeps the eight invariants, and its projection to the layer is one step of a
+`firstCaps_holds` gives those of the layer of the first capabilities: its four transactions and
+every other transition keep them. `reachable_holds` gives those of the component. Each of the nine
+entries keeps the eight invariants (`step_holds`), and its projection to the layer is one step of a
 transaction, or none (`layer_step`), so a reachable state of the component has a reachable one of
 the layer, whose invariants the entries need.
 

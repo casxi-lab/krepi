@@ -27,6 +27,10 @@ the copies of the initial capabilities share with it:
 - `Charged` and `Fits`: the ordinary charge of a number of capability slots to
   the record of one process slot, how such charges add up, and when they
   succeed;
+- the fields of an entry, its view and the check of a target without the three links
+  that a new child changes (`unlinked_eq`, `view_unlinked`, `checkTarget_unlinked`),
+  the slots that can take a capability (`target_lt`, `target_new`), and the checks of
+  a resolution as conditions on the entry (`resolve_iff`);
 - `Grown`: a state after some fills of empty slots and changes of the three
   links that a new child changes; every handle that resolved before resolves
   after it to the same slot (`Grown.resolve`);
@@ -98,7 +102,8 @@ private theorem set_set (r : QuotaRecord) (a b : Krepi.Spec.Objects.ItemQuota) :
 private theorem set_get (r : QuotaRecord) :
     r.set .capabilitySlots (r.get .capabilitySlots) = r := rfl
 
-/-- No charge is the charge of 0 capability slots. -/
+/-- A state is its own state after the charge of 0 capability slots, when the usage
+of the process slot is within its limit. -/
 theorem Charged.refl {s : State} {p : Nat} (h : Fits s p 0) : Charged s s p 0 := by
   obtain ⟨sl, r, hs, hr⟩ := h.charge
   refine ⟨sl, r, hs, hr, ?_⟩
@@ -163,7 +168,8 @@ theorem unlinked_eq {e e' : Entry} (h : unlinked e' = unlinked e) :
 theorem unlinked_filled {e e' : Entry} (h : unlinked e' = unlinked e) : e'.filled = e.filled := by
   unfold Entry.filled; rw [(unlinked_eq h).1]
 
-/-- The view of a slot by a process, from the entry of the slot. -/
+/-- Entries of a slot that are equal without these links give a process views of the
+slot that are equal without them. -/
 theorem view_unlinked {s s' : State} {proc : ObjectRef} {i : Nat}
     (h : (s'.entry? proc.slot.toNat i).map unlinked = (s.entry? proc.slot.toNat i).map unlinked) :
     unlinked (s'.view proc i) = unlinked (s.view proc i) := by
@@ -483,8 +489,8 @@ theorem install_eq {sl : Slot} {q : QuotaRecord} (hw : s.WellFormed)
   rw [hp]; rfl
 
 /-- `install` with the record 0 into a vacant slot of a live process succeeds
-when its object resolves, its rights are those of the kind and one capability
-slot fits the limit of the process. -/
+when its object resolves, its rights are not 0 and among those of the kind, and
+one capability slot fits the limit of the process. -/
 theorem install_run (hw : s.WellFormed) (hh : s.Holds) (ha : s.alive proc)
     (ht : s.checkTarget proc slot.toNat = .ok ())
     (hr : ∃ x, s.objects.resolve r (objectKind k) = .ok x) (h0 : rights ≠ 0)

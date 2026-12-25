@@ -197,7 +197,8 @@ theorem bootRoot_ok (hh : Holds c) {r th : ObjectRef}
   obtain ⟨g₁, g₂, g₃, g₄, g₅, g₆⟩ := installs h ha e₁ e₂
   exact ⟨x, y, p, q, ⟨hF, g₁, g₂, g₃, g₄, g₅, so_trans (occupied_outside hF) g₆⟩, rfl, rfl⟩
 
-/-- `FirstCaps.bootRoot` succeeds from the facts of the occupation, for tables of two slots. -/
+/-- `FirstCaps.bootRoot` succeeds from the facts of the occupation, for tables of at least two
+slots. -/
 theorem bootRoot_run (hh : Holds c) (hs : 2 ≤ c.state.slots)
     (hF : RootFacts c.kernel loaded pages x y p q) :
     ∃ c', bootRoot c committed loaded pages =
@@ -268,14 +269,16 @@ theorem slot? (h : Booted c c' committed loaded pages x y p q) (u : Pool) (j : N
   rw [h.kernel, fill_slot?, root_slot? h.facts]
   split <;> rfl
 
-/-- The object table after the boot is that of the occupation with another record of the root. -/
+/-- The object table after the boot is that of the occupation with process slot `p` written once
+more. -/
 theorem table (h : Booted c c' committed loaded pages x y p q) : ∃ z, c'.kernel.table =
     (rooted c.kernel committed loaded pages x y p q).table.setSlot .process p.toNat z :=
   ⟨_, by rw [h.kernel, fill_table ((root_slot? (committed := committed) h.facts
     (rootRecord c.kernel.table committed loaded pages) .process p.toNat).trans
       (ite_eq_left ⟨rfl, rfl⟩))]⟩
 
-/-- The other fields of the kernel state after the boot. -/
+/-- The capacities, the first pool number and the record of the kernel domain after the boot, and
+that the root is booted. -/
 theorem frame (h : Booted c c' committed loaded pages x y p q) :
     c'.kernel.table.caps = c.kernel.table.caps ∧ c'.kernel.table.first = c.kernel.table.first ∧
       c'.kernel.table.kernel = kernelRecord c.kernel.table.kernel ∧ c'.kernel.booted = true := by

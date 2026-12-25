@@ -134,7 +134,8 @@ private theorem objectAt_of_allFree {c : Core} {q : Pool}
   · exact owner?_none_of_isFree
       (List.all_eq_true.1 h s (List.mem_of_getElem? (slot?_eq_some_iff.1 hs).2))
 
-/-- Before the boot of the root no slot holds a process or a thread. -/
+/-- When nothing is allocated for a process (`Core.unused`), no slot holds a process or a
+thread. -/
 theorem objectAt_of_unused {c : Core} (h : c.unused = true) (i : Nat) :
     c.objectAt .process i = none ∧ c.objectAt .thread i = none := by
   simp only [Core.unused, Bool.and_eq_true] at h
@@ -149,8 +150,8 @@ structure SameObjects (c c' : Core) : Prop where
   thread : ∀ i, c'.objectAt .thread i = c.objectAt .thread i ∧
     c'.ownerAt .thread i = c.ownerAt .thread i
 
-/-- A step that keeps the owner and the generation of every process slot and thread slot
-keeps the processes and the threads. -/
+/-- A step that keeps the capacities, the first pool number, and the owner and the generation
+of every process slot and thread slot keeps the processes and the threads. -/
 theorem SameObjects.of_slots {c c' : Core} (hc : c'.table.caps = c.table.caps)
     (hf : c'.table.first = c.table.first)
     (h : ∀ q, q = .process ∨ q = .thread → ∀ i,
@@ -172,8 +173,9 @@ structure Placed (c c' : Core) (q : Pool) (r : ObjectRef) (o : Owner) : Prop whe
   kept : ∀ i, i ≠ r.slot.toNat →
     c'.objectAt q i = c.objectAt q i ∧ c'.ownerAt q i = c.ownerAt q i
 
-/-- The occupation of a slot without an owner, at its generation, by a step that keeps the
-owner and the generation of every other slot of the pool. -/
+/-- The occupation of a slot without an owner, by a step that keeps the first pool number, and
+the owner and the generation of every other slot of the pool. The new object has the generation
+that the slot has after the step. -/
 theorem Placed.of_slots {c c' : Core} {q : Pool} {i : Nat} {s s' : Slot} {o : Owner}
     (hf : c'.table.first = c.table.first) (hs : c.table.slot? q i = some s)
     (hs' : c'.table.slot? q i = some s') (ho : s.owner? = none) (ho' : s'.owner? = some o)
@@ -200,8 +202,9 @@ theorem Placed.live {c c' : Core} {q : Pool} {r x : ObjectRef} {o : Owner} {i : 
     (h.kept i hi).2⟩
 
 /-- `c'` has the process `p` with its thread `t`, both owned by `o`, in two slots that were
-free in `c`, with the fields that `Core.start` writes; every other process slot and thread
-slot keeps its object and its owner. The links are not compared. -/
+free in `c`: `p` is alive and has an address space, and `t` is ready and names `p`. Every other
+process slot and thread slot keeps its object, its owner and these fields, and the contexts
+are those of `c`. The links and the ASIDs are not compared. -/
 structure Entered (c c' : Core) (p t : ObjectRef) (o : Owner) : Prop where
   capacity : ∀ q, c'.table.capacity q = c.table.capacity q
   process : Placed c c' .process p o
@@ -308,8 +311,8 @@ private theorem linked_iff_of_live {c : Core} {i : Nat} {p : ObjectRef}
     · rfl
     · simpa using h5 j hl
 
-/-- The links of a slot without a process match when it has none, is not alive and has no
-address space. -/
+/-- The links of a slot without a process match exactly when it has none, is not alive and has
+no address space. -/
 theorem linked_iff_of_free {c : Core} {i : Nat} (hi : c.objectAt .process i = none) :
     c.linked i = true ↔ c.linksAt i = .none ∧ c.alive.getD i false = false ∧
       c.spaces.getD i none = none := by

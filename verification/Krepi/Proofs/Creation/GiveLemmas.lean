@@ -39,6 +39,8 @@ of the child and its commit, and a list of them.
   different slots and a charge that fits, succeeds with that effect; the same
   source may be granted twice, and one source may descend from another.
 - `give_ok` and `gives_keeps`: what a success gives without these premises.
+- `Given.copied`: the entry in the slot of each grant after the list, a usable copy
+  of its source.
 
 Mathlib is imported so that the gate counts the heartbeats of each theorem.
 -/
@@ -425,7 +427,8 @@ section Gives
 
 variable {s s' t : State} {creator child : ObjectRef} {g : Grant} {gs : List Grant}
 
-/-- No grant changes nothing. -/
+/-- The empty list of grants changes nothing, when the usage of the child is within
+its limit. -/
 private theorem given_nil (hw : s.WellFormed) (hh : s.Holds) (hf : Fits s child.slot.toNat 0) :
     Given s s creator child [] :=
   ⟨hw, hh, .refl hf, fun _ _ _ => rfl, fun _ => by simp, fun _ => by simp, .refl s, nofun,
@@ -577,9 +580,9 @@ theorem give_ok (hw : s.WellFormed) (hh : s.Holds) (ha : s.alive child)
   rw [h0] at h2; cases h2
   exact ⟨hg, hf, h3⟩
 
-/-- A list of grants that succeeds keeps the invariants, fills as many entries
-of the table of the child and charges as many capability slots. The usage of
-the child was within its limit. -/
+/-- A list of grants that succeeds, for a child whose usage is within its limit,
+keeps the invariants, fills as many entries of the table of the child and charges
+as many capability slots, and the state after it is grown (`Grown`). -/
 theorem gives_keeps (hw : s.WellFormed) (hh : s.Holds) (ha : s.alive child)
     (hf : Fits s child.slot.toNat 0)
     (h : gs.foldlM (fun s g => give s creator child g) s = .ok s') :

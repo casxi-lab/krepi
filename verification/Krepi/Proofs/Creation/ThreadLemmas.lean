@@ -27,7 +27,7 @@ open Krepi.Spec.Objects (ObjectRef Owner)
 
 /-! ## Threads and their processes -/
 
-/-- Every thread slot is paired, and each has its process: the first part of
+/-- Every thread slot is paired, and `processOf` has one element for each: the first part of
 `State.ThreadsPaired` with the number of the slots that `State.WellFormed` gives. -/
 def Paired (c : Core) : Prop :=
   c.processOf.length = c.table.capacity .thread ∧
@@ -58,7 +58,7 @@ namespace Paired
 variable {c : Core} {i j : Nat} {p : ObjectRef}
 
 /-- A thread slot that names a process holds a thread, and the process is live, with the
-owner of the thread, and names no other slot. -/
+owner of the thread, and `threadOf` gives this slot for it. -/
 theorem of_processOf (h : Paired c) (hp : c.processOf.getD i none = some p) :
     (∃ u, c.objectAt .thread i = some u) ∧ c.objectAt .process p.slot.toNat = some p ∧
       c.ownerAt .process p.slot.toNat = c.ownerAt .thread i ∧ c.threadOf p = some i := by
@@ -110,9 +110,9 @@ private theorem dispatch_all {d d' : Option Dispatch} {f g : Nat → Option Obje
   rw [hd.1, hd.2]
   exact ⟨hfg _ h.1, hfg _ h.2⟩
 
-/-- A step that keeps the processes and the threads, their pairs, the ready threads, the
-contexts of the slots without a thread, and the thread and the owner of the dispatch keeps
-the threads paired. -/
+/-- A step that keeps the processes and the threads, the number of the links, the pairs, the
+ready threads, the contexts of the slots without a thread, and the thread and the owner of the
+dispatch keeps the threads paired. -/
 theorem threadsPaired_of_same {s s' : State} (h : SameObjects s.core s'.core)
     (hl : s'.core.links.length = s.core.links.length)
     (hp : s'.core.processOf = s.core.processOf) (hr : s'.core.ready = s.core.ready)
@@ -205,8 +205,9 @@ theorem entered (hc : Paired c) (h : Entered c c' p t o) : Paired c' := by
 
 end Paired
 
-/-- **`State.ThreadsPaired` after a new process**, by a step that keeps the thread and the
-owner of the dispatch. -/
+/-- **`State.ThreadsPaired` after a new process**, when `processOf` has one element for each
+thread slot, by a step that keeps the number of the links, and the thread and the owner of the
+dispatch. -/
 theorem threadsPaired_of_entered {s s' : State} {p t : ObjectRef} {o : Owner}
     (h : Entered s.core s'.core p t o)
     (hw : s.core.processOf.length = s.core.table.capacity .thread)

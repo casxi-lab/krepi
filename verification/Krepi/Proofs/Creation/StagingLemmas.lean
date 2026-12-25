@@ -23,8 +23,8 @@ them:
   items that `acknowledge` writes;
 - `spawnBegin_holds`, `spawnSegment_holds`, `spawnGrant_holds`, `spawnAbort_holds` and
   `acknowledge_holds`: each entry keeps the eight invariants;
-- `others_project` and `others_projectLedger`: the entries that are no step of the two layers
-  below.
+- `layers_same`: these entries keep the two layers below and the dispatch; `others_project` and
+  `others_projectLedger`: the entries that are no step of these layers.
 
 Mathlib is imported so that the gate counts the heartbeats of each theorem.
 -/
@@ -40,6 +40,7 @@ open Krepi.Spec.Objects (ObjectRef)
 open Krepi.SpecProperties.Creation
 open Krepi.Proofs.Creation.LinkLemmas Krepi.Proofs.Creation.ThreadLemmas
 open Krepi.Proofs.Objects (except_bind_ok except_pure_ok)
+open Krepi.Proofs.Creation.PlanLemmas (stagedBy_eq)
 
 /-- What the invariants say of a staged creation: its shape, its different slots and its plan. -/
 def Fits (s : State) (t : Staged) : Prop :=
@@ -53,12 +54,6 @@ def written (s : State) (p : ObjectRef) (r : Record) (X : List (Option Context))
 variable {s s' : State} {p : ObjectRef}
 
 /-! ## The record of a process -/
-
-/-- What the staging operations find in a record is what it stages in the statements. -/
-theorem stagedBy_eq (s : State) (p : ObjectRef) : (s.recordAt p).staging = stagedBy s p := by
-  unfold State.recordAt stagedBy Record.staging
-  rw [List.getD_eq_getElem?_getD]
-  rcases s.records[p.slot.toNat]? with _ | ⟨t, _ | k⟩ <;> rfl
 
 /-- The slot of a live process has a record. -/
 theorem slot_lt (h : s.Holds) (hp : (s.core.objectAt .process p.slot.toNat).isSome = true) :
@@ -419,8 +414,9 @@ theorem spawnSegment_ok {g : Loader.Segment} (e : s.spawnSegment p g false = .ok
     obtain ⟨rfl, -⟩ := Proofs.Loader.segment_ok (validate_segment hq)
     exact ⟨t, rfl, rfl, hq⟩
 
-/-- A success of `spawn_grant`: the staged creation gains the grant, with a well-formed mask of
-rights and a slot of the table that is neither fixed nor that of another grant. -/
+/-- A success of `spawn_grant`: the staged creation, which had fewer than `SPAWN_GRANTS` grants,
+gains the grant, with a well-formed mask of rights and a slot of the table that is neither fixed
+nor that of another grant. -/
 theorem spawnGrant_ok {source rights slot : UInt64}
     (e : s.spawnGrant p source rights slot false = .ok s') :
     ∃ t ∈ stagedBy s p,

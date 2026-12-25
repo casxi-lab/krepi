@@ -100,7 +100,8 @@ theorem take_setSlot_self (t : ObjectTable) (p : Pool) (i : Nat) (y z : Slot) :
   unfold take
   rw [← setSlot_setCounts_comm, setSlot_setSlot]
 
-/-- A free slot taken for an owner keeps the table well-formed. -/
+/-- A free slot taken for an owner keeps the table well-formed. The pool is not that of the device
+directory, and only a process slot takes a new record. -/
 theorem take_wellFormed {t : ObjectTable} (ht : t.WellFormed) {p : Pool} {i : Nat} {x : Slot}
     (hp : p ≠ .deviceDirectory) (hx : t.slot? p i = some x) (hf : x.isFree = true) (o : Owner)
     {r : QuotaRecord} (hr : p ≠ .process → r = x.record) :
@@ -132,19 +133,15 @@ theorem choose_poolOf? {t : ObjectTable} {p : Pool} {cls : AllocClass} {i : UInt
   have := hl p
   rw [hq, ho q p (by omega)]
 
-/-- The number of a pool that `poolOf?` finds is exact. -/
-theorem number_toNat {t : ObjectTable} {p : Pool} (h : t.poolOf? (t.number p) = some p) :
-    t.numberNat p = (t.number p).toNat := by
-  simpa using List.find?_some h
-
 /-- The reference to an allocated slot at its generation resolves. -/
 theorem resolve_slot {t : ObjectTable} {kd : Kind} {p : Pool} (ht : t.poolOf? (t.number p) = some p)
     {i : UInt32} {y : Slot} (hp : kd.pool? = some p) (hy : t.slot? p i.toNat = some y)
     (ho : y.owner?.isSome = true) : t.resolve ⟨t.number p, i, y.generation⟩ kd = .ok y := by
   have hl : y.liveAt y.generation = true := (liveAt_iff _ _).2 ⟨ho, rfl⟩
-  simp [ObjectTable.resolve, hp, number_toNat ht, hy, hl]
+  simp [ObjectTable.resolve, hp, poolOf?_eq_some_iff.1 ht, hy, hl]
 
-/-- A live process stays live in a table that keeps the state and the generation of its slot. -/
+/-- A live process stays live in a table with the same first pool number that keeps the state and
+the generation of its slot. -/
 theorem resolve_kept {t t' : ObjectTable} {r : ObjectRef} {cs y : Slot}
     (h : t.resolve r .process = .ok cs) (hf : t'.first = t.first)
     (hy : t'.slot? .process r.slot.toNat = some y) (hs : y.state = cs.state)
@@ -158,7 +155,7 @@ theorem resolve_kept {t t' : ObjectTable} {r : ObjectRef} {cs y : Slot}
     simpa [ObjectTable.numberNat, hf] using hn
   simp [ObjectTable.resolve, Kind.pool?, hn', hy, hl']
 
-/-- The slot of a live process: its place, its owner and its reference. -/
+/-- The slot of a live process is the one that its reference names, and it has an owner. -/
 theorem resolve_slot? {t : ObjectTable} {r : ObjectRef} {cs : Slot}
     (h : t.resolve r .process = .ok cs) :
     t.slot? .process r.slot.toNat = some cs ∧ cs.owner?.isSome = true := by
@@ -498,18 +495,14 @@ theorem after_fill {c : Composed} {s s' : Krepi.Spec.Capabilities.State} {p : Na
 
 /-! ## The composed layer of the capabilities component -/
 
-/-- The table `t'` after an occupation of slots of `t`: a slot is kept, or it holds an allocated
-slot at its generation, which was free or has a new record of the same capability slots. -/
+/-- The table `t'` after an occupation of slots of `t`: the capacities and the first pool number are
+the same, and a slot is kept, or it holds an allocated slot at its generation, which was free or
+keeps its state with a new record of the same capability slots. -/
 def Occupies (t t' : ObjectTable) : Prop :=
   t'.caps = t.caps ∧ t'.first = t.first ∧ ∀ q i, t'.slot? q i = t.slot? q i ∨
     ∃ x y, t.slot? q i = some x ∧ t'.slot? q i = some y ∧ y.owner?.isSome = true ∧
       y.generation = x.generation ∧ (x.isFree = true ∨
         y.state = x.state ∧ y.record.get .capabilitySlots = x.record.get .capabilitySlots)
-
-/-- An occupation keeps the capacities. -/
-theorem Occupies.capacity {t t' : ObjectTable} (h : Occupies t t') (q : Pool) :
-    t'.capacity q = t.capacity q := by
-  unfold ObjectTable.capacity; rw [h.1]
 
 /-- An occupation keeps the pool numbers. -/
 theorem Occupies.number {t t' : ObjectTable} (h : Occupies t t') (q : Pool) :
@@ -586,9 +579,9 @@ theorem filledIn_of_free {c : Composed} (hh : c.Holds) {p : Nat} {x : Slot}
   have := ((liveAt_iff _ _).1 (hl hfl)).1
   rw [owner?_none_of_isFree hf] at this; cases this
 
-/-- An occupation keeps the composed layer of the capabilities component well-formed and its
-invariants: the counts of the occupied slots are 0 already, since no entry names an object of a
-free slot. -/
+/-- An occupation that keeps the abstract counts of the capability slots keeps the composed layer of
+the capabilities component well-formed and its invariants: the counts of the occupied slots are 0
+already, since no entry names an object of a free slot. -/
 theorem occupies_keeps {c : Composed} {k' : Kernel} (hw : c.WellFormed) (hh : c.Holds)
     (ho : Occupies c.kernel.table k'.table) (hl : k'.held.length = c.kernel.held.length)
     (hc : ∀ p, (k'.heldAt p).capabilitySlots = (c.kernel.heldAt p).capabilitySlots) :

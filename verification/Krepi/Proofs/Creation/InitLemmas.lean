@@ -16,8 +16,8 @@ import Mathlib.Util.CountHeartbeats
 
 The states that the entries of the boot build hold the four invariants of the layer of the
 first capabilities (`init_firstCapsHold`, `init_slotsExact`, `init_slotLimits`,
-`init_ordinaryOnly`) and the eight of the component (`initial_holds`): every slot of a process or of a thread is free, and every record,
-link, ASID and context is as `State.init` writes it.
+`init_ordinaryOnly`) and the eight of the component (`initial_holds`): every slot of a process
+or of a thread is free, and every record, link, ASID and context is as `State.init` writes it.
 
 Mathlib is imported so that the gate counts the heartbeats of each theorem.
 -/
@@ -57,7 +57,8 @@ theorem init_firstCapsHold (ht : ObjectTable.new caps first st = .ok t)
     FirstCaps.FirstCapsHold (Composed.init t tables) :=
   ⟨composedInit_wellFormed ht hs, composedInit_holds ht hs⟩
 
-/-- No capability slot is charged at the start, and no entry is filled. -/
+/-- At the start the usage of capability slots of each process slot is exact: no slot is charged,
+and no entry is filled. -/
 theorem init_slotsExact (ht : ObjectTable.new caps first st = .ok t)
     (hs : Capabilities.Tables.new caps n = .ok tables) :
     FirstCaps.SlotsExact (Composed.init t tables) := by
@@ -68,7 +69,8 @@ theorem init_slotsExact (ht : ObjectTable.new caps first st = .ok t)
   simp only [h0]
   rfl
 
-/-- At the start no process has a limit of capability slots. -/
+/-- At the start the limit of capability slots of each process is the size of its table, since
+there is no process. -/
 theorem init_slotLimits (ht : ObjectTable.new caps first st = .ok t)
     (hs : Capabilities.Tables.new caps n = .ok tables) :
     FirstCaps.SlotLimits (Composed.init t tables) := by
@@ -76,7 +78,8 @@ theorem init_slotLimits (ht : ObjectTable.new caps first st = .ok t)
   rw [FirstCaps.slotLimitAt, process_fresh ht hs hp]
   rfl
 
-/-- At the start nothing is charged to a control usage. -/
+/-- At the start nothing is charged to the control usage of endpoints, of notifications or of
+capability slots. -/
 theorem init_ordinaryOnly (ht : ObjectTable.new caps first st = .ok t)
     (tables : List (List Entry)) : FirstCaps.OrdinaryOnly (Composed.init t tables) := by
   refine ⟨?_, fun sl hsl ho => ?_⟩

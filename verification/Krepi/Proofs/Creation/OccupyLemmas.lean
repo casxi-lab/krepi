@@ -16,11 +16,14 @@ checks of an entry fix (`ObjectFacts`, `PairFacts`) each call gives an explicit
 state (`occupyObject_eq`, `occupyPair_eq`), and a call that succeeds gives those
 facts and that state (`occupyObject_ok`, `occupyPair_ok`). For these states:
 
-- the slots, the counts and the record of the kernel domain (`object_slot?`,
-  `pair_slot?`, `pair_frame`), the capacities and pool numbers (`object_occupies`,
-  `pair_occupies`), and the live references (`object_live`, `pair_live`);
+- the slots (`object_slot?`, `pair_slot?`), the capacities and pool numbers
+  (`object_occupies`, `pair_occupies`), the live references (`object_live`,
+  `pair_live`), and with a pair the counts and the record of the kernel domain
+  (`pair_frame`);
 - the composed layer of the capabilities component keeps its structure and its
   invariants with a pair (`occupyPair_keeps`);
+- the record of the creator after a pair (`creatorRecord`), and the check of a share
+  as an inequality (`checkShare_iff`);
 - the steps `create` and `spawn` of the objects component give the same state with
   the capability slots charged (`create_of_occupy`, `spawn_of_occupy`).
 
@@ -163,7 +166,7 @@ theorem object_live (h : ObjectFacts k caller kind cs x i) :
       (by cases kind <;> rfl) (by rw [object_slot? h, ite_eq_left ⟨rfl, rfl⟩]) rfl
 
 /-- `create` in the ordinary class gives the state of `occupyObject` with one capability slot of
-the caller charged. -/
+the caller charged, when the record of the caller has room for it. -/
 theorem create_of_occupy (h : occupyObject k caller kind = .ok (k', r))
     (hr : HasRoom k' caller.slot.toNat 1) :
     k.create caller kind .ordinary false = .ok (fill k' caller.slot.toNat 1) := by
@@ -198,7 +201,7 @@ end Object
 
 /-! ## The records of a commit -/
 
-/-- The record of a creator after a commit: the five limits lowered by the shares and one more
+/-- The record of a creator after `occupyPair`: the five limits lowered by the shares and one more
 child process. -/
 def creatorRecord (r : QuotaRecord) (s : Limits) : QuotaRecord :=
   ⟨{ childProcesses :=
@@ -623,7 +626,7 @@ private theorem spawn_held (l : List Held) {c p : Nat} (hcp : c ≠ p) (m n : Na
   rw [heldSet_comm l _ _ (Ne.symm hcp), heldSet_same, heldSet_same]; rfl
 
 /-- `spawn` gives the state of `occupyPair` with two capability slots of the creator and `caps`
-of the child charged. -/
+of the child charged, when their records have room for them. -/
 theorem spawn_of_occupy (h : occupyPair k creator shares pages = .ok (k', r, th))
     (hc : HasRoom k' creator.slot.toNat 2) (hg : HasRoom k' r.slot.toNat caps) :
     k.spawn creator shares pages caps false =
