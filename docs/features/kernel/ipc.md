@@ -424,9 +424,13 @@ free slot 4 blocks.
 - **Proofs.** No theorem covers the code. The planned target `ipc` of
   `verification/targets.json` names the nine entries as its roots: the pinned
   tools translate them, and Lean accepts the definitions without a warning.
-  The specification of the component and its statements are proved; the
-  refinement of the entries is not stated yet. The qualification crate has a
-  case for each code shape that the module uses
+  The specification of the component and its statements are proved, and the
+  refinement of the nine entries is stated in planned statements, whose proof
+  is an open obligation of the module. They take what the entries need of the
+  waits and of the scheduler as
+  [assumptions](../../domains/ipc-waits/ipc/proof.md#assumptions), which no
+  theorem proves. The qualification crate has a case for each code shape that
+  the module uses
   ([code shapes](../../domains/ipc-waits/ipc/proof.md#code-shapes)).
 - **QEMU.** The case `budget-schedule` of `cargo xtask qemu-boot` makes one
   call through the test composition, after its periods of scheduling: the

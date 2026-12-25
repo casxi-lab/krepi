@@ -227,17 +227,24 @@ its target over the generated types of this one:
 | `context::Context::set_return_registers` | The formal target `context` | `Krepi.Statements.Context.ContextSetReturnRegisters` |
 | `capabilities::Tables::lookup` | The formal target `capabilities` | `Krepi.Statements.Capabilities.TablesLookup` |
 
-In the other direction this target is to provide the premises of the targets
-that call its functions. The planned target [`ipc`](../ipc/proof.md) reaches
-`begin`, `deliver`, `complete` and `source_ready` and takes as a premise
-that each acts on the projection of the wait records as the function of its
-local abstraction does: the refinement theorems of these four functions with
-the statements `BeginAligned`, `DeliverAligned`, `CompleteAligned` and
-`SourceReadyAligned` give it for the records. For the results, which the
-function of that abstraction writes always, the refinement theorem of
-`Completion::write` gives it, and only where `validate` accepts the saved
-context. The entries of the dispatch and lifecycle components that compose
-this page are to rely on the refinement of all of them.
+In the other direction this target is to provide what the targets that call
+its functions assume of them. The planned target [`ipc`](../ipc/proof.md)
+reaches `begin`, `deliver`, `complete`, `source_ready` and
+`Completion::write`, and its refinement statements take one
+[assumption](../ipc/proof.md#assumptions) on each, in this order
+`WaitsBegin`, `WaitsDeliver`, `WaitsComplete`, `WaitsSourceReady` and
+`CompletionWriteReturns` of `Krepi.Statements.Ipc`. Each is a proposition
+about the generated definition of its function in that target, with the
+conditions under which it holds stated in it. The first four say what the
+function does to the wait records, to the copies and to the buffer, and the
+last only that the function returns when the bounds of the EL0 window are
+well-formed, not what it writes. No theorem proves any of the five: this
+target is to prove the same propositions about its own generated
+definitions. The statements `BeginAligned`, `DeliverAligned`,
+`CompleteAligned` and `SourceReadyAligned` relate the two specifications and
+not the code, so they give none of them. The entries of the dispatch and
+lifecycle components that compose this page are to rely on the refinement of
+all these functions.
 
 **External items.** With the code shapes below the target reaches no
 external item without a model, so its `unconstrained` is to be empty. Of the
@@ -345,9 +352,7 @@ composition, by release 0.2 ([dependencies](specification.md#dependencies)).
 The proof path of the `ipc` component lists `begin`, `deliver`, `complete`,
 `source_ready` and `Completion::write` among its own
 [unclosed dependencies](../ipc/proof.md#unclosed-dependencies) until this
-target proves them; for the first four, the
-[alignment statements](specification.md#alignment-statements) are the part
-of that premise that a specification can state.
+target proves the [assumptions](../ipc/proof.md#assumptions) on them.
 
 ## Mutants
 
