@@ -402,9 +402,9 @@ fn a_signal_reports_its_position_to_a_wait_set() {
     });
 }
 
-/// A pair gets one notification. A refusal of the write set discards the
-/// notification with the capability of the server, so the next pair finds its
-/// slot free.
+/// A pair gets one notification. A refusal discards the whole write set, also the
+/// capability of the server when that of the client is refused after it, so the
+/// next pair finds every slot free.
 #[test]
 fn a_refused_notification_leaves_no_capability() {
     let cpu = &mut boot(5);
@@ -414,8 +414,13 @@ fn a_refused_notification_leaves_no_capability() {
         pairs.map(|(server, client)| create(cpu, server, client, BADGE).expect("a pair"));
     let taken = RigError::Capability(CapabilityError::SlotOccupied);
     create_notification(cpu, &one).expect("a notification");
-    for _ in 0..2 {
-        refused(cpu, taken, |cpu| create_notification(cpu, &one));
+    // The table of the server has room, and that of the client has none.
+    let mixed = Pair {
+        client: one.client,
+        ..two
+    };
+    for pair in [&one, &mixed, &one] {
+        refused(cpu, taken, |cpu| create_notification(cpu, pair));
     }
     create_notification(cpu, &two).expect("the other notification");
     let full = RigError::Objects(ObjectError::PoolExhausted);
