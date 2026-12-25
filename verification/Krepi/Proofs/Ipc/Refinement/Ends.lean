@@ -2,6 +2,7 @@ module
 
 public import Krepi.Statements.Ipc.Ends
 import Mathlib.Util.CountHeartbeats
+import Krepi.Proofs.Ipc.Refinement.EndEntryLemmas
 
 /-!
 # IPC: refinement of the entries that end a wait
@@ -9,10 +10,10 @@ import Mathlib.Util.CountHeartbeats
 One theorem for each statement of `Krepi.Statements.Ipc.Ends`,
 whose type is exactly that statement.
 
-Every theorem here is planned: its proof is `sorry` until a proof pull
-request proves it, and `verification/statements.json` registers it as
-`planned`. Mathlib is imported so that the gate counts the heartbeats of
-each theorem.
+Every theorem here is proved, each a restatement of a lemma of the helper
+module `EndEntryLemmas` (below `Krepi.Proofs.Ipc.Refinement`), and
+`verification/statements.json` registers it as `proved`. Mathlib is imported
+so that the gate counts the heartbeats of each theorem.
 -/
 
 namespace Krepi.Proofs.Ipc.Refinement.Ends
@@ -20,19 +21,15 @@ namespace Krepi.Proofs.Ipc.Refinement.Ends
 open Krepi.Statements.Ipc
 
 /-- Proves `Reply`. Feature: `krepi.kernel.ipc`. -/
-public theorem reply : Reply := by
-  sorry
+public theorem reply : Reply := EntryLemmas.reply_spec
 
 /-- Proves `Settle`. Feature: `krepi.kernel.ipc`. -/
-public theorem settle : Settle := by
-  sorry
+public theorem settle : Settle := EntryLemmas.settle_spec
 
 /-- Proves `ReplyDeleted`. Feature: `krepi.kernel.ipc`. -/
-public theorem replyDeleted : ReplyDeleted := by
-  sorry
+public theorem replyDeleted : ReplyDeleted := EntryLemmas.reply_deleted_spec
 
 /-- Proves `DrainStep`. Feature: `krepi.kernel.ipc`. -/
-public theorem drainStep : DrainStep := by
-  sorry
+public theorem drainStep : DrainStep := EntryLemmas.drain_step_spec
 
 end Krepi.Proofs.Ipc.Refinement.Ends
