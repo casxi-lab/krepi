@@ -173,7 +173,7 @@ mod tests {
     use std::time::Instant;
 
     use super::*;
-    use crate::formal::{process, registry};
+    use crate::formal::{Layout, process, registry};
     use crate::scratch::Scratch;
 
     /// The path of the plans of the tests.
@@ -251,6 +251,24 @@ mod tests {
             );
             assert_eq!(missing, none);
         }
+    }
+
+    #[test]
+    fn the_plan_of_the_calibration_has_every_part_and_is_of_one_run() {
+        let (root, layout) = (crate::repo::root(), Layout::CALIBRATION);
+        let read = |path: &str| fs::read_to_string(root.join(path)).expect("a committed file");
+        let plan = parse(&read(layout.shards)).expect("the plan").parts;
+        let targets = registry::parse(&read(layout.registry)).expect("the registry");
+        let lanes = lanes::parse(&read(layout.lanes)).expect("the lanes").lanes;
+        let mut parts = Vec::from_iter(merge::shards(&targets.targets).into_keys());
+        parts.extend(lanes.iter().map(|lane| format!("lane/{}", lane.name)));
+        parts.push(qualify::PHASE.to_string());
+        parts.sort();
+        let mut planned = Vec::from_iter(plan.iter().map(|entry| entry.part.clone()));
+        planned.sort();
+        assert_eq!(planned, parts);
+        let runs = BTreeSet::from_iter(plan.iter().map(|entry| (&entry.run_id, &entry.commit)));
+        assert_eq!(runs.len(), 1, "{runs:?}");
     }
 
     #[test]

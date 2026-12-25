@@ -24,15 +24,19 @@ pub const CARGO_CONFIG: &str = ".cargo/config.toml";
 pub const EXTRACTION: usize = 3;
 
 /// The gate inputs, as repository-relative paths, the inputs of extraction
-/// first; a path may lie below another.
-pub fn gate_inputs(layout: &Layout) -> [&'static str; 8] {
+/// first; a path may lie below another. `tools` is compiled into `xtask`,
+/// which runs the gate, and the exit status of a script of `.github/scripts`
+/// is that of a step of the workflows.
+pub fn gate_inputs(layout: &Layout) -> [&'static str; 10] {
     [
         layout.kernel,
         layout.qualification,
         CARGO_CONFIG,
         "verification",
         "xtask",
+        "tools",
         crate::workflows::DIR,
+        ".github/scripts",
         crate::toolchain::RUST_TOOLCHAIN,
         crate::toolchain::MANIFEST,
     ]
@@ -390,10 +394,11 @@ fn compare(
 mod tests {
     use super::*;
     use crate::formal::fixture::Fixture;
+    use crate::repo;
 
     const COMMIT: &str = "HEAD";
 
-    fn inputs() -> [&'static str; 8] {
+    fn inputs() -> [&'static str; 10] {
         gate_inputs(&Layout::PRODUCTION)
     }
 
@@ -408,7 +413,9 @@ mod tests {
                 ".cargo/config.toml",
                 "verification",
                 "xtask",
+                "tools",
                 ".github/workflows",
+                ".github/scripts",
                 "rust-toolchain.toml",
                 "toolchains.toml",
             ]
@@ -417,6 +424,28 @@ mod tests {
             &gate_inputs(&layout)[..EXTRACTION],
             [layout.kernel, layout.qualification, CARGO_CONFIG]
         );
+    }
+
+    #[test]
+    fn the_crates_that_xtask_is_built_from_are_gate_inputs() {
+        // The path dependencies of `xtask`, and theirs in turn.
+        let (root, mut crates, mut read) = (repo::root(), vec!["xtask".to_string()], 0);
+        while let Some(dir) = crates.get(read).cloned() {
+            read += 1;
+            let manifest = fs::read_to_string(root.join(&dir).join("Cargo.toml"));
+            let manifest: toml::Table = manifest.expect("a manifest").parse().expect("TOML");
+            for (_, path) in crate::manifests::dependency_paths(&manifest) {
+                let path = repo::join(&dir, &path).expect("a path in the repository");
+                if !crates.contains(&path) {
+                    crates.push(path);
+                }
+            }
+        }
+        assert!(crates.len() > 1, "{crates:?}");
+        for dir in crates {
+            let input = inputs().iter().any(|input| repo::is_within(&dir, input));
+            assert!(input, "{dir} is not in the gate inputs");
+        }
     }
 
     /// The commit at the head of `fixture`.
@@ -518,6 +547,24 @@ mod tests {
     }
 
     #[test]
+    fn a_change_of_the_host_tooling_crate_is_affected() {
+        let (paths, affecting) = decided("tools", |fixture| {
+            fixture.write("tools/src/qemu.rs", "//! Changed.\n");
+        });
+        assert_eq!(paths, changed(&[("A", "tools/src/qemu.rs")]));
+        assert_eq!(affecting, ["tools/src/qemu.rs"]);
+    }
+
+    #[test]
+    fn a_change_of_a_script_of_the_workflows_is_affected() {
+        let (paths, affecting) = decided("script", |fixture| {
+            fixture.write(".github/scripts/deadline.sh", "exit 0\n");
+        });
+        assert_eq!(paths, changed(&[("M", ".github/scripts/deadline.sh")]));
+        assert_eq!(affecting, [".github/scripts/deadline.sh"]);
+    }
+
+    #[test]
     fn a_file_moved_from_the_kernel_to_the_user_space_workspace_is_affected() {
         // Without rename detection, the move is a deletion in the kernel
         // workspace and an addition in the user-space workspace.
@@ -552,8 +599,17 @@ mod tests {
         let (paths, affecting) = decided("beside", |fixture| {
             fixture.write("kernelx/a.rs", "\n");
             fixture.write("xtaskfoo/b", "\n");
+            fixture.write("toolsx/c", "\n");
+            fixture.write(".github/scriptsx/d", "\n");
+            fixture.write(".github/assets/e.svg", "\n");
         });
-        let expected = [("A", "kernelx/a.rs"), ("A", "xtaskfoo/b")];
+        let expected = [
+            ("A", ".github/assets/e.svg"),
+            ("A", ".github/scriptsx/d"),
+            ("A", "kernelx/a.rs"),
+            ("A", "toolsx/c"),
+            ("A", "xtaskfoo/b"),
+        ];
         assert_eq!(paths, changed(&expected));
         assert_eq!(affecting, Vec::<String>::new());
     }
@@ -752,10 +808,12 @@ mod tests {
             taken.keys().map(String::as_str).collect::<Vec<_>>(),
             [
                 ".cargo/config.toml",
+                ".github/scripts",
                 ".github/workflows",
                 "kernel",
                 "rust-toolchain.toml",
                 "toolchains.toml",
+                "tools",
                 "verification",
                 "verification/qualification",
                 "xtask",

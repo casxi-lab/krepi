@@ -13,8 +13,9 @@
 # and changes nothing: it is not a required check, logs in to no registry
 # and pushes nothing. Each step has a limit, and each job the limits of the
 # steps that it runs and 5 minutes more, so the steps that record a part
-# always run. Actions are pinned to full commit SHAs; the comment names the
-# release.
+# always run. The steps that print text of Aeneas, Charon or the image turn
+# workflow commands off while they run. Actions are pinned to full commit
+# SHAs; the comment names the release.
 name: formal canary
 
 on:
@@ -69,6 +70,9 @@ jobs:
         id: aeneas
         timeout-minutes: 2
         run: |
+          token=$(openssl rand -hex 16)
+          echo "::stop-commands::$token"
+          trap 'echo "::$token::"' EXIT
           url=$(jq -er .aeneas.source_url verification/toolchain.json)
           main=$(git ls-remote --exit-code "$url" refs/heads/main | cut -f 1)
           echo "Aeneas main: $main"
@@ -231,6 +235,9 @@ jobs:
         id: resolve
         timeout-minutes: 6
         run: |
+          token=$(openssl rand -hex 16)
+          echo "::stop-commands::$token"
+          trap 'echo "::$token::"' EXIT
           {
             echo "== resolve started $(date -u +%FT%TZ)"
             fetch() {
@@ -276,6 +283,9 @@ jobs:
         id: derive
         timeout-minutes: 5
         run: |
+          token=$(openssl rand -hex 16)
+          echo "::stop-commands::$token"
+          trap 'echo "::$token::"' EXIT
           xtask/target/debug/xtask formal canary derive 2>&1 | tee artifacts/canary/derive.txt
           cp verification/toolchain.json artifacts/canary/toolchain-build.json
           rm -rf artifacts/canary/lean artifacts/canary/lean-*.tar.zst
@@ -284,6 +294,9 @@ jobs:
         id: fetch
         timeout-minutes: 5
         run: |
+          token=$(openssl rand -hex 16)
+          echo "::stop-commands::$token"
+          trap 'echo "::$token::"' EXIT
           fetch() {
             git init --quiet "$1"
             git -C "$1" fetch --quiet --depth 1 "$2" "$3"
@@ -300,15 +313,22 @@ jobs:
       - name: Check the sources and the patch against the manifest
         id: toolchain-check
         timeout-minutes: 3
-        run: >-
-          cargo xtask formal toolchain-check
-          --aeneas artifacts/image/aeneas --charon artifacts/image/charon
-          2>&1 | tee artifacts/canary/toolchain-check.txt
+        run: |
+          token=$(openssl rand -hex 16)
+          echo "::stop-commands::$token"
+          trap 'echo "::$token::"' EXIT
+          cargo xtask formal toolchain-check \
+            --aeneas artifacts/image/aeneas --charon artifacts/image/charon \
+            2>&1 | tee artifacts/canary/toolchain-check.txt
 
       - name: Check that the patch applies
         id: patch
         timeout-minutes: 1
-        run: xtask/target/debug/xtask formal canary patch
+        run: |
+          token=$(openssl rand -hex 16)
+          echo "::stop-commands::$token"
+          trap 'echo "::$token::"' EXIT
+          xtask/target/debug/xtask formal canary patch
 
       # The `docker build` of `formal image build`, under `deadline.sh` with
       # a deadline of 52 minutes that ends it within the step's limit and
@@ -330,6 +350,9 @@ jobs:
         id: record
         timeout-minutes: 2
         run: |
+          token=$(openssl rand -hex 16)
+          echo "::stop-commands::$token"
+          trap 'echo "::$token::"' EXIT
           docker image inspect "$IMAGE_REF" > artifacts/image/inspect.json
           docker history --no-trunc --human=false --format '{{.Size}}\t{{.CreatedBy}}' \
             "$IMAGE_REF" > artifacts/image/layers.tsv
@@ -349,6 +372,9 @@ jobs:
         id: fill
         timeout-minutes: 3
         run: |
+          token=$(openssl rand -hex 16)
+          echo "::stop-commands::$token"
+          trap 'echo "::$token::"' EXIT
           stamp=$(git show --no-patch --format=%cI HEAD)
           commit() {
             git add verification
@@ -727,6 +753,9 @@ jobs:
           pattern: formal-canary-part-*-${{ github.run_id }}-${{ github.run_attempt }}
           path: artifacts/canary/parts
 
+      # The detail of the verdict holds text of the build log: workflow
+      # commands are off while the command prints it, and the annotation
+      # escapes it.
       - name: Conclude the canary run
         if: always()
         timeout-minutes: 2
@@ -737,8 +766,11 @@ jobs:
             echo "::error title=formal canary FAILED::xtask was not built"
             exit 1
           fi
+          token=$(openssl rand -hex 16)
+          echo "::stop-commands::$token"
           status=0
           xtask/target/debug/xtask formal canary verdict --outcomes "$OUTCOMES" || status=$?
+          echo "::$token::"
           {
             echo "## formal canary"
             echo
@@ -750,7 +782,8 @@ jobs:
               | "- \(.key): \(.value[0] // "null") -> \(.value[1])"' artifacts/canary/verdict.json
           } >> "$GITHUB_STEP_SUMMARY"
           jq -r '({"PASSED": "notice", "BROKEN": "warning"}[.verdict] // "error") as $level
-            | "::\($level) title=formal canary \(.verdict)::\(.detail | split("\n")[0])"' \
+            | (.detail | gsub("%"; "%25") | gsub("\r"; "%0D") | split("\n")[0]) as $line
+            | "::\($level) title=formal canary \(.verdict)::\($line)"' \
             artifacts/canary/verdict.json
           exit "$status"
 

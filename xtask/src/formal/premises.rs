@@ -358,7 +358,7 @@ fn declarations(
 /// The names that `binders` bind: those of each bracketed group before its
 /// colon, also in `{{a : A}}`, and the bare names outside every group.
 fn bound(binders: &str) -> Vec<String> {
-    // Lean's tokens leave out braces, which an interpolated string may hold.
+    // Lean's tokens leave out `}`, which may end a part of a string.
     let binders = binders.replace(['{', '⦃'], "(").replace(['}', '⦄'], ")");
     let (mut names, mut depth, mut typed) = (Vec::new(), 0, false);
     for (_, token) in lean::tokens(&binders) {
