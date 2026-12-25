@@ -5100,7 +5100,7 @@ registered in `models.json` with these fields:
 | `name`, `lean` | Model name and Lean module |
 | `provider` | The library or source that the model describes, with its version |
 | `items` | The modelled Rust items |
-| `cases` | The case kinds that the qualification compares with the real implementation |
+| `cases` | The case kinds that the qualification is to compare with the real implementation |
 | `axioms` | Model axioms, each reviewed |
 | `used_by` | For each target that installs the model, the registered theorems that reach it |
 
@@ -5122,7 +5122,7 @@ they serve only the type checking of three qualification cases
 | Unconstrained declarations | External functions and types without a model | Theorems hold for every interpretation; listed per target |
 | Cut points (`opaque`) | Items translated without their bodies, modelled as deterministic functions of their arguments | Each cut point has a source and a reason, which states that no statement depends on two calls with the same arguments agreeing; review checks this for a function that reads hardware or global state |
 | Trusted axioms | Reviewed exceptions, among them the native decisions of lemmas of the Aeneas Lean library | Items of `verification/tcb.json`, each with a reason; an item of a library lemma admits the axioms of that lemma alone, private to the library module that declares it |
-| Library models (`models.json`) | Behaviour of items that are not extracted | Compared with the real implementation in every qualification |
+| Library models (`models.json`) | Behaviour of items that are not extracted | None is registered: until the gate compares models with their implementations, `cargo xtask formal check` refuses one ([models](#models)) |
 | Compiler, linker and the production toolchain | The binary that runs | Not proved; the architecture and binary layer narrows this item |
 | Assembly, `unsafe` code, atomics and IRQ paths | Entry, context switch, page-table and cache maintenance, synchronization | Not covered by the sequential refinement; separate obligations |
 | Hardware: CPU, MMU, GIC, timers, memory | Behaviour of the machine | Architecture assumptions checked against manuals and tested on boards; the hardware model stays an assumption |
@@ -5139,18 +5139,21 @@ configuration, is never upgraded by a later theorem.
 
 `verification/qualification/` holds a small crate of the code shapes that
 targets use, with the expected outcome of the tools for each in
-`cases.json`. Every run of the gate extracts them again
-([qualification](#qualification)), so a tool change that alters a
-translation fails before it reaches a target. Besides the shapes taken from
+`cases.json`. A run of the whole gate extracts them again, in its
+qualification job when it runs in parts ([qualification](#qualification)),
+so a tool change that alters a translation fails before it reaches a
+target. Besides the shapes taken from
 the CAS project, cases record a body chosen by `cfg` (`cfg-shape`), a const
-generic parameter (`const-generic`) and each construct R1 to R7 of the
-provable subset (`r1-function-item-value` to `r7-private-enum`), with what
-the pinned tools give them, and the shapes of the code of the device-tree
+generic parameter (`const-generic`) and each construct R1 to R9 of the
+provable subset (`r1-function-item-value` to `r9-lean-keyword-binding`), with
+what the pinned tools give them, and the shapes of the code of the device-tree
 and page-tables components: views and iterators of their own
 (`borrowed-view-by-value`, `own-iterator-next`, `slice-range-generic`,
 `iterator-in-iterator`, `iterator-driven-loop`, `plan-iterator-from-mut`),
 byte strings, slices and arrays (`byte-string-slice`, `byte-string-return`,
 `const-array-repeat`, `option-slice-join`, `option-slice-arms`,
+`option-slice-call-in-value`, `option-slice-literal-check`,
+`option-slice-literal`, `option-slice-helper`,
 `slice-is-empty`, `nested-array-index`, `nested-index-call`,
 `repr-c-array-field`, `capacity-at-new`), conditions and flags
 (`const-bool-parameter`, `or-chain-let`, `or-chain-helper`,
@@ -5259,18 +5262,19 @@ declarations load is followed from both:
   target. They have no source text, and the check does not count them.
 
 `verification/open.json` is generated from the `Open obligations` tables of
-the `contract.md` of the components below `docs/domains/`, whose columns
-the [component documents](conventions/documentation.md#component-documents)
-fix. Each entry has the `item`, a function key or the path of a file or
-directory below `kernel/`, which covers every function in it; the `kind`;
-the `verified_state`, one of `reads`, `writes`, `reads and writes` and
-`neither`, or `null` when the row does not say; the `carrier`, a neutral
-description of the planned target and obligation that close the entry or
-of the condition that lifts it; the `stage`, the release by which it is to
-be closed or lifted; and the `contract`. The entries are sorted by item.
-`cargo xtask formal check --write` writes the file first, unless a table
-is malformed, and the check compares the committed file byte for byte with
-what the contracts give.
+the `contract.md` of the components below `docs/domains/`, whose columns the
+[component documents](conventions/documentation.md#component-documents) fix.
+Each entry has the `item`: a function key; the path of a file or directory
+below `kernel/`, which covers every function in it; or the path of a file,
+`#` and a label, such as `kernel/arch/src/el0.S#entry-mask`, which covers no
+other function; the `kind`; the `verified_state`, one of `reads`, `writes`,
+`reads and writes` and `neither`, or `null` when the row does not say; the
+`carrier`, a neutral description of the planned target and obligation that
+close the entry or of the condition that lifts it; the `stage`, the release
+by which it is to be closed or lifted; and the `contract`. The entries are
+sorted by item. `cargo xtask formal check --write` writes the file first,
+unless a table is malformed, and the check compares the committed file byte
+for byte with what the contracts give.
 
 `cargo xtask formal check` reports every problem and exits with 1 when
 there is any:

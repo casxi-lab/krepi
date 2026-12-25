@@ -2,8 +2,9 @@
 
 This convention states how the code of the modules that proofs are to cover
 is written: which constructs to avoid because the pinned extraction tools
-reject them, leave them unproved or fail on them in Lean, what to write
-instead, and the design rules that keep the code provable.
+reject them, leave them unproved or fail on them in Lean, which names and
+shapes near them translate, what to write instead, and the design rules that
+keep the code provable.
 [Formal verification](../formal-verification.md) describes the tools, the
 qualification of code shapes and the proof gate. The
 [SMP design rules](smp.md) bind these modules as they bind all code.
@@ -53,40 +54,44 @@ that of a module whose source is outside `kernel/src/`
 
 ## Constructs and alternatives
 
-The constructs below stop extraction, leave unproved declarations or fail in
-Lean with the pinned tools. Each item states what the tools do with it, a
-minimal example, the alternative to write instead and its qualification
-reference. Paths in the prototype tree are at
-`prototype@ec8305c618a8f4e84e0707fa56beac5673f4675e`, and paths in the CAS
-project at `cas-project@bc5e9dea08b4b8ae5e7a4f72c56ca20b311544e6`.
+With the pinned tools, the constructs below stop extraction, leave unproved
+declarations or fail in Lean, but for two: the reduced shape of R5
+translates, and R6 states which names two targets may share. Each item
+states what the tools do with it, a minimal example, the alternative to
+write instead and its qualification reference. Paths in the prototype tree
+are at `prototype@ec8305c618a8f4e84e0707fa56beac5673f4675e`, and paths in
+the CAS project at `cas-project@bc5e9dea08b4b8ae5e7a4f72c56ca20b311544e6`.
 
-**Tool versions.** The outcomes were observed in the prototype tree, or are
-recorded by the qualification cases and the Code shapes section of the CAS
-project, with Lean 4.31.0, Charon `798016509139eb51f0d764645f76d068d34ba5f6`
-and Aeneas `d119a474f852781f8ae88a85424f2f8ba8407b82` with reviewed patches.
-The prototype pins them in `verification/object-waits/toolchain.json` and
+**Tool versions.** The outcomes are those of the tools that krepi pins
+([tools](../formal-verification.md#tools)), as its qualification cases record
+them, unless an item says otherwise. Two sources with earlier tools are named
+where they are used: the prototype tree, and the qualification cases and the
+Code shapes section of the CAS project. Both ran Lean 4.31.0, Charon
+`798016509139eb51f0d764645f76d068d34ba5f6` and Aeneas
+`d119a474f852781f8ae88a85424f2f8ba8407b82` with reviewed patches; the
+prototype pins them in `verification/object-waits/toolchain.json` and
 `verification/object-waits/lean-toolchain`, the CAS project in
-`verification/toolchain.json`. R3 alone has no observed outcome of its own.
-Other pins can change an outcome, and qualification
-([tools](../formal-verification.md#tools)) checks again only the shapes that
-its cases record.
+`verification/toolchain.json`. The rejection of the stop path of the
+prototype (R5) was observed with those tools alone. Other pins can change an
+outcome, and qualification checks again only the shapes that its cases
+record.
 
 **Qualification references.** Each item names the case of krepi's
 `verification/qualification/cases.json` that records it with the pinned
 tools ([tools](../formal-verification.md#tools)), from
-`r1-function-item-value` to `r7-private-enum`. The case `cfg-shape` records
-the violation of [rule 7](#7-no-shape-changing-cfg), and `const-generic` a
-const generic parameter.
+`r1-function-item-value` to `r9-lean-keyword-binding`. The case `cfg-shape`
+records the violation of [rule 7](#7-no-shape-changing-cfg), and
+`const-generic` a const generic parameter.
 [Code shapes](../formal-verification.md#code-shapes-and-the-provable-subset)
 of the formal verification page lists these and the other cases that krepi
 adds to those of the CAS project, among them the cases that the last three
 points of
 [constructs the tools do not support](#constructs-the-tools-do-not-support)
-name. A case expects what the pinned tools give, which can differ from the
-outcome stated here. Each item also names the nearest cases, where there are
-any, of `verification/qualification/cases.json` and the rules of the section
-"Code shapes" of `docs/formal-verification.md` in the CAS project. None of
-the seven items has a corresponding case there, and each item says so.
+name. A case expects what the pinned tools give; an item whose outcome comes
+from other tools says so. Each item also names the nearest cases, where there
+are any, of `verification/qualification/cases.json` and the rules of the
+section "Code shapes" of `docs/formal-verification.md` in the CAS project.
+None of the nine items has a corresponding case there, and each item says so.
 
 **Loop shapes.** The alternatives replace adapters and callbacks with loops,
 and the tools accept only some loop shapes. Following the Code shapes
@@ -215,16 +220,13 @@ adapters.
 
 ### R3 `Iterator::flatten`
 
-**Outcome.** Not observed on its own: the prototype extractions whose roots
-call it stopped earlier, at R1 and R5. `flatten` is, like `map` and
-`collect`, a provided method of `Iterator` that the library of the tools
-does not model, and for those two the case `iterator-adapters` records
-generated Lean that does not type-check. A call of `flatten` therefore
-leaves the generated Lean ill-typed or becomes a call of an external
-function without a model, as for `any`; either way no property that depends
-on it can be proved. The prototype skipped the empty slots of its activation
-table with it, in `src/objects/activation.rs` and
-`src/objects/lifecycle.rs`.
+**Outcome.** Lean-side failure. The library of the tools has no `flatten` in
+its model of `Iterator`, as it has no `map` and no `collect`: Aeneas
+translates the loop with `flatten` and the `next` of the iterators that it
+builds as external functions, and the generated Lean does not type-check.
+The prototype skipped the empty slots of its activation table with it, in
+`src/objects/activation.rs` and `src/objects/lifecycle.rs`; its extractions
+whose roots call it stopped earlier, at R1 and R5.
 
 **Example.**
 
@@ -259,8 +261,8 @@ pub fn holds_legacy(active: &[Option<Activation>]) -> bool {
 }
 ```
 
-**Qualification.** In krepi, the case `r3-iterator-flatten`. In the CAS
-project, no corresponding case. Nearest: `iterator-adapters` and
+**Qualification.** In krepi, the case `r3-iterator-flatten` (ill-typed). In
+the CAS project, no corresponding case. Nearest: `iterator-adapters` and
 `index-loop`; `iterator-arena` (translated) writes nested iteration as
 stages over an explicit stack, without closures. Code shapes: index loops
 instead of iterator adapters, and nested iterators as stages in one vector.
@@ -400,16 +402,14 @@ goes into a helper whose arms both return.
 
 ### R6 Enumeration names across targets
 
-**Outcome.** Translated by the tools that krepi pins; this item states their
-outcome, not that of the versions above. Two targets may each define an
-enumeration of the same name, and two targets may extract the same
-enumeration: a Lean module can import the generated definitions of both.
-Every enumeration has a `Discriminant` instance, which the reviewed patch of
-the pinned Aeneas names `<enumeration>.instDiscriminant`, inside the
-generated namespace of its target. The tools of the CAS project name it at
-the root after the last component of the path, such as
-`instDiscriminantErrorIsize` for two enumerations `Error`, and the import
-fails.
+**Outcome.** Translated. Two targets may each define an enumeration of the
+same name, and two targets may extract the same enumeration: a Lean module
+can import the generated definitions of both. Every enumeration has a
+`Discriminant` instance, which the reviewed patch of the pinned Aeneas names
+`<enumeration>.instDiscriminant`, inside the generated namespace of its
+target. The tools of the CAS project name it at the root after the last
+component of the path, such as `instDiscriminantErrorIsize` for two
+enumerations `Error`, and the import fails.
 
 Two targets may still not both reach one external item, which the generated
 Lean declares without a definition
@@ -448,12 +448,14 @@ that call it; or one of the two cuts the function that calls it, lists that
 function as `unclosed` and states its theorems in terms of it
 ([proof targets](../formal-verification.md#proof-targets)).
 
-**Qualification.** In krepi, the case `r6-same-enum-name`, which imports the
-definitions of two such modules together. In the CAS project, no
-corresponding case. Nearest: `series-summer` and `series-summer-owned`
-(translated, with proofs), whose enumerations `Halt` and `SeriesStop` have
-distinct names. The paragraph of the Code shapes section on `Discriminant`
-instances and external declarations describes the tools of that project.
+**Qualification.** In krepi, the cases `r6-same-enum-name`, which imports
+the definitions of two such modules together, and `enum-in-two-parts`, in
+which two parts each extract the one enumeration of a module and a Lean
+module imports the definitions of both. In the CAS project, no corresponding
+case. Nearest: `series-summer` and `series-summer-owned` (translated, with
+proofs), whose enumerations `Halt` and `SeriesStop` have distinct names. The
+paragraph of the Code shapes section on `Discriminant` instances and
+external declarations describes the tools of that project.
 
 ### R7 Private enumerations in Lean
 
@@ -510,6 +512,83 @@ end Model
 no corresponding case and no near one: no case and no Lean file of the CAS
 project declares an enumeration `private`, and the Code shapes section has
 no rule for it.
+
+### R8 Variants named like a type of Lean
+
+**Outcome.** Lean-side failure. Charon and Aeneas translate the code, and
+the generated Lean does not type-check. Aeneas puts the methods of an
+enumeration and its implementations of traits, derived ones included, in the
+namespace of the enumeration, and writes `Bool` for the Rust type `bool` and
+`Result` around the type that every function returns. In that namespace Lean
+takes a name that is also the name of a variant for its constructor, and
+reports an `Application type mismatch`. With a variant `Bool`, a derived
+`PartialEq` is enough, since its `eq` returns a `bool`; with a variant
+`Result`, any method is. The failure appears only in a target that reaches
+such a function: the enumeration itself translates, and so do functions
+outside its namespace.
+
+**Example.**
+
+```rust
+#[derive(PartialEq)]
+pub enum Key {
+    Bool(bool),
+    Number(u64),
+}
+
+pub fn same(one: &Key, other: &Key) -> bool {
+    one == other
+}
+```
+
+**Alternative.** In new code the variant has another name, such as `Truth`
+or `Outcome`. In merged code that keeps the name, the roots of the target do
+not reach such a function; or the target cuts it, lists it as `unclosed` and
+states its theorems in terms of it
+([proof targets](../formal-verification.md#proof-targets)).
+
+**Qualification.** In krepi, the cases `r8-variant-named-bool` and
+`r8-variant-named-result` (ill-typed). In the CAS project, no corresponding
+case and no near one.
+
+### R9 Bindings named like a keyword of Lean
+
+**Outcome.** Lean-side failure in some places. Aeneas writes a parameter, a
+local or a name bound by a pattern that is a keyword of Lean between
+quotation marks, such as `«at»`, and indents too far a block that starts
+after it on the same line. Where an arm of a `match` binds such a name and
+its body, of two or more statements in Lean, is short enough to start on the
+line of the pattern, Lean reads the second statement as further arguments of
+the first and reports `Function expected`. Whether a body starts on that line
+depends on its length, so an edit that changes no name can bring the failure
+about. Elsewhere such names translate, as the registered targets show, and a
+name after a `.`, such as that of a field that is read, is not quoted.
+
+**Example.** `items` is an array of structures with a field `count`.
+
+```rust
+pub fn current(changes: &Changes, place: Option<usize>) -> u64 {
+    match place {
+        Some(at) => changes.items[at].count,
+        None => 0,
+    }
+}
+```
+
+**Alternative.** A new binding takes another name, such as `index`, `place`,
+`stop` or `first`. The names to avoid are those of the list
+`src/extract/LeanKeywords.ml` of the pinned Aeneas; those that Rust code is
+likely to use are `at`, `attribute`, `by`, `calc`, `catch`, `class`, `end`,
+`exists`, `export`, `extends`, `from`, `have`, `include`, `initialize`,
+`instance`, `lemma`, `local`, `matches`, `meta`, `name`, `notation`, `only`,
+`opaque`, `open`, `partial`, `prefix`, `private`, `public`, `repeat`,
+`section`, `show`, `structure`, `syntax`, `then`, `to`, `until`, `using`,
+`variable` and `with`. The rule binds new code alone: merged code that
+translates keeps its names. No mechanical check looks for them; the gate
+rejects a target whose generated Lean does not type-check.
+
+**Qualification.** In krepi, the case `r9-lean-keyword-binding` (ill-typed).
+In the CAS project, no corresponding case.
 
 ## Provable design rules
 
@@ -936,9 +1015,11 @@ sequential refinement:
   but every signature and proof statement that names the type changes with
   it, so it is a design change. R7 concerns hand-written Lean only, and a
   change under it is a change of the statements or proofs that contain the
-  enumeration. A change that needs another data representation, object
-  relation or interface is a design change, not a rewrite under this
-  convention.
+  enumeration. A rename under R8 in merged code is a design change, as one
+  under R6 is. The alternative of R9 is local: it changes only the names of
+  parameters and of bindings in function bodies. A change that needs another
+  data representation, object relation or interface is a design change, not
+  a rewrite under this convention.
 - A rewrite of merged code preserves behaviour. It brings code to a local
   form that this convention covers, such as a local alternative of the list
   or a loop shape above, or makes a local change that a named proof
@@ -983,13 +1064,20 @@ sequential refinement:
   which keeps its interface; that of the second is local only where the
   function that returns the literal is a private helper:
   - A `match` on an `Option<&[u8]>` whose arms give the borrowed payload or
-    a `const` empty slice, unless the function builds the value that it
-    returns from the joined slice right after the `match`: any statement
-    before that, such as a check with `?`, another call, a branch or a
-    cast, is rejected. Aeneas reports `Nested borrows are not supported
-    yet` and leaves the function without its body. Alternative: each arm
-    checks its own slice and builds its own value. Qualification:
-    `option-slice-join` (rejected) and `option-slice-arms` (translated).
+    an empty slice, unless the function builds the value that it returns
+    from the joined slice right after the `match`: any computation before
+    the value is built, such as a check with `?`, another call, also one in
+    the expression that builds the value, a branch or a cast, is rejected.
+    Aeneas reports `Nested borrows are not supported yet` where the empty
+    slice is a `const`, and `Unimplemented: found a loan and its
+    corresponding borrow in the same region abstraction` where it is `&[]`,
+    and leaves the function without its body. Alternative: each arm checks
+    its own slice and builds its own value; or a private function holds the
+    `match` and returns the joined slice at once, and its caller makes the
+    checks and builds the value. Qualification: `option-slice-join`,
+    `option-slice-call-in-value` and `option-slice-literal-check`
+    (rejected), and `option-slice-literal`, `option-slice-arms` and
+    `option-slice-helper` (translated).
   - A byte-string literal returned as `&'static [u8]`, also from the arms
     of a `match`. Aeneas reports `There should be no bottoms in the value`
     and leaves the function without its body. Alternative: the literal is
@@ -1034,18 +1122,20 @@ sequential refinement:
     without its body. Alternative: the enumeration is passed by value to a
     function that matches on it. Qualification: `element-enum-match`
     (rejected) and `element-enum-by-value` (translated).
-- Three constructs came under it in this way when the object-table
-  module was written. Each is a branch in a function that holds a shared
-  reference, through `&self` or a parameter, to a structure with a field
-  that is a mutable borrow, such as a table that holds a `&'a mut [T]`
-  slice for each pool. The pinned tools
-  ([tools](../formal-verification.md#tools)) reject every branch whose
-  arms meet again in such a function, a chain of `&&` and an `if` that
-  returns before the end of the body included, whether or not the branch
-  reads the structure: Aeneas leaves the function without its body. Reads
-  without a branch translate, and so do branches in a function that takes
-  copies of the fields and the slices reborrowed shared in place of the
-  structure. Their alternatives are local, as those of R1 to R3 and R5 are:
+- Four constructs came under it in this way when the object-table and
+  capabilities modules were written. Each is a branch or a loop in a
+  function that holds a shared reference, through `&self` or a parameter, to
+  a structure with a field that is a mutable borrow, such as a table that
+  holds a `&'a mut [T]` slice for each pool. The pinned tools
+  ([tools](../formal-verification.md#tools)) reject every branch whose arms
+  meet again in such a function, a chain of `&&` and an `if` that returns
+  before the end of the body included, whether or not the branch reads the
+  structure: Aeneas leaves the function without its body. Reads without a
+  branch translate, and so do branches in a function that takes copies of
+  the fields and the slices reborrowed shared in place of the structure, and
+  branches and loops in a function that holds the structure by `&mut` and
+  lends it by `&` (`mut-table-lent-shared`). Their alternatives are local,
+  as those of R1 to R3 and R5 are:
   - An entry that reads an element of such a slice through `&self` or a
     parameter after a check of the index or of the element, such as a
     lookup that returns a copy of a slot. Aeneas reports `Unreachable`.
@@ -1079,6 +1169,13 @@ sequential refinement:
     by value, reads the lengths into an array, and a function that takes
     the array compares them. Qualification: `shared-storage-lengths`
     (rejected) and `table-of-mut-slices` (translated).
+  - A loop in a function that takes the structure by `&`, also one whose
+    turns read it only through a method without a branch. Aeneas reports
+    `Joining region abstractions containing shared loans whose shared value
+    contains borrows is not supported yet`. Alternative: a private function
+    that takes the slice, reborrowed shared, in place of the structure holds
+    the loop. Qualification: `shared-table-loop` (rejected) and
+    `link-walk-through-tables` (translated).
 
 ## Mechanical checks
 
