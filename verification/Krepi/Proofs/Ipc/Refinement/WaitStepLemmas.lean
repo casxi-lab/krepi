@@ -264,10 +264,8 @@ theorem complete_stands (h : ThreadsStand V s) (hr : s.liveThread (refOf th) = t
   · have ht := h.thread th.slot.val fun _ => (h.slot th.slot.val).ended hk hc p b
       (a.orElse fun _ => (s.threadAt th.slot.val).results)
     rwa [put_eta, hz] at ht
-  · have ht := hR.thread h th.slot.val fun _ => (hR th.slot.val).ended (p.map entryRefOf)
-      (if b then .ready else (s.threadAt th.slot.val).run)
-      (a.orElse fun _ => (s.threadAt th.slot.val).results)
-    rwa [put_eta] at ht
+  · rw [← put_eta (f := R) (i := th.slot.val)]
+    exact hR.thread h _ fun _ => .other nofun
 
 /-! ## The beginning of a wait -/
 

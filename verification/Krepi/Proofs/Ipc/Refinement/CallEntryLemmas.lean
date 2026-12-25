@@ -20,8 +20,7 @@ import Krepi.Proofs.Objects.TableLemmas
 `called_queued` and `called_direct` are the two paths of a call that blocks, by `queue_call` and
 by `at_once`. On both the specification succeeds before the room in the buffer is known
 (`queueCall_fwd`, `at_once_ok`), since the statement gives the room for a success alone.
-`call_spec` is the statement `Call` with the relation in parts: of the receivers that the reply
-records name it says nothing at the caller, whose wait is that of a call (`BlockedCall`).
+`call_spec` is the statement `Call`.
 -/
 
 @[expose] public section
@@ -93,16 +92,13 @@ private theorem at_once_ok {k j : Nat} {rp : ObjectRef} {sl : UInt64 × UInt64}
 
 /-! ## The call that blocks -/
 
-/-- What `Call` says of a call of `p` that blocks, with the relation in parts: of the receivers
-that the reply records name nothing at the caller, whose wait is that of a call. -/
+/-- What `Call` says of a call of `p` that blocks. -/
 def BlockedCall (I : ipc.Ipc) (c c' : ipc.IpcCopies) (w : waits.Waits) (wc wc' : waits.WaitCopies)
     (C C' : capabilities.Tables) (q q' : scheduler.RunQueues) (l l' : ledger.Ledger)
     (t : objects.ObjectTable) (ws ws' : objects.WriteSet) (s s' : State) (p : Party) (h : UInt64)
     (x : Option TransferArg) : Prop :=
   let k := p.thread.slot.toNat
-  (∃ B', Parts I c' w wc' q' l' t ws' B' s' ∧ Caps.StateRepr C' t ws' B' s'.caps) ∧
-    ((s'.waitAt k).kind = .call ∧
-      ∀ j ≠ k, PartyRepr (s'.threadRef j) (rawReply I c' j) (s'.threadAt j)) ∧
+  (∃ B', StateRepr I c' w wc' q' l' t ws' B' s' ∧ Caps.StateRepr C' t ws' B' s'.caps) ∧
     Frame C C' q q' l l' ∧ RunKept q q' s s' ∧ RecordsKept I I c c' w w wc wc' s s' ∧
     ∃ f src, s.lookupCall p h x = .ok (f, src) ∧
       let i := f.object.slot.toNat
@@ -127,6 +123,16 @@ def BlockedCall (I : ipc.Ipc) (c c' : ipc.IpcCopies) (w : waits.Waits) (wc wc' :
               Stages ws ws' (queuedKeys s k i begun ++ wokenKeys w wc bound.slot.toNat) 1
           else
             SourcesKept wc wc' ∧ wc'.completion = none ∧ Stages ws ws' (queuedKeys s k i begun) 0
+
+/-- The caller waits in a call, so its reply record may name any receiver. -/
+private theorem repr_of_others {k : Nat} (hP : Parts I c w wc q l t ws B s)
+    (hk : (s.waitAt k).kind = .call)
+    (ho : ∀ j ≠ k, PartyRepr (s.threadRef j) (rawReply I c j) (s.threadAt j)) :
+    StateRepr I c w wc q l t ws B s :=
+  stateRepr_parts.2 ⟨hP, fun j => by
+    by_cases h : j = k
+    · exact h ▸ .other fun hr => by cases hk.symm.trans hr
+    · exact ho j h⟩
 
 variable (I c w wc C q l t ws B s p th f o dl now h x) in
 /-- What a call of the thread `th` that blocks has of the premises of `Call` and of its checks,
@@ -261,17 +267,17 @@ theorem called_queued (hU : Usize64) (hB : WaitsBegin) (hR : WaitsSourceReady)
   obtain ⟨m1, m2⟩ := moved_iff.1 hM
   obtain ⟨src, hlk, -⟩ := hC.looked
   refine spec_of_eq hq ⟨⟨hk₂.1, hW _ (tableKept_wrap hk₂).2⟩, rfl,
-    ⟨B', hP', by rw [hcp]; exact G.caps hC.caps (plain_queued _ _ _ _ _ _ _ _ _)⟩,
-    ⟨by rw [hk]; exact hkc, fun j hj => ?_⟩, ⟨rfl, hF⟩, m2, m1, _, src, hlk, ?_⟩
-  · rw [hk] at hj
-    have hqo := queueOk_of_linked (hQ.1 _ hi)
+    ⟨B', repr_of_others hP' hkc fun j hj => ?_, by
+      rw [hcp]; exact G.caps hC.caps (plain_queued _ _ _ _ _ _ _ _ _)⟩, ⟨rfl, hF⟩, m2, m1, _, src,
+    hlk, ?_⟩
+  · have hqo := queueOk_of_linked (hQ.1 _ hi)
     obtain ⟨-, -, -, v⟩ := queueCall_view hs hk hfi (by rw [hC.parts.threads.len]; exact ht.1)
       (by rw [hC.parts.endpoints.len]; exact hi)
       (fun a ha => (queue_mem hqo ((queue_last hqo).2 a ha)).2) hd
     rw [show s'.threadRef j = s.threadRef j by unfold State.threadRef State.table; rw [hcp],
       hrep, put_ne hj, v j, ite_eq_right hj]
     split
-    · exact (hC.party j).ended (s.waitAt j).pause .ready (s.threadAt j).results
+    · exact .other nofun
     · split <;> exact hC.party j
   · rw [e2] at hend G hnr
     simp only [hfi, hk, hn, hbd, refOf_slot_toNat]
@@ -295,7 +301,6 @@ private theorem party_at {own : ObjectRef} {x : ipc.Reply} {u : ThreadSlot} {v :
     (h : PartyRepr own x u) (hk : u.wait.kind = .receive) (hs : u.reply.slots.isSome = true)
     (hx : x.receive = some v) : refOf v.party.thread = own ∧ ∃ e, u.wait.entries.head? = some e ∧
       word32 v.party.process.slot = e.process ∧ word64 v.party.process.generation = e.epoch := by
-  have _ := hk
   unfold PartyRepr at h
   apply h <;> assumption
 
@@ -377,10 +382,9 @@ theorem called_direct (hU : Usize64) (hB : WaitsBegin) (hE : WaitsComplete) (hS 
     rfl
   obtain ⟨m1, m2⟩ := moved_iff.1 hM
   obtain ⟨src, hlk, hh⟩ := hC.looked
-  refine spec_of_eq hq ⟨⟨hk₂.1, hW _ (tableKept_wrap hk₂).2⟩, rfl, ⟨B', hP', hA'⟩,
-    ⟨by rw [hk]; exact hA.wait, fun n hn => ?_⟩, hFr, m2, m1, _, src, hlk, ?_⟩
-  · rw [hk] at hn
-    by_cases hnv : n = v.party.thread.slot.val
+  refine spec_of_eq hq ⟨⟨hk₂.1, hW _ (tableKept_wrap hk₂).2⟩, rfl,
+    ⟨B', repr_of_others hP' hA.wait fun n hn => ?_, hA'⟩, hFr, m2, m1, _, src, hlk, ?_⟩
+  · by_cases hnv : n = v.party.thread.slot.val
     · exact .none (by rw [hnv]; exact congrArg (·.slots) hA.receiver)
     · rw [congrFun hPk.reads.1 n, hrep n hn hnv, hA.other n hn hnv]
       exact hC.party n
@@ -390,39 +394,8 @@ theorem called_direct (hU : Usize64) (hB : WaitsBegin) (hE : WaitsComplete) (hS 
 
 /-! ## The entry -/
 
-/-- `Call`, but for what the relation says of the receivers that the reply records name, which it
-says of every slot but that of the caller (`BlockedCall`). -/
-theorem call_spec :
-    Usize64 → WaitsBegin → WaitsComplete → WaitsSourceReady → SchedulerBlock → SchedulerEnqueue →
-    ∀ (I : ipc.Ipc) (c : ipc.IpcCopies) (w : waits.Waits) (wc : waits.WaitCopies)
-      (C : capabilities.Tables) (q : scheduler.RunQueues) (l : ledger.Ledger)
-      (t : objects.ObjectTable) (ws : objects.WriteSet) (B : WriteSet) (s : State)
-      (caller : ipc.Party) (endpoint : U64) (message : Std.Array U64 2#usize) (deadline : U64)
-      (transfer : Option ipc.Transfer) (served : Bool) (now : U64),
-      let p := partyOf caller
-      let k := p.thread.slot.toNat
-      let x := transfer.map transferArgOf
-      let looked := s.lookupCall p (word64 endpoint) x
-      let result :=
-        s.call p (word64 endpoint) (wordsOf message) (word64 deadline) x served (word64 now)
-      StateRepr I c w wc q l t ws B s → Caps.StateRepr C t ws B s.caps → Caps.Stored C t s.caps →
-      wc.completion = none → Runs s p → NoPause s k → DispatchOwnerLive s → Times s now.val →
-      s.QueuesLinked → s.CallsWait → s.ServingMatches → s.LoansFollowCalls →
-      s.ledger.LoansMatch → ReceiverWaits s → SourcesCurrent s → SetWaiterBound s →
-      WaitSetsLinked I c w wc s → s.caps.WellFormed → s.caps.Holds → s.caps.objects.WellFormed →
-      (∀ f src, looked = .ok (f, src) → ReceiverReady s f.object.slot.toNat x.isSome) →
-      (∀ f src s', looked = .ok (f, src) → result = .ok (s', .blocked) →
-        CallRoom w wc s p f (heldTransfer s p src x) deadline B) →
-      ipc.call I c w wc C q l t ws caller endpoint message deadline transfer served now
-        ⦃ r c' wc' C' q' l' t' back ws' =>
-        TableKept t t' back ∧
-          match r, result with
-          | .Err e, .error y => ErrRel e y ∧ C' = C ∧ Same c c' wc wc' q q' l l' ws ws'
-          | .Ok (.Results o), .ok (s', .ended results) =>
-            resultsOf o = some results ∧ s' = s ∧ C' = C ∧ Same c c' wc wc' q q' l l' ws ws'
-          | .Ok .Blocked, .ok (s', .blocked) =>
-            BlockedCall I c c' w wc wc' C C' q q' l l' t ws ws' s s' p (word64 endpoint) x
-          | _, _ => False ⦄ := by
+/-- `Call`. -/
+theorem call_spec : Call := by
   intro hU hB hE hR hS hQ I c w wc C q l t ws B s caller ep m dl x sv now
   dsimp only
   intro hs hA hSt hcp hr hpa hO hN hQL hW hV hF hL hRW hSC hSB hWL h1 h2 h3 hY hRm

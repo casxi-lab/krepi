@@ -31,35 +31,30 @@ variable {own : ObjectRef} {x x' : ipc.Reply} {u : ThreadSlot} {s s' : State} {V
 namespace PartyRepr
 
 /-- A reply record that names no slots. -/
-theorem none (h : u.reply.slots = .none) : PartyRepr own x u := fun v hs => by
+theorem none (h : u.reply.slots = .none) : PartyRepr own x u := fun v _ hs => by
   rw [h] at hs; cases hs
+
+/-- A thread that does not wait in a receive. -/
+theorem other (h : u.wait.kind ≠ .receive) : PartyRepr own x u := fun _ hk => absurd hk h
 
 /-- A receive that begins, through the entry `e` of the process of the receiver. -/
 theorem receives {v : ipc.Receiver} {e : EntryRef} (hx : x.receive = some v)
     (ht : refOf v.party.thread = own) (he : u.wait.entries.head? = some e)
     (h1 : word32 v.party.process.slot = e.process)
-    (h2 : word64 v.party.process.generation = e.epoch) : PartyRepr own x u := fun v' _ hv => by
+    (h2 : word64 v.party.process.generation = e.epoch) : PartyRepr own x u := fun v' _ _ hv => by
   obtain rfl := Option.some.inj (hx.symm.trans hv)
   exact ⟨ht, e, he, h1, h2⟩
 
 /-- The write of a reply record that keeps the receiver and the slots. -/
 theorem setReply (h : PartyRepr own x u) {r : ReplyRecord} (hx : x'.receive = x.receive)
-    (hs : r.slots = u.reply.slots) : PartyRepr own x' { u with reply := r } := fun v h1 h2 =>
-  h v (hs ▸ h1) (hx ▸ h2)
-
-/-- The end of a wait. -/
-theorem ended (h : PartyRepr own x u) (p : Option EntryRef) (a : RunState) (b : Option Results) :
-    PartyRepr own x
-      { u with
-        wait := { u.wait with kind := .none, pause := p, prev := .none, next := .none }
-        run := a
-        results := b } := h
+    (hs : r.slots = u.reply.slots) : PartyRepr own x' { u with reply := r } := fun v hk h1 h2 =>
+  h v hk (hs ▸ h1) (hx ▸ h2)
 
 /-- The delivery of a queued call keeps the first entry. -/
 theorem delivered (h : PartyRepr own x u) :
     PartyRepr own x { u with wait := { u.wait with entries := u.wait.entries.take 1 } } :=
-  fun v h1 h2 => by
-    obtain ⟨ht, e, he, hp⟩ := h v h1 h2
+  fun v hk h1 h2 => by
+    obtain ⟨ht, e, he, hp⟩ := h v hk h1 h2
     exact ⟨ht, e, by simpa only [List.head?_take, Nat.one_ne_zero, ↓reduceIte] using he, hp⟩
 
 end PartyRepr

@@ -5514,7 +5514,7 @@
       "name": "Krepi.Statements.Ipc.Call",
       "theorem": "Krepi.Proofs.Ipc.Refinement.Call.call",
       "module": "Krepi.Proofs.Ipc.Refinement.Call",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.Statements.Ipc.Receive",

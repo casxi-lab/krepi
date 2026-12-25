@@ -71,7 +71,7 @@ theorem reply_write {K : List Krepi.Spec.Objects.Key} (hF : Few K) (hi : IpcHeld
   have hp : PartyRepr (refOf x.thread) (replyFor I c x.thread) (s.threadAt x.thread.slot.val) := by
     unfold replyFor; split
     · exact hp
-    · exact fun v _ hv => by cases hv
+    · exact fun _ _ _ hv => by cases hv
   refine ⟨c', e, i', r2, fun j => ?_, ?_, ?_, ?_, fun j => ?_⟩
   · rw [r1 I]
     by_cases hj : j = x.thread.slot.val

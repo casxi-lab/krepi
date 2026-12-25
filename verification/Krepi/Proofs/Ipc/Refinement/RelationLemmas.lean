@@ -220,10 +220,11 @@ structure ThreadsStand (V : View) (s : State) : Prop where
   slot : ∀ i, SlotRepr V.sets (s.threadRef i) (threadLive s i) (V.reply i) (V.wait i) (V.run i)
     (s.threadAt i)
 
-/-- The receiver that a reply record names, against the thread of the slot and
-the first entry of its wait: the one clause of the relation that no other reads. -/
+/-- While the thread of a slot waits in a receive: the receiver that its reply record
+names, against that thread and the first entry of its wait. It is the one clause of the
+relation that no other reads. -/
 def PartyRepr (own : ObjectRef) (x : ipc.Reply) (u : ThreadSlot) : Prop :=
-  ∀ v, u.reply.slots.isSome → x.receive = some v →
+  ∀ v, u.wait.kind = .receive → u.reply.slots.isSome → x.receive = some v →
     refOf v.party.thread = own ∧
       ∃ e, u.wait.entries.head? = some e ∧ word32 v.party.process.slot = e.process ∧
         word64 v.party.process.generation = e.epoch
