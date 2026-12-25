@@ -22,8 +22,8 @@ import Krepi.Proofs.Ipc.Refinement.WaitCopiesLemmas
 `ipc.receive` against `State.receive`. `receive_code_eq` gives it on every path: its
 checks on the values that it reads (`entryChecks`), which are those of
 `State.receiveChecks` (`entryChecks_meets`), then the last check of the generation of the
-wait (`gated`) and the end at once, or the calls of the queue and the block (`received`).
-`received_spec` is the last path; `receive_spec` is the theorem of the entry.
+wait (`gated`) and the end at once, or the calls of the queue and the block (`takeThenBlock`).
+`takeThenBlock_spec` is the last path; `receive_spec` is the theorem of the entry.
 -/
 
 @[expose] public section
@@ -82,7 +82,7 @@ def entryChecks (I : ipc.Ipc) (c : ipc.IpcCopies) (v : ipc.Party) (rs ts : U64)
 
 /-- A receive of `v` that does not end at once, from the code `x`: the calls that it takes and then
 the block, each within the borrow `W` of the object table. -/
-def received (x : CodeState) (W : (objects.ObjectTable → objects.ObjectTable) →
+def takeThenBlock (x : CodeState) (W : (objects.ObjectTable → objects.ObjectTable) →
     objects.ObjectTable → objects.ObjectTable) (bounds : context.Bounds) (codes : ipc.Codes)
     (v : ipc.Receiver) (f : capabilities.Found) (dl now : U64) : Result Out := do
   let (r, I, c, w, wc, T, q, l, t, b, ws, a, y) ← ipc.delivery.take x.I x.c x.w x.wc x.T x.q x.l
@@ -105,10 +105,10 @@ def gated (x : CodeState) (bounds : context.Bounds) (codes : ipc.Codes) (v : ipc
       let (b, t, b₁) ← ipc.delivery.any_passes x.I x.c x.w x.wc x.T x.l x.t x.ws f.object
         v.party.process
       if b then
-        received { x with t := t } (fun g => reborrow x.t fun y => b₁ (reborrow t g y)) bounds codes
-          v f dl now
+        takeThenBlock { x with t := t } (fun g => reborrow x.t fun y => b₁ (reborrow t g y)) bounds
+          codes v f dl now
       else ok (CodeState.out { x with t := t } (.Err .WaitGenerationExhausted) (reborrow x.t b₁))
-    else received x (reborrow x.t) bounds codes v f dl now
+    else takeThenBlock x (reborrow x.t) bounds codes v f dl now
 
 /-- `receive` on every path, by the results of the two checks of slots and of the lookup. -/
 theorem receive_code_eq {x : CodeState} (he : ShapedPlaces x.c.endpoint_places)
@@ -127,12 +127,11 @@ theorem receive_code_eq {x : CodeState} (he : ShapedPlaces x.c.endpoint_places)
       | .Ok f => gated x bounds codes ⟨v, rs, ts⟩ f (endedAt dl now sv) dl now := by
   unfold ipc.receive entryChecks
   simp only [h1, h2, slot_numbers_eq, bind_ok]
-  cases h4 : (beyond x₁ || beyond x₂)
+  cases beyond x₁ || beyond x₂
   swap; · simp only [↓reduceIte, branch_err, from_residual_err, bind_ok]; rfl
-  cases h5 : (word64 rs == word64 ts)
-  swap
-  · simp only [Bool.false_eq_true, ↓reduceIte, branch_err, from_residual_err, bind_ok]; rfl
-  simp only [Bool.false_eq_true, ↓reduceIte, branch_ok, h3, found_eq, bind_ok]
+  cases word64 rs == word64 ts <;> simp only [Bool.false_eq_true, ↓reduceIte, branch_err,
+    from_residual_err, branch_ok, h3, found_eq, bind_ok]
+  swap; · rfl
   rcases z with f | e
   swap; · simp only [mapResult, branch_err, from_residual_err, bind_ok]; rfl
   simp only [mapResult, branch_ok, bind_ok, id, endpoint_of_eq he, binding_eq]
@@ -153,16 +152,13 @@ theorem receive_code_eq {x : CodeState} (he : ShapedPlaces x.c.endpoint_places)
     simp only [gated, Option.isNone_none, Bool.true_and]
     cases (word64 (waitFor x.w x.wc v.thread).generation).toNat == GENERATION_LIMIT <;>
       simp only [Bool.false_eq_true, ↓reduceIte]
-    · simp only [received]
-      congr 1; funext ⟨r, _, _, _, _, _, _, _, _, _, _, _, _⟩
-      rcases r with ⟨_ | _⟩ | _ <;>
-        simp only [uncurry_apply_pair, branch_ok, branch_err, from_residual_err, bind_ok] <;> rfl
-    · congr 1; funext ⟨b, _, _⟩
+    on_goal 2 =>
+      congr 1; funext ⟨b, _, _⟩
       cases b <;> simp only [uncurry_apply_pair, Bool.false_eq_true, ↓reduceIte]
-      · rfl
-      simp only [received]
-      congr 1; funext ⟨r, _, _, _, _, _, _, _, _, _, _, _, _⟩
-      rcases r with ⟨_ | _⟩ | _ <;>
+      on_goal 1 => rfl
+    all_goals
+      simp only [takeThenBlock]
+      congr 1; refine funext ?_; rintro ⟨⟨_ | _⟩ | _, _, _, _, _, _, _, _, _, _, _, _, _⟩ <;>
         simp only [uncurry_apply_pair, branch_ok, branch_err, from_residual_err, bind_ok] <;> rfl
 
 /-! ## The checks -/
@@ -195,8 +191,7 @@ private theorem checks_slots {p : Party} {h rs ts : UInt64} {f : Found}
   rcases h0 : s.caps.lookupFor p.process h .receive with _ | f' <;> rw [h0] at hc
   · cases hc
   simp only [Except.mapError, exc_ok_bind] at hc
-  split at hc; · cases hc
-  split at hc; · cases hc
+  iterate 2 split at hc; · cases hc
   rcases h3 : s.caps.checkTarget p.process rs.toNat with _ | _ <;> rw [h3] at hc
   · cases hc
   rcases h4 : s.caps.checkTarget p.process ts.toNat with _ | _ <;> rw [h4] at hc
@@ -272,7 +267,7 @@ theorem entryChecks_meets {I : ipc.Ipc} {c : ipc.IpcCopies} {w : waits.Waits}
 
 /-- A receive that goes on after its checks takes what `State.takeCall` takes: the calls refused are
 written back, and the last step delivers the first that is left, or blocks. -/
-theorem received_spec (hU : Usize64) (hB : WaitsBegin) (hD : WaitsDeliver) (hC : WaitsComplete)
+theorem takeThenBlock_spec (hU : Usize64) (hB : WaitsBegin) (hD : WaitsDeliver) (hC : WaitsComplete)
     (hS : SchedulerBlock) (hE : SchedulerEnqueue) (hA : SchedulerRequeue)
     (hW : CompletionWriteReturns) (hd : BoundsWellFormed bounds) {x₀ : CodeState}
     (h₀ : x₀.RestsAt s) {v : ipc.Receiver} {f : capabilities.Found} {dl now : U64}
@@ -286,7 +281,7 @@ theorem received_spec (hU : Usize64) (hB : WaitsBegin) (hD : WaitsDeliver) (hC :
     (hdl : dl.val = 0 ∨ now.val < dl.val)
     {W : (objects.ObjectTable → objects.ObjectTable) → objects.ObjectTable → objects.ObjectTable}
     (hV : ∀ g, InPlace x₀.t g → InPlace x₀.t (W g)) :
-    received x₀ W bounds codes v f dl now
+    takeThenBlock x₀ W bounds codes v f dl now
       ⦃ r I' c' w' wc' T' q' l' t' back ws' a' y' => InPlace x₀.t back ∧
         ∃ (a : ipc.Returned) (b : ReceiveReturn) (s' : State), r = .Ok a ∧ Returned a b ∧
           s.takeCall (partyOf v.party) (foundOf f) (word64 dl) (word64 v.reply, word64 v.transfer)
@@ -309,7 +304,7 @@ theorem received_spec (hU : Usize64) (hB : WaitsBegin) (hD : WaitsDeliver) (hC :
   obtain ⟨⟨r, I, c, w, wc, T, q, l, t, b, ws, a, y⟩, f1, hb, x, hx, hX⟩ :=
     spec_iff.1 (take_spec (f := foundOf f) (codes := codes) hU hC hE hD hA hW hd h₀ hr hep ho)
   generalize refusals s f.object.slot.val s.threadCapacity = X at *
-  simp only [received, f1, bind_ok, uncurry_apply_pair]
+  simp only [takeThenBlock, f1, bind_ok, uncurry_apply_pair]
   rcases hf : (X.2.endpointAt f.object.slot.val).first with _ | j <;>
     simp only [hf] at hX hT hb₀
   · -- the block
@@ -414,7 +409,7 @@ theorem receive_spec : Receive := by
       quota := by rw [← ho]; exact hQ _ hf' }
   rcases show (∃ W, (∀ g, InPlace t g → InPlace t (W g)) ∧
       gated ⟨I, c, w, wc, T, q, l, t, ws, a, y⟩ bounds codes ⟨v, rs, ts⟩ f none dl now =
-        received ⟨I, c, w, wc, T, q, l, t, ws, a, y⟩ W bounds codes ⟨v, rs, ts⟩ f dl now ∧
+        takeThenBlock ⟨I, c, w, wc, T, q, l, t, ws, a, y⟩ W bounds codes ⟨v, rs, ts⟩ f dl now ∧
       (s.receiveBlocks f.object.slot.val &&
         (s.waitAt v.thread.slot.val).generation.toNat == GENERATION_LIMIT) = false) ∨
       (∃ b, InPlace t b ∧
@@ -436,8 +431,8 @@ theorem receive_spec : Receive := by
   swap
   · exact spec_of_eq rfl ⟨hb, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩
   obtain ⟨⟨r, I', c', w', wc', T', q', l', t', back, ws', a', y'⟩, f1, hb, r', b, s', rfl, hR, hs',
-    x, hx, hO, hL⟩ := spec_iff.1 (received_spec (codes := codes) (v := ⟨v, rs, ts⟩) hU hB hD hC hS
-      hE hA hW hd hx₀ hready hn hep g1 g2 (fun hb => by
+    x, hx, hO, hL⟩ := spec_iff.1 (takeThenBlock_spec (codes := codes) (v := ⟨v, rs, ts⟩) hU hB hD
+      hC hS hE hA hW hd hx₀ hready hn hep g1 g2 (fun hb => by
         rw [hb, Bool.true_and, beq_eq_false_iff_ne] at hgn
         have := (s.waitAt v.thread.slot.val).generation.toNat_lt
         show (s.waitAt v.thread.slot.val).generation.toNat < _

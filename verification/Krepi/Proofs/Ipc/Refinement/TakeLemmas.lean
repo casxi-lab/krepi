@@ -137,23 +137,18 @@ theorem take_first_eq (h : ShapedPlaces c.reply_places) (i : U32) (v : ipc.Recei
             reborrow t fun x => b₁ (reborrow t₁ (fun x => b₂ (reborrow t₂ id x)) x), ws₄)) := by
   unfold ipc.delivery.take_first
   simp only [reply_at_eq h, bind_ok]
-  congr 1; funext ⟨c₁, wc₁, ws₁⟩
+  congr 1; funext ⟨_, _, _⟩
   simp only [uncurry_apply_pair]
-  congr 1; funext ⟨r, c₂, C₁, l₁, t₁, b₁, ws₂⟩
-  cases r with
-  | Err _ => simp only [uncurry_apply_pair, branch_err, from_residual_err, bind_ok]; rfl
-  | Ok a =>
-    simp only [uncurry_apply_pair, branch_ok, bind_ok]
-    congr 1; funext ⟨r, wc₂, t₂, b₂, ws₃⟩
-    cases r with
-    | Err _ =>
-      simp only [uncurry_apply_pair, waited_eq, mapResult, branch_err, from_residual_err, bind_ok]
-      rfl
-    | Ok _ =>
-      simp only [uncurry_apply_pair, waited_eq, mapResult, branch_ok, bind_ok]
-      congr 1; funext ⟨r, q₁, l₂, ws₄⟩
-      cases r <;> simp only [uncurry_apply_pair, scheduled_eq, mapResult, branch_ok, branch_err,
-        from_residual_err, bind_ok] <;> rfl
+  congr 1; refine funext ?_; rintro ⟨_ | _, _, _, _, _, _, _⟩ <;>
+    simp only [uncurry_apply_pair, branch_ok, branch_err, from_residual_err, bind_ok]
+  swap; · rfl
+  congr 1; refine funext ?_; rintro ⟨_ | _, _, _, _, _⟩ <;>
+    simp only [uncurry_apply_pair, waited_eq, mapResult, branch_ok, branch_err, from_residual_err,
+      bind_ok]
+  swap; · rfl
+  congr 1; refine funext ?_; rintro ⟨_ | _, _, _, _⟩ <;>
+    simp only [uncurry_apply_pair, scheduled_eq, mapResult, branch_ok, branch_err,
+      from_residual_err, bind_ok] <;> rfl
 
 /-- `DeliverReady` reads the capabilities, the ledger, the reply records and the servers. -/
 private theorem deliverReady_congr {s' : State} {c r : Nat} {rp : ObjectRef}
@@ -241,6 +236,11 @@ theorem take_first_spec (hU : Usize64) (hD : WaitsDeliver) (hA : SchedulerRequeu
       List.nil_append, or_assoc]
   have hTk : T z.thread.slot.val ∈
       linkKeys z.thread.slot.val e.endpoint.slot.val [k.prev, k.next] := .head _
+  have hin : ∀ {P : Prop} a, a ∈ linkKeys z.thread.slot.val e.endpoint.slot.val [k.prev, k.next] ∨
+      a = T z.thread.slot.val ∨ a = T v.party.thread.slot.val ∨ a ∈ K ∨ a ∈ chargeItems s →
+      a ∈ WriteSet.empty.keys ∨ a ∈ takeKeys s (partyOf v.party) z.thread.slot.val
+        e.endpoint.slot.val (word64 v.reply, word64 v.transfer) ∨ P := fun a h =>
+    .inr (.inl ((hmK a).2 (h.elim .inl fun h => h.elim (fun h => .inl (h ▸ hTk)) .inr)))
   have hR₀ : Room .empty (takeKeys s (partyOf v.party) z.thread.slot.val e.endpoint.slot.val
     (word64 v.reply, word64 v.transfer)) 0 := room_empty (Nat.le_trans (takeKeys_length ..)
       (by decide))
@@ -254,9 +254,7 @@ theorem take_first_spec (hU : Usize64) (hD : WaitsDeliver) (hA : SchedulerRequeu
   have hsv : (s.unlinkQueue e.endpoint.slot.val z.thread.slot.val).serverOf = s.serverOf :=
     serverOf_eq (fun x => by simp only [State.waitAt, hat]) fun j => by
       rw [unlink_endpointAt (by rw [hP.endpoints.len]; exact hes)]
-      split
-      · next h => rw [h]
-      · rfl
+      split <;> first | rfl | next h => rw [h]
   have hdq : ∀ S res s', (s.unlinkQueue e.endpoint.slot.val z.thread.slot.val).deliver
       z.thread.slot.val (s.threadRef z.thread.slot.val) v.party.thread.slot.val
       (partyOf v.party).process (word64 v.reply, word64 v.transfer)
@@ -311,14 +309,12 @@ theorem take_first_spec (hU : Usize64) (hD : WaitsDeliver) (hA : SchedulerRequeu
       hU Q1 C1 (hp₁.sameLive hT rfl (.inl rfl)) (by rw [live_eq hp₁]; exact hlc)
       (by rw [live_eq hp₁]; exact hl) (hs.ipc.mono fun _ => List.mem_cons_of_mem _) rfl
       (by rw [hs.reply]; exact (put_eta ..).symm.trans (by rw [hz₀])) rfl
-      (hxv.trans (by rw [r1, ← hc]; rfl)) (SamePlace.refl _) (deliverReady_congr hR u1 u2 r1 hsv) (by
+      (hxv.trans (by rw [r1, ← hc]; rfl)) (SamePlace.refl _)
+      (deliverReady_congr hR u1 u2 r1 hsv) (by
         show Room B₁ (_ :: _ :: deliverItems s₁ _ _ _ (partyOf v.party).process _ _) _
         rw [hI]
-        refine hs.staging.room (M := []) hR₀ (fun a ha => .inr (.inl ((hmK a).2 (.inl ha))))
-          (fun a ha => .inr (.inl ((hmK a).2 ?_))) (Nat.le_refl 0)
-        simp only [List.mem_cons] at ha
-        rcases ha with rfl | rfl | ha
-        exacts [.inl hTk, .inr (.inl rfl), .inr (.inr (.inl ha))]))
+        exact hs.staging.room (M := []) hR₀ (fun a ha => hin a (.inl ha)) (fun a ha => hin a (by
+          simp only [List.mem_cons] at ha; clear * - ha; tauto)) (Nat.le_refl 0)))
   obtain rfl : t = t₂ := k2.1.symm
   replace party₂ := party₂ (by rw [hs.reply]; exact P1 _ hp)
   replace g2 : Grown t ws₁ ws₂ B₁ B₂
@@ -331,11 +327,8 @@ theorem take_first_spec (hU : Usize64) (hD : WaitsDeliver) (hA : SchedulerRequeu
   have K2 : ∀ n, (S.waitAt n).kind = (s₁.waitAt n).kind ∧
       (S.threadAt n).run = (s₁.threadAt n).run := fun n => by
     simp only [State.waitAt, hSat n]
-    split
-    · next h => rw [h]; exact ⟨rfl, rfl⟩
-    · split
-      · next h => rw [h]; exact ⟨rfl, rfl⟩
-      · exact ⟨rfl, rfl⟩
+    repeat' split
+    all_goals first | exact ⟨rfl, rfl⟩ | (subst n; exact ⟨rfl, rfl⟩)
   obtain ⟨-, d2, -⟩ := deliver_frame hdel
   have hps := hp₁.trans hPk
   have hlS : S.liveThread = s.liveThread := live_eq hps
@@ -353,14 +346,9 @@ theorem take_first_spec (hU : Usize64) (hD : WaitsDeliver) (hA : SchedulerRequeu
     unfold kindVal
     split <;> first | exact fun _ => ‹_› | nofun
   have g12 := hs.staging.toGrown.trans g2
-  have hR₂ : Room B₂ [T z.thread.slot.val] 0 := Room.mono (room_of_grown (M := []) hR₀
-    g12.buffered.formed.2.1 g12.keys (K := takeKeys ..) (fun a ha => .inr (.inl ((hmK a).2 (by
-      simp only [List.mem_append, List.mem_cons] at ha
-      rcases ha with ha | rfl | rfl | ha
-      exacts [.inl ha, .inl hTk, .inr (.inl rfl), .inr (.inr (.inl ha))]))))
-    (ks := [T z.thread.slot.val]) (fun a ha => .inr (.inl ((hmK a).2 (.inl (by
-      rw [List.mem_singleton.1 ha]; exact hTk))))) (Nat.le_refl 0)) (fun _ h => .inr h)
-    (Nat.le_refl 0)
+  have hR₂ : Room B₂ [T z.thread.slot.val] 0 := g12.room (M := []) hR₀ (fun a ha => hin a (by
+    simp only [List.mem_append, List.mem_cons] at ha; clear * - ha; tauto))
+    (fun a ha => hin a (.inr (.inl (List.mem_singleton.1 ha)))) (Nat.le_refl 0)
   obtain ⟨⟨_, wc₂, t₃, b₃, ws₃⟩, f3, rfl, k3, w1, w2, w3, w4, w5, g3₀, w7, w8⟩ := spec_iff.1
     (hD hU w wc₁ t ws₂ B₂ z.thread Q2.waitsHeld.shaped Q2.waitsHeld.staged Q2.buffered.repr
       hpd.lt (live_of hTS (by rw [hlS]; exact hlc)) hR₂ hkC)
@@ -421,14 +409,10 @@ theorem take_first_spec (hU : Usize64) (hD : WaitsDeliver) (hA : SchedulerRequeu
       (times_congr (times_lent hN z.thread.slot.val v.party.thread.slot.val) hd₃ (by rw [hled₃])
         fun n => by rw [hled₃]; exact ⟨rfl, rfl, rfl⟩) hlr (fun _ => by rw [hd₃]; exact hd) (by
       simp only [hrun₃, ↓reduceIte, reduceCtorEq, hcls]
-      refine g123.room (M := []) hR₀ (fun a ha => .inr (.inl ((hmK a).2 ?_)))
-        (fun a ha => .inr (.inl ((hmK a).2 ?_))) (Nat.le_refl 0)
-      · have h1 : a = T z.thread.slot.val → _ := fun h => h ▸ hTk
-        simp only [List.mem_append, List.mem_cons, List.not_mem_nil, or_false] at ha
-        clear * - h1 ha; tauto
-      · have h1 := hrec a
-        simp only [List.mem_cons] at ha
-        clear * - h1 ha; tauto)
+      refine g123.room (M := []) hR₀ (fun a ha => hin a ?_) (fun a ha => hin a ?_)
+        (Nat.le_refl 0) <;>
+        have h1 := hrec a <;> simp only [List.mem_append, List.mem_cons, List.not_mem_nil,
+          or_false] at ha <;> clear * - h1 ha <;> tauto)
   simp only [hrun₃, ↓reduceIte, reduceCtorEq, hcls, Nat.le_zero, List.length_eq_zero_iff]
     at hy hn g4
   subst hy hn
@@ -529,14 +513,9 @@ theorem TakeReady.rest (h : TakeReady s p i sl now) (hR : Rest s i L u) :
       owner := fun d hd => by rw [hl]; exact h.owner d (hR.dispatch ▸ hd)
       times := times_congr h.times hR.dispatch (by rw [hR.ledger]) fun _ => by
         rw [hR.ledger]; exact ⟨rfl, rfl, rfl⟩
-      transfers := hR.transfers h.transfers
-      loans := hR.ledger ▸ h.loans
-      formed := hR.caps ▸ h.formed
-      holds := hR.caps ▸ h.holds
-      objects := hR.caps ▸ h.objects
-      process := hR.caps ▸ h.process
-      apart := h.apart
-      slots := hR.caps ▸ h.slots
+      transfers := hR.transfers h.transfers, loans := hR.ledger ▸ h.loans
+      formed := hR.caps ▸ h.formed, holds := hR.caps ▸ h.holds, objects := hR.caps ▸ h.objects
+      process := hR.caps ▸ h.process, apart := h.apart, slots := hR.caps ▸ h.slots
       quota := fun j hj => by
         rw [hR.caps, (hR.reply (hR.distinct.2 j hj)).1]
         exact h.quota j (by rw [hR.queue]; exact List.mem_append_right _ hj) }, hk⟩
@@ -615,8 +594,8 @@ theorem take_body_eq {I : ipc.Ipc} {c : ipc.IpcCopies} {w : waits.Waits} {wc : w
         ep now n v.party.process b I c w wc C q l t ws a y k =
       if k < n then
         match (endpointFor I c ep).first with
-        | none => ok (ControlFlow.done (core.result.Result.Ok none, I, c, w, wc, C, q, l, t, ws, a, y,
-            closing t₀ b (reborrow t id)))
+        | none => ok (ControlFlow.done (core.result.Result.Ok none, I, c, w, wc, C, q, l, t, ws, a,
+            y, closing t₀ b (reborrow t id)))
         | some j => (do
           let (r, t₁, b₁) ← ipc.delivery.check I c C l t ws j v.party.process
           match r with
@@ -656,23 +635,15 @@ theorem take_body_eq {I : ipc.Ipc} {c : ipc.IpcCopies} {w : waits.Waits} {wc : w
     | none => rfl
     | some j =>
       dsimp only
-      congr 1; funext ⟨r, t₁, b₁⟩
-      cases r with
-      | Ok _ =>
-        simp only [uncurry_apply_pair]
-        congr 1; funext ⟨r, c₁, wc₁, C₁, q₁, l₁, t₂, b₂, ws₁⟩
-        cases r <;> simp only [uncurry_apply_pair, branch_ok, branch_err, from_residual_err,
-          mapResult, bind_ok] <;> rfl
-      | Err e =>
-        simp only [uncurry_apply_pair]
-        congr 1; funext ⟨r, c₁, wc₁, q₁, t₂, b₂, ws₁⟩
-        cases r with
-        | Err _ => simp only [uncurry_apply_pair, branch_err, from_residual_err, bind_ok]; rfl
-        | Ok _ =>
-          simp only [uncurry_apply_pair, branch_ok, bind_ok]
-          congr 1; funext ⟨r, I₁, c₂, w₁, wc₂, C₁, q₂, l₁, t₃, b₃, ws₂, a₁, y₁⟩
-          cases r <;> simp only [uncurry_apply_pair, branch_ok, branch_err, from_residual_err,
+      congr 1; refine funext ?_; rintro ⟨_ | _, _, _⟩ <;> simp only [uncurry_apply_pair]
+      · congr 1; refine funext ?_; rintro ⟨_ | _, _, _, _, _, _, _, _, _⟩ <;>
+          simp only [uncurry_apply_pair, branch_ok, branch_err, from_residual_err, mapResult,
             bind_ok] <;> rfl
+      congr 1; refine funext ?_; rintro ⟨_ | _, _, _, _, _, _, _⟩ <;>
+        simp only [uncurry_apply_pair, branch_ok, branch_err, from_residual_err, bind_ok]
+      swap; · rfl
+      congr 1; refine funext ?_; rintro ⟨_ | _, _, _, _, _, _, _, _, _, _, _, _, _⟩ <;>
+        simp only [uncurry_apply_pair, branch_ok, branch_err, from_residual_err, bind_ok] <;> rfl
   · rfl
 
 private theorem closing_inPlace {t : objects.ObjectTable} {b : objects.ObjectTable → Slices}
@@ -795,7 +766,8 @@ private theorem take_loop_spec (hU : Usize64) (hC : WaitsComplete) (hE : Schedul
       obtain ⟨⟨_, I₁, c₂, w₁, wc₂, C₁, q₂, l₁, t₃, b₃, ws₂, a₁, y₁⟩, f3, rfl, k3, hnext⟩ :=
         spec_iff.1 (AfterRefusals.next hU hW hd hr.objects hr.formed
           hr.holds.2.2.2.2.2.2.2.1 h hf hp rfl hP' hend.party
-          (hg.caps h.caps (plain_end _ _ _ _ _ _)) (moved_iff.1 hend.moved) hend.sources hend.frame.1
+          (hg.caps h.caps (plain_end _ _ _ _ _ _)) (moved_iff.1 hend.moved) hend.sources
+          hend.frame.1
           (c4.trans (by simp only [completionOf, c3])) c1 c2)
       obtain ⟨k', f4, hk'⟩ := spec_iff.1 (U64.add_spec (x := k) (y := 1#u64) (by scalar_tac))
       replace hk' : k'.val = k.val + 1 := hk'
