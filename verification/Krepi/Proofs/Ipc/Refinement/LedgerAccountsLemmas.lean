@@ -8,33 +8,19 @@ import Krepi.Proofs.BudgetLedger.ArithLemmas
 import Krepi.Proofs.Ipc.Refinement.TryLemmas
 
 /-!
-# Budget ledger: refinement of the arithmetic of the accounts
+# IPC: refinement of the arithmetic of the accounts of the ledger
 
 The triples of the functions of the module `accounts` of the ledger, each as
-the refinement of its counterpart in `Krepi.Spec.BudgetLedger`.
+the refinement of its counterpart in `Krepi.Spec.BudgetLedger`. They take the
+period of a ledger, its epoch, period and caps, apart from the ledger:
+`PeriodRepr p L` states that `p` is that of `L`.
 
-The functions take the period of a ledger, its epoch, period and caps, apart
-from the ledger. `PeriodRepr p L` states that the period `p` of the code is
-that of the ledger `L` of the specification, so a triple applies to every
-ledger with this epoch, period and caps, the one after a write included:
-`period_of_spec`, `periodRepr_of_ledgerOf`.
-
-- the period: `index_spec`, `period_end_spec`, `cap_spec`;
-- the rules: `budget_spec`, `replenished_spec`, `remaining_spec`,
-  `charged_spec`;
-- records and class ledgers: `up_to_date_spec`, `class_up_to_date_spec`,
-  `charge_record_spec`, `charge_class_spec`, `admitted_spec`;
-- `Ledger::new`: `ticks_down_spec`, `ticks_up_spec`, `all_fit_spec`,
-  `within_spec`, and `new_ledger_spec`, whose ledger stands for the starting
-  state.
-
-The code checks each operation in 64 bits and the specification computes on
-exact numbers and writes the result back once. The premises of the triples
-are what the checks need: a period of at least 1 tick for the division; for a
-charge an interval that does not end before it starts and a `spent` of at most
-its start less the epoch (`charged_bounds`); and for the end of a period a
-period below $2^{62}$ and a time from the epoch to below $2^{63}$. A product of boundaries
-and a budget beyond 64 bits is more than every `spent`, so both sides give 0.
+The code checks each operation in 64 bits, and the specification computes on
+exact numbers. The premises are what the checks need: a period of at least 1
+tick; for a charge an interval that does not end before it starts and a
+`spent` of at most its start less the epoch (`charged_bounds`); and for the
+end of a period a period below $2^{62}$ and a time from the epoch to below
+$2^{63}$.
 -/
 
 @[expose] public section
