@@ -555,7 +555,9 @@ the slot $s$.
   (`initialSlots`). So each copy is a descendant of its source. The child has a
   usable capability to its own process with CREATE exactly when the mask of the
   process has bit 4. The child is alive and has no child, and its thread is
-  ready.
+  ready. It comes last among the children of its creator, after the earlier
+  ones in their order, and every other process has the children that it had, in
+  their order.
 - `CreationCharged`: the owner and the first capability of each new object, and
   the quota records field by field, every amount that is not named unchanged.
   An endpoint or a notification is owned by its caller and charges it one
@@ -959,7 +961,7 @@ follows from `ErrorsAsListed` as well, whose tables have none.
 | The quota records of the caller, the child, the root and the kernel domain | `CreationCharged`, `SlotsExact` | `createAndBootUsageFields`, `commitUsageFields` | `QuotasAccepted`, `RootBootsAccepted` | `endpoints-admission-1` and `-3`, `notifications-admission-1` and `-3` |
 | The bound thread of an endpoint | `EndpointAligned`; `WritesWithinKeys` for every other endpoint | `createEndpointOk` | `EndpointsAccepted`, `NoChangeAccepted` | `endpoints-admission-1`, `endpoints-lifetime-2` |
 | The table of a child, and the other entries of every table | `ChildStartsWithGiven` | `masksFilled`, `spawnCommitOk` | `InitialCapabilitiesAccepted`, `InitialCapabilitiesRejected` | None |
-| The links of the children | The statements of `State.ChildrenLinked`; `WritesWithinKeys` | `spawnCommitOk` | `NoChangeAccepted` | None |
+| The links of the children | `ChildStartsWithGiven`, with their order; the statements of `State.ChildrenLinked`; `WritesWithinKeys` for the other entries | `spawnCommitOk` | `NoChangeAccepted` | None |
 | The state of a new process, and whether its thread is ready | `ChildStartsWithGiven`, `CreationCharged` for the root; `WritesWithinKeys` for every other process and thread | `spawnCommitOk`, `bootRootOk` | `NoChangeAccepted`, `RootBootsAccepted` | None |
 | The process of a new thread | The statements of `State.ThreadsPaired`; `ChildStartsWithGiven`; `WritesWithinKeys` for every other thread | `spawnCommitOk`, `bootRootOk` | `NoChangeAccepted` | None |
 | The class, the ceiling and the holdings of a thread; the ledger and the dispatch | `SpawnCommitProjectsLedger`, `BootRootProjectsLedger`, `OthersProjectLedger` | `spawnCommitOk`, `commitUsageFields`, `bootRootOk` | `QuotasAccepted`, `RootBootsAccepted` | None |
@@ -1009,7 +1011,7 @@ The sections of the contract:
 | [Errors](contract.md#errors) | `Error`, `Error.name`, `Error.place`, `Error.first`, `both`; `ErrorsAsListed`, `RefusalChangesNothing`; the table below. The prototype's names have no definition |
 | [Check and execute](contract.md#check-and-execute) | `Key`, `Core.createKeys`, `State.commitKeys` with `Core.grantKeys`, `State.bootKeys`, `Core.SameOutside`, `State.SameOutside`; `WritesWithinKeys`, `RefusalChangesNothing` |
 | [Work bounds](contract.md#work-bounds) | The bounds of the write sets in `WritesWithinKeys`, of the grants and segments in `State.WellFormed`, and of the plans, the list whose length `PlansInOrder` gives. The numbers of steps of the code are not stated |
-| [Determinism](contract.md#determinism) | Every definition is a function of the state and the arguments; `Core.choosePool`, `Core.chooseAsid`; `Core.linkChild` for the order of the children. The order of a run queue and the frames are not in the state |
+| [Determinism](contract.md#determinism) | Every definition is a function of the state and the arguments; `Core.choosePool`, `Core.chooseAsid`; `Core.linkChild` for the order of the children, which `ChildStartsWithGiven` states. The order of a run queue and the frames are not in the state |
 | [State fields](contract.md#state-fields) | The table below; `Tokens` |
 | [Testing obligations](contract.md#testing-obligations) | The replay of the vectors through `Krepi.SpecTests.Creation.Replay`; the host tests and the QEMU tests are those of the implementation |
 | [Open obligations](contract.md#open-obligations) | None is stated as closed here: `Core`, `Boot` and the readings above say what each leaves open |

@@ -113,7 +113,9 @@ CREA-R01). After a commit, for the slots, the masks and the grants that were sta
   which the commit makes them; so every initial capability descends from its creator's;
 - the child has a usable capability to its own process with CREATE exactly when the mask of the
   process has the bit 4;
-- the child is alive, without a child, and its thread is ready. -/
+- the child is alive, without a child, and its thread is ready; it comes last among the children of
+  its creator, after the earlier ones in their order, and every other process has the children that
+  it had, in their order. -/
 def ChildStartsWithGiven : Prop :=
   ∀ (s s' : State) decode creator thread a now step,
     FirstCaps.Holds s.core.caps → s.Holds → s.core.CreatorRuns creator thread →
@@ -138,7 +140,8 @@ def ChildStartsWithGiven : Prop :=
           ((∃ i < c'.caps.state.slots, ∃ e ∈ entryAt i, e.state = .usable ∧ e.kind = .process ∧
               e.object = new.1 ∧ 16 &&& e.rights.toNat = 16) ↔ 16 ≤ r.processMask.toNat) ∧
           c'.alive[new.1.slot.toNat]? = some true ∧ c'.ready[new.2]? = some true ∧
-          (c'.linksAt new.1.slot.toNat).first = none
+          ∀ i < c'.links.length, c'.childrenAt i =
+            s.core.childrenAt i ++ if i = creator.slot.toNat then [new.1.slot.toNat] else []
 
 /-! ## 3. The charges, the owners and the first capabilities -/
 
