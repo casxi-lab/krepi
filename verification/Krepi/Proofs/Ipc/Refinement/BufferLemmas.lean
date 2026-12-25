@@ -753,4 +753,9 @@ theorem stage_eq (ws : objects.WriteSet) (t : objects.ObjectTable) (k : objects.
   unfold objects.write_set.WriteSet.stage
   rw [hv, bind_ok, stage_in_eq ws v k hU]
 
+/-- A buffer of no items, as a commit leaves it, stands for the empty buffer. -/
+theorem writeSetRepr_empty (ws : objects.WriteSet) :
+    WriteSetRepr { ws with len := 0#usize } WriteSet.empty :=
+  ⟨Nat.zero_le _, by simp [WriteSet.empty]⟩
+
 end Krepi.Proofs.Ipc.Refinement.ObjectsLemmas

@@ -675,4 +675,19 @@ the room that the limit leaves. -/
   unfold objects.table.less_one
   step*
 
+/-! ## The state of a slot and the counts of a pool -/
+
+theorem is_free_eq (s : objects.SlotState) :
+    objects.is_free s = ok (freeState (stateOf s)) := by
+  cases s <;> rfl
+
+/-- `ObjectTable::counts`: the counts at the place of the pool, which stand for
+those of `ObjectTable.counts` (`countsOf_countsIn`). -/
+theorem counts_eq (t : objects.ObjectTable) (p : objects.Pool) :
+    objects.table.ObjectTable.counts t p = ok (countsIn t p) := by
+  obtain ⟨i, hi, hv, hl⟩ := spec_iff.1 (pool_index_spec p)
+  have hr := objects_eq_of_spec (Array.index_usize_spec t.counts i (by simp; omega))
+  unfold objects.table.ObjectTable.counts
+  simp only [hi, hr, bind_ok, countsIn, hv]
+
 end Krepi.Proofs.Ipc.Refinement.ObjectsLemmas
