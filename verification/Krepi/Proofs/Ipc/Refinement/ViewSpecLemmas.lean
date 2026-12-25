@@ -180,7 +180,8 @@ theorem deliverAtOnce_view {s s' : State} {p : Party} {f : Found} {c v i : Nat} 
   obtain ⟨b1, b2, b3, b4⟩ := block_slots h2 (by rw [← hd, ← hD]; rfl)
   refine ⟨s1, res, h1, b1, b3, fun j => ?_, fun x => ?_⟩
   · rw [State.endpointAt, b2]
-    exact (endpointAt_setEndpoint s1 _ _ j).trans (by simp only [State.endpointAt, hE, hi, and_true])
+    exact (endpointAt_setEndpoint s1 _ _ j).trans
+      (by simp only [State.endpointAt, hE, hi, and_true])
   · rw [b4]
     by_cases hx : x = p.thread.slot.toNat
     · simp [hx, hT, hL, hc, Ne.symm hvc]
