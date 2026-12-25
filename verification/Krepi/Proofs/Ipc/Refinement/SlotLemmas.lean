@@ -8,14 +8,11 @@ import Krepi.Proofs.Objects.Refinement.BasicLemmas
 /-!
 # IPC: one thread slot of the relation
 
-What `SlotRepr` says of the three records of a thread slot, and how it is moved
-by the writes of the entries. `slotRepr_iff` ties it to the clauses of the
-relation of the statements. A slot that shows a call, a wait or a scheduling
-state has its own record, and is live (`calling`, `waiting`, `running`); of a
-live thread the code reads the record of the state (`replyFor`, `waitFor`). The
-moves are the write of the reply record (`setReply`), the end of a wait
-(`ended`), its beginning (`begun`), the delivery of a queued call (`delivered`)
-and the links in the queue of an endpoint (`links`).
+`slotRepr_iff` ties `SlotRepr` to the clauses of the statements. A slot that
+shows a call, a wait or a run has its own live record (`calling`, `waiting`,
+`running`), and of a live thread the code reads the record of the state
+(`replyFor`, `waitFor`). The writes of the entries move the slot: `setReply`,
+`ended`, `begun`, `delivered`, and `links` for the queue of an endpoint.
 -/
 
 @[expose] public section

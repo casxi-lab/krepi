@@ -10,14 +10,11 @@ import Krepi.Proofs.Objects.Refinement.BasicLemmas
 # IPC: the relation from its parts, and the moves of the parts
 
 `stateRepr_iff` and `endpointsRepr_iff` split the relations of the statements
-into the parts of `RelationLemmas` and join them again. Between the two an entry
-moves `EndpointsStand` and `ThreadsStand` by the writes of the code, one slot
-after the other in the order of the specification: `EndpointsStand.set`,
-`ThreadsStand.thread`, and `ThreadsStand.linkNext`, `linkPrev` and `unlink` for
-the queue of an endpoint, whose neighbours may be any slots. `write` and
-`of_slots` do the same from the slots of the state after an operation. The reads
-of a live reference are `liveThread_reads`, `endpoint_reads`,
-`ThreadsStand.at_ref` and `EndpointsStand.endpointFor`.
+into the parts of `RelationLemmas` and join them again. In between a write of
+the code moves a part: `EndpointsStand.set`, `ThreadsStand.thread`, and
+`ThreadsStand.unlink` for the queue of an endpoint, whose neighbours may be any
+slots. `EndpointsStand.write` and `ThreadsStand.of_slots` take the slots of the
+state after an operation in their place.
 -/
 
 @[expose] public section
@@ -274,14 +271,13 @@ theorem ThreadsStand.of_slots (h : ThreadsStand V s) (hp : PoolsKept s.table s'.
     rw [threadAt_of_le (by rw [hn, h.len]; exact Nat.le_of_not_lt hi), hl]
     exact SlotRepr.fresh
 
-/-- The three records of one slot written at once. -/
-theorem ThreadsStand.thread (h : ThreadsStand V s) (i : Nat) (f : ThreadSlot → ThreadSlot)
-    {x : ipc.Reply} {y : waits.WaitRecord} {z : objects.ObjectRef × scheduler.RunState}
-    (hs : i < s.threadCapacity →
-      SlotRepr V.sets (s.threadRef i) (threadLive s i) x y z (f (s.threadAt i))) :
+/-- The three records of slot `i` written at once, which leaves `u` in the state. -/
+theorem ThreadsStand.thread (h : ThreadsStand V s) (i : Nat) {x : ipc.Reply}
+    {y : waits.WaitRecord} {z : objects.ObjectRef × scheduler.RunState} {u : ThreadSlot}
+    (hs : i < s.threadCapacity → SlotRepr V.sets (s.threadRef i) (threadLive s i) x y z u) :
     ThreadsStand { V with reply := put V.reply i x, wait := put V.wait i y, run := put V.run i z }
-      (s.modifyThread i f) :=
-  h.of_slots (s' := s.modifyThread i f) (poolsKept_refl _) (List.length_set ..) fun j hj => by
+      (s.modifyThread i fun _ => u) :=
+  h.of_slots (s' := s.modifyThread i _) (poolsKept_refl _) (List.length_set ..) fun j hj => by
     rw [threadAt_modifyThread]
     by_cases hi : j = i
     · subst hi
@@ -326,9 +322,7 @@ theorem ThreadsStand.links (h : ThreadsStand V s ∧ QueuedWait s) (i : Nat) (a 
     ThreadsStand { V with wait := put V.wait i { V.wait i with queue := a } } s' ∧
       QueuedWait s' := by
   refine ⟨?_, fun j => ?_⟩
-  · have := h.1.thread i
-      (fun u => { u with wait := { u.wait with prev := p u.wait, next := n u.wait } })
-      fun _ => (h.1.slot i).links (h.2 i) a fun _ => ha _
+  · have := h.1.thread i fun _ => (h.1.slot i).links (h.2 i) a fun _ => ha _
     rw [put_eta, put_eta] at this
     exact this
   · simp only [State.replyAt, State.waitAt, State.modifyWait, threadAt_modifyThread]

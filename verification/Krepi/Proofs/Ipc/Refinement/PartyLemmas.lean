@@ -7,11 +7,8 @@ import Krepi.Proofs.Ipc.IpcStateLemmas
 /-!
 # IPC: the receiver that a reply record names
 
-The moves of `PartyRepr` and of `PartiesStand`, beside those of the rest of the
-relation. Only this module and `stateRepr_iff` read the clause: an entry shows
-it at a slot that it writes by `none` (no slots are named), `receives` (a receive
-begins) or a lemma named after the move of the slot, and at every slot by
-`PartiesStand.of_slots` or `PartiesStand.thread`.
+The moves of `PartyRepr` and `PartiesStand`, beside those of the rest of the
+relation. Only this module and `stateRepr_iff` read the clause.
 -/
 
 @[expose] public section
@@ -82,10 +79,9 @@ theorem PartiesStand.of_slots (h : ThreadsStand V s) (hp : PoolsKept s.table s'.
 
 /-- The write of one slot, beside `ThreadsStand.thread`. -/
 theorem PartiesStand.thread (h : PartiesStand R s) (hT : ThreadsStand V s) (i : Nat)
-    (f : ThreadSlot → ThreadSlot)
-    (hs : i < s.threadCapacity → PartyRepr (s.threadRef i) x (f (s.threadAt i))) :
-    PartiesStand (put R i x) (s.modifyThread i f) :=
-  of_slots (s' := s.modifyThread i f) hT (poolsKept_refl _) (List.length_set ..) fun j hj => by
+    (hs : i < s.threadCapacity → PartyRepr (s.threadRef i) x u) :
+    PartiesStand (put R i x) (s.modifyThread i fun _ => u) :=
+  of_slots (s' := s.modifyThread i _) hT (poolsKept_refl _) (List.length_set ..) fun j hj => by
     rw [threadAt_modifyThread]
     by_cases hi : j = i
     · subst hi
