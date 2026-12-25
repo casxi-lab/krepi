@@ -45,8 +45,9 @@ pub struct Specification {
 }
 
 /// Whether a target is registered for the gate or only planned: a planned
-/// target is only extracted and type-checked, and needs no obligation and
-/// no mutant.
+/// target is only extracted and type-checked, and checked against its
+/// registration when it has an entry in `proves`, and needs no obligation
+/// and no mutant.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Deserialize, serde::Serialize)]
 #[serde(rename_all = "lowercase")]
 pub enum State {

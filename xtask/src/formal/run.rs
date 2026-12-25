@@ -2101,6 +2101,7 @@ pub(crate) mod tests {
             ("cannot list /r/krepi: denied", "cannot list .: denied"),
             ("in /r/krepi/, in /r/krepi//a", "in ., in a"),
             ("--dir=/r/krepi/a '/r/krepi'", "--dir=a '.'"),
+            ("[/r/krepi] (/r/krepi/a)", "[.] (a)"),
             (
                 r#"(2): ["/private/r/krepi/a", "/r/krepi-2/a"]"#,
                 r#"(2): ["a", "/r/krepi-2/a"]"#,
@@ -2199,6 +2200,28 @@ pub(crate) mod tests {
             &format!("{{\"schema\": 3, \"specifications\": [], \"targets\": {targets}}}\n"),
         );
         fixture.commit_all();
+    }
+
+    /// Writes the function `f` in the kernel crate of `fixture` and makes the
+    /// tools translate it for the target `name`, whose module has the name of
+    /// the target in upper case. The caller commits the crate.
+    pub(crate) fn translate_f(fixture: &Fixture, name: &str) {
+        let source = "#![no_std]\npub fn f() -> u32 {\n    1\n}\n";
+        fixture.write("kernel/src/lib.rs", source);
+        let (shape, module) = (format!("artifacts/shapes/{name}"), name.to_uppercase());
+        let from = fixture.root().join(&shape).display().to_string();
+        fixture.write(&format!("artifacts/shapes/KrepiGen.{module}.from"), &from);
+        let translation = serde_json::json!({"types": [], "functions": [
+            {"rust_name": "krepi_kernel::f", "lean_name": format!("KrepiGen.{module}.f"),
+             "lean_file": format!("KrepiGen/{module}/Funs.lean"), "is_local": true,
+             "is_opaque": false, "source": {"file": "src/lib.rs"}}]});
+        fixture.write(
+            &format!("{shape}/translation.json"),
+            &translation.to_string(),
+        );
+        for file in ["Types", "Funs"] {
+            fixture.write(&format!("{shape}/KrepiGen/{module}/{file}.lean"), "");
+        }
     }
 
     /// A phase that concludes its unit `base` as verified.
@@ -3694,6 +3717,12 @@ pub(crate) mod tests {
         // Without an entry in `proves`, the registration is not checked.
         targets[1]["unclosed"] = targets[1]["proves"].take();
         targets[1]["proves"] = serde_json::json!([]);
+        register(&fixture, &targets.to_string());
+        assert_eq!(run(), (Status::Scoped, Vec::new()));
+        // A right registration passes once the function is translated.
+        translate_f(&fixture, "p");
+        targets[1]["proves"] = targets[1]["unclosed"].take();
+        targets[1]["unclosed"] = serde_json::json!([]);
         register(&fixture, &targets.to_string());
         assert_eq!(run(), (Status::Scoped, Vec::new()));
     }

@@ -525,9 +525,7 @@ reports an `Application type mismatch`. With a variant `Bool`, a derived
 `PartialEq` is enough, since its `eq` returns a `bool`; with a variant
 `Result`, any method is. The failure appears only in a target that reaches
 such a function: the enumeration itself translates, and so do functions
-outside its namespace. A variant `Option` or `String` fails in the same way
-where a method has that type in its signature, and a variant `Nat`
-translated; no case records these three.
+outside its namespace.
 
 **Example.**
 
@@ -545,9 +543,9 @@ pub fn same(one: &Key, other: &Key) -> bool {
 
 **Alternative.** In new code the variant has another name, such as `Truth`
 or `Outcome`. In merged code that keeps the name, the roots of the target do
-not reach such a function; or the target cuts it, lists it as `unclosed` and
-states its theorems in terms of it
-([proof targets](../formal-verification.md#proof-targets)).
+not reach such a function; or the target cuts it, lists it as `unclosed`, a
+derived method such as `eq` as `derived`, and states its theorems in terms of
+it ([proof targets](../formal-verification.md#proof-targets)).
 
 **Qualification.** In krepi, the cases `r8-variant-named-bool` and
 `r8-variant-named-result` (ill-typed). In the CAS project, no corresponding
@@ -1073,13 +1071,13 @@ sequential refinement:
     Aeneas reports `Nested borrows are not supported yet` where the empty
     slice is a `const`, and `Unimplemented: found a loan and its
     corresponding borrow in the same region abstraction` where it is `&[]`,
-    and leaves the function without its body. Alternative: each arm checks
-    its own slice and builds its own value; or a private function holds the
-    `match` and returns the joined slice at once, and its caller makes the
-    checks and builds the value. Qualification: `option-slice-join`,
-    `option-slice-call-in-value` and `option-slice-literal-check`
-    (rejected), and `option-slice-literal`, `option-slice-arms` and
-    `option-slice-helper` (translated).
+    observed with a check alone, and leaves the function without its body.
+    Alternative: each arm checks its own slice and builds its own value; or
+    a private function holds the `match` and returns the joined slice at
+    once, and its caller makes the checks and builds the value.
+    Qualification: `option-slice-join`, `option-slice-call-in-value` and
+    `option-slice-literal-check` (rejected), and `option-slice-literal`,
+    `option-slice-arms` and `option-slice-helper` (translated).
   - A byte-string literal returned as `&'static [u8]`, also from the arms
     of a `match`. Aeneas reports `There should be no bottoms in the value`
     and leaves the function without its body. Alternative: the literal is

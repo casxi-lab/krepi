@@ -2115,12 +2115,14 @@ failure otherwise ([results](#results)).
 `cargo xtask formal check` refuses the import of a planned file before any
 build: it reports each hand-written module that is not the module of a
 planned statement and reaches one through the imports of the file headers,
-with the path. It reads the registry, not the proofs, so it differs from the
-builds in two cases:
+with the path. It reads neither the proofs nor the waivers, so it differs
+from the builds in three cases:
 
 - a module whose proof is finished while its statement is still registered
   as `planned` may not be imported either; with the statement registered as
   `proved` it may;
+- a module that a [waiver](#waivers) leaves out of the round is reported as
+  any other, though neither the qualification job nor a lane builds it;
 - a planned module that imports a planned module of another lane is not
   reported, and the round of its lane rejects it, since the second build
   accepts the warnings of the planned modules of the part alone.
@@ -3488,7 +3490,7 @@ written as an object; a field that the table does not list is refused:
 | Field | Meaning |
 | --- | --- |
 | `name`, `module`, `feature` | Target name, generated Lean namespace, feature ID (`krepi.<area>.<feature>`) |
-| `state` | `formal`, the default, for a target that the gate verifies, or `planned` for one that it only extracts and type-checks, and checks against its registration when `proves` has an entry; a run of the whole gate selects the formal targets, a planned one runs when `--target` names it, and a run with a base round extracts, for that round, each planned one whose generated modules a hand-written module imports |
+| `state` | `formal`, the default, for a target that the gate verifies, or `planned` for one that it only extracts and type-checks, and checks against its whole registration when `proves` has an entry; a run of the whole gate selects the formal targets, a planned one runs when `--target` names it, and a run with a base round extracts, for that round, each planned one whose generated modules a hand-written module imports |
 | `budget` | The seconds that the unit of the target and its mutants may take, 1,800 when the field is left out, of a target without `parts` |
 | `parts` | The parts of the target, from 1 to at most 4, each a job of the gate of its own ([shards and merge](#shards-and-merge)): each an object with its `budget`, 1,800 when the field is left out, and its `mutants`, the names of the registered mutants that it runs. Left out or empty, the target is one part with its `budget` and every mutant |
 | `description` | What the target proves, in one paragraph |
@@ -5155,9 +5157,10 @@ so a tool change that alters a translation fails before it reaches a
 target. Besides the shapes taken from
 the CAS project, cases record a body chosen by `cfg` (`cfg-shape`), a const
 generic parameter (`const-generic`) and each construct R1 to R9 of the
-provable subset (`r1-function-item-value` to `r9-lean-keyword-binding`), with
-what the pinned tools give them, and the shapes of the code of the device-tree
-and page-tables components: views and iterators of their own
+provable subset (`r1-function-item-value` to `r7-private-enum` and
+`r8-variant-named-bool` to `r9-lean-keyword-binding`), with what the pinned
+tools give them, and the shapes of the code of the device-tree and
+page-tables components: views and iterators of their own
 (`borrowed-view-by-value`, `own-iterator-next`, `slice-range-generic`,
 `iterator-in-iterator`, `iterator-driven-loop`, `plan-iterator-from-mut`),
 byte strings, slices and arrays (`byte-string-slice`, `byte-string-return`,
@@ -5305,8 +5308,10 @@ there is any:
 - a list of survivors that does not parse, is not that of a registered
   target at its path, or has a survivor without a class or a reason
   ([source mutants and survivors](#source-mutants-and-survivors));
-- a hand-written module without a planned statement that reaches the module
-  of one through its imports ([base round](#base-round));
+- a `statements.json` that is not tracked or does not parse, a hand-written
+  module that is not a UTF-8 regular file, and one without a planned
+  statement that reaches the module of one through its imports
+  ([base round](#base-round));
 - what the gate does not support yet: an `exclude` cut point, a model in
   `verification/models.json` and, in either layout, a target with `models`,
   planned or formal. The last refusal is temporary: the installation does

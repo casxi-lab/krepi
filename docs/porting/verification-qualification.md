@@ -308,24 +308,26 @@ of its own:
 The other new cases record shapes of the device-tree, page-table,
 object-table, context, budget-ledger, capabilities, waits and IPC modules
 and constructs that the tools reject in them, and `enum-in-two-parts` two
-extractions of one enumeration; the 3 from `r8-variant-named-bool` on record
-items of the provable subset. But for `result-array-by-value`,
-`plan-loop-descent` and `enum-in-two-parts`, their expectations are what the
-same tools gave on `darwin-arm64` for the extraction with the arguments of
-the gate: the diagnostics, the external items and the loops. Those three
-were not extracted there: their expectations are what the qualification of
-the gate gives, which is the first to extract them and to build their
-generated code. It is also the first to extract
-`components-in-one-write-set` in its present form, since the tools rejected
-a branch of its first form, and the first to build the generated code of the
-device-tree cases that are translated; that of each page-table case, of each
-object-table case that is translated, of each context case, of the
-budget-ledger case, of each capabilities case up to `chained-plan-steps`
-that is translated and of the waits and IPC cases but
+extractions of one enumeration; `r8-variant-named-bool`,
+`r8-variant-named-result` and `r9-lean-keyword-binding` record items of the
+provable subset, and the last 4 the bounds of `option-slice-join`. But for
+`result-array-by-value`, `plan-loop-descent` and `enum-in-two-parts`, their
+expectations are what the same tools gave on `darwin-arm64` for the
+extraction with the arguments of the gate: the diagnostics, the external
+items and the loops. Those three were not extracted there: their
+expectations are what the qualification of the gate gives, which is the
+first to extract them and to build their generated code. It is also the
+first to extract `components-in-one-write-set` in its present form, since
+the tools rejected a branch of its first form, and the first to build the
+generated code of the device-tree cases that are translated; that of each
+page-table case, of each object-table case that is translated, of each
+context case, of the budget-ledger case, of each capabilities case up to
+`chained-plan-steps` that is translated and of the waits and IPC cases but
 `components-in-one-write-set` also built with `lake build --wfail` on
 `darwin-arm64`, and so did that of `option-slice-literal` and
-`option-slice-helper`. The same build gave the type errors of the 3 cases from
-`r8-variant-named-bool` on.
+`option-slice-helper`. The same build gave the type errors of
+`r8-variant-named-bool`, `r8-variant-named-result` and
+`r9-lean-keyword-binding`.
 
 | Case | Shape | Expectation |
 | --- | --- | --- |
