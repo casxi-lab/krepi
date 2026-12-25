@@ -4,21 +4,20 @@ public import Krepi.Proofs.Capabilities.Refinement.PlanSpecLemmas
 public import Krepi.Proofs.Ipc.Refinement.CapsLookupLemmas
 import Mathlib.Util.CountHeartbeats
 import Krepi.Proofs.Capabilities.CapTableLemmas
+import Krepi.Proofs.Capabilities.CloseLemmas
 import Krepi.Proofs.Capabilities.DeriveLemmas
 
 /-!
-# Capabilities: the plan of a filling in the code
+# IPC: the plan of a filling in the code
 
-The functions of `placing.rs` that write nothing: the checks of `install`,
-`derive` and `copy`, which give the plan of the new entry, and the keys of its
-write set.
+The functions of `placing.rs` that write nothing: the checks of `install` and
+`derive`, which give the plan of the new entry, the keys of its write set, and
+the checks of a delivery, `check_slot` and `check_depth`.
 
 - `PlanVal` relates a plan of the code to that of the specification, a
-  capability and its parent: the reference and the entry that the filling
-  writes, the parent, and whether it has a child already.
-- The first theorems hold for any values; `free_slot_spec`, `child_spec`,
-  `install_spec`, `derive_spec` and `copy_spec` agree with the checks of the
-  specification under the reads of a state.
+  capability and its parent.
+- The first theorems hold for any values; the triples `.._spec` agree with the
+  checks of the specification under the reads of a state.
 - `keysIn_plan`: the keys are the items `placeItems` of the filling.
 -/
 
@@ -180,6 +179,43 @@ theorem free_slot_spec (o : objects.ObjectRef) (i : U32) :
   unfold capabilities.placing.free_slot State.checkTarget
   simp only [hv, bind_ok, is_filled_eq, filled_eq_state, ← vv.state, lift]
   cases v.state <;> first | exact spec_of_eq rfl hr | exact spec_of_eq rfl rfl
+
+/-- `check_slot`: the number of a target slot, then its checks. -/
+theorem check_slot_spec (o : objects.ObjectRef) (slot : U64) :
+    capabilities.placing.check_slot st ws o slot ⦃ r => Agrees (fun _ _ => True) errorOf r
+      (if s.slots ≤ (word64 slot).toNat then .error .invalidSlot
+        else s.checkTarget (refOf o) (word64 slot).toNat) ⦄ := by
+  unfold capabilities.placing.check_slot
+  simp only [word64_toNat, table_slot_eq, h.slots, bind_ok]
+  by_cases hs : slot.val < s.slots
+  swap
+  · simp only [hs, Nat.le_of_not_lt hs, ↓reduceIte, branch_err, from_residual_err, bind_ok,
+      spec_ok]
+    rfl
+  obtain ⟨y, hy, vy⟩ := spec_iff.mp (free_slot_spec hU h o (scalarOf .U32 slot.val))
+  rw [scalarOf_val (Nat.lt_trans (h.slots ▸ hs) st.slots.hmax)] at vy
+  simp only [hs, Nat.not_le_of_lt hs, ↓reduceIte, branch_ok, bind_ok, hy]
+  rcases y with y | y
+  · obtain ⟨_, hc, -⟩ := agrees_ok_iff.mp vy
+    simp only [hc, branch_ok, bind_ok, spec_ok]
+    exact True.intro
+  · rw [agrees_err_iff.mp vy]
+    simp only [branch_err, from_residual_err, bind_ok, spec_ok]
+    rfl
+
+/-- `check_depth`: whether the entry that a reference names has a live path below the bound. -/
+theorem check_depth_eq (r : capabilities.EntryRef) :
+    capabilities.placing.check_depth st ws r =
+      ok (if ((s.entryOf (entryRefOf r)).path.filter s.live).length < MAX_DEPTH then .Ok ()
+        else .Err .DepthExceeded) := by
+  obtain ⟨l, hl, vl⟩ := spec_iff.mp (path_spec hU r h)
+  obtain ⟨a, ha, va⟩ := spec_iff.mp (ancestors_spec hU h l)
+  have hd : a.len < capabilities.MAX_DEPTH ↔
+      ((s.entryOf (entryRefOf r)).path.filter s.live).length < MAX_DEPTH := by
+    rw [← (va.of_pad vl).len, UScalar.lt_equiv]; unfold capabilities.MAX_DEPTH; rfl
+  unfold capabilities.placing.check_depth
+  simp only [hl, ha, hd, bind_ok]
+  exact (apply_ite ok _ _ _).symm
 
 /-- `child` on a source that the lookup finds: the last checks, and a child of it at the end of the
 chain of its children. -/
@@ -355,5 +391,70 @@ theorem derive_spec (rights : U64) (holder : objects.ObjectRef) (slot badge : U6
     exact hc
 
 end State
+
+/-! ## The checks of a delivery, and a receiver whose pool number is unknown -/
+
+section Entries
+
+variable {T : capabilities.Tables} {t : objects.ObjectTable} {ws : objects.WriteSet}
+  {B : Krepi.Spec.Objects.WriteSet} {s : State}
+
+/-- `Tables::check_slot`: `InvalidSlot` beyond the tables, or the checks of the target slot. -/
+theorem tables_check_slot_spec (hU : Usize64) (hB : StateRepr T t ws B s) (o : objects.ObjectRef)
+    (slot : U64) :
+    capabilities.Tables.check_slot T t ws o slot ⦃ r => Agrees (fun _ _ => True) errorOf r
+      (if s.slots ≤ (word64 slot).toNat then .error .invalidSlot
+        else s.checkTarget (refOf o) (word64 slot).toNat) ⦄ := by
+  unfold capabilities.Tables.check_slot
+  simp only [entries_eq, stored_eq, bind_ok]
+  exact check_slot_spec hU (reads_of_run (run_start hB)) o slot
+
+/-- `Tables::check_depth` on any reference. -/
+theorem tables_check_depth_eq (hU : Usize64) (hB : StateRepr T t ws B s)
+    (r : capabilities.EntryRef) :
+    capabilities.Tables.check_depth T t ws r =
+      ok (if ((s.entryOf (entryRefOf r)).path.filter s.live).length < MAX_DEPTH then .Ok ()
+        else .Err .DepthExceeded) := by
+  unfold capabilities.Tables.check_depth
+  simp only [entries_eq, stored_eq, bind_ok]
+  exact check_depth_eq hU (reads_of_run (run_start hB)) r
+
+/-- `Tables::check_depth` on a source that resolves: the check of the path of its new child. -/
+theorem tables_check_depth_spec (hU : Usize64) (hB : StateRepr T t ws B s) (hw : s.WellFormed)
+    {caller : ObjectRef} {hd : UInt64} {c : Checks} {si : Nat} {se : Entry}
+    (hs : s.resolveHandle caller hd c = .ok (si, se)) {r : capabilities.EntryRef}
+    (hr : entryRefOf r = refAt caller si se.generation) :
+    capabilities.Tables.check_depth T t ws r ⦃ y =>
+      Agrees (fun _ z => z.1 = entryRefOf r) errorOf y (s.newPath caller si se) ⦄ := by
+  refine spec_of_eq (tables_check_depth_eq hU hB r) ?_
+  have hn : s.newPath caller si se =
+      if MAX_DEPTH < (se.path.filter s.live).length + 1 then .error .depthExceeded
+      else .ok (refAt caller si se.generation, s.childPath (refAt caller si se.generation) se) :=
+    rfl
+  rw [hr, (CloseLemmas.target_ok hw hs).2.2.1, hn]
+  by_cases hl : (se.path.filter s.live).length < MAX_DEPTH
+  · rw [ite_eq_left hl, ite_eq_right (Nat.not_lt.2 hl)]; exact rfl
+  · rw [ite_eq_right hl, ite_eq_left (Nat.lt_succ_of_le (Nat.not_lt.1 hl))]; exact rfl
+
+/-- `derivePlan_placing` for a receiver that is live but for its pool number, which no plan and no
+filling reads. -/
+theorem derivePlan_occupied {caller holder : ObjectRef} {source rights slot badge : UInt64}
+    {st : EntryState} {c : Capability} {P : EntryRef} (hw : s.WellFormed) (he : s.EpochsMatch)
+    (ho : Occupied s holder) (hst : st = .usable ∨ st = .reservedCopy ∨ st = .reservedMove)
+    (h : derivePlan s caller source rights holder slot badge st = .ok (c, P)) :
+    Placing s holder slot.toNat c P ∧
+      s.reserveKeys caller source holder slot = s.placeKeys holder slot.toNat c P := by
+  obtain ⟨sl, hsl, hlv⟩ := ho
+  have ha : s.alive { holder with pool := s.objects.first } := by
+    refine ⟨sl, ?_⟩
+    unfold Krepi.Spec.Objects.ObjectTable.resolve
+    simp [Krepi.Spec.Objects.Kind.pool?, Krepi.Spec.Objects.ObjectTable.numberNat,
+      Krepi.Spec.Objects.Pool.offset, hsl, hlv]
+  obtain ⟨hp, hk⟩ := derivePlan_placing (holder := { holder with pool := s.objects.first }) hw he
+    (.inr ha) hst h
+  exact ⟨⟨hp.wf, hp.target, hp.state, hp.object,
+    hp.parent.imp_right fun ⟨h1, h2, _⟩ => ⟨h1, h2, sl, hsl, hlv⟩⟩, hk⟩
+
+end Entries
 
 end Krepi.Proofs.Ipc.Refinement.CapsLemmas
