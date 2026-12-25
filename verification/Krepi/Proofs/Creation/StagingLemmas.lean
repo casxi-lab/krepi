@@ -39,7 +39,7 @@ open Krepi.Spec.Context (Context)
 open Krepi.Spec.Objects (ObjectRef)
 open Krepi.SpecProperties.Creation
 open Krepi.Proofs.Creation.LinkLemmas Krepi.Proofs.Creation.ThreadLemmas
-open Krepi.Proofs.Objects (except_bind_ok)
+open Krepi.Proofs.Objects (except_bind_ok except_pure_ok)
 
 /-- What the invariants say of a staged creation: its shape, its different slots and its plan. -/
 def Fits (s : State) (t : Staged) : Prop :=
@@ -67,14 +67,30 @@ theorem slot_lt (h : s.Holds) (hp : (s.core.objectAt .process p.slot.toNat).isSo
   rw [h.1.2.2.1 s.records.length (by simp)]
   exact (slot_of_objectAt ho).2
 
+/-- A record that is not empty is one of the records. -/
+theorem getElem?_recordAt (h : s.recordAt p ≠ .empty) :
+    s.records[p.slot.toNat]? = some (s.recordAt p) := by
+  rw [State.recordAt, List.getD_eq_getElem?_getD] at h ⊢
+  revert h
+  rcases s.records[p.slot.toNat]? with _ | r
+  · exact fun h => absurd rfl h
+  · exact fun _ => rfl
+
+private theorem ne_empty {k : Cursor} (h : (s.recordAt p).cursor = some k) :
+    s.recordAt p ≠ .empty := fun e => by simp [e, Record.empty] at h
+
 private theorem getD_written {r : Record} {X : List (Option Context)}
     (hi : p.slot.toNat < s.records.length) :
     (written s p r X).records.getD p.slot.toNat .empty = r := by
   simp [written, List.getD_eq_getElem?_getD, hi]
 
-/-- A settled cursor in slot `i` is that of the process of the slot: the thread of the process
-that the cursor names has no context, and that process is the root in the slot itself, or a child
-of the process of the slot. -/
+private theorem written_core {r : Record} : (written s p r s.core.contexts).core = s.core := rfl
+
+private theorem written_limits {r : Record} {X : List (Option Context)} :
+    (written s p r X).limits = s.limits := rfl
+
+/-- A settled cursor in slot `i` is that of the live process of the slot: the process that it names
+has a thread, and is that process, owned by the kernel domain, or is owned by it. -/
 theorem owner_of_settled {i : Nat} {k : Cursor} (h : s.cursorSettled i = true)
     (hk : (s.records.getD i .empty).cursor = some k) :
     ∃ o j, s.core.objectAt .process i = some o ∧ s.core.threadOf k.process = some j ∧
@@ -199,6 +215,14 @@ theorem staging_holds {t : Option Staged} (h : s.Holds)
   unfold State.cursorSettled
   simp only [getD_written (slot_lt h hp)]
 
+private theorem fits_of_mem {r : Record} {t : Staged} (h : s.Holds) (hr : r ∈ s.records)
+    (ht : r.staged = some t) : Fits s t := by
+  have f1 := h.1.2.2.2.2.2.2.2 _ hr
+  have f2 := h.2.2.1 _ hr
+  have f3 := h.2.2.2.1 _ hr
+  rw [ht] at f1 f2 f3
+  exact ⟨f1, f2, f3⟩
+
 /-- What a record stages without a cursor fits, and its process is live. -/
 theorem fits_of_stagedBy {t : Staged} (h : s.Holds) (ht : stagedBy s p = some t) :
     (s.recordAt p).cursor = none ∧ Fits s t ∧
@@ -208,21 +232,20 @@ theorem fits_of_stagedBy {t : Staged} (h : s.Holds) (ht : stagedBy s p = some t)
     revert ht
     unfold Record.staging
     split <;> simp_all
-  have hr : s.records[p.slot.toNat]? = some (s.recordAt p) := by
-    rw [State.recordAt, List.getD_eq_getElem?_getD]
-    rcases hr : s.records[p.slot.toNat]? with _ | r
-    · simp [State.recordAt, List.getD_eq_getElem?_getD, hr, Record.empty] at hk
-    · rfl
-  have hm := List.mem_of_getElem? hr
-  obtain ⟨hw, hv, hd, hp, -⟩ := h
-  have f1 := hw.2.2.2.2.2.2.2 _ hm
-  have f2 := hd _ hm
-  have f3 := hp _ hm
-  rw [hk.2] at f1 f2 f3
-  refine ⟨hk.1, ⟨f1, f2, f3⟩,
-    (hv _ (List.getElem?_eq_some_iff.1 hr).1).resolve_right fun he => ?_⟩
-  rw [Option.some.inj (hr.symm.trans he)] at hk
-  cases hk.2
+  have hne : s.recordAt p ≠ .empty := fun e => by simp [e, Record.empty] at hk
+  have hr := getElem?_recordAt hne
+  exact ⟨hk.1, fits_of_mem h (List.mem_of_getElem? hr) hk.2,
+    (h.2.1 _ (List.getElem?_eq_some_iff.1 hr).1).resolve_right fun he =>
+      hne (Option.some.inj (hr.symm.trans he))⟩
+
+/-- The process of a record with a cursor is live, and the process that the cursor names has a
+thread, that of slot `j`. -/
+theorem thread_of_cursor {k : Cursor} (h : s.Holds) (hk : (s.recordAt p).cursor = some k) :
+    (s.core.objectAt .process p.slot.toNat).isSome = true ∧
+      ∃ j, s.core.threadOf k.process = some j := by
+  have hi := (List.getElem?_eq_some_iff.1 (getElem?_recordAt (ne_empty hk))).1
+  obtain ⟨o, j, ho, hj, -⟩ := owner_of_settled (h.2.2.2.2.1.1 _ hi) hk
+  exact ⟨ho ▸ rfl, j, hj⟩
 
 /-! ## The checks of the staging operations -/
 
@@ -231,27 +254,33 @@ private theorem both_ok {α β : Type} {x : Except Error α} {y : Except Error �
   cases x <;> cases y <;> cases h
   exact ⟨rfl, rfl⟩
 
-private theorem checkSlot_ok {c : Core} {i : UInt64} (h : c.checkSlot i = .ok ()) :
-    i.toNat < c.caps.state.slots := by
-  unfold Core.checkSlot at h
-  split at h
-  · assumption
-  · cases h
-
-private theorem except_map_ok {α β ε : Type} {x : Except ε α} {f : α → β} {b : β}
+private theorem map_ok {α β ε : Type} {x : Except ε α} {f : α → β} {b : β}
     (h : x.map f = .ok b) : ∃ a, x = .ok a ∧ f a = b := by
   cases x with
   | error e => cases h
   | ok a => exact ⟨a, rfl, Except.ok.inj h⟩
 
+private theorem mapError_ok {α ε ε' : Type} {x : Except ε α} {f : ε → ε'} {a : α}
+    (h : x.mapError f = .ok a) : x = .ok a := by
+  cases x <;> cases h
+  rfl
+
+private theorem unless_ok {α : Type} {q : Prop} [Decidable q] {e : Error} {y : Except Error α}
+    {f : PUnit → Except Error α} {b : α} :
+    (if q then throw e >>= f else y) = .ok b ↔ ¬q ∧ y = .ok b := by
+  split
+  · exact ⟨nofun, fun h => absurd ‹_› h.1⟩
+  · exact ⟨fun h => ⟨‹_›, h⟩, And.right⟩
+
+private theorem if_ok {q : Prop} [Decidable q] {e : Error} {b : Unit} :
+    (if q then .ok () else .error e) = Except.ok b ↔ q := by
+  split <;> simp_all
+
 /-- The process that the lookup of `create` finds is live. -/
 theorem lookupCreate_live {c : Core} {hd : UInt64} {f : Capabilities.Found}
     (h : c.lookupCreate p hd = .ok f) :
     c.objectAt .process f.object.slot.toNat = some f.object := by
-  have h : c.caps.state.lookupFor p hd .create = .ok f := by
-    revert h
-    unfold Core.lookupCreate
-    cases c.caps.state.lookupFor p hd .create <;> simp [Except.mapError]
+  have h := mapError_ok h
   unfold Capabilities.State.lookupFor Capabilities.State.lookup at h
   obtain ⟨⟨i, e⟩, h', hf⟩ := except_bind_ok.1 h
   cases hf
@@ -285,43 +314,35 @@ private theorem plan_snoc {q q' : Loader.Plan} {g : Loader.Segment} {l : Loader.
     q'.checkWellFormed = true ∧ planWithin d l q' = true := by
   obtain ⟨rfl, f⟩ := Proofs.Loader.segment_ok (validate_segment e)
   obtain ⟨⟨s1, s2, s3, s4, s5, s6, s7⟩, f1, f2, f3, f4, f5, f6, f7, f8⟩ := f
-  simp only [Loader.Plan.checkWellFormed, Bool.and_eq_true, decide_eq_true_eq] at w
-  simp only [planWithin, Loader.Plan.checkDisjoint, Loader.Plan.checkInWindow,
-    Loader.Plan.checkInImage, Loader.Plan.checkSizesFit, Loader.Plan.checkSegmentsWithin,
-    Loader.Plan.checkPrivateWithin, Bool.and_eq_true, decide_eq_true_eq] at p
-  obtain ⟨⟨⟨⟨⟨⟨p1, p2⟩, p3⟩, p4⟩, p5⟩, p6⟩, p7⟩ := p
   rw [← Proofs.Loader.rwPages_eq] at f8
-  constructor
-  · simp only [Loader.Plan.checkWellFormed, List.length_append, List.length_singleton,
-      List.all_append, List.all_cons, List.all_nil, Bool.and_true, Bool.and_eq_true,
-      decide_eq_true_eq, beq_iff_eq, bne_iff_ne, List.contains_iff_mem, List.mem_cons,
-      List.not_mem_nil, or_false]
-    simp only [Loader.Segment.memoryPages, Loader.Segment.memoryEnd, Loader.Segment.fileEnd,
-      Loader.PAGE, Loader.MAX_SEGMENTS]
-    exact ⟨by omega, w.2, ⟨⟨⟨⟨⟨by omega, by omega⟩, by omega⟩, by omega⟩, by omega⟩, by omega⟩,
-      s7⟩
-  · simp only [planWithin, Loader.Plan.checkDisjoint, Loader.Plan.checkInWindow,
-      Loader.Plan.checkInImage, Loader.Plan.checkSizesFit, Loader.Plan.checkSegmentsWithin,
-      Loader.Plan.checkPrivateWithin, Bool.and_eq_true, decide_eq_true_eq, List.all_append,
-      List.length_append, List.length_singleton, List.all_cons, List.all_nil, Bool.and_true]
-    refine ⟨⟨⟨⟨⟨⟨p1, ?_⟩, p3, ?_⟩, p4, ?_⟩, p5, ?_, ?_⟩, by omega⟩, f8⟩
-    · refine List.pairwise_append.2 ⟨p2, List.pairwise_singleton _ _, fun t ht x hx => ?_⟩
-      rw [List.mem_singleton.1 hx]
-      have := f6 t ht
-      simp only [Loader.Segment.meets, Bool.and_eq_false_iff, decide_eq_false_iff_not]
-      simp only [Loader.Segment.memoryEnd]
-      omega
-    · simp only [Loader.Limits.inSegmentRange, Bool.and_eq_true, decide_eq_true_eq]
-      simp only [Loader.Limits.stackBytes, Loader.Limits.top, Loader.Segment.memoryEnd,
-        Loader.IMAGE_BASE, Loader.PAGE]
-      omega
-    · simp only [Loader.pageCeil, Loader.Segment.fileEnd, Loader.PAGE]
-      omega
-    · exact UInt64.le_iff_toNat_le.2 f1
-    · rw [Bool.or_eq_true, Bool.not_eq_true', Bool.or_eq_false_iff, beq_iff_eq]
-      by_cases c : g.flags = 4 ∨ g.flags = 5
-      · exact .inr (UInt64.toNat_inj.1 (f2 c))
-      · exact .inl (by simpa [Loader.FLAGS_R, Loader.FLAGS_RX, not_or] using c)
+  simp only [planWithin, Loader.Plan.checkWellFormed, Loader.Plan.checkDisjoint,
+    Loader.Plan.checkInWindow, Loader.Plan.checkInImage, Loader.Plan.checkSizesFit,
+    Loader.Plan.checkSegmentsWithin, Loader.Plan.checkPrivateWithin, List.all_append,
+    List.length_append, List.length_singleton, List.all_cons, List.all_nil, Bool.and_true,
+    Bool.and_eq_true, decide_eq_true_eq] at w p ⊢
+  obtain ⟨⟨⟨⟨⟨⟨p1, p2⟩, p3⟩, p4⟩, p5⟩, p6⟩, p7⟩ := p
+  refine ⟨⟨by have := w.1; simp only [Loader.MAX_SEGMENTS]; omega, w.2, ?_⟩,
+    ⟨⟨⟨⟨⟨p1, List.pairwise_append.2 ⟨p2, List.pairwise_singleton _ _, fun t ht x hx => ?_⟩⟩,
+      p3, ?_⟩, p4, ?_⟩, p5, UInt64.le_iff_toNat_le.2 f1, ?_⟩, by omega⟩, f8⟩
+  · simp only [beq_iff_eq, bne_iff_ne, List.contains_iff_mem, List.mem_cons, List.not_mem_nil,
+      or_false, Loader.Segment.memoryPages, Loader.PAGE]
+    simp only [Loader.Segment.memoryEnd, Loader.Segment.fileEnd]
+    exact ⟨⟨⟨⟨⟨by omega, by omega⟩, by omega⟩, by omega⟩, by omega⟩, s7⟩
+  · rw [List.mem_singleton.1 hx]
+    have := f6 t ht
+    simp only [Loader.Segment.meets, Bool.and_eq_false_iff, decide_eq_false_iff_not]
+    simp only [Loader.Segment.memoryEnd]
+    omega
+  · simp only [Loader.Limits.inSegmentRange, Bool.and_eq_true, decide_eq_true_eq]
+    simp only [Loader.Limits.stackBytes, Loader.Limits.top, Loader.Segment.memoryEnd,
+      Loader.IMAGE_BASE, Loader.PAGE]
+    omega
+  · simp only [Loader.pageCeil, Loader.Segment.fileEnd, Loader.PAGE]
+    omega
+  · rw [Bool.or_eq_true, Bool.not_eq_true', Bool.or_eq_false_iff, beq_iff_eq]
+    by_cases c : g.flags = 4 ∨ g.flags = 5
+    · exact .inr (UInt64.toNat_inj.1 (f2 c))
+    · exact .inl (by simpa [Loader.FLAGS_R, Loader.FLAGS_RX, not_or] using c)
 
 /-! ## The state after each entry -/
 
@@ -344,35 +365,11 @@ theorem spawnBegin_ok {c r1 r2 r3 im : UInt64}
     ∃ d ∈ s.directory[im.toNat]?, s' = staging s p (some (begun r1 r2 r3 im d)) ∧
       s.recordAt p = .empty ∧ s.core.objectAt .process p.slot.toNat = some p ∧
       Fits s (begun r1 r2 r3 im d) := by
-  unfold State.spawnBegin at e
-  obtain ⟨t, ht, e⟩ := except_bind_ok.1 e
-  cases e
-  unfold State.spawnBeginChecks at ht
-  dsimp only at ht
-  split at ht; · cases ht
-  rename_i hf
-  obtain ⟨⟨⟩, hq, ht⟩ := except_bind_ok.1 ht
-  obtain ⟨⟨own, plan⟩, hb, ht⟩ := except_bind_ok.1 ht
-  obtain ⟨⟨⟩, ho, ht⟩ := except_bind_ok.1 ht
-  split at ht; · cases ht
-  rename_i hemp
-  obtain ⟨_, -, ht⟩ := except_bind_ok.1 ht
-  obtain ⟨_, -, ht⟩ := except_bind_ok.1 ht
-  cases ht
+  simp only [State.spawnBegin, State.spawnBeginChecks, Core.checkRequest, Core.checkSlot, checkOwn,
+    unless_ok, if_ok, except_bind_ok, except_pure_ok, Bool.false_eq_true, ite_false] at e
+  obtain ⟨_, ⟨hf, _, ⟨_, q1, _, q2, q3, q4, -⟩, ⟨own, plan⟩, hb, _, hown, hemp, _, -, _, -, rfl⟩,
+    rfl⟩ := e
   obtain ⟨hc, him⟩ := both_ok hb
-  have hown : own.object = p := by
-    unfold checkOwn at ho
-    split at ho
-    · assumption
-    · cases ho
-  unfold Core.checkRequest at hq
-  obtain ⟨⟨⟩, q1, hq⟩ := except_bind_ok.1 hq
-  obtain ⟨⟨⟩, q2, hq⟩ := except_bind_ok.1 hq
-  dsimp only at hq
-  split at hq; · cases hq
-  rename_i q3
-  split at hq; · cases hq
-  rename_i q4
   unfold imagePlan at him
   split at him; rotate_left; · cases him
   rename_i d hd
@@ -394,8 +391,7 @@ theorem spawnBegin_ok {c r1 r2 r3 im : UInt64}
   refine ⟨?_, ?_, ?_⟩
   · simp only [Staged.shaped, Bool.and_eq_true, decide_eq_true_eq, List.length_nil, List.all_nil,
       and_true]
-    exact ⟨⟨⟨⟨⟨checkSlot_ok q1, checkSlot_ok q2⟩, field_lt r1 32⟩, by omega⟩, by decide⟩,
-      rfl⟩
+    exact ⟨⟨⟨⟨⟨q1, q2⟩, field_lt r1 32⟩, by omega⟩, by decide⟩, rfl⟩
   · simp only [Staged.slotsDistinct, Bool.and_eq_true, bne_iff_ne, List.map_nil]
     exact ⟨q3, by decide⟩
   · rw [planWithin, Loader.Plan.new, hd, ← hkind]
@@ -419,9 +415,7 @@ theorem spawnSegment_ok {g : Loader.Segment} (e : s.spawnSegment p g false = .ok
     obtain ⟨er, he⟩ := segmentStep_none g s.limits
     simp [he, Except.mapError] at hq
   · rw [ht] at hq
-    have hq : Loader.segmentStep (some t.plan) g s.limits = .ok q := by
-      revert hq
-      cases h : Loader.segmentStep (some t.plan) g s.limits <;> simp [h, Except.mapError]
+    have hq := mapError_ok hq
     obtain ⟨rfl, -⟩ := Proofs.Loader.segment_ok (validate_segment hq)
     exact ⟨t, rfl, rfl, hq⟩
 
@@ -434,26 +428,15 @@ theorem spawnGrant_ok {source rights slot : UInt64}
       Capabilities.Rights.wellFormed rights.toNat = true ∧
       slot.toNat < s.core.caps.state.slots ∧ slot ≠ 0 ∧ slot ≠ 1 ∧
       (∀ g ∈ t.grants, g.slot ≠ slot) ∧ t.grants.length < SPAWN_GRANTS := by
-  unfold State.spawnGrant at e
-  obtain ⟨t', ht, e⟩ := except_bind_ok.1 e
-  cases e
-  unfold State.spawnGrantChecks at ht
-  rw [stagedBy_eq] at ht
-  dsimp only at ht
-  split at ht; · cases ht
-  rename_i g1
-  obtain ⟨⟨⟩, g2, ht⟩ := except_bind_ok.1 ht
-  obtain ⟨_, -, ht⟩ := except_bind_ok.1 ht
-  split at ht; rotate_left; · cases ht
-  rename_i t hs
-  split at ht; · cases ht
-  rename_i g3
-  split at ht; · cases ht
-  rename_i g4
-  obtain ⟨_, -, ht⟩ := except_bind_ok.1 ht
-  cases ht
+  simp only [State.spawnGrant, State.spawnGrantChecks, stagedBy_eq, Core.checkSlot, unless_ok,
+    if_ok, except_bind_ok, except_pure_ok, Bool.false_eq_true, ite_false] at e
+  obtain ⟨_, ⟨g1, _, g2, _, -, e⟩, rfl⟩ := e
+  rcases ht : stagedBy s p with _ | t <;> rw [ht] at e
+  · cases e
+  simp only [unless_ok, except_bind_ok, except_pure_ok] at e
+  obtain ⟨g3, g4, _, -, rfl⟩ := e
   simp only [not_or, Bool.not_eq_true, List.any_eq_false, beq_iff_eq] at g3
-  exact ⟨t, hs, rfl, by simpa using g1, checkSlot_ok g2, g3.1, g3.2.1, g3.2.2, by omega⟩
+  exact ⟨t, rfl, rfl, by simpa using g1, g2, g3.1, g3.2.1, g3.2.2, by omega⟩
 
 /-- A success of `spawn_abort`: the record of the caller, which staged a creation, is empty. -/
 theorem spawnAbort_ok (e : s.spawnAbort p false = .ok s') :
@@ -466,56 +449,49 @@ theorem spawnAbort_ok (e : s.spawnAbort p false = .ok s') :
   cases e
   exact ⟨rfl, by simpa [Option.isSome_iff_ne_none] using h⟩
 
-/-- A success of `acknowledge`, whose record has a cursor `k` with the thread of slot `j`: the next
-plan, with the step of the cursor advanced; or the result, with a context for the thread and the
-record empty. -/
-theorem acknowledge_ok {x : Step} (h : s.Holds) (e : s.acknowledge p = .ok (s', x)) :
-    ∃ k j, (s.recordAt p).cursor = some k ∧ s.core.threadOf k.process = some j ∧
+/-- A success of `acknowledge`, whose record has a cursor `k`: the next plan, with the step of the
+cursor advanced; or the result, with a context for the thread of the process that the cursor names
+and the record empty. -/
+theorem acknowledge_ok {x : Step} (e : s.acknowledge p = .ok (s', x)) :
+    ∃ k, (s.recordAt p).cursor = some k ∧
       ((∃ q, x = .plan q ∧ (s.recordAt p).next s.limits = some q ∧
           s' = written s p ⟨(s.recordAt p).staged, some { k with step := k.step + 1 }⟩
             s.core.contexts) ∨
         ∃ ctx, (∀ q, x ≠ .plan q) ∧
-          s' = written s p .empty (s.core.contexts.set j (some ctx))) := by
+          s' = written s p .empty (s.core.setContext k.process ctx).contexts) := by
   unfold State.acknowledge at e
   dsimp only at e
   split at e; · cases e
   split at e; rotate_left; · cases e
   rename_i k hk
-  have hi : p.slot.toNat < s.records.length := Nat.lt_of_not_le fun hn => by
-    simp [State.recordAt, List.getD_eq_getElem?_getD, List.getElem?_eq_none hn, Record.empty] at hk
-  obtain ⟨-, j, -, hj, -⟩ := owner_of_settled (h.2.2.2.2.1.1 _ hi) hk
-  refine ⟨k, j, hk, hj, ?_⟩
+  refine ⟨k, hk, ?_⟩
   split at e
   · rename_i q hq
     cases e
     exact .inl ⟨q, rfl, hq, rfl⟩
   · have hf : ∀ ctx, { s with core := s.core.setContext k.process ctx }.setRecord p .empty =
-        written s p .empty (s.core.contexts.set j (some ctx)) := fun ctx => by
-      simp only [Core.setContext, hj]; rfl
-    split at e
-    · cases e; exact .inr ⟨_, nofun, hf _⟩
-    · cases e; exact .inr ⟨_, nofun, hf _⟩
-    · cases e
+        written s p .empty (s.core.setContext k.process ctx).contexts := fun ctx => by
+      rw [setContext_eq]; rfl
+    split at e <;> cases e <;> exact .inr ⟨_, nofun, hf _⟩
 
 /-- What a success of `acknowledge` writes: the record of its process alone for a plan, and the
 thread slot of the process of the cursor with it for the result; no ASID and no frame. -/
 theorem acknowledge_writes {x : Step} (h : s.Holds) (e : s.acknowledge p = .ok (s', x)) :
     let record := [Key.slot .process p.slot.toNat]
     (s'.core.asids = s.core.asids ∧ s'.core.freeFrames = s.core.freeFrames) ∧
-      match x, childOf s p with
+      match (generalizing := false) x, childOf s p with
       | .plan _, _ => State.SameOutside record s s' ∧ s'.core = s.core
       | _, some (_, j) => State.SameOutside (.slot .thread j :: record) s s'
       | _, none => False := by
-  obtain ⟨k, j, hk, hj, h'⟩ := acknowledge_ok h e
+  obtain ⟨k, hk, h'⟩ := acknowledge_ok e
+  obtain ⟨-, j, hj⟩ := thread_of_cursor h hk
   have hchild : childOf s p = some (k.process, j) := by
-    rw [State.recordAt, List.getD_eq_getElem?_getD] at hk
-    rcases hr : s.records[p.slot.toNat]? with _ | r <;> rw [hr] at hk
-    · cases hk
-    · rw [Core.threadOf] at hj
-      simp [childOf, hr, show r.cursor = some k from hk, hj]
+    rw [Core.threadOf] at hj
+    simp [childOf, getElem?_recordAt (ne_empty hk), hk, hj]
   rcases h' with ⟨q, rfl, -, rfl⟩ | ⟨ctx, hx, rfl⟩
   · exact ⟨⟨rfl, rfl⟩, written_sameOutside (by simp) rfl fun _ _ => rfl, rfl⟩
-  · refine ⟨⟨rfl, rfl⟩, ?_⟩
+  · rw [show (s.core.setContext k.process ctx).contexts = _ from by rw [Core.setContext, hj]]
+    refine ⟨⟨rfl, rfl⟩, ?_⟩
     have hs : State.SameOutside [.slot .thread j, .slot .process p.slot.toNat] s
         (written s p .empty (s.core.contexts.set j (some ctx))) :=
       written_sameOutside (by simp) List.length_set fun i hi =>
@@ -581,28 +557,17 @@ theorem acknowledge_holds (h : s.Holds) (e : StepBy .acknowledge s s') : s'.Hold
   obtain ⟨c, hc, e⟩ := e
   cases c <;> cases hc
   rename_i p
-  obtain ⟨⟨_, x⟩, e', rfl⟩ := except_map_ok e
-  obtain ⟨k, j, hk, hj, h'⟩ := acknowledge_ok h e'
-  have hi : p.slot.toNat < s.records.length := Nat.lt_of_not_le fun hn => by
-    simp [State.recordAt, List.getD_eq_getElem?_getD, List.getElem?_eq_none hn, Record.empty] at hk
-  have hm : s.recordAt p ∈ s.records := by
-    simp [State.recordAt, List.getD_eq_getElem?_getD, hi]
-  have hset := h.2.2.2.2.1.1 _ hi
-  obtain ⟨o, -, ho, -⟩ := owner_of_settled hset hk
-  have hp : (s.core.objectAt .process p.slot.toNat).isSome = true := ho ▸ rfl
+  obtain ⟨⟨_, x⟩, e', rfl⟩ := map_ok e
+  obtain ⟨k, hk, h'⟩ := acknowledge_ok e'
+  obtain ⟨hp, j, hj⟩ := thread_of_cursor h hk
+  have hr := getElem?_recordAt (ne_empty hk)
+  have hi := (List.getElem?_eq_some_iff.1 hr).1
   rcases h' with ⟨q, -, hq, rfl⟩ | ⟨ctx, -, rfl⟩
-  · refine written_holds h hp (fun t ht => ?_) ?_ rfl (fun _ => .inl rfl) fun k' hk' => ?_
-    · have f1 := h.1.2.2.2.2.2.2.2 _ hm
-      have f2 := h.2.2.1 _ hm
-      have f3 := h.2.2.2.1 _ hm
-      rw [show (s.recordAt p).staged = some t from ht] at f1 f2 f3
-      exact ⟨f1, f2, f3⟩
-    · rw [PlanLemmas.next_eq hk] at hq
-      have hlt := (List.getElem?_eq_some_iff.1 hq).1
-      have o1 : (written s p ⟨(s.recordAt p).staged, some { k with step := k.step + 1 }⟩
-        s.core.contexts).core = s.core := rfl
-      have o2 : (written s p ⟨(s.recordAt p).staged, some { k with step := k.step + 1 }⟩
-        s.core.contexts).limits = s.limits := rfl
+  · refine written_holds h hp (fun t ht => fits_of_mem h (List.mem_of_getElem? hr) ht) ?_ rfl
+      (fun _ => .inl rfl) fun k' hk' => ?_
+    · have hset := h.2.2.2.2.1.1 _ hi
+      obtain ⟨o, ho⟩ := Option.isSome_iff_exists.1 hp
+      rw [PlanLemmas.next_eq hk] at hq
       have hpl : (⟨(s.recordAt p).staged, some { k with step := k.step + 1 }⟩ : Record).plans
           s.limits = (s.recordAt p).plans s.limits := by
         unfold Record.plans
@@ -611,14 +576,15 @@ theorem acknowledge_holds (h : s.Holds) (e : StepBy .acknowledge s s') : s'.Hold
       unfold State.cursorSettled at hset ⊢
       simp only [show s.records.getD p.slot.toNat .empty = s.recordAt p from rfl, hk, ho,
         Bool.and_eq_true] at hset
-      simp only [getD_written hi, o1, o2, hpl, ho, Bool.and_eq_true]
-      exact ⟨⟨decide_eq_true hlt, hset.1.2⟩, hset.2⟩
+      simp only [getD_written hi, written_core, written_limits, hpl, ho, Bool.and_eq_true]
+      exact ⟨⟨decide_eq_true (List.getElem?_eq_some_iff.1 hq).1, hset.1.2⟩, hset.2⟩
     · exact .inl ⟨_, rfl, by rw [Option.some.inj (hk.symm.trans hk')]⟩
   · have hpair : Paired s.core := ⟨h.1.2.2.2.1 _ (by simp), h.2.2.2.2.2.2.1.1⟩
     have hjl : j < s.core.contexts.length := by
       obtain ⟨⟨u, hu⟩, -⟩ := hpair.of_processOf (hpair.threadOf_iff.1 hj)
       rw [h.1.2.2.2.1 s.core.contexts.length (by simp)]
       exact (slot_of_objectAt hu).2
+    rw [show (s.core.setContext k.process ctx).contexts = _ from by rw [Core.setContext, hj]]
     refine written_holds h hp nofun ?_ List.length_set (fun i => ?_) fun k' hk' => .inr ?_
     · unfold State.cursorSettled
       simp only [getD_written hi]; rfl
@@ -644,18 +610,8 @@ theorem layers_same {e : EntryPoint}
   · obtain ⟨_, -, rfl, -⟩ := spawnSegment_ok h; exact ⟨rfl, rfl, rfl⟩
   · obtain ⟨_, -, rfl, -⟩ := spawnGrant_ok h; exact ⟨rfl, rfl, rfl⟩
   · obtain ⟨rfl, -⟩ := spawnAbort_ok h; exact ⟨rfl, rfl, rfl⟩
-  · obtain ⟨⟨_, x⟩, h', rfl⟩ := except_map_ok h
-    unfold State.acknowledge at h'
-    dsimp only at h'
-    split at h'; · cases h'
-    split at h'; rotate_left; · cases h'
-    split at h'
-    · cases h'; exact ⟨rfl, rfl, rfl⟩
-    · have hc : ∀ q x, (s.core.setContext q x).caps = s.core.caps ∧
-          (s.core.setContext q x).ledger = s.core.ledger ∧
-            (s.core.setContext q x).dispatch = s.core.dispatch := fun q x => by
-        rw [setContext_eq]; exact ⟨rfl, rfl, rfl⟩
-      split at h' <;> cases h' <;> exact hc _ _
+  · obtain ⟨⟨_, x⟩, h', rfl⟩ := map_ok h
+    obtain ⟨_, -, ⟨_, -, -, rfl⟩ | ⟨_, -, rfl⟩⟩ := acknowledge_ok h' <;> exact ⟨rfl, rfl, rfl⟩
 
 /-- `OthersProject` holds. -/
 theorem others_project : OthersProject := fun _ he _ _ h =>
@@ -669,8 +625,8 @@ theorem others_projectLedger : OthersProjectLedger := by
   obtain ⟨c, rfl, h⟩ := h
   cases c <;> simp [Call.entry] at he hn
   all_goals
-    obtain ⟨⟨_, _⟩, h1, rfl⟩ := except_map_ok h
-    obtain ⟨⟨_, _⟩, h2, h3⟩ := except_map_ok h1
+    obtain ⟨⟨_, _⟩, h1, rfl⟩ := map_ok h
+    obtain ⟨⟨_, _⟩, h2, h3⟩ := map_ok h1
     cases h3
     obtain ⟨_, -, h4⟩ := except_bind_ok.1 h2
     obtain ⟨⟨_, _, _⟩, h5, h6⟩ := except_bind_ok.1 h4

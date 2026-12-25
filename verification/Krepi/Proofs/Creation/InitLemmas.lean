@@ -103,62 +103,45 @@ theorem initial_caps {s : State} (h : Initial s) : FirstCaps.Holds s.core.caps :
   exact ⟨init_firstCapsHold ht hs, init_slotsExact ht hs, init_slotLimits ht hs,
     init_ordinaryOnly ht _⟩
 
+attribute [local simp] State.init Core.init Core.table Composed.init Objects.Kernel.init
+
 /-- The states before the boot of the root hold the eight invariants. -/
 theorem initial_holds {s : State} (h : Initial s) : s.Holds := by
-  obtain @⟨caps, first, st, t, n, tables, p, f, now, l, frames, dir, b, limits, ht, hs, hl, hb,
-    hlim⟩ := h
-  generalize hc : Core.init (Composed.init t tables) (BudgetLedger.Composed.init t l) frames = c
-  have hs' : State.init (Composed.init t tables) (BudgetLedger.Composed.init t l) frames dir
-      limits = ⟨c, List.replicate (t.capacity .process) .empty, dir, limits⟩ := by rw [← hc]; rfl
-  rw [hs']
+  obtain @⟨_, _, _, t, _, tables, _, _, _, l, frames, dir, b, limits, ht, hs, hl, hb, hlim⟩ := h
   have hled := BudgetLedger.composedInit_keeps ht hl
   have hlim' : Loader.validate none (.limits b) limits = .ok (.limits limits) := by
     rw [Loader.validate, hlim]; rfl
   obtain ⟨-, hcomp, -, -, -, -, hent⟩ := Proofs.Loader.limits_ok hlim'
-  have hun : c.unused = true := by
-    rw [← hc]
+  have hun : (State.init (Composed.init t tables) (BudgetLedger.Composed.init t l) frames dir
+      limits).core.unused = true := by
     have h1 := new_slots ht .process
     have h2 := new_slots ht .thread
     simp only [Objects.PerPool.get, reduceCtorEq, ite_false] at h1 h2
-    simp [Core.unused, Core.init, Core.table, Composed.init, Objects.Kernel.init, h1, h2,
-      new_kernel ht, Slot.fresh, Slot.isFree]
+    simp [Core.unused, h1, h2, new_kernel ht, Slot.fresh, Slot.isFree]
     decide
   have hfree := fun i => objectAt_of_unused hun i
   have hrec : ∀ r ∈ List.replicate (t.capacity .process) Record.empty, r = .empty :=
     fun r => List.eq_of_mem_replicate
-  refine ⟨⟨?_, ?_, ?_, ?_, ?_, ?_, hb ▸ hent, fun r hr => by rw [hrec r hr]; rfl⟩,
-    fun i hi => .inr ?_, fun r hr => by rw [hrec r hr]; rfl, fun r hr => by rw [hrec r hr]; rfl,
-    ⟨fun i hi => ?_, fun j _ => .inl (by rw [(hfree j).2]; rfl)⟩,
-    fun i _ => (linked_iff_of_free (hfree i).1).2 ?_,
-    ⟨fun i _ => ?_, fun i _ => by rw [(hfree i).1]; rfl, ?_⟩, ?_, ?_, ?_, ?_, ?_, ?_, fun i _ => ?_⟩
-  · rw [← hc]; exact (composedInit_objects tables ht).1
-  · rw [← hc]; exact hled.1
-  · rw [← hc]
-    simp [Core.init, Core.table, Composed.init, Objects.Kernel.init]
-  · rw [← hc]
-    simp [Core.init, Core.table, Composed.init, Objects.Kernel.init]
-  · rw [← hc]
-    simp [Core.init, Core.table, Composed.init, Objects.Kernel.init]
+  refine ⟨⟨(composedInit_objects tables ht).1, hled.1, by simp, by simp, by simp, ?_, hb ▸ hent,
+    fun r hr => by rw [hrec r hr]; rfl⟩, fun i hi => .inr ?_, fun r hr => by rw [hrec r hr]; rfl,
+    fun r hr => by rw [hrec r hr]; rfl,
+    ⟨fun i _ => ?_, fun j _ => .inl (Option.isNone_iff_eq_none.2 (hfree j).2)⟩,
+    fun i _ => (linked_iff_of_free (hfree i).1).2
+      ⟨getD_replicate _ _ _, getD_replicate _ _ _, getD_replicate _ _ _⟩,
+    ⟨fun i _ => ?_, fun i _ => by rw [(hfree i).1]; rfl, rfl⟩, hled.2, rfl, rfl, rfl,
+    BudgetLedger.new_rootAdmitted hl, by rw [hun, Bool.or_true],
+    fun i _ => by rw [Core.spaceHeld, (hfree i).1]; rfl⟩
   · simp only [Loader.Limits.Compatible] at hcomp
+    show limits.checkCompatible = true
     simp only [Loader.Limits.checkCompatible, Bool.and_eq_true, decide_eq_true_eq, bne_iff_ne,
       ne_eq, ← UInt32.toNat_inj, UInt32.le_iff_toNat_le, UInt32.toNat_zero]
     simp only [Loader.MAX_WINDOW_PAGES, Loader.MAX_SEGMENTS, Loader.MAX_BUNDLE_PAGES]
     omega
-  · rw [List.getElem?_replicate, ite_eq_left (by simpa using hi)]
+  · simpa [List.getElem?_replicate] using hi
   · unfold State.cursorSettled
-    simp only [getD_replicate, Record.empty]
-  · rw [← hc]
-    exact ⟨getD_replicate _ _ _, getD_replicate _ _ _, getD_replicate _ _ _⟩
+    simp only [State.init, getD_replicate, Record.empty]
   · unfold Core.threadPaired
-    rw [(hfree i).2, ← hc]
-    simp [Core.init, getD_replicate, -List.getD_eq_getElem?_getD]
-  · rw [← hc]; rfl
-  · rw [← hc]; exact hled.2
-  · rw [← hc]; rfl
-  · rw [← hc]; rfl
-  · rw [← hc]; rfl
-  · rw [← hc]; exact BudgetLedger.new_rootAdmitted hl
-  · rw [hun, Bool.or_true]
-  · rw [Core.spaceHeld, (hfree i).1]; rfl
+    rw [(hfree i).2]
+    simp [getD_replicate, -List.getD_eq_getElem?_getD]
 
 end Krepi.Proofs.Creation.InitLemmas
