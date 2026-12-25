@@ -2275,9 +2275,10 @@ pub(crate) mod tests {
         ));
         assert_eq!(budget_problems(&calibration), Vec::<String>::new());
         // The planned target of the calibration is no shard, and its formal
-        // target has three parts of 1,000 s.
-        let parts = (1..=3).map(|i| (format!("target/calibration/{i}"), 1_000));
-        assert_eq!(shards(&calibration), BTreeMap::from_iter(parts));
+        // targets have three parts and one of 1,000 s.
+        let parts = ["calibration/1", "calibration/2", "calibration/3", "lease/1"];
+        let parts = parts.map(|part| (format!("target/{part}"), 1_000));
+        assert_eq!(shards(&calibration), BTreeMap::from(parts));
     }
 
     #[test]

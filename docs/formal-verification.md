@@ -25,10 +25,9 @@ The registries `verification/targets.json`, `verification/models.json` and
 device-tree, page-tables, objects, context, budget-ledger, capabilities, ipc,
 waits and dispatch components, with their statements, all proved, and that
 of the creation component, with its planned statements. The ipc
-and waits components each have a planned target, `ipc` and `waits`: the
-code of the first exists and its target extracts it, and 8 of the 17
-roots of `waits` do not exist yet. The dispatch component has two planned
-targets, `dispatch` and `loader`, whose three roots do not exist yet, and
+and waits components each have a planned target, `ipc` and `waits`, which
+extracts its code. The dispatch component has two planned targets,
+`dispatch` and `loader`, whose three roots do not exist yet, and
 the creation component one, `creation`, whose nine roots do not exist yet
 ([specifications](#specifications)). The planned target
 `address-space` extracts the code of the address-space component, which
@@ -156,7 +155,7 @@ never moved into the trusted boundary to close a gap.
 | `verification/Krepi/Qualification/Models/` | Definitions that the reviewed external declarations of three qualification cases use; they are not models ([qualification](#qualification)) | Present |
 | `verification/externals/<Module>/` | Reviewed external declarations of a target or a qualification case (`FunsExternal.lean`, `TypesExternal.lean`), named by its `models` field | Present for qualification cases |
 | `verification/targets.json` | The proof target registry | Present |
-| `verification/shards.json` | The shard plan: for the qualification and for each target, the disk peak, the seconds and the cgroup memory peak that a run of CI measured, with the run and its commit; the disk guard of a run reads it ([shard plan and disk guard](#shard-plan-and-disk-guard)) | Present |
+| `verification/shards.json` | The shard plan: for the qualification, for each lane and for each part of a target, the disk peak, the seconds and the cgroup memory peak that a run of CI measured, with the run and its commit; the disk guard of a run reads it ([shard plan and disk guard](#shard-plan-and-disk-guard)) | Present |
 | `verification/lanes.json` | The lanes: the components and the shared hand-written modules of each lane of the base round, with its registered budget ([lanes](#lanes)) | Present |
 | `verification/models.json` | The model registry ([models](#models)); `cargo xtask formal check` refuses a registered model | Present, empty |
 | `verification/statements.json` | The statement hash, and each statement with its theorem and state ([statements and proofs](#statements-and-proofs)) | Present |
@@ -913,10 +912,13 @@ in the repository; and `verification/`, `xtask/`, `.github/workflows/`,
    `cargo metadata --format-version 1 --locked --offline --all-features --manifest-path kernel/Cargo.toml`
    and rejects the run unless the workspace root is `kernel/` and every
    package is a member of it, with its manifest and the sources of its
-   targets inside `kernel/` once symbolic links are resolved, and the root
+   targets inside `kernel/` once symbolic links are resolved, the root
    manifest `kernel/Cargo.toml` has the shape of the
-   [source layout](architecture.md#source-layout), as the `manifests` step
-   requires of the checkout. A failure of Cargo itself is a tool failure.
+   [source layout](architecture.md#source-layout) and the crates keep to the
+   dependency edges of the
+   [kernel workspace crates](architecture.md#kernel-workspace-crates), as
+   the `manifests` step requires of the checkout. A failure of Cargo itself
+   is a tool failure.
    The run is also rejected when it is to extract kernel targets and
    `kernel/Cargo.toml` has no `[package]` named `krepi-kernel`, the root
    package that kernel targets are extracted from. The targets that a run
@@ -1032,10 +1034,12 @@ A signal from the terminal does not reach a running tool, whose group is
 its own. SIGINT and SIGTERM stop the run instead, also when they were
 ignored when it started, and so does SIGHUP unless it was ignored then, as
 `nohup` leaves it: the run kills the group of each command that is
-running, collects one of these commands, waits for its group as above,
-and ends by the same signal, without a receipt. A signal that comes
-between two commands takes effect before the next command starts or before
-the receipt is written.
+running and ends by the same signal, without a receipt. A thread of the run
+that watches a command then first collects it and waits up to 60 s until no
+process of its group is left; one that is about to start a command ends the
+run at once, so that processes of the killed groups may still be ending when
+the run has ended. A signal that comes between two commands takes effect
+before the next command starts or before the receipt is written.
 
 ### Shard plan and disk guard
 
@@ -1113,7 +1117,7 @@ whichever worker runs it, and the run of the part has a deadline of 300 s
 and that budget from its start. Two workers build the mutants of a part
 side by side, each in a stage of its own that starts from the build of its
 target ([registered mutants](#registered-mutants)). On a standard
-`ubuntu-24.04-arm` runner each of the three parts of the calibration
+`ubuntu-24.04-arm` runner each of the three parts of the `calibration`
 target, with ten of its 30 mutants, took about 90 s, against its
 registered budget of 1,000 s, and the parts of the gate stayed well within
 the wall-clock limit, the memory and the disk of the runner.
@@ -1178,9 +1182,10 @@ with the component `Ipc`, the lane `waits`, with the component `Waits`,
 the lane `dispatch`, with the components `Dispatch` and `Loader`, and the
 lane `creation`, with the component `Creation`. The Lake
 project of the calibration target has
-no directory of a component: its lanes have the lane `calibration`, with
+the lane `calibration`, with
 the component `Calibration` of its formal target and the shared modules
-`Krepi.Calibration.Statements` and `Krepi.Proofs.Calibration`. Each lane has
+`Krepi.Calibration.Statements` and `Krepi.Proofs.Calibration`, and the lane
+`lease`, with the component `Lease`. Each lane has
 the budget 2,400 s.
 
 `cargo xtask formal check` refuses, in either layout, lanes that do not
@@ -3599,7 +3604,7 @@ start once the budget is used up does not start, is `NOT_RUN` and
 concludes its unit `BUDGET` too; the run is `BUDGET` either way. In a part
 that does not conclude the unit of the target, a command of the seed that
 meets the budget makes the mutants of the part `BUDGET`. The calibration
-target registers three parts of 1,000 s, each within the shard limit
+target registers four parts of 1,000 s, each within the shard limit
 ([calibration target](#calibration-target)); each target of the kernel
 registers the parts and the budgets that its proof path gives, which the
 measurement of its parts on the standard runner sets.
@@ -4011,11 +4016,12 @@ no image holds:
   shapes of the first kernel targets, a handle in bit fields, checked
   arithmetic, a table of slots whose capacity is fixed when it is made,
   with a generation for each slot, writes after a check and a bounded
-  loop; and one member, `formal-calibration-member`, which the root
+  loop, and whose module `lease` calls functions of two of them; and one member, `formal-calibration-member`, which the root
   package does not depend on;
 - its Lake project, with the libraries of that of `verification/`: its
   `lakefile.toml`, the statements in `Krepi/Calibration/Statements.lean`
-  and their proofs in `Krepi/Proofs/Calibration.lean`. It has no
+  and their proofs in `Krepi/Proofs/Calibration.lean`, and those of `lease`
+  below `Krepi/Statements/Lease/` and `Krepi/Proofs/Lease/`. It has no
   `lean-toolchain` and no `lake-manifest.json`: the gate writes those of
   `verification/` into each of its stages, the lock with the name of this
   project, so the two projects pin the same Lean and the same packages,
@@ -4025,9 +4031,9 @@ no image holds:
   `shards.json`, with the entries `qualification`, `lane/calibration` and
   `target/calibration/1` to `target/calibration/3`
   ([shard plan and disk guard](#shard-plan-and-disk-guard)); and its lanes
-  `lanes.json`, with the lane `calibration` ([lanes](#lanes)).
+  `lanes.json`, with the lanes `calibration` and `lease` ([lanes](#lanes)).
 
-`targets.json` registers two targets. `calibration` is formal: twelve
+`targets.json` registers three targets. `calibration` is formal: twelve
 roots in `start_from`, one obligation with one theorem for each, thirty
 mutants, each of which fails the proof of the theorem that it names alone,
 and three parts of 1,000 s, each with ten of the mutants in the order of
@@ -4039,6 +4045,13 @@ since each mutant is built again in a stage of its own.
 `core::num::{u32}::count_ones`, which the pinned Aeneas does not model, and
 whose generated declaration stays a declaration.
 
+`lease` is formal too, with one theorem, three mutants and one part of
+1,000 s. It takes three [premises](#premises) on functions that `calibration`
+proves, one of them cut, so a calibration prints and compares the terms of both
+sides. No check compares the build that proves a statement with the one that
+prints its terms, so a calibration that passes does not let a target of the
+kernel take a premise ([limitations](#limitations)).
+
 `cargo xtask formal run --calibration` runs the gate in the layout of the
 calibration target: the gate inputs and the qualification of the tools,
 whose cases build in the Lake project of `verification/`, are those of
@@ -4046,11 +4059,11 @@ every run, and the extraction, the base round and the targets take the
 workspace, the Lake project and the registries of the calibration. With
 `--target calibration-planned` it extracts and concludes the planned target
 alone, without the qualification and the base round. With
-`--shard qualification`, `--shard lane/calibration`, with `--keep` and then
-`--comparator`, and `--shard target/calibration/<i>` for `i` from 1 to 3
+`--shard qualification`, `--shard lane/<name>`, with `--keep` and then
+`--comparator`, and `--shard target/<name>/<i>`
 it runs the parts of the calibration, and
 `cargo xtask formal merge --calibration` merges
-their receipts ([shards and merge](#shards-and-merge)). Neither
+their receipts ([shards and merge](#shards-and-merge)). No such
 target is in `verification/targets.json` or among the declared targets: a
 run in the production layout cannot name them and records none, and
 `cargo xtask formal check` reads the registry of production alone. Its
@@ -4091,7 +4104,7 @@ credentials and run actions pinned to full commit SHAs:
   --keep`, and then its comparator run, `cargo xtask formal run
   --calibration --shard lane/<name> --comparator`, in a container of its
   own on the stage that the base run kept, with the copy of xtask.
-  A step after it, of one minute, fails unless the comparator left one
+  In the lane `calibration`, a step after it, of one minute, fails unless the comparator left one
   receipt of the lane in which the unit `comparator/calibration` is
   `VERIFIED` and the
   commands of the two challenges that the comparator must reject
@@ -4134,15 +4147,15 @@ it prints. With `/usr/bin/time` in front, as for the check and the merge,
 a SIGTERM, at the deadline or from the runner on a cancellation, can end
 the step before the command has ended, and no SIGKILL follows. The
 deadline of the qualification job of the calibration is
-the gate's 7,200 s, that of the base run of its lane 300 s, the 2,400 s of
+the gate's 7,200 s, that of the base run of a lane 300 s, the 2,400 s of
 the lane and 600 s for its extraction, that of its comparator the 1,800 s
 of its phase, that of the planned example, which runs the part of its
 target alone, 300 s and the 1,800 s of its planned target, that of each
-part of `calibration` 300 s and its 1,000 s, and that of the mutants the
+part of a target 300 s and its 1,000 s, and that of the mutants the
 14,400 s of `formal mutants`; with the 300 s of the receipt, 125, 60, 35,
 40, 27 and 245 minutes. Each step has two minutes more than its deadline.
 The jobs of the qualification and of the planned example have 23 minutes
-more than their step, 150 and 65; that of the lane has 15 minutes before
+more than their step, 150 and 65; that of a lane has 15 minutes before
 its base step, the 37 of its comparator's step and 3 after them, 117; that
 of a part has 15 minutes before its step and 3 after it, 47, and that of
 the mutants 20 more than its step, 267; the merge has 15. The limits of
@@ -5104,12 +5117,13 @@ walk of links that lends such a table in each turn
 write set, with a loop that ends the write set of each turn
 (`components-in-one-write-set`), a thread put into a queue and taken out of
 it on the copies of its neighbours (`queue-neighbours-in-copies`), an array
-of optional registrations (`optional-registrations`) and links that the kind
-of a wait chooses (`links-by-wait-kind`). One more case records two
-extractions of one enumeration, as two targets make them, whose definitions
-one Lean module imports together (`enum-in-two-parts`).
-Some constructs that the prototype used, such as `Iterator::any` and
-`flatten`, do not translate into code that a proof can rely on; the
+of optional registrations (`optional-registrations`), links that the kind of
+a wait chooses (`links-by-wait-kind`) and the fields of elements in an array
+of records and in their copies (`fields-of-nested-elements`). One more case
+records two extractions of one enumeration, as two targets make them, whose
+definitions one Lean module imports together (`enum-in-two-parts`). Some
+constructs that the prototype used, such as `Iterator::any` and `flatten`, do
+not translate into code that a proof can rely on; the
 [provable Rust subset](conventions/provable-subset.md) lists them with the
 other constructs that stop extraction or proofs, and the forms to write
 instead, for the modules that proofs are to cover.
@@ -5234,7 +5248,7 @@ in a checkout are not evidence; only a run of the gate produces receipts.
   page-tables, objects, context, budget-ledger and capabilities components;
   the rest of the kernel, its boot and board code, its assembly and its
   `unsafe` sites among it, is unverified and listed as open obligations. No
-  target takes a premise that another one proves. The theorems of
+  target of the kernel takes a premise that another one proves. The theorems of
   page-tables assume of a boot memory map what the fdt entries establish,
   and no check connects the two.
 - Proofs cover only registered targets. Code outside them, including code

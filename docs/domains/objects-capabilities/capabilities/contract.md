@@ -84,7 +84,7 @@ them.
 | Entry point | Kind | Called by | ABI operation | Rules |
 | --- | --- | --- | --- | --- |
 | `Tables::new` | Write entry, host-testable | The boot wiring, once, on the slice of the capability tables of the carved storage, before the kernel root exists | None | [Handles](#handles), [Derivation links](#derivation-links) |
-| `Tables::lookup` | Read entry, host-testable | Every module of the core that takes a handle: `ipc`, and `vm`, `waits`, `lifecycle`, `creation` and [`dispatch`](../../runtime-sdk/dispatch/contract.md) (planned); the write entries of this page make its checks on the copies of their write set | None | [Lookup](#lookup), [Rights](#rights) |
+| `Tables::lookup` | Read entry, host-testable | Every module of the core that takes a handle: `ipc` and `waits`, and `vm`, `lifecycle`, `creation` and [`dispatch`](../../runtime-sdk/dispatch/contract.md) (planned); the write entries of this page make its checks on the copies of their write set | None | [Lookup](#lookup), [Rights](#rights) |
 | `Tables::derive` | Write entry on the copies of a write set, host-testable | [`dispatch`](../../runtime-sdk/dispatch/contract.md#operations), for the operation `derive` (planned) | `derive` | [Derivation and badges](#derivation-and-badges) |
 | `Tables::copy` | Write entry on the copies of a write set, host-testable | [`dispatch`](../../runtime-sdk/dispatch/contract.md#operations), for the operation `copy` (planned) | `copy` | [Derivation and badges](#derivation-and-badges) |
 | `Tables::close` | Write entry on the copies of a write set, host-testable | [`dispatch`](../../runtime-sdk/dispatch/contract.md#operations), for the operation `close` (planned); `ipc`, for a reply capability, in the write set of its reply | `close` | [Close](#close), [Capability counts](#capability-counts) |
@@ -99,13 +99,14 @@ them.
 | `capabilities_rig::derive` | Test composition of a write set, host-testable | The test image `object-table`, for each capability that it derives: `derive` with every right and no badge | None | [Derivation and badges](#derivation-and-badges) |
 | `capabilities_rig::close` | Test composition of a write set, host-testable | The test image `object-table`, for each capability that it closes: `close` | None | [Close](#close) |
 | `capabilities_rig::revoke` | Test composition of a write set, host-testable | The test image `object-table`, for each call of a revocation: `revoke` | None | [Revocation](#revocation) |
+| `Tables::in_subtree` | Read entry, host-testable | `waits`, in `waits::revoked`, for each entry through which a thread waits | None | [Revocation](#revocation), [Derivation links](#derivation-links) |
 
-The last five rows, lines 97 to 101 of this page, are no entries of the
-component. They are the functions of the module `capabilities_rig` of
-`krepi-kernel`, a test composition: while `creation` and `dispatch` do not
-exist, they compose entries of the [objects](../objects/contract.md#entry-points)
-component and of this page for a test image of QEMU virt, and they go with
-the module once these two compose the entries.
+The rows of lines 97 to 101 of this page are no entries of the component.
+They are the functions of the module `capabilities_rig` of `krepi-kernel`, a
+test composition: while `creation` and `dispatch` do not exist, they compose
+entries of the [objects](../objects/contract.md#entry-points) component and
+of this page for a test image of QEMU virt, and they go with the module once
+these two compose the entries.
 
 ## Extractability
 
@@ -113,9 +114,9 @@ The module `capabilities` of the core, below `kernel/src/`, follows the
 [provable Rust subset](../../../conventions/provable-subset.md): the
 tables and their entries, the handles, the rights, the lookups, the
 derivation links, derivation, copy, `close`, the steps of revocation and of
-teardown, the table side of transfer and the counts. Its items are
-`pub(crate)` except `Tables::new`, the row of the entry table that the boot
-wiring calls, with the value types that it takes and returns
+teardown, the test of a subtree, the table side of transfer and the counts.
+Its items are `pub(crate)` except `Tables::new`, the row of the entry table
+that the boot wiring calls, with the value types that it takes and returns
 ([provable core](../../../architecture.md#the-provable-core)). The rows of
 `capabilities_rig` are `pub` for the test image, with value types of that
 module, integers for handles and slots and the error type of this page, so
@@ -141,7 +142,7 @@ the write set in progress changes; the entries are the words that the
 object table and the copies of a write set hold, which this module alone
 reads and writes as the fields of [Derivation links](#derivation-links).
 The object table that an entry receives is the table as the last commit of
-a buffer left it: `lookup` and `count` read it alone, and a write entry
+a buffer left it: the read entries read it alone, and a write entry
 reads each entry, object slot and quota record from the copy that its
 buffer holds, when it holds one, so it sees the changes of the write set
 in progress. An entry that takes the object table holds no branch: it
@@ -196,6 +197,13 @@ a call and of a receive, before its first write. The module `creation`
 ([endpoints](../creation/contract.md#endpoints)) and the other two for the
 capabilities that a creator gives to a child
 ([initial capabilities](../creation/contract.md#initial-capabilities)).
+
+`in_subtree` takes the entry references of a target and of an entry, and
+gives whether the entry lies in the subtree of a revocation of the target:
+the entry is live, and the target, which is not none, is among the
+references of its path ([Derivation links](#derivation-links)). It takes no
+handle and gives no error. The module `waits` asks it for a wait while the
+revocation of the target is pending.
 
 The module has no adapter of its own. Its entries use the write-set buffer
 that the first composer of a write entry lends
@@ -819,7 +827,7 @@ The prototype's capability registry had sixteen errors. Here:
 
 ## Check and execute
 
-- `lookup` and `count` write nothing.
+- `lookup`, `count` and `in_subtree` write nothing.
 - `Tables::new` checks that its storage holds `capability_slots` entries
   for every slot of the process pool (`InvalidConfiguration` of the objects
   component) before its first write, then writes every entry empty at
@@ -920,7 +928,8 @@ part of the waits and IPC components, with the bounds of their contracts.
   is stored in the dying process by the lifecycle component; a table takes
   `capability_slots` divided by 4, rounded up, steps, and one more step for
   each step of a pending revocation that it meets.
-- `count` reads one slot.
+- `count` reads one slot, and `in_subtree` one entry, with the references
+  of its path, at most `MAX_DEPTH`.
 - The constants are `MAX_DEPTH` = 16, from the depth of the chains that the
   frozen vectors and the tests of the implementation build, with a margin;
   `REVOKE_BATCH` = 4, below 8 so that a chain of eight capabilities is
@@ -1060,14 +1069,18 @@ change are fields of the
 ## Open obligations
 
 The module `capabilities` has no `unsafe` code, no assembly and no MMIO,
-and its entries are those that the [specification](specification.md) of
-the component covers. The target `capabilities` of its
-[proof path](proof.md) proves them and lists the functions that it proves
-and reaches, so no row covers them. `Tables::write_counts` and
-`Tables::drop_counts`, which the composers call with the commit and the
-discard of their buffers and which no entry reaches, have rows of their
-own, and so does the function `write` of `counts.rs` that only
-`write_counts` reaches. The three checks of a
+and its entries but `Tables::in_subtree` are those that the
+[specification](specification.md) of the component covers. The target
+`capabilities` of its [proof path](proof.md) proves them and lists the
+functions that it proves and reaches, so no row covers them.
+`Tables::in_subtree`, which only the entry `waits::revoked` reaches, has a
+row, and so have the two functions of `reads.rs` that only it reaches: the
+[specification of the waits component](../../ipc-waits/waits/specification.md#release)
+states its rule, and the refinement proof of the target `waits` carries the
+three. `Tables::write_counts` and `Tables::drop_counts`, which the composers
+call with the commit and the discard of their buffers and which no entry
+reaches, have rows of their own, and so does the function `write` of
+`counts.rs` that only `write_counts` reaches. The three checks of a
 reservation made apart ([Extractability](#extractability)), with the
 functions of `lookup.rs` and `placing.rs` that only they reach, have rows as
 well. The refinement proof of the target `ipc`, whose entries reach the
@@ -1140,6 +1153,9 @@ page:
 | `kernel/src/capabilities_rig.rs#reference` | `code` | - | The proof of object lifetimes, waits and sequential composition | `0.2` |
 | `kernel/src/capabilities_rig.rs#occupy` | `code` | - | The proof of object lifetimes, waits and sequential composition | `0.2` |
 | `kernel/src/capabilities_rig.rs#finish` | `code` | - | The proof of object lifetimes, waits and sequential composition | `0.2` |
+| `kernel/src/capabilities.rs#Tables::in_subtree` | `code` | - | The refinement proof of the target waits | `0.1` |
+| `kernel/src/capabilities/reads.rs#in_subtree` | `code` | - | The refinement proof of the target waits | `0.1` |
+| `kernel/src/capabilities/reads.rs#holds` | `code` | - | The refinement proof of the target waits | `0.1` |
 
 ## Legacy test vectors
 

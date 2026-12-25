@@ -4,26 +4,30 @@
 
 The Rust toolchain is pinned in `rust-toolchain.toml`; the exact versions of
 rustc, Clang, lld and QEMU for each host are in `toolchains.toml`. Before
-proposing a change, enable the commit-message hook once and run the required
-host checks from the repository root:
+proposing a change, enable the commit-message hook once and check the diff
+from the repository root:
 
 ```sh
 git config --local core.hooksPath .githooks
-cargo xtask check
 git diff --check
 git diff --cached --check
 ```
 
-[Testing](docs/conventions/testing.md#entry-points) describes what the check
-runs. Its formal step runs `cargo xtask formal check` and then the test
+CI runs the required host checks (`cargo xtask check`) and the QEMU suites
+on every pull request to `main` and on every push to `main`; there is no
+need to run them on a development machine first. When a step fails and its
+log does not show why, run that step alone to reproduce the failure: the
+command of the step, such as
+`cargo fmt --all --check --manifest-path kernel/Cargo.toml`, or its lane,
+with `cargo xtask check --lanes <list>`.
+[Testing](docs/conventions/testing.md#entry-points) describes the steps and
+the lanes. The formal step runs `cargo xtask formal check` and then the test
 vectors in the pinned proof-tool image, which runs executables built on the
-host, so it needs a `linux-aarch64` host with Docker and that image;
-without them it ends as a tool failure, which fails the check and cancels
-the other lanes. There, run `cargo xtask check --skip-formal`, which
-records the formal step as not run, and `cargo xtask formal check`; CI
-runs the formal step in a job of its own, which fails unless it passed, the
-other lanes of the check in another and the QEMU boot suite in a third on
-every pull request to `main` and on every push to `main`. Beside
+host, so it needs a `linux-aarch64` host with Docker and that image; without
+them it ends as a tool failure. `cargo xtask formal check` alone needs
+neither. CI runs the formal step in a job of its own, which fails unless it
+passed, the other lanes of the check in another and the QEMU boot suite in a
+third. Beside
 them, one job writes the images of the QEMU suites, another runs the suites of
 `suites.toml` on those images, and a summary job requires the five jobs to
 succeed; the slow tests run in the full line, which the label `full-check`
@@ -67,8 +71,7 @@ through the QEMU runner and judges each case by the expected output of its
 image, or a case of a kernel image by the records of the QEMU boot suite:
 with `--base <rev>` the smoke cases and the suites that the changed
 paths select, without it every suite, and with `--slow` also the slow
-cases. Before proposing a change to the host tooling, the suites or a
-workflow, run it after the check.
+cases. CI runs it with `--base` on every pull request to `main`.
 [Testing](docs/conventions/testing.md#entry-points) describes the manifest,
 the selection and the report.
 
@@ -101,9 +104,9 @@ on QEMU virt through the QEMU
 runner, sends the default image serial input and judges each transcript
 against the fixed records of the boot contract, the counts of the memory
 contracts and the allocations of the objects contract, and writes the receipts
-of the runs and of the suite into a new directory below `artifacts/`. Before
-proposing a change to the kernel workspace or to the suite, run it after the
-check. [Testing](docs/conventions/testing.md#entry-points) describes it.
+of the runs and of the suite into a new directory below `artifacts/`. CI runs
+it on every pull request to `main`.
+[Testing](docs/conventions/testing.md#entry-points) describes it.
 
 When a command lands, this page and [testing](docs/conventions/testing.md)
 describe what it runs. Do not write a command into a document before it works.
@@ -179,12 +182,10 @@ Executable specifications, proofs, production-entry mappings and regression
 tools belong here; proposals and review policy are kept in the coordination
 records. Lean 4 +
 Charon/Aeneas is the implementation-refinement toolchain. Follow
-[formal verification](docs/formal-verification.md). Before proposing a
-change to the kernel workspace, a component contract or the proof
-registries, run `cargo xtask formal check`, which holds every production
-function against the proof targets and the open obligations; the formal
-step of `cargo xtask check` runs it, but `--skip-formal` skips it with the
-rest of that step.
+[formal verification](docs/formal-verification.md). `cargo xtask formal check`
+holds every production function against the proof targets and the open
+obligations. The formal step of `cargo xtask check` runs it, so CI runs it on
+every pull request; run it alone to reproduce a failure of that step.
 
 Code of the modules that the
 [provable Rust subset](docs/conventions/provable-subset.md) lists follows it

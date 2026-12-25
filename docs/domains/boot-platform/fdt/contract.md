@@ -20,7 +20,7 @@ components that use them read the tree through its node access and
 translation. The observable behaviour that these rules serve, with its
 evidence, is in the [requirements](requirements.md). The
 [specification](specification.md) states these rules in Lean, and the
-[proof path](proof.md) plans the proof of the code against it.
+[proof path](proof.md) gives the proof of the code against it.
 
 ## Terms
 
@@ -196,9 +196,9 @@ supported boards with a margin. The Pi 5 column gives the tree that the
 firmware of commit `016253866bbd6c77fcb2a744a97d81e79ad4884f` ships,
 `bcm2712-rpi-5-b.dtb`, and the 8 GB hand-over tree as the prototype measured
 it with its firmware; the QEMU virt column gives the tree that QEMU 11.1.2
-builds for the machine options of `cargo xtask qemu`, read with
-`dumpdtb`. QEMU 8.2.2, which CI runs, builds the same machine type; that
-its values are equal is an inference.
+builds for the machine options of `cargo xtask qemu`, read with `dumpdtb`.
+The tree of QEMU 8.2.2 in CI, in run 51645892476 of `check`, has the same
+values but two: its blocks end at byte 7,510, and it holds 332 tokens.
 
 | Limit | Value | Pi 5 | QEMU virt | Margin | Vectors and tests |
 | --- | --- | --- | --- | --- | --- |
@@ -1196,7 +1196,7 @@ trees merged from them with overlays of a boot configuration, `c1.dtb`,
 
 | Vector | Test | Expected output | Entry |
 | --- | --- | --- | --- |
-| `fdt-pi5-firmware-1` | `source_firmware_rejects_dynamic_reservations` | For each of the two shipped trees, the prototype gave `DynamicReservation`; this contract expects `result=ok` with one dynamic reservation (behaviour change). For `bcm2712-rpi-5-b.dtb`, whose bytes are equal in the firmware commits that [References](#references) names: RAM `0x0+0x28000000`, the placeholder; one reserved region, `0x0+0x80000/no-map`; `dtb` `0x200000+0x133b2`; `ram_bytes` 640 MiB. The other fields of `bcm2712d0-rpi-5-b.dtb` follow from that file | `Fdt::discover_boot_memory` |
+| `fdt-pi5-firmware-1` | `source_firmware_rejects_dynamic_reservations`; in this repository `source_firmware_is_accepted_with_one_dynamic_reservation` | For each of the two shipped trees, the prototype gave `DynamicReservation`; this contract expects `result=ok` with one dynamic reservation (behaviour change). For `bcm2712-rpi-5-b.dtb`, whose bytes are equal in the firmware commits that [References](#references) names: RAM `0x0+0x28000000`, the placeholder; one reserved region, `0x0+0x80000/no-map`; `dtb` `0x200000+0x133b2`; `ram_bytes` 640 MiB. The other fields of `bcm2712d0-rpi-5-b.dtb` follow from that file | `Fdt::discover_boot_memory` |
 | `fdt-pi5-firmware-2` | `merged_firmware_preserves_placeholder_ram_and_boot_exclusions` | For each merged tree: RAM `0x0+0x28000000`; `ram_bytes` 640 MiB; one reserved region, `0x0+0x80000/no-map`; `image` as given; `dtb` `0x200000+` the length of the file; not available: the region, the image, the tree and `0x28000000+0x1000`; available `0x100000+0x1000`; no reservation entry; `/reserved-memory/linux,cma` disabled. `MemoryPlan::from_boot_memory` with the window `0x0+0x8000000`: the first RAM bank 640 MiB long; the region, the image and the tree do not permit backing, `0x100000+0x1000` does. Its assertions on the Pi 5 kernel resources, the UART at `0x107d001000`, the GIC distributor at `0x107fff9000` and no high page, are not part of this component: they go with the [Pi 5 board support](../README.md#qemu-virt-and-pi-5-board-support) | `Fdt::discover_boot_memory`, `BootMemory::is_available`, `Fdt::reservations`, `find_node`, `Node::enabled`, `MemoryPlan::from_boot_memory` and `permits_backing` |
 
 `src/fdt/pi5/tests/platform.rs`, 2 vectors, through the boot memory map.

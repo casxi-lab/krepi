@@ -45,9 +45,11 @@ reachable states the invariants of the derivation links and of the counts
 are stated and each transaction is aligned with the steps of that layer.
 The 12 functions of the 11 rows of lines 86 to 96 of the
 [entry table](contract.md#entry-points) are stated in the eight modules
-from `Table` to `Teardown`; its other rows are the functions of a test
-composition, which this specification does not cover. The invariants and
-the properties are stated in
+from `Table` to `Teardown`; its other rows, which this specification does
+not cover, are the functions of a test composition and `Tables::in_subtree`,
+whose rule the
+[waits specification](../../ipc-waits/waits/specification.md#release) states.
+The invariants and the properties are stated in
 [`verification/Krepi/SpecProperties/Capabilities/`](../../../../verification/Krepi/SpecProperties/Capabilities/),
 `Invariants` and `Properties`, and the specification tests in `Stp` below
 [`verification/Krepi/SpecTests/Capabilities/`](../../../../verification/Krepi/SpecTests/Capabilities/),
@@ -649,7 +651,7 @@ states it; the other rows remain readings of the specification.
 | The composed layer charges the first capability slots of the boot of the root, a creation and a spawn without filling an entry, which the lower layer of the [creation specification](../creation/specification.md#the-two-layers) fills; it admits no step of capability slots and no release with a holder from the objects layer alone, a release without a holder clears the count of its slot, and a reap takes only a process whose table holds no filled entry | [Teardown of a table](contract.md#teardown-of-a-table), End; [Capability counts](contract.md#capability-counts), Counts | The destruction of a process closes its table before the release of its process slot; a release clears the count with the other fields of the slot |
 | The alignment of a transaction is a finite sequence of steps of the objects layer, none included, from the projection of the state before it to that of the state after its write-back; the deletion of the last capability of an endpoint or a notification is one `releaseObject` with the process of the table as the holder | [Capability counts](contract.md#capability-counts) | The steps `count` and `releaseObject` of the objects layer ([Kernel](../objects/specification.md#kernel)); a step of a revocation or of a teardown deletes up to four entries |
 | The quota record of a process, in its process slot, is written under the tokens of the process pool and of the record; `Tables::new` runs before any token exists | [State fields](contract.md#state-fields) | The objects contract's tokens of a slot and of a record |
-| The rights that the operations of other components need are the constants of `Use`, which are not entries; the entries remain the twelve functions of lines 86 to 96 of the entry table | [Rights](contract.md#rights), Rights of an operation | "a constant of the operation and never an argument" |
+| The rights that the operations of other components need are the constants of `Use`, which are not entries; the entries that this specification states remain the twelve functions of lines 86 to 96 of the entry table | [Rights](contract.md#rights), Rights of an operation | "a constant of the operation and never an argument" |
 | The feature document `krepi.kernel.capabilities` covers the component, and the statements name it | [Requirements](requirements.md) | The key `features` of the page |
 
 ### Vector notation
