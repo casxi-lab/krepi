@@ -542,9 +542,10 @@ the slot $s$.
   not the source of a move (`Usable`). The last is that its `moving` is none as
   the [contract](../capabilities/contract.md#terms) of the capabilities defines
   it and the lookup reads it, by the generation 0 alone (`EntryRef.isNone`).
-  No step writes a reference of generation 0 other than `EntryRef.none`, but
-  the invariants, which are the premises of the statement, bind no other field
-  of a `moving` that is none.
+  From a state that keeps the invariants, no step writes a reference of
+  generation 0 other than `EntryRef.none`; but the invariants, which are the
+  premises of the statement, bind no other field of a `moving` that is none in
+  a filled entry.
 - `ChildStartsWithGiven`: after a commit, slot 0 of the table of the child
   holds a copy of the creator's new capability to the child with the mask of
   the process, when that mask is not 0; slot 1 one of its new capability to the
