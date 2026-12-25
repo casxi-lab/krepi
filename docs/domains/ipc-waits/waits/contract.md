@@ -1169,9 +1169,9 @@ The vectors are host tests of the prototype tree at
 `prototype@ec8305c618a8f4e84e0707fa56beac5673f4675e`, 93 in all. Their
 expected outputs are those that the test bodies assert, written in the
 rules of this page. The vector file is the one that the block below
-names. It names no replay yet: the host tests write their results, but the
-comparison with the answers of the [specification](specification.md) would
-leave its job in CI too close to the time limit
+names. It names no replay yet: the host tests write their results, and CI
+does not compare them with the answers of the
+[specification](specification.md)
 ([test vectors](../../../formal-verification.md#test-vectors)).
 
 ```vectors
