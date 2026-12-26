@@ -16,12 +16,13 @@ on the outcome of `complete`, on the target of `revoked` and on the bounds of
 `Completion::write`.
 
 **What they are for.** Without one of them there is a call on which the code and
-the specification differ. Without the room in the buffer an entry still gives a
-success and has written, but the buffer lacks keys of what it has written; so a
-statement takes `Room` before the call, whatever its result, and not only where it
-succeeds. No statement says that the code undoes a write.
+the specification differ, but for the parts, named below, that an entry takes and
+does not read. Without the room in the buffer an entry still gives a success and
+has written, but the buffer lacks keys of what it has written; so a statement takes
+`Room` before the call, whatever its result, and not only where it succeeds. No
+statement says that the code undoes a write.
 
-**The invariants.** Ten entries read the queues or the fields of a wait: `signal`,
+**The invariants.** Ten entries follow a queue or the deadline table: `signal`,
 `wait`, `sleep`, `first_deadline`, `wait_set_wait`, `begin`, `complete`,
 `source_ready`, `drain` and `cancel`. They take `State.WellFormed` and
 `State.Holds` as they stand: these are proved to hold after the boot and to be kept

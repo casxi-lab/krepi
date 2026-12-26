@@ -603,9 +603,10 @@ the thread, once. The next wait of the thread on its wait set blocks.
   specification of the component and its statements are proved, and the
   refinement of the 18 roots is stated in [planned
   statements](../../domains/ipc-waits/waits/proof.md), whose proof is an open
-  obligation of the module. The qualification crate has a case for each code
-  shape that the module uses ([code
-  shapes](../../domains/ipc-waits/waits/proof.md#code-shapes)).
+  obligation of the module. The qualification crate has cases for the [code
+  shapes](../../domains/ipc-waits/waits/proof.md#code-shapes) that the proof
+  path lists; a shape of the module that no case records gets one before the
+  target is registered as formal.
 - **QEMU.** After its call ([IPC](ipc.md#verification)) the case
   `budget-schedule` of `cargo xtask qemu-boot` makes three waits of the same two
   threads on one notification at EL1, through the test composition: a signal

@@ -51,6 +51,8 @@ of an earlier thread of its slot.
   entries that need it (`NoticesCurrent`).
 - The fields of a record that is not current, but for the links and the
   notifications of a wait set (`stale_sets`).
+- The items of the tables that have a copy, the copies past the `len` of their array,
+  and of the ends of the deadline table the pair that `changed` does not choose.
 -/
 
 @[expose] public section

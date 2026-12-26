@@ -16,7 +16,7 @@ key under which the buffer holds each. The state of the specification has every
 link of every queue, so these lists name the neighbours of a thread as well, and
 a statement says that the keys added are exactly these (`Stages`). They are
 compared as a set: an entry stages some keys more than once, in an order that no
-statement gives. The same lists bound the room that an entry needs
+refinement statement gives. The same lists bound the room that an entry needs
 (`Krepi.Statements.Waits.Room`), a premise. A call that the specification refuses
 and one that writes nothing have no keys, so that premise then says only that the
 buffer holds no more than its limit.

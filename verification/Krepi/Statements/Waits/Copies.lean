@@ -29,7 +29,8 @@ generated definitions of one target alone (`Krepi.Statements.Basic`).
 `stageEach` and `Staged` are `Ledger.stageEach` and `Ledger.Staged` there; the
 documentation of `T` and of `stageEach` differs where it speaks of the
 components of that target. The numbers that they hold, such as that of `TAB`, are
-literals and not the constants of the code.
+literals and not the constants of the code. The argument `T` of `stageEach` and
+`Staged` is an object table, named as there, and not the key `T` of a thread.
 -/
 
 @[expose] public section

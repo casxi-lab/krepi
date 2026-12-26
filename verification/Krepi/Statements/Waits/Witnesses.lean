@@ -24,11 +24,11 @@ propositions of `Krepi.Statements.Waits.Provided`.
 **The states.** They start from `base` of `Krepi.Spec.Waits.Witnesses`: the threads
 A, B, C and D in the slots 0 to 3, the notifications N0 and N1, and the endpoint E,
 whose bound thread is A. Entries of the component lead from it to each state but
-two: `wLeft` and `wStale` change the generation of the slot of N0 beside, as its
-release and the next occupation of the slot leave it. On `wLeft` no thread waits on N0,
-though the record of B and a registration of A still name it, and the premises hold. On
-`wStale` two threads do, and `noticesFail` shows that the invariants hold there and
-`NoticesCurrent` does not. Expected values are literals.
+two, which change the generation of the slot of N0 beside. `wLeft` does so as the
+release of N0 and the next occupation leave the slot: no thread waits on N0, though the
+record of B and a registration of A still name it, and the premises hold. `wStale` is
+made for the premise and keeps the queue of N0 with its two threads: `noticesFail` shows
+that the invariants hold there and `NoticesCurrent` does not. Expected values are literals.
 -/
 
 @[expose] public section

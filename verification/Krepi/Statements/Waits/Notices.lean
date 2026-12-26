@@ -14,11 +14,11 @@ definition of the code.
 or its wait set holds the reference of the notification. The code finds the
 record of the notification by that reference and reads the record of another
 notification of the slot as a new one; the specification finds it by the slot
-number. The two differ when the slot has been released and occupied again while
-the thread waits: the queue of the slot then holds a thread whose reference is
-of the earlier notification. No invariant of `State.Holds` excludes that state:
-these compare slot numbers and say that a slot with waiters is allocated, not
-that it holds the notification of the reference.
+number. The two differ when the record of the slot is that of a later notification
+and its queue holds a thread whose reference is of an earlier one. No invariant of
+`State.Holds` excludes that state: those on the queues compare slot numbers and say
+that the notification slot of a wait is within the pool, neither that it is
+allocated nor that it holds the notification of the reference.
 
 **What gives it.** The lookup of `wait` gives it for the notification of a new
 wait, and `wait_set_wait` blocks only once every lookup of its sources has
