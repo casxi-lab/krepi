@@ -1070,9 +1070,9 @@ each named as its receipt names its part. It is written by hand from the
 receipts of runs on a standard `ubuntu-24.04-arm` runner, never by a run.
 The entries are those of the runs that measured the parts. Those of
 `verification/shards.json` for the three parts of `ipc` come from two
-manual runs of the gate, at the one commit of a measuring branch that let
-the gate run by hand on a branch other than `main`, after the limit on
-what the workers run at once: each part from the run in which it took the
+manual runs of the gate with the present limit on what the workers run at
+once, at the one commit of a measuring branch that let the gate run by hand
+on a branch other than `main`: each part from the run in which it took the
 most seconds, the first for `target/ipc/1` and `target/ipc/2` and the
 second for `target/ipc/3`. Those for `qualification` and its ten lanes come
 from three earlier manual runs, at the one commit of a measuring branch
