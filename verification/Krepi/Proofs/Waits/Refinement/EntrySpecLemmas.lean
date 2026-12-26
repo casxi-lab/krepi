@@ -8,11 +8,11 @@ import Mathlib.Util.CountHeartbeats
 /-!
 # Waits: the entries of the specification at a resolved slot
 
-For a thread reference that resolves to slot `i`, each entry of the specification that takes one
-as an equation: `begin_eq`, `deliver_eq`, `complete_at`, `sourceReady_eq`, `unpause_eq`,
-`cancel_eq`, with the checks as the conditions of an `if`, and `sleep_eq`, which resolves
-nothing. A reference that does not resolve gives its error (`begin_refused` and the like). The
-keys of the write set of a call that writes are those of slot `i` (`beginKeys_of` and the like).
+For a thread reference that resolves to slot `i`, the entries of the specification that take one
+as equations, `revoked` apart: `begin_eq`, `deliver_eq`, `complete_at`, `sourceReady_eq`,
+`unpause_eq`, `cancel_eq`, with the checks as the conditions of an `if`, and `sleep_eq`, which
+resolves nothing. A reference that does not resolve gives its error (`begin_refused` and the like).
+The keys of the write set of a call that writes are those of slot `i` (`beginKeys_of` and the like).
 -/
 
 @[expose] public section

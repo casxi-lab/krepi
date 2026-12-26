@@ -14,7 +14,8 @@ survive the writes in another (`links_of_moved`). A wait `Leaves` its queues whe
 own, no notification is registered twice and its neighbours keep their links under their own slots;
 then the queues found at the start are left one after the other with the links found at the start
 (`leaveQueues_rel`). The rest is exact: the records after `leave`, `join`, `start` and `finish`,
-the wait set after `clear`, and the keys of the code against those of the specification.
+and the keys of the code against those of the specification; `clear` leaves the records, and does
+nothing without a mark.
 -/
 
 @[expose] public section
@@ -339,7 +340,8 @@ theorem mem_queuesOf (h : q ∈ V.queuesOf x) : q = .Deadlines ∨
     · exact nomatch h
     · exact .inl (List.mem_singleton.1 h)
 
-/-- A wait that is neither on a notification nor on its wait set is in the deadline table alone. -/
+/-- A wait that is neither on a notification nor on its wait set is in no queue but the deadline
+table, and there with a deadline alone. -/
 theorem queuesOf_other (hk : x.kind ≠ .WaitSet) (hn : x.kind ≠ .Notification) :
     V.queuesOf x = if x.deadline = 0#u64 then [] else [.Deadlines] := by
   rw [View.queuesOf, (cells_other (S := views) (c := V) hk fun h => absurd h hn).1]; rfl
@@ -559,49 +561,16 @@ section Clear
 variable {a : Std.Array Bool 4#usize}
 
 /-- Clearing positions without a mark changes nothing. -/
-theorem clear_unmarked {σ : Type} {S : Store σ} {c : σ} {ps : List Nat}
+private theorem clear_unmarked {σ : Type} {S : Store σ} {c : σ} {ps : List Nat}
     (h : ∀ p ∈ ps, marked a p = false) : clear S c r a ps = c :=
   List.foldlRecOn (motive := (· = c)) ps _ rfl fun b hb p hp => by
     simp only [h p hp, Bool.false_eq_true, ↓reduceIte]; exact hb
 
-theorem clear_rest (V : View) (r : objects.ObjectRef) (a : Std.Array Bool 4#usize)
+private theorem clear_rest (V : View) (r : objects.ObjectRef) (a : Std.Array Bool 4#usize)
     (ps : List Nat) : (clear views V r a ps).wait = V.wait ∧
       (clear views V r a ps).notice = V.notice :=
   List.foldlRecOn (motive := fun U : View => U.wait = V.wait ∧ U.notice = V.notice) ps _
     ⟨rfl, rfl⟩ fun b hb p _ => by split <;> exact hb
-
-theorem clear_held (hr : r.slot.val < 256) : ∀ {ps : List Nat} {V : View},
-    (clear views V r a ps).held r p = if p ∈ ps ∧ marked a p = true then none else V.held r p
-  | [], V => (ite_eq_right fun h => nomatch h.1).symm
-  | p₀ :: ps, V => by
-    refine (clear_held hr (ps := ps)).trans ?_
-    have h : (if marked a p₀ then putHeld views V r p₀ none else V).held r p =
-        if p = p₀ ∧ marked a p = true then none else V.held r p := by
-      by_cases hm : marked a p₀ = true
-      · rw [ite_eq_left hm, putHeld_held, ite_eq_left ⟨rfl, hr⟩]
-        by_cases hp : p = p₀
-        · subst hp; simp only [hm, and_self, ↓reduceIte, ite_self]
-        · simp only [hp, true_and, false_and, ↓reduceIte, held_none]
-      · have hn : ¬(p = p₀ ∧ marked a p = true) := fun h => hm (h.1 ▸ h.2)
-        rw [ite_eq_right hm, ite_eq_right hn]
-    rw [h]
-    by_cases h₁ : p = p₀ ∧ marked a p = true
-    · rw [ite_eq_left h₁, ite_self, ite_eq_left ⟨List.mem_cons.2 (.inl h₁.1), h₁.2⟩]
-    · have e : (p ∈ p₀ :: ps ∧ marked a p = true) = (p ∈ ps ∧ marked a p = true) :=
-        propext ⟨fun h => ⟨(List.mem_cons.1 h.1).resolve_left fun e => h₁ ⟨e, h.2⟩, h.2⟩,
-          fun h => ⟨List.mem_cons_of_mem _ h.1, h.2⟩⟩
-      simp only [h₁, e, ↓reduceIte]
-
-/-- A wait set that is written is one of the thread `r` then. -/
-theorem clear_set (ps : List Nat) : (clear views V r a ps).set j = V.set j ∨
-    j = r.slot.val ∧ ((clear views V r a ps).set j).thread = r :=
-  List.foldlRecOn (motive := fun U : View => U.set j = V.set j ∨
-      j = r.slot.val ∧ (U.set j).thread = r) ps _ (.inl rfl) fun b hb p _ => by
-    split
-    · by_cases h : j = r.slot.val ∧ r.slot.val < 256
-      · exact .inr ⟨h.1, congrArg waits.WaitSet.thread (ite_eq_left h)⟩
-      · rw [show (putHeld views b r p none).set j = b.set j from ite_eq_right h]; exact hb
-    · exact hb
 
 end Clear
 
@@ -666,18 +635,6 @@ theorem finish_set (hr : ∀ p < 4, marked e.removed p = false) :
     (finish views V x e).set = (leaveQueues views V x).set := by
   show (clear views (leaveQueues views V x) x.thread e.removed (List.range 4)).set = _
   rw [clear_unmarked fun p hp => hr p (List.mem_range.1 hp)]
-
-/-- The end of a wait that is in no queue but the deadline table, without a removed position. -/
-theorem finish_rest (hs : ∀ q ∈ V.queuesOf x, q = .Deadlines)
-    (hr : ∀ p < 4, marked e.removed p = false) :
-    (finish views V x e).set = V.set ∧ (finish views V x e).notice = V.notice := by
-  have h : (leaveQueues views V x).set = V.set ∧ (leaveQueues views V x).notice = V.notice := by
-    rw [leaveQueues_views]
-    refine List.foldlRecOn (motive := fun U : View => U.set = V.set ∧ U.notice = V.notice) _ _
-      ⟨rfl, rfl⟩ fun U hU q hq => ?_
-    have m := (moved_leave U q x.thread.slot).rest (hs q hq)
-    exact ⟨m.1.trans hU.1, m.2.trans hU.2⟩
-  exact ⟨(finish_set hr).trans h.1, (clear_rest _ _ _ _).2.trans h.2⟩
 
 section Start
 
@@ -768,15 +725,6 @@ theorem endKeys_filter (h : (V.wait x.thread.slot.val).wait = x) :
   · rw [show List.map keyOf _ = [T x.thread.slot.val, T x.thread.slot.val] from rfl]; simp
   · simp only [List.flatMap_cons, List.flatMap_nil, List.append_nil, View.linkKeys, View.links, h,
       List.map_cons, List.map_nil]
-
-theorem mem_endKeys (h : (V.wait x.thread.slot.val).wait = x) {k : Key} :
-    k ∈ (V.endKeys x).map keyOf ↔ k ∈ V.leaveKeys x := by
-  obtain ⟨ks, e, hf⟩ := endKeys_filter h
-  rw [e, View.leaveKeys, List.mem_cons, List.mem_cons]
-  by_cases hk : k = T x.thread.slot.val
-  · simp only [hk, true_or]
-  · have hm := congrArg (k ∈ ·) hf
-    simpa [hk] using hm
 
 /-- The stagings of the end of a wait are those of the keys without the repetitions. -/
 theorem stageEach_leaveKeys (h : (V.wait x.thread.slot.val).wait = x) :

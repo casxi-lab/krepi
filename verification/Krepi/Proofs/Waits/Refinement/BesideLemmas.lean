@@ -70,12 +70,12 @@ section Taking
 
 variable {a a' : Std.Array U8 256#usize} {s s' : List U32} {n n' i : Nat} {K : Nat → Key}
 
-theorem keys_taken (ht : Taken a s n a' s' n' i) (hs : ∀ j, placeOf a j ≠ 0 → K j ∈ B.keys)
+private theorem keys_taken (ht : Taken a s n a' s' n' i) (hs : ∀ j, placeOf a j ≠ 0 → K j ∈ B.keys)
     (hk : K i ∈ B.keys) (j : Nat) (hj : placeOf a' j ≠ 0) : K j ∈ B.keys :=
   ((ht.ne_zero j).1 hj).elim (fun e => e ▸ hk) (hs j)
 
 /-- What the copies read after the write of slot `i`. -/
-theorem rawAt_put {α : Type} (h : PlacesShaped a s n) (hp : HasPlace a n i)
+private theorem rawAt_put {α : Type} (h : PlacesShaped a s n) (hp : HasPlace a n i)
     (ht : Taken a s n a' s' n' i) (t : List α) (v : Std.Array α 64#usize) (x d : α) :
     (fun j => rawAt (placeOf a' j) t (v.set (scalarOf .Usize (placeTo a n i)) x).val j d) =
       put (fun j => rawAt (placeOf a j) t v.val j d) i x := by
@@ -84,7 +84,7 @@ theorem rawAt_put {α : Type} (h : PlacesShaped a s n) (hp : HasPlace a n i)
 
 /-- A write whose key the buffer holds finds no place only beyond the slots, where the view has
 nothing to write either. -/
-theorem put_lost {α : Type} (hK : ∀ i j, K i = K j → i = j) (h : PlacesShaped a s n)
+private theorem put_lost {α : Type} (hK : ∀ i j, K i = K j → i = j) (h : PlacesShaped a s n)
     (hs : ∀ j, placeOf a j ≠ 0 → K j ∈ B.keys) (hB : B.entries.length ≤ 64) (hk : K i ∈ B.keys)
     (hp : ¬HasPlace a n i) (f : Nat → α) (x : α) : f = put f i x := by
   funext j

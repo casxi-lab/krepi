@@ -9,7 +9,7 @@ import Mathlib.Util.CountHeartbeats
 
 The entries stage their keys one after the other and pass over the results. For `stageEach`: what it
 adds and what it keeps, and that a key staged again changes nothing. For `Staged`: one more staging
-(`stage_next_spec`), the composition (`staged_trans`) and what the conclusions of the statements
+(`stage_staged_spec`), the composition (`staged_trans`) and what the conclusions of the statements
 take from it, `Kept` and `Stages`. From the premise `Room` of an entry: that every key that it
 stages is in the buffer then (`Room.staged`).
 -/
@@ -200,12 +200,6 @@ theorem stage_staged_spec (hB : WriteSetRepr ws B) (ht : tableOf t = T) (hk : ke
   rw [List.take_take, pushItem_len t hlt, Nat.min_eq_left (Nat.le_succ _),
     List.take_left' (by rw [← hl, writeSetRepr_entries hB, List.length_map])] at h
   exact h
-
-/-- One more staging, on the buffer that the stagings before it left. -/
-theorem stage_next_spec (hB : WriteSetRepr ws B) (hw : Staged ws ws₁ B T ks)
-    (ht : tableOf t = T) (hk : keyOf key = k) (hU : Usize64) :
-    objects.write_set.WriteSet.stage ws₁ t key ⦃ _r ws' => Staged ws ws' B T (ks ++ [k]) ⦄ :=
-  spec_mono (stage_staged_spec hw.1 ht hk hU) fun ⟨_, _⟩ h => staged_trans hB hw h
 
 end Staged
 

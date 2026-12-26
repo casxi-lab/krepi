@@ -92,9 +92,20 @@ theorem end_wait_eq (hU : Usize64) (h : WaitsShaped wc) (x : waits.Wait) (e : wa
   conv_rhs => rw [← list11 ((viewOf w wc).endKeys_length x) (.Other 0#u64)]
   simp only [List.foldl_cons, List.foldl_nil]
 
+/-- Without a mark no position is freed. -/
+private theorem clear_noMarks {σ : Type} (S : Store σ) (c : σ) (r : objects.ObjectRef)
+    (ps : List Nat) : clear S c r noMarks ps = c := by
+  have hm : ∀ p, marked noMarks p = false
+    | 0 | 1 | 2 | 3 | _ + 4 => rfl
+  induction ps with
+  | nil => rfl
+  | cons p ps ih =>
+    rw [clear, List.foldl_cons, hm p, ite_eq_right Bool.false_ne_true]
+    exact ih
+
 /-- `end_wait` for copies that hold nothing without its key, with room for the keys of a wait that
 can leave its queues: the wait set copies and the notification copies change only for a wait on
-one of them. -/
+one of them or an end that removes a position. -/
 theorem end_wait_code (hU : Usize64) (h : WaitsShaped wc) (hs : WaitsStaged wc B)
     (hB : WriteSetRepr ws B) (hl : Leaves (viewOf w wc) x)
     (hR : Room B ((viewOf w wc).leaveKeys x) 0) (e : waits.Ending) :
@@ -171,7 +182,8 @@ theorem start_wait_code (hU : Usize64) (h : WaitsShaped wc) (hs : WaitsStaged wc
     ⟨g, hv, hw, ?_, (parts_stable w wc).start ⟨rfl, rfl⟩ _ _⟩
   exact Beside.start (x := begunOf r k src es g d) ⟨.of_staged h hs hB hw, rfl⟩ d (staged_held hR)
 
-/-- `start_wait` refines `State.startWait`, for a present thread that does not wait. -/
+/-- `start_wait` refines `State.startWait`, for a present thread that does not wait and whose
+generation is not the last. -/
 theorem start_wait_spec (hU : Usize64) (h : StateRepr w wc t ws B s) (hw : s.WellFormed)
     (hs : Settled s) {i : Nat} (hr : Present s.table .thread i r)
     (hk : (s.waitAt i).kind = .none) (hg : (s.waitAt i).generation.toNat ≠ GENERATION_LIMIT)
