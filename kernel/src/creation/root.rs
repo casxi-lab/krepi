@@ -20,8 +20,8 @@ use crate::address_space::{AsidChoice, RootPlan, Space};
 use crate::capabilities::Rights;
 use crate::ledger::{self, Admitter, Amounts, Class, Ledger};
 use crate::objects::{
-    AllocClass, FaultPoint, ObjectError, ObjectKind, ObjectOwner, ObjectRef, Pool, WriteKey,
-    WriteSet,
+    AllocClass, FaultPoint, Limits, ObjectError, ObjectKind, ObjectOwner, ObjectRef, Pool,
+    QuotaItem, QuotaRecord, WriteKey, WriteSet,
 };
 use crate::scheduler::{self, RunQueues};
 
@@ -45,11 +45,14 @@ const NO_AMOUNTS: Amounts = Amounts {
     background: 0,
 };
 
-/// What the checks of the boot have fixed: the ASID, the two slots and the
-/// physical base of the segment of the process slot.
+/// What the checks of the boot have fixed: the ASID, the private pages of
+/// loaded images, the two slots and the physical base of the segment of the
+/// process slot.
 pub(super) struct Checked {
     /// The choice of the ASID.
     asid: AsidChoice,
+    /// The private pages that the root is charged.
+    pages: u64,
     /// The process slot.
     process: u32,
     /// The thread slot.
@@ -59,7 +62,8 @@ pub(super) struct Checked {
 }
 
 /// The body of [`super::boot_root`], whose first write set has the
-/// fault-injection point `point`.
+/// fault-injection point `point`. The first plan is made after the last
+/// write-back, when no write set is in progress, so its error discards nothing.
 pub(super) fn boot<'s>(
     root: &mut KernelRoot<'_>,
     ledger: &mut Ledger,
@@ -103,21 +107,24 @@ pub(super) fn check(
         Ok(asid) => asid,
         Err(error) => return Err(CreationError::AddressSpace(error)),
     };
-    if loaded_pages(&boot.plan) > boot.loaded {
+    let pages = loaded_pages(&boot.plan);
+    if pages > boot.loaded {
         return Err(CreationError::Object(ObjectError::QuotaExceeded));
     }
-    let range = AllocClass::Control;
-    let process = match root.objects.choose(root.first_pool, range) {
+    let number = root.first_pool;
+    let process = match root.objects.choose(number, AllocClass::Control) {
         Ok(slot) => slot,
         Err(error) => return Err(CreationError::Object(error)),
     };
-    let thread = match root.objects.choose(root.first_pool + 1, range) {
+    // The number of the thread pool follows that of the process pool.
+    let thread = match root.objects.choose(number + 1, AllocClass::Control) {
         Ok(slot) => slot,
         Err(error) => return Err(CreationError::Object(error)),
     };
     let base = plans::segment(root.tables, segments, process)?;
     Ok(Checked {
         asid,
+        pages,
         process,
         thread,
         base,
@@ -132,9 +139,9 @@ fn loaded_pages(plan: &RootPlan) -> u64 {
 }
 
 /// The writes of the boot after its checks: the first write set, at `point`,
-/// with the process of the thread and the cursor; the admission; and the
-/// address space. It gives the process, or an error, whose write set the
-/// caller discards.
+/// with the process of the thread and the cursor; the admission; and, once the
+/// ASID is taken, the address space. It gives the process, or an error, whose
+/// write set the caller discards; the write sets before it stay.
 fn write(
     root: &mut KernelRoot<'_>,
     ledger: &mut Ledger,
@@ -144,8 +151,7 @@ fn write(
     boot: &RootBoot,
     point: FaultPoint,
 ) -> Result<ObjectRef, CreationError> {
-    let buffer = &mut buffers.buffer;
-    let (process, thread) = create(root, buffer, checked.process, checked.thread)?;
+    let (process, thread) = create(root, &mut buffers.buffer, &checked, boot)?;
     write_back(root, ledger, queues, buffers, point)?;
     staging::set_process(root.slots, thread.slot, process);
     staging::set_cursor(root.slots, process.slot, staging::first(boot, thread));
@@ -158,28 +164,38 @@ fn write(
     Ok(process)
 }
 
-/// The first write set of the boot on the copies: the process in slot
-/// `process` and its thread in slot `thread`, both of the kernel domain, with
-/// the two capabilities of the root in its fixed slots.
-// Skeleton: the charge of the pair to the kernel domain, the limits of the
-// root and the charge of its private pages are not written yet, so the
-// function refuses after the writes on the copies, which its caller discards:
-// no boot changes a state.
-fn create(
+/// The first write set of the boot on the copies, 7 items: the process and its
+/// thread in the slots that the checks chose, both of the kernel domain, which
+/// is charged for the pair; the starting limits of the root and then, within
+/// them, the charge of its private pages; and the two capabilities of the root
+/// in its fixed slots. It gives the process and the thread. The process of the
+/// thread and the cursor belong to the items of the two slots, and the caller
+/// writes them after the write-back.
+pub(super) fn create(
     root: &mut KernelRoot<'_>,
     buffer: &mut WriteSet,
-    process: u32,
-    thread: u32,
+    checked: &Checked,
+    boot: &RootBoot,
 ) -> Result<(ObjectRef, ObjectRef), CreationError> {
-    let process = occupy(root, buffer, Pool::Process, root.first_pool, process)?;
-    let thread = occupy(root, buffer, Pool::Thread, root.first_pool + 1, thread)?;
+    let number = root.first_pool;
+    let process = occupy(root, buffer, Pool::Process, number, checked.process)?;
+    let thread = occupy(root, buffer, Pool::Thread, number + 1, checked.thread)?;
+    let key = WriteKey::Kernel;
+    let item = QuotaItem::ChildProcesses;
+    plans::stage(root, buffer, key)?;
+    charge(buffer, key, item, 1, AllocClass::Control)?;
+    let key = WriteKey::Slot(Pool::Process, process.slot);
+    let item = QuotaItem::LoadedPages;
+    let limits = root.capacities.root_limits(boot.committed, boot.loaded);
+    start(buffer, key, limits)?;
+    charge(buffer, key, item, checked.pages, AllocClass::Ordinary)?;
     let kind = ObjectKind::Process;
     let slot = PROCESS_SLOT;
     install(root, buffer, process, slot, kind, process, PROCESS_RIGHTS)?;
     let kind = ObjectKind::Thread;
     let slot = THREAD_SLOT;
     install(root, buffer, process, slot, kind, thread, THREAD_RIGHTS)?;
-    Err(CreationError::InvalidState)
+    Ok((process, thread))
 }
 
 /// Occupies the slot of the pool, whose number is `number`, for the kernel
@@ -197,6 +213,36 @@ fn occupy(
     match root.objects.occupy(buffer, number, slot, owner) {
         Ok(reference) => Ok(reference),
         Err(error) => Err(CreationError::Object(error)),
+    }
+}
+
+/// Charges `amount` to the item of the quota record of the key, in the
+/// allocation class.
+fn charge(
+    buffer: &mut WriteSet,
+    key: WriteKey,
+    item: QuotaItem,
+    amount: u64,
+    allocation: AllocClass,
+) -> Result<(), CreationError> {
+    let mut record = record_of(buffer, key)?;
+    plans::carried(record.charge(item, amount, allocation))?;
+    plans::carried(buffer.set_record(key, record))
+}
+
+/// Writes the starting limits of the root into the quota record of the key.
+fn start(buffer: &mut WriteSet, key: WriteKey, limits: Limits) -> Result<(), CreationError> {
+    let mut record = record_of(buffer, key)?;
+    plans::carried(record.start_root(limits))?;
+    plans::carried(buffer.set_record(key, record))
+}
+
+/// The quota record in the copy of the key, or `InvalidState` of the objects
+/// component for a key without one in the buffer.
+fn record_of(buffer: &WriteSet, key: WriteKey) -> Result<QuotaRecord, CreationError> {
+    match buffer.record(key) {
+        Some(record) => Ok(record),
+        None => Err(CreationError::Object(ObjectError::InvalidState)),
     }
 }
 

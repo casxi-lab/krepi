@@ -55,6 +55,9 @@ mod plans;
 mod root;
 mod staging;
 
+#[cfg(test)]
+mod tests;
+
 pub(crate) use staging::Staging;
 
 use crate::KernelRoot;
@@ -189,8 +192,6 @@ pub struct RootBoot {
     /// The physical base of the boot bundle.
     bundle_base: u64,
     /// The limit of the root on committed VM pages.
-    // Read by the first write set of the boot, which is a skeleton.
-    #[allow(dead_code)]
     committed: u64,
     /// The limit of the root on private pages of loaded images.
     loaded: u64,
@@ -281,9 +282,11 @@ pub enum Step<'s> {
 /// (`AdmissionRejected` of the ledger); an ASID is free; the private pages of
 /// loaded images of the plan do not exceed `loaded` (`QuotaExceeded`); the
 /// process pool and then the thread pool have a free slot; and the storage has
-/// the segment of the chosen process slot (`InvalidState`). An error after
-/// these checks, which they exclude, discards the write set in progress and is
-/// given as it is.
+/// the segment of the chosen process slot (`InvalidState`). After these checks
+/// no step fails for the storage and the plan that the boot wiring gives; an
+/// error that comes all the same is given as it is, and the write set in
+/// progress is discarded, while those that have been written back before it
+/// stay.
 pub fn boot_root<'s>(
     root: &mut KernelRoot<'_>,
     ledger: &mut Ledger,
