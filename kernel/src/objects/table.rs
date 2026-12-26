@@ -118,9 +118,6 @@ impl<'a> ObjectTable<'a> {
     /// ordinary range. A retired slot is not free. It checks the pool number
     /// (`WrongPool`) and then that the range has a free slot
     /// (`PoolExhausted`). It writes nothing.
-    // Called by the module creation and the boot of the root, which are
-    // planned.
-    #[allow(dead_code)]
     pub(crate) fn choose(&self, pool: u64, class: AllocClass) -> Result<u32, ObjectError> {
         choose_in(self.view(), pool, class)
     }
@@ -133,9 +130,6 @@ impl<'a> ObjectTable<'a> {
     /// the pool number (`WrongPool`), then that the buffer holds the copies of
     /// the slot and of the counts of its pool, that the slot number is below
     /// the capacity and that the slot is free (`InvalidState`).
-    // Called by the module creation and the boot of the root, which are
-    // planned.
-    #[allow(dead_code)]
     pub(crate) fn occupy(
         &self,
         buffer: &mut WriteSet,
@@ -875,8 +869,8 @@ fn count(audit: &mut Audit, pool: Pool, old: SlotState, new: SlotState) {
 /// The starting state of the record of a process, which `occupy` of its
 /// process slot writes: every limit and usage 0, except the capability
 /// slots, whose limit is `capability_slots`, and the page-table pages, whose
-/// limit and ordinary usage are the tables of one table pool. The items are
-/// in the order of their indices.
+/// limit and ordinary usage are the pages of one segment of the table pool.
+/// The items are in the order of their indices.
 fn start(capability_slots: u64, table_pool: u64) -> QuotaRecord {
     QuotaRecord {
         items: [

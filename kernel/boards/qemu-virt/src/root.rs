@@ -7,15 +7,15 @@
 //! Feature: krepi.kernel.user-execution
 //!
 //! The rules are those of the section "First process and boot information"
-//! of `docs/domains/memory/address-space/contract.md`. The steps of the
-//! module `creation` of the core are planned: the process and the thread of
-//! the root, its ASID, its lower tables with their mappings, and its initial
-//! context. Until it exists, a test image takes the parts of those steps
-//! that belong to the address space and to the initial context. The pairing
-//! of the RW segments with their private pages, the kinds of the mappings,
-//! the physical page of each page of a mapping and the stop of the boot are
-//! plain code, which the host tests run; the carving, the copy and the
-//! publication are compiled only for the bare-metal target.
+//! of `docs/domains/memory/address-space/contract.md`. The module `creation`
+//! of the core has the other steps: the process and the thread of the root,
+//! its ASID, its lower tables with their mappings, and its initial context.
+//! No image calls it yet (planned): a test image takes the parts of those
+//! steps that belong to the address space and to the initial context. The
+//! pairing of the RW segments with their private pages, the kinds of the
+//! mappings, the physical page of each page of a mapping and the stop of the
+//! boot are plain code, which the host tests run; the carving, the copy and
+//! the publication are compiled only for the bare-metal target.
 
 use krepi_kernel::address_space::{
     Access, AddressSpaceError, Directory, EntryKind, MAX_ROOT_SEGMENTS, PageSource, RootMapping,

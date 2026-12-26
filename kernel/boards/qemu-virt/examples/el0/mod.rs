@@ -14,8 +14,8 @@
 //! other holders, which [`Boot`] keeps for an image that builds the table
 //! on it; then it carves the table pool and the first private allocation,
 //! and the others in the same way, builds the ASID allocator and writes the
-//! EL0 controls. [`create`] takes the steps of the module
-//! `creation`, which is planned, for the address space and the initial
+//! EL0 controls. [`create`] takes steps that the module `creation` is to
+//! take for a further process, for the address space and the initial
 //! context of a process: it takes the lowest free ASID, builds the record
 //! of the address space, copies the RW segments and the boot information
 //! into a private allocation, copies the lower kernel set into lower tables
@@ -293,7 +293,7 @@ pub fn refused(error: ContextError) -> ! {
     }
 }
 
-/// The steps of the module `creation` for the lower tables `tables` of a
+/// The steps that a creation takes for the lower tables `tables` of a
 /// process: the copy of the lower kernel set and the pages of each mapping
 /// of `plan`, the private pages from `private`. The address of the tables.
 fn map(wired: &Wired, plan: &RootPlan, private: u64, tables: *mut Lower) -> u64 {

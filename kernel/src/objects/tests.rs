@@ -78,8 +78,8 @@ const FIELDS: [&str; 12] = [
     "reserved_device_grants",
 ];
 
-/// The pages of the table pool of one address space in the tests, the
-/// `TABLES_PER_SPACE` of the address-space contract.
+/// The pages of the segment of one process in the table pool in the tests, the
+/// value of the tests of the specification. The boards pass `SEGMENT_PAGES`.
 const TABLE_POOL: u64 = 32;
 
 /// The fields of the default record of the QEMU virt board: 64 processes,

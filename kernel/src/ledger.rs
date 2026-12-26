@@ -179,8 +179,8 @@ pub enum LedgerError {
 
 /// The three priority classes, from the highest to the lowest, which the
 /// module compares by their level.
-// The variants are given by the composers of the admission, which are
-// planned.
+// The boot of the root gives `Control` alone; the other variants are given by
+// the creation of a child, which is planned.
 #[allow(dead_code)]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Class {
@@ -319,8 +319,8 @@ pub struct Ledger {
 
 /// The first argument of `admit`: the kernel domain, which admits the root's
 /// thread, or the thread of the process that creates a new one.
-// The variants are given by the module creation and the boot of the root,
-// which are planned.
+// The variant `Creator` is given by the creation of a child in the module
+// creation, which is planned.
 #[allow(dead_code)]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Admitter {
@@ -472,9 +472,6 @@ impl Ledger {
 /// `now`, `cpu` 0, no source, the effective class `class` and `pending` 0.
 /// It stages the thread slots of the creator, or the unallocated holdings,
 /// and of the child.
-// Called by the module creation and the boot of the root, which are
-// planned.
-#[allow(dead_code)]
 pub(crate) fn admit(
     ledger: &mut Ledger,
     table: &ObjectTable<'_>,

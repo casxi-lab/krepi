@@ -1354,8 +1354,8 @@ fn free_ranges(symbols: &[(String, u64)], tree: u64) -> Result<[(u64, u64); 2], 
 
 /// Whether the capacity record `record` passes check 5 of the objects
 /// contract on the free ranges `free`: the pages of its eight allocations
-/// and of a table pool for each process, with no pages for other holders,
-/// are at most the free pages.
+/// and of a segment of the table pool for each process, with no pages for
+/// other holders, are at most the free pages.
 fn record_fits(record: [u64; 12], free: &[(u64, u64); 2]) -> bool {
     let needed = allocation_pages(record).iter().sum::<u64>() + TABLE_POOL * record[0];
     let available: u64 = free.iter().map(|(start, end)| (end - start) / PAGE).sum();

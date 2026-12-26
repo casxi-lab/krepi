@@ -20,7 +20,7 @@
 //! builds the capability tables with `Tables::new` and then the object table
 //! with `ObjectTable::new`.
 //!
-//! In place of the composers of the core, which are planned, the image calls
+//! In place of the operations of the core, which are planned, the image calls
 //! the test composition `capabilities_rig` of the core, at EL1: a lookup from
 //! EL0 needs the system calls. It lends the composition the write-set buffer
 //! and the audit counters from a zeroed static, so no buffer lies on the

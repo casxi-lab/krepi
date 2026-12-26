@@ -7,7 +7,8 @@
 //! Feature: krepi.kernel.capabilities
 //!
 //! Only the test image of the object table calls the module, while the core
-//! has no composer of these entries; no production code calls it, and it is
+//! composes these entries in the boot of the root alone; no production code
+//! calls it, and it is
 //! removed once the modules `creation` and `dispatch` compose them. The
 //! module is in layer 5 of the core: it refers to `objects` and
 //! `capabilities`. It is outside the roles of the provable Rust subset, and
