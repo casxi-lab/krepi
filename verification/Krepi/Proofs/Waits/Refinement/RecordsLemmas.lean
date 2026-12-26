@@ -10,9 +10,10 @@ import Mathlib.Util.CountHeartbeats
 Each function of the code on the wait records as one equation `f a = ok v`: the tests and the
 values without a premise, and those that read or write the records over the view `viewOf w wc` and
 the store `copies w`, for copies of the right shape, whether or not a write finds a place among
-the copies. The two loops have equations from any position on (`first_within_loop_eq`,
-`leave_sources_loop_eq`). The write of a completion into a context is not here, and `refused` and
-`found` are beside `source_of`, which uses them.
+the copies. A position is below 4, and a wait begins at a generation that is not the last. The two
+loops have equations from any position on (`first_within_loop_eq`, `leave_sources_loop_eq`). The
+write of a completion into a context is not here, and `refused` and `found` are beside `source_of`,
+which uses them.
 -/
 
 @[expose] public section

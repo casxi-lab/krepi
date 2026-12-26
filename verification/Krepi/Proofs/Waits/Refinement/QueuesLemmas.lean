@@ -11,7 +11,8 @@ neighbour without a premise, the reads over the view `viewOf w wc` and the write
 `copies w`, for copies of the right shape. The premise says nothing of the place that a write
 finds, so a write that is lost since all 64 copies are taken is a path of the equation. `join` and
 `leave` are the same three writes with other values (`splice_eq`), each on the copies that the one
-before left.
+before left. The place of a wait in the deadline table and its keys are here too, since they read
+the links and the keys of that queue.
 -/
 
 @[expose] public section
@@ -164,5 +165,18 @@ theorem leave_eq (i : U32) : waits.queues.leave w wc q i = ok (leave (copies w) 
   exact splice_eq h q _ _ _ _ i UNLINKED
 
 end Writes
+
+/-! ## The place in the deadline table -/
+
+theorem keys_eq (place : Option waits.Links) (i : U32) :
+    waits.deadlines.keys place i = ok (tableKeys place i) := by
+  cases place <;> simp only [waits.deadlines.keys, slot_key_eq, neighbour_keys_eq, bind_ok,
+    make_read0, make_read1, tableKeys]
+
+/-- `place_of`: behind the last thread whose deadline is not later than `d`. -/
+theorem place_of_eq {w : waits.Waits} {wc : waits.WaitCopies} (h : WaitsShaped wc) (d : U64) :
+    waits.deadlines.place_of w wc d = ok ((viewOf w wc).placeFor d) := by
+  simp only [waits.deadlines.place_of, last_not_later_eq h, bind_ok, after_eq h, View.placeFor]
+  split <;> rfl
 
 end Krepi.Proofs.Waits.Refinement.CodeLemmas

@@ -151,10 +151,6 @@ theorem make_read1 (a b : α) (l : List α) (h : (a :: b :: l).length = m.val) :
 theorem make_read2 (a b c : α) (l : List α) (h : (a :: b :: c :: l).length = m.val) :
     Array.index_usize (Std.Array.make m (a :: b :: c :: l) h) 2#usize = ok c := make_read rfl rfl
 
-theorem make_read3 (a b c d : α) (l : List α) (h : (a :: b :: c :: d :: l).length = m.val) :
-    Array.index_usize (Std.Array.make m (a :: b :: c :: d :: l) h) 3#usize = ok d :=
-  make_read rfl rfl
-
 theorem read4 (a : Std.Array α 4#usize) (d : α) :
     Array.index_usize a 0#usize = ok (a.val.getD 0 d) ∧
       Array.index_usize a 1#usize = ok (a.val.getD 1 d) ∧

@@ -11,7 +11,7 @@ or the ends of the deadline table, as one equation `f a = ok v` over the view `v
 the store `copies w`: a write that finds all 64 places taken is a path of the equation. The five
 that access the copies themselves have an equation without a premise (`queue_all`, `wait_at_all`,
 `copy_of_eq`, `notification_at_all`, `set_notification_all`), in which an index entry beyond the
-copies is an access out of bounds; the others need the shape of the copies alone. The walk of the
+copies is an access out of bounds; the others need at most the shape of the copies. The walk of the
 deadline table ends after 256 steps whatever its links are (`last_not_later_loop_eq`).
 
 `Stable S P q` says that the writes of the operations on the queue `q` keep `P`; so the shape
@@ -198,17 +198,6 @@ theorem leaveQueues (x : waits.Wait) : P (ViewLemmas.leaveQueues S c x) :=
 end All
 
 end Stable
-
-/-- Without a mark no position is freed. -/
-theorem clear_noMarks (S : Store σ) (c : σ) (r : objects.ObjectRef) (ps : List Nat) :
-    clear S c r noMarks ps = c := by
-  have hm : ∀ p, marked noMarks p = false
-    | 0 | 1 | 2 | 3 | _ + 4 => rfl
-  induction ps with
-  | nil => rfl
-  | cons p ps ih =>
-    rw [clear, List.foldl_cons, hm p, ite_eq_right Bool.false_ne_true]
-    exact ih
 
 variable (w : waits.Waits)
 
@@ -453,14 +442,6 @@ theorem place_in_eq (x : waits.Wait) : waits.deadlines.place_in x =
   unfold waits.deadlines.place_in
   split <;> rfl
 
-theorem keys_eq (place : Option waits.Links) (i : U32) :
-    waits.deadlines.keys place i = ok (tableKeys place i) := by
-  have hn : ∀ n, waits.queues.neighbour_key .Deadlines n = ok (neighbour .Deadlines n)
-    | none => congrArg (fun x => ok (objects.WriteKey.Other x)) waits_table_eq
-    | some _ => rfl
-  cases place <;> simp only [waits.deadlines.keys, slot_key_eq, waits.queues.neighbour_keys, hn,
-    bind_ok, make_read0, make_read1, tableKeys]
-
 /-- The walk visits at most `n` threads, whatever the links are. -/
 theorem back_length (V : View) (n : Nat) (cur : Option U32) : (V.back n cur).length ≤ n := by
   induction n generalizing cur with
@@ -514,16 +495,6 @@ theorem last_not_later_eq (d : U64) : waits.deadlines.last_not_later w wc d =
   simp only [waits.deadlines.last_not_later, ends_eq, bind_ok, uncurry_apply_pair,
     last_not_later_loop_eq h]
   rfl
-
-/-- `place_of`: behind the last thread whose deadline is not later than `d`. -/
-theorem place_of_eq (d : U64) :
-    waits.deadlines.place_of w wc d = ok ((viewOf w wc).placeFor d) := by
-  have ha : ∀ n, waits.queues.after w wc .Deadlines n = ok ((viewOf w wc).after .Deadlines n) := by
-    intro n
-    cases n <;> simp only [waits.queues.after, waits.queues.ends_of, waits.queues.links_in,
-      ends_eq, wait_at_eq h, bind_ok, uncurry_apply_pair, View.after, View.endsIn, View.links]
-  simp only [waits.deadlines.place_of, last_not_later_eq h, bind_ok, ha, View.placeFor]
-  split <;> rfl
 
 end Deadlines
 
