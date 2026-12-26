@@ -372,8 +372,9 @@ page ownership table:
   frames ([Commit](#commit)).
 - `Pool::next(frame)` gives the frame linked after `frame`, away from the
   head, on the committed chain of the process that holds it, and none at
-  the end of the chain; for a free frame, a call that no composer makes, it
-  gives none as well. It writes nothing. The acknowledgement of a commit of
+  the end of the chain; for a free frame, or an address that is not that of
+  a frame of the pool, calls that no composer makes, it gives none as well.
+  It writes nothing. The acknowledgement of a commit of
   the creation of a process calls it to name the frame of each next private
   page in turn, from the frame of the first, which heads the chain of the
   child after the last take
@@ -908,7 +909,7 @@ follow plans that have been executed: the plans of an operation, and for
 | `Pool::new` | None; the boot wiring passes the carved range and its metadata | Not in a write set: at boot, before any token exists | Every entry of the metadata once |
 | `Pool::free` | None | Nothing: a read entry | Nothing |
 | `Pool::take` | A free frame | Nothing | The metadata of the frame, the top of the free stack and the head of the chain of the process |
-| `Pool::next` | None; it reads the metadata of the frame | Nothing: a read entry | Nothing |
+| `Pool::next` | None that fails: first whether the address is that of a frame of the pool, and only then the metadata of that frame | Nothing: a read entry | Nothing |
 | `Regions::new` | None | Nothing: a value | Nothing |
 | `reserve` | The form, a plan in flight, the overlap or the free range in the window, a free row | At most 4: the new row, its neighbours in address order and the VM head | Nothing |
 | `commit` | The form, the region, its phase, a plan in flight and its pages, the item, the cap, the tables and the free frames | 3: the process slot, the row and the VM head | For each page, the take of its frame, with the metadata of the frame, the free stack and the head of the chain; then the write plan of the first page |
