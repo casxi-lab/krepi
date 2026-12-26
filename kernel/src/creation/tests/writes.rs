@@ -35,13 +35,16 @@ impl Fixture {
         let (objects, ledger) = (&mut root.objects, &self.ledger);
         let asids = &root.asids;
         let checked = root::check(objects, capacities, POOL, asids, pool, ledger, 4, &boot);
+        let Ok(checked) = checked else {
+            panic!("the checks pass")
+        };
         root::create(
             objects,
             capacities,
             POOL,
             &mut root.capabilities,
             &mut self.buffers.buffer,
-            &checked.ok().expect("the checks pass"),
+            &checked,
             &boot,
         )
     }
