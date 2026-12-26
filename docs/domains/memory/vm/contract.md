@@ -73,10 +73,14 @@ the component.
   or a frame plan, `vm::FramePlan` (planned), which zeroes one frame or
   copies bytes of the boot bundle into one frame
   ([Acknowledgement and reclamation](#acknowledgement-and-reclamation)).
-- **Step.** `vm::Step` (planned): what an operation, `acknowledge` or
-  `revoke_step` gives: a plan; `Again`, the end of a step of a long
-  operation whose progress is stored and which has no result yet; or the
-  result of the operation.
+- **Step.** `vm::Step` (planned): what `commit`, `decommit`, `mprotect`,
+  `release`, `acknowledge` and `revoke_step` give: a plan; `Again`, the end
+  of a step of a long operation whose progress is stored and which has no
+  result yet; or the result of the operation. A `reserve` gives no plan, so
+  it gives its `start` as it is and no step. The result of a commit, a
+  decommit, an `mprotect`, a release and a revocation carries no value;
+  that of a revocation is given only at its completion, so the lifecycle
+  component writes its next sub-step in the same write set.
 - **Cursor.** The field of the VM head that holds the operation in
   progress with its row, the next page, its end and the frame of the plan
   in flight; it
@@ -121,7 +125,7 @@ the page pool and the revocation at the destruction of a process,
 
 | Entry point | Kind | Called by | ABI operation | Rules |
 | --- | --- | --- | --- | --- |
-| `vm::VM_START`, `VM_END`, `MAX_REGIONS`, `MAX_CALL_PAGES`, `RELEASE_BATCH`, `MAX_POOL_PAGES`, `OWNER_PAGE_POOL` and `OWNER_PAGE_FRAMES` (planned) | Constants, host-testable | The entries of this page; the boot wiring; the objects component, for `MAX_REGIONS` in its check of the capacity record; the composers, for the layout of the EL0 window (planned) | None | [VM window and regions](#vm-window-and-regions), [Configuration and the page pool](#configuration-and-the-page-pool), [Work bounds](#work-bounds) |
+| `vm::VM_START`, `VM_END`, `MAX_REGIONS`, `MAX_CALL_PAGES`, `RELEASE_BATCH`, `MAX_POOL_PAGES`, `OWNER_PAGE_POOL` and `OWNER_PAGE_FRAMES` (planned) | Constants, host-testable | The entries of this page; the boot wiring; the composers, for the layout of the EL0 window (planned). The module `objects`, which does not import `vm`, holds the value of `MAX_REGIONS` as a constant of its own | None | [VM window and regions](#vm-window-and-regions), [Configuration and the page pool](#configuration-and-the-page-pool), [Work bounds](#work-bounds) |
 | `vm::check_config` (planned), with the value type `vm::Config` | Function that writes nothing, host-testable | The boot wiring, once, after check 1 of the capacity record, its framing, and before check 2, `objects::validate_capacities`, and before it carves any storage; the boot of the root, `creation::boot_root` (planned), reads the root's limit of committed VM pages from the `Config` that it gives | None | [Configuration and the page pool](#configuration-and-the-page-pool) |
 | `Pool::new` (planned), with the value type `vm::Pool` | Write entry, host-testable | The boot wiring, once, after it has carved the page pool and its metadata | None | [Configuration and the page pool](#configuration-and-the-page-pool) |
 | `Pool::free` and `Pool::take` (planned) | A read entry and a write entry outside write sets, host-testable | `creation::spawn_commit` (planned): `free` in its checks; `take` after its write-back, once for each private page of the image that it loads | None | [Configuration and the page pool](#configuration-and-the-page-pool), [Quotas](#quotas) |
@@ -820,11 +824,17 @@ of its holder.
   order of errors of the
   [security model](../../../security.md#internal-choices): the operation
   number and version, which the dispatch of the ABI checks; the form of the
-  register arguments; handle resolution; rights; the range of user buffers,
-  which no operation of this page has; object state; the caller's quota;
-  shared capacity. An operation of this page takes no handle: the region
-  that its address names takes the place of handle resolution, and only the
-  execute bit of `mprotect` has a place among the rights.
+  register arguments, among which the dispatch checks the reserved and the
+  unused registers first; handle resolution; rights; the range of user
+  buffers and the form of argument structures, which no operation of this
+  page has; object state; the caller's quota; shared capacity. Every
+  argument of the operations of this page is in a register, so its form,
+  that of the protection mask included, is checked in place 2, before the
+  region is looked up, by the rule of the place of an argument of the
+  [dispatch contract](../../runtime-sdk/dispatch/contract.md#order-of-errors).
+  An operation of this page takes no handle: the region that its address
+  names takes the place of handle resolution, and only the execute bit of
+  `mprotect` has a place among the rights.
 - **No change on failure.** No error changes state: an entry that returns
   an error leaves every field of the kernel state as it was, the copies in
   its write set included, gives no plan and writes no counter; a composing
