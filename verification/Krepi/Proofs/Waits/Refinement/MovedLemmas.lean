@@ -94,6 +94,12 @@ theorem Moved.trans (m : Moved q N V V') (m' : Moved q N V' V'') : Moved q N V V
   rest h := ⟨(m'.rest h).1.trans (m.rest h).1, (m'.rest h).2.trans (m.rest h).2⟩
   completion := m'.completion.trans m.completion
 
+theorem held_none (V : View) (r : objects.ObjectRef) (p : Nat) :
+    (if p < 4 then V.held r p else none) = V.held r p := by
+  split
+  · rfl
+  · next h => exact (Option.eq_none_iff_forall_ne_some.2 fun _ hy => h (heldIn_some hy).1).symm
+
 theorem heldRaw_setOf (h : Nat → Option waits.Registered) :
     heldRaw (setOf r h) p = if p < 4 then h p else none :=
   (ite_eq_left (show refOf (setOf r h).thread = refOf r from rfl)).symm.trans
@@ -105,35 +111,29 @@ theorem setRegLinks_set : ((setRegLinks views V r o l).set j).thread = (V.set j)
       ∃ z l', heldRaw (V.set j) p = some z ∧ waits.Queue.Waiters o = .Waiters z.source.object ∧
         heldRaw ((setRegLinks views V r o l).set j) p = some { z with links := l' } := by
   cases hq : V.positionOf r .Notification o with
-  | none =>
-    have h : setRegLinks views V r o l = V := by simp only [setRegLinks, views_view, hq]
-    rw [h]; exact ⟨rfl, fun _ => .inl rfl⟩
+  | none => simp only [setRegLinks, views_view, hq, true_or, implies_true, and_self]
   | some p₀ =>
     obtain ⟨hp, z, hz, -, ho⟩ := positionOf_some hq
     have hr := (heldIn_some hz).2
-    have h : setRegLinks views V r o l =
-        putHeld views V r p₀ ((V.held r p₀).map fun x => { x with links := l }) := by
-      simp only [setRegLinks, views_view, hq]
+    have e : ∀ p, V.held r p = heldRaw (V.set r.slot.val) p := fun p =>
+      ite_eq_left (congrArg refOf hr)
+    have h : (setRegLinks views V r o l).set j = if j = r.slot.val ∧ r.slot.val < 256 then
+        setOf r fun p => if p = p₀ then (V.held r p₀).map fun x => { x with links := l }
+          else V.held r p else V.set j := by
+      simp only [setRegLinks, views_view, hq]; rfl
     rw [h]
-    by_cases hj : j = r.slot.val ∧ r.slot.val < 256
-    · obtain ⟨rfl, hl⟩ := hj
-      have e : ∀ p, V.held r p = heldRaw (V.set r.slot.val) p := fun p =>
-        ite_eq_left (congrArg refOf hr)
-      rw [show (putHeld views V r p₀ _).set r.slot.val = setOf r _ from put_self hl]
+    split
+    · next hj =>
+      cases hj.1
       refine ⟨hr.symm, fun p => ?_⟩
-      rw [heldRaw_setOf, ← e, views_view]
+      rw [heldRaw_setOf, ← e]
       by_cases hp' : p = p₀
       · subst hp'
         exact .inr ⟨z, l, hz, congrArg _ ho.symm, by
           rw [ite_eq_left hp, ite_eq_left rfl, hz]; rfl⟩
       · refine .inl ?_
-        rw [ite_eq_right hp']
-        split
-        · rfl
-        · next h =>
-          exact (Option.eq_none_iff_forall_ne_some.2 fun _ hy => h (heldIn_some hy).1).symm
-    · rw [show (putHeld views V r p₀ _).set j = V.set j from ite_eq_right hj]
-      exact ⟨rfl, fun _ => .inl rfl⟩
+        rw [ite_eq_right hp', held_none]
+    · exact ⟨rfl, fun _ => .inl rfl⟩
 
 theorem moved_setLinks (V : View) (q : waits.Queue) (i : U32) (l : waits.Links) :
     Moved q (· = i.val) V (setLinks views V q i l) := by
@@ -259,17 +259,10 @@ theorem Moved.held (m : Moved q N V V')
 theorem links_of_moved (m : Moved q N V V') (ha : V.Apart q q' i) :
     V'.links q' i = V.links q' i := by
   cases q' with
-  | Direct o =>
+  | Direct | Deadlines =>
     rcases m.wait i.val with e | ⟨-, l, e⟩ <;> simp only [View.links, e]
     cases q with
-    | Direct => exact ha.elim
-    | Deadlines => rfl
-    | Waiters => simp only [relink]; split <;> rfl
-  | Deadlines =>
-    rcases m.wait i.val with e | ⟨-, l, e⟩ <;> simp only [View.links, e]
-    cases q with
-    | Deadlines => exact ha.elim
-    | Direct => rfl
+    | Direct | Deadlines => first | rfl | exact ha.elim
     | Waiters => simp only [relink]; split <;> rfl
   | Waiters o =>
     simp only [View.links, m.keeps.kind, m.keeps.thread]
@@ -506,21 +499,16 @@ theorem leaveQueues_induction {I : List waits.Queue → σ → View → Prop}
         leave S c q x.thread.slot by simp only [leaveRead, e, hq]]
       exact ih hf' _ _ (hk.trans (moved_leave U q _).keeps) (hs _ _ _ _ hI hk)
 
-private theorem leaveQueues_both (V : View) (x : waits.Wait) :
-    leaveQueues views V x =
-      (V.queuesOf x).foldl (fun V q => leave views V q x.thread.slot) V ∧
-      Keeps V (leaveQueues views V x) :=
-  leaveQueues_induction (S := views) (I := fun _ c U => c = U ∧ Keeps V c)
-    (fun _ _ _ h => h.1) (fun q _ c U h _ => ⟨by rw [h.1], h.2.trans (moved_leave c q _).keeps⟩)
-    ⟨rfl, .refl V⟩
-
 /-- The queues found at the start are those that the end of a wait leaves. -/
 theorem leaveQueues_views (V : View) (x : waits.Wait) : leaveQueues views V x =
     (V.queuesOf x).foldl (fun V q => leave views V q x.thread.slot) V :=
-  (leaveQueues_both V x).1
+  leaveQueues_induction (S := views) (I := fun _ c U => c = U) (fun _ _ _ h => h)
+    (fun _ _ _ _ h _ => by rw [h]) rfl
 
-theorem leaveQueues_keeps (V : View) (x : waits.Wait) : Keeps V (leaveQueues views V x) :=
-  (leaveQueues_both V x).2
+theorem leaveQueues_keeps (V : View) (x : waits.Wait) : Keeps V (leaveQueues views V x) := by
+  rw [leaveQueues_views]
+  exact List.foldlRecOn (motive := Keeps V) _ _ (.refl V) fun U h q _ =>
+    h.trans (moved_leave U q _).keeps
 
 /-- What holds of a store and the view before the end of the wait `x`, and stays as a queue of `x`
 is left with the links that the view had at the start, holds after all of them. -/
@@ -571,7 +559,7 @@ section Clear
 variable {a : Std.Array Bool 4#usize}
 
 /-- Clearing positions without a mark changes nothing. -/
-theorem clear_noMarks {σ : Type} {S : Store σ} {c : σ} {ps : List Nat}
+theorem clear_unmarked {σ : Type} {S : Store σ} {c : σ} {ps : List Nat}
     (h : ∀ p ∈ ps, marked a p = false) : clear S c r a ps = c :=
   List.foldlRecOn (motive := (· = c)) ps _ rfl fun b hb p hp => by
     simp only [h p hp, Bool.false_eq_true, ↓reduceIte]; exact hb
@@ -593,11 +581,7 @@ theorem clear_held (hr : r.slot.val < 256) : ∀ {ps : List Nat} {V : View},
       · rw [ite_eq_left hm, putHeld_held, ite_eq_left ⟨rfl, hr⟩]
         by_cases hp : p = p₀
         · subst hp; simp only [hm, and_self, ↓reduceIte, ite_self]
-        · simp only [hp, true_and, false_and, ↓reduceIte]
-          split
-          · rfl
-          · next h =>
-            exact (Option.eq_none_iff_forall_ne_some.2 fun _ hy => h (heldIn_some hy).1).symm
+        · simp only [hp, true_and, false_and, ↓reduceIte, held_none]
       · have hn : ¬(p = p₀ ∧ marked a p = true) := fun h => hm (h.1 ▸ h.2)
         rw [ite_eq_right hm, ite_eq_right hn]
     rw [h]
@@ -677,6 +661,12 @@ theorem finish_wait_own (hi : x.thread.slot.val < 256) (h : (V.wait x.thread.slo
   by_cases hd : x.deadline = 0#u64 <;>
     simp only [hd, ↓reduceIte, List.foldl_cons, List.foldl_nil, relink]
 
+/-- Without a removed position the wait sets are those after the queues are left. -/
+theorem finish_set (hr : ∀ p < 4, marked e.removed p = false) :
+    (finish views V x e).set = (leaveQueues views V x).set := by
+  show (clear views (leaveQueues views V x) x.thread e.removed (List.range 4)).set = _
+  rw [clear_unmarked fun p hp => hr p (List.mem_range.1 hp)]
+
 /-- The end of a wait that is in no queue but the deadline table, without a removed position. -/
 theorem finish_rest (hs : ∀ q ∈ V.queuesOf x, q = .Deadlines)
     (hr : ∀ p < 4, marked e.removed p = false) :
@@ -687,8 +677,7 @@ theorem finish_rest (hs : ∀ q ∈ V.queuesOf x, q = .Deadlines)
       ⟨rfl, rfl⟩ fun U hU q hq => ?_
     have m := (moved_leave U q x.thread.slot).rest (hs q hq)
     exact ⟨m.1.trans hU.1, m.2.trans hU.2⟩
-  exact ⟨(congrArg View.set (clear_noMarks fun p hp => hr p (List.mem_range.1 hp))).trans h.1,
-    (clear_rest _ _ _ _).2.trans h.2⟩
+  exact ⟨(finish_set hr).trans h.1, (clear_rest _ _ _ _).2.trans h.2⟩
 
 section Start
 
