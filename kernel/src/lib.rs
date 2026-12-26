@@ -69,10 +69,12 @@ const NOTIFICATIONS: usize = 256;
 /// The kernel root: the state that the entries of the core share, without that
 /// of one CPU, such as its ledger. It is neither `Clone` nor `Copy`.
 pub struct KernelRoot<'a> {
+    /// The capacities of the object table.
+    // Before `objects`: in the extracted structure the name of a field hides
+    // the module of that name from the types of the fields after it.
+    pub(crate) capacities: Capacities,
     /// The object table.
     pub(crate) objects: ObjectTable<'a>,
-    /// The capacities of the object table.
-    pub(crate) capacities: Capacities,
     /// The number of the first pool of the object table, the process pool.
     pub(crate) first_pool: u64,
     /// The capability tables.
