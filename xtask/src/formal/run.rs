@@ -3643,7 +3643,7 @@ pub(crate) mod tests {
         // `--comparator` runs only in a lane.
         let code = command(
             root,
-            &Layout::PRODUCTION,
+            (&Layout::PRODUCTION, &fixture::PROJECT),
             BTreeSet::new(),
             None,
             (false, true),

@@ -679,9 +679,16 @@ fn qualify_case(gate: &mut Gate, backend: &Path, case: &Case) -> Result<(), Stri
 /// stage.
 pub fn lake<'a>(site: Site, args: &'a [String], project: &'a Path) -> run::Request<'a> {
     let tool = match site {
-        Site::CaseAudit | Site::AxiomAudit | Site::DeclarationRanges => Tool::LakeEnvLean,
+        Site::CaseAudit | Site::AxiomAudit | Site::PremiseTerms | Site::DeclarationRanges => {
+            Tool::LakeEnvLean
+        }
         Site::Leanchecker => Tool::Leanchecker,
-        _ => Tool::LakeBuild,
+        Site::QualificationBuild | Site::IllTypedBuild | Site::BaseBuild | Site::TargetBuild => {
+            Tool::LakeBuild
+        }
+        // No command of Lake runs at these sites through this function.
+        Site::Charon | Site::Aeneas | Site::CargoCheck | Site::Comparator => Tool::LakeBuild,
+        Site::Git | Site::CargoMetadata => Tool::LakeBuild,
     };
     run::Request {
         site,
@@ -867,6 +874,25 @@ mod tests {
         }
         found.sort();
         found
+    }
+
+    /// The tool of each site is the one that it had when the sites that the
+    /// match did not name were builds, but for the terms of the premises,
+    /// which took the tool of the audit through its request.
+    #[test]
+    fn each_site_has_its_tool() {
+        let project = Path::new("p");
+        for site in super::super::outcome::conventions::SITES {
+            let tool = match site {
+                Site::PremiseTerms => Tool::LakeEnvLean,
+                Site::CaseAudit | Site::AxiomAudit | Site::DeclarationRanges => Tool::LakeEnvLean,
+                Site::Leanchecker => Tool::Leanchecker,
+                _ => Tool::LakeBuild,
+            };
+            let request = lake(site, &[], project);
+            assert_eq!((request.site, request.tool), (site, tool));
+            assert_eq!((request.program, request.cwd), ("lake", project));
+        }
     }
 
     #[test]

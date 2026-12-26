@@ -58,7 +58,7 @@ use super::lean::{self, Token};
 use super::outcome::{Class, Site, word};
 use super::receipt::{PremiseSide, Printed};
 use super::registry::{self, Premise, Target};
-use super::run::{Gate, Request};
+use super::run::Gate;
 use super::{Layout, base, qualify};
 
 /// The unit of the premises, in the base round of the qualification job and
@@ -1099,11 +1099,7 @@ pub fn print(
     base::write(&project.join(FILE), PRINTER)?;
     base::write(&project.join(DATA), &data.to_string())?;
     let args = ["env", "lean", "--run", FILE].map(String::from);
-    // The audit's tool: `qualify::lake` takes other sites for builds.
-    let request = Request {
-        site: Site::PremiseTerms,
-        ..qualify::lake(Site::AxiomAudit, &args, project)
-    };
+    let request = qualify::lake(Site::PremiseTerms, &args, project);
     let (_, verdict, printed) = gate.run(unit, &request, |ran| match ran.code() {
         Some(0) => parse(&ran.output, &sides),
         code => {
