@@ -1,11 +1,26 @@
 //! The tests of the boot of the root on QEMU virt: the pairing of the RW
 //! segments with their private pages in the order of the directory, the
 //! kinds of the mappings, the physical page of each page of a mapping and
-//! the stop of the boot.
+//! the stop of the boot; and the lower tables that the plans of the module
+//! `creation` make of a zeroed segment of the table pool, executed one after
+//! the other on memory of the host, against the kind table of the page-tables
+//! contract and the mappings of the address-space contract.
 //!
 //! Feature: krepi.kernel.user-execution
 
 use super::*;
+use crate::BUDGETS;
+use crate::boot_memory::{self, TREE_BASE};
+use crate::object_table::{DEFAULT_CAPACITIES, Record};
+use krepi_arch::mmu::{ImageSpans, Plan, WriteSteps};
+use krepi_kernel::address_space::{Asids, EL0_START, TablePool};
+use krepi_kernel::creation::{self, RootBoot, Segment, Segments, acknowledge, boot_root};
+use krepi_kernel::fdt::Span;
+use krepi_kernel::ledger::Ledger;
+use krepi_kernel::objects::{ObjectTable, Storage, validate_capacities};
+use krepi_kernel::page_tables::{ENTRIES, KERNEL_TABLES, Step, Tables, kernel_map};
+use krepi_kernel::scheduler::RunQueues;
+use krepi_kernel::{CallTables, KernelRoot, SlotTables, capabilities};
 
 /// The start of the bundles of the tests, a page after the end of an image.
 const START: u64 = 0x4029_0000;
@@ -101,4 +116,286 @@ fn a_stop_names_the_address_space_component_and_its_error() {
 #[should_panic(expected = "page-tables: OutOfMemory")]
 fn a_stop_of_the_page_ownership_table_names_its_error() {
     stop_ownership(OwnershipError::OutOfMemory)
+}
+
+/// An image of 576 KiB at 2 MiB above the start of RAM, before the bundle.
+const IMAGE: ImageSpans = ImageSpans {
+    text_start: 0x4020_0000,
+    text_end: 0x4021_0000,
+    rodata_start: 0x4021_0000,
+    rodata_end: 0x4021_4000,
+    stack_guard: 0x4027_f000,
+    stack_bottom: 0x4028_0000,
+    image_end: START,
+};
+
+/// The physical bases of the pool of the lower kernel set, a page of the data
+/// of the image, of the root's private allocation and of the table pool; and
+/// the physical address size of the Cortex-A76 of QEMU virt.
+const KERNEL: u64 = 0x4021_4000;
+const PRIVATE: u64 = 0x4100_0000;
+const POOL: u64 = 0x4200_0000;
+const BITS: u8 = 40;
+
+/// A set of lower tables.
+type Lower = Tables<KERNEL_TABLES, false>;
+
+/// The memory of a set: the entries of its tables, and then the number of the
+/// tables in use.
+type Words = [u64; KERNEL_TABLES * ENTRIES + 1];
+
+/// The memory of a set.
+fn words(set: &mut Lower) -> &mut Words {
+    const { assert!(size_of::<Lower>() == size_of::<Words>()) };
+    // SAFETY: `Tables` has the layout of C, its pool of entries first and then
+    // a `usize`, which is a word on the host; the two types have one size and
+    // one alignment, any words form a value of either, and the reference keeps
+    // the borrow of the set.
+    unsafe { &mut *(&raw mut *set).cast() }
+}
+
+/// The set of a segment.
+fn set(segment: &mut Segment) -> &mut Lower {
+    // SAFETY: `Segment` has the layout of C with the set as its only field, so
+    // the set is at its address, and the reference keeps the borrow of the
+    // segment.
+    unsafe { &mut *(&raw mut *segment).cast() }
+}
+
+/// `count` values in zeroed memory, which stays allocated.
+///
+/// # Safety
+///
+/// Zeroed memory holds a value of the type.
+unsafe fn zeroed<T>(count: usize) -> &'static mut [T] {
+    // SAFETY: the caller vouches for zeroed memory.
+    Box::leak(unsafe { Box::new_zeroed_slice(count).assume_init() })
+}
+
+/// The steps of a plan, in their order.
+fn steps(mut plan: impl Plan<KERNEL_TABLES>) -> Vec<Step> {
+    std::iter::from_fn(|| plan.next_step()).collect()
+}
+
+/// Executes the steps on the memory of a set; a barrier and an invalidation
+/// write nothing.
+fn execute(words: &mut Words, steps: &[Step]) {
+    for step in steps {
+        match *step {
+            Step::Zero(table) => words[table * ENTRIES..][..ENTRIES].fill(0),
+            Step::Store(table, entry, value) => words[table * ENTRIES + entry] = value,
+            Step::Fence | Step::Sync | Step::Invalidate(_) => {}
+        }
+    }
+}
+
+/// The leaves of the set at the physical address `base`, each as its virtual
+/// address and its descriptor, in the order of the addresses, from a walk of
+/// the three levels of a region of 39 bits.
+fn leaves(words: &Words, base: u64) -> Vec<(u64, u64)> {
+    let mut found = vec![(0, 0)];
+    for level in 1..=3 {
+        let mut next = Vec::new();
+        for (address, table) in found {
+            for entry in 0..ENTRIES as u64 {
+                let value = words[(table + entry) as usize];
+                let address = address << 9 | entry;
+                if value & 1 == 0 {
+                    continue;
+                }
+                if level == 3 {
+                    next.push((address << 12, value));
+                    continue;
+                }
+                // A table descriptor holds the address of the table alone.
+                assert_eq!(value & !0xffff_ffff_f000, 0b11);
+                next.push((address, (value - 0b11 - base) / 8));
+            }
+        }
+        found = next;
+    }
+    found
+}
+
+/// The lower kernel set of the image with the bundle, executed.
+fn kernel() -> Box<Lower> {
+    let mut kernel = Box::new(Tables::new([[0; ENTRIES]; KERNEL_TABLES]));
+    let tree = Span {
+        start: TREE_BASE,
+        size: 0x10_0000,
+    };
+    let bundle = Span {
+        start: START,
+        size: bundle().len() as u64,
+    };
+    let guards = [IMAGE.stack_guard];
+    let layout = boot_memory::layout(&IMAGE, tree, bundle, &guards).unwrap();
+    let steps = steps(kernel_map(&mut *kernel, layout, KERNEL, BITS).unwrap());
+    execute(words(&mut kernel), &steps);
+    kernel
+}
+
+/// The root plan of the bundle, whose copy of the kernel tables takes 7.
+fn root_plan() -> RootPlan {
+    let bytes = bundle();
+    let directory = Directory::parse(&bytes, START).unwrap();
+    directory.root_plan(7).unwrap()
+}
+
+/// The lower tables of the root in its segment of the table pool, zeroed at
+/// first, once each plan of its boot has been executed on them, and their
+/// physical address.
+fn root_tables(kernel: &Lower) -> (&'static Words, u64) {
+    let record = Record {
+        processes: 4,
+        threads: 8,
+        ..DEFAULT_CAPACITIES
+    };
+    let capacities = validate_capacities(&record.encode(), u64::MAX, 33, 1, 0).unwrap();
+    // SAFETY: the core documents of the slots of the object table, of the
+    // entries of the capability tables, of the buffers of a CPU and of a
+    // segment that zeroed storage holds them.
+    let (storage, entries, buffers, segments) = unsafe {
+        let entries = zeroed(4 * record.capability_slots as usize);
+        let storage = |capability_tables| Storage {
+            processes: zeroed(4),
+            threads: zeroed(8),
+            endpoints: zeroed(record.endpoints as usize),
+            notifications: zeroed(record.notifications as usize),
+            device_grants: zeroed(record.device_grants as usize),
+            capability_tables,
+        };
+        let buffers = &mut zeroed::<creation::Buffers>(1)[0];
+        (storage, entries, buffers, zeroed::<Segment>(4))
+    };
+    let capabilities = capabilities::Tables::new(capacities, entries).unwrap();
+    let mut slots = Box::new(SlotTables::empty());
+    let mut calls = Box::new(CallTables::empty());
+    let mut root = KernelRoot::new(
+        ObjectTable::new(capacities, 1, storage(entries)).unwrap(),
+        capacities,
+        1,
+        capabilities,
+        Asids::new(4, 255).unwrap(),
+        TablePool::new(POOL, 4),
+        &mut slots,
+        &mut calls,
+    )
+    .unwrap();
+    let mut ledger = Ledger::new(BUDGETS, 1_000_000, 0).unwrap();
+    let mut queues = RunQueues::new(10);
+    let boot = RootBoot::new(root_plan(), PRIVATE, START, 256, 510, 0).unwrap();
+    let lent = Segments::new(segments, kernel, KERNEL, BITS);
+    let first = boot_root(&mut root, &mut ledger, &mut queues, buffers, lent, boot);
+    let (process, mut step) = first.unwrap();
+    let slot = process.parts().1 as usize;
+    loop {
+        let steps = match step {
+            creation::Step::CloneKernel(plan) => steps(plan),
+            creation::Step::MapPage(plan) => steps(WriteSteps::new(plan)),
+            creation::Step::Complete => break,
+        };
+        execute(words(set(&mut segments[slot])), &steps);
+        let lent = Segments::new(segments, kernel, KERNEL, BITS);
+        step = acknowledge(&mut root, buffers, lent, process).unwrap();
+    }
+    let base = POOL + slot as u64 * 0x2_1000;
+    (words(set(&mut segments[slot])), base)
+}
+
+/// The bits that keep EL1 and EL0 from executing a page, and AP[2], which
+/// makes it read-only.
+const PXN: u64 = 1 << 53;
+const UXN: u64 = 1 << 54;
+const READ_ONLY: u64 = 1 << 7;
+
+/// A page that EL0 reads: PXN; nG, bit 11; AF, bit 10; SH, bits 8 and 9;
+/// AP[1], bit 6; the normal memory of AttrIndx 1, bit 2; and bits 0 and 1 of a
+/// page.
+const USER: u64 = PXN | 1 << 11 | 1 << 10 | 0b11 << 8 | 1 << 6 | 1 << 2 | 0b11;
+const RX: u64 = USER | READ_ONLY;
+const RO: u64 = USER | READ_ONLY | UXN;
+const RW: u64 = USER | UXN;
+
+/// The executed plans map the lower kernel set as it is and then each page of
+/// the root at its physical page with its kind, and nothing else: not the
+/// guard below the stack nor a page beyond the bundle.
+#[test]
+fn the_executed_plans_map_the_kernel_and_the_root_and_nothing_else() {
+    let mut kernel = kernel();
+    let (tables, base) = root_tables(&kernel);
+    let mut expected = leaves(words(&mut kernel), KERNEL);
+    assert!(expected.iter().all(|(address, _)| *address < EL0_START));
+    for (address, physical, pages, bits) in [
+        (0x40_0000_0000, PRIVATE, 1, RO),
+        (0x40_0000_1000, START + 0x1000, 1, RX),
+        (0x40_0000_2000, PRIVATE + 0x1000, 2, RW),
+        (0x40_0000_4000, START + 0x3000, 1, RO),
+        (0x40_0000_5000, PRIVATE + 0x3000, 1, RW),
+        (0x40_001f_0000, PRIVATE + 0x4000, 16, RW),
+        (0x40_0020_0000, START, 5, RO),
+    ] {
+        let page = |n: u64| (address + 0x1000 * n, (physical + 0x1000 * n) | bits);
+        expected.extend((0..pages).map(page));
+    }
+    assert_eq!(leaves(tables, base), expected);
+}
+
+/// No page of the tables of the root is writable and executable at EL1 or EL0.
+#[test]
+fn no_page_of_the_root_is_writable_and_executable() {
+    let (tables, base) = root_tables(&kernel());
+    for (address, leaf) in leaves(tables, base) {
+        let executable = leaf & PXN == 0 || leaf & UXN == 0;
+        assert!(leaf & READ_ONLY != 0 || !executable, "{address:#x}");
+    }
+}
+
+/// The root uses the tables of the copy, 7 for an image in one block of 2 MiB,
+/// a level 2 table, and a level 3 table each for the root block and for the
+/// one block of the bundle.
+#[test]
+fn the_root_uses_the_tables_that_the_contract_counts() {
+    let mut kernel = kernel();
+    let used = |words: &Words| words[KERNEL_TABLES * ENTRIES];
+    assert_eq!(used(words(&mut kernel)), 7);
+    assert_eq!(used(root_tables(&kernel).0), 7 + 2 + 1);
+}
+
+/// A segment as the carving leaves it, zeroed, is a target of the copy: it has
+/// no table in use, so its plan zeroes none, and the other steps are those for
+/// a new set, whose root table is in use.
+#[test]
+fn a_zeroed_segment_takes_the_copy_without_a_zeroing() {
+    let kernel = kernel();
+    // SAFETY: the core documents of a segment that zeroed storage holds it.
+    let segment = &mut unsafe { zeroed::<Segment>(1) }[0];
+    let mut new = Box::new(Tables::new([[0; ENTRIES]; KERNEL_TABLES]));
+    let copy = |target: &mut Lower| {
+        let plan = target.clone_kernel_from(&kernel, KERNEL, POOL, BITS);
+        steps(plan.unwrap())
+    };
+    let copied = copy(set(segment));
+    assert!(!copied.iter().any(|step| matches!(step, Step::Zero(_))));
+    let of_new = copy(&mut new);
+    assert_eq!(of_new.split_first(), Some((&Step::Zero(0), &copied[..])));
+}
+
+/// The arguments of the boot refuse a base off a page boundary, and one with
+/// which the address of a page of the 20 private pages or of the 5 of the
+/// bundle does not fit 64 bits.
+#[test]
+fn the_arguments_of_the_boot_keep_every_page_in_64_bits() {
+    let accepted = |private, bundle| {
+        let boot = RootBoot::new(root_plan(), private, bundle, 256, 510, 0);
+        boot.is_some()
+    };
+    let last = |pages: u64| 0u64.wrapping_sub(pages * PAGE_SIZE);
+    assert!(accepted(last(20), last(5)));
+    assert!(!accepted(last(19), START));
+    assert!(!accepted(PRIVATE, last(4)));
+    for offset in [1, 0x800] {
+        assert!(!accepted(PRIVATE + offset, START), "{offset}");
+        assert!(!accepted(PRIVATE, START + offset), "{offset}");
+    }
 }
