@@ -459,13 +459,13 @@ Its proofs and its budget:
   and the parts of a target have at most 7,200 s in all. The number of
   parts is the least for which no part takes more than 1,440 s: at the
   pace of these runs, but for the one of part 1 on a faster runner, two
-  parts of ten mutants each would take about 1,440 s to 1,580 s. In the
+  parts of ten mutants each would take 1,444 s to 1,583 s. In the
   three runs part 1 took 807 s, 1,251 s and 1,247 s, part 2 1,221 s,
   1,215 s and 1,331 s, and part 3 1,045 s, 1,033 s and 1,048 s, so their
   budgets are 1,800 s, 1,800 s and 1,620 s. In the first run the long steps
   of part 1 took about 0.63 times as long as in the other two, such as the
-  extraction of the target, 85 s and not 126 s or 129 s, so that runner was
-  a faster one. The lane `ipc` holds the modules of the
+  build of the proofs of the target, 85 s and not 142 s or 140 s, so that
+  runner was a faster one. The lane `ipc` holds the modules of the
   statement side of the component and of its proofs, those of the
   refinement among them, with the default budget of 2,400 s; in the same
   runs it took 1,144 s to 1,171 s. The replay of the 345 cases of the
@@ -700,20 +700,38 @@ The five that do not build read or write past the end of an array.
 A mutant is killed when an error of its build falls in a theorem of the
 obligations, whatever the error
 ([judging the build of a mutant](../../../formal-verification.md#judging-the-build-of-a-mutant)).
-For 866 of the 896 a proof fails with an error of its own, such as a goal
+For 854 of the 896 a proof fails with an error of its own, such as a goal
 that it leaves open; for seven of them, all in `period_end` and `charged`
 of the ledger, that error is a hypothesis that an earlier step no longer
-gives. The other 30 do not show that a theorem excludes the change:
+gives. Such an error does not by itself show that the theorem is false of
+the mutant: at least three of the 854 are equivalent to the source, `>=`
+for `>` in `minus` of `ledger.rs` and `<=` for `<` in the two comparisons
+of `borrowed_effective` of `ledger/lending.rs`, whose proofs do not fit the
+changed code. The other 42 fail without such an error:
 
-- 26 fail only because a function is gone. They replace a condition by
-  `true` or by `false`, 13 conditions in all, each with the only call of a
+- 28 fail only because a function is gone. They replace a condition by
+  `true` or by `false`, 14 conditions in all, each with the only call of a
   function, so the extraction no longer gives that function or those that it
-  alone calls, and a proof that names one of them fails.
-- Four fail only because a proof uses up its heartbeats, which shows that
-  the proof does not finish, not that its theorem is false. All four change
-  a result: two shift the generation of a handle wrongly in `handle_of` of
-  `ipc/transfers.rs`, and two take the wrong neighbour in `unlink` of
-  `capabilities/removal.rs`.
+  alone calls, and a statement or a proof that names one of them fails.
+  Whether each changes a result of an entry was not checked. By reading,
+  some do not under the premises, such as `false` for the check of `reaches`
+  that a thread is live, since a thread that is not live has no call.
+- 14 fail only because a proof uses up its heartbeats, which shows that the
+  proof does not finish, not that its theorem is false; in ten of them the
+  theorems that use its theorem, which is then missing, fail as well. By
+  reading, twelve change a result: two shift the generation of a handle
+  wrongly in `handle_of` of `ipc/transfers.rs`, two take the wrong neighbour
+  in `unlink` of `capabilities/removal.rs`, and eight make `Tables::delete`
+  leave one key of a deletion unstaged. The other two do not:
+  - One is equivalent to the source: `encode` of `capabilities/entry.rs`
+    starts from an array of ones instead of zeros, and then writes each of
+    its 92 words.
+  - One makes `Tables::delete` stage the key of the counts in the place of
+    that of the process slot of the table. The two sides differ only for an
+    entry that has both siblings, children and a live ancestor and whose
+    deletion releases its object. A child counts for the same object, so a
+    state in which the counts match has no such entry
+    ([capabilities](../../objects-capabilities/capabilities/proof.md#mutants)).
 
 ### Specification mutations
 
@@ -915,9 +933,8 @@ gets a case of its own before the code that has it merges.
 - **The vectors.** The replay of the frozen vectors compares, for their 345
   cases alone, the answers of the specification with those that the host
   tests record of the code. It says nothing of another input, and the
-  composition of the entries in these tests is that of `ipc_rig`, whose
-  functions are [open obligations](contract.md#open-obligations), not that
-  of the composers of the kernel.
+  composition of the entries in these tests is that of their bench, in
+  `kernel/src/ipc/tests.rs`, not that of the composers of the kernel.
 - **Write sets and faults.** The number of items of each write set, within
   $W$, and the fault-injection points of test builds are the host tests of
   the contract. The specification states the items that each of its
