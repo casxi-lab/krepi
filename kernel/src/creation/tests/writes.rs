@@ -1,0 +1,277 @@
+//! The write sets of the boot of the root and of its acknowledgements: their
+//! items; the fault-injection point of the first; the errors after it, which
+//! keep the write sets before them; and the functions that make every call
+//! before they look at a result.
+//!
+//! Feature: krepi.kernel.root
+
+use super::*;
+use crate::scheduler::{self, Selection};
+
+/// The keys of the first write set: the slots of the process and of the
+/// thread, the counts of their pools, the record of the kernel domain and the
+/// two entries of the table of the process.
+const PAIR: [WriteKey; 7] = [
+    WriteKey::Slot(Pool::Process, 3),
+    WriteKey::Slot(Pool::Thread, 7),
+    WriteKey::Counts(Pool::Process),
+    WriteKey::Counts(Pool::Thread),
+    WriteKey::Kernel,
+    WriteKey::Entry(3, 0),
+    WriteKey::Entry(3, 1),
+];
+
+/// The error of an armed fault-injection point.
+const FAULT: CreationError = CreationError::Object(ObjectError::InjectedFault);
+
+/// The error of a full buffer.
+const FULL: CreationError = CreationError::Object(ObjectError::WriteSetFull);
+
+impl Fixture {
+    /// Makes the first write set on the copies.
+    fn create(&mut self) -> Result<(ObjectRef, ObjectRef), CreationError> {
+        let (boot, root) = (self.arguments(), &mut self.root);
+        let (capacities, pool) = (root.capacities, root.tables);
+        let (objects, ledger) = (&mut root.objects, &self.ledger);
+        let asids = &root.asids;
+        let checked = root::check(objects, capacities, POOL, asids, pool, ledger, 4, &boot);
+        root::create(
+            objects,
+            capacities,
+            POOL,
+            &mut root.capabilities,
+            &mut self.buffers.buffer,
+            &checked.ok().expect("the checks pass"),
+            &boot,
+        )
+    }
+
+    /// Makes the second write set on the copies.
+    fn admit(&mut self) -> Result<(), CreationError> {
+        let (objects, buffer) = (&self.root.objects, &mut self.buffers.buffer);
+        let (ledger, queues) = (&mut self.ledger, &mut self.queues);
+        root::admit(objects, ledger, queues, buffer, THREAD, self.now)
+    }
+
+    /// Writes the write set in progress back.
+    fn write_back(&mut self) {
+        let (objects, capabilities) = (&mut self.root.objects, &mut self.root.capabilities);
+        let (ledger, queues) = (&mut self.ledger, &mut self.queues);
+        let (buffers, none) = (&mut self.buffers, FaultPoint::NONE);
+        let written = root::write_back(objects, capabilities, ledger, queues, buffers, none);
+        assert_eq!(written, Ok(()));
+    }
+
+    /// Stages the keys on top of the items in the buffer, counts the items
+    /// and empties the buffer.
+    fn items_with(&mut self, keys: &[WriteKey]) -> usize {
+        let (objects, buffer) = (&self.root.objects, &mut self.buffers.buffer);
+        for key in keys {
+            buffer.stage(objects, *key).expect("room in the buffer");
+        }
+        items(objects, buffer)
+    }
+
+    /// Fills the empty buffer with the item `held`, when there is one, and
+    /// items of no component until `room` more fit.
+    fn fill(&mut self, held: Option<WriteKey>, room: usize) {
+        let (objects, buffer) = (&self.root.objects, &mut self.buffers.buffer);
+        let others = (0..64).map(WriteKey::Other);
+        for key in held.into_iter().chain(others).take(64 - room) {
+            buffer.stage(objects, key).expect("room in the buffer");
+        }
+    }
+
+    /// Boots the root with the fault-injection point of the first write set
+    /// armed.
+    fn boot_at_fault(&mut self) -> Option<CreationError> {
+        let (boot, root) = (self.arguments(), &mut self.root);
+        let segments = Segments::new(&mut self.segments, &self.kernel, KERNEL, BITS);
+        let booted = root::boot(
+            &mut root.objects,
+            root.capacities,
+            root.first_pool,
+            &mut root.capabilities,
+            &mut root.asids,
+            root.tables,
+            root.slots,
+            &mut self.ledger,
+            &mut self.queues,
+            &mut self.buffers,
+            segments,
+            boot,
+            FaultPoint::armed(),
+        );
+        booted.err()
+    }
+
+    /// Makes the write set of the first page on the copies, and its plan.
+    fn stage_page(&mut self) -> Result<WritePlan, CreationError> {
+        let page = plans::next_page(staging::first(&self.arguments(), THREAD));
+        let segments = Segments::new(&mut self.segments, &self.kernel, KERNEL, BITS);
+        let (objects, buffer) = (&self.root.objects, &mut self.buffers.buffer);
+        plans::stage_page(objects, buffer, segments, 3, SEGMENT, page.expect("a page"))
+    }
+}
+
+/// The plan of the first page, that of the boot information, in the empty
+/// segment of the root.
+fn first_plan() -> Result<WritePlan, CreationError> {
+    let plan = tables().map_page(BOOT_INFO, PRIVATE, Kind::UserReadOnly, SEGMENT, BITS);
+    plan.map_err(CreationError::Table)
+}
+
+/// The keys of [`PAIR`] are the items of the first write set: staged again,
+/// they add none.
+#[test]
+fn the_first_write_set_has_the_7_items_of_the_pair() {
+    let mut fixture = Fixture::new();
+    assert_eq!(fixture.create(), Ok((ROOT, THREAD)));
+    assert_eq!(fixture.items_with(&[]), 7);
+    fixture.root.capabilities.drop_counts();
+    assert_eq!(fixture.create(), Ok((ROOT, THREAD)));
+    assert_eq!(fixture.items_with(&PAIR), 7);
+}
+
+/// The admission changes the thread slot, which the first write set has too,
+/// and two items of the ledger and of the scheduler, which it has not: 9 items
+/// in all, those of the contract but the VM head, which is planned.
+#[test]
+fn the_admission_has_3_items_and_shares_1_with_the_pair() {
+    for (keys, count) in [(&PAIR[1..2], 3), (&PAIR[..], 9)] {
+        let mut fixture = Fixture::new();
+        assert_eq!(fixture.create(), Ok((ROOT, THREAD)));
+        fixture.write_back();
+        assert_eq!(fixture.admit(), Ok(()));
+        assert_eq!(fixture.items_with(keys), count);
+    }
+}
+
+/// The record of the address space and each page take the process slot, and
+/// the end the thread slot as well.
+#[test]
+fn the_write_sets_after_the_admission_have_1_item_and_the_last_2() {
+    let mut fixture = Fixture::new();
+    let process = &PAIR[..1];
+    for keys in [&[][..], process] {
+        let (objects, buffer) = (&fixture.root.objects, &mut fixture.buffers.buffer);
+        assert_eq!(root::stage_space(objects, buffer, 3), Ok(()));
+        assert_eq!(fixture.items_with(keys), 1);
+        assert!(fixture.stage_page().is_ok());
+        assert_eq!(fixture.items_with(keys), 1);
+        fixture.segments[3].tables = tables();
+    }
+    for keys in [&[][..], &PAIR[..2]] {
+        let (objects, buffer) = (&fixture.root.objects, &mut fixture.buffers.buffer);
+        assert_eq!(plans::stage_end(objects, buffer, 3, 7), Ok(()));
+        assert_eq!(fixture.items_with(keys), 2);
+    }
+}
+
+/// The fault-injection point of the first write set leaves the state from
+/// before the boot, which then succeeds as if there had been no fault.
+#[test]
+fn a_fault_in_the_first_write_set_leaves_the_state_from_before() {
+    let mut fixture = Fixture::new();
+    let before = fixture.state();
+    fixture.refuses(FAULT, Fixture::boot_at_fault);
+    assert_eq!(fixture.boots(), Ok(ROOT));
+    let mut expected = with_root(&before);
+    expected.tables[3] = 1;
+    assert_eq!(fixture.state(), expected);
+}
+
+/// An error discards the copies of every component, also those that the boot
+/// has not reached: here the timer deadline that a choice of the scheduler,
+/// whose write set no one ended, left on its copies.
+#[test]
+fn an_error_empties_the_copies_of_every_component() {
+    let mut fixture = Fixture::new();
+    let (objects, buffer) = (&fixture.root.objects, &mut fixture.buffers.buffer);
+    let (ledger, queues) = (&mut fixture.ledger, &mut fixture.queues);
+    let deadline = Some(300);
+    let idle = scheduler::choose(queues, ledger, objects, buffer, 250, deadline);
+    assert_eq!(idle, Ok(Selection::Idle(deadline)));
+    assert!(!fixture.queues.settled());
+    assert_eq!(fixture.boot_at_fault(), Some(FAULT));
+    fixture.settled();
+}
+
+/// A lower kernel set whose pool overlaps the segment, which no boot wiring
+/// gives, is refused by the page tables after the three write sets, which
+/// stay.
+#[test]
+fn a_refused_copy_of_the_kernel_tables_keeps_the_three_write_sets() {
+    let mut fixture = Fixture::new();
+    let before = fixture.state();
+    fixture.kernel_base = SEGMENT + 0x1000;
+    let refused = CreationError::Table(TableError::TableBacking);
+    assert_eq!(fixture.boot().err(), Some(refused));
+    assert_eq!(fixture.state(), with_root(&before));
+    fixture.settled();
+}
+
+/// Run queues that hold a thread of the same reference, which no boot wiring
+/// gives, refuse the admission: the first write set stays, and the ledger and
+/// the run queues are as before it, although the ledger had admitted the
+/// thread on its copies.
+#[test]
+fn a_refused_admission_keeps_the_first_write_set_alone() {
+    let mut fixture = Fixture::new();
+    fixture.queues = Fixture::booted().queues;
+    let before = fixture.state();
+    let cpu = (fixture.ledger.snapshot(), fixture.queues.snapshot());
+    let refused = CreationError::Scheduler(SchedulerError::InvalidState);
+    assert_eq!(fixture.boot().err(), Some(refused));
+    assert_eq!(fixture.state(), with_pair(&before));
+    assert!((fixture.ledger.snapshot(), fixture.queues.snapshot()) == cpu);
+    fixture.settled();
+}
+
+/// With room for no item or for one, or with the second item in the full
+/// buffer already, an occupation and the end give the error of the buffer.
+#[test]
+fn an_item_without_room_gives_the_error_of_the_buffer() {
+    let mut fixture = Fixture::new();
+    for (held, room) in [(false, 0), (false, 1), (true, 0)] {
+        fixture.fill(held.then_some(PAIR[2]), room);
+        assert_eq!(fixture.create(), Err(FULL), "{held} {room}");
+        fixture.buffers.buffer.discard();
+        fixture.fill(held.then_some(PAIR[1]), room);
+        let (objects, buffer) = (&fixture.root.objects, &mut fixture.buffers.buffer);
+        let ended = plans::stage_end(objects, buffer, 3, 7);
+        assert_eq!(ended, Err(FULL), "{held} {room}");
+        fixture.buffers.buffer.discard();
+    }
+}
+
+/// Without room for the item of the cursor no plan of the page is made, since
+/// a plan takes effect in the table record of the segment at once.
+#[test]
+fn a_page_without_room_for_its_cursor_takes_no_table() {
+    let mut fixture = Fixture::new();
+    fixture.segments[3].tables = tables();
+    fixture.fill(None, 0);
+    assert_eq!(fixture.stage_page(), Err(FULL));
+    assert_eq!(fixture.segments[3].tables.used(), 1);
+    fixture.buffers.buffer.discard();
+    assert_eq!(fixture.stage_page(), first_plan());
+}
+
+/// A ledger that has admitted a root gives its error although the scheduler
+/// admits the thread on its copies, which the discard empties.
+#[test]
+fn the_error_of_the_ledger_comes_before_the_scheduler() {
+    let mut fixture = Fixture::new();
+    assert_eq!(fixture.create(), Ok((ROOT, THREAD)));
+    fixture.write_back();
+    fixture.ledger = Fixture::booted().ledger;
+    let cpu = (fixture.ledger.snapshot(), fixture.queues.snapshot());
+    let rejected = CreationError::Ledger(LedgerError::AdmissionRejected);
+    assert_eq!(fixture.admit(), Err(rejected));
+    assert!(!fixture.queues.settled(), "the scheduler was not called");
+    fixture.buffers.buffer.discard();
+    fixture.ledger.discard();
+    fixture.queues.discard();
+    assert!((fixture.ledger.snapshot(), fixture.queues.snapshot()) == cpu);
+}

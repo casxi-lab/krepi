@@ -35,6 +35,7 @@ use std::vec::Vec;
 mod boot;
 mod checks;
 mod steps;
+mod writes;
 
 /// The capacities of the fixture of the frozen vectors: 4 processes, 8
 /// threads, 8 endpoints, 8 notifications, 16 capability slots, and a control
