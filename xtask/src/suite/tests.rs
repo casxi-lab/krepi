@@ -8,7 +8,7 @@ use std::os::unix::fs::PermissionsExt;
 use std::sync::atomic::AtomicI32;
 
 use super::*;
-use crate::common::scratch::Scratch;
+use crate::common::scratch::{Scratch, git as git_in};
 use krepi_tools::qemu_boot;
 
 /// The test image's line, written by hand.
@@ -402,22 +402,6 @@ fn each_line_runs_its_cases() {
         ];
         assert_eq!(names(&plans), expected);
     }
-}
-
-/// Runs git in `dir` without the configuration of the host.
-fn git_in(dir: &Path, args: &[&str]) {
-    let status = Command::new("git")
-        .args(args)
-        .current_dir(dir)
-        .env("GIT_CONFIG_NOSYSTEM", "1")
-        .env("GIT_CONFIG_GLOBAL", "/dev/null")
-        .env("GIT_AUTHOR_NAME", "a")
-        .env("GIT_AUTHOR_EMAIL", "a@example.com")
-        .env("GIT_COMMITTER_NAME", "a")
-        .env("GIT_COMMITTER_EMAIL", "a@example.com")
-        .status()
-        .expect("run git");
-    assert!(status.success(), "git {args:?}");
 }
 
 #[test]

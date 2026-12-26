@@ -873,7 +873,7 @@ mod tests {
 
     use super::*;
     use crate::common::process::tests::{probe, with_hangup};
-    use crate::common::scratch::Scratch;
+    use crate::common::scratch::{self, Scratch};
 
     /// The steps in the order in which `--sequential` runs them.
     pub(super) const ORDER: [&str; 11] = [
@@ -952,16 +952,7 @@ mod tests {
         let workflow = std::fs::read_to_string(root.join(path)).expect("the workflow");
         assert!(workflow.contains(&pinned), "{path} names {pinned}");
         scratch.write(pin, &text);
-        let git = |args: &[&str]| {
-            let status = Command::new("git")
-                .args(args)
-                .current_dir(&scratch.0)
-                .env("GIT_CONFIG_NOSYSTEM", "1")
-                .env("GIT_CONFIG_GLOBAL", "/dev/null")
-                .status()
-                .expect("run git");
-            assert!(status.success(), "git {args:?}");
-        };
+        let git = |args: &[&str]| scratch::git(&scratch.0, args);
         git(&["init", "--quiet"]);
         let tag = format!("{repository}:latest");
         for image in [pinned.as_str(), tag.as_str()] {
@@ -1079,16 +1070,7 @@ mod tests {
             let text = std::fs::read_to_string(root.join(file)).expect("a committed file");
             scratch.write(file, &text);
         }
-        let git = |args: &[&str]| {
-            let status = Command::new("git")
-                .args(args)
-                .current_dir(&scratch.0)
-                .env("GIT_CONFIG_NOSYSTEM", "1")
-                .env("GIT_CONFIG_GLOBAL", "/dev/null")
-                .status()
-                .expect("run git");
-            assert!(status.success(), "git {args:?}");
-        };
+        let git = |args: &[&str]| scratch::git(&scratch.0, args);
         git(&["init", "--quiet"]);
         let path = ".github/workflows/cache.yml";
         let sha = "0123456789abcdef0123456789abcdef01234567";

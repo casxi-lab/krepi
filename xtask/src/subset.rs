@@ -629,14 +629,7 @@ mod tests {
             .for_each(|(path, text)| scratch.write(path, text));
         scratch.lock();
         for args in [&["init", "--quiet"][..], &["add", "--all"]] {
-            let status = std::process::Command::new("git")
-                .args(args)
-                .current_dir(&scratch.0)
-                .env("GIT_CONFIG_NOSYSTEM", "1")
-                .env("GIT_CONFIG_GLOBAL", "/dev/null")
-                .status()
-                .expect("run git");
-            assert!(status.success(), "git {args:?}");
+            crate::common::scratch::git(&scratch.0, args);
         }
         let mut facts = Facts::new();
         let result = run(&scratch.0, &mut facts);
