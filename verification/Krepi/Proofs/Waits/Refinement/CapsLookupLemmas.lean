@@ -148,7 +148,7 @@ the slot and the entry. -/
 theorem resolveHandle_agrees {α : Type} {R : α → Nat × Entry → Prop} {v : α}
     {e : capabilities.Entry} {n : Nat} {dead marked : Bool} (hn : n = s.slots)
     (he : EntryVal e (s.view caller (Handle.slot hd)))
-    (hx : c.object = true → dead = !(s.objects.resolve (s.view caller (Handle.slot hd)).object
+    (hx : dead = !(s.objects.resolve (s.view caller (Handle.slot hd)).object
       (objectKind (s.view caller (Handle.slot hd)).kind)).toBool)
     (hm : marked = s.markedAncestor (s.view caller (Handle.slot hd)).path)
     (hv : s.resolveHandle caller hd c = .ok (Handle.slot hd, s.view caller (Handle.slot hd)) →
@@ -156,21 +156,14 @@ theorem resolveHandle_agrees {α : Type} {R : α → Nat × Entry → Prop} {v :
     Agrees R Caps.errorOf (checked (checksOf n hd (entryOf e) dead marked c) (.Ok v))
       (s.resolveHandle caller hd c) := by
   have h := resolveHandle_eq s caller hd c
-  have hl : checksOf n hd (entryOf e) dead marked c = checksOf s.slots hd
-      (s.view caller (Handle.slot hd)) (!(s.objects.resolve (s.view caller (Handle.slot hd)).object
-        (objectKind (s.view caller (Handle.slot hd)).kind)).toBool)
-      (s.markedAncestor (s.view caller (Handle.slot hd)).path) c := by
-    rw [he.1, hn, hm]
-    cases ho : c.object with
-    | true => rw [hx ho]; rfl
-    | false => simp only [checksOf, ho, Bool.false_and]; rfl
-  rw [hl]
-  rcases checked_cases (checksOf s.slots hd (s.view caller (Handle.slot hd))
-    (!(s.objects.resolve (s.view caller (Handle.slot hd)).object
-      (objectKind (s.view caller (Handle.slot hd)).kind)).toBool)
-    (s.markedAncestor (s.view caller (Handle.slot hd)).path) c) with hc | ⟨x, hc⟩
-  · simp only [hc] at h ⊢; rw [h]; exact hv h
-  · simp only [hc] at h ⊢; rw [h]; exact rfl
+  have hp (a b) : checksOf s.slots hd (padded (s.view caller (Handle.slot hd))) a b c =
+    checksOf s.slots hd (s.view caller (Handle.slot hd)) a b c := rfl
+  rw [he, hn, hm, hx, hp]
+  dsimp only at h
+  generalize checksOf _ _ _ _ _ _ = L at h ⊢
+  rcases checked_cases L with hc | ⟨x, hc⟩ <;> simp only [hc] at h ⊢ <;> rw [h]
+  · exact hv h
+  · exact rfl
 
 /-- The reference that the code makes of a handle that resolves is that of its
 entry. It is live in a well-formed state (`CloseLemmas.target_ok`). -/
@@ -260,59 +253,37 @@ theorem lookup_eq (caller : objects.ObjectRef) (k : objects.ObjectKind) (n : cap
 
 end Code
 
-/-! ## The checks in a state -/
+/-! ## The entry -/
 
-section State
-
-variable {st : capabilities.reads.Stored} {s : State} {caller : objects.ObjectRef}
-  {h : capabilities.Handle} {e : capabilities.Entry}
-  {x : core.result.Result objects.Slot objects.ObjectError}
-
-/-- The body of `lookup` on the entry that the storage holds. -/
-theorem lookup_spec {k : objects.ObjectKind} {n : capabilities.Rights} (hU : Usize64)
-    (hs : TableReads st s) (he : EntryVal e (s.view (refOf caller) (Handle.slot (word64 h))))
-    (hx : Agrees (slotOf · = ·) Objects.errorOf x (s.objects.resolve (refOf e.object)
-      (objectKind (kindOf e.kind)))) :
-    capabilities.lookup.lookup st caller h e x k n ⦃ r => Agrees (foundOf · = ·) Caps.errorOf r
+/-- `Tables::lookup` is `State.lookup` on the state that the last write-back left. -/
+theorem tables_lookup_spec (hU : Usize64) (T : capabilities.Tables) (t : objects.ObjectTable)
+    (s : State) (caller : objects.ObjectRef) (h : capabilities.Handle) (k : objects.ObjectKind)
+    (n : capabilities.Rights) (hs : Caps.Stored T t s) :
+    capabilities.Tables.lookup T t caller h k n ⦃ r => Agrees (foundOf · = ·) Caps.errorOf r
       (s.lookup (refOf caller) (word64 h) (kindOf k) (byte n)) ⦄ := by
-  refine spec_of_eq (lookup_eq h e x hU hs caller k n) ?_
+  have hr := tableReads_of_stored hs
+  obtain ⟨e, he, ve⟩ : ∃ e, capabilities.reads.own ⟨t.capability_tables, T.slots⟩ caller
+      (scalarOf .U32 (Handle.slot (word64 h))) = ok e ∧
+      EntryVal e (s.view (refOf caller) (scalarOf .U32 (Handle.slot (word64 h))).val) :=
+    ⟨_, own_eq hU _ caller _, ownIn_val caller (hr.entry _ _)⟩
+  obtain ⟨x, hx, vx⟩ := spec_iff.mp (resolve_spec t e.object (objectKindIn e.kind))
+  rw [slot_number_val] at ve
+  rw [kindOf_objectKindIn, hs.objects_eq] at vx
+  unfold capabilities.Tables.lookup
+  simp only [entries_eq, stored_eq, slot_number_eq, he, object_kind_eq, hx, bind_ok]
+  refine spec_of_eq (lookup_eq h e x hU hr caller k n) ?_
   have ha := resolveHandle_agrees (c := .lookup (kindOf k) n.val) (dead := isErr x)
     (marked := s.markedAncestor (entryOf e).path) (v := ⟨handleRef caller h, e.object, e.badge⟩)
     (R := fun f y => foundOf f =
       ⟨refAt (refOf caller) y.1 y.2.generation, y.2.object, y.2.badge⟩)
-    hs.slots he (fun _ => by rw [← he.object, ← he.kind]; exact isErr_of_agrees hx)
-    (by rw [he.1]; exact markedAncestor_pad s _)
-    (fun hr => by rw [foundOf, handleRef_of_resolve hr, he.object, he.badge])
+    hr.slots ve (by rw [← ve.object, ← ve.kind]; exact isErr_of_agrees vx)
+    (by rw [ve]; exact markedAncestor_pad s _)
+    (fun hr => by rw [foundOf, handleRef_of_resolve hr, ve.object, ve.badge])
   rw [State.lookup, byte_toNat]
   revert ha
   generalize checked _ _ = a
   generalize s.resolveHandle _ _ _ = b
   intro ha
   rcases a with a | a <;> rcases b with b | ⟨i, b⟩ <;> exact ha
-
-end State
-
-/-! ## The entries -/
-
-/-- `Tables::lookup` is `State.lookup` on the state that the last write-back
-left. -/
-theorem tables_lookup_spec :
-    Usize64 →
-    ∀ (T : capabilities.Tables) (t : objects.ObjectTable) (s : State) (caller : objects.ObjectRef)
-      (handle : capabilities.Handle) (k : objects.ObjectKind) (rights : capabilities.Rights),
-      Caps.Stored T t s →
-      capabilities.Tables.lookup T t caller handle k rights ⦃ r =>
-        Agrees (foundOf · = ·) Caps.errorOf r
-          (s.lookup (refOf caller) (word64 handle) (kindOf k) (byte rights)) ⦄ := by
-  intro hU T t s caller h k n hs
-  have hr := tableReads_of_stored hs
-  obtain ⟨e, he, ve⟩ := spec_iff.mp
-    (own_spec hU caller (scalarOf .U32 (Handle.slot (word64 h))) (hr.entry _ _))
-  obtain ⟨x, hx, vx⟩ := spec_iff.mp (resolve_spec t e.object (objectKindIn e.kind))
-  rw [slot_number_val] at ve
-  rw [kindOf_objectKindIn, hs.objects_eq] at vx
-  unfold capabilities.Tables.lookup
-  simp only [entries_eq, stored_eq, slot_number_eq, he, object_kind_eq, hx, bind_ok]
-  exact lookup_spec hU hr ve vx
 
 end Krepi.Proofs.Waits.Refinement.CapsLemmas

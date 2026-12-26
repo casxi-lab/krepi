@@ -29,10 +29,6 @@ namespace Krepi.Proofs.Waits.Refinement.CapsLemmas
 
 /-! ## An entry of the code -/
 
-/-- An entry has 92 words. Stated first and public, so that the definitions on
-words below do not name an auxiliary proof of a private lemma. -/
-theorem words_length (w : Array U64 92#usize) : w.val.length = 92 := w.property
-
 /-- An entry of the code as one of the specification, by its fields; its path
 is the 16 references that it holds. -/
 def entryOf (e : capabilities.Entry) : Entry where
@@ -57,10 +53,8 @@ def pad16 (l : List EntryRef) : List EntryRef := l ++ List.replicate (16 - l.len
 /-- An entry with its path filled up with none to 16 references. -/
 def padded (E : Entry) : Entry := { E with path := pad16 E.path }
 
-/-- The entry `e` of the code stands for `E`, whose path fits the 16
-references that `e` holds. -/
-def EntryVal (e : capabilities.Entry) (E : Entry) : Prop :=
-  entryOf e = padded E ∧ E.path.length ≤ 16
+/-- The entry `e` of the code stands for `E`. -/
+abbrev EntryVal (e : capabilities.Entry) (E : Entry) : Prop := entryOf e = padded E
 
 theorem pad16_length {l : List EntryRef} (h : l.length ≤ 16) : (pad16 l).length = 16 := by
   rw [pad16, List.length_append, List.length_replicate]; omega
@@ -80,17 +74,16 @@ theorem pad16_eq_range {l : List EntryRef} (h : l.length ≤ 16) :
   rw [List.getElem_map, List.getElem_range, ← pad16_getD, List.getD_eq_getElem?_getD,
     List.getElem?_eq_getElem h1, Option.getD_some]
 
-variable {e : capabilities.Entry} {x : objects.CapabilityEntry} {E : Entry} (w : Array U64 92#usize)
+variable {e : capabilities.Entry} {x : objects.CapabilityEntry} {E : Entry}
 
 namespace EntryVal
 
 variable (h : EntryVal e E)
 include h
 
-theorem kind : kindOf e.kind = E.kind := congrArg Entry.kind h.1
-
-theorem object : refOf e.object = E.object := congrArg Entry.object h.1
-theorem badge : word64 e.badge = E.badge := congrArg Entry.badge h.1
+theorem kind : kindOf e.kind = E.kind := congrArg Entry.kind h
+theorem object : refOf e.object = E.object := congrArg Entry.object h
+theorem badge : word64 e.badge = E.badge := congrArg Entry.badge h
 
 end EntryVal
 
@@ -100,12 +93,10 @@ theorem entryVal_of_fields (hs : entryStateOf e.state = E.state)
     (hk : kindOf e.kind = E.kind) (hr : byte e.rights = E.rights)
     (hm : markOf e.revocation = E.revocation) (ho : refOf e.object = E.object)
     (hb : word64 e.badge = E.badge) (hv : entryRefOf e.moving = E.moving)
-    (hp : e.path.val.map entryRefOf = pad16 E.path) (hl : E.path.length ≤ 16)
-    (hpr : entryRefOf e.previous = E.previous) (hn : entryRefOf e.next = E.next)
-    (hf : entryRefOf e.first_child = E.firstChild)
+    (hp : e.path.val.map entryRefOf = pad16 E.path) (hpr : entryRefOf e.previous = E.previous)
+    (hn : entryRefOf e.next = E.next) (hf : entryRefOf e.first_child = E.firstChild)
     (hla : entryRefOf e.last_child = E.lastChild) : EntryVal e E := by
-  refine ⟨?_, hl⟩
-  simp only [entryOf, padded, hs, hg, he, hk, hr, hm, ho, hb, hv, hp, hpr, hn, hf, hla]
+  simp only [EntryVal, entryOf, padded, hs, hg, he, hk, hr, hm, ho, hb, hv, hp, hpr, hn, hf, hla]
 
 /-! ## Machine words -/
 
@@ -117,9 +108,6 @@ theorem numberByte_val (n : Nat) : (numberByte n).val = n % 2 ^ 8 := BitVec.toNa
 /-- The word `x` without its low `n` bits, shifted down. -/
 private def words_down (x : U64) (n : Nat) : U64 := scalarOf .U64 (x.val / 2 ^ n)
 
-/-- The word `x` shifted up by `n` bits. -/
-private def words_up (x : U64) (n : Nat) : U64 := scalarOf .U64 (x.val * 2 ^ n)
-
 private theorem words_down_val (x : U64) (n : Nat) : (words_down x n).val = x.val / 2 ^ n :=
   scalarOf_val (Nat.lt_of_le_of_lt (Nat.div_le_self _ _) (u64_lt x))
 
@@ -130,21 +118,10 @@ private theorem words_shr (x : U64) {y : I32} (n : Nat) (h0 : 0 ≤ y.val) (h1 :
   refine congrArg ok (UScalar.eq_of_val_eq ?_)
   rw [hv, hn, Nat.shiftRight_eq_div_pow, words_down_val]
 
-private theorem words_shl (x : U64) {y : I32} (n : Nat) (h0 : 0 ≤ y.val) (h1 : y.val < 64)
-    (hn : IScalar.toNat y = n) : x <<< y = ok (words_up x n) := by
-  obtain ⟨z, hz, hv, -⟩ := spec_iff.mp (U64.ShiftLeft_IScalar_spec x y h0 h1)
-  rw [hz]
-  refine congrArg ok (UScalar.eq_of_val_eq ?_)
-  rw [hv, hn, Nat.shiftLeft_eq, u64_size]
-  exact (scalarOf_mod .U64 _).symm
-
 private theorem words_shifts (x : U64) :
-    x >>> 8#i32 = ok (words_down x 8) ∧ x >>> 16#i32 = ok (words_down x 16) ∧
-      x <<< 8#i32 = ok (words_up x 8) ∧ x <<< 16#i32 = ok (words_up x 16) :=
+    x >>> 8#i32 = ok (words_down x 8) ∧ x >>> 16#i32 = ok (words_down x 16) :=
   ⟨words_shr x 8 (by decide) (by decide) (by decide),
-    words_shr x 16 (by decide) (by decide) (by decide),
-    words_shl x 8 (by decide) (by decide) (by decide),
-    words_shl x 16 (by decide) (by decide) (by decide)⟩
+    words_shr x 16 (by decide) (by decide) (by decide)⟩
 
 private theorem words_cast8 (x : U64) : UScalar.cast .U8 x = numberByte x.val :=
   UScalar.eq_of_val_eq ((UScalar.cast_val_eq .U8 x).trans (numberByte_val _).symm)
@@ -208,7 +185,9 @@ private theorem words_kind_back (k : Kind) : kindOf (numberKind (kindNumber k)) 
 /-! ## The words of a storage -/
 
 /-- The word `i` of the words of an entry. -/
-def wordAt (i : Nat) : U64 := w.val.getD i 0#u64
+def wordAt (w : Array U64 92#usize) (i : Nat) : U64 := w.val.getD i 0#u64
+
+variable (w : Array U64 92#usize) -- after `wordAt`, so that the proof in the literal is public
 
 /-- The reference in the four words from `i` on: the low 32 bits of the
 first as the process slot, the epoch, the low 16 bits of the third as the slot,
@@ -433,14 +412,6 @@ private theorem words_eq (E : Entry) : entryWords E =
 private theorem words_pathOf_length (l : List EntryRef) : (words_pathOf l).length = 64 := by
   rw [words_pathOf, words_length_flatMap (fun _ => rfl), List.length_range]
 
-/-- The entry `E` with `r` as the link `f`. -/
-def relinked : EntryLink → EntryRef → Entry → Entry
-  | .Moving, r, E => { E with moving := r }
-  | .Previous, r, E => { E with previous := r }
-  | .Next, r, E => { E with next := r }
-  | .FirstChild, r, E => { E with firstChild := r }
-  | .LastChild, r, E => { E with lastChild := r }
-
 /-- The link `f` of the entry `E`. -/
 def linkField : EntryLink → Entry → EntryRef
   | .Moving, E => E.moving
@@ -449,36 +420,32 @@ def linkField : EntryLink → Entry → EntryRef
   | .FirstChild, E => E.firstChild
   | .LastChild, E => E.lastChild
 
-theorem relinked_linkField (f : EntryLink) (E : Entry) :
-    relinked f (linkField f E) E = E := by cases f <;> rfl
-
-/-- The four words of a link lie between words that do not depend on it. -/
+/-- The four words of a link. -/
 theorem entryWords_link (f : EntryLink) (E : Entry) :
-    ∃ a c, a.length = linkPlace f ∧
-      ∀ r, entryWords (relinked f r E) = a ++ referenceWords r ++ c := by
+    ∃ a c, a.length = linkPlace f ∧ entryWords E = a ++ referenceWords (linkField f E) ++ c := by
   have hp := words_pathOf_length E.path
   have hr (r : EntryRef) : (referenceWords r).length = 4 := rfl
   have hh : (words_head E).length = 8 := rfl
   cases f
   · exact ⟨words_head E, words_pathOf E.path ++ (referenceWords E.previous ++
       (referenceWords E.next ++ (referenceWords E.firstChild ++ referenceWords E.lastChild))),
-      rfl, fun r => by simp only [words_eq, relinked, words_head, List.append_assoc]⟩
+      rfl, by simp only [words_eq, linkField, List.append_assoc]⟩
   · exact ⟨words_head E ++ (referenceWords E.moving ++ words_pathOf E.path),
       referenceWords E.next ++ (referenceWords E.firstChild ++ referenceWords E.lastChild),
       by simp only [List.length_append, hp, hr, hh, linkPlace],
-      fun r => by simp only [words_eq, relinked, words_head, List.append_assoc]⟩
+      by simp only [words_eq, linkField, List.append_assoc]⟩
   · exact ⟨words_head E ++ (referenceWords E.moving ++ (words_pathOf E.path ++
       referenceWords E.previous)), referenceWords E.firstChild ++ referenceWords E.lastChild,
       by simp only [List.length_append, hp, hr, hh, linkPlace],
-      fun r => by simp only [words_eq, relinked, words_head, List.append_assoc]⟩
+      by simp only [words_eq, linkField, List.append_assoc]⟩
   · exact ⟨words_head E ++ (referenceWords E.moving ++ (words_pathOf E.path ++
       (referenceWords E.previous ++ referenceWords E.next))), referenceWords E.lastChild,
       by simp only [List.length_append, hp, hr, hh, linkPlace],
-      fun r => by simp only [words_eq, relinked, words_head, List.append_assoc]⟩
+      by simp only [words_eq, linkField, List.append_assoc]⟩
   · exact ⟨words_head E ++ (referenceWords E.moving ++ (words_pathOf E.path ++
       (referenceWords E.previous ++ (referenceWords E.next ++ referenceWords E.firstChild)))),
       [], by simp only [List.length_append, hp, hr, hh, linkPlace],
-      fun r => by simp only [words_eq, relinked, words_head, List.append_assoc, List.append_nil]⟩
+      by simp only [words_eq, linkField, List.append_assoc, List.append_nil]⟩
 
 /-- The four words of the reference `k` of the path. -/
 theorem entryWords_path (E : Entry) {k : Nat} (hk : k < 16) :
@@ -571,9 +538,7 @@ private theorem words_traits (h : EntryRepr x E) :
 theorem linkIn_repr (h : EntryRepr x E) (f : EntryLink) :
     entryRefOf (linkIn x f) = linkField f E := by
   obtain ⟨a, c, ha, hb⟩ := entryWords_link f E
-  have h0 := hb (linkField f E)
-  rw [relinked_linkField] at h0
-  exact words_reference_block (h.1.trans h0) ha
+  exact words_reference_block (h.1.trans hb) ha
 
 theorem pathAt_repr (h : EntryRepr x E) :
     (pathAt x.words).val.map entryRefOf = pad16 E.path := by
@@ -606,7 +571,7 @@ theorem decodeIn_repr (h : EntryRepr x E) : EntryVal (decodeIn x) E := by
   obtain ⟨-, h1, h2, -, h4, h5, h6, h7⟩ := words_read h
   obtain ⟨hk, hr, hm⟩ := words_traits h
   refine entryVal_of_fields (words_state_repr h) (word64_eq_iff.mpr h1) (word64_eq_iff.mpr h2)
-    ?_ ?_ ?_ ?_ (word64_eq_iff.mpr h7) (linkIn_repr h _) (pathAt_repr h) h.2 (linkIn_repr h _)
+    ?_ ?_ ?_ ?_ (word64_eq_iff.mpr h7) (linkIn_repr h _) (pathAt_repr h) (linkIn_repr h _)
     (linkIn_repr h _) (linkIn_repr h _) (linkIn_repr h _)
   · rw [decodeIn, hk, words_kind_back]
   · rw [← UInt8.toNat_inj, byte_toNat, decodeIn, numberByte_val, hr]
@@ -619,7 +584,7 @@ theorem clearedIn_val (s : capabilities.EntryState) (g ep : U64) :
     EntryVal (clearedIn s g ep) (.cleared (entryStateOf s) (word64 g) (word64 ep)) := by
   have hn : entryRefOf capabilities.EntryRef.NONE = .none := by
     unfold capabilities.EntryRef.NONE; rfl
-  refine entryVal_of_fields rfl rfl rfl rfl rfl rfl rfl rfl hn ?_ (Nat.zero_le _) hn hn hn hn
+  refine entryVal_of_fields rfl rfl rfl rfl rfl rfl rfl rfl hn ?_ hn hn hn hn
   rw [clearedIn, Array.repeat_val, List.map_replicate, hn]
   rfl
 

@@ -126,7 +126,7 @@ theorem holds_eq (m n : capabilities.Rights) :
 
 section References
 
-variable (r : capabilities.EntryRef) (o : objects.ObjectRef)
+variable (r : capabilities.EntryRef)
 
 theorem entryRefOf_process : (entryRefOf r).process = word32 r.process := rfl
 theorem entryRefOf_epoch : (entryRefOf r).epoch = word64 r.epoch := rfl
@@ -146,14 +146,6 @@ theorem same_reference_eq (a b : capabilities.EntryRef) :
     entryRefOf_inj]
   obtain ⟨p, e, s, g⟩ := a; obtain ⟨p', e', s', g'⟩ := b
   simp only [Bool.and_eq_true, decide_eq_true_eq, capabilities.EntryRef.mk.injEq]
-
-/-- The reference of a slot of the table of a process at a generation. -/
-def refIn (process : objects.ObjectRef) (slot : U32) (generation : U64) : capabilities.EntryRef :=
-  ⟨process.slot, process.generation, UScalar.cast .U16 slot, generation⟩
-
-theorem entryRefOf_refIn (slot : U32) (g : U64) :
-    entryRefOf (refIn o slot g) = refAt (refOf o) slot.val (word64 g) := by
-  rw [refIn, entryRefOf, refAt, cast_eq_scalarOf, word16_scalarOf]; rfl
 
 end References
 
@@ -188,8 +180,8 @@ theorem generation_eq :
 /-- `lookup::reference_of`: the reference of the entry of the caller's table
 that a handle names. -/
 def handleRef (caller : objects.ObjectRef) (h : capabilities.Handle) : capabilities.EntryRef :=
-  refIn caller (scalarOf .U32 (Handle.slot (word64 h)))
-    (scalarOf .U64 (Handle.generation (word64 h)))
+  ⟨caller.slot, caller.generation, UScalar.cast .U16 (scalarOf .U32 (Handle.slot (word64 h))),
+    scalarOf .U64 (Handle.generation (word64 h))⟩
 
 theorem reference_of_eq (caller : objects.ObjectRef) :
     capabilities.lookup.reference_of caller h = ok (handleRef caller h) := by
@@ -199,7 +191,9 @@ theorem reference_of_eq (caller : objects.ObjectRef) :
 theorem entryRefOf_handleRef (caller : objects.ObjectRef) :
     entryRefOf (handleRef caller h) = refAt (refOf caller) (Handle.slot (word64 h))
       (UInt64.ofNat (Handle.generation (word64 h))) := by
-  rw [handleRef, entryRefOf_refIn, slot_number_val, word64_scalarOf]
+  rw [handleRef, entryRefOf, refAt, cast_eq_scalarOf, word16_scalarOf, slot_number_val,
+    word64_scalarOf]
+  rfl
 
 end Handles
 

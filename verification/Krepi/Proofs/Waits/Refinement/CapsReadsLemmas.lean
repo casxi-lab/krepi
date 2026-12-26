@@ -7,10 +7,11 @@ import Krepi.Proofs.Capabilities.CapTableLemmas
 /-!
 # Waits: the reads of the capability tables
 
-The functions of `kernel/src/capabilities/reads.rs` on the storage of the object table: each has an
-equation for any storage, on the words that the read finds (`tableEntry`), and under `TableReads`,
-which `Caps.Stored` gives, the value in the state: the view of a process, the entry of a reference
-and whether it is live, and whether a live reference of a path is marked.
+The functions of `kernel/src/capabilities/reads.rs` on the storage of the object table, but for
+`in_subtree` and `holds`, which are in `SubtreeLemmas`. A read of one entry has an equation for any
+storage, on the words that it finds (`tableEntry`), and under `TableReads`, which `Caps.Stored`
+gives, the value in the state: the view of a process, the entry of a reference and whether it is
+live. `marked`, whether a live reference of a path is marked, has its equation under `TableReads`.
 -/
 
 @[expose] public section
@@ -127,13 +128,10 @@ theorem reads_none (h : OptionRel EntryRepr none y) : y = none := by
 theorem reads_some (h : OptionRel EntryRepr (some a) y) : ∃ e, y = some e ∧ EntryRepr a e := by
   cases y <;> first | exact ⟨_, rfl, h⟩ | exact h.elim
 
-theorem reads_deref (s : State) (r : capabilities.EntryRef) :
-    s.deref? (entryRefOf r) = s.entry? r.process.val r.slot.val := by
-  rw [State.deref?, entryRefOf_process, entryRefOf_slot, word32_toNat, word16_toNat]
-
 theorem TableReads.named (h : TableReads st s) (r : capabilities.EntryRef) :
     OptionRel EntryRepr (tableEntry st r.process.val r.slot.val) (s.deref? (entryRefOf r)) := by
-  rw [reads_deref]; exact h.entry _ _
+  rw [State.deref?, entryRefOf_process, entryRefOf_slot, word32_toNat, word16_toNat]
+  exact h.entry _ _
 
 /-- What a process sees of the words of an entry is the view of the state. -/
 theorem ownIn_val {i : Nat} (h : OptionRel EntryRepr x (s.entry? o.slot.val i)) :
@@ -165,13 +163,6 @@ theorem reads_tests (h : OptionRel EntryRepr x (s.deref? (entryRefOf r))) :
     have hs := standingIn_repr hr
     simp only [he, Option.map_some, Option.any_some, hs.state, hs.epoch, hs.generation,
       hs.revocation, filled_eq_state, and_self]
-
-include hU in
-/-- `reads::own` on a storage of which this one entry is known. -/
-@[step] theorem own_spec
-    (h : OptionRel EntryRepr (tableEntry st o.slot.val i.val) (s.entry? o.slot.val i.val)) :
-    capabilities.reads.own st o i ⦃ e => EntryVal e (s.view (refOf o) i.val) ⦄ :=
-  spec_of_eq (own_eq hU st o i) (ownIn_val o h)
 
 end Values
 
