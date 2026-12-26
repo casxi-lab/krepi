@@ -489,7 +489,8 @@ value 3 `UserReadWrite`.
   then object state: the region is not pending (`Pending`), no plan is in
   flight in the VM head (`InvalidState`), and every page of the range is
   committed (`NotCommitted`).
-- **Write set.** 1 item: the VM head, with the cursor of the `mprotect`.
+- **Write set.** 1 item, the VM head, with the cursor of the `mprotect`;
+  none when every page of the range has the requested kind.
 - **Steps.** After the write-back, page by page in address order, for each
   page whose kind differs from the one requested: the write plan of
   `Tables::unmap_page`, which gives its frame, and after its `acknowledge`
@@ -497,7 +498,10 @@ value 3 `UserReadWrite`.
   new kind: two plans, break-before-make, since no entry replaces a valid
   entry ([no remapping](../page-tables/contract.md#write-plans-and-publication)).
   A page that has the requested kind gets no plan. After the last page, the
-  result is `ok`.
+  result is `ok`. When every page of the range has the requested kind, the
+  call gives `ok` at once: it gives no plan, leaves the cursor empty and
+  changes nothing. It has no write phase, so it meets no fault-injection
+  point of a test build.
 - The protection is kept in the leaf, so an `mprotect` of a part of a
   region splits no row and needs no free row. A page that is reserved and
   not committed is the only inaccessible page: `mprotect` makes no page
@@ -534,32 +538,42 @@ committed page of it, in two phases, and gives no result value.
   VM window (`Window`); a region starts at `address` (`NoRegion`); no plan
   is in flight in the VM head (`InvalidState`). A region that is pending
   passes: the call continues its release.
-- **Pending.** The call that finds the region live marks it pending, with
-  its progress at its start, in the write set of its first step. From that
-  write-back on, `commit`, `decommit` and `mprotect` in the region are
-  refused with `Pending`, and a `reserve` that meets its range with
-  `Overlap`, or with `InvalidState` while a plan of the release is in
-  flight, so new accesses are refused at once.
+- **Pending.** The call that finds the region live marks it pending in the
+  write set of its first step, which examines the pages from the start of
+  the region. From that write-back on, `commit`, `decommit` and `mprotect`
+  in the region are refused with `Pending`, and a `reserve` that meets its
+  range with `Overlap`, or with `InvalidState` while a plan of the release
+  is in flight, so new accesses are refused at once.
 - **Steps.** Each call of `release` takes one step: it examines the next
   pages of the region from its progress, at most `RELEASE_BATCH`, 64, and,
   for each committed page among them in address order, gives the plans of a
   decommit: the write plan of `Tables::unmap_page`, the zero plan of the
   frame and, at the `acknowledge` of that plan, the return of the frame
-  with the credit of one committed VM page and the count of the row
-  lowered by one. The write set of a step is 2 items, the row with its
-  phase and progress and the VM head with the cursor; a step that completes
-  the region without a committed page among its pages also holds the
-  neighbours of the row in address order, at most 4 items. A step ends:
-  - with the completion of the region, when its progress has reached its
-    end or its count is 0: the row leaves the region table and the result
-    of the call is `ok`;
-  - otherwise with `Again`, at a preemption point: the progress stays in
-    the row, the call writes no result, and the
+  with the credit of one committed VM page and the count of the row lowered
+  by one. The write-back of a step moves the progress past the pages that
+  the step examines, before any of its plans is given. The write set of a
+  step is at most 2 items, the row with its phase and progress and, when
+  the step gives a plan, the VM head with the cursor; a step that completes
+  the region without a committed page among its pages holds the VM head and
+  the neighbours of the row in address order as well, at most 4 items. A
+  step without a committed page among its pages gives no plan and leaves
+  the cursor empty: it ends in the `release` itself, and examines no page
+  beyond its own. A step ends, once the frame of every committed page of it
+  has returned:
+  - with the completion of the region, when the progress has reached its
+    end or the count of the row is 0: the row leaves the region table and
+    the result of the call is `ok`;
+  - otherwise with `Again`, at a preemption point, whether an interrupt is
+    pending or not: the progress stays in the row and the call writes no
+    result. The thread executes the call again from the saved user
+    registers, as the
     [dispatch of the core](../../runtime-sdk/dispatch/contract.md#execution-again)
-    executes the call again from the saved user registers, at
-    once or, when an interrupt is pending, once the thread runs again
-    ([execution again](../address-space/contract.md#kernel-stacks-and-blocking)),
-    and the call continues from the progress.
+    states
+    ([execution again](../address-space/contract.md#kernel-stacks-and-blocking)):
+    at once, unless the deadline of its scheduler dispatch has passed, the
+    reschedule flag is set or an interrupt is pending, and once it runs
+    again if one of these holds. The call repeats its checks and continues
+    from the progress.
 - **Completion.** A page completes when its frame returns to the pool,
   after the execution of its unmap plan, the acknowledgement of its
   invalidation and the zeroing of its frame; its frame and its quota return
@@ -868,9 +882,9 @@ of its holder.
   security model, and `OutOfPages`, an error of shared capacity, is outside
   the output sources there.
 - **States are not errors.** A pending region and a plan that has not been
-  acknowledged are states: the operations that meet a pending region are
-  refused with `Pending`, and nothing reports a failed release, which does
-  not exist.
+  acknowledged are states: a `commit`, a `decommit` and an `mprotect` in a
+  pending region are refused with `Pending`, and nothing reports a failed
+  release, which does not exist.
 - **Totality.** `AlreadyMapped` and `NotMapped` of the page-tables
   component do not reach the operations: the checks of this page find
   every page free or mapped as its plan needs before the first write.
@@ -895,9 +909,9 @@ The prototype's VM registry had fourteen errors. Here:
 | `Quota` | Moved to the objects component: `QuotaExceeded` of the committed VM pages, with `CommitLimit` of the cap beside it; the prototype's aggregate limit of its registry is the page pool, `OutOfPages` |
 | `Capacity` | Rewritten: `RegionTableFull`, a region table of the caller without a free row |
 | `GenerationExhausted` | Not applicable: a region has no generation in release 0.1 |
-| `Busy` | Rewritten: `Pending`, an operation in a region whose release is pending |
+| `Busy` | Rewritten: `Pending`, a `commit`, a `decommit` or an `mprotect` in a region whose release is pending |
 | `Backend` | Not applicable: no plan fails, and the checks precede every write |
-| `Retirement` | Rewritten as a state, not an error: a release whose plans are not yet acknowledged is pending, and new operations in it get `Pending` |
+| `Retirement` | Rewritten as a state, not an error: a release whose plans are not yet acknowledged is pending, and a `commit`, a `decommit` or an `mprotect` in its region gets `Pending` |
 | `ReferencesOutstanding` | Moved to the lifecycle component: the gates of reclamation, which do not count references |
 | `Execution(_)` | Not kept as a wrapper: the errors of the objects, address-space and page-tables components that this page meets are returned as they are, and the busy execution manager does not exist |
 | `Object(_)` | Not kept as a wrapper, as `Execution(_)` |
@@ -933,8 +947,8 @@ follow plans that have been executed: the plans of an operation, and for
 | `reserve` | The form, a plan in flight, the overlap or the free range in the window, a free row | At most 4: the new row, its neighbours in address order and the VM head | Nothing |
 | `commit` | The form, the region, its phase, a plan in flight and its pages, the item, the cap, the tables and the free frames | 3: the process slot, the row and the VM head | For each page, the take of its frame, with the metadata of the frame, the free stack and the head of the chain; then the write plan of the first page |
 | `decommit` | The form, the region, its phase, a plan in flight and its pages | 1: the VM head | The write plan of the first page |
-| `mprotect` | The form and the protection, the region, the execute bit, its phase, a plan in flight and its pages | 1: the VM head | The first write plan of the first page whose kind changes, if there is one |
-| `release` | The form, the region, a plan in flight, and the pages of the step | 2: the row and the VM head; at a completion without a committed page in the step, at most 4: the row, its neighbours and the VM head | The write plan of the first committed page of the step, if there is one |
+| `mprotect` | The form and the protection, the region, the execute bit, its phase, a plan in flight and its pages | 1: the VM head; nothing when no page changes its kind | The first write plan of the first page whose kind changes, if there is one |
+| `release` | The form, the region, a plan in flight, and the pages of the step | At most 2: the row and, with a plan, the VM head; at a completion without a committed page in the step, at most 4: the row, its neighbours and the VM head | The write plan of the first committed page of the step, if there is one |
 | `acknowledge` | A plan in flight | At most 5: the VM head, and with a returned frame the process slot, and for a decommit or a release the row and at the completion of a release its neighbours | With a returned frame, its metadata, the free stack and the chain; then the next plan |
 | `revoke_step` | No plan in flight; the chain | 1: the VM head, with the cursor, or with `Regions::new()` at the completion | The zero plan of the first frame of the step, if there is one |
 
@@ -971,10 +985,11 @@ follow plans that have been executed: the plans of an operation, and for
   number of steps; and gives at most `MAX_CALL_PAGES` write plans of at
   most seven steps each
   ([work bounds](../page-tables/contract.md#work-bounds)).
-- `decommit` reads at most `MAX_CALL_PAGES` leaves and gives at most
+- `decommit` and `mprotect` each walk the rows to find their region, at
+  most `vm_regions`, and read at most `MAX_CALL_PAGES` leaves with
+  `lookup_page`, each at most three entries; `decommit` gives at most
   `MAX_CALL_PAGES` write plans of two steps and as many zero plans of 4096
-  bytes; `mprotect` reads at most `MAX_CALL_PAGES` leaves and gives at most
-  twice as many write plans.
+  bytes, and `mprotect` at most twice `MAX_CALL_PAGES` write plans.
 - `release` walks the rows to find its region and, in one step, reads at
   most `RELEASE_BATCH` leaves and gives at most `RELEASE_BATCH` write plans
   and zero plans. A release of a region of $n$ pages takes at most
@@ -1000,8 +1015,9 @@ follow plans that have been executed: the plans of an operation, and for
   The other entries run to their end, and no progress of theirs is stored
   between two transitions.
 - **Without a preemption point.** A commit, a decommit and an `mprotect`
-  run in one transition, with at most `MAX_CALL_PAGES` plans and, for a
-  decommit, the zeroing of at most 2 MiB, the longest work of this page
+  run in one transition, with at most `MAX_CALL_PAGES` plans for a commit
+  and at most twice as many for a decommit and for an `mprotect`, and, for
+  a decommit, the zeroing of at most 2 MiB, the longest work of this page
   without a preemption point; a step of a release or of a revocation zeroes
   at most 256 KiB. Their write sets do not grow with the pages, so $W$ does
   not bound `MAX_CALL_PAGES`; the time between two preemption points does.
@@ -1028,13 +1044,16 @@ follow plans that have been executed: the plans of an operation, and for
   range, and a release step its pages, in address order; the plans of a
   page follow the order of its rule section; an `mprotect` gives no plan
   for a page that has its kind.
-- **Preemption.** Where a release or a revocation stops at a preemption
-  point depends on when an interrupt is pending, which the arrival of the
-  timer interrupt, [ND-01](../../../security.md#nd-01), and of device
-  interrupts, [ND-02](../../../security.md#nd-02), of the register of
-  [permitted nondeterminism](../../../security.md#permitted-nondeterminism)
-  decide; for each, the rules of this page fix the result, and the result
-  of the operation does not depend on it.
+- **Preemption.** Every step of a release or of a revocation that does not
+  complete it ends with `Again`, so where one stops follows from the rules
+  of this page. Whether the thread of the call executes it again at once,
+  and which thread runs in between, depends on the time of the transition
+  and the arrival of the timer interrupt,
+  [ND-01](../../../security.md#nd-01), and of device interrupts,
+  [ND-02](../../../security.md#nd-02), of the register of
+  [permitted nondeterminism](../../../security.md#permitted-nondeterminism);
+  for each, the rules of this page fix the result, and the result of the
+  operation does not depend on it.
 - **Several CPUs.** With more than one CPU, the order in which CPUs take
   the tokens of the same process or of the page pool is the multicore
   interleaving of [ND-03](../../../security.md#nd-03); for each such order,
@@ -1107,15 +1126,17 @@ of a process, are fields of the
   tables and one that needs one more; a commit at the limit of the item, at
   the cap and one beyond each; a commit of exactly the free frames and one
   more.
-- Release: a release of a region larger than `RELEASE_BATCH` pages that
-  stops at each preemption point, during which `commit`, `decommit` and
-  `mprotect` in it are `Pending` and `reserve` over it `Overlap`, and that
-  is executed again to its completion; a host test that holds an unmap plan
-  and then a zero plan without `acknowledge`, during which the frame is off
-  the pool and its page in the usage of the process, an operation of the
-  process on a range outside the region and `revoke_step` of the process
-  are `InvalidState`, and a commit of another process takes its frames
-  from the pool.
+- Release: a release of a region larger than `RELEASE_BATCH` pages, whose
+  calls that end with `Again`, each dispatched again with an interrupt
+  pending at its preemption point or without one, continue from the stored
+  progress to the same final state, and between two of which `commit`,
+  `decommit` and `mprotect` in the region are `Pending` and a `reserve`
+  over it is `Overlap`; a host test that holds an unmap plan and then a
+  zero plan without `acknowledge`, during which the frame is off the pool
+  and its page in the usage of the process, an operation of the process on
+  a range outside the region and `revoke_step` of the process are
+  `InvalidState`, and a commit of another process takes its frames from the
+  pool.
 - Revocation: a process with committed and loaded frames and a pending
   release, revoked after the invalidation and the reset in steps of
   `RELEASE_BATCH`, after which it holds no frame, its usages are 0 and its

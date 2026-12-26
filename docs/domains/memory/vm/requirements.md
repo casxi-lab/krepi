@@ -185,18 +185,22 @@ of the property test maps a frame executable or twice.
 ### VM-R06
 
 **Two-phase release.** `release` removes a region in two phases: from the
-transaction that makes it pending, every new operation in the region is
-refused with `Pending`; each frame of the region returns to the pool, and
-its page to the quota of the caller, only after its page has been
-unmapped, its invalidation acknowledged and its frame zeroed, and the
-release reports its completion after the last of them. A release works in
-steps of at most 64 pages with a preemption point between two steps, and a
-call executed again continues from the stored progress. The criterion: a
-release of a region larger than one step that is preempted at each step
-and executed again completes with the same result as one without
-preemption; an operation in the region between the steps is `Pending`; and
-while a host test holds a plan without its acknowledgement, the frame of
-the page is off the pool and its page in the usage of the caller.
+transaction that makes it pending, `commit`, `decommit` and `mprotect` in
+the region are refused with `Pending`, and a `reserve` that meets it with
+`Overlap`; a further `release` of it continues the release; while a plan of
+the release is in flight, that `reserve` and that `release` are
+`InvalidState`; each frame of the region returns to the pool, and its page
+to the quota of the caller, only after its page has been unmapped, its
+invalidation acknowledged and its frame zeroed, and the release reports its
+completion after the last of them. A release works in steps of at most 64
+pages with a preemption point between two steps, and a call executed again
+continues from the stored progress. The criterion: a release of a region
+larger than one step that is preempted at each step and executed again
+completes with the same result as one without preemption; a `commit`, a
+`decommit` and an `mprotect` in the region between the steps are `Pending`,
+and a `reserve` that meets it is `Overlap`; and while a host test holds a
+plan without its acknowledgement, the frame of the page is off the pool and
+its page in the usage of the caller.
 
 - **Examples.** None: no feature document covers the component.
 - **Entry points.** `vm::release` and `vm::acknowledge` (planned).
