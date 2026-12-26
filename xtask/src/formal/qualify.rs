@@ -1165,7 +1165,7 @@ mod tests {
             "unwrap-in-helper",
             "division-walk",
         ];
-        const NEW: [&str; 73] = [
+        const NEW: [&str; 76] = [
             "cfg-shape",
             "const-generic",
             "r1-function-item-value",
@@ -1239,16 +1239,19 @@ mod tests {
             "option-slice-literal-check",
             "option-slice-literal",
             "option-slice-helper",
+            "record-from-constant",
+            "slice-element-by-mut",
+            "match-on-pairs",
         ];
         let text = include_str!("../../../verification/qualification/cases.json");
         let cases = load_cases(text, &Layout::PRODUCTION).expect("the committed cases are valid");
         let names: Vec<&str> = cases.iter().map(|case| case.name.as_str()).collect();
         let frozen: Vec<&str> = KEPT.iter().chain(&NEW).copied().collect();
         assert_eq!(names, frozen);
-        assert_eq!(names.len(), 176);
+        assert_eq!(names.len(), 179);
         let unique: BTreeSet<&str> = frozen.iter().copied().collect();
-        assert_eq!(unique.len(), 176);
-        assert_eq!(units(&cases).len(), 179);
+        assert_eq!(unique.len(), 179);
+        assert_eq!(units(&cases).len(), 182);
     }
 
     /// The extraction of the captured `shape`, of the case `module`, with

@@ -153,11 +153,13 @@ take them, `AdmitConservedIf`, `ReleaseConservedIf` and
 the write set of a composing operation stays within `WRITE_SET_CAPACITY`
 items, so that the buffer holds every key that an entry stages and the
 copies hold every record that a write set changes, is a premise of the
-composition as well; the proofs of `Ledger::commit` and `Ledger::discard`,
-open obligations of the [contract](contract.md#open-obligations), rely on
-it. The refinement theorems do not: a record written when the copies are
-full goes to the record table, so each entry gives the value of its
-specification however full the copies are.
+composition as well; the proof of `Ledger::discard`, an open obligation of
+the [contract](contract.md#open-obligations), relies on it. The refinement
+theorems do not, and neither does the theorem of `Ledger::commit` in the
+target [`ipc`](../../ipc-waits/ipc/proof.md#cluster-and-budget): a record
+written when the copies are full goes to the record table, so each entry
+gives the value of its specification however full the copies are, and the
+commit writes back those that there are.
 
 ### Compile-time guards
 
@@ -226,7 +228,7 @@ component keep, and the bound of the thread pool, which the boot wiring
 checks. Neither restates a theorem of the `objects` target, so no premise
 of the registry connects the two targets
 ([premises](../../../formal-verification.md#premises)). The target of the IPC
-component, whose calls lend, withdraw and settle loans, is to prove again the
+component, whose calls lend, withdraw and settle loans, proves again the
 entries that it reaches. A Lean module can import
 the generated definitions of both targets, but not two declarations of one
 external item
@@ -315,16 +317,19 @@ row of the objects contract for finding the per-CPU record and masking its
 interrupts. The reading of the counter on entry is the boot component's
 `virtual_counter`, an
 [open obligation](../../boot-platform/boot/contract.md#open-obligations) of
-that component. `Ledger::commit` and `Ledger::discard`, with the functions
-of `copies.rs` that they call, which the composers call and no root
-reaches, are rows of the contract as well. So are `ledger::charge_if`, with
-which the scheduler makes a charge or none, and `ledger::check_loan_depth`,
-with the functions of `charging.rs` and `lending.rs` that only they reach.
-For a charge, `charge_if` runs the function of `charging.rs` that holds the
-body of the root `ledger::charge`, which this target proves; but no root
-reaches `charge_if` itself, so that it refines the charge of the
-specification is for the target
-[`ipc`](../../ipc-waits/ipc/proof.md#cluster-and-budget) to prove. The
+that component. `Ledger::discard`, with the functions `discard` and
+`forget` of `copies.rs` that only it reaches, which the composers call and no
+root reaches, is a row of the contract as well. No root reaches
+`Ledger::commit` with the functions of `copies.rs` that it calls,
+`ledger::charge_if`, with which the scheduler makes a charge or none, or
+`ledger::check_loan_depth` either, with the functions of `charging.rs` and
+`lending.rs` that only they reach; the target
+[`ipc`](../../ipc-waits/ipc/proof.md#cluster-and-budget), whose entries
+reach them, proves them, so no row covers them. For a charge, `charge_if`
+runs the function of `charging.rs` that holds the body of the root
+`ledger::charge`, which this target proves; that `charge_if` itself refines
+the charge of the specification is the statement `LedgerChargeIf` of that
+target. The
 `unclosed` of the target is empty: it proves every function that it
 reaches, those of the objects component among them
 ([cluster and budget](#cluster-and-budget)), and it cuts no function.

@@ -36,7 +36,18 @@ tests:
   - kernel/src/ipc_rig/tests.rs
 suites:
   - qemu-boot
-theorems: none
+theorems:
+  - Krepi.Proofs.Ipc.Refinement.Endpoints.initEndpoint
+  - Krepi.Proofs.Ipc.Refinement.Call.call
+  - Krepi.Proofs.Ipc.Refinement.Receive.receive
+  - Krepi.Proofs.Ipc.Refinement.Ends.reply
+  - Krepi.Proofs.Ipc.Refinement.Ends.settle
+  - Krepi.Proofs.Ipc.Refinement.Ends.replyDeleted
+  - Krepi.Proofs.Ipc.Refinement.Ends.drainStep
+  - Krepi.Proofs.Ipc.Refinement.Endpoints.checkReceiver
+  - Krepi.Proofs.Ipc.Refinement.Endpoints.hasCall
+  - Krepi.Proofs.Ipc.Refinement.Ledger.ledgerChargeIf
+  - Krepi.Proofs.Ipc.Refinement.Ledger.ledgerAvailable
 related:
   - krepi.kernel.capabilities
   - krepi.kernel.context
@@ -378,13 +389,13 @@ free slot 4 blocks.
 - **Vectors.** `kernel/src/ipc/tests/results.rs` answers the 41 frozen
   [vectors](../../domains/ipc-waits/ipc/contract.md#legacy-test-vectors) that
   have a case of an entry of `ipc`, in 345 cases, checks each output and writes
-  them to `ipc-waits/ipc.results`. CI does not compare that file with the
-  answers of the [specification](../../domains/ipc-waits/ipc/specification.md)
-  yet ([vectors](../../domains/ipc-waits/ipc/contract.md#legacy-test-vectors)).
-  Where a vector completes a revocation, the test itself makes the paused
-  thread ready, without `waits::unpause`; `revocations.rs` composes that entry
-  with the steps of a revocation. The tests of this module also replay the
-  vectors of the waits contract, many of which make calls
+  them to `ipc-waits/ipc.results`, which `cargo xtask formal vectors` compares
+  line by line with the answers of the
+  [specification](../../domains/ipc-waits/ipc/specification.md). Where a
+  vector completes a revocation, the test itself makes the paused thread
+  ready, without `waits::unpause`; `revocations.rs` composes that entry with
+  the steps of a revocation. The tests of this module also replay the vectors
+  of the waits contract, many of which make calls
   ([Waits](waits.md#verification)).
 - **Independent model.** `kernel/src/ipc/tests/model.rs` follows the contracts
   of `ipc`, the budget ledger and the scheduler: who waits for whom, the queues,
@@ -421,18 +432,29 @@ free slot 4 blocks.
   `ReplyRecord` and `EndpointRecord` outside the module, which their private
   fields refuse, and a derive of `Clone` on each, which the guards of the
   module refuse.
-- **Proofs.** No theorem covers the code. The planned target `ipc` of
-  `verification/targets.json` names the nine entries as its roots: the pinned
-  tools translate them, and Lean accepts the definitions without a warning.
-  The specification of the component and its statements are proved, and the
-  refinement of the nine entries is stated in planned statements, whose proof
-  is an open obligation of the module. They take what the entries need of the
-  waits and of the scheduler as
-  [assumptions](../../domains/ipc-waits/ipc/proof.md#assumptions), which no
-  theorem proves. The qualification crate has a case for each of the listed
-  [code shapes](../../domains/ipc-waits/ipc/proof.md#code-shapes); a shape of
-  the implementation that no case records gets one before the target is
-  registered as formal.
+- **Proofs.** The proof target `ipc` of `verification/targets.json` has the
+  nine entries of the contract's
+  [entry table](../../domains/ipc-waits/ipc/contract.md#entry-points) as its
+  roots. For each root, a theorem listed in `theorems` states that the
+  function returns what the specification gives, for a write entry the state
+  of the copies after it and the keys that it stages, or its error in the
+  same order, and that a failure writes nothing, for every input of its
+  machine widths, under the premises of the
+  [proof path](../../domains/ipc-waits/ipc/proof.md#premises). Two more state
+  of `ledger::charge_if` and `ledger::available`, which the scheduler calls,
+  under premises of the same page, that they return the value or the error of
+  the specification; an error of `charge_if` leaves the ledger as it was,
+  with its keys staged as after a success. The theorems of `call`,
+  `receive`, `reply`, `settle`, `reply_deleted` and `drain_step` also take
+  [assumptions](../../domains/ipc-waits/ipc/proof.md#assumptions) on the
+  functions of the waits and of the scheduler that the entry calls, among
+  eight in all, which no theorem proves. The gate builds and audits the
+  theorems and runs the registered mutants of the target, which the proofs
+  reject. The specification of the component and its statements are proved. No
+  theorem covers the end of a write set, `IpcCopies::finish` with the function
+  `discard` of `transaction.rs`, which only it calls; the constructors of the
+  state and of the copies; the functions of `ipc_rig`; or the composition of
+  the entries by their callers, which are open obligations.
 - **QEMU.** The case `budget-schedule` of `cargo xtask qemu-boot` makes one
   call through the test composition, after its periods of scheduling: the
   control thread waits in a receive, the call of the interactive thread reaches

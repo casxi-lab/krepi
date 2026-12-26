@@ -223,13 +223,13 @@ theorem, is settled when its proofs are written.
 | --- | --- | --- |
 | [Objects](../objects/proof.md) | `ObjectTable::resolve`, `choose` and `occupy`; `Capacities::root_limits`; `QuotaRecord::check`, `charge`, `split` and `start_root`; `WriteSet::stage` and `commit` | The formal target `objects` |
 | [Capabilities](../capabilities/proof.md) | `Tables::lookup`, `install`, `reserve` and `commit` | The formal target `capabilities` |
-| Capabilities | `Tables::check_source`, `check_depth`, `check_slot` and `write_counts` | None: the planned target `ipc` is to prove them ([unclosed dependencies](../capabilities/proof.md#unclosed-dependencies)) |
+| Capabilities | `Tables::check_source`, `check_depth`, `check_slot` and `write_counts` | The formal target `ipc` ([unclosed dependencies](../capabilities/proof.md#unclosed-dependencies)) |
 | [Budget ledger](../../scheduling/budget-ledger/proof.md) | `ledger::admit` and `available`; the charge that `scheduler::requeue` makes | The formal target `budget-ledger` for the two entries and for `charge` |
-| Budget ledger | `ledger::charge_if` and `Ledger::commit` | None: the planned target `ipc` is to prove them |
+| Budget ledger | `ledger::charge_if` and `Ledger::commit` | The formal target `ipc` |
 | [Page tables](../../memory/page-tables/proof.md) | `Tables::new`, `Tables::clone_kernel_from` and `Tables::map_page` | The formal target `page-tables` |
 | [Context](../../boot-platform/context/proof.md) | `Context::new` | The formal target `context` |
 | [Loading](../../runtime-sdk/dispatch/proof.md#loader) | `Plan::new` and `validate` (planned) | None: the planned target `loader` is to prove them |
-| [IPC](../../ipc-waits/ipc/proof.md) | `ipc::init_endpoint` | None: the planned target `ipc` is to prove it |
+| [IPC](../../ipc-waits/ipc/proof.md) | `ipc::init_endpoint` | The formal target `ipc` |
 
 No target of the kernel may take a premise yet
 ([premises](../../../formal-verification.md#premises)), so this one is

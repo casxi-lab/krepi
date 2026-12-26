@@ -1127,23 +1127,22 @@ component covers and the planned target `waits` of its
 [proof path](proof.md) is to prove, so they have no rows of their own: the
 rows of the two paths of the module cover them and the functions that they
 reach until the refinement proof of the target proves them. The functions
-that no entry reaches have rows of their own. The refinement proof of the
-target `waits` is to carry `Completion::write`, the part of a completion
-that writes the results into the saved context, with a root that its
-registration adds ([proof path](proof.md#waits)). That of the target `ipc`
-is to carry those that the entries of the module `ipc` alone reach, and to
-[prove them itself](../ipc/proof.md#unclosed-dependencies): the read of a
-wait, and the write-back and the drop of the copies, those of the wait sets
-and of the notifications among them, since a receive writes back the end of
-each queued call whose delivery is refused. The two constructors and
-`Source::endpoint`, which `dispatch` calls, are the composition's.
-`Waits::queue` and `WaitCopies::set_queue` have no rows, since `complete` and
-`begin` reach them. An entry that a later contract adds to this component
-beyond the entries of this page is an open obligation of the contract that
-adds it, carried by the proof of object lifetimes, waits and sequential
-composition, by release 0.2. The write-set buffer that the entries use is
-lent by the first composer of a write entry
-([extractability](#extractability)).
+that no entry reaches have rows of their own, but for those that the target
+`ipc` [proves and lists](../ipc/proof.md#unclosed-dependencies), since the
+entries of the module `ipc` reach them: the read of a wait, and the
+write-back and the drop of the copies, those of the wait sets and of the
+notifications among them, since a receive writes back the end of each queued
+call whose delivery is refused. That target also proves `Waits::queue` and
+`WaitCopies::set_queue`, which `complete` and `begin` reach as well. The
+refinement proof of the target `waits` is to carry `Completion::write`, the
+part of a completion that writes the results into the saved context, with a
+root that its registration adds ([proof path](proof.md#waits)). The two
+constructors and `Source::endpoint`, which `dispatch` calls, are the
+composition's. An entry that a later contract adds to this component beyond
+the entries of this page is an open obligation of the contract that adds it,
+carried by the proof of object lifetimes, waits and sequential composition,
+by release 0.2. The write-set buffer that the entries use is lent by the
+first composer of a write entry ([extractability](#extractability)).
 
 | Obligation | Kind | Verified state | Carrier | Stage |
 | --- | --- | --- | --- | --- |
@@ -1151,15 +1150,6 @@ lent by the first composer of a write entry
 | `kernel/src/waits` | `code` | - | The refinement proof of the target waits | `0.1` |
 | `kernel/src/waits/copies.rs#Waits::new` | `code` | - | The proof of object lifetimes, waits and sequential composition | `0.2` |
 | `kernel/src/waits/copies.rs#WaitCopies::new` | `code` | - | The proof of object lifetimes, waits and sequential composition | `0.2` |
-| `kernel/src/waits/copies.rs#Waits::waiting` | `code` | - | The refinement proof of the target ipc | `0.1` |
-| `kernel/src/waits/copies.rs#WaitCopies::commit` | `code` | - | The refinement proof of the target ipc | `0.1` |
-| `kernel/src/waits/copies.rs#WaitCopies::discard` | `code` | - | The refinement proof of the target ipc | `0.1` |
-| `kernel/src/waits/copies.rs#write_back` | `code` | - | The refinement proof of the target ipc | `0.1` |
-| `kernel/src/waits/copies.rs#forget` | `code` | - | The refinement proof of the target ipc | `0.1` |
-| `kernel/src/waits/notifications.rs#write_back` | `code` | - | The refinement proof of the target ipc | `0.1` |
-| `kernel/src/waits/notifications.rs#forget` | `code` | - | The refinement proof of the target ipc | `0.1` |
-| `kernel/src/waits/registrations.rs#write_back` | `code` | - | The refinement proof of the target ipc | `0.1` |
-| `kernel/src/waits/registrations.rs#forget` | `code` | - | The refinement proof of the target ipc | `0.1` |
 | `kernel/src/waits.rs#Source::endpoint` | `code` | - | The proof of object lifetimes, waits and sequential composition | `0.2` |
 | `kernel/src/waits/records.rs#Completion::write` | `code` | - | The refinement proof of the target waits | `0.1` |
 

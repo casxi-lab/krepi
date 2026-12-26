@@ -592,9 +592,14 @@ the thread, once. The next wait of the thread on its wait set blocks.
   `DeadlineTable` and `Source` outside the module, which their private fields
   refuse, and a derive of `Clone` on `WaitRecord`, `WaitSet`, `Notifications`
   and `DeadlineTable`, which the guards of the module refuse.
-- **Proofs.** No theorem covers the code. The planned target `waits` of
-  `verification/targets.json` names the 17 entries as its roots: the pinned
-  tools translate them, and Lean accepts the definitions without a warning.
+- **Proofs.** No theorem covers the 17 entries. The planned target `waits` of
+  `verification/targets.json` names them as its roots: the pinned tools
+  translate them, and Lean accepts the definitions without a warning. The
+  proof target `ipc` ([IPC](ipc.md#verification)) proves the functions that
+  read a wait and its links in the queue of an endpoint, write these links,
+  and write back and drop the copies, and
+  [assumes](../../domains/ipc-waits/ipc/proof.md#assumptions) what it needs of
+  `begin`, `deliver`, `complete`, `source_ready` and `Completion::write`.
   The specification of the component and its statements are proved; the
   refinement of the entries is not stated yet. The qualification crate has a
   case for each code shape that the module uses

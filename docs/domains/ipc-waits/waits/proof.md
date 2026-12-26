@@ -213,14 +213,14 @@ of the [context](../../boot-platform/context/proof.md) component,
 reach `Context::validate`. It proves them again, on its own generated types
 and for every input under the premises of their proof paths, and lists them
 in its `proves` with the functions that they reach in turn, as the
-capabilities target does and the IPC target plans for the functions that
-they reach, so it depends on no theorem of those targets. No root of the
-capabilities target reaches `Tables::in_subtree`, so this target alone is to
-prove it, with the two functions below it, which are
-[open obligations](../../objects-capabilities/capabilities/contract.md#open-obligations)
+capabilities and IPC targets do for the functions that they reach, so it
+depends on no theorem of those targets. No root of the capabilities target
+reaches `Tables::in_subtree`, so this target alone is to prove it, with the
+two functions below it, which are [open
+obligations](../../objects-capabilities/capabilities/contract.md#open-obligations)
 of that contract. Which lemmas of their proof sides its proof modules may
-import, the `*Lemmas` modules that hold no registered theorem, is settled
-when its proofs are written.
+import, the `*Lemmas` modules that hold no registered theorem, is settled when
+its proofs are written.
 
 No target of the kernel may take a premise yet
 ([premises](../../../formal-verification.md#premises)), so this one is
@@ -237,7 +237,7 @@ its target over the generated types of this one:
 | `capabilities::Tables::lookup` | The formal target `capabilities` | `Krepi.Statements.Capabilities.TablesLookup` |
 
 In the other direction this target is to provide what the targets that call
-its functions assume of them. The planned target [`ipc`](../ipc/proof.md)
+its functions assume of them. The formal target [`ipc`](../ipc/proof.md)
 reaches `begin`, `deliver`, `complete`, `source_ready` and
 `Completion::write`, and its refinement statements take one
 [assumption](../ipc/proof.md#assumptions) on each, in this order
@@ -269,8 +269,8 @@ Lean module could not import together
 ([R6](../../../conventions/provable-subset.md#r6-enumeration-names-across-targets)).
 A target that cuts a function of this module declares it at the root under
 its Rust path; this target translates each of its functions, in its own
-namespace, so such a cut of the `ipc` target clashes with nothing here,
-while two targets that both cut one of them would clash with each other.
+namespace, so such a cut of another target clashes with nothing here, while
+two targets that both cut one of them would clash with each other.
 
 Estimates for the budget:
 
@@ -369,7 +369,10 @@ composition, by release 0.2 ([dependencies](specification.md#dependencies)).
 The proof path of the `ipc` component lists `begin`, `deliver`, `complete`,
 `source_ready` and `Completion::write` among its own
 [unclosed dependencies](../ipc/proof.md#unclosed-dependencies) until this
-target proves the [assumptions](../ipc/proof.md#assumptions) on them.
+target proves the [assumptions](../ipc/proof.md#assumptions) on them. It
+names this target as the one to prove the 77 functions of the module in its
+`unclosed`, and with them the six of the context component that
+`Completion::write` reaches.
 
 ## Mutants
 

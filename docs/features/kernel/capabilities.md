@@ -453,15 +453,16 @@ the thread, which has the count 1.
   [proof path](../../domains/objects-capabilities/capabilities/proof.md#premises);
   the gate builds and audits them and runs the registered mutants of the
   target, which the proofs reject. The specification of the component and
-  its statements are proved. No theorem covers the write-back of the changed
-  counts, `Tables::write_counts` with the function `write` of `counts.rs`;
-  their discard, `Tables::drop_counts`; the checks of a reservation made
-  apart, `Tables::check_source`, `Tables::check_depth` and
-  `Tables::check_slot`, with the functions of the same names in `lookup.rs`
-  and `placing.rs`; the test of a subtree, `Tables::in_subtree`, with the
-  functions `in_subtree` and `holds` of `reads.rs`; the functions of
-  `capabilities_rig`; or the composition of the entries by their callers,
-  which are open obligations.
+  its statements are proved. The proof target `ipc`
+  ([IPC](ipc.md#verification)) proves the write-back of the changed counts,
+  `Tables::write_counts` with the function `write` of `counts.rs`, and the
+  checks of a reservation made apart, `Tables::check_source`,
+  `Tables::check_depth` and `Tables::check_slot`, with the functions of the
+  same names in `lookup.rs` and `placing.rs`. No theorem covers the discard of
+  the changed counts, `Tables::drop_counts`; the test of a subtree,
+  `Tables::in_subtree`, with the functions `in_subtree` and `holds` of
+  `reads.rs`; the functions of `capabilities_rig`; or the composition of the
+  entries by their callers, which are open obligations.
 - **QEMU.** The default image of `cargo xtask qemu-boot` builds the tables
   at each of its boots. The case `object-table` boots its test image three
   times. The image builds them on the default record, 64 processes with 256

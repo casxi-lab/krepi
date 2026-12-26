@@ -40,7 +40,7 @@ no refinement here.
 | Name | `objects`, formal |
 | Module | `Objects`, the namespace of the generated definitions |
 | Feature | `krepi.kernel.object-table`, the [object table](../../../features/kernel/object-table.md), whose `theorems` are the refinement theorems of the roots |
-| Entries | The 8 rows of the [entry table](contract.md#entry-points), lines 93 to 100 of the contract: one target, not split, since the rows are at most 12; none is excluded, since the module has no `unsafe` code, assembly or MMIO; the row of line 101, the accessors that only the capabilities component calls, is outside the target: the target `capabilities` proves nine of them, and `ObjectTable::entry` and `ObjectTable::set_capability_count` are [open obligations](contract.md#open-obligations) |
+| Entries | The 8 rows of the [entry table](contract.md#entry-points), lines 93 to 100 of the contract: one target, not split, since the rows are at most 12; none is excluded, since the module has no `unsafe` code, assembly or MMIO; the row of line 101, the accessors that only the capabilities component calls, is outside the target: the target `capabilities` proves nine of them and the target [`ipc`](../../ipc-waits/ipc/proof.md#cluster-and-budget) `ObjectTable::set_capability_count`, and `ObjectTable::entry` is an [open obligation](contract.md#open-obligations) |
 | Roots | The 19 functions that the rows name, below |
 | Budget | One part, with a budget of 1,020 s ([cluster and budget](#cluster-and-budget)) |
 
