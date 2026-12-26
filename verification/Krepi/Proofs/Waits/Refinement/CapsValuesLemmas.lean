@@ -89,14 +89,15 @@ theorem kindNumber_inj {a b : Kind} : kindNumber a = kindNumber b ↔ a = b := b
       .deviceDirectory, .deviceGrant][kindNumber k]? = some k := by cases k <;> rfl
   exact ⟨fun e => Option.some.inj (by rw [← h a, e, h b]), fun e => e ▸ rfl⟩
 
+theorem kind_number_eq (k : objects.ObjectKind) :
+    capabilities.kind_number k = ok (scalarOf .U8 (kindNumber (kindOf k))) := by
+  cases k <;> exact congrArg ok (eq_scalarOf rfl)
+
 theorem same_kind_eq (a b : objects.ObjectKind) :
     capabilities.same_kind a b = ok (kindOf a == kindOf b) := by
-  have h (k : objects.ObjectKind) :
-      capabilities.kind_number k = ok (scalarOf .U8 (kindNumber (kindOf k))) := by
-    cases k <;> exact congrArg ok (eq_scalarOf rfl)
   have hv (k : Kind) : (scalarOf .U8 (kindNumber k)).val = kindNumber k := by cases k <;> rfl
   unfold capabilities.same_kind
-  rw [h, h, bind_ok, bind_ok, ok.injEq, Bool.eq_iff_iff, beq_iff_eq, decide_eq_true_iff,
+  rw [kind_number_eq, kind_number_eq, bind_ok, bind_ok, ok.injEq, Bool.eq_iff_iff, beq_iff_eq, decide_eq_true_iff,
     ← kindNumber_inj]
   exact ⟨fun e => by rw [← hv, e, hv], fun e => by rw [e]⟩
 

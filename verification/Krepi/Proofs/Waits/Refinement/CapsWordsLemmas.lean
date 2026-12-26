@@ -109,25 +109,19 @@ theorem entryVal_of_fields (hs : entryStateOf e.state = E.state)
 
 /-! ## Machine words -/
 
-/-- The 64-bit word of a number. -/
-def wordOf (n : Nat) : U64 := ⟨BitVec.ofNat _ n⟩
-
 /-- The byte of a number. -/
 def numberByte (n : Nat) : U8 := ⟨BitVec.ofNat _ n⟩
-
-theorem wordOf_val {n : Nat} (h : n < 2 ^ 64) : (wordOf n).val = n :=
-  (BitVec.toNat_ofNat n 64).trans (Nat.mod_eq_of_lt h)
 
 theorem numberByte_val (n : Nat) : (numberByte n).val = n % 2 ^ 8 := BitVec.toNat_ofNat n 8
 
 /-- The word `x` without its low `n` bits, shifted down. -/
-private def words_down (x : U64) (n : Nat) : U64 := wordOf (x.val / 2 ^ n)
+private def words_down (x : U64) (n : Nat) : U64 := scalarOf .U64 (x.val / 2 ^ n)
 
 /-- The word `x` shifted up by `n` bits. -/
-private def words_up (x : U64) (n : Nat) : U64 := ⟨BitVec.ofNat _ (x.val * 2 ^ n)⟩
+private def words_up (x : U64) (n : Nat) : U64 := scalarOf .U64 (x.val * 2 ^ n)
 
 private theorem words_down_val (x : U64) (n : Nat) : (words_down x n).val = x.val / 2 ^ n :=
-  wordOf_val (Nat.lt_of_le_of_lt (Nat.div_le_self _ _) (u64_lt x))
+  scalarOf_val (Nat.lt_of_le_of_lt (Nat.div_le_self _ _) (u64_lt x))
 
 private theorem words_shr (x : U64) {y : I32} (n : Nat) (h0 : 0 ≤ y.val) (h1 : y.val < 64)
     (hn : IScalar.toNat y = n) : x >>> y = ok (words_down x n) := by
@@ -142,7 +136,7 @@ private theorem words_shl (x : U64) {y : I32} (n : Nat) (h0 : 0 ≤ y.val) (h1 :
   rw [hz]
   refine congrArg ok (UScalar.eq_of_val_eq ?_)
   rw [hv, hn, Nat.shiftLeft_eq, u64_size]
-  exact (BitVec.toNat_ofNat _ 64).symm
+  exact (scalarOf_mod .U64 _).symm
 
 private theorem words_shifts (x : U64) :
     x >>> 8#i32 = ok (words_down x 8) ∧ x >>> 16#i32 = ok (words_down x 16) ∧
@@ -198,10 +192,6 @@ theorem mark_of_eq (n : U8) : capabilities.entry.mark_of n = ok (numberMark n.va
 theorem kind_of_eq (n : U8) : capabilities.entry.kind_of n = ok (numberKind n.val) := by
   obtain ⟨⟨⟨n, hn⟩⟩⟩ := n
   rcases n with _ | _ | _ | _ | _ | _ | _ | _ | n <;> rfl
-
-theorem kind_number_eq (k : objects.ObjectKind) :
-    capabilities.kind_number k = ok (numberByte (kindNumber (kindOf k))) := by
-  cases k <;> rfl
 
 private theorem words_markNumber_lt (m : RevocationMark) : markNumber m < 2 := by
   cases m <;> decide
@@ -567,14 +557,13 @@ private theorem words_read (h : EntryRepr x E) :
 private theorem words_traits (h : EntryRepr x E) :
     (wordAt x.words 3).val % 2 ^ 8 = kindNumber E.kind ∧
     (wordAt x.words 3).val / 2 ^ 8 % 2 ^ 8 = E.rights.toNat ∧
-    (wordAt x.words 3).val / 2 ^ 16 % 2 ^ 8 = markNumber E.revocation ∧
-    (wordAt x.words 3).val % 2 ^ 16 = kindNumber E.kind + 2 ^ 8 * E.rights.toNat := by
+    (wordAt x.words 3).val / 2 ^ 16 % 2 ^ 8 = markNumber E.revocation := by
   obtain ⟨-, -, -, h3, -⟩ := words_read h
   have hk := words_kindNumber_lt E.kind
   have hr : E.rights.toNat < 2 ^ 8 := E.rights.toNat_lt
   have hm := words_markNumber_lt E.revocation
   rw [h3]
-  refine ⟨?_, ?_, ?_, ?_⟩ <;> omega
+  refine ⟨?_, ?_, ?_⟩ <;> omega
 
 theorem linkIn_repr (h : EntryRepr x E) (f : EntryLink) :
     entryRefOf (linkIn x f) = linkField f E := by
@@ -608,11 +597,11 @@ theorem standingIn_repr (h : EntryRepr x E) : StandingVal (standingIn x) E where
   state := words_state_repr h
   generation := word64_eq_iff.mpr (words_read h).2.1
   epoch := epoch_repr h
-  revocation := by rw [standingIn, (words_traits h).2.2.1, words_mark_back]
+  revocation := by rw [standingIn, (words_traits h).2.2, words_mark_back]
 
 theorem decodeIn_repr (h : EntryRepr x E) : EntryVal (decodeIn x) E := by
   obtain ⟨-, h1, h2, -, h4, h5, h6, h7⟩ := words_read h
-  obtain ⟨hk, hr, hm, -⟩ := words_traits h
+  obtain ⟨hk, hr, hm⟩ := words_traits h
   refine entryVal_of_fields (words_state_repr h) (word64_eq_iff.mpr h1) (word64_eq_iff.mpr h2)
     ?_ ?_ ?_ ?_ (word64_eq_iff.mpr h7) (linkIn_repr h _) (pathAt_repr h) h.2 (linkIn_repr h _)
     (linkIn_repr h _) (linkIn_repr h _) (linkIn_repr h _)
