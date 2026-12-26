@@ -294,7 +294,8 @@ record, as untrusted input, in this order, and returns the first error:
   the framing of the record, and before its checks 2 to 6, so that check 5
   counts the page pool and the frame metadata of the `Config`; it takes
   `processes` from the record before check 2 has checked it, as a count
-  alone. The
+  alone, and passes 0 for a record shorter than 4 bytes, which the first
+  check above refuses. The
   [check of the loading part](../../runtime-sdk/dispatch/contract.md#loading-configuration)
   and the carving of any storage come after the checks of the capacity
   record; the boot stops at the error, without a fallback to the defaults.
@@ -305,9 +306,9 @@ record, as untrusted input, in this order, and returns the first error:
   the values of a record changes neither the checks nor the bounds.
 
 **Defaults.** When the directory holds no capacity record, the default
-record of the board, `DEFAULT_CAPACITIES` (planned) of the
+record of the board, `DEFAULT_CAPACITIES` of the
 [objects](../../objects-capabilities/objects/contract.md#capacity-record)
-contract, gives the VM part, which is checked in the same way. In the
+contract, gives the VM part (planned), which is checked in the same way. In the
 default record of every board, `root_vm_pages` and `vm_page_cap` are each
 at least 256 pages, 1 MiB. The pages that the root may commit are bounded
 by the smaller of the two, so by at least 1 MiB, and the cap bounds every
