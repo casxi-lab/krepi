@@ -1296,9 +1296,9 @@ const ALLOCATIONS: [&str; 8] = [
 /// endpoint, notification and device-grant pools, an entry of a capability
 /// table, a row of a VM region table and the write-set buffer of a CPU.
 const ITEM_BYTES: [u64; 8] = [224, 56, 56, 56, 56, 736, 64, 48_648];
-/// The pages of the table pool of one address space, which check 5 counts
-/// for each process.
-const TABLE_POOL: u64 = 32;
+/// The pages of the segment of one process slot in the table pool, which
+/// check 5 counts for each process.
+const TABLE_POOL: u64 = 33;
 /// The CPUs of the runner's machine.
 const CPUS: u64 = 1;
 /// The panic message of the objects component for a record that does not

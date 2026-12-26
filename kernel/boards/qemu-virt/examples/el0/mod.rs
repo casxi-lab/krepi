@@ -71,10 +71,10 @@ const _: () = assert!(KERNEL_TABLES as u64 == TABLES_PER_SPACE);
 #[repr(C, align(4096))]
 pub struct Aligned<T>(pub T);
 
-/// The lower tables of a process, a set of the size of a segment of the
-/// table pool. The value holds its record of tables in use after its 32
-/// tables, so it does not fit a segment of 32 pages, and an image holds it
-/// in a static instead.
+/// The lower tables of a process, a set with its record of tables in use
+/// after its 32 tables, 33 pages. An image holds the set of each of its
+/// processes in a static, not in a segment of the table pool, since the
+/// module `creation` does not create these processes yet.
 pub type Lower = Aligned<Tables<KERNEL_TABLES, false>>;
 
 /// Lower tables that map nothing, with only their root in use.
