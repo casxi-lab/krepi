@@ -417,10 +417,10 @@ region of the caller, and gives no result value.
      flight in the VM head (`InvalidState`, a call that no composer makes),
      and no page of the range is committed (`AlreadyCommitted`);
   4. the caller's quota: `QuotaRecord::check` of the committed VM pages
-     with `pages` (`QuotaExceeded` of the objects component); the usage of
-     that item plus `pages` is at most `vm_page_cap` (`CommitLimit`); the
-     tables that the range needs are free in the table pool of the process
-     (`OutOfTables` of the page-tables component,
+     with `pages` (`QuotaExceeded` of the objects component); the ordinary
+     usage of that item plus `pages` is at most `vm_page_cap`
+     (`CommitLimit`); the tables that the range needs are free in the table
+     pool of the process (`OutOfTables` of the page-tables component,
      [Tables and extents](#tables-and-extents));
   5. shared capacity: the pool has at least `pages` free frames
      (`OutOfPages`).
@@ -726,16 +726,16 @@ of its holder.
   that count exceeds 32, the commit is refused with `OutOfTables` before
   any write. The page-table pages are an item of the caller alone, so the
   error is of the caller's quota and depends only on its own state.
-- **The bound.** With $t$ tables of its segment free before its first
+- **The bound.** With $t \ge 1$ tables of its segment free before its first
   commit, a process commits pages in at most $t - 1$ slots of 2 MiB of its
-  VM window, $2\,(t - 1)$ MiB, and no entry of this page uses a block. The
+  VM window, $2\,(t - 1)$ MiB, and with none it commits no page; no entry
+  of this page uses a block. The
   [check of the loading part](../../runtime-sdk/dispatch/contract.md#loading-configuration)
-  at boot leaves a child at least the
-  level 2 table and one level 3 table of the VM window. The root takes the
-  tables of its boot ranges first, and with the largest boot bundle that
-  the address-space component admits none is left for its VM window, so
-  every commit of the root is then `OutOfTables`
-  ([table pools](../address-space/contract.md#table-pools)).
+  at boot leaves a child at least the level 2 table and one level 3 table
+  of the VM window. The root takes the tables of its boot ranges first, and
+  with the largest boot bundle that the address-space component admits none
+  is left for its VM window, so every commit of the root is then
+  `OutOfTables` ([table pools](../address-space/contract.md#table-pools)).
 - **Extents.** The page pool and the frame metadata are the only pages that
   this component takes from the page ownership table, at boot; no entry
   takes or returns pages of the table afterwards, so the count of its
@@ -774,12 +774,12 @@ of its holder.
   child's limit is the share that its creator splits to it from its own
   limit (planned)
   ([splitting limits](../../objects-capabilities/objects/contract.md#metadata-quotas)).
-- **The cap.** A commit is refused with `CommitLimit` when the usage of
-  committed VM pages of the caller plus `pages` exceeds `vm_page_cap`, after
-  the check of the item. So the pages that a process may commit are the
-  smaller of what its limit and what the cap leave. The cap is a check of
-  this page beside the item; it changes neither the item nor its checks,
-  charges and splits.
+- **The cap.** A commit is refused with `CommitLimit` when the ordinary
+  usage of committed VM pages of the caller plus `pages` exceeds
+  `vm_page_cap`, after the check of the item. So the pages that a process
+  may commit are the smaller of what its limit and what the cap leave. The
+  cap is a check of this page beside the item; it changes neither the item
+  nor its checks, charges and splits.
 - **Pages are not split from the pool.** The limits of pages are not carved
   out of the frames: the limits and caps of all processes together may
   exceed the pool, and when the frames run out a commit fails for shared
