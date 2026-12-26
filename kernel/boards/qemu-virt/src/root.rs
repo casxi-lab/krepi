@@ -17,19 +17,26 @@
 //! boot are plain code, which the host tests run; the carving, the copy and
 //! the publication are compiled only for the bare-metal target.
 
+use crate::{object_table, stop_install};
+use krepi_arch::percpu::InstallError;
+use krepi_kernel::KernelRoot;
 use krepi_kernel::address_space::{
-    Access, AddressSpaceError, Directory, EntryKind, MAX_ROOT_SEGMENTS, PageSource, RootMapping,
-    RootPlan,
+    Access, AddressSpaceError, Directory, EntryKind, MAX_ROOT_SEGMENTS, PageSource, ROOT_IMAGE_END,
+    ROOT_IMAGE_START, ROOT_STACK_PAGES, RootMapping, RootPlan, SEGMENT_PAGES, TablePool,
 };
-use krepi_kernel::page_tables::{Kind, OwnershipError};
+use krepi_kernel::capabilities::CapabilityError;
+use krepi_kernel::context::Context;
+use krepi_kernel::creation::{CreationError, Process};
+use krepi_kernel::page_tables::{Kind, OwnershipError, PhysRange, TableError, direct_address};
 #[cfg(all(target_arch = "aarch64", target_os = "none"))]
 use {
     crate::boot_memory::Wired,
-    core::ptr,
-    krepi_arch::{cache, mmu},
+    core::{ptr, slice},
+    krepi_arch::{cache, cpu, mmu, percpu},
     krepi_kernel::{
-        address_space::{BootInfo, OWNER_ROOT_PAGES, OWNER_TABLE_POOL, TablePool},
-        page_tables::{Direction, PhysRange, Placement, direct_address},
+        address_space::{BootInfo, OWNER_ROOT_PAGES, OWNER_TABLE_POOL},
+        creation::{self, Buffers, RootBoot, Segment, Segments, Step},
+        page_tables::{Direction, KERNEL_TABLES, Placement},
     },
 };
 
@@ -38,6 +45,19 @@ mod tests;
 
 /// A page, 4 KiB.
 const PAGE_SIZE: u64 = 0x1000;
+
+/// The root's limit of committed VM pages, the least that the default record
+/// of a board is to give, until the boot takes it from `root_vm_pages` of the
+/// VM part of the capacity record.
+pub const COMMITTED_PAGES: u64 = 256;
+
+/// The root's limit of private pages of loaded images, 510, the most that a
+/// root plan charges: the 494 pages of the range of its segments and the 16 of
+/// its stack; until the boot takes it from the loading part of that record.
+pub const LOADED_PAGES: u64 = (ROOT_IMAGE_END - ROOT_IMAGE_START) / PAGE_SIZE + ROOT_STACK_PAGES;
+
+/// The number of the boot CPU, which makes the first return.
+const BOOT_CPU: u32 = 0;
 
 /// The copy of the file bytes of one RW segment of the root into the first
 /// of its private pages.
@@ -151,6 +171,120 @@ pub fn stop_ownership(error: OwnershipError) -> ! {
         OwnershipError::WrongArena => panic!("page-tables: WrongArena"),
         OwnershipError::WrongOwner => panic!("page-tables: WrongOwner"),
         OwnershipError::InvalidAllocation => panic!("page-tables: InvalidAllocation"),
+    }
+}
+
+/// Stops the boot with `error` of the module `creation`: a panic whose static
+/// message is `creation: ` and the name of the error, or, for an error of a
+/// component below it, the name of that component and of its error.
+pub fn stop_creation(error: CreationError) -> ! {
+    match error {
+        CreationError::RootSlots => panic!("creation: RootSlots"),
+        CreationError::InvalidState => panic!("creation: InvalidState"),
+        CreationError::Object(error) => object_table::stop(error),
+        CreationError::Capability(error) => match error {
+            CapabilityError::InvalidConfiguration => panic!("capabilities: InvalidConfiguration"),
+            CapabilityError::InvalidRights => panic!("capabilities: InvalidRights"),
+            CapabilityError::InvalidSlot => panic!("capabilities: InvalidSlot"),
+            CapabilityError::InvalidHandle => panic!("capabilities: InvalidHandle"),
+            CapabilityError::NoCapability => panic!("capabilities: NoCapability"),
+            CapabilityError::StaleHandle => panic!("capabilities: StaleHandle"),
+            CapabilityError::WrongType => panic!("capabilities: WrongType"),
+            CapabilityError::WrongPool => panic!("capabilities: WrongPool"),
+            CapabilityError::StaleReference => panic!("capabilities: StaleReference"),
+            CapabilityError::TransferGone => panic!("capabilities: TransferGone"),
+            CapabilityError::PermissionDenied => panic!("capabilities: PermissionDenied"),
+            CapabilityError::RevocationPending => panic!("capabilities: RevocationPending"),
+            CapabilityError::TransferPending => panic!("capabilities: TransferPending"),
+            CapabilityError::InvalidBadge => panic!("capabilities: InvalidBadge"),
+            CapabilityError::SlotOccupied => panic!("capabilities: SlotOccupied"),
+            CapabilityError::GenerationExhausted => panic!("capabilities: GenerationExhausted"),
+            CapabilityError::DepthExceeded => panic!("capabilities: DepthExceeded"),
+            CapabilityError::Object(error) => object_table::stop(error),
+        },
+        CreationError::AddressSpace(error) => stop(error),
+        CreationError::Ledger(error) => stop_install(InstallError::Ledger(error)),
+        CreationError::Scheduler(error) => stop_install(InstallError::Scheduler(error)),
+        CreationError::Table(error) => match error {
+            TableError::Alignment => panic!("page-tables: Alignment"),
+            TableError::AddressWidth => panic!("page-tables: AddressWidth"),
+            TableError::TableBacking => panic!("page-tables: TableBacking"),
+            TableError::OutOfTables => panic!("page-tables: OutOfTables"),
+            TableError::AlreadyMapped => panic!("page-tables: AlreadyMapped"),
+            TableError::NotMapped => panic!("page-tables: NotMapped"),
+            TableError::InvalidDescriptor => panic!("page-tables: InvalidDescriptor"),
+        },
+    }
+}
+
+/// The table pool of the kernel root on `range`, the range that the boot
+/// carved for it, which gives the physical base of each segment, the address
+/// that the descriptors hold.
+pub fn table_pool(range: PhysRange) -> TablePool {
+    let segments = range.size() / (SEGMENT_PAGES * PAGE_SIZE);
+    TablePool::new(range.start(), segments as u32)
+}
+
+/// The address in the direct map of the segment of process slot `slot` of that
+/// pool, through which the boot CPU writes the pages at that physical base;
+/// none for a slot beyond the pool or a segment outside the direct map.
+pub fn segment_address(range: PhysRange, slot: u32) -> Option<u64> {
+    let base = table_pool(range).segment(slot)?;
+    direct_address(PhysRange::new(base, SEGMENT_PAGES * PAGE_SIZE).ok()?)
+}
+
+/// What a step of the boot of the root was, once its plan has been executed.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Executed {
+    /// The copy of the lower kernel set.
+    Kernel,
+    /// The mapping of one page.
+    Page,
+    /// The end, which has no plan.
+    End,
+}
+
+/// The round trip at boot after `first`, the step of `boot_root`: `next`
+/// acknowledges the plan executed last and executes the plan that it gets.
+/// Between the copy of the lower kernel set and its acknowledgement `fill`
+/// writes the private pages of the root; between the last page of the
+/// mappings of `plan`, known by their number, and its acknowledgement, which
+/// writes the initial context, `publish` publishes the code of the root.
+///
+/// # Panics
+///
+/// Panics with `root plans out of order` at another step than these.
+pub fn round_trip(
+    first: Executed,
+    plan: &RootPlan,
+    mut next: impl FnMut() -> Executed,
+    fill: impl FnOnce(),
+    publish: impl FnOnce(),
+) {
+    let expect = |step, kind| assert!(step == kind, "root plans out of order");
+    expect(first, Executed::Kernel);
+    fill();
+    let pages = plan.mappings().iter().map(|mapping| mapping.pages).sum();
+    for _ in 0u64..pages {
+        expect(next(), Executed::Page);
+    }
+    publish();
+    expect(next(), Executed::End);
+}
+
+/// The first return of the root `process` on the boot CPU, which joins its
+/// address space: the saved context of its thread and the value of
+/// `TTBR0_EL1`, for `Context::validate` and `__el0_return`. The pointer is
+/// valid until something uses `root` again. No dispatch of the scheduler starts.
+///
+/// # Panics
+///
+/// Panics with `no first return of the root` before the boot of the root has
+/// given its end.
+pub fn first_return(root: &mut KernelRoot<'_>, process: Process) -> (*mut Context, u64) {
+    match root.first_return(process, BOOT_CPU) {
+        Some(first) => (&raw mut *first.context, first.ttbr0),
+        None => panic!("no first return of the root"),
     }
 }
 
@@ -272,5 +406,152 @@ pub fn publish_code(plan: &RootPlan, bundle: u64, mut published: impl FnMut(u64,
             cache::invalidate_code_to_pou(start, mapping.pages * PAGE_SIZE);
             published(start, mapping.pages);
         }
+    }
+}
+
+/// What the boot of the root takes beside the kernel root and the buffers.
+#[cfg(all(target_arch = "aarch64", target_os = "none"))]
+pub struct Parts<'b> {
+    /// The boot wiring of memory.
+    pub wired: &'b Wired,
+    /// The directory of the boot bundle, with its root plan.
+    pub directory: &'b Directory<'b>,
+    /// The root plan.
+    pub plan: &'b RootPlan,
+    /// The boot bundle.
+    pub bundle: &'b [u8],
+    /// The table pool and the private allocation, as [`carve_storage`] gives
+    /// them.
+    pub storage: [PhysRange; 2],
+}
+
+/// Boots the root on `root`, by `creation::boot_root` on the record of the CPU
+/// and the [`round_trip`] of its plans, and gives its process; `published` is
+/// that of [`publish_code`].
+///
+/// # Panics
+///
+/// Panics as [`stop_creation`] does at the first error of the core, with
+/// `per-CPU record missing` before `percpu::install`, and as its steps do.
+///
+/// # Safety
+///
+/// It is called once, on the boot CPU, with the MMU on and the direct map,
+/// every exception masked. `parts` holds what one boot gave: `wired`, the
+/// directory and the plan of `bundle`, which is the bundle of `wired`, and the
+/// storage carved for that plan, which nothing else uses; `root` was built with
+/// `table_pool` of the same range.
+#[cfg(all(target_arch = "aarch64", target_os = "none"))]
+pub unsafe fn boot(
+    root: &mut KernelRoot<'_>,
+    buffers: &mut Buffers,
+    parts: &Parts<'_>,
+    published: impl FnMut(u64, u64),
+) -> Process {
+    let (wired, plan, [pool, private]) = (parts.wired, parts.plan, parts.storage);
+    let (private_base, bundle_base) = (private.start(), wired.bundle.start);
+    let (committed, loaded) = (COMMITTED_PAGES, LOADED_PAGES);
+    let now = cpu::virtual_counter();
+    let boot = RootBoot::new(*plan, private_base, bundle_base, committed, loaded, now);
+    let boot = boot.unwrap_or_else(|| panic!("root pages misaligned"));
+    let lend = || {
+        // SAFETY: the pool is the carved one, as the caller vouches. Each call
+        // of the core gets a slice of its own and gives back at most a plan
+        // that borrows from it, which `execute` consumes before the next one is
+        // formed, so no reference of an earlier call is alive here.
+        let segments = unsafe { segments(pool) };
+        Segments::new(segments, wired.kernel_tables, wired.kernel_base, wired.bits)
+    };
+    let booted = percpu::enter_masked(|cpu| {
+        let (ledger, run_queues) = cpu.parts_mut();
+        creation::boot_root(root, ledger, run_queues, buffers, lend(), boot)
+    });
+    let booted = booted.unwrap_or_else(|| panic!("per-CPU record missing"));
+    let (process, first) = booted.unwrap_or_else(|error| stop_creation(error));
+    let (_, slot, _) = process.parts();
+    // SAFETY: the plan is of the boot of the root in process slot `slot`, whose
+    // segment no `TTBR` holds before the first return.
+    let run = |step: Step<'_>| unsafe { execute(step, pool, slot) };
+    let next = || match creation::acknowledge(root, buffers, lend(), process) {
+        Ok(step) => run(step),
+        Err(error) => stop_creation(error),
+    };
+    let fill = || {
+        let info = BootInfo::new(parts.directory, &[]);
+        // SAFETY: the MMU is on with the direct map, and the private allocation
+        // of the plan is carved and unused, as the caller vouches; no plan
+        // reads or writes its pages, which no `TTBR` reaches yet.
+        unsafe { fill_private(parts.directory, plan, parts.bundle, private, &info) }
+    };
+    let publish = || publish_code(plan, bundle_base, published);
+    round_trip(run(first), plan, next, fill, publish);
+    process
+}
+
+/// The segments of the table pool on `range`, formed anew from its pages
+/// through the direct map, for one call of the core.
+///
+/// # Panics
+///
+/// Panics with `table pool unmapped` when the direct map lacks the range.
+///
+/// # Safety
+///
+/// The MMU is on with the direct map, which maps `range` `ReadWrite`; `range`
+/// is the table pool, carved and zeroed at boot, which only the plans of its
+/// segments write; and no other reference to a segment is used again.
+#[cfg(all(target_arch = "aarch64", target_os = "none"))]
+unsafe fn segments(range: PhysRange) -> &'static mut [Segment] {
+    let address = direct_address(range).unwrap_or_else(|| panic!("table pool unmapped"));
+    let count = range.size() as usize / size_of::<Segment>();
+    // SAFETY: `address` is the start of the pages in the direct map, aligned to
+    // a page as `Segment` is, and not their physical base, which only the
+    // descriptors and the checks of the core use; the segments fit the range.
+    // Zeroed pages, and those that a plan has written since, hold a value of
+    // `Segment`, whose words take any bits. The caller vouches that no other
+    // reference is alive. The pages belong to no allocation of the Rust
+    // program, so the pointer needs the provenance of none.
+    unsafe { slice::from_raw_parts_mut(ptr::with_exposed_provenance_mut(address as usize), count) }
+}
+
+/// Executes the plan of `step`, if any, on the segment of process slot `slot`
+/// in the table pool on `range`, and tells what the step was.
+///
+/// # Panics
+///
+/// Panics with `table pool unmapped` when the direct map lacks the segment.
+///
+/// # Safety
+///
+/// As for [`segments`], but for the references: `step` is the last that the
+/// core gave for the process in `slot`, and it holds the only one to a segment
+/// that is alive. No CPU has a translation of the segment.
+#[cfg(all(target_arch = "aarch64", target_os = "none"))]
+unsafe fn execute(step: Step<'_>, range: PhysRange, slot: u32) -> Executed {
+    let address = segment_address(range, slot);
+    let address = address.unwrap_or_else(|| panic!("table pool unmapped"));
+    // SAFETY: the pool of a segment is its first field, so the 32 tables start
+    // at `address`, a multiple of 4 KiB, where the direct map maps them
+    // `ReadWrite`; the plan holds the physical base of the same pages in its
+    // descriptors, not this address. Only the plans of the set write them, one
+    // at a time, each through the one `Pool` that this function makes for it.
+    // The pages belong to no allocation of the Rust program, so the stores need
+    // the provenance of none.
+    // The plan of the copy holds the only reference to the set that is alive and
+    // reads an entry only before its own steps write it, as `Pool::new` asks;
+    // that `mmu::apply` may store under it is the open question that the
+    // `SAFETY` comments of `krepi_arch::mmu` state. The plan of a page holds
+    // none.
+    let mut pool = unsafe { mmu::Pool::<KERNEL_TABLES>::new(address) };
+    match step {
+        Step::CloneKernel(plan) => {
+            mmu::apply(&mut pool, plan);
+            Executed::Kernel
+        }
+        Step::MapPage(plan) => {
+            mmu::apply(&mut pool, mmu::WriteSteps::new(plan));
+            Executed::Page
+        }
+        Step::Complete => Executed::End,
     }
 }

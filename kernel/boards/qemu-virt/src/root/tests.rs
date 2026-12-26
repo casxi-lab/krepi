@@ -1,7 +1,8 @@
 //! The tests of the boot of the root on QEMU virt: the pairing of the RW
 //! segments with their private pages in the order of the directory, the
 //! kinds of the mappings, the physical page of each page of a mapping and
-//! the stop of the boot; and the lower tables that the plans of the module
+//! the stop of the boot; the round trip of the boot of the root, its order and
+//! its first return; and the lower tables that the plans of the module
 //! `creation` make of a zeroed segment of the table pool, executed one after
 //! the other on memory of the host, against the kind table of the page-tables
 //! contract and the mappings of the address-space contract.
@@ -14,14 +15,17 @@ use crate::BUDGETS;
 use crate::boot_memory::{self, TREE_BASE};
 use crate::object_table::{DEFAULT_CAPACITIES, Record};
 use krepi_arch::mmu::{ImageSpans, Plan, WriteSteps};
-use krepi_kernel::address_space::{Asids, EL0_START, TablePool};
+use krepi_kernel::address_space::{Asids, EL0_START};
+use krepi_kernel::capabilities_rig::{self, lookup_root};
 use krepi_kernel::creation::{self, RootBoot, Segment, Segments, acknowledge, boot_root};
 use krepi_kernel::fdt::Span;
 use krepi_kernel::ledger::Ledger;
 use krepi_kernel::objects::{ObjectTable, Storage, validate_capacities};
 use krepi_kernel::page_tables::{ENTRIES, KERNEL_TABLES, Step, Tables, kernel_map};
 use krepi_kernel::scheduler::RunQueues;
-use krepi_kernel::{CallTables, KernelRoot, SlotTables, capabilities};
+use krepi_kernel::{CallTables, SlotTables, capabilities};
+use std::cell::RefCell;
+use std::panic::{AssertUnwindSafe, catch_unwind};
 
 /// The start of the bundles of the tests, a page after the end of an image.
 const START: u64 = 0x4029_0000;
@@ -117,6 +121,22 @@ fn a_stop_names_the_address_space_component_and_its_error() {
 #[should_panic(expected = "page-tables: OutOfMemory")]
 fn a_stop_of_the_page_ownership_table_names_its_error() {
     stop_ownership(OwnershipError::OutOfMemory)
+}
+
+/// A stop for an error of the module `creation` names its component and its
+/// error, and one of a component below it that component and its error.
+#[test]
+fn a_stop_of_the_creation_names_the_component_and_its_error() {
+    let occupied = CreationError::Capability(CapabilityError::SlotOccupied);
+    let full = CreationError::Table(TableError::OutOfTables);
+    for (error, text) in [
+        (CreationError::InvalidState, "creation: InvalidState"),
+        (occupied, "capabilities: SlotOccupied"),
+        (full, "page-tables: OutOfTables"),
+    ] {
+        let stopped = catch_unwind(|| stop_creation(error)).unwrap_err();
+        assert_eq!(stopped.downcast_ref(), Some(&text));
+    }
 }
 
 /// An image of 576 KiB at 2 MiB above the start of RAM, before the bundle.
@@ -244,9 +264,11 @@ fn root_plan() -> RootPlan {
 }
 
 /// The lower tables of the root in its segment of the table pool, zeroed at
-/// first, once each plan of its boot has been executed on them, and their
-/// physical address.
-fn root_tables(kernel: &Lower) -> (&'static Words, u64) {
+/// first, once each plan of its boot has been executed on them, their physical
+/// address, and what the round trip did after the copy, in its order. The root
+/// has no first return before the end, and there its context and its tables; its
+/// two fixed handles name its process and its thread, for its reference alone.
+fn root_tables(kernel: &Lower) -> (&'static Words, u64, String) {
     let record = Record {
         processes: 4,
         threads: 8,
@@ -278,7 +300,7 @@ fn root_tables(kernel: &Lower) -> (&'static Words, u64) {
         1,
         capabilities,
         Asids::new(4, 255).unwrap(),
-        TablePool::new(POOL, 4),
+        table_pool(PhysRange::new(POOL, 4 * 0x2_1000).unwrap()),
         &mut slots,
         &mut calls,
     )
@@ -288,20 +310,86 @@ fn root_tables(kernel: &Lower) -> (&'static Words, u64) {
     let boot = RootBoot::new(root_plan(), PRIVATE, START, 256, 510, 0).unwrap();
     let lent = Segments::new(segments, kernel, KERNEL, BITS);
     let first = boot_root(&mut root, &mut ledger, &mut queues, buffers, lent, boot);
-    let (process, mut step) = first.unwrap();
-    let slot = process.parts().1 as usize;
-    loop {
-        let steps = match step {
-            creation::Step::CloneKernel(plan) => steps(plan),
-            creation::Step::MapPage(plan) => steps(WriteSteps::new(plan)),
-            creation::Step::Complete => break,
-        };
-        execute(words(set(&mut segments[slot])), &steps);
+    let (process, step) = first.unwrap();
+    let (pool, slot, generation) = process.parts();
+    let run = |step: creation::Step<'_>| match step {
+        creation::Step::CloneKernel(plan) => (Executed::Kernel, steps(plan)),
+        creation::Step::MapPage(plan) => (Executed::Page, steps(WriteSteps::new(plan))),
+        creation::Step::Complete => (Executed::End, Vec::new()),
+    };
+    let (first, copy) = run(step);
+    execute(words(set(&mut segments[slot as usize])), &copy);
+    let done = RefCell::new(String::new());
+    let mark = |what: &str| *done.borrow_mut() += what;
+    let next = || {
+        assert!(root.first_return(process, 0).is_none());
         let lent = Segments::new(segments, kernel, KERNEL, BITS);
-        step = acknowledge(&mut root, buffers, lent, process).unwrap();
+        let (executed, steps) = run(acknowledge(&mut root, buffers, lent, process).unwrap());
+        execute(words(set(&mut segments[slot as usize])), &steps);
+        mark(&format!("{executed:?} "));
+        executed
+    };
+    let (fill, publish) = (|| mark("fill "), || mark("publish "));
+    round_trip(first, &root_plan(), next, fill, publish);
+    let caller = capabilities_rig::Process {
+        pool,
+        slot,
+        generation,
+    };
+    assert_eq!(lookup_root(&mut root, caller), [true; 2]);
+    let stale = capabilities_rig::Process {
+        generation: 2,
+        ..caller
+    };
+    assert_eq!(lookup_root(&mut root, stale), [false; 2]);
+    let base = POOL + u64::from(slot) * 0x2_1000;
+    let (context, ttbr0) = first_return(&mut root, process);
+    // SAFETY: the pointer is to a context of `slots`, which is alive, and
+    // nothing has used the root since it was formed.
+    let context = unsafe { &*context };
+    let expected = (0x40_0000_1000, 0x40_0020_0000, 1 << 48 | base);
+    assert_eq!((context.elr, context.sp, ttbr0), expected);
+    let tables = words(set(&mut segments[slot as usize]));
+    (tables, base, done.into_inner())
+}
+
+/// The private pages are written after the copy and before its acknowledgement;
+/// the code is published after the last of the 27 pages of the mappings and
+/// before its acknowledgement, which gives the end.
+#[test]
+fn the_round_trip_fills_after_the_copy_and_publishes_after_the_last_page() {
+    let expected = format!("fill {}publish End ", "Page ".repeat(27));
+    assert_eq!(root_tables(&kernel()).2, expected);
+}
+
+/// Another first step than the copy, a page too few and one too many stop the
+/// round trip, and only the last after the publication.
+#[test]
+fn a_round_trip_out_of_order_stops() {
+    let (kernel, page) = (Executed::Kernel, Executed::Page);
+    for (first, pages, publications) in [(page, 27, 0), (kernel, 26, 0), (kernel, 28, 1)] {
+        let (mut steps, mut published) = (0, 0);
+        let next = || {
+            steps += 1;
+            if steps > pages { Executed::End } else { page }
+        };
+        let publish = || published += 1;
+        let trip = || round_trip(first, &root_plan(), next, || (), publish);
+        assert!(catch_unwind(AssertUnwindSafe(trip)).is_err(), "{pages}");
+        assert_eq!(published, publications, "{pages}");
     }
-    let base = POOL + slot as u64 * 0x2_1000;
-    (words(set(&mut segments[slot])), base)
+}
+
+/// The CPU writes a segment of 33 pages at its physical base in the direct map;
+/// there is none beyond the pool or outside the direct map.
+#[test]
+fn a_segment_is_written_in_the_direct_map_at_its_physical_base() {
+    let pool = |start| PhysRange::new(start, 64 * 0x2_1000).unwrap();
+    let written = 0xffff_ff80_0000_0000 | (POOL + 63 * 0x2_1000);
+    assert_eq!(segment_address(pool(POOL), 63), Some(written));
+    assert_eq!(segment_address(pool(POOL), 64), None);
+    assert_eq!(segment_address(pool(1 << 39), 0), None);
+    assert_eq!((COMMITTED_PAGES, LOADED_PAGES), (256, 510));
 }
 
 /// The bits that keep EL1 and EL0 from executing a page, and AP[2], which
@@ -324,7 +412,7 @@ const RW: u64 = USER | UXN;
 #[test]
 fn the_executed_plans_map_the_kernel_and_the_root_and_nothing_else() {
     let mut kernel = kernel();
-    let (tables, base) = root_tables(&kernel);
+    let (tables, base, _) = root_tables(&kernel);
     let mut expected = leaves(words(&mut kernel), KERNEL);
     assert!(expected.iter().all(|(address, _)| *address < EL0_START));
     for (address, physical, pages, bits) in [
@@ -345,7 +433,7 @@ fn the_executed_plans_map_the_kernel_and_the_root_and_nothing_else() {
 /// No page of the tables of the root is writable and executable at EL1 or EL0.
 #[test]
 fn no_page_of_the_root_is_writable_and_executable() {
-    let (tables, base) = root_tables(&kernel());
+    let (tables, base, _) = root_tables(&kernel());
     for (address, leaf) in leaves(tables, base) {
         let executable = leaf & PXN == 0 || leaf & UXN == 0;
         assert!(leaf & READ_ONLY != 0 || !executable, "{address:#x}");
