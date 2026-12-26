@@ -7,15 +7,15 @@ public import Krepi.SpecProperties.Context.Invariants
 # IPC: the assumptions on the waits and on the scheduler
 
 The entries of `ipc` call `begin`, `deliver`, `complete` and `source_ready` of
-the module `waits` and `block`, `enqueue` and `requeue` of the module
-`scheduler`, and `receive` calls `Completion::write` of the waits. The target
-`ipc` extracts all eight, but no theorem states what they do: the waits have no
-refinement yet, and the scheduler has no specification. This module states of
-each what the entries need of it, as a closed proposition on the generated
-definition, and the statement of an entry takes those of the functions that the
-entry calls as its first premises. They are assumptions, not statements:
-nothing here proves one, and a theorem of an entry says no more than that the
-entry refines its specification if they hold.
+the module `waits` and `block`, `enqueue` and `requeue` of the module `scheduler`,
+and `receive` calls `Completion::write` of the waits. The target `ipc` extracts all
+eight, but no theorem of it states what they do: the target `waits` states the like
+of its own generated definitions (`Krepi.Statements.Waits.Provided`), and the
+scheduler has no specification. This module states of each what the entries need of
+it, as a closed proposition on the generated definition, and the statement of an
+entry takes those of the functions that the entry calls as its first premises. They
+are assumptions, not statements: nothing here proves one, and a theorem of an entry
+says no more than that the entry refines its specification if they hold.
 
 **Why each has premises.** An assumption that is false makes every statement
 that takes it empty, and each of these would be false without a premise: the

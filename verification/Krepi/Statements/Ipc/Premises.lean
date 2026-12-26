@@ -251,8 +251,8 @@ the code reads for the endpoint, is linked in the waiter queues
 where the end of the wait of the bound thread takes it out of the queue of each
 notification that it has registered. The waits component states the like of its
 specification (`State.SourcesDistinct`, `State.WaiterQueuesLinked`,
-`State.RegistrationsLinked`); it has no refinement, so that no theorem gives it
-of the records of the code yet. -/
+`State.RegistrationsLinked`), and of the records of the code on its own generated
+types (`Krepi.Statements.Waits.WaitSetsLinked`). -/
 def WaitSetsLinked (I : ipc.Ipc) (c : ipc.IpcCopies) (w : waits.Waits) (wc : waits.WaitCopies)
     (s : State) : Prop :=
   ∀ i < s.table.capacity .endpoint, WaitSetLinked w wc (rawEndpoint I c i).bound
