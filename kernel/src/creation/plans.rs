@@ -18,7 +18,7 @@ use crate::objects::{
 };
 use crate::page_tables::{Kind, WritePlan};
 
-/// A page of the root to map, with the cursor after it.
+/// A page of the root to map.
 pub(super) struct Page {
     /// The virtual address.
     address: u64,
@@ -26,8 +26,6 @@ pub(super) struct Page {
     physical: u64,
     /// The kind of the leaf.
     kind: Kind,
-    /// The cursor at the page after this one.
-    next: Cursor,
 }
 
 /// The physical base of the segment of the process slot, when the slice of
@@ -124,7 +122,7 @@ pub(super) fn acknowledge<'s>(
     };
     let base = segment(tables, segments.segments.len(), slot)?;
     match next_page(cursor) {
-        Some(page) => {
+        Some((page, next)) => {
             match map(
                 objects,
                 capabilities,
@@ -134,15 +132,19 @@ pub(super) fn acknowledge<'s>(
                 slot,
                 base,
                 page,
+                next,
             ) {
                 Ok(plan) => Ok(Step::MapPage(plan)),
                 Err(error) => Err(refused(buffers, error)),
             }
         }
-        None => match finish(objects, capabilities, slots, buffers, slot, cursor) {
-            Ok(()) => Ok(Step::Complete),
-            Err(error) => Err(refused(buffers, error)),
-        },
+        None => {
+            let (thread, entry) = (cursor.thread.slot, cursor.plan.entry());
+            match finish(objects, capabilities, slots, buffers, slot, thread, entry) {
+                Ok(()) => Ok(Step::Complete),
+                Err(error) => Err(refused(buffers, error)),
+            }
+        }
     }
 }
 
@@ -154,10 +156,11 @@ fn refused(buffers: &mut Buffers, error: CreationError) -> CreationError {
     error
 }
 
-/// The page at the cursor, or none after the last page of the plan. Each
-/// mapping of a root plan has at least one page, and `RootBoot::new` has
-/// checked that the physical address of every page fits 64 bits.
-pub(super) fn next_page(cursor: Cursor) -> Option<Page> {
+/// The page at the cursor with the cursor after it, or none after the last
+/// page of the plan. Each mapping of a root plan has at least one page, and
+/// `RootBoot::new` has checked that the physical address of every page fits 64
+/// bits.
+pub(super) fn next_page(cursor: Cursor) -> Option<(Page, Cursor)> {
     let mappings = cursor.plan.mappings();
     if cursor.mapping >= mappings.len() {
         return None;
@@ -174,12 +177,12 @@ pub(super) fn next_page(cursor: Cursor) -> Option<Page> {
         next.mapping = cursor.mapping + 1;
         next.page = 0;
     }
-    Some(Page {
+    let page = Page {
         address: mapping.address + PAGE_SIZE * cursor.page,
         physical,
         kind: kind_of(mapping.access),
-        next,
-    })
+    };
+    Some((page, next))
 }
 
 /// The kind of the leaf of an access.
@@ -192,7 +195,7 @@ fn kind_of(access: Access) -> Kind {
 }
 
 /// Maps the page in the segment of the process slot, whose physical base is
-/// `base`, writes the cursor after it and gives the plan.
+/// `base`, writes the cursor `next` after it and gives the plan.
 fn map(
     objects: &mut ObjectTable<'_>,
     capabilities: &mut capabilities::Tables,
@@ -202,8 +205,8 @@ fn map(
     slot: u32,
     base: u64,
     page: Page,
+    next: Cursor,
 ) -> Result<WritePlan, CreationError> {
-    let next = page.next;
     let plan = stage_page(objects, &mut buffers.buffer, segments, slot, base, page)?;
     write_back(objects, capabilities, buffers, FaultPoint::NONE)?;
     staging::set_cursor(slots, slot, next);
@@ -243,21 +246,21 @@ fn plan_page(
     }
 }
 
-/// Ends the boot of the root: writes the initial context of its thread, whose
-/// stack ends at [`ROOT_STACK_TOP`], and empties the staging record of the
-/// process slot.
+/// Ends the boot of the root: writes the initial context of the thread slot,
+/// whose thread starts at `entry` with the stack top [`ROOT_STACK_TOP`], and
+/// empties the staging record of the process slot.
 fn finish(
     objects: &mut ObjectTable<'_>,
     capabilities: &mut capabilities::Tables,
     slots: &mut SlotTables,
     buffers: &mut Buffers,
     slot: u32,
-    cursor: Cursor,
+    thread: u32,
+    entry: u64,
 ) -> Result<(), CreationError> {
-    let thread = cursor.thread.slot;
     stage_end(objects, &mut buffers.buffer, slot, thread)?;
     write_back(objects, capabilities, buffers, FaultPoint::NONE)?;
-    staging::set_context(slots, thread, cursor.plan.entry(), ROOT_STACK_TOP);
+    staging::set_context(slots, thread, entry, ROOT_STACK_TOP);
     staging::clear(slots, slot);
     Ok(())
 }

@@ -111,9 +111,10 @@ impl Fixture {
     /// Makes the write set of the first page on the copies, and its plan.
     fn stage_page(&mut self) -> Result<WritePlan, CreationError> {
         let page = plans::next_page(staging::first(&self.arguments(), THREAD));
+        let (page, _) = page.expect("a page");
         let segments = Segments::new(&mut self.segments, &self.kernel, KERNEL, BITS);
         let (objects, buffer) = (&self.root.objects, &mut self.buffers.buffer);
-        plans::stage_page(objects, buffer, segments, 3, SEGMENT, page.expect("a page"))
+        plans::stage_page(objects, buffer, segments, 3, SEGMENT, page)
     }
 }
 
