@@ -299,9 +299,11 @@ pub fn boot_root<'s>(
 /// `acknowledge(process)`: after the caller has executed the plan in flight of
 /// the process, gives the plan of the next page of its mappings and moves the
 /// cursor on; or, after the last, writes the initial context of the thread,
-/// empties the staging record and gives the end. It checks that the process
-/// is live and has a cursor and that the storage has its segment
-/// (`InvalidState`). It has no fault-injection point.
+/// empties the staging record and gives the end. It checks, before its first
+/// write and for the end as for a page, that the process is live and has a
+/// cursor and that the storage has its segment (`InvalidState`). A mapping that
+/// the page tables refuse (`Table`) leaves the cursor and the tables as they
+/// were. It has no fault-injection point.
 pub fn acknowledge<'s>(
     root: &mut KernelRoot<'_>,
     buffers: &mut Buffers,

@@ -89,7 +89,8 @@ pub(super) fn clone_kernel(
     }
 }
 
-/// The body of [`super::acknowledge`].
+/// The body of [`super::acknowledge`]: the three checks, whose error is the
+/// same, and then the mapping of the next page or the end.
 pub(super) fn acknowledge<'s>(
     root: &mut KernelRoot<'_>,
     buffers: &mut Buffers,
@@ -105,8 +106,9 @@ pub(super) fn acknowledge<'s>(
         Some(cursor) => cursor,
         None => return Err(CreationError::InvalidState),
     };
+    let base = segment(root.tables, segments.segments.len(), slot)?;
     match next_page(cursor) {
-        Some(page) => match map(root, buffers, segments, slot, page) {
+        Some(page) => match map(root, buffers, segments, slot, base, page) {
             Ok(plan) => Ok(Step::MapPage(plan)),
             Err(error) => Err(refused(buffers, error)),
         },
@@ -162,16 +164,16 @@ fn kind_of(access: Access) -> Kind {
     }
 }
 
-/// Maps the page in the segment of the process slot, writes the cursor after
-/// it and gives the plan.
+/// Maps the page in the segment of the process slot, whose physical base is
+/// `base`, writes the cursor after it and gives the plan.
 fn map(
     root: &mut KernelRoot<'_>,
     buffers: &mut Buffers,
     segments: Segments<'_>,
     slot: u32,
+    base: u64,
     page: Page,
 ) -> Result<WritePlan, CreationError> {
-    let base = segment(root.tables, segments.segments.len(), slot)?;
     let next = page.next;
     let plan = stage_page(root, &mut buffers.buffer, segments, slot, base, page)?;
     write_back(root, buffers, FaultPoint::NONE)?;
