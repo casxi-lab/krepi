@@ -4,16 +4,18 @@ public import Krepi.Proofs.Waits.Refinement.CapsLookupLemmas
 public import Krepi.Proofs.Waits.Refinement.SubtreeLemmas
 public import Krepi.Proofs.Waits.Refinement.ResolvedLemmas
 import Krepi.Proofs.Waits.WaitStateLemmas
+import Krepi.Proofs.Waits.Refinement.NoticesLemmas
 import Mathlib.Util.CountHeartbeats
 
 /-!
 # Waits: the lookups of the entries
 
 The functions of `kernel/src/waits.rs` that ask the capability tables for an entry: `is_gone`,
-`is_within`, `scan` and `signalled`. `lookup_for_spec` and `looked_up` relate `Tables::lookup` to
-`State.lookupFor`, and `sourceKind_cases` the two lookups of `check_source` to the one of the
-specification. For tables that stand for the state each function is one equation: its value, the
-table `t` itself and the backward function `putBack t`. `loop_lent` is the rule for their loops.
+`is_within`, `scan` and `signalled`. `looked_up` relates `Tables::lookup` to `State.lookupFor`, and
+`sourceKind_cases` the two lookups of `check_source` to the one of the specification. Each function
+is one equation: its value, the table `t` itself and the backward function `putBack t`. The value is
+that in the state for which the tables stand; of `signalled` it is that of the lookup, and
+`signalled_spec` relates it to the state. `loop_lent` is the rule for the loops.
 -/
 
 @[expose] public section
@@ -30,6 +32,7 @@ open Krepi.Proofs.Objects.Refinement (spec_iff)
 open Krepi.Proofs.Waits.WaitStateLemmas (lookupFor_notification)
 open Krepi.Proofs.Waits.Refinement.CapsLemmas Krepi.Proofs.Waits.Refinement.CopiesLemmas
 open Krepi.Proofs.Waits.Refinement.EntryLemmas (putBack resolved)
+open Krepi.Proofs.Waits.Refinement.NoticesLemmas (isOk_of_resolved)
 open Krepi.Proofs.Waits.Refinement.ObjectsLemmas Krepi.Proofs.Waits.Refinement.ShowsLemmas
 
 namespace Krepi.Proofs.Waits.Refinement.CodeLemmas
@@ -50,9 +53,6 @@ theorem useOf_use (k : waits.SourceKind) : kindOf (useOf k).1 = (sourceKindOf k)
   | Notification => exact ⟨rfl, by unfold useOf capabilities.Rights.WAIT; rfl⟩
   | Endpoint => exact ⟨rfl, by unfold useOf capabilities.Rights.RECEIVE; rfl⟩
 
-theorem signal_right : byte capabilities.Rights.SIGNAL = UInt8.ofNat Use.signal.right := by
-  unfold capabilities.Rights.SIGNAL; rfl
-
 section Lookup
 
 variable {T : capabilities.Tables} {t : objects.ObjectTable} {c : Krepi.Spec.Capabilities.State}
@@ -60,20 +60,15 @@ variable {T : capabilities.Tables} {t : objects.ObjectTable} {c : Krepi.Spec.Cap
   {k : objects.ObjectKind} {n : capabilities.Rights} {u : Use}
 include hU h
 
-/-- `Tables::lookup` with the kind and the right of the operation `u` is `State.lookupFor`. -/
-theorem lookup_for_spec (hk : kindOf k = u.kind) (hn : byte n = UInt8.ofNat u.right) :
-    capabilities.Tables.lookup T t o hd k n ⦃ r =>
-      Agrees (foundOf · = ·) Caps.errorOf r (c.lookupFor (refOf o) (word64 hd) u) ⦄ := by
-  rw [Krepi.Spec.Capabilities.State.lookupFor, ← hk, ← hn]
-  exact tables_lookup_spec hU T t c o hd k n h
-
-/-- The two outcomes of a lookup, each the same in the code and in the specification. -/
+/-- The two outcomes of a lookup with the kind and the right of the operation `u`, each the same in
+the code and in the specification. -/
 theorem looked_up (hk : kindOf k = u.kind) (hn : byte n = UInt8.ofNat u.right) :
     (∃ e, capabilities.Tables.lookup T t o hd k n = ok (.Err e) ∧
       c.lookupFor (refOf o) (word64 hd) u = .error (Caps.errorOf e)) ∨
     ∃ f, capabilities.Tables.lookup T t o hd k n = ok (.Ok f) ∧
       c.lookupFor (refOf o) (word64 hd) u = .ok (foundOf f) := by
-  obtain ⟨x, hx, ha⟩ := spec_iff.1 (lookup_for_spec hU h o hd hk hn)
+  obtain ⟨x, hx, ha⟩ := spec_iff.1 (tables_lookup_spec hU T t c o hd k n h)
+  rw [hk, hn, ← Krepi.Spec.Capabilities.State.lookupFor] at ha
   cases hy : c.lookupFor (refOf o) (word64 hd) u <;> rw [hy] at ha <;> cases x
   case error.Err y e => exact .inl ⟨e, hx, congrArg _ (Eq.symm ha)⟩
   case ok.Ok y f => exact .inr ⟨f, hx, congrArg _ (Eq.symm ha)⟩
@@ -131,6 +126,22 @@ theorem sourceKind_cases (s : State) (p : Party) (hd : UInt64) :
 /-! ## The answers on the entries of a wait -/
 
 variable {T : capabilities.Tables} {t : objects.ObjectTable} {s : State}
+
+/-- The object that a lookup for a notification finds is present. -/
+theorem present_of_lookup {p : ObjectRef} {hd : UInt64} {u : Use} {f : capabilities.Found}
+    (h : s.caps.lookupFor p hd u = .ok (foundOf f)) (hu : u.kind = .notification) :
+    Present s.table .notification f.object.slot.val f.object :=
+  present_of_isOk (k := .notification) rfl
+    (isOk_of_resolved (r := (foundOf f).object) (lookupFor_notification h hu).1)
+
+/-- The live caller of an entry is present. -/
+theorem present_of_live {c : waits.Party} (h : PartyLive s (partyOf c)) :
+    Present s.table .thread c.thread.slot.val c.thread := by
+  unfold PartyLive State.resolveThread at h
+  refine present_of_isOk (k := .thread) rfl ?_
+  cases hr : s.table.resolve (refOf c.thread) .thread with
+  | ok _ => rfl
+  | error _ => rw [show s.table.resolve (partyOf c).thread .thread = _ from hr] at h; cases h
 
 /-- Whether the source of a registration is removed for the caller `p`; none is not. -/
 def goneIn (s : State) (p : Party) (x : Option waits.Registered) : Bool :=
@@ -263,18 +274,12 @@ theorem signalled_spec {w : waits.Waits} {wc : waits.WaitCopies} {ws : objects.W
   cases x with
   | Handle p hd =>
     dsimp only [signalTargetOf, State.resolveSignal]
-    rcases looked_up hU hx p.process hd (k := .Notification) (u := .signal) rfl signal_right with
+    rcases looked_up hU hx p.process hd (k := .Notification) (n := capabilities.Rights.SIGNAL)
+      (u := .signal) rfl (by unfold capabilities.Rights.SIGNAL; rfl) with
       ⟨e, hl, hs⟩ | ⟨f, hl, hs⟩ <;>
       rw [hl, bind_ok, show s.caps.lookupFor (partyOf p).process _ _ = _ from hs]
     · exact .inl ⟨refusedIn e, rfl, congrArg _ (errorOf_refusedIn e).symm⟩
-    · have hr := (lookupFor_notification hs rfl).1
-      refine .inr ⟨f.object, rfl, congrArg _ (refOf_slot_toNat f.object),
-        present_of_isOk (k := .notification) rfl ?_⟩
-      cases hz : s.table.resolve (refOf f.object) .notification with
-      | ok _ => rfl
-      | error _ =>
-        rw [State.resolveNotification, show s.table.resolve (foundOf f).object _ = _ from hz] at hr
-        cases hr
+    · exact .inr ⟨f.object, rfl, congrArg _ (refOf_slot_toNat f.object), present_of_lookup hs rfl⟩
   | Reference o =>
     dsimp only [signalTargetOf, State.resolveSignal, State.resolveNotification]
     rcases resolved h (k := .Notification) rfl hx o with ⟨e, y, hr, hy, he⟩ | ⟨y, z, hr, hy, hp⟩ <;>

@@ -194,35 +194,22 @@ theorem clear_removed_spec (hU : Usize64) (h : StateRepr w wc t ws B s) {r : obj
 
 /-! ## The wait -/
 
-/-- The steps of a wait that blocks have no error, whatever the buffer holds, when the thread has a
-next generation, and `join_source` gives the table back. -/
-theorem blocked_steps (hU : Usize64) (h : WaitsShaped wc) (t : objects.ObjectTable)
-    (ws : objects.WriteSet) (r : objects.ObjectRef) (d : U64)
-    (hg : ((viewOf w wc).waitOf r).generation.val ≠ 2 ^ 64 - 1) :
-    ∃ c₁ b₁ c₂ b₂ c₃ b₃ c₄ b₄ c₅ b₅, waits.start_wait w wc t ws r .WaitSet none
-        (Std.Array.make 2#usize [none, none]) d = ok (c₁, b₁) ∧
-      waits.join_source w c₁ t b₁ r 0#usize = ok (c₂, t, putBack t, b₂) ∧
-      waits.join_source w c₂ t b₂ r 1#usize = ok (c₃, t, putBack t, b₃) ∧
-      waits.join_source w c₃ t b₃ r 2#usize = ok (c₄, t, putBack t, b₄) ∧
-      waits.join_source w c₄ t b₄ r 3#usize = ok (c₅, t, putBack t, b₅) := by
-  have join {c : waits.WaitCopies} (h : WaitsShaped c) (b : objects.WriteSet) {p : Usize}
-      (hp : p < 4#usize) :
-      ∃ c' b', waits.join_source w c t b r p = ok (c', t, putBack t, b') ∧ WaitsShaped c' := by
-    rw [join_source_eq hU h, ite_eq_left (.inl hp)]
-    cases (viewOf w c).queueAt r p.val with
-    | none => exact ⟨_, _, rfl, h⟩
-    | some q => exact ⟨_, _, rfl, (shaped_stable w q).join h _ _⟩
-  obtain ⟨g, hs, -⟩ := spec_iff.1 (U64.add_spec
-    (x := ((viewOf w wc).waitOf r).generation) (y := 1#u64) (by scalar_tac))
-  have h₁ := (shaped_stable w .Deadlines).start h (begunOf r .WaitSet none
-    (Std.Array.make 2#usize [none, none]) g d) ((viewOf w wc).placeFor d)
-  obtain ⟨c₂, b₂, e₂, h₂⟩ := join h₁ (((tableKeys ((viewOf w wc).placeFor d) r.slot).val).foldl
-    (stageOne t) ws) (p := 0#usize) (by decide)
-  obtain ⟨c₃, b₃, e₃, h₃⟩ := join h₂ b₂ (p := 1#usize) (by decide)
-  obtain ⟨c₄, b₄, e₄, h₄⟩ := join h₃ b₃ (p := 2#usize) (by decide)
-  obtain ⟨c₅, b₅, e₅, -⟩ := join h₄ b₄ (p := 3#usize) (by decide)
-  exact ⟨_, _, c₂, b₂, c₃, b₃, c₄, b₄, c₅, b₅, (start_wait_eq hU h ..).trans
-    ((congrArg (Aeneas.Std.bind · _) hs).trans (bind_ok _ _)), e₂, e₃, e₄, e₅⟩
+/-- `join_source` gives the table back, so what follows it is compared on the table `t` alone. -/
+theorem bind_join_source {γ : Type} {f g : waits.WaitCopies × objects.ObjectTable ×
+      (objects.ObjectTable → objects.ObjectTable) × objects.WriteSet → Result γ}
+    (h : ∀ c b, f (c, t, putBack t, b) = g (c, t, putBack t, b)) {r : objects.ObjectRef}
+    {p : Usize} : Aeneas.Std.bind (waits.join_source w wc t ws r p) f =
+      Aeneas.Std.bind (waits.join_source w wc t ws r p) g := by
+  have h c b : Aeneas.Std.bind (ok (c, t, putBack t, b)) f =
+    Aeneas.Std.bind (ok (c, t, putBack t, b)) g := by rw [bind_ok, bind_ok, h]
+  rw [waits.join_source, Aeneas.Std.bind_assoc, Aeneas.Std.bind_assoc]
+  refine congrArg (Aeneas.Std.bind _) (funext fun q => ?_)
+  cases q with
+  | none => exact h wc ws
+  | some q =>
+    dsimp only
+    rw [Aeneas.Std.bind_assoc, Aeneas.Std.bind_assoc]
+    exact congrArg (Aeneas.Std.bind _) (funext fun x => h x.1 x.2)
 
 /-- `wait_set_wait` on every path: a wait set without a registration, a deadline that has passed
 and the last generation write nothing; a report that is not empty frees the removed positions; and
@@ -249,16 +236,13 @@ theorem wait_set_wait_code_eq (hU : Usize64) (h : WaitsShaped wc) (hC : Caps.Sto
         let (c₅, _, _, b₅) ← waits.join_source w c₄ t b₄ c.thread 3#usize
         ok (.Ok .Blocked, c₅, t, putBack t, b₅)) := by
   intro found
-  have hd : passedIn d n = passed (word64 d) (word64 n) := by
-    simp only [passedIn, passed, bne, word64_beq_zero, word64_toNat, ne_eq, decide_not]
-    rfl
   rw [waits.wait_set_wait, check_any_eq h, bind_ok]
   cases (List.range 4).any fun j => ((viewOf w wc).held c.thread j).isSome with
   | false =>
     simp only [Bool.false_eq_true, ↓reduceIte, branch_err, from_residual_err, bind_ok]
     rfl
   | true =>
-  simp only [↓reduceIte, branch_ok, bind_ok, passed_eq, hd, Bool.true_eq_false]
+  simp only [↓reduceIte, branch_ok, bind_ok, passed_eq, passedIn_eq, Bool.true_eq_false]
   cases passed (word64 d) (word64 n) with
   | true => rfl
   | false =>
@@ -276,9 +260,9 @@ theorem wait_set_wait_code_eq (hU : Usize64) (h : WaitsShaped wc) (hC : Caps.Sto
     simp only [branch_err, from_residual_err, bind_ok]
     rfl
   rw [ite_eq_right hg, ite_eq_right (show ¬_ = GENERATION_LIMIT from hg)]
-  obtain ⟨c₁, b₁, c₂, b₂, c₃, b₃, c₄, b₄, c₅, b₅, e₁, e₂, e₃, e₄, e₅⟩ :=
-    blocked_steps hU h t ws c.thread d hg
-  simp only [branch_ok, bind_ok, e₁, uncurry_apply_pair, e₂, e₃, e₄, e₅]
+  simp only [branch_ok, bind_ok]
+  refine congrArg (Aeneas.Std.bind _) (funext fun _ => ?_)
+  iterate 4 refine bind_join_source fun _ _ => ?_
   rfl
 
 theorem wait_set_wait_refines : WaitSetWait := by
@@ -343,7 +327,7 @@ theorem wait_set_wait_refines : WaitSetWait := by
     (Room.mono hR (fun k hk => .inr (List.mem_append_left _ hk)) (Nat.le_refl 0)))
   obtain ⟨B₁, h₁, R₁, x₁⟩ := Wrote.room w₁ h hR fun k hk => hk
   obtain ⟨c₂, b₂, c₃, b₃, c₄, b₄, c₅, b₅, e₂, e₃, e₄, e₅, w₅, n₅⟩ := join_sources_spec hU rfl hr hn
-    (fun i hi => (hq i hi).2) h₁ g ((x₁ _).2 (.inr List.mem_cons_self)) R₁
+    hq h₁ g ((x₁ _).2 (.inr List.mem_cons_self)) R₁
   simp only [e₁, bind_ok, uncurry_apply_pair, e₂, e₃, e₄, e₅]
   rw [hE]
   exact (spec_ok _).2

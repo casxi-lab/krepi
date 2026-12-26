@@ -11,8 +11,7 @@ import Mathlib.Util.CountHeartbeats
 
 An entry that blocks or signals is a sequence of steps, each of which is `Wrote` between two
 states. `Wrote.trans` makes one step of two, and `Wrote.room` gives what the next step asks of the
-buffer, from the room for all the keys of the entry. The small steps are a staging alone
-(`stage_wrote`) and the write of a word under a key that is staged (`set_word_spec`).
+buffer, from the room for all the keys of the entry.
 
 `append` puts a thread behind the last one of a queue and `join_source` behind that of the queue
 of one position of its wait set, if the position has a notification. Each has an equation on
@@ -28,7 +27,7 @@ open Krepi.Spec.Objects (WriteSet)
 open Krepi.Spec.Waits
 open Krepi.Statements Krepi.Statements.Waits
 open Krepi.Statements.Waits.Objects (refOf keyOf tableOf)
-open Krepi.Proofs.Objects.Refinement (spec_iff spec_of_eq eq_of_spec)
+open Krepi.Proofs.Objects.Refinement (spec_iff spec_of_eq eq_of_spec word64_toNat)
 open Krepi.Proofs.Waits.WaitCoreLemmas Krepi.Proofs.Waits.WaitQueueLemmas
 open Krepi.Proofs.Waits.WaitBeginLemmas Krepi.Proofs.Waits.WaitKeysLemmas
 open Krepi.Proofs.Waits.Refinement.CodeLemmas Krepi.Proofs.Waits.Refinement.CopiesLemmas
@@ -86,36 +85,10 @@ theorem Wrote.room (g : Wrote w wc wc₁ t ws ws₁ s s₁ ks) (h : StateRepr w 
   simp only [WriteSet.keys] at *
   omega
 
-/-- A step that writes copies under keys that the buffer holds, and stages nothing. -/
-theorem wrote_writes (h : StateRepr w wc t ws B s) {V' : View}
-    (hs : Shows s.table (viewOf w wc) V' s₁) (hb : Beside w B (wc.changed = true) wc₁ V') :
-    Wrote w wc wc₁ t ws ws s s₁ [] :=
-  wrote_of_shows h hs (staged_refl h.buffer_eq) hb
-    (by simpa only [Room, newKeys, List.filter_nil, List.eraseDups_nil, List.length_nil,
-      Nat.add_zero] using writeSetRepr_le h.buffer_eq) fun _ => Iff.rfl
-
-/-- The staging of one key alone. -/
-theorem stage_wrote (hU : Usize64) (h : StateRepr w wc t ws B s) {k : objects.WriteKey}
-    {x : Krepi.Spec.Objects.Key} (hk : keyOf k = x) (hR : Room B [x] 0) :
-    objects.write_set.WriteSet.stage ws t k ⦃ _ ws' => Wrote w wc wc t ws ws' s s [x] ⦄ :=
-  spec_mono (stage_staged_spec h.buffer_eq rfl hk hU) fun ⟨_, _⟩ hs =>
-    wrote_of_shows h (shows_of_repr h) hs (beside_staged h hs) hR fun _ => Iff.rfl
-
-/-- The word of a present notification is written under its key. -/
-theorem set_word_spec (h : StateRepr w wc t ws B s) {o : objects.ObjectRef} {i : Nat}
-    (ho : Present s.table .notification i o) (hk : .slot .notification i ∈ B.keys) (a : U64) :
-    waits.notifications.set_word w wc o a ⦃ wc' =>
-      Wrote w wc wc' t ws ws s (setWord s i (word64 a)) [] ∧ wc'.completion = wc.completion ⦄ := by
-  have hS := shows_of_repr h
-  have hn : ({ (viewOf w wc).noticeOf o with word := a }).object = o := noticeOf_object
-  have hb : Beside w B (wc.changed = true) wc (viewOf w wc) :=
-    beside_staged h (staged_refl (T := tableOf t) h.buffer_eq)
-  have hb := hb.putNotice { (viewOf w wc).noticeOf o with word := a }
-    (by rw [hn, present_slot ho]; exact hk)
-  have hs := hS.putNotice (f := fun n => { n with word := word64 a }) (hn.symm ▸ ho)
-    (congrArg (fun n : Notification => { n with word := word64 a }) (hS.noticeOf ho))
-  exact spec_of_eq (set_word_eq h.shaped o a)
-    ⟨wrote_writes h hs hb, congrArg View.completion hb.view⟩
+/-- Whether a deadline has passed is the same on both sides. -/
+theorem passedIn_eq (d n : U64) : passedIn d n = passed (word64 d) (word64 n) := by
+  simp only [passedIn, passed, bne, word64_beq_zero, word64_toNat, ne_eq, decide_not]
+  rfl
 
 /-! ## A thread joins a queue -/
 

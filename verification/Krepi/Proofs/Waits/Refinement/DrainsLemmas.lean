@@ -374,12 +374,7 @@ theorem sources_code_eq (h : WaitsShaped wc) (c : waits.Party) : waits.sources w
 
 theorem sources_refines : Sources := by
   intro _ w wc t ws B s caller p h hL hP
-  have hp : Present s.table .thread caller.thread.slot.val caller.thread := by
-    refine present_of_isOk (k := .thread) rfl ?_
-    unfold PartyLive State.resolveThread at hP
-    cases hr : s.table.resolve (refOf caller.thread) .thread
-    · rw [show s.table.resolve p.thread .thread = _ from hr] at hP; cases hP
-    · rfl
+  have hp := present_of_live hP
   refine spec_of_eq (sources_code_eq h.shaped caller) ⟨tableKept_refl t, ?_⟩
   change positions.map (fun i => (liveIn t (sourceIn ((viewOf w wc).held caller.thread i)
     .Endpoint)).map refOf) = _

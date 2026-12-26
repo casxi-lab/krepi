@@ -11,10 +11,10 @@ import Mathlib.Util.CountHeartbeats
 # Waits: the entries that register a source
 
 `check_source`, `wait_set_add` and `wait_set_remove`, each in the form of its statement. An entry
-has first an equation of its code on every path (`check_source_code_eq` and the like), over what
-the copies read, whether or not the buffer takes the key. The two that write change one position of
-the wait set of the caller, who is present since it is live (`present_of_live`), under the key of
-its slot, which `put_held_spec` relates to `State.setRegistration`.
+has first an equation of its code on every path (`check_source_code_eq` and the like). The two that
+write have it over what the copies read, whether or not the buffer takes the key; they change one
+position of the wait set of the caller, who is present since it is live, under the key of its slot,
+which `put_held_spec` relates to `State.setRegistration`.
 -/
 
 @[expose] public section
@@ -33,7 +33,7 @@ open Krepi.Proofs.Waits.Refinement.SpecLemmas Krepi.Proofs.Waits.Refinement.View
 namespace Krepi.Proofs.Waits.Refinement.EntryLemmas
 
 variable {w : waits.Waits} {wc : waits.WaitCopies} {t : objects.ObjectTable}
-  {ws : objects.WriteSet} {B : WriteSet} {s : State} {c : waits.Party}
+  {ws : objects.WriteSet} {B : WriteSet} {s : State}
 
 /-! ## The source of a handle -/
 
@@ -89,15 +89,6 @@ theorem check_source_refines : CheckSource := by
     exact (spec_ok _).2 ⟨tableKept_refl t, rfl⟩
 
 /-! ## One position of the caller -/
-
-/-- The live caller of an entry is present. -/
-theorem present_of_live (h : PartyLive s (partyOf c)) :
-    Present s.table .thread c.thread.slot.val c.thread := by
-  unfold PartyLive State.resolveThread at h
-  refine present_of_isOk (k := .thread) rfl ?_
-  cases hr : s.table.resolve (refOf c.thread) .thread with
-  | ok _ => rfl
-  | error _ => rw [show s.table.resolve (partyOf c).thread .thread = _ from hr] at h; cases h
 
 /-- The key of a present thread is staged and the position `p` of its wait set is written. -/
 theorem put_held_spec (hU : Usize64) (h : StateRepr w wc t ws B s) {r : objects.ObjectRef}

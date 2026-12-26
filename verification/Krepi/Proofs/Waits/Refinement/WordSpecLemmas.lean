@@ -20,7 +20,7 @@ from what their target resolves to, and the keys of the calls that write, as in 
 @[expose] public section
 
 open Krepi.Spec.Objects (ObjectRef)
-open Krepi.Spec.Capabilities (EntryRef Found)
+open Krepi.Spec.Capabilities (EntryRef)
 open Krepi.Spec.Waits
 open Krepi.Statements.Waits (NoticesCurrent)
 open Krepi.Proofs.Waits.WaitStateLemmas Krepi.Proofs.Waits.WaitQueueLemmas

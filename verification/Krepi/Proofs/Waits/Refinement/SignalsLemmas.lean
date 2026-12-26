@@ -3,6 +3,7 @@ module
 public import Krepi.Statements.Waits.Notifications
 public import Krepi.Proofs.Waits.Refinement.AppendLemmas
 public import Krepi.Proofs.Waits.Refinement.LookupsLemmas
+import Krepi.Proofs.Waits.Refinement.ShowsWritesLemmas
 import Mathlib.Util.CountHeartbeats
 
 /-!
@@ -24,9 +25,7 @@ open Krepi.Spec.Objects (WriteSet)
 open Krepi.Spec.Waits
 open Krepi.Statements Krepi.Statements.Waits
 open Krepi.Statements.Waits.Objects (refOf)
-open Krepi.Statements.Waits.Caps (entryRefOf)
-open Krepi.Proofs.Objects.Refinement (spec_iff eq_of_spec word64_toNat word64_eq_iff
-  word64_inj)
+open Krepi.Proofs.Objects.Refinement (spec_iff word64_toNat word64_eq_iff word64_inj)
 open Krepi.Proofs.Waits.WaitStateLemmas Krepi.Proofs.Waits.WaitQueueLemmas
 open Krepi.Proofs.Waits.WaitBeginLemmas (startWait_core)
 open Krepi.Proofs.Waits.Refinement.CapsLemmas (foundOf)
@@ -59,12 +58,15 @@ theorem put_word_spec (hU : Usize64) (h : StateRepr w wc t ws B s) {o : objects.
       Wrote w wc (putWord w wc o a) t ws ws' s (setWord s o.slot.val (word64 a))
         [.slot .notification o.slot.val] ∧
       (putWord w wc o a).completion = wc.completion ⦄ := by
-  obtain ⟨⟨u, b⟩, e, g⟩ := spec_iff.1 (stage_wrote hU h (k := .Slot .Notification o.slot) rfl hR)
-  obtain ⟨B₁, h₁, -, x₁⟩ := Wrote.room (ks' := []) g h hR fun k hk => hk
-  obtain ⟨g₂, n₂⟩ := eq_of_spec (set_word_eq h.shaped o a)
-    (set_word_spec h₁ ho ((x₁ _).2 (.inr List.mem_cons_self)) a)
-  rw [e]
-  exact (spec_ok _).2 ⟨Wrote.trans g g₂ rfl, n₂⟩
+  have hS := shows_of_repr h
+  have hn : ({ (viewOf w wc).noticeOf o with word := a }).object = o := noticeOf_object
+  refine spec_mono (stage_staged_spec (k := .slot .notification o.slot.val) h.buffer_eq rfl rfl hU)
+    fun ⟨_, ws'⟩ hs => ?_
+  have hb := (beside_staged h hs).putNotice { (viewOf w wc).noticeOf o with word := a }
+    (by rw [hn]; exact staged_held hR _ List.mem_cons_self)
+  exact ⟨wrote_of_shows h (hS.putNotice (f := fun n => { n with word := word64 a }) (hn.symm ▸ ho)
+    (congrArg (fun n : Notification => { n with word := word64 a }) (hS.noticeOf ho))) hs hb hR
+      fun _ => Iff.rfl, congrArg View.completion hb.view⟩
 
 /-! ## Signal -/
 
@@ -237,11 +239,6 @@ theorem signal_refines : Signal := by
 
 /-! ## Wait -/
 
-/-- Whether a deadline has passed is the same on both sides. -/
-theorem passedIn_eq (d n : U64) : passedIn d n = passed (word64 d) (word64 n) := by
-  simp only [passedIn, passed, bne, word64_beq_zero, word64_toNat, ne_eq, decide_not]
-  rfl
-
 /-- `wait` on every path: the error of the lookup and of the last generation and the return of a
 time that has passed write nothing; bits are taken at once; otherwise the wait begins and the
 thread joins the two queues of the notification. -/
@@ -304,9 +301,7 @@ theorem block_wait_spec (hU : Usize64) (h : StateRepr w wc t ws B s) (hw : s.Wel
   obtain ⟨g, m₁, m₂⟩ := joined_notification (d := word64 d) hw hs hN hr hf
   rw [hi, hj] at m₁ m₂
   rw [hi] at g
-  have hO : Present s.table .notification f.object.slot.val f.object :=
-    present_of_isOk (k := .notification) rfl
-      (isOk_of_resolved (r := (foundOf f).object) (lookupFor_notification hf rfl).1)
+  have hO := present_of_lookup hf rfl
   -- the keys of the two queues, over the state before
   obtain ⟨m₁, k₁, j₁⟩ := g.append m₁ nofun List.not_mem_nil
   obtain ⟨m₂, k₂, j₂⟩ := j₁.append m₂ nofun (by simp)
@@ -344,9 +339,7 @@ theorem wait_refines : Wait := by
   replace hf : s.caps.lookupFor p.process (word64 hd) .wait = .ok (foundOf f) := hf
   have hi : p.thread.slot.toNat = c.thread.slot.val := refOf_slot_toNat c.thread
   have hj : (foundOf f).object.slot.toNat = f.object.slot.val := refOf_slot_toNat f.object
-  have hO : Present s.table .notification f.object.slot.val f.object :=
-    present_of_isOk (k := .notification) rfl
-      (isOk_of_resolved (r := (foundOf f).object) (lookupFor_notification hf rfl).1)
+  have hO := present_of_lookup hf rfl
   have h1 : word64 ((viewOf w wc).noticeOf f.object).word =
     (s.notificationAt f.object.slot.val).word :=
       congrArg Notification.word ((shows_of_repr h).noticeOf hO)

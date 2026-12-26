@@ -140,13 +140,13 @@ theorem joined_sources (hw : s.WellFormed) (hs : s.Holds) (hN : NoticesCurrent s
     let t := p.thread.slot.toNat
     let s₁ := s.startWait t .waitSet none [] d
     Joined s s₁ s₁ t [] ∧ (s.sourceSlots t).Nodup ∧
-      ∀ i ∈ s.sourceSlots t, i < s.notifications.length ∧ .waiters i ∈ s₁.queuesOf t := by
+      ∀ i ∈ s.sourceSlots t, .waiters i ∈ s₁.queuesOf t := by
   have hl := fun j hj r hr => (checkSources_empty he j hj r hr).1
   obtain ⟨h1, h2⟩ := sources_live hw hs.2.2.2.1 hs.2.2.2.2.2.1 hp hl
   obtain ⟨g1, g2⟩ := joined_start (k := .waitSet) (src := none) (es := []) (d := d) hw
     (holds_iff.1 hs).1 hN hp nofun (fun | i, .inr ⟨_, h⟩ => h2 i h) nofun
     fun _ j hj x hx hk => isOk_of_resolved (source_live hw hs.2.2.2.1 hp hj hx hk (hl j hj x hx))
-  exact ⟨g1, h1, fun i hi => ⟨h2 i hi, g2 (.waiters i) (.inr ⟨rfl, hi⟩)⟩⟩
+  exact ⟨g1, h1, fun i hi => g2 (.waiters i) (.inr ⟨rfl, hi⟩)⟩
 
 /-- The next queue of the thread: its keys are those that it has before the wait. -/
 theorem Joined.append (g : Joined s₀ s₁ s t js) (hq : q ∈ s₁.queuesOf t) (hd : q ≠ .deadlines)
